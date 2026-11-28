@@ -414,8 +414,11 @@ are listed under the card, with when each paired and when it was last seen
 (or that it is connected now); **Forget** unpairs one and closes its
 connection, like `rove --web --revoke-device <name>`. A phone is listed once it
 has connected; a code that is never scanned is not, and its token stops
-working 15 minutes after it was shown. The code carries the token: show it only
-to your own phone.
+working 15 minutes after it was shown. The Rove iPhone app adds its model and
+a short device id to its user agent, so its row reads like "iPhone 16 · iOS
+26.5 · Rove app" with that id; pairing the same phone again replaces its row
+and signs out the older code. A browser shows only "iPhone · iOS 18.7". The
+code carries the token: show it only to your own phone.
 
 To keep the phone working with no terminal open, run the page as a login
 service:

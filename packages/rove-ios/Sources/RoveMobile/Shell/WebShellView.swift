@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 import WebKit
 
@@ -18,6 +19,7 @@ struct WebShellView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
+        config.applicationNameForUserAgent = Self.userAgentSuffix
         config.websiteDataStore = .default()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
@@ -183,5 +185,30 @@ private extension WKWebView {
             bare = made
         }
         if let bare { object_setClass(content, bare) }
+    }
+}
+
+extension WebShellView {
+    /// Appended to the page's user agent, so the bridge's paired-phones list can name this phone and know it again
+    /// on a re-pair (`roveAppOf` in rove-bridge's protocol.ts): `RoveApp/<build> (<model id>; <device id>; <iOS>)`.
+    /// `UIDevice.name` is only "iPhone" without an entitlement, so the model id stands in for it; the iOS version is
+    /// here because WebKit's own part stops at 18.x on iOS 26.
+    static let userAgentSuffix: String = {
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0"
+        return "Mobile/15E148 RoveApp/\(build) (\(modelId); \(deviceId); \(UIDevice.current.systemVersion))"
+    }()
+
+    /// "iPhone17,3"; on the simulator, the model it simulates.
+    private static var modelId: String {
+        if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return simulated }
+        var info = utsname()
+        uname(&info)
+        return withUnsafeBytes(of: info.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+    }
+
+    /// 8 hex characters of a hash of `identifierForVendor`: stable for this install's vendor, not the raw id.
+    private static var deviceId: String {
+        let vendor = UIDevice.current.identifierForVendor?.uuidString ?? "unknown"
+        return SHA256.hash(data: Data(vendor.utf8)).prefix(4).map { String(format: "%02x", $0) }.joined()
     }
 }

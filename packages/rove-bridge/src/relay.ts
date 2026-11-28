@@ -4,8 +4,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { hostname as osHostname } from "node:os"
 import { dirname, join } from "node:path"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
-import { loadOrCreateToken, noteDeviceSeen, pruneUnpaired, revokeDevice } from "./auth.ts"
+import { listDevices, loadOrCreateToken, noteDeviceSeen, pruneUnpaired, revokeDevice } from "./auth.ts"
 import type { CredentialSockets } from "./credential-sockets.ts"
+import { roveAppOf } from "./protocol.ts"
 import { type BridgeDeps, startBridgeServer } from "./server.ts"
 import { loginDeviceName } from "./web-login.ts"
 
@@ -88,7 +89,19 @@ export function phoneDeviceName(devicesPath: string, now: Date): string {
 export function pairedPhones(devicesPath: string, sockets: CredentialSockets): NonNullable<BridgeDeps["phones"]> {
   return {
     // Every connection says hello, so this stamps browsers' device tokens too; a non-device credential is a no-op.
-    seen: (credential, userAgent) => noteDeviceSeen(devicesPath, credential, userAgent),
+    seen: (credential, userAgent) => {
+      noteDeviceSeen(devicesPath, credential, userAgent)
+      // A re-pair: the app on a phone already listed connects with a newer code. The older codes it held go.
+      const deviceId = roveAppOf(userAgent)?.deviceId
+      const self = listDevices(devicesPath).find((d) => d.name === credential)
+      if (!deviceId || !self || !credential.startsWith(PHONE_PREFIX)) return
+      for (const d of listDevices(devicesPath)) {
+        const older = d.name.startsWith(PHONE_PREFIX) && d.createdAt < self.createdAt
+        if (!older || roveAppOf(d.userAgent)?.deviceId !== deviceId) continue
+        revokeDevice(devicesPath, d.name)
+        sockets.closeCredential(d.name, "re-paired")
+      }
+    },
     list: () =>
       pruneUnpaired(devicesPath).flatMap((d) =>
         d.name.startsWith(PHONE_PREFIX) && d.lastSeenAt

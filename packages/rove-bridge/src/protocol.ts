@@ -452,3 +452,19 @@ export function responseError(
 export function pushEvent(event: string, data: unknown): string {
   return JSON.stringify({ event, data })
 }
+
+/** What the Rove iPhone app appends to its user agent: `RoveApp/<build> (<model id>; <device id>; <iOS version>)`. */
+export interface RoveAppAgent {
+  readonly build: string
+  /** Apple's model identifier, e.g. `iPhone17,3`. */
+  readonly model: string
+  /** A short hash of the app's vendor id: the same phone across re-pairs. */
+  readonly deviceId: string
+  /** The real iOS version: WebKit's own part stops at 18.x on iOS 26. */
+  readonly os?: string
+}
+
+export function roveAppOf(userAgent: string | undefined): RoveAppAgent | null {
+  const m = userAgent ? /\bRoveApp\/(\S+) \(([\w,]+); ([0-9a-f]{8,})(?:; ([\d.]+))?\)/.exec(userAgent) : null
+  return m ? { build: m[1], model: m[2], deviceId: m[3], ...(m[4] ? { os: m[4] } : {}) } : null
+}

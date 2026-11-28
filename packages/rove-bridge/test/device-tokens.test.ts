@@ -139,4 +139,33 @@ describe("per-device tokens", () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  test("re-pairing the same phone in the Rove app replaces its row; a browser without a device id does not", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-repair-"))
+    try {
+      const path = join(dir, "devices.json")
+      const sockets = new CredentialSockets()
+      const h = start({ deviceOf: (t) => deviceOf(path, t), sockets, phones: pairedPhones(path, sockets) })
+      const app =
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) Mobile/15E148 RoveApp/2026112807 (iPhone17,3; 3fa9c1d2)"
+      const safari = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) Mobile/15E148 Safari/604.1"
+      let minted = Date.parse("2026-11-28T12:00:00Z")
+      const pairOn = async (name: string, userAgent: string) => {
+        minted += 60_000
+        const ws = await connect(h.url, { Authorization: `Bearer ${addDevice(path, name, new Date(minted))}` })
+        await ws.call("hello", { userAgent })
+        return ws
+      }
+      const old = await pairOn("phone-1", app)
+      const closed = Promise.withResolvers<number>()
+      old.ws.onclose = (e) => closed.resolve(e.code)
+      await pairOn("phone-2", app)
+      expect(await closed.promise).toBe(4401)
+      await pairOn("phone-3", safari)
+      await pairOn("phone-4", safari)
+      expect(listDevices(path).map((d) => d.name)).toEqual(["phone-2", "phone-3", "phone-4"])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })
