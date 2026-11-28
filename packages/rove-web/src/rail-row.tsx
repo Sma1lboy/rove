@@ -183,7 +183,7 @@ function FoldToggle(props: { fold: { count: number; collapsed: boolean }; onTogg
       tabIndex={-1}
       aria-label={label}
       aria-expanded={!collapsed}
-      className={`chip text-muted ${FOLD_TOGGLE} ${collapsed ? "" : FOLD_OPEN}`}
+      className={`${FOLD_TOGGLE} ${collapsed ? "" : FOLD_OPEN}`}
       title={label}
       onClick={(e) => {
         e.stopPropagation()

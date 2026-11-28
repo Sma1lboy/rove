@@ -17,9 +17,9 @@ const GUIDE = {
 } as const
 export const guideClass = (kind: keyof typeof GUIDE): string => `w-3 ${GUIDE[kind]}`
 
-/** The whole chip column of the row is the target, not just the glyph. */
+/** The whole chip column of the row is the target, not just the glyph; a clear button like the project header's chevron: no fill, only the glyph brightens. */
 export const FOLD_TOGGLE =
-  "-mx-1 inline-flex min-w-6 cursor-pointer items-center justify-center gap-1 self-stretch rounded-xs px-2 font-mono hover:bg-hover"
+  "-mx-1 inline-flex min-w-6 cursor-pointer items-center justify-center gap-1 self-stretch px-2 font-mono text-muted hover:text-ink"
 
 /** An open parent's chevron shows on the row's hover, focus or touch, as the project header's open one. */
 export const FOLD_OPEN = "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 touch:opacity-100"
@@ -63,8 +63,9 @@ export const RAIL_EMPTY = "m-0 px-2 py-3 font-mono text-meta text-subtle"
 /** The rail scrolls without a visible bar (the owner's call: the list reads cleaner without one). */
 export const railBody = (sorting: boolean): string =>
   `flex-1 overflow-y-auto px-1.5 pt-1 pb-3 narrow:px-2 narrow:pb-24 scrollbar-none ${sorting ? "[&>[data-row]]:[transition:transform_150ms_ease-out,scale_150ms_ease-out,opacity_150ms_ease-out] motion-reduce:[&>[data-row]]:transition-none [&>[data-row]]:[box-shadow:none]! [&>[data-row]:not([data-lifted])]:opacity-45" : ""}`
-/** Keyboard cursor: shown only while the rail has focus, as the TUI sidebar's. */
-export const RAIL_CURSOR = "group-focus-within/rail:[box-shadow:inset_0_0_0_1px_var(--focus)]"
+/** Keyboard cursor: shown only while the rail has keyboard focus, as the TUI sidebar's; a mouse click draws none. */
+export const RAIL_CURSOR =
+  "group-[:is(:focus-visible,:has(:focus-visible))]/rail:[box-shadow:inset_0_0_0_1px_var(--focus)]"
 
 /** A project section header, as Claude's sidebar: the chevron folds the group and + starts a task in it. Move mode washes it; a drag brightens and pops its name. */
 export const projectHead = (o: { moving: boolean; dragging: boolean; grab: boolean }): string =>
