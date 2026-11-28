@@ -186,7 +186,8 @@
     "./gateway/translate": "./src/gateway/translate.ts",
     "./gateway/router": "./src/gateway/router.ts",
     "./gateway/server": "./src/gateway/server.ts",
-    "./gateway/controller": "./src/gateway/controller.ts"
+    "./gateway/controller": "./src/gateway/controller.ts",
+    "./daemon/serialized-task-shape": "./src/daemon/serialized-task-shape.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
