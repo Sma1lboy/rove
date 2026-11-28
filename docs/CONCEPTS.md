@@ -57,7 +57,7 @@ lives in **Ungrouped** above every Workspace and behaves like any other
 Session: its shell exiting leaves the row open and empty (⏎ starts it again),
 and a `cd` into a repository changes nothing about where it is listed. It
 leaves Ungrouped only when it is moved: the agent runs
-`rove api update --project <repo>`, or you pick **Move to project** from the
+`rove api update --project <repo>`, or you pick **Move session to…** from the
 row's menu in the TUI or the web. Until someone names it (a rename, or the
 auto-title from its own conversation) the row shows its directory. Routines
 created with **Ungrouped** run in their own directory under `.rove/routines/`

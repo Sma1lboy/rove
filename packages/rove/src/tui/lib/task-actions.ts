@@ -12,6 +12,7 @@ import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import type { ToastOptions } from "@sma1lboy/rove-core/lib/notify-state.ts"
 import { getSavedRepos, isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
+import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import { DEFAULT_TASK_VENDOR, type Task, type TaskStatus, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { nextVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity"
@@ -76,8 +77,8 @@ export interface TaskActionContext {
   readonly pickStatus?: (current: TaskStatus) => Promise<TaskStatus | undefined>
   /** Engine picker behind {@link pickVendorFlow}; absent → no-op. Host uses `EnginePickerDialog.show`. */
   readonly pickEngine?: (opts: EnginePickOpts) => Promise<EnginePick | undefined>
-  /** Project picker behind {@link moveToProjectFlow}: the other projects to choose from; `undefined` = cancel. Absent → no-op. */
-  readonly pickProject?: (projects: readonly string[]) => Promise<string | undefined>
+  /** Project picker behind {@link moveToProjectFlow}: `null` = Ungrouped (offered when `ungrouped`), `undefined` = cancel. Absent → no-op. */
+  readonly pickProject?: (projects: readonly string[], ungrouped: boolean) => Promise<string | null | undefined>
   /** Clipboard writer behind {@link copyTaskFieldFlow}; only the workspace host has a renderer for OSC52. Absent → no-op. */
   readonly copyText?: (text: string) => Promise<boolean>
   readonly logger: TaskActionLogger
@@ -293,13 +294,16 @@ export async function copyTaskFieldFlow(
 export async function moveToProjectFlow(ctx: TaskActionContext, taskId: string): Promise<void> {
   const task = ctx.tasks().find((candidate) => candidate.id === taskId)
   if (!task || !ctx.orch || !ctx.pickProject) return
-  const projects = getSavedRepos().filter((repo) => !isRemoteRepoKey(repo) && !samePath(repo, task.repo))
-  if (projects.length === 0) {
+  const ungrouped = isUngrouped(task)
+  // Ungrouped holds directory sessions only; a worktree belongs to its repo.
+  const offerUngrouped = task.kind === "dir" && !ungrouped
+  const projects = getSavedRepos().filter((repo) => !isRemoteRepoKey(repo) && (ungrouped || !samePath(repo, task.repo)))
+  if (projects.length === 0 && !offerUngrouped) {
     ctx.notifyInfo?.(t("tasks.moveToProject.empty"))
     return
   }
-  const repo = await ctx.pickProject(projects)
-  if (!repo) return
+  const repo = await ctx.pickProject(projects, offerUngrouped)
+  if (repo === undefined) return
   try {
     await ctx.orch.moveTaskToProject(taskId, repo)
   } catch (err) {
@@ -307,6 +311,6 @@ export async function moveToProjectFlow(ctx: TaskActionContext, taskId: string):
     ctx.notifyError?.(t("tasks.toast.moveToProjectFailed", { error: errorMessage(err) }))
     return
   }
-  ctx.notifyInfo?.(t("tasks.toast.movedToProject", { project: repo }))
+  ctx.notifyInfo?.(t("tasks.toast.movedToProject", { project: repo ?? t("tasks.moveToProject.ungrouped") }))
   await ctx.reload?.()
 }

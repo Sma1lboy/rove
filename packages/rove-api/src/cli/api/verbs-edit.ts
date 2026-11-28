@@ -25,6 +25,7 @@ const TASK_FIELDS = [
   "branch",
   "parent",
   "project",
+  "no-project",
   "command",
   "model",
   "effort",
@@ -215,7 +216,11 @@ async function updateTask(ctx: VerbContext): Promise<unknown> {
 
   const daemon = daemonOf(ctx)
   const protocol = command ? resolveCommandProtocol(command) : undefined
-  const project = await projectRoot(ctx)
+  const noProject = ctx.args.bool("no-project") === true
+  if (noProject && ctx.args.str("project") !== undefined) {
+    throw new ApiError("--project and --no-project conflict — pass one", "CONFLICTING_FLAGS")
+  }
+  const project = noProject ? null : await projectRoot(ctx)
   let task: SerializedTask | undefined
   let engine: VendorId | undefined
   if (model !== undefined || effort !== undefined) {
@@ -256,8 +261,10 @@ async function updateTask(ctx: VerbContext): Promise<unknown> {
     })
   }
   // A project move only regroups (its refusals come before it writes), so it too precedes the git rename.
-  let regrouped: { repo: string; moved: readonly string[] } | undefined
-  if (project !== undefined) regrouped = await step(["project"], "task.moveToProject", { repo: project })
+  let regrouped: { repo: string | null; moved: readonly string[] } | undefined
+  if (project !== undefined) {
+    regrouped = await step([noProject ? "no-project" : "project"], "task.moveToProject", { repo: project })
+  }
   if (branch !== undefined) await step(["branch"], "task.setBranch", { branch })
 
   if (command) await step(["command"], "task.setCommand", { command, vendor: protocol })
@@ -340,6 +347,12 @@ export const EDIT_VERBS: readonly VerbSpec[] = [
         placeholder: "PATH",
         description:
           "Move a top-level task (and its children) under the project at PATH (relative paths resolve against $PWD; any directory inside the repo names its main checkout), which becomes a project if it was not one. Only the grouping changes: the live session, tabs, cwd, worktree and branch stay exactly where they are, so a running engine keeps its conversation. Moving a worktree task back to the repo that cut it clears the link. Refusals: NOT_A_GIT_REPO, SAME_PROJECT, TASK_NOT_MOVABLE (a routine session or a multi-repo task), CHILD_NOT_MOVABLE (move its parent; children follow), REMOTE_MOVE_UNSUPPORTED.",
+      },
+      {
+        name: "no-project",
+        type: "bool",
+        description:
+          "Move a top-level directory session (and its children) back into Ungrouped; the reverse of --project, with the same guarantee that nothing on disk or in the session moves. `.project.repo` is null. Refusals: SAME_PROJECT (already Ungrouped), TASK_NOT_MOVABLE (a worktree session, a routine session or a multi-repo task), CHILD_NOT_MOVABLE, REMOTE_MOVE_UNSUPPORTED. Conflicts with --project (CONFLICTING_FLAGS).",
       },
       {
         name: "group",

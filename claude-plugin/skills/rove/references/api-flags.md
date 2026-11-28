@@ -262,11 +262,13 @@ add             --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on
                 --status{backlog|in_progress|in_review|done|canceled|error}(backlog) --pin
                 --require-report --expect-report --activate(false) --worktree-only --start
                 --prompt|--prompt-file
-update          --task-id --title --tab --branch --parent --project --group --command
-                --model --effort --pinned --kept --connector --require-report{on|off}
-                --auto-fix-ci{on|off}
+update          --task-id --title --tab --branch --parent --project --no-project --group
+                --command --model --effort --pinned --kept --connector
+                --require-report{on|off} --auto-fix-ci{on|off}
                 --status{backlog|in_progress|in_review|done|canceled|error}
                 --report-branch --report-pr --report-summary --progress
+theme-import    --list --terminal{ghostty|kitty|alacritty|wezterm} --name --force
+                --no-switch
 todo            --task-id --add --check --uncheck --edit --text --remove --notes
                 --clear-notes
 land            --task-id(REQ) --dry-run --strategy{merge|squash}(merge) --delete-branch

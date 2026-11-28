@@ -11,6 +11,7 @@ import { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import type { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import { addSavedRepo } from "@sma1lboy/rove-core/state/repos.ts"
+import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -119,6 +120,33 @@ describe("moveTaskToProject", () => {
     expect(moved?.repo).toBe(repoB)
     expect(moved?.noProject).toBeUndefined()
     expect(moved?.worktreePath).toBe(scratch.worktreePath)
+  })
+
+  it("a directory session goes to Ungrouped and back, its directory unchanged", async () => {
+    const session = await orch.openDirectoryTask({ dir: repoA })
+    const out = await orch.moveTaskToProject(session.id, null)
+    expect(out).toEqual({ repo: null, moved: [String(session.id)] })
+    expect(isUngrouped(orch.getTask(session.id) ?? {})).toBe(true)
+    expect(orch.getTask(session.id)?.worktreePath).toBe(session.worktreePath)
+
+    await orch.moveTaskToProject(session.id, repoA)
+    const back = orch.getTask(session.id)
+    expect(back && isUngrouped(back)).toBe(false)
+    expect(back).toMatchObject({ repo: repoA, worktreePath: session.worktreePath })
+  })
+
+  it.each([
+    ["a worktree task", async () => (await seedWorktreeTask(repoA)).id, "TASK_NOT_MOVABLE"],
+    [
+      "an Ungrouped session",
+      async () => (await orch.openDirectoryTask({ dir: home, noProject: true })).id,
+      "SAME_PROJECT",
+    ],
+  ])("refuses to move %s to Ungrouped before writing anything", async (_label, pick, code) => {
+    const id = await pick()
+    const before = JSON.stringify(store.list())
+    await expect(orch.moveTaskToProject(id as string, null)).rejects.toThrow(new RegExp(`^${code}: `))
+    expect(JSON.stringify(store.list())).toBe(before)
   })
 
   it.each([
