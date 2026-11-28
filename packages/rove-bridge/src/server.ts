@@ -71,6 +71,7 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
   if (DESTRUCTIVE_CORE[req.op]) logDestructive({ log: deps.log, who: conn.who }, req)
   switch (req.op) {
     case "hello":
+      deps.phones?.seen(conn.credential, optStr(a, "userAgent"))
       return {
         protocol: BRIDGE_PROTOCOL_VERSION,
         // The verb contract `api.invoke` speaks; the same number as `rove api schema`.
@@ -241,6 +242,10 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
     case "phone.pair":
       if (!deps.pairPhone) throw new BridgeError("UNSUPPORTED", "this bridge cannot pair a phone")
       return deps.pairPhone()
+    case "phone.list":
+      return { phones: deps.phones?.list() ?? [] }
+    case "phone.forget":
+      return { forgotten: deps.phones?.forget(str(a, "device")) ?? false }
     case "push.key":
       return { publicKey: requirePush(deps).publicKey() }
     case "push.status":
@@ -413,6 +418,7 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
       },
       close(ws) {
         deps.sockets?.remove(ws)
+        deps.phones?.seen(ws.data.credential)
         // What this screen showed is no longer looked at.
         deps.rowStatus?.setViewing(ws.data.viewer, null, null)
         deps.push?.setVisible(ws.data.viewer, false)

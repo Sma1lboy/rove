@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 
 /**
@@ -115,6 +115,10 @@ export interface DeviceRecord {
   readonly name: string
   readonly sha256: string
   readonly createdAt: string
+  /** Its last `hello` or disconnect; absent until a bridge that records it sees the device. */
+  readonly lastSeenAt?: string
+  /** The user agent its page reported in `hello`; the relay forwards no headers. */
+  readonly userAgent?: string
 }
 
 const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex")
@@ -134,10 +138,26 @@ export function listDevices(path: string): DeviceRecord[] {
   }
 }
 
+// Rewritten on every connect, so through a rename: a torn file would read as no devices and sign every one out.
 function writeDevices(path: string, devices: readonly DeviceRecord[]): void {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
-  writeFileSync(path, `${JSON.stringify(devices, null, 2)}\n`, { mode: 0o600 })
-  chmodSync(path, 0o600)
+  const tmp = `${path}.${process.pid}.tmp`
+  writeFileSync(tmp, `${JSON.stringify(devices, null, 2)}\n`, { mode: 0o600 })
+  chmodSync(tmp, 0o600)
+  renameSync(tmp, path)
+}
+
+/** Stamp `name` as seen now (and the user agent it reported); no-op for a name with no token. */
+export function noteDeviceSeen(path: string, name: string, userAgent?: string, now: Date = new Date()): void {
+  const devices = listDevices(path)
+  if (!devices.some((d) => d.name === name)) return
+  const ua = userAgent?.slice(0, 300)
+  writeDevices(
+    path,
+    devices.map((d) =>
+      d.name === name ? { ...d, lastSeenAt: now.toISOString(), ...(ua ? { userAgent: ua } : {}) } : d,
+    ),
+  )
 }
 
 /** Mint a token for `name`, replacing any it had. Returns the token; only its hash is stored. */

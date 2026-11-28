@@ -14,6 +14,7 @@ import type { BridgeApi, OpTable } from "./ops/types.ts"
 import type { PanelFeed } from "./panels.ts"
 import type { Peer } from "./peer.ts"
 import type { PromptFeed } from "./prompts.ts"
+import type { PairedPhone } from "./protocol.ts"
 import type { Credential, PushHub } from "./push.ts"
 import type { RoveOps } from "./rove-ops.ts"
 import type { RowStatusFeed } from "./row-status.ts"
@@ -30,6 +31,12 @@ export interface BridgeDeps {
   readonly deviceOf?: (presented: string | null) => string | null
   /** `phone.pair`: mints a device token and returns the relay link that carries it (`run.ts`). */
   readonly pairPhone?: () => { link: string; device: string; server: string }
+  /** The phones `phone.pair` minted tokens for: stamped on `hello` and close, listed and forgotten from Settings. */
+  readonly phones?: {
+    seen(credential: Credential, userAgent?: string): void
+    list(): readonly PairedPhone[]
+    forget(device: string): boolean
+  }
   /** Live sockets per credential, so a sign-out ends the connection it holds. */
   readonly sockets?: CredentialSockets
   readonly ops: RoveOps

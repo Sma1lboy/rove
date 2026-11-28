@@ -409,9 +409,12 @@ flowchart LR
 **Show QR code** mints a device token for that phone, starts the relay
 connection if this run had none, and saves `relayServer` in
 `<home>/.rove/bridge/config.json`, so every later `rove --web` keeps the
-phone's way in. The phone pairs as `phone-<date>-<time>`; `rove --web
---revoke-device <name>` unpairs it. The code carries the token: show it only to
-your own phone.
+phone's way in. The phone pairs as `phone-<date>-<time>`. The paired phones
+are listed under the card, with when each paired and when it was last seen
+(or that it is connected now); **Forget** unpairs one and closes its
+connection, like `rove --web --revoke-device <name>`. A code that was shown but
+never scanned is listed too, as never connected: its token works until it is
+forgotten. The code carries the token: show it only to your own phone.
 
 To keep the phone working with no terminal open, run the page as a login
 service:

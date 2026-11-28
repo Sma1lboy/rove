@@ -58,9 +58,21 @@ export const OPS = [
   // Live incremental transcript updates for the web Chat tab (`transcript-feed.ts`).
   "transcript.subscribe",
   "transcript.unsubscribe",
+  // The phones `phone.pair` minted ({phones: PairedPhone[]}), and forgetting one ({device}): its token stops working.
+  "phone.list",
+  "phone.forget",
 ] as const
 
 export type Op = (typeof OPS)[number]
+
+/** A `phone.list` row. `lastSeenAt`/`userAgent` are absent until a bridge that records them sees the phone. */
+export interface PairedPhone {
+  readonly device: string
+  readonly pairedAt: string
+  readonly lastSeenAt?: string
+  readonly userAgent?: string
+  readonly connected: boolean
+}
 
 /**
  * The optional fields of `ui.viewing` that say what kind of screen this is. The page sends only

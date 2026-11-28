@@ -47,7 +47,7 @@ import { runPasswordAction } from "./password-cmd.ts"
 import { PromptFeed } from "./prompts.ts"
 import { BridgeError } from "./protocol.ts"
 import { PushHub, sharedCredential } from "./push.ts"
-import { claimRelay, phoneDeviceName, saveRelayServer, startRelay } from "./relay.ts"
+import { claimRelay, pairedPhones, phoneDeviceName, saveRelayServer, startRelay } from "./relay.ts"
 import { createRoveOps } from "./rove-ops.ts"
 import { RowStatusFeed } from "./row-status.ts"
 import { type BridgeDeps, startBridgeServer } from "./server.ts"
@@ -381,6 +381,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
       const link = relayLink({ server: relay.server, code: relay.code, token: addDevice(devicesPath, device) })
       return { link, device, server: relay.server }
     },
+    phones: pairedPhones(devicesPath, sockets),
     openPty: () => new RoveDaemonClient(ptySocket),
     openMachinePty: async (alias) => {
       const entry = requireMachine(alias)

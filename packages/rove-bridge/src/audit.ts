@@ -13,6 +13,7 @@ export const DESTRUCTIVE_CORE: Readonly<Record<string, true>> = {
   "task.delete": true,
   "task.land": true,
   "tab.close": true,
+  "phone.forget": true,
 }
 
 /**
@@ -39,7 +40,7 @@ export function logDestructiveVerb(sink: AuditSink, verb: string, params: Record
 
 /** Audit line for a destructive op: op name and the ids it targets. Never other args, never the token. */
 export function logDestructive(sink: AuditSink, req: Request): void {
-  const ids = ["taskId", "tabId", "path"]
+  const ids = ["taskId", "tabId", "path", "device"]
     .filter((key) => typeof req.args[key] === "string")
     .map((key) => `${key}=${String(req.args[key])}`)
   audit(sink, req.op, ids)
