@@ -205,7 +205,7 @@ export function startDaemonCollectors(
   /** Enables the activity observer (PTY heartbeat, foreground-walk
    *  reconciler, restart seeding). Always passed by the real server. */
   activity?: DaemonActivityRegistry,
-  inbox?: Pick<import("./attention-inbox").AttentionInboxStore, "record" | "deleteEpisode">,
+  inbox?: Pick<import("./attention-inbox").AttentionInboxStore, "record" | "deleteEpisode" | "claimStatus">,
 ): () => Promise<void> {
   // A migrated child owns the PTY keyed under its parent: its observed activity, program status and
   // death records are the child's, as its hook events already are.

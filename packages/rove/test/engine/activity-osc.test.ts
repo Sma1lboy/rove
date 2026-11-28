@@ -127,3 +127,39 @@ it("uses the original signal time when a death record arrives after a replay", a
     activity.close()
   }
 })
+
+it("a restarted daemon files only the statuses the one before it never took", async () => {
+  const path = join(await mkdtemp(join(tmpdir(), "rove-status-")), "inbox.json")
+  const boot = async () => {
+    const bus = new DaemonEventBus()
+    const activity = new DaemonActivityRegistry(bus)
+    const inbox = new AttentionInboxStore(path, bus)
+    await inbox.init()
+    return { activity, inbox, accept: programStatusActivity(activity, () => true, inbox) }
+  }
+  const done = (tab: string, at: number): ProgramStatusEvent => ({
+    key: `task::${tab}`,
+    generation: "one",
+    revision: 1,
+    at,
+    status: { id: "", state: "done", at },
+  })
+  const before = await boot()
+  await before.accept(done("tab-1", 1000))
+  await before.accept(done("tab-2", 1100))
+  await before.inbox.deleteEpisode("task", "tab-1")
+  const kept = before.inbox.snapshot()
+  before.activity.close()
+  const after = await boot()
+  try {
+    // The host replays every tab's standing status; tab-4 and tab-3 finished while no daemon ran.
+    await after.accept(done("tab-1", 1000))
+    await after.accept(done("tab-2", 1100))
+    await after.accept(done("tab-4", 1300))
+    await after.accept(done("tab-3", 1200))
+    expect(after.inbox.snapshot().slice(0, 1)).toEqual(kept)
+    expect(after.inbox.snapshot().map((item) => item.tabId)).toEqual(["tab-2", "tab-3", "tab-4"])
+  } finally {
+    after.activity.close()
+  }
+})
