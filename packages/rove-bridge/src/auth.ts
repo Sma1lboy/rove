@@ -119,7 +119,13 @@ export interface DeviceRecord {
   readonly lastSeenAt?: string
   /** The user agent its page reported in `hello`; the relay forwards no headers. */
   readonly userAgent?: string
+  /** A phone code's deadline for its first connection; past it, a never-seen token is dead. Older tokens have none. */
+  readonly pairBy?: string
 }
+
+/** Minted for a QR that was never scanned: it stops authenticating once `pairBy` passes with no connection. */
+const unpairedExpired = (d: DeviceRecord, now: Date): boolean =>
+  !d.lastSeenAt && !!d.pairBy && Date.parse(d.pairBy) <= now.getTime()
 
 const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex")
 
@@ -160,13 +166,25 @@ export function noteDeviceSeen(path: string, name: string, userAgent?: string, n
   )
 }
 
-/** Mint a token for `name`, replacing any it had. Returns the token; only its hash is stored. */
-export function addDevice(path: string, name: string, now: Date = new Date()): string {
+/**
+ * Mint a token for `name`, replacing any it had. Returns the token; only its hash is stored. With `pairWithinMs`
+ * it must connect within that window or it expires. Every mint also drops the codes already expired.
+ */
+export function addDevice(path: string, name: string, now: Date = new Date(), pairWithinMs?: number): string {
   if (!/^[\w.-]{1,40}$/.test(name)) throw new Error(`device name must be 1-40 letters, digits, . _ or -, got ${name}`)
   const token = randomBytes(32).toString("base64url")
-  const rest = listDevices(path).filter((d) => d.name !== name)
-  writeDevices(path, [...rest, { name, sha256: hashToken(token), createdAt: now.toISOString() }])
+  const rest = listDevices(path).filter((d) => d.name !== name && !unpairedExpired(d, now))
+  const pairBy = pairWithinMs === undefined ? {} : { pairBy: new Date(now.getTime() + pairWithinMs).toISOString() }
+  writeDevices(path, [...rest, { name, sha256: hashToken(token), createdAt: now.toISOString(), ...pairBy }])
   return token
+}
+
+/** Drop the codes that expired unscanned; returns what is left. */
+export function pruneUnpaired(path: string, now: Date = new Date()): DeviceRecord[] {
+  const devices = listDevices(path)
+  const live = devices.filter((d) => !unpairedExpired(d, now))
+  if (live.length !== devices.length) writeDevices(path, live)
+  return live
 }
 
 /** Forget `name`'s token; true when there was one. */
@@ -202,10 +220,11 @@ export function startupCredentials(opts: {
 }
 
 /** The device a presented token belongs to, or null. Constant-time per record. */
-export function deviceOf(path: string, presented: string | null | undefined): string | null {
+export function deviceOf(path: string, presented: string | null | undefined, now: Date = new Date()): string | null {
   if (!presented) return null
   const hash = Buffer.from(hashToken(presented))
   for (const device of listDevices(path)) {
+    if (unpairedExpired(device, now)) continue
     const stored = Buffer.from(device.sha256)
     if (stored.length === hash.length && timingSafeEqual(stored, hash)) return device.name
   }

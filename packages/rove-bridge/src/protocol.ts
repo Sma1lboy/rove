@@ -58,18 +58,18 @@ export const OPS = [
   // Live incremental transcript updates for the web Chat tab (`transcript-feed.ts`).
   "transcript.subscribe",
   "transcript.unsubscribe",
-  // The phones `phone.pair` minted ({phones: PairedPhone[]}), and forgetting one ({device}): its token stops working.
+  // The phones that connected with a token `phone.pair` minted ({phones: PairedPhone[]}), and forgetting one ({device}): its token stops working.
   "phone.list",
   "phone.forget",
 ] as const
 
 export type Op = (typeof OPS)[number]
 
-/** A `phone.list` row. `lastSeenAt`/`userAgent` are absent until a bridge that records them sees the phone. */
+/** A `phone.list` row: a phone that has connected at least once. `userAgent` is absent until its page reports one. */
 export interface PairedPhone {
   readonly device: string
   readonly pairedAt: string
-  readonly lastSeenAt?: string
+  readonly lastSeenAt: string
   readonly userAgent?: string
   readonly connected: boolean
 }
