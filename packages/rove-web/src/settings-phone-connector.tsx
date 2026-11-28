@@ -74,11 +74,7 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
   const day = (iso: string) => new Date(iso).toLocaleDateString(intl, { month: "short", day: "numeric" })
   const time = (iso: string) =>
     new Date(iso).toLocaleString(intl, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
-  const seen = phone.connected
-    ? c("phoneConnected")
-    : phone.lastSeenAt
-      ? c("phoneLastSeen", { time: time(phone.lastSeenAt) })
-      : c("phoneNotSeen")
+  const seen = phone.connected ? c("phoneConnected") : c("phoneLastSeen", { time: time(phone.lastSeenAt) })
   const forget = async () => {
     setBusy(true)
     try {

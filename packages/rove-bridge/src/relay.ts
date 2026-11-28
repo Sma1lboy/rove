@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { hostname as osHostname } from "node:os"
 import { dirname, join } from "node:path"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
-import { listDevices, loadOrCreateToken, noteDeviceSeen, revokeDevice } from "./auth.ts"
+import { loadOrCreateToken, noteDeviceSeen, pruneUnpaired, revokeDevice } from "./auth.ts"
 import type { CredentialSockets } from "./credential-sockets.ts"
 import { type BridgeDeps, startBridgeServer } from "./server.ts"
 import { loginDeviceName } from "./web-login.ts"
@@ -74,26 +74,35 @@ export function saveRelayServer(configPath: string, server: string): void {
 }
 
 const PHONE_PREFIX = "phone-"
+/** How long a shown pairing code waits for its first connection. */
+export const PHONE_PAIR_WINDOW_MS = 15 * 60_000
 
 export function phoneDeviceName(devicesPath: string, now: Date): string {
   return loginDeviceName(devicesPath, now, PHONE_PREFIX.slice(0, -1))
 }
 
-/** `BridgeDeps.phones`: the device tokens `phone.pair` minted. A sign-in's or `--device`'s token is not a phone here. */
+/**
+ * `BridgeDeps.phones`: the phones that connected with a token `phone.pair` minted. A code never scanned is not a
+ * phone yet; a sign-in's or `--device`'s token is not a phone here.
+ */
 export function pairedPhones(devicesPath: string, sockets: CredentialSockets): NonNullable<BridgeDeps["phones"]> {
   return {
     // Every connection says hello, so this stamps browsers' device tokens too; a non-device credential is a no-op.
     seen: (credential, userAgent) => noteDeviceSeen(devicesPath, credential, userAgent),
     list: () =>
-      listDevices(devicesPath)
-        .filter((d) => d.name.startsWith(PHONE_PREFIX))
-        .map((d) => ({
-          device: d.name,
-          pairedAt: d.createdAt,
-          ...(d.lastSeenAt ? { lastSeenAt: d.lastSeenAt } : {}),
-          ...(d.userAgent ? { userAgent: d.userAgent } : {}),
-          connected: sockets.holds(d.name),
-        })),
+      pruneUnpaired(devicesPath).flatMap((d) =>
+        d.name.startsWith(PHONE_PREFIX) && d.lastSeenAt
+          ? [
+              {
+                device: d.name,
+                pairedAt: d.createdAt,
+                lastSeenAt: d.lastSeenAt,
+                ...(d.userAgent ? { userAgent: d.userAgent } : {}),
+                connected: sockets.holds(d.name),
+              },
+            ]
+          : [],
+      ),
     forget: (device) => {
       if (!device.startsWith(PHONE_PREFIX) || !revokeDevice(devicesPath, device)) return false
       sockets.closeCredential(device, "unpaired")

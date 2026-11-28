@@ -2,10 +2,19 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { addDevice, deviceOf, listDevices, loadOrCreateToken, revokeDevice, startupCredentials } from "../src/auth.ts"
+import {
+  addDevice,
+  deviceOf,
+  listDevices,
+  loadOrCreateToken,
+  noteDeviceSeen,
+  pruneUnpaired,
+  revokeDevice,
+  startupCredentials,
+} from "../src/auth.ts"
 import { parseBridgeArgs } from "../src/cli-args.ts"
 import { CredentialSockets } from "../src/credential-sockets.ts"
-import { pairedPhones } from "../src/relay.ts"
+import { PHONE_PAIR_WINDOW_MS, pairedPhones } from "../src/relay.ts"
 import { TOKEN, connect, start, stopServers } from "./server-harness.ts"
 
 afterEach(stopServers)
@@ -76,8 +85,8 @@ describe("per-device tokens", () => {
     const dir = mkdtempSync(join(tmpdir(), "rove-phones-"))
     try {
       const path = join(dir, "devices.json")
-      const phoneToken = addDevice(path, "phone-20261128-010000")
-      addDevice(path, "phone-20261128-020000")
+      const phoneToken = addDevice(path, "phone-20261128-010000", new Date(), PHONE_PAIR_WINDOW_MS)
+      addDevice(path, "phone-20261128-020000", new Date(), PHONE_PAIR_WINDOW_MS)
       addDevice(path, "web-login-20261128-030000")
       const sockets = new CredentialSockets()
       const h = start({ deviceOf: (t) => deviceOf(path, t), sockets, phones: pairedPhones(path, sockets) })
@@ -85,9 +94,9 @@ describe("per-device tokens", () => {
       await phone.call("hello", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)" })
       const admin = await connect(h.url, { Authorization: `Bearer ${TOKEN}` })
       const listed = (await admin.call("phone.list")).result as { phones: Array<Record<string, unknown>> }
+      // The second code was never scanned: not a paired phone.
       expect(listed.phones.map((p) => [p.device, p.connected, typeof p.lastSeenAt, p.userAgent])).toEqual([
         ["phone-20261128-010000", true, "string", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)"],
-        ["phone-20261128-020000", false, "undefined", undefined],
       ])
       const closed = Promise.withResolvers<number>()
       phone.ws.onclose = (e) => closed.resolve(e.code)
@@ -100,6 +109,32 @@ describe("per-device tokens", () => {
       expect(await closed.promise).toBe(4401)
       expect(deviceOf(path, phoneToken)).toBeNull()
       expect(listDevices(path).map((d) => d.name)).toEqual(["phone-20261128-020000", "web-login-20261128-030000"])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("a phone code never scanned stops working after its window; a connected one, a web login and an older token stay", () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-pair-window-"))
+    try {
+      const path = join(dir, "devices.json")
+      const minted = new Date("2026-11-28T12:00:00Z")
+      const at = (ms: number) => new Date(minted.getTime() + ms)
+      const unscanned = addDevice(path, "phone-a", minted, PHONE_PAIR_WINDOW_MS)
+      const scanned = addDevice(path, "phone-b", minted, PHONE_PAIR_WINDOW_MS)
+      const older = addDevice(path, "phone-c", minted)
+      const login = addDevice(path, "web-login-x", minted)
+      noteDeviceSeen(path, "phone-b", undefined, at(60_000))
+
+      expect(deviceOf(path, unscanned, at(PHONE_PAIR_WINDOW_MS - 1))).toBe("phone-a")
+      const late = at(PHONE_PAIR_WINDOW_MS)
+      expect(deviceOf(path, unscanned, late)).toBeNull()
+      expect(deviceOf(path, scanned, late)).toBe("phone-b")
+      expect(deviceOf(path, older, late)).toBe("phone-c")
+      expect(deviceOf(path, login, late)).toBe("web-login-x")
+
+      expect(pruneUnpaired(path, late).map((d) => d.name)).toEqual(["phone-b", "phone-c", "web-login-x"])
+      expect(listDevices(path).map((d) => d.name)).toEqual(["phone-b", "phone-c", "web-login-x"])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
