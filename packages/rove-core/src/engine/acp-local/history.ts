@@ -4,8 +4,8 @@
  * ACP conversations to Rove's neutral history, search, handoff, and activity layers.
  */
 
-import { appendFileSync, mkdirSync } from "node:fs"
-import { readdir, stat } from "node:fs/promises"
+import { appendFileSync, mkdirSync, realpathSync } from "node:fs"
+import { readdir, realpath, stat } from "node:fs/promises"
 import { join } from "node:path"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { resolveProductHomeDir } from "@sma1lboy/rove-daemon/daemon/product-paths"
@@ -20,9 +20,18 @@ export function acpSessionsRoot(homeDir?: string): string {
   return join(homeDir ?? resolveProductHomeDir(), ".rove", "acp-sessions")
 }
 
+/** Resolve symlinks (e.g. macOS `/var` → `/private/var`) so writer and reader hash the same directory. */
+function canonicalWorktreeSync(worktree: string): string {
+  try {
+    return realpathSync(worktree)
+  } catch {
+    return worktree
+  }
+}
+
 /** Deterministic, filesystem-safe directory slug for a worktree path. */
 export function encodeAcpWorktree(worktree: string): string {
-  return worktree.replace(/[^A-Za-z0-9._-]/g, "_")
+  return canonicalWorktreeSync(worktree).replace(/[^A-Za-z0-9._-]/g, "_")
 }
 
 /** Reject path-traversal characters in a session id before touching the filesystem. */
@@ -60,7 +69,8 @@ export async function listAcpSessionFilesForWorktree(
   homeDir?: string,
 ): Promise<readonly AcpSessionFile[]> {
   if (!worktree) return []
-  const dir = join(acpSessionsRoot(homeDir), encodeAcpWorktree(worktree))
+  const resolved = await realpath(worktree).catch(() => worktree)
+  const dir = join(acpSessionsRoot(homeDir), resolved.replace(/[^A-Za-z0-9._-]/g, "_"))
   let entries: string[]
   try {
     entries = await readdir(dir)

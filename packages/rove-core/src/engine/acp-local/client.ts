@@ -71,6 +71,10 @@ export class AcpClient {
     await this.request("session/load", { sessionId, cwd, mcpServers })
   }
 
+  async setModel(sessionId: string, modelId: string): Promise<void> {
+    await this.request("session/set_model", { sessionId, modelId })
+  }
+
   prompt(sessionId: string, text: string): Promise<AcpPromptResult> {
     return this.request<AcpPromptResult>("session/prompt", {
       sessionId,

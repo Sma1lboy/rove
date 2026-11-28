@@ -215,25 +215,42 @@ export type AcpTranscriptRecord =
       readonly timestamp: string
     }
 
-/** Extract plain text from either a string or an ACP `ContentBlock` (`{ type: "text", text }`). */
+/** Extract plain text from a string, ACP `ContentBlock` (`{ type: "text", text }`), or diff block. */
 export function extractAcpText(content: unknown): string {
   if (typeof content === "string") return content
   if (!isObject(content)) return ""
   if (typeof content.text === "string") return content.text
+  if (content.type === "diff" && typeof content.path === "string") {
+    const newText = typeof content.newText === "string" ? content.newText : ""
+    return newText ? `${content.path}\n${newText}` : content.path
+  }
   if (isObject(content.content) && typeof content.content.text === "string") return content.content.text
   return ""
 }
 
+function isEmptyPlainObject(value: unknown): boolean {
+  return isObject(value) && !Array.isArray(value) && Object.keys(value).length === 0
+}
+
 /** Extract readable tool output from `rawOutput`, `output`, `result`, or structured `content[]`. */
 export function extractAcpToolOutput(update: AcpToolCallProgressUpdate): unknown {
-  if (update.rawOutput !== undefined) return update.rawOutput
-  if (update.output !== undefined) return update.output
-  if (update.result !== undefined) return update.result
+  const hasContent = Array.isArray(update.content)
+    ? update.content.length > 0
+    : update.content !== undefined && update.content !== ""
+  if (update.rawOutput !== undefined && !(hasContent && isEmptyPlainObject(update.rawOutput))) {
+    return update.rawOutput
+  }
+  if (update.output !== undefined && !(hasContent && isEmptyPlainObject(update.output))) {
+    return update.output
+  }
+  if (update.result !== undefined && !(hasContent && isEmptyPlainObject(update.result))) {
+    return update.result
+  }
   if (Array.isArray(update.content)) {
     const texts = update.content.map(extractAcpText).filter((t) => t.length > 0)
     if (texts.length > 0) return texts.join("\n")
     return update.content
   }
   if (update.content !== undefined) return extractAcpText(update.content) || update.content
-  return ""
+  return update.rawOutput ?? ""
 }

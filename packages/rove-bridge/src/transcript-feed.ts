@@ -62,6 +62,7 @@ export interface TranscriptFeedDeps {
 interface Subscriber {
   cursor: string | null
   lastTailKey: string | null
+  lastHistoryTailSig: string | null
   inFlight: boolean
   pendingAgain: boolean
   active: boolean
@@ -137,6 +138,7 @@ export class TranscriptFeed {
     const sub: Subscriber = {
       cursor: opts.cursor ?? null,
       lastTailKey: null,
+      lastHistoryTailSig: null,
       inFlight: false,
       pendingAgain: false,
       active: true,
@@ -244,20 +246,45 @@ export class TranscriptFeed {
         if (!sub.active || res.source !== "history" || !res.history) return
         const messages = res.history.messages ?? []
         const nextCursor = res.cursor ?? sub.cursor
-        if (messages.length === 0 && nextCursor === sub.cursor) return
-        sub.cursor = nextCursor
+        if (messages.length > 0 || nextCursor !== sub.cursor) {
+          sub.cursor = nextCursor
+          if (messages.length > 0) sub.lastHistoryTailSig = JSON.stringify(messages[messages.length - 1])
+          sub.emit({
+            taskId: target.taskId,
+            ...(target.tab ? { tab: target.tab } : {}),
+            source: "history",
+            history: {
+              ...(res.history.sessionId ? { sessionId: res.history.sessionId } : {}),
+              messages,
+              firstIndex: res.history.firstIndex ?? 0,
+              ...(res.history.totalMessages !== undefined ? { totalMessages: res.history.totalMessages } : {}),
+            },
+            cursor: nextCursor,
+            ...(res.olderCursor !== undefined ? { olderCursor: res.olderCursor } : {}),
+          })
+          return
+        }
+        // An in-flight message (e.g. streamed ACP chunks/tool results) grows in place without
+        // advancing message count; re-read the newest entry and emit an in-place replacement.
+        const tailRes = await this.deps.readOutput({ ...base, source: "history", limit: 1 })
+        if (!sub.active || tailRes.source !== "history" || !tailRes.history) return
+        const tailMsgs = tailRes.history.messages ?? []
+        if (tailMsgs.length === 0) return
+        const sig = JSON.stringify(tailMsgs[tailMsgs.length - 1])
+        if (sig === sub.lastHistoryTailSig) return
+        sub.lastHistoryTailSig = sig
+        sub.cursor = tailRes.cursor ?? sub.cursor
         sub.emit({
           taskId: target.taskId,
           ...(target.tab ? { tab: target.tab } : {}),
           source: "history",
           history: {
-            ...(res.history.sessionId ? { sessionId: res.history.sessionId } : {}),
-            messages,
-            firstIndex: res.history.firstIndex ?? 0,
-            ...(res.history.totalMessages !== undefined ? { totalMessages: res.history.totalMessages } : {}),
+            ...(tailRes.history.sessionId ? { sessionId: tailRes.history.sessionId } : {}),
+            messages: tailMsgs,
+            firstIndex: tailRes.history.firstIndex ?? 0,
+            ...(tailRes.history.totalMessages !== undefined ? { totalMessages: tailRes.history.totalMessages } : {}),
           },
-          cursor: nextCursor,
-          ...(res.olderCursor !== undefined ? { olderCursor: res.olderCursor } : {}),
+          cursor: sub.cursor,
         })
         return
       } catch (err) {
@@ -276,8 +303,10 @@ export class TranscriptFeed {
     }
     if (!sub.active) return
     if (fresh.source === "history" && fresh.history) {
+      const freshMsgs = fresh.history.messages ?? []
       sub.cursor = fresh.cursor ?? null
       sub.lastTailKey = null
+      sub.lastHistoryTailSig = freshMsgs.length > 0 ? JSON.stringify(freshMsgs[freshMsgs.length - 1]) : null
       void this.ensureWatch(target, true)
       sub.emit({
         taskId: target.taskId,
@@ -286,7 +315,7 @@ export class TranscriptFeed {
         source: "history",
         history: {
           ...(fresh.history.sessionId ? { sessionId: fresh.history.sessionId } : {}),
-          messages: fresh.history.messages ?? [],
+          messages: freshMsgs,
           firstIndex: fresh.history.firstIndex ?? 0,
           ...(fresh.history.totalMessages !== undefined ? { totalMessages: fresh.history.totalMessages } : {}),
         },

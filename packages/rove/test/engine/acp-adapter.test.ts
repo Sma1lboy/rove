@@ -6,7 +6,7 @@
  *  - Registry / preset / plugin wiring and `_acp-bridge` argv construction
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { PassThrough } from "node:stream"
@@ -16,7 +16,11 @@ import {
   ensureAcpBridgeWrapped,
   insertAcpBridgeFlags,
 } from "@sma1lboy/rove-core/engine/acp-local/adapter.ts"
-import { parseAcpBridgeArgs, pickAutoApproveOption } from "@sma1lboy/rove-core/engine/acp-local/bridge-runner.ts"
+import {
+  isTranscriptAcpUpdate,
+  parseAcpBridgeArgs,
+  pickAutoApproveOption,
+} from "@sma1lboy/rove-core/engine/acp-local/bridge-runner.ts"
 import { AcpClient } from "@sma1lboy/rove-core/engine/acp-local/client.ts"
 import {
   AcpTurnDetector,
@@ -30,6 +34,7 @@ import {
   normalizeAcpRecords,
   parseAcpJsonl,
 } from "@sma1lboy/rove-core/engine/acp-local/normalize.ts"
+import { extractAcpToolOutput } from "@sma1lboy/rove-core/engine/acp-local/protocol.ts"
 import { clearPluginEngines, isContribEngine } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
 import {
   ENGINE_PROTOCOLS,
@@ -339,6 +344,30 @@ describe("ACP history store and turn detector", () => {
     expect(byFile?.marker?.id).toBe(scan.marker?.id)
     expect(latestAcpCompletionMarkerFromJsonl("")).toBeNull()
   })
+
+  it("canonicalizes symlinked worktree paths and extracts diff content when rawOutput is empty", async () => {
+    const realWt = join(home, "real-wt")
+    const linkWt = join(home, "link-wt")
+    mkdirSync(realWt, { recursive: true })
+    symlinkSync(realWt, linkWt)
+    appendAcpTranscriptRecord(
+      realWt,
+      "sess-sym",
+      { type: "user_message", text: "ping", timestamp: "2026-11-28T02:00:00Z" },
+      home,
+    )
+    const reader = acpHistoryReaderFor(home)
+    expect(await reader.listSessionIdsForWorktree(linkWt)).toEqual(["sess-sym"])
+    expect(
+      extractAcpToolOutput({
+        sessionUpdate: "tool_call_update",
+        toolCallId: "c1",
+        status: "completed",
+        rawOutput: {},
+        content: [{ type: "diff", path: "hello.txt", newText: "hi" }],
+      }),
+    ).toBe("hello.txt\nhi")
+  })
 })
 
 describe("ACP registry, preset, plugin, and launch wiring", () => {
@@ -381,13 +410,15 @@ describe("ACP registry, preset, plugin, and launch wiring", () => {
   it("parses _acp-bridge flags cleanly without colliding with agent args", () => {
     const wrapped = insertAcpBridgeFlags(
       ensureAcpBridgeWrapped(["agent-bin", "--resume", "agent-flag"], ["rove"]),
-      ["--bypass-permissions", "--resume", "sess-1", "--prompt", "hi"],
+      ["--bypass-permissions", "--model", "fast-1", "--resume", "sess-1", "--prompt", "hi"],
       ["rove"],
     )
     expect(wrapped).toEqual([
       "rove",
       "_acp-bridge",
       "--bypass-permissions",
+      "--model",
+      "fast-1",
       "--resume",
       "sess-1",
       "--prompt",
@@ -399,10 +430,13 @@ describe("ACP registry, preset, plugin, and launch wiring", () => {
     ])
     expect(parseAcpBridgeArgs(wrapped.slice(2))).toEqual({
       bypassPermissions: true,
+      model: "fast-1",
       resumeSessionId: "sess-1",
       initialPrompt: "hi",
       agentArgv: ["agent-bin", "--resume", "agent-flag"],
     })
+    expect(isTranscriptAcpUpdate({ sessionUpdate: "agent_message_chunk", content: "ok" })).toBe(true)
+    expect(isTranscriptAcpUpdate({ sessionUpdate: "available_commands_update" })).toBe(false)
   })
 
   it("loads plugin [[engines]] with protocol = 'acp' without requiring screen rules", () => {
@@ -444,10 +478,11 @@ describe("ACP registry, preset, plugin, and launch wiring", () => {
     expect(engineEntry("demo-acp").createTurnDetector().supportsCompletionMarkers()).toBe(true)
   })
 
-  it("identifies a running _acp-bridge child in the foreground process tree", () => {
+  it("identifies a running _acp-bridge child in the foreground process tree even when wrapping a known CLI", () => {
     const rows = [
       { pid: 100, ppid: 1, args: "/bin/zsh -ilc ..." },
       { pid: 200, ppid: 100, args: "bun /path/rove.ts _acp-bridge -- unknown-acp-agent" },
+      { pid: 201, ppid: 200, args: "claude --acp" },
     ]
     expect(foregroundEngineIn(rows, 100)?.vendor).toBe("acp")
   })

@@ -192,6 +192,11 @@ function walkDescendants(
  * tree names no built-in.
  */
 export function foregroundEngineIn(rows: readonly ProcRow[], rootPid: number): ForegroundEngine | null {
+  // Check the ACP bridge first so a wrapped stdio agent isn't misread as a standalone CLI.
+  const acpBridge = walkDescendants(rows, rootPid, (args) =>
+    args.trim().split(/\s+/).includes(ACP_BRIDGE_SUBCOMMAND) ? ACP_PROTOCOL : null,
+  )
+  if (acpBridge) return acpBridge
   const builtin = walkDescendants(rows, rootPid, vendorFromArgv)
   if (builtin) return builtin
   const custom = customEngineBinaries()
@@ -203,9 +208,7 @@ export function foregroundEngineIn(rows: readonly ProcRow[], rootPid: number): F
     )
     if (matched) return matched
   }
-  return walkDescendants(rows, rootPid, (args) =>
-    args.trim().split(/\s+/).includes(ACP_BRIDGE_SUBCOMMAND) ? ACP_PROTOCOL : null,
-  )
+  return null
 }
 
 /**

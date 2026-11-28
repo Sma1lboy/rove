@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { BridgeRequestError } from "../src/bridge.ts"
 import { composerSendError } from "../src/transcript-composer.tsx"
-import { EMPTY, addPage, isTranscriptUpdateEvent } from "../src/transcript-data.ts"
+import { EMPTY, addPage, isTranscriptUpdateEvent, toolSummary } from "../src/transcript-data.ts"
 import { type TranscriptState, applyTranscriptUpdate } from "../src/transcript-load.ts"
 
 describe("applyTranscriptUpdate", () => {
@@ -79,6 +79,7 @@ describe("applyTranscriptUpdate", () => {
     expect(isTranscriptUpdateEvent({ taskId: "T1", source: "terminal", cursor: null })).toBe(true)
     expect(isTranscriptUpdateEvent({ taskId: "T1", source: "bogus" })).toBe(false)
     expect(isTranscriptUpdateEvent(null)).toBe(false)
+    expect(toolSummary({ Path: "/repo/hello.txt", Content: "hi" })).toBe("/repo/hello.txt")
   })
 })
 

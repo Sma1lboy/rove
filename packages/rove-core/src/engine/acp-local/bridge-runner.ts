@@ -3,19 +3,23 @@
  *
  * Bridges a human/API PTY session on stdin/stdout to an ACP agent speaking JSON-RPC 2.0
  * on piped stdio:
- *  - Performs `initialize` + `session/new` (or `session/load` on `--resume`)
+ *  - Performs `initialize` + `session/new` (or `session/load` on `--resume`) + optional `session/set_model`
  *  - Streams `session/update` text/thinking/tool calls to both the terminal and Rove's
  *    ACP transcript JSONL store (driving `rove api read-output` and web `TranscriptView`)
- *  - Emits OSC 7501 program-status sequences so Rove's PTY host updates daemon activity
- *    badges (`working`, `blocked`, `done`, `error`) without per-CLI screen scraping
+ *  - Reports normalized `engine.reportEvent` hooks to the daemon (recording `sessionId` for
+ *    resume and driving activity state) and emits OSC 7501 sequences as standalone fallback
  *  - Translates Ctrl+C mid-turn into ACP `session/cancel`
  */
 
 import { spawn } from "node:child_process"
+import { existsSync } from "node:fs"
 import { createInterface } from "node:readline"
 import { flagValue, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
+import type { EngineActivityDetail, EngineActivityKind } from "../hook-events.ts"
 import { AcpClient } from "./client.ts"
-import { appendAcpTranscriptRecord } from "./history.ts"
+import { acpSessionFilePath, appendAcpTranscriptRecord } from "./history.ts"
+import { activityFromAcpStopReason, activityFromAcpUpdate } from "./normalize.ts"
 import type {
   AcpPermissionOption,
   AcpPermissionOutcome,
@@ -26,27 +30,43 @@ import type {
 } from "./protocol.ts"
 import { extractAcpText } from "./protocol.ts"
 
+const TRANSCRIPT_UPDATES = new Set([
+  "agent_message_chunk",
+  "agent_thought_chunk",
+  "user_message_chunk",
+  "tool_call",
+  "tool_call_update",
+])
+
 export interface ParsedAcpBridgeArgs {
   readonly resumeSessionId?: string
   readonly initialPrompt?: string
+  readonly model?: string
   readonly bypassPermissions: boolean
   readonly agentArgv: readonly string[]
 }
 
-/** Parse `rove _acp-bridge [--resume ID] [--prompt TEXT] [--bypass-permissions] -- <agent-argv...>`. */
+/** Parse `rove _acp-bridge [--resume ID] [--model ID] [--prompt TEXT] [--bypass-permissions] -- <agent-argv...>`. */
 export function parseAcpBridgeArgs(argv: readonly string[]): ParsedAcpBridgeArgs {
   const sep = argv.findIndex((token) => token === "--")
   const bridgeFlags = sep >= 0 ? argv.slice(0, sep) : []
   const agentArgv = sep >= 0 ? argv.slice(sep + 1) : argv
   const resumeSessionId = flagValue(bridgeFlags, "--resume")
   const initialPrompt = flagValue(bridgeFlags, "--prompt")
+  const model = flagValue(bridgeFlags, "--model")
   const bypassPermissions = switchFlag(bridgeFlags, "--bypass-permissions") === true
   return {
     ...(resumeSessionId ? { resumeSessionId } : {}),
     ...(initialPrompt ? { initialPrompt } : {}),
+    ...(model ? { model } : {}),
     bypassPermissions,
     agentArgv,
   }
+}
+
+/** True when an ACP `session/update` belongs in the persisted conversation transcript. */
+export function isTranscriptAcpUpdate(update: AcpSessionUpdate): boolean {
+  return TRANSCRIPT_UPDATES.has(update.sessionUpdate)
 }
 
 /** Pick the safest auto-approve option when `--bypass-permissions` is enabled. */
@@ -62,6 +82,62 @@ function osc7501(state: "working" | "blocked" | "done" | "idle" | "error", extra
 
 function oscTitle(title: string): void {
   process.stdout.write(`\x1b]0;${title}\x07`)
+}
+
+/** Best-effort daemon `engine.reportEvent` sender for Rove-hosted ACP sessions. */
+function createDaemonReporter(cwd: string) {
+  const taskId = process.env.ROVE_TASK_ID?.trim()
+  const tabId = process.env.ROVE_TAB_ID?.trim()
+  let rpc: Awaited<ReturnType<typeof connectIfRunning>> = null
+  let connecting: Promise<Awaited<ReturnType<typeof connectIfRunning>>> | null = null
+
+  const ensureClient = async () => {
+    if (!taskId) return null
+    if (rpc) return rpc
+    if (!connecting) {
+      connecting = connectIfRunning()
+        .then((client) => {
+          rpc = client
+          return client
+        })
+        .catch(() => null)
+        .finally(() => {
+          connecting = null
+        })
+    }
+    return connecting
+  }
+
+  return {
+    async report(
+      kind: EngineActivityKind,
+      sessionId: string,
+      transcriptPath: string,
+      detail?: EngineActivityDetail,
+    ): Promise<void> {
+      const client = await ensureClient()
+      if (!client || !taskId) return
+      try {
+        await client.request("engine.reportEvent", {
+          taskId,
+          ...(tabId ? { tabId } : {}),
+          cwd,
+          engine: "acp",
+          kind,
+          ...(sessionId ? { sessionId } : {}),
+          ...(transcriptPath ? { transcriptPath } : {}),
+          ...(detail ? { detail } : {}),
+        })
+      } catch {
+        rpc?.close()
+        rpc = null
+      }
+    },
+    close(): void {
+      rpc?.close()
+      rpc = null
+    },
+  }
 }
 
 /** Run `rove _acp-bridge`. Exits with the agent's exit code (or 1 on setup error). */
@@ -85,8 +161,11 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
     process.exit(1)
   }
 
+  const reporter = createDaemonReporter(cwd)
   let activeSessionId = ""
+  let transcriptPath = ""
   let turnActive = false
+  let suppressReplay = false
   let awaitingPermission: ((line: string) => void) | null = null
   let streamedNewline = true
 
@@ -102,21 +181,34 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
 
   const client = new AcpClient(child.stdout, child.stdin, {
     onUpdate: (sid, update: AcpSessionUpdate) => {
+      if (update.sessionUpdate === "session_info_update" && typeof update.title === "string" && update.title.trim()) {
+        oscTitle(update.title.trim())
+        return
+      }
+      if (suppressReplay) return
       const targetSid = sid || activeSessionId
-      if (targetSid) {
-        appendAcpTranscriptRecord(cwd, targetSid, {
+      if (targetSid && isTranscriptAcpUpdate(update)) {
+        transcriptPath = appendAcpTranscriptRecord(cwd, targetSid, {
           type: "session_update",
           update,
           timestamp: new Date().toISOString(),
         })
+      }
+      const lifecycle = activityFromAcpUpdate(update)
+      if (lifecycle && targetSid) {
+        void reporter.report(lifecycle.kind, targetSid, transcriptPath, lifecycle.detail)
       }
       renderUpdateToTerminal(update, writeOut, ensureNewline)
     },
     onPermissionRequest: async (params: AcpPermissionRequestParams): Promise<AcpPermissionOutcome> => {
       if (parsed.bypassPermissions) return pickAutoApproveOption(params.options)
       ensureNewline()
-      osc7501("blocked", ":kind=permission")
       const label = params.toolCall?.title ?? params.toolCall?.name ?? "Tool permission"
+      osc7501("blocked", ":kind=permission")
+      void reporter.report("awaiting-input", activeSessionId, transcriptPath, {
+        waiting: "permission",
+        note: label,
+      })
       writeOut(`\n[permission] ${label}\n`)
       params.options.forEach((opt, i) => writeOut(`  ${i + 1}) ${opt.name}\n`))
       writeOut("Select option (number, or empty to cancel): ")
@@ -125,6 +217,7 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
       })
       awaitingPermission = null
       osc7501("working")
+      void reporter.report("turn-start", activeSessionId, transcriptPath)
       const idx = Number.parseInt(choice.trim(), 10) - 1
       const picked = Number.isInteger(idx) && idx >= 0 ? params.options[idx] : undefined
       return picked ? { outcome: "selected", optionId: picked.optionId } : { outcome: "cancelled" }
@@ -151,10 +244,18 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
   const agentName = initRes.agentInfo?.title ?? initRes.agentInfo?.name ?? cmd
   oscTitle(agentName)
 
+  let resumedExisting = false
   try {
     if (parsed.resumeSessionId && initRes.agentCapabilities?.loadSession) {
       activeSessionId = parsed.resumeSessionId
-      await client.loadSession(activeSessionId, cwd)
+      transcriptPath = acpSessionFilePath(cwd, activeSessionId)
+      resumedExisting = existsSync(transcriptPath)
+      suppressReplay = resumedExisting
+      try {
+        await client.loadSession(activeSessionId, cwd)
+      } finally {
+        suppressReplay = false
+      }
     } else {
       const created = await client.newSession(cwd)
       activeSessionId = created.sessionId
@@ -167,14 +268,27 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
     process.exit(1)
   }
 
-  appendAcpTranscriptRecord(cwd, activeSessionId, {
-    type: "session_meta",
-    sessionId: activeSessionId,
-    cwd,
-    agentName,
-    ...(initRes.agentInfo?.version ? { agentVersion: initRes.agentInfo.version } : {}),
-    timestamp: new Date().toISOString(),
-  })
+  if (parsed.model) {
+    try {
+      await client.setModel(activeSessionId, parsed.model)
+    } catch (err) {
+      process.stderr.write(
+        `rove _acp-bridge: session/set_model(${parsed.model}) ignored: ${err instanceof Error ? err.message : String(err)}\n`,
+      )
+    }
+  }
+
+  if (!resumedExisting) {
+    transcriptPath = appendAcpTranscriptRecord(cwd, activeSessionId, {
+      type: "session_meta",
+      sessionId: activeSessionId,
+      cwd,
+      agentName,
+      ...(initRes.agentInfo?.version ? { agentVersion: initRes.agentInfo.version } : {}),
+      timestamp: new Date().toISOString(),
+    })
+  }
+  await reporter.report("session-start", activeSessionId, transcriptPath)
   osc7501("idle")
   writeOut(`${agentName} (ACP session ${activeSessionId})\n`)
 
@@ -182,50 +296,64 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
     const text = promptText.trim()
     if (!text) return
     turnActive = true
-    appendAcpTranscriptRecord(cwd, activeSessionId, {
+    transcriptPath = appendAcpTranscriptRecord(cwd, activeSessionId, {
       type: "user_message",
       text,
       timestamp: new Date().toISOString(),
     })
     osc7501("working")
+    await reporter.report("turn-start", activeSessionId, transcriptPath)
     try {
       const res = await client.prompt(activeSessionId, text)
       ensureNewline()
-      appendAcpTranscriptRecord(cwd, activeSessionId, {
+      transcriptPath = appendAcpTranscriptRecord(cwd, activeSessionId, {
         type: "turn_end",
         stopReason: res.stopReason,
         timestamp: new Date().toISOString(),
       })
-      osc7501("done")
+      const endKind = activityFromAcpStopReason(res.stopReason)
+      osc7501(res.stopReason === "cancelled" ? "idle" : "done")
+      await reporter.report(endKind, activeSessionId, transcriptPath)
     } catch (err) {
       ensureNewline()
       const msg = err instanceof Error ? err.message : String(err)
       writeOut(`\x1b[31mError: ${msg}\x1b[0m\n`)
-      appendAcpTranscriptRecord(cwd, activeSessionId, {
+      transcriptPath = appendAcpTranscriptRecord(cwd, activeSessionId, {
         type: "turn_end",
         stopReason: "error",
         error: msg,
         timestamp: new Date().toISOString(),
       })
       osc7501("error")
+      await reporter.report("turn-failed", activeSessionId, transcriptPath, { failure: "other", note: msg })
     } finally {
       turnActive = false
     }
   }
 
-  process.on("SIGINT", () => {
+  const rl = createInterface({ input: process.stdin, output: process.stdout, prompt: "\n> " })
+  // Advertise DECSET 2004 so Rove's `awaitPasteReady` delivers follow-up prompts immediately.
+  process.stdout.write("\x1b[?2004h")
+
+  const shutdown = (code: number): void => {
+    process.stdout.write("\x1b[?2004l")
+    void reporter.report("session-end", activeSessionId, transcriptPath).finally(() => reporter.close())
+    client.close()
+    child.kill()
+    process.exit(code)
+  }
+
+  const handleInterrupt = (): void => {
     if (turnActive && activeSessionId) {
       client.cancel(activeSessionId)
       return
     }
-    client.close()
-    child.kill()
-    process.exit(0)
-  })
+    shutdown(0)
+  }
 
-  if (parsed.initialPrompt) await runTurn(parsed.initialPrompt)
+  process.on("SIGINT", handleInterrupt)
+  rl.on("SIGINT", handleInterrupt)
 
-  const rl = createInterface({ input: process.stdin, output: process.stdout, prompt: "\n> " })
   const queue: string[] = []
   let draining = false
 
@@ -256,12 +384,23 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
   })
 
   rl.on("close", () => {
+    process.stdout.write("\x1b[?2004l")
+    void reporter.report("session-end", activeSessionId, transcriptPath).finally(() => reporter.close())
     client.close()
     child.kill()
   })
 
-  rl.prompt()
+  if (parsed.initialPrompt) {
+    queue.push(parsed.initialPrompt)
+    void drain()
+  } else {
+    rl.prompt()
+  }
+
   const code = await exitPromise
+  process.stdout.write("\x1b[?2004l")
+  await reporter.report("session-end", activeSessionId, transcriptPath)
+  reporter.close()
   rl.close()
   client.close()
   process.exit(code)

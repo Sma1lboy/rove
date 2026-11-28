@@ -83,6 +83,7 @@ export function createAcpEngineEntry(
     capabilities: acpCapabilities,
     identity: overrides.identity ?? acpIdentity,
     hostedStartArgv: (argv) => ensureAcpBridgeWrapped(argv),
+    modelArgv: (base, model) => insertAcpBridgeFlags(base, ["--model", model]),
     permissionBypass: {
       argv: (argv) => insertAcpBridgeFlags(argv, ["--bypass-permissions"]),
       present: ["--bypass-permissions"],

@@ -131,6 +131,52 @@ describe("TranscriptFeed", () => {
     expect(received[0]?.cursor).toBe("fresh-1")
     unsub()
   })
+
+  test("re-emits the newest message in place when an in-flight turn grows without advancing count", async () => {
+    let tailText = "step 1"
+    const feed = new TranscriptFeed({
+      debounceMs: 0,
+      readOutput: async ({ cursor, limit }) => {
+        if (cursor) {
+          return {
+            source: "history",
+            history: { sessionId: "s1", messages: [], firstIndex: 2, totalMessages: 2 },
+            cursor,
+          }
+        }
+        expect(limit).toBe(1)
+        return {
+          source: "history",
+          history: {
+            sessionId: "s1",
+            messages: [{ role: "assistant", blocks: [{ type: "text", text: tailText }] }],
+            firstIndex: 1,
+            totalMessages: 2,
+          },
+          cursor: "c2",
+        }
+      },
+    })
+
+    const received: TranscriptUpdatePush[] = []
+    const unsub = feed.subscribe({ taskId: "T1", cursor: "c2" }, (u) => received.push(u))
+
+    feed.poke("T1")
+    await waitUntil(() => received.length === 1)
+    expect(received[0]?.reset).toBeUndefined()
+    expect(received[0]?.history?.firstIndex).toBe(1)
+
+    // Unchanged tail emits nothing; grown tail emits an in-place update.
+    feed.poke("T1")
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(received).toHaveLength(1)
+
+    tailText = "step 1 + final reply"
+    feed.poke("T1")
+    await waitUntil(() => received.length === 2)
+    expect(received[1]?.history?.firstIndex).toBe(1)
+    unsub()
+  })
 })
 
 describe("bridge transcript.subscribe / unsubscribe over WebSocket", () => {

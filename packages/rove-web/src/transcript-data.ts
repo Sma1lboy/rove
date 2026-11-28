@@ -100,8 +100,10 @@ export function toolSummary(input: unknown): string {
       : Array.isArray(value) && value.every((v) => typeof v === "string")
         ? value.join(" ")
         : ""
+  const lower = new Map<string, unknown>()
+  for (const [k, v] of Object.entries(fields)) lower.set(k.toLowerCase(), v)
   for (const key of SUMMARY_KEYS) {
-    const text = as(fields[key])
+    const text = as(fields[key] ?? lower.get(key))
     if (text.trim()) return clip(text)
   }
   for (const value of Object.values(fields)) {
