@@ -86,7 +86,7 @@ async function tokenCmd(argv: string[]): Promise<void> {
     return
   }
   if (verb === "list") {
-    const json = rest.includes("--json")
+    const json = parseArgs({ args: rest, options: { json: { type: "boolean" } } }).values.json === true
     const res = await rpc<{ address: { url: string; recipient: string } | null; tokens: TokenRow[] }>("inbox.status")
     if (json) return void console.log(JSON.stringify(res, null, 2))
     if (!res.address) return void console.log(`No inbox yet: \`${CLI} token add\` makes one.`)
