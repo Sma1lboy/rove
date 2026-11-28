@@ -135,6 +135,17 @@ describe("moveTaskToProject", () => {
     expect(back).toMatchObject({ repo: repoA, worktreePath: session.worktreePath })
   })
 
+  it("a directory session with a worktree child goes to Ungrouped; the child follows and keeps its repo", async () => {
+    const session = await orch.openDirectoryTask({ dir: home })
+    await orch.moveTaskToProject(session.id, repoA)
+    const child = await seedWorktreeTask(repoB, { parentTaskId: session.id, archived: true, worktreePath: "" })
+    const out = await orch.moveTaskToProject(session.id, null)
+    expect(out.moved).toContain(String(child.id))
+    expect(isUngrouped(orch.getTask(session.id) ?? {})).toBe(true)
+    expect(orch.getTask(child.id)).toMatchObject({ repo: repoB, parentTaskId: session.id, branch: "feat/x" })
+    expect(orch.getTask(child.id)?.gitRepo).toBeUndefined()
+  })
+
   it.each([
     ["a worktree task", async () => (await seedWorktreeTask(repoA)).id, "TASK_NOT_MOVABLE"],
     [

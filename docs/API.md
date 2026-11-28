@@ -1799,9 +1799,11 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
   - `--no-project`: the reverse, for a directory session: move it (and its
     children) back into Ungrouped. As with `--project`, only the grouping
     changes, and it stays in Ungrouped until another explicit move, whatever
-    its cwd. `.project.repo` is `null`. Refusals: `SAME_PROJECT` (already
-    Ungrouped), `TASK_NOT_MOVABLE` (a worktree session, which belongs to its
-    repo, or a routine or multi-repo session), `CHILD_NOT_MOVABLE`,
+    its cwd. Worktree children, archived ones included, stay in the repo that
+    cut them and still show under the parent. `.project.repo` is `null`.
+    Refusals: `SAME_PROJECT` (already Ungrouped), `TASK_NOT_MOVABLE` (the
+    session itself is a worktree session, which belongs to its repo, or a
+    routine or multi-repo session), `CHILD_NOT_MOVABLE`,
     `REMOTE_MOVE_UNSUPPORTED`; with `--project` it is `CONFLICTING_FLAGS`.
     "Move session to…" lists Ungrouped first for such a session.
   - `--group GROUPID` (with `--parent` only): move every task of one fan-out
