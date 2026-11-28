@@ -1,5 +1,6 @@
 import type { DaemonActivityRegistry } from "./activity-registry"
 import type { AttentionInboxStore } from "./attention-inbox"
+import { logDaemonError } from "./crash-log"
 import { type DeliveryDeps, trackDeliveryTurn } from "./delivery-ops"
 import { statusActivity } from "./osc-signals"
 import type { ProgramStatusEvent } from "./program-status-event"
@@ -8,7 +9,7 @@ import type { ProgramStatusEvent } from "./program-status-event"
 export function programStatusActivity(
   activity: DaemonActivityRegistry,
   taskExists: (id: string) => boolean,
-  inbox?: Pick<AttentionInboxStore, "record" | "deleteEpisode">,
+  inbox?: Pick<AttentionInboxStore, "record" | "deleteEpisode" | "claimStatus">,
   deliveries?: DeliveryDeps,
   /** The task a PTY's conversation belongs to (a migrated child owns its parent-keyed PTY); default the key's task. */
   ownerOf: (taskId: string, tabId: string) => string = (id) => id,
@@ -30,6 +31,11 @@ export function programStatusActivity(
       const first = seen.keys().next().value
       if (first !== undefined) seen.delete(first)
     }
+    // Started here, read at the end: the arbitration between must stay in this tick, since consecutive reports share a millisecond.
+    const fresh = inbox?.claimStatus(event.at).catch((err) => {
+      logDaemonError("program-status-mark", err)
+      return true
+    })
     if (event.status === null) {
       if (ownClaim) {
         activity.reportProgramStatus(taskId, tabId, "turn-interrupted", undefined, undefined, event.at)
@@ -44,6 +50,8 @@ export function programStatusActivity(
     // Tracked first: a turn that closed a routine delivery raises no `turn_complete` row.
     const closed = deliveries ? await trackDeliveryTurn(deliveries, taskId, tabId, report.kind, report.detail) : false
     if (event.status.state === "idle") await inbox?.deleteEpisode(taskId, tabId)
-    else if (!closed) await inbox?.record(taskId, report.kind, report.detail, tabId)
+    // A tab's first status after a restart is the host's replay, unless it is newer than what the last daemon took.
+    else if (!closed && (previous || (await fresh) !== false))
+      await inbox?.record(taskId, report.kind, report.detail, tabId)
   }
 }

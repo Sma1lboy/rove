@@ -27,6 +27,8 @@ interface AttentionInboxFile {
   readonly items: AttentionInboxItem[]
   /** PTY generations already raised as `restored`: an acked one never comes back, across daemon restarts. */
   readonly restoresSeen?: string[]
+  /** Time of the newest program status a daemon took: what a restarted one need not file again. */
+  readonly statusMark?: number
 }
 
 /** One freeze-restored PTY session, as the host lists it. */
@@ -76,8 +78,10 @@ function normalizeItem(value: unknown): AttentionInboxItem | null {
   }
 }
 
-async function readStore(path: string): Promise<{ items: AttentionInboxItem[]; restoresSeen: string[] }> {
-  const empty = { items: [], restoresSeen: [] }
+async function readStore(
+  path: string,
+): Promise<{ items: AttentionInboxItem[]; restoresSeen: string[]; statusMark: number }> {
+  const empty = { items: [], restoresSeen: [], statusMark: 0 }
   try {
     const parsed = JSON.parse(await readFile(path, "utf8")) as Partial<AttentionInboxFile>
     if (!Array.isArray(parsed.items)) return empty
@@ -86,6 +90,7 @@ async function readStore(path: string): Promise<{ items: AttentionInboxItem[]; r
       restoresSeen: Array.isArray(parsed.restoresSeen)
         ? parsed.restoresSeen.filter((g): g is string => typeof g === "string")
         : [],
+      statusMark: typeof parsed.statusMark === "number" && Number.isFinite(parsed.statusMark) ? parsed.statusMark : 0,
     }
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code
@@ -104,11 +109,13 @@ async function writeStore(
   path: string,
   items: readonly AttentionInboxItem[],
   restoresSeen: ReadonlySet<string>,
+  statusMark: number,
 ): Promise<void> {
   const body: AttentionInboxFile = {
     version: 1,
     items: [...items],
     ...(restoresSeen.size > 0 ? { restoresSeen: [...restoresSeen] } : {}),
+    ...(statusMark > 0 ? { statusMark } : {}),
   }
   await writeJsonAtomic(path, body)
 }
@@ -116,6 +123,9 @@ async function writeStore(
 export class AttentionInboxStore {
   private readonly items = new Map<string, AttentionInboxItem>()
   private restoresSeen = new Set<string>()
+  private statusMark = 0
+  /** {@link statusMark} as the last daemon left it: fixed for this one's life. */
+  private statusMarkAtBoot = 0
   private projection: () => AttentionInboxItem[] = () => []
   private hidden: (taskId: string) => boolean = () => false
   /** False until one read SUCCEEDED; {@link commit} refuses to write before that. */
@@ -129,10 +139,11 @@ export class AttentionInboxStore {
 
   async init(): Promise<void> {
     await this.enqueue(async () => {
-      const { items, restoresSeen } = await readStore(this.path)
+      const { items, restoresSeen, statusMark } = await readStore(this.path)
       this.items.clear()
       for (const item of items) this.items.set(attentionInboxItemKey(item), item)
       this.restoresSeen = new Set(restoresSeen)
+      this.statusMark = this.statusMarkAtBoot = statusMark
       this.loaded = true
       this.publish()
     })
@@ -196,6 +207,22 @@ export class AttentionInboxStore {
         })
       }
       await this.commit(next)
+    })
+  }
+
+  /**
+   * Remember a program status stamped `at`. False when the daemon before this one had already taken
+   * one that new: the PTY host replays every tab's standing status to a restarted daemon, and a
+   * status filed once must not come back as a fresh row, least of all one the user acked.
+   */
+  async claimStatus(at: number): Promise<boolean> {
+    return this.enqueue(async () => {
+      if (this.loaded && at > this.statusMark) {
+        await writeStore(this.path, [...this.items.values()], this.restoresSeen, at)
+        this.statusMark = at
+      }
+      // ponytail: a system clock set back hides a tab's first status until it passes the mark; key the mark by PTY generation if that bites.
+      return at > this.statusMarkAtBoot
     })
   }
 
@@ -361,7 +388,7 @@ export class AttentionInboxStore {
     if (!this.loaded) throw new Error(`attention inbox never loaded (${this.path}) — refusing to overwrite it`)
     // Sorted ascending by `at`, so the tail is the newest — prune-oldest.
     const items = [...next.values()].sort(compareItems).slice(-MAX_EPISODES)
-    await writeStore(this.path, items, restoresSeen)
+    await writeStore(this.path, items, restoresSeen, this.statusMark)
     this.restoresSeen = restoresSeen
     this.items.clear()
     for (const item of items) this.items.set(attentionInboxItemKey(item), item)
