@@ -2,7 +2,7 @@
 export function Chevron(props: { readonly className?: string; readonly right?: boolean }) {
   return (
     <svg
-      className={`block size-2.5 flex-none transition-[rotate,opacity] duration-120 ease-[ease] motion-reduce:transition-none ${props.right ? "-rotate-90 is-right" : ""} ${props.className ?? ""}`}
+      className={`block size-2.5 flex-none transition-[rotate,opacity] duration-150 ease-[ease] motion-reduce:transition-none ${props.right ? "-rotate-90 is-right" : ""} ${props.className ?? ""}`}
       viewBox="0 0 10 10"
       aria-hidden="true"
     >
