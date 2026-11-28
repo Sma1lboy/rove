@@ -31,10 +31,10 @@ const SKILL_DIR = join(ROOT, ".agents", "skills", "rove")
  * Regenerate with the command the failure message prints.
  */
 const FINGERPRINT = {
-  version: 142,
+  version: 143,
   sha256: {
-    "SKILL.md": "984718948de3ff6ee4d7e870a1095825daf192587687b419a0a36245ef3d23d9",
-    "references/api-flags.md": "82b3c8fa240c69d2c3dbc3eb5a91bfcb70ce05d183fc7898f7f0cccaf530618b",
+    "SKILL.md": "01e92870a3fabbce19c30d47a5fe05aac0af6ac1a7215bd5a8f4ea2c5b1b561f",
+    "references/api-flags.md": "95477cfc38bc1470f9d89e2125a6ee8a7265ef6f38543806d7a408bb89bd9779",
   },
 } as const
 
