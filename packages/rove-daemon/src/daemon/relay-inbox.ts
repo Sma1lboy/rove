@@ -1,0 +1,336 @@
+/**
+ * Relay Inbox: an end-to-end encrypted drop box an outside agent posts to through the hosted relay
+ * (docs/ROUTINES.md § Inbox). This machine holds the age X25519 key and the tokens; the relay
+ * forwards ciphertext it cannot read. Each delivery is an age-encrypted JSON envelope
+ * `{token, ts, nonce, text}`; a valid one fires the token's routine with `text` in the prompt.
+ *
+ * One JSON file, 0600, beside the bridge config. Tokens are stored as sha256 hashes; the
+ * plaintext is shown once, at `tokenAdd`.
+ */
+
+import { createHash, randomBytes } from "node:crypto"
+import { readFile } from "node:fs/promises"
+import { homedir } from "node:os"
+import { join } from "node:path"
+import { Decrypter, Encrypter, armor, generateX25519Identity, identityToRecipient } from "age-encryption"
+import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../compat-env.ts"
+import { serialized, writeJsonAtomic } from "./json-file.ts"
+
+export const DEFAULT_INBOX_SERVER = "https://relay.sma1lboy.me"
+/** The relay refuses bodies over 64 KB; the text inside gets a little less. */
+export const INBOX_TEXT_MAX_CHARS = 48_000
+const MAX_SKEW_MS = 5 * 60_000
+const RECENT_KEPT = 20
+
+export interface InboxAddress {
+  readonly server: string
+  /** 128-bit base64url; derived from `agentKey`, so only the holder of the key can serve it. */
+  readonly id: string
+  /** What the bridge presents to the relay to serve this inbox. Never leaves this machine otherwise. */
+  readonly agentKey: string
+  readonly identity: string
+  readonly recipient: string
+}
+
+export interface InboxDeliveryRecord {
+  readonly at: string
+  readonly accepted: boolean
+  readonly reason: string
+}
+
+export interface InboxToken {
+  readonly name: string
+  readonly hash: string
+  readonly routineId: string
+  /** Sustained deliveries per second, and how many may come at once. */
+  readonly rate: number
+  readonly burst: number
+  readonly daily?: number
+  readonly expiresAt?: string
+  readonly createdAt: string
+  lastUsedAt?: string
+  bucket: { tokens: number; at: number }
+  day: { date: string; count: number }
+  /** Accepted / rejected counts per hour bucket (epoch hour → [ok, refused]); the last 24 are kept. */
+  hours: Record<string, [number, number]>
+  recent: InboxDeliveryRecord[]
+}
+
+interface InboxFile {
+  version: 1
+  address: InboxAddress | null
+  tokens: InboxToken[]
+}
+
+/** Why a delivery was refused, and the HTTP status the relay answers the sender with. */
+export type InboxVerdict =
+  | { ok: true; token: InboxToken; text: string }
+  | { ok: false; status: 401 | 409 | 413 | 429; reason: string; token?: InboxToken }
+
+export function defaultInboxPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
+  return join(homeDir, ROVE_STATE_DIR_BASENAME, "bridge", "inbox.json")
+}
+
+export function inboxIdOf(agentKey: string): string {
+  return createHash("sha256").update(agentKey).digest().subarray(0, 16).toString("base64url")
+}
+
+export function tokenHash(token: string): string {
+  return createHash("sha256").update(token).digest("hex")
+}
+
+/** `2/s`, `30/m`, `100/h` → per second. */
+export function parseRate(text: string): number | null {
+  const m = /^(\d+(?:\.\d+)?)\/(s|m|h)$/.exec(text.trim())
+  if (!m) return null
+  const n = Number(m[1]) / { s: 1, m: 60, h: 3600 }[m[2] as "s" | "m" | "h"]
+  return n > 0 ? n : null
+}
+
+/** `30d`, `12h` → ms. */
+export function parseDuration(text: string): number | null {
+  const m = /^(\d+)(d|h)$/.exec(text.trim())
+  return m ? Number(m[1]) * (m[2] === "d" ? 86_400_000 : 3_600_000) : null
+}
+
+export async function newInboxAddress(server: string): Promise<InboxAddress> {
+  const identity = await generateX25519Identity()
+  const agentKey = randomBytes(32).toString("base64url")
+  return { server, id: inboxIdOf(agentKey), agentKey, identity, recipient: await identityToRecipient(identity) }
+}
+
+export function inboxUrl(address: Pick<InboxAddress, "server" | "id">): string {
+  return `${address.server.replace(/\/+$/, "")}/in/${address.id}`
+}
+
+/** What a sender runs: `age` encrypts the envelope to the inbox's key, curl posts it. */
+export function encryptEnvelope(recipient: string, envelope: unknown): Promise<Uint8Array> {
+  const e = new Encrypter()
+  e.addRecipient(recipient)
+  return e.encrypt(JSON.stringify(envelope))
+}
+
+async function decryptEnvelope(identity: string, body: Uint8Array): Promise<unknown> {
+  const head = new TextDecoder().decode(body.subarray(0, 40))
+  const binary = head.startsWith("-----BEGIN AGE ENCRYPTED FILE-----") ? armor.decode(new TextDecoder().decode(body)) : body
+  const d = new Decrypter()
+  d.addIdentity(identity)
+  return JSON.parse(await d.decrypt(binary, "text"))
+}
+
+const hourOf = (ms: number): string => String(Math.floor(ms / 3_600_000))
+
+function record(token: InboxToken, now: number, accepted: boolean, reason: string): void {
+  const hour = hourOf(now)
+  const counts = token.hours[hour] ?? [0, 0]
+  counts[accepted ? 0 : 1] += 1
+  token.hours[hour] = counts
+  const oldest = Number(hour) - 24
+  for (const h of Object.keys(token.hours)) if (Number(h) <= oldest) delete token.hours[h]
+  token.recent = [{ at: new Date(now).toISOString(), accepted, reason }, ...token.recent].slice(0, RECENT_KEPT)
+  token.lastUsedAt = new Date(now).toISOString()
+}
+
+export function last24h(token: Pick<InboxToken, "hours">, now: number): { accepted: number; rejected: number } {
+  const oldest = Number(hourOf(now)) - 24
+  let accepted = 0
+  let rejected = 0
+  for (const [h, [ok, no]] of Object.entries(token.hours)) {
+    if (Number(h) <= oldest) continue
+    accepted += ok
+    rejected += no
+  }
+  return { accepted, rejected }
+}
+
+function readEnvelope(value: unknown): { token: string; ts: number; nonce: string; text: string } | null {
+  if (!value || typeof value !== "object") return null
+  const v = value as Record<string, unknown>
+  if (typeof v.token !== "string" || typeof v.nonce !== "string" || typeof v.text !== "string") return null
+  if (typeof v.ts !== "number" || !Number.isFinite(v.ts)) return null
+  if (v.nonce.length < 8 || v.nonce.length > 128) return null
+  return { token: v.token, ts: v.ts, nonce: v.nonce, text: v.text }
+}
+
+export class RelayInboxStore {
+  #file: InboxFile = { version: 1, address: null, tokens: [] }
+  #loaded = false
+  // ponytail: replay set is in memory; a daemon restart forgets it, the 5-minute ts window bounds the gap.
+  #nonces = new Map<string, number>()
+
+  constructor(readonly path: string) {}
+
+  async #load(): Promise<InboxFile> {
+    if (this.#loaded) return this.#file
+    try {
+      const raw = JSON.parse(await readFile(this.path, "utf8")) as Partial<InboxFile>
+      this.#file = { version: 1, address: raw.address ?? null, tokens: Array.isArray(raw.tokens) ? raw.tokens : [] }
+    } catch {
+      // Absent or unreadable: an empty inbox; a broken file is overwritten on the next write.
+    }
+    this.#loaded = true
+    return this.#file
+  }
+
+  #save(): Promise<void> {
+    return writeJsonAtomic(this.path, this.#file, { mode: 0o600 })
+  }
+
+  async read(): Promise<InboxFile> {
+    return await this.#load()
+  }
+
+  /** The address, made on first use. */
+  ensureAddress(server = DEFAULT_INBOX_SERVER): Promise<InboxAddress> {
+    return serialized(this.path, async () => {
+      const file = await this.#load()
+      if (!file.address) {
+        file.address = await newInboxAddress(server)
+        await this.#save()
+      }
+      return file.address
+    })
+  }
+
+  /** New id and key: every old address stops working. Tokens stay. */
+  rotate(server?: string): Promise<InboxAddress> {
+    return serialized(this.path, async () => {
+      const file = await this.#load()
+      file.address = await newInboxAddress(server ?? file.address?.server ?? DEFAULT_INBOX_SERVER)
+      await this.#save()
+      return file.address
+    })
+  }
+
+  addToken(input: {
+    name: string
+    routineId: string
+    rate: number
+    burst: number
+    daily?: number
+    expiresAt?: string
+  }): Promise<{ token: string; record: InboxToken } | { error: "NAME_TAKEN" }> {
+    return serialized(this.path, async () => {
+      const file = await this.#load()
+      if (file.tokens.some((t) => t.name === input.name)) return { error: "NAME_TAKEN" as const }
+      const token = `rvi_${randomBytes(24).toString("base64url")}`
+      const now = Date.now()
+      const rec: InboxToken = {
+        ...input,
+        hash: tokenHash(token),
+        createdAt: new Date(now).toISOString(),
+        bucket: { tokens: input.burst, at: now },
+        day: { date: "", count: 0 },
+        hours: {},
+        recent: [],
+      }
+      file.tokens.push(rec)
+      await this.#save()
+      return { token, record: rec }
+    })
+  }
+
+  revokeToken(name: string): Promise<boolean> {
+    return serialized(this.path, async () => {
+      const file = await this.#load()
+      const before = file.tokens.length
+      file.tokens = file.tokens.filter((t) => t.name !== name)
+      if (file.tokens.length === before) return false
+      await this.#save()
+      return true
+    })
+  }
+
+  /** Decrypts and checks one delivery; records it on its token when the token is known. */
+  deliver(body: Uint8Array, routineReady: (id: string) => boolean, now = Date.now()): Promise<InboxVerdict> {
+    return serialized(this.path, async () => {
+      const file = await this.#load()
+      if (!file.address) return { ok: false as const, status: 401 as const, reason: "no_inbox" }
+      let envelope: ReturnType<typeof readEnvelope>
+      try {
+        envelope = readEnvelope(await decryptEnvelope(file.address.identity, body))
+      } catch {
+        envelope = null
+      }
+      if (!envelope) return { ok: false as const, status: 401 as const, reason: "undecryptable" }
+      const hash = tokenHash(envelope.token)
+      const token = file.tokens.find((t) => t.hash === hash)
+      if (!token) return { ok: false as const, status: 401 as const, reason: "unknown_token" }
+      const verdict = routineReady(token.routineId)
+        ? this.#check(token, envelope, now)
+        : ({ ok: false, status: 409, reason: "routine_unavailable", token } as const)
+      record(token, now, verdict.ok, verdict.ok ? "accepted" : verdict.reason)
+      await this.#save()
+      return verdict
+    })
+  }
+
+  #check(token: InboxToken, env: NonNullable<ReturnType<typeof readEnvelope>>, now: number): InboxVerdict {
+    const refuse = (status: 401 | 409 | 413 | 429, reason: string): InboxVerdict => ({
+      ok: false,
+      status,
+      reason,
+      token,
+    })
+    if (token.expiresAt && Date.parse(token.expiresAt) <= now) return refuse(401, "expired")
+    if (Math.abs(now - env.ts * 1000) > MAX_SKEW_MS) return refuse(401, "stale_ts")
+    for (const [n, until] of this.#nonces) if (until <= now) this.#nonces.delete(n)
+    const nonceKey = `${token.hash}:${env.nonce}`
+    if (this.#nonces.has(nonceKey)) return refuse(401, "replayed_nonce")
+    if (env.text.length > INBOX_TEXT_MAX_CHARS) return refuse(413, "too_large")
+    // Token bucket: refill at `rate`, hold at most `burst`.
+    const refill = ((now - token.bucket.at) / 1000) * token.rate
+    const tokens = Math.min(token.burst, token.bucket.tokens + refill)
+    if (tokens < 1) {
+      token.bucket = { tokens, at: now }
+      return refuse(429, "rate_limited")
+    }
+    const date = new Date(now).toISOString().slice(0, 10)
+    const count = token.day.date === date ? token.day.count : 0
+    if (token.daily !== undefined && count >= token.daily) return refuse(429, "daily_limit")
+    token.bucket = { tokens: tokens - 1, at: now }
+    token.day = { date, count: count + 1 }
+    this.#nonces.set(nonceKey, now + 2 * MAX_SKEW_MS)
+    return { ok: true, token, text: env.text }
+  }
+}
+
+/**
+ * The self-contained brief an outside agent follows to post here. The web dialog and
+ * `rove inbox token add` print this same text.
+ */
+export function agentPrompt(input: { url: string; recipient: string; token: string; rate: number; burst: number }): string {
+  const perMinute = Math.round(input.rate * 60 * 100) / 100
+  return `You can send messages to my Rove (a coding-agent manager on my computer) through an end-to-end encrypted inbox. Whatever you send starts one of my routines, with your message in its prompt.
+
+Inbox URL:   ${input.url}
+Public key:  ${input.recipient}
+Token:       ${input.token}
+
+Keep the token secret: it is the credential. The relay in the middle cannot read your messages or see the token.
+
+How to send one message:
+1. You need the \`age\` CLI (https://age-encryption.org): \`apt-get install age\`, \`brew install age\`, or a release binary from https://github.com/FiloSottile/age/releases.
+2. Build a JSON envelope with exactly these fields:
+   - "token": the token above
+   - "ts": the current Unix time in SECONDS (\`date +%s\`); it must be within 5 minutes of real time
+   - "nonce": a fresh random string for every message, 8-128 characters (\`openssl rand -hex 16\`); never reuse one
+   - "text": your message, plain text or markdown, at most ${INBOX_TEXT_MAX_CHARS} characters
+3. Encrypt it to the public key and POST the ciphertext:
+
+\`\`\`sh
+ENVELOPE=$(jq -cn --arg token "$TOKEN" --arg text "$TEXT" --arg nonce "$(openssl rand -hex 16)" --argjson ts "$(date +%s)" '{token:$token,ts:$ts,nonce:$nonce,text:$text}')
+printf '%s' "$ENVELOPE" | age -r ${input.recipient} | curl -sS -o /dev/null -w '%{http_code}\\n' --data-binary @- ${input.url}
+\`\`\`
+
+Status codes:
+- 202: delivered.
+- 404 or 503: my inbox is offline (or the URL is wrong). Nothing was queued. Retry with backoff (30s, 1m, 2m, 5m, then every 10m), for at most a few hours.
+- 429: too fast. The limit is ${perMinute} messages per minute with bursts of ${input.burst}; there may also be a daily cap. Wait at least 60 seconds, then retry. Repeated failed requests from one IP also get 429 for a while: stop and back off.
+- 401: the token, timestamp, nonce or encryption was refused. Do not retry the same envelope: check your clock, use a fresh nonce, and the exact token and key above.
+- 413: the message is too long; shorten it.
+- 504: no answer in time; it may or may not have arrived. Retry once after a minute with a new envelope.
+- 409: my side is misconfigured (the routine it feeds is off or gone). Stop and tell me.
+
+Send one message per finished piece of work (for example a summary when you finish a task), not a stream of updates. Build a new envelope (new ts and nonce) for every attempt, retries included.`
+}

@@ -18,7 +18,20 @@ function allowOf(args: Readonly<Record<string, unknown>>): string[] | undefined 
   return allow
 }
 
+const inboxRpc = (name: string, wraps: string, destructive = false): OpTable[string] => ({
+  kind: name === "inbox.status" ? "read" : "write",
+  destructive,
+  wraps,
+  // The daemon validates every field; the args pass through as they are.
+  run: (args, ctx) => ctx.api.rpc(name as Parameters<typeof ctx.api.rpc>[0], args),
+})
+
 export const connectorOps: OpTable = {
+  // Settings → Connectors → Inbox (Relay Inbox, `rove inbox`).
+  "inbox.status": inboxRpc("inbox.status", "`rove inbox token list`: the address, tokens and recent deliveries"),
+  "inbox.tokenAdd": inboxRpc("inbox.tokenAdd", "`rove inbox token add`: a new token, shown once"),
+  "inbox.tokenRevoke": inboxRpc("inbox.tokenRevoke", "`rove inbox token revoke <name>`", true),
+  "inbox.rotate": inboxRpc("inbox.rotate", "`rove inbox rotate`: new id and key, every old address stops", true),
   "connectors.chat": {
     kind: "read",
     destructive: false,

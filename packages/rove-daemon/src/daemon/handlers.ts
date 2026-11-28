@@ -36,6 +36,7 @@ import { API_HANDLERS, invokingVerbs } from "./handlers-api.ts"
 import { ATTACHMENT_HANDLERS } from "./handlers-attachment.ts"
 import { ATTENTION_HANDLERS } from "./handlers-attention.ts"
 import { AUTOMATION_HANDLERS } from "./handlers-automations.ts"
+import { INBOX_HANDLERS } from "./handlers-inbox.ts"
 import { CHECKPOINT_HANDLERS } from "./handlers-checkpoint.ts"
 import { DELIVERY_HANDLERS } from "./handlers-deliveries.ts"
 import { DISPATCH_HANDLERS } from "./handlers-dispatch.ts"
@@ -360,6 +361,7 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
     ...GATE_HANDLERS,
     ...GATEWAY_HANDLERS,
     ...AUTOMATION_HANDLERS,
+    ...INBOX_HANDLERS,
     ...DELIVERY_HANDLERS,
     ...DISPATCH_HANDLERS,
     ...QUEUE_HANDLERS,

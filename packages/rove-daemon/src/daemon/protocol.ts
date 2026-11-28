@@ -208,6 +208,13 @@ export type DaemonRequestName =
   | "automation.emitEvent"
   // One agent-reported response per run; `{run:null}` for an unknown run id.
   | "automation.respond"
+  // Relay Inbox (relay-inbox.ts): tokens and address for the CLI/web; `agent` + `deliver` for the bridge.
+  | "inbox.status"
+  | "inbox.tokenAdd"
+  | "inbox.tokenRevoke"
+  | "inbox.rotate"
+  | "inbox.agent"
+  | "inbox.deliver"
   // Armed deliveries (docs/design/long-run-controls.md): `arm` persists an
   // awaiting delivery BEFORE the CLI pastes; `settle` pins its tab or drops it
   // when the paste failed; `report` is the agent's structured result (a late

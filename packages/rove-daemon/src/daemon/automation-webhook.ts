@@ -17,7 +17,12 @@ export interface WebhookEvent {
   readonly branch?: string
   /** One line for the prompt: event, repo, number and link when the payload has them. */
   readonly summary: string
+  /** Text from outside that goes into the prompt as untrusted data, and who sent it. */
+  readonly external?: { readonly from: string; readonly text: string }
 }
+
+/** A non-GitHub body reaches the prompt up to this size; GitHub payloads never do. */
+export const WEBHOOK_BODY_PROMPT_MAX_CHARS = 16_000
 
 export function newWebhookSecret(): string {
   return randomBytes(24).toString("hex")
@@ -39,7 +44,10 @@ function text(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined
 }
 
-/** Reads the event out of a JSON body; a body that isn't JSON still fires, with just the event name. */
+/**
+ * Reads the event out of a JSON body; a body that isn't JSON still fires, with just the event name.
+ * A sender that names no event (not GitHub) also gets its body into the prompt, capped.
+ */
 export function readWebhookEvent(name: string | null | undefined, body: string): WebhookEvent {
   const event = text(name) ?? "unknown"
   let payload: unknown
@@ -65,7 +73,17 @@ export function readWebhookEvent(name: string | null | undefined, body: string):
     repo && typeof number === "number" ? `${repo}#${number}` : repo,
     url,
   ].filter(Boolean)
-  return { name: event, ...(action ? { action } : {}), ...(branch ? { branch } : {}), summary: parts.join(" ") }
+  const external =
+    text(name) === undefined && body.trim() !== ""
+      ? { from: "a webhook POST", text: body.slice(0, WEBHOOK_BODY_PROMPT_MAX_CHARS) }
+      : undefined
+  return {
+    name: event,
+    ...(action ? { action } : {}),
+    ...(branch ? { branch } : {}),
+    summary: parts.join(" "),
+    ...(external ? { external } : {}),
+  }
 }
 
 /** Env the precheck runs with, so it can filter: `[ "$ROVE_WEBHOOK_ACTION" = opened ]`. */

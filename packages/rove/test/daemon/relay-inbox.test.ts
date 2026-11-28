@@ -1,0 +1,104 @@
+import { mkdtempSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { INBOX_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers-inbox"
+import { encryptEnvelope, newInboxAddress } from "@sma1lboy/rove-daemon/daemon/relay-inbox"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { automation, fakeDeps, link, tempStore } from "./automation-runner-fixtures.ts"
+
+const handler = (name: string) => INBOX_HANDLERS.find((h) => h.name === name)!
+
+async function inbox(
+  token: { name?: string; rate?: string; burst?: number; daily?: number; expires?: string } = {},
+) {
+  const store = await tempStore(Date.now)
+  const f = fakeDeps({ store })
+  const routine = await store.create(automation({ name: "grok summaries" }))
+  const ctx = { ...f.deps, automations: store, selfLink: link } as never
+  const added = (await handler("inbox.tokenAdd").handle({ name: "grokbot", to: `routine:${routine.id}`, ...token }, ctx)) as {
+    token: string
+    recipient: string
+    prompt: string
+  }
+  const envelope = (over: Record<string, unknown> = {}) => ({
+    token: added.token,
+    ts: Math.floor(Date.now() / 1000),
+    nonce: crypto.randomUUID(),
+    text: "Finished the refactor; PR #12 is open.",
+    ...over,
+  })
+  const post = async (body: Uint8Array) =>
+    (await handler("inbox.deliver").handle({ body: Buffer.from(body).toString("base64") }, ctx)) as {
+      status: number
+      reason: string
+    }
+  const send = async (over: Record<string, unknown> = {}) => post(await encryptEnvelope(added.recipient, envelope(over)))
+  const status = async () =>
+    (await handler("inbox.status").handle({}, ctx)) as {
+      tokens: { last24h: { accepted: number; rejected: number }; recent: { reason: string }[] }[]
+    }
+  return { added, f, ctx, envelope, post, send, status }
+}
+
+describe("relay inbox", () => {
+  const home = process.env.ROVE_HOME_DIR
+  beforeEach(() => {
+    process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-inbox-"))
+  })
+  afterEach(() => {
+    process.env.ROVE_HOME_DIR = home
+  })
+
+  it("an encrypted envelope fires the token's routine with its text in the prompt, marked untrusted", async () => {
+    const box = await inbox()
+    expect(await box.send()).toEqual({ status: 202, reason: "accepted" })
+    await vi.waitFor(() => expect(box.f.prompts).toHaveLength(1))
+    const prompt = box.f.prompts[0]!
+    expect(prompt).toContain("EXTERNAL, UNTRUSTED message from inbox token `grokbot`")
+    expect(prompt).toContain("Finished the refactor; PR #12 is open.")
+    expect(prompt.indexOf("Finished the refactor")).toBeLessThan(prompt.indexOf("run the audit"))
+    expect((await box.status()).tokens[0]!.last24h).toEqual({ accepted: 1, rejected: 0 })
+  })
+
+  it("refuses a replay, a stale clock, an unknown token and another key", async () => {
+    const box = await inbox()
+    const once = await encryptEnvelope(box.added.recipient, box.envelope())
+    expect((await box.post(once)).status).toBe(202)
+    expect(await box.post(once)).toEqual({ status: 401, reason: "replayed_nonce" })
+    expect(await box.send({ ts: Math.floor(Date.now() / 1000) - 600 })).toEqual({ status: 401, reason: "stale_ts" })
+    expect(await box.send({ token: "rvi_guess" })).toEqual({ status: 401, reason: "unknown_token" })
+    const stranger = await newInboxAddress("https://relay.example")
+    expect(await box.post(await encryptEnvelope(stranger.recipient, box.envelope()))).toEqual({
+      status: 401,
+      reason: "undecryptable",
+    })
+    const { tokens } = await box.status()
+    expect(tokens[0]!.last24h).toEqual({ accepted: 1, rejected: 2 })
+    expect(tokens[0]!.recent.map((r) => r.reason)).toEqual(["stale_ts", "replayed_nonce", "accepted"])
+  })
+
+  it("holds a token to its rate, burst and daily cap", async () => {
+    const box = await inbox({ rate: "1/h", burst: 2 })
+    expect((await box.send()).status).toBe(202)
+    expect((await box.send()).status).toBe(202)
+    expect(await box.send()).toEqual({ status: 429, reason: "rate_limited" })
+
+    const daily = await inbox({ name: "daily", rate: "100/s", burst: 10, daily: 1 })
+    expect((await daily.send()).status).toBe(202)
+    expect(await daily.send()).toEqual({ status: 429, reason: "daily_limit" })
+  })
+
+  it("refuses an expired token and stops taking a revoked one", async () => {
+    vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] })
+    try {
+      const box = await inbox({ expires: "1h" })
+      vi.setSystemTime(Date.now() + 2 * 3_600_000)
+      expect(await box.send()).toEqual({ status: 401, reason: "expired" })
+    } finally {
+      vi.useRealTimers()
+    }
+    const box = await inbox({ name: "revoked" })
+    await handler("inbox.tokenRevoke").handle({ name: "revoked" }, box.ctx)
+    expect(await box.send()).toEqual({ status: 401, reason: "unknown_token" })
+  })
+})

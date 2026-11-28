@@ -125,6 +125,7 @@ Commands:
   machine <verb>          Other computers running Rove (add|doctor|remove|list)
   weixin <verb>           Talk to Rove from WeChat (login|logout|status|allow|deny|send|agent)
   lark <verb>             Talk to Rove from Lark (connect|disconnect|status|allow|deny|tone)
+  inbox <verb>            Encrypted inbox outside agents post to (token|rotate|send)
   doctor [--report|--fix] Diagnose daemon/PTY/engines/git; --fix walks the remedies
   config [--path]         Open rove's config file (state.json) in your editor
   reset [--hard]          Stop runtimes; optionally wipe task/UI state
@@ -555,6 +556,21 @@ rove lark disconnect        # stop listening
 
 DM the bot or @ it in a group to talk to your own agent; it answers in the
 thread and starts tasks. See [Lark](./LARK.md).
+
+## inbox
+
+```bash
+rove inbox token add --name <name> --to routine:<id> [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--json]
+rove inbox token list [--json]
+rove inbox token revoke <name>
+rove inbox rotate [--server URL] # new address and key; old ones stop working (--server: your own relay)
+rove inbox send <url> --pubkey <key> --token <token> [--text <text>]   # text from stdin without --text
+```
+
+An end-to-end encrypted address on Rove's relay that outside agents post to;
+each message starts the token's routine. `token add` prints the token once,
+with the prompt to give the sending agent. See
+[Routines § the inbox](ROUTINES.md#let-an-outside-agent-post-to-it-the-inbox).
 
 ## feedback
 

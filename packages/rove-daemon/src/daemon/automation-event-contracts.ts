@@ -39,6 +39,8 @@ export interface AutomationTriggerEvent {
   readonly detail?: string
   /** One-line summary stored on the run and prefixed to the delivered prompt. */
   readonly summary: string
+  /** Text from outside that goes into the prompt as untrusted data, and who sent it. */
+  readonly external?: { readonly from: string; readonly text: string }
 }
 
 export function isAutomationEventKind(value: unknown): value is AutomationEventKind {

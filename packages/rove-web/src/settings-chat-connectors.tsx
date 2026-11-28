@@ -10,13 +10,13 @@ import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { closeDialog, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { Fact } from "./ui/fact.tsx"
 import {
   BENTO,
   CARD_HEAD,
   CARD_HEAD_TITLE,
   CONFIRM_INLINE,
   ENG_FACTS,
-  ENG_FACT_TERM,
   SETTINGS_ACTIONS,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
@@ -24,7 +24,6 @@ import {
   SETTINGS_NAME,
   SETTINGS_NOTE,
   bentoCardClass,
-  engFactClass,
 } from "./ui/settings.ts"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
@@ -62,16 +61,6 @@ function ChatMark({ id }: { id: string }) {
         />
       )}
     </svg>
-  )
-}
-
-/** A fact in a card's table: the term in the subtle column, its value and any links after it. */
-function Fact({ term, children }: { term: string; children: React.ReactNode }) {
-  return (
-    <>
-      <dt className={ENG_FACT_TERM}>{term}</dt>
-      <dd className={`${engFactClass(false)} flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1`}>{children}</dd>
-    </>
   )
 }
 

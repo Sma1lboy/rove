@@ -114,6 +114,13 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
     },
   ],
   [
+    "inbox",
+    async (args) => {
+      const { runInboxSubcommand } = await import("./inbox-cmd.ts")
+      await runInboxSubcommand(args)
+    },
+  ],
+  [
     "doctor",
     async (args) => {
       const { runDoctorSubcommand } = await import("./doctor-cmd.ts")

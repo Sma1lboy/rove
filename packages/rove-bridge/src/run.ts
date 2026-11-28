@@ -55,6 +55,7 @@ import {
   saveRelayServer,
   startRelay,
 } from "./relay.ts"
+import { startInboxAgent } from "./inbox-agent.ts"
 import { createRoveOps } from "./rove-ops.ts"
 import { RowStatusFeed } from "./row-status.ts"
 import { type BridgeDeps, startBridgeServer } from "./server.ts"
@@ -456,6 +457,8 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   if (relayServer && !claimRelay(bridgeDir))
     console.error(`${opts.name}: another bridge in ${home} holds the relay; this one is not the relay agent`)
   else if (relayServer) relay = startRelay(deps, relayServer, bridgeDir, args.rotateRelay)
+  // The inbox has the same one-agent-per-home rule: the bridge holding the relay serves it.
+  if (claimRelay(bridgeDir)) startInboxAgent(api, (line) => console.error(line))
 
   printBanner({
     name: opts.name,
