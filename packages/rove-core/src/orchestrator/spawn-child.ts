@@ -8,6 +8,7 @@
 import { isAbsolute, relative, resolve, sep } from "node:path"
 import { PLACEHOLDER_TASK_TITLE, sanitizeTaskTitle } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { isGitRepo, isRemoteRepoKey, resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
+import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import type { SpawnChildInput } from "@sma1lboy/rove-daemon/daemon/child-contracts"
@@ -67,6 +68,8 @@ export function sharedChildRow(parent: Task, workspace: string, fields: ChildRow
     worktreePath: workspace,
     status: "backlog",
     kind: parent.kind === "task" ? "task" : "dir",
+    // A child lists under its parent, so it sits in the parent's group: Ungrouped too.
+    ...(isUngrouped(parent) ? { noProject: true } : {}),
     title: fields.title,
     vendor: fields.vendor,
     ...(command ? { command } : {}),

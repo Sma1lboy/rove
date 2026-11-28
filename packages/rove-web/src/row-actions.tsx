@@ -15,6 +15,7 @@ import type { AppModel } from "./model.ts"
 import { moveMode, setMoveMode } from "./move-mode.ts"
 import { NewChatDialog } from "./new-chat-dialog.tsx"
 import { startNewTask, startNewUngrouped } from "./new-session-view.tsx"
+import { isNoProject } from "./rail.ts"
 import { openRetry } from "./retry.tsx"
 import { splitMenu } from "./split-actions.tsx"
 import { newChatHere, openScratchShell, openTab } from "./task-dialogs.tsx"
@@ -124,13 +125,16 @@ function enterMoveMode(): void {
   document.querySelector<HTMLElement>(".rail")?.focus()
 }
 
-/** The saved projects a task can regroup into: this machine's, other than its own. Moving only regroups; the checkout stays. */
+/** Where a task can regroup: Ungrouped first (a directory session in a project), then this machine's other saved projects. Moving only regroups; the checkout stays. */
 function moveToProjectDialog(model: AppModel, task: TaskRow, saved: readonly string[]) {
-  const repos = saved.filter((repo) => !repo.startsWith("ssh://") && repo !== task.repo)
+  const ungrouped = isNoProject(task)
+  const repos = saved.filter((repo) => !repo.startsWith("ssh://") && (ungrouped || repo !== task.repo))
   const choices = repos.map((repo) => {
     const name = repo.slice(repo.lastIndexOf("/") + 1)
     return { value: repo, label: repos.filter((other) => other.endsWith(`/${name}`)).length > 1 ? repo : name }
   })
+  // `""` is no repo path: it stands for Ungrouped, which holds directory sessions only.
+  if (task.kind === "dir" && !ungrouped) choices.unshift({ value: "", label: tc("tasks", "moveToProject.ungrouped") })
   if (choices.length === 0) {
     toast(tc("tasks", "moveToProject.empty"), "error")
     return null
@@ -140,7 +144,7 @@ function moveToProjectDialog(model: AppModel, task: TaskRow, saved: readonly str
       title={tc("tasks", "moveToProject.title")}
       choices={choices}
       onPick={async (repo) => {
-        await model.client.request("task.moveToProject", { taskId: task.id, repo })
+        await model.client.request("task.moveToProject", { taskId: task.id, repo: repo || null })
         toast(tc("tasks", "toast.movedToProject", { project: choices.find((c) => c.value === repo)?.label ?? repo }))
       }}
     />

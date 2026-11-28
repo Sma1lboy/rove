@@ -228,6 +228,17 @@ describe("shared children", () => {
     expect(task.parentTaskId).toBe(parent.id)
   })
 
+  test("a child of an Ungrouped session stays in Ungrouped, under its parent", async () => {
+    const plain = path.join(tmpRoot, "no-folder")
+    fs.mkdirSync(plain)
+    const parent = await orch.openDirectoryTask({ dir: plain, noProject: true })
+
+    const { task } = await orch.spawnChildTask({ parentTaskId: parent.id, worktree: false })
+
+    expect(task.noProject).toBe(true)
+    expect(task.parentTaskId).toBe(parent.id)
+  })
+
   test("a child of a managed task shares its worktree and branch", async () => {
     const parent = await orch.createTask({ repo, title: "parent", vendor: "claude" })
     const parentDir = await orch.ensureWorktree(parent.id)
