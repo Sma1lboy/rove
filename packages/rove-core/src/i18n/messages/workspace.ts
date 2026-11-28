@@ -21,6 +21,8 @@ export const en = {
     noSessions: "No sessions here — press ⏎ to start {engine}, or ctrl+e to pick another",
     /** The same, for a task whose last tab was a shell (a "New shell" row): ⏎ opens a fresh shell, not an engine. */
     noSessionsShell: "No sessions here — press ⏎ to start a shell, or ctrl+e to pick another",
+    /** Under an external message nothing ran on (`ExternalMessagePane`, which binds the chord). */
+    externalToAgent: "Nothing ran on this message — press ⏎ to give it to an agent",
     /** Experimental remote (`ssh://`) project: the worktree is on the other
      *  machine, and the PTY host only spawns locally. Said here rather than
      *  letting the launch guard throw through the render path. */
@@ -106,6 +108,7 @@ export const zh: typeof en = {
     selectTask: "请选择一个带 worktree 的任务",
     noSessions: "这里没有会话——按 ⏎ 启动 {engine}，或按 ctrl+e 另选一个",
     noSessionsShell: "这里没有会话——按 ⏎ 启动 shell，或按 ctrl+e 另选一个",
+    externalToAgent: "这条消息没有启动任何 agent——按 ⏎ 交给 agent 分析",
     remoteUnsupported: "尚未实现通过 SSH 启动托管引擎——该任务的 worktree 在 {host} 上",
     archived: "已归档——没有在运行的终端",
     unarchive: "[ 取消归档 ]",

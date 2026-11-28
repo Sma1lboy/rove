@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 144 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 145 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -278,7 +278,7 @@ Find your section by what you were ASKED, not by Rove's noun for it:
 | You are asked to … | Read section |
 |---|---|
 | schedule / recur / cron / "every morning" / "keep messaging one window" / 定时 / 每天自动 | routines |
-| let an outside agent (Grok Bot, a CI job) post into a routine / 收件箱 / inbox token | not `rove api`: `rove inbox token add --name N --to routine:<id>` prints the token once plus the prompt to hand that agent; `rove inbox --help` |
+| let an outside agent (Grok Bot, a CI job) send the owner a message / 外部消息 / 收件箱 / inbox token | not `rove api`: `rove inbox token add --name N` prints the token once plus the prompt to hand that agent. Messages are rows in the External messages workspace; add `--agent` only when the owner wants that sender able to start an agent (`--to routine:<id>` starts a routine instead); `rove inbox --help` |
 | a GitHub issue, "file it upstream" / 提 issue | workitems |
 | track work in Rove's own backlog, move a kanban card | issues |
 | remember this for the repo, leave a field note / 记一笔 | drive |

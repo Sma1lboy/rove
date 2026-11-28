@@ -16,10 +16,11 @@ import { SectionHeader } from "./chrome"
 import type { TreeRowShared } from "./tree-row-shell"
 import { RecentJumpRow, WorktreeTreeRow } from "./tree-rows"
 
-/** A project header's text: Ungrouped and the built-in chat connectors by name, any other project by its folder. */
+/** A project header's text: Ungrouped and the built-in connectors by name, any other project by its folder. */
 export function projectHeaderLabel(row: Extract<TreeRow, { kind: "project" }>, t: ReturnType<typeof useT>): string {
   if (row.id === SCRATCH_SECTION_ID) return t("tasks.header.scratch")
-  if (row.connector === "weixin" || row.connector === "lark") return t(`tasks.header.connector.${row.connector}`)
+  if (row.connector === "weixin" || row.connector === "lark" || row.connector === "inbox")
+    return t(`tasks.header.connector.${row.connector}`)
   return row.label
 }
 

@@ -19,7 +19,7 @@ export const en = {
   header: {
     scratch: "Ungrouped",
     /** A chat connector's project, named by its app (a plugin's own connector keeps its folder name). */
-    connector: { weixin: "WeChat", lark: "Lark" },
+    connector: { weixin: "WeChat", lark: "Lark", inbox: "External messages" },
   },
   /** Search bar */
   search: {
@@ -260,7 +260,7 @@ export const zh: typeof en = {
   },
   header: {
     scratch: "未分组",
-    connector: { weixin: "微信", lark: "飞书" },
+    connector: { weixin: "微信", lark: "飞书", inbox: "外部消息" },
   },
   search: {
     placeholder: "模糊搜索",

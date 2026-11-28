@@ -349,10 +349,10 @@ export interface RailInput {
   readonly fold?: FoldState
 }
 
-/** A built-in chat connector's project is named by its app; a plugin's own connector keeps its folder name. */
+/** A built-in connector's project is named by what it is (an app, External messages); a plugin's own connector keeps its folder name. */
 function connectorLabel(project: ProjectGroup): string | null {
   const id = project.tasks.find((task) => task.connector)?.connector
-  return id === "weixin" || id === "lark" ? t(`rail.connector.${id}`) : null
+  return id === "weixin" || id === "lark" || id === "inbox" ? t(`rail.connector.${id}`) : null
 }
 
 const newest = (group: ProjectGroup): number => Math.max(0, ...group.tasks.map(createdTime))

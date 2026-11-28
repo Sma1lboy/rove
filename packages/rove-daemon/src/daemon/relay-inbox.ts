@@ -2,7 +2,8 @@
  * Relay Inbox: an end-to-end encrypted drop box an outside agent posts to through the hosted relay
  * (docs/ROUTINES.md § Inbox). This machine holds the age X25519 key and the tokens; the relay
  * forwards ciphertext it cannot read. Each delivery is an age-encrypted JSON envelope
- * `{token, ts, nonce, text}`; a valid one fires the token's routine with `text` in the prompt.
+ * `{token, ts, nonce, text, kind}`. `kind: "notify"` is only shown to the owner (inbox-messages.ts);
+ * `kind: "agent"` starts a session on `text`, and only for a token that allows it.
  *
  * One JSON file, 0600, beside the bridge config. Tokens are stored as sha256 hashes; the
  * plaintext is shown once, at `tokenAdd`.
@@ -41,7 +42,10 @@ export interface InboxDeliveryRecord {
 export interface InboxToken {
   readonly name: string
   readonly hash: string
-  readonly routineId: string
+  /** May start an agent. Absent: every message is a notify, whatever its envelope asks for. */
+  readonly agent?: true
+  /** An agent message fires this routine instead of a new session; implies `agent`. */
+  readonly routineId?: string
   /** Sustained deliveries per second, and how many may come at once. */
   readonly rate: number
   readonly burst: number
@@ -64,11 +68,20 @@ interface InboxFile {
 
 /** Why a delivery was refused, and the HTTP status the relay answers the sender with. */
 export type InboxVerdict =
-  | { ok: true; token: InboxToken; text: string }
+  | { ok: true; token: InboxToken; text: string; agent: boolean }
   | { ok: false; status: 401 | 409 | 413 | 429; reason: string; token?: InboxToken }
 
 export function defaultInboxPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
   return join(homeDir, ROVE_STATE_DIR_BASENAME, "bridge", "inbox.json")
+}
+
+export function defaultInboxMessagesPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
+  return join(homeDir, ROVE_STATE_DIR_BASENAME, "bridge", "inbox-messages.json")
+}
+
+/** Where every external-message session runs: an empty directory, so an agent on outside text starts beside nothing. */
+export function defaultInboxDir(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
+  return join(homeDir, ROVE_STATE_DIR_BASENAME, "inbox")
 }
 
 export function inboxIdOf(agentKey: string): string {
@@ -145,13 +158,16 @@ export function last24h(token: Pick<InboxToken, "hours">, now: number): { accept
   return { accepted, rejected }
 }
 
-function readEnvelope(value: unknown): { token: string; ts: number; nonce: string; text: string } | null {
+function readEnvelope(
+  value: unknown,
+): { token: string; ts: number; nonce: string; text: string; kind?: "notify" | "agent" } | null {
   if (!value || typeof value !== "object") return null
   const v = value as Record<string, unknown>
   if (typeof v.token !== "string" || typeof v.nonce !== "string" || typeof v.text !== "string") return null
   if (typeof v.ts !== "number" || !Number.isFinite(v.ts)) return null
   if (v.nonce.length < 8 || v.nonce.length > 128) return null
-  return { token: v.token, ts: v.ts, nonce: v.nonce, text: v.text }
+  const kind = v.kind === "notify" || v.kind === "agent" ? { kind: v.kind as "notify" | "agent" } : {}
+  return { token: v.token, ts: v.ts, nonce: v.nonce, text: v.text, ...kind }
 }
 
 export class RelayInboxStore {
@@ -206,7 +222,8 @@ export class RelayInboxStore {
 
   addToken(input: {
     name: string
-    routineId: string
+    agent?: true
+    routineId?: string
     rate: number
     burst: number
     daily?: number
@@ -258,16 +275,25 @@ export class RelayInboxStore {
       const hash = tokenHash(envelope.token)
       const token = file.tokens.find((t) => t.hash === hash)
       if (!token) return { ok: false as const, status: 401 as const, reason: "unknown_token" }
-      const verdict = routineReady(token.routineId)
-        ? this.#check(token, envelope, now)
-        : ({ ok: false, status: 409, reason: "routine_unavailable", token } as const)
+      // An envelope from before `kind` existed came from a routine token, and meant its routine.
+      const asked = envelope.kind ?? (token.routineId ? "agent" : "notify")
+      const agent = asked === "agent" && (token.agent === true || token.routineId !== undefined)
+      const verdict =
+        agent && token.routineId && !routineReady(token.routineId)
+          ? ({ ok: false, status: 409, reason: "routine_unavailable", token } as const)
+          : this.#check(token, envelope, agent, now)
       record(token, now, verdict.ok, verdict.ok ? "accepted" : verdict.reason)
       await this.#save()
       return verdict
     })
   }
 
-  #check(token: InboxToken, env: NonNullable<ReturnType<typeof readEnvelope>>, now: number): InboxVerdict {
+  #check(
+    token: InboxToken,
+    env: NonNullable<ReturnType<typeof readEnvelope>>,
+    agent: boolean,
+    now: number,
+  ): InboxVerdict {
     const refuse = (status: 401 | 409 | 413 | 429, reason: string): InboxVerdict => ({
       ok: false,
       status,
@@ -293,7 +319,7 @@ export class RelayInboxStore {
     token.bucket = { tokens: tokens - 1, at: now }
     token.day = { date, count: count + 1 }
     this.#nonces.set(nonceKey, now + 2 * MAX_SKEW_MS)
-    return { ok: true, token, text: env.text }
+    return { ok: true, token, text: env.text, agent }
   }
 }
 
@@ -307,9 +333,19 @@ export function agentPrompt(input: {
   token: string
   rate: number
   burst: number
+  /** The token may start an agent; false: every message is only shown. */
+  agent: boolean
 }): string {
   const perMinute = Math.round(input.rate * 60 * 100) / 100
-  return `You can send messages to my Rove (a coding-agent manager on my computer) through an end-to-end encrypted inbox. Whatever you send starts one of my routines, with your message in its prompt.
+  const kinds = input.agent
+    ? `Each message has a kind, and you choose it per message:
+- "notify" (the default): I read it myself, nothing runs. Use it for a summary of work you finished, a status, anything that is only for me to know.
+- "agent": one of my coding agents starts on your message and acts on it. Use it only when the message asks for work an agent can do on its own, and write it as a complete brief: the agent sees nothing but your text.
+When unsure, send "notify".`
+    : `Every message is a notice ("kind": "notify"): I read it myself and no agent runs on it. This token cannot start an agent; asking for one still only shows me the message.`
+  return `You can send messages to my Rove (a coding-agent manager on my computer) through an end-to-end encrypted inbox.
+
+${kinds}
 
 Inbox URL:   ${input.url}
 Public key:  ${input.recipient}
@@ -324,10 +360,11 @@ How to send one message:
    - "ts": the current Unix time in SECONDS (\`date +%s\`); it must be within 5 minutes of real time
    - "nonce": a fresh random string for every message, 8-128 characters (\`openssl rand -hex 16\`); never reuse one
    - "text": your message, plain text or markdown, at most ${INBOX_TEXT_MAX_CHARS} characters
+   - "kind": "notify"${input.agent ? ' or "agent"' : ""}
 3. Encrypt it to the public key and POST the ciphertext:
 
 \`\`\`sh
-ENVELOPE=$(jq -cn --arg token "$TOKEN" --arg text "$TEXT" --arg nonce "$(openssl rand -hex 16)" --argjson ts "$(date +%s)" '{token:$token,ts:$ts,nonce:$nonce,text:$text}')
+ENVELOPE=$(jq -cn --arg token "$TOKEN" --arg text "$TEXT" --arg kind notify --arg nonce "$(openssl rand -hex 16)" --argjson ts "$(date +%s)" '{token:$token,ts:$ts,nonce:$nonce,text:$text,kind:$kind}')
 printf '%s' "$ENVELOPE" | age -r ${input.recipient} | curl -sS -o /dev/null -w '%{http_code}\\n' --data-binary @- ${input.url}
 \`\`\`
 
@@ -337,8 +374,7 @@ Status codes:
 - 429: too fast. The limit is ${perMinute} messages per minute with bursts of ${input.burst}; there may also be a daily cap. Wait at least 60 seconds, then retry. Repeated failed requests from one IP also get 429 for a while: stop and back off.
 - 401: the token, timestamp, nonce or encryption was refused. Do not retry the same envelope: check your clock, use a fresh nonce, and the exact token and key above.
 - 413: the message is too long; shorten it.
-- 504: no answer in time; it may or may not have arrived. Retry once after a minute with a new envelope.
-- 409: my side is misconfigured (the routine it feeds is off or gone). Stop and tell me.
+- 504: no answer in time; it may or may not have arrived. Retry once after a minute with a new envelope.${input.agent ? "\n- 409: my side is misconfigured (what an agent message starts is off or gone). Stop and tell me." : ""}
 
 Send one message per finished piece of work (for example a summary when you finish a task), not a stream of updates. Build a new envelope (new ts and nonce) for every attempt, retries included.`
 }

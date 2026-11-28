@@ -19,7 +19,7 @@ function allowOf(args: Readonly<Record<string, unknown>>): string[] | undefined 
 }
 
 const inboxRpc = (name: string, wraps: string, destructive = false): OpTable[string] => ({
-  kind: name === "inbox.status" ? "read" : "write",
+  kind: name === "inbox.status" || name === "inbox.message" ? "read" : "write",
   destructive,
   wraps,
   // The daemon validates every field; the args pass through as they are.
@@ -32,6 +32,8 @@ export const connectorOps: OpTable = {
   "inbox.tokenAdd": inboxRpc("inbox.tokenAdd", "`rove inbox token add`: a new token, shown once"),
   "inbox.tokenRevoke": inboxRpc("inbox.tokenRevoke", "`rove inbox token revoke <name>`", true),
   "inbox.rotate": inboxRpc("inbox.rotate", "`rove inbox rotate`: new id and key, every old address stops", true),
+  "inbox.message": inboxRpc("inbox.message", "the text of an external message's row, by its task id"),
+  "inbox.toAgent": inboxRpc("inbox.toAgent", "start an agent on an external message, in its own row"),
   "connectors.chat": {
     kind: "read",
     destructive: false,

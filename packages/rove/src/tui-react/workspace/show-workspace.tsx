@@ -19,6 +19,7 @@ import { useT } from "../i18n"
 import { useAccessor } from "../lib/use-accessor"
 import { TerminalTabs } from "./TerminalTabs"
 import { EmptyWorkspacePane } from "./empty-workspace-pane"
+import { ExternalMessagePane } from "./external-message-pane"
 import type { ChildSpawnRequest, QuickForkSource } from "./quick-fork"
 import { RemoteTerminalTabs } from "./remote-terminal-tabs"
 import { useViewingReport } from "./row-status-sync"
@@ -125,13 +126,24 @@ export function ShowWorkspace(props: {
   // Existing checkouts wait for an explicit start; managed and No folder sessions auto-start.
   const known = props.task ? knownTaskTabs(kv, String(props.task.id)) : null
   if (props.task && (known ? known.tabs.length === 0 : !isUngrouped(props.task) && props.task.kind === "dir")) {
-    return (
+    const external = props.task.connector === "inbox"
+    const empty = (
       <EmptyWorkspacePane
         taskId={String(props.task.id)}
-        focused={props.focused}
+        // The message pane owns ⏎ while it shows.
+        focused={props.focused && !external}
         vendor={props.task.vendor}
         command={props.task.command}
         onSpawnChild={props.onSpawnChild}
+      />
+    )
+    if (!external) return empty
+    return (
+      <ExternalMessagePane
+        taskId={String(props.task.id)}
+        rpc={props.orchestrator.rpc}
+        focused={props.focused}
+        fallback={empty}
       />
     )
   }
