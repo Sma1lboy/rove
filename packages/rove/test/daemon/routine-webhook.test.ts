@@ -39,8 +39,13 @@ describe("readWebhookEvent", () => {
     })
   })
 
-  it("still fires on a body that is not JSON", () => {
-    expect(readWebhookEvent(null, "x=1")).toEqual({ name: "unknown", summary: "unknown" })
+  it("still fires on a body that is not JSON, and carries a non-GitHub body into the prompt", () => {
+    expect(readWebhookEvent(null, "x=1")).toEqual({
+      name: "unknown",
+      summary: "unknown",
+      external: { from: "a webhook POST", text: "x=1" },
+    })
+    expect(readWebhookEvent("issues", "x=1").external).toBeUndefined()
   })
 })
 

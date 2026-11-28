@@ -33,6 +33,7 @@ export function topLevelUsage(cliName: ProductCliName = ROVE_PRODUCT_NAME): stri
     "  machine <verb>          Other computers running Rove (add|doctor|remove|list)",
     "  weixin <verb>           Talk to Rove from WeChat (login|logout|status|allow|deny|send|agent)",
     "  lark <verb>             Talk to Rove from Lark (connect|disconnect|status|allow|deny|tone)",
+    "  inbox <verb>            Encrypted inbox outside agents post to (token|rotate|send)",
     "  doctor [--report|--fix] Diagnose daemon/PTY/engines/git; --fix walks the remedies",
     `  config [--path]         Open ${cliName}'s config file (state.json) in your editor`,
     "  reset [--hard]          Stop runtimes; optionally wipe task/UI state",

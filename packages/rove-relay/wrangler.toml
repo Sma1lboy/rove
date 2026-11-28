@@ -9,11 +9,19 @@ routes = [{ pattern = "relay.sma1lboy.me", custom_domain = true }]
 directory = "public"
 
 [durable_objects]
-bindings = [{ name = "RELAY_ROOM", class_name = "RelayRoom" }]
+bindings = [
+  { name = "RELAY_ROOM", class_name = "RelayRoom" },
+  { name = "INBOX_ROOM", class_name = "InboxRoom" },
+  { name = "INBOX_GUARD", class_name = "InboxGuard" },
+]
 
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RelayRoom"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["InboxRoom", "InboxGuard"]
 
 [[ratelimits]]
 name = "CONNECTS"

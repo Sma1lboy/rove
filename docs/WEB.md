@@ -473,6 +473,13 @@ the fragment, so the relay never receives them.
   pairing, and 2 GB relayed per pairing per day; past that the relay closes the
   pairing's sockets until the next UTC day.
 
+The same relay carries the **inbox**, the encrypted address outside agents post
+routine messages to (Settings → Connectors → Inbox, `rove inbox`). `rove --web`
+opens one more connection to the relay, `/inbox-agent`, while an inbox token
+exists; each message is decrypted on this machine and answered with its HTTP
+status. The relay holds no queue: with `rove --web` stopped, senders get 404.
+Details: [Routines § the inbox](ROUTINES.md#let-an-outside-agent-post-to-it-the-inbox).
+
 What it does not protect against: the relay can drop or delay traffic and see
 message sizes and timing. The loader comes from the relay's domain, so you trust
 it the way you trust any page you load. relay-kit's handshake is its own design

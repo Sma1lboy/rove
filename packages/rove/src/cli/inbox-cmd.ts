@@ -1,0 +1,175 @@
+/**
+ * `rove inbox`: the Relay Inbox (docs/ROUTINES.md § Inbox). Tokens and the address live in the
+ * daemon (`inbox.*` RPCs); `send` is the sender's side and needs no daemon.
+ */
+
+import { randomBytes } from "node:crypto"
+import { readFileSync } from "node:fs"
+import { parseArgs } from "node:util"
+import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
+import { encryptEnvelope } from "@sma1lboy/rove-daemon/daemon/relay-inbox"
+
+const CLI = `${ROVE_PRODUCT_NAME} inbox`
+
+const USAGE = `Usage:
+  ${CLI} token add --name NAME --to routine:ID [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
+  ${CLI} token list [--json]
+  ${CLI} token revoke NAME
+  ${CLI} rotate [--server URL]        new address and key; every old address stops working
+  ${CLI} send URL --pubkey KEY --token TOKEN [--text TEXT]   (text from stdin without --text)
+
+An end-to-end encrypted inbox outside agents post to through the relay. Each delivery starts the
+token's routine with the message in its prompt, marked untrusted.`
+
+class UsageError extends Error {}
+
+interface TokenRow {
+  name: string
+  routineId: string
+  routineName: string | null
+  rate: number
+  burst: number
+  daily?: number
+  expiresAt?: string
+  lastUsedAt: string | null
+  last24h: { accepted: number; rejected: number }
+  recent: { at: string; accepted: boolean; reason: string }[]
+}
+
+async function rpc<T>(name: string, payload: Record<string, unknown> = {}): Promise<T> {
+  const session = await openDaemonSession()
+  try {
+    return (await session.client.request(name as never, payload)) as T
+  } finally {
+    session.close()
+  }
+}
+
+const rateText = (perSecond: number): string =>
+  perSecond >= 1
+    ? `${perSecond}/s`
+    : perSecond * 60 >= 1
+      ? `${+(perSecond * 60).toFixed(2)}/m`
+      : `${+(perSecond * 3600).toFixed(2)}/h`
+
+async function tokenCmd(argv: string[]): Promise<void> {
+  const [verb, ...rest] = argv
+  if (verb === "add") {
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        name: { type: "string" },
+        to: { type: "string" },
+        rate: { type: "string" },
+        burst: { type: "string" },
+        daily: { type: "string" },
+        expires: { type: "string" },
+        server: { type: "string" },
+        json: { type: "boolean" },
+      },
+    })
+    if (!values.name || !values.to) throw new UsageError("token add needs --name and --to routine:<id>")
+    const res = await rpc<{ token: string; url: string; recipient: string; command: string; prompt: string }>(
+      "inbox.tokenAdd",
+      {
+        name: values.name,
+        to: values.to,
+        ...(values.rate ? { rate: values.rate } : {}),
+        ...(values.burst ? { burst: Number(values.burst) } : {}),
+        ...(values.daily ? { daily: Number(values.daily) } : {}),
+        ...(values.expires ? { expires: values.expires } : {}),
+        ...(values.server ? { server: values.server } : {}),
+      },
+    )
+    if (values.json) return void console.log(JSON.stringify(res, null, 2))
+    console.log(`Token "${values.name}" added. It is shown only now.\n`)
+    console.log(`URL:     ${res.url}\nKey:     ${res.recipient}\nToken:   ${res.token}\n`)
+    console.log(`Try it:\n  ${res.command}\n`)
+    console.log(`Prompt for the agent that will send (paste it as is):\n\n${res.prompt}`)
+    return
+  }
+  if (verb === "list") {
+    const json = parseArgs({ args: rest, options: { json: { type: "boolean" } } }).values.json === true
+    const res = await rpc<{ address: { url: string; recipient: string } | null; tokens: TokenRow[] }>("inbox.status")
+    if (json) return void console.log(JSON.stringify(res, null, 2))
+    if (!res.address) return void console.log(`No inbox yet: \`${CLI} token add\` makes one.`)
+    console.log(`URL: ${res.address.url}\nKey: ${res.address.recipient}\n`)
+    if (res.tokens.length === 0) console.log("No tokens.")
+    for (const t of res.tokens) {
+      const limits = [
+        `${rateText(t.rate)} burst ${t.burst}`,
+        t.daily ? `${t.daily}/day` : "",
+        t.expiresAt ? `expires ${t.expiresAt}` : "",
+      ]
+      console.log(
+        `${t.name}  → routine ${t.routineName ?? "(missing)"} (${t.routineId})  ${limits.filter(Boolean).join(", ")}\n` +
+          `  last used ${t.lastUsedAt ?? "never"}; 24h: ${t.last24h.accepted} accepted, ${t.last24h.rejected} refused`,
+      )
+      for (const d of t.recent.slice(0, 5))
+        console.log(`    ${d.at}  ${d.accepted ? "accepted" : `refused: ${d.reason}`}`)
+    }
+    return
+  }
+  if (verb === "revoke") {
+    const name = rest[0]
+    if (!name) throw new UsageError("token revoke needs a name")
+    const { revoked } = await rpc<{ revoked: boolean }>("inbox.tokenRevoke", { name })
+    if (!revoked) throw new UsageError(`no token named ${name}`)
+    console.log(`Revoked ${name}.`)
+    return
+  }
+  throw new UsageError(`unknown token verb: ${verb ?? "(none)"}`)
+}
+
+/** The sender's side, for an agent that has Rove: the same envelope `age | curl` would post. */
+async function send(argv: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: { pubkey: { type: "string" }, token: { type: "string" }, text: { type: "string" } },
+  })
+  const url = positionals[0]
+  if (!url || !values.pubkey || !values.token) throw new UsageError("send needs URL, --pubkey and --token")
+  const text = values.text ?? readFileSync(0, "utf8")
+  const body = await encryptEnvelope(values.pubkey, {
+    token: values.token,
+    ts: Math.floor(Date.now() / 1000),
+    nonce: randomBytes(16).toString("hex"),
+    text,
+  })
+  const res = await fetch(url, { method: "POST", body })
+  const answer = (await res.text()).trim()
+  console.log(`${res.status} ${answer}`)
+  if (res.status !== 202) process.exitCode = 1
+}
+
+export async function runInboxSubcommand(argv: readonly string[]): Promise<void> {
+  const [verb, ...rest] = argv
+  try {
+    if (!verb || verb === "--help" || verb === "-h" || verb === "help") {
+      console.log(USAGE)
+      return
+    }
+    if (verb === "token") return await tokenCmd(rest)
+    if (verb === "rotate") {
+      const { values } = parseArgs({ args: rest, options: { server: { type: "string" } } })
+      const res = await rpc<{ url: string; recipient: string }>(
+        "inbox.rotate",
+        values.server ? { server: values.server } : {},
+      )
+      console.log(
+        `New address; every old one stopped working. Give senders the new one:\nURL: ${res.url}\nKey: ${res.recipient}`,
+      )
+      return
+    }
+    if (verb === "send") return await send(rest)
+    throw new UsageError(`unknown verb: ${verb}`)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    process.stderr.write(`${CLI}: ${message}\n`)
+    if (err instanceof UsageError || (err as { code?: string }).code === "ERR_PARSE_ARGS_UNKNOWN_OPTION")
+      process.stderr.write(`\n${USAGE}\n`)
+    process.exit(2)
+  }
+}

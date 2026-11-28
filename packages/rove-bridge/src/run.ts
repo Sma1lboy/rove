@@ -37,6 +37,7 @@ import {
 import { CredentialSockets } from "./credential-sockets.ts"
 import { DispatchFeed } from "./dispatch-feed.ts"
 import { TaskFeed } from "./feed.ts"
+import { startInboxAgent } from "./inbox-agent.ts"
 import { LOCAL_CREDENTIAL, plainLocalRun } from "./local-access.ts"
 import { NoticeFeed } from "./notices.ts"
 import { createBridgeApi } from "./ops/api.ts"
@@ -456,6 +457,8 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   if (relayServer && !claimRelay(bridgeDir))
     console.error(`${opts.name}: another bridge in ${home} holds the relay; this one is not the relay agent`)
   else if (relayServer) relay = startRelay(deps, relayServer, bridgeDir, args.rotateRelay)
+  // The inbox has the same one-agent-per-home rule: the bridge holding the relay serves it.
+  if (claimRelay(bridgeDir)) startInboxAgent(api, (line) => console.error(line))
 
   printBanner({
     name: opts.name,

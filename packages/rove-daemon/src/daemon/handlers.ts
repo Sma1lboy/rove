@@ -43,6 +43,7 @@ import { ENGINE_REPORT_HANDLER } from "./handlers-engine-report.ts"
 import { GATE_HANDLERS } from "./handlers-gates.ts"
 import { GATEWAY_HANDLERS } from "./handlers-gateway.ts"
 import { GRAPHICS_HANDLERS } from "./handlers-graphics.ts"
+import { INBOX_HANDLERS } from "./handlers-inbox.ts"
 import { ISSUE_HANDLERS } from "./handlers-issues.ts"
 import { PANEL_HANDLERS } from "./handlers-panel.ts"
 import { PR_HANDLERS } from "./handlers-pr.ts"
@@ -360,6 +361,7 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
     ...GATE_HANDLERS,
     ...GATEWAY_HANDLERS,
     ...AUTOMATION_HANDLERS,
+    ...INBOX_HANDLERS,
     ...DELIVERY_HANDLERS,
     ...DISPATCH_HANDLERS,
     ...QUEUE_HANDLERS,

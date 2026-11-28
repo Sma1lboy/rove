@@ -604,7 +604,72 @@ The prompt starts with the event, for example
 `--persistent-session`, every firing lands in the same conversation. The run's
 history records `trigger: "webhook"` and that same line as `event`.
 
+A sender that names no event (no `X-GitHub-Event` header, so not GitHub) also
+gets its body into the prompt, up to 16,000 characters, between two marker lines
+that call it an external, untrusted message. GitHub payloads stay out of the
+prompt, as before.
+
 `--webhook false` forgets the secret (refused if no schedule or other event trigger remains). Turning it back on makes a new one.
+
+## Let an outside agent post to it: the inbox
+
+The webhook needs a public address for this machine. The inbox does not: an
+agent running somewhere else (Grok Bot on its own computer, a CI job, a
+teammate's script) posts to Rove's relay, and `rove --web` on this machine picks
+the message up through a connection it opens itself. The message is encrypted
+to a key only this machine holds, so the relay sees neither the text nor the
+token.
+
+Make a token that feeds a routine:
+
+```bash
+rove inbox token add --name grokbot --to routine:<id> --rate 2/s --burst 5 [--daily 200] [--expires 30d]
+```
+
+It prints the inbox URL, its public key, the token (shown only this once), a
+one-line `age | curl` command to try it, and a prompt to paste into the agent
+that will send. The prompt explains everything that agent needs: installing
+`age`, the envelope, the limits and how to retry. Settings → Connectors → Inbox
+in the web client does the same, with a **Copy prompt for the agent** button.
+
+What the sender posts is the JSON envelope `{token, ts, nonce, text}`,
+encrypted with `age -r <key>`:
+
+```bash
+printf '%s' "$ENVELOPE" | age -r <key> | curl --data-binary @- https://relay.sma1lboy.me/in/<inbox-id>
+```
+
+`ts` is Unix seconds and must be within 5 minutes of this machine's clock;
+`nonce` is a fresh random string per message. A message that passes starts
+the routine with `text` in its prompt, labelled as an external, untrusted
+message from inbox token `grokbot`. Give such a routine `--persistent-session`
+so its messages land in one conversation, and write its prompt to treat the
+message as data.
+
+The sender gets one of:
+
+| Status | Meaning |
+|---|---|
+| 202 | delivered |
+| 404 | no such inbox, or `rove --web` is not running here; nothing is queued, retry later |
+| 401 | unknown, revoked or expired token, stale `ts`, reused nonce, or not decryptable |
+| 429 | over the token's rate or daily cap, the inbox's daily relay budget, or this IP is blocked |
+| 413 | body over 64 KB |
+| 409 | the routine is paused or deleted |
+
+```bash
+rove inbox token list            # address, tokens, last 24 hours, recent deliveries
+rove inbox token revoke grokbot  # stops working at once
+rove inbox rotate                # new address and key; every sender needs the new ones, tokens stay
+rove inbox send <url> --pubkey <key> --token <token> --text "…"   # the sender's side, if it has Rove
+```
+
+The address, the private key and the token hashes live in
+`<home>/.rove/bridge/inbox.json` (owner-only); the token itself is never
+stored. `rove --web` connects to the inbox while at least one token exists and
+checks for a new address every 30 seconds. The relay's limits: an IP that gets
+20 answers of 404 or 401 within 10 minutes is refused (429) on every inbox for
+an hour, and each inbox takes at most 2,000 messages or 32 MB a day.
 
 ## Start a session later (one shot)
 

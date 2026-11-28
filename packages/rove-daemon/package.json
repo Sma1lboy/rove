@@ -172,6 +172,8 @@
     "./daemon/pty-server-verbs": "./src/daemon/pty-server-verbs.ts",
     "./daemon/routine-dir": "./src/daemon/routine-dir.ts",
     "./daemon/routine-prompt": "./src/daemon/routine-prompt.ts",
+    "./daemon/relay-inbox": "./src/daemon/relay-inbox.ts",
+    "./daemon/handlers-inbox": "./src/daemon/handlers-inbox.ts",
     "./daemon/runnability": "./src/daemon/runnability.ts",
     "./daemon/runnability-contracts": "./src/daemon/runnability-contracts.ts",
     "./daemon/scheduled-start": "./src/daemon/scheduled-start.ts",
@@ -194,6 +196,7 @@
   },
   "dependencies": {
     "@sma1lboy/rove-plugin-sdk": "workspace:*",
+    "age-encryption": "0.3.1",
     "node-pty": "^1.1.0",
     "smol-toml": "^1.7.1"
   },

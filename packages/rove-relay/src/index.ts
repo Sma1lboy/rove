@@ -15,7 +15,11 @@
 // id, pending deadline) and in storage (early-frame buffer), never in
 // closures — those die with the isolate.
 
-export interface Env {
+import { type InboxEnv, inboxFetch } from "./inbox.ts"
+
+export { InboxGuard, InboxRoom } from "./inbox.ts"
+
+export interface Env extends InboxEnv {
   RELAY_ROOM: DurableObjectNamespace
   /** Cloudflare rate limiting binding: connects per client IP per minute. */
   CONNECTS?: { limit(opts: { key: string }): Promise<{ success: boolean }> }
@@ -76,7 +80,9 @@ interface PhoneAtt {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
-    if (env.CONNECTS && (url.pathname === "/agent" || url.pathname.startsWith("/c/"))) {
+    // Inbox posts (`/in/`) are bounded by InboxGuard and each inbox's daily budget instead.
+    const limited = url.pathname === "/agent" || url.pathname === "/inbox-agent" || url.pathname.startsWith("/c/")
+    if (env.CONNECTS && limited) {
       const ip = request.headers.get("CF-Connecting-IP") ?? "unknown"
       if (!(await env.CONNECTS.limit({ key: ip })).success) return new Response("too many connections", { status: 429 })
     }
@@ -100,7 +106,7 @@ export default {
       return stub.fetch(request)
     }
 
-    return new Response("not found", { status: 404 })
+    return (await inboxFetch(request, env)) ?? new Response("not found", { status: 404 })
   },
 }
 

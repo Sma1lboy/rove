@@ -31,7 +31,7 @@ import { deliveryDepsOf } from "./handlers-deliveries.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
 import { ensureRoutineCwd } from "./routine-dir.ts"
 
-function runnerDepsOf(ctx: DaemonHandlerContext): RunnerDeps {
+export function runnerDepsOf(ctx: DaemonHandlerContext): RunnerDeps {
   return {
     store: ctx.automations,
     deliveries: ctx.deliveries,

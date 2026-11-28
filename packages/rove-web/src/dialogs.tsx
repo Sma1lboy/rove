@@ -22,27 +22,29 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-export function DialogShell(props: { title: string; children: ReactNode; wide?: boolean }) {
+/** `onClose` replaces closing the app's one dialog slot: a dialog opened from Settings goes back to it. */
+export function DialogShell(props: { title: string; children: ReactNode; wide?: boolean; onClose?: () => void }) {
   useLocale()
   const ref = useRef<HTMLDialogElement>(null)
+  const close = props.onClose ?? closeDialog
   useEffect(() => {
     // Opened from the terminal, focus would stay in xterm, which stops keys (Esc too) at itself.
     if (ref.current && !ref.current.contains(document.activeElement)) ref.current.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault()
-        closeDialog()
+        close()
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [])
+  }, [close])
   return (
-    <div className={OVERLAY} onMouseDown={(e) => e.target === e.currentTarget && closeDialog()}>
+    <div className={OVERLAY} onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <dialog ref={ref} tabIndex={-1} open className={dialogClass(props.wide)} aria-label={props.title}>
         <div className={DIALOG_HEAD}>
           <h1 className={DIALOG_TITLE}>{props.title}</h1>
-          <DialogClose onClick={closeDialog} />
+          <DialogClose onClick={close} />
         </div>
         {props.children}
       </dialog>
