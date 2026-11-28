@@ -31,7 +31,7 @@ export const en = {
    *  status has no key yet, so the menu is its only route. */
   setStatus: "Set status",
   /** Regroup the task under another project; nothing on disk moves. Menu-only. */
-  moveToProject: "Move to project…",
+  moveToProject: "Move session to…",
   /** Also chord-less: put the row's task id / branch / worktree path on the clipboard. */
   copy: "Copy",
   more: "More",
@@ -84,7 +84,7 @@ export const zh: typeof en = {
   moveProjectDown: "下移",
   runAgain: "重新运行",
   setStatus: "设置状态",
-  moveToProject: "移到其他项目…",
+  moveToProject: "移动会话到…",
   copy: "复制",
   more: "更多",
   copyId: "复制任务 ID",

@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 /**
- * "Move to project" dialog: a plain pick over Ungrouped (first, when offered) and the saved projects, no free text.
+ * "Move session to" dialog: a plain pick over Ungrouped (first, when offered) and the saved projects, no free text.
  * The move only regroups the row; the picker says nothing about directories
  * because none change.
  */

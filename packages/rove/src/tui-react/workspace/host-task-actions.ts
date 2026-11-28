@@ -83,7 +83,7 @@ export type WorkspaceTaskActions = {
   moveProject: (repo: string, target: string, side: "before" | "after") => Promise<void>
   /** Tree-menu "Set status" — a picker over the six board statuses. */
   setStatus: (id: string) => Promise<void>
-  /** Tree-menu "Move to project…": a picker over the other saved projects; regroups only. */
+  /** Tree-menu "Move session to…": a picker over the other saved projects; regroups only. */
   moveToProject: (id: string) => Promise<void>
   /** Tree-menu "Copy task ID" / "Copy tab address" / "Copy branch name" / "Copy path" — system clipboard + toast. */
   copyTaskField: (id: string, field: TaskCopyField, tabId?: string) => void
