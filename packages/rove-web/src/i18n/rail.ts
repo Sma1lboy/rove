@@ -42,20 +42,16 @@ export const en = {
   inbox: {
     title: "inbox",
     hints: "↑↓ move · enter open · d ack · esc close",
-    ackAll: "[ ack all ]",
-    ack: "[ ack ]",
     attention: "attention",
     recent: "recent",
     empty: "no pending attention",
-    reply: "[ reply ]",
-    hide: "[ hide ]",
-    send: "[ send ]",
+    send: "Send",
     openTab: "[ open ]",
     noOutput: "no output yet",
     outputUnreadable: "couldn't read this tab's output",
     replyPlaceholder: "reply to this session",
     gateKept: "Saved; the engine isn't running and will get it with its next message.",
-    /** The phone's sheet: sentence case, as its other screens. */
+    /** Sentence case: the phone's sheet, and the desktop rows' buttons and menu. */
     phone: {
       title: "Inbox",
       empty: "Nothing needs you right now.",
@@ -116,14 +112,10 @@ export const zh: typeof en = {
   inbox: {
     title: "收件箱",
     hints: "↑↓ 移动 · enter 打开 · d 已阅 · esc 关闭",
-    ackAll: "[ 全部已阅 ]",
-    ack: "[ 已阅 ]",
     attention: "待处理",
     recent: "最近使用",
     empty: "暂无待处理",
-    reply: "[ 回复 ]",
-    hide: "[ 收起 ]",
-    send: "[ 发送 ]",
+    send: "发送",
     openTab: "[ 打开 ]",
     noOutput: "还没有输出",
     outputUnreadable: "读不到这个标签页的输出",

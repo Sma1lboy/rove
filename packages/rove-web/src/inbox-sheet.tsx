@@ -9,7 +9,7 @@ import { type Card, useInbox } from "./inbox-data.ts"
 import { InboxPeek } from "./inbox-peek.tsx"
 import { compactAge, inboxBadge } from "./inbox.ts"
 import type { AppModel } from "./model.ts"
-import { type MenuItem, closeDialog, menu } from "./ui.ts"
+import { closeDialog, menu } from "./ui.ts"
 import { PhoneGroup, PhoneListRow } from "./ui/phone.tsx"
 import { SHEET_LIST, Sheet, SheetRow } from "./ui/sheet.tsx"
 import { SwipeRow } from "./ui/swipe-row.tsx"
@@ -17,7 +17,7 @@ import { TONE_CLASS } from "./ui/tone.ts"
 
 export function InboxSheet({ model }: { model: AppModel }) {
   useLocale()
-  const { attention, recent, now, open, ack, ackAll, peekOf } = useInbox(model)
+  const { attention, recent, now, open, ack, ackAll, peekOf, menuOf } = useInbox(model)
   const [peeked, setPeeked] = useState<string | null>(null)
   // What waits on the owner leads, ahead of errors and done (a stable sort keeps the shared order inside each).
   const needsYou = (card: Card) => (card.attention && inboxBadge(card.attention.state).glyph === "?" ? 0 : 1)
@@ -26,11 +26,7 @@ export function InboxSheet({ model }: { model: AppModel }) {
   const row = (card: Card) => {
     const badge = card.attention ? inboxBadge(card.attention.state) : null
     const peek = peekOf(card)
-    const items: MenuItem[] = [
-      ...(peek ? [{ label: t("inbox.phone.reply"), run: () => setPeeked(peek.id) }] : []),
-      { label: t("inbox.phone.open"), run: () => open(card) },
-      ...(card.attention ? [{ label: t("inbox.phone.ack"), run: () => ack(card) }] : []),
-    ]
+    const items = menuOf(card, (p) => setPeeked(p.id))
     const body = (
       <PhoneListRow
         title={card.identity}
