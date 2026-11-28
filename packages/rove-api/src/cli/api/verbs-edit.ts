@@ -352,7 +352,7 @@ export const EDIT_VERBS: readonly VerbSpec[] = [
         name: "no-project",
         type: "bool",
         description:
-          "Move a top-level directory session (and its children) back into Ungrouped; the reverse of --project, with the same guarantee that nothing on disk or in the session moves. `.project.repo` is null. Refusals: SAME_PROJECT (already Ungrouped), TASK_NOT_MOVABLE (a worktree session, a routine session or a multi-repo task), CHILD_NOT_MOVABLE, REMOTE_MOVE_UNSUPPORTED. Conflicts with --project (CONFLICTING_FLAGS).",
+          "Move a top-level directory session (and its children) back into Ungrouped; the reverse of --project, with the same guarantee that nothing on disk or in the session moves. Worktree children stay in the repo that cut them and still show under it. `.project.repo` is null. Refusals: SAME_PROJECT (already Ungrouped), TASK_NOT_MOVABLE (a worktree session, a routine session or a multi-repo task), CHILD_NOT_MOVABLE, REMOTE_MOVE_UNSUPPORTED. Conflicts with --project (CONFLICTING_FLAGS).",
       },
       {
         name: "group",

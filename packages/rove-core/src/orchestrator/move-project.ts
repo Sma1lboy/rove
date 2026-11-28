@@ -2,7 +2,8 @@
  * `moveTaskToProject`: regroup a top-level task, with its children, under another project. Only the
  * rows change: the PTYs, cwd, worktree and branch stay where they are, so a running engine keeps its
  * conversation. A managed worktree keeps its origin in `gitRepo`, because deleting or landing it
- * is git work in the repo that cut it. `repo: null` moves a directory session back into Ungrouped.
+ * is git work in the repo that cut it. `repo: null` moves a directory session back into Ungrouped; its worktree children
+ * follow it in the rail but keep the repo that cut them.
  */
 
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
@@ -55,16 +56,15 @@ function refuse(task: Task, targetRepo: string | null, tasks: readonly Task[]): 
   ) {
     throw new MoveRefusedError("SAME_PROJECT", `task ${task.id} already belongs to ${task.repo}`)
   }
+  // Ungrouped holds directory sessions only: a worktree belongs to the repo that cut it.
+  if (targetRepo === null && task.kind !== "dir") {
+    throw new MoveRefusedError(
+      "TASK_NOT_MOVABLE",
+      `${task.id} is a worktree session; only directory sessions go to Ungrouped`,
+    )
+  }
   for (const id of subtreeIds(tasks, String(task.id))) {
-    const row = tasks.find((t) => String(t.id) === id)
-    if (row?.deletion) throw new TaskDeletingError(id)
-    // Ungrouped holds directory sessions only: a worktree belongs to the repo that cut it.
-    if (targetRepo === null && row?.kind !== "dir") {
-      throw new MoveRefusedError(
-        "TASK_NOT_MOVABLE",
-        `${id} is a worktree session; only directory sessions go to Ungrouped`,
-      )
-    }
+    if (tasks.find((t) => String(t.id) === id)?.deletion) throw new TaskDeletingError(id)
   }
 }
 
@@ -82,8 +82,13 @@ export async function moveTaskToProjectRow(
 
   if (repo === null) {
     const moved = subtreeIds(tasks, String(task.id))
-    // The row's repo becomes its own directory, as a session opened with no folder has it.
     for (const row of tasks.filter((t) => moved.includes(String(t.id)))) {
+      // A worktree child stays in the repo that cut it; the rail still nests it under its parent.
+      if (row.kind !== "dir") {
+        await deps.store.update(row.id, { repo: gitRepoOf(row), gitRepo: undefined })
+        continue
+      }
+      // The row's repo becomes its own directory, as a session opened with no folder has it.
       await deps.store.update(row.id, { repo: row.worktreePath, gitRepo: undefined, noProject: true })
     }
     return { repo: null, moved }
