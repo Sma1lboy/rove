@@ -71,7 +71,7 @@ describe("treeMenuItems", () => {
     ])
   })
 
-  test("only a top-level local task is offered Move to project", () => {
+  test("only a top-level local task is offered Move session to", () => {
     expect(actions(worktreeRow({ parentTaskId: "p1" as never }))).not.toContain("moveToProject")
   })
 

@@ -21,6 +21,9 @@ export const guideClass = (kind: keyof typeof GUIDE): string => `w-3 ${GUIDE[kin
 export const FOLD_TOGGLE =
   "-mx-1 inline-flex min-w-6 cursor-pointer items-center justify-center gap-1 self-stretch rounded-xs px-2 font-mono hover:bg-hover"
 
+/** An open parent's chevron shows on the row's hover, focus or touch, as the project header's open one. */
+export const FOLD_OPEN = "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 touch:opacity-100"
+
 export const PR_CHIP = "inline-flex items-center gap-1"
 export const PR_CHIP_COUNT = "font-sans"
 /** A phone row's chip: a 44px target around the glyph (the margins give the padding back), its own press. */

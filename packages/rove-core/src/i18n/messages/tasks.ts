@@ -60,7 +60,7 @@ export const en = {
     footer: "↑↓ choose · enter set · esc cancel",
   },
   moveToProject: {
-    title: "Move to project",
+    title: "Move session to",
     /** Shown when there is no other project to move to. */
     empty: "No other project yet — add one first, or run `rove api update --project PATH`",
     /** The picker's first entry: back to the sidebar's Ungrouped group. */
@@ -291,7 +291,7 @@ export const zh: typeof en = {
     footer: "↑↓ 选择 · enter 设置 · esc 取消",
   },
   moveToProject: {
-    title: "移到其他项目",
+    title: "移动会话到",
     empty: "还没有其他项目——先添加一个，或运行 `rove api update --project PATH`",
     ungrouped: "未分组",
     footer: "↑↓ 选择 · enter 移动 · esc 取消",
