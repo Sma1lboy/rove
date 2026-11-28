@@ -60,9 +60,11 @@ export const en = {
     footer: "↑↓ choose · enter set · esc cancel",
   },
   moveToProject: {
-    title: "Move to project",
+    title: "Move session to",
     /** Shown when there is no other project to move to. */
     empty: "No other project yet — add one first, or run `rove api update --project PATH`",
+    /** The picker's first entry: back to the sidebar's Ungrouped group. */
+    ungrouped: "Ungrouped",
     footer: "↑↓ choose · enter move · esc cancel",
   },
   /** "Sync with base" outcomes. The conflict and dirty cases are attention,
@@ -73,6 +75,14 @@ export const en = {
     conflict: "Merge conflict — resolve then commit: {files}",
     dirty: "Commit the worktree's changes first, then sync: {files}",
     failed: "Sync failed: {error}",
+  },
+  /** Row menu "Abort paused merge or rebase". {op} is merge, rebase, cherry-pick or revert. */
+  abortOp: {
+    title: "Abort the {op}?",
+    body: "Git puts {branch} back where it was before the {op} started. Conflict resolutions made since then are lost.",
+    confirm: "Abort {op}",
+    done: "Aborted the {op} on {branch}",
+    failed: "Couldn't abort the {op}: {error}",
   },
   /** Row menu "Archive" / "Unarchive". Archive ends the sessions and keeps the files. */
   archive: {
@@ -281,8 +291,9 @@ export const zh: typeof en = {
     footer: "↑↓ 选择 · enter 设置 · esc 取消",
   },
   moveToProject: {
-    title: "移到其他项目",
+    title: "移动会话到",
     empty: "还没有其他项目——先添加一个，或运行 `rove api update --project PATH`",
+    ungrouped: "未分组",
     footer: "↑↓ 选择 · enter 移动 · esc 取消",
   },
   sync: {
@@ -291,6 +302,13 @@ export const zh: typeof en = {
     conflict: "合并冲突——解决后提交：{files}",
     dirty: "请先提交工作树里的改动，再同步：{files}",
     failed: "同步失败：{error}",
+  },
+  abortOp: {
+    title: "中止这次 {op}？",
+    body: "Git 会把 {branch} 恢复到 {op} 开始之前的状态，此后做过的冲突解决都会丢失。",
+    confirm: "中止 {op}",
+    done: "已中止 {branch} 上的 {op}",
+    failed: "无法中止 {op}：{error}",
   },
   archive: {
     done: "已归档 {title}",

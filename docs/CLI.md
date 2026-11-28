@@ -121,13 +121,14 @@ Commands:
   repo <verb>             Per-repo init script + first prompt (show|set|unset)
   api <verb>              Scriptable RPC surface for agents (see `rove api --help`)
   daemon <verb>           Manage the daemon (start|stop|status|restart|autostart)
+  gateway <verb>          Optional local loopback provider gateway (status|enable|add|set-key|…)
   machine <verb>          Other computers running Rove (add|doctor|remove|list)
   weixin <verb>           Talk to Rove from WeChat (login|logout|status|allow|deny|send|agent)
   lark <verb>             Talk to Rove from Lark (connect|disconnect|status|allow|deny|tone)
   doctor [--report|--fix] Diagnose daemon/PTY/engines/git; --fix walks the remedies
   config [--path]         Open rove's config file (state.json) in your editor
   reset [--hard]          Stop runtimes; optionally wipe task/UI state
-  theme <verb>            Manage user themes (list|add|remove)
+  theme <verb>            Manage user themes (list|add|import|remove)
   skill <verb>            Install the rove agent skill (install|status|command|print)
   plugin <verb>           Install and run plugins (install|link|list|action|…)
   feedback                File a GitHub issue on the Rove repo
@@ -227,11 +228,11 @@ Completes two levels: the subcommand, then its verb.
 rove <TAB>          completions add remove adopt export repo api daemon …
 rove daemon <TAB>   status start stop restart relay autostart
 rove machine <TAB>  add doctor update remove list tunnel inbound primary
-rove theme <TAB>    list add remove
+rove theme <TAB>    list add import remove
 rove api routine-<TAB>   routine-list routine-create routine-update …
 ```
 
-`api`, `daemon`, `machine`, `plugin`, `repo`, `skill`, `theme`, `weixin` and `lark`
+`api`, `daemon`, `gateway`, `machine`, `plugin`, `repo`, `skill`, `theme`, `weixin` and `lark`
 carry verbs;
 the rest take flags only, and get no second level rather than an invented one.
 Flags are never completed — each subcommand owns its own.
@@ -259,6 +260,29 @@ table` aligns it for humans.
 rove config [--path]     # `rove config path` works too
 ```
 
+## gateway
+
+Manage the opt-in local loopback provider gateway in `rove-daemon` (off by
+default; see [Provider gateway](./CONFIGURATION.md#provider-gateway)).
+
+```bash
+rove gateway status [--json]
+rove gateway enable [--port N] [--host 127.0.0.1] [--inject headless|off]
+rove gateway disable
+rove gateway list
+rove gateway add <id> --protocol anthropic|openai --base-url <url> --models <csv> \
+  [--priority N] [--api-key-env VAR] [--model-map from=to,...]
+rove gateway remove <id> [--purge-key]
+rove gateway set-key <id> [--stdin]
+rove gateway delete-key <id>
+rove gateway reset-cooldown [id]
+```
+
+`set-key` reads the upstream API key from a hidden prompt or stdin and stores it
+in the macOS Keychain via `security` (never as a CLI flag and never in a plain
+file). On Linux and Windows it prints the environment variable name to export
+for the daemon instead.
+
 Opens `~/.config/rove/state.json` in your editor. See
 [Configuration](./CONFIGURATION.md).
 
@@ -266,12 +290,15 @@ Opens `~/.config/rove/state.json` in your editor. See
 
 ```bash
 rove theme list                                  # alias: ls
-rove theme add <url|path> [--name|-n <name>] [--force|-f]
+rove theme add <url|path> [--name|-n <name>] [--force|-f] [--use]
+rove theme import [ghostty|kitty|alacritty|wezterm] [--list] [--name|-n <name>] [--force|-f] [--no-use]
 rove theme remove <name>                         # alias: rm
 ```
 
-User themes land in `~/.rove/themes/` and can shadow a bundled name. Bundled
-themes can't be removed. See [Themes](./themes.md).
+User themes land in `~/.rove/themes/` and can shadow a bundled name. `import`
+auto-detects local Ghostty, Kitty, Alacritty, and WezTerm configs and switches
+to the imported theme unless `--no-use` is passed. Bundled themes can't be
+removed. See [Themes](./themes.md).
 
 ## repo
 

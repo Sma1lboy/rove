@@ -18,7 +18,7 @@ import { tc } from "./tui-copy.ts"
 import { Chevron } from "./ui/chevron.tsx"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import { GroupActions } from "./ui/project-actions.tsx"
-import { CHILD_INDENT, FOLD_TOGGLE, RAIL_CURSOR, guideClass, projectHead } from "./ui/rail.ts"
+import { CHILD_INDENT, FOLD_OPEN, FOLD_TOGGLE, RAIL_CURSOR, guideClass, projectHead } from "./ui/rail.ts"
 import { CHIPS, ROW_TITLE_RAIL, ROW_TITLE_RUNNING, rowClass } from "./ui/row.ts"
 import { StatusDots } from "./ui/status-dots.tsx"
 import { type SwipeAction, SwipeRow } from "./ui/swipe-row.tsx"
@@ -97,7 +97,7 @@ export function RailRow(props: {
     <button
       type="button"
       ref={tip.ref}
-      className={`${rowClass({ selected: props.selected, moving: props.moving, lifted: props.dragging, grab: props.drag !== undefined })} ${cursor}`}
+      className={`group/row ${rowClass({ selected: props.selected, moving: props.moving, lifted: props.dragging, grab: props.drag !== undefined })} ${cursor}`}
       onClick={props.onClick}
       onContextMenu={props.onMenu}
       onPointerEnter={tip.onPointerEnter}
@@ -146,7 +146,7 @@ export function RailRow(props: {
             {count.done}/{count.total}
           </span>
         )}
-        {row.fold?.collapsed && <FoldCount count={row.fold.count} onUnfold={props.onToggleFold} />}
+        {row.fold && <FoldToggle fold={row.fold} onToggle={props.onToggleFold} />}
         {task.kept && (
           <span className="text-accent" title={t("compare.kept")}>
             ✓
@@ -171,9 +171,10 @@ export function RailRow(props: {
   )
 }
 
-/** `3 ›` on a folded task: how many descendants it hides; a click unfolds. An open parent shows nothing; the menu and the keyboard fold it. */
-function FoldCount(props: { count: number; onUnfold: () => void }) {
-  const label = tc("tasks", "menu.expandChildren")
+/** A parent's fold, as the project header's: `3 ›` when folded (a click unfolds), an open chevron on hover that folds. The menu and the keyboard fold it too. */
+function FoldToggle(props: { fold: { count: number; collapsed: boolean }; onToggle: () => void }) {
+  const { collapsed } = props.fold
+  const label = tc("tasks", collapsed ? "menu.expandChildren" : "menu.collapseChildren")
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: a button cannot nest in the row's button; the row's menu entry is the keyboard path
     // biome-ignore lint/a11y/useSemanticElements: same reason: the row is itself a button
@@ -181,17 +182,16 @@ function FoldCount(props: { count: number; onUnfold: () => void }) {
       role="button"
       tabIndex={-1}
       aria-label={label}
-      aria-expanded={false}
-      className={`chip text-muted ${FOLD_TOGGLE}`}
+      aria-expanded={!collapsed}
+      className={`${FOLD_TOGGLE} ${collapsed ? "" : FOLD_OPEN}`}
       title={label}
       onClick={(e) => {
         e.stopPropagation()
-        props.onUnfold()
+        props.onToggle()
       }}
     >
-      {props.count}
-      {/* The project header's folded chevron, so a folded task reads the same way. */}
-      <Chevron right />
+      {collapsed && props.fold.count}
+      <Chevron right={collapsed} />
     </span>
   )
 }

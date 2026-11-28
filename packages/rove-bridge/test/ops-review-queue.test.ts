@@ -29,6 +29,7 @@ function setup(ops: OpTable = createReviewOps()) {
   taskOpDeps.savedRepos = () => [REPO]
   taskOpDeps.repoId = (path) => (path === REPO ? "github.com/me/payments-api" : undefined)
   const { api } = fakeApi({ "task.list": { tasks: [] } })
+  // biome-ignore lint/suspicious/noExplicitAny: each op replies with its own shape
   return { run: (op: string, args: Record<string, unknown> = {}) => ops[op]?.run(args, { api }) as Promise<any> }
 }
 

@@ -310,6 +310,9 @@ Separate from the daemon's refusals above — these never cross the socket:
 | `DESKTOP_UNAVAILABLE` | `web` was called when `rove-desktop` is not running (no local browser IPC socket). |
 | `BROWSER_ERROR` | A `web` browser IPC or CDP command failed inside `rove-desktop`. |
 | `BROWSER_TIMEOUT` | A `web` browser IPC or navigation call exceeded its `--timeout`. |
+| `TERMINAL_NOT_FOUND` | `theme-import`: no readable color scheme was found for the requested (or any detected) local terminal emulator. |
+| `THEME_EXISTS` | `theme-import`: a user theme with that name already exists under `~/.rove/themes/` (pass `--force` to overwrite). |
+| `BAD_THEME` | `theme-import`: the target theme name is invalid or the converted theme failed validation. |
 
 `DELIVER_FAILED` and `CREATE_FAILED` are not error codes in that sense: they
 only ever appear inside a `PARTIAL_FANOUT` payload, on `failures[].error.code`,
@@ -1792,7 +1795,15 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
     `TASK_NOT_MOVABLE` (a routine session or a
     multi-repo task), `CHILD_NOT_MOVABLE` (move the parent instead),
     `REMOTE_MOVE_UNSUPPORTED`. The TUI and web row menus offer the same move
-    as "Move to project…".
+    as "Move session to…".
+  - `--no-project`: the reverse, for a directory session: move it (and its
+    children) back into Ungrouped. As with `--project`, only the grouping
+    changes, and it stays in Ungrouped until another explicit move, whatever
+    its cwd. `.project.repo` is `null`. Refusals: `SAME_PROJECT` (already
+    Ungrouped), `TASK_NOT_MOVABLE` (a worktree session, which belongs to its
+    repo, or a routine or multi-repo session), `CHILD_NOT_MOVABLE`,
+    `REMOTE_MOVE_UNSUPPORTED`; with `--project` it is `CONFLICTING_FLAGS`.
+    "Move session to…" lists Ungrouped first for such a session.
   - `--group GROUPID` (with `--parent` only): move every task of one fan-out
     round (the `groupId` that `add --count` returns). A member's refusal is
     recorded in `.results[]` (`status: "failed"`, `code`) instead of stopping
@@ -1887,6 +1898,14 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
   The web shows `done/total` on the task row and warns (never blocks) in the land confirm while
   todos are unchecked.
 
+- `theme-import [--list] [--terminal ghostty|kitty|alacritty|wezterm] [--name NAME] [--force] [--no-switch]`:
+  offline verb that probes local Ghostty, Kitty, Alacritty, and WezTerm configs and imports one into
+  `~/.rove/themes/<name>.json` (background, foreground, cursor, ANSI 16 colors, optional `fontFamily`).
+  With `--list`, returns `{ terminals }` without writing. Otherwise installs and switches `activeTheme`
+  in `state.json` (unless `--no-switch` is passed), returning
+  `{ terminal, label, name, path, configPath, switched, sourceTheme?, fontFamily? }`.
+  Refusals: `TERMINAL_NOT_FOUND`, `THEME_EXISTS`, `BAD_THEME`. See [Themes](./themes.md).
+
 ## issues
 
 The daemon-owned issue store (backlog; see
@@ -1945,24 +1964,28 @@ An enabled routine keeps the daemon alive so schedules fire with no TUI
 attached. Walkthrough: [Routines](ROUTINES.md). Mechanics:
 [design/automations.md](./design/automations.md).
 
-- `routine-list`: every routine with its next run time.
-- `routine-create (--repo PATH | --no-repo) --name N (--prompt TEXT | --prompt-file PATH | --script CMD [--script-timeout SEC]) --schedule CRON
+- `routine-list [--mode schedule|event|hybrid]`: every routine (or only those matching `--mode`) with its triggers and next run time.
+- `routine-create (--repo PATH | --no-repo) --name N (--prompt TEXT | --prompt-file PATH | --script CMD [--script-timeout SEC]) [--schedule CRON] [--event KIND[,KIND…]] [--event-branch GLOB] [--event-name NAME] [--event-action ACTION]
   [--vendor V] [--model M] [--effort LEVEL] [--base-branch B] [--precheck CMD] [--precheck-timeout SEC]
   [--grace MIN] [--persistent-session [--new-conversation]] [--disabled] [--target-task ID --target-tab TAB]
-  [--notify] [--webhook]`: schedule a prompt (or, with `--script`, a shell command
+  [--notify] [--webhook]`: create a scheduled and/or event-driven routine (pass at least one of `--schedule`, `--event`, or `--webhook`). With `--script`, runs a shell command
   with no engine: [Script routines](./ROUTINES.md#script-routines-no-engine-at-all); `--notify` hands each run's
-  response to the bound chat agent). Script routines cannot set `--vendor`, `--model`, `--effort`,
+  response to the bound chat agent. Script routines cannot set `--vendor`, `--model`, `--effort`,
   `--base-branch`, `--persistent-session`, `--target-task`, or `--target-tab`. Pass exactly one
   of `--repo` and `--no-repo` (neither is `MISSING_FLAG`, both is `CONFLICTING_FLAGS`). `--no-repo` makes a
   routine with no project: every run works in `<home>/.rove/routines/<id>/` as a directory session, and it takes
   no `--base-branch`. `--schedule` is five-field
-  cron in the daemon host's local time (`"0 9 * * MON-FRI"`). `--model` / `--effort`
+  cron in the daemon host's local time (`"0 9 * * MON-FRI"`), optional when `--event` or `--webhook` is set.
+  `--event` binds one or more event trigger kinds (`ci_failed`, `pr_review_requested`, `issue_opened`, `webhook`, `local`),
+  optionally narrowed with `--event-branch`, `--event-name`, and `--event-action` (which require `--event`).
+  `--event webhook` and `--event issue_opened` auto-generate `.webhook.secret` for `/hooks/routines/<id>`. `--model` / `--effort`
   pin every run's engine, validated at save time with the same `BAD_MODEL` /
   `BAD_EFFORT` as `add` against `--vendor`, else the repo's default engine, else
   the built-in default; a pinned routine stores that vendor, so runs launch the
   engine the pins were checked against. Without pins or `--vendor`, runs launch
   the built-in default. The daemon refuses model/effort without a vendor.
-- `routine-update --id ID [...]`: change any field (including `--script`, `--script-timeout`, `--notify`).
+- `routine-update --id ID [...]`: change any field (including `--schedule`, `--event`, `--event-*`, `--script`, `--script-timeout`, `--notify`, `--webhook`).
+  Pass `--schedule ''` to clear the cron schedule (if an event trigger or webhook remains), or `--event ''` to clear event triggers (if a schedule or webhook remains).
   To turn a script routine back into a prompt routine, pass `--script ''` and `--prompt TEXT` in the same update.
   Changing `--script-timeout` requires repeating `--script CMD`, even for an existing script routine.
   `--enabled true|false` pauses / resumes. A new `--schedule`
@@ -1972,6 +1995,8 @@ attached. Walkthrough: [Routines](ROUTINES.md). Mechanics:
   Changing or clearing vendor/model/effort while a routine retains a standing task
   lets go of that task (returned as `releasedSessionTaskId`, never deleted); the next
   run builds a new one on the new pins. Unchanged pins keep it.
+- `routine-emit --event NAME [--kind ci_failed|pr_review_requested|issue_opened|webhook|local] [--repo PATH] [--id ID] [--action A] [--branch B] [--url URL] [--detail TEXT]`:
+  emit a local or custom event into the daemon to fire matching enabled event-driven routines (runs each routine's precheck with `ROVE_EVENT_*` env vars). Returns `{ matched, fired }`.
 - `routine-run-now --id ID`: run immediately, skipping the precheck. Does
   not shift the schedule.
 - `routine-respond --run RUN_ID (--text T | --prompt-file PATH|-)`: store the

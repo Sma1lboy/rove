@@ -47,13 +47,14 @@ import { runPasswordAction } from "./password-cmd.ts"
 import { PromptFeed } from "./prompts.ts"
 import { BridgeError } from "./protocol.ts"
 import { PushHub, sharedCredential } from "./push.ts"
-import { phoneDeviceName, saveRelayServer, startRelay } from "./relay.ts"
+import { claimRelay, phoneDeviceName, saveRelayServer, startRelay } from "./relay.ts"
 import { createRoveOps } from "./rove-ops.ts"
 import { RowStatusFeed } from "./row-status.ts"
 import { type BridgeDeps, startBridgeServer } from "./server.ts"
 import { printSetup } from "./setup.ts"
 import { createSignIn } from "./sign-in.ts"
 import { TabFeed } from "./tab-feed.ts"
+import { createBridgeTranscriptFeed } from "./transcript-feed.ts"
 import { usageStore } from "./usage-store.ts"
 import { createWebLogin, loginDeviceName } from "./web-login.ts"
 import type { WebRoot } from "./web-static.ts"
@@ -226,7 +227,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   const syncStatus = async (): Promise<void> => {
     try {
       await statusClient.subscribe({
-        channels: ["row.status", "dispatch.snapshot", "panel.show", "tabs.changed"],
+        channels: ["row.status", "dispatch.snapshot", "panel.show", "tabs.changed", "engine-state", "engine.lifecycle"],
         role: "pane",
       })
       await rowStatus.resync()
@@ -247,6 +248,9 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     machineOf,
     forward: (alias, verb, params) => forwardVerb(requireMachine(alias), verb, params),
   })
+  const transcripts = createBridgeTranscriptFeed({ api, machineOf })
+  statusClient.onChannel("engine-state", (ev) => transcripts.poke(ev.taskId))
+  statusClient.onChannel("engine.lifecycle", (ev) => transcripts.poke(ev.taskId))
   const ops = createRoveOps(
     verbClient,
     {
@@ -360,6 +364,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     panels,
     mods,
     tabs,
+    transcripts,
     rowStatus,
     dispatches,
     deviceOf: (presented) => deviceOf(devicesPath, presented),
@@ -367,6 +372,8 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     pairPhone: () => {
       if (!opts.web) throw new BridgeError("UNSUPPORTED", "phone pairing is for the browser client: run `rove --web`")
       if (!relay) {
+        if (!claimRelay(bridgeDir))
+          throw new BridgeError("RELAY_HELD", "another rove --web on this computer holds the relay: pair from that one")
         relay = startRelay(deps, DEFAULT_RELAY_SERVER, bridgeDir, false)
         saveRelayServer(join(bridgeDir, "config.json"), DEFAULT_RELAY_SERVER)
       }
@@ -420,9 +427,6 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     publicHost: args.publicHost,
     ...(push ? { push } : {}),
   }
-  // A phone paired from Settings saved `relayServer`: a later plain `rove --web` keeps it reachable.
-  const relayServer = args.relayServer ?? (opts.web && config.relayServer ? relayOriginOf(config.relayServer) : null)
-  relay = relayServer ? startRelay(deps, relayServer, bridgeDir, args.rotateRelay) : null
   const servers = args.hosts.map((hostname) => {
     try {
       return startBridgeServer(deps, { hostname, port: args.port })
@@ -434,6 +438,12 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
       process.exit(2)
     }
   })
+  // After the bind: a duplicate bridge that exits on a taken port must not dial the relay and take the live one's pairing.
+  // A phone paired from Settings saved `relayServer`: a later plain `rove --web` keeps it reachable.
+  const relayServer = args.relayServer ?? (opts.web && config.relayServer ? relayOriginOf(config.relayServer) : null)
+  if (relayServer && !claimRelay(bridgeDir))
+    console.error(`${opts.name}: another bridge in ${home} holds the relay; this one is not the relay agent`)
+  else if (relayServer) relay = startRelay(deps, relayServer, bridgeDir, args.rotateRelay)
 
   printBanner({
     name: opts.name,

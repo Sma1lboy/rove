@@ -18,6 +18,28 @@ export interface ReadReply {
   readonly fallbackReason?: string | null
 }
 
+/** Shape of a bridge `transcript.update` push frame. */
+export interface TranscriptUpdateEvent {
+  readonly taskId: string
+  readonly tab?: string
+  readonly reset?: boolean
+  readonly source: "history" | "terminal"
+  readonly history?: {
+    readonly messages?: readonly RawMessage[]
+    readonly firstIndex?: number
+    readonly totalMessages?: number
+  }
+  readonly terminal?: { readonly tail?: readonly string[] }
+  readonly cursor: string | null
+  readonly olderCursor?: string | null
+}
+
+export function isTranscriptUpdateEvent(data: unknown): data is TranscriptUpdateEvent {
+  if (!data || typeof data !== "object") return false
+  const e = data as Record<string, unknown>
+  return typeof e.taskId === "string" && (e.source === "history" || e.source === "terminal")
+}
+
 export interface RawMessage {
   readonly role?: string
   readonly timestamp?: string
@@ -78,8 +100,10 @@ export function toolSummary(input: unknown): string {
       : Array.isArray(value) && value.every((v) => typeof v === "string")
         ? value.join(" ")
         : ""
+  const lower = new Map<string, unknown>()
+  for (const [k, v] of Object.entries(fields)) lower.set(k.toLowerCase(), v)
   for (const key of SUMMARY_KEYS) {
-    const text = as(fields[key])
+    const text = as(fields[key] ?? lower.get(key))
     if (text.trim()) return clip(text)
   }
   for (const value of Object.values(fields)) {
