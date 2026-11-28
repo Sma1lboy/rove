@@ -333,8 +333,8 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
     modelEffort?: string
     routine?: TaskRoutineLink
   }): Promise<DaemonTask>
-  /** Regroup a top-level task and its children under the project at `repo`; the checkouts and sessions stay where they are. */
-  moveTaskToProject(id: string, repo: string): Promise<{ repo: string; moved: readonly string[] }>
+  /** Regroup a top-level task and its children under the project at `repo` (`null`: Ungrouped); the checkouts and sessions stay where they are. */
+  moveTaskToProject(id: string, repo: string | null): Promise<{ repo: string | null; moved: readonly string[] }>
   ensureWorktree(id: string, opts?: { onProgress?: (percent: number) => void }): Promise<string>
   forgetProject(repo: string): Promise<void>
   setTitle(id: string, title: string, opts?: { fromEngine?: boolean }): Promise<void>

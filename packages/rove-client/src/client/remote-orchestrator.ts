@@ -12,6 +12,7 @@ import {
   mapReadableState,
 } from "@sma1lboy/rove-core/lib/external-store.ts"
 import type { Orchestrator, Unsubscribe } from "@sma1lboy/rove-core/orchestrator/core.ts"
+import type { MoveProjectResult } from "@sma1lboy/rove-core/orchestrator/move-project.ts"
 import type { SpawnChildInput, SpawnChildResult } from "@sma1lboy/rove-core/orchestrator/spawn-child.ts"
 import type { WorktreeResidue } from "@sma1lboy/rove-core/orchestrator/worktree/manager-remove.ts"
 import type { Task, TaskId, TaskStatus, VendorId } from "@sma1lboy/rove-core/types/task.ts"
@@ -400,7 +401,7 @@ export class RemoteOrchestrator {
   ensureProject = (repo: string): Promise<string> => writes.ensureProjectOp(this.client, repo)
   openDirectoryTask = (input: Parameters<typeof writes.openDirectoryTaskOp>[1]): Promise<Task> =>
     writes.openDirectoryTaskOp(this.client, input)
-  moveTaskToProject = (id: TaskId | string, repo: string): Promise<{ repo: string; moved: readonly string[] }> =>
+  moveTaskToProject = (id: TaskId | string, repo: string | null): Promise<MoveProjectResult> =>
     writes.moveTaskToProjectOp(this.client, id, repo)
   ensureWorktree = (id: TaskId | string): Promise<string> => writes.ensureWorktreeOp(this.client, id)
   forgetProject = (repo: string): Promise<void> => writes.forgetProjectOp(this.client, repo)

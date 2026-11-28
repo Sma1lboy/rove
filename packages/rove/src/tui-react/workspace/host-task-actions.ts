@@ -124,7 +124,7 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     }),
     // Pickers are adapters so the flows stay opentui-free.
     pickStatus: (current) => StatusPickerDialog.show(dialog, { current }),
-    pickProject: (projects) => ProjectPickerDialog.show(dialog, { projects }),
+    pickProject: (projects, ungrouped) => ProjectPickerDialog.show(dialog, { projects, ungrouped }),
     pickEngine: (opts) => EnginePickerDialog.show(dialog, opts),
     startWithPrompt: deps.startWithPrompt,
     openScratch: deps.openScratch,

@@ -68,13 +68,13 @@ export async function openDirectoryTaskOp(
   return deserializeTask(res.task)
 }
 
-/** Regroup a top-level task under another project; sessions and checkouts stay where they are. */
+/** Regroup a top-level task under another project (`null`: Ungrouped); sessions and checkouts stay where they are. */
 export async function moveTaskToProjectOp(
   client: RoveDaemonClient,
   id: TaskId | string,
-  repo: string,
-): Promise<{ repo: string; moved: readonly string[] }> {
-  const res = await client.request<{ repo: string; moved: readonly string[] }>("task.moveToProject", {
+  repo: string | null,
+): Promise<{ repo: string | null; moved: readonly string[] }> {
+  const res = await client.request<{ repo: string | null; moved: readonly string[] }>("task.moveToProject", {
     taskId: String(id),
     repo,
   })

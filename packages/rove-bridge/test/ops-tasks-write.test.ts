@@ -260,6 +260,11 @@ describe("task edits", () => {
       { verb: "update", argv: [`--task-id=${T}`, "--project=/work/app"] },
     ],
     [
+      "task.moveToProject",
+      { taskId: T, repo: null },
+      { verb: "update", argv: [`--task-id=${T}`, "--no-project=true"] },
+    ],
+    [
       "task.setModel",
       { taskId: T, model: "gpt-5.1:high" },
       { verb: "update", argv: [`--task-id=${T}`, "--model=gpt-5.1:high"] },

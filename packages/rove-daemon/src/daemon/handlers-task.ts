@@ -362,7 +362,9 @@ export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
     blocking: true,
     async handle(payload, ctx) {
       const taskId = requireString(payload, "taskId")
-      const { repo, moved } = await ctx.orch.moveTaskToProject(taskId, requireString(payload, "repo"))
+      // `repo: null` = back to Ungrouped.
+      const target = payload.repo === null ? null : requireString(payload, "repo")
+      const { repo, moved } = await ctx.orch.moveTaskToProject(taskId, target)
       return { taskId, repo, moved }
     },
   },
