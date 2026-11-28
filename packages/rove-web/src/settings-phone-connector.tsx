@@ -5,7 +5,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { PairedPhone } from "rove-bridge/protocol"
+import { type PairedPhone, roveAppOf } from "rove-bridge/protocol"
 import { renderSVG } from "uqr"
 import { errorText } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
@@ -37,11 +37,45 @@ interface Pairing {
 // ponytail: polled while Settings is open, so a phone that just scanned shows up; a push event if this grows.
 const PHONES_POLL_MS = 5000
 
-/** "iPhone · iOS 18.1" from the user agent the phone's page reported; the model and the phone's own name are not in it. */
+// ponytail: recent iPhones only; any other model id is shown as is.
+const IPHONE_MODELS: Record<string, string> = {
+  "iPhone14,4": "iPhone 13 mini",
+  "iPhone14,5": "iPhone 13",
+  "iPhone14,2": "iPhone 13 Pro",
+  "iPhone14,3": "iPhone 13 Pro Max",
+  "iPhone14,6": "iPhone SE",
+  "iPhone14,7": "iPhone 14",
+  "iPhone14,8": "iPhone 14 Plus",
+  "iPhone15,2": "iPhone 14 Pro",
+  "iPhone15,3": "iPhone 14 Pro Max",
+  "iPhone15,4": "iPhone 15",
+  "iPhone15,5": "iPhone 15 Plus",
+  "iPhone16,1": "iPhone 15 Pro",
+  "iPhone16,2": "iPhone 15 Pro Max",
+  "iPhone17,3": "iPhone 16",
+  "iPhone17,4": "iPhone 16 Plus",
+  "iPhone17,1": "iPhone 16 Pro",
+  "iPhone17,2": "iPhone 16 Pro Max",
+  "iPhone17,5": "iPhone 16e",
+  "iPhone18,3": "iPhone 17",
+  "iPhone18,1": "iPhone 17 Pro",
+  "iPhone18,2": "iPhone 17 Pro Max",
+  "iPhone18,4": "iPhone Air",
+}
+
+/**
+ * "iPhone 16 · iOS 26.5 · Rove app" from the user agent the phone's page reported. The Rove app adds its model id
+ * (`roveAppOf`); a browser says only "iPhone · iOS 26.5". The phone's own name is in neither.
+ */
 export function phoneLabel(userAgent: string | undefined): string | null {
   if (!userAgent) return null
+  const app = roveAppOf(userAgent)
   const ios = /\b(iPhone|iPad)\b.*? OS (\d+)_(\d+)/.exec(userAgent)
-  if (ios) return `${ios[1]} · ${ios[1] === "iPad" ? "iPadOS" : "iOS"} ${ios[2]}.${ios[3]}`
+  if (ios) {
+    const model = app ? (IPHONE_MODELS[app.model] ?? app.model) : ios[1]
+    const os = `${ios[1] === "iPad" ? "iPadOS" : "iOS"} ${app?.os ?? `${ios[2]}.${ios[3]}`}`
+    return app ? `${model} · ${os} · Rove app` : `${model} · ${os}`
+  }
   const android = /Android (\d+(?:\.\d+)?)/.exec(userAgent)
   return android ? `Android ${android[1]}` : null
 }
@@ -97,7 +131,7 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
             {" · "}
             {c("phonePairedOn", { date: day(phone.pairedAt) })}
             {" · "}
-            <span className="font-mono">{phone.device}</span>
+            <span className="font-mono">{roveAppOf(phone.userAgent)?.deviceId ?? phone.device}</span>
           </span>
         </span>
         {!confirming && (
