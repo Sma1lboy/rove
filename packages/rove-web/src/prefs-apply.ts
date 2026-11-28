@@ -5,8 +5,6 @@
  */
 
 import { useEffect } from "react"
-import { applyAppearanceTokens } from "./appearance/apply.ts"
-import { loadAppearances, useActiveAppearancePack } from "./appearance/runtime.ts"
 import type { AppModel } from "./model.ts"
 import { useCrossTaskNotices } from "./notify.ts"
 import {
@@ -24,6 +22,8 @@ import { loadPrefs, usePrefs } from "./prefs.ts"
 import { loadSnippets } from "./snippets.ts"
 import { useStore } from "./store.ts"
 import { useMode, useTaskColorFeed } from "./task-colors.ts"
+import { applyThemePackage } from "./theme-package/apply.ts"
+import { loadThemePackages, useActiveThemePackage } from "./theme-package/runtime.ts"
 
 const ATTRS = ["workingBorder", "runningTitle", "taskColors", "colorblind"] as const
 
@@ -32,7 +32,7 @@ export function usePrefsApply(model: AppModel): void {
   const state = usePrefs()
   const mode = useMode()
   const preview = useStore(themePreview)
-  const pack = useActiveAppearancePack()
+  const pack = useActiveThemePackage()
   useTaskColorFeed(model)
   useCrossTaskNotices(model)
 
@@ -40,7 +40,6 @@ export function usePrefsApply(model: AppModel): void {
     const load = () => {
       void loadPrefs(client).catch(() => undefined)
       void loadSnippets(client).catch(() => undefined)
-      void loadAppearances(client).catch(() => undefined)
     }
     // A phone back on the tab fires visibilitychange, not always focus; the TUI may have changed a pref.
     const shown = () => document.visibilityState === "visible" && load()
@@ -54,16 +53,23 @@ export function usePrefsApply(model: AppModel): void {
     }
   }, [client])
 
+  // A theme package's layout and components follow the selected theme, whichever client picked it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `state` is the trigger; every prefs read rereads the themes dir
+  useEffect(() => {
+    void loadThemePackages(client).catch(() => undefined)
+  }, [client, state])
+
   useEffect(() => {
     const root = document.documentElement
-    const themeName = pack?.manifest.theme ?? state.prefs.theme
+    const themeName = state.prefs.theme
     const palette = preview ? preview[mode] : paletteFor(state.themes, themeName, mode)
     const fontFamily = preview ? (preview.fontFamily ?? null) : fontFamilyFor(state.themes, themeName)
     const vars = palette ? cssVars(palette, state.prefs) : {}
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value)
     if (fontFamily) root.style.setProperty("--mono", monoFontStack(fontFamily))
     else root.style.removeProperty("--mono")
-    applyAppearanceTokens(root, preview ? null : (pack?.manifest ?? null), mode, vars)
+    // Pointing at another theme previews its colours on the built-in layout; the picked one keeps its own.
+    applyThemePackage(root, preview && preview.name !== themeName ? null : pack, vars)
     root.style.colorScheme = mode
     for (const key of ATTRS) root.dataset[key] = String(state.prefs[key])
     terminalTheme.set(palette ? xtermTheme(palette) : null)

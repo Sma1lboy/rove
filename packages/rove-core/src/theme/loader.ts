@@ -1,20 +1,23 @@
 /**
- * Loads user themes from `<roveStateDir()>/themes/*.json` (same shape as the
- * bundled ones; hand-written or `rove theme add <url>`), registered at boot via
- * `addTheme()`.
+ * Loads user themes from `<roveStateDir()>/themes/`: a plain theme is `<name>.json`, a theme package
+ * is `<name>/theme.json` (the same palette plus layout, slot layouts and components; see
+ * `./package/`). One name space; a package wins over a plain file of the same name.
  *   - **Sync**: few files, and it must run BEFORE `<App />` mounts so the
  *     ThemeProvider's `init` sees `hasTheme(props.theme)`.
- *   - **Never throws**: a corrupt or schema-failing file is `console.warn`ed
- *     with its path and skipped; it must not crash boot.
- *   - **No mkdir**: a missing dir returns `[]`; only `rove theme add` creates it.
- *   - **Name = filename sans `.json`**. A bundled-name collision lets the user
- *     win (`addTheme` runs after the bundled set and overwrites).
+ *   - **Never throws**: a broken file or package is returned in `errors` and skipped, so the client
+ *     falls back to the default theme; it must not crash boot.
+ *   - **No mkdir**: a missing dir is empty; only `rove theme add` creates it.
+ *   - **Name = filename sans `.json`, or the package directory name**. A bundled-name collision
+ *     lets the user win (`addTheme` runs after the bundled set and overwrites).
  */
 
-import { readFileSync, readdirSync } from "node:fs"
+import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { roveStateDir } from "../env"
 import { errorMessage } from "../lib/error-message"
+import { BUNDLED_THEME_JSONS } from "./bundled"
+import { isThemeName } from "./name"
+import { type LoadedThemePackage, type ThemeLoadFailure, loadThemePackage } from "./package/loader"
 import { validateTheme } from "./schema"
 import type { ThemeJson } from "./theme-data"
 
@@ -22,40 +25,64 @@ export function userThemesDir(): string {
   return join(roveStateDir(), "themes")
 }
 
-export type LoadedTheme = { name: string; theme: ThemeJson }
+/** `package` is set for a theme package; `theme` is then its manifest (palette included). */
+export type LoadedTheme = { name: string; theme: ThemeJson; package?: LoadedThemePackage }
 
-/** Invalid entries are `console.warn`ed and skipped. Safe before the ThemeProvider mounts. */
-export function loadUserThemes(): LoadedTheme[] {
-  const dir = userThemesDir()
+export interface ScannedThemes {
+  readonly dir: string
+  readonly themes: LoadedTheme[]
+  readonly errors: ThemeLoadFailure[]
+}
+
+/** Every user theme and package under `dir`, plus the ones that failed and why. Never throws. */
+export function scanUserThemes(dir: string = userThemesDir()): ScannedThemes {
   let entries: string[]
   try {
-    entries = readdirSync(dir)
+    entries = readdirSync(dir).sort()
   } catch {
-    // ENOENT (never ran `rove theme add`, the normal fresh-install case) or
-    // EACCES: no user themes, no warning.
-    return []
+    // ENOENT (never ran `rove theme add`, the normal fresh-install case) or EACCES: no user themes.
+    return { dir, themes: [], errors: [] }
   }
 
-  const out: LoadedTheme[] = []
+  const plain = new Map<string, ThemeJson>()
+  const errors: ThemeLoadFailure[] = []
   for (const file of entries) {
     if (!file.endsWith(".json")) continue
-    const path = join(dir, file)
+    const name = file.slice(0, -".json".length)
     let parsed: unknown
     try {
-      const text = readFileSync(path, "utf8")
-      parsed = JSON.parse(text)
+      parsed = JSON.parse(readFileSync(join(dir, file), "utf8"))
     } catch (err) {
-      const msg = errorMessage(err)
-      console.warn(`[rove] skipping user theme ${path}: invalid JSON — ${msg}`)
+      errors.push({ id: name, dir, file, kind: "json", message: `invalid JSON: ${errorMessage(err)}` })
       continue
     }
     const result = validateTheme(parsed)
-    if (!result.ok) {
-      console.warn(`[rove] skipping user theme ${path}: ${result.reason}`)
+    if (result.ok) plain.set(name, result.theme)
+    else errors.push({ id: name, dir, file, kind: "manifest", message: result.reason })
+  }
+
+  const themes: LoadedTheme[] = []
+  const baseTheme = (name: string) => plain.get(name) ?? BUNDLED_THEME_JSONS[name]
+  for (const name of entries) {
+    if (name.startsWith(".") || !isThemeName(name)) continue
+    const full = join(dir, name)
+    try {
+      if (!statSync(full).isDirectory()) continue
+    } catch {
       continue
     }
-    const name = file.slice(0, -".json".length)
-    out.push({ name, theme: result.theme })
+    const loaded = loadThemePackage(full, name, baseTheme)
+    if (loaded.ok) themes.push({ name, theme: loaded.pack.manifest, package: loaded.pack })
+    else errors.push(loaded.error)
   }
-  return out
+  const packaged = new Set(themes.map((t) => t.name))
+  for (const [name, theme] of plain) if (!packaged.has(name)) themes.push({ name, theme })
+  return { dir, themes, errors }
+}
+
+/** Broken entries are `console.warn`ed and skipped. Safe before the ThemeProvider mounts. */
+export function loadUserThemes(): LoadedTheme[] {
+  const { themes, errors } = scanUserThemes()
+  for (const err of errors) console.warn(`[rove] skipping user theme ${join(err.dir, err.file)}: ${err.message}`)
+  return themes
 }

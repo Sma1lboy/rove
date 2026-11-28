@@ -1,37 +1,47 @@
 /**
- * Strict validator for `appearance.json` manifests. Reuses Rove's theme color
- * grammar (`rove-core/theme`) and the Mods declarative element tree validator
- * (`rove-daemon/plugins/mod-tree`).
+ * Strict validator for a theme package's `theme.json`: the palette goes through the plain-theme
+ * validator (`../schema.ts`), slot trees through the Mods element-tree validator.
  *
- * Unknown keys and invalid types reject the whole manifest with exact paths and
- * reasons so clients can fall back to the default UI and surface every error.
+ * Unknown keys and invalid types reject the whole manifest with exact paths and reasons, so every
+ * client falls back to the default theme and can show what to fix.
  */
 
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import { type ModNode, validateModTree } from "@sma1lboy/rove-daemon/plugins/mod-tree"
-import { rejectUnknownKeys, typeLabel, validateAppearanceColors } from "./manifest-colors.ts"
+import { isObject } from "../../lib/is-object.ts"
+import { validateTheme } from "../schema.ts"
+import type { ThemeJson } from "../theme-data.ts"
+import { rejectUnknownKeys, typeLabel, validateEngineColors } from "./engine-colors.ts"
+import { SLOT_FIELDS, THEME_SLOTS, type ThemeSlotId } from "./slots.ts"
 import {
-  APPEARANCE_BORDER_STYLES,
-  APPEARANCE_DENSITIES,
-  APPEARANCE_FRAMES,
-  APPEARANCE_NAME_RE,
-  APPEARANCE_SCHEMA_VERSION,
-  APPEARANCE_SLOT_SURFACES,
-  APPEARANCE_SLOT_VARIANTS,
-  APPEARANCE_STATUS_BAR_MODES,
-  type AppearanceLayout,
-  type AppearanceSlotSpec,
-  type AppearanceValidateResult,
-  type AppearanceValidationIssue,
-} from "./manifest-types.ts"
-import { APPEARANCE_SLOTS, type AppearanceSlotId, DEFAULT_APPEARANCE_PACK, SLOT_FIELDS } from "./slots.ts"
+  THEME_BORDER_STYLES,
+  THEME_DENSITIES,
+  THEME_FRAMES,
+  THEME_SLOT_SURFACES,
+  THEME_SLOT_VARIANTS,
+  THEME_STATUS_BAR_MODES,
+  type ThemeLayout,
+  type ThemePackageValidateResult,
+  type ThemeSlotSpec,
+  type ThemeValidationIssue,
+} from "./types.ts"
 
-export * from "./manifest-types.ts"
+export * from "./types.ts"
 
 const COMPONENT_PATH_RE = /^components\/[A-Za-z0-9._/-]+\.(?:tsx|ts|jsx|js)$/
 const EXPORT_NAME_RE = /^[A-Za-z_$][A-Za-z0-9_$]{0,63}$/
 
-const TOP_KEYS = new Set(["$schema", "version", "name", "description", "author", "theme", "colors", "layout", "slots"])
+const TOP_KEYS = new Set([
+  "$schema",
+  "description",
+  "author",
+  "extends",
+  "fontFamily",
+  "defs",
+  "theme",
+  "engineColors",
+  "layout",
+  "slots",
+])
 const LAYOUT_KEYS = new Set([
   "frame",
   "paneGap",
@@ -44,7 +54,7 @@ const LAYOUT_KEYS = new Set([
   "borderStyle",
   "statusBar",
 ])
-const SLOT_SET = new Set<string>(APPEARANCE_SLOTS)
+const SLOT_SET = new Set<string>(THEME_SLOTS)
 const SLOT_SPEC_KEYS = new Set([
   "component",
   "export",
@@ -61,7 +71,7 @@ function checkIntRange(
   key: string,
   min: number,
   max: number,
-  issues: AppearanceValidationIssue[],
+  issues: ThemeValidationIssue[],
 ): number | undefined {
   const raw = obj[key]
   if (raw === undefined) return undefined
@@ -79,7 +89,7 @@ function checkEnum<T extends string>(
   raw: unknown,
   allowed: readonly T[],
   path: string,
-  issues: AppearanceValidationIssue[],
+  issues: ThemeValidationIssue[],
 ): T | undefined {
   if (raw === undefined) return undefined
   if (typeof raw !== "string" || !(allowed as readonly string[]).includes(raw)) {
@@ -89,23 +99,23 @@ function checkEnum<T extends string>(
   return raw as T
 }
 
-function validateLayout(raw: unknown, issues: AppearanceValidationIssue[]): AppearanceLayout | undefined {
+function validateLayout(raw: unknown, issues: ThemeValidationIssue[]): ThemeLayout | undefined {
   if (raw === undefined) return undefined
   if (!isObject(raw)) {
     issues.push({ path: "layout", message: `must be an object (got ${typeLabel(raw)})` })
     return undefined
   }
   rejectUnknownKeys(raw, LAYOUT_KEYS, "layout", issues)
-  const frame = checkEnum(raw.frame, APPEARANCE_FRAMES, "layout.frame", issues)
+  const frame = checkEnum(raw.frame, THEME_FRAMES, "layout.frame", issues)
   const paneGap = checkIntRange(raw, "paneGap", 0, 32, issues)
   const shellPadding = checkIntRange(raw, "shellPadding", 0, 32, issues)
   const radius = checkIntRange(raw, "radius", 0, 24, issues)
   const radiusSm = checkIntRange(raw, "radiusSm", 0, 20, issues)
   const radiusXs = checkIntRange(raw, "radiusXs", 0, 16, issues)
-  const density = checkEnum(raw.density, APPEARANCE_DENSITIES, "layout.density", issues)
+  const density = checkEnum(raw.density, THEME_DENSITIES, "layout.density", issues)
   const railWidth = checkIntRange(raw, "railWidth", 180, 420, issues)
-  const borderStyle = checkEnum(raw.borderStyle, APPEARANCE_BORDER_STYLES, "layout.borderStyle", issues)
-  const statusBar = checkEnum(raw.statusBar, APPEARANCE_STATUS_BAR_MODES, "layout.statusBar", issues)
+  const borderStyle = checkEnum(raw.borderStyle, THEME_BORDER_STYLES, "layout.borderStyle", issues)
+  const statusBar = checkEnum(raw.statusBar, THEME_STATUS_BAR_MODES, "layout.statusBar", issues)
   return {
     ...(frame !== undefined ? { frame } : {}),
     ...(paneGap !== undefined ? { paneGap } : {}),
@@ -122,9 +132,9 @@ function validateLayout(raw: unknown, issues: AppearanceValidationIssue[]): Appe
 
 function validateFieldList(
   raw: unknown,
-  slotId: AppearanceSlotId,
+  slotId: ThemeSlotId,
   path: string,
-  issues: AppearanceValidationIssue[],
+  issues: ThemeValidationIssue[],
 ): readonly string[] | undefined {
   if (raw === undefined) return undefined
   if (!Array.isArray(raw)) {
@@ -158,10 +168,10 @@ function validateFieldList(
 }
 
 function validateSlotSpec(
-  slotId: AppearanceSlotId,
+  slotId: ThemeSlotId,
   raw: unknown,
-  issues: AppearanceValidationIssue[],
-): AppearanceSlotSpec | undefined {
+  issues: ThemeValidationIssue[],
+): ThemeSlotSpec | undefined {
   const base = `slots.${slotId}`
   if (!isObject(raw)) {
     issues.push({ path: base, message: `must be an object (got ${typeLabel(raw)})` })
@@ -216,8 +226,8 @@ function validateSlotSpec(
     }
   }
 
-  const surface = checkEnum(raw.surface, APPEARANCE_SLOT_SURFACES, `${base}.surface`, issues)
-  const variant = checkEnum(raw.variant, APPEARANCE_SLOT_VARIANTS, `${base}.variant`, issues)
+  const surface = checkEnum(raw.surface, THEME_SLOT_SURFACES, `${base}.surface`, issues)
+  const variant = checkEnum(raw.variant, THEME_SLOT_VARIANTS, `${base}.variant`, issues)
 
   if (raw.component !== undefined && raw.tree !== undefined) {
     issues.push({ path: base, message: `cannot set both "component" and "tree" on the same slot` })
@@ -238,67 +248,64 @@ function validateSlotSpec(
   }
 }
 
-/** Validate a parsed `appearance.json` object strictly, returning every error with its exact path. */
-export function validateAppearanceManifest(raw: unknown): AppearanceValidateResult {
+function optionalText(
+  raw: Record<string, unknown>,
+  key: string,
+  max: number,
+  issues: ThemeValidationIssue[],
+): string | undefined {
+  const value = raw[key]
+  if (value === undefined) return undefined
+  if (typeof value === "string" && value.length <= max) return value
+  issues.push({ path: key, message: `must be a string of at most ${max} characters` })
+  return undefined
+}
+
+/**
+ * Validate a parsed package `theme.json`, returning every error with its exact path. `baseTheme`
+ * resolves `extends` (a bundled or plain user theme); a package has one palette, its own or that one.
+ */
+export function validateThemePackage(
+  raw: unknown,
+  baseTheme: (name: string) => ThemeJson | undefined = () => undefined,
+): ThemePackageValidateResult {
   if (!isObject(raw)) {
     const issue = { path: "", message: `manifest must be a JSON object at the top level (got ${typeLabel(raw)})` }
     return { ok: false, issues: [issue], summary: issue.message }
   }
 
-  const issues: AppearanceValidationIssue[] = []
+  const issues: ThemeValidationIssue[] = []
   rejectUnknownKeys(raw, TOP_KEYS, "", issues)
+  const description = optionalText(raw, "description", 240, issues)
+  const author = optionalText(raw, "author", 80, issues)
 
-  if (raw.$schema !== undefined && typeof raw.$schema !== "string") {
-    issues.push({ path: "$schema", message: `must be a string when present (got ${typeLabel(raw.$schema)})` })
-  }
-  if (raw.version !== APPEARANCE_SCHEMA_VERSION) {
-    issues.push({
-      path: "version",
-      message: `must be ${APPEARANCE_SCHEMA_VERSION} (got ${JSON.stringify(raw.version)})`,
-    })
-  }
-
-  let name = ""
-  if (typeof raw.name !== "string" || raw.name.trim().length === 0 || raw.name.trim().length > 64) {
-    issues.push({ path: "name", message: "must be a non-empty string of at most 64 characters" })
-  } else {
-    name = raw.name.trim()
-  }
-
-  let description: string | undefined
-  if (raw.description !== undefined) {
-    if (typeof raw.description !== "string" || raw.description.length > 240) {
-      issues.push({ path: "description", message: "must be a string of at most 240 characters" })
-    } else {
-      description = raw.description
-    }
-  }
-
-  let author: string | undefined
-  if (raw.author !== undefined) {
-    if (typeof raw.author !== "string" || raw.author.length > 80) {
-      issues.push({ path: "author", message: "must be a string of at most 80 characters" })
-    } else {
-      author = raw.author
-    }
-  }
-
-  let theme: string | undefined
-  if (raw.theme !== undefined) {
-    if (typeof raw.theme !== "string" || !APPEARANCE_NAME_RE.test(raw.theme)) {
+  let palette: ThemeJson = { theme: {} }
+  if (raw.extends !== undefined) {
+    const own = ["defs", "theme", "fontFamily"].filter((key) => raw[key] !== undefined)
+    const base = typeof raw.extends === "string" ? baseTheme(raw.extends) : undefined
+    if (own.length > 0) {
       issues.push({
-        path: "theme",
-        message: `must be a valid theme name matching ${APPEARANCE_NAME_RE.source} (got ${JSON.stringify(raw.theme)})`,
+        path: "extends",
+        message: `cannot be combined with ${own.join(", ")}: a package has one palette, its own or the theme it extends`,
+      })
+    } else if (!base) {
+      issues.push({
+        path: "extends",
+        message: `no bundled or plain user theme named ${JSON.stringify(raw.extends)}`,
       })
     } else {
-      theme = raw.theme
+      palette = base
     }
+  } else {
+    const checked = validateTheme(raw)
+    if (checked.ok) palette = checked.theme
+    else issues.push({ path: "theme", message: checked.reason })
   }
 
-  const colors = validateAppearanceColors(raw.colors, issues)
+  const engineColors = validateEngineColors(raw.engineColors, palette.defs ?? {}, issues)
   const layout = validateLayout(raw.layout, issues)
 
-  let slots: Partial<Record<AppearanceSlotId, AppearanceSlotSpec>> | undefined
+  let slots: Partial<Record<ThemeSlotId, ThemeSlotSpec>> | undefined
   if (raw.slots !== undefined) {
     if (!isObject(raw.slots)) {
       issues.push({ path: "slots", message: `must be an object keyed by slot id (got ${typeLabel(raw.slots)})` })
@@ -308,12 +315,12 @@ export function validateAppearanceManifest(raw: unknown): AppearanceValidateResu
         if (!SLOT_SET.has(slotKey)) {
           issues.push({
             path: `slots.${slotKey}`,
-            message: `unknown slot "${slotKey}" (valid slots: ${APPEARANCE_SLOTS.join(", ")})`,
+            message: `unknown slot "${slotKey}" (valid slots: ${THEME_SLOTS.join(", ")})`,
           })
           continue
         }
-        const validated = validateSlotSpec(slotKey as AppearanceSlotId, spec, issues)
-        if (validated) slots[slotKey as AppearanceSlotId] = validated
+        const validated = validateSlotSpec(slotKey as ThemeSlotId, spec, issues)
+        if (validated) slots[slotKey as ThemeSlotId] = validated
       }
     }
   }
@@ -327,23 +334,15 @@ export function validateAppearanceManifest(raw: unknown): AppearanceValidateResu
     ok: true,
     manifest: {
       ...(typeof raw.$schema === "string" ? { $schema: raw.$schema } : {}),
-      version: APPEARANCE_SCHEMA_VERSION,
-      name,
       ...(description !== undefined ? { description } : {}),
       ...(author !== undefined ? { author } : {}),
-      ...(theme !== undefined ? { theme } : {}),
-      ...(colors !== undefined ? { colors } : {}),
+      ...(typeof raw.extends === "string" ? { extends: raw.extends } : {}),
+      ...(palette.fontFamily ? { fontFamily: palette.fontFamily } : {}),
+      ...(palette.defs ? { defs: palette.defs } : {}),
+      theme: palette.theme,
+      ...(engineColors !== undefined ? { engineColors } : {}),
       ...(layout !== undefined ? { layout } : {}),
       ...(slots !== undefined ? { slots } : {}),
     },
   }
-}
-
-/** Validate a pack directory slug (reserved `"default"` is disallowed for user packs). */
-export function validateAppearancePackId(id: string): string | null {
-  if (id === DEFAULT_APPEARANCE_PACK) return `"${DEFAULT_APPEARANCE_PACK}" is reserved for the built-in appearance`
-  if (!APPEARANCE_NAME_RE.test(id)) {
-    return `invalid appearance pack name "${id}" (use lowercase letters, digits, dot, underscore, hyphen; 1-64 chars)`
-  }
-  return null
 }

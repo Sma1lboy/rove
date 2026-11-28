@@ -1,5 +1,6 @@
 /**
  * Settings → Appearance → Theme as small tiles: each one a miniature window in that theme's own colours.
+ * Plain themes and theme packages share the grid; a package is tagged, and its errors show under it.
  * Pointing at a tile (or focusing it) paints the whole page in that theme; leaving the grid puts the
  * saved one back, and a click saves it. Detected local terminal configs (Ghostty, Kitty, Alacritty,
  * WezTerm) appear for one-click import/sync with the same live preview. Behind a disclosure, the
@@ -18,6 +19,8 @@ import { type Mode, type PreviewTheme, themePreview } from "./prefs-theme.ts"
 import { type ThemeEntry, loadPrefs, setPref } from "./prefs.ts"
 import { Row } from "./settings-rows.tsx"
 import { createStore, useStore } from "./store.ts"
+import { useThemePackages } from "./theme-package/runtime.ts"
+import { ThemePackageNotes } from "./theme-package/settings-errors.tsx"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import {
@@ -143,6 +146,7 @@ export function ThemeGallery(props: {
   const [askFailed, setAskFailed] = useState(false)
   const [browsing, setBrowsing] = useState(false)
   const narrow = useNarrow()
+  const packages = new Map(useThemePackages().packs.map((p) => [p.id, p]))
   // A preview must not outlive the page: leaving Settings mid-hover would keep painting it.
   useEffect(() => () => themePreview.set(null), [])
   // A theme written under themes/ while the page kept focus (an agent's, a hand edit) shows on reopening.
@@ -218,12 +222,16 @@ export function ThemeGallery(props: {
               theme={theme}
               mode={props.mode}
               active={theme.name === props.value}
-              tag={theme.bundled ? undefined : t("prefs.themeUser")}
+              title={[theme.name, packages.get(theme.name)?.manifest.description].filter(Boolean).join(": ")}
+              tag={
+                packages.has(theme.name) ? t("prefs.themePackage") : theme.bundled ? undefined : t("prefs.themeUser")
+              }
               onClick={() => theme.name !== props.value && void setPref(client, "theme", theme.name)}
             />
           ))}
         </Grid>
       </div>
+      <ThemePackageNotes model={model} />
       {terminals.length > 0 && (
         <div>
           <p className={THEME_GROUP_LABEL}>{t("prefs.themeTerminals")}</p>

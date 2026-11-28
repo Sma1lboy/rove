@@ -27,6 +27,8 @@ export function AppearancePicker(props: {
   setting: AppearanceSetting
   current: AppearanceSnapshot
   themes: readonly string[]
+  /** Themes whose layout and components only the web client draws; the row says so. */
+  themePackages?: readonly string[]
   terminalImports?: readonly DetectedTerminalTheme[]
   onCommit: (choice: AppearanceChoice) => void
   onImportTerminal?: (detected: DetectedTerminalTheme) => void
@@ -106,7 +108,11 @@ export function AppearancePicker(props: {
                 fg={theme.text}
                 bold={option.value === saved.value}
               >
-                {`${option.value === saved.value ? "(●)" : "( )"} ${appearanceChoiceLabel(option, t)}`}
+                {`${option.value === saved.value ? "(●)" : "( )"} ${appearanceChoiceLabel(option, t)}${
+                  props.setting === "theme" && props.themePackages?.includes(String(option.value))
+                    ? `  ${t("settings.appearance.themePackage")}`
+                    : ""
+                }`}
               </Row>
             )
           }

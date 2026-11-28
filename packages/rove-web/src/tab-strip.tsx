@@ -1,8 +1,5 @@
 import { tabStripVisible } from "@sma1lboy/rove-core/state/tab-strip.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
-import { engineColorForPack } from "./appearance/apply.ts"
-import { AppearanceSlot } from "./appearance/declarative.tsx"
-import { useActiveAppearancePack } from "./appearance/runtime.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { PanelLauncher } from "./panel-launcher.tsx"
@@ -12,6 +9,9 @@ import { tabLabel } from "./rail.ts"
 import { taskMenu } from "./row-actions.tsx"
 import { useStore } from "./store.ts"
 import { useMode } from "./task-colors.ts"
+import { engineColorForPack } from "./theme-package/apply.ts"
+import { ThemeSlot } from "./theme-package/declarative.tsx"
+import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { tuckRare } from "./ui.ts"
 import { TAB_STRIP } from "./ui/panel.ts"
 
@@ -24,7 +24,7 @@ export function TabStrip({
 }: { model: AppModel; task: TaskRow; tabs: readonly TabRow[]; narrow: boolean }) {
   const selection = useStore(model.selection)
   const { prefs } = usePrefs()
-  const pack = useActiveAppearancePack()
+  const pack = useActiveThemePackage()
   const mode = useMode()
   // `chat.tabStrip.mode` hides the session tabs (the rail tree lists them); the panel launcher stays.
   const hidden = !tabStripVisible(prefs.tabStrip, tabs.length)
@@ -49,7 +49,7 @@ export function TabStrip({
   )
   const activeTab = tabs.find((tab) => tab.id === selection.tabId)
   return (
-    <AppearanceSlot
+    <ThemeSlot
       slot="session.header"
       data={{
         taskId: task.id,

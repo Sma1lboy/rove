@@ -1,5 +1,5 @@
 /**
- * Slot dispatcher (`AppearanceSlot`) and declarative renderers:
+ * Slot dispatcher (`ThemeSlot`) and declarative renderers:
  *  - Custom component (`slots.<id>.component`) loaded from the bridge bundle
  *  - Declarative `ModNode` tree (`slots.<id>.tree`) with `{{field}}` plain-text interpolation
  *  - Declarative field-list / surface / variant rendering (`fields`, `secondaryFields`, `surface`, `variant`)
@@ -7,41 +7,37 @@
  * falls back only that slot to `fallback`.
  */
 
-import {
-  type AppearanceSlotId,
-  type AppearanceSlotSpec,
-  type SlotDataMap,
-  interpolateSlotTemplate,
-} from "@sma1lboy/rove-client/appearance/index.ts"
 import type { ModNode } from "@sma1lboy/rove-core/lib/mods-core.ts"
+import {
+  type SlotDataMap,
+  type ThemeSlotId,
+  type ThemeSlotSpec,
+  interpolateSlotTemplate,
+} from "@sma1lboy/rove-core/theme/package/index.ts"
+import { THEME_PACKAGE_FILE } from "@sma1lboy/rove-core/theme/package/index.ts"
 import type { CSSProperties, ReactNode } from "react"
 import { useStore } from "../store.ts"
 import { useMode } from "../task-colors.ts"
-import {
-  AP_DECL_PILL,
-  AP_DECL_PRIMARY,
-  AP_DECL_ROW_BASE,
-  AP_DECL_SECONDARY,
-  AP_PANEL_HEADER,
-  AP_PANEL_SUMMARY,
-  AP_STATUS_BAR,
-  apDensityRowClass,
-  apSlotSurfaceClass,
-  apSlotVariantClass,
-} from "../ui/appearance.ts"
 import { Button } from "../ui/button.tsx"
 import { modBoxClass, modTextClass } from "../ui/mods.ts"
-import { SlotErrorBoundary } from "./boundaries.tsx"
 import {
-  type AppearanceSlotComponentProps,
-  appearanceTokensStore,
-  useActiveAppearancePack,
-  useAppearance,
-} from "./runtime.ts"
+  TP_DECL_PILL,
+  TP_DECL_PRIMARY,
+  TP_DECL_ROW_BASE,
+  TP_DECL_SECONDARY,
+  TP_PANEL_HEADER,
+  TP_PANEL_SUMMARY,
+  TP_STATUS_BAR,
+  tpDensityRowClass,
+  tpSlotSurfaceClass,
+  tpSlotVariantClass,
+} from "../ui/theme-package.ts"
+import { SlotErrorBoundary } from "./boundaries.tsx"
+import { type ThemeSlotComponentProps, themeTokensStore, useActiveThemePackage, useThemePackages } from "./runtime.ts"
 
 const SPACE_PX = [0, 4, 8, 14] as const
 
-function flattenFields<K extends AppearanceSlotId>(
+function flattenFields<K extends ThemeSlotId>(
   slot: K,
   data: SlotDataMap[K],
 ): Record<string, string | number | boolean | null | undefined> {
@@ -157,9 +153,9 @@ function DeclarativeTree({
   )
 }
 
-function renderDeclarativeSlot<K extends AppearanceSlotId>(
+function renderDeclarativeSlot<K extends ThemeSlotId>(
   slot: K,
-  spec: AppearanceSlotSpec,
+  spec: ThemeSlotSpec,
   data: SlotDataMap[K],
   defaultNode: ReactNode,
   density: "compact" | "comfortable" | "spacious" | undefined,
@@ -184,16 +180,16 @@ function renderDeclarativeSlot<K extends AppearanceSlotId>(
     const row = data as SlotDataMap["rail.row"]
     const primary = spec.fields ?? ["title", "pr", "statusLabel"]
     const secondary = spec.secondaryFields ?? []
-    const style = row.engineColor ? ({ "--ap-engine-color": row.engineColor } as CSSProperties) : undefined
+    const style = row.engineColor ? ({ "--tp-engine-color": row.engineColor } as CSSProperties) : undefined
     return (
       <Button
         variant="row"
-        className={`${AP_DECL_ROW_BASE} ${apDensityRowClass(density)} ${apSlotSurfaceClass(spec.surface, row.selected)} ${apSlotVariantClass(spec.variant)}`}
+        className={`${TP_DECL_ROW_BASE} ${tpDensityRowClass(density)} ${tpSlotSurfaceClass(spec.surface, row.selected)} ${tpSlotVariantClass(spec.variant)}`}
         style={style}
         onClick={row.onSelect}
-        data-ap-slot="rail.row"
+        data-tp-slot="rail.row"
       >
-        <span className={AP_DECL_PRIMARY}>
+        <span className={TP_DECL_PRIMARY}>
           {primary.map((field) => {
             const val = values[field]
             if (!val) return null
@@ -204,14 +200,14 @@ function renderDeclarativeSlot<K extends AppearanceSlotId>(
                 </span>
               )
             return (
-              <span key={field} className={AP_DECL_PILL}>
+              <span key={field} className={TP_DECL_PILL}>
                 {String(val)}
               </span>
             )
           })}
         </span>
         {secondary.length > 0 && (
-          <span className={AP_DECL_SECONDARY}>
+          <span className={TP_DECL_SECONDARY}>
             {secondary.map((field) => {
               const val = values[field]
               if (!val) return null
@@ -231,11 +227,11 @@ function renderDeclarativeSlot<K extends AppearanceSlotId>(
     const fields = [...(spec.fields ?? []), ...(spec.secondaryFields ?? [])]
     const items = fields.map((f) => [f, values[f]] as const).filter(([, v]) => Boolean(v))
     return (
-      <div className="flex min-h-0 flex-1 flex-col" data-ap-slot="panel.section">
+      <div className="flex min-h-0 flex-1 flex-col" data-tp-slot="panel.section">
         {items.length > 0 && (
-          <div className={AP_PANEL_SUMMARY}>
+          <div className={TP_PANEL_SUMMARY}>
             {items.map(([k, v]) => (
-              <span key={k} className={AP_DECL_PILL}>
+              <span key={k} className={TP_DECL_PILL}>
                 {k}: {String(v)}
               </span>
             ))}
@@ -250,7 +246,7 @@ function renderDeclarativeSlot<K extends AppearanceSlotId>(
     const d = data as SlotDataMap["panel.tabs"]
     const fields = spec.fields ?? ["title"]
     return (
-      <div className={AP_PANEL_HEADER} data-ap-slot="panel.tabs">
+      <div className={TP_PANEL_HEADER} data-tp-slot="panel.tabs">
         <span className="flex min-w-0 items-center gap-2 truncate">
           {fields.map((f) => (values[f] ? <span key={f}>{String(values[f])}</span> : null))}
         </span>
@@ -266,7 +262,7 @@ function renderDeclarativeSlot<K extends AppearanceSlotId>(
     const items = fields.map((f) => [f, values[f]] as const).filter(([, v]) => Boolean(v))
     if (items.length === 0) return defaultNode
     return (
-      <footer className={AP_STATUS_BAR} data-ap-slot="status.bar">
+      <footer className={TP_STATUS_BAR} data-tp-slot="status.bar">
         {items.map(([k, v]) => (
           <span key={k} className="truncate">
             {String(v)}
@@ -280,11 +276,11 @@ function renderDeclarativeSlot<K extends AppearanceSlotId>(
 }
 
 /**
- * Renders an appearance-pack slot if the active pack customizes it (via custom
+ * Renders a theme-package slot if the active pack customizes it (via custom
  * component, declarative tree, or field list), wrapped in a per-slot
  * `SlotErrorBoundary` that falls back to `fallback` on any throw.
  */
-export function AppearanceSlot<K extends AppearanceSlotId>({
+export function ThemeSlot<K extends ThemeSlotId>({
   slot,
   data,
   fallback,
@@ -293,17 +289,17 @@ export function AppearanceSlot<K extends AppearanceSlotId>({
   readonly data: SlotDataMap[K]
   readonly fallback: ReactNode
 }): ReactNode {
-  const state = useAppearance()
-  const pack = useActiveAppearancePack()
+  const state = useThemePackages()
+  const pack = useActiveThemePackage()
   const mode = useMode()
-  const tokens = useStore(appearanceTokensStore)
+  const tokens = useStore(themeTokensStore)
 
   if (!pack) return fallback
   const spec = pack.manifest.slots?.[slot]
   if (!spec) return fallback
   if (spec.hidden) return null
 
-  const CustomComp = state.slotComponents[slot] as React.ComponentType<AppearanceSlotComponentProps<K>> | undefined
+  const CustomComp = state.slotComponents[slot] as React.ComponentType<ThemeSlotComponentProps<K>> | undefined
   const boundaryKey = `${pack.id}:${pack.fingerprint}:${slot}`
 
   if (CustomComp) {
@@ -318,7 +314,7 @@ export function AppearanceSlot<K extends AppearanceSlotId>({
 
   if (spec.tree || spec.fields || spec.secondaryFields || spec.surface || spec.variant) {
     return (
-      <SlotErrorBoundary key={boundaryKey} packId={pack.id} slot={slot} file="appearance.json" fallback={fallback}>
+      <SlotErrorBoundary key={boundaryKey} packId={pack.id} slot={slot} file={THEME_PACKAGE_FILE} fallback={fallback}>
         {renderDeclarativeSlot(slot, spec, data, fallback, pack.manifest.layout?.density)}
       </SlotErrorBoundary>
     )

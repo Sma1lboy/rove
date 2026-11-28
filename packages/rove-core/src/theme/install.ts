@@ -4,10 +4,13 @@
  * Errors are `ThemeInstallError` with a one-line reason; each caller words its own failure.
  */
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { updateStateFile } from "../state/store"
-import { userThemesDir } from "./loader"
+import { BUNDLED_THEME_JSONS } from "./bundled"
+import { scanUserThemes, userThemesDir } from "./loader"
+import { isThemeName } from "./name"
+import { loadThemePackage } from "./package/loader"
 import { validateTheme } from "./schema"
 import { parseTerminalScheme, themeFromTerminalScheme } from "./terminal-scheme"
 import type { ThemeJson } from "./theme-data"
@@ -58,14 +61,6 @@ export function parseThemeSource(text: string): { theme: ThemeJson; fromScheme: 
   return { theme: parseTheme(JSON.stringify(themeFromTerminalScheme(scheme))), fromScheme: true }
 }
 
-/**
- * A name safe to turn into `<userThemesDir()>/<name>.json`. `join()` resolves `..`, so without this
- * `remove '../tui/x/notes'` would unlink a file outside the themes dir.
- */
-export function isThemeName(name: string | undefined): name is string {
-  return !!name && /^[a-zA-Z0-9._-]+$/.test(name) && name !== "." && name !== ".."
-}
-
 /** Writes `<name>.json` and returns its path; refuses an existing file unless `force`. */
 export function writeUserTheme(name: string, theme: ThemeJson, force: boolean): string {
   if (!isThemeName(name))
@@ -79,6 +74,29 @@ export function writeUserTheme(name: string, theme: ThemeJson, force: boolean): 
   return dest
 }
 
+/**
+ * Copies a theme package directory (`theme.json` + `components/`) to `<themes dir>/<name>/` after
+ * the same validation the loader applies; refuses an existing package unless `force`.
+ */
+export function installThemePackage(srcDir: string, name: string, force: boolean): string {
+  if (!isThemeName(name))
+    throw new ThemeInstallError(`invalid theme name "${name}" (use letters, digits, '.', '_', '-')`)
+  const plain = scanUserThemes().themes
+  const loaded = loadThemePackage(
+    srcDir,
+    name,
+    (base) => plain.find((t) => t.name === base && !t.package)?.theme ?? BUNDLED_THEME_JSONS[base],
+  )
+  if (!loaded.ok) throw new ThemeInstallError(`source is not a valid theme package: ${loaded.error.message}`)
+  const dest = join(userThemesDir(), name)
+  if (existsSync(dest)) {
+    if (!force) throw new ThemeInstallError(`${dest} already exists (pass --force to overwrite)`)
+    rmSync(dest, { recursive: true, force: true })
+  }
+  cpSync(srcDir, dest, { recursive: true })
+  return dest
+}
+
 /** Switches `activeTheme` in `state.json`; a running daemon pushes the change live to attached clients. */
 export function activateUserTheme(name: string): void {
   if (!isThemeName(name)) {
@@ -89,3 +107,5 @@ export function activateUserTheme(name: string): void {
     return undefined
   })
 }
+
+export { isThemeName }

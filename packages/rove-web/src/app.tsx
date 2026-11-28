@@ -1,9 +1,6 @@
 /** Layout: Tasks rail | workspace (tab strip + terminal) | Files, over a one-line status footer, like the TUI. */
 
 import { type CSSProperties, useEffect, useState } from "react"
-import { AppearanceErrorBanner, OuterAppearanceBoundary } from "./appearance/boundaries.tsx"
-import { AppearanceSlot } from "./appearance/declarative.tsx"
-import { useActiveAppearancePack } from "./appearance/runtime.ts"
 import { backSwiping } from "./back-swipe.ts"
 import { ConnectScreen } from "./connect-view.tsx"
 import { useDaemonHealth } from "./daemon-health.tsx"
@@ -30,10 +27,13 @@ import { SidePanel } from "./side-panel.tsx"
 import { useSkillStatus } from "./skill-status.ts"
 import { StatusBar } from "./status-bar.tsx"
 import { useStore } from "./store.ts"
+import { ThemePackageBoundary, ThemePackageErrorBanner } from "./theme-package/boundaries.tsx"
+import { ThemeSlot } from "./theme-package/declarative.tsx"
+import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { dialog, layoutMoving, newSession, openNewSessionFromLink, page } from "./ui.ts"
-import { apShellClass } from "./ui/appearance.ts"
 import { PhoneBarHost } from "./ui/phone.tsx"
 import { APP_SHELL, RAIL_PEEK_EDGE, appClass } from "./ui/shell.ts"
+import { tpShellClass } from "./ui/theme-package.ts"
 import { maybeAskToUpdate } from "./update-prompt.tsx"
 import { checkForUpdate, maybeShowWhatsNew } from "./update-view.tsx"
 import { useUserKeys } from "./user-keys.ts"
@@ -47,9 +47,9 @@ export function App({ model }: { model: AppModel }) {
   // Never connected and failing: most likely a stale or wrong link, so offer to replace it.
   if (conn.hello === null && conn.failures >= 2) return <RejectedScreen />
   return (
-    <OuterAppearanceBoundary>
+    <ThemePackageBoundary>
       <Shell model={model} />
-    </OuterAppearanceBoundary>
+    </ThemePackageBoundary>
   )
 }
 
@@ -126,7 +126,7 @@ function Shell({ model }: { model: AppModel }) {
     () => model.setTaskShown(surface === null || (surface === "content" && pageOn === null && !composing)),
     [model, surface, pageOn, composing],
   )
-  const pack = useActiveAppearancePack()
+  const pack = useActiveThemePackage()
   const packFrame = pack?.manifest.layout?.frame
   const packRailWidth = pack?.manifest.layout?.railWidth
   const openPx = clampRailWidth(pinned ?? packRailWidth ?? RAIL_DEFAULT_PX)
@@ -154,7 +154,7 @@ function Shell({ model }: { model: AppModel }) {
         folded: folded && !narrow,
         peek: folded && peek && !narrow,
         dragging,
-      })} ${!narrow ? apShellClass(packFrame) : ""}`}
+      })} ${!narrow ? tpShellClass(packFrame) : ""}`}
       style={narrow ? undefined : railVars}
     >
       {!narrow && <RailBar model={model} />}
@@ -183,11 +183,11 @@ function Shell({ model }: { model: AppModel }) {
   )
   return (
     <div className={APP_SHELL}>
-      <AppearanceErrorBanner
+      <ThemePackageErrorBanner
         client={model.client}
         onOpenSettings={() => dialog.set(<SettingsDialog model={model} section="appearance" />)}
       />
-      <AppearanceSlot
+      <ThemeSlot
         slot="shell.frame"
         data={{
           taskCount: (payload?.tasks.length ?? 0) + remote.length,

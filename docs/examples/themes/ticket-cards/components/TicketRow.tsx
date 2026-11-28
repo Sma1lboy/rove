@@ -21,14 +21,14 @@ export default function TicketRow({ data }: TicketRowProps) {
     : `color-mix(in srgb, ${accent} 10%, var(--surface))`
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
+    <button
+      type="button"
       onClick={data.onSelect}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") data.onSelect()
-      }}
       style={{
+        width: "100%",
+        font: "inherit",
+        color: "inherit",
+        textAlign: "left",
         display: "flex",
         flexDirection: "column",
         gap: "4px",
@@ -86,6 +86,6 @@ export default function TicketRow({ data }: TicketRowProps) {
         <span>{data.engineName || "shell"}</span>
         <span style={{ marginLeft: "auto" }}>{data.statusLabel}</span>
       </div>
-    </div>
+    </button>
   )
 }

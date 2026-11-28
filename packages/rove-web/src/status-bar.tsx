@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react"
-import { AppearanceSlot } from "./appearance/declarative.tsx"
-import { useActiveAppearancePack } from "./appearance/runtime.ts"
 import type { BridgeClient } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
 import { type AppModel, selectedRow } from "./model.ts"
 import { useStore } from "./store.ts"
-import { AP_STATUS_BAR } from "./ui/appearance.ts"
+import { ThemeSlot } from "./theme-package/declarative.tsx"
+import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { STATUS_BAR, connDot } from "./ui/shell.ts"
 import { LINK } from "./ui/text.ts"
+import { TP_STATUS_BAR } from "./ui/theme-package.ts"
 
 /** A first connect usually lands well inside this; only a slow one earns the footer. */
 const CONNECTING_GRACE_MS = 1500
@@ -33,7 +33,7 @@ export function StatusBar({ model, narrow }: { model: AppModel; narrow: boolean 
   const conn = useStore(client.conn)
   const payload = useStore(model.tasks)
   const selection = useStore(model.selection)
-  const pack = useActiveAppearancePack()
+  const pack = useActiveThemePackage()
   const task = selectedRow(payload, selection.taskId)
   // A first connect waits out a short grace, a drop shows at once; a phone waits out both.
   const ms = narrow ? PHONE_DOWN_GRACE_MS : conn.state === "connecting" ? CONNECTING_GRACE_MS : 0
@@ -58,7 +58,7 @@ export function StatusBar({ model, narrow }: { model: AppModel; narrow: boolean 
       )}
     </footer>
   ) : (
-    <footer className={AP_STATUS_BAR}>
+    <footer className={TP_STATUS_BAR}>
       <span>{conn.state}</span>
       {task?.label && <span className="truncate text-ink">{task.label}</span>}
       {task?.branch && <span className="truncate">{task.branch}</span>}
@@ -67,7 +67,7 @@ export function StatusBar({ model, narrow }: { model: AppModel; narrow: boolean 
   )
 
   return (
-    <AppearanceSlot
+    <ThemeSlot
       slot="status.bar"
       data={{
         connection: conn.state === "open" ? "open" : conn.state === "retrying" ? "retrying" : "connecting",

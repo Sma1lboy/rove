@@ -1,8 +1,8 @@
 {
-  "version": 1,
-  "name": "Status Inspector",
+  "$schema": "https://opencode.ai/theme.json",
   "description": "Declarative two-line rail rows paired with a live session status inspector in the right panel.",
   "author": "Rove",
+  "extends": "claude",
   "layout": {
     "frame": "flush",
     "radius": 6,

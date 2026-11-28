@@ -5,7 +5,7 @@
  * real reads/writes. `fetch` is stubbed for the URL-source branch.
  */
 
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { BUNDLED_THEME_JSONS } from "@sma1lboy/rove-core/theme/bundled.ts"
@@ -65,12 +65,28 @@ describe("runThemeSubcommand list", () => {
   it("lists a user theme, flagging one that overrides a bundled name", async () => {
     const dir = themesDir()
     mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, "my-theme.json"), "{}", "utf8")
-    writeFileSync(join(dir, "claude.json"), "{}", "utf8")
+    writeFileSync(join(dir, "my-theme.json"), '{"theme":{}}', "utf8")
+    writeFileSync(join(dir, "claude.json"), '{"theme":{}}', "utf8")
     await runThemeSubcommand(["list"])
     const text = out()
     expect(text).toContain("my-theme")
     expect(text).toContain("claude (overrides built-in)")
+  })
+
+  it("installs a package directory, lists it beside a broken one, and removes it", async () => {
+    const src = join(home, "cards")
+    mkdirSync(src, { recursive: true })
+    writeFileSync(join(src, "theme.json"), '{"extends":"claude","layout":{"frame":"cards"}}', "utf8")
+    await runThemeSubcommand(["add", src])
+    mkdirSync(join(themesDir(), "bad"), { recursive: true })
+    writeFileSync(join(themesDir(), "bad", "theme.json"), '{"theme":{},"layout":{"frame":"round"}}', "utf8")
+
+    await runThemeSubcommand(["list"])
+    expect(out()).toMatch(/cards {2}\[package\]/)
+    expect(out()).toMatch(/bad {2}\[broken\].*layout\.frame/)
+
+    await runThemeSubcommand(["remove", "cards"])
+    expect(existsSync(join(themesDir(), "cards"))).toBe(false)
   })
 
   // `theme list` must name every bundled theme, not a copy of the list that

@@ -5,9 +5,6 @@
 
 import { type PointerEvent, type RefObject, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { engineColorForPack } from "./appearance/apply.ts"
-import { AppearanceSlot } from "./appearance/declarative.tsx"
-import { useActiveAppearancePack } from "./appearance/runtime.ts"
 import { type BrowserColumn, browserUrl, mountedTabs, navigate, stepTab } from "./browser-tabs.ts"
 import { BrowserView } from "./browser-view.tsx"
 import { ContextView } from "./context-view.tsx"
@@ -30,6 +27,9 @@ import { PreviewHost } from "./preview-host.tsx"
 import { useStore } from "./store.ts"
 import { useMode } from "./task-colors.ts"
 import { todoCount } from "./task-todos.ts"
+import { engineColorForPack } from "./theme-package/apply.ts"
+import { ThemeSlot } from "./theme-package/declarative.tsx"
+import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { TranscriptView } from "./transcript-view.tsx"
 import { COLUMN_TITLE, SIDE_DIVIDER, SIDE_VIEW, iconButton, sideHeadClass } from "./ui/panel.ts"
 
@@ -102,7 +102,7 @@ export function ColumnHead({ taskId, column, narrow }: { taskId: string; column:
       </div>
     )
     return (
-      <AppearanceSlot
+      <ThemeSlot
         slot="panel.tabs"
         data={{
           taskId,
@@ -129,7 +129,7 @@ export function ColumnHead({ taskId, column, narrow }: { taskId: string; column:
     </div>
   )
   return (
-    <AppearanceSlot
+    <ThemeSlot
       slot="panel.tabs"
       data={{
         taskId,
@@ -186,7 +186,7 @@ export function ColumnView({
   narrow,
   restored,
 }: { model: AppModel; task: TaskRow; column: Column; narrow: boolean; restored: boolean }) {
-  const pack = useActiveAppearancePack()
+  const pack = useActiveThemePackage()
   const mode = useMode()
   const defaultBody =
     column.kind === "browser" ? (
@@ -214,7 +214,7 @@ export function ColumnView({
       : undefined
   const todos = todoCount(task) ?? undefined
   return (
-    <AppearanceSlot
+    <ThemeSlot
       slot="panel.section"
       data={{
         taskId: task.id,
