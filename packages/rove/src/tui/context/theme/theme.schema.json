@@ -2,14 +2,36 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json",
   "title": "Rove theme",
-  "description": "Color theme for the Rove TUI. Drop the file at ~/.rove/themes/<name>.json (or run `rove theme add <url>`). See packages/rove-core/src/theme/claude.json for a canonical example with defs + dark/light variants.",
+  "description": "Rove theme. A plain theme is ~/.rove/themes/<name>.json (or run `rove theme add <url>`); a theme package is ~/.rove/themes/<name>/theme.json and may add `layout`, `slots` and `engineColors`, which only some clients draw (see docs/themes.md). See packages/rove-core/src/theme/claude.json for a canonical example with defs + dark/light variants.",
   "type": "object",
-  "required": ["theme"],
+  "anyOf": [{ "required": ["theme"] }, { "required": ["extends"] }],
   "additionalProperties": false,
   "properties": {
     "$schema": {
       "type": "string",
       "description": "Optional pointer back to this schema for editor autocomplete."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 240,
+      "description": "Theme package only: one line shown with the theme."
+    },
+    "author": { "type": "string", "maxLength": 80, "description": "Theme package only." },
+    "extends": {
+      "type": "string",
+      "description": "Theme package only: use the palette of this bundled or plain user theme instead of declaring `defs` and `theme`."
+    },
+    "engineColors": {
+      "type": "object",
+      "description": "Theme package only: per-engine tint keyed by engine id (or `default`). Values use the same grammar as `theme` entries."
+    },
+    "layout": {
+      "type": "object",
+      "description": "Theme package only: frame, pane gap, radii, density, rail width, border style and status bar. Drawn by the web client."
+    },
+    "slots": {
+      "type": "object",
+      "description": "Theme package only: per-slot field layouts, element trees or `components/*.tsx` files. Drawn by the web client."
     },
     "fontFamily": {
       "type": "string",

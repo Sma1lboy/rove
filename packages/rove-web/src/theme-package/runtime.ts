@@ -1,23 +1,23 @@
 /**
- * Browser runtime for appearance packs: registers the shared host React/UI
- * bridge on `globalThis.__ROVE_APPEARANCE_HOST__`, loads `~/.rove/appearances/`
- * metadata via `appearance.list`, dynamically imports custom component bundles
- * from the bridge on connect / hard refresh, and tracks every load or render
- * error so broken packs fall back to default UI instead of blanking the screen.
+ * Browser runtime for theme packages: registers the shared host React/UI bridge on
+ * `globalThis.__ROVE_THEME_HOST__`, reads the packages in `~/.rove/themes/` via `theme.packages`,
+ * imports the active theme's component bundle from the bridge, and tracks every load or render
+ * error so a broken package falls back to the built-in UI instead of blanking the screen.
  */
 
 import type {
-  AppearanceManifest,
-  AppearanceSlotId,
-  AppearanceSlotSpec,
-  AppearanceValidationIssue,
   SlotDataMap,
-} from "@sma1lboy/rove-client/appearance/index.ts"
-import { DEFAULT_APPEARANCE_PACK } from "@sma1lboy/rove-client/appearance/index.ts"
+  ThemePackageManifest,
+  ThemeSlotId,
+  ThemeSlotSpec,
+  ThemeValidationIssue,
+} from "@sma1lboy/rove-core/theme/package/index.ts"
+import { DEFAULT_THEME } from "@sma1lboy/rove-core/theme/theme-data.ts"
 import * as React from "react"
 import type { ComponentType, ReactNode } from "react"
 import * as jsxRuntime from "react/jsx-runtime"
 import type { BridgeClient } from "../bridge.ts"
+import { setPref } from "../prefs.ts"
 import { createStore, useStore } from "../store.ts"
 import { Button } from "../ui/button.tsx"
 import { Chevron } from "../ui/chevron.tsx"
@@ -25,82 +25,81 @@ import { Chip } from "../ui/chip.tsx"
 import { EngineIcon } from "../ui/engine-icon.tsx"
 import { StatusDots } from "../ui/status-dots.tsx"
 
-export interface AppearanceBundleError {
+export interface ThemeBundleError {
   readonly id: string
   readonly file: string
-  readonly slot?: AppearanceSlotId
+  readonly slot?: ThemeSlotId
   readonly line?: number
   readonly column?: number
   readonly message: string
 }
 
-export interface AppearancePackFailure {
+export interface ThemeLoadFailure {
   readonly id: string
   readonly dir: string
   readonly file: string
-  readonly slot?: AppearanceSlotId
-  readonly kind: "name" | "io" | "json" | "manifest" | "component"
+  readonly slot?: ThemeSlotId
+  readonly kind: "io" | "json" | "manifest" | "component"
   readonly message: string
-  readonly issues?: readonly AppearanceValidationIssue[]
+  readonly issues?: readonly ThemeValidationIssue[]
 }
 
-export interface AppearancePackSummary {
+export interface ThemePackageSummary {
   readonly id: string
-  readonly manifest: AppearanceManifest
+  readonly manifest: ThemePackageManifest
   readonly fingerprint: string
   readonly hasComponents: boolean
   readonly bundleUrl: string | null
-  readonly bundleError?: AppearanceBundleError
+  readonly bundleError?: ThemeBundleError
 }
 
-export interface AppearanceListReply {
+export interface ThemePackagesReply {
   readonly dir: string
-  readonly active: string
-  readonly packs: readonly AppearancePackSummary[]
-  readonly errors: readonly AppearancePackFailure[]
+  readonly active: string | null
+  readonly packs: readonly ThemePackageSummary[]
+  readonly errors: readonly ThemeLoadFailure[]
 }
 
-export interface AppearanceRuntimeError {
+export interface ThemePackageRuntimeError {
   readonly packId: string
-  readonly phase: "manifest" | "bundle" | "import" | "render" | "missing" | "shell"
+  readonly phase: "manifest" | "bundle" | "import" | "render" | "shell"
   readonly file?: string
-  readonly slot?: AppearanceSlotId
+  readonly slot?: ThemeSlotId
   readonly message: string
   readonly stack?: string
-  readonly issues?: readonly AppearanceValidationIssue[]
+  readonly issues?: readonly ThemeValidationIssue[]
   readonly timestamp: number
 }
 
-export interface AppearanceSlotComponentProps<K extends AppearanceSlotId = AppearanceSlotId> {
+export interface ThemeSlotComponentProps<K extends ThemeSlotId = ThemeSlotId> {
   readonly slot: K
   readonly data: SlotDataMap[K]
   readonly defaultNode: ReactNode
   readonly children?: ReactNode
-  readonly spec: AppearanceSlotSpec
+  readonly spec: ThemeSlotSpec
   readonly tokens: Readonly<Record<string, string>>
   readonly mode: "dark" | "light"
 }
 
-export type SlotComponentMap = Readonly<
-  Partial<{ [K in AppearanceSlotId]: ComponentType<AppearanceSlotComponentProps<K>> }>
->
+export type SlotComponentMap = Readonly<Partial<{ [K in ThemeSlotId]: ComponentType<ThemeSlotComponentProps<K>> }>>
 
-export interface AppearanceState {
+export interface ThemePackageState {
   readonly loaded: boolean
   readonly dir: string
-  readonly activeId: string
-  readonly activePack: AppearancePackSummary | null
-  readonly packs: readonly AppearancePackSummary[]
-  readonly loadErrors: readonly AppearancePackFailure[]
+  /** The stored `activeTheme`: a plain theme, a package, or a name that no longer loads. */
+  readonly activeId: string | null
+  readonly activePack: ThemePackageSummary | null
+  readonly packs: readonly ThemePackageSummary[]
+  readonly loadErrors: readonly ThemeLoadFailure[]
   readonly slotComponents: SlotComponentMap
-  readonly runtimeErrors: readonly AppearanceRuntimeError[]
+  readonly runtimeErrors: readonly ThemePackageRuntimeError[]
   readonly disabledByCrash: boolean
 }
 
-const INITIAL_STATE: AppearanceState = {
+const INITIAL_STATE: ThemePackageState = {
   loaded: false,
   dir: "",
-  activeId: DEFAULT_APPEARANCE_PACK,
+  activeId: null,
   activePack: null,
   packs: [],
   loadErrors: [],
@@ -109,26 +108,26 @@ const INITIAL_STATE: AppearanceState = {
   disabledByCrash: false,
 }
 
-export const appearanceStore = createStore<AppearanceState>(INITIAL_STATE)
+export const themePackageStore = createStore<ThemePackageState>(INITIAL_STATE)
 
-/** Current resolved CSS tokens for custom components (`@rove/appearance`). */
-export const appearanceTokensStore = createStore<Readonly<Record<string, string>>>({})
+/** Current resolved CSS tokens for custom components (`@rove/theme`). */
+export const themeTokensStore = createStore<Readonly<Record<string, string>>>({})
 
 const PAGE_BOOT_NONCE = String(Date.now())
 
 function readHostTokens(): Readonly<Record<string, string>> {
-  return appearanceTokensStore.get()
+  return themeTokensStore.get()
 }
 
 function useHostTokens(): Readonly<Record<string, string>> {
-  return useStore(appearanceTokensStore)
+  return useStore(themeTokensStore)
 }
 
 /** Expose one frozen React + UI host bridge so bundled pack components share our React instance. */
-export function ensureAppearanceHostGlobal(): void {
+export function ensureThemeHostGlobal(): void {
   const g = globalThis as Record<string, unknown>
-  if (g.__ROVE_APPEARANCE_HOST__) return
-  g.__ROVE_APPEARANCE_HOST__ = Object.freeze({
+  if (g.__ROVE_THEME_HOST__) return
+  g.__ROVE_THEME_HOST__ = Object.freeze({
     React,
     jsxRuntime,
     ui: Object.freeze({ Button, Chip, StatusDots, EngineIcon, Chevron }),
@@ -137,20 +136,20 @@ export function ensureAppearanceHostGlobal(): void {
   })
 }
 
-ensureAppearanceHostGlobal()
+ensureThemeHostGlobal()
 
 let loadedBundleKey = ""
 let cachedSlots: SlotComponentMap = {}
 
-async function importPackComponents(pack: AppearancePackSummary): Promise<{
+async function importPackComponents(pack: ThemePackageSummary): Promise<{
   slots: SlotComponentMap
-  error?: AppearanceRuntimeError
+  error?: ThemePackageRuntimeError
 }> {
   if (!pack.hasComponents || !pack.bundleUrl) return { slots: {} }
   const key = `${pack.id}@${pack.fingerprint}`
   if (loadedBundleKey === key) return { slots: cachedSlots }
 
-  ensureAppearanceHostGlobal()
+  ensureThemeHostGlobal()
   const sep = pack.bundleUrl.includes("?") ? "&" : "?"
   const url = `${pack.bundleUrl}${sep}boot=${PAGE_BOOT_NONCE}`
   try {
@@ -162,29 +161,29 @@ async function importPackComponents(pack: AppearancePackSummary): Promise<{
           packId: pack.id,
           phase: "import",
           file: pack.bundleUrl,
-          message: "appearance bundle exported no slots map",
+          message: "theme bundle exported no slots map",
           timestamp: Date.now(),
         },
       }
     }
     const rawSlots = mod.slots as Record<string, unknown>
-    const validated: Record<string, ComponentType<AppearanceSlotComponentProps>> = {}
+    const validated: Record<string, ComponentType<ThemeSlotComponentProps>> = {}
     for (const [slotId, comp] of Object.entries(rawSlots)) {
       if (typeof comp !== "function") {
-        const spec = pack.manifest.slots?.[slotId as AppearanceSlotId]
+        const spec = pack.manifest.slots?.[slotId as ThemeSlotId]
         return {
           slots: {},
           error: {
             packId: pack.id,
             phase: "import",
-            slot: slotId as AppearanceSlotId,
+            slot: slotId as ThemeSlotId,
             file: spec?.component ?? pack.bundleUrl,
             message: `slot "${slotId}" export "${spec?.export ?? "default"}" is not a React component function`,
             timestamp: Date.now(),
           },
         }
       }
-      validated[slotId] = comp as ComponentType<AppearanceSlotComponentProps>
+      validated[slotId] = comp as ComponentType<ThemeSlotComponentProps>
     }
     loadedBundleKey = key
     cachedSlots = validated as SlotComponentMap
@@ -204,12 +203,15 @@ async function importPackComponents(pack: AppearancePackSummary): Promise<{
   }
 }
 
-async function applyListReply(reply: AppearanceListReply): Promise<void> {
-  const activeId = reply.active || DEFAULT_APPEARANCE_PACK
-  if (activeId === DEFAULT_APPEARANCE_PACK) {
+async function applyListReply(reply: ThemePackagesReply): Promise<void> {
+  const activeId = reply.active
+  const failure = reply.errors.find((e) => e.id === activeId)
+  const pack = reply.packs.find((p) => p.id === activeId) ?? null
+  if (!activeId || !pack) {
+    // A plain theme, or one that did not load: the built-in UI either way.
     loadedBundleKey = ""
     cachedSlots = {}
-    appearanceStore.set({
+    themePackageStore.set({
       loaded: true,
       dir: reply.dir,
       activeId,
@@ -217,57 +219,20 @@ async function applyListReply(reply: AppearanceListReply): Promise<void> {
       packs: reply.packs,
       loadErrors: reply.errors,
       slotComponents: {},
-      runtimeErrors: [],
-      disabledByCrash: false,
-    })
-    return
-  }
-
-  const manifestErr = reply.errors.find((e) => e.id === activeId)
-  if (manifestErr) {
-    appearanceStore.set({
-      loaded: true,
-      dir: reply.dir,
-      activeId,
-      activePack: null,
-      packs: reply.packs,
-      loadErrors: reply.errors,
-      slotComponents: {},
-      runtimeErrors: [
-        {
-          packId: activeId,
-          phase: "manifest",
-          file: manifestErr.file,
-          slot: manifestErr.slot,
-          message: manifestErr.message,
-          issues: manifestErr.issues,
-          timestamp: Date.now(),
-        },
-      ],
-      disabledByCrash: false,
-    })
-    return
-  }
-
-  const pack = reply.packs.find((p) => p.id === activeId) ?? null
-  if (!pack) {
-    appearanceStore.set({
-      loaded: true,
-      dir: reply.dir,
-      activeId,
-      activePack: null,
-      packs: reply.packs,
-      loadErrors: reply.errors,
-      slotComponents: {},
-      runtimeErrors: [
-        {
-          packId: activeId,
-          phase: "missing",
-          file: "appearance.json",
-          message: `selected appearance pack "${activeId}" was not found in ${reply.dir}`,
-          timestamp: Date.now(),
-        },
-      ],
+      runtimeErrors:
+        activeId && failure
+          ? [
+              {
+                packId: activeId,
+                phase: "manifest",
+                file: failure.file,
+                slot: failure.slot,
+                message: failure.message,
+                issues: failure.issues,
+                timestamp: Date.now(),
+              },
+            ]
+          : [],
       disabledByCrash: false,
     })
     return
@@ -275,7 +240,7 @@ async function applyListReply(reply: AppearanceListReply): Promise<void> {
 
   if (pack.bundleError) {
     const lineInfo = pack.bundleError.line ? `:${pack.bundleError.line}` : ""
-    appearanceStore.set({
+    themePackageStore.set({
       loaded: true,
       dir: reply.dir,
       activeId,
@@ -300,7 +265,7 @@ async function applyListReply(reply: AppearanceListReply): Promise<void> {
 
   const imported = await importPackComponents(pack)
   if (imported.error) {
-    appearanceStore.set({
+    themePackageStore.set({
       loaded: true,
       dir: reply.dir,
       activeId,
@@ -314,13 +279,13 @@ async function applyListReply(reply: AppearanceListReply): Promise<void> {
     return
   }
 
-  const prev = appearanceStore.get()
+  const prev = themePackageStore.get()
   const samePack = prev.activePack?.id === pack.id && prev.activePack?.fingerprint === pack.fingerprint
   const keptRenderErrors = samePack
     ? prev.runtimeErrors.filter((e) => e.packId === pack.id && (e.phase === "render" || e.phase === "shell"))
     : []
 
-  appearanceStore.set({
+  themePackageStore.set({
     loaded: true,
     dir: reply.dir,
     activeId,
@@ -333,38 +298,32 @@ async function applyListReply(reply: AppearanceListReply): Promise<void> {
   })
 }
 
-/** Query the bridge for `~/.rove/appearances/` and load the active pack's components. */
-export async function loadAppearances(client: BridgeClient): Promise<void> {
-  const reply = await client.request<AppearanceListReply>("appearance.list")
-  await applyListReply(reply)
+/** Read `~/.rove/themes/` packages from the bridge and load the active theme's components. */
+export async function loadThemePackages(client: BridgeClient): Promise<void> {
+  await applyListReply(await client.request<ThemePackagesReply>("theme.packages"))
 }
 
-export async function selectAppearancePack(client: BridgeClient, id: string): Promise<void> {
-  loadedBundleKey = ""
-  cachedSlots = {}
-  const reply = await client.request<AppearanceListReply>("appearance.set", { id })
-  await applyListReply(reply)
-}
-
-export async function resetAppearanceToDefault(client: BridgeClient): Promise<void> {
-  await selectAppearancePack(client, DEFAULT_APPEARANCE_PACK)
+/** Out of a broken theme: select the bundled default, like picking it in Settings. */
+export async function switchToDefaultTheme(client: BridgeClient): Promise<void> {
+  await setPref(client, "theme", DEFAULT_THEME)
+  await loadThemePackages(client)
 }
 
 /** Record a per-slot render failure so only that slot falls back and Settings shows the stack. */
 export function reportSlotCrash(
   packId: string,
-  slot: AppearanceSlotId,
+  slot: ThemeSlotId,
   file: string | undefined,
   error: Error,
   componentStack?: string,
 ): void {
-  const cur = appearanceStore.get()
+  const cur = themePackageStore.get()
   const stack = [error.stack, componentStack].filter(Boolean).join("\n")
   const duplicate = cur.runtimeErrors.some(
     (e) => e.packId === packId && e.slot === slot && e.phase === "render" && e.message === error.message,
   )
   if (duplicate) return
-  appearanceStore.set({
+  themePackageStore.set({
     ...cur,
     runtimeErrors: [
       ...cur.runtimeErrors,
@@ -382,10 +341,10 @@ export function reportSlotCrash(
 }
 
 /** Disable the active pack after an uncaught shell-level crash so the app re-renders cleanly in default UI. */
-export function disableAppearanceAfterCrash(error: Error, componentStack?: string): void {
-  const cur = appearanceStore.get()
+export function disableThemePackageAfterCrash(error: Error, componentStack?: string): void {
+  const cur = themePackageStore.get()
   const stack = [error.stack, componentStack].filter(Boolean).join("\n")
-  appearanceStore.set({
+  themePackageStore.set({
     ...cur,
     activePack: null,
     slotComponents: {},
@@ -393,7 +352,7 @@ export function disableAppearanceAfterCrash(error: Error, componentStack?: strin
     runtimeErrors: [
       ...cur.runtimeErrors,
       {
-        packId: cur.activeId,
+        packId: cur.activeId ?? "",
         phase: "shell",
         message: error.message,
         stack,
@@ -403,16 +362,16 @@ export function disableAppearanceAfterCrash(error: Error, componentStack?: strin
   })
 }
 
-export function useAppearance(): AppearanceState {
-  return useStore(appearanceStore)
+export function useThemePackages(): ThemePackageState {
+  return useStore(themePackageStore)
 }
 
-export function useActiveAppearancePack(): AppearancePackSummary | null {
-  const state = useStore(appearanceStore)
+export function useActiveThemePackage(): ThemePackageSummary | null {
+  const state = useStore(themePackageStore)
   return state.disabledByCrash ? null : state.activePack
 }
 
-export function useSlotSpec(slot: AppearanceSlotId): AppearanceSlotSpec | undefined {
-  const pack = useActiveAppearancePack()
+export function useSlotSpec(slot: ThemeSlotId): ThemeSlotSpec | undefined {
+  const pack = useActiveThemePackage()
   return pack?.manifest.slots?.[slot]
 }

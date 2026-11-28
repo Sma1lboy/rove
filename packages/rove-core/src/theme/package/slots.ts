@@ -1,21 +1,14 @@
 /**
- * Shared appearance-pack slot contract for Rove clients (web now; TUI later).
- * Browser-safe: no Node/filesystem imports live here.
+ * The chrome slots a theme package may lay out or replace. Browser-safe: no Node/filesystem imports.
+ * rove-web draws them; the TUI reads the same manifest and draws only the palette.
  */
 
-export const DEFAULT_APPEARANCE_PACK = "default"
-export const APPEARANCE_PACK_STATE_KEY = "appearance.pack"
-
-export function normalizeAppearancePack(raw: unknown): string {
-  return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : DEFAULT_APPEARANCE_PACK
-}
-
 /**
- * Canonical chrome slots an appearance pack may customize.
+ * Canonical chrome slots a theme package may customize.
  * Every slot has a stable id, a closed set of declarative field names, and a
  * typed data contract handed to custom components.
  */
-export const APPEARANCE_SLOTS = [
+export const THEME_SLOTS = [
   "shell.frame",
   "rail.frame",
   "rail.groupHeader",
@@ -27,10 +20,10 @@ export const APPEARANCE_SLOTS = [
   "status.bar",
 ] as const
 
-export type AppearanceSlotId = (typeof APPEARANCE_SLOTS)[number]
+export type ThemeSlotId = (typeof THEME_SLOTS)[number]
 
 /** Declarative field names allowed in `fields`, `secondaryFields`, and `{{field}}` templates per slot. */
-export const SLOT_FIELDS: Readonly<Record<AppearanceSlotId, readonly string[]>> = {
+export const SLOT_FIELDS: Readonly<Record<ThemeSlotId, readonly string[]>> = {
   "shell.frame": ["taskCount", "selectedTitle", "panelOpen", "railFolded"],
   "rail.frame": ["unreadCount", "taskCount", "groupBy", "sortBy"],
   "rail.groupHeader": ["label", "repo", "count", "collapsed", "kind"],

@@ -7,7 +7,7 @@ import type {
 import { writeUserTheme } from "@sma1lboy/rove-core/theme/install.ts"
 import { type DetectedTerminalTheme, detectLocalTerminalThemes } from "@sma1lboy/rove-core/theme/terminal-detect.ts"
 import type { KVContext } from "../../context/kv"
-import { addTheme, useTheme } from "../../context/theme"
+import { addTheme, themePackageNames, useTheme } from "../../context/theme"
 import type { DialogContext } from "../../ui/dialog"
 import { AppearancePicker } from "./appearance-picker"
 import type { SettingsPrefs } from "./use-settings-prefs"
@@ -80,6 +80,7 @@ export function useAppearanceSettings(kv: KVContext, dialog: DialogContext, pref
         setting={setting}
         current={current}
         themes={theme.all().slice().sort()}
+        themePackages={themePackageNames()}
         terminalImports={terminalImports}
         onCommit={commit}
         onImportTerminal={importTerminal}

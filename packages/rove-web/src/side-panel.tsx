@@ -7,7 +7,6 @@
 
 import { type PointerEvent, type RefObject, useEffect, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { useActiveAppearancePack } from "./appearance/runtime.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { openMachines } from "./machines-dialog.tsx"
 import { RemoteNotice } from "./machines-view.tsx"
@@ -18,10 +17,11 @@ import { type Column, type PanelKind, columnOf, columnWeights, showKind } from "
 import { editPanel, usePanelShown, useTaskPanel } from "./panel-state.ts"
 import { RAIL_DEFAULT_PX, clampRailWidth, railFolded, railWidth } from "./rail-layout.ts"
 import { useStore } from "./store.ts"
+import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { dragLayout } from "./ui.ts"
-import { apPaneCardClass } from "./ui/appearance.ts"
 import { SIDE_BODY, SIDE_COLUMN, sidePanelClass } from "./ui/panel.ts"
 import { ResizeGrip } from "./ui/resize-grip.tsx"
+import { tpPaneCardClass } from "./ui/theme-package.ts"
 
 /** The panel's left edge: drag to pin a width, double-click to go back to the automatic one. */
 function PanelGrip({ panel }: { panel: RefObject<HTMLElement | null> }) {
@@ -80,8 +80,8 @@ function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; na
   // Columns on screen when the panel first drew were restored, not opened: they leave the keyboard alone.
   const restored = useRef(visible.map(viewKey))
 
-  const pack = useActiveAppearancePack()
-  const card = !narrow ? apPaneCardClass(pack?.manifest.layout?.frame) : ""
+  const pack = useActiveThemePackage()
+  const card = !narrow ? tpPaneCardClass(pack?.manifest.layout?.frame) : ""
 
   return (
     <aside className={`${sidePanelClass(narrow)} ${card}`} ref={aside}>

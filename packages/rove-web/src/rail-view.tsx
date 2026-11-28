@@ -4,8 +4,6 @@ import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/
 import type { MouseEvent } from "react"
 import { useRef } from "react"
 import type { TasksPayload } from "rove-bridge/protocol"
-import { AppearanceSlot } from "./appearance/declarative.tsx"
-import { useActiveAppearancePack } from "./appearance/runtime.ts"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { InboxDialog } from "./inbox-view.tsx"
@@ -39,14 +37,16 @@ import { SettingsDialog } from "./settings-view.tsx"
 import { paneEdits, taskSplitItems } from "./split-actions.tsx"
 import { useStatusMarkNotice } from "./status-mark-notice.ts"
 import { useStore } from "./store.ts"
+import { ThemeSlot } from "./theme-package/declarative.tsx"
+import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { tc } from "./tui-copy.ts"
 import { type MenuItem, dialog, menu, page, tuckRare } from "./ui.ts"
-import { apPaneCardClass } from "./ui/appearance.ts"
 import { Legend } from "./ui/legend.tsx"
 import { INBOX_CHIP } from "./ui/overlay.ts"
 import { RAIL, RAIL_EMPTY, RAIL_HEAD, RAIL_SEARCH, railBody } from "./ui/rail.ts"
 import { RefreshRoveButton } from "./ui/refresh-rove-button.tsx"
 import { BRACKET, HEAD_CHIP, WORDMARK } from "./ui/shell.ts"
+import { tpPaneCardClass } from "./ui/theme-package.ts"
 import { UpdateChip } from "./update-view.tsx"
 import { WelcomePane } from "./welcome-view.tsx"
 
@@ -119,8 +119,8 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
   const peek = useStore(railPeek) && folded
   const recent = narrow ? (tasks.find((task) => task.id === selection.taskId && !task.deleting) ?? null) : null
   const Row = narrow ? PhoneRailRow : RailRow
-  const pack = useActiveAppearancePack()
-  const paneCard = !narrow && !folded ? apPaneCardClass(pack?.manifest.layout?.frame) : ""
+  const pack = useActiveThemePackage()
+  const paneCard = !narrow && !folded ? tpPaneCardClass(pack?.manifest.layout?.frame) : ""
 
   const nav = (
     <nav
@@ -307,7 +307,7 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
     </nav>
   )
   return (
-    <AppearanceSlot
+    <ThemeSlot
       slot="rail.frame"
       data={{
         unreadCount: unread,

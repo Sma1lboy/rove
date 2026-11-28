@@ -9,6 +9,7 @@
 import { RGBA } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { isThemePackage } from "@sma1lboy/rove-core/theme/package/types.ts"
 import { type ReactNode, createContext, useContext, useEffect, useMemo, useState } from "react"
 import {
   BUNDLED_THEMES,
@@ -49,6 +50,13 @@ const store = createStateCell<State>({
 
 function listThemes(): string[] {
   return Object.keys(store.get().themes)
+}
+
+/** Themes that also bring layout or components, which a terminal cannot draw. */
+export function themePackageNames(): string[] {
+  return Object.entries(store.get().themes)
+    .filter(([, theme]) => isThemePackage(theme))
+    .map(([name]) => name)
 }
 
 export function hasTheme(name: string): boolean {

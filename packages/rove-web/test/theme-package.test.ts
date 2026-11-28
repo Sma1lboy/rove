@@ -1,17 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import type { AppearanceManifest } from "@sma1lboy/rove-client/appearance/index.ts"
-import { applyAppearanceTokens, engineColorForPack } from "../src/appearance/apply.ts"
-import { OuterAppearanceBoundary, SlotErrorBoundary } from "../src/appearance/boundaries.tsx"
-import {
-  type AppearanceListReply,
-  appearanceStore,
-  disableAppearanceAfterCrash,
-  loadAppearances,
-  reportSlotCrash,
-  resetAppearanceToDefault,
-  selectAppearancePack,
-} from "../src/appearance/runtime.ts"
+import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
 import type { BridgeClient } from "../src/bridge.ts"
+import { applyThemePackage, engineColorForPack } from "../src/theme-package/apply.ts"
+import { SlotErrorBoundary, ThemePackageBoundary } from "../src/theme-package/boundaries.tsx"
+import {
+  type ThemePackagesReply,
+  disableThemePackageAfterCrash,
+  loadThemePackages,
+  reportSlotCrash,
+  themePackageStore,
+} from "../src/theme-package/runtime.ts"
 
 function fakeRoot(): {
   styleMap: Map<string, string>
@@ -41,10 +39,10 @@ function fakeClient(replies: Record<string, (args?: Record<string, unknown>) => 
 }
 
 afterEach(() => {
-  appearanceStore.set({
+  themePackageStore.set({
     loaded: false,
     dir: "",
-    activeId: "default",
+    activeId: null,
     activePack: null,
     packs: [],
     loadErrors: [],
@@ -54,17 +52,14 @@ afterEach(() => {
   })
 })
 
-describe("appearance tokens & runtime", () => {
-  test("applyAppearanceTokens sets CSS variables and layout attributes, and restores base vars on reset", () => {
+describe("theme package layout & runtime", () => {
+  test("applyThemePackage sets layout only, never colours, and clears it for a plain theme", () => {
     const { el, styleMap, dataset } = fakeRoot()
-    const base = { "--paper": "#141413", "--accent": "#cc785c" }
-    const manifest: AppearanceManifest = {
-      version: 1,
-      name: "Card Pack",
-      colors: {
-        tokens: { paper: { dark: "#0f1012", light: "#fafafa" }, accent: "#5ea8ff" },
-        engineColors: { claude: "#cc785c", default: "#778899" },
-      },
+    const vars = { "--paper": "#141413", "--accent": "#cc785c" }
+    const manifest: ThemePackageManifest = {
+      defs: { warm: "#cc785c" },
+      theme: { background: "#0f1012" },
+      engineColors: { claude: "warm", default: "#778899" },
       layout: {
         frame: "cards",
         paneGap: 12,
@@ -75,70 +70,66 @@ describe("appearance tokens & runtime", () => {
       },
     }
 
-    applyAppearanceTokens(el, manifest, "dark", base)
-    expect(styleMap.get("--paper")).toBe("#0f1012")
-    expect(styleMap.get("--accent")).toBe("#5ea8ff")
-    expect(styleMap.get("--radius")).toBe("14px")
-    expect(styleMap.get("--ap-pane-gap")).toBe("12px")
-    expect(styleMap.get("--ap-shell-pad")).toBe("10px")
-    expect(styleMap.get("--hairline")).toBe("0px")
-    expect(dataset.apFrame).toBe("cards")
-    expect(dataset.apDensity).toBe("spacious")
+    applyThemePackage(el, { id: "card-pack", manifest }, vars)
+    expect(Object.fromEntries(styleMap)).toEqual({
+      "--radius": "14px",
+      "--tp-pane-gap": "12px",
+      "--tp-shell-pad": "10px",
+      "--hairline": "0px",
+    })
+    expect(dataset).toEqual({ tpFrame: "cards", tpDensity: "spacious", tpPack: "card-pack" })
     expect(engineColorForPack(manifest, "claude", "dark")).toBe("#cc785c")
     expect(engineColorForPack(manifest, "other", "dark")).toBe("#778899")
 
-    applyAppearanceTokens(el, null, "dark", base)
-    expect(styleMap.get("--paper")).toBe("#141413")
-    expect(styleMap.get("--accent")).toBe("#cc785c")
-    expect(styleMap.has("--radius")).toBe(false)
-    expect(styleMap.has("--ap-pane-gap")).toBe(false)
-    expect(dataset.apFrame).toBeUndefined()
+    applyThemePackage(el, null, vars)
+    expect(styleMap.size).toBe(0)
+    expect(dataset).toEqual({})
   })
 
-  test("loadAppearances falls back to default and surfaces exact error for broken active pack", async () => {
-    const reply: AppearanceListReply = {
-      dir: "/home/u/.rove/appearances",
+  test("loadThemePackages falls back to default and surfaces exact error for broken active pack", async () => {
+    const reply: ThemePackagesReply = {
+      dir: "/home/u/.rove/themes",
       active: "broken-pack",
       packs: [],
       errors: [
         {
           id: "broken-pack",
-          dir: "/home/u/.rove/appearances/broken-pack",
-          file: "appearance.json",
+          dir: "/home/u/.rove/themes/broken-pack",
+          file: "theme.json",
           kind: "manifest",
           message: 'unknown key "bogus"',
           issues: [{ path: "bogus", message: 'unknown key "bogus"' }],
         },
       ],
     }
-    const client = fakeClient({
-      "appearance.list": () => reply,
-      "appearance.set": (args) => ({ ...reply, active: String(args?.id ?? "default") }),
-    })
+    let active = "broken-pack"
+    const client = fakeClient({ "theme.packages": () => ({ ...reply, active }) })
 
-    await loadAppearances(client)
-    const state = appearanceStore.get()
+    await loadThemePackages(client)
+    const state = themePackageStore.get()
     expect(state.activePack).toBeNull()
     expect(state.runtimeErrors).toHaveLength(1)
     expect(state.runtimeErrors[0]?.packId).toBe("broken-pack")
     expect(state.runtimeErrors[0]?.phase).toBe("manifest")
     expect(state.runtimeErrors[0]?.message).toContain('unknown key "bogus"')
 
-    await resetAppearanceToDefault(client)
-    expect(appearanceStore.get().activeId).toBe("default")
-    expect(appearanceStore.get().runtimeErrors).toEqual([])
+    // Picking a plain theme leaves the broken one behind; it stays listed as not loading.
+    active = "claude"
+    await loadThemePackages(client)
+    expect(themePackageStore.get().runtimeErrors).toEqual([])
+    expect(themePackageStore.get().loadErrors).toHaveLength(1)
   })
 
-  test("selectAppearancePack records bundle errors without activating broken pack", async () => {
+  test("a component that does not compile keeps the built-in UI and records the bundle error", async () => {
     const client = fakeClient({
-      "appearance.set": () =>
+      "theme.packages": () =>
         ({
-          dir: "/home/u/.rove/appearances",
+          dir: "/home/u/.rove/themes",
           active: "bad-tsx",
           packs: [
             {
               id: "bad-tsx",
-              manifest: { version: 1, name: "Bad TSX" },
+              manifest: { theme: {} },
               fingerprint: "abc",
               hasComponents: true,
               bundleUrl: null,
@@ -152,11 +143,11 @@ describe("appearance tokens & runtime", () => {
             },
           ],
           errors: [],
-        }) satisfies AppearanceListReply,
+        }) satisfies ThemePackagesReply,
     })
 
-    await selectAppearancePack(client, "bad-tsx")
-    const state = appearanceStore.get()
+    await loadThemePackages(client)
+    const state = themePackageStore.get()
     expect(state.activePack).toBeNull()
     expect(state.runtimeErrors[0]).toMatchObject({
       packId: "bad-tsx",
@@ -168,12 +159,12 @@ describe("appearance tokens & runtime", () => {
   })
 
   test("slot and outer error boundaries isolate crashes and record diagnostics", () => {
-    appearanceStore.set({
-      ...appearanceStore.get(),
+    themePackageStore.set({
+      ...themePackageStore.get(),
       activeId: "ticket-cards",
       activePack: {
         id: "ticket-cards",
-        manifest: { version: 1, name: "Ticket Cards" },
+        manifest: { theme: {} },
         fingerprint: "123",
         hasComponents: true,
         bundleUrl: null,
@@ -184,8 +175,8 @@ describe("appearance tokens & runtime", () => {
     expect(SlotErrorBoundary.getDerivedStateFromError()).toEqual({ crashed: true })
     reportSlotCrash("ticket-cards", "rail.row", "components/Row.tsx", new Error("boom in row"))
     reportSlotCrash("ticket-cards", "rail.row", "components/Row.tsx", new Error("boom in row"))
-    expect(appearanceStore.get().runtimeErrors).toHaveLength(1)
-    expect(appearanceStore.get().runtimeErrors[0]).toMatchObject({
+    expect(themePackageStore.get().runtimeErrors).toHaveLength(1)
+    expect(themePackageStore.get().runtimeErrors[0]).toMatchObject({
       packId: "ticket-cards",
       phase: "render",
       slot: "rail.row",
@@ -194,20 +185,20 @@ describe("appearance tokens & runtime", () => {
     })
 
     // Outer boundary disables pack on shell-level crash so default UI recovers
-    expect(OuterAppearanceBoundary.getDerivedStateFromError(new Error("shell boom"))).toEqual({ tripped: true })
-    disableAppearanceAfterCrash(new Error("shell boom"))
-    expect(appearanceStore.get().disabledByCrash).toBe(true)
-    expect(appearanceStore.get().activePack).toBeNull()
+    expect(ThemePackageBoundary.getDerivedStateFromError(new Error("shell boom"))).toEqual({ tripped: true })
+    disableThemePackageAfterCrash(new Error("shell boom"))
+    expect(themePackageStore.get().disabledByCrash).toBe(true)
+    expect(themePackageStore.get().activePack).toBeNull()
   })
 
-  test("loadAppearances preserves render errors for the same pack fingerprint when Settings refreshes", async () => {
-    const reply: AppearanceListReply = {
-      dir: "/home/u/.rove/appearances",
+  test("loadThemePackages preserves render errors for the same pack fingerprint when Settings refreshes", async () => {
+    const reply: ThemePackagesReply = {
+      dir: "/home/u/.rove/themes",
       active: "throwing-slot",
       packs: [
         {
           id: "throwing-slot",
-          manifest: { version: 1, name: "Throwing Slot" },
+          manifest: { theme: {} },
           fingerprint: "fp1",
           hasComponents: false,
           bundleUrl: null,
@@ -215,11 +206,11 @@ describe("appearance tokens & runtime", () => {
       ],
       errors: [],
     }
-    const client = fakeClient({ "appearance.list": () => reply })
-    await loadAppearances(client)
+    const client = fakeClient({ "theme.packages": () => reply })
+    await loadThemePackages(client)
     reportSlotCrash("throwing-slot", "rail.row", "components/CrashRow.tsx", new Error("boom"))
-    await loadAppearances(client)
-    expect(appearanceStore.get().runtimeErrors).toHaveLength(1)
-    expect(appearanceStore.get().runtimeErrors[0]?.message).toBe("boom")
+    await loadThemePackages(client)
+    expect(themePackageStore.get().runtimeErrors).toHaveLength(1)
+    expect(themePackageStore.get().runtimeErrors[0]?.message).toBe("boom")
   })
 })

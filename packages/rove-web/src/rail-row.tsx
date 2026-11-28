@@ -2,9 +2,6 @@
 
 import type { MouseEvent } from "react"
 import type { RowStatus, TabRow, TaskRow } from "rove-bridge/protocol"
-import { engineColorForPack } from "./appearance/apply.ts"
-import { AppearanceSlot } from "./appearance/declarative.tsx"
-import { useActiveAppearancePack } from "./appearance/runtime.ts"
 import { t } from "./i18n/index.ts"
 import { CloudMark } from "./machines-view.tsx"
 import { PrChip } from "./pr-chip.tsx"
@@ -18,6 +15,9 @@ import { StartsChip } from "./starts-chip.tsx"
 import { useStatusMarkStyle } from "./status-mark.ts"
 import { useMode } from "./task-colors.ts"
 import { todoCount } from "./task-todos.ts"
+import { engineColorForPack } from "./theme-package/apply.ts"
+import { ThemeSlot } from "./theme-package/declarative.tsx"
+import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { tc } from "./tui-copy.ts"
 import { Chevron } from "./ui/chevron.tsx"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
@@ -65,7 +65,7 @@ export function RailRow(props: {
   swipe?: { left: SwipeAction; right: SwipeAction }
 }) {
   const { row } = props
-  const pack = useActiveAppearancePack()
+  const pack = useActiveThemePackage()
   const mode = useMode()
   const tip = useRowTip(row.kind === "task" ? row.task.label : "", props.cursor && row.kind === "task")
   const cursor = props.cursor ? RAIL_CURSOR : ""
@@ -91,7 +91,7 @@ export function RailRow(props: {
       </h2>
     )
     return (
-      <AppearanceSlot
+      <ThemeSlot
         slot="rail.groupHeader"
         data={{
           id: row.id,
@@ -205,7 +205,7 @@ export function RailRow(props: {
           ? `${Math.round(ageMs / 60_000)}m`
           : `${Math.round(ageMs / 3_600_000)}h`
   return (
-    <AppearanceSlot
+    <ThemeSlot
       slot="rail.row"
       data={{
         id: task.id,

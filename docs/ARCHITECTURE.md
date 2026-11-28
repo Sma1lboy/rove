@@ -133,6 +133,8 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
     and the web client.
   - `src/theme/` — opentui-free theme data: the JSON shape, bundled palettes,
     loader, installer and hex resolver that `rove api` and the bridge read.
+    `src/theme/package/` is the theme-package contract (manifest validator,
+    slot ids, directory loader) that the TUI and the web client both read.
     Resolving to drawable colors (opentui `RGBA`, no React) is
     `rove/src/tui/context/theme-core.ts`.
 - `packages/rove-client/` — `@sma1lboy/rove-client`, the UI-free client-shared

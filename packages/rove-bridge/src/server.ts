@@ -11,7 +11,6 @@ import { TASK_ARCHIVED } from "@sma1lboy/rove-core/lib/api-error.ts"
 import { type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { Server, ServerWebSocket } from "bun"
 import { admit } from "./admit.ts"
-import { serveAppearanceBundle } from "./appearance-bundle.ts"
 import { DESTRUCTIVE_CORE, DESTRUCTIVE_VERBS, logDestructive, logDestructiveVerb } from "./audit.ts"
 import { WEB_SUBPROTOCOL, offersWebSubprotocol } from "./auth.ts"
 import { taskPusher } from "./feed.ts"
@@ -40,6 +39,7 @@ import { routineHook } from "./routine-hook.ts"
 import type { BridgeDeps, Conn } from "./server-types.ts"
 import { authOp } from "./sign-in.ts"
 import { type AttachResult, TerminalForwarder } from "./terminal.ts"
+import { serveThemeBundle } from "./theme-bundle.ts"
 import { serveWebFile } from "./web-static.ts"
 
 export type { BridgeDeps } from "./server-types.ts"
@@ -362,7 +362,7 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
         return Response.json({ open: local }, { headers: { "Cache-Control": "no-store" } })
       }
       if (!upgrade) {
-        const bundle = await serveAppearanceBundle(req)
+        const bundle = await serveThemeBundle(req)
         if (bundle) return bundle
       }
       if (!upgrade && deps.web) {

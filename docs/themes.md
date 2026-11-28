@@ -1,10 +1,27 @@
 # Themes
 
+A **theme** is one JSON file of colours. A **theme package** is a theme in a
+folder that can also bring layout, slot layouts and custom components. Both live
+in `~/.rove/themes/`, share one list of names, and are picked in the same place.
+Each client draws the parts it can:
+
+| | TUI | Web and Rove Desktop |
+|---|---|---|
+| Colours (`defs`, `theme`) | yes | yes |
+| `fontFamily` | no, the terminal owns its font | yes |
+| `engineColors` | no | yes |
+| `layout` (frame, gaps, radii, density, status bar) | no | yes |
+| `slots` (field layouts, element trees, components) | no | yes |
+
+The TUI's theme picker marks a package and says its layout and components draw
+in the web client.
+
 Rove bundles four themes (`claude`, `conductor`, `skylight`, `tokyonight`) and
 ten more are [one command away](#hosted-themes). You can also write your own or
 import one from your local terminal emulator.
 
-Any `~/.rove/themes/*.json` file loads at boot and appears in the theme
+Any `~/.rove/themes/<name>.json` file or `~/.rove/themes/<name>/theme.json`
+[package](#theme-packages) loads at boot and appears in the theme
 picker (Settings → General → Appearance → Theme in the TUI, or Settings →
 Appearance → Theme in the web client). A user theme with the same name as a
 bundled one wins. The web client rereads the directory each time Settings opens,
@@ -58,6 +75,164 @@ The canonical example is
 [`packages/rove-core/src/theme/claude.json`](../packages/rove-core/src/theme/claude.json).
 Copy it as a starting point.
 
+## Theme packages
+
+A theme package is a directory instead of a file:
+
+```text
+~/.rove/themes/
+├── darkside.json            a plain theme
+└── ticket-cards/            a theme package
+    ├── theme.json
+    └── components/
+        ├── TicketRow.tsx
+        └── StatusStrip.tsx
+```
+
+The directory name is the theme's name, under the same rule as a file name
+(letters, digits, `.`, `_`, `-`). If `ticket-cards.json` and `ticket-cards/`
+both exist, the package is the one that loads.
+
+`theme.json` is a theme JSON with a few more keys:
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json",
+  "description": "Floating card panes with engine-tinted session tickets.",
+  "author": "you",
+  "defs": { "ember": "#d97757", "ocean": "#5fa8ff" },
+  "theme": {
+    "background": { "dark": "#111110", "light": "#f7f5f0" },
+    "backgroundPanel": { "dark": "#1b1a18", "light": "#ffffff" },
+    "primary": "ember"
+  },
+  "engineColors": { "claude": "ember", "codex": "ocean", "default": "#7aa2f7" },
+  "layout": {
+    "frame": "cards",
+    "paneGap": 10,
+    "shellPadding": 10,
+    "radius": 12,
+    "density": "comfortable",
+    "railWidth": 290,
+    "statusBar": "always"
+  },
+  "slots": {
+    "rail.row": { "component": "components/TicketRow.tsx" },
+    "status.bar": { "component": "components/StatusStrip.tsx" }
+  }
+}
+```
+
+A package has one palette. Either it declares `defs` and `theme` like a plain
+theme, or it sets `"extends": "<name>"` and uses the whole palette of a bundled
+theme or a plain theme in `~/.rove/themes/`. Setting both is an error. A package
+that only changes layout looks like this:
+
+```json
+{ "extends": "claude", "layout": { "frame": "cards", "radius": 12 } }
+```
+
+Unlike a plain theme, a package's `theme.json` is checked strictly: an unknown
+key or a wrong type rejects the package and names the path, so a typo shows
+instead of being ignored.
+
+- **`description`** / **`author`** (optional): shown with the theme in the web picker.
+- **`extends`** (optional): see above.
+- **`engineColors`** (optional): a tint per engine id, plus an optional
+  `"default"`. Values use the theme colour grammar and may name a `defs` key.
+  Slot components get it as `data.engineColor` and the CSS variable `--tp-engine-color`.
+- **`layout`** (optional):
+  - `frame`: `"flush"` (edge-to-edge hairlines, the default) or `"cards"` (floating rounded panes).
+  - `paneGap` / `shellPadding`: pixels, `0`–`32`.
+  - `radius` (`0`–`24`), `radiusSm` (`0`–`20`), `radiusXs` (`0`–`16`).
+  - `density`: `"compact"`, `"comfortable"` or `"spacious"`.
+  - `railWidth`: default rail width in pixels, `180`–`420`.
+  - `borderStyle`: `"hairline"`, `"solid"` or `"none"`.
+  - `statusBar`: `"auto"` (only when the link is down), `"always"` or `"hidden"`.
+- **`slots`** (optional): slot id → what to draw there.
+
+### Slots
+
+| Slot id | Surface | Declarative fields |
+|---|---|---|
+| `shell.frame` | Outer frame wrapping rail, workspace, side panel, and status bar | `taskCount`, `selectedTitle`, `panelOpen`, `railFolded` |
+| `rail.frame` | Sidebar rail container | `unreadCount`, `taskCount`, `groupBy`, `sortBy` |
+| `rail.groupHeader` | Project or state group header in the rail | `label`, `repo`, `count`, `collapsed`, `kind` |
+| `rail.row` | Session row (including selection state and second line) | `title`, `branch`, `repo`, `engine`, `status`, `statusLabel`, `pr`, `todos`, `tokens`, `age`, `cloud`, `pinned`, `diffStats`, `cost` |
+| `rail.footer` | Rail bottom strip (usage and Settings) | `usageSummary`, `settingsLabel`, `unreadCount` |
+| `session.header` | Workspace session tab bar and panel launcher | `title`, `branch`, `repo`, `engine`, `status`, `tabCount`, `activeTab` |
+| `panel.tabs` | Right side-panel header / tab strip | `kind`, `title`, `hint`, `tabCount`, `expanded` |
+| `panel.section` | Right side-panel view / inspector body | `kind`, `title`, `branch`, `repo`, `engine`, `status`, `diffStats`, `todos`, `pr`, `cost` |
+| `status.bar` | Footer bar below the terminal | `connection`, `taskTitle`, `branch`, `engine`, `status`, `diffStats`, `usageSummary` |
+
+Each entry under `slots.<id>` takes one of:
+
+- **A field layout**: `fields`, `secondaryFields`, `surface` (`"paper"`,
+  `"sidebar"`, `"surface"`, `"inset"`, `"accentSoft"`, `"engineTint"`) and
+  `variant` (`"default"`, `"card"`, `"compact"`, `"pill"`, `"minimal"`).
+- **An element tree**: `tree`, in the [Mods](./PLUGIN-AUTHORING.md) element
+  vocabulary (`box`, `text`, `button`, `input`) with `{{field}}` filled in as plain text.
+- **A component**: `component` (a path under `components/`, `.tsx`, `.ts`,
+  `.jsx` or `.js`) and optional `export` (default `"default"`). Not together with `tree`.
+- **Nothing**: `hidden: true`.
+
+### Components
+
+The web bridge bundles a package's components when the page asks for them and
+serves them from its own origin (`/themes/<name>/bundle.js`). `react` imports
+resolve to the page's own React, so hooks work. Host controls and the live CSS
+tokens come from `@rove/theme`:
+
+```tsx
+import { ui, useTokens } from "@rove/theme"
+
+export default function InspectorSection({ data, defaultNode }) {
+  const tokens = useTokens()
+  return (
+    <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
+      <div style={{ padding: "8px 10px", background: tokens["--inset"], fontFamily: "var(--mono)" }}>
+        {data.title} · {data.branch} ({data.statusKind})
+      </div>
+      <div style={{ display: "flex", flex: 1, minHeight: 0 }}>{defaultNode}</div>
+    </div>
+  )
+}
+```
+
+A component receives `{ slot, data, defaultNode, children, spec, tokens, mode }`.
+Returning `defaultNode` inside a wrapper adds to a slot without rebuilding it.
+Edits to `theme.json` or `components/` show after a hard refresh of the page;
+nothing is rebuilt and the bridge keeps running.
+
+### When a package is broken
+
+- **`theme.json` does not load** (bad JSON, a bad colour, an unknown key, a
+  missing component file): no client applies the package. The TUI and the web
+  draw the default theme. The web shows a banner with the path and the reason,
+  Settings → Appearance → Theme lists every theme that did not load, and
+  `rove theme list` prints the same reason.
+- **A component does not compile**: the web keeps the package's colours, draws
+  the built-in layout, and shows the file, line and message.
+- **A component throws while drawing**: only that slot goes back to the
+  built-in one. If the whole page fails to draw, the package's layout and
+  components are turned off until the next reload.
+
+The banner and the Settings page both have **Switch to the default theme**.
+
+### Examples
+
+Two packages to copy are in the repository:
+
+- [`docs/examples/themes/ticket-cards/`](./examples/themes/ticket-cards/): its
+  own palette, floating card panes, an engine-tinted session row and a status strip.
+- [`docs/examples/themes/status-inspector/`](./examples/themes/status-inspector/):
+  extends `claude`, lays out two-line rail rows from fields, and adds a status
+  header above the right panel.
+
+```sh
+rove theme add docs/examples/themes/ticket-cards --use
+```
+
 ## CLI
 
 ```sh
@@ -73,18 +248,22 @@ rove theme import --list
 rove theme import ghostty
 rove theme import alacritty --name work-term --no-use
 
+# Install a theme package from a local directory (theme.json + components/)
+rove theme add ./ticket-cards --use
+
 # Overwrite an existing user theme
 rove theme add ./darkside.json --force
 rove theme import ghostty --force
 
-# Remove a user-installed theme (built-ins can't be removed)
+# Remove a user-installed theme or package (built-ins can't be removed)
 rove theme remove darkside
 ```
 
 `rove theme add` validates the JSON before writing and refuses to
 overwrite without `--force`. Invalid themes are rejected with a
 one-line reason; the schema rules are the same ones the boot-time
-loader applies.
+loader applies. A package is added from a local directory only; from a URL,
+`rove theme add` takes a single theme JSON.
 
 ## From your local terminal
 
@@ -180,7 +359,8 @@ install it and switch to it.
   `rove api theme-import --list`). A config must declare at least
   `background` and `foreground` (either inline or in a referenced theme/include
   file on disk).
-- **Theme rejected at boot**: Rove writes a `console.warn` line to
+- **Theme rejected at boot**: `rove theme list` marks it `[broken]` with the
+  reason, and Rove writes a `console.warn` line to
   stderr with the file path and the rejection reason. Run
   `rove doctor` for a full environment report and check the recent
   output above where you ran `rove`.

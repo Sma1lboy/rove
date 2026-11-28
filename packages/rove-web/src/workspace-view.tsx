@@ -1,6 +1,5 @@
 import type { CSSProperties } from "react"
 import { useEffect } from "react"
-import { useActiveAppearancePack } from "./appearance/runtime.ts"
 import { ArchivedPane } from "./archived-pane.tsx"
 import { AttemptsStrip } from "./attempts-strip.tsx"
 import { t } from "./i18n/index.ts"
@@ -24,10 +23,11 @@ import { newChatHere, openTab } from "./task-dialogs.tsx"
 import { TermComposer } from "./term-composer.tsx"
 import { streamKey } from "./term-contract.ts"
 import { TermKeyRow } from "./term-key-row.tsx"
+import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { dialog, newSession, page, toast } from "./ui.ts"
-import { apPaneCardClass } from "./ui/appearance.ts"
 import { Button } from "./ui/button.tsx"
 import { PANE, PANE_WORKING, PLACEHOLDER, PLACEHOLDER_BOX, WORKSPACE, WORKSPACE_FRAME } from "./ui/shell.ts"
+import { tpPaneCardClass } from "./ui/theme-package.ts"
 import { WelcomePane } from "./welcome-view.tsx"
 import { WorktreesView } from "./worktrees-view.tsx"
 
@@ -46,8 +46,8 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const taskInk = useTaskColor(task?.id)
   const working = task?.rowStatus?.kind === "running"
   const composing = useStore(newSession)
-  const pack = useActiveAppearancePack()
-  const paneCard = !narrow ? apPaneCardClass(pack?.manifest.layout?.frame) : ""
+  const pack = useActiveThemePackage()
+  const paneCard = !narrow ? tpPaneCardClass(pack?.manifest.layout?.frame) : ""
   const view = useStore(narrowView)
   const panelOn = view !== "terminal" && narrow && !!task
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)

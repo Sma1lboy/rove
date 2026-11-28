@@ -1,5 +1,5 @@
 /**
- * `rove theme list | add <source> | import [terminal] | remove <name>` — user color themes under
+ * `rove theme list | add <source> | import [terminal] | remove <name>` — user themes and theme packages under
  * `~/.rove/themes/<name>.json`. `add` also converts terminal color scheme files (Ghostty, Kitty,
  * Alacritty TOML, WezTerm Lua/TOML, Xresources); `import` auto-detects local terminal configs.
  * `add`/`import` refuse to overwrite without `--force`; `remove` refuses bundled (read-only) names.
@@ -8,7 +8,7 @@
  * Errors are one line on stderr + exit 1, no stack: they're user errors.
  */
 
-import { existsSync, readFileSync, readdirSync, unlinkSync } from "node:fs"
+import { existsSync, readFileSync, rmSync, statSync, unlinkSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
@@ -18,11 +18,13 @@ import { BUNDLED_THEME_JSONS } from "@sma1lboy/rove-core/theme/bundled.ts"
 import {
   ThemeInstallError,
   activateUserTheme,
+  installThemePackage,
   isThemeName,
   parseThemeSource,
   writeUserTheme,
 } from "@sma1lboy/rove-core/theme/install.ts"
-import { userThemesDir } from "@sma1lboy/rove-core/theme/loader.ts"
+import { scanUserThemes, userThemesDir } from "@sma1lboy/rove-core/theme/loader.ts"
+import { THEME_PACKAGE_FILE } from "@sma1lboy/rove-core/theme/package/types.ts"
 import {
   TERMINAL_IDS,
   type TerminalId,
@@ -64,27 +66,16 @@ function listThemes(): void {
     lines.push(`  ${name}  [built-in]`)
   }
 
-  const dir = userThemesDir()
-  let userFiles: string[] = []
-  try {
-    userFiles = readdirSync(dir)
-      .filter((f) => f.endsWith(".json"))
-      .sort()
-  } catch {
-    // Missing dir is normal — print "(none)" rather than warn.
-  }
+  const { dir, themes, errors } = scanUserThemes()
   lines.push("")
   lines.push(`user (${dir}):`)
-  if (userFiles.length === 0) {
-    lines.push("  (none)")
-  } else {
-    for (const f of userFiles) {
-      const name = f.slice(0, -".json".length)
-      const path = join(dir, f)
-      const overridesBundled = BUNDLED_NAMES.includes(name) ? " (overrides built-in)" : ""
-      lines.push(`  ${name}${overridesBundled}  ${path}`)
-    }
+  if (themes.length === 0 && errors.length === 0) lines.push("  (none)")
+  for (const t of [...themes].sort((x, y) => x.name.localeCompare(y.name))) {
+    const overridesBundled = BUNDLED_NAMES.includes(t.name) ? " (overrides built-in)" : ""
+    const where = t.package ? `[package]  ${t.package.dir}` : join(dir, `${t.name}.json`)
+    lines.push(`  ${t.name}${overridesBundled}  ${where}`)
   }
+  for (const err of errors) lines.push(`  ${err.id}  [broken]  ${join(err.dir, err.file)}: ${err.message}`)
   process.stdout.write(`${lines.join("\n")}\n`)
 }
 
@@ -164,6 +155,19 @@ function parseAddArgs(args: string[]): { source: string; opts: AddOpts } {
 
 async function addTheme(args: string[]): Promise<void> {
   const { source, opts } = parseAddArgs(args)
+  const localDir = /^https?:\/\//i.test(source) ? null : resolve(process.cwd(), expandTilde(source))
+  if (localDir && statSync(localDir, { throwIfNoEntry: false })?.isDirectory()) {
+    try {
+      const name = opts.name ?? basename(localDir)
+      const dest = installThemePackage(localDir, name, opts.force)
+      if (opts.use) activateUserTheme(name)
+      process.stdout.write(`installed theme package "${name}"${opts.use ? " (active)" : ""} -> ${dest}\n`)
+    } catch (err) {
+      if (err instanceof ThemeInstallError) fail(err.message)
+      throw err
+    }
+    return
+  }
   const { text, defaultName } = await readSource(source)
   try {
     const { theme, fromScheme } = parseThemeSource(text)
@@ -287,7 +291,14 @@ function removeTheme(args: string[]): void {
   if (BUNDLED_NAMES.includes(name)) {
     fail(`"${name}" is a built-in theme and cannot be removed`)
   }
+  const packageDir = join(userThemesDir(), name)
   const dest = join(userThemesDir(), `${name}.json`)
+  // A package wins over a plain file of the same name, so it is the one removed.
+  if (existsSync(join(packageDir, THEME_PACKAGE_FILE))) {
+    rmSync(packageDir, { recursive: true })
+    process.stdout.write(`removed theme package "${name}" (${packageDir})\n`)
+    return
+  }
   if (!existsSync(dest)) {
     fail(`no user theme named "${name}" (looked for ${dest})`)
   }
@@ -302,8 +313,9 @@ function printUsage(out: NodeJS.WriteStream = process.stderr): void {
       "",
       "Commands:",
       "  list                          List bundled and user-installed themes",
-      "  add <source> [--name <name>]  Install a theme from a URL or local path: a theme JSON,",
-      "                                or a terminal color scheme (Ghostty, Kitty, Alacritty, WezTerm, Xresources)",
+      "  add <source> [--name <name>]  Install a theme from a URL or local path: a theme JSON, a terminal",
+      "                                color scheme (Ghostty, Kitty, Alacritty, WezTerm, Xresources), or a",
+      "                                theme package directory (theme.json + components/)",
       "                                Pass --force to overwrite, --use to activate immediately",
       `  import [terminal]             Auto-detect and import from a local terminal (${TERMINAL_IDS.join("|")})`,
       "                                Switches Rove to the imported theme unless --no-use is passed",

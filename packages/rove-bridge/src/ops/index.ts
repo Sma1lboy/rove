@@ -1,7 +1,6 @@
 /** The extended op allowlist: area tables, merged. An op not named here (or in core `OPS`) is UNKNOWN_OP. */
 
 import { BridgeError } from "../protocol.ts"
-import { appearanceOps } from "./appearance.ts"
 import { connectorOps } from "./connectors.ts"
 import { contextOps } from "./context.ts"
 import { devOps } from "./dev.ts"
@@ -29,6 +28,7 @@ import { TASKOPS_OPS } from "./taskops.ts"
 import { TASK_OPS } from "./tasks.ts"
 import { TERMINAL_OPS } from "./terminal.ts"
 import { hostedThemeOps } from "./theme-hosted.ts"
+import { themePackageOps } from "./theme-packages.ts"
 import { terminalThemeOps } from "./theme-terminals.ts"
 import type { OpTable } from "./types.ts"
 import { updateOps } from "./update.ts"
@@ -63,7 +63,7 @@ export const AREA_OPS: OpTable = mergeOpTables(
   devOps,
   linkOps,
   prefsOps,
-  appearanceOps,
+  themePackageOps,
   hostedThemeOps,
   terminalThemeOps,
   routingOps,

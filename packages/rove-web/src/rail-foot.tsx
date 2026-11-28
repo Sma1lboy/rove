@@ -1,4 +1,3 @@
-import { AppearanceSlot } from "./appearance/declarative.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { newTaskMode } from "./new-session-draft.ts"
@@ -7,6 +6,7 @@ import { ShortcutBadge } from "./prefix-guide.tsx"
 import { ts } from "./settings-copy.ts"
 import { skillMissing } from "./skill-status.ts"
 import { useStore } from "./store.ts"
+import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { BarCapsule } from "./ui/nav-button.tsx"
 import { RAIL_BAR_ICON, RAIL_FOOT, RAIL_FOOT_ROW, RAIL_NAV_CUE, RAIL_NAV_ICON, railNavRowClass } from "./ui/page.ts"
 import { ICON_BUTTON_DOT } from "./ui/panel.ts"
@@ -85,7 +85,7 @@ export function RailFoot({
     </div>
   )
   return (
-    <AppearanceSlot
+    <ThemeSlot
       slot="rail.footer"
       data={{
         unreadCount: inbox.count,
