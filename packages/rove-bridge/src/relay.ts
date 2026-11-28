@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { hostname as osHostname } from "node:os"
 import { dirname, join } from "node:path"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
-import { loadOrCreateToken } from "./auth.ts"
+import { listDevices, loadOrCreateToken, noteDeviceSeen, revokeDevice } from "./auth.ts"
+import type { CredentialSockets } from "./credential-sockets.ts"
 import { type BridgeDeps, startBridgeServer } from "./server.ts"
 import { loginDeviceName } from "./web-login.ts"
 
@@ -72,6 +73,31 @@ export function saveRelayServer(configPath: string, server: string): void {
   writeFileSync(configPath, `${JSON.stringify({ ...rest, relayServer: server }, null, 2)}\n`, { mode: 0o600 })
 }
 
+const PHONE_PREFIX = "phone-"
+
 export function phoneDeviceName(devicesPath: string, now: Date): string {
-  return loginDeviceName(devicesPath, now, "phone")
+  return loginDeviceName(devicesPath, now, PHONE_PREFIX.slice(0, -1))
+}
+
+/** `BridgeDeps.phones`: the device tokens `phone.pair` minted. A sign-in's or `--device`'s token is not a phone here. */
+export function pairedPhones(devicesPath: string, sockets: CredentialSockets): NonNullable<BridgeDeps["phones"]> {
+  return {
+    // Every connection says hello, so this stamps browsers' device tokens too; a non-device credential is a no-op.
+    seen: (credential, userAgent) => noteDeviceSeen(devicesPath, credential, userAgent),
+    list: () =>
+      listDevices(devicesPath)
+        .filter((d) => d.name.startsWith(PHONE_PREFIX))
+        .map((d) => ({
+          device: d.name,
+          pairedAt: d.createdAt,
+          ...(d.lastSeenAt ? { lastSeenAt: d.lastSeenAt } : {}),
+          ...(d.userAgent ? { userAgent: d.userAgent } : {}),
+          connected: sockets.holds(d.name),
+        })),
+    forget: (device) => {
+      if (!device.startsWith(PHONE_PREFIX) || !revokeDevice(devicesPath, device)) return false
+      sockets.closeCredential(device, "unpaired")
+      return true
+    },
+  }
 }

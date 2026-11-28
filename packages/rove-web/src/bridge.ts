@@ -143,7 +143,8 @@ export class BridgeClient {
     this.armDeadline(ws, CONNECT_DEADLINE_MS)
     ws.onmessage = (ev) => this.receive(String(ev.data))
     ws.onopen = () => {
-      this.request<Hello>("hello").then(
+      // The relay forwards no headers, so the page names itself for Settings' list of paired phones.
+      this.request<Hello>("hello", { userAgent: navigator.userAgent }).then(
         (hello) => {
           this.clearDeadline()
           this.conn.set({ state: "open", hello, failures: 0 })

@@ -4,6 +4,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { addDevice, deviceOf, listDevices, loadOrCreateToken, revokeDevice, startupCredentials } from "../src/auth.ts"
 import { parseBridgeArgs } from "../src/cli-args.ts"
+import { CredentialSockets } from "../src/credential-sockets.ts"
+import { pairedPhones } from "../src/relay.ts"
 import { TOKEN, connect, start, stopServers } from "./server-harness.ts"
 
 afterEach(stopServers)
@@ -68,5 +70,38 @@ describe("per-device tokens", () => {
     const device = await connect(h.url, { Authorization: `Bearer ${"d".repeat(43)}` })
     expect((await device.call("hello")).ok).toBe(true)
     await expect(connect(h.url, { Authorization: `Bearer ${"x".repeat(43)}` })).rejects.toThrow()
+  })
+
+  test("Settings lists the paired phones with when they were seen, and forgetting one ends its socket", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-phones-"))
+    try {
+      const path = join(dir, "devices.json")
+      const phoneToken = addDevice(path, "phone-20261128-010000")
+      addDevice(path, "phone-20261128-020000")
+      addDevice(path, "web-login-20261128-030000")
+      const sockets = new CredentialSockets()
+      const h = start({ deviceOf: (t) => deviceOf(path, t), sockets, phones: pairedPhones(path, sockets) })
+      const phone = await connect(h.url, { Authorization: `Bearer ${phoneToken}` })
+      await phone.call("hello", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)" })
+      const admin = await connect(h.url, { Authorization: `Bearer ${TOKEN}` })
+      const listed = (await admin.call("phone.list")).result as { phones: Array<Record<string, unknown>> }
+      expect(listed.phones.map((p) => [p.device, p.connected, typeof p.lastSeenAt, p.userAgent])).toEqual([
+        ["phone-20261128-010000", true, "string", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)"],
+        ["phone-20261128-020000", false, "undefined", undefined],
+      ])
+      const closed = Promise.withResolvers<number>()
+      phone.ws.onclose = (e) => closed.resolve(e.code)
+      expect((await admin.call("phone.forget", { device: "web-login-20261128-030000" })).result).toEqual({
+        forgotten: false,
+      })
+      expect((await admin.call("phone.forget", { device: "phone-20261128-010000" })).result).toEqual({
+        forgotten: true,
+      })
+      expect(await closed.promise).toBe(4401)
+      expect(deviceOf(path, phoneToken)).toBeNull()
+      expect(listDevices(path).map((d) => d.name)).toEqual(["phone-20261128-020000", "web-login-20261128-030000"])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

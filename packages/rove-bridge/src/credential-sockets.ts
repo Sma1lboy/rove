@@ -31,6 +31,11 @@ export class CredentialSockets {
     if (set.size === 0) this.byCredential.delete(ws.data.credential)
   }
 
+  /** True while some socket holding `credential` is open. */
+  holds(credential: string): boolean {
+    return this.byCredential.has(credential)
+  }
+
   /** Close every live socket holding `credential`. Returns how many were closed. */
   closeCredential(credential: string, reason = "signed out"): number {
     const set = this.byCredential.get(credential)
