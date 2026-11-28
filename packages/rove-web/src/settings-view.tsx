@@ -123,7 +123,7 @@ function SectionList(props: {
                 key={id}
                 variant="row"
                 data-section={id}
-                className={settingsNavItemClass(props.current === id, group.id === "more")}
+                className={settingsNavItemClass(props.current === id)}
                 aria-current={props.current === id ? "page" : undefined}
                 onClick={() => props.onPick(id)}
               >
