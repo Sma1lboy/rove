@@ -11,7 +11,8 @@ export const connectorsEn = {
   phoneMaking: "Making a code",
   phoneQrAlt: "QR code that pairs a phone with this computer",
   phoneSecret: "Anyone who scans this code gets in, so show it only to your own phone.",
-  phoneDevice: "Scan it within 15 minutes. The phone pairs as {device} and shows in the list below once it connects, where you can forget it.",
+  phoneDevice:
+    "Scan it within 15 minutes. The phone pairs as {device} and shows in the list below once it connects, where you can forget it.",
   phoneCopy: "Copy link",
   phoneCopied: "Link copied",
   phoneFailed: "Couldn't make a pairing code: {error}",
