@@ -112,7 +112,9 @@ export function encryptEnvelope(recipient: string, envelope: unknown): Promise<U
 
 async function decryptEnvelope(identity: string, body: Uint8Array): Promise<unknown> {
   const head = new TextDecoder().decode(body.subarray(0, 40))
-  const binary = head.startsWith("-----BEGIN AGE ENCRYPTED FILE-----") ? armor.decode(new TextDecoder().decode(body)) : body
+  const binary = head.startsWith("-----BEGIN AGE ENCRYPTED FILE-----")
+    ? armor.decode(new TextDecoder().decode(body))
+    : body
   const d = new Decrypter()
   d.addIdentity(identity)
   return JSON.parse(await d.decrypt(binary, "text"))
@@ -299,7 +301,13 @@ export class RelayInboxStore {
  * The self-contained brief an outside agent follows to post here. The web dialog and
  * `rove inbox token add` print this same text.
  */
-export function agentPrompt(input: { url: string; recipient: string; token: string; rate: number; burst: number }): string {
+export function agentPrompt(input: {
+  url: string
+  recipient: string
+  token: string
+  rate: number
+  burst: number
+}): string {
   const perMinute = Math.round(input.rate * 60 * 100) / 100
   return `You can send messages to my Rove (a coding-agent manager on my computer) through an end-to-end encrypted inbox. Whatever you send starts one of my routines, with your message in its prompt.
 

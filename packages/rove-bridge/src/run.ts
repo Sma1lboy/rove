@@ -37,6 +37,7 @@ import {
 import { CredentialSockets } from "./credential-sockets.ts"
 import { DispatchFeed } from "./dispatch-feed.ts"
 import { TaskFeed } from "./feed.ts"
+import { startInboxAgent } from "./inbox-agent.ts"
 import { LOCAL_CREDENTIAL, plainLocalRun } from "./local-access.ts"
 import { NoticeFeed } from "./notices.ts"
 import { createBridgeApi } from "./ops/api.ts"
@@ -55,7 +56,6 @@ import {
   saveRelayServer,
   startRelay,
 } from "./relay.ts"
-import { startInboxAgent } from "./inbox-agent.ts"
 import { createRoveOps } from "./rove-ops.ts"
 import { RowStatusFeed } from "./row-status.ts"
 import { type BridgeDeps, startBridgeServer } from "./server.ts"

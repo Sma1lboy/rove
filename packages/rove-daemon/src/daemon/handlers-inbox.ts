@@ -135,7 +135,10 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "inbox.deliver",
     async handle(payload, ctx) {
       const body = Buffer.from(requireString(payload, "body"), "base64")
-      const verdict = await inboxStore().deliver(new Uint8Array(body), (id) => ctx.automations.get(id)?.enabled === true)
+      const verdict = await inboxStore().deliver(
+        new Uint8Array(body),
+        (id) => ctx.automations.get(id)?.enabled === true,
+      )
       if (!verdict.ok) return { status: verdict.status, reason: verdict.reason }
       const automation = ctx.automations.get(verdict.token.routineId)
       if (!automation) return { status: 409, reason: "routine_unavailable" }

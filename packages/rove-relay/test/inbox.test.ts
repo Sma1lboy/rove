@@ -24,7 +24,9 @@ class FakeSocket {
   send(data: string) {
     if (this.dead) throw new Error("socket closed")
     const { id } = JSON.parse(data)
-    queueMicrotask(() => void this.room().webSocketMessage(this as never, JSON.stringify({ t: "ack", id, status: this.status })))
+    queueMicrotask(
+      () => void this.room().webSocketMessage(this as never, JSON.stringify({ t: "ack", id, status: this.status })),
+    )
   }
   close() {}
 }
@@ -60,7 +62,11 @@ function relay() {
   }
   const post = async (id: string, ip = "1.2.3.4") => {
     const res = (await inboxFetch(
-      new Request(`https://relay/in/${id}`, { method: "POST", body: "ciphertext", headers: { "CF-Connecting-IP": ip } }),
+      new Request(`https://relay/in/${id}`, {
+        method: "POST",
+        body: "ciphertext",
+        headers: { "CF-Connecting-IP": ip },
+      }),
       env,
     ))!
     return { status: res.status, body: await res.text() }

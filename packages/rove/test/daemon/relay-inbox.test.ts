@@ -8,14 +8,15 @@ import { automation, fakeDeps, link, tempStore } from "./automation-runner-fixtu
 
 const handler = (name: string) => INBOX_HANDLERS.find((h) => h.name === name)!
 
-async function inbox(
-  token: { name?: string; rate?: string; burst?: number; daily?: number; expires?: string } = {},
-) {
+async function inbox(token: { name?: string; rate?: string; burst?: number; daily?: number; expires?: string } = {}) {
   const store = await tempStore(Date.now)
   const f = fakeDeps({ store })
   const routine = await store.create(automation({ name: "grok summaries" }))
   const ctx = { ...f.deps, automations: store, selfLink: link } as never
-  const added = (await handler("inbox.tokenAdd").handle({ name: "grokbot", to: `routine:${routine.id}`, ...token }, ctx)) as {
+  const added = (await handler("inbox.tokenAdd").handle(
+    { name: "grokbot", to: `routine:${routine.id}`, ...token },
+    ctx,
+  )) as {
     token: string
     recipient: string
     prompt: string
@@ -32,7 +33,8 @@ async function inbox(
       status: number
       reason: string
     }
-  const send = async (over: Record<string, unknown> = {}) => post(await encryptEnvelope(added.recipient, envelope(over)))
+  const send = async (over: Record<string, unknown> = {}) =>
+    post(await encryptEnvelope(added.recipient, envelope(over)))
   const status = async () =>
     (await handler("inbox.status").handle({}, ctx)) as {
       tokens: { last24h: { accepted: number; rejected: number }; recent: { reason: string }[] }[]

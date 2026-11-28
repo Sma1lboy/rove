@@ -65,7 +65,11 @@ const RATES = ["1/m", "10/m", "1/s", "2/s", "5/s"] as const
 const EXPIRES = ["", "7d", "30d", "90d"] as const
 
 const rateText = (perSecond: number): string =>
-  perSecond >= 1 ? `${perSecond}/s` : perSecond * 60 >= 1 ? `${+(perSecond * 60).toFixed(2)}/m` : `${+(perSecond * 3600).toFixed(2)}/h`
+  perSecond >= 1
+    ? `${perSecond}/s`
+    : perSecond * 60 >= 1
+      ? `${+(perSecond * 60).toFixed(2)}/m`
+      : `${+(perSecond * 3600).toFixed(2)}/h`
 
 const when = (iso: string): string => new Date(iso).toLocaleString()
 
@@ -105,7 +109,6 @@ function NewTokenDialog({ model }: { model: AppModel }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [created, setCreated] = useState<Created | null>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: read once per client
   useEffect(() => {
     requestRemembered<RoutinesReply>(client, "routine.list").then(
       (reply) => setRoutines(reply.automations.filter((a) => !a.script)),

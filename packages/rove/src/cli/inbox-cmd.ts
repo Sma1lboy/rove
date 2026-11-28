@@ -47,7 +47,11 @@ async function rpc<T>(name: string, payload: Record<string, unknown> = {}): Prom
 }
 
 const rateText = (perSecond: number): string =>
-  perSecond >= 1 ? `${perSecond}/s` : perSecond * 60 >= 1 ? `${+(perSecond * 60).toFixed(2)}/m` : `${+(perSecond * 3600).toFixed(2)}/h`
+  perSecond >= 1
+    ? `${perSecond}/s`
+    : perSecond * 60 >= 1
+      ? `${+(perSecond * 60).toFixed(2)}/m`
+      : `${+(perSecond * 3600).toFixed(2)}/h`
 
 async function tokenCmd(argv: string[]): Promise<void> {
   const [verb, ...rest] = argv
@@ -93,12 +97,17 @@ async function tokenCmd(argv: string[]): Promise<void> {
     console.log(`URL: ${res.address.url}\nKey: ${res.address.recipient}\n`)
     if (res.tokens.length === 0) console.log("No tokens.")
     for (const t of res.tokens) {
-      const limits = [`${rateText(t.rate)} burst ${t.burst}`, t.daily ? `${t.daily}/day` : "", t.expiresAt ? `expires ${t.expiresAt}` : ""]
+      const limits = [
+        `${rateText(t.rate)} burst ${t.burst}`,
+        t.daily ? `${t.daily}/day` : "",
+        t.expiresAt ? `expires ${t.expiresAt}` : "",
+      ]
       console.log(
         `${t.name}  → routine ${t.routineName ?? "(missing)"} (${t.routineId})  ${limits.filter(Boolean).join(", ")}\n` +
           `  last used ${t.lastUsedAt ?? "never"}; 24h: ${t.last24h.accepted} accepted, ${t.last24h.rejected} refused`,
       )
-      for (const d of t.recent.slice(0, 5)) console.log(`    ${d.at}  ${d.accepted ? "accepted" : `refused: ${d.reason}`}`)
+      for (const d of t.recent.slice(0, 5))
+        console.log(`    ${d.at}  ${d.accepted ? "accepted" : `refused: ${d.reason}`}`)
     }
     return
   }
@@ -145,8 +154,13 @@ export async function runInboxSubcommand(argv: readonly string[]): Promise<void>
     if (verb === "token") return await tokenCmd(rest)
     if (verb === "rotate") {
       const { values } = parseArgs({ args: rest, options: { server: { type: "string" } } })
-      const res = await rpc<{ url: string; recipient: string }>("inbox.rotate", values.server ? { server: values.server } : {})
-      console.log(`New address; every old one stopped working. Give senders the new one:\nURL: ${res.url}\nKey: ${res.recipient}`)
+      const res = await rpc<{ url: string; recipient: string }>(
+        "inbox.rotate",
+        values.server ? { server: values.server } : {},
+      )
+      console.log(
+        `New address; every old one stopped working. Give senders the new one:\nURL: ${res.url}\nKey: ${res.recipient}`,
+      )
       return
     }
     if (verb === "send") return await send(rest)
