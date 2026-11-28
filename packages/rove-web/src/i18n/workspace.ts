@@ -3,6 +3,7 @@ export const en = {
   workspace: {
     pickTask: "pick a task on the left",
     noTabs: "no open sessions in this task",
+    external: { toAgent: "[ give to an agent ]" },
     archived: "Archived",
     archivedNote: "no live terminal; unarchive to reopen it",
     startEngine: "Start {engine}",
@@ -141,6 +142,7 @@ export const zh: typeof en = {
   workspace: {
     pickTask: "从左边选一个任务",
     noTabs: "这个任务没有打开的会话",
+    external: { toAgent: "[ 交给 agent 分析 ]" },
     archived: "已归档",
     archivedNote: "没有在运行的终端，取消归档后重新打开",
     startEngine: "启动 {engine}",

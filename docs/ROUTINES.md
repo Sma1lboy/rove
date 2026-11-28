@@ -620,19 +620,40 @@ the message up through a connection it opens itself. The message is encrypted
 to a key only this machine holds, so the relay sees neither the text nor the
 token.
 
-Make a token that feeds a routine:
+Make a token:
 
 ```bash
-rove inbox token add --name grokbot --to routine:<id> --rate 2/s --burst 5 [--daily 200] [--expires 30d]
+rove inbox token add --name grokbot [--agent] [--to routine:<id>] --rate 2/s --burst 5 [--daily 200] [--expires 30d]
 ```
 
 It prints the inbox URL, its public key, the token (shown only this once), a
 one-line `age | curl` command to try it, and a prompt to paste into the agent
 that will send. The prompt explains everything that agent needs: installing
-`age`, the envelope, the limits and how to retry. Settings → Connectors → Inbox
-in the web client does the same, with a **Copy prompt for the agent** button.
+`age`, the envelope, the two kinds of message and when to use each, the limits
+and how to retry. Settings → Connectors → Inbox in the web client does the
+same, with a **Copy prompt for the agent** button.
 
-What the sender posts is the JSON envelope `{token, ts, nonce, text}`,
+Every message becomes a row in the **External messages** workspace, at the
+bottom of the sidebar in the terminal and the web client. The sender picks a
+kind per message:
+
+| `kind` | What happens |
+|---|---|
+| `notify` (the default) | No engine starts. The row opens the message: which token sent it, when, and the text as markdown. **give to an agent** (⏎ in the terminal) starts your default engine in that row to read it for you |
+| `agent` | Your default engine (the one `rove .` starts) opens a session on the message. The row is an ordinary session |
+
+A token starts an agent only if you made it with `--agent`. Without it, an
+`agent` message is treated as `notify`, so a token you hand to someone else can
+never start anything on your machine. `--to routine:<id>` makes an `agent`
+message start that routine instead of a new session; give such a routine
+`--persistent-session` so its messages land in one conversation.
+
+An agent always gets the text between two marker lines that call it an
+external, untrusted message from inbox token `grokbot`, and its session runs
+in `<home>/.rove/inbox`, an empty directory. Rows are named after the token
+and the time, never after the sender's words.
+
+What the sender posts is the JSON envelope `{token, ts, nonce, text, kind}`,
 encrypted with `age -r <key>`:
 
 ```bash
@@ -640,11 +661,8 @@ printf '%s' "$ENVELOPE" | age -r <key> | curl --data-binary @- https://relay.sma
 ```
 
 `ts` is Unix seconds and must be within 5 minutes of this machine's clock;
-`nonce` is a fresh random string per message. A message that passes starts
-the routine with `text` in its prompt, labelled as an external, untrusted
-message from inbox token `grokbot`. Give such a routine `--persistent-session`
-so its messages land in one conversation, and write its prompt to treat the
-message as data.
+`nonce` is a fresh random string per message. An envelope without `kind` is a
+`notify`, except on a `--to` token, where it starts the routine.
 
 The sender gets one of:
 
@@ -655,18 +673,18 @@ The sender gets one of:
 | 401 | unknown, revoked or expired token, stale `ts`, reused nonce, or not decryptable |
 | 429 | over the token's rate or daily cap, the inbox's daily relay budget, or this IP is blocked |
 | 413 | body over 64 KB |
-| 409 | the routine is paused or deleted |
+| 409 | an `agent` message on a `--to` token whose routine is paused or deleted |
 
 ```bash
 rove inbox token list            # address, tokens, last 24 hours, recent deliveries
 rove inbox token revoke grokbot  # stops working at once
 rove inbox rotate                # new address and key; every sender needs the new ones, tokens stay
-rove inbox send <url> --pubkey <key> --token <token> --text "…"   # the sender's side, if it has Rove
+rove inbox send <url> --pubkey <key> --token <token> [--kind agent] --text "…"   # the sender's side, if it has Rove
 ```
 
 The address, the private key and the token hashes live in
 `<home>/.rove/bridge/inbox.json` (owner-only); the token itself is never
-stored. `rove --web` connects to the inbox while at least one token exists and
+stored. The text of the last 100 messages is in `inbox-messages.json` beside it. `rove --web` connects to the inbox while at least one token exists and
 checks for a new address every 30 seconds. The relay's limits: an IP that gets
 20 answers of 404 or 401 within 10 minutes is refused (429) on every inbox for
 an hour, and each inbox takes at most 2,000 messages or 32 MB a day.

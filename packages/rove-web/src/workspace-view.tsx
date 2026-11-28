@@ -1,8 +1,10 @@
 import type { CSSProperties } from "react"
 import { useEffect } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
 import { ArchivedPane } from "./archived-pane.tsx"
 import { AttemptsStrip } from "./attempts-strip.tsx"
 import { t } from "./i18n/index.ts"
+import { ExternalMessage } from "./inbox-messages.tsx"
 import { openMachines } from "./machines-dialog.tsx"
 import { RemoteNotice } from "./machines-view.tsx"
 import { type AppModel, selectedRow } from "./model.ts"
@@ -103,6 +105,24 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       </main>
     )
   }
+  const noTabs = (task: TaskRow) => (
+    <div className={PLACEHOLDER_BOX}>
+      <p>{t("workspace.noTabs")}</p>
+      {/* The task's own conversation, relaunched in its tab-1 on its stored command; the others make a different child. */}
+      <Button
+        variant="filled"
+        onClick={() => void openTab(model, task.id, { kind: "engine" }).catch((e) => toast(String(e), "error"))}
+      >
+        {task.engine ? t("workspace.startEngine", { engine: task.engine.name }) : t("workspace.startSession")}
+      </Button>{" "}
+      <Button variant="filled" onClick={() => void newChatHere(model, task.id)}>
+        {t("menu.newChat")}
+      </Button>{" "}
+      <Button variant="filled" onClick={() => dialog.set(<NewChatDialog model={model} taskId={task.id} />)}>
+        {t("menu.newChatPick")}
+      </Button>
+    </div>
+  )
   return (
     <main className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard}`}>
       {narrow && <NarrowBackBar client={model.client} taskId={task?.id} tabId={selection.tabId} title={task?.title} />}
@@ -124,23 +144,9 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
             <RemoteNotice host={remoteTask.machine.label} onMachines={() => openMachines(model)} />
           </div>
         )}
-        {task && tabsKnown && tabs.length === 0 && !panelOn && (
-          <div className={PLACEHOLDER_BOX}>
-            <p>{t("workspace.noTabs")}</p>
-            {/* The task's own conversation, relaunched in its tab-1 on its stored command; the others make a different child. */}
-            <Button
-              variant="filled"
-              onClick={() => void openTab(model, task.id, { kind: "engine" }).catch((e) => toast(String(e), "error"))}
-            >
-              {task.engine ? t("workspace.startEngine", { engine: task.engine.name }) : t("workspace.startSession")}
-            </Button>{" "}
-            <Button variant="filled" onClick={() => void newChatHere(model, task.id)}>
-              {t("menu.newChat")}
-            </Button>{" "}
-            <Button variant="filled" onClick={() => dialog.set(<NewChatDialog model={model} taskId={task.id} />)}>
-              {t("menu.newChatPick")}
-            </Button>
-          </div>
+        {task && tabsKnown && tabs.length === 0 && !panelOn && task.connector !== "inbox" && noTabs(task)}
+        {task && tabsKnown && tabs.length === 0 && !panelOn && task.connector === "inbox" && (
+          <ExternalMessage model={model} taskId={task.id} fallback={noTabs(task)} />
         )}
         {task && panelOn && (
           <div className="flex min-w-0 flex-1 flex-col">

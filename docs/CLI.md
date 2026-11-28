@@ -560,15 +560,17 @@ thread and starts tasks. See [Lark](./LARK.md).
 ## inbox
 
 ```bash
-rove inbox token add --name <name> --to routine:<id> [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--json]
+rove inbox token add --name <name> [--agent] [--to routine:<id>] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--json]
 rove inbox token list [--json]
 rove inbox token revoke <name>
 rove inbox rotate [--server URL] # new address and key; old ones stop working (--server: your own relay)
-rove inbox send <url> --pubkey <key> --token <token> [--text <text>]   # text from stdin without --text
+rove inbox send <url> --pubkey <key> --token <token> [--kind notify|agent] [--text <text>]   # text from stdin without --text
 ```
 
-An end-to-end encrypted address on Rove's relay that outside agents post to;
-each message starts the token's routine. `token add` prints the token once,
+An end-to-end encrypted address on Rove's relay that outside agents post to.
+Each message is a row in the External messages workspace: a `notify` is only
+shown, an `agent` message starts your default engine on it, and only for a
+token made with `--agent` (`--to` starts that routine instead). `token add` prints the token once,
 with the prompt to give the sending agent. See
 [Routines § the inbox](ROUTINES.md#let-an-outside-agent-post-to-it-the-inbox).
 

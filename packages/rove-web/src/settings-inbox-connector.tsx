@@ -1,6 +1,6 @@
 /**
  * Settings → Connectors → Inbox: the Relay Inbox (`rove inbox`). An end-to-end encrypted address outside agents post
- * to; each token feeds one routine. The new-token dialog shows the token once, with the prompt to hand the agent.
+ * to; a token's messages are only shown, or may start an agent or one routine. The new-token dialog shows the token once, with the prompt to hand the agent.
  */
 
 import { useEffect, useState } from "react"
@@ -36,7 +36,8 @@ const c = (key: string, params?: Record<string, string | number>): string => t(`
 
 interface TokenRow {
   readonly name: string
-  readonly routineId: string
+  readonly agent: boolean
+  readonly routineId: string | null
   readonly routineName: string | null
   readonly rate: number
   readonly burst: number
@@ -102,7 +103,8 @@ function NewTokenDialog({ model }: { model: AppModel }) {
     () => lastReply<RoutinesReply>(client, "routine.list")?.automations.filter((a) => !a.script) ?? null,
   )
   const [name, setName] = useState("")
-  const [routine, setRoutine] = useState("")
+  // "": notify only; "agent": the default engine; else a routine id.
+  const [starts, setStarts] = useState("")
   const [rate, setRate] = useState<string>("2/s")
   const [burst, setBurst] = useState("5")
   const [expires, setExpires] = useState<string>("")
@@ -115,7 +117,6 @@ function NewTokenDialog({ model }: { model: AppModel }) {
       () => setRoutines((now) => now ?? []),
     )
   }, [client])
-  const picked = routine || routines?.[0]?.id || ""
 
   const create = async () => {
     setBusy(true)
@@ -124,7 +125,7 @@ function NewTokenDialog({ model }: { model: AppModel }) {
       setCreated(
         await client.request<Created>("inbox.tokenAdd", {
           name: name.trim(),
-          to: `routine:${picked}`,
+          ...(starts === "agent" ? { agent: true } : starts ? { to: `routine:${starts}` } : {}),
           rate,
           burst: Number(burst),
           ...(expires ? { expires } : {}),
@@ -166,7 +167,7 @@ function NewTokenDialog({ model }: { model: AppModel }) {
         className={DIALOG_BODY}
         onSubmit={(e) => {
           e.preventDefault()
-          if (name.trim() && picked) void create()
+          if (name.trim()) void create()
         }}
       >
         <label className={FIELD}>
@@ -183,16 +184,16 @@ function NewTokenDialog({ model }: { model: AppModel }) {
         </label>
         <div className={FIELD}>
           <span className={FIELD_LABEL}>{c("inboxPickRoutine")}</span>
-          {routines && routines.length === 0 ? (
-            <p className={`${SETTINGS_NOTE} m-0`}>{c("inboxNoRoutines")}</p>
-          ) : (
-            <Select
-              label={c("inboxPickRoutine")}
-              value={picked}
-              picks={(routines ?? []).map((a) => ({ value: a.id, label: a.name }))}
-              onPick={setRoutine}
-            />
-          )}
+          <Select
+            label={c("inboxPickRoutine")}
+            value={starts}
+            picks={[
+              { value: "", label: c("inboxDeliverOnly") },
+              { value: "agent", label: c("inboxStartsAgent") },
+              ...(routines ?? []).map((a) => ({ value: a.id, label: c("inboxStartsRoutine", { name: a.name }) })),
+            ]}
+            onPick={setStarts}
+          />
         </div>
         <div className="flex flex-wrap gap-4">
           <div className={FIELD}>
@@ -229,7 +230,7 @@ function NewTokenDialog({ model }: { model: AppModel }) {
         {error && <p className="m-0 text-error">{error}</p>}
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
-          <Button type="submit" variant="filled" disabled={busy || !name.trim() || !picked}>
+          <Button type="submit" variant="filled" disabled={busy || !name.trim()}>
             {c("inboxCreate")}
           </Button>
         </div>
@@ -252,7 +253,11 @@ function TokenCard({ row, onRevoke }: { row: TokenRow; onRevoke: () => Promise<v
         <span className={CARD_HEAD_TITLE}>
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className={`${SETTINGS_NAME} font-mono`}>{row.name}</span>
-            <span className={SETTINGS_NOTE}>{row.routineName ?? c("inboxMissingRoutine")}</span>
+            <span className={SETTINGS_NOTE}>
+              {row.routineId
+                ? (row.routineName ?? c("inboxMissingRoutine"))
+                : c(row.agent ? "inboxStartsAgent" : "inboxKeeps")}
+            </span>
           </span>
         </span>
         <Button variant="action" disabled={busy} onClick={() => setConfirming(true)}>

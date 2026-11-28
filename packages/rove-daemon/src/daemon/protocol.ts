@@ -215,6 +215,8 @@ export type DaemonRequestName =
   | "inbox.rotate"
   | "inbox.agent"
   | "inbox.deliver"
+  | "inbox.message"
+  | "inbox.toAgent"
   // Armed deliveries (docs/design/long-run-controls.md): `arm` persists an
   // awaiting delivery BEFORE the CLI pastes; `settle` pins its tab or drops it
   // when the paste failed; `report` is the agent's structured result (a late
