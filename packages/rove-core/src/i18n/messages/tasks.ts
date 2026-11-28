@@ -63,6 +63,8 @@ export const en = {
     title: "Move to project",
     /** Shown when there is no other project to move to. */
     empty: "No other project yet — add one first, or run `rove api update --project PATH`",
+    /** The picker's first entry: back to the sidebar's Ungrouped group. */
+    ungrouped: "Ungrouped",
     footer: "↑↓ choose · enter move · esc cancel",
   },
   /** "Sync with base" outcomes. The conflict and dirty cases are attention,
@@ -291,6 +293,7 @@ export const zh: typeof en = {
   moveToProject: {
     title: "移到其他项目",
     empty: "还没有其他项目——先添加一个，或运行 `rove api update --project PATH`",
+    ungrouped: "未分组",
     footer: "↑↓ 选择 · enter 移动 · esc 取消",
   },
   sync: {
