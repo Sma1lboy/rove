@@ -346,25 +346,23 @@ export function TermComposerBar(props: {
         {props.dropHint && <DropHint label={props.dropHint} />}
         {props.attach}
         {props.voice ?? (
-          <>
-            <div className={FIELD_BOX}>
-              <textarea
-                ref={grow}
-                className={FIELD}
-                rows={1}
-                value={props.value}
-                placeholder={props.placeholder}
-                disabled={props.busy}
-                enterKeyHint="send"
-                onChange={props.onChange}
-                onSelect={props.onSelect}
-                onKeyDown={props.onKeyDown}
-                onPaste={props.onPaste}
-                onBlur={props.onBlur}
-              />
-              {props.dictate}
-            </div>
-          </>
+          <div className={FIELD_BOX}>
+            <textarea
+              ref={grow}
+              className={FIELD}
+              rows={1}
+              value={props.value}
+              placeholder={props.placeholder}
+              disabled={props.busy}
+              enterKeyHint="send"
+              onChange={props.onChange}
+              onSelect={props.onSelect}
+              onKeyDown={props.onKeyDown}
+              onPaste={props.onPaste}
+              onBlur={props.onBlur}
+            />
+            {props.dictate}
+          </div>
         )}
       </div>
     </form>
