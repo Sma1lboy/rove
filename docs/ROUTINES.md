@@ -606,6 +606,27 @@ history records `trigger: "webhook"` and that same line as `event`.
 
 `--webhook false` forgets the secret (refused if no schedule or other event trigger remains). Turning it back on makes a new one.
 
+## Start a session later (one shot)
+
+Not every delayed start needs a schedule. In the web's **New session**, open
+`⋯` → **Start later…**, type a time and press **Start later**. Rove starts that
+one session once, at that time, with your first message. Nothing is created
+until then: no task, worktree or engine.
+
+A first message is required. The time field takes:
+
+| You type | It means |
+|---|---|
+| `22:30`, `9pm`, `9:30 am` | The next time the clock reads that (tomorrow when today's has passed) |
+| `today 22:30`, `tomorrow 9:00` (`今天` / `明天`) | That day only; a `today` time that has passed is refused |
+| `+30m`, `+2h`, `+1h30m` | That long from now |
+
+Until it starts, it waits on the Routines page under **LATER**, where
+`[ cancel ]` drops it. A start that fails stays there with its reason.
+
+**Start later…** is hidden when the session would run on another machine, has
+no project, compares several engines, or is a shell.
+
 ## Restarts, and runs you missed
 
 The next run is stored as an **absolute timestamp on disk**, never an in-memory
