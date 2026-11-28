@@ -53,6 +53,7 @@ struct WebShellView: UIViewRepresentable {
         web.scrollView.backgroundColor = Theme.paperUI
         web.scrollView.bounces = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.hideFormAccessoryBar()
         #if DEBUG
         web.isInspectable = true
         #endif
@@ -164,5 +165,23 @@ struct WebShellView: UIViewRepresentable {
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
             true
         }
+    }
+}
+
+private extension WKWebView {
+    /// WebKit's ^ ∨ ✓ form bar sits between the page's key row and the keyboard; a content-view subclass returns nil.
+    func hideFormAccessoryBar() {
+        guard let content = scrollView.subviews.first(where: { "\(type(of: $0))".hasPrefix("WKContent") }),
+              let base = object_getClass(content) else { return }
+        let name = NSStringFromClass(base) + "_RoveNoBar"
+        var bare: AnyClass? = NSClassFromString(name)
+        if bare == nil, let made = objc_allocateClassPair(base, name, 0) {
+            let none: @convention(block) (AnyObject) -> UIView? = { _ in nil }
+            class_addMethod(made, #selector(getter: UIResponder.inputAccessoryView),
+                            imp_implementationWithBlock(none), "@@:")
+            objc_registerClassPair(made)
+            bare = made
+        }
+        if let bare { object_setClass(content, bare) }
     }
 }
