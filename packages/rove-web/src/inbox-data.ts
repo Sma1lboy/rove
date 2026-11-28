@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react"
 import type { AttentionRow, GateRow, TaskRow } from "rove-bridge/protocol"
+import { t } from "./i18n/index.ts"
 import { dismissEpisode, openRoutineEpisode } from "./inbox-open.ts"
 import type { PeekMode } from "./inbox-peek.tsx"
 import { isRoutineState, sortAttention } from "./inbox.ts"
 import type { AppModel, Visit } from "./model.ts"
 import { repoLabel } from "./rail-labels.ts"
 import { useStore } from "./store.ts"
-import { closeDialog } from "./ui.ts"
+import { type MenuItem, closeDialog } from "./ui.ts"
 
 export interface Card {
   readonly key: string
@@ -16,6 +17,9 @@ export interface Card {
   readonly taskId: string | null
   readonly tabId: string | null
   readonly identity: string
+  /** The identity's two halves, for a row that stacks them. */
+  readonly project: string
+  readonly label: string
   readonly subtitle: string
   readonly at: number
   readonly attention?: AttentionRow
@@ -31,10 +35,10 @@ export interface Peek {
 
 const RECENT_MAX = 6
 
-function identityOf(task: TaskRow | undefined, fallback: string): string {
-  if (!task) return fallback
+function identityOf(task: TaskRow | undefined, fallback: string): Pick<Card, "identity" | "project" | "label"> {
+  if (!task) return { identity: fallback, project: "", label: fallback }
   const project = repoLabel(task.repo)
-  return `${project} › ${task.label}`
+  return { identity: `${project} › ${task.label}`, project, label: task.label }
 }
 
 export function useInbox(model: AppModel) {
@@ -58,7 +62,7 @@ export function useInbox(model: AppModel) {
         section: "attention",
         taskId: row.taskId,
         tabId: row.tabId,
-        identity: identityOf(task, row.label ?? row.taskId ?? ""),
+        ...identityOf(task, row.label ?? row.taskId ?? ""),
         subtitle: tabTitle(row.taskId, row.tabId) || task?.branch || "",
         at: row.at,
         attention: row,
@@ -74,7 +78,7 @@ export function useInbox(model: AppModel) {
       section: "recent",
       taskId: v.taskId,
       tabId: v.tabId,
-      identity: identityOf(tasks.get(v.taskId), v.taskId),
+      ...identityOf(tasks.get(v.taskId), v.taskId),
       subtitle: tabTitle(v.taskId, v.tabId) || tasks.get(v.taskId)?.branch || "",
       at: v.at,
     }))
@@ -105,5 +109,14 @@ export function useInbox(model: AppModel) {
     const mode: PeekMode = gate ? "gate" : row?.state === "dead" ? "readonly" : atMenu ? "menu" : "reply"
     return { id: `${card.taskId}:${card.tabId}:${row?.gateId ?? ""}`, tabId, mode, gate }
   }
-  return { attention, recent, cards, now, open, ack, ackAll, peekOf }
+  /** A row's menu (right-click, long press): what its buttons do, where there is no pointer to show them. */
+  const menuOf = (card: Card, reply: (peek: Peek) => void): MenuItem[] => {
+    const peek = peekOf(card)
+    return [
+      ...(peek ? [{ label: t("inbox.phone.reply"), run: () => reply(peek) }] : []),
+      { label: t("inbox.phone.open"), run: () => open(card) },
+      ...(card.attention ? [{ label: t("inbox.phone.ack"), run: () => ack(card) }] : []),
+    ]
+  }
+  return { attention, recent, cards, now, open, ack, ackAll, peekOf, menuOf }
 }

@@ -60,27 +60,26 @@ export const toastClass = (error: boolean): string =>
 
 /** Inbox: one card's line, badge, age and subtitle. */
 export const INBOX_HINTS = "text-subtle"
-/** Key legend on the left, `[ ack all ]` on the reply column's right edge. */
-export const INBOX_HINTS_ROW = "flex items-baseline justify-between gap-3"
+/** Key legend on the left, Ack all on the rows' right edge. */
+export const INBOX_HINTS_ROW = "flex items-baseline justify-between gap-3 pr-2"
 export const INBOX_KICKER = "mt-1"
 export const INBOX_CARDS = "m-0 flex list-none flex-col gap-0.5 p-0"
-export const INBOX_LINE = "flex min-w-0 flex-1 items-baseline gap-2.5"
+export const INBOX_LINE = "flex min-w-0 items-baseline gap-2.5"
 export const INBOX_BADGE = "flex-none font-mono text-meta font-normal normal-nums"
-/** Fixed to `99d`'s width so a shorter age never shifts the badge beside it. */
-export const INBOX_AGE = `${INBOX_BADGE} min-w-[3ch] text-right text-subtle`
-/** A card's second fact (tab title or branch), on the title's line: it gives way before the title does. */
-export const INBOX_SUB = "min-w-0 flex-1 truncate font-mono text-meta font-normal normal-nums text-subtle"
-/** A card's title: its own width, up to most of the line. */
-export const INBOX_TITLE = "row-title max-w-[70%] flex-none truncate"
-/** A card's row: the card, then its actions on the card's line, the baseline its state and age sit on. */
-export const INBOX_CARD = "flex items-baseline gap-1 rounded-sm"
-/** The cursor row's wash runs under its actions too, so they read as part of the row. */
-export const INBOX_CARD_ON = "bg-menu"
+/** As wide as a row's two action buttons, which take its place under the pointer. */
+export const INBOX_AGE = `${INBOX_BADGE} min-w-13.5 text-right text-subtle`
+/** A row with actions gives them the age's place while it is under the pointer or holds focus. */
+export const INBOX_AGE_YIELDS = "group-hover/card:invisible group-focus-within/card:invisible"
+/** A card's two lines: the session over where it lives. */
+export const INBOX_TEXT = "flex min-w-0 flex-1 flex-col gap-0.5"
+/** Both lines carry their own height, so a row of CJK text is as tall as a row of Latin. */
+export const INBOX_LABEL = "row-title truncate leading-4.5"
+export const INBOX_SUB = "truncate font-mono text-meta leading-4 font-normal normal-nums text-subtle"
+/** A card: its row, with the actions laid over the row's right end. The cursor row's wash is the row's own. */
+export const INBOX_CARD = "group/card relative flex"
 export const INBOX_CARD_MAIN = "min-w-0 flex-1"
-/** Wide enough for `[ reply ] [ ack ]` in either locale, and drawn empty on rows without them, so every row's age ends on one edge. */
-export const INBOX_ACTIONS =
-  "flex flex-none min-w-[calc(17ch+1rem)] justify-end gap-2 whitespace-nowrap pr-2 font-mono text-meta [&>button]:py-1"
-/** Actions follow the cursor row; a screen with no pointer to move it shows them all. */
-export const INBOX_ACTIONS_REST = "invisible touch:visible"
+export const INBOX_ACTIONS = "absolute inset-y-0 right-2 flex items-center gap-0.5"
+/** Hidden, not transparent: a tap where they would be still opens the row. */
+export const INBOX_ACTIONS_REST = "invisible group-hover/card:visible group-focus-within/card:visible"
 /** The rail's unread count; `:hover` ungated, as the sheet had. */
 export const INBOX_CHIP = "font-mono hover:text-accent"

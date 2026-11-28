@@ -44,6 +44,15 @@ function useTail(model: AppModel, taskId: string, tabId: string | null): { lines
   return { lines, refresh: () => setTick((n) => n + 1) }
 }
 
+/** A 16px stroke icon for the Inbox's icon buttons. */
+export function Icon({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  )
+}
+
 export function InboxPeek(props: {
   model: AppModel
   taskId: string
@@ -148,8 +157,14 @@ export function InboxPeek(props: {
             enterKeyHint="send"
             onChange={(e) => setText(e.target.value)}
           />
-          <Button type="submit" disabled={busy || text.trim() === ""}>
-            {t("inbox.send")}
+          <Button
+            variant="icon"
+            type="submit"
+            disabled={busy || text.trim() === ""}
+            aria-label={t("inbox.send")}
+            title={t("inbox.send")}
+          >
+            <Icon d="M8 13V3.5M4 7.5l4-4 4 4" />
           </Button>
         </form>
       )}
