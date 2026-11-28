@@ -229,6 +229,11 @@ export function defaultWebTokenPath(homeDir = readRoveHomeDirEnv() ?? homedir())
   return runtimeDataPath(homeDir, "web-token")
 }
 
+/** The task index (`tasks.json`); the PTY host reads it to refuse a spawn under an archived task. */
+export function defaultTasksIndexPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
+  return runtimeDataPath(homeDir, "tasks.json")
+}
+
 /** Frozen session snapshots (`pty-freeze-store.ts`), one JSON per session
  *  key: metadata + scrollback handed to the next host after a restart. */
 export function defaultPtyFreezeDir(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
@@ -240,4 +245,20 @@ export function defaultPtyFreezeDir(homeDir = readRoveHomeDirEnv() ?? homedir())
  *  senders with different `TMPDIR`s contend for the same file. */
 export function defaultDeliveryLockDir(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
   return runtimeDataPath(homeDir, "delivery-locks")
+}
+
+/**
+ * Local IPC socket served by `rove-desktop` for native WebContentsView automation
+ * (`rove api web`). Mirrors `defaultPtyHostSocketPath`'s path-fitting rules so
+ * deep sandbox homes never overflow AF_UNIX `sun_path`.
+ */
+export function defaultDesktopBrowserSocketPath(
+  homeDir?: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const override = readRoveEnv("DESKTOP_BROWSER_SOCKET_PATH")
+  if (override) return override
+  const base = homeDir ?? readRoveHomeDirEnv() ?? homedir()
+  if (platform === "win32") return windowsPipePath(base, "desktop-browser")
+  return fitSocketPath(join(base, ROVE_STATE_DIR_BASENAME, "desktop-browser.sock"), base, "desktop-browser")
 }

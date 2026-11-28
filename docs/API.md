@@ -307,6 +307,12 @@ Separate from the daemon's refusals above — these never cross the socket:
 | `GITHUB_APPLY_FORWARDED_ONLY` | `github-apply` called directly. Only another machine's `github-sync` may send it. |
 | `MACHINE_UPDATE_FAILED` | `machine-update`: that machine's `rove update` or its daemon restart failed; the message carries its last lines of output. `machine` names it. |
 | `MACHINE_UPDATE_FORWARDED` | `machine-update` sent by another machine's hub: a machine is only updated from the one that registered it. |
+| `DESKTOP_UNAVAILABLE` | `web` was called when `rove-desktop` is not running (no local browser IPC socket). |
+| `BROWSER_ERROR` | A `web` browser IPC or CDP command failed inside `rove-desktop`. |
+| `BROWSER_TIMEOUT` | A `web` browser IPC or navigation call exceeded its `--timeout`. |
+| `TERMINAL_NOT_FOUND` | `theme-import`: no readable color scheme was found for the requested (or any detected) local terminal emulator. |
+| `THEME_EXISTS` | `theme-import`: a user theme with that name already exists under `~/.rove/themes/` (pass `--force` to overwrite). |
+| `BAD_THEME` | `theme-import`: the target theme name is invalid or the converted theme failed validation. |
 
 `DELIVER_FAILED` and `CREATE_FAILED` are not error codes in that sense: they
 only ever appear inside a `PARTIAL_FANOUT` payload, on `failures[].error.code`,
@@ -1145,7 +1151,7 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
 ## drive
 
 - `send [--task-id ID] (--prompt TEXT | --prompt-file PATH) [--tab TAB]
-  [--replace [--command CMD]] [--plain] [--allow-empty] [--expect-report] [--if-runnable] [--queue] [--unarchive]`: paste a
+  [--replace [--command CMD]] [--plain] [--allow-empty] [--expect-report] [--if-runnable] [--queue]`: paste a
   follow-up into a task's running engine (one full turn). `--prompt-file`
   reads the text from a file (`-` = stdin) so the shell never sees it:
   backticks inside a double-quoted `--prompt` are command substitution, and
@@ -1307,19 +1313,14 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
   conversation to send to: `send --repo PATH` saves `PATH` as a project if it
   is not one, starts a new session in its own checkout (no worktree) and
   delivers there. The reply's `taskId` is the new session, with
-  `newSession: true`. `--repo` conflicts with `--task-id`, `--tab`,
-  `--replace` and `--unarchive` (`CONFLICTING_FLAGS`).
+  `newSession: true`. `--repo` conflicts with `--task-id`, `--tab` and
+  `--replace` (`CONFLICTING_FLAGS`).
 
-  **Sending to an archived task is allowed, and warns the sender.** Archiving
-  stops the task's engines while keeping its conversation; a later `send`
-  delivers as usual (restarting the engine if stopped), while the task stays
-  archived (hidden from the sidebar, the web rail, default `list`, and the
-  Inbox). The reply then carries `archived: true` and a one-line `warning`
-  telling the caller the task stays hidden and naming `--unarchive`. Pass
-  `--unarchive` to restore the task and its archived descendants (same
-  semantics as `unarchive`) before delivering; when the task was archived the
-  reply carries `unarchived: true` instead of `archived`/`warning`. A live
-  target is unchanged even when the `[ROVE PEER]` sender is itself archived.
+  **Sending to an archived task is refused.** Whatever picks the target
+  (`--task-id`, `--tab`, the active task, the dispatcher reply, `--queue`),
+  an archived one fails with `TASK_ARCHIVED` before anything is delivered,
+  queued or started; run `unarchive --task-id ID` first. An archived
+  `[ROVE PEER]` sender still reaches a live target.
 
   **Delivery result fields.** Before writing a byte, delivery waits for the
   engine to announce bracketed paste (DECSET 2004), which is the engine
@@ -1638,6 +1639,36 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
   public address (a private, loopback, link-local or unique-local address is
   refused, after resolving the name), follows no redirect, and gives up after
   3 seconds. `localhost` URLs are not probed.
+- `web <tab|nav|snap|batch|eval|fetch|handoff> [flags]` (canonical flag form:
+  `web --action <subcmd> ...`): drive `rove-desktop`'s native Electron
+  `WebContentsView` side-panel browser over its local owner-only IPC socket
+  (`~/.rove/desktop-browser.sock`, or `ROVE_DESKTOP_BROWSER_SOCKET_PATH`). Runs
+  offline from the daemon; returns `DESKTOP_UNAVAILABLE` when `rove-desktop` is
+  not running.
+  - `web tab list|new|close|focus|handoff [--id ID] [--url URL] [--owner human|agent]`:
+    manage live native browser tabs (persistent `persist:rove-browser` cookies
+    and session). Positional forms: `web tab list`, `web tab new <url>`,
+    `web tab close <id>`, `web tab focus <id>`, `web tab handoff <id>`.
+  - `web nav (<url> | back | forward | reload) [--id ID] [--wait-until load|domcontentloaded|none]`:
+    navigate a tab or step through real Chromium `navigationHistory` (blocks
+    non-`http(s)` schemes and Rove's own bridge origin).
+  - `web snap [--id ID] [--interactive] [--root @eN] [--max-nodes N]`: compact
+    CDP accessibility/interactive snapshot returning `text` and structured
+    `nodes` with `@e1..@eN` refs for follow-up `--root @eN` scoping or `batch`
+    actions.
+  - `web eval <expr> [--id ID] [--await false]`: evaluate JavaScript in the
+    live page and return its JSON-serializable value (`EVAL_ERROR` on throws).
+  - `web batch <json> | --steps-file PATH [--id ID]`: run a JSON array of steps
+    (`nav`, `click`, `fill`, `type`, `press`, `select`, `check`, `hover`,
+    `focus`, `scroll`, `wait`, `eval`, `snap`) targeting `@eN` refs or CSS
+    selectors in one round-trip.
+  - `web fetch <url> [--id ID] [--method GET] [--headers JSON] [--body TEXT]`:
+    HTTP request sharing the tab's live logged-in cookies (page `window.fetch`
+    for same-origin/relative URLs, persistent session fetch for cross-origin).
+  - `web handoff [<id>] [--owner human|agent] [--reason TEXT]` (alias of
+    `web tab handoff`): hand a live logged-in tab between human and agent
+    without reloading or dropping session state; handing to `human` opens and
+    focuses the tab in the side panel.
 - `notify --title TEXT [--body TEXT] [--kind KIND] [--task-id ID]
   [--source TAG]`: show a toast in every attached Rove UI. `--body` adds a
   second, muted line under the title — context, not a second message.
@@ -1764,7 +1795,15 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
     `TASK_NOT_MOVABLE` (a routine session or a
     multi-repo task), `CHILD_NOT_MOVABLE` (move the parent instead),
     `REMOTE_MOVE_UNSUPPORTED`. The TUI and web row menus offer the same move
-    as "Move to project…".
+    as "Move session to…".
+  - `--no-project`: the reverse, for a directory session: move it (and its
+    children) back into Ungrouped. As with `--project`, only the grouping
+    changes, and it stays in Ungrouped until another explicit move, whatever
+    its cwd. `.project.repo` is `null`. Refusals: `SAME_PROJECT` (already
+    Ungrouped), `TASK_NOT_MOVABLE` (a worktree session, which belongs to its
+    repo, or a routine or multi-repo session), `CHILD_NOT_MOVABLE`,
+    `REMOTE_MOVE_UNSUPPORTED`; with `--project` it is `CONFLICTING_FLAGS`.
+    "Move session to…" lists Ungrouped first for such a session.
   - `--group GROUPID` (with `--parent` only): move every task of one fan-out
     round (the `groupId` that `add --count` returns). A member's refusal is
     recorded in `.results[]` (`status: "failed"`, `code`) instead of stopping
@@ -1859,6 +1898,14 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
   The web shows `done/total` on the task row and warns (never blocks) in the land confirm while
   todos are unchecked.
 
+- `theme-import [--list] [--terminal ghostty|kitty|alacritty|wezterm] [--name NAME] [--force] [--no-switch]`:
+  offline verb that probes local Ghostty, Kitty, Alacritty, and WezTerm configs and imports one into
+  `~/.rove/themes/<name>.json` (background, foreground, cursor, ANSI 16 colors, optional `fontFamily`).
+  With `--list`, returns `{ terminals }` without writing. Otherwise installs and switches `activeTheme`
+  in `state.json` (unless `--no-switch` is passed), returning
+  `{ terminal, label, name, path, configPath, switched, sourceTheme?, fontFamily? }`.
+  Refusals: `TERMINAL_NOT_FOUND`, `THEME_EXISTS`, `BAD_THEME`. See [Themes](./themes.md).
+
 ## issues
 
 The daemon-owned issue store (backlog; see
@@ -1917,24 +1964,28 @@ An enabled routine keeps the daemon alive so schedules fire with no TUI
 attached. Walkthrough: [Routines](ROUTINES.md). Mechanics:
 [design/automations.md](./design/automations.md).
 
-- `routine-list`: every routine with its next run time.
-- `routine-create (--repo PATH | --no-repo) --name N (--prompt TEXT | --prompt-file PATH | --script CMD [--script-timeout SEC]) --schedule CRON
+- `routine-list [--mode schedule|event|hybrid]`: every routine (or only those matching `--mode`) with its triggers and next run time.
+- `routine-create (--repo PATH | --no-repo) --name N (--prompt TEXT | --prompt-file PATH | --script CMD [--script-timeout SEC]) [--schedule CRON] [--event KIND[,KIND…]] [--event-branch GLOB] [--event-name NAME] [--event-action ACTION]
   [--vendor V] [--model M] [--effort LEVEL] [--base-branch B] [--precheck CMD] [--precheck-timeout SEC]
   [--grace MIN] [--persistent-session [--new-conversation]] [--disabled] [--target-task ID --target-tab TAB]
-  [--notify] [--webhook]`: schedule a prompt (or, with `--script`, a shell command
+  [--notify] [--webhook]`: create a scheduled and/or event-driven routine (pass at least one of `--schedule`, `--event`, or `--webhook`). With `--script`, runs a shell command
   with no engine: [Script routines](./ROUTINES.md#script-routines-no-engine-at-all); `--notify` hands each run's
-  response to the bound chat agent). Script routines cannot set `--vendor`, `--model`, `--effort`,
+  response to the bound chat agent. Script routines cannot set `--vendor`, `--model`, `--effort`,
   `--base-branch`, `--persistent-session`, `--target-task`, or `--target-tab`. Pass exactly one
   of `--repo` and `--no-repo` (neither is `MISSING_FLAG`, both is `CONFLICTING_FLAGS`). `--no-repo` makes a
   routine with no project: every run works in `<home>/.rove/routines/<id>/` as a directory session, and it takes
   no `--base-branch`. `--schedule` is five-field
-  cron in the daemon host's local time (`"0 9 * * MON-FRI"`). `--model` / `--effort`
+  cron in the daemon host's local time (`"0 9 * * MON-FRI"`), optional when `--event` or `--webhook` is set.
+  `--event` binds one or more event trigger kinds (`ci_failed`, `pr_review_requested`, `issue_opened`, `webhook`, `local`),
+  optionally narrowed with `--event-branch`, `--event-name`, and `--event-action` (which require `--event`).
+  `--event webhook` and `--event issue_opened` auto-generate `.webhook.secret` for `/hooks/routines/<id>`. `--model` / `--effort`
   pin every run's engine, validated at save time with the same `BAD_MODEL` /
   `BAD_EFFORT` as `add` against `--vendor`, else the repo's default engine, else
   the built-in default; a pinned routine stores that vendor, so runs launch the
   engine the pins were checked against. Without pins or `--vendor`, runs launch
   the built-in default. The daemon refuses model/effort without a vendor.
-- `routine-update --id ID [...]`: change any field (including `--script`, `--script-timeout`, `--notify`).
+- `routine-update --id ID [...]`: change any field (including `--schedule`, `--event`, `--event-*`, `--script`, `--script-timeout`, `--notify`, `--webhook`).
+  Pass `--schedule ''` to clear the cron schedule (if an event trigger or webhook remains), or `--event ''` to clear event triggers (if a schedule or webhook remains).
   To turn a script routine back into a prompt routine, pass `--script ''` and `--prompt TEXT` in the same update.
   Changing `--script-timeout` requires repeating `--script CMD`, even for an existing script routine.
   `--enabled true|false` pauses / resumes. A new `--schedule`
@@ -1944,6 +1995,8 @@ attached. Walkthrough: [Routines](ROUTINES.md). Mechanics:
   Changing or clearing vendor/model/effort while a routine retains a standing task
   lets go of that task (returned as `releasedSessionTaskId`, never deleted); the next
   run builds a new one on the new pins. Unchanged pins keep it.
+- `routine-emit --event NAME [--kind ci_failed|pr_review_requested|issue_opened|webhook|local] [--repo PATH] [--id ID] [--action A] [--branch B] [--url URL] [--detail TEXT]`:
+  emit a local or custom event into the daemon to fire matching enabled event-driven routines (runs each routine's precheck with `ROVE_EVENT_*` env vars). Returns `{ matched, fired }`.
 - `routine-run-now --id ID`: run immediately, skipping the precheck. Does
   not shift the schedule.
 - `routine-respond --run RUN_ID (--text T | --prompt-file PATH|-)`: store the
@@ -2173,13 +2226,11 @@ nothing to do), `skipped_missed`, `skipped_unavailable`, and
   Archiving also ends the task's sessions: every engine and shell process
   of the task is stopped. The worktree, branch, transcript and each tab's
   conversation stay, so after `unarchive` a tab reopens the conversation it
-  had. Opening an archived task starts nothing: `tab-revive` is refused with
-  `TASK_ARCHIVED`, and the TUI and the web client show it read-only (the web
+  had. Nothing starts a session for an archived task: `send`, `tab-new`,
+  `tab-split` and `tab-revive` are refused with `TASK_ARCHIVED` (hint:
+  `unarchive it first: rove api unarchive --task-id <id>`), the PTY host refuses to spawn under it, and the TUI and the web client show it read-only (the web
   shows its conversation) with an Unarchive button instead of a terminal. Every verb that takes `--task-id` (`get-task`, `context`, `collect`,
-  `digest`, `delete`) keeps working on the task by id. A `send` delivers and
-  starts the engine again while leaving the task archived, returning
-  `archived: true` and a one-line `warning`; pass `send --unarchive` to bring
-  the task (and its archived descendants) back before delivering. `list --archived` lists only archived tasks.
+  `digest`, `delete`) keeps working on the task by id. `list --archived` lists only archived tasks.
   The Inbox leaves out an archived task's rows, an open decision gate
   included; they are kept and show again after `unarchive`.
   Both verbs act on the task and every descendant (child tasks,

@@ -2,7 +2,7 @@
  * `moveTaskToProject`: regroup a top-level task, with its children, under another project. Only the
  * rows change: the PTYs, cwd, worktree and branch stay where they are, so a running engine keeps its
  * conversation. A managed worktree keeps its origin in `gitRepo`, because deleting or landing it
- * is git work in the repo that cut it.
+ * is git work in the repo that cut it. `repo: null` moves a directory session back into Ungrouped.
  */
 
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
@@ -20,7 +20,7 @@ export interface MoveProjectDeps {
 }
 
 /** Refusals are decided before the project is saved, so a rejected move leaves nothing behind. */
-function refuse(task: Task, targetRepo: string, tasks: readonly Task[]): void {
+function refuse(task: Task, targetRepo: string | null, tasks: readonly Task[]): void {
   if (task.routine) {
     throw new MoveRefusedError(
       "TASK_NOT_MOVABLE",
@@ -33,7 +33,7 @@ function refuse(task: Task, targetRepo: string, tasks: readonly Task[]): void {
       `${task.id} spans several repos; it has no single project to move to`,
     )
   }
-  if (isRemoteRepoKey(task.repo) || isRemoteRepoKey(targetRepo)) {
+  if (isRemoteRepoKey(task.repo) || (targetRepo !== null && isRemoteRepoKey(targetRepo))) {
     throw new MoveRefusedError(
       "REMOTE_MOVE_UNSUPPORTED",
       `task ${task.id} or the target lives on a remote project — move it from that machine's rove`,
@@ -45,23 +45,49 @@ function refuse(task: Task, targetRepo: string, tasks: readonly Task[]): void {
       `${task.id} is a child of ${task.parentTaskId} — move the parent (or \`update --parent none\` first); its children follow it`,
     )
   }
-  if (!isUngrouped(task) && normalizeMainRepo(task.repo).key === normalizeMainRepo(targetRepo).key) {
+  if (targetRepo === null && isUngrouped(task)) {
+    throw new MoveRefusedError("SAME_PROJECT", `task ${task.id} is already Ungrouped`)
+  }
+  if (
+    targetRepo !== null &&
+    !isUngrouped(task) &&
+    normalizeMainRepo(task.repo).key === normalizeMainRepo(targetRepo).key
+  ) {
     throw new MoveRefusedError("SAME_PROJECT", `task ${task.id} already belongs to ${task.repo}`)
   }
   for (const id of subtreeIds(tasks, String(task.id))) {
-    if (tasks.find((t) => String(t.id) === id)?.deletion) throw new TaskDeletingError(id)
+    const row = tasks.find((t) => String(t.id) === id)
+    if (row?.deletion) throw new TaskDeletingError(id)
+    // Ungrouped holds directory sessions only: a worktree belongs to the repo that cut it.
+    if (targetRepo === null && row?.kind !== "dir") {
+      throw new MoveRefusedError(
+        "TASK_NOT_MOVABLE",
+        `${id} is a worktree session; only directory sessions go to Ungrouped`,
+      )
+    }
   }
 }
+
+export type MoveProjectResult = { readonly repo: string | null; readonly moved: readonly string[] }
 
 export async function moveTaskToProjectRow(
   deps: MoveProjectDeps,
   id: TaskId | string,
-  repo: string,
-): Promise<{ readonly repo: string; readonly moved: readonly string[] }> {
+  repo: string | null,
+): Promise<MoveProjectResult> {
   const task = deps.store.get(id)
   if (!task) throw new TaskNotFoundError(String(id))
   const tasks = deps.store.list()
   refuse(task, repo, tasks)
+
+  if (repo === null) {
+    const moved = subtreeIds(tasks, String(task.id))
+    // The row's repo becomes its own directory, as a session opened with no folder has it.
+    for (const row of tasks.filter((t) => moved.includes(String(t.id)))) {
+      await deps.store.update(row.id, { repo: row.worktreePath, gitRepo: undefined, noProject: true })
+    }
+    return { repo: null, moved }
+  }
 
   const target = await deps.ensureProject(repo)
   const moved = subtreeIds(tasks, String(task.id))

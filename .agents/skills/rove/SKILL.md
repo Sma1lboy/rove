@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 137 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 143 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -261,7 +261,7 @@ turn either. These five carry almost all traffic:
 
 ```text
 add      --repo(REQ) --prompt --title --command --count --agents --activate --no-worktree --handoff-from --no-dispatcher
-send     --prompt|--prompt-file(REQ) --task-id --tab --plain --expect-report --if-runnable --unarchive
+send     --prompt|--prompt-file(REQ) --task-id --tab --plain --expect-report --if-runnable
 get-task --task-id(REQ)          list  (no flags)
 collect  --group <groupId> | --task-ids <csv> | --repo
 ```
@@ -466,6 +466,25 @@ rove api panel-show --view browser --url http://localhost:5173
   or switching task; every other page remembers the view for later. Open it
   when it helps what the human is doing, not for every file you touch.
 
+When the human is in `rove-desktop` (Electron), the side-panel Browser is a
+native `WebContentsView` with persistent cookies and no iframe blocking. Drive
+it directly over local IPC with `rove api web`:
+
+```bash
+rove api web tab list
+rove api web tab new https://github.com
+rove api web nav https://example.com
+rove api web snap --interactive --root @e2
+rove api web batch '[{"action":"fill","ref":"@e2","value":"hello"},{"action":"click","ref":"@e3"}]'
+rove api web eval "document.title"
+rove api web fetch https://api.example.com/me
+rove api web tab handoff b-1 --owner human --reason "Complete 2FA login"
+```
+
+`tab handoff <id>` (or `web handoff <id>`) passes a live logged-in tab between
+human and agent with zero reload. Fails with `DESKTOP_UNAVAILABLE` when
+`rove-desktop` is not running (browser-only `rove --web` uses `panel-show`).
+
 ### A label on a task's row
 
 Asked to show something on a task's row in the task list ("label this task
@@ -587,10 +606,8 @@ To hide a finished row WITHOUT deleting anything, use `archive --task-id ID`: th
 children leave the sidebar and the default `list`, while the Worktree, branch and sessions
 stay. It is refused with `TASK_BUSY` while an engine in the subtree is running or waiting on
 you (`--force` hides it anyway and stops nothing). `unarchive` brings it back; `list
---archived` finds archived tasks. Sending to an archived task still delivers and restarts its
-engine while keeping it hidden — the `send` reply carries `archived: true` and a one-line
-`warning`; pass `send --unarchive` to restore the task (and its archived children) before
-delivering.
+--archived` finds archived tasks. `send`, `tab-new`, `tab-split` and `tab-revive` on an
+archived task are refused with `TASK_ARCHIVED` and start nothing; `unarchive` it first.
 
 **Deleting still needs the user to ask for it in that turn** — say what you
 would remove and wait. `--delete-branch` (or `--force` on a dirty Worktree)

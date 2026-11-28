@@ -11,6 +11,8 @@ struct WebShellView: UIViewRepresentable {
     var onSwitch: () -> Void
     /// The page's background, on load and whenever its theme changes; the shell paints its own edges with it.
     var onPage: (UIColor) -> Void = { _ in }
+    /// The page finished loading: the can't-reach screen's details say when that last happened.
+    var onLoaded: () -> Void = {}
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -39,6 +41,8 @@ struct WebShellView: UIViewRepresentable {
         config.setURLSchemeHandler(DemoSchemeHandler(), forURLScheme: DemoWeb.scheme)
         // rove-web's `haptic.ts`: a press in the page is felt like one on a native control.
         config.userContentController.add(context.coordinator, name: "haptic")
+        // The relay loader's "switch computer" on a failed connect (`relay-shell.ts`): this shell's computers sheet.
+        config.userContentController.add(context.coordinator, name: "shell")
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
@@ -49,6 +53,7 @@ struct WebShellView: UIViewRepresentable {
         web.scrollView.backgroundColor = Theme.paperUI
         web.scrollView.bounces = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.hideFormAccessoryBar()
         #if DEBUG
         web.isInspectable = true
         #endif
@@ -94,6 +99,8 @@ struct WebShellView: UIViewRepresentable {
                 message.webView?.underPageBackgroundColor = color
                 message.webView?.scrollView.backgroundColor = color
                 parent.onPage(color)
+            } else if message.name == "shell" {
+                if body == "computers" { parent.onSwitch() }
             } else {
                 Haptic.play(body)
             }
@@ -144,7 +151,10 @@ struct WebShellView: UIViewRepresentable {
             }
         }
 
-        func webView(_ web: WKWebView, didFinish nav: WKNavigation!) { failingSince = nil }
+        func webView(_ web: WKWebView, didFinish nav: WKNavigation!) {
+            failingSince = nil
+            parent.onLoaded()
+        }
 
         func webViewWebContentProcessDidTerminate(_ web: WKWebView) { load(web) }
 
@@ -155,5 +165,23 @@ struct WebShellView: UIViewRepresentable {
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
             true
         }
+    }
+}
+
+private extension WKWebView {
+    /// WebKit's ^ ∨ ✓ form bar sits between the page's key row and the keyboard; a content-view subclass returns nil.
+    func hideFormAccessoryBar() {
+        guard let content = scrollView.subviews.first(where: { "\(type(of: $0))".hasPrefix("WKContent") }),
+              let base = object_getClass(content) else { return }
+        let name = NSStringFromClass(base) + "_RoveNoBar"
+        var bare: AnyClass? = NSClassFromString(name)
+        if bare == nil, let made = objc_allocateClassPair(base, name, 0) {
+            let none: @convention(block) (AnyObject) -> UIView? = { _ in nil }
+            class_addMethod(made, #selector(getter: UIResponder.inputAccessoryView),
+                            imp_implementationWithBlock(none), "@@:")
+            objc_registerClassPair(made)
+            bare = made
+        }
+        if let bare { object_setClass(content, bare) }
     }
 }

@@ -32,7 +32,7 @@ import { landPreflight } from "./land-preflight.ts"
 import { landRouted } from "./land-routed.ts"
 import { type LandResult, type LandTaskOpts, assertOwnsBranch } from "./land.ts"
 import { createMigratedChildRow, setPtyAliasRow } from "./migrated-child.ts"
-import { moveTaskToProjectRow } from "./move-project.ts"
+import { type MoveProjectResult, moveTaskToProjectRow } from "./move-project.ts"
 import { ProjectCoordinator } from "./projects.ts"
 import { type SpawnChildInput, type SpawnChildResult, spawnChildTaskRow } from "./spawn-child.ts"
 import { TaskDeletionCoordinator, type TaskDeletionOpts } from "./task-deletion.ts"
@@ -220,7 +220,7 @@ export class Orchestrator {
   /** Migrate a scratch task into a repo (adoption) — see `core-create.ts`. */
 
   /** Regroup a top-level task (and its children) under another project; nothing on disk moves — see `move-project.ts`. */
-  moveTaskToProject = (id: TaskId | string, repo: string): Promise<{ repo: string; moved: readonly string[] }> =>
+  moveTaskToProject = (id: TaskId | string, repo: string | null): Promise<MoveProjectResult> =>
     moveTaskToProjectRow({ store: this.store, ensureProject: (target) => this.ensureProject(target) }, id, repo)
 
   /** Spawn a child task of `input.parentTaskId` — rules and body in `spawn-child.ts`. */

@@ -13,15 +13,13 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { useSnippetSuggest } from "./snippet-suggest.tsx"
 import { useStore } from "./store.ts"
-import { streamKey } from "./term-contract.ts"
 import { draftKey, getDraft, setDraft, subscribeDrafts } from "./term-drafts.ts"
-import { liveHandle } from "./term-pool.ts"
 import { toast } from "./ui.ts"
+import { GROW_MS } from "./ui/grow.ts"
 import {
   ClipGlyph,
   HoldFace,
   MicFace,
-  SendButton,
   TermComposerBar,
   composerAttach,
   composerHold,
@@ -57,6 +55,8 @@ export function TermComposer({ model, taskId, tabId }: { model: AppModel; taskId
     onChange: (next) => setDraft(key, next),
     area: field,
     listClassName: "m-0",
+    // The return key sends; there is no Send button.
+    onEnter: () => void send(),
   })
   // What dictation put in the draft, so the send can tell the sidecar which words the user fixed.
   const heard = useRef<Heard | null>(null)
@@ -92,7 +92,8 @@ export function TermComposer({ model, taskId, tabId }: { model: AppModel; taskId
       }
       setDraft(key, "")
       clear()
-      setTyping(false)
+      // The emptied field shrinks back to one line first, then gives way to the hold control.
+      window.setTimeout(() => setTyping(false), GROW_MS)
       if (heard.current) void learnFromSend(model.client, heard.current, draft)
       heard.current = null
       return true
@@ -134,9 +135,7 @@ export function TermComposer({ model, taskId, tabId }: { model: AppModel; taskId
     <TermComposerBar
       value={text}
       placeholder={t("layout.composerPlaceholder")}
-      sendLabel={t("layout.composerSend")}
       busy={busy}
-      ready={text.trim() !== "" || attachments.length > 0}
       attached={<AttachmentThumbs attachments={attachments} onRemove={remove} />}
       attach={
         <AttachPicker className={composerAttach()} title={t("layout.composerAttach")} disabled={busy} onFiles={onFiles}>
@@ -147,29 +146,25 @@ export function TermComposer({ model, taskId, tabId }: { model: AppModel; taskId
       dictate={<DictationButton {...talk} look={composerMic} face={(state) => <MicFace state={state} />} />}
       voice={
         voiceFirst ? (
-          <>
-            <DictationButton
-              {...talk}
-              onSend={sendDictated}
-              look={composerHold}
-              onTap={toKeys}
-              idle={t("voice.holdOrType")}
-              face={(state) => (
-                <HoldFace
-                  state={state}
-                  idle={t("voice.holdOrType")}
-                  working={t("voice.working")}
-                  slide={t("voice.slideToEdit")}
-                  release={t("voice.tipEdit")}
-                />
-              )}
-            />
-            <SendButton label={t("layout.composerSend")} disabled={busy || attachments.length === 0} />
-          </>
+          <DictationButton
+            {...talk}
+            onSend={sendDictated}
+            look={composerHold}
+            onTap={toKeys}
+            idle={t("voice.holdOrType")}
+            face={(state) => (
+              <HoldFace
+                state={state}
+                idle={t("voice.holdOrType")}
+                working={t("voice.working")}
+                slide={t("voice.slideToEdit")}
+                release={t("voice.tipEdit")}
+              />
+            )}
+          />
         ) : undefined
       }
       composerKey={key}
-      onFocus={() => liveHandle(model.client, streamKey(taskId, tabId))?.revealCursor()}
       fieldRef={field}
       suggest={snippets.list}
       {...snippets.field}

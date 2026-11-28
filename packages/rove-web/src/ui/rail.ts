@@ -17,9 +17,12 @@ const GUIDE = {
 } as const
 export const guideClass = (kind: keyof typeof GUIDE): string => `w-3 ${GUIDE[kind]}`
 
-/** The whole chip column of the row is the target, not just the glyph. */
+/** The whole chip column of the row is the target, not just the glyph; a clear button like the project header's chevron: no fill, only the glyph brightens. */
 export const FOLD_TOGGLE =
-  "-mx-1 inline-flex min-w-6 cursor-pointer items-center justify-center gap-1 self-stretch rounded-xs px-2 font-mono hover:bg-hover"
+  "-mx-1 inline-flex min-w-6 cursor-pointer items-center justify-center gap-1 self-stretch px-2 font-mono text-muted hover:text-ink"
+
+/** An open parent's chevron shows on the row's hover, focus or touch, as the project header's open one. */
+export const FOLD_OPEN = "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 touch:opacity-100"
 
 export const PR_CHIP = "inline-flex items-center gap-1"
 export const PR_CHIP_COUNT = "font-sans"
@@ -27,8 +30,8 @@ export const PR_CHIP_COUNT = "font-sans"
 export const PR_CHIP_HIT = "group -mx-2.5 -my-2 grid min-h-11 min-w-11 flex-none cursor-pointer place-items-center px-1"
 export const PR_CHIP_FACE =
   "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 font-mono text-[13px] leading-[1.3] group-hover:bg-hover group-active:bg-hover motion-safe:transition-transform motion-safe:duration-120 motion-safe:ease-out group-active:scale-97"
-/** A PR in the phone's sheet: what the desktop card says, unboxed. */
-export const PR_SHEET_ITEM = "flex flex-col gap-1 px-2 pt-1 pb-2 font-sans"
+/** The sheet's PR list stops at about ten rows and scrolls. */
+export const PR_SHEET_LIST = "max-h-[60dvh] overscroll-contain"
 export const prListClass = (closing: boolean): string =>
   `fixed z-35 flex max-h-[min(380px,60vh)] w-85 max-w-[calc(100vw-24px)] animate-pr-list-in flex-col overflow-y-auto overscroll-contain rounded-md border-hairline border-line bg-surface p-1.5 shadow-popover transition-[opacity,translate] duration-120 ease-in motion-reduce:animate-none motion-reduce:transition-none ${closing ? "-translate-x-1 opacity-0" : ""}`
 export const PR_LIST_ITEM =
@@ -60,8 +63,9 @@ export const RAIL_EMPTY = "m-0 px-2 py-3 font-mono text-meta text-subtle"
 /** The rail scrolls without a visible bar (the owner's call: the list reads cleaner without one). */
 export const railBody = (sorting: boolean): string =>
   `flex-1 overflow-y-auto px-1.5 pt-1 pb-3 narrow:px-2 narrow:pb-24 scrollbar-none ${sorting ? "[&>[data-row]]:[transition:transform_150ms_ease-out,scale_150ms_ease-out,opacity_150ms_ease-out] motion-reduce:[&>[data-row]]:transition-none [&>[data-row]]:[box-shadow:none]! [&>[data-row]:not([data-lifted])]:opacity-45" : ""}`
-/** Keyboard cursor: shown only while the rail has focus, as the TUI sidebar's. */
-export const RAIL_CURSOR = "group-focus-within/rail:[box-shadow:inset_0_0_0_1px_var(--focus)]"
+/** Keyboard cursor: shown only while the rail has keyboard focus, as the TUI sidebar's; a mouse click draws none. */
+export const RAIL_CURSOR =
+  "group-[:is(:focus-visible,:has(:focus-visible))]/rail:[box-shadow:inset_0_0_0_1px_var(--focus)]"
 
 /** A project section header, as Claude's sidebar: the chevron folds the group and + starts a task in it. Move mode washes it; a drag brightens and pops its name. */
 export const projectHead = (o: { moving: boolean; dragging: boolean; grab: boolean }): string =>
