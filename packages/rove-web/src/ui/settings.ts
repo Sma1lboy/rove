@@ -31,11 +31,9 @@ export const SETTINGS_NAV_GROUP = "flex flex-col gap-0.5"
 /** A group's name above its sections: small mono and faint, so it never reads as one more section. */
 export const SETTINGS_NAV_LABEL = "m-0 px-2 pb-1 font-mono text-meta font-normal text-subtle"
 export const SETTINGS_CARD = "flex flex-col gap-0.5"
-/** Sections in ink, the group names under them faint; the quiet group (About, Feedback, Dev) reads a step lighter. */
-export const settingsNavItemClass = (active: boolean, quiet: boolean): string =>
-  `flex items-center rounded-sm px-2 py-1.25 text-left font-sans text-body touch:min-h-10 ${
-    active ? "bg-menu text-ink" : `${quiet ? "text-muted" : "text-ink"} hover:bg-hover`
-  }`
+/** Sections in ink in every group: a lighter step for one group lands on its label's grey and the two read as one list. */
+export const settingsNavItemClass = (active: boolean): string =>
+  `flex items-center rounded-sm px-2 py-1.25 text-left font-sans text-body text-ink touch:min-h-10 ${active ? "bg-menu" : "hover:bg-hover"}`
 /** A phone's section row: its chevron, and its glyph (plain and muted, 20px, one column). */
 export const SETTINGS_NAV_CHEVRON = "ml-auto block text-subtle"
 export const SETTINGS_NAV_ICON =
