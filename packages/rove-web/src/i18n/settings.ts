@@ -1,3 +1,4 @@
+import { appearanceEn, appearanceZh } from "./settings-appearance.ts"
 import { connectorsEn, connectorsZh } from "./settings-connectors.ts"
 
 /** `settings`, `prefs`, `keys`, `pages` messages. English is the source of truth; `zh: typeof en` keeps the shapes locked together. */
@@ -40,26 +41,8 @@ export const en = {
       tabStrip: "Tab strip",
       scrollback: "Scrollback",
     },
-    appearance: {
-      groupColours: "Colours",
-      groupTasks: "Tasks and panes",
-      taskColorsNote: "Gives each task its own hue on the working border and in the list.",
-      colorblindNote: "Shows added and removed lines in blue and red instead of green and red.",
-      workingBorderNote: "The pane's border while the selected task is working.",
-      railGroup: "Task list",
-      railGroupProject: "By project",
-      railGroupState: "By state",
-      statusMark: "Task status",
-      statusMarkEngine: "Engine icon",
-      statusMarkBoth: "Icon and dots",
-      statusMarkDots: "Dots only",
-      previewWorking: "Working",
-      previewDone: "Finished, unread",
-      previewIdle: "Idle",
-      previewWaiting: "Waiting for you",
-      previewBroken: "Broken",
-      previewTitle: "Fix the login redirect",
-    },
+    appearance: appearanceEn,
+
     notifications: {
       toastNote: "A popup in the corner of this page.",
       volume: "Chime volume",
@@ -288,26 +271,8 @@ export const zh: typeof en = {
       tabStrip: "标签栏",
       scrollback: "回滚行数",
     },
-    appearance: {
-      groupColours: "颜色",
-      groupTasks: "任务与面板",
-      taskColorsNote: "让每个任务在工作边框和列表里有自己的色调。",
-      colorblindNote: "新增和删除的行用蓝色和红色，而不是绿色和红色。",
-      workingBorderNote: "所选任务工作时，面板边框的样子。",
-      railGroup: "任务列表",
-      railGroupProject: "按项目",
-      railGroupState: "按状态",
-      statusMark: "任务状态",
-      statusMarkEngine: "引擎图标",
-      statusMarkBoth: "图标加点阵",
-      statusMarkDots: "只有点阵",
-      previewWorking: "正在跑",
-      previewDone: "完成未读",
-      previewIdle: "空闲",
-      previewWaiting: "等你回答",
-      previewBroken: "出错",
-      previewTitle: "修复登录跳转",
-    },
+    appearance: appearanceZh,
+
     notifications: {
       toastNote: "本页角落里的弹出提示。",
       volume: "提示音音量",
