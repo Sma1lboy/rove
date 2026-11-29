@@ -30,7 +30,7 @@ export const connectorOps: OpTable = {
   // Settings → Connectors → Inbox (Relay Inbox, `rove inbox`).
   "inbox.status": inboxRpc("inbox.status", "`rove inbox token list`: the address, tokens and recent deliveries"),
   "inbox.tokenAdd": inboxRpc("inbox.tokenAdd", "`rove inbox token add`: a new token, shown once"),
-  "inbox.tokenRevoke": inboxRpc("inbox.tokenRevoke", "`rove inbox token revoke <name>`", true),
+  "inbox.tokenRevoke": inboxRpc("inbox.tokenRevoke", "`rove inbox token revoke <id>`", true),
   "inbox.rotate": inboxRpc("inbox.rotate", "`rove inbox rotate`: new id and key, every old address stops", true),
   "inbox.message": inboxRpc("inbox.message", "the text of an external message's row, by its task id"),
   "inbox.toAgent": inboxRpc("inbox.toAgent", "start an agent on an external message, in its own row"),

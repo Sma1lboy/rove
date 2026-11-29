@@ -1,8 +1,13 @@
-import { mkdtempSync } from "node:fs"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { INBOX_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers-inbox"
-import { encryptEnvelope, newInboxAddress } from "@sma1lboy/rove-daemon/daemon/relay-inbox"
+import {
+  RelayInboxStore,
+  defaultInboxPath,
+  encryptEnvelope,
+  newInboxAddress,
+} from "@sma1lboy/rove-daemon/daemon/relay-inbox"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { automation, fakeDeps, link, tempStore } from "./automation-runner-fixtures.ts"
 
@@ -29,6 +34,7 @@ async function inbox(
     { name: "grokbot", ...("to" in token ? {} : { to: `routine:${routine.id}` }), ...token },
     ctx,
   )) as {
+    id: string
     token: string
     recipient: string
     prompt: string
@@ -112,8 +118,33 @@ describe("relay inbox", () => {
       vi.useRealTimers()
     }
     const box = await inbox({ name: "revoked" })
-    await handler("inbox.tokenRevoke").handle({ name: "revoked" }, box.ctx)
+    await handler("inbox.tokenRevoke").handle({ id: "revoked" }, box.ctx)
     expect(await box.send()).toEqual({ status: 401, reason: "unknown_token" })
+  })
+
+  it("a name in any language is what the fence shows; the id is the ASCII handle revoke takes", async () => {
+    const box = await inbox({ name: "格罗克 机器人" })
+    expect(box.added.id).toMatch(/^token-[0-9a-f]{6}$/)
+    await box.send()
+    await vi.waitFor(() => expect(box.f.prompts).toHaveLength(1))
+    expect(box.f.prompts[0]).toContain("from inbox token `格罗克 机器人`")
+    expect((await inbox({ name: "Grok Bot!" })).added.id).toBe("grok-bot")
+    await expect(handler("inbox.tokenAdd").handle({ name: "Grok Bot", id: "grok-bot" }, box.ctx)).rejects.toThrow(
+      /id grok-bot exists/,
+    )
+    await expect(handler("inbox.tokenAdd").handle({ name: "a`b" }, box.ctx)).rejects.toThrow(/backticks/)
+    expect(await handler("inbox.tokenRevoke").handle({ id: box.added.id }, box.ctx)).toEqual({ revoked: true })
+  })
+
+  it("a token saved before ids existed keeps its name as its id", async () => {
+    await inbox({ name: "legacy" })
+    const path = defaultInboxPath()
+    const file = JSON.parse(readFileSync(path, "utf8"))
+    for (const t of file.tokens) delete t.id
+    writeFileSync(path, JSON.stringify(file))
+    const fresh = new RelayInboxStore(path)
+    expect((await fresh.read()).tokens.map((t) => t.id)).toEqual(["legacy"])
+    expect(await fresh.revokeToken("legacy")).toBe(true)
   })
 
   it("a notify is a row in the external workspace with its text and no engine, until the owner hands it over", async () => {
