@@ -2,7 +2,7 @@
 
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import type { MouseEvent } from "react"
-import { useRef } from "react"
+import { useContext, useRef } from "react"
 import type { TasksPayload } from "rove-bridge/protocol"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -39,6 +39,7 @@ import { paneEdits, taskSplitItems } from "./split-actions.tsx"
 import { useStatusMarkNotice } from "./status-mark-notice.ts"
 import { useStore } from "./store.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
+import { PhoneBarData } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { tc } from "./tui-copy.ts"
 import { type MenuItem, dialog, menu, page, tuckRare } from "./ui.ts"
@@ -135,6 +136,7 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
   const pack = useActiveThemePackage()
   const paneCard = !narrow && !folded ? tpPaneCardClass(pack?.manifest.layout?.frame) : ""
   const pages = usePageNav(model)
+  const phoneBars = useContext(PhoneBarData)
   // A package's rail header stands in for the wordmark line and the page links; its top bar for the bar above them.
   const ownHead = !narrow && !!pack?.manifest.slots?.["rail.header"]
   const ownTop = !narrow && !!pack?.manifest.slots?.["shell.topBar"]?.component
@@ -179,7 +181,19 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
     >
       {/* A phone keeps its own header: its page buttons live there. */}
       {narrow ? (
-        head
+        phoneBars ? (
+          <ThemeSlot
+            slot="phone.listHeader"
+            data={{
+              ...phoneBars,
+              query: filters.search.active ? filters.search.query : "",
+              onSearch: (query) => filters.setSearch((s) => ({ ...s, active: query !== "", query })),
+            }}
+            fallback={head}
+          />
+        ) : (
+          head
+        )
       ) : (
         <ThemeSlot
           slot="rail.header"

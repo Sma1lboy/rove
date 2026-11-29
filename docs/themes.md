@@ -170,6 +170,7 @@ instead of being ignored.
 | `panel.frame` | The whole right column: the package's own tabs and views | `title`, `branch`, `repo`, `engine`, `status`, `activeView` |
 | `panel.tabs` | Right side-panel header / tab strip | `kind`, `title`, `hint`, `tabCount`, `expanded` |
 | `panel.section` | Right side-panel view / inspector body | `kind`, `title`, `branch`, `repo`, `engine`, `status`, `diffStats`, `todos`, `pr`, `cost` |
+| `phone.*` | The phone layout's own six slots, see [On a phone](#on-a-phone) | |
 | `status.bar` | Footer bar below the terminal | `connection`, `taskTitle`, `branch`, `engine`, `status`, `diffStats`, `usageSummary` |
 
 Each entry under `slots.<id>` takes one of:
@@ -337,11 +338,48 @@ same way:
 
 A component file may import other files in the package (`./shared.tsx`).
 
-On a phone the session list keeps Rove's own rows, which carry the swipe
-actions, a panel has no header of its own, there is no top bar or
-`panel.frame` and the rail keeps its own header. A package's colours, its
-`session.body`, `session.footer` and `panel.section` still apply there, with
-`data.narrow` true.
+#### On a phone
+
+A phone shows one pane at a time: the session list, or the open session (or
+one of Rove's pages). `shell.topBar`, `rail.header`, `rail.row`,
+`rail.groupHeader`, `rail.footer` and `panel.frame` are not drawn there. A
+package draws the phone with these instead, and a slot it leaves out keeps
+Rove's own phone UI:
+
+| Slot id | Replaces | Data |
+|---|---|---|
+| `phone.topBar` | Nothing: a bar above both panes. Rove draws none | the bar data below |
+| `phone.listHeader` | The line above the list (wordmark, Routines, Extensions) | the bar data, plus `query` and `onSearch(text)` |
+| `phone.groupHeader` | A group header in the list | as `rail.groupHeader` |
+| `phone.row` | A session row in the list | as `rail.row` |
+| `phone.sessionHeader` | The bar over an open session or page (back, title, the view picker) | the bar data |
+| `phone.tabs` | The bar at the bottom (Settings, Inbox, New task). The package's sits under the page; Rove's floats over it | the bar data |
+
+The bar data is everything `shell.topBar` gets (`counts`, `onFilter`, `pages`,
+`unreadCount`, `mode`, `onSetMode`, `onNewSession`, `onOpenSettings`,
+`onOpenInbox`), plus what moves between the panes:
+
+- `pane`: `"list"`, `"session"` or `"page"`. `onShowList()` and
+  `onShowSession()` switch (the session is the selected one).
+- `views`, `view`, `onShowView(kind)`: what the open session can show
+  (`terminal`, then Rove's own views such as `chat`, `files`, `diff`), the one
+  on screen, and the way to show another.
+- `packageView` and `onPackageView(name | null)`: a tab of the package's own.
+  Rove keeps the name the package gives and hands it to every page-level and
+  session slot (`session.body` has it too); the package decides what to draw
+  for it. So a tab bar with "list / terminal / feed" calls `onShowList()`,
+  `onShowView("terminal")` and `onPackageView("feed")`, and `session.body`
+  draws the feed when `data.packageView === "feed"` and `defaultNode`
+  otherwise. Naming a view brings the session pane up; `onShowView` clears it.
+
+A package's `phone.row` keeps Rove's swipe actions, which wrap whatever it
+draws; give it `onContextMenu={data.onMenu}` for the long-press menu. A
+package that fills `phone.listHeader`, `phone.sessionHeader` or `phone.tabs`
+replaces the buttons Rove had there, so draw `pages`, `onOpenSettings`,
+`onOpenInbox` and `onNewSession` somewhere, and a way back to the list.
+
+`session.header`, `session.body`, `session.footer`, `panel.section` and
+`shell.frame` are drawn on a phone as on a desktop, with `data.narrow` true.
 
 ### When a package is broken
 

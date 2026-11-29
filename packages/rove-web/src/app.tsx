@@ -1,6 +1,6 @@
 /** Layout: Tasks rail | workspace (tab strip + terminal) | Files, over a one-line status footer, like the TUI. */
 
-import type { SlotShellData } from "@sma1lboy/rove-core/theme/package/index.ts"
+import type { PhoneBarSlotData, SlotShellData } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type CSSProperties, useEffect, useState } from "react"
 import { backSwiping } from "./back-swipe.ts"
 import { ConnectScreen } from "./connect-view.tsx"
@@ -9,7 +9,15 @@ import { DocumentTitle } from "./document-title.tsx"
 import { useEscapeInterrupt } from "./esc-interrupt.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { InboxDialog } from "./inbox-view.tsx"
-import { CELL_PX, MIN_WORKSPACE_WIDTH, enterWorkspace, narrowPane, surfaceFor, useNarrow } from "./layout.ts"
+import {
+  CELL_PX,
+  MIN_WORKSPACE_WIDTH,
+  backToTasks,
+  enterWorkspace,
+  narrowPane,
+  surfaceFor,
+  useNarrow,
+} from "./layout.ts"
 import { maybeAskLegacyAdopt } from "./legacy-adopt-prompt.tsx"
 import { LoginScreen } from "./login-view.tsx"
 import { passwordLoginOn } from "./login.ts"
@@ -17,7 +25,14 @@ import { type AppModel, selectedRow } from "./model.ts"
 import { startNewUngrouped } from "./new-session-view.tsx"
 import { Overlays } from "./overlays.tsx"
 import { usePageNav } from "./pages-host.tsx"
-import { PANEL_MIN_PX, clampPanelWidth, panelExpanded, panelWidth } from "./panel-layout.ts"
+import {
+  type NarrowView,
+  PANEL_MIN_PX,
+  clampPanelWidth,
+  narrowView,
+  panelExpanded,
+  panelWidth,
+} from "./panel-layout.ts"
 import { usePanelShown, useTaskPanel } from "./panel-state.ts"
 import { usePluginChords } from "./plugin-keys.ts"
 import { PrefixHud } from "./prefix-guide.tsx"
@@ -25,7 +40,7 @@ import { usePrefixLayer } from "./prefix.tsx"
 import { usePrefsApply } from "./prefs-apply.ts"
 import { resolveMode } from "./prefs-theme.ts"
 import { setPref, usePrefs } from "./prefs.ts"
-import { RailBar } from "./rail-chrome.tsx"
+import { RailBar, VIEWS, showNarrowView, viewName } from "./rail-chrome.tsx"
 import { RAIL_DEFAULT_PX, clampRailWidth, peekRail, railFolded, railPeek, railWidth } from "./rail-layout.ts"
 import { useStatusFilter } from "./rail-status-filter.ts"
 import { RailView } from "./rail-view.tsx"
@@ -36,6 +51,8 @@ import { StatusBar } from "./status-bar.tsx"
 import { useStore } from "./store.ts"
 import { ThemePackageBoundary, ThemePackageErrorBanner } from "./theme-package/boundaries.tsx"
 import { SlotExtrasProvider, ThemeSlot } from "./theme-package/declarative.tsx"
+import { packageView, showPackageView } from "./theme-package/package-view.ts"
+import { PhoneBarData, PhoneSlot, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { dialog, layoutMoving, newSession, openNewSessionFromLink, page } from "./ui.ts"
 import { PhoneBarHost } from "./ui/phone.tsx"
@@ -141,6 +158,11 @@ function Shell({ model }: { model: AppModel }) {
   const packPanelWidth = framed ? pack?.manifest.layout?.panelWidth : undefined
   const { prefs } = usePrefs()
   const statusFilter = useStatusFilter(payload?.tasks ?? [])
+  const ownView = useStore(packageView)
+  const ownTabs = usePackageDraws("phone.tabs") && narrow
+  // Another package's view names mean nothing to this one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the package is the trigger
+  useEffect(() => packageView.set(null), [pack?.id])
   const pages = usePageNav(model)
   const openPx = clampRailWidth(pinned ?? packRailWidth ?? RAIL_DEFAULT_PX)
   const panelWant = panelPinned ?? packPanelWidth ?? null
@@ -188,7 +210,7 @@ function Shell({ model }: { model: AppModel }) {
       <RailView model={model} narrow={narrow} />
       <Workspace model={model} narrow={narrow} />
       {/* One bar over both panels: the list's, the open page's, or none. A back swipe keeps the page's until it lands. */}
-      {surface && <PhoneBarHost show={surface === "sidebar" ? "list" : "page"} />}
+      {surface && !ownTabs && <PhoneBarHost show={surface === "sidebar" ? "list" : "page"} />}
       {!narrow && <SidePanel model={model} task={task} remoteHost={remoteTask?.machine?.label} />}
       <StatusBar model={model} narrow={narrow} />
       <Overlays />
@@ -211,21 +233,50 @@ function Shell({ model }: { model: AppModel }) {
     onNewSession: () => startNewUngrouped(),
     onOpenSettings: () => dialog.set(<SettingsDialog model={model} />),
     onOpenInbox: () => dialog.set(<InboxDialog model={model} />),
+    packageView: ownView,
+    onPackageView: showPackageView,
   }
+  // A phone shows one pane at a time: what a package's own bars need to move between them.
+  const view = useStore(narrowView)
+  const phone: PhoneBarSlotData | null = narrow
+    ? {
+        ...shell,
+        pane: surface === "sidebar" ? "list" : pageOn !== null || composing ? "page" : "session",
+        onShowList: backToTasks,
+        onShowSession: () => {
+          page.set(null)
+          newSession.set(null)
+          if (task) enterWorkspace()
+        },
+        views: VIEWS.map((kind) => ({ kind, title: viewName(kind) })),
+        view,
+        onShowView: (kind) => {
+          if (!task || !(VIEWS as readonly string[]).includes(kind)) return
+          packageView.set(null)
+          showNarrowView(task.id, selection.tabId, kind as NarrowView)
+          enterWorkspace()
+        },
+      }
+    : null
   return (
     <SlotExtrasProvider model={model}>
-      <div className={APP_SHELL}>
-        <ThemePackageErrorBanner
-          client={model.client}
-          onOpenSettings={() => dialog.set(<SettingsDialog model={model} section="appearance" />)}
-        />
-        {!narrow && <ThemeSlot slot="shell.topBar" data={shell} fallback={null} />}
-        <ThemeSlot
-          slot="shell.frame"
-          data={{ ...shell, panelOpen: (panelShown || framed) && !narrow, narrow }}
-          fallback={grid}
-        />
-      </div>
+      <PhoneBarData value={phone}>
+        <div className={APP_SHELL}>
+          <ThemePackageErrorBanner
+            client={model.client}
+            onOpenSettings={() => dialog.set(<SettingsDialog model={model} section="appearance" />)}
+          />
+          {!narrow && <ThemeSlot slot="shell.topBar" data={shell} fallback={null} />}
+          <PhoneSlot slot="phone.topBar" fallback={null} />
+          <ThemeSlot
+            slot="shell.frame"
+            data={{ ...shell, panelOpen: (panelShown || framed) && !narrow, narrow }}
+            fallback={grid}
+          />
+          {/* A package's own bottom bar sits under the page; Rove's floats over it. */}
+          {ownTabs && <PhoneSlot slot="phone.tabs" fallback={null} />}
+        </div>
+      </PhoneBarData>
     </SlotExtrasProvider>
   )
 }

@@ -25,6 +25,12 @@ export const THEME_SLOTS = [
   "panel.tabs",
   "panel.section",
   "status.bar",
+  "phone.topBar",
+  "phone.listHeader",
+  "phone.groupHeader",
+  "phone.row",
+  "phone.sessionHeader",
+  "phone.tabs",
 ] as const
 
 export type ThemeSlotId = (typeof THEME_SLOTS)[number]
@@ -60,6 +66,27 @@ export const SLOT_FIELDS: Readonly<Record<ThemeSlotId, readonly string[]>> = {
   "panel.tabs": ["kind", "title", "hint", "tabCount", "expanded"],
   "panel.section": ["kind", "title", "branch", "repo", "engine", "status", "diffStats", "todos", "pr", "cost"],
   "status.bar": ["connection", "taskTitle", "branch", "engine", "status", "diffStats", "usageSummary"],
+  "phone.topBar": ["taskCount", "selectedTitle", "filter", "unreadCount", "pane", "view"],
+  "phone.listHeader": ["taskCount", "selectedTitle", "filter", "unreadCount", "pane", "view"],
+  "phone.groupHeader": ["label", "repo", "count", "collapsed", "kind"],
+  "phone.row": [
+    "title",
+    "branch",
+    "repo",
+    "engine",
+    "status",
+    "statusLabel",
+    "pr",
+    "todos",
+    "tokens",
+    "age",
+    "cloud",
+    "pinned",
+    "diffStats",
+    "cost",
+  ],
+  "phone.sessionHeader": ["taskCount", "selectedTitle", "filter", "unreadCount", "pane", "view"],
+  "phone.tabs": ["taskCount", "selectedTitle", "filter", "unreadCount", "pane", "view"],
 }
 
 /** A status filter over the session list: one bucket, or null for all. */
@@ -97,6 +124,37 @@ export interface SlotShellData extends SlotStatusFilter {
   readonly onNewSession: () => void
   readonly onOpenSettings: () => void
   readonly onOpenInbox: () => void
+  /**
+   * A view of the package's own that it asked Rove to remember (a tab it adds), or null. Rove only keeps the
+   * name and hands it to every page-level and session slot: the package decides what each draws for it.
+   */
+  readonly packageView: string | null
+  readonly onPackageView: (view: string | null) => void
+}
+
+/**
+ * The phone shows one pane at a time. These move between them, for a package that draws its own bars there
+ * (`phone.topBar`, `phone.listHeader`, `phone.sessionHeader`, `phone.tabs`).
+ */
+export interface PhoneBarSlotData extends SlotShellData {
+  /** `list`: the session list. `session`: the open session. `page`: one of Rove's pages or the new-session form. */
+  readonly pane: "list" | "session" | "page"
+  readonly onShowList: () => void
+  /** Opens the selected session; does nothing with none selected. */
+  readonly onShowSession: () => void
+  /** What the open session can show: the terminal, then Rove's own views (Chat, Files, Diff, ...). */
+  readonly views: readonly { readonly kind: string; readonly title: string }[]
+  /** The one of `views` on screen. */
+  readonly view: string
+  /** Shows that view of the selected session, and clears `packageView`. */
+  readonly onShowView: (kind: string) => void
+}
+
+/** `phone.listHeader` also carries the list's search. */
+export interface PhoneListHeaderSlotData extends PhoneBarSlotData {
+  /** The list's search text; "" when it is not searching. */
+  readonly query: string
+  readonly onSearch: (query: string) => void
 }
 
 /** `shell.frame` wraps the three columns: `defaultNode` is the page. */
@@ -201,6 +259,9 @@ export interface SessionHeaderSlotData {
   readonly onSelectTab: (tabId: string) => void
   /** Phone layout. */
   readonly narrow: boolean
+  /** The package's own view, as the page-level slots carry it. */
+  readonly packageView: string | null
+  readonly onPackageView: (view: string | null) => void
 }
 
 /** `session.body` wraps the terminal (its `defaultNode`); `session.footer` sits under it. */
@@ -306,6 +367,12 @@ export interface SlotDataMap {
   readonly "panel.tabs": PanelTabsSlotData
   readonly "panel.section": PanelSectionSlotData
   readonly "status.bar": StatusBarSlotData
+  readonly "phone.topBar": PhoneBarSlotData
+  readonly "phone.listHeader": PhoneListHeaderSlotData
+  readonly "phone.groupHeader": RailGroupHeaderSlotData
+  readonly "phone.row": RailRowSlotData
+  readonly "phone.sessionHeader": PhoneBarSlotData
+  readonly "phone.tabs": PhoneBarSlotData
 }
 
 const TEMPLATE_RE = /\{\{([a-zA-Z0-9_]+)\}\}/g

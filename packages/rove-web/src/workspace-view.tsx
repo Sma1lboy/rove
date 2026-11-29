@@ -26,6 +26,8 @@ import { TermComposer } from "./term-composer.tsx"
 import { streamKey } from "./term-contract.ts"
 import { TermKeyRow } from "./term-key-row.tsx"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
+import { packageView } from "./theme-package/package-view.ts"
+import { PhoneSlot } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { dialog, newSession, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -53,6 +55,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const mode = useMode()
   const paneCard = !narrow ? tpPaneCardClass(pack?.manifest.layout?.frame) : ""
   const view = useStore(narrowView)
+  const ownView = useStore(packageView)
   const panelOn = view !== "terminal" && narrow && !!task
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   // Picking a task or tab leaves the composer and a page, and opens the phone on that tab's own view; a tab
@@ -72,7 +75,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   if (pageOn === "worktrees") {
     return (
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-        {narrow && <NarrowBackBar client={model.client} />}
+        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <WorktreesView model={model} />
       </main>
     )
@@ -80,7 +83,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   if (pageOn) {
     return (
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-        {narrow && <NarrowBackBar client={model.client} />}
+        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <PagesHost model={model} page={pageOn} />
       </main>
     )
@@ -88,7 +91,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   if (composing) {
     return (
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-        {narrow && <NarrowBackBar client={model.client} />}
+        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <div className={PANE}>
           {/* A different seed remounts the composer so its chips follow; the prompt draft survives. */}
           <NewSessionView key={composerKey(composing)} model={model} seed={composing} />
@@ -100,7 +103,9 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   if (task?.archived) {
     return (
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-        {narrow && <NarrowBackBar client={model.client} title={task.title} />}
+        {narrow && (
+          <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} title={task.title} />} />
+        )}
         <div className={PANE}>
           <ArchivedPane model={model} task={task} />
         </div>
@@ -128,7 +133,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   // What a package's `session.body` and `session.footer` read; the body's `defaultNode` is the pane below.
   const session = task
     ? {
-        ...sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, narrow),
+        ...sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, narrow, ownView),
         onSend: (prompt: string) =>
           void model.client
             .request("tab.send", { ...model.engineTarget(task.id), prompt })
@@ -139,7 +144,14 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
     session ? <ThemeSlot slot="session.body" data={session} fallback={pane} /> : pane
   return (
     <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard}`}>
-      {narrow && <NarrowBackBar client={model.client} taskId={task?.id} tabId={selection.tabId} title={task?.title} />}
+      {narrow && (
+        <PhoneSlot
+          slot="phone.sessionHeader"
+          fallback={
+            <NarrowBackBar client={model.client} taskId={task?.id} tabId={selection.tabId} title={task?.title} />
+          }
+        />
+      )}
       {task && <TabStrip model={model} task={task} tabs={tabs} narrow={narrow} />}
       {task && !task.groupId && <StackStrip model={model} taskId={task.id} />}
       {task?.groupId && <AttemptsStrip model={model} taskId={task.id} groupId={task.groupId} />}

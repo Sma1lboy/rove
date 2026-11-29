@@ -43,6 +43,10 @@ import { slotDataKinds, useSlotExtras } from "./slot-extras.ts"
 
 const SPACE_PX = [0, 4, 8, 14] as const
 
+/** The phone's row and group header carry the same data as the rail's. */
+const isRow = (slot: ThemeSlotId): boolean => slot === "rail.row" || slot === "phone.row"
+const isGroup = (slot: ThemeSlotId): boolean => slot === "rail.groupHeader" || slot === "phone.groupHeader"
+
 /** What `SlotExtrasProvider` read for the active package's slots. */
 export const SlotExtrasContext = createContext<SlotExtras>({})
 
@@ -50,7 +54,7 @@ function flattenFields<K extends ThemeSlotId>(
   slot: K,
   data: SlotDataMap[K],
 ): Record<string, string | number | boolean | null | undefined> {
-  if (slot === "rail.row") {
+  if (isRow(slot)) {
     const d = data as SlotDataMap["rail.row"]
     return {
       title: d.title,
@@ -69,7 +73,7 @@ function flattenFields<K extends ThemeSlotId>(
       cost: d.cost ?? "",
     }
   }
-  if (slot === "rail.groupHeader") {
+  if (isGroup(slot)) {
     const d = data as SlotDataMap["rail.groupHeader"]
     return { label: d.label, repo: d.repo ?? "", count: d.count, collapsed: d.collapsed, kind: d.kind }
   }
@@ -173,9 +177,9 @@ function renderDeclarativeSlot<K extends ThemeSlotId>(
 
   if (spec.tree) {
     const onAction = (key: string) => {
-      if (slot === "rail.row" && key === "select") (data as SlotDataMap["rail.row"]).onSelect()
-      if (slot === "rail.groupHeader" && key === "toggle") (data as SlotDataMap["rail.groupHeader"]).onToggle()
-      if (slot === "rail.groupHeader" && key === "newTask") (data as SlotDataMap["rail.groupHeader"]).onNewTask?.()
+      if (isRow(slot) && key === "select") (data as SlotDataMap["rail.row"]).onSelect()
+      if (isGroup(slot) && key === "toggle") (data as SlotDataMap["rail.groupHeader"]).onToggle()
+      if (isGroup(slot) && key === "newTask") (data as SlotDataMap["rail.groupHeader"]).onNewTask?.()
       if (slot === "rail.footer" && key === "settings") (data as SlotDataMap["rail.footer"]).onOpenSettings()
       if (slot === "rail.footer" && key === "inbox") (data as SlotDataMap["rail.footer"]).onOpenInbox()
       if (slot === "panel.tabs" && key === "close") (data as SlotDataMap["panel.tabs"]).onClose()
@@ -185,7 +189,7 @@ function renderDeclarativeSlot<K extends ThemeSlotId>(
     return <DeclarativeTree node={spec.tree} values={values} onAction={onAction} />
   }
 
-  if (slot === "rail.row" && (spec.fields || spec.secondaryFields || spec.surface || spec.variant)) {
+  if (isRow(slot) && (spec.fields || spec.secondaryFields || spec.surface || spec.variant)) {
     const row = data as SlotDataMap["rail.row"]
     const primary = spec.fields ?? ["title", "pr", "statusLabel"]
     const secondary = spec.secondaryFields ?? []

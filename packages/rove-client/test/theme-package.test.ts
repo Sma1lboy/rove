@@ -172,6 +172,8 @@ describe("validateThemePackage", () => {
         "rail.header": { component: "components/Head.tsx" },
         "session.body": { component: "components/Body.tsx", data: ["transcript", "transcript"] },
         "session.footer": { hidden: true },
+        "phone.row": { component: "components/PhoneRow.tsx" },
+        "phone.tabs": { component: "components/PhoneTabs.tsx", data: ["decisions"] },
         "panel.frame": {
           component: "components/Panel.tsx",
           data: ["sessions", "commits", "files", "checks", "context"],
