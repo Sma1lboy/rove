@@ -6,6 +6,7 @@
  * follow it in the rail but keep the repo that cut them.
  */
 
+import { isHomeDir } from "@sma1lboy/rove-core/state/project-eligibility.ts"
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
@@ -44,6 +45,16 @@ function refuse(task: Task, targetRepo: string | null, tasks: readonly Task[]): 
     throw new MoveRefusedError(
       "CHILD_NOT_MOVABLE",
       `${task.id} is a child of ${task.parentTaskId} — move the parent (or \`update --parent none\` first); its children follow it`,
+    )
+  }
+  // Refused, not redirected to Ungrouped: a worktree session can't live there, and a silent swap reads as a bug.
+  if (targetRepo !== null && isHomeDir(normalizeMainRepo(targetRepo).repo)) {
+    throw new MoveRefusedError("HOME_NOT_A_PROJECT", `${targetRepo} is the home directory, which is never a project`)
+  }
+  if (targetRepo !== null && task.kind === "dir" && isHomeDir(task.worktreePath)) {
+    throw new MoveRefusedError(
+      "HOME_NOT_A_PROJECT",
+      `${task.id} runs in the home directory; its sessions always stay in Ungrouped`,
     )
   }
   if (targetRepo === null && isUngrouped(task)) {

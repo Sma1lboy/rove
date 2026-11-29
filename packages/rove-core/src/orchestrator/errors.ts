@@ -341,7 +341,12 @@ export class ReparentRefusedError extends Error {
 }
 
 /** Wire codes of a refused `update --project`; the CLI lifts them off the message as typed `error.code`. */
-export type MoveRefusal = "TASK_NOT_MOVABLE" | "CHILD_NOT_MOVABLE" | "SAME_PROJECT" | "REMOTE_MOVE_UNSUPPORTED"
+export type MoveRefusal =
+  | "TASK_NOT_MOVABLE"
+  | "CHILD_NOT_MOVABLE"
+  | "SAME_PROJECT"
+  | "REMOTE_MOVE_UNSUPPORTED"
+  | "HOME_NOT_A_PROJECT"
 
 /** A project move that would orphan a worktree, split a task tree or cross machines. */
 export class MoveRefusedError extends Error {

@@ -285,6 +285,7 @@ Separate from the daemon's refusals above — these never cross the socket:
 | `SAME_PROJECT` | `update --project` names the project the task already belongs to. |
 | `CHILD_NOT_MOVABLE` | `update --project` on a child task: move its parent instead (children follow), or `update --parent none` first. |
 | `REMOTE_MOVE_UNSUPPORTED` | `update --project` where the task or the target project lives on another machine. |
+| `HOME_NOT_A_PROJECT` | `update --project` naming the home directory, or on a session that runs in it (those stay in Ungrouped); `add --repo` naming the home directory, even when it is a git repository. |
 | `NOT_A_LINKED_REPO` | `add --isolate-in` names something that is not a top-level symlink to another git checkout. |
 | `REMOTE_PARENT_UNSUPPORTED` | `add` under a task that lives on another machine's project, or `update --parent` with either task on one. |
 | `PARENT_NOT_FOUND` | `update --parent` or `add --parent` names no task on the task's own machine. |
@@ -1794,7 +1795,8 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
     before anything is written: `NOT_A_GIT_REPO`, `SAME_PROJECT`,
     `TASK_NOT_MOVABLE` (a routine session or a
     multi-repo task), `CHILD_NOT_MOVABLE` (move the parent instead),
-    `REMOTE_MOVE_UNSUPPORTED`. The TUI and web row menus offer the same move
+    `REMOTE_MOVE_UNSUPPORTED`, `HOME_NOT_A_PROJECT` (the target is the home
+    directory, or the session runs in it). The TUI and web row menus offer the same move
     as "Move session to…".
   - `--no-project`: the reverse, for a directory session: move it (and its
     children) back into Ungrouped. As with `--project`, only the grouping

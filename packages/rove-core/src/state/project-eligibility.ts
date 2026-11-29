@@ -12,11 +12,22 @@
 
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { pathSyntax, pathWithin } from "@sma1lboy/rove-daemon/path-identity"
+import { pathSyntax, pathWithin, samePath } from "@sma1lboy/rove-daemon/path-identity"
 import { homeDir, legacyRoveStateDir, roveStateDir } from "../env.ts"
 
 /** Why a path may not become a project. `null` = eligible. */
-export type ProjectRejection = "notAbsolute" | "notGitRepo" | "temporary" | "roveInternal" | "insideSandbox"
+export type ProjectRejection =
+  | "notAbsolute"
+  | "notGitRepo"
+  | "temporary"
+  | "roveInternal"
+  | "insideSandbox"
+  | "homeDirectory"
+
+/** This machine's home directory, which is never a project (a dotfiles repo there included). Remote keys never match. */
+export function isHomeDir(path: string): boolean {
+  return !isRemoteKey(path) && samePath(path, homeDir())
+}
 
 /**
  * Path segments that never hold a durable project. By SEGMENT, not prefix:
@@ -68,6 +79,7 @@ export function pathRejection(absPath: string, intent: ProjectIntent = "derived"
   if (isRemoteKey(raw)) return null
   const syntax = pathSyntax(raw)
   if (!syntax.isAbsolute(raw)) return "notAbsolute"
+  if (isHomeDir(raw)) return "homeDirectory"
   if (
     syntax
       .normalize(raw)
@@ -118,5 +130,7 @@ export function rejectionReason(rejection: ProjectRejection): string {
       return "inside Rove's own state directory"
     case "insideSandbox":
       return "inside a sandbox or scratch directory"
+    case "homeDirectory":
+      return "the home directory is never a project"
   }
 }

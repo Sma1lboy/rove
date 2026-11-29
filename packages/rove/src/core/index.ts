@@ -4,7 +4,8 @@ import { homedir } from "node:os"
 import { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
-import { backfillSavedReposFromProjects } from "@sma1lboy/rove-core/state/repos.ts"
+import { isHomeDir } from "@sma1lboy/rove-core/state/project-eligibility.ts"
+import { backfillSavedReposFromProjects, removeSavedRepo, storedRepos } from "@sma1lboy/rove-core/state/repos.ts"
 import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { teardownScope } from "@sma1lboy/rove-daemon/daemon/pty-alias"
 import {
@@ -57,6 +58,12 @@ export async function createRoveCore(options: RoveCoreOptions = {}): Promise<Rov
   )
   if (backfilled.length > 0) {
     console.error(`[rove] added ${backfilled.length} existing project(s) to the new-task picker`)
+  }
+
+  // The home directory is never a project; one saved before that rule leaves the list once.
+  for (const repo of storedRepos().filter(isHomeDir)) {
+    removeSavedRepo(repo)
+    console.error(`[rove] removed the home directory ${repo} from saved projects`)
   }
 
   return {
