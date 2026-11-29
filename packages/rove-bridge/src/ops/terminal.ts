@@ -11,14 +11,16 @@ import {
   closeSync,
   mkdirSync,
   openSync,
+  readFileSync,
   readSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs"
-import { join } from "node:path"
+import { dirname, extname, join } from "node:path"
 import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import {
@@ -427,6 +429,33 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
         deps.writeFile(target.path, bytes)
         const path = await pathForAgent(a, api, deps, target.path)
         return { path, kind: target.type.kind, bytes: bytes.length }
+      },
+    },
+
+    "attachment.get": {
+      kind: "read",
+      destructive: false,
+      wraps: "reads one image in ~/.rove/attachments (real path confined to it, magic bytes checked, 5 MB cap), base64",
+      async run(a) {
+        const path = absPath(a, "path")
+        const mime = claimedType(undefined, extname(path).slice(1).toLowerCase())
+        if (!mime || ATTACHMENT_TYPES[mime].kind !== "image") throw new BridgeError("BAD_ARGS", "path is not an image")
+        let real: string
+        let dir: string
+        try {
+          real = realpathSync(path)
+          dir = realpathSync(deps.attachmentsDir())
+        } catch {
+          throw new BridgeError("NOT_FOUND", "no such attachment")
+        }
+        if (dirname(real) !== dir) throw new BridgeError("BAD_ARGS", "path is not a stored attachment")
+        if (statSync(real).size > MAX_ATTACHMENT_BYTES) {
+          throw new BridgeError("TOO_LARGE", `attachment is larger than ${MAX_ATTACHMENT_BYTES} bytes`)
+        }
+        const bytes = readFileSync(real)
+        if (!matchesMagic(mime, bytes))
+          throw new BridgeError("BAD_ARGS", `file is not a ${ATTACHMENT_TYPES[mime].ext} image`)
+        return { base64: bytes.toString("base64") }
       },
     },
 

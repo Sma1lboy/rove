@@ -57,7 +57,7 @@ function useFile(model: AppModel, taskId: string, path: string, changeKey: strin
 }
 
 /** A blob URL for `base64` as `type`, revoked when it is replaced or the view goes. */
-function useBlobUrl(base64: string | null, type: string): string | null {
+export function useBlobUrl(base64: string | null, type: string): string | null {
   const url = useMemo(
     () => (base64 === null ? null : URL.createObjectURL(new Blob([bytesOf(base64)], { type }))),
     [base64, type],

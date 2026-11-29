@@ -30,6 +30,11 @@ export const CHAT_FOLD_SUMMARY =
   "flex cursor-pointer list-none items-baseline gap-1.5 font-mono text-meta text-subtle hover:text-muted focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden"
 export const CHAT_FOLD_CHEVRON = "inline-block flex-none group-open/fold:rotate-90"
 
+/** Attached images: small previews under the words, each a link to the full picture. */
+export const CHAT_IMAGES = "mt-1 flex flex-wrap gap-1.5"
+export const CHAT_IMAGE =
+  "block h-20 min-w-20 max-w-48 rounded-sm border-hairline border-line bg-inset object-cover hover:border-line-active"
+
 /** Markdown. */
 export const MD = "leading-[1.5] wrap-anywhere"
 export const MD_P = "m-0 mb-2 whitespace-pre-wrap last:mb-0"

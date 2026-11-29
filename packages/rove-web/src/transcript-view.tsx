@@ -7,6 +7,8 @@
 
 import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { useBlobUrl } from "./artifact-view.tsx"
+import { blobType } from "./artifact.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { MarkdownView, markText } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
@@ -20,6 +22,7 @@ import {
   foldToolRuns,
   hitIsOlder,
   locateHit,
+  splitImageRefs,
   toolsMatch,
 } from "./transcript-data.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
@@ -51,7 +54,34 @@ const timeOf = (at: string): string => {
   return Number.isNaN(when.getTime()) ? "" : when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
 }
 
+/** One attached image: a small preview that opens the full picture; its path when the bridge cannot read it. */
+function ImageRef({ model, path }: { model: AppModel; path: string }) {
+  const [base64, setBase64] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let live = true
+    model.client.request<{ base64: string }>("attachment.get", { path }).then(
+      (file) => live && setBase64(file.base64),
+      () => live && setFailed(true),
+    )
+    return () => {
+      live = false
+    }
+  }, [model, path])
+  const url = useBlobUrl(base64, blobType("image", path))
+  const name = path.split("/").pop() ?? path
+  if (failed) return <span className={s.CHAT_TOOL}>{path}</span>
+  if (!url) return <span className={s.CHAT_IMAGE} />
+  return (
+    // ponytail: the full picture opens in a new tab; an in-page viewer if the phone shell cannot follow a blob link
+    <a href={url} target="_blank" rel="noreferrer noopener" title={name}>
+      <img src={url} alt={name} className={s.CHAT_IMAGE} />
+    </a>
+  )
+}
+
 function EntryView(props: {
+  model: AppModel
   entry: Entry
   failed: ReadonlySet<string>
   needle: string
@@ -72,6 +102,7 @@ function EntryView(props: {
       {props.failed.has(tool.callId) && <span className={s.CHAT_TOOL_FAILED}>{t("transcript.failed")}</span>}
     </p>
   ))
+  const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
   const bad = entry.tools.filter((tool) => props.failed.has(tool.callId)).length
   return (
     <article className={s.chatEntryClass(props)} data-index={entry.index}>
@@ -82,7 +113,14 @@ function EntryView(props: {
           {t("transcript.copy")}
         </Button>
       </header>
-      {entry.text !== "" && <MarkdownView source={entry.text} needle={props.needle} />}
+      {said.text !== "" && <MarkdownView source={said.text} needle={props.needle} />}
+      {said.images.length > 0 && (
+        <div className={s.CHAT_IMAGES}>
+          {said.images.map((path) => (
+            <ImageRef key={path} model={props.model} path={path} />
+          ))}
+        </div>
+      )}
       {entry.tools.length > 1 ? (
         <details className={s.CHAT_FOLD} open={toolsMatch(entry, props.needle)}>
           <summary className={s.CHAT_FOLD_SUMMARY}>
@@ -303,6 +341,7 @@ export function TranscriptView({
         {entries.map((entry) => (
           <EntryView
             key={entry.index}
+            model={model}
             entry={entry}
             failed={failed}
             needle={query}

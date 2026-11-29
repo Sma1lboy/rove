@@ -147,6 +147,16 @@ export function addPage(base: Transcript, messages: readonly RawMessage[], first
   return { entries: [...byIndex.values()].sort((a, b) => a.index - b.index), failed }
 }
 
+/** A message's words and the images it attached: Rove's own `images[N]: /path` lines come out of the text, to be drawn as previews. */
+export function splitImageRefs(text: string): { text: string; images: string[] } {
+  const images: string[] = []
+  const rest = text.replace(/^images\[\d+\]: (\/.+)\n?/gm, (_, path: string) => {
+    images.push(path.trim())
+    return ""
+  })
+  return { text: rest.trim(), images }
+}
+
 /** The thread as the tab draws it: an agent message that only ran tools joins the agent message before it, so a working stretch reads as one message with one list of calls. */
 export function foldToolRuns(entries: readonly Entry[]): Entry[] {
   const rows: Entry[] = []
