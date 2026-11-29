@@ -6,7 +6,6 @@
 
 import type { UsageSnapshotMap } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
-import type { EngineIntegrationStatus } from "@sma1lboy/rove-core/engine/integration-status.ts"
 import type { LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SectionCursorProps } from "./rows"
@@ -23,9 +22,11 @@ import type { ClassifierSettings } from "./use-classifier-settings"
 import type { useEngineSettings } from "./use-engine-settings"
 import type { useFeedbackForm } from "./use-feedback-form"
 import type { KeybindingEditor } from "./use-keybinding-editor"
-import type { MarketplaceSection, PluginSettings, useAccountProbes } from "./use-section-data"
+import type { MarketplaceSection, PluginSettings, useAccountProbes, useEngineIntegrations } from "./use-section-data"
 import type { SettingsPrefs } from "./use-settings-prefs"
 import type { UpdateCheck } from "./use-update-check"
+
+type IntegrationRows = NonNullable<ReturnType<typeof useEngineIntegrations>["rows"]>
 
 export type SettingsSectionBodyProps = SectionCursorProps & {
   section: SectionId
@@ -39,9 +40,9 @@ export type SettingsSectionBodyProps = SectionCursorProps & {
   engineStatuses: ReturnType<typeof useAccountProbes>
   toggleEngine: (v: VendorId) => void
   chooseDefault: (v: VendorId) => void
-  integrations: readonly EngineIntegrationStatus[] | null
-  needsHookInstall: readonly EngineIntegrationStatus[]
-  hooksInstalled: readonly EngineIntegrationStatus[]
+  integrations: IntegrationRows | null
+  needsHookInstall: readonly VendorId[]
+  hooksInstalled: readonly VendorId[]
   onInstallHooks: () => void
   onUninstallHooks: () => void
   skillError: string | null
