@@ -1,6 +1,4 @@
 import { describe, expect, test } from "bun:test"
-import { BridgeRequestError } from "../src/bridge.ts"
-import { composerSendError } from "../src/transcript-composer.tsx"
 import {
   EMPTY,
   addPage,
@@ -87,14 +85,6 @@ describe("applyTranscriptUpdate", () => {
     expect(isTranscriptUpdateEvent({ taskId: "T1", source: "bogus" })).toBe(false)
     expect(isTranscriptUpdateEvent(null)).toBe(false)
     expect(toolSummary({ Path: "/repo/hello.txt", Content: "hi" })).toBe("/repo/hello.txt")
-  })
-})
-
-describe("composerSendError", () => {
-  test("maps known bridge refusal codes to friendly copy", () => {
-    expect(composerSendError(new BridgeRequestError("UNKNOWN_OP", "unknown op"))).not.toBe("unknown op")
-    expect(composerSendError(new BridgeRequestError("AWAITING_PERMISSION", "blocked"))).not.toBe("blocked")
-    expect(composerSendError(new Error("custom failure"))).toBe("custom failure")
   })
 })
 

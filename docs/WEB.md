@@ -107,10 +107,10 @@ the two share one token.
   `transcript.update`, triggered by daemon hook events and transcript file
   changes, with polling kept as fallback). A palette conversation hit opens it scrolled to
   that message. An engine with no readable history shows its labelled terminal
-  tail. An inline composer at the bottom of the Chat tab submits messages to the
-  active engine tab via `rove api send` (`tab.send`); on a touch phone, the
-  shared message composer and key row sit under the view instead, so a message,
-  esc or ^C still goes to the agent.
+  tail. The Chat tab is for reading and has no message box of its own: on a wide
+  screen the terminal beside it takes the typing, and on a touch phone the
+  shared message composer and key row sit under the view, so a message,
+  esc or ^C still goes to the agent. An archived session's conversation has neither.
   There the key row writes straight to the session (no terminal is attached,
   so the shared terminal keeps its size) and has no sticky Ctrl.
 - The side panel holds several tabs per task (Files, a diff per file, a
