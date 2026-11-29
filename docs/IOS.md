@@ -229,7 +229,7 @@ Task rows also carry optional `hasPrompt` (a stored brief exists, for Run again)
 
 ### Terminal-tab ops and the `notice` push
 
-Area ops (`packages/rove-bridge/src/ops/terminal.ts`); each wraps one verb, RPC or helper and checks its arguments.
+Area ops (`packages/rove-bridge/src/ops/terminal.ts`, and `attachments.ts` beside it for `attachment.*`); each wraps one verb, RPC or helper and checks its arguments.
 
 | Op | Args | Result | Wraps |
 | --- | --- | --- | --- |
