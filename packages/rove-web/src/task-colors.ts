@@ -24,7 +24,12 @@ function watchScheme(listener: () => void): () => void {
 
 /** The browser's colour scheme, which `auto` follows (the TUI follows the terminal's). */
 export function useSystemDark(): boolean {
-  return useSyncExternalStore(watchScheme, () => window.matchMedia(DARK_QUERY).matches)
+  return useSyncExternalStore(
+    watchScheme,
+    () => window.matchMedia(DARK_QUERY).matches,
+    // No window to ask: Rove's default mode is dark.
+    () => true,
+  )
 }
 
 /** The half of the theme in use: the Mode setting, with `auto` resolved. */

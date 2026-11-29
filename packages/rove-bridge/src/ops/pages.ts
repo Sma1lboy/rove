@@ -180,6 +180,7 @@ export const pagesOps: OpTable = {
           .map((event) => ({
             kind: event.kind,
             at: event.at,
+            detail: detailFragment(event),
             // Detail + vendor joined, as the TUI renders the tail of a row.
             tail: [detailFragment(event), event.vendor ?? ""].filter((part) => part.length > 0).join(" · "),
           }))

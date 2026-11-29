@@ -12,7 +12,7 @@ import { rowCloud, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { moveMode } from "./move-mode.ts"
 import { startNewTask, startNewUngrouped } from "./new-session-view.tsx"
-import { PageNav } from "./pages-host.tsx"
+import { PageNav, usePageNav } from "./pages-host.tsx"
 import { ShortcutBadge } from "./prefix-guide.tsx"
 import { treeGuides } from "./rail-blocks.ts"
 import { RailGrip, RecentRow } from "./rail-chrome.tsx"
@@ -31,6 +31,7 @@ import { RoundRowView } from "./rail-round-row.tsx"
 import { RailRow } from "./rail-row.tsx"
 import { SearchChip } from "./rail-search.tsx"
 import { railStateRows, rowRepo } from "./rail-states.ts"
+import { inStatusBucket, useStatusFilter } from "./rail-status-filter.ts"
 import { type NavRow, type RowFold, foldProjects, railRows } from "./rail.ts"
 import { type ProjectInfo, projectMenu, rowSwipe, taskMenu, ungroupedMenu } from "./row-actions.tsx"
 import { SettingsDialog } from "./settings-view.tsx"
@@ -66,7 +67,12 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
   const engineIcons = useEngineIcons(model)
   useStatusMarkNotice(model, payload?.tasks.length)
   const selection = useStore(model.selection)
-  const tasks = payload?.tasks ?? []
+  const allTasks = payload?.tasks ?? []
+  const statusFilter = useStatusFilter(allTasks)
+  // A package's status chips narrow the list; nothing sets the filter without one.
+  const tasks = statusFilter.filter
+    ? allTasks.filter((task) => inStatusBucket(task, statusFilter.filter ?? ""))
+    : allTasks
   const unread = payload?.attention.filter((row) => row.unread).length ?? 0
   const selectedId = selection.taskId
   const activeTaskId = useStore(page) === null ? selectedId : null
@@ -90,6 +96,13 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
   // A collapsed project keeps its header and hides what is under it; search shows everything.
   // Archived tasks are not listed: the palette finds them by title and brings one back.
   const rows = filters.search.active ? built.rows : foldProjects(withPanes(built.rows, tabs), filters.collapsed)
+  // Sessions under each group header, counted before a collapsed group hides them.
+  const groupCounts = new Map<string, number>()
+  let groupId = ""
+  for (const row of built.rows) {
+    if (row.kind === "project" || row.kind === "state") groupId = row.id
+    else if (row.kind === "task") groupCounts.set(groupId, (groupCounts.get(groupId) ?? 0) + 1)
+  }
   const stops = (all: readonly NavRow[]) =>
     all.filter((row) => row.kind !== "project" && row.kind !== "state" && row.kind !== "round")
   const words = (locale === "zh" ? tasksZh : tasksEn).machine
@@ -121,11 +134,41 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
   const Row = narrow ? PhoneRailRow : RailRow
   const pack = useActiveThemePackage()
   const paneCard = !narrow && !folded ? tpPaneCardClass(pack?.manifest.layout?.frame) : ""
+  const pages = usePageNav(model)
+  // A package's rail header stands in for the wordmark line and the page links; its top bar for the bar above them.
+  const ownHead = !narrow && !!pack?.manifest.slots?.["rail.header"]
+  const ownTop = !narrow && !!pack?.manifest.slots?.["shell.topBar"]?.component
 
+  const head = (
+    <header className={RAIL_HEAD}>
+      {/* `data-wordmark`: where the relay loader's logo lands (`relay-shell.ts`). */}
+      <span className={`${WORDMARK} mr-auto`} data-wordmark>
+        <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
+      </span>
+      {!narrow && (
+        <span className="relative">
+          <button
+            type="button"
+            className={`m-0 text-meta font-medium normal-nums inbox-chip relative ${INBOX_CHIP} ${HEAD_CHIP} ${unread > 0 ? "text-accent" : "text-muted"}`}
+            onClick={openInbox}
+          >
+            {t("rail.inbox", { count: unread })}
+          </button>
+          <ShortcutBadge model={model} bindingId="inbox.show" head />
+        </span>
+      )}
+      {!narrow && <UpdateChip />}
+      {!narrow && <RefreshRoveButton client={model.client} railBar />}
+      {narrow && <PhoneRoutines model={model} />}
+      {narrow && <PhoneExtensions model={model} />}
+    </header>
+  )
   const nav = (
     <nav
+      data-tp-region="rail"
       className={`${RAIL} ${paneCard} ${folded ? "is-folded" : ""}`}
       ref={rail}
+      style={ownTop ? { paddingTop: 0 } : undefined}
       inert={folded && !peek}
       aria-hidden={folded && !peek}
       onMouseEnter={folded ? () => peekRail(true) : undefined}
@@ -134,28 +177,26 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
       tabIndex={0}
       onKeyDown={(e) => pickEscape(e) || keys.onKeyDown(e)}
     >
-      <header className={RAIL_HEAD}>
-        {/* `data-wordmark`: where the relay loader's logo lands (`relay-shell.ts`). */}
-        <span className={`${WORDMARK} mr-auto`} data-wordmark>
-          <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
-        </span>
-        {!narrow && (
-          <span className="relative">
-            <button
-              type="button"
-              className={`m-0 text-meta font-medium normal-nums inbox-chip relative ${INBOX_CHIP} ${HEAD_CHIP} ${unread > 0 ? "text-accent" : "text-muted"}`}
-              onClick={openInbox}
-            >
-              {t("rail.inbox", { count: unread })}
-            </button>
-            <ShortcutBadge model={model} bindingId="inbox.show" head />
-          </span>
-        )}
-        {!narrow && <UpdateChip />}
-        {!narrow && <RefreshRoveButton client={model.client} railBar />}
-        {narrow && <PhoneRoutines model={model} />}
-        {narrow && <PhoneExtensions model={model} />}
-      </header>
+      {/* A phone keeps its own header: its page buttons live there. */}
+      {narrow ? (
+        head
+      ) : (
+        <ThemeSlot
+          slot="rail.header"
+          data={{
+            ...statusFilter,
+            taskCount: allTasks.length + remoteTasks.length,
+            unreadCount: unread,
+            narrow,
+            query: filters.search.active ? filters.search.query : "",
+            onSearch: (query) => filters.setSearch((s) => ({ ...s, active: query !== "", query })),
+            onNewSession: () => startNewUngrouped(),
+            onOpenInbox: openInbox,
+            pages,
+          }}
+          fallback={head}
+        />
+      )}
       {/* A phone's header has no room beside its buttons: the update notices get a line of their own. */}
       {narrow && (
         <div className="-mt-1 flex items-center gap-2 px-4 pb-2 empty:hidden">
@@ -180,7 +221,7 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
         />
       )}
       {/* A phone reaches pages from the buttons beside the wordmark and its bottom bar. */}
-      {!narrow && <PageNav model={model} />}
+      {!narrow && !ownHead && <PageNav model={model} />}
       <div data-rail-body className={railBody(dragging !== null)} {...drag.body} onPointerDownCapture={keys.onPress}>
         {payload && tasks.length === 0 && remoteTasks.length === 0 && narrow && <WelcomePane model={model} />}
         {payload && tasks.length === 0 && remoteTasks.length === 0 && !narrow && (
@@ -229,6 +270,7 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
               cursor={row.id === keys.cursor && dragging === null}
               stale={row.machine !== undefined && offline.has(row.machine)}
               collapsed={(row.kind === "project" || row.kind === "state") && filters.collapsed.has(row.id)}
+              count={groupCounts.get(row.id)}
               drag={drag.props(row)}
               swipe={
                 narrow && row.kind === "task" && row.machine === undefined && !row.task.archived

@@ -96,7 +96,7 @@ export function PaneIcon({ side }: { side: "left" | "right" }) {
  * forward. It never moves, so the rail slides away from under it; folded, a dot on the fold says a
  * hidden task needs you. Mouse only, as the TUI's (a chord is the owner's call).
  */
-export function RailBar({ model }: { model: AppModel }) {
+export function RailBar({ model, hidden = false }: { model: AppModel; hidden?: boolean }) {
   useLocale()
   const nav = useStore(navState)
   const folded = useStore(railFolded)
@@ -112,7 +112,7 @@ export function RailBar({ model }: { model: AppModel }) {
     (n) => go(model, n < 0 ? -1 : 1),
     () => railFolded.set(!folded),
   )
-  if (macHost) return null
+  if (macHost || hidden) return null
   return (
     // The bar sits over a peeking rail's top: crossing it keeps the peek open rather than opening one.
     <div

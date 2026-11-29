@@ -24,8 +24,13 @@ describe("engine identity", () => {
     expect(engineFor(task({ id: "a", vendor: "alpha", command: "alpha --fast" } as never), ENGINES)).toEqual({
       id: "alpha-fast",
       name: "Alpha Fast",
+      protocol: "alpha",
     })
-    expect(engineFor(task({ id: "b", vendor: "alpha" } as never), ENGINES)).toEqual({ id: "alpha", name: "Alpha" })
+    expect(engineFor(task({ id: "b", vendor: "alpha" } as never), ENGINES)).toEqual({
+      id: "alpha",
+      name: "Alpha",
+      protocol: "alpha",
+    })
     expect(engineFor(task({ id: "c", vendor: "zeta" } as never), ENGINES)).toEqual({ id: null, name: "zeta" })
   })
 
@@ -39,8 +44,12 @@ describe("engine identity", () => {
       enabled: true,
     }
     const fast = task({ id: "e", vendor: "alpha", command: "alpha --fast" } as never)
-    expect(engineFor(fast, [...ENGINES, beta], "beta")).toEqual({ id: "beta", name: "Beta" })
-    expect(engineFor(fast, [...ENGINES, beta], "alpha")).toEqual({ id: "alpha-fast", name: "Alpha Fast" })
+    expect(engineFor(fast, [...ENGINES, beta], "beta")).toEqual({ id: "beta", name: "Beta", protocol: "beta" })
+    expect(engineFor(fast, [...ENGINES, beta], "alpha")).toEqual({
+      id: "alpha-fast",
+      name: "Alpha Fast",
+      protocol: "alpha",
+    })
   })
 
   test("a catalog engine launched with extra flags keeps its identity", () => {
@@ -57,6 +66,7 @@ describe("engine identity", () => {
     ).toEqual({
       id: "gamma",
       name: "Gamma",
+      protocol: "gamma",
     })
   })
 
@@ -65,6 +75,7 @@ describe("engine identity", () => {
     expect(engineFor(task({ id: "d", vendor: "alpha", command: "alpha --fast" } as never), off)).toEqual({
       id: "alpha-fast",
       name: "Alpha Fast",
+      protocol: "alpha",
     })
   })
 })

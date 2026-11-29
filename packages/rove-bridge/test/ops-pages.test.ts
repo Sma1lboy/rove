@@ -136,15 +136,15 @@ describe("task events", () => {
   }))
 
   test("newest first, the last 12 by default, detail and vendor joined as the TUI row tail", async () => {
-    const { result } = await run<{ events: { kind: string; at: number; tail: string }[] }>(
+    const { result } = await run<{ events: { kind: string; at: number; detail: string; tail: string }[] }>(
       "task.events",
       { taskId: "T1" },
       { "task.recentEvents": { events } },
     )
     const rows = result.events
     expect(rows).toHaveLength(12)
-    expect(rows[0]).toEqual({ kind: "tool-start", at: 1_014, tail: "Bash14 · claude" })
-    expect(rows[1]).toEqual({ kind: "turn-complete", at: 1_013, tail: "claude" })
+    expect(rows[0]).toEqual({ kind: "tool-start", at: 1_014, detail: "Bash14", tail: "Bash14 · claude" })
+    expect(rows[1]).toEqual({ kind: "turn-complete", at: 1_013, detail: "", tail: "claude" })
     expect(rows.at(-1)?.at).toBe(1_003)
   })
 

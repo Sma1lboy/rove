@@ -13,11 +13,15 @@ import { RemoteNotice } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { ColumnDivider, ColumnHead, ColumnView } from "./panel-column.tsx"
 import { clampPanelWidth, narrowView, panelExpanded, panelWidth } from "./panel-layout.ts"
-import { type Column, type PanelKind, columnOf, columnWeights, showKind } from "./panel-model.ts"
+import { type Column, PANEL_KINDS, type PanelKind, columnOf, columnWeights, showKind } from "./panel-model.ts"
 import { editPanel, usePanelShown, useTaskPanel } from "./panel-state.ts"
 import { RAIL_DEFAULT_PX, clampRailWidth, railFolded, railWidth } from "./rail-layout.ts"
 import { useStore } from "./store.ts"
+import { useMode } from "./task-colors.ts"
+import { engineColorForPack } from "./theme-package/apply.ts"
+import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
+import { ownWorktree } from "./theme-package/slot-extras.ts"
 import { dragLayout } from "./ui.ts"
 import { SIDE_BODY, SIDE_COLUMN, sidePanelClass } from "./ui/panel.ts"
 import { ResizeGrip } from "./ui/resize-grip.tsx"
@@ -82,43 +86,86 @@ function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; na
 
   const pack = useActiveThemePackage()
   const card = !narrow ? tpPaneCardClass(pack?.manifest.layout?.frame) : ""
+  const mode = useMode()
+  // A package that draws the frame owns its edges.
+  const framed = !narrow && pack?.manifest.slots?.["panel.frame"]?.component !== undefined
+  const changes = task.changes && !("unreadable" in task.changes) ? task.changes : undefined
 
-  return (
-    <aside className={`${sidePanelClass(narrow)} ${card}`} ref={aside}>
-      {!narrow && !expanded && <PanelGrip panel={aside} />}
-      <div className={SIDE_BODY} ref={body} style={{ gridTemplateColumns: tracks }}>
-        {visible.map((col, index) => (
-          <section
-            key={col.kind}
-            className={SIDE_COLUMN}
-            data-kind={col.kind}
-            style={{ gridColumn: 2 * kinds.indexOf(col.kind) + 1 }}
-          >
-            <ColumnHead taskId={task.id} column={col} narrow={narrow} />
-            <ColumnView
-              model={model}
-              task={task}
-              column={col}
-              narrow={narrow}
-              restored={restored.current.includes(viewKey(col))}
-              index={index}
+  const columns = (
+    <div className={SIDE_BODY} ref={body} style={{ gridTemplateColumns: tracks }}>
+      {visible.map((col, index) => (
+        <section
+          key={col.kind}
+          className={SIDE_COLUMN}
+          data-kind={col.kind}
+          style={{ gridColumn: 2 * kinds.indexOf(col.kind) + 1 }}
+        >
+          <ColumnHead taskId={task.id} column={col} narrow={narrow} />
+          <ColumnView
+            model={model}
+            task={task}
+            column={col}
+            narrow={narrow}
+            restored={restored.current.includes(viewKey(col))}
+            index={index}
+          />
+        </section>
+      ))}
+      {!narrow &&
+        visible
+          .slice(1)
+          .map((col, i) => (
+            <ColumnDivider
+              key={`divider:${col.kind}`}
+              taskId={task.id}
+              kinds={kinds}
+              index={i}
+              body={body}
+              slot={2 * i + 2}
             />
-          </section>
-        ))}
-        {!narrow &&
-          visible
-            .slice(1)
-            .map((col, i) => (
-              <ColumnDivider
-                key={`divider:${col.kind}`}
-                taskId={task.id}
-                kinds={kinds}
-                index={i}
-                body={body}
-                slot={2 * i + 2}
-              />
-            ))}
-      </div>
+          ))}
+    </div>
+  )
+  return (
+    <aside
+      data-tp-region="panel"
+      className={`${sidePanelClass(narrow)} ${card}`}
+      ref={aside}
+      style={framed ? { padding: 0 } : undefined}
+    >
+      {!narrow && !expanded && <PanelGrip panel={aside} />}
+      {narrow ? (
+        columns
+      ) : (
+        <ThemeSlot
+          slot="panel.frame"
+          data={{
+            taskId: task.id,
+            title: task.label,
+            branch: task.branch || undefined,
+            repo: task.repo ? task.repo.split("/").pop() : undefined,
+            worktree: ownWorktree(task),
+            engineId: task.engine?.id ?? undefined,
+            engineName: task.engine?.name,
+            model: task.model,
+            engineFamily: task.engine?.protocol,
+            engineColor: engineColorForPack(pack?.manifest, task.engine, mode),
+            statusKind: task.rowStatus?.kind ?? "idle",
+            diffStats: changes ? { files: 0, added: changes.added, removed: changes.deleted } : undefined,
+            pr: task.pr?.number
+              ? { number: task.pr.number, state: task.pr.lifecycle, url: task.pr.url, checkState: task.pr.checkState }
+              : undefined,
+            views: PANEL_KINDS.map((k) => ({ kind: k, title: t(`panel.${k}`), open: kinds.includes(k) })),
+            activeView: kinds.length === 1 ? kinds[0] : undefined,
+            // That view alone: the package's tab bar shows one of Rove's views at a time.
+            onShowView: (k) =>
+              editPanel(task.id, (p) =>
+                showKind({ ...p, columns: p.columns.filter((col) => col.kind === k) }, k as PanelKind),
+              ),
+          }}
+          fallback={columns}
+        />
+      )}
     </aside>
   )
 }
@@ -139,12 +186,15 @@ export function SidePanel({
   remoteHost?: string
   narrow?: boolean
 }) {
-  const open = usePanelShown(task?.id ?? null)
+  const shown = usePanelShown(task?.id ?? null)
+  // A package that draws the panel's frame keeps the column up: its own tabs live there.
+  const framed = useActiveThemePackage()?.manifest.slots?.["panel.frame"]?.component !== undefined
+  const open = shown || (framed && !!task)
   if (!narrow && !open) return null
   if (task) return <TaskPanel key={task.id} model={model} task={task} narrow={narrow} />
   if (!remoteHost) return null
   return (
-    <aside className={sidePanelClass(false)}>
+    <aside data-tp-region="panel" className={sidePanelClass(false)}>
       <RemoteNotice host={remoteHost} onMachines={() => openMachines(model)} />
     </aside>
   )

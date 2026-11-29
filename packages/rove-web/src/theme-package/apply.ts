@@ -37,13 +37,15 @@ export function applyThemePackage(
   root.dataset.tpPack = pack.id
 }
 
-/** An engine's tint from the active package's `engineColors`. */
+/** An engine's tint from the active package's `engineColors`: by its id, else by the built-in engine it runs. */
 export function engineColorForPack(
   manifest: ThemePackageManifest | null | undefined,
-  engineId: string | undefined,
+  engine: string | { readonly id: string | null; readonly protocol?: string } | null | undefined,
   mode: Mode,
 ): string | undefined {
   if (!manifest?.engineColors) return undefined
   const map = resolveEngineColors(manifest, mode)
-  return (engineId && map[engineId]) || map.default
+  const id = typeof engine === "string" ? engine : engine?.id
+  const protocol = typeof engine === "string" ? undefined : engine?.protocol
+  return (id && map[id]) || (protocol && map[protocol]) || map.default
 }

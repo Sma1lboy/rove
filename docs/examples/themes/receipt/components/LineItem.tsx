@@ -1,57 +1,78 @@
 import React from "react"
-import { Css, STATUS } from "./paper.tsx"
+import { EngineGlyph, elapsed, fmtK, status } from "./paper.tsx"
+import { Css } from "./style.tsx"
+import { words } from "./words.ts"
 
-interface LineItemProps {
+interface RowProps {
   readonly data: {
+    readonly id: string
     readonly title: string
     readonly branch?: string
+    readonly repo?: string
+    readonly worktree?: string
+    readonly engineId?: string
+    readonly engineFamily?: string
+    readonly engineName?: string
+    readonly engineColor?: string
+    readonly model?: string
     readonly statusKind: string
     readonly selected: boolean
     readonly depth: number
-    readonly pr?: { readonly number: number }
-    readonly age?: string
-    readonly todos?: { readonly done: number; readonly total: number }
     readonly diffStats?: { readonly added: number; readonly removed: number }
     readonly onSelect: () => void
     readonly onMenu?: (event: unknown) => void
+    readonly sessions?: readonly { readonly id: string; readonly createdAt?: number }[]
+    readonly context?: { readonly used: number } | null
+    readonly decisions?: readonly { readonly sessionId: string }[]
   }
+  readonly locale: string
 }
 
-/** A session as a receipt line: the title is the item, its status sits where the price would. */
-export default function LineItem({ data }: LineItemProps) {
-  const status = STATUS[data.statusKind] ?? STATUS.idle
-  const metrics = [
-    data.age && ["for", data.age],
-    data.diffStats && ["diff", `+${data.diffStats.added}/−${data.diffStats.removed}`],
-    data.todos && ["todo", `${data.todos.done}/${data.todos.total}`],
-    data.pr && ["pr", `#${data.pr.number}`],
-  ].filter(Boolean) as [string, string][]
+/** A session as a receipt line item; the selected one unfolds a stub with its running totals. */
+export default function Row({ data, locale }: RowProps) {
+  const w = words(locale)
+  const st = status(data.statusKind, locale)
+  const created = data.selected ? data.sessions?.find((s) => s.id === data.id)?.createdAt : undefined
+  const cells: [string, string][] = []
+  if (created) cells.push([w("elapsed"), elapsed(Date.now() - created)])
+  if (data.selected && data.context?.used) cells.push([w("tokens"), fmtK(data.context.used)])
+  if (data.diffStats) cells.push([w("changed"), `+${data.diffStats.added}/-${data.diffStats.removed}`])
+  const foot = [data.worktree ? `wt: ${data.worktree}` : data.repo, data.model].filter(Boolean).join(" · ")
   return (
     <button
       type="button"
-      className="rc-item"
-      aria-current={data.selected || undefined}
-      style={{ paddingLeft: 14 + data.depth * 12 }}
+      className="rc-root rc-row"
+      aria-current={data.selected}
+      style={{ paddingLeft: data.depth * 12 }}
       onClick={data.onSelect}
       onContextMenu={data.onMenu}
     >
       <Css />
-      <span className="rc-title">{data.title}</span>
-      <span className="rc-price" style={{ color: status.color }}>
-        <i />
-        {status.label}
+      <span className="rc-row-main">
+        <EngineGlyph family={data.engineFamily} color={data.engineColor} />
+        <span className="rc-row-info">
+          <span className="rc-row-title">{data.title}</span>
+          <span className="rc-row-sub">{data.branch || data.repo || data.engineName || ""}</span>
+        </span>
+        {data.decisions?.some((d) => d.sessionId === data.id) && <span className="rc-ask">{w("toStamp")}</span>}
+        <span className={`rc-chip ${st.cls}`}>
+          <i />
+          {st.label}
+        </span>
       </span>
-      {data.branch && <span className="rc-branch">{data.branch}</span>}
-      {data.selected && metrics.length > 0 && (
-        <span className="rc-dots">
-          {metrics.map(([key, value], i) => (
-            <React.Fragment key={key}>
-              {i > 0 && <span className="rc-lead" />}
-              <span>
-                <b>{key}</b> {value}
-              </span>
-            </React.Fragment>
-          ))}
+      {data.selected && (cells.length > 0 || foot) && (
+        <span className="rc-stub rc-tnum">
+          {cells.length > 0 && (
+            <span className="rc-stub-metrics">
+              {cells.map(([k, v]) => (
+                <span className="rc-stub-cell" key={k}>
+                  <small>{k}</small>
+                  <b>{v}</b>
+                </span>
+              ))}
+            </span>
+          )}
+          {foot && <span className="rc-stub-foot">{foot}</span>}
         </span>
       )}
     </button>

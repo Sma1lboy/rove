@@ -120,12 +120,14 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
   useEffect(() => {
     setState({ kind: "loading" })
     setStreaming(false)
+    // No task: a caller that is not reading one yet.
+    if (!taskId) return
     void load()
     return () => {
       turn.current++
       busy.current = false
     }
-  }, [load])
+  }, [load, taskId])
 
   // Subscribe to bridge `transcript.update` pushes once initial load settles (`ready` or `terminal`).
   const loadedKind = state.kind === "ready" || state.kind === "terminal" ? state.kind : null

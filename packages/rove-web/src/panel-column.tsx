@@ -29,7 +29,6 @@ import { useMode } from "./task-colors.ts"
 import { todoCount } from "./task-todos.ts"
 import { engineColorForPack } from "./theme-package/apply.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
-import { usePanelSectionExtras } from "./theme-package/panel-data.ts"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { TranscriptView } from "./transcript-view.tsx"
 import { COLUMN_TITLE, SIDE_DIVIDER, SIDE_VIEW, iconButton, sideHeadClass } from "./ui/panel.ts"
@@ -190,7 +189,6 @@ export function ColumnView({
 }: { model: AppModel; task: TaskRow; column: Column; narrow: boolean; restored: boolean; index: number }) {
   const pack = useActiveThemePackage()
   const mode = useMode()
-  const extras = usePanelSectionExtras(model, task, pack, mode)
   const defaultBody =
     column.kind === "browser" ? (
       <BrowserTabs model={model} task={task} column={column} restored={restored} />
@@ -228,12 +226,13 @@ export function ColumnView({
         repo: task.repo ? task.repo.split("/").pop() : undefined,
         engineId: task.engine?.id ?? undefined,
         engineName: task.engine?.name,
-        engineColor: engineColorForPack(pack?.manifest, task.engine?.id ?? undefined, mode),
+        model: task.model,
+        engineFamily: task.engine?.protocol,
+        engineColor: engineColorForPack(pack?.manifest, task.engine, mode),
         statusKind: task.rowStatus?.kind ?? "idle",
         diffStats,
         todos,
         pr: task.pr?.number ? { number: task.pr.number, state: task.pr.lifecycle, url: task.pr.url } : undefined,
-        ...extras,
       }}
       fallback={defaultBody}
     />

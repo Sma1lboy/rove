@@ -39,14 +39,24 @@ const NAV: readonly NavItem[] = [
   { id: "issues", label: "issues", mod: "issues" },
 ]
 
-export function PageNav({ model }: { model: AppModel }) {
+/** The rail's page destinations, for the nav and for a theme package's rail header. */
+export function usePageNav(model: AppModel): { id: string; label: string; active: boolean; onOpen: () => void }[] {
   const { nav } = useCopy()
   const open = useStore(page)
   // As the TUI rail: Mods is a destination only while some mod has a pane open.
   const hasMods = useStore(model.mods).length > 0
   const installed = useStore(model.installedMods)
   const shown = NAV.filter((item) => !item.mod || installed.has(item.mod))
-  const items = [...shown, ...(hasMods ? [MODS_NAV] : [])]
+  return [...shown, ...(hasMods ? [MODS_NAV] : [])].map((item) => ({
+    id: item.id,
+    label: nav[item.label],
+    active: open === item.id,
+    onOpen: () => openPage(item.id),
+  }))
+}
+
+export function PageNav({ model }: { model: AppModel }) {
+  const items = usePageNav(model)
   return (
     <div className={RAIL_NAV}>
       {/* Starting a task is the first destination, drawn like the pages under it. */}
@@ -54,8 +64,8 @@ export function PageNav({ model }: { model: AppModel }) {
         {t("rail.newTask")}
       </RailNavRow>
       {items.map((item) => (
-        <RailNavRow key={item.id} active={open === item.id} onSelect={() => openPage(item.id)}>
-          {nav[item.label]}
+        <RailNavRow key={item.id} active={item.active} onSelect={item.onOpen}>
+          {item.label}
         </RailNavRow>
       ))}
     </div>

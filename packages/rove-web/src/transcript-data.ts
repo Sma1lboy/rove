@@ -62,6 +62,8 @@ export interface ToolLine {
   readonly name: string
   /** The one argument that says what the call did: a command, a path, a pattern. */
   readonly summary: string
+  /** The call's input as the engine wrote it. */
+  readonly input?: unknown
 }
 
 export interface Entry {
@@ -80,9 +82,36 @@ export interface Transcript {
   readonly entries: readonly Entry[]
   /** Calls whose result came back as an error; a result may land on a later page than its call. */
   readonly failed: ReadonlySet<string>
+  /** Each call's result as text, by call id, cut at `OUTPUT_CHARS`. */
+  readonly outputs: ReadonlyMap<string, string>
+  /** When each call's result was written, by call id. */
+  readonly ended: ReadonlyMap<string, string>
+  /** The engine's written reasoning, by the index of the message it came in. The Chat tab does not draw it. */
+  readonly thoughts: ReadonlyMap<number, { readonly at: string; readonly text: string }>
 }
 
-export const EMPTY: Transcript = { entries: [], failed: new Set() }
+export const EMPTY: Transcript = {
+  entries: [],
+  failed: new Set(),
+  outputs: new Map(),
+  ended: new Map(),
+  thoughts: new Map(),
+}
+
+const OUTPUT_CHARS = 4000
+
+/** A tool result as text: a string as is, text parts joined, anything else as JSON. */
+function outputText(output: unknown): string {
+  const text =
+    typeof output === "string"
+      ? output
+      : Array.isArray(output)
+        ? output.map((part) => (typeof part?.text === "string" ? part.text : "")).join("\n")
+        : output == null
+          ? ""
+          : JSON.stringify(output)
+  return text.slice(0, OUTPUT_CHARS)
+}
 
 const SUMMARY_KEYS = ["command", "cmd", "file_path", "path", "pattern", "query", "url", "description", "prompt"]
 const SUMMARY_CHARS = 100
@@ -121,27 +150,57 @@ function roleOf(role: string | undefined): Entry["role"] | null {
 }
 
 /** One history page's messages as entries; a message that only carries tool results or thinking has nothing to read and is skipped. */
-function parsePage(messages: readonly RawMessage[], firstIndex: number): { entries: Entry[]; failed: string[] } {
+function parsePage(
+  messages: readonly RawMessage[],
+  firstIndex: number,
+): {
+  entries: Entry[]
+  failed: string[]
+  outputs: [string, string][]
+  ended: [string, string][]
+  thoughts: [number, { at: string; text: string }][]
+} {
   const entries: Entry[] = []
   const failed: string[] = []
+  const outputs: [string, string][] = []
+  const ended: [string, string][] = []
+  const thoughts: [number, { at: string; text: string }][] = []
   messages.forEach((message, offset) => {
     const role = roleOf(message.role)
     if (!role) return
     const texts: string[] = []
     const tools: ToolLine[] = []
     const images: string[] = []
+    const thought = (message.blocks ?? []).flatMap((b) =>
+      b.type === "thinking" && b.text?.trim() ? [b.text.trim()] : [],
+    )
+    if (thought.length > 0)
+      thoughts.push([
+        firstIndex + offset,
+        { at: message.timestamp ?? "", text: thought.join("\n\n").slice(0, OUTPUT_CHARS) },
+      ])
     for (const block of message.blocks ?? []) {
       if (block.type === "text" && block.text?.trim()) texts.push(block.text.trim())
       else if (block.type === "image" && block.path) images.push(block.path)
       else if (block.type === "tool_call") {
-        tools.push({ callId: block.callId ?? "", name: block.name ?? "tool", summary: toolSummary(block.input) })
-      } else if (block.type === "tool_result" && block.isError && block.callId) failed.push(block.callId)
+        tools.push({
+          callId: block.callId ?? "",
+          name: block.name ?? "tool",
+          summary: toolSummary(block.input),
+          input: block.input,
+        })
+      } else if (block.type === "tool_result" && block.callId) {
+        if (block.isError) failed.push(block.callId)
+        const text = outputText(block.output)
+        if (text) outputs.push([block.callId, text])
+        if (message.timestamp) ended.push([block.callId, message.timestamp])
+      }
     }
     if (texts.length === 0 && tools.length === 0 && images.length === 0) return
     const entry = { index: firstIndex + offset, role, at: message.timestamp ?? "", text: texts.join("\n\n"), tools }
     entries.push(images.length > 0 ? { ...entry, images } : entry)
   })
-  return { entries, failed }
+  return { entries, failed, outputs, ended, thoughts }
 }
 
 /** `page` folded into `base`: its entries replace any of the same index, and the whole stays in index order. */
@@ -150,7 +209,10 @@ export function addPage(base: Transcript, messages: readonly RawMessage[], first
   const byIndex = new Map(base.entries.map((entry) => [entry.index, entry]))
   for (const entry of page.entries) byIndex.set(entry.index, entry)
   const failed = page.failed.length > 0 ? new Set([...base.failed, ...page.failed]) : base.failed
-  return { entries: [...byIndex.values()].sort((a, b) => a.index - b.index), failed }
+  const outputs = page.outputs.length > 0 ? new Map([...base.outputs, ...page.outputs]) : base.outputs
+  const ended = page.ended.length > 0 ? new Map([...base.ended, ...page.ended]) : base.ended
+  const thoughts = page.thoughts.length > 0 ? new Map([...base.thoughts, ...page.thoughts]) : base.thoughts
+  return { entries: [...byIndex.values()].sort((a, b) => a.index - b.index), failed, outputs, ended, thoughts }
 }
 
 /** A message's words and the images its text names: Rove's own `images[N]: /path` lines come out of the text, to be drawn as previews. */

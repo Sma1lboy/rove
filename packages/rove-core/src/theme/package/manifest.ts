@@ -11,6 +11,7 @@ import { isObject } from "../../lib/is-object.ts"
 import { validateTheme } from "../schema.ts"
 import type { ThemeJson } from "../theme-data.ts"
 import { rejectUnknownKeys, typeLabel, validateEngineColors } from "./engine-colors.ts"
+import { SLOT_DATA_KINDS, type SlotDataKind } from "./slot-data.ts"
 import { SLOT_FIELDS, THEME_SLOTS, type ThemeSlotId } from "./slots.ts"
 import {
   THEME_BORDER_STYLES,
@@ -56,6 +57,7 @@ const LAYOUT_KEYS = new Set([
   "radiusXs",
   "density",
   "railWidth",
+  "panelWidth",
   "borderStyle",
   "statusBar",
 ])
@@ -69,6 +71,7 @@ const SLOT_SPEC_KEYS = new Set([
   "hidden",
   "surface",
   "variant",
+  "data",
 ])
 
 function checkIntRange(
@@ -119,6 +122,7 @@ function validateLayout(raw: unknown, issues: ThemeValidationIssue[]): ThemeLayo
   const radiusXs = checkIntRange(raw, "radiusXs", 0, 16, issues)
   const density = checkEnum(raw.density, THEME_DENSITIES, "layout.density", issues)
   const railWidth = checkIntRange(raw, "railWidth", 180, 420, issues)
+  const panelWidth = checkIntRange(raw, "panelWidth", 280, 900, issues)
   const borderStyle = checkEnum(raw.borderStyle, THEME_BORDER_STYLES, "layout.borderStyle", issues)
   const statusBar = checkEnum(raw.statusBar, THEME_STATUS_BAR_MODES, "layout.statusBar", issues)
   return {
@@ -130,6 +134,7 @@ function validateLayout(raw: unknown, issues: ThemeValidationIssue[]): ThemeLayo
     ...(radiusXs !== undefined ? { radiusXs } : {}),
     ...(density !== undefined ? { density } : {}),
     ...(railWidth !== undefined ? { railWidth } : {}),
+    ...(panelWidth !== undefined ? { panelWidth } : {}),
     ...(borderStyle !== undefined ? { borderStyle } : {}),
     ...(statusBar !== undefined ? { statusBar } : {}),
   }
@@ -234,6 +239,18 @@ function validateSlotSpec(
   const surface = checkEnum(raw.surface, THEME_SLOT_SURFACES, `${base}.surface`, issues)
   const variant = checkEnum(raw.variant, THEME_SLOT_VARIANTS, `${base}.variant`, issues)
 
+  let data: SlotDataKind[] | undefined
+  if (raw.data !== undefined) {
+    const known = SLOT_DATA_KINDS as readonly unknown[]
+    if (!Array.isArray(raw.data) || raw.data.some((kind) => !known.includes(kind))) {
+      issues.push({ path: `${base}.data`, message: `must be an array of ${SLOT_DATA_KINDS.join(", ")}` })
+    } else if (raw.component === undefined) {
+      issues.push({ path: `${base}.data`, message: `"data" requires "component": only a component reads it` })
+    } else {
+      data = [...new Set(raw.data as SlotDataKind[])]
+    }
+  }
+
   if (raw.component !== undefined && raw.tree !== undefined) {
     issues.push({ path: base, message: `cannot set both "component" and "tree" on the same slot` })
   }
@@ -250,6 +267,7 @@ function validateSlotSpec(
     ...(hidden !== undefined ? { hidden } : {}),
     ...(surface !== undefined ? { surface } : {}),
     ...(variant !== undefined ? { variant } : {}),
+    ...(data !== undefined ? { data } : {}),
   }
 }
 

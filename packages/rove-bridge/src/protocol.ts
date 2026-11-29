@@ -182,7 +182,10 @@ export interface TaskRow {
   /** The daemon's status of each of the task's tabs, by tab id, pushed with the row. Absent = no reading. */
   readonly tabStatus?: Readonly<Record<string, TabStatus>>
   /** Display name comes from the engine registry; the app never hardcodes vendors. */
-  readonly engine: { readonly id: string | null; readonly name: string } | null
+  /** `protocol`: the built-in engine a preset runs (a second Claude account is still `claude`); absent when unknown. */
+  readonly engine: { readonly id: string | null; readonly name: string; readonly protocol?: string } | null
+  /** The model the task was started with, as stored; absent when the engine picked its own. */
+  readonly model?: string
   readonly pr: TaskRowPr | null
   /** PRs the task's session opened anywhere (`rove api pr-attach`), newest last; absent = none. */
   readonly sessionPrs?: readonly TaskRowPr[]

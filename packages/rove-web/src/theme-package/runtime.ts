@@ -79,6 +79,8 @@ export interface ThemeSlotComponentProps<K extends ThemeSlotId = ThemeSlotId> {
   readonly spec: ThemeSlotSpec
   readonly tokens: Readonly<Record<string, string>>
   readonly mode: "dark" | "light"
+  /** The interface language, for a package's own words. */
+  readonly locale: "en" | "zh"
 }
 
 export type SlotComponentMap = Readonly<Partial<{ [K in ThemeSlotId]: ComponentType<ThemeSlotComponentProps<K>> }>>

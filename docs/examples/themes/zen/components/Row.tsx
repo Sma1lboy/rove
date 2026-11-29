@@ -1,64 +1,93 @@
-import React, { type CSSProperties } from "react"
-import { Css, STATUS } from "./zen.tsx"
+import type React from "react"
+import { type CSSProperties, useEffect, useRef, useState } from "react"
+import { Css, Dot, verb, words, zenStatus } from "./shared.tsx"
 
-interface RowProps {
+interface Props {
+  readonly locale?: string
   readonly data: {
+    readonly id: string
     readonly title: string
     readonly branch?: string
+    readonly worktree?: string
     readonly engineColor?: string
     readonly statusKind: string
     readonly selected: boolean
     readonly depth: number
-    readonly pr?: { readonly number: number }
+    readonly pr?: { readonly number: number; readonly state: string }
     readonly age?: string
     readonly diffStats?: { readonly added: number; readonly removed: number }
+    readonly activity?: readonly { sessionId: string; kind: string; at: number; detail: string }[]
     readonly onSelect: () => void
     readonly onMenu?: (event: unknown) => void
   }
 }
 
-/** A session as one line of type: the dot breathes while it runs, the title's weight says how much it wants you. */
-export default function Row({ data }: RowProps) {
-  const status = STATUS[data.statusKind] ?? STATUS.idle
-  const waiting = data.statusKind === "needs-input" || data.statusKind === "attention"
-  const style = {
-    "--zen-engine": data.engineColor ?? "var(--accent)",
-    paddingLeft: 16 + data.depth * 14,
-  } as CSSProperties
+/** A session as one line of type: weight and the breathing dot carry the status; selected, an engine hairline and a sub-line. */
+export default function Row({ data, locale }: Props) {
+  const w = words(locale)
+  const status = zenStatus(data.statusKind, data.pr?.state)
+  const mine = (data.activity ?? []).filter((e) => e.sessionId === data.id && e.kind !== "thinking")
+  const lastTool = [...mine].reverse().find((e) => e.kind === "tool" || e.kind === "tool-failed")
+  const lastAt = mine.length ? mine[mine.length - 1].at : 0
+
+  // A real new event from this session makes its dot's halo burst once.
+  const seen = useRef(lastAt)
+  const [burst, setBurst] = useState(false)
+  useEffect(() => {
+    if (lastAt <= seen.current) return
+    seen.current = lastAt
+    setBurst(true)
+    const t = setTimeout(() => setBurst(false), 900)
+    return () => clearTimeout(t)
+  }, [lastAt])
+
+  const tag =
+    status === "waiting"
+      ? w.tag_waiting
+      : status === "error"
+        ? w.tag_error
+        : status === "done"
+          ? w.tag_done
+          : status === "busy"
+            ? w.tag_busy
+            : status === "running"
+              ? verb(lastTool?.detail ?? "")
+              : data.pr
+                ? `#${data.pr.number}`
+                : (data.age ?? "")
+  const color = status === "error" ? "var(--z-err)" : (data.engineColor ?? "var(--z-ink3)")
   return (
     <button
       type="button"
-      className="zen-row"
-      data-status={data.statusKind}
+      className="zen-root zen-row"
+      data-status={status}
       aria-current={data.selected || undefined}
-      style={style}
+      style={{ paddingLeft: 28 + data.depth * 14, "--zc": color } as CSSProperties}
       onClick={data.onSelect}
-      onContextMenu={data.onMenu}
+      onContextMenu={data.onMenu as React.MouseEventHandler}
     >
       <Css />
-      <span className="zen-dot" />
-      <span
-        className="zen-title"
-        style={{ fontWeight: status.weight, color: data.selected || waiting ? "var(--ink)" : undefined }}
-      >
-        {data.title}
+      <span className="zen-row-main">
+        <span className={burst ? "zen-burst-wrap" : undefined} style={{ display: "contents" }}>
+          <Dot status={status} color={data.engineColor} />
+        </span>
+        <span className="zen-title">{data.title}</span>
+        <span className="zen-stag">{tag}</span>
       </span>
-      <span className="zen-state" style={{ color: status.label ? status.color : undefined }}>
-        {status.label || (data.pr ? `#${data.pr.number}` : data.age)}
-      </span>
+      <span className="zen-sline" data-on={data.selected} />
       {data.selected && (
-        <span className="zen-sub">
-          <span className="zen-branch">{data.branch}</span>
-          {data.diffStats && (
-            <span>
-              <span style={{ color: "var(--success)" }}>+{data.diffStats.added}</span>{" "}
-              <span style={{ color: "var(--error)" }}>−{data.diffStats.removed}</span>
-            </span>
+        <span className="zen-ssub">
+          <span className="zen-br">{data.branch ?? data.worktree ?? "—"}</span>
+          {data.diffStats && (data.diffStats.added > 0 || data.diffStats.removed > 0) && (
+            <>
+              <span>·</span>
+              <span className="zen-add">+{data.diffStats.added}</span>
+              <span className="zen-rem">−{data.diffStats.removed}</span>
+            </>
           )}
-          {status.label && data.age && <span style={{ marginLeft: "auto" }}>{data.age}</span>}
+          {data.age && <span style={{ marginLeft: "auto" }}>{data.age}</span>}
         </span>
       )}
-      {data.selected && <span className="zen-line" />}
     </button>
   )
 }
