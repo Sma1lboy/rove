@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { compositionFix, editBytes, inputFix, pasteStaysEditable } from "../src/term-dictation.ts"
+import type { Terminal } from "@xterm/xterm"
+import { attachDictationGuard, compositionFix, editBytes, inputFix, pasteStaysEditable } from "../src/term-dictation.ts"
 
 const DEL = "\x7f"
 
@@ -59,4 +60,40 @@ test("a pasted phrase can be replaced by a later paste; a long or multi-line pas
   expect(editBytes(raw, "")).toBe(DEL.repeat(13))
   expect(pasteStaysEditable("line one\nline two")).toBe(false)
   expect(pasteStaysEditable("x".repeat(501))).toBe(false)
+})
+
+test("a third-party keyboard's text that xterm read too early still reaches the PTY, once", async () => {
+  // iOS fires the keyboard's keydown (keyCode 229), runs xterm's 0 ms read of the textarea, and only then inserts.
+  const area = Object.assign(new EventTarget(), { value: "" })
+  const xterm = { emit: (_data: string) => {} }
+  const term = {
+    textarea: area,
+    element: area,
+    onData: (listener: (data: string) => void) => {
+      xterm.emit = listener
+      return { dispose() {} }
+    },
+  } as unknown as Terminal
+  const sent: string[] = []
+  attachDictationGuard(
+    term,
+    (data) => sent.push(data),
+    () => ({ dispose() {} }),
+  )
+  const type = (text: string) => {
+    area.dispatchEvent(Object.assign(new Event("keydown"), { keyCode: 229, key: text }))
+    area.value += text
+    area.dispatchEvent(Object.assign(new Event("input"), { inputType: "insertText", data: text, isComposing: false }))
+  }
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+  type("中文")
+  await tick()
+  expect(sent).toEqual(["中文"])
+
+  // When xterm's read does see it, nothing is sent twice.
+  type("你好")
+  xterm.emit("你好")
+  await tick()
+  expect(sent).toEqual(["中文"])
 })
