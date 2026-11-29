@@ -164,7 +164,7 @@ function EntryView(props: {
         <span className={s.CHAT_WHEN} data-tp-part="entry-time">
           {timeOf(entry.at)}
         </span>
-        <Button className={s.CHAT_COPY} onClick={props.onCopy}>
+        <Button className={s.CHAT_COPY} data-tp-part="entry-copy" onClick={props.onCopy}>
           {t("transcript.copy")}
         </Button>
       </header>
@@ -182,7 +182,7 @@ function EntryView(props: {
           open={props.show.open || toolsMatch(entry, props.needle)}
           data-tp-part="tools-fold"
         >
-          <summary className={s.CHAT_FOLD_SUMMARY}>
+          <summary className={s.CHAT_FOLD_SUMMARY} data-tp-part="tools-summary">
             <span className={s.CHAT_FOLD_CHEVRON}>›</span>
             {t("transcript.tools", { count: entry.tools.length })}
             {bad > 0 && <span className={s.CHAT_TOOL_FAILED}>{t("transcript.toolsFailed", { count: bad })}</span>}

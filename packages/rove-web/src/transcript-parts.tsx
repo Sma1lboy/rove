@@ -108,7 +108,11 @@ export function ToolRow(props: {
     )
   return (
     <details className={s.CHAT_TOOL_FOLD} open={show.open && (edit !== null || tail !== null)} {...marks}>
-      <summary className={s.CHAT_TOOL_OPEN} title={`${tool.name} ${tool.full ?? tool.summary}`.slice(0, 600)}>
+      <summary
+        className={s.CHAT_TOOL_OPEN}
+        data-tp-part="tool-line"
+        title={`${tool.name} ${tool.full ?? tool.summary}`.slice(0, 600)}
+      >
         {line}
       </summary>
       {tool.full && (

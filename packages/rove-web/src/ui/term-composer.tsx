@@ -348,7 +348,12 @@ export function TermComposerBar(props: {
       }}
     >
       <div className={ROW} data-tp-part="composer-row" {...props.drop}>
-        {props.attached && <div className={CHIPS}>{props.attached}</div>}
+        {props.attached && (
+          // In a package's layout the tray takes no room until something is attached.
+          <div className={props.inPackage ? `${CHIPS} empty:hidden` : CHIPS} data-tp-part="composer-attachments">
+            {props.attached}
+          </div>
+        )}
         {props.suggest && <div className={SUGGEST}>{props.suggest}</div>}
         {props.dropHint && <DropHint label={props.dropHint} />}
         {props.attach}

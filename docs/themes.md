@@ -324,13 +324,15 @@ default theme, and Settings names the file and line.
 
 Every part of these controls carries a `data-tp-part` attribute, and that is
 how a package restyles them from its stylesheet
-(`[data-tp-pack="zen"] [data-tp-part="composer-row"] { … }`):
+(`[data-tp-pack="zen"] [data-tp-part="composer-row"] { … }`). A part a design
+has no place for (the who and time line over each message, say) is hidden the
+same way:
 
 | Control | Parts |
 |---|---|
-| Composer | `composer`, `composer-row`, `composer-field`, `composer-input`, `composer-send` |
+| Composer | `composer`, `composer-row`, `composer-attachments` (empty until something is attached), `composer-field`, `composer-input`, `composer-send` |
 | Search field | `search` |
-| Transcript | `transcript`, `transcript-bar`, `transcript-thread`, `entry` (with `data-role`), `entry-head`, `entry-who`, `entry-time`, `thinking`, `tools-fold`, `tool` (with `data-tool` and `data-failed`), `tool-name`, `tool-arg`, `tool-time`, `tool-full`, `tool-output`, `tool-edit` (its lines have `data-line="add"` or `"del"`), `notice` (with `data-status`) |
+| Transcript | `transcript`, `transcript-bar`, `transcript-thread`, `entry` (with `data-role`), `entry-head`, `entry-who`, `entry-time`, `entry-copy`, `thinking`, `tools-fold`, `tools-summary`, `tool` (with `data-tool` and `data-failed`), `tool-line`, `tool-name`, `tool-arg`, `tool-time`, `tool-full`, `tool-output`, `tool-edit` (its lines have `data-line="add"` or `"del"`), `notice` (with `data-status`) |
 | Decision | `decision` (with `data-answered`), `decision-option` (with `data-recommended`), `decision-input` |
 
 A component file may import other files in the package (`./shared.tsx`).
