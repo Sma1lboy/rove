@@ -246,7 +246,9 @@ beyond a plain row carry:
   `engineColor`, `model`,
   `statusKind`) and its tabs (`tabs`, `onSelectTab`). `session.body` and
   `session.footer` also have `onSend(text)`, which types into the session's
-  engine and submits. `session.body`'s `defaultNode` is the terminal: draw it
+  engine and submits. All three have `onShowView(kind)`, which shows one of
+  Rove's own views of the session (`files`, `diff`, `chat`, ...): the side
+  panel's column, or on a phone the pane. `session.body`'s `defaultNode` is the terminal: draw it
   to show the terminal, leave it out to show something else there, or switch
   between the two.
 - **`panel.frame`**: the right column, which stays open for every session while
