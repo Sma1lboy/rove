@@ -363,7 +363,8 @@ The bar data is everything `shell.topBar` gets (`counts`, `onFilter`, `pages`,
 `onOpenInbox`), plus what moves between the panes:
 
 - `pane`: `"list"`, `"session"` or `"page"`. `onShowList()` and
-  `onShowSession()` switch (the session is the selected one).
+  `onShowSession()` switch (the session is the selected one). `title` is the
+  session's title or the page's name.
 - `views`, `view`, `onShowView(kind)`: what the open session can show
   (`terminal`, then Rove's own views such as `chat`, `files`, `diff`), the one
   on screen, and the way to show another.

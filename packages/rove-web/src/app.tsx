@@ -244,6 +244,7 @@ function Shell({ model }: { model: AppModel }) {
     ? {
         ...shell,
         pane: surface === "sidebar" ? "list" : pageOn !== null || composing || viewOn ? "page" : "session",
+        title: pages.find((link) => link.active)?.label ?? (pageOn === null && !composing ? (task?.label ?? "") : ""),
         onShowList: backToTasks,
         onShowSession: () => {
           page.set(null)

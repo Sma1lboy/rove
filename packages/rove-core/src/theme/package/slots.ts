@@ -149,6 +149,8 @@ export interface PackageViewSlotData extends SlotShellData {
 export interface PhoneBarSlotData extends SlotShellData {
   /** `list`: the session list. `session`: the open session. `page`: one of Rove's pages or the new-session form. */
   readonly pane: "list" | "session" | "page"
+  /** What the pane behind the list shows: the session's title, or the page's name; "" for neither. */
+  readonly title: string
   readonly onShowList: () => void
   /** Opens the selected session; does nothing with none selected. */
   readonly onShowSession: () => void
