@@ -37,6 +37,16 @@ bridge, and ⌘Q quits and stops the bridge. Windows and Linux keep quitting
 when the last window closes, since a windowless app there has nowhere to be
 reopened from. No Rove chord moved; this is the platform's own menu item.
 
+## PROPOSED: `.` hides dot entries on the Files All tab
+
+**2026-11-29 — PROPOSED, owner sign-off pending.** With the Files pane focused
+on the All tab, `.` hides every file and folder whose name starts with a dot,
+and a line under the tabs says they are hidden; `.` again shows them. The
+cursor stays on the row it was on. Changes and search are unaffected.
+
+**Why `.`.** The key names what it hides, and it was free in the Files scope.
+Files-scoped only: nothing global is added or moved.
+
 ## PROPOSED: `/` searches file names and text in the Files pane
 
 **2026-11-26 — PROPOSED, owner sign-off pending.** With the Files pane

@@ -42,7 +42,7 @@ import {
   sameStatusEntries,
   statusRows,
 } from "../../../tui/panes/filetree/rows"
-import { type TreeNode, buildTree } from "../../../tui/panes/filetree/tree"
+import { type TreeNode, buildTree, withoutDotEntries } from "../../../tui/panes/filetree/tree"
 import { useBindings } from "../../lib/keymap"
 import { useLatest } from "../../lib/use-latest"
 import { useTerminalSize } from "../../lib/use-terminal-size"
@@ -93,6 +93,10 @@ export function FileTree(props: FileTreeProps) {
   const [error, setError] = useState<string | null>(null)
   // Expanded directory paths (worktree-relative). Reset on worktree change.
   const [expandedDirs, setExpandedDirs] = useState<ReadonlySet<string>>(() => new Set())
+  // `.` on the All tab; kept across task switches, like a view preference.
+  const [showDot, setShowDot] = useState(true)
+  // The row the cursor sat on when `.` flipped, re-found once the rows rebuild.
+  const keepCursorPath = useRef<string | null>(null)
 
   const pathRef = useLatest(props.worktreePath)
   const tabRef = useLatest(tab)
@@ -250,7 +254,10 @@ export function FileTree(props: FileTreeProps) {
 
   // Tree built once per `allFiles` change and reused while expansion
   // state mutates — flattening below is O(visible-rows).
-  const tree = useMemo<TreeNode | null>(() => (allFiles == null ? null : buildTree(allFiles)), [allFiles])
+  const tree = useMemo<TreeNode | null>(
+    () => (allFiles == null ? null : buildTree(showDot ? allFiles : withoutDotEntries(allFiles))),
+    [allFiles, showDot],
+  )
 
   // Reconciled so unchanged rows keep identity and opentui reuses renderables.
   const prevRows = useRef<readonly Row[]>([])
@@ -277,6 +284,16 @@ export function FileTree(props: FileTreeProps) {
     void search.active
     setCursorIndex(0)
   }, [search.query, search.active])
+
+  // Same render as the `.` flip, so `rows` is already the new listing; a hidden row sends the cursor to the top.
+  useEffect(() => {
+    void showDot
+    const keep = keepCursorPath.current
+    if (keep == null) return
+    keepCursorPath.current = null
+    const index = rows.findIndex((r) => r.path === keep)
+    setCursorIndex(index < 0 ? 0 : index)
+  }, [showDot, rows])
 
   // Clamp a preserved cursor when a refresh shrinks the list.
   useEffect(() => {
@@ -362,6 +379,11 @@ export function FileTree(props: FileTreeProps) {
         // Branch scope diffs vs the resolved base; working scope vs HEAD.
         props.onOpenDiff?.(spec, scope === "branch" && base != null ? base : undefined)
       },
+      toggleHidden: () => {
+        if (tab !== "all") return
+        keepCursorPath.current = rows[cursorIndex]?.path ?? null
+        setShowDot((v) => !v)
+      },
       openDiffAll: () => {
         props.onOpenDiff?.(".", scope === "branch" && base != null ? base : undefined)
       },
@@ -412,6 +434,7 @@ export function FileTree(props: FileTreeProps) {
         search={search.active ? search : undefined}
         resultCount={rows.length}
         onSelectTab={setTab}
+        dotHidden={!showDot}
         onDiffAll={
           props.onOpenDiff
             ? () => props.onOpenDiff?.(".", scope === "branch" && base != null ? base : undefined)

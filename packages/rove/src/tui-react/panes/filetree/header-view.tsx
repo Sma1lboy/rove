@@ -24,6 +24,8 @@ export type FileTreeHeaderProps = {
   /** Whole-worktree combined diff, as a chip: its `D` binding is still
    *  PROPOSED (docs/design/keybinding-decisions.md). */
   onDiffAll?: () => void
+  /** All tab: `.` is hiding dot entries, so say so (the tree alone can't). */
+  dotHidden?: boolean
 }
 
 /** One tab: the active one in the accent, the others brighten under the pointer. */
@@ -104,7 +106,13 @@ export function FileTreeHeaderView(props: FileTreeHeaderProps) {
           ) : null}
         </box>
       ) : (
-        <box flexDirection="row" paddingBottom={1} flexShrink={0} />
+        <box flexDirection="row" paddingBottom={1} flexShrink={0}>
+          {props.dotHidden ? (
+            <text fg={theme.textMuted} wrapMode="none">
+              {t("files.dotHidden")}
+            </text>
+          ) : null}
+        </box>
       )}
     </>
   )

@@ -54,3 +54,8 @@ function sortTree(node: TreeNode): void {
   node.children.sort((a, b) => compareFileEntries({ name: a.name, dir: a.isDir }, { name: b.name, dir: b.isDir }))
   for (const c of node.children) sortTree(c)
 }
+
+/** Paths with no dot-named segment (`.github/x`, `src/.env` drop out). */
+export function withoutDotEntries(paths: readonly string[]): string[] {
+  return paths.filter((p) => !p.split("/").some((seg) => seg.startsWith(".")))
+}

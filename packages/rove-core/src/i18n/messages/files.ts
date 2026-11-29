@@ -31,6 +31,8 @@ export const en = {
     noChanges: "(no changes — clean worktree)",
     noMatches: "(no file name or text matches)",
   },
+  /** All-tab line while `.` hides dot entries. */
+  dotHidden: "dot files hidden · . to show",
   search: {
     placeholder: "file names and text",
     /** Suffix while `git grep` for the current query is still running. */
@@ -86,6 +88,7 @@ export const zh: typeof en = {
     noChanges: "（无改动 — worktree 干净）",
     noMatches: "（没有匹配的文件名或内容）",
   },
+  dotHidden: "已隐藏以点开头的文件 · 按 . 显示",
   search: {
     placeholder: "文件名和内容",
     searchingText: "正在搜索内容…",
