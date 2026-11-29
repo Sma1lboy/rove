@@ -593,3 +593,15 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 **Next for this burst:** the remaining commits come from three separate tab-level events; batching them, or having the daemon not send an initial idle for a tab nobody has seen busy, would be the next step (daemon slice). Owner calls from 11-13 to 11-27 still stand (idle phase that waits for quiet, timing tolerance, moving the baseline on fast-sandbox ✓).
 
 **Sandbox:** as 11-27. Note the clone is shallow: `git fetch origin <sha>` before checking out an older commit for a bisect.
+
+## 2026-11-29 — switch.perOp.commit.workspace / .root, terminal remount cascade (main 4897fd0), PR opened
+
+**No regression.** Run 1 exited 1 on boot.firstFrame 1192 and switch paintRow/styled 3 (feed 0.8, the live-bash swing); run 2 exited 1 only on the idle boot burst (commit.root/workspace 5, sidebar 3, stateNotify 4, stateListener 15; #2335 landed and took stateNotify 7 → 4). Neither run's ✗ repeated in the other. typing.echo 130 → 47 ✓ is the fast sandbox again; baseline not moved. No open `perf:` issues. Tonight's history line is run 2.
+
+**Idle burst, looked at and left:** the three remaining publishes are real tab-level `unknown → idle` tombstones, each its own socket frame ~5 s after boot, so React commits per frame. Only batching across frames (changes signal timing) or an idle phase that waits for quiet would remove it.
+
+**Method that found the switch target (reuse it):** a temporary module imported first in `src/cli/rove.ts` that (a) installs `__REACT_DEVTOOLS_GLOBAL_HOOK__` (OpenTUI calls `injectIntoDevTools`) and logs, per commit, which function components' hook states changed vs the alternate, and (b) wraps `__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE.H`'s `useState`/`useReducer` setters (WeakMap-cached for identity) to log each set's call stack. Plus a `PROF:<id>` line in `countCommit`. Note the TUI runs the **development** react-reconciler under dev:sandbox. Flags-based "PerformedWork" detection is unreliable (bailed-out subtrees keep stale flags).
+
+**Approach (counted).** Per switch TerminalSession re-keys and commits: bodyEl → geometry → pty → snapshot+grid → a no-op commit. The no-op came from `onData`/`onRecovery` replaying current values on subscribe (React renders for a same-value set right after a commit) and from `setRecovery(null)` before the synchronous replay (A → null → A). Fix: prime snapshot/cursor in the acquire effect with `setPty`, keep the grid box mounted (`visible={pty !== null}`), `useDedupedState` for snapshot/cursor/exited/recovery, skip the pre-clear when `onRecovery` exists. switch commit.workspace 6 → 5, root 6.8 → 5.7–6.0, timings unchanged. Branch `perf/nightly-2026-11-29`.
+
+**Next on this path:** bodyEl → geometry are still two commits (ref callback, then onSizeChange measurement); the two sidebar commits per switch (click selection + Enter) look like the same state set twice.
