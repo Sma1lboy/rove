@@ -1,6 +1,7 @@
-import React, { type CSSProperties, type ReactNode, useState } from "react"
+import { ui } from "@rove/theme"
+import React, { type CSSProperties, type ReactNode } from "react"
 import { Dock } from "./Dock.tsx"
-import { type Entry, Transcript } from "./Transcript.tsx"
+import type { Entry } from "./Transcript.tsx"
 import {
   Css,
   type Decision,
@@ -11,6 +12,7 @@ import {
   repoName,
   root,
   span,
+  statusColor,
   statusLook,
   tokens,
   useNow,
@@ -108,27 +110,6 @@ export function SessionHeader({ data, mode, locale }: Props) {
   )
 }
 
-function Composer({ data, w }: { data: Open; w: Words }) {
-  const [text, setText] = useState("")
-  return (
-    <form
-      className="swl-composer"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (!text.trim()) return
-        data.onSend?.(text.trim())
-        setText("")
-      }}
-    >
-      <span className="p">&gt;</span>
-      <input value={text} placeholder={w.composer} onChange={(e) => setText(e.currentTarget.value)} />
-      <button type="submit" className="swl-send">
-        {w.send}
-      </button>
-    </form>
-  )
-}
-
 /** The centre: the conversation as cards by default, Rove's terminal on the switch. */
 export function SessionBody({ data, defaultNode, mode, locale }: Props) {
   const w = words(locale)
@@ -151,9 +132,12 @@ export function SessionBody({ data, defaultNode, mode, locale }: Props) {
         <div className="swl-term">{defaultNode}</div>
       ) : (
         <>
-          <Transcript entries={entries} running={data.statusKind === "running"} w={w} />
+          <ui.Transcript
+            taskId={data.taskId}
+            show={{ thinking: true, output: true, duration: true, edits: true, open: true }}
+          />
           {(waiting || decision) && <Dock decision={decision} ask={ask} w={w} />}
-          <Composer data={data} w={w} />
+          <ui.Composer taskId={data.taskId} placeholder={w.composer} sendLabel={w.send} />
         </>
       )}
     </div>
@@ -167,7 +151,10 @@ export function SessionFooter({ data, mode, locale }: Props) {
   const sessions = data.sessions ?? []
   const me = sessions.find((s) => s.id === data.taskId)
   const crew = sessions
-    .filter((s) => s.id === data.taskId || s.statusKind === "running" || s.statusKind === "needs-input")
+    .filter(
+      (s) =>
+        s.id === data.taskId || s.statusKind === "running" || s.statusKind === "busy" || s.statusKind === "needs-input",
+    )
     .slice(0, 9)
   const ctx = data.context
   const diff = me?.diffStats
@@ -175,16 +162,18 @@ export function SessionFooter({ data, mode, locale }: Props) {
     <div className="swl-tfoot" {...root(mode)} style={engStyle(data)}>
       <Css />
       <div className="swl-tfoot-top">
-        <span className="eng">
-          {engineGlyph(data)} {data.engineName ?? ""} {data.model ?? ""}
-        </span>
+        {(data.engineName || data.model) && (
+          <span className="eng">
+            {engineGlyph(data)} {[data.engineName, data.model].filter(Boolean).join(" ")}
+          </span>
+        )}
         {me?.createdAt ? <span>◷ {span(now - me.createdAt)}</span> : null}
         {diff && (diff.added > 0 || diff.removed > 0) && (
           <span style={{ color: "var(--sw-success)" }}>
             +{diff.added} <span style={{ color: "var(--sw-error)" }}>−{diff.removed}</span>
           </span>
         )}
-        {ctx && (
+        {ctx && ctx.used > 0 && (
           <div className="swl-ctx">
             <span>ctx {tokens(ctx.used)}</span>
             {ctx.percent !== null && (
@@ -195,15 +184,10 @@ export function SessionFooter({ data, mode, locale }: Props) {
           </div>
         )}
       </div>
-      {!data.narrow && crew.length > 0 && (
+      {!data.narrow && crew.some((s) => s.id !== data.taskId) && (
         <div className="swl-crew">
           {crew.map((s) => {
-            const dot =
-              s.statusKind === "needs-input"
-                ? "var(--sw-wait)"
-                : s.statusKind === "running"
-                  ? "var(--sw-success)"
-                  : (s.engineColor ?? "var(--sw-muted)")
+            const dot = statusColor(s.statusKind)
             return (
               <button
                 type="button"

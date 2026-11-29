@@ -83,7 +83,6 @@ export default function SessionFooter({ data, locale }: FooterProps) {
       </div>
       {!data.narrow && (
         <div className="rc-subs rc-tnum">
-          {subs.length === 0 && <span>{w("noSub")}</span>}
           {subs.map((s) => (
             <span className={`rc-subchip ${s.working ? "working" : ""}`} key={s.at}>
               <i />

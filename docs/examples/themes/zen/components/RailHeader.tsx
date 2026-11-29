@@ -1,3 +1,4 @@
+import { ui } from "@rove/theme"
 import React from "react"
 import { Css, words } from "./shared.tsx"
 
@@ -20,16 +21,10 @@ export default function RailHeader({ data, locale }: Props) {
     <div className="zen-root zen-rail-top">
       <Css />
       <div className="zen-rail-line">
-        <label className="zen-search">
-          <input
-            type="text"
-            value={data.query}
-            placeholder={w.search}
-            aria-label={w.search}
-            onChange={(e) => data.onSearch(e.target.value)}
-          />
+        <div className="zen-search">
+          <ui.SearchField value={data.query} onChange={data.onSearch} placeholder={w.search} />
           <span className="zen-kbd">/</span>
-        </label>
+        </div>
         <button type="button" className="zen-new" onClick={data.onNewSession}>
           {w.new}
         </button>

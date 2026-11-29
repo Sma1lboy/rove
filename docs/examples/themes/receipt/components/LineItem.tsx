@@ -36,7 +36,8 @@ export default function Row({ data, locale }: RowProps) {
   const cells: [string, string][] = []
   if (created) cells.push([w("elapsed"), elapsed(Date.now() - created)])
   if (data.selected && data.context?.used) cells.push([w("tokens"), fmtK(data.context.used)])
-  if (data.diffStats) cells.push([w("changed"), `+${data.diffStats.added}/-${data.diffStats.removed}`])
+  if (data.diffStats && data.diffStats.added + data.diffStats.removed > 0)
+    cells.push([w("changed"), `+${data.diffStats.added}/-${data.diffStats.removed}`])
   const foot = [data.worktree ? `wt: ${data.worktree}` : data.repo, data.model].filter(Boolean).join(" · ")
   return (
     <button

@@ -12,6 +12,7 @@ import { createStore, useStore } from "../store.ts"
 import { TermComposer } from "../term-composer.tsx"
 import type { TranscriptShow } from "../transcript-parts.tsx"
 import { TranscriptView } from "../transcript-view.tsx"
+import { Button } from "../ui/button.tsx"
 import { INPUT } from "../ui/text.ts"
 
 /** The app's model, set once the page has one: the controls read sessions and send through it. */
@@ -104,10 +105,9 @@ function Decision({ decision, sendLabel }: { decision: SlotDecision; sendLabel?:
   return (
     <div className="flex flex-wrap items-center gap-2" data-tp-part="decision" data-answered={answered || undefined}>
       {decision.options.map((option) => (
-        <button
-          type="button"
+        <Button
+          variant={option.key === decision.recommended ? "filled" : "action"}
           key={option.key}
-          className="rounded-sm border-hairline border-line px-2.5 py-1 font-sans text-body text-ink hover:bg-hover disabled:opacity-50 data-recommended:border-accent data-recommended:font-semibold"
           data-tp-part="decision-option"
           data-recommended={option.key === decision.recommended || undefined}
           title={option.detail}
@@ -115,7 +115,7 @@ function Decision({ decision, sendLabel }: { decision: SlotDecision; sendLabel?:
           onClick={() => answer({ option: option.key })}
         >
           {option.label}
-        </button>
+        </Button>
       ))}
       {decision.options.length === 0 && (
         <form
@@ -133,14 +133,9 @@ function Decision({ decision, sendLabel }: { decision: SlotDecision; sendLabel?:
             aria-label={decision.question}
             onChange={(e) => setText(e.target.value)}
           />
-          <button
-            type="submit"
-            className="flex-none rounded-sm border-hairline border-line px-2.5 py-1 font-sans text-body text-ink disabled:opacity-50"
-            data-tp-part="decision-option"
-            disabled={answered || !text.trim()}
-          >
+          <Button variant="action" type="submit" data-tp-part="decision-option" disabled={answered || !text.trim()}>
             {sendLabel ?? t("inbox.gateAnswer")}
-          </button>
+          </Button>
         </form>
       )}
     </div>

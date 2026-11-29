@@ -36,7 +36,7 @@ const WORDS = {
     viewGroup: "终端视图模式",
     tabs: "会话标签",
     send: "发送 ↵",
-    composer: "向当前 agent 发送指令或消息，按 Enter 发送…",
+    composer: "给 agent 发消息，Enter 发送…",
     earlier: "更早的 {n} 条消息没有打印",
     working_now: "{engine} 正在执行并实时出纸",
     waiting_now: "等你回复：切到 Terminal 回答它",

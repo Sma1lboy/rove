@@ -40,8 +40,8 @@ export function ReceiptSheet({
   const w = words(locale)
   const [all, setAll] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
-  const st =
-    data.pr?.state === "merged" ? { ...status("unseen", locale), stamp: "✓ MERGED" } : status(data.statusKind, locale)
+  // The stamp is the session's state, the same word and ink as its ticket in the rail.
+  const st = status(data.statusKind, locale)
   // The ticket number is the session's place in the order the sessions were opened.
   const opened = [...(data.sessions ?? [])].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0))
   const index = opened.findIndex((s) => s.id === data.taskId)
@@ -53,6 +53,9 @@ export function ReceiptSheet({
   const net = files.length
     ? files.reduce((a, f) => ({ added: a.added + f.added, removed: a.removed + f.removed }), { added: 0, removed: 0 })
     : data.diffStats
+  // A line with nothing to say is not printed.
+  const changed = net && net.added + net.removed > 0 ? net : null
+  const totals = tools.length > 0 || files.length > 0 || !!data.context?.used || !!changed
   return (
     <article className="rc-sheet rc-tnum" key={data.taskId}>
       <div className="rc-rcpt-brand">
@@ -128,35 +131,45 @@ export function ReceiptSheet({
           )
         })}
       </div>
-      <hr className="rc-hr" />
-      <div className="rc-totals">
-        <div className="rc-tot">
-          <span>{w("toolEvents")}</span>
-          <span className="rc-leader" />
-          <span>
-            {tools.length} {w("times")}
-          </span>
-        </div>
-        {files.length > 0 && (
-          <div className="rc-tot">
-            <span>{w("files")}</span>
-            <span className="rc-leader" />
-            <span>{files.length}</span>
+      {totals && (
+        <>
+          <hr className="rc-hr" />
+          <div className="rc-totals">
+            {tools.length > 0 && (
+              <div className="rc-tot">
+                <span>{w("toolEvents")}</span>
+                <span className="rc-leader" />
+                <span>
+                  {tools.length} {w("times")}
+                </span>
+              </div>
+            )}
+            {files.length > 0 && (
+              <div className="rc-tot">
+                <span>{w("files")}</span>
+                <span className="rc-leader" />
+                <span>{files.length}</span>
+              </div>
+            )}
+            {!!data.context?.used && (
+              <div className="rc-tot">
+                <span>{w("ctxTokens")}</span>
+                <span className="rc-leader" />
+                <span>{data.context.used.toLocaleString("en-US")}</span>
+              </div>
+            )}
+            {changed && (
+              <div className="rc-tot grand">
+                <span>{w("netDiff")}</span>
+                <span className="rc-leader" />
+                <span>
+                  +{changed.added} / -{changed.removed}
+                </span>
+              </div>
+            )}
           </div>
-        )}
-        {data.context && (
-          <div className="rc-tot">
-            <span>{w("ctxTokens")}</span>
-            <span className="rc-leader" />
-            <span>{data.context.used.toLocaleString("en-US")}</span>
-          </div>
-        )}
-        <div className="rc-tot grand">
-          <span>{w("netDiff")}</span>
-          <span className="rc-leader" />
-          <span>{net ? `+${net.added} / -${net.removed}` : "—"}</span>
-        </div>
-      </div>
+        </>
+      )}
       {(data.decisions ?? [])
         .filter((d) => d.sessionId === data.taskId)
         .map((d) => (

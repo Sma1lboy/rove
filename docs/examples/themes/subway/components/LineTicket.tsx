@@ -90,21 +90,27 @@ export default function LineTicket({ data, mode, locale }: Props) {
             </span>
           )}
         </div>
-        {data.selected && (
+        {data.selected && (!!me?.since || !!data.context?.used || dirty) && (
           <div className="sw-stub">
-            <div>
-              <small>{t.stubTime}</small>
-              <b>{elapsed(me?.since ?? 0, now)}</b>
-            </div>
-            <div>
-              <small>{t.stubTokens}</small>
-              <b>{data.context ? kfmt(data.context.used) : "—"}</b>
-            </div>
-            <div>
-              <small>{t.stubDiff}</small>
-              <b style={{ color: "var(--sw-run)" }}>{dirty ? `+${data.diffStats?.added}` : "—"}</b>
-              {dirty && <b style={{ color: "var(--sw-err)", marginLeft: 4 }}>−{data.diffStats?.removed}</b>}
-            </div>
+            {!!me?.since && (
+              <div>
+                <small>{t.stubTime}</small>
+                <b>{elapsed(me.since, now)}</b>
+              </div>
+            )}
+            {!!data.context?.used && (
+              <div>
+                <small>{t.stubTokens}</small>
+                <b>{kfmt(data.context.used)}</b>
+              </div>
+            )}
+            {dirty && (
+              <div>
+                <small>{t.stubDiff}</small>
+                <b style={{ color: "var(--sw-run)" }}>+{data.diffStats?.added}</b>
+                <b style={{ color: "var(--sw-err)", marginLeft: 4 }}>−{data.diffStats?.removed}</b>
+              </div>
+            )}
           </div>
         )}
       </button>

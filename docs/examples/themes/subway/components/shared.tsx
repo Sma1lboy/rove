@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { CSS_CHROME } from "./css-chrome.ts"
+import { CSS_HOST } from "./css-host.ts"
 import { CSS_PANEL } from "./css-panel.ts"
 
 export type Mode = "dark" | "light"
@@ -233,9 +234,11 @@ export function took(from: number, to: number | undefined): string {
       : `${Math.round(ms / 60_000)}m`
 }
 
-/** A row's signal: the status class the pills, bullets and map stations share. */
-export function signal(statusKind: string, pr?: Pr): string {
-  if (pr?.state === "merged") return "merged"
+/**
+ * A session's signal from its real `statusKind` alone: the status class every pill, bullet and station shares.
+ * A merged PR shows on its PR mark, not by repainting the state.
+ */
+export function signal(statusKind: string, _pr?: Pr): string {
   switch (statusKind) {
     case "running":
     case "busy":
@@ -265,7 +268,7 @@ export const prColor = (pr: Pr): string =>
 export function Style() {
   return (
     <style href="rove-theme-subway" precedence="default">
-      {CSS_CHROME + CSS_PANEL}
+      {CSS_CHROME + CSS_PANEL + CSS_HOST}
     </style>
   )
 }

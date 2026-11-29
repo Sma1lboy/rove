@@ -1,6 +1,7 @@
 import type React from "react"
 import { useSyncExternalStore } from "react"
 import { CSS_CENTER } from "./css-center.ts"
+import { CSS_HOST } from "./css-host.ts"
 import { CSS_RIGHT } from "./css-right.ts"
 import { CSS_SHELL } from "./css-shell.ts"
 
@@ -8,7 +9,7 @@ import { CSS_SHELL } from "./css-shell.ts"
 export function Css() {
   return (
     <style href="rove-theme-zen" precedence="default">
-      {CSS_SHELL + CSS_CENTER + CSS_RIGHT}
+      {CSS_SHELL + CSS_CENTER + CSS_HOST + CSS_RIGHT}
     </style>
   )
 }
@@ -152,6 +153,17 @@ export function zenStatus(kind: string, prState?: string): string {
   if (kind === "busy") return "busy"
   if (prState === "merged") return "merged"
   return "idle"
+}
+
+/** One ink per state, the same in the rail, the header, the filters and the garden caption. */
+export const STATE_INK: Record<string, string> = {
+  running: "var(--z-ok)",
+  waiting: "var(--z-wait)",
+  error: "var(--z-err)",
+  done: "var(--info)",
+  busy: "var(--z-ink3)",
+  idle: "var(--z-ink3)",
+  merged: "var(--z-ink4)",
 }
 
 export function statusWord(w: Words, status: string): string {

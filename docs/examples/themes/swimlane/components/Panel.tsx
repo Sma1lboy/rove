@@ -1,6 +1,6 @@
 import React, { type CSSProperties, type ReactNode, useState } from "react"
-import { Lanes, Wave } from "./Lanes.tsx"
 import type { Entry } from "./Transcript.tsx"
+import { Lanes, Wave } from "./lanes.tsx"
 import {
   type Activity,
   Css,

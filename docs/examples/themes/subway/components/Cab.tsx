@@ -1,5 +1,6 @@
+import { ui } from "@rove/theme"
 import type React from "react"
-import { useLayoutEffect, useRef, useState } from "react"
+import { useState } from "react"
 import {
   type Commit,
   type Mode,
@@ -7,35 +8,16 @@ import {
   SIG_DOT,
   type Session,
   Style,
-  type Words,
   glyph,
   lineCodes,
   pickStation,
   root,
   short,
   signal,
-  took,
-  toolName,
   useStation,
   words,
 } from "./shared.tsx"
 
-interface Tool {
-  readonly id: string
-  readonly name: string
-  readonly summary: string
-  readonly failed: boolean
-  readonly output?: string
-  readonly endedAt?: number
-}
-interface Entry {
-  readonly index: number
-  readonly role: "user" | "assistant" | "system"
-  readonly at: number
-  readonly text: string
-  readonly tools: readonly Tool[]
-  readonly thinking?: string
-}
 interface Props {
   readonly data: {
     readonly taskId: string
@@ -51,7 +33,6 @@ interface Props {
     readonly onSend: (text: string) => void
     readonly sessions?: readonly Session[]
     readonly commits?: readonly Commit[]
-    readonly transcript?: readonly Entry[]
     readonly decisions?: readonly Decision[]
   }
   readonly defaultNode: React.ReactNode
@@ -71,15 +52,14 @@ interface Decision {
 
 // The cab's Terminal / Traces choice outlives a switch to another line.
 let lastView: "log" | "term" = "log"
-const SHOWN = 80
 
-/** The driver's cab: line badge header, the stop strip of real commits, the conversation as a dispatch log, and "depart". */
+/**
+ * The driver's cab: line badge header, the stop strip of real commits, then Rove's own transcript restyled as
+ * the dispatch log (or the terminal), the held signal for an open decision, and Rove's composer as "depart".
+ */
 export default function Cab({ data, defaultNode, mode, locale }: Props) {
   const t = words(locale)
   const [view, setView] = useState(lastView)
-  const [draft, setDraft] = useState("")
-  const log = useRef<HTMLDivElement | null>(null)
-  const pinned = useRef(true)
   const me = data.sessions?.find((s) => s.id === data.taskId)
   const pr: Pr | undefined = me?.pr
   const code = lineCodes(data.sessions).get(data.taskId) ?? "·"
@@ -88,27 +68,13 @@ export default function Cab({ data, defaultNode, mode, locale }: Props) {
   const commits = [...(data.commits ?? [])].reverse()
   const station = useStation(data.taskId)
   const now = station ?? (commits.length ? commits.length - 1 : null)
-  const entries = (data.transcript ?? []).slice(-SHOWN)
   const live = sig === "run"
-
-  useLayoutEffect(() => {
-    const el = log.current
-    if (el && pinned.current) el.scrollTop = el.scrollHeight
-  })
 
   const pick = (v: "log" | "term") => {
     lastView = v
     setView(v)
   }
-  const send = (e: React.FormEvent) => {
-    e.preventDefault()
-    const text = draft.trim()
-    if (!text) return
-    data.onSend(text)
-    setDraft("")
-  }
   const held = data.decisions?.find((decision) => decision.sessionId === data.taskId)
-  const lastAssistant = entries.findLastIndex((e) => e.role === "assistant" && e.text.trim())
 
   return (
     <div
@@ -199,24 +165,8 @@ export default function Cab({ data, defaultNode, mode, locale }: Props) {
         {view === "term" ? (
           <div className="sw-term">{defaultNode}</div>
         ) : (
-          <div
-            className="sw-log"
-            ref={log}
-            onScroll={(e) => {
-              const el = e.currentTarget
-              pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
-            }}
-          >
-            {entries.length === 0 && <div className="sw-empty">{t.emptyLog}</div>}
-            {entries.map((e, i) => (
-              <LogEntry
-                key={e.index}
-                t={t}
-                entry={e}
-                live={live && i === entries.length - 1}
-                tone={i === lastAssistant ? (sig === "wait" ? "wait" : sig === "err" ? "err" : null) : null}
-              />
-            ))}
+          <div className="sw-log">
+            <ui.Transcript taskId={data.taskId} show={{ thinking: true, output: true, duration: true, edits: true }} />
             {live && (
               <div className="sw-streaming">
                 <span style={{ color: eng }}>{glyph(data.engineFamily)}</span> {t.streaming} ·{" "}
@@ -232,83 +182,18 @@ export default function Cab({ data, defaultNode, mode, locale }: Props) {
         <div className="sw-held" role="alert">
           <span className="sw-held-tag">◐ {t.held}</span>
           <span className="sw-held-q">{held.question}</span>
-          <span className="sw-held-opts">
-            {held.options.map((option) => (
-              <button
-                type="button"
-                key={option.key}
-                className={`sw-btn ${option.key === held.recommended ? "on" : ""}`}
-                title={option.detail}
-                onClick={() => held.onAnswer({ option: option.key })}
-              >
-                {option.label}
-              </button>
-            ))}
-          </span>
+          <ui.Decision decision={held} />
         </div>
       )}
       <div className={`sw-aurora ${live ? "on" : ""}`} />
-      <form className="sw-composer" onSubmit={send}>
+      <div className="sw-composer">
         <span className="sw-glyph">❯</span>
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+        <ui.Composer
+          taskId={data.taskId}
           placeholder={data.narrow ? t.placeholderShort : t.placeholder}
-          aria-label={t.placeholder}
+          sendLabel={t.depart}
         />
-        <button type="submit">{t.depart}</button>
-      </form>
+      </div>
     </div>
-  )
-}
-
-function LogEntry({ t, entry, live, tone }: { t: Words; entry: Entry; live: boolean; tone: "wait" | "err" | null }) {
-  const text = entry.text.trim()
-  const thought = entry.thinking?.trim().replace(/\s+/g, " ")
-  return (
-    <>
-      {thought && (
-        <div className="sw-sys" title={entry.thinking}>
-          ▸ {t.thought} · {thought}
-        </div>
-      )}
-      {entry.role === "user" && text && (
-        <div className="sw-prompt">
-          <span>&gt;</span>
-          {text}
-        </div>
-      )}
-      {entry.role === "system" && text && <div className="sw-sys">▸ {text}</div>}
-      {entry.role === "assistant" &&
-        text &&
-        (tone === "wait" ? (
-          <div className="sw-waitbox">◐ {text}</div>
-        ) : tone === "err" ? (
-          <div className="sw-alert">⚠ {text}</div>
-        ) : (
-          <div className="sw-text">{text}</div>
-        ))}
-      {entry.tools.map((tool) => {
-        const out = tool.output?.trim()
-        const n = out ? out.split("\n").length : 0
-        const dim = [n ? t.nLines(n) : "", took(entry.at, tool.endedAt)].filter(Boolean).join(" · ")
-        return (
-          <div className="sw-tool" key={tool.id}>
-            <i className={tool.failed ? "err" : tool.endedAt === undefined && live ? "live" : ""} />
-            <span className="sw-verb">{toolName(tool.name)}</span>
-            {tool.summary && (
-              <span className="sw-arg" title={tool.summary}>
-                {tool.summary}
-              </span>
-            )}
-            {dim && (
-              <span className="sw-dim" title={out?.slice(0, 600)}>
-                {dim}
-              </span>
-            )}
-          </div>
-        )
-      })}
-    </>
   )
 }

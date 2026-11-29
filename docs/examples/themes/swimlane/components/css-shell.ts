@@ -46,6 +46,8 @@ export const CSS_SHELL = `
 .swl-sbadge { position:absolute; top:-3px; right:-3px; min-width:14px; height:14px; padding:0 3px; box-sizing:border-box; border-radius:999px; background:var(--sw-wait); color:#151412; font:800 9px/14px var(--sw-mono); text-align:center; }
 .swl-ssep { width:18px; height:1px; background:var(--sw-line); margin:2px 0; }
 .swl-sspacer { flex:1; }
+/* As the mockup does on a narrower window: the strip goes, the columns keep their room. */
+@media (max-width: 1360px) { .swl-strip { display:none; } }
 
 /* ---------- top bar ---------- */
 .swl-topbar { height:40px; flex:none; display:flex; align-items:center; gap:12px; margin:8px 8px 0; padding:0 12px; background:var(--sw-bar); border:1px solid var(--sw-line); border-top-color:var(--sw-line-strong); border-radius:10px; box-shadow:0 4px 18px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,250,240,.045); font-family:var(--sw-sans); font-size:13px; }
@@ -120,7 +122,8 @@ export const CSS_SHELL = `
 .swl-st.running { color:var(--sw-success); background:color-mix(in srgb, var(--sw-success) 11%, transparent); border:1px solid color-mix(in srgb, var(--sw-success) 25%, transparent); }
 .swl-st.waiting { color:#161411; background:var(--sw-wait); box-shadow:0 0 12px color-mix(in srgb, var(--sw-wait) 38%, transparent); animation:swl-wait 2.1s ease-in-out infinite; }
 .swl-st.error { color:var(--sw-err-ink); background:color-mix(in srgb, var(--sw-error) 20%, transparent); border:1px solid color-mix(in srgb, var(--sw-error) 44%, transparent); }
-.swl-st.done, .swl-st.merged { color:var(--sw-merged); background:color-mix(in srgb, var(--sw-merged) 15%, transparent); border:1px solid color-mix(in srgb, var(--sw-merged) 34%, transparent); }
+.swl-st.done { color:var(--sw-read); background:color-mix(in srgb, var(--sw-read) 13%, transparent); border:1px solid color-mix(in srgb, var(--sw-read) 32%, transparent); }
+.swl-st.merged { color:var(--sw-merged); background:color-mix(in srgb, var(--sw-merged) 15%, transparent); border:1px solid color-mix(in srgb, var(--sw-merged) 34%, transparent); }
 .swl-st.idle { color:var(--sw-subtle); background:transparent; padding:2px 3px; font-weight:500; }
 .swl-eq { display:inline-flex; align-items:flex-end; gap:1.5px; height:9px; }
 .swl-eq i { display:block; width:2px; background:var(--sw-success); border-radius:1px; animation:swl-eq .9s ease-in-out infinite; }

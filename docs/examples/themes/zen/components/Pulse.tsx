@@ -3,6 +3,7 @@ import Garden, { type GardenSession } from "./Garden.tsx"
 import { hm, kilo, span, statusWord, verb, words, zenStatus } from "./shared.tsx"
 
 interface Session extends GardenSession {
+  readonly since?: number
   readonly engineColor?: string
   readonly createdAt?: number
 }
@@ -30,6 +31,21 @@ interface Trace {
   color: string
 }
 
+const CAP = 12
+const URGENCY: Record<string, number> = { "needs-input": 0, attention: 1, running: 2, unseen: 3, busy: 4, idle: 5 }
+
+/** The garden draws at most CAP stones: the selected one, then the most urgent, then the most recently changed. */
+function capStones(sessions: readonly Session[], selectedId: string) {
+  if (sessions.length <= CAP) return { shown: sessions, rest: 0 }
+  const ranked = [...sessions].sort(
+    (a, b) =>
+      Number(b.id === selectedId) - Number(a.id === selectedId) ||
+      (URGENCY[a.statusKind] ?? 6) - (URGENCY[b.statusKind] ?? 6) ||
+      (b.since ?? 0) - (a.since ?? 0),
+  )
+  return { shown: ranked.slice(0, CAP), rest: sessions.length - CAP }
+}
+
 /** The garden, three stat cells over a diff-ratio hairline, and the trace of real tool calls. */
 export default function Pulse({ data, locale }: { data: PulseData; locale?: string }) {
   const w = words(locale)
@@ -45,6 +61,38 @@ export default function Pulse({ data, locale }: { data: PulseData; locale?: stri
   const add = data.diffStats?.added ?? 0
   const rem = data.diffStats?.removed ?? 0
   const total = add + rem
+
+  // Only the cells Rove has a number for: an idle session without context or changes shows fewer, never "—".
+  const cells = [
+    elapsed && (
+      <div key="elapsed" className="zen-mcell">
+        <div className="zen-mlabel">{w.elapsed}</div>
+        <div className="zen-mval">
+          {elapsed.n}
+          <span className="zen-msub">{elapsed.u}</span>
+        </div>
+      </div>
+    ),
+    ctx && (
+      <div key="ctx" className="zen-mcell">
+        <div className="zen-mlabel">{w.ctx}</div>
+        <div className="zen-mval">
+          {ctx.n}
+          {ctx.u && <span className="zen-msub">{ctx.u}</span>}
+        </div>
+      </div>
+    ),
+    total > 0 && (
+      <div key="lines" className="zen-mcell">
+        <div className="zen-mlabel">{w.lines}</div>
+        <div className="zen-mval">
+          <span className="zen-add">+{add}</span>
+          <span className="zen-rem">−{rem}</span>
+        </div>
+      </div>
+    ),
+  ].filter(Boolean)
+  const { shown, rest } = capStones(sessions, data.taskId)
 
   const traces: Trace[] =
     scope === "session"
@@ -80,7 +128,7 @@ export default function Pulse({ data, locale }: { data: PulseData; locale?: stri
     <>
       <div className="zen-rpanel">
         <div className="zen-garden">
-          <Garden sessions={sessions} activity={data.activity ?? []} onHover={setHovered} />
+          <Garden sessions={shown} rest={rest} activity={data.activity ?? []} onHover={setHovered} />
           <div className="zen-gcap">
             <span className="zen-gcap-title">{w.garden}</span>
             <span className="zen-gcap-stat">
@@ -98,39 +146,17 @@ export default function Pulse({ data, locale }: { data: PulseData; locale?: stri
             </span>
           </div>
         </div>
-        <div className="zen-metrics">
-          <div className="zen-mcell">
-            <div className="zen-mlabel">{w.elapsed}</div>
-            <div className="zen-mval">
-              {elapsed ? elapsed.n : "—"}
-              {elapsed && <span className="zen-msub">{elapsed.u}</span>}
-            </div>
+        {cells.length > 0 && (
+          <div className="zen-metrics" style={{ gridTemplateColumns: `repeat(${cells.length}, 1fr)` }}>
+            {cells}
           </div>
-          <div className="zen-mcell">
-            <div className="zen-mlabel">{w.ctx}</div>
-            <div className="zen-mval">
-              {ctx ? ctx.n : "—"}
-              {ctx?.u && <span className="zen-msub">{ctx.u}</span>}
-            </div>
+        )}
+        {total > 0 && (
+          <div className="zen-ratio">
+            <i style={{ width: `${(add / total) * 100}%`, background: "var(--z-ok)" }} />
+            <i style={{ width: `${(rem / total) * 100}%`, background: "var(--z-err)" }} />
           </div>
-          <div className="zen-mcell">
-            <div className="zen-mlabel">{w.lines}</div>
-            <div className="zen-mval">
-              {total ? (
-                <>
-                  <span className="zen-add">+{add}</span>
-                  <span className="zen-rem">−{rem}</span>
-                </>
-              ) : (
-                <span className="zen-none">—</span>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="zen-ratio">
-          <i style={{ width: total ? `${(add / total) * 100}%` : 0, background: "var(--z-ok)" }} />
-          <i style={{ width: total ? `${(rem / total) * 100}%` : 0, background: "var(--z-err)" }} />
-        </div>
+        )}
         <div className="zen-trace-head">
           <span className="zen-trace-title">{w.trace}</span>
           <div className="zen-scope">
@@ -160,7 +186,7 @@ export default function Pulse({ data, locale }: { data: PulseData; locale?: stri
       </div>
       <footer className="zen-root zen-foot zen-rfoot">
         <span>
-          {data.repo ?? "—"}
+          {data.repo ?? ""}
           {data.branch ? ` · ${data.branch}` : ""}
         </span>
         <span>

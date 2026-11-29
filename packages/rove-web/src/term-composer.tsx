@@ -15,9 +15,9 @@ import { useSnippetSuggest } from "./snippet-suggest.tsx"
 import { useStore } from "./store.ts"
 import { draftKey, getDraft, setDraft, subscribeDrafts } from "./term-drafts.ts"
 import { toast } from "./ui.ts"
+import { Button } from "./ui/button.tsx"
 import { GROW_MS } from "./ui/grow.ts"
 import {
-  COMPOSER_SEND,
   ClipGlyph,
   HoldFace,
   MicFace,
@@ -150,9 +150,15 @@ export function TermComposer({
       inPackage={
         inPackage && {
           send: inPackage.sendLabel ? (
-            <button type="submit" className={COMPOSER_SEND} data-tp-part="composer-send" disabled={busy}>
+            <Button
+              variant="filled"
+              type="submit"
+              className="m-1 flex-none"
+              data-tp-part="composer-send"
+              disabled={busy}
+            >
               {inPackage.sendLabel}
-            </button>
+            </Button>
           ) : undefined,
         }
       }

@@ -1,3 +1,4 @@
+import { ui } from "@rove/theme"
 import React from "react"
 import { Css } from "./style.tsx"
 import { words } from "./words.ts"
@@ -26,16 +27,10 @@ export function RailHeader({ data, locale }: HeaderProps) {
       <button type="button" className="rc-new" onClick={data.onNewSession}>
         <span>+ {w("newSession")}</span>
       </button>
-      <label className="rc-search">
+      <div className="rc-search">
         <span aria-hidden="true">⌕</span>
-        <input
-          type="search"
-          value={data.query}
-          placeholder={w("search")}
-          aria-label={w("search")}
-          onChange={(e) => data.onSearch(e.currentTarget.value)}
-        />
-      </label>
+        <ui.SearchField value={data.query} onChange={data.onSearch} placeholder={w("search")} />
+      </div>
       {data.pages.length > 0 && (
         <nav className="rc-pages">
           {data.pages.map((p) => (

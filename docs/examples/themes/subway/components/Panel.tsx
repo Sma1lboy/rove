@@ -124,9 +124,7 @@ export default function Panel({ data, defaultNode, mode, locale }: Props) {
           >
             ◎ PR #{data.pr.number} · {data.pr.state.toUpperCase()}
           </a>
-        ) : (
-          <span className="sw-prtop none">{t.noPr}</span>
-        )}
+        ) : null}
       </div>
 
       {isMap ? (
