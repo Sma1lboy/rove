@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { Css, Dot, verb, words, zenStatus } from "./shared.tsx"
+import { Css, Dot, STATE_INK, verb, words, zenStatus } from "./shared.tsx"
 
 interface Session {
   readonly id: string
@@ -28,10 +28,12 @@ interface Props {
 /** The mockup's order; review and landing are Rove's own groups, drawn only when they hold sessions. */
 const GROUPS = ["working", "waiting-on-you", "attention", "ready-for-review", "landing", "idle", "merged"] as const
 const OPTIONAL = new Set(["ready-for-review", "landing"])
+/** The filters' dots in the rows' state inks. */
 const DOT: Record<string, string> = {
-  working: "var(--z-ok)",
-  "waiting-on-you": "var(--z-wait)",
-  attention: "var(--z-err)",
+  working: STATE_INK.running,
+  "waiting-on-you": STATE_INK.waiting,
+  attention: STATE_INK.error,
+  "ready-for-review": STATE_INK.done,
 }
 
 /** The hairline bar: brand, status filters as type with a sliding underline, the latest activity, mode toggles. */

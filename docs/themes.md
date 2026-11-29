@@ -296,6 +296,45 @@ component there can put something beside the page (an icon strip, say, in a
 flex row with `defaultNode` taking the rest: give the wrapper `display: flex;
 flex: 1; min-height: 0`) or draw over it.
 
+#### Rove's own controls
+
+A package restyles and lays out. It does not rebuild what Rove's controls do.
+Anything a person types into, and the views that read a session, come from
+Rove through `ui` in `@rove/theme`:
+
+| Control | What it is | Props |
+|---|---|---|
+| `ui.Composer` | The message box for a session: paste or drop a picture to attach it, snippets, dictation, a draft kept per tab, Enter that waits for an IME | `taskId`, `placeholder`, `sendLabel` (adds a Send button) |
+| `ui.SearchField` | A one-line search field; Escape clears it | `value`, `onChange(text)`, `placeholder` |
+| `ui.Terminal` | The session's terminal. Only inside a `session.body` component (it is that slot's `defaultNode`) | none |
+| `ui.Transcript` | The conversation as the Chat tab draws it: messages, tool calls that open to their whole argument, harness notices as one line, older pages on scroll, live updates | `taskId`, `bar` (the find box and Export), `show` |
+| `ui.Decision` | A decision's answers: a button per option, or a text field when it has none | `decision` (one of `data.decisions`), `sendLabel` |
+
+`ui.Transcript`'s `show` adds to each entry: `thinking` (the engine's
+reasoning), `output` (the last lines a call returned), `duration` (how long a
+call ran), `edits` (the removed and added lines of an edit), and `open` (calls
+with something under them start open).
+
+The reason is behaviour. A message box a package builds itself cannot take a
+pasted picture, attach a file, keep a draft, complete a snippet or wait for an
+IME, and a session row it builds cannot be swiped. So Rove refuses a package
+whose component files contain an `<input>`, a `<textarea>` or a
+`contenteditable` element: it does not load, every client falls back to the
+default theme, and Settings names the file and line.
+
+Every part of these controls carries a `data-tp-part` attribute, and that is
+how a package restyles them from its stylesheet
+(`[data-tp-pack="zen"] [data-tp-part="composer-row"] { … }`). A part a design
+has no place for (the who and time line over each message, say) is hidden the
+same way:
+
+| Control | Parts |
+|---|---|
+| Composer | `composer`, `composer-row`, `composer-attachments` (empty until something is attached), `composer-attach`, `composer-field`, `composer-input`, `composer-send` |
+| Search field | `search` |
+| Transcript | `transcript` (with `data-live` while the session works), `transcript-bar`, `transcript-thread`, `entry` (with `data-role`), `entry-head`, `entry-who`, `entry-time`, `entry-copy`, `entry-text`, `thinking`, `tools-fold`, `tools-summary`, `tool` (with `data-tool` and `data-failed`), `tool-line`, `tool-name`, `tool-arg`, `tool-time`, `tool-full`, `tool-output`, `tool-edit` (its lines have `data-line="add"` or `"del"`), `notice` (with `data-status`) |
+| Decision | `decision` (with `data-answered`), `decision-option` (with `data-recommended`), `decision-input` |
+
 A component file may import other files in the package (`./shared.tsx`).
 
 On a phone the session list keeps Rove's own rows, which carry the swipe

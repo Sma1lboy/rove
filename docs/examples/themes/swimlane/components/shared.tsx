@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react"
+import { CSS_HOST } from "./css-host.ts"
 import { CSS_PANEL } from "./css-panel.ts"
 import { CSS_SHELL } from "./css-shell.ts"
 
@@ -9,6 +10,8 @@ const WORDS = {
     working: "跑着",
     waiting: "等你",
     review: "待审",
+    moreLanes: "+{n} 条泳道",
+    fewerLanes: "收起泳道",
     nextWait: "跳到下一个等你的会话",
     answer: "回答",
     recommended: "推荐",
@@ -64,6 +67,8 @@ const WORDS = {
     working: "running",
     waiting: "waiting",
     review: "review",
+    moreLanes: "+{n} more lanes",
+    fewerLanes: "Fewer lanes",
     nextWait: "Jump to the next session waiting for you",
     answer: "Answer",
     recommended: "recommended",
@@ -124,7 +129,7 @@ export const words = (locale: string | undefined): Words => (locale === "zh" ? W
 export function Css() {
   return (
     <style href="rove-theme-swimlane" precedence="default">
-      {CSS_SHELL + CSS_PANEL}
+      {CSS_SHELL + CSS_PANEL + CSS_HOST}
     </style>
   )
 }
@@ -146,6 +151,17 @@ export function statusLook(kind: string, w: Words): { cls: string; label: string
       return { cls: "idle", label: w.idle }
   }
 }
+
+/** One colour and one mark per row status, wherever the package draws it. */
+export const statusColor = (kind: string): string =>
+  ({
+    running: "var(--sw-success)",
+    busy: "var(--sw-success)",
+    "needs-input": "var(--sw-wait)",
+    attention: "var(--sw-error)",
+    unseen: "var(--sw-read)",
+  })[kind] ?? "var(--sw-subtle)"
+export const STATUS_GLYPH: Record<string, string> = { running: "", waiting: "⚡", error: "✕", done: "✓", idle: "·" }
 
 /** A tool's name without an MCP server prefix: `mcp__x__Bash` reads as `Bash`. */
 export const toolName = (name: string) => name.replace(/^mcp__.+?__/, "")

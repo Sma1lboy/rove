@@ -284,8 +284,8 @@
     "radiusSm": 8,
     "radiusXs": 5,
     "density": "compact",
-    "railWidth": 334,
-    "panelWidth": 618,
+    "railWidth": 300,
+    "panelWidth": 520,
     "statusBar": "auto"
   },
   "slots": {
@@ -313,7 +313,7 @@
     },
     "session.body": {
       "component": "components/Cab.tsx",
-      "data": ["sessions", "commits", "transcript", "decisions"]
+      "data": ["sessions", "commits", "decisions"]
     },
     "session.footer": {
       "component": "components/CabFoot.tsx",

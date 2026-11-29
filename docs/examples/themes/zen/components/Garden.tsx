@@ -16,6 +16,8 @@ interface Props {
   readonly sessions: readonly GardenSession[]
   readonly activity: readonly { sessionId: string; kind: string; at: number }[]
   readonly onHover: (s: GardenSession | null) => void
+  /** Sessions left out of the garden, merged into one "+N" mark. */
+  readonly rest: number
 }
 interface Stone {
   s: GardenSession
@@ -92,7 +94,7 @@ function layout(sessions: readonly GardenSession[], w: number, h: number) {
 }
 
 /** The dry garden: raked sand lines bend around every session's stone; real activity sends ripples through it. */
-export default function Garden({ sessions, activity, onHover }: Props) {
+export default function Garden({ sessions, activity, onHover, rest }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const live = useRef({
     sessions,
@@ -100,6 +102,7 @@ export default function Garden({ sessions, activity, onHover }: Props) {
     h: 324,
     stones: [] as Stone[],
     labels: [] as { name: string; x: number; y: number }[],
+    rest: 0,
   })
   const ripples = useRef<Ripple[]>([])
   const mouse = useRef({ x: -999, y: -999, on: false })
@@ -113,6 +116,7 @@ export default function Garden({ sessions, activity, onHover }: Props) {
     live.current.labels = l.labels
   }
   live.current.sessions = sessions
+  live.current.rest = rest
   const selectedId = sessions.find((s) => s.selected)?.id
 
   const rippleAt = (id: string, strength: number) => {
@@ -384,6 +388,27 @@ export default function Garden({ sessions, activity, onHover }: Props) {
           ctx.restore()
         }
       })
+      // 7. the sessions left out, as one quiet ring with their count
+      if (live.current.rest > 0) {
+        const mx = w - PAD_X
+        const my = h - PAD_BOT - 4
+        ctx.save()
+        ctx.globalAlpha = 0.5
+        ctx.strokeStyle = ink2
+        ctx.lineWidth = 0.8
+        ctx.setLineDash([2, 2.5])
+        ctx.beginPath()
+        ctx.arc(mx, my, 11, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.setLineDash([])
+        ctx.globalAlpha = 0.85
+        ctx.fillStyle = ink2
+        ctx.font = '500 9.5px "SF Mono", Menlo, monospace'
+        ctx.textAlign = "center"
+        ctx.textBaseline = "middle"
+        ctx.fillText(`+${live.current.rest}`, mx, my + 0.5)
+        ctx.restore()
+      }
       ctx.globalAlpha = 1
     }
 

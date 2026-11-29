@@ -6,12 +6,15 @@ export default function SiblingLines({
   t,
   codes,
   sibs,
+  more,
   baseX: BASE_X,
   trunkY: TRUNK_Y,
 }: {
   readonly t: Words
   readonly codes: Map<string, string>
   readonly sibs: readonly Session[]
+  /** Siblings left off the plate. */
+  readonly more: number
   readonly baseX: number
   readonly trunkY: number
 }) {
@@ -38,6 +41,7 @@ export default function SiblingLines({
             letterSpacing="0.06em"
           >
             {t.siblings}
+            {more > 0 ? ` · +${more}` : ""}
           </text>
         </>
       )}

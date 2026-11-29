@@ -147,7 +147,7 @@ export const CSS_CHROME = `
 .sw-mdot.pr { width:7.5px; height:7.5px; background:#fff; border:2px solid var(--sw-merged); box-shadow:0 0 0 1px var(--sw-top-b); }
 .sw-mdot.dirty { border-style:dashed; }
 .sw-mtrain { position:absolute; top:50%; width:8px; height:4px; margin-top:-2px; border-radius:2px; background:#fff; box-shadow:0 0 8px var(--sw-run); animation:sw-cruise 2.4s linear infinite; }
-.sw-stub { margin-top:7px; padding-top:6px; border-top:1px dashed color-mix(in srgb,var(--sw-ink) 20%,transparent); display:grid; grid-template-columns:repeat(3,1fr); gap:5px; }
+.sw-stub { margin-top:7px; padding-top:6px; border-top:1px dashed color-mix(in srgb,var(--sw-ink) 20%,transparent); display:grid; grid-template-columns:repeat(auto-fit,minmax(0,1fr)); gap:5px; }
 .sw-stub div { background:color-mix(in srgb,var(--sw-void) 62%,transparent); border:1px solid var(--sw-glass); border-radius:5px; padding:3px 5px; text-align:center; }
 .sw-stub small { display:block; font:600 8.5px var(--sw-mono); color:var(--sw-ink3); text-transform:uppercase; }
 .sw-stub b { font:700 11px var(--sw-mono); color:var(--sw-ink); }

@@ -24,8 +24,9 @@ export const CSS_SHELL = `
 [data-tp-pack$="zen"] .zen-root, [data-tp-pack$="zen"] .zen-root * { box-sizing: border-box; }
 /* The page frame: the centre column runs edge to edge between hairlines, like the mockup's sheet. */
 [data-tp-pack$="zen"] .workspace { padding: 0; gap: 0; background: var(--surface); }
-.zen-root button, button.zen-root { all: unset; box-sizing: border-box; cursor: pointer; }
-.zen-root button:focus-visible, .zen-root input:focus-visible { outline: 1px solid var(--z-hair-strong); outline-offset: 2px; }
+/* The package's own buttons only: Rove's controls inside a zen slot keep theirs. */
+:where(.zen-root button:not([data-tp-part] button):not([data-tp-part]), button.zen-root) { all: unset; box-sizing: border-box; cursor: pointer; }
+.zen-root button:focus-visible { outline: 1px solid var(--z-hair-strong); outline-offset: 2px; }
 .zen-tab { font-variant-numeric: tabular-nums; }
 
 /* ---------- focus mode: the side columns fade until you reach for them ---------- */
@@ -62,9 +63,9 @@ export const CSS_SHELL = `
 .zen-rail-top { padding: 12px 24px 6px 28px; font: 13px/1.5 var(--z-sans); color: var(--z-ink); }
 .zen-rail-line { display: flex; align-items: center; gap: 12px; }
 .zen-search { flex: 1; position: relative; display: flex; align-items: center; }
-.zen-search input { all: unset; box-sizing: border-box; width: 100%; border-bottom: 1px solid var(--z-hair); padding: 3px 14px 5px 0; font-size: 12px; font-weight: 300; color: var(--z-ink); transition: border-color .25s; }
-.zen-search input::placeholder { color: var(--z-ink4); font-weight: 300; }
-.zen-search input:focus { border-bottom-color: var(--z-ink); }
+[data-tp-pack$="zen"] .zen-search [data-tp-part="search"] { width: 100%; height: auto; border: 0; border-bottom: 1px solid var(--z-hair); border-radius: 0; background: transparent; box-shadow: none; outline: none; padding: 3px 14px 5px 0; font: 300 12px/1.5 var(--z-sans); color: var(--z-ink); transition: border-color .25s; }
+[data-tp-pack$="zen"] .zen-search [data-tp-part="search"]::placeholder { color: var(--z-ink4); font-weight: 300; }
+[data-tp-pack$="zen"] .zen-search [data-tp-part="search"]:focus { border-bottom-color: var(--z-ink); }
 .zen-kbd { position: absolute; right: 0; font: 10px var(--z-mono); color: var(--z-ink4); pointer-events: none; }
 .zen-root .zen-new { font-size: 11.5px; color: var(--z-ink3); letter-spacing: .06em; padding: 3px 0 5px; white-space: nowrap; transition: color .2s; }
 .zen-root .zen-new:hover { color: var(--z-ink); }
@@ -96,7 +97,8 @@ export const CSS_SHELL = `
 .zen-row[aria-current="true"][data-status="error"] .zen-title { color: var(--z-err); }
 .zen-stag { flex: none; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 10.5px var(--z-mono); letter-spacing: .02em; color: var(--z-ink4); font-variant-numeric: tabular-nums; }
 .zen-row[data-status="waiting"] .zen-stag { font: 500 11px var(--z-sans); color: var(--z-wait); }
-.zen-row[data-status="running"] .zen-stag, .zen-row[data-status="done"] .zen-stag { color: var(--z-ink2); }
+.zen-row[data-status="running"] .zen-stag { color: var(--z-ok); }
+.zen-row[data-status="done"] .zen-stag { color: var(--info); }
 .zen-row[data-status="error"] .zen-stag { color: var(--z-err); font-weight: 600; }
 .zen-sline { height: 1px; margin: 5px -24px 0 23px; position: relative; }
 .zen-sline[data-on="true"] { background: var(--zc); transform-origin: left center; animation: zen-draw .42s var(--z-ease) both; }

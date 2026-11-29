@@ -38,12 +38,21 @@ export default function SessionHeader({ data, locale }: Props) {
         </span>
       </div>
       <div className="zen-meta">
-        {data.repo && <span className="zen-m">{data.repo}</span>}
-        {data.branch && <span className="zen-m zen-sep">·</span>}
-        {data.branch && <span className="zen-m zen-trunc">{data.branch}</span>}
-        {data.model && <span className="zen-m zen-sep">·</span>}
-        {data.model && <span className="zen-m">{data.model}</span>}
-        <span className="zen-m zen-sep">·</span>
+        {data.repo && (
+          <span className="zen-m" data-k="repo">
+            {data.repo}
+          </span>
+        )}
+        {data.branch && (
+          <span className="zen-m zen-trunc" data-k="branch">
+            {data.branch}
+          </span>
+        )}
+        {data.model && (
+          <span className="zen-m" data-k="model">
+            {data.model}
+          </span>
+        )}
         <span className="zen-views">
           <button
             type="button"

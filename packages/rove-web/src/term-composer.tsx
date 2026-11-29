@@ -15,6 +15,7 @@ import { useSnippetSuggest } from "./snippet-suggest.tsx"
 import { useStore } from "./store.ts"
 import { draftKey, getDraft, setDraft, subscribeDrafts } from "./term-drafts.ts"
 import { toast } from "./ui.ts"
+import { Button } from "./ui/button.tsx"
 import { GROW_MS } from "./ui/grow.ts"
 import {
   ClipGlyph,
@@ -33,7 +34,18 @@ interface SendReply {
   readonly reason?: string
 }
 
-export function TermComposer({ model, taskId, tabId }: { model: AppModel; taskId: string; tabId: string }) {
+export function TermComposer({
+  model,
+  taskId,
+  tabId,
+  inPackage,
+}: {
+  model: AppModel
+  taskId: string
+  tabId: string
+  /** Drawn by a theme package (`ui.Composer`): shown on a desktop too, with its own placeholder and a Send button. */
+  inPackage?: { readonly placeholder?: string; readonly sendLabel?: string }
+}) {
   // Another machine's rows are read-only here, as in the TUI: nothing is sent to them.
   const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
   const local = task !== undefined
@@ -134,7 +146,22 @@ export function TermComposer({ model, taskId, tabId }: { model: AppModel; taskId
   return (
     <TermComposerBar
       value={text}
-      placeholder={t("layout.composerPlaceholder")}
+      placeholder={inPackage?.placeholder ?? t("layout.composerPlaceholder")}
+      inPackage={
+        inPackage && {
+          send: inPackage.sendLabel ? (
+            <Button
+              variant="filled"
+              type="submit"
+              className="m-1 flex-none"
+              data-tp-part="composer-send"
+              disabled={busy}
+            >
+              {inPackage.sendLabel}
+            </Button>
+          ) : undefined,
+        }
+      }
       busy={busy}
       attached={<AttachmentThumbs attachments={attachments} onRemove={remove} />}
       attach={

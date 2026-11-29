@@ -9,16 +9,21 @@ interface Props {
 const W = 596
 const ROW = 22
 const HEAD = 26
+const CAP = 12
 
 /** Every session on one plate: a trunk per workspace zone, a line per session with a dot per commit ahead and its PR. */
 export default function NetworkMap({ t, sessions, codes }: Props) {
   const zs = zones(sessions)
   let y = 56
+  // At most CAP labelled lines, the selected one always among them; each zone folds the rest into "+N".
+  const shown = new Set([...sessions.filter((s) => s.selected), ...sessions].slice(0, CAP).map((s) => s.id))
   const blocks = zs.map((repo, zi) => {
-    const list = sessions.filter((s) => (s.repo ?? "") === repo)
+    const all = sessions.filter((s) => (s.repo ?? "") === repo)
+    const list = all.filter((s) => shown.has(s.id))
+    const more = all.length - list.length
     const top = y + HEAD
-    y = top + list.length * ROW + 8
-    return { repo, zi, list, top }
+    y = top + (list.length + (more ? 1 : 0)) * ROW + 8
+    return { repo, zi, list, more, top }
   })
   const height = Math.max(420, y + 40)
   return (
@@ -29,7 +34,7 @@ export default function NetworkMap({ t, sessions, codes }: Props) {
       role="img"
       aria-label={t.netSign(sessions.length)}
     >
-      {blocks.map(({ repo, zi, list, top }) => (
+      {blocks.map(({ repo, zi, list, more, top }) => (
         <g key={repo || "~"}>
           <text x="40" y={top - 12} fontFamily="var(--sw-mono)" fontSize="9.5" fontWeight="800" fill="var(--map-muted)">
             ZONE {String.fromCharCode(65 + (zi % 26))} · {clip((repo || "—").toUpperCase(), 40)}
@@ -38,7 +43,7 @@ export default function NetworkMap({ t, sessions, codes }: Props) {
             x1="62"
             y1={top - 4}
             x2="62"
-            y2={top + (list.length - 1) * ROW + 4}
+            y2={top + Math.max(0, list.length + (more ? 1 : 0) - 1) * ROW + 4}
             stroke="var(--map-trunk)"
             strokeWidth="5"
             strokeLinecap="round"
@@ -144,6 +149,18 @@ export default function NetworkMap({ t, sessions, codes }: Props) {
               </g>
             )
           })}
+          {more > 0 && (
+            <text
+              x="78"
+              y={top + list.length * ROW + 3.5}
+              fontFamily="var(--sw-mono)"
+              fontSize="9.5"
+              fontWeight="700"
+              fill="var(--map-muted)"
+            >
+              +{t.linesCount(more)}
+            </text>
+          )}
         </g>
       ))}
     </svg>

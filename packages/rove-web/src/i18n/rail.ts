@@ -51,6 +51,7 @@ export const en = {
     outputUnreadable: "couldn't read this tab's output",
     replyPlaceholder: "reply to this session",
     gateKept: "Saved; the engine isn't running and will get it with its next message.",
+    gateAnswer: "Answer",
     /** Sentence case: the phone's sheet, and the desktop rows' buttons and menu. */
     phone: {
       title: "Inbox",
@@ -121,6 +122,7 @@ export const zh: typeof en = {
     outputUnreadable: "读不到这个标签页的输出",
     replyPlaceholder: "回复这个会话",
     gateKept: "已记下；引擎没在运行，下次发消息时一并送达。",
+    gateAnswer: "回答",
     phone: {
       title: "收件箱",
       empty: "现在没有需要你处理的。",

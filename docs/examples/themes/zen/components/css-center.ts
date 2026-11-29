@@ -1,15 +1,26 @@
 /** The centre column: the serif title header, the transcript as plain type, the bare input line and the foot. */
 export const CSS_CENTER = `
 .zen-head { flex: none; height: 54px; width: 100%; padding: 0 34px; border-bottom: 1px solid var(--z-hair); display: flex; align-items: center; justify-content: space-between; gap: 16px; background: var(--z-sheet); color: var(--z-ink); font: 13px/1.5 var(--z-sans); min-width: 0; }
-.zen-head-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.zen-head-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 auto; }
+.zen-head-left .zen-h1 { min-width: 6em; }
 .zen-idx { font: 12.5px var(--z-serif); color: var(--z-ink4); letter-spacing: .04em; flex: none; font-variant-numeric: tabular-nums; }
 .zen-h1 { font: 600 17px/1.3 var(--z-serif); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; min-width: 0; }
-.zen-state { font-size: 11.5px; letter-spacing: .06em; color: var(--z-ink3); flex: none; }
+.zen-state { font-size: 11.5px; letter-spacing: .06em; color: var(--z-ink3); flex: none; white-space: nowrap; }
 .zen-state[data-status="waiting"] { color: var(--z-wait); font-weight: 500; }
 .zen-state[data-status="error"] { color: var(--z-err); font-weight: 500; }
 .zen-state[data-status="running"] { color: var(--z-ok); }
-.zen-meta { display: flex; align-items: center; gap: 9px; font: 11px var(--z-mono); color: var(--z-ink3); flex: none; white-space: nowrap; min-width: 0; }
-.zen-meta .zen-sep { color: var(--z-ink4); }
+.zen-state[data-status="done"] { color: var(--info); }
+.zen-meta { display: flex; align-items: center; gap: 9px; font: 11px var(--z-mono); color: var(--z-ink3); flex: 0 1 auto; white-space: nowrap; min-width: 0; overflow: hidden; }
+.zen-meta .zen-m { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+.zen-meta .zen-views { flex: none; }
+/* Separators come with their item, so an item hidden at a narrower width takes its dot along. */
+.zen-meta .zen-m + .zen-m::before, .zen-meta .zen-m + .zen-views::before { content: "·"; color: var(--z-ink4); margin-right: 9px; }
+@media (max-width: 1440px) {
+  .zen-meta .zen-m[data-k="repo"], .zen-meta .zen-m[data-k="model"] { display: none; }
+  .zen-meta .zen-m[data-k="branch"]::before { content: none; }
+}
+.zen-head.zen-narrow .zen-meta .zen-views::before { content: none; }
+.zen-meta .zen-views::before { font: 11px var(--z-mono); align-self: center; margin-right: -3px; }
 .zen-meta .zen-trunc { overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
 .zen-views { display: flex; gap: 12px; font: 11px var(--z-sans); }
 .zen-root .zen-vbtn { color: var(--z-ink4); position: relative; padding: 2px 0; transition: color .2s; }
@@ -59,10 +70,7 @@ export const CSS_CENTER = `
 .zen-root .zen-more:hover { color: var(--z-ink); }
 .zen-quiet { color: var(--z-ink3); font: 300 12px var(--z-sans); padding: 8px 0; }
 
-.zen-composer { flex: none; padding: 12px 34px; border-top: 1px solid var(--z-hair); display: flex; align-items: center; gap: 12px; background: var(--z-sheet); margin: 0; }
 .zen-sigil { font: 600 13px var(--z-mono); }
-.zen-composer input { all: unset; flex: 1; min-width: 0; font: 12.5px var(--z-mono); color: var(--z-ink); }
-.zen-composer input::placeholder { color: var(--z-ink4); }
 .zen-hint { font: 10.5px var(--z-mono); color: var(--z-ink4); flex: none; }
 
 /* foot: engine and model, the wait, hair-thin quota bars */
@@ -85,9 +93,7 @@ export const CSS_CENTER = `
 /* phone: the same sheet, narrower margins, no meta */
 .zen-narrow .zen-scroll { padding: 18px 18px 20px 18px; }
 .zen-narrow .zen-ruler { display: none; }
-.zen-narrow.zen-composer, .zen-narrow .zen-composer { padding: 10px 18px; }
 .zen-narrow .zen-hint { display: none; }
-.zen-narrow .zen-composer input { font-size: 16px; }
 .zen-root.zen-tfoot.zen-narrow { padding: 0 18px; }
 .zen-tfoot.zen-narrow .zen-quotas { gap: 10px; }
 .zen-tfoot.zen-narrow .zen-qtrack { width: 22px; }

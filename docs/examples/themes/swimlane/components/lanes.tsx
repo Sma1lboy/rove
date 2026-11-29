@@ -3,6 +3,7 @@ import {
   type Activity,
   type Decision,
   KIND_GLYPH,
+  STATUS_GLYPH,
   type Session,
   type ToolKind,
   type Words,
@@ -10,6 +11,8 @@ import {
   basename,
   repoName,
   span,
+  statusColor,
+  statusLook,
   took,
   toolKind,
   toolName,
@@ -19,6 +22,9 @@ import {
 /** Where NOW sits across a track, in percent: the mockup keeps a little room right of it. */
 const NOW_AT = 96.5
 const LANE_H = 36
+/** More lanes than this fold into a "+N" row: the lanes that matter stay readable. */
+const LANE_CAP = 12
+const MORE_H = 28
 const DIV_H = 19
 /** Calls of one kind less than this apart read as one stretch of work. */
 const RUN_GAP_MS = 30_000
@@ -121,14 +127,15 @@ function lanesOf(
   now: number,
   w: Words,
   decisions: readonly Decision[],
-): Map<string, Lane[]> {
+  cap: number | null,
+): { groups: Map<string, Lane[]>; count: number } {
   const bySession = new Map<string, Activity[]>()
   for (const e of activity) {
     const list = bySession.get(e.sessionId) ?? []
     list.push(e)
     bySession.set(e.sessionId, list)
   }
-  const groups = new Map<string, Lane[]>()
+  const all: { repo: string; lane: Lane; rank: number }[] = []
   for (const s of sessions) {
     const events = (bySession.get(s.id) ?? []).sort((a, b) => a.at - b.at)
     const asked = decisions.find((d) => d.sessionId === s.id)
@@ -137,15 +144,31 @@ function lanesOf(
     // A lane for every session Rove reports activity for; an empty track says it did nothing in this window.
     if (!bySession.has(s.id) && !moving && !s.selected) continue
     const repo = repoName(s.repo) || w.ungrouped
-    const list = groups.get(repo) ?? []
-    list.push({ session: s, blocks })
-    groups.set(repo, list)
+    // Who keeps a lane when there are too many: the open session, then the ones that need you, run, or moved last.
+    const latest = Math.max(0, ...blocks.map((b) => b.to))
+    const rank =
+      (s.selected ? 4e13 : 0) + (asked || s.statusKind === "needs-input" ? 2e13 : 0) + (moving ? 1e13 : 0) + latest
+    all.push({ repo, lane: { session: s, blocks }, rank })
   }
-  return groups
+  const keep = new Set(
+    [...all]
+      .sort((a, b) => b.rank - a.rank)
+      .slice(0, cap ?? all.length)
+      .map((l) => l.lane.session.id),
+  )
+  const groups = new Map<string, Lane[]>()
+  for (const l of all) {
+    if (!keep.has(l.lane.session.id)) continue
+    const list = groups.get(l.repo) ?? []
+    list.push(l.lane)
+    groups.set(l.repo, list)
+  }
+  return { groups, count: all.length }
 }
 
-function StateIcon({ kind }: { kind: string }) {
-  if (kind === "running")
+function StateIcon({ kind, w }: { kind: string; w: Words }) {
+  const look = statusLook(kind, w).cls
+  if (look === "running")
     return (
       <span className="swl-eq">
         <i />
@@ -153,10 +176,7 @@ function StateIcon({ kind }: { kind: string }) {
         <i />
       </span>
     )
-  if (kind === "needs-input") return <span style={{ color: "var(--sw-wait)" }}>⚡</span>
-  if (kind === "attention") return <span style={{ color: "var(--sw-error)" }}>✕</span>
-  if (kind === "unseen") return <span style={{ color: "var(--sw-merged)" }}>✦</span>
-  return <span style={{ color: "var(--sw-subtle)" }}>·</span>
+  return <span style={{ color: statusColor(kind) }}>{STATUS_GLYPH[look]}</span>
 }
 
 const blockColor = (k: BlockKind) => (k === "failed" ? "var(--sw-error)" : `var(--sw-${k})`)
@@ -182,7 +202,8 @@ export function Lanes(props: {
   const { sessions, activity, now, windowMs, only, w } = props
   const left = now - windowMs
   const x = (t: number) => ((Math.max(t, left) - left) / windowMs) * NOW_AT
-  const groups = lanesOf(sessions, activity, left, now, w, props.decisions)
+  const [everyLane, setEveryLane] = useState(false)
+  const { groups, count } = lanesOf(sessions, activity, left, now, w, props.decisions, everyLane ? null : LANE_CAP)
   const showArcs = useStore(arcsOn)
   const inner = useRef<HTMLDivElement>(null)
   const swim = useRef<HTMLDivElement>(null)
@@ -209,6 +230,8 @@ export function Lanes(props: {
     }
   }
   const total = [...groups.values()].reduce((n, l) => n + l.length, 0)
+  const capped = count > LANE_CAP
+  if (capped) y += MORE_H
   const arcs = showArcs
     ? [...groups.values()]
         .flat()
@@ -289,7 +312,7 @@ export function Lanes(props: {
                         </span>
                       </span>
                       <span className="swl-lico">
-                        <StateIcon kind={s.statusKind} />
+                        <StateIcon kind={s.statusKind} w={w} />
                       </span>
                     </button>
                     <div className="swl-ltrack">
@@ -356,6 +379,11 @@ export function Lanes(props: {
                 </g>
               ))}
             </svg>
+          )}
+          {capped && (
+            <button type="button" className="swl-more-lanes" onClick={() => setEveryLane(!everyLane)}>
+              {everyLane ? w.fewerLanes : w.moreLanes.replace("{n}", String(count - total))}
+            </button>
           )}
           {total > 0 && <div className="swl-now" />}
         </div>

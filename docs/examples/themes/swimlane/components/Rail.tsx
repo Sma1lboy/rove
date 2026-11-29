@@ -1,3 +1,4 @@
+import { ui } from "@rove/theme"
 import React, { type CSSProperties } from "react"
 import {
   type Activity,
@@ -55,18 +56,13 @@ export function RailHeader({ data, mode, locale }: HeaderProps) {
     <div className="swl-rhead" {...root(mode)} style={{ "--sw-eng": "var(--sw-claude)" } as CSSProperties}>
       <Css />
       <div className="swl-search-row">
-        <label className="swl-search">
+        <div className="swl-search">
           <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <circle cx="7" cy="7" r="4.8" stroke="currentColor" strokeWidth="1.5" />
             <path d="M10.8 10.8L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
-          <input
-            type="text"
-            value={data.query}
-            placeholder={w.search}
-            onChange={(e) => data.onSearch(e.currentTarget.value)}
-          />
-        </label>
+          <ui.SearchField value={data.query} onChange={data.onSearch} placeholder={w.search} />
+        </div>
         <button type="button" className="swl-new" onClick={data.onNewSession}>
           {w.newSession}
         </button>
@@ -216,6 +212,29 @@ export function RailRow({ data, mode, locale }: RowProps) {
     width: `calc(100% - ${18 + data.depth * 12}px)`,
   } as CSSProperties
   const ctx = data.selected ? data.context : null
+  const diff = data.diffStats
+  // The selected ticket's stub: only the numbers Rove has for it.
+  const stub = data.selected
+    ? [
+        data.age && (
+          <span key="age" className="swl-stub-cell">
+            <span>◷</span>
+            {data.age}
+          </span>
+        ),
+        ctx && ctx.used > 0 && (
+          <span key="ctx" className="swl-stub-cell">
+            <span>⚡</span>
+            {tokens(ctx.used)}
+          </span>
+        ),
+        diff && (diff.added > 0 || diff.removed > 0) && (
+          <span key="diff" className="swl-stub-cell" style={{ color: "var(--sw-success)" }}>
+            +{diff.added} <span style={{ color: "var(--sw-error)", margin: 0 }}>−{diff.removed}</span>
+          </span>
+        ),
+      ].filter(Boolean)
+    : []
   return (
     <button
       type="button"
@@ -245,23 +264,10 @@ export function RailRow({ data, mode, locale }: RowProps) {
         </span>
         <StatusPill data={data} w={w} />
       </span>
-      {data.selected && (
+      {stub.length > 0 && (
         <span className="swl-stub" style={{ display: "block" }}>
-          <span className="swl-stub-grid">
-            <span className="swl-stub-cell">
-              <span>◷</span>
-              {data.age ?? "—"}
-            </span>
-            <span className="swl-stub-cell">
-              <span>⚡</span>
-              {ctx ? tokens(ctx.used) : "—"}
-            </span>
-            <span
-              className="swl-stub-cell"
-              style={{ color: data.diffStats?.added ? "var(--sw-success)" : "var(--sw-muted)" }}
-            >
-              +{data.diffStats?.added ?? 0} −{data.diffStats?.removed ?? 0}
-            </span>
+          <span className="swl-stub-grid" style={{ gridTemplateColumns: `repeat(${stub.length}, 1fr)` }}>
+            {stub}
           </span>
         </span>
       )}

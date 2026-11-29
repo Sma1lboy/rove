@@ -25,6 +25,7 @@ import {
 } from "./transcript-data.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
 import { useTranscript } from "./transcript-load.ts"
+import { Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
 import { closeDialog, dialog, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { INPUT } from "./ui/text.ts"
@@ -37,6 +38,7 @@ const FALLBACK_POLL_MS = 15_000
 /** Scrolled this close to the top, the next older page loads; this close to the bottom, new messages keep it pinned. */
 const EDGE_PX = 80
 const FLASH_MS = 2500
+const NO_TEXT: ReadonlyMap<string, string> = new Map()
 
 function download(name: string, text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }))
@@ -106,6 +108,10 @@ function EntryView(props: {
   model: AppModel
   entry: Entry
   failed: ReadonlySet<string>
+  outputs: ReadonlyMap<string, string>
+  ended: ReadonlyMap<string, string>
+  thinking?: string
+  show: TranscriptShow
   needle: string
   flash: boolean
   current: boolean
@@ -115,36 +121,20 @@ function EntryView(props: {
   const who = t(
     entry.role === "user" ? "transcript.you" : entry.role === "assistant" ? "transcript.agent" : "transcript.system",
   )
+  const began = Date.parse(entry.at)
   const lines = entry.tools.map((tool, i) => {
-    const line = (
-      <>
-        <span key="name" className={s.CHAT_TOOL_NAME}>
-          {markText(tool.name, props.needle)}
-        </span>
-        <span key="text" className={s.CHAT_TOOL_TEXT}>
-          {markText(tool.summary, props.needle)}
-        </span>
-        {props.failed.has(tool.callId) && (
-          <span key="failed" className={s.CHAT_TOOL_FAILED}>
-            {t("transcript.failed")}
-          </span>
-        )}
-      </>
-    )
-    // A message's calls have no ids of their own to key on; their order is fixed.
-    return tool.full ? (
-      // biome-ignore lint/suspicious/noArrayIndexKey: order is the identity
-      <details key={i} className={s.CHAT_TOOL_FOLD}>
-        <summary className={s.CHAT_TOOL_OPEN} title={`${tool.name} ${tool.full}`.slice(0, 600)}>
-          {line}
-        </summary>
-        <pre className={s.CHAT_TOOL_FULL}>{tool.full}</pre>
-      </details>
-    ) : (
-      // biome-ignore lint/suspicious/noArrayIndexKey: order is the identity
-      <p key={i} className={s.CHAT_TOOL} title={`${tool.name} ${tool.summary}`}>
-        {line}
-      </p>
+    const ended = Date.parse(props.ended.get(tool.callId) ?? "")
+    return (
+      <ToolRow
+        // biome-ignore lint/suspicious/noArrayIndexKey: a message's calls have no ids of their own; their order is fixed
+        key={i}
+        tool={tool}
+        failed={props.failed.has(tool.callId)}
+        needle={props.needle}
+        output={props.outputs.get(tool.callId)}
+        ran={ended >= began ? ended - began : undefined}
+        show={props.show}
+      />
     )
   })
   const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
@@ -153,7 +143,7 @@ function EntryView(props: {
   if (entry.notice) {
     const { kind, status, summary, details } = entry.notice
     return (
-      <details className={s.chatNoticeClass(props)} data-index={entry.index}>
+      <details className={s.chatNoticeClass(props)} data-index={entry.index} data-tp-part="notice" data-status={status}>
         <summary className={s.CHAT_NOTICE_HEAD}>
           <span className={s.CHAT_NOTICE_KIND}>{kind}</span>
           {status && <span className={s.chatNoticeStatus(status)}>{status}</span>}
@@ -165,15 +155,24 @@ function EntryView(props: {
     )
   }
   return (
-    <article className={s.chatEntryClass(props)} data-index={entry.index}>
-      <header className={s.CHAT_HEAD}>
-        <span className={s.chatWho(entry.role)}>{who}</span>
-        <span className={s.CHAT_WHEN}>{timeOf(entry.at)}</span>
-        <Button className={s.CHAT_COPY} onClick={props.onCopy}>
+    <article className={s.chatEntryClass(props)} data-index={entry.index} data-tp-part="entry" data-role={entry.role}>
+      {props.thinking && <Thinking text={props.thinking} />}
+      <header className={s.CHAT_HEAD} data-tp-part="entry-head">
+        <span className={s.chatWho(entry.role)} data-tp-part="entry-who">
+          {who}
+        </span>
+        <span className={s.CHAT_WHEN} data-tp-part="entry-time">
+          {timeOf(entry.at)}
+        </span>
+        <Button className={s.CHAT_COPY} data-tp-part="entry-copy" onClick={props.onCopy}>
           {t("transcript.copy")}
         </Button>
       </header>
-      {said.text !== "" && <MarkdownView source={said.text} needle={props.needle} />}
+      {said.text !== "" && (
+        <div data-tp-part="entry-text">
+          <MarkdownView source={said.text} needle={props.needle} />
+        </div>
+      )}
       {images.length > 0 && (
         <div className={s.CHAT_IMAGES}>
           {images.map((path) => (
@@ -182,8 +181,12 @@ function EntryView(props: {
         </div>
       )}
       {entry.tools.length > 1 ? (
-        <details className={s.CHAT_FOLD} open={toolsMatch(entry, props.needle)}>
-          <summary className={s.CHAT_FOLD_SUMMARY}>
+        <details
+          className={s.CHAT_FOLD}
+          open={props.show.open || toolsMatch(entry, props.needle)}
+          data-tp-part="tools-fold"
+        >
+          <summary className={s.CHAT_FOLD_SUMMARY} data-tp-part="tools-summary">
             <span className={s.CHAT_FOLD_CHEVRON}>›</span>
             {t("transcript.tools", { count: entry.tools.length })}
             {bad > 0 && <span className={s.CHAT_TOOL_FAILED}>{t("transcript.toolsFailed", { count: bad })}</span>}
@@ -197,14 +200,22 @@ function EntryView(props: {
   )
 }
 
+const PLAIN: TranscriptShow = {}
+
 export function TranscriptView({
   model,
   task,
   active,
+  show = PLAIN,
+  bar = true,
 }: {
   model: AppModel
   task: TaskRow
   active: boolean
+  /** What a theme package's transcript adds to each entry; the Chat tab adds nothing. */
+  show?: TranscriptShow
+  /** The find box and Export above the thread. */
+  bar?: boolean
 }) {
   useLocale()
   const loader = useTranscript(model, task.id, active)
@@ -222,6 +233,18 @@ export function TranscriptView({
   const ready = state.kind === "ready" ? state : null
   const entries = useMemo(() => foldToolRuns(ready?.transcript.entries ?? []), [ready?.transcript])
   const failed = ready?.transcript.failed ?? new Set<string>()
+  const outputs = ready?.transcript.outputs ?? NO_TEXT
+  const ended = ready?.transcript.ended ?? NO_TEXT
+  // Reasoning sits above the message it led to: the first one drawn at or after it.
+  const thinking = useMemo(() => {
+    const by = new Map<number, string>()
+    if (!show.thinking || !ready) return by
+    for (const [index, thought] of ready.transcript.thoughts) {
+      const at = (entries.find((entry) => entry.index >= index) ?? entries.at(-1))?.index
+      if (at !== undefined) by.set(at, by.has(at) ? `${by.get(at)}\n${thought.text}` : thought.text)
+    }
+    return by
+  }, [show.thinking, ready, entries])
   const matches = useMemo(() => findEntries(entries, query), [entries, query])
   const at = matches.length === 0 ? 0 : Math.min(step, matches.length - 1)
   const currentIndex = matches[at] ?? null
@@ -347,40 +370,43 @@ export function TranscriptView({
   }
 
   return (
-    <div className={s.CHAT}>
-      <div className={s.CHAT_BAR}>
-        <input
-          className={`${INPUT} ${s.CHAT_FIND}`}
-          value={query}
-          placeholder={t("transcript.findPlaceholder")}
-          aria-label={t("transcript.findPlaceholder")}
-          spellCheck={false}
-          autoComplete="off"
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={find}
-        />
-        {query.trim() !== "" && (
-          <>
-            <span className={s.CHAT_COUNT}>
-              {matches.length === 0
-                ? t("transcript.findNone")
-                : t("transcript.findCount", { at: at + 1, total: matches.length })}
-            </span>
-            <Button onClick={() => go(-1)} disabled={matches.length === 0}>
-              {t("transcript.prev")}
-            </Button>
-            <Button onClick={() => go(1)} disabled={matches.length === 0}>
-              {t("transcript.next")}
-            </Button>
-          </>
-        )}
-        <Button onClick={() => void exportAll()} disabled={entries.length === 0}>
-          {t("transcript.export")}
-        </Button>
-      </div>
+    <div className={s.CHAT} data-tp-part="transcript" data-live={live || undefined}>
+      {bar && (
+        <div className={s.CHAT_BAR} data-tp-part="transcript-bar">
+          <input
+            className={`${INPUT} ${s.CHAT_FIND}`}
+            value={query}
+            placeholder={t("transcript.findPlaceholder")}
+            aria-label={t("transcript.findPlaceholder")}
+            spellCheck={false}
+            autoComplete="off"
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={find}
+          />
+          {query.trim() !== "" && (
+            <>
+              <span className={s.CHAT_COUNT}>
+                {matches.length === 0
+                  ? t("transcript.findNone")
+                  : t("transcript.findCount", { at: at + 1, total: matches.length })}
+              </span>
+              <Button onClick={() => go(-1)} disabled={matches.length === 0}>
+                {t("transcript.prev")}
+              </Button>
+              <Button onClick={() => go(1)} disabled={matches.length === 0}>
+                {t("transcript.next")}
+              </Button>
+            </>
+          )}
+          <Button onClick={() => void exportAll()} disabled={entries.length === 0}>
+            {t("transcript.export")}
+          </Button>
+        </div>
+      )}
       <div
         ref={thread}
         className={s.CHAT_THREAD}
+        data-tp-part="transcript-thread"
         onScroll={(e) => {
           const el = e.currentTarget
           pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < EDGE_PX
@@ -401,6 +427,10 @@ export function TranscriptView({
             model={model}
             entry={entry}
             failed={failed}
+            outputs={outputs}
+            ended={ended}
+            thinking={thinking.get(entry.index)}
+            show={show}
             needle={query}
             flash={flash === entry.index}
             current={currentIndex === entry.index}

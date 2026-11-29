@@ -144,6 +144,8 @@ export const CSS_PANEL = `
 .swl-sonar::after { content:""; position:absolute; inset:-7px; border-radius:50%; border:1.5px solid var(--sw-wait); animation:swl-sonar 1.9s ease-out infinite; }
 @keyframes swl-sonar { 0% { transform:scale(.45); opacity:.95; } 100% { transform:scale(1.65); opacity:0; } }
 .swl-arcs { position:absolute; top:0; left:var(--gutter); width:calc(100% - var(--gutter)); height:100%; pointer-events:none; z-index:4; overflow:visible; }
+.swl-more-lanes { all:unset; box-sizing:border-box; display:flex; align-items:center; width:100%; height:28px; padding:0 10px; border-bottom:1px solid var(--sw-line); font:600 10px/1 var(--sw-mono); letter-spacing:.06em; color:var(--sw-muted); background:color-mix(in srgb, var(--sw-ink) 2.4%, transparent); cursor:pointer; position:relative; z-index:6; }
+.swl-more-lanes:hover { color:var(--sw-ink); }
 .swl-now { position:absolute; top:0; bottom:0; left:calc(var(--gutter) + (100% - var(--gutter)) * .965); width:2px; margin-left:-1px; background:linear-gradient(180deg, var(--sw-eng), color-mix(in srgb, var(--sw-wait) 92%, transparent)); box-shadow:0 0 14px color-mix(in srgb, var(--sw-eng) 85%, transparent); pointer-events:none; z-index:5; }
 .swl-now::before { content:""; position:absolute; top:0; bottom:0; right:0; width:52px; background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--sw-eng) 12%, transparent)); }
 .swl-tip { position:absolute; z-index:20; pointer-events:none; width:250px; background:var(--sw-elev); border:1px solid var(--sw-line-strong); border-radius:10px; padding:10px 12px; box-shadow:0 14px 36px rgba(0,0,0,.45); font:400 11px/1.4 var(--sw-mono); }

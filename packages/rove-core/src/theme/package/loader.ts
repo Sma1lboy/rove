@@ -103,6 +103,42 @@ function resolveComponent(absDir: string, realDir: string, relPath: string): { p
   }
 }
 
+const SCRIPT_RE = /\.(?:tsx|ts|jsx|js)$/
+const TEXT_ENTRY: readonly (readonly [RegExp, string])[] = [
+  [/<\s*input\b|createElement\(\s*["']input["']/, "<input>"],
+  [/<\s*textarea\b|createElement\(\s*["']textarea["']/, "<textarea>"],
+  [/contentEditable|contenteditable/, "contenteditable element"],
+]
+
+/**
+ * The first place a package's component files build a text field of their own. A package restyles and lays
+ * out; a field it builds itself has none of what Rove's has (image paste, attachments, IME handling, history).
+ */
+function rawTextEntry(dir: string, rel = "components"): { file: string; line: number; what: string } | null {
+  let names: string[]
+  try {
+    names = readdirSync(dir).sort()
+  } catch {
+    return null
+  }
+  for (const name of names) {
+    const full = join(dir, name)
+    if (statSync(full).isDirectory()) {
+      const inner = rawTextEntry(full, `${rel}/${name}`)
+      if (inner) return inner
+    } else if (SCRIPT_RE.test(name)) {
+      const lines = readFileSync(full, "utf8").split("\n")
+      for (const [at, text] of lines.entries()) {
+        // A comment may name the tag it tells authors not to draw.
+        if (/^\s*(?:\/\/|\*|\/\*)/.test(text)) continue
+        const hit = TEXT_ENTRY.find(([pattern]) => pattern.test(text))
+        if (hit) return { file: `${rel}/${name}`, line: at + 1, what: hit[1] }
+      }
+    }
+  }
+  return null
+}
+
 /** Load and validate one package directory. `baseTheme` resolves the manifest's `extends`. Never throws. */
 export function loadThemePackage(
   packDir: string,
@@ -149,6 +185,15 @@ export function loadThemePackage(
       })
     }
     components.push({ slot, relPath: spec.component, absPath: found.path, exportName: spec.export ?? "default" })
+  }
+
+  const typed = rawTextEntry(join(absDir, "components"))
+  if (typed) {
+    return fail({
+      file: typed.file,
+      kind: "component",
+      message: `${typed.file}:${typed.line} draws its own ${typed.what}. Text entry belongs to Rove's controls: use ui.Composer, ui.SearchField or ui.Decision from "@rove/theme", which keep paste, attachments, the IME and the keybindings`,
+    })
   }
 
   return {

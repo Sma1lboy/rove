@@ -285,7 +285,7 @@
     "radiusXs": 5,
     "density": "compact",
     "railWidth": 276,
-    "panelWidth": 800,
+    "panelWidth": 620,
     "statusBar": "auto"
   },
   "slots": {

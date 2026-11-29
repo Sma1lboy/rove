@@ -309,8 +309,7 @@
       "component": "components/SessionHeader.tsx"
     },
     "session.body": {
-      "component": "components/SessionBody.tsx",
-      "data": ["transcript"]
+      "component": "components/SessionBody.tsx"
     },
     "session.footer": {
       "component": "components/SessionFooter.tsx",

@@ -281,4 +281,33 @@ describe("scanUserThemes", () => {
       expect(!res.ok && res.error.message).toContain("outside the package directory")
     })
   })
+
+  test("rejects a package that builds its own text field, in a slot file or a file it imports, and says where", () => {
+    withTempDir((root) => {
+      const pack = (name: string, files: Record<string, string>) => {
+        const dir = join(root, name)
+        mkdirSync(join(dir, "components"), { recursive: true })
+        for (const [file, text] of Object.entries(files)) writeFileSync(join(dir, "components", file), text)
+        writeFileSync(
+          join(dir, THEME_PACKAGE_FILE),
+          JSON.stringify({ ...PALETTE, slots: { "session.body": { component: "components/Body.tsx" } } }),
+        )
+        return loadThemePackage(dir, name)
+      }
+      const own = pack("own-field", {
+        "Body.tsx": 'import { Box } from "./box.tsx"\nexport default () => <Box />\n',
+        "box.tsx": "export const Box = () => (\n  <form>\n    <textarea rows={1} />\n  </form>\n)\n",
+      })
+      expect(!own.ok && own.error.kind).toBe("component")
+      expect(!own.ok && own.error.message).toContain("components/box.tsx:3 draws its own <textarea>")
+      expect(!own.ok && own.error.message).toContain("ui.Composer")
+      const editable = pack("editable", { "Body.tsx": "export default () => <div contentEditable />\n" })
+      expect(!editable.ok && editable.error.message).toContain("contenteditable")
+      const host = pack("host-field", {
+        "Body.tsx":
+          'import { ui } from "@rove/theme"\n// never an <input> of our own\nexport default ({ data }) => <ui.Composer taskId={data.taskId} />\n',
+      })
+      expect(host.ok).toBe(true)
+    })
+  })
 })

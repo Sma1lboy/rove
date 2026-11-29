@@ -311,7 +311,7 @@
     },
     "session.body": {
       "component": "components/SessionBody.tsx",
-      "data": ["transcript", "decisions"]
+      "data": ["decisions"]
     },
     "session.footer": {
       "component": "components/SessionFooter.tsx",

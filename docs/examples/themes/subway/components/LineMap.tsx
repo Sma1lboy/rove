@@ -180,7 +180,14 @@ export default function LineMap(p: Props) {
       </text>
 
       {/* sibling lines of the same repo */}
-      <SiblingLines t={t} codes={p.codes} sibs={sibs} baseX={BASE_X} trunkY={TRUNK_Y} />
+      <SiblingLines
+        t={t}
+        codes={p.codes}
+        sibs={sibs}
+        more={p.siblings.length - sibs.length}
+        baseX={BASE_X}
+        trunkY={TRUNK_Y}
+      />
 
       {/* the selected line */}
       <path d={full} fill="none" stroke={eng} strokeWidth="14" strokeLinecap="round" opacity="0.16" />

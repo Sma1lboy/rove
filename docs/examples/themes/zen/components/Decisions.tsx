@@ -1,3 +1,4 @@
+import { ui } from "@rove/theme"
 import React from "react"
 import type { Words } from "./shared.tsx"
 
@@ -11,39 +12,22 @@ export interface Decision {
   readonly onAnswer: (answer: { option: string } | { text: string }) => void
 }
 
-/** The session's open questions to you: the question as a waiting line, its options as underlined links that answer it. */
+/** The session's open questions to you: the question as a waiting line, Rove's answers under it as underlined words. */
 export default function Decisions({ decisions, w }: { decisions: readonly Decision[]; w: Words }) {
   if (!decisions.length) return null
   return (
-    <>
+    <div className="zen-decisions">
       {decisions.map((d) => (
-        <div key={d.id} className="zen-entry zen-decision">
+        <div key={d.id} className="zen-decision">
           <div className="zen-checklist">
             <div>
               <span className="zen-wait">○</span>
               {w.decide} · {d.question}
             </div>
           </div>
-          {d.options.length > 0 ? (
-            <div className="zen-actions">
-              {d.options.map((o) => (
-                <button
-                  key={o.key}
-                  type="button"
-                  className="zen-act"
-                  data-recommended={o.key === d.recommended}
-                  title={o.detail}
-                  onClick={() => d.onAnswer({ option: o.key })}
-                >
-                  → {o.label}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="zen-quiet">{w.decideText}</div>
-          )}
+          <ui.Decision decision={d} />
         </div>
       ))}
-    </>
+    </div>
   )
 }

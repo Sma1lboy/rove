@@ -24,6 +24,7 @@ import { Chevron } from "../ui/chevron.tsx"
 import { Chip } from "../ui/chip.tsx"
 import { EngineIcon } from "../ui/engine-icon.tsx"
 import { StatusDots } from "../ui/status-dots.tsx"
+import { HOST_CONTROLS } from "./host-controls.tsx"
 
 export interface ThemeBundleError {
   readonly id: string
@@ -132,7 +133,7 @@ export function ensureThemeHostGlobal(): void {
   g.__ROVE_THEME_HOST__ = Object.freeze({
     React,
     jsxRuntime,
-    ui: Object.freeze({ Button, Chip, StatusDots, EngineIcon, Chevron }),
+    ui: Object.freeze({ Button, Chip, StatusDots, EngineIcon, Chevron, ...HOST_CONTROLS }),
     getTokens: readHostTokens,
     useTokens: useHostTokens,
   })
