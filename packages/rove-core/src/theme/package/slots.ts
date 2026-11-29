@@ -140,6 +140,8 @@ export interface SlotShellData extends SlotStatusFilter {
  */
 export interface PackageViewSlotData extends SlotShellData {
   readonly narrow: boolean
+  /** Leaves this view for one of Rove's own views of the selected session (`terminal`, `files`, `diff`, ...); nothing with none selected. */
+  readonly onShowView: (kind: string) => void
 }
 
 /**
@@ -147,8 +149,8 @@ export interface PackageViewSlotData extends SlotShellData {
  * (`phone.topBar`, `phone.listHeader`, `phone.sessionHeader`, `phone.tabs`).
  */
 export interface PhoneBarSlotData extends SlotShellData {
-  /** `list`: the session list. `session`: the open session. `page`: one of Rove's pages or the new-session form. */
-  readonly pane: "list" | "session" | "page"
+  /** `list`: the session list. `session`: the open session. `page`: one of Rove's pages or the new-session form. `view`: the package's own `package.view`. */
+  readonly pane: "list" | "session" | "page" | "view"
   /** What the pane behind the list shows: the session's title, or the page's name; "" for neither. */
   readonly title: string
   readonly onShowList: () => void

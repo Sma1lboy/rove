@@ -243,7 +243,7 @@ function Shell({ model }: { model: AppModel }) {
   const phone: PhoneBarSlotData | null = narrow
     ? {
         ...shell,
-        pane: surface === "sidebar" ? "list" : pageOn !== null || composing || viewOn ? "page" : "session",
+        pane: surface === "sidebar" ? "list" : pageOn !== null || composing ? "page" : viewOn ? "view" : "session",
         title: pages.find((link) => link.active)?.label ?? (pageOn === null && !composing ? (task?.label ?? "") : ""),
         onShowList: backToTasks,
         onShowSession: () => {

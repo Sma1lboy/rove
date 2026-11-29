@@ -12,8 +12,10 @@ import { trackNav } from "./nav-history.ts"
 import { NewChatDialog } from "./new-chat-dialog.tsx"
 import { NewSessionView } from "./new-session-view.tsx"
 import { PagesHost } from "./pages-host.tsx"
-import { narrowView, openNarrowView } from "./panel-layout.ts"
-import { NarrowBackBar } from "./rail-chrome.tsx"
+import { type NarrowView, narrowView, openNarrowView } from "./panel-layout.ts"
+import type { PanelKind } from "./panel-model.ts"
+import { showPanel } from "./panel-state.ts"
+import { NarrowBackBar, VIEWS, showNarrowView } from "./rail-chrome.tsx"
 import { composerKey } from "./retry-seed.ts"
 import { SidePanel } from "./side-panel.tsx"
 import { SplitPane } from "./split-view.tsx"
@@ -97,7 +99,20 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
     return (
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
-        <ThemeSlot slot="package.view" data={{ ...shell, narrow }} fallback={null} />
+        <ThemeSlot
+          slot="package.view"
+          data={{
+            ...shell,
+            narrow,
+            onShowView: (kind) => {
+              if (!task || !(VIEWS as readonly string[]).includes(kind)) return
+              packageView.set(null)
+              if (narrow) showNarrowView(task.id, selection.tabId, kind as NarrowView)
+              else if (kind !== "terminal") showPanel(task.id, kind as PanelKind)
+            },
+          }}
+          fallback={null}
+        />
       </main>
     )
   }

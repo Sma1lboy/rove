@@ -363,7 +363,8 @@ The bar data is everything `shell.topBar` gets (`counts`, `onFilter`, `pages`,
 `unreadCount`, `mode`, `onSetMode`, `onNewSession`, `onOpenSettings`,
 `onOpenInbox`), plus what moves between the panes:
 
-- `pane`: `"list"`, `"session"` or `"page"`. `onShowList()` and
+- `pane`: `"list"`, `"session"`, `"page"` (one of Rove's pages) or `"view"`
+  (the package's own `package.view`). `onShowList()` and
   `onShowSession()` switch (the session is the selected one). `title` is the
   session's title or the page's name.
 - `views`, `view`, `onShowView(kind)`: what the open session can show
@@ -380,7 +381,9 @@ The bar data is everything `shell.topBar` gets (`counts`, `onFilter`, `pages`,
   the `package.view` slot instead: while `packageView` is set and the package
   fills that slot, it takes the whole pane (on a desktop, the centre column),
   with no session selected too. Picking a session, or `onPackageView(null)`,
-  leaves it. Its data is what `shell.topBar` gets, plus `narrow`.
+  leaves it. Its data is what `shell.topBar` gets, plus `narrow` and
+  `onShowView(kind)`, which leaves it for one of Rove's views of the selected
+  session.
 
 A package's `phone.row` keeps Rove's swipe actions, which wrap whatever it
 draws; give it `onContextMenu={data.onMenu}` for the long-press menu. A
