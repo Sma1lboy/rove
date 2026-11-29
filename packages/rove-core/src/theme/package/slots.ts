@@ -25,6 +25,7 @@ export const THEME_SLOTS = [
   "panel.tabs",
   "panel.section",
   "status.bar",
+  "package.view",
   "phone.topBar",
   "phone.listHeader",
   "phone.groupHeader",
@@ -66,6 +67,7 @@ export const SLOT_FIELDS: Readonly<Record<ThemeSlotId, readonly string[]>> = {
   "panel.tabs": ["kind", "title", "hint", "tabCount", "expanded"],
   "panel.section": ["kind", "title", "branch", "repo", "engine", "status", "diffStats", "todos", "pr", "cost"],
   "status.bar": ["connection", "taskTitle", "branch", "engine", "status", "diffStats", "usageSummary"],
+  "package.view": ["taskCount", "selectedTitle", "filter", "unreadCount"],
   "phone.topBar": ["taskCount", "selectedTitle", "filter", "unreadCount", "pane", "view"],
   "phone.listHeader": ["taskCount", "selectedTitle", "filter", "unreadCount", "pane", "view"],
   "phone.groupHeader": ["label", "repo", "count", "collapsed", "kind"],
@@ -130,6 +132,14 @@ export interface SlotShellData extends SlotStatusFilter {
    */
   readonly packageView: string | null
   readonly onPackageView: (view: string | null) => void
+}
+
+/**
+ * `package.view` is a view of the package's own that needs no session (every session on one timeline, say).
+ * While `packageView` names one and the package fills this slot, it takes the centre column, or on a phone the pane.
+ */
+export interface PackageViewSlotData extends SlotShellData {
+  readonly narrow: boolean
 }
 
 /**
@@ -369,6 +379,7 @@ export interface SlotDataMap {
   readonly "panel.tabs": PanelTabsSlotData
   readonly "panel.section": PanelSectionSlotData
   readonly "status.bar": StatusBarSlotData
+  readonly "package.view": PackageViewSlotData
   readonly "phone.topBar": PhoneBarSlotData
   readonly "phone.listHeader": PhoneListHeaderSlotData
   readonly "phone.groupHeader": RailGroupHeaderSlotData

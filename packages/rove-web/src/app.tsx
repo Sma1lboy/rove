@@ -52,7 +52,7 @@ import { useStore } from "./store.ts"
 import { ThemePackageBoundary, ThemePackageErrorBanner } from "./theme-package/boundaries.tsx"
 import { SlotExtrasProvider, ThemeSlot } from "./theme-package/declarative.tsx"
 import { packageView, showPackageView } from "./theme-package/package-view.ts"
-import { PhoneBarData, PhoneSlot, usePackageDraws } from "./theme-package/phone-slots.tsx"
+import { PhoneBarData, PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { dialog, layoutMoving, newSession, openNewSessionFromLink, page } from "./ui.ts"
 import { PhoneBarHost } from "./ui/phone.tsx"
@@ -144,7 +144,10 @@ function Shell({ model }: { model: AppModel }) {
   // The panel is open while the task has a column; a task whose panel was emptied leaves the column shut.
   const panelShown = usePanelShown(task?.id ?? null)
   const panelColumns = useTaskPanel(task?.id ?? "").columns.length
-  const surface = narrow ? surfaceFor(pane, !!task || !!remoteTask, pageOn !== null || composing) : null
+  const ownView = useStore(packageView)
+  // The package's own full view is up: on a phone it is a pane like a page.
+  const viewOn = usePackageDraws("package.view") && ownView !== null
+  const surface = narrow ? surfaceFor(pane, !!task || !!remoteTask, pageOn !== null || composing || viewOn) : null
   // A phone on its list, a page or the composer shows no task: its waiting engine stays in the Inbox.
   useEffect(
     () => model.setTaskShown(surface === null || (surface === "content" && pageOn === null && !composing)),
@@ -158,7 +161,6 @@ function Shell({ model }: { model: AppModel }) {
   const packPanelWidth = framed ? pack?.manifest.layout?.panelWidth : undefined
   const { prefs } = usePrefs()
   const statusFilter = useStatusFilter(payload?.tasks ?? [])
-  const ownView = useStore(packageView)
   const ownTabs = usePackageDraws("phone.tabs") && narrow
   // Another package's view names mean nothing to this one.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the package is the trigger
@@ -241,7 +243,7 @@ function Shell({ model }: { model: AppModel }) {
   const phone: PhoneBarSlotData | null = narrow
     ? {
         ...shell,
-        pane: surface === "sidebar" ? "list" : pageOn !== null || composing ? "page" : "session",
+        pane: surface === "sidebar" ? "list" : pageOn !== null || composing || viewOn ? "page" : "session",
         onShowList: backToTasks,
         onShowSession: () => {
           page.set(null)
@@ -260,23 +262,25 @@ function Shell({ model }: { model: AppModel }) {
     : null
   return (
     <SlotExtrasProvider model={model}>
-      <PhoneBarData value={phone}>
-        <div className={APP_SHELL}>
-          <ThemePackageErrorBanner
-            client={model.client}
-            onOpenSettings={() => dialog.set(<SettingsDialog model={model} section="appearance" />)}
-          />
-          {!narrow && <ThemeSlot slot="shell.topBar" data={shell} fallback={null} />}
-          <PhoneSlot slot="phone.topBar" fallback={null} />
-          <ThemeSlot
-            slot="shell.frame"
-            data={{ ...shell, panelOpen: (panelShown || framed) && !narrow, narrow }}
-            fallback={grid}
-          />
-          {/* A package's own bottom bar sits under the page; Rove's floats over it. */}
-          {ownTabs && <PhoneSlot slot="phone.tabs" fallback={null} />}
-        </div>
-      </PhoneBarData>
+      <ShellData value={shell}>
+        <PhoneBarData value={phone}>
+          <div className={APP_SHELL}>
+            <ThemePackageErrorBanner
+              client={model.client}
+              onOpenSettings={() => dialog.set(<SettingsDialog model={model} section="appearance" />)}
+            />
+            {!narrow && <ThemeSlot slot="shell.topBar" data={shell} fallback={null} />}
+            <PhoneSlot slot="phone.topBar" fallback={null} />
+            <ThemeSlot
+              slot="shell.frame"
+              data={{ ...shell, panelOpen: (panelShown || framed) && !narrow, narrow }}
+              fallback={grid}
+            />
+            {/* A package's own bottom bar sits under the page; Rove's floats over it. */}
+            {ownTabs && <PhoneSlot slot="phone.tabs" fallback={null} />}
+          </div>
+        </PhoneBarData>
+      </ShellData>
     </SlotExtrasProvider>
   )
 }

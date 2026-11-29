@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react"
-import { useEffect } from "react"
+import { useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { ArchivedPane } from "./archived-pane.tsx"
 import { AttemptsStrip } from "./attempts-strip.tsx"
@@ -27,8 +27,8 @@ import { streamKey } from "./term-contract.ts"
 import { TermKeyRow } from "./term-key-row.tsx"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { packageView } from "./theme-package/package-view.ts"
-import { PhoneSlot } from "./theme-package/phone-slots.tsx"
-import { useActiveThemePackage } from "./theme-package/runtime.ts"
+import { PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
+import { themePackageStore, useActiveThemePackage } from "./theme-package/runtime.ts"
 import { dialog, newSession, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { PANE, PANE_WORKING, PLACEHOLDER, PLACEHOLDER_BOX, WORKSPACE, WORKSPACE_FRAME } from "./ui/shell.ts"
@@ -56,6 +56,8 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const paneCard = !narrow ? tpPaneCardClass(pack?.manifest.layout?.frame) : ""
   const view = useStore(narrowView)
   const ownView = useStore(packageView)
+  const shell = useContext(ShellData)
+  const drawsView = usePackageDraws("package.view")
   const panelOn = view !== "terminal" && narrow && !!task
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   // Picking a task or tab leaves the composer and a page, and opens the phone on that tab's own view; a tab
@@ -67,6 +69,9 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       page.set(null)
       newSession.set(null)
       const next = model.selection.get()
+      // A package's full view gives way to the session picked.
+      if (next.taskId !== last.taskId && themePackageStore.get().activePack?.manifest.slots?.["package.view"])
+        packageView.set(null)
       if (next.taskId !== last.taskId || next.tabId !== last.tabId) openNarrowView(next.taskId, next.tabId)
       last = next
     })
@@ -85,6 +90,14 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <PagesHost model={model} page={pageOn} />
+      </main>
+    )
+  }
+  if (shell && ownView !== null && drawsView) {
+    return (
+      <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
+        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
+        <ThemeSlot slot="package.view" data={{ ...shell, narrow }} fallback={null} />
       </main>
     )
   }

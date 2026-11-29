@@ -66,7 +66,7 @@ describe("theme package slots", () => {
     },
   )
 
-  test.each(["phone.row", "phone.groupHeader", "phone.listHeader"] as const)(
+  test.each(["phone.row", "phone.groupHeader", "phone.listHeader", "package.view"] as const)(
     "a package component draws %s in place of the phone's own",
     (slot) => {
       activate({ [slot]: { component: "components/C.tsx" } }, { [slot]: Keys })

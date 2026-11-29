@@ -170,6 +170,7 @@ instead of being ignored.
 | `panel.frame` | The whole right column: the package's own tabs and views | `title`, `branch`, `repo`, `engine`, `status`, `activeView` |
 | `panel.tabs` | Right side-panel header / tab strip | `kind`, `title`, `hint`, `tabCount`, `expanded` |
 | `panel.section` | Right side-panel view / inspector body | `kind`, `title`, `branch`, `repo`, `engine`, `status`, `diffStats`, `todos`, `pr`, `cost` |
+| `package.view` | A view of the package's own that needs no session, in the centre column (on a phone, the pane) while `packageView` names one. Rove draws none | `taskCount`, `selectedTitle`, `filter`, `unreadCount` |
 | `phone.*` | The phone layout's own six slots, see [On a phone](#on-a-phone) | |
 | `status.bar` | Footer bar below the terminal | `connection`, `taskTitle`, `branch`, `engine`, `status`, `diffStats`, `usageSummary` |
 
@@ -373,6 +374,11 @@ The bar data is everything `shell.topBar` gets (`counts`, `onFilter`, `pages`,
   `onShowView("terminal")` and `onPackageView("feed")`, and `session.body`
   draws the feed when `data.packageView === "feed"` and `defaultNode`
   otherwise. Naming a view brings the session pane up; `onShowView` clears it.
+  A view that needs no session (every session on one timeline, say) goes in
+  the `package.view` slot instead: while `packageView` is set and the package
+  fills that slot, it takes the whole pane (on a desktop, the centre column),
+  with no session selected too. Picking a session, or `onPackageView(null)`,
+  leaves it. Its data is what `shell.topBar` gets, plus `narrow`.
 
 A package's `phone.row` keeps Rove's swipe actions, which wrap whatever it
 draws; give it `onContextMenu={data.onMenu}` for the long-press menu. A

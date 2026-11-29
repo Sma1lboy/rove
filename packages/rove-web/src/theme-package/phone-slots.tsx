@@ -3,14 +3,17 @@
  * out their one set of data and provides it here, and each place a bar is drawn reads it.
  */
 
-import type { PhoneBarSlotData } from "@sma1lboy/rove-core/theme/package/index.ts"
+import type { PhoneBarSlotData, SlotShellData } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type ReactNode, createContext, useContext } from "react"
 import { ThemeSlot } from "./declarative.tsx"
 import { useActiveThemePackage, useThemePackages } from "./runtime.ts"
 
-type PhoneBarSlot = "phone.topBar" | "phone.sessionHeader" | "phone.tabs"
+type PhoneBarSlot = "phone.topBar" | "phone.sessionHeader" | "phone.tabs" | "package.view"
 
 export const PhoneBarData = createContext<PhoneBarSlotData | null>(null)
+
+/** What every page-level slot gets, for `package.view` in the workspace. */
+export const ShellData = createContext<SlotShellData | null>(null)
 
 /** `slot` drawn by the active package, else `fallback`. Outside a phone layout it is `fallback`. */
 export function PhoneSlot({ slot, fallback }: { readonly slot: PhoneBarSlot; readonly fallback: ReactNode }) {
