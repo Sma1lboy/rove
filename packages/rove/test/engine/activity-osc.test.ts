@@ -130,10 +130,12 @@ it("uses the original signal time when a death record arrives after a replay", a
 
 it("a restarted daemon files only the statuses the one before it never took", async () => {
   const path = join(await mkdtemp(join(tmpdir(), "rove-status-")), "inbox.json")
+  let clock = 5000
   const boot = async () => {
     const bus = new DaemonEventBus()
     const activity = new DaemonActivityRegistry(bus)
-    const inbox = new AttentionInboxStore(path, bus)
+    // A clock that moves on every read: rows filed in the host's replay order must still sort by when they finished.
+    const inbox = new AttentionInboxStore(path, bus, () => clock++)
     await inbox.init()
     return { activity, inbox, accept: programStatusActivity(activity, () => true, inbox) }
   }
