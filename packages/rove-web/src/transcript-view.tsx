@@ -1,7 +1,7 @@
 /**
  * The side panel's Chat tab: the engine's own conversation (`output.read` history + live `transcript.update`
  * pushes) as readable messages, newest at the bottom, with a lightweight inline composer (`tab.send` →
- * `rove api send`) targeting the active engine tab. Tool calls are one line each; Copy takes one message,
+ * `rove api send`) targeting the active engine tab. A message's tool calls fold behind a count; Copy takes one message,
  * Export the thread, and the find box steps through matches.
  */
 
@@ -12,7 +12,16 @@ import { MarkdownView, markText } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
 import { TranscriptComposer } from "./transcript-composer.tsx"
-import { type Entry, entryCopyText, exportMarkdown, findEntries, hitIsOlder, locateHit } from "./transcript-data.ts"
+import {
+  type Entry,
+  entryCopyText,
+  exportMarkdown,
+  findEntries,
+  foldToolRuns,
+  hitIsOlder,
+  locateHit,
+  toolsMatch,
+} from "./transcript-data.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
 import { useTranscript } from "./transcript-load.ts"
 import { toast } from "./ui.ts"
@@ -54,6 +63,16 @@ function EntryView(props: {
   const who = t(
     entry.role === "user" ? "transcript.you" : entry.role === "assistant" ? "transcript.agent" : "transcript.system",
   )
+  const lines = entry.tools.map((tool, i) => (
+    // A message's calls have no ids of their own to key on; their order is fixed.
+    // biome-ignore lint/suspicious/noArrayIndexKey: order is the identity
+    <p key={i} className={s.CHAT_TOOL} title={`${tool.name} ${tool.summary}`}>
+      <span className={s.CHAT_TOOL_NAME}>{markText(tool.name, props.needle)}</span>
+      <span className={s.CHAT_TOOL_TEXT}>{markText(tool.summary, props.needle)}</span>
+      {props.failed.has(tool.callId) && <span className={s.CHAT_TOOL_FAILED}>{t("transcript.failed")}</span>}
+    </p>
+  ))
+  const bad = entry.tools.filter((tool) => props.failed.has(tool.callId)).length
   return (
     <article className={s.chatEntryClass(props)} data-index={entry.index}>
       <header className={s.CHAT_HEAD}>
@@ -64,15 +83,18 @@ function EntryView(props: {
         </Button>
       </header>
       {entry.text !== "" && <MarkdownView source={entry.text} needle={props.needle} />}
-      {entry.tools.map((tool, i) => (
-        // A message's calls have no ids of their own to key on; their order is fixed.
-        // biome-ignore lint/suspicious/noArrayIndexKey: order is the identity
-        <p key={i} className={s.CHAT_TOOL} title={`${tool.name} ${tool.summary}`}>
-          <span className={s.CHAT_TOOL_NAME}>{markText(tool.name, props.needle)}</span>
-          <span className={s.CHAT_TOOL_TEXT}>{markText(tool.summary, props.needle)}</span>
-          {props.failed.has(tool.callId) && <span className={s.CHAT_TOOL_FAILED}>{t("transcript.failed")}</span>}
-        </p>
-      ))}
+      {entry.tools.length > 1 ? (
+        <details className={s.CHAT_FOLD} open={toolsMatch(entry, props.needle)}>
+          <summary className={s.CHAT_FOLD_SUMMARY}>
+            <span className={s.CHAT_FOLD_CHEVRON}>›</span>
+            {t("transcript.tools", { count: entry.tools.length })}
+            {bad > 0 && <span className={s.CHAT_TOOL_FAILED}>{t("transcript.toolsFailed", { count: bad })}</span>}
+          </summary>
+          {lines}
+        </details>
+      ) : (
+        lines
+      )}
     </article>
   )
 }
@@ -102,7 +124,7 @@ export function TranscriptView({
   const target = useStore(transcriptTarget)
 
   const ready = state.kind === "ready" ? state : null
-  const entries = useMemo(() => ready?.transcript.entries ?? [], [ready?.transcript])
+  const entries = useMemo(() => foldToolRuns(ready?.transcript.entries ?? []), [ready?.transcript])
   const failed = ready?.transcript.failed ?? new Set<string>()
   const matches = useMemo(() => findEntries(entries, query), [entries, query])
   const at = matches.length === 0 ? 0 : Math.min(step, matches.length - 1)
@@ -200,7 +222,7 @@ export function TranscriptView({
     if (!all) return
     const names = { user: t("transcript.you"), assistant: t("transcript.agent"), system: t("transcript.system") }
     const slug = task.label.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "conversation"
-    download(`${slug}.md`, exportMarkdown(task.label, all.entries, all.failed, names))
+    download(`${slug}.md`, exportMarkdown(task.label, foldToolRuns(all.entries), all.failed, names))
   }
 
   if (state.kind === "loading")

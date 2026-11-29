@@ -24,6 +24,12 @@ export const CHAT_TOOL_NAME = "flex-none text-muted"
 export const CHAT_TOOL_TEXT = "min-w-0 flex-1 truncate"
 export const CHAT_TOOL_FAILED = "flex-none text-error"
 
+/** Several calls in one message: closed behind their count, so the words carry the thread. */
+export const CHAT_FOLD = "group/fold mt-0.5"
+export const CHAT_FOLD_SUMMARY =
+  "flex cursor-pointer list-none items-baseline gap-1.5 font-mono text-meta text-subtle hover:text-muted focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden"
+export const CHAT_FOLD_CHEVRON = "inline-block flex-none group-open/fold:rotate-90"
+
 /** Markdown. */
 export const MD = "leading-[1.5] wrap-anywhere"
 export const MD_P = "m-0 mb-2 whitespace-pre-wrap last:mb-0"
