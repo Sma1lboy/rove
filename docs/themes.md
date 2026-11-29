@@ -268,9 +268,14 @@ Six packages to copy are in the repository. Each has a light and a dark palette.
 
 ![status-inspector: two-line rail rows and a status header above the right panel](assets/themes/status-inspector.png)
 
+All six are also hosted on rove.run, so they install without a checkout:
+
 ```sh
-rove theme add docs/examples/themes/zen --use
+rove theme add https://rove.run/themes/zen.package.json --use
 ```
+
+See [Hosted themes](#hosted-themes) for the one-click install in the web client
+and for what that file is.
 
 ## CLI
 
@@ -301,8 +306,8 @@ rove theme remove darkside
 `rove theme add` validates the JSON before writing and refuses to
 overwrite without `--force`. Invalid themes are rejected with a
 one-line reason; the schema rules are the same ones the boot-time
-loader applies. A package is added from a local directory only; from a URL,
-`rove theme add` takes a single theme JSON.
+loader applies. A package is added from a local directory, or from a URL
+or file that holds a [package bundle](#package-bundles).
 
 ## From your local terminal
 
@@ -384,10 +389,45 @@ Ten more themes are hosted rather than bundled: `catppuccin`, `dracula`,
 rove theme add https://rove.run/themes/gruvbox.json
 ```
 
-Preview all thirteen at <https://rove.run/themes>. In the web client,
-Settings → Appearance → Theme lists the hosted themes you have not installed
-under the installed ones: point at one to preview the page in it, click to
-install it and switch to it.
+The six [example packages](#examples) are hosted too, each as one file:
+
+```sh
+rove theme add https://rove.run/themes/receipt.package.json
+```
+
+Preview them all at <https://rove.run/themes>. In the web client,
+Settings → Appearance → Theme lists the hosted themes and packages you have not
+installed under the installed ones, a package tagged `pkg`: point at one to
+preview the page in its colours, click to install it and switch to it. The TUI
+has no list of hosted themes; install one with the command, and it shows in the
+TUI's theme picker.
+
+### Package bundles
+
+A package bundle is a theme package as one JSON file, so it can be served from
+any static host and installed without unpacking an archive:
+
+```json
+{
+  "rovePackage": 1,
+  "name": "receipt",
+  "theme": { "description": "…", "defs": {}, "theme": {}, "slots": {} },
+  "files": { "components/LineItem.tsx": "import React from \"react\"\n…" }
+}
+```
+
+`theme` is the package's `theme.json`, and `files` maps each file under
+`components/` to its text. `rove theme add` installs a bundle from a URL or a
+local file into `~/.rove/themes/<name>/` (`--name` overrides the bundle's own
+name). Before anything is written it checks that every file is under
+`components/`, ends in `.tsx`, `.ts`, `.jsx` or `.js` and has no `..`, and that
+the package passes the same validation as one added from a directory. A bundle
+of more than 64 files or 1 MB of text is refused. An installed package or plain
+theme of the same name is left alone unless you pass `--force`.
+
+rove.run's bundles are built from `docs/examples/themes/` when the site deploys
+(`packages/rove-landing/scripts/build-theme-packages.mjs`). To host your own,
+write the same JSON for your package and share its URL.
 
 ## Troubleshooting
 

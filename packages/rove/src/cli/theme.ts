@@ -19,7 +19,10 @@ import {
   ThemeInstallError,
   activateUserTheme,
   installThemePackage,
+  installThemePackageBundle,
   isThemeName,
+  looksLikeThemePackageBundle,
+  parseThemePackageBundle,
   parseThemeSource,
   writeUserTheme,
 } from "@sma1lboy/rove-core/theme/install.ts"
@@ -170,6 +173,14 @@ async function addTheme(args: string[]): Promise<void> {
   }
   const { text, defaultName } = await readSource(source)
   try {
+    if (looksLikeThemePackageBundle(text)) {
+      const bundle = parseThemePackageBundle(text)
+      const name = opts.name ?? bundle.name
+      const dest = installThemePackageBundle(bundle, name, opts.force)
+      if (opts.use) activateUserTheme(name)
+      process.stdout.write(`installed theme package "${name}"${opts.use ? " (active)" : ""} -> ${dest}\n`)
+      return
+    }
     const { theme, fromScheme } = parseThemeSource(text)
     // A scheme file's extension (`.conf`, `.toml`, `.lua`, `.theme`) is not part of its name.
     const name = opts.name ?? (fromScheme ? defaultName.replace(/(.)\.[^.]+$/, "$1") : defaultName)
@@ -314,8 +325,9 @@ function printUsage(out: NodeJS.WriteStream = process.stderr): void {
       "Commands:",
       "  list                          List bundled and user-installed themes",
       "  add <source> [--name <name>]  Install a theme from a URL or local path: a theme JSON, a terminal",
-      "                                color scheme (Ghostty, Kitty, Alacritty, WezTerm, Xresources), or a",
-      "                                theme package directory (theme.json + components/)",
+      "                                color scheme (Ghostty, Kitty, Alacritty, WezTerm, Xresources), a theme",
+      "                                package directory (theme.json + components/), or a package bundle",
+      "                                (one JSON file, such as https://rove.run/themes/<name>.package.json)",
       "                                Pass --force to overwrite, --use to activate immediately",
       `  import [terminal]             Auto-detect and import from a local terminal (${TERMINAL_IDS.join("|")})`,
       "                                Switches Rove to the imported theme unless --no-use is passed",

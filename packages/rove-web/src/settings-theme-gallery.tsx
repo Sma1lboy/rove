@@ -41,6 +41,9 @@ import {
 
 interface HostedTheme extends PreviewTheme {
   readonly installed: boolean
+  /** A theme package: its layout and components come with it. */
+  readonly package?: boolean
+  readonly description?: string
 }
 
 interface TerminalTheme extends PreviewTheme {
@@ -281,12 +284,15 @@ export function ThemeGallery(props: {
                     theme={theme}
                     mode={props.mode}
                     active={false}
+                    title={[theme.name, theme.description].filter(Boolean).join(": ")}
                     tag={
                       installing === theme.name
                         ? t("prefs.themeInstalling")
                         : failed === theme.name
                           ? t("prefs.themeInstallFailed")
-                          : t("prefs.themeGet")
+                          : theme.package
+                            ? t("prefs.themePackage")
+                            : t("prefs.themeGet")
                     }
                     onClick={() => installing === null && void install(theme.name)}
                   />

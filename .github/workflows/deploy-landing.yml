@@ -28,6 +28,8 @@ on:
     branches: [main]
     paths:
       - "packages/rove-landing/**"
+      - "docs/examples/themes/**"
+      - "docs/assets/themes/**"
       - ".github/workflows/deploy-landing.yml"
   workflow_dispatch:
 
@@ -68,6 +70,11 @@ jobs:
         run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+      # The theme packages rove.run serves are built from docs/examples/themes/, which Vercel's own
+      # checkout never sees (.vercelignore keeps only this package), so they are written here.
+      - name: Bundle theme packages
+        run: node packages/rove-landing/scripts/build-theme-packages.mjs
 
       - name: Build
         run: vercel build --prod --token="$VERCEL_TOKEN"

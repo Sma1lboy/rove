@@ -23,6 +23,13 @@ it does not go stale on release.
 
 Hosted on Vercel as a static project (no build). The repo root is `packages/rove-landing`.
 
+The theme packages under `/themes/<name>.package.json`, the list `themes.html`
+draws them from (`/themes/packages.json`) and their screenshots are not in this
+directory: `scripts/build-theme-packages.mjs` writes them from
+`docs/examples/themes/` and `docs/assets/themes/`, and the deploy workflow runs
+it before `vercel build`. They are gitignored. Run the script once to see the
+packages section on a local `bun run dev`.
+
 ```bash
 bun run deploy           # production (vercel deploy --prod)
 bun run deploy:preview   # preview URL

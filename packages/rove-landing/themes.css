@@ -64,6 +64,7 @@
 .m-warn{color:var(--t-warning)}
 
 /* the six-colour band under each preview */
+.pkg-shot{display:block;width:100%;height:auto}
 .sw{display:flex}
 .sw span{flex:1;height:12px}
 

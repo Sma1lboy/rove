@@ -28,6 +28,11 @@ import {
 export * from "./types.ts"
 
 const COMPONENT_PATH_RE = /^components\/[A-Za-z0-9._/-]+\.(?:tsx|ts|jsx|js)$/
+
+/** A file a package may carry: under `components/`, a script extension, no `..` segment. */
+export function isComponentPath(path: string): boolean {
+  return COMPONENT_PATH_RE.test(path) && !path.split("/").includes("..")
+}
 const EXPORT_NAME_RE = /^[A-Za-z_$][A-Za-z0-9_$]{0,63}$/
 
 const TOP_KEYS = new Set([
@@ -186,7 +191,7 @@ function validateSlotSpec(
         path: `${base}.component`,
         message: `must be a relative path string (got ${typeLabel(raw.component)})`,
       })
-    } else if (raw.component.split("/").includes("..") || !COMPONENT_PATH_RE.test(raw.component)) {
+    } else if (!isComponentPath(raw.component)) {
       issues.push({
         path: `${base}.component`,
         message: `must be a relative path under components/ ending in .tsx, .ts, .jsx, or .js without ".." (got "${raw.component}")`,
