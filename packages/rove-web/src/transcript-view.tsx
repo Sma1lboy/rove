@@ -1,8 +1,7 @@
 /**
  * The side panel's Chat tab: the engine's own conversation (`output.read` history + live `transcript.update`
- * pushes) as readable messages, newest at the bottom, with a lightweight inline composer (`tab.send` →
- * `rove api send`) targeting the active engine tab. A message's tool calls fold behind a count; Copy takes one message,
- * Export the thread, and the find box steps through matches.
+ * pushes) as readable messages, newest at the bottom. Read only: typing goes to the terminal. A message's tool calls
+ * fold behind a count; Copy takes one message, Export the thread, and the find box steps through matches.
  */
 
 import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
@@ -13,7 +12,6 @@ import { t, useLocale } from "./i18n/index.ts"
 import { MarkdownView, markText } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
-import { TranscriptComposer } from "./transcript-composer.tsx"
 import {
   type Entry,
   entryCopyText,
@@ -166,12 +164,10 @@ export function TranscriptView({
   model,
   task,
   active,
-  narrow = false,
 }: {
   model: AppModel
   task: TaskRow
   active: boolean
-  narrow?: boolean
 }) {
   useLocale()
   const loader = useTranscript(model, task.id, active)
@@ -309,7 +305,6 @@ export function TranscriptView({
       <div className={s.CHAT}>
         <p className={s.CHAT_NOTE}>{t("transcript.noHistory")}</p>
         <pre className={`${s.CHAT_TAIL} min-h-0 flex-1 overflow-y-auto`}>{state.tail.join("\n")}</pre>
-        <TranscriptComposer key={task.id} model={model} task={task} narrow={narrow} onSent={() => void refresh()} />
       </div>
     )
   }
@@ -376,7 +371,6 @@ export function TranscriptView({
           />
         ))}
       </div>
-      <TranscriptComposer key={task.id} model={model} task={task} narrow={narrow} onSent={() => void refresh()} />
     </div>
   )
 }
