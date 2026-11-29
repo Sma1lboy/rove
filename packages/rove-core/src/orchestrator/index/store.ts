@@ -16,6 +16,8 @@ import {
   recoverIndexFromDisk,
 } from "@sma1lboy/rove-core/orchestrator/index/store-codec.ts"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-core/product.ts"
+import { isHomeDir } from "@sma1lboy/rove-core/state/project-eligibility.ts"
+import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/remote-repos.ts"
 import type { Task, TaskId, TaskIndex } from "@sma1lboy/rove-core/types/task.ts"
 import { DEFAULT_TASK_VENDOR, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env"
@@ -34,6 +36,12 @@ export interface TaskIndexStoreOptions {
 export type TaskCreateInput = Omit<Task, "id" | "createdAt" | "updatedAt">
 
 const CURRENT_VERSION = 3 as const
+
+/** The home directory is never a project: a directory session there is always Ungrouped. */
+function ungroupHomeDir(task: Task): Task {
+  if (task.kind !== "dir" || task.noProject || isRemoteRepoKey(task.repo) || !isHomeDir(task.worktreePath)) return task
+  return { ...task, repo: task.worktreePath, noProject: true }
+}
 
 export type TaskIndexListener = (snapshot: readonly Task[]) => void
 export type TaskIndexUnsubscribe = () => void
@@ -91,6 +99,15 @@ export class TaskIndexStore {
     this.removedIds.clear()
     this.cache = await recoverIndexFromDisk(this.path, this.legacyPath)
     this.loaded = true
+    // Rows written before the home rule: moved to Ungrouped once, then they already comply.
+    const before = this.cache.tasks
+    this.cache.tasks = before.map(ungroupHomeDir)
+    const homed = this.cache.tasks.filter((t, i) => t !== before[i])
+    if (homed.length > 0) {
+      for (const t of homed) this.dirtyIds.add(t.id)
+      await this.save()
+      console.error(`[rove] moved ${homed.length} home-directory session(s) to Ungrouped`)
+    }
     this.notifyListeners()
     return this.snapshot()
   }
@@ -223,13 +240,13 @@ export class TaskIndexStore {
   async create(partial: TaskCreateInput): Promise<Task> {
     this.assertLoaded()
     const now = new Date().toISOString()
-    const task: Task = {
+    const task: Task = ungroupHomeDir({
       vendor: partial.vendor ?? DEFAULT_TASK_VENDOR,
       ...partial,
       id: toTaskId(ulid()),
       createdAt: now,
       updatedAt: now,
-    }
+    })
     this.cache.tasks.push(task)
     this.dirtyIds.add(task.id)
     await this.saveOrRollback(task.id, () => {
@@ -254,13 +271,13 @@ export class TaskIndexStore {
     void _id
     void _createdAt
 
-    const next: Task = {
+    const next: Task = ungroupHomeDir({
       ...existing,
       ...mutable,
       id: existing.id,
       createdAt: existing.createdAt,
       updatedAt: new Date().toISOString(),
-    }
+    })
     this.cache.tasks[idx] = next
     this.dirtyIds.add(String(id))
     await this.saveOrRollback(String(id), () => {

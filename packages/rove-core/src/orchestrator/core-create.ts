@@ -5,6 +5,7 @@
  */
 
 import { PLACEHOLDER_TASK_TITLE, sanitizeTaskTitle } from "@sma1lboy/rove-core/orchestrator/title.ts"
+import { isHomeDir } from "@sma1lboy/rove-core/state/project-eligibility.ts"
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
 import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import type { Task, TaskId, TaskRoutineLink, VendorId } from "@sma1lboy/rove-core/types/task.ts"
@@ -68,6 +69,12 @@ export async function createTaskRow(deps: CreateDeps, input: CreateTaskInput): P
   if (!input.repo) throw new Error("createTask: repo is required")
   // Refused before the project is saved: a rejected multi-repo create leaves nothing behind.
   const extraRepos = planExtraRepos(normalizeMainRepo(input.repo).repo, input.extraRepos ?? [])
+  // A dotfiles repo at ~ is still no project: its worktree sessions would list under a "~" header.
+  if (isHomeDir(normalizeMainRepo(input.repo).repo)) {
+    throw new Error(
+      `HOME_NOT_A_PROJECT: ${input.repo} is the home directory, which is never a project — open a directory session there instead (it lists in Ungrouped)`,
+    )
+  }
   const parentTaskId = input.parentTaskId ? nestingParent(deps.store, input.parentTaskId) : undefined
   // Save the project only if the repo may BE a project
   // (state/project-eligibility.ts). An ineligible one (`/tmp` fixture,
