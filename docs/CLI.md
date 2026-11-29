@@ -228,13 +228,13 @@ Completes two levels: the subcommand, then its verb.
 ```text
 rove <TAB>          completions add remove adopt export repo api daemon …
 rove daemon <TAB>   status start stop restart relay autostart
-rove machine <TAB>  add doctor update remove list tunnel inbound primary
+rove machine <TAB>  add doctor update remove list tunnel inbound primary mcp
 rove theme <TAB>    list add import remove
 rove api routine-<TAB>   routine-list routine-create routine-update …
 ```
 
-`api`, `daemon`, `gateway`, `machine`, `plugin`, `repo`, `skill`, `theme`, `weixin` and `lark`
-carry verbs;
+`api`, `daemon`, `gateway`, `machine`, `plugin`, `repo`, `skill`, `theme`, `weixin`, `lark` and
+`inbox` carry verbs;
 the rest take flags only, and get no second level rather than an invented one.
 Flags are never completed — each subcommand owns its own.
 
@@ -548,7 +548,7 @@ messaging. See [WeChat](./WEIXIN.md).
 ## lark
 
 ```bash
-rove lark connect           # set up lark-cli's app if needed, check the bot, allow yourself
+rove lark connect [--brand feishu|lark]   # set up lark-cli's app if needed, check the bot, allow yourself
 rove lark status            # bot, allowed senders, tone, the agent's task
 rove lark allow <open_id>   # let another person talk to the agent
 rove lark deny <open_id>
@@ -562,7 +562,7 @@ thread and starts tasks. See [Lark](./LARK.md).
 ## inbox
 
 ```bash
-rove inbox token add --name <name> [--id <id>] [--agent] [--to routine:<id>] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--json]
+rove inbox token add --name <name> [--id <id>] [--agent] [--to routine:<id>] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
 rove inbox token list [--json]
 rove inbox token revoke <id>
 rove inbox rotate [--server URL] # new address and key; old ones stop working (--server: your own relay)

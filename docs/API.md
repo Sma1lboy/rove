@@ -1670,6 +1670,10 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
     `web tab handoff`): hand a live logged-in tab between human and agent
     without reloading or dropping session state; handing to `human` opens and
     focuses the tab in the side panel.
+  - Every positional has a flag spelling, which is what the socket form
+    takes: `--tab-action list|new|close|focus|handoff` after `--action tab`,
+    `--url URL` or `--go back|forward|reload` for `nav`, `--expr JS` for
+    `eval`, `--steps JSON` for `batch`.
 - `notify --title TEXT [--body TEXT] [--kind KIND] [--task-id ID]
   [--source TAG]`: show a toast in every attached Rove UI. `--body` adds a
   second, muted line under the title — context, not a second message.

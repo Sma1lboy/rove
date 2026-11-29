@@ -249,8 +249,8 @@ Issues track *what to do*; the changelog records *what shipped*.
 | Settings | `~/.config/rove/state.json` (open with `rove config`) |
 | Conversation history | engine-owned, e.g. `~/.claude/projects/**` |
 
-Setting `ROVE_HOME_DIR` moves Rove's home-rooted product data and compatibility
-runtime; `ROVE_HOME_DIR` remains a fallback. It does not relocate platform
+Setting `ROVE_HOME_DIR` moves Rove's home-rooted product data and runtime
+(daemon and PTY host socket, pidfile and log). It does not relocate platform
 settings or engine-owned conversation stores. That's how the dev sandbox
 avoids touching your real `~/.rove` session data or runtime.
 
