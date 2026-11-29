@@ -187,6 +187,7 @@ export function BindingRows({ editor, keys }: { editor: BindingEditor; keys: Use
             return (
               <Row
                 key={binding.id}
+                settingId={`keys.binding:${binding.id}`}
                 label={name}
                 hint={bindingHint(editor, binding.id, mine ? spelled(binding.keys, binding.prefixKeys) : null)}
               >

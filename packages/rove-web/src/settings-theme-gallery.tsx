@@ -215,7 +215,7 @@ export function ThemeGallery(props: {
   const installedNames = new Set(props.themes.map((th) => th.name))
   const more = (hosted?.themes ?? []).filter((th) => !installedNames.has(th.name))
   return (
-    <Row label={props.label} hint={t("prefs.themePreviewHint")} stack>
+    <Row settingId="appearance.theme" label={props.label} hint={t("prefs.themePreviewHint")} stack>
       <div>
         <p className={THEME_GROUP_LABEL}>{t("prefs.themeInstalled")}</p>
         <Grid>

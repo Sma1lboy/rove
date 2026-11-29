@@ -50,7 +50,7 @@ export function DevSection({ client }: { client: BridgeClient }) {
 
   const ask = (kind: "reset" | "restart", title: string, hint: string, button: string, danger: boolean) => (
     <div>
-      <Row label={title} hint={hint}>
+      <Row settingId={`dev.${kind}`} label={title} hint={hint}>
         <Button variant="action" onClick={() => setPending(kind)}>
           {button}
         </Button>
@@ -78,6 +78,7 @@ export function DevSection({ client }: { client: BridgeClient }) {
         {FLAGS.map((flag) => (
           <Toggle
             key={flag.key}
+            settingId={`dev.${flag.key}`}
             label={ts(flag.label)}
             hint={ts(flag.hint)}
             checked={prefs[flag.key] as boolean}

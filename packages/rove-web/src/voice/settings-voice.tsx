@@ -148,6 +148,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
     <>
       <Group>
         <Choice
+          settingId="voice.dictation"
           label={t("voice.setup.dictation")}
           hint={state}
           value={shown}

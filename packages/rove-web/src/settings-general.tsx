@@ -37,6 +37,7 @@ export function GeneralSection({ model }: { model: AppModel }) {
     <>
       <Group title={t("settings.general.groupInterface")}>
         <Choice
+          settingId="general.language"
           label={ts("general.language")}
           hint={t("prefs.languageHint")}
           value={prefs.locale}
@@ -44,12 +45,14 @@ export function GeneralSection({ model }: { model: AppModel }) {
           onPick={(next) => set("locale", next)}
         />
         <Toggle
+          settingId="general.keyHints"
           label={ts("general.keyHintsShow")}
           hint={t("settings.general.tuiKeyHints")}
           checked={prefs.keyHints}
           onChange={(next) => set("keyHints", next)}
         />
         <Choice
+          settingId="general.tabStrip"
           label={t("settings.general.tabStrip")}
           value={prefs.tabStrip}
           picks={(choicesOf(state, "tabStrip") as Prefs["tabStrip"][]).map((value) => ({
@@ -61,6 +64,7 @@ export function GeneralSection({ model }: { model: AppModel }) {
       </Group>
       <Group title={t("settings.general.groupFiles")}>
         <Choice
+          settingId="general.worktree"
           label={ts("general.worktree")}
           hint={ts("general.worktreeHint")}
           value={prefs.worktreeBase}
@@ -94,7 +98,7 @@ function ScrollbackRow({ client }: { client: BridgeClient }) {
     else setDraft(String(clamped))
   }
   return (
-    <Row label={t("settings.general.scrollback")} hint={ts("general.scrollbackRowHint")}>
+    <Row settingId="general.scrollback" label={t("settings.general.scrollback")} hint={ts("general.scrollbackRowHint")}>
       <input
         className={SETTINGS_NUMBER}
         inputMode="numeric"

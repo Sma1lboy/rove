@@ -41,7 +41,7 @@ import {
   engNameClass,
   engStatusClass,
 } from "./ui/settings.ts"
-import { SETTINGS_ACTIONS, SETTINGS_GROUP_HINT } from "./ui/settings.ts"
+import { SETTINGS_ACTIONS, SETTINGS_FLASH, SETTINGS_GROUP_HINT } from "./ui/settings.ts"
 import { Switch } from "./ui/switch.tsx"
 
 export function EnginesSection({ model }: { model: AppModel }) {
@@ -62,7 +62,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
       {narrow ? (
         <EnginesPhone engines={engines} icons={icons} run={run} />
       ) : (
-        <section>
+        <section data-setting-id="engines.list" className={SETTINGS_FLASH}>
           <p className={SETTINGS_GROUP_HINT}>{ts("engines.hint")}</p>
           <div className={ENG_LIST}>
             <div className={ENG_LIST_HEAD} aria-hidden="true">
@@ -96,7 +96,7 @@ function EngineItem(props: { engine: EngineSetting; open: boolean; onToggleOpen:
   // An engine Rove cannot start has nothing to switch on or make the default.
   const missing = e.binaryFound === false
   return (
-    <div className={ENG_ITEM}>
+    <div className={`${ENG_ITEM} ${SETTINGS_FLASH}`} data-setting-id={`engines.item:${e.id}`}>
       <div className={ENG_ROW}>
         <button
           type="button"
@@ -187,7 +187,11 @@ function Integrations({ engines, run }: { engines: readonly EngineSetting[]; run
   const onDisk = hooked.filter((e) => e.hooks !== "not-installed").length
   if (hooked.length === 0) return null
   return (
-    <Group title={ts("engines.integrations.title")} hint={ts("engines.integrations.hint")}>
+    <Group
+      settingId="engines.integrations"
+      title={ts("engines.integrations.title")}
+      hint={ts("engines.integrations.hint")}
+    >
       <Row label={ts("engines.integrations.summary", { installed: current, total: hookable.length })}>
         <div className={SETTINGS_ACTIONS}>
           {needInstall > 0 ? (
@@ -215,7 +219,7 @@ function SkillSection(props: { engines: readonly EngineSetting[]; client: Bridge
   // Shared with the banner, so installing here clears it too.
   const install = () => void installSkill(props.client).then(props.reload)
   return (
-    <Group title={ts("engines.skill.title")} hint={ts("engines.skill.hint")}>
+    <Group settingId="engines.skill" title={ts("engines.skill.title")} hint={ts("engines.skill.hint")}>
       <Row
         label={
           skillable.length > 0
@@ -240,6 +244,7 @@ function PermissionBypass({ client }: { client: BridgeClient }) {
   return (
     <Group title={ts("engines.permissionsTitle")} hint={ts("engines.permissionBypassHint")}>
       <Toggle
+        settingId="engines.permissionBypass"
         label={ts("engines.permissionBypass")}
         checked={prefs.permissionBypass}
         onChange={(next) => void setPref(client, "permissionBypass", next)}

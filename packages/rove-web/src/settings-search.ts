@@ -1,0 +1,356 @@
+/**
+ * Search index for the web Settings dialog. Every item maps to a `data-setting-id` anchor
+ * rendered inside its section, so picking a result opens that section, scrolls the item
+ * into view, and briefly highlights it.
+ */
+
+import { editableBindings } from "@sma1lboy/rove-client/keys/editable-bindings.ts"
+import { type SettingsSearchEntry, filterSettingsEntries } from "@sma1lboy/rove-client/settings/search.ts"
+import { t } from "./i18n/index.ts"
+import { actionDesc, categoryName } from "./keymap-text.ts"
+import { ts, tt } from "./settings-copy.ts"
+import type { SettingsSection } from "./settings-sections.ts"
+
+export type WebSettingHit = SettingsSearchEntry<SettingsSection>
+
+/** Same exclusions as `settings-keys-editor.tsx`: bindings a browser page can never run. */
+const TERMINAL_ONLY: ReadonlySet<string> = new Set(["app.quit", "view.redraw"])
+
+const TUI_SECTION_NAME: Partial<Record<SettingsSection, string>> = {
+  general: "sections.general",
+  engines: "sections.engines",
+  autoRouting: "sections.autoRouting",
+  plugins: "sections.plugins",
+  keys: "sections.keys",
+  feedback: "sections.feedback",
+  dev: "sections.dev",
+}
+
+export const sectionLabel = (id: SettingsSection): string => {
+  const tui = TUI_SECTION_NAME[id]
+  return tui ? ts(tui) : t(`settings.sections.${id}`)
+}
+
+export interface SearchEngineItem {
+  readonly id: string
+  readonly name: string
+}
+
+/** Build the localized catalog of every searchable setting item on the web Settings surface. */
+export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = []): WebSettingHit[] {
+  const item = (
+    section: SettingsSection,
+    id: string,
+    label: string,
+    opts?: { groupLabel?: string; hint?: string; keywords?: readonly string[] },
+  ): WebSettingHit => ({
+    id,
+    section,
+    sectionLabel: sectionLabel(section),
+    groupLabel: opts?.groupLabel,
+    label,
+    hint: opts?.hint,
+    keywords: opts?.keywords,
+  })
+
+  const gGeneralIface = t("settings.general.groupInterface")
+  const gGeneralFiles = t("settings.general.groupFiles")
+  const gGeneralTerm = t("settings.general.groupTerminal")
+  const gAppColours = t("settings.appearance.groupColours")
+  const gAppTasks = t("settings.appearance.groupTasks")
+  const gAboutRove = t("settings.about.groupRove")
+  const gAboutAccess = t("settings.about.access")
+  const gAboutBrowser = t("settings.about.browser")
+  const gRoutingCls = ts("autoRouting.classifierTitle")
+  const gRoutingConn = t("prefs.classifierConnection")
+  const gDevExp = ts("dev.experimental")
+
+  const bindings = editableBindings()
+    .filter((b) => !TERMINAL_ONLY.has(b.id))
+    .map((b) => {
+      const prefixKeys = b.prefixKeys ?? []
+      return item("keys", `keys.binding:${b.id}`, actionDesc(b.id), {
+        groupLabel: categoryName(b.category),
+        hint: [...b.keys, ...prefixKeys.map((k) => `prefix ${k}`)].join(" / ") || undefined,
+        keywords: ["keybinding", "shortcut", "hotkey", "chord", b.id, ...b.keys, ...prefixKeys],
+      })
+    })
+
+  const engineEntries = engines.map((e) =>
+    item("engines", `engines.item:${e.id}`, e.name, {
+      groupLabel: ts("sections.engines"),
+      keywords: ["engine", "agent", "default", e.id, e.name],
+    }),
+  )
+
+  return [
+    // General
+    item("general", "general.language", ts("general.language"), {
+      groupLabel: gGeneralIface,
+      hint: t("prefs.languageHint"),
+      keywords: ["language", "locale", "english", "chinese", "中文", "语言"],
+    }),
+    item("general", "general.keyHints", ts("general.keyHintsShow"), {
+      groupLabel: gGeneralIface,
+      hint: t("settings.general.tuiKeyHints"),
+      keywords: ["keyboard", "hints", "shortcut", "status bar", "key hints"],
+    }),
+    item("general", "general.tabStrip", t("settings.general.tabStrip"), {
+      groupLabel: gGeneralIface,
+      keywords: ["tab", "tab strip", "tabs", "标签栏"],
+    }),
+    item("general", "general.worktree", ts("general.worktree"), {
+      groupLabel: gGeneralFiles,
+      hint: ts("general.worktreeHint"),
+      keywords: ["worktree", "git", "directory", "folder", "location", "path", "工作树"],
+    }),
+    item("general", "general.scrollback", t("settings.general.scrollback"), {
+      groupLabel: gGeneralTerm,
+      hint: ts("general.scrollbackRowHint"),
+      keywords: ["scrollback", "terminal", "buffer", "history", "rows", "lines", "回滚"],
+    }),
+
+    // Appearance
+    item("appearance", "appearance.theme", ts("general.theme"), {
+      hint: t("prefs.themePreviewHint"),
+      keywords: ["theme", "palette", "color", "package", "ghostty", "kitty", "alacritty", "wezterm", "主题", "配色"],
+    }),
+    item("appearance", "appearance.themeMode", ts("general.themeMode"), {
+      keywords: ["dark", "light", "auto", "mode", "theme mode", "深色", "浅色", "明暗"],
+    }),
+    item("appearance", "appearance.focusAccent", ts("general.focusAccent"), {
+      groupLabel: gAppColours,
+      hint: ts("general.focusAccentHint"),
+      keywords: ["focus", "accent", "color", "primary", "highlight", "强调色"],
+    }),
+    item("appearance", "appearance.taskColors", ts("general.taskColors"), {
+      groupLabel: gAppColours,
+      hint: t("settings.appearance.taskColorsNote"),
+      keywords: ["task colors", "hue", "border", "任务配色"],
+    }),
+    item("appearance", "appearance.colorblind", ts("general.colorblind"), {
+      groupLabel: gAppColours,
+      hint: t("settings.appearance.colorblindNote"),
+      keywords: ["colorblind", "diff", "accessibility", "a11y", "色盲"],
+    }),
+    item("appearance", "appearance.workingBorder", ts("general.workingBorder"), {
+      groupLabel: gAppTasks,
+      hint: t("settings.appearance.workingBorderNote"),
+      keywords: ["working border", "gradient", "flow", "still", "border", "边框"],
+    }),
+    item("appearance", "appearance.runningTitle", ts("general.runningTitle"), {
+      groupLabel: gAppTasks,
+      keywords: ["running title", "shimmer", "still", "title", "流光"],
+    }),
+    item("appearance", "appearance.splitStyle", ts("general.splitStyle"), {
+      groupLabel: gAppTasks,
+      keywords: ["split", "panes", "divider", "box", "rail", "rule", "分屏"],
+    }),
+    item("appearance", "appearance.railFold", ts("general.railFold"), {
+      groupLabel: gAppTasks,
+      hint: ts("general.railFoldHint"),
+      keywords: ["rail", "sidebar", "fold", "collapse", "glyphs", "initials", "折叠"],
+    }),
+    item("appearance", "appearance.railGroup", t("settings.appearance.railGroup"), {
+      groupLabel: gAppTasks,
+      keywords: ["task list", "rail", "sidebar", "group", "project", "state", "任务列表"],
+    }),
+    item("appearance", "appearance.statusMark", t("settings.appearance.statusMark"), {
+      groupLabel: gAppTasks,
+      keywords: ["task status", "icon", "dots", "status mark", "engine icon", "任务状态"],
+    }),
+
+    // Notifications
+    item("notifications", "notifications.toast", ts("general.toast"), {
+      hint: t("settings.notifications.toastNote"),
+      keywords: ["toast", "popup", "notification", "alert", "弹窗"],
+    }),
+    item("notifications", "notifications.sound", ts("general.sound"), {
+      hint: t("prefs.soundHint"),
+      keywords: ["sound", "audio", "chime", "bell", "desktop notification", "声音", "提示音"],
+    }),
+    item("notifications", "notifications.soundVolume", t("settings.notifications.volume"), {
+      hint: t("prefs.soundVolumeHint"),
+      keywords: ["volume", "chime", "sound", "audio", "音量"],
+    }),
+    item("notifications", "notifications.crossTask", ts("general.crossTask"), {
+      hint: ts("general.crossTaskHint"),
+      keywords: ["cross-task", "background", "notification", "跨任务"],
+    }),
+    item("notifications", "notifications.finishedAlerts", ts("general.finishedAlerts"), {
+      hint: ts("general.finishedAlertsHint"),
+      keywords: ["finished", "turns", "approval", "alert", "unread", "回合完成"],
+    }),
+    item("notifications", "notifications.push", t("prefs.push"), {
+      hint: t("prefs.pushHint"),
+      keywords: ["push", "web push", "closed", "notification", "推送"],
+    }),
+
+    // Snippets
+    item("snippets", "snippets.list", t("settings.sections.snippets"), {
+      hint: t("settings.pages.snippets"),
+      keywords: ["snippets", "prompt", "template", "@name", "reusable", "片段"],
+    }),
+
+    // Keybindings
+    item("keys", "keys.tapPresentation", ts("keybindings.tapPresentation"), {
+      hint: ts("keybindings.tapPresentationHint"),
+      keywords: ["prefix tap", "guide", "badges", "command layer", "keybindings", "点按"],
+    }),
+    item("keys", "keys.prefix", ts("keybindings.prefixKey"), {
+      hint: ts("keybindings.title"),
+      keywords: ["prefix", "ctrl+a", "leader", "chord", "keybinding", "shortcut", "快捷键"],
+    }),
+    item("keys", "keys.configFile", ts("keybindings.configFile"), {
+      hint: t("prefs.keysYaml"),
+      keywords: ["keybindings.yaml", "yaml", "config file", "keybindings", "配置文件"],
+    }),
+    ...bindings,
+
+    // Engines
+    item("engines", "engines.list", ts("sections.engines"), {
+      hint: ts("engines.hint"),
+      keywords: ["engines", "agent", "default engine", "cli", "coding agent", "引擎"],
+    }),
+    ...engineEntries,
+    item("engines", "engines.integrations", ts("engines.integrations.title"), {
+      hint: ts("engines.integrations.hint"),
+      keywords: ["hooks", "integrations", "install", "uninstall", "activity", "集成"],
+    }),
+    item("engines", "engines.skill", ts("engines.skill.title"), {
+      hint: ts("engines.skill.hint"),
+      keywords: ["skill", "agent skill", "install", "技能"],
+    }),
+    item("engines", "engines.permissionBypass", ts("engines.permissionBypass"), {
+      groupLabel: ts("engines.permissionsTitle"),
+      hint: ts("engines.permissionBypassHint"),
+      keywords: ["permission", "bypass", "auto approve", "yolo", "权限"],
+    }),
+
+    // Auto routing
+    ...(["swift", "standard", "deep"] as const).map((tier) =>
+      item("autoRouting", `autoRouting.tier.${tier}`, tt(`tier.${tier}`), {
+        groupLabel: ts("sections.autoRouting"),
+        hint: tt(`tierDesc.${tier}`),
+        keywords: ["auto routing", "tier", "model", "effort", tier, "自动路由", "档位"],
+      }),
+    ),
+    item("autoRouting", "autoRouting.classifier", ts("autoRouting.classifierLabel"), {
+      groupLabel: gRoutingCls,
+      hint: ts("autoRouting.classifierHint"),
+      keywords: ["classifier", "jev", "custom", "auto routing", "分类器"],
+    }),
+    item("autoRouting", "autoRouting.endpoint", ts("autoRouting.endpointLabel"), {
+      groupLabel: gRoutingConn,
+      keywords: ["endpoint", "url", "classifier", "端点"],
+    }),
+    item("autoRouting", "autoRouting.threshold", ts("autoRouting.thresholdLabel"), {
+      groupLabel: gRoutingConn,
+      keywords: ["threshold", "confidence", "classifier", "阈值"],
+    }),
+    item("autoRouting", "autoRouting.key", ts("autoRouting.keyLabel"), {
+      groupLabel: gRoutingConn,
+      keywords: ["api key", "secret", "classifier", "密钥"],
+    }),
+
+    // Voice
+    item("voice", "voice.dictation", t("voice.setup.dictation"), {
+      hint: t("settings.pages.voice"),
+      keywords: ["voice", "dictation", "speech", "microphone", "whisper", "transcribe", "asr", "语音", "口述"],
+    }),
+
+    // Connectors
+    item("connectors", "connectors.github", "GitHub", {
+      hint: t("settings.connectors.githubDescription"),
+      keywords: ["github", "gh", "git", "pr", "ssh", "machines", "account", "账号"],
+    }),
+    item("connectors", "connectors.chat", t("settings.connectors.chat"), {
+      hint: t("settings.connectors.chatHint"),
+      keywords: ["chat", "wechat", "weixin", "lark", "feishu", "bot", "微信", "飞书", "聊天"],
+    }),
+    item("connectors", "connectors.phone", t("settings.connectors.phoneTitle"), {
+      hint: t("settings.connectors.phoneHint"),
+      keywords: ["phone", "pair", "qr", "ios", "iphone", "android", "mobile", "relay", "手机", "配对", "扫码"],
+    }),
+    item("connectors", "connectors.inbox", t("settings.connectors.inboxTitle"), {
+      hint: t("settings.connectors.inboxHint"),
+      keywords: ["inbox", "encrypted", "token", "external", "age", "relay", "收件箱"],
+    }),
+
+    // Plugins
+    item("plugins", "plugins.builtIn", t("settings.plugins.builtIn"), {
+      hint: t("settings.plugins.builtInHint"),
+      keywords: ["mods", "built-in", "kanban", "issues", "plugins", "内置", "插件"],
+    }),
+    item("plugins", "plugins.registered", t("settings.plugins.registered"), {
+      hint: t("settings.pages.plugins"),
+      keywords: ["plugins", "registered", "extensions", "插件"],
+    }),
+
+    // About
+    item("about", "about.daemon", t("settings.about.daemon"), {
+      groupLabel: gAboutRove,
+      hint: t("settings.pages.about"),
+      keywords: ["daemon", "version", "computer", "host", "build", "守护进程", "版本"],
+    }),
+    item("about", "about.updateChannel", ts("general.updateChannelTitle"), {
+      groupLabel: gAboutRove,
+      hint: ts("general.updatesHint"),
+      keywords: ["update", "channel", "stable", "next", "nightly", "release", "发布渠道", "更新"],
+    }),
+    item("about", "about.updateNotify", ts("general.updateNotify"), {
+      groupLabel: gAboutRove,
+      hint: ts("general.updateNotifyHint"),
+      keywords: ["update", "notify", "version", "更新通知"],
+    }),
+    item("about", "about.updateCheck", ts("general.updates"), {
+      groupLabel: gAboutRove,
+      hint: ts("general.updateCheckHint"),
+      keywords: ["check for updates", "update", "npm", "upgrade", "检查更新"],
+    }),
+    item("about", "about.signIn", t("settings.about.signIn"), {
+      groupLabel: gAboutAccess,
+      keywords: ["sign in", "login", "password", "token", "auth", "access", "security", "登录", "密码"],
+    }),
+    item("about", "about.signOut", t("settings.about.signOut"), {
+      groupLabel: gAboutBrowser,
+      hint: t("settings.about.browserHint"),
+      keywords: ["sign out", "logout", "token", "browser", "退出登录"],
+    }),
+
+    // Feedback
+    item("feedback", "feedback.form", ts("sections.feedback"), {
+      hint: t("settings.pages.feedback"),
+      keywords: ["feedback", "bug", "idea", "question", "issue", "github", "report", "反馈"],
+    }),
+
+    // Dev
+    item("dev", "dev.remoteProjects", ts("dev.remote"), {
+      groupLabel: gDevExp,
+      hint: ts("dev.remoteHint"),
+      keywords: ["remote", "ssh", "experimental", "dev", "远程项目"],
+    }),
+    item("dev", "dev.autoStatus", ts("dev.autoStatus"), {
+      groupLabel: gDevExp,
+      hint: ts("dev.autoStatusHint"),
+      keywords: ["auto status", "in_progress", "in_review", "experimental", "dev", "自动状态"],
+    }),
+    item("dev", "dev.dispatcher", ts("dev.dispatcher"), {
+      groupLabel: gDevExp,
+      hint: ts("dev.dispatcherHint"),
+      keywords: ["dispatcher", "field notes", "note", "experimental", "dev", "现场笔记"],
+    }),
+    item("dev", "dev.restart", ts("dev.restart"), {
+      hint: t("prefs.restartHint"),
+      keywords: ["restart", "daemon", "backend", "dev", "重启"],
+    }),
+    item("dev", "dev.reset", ts("dev.reset"), {
+      hint: t("prefs.resetHint"),
+      keywords: ["reset", "wipe", "clear", "state.json", "tasks.json", "dev", "重置"],
+    }),
+  ]
+}
+
+export function searchWebSettings(query: string, engines: readonly SearchEngineItem[] = []): WebSettingHit[] {
+  return filterSettingsEntries(buildWebSettingsCatalog(engines), query)
+}

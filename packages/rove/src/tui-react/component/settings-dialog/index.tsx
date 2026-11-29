@@ -3,7 +3,7 @@
  * Two-column Settings PAGE — one full-window surface, mounted once from
  * `workspace/host-pages.tsx`. The pure row registry owns order and payloads;
  * preference hooks own KV reads/writes. j/k navigate, h/l switch levels,
- * Enter activates, and the surrounding dialog stack owns Escape.
+ * `/` searches across all sections, Enter activates, and the surrounding dialog stack owns Escape.
  */
 
 import { TextAttributes } from "@opentui/core"
@@ -18,6 +18,7 @@ import {
   SECTIONS,
   type SectionId,
   type SettingsRow,
+  type SettingsRowsInput,
   rowAt,
   sectionRows,
 } from "@sma1lboy/rove-client/settings/model.ts"
@@ -26,7 +27,7 @@ import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { LOCALE_KEY } from "@sma1lboy/rove-core/lib/persisted-ui-prefs.ts"
 import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/permission-bypass.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { toggleKeyHints } from "../../../tui/lib/keyboard-hints"
 import type { KVContext } from "../../context/kv"
 import { useTheme } from "../../context/theme"
@@ -44,13 +45,9 @@ import {
   reloadSettingsStatus,
   uninstallEngineHooks,
 } from "./actions"
-import { AutoRoutingSettingsSection } from "./sections-auto-routing"
-import { EngineSettingsSection } from "./sections-engines"
-import { GeneralSettingsSection, SettingsSectionSidebar } from "./sections-general"
-import { KeybindingsSettingsSection } from "./sections-keybindings"
-import { MarketplaceSettingsSection } from "./sections-marketplace"
-import { DevSettingsSection, FeedbackSettingsSection } from "./sections-misc"
-import { PluginSettingsSection } from "./sections-plugins"
+import { SettingsSearchBar, SettingsSearchResults } from "./search-results"
+import { SettingsSectionBody } from "./section-body"
+import { SettingsSectionSidebar } from "./sections-general"
 import { useAppearanceSettings } from "./use-appearance-settings"
 import { useAutoRoutingSettings } from "./use-auto-routing-settings"
 import { useClassifierSettings } from "./use-classifier-settings"
@@ -59,6 +56,7 @@ import { useFeedbackForm } from "./use-feedback-form"
 import { useKeybindingEditor } from "./use-keybinding-editor"
 import { useAccountProbes, useEngineIntegrations, useMarketplace, usePluginSettings } from "./use-section-data"
 import { useSettingsPrefs } from "./use-settings-prefs"
+import { useSettingsSearch } from "./use-settings-search"
 import { useUpdateCheck } from "./use-update-check"
 
 export type SettingsDialogProps = {
@@ -137,18 +135,36 @@ export function SettingsDialog(props: SettingsDialogProps) {
   const plugins = usePluginSettings(section, dialog)
   const marketplace = useMarketplace(section, dialog, plugins)
 
+  const engineList = engines.engineList()
+  const rowsInput = useMemo<SettingsRowsInput>(
+    () => ({
+      engineList,
+      plugins: plugins.rows.map((p) => ({ id: p.id, settingKeys: p.settings.map((s) => s.key) })),
+      marketplace: marketplace.rows.map((r) => r.ref),
+      hasDaemon,
+    }),
+    [engineList, plugins.rows, marketplace.rows, hasDaemon],
+  )
+
+  const search = useSettingsSearch({
+    enabled: dialog.stack.length === 0,
+    rowsInput,
+    engineName: engines.engineName,
+    section,
+    setSection,
+    setCursor,
+    setLevel,
+    setBodyRow,
+    onClosePage: props.onClose,
+  })
+
   /**
    * The active section's ordered navigable rows (the row registry).
    * Recomputed per call so kv-driven changes (custom engines) are always
    * fresh in key handlers.
    */
   function bodyRows(): SettingsRow[] {
-    return sectionRows(section, {
-      engineList: engines.engineList(),
-      plugins: plugins.rows.map((p) => ({ id: p.id, settingKeys: p.settings.map((s) => s.key) })),
-      marketplace: marketplace.rows.map((r) => r.ref),
-      hasDaemon,
-    })
+    return sectionRows(section, rowsInput)
   }
 
   function bodyRowCount(): number {
@@ -174,7 +190,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
   // this dialog's own j/k/h/l/t nav and drive the form with a dedicated Tab
   // cycle + a Send-row Enter binding below.
   const feedback = useFeedbackForm(() => setBodyRow(0))
-  const editingFeedback = section === "feedback" && level === "body"
+  const editingFeedback = section === "feedback" && level === "body" && !search.active
 
   function feedbackFieldStep(delta: 1 | -1): void {
     const next = bodyRow + delta
@@ -208,6 +224,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
   }
 
   function switchSection(id: SectionId): void {
+    if (search.active) search.close()
     setSection(id)
     setCursor(SECTIONS.findIndex((s) => s.id === id))
     setBodyRow(0)
@@ -278,11 +295,10 @@ export function SettingsDialog(props: SettingsDialogProps) {
   }
 
   useBindings(() => ({
-    // Suspend our navigation keys while a sub-dialog (the engine-command /
-    // custom-editor text input) is open so `l`/`j`/`k`/`h` reach the input
-    // instead of being eaten here.
-    enabled: dialog.stack.length === 0 && !editingFeedback,
+    // Suspend navigation keys while a sub-dialog, feedback form, or search input owns focus.
+    enabled: dialog.stack.length === 0 && !editingFeedback && !search.active,
     bindings: [
+      { key: "/", cmd: search.open },
       { key: "down", cmd: () => moveCursor(1) },
       { key: "up", cmd: () => moveCursor(-1) },
       { key: "j", cmd: () => moveCursor(1) },
@@ -362,28 +378,28 @@ export function SettingsDialog(props: SettingsDialogProps) {
     bindings: [{ key: "return", cmd: () => feedback.send() }],
   }))
   // Close keys live here because only this page knows a text field has focus:
-  // while one does, `q` is a letter, so only escape and ctrl+c close.
+  // while one does, `q` is a letter, and while search is open `escape` cancels search first.
   useBindings(() => ({
-    enabled: dialog.stack.length === 0,
+    enabled: dialog.stack.length === 0 && !search.active,
     bindings: pageCloseBindings(props.onClose).filter((b) => !editingFeedback || b.key !== "q"),
   }))
 
-  // Cursor-follow: rows register by body index so navigation never lands below
-  // the fold. `-1` while the sidebar holds the cursor: nothing to scroll to.
-  const follow = useCursorFollow(level === "body" ? bodyRow : -1)
+  // Cursor-follow: rows register by body index (or search result index while searching) so navigation never lands below the fold.
+  const follow = useCursorFollow(search.showingResults ? search.cursor : level === "body" ? bodyRow : -1)
 
-  const cursorProps = { level, bodyRow, setLevel, setBodyRow, rowRef: follow.rowRef }
   const navHint = (
     <box paddingTop={0}>
       <text fg={theme.textMuted}>
-        {editingFeedback
-          ? t("settings.nav.feedback")
-          : t(section === "keys" ? "settings.nav.keys" : "settings.nav.default")}
+        {search.active
+          ? t("settings.nav.search")
+          : editingFeedback
+            ? t("settings.nav.feedback")
+            : t(section === "keys" ? "settings.nav.keys" : "settings.nav.default")}
       </text>
     </box>
   )
-  const body = (
-    <box paddingLeft={padX} paddingRight={padX} paddingBottom={1} gap={1}>
+  const header = (
+    <box paddingLeft={padX} paddingRight={padX} paddingBottom={1} gap={1} flexShrink={0}>
       <box flexDirection="row" justifyContent="space-between">
         <text attributes={TextAttributes.BOLD} fg={theme.text}>
           {t("settings.title")}
@@ -392,37 +408,40 @@ export function SettingsDialog(props: SettingsDialogProps) {
           {t("settings.esc")}
         </text>
       </box>
+      <SettingsSearchBar active={search.active} query={search.query} onOpen={search.open} onInput={search.onInput} />
+    </box>
+  )
+  const body = (
+    <box paddingLeft={padX} paddingRight={padX} paddingBottom={1} gap={1}>
       <box flexDirection="row" gap={2}>
-        <SettingsSectionSidebar level={level} cursor={cursor} switchSection={switchSection} />
+        <SettingsSectionSidebar level={search.active ? "body" : level} cursor={cursor} switchSection={switchSection} />
         <box flexGrow={1} flexShrink={1} flexDirection="column" gap={1}>
-          {section === "general" ? (
-            <GeneralSettingsSection
-              {...cursorProps}
+          {search.showingResults ? (
+            <SettingsSearchResults
+              query={search.query}
+              results={search.results}
+              cursor={search.cursor}
+              rowRef={follow.rowRef}
+              onPick={search.jumpTo}
+            />
+          ) : (
+            <SettingsSectionBody
+              section={section}
+              level={level}
+              bodyRow={bodyRow}
+              setLevel={setLevel}
+              setBodyRow={setBodyRow}
+              rowRef={follow.rowRef}
               prefs={prefs}
               appearance={appearance}
               currentLocale={currentLang()}
               selectLanguage={selectLanguage}
               updateCheck={updateCheck}
               usage={usage}
-            />
-          ) : null}
-          {section === "engines" ? (
-            <EngineSettingsSection
-              {...cursorProps}
-              vendors={engines.engineList()}
-              statuses={engineStatuses}
-              isCustom={engines.isCustomEngine}
-              engineProtocol={engines.engineProtocol}
-              isEnabled={engines.isEngineEnabled}
+              engines={engines}
+              engineStatuses={engineStatuses}
               toggleEngine={toggleEngine}
               chooseDefault={chooseDefault}
-              displayName={engines.engineName}
-              renamedFrom={engines.engineRenamedFromName}
-              commandText={engines.engineCommandText}
-              hasCommandOverride={engines.engineHasCommandOverride}
-              isDefaultEngine={(v) => engines.defaultEngine === v}
-              editEngine={(v) => void engines.editEngine(v)}
-              onAddEngine={() => void engines.addEngineFlow()}
               integrations={integrations.rows}
               needsHookInstall={needsHookInstall}
               hooksInstalled={hooksInstalled}
@@ -432,54 +451,19 @@ export function SettingsDialog(props: SettingsDialogProps) {
               onInstallSkill={runSkillInstall}
               permissionBypass={permissionBypass()}
               onTogglePermissionBypass={() => props.kv.set(PERMISSION_BYPASS_KEY, !permissionBypass())}
-            />
-          ) : null}
-          {section === "autoRouting" ? (
-            <AutoRoutingSettingsSection {...cursorProps} autoRouting={autoRouting} classifier={classifier} />
-          ) : null}
-          {section === "plugins" ? (
-            <PluginSettingsSection
-              {...cursorProps}
-              plugins={plugins.rows}
-              toggle={plugins.toggle}
-              editSetting={(id, key) => void plugins.editSetting(id, key)}
-            />
-          ) : null}
-          {section === "marketplace" ? (
-            <MarketplaceSettingsSection
-              {...cursorProps}
-              rows={marketplace.rows}
-              loading={marketplace.loading}
-              offline={marketplace.offline}
-              status={marketplace.status}
-              install={(ref) => void marketplace.install(ref)}
-            />
-          ) : null}
-          {section === "keys" ? <KeybindingsSettingsSection {...cursorProps} prefs={prefs} editor={keyEditor} /> : null}
-          {section === "feedback" ? (
-            <FeedbackSettingsSection
-              {...cursorProps}
-              title={feedback.title}
-              setTitle={feedback.setTitle}
-              body={feedback.body}
-              setBody={feedback.setBody}
-              status={feedback.status}
-              statusWarn={feedback.statusWarn}
-              onTitleSubmit={() => setBodyRow(1)}
-              submit={() => feedback.send()}
-            />
-          ) : null}
-          {section === "dev" ? (
-            <DevSettingsSection
-              {...cursorProps}
-              prefs={prefs}
+              autoRouting={autoRouting}
+              classifier={classifier}
+              plugins={plugins}
+              marketplace={marketplace}
+              keyEditor={keyEditor}
+              feedback={feedback}
               hasDaemon={hasDaemon}
               confirmReset={() => void confirmResetState(dialog, props.kv, renderer)}
               confirmRestartDaemon={() => void confirmRestartDaemon(dialog, props.orchestrator, renderer)}
               reloadSettings={() => setReloadStatus(reloadSettingsStatus(props.kv))}
               reloadStatus={reloadStatus}
             />
-          ) : null}
+          )}
         </box>
       </box>
     </box>
@@ -487,6 +471,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
 
   return (
     <box flexDirection="column" flexGrow={1}>
+      {header}
       <scrollbox
         ref={follow.scrollRef}
         flexGrow={1}

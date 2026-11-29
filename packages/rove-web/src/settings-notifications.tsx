@@ -32,6 +32,7 @@ function PushToggle({ client }: { client: BridgeClient }) {
         : t("prefs.pushHint")
   return (
     <Toggle
+      settingId="notifications.push"
       label={t("prefs.push")}
       hint={hint}
       checked={state === "on"}
@@ -49,12 +50,14 @@ export function NotificationsSection({ model }: { model: AppModel }) {
   return (
     <Group>
       <Toggle
+        settingId="notifications.toast"
         label={ts("general.toast")}
         hint={t("settings.notifications.toastNote")}
         checked={prefs.toast}
         onChange={(next) => set("toast", next)}
       />
       <Toggle
+        settingId="notifications.sound"
         label={ts("general.sound")}
         hint={t("prefs.soundHint")}
         checked={prefs.sound}
@@ -64,6 +67,7 @@ export function NotificationsSection({ model }: { model: AppModel }) {
         }}
       />
       <Choice
+        settingId="notifications.soundVolume"
         label={t("settings.notifications.volume")}
         hint={t("prefs.soundVolumeHint")}
         value={prefs.soundVolume}
@@ -78,12 +82,14 @@ export function NotificationsSection({ model }: { model: AppModel }) {
         }}
       />
       <Toggle
+        settingId="notifications.crossTask"
         label={ts("general.crossTask")}
         hint={ts("general.crossTaskHint")}
         checked={prefs.crossTask}
         onChange={(next) => set("crossTask", next)}
       />
       <Toggle
+        settingId="notifications.finishedAlerts"
         label={ts("general.finishedAlerts")}
         hint={ts("general.finishedAlertsHint")}
         checked={prefs.finishedAlerts}
