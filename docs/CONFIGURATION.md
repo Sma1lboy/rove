@@ -58,9 +58,7 @@ the one you use, without the two finding each other.
 | `ROVE_PTY_SOCKET_PATH` | The PTY host's socket — a named pipe on Windows |
 | `ROVE_PTY_PID_PATH` | The PTY host's pidfile |
 
-Each has a `ROVE_`-prefixed fallback (`ROVE_DAEMON_SOCKET_PATH`, and so on);
-when both spellings are set, the `ROVE_` one wins. Unset ones stay derived
-from the home.
+Unset ones stay derived from the home.
 
 Set them **as a group**, in the same command as `ROVE_HOME_DIR`. Isolating the
 home alone still leaves the two processes on the paths they were given, and a
