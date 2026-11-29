@@ -42,9 +42,9 @@ export const settingsResultClass = (selected: boolean): string =>
   `flex w-full flex-col gap-0.5 px-2.5 py-2.5 text-left transition-none focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-focus ${selected ? "bg-menu" : "hover:bg-hover"}`
 export const SETTINGS_RESULT_HEAD = "flex w-full min-w-0 items-baseline justify-between gap-3"
 export const SETTINGS_RESULT_PATH = "flex-none whitespace-nowrap font-mono text-meta text-subtle"
-/** Temporary highlight wash when jumping to a setting from search. */
+/** Temporary highlight wash when jumping to a setting from search. Radius stays off at rest so row hairlines stay straight. */
 export const SETTINGS_FLASH =
-  "rounded-sm data-[setting-flash=true]:-mx-2 data-[setting-flash=true]:bg-accent-soft data-[setting-flash=true]:px-2 w-narrow:data-[setting-flash=true]:mx-0 w-narrow:data-[setting-flash=true]:rounded-none w-narrow:data-[setting-flash=true]:px-3"
+  "data-[setting-flash=true]:-mx-2 data-[setting-flash=true]:rounded-sm data-[setting-flash=true]:border-b-transparent data-[setting-flash=true]:bg-accent-soft data-[setting-flash=true]:px-2 w-narrow:data-[setting-flash=true]:mx-0 w-narrow:data-[setting-flash=true]:rounded-none w-narrow:data-[setting-flash=true]:px-3"
 export const SETTINGS_NAV_GROUP = "flex flex-col gap-0.5"
 /** A group's name above its sections: small mono and faint, so it never reads as one more section. */
 export const SETTINGS_NAV_LABEL = "m-0 px-2 pb-1 font-mono text-meta font-normal text-subtle"
