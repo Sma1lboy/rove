@@ -1,0 +1,44 @@
+import { expect, test } from "bun:test"
+import { EMPTY, addPage, briefCommand, toolBrief } from "../src/transcript-data.ts"
+
+test("a command reads as its point: no leading cd or env, a heredoc counted, long paths by their tails", () => {
+  expect(briefCommand("cd /Users/me/code/rove-6f7d/packages/rove && git status -sb | head -15")).toBe(
+    "git status -sb | head -15",
+  )
+  expect(briefCommand("CI=1 FORCE_COLOR=0 bun run test")).toBe("bun run test")
+  expect(briefCommand("python3 - <<'EOF'\nprint(1)\nprint(2)\nEOF")).toBe("python3 - (2 lines)")
+  expect(briefCommand("cat /private/tmp/claude-501/-Users-me-code-rove/tasks/b2iglo46x.output")).toBe(
+    "cat …/-Users-me-code-rove/tasks/b2iglo46x.output",
+  )
+  expect(briefCommand("npm test -- login")).toBe("npm test -- login")
+})
+
+test("a shortened call keeps its whole argument for the fold; one that fits has none", () => {
+  const long = "cd /Users/me/code/rove && bun run lint"
+  expect(toolBrief({ command: long })).toEqual({ summary: "bun run lint", full: long })
+  expect(toolBrief({ command: "bun run lint" })).toEqual({ summary: "bun run lint" })
+  expect(
+    toolBrief({ file_path: "/Users/me/code/rove-6f7d70abd71c/kakapo/packages/rove-web/src/app.tsx" }).summary,
+  ).toBe("…/rove-web/src/app.tsx")
+})
+
+test("a message that is one tagged block is a system notice with its status and summary, not something the user said", () => {
+  const xml =
+    '<task-notification>\n<task-id>b2</task-id>\n<status>completed</status>\n<summary>Background command "Upload" completed (exit code 0)</summary>\n</task-notification>'
+  const t = addPage(
+    EMPTY,
+    [
+      { role: "user", timestamp: "2026-01-01T00:00:00Z", blocks: [{ type: "text", text: xml }] },
+      { role: "user", timestamp: "2026-01-01T00:00:01Z", blocks: [{ type: "text", text: "is <b>this</b> ok?" }] },
+    ],
+    0,
+  )
+  expect(t.entries[0]).toMatchObject({
+    role: "system",
+    text: 'Background command "Upload" completed (exit code 0)',
+    notice: { kind: "task notification", status: "completed" },
+  })
+  expect(t.entries[0]?.notice?.details).toContain("task-id: b2")
+  expect(t.entries[1]).toMatchObject({ role: "user", text: "is <b>this</b> ok?" })
+  expect(t.entries[1]?.notice).toBeUndefined()
+})

@@ -115,18 +115,55 @@ function EntryView(props: {
   const who = t(
     entry.role === "user" ? "transcript.you" : entry.role === "assistant" ? "transcript.agent" : "transcript.system",
   )
-  const lines = entry.tools.map((tool, i) => (
+  const lines = entry.tools.map((tool, i) => {
+    const line = (
+      <>
+        <span key="name" className={s.CHAT_TOOL_NAME}>
+          {markText(tool.name, props.needle)}
+        </span>
+        <span key="text" className={s.CHAT_TOOL_TEXT}>
+          {markText(tool.summary, props.needle)}
+        </span>
+        {props.failed.has(tool.callId) && (
+          <span key="failed" className={s.CHAT_TOOL_FAILED}>
+            {t("transcript.failed")}
+          </span>
+        )}
+      </>
+    )
     // A message's calls have no ids of their own to key on; their order is fixed.
-    // biome-ignore lint/suspicious/noArrayIndexKey: order is the identity
-    <p key={i} className={s.CHAT_TOOL} title={`${tool.name} ${tool.summary}`}>
-      <span className={s.CHAT_TOOL_NAME}>{markText(tool.name, props.needle)}</span>
-      <span className={s.CHAT_TOOL_TEXT}>{markText(tool.summary, props.needle)}</span>
-      {props.failed.has(tool.callId) && <span className={s.CHAT_TOOL_FAILED}>{t("transcript.failed")}</span>}
-    </p>
-  ))
+    return tool.full ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: order is the identity
+      <details key={i} className={s.CHAT_TOOL_FOLD}>
+        <summary className={s.CHAT_TOOL_OPEN} title={`${tool.name} ${tool.full}`.slice(0, 600)}>
+          {line}
+        </summary>
+        <pre className={s.CHAT_TOOL_FULL}>{tool.full}</pre>
+      </details>
+    ) : (
+      // biome-ignore lint/suspicious/noArrayIndexKey: order is the identity
+      <p key={i} className={s.CHAT_TOOL} title={`${tool.name} ${tool.summary}`}>
+        {line}
+      </p>
+    )
+  })
   const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
   const images = [...new Set([...said.images, ...(entry.images ?? [])])]
   const bad = entry.tools.filter((tool) => props.failed.has(tool.callId)).length
+  if (entry.notice) {
+    const { kind, status, summary, details } = entry.notice
+    return (
+      <details className={s.chatNoticeClass(props)} data-index={entry.index}>
+        <summary className={s.CHAT_NOTICE_HEAD}>
+          <span className={s.CHAT_NOTICE_KIND}>{kind}</span>
+          {status && <span className={s.chatNoticeStatus(status)}>{status}</span>}
+          <span className={s.CHAT_NOTICE_TEXT}>{markText(summary, props.needle)}</span>
+          <span className={s.CHAT_WHEN}>{timeOf(entry.at)}</span>
+        </summary>
+        <pre className={s.CHAT_TOOL_FULL}>{details}</pre>
+      </details>
+    )
+  }
   return (
     <article className={s.chatEntryClass(props)} data-index={entry.index}>
       <header className={s.CHAT_HEAD}>

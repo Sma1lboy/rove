@@ -23,6 +23,22 @@ export const CHAT_TOOL = "m-0 mt-0.5 flex min-w-0 items-baseline gap-1.5 font-mo
 export const CHAT_TOOL_NAME = "flex-none text-muted"
 export const CHAT_TOOL_TEXT = "min-w-0 flex-1 truncate"
 export const CHAT_TOOL_FAILED = "flex-none text-error"
+/** A call whose line was shortened: the line opens the whole argument under it. */
+export const CHAT_TOOL_FOLD = "group/tool mt-0.5"
+export const CHAT_TOOL_OPEN = `${CHAT_TOOL} mt-0 cursor-pointer list-none hover:text-muted focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden`
+export const CHAT_TOOL_FULL =
+  "m-0 mt-1 mb-1 max-h-60 overflow-auto rounded-sm border-hairline border-line bg-inset px-2.5 py-1.5 font-mono text-meta leading-[1.45] whitespace-pre-wrap text-muted wrap-anywhere"
+
+/** A harness notice: one quiet line (what it is, its status, its summary) that opens its fields. */
+export const chatNoticeClass = (o: { flash: boolean; current: boolean }): string =>
+  `group/notice mt-3 rounded-sm border-hairline px-2.5 py-1 ${o.flash ? "border-accent bg-accent-soft" : o.current ? "border-line-active bg-inset" : "border-line bg-inset"}`
+export const CHAT_NOTICE_HEAD =
+  "flex min-w-0 cursor-pointer list-none items-baseline gap-2 font-mono text-meta text-muted focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden"
+export const CHAT_NOTICE_KIND = "flex-none text-subtle"
+export const CHAT_NOTICE_TEXT = "min-w-0 flex-1 truncate font-sans text-body text-ink"
+/** The status in the colour of what it says: finished, failed, or still open. */
+export const chatNoticeStatus = (status: string): string =>
+  `flex-none ${/fail|error|kill|cancel/i.test(status) ? "text-error" : /complet|success|done|pass/i.test(status) ? "text-success" : "text-warning"}`
 
 /** Several calls in one message: closed behind their count, so the words carry the thread. */
 export const CHAT_FOLD = "group/fold mt-0.5"
