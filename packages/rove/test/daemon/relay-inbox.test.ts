@@ -140,7 +140,7 @@ describe("relay inbox", () => {
     await inbox({ name: "legacy" })
     const path = defaultInboxPath()
     const file = JSON.parse(readFileSync(path, "utf8"))
-    for (const t of file.tokens) delete t.id
+    for (const t of file.tokens) t.id = undefined
     writeFileSync(path, JSON.stringify(file))
     const fresh = new RelayInboxStore(path)
     expect((await fresh.read()).tokens.map((t) => t.id)).toEqual(["legacy"])
