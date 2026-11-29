@@ -1,0 +1,301 @@
+{
+  "$schema": "https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json",
+  "description": "Sessions as receipt line items; the right panel prints the selected session as a receipt, one line per commit.",
+  "author": "Rove",
+  "fontFamily": "JetBrains Mono",
+  "defs": {
+    "darkBg": "#0f0d0a",
+    "darkBgRaised": "#16130f",
+    "darkBgInset": "#29231c",
+    "darkBgMenu": "#332c23",
+    "darkBorderSubtle": "#29231c",
+    "darkBorder": "#393128",
+    "darkBorderActive": "#786a58",
+    "darkText": "#efe9dc",
+    "darkTextMuted": "#aba08f",
+    "darkTextSubtle": "#8c8170",
+    "darkPrimary": "#e5a93c",
+    "darkSecondary": "#e5a93c",
+    "darkAccent": "#e5a93c",
+    "darkAccentHover": "#e5a93c",
+    "darkRed": "#ec6f66",
+    "darkOrange": "#e5a93c",
+    "darkYellow": "#f2c44d",
+    "darkGreen": "#8ac982",
+    "darkBlue": "#6eb4f7",
+    "darkViolet": "#a996f8",
+    "darkTerracotta": "#ec6f66",
+    "lightBg": "#e9e2d4",
+    "lightBgRaised": "#f3efe6",
+    "lightBgInset": "#ebe4d6",
+    "lightBgMenu": "#e2dac9",
+    "lightBorderSubtle": "#e2dac9",
+    "lightBorder": "#d4cbb9",
+    "lightBorderActive": "#9d917d",
+    "lightText": "#1e1a15",
+    "lightTextMuted": "#61584b",
+    "lightTextSubtle": "#7f7567",
+    "lightPrimary": "#b85d28",
+    "lightSecondary": "#b85d28",
+    "lightAccent": "#b85d28",
+    "lightAccentHover": "#b85d28",
+    "lightRed": "#c43b2b",
+    "lightOrange": "#b85d28",
+    "lightYellow": "#8a5a06",
+    "lightGreen": "#257a4b",
+    "lightBlue": "#24609e",
+    "lightViolet": "#6f56c9",
+    "lightTerracotta": "#c43b2b",
+    "claude": "#cc785c",
+    "codex": "#9b87f5",
+    "gemini": "#61aaf2"
+  },
+  "theme": {
+    "primary": {
+      "dark": "darkPrimary",
+      "light": "lightPrimary"
+    },
+    "secondary": {
+      "dark": "darkSecondary",
+      "light": "lightSecondary"
+    },
+    "accent": {
+      "dark": "darkAccent",
+      "light": "lightAccent"
+    },
+    "error": {
+      "dark": "darkRed",
+      "light": "lightRed"
+    },
+    "warning": {
+      "dark": "darkYellow",
+      "light": "lightYellow"
+    },
+    "success": {
+      "dark": "darkGreen",
+      "light": "lightGreen"
+    },
+    "info": {
+      "dark": "darkBlue",
+      "light": "lightBlue"
+    },
+    "text": {
+      "dark": "darkText",
+      "light": "lightText"
+    },
+    "textMuted": {
+      "dark": "darkTextMuted",
+      "light": "lightTextMuted"
+    },
+    "background": {
+      "dark": "darkBg",
+      "light": "lightBg"
+    },
+    "backgroundPanel": {
+      "dark": "darkBgRaised",
+      "light": "lightBgRaised"
+    },
+    "backgroundElement": {
+      "dark": "darkBgInset",
+      "light": "lightBgInset"
+    },
+    "backgroundMenu": {
+      "dark": "darkBgMenu",
+      "light": "lightBgMenu"
+    },
+    "backgroundDialog": {
+      "dark": "darkBgRaised",
+      "light": "lightBgRaised"
+    },
+    "border": {
+      "dark": "darkBorder",
+      "light": "lightBorder"
+    },
+    "borderActive": {
+      "dark": "darkBorderActive",
+      "light": "lightBorderActive"
+    },
+    "borderSubtle": {
+      "dark": "darkBorderSubtle",
+      "light": "lightBorderSubtle"
+    },
+    "diffAdded": {
+      "dark": "darkGreen",
+      "light": "lightGreen"
+    },
+    "diffRemoved": {
+      "dark": "darkRed",
+      "light": "lightRed"
+    },
+    "diffContext": {
+      "dark": "darkTextMuted",
+      "light": "lightTextSubtle"
+    },
+    "diffHunkHeader": {
+      "dark": "darkTextMuted",
+      "light": "lightTextSubtle"
+    },
+    "diffHighlightAdded": {
+      "dark": "#B5E0A0",
+      "light": "#1F6638"
+    },
+    "diffHighlightRemoved": {
+      "dark": "#E89180",
+      "light": "#8A3A2C"
+    },
+    "diffAddedBg": {
+      "dark": "#1F2A1F",
+      "light": "#E5EEDF"
+    },
+    "diffRemovedBg": {
+      "dark": "#2A1F1C",
+      "light": "#F5DAD3"
+    },
+    "diffContextBg": {
+      "dark": "darkBgRaised",
+      "light": "lightBgRaised"
+    },
+    "diffLineNumber": {
+      "dark": "darkTextSubtle",
+      "light": "lightTextSubtle"
+    },
+    "diffAddedLineNumberBg": {
+      "dark": "#1A2419",
+      "light": "#D5E2CC"
+    },
+    "diffRemovedLineNumberBg": {
+      "dark": "#241915",
+      "light": "#EBC8BE"
+    },
+    "markdownText": {
+      "dark": "darkText",
+      "light": "lightText"
+    },
+    "markdownHeading": {
+      "dark": "darkPrimary",
+      "light": "lightPrimary"
+    },
+    "markdownLink": {
+      "dark": "darkAccent",
+      "light": "lightAccent"
+    },
+    "markdownLinkText": {
+      "dark": "darkBlue",
+      "light": "lightBlue"
+    },
+    "markdownCode": {
+      "dark": "darkSecondary",
+      "light": "lightSecondary"
+    },
+    "markdownBlockQuote": {
+      "dark": "darkTextMuted",
+      "light": "lightTextMuted"
+    },
+    "markdownEmph": {
+      "dark": "darkYellow",
+      "light": "lightYellow"
+    },
+    "markdownStrong": {
+      "dark": "darkPrimary",
+      "light": "lightPrimary"
+    },
+    "markdownHorizontalRule": {
+      "dark": "darkTextMuted",
+      "light": "lightTextMuted"
+    },
+    "markdownListItem": {
+      "dark": "darkAccent",
+      "light": "lightAccent"
+    },
+    "markdownListEnumeration": {
+      "dark": "darkBlue",
+      "light": "lightBlue"
+    },
+    "markdownImage": {
+      "dark": "darkAccent",
+      "light": "lightAccent"
+    },
+    "markdownImageText": {
+      "dark": "darkBlue",
+      "light": "lightBlue"
+    },
+    "markdownCodeBlock": {
+      "dark": "darkText",
+      "light": "lightText"
+    },
+    "markdownQuote": {
+      "dark": "darkTextMuted",
+      "light": "lightTextMuted"
+    },
+    "syntaxComment": {
+      "dark": "darkTextSubtle",
+      "light": "lightTextSubtle"
+    },
+    "syntaxKeyword": {
+      "dark": "darkPrimary",
+      "light": "lightPrimary"
+    },
+    "syntaxFunction": {
+      "dark": "darkBlue",
+      "light": "lightBlue"
+    },
+    "syntaxVariable": {
+      "dark": "darkText",
+      "light": "lightText"
+    },
+    "syntaxString": {
+      "dark": "darkGreen",
+      "light": "lightGreen"
+    },
+    "syntaxNumber": {
+      "dark": "darkOrange",
+      "light": "lightOrange"
+    },
+    "syntaxType": {
+      "dark": "darkViolet",
+      "light": "lightViolet"
+    },
+    "syntaxOperator": {
+      "dark": "darkSecondary",
+      "light": "lightSecondary"
+    },
+    "syntaxPunctuation": {
+      "dark": "darkText",
+      "light": "lightText"
+    },
+    "selectedListItemText": {
+      "dark": "darkBg",
+      "light": "lightBg"
+    }
+  },
+  "engineColors": {
+    "claude": "claude",
+    "codex": "codex",
+    "gemini": "gemini",
+    "default": {
+      "dark": "darkTextMuted",
+      "light": "lightTextMuted"
+    }
+  },
+  "layout": {
+    "frame": "cards",
+    "paneGap": 10,
+    "shellPadding": 10,
+    "radius": 6,
+    "radiusSm": 4,
+    "radiusXs": 2,
+    "density": "comfortable",
+    "railWidth": 320
+  },
+  "slots": {
+    "rail.groupHeader": {
+      "component": "components/GroupHeader.tsx"
+    },
+    "rail.row": {
+      "component": "components/LineItem.tsx"
+    },
+    "panel.section": {
+      "component": "components/Receipt.tsx"
+    }
+  }
+}

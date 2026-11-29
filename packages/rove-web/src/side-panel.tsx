@@ -87,7 +87,7 @@ function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; na
     <aside className={`${sidePanelClass(narrow)} ${card}`} ref={aside}>
       {!narrow && !expanded && <PanelGrip panel={aside} />}
       <div className={SIDE_BODY} ref={body} style={{ gridTemplateColumns: tracks }}>
-        {visible.map((col) => (
+        {visible.map((col, index) => (
           <section
             key={col.kind}
             className={SIDE_COLUMN}
@@ -101,6 +101,7 @@ function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; na
               column={col}
               narrow={narrow}
               restored={restored.current.includes(viewKey(col))}
+              index={index}
             />
           </section>
         ))}

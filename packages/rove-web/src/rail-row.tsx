@@ -229,6 +229,7 @@ export function RailRow(props: {
         cloud: props.cloud,
         diffStats,
         onSelect: () => props.onClick(),
+        onMenu: (event) => props.onMenu(event as MouseEvent),
       }}
       fallback={rowNode}
     />

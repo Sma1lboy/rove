@@ -1,0 +1,297 @@
+{
+  "$schema": "https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json",
+  "description": "The right panel draws one time lane per session: running, waiting for you, finished, stopped on an error.",
+  "author": "Rove",
+  "defs": {
+    "darkBg": "#0c0b0a",
+    "darkBgRaised": "#161513",
+    "darkBgInset": "#23211e",
+    "darkBgMenu": "#2b2925",
+    "darkBorderSubtle": "#1d1b18",
+    "darkBorder": "#38342f",
+    "darkBorderActive": "#666159",
+    "darkText": "#eeeae1",
+    "darkTextMuted": "#bfb9ae",
+    "darkTextSubtle": "#8f897e",
+    "darkPrimary": "#cc785c",
+    "darkSecondary": "#cc785c",
+    "darkAccent": "#cc785c",
+    "darkAccentHover": "#cc785c",
+    "darkRed": "#ec6f74",
+    "darkOrange": "#cc785c",
+    "darkYellow": "#f2c94c",
+    "darkGreen": "#9aca86",
+    "darkBlue": "#61aaf2",
+    "darkViolet": "#9b87f5",
+    "darkTerracotta": "#ec6f74",
+    "lightBg": "#ebe7df",
+    "lightBgRaised": "#f8f6f1",
+    "lightBgInset": "#e9e5dc",
+    "lightBgMenu": "#dfdacf",
+    "lightBorderSubtle": "#e4dfd5",
+    "lightBorder": "#d6d0c4",
+    "lightBorderActive": "#8d877d",
+    "lightText": "#1a1917",
+    "lightTextMuted": "#5e5953",
+    "lightTextSubtle": "#7d776d",
+    "lightPrimary": "#b5532f",
+    "lightSecondary": "#b5532f",
+    "lightAccent": "#b5532f",
+    "lightAccentHover": "#b5532f",
+    "lightRed": "#ad2f36",
+    "lightOrange": "#b5532f",
+    "lightYellow": "#8a6220",
+    "lightGreen": "#2e7c4c",
+    "lightBlue": "#1b6cc0",
+    "lightViolet": "#7b5bb6",
+    "lightTerracotta": "#ad2f36",
+    "claude": "#cc785c",
+    "codex": "#9b87f5",
+    "gemini": "#61aaf2"
+  },
+  "theme": {
+    "primary": {
+      "dark": "darkPrimary",
+      "light": "lightPrimary"
+    },
+    "secondary": {
+      "dark": "darkSecondary",
+      "light": "lightSecondary"
+    },
+    "accent": {
+      "dark": "darkAccent",
+      "light": "lightAccent"
+    },
+    "error": {
+      "dark": "darkRed",
+      "light": "lightRed"
+    },
+    "warning": {
+      "dark": "darkYellow",
+      "light": "lightYellow"
+    },
+    "success": {
+      "dark": "darkGreen",
+      "light": "lightGreen"
+    },
+    "info": {
+      "dark": "darkBlue",
+      "light": "lightBlue"
+    },
+    "text": {
+      "dark": "darkText",
+      "light": "lightText"
+    },
+    "textMuted": {
+      "dark": "darkTextMuted",
+      "light": "lightTextMuted"
+    },
+    "background": {
+      "dark": "darkBg",
+      "light": "lightBg"
+    },
+    "backgroundPanel": {
+      "dark": "darkBgRaised",
+      "light": "lightBgRaised"
+    },
+    "backgroundElement": {
+      "dark": "darkBgInset",
+      "light": "lightBgInset"
+    },
+    "backgroundMenu": {
+      "dark": "darkBgMenu",
+      "light": "lightBgMenu"
+    },
+    "backgroundDialog": {
+      "dark": "darkBgRaised",
+      "light": "lightBgRaised"
+    },
+    "border": {
+      "dark": "darkBorder",
+      "light": "lightBorder"
+    },
+    "borderActive": {
+      "dark": "darkBorderActive",
+      "light": "lightBorderActive"
+    },
+    "borderSubtle": {
+      "dark": "darkBorderSubtle",
+      "light": "lightBorderSubtle"
+    },
+    "diffAdded": {
+      "dark": "darkGreen",
+      "light": "lightGreen"
+    },
+    "diffRemoved": {
+      "dark": "darkRed",
+      "light": "lightRed"
+    },
+    "diffContext": {
+      "dark": "darkTextMuted",
+      "light": "lightTextSubtle"
+    },
+    "diffHunkHeader": {
+      "dark": "darkTextMuted",
+      "light": "lightTextSubtle"
+    },
+    "diffHighlightAdded": {
+      "dark": "#B5E0A0",
+      "light": "#1F6638"
+    },
+    "diffHighlightRemoved": {
+      "dark": "#E89180",
+      "light": "#8A3A2C"
+    },
+    "diffAddedBg": {
+      "dark": "#1F2A1F",
+      "light": "#E5EEDF"
+    },
+    "diffRemovedBg": {
+      "dark": "#2A1F1C",
+      "light": "#F5DAD3"
+    },
+    "diffContextBg": {
+      "dark": "darkBgRaised",
+      "light": "lightBgRaised"
+    },
+    "diffLineNumber": {
+      "dark": "darkTextSubtle",
+      "light": "lightTextSubtle"
+    },
+    "diffAddedLineNumberBg": {
+      "dark": "#1A2419",
+      "light": "#D5E2CC"
+    },
+    "diffRemovedLineNumberBg": {
+      "dark": "#241915",
+      "light": "#EBC8BE"
+    },
+    "markdownText": {
+      "dark": "darkText",
+      "light": "lightText"
+    },
+    "markdownHeading": {
+      "dark": "darkPrimary",
+      "light": "lightPrimary"
+    },
+    "markdownLink": {
+      "dark": "darkAccent",
+      "light": "lightAccent"
+    },
+    "markdownLinkText": {
+      "dark": "darkBlue",
+      "light": "lightBlue"
+    },
+    "markdownCode": {
+      "dark": "darkSecondary",
+      "light": "lightSecondary"
+    },
+    "markdownBlockQuote": {
+      "dark": "darkTextMuted",
+      "light": "lightTextMuted"
+    },
+    "markdownEmph": {
+      "dark": "darkYellow",
+      "light": "lightYellow"
+    },
+    "markdownStrong": {
+      "dark": "darkPrimary",
+      "light": "lightPrimary"
+    },
+    "markdownHorizontalRule": {
+      "dark": "darkTextMuted",
+      "light": "lightTextMuted"
+    },
+    "markdownListItem": {
+      "dark": "darkAccent",
+      "light": "lightAccent"
+    },
+    "markdownListEnumeration": {
+      "dark": "darkBlue",
+      "light": "lightBlue"
+    },
+    "markdownImage": {
+      "dark": "darkAccent",
+      "light": "lightAccent"
+    },
+    "markdownImageText": {
+      "dark": "darkBlue",
+      "light": "lightBlue"
+    },
+    "markdownCodeBlock": {
+      "dark": "darkText",
+      "light": "lightText"
+    },
+    "markdownQuote": {
+      "dark": "darkTextMuted",
+      "light": "lightTextMuted"
+    },
+    "syntaxComment": {
+      "dark": "darkTextSubtle",
+      "light": "lightTextSubtle"
+    },
+    "syntaxKeyword": {
+      "dark": "darkPrimary",
+      "light": "lightPrimary"
+    },
+    "syntaxFunction": {
+      "dark": "darkBlue",
+      "light": "lightBlue"
+    },
+    "syntaxVariable": {
+      "dark": "darkText",
+      "light": "lightText"
+    },
+    "syntaxString": {
+      "dark": "darkGreen",
+      "light": "lightGreen"
+    },
+    "syntaxNumber": {
+      "dark": "darkOrange",
+      "light": "lightOrange"
+    },
+    "syntaxType": {
+      "dark": "darkViolet",
+      "light": "lightViolet"
+    },
+    "syntaxOperator": {
+      "dark": "darkSecondary",
+      "light": "lightSecondary"
+    },
+    "syntaxPunctuation": {
+      "dark": "darkText",
+      "light": "lightText"
+    },
+    "selectedListItemText": {
+      "dark": "darkBg",
+      "light": "lightBg"
+    }
+  },
+  "engineColors": {
+    "claude": "claude",
+    "codex": "codex",
+    "gemini": "gemini",
+    "default": {
+      "dark": "darkTextMuted",
+      "light": "lightTextMuted"
+    }
+  },
+  "layout": {
+    "frame": "cards",
+    "paneGap": 8,
+    "shellPadding": 8,
+    "radius": 10,
+    "radiusSm": 6,
+    "radiusXs": 4,
+    "density": "comfortable",
+    "railWidth": 300
+  },
+  "slots": {
+    "rail.row": {
+      "component": "components/LaneRow.tsx"
+    },
+    "panel.section": {
+      "component": "components/Swimlane.tsx"
+    }
+  }
+}
