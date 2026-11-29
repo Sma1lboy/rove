@@ -4,7 +4,7 @@ import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { PanelLauncher } from "./panel-launcher.tsx"
-import type { NarrowView } from "./panel-layout.ts"
+import { type NarrowView, narrowView } from "./panel-layout.ts"
 import type { PanelKind } from "./panel-model.ts"
 import { showPanel } from "./panel-state.ts"
 import type { Mode } from "./prefs-theme.ts"
@@ -96,6 +96,7 @@ export function sessionSlotData(
     narrow,
     packageView: ownView,
     onPackageView: showPackageView,
+    view: narrow ? narrowView.get() : "terminal",
     onShowView: (kind) => {
       if (!(VIEWS as readonly string[]).includes(kind)) return
       if (!narrow) return kind === "terminal" ? undefined : showPanel(task.id, kind as PanelKind)

@@ -274,6 +274,8 @@ export interface SessionHeaderSlotData {
   /** The package's own view, as the page-level slots carry it. */
   readonly packageView: string | null
   readonly onPackageView: (view: string | null) => void
+  /** On a phone, the view in the pane (`terminal`, or one of Rove's own such as `files`); `terminal` on a desktop. */
+  readonly view: string
   /** Shows one of Rove's own views of this session (`files`, `diff`, `chat`, ...): the side panel's column, or on a phone the pane. */
   readonly onShowView: (kind: string) => void
 }
