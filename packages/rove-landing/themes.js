@@ -40,6 +40,8 @@ var ROVE_I18N = (function () {
     'note.kanagawa': '取自葛饰北斋的浪——墨蓝压在墨黑上，浅色侧是 lotus。',
     'note.solarized': '2011 年那个开创了精确终端配色的原版。深浅两侧共用同一组强调色。',
     'sec.hosted': '托管主题',
+    'sec.packages': '主题包',
+    'pkg.body': '主题包是一个文件夹形式的主题，除了配色，还给网页端带来布局和它自己的组件：会话行、右侧面板。终端里只画它的配色。复制命令运行即可，或者在网页端的 <code>设置 → 外观 → 主题</code> 里点一下安装。',
     'dl.body': '这些不装在二进制里，而是作为纯 JSON 托管在这——主题本来就只是这个。复制命令、运行、重启 Rove。其中几套在早先版本里是内置的；除了存放位置，它们没有任何变化。',
     'hosted.note': '点击文件名即可复制对应的安装命令。',
     'card.copy': '复制',
@@ -130,6 +132,8 @@ var ROVE_I18N = (function () {
     'note.kanagawa': 'Inspired by Katsushika Hokusai\'s wave: ink blues over sumi black, lotus for light.',
     'note.solarized': 'The 2011 original that started precision terminal palettes. Both sides share one accent set.',
     'sec.hosted': 'Hosted themes',
+    'sec.packages': 'Theme packages',
+    'pkg.body': 'A theme package is a theme in a folder that also brings layout and its own components for the web client: session rows, the right panel. The terminal draws its colours. Copy the command and run it, or pick one under <code>Settings → Appearance → Theme</code> in the web client, where a click installs it.',
     'dl.body': 'These live here as plain JSON instead of inside the binary, which is all a theme ever is. Copy the command, run it, restart Rove. Several of them shipped bundled in earlier versions; nothing changed about them except where they\'re stored.',
     'hosted.note': 'Click a file name to copy its install command.',
     'card.copy': 'Copy',
@@ -224,23 +228,69 @@ var ROVE_I18N = (function () {
 })();
 
 // Per-card install commands (downloadable themes).
-(function () {
-  document.querySelectorAll('.tc-cmd').forEach(function (b) {
-    var label = b.querySelector('.tc-hint');
-    var timer;
-    b.addEventListener('click', function () {
-      try {
-        if (navigator.clipboard) navigator.clipboard.writeText('rove theme add ' + b.getAttribute('data-install'));
-      } catch (e) {}
-      b.classList.add('is-copied');
-      label.textContent = ROVE_I18N.t('card.copied');
-      clearTimeout(timer);
-      timer = setTimeout(function () {
-        b.classList.remove('is-copied');
-        label.textContent = ROVE_I18N.t('card.copy');
-      }, 1600);
-    });
+function bindInstallCopy(b) {
+  var label = b.querySelector('.tc-hint');
+  var timer;
+  b.addEventListener('click', function () {
+    try {
+      if (navigator.clipboard) navigator.clipboard.writeText('rove theme add ' + b.getAttribute('data-install'));
+    } catch (e) {}
+    b.classList.add('is-copied');
+    label.textContent = ROVE_I18N.t('card.copied');
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      b.classList.remove('is-copied');
+      label.textContent = ROVE_I18N.t('card.copy');
+    }, 1600);
   });
+}
+document.querySelectorAll('.tc-cmd').forEach(bindInstallCopy);
+
+// Theme packages: drawn from the list the deploy builds out of docs/examples/themes/. No list (a local
+// checkout that has not run scripts/build-theme-packages.mjs), no section.
+(function () {
+  var section = document.getElementById('packages');
+  var grid = document.getElementById('pkgGrid');
+  if (!section || !grid) return;
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
+  }
+  fetch('themes/packages.json')
+    .then(function (r) { return r.ok ? r.json() : []; })
+    .then(function (packages) {
+      packages.forEach(function (pkg) {
+        var url = 'https://rove.run/themes/' + pkg.name + '.package.json';
+        var card = el('article', 'tcard');
+        card.appendChild(el('h3', 'tc-name', pkg.name));
+        card.appendChild(el('p', 'tc-note', pkg.description));
+        var preview = el('div', 'preview');
+        if (pkg.shot) {
+          var img = el('img', 'pkg-shot');
+          img.src = pkg.shot;
+          img.alt = pkg.name + ' in the Rove web client';
+          img.loading = 'lazy';
+          preview.appendChild(img);
+        }
+        var sw = el('div', 'sw');
+        pkg.swatch.forEach(function (colour) { sw.appendChild(el('span')).style.background = colour; });
+        preview.appendChild(sw);
+        card.appendChild(preview);
+        var cmd = el('button', 'tc-cmd');
+        cmd.type = 'button';
+        cmd.setAttribute('data-install', url);
+        cmd.title = 'rove theme add ' + url;
+        cmd.appendChild(el('span', 'tc-cmd-t', pkg.name + '.package.json'));
+        cmd.appendChild(el('span', 'tc-hint', ROVE_I18N.t('card.copy')));
+        bindInstallCopy(cmd);
+        card.appendChild(cmd);
+        grid.appendChild(card);
+      });
+      section.hidden = packages.length === 0;
+    })
+    .catch(function () {});
 })();
 
 (function () {
