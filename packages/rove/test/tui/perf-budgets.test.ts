@@ -18,7 +18,6 @@ import { beforeAll, describe, expect, test, vi } from "vitest"
 
 beforeAll(() => {
   vi.stubEnv("ROVE_DEV", "0")
-  vi.stubEnv("ROVE_DEV", "0")
   return () => vi.unstubAllEnvs()
 })
 import { type Binding, type RegisteredBinding, dispatchKeyEvent } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"

@@ -55,10 +55,6 @@ export const CLAUDE_HOOK_EVENT_MAP: readonly HookEventSpec[] = [
   { event: "PostToolUseFailure", verb: "tool-failed" },
 ]
 
-/** The events rove owns — a merge replaces only these. Deduped:
- *  one event can carry several matcher-scoped specs. */
-export const ROVE_HOOK_EVENTS: readonly string[] = [...new Set(CLAUDE_HOOK_EVENT_MAP.map((e) => e.event))]
-
 /** Query side of {@link CLAUDE_HOOK_EVENT_MAP}; undefined for uninstalled events. */
 export function claudeVerbForHookEvent(event: string): EngineActivityKind | undefined {
   return CLAUDE_HOOK_EVENT_MAP.find((e) => e.event === event)?.verb
