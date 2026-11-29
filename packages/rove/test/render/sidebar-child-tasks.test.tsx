@@ -1,11 +1,10 @@
 /** @jsxImportSource @opentui/react */
 /**
  * Child tasks in the real tree: nested under their parent with a marker for
- * where they run, and folded away behind a count and the most urgent state.
+ * where they run, and folded away behind a count, the most urgent state in the parent's one mark.
  */
 
 import { afterEach, expect, test } from "bun:test"
-import { DEFAULT_GLYPHS } from "@sma1lboy/rove-core/lib/glyphs.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { SidebarTree } from "../../src/tui-react/panes/sidebar/SidebarTree"
 import { resetRowStatusForTests } from "../../src/tui-react/workspace/row-status-sync"
@@ -45,7 +44,7 @@ function lineWith(frame: string, needle: string): string {
   return frame.split("\n").find((line) => line.includes(needle)) ?? ""
 }
 
-test("a collapsed parent shows its child count and the most urgent child's state", async () => {
+test("a collapsed parent shows its child count, and one mark with the most urgent child's state", async () => {
   tabsByTask.clear()
   resetRowStatusForTests({
     shared: { task: { kind: "needs-input", since: NOW, state: "permission_needed" }, tabs: {} },
@@ -67,8 +66,8 @@ test("a collapsed parent shows its child count and the most urgent child's state
   expect(folded).not.toContain("check types")
   expect(folded).not.toContain("port tree builder")
   const summary = lineWith(folded, "parent")
-  expect(summary).toContain("› 2")
-  expect(DEFAULT_GLYPHS.spinner.some((glyph) => summary.includes(glyph))).toBe(true)
+  // One mark after the count: the row's own dots, carrying the hidden children's state.
+  expect(summary.trimEnd()).toMatch(/› 2 [\u2801-\u28ff][\u2800-\u28ff]$/)
 })
 
 test("a child that has children of its own truncates its title before the fold glyph", async () => {

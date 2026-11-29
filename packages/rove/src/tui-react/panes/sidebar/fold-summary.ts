@@ -1,7 +1,7 @@
 /**
- * What a folded task says about the children it hides: the most urgent state
- * among them, ranked by the daemon's own task-row rule (attention → needs input
- * → running → unseen → idle), never a ranking of the TUI's.
+ * What a folded task says about the children it hides: its one status mark takes
+ * the most urgent state among itself and them, ranked by the daemon's own
+ * task-row rule, never a ranking of the TUI's.
  */
 
 import {
@@ -14,6 +14,13 @@ import {
 import { useMemo, useSyncExternalStore } from "react"
 import { type RowStatusMap, rowStatusCell, taskRowStatus } from "../../workspace/row-status-sync"
 
+const asTab = (status: RowStatus): TabStatus => ({ ...status, alive: true, restored: false, tracked: true })
+
+/** The more urgent of a folded row's own status and its hidden children's. */
+export function moreUrgent(own: RowStatus | undefined, hidden: RowStatus | undefined): RowStatus | undefined {
+  return own && hidden ? taskStatus({ own: asTab(own), hidden: asTab(hidden) }) : (own ?? hidden)
+}
+
 const NO_SUBSCRIBE = (): (() => void) => () => {}
 
 /** The most urgent rollup among `taskIds`, or undefined when none has a status yet. */
@@ -22,7 +29,7 @@ export function mostUrgentStatus(map: RowStatusMap, taskIds: readonly string[]):
   const children: Record<string, TabStatus> = {}
   for (const id of taskIds) {
     const status = taskRowStatus(map, id)
-    if (status) children[id] = { ...status, alive: true, restored: false, tracked: true }
+    if (status) children[id] = asTab(status)
   }
   return Object.keys(children).length === 0 ? undefined : taskStatus(children)
 }

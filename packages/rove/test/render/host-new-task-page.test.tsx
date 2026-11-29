@@ -86,6 +86,22 @@ test("clicking New task from a running task clears the task's title and takes th
   expect(await frame()).toContain("hello there")
 })
 
+test("38 rows: the sky draws above the title without pushing it out", async () => {
+  const { frame, mockMouse } = await renderComponent(<WorkspaceRoot orchestrator={orchestrator} />, {
+    width: 120,
+    height: 38,
+    providers: { kv: true, focus: true, dialog: true, notifications: true },
+  })
+  const before = await waitForFrameText(frame, "Fix the flaky login · running")
+  await mockMouse.click(
+    3,
+    before.split("\n").findIndex((line) => line.includes("New task")),
+  )
+  const opened = await waitForFrameText(frame, "Describe a task")
+  expect(opened).toMatch(/[\u2801-\u28ff]{8}/)
+  expect(opened).toContain("It starts with your first message.")
+})
+
 test("the global New task opens on No folder and starts a no-folder session with the message, model and effort", async () => {
   let opened: (input: unknown) => void = () => {}
   const openCall = new Promise((resolve) => {
