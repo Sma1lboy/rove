@@ -163,7 +163,7 @@ export function TermComposer({
         }
       }
       busy={busy}
-      attached={<AttachmentThumbs attachments={attachments} onRemove={remove} />}
+      attached={attachments.length > 0 && <AttachmentThumbs attachments={attachments} onRemove={remove} />}
       attach={
         <AttachPicker className={composerAttach()} title={t("layout.composerAttach")} disabled={busy} onFiles={onFiles}>
           <span className="sr-only">{t("layout.composerAttach")}</span>
