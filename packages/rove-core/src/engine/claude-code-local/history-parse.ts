@@ -10,6 +10,7 @@ import { isJsonlLineWithinBound } from "../file-bounds"
 import { createAppendParseCache, sortByTimestamp } from "../history-cache"
 import { normalizeClaudeContent } from "./normalize"
 import {
+  claudeImageSources,
   isClaudeCommandBreadcrumb,
   isClaudeSystemReminder,
   isSyntheticClaudeRecord,
@@ -41,7 +42,10 @@ export function parseJsonl(raw: string, sessionId: string): Message[] {
   return parseLines(raw, sessionId, new Set()).messages
 }
 
-/** The only cross-line state is `side`, so `parseLines(a + b)` equals parsing `b` with `a`'s `side`. */
+/**
+ * The only cross-line state is `side`, so `parseLines(a + b)` equals parsing `b` with `a`'s `side`, but for
+ * an image row that opens `b`: its message is in `a`, and the images are dropped.
+ */
 function parseLines(
   raw: string,
   sessionId: string,
@@ -64,6 +68,12 @@ function parseLines(
     const before = side
     side = trackClaudeSideRequest(parsed, side)
     if (side !== before) continue
+    const images = claudeImageSources(parsed)
+    if (images) {
+      const prev = out.at(-1)
+      if (prev?.role === "user") out[out.length - 1] = { ...prev, blocks: [...prev.blocks, ...images] }
+      continue
+    }
     const msg = extractMessage(parsed, sessionId)
     if (msg) out.push(msg)
   }

@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, test } from "bun:test"
-import { mkdtempSync, readFileSync, readdirSync } from "node:fs"
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { parseFlags } from "@sma1lboy/rove-api/cli/api/flags.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
+import { MAX_ATTACHMENT_BYTES, matchesMagic } from "../src/ops/attachments.ts"
 import { promptOn, taskOpDeps } from "../src/ops/tasks-shared.ts"
-import { MAX_ATTACHMENT_BYTES, type TerminalOpDeps, matchesMagic, terminalOps } from "../src/ops/terminal.ts"
+import { type TerminalOpDeps, terminalOps } from "../src/ops/terminal.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
 import { BridgeError } from "../src/protocol.ts"
 import { attentionRows } from "../src/rove-ops.ts"
@@ -360,6 +361,22 @@ describe("attachment.put", () => {
     const big = Buffer.concat([PNG, Buffer.alloc(MAX_ATTACHMENT_BYTES)])
     await expect(put("image/png", big)).rejects.toMatchObject({ code: "TOO_LARGE" })
     expect(written).toHaveLength(0)
+  })
+})
+
+describe("attachment.get", () => {
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+
+  test("answers a stored image, and refuses a path outside the attachments folder", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-attach-"))
+    const outside = mkdtempSync(join(tmpdir(), "rove-elsewhere-"))
+    writeFileSync(join(dir, "a.png"), PNG)
+    writeFileSync(join(outside, "b.png"), PNG)
+    const get = (path: string) => run("attachment.get", { path }, { attachmentsDir: () => dir })
+
+    expect((await get(join(dir, "a.png"))).result).toEqual({ base64: PNG.toString("base64") })
+    await expect(get(join(outside, "b.png"))).rejects.toThrow("not a stored attachment")
+    await expect(get(join(dir, "..", "x", "b.png"))).rejects.toThrow(BridgeError)
   })
 })
 

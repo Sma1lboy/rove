@@ -100,7 +100,8 @@ the two share one token.
   the engine's own history (`output.read`, claude, codex, ACP, and other
   history-capable engines alike): user and
   assistant turns as Markdown, a message's tool calls folded behind their count
-  (tool-only agent messages join the agent message before them), `[ copy ]` per
+  (tool-only agent messages join the agent message before them), an attached
+  image (Rove's `images[N]: /path` line, or one pasted into the engine) as a small preview that opens the full picture, `[ copy ]` per
   message, a find box, `[ export .md ]` for the whole thread, and live
   incremental updates pushed over the bridge (`transcript.subscribe` /
   `transcript.update`, triggered by daemon hook events and transcript file

@@ -49,6 +49,7 @@ export interface RawMessage {
 export type RawBlock = {
   readonly type?: string
   readonly text?: string
+  readonly path?: string
   readonly callId?: string
   readonly name?: string
   readonly input?: unknown
@@ -70,6 +71,8 @@ export interface Entry {
   readonly at: string
   readonly text: string
   readonly tools: readonly ToolLine[]
+  /** Paths of the pictures attached to it, on the engine's machine; absent when there are none. */
+  readonly images?: readonly string[]
 }
 
 export interface Transcript {
@@ -126,14 +129,17 @@ function parsePage(messages: readonly RawMessage[], firstIndex: number): { entri
     if (!role) return
     const texts: string[] = []
     const tools: ToolLine[] = []
+    const images: string[] = []
     for (const block of message.blocks ?? []) {
       if (block.type === "text" && block.text?.trim()) texts.push(block.text.trim())
+      else if (block.type === "image" && block.path) images.push(block.path)
       else if (block.type === "tool_call") {
         tools.push({ callId: block.callId ?? "", name: block.name ?? "tool", summary: toolSummary(block.input) })
       } else if (block.type === "tool_result" && block.isError && block.callId) failed.push(block.callId)
     }
-    if (texts.length === 0 && tools.length === 0) return
-    entries.push({ index: firstIndex + offset, role, at: message.timestamp ?? "", text: texts.join("\n\n"), tools })
+    if (texts.length === 0 && tools.length === 0 && images.length === 0) return
+    const entry = { index: firstIndex + offset, role, at: message.timestamp ?? "", text: texts.join("\n\n"), tools }
+    entries.push(images.length > 0 ? { ...entry, images } : entry)
   })
   return { entries, failed }
 }
@@ -145,6 +151,16 @@ export function addPage(base: Transcript, messages: readonly RawMessage[], first
   for (const entry of page.entries) byIndex.set(entry.index, entry)
   const failed = page.failed.length > 0 ? new Set([...base.failed, ...page.failed]) : base.failed
   return { entries: [...byIndex.values()].sort((a, b) => a.index - b.index), failed }
+}
+
+/** A message's words and the images its text names: Rove's own `images[N]: /path` lines come out of the text, to be drawn as previews. */
+export function splitImageRefs(text: string): { text: string; images: string[] } {
+  const images: string[] = []
+  const rest = text.replace(/^images\[\d+\]: (\/.+)\n?/gm, (_, path: string) => {
+    images.push(path.trim())
+    return ""
+  })
+  return { text: rest.trim(), images }
 }
 
 /** The thread as the tab draws it: an agent message that only ran tools joins the agent message before it, so a working stretch reads as one message with one list of calls. */

@@ -156,3 +156,22 @@ describe("readHistory drops Claude's prompt-suggestion side request", () => {
     ])
   })
 })
+
+describe("parseJsonl keeps a pasted image", () => {
+  it("joins the image-source meta row to the user message before it as image blocks", () => {
+    const raw = [
+      JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text: "[Image #1] look" }] } }),
+      JSON.stringify({
+        type: "user",
+        isMeta: true,
+        message: { role: "user", content: [{ type: "text", text: "[Image: source: /h/.rove/attachments/a.png]" }] },
+      }),
+    ].join("\n")
+    expect(parseJsonl(raw, "s").map((m) => m.blocks)).toEqual([
+      [
+        { type: "text", text: "[Image #1] look" },
+        { type: "image", path: "/h/.rove/attachments/a.png" },
+      ],
+    ])
+  })
+})

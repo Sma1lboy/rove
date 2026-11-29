@@ -1,7 +1,14 @@
 import { describe, expect, test } from "bun:test"
 import { BridgeRequestError } from "../src/bridge.ts"
 import { composerSendError } from "../src/transcript-composer.tsx"
-import { EMPTY, addPage, foldToolRuns, isTranscriptUpdateEvent, toolSummary } from "../src/transcript-data.ts"
+import {
+  EMPTY,
+  addPage,
+  foldToolRuns,
+  isTranscriptUpdateEvent,
+  splitImageRefs,
+  toolSummary,
+} from "../src/transcript-data.ts"
 import { type TranscriptState, applyTranscriptUpdate } from "../src/transcript-load.ts"
 
 describe("applyTranscriptUpdate", () => {
@@ -101,5 +108,20 @@ test("tool-only agent messages join the agent message before them, and a user me
     [1, "", "a,b"],
     [3, "done", "c"],
     [5, "more", ""],
+  ])
+})
+
+test("a message's `images[N]: /path` lines come out of its words as image paths", () => {
+  expect(splitImageRefs("look\n\nimages[0]: /h/.rove/attachments/a.png\nimages[1]: /h/b c.jpg")).toEqual({
+    text: "look",
+    images: ["/h/.rove/attachments/a.png", "/h/b c.jpg"],
+  })
+  expect(splitImageRefs("images[0] is the first one")).toEqual({ text: "images[0] is the first one", images: [] })
+})
+
+test("an image block is the message's picture, also when the message says nothing else", () => {
+  const page = [{ role: "user", blocks: [{ type: "image", path: "/h/.rove/attachments/a.png" }] }]
+  expect(addPage(EMPTY, page, 0).entries).toEqual([
+    { index: 0, role: "user", at: "", text: "", tools: [], images: ["/h/.rove/attachments/a.png"] },
   ])
 })
