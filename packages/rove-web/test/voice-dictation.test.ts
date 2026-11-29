@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import type { BridgeClient } from "../src/bridge.ts"
+import { type BridgeClient, BridgeRequestError } from "../src/bridge.ts"
 import { Dictation, Downsampler } from "../src/voice/dictation.ts"
 
 /** A microphone whose permission prompt resolves only when the test says so. */
@@ -28,8 +28,15 @@ class FakeAudioContext {
   }
 }
 
+let lastNode: FakeWorkletNode | null = null
 class FakeWorkletNode {
-  readonly port = { onmessage: null, close() {} }
+  readonly port: { onmessage: ((e: { data: Float32Array }) => void) | null; close(): void } = {
+    onmessage: null,
+    close() {},
+  }
+  constructor() {
+    lastNode = this
+  }
   connect() {}
 }
 
@@ -189,4 +196,34 @@ test("a live take resampled chunk by chunk is the same audio as the whole take r
   ] as const
   const parts = cuts.flatMap(([from, to]) => [...live.push([input.subarray(from, to)])])
   expect(parts).toEqual([...whole])
+})
+
+test("a take whose socket drops while it is transcribed is sent again once the bridge reconnects", async () => {
+  let reopen = () => {}
+  const sent: string[] = []
+  const flaky = {
+    request: async (op: string) => {
+      sent.push(op)
+      if (sent.length === 1) throw new BridgeRequestError("NOT_CONNECTED", "connection lost")
+      return { text: "hello", seconds: 1, ms: 5 }
+    },
+    onOpen: (hook: () => void) => {
+      reopen = hook
+      return () => {}
+    },
+  } as unknown as BridgeClient
+  const dictation = new Dictation(flaky, () => ({ draft: "" }))
+  const starting = dictation.start()
+  grant?.()
+  await starting
+  lastNode?.port.onmessage?.({ data: new Float32Array(24_000).fill(0.2) })
+
+  const stopping = dictation.stop()
+  await Bun.sleep(0)
+  expect(dictation.view.get().phase).toBe("transcribing")
+  reopen()
+
+  expect((await stopping)?.text).toBe("hello")
+  expect(sent).toEqual(["voice.transcribe", "voice.transcribe"])
+  expect(dictation.view.get().phase).toBe("idle")
 })

@@ -7,7 +7,7 @@
  * and `toWav` resamples whatever came back.
  */
 
-import type { BridgeClient } from "../bridge.ts"
+import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { bridgeScriptUrl, relayed } from "../relay-transport.ts"
 import { type Store, createStore } from "../store.ts"
 
@@ -19,6 +19,8 @@ const WORKLET_URL = "/dictation-worklet.js"
 const MAX_SECONDS = 60
 const TARGET_RATE = 16_000
 const SILENCE_LEVEL = 0.004
+/** How long a take whose socket dropped (a phone sent to the background) waits for the bridge to come back. */
+const RECONNECT_WAIT_MS = 30_000
 
 export type DictationPhase = "idle" | "recording" | "transcribing" | "error"
 
@@ -297,13 +299,32 @@ export class Dictation {
     }
   }
 
-  private transcribeWhole(wav: Uint8Array): Promise<DictationResult> {
+  /** The recording is still here when the socket drops mid-request, so it is sent again once the bridge is back. */
+  private async transcribeWhole(wav: Uint8Array): Promise<DictationResult> {
     const scope = this.scope()
-    return this.client.request<DictationResult>("voice.transcribe", {
-      wav: toHex(wav),
-      context: scope.draft,
-      taskId: scope.taskId,
-      tabId: scope.tabId,
+    const args = { wav: toHex(wav), context: scope.draft, taskId: scope.taskId, tabId: scope.tabId }
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.client.request<DictationResult>("voice.transcribe", args)
+      } catch (err) {
+        if (attempt >= 2 || !(err instanceof BridgeRequestError && err.code === "NOT_CONNECTED")) throw err
+        if (!(await this.reconnected())) throw err
+      }
+    }
+  }
+
+  private reconnected(): Promise<boolean> {
+    return new Promise((resolve) => {
+      let off = () => {}
+      const timer = window.setTimeout(() => {
+        off()
+        resolve(false)
+      }, RECONNECT_WAIT_MS)
+      off = this.client.onOpen(() => {
+        window.clearTimeout(timer)
+        queueMicrotask(() => off())
+        resolve(true)
+      })
     })
   }
 
