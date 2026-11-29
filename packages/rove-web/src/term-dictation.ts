@@ -97,6 +97,18 @@ export function attachDictationGuard(
     if (ev.target !== area) return
     if (ev.inputType === "insertFromPaste") {
       if (!pasteStaysEditable(area.value)) area.value = ""
+    } else if (imeKeyDown && !composing && !ev.isComposing && ev.inputType === "insertText" && ev.data) {
+      // An iOS third-party keyboard's text lands a task after its keydown, so xterm's read of the textarea
+      // for that key may already have found nothing. Its read is queued before this one: what it missed goes now.
+      const data = ev.data
+      let seen = false
+      const watch = term.onData((sent) => {
+        seen ||= sent.includes(data)
+      })
+      setTimeout(() => {
+        watch.dispose()
+        if (!seen) send(data)
+      }, 0)
     } else if (!ev.isComposing && !imeKeyDown) {
       const bytes = inputFix(ev.inputType, ev.data, before, area.value)
       if (bytes !== null) {
