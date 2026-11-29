@@ -27,6 +27,7 @@ import {
 } from "../../../tui/panes/terminal/viewport"
 import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
+import { useDedupedState } from "../../lib/use-deduped-state"
 import { useDialog } from "../../ui/dialog"
 import { type EngineExit, EngineExitBanner, type UsageLimit, UsageLimitBanner } from "./engine-exit-banner"
 import { useTerminalBindings } from "./keys"
@@ -302,14 +303,19 @@ function TerminalSession(props: TerminalProps) {
     (): SessionRecovery => (props.taskId ? registry.get(props.taskId)?.currentRecovery?.() : null) ?? null,
     [registry, props.taskId],
   )
-  const [recovery, setRecovery] = useState<SessionRecovery>(liveRecovery)
+  // Deduped: `onRecovery` replays the current value on subscribe.
+  const [recovery, setRecovery] = useDedupedState<SessionRecovery>(liveRecovery)
   useEffect(() => {
     if (!pty) {
       setRecovery(liveRecovery())
       return
     }
-    setRecovery(null)
-    return pty.onRecovery?.(setRecovery)
+    // `onRecovery` replays synchronously; clearing first would flip value → null → value.
+    if (!pty.onRecovery) {
+      setRecovery(null)
+      return
+    }
+    return pty.onRecovery(setRecovery)
   }, [pty, liveRecovery])
 
   /* --------- view ---------- */
@@ -448,10 +454,9 @@ function TerminalSession(props: TerminalProps) {
         flexGrow={1}
         overflow="hidden"
       >
-        {/* Body */}
-        {pty ? (
-          <box flexGrow={1} overflow="hidden" ref={setSnapshotGrid} />
-        ) : (
+        {/* Body. The grid stays mounted (hidden without a PTY) so its ref lands in the mount commit. */}
+        <box flexGrow={1} overflow="hidden" ref={setSnapshotGrid} visible={pty !== null} />
+        {pty ? null : (
           <box paddingLeft={1} paddingTop={1} flexDirection="column" gap={0}>
             {acquireError ? (
               <>
