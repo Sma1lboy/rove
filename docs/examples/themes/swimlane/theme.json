@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json",
-  "description": "The right panel draws one time lane per session: running, waiting for you, finished, stopped on an error.",
+  "description": "A swimlane deck: every session's tool calls as blocks on one shared timeline, with the transcript as cards.",
   "author": "Rove",
   "defs": {
     "darkBg": "#0c0b0a",
@@ -8,8 +8,8 @@
     "darkBgInset": "#23211e",
     "darkBgMenu": "#2b2925",
     "darkBorderSubtle": "#1d1b18",
-    "darkBorder": "#38342f",
-    "darkBorderActive": "#666159",
+    "darkBorder": "#2a2826",
+    "darkBorderActive": "#4a4640",
     "darkText": "#eeeae1",
     "darkTextMuted": "#bfb9ae",
     "darkTextSubtle": "#8f897e",
@@ -24,13 +24,13 @@
     "darkBlue": "#61aaf2",
     "darkViolet": "#9b87f5",
     "darkTerracotta": "#ec6f74",
-    "lightBg": "#ebe7df",
+    "lightBg": "#e6e1d7",
     "lightBgRaised": "#f8f6f1",
-    "lightBgInset": "#e9e5dc",
+    "lightBgInset": "#ece8e0",
     "lightBgMenu": "#dfdacf",
     "lightBorderSubtle": "#e4dfd5",
-    "lightBorder": "#d6d0c4",
-    "lightBorderActive": "#8d877d",
+    "lightBorder": "#d9d3c7",
+    "lightBorderActive": "#a8a195",
     "lightText": "#1a1917",
     "lightTextMuted": "#5e5953",
     "lightTextSubtle": "#7d776d",
@@ -280,18 +280,59 @@
     "frame": "cards",
     "paneGap": 8,
     "shellPadding": 8,
-    "radius": 10,
-    "radiusSm": 6,
-    "radiusXs": 4,
-    "density": "comfortable",
-    "railWidth": 300
+    "radius": 12,
+    "radiusSm": 7,
+    "radiusXs": 5,
+    "density": "compact",
+    "railWidth": 276,
+    "panelWidth": 800,
+    "statusBar": "auto"
   },
   "slots": {
-    "rail.row": {
-      "component": "components/LaneRow.tsx"
+    "shell.frame": {
+      "component": "components/Frame.tsx",
+      "data": ["sessions", "decisions"]
     },
-    "panel.section": {
-      "component": "components/Swimlane.tsx"
+    "shell.topBar": {
+      "component": "components/TopBar.tsx",
+      "data": ["sessions", "activity"]
+    },
+    "rail.header": {
+      "component": "components/Rail.tsx",
+      "export": "RailHeader"
+    },
+    "rail.groupHeader": {
+      "component": "components/Rail.tsx",
+      "export": "RailGroup",
+      "data": ["sessions"]
+    },
+    "rail.row": {
+      "component": "components/Rail.tsx",
+      "export": "RailRow",
+      "data": ["sessions", "activity", "context"]
+    },
+    "rail.footer": {
+      "component": "components/Rail.tsx",
+      "export": "RailFooter",
+      "data": ["usage"]
+    },
+    "session.header": {
+      "component": "components/Session.tsx",
+      "export": "SessionHeader"
+    },
+    "session.body": {
+      "component": "components/Session.tsx",
+      "export": "SessionBody",
+      "data": ["transcript", "sessions", "decisions"]
+    },
+    "session.footer": {
+      "component": "components/Session.tsx",
+      "export": "SessionFooter",
+      "data": ["sessions", "context"]
+    },
+    "panel.frame": {
+      "component": "components/Panel.tsx",
+      "data": ["sessions", "activity", "transcript", "decisions"]
     }
   }
 }

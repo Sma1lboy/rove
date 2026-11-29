@@ -163,6 +163,40 @@ describe("validateThemePackage", () => {
     expect(res.issues.some((i) => i.path === "slots.status.bar.export" && i.message.includes("requires"))).toBe(true)
   })
 
+  test("accepts the page-level slots, a panel width and a slot's data kinds", () => {
+    const res = validateThemePackage({
+      ...PALETTE,
+      layout: { panelWidth: 460 },
+      slots: {
+        "shell.topBar": { component: "components/Top.tsx", data: ["usage", "activity"] },
+        "rail.header": { component: "components/Head.tsx" },
+        "session.body": { component: "components/Body.tsx", data: ["transcript", "transcript"] },
+        "session.footer": { hidden: true },
+        "panel.frame": {
+          component: "components/Panel.tsx",
+          data: ["sessions", "commits", "files", "checks", "context"],
+        },
+      },
+    })
+    expect(res.ok).toBe(true)
+    if (!res.ok) return
+    expect(res.manifest.layout).toEqual({ panelWidth: 460 })
+    expect(res.manifest.slots?.["session.body"]?.data).toEqual(["transcript"])
+  })
+
+  test("rejects an unknown data kind, and data on a slot with no component to read it", () => {
+    const res = validateThemePackage({
+      ...PALETTE,
+      slots: {
+        "panel.frame": { component: "components/Panel.tsx", data: ["cost"] },
+        "rail.row": { fields: ["title"], data: ["sessions"] },
+      },
+    })
+    expect(res.ok).toBe(false)
+    if (res.ok) return
+    expect(res.issues.map((i) => i.path)).toEqual(["slots.panel.frame.data", "slots.rail.row.data"])
+  })
+
   test("resolves mode-aware engine colors and template interpolation", () => {
     const manifest = { defs: { brand: "#cc785c" }, engineColors: { claude: { dark: "brand", light: "#a94c2c" } } }
     expect(resolveEngineColors(manifest, "dark")).toEqual({ claude: "#cc785c" })

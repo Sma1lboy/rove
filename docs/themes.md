@@ -139,7 +139,9 @@ instead of being ignored.
 - **`description`** / **`author`** (optional): shown with the theme in the web picker.
 - **`extends`** (optional): see above.
 - **`engineColors`** (optional): a tint per engine id, plus an optional
-  `"default"`. Values use the theme colour grammar and may name a `defs` key.
+  `"default"`. An engine you added as a preset of a built-in one (a second
+  Claude account, say) takes that built-in engine's tint unless its own id is
+  listed. Values use the theme colour grammar and may name a `defs` key.
   Slot components get it as `data.engineColor` and the CSS variable `--tp-engine-color`.
 - **`layout`** (optional):
   - `frame`: `"flush"` (edge-to-edge hairlines, the default) or `"cards"` (floating rounded panes).
@@ -156,11 +158,16 @@ instead of being ignored.
 | Slot id | Surface | Declarative fields |
 |---|---|---|
 | `shell.frame` | Outer frame wrapping rail, workspace, side panel, and status bar | `taskCount`, `selectedTitle`, `panelOpen`, `railFolded` |
+| `shell.topBar` | A bar across the top of the page, above all three columns. Rove draws none | `taskCount`, `selectedTitle`, `filter` |
 | `rail.frame` | Sidebar rail container | `unreadCount`, `taskCount`, `groupBy`, `sortBy` |
+| `rail.header` | Top of the rail: the wordmark line and the page links under it | `taskCount`, `unreadCount`, `query` |
 | `rail.groupHeader` | Project or state group header in the rail | `label`, `repo`, `count`, `collapsed`, `kind` |
 | `rail.row` | Session row (including selection state and second line) | `title`, `branch`, `repo`, `engine`, `status`, `statusLabel`, `pr`, `todos`, `tokens`, `age`, `cloud`, `pinned`, `diffStats`, `cost` |
 | `rail.footer` | Rail bottom strip (usage and Settings) | `usageSummary`, `settingsLabel`, `unreadCount` |
 | `session.header` | Workspace session tab bar and panel launcher | `title`, `branch`, `repo`, `engine`, `status`, `tabCount`, `activeTab` |
+| `session.body` | The centre column under the header: the terminal | `title`, `branch`, `repo`, `engine`, `status`, `tabCount`, `activeTab` |
+| `session.footer` | A strip under the terminal. Rove draws none | same as `session.body` |
+| `panel.frame` | The whole right column: the package's own tabs and views | `title`, `branch`, `repo`, `engine`, `status`, `activeView` |
 | `panel.tabs` | Right side-panel header / tab strip | `kind`, `title`, `hint`, `tabCount`, `expanded` |
 | `panel.section` | Right side-panel view / inspector body | `kind`, `title`, `branch`, `repo`, `engine`, `status`, `diffStats`, `todos`, `pr`, `cost` |
 | `status.bar` | Footer bar below the terminal | `connection`, `taskTitle`, `branch`, `engine`, `status`, `diffStats`, `usageSummary` |
@@ -175,6 +182,9 @@ Each entry under `slots.<id>` takes one of:
 - **A component**: `component` (a path under `components/`, `.tsx`, `.ts`,
   `.jsx` or `.js`) and optional `export` (default `"default"`). Not together with `tree`.
 - **Nothing**: `hidden: true`.
+
+`layout.railWidth` (180 to 420) and `layout.panelWidth` (280 to 900) set the
+left and right column widths in pixels. A width the user dragged wins over both.
 
 ### Components
 
@@ -199,34 +209,100 @@ export default function InspectorSection({ data, defaultNode }) {
 }
 ```
 
-A component receives `{ slot, data, defaultNode, children, spec, tokens, mode }`.
+A component receives `{ slot, data, defaultNode, children, spec, tokens, mode, locale }`;
+`locale` is `"en"` or `"zh"`, for the package's own words.
 Returning `defaultNode` inside a wrapper adds to a slot without rebuilding it.
 Edits to `theme.json` or `components/` show after a hard refresh of the page;
 nothing is rebuilt and the bridge keeps running.
 
 `data` holds the slot's fields from the table above, with the actions that go
-with them (`onSelect`, `onToggle`, `onClose` and so on). Two slots carry more
-than their own row:
+with them (`onSelect`, `onToggle`, `onClose` and so on). The exact shape of
+every slot's `data` is in
+[`slots.ts`](../packages/rove-core/src/theme/package/slots.ts). What the slots
+beyond a plain row carry:
 
 - **`rail.row`**: `onMenu` opens the row's menu. Pass it the `contextmenu`
   event (`onContextMenu={data.onMenu}`), or a custom row has no way to rename,
-  archive or delete its session.
-- **`panel.section`**, for a component only:
-  - `commits`: the branch's commits ahead of its base, newest first, each `{ sha, subject }`.
-  - `sessions`: every session in the list, each `{ id, title, repo, branch,
-    engineName, engineColor, statusKind, since, ahead, pr, selected, onSelect }`.
-    `since` is when the session entered `statusKind`, in epoch milliseconds
-    (`0` when unknown). Rove reports a session's state and when it began, not
-    its history.
-  - `index`: the column's place in the panel. The panel can show several
-    columns side by side and calls the component once for each, so one that
-    adds a header usually draws it only at `index === 0`.
+  archive or delete its session. `model` is the model the session was started with.
+- **`shell.topBar`** and **`shell.frame`** get the same data (`shell.frame`
+  also has `panelOpen` and `narrow`): `counts`, `filter` and `onFilter(bucket | null)`, which
+  narrows the session list to one bucket. Every session is in one of the
+  list's groups (`working`, `waiting-on-you`, `ready-for-review`, `landing`,
+  `idle`, `unknown`); `attention` (stopped on an error) and `merged` (its pull
+  request is merged) count sessions across those groups;
+  `mode` and `onSetMode("dark" | "light")`; `onNewSession`, `onOpenSettings`,
+  `onOpenInbox`, `unreadCount`, and `pages` (the links Rove draws in the rail:
+  Routines and so on, each `{ id, label, active, onOpen }`). A package with a
+  top bar gets no fold button from Rove, so both also have `railFolded` and
+  `onToggleRail`.
+- **`rail.header`**: the same `counts`, `filter` and `onFilter`; `query` and
+  `onSearch(text)` for the list's search; `onNewSession`, `onOpenInbox`,
+  `unreadCount`; and `pages`, the links Rove draws there (Routines and so on),
+  each `{ id, label, active, onOpen }`. A package that fills this slot replaces
+  those links, so draw `pages` somewhere or they cannot be reached by mouse.
+- **`session.header`, `session.body`, `session.footer`**: the open session
+  (`title`, `branch`, `repo`, `worktree`, `engineName`, `engineFamily`,
+  `engineColor`, `model`,
+  `statusKind`) and its tabs (`tabs`, `onSelectTab`). `session.body` and
+  `session.footer` also have `onSend(text)`, which types into the session's
+  engine and submits. `session.body`'s `defaultNode` is the terminal: draw it
+  to show the terminal, leave it out to show something else there, or switch
+  between the two.
+- **`panel.frame`**: the right column, which stays open for every session while
+  a package fills this slot. `views` lists Rove's own views (Files, Diff,
+  Browser, Context, Chat), each `{ kind, title, open }`; `onShowView(kind)`
+  shows that one alone and `defaultNode` draws it. So a package draws a tab bar,
+  its own view for its own tabs, and `defaultNode` for Rove's.
+- **`panel.section`**: `index` is the column's place in the panel. The panel
+  can show several columns side by side and calls the component once for each,
+  so one that adds a header usually draws it only at `index === 0`. Its
+  component gets `commits` and `sessions` (below) without asking.
+
+#### More data
+
+A slot with a component can ask for more by listing kinds in `data`:
+
+```json
+"panel.frame": { "component": "components/Panel.tsx", "data": ["sessions", "transcript", "checks"] }
+```
+
+Rove reads a kind only while the active package has a slot that lists it, and
+reads it once however many slots list it. Each arrives as a field of the same
+name on the component's `data`. `sessions`, `usage`, `activity` and `decisions`
+cover every session; the rest describe the selected one.
+
+| Kind | What the component gets |
+|---|---|
+| `sessions` | Every session: `{ id, title, repo, branch, worktree, engineId, engineName, engineFamily, engineColor, model, statusKind, since, ahead, diffStats, pr, baseRef, parentId, createdAt, selected, onSelect }`. `since` is when it entered `statusKind`, in epoch milliseconds (`0` when unknown). `parentId` is the session it was started from. `worktree` is the last segment of the session's own directory, absent for one that runs in the repo's checkout. |
+| `commits` | The branch's commits ahead of its base, newest first: `{ sha, subject, at }`. |
+| `files` | Files changed against the base: `{ path, status, added, removed }`. |
+| `transcript` | The conversation, oldest first, updated live: `{ index, role, at, text, thinking, tools }`; `thinking` is the engine's reasoning before that message, when it wrote any down. Each tool call is `{ id, name, summary, failed, input, output, endedAt }`: `summary` is its one telling argument (a command, a path), `input` is what the engine wrote, in that engine's own shape, `output` is what the call returned as text, cut at 4000 characters, and `endedAt` is when that result was written (the call began at its entry's `at`). Calls an engine made together get their results together, so a quick call made beside a slow one shows the slow one's time. |
+| `usage` | One reading per engine and quota window: `{ label, engineId, engineColor, window, pct, tone, detail, resetsAt }`. |
+| `context` | The context window: `{ percent, used, window }`, or `null` when the engine reports none. |
+| `checks` | The pull request's checks: `{ name, state, durationMs, url }`, `state` one of `pass`, `fail`, `pending`, `skipped`. Empty without a pull request. |
+| `activity` | What the 24 most recently active sessions did lately, oldest first: `{ sessionId, kind, at, detail, summary, endedAt }`. `kind` is `tool` or `tool-failed` for a tool call (`detail` is the tool's name), `thinking` for written reasoning (`summary` is how it starts), else an engine event such as `turn-complete`, `subagent-start`, `subagent-stop`. A tool call has `endedAt` once its result is in. It holds each session's last 150 messages, not its whole history. |
+| `decisions` | Questions sessions are waiting on you for (a session asks one with `rove api gate-raise`): `{ id, sessionId, question, options, recommended, at, onAnswer }`. `options` are `{ key, label, detail }`; `onAnswer({ option: key })` or `onAnswer({ text })` answers it and Rove hands the answer to the session. An engine's own permission prompt is not one of these: it lives in the terminal. |
+
+Times are epoch milliseconds. Rove does not record what a session cost or how
+fast it produces tokens, so no kind carries those.
+
+A package's stylesheet can reach the page through `[data-tp-pack="<name>"]` on
+the root element, set while the package is active. The three columns carry
+`data-tp-region="rail"`, `"workspace"` and `"panel"`, so a package can pad, tint
+or dim one of them: `[data-tp-pack="zen"] [data-tp-region="rail"] { opacity: .3 }`.
+
+`shell.frame` wraps all three columns: its `defaultNode` is the page. A
+component there can put something beside the page (an icon strip, say, in a
+flex row with `defaultNode` taking the rest: give the wrapper `display: flex;
+flex: 1; min-height: 0`) or draw over it.
 
 A component file may import other files in the package (`./shared.tsx`).
 
 On a phone the session list keeps Rove's own rows, which carry the swipe
-actions, and a panel has no header of its own. A package's colours and its
-`panel.section` still apply there.
+actions, a panel has no header of its own, there is no top bar or
+`panel.frame` and the rail keeps its own header. A package's colours, its
+`session.body`, `session.footer` and `panel.section` still apply there, with
+`data.narrow` true.
 
 ### When a package is broken
 
@@ -249,20 +325,20 @@ Six packages to copy are in the repository. Each has a light and a dark palette.
 
 | Package | What it draws |
 |---|---|
-| [`zen`](./examples/themes/zen/) | The plainest one, meant as a base to start from. No cards or fills: a session is one line of type, its dot breathes while it runs, and the title gets heavier the more it needs you. |
-| [`receipt`](./examples/themes/receipt/) | Sessions as receipt line items, status where the price would be. The right panel prints the selected session as a receipt: one line per commit, a stamp for its status. |
-| [`subway`](./examples/themes/subway/) | The right panel draws the branch as a subway line: a station per commit, a dashed stretch for uncommitted work, the pull request as the interchange back to the base. The repo's other sessions run under it. |
-| [`swimlane`](./examples/themes/swimlane/) | The right panel draws one time lane per session, a bar for each stretch it ran, waited for you, finished or stopped, starting from the state it was in when the page opened. |
+| [`zen`](./examples/themes/zen/) | The plainest one, meant as a base to start from. A hairline top bar with status filters, sessions as single lines of type whose weight and breathing dot carry the status, the conversation as plain type with the terminal one switch away, and a right panel that draws every session as a stone in a dry garden, with the selected session's elapsed time, context and tool calls under it. |
+| [`receipt`](./examples/themes/receipt/) | A paper desk with three card columns. Sessions are tickets with a status stamp, the conversation is a structured log with tool output boxes, and the right panel prints the selected session as a receipt: one line per tool call with its time and duration, totals, a stamp, a barcode from the session id and a tear-off stub. |
+| [`subway`](./examples/themes/subway/) | A transit control room. Sessions are line tickets with a station dot per commit, and the right panel draws the selected branch as a subway line: a station per commit, a dashed stretch for uncommitted work, the pull request as the interchange back to the base, with the repo's other sessions as sibling lines, the changed files and the pull request's checks under the map. |
+| [`swimlane`](./examples/themes/swimlane/) | The right panel is a wide timeline with one lane per session and a block for each tool call, placed by its start and end and coloured by kind, with arcs from a session to the ones it started, a concurrency wave and the newest event under the lanes. Sessions are cards showing their latest tool call. |
 | [`ticket-cards`](./examples/themes/ticket-cards/) | Floating card panes, an engine-tinted session row and a status strip. |
 | [`status-inspector`](./examples/themes/status-inspector/) | Extends `claude`, lays out two-line rail rows from fields alone, and adds a status header above the right panel. |
 
-![zen: sessions as single lines of type separated by hairlines](assets/themes/zen.png)
+![zen: a hairline top bar, sessions as single lines of type, the conversation as plain type and a dry garden of sessions on the right](assets/themes/zen.png)
 
-![receipt: sessions as receipt line items and the selected session printed as a receipt](assets/themes/receipt.png)
+![receipt: sessions as tickets, a structured log in the centre and the selected session printed as a receipt](assets/themes/receipt.png)
 
-![subway: the selected branch drawn as a subway line with a station per commit](assets/themes/subway.png)
+![subway: line tickets on the left and the selected branch drawn as a subway line with a station per commit](assets/themes/subway.png)
 
-![swimlane: one time lane per session](assets/themes/swimlane.png)
+![swimlane: session cards on the left and one time lane per session with a block per tool call](assets/themes/swimlane.png)
 
 ![ticket-cards: floating card panes with engine-tinted session rows](assets/themes/ticket-cards.png)
 

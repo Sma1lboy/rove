@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json",
-  "description": "Sessions as receipt line items; the right panel prints the selected session as a receipt, one line per commit.",
+  "description": "A warm paper desk: sessions as ticket line items, the conversation as a teletype log, and the selected session printed as a till receipt.",
   "author": "Rove",
   "fontFamily": "JetBrains Mono",
   "defs": {
@@ -13,7 +13,7 @@
     "darkBorderActive": "#786a58",
     "darkText": "#efe9dc",
     "darkTextMuted": "#aba08f",
-    "darkTextSubtle": "#8c8170",
+    "darkTextSubtle": "#7f7567",
     "darkPrimary": "#e5a93c",
     "darkSecondary": "#e5a93c",
     "darkAccent": "#e5a93c",
@@ -34,7 +34,7 @@
     "lightBorderActive": "#9d917d",
     "lightText": "#1e1a15",
     "lightTextMuted": "#61584b",
-    "lightTextSubtle": "#7f7567",
+    "lightTextSubtle": "#8c8170",
     "lightPrimary": "#b85d28",
     "lightSecondary": "#b85d28",
     "lightAccent": "#b85d28",
@@ -271,31 +271,54 @@
   "engineColors": {
     "claude": "claude",
     "codex": "codex",
-    "gemini": "gemini",
-    "default": {
-      "dark": "darkTextMuted",
-      "light": "lightTextMuted"
-    }
+    "gemini": "gemini"
   },
   "layout": {
     "frame": "cards",
     "paneGap": 10,
     "shellPadding": 10,
-    "radius": 6,
-    "radiusSm": 4,
-    "radiusXs": 2,
+    "radius": 10,
+    "radiusSm": 7,
+    "radiusXs": 4,
     "density": "comfortable",
-    "railWidth": 320
+    "railWidth": 328,
+    "panelWidth": 420
   },
   "slots": {
+    "shell.topBar": {
+      "component": "components/TopBar.tsx",
+      "data": ["activity", "sessions"]
+    },
+    "rail.header": {
+      "component": "components/Rail.tsx",
+      "export": "RailHeader"
+    },
     "rail.groupHeader": {
       "component": "components/GroupHeader.tsx"
     },
     "rail.row": {
-      "component": "components/LineItem.tsx"
+      "component": "components/LineItem.tsx",
+      "data": ["sessions", "context", "decisions"]
     },
-    "panel.section": {
-      "component": "components/Receipt.tsx"
+    "rail.footer": {
+      "component": "components/Rail.tsx",
+      "export": "RailFooter",
+      "data": ["sessions"]
+    },
+    "session.header": {
+      "component": "components/SessionHeader.tsx"
+    },
+    "session.body": {
+      "component": "components/SessionBody.tsx",
+      "data": ["transcript"]
+    },
+    "session.footer": {
+      "component": "components/SessionFooter.tsx",
+      "data": ["usage", "context", "activity"]
+    },
+    "panel.frame": {
+      "component": "components/Panel.tsx",
+      "data": ["transcript", "context", "files", "sessions", "decisions"]
     }
   }
 }

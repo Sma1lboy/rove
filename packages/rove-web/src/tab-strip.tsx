@@ -1,8 +1,10 @@
 import { tabStripVisible } from "@sma1lboy/rove-core/state/tab-strip.ts"
+import type { SessionHeaderSlotData, ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { PanelLauncher } from "./panel-launcher.tsx"
+import type { Mode } from "./prefs-theme.ts"
 import { usePrefs } from "./prefs.ts"
 import { openMenu } from "./rail-view.tsx"
 import { tabLabel } from "./rail.ts"
@@ -12,6 +14,7 @@ import { useMode } from "./task-colors.ts"
 import { engineColorForPack } from "./theme-package/apply.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
+import { ownWorktree } from "./theme-package/slot-extras.ts"
 import { tuckRare } from "./ui.ts"
 import { TAB_STRIP } from "./ui/panel.ts"
 
@@ -47,25 +50,42 @@ export function TabStrip({
       {!narrow && <PanelLauncher taskId={task.id} />}
     </div>
   )
-  const activeTab = tabs.find((tab) => tab.id === selection.tabId)
   return (
     <ThemeSlot
       slot="session.header"
-      data={{
-        taskId: task.id,
-        title: task.label,
-        branch: task.branch || undefined,
-        repo: task.repo ? task.repo.split("/").pop() : undefined,
-        engineId: task.engine?.id ?? undefined,
-        engineName: task.engine?.name,
-        engineColor: engineColorForPack(pack?.manifest, task.engine?.id ?? undefined, mode),
-        statusKind: task.rowStatus?.kind ?? "idle",
-        tabs: tabs.map((tab) => ({ id: tab.id, label: tabLabel(tab), active: tab.id === selection.tabId })),
-        activeTab: activeTab ? tabLabel(activeTab) : undefined,
-        tabCount: tabs.length,
-        onSelectTab: (tabId) => model.select(task.id, tabId),
-      }}
+      data={sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, narrow)}
       fallback={defaultStrip}
     />
   )
+}
+
+/** The open session as `session.header`, `session.body` and `session.footer` get it. */
+export function sessionSlotData(
+  model: AppModel,
+  task: TaskRow,
+  tabs: readonly TabRow[],
+  tabId: string | null,
+  manifest: ThemePackageManifest | undefined,
+  mode: Mode,
+  narrow: boolean,
+): SessionHeaderSlotData {
+  const activeTab = tabs.find((tab) => tab.id === tabId)
+  return {
+    taskId: task.id,
+    title: task.label,
+    branch: task.branch || undefined,
+    repo: task.repo ? task.repo.split("/").pop() : undefined,
+    worktree: ownWorktree(task),
+    engineId: task.engine?.id ?? undefined,
+    engineName: task.engine?.name,
+    model: task.model,
+    engineFamily: task.engine?.protocol,
+    engineColor: engineColorForPack(manifest, task.engine, mode),
+    statusKind: task.rowStatus?.kind ?? "idle",
+    tabs: tabs.map((tab) => ({ id: tab.id, label: tabLabel(tab), active: tab.id === tabId })),
+    activeTab: activeTab ? tabLabel(activeTab) : undefined,
+    tabCount: tabs.length,
+    onSelectTab: (id) => model.select(task.id, id),
+    narrow,
+  }
 }

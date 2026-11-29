@@ -33,9 +33,9 @@ export function engineFor(task: SerializedTask, engines: readonly EngineRow[], l
     engines.find((e) => e.id === task.vendor)
   if (live && live !== (preset?.protocol ?? task.vendor)) {
     const running = engines.find((e) => e.id === live)
-    return running ? { id: running.id, name: running.name } : { id: null, name: live }
+    return running ? { id: running.id, name: running.name, protocol: running.protocol } : { id: null, name: live }
   }
-  if (preset) return { id: preset.id, name: preset.name }
+  if (preset) return { id: preset.id, name: preset.name, protocol: preset.protocol }
   return task.vendor ? { id: null, name: task.vendor } : null
 }
 
@@ -228,6 +228,7 @@ export function taskRows(
         activity: row.activity ? { ...row.activity, since: now - row.activity.forMs } : null,
         ...(daemon ? { rowStatus: daemon.task, tabStatus: daemon.tabs } : {}),
         engine: engineFor(task, engines, liveEngine(daemon?.tabs)),
+        ...(task.model ? { model: task.model } : {}),
         pr: pr ? rowPr(pr) : null,
         ...(sessionPrs.length > 0 ? { sessionPrs } : {}),
         report: task.report ? { summary: task.report.summary ?? "", at: task.report.at } : null,

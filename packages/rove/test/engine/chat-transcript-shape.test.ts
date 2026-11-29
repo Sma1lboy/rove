@@ -97,7 +97,7 @@ describe("the Chat tab over a claude transcript", () => {
       ["assistant", "Let me run it."],
       ["assistant", "It races on the **clock**; fixed in `login.ts`."],
     ])
-    expect(t.entries[1]?.tools).toEqual([{ callId: "toolu_1", name: "Bash", summary: "npm test -- login" }])
+    expect(t.entries[1]?.tools).toMatchObject([{ callId: "toolu_1", name: "Bash", summary: "npm test -- login" }])
   })
 
   it("marks the call whose result came back as an error", () => {

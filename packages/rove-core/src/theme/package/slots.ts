@@ -3,6 +3,8 @@
  * rove-web draws them; the TUI reads the same manifest and draws only the palette.
  */
 
+import type { SlotCommit, SlotDiffStats, SlotPrInfo, SlotSession, SlotUsageReading } from "./slot-data.ts"
+
 /**
  * Canonical chrome slots a theme package may customize.
  * Every slot has a stable id, a closed set of declarative field names, and a
@@ -10,11 +12,16 @@
  */
 export const THEME_SLOTS = [
   "shell.frame",
+  "shell.topBar",
   "rail.frame",
+  "rail.header",
   "rail.groupHeader",
   "rail.row",
   "rail.footer",
   "session.header",
+  "session.body",
+  "session.footer",
+  "panel.frame",
   "panel.tabs",
   "panel.section",
   "status.bar",
@@ -24,7 +31,9 @@ export type ThemeSlotId = (typeof THEME_SLOTS)[number]
 
 /** Declarative field names allowed in `fields`, `secondaryFields`, and `{{field}}` templates per slot. */
 export const SLOT_FIELDS: Readonly<Record<ThemeSlotId, readonly string[]>> = {
-  "shell.frame": ["taskCount", "selectedTitle", "panelOpen", "railFolded"],
+  "shell.frame": ["taskCount", "selectedTitle", "panelOpen", "railFolded", "filter", "unreadCount"],
+  "shell.topBar": ["taskCount", "selectedTitle", "filter", "unreadCount"],
+  "rail.header": ["taskCount", "unreadCount", "query"],
   "rail.frame": ["unreadCount", "taskCount", "groupBy", "sortBy"],
   "rail.groupHeader": ["label", "repo", "count", "collapsed", "kind"],
   "rail.row": [
@@ -45,60 +54,58 @@ export const SLOT_FIELDS: Readonly<Record<ThemeSlotId, readonly string[]>> = {
   ],
   "rail.footer": ["usageSummary", "settingsLabel", "unreadCount"],
   "session.header": ["title", "branch", "repo", "engine", "status", "tabCount", "activeTab"],
+  "session.body": ["title", "branch", "repo", "engine", "status", "tabCount", "activeTab"],
+  "session.footer": ["title", "branch", "repo", "engine", "status", "tabCount", "activeTab"],
+  "panel.frame": ["title", "branch", "repo", "engine", "status", "activeView"],
   "panel.tabs": ["kind", "title", "hint", "tabCount", "expanded"],
   "panel.section": ["kind", "title", "branch", "repo", "engine", "status", "diffStats", "todos", "pr", "cost"],
   "status.bar": ["connection", "taskTitle", "branch", "engine", "status", "diffStats", "usageSummary"],
 }
 
-export interface SlotPrInfo {
-  readonly number: number
-  readonly state: string
-  readonly url?: string
+/** A status filter over the session list: one bucket, or null for all. */
+export interface SlotStatusFilter {
+  /**
+   * Sessions per bucket. Each session is in one of the list's groups (`working`, `waiting-on-you`,
+   * `ready-for-review`, `landing`, `idle`, `unknown`); `attention` (stopped on an error) and `merged`
+   * (its PR is merged) count sessions across those groups.
+   */
+  readonly counts: Readonly<Record<string, number>>
+  readonly filter: string | null
+  readonly onFilter: (bucket: string | null) => void
 }
 
-export interface SlotDiffStats {
-  readonly files: number
-  readonly added: number
-  readonly removed: number
-}
-
-export interface SlotCommit {
-  readonly sha: string
-  readonly subject: string
-}
-
-/** One session of the list, for a panel that draws more than the selected one. */
-export interface SlotSession {
+/** One of the pages the rail links to (Routines, Usage, ...). */
+export interface SlotPageLink {
   readonly id: string
-  readonly title: string
-  readonly repo?: string
-  readonly branch?: string
-  readonly engineName?: string
-  readonly engineColor?: string
-  readonly statusKind: string
-  /** When it entered `statusKind` (ms epoch); 0 when unknown. */
-  readonly since: number
-  /** Commits its branch is ahead of its base. */
-  readonly ahead?: number
-  readonly pr?: SlotPrInfo
-  readonly selected: boolean
-  readonly onSelect: () => void
-}
-
-export interface SlotUsageReading {
   readonly label: string
-  readonly pct: number | null
-  readonly tone: "ok" | "warn" | "crit"
-  readonly detail?: string
+  readonly active: boolean
+  readonly onOpen: () => void
 }
 
-export interface ShellFrameSlotData {
+/** What the page-level slots share: the session list's filter, the rail's fold, the mode, and the ways out to Rove's own dialogs and pages. */
+export interface SlotShellData extends SlotStatusFilter {
   readonly taskCount: number
+  readonly selectedId?: string
   readonly selectedTitle: string
-  readonly panelOpen: boolean
+  /** A package's top bar stands in for Rove's own fold button, so the fold is here. */
   readonly railFolded: boolean
+  readonly onToggleRail: () => void
+  readonly mode: "dark" | "light"
+  readonly onSetMode: (mode: "dark" | "light") => void
+  readonly unreadCount: number
+  readonly pages: readonly SlotPageLink[]
+  readonly onNewSession: () => void
+  readonly onOpenSettings: () => void
+  readonly onOpenInbox: () => void
+}
+
+/** `shell.frame` wraps the three columns: `defaultNode` is the page. */
+export interface ShellFrameSlotData extends SlotShellData {
+  readonly panelOpen: boolean
   readonly narrow: boolean
 }
+
+export type ShellTopBarSlotData = SlotShellData
 
 export interface RailFrameSlotData {
   readonly unreadCount: number
@@ -107,6 +114,19 @@ export interface RailFrameSlotData {
   readonly sortBy: string
   readonly folded: boolean
   readonly narrow: boolean
+}
+
+export interface RailHeaderSlotData extends SlotStatusFilter {
+  readonly taskCount: number
+  readonly unreadCount: number
+  readonly narrow: boolean
+  /** The list's search text; "" when it is not searching. */
+  readonly query: string
+  readonly onSearch: (query: string) => void
+  readonly onNewSession: () => void
+  readonly onOpenInbox: () => void
+  /** The pages the rail links to (Routines, Usage, ...): the header stands in for those links too. */
+  readonly pages: readonly SlotPageLink[]
 }
 
 export interface RailGroupHeaderSlotData {
@@ -125,9 +145,14 @@ export interface RailRowSlotData {
   readonly title: string
   readonly branch?: string
   readonly repo?: string
+  /** The directory the session runs in, by its last segment. */
+  readonly worktree?: string
   readonly engineId?: string
   readonly engineName?: string
   readonly engineColor?: string
+  /** The built-in engine it runs (`claude`, `codex`, ...): a preset engine has its own `engineId` but this family. */
+  readonly engineFamily?: string
+  readonly model?: string
   readonly statusKind: string
   readonly statusLabel: string
   readonly selected: boolean
@@ -161,14 +186,61 @@ export interface SessionHeaderSlotData {
   readonly title: string
   readonly branch?: string
   readonly repo?: string
+  /** The directory the session runs in, by its last segment. */
+  readonly worktree?: string
   readonly engineId?: string
   readonly engineName?: string
   readonly engineColor?: string
+  /** The built-in engine it runs (`claude`, `codex`, ...): a preset engine has its own `engineId` but this family. */
+  readonly engineFamily?: string
+  readonly model?: string
   readonly statusKind: string
   readonly tabs: readonly { readonly id: string; readonly label: string; readonly active: boolean }[]
   readonly activeTab?: string
   readonly tabCount: number
   readonly onSelectTab: (tabId: string) => void
+  /** Phone layout. */
+  readonly narrow: boolean
+}
+
+/** `session.body` wraps the terminal (its `defaultNode`); `session.footer` sits under it. */
+export interface SessionBodySlotData extends SessionHeaderSlotData {
+  /** Types `text` into the session's engine and submits it. */
+  readonly onSend: (text: string) => void
+}
+
+/** One of Rove's own panel views (Files, Diff, Browser, Context, Chat). */
+export interface SlotPanelView {
+  readonly kind: string
+  readonly title: string
+  readonly open: boolean
+}
+
+/**
+ * `panel.frame` owns the right column: a package draws its own tabs there. `defaultNode` is Rove's columns,
+ * for the tabs that show one of `views`.
+ */
+export interface PanelFrameSlotData {
+  readonly taskId: string
+  readonly title: string
+  readonly branch?: string
+  readonly repo?: string
+  /** The directory the session runs in, by its last segment. */
+  readonly worktree?: string
+  readonly engineId?: string
+  readonly engineName?: string
+  readonly engineColor?: string
+  /** The built-in engine it runs (`claude`, `codex`, ...): a preset engine has its own `engineId` but this family. */
+  readonly engineFamily?: string
+  readonly model?: string
+  readonly statusKind: string
+  readonly diffStats?: SlotDiffStats
+  readonly pr?: SlotPrInfo
+  readonly views: readonly SlotPanelView[]
+  /** The one of `views` on screen, when exactly one is. */
+  readonly activeView?: string
+  /** Shows that view alone in `defaultNode`. */
+  readonly onShowView: (kind: string) => void
 }
 
 export interface PanelTabsSlotData {
@@ -193,6 +265,9 @@ export interface PanelSectionSlotData {
   readonly engineId?: string
   readonly engineName?: string
   readonly engineColor?: string
+  /** The built-in engine it runs (`claude`, `codex`, ...): a preset engine has its own `engineId` but this family. */
+  readonly engineFamily?: string
+  readonly model?: string
   readonly statusKind: string
   readonly diffStats?: SlotDiffStats
   readonly todos?: { readonly done: number; readonly total: number }
@@ -218,11 +293,16 @@ export interface StatusBarSlotData {
 
 export interface SlotDataMap {
   readonly "shell.frame": ShellFrameSlotData
+  readonly "shell.topBar": ShellTopBarSlotData
   readonly "rail.frame": RailFrameSlotData
+  readonly "rail.header": RailHeaderSlotData
   readonly "rail.groupHeader": RailGroupHeaderSlotData
   readonly "rail.row": RailRowSlotData
   readonly "rail.footer": RailFooterSlotData
   readonly "session.header": SessionHeaderSlotData
+  readonly "session.body": SessionBodySlotData
+  readonly "session.footer": SessionBodySlotData
+  readonly "panel.frame": PanelFrameSlotData
   readonly "panel.tabs": PanelTabsSlotData
   readonly "panel.section": PanelSectionSlotData
   readonly "status.bar": StatusBarSlotData

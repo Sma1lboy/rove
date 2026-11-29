@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json",
-  "description": "A calm base style: no cards or fills, state by weight, hairlines and a breathing dot.",
+  "description": "Washi and sumi: a hairline top bar, sessions as single lines of type, a plain-type transcript and a dry garden of every session.",
   "author": "Rove",
   "defs": {
     "darkBg": "#0e0e0d",
@@ -8,11 +8,11 @@
     "darkBgInset": "#1b1b18",
     "darkBgMenu": "#22211e",
     "darkBorderSubtle": "#1f1e1b",
-    "darkBorder": "#383631",
+    "darkBorder": "#2e2d2a",
     "darkBorderActive": "#6c675e",
     "darkText": "#eae6dc",
     "darkTextMuted": "#a09a8f",
-    "darkTextSubtle": "#857f75",
+    "darkTextSubtle": "#6c675e",
     "darkPrimary": "#cc785c",
     "darkSecondary": "#cc785c",
     "darkAccent": "#cc785c",
@@ -29,18 +29,18 @@
     "lightBgInset": "#ebe7dd",
     "lightBgMenu": "#e4dfd3",
     "lightBorderSubtle": "#e6e1d6",
-    "lightBorder": "#cfc8b9",
+    "lightBorder": "#dcd8cf",
     "lightBorderActive": "#857f75",
     "lightText": "#161513",
     "lightTextMuted": "#524e47",
-    "lightTextSubtle": "#6c675e",
+    "lightTextSubtle": "#857f75",
     "lightPrimary": "#b5532f",
     "lightSecondary": "#b5532f",
     "lightAccent": "#b5532f",
     "lightAccentHover": "#b5532f",
     "lightRed": "#c7474c",
     "lightOrange": "#b5532f",
-    "lightYellow": "#8a6220",
+    "lightYellow": "#b17b1a",
     "lightGreen": "#427a4b",
     "lightBlue": "#1b6cc0",
     "lightViolet": "#7b5bb6",
@@ -283,17 +283,43 @@
     "radius": 2,
     "radiusSm": 2,
     "radiusXs": 0,
-    "railWidth": 320
+    "railWidth": 340,
+    "panelWidth": 420
   },
   "slots": {
+    "shell.topBar": {
+      "component": "components/TopBar.tsx",
+      "data": ["activity", "sessions"]
+    },
+    "rail.header": {
+      "component": "components/RailHeader.tsx"
+    },
     "rail.groupHeader": {
       "component": "components/GroupHeader.tsx"
     },
     "rail.row": {
-      "component": "components/Row.tsx"
+      "component": "components/Row.tsx",
+      "data": ["activity"]
     },
-    "panel.tabs": {
-      "component": "components/PanelTitle.tsx"
+    "rail.footer": {
+      "component": "components/RailFooter.tsx",
+      "data": ["sessions"]
+    },
+    "session.header": {
+      "component": "components/SessionHeader.tsx",
+      "data": ["sessions"]
+    },
+    "session.body": {
+      "component": "components/SessionBody.tsx",
+      "data": ["transcript", "decisions"]
+    },
+    "session.footer": {
+      "component": "components/SessionFooter.tsx",
+      "data": ["usage", "files"]
+    },
+    "panel.frame": {
+      "component": "components/Panel.tsx",
+      "data": ["sessions", "activity", "transcript", "context"]
     }
   }
 }

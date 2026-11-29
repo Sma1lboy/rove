@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react"
+import type { CSSProperties, ReactNode } from "react"
 import { useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { ArchivedPane } from "./archived-pane.tsx"
@@ -19,12 +19,13 @@ import { SidePanel } from "./side-panel.tsx"
 import { SplitPane } from "./split-view.tsx"
 import { StackStrip } from "./stack-strip.tsx"
 import { useStore } from "./store.ts"
-import { TabStrip } from "./tab-strip.tsx"
-import { useTaskColor } from "./task-colors.ts"
+import { TabStrip, sessionSlotData } from "./tab-strip.tsx"
+import { useMode, useTaskColor } from "./task-colors.ts"
 import { newChatHere, openTab } from "./task-dialogs.tsx"
 import { TermComposer } from "./term-composer.tsx"
 import { streamKey } from "./term-contract.ts"
 import { TermKeyRow } from "./term-key-row.tsx"
+import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { dialog, newSession, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -49,6 +50,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const working = task?.rowStatus?.kind === "running"
   const composing = useStore(newSession)
   const pack = useActiveThemePackage()
+  const mode = useMode()
   const paneCard = !narrow ? tpPaneCardClass(pack?.manifest.layout?.frame) : ""
   const view = useStore(narrowView)
   const panelOn = view !== "terminal" && narrow && !!task
@@ -69,7 +71,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   useEffect(() => trackNav(model), [model])
   if (pageOn === "worktrees") {
     return (
-      <main className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
+      <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <NarrowBackBar client={model.client} />}
         <WorktreesView model={model} />
       </main>
@@ -77,7 +79,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   }
   if (pageOn) {
     return (
-      <main className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
+      <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <NarrowBackBar client={model.client} />}
         <PagesHost model={model} page={pageOn} />
       </main>
@@ -85,7 +87,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   }
   if (composing) {
     return (
-      <main className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
+      <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <NarrowBackBar client={model.client} />}
         <div className={PANE}>
           {/* A different seed remounts the composer so its chips follow; the prompt draft survives. */}
@@ -97,7 +99,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   // Archiving stopped its sessions: no tab strip, terminal or composer that would attach or start one.
   if (task?.archived) {
     return (
-      <main className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
+      <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <NarrowBackBar client={model.client} title={task.title} />}
         <div className={PANE}>
           <ArchivedPane model={model} task={task} />
@@ -123,61 +125,76 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       </Button>
     </div>
   )
+  // What a package's `session.body` and `session.footer` read; the body's `defaultNode` is the pane below.
+  const session = task
+    ? {
+        ...sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, narrow),
+        onSend: (prompt: string) =>
+          void model.client
+            .request("tab.send", { ...model.engineTarget(task.id), prompt })
+            .catch((e) => toast(String(e), "error")),
+      }
+    : null
+  const withBody = (pane: ReactNode) =>
+    session ? <ThemeSlot slot="session.body" data={session} fallback={pane} /> : pane
   return (
-    <main className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard}`}>
+    <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard}`}>
       {narrow && <NarrowBackBar client={model.client} taskId={task?.id} tabId={selection.tabId} title={task?.title} />}
       {task && <TabStrip model={model} task={task} tabs={tabs} narrow={narrow} />}
       {task && !task.groupId && <StackStrip model={model} taskId={task.id} />}
       {task?.groupId && <AttemptsStrip model={model} taskId={task.id} groupId={task.groupId} />}
-      <div
-        className={`${PANE} ${working ? PANE_WORKING : ""}`}
-        style={taskInk ? ({ "--task-ink": taskInk } as CSSProperties) : undefined}
-      >
-        {!narrow && !task && !remoteTask && payload && payload.tasks.length + remote.length === 0 && (
-          <WelcomePane model={model} />
-        )}
-        {!task && !remoteTask && payload && payload.tasks.length + remote.length > 0 && (
-          <p className={PLACEHOLDER}>{t("workspace.pickTask")}</p>
-        )}
-        {remoteTask?.machine && (
-          <div className={PLACEHOLDER_BOX}>
-            <RemoteNotice host={remoteTask.machine.label} onMachines={() => openMachines(model)} />
-          </div>
-        )}
-        {task && tabsKnown && tabs.length === 0 && !panelOn && task.connector !== "inbox" && noTabs(task)}
-        {task && tabsKnown && tabs.length === 0 && !panelOn && task.connector === "inbox" && (
-          <ExternalMessage model={model} taskId={task.id} fallback={noTabs(task)} />
-        )}
-        {task && panelOn && (
-          <div className="flex min-w-0 flex-1 flex-col">
-            <SidePanel model={model} task={task} narrow />
-            {/* Chat reads the engine's conversation; the composer and the key row come along so the phone can still answer and interrupt it. */}
-            {view === "chat" && selectedTab?.kind === "engine" && (
-              <>
-                <TermComposer model={model} taskId={task.id} tabId={selectedTab.id} />
-                <TermKeyRow
-                  to={(data) =>
-                    void model.client
-                      .request("term.input", { stream: streamKey(task.id, selectedTab.id), data })
-                      .catch((e) => toast(String(e), "error"))
-                  }
-                  atMenu={task.tabStatus?.[selectedTab.id]?.kind === "needs-input"}
-                />
-              </>
-            )}
-          </div>
-        )}
-        {task && selection.tabId && tabs.some((tab) => tab.id === selection.tabId) && (
-          <div className={`min-w-0 flex-1 ${panelOn ? "hidden" : "flex"}`}>
-            <SplitPane
-              key={`${task.id}::${selection.tabId}`}
-              model={model}
-              taskId={task.id}
-              tab={tabs.find((tab) => tab.id === selection.tabId) ?? tabs[0]}
-            />
-          </div>
-        )}
-      </div>
+      {withBody(
+        <div
+          className={`${PANE} ${working ? PANE_WORKING : ""}`}
+          style={taskInk ? ({ "--task-ink": taskInk } as CSSProperties) : undefined}
+        >
+          {!narrow && !task && !remoteTask && payload && payload.tasks.length + remote.length === 0 && (
+            <WelcomePane model={model} />
+          )}
+          {!task && !remoteTask && payload && payload.tasks.length + remote.length > 0 && (
+            <p className={PLACEHOLDER}>{t("workspace.pickTask")}</p>
+          )}
+          {remoteTask?.machine && (
+            <div className={PLACEHOLDER_BOX}>
+              <RemoteNotice host={remoteTask.machine.label} onMachines={() => openMachines(model)} />
+            </div>
+          )}
+          {task && tabsKnown && tabs.length === 0 && !panelOn && task.connector !== "inbox" && noTabs(task)}
+          {task && tabsKnown && tabs.length === 0 && !panelOn && task.connector === "inbox" && (
+            <ExternalMessage model={model} taskId={task.id} fallback={noTabs(task)} />
+          )}
+          {task && panelOn && (
+            <div className="flex min-w-0 flex-1 flex-col">
+              <SidePanel model={model} task={task} narrow />
+              {/* Chat reads the engine's conversation; the composer and the key row come along so the phone can still answer and interrupt it. */}
+              {view === "chat" && selectedTab?.kind === "engine" && (
+                <>
+                  <TermComposer model={model} taskId={task.id} tabId={selectedTab.id} />
+                  <TermKeyRow
+                    to={(data) =>
+                      void model.client
+                        .request("term.input", { stream: streamKey(task.id, selectedTab.id), data })
+                        .catch((e) => toast(String(e), "error"))
+                    }
+                    atMenu={task.tabStatus?.[selectedTab.id]?.kind === "needs-input"}
+                  />
+                </>
+              )}
+            </div>
+          )}
+          {task && selection.tabId && tabs.some((tab) => tab.id === selection.tabId) && (
+            <div className={`min-w-0 flex-1 ${panelOn ? "hidden" : "flex"}`}>
+              <SplitPane
+                key={`${task.id}::${selection.tabId}`}
+                model={model}
+                taskId={task.id}
+                tab={tabs.find((tab) => tab.id === selection.tabId) ?? tabs[0]}
+              />
+            </div>
+          )}
+        </div>,
+      )}
+      {session && <ThemeSlot slot="session.footer" data={session} fallback={null} />}
     </main>
   )
 }

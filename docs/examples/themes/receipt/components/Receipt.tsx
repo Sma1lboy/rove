@@ -1,109 +1,197 @@
-import type React from "react"
-import { useState } from "react"
-import { Css, STATUS } from "./paper.tsx"
+import React, { useState } from "react"
+import { type Decision, DecisionSlip } from "./Decision.tsx"
+import type { Entry, Tool } from "./Transcript.tsx"
+import { Barcode, clock, pad2, receiptLine, status } from "./paper.tsx"
+import { words } from "./words.ts"
 
-interface ReceiptProps {
-  readonly data: {
-    readonly taskId: string
-    readonly index: number
-    readonly title: string
-    readonly branch?: string
-    readonly repo?: string
-    readonly engineName?: string
-    readonly engineColor?: string
-    readonly statusKind: string
-    readonly diffStats?: { readonly added: number; readonly removed: number }
-    readonly todos?: { readonly done: number; readonly total: number }
-    readonly pr?: { readonly number: number; readonly state: string }
-    readonly commits?: readonly { readonly sha: string; readonly subject: string }[]
-  }
-  readonly defaultNode: React.ReactNode
-  readonly mode: "dark" | "light"
+export interface ReceiptData {
+  readonly taskId: string
+  readonly title: string
+  readonly branch?: string
+  readonly repo?: string
+  readonly worktree?: string
+  readonly engineName?: string
+  readonly engineColor?: string
+  readonly model?: string
+  readonly statusKind: string
+  readonly diffStats?: { readonly added: number; readonly removed: number }
+  readonly pr?: { readonly number: number; readonly state: string }
+  readonly transcript?: readonly Entry[]
+  readonly context?: { readonly used: number; readonly window: number | null } | null
+  readonly files?: readonly { readonly added: number; readonly removed: number }[]
+  readonly sessions?: readonly { readonly id: string; readonly createdAt?: number }[]
+  readonly decisions?: readonly Decision[]
 }
 
-function Line({ k, v, color }: { k: string; v: React.ReactNode; color?: string }) {
-  return (
-    <div className="rc-line">
-      <span className="rc-k">{k}</span>
-      <span className="rc-lead" />
-      <span className="rc-v" style={{ color }}>
-        {v}
-      </span>
-    </div>
-  )
-}
+const TAIL = 7
 
-/** The session id as bars: each character sets one bar's width, so every session prints its own code. */
-function Barcode({ id }: { id: string }) {
+/** The selected session printed as a till receipt: one line per tool call, the totals, a stamp, a barcode, a stub. */
+export function ReceiptSheet({
+  data,
+  tools,
+  fresh,
+  locale,
+}: {
+  data: ReceiptData
+  tools: readonly (Tool & { at: number })[]
+  fresh: number
+  locale: string
+}) {
+  const w = words(locale)
+  const [all, setAll] = useState(false)
+  const [open, setOpen] = useState<string | null>(null)
+  const st =
+    data.pr?.state === "merged" ? { ...status("unseen", locale), stamp: "✓ MERGED" } : status(data.statusKind, locale)
+  // The ticket number is the session's place in the order the sessions were opened.
+  const opened = [...(data.sessions ?? [])].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0))
+  const index = opened.findIndex((s) => s.id === data.taskId)
+  const ticket = index >= 0 ? pad2(index + 1) : data.taskId.slice(-4)
+  const created = opened[index]?.createdAt
+  const date = created ? new Date(created).toISOString().slice(0, 10) : ""
+  const start = all ? 0 : Math.max(0, tools.length - TAIL)
+  const files = data.files ?? []
+  const net = files.length
+    ? files.reduce((a, f) => ({ added: a.added + f.added, removed: a.removed + f.removed }), { added: 0, removed: 0 })
+    : data.diffStats
   return (
-    <div>
-      <div className="rc-bars" aria-hidden="true">
-        {[...id].map((ch, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: a bar's place is its identity
-          <i key={i} style={{ width: 1 + (ch.charCodeAt(0) % 3), marginRight: ch.charCodeAt(0) % 2 }} />
-        ))}
+    <article className="rc-sheet rc-tnum" key={data.taskId}>
+      <div className="rc-rcpt-brand">
+        <h2>{w("receiptTitle")}</h2>
+        <p>{[`TICKET #${ticket}`, date, data.engineName?.toUpperCase()].filter(Boolean).join(" · ")}</p>
       </div>
-      <div className="rc-id">{id.slice(-10)}</div>
-    </div>
-  )
-}
-
-/** The selected session printed as a receipt above the panel: one line per commit, then the totals and a stamp. */
-export default function Receipt({ data, defaultNode, mode }: ReceiptProps) {
-  const [open, setOpen] = useState(true)
-  const status = STATUS[data.statusKind] ?? STATUS.idle
-  const commits = [...(data.commits ?? [])].reverse()
-  // Till paper: near white by day, a shade up from the pane by night.
-  const paper = mode === "light" ? "#fffdf8" : "color-mix(in srgb, var(--ink) 8%, var(--surface))"
-  // The panel can show several columns; one receipt is enough.
-  if (data.index > 0) return defaultNode
-  return (
-    <div className="rc-panel">
-      <Css />
-      <div className="rc-well">
-        <button type="button" className="rc-fold" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span>Session receipt</span>
-          <span>{open ? "fold ▴" : "print ▾"}</span>
-        </button>
-        {open && (
-          <div className="rc-sheet" key={data.taskId}>
-            <div className="rc-paper" style={{ "--rc-paper": paper } as React.CSSProperties}>
-              <div className="rc-brand">ROVE</div>
-              <div className="rc-sub">session receipt{data.repo ? ` · ${data.repo}` : ""}</div>
-              <div className="rc-rule" />
-              <Line k="session" v={data.title} />
-              {data.branch && <Line k="branch" v={data.branch} />}
-              {data.engineName && <Line k="engine" v={data.engineName} color={data.engineColor} />}
-              <div className="rc-rule" />
-              {commits.length === 0 && <div className="rc-sub">no commits yet</div>}
-              {commits.map((commit, i) => (
-                <div className="rc-line" key={commit.sha}>
-                  <span className="rc-sha">{String(i + 1).padStart(2, "0")}</span>
-                  <span className="rc-subject">{commit.subject}</span>
-                  <span className="rc-lead" />
-                  <span className="rc-sha">{commit.sha}</span>
-                </div>
-              ))}
-              {data.diffStats && <Line k="not committed" v={`+${data.diffStats.added} / −${data.diffStats.removed}`} />}
-              <div className="rc-rule is-solid" />
-              {data.todos && <Line k="todos" v={`${data.todos.done} / ${data.todos.total}`} />}
-              {data.pr && <Line k="pull request" v={`#${data.pr.number} ${data.pr.state}`} />}
-              <div className="rc-line rc-total">
-                <span>COMMITS</span>
-                <span className="rc-lead" />
-                <span>{commits.length}</span>
-              </div>
-              <div className="rc-foot">
-                <span className="rc-stamp" style={{ color: status.color }}>
-                  {status.label}
+      <hr className="rc-hr" />
+      <dl className="rc-kv">
+        <dt>{w("session")}</dt>
+        <dd title={data.title}>{data.title}</dd>
+        {data.branch && (
+          <>
+            <dt>{w("branchK")}</dt>
+            <dd title={data.branch}>{data.branch}</dd>
+          </>
+        )}
+        {data.engineName && (
+          <>
+            <dt>{w("engine")}</dt>
+            <dd style={{ color: data.engineColor ?? "var(--accent)", fontWeight: 700 }}>
+              {[data.engineName, data.model].filter(Boolean).join(" · ")}
+            </dd>
+          </>
+        )}
+        {(data.worktree || data.repo) && (
+          <>
+            <dt>{data.worktree ? w("worktree") : w("repo")}</dt>
+            <dd>{data.worktree ?? data.repo}</dd>
+          </>
+        )}
+        {data.pr && (
+          <>
+            <dt>{w("pr")}</dt>
+            <dd>
+              #{data.pr.number} {data.pr.state}
+            </dd>
+          </>
+        )}
+      </dl>
+      <hr className="rc-hr" />
+      <div className="rc-items">
+        {tools.length === 0 && <div className="rc-more">{w("noTools")}</div>}
+        {start > 0 && (
+          <button type="button" className="rc-more" onClick={() => setAll(true)}>
+            {w("more", { n: start })}
+          </button>
+        )}
+        {tools.slice(start).map((tool, i) => {
+          const line = receiptLine(tool)
+          const isOpen = open === tool.id
+          return (
+            <button
+              type="button"
+              key={tool.id}
+              className={`rc-item ${start + i === fresh ? "fresh" : ""}`}
+              aria-expanded={isOpen}
+              onClick={() => setOpen(isOpen ? null : tool.id)}
+            >
+              <span className="rc-line">
+                <span className="rc-time">{clock(tool.at)}</span>
+                <span className={`rc-verb ${line.cls}`}>{line.verb}</span>
+                <span className="rc-desc">{line.desc}</span>
+                <span className="rc-leader" />
+                <span className={`rc-val ${line.tone}`}>{line.val}</span>
+              </span>
+              {isOpen && (
+                <span className="rc-detail">
+                  {tool.name}
+                  {tool.summary ? `\n${tool.summary}` : ""}
                 </span>
-                <Barcode id={data.taskId} />
-              </div>
-            </div>
+              )}
+            </button>
+          )
+        })}
+      </div>
+      <hr className="rc-hr" />
+      <div className="rc-totals">
+        <div className="rc-tot">
+          <span>{w("toolEvents")}</span>
+          <span className="rc-leader" />
+          <span>
+            {tools.length} {w("times")}
+          </span>
+        </div>
+        {files.length > 0 && (
+          <div className="rc-tot">
+            <span>{w("files")}</span>
+            <span className="rc-leader" />
+            <span>{files.length}</span>
           </div>
         )}
+        {data.context && (
+          <div className="rc-tot">
+            <span>{w("ctxTokens")}</span>
+            <span className="rc-leader" />
+            <span>{data.context.used.toLocaleString("en-US")}</span>
+          </div>
+        )}
+        <div className="rc-tot grand">
+          <span>{w("netDiff")}</span>
+          <span className="rc-leader" />
+          <span>{net ? `+${net.added} / -${net.removed}` : "—"}</span>
+        </div>
       </div>
-      <div style={{ display: "flex", flex: 1, minHeight: 0 }}>{defaultNode}</div>
-    </div>
+      {(data.decisions ?? [])
+        .filter((d) => d.sessionId === data.taskId)
+        .map((d) => (
+          <DecisionSlip key={d.id} decision={d} locale={locale} />
+        ))}
+      <div className="rc-stamp-row">
+        <div className={`rc-seal ${st.cls}`} key={data.statusKind}>
+          {st.stamp}
+        </div>
+        <span className="rc-stamp-note">
+          NO.{ticket}
+          {data.repo ? ` · ${data.repo}` : ""}
+        </span>
+      </div>
+      <div className="rc-barwrap">
+        <Barcode seed={data.taskId} />
+        <div className="rc-code">{data.taskId.slice(0, 16)}</div>
+      </div>
+      <div className="rc-claim">
+        <div className="rc-claim-row">
+          <span>
+            {w("stub")} <b>#{ticket}</b>
+          </span>
+          {(data.worktree || data.branch) && (
+            <span>
+              {data.worktree ? "wt" : w("branch")}: <b>{data.worktree ?? data.branch}</b>
+            </span>
+          )}
+        </div>
+        <div className="rc-tear" aria-hidden="true">
+          <span>✂</span>
+          <span>{w("tear")}</span>
+          <span>✂</span>
+        </div>
+      </div>
+    </article>
   )
 }

@@ -1,27 +1,39 @@
 import React from "react"
-import { Css } from "./zen.tsx"
+import { Css, words } from "./shared.tsx"
 
-interface GroupHeaderProps {
+interface Props {
+  readonly locale?: string
   readonly data: {
     readonly label: string
+    readonly count: number
     readonly collapsed: boolean
     readonly onToggle: () => void
     readonly onNewTask?: () => void
   }
 }
 
-/** A group is a spaced-out word and a hairline; the line stops short when the group is folded. */
-export default function GroupHeader({ data }: GroupHeaderProps) {
+/** A group is a tracked small-caps name, a hairline running to its count, and a "+" on hover. */
+export default function GroupHeader({ data, locale }: Props) {
+  const w = words(locale)
   return (
-    <div className="zen-head">
+    <div className="zen-root zen-ws">
       <Css />
-      <button type="button" aria-expanded={!data.collapsed} onClick={data.onToggle}>
+      <button type="button" className="zen-ws-name" aria-expanded={!data.collapsed} onClick={data.onToggle}>
         {data.label}
       </button>
-      <span className="zen-rule" style={{ opacity: data.collapsed ? 0.4 : 1 }} />
-      {data.collapsed && <span>···</span>}
+      <span className="zen-ws-line" style={{ opacity: data.collapsed ? 0.45 : 1 }} />
+      <span className="zen-ws-count">
+        {data.count}
+        {data.collapsed ? " ···" : ""}
+      </span>
       {data.onNewTask && (
-        <button type="button" className="zen-new" aria-label={`New session in ${data.label}`} onClick={data.onNewTask}>
+        <button
+          type="button"
+          className="zen-ws-new"
+          aria-label={`${w.newIn} ${data.label}`}
+          title={`${w.newIn} ${data.label}`}
+          onClick={data.onNewTask}
+        >
           +
         </button>
       )}

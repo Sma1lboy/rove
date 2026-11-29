@@ -73,7 +73,7 @@ export interface DiffRefs {
   readonly remotes: readonly string[]
   readonly tags: readonly string[]
   /** Recent commits of the worktree's own branch, newest first. */
-  readonly commits: readonly { readonly sha: string; readonly subject: string }[]
+  readonly commits: readonly { readonly sha: string; readonly subject: string; readonly at?: number }[]
 }
 
 const REF_LIST_LIMIT = 200
@@ -95,14 +95,17 @@ export async function worktreeRefs(worktreePath: string): Promise<DiffRefs> {
     listRefs(worktreePath, "refs/heads"),
     listRefs(worktreePath, "refs/remotes"),
     listRefs(worktreePath, "refs/tags"),
-    runWorktreeGit(worktreePath, ["log", `--max-count=${COMMIT_LIST_LIMIT}`, "--format=%h%x09%s"]),
+    runWorktreeGit(worktreePath, ["log", `--max-count=${COMMIT_LIST_LIMIT}`, "--format=%h%x09%ct%x09%s"]),
   ])
   const commits =
     log.status === 0
       ? log.stdout
           .split("\n")
           .filter((l) => l.includes("\t"))
-          .map((l) => ({ sha: l.slice(0, l.indexOf("\t")), subject: l.slice(l.indexOf("\t") + 1) }))
+          .map((l) => {
+            const [sha = "", time = "", ...subject] = l.split("\t")
+            return { sha, subject: subject.join("\t"), at: Number(time) * 1000 }
+          })
       : []
   return { branches, remotes, tags, commits }
 }

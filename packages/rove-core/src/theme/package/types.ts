@@ -5,6 +5,7 @@
 
 import type { ModNode } from "@sma1lboy/rove-daemon/plugins/mod-tree"
 import type { ColorValue, ThemeJson } from "../theme-data.ts"
+import type { SlotDataKind } from "./slot-data.ts"
 import type { ThemeSlotId } from "./slots.ts"
 
 /** The manifest file inside `~/.rove/themes/<name>/`. */
@@ -37,6 +38,8 @@ export interface ThemeLayout {
   readonly radiusXs?: number
   readonly density?: ThemeDensity
   readonly railWidth?: number
+  /** The right column's width while the package fills `panel.frame`. */
+  readonly panelWidth?: number
   readonly borderStyle?: ThemeBorderStyle
   readonly statusBar?: ThemeStatusBarMode
 }
@@ -50,6 +53,8 @@ export interface ThemeSlotSpec {
   readonly hidden?: boolean
   readonly surface?: ThemeSlotSurface
   readonly variant?: ThemeSlotVariant
+  /** Extra data the slot's component reads (`slot-data.ts`); each kind is fetched only while a slot names it. */
+  readonly data?: readonly SlotDataKind[]
 }
 
 /** A theme JSON that also carries layout, slot layouts and components. `theme` is always the resolved palette. */

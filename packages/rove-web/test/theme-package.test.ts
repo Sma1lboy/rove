@@ -80,6 +80,8 @@ describe("theme package layout & runtime", () => {
     expect(dataset).toEqual({ tpFrame: "cards", tpDensity: "spacious", tpPack: "card-pack" })
     expect(engineColorForPack(manifest, "claude", "dark")).toBe("#cc785c")
     expect(engineColorForPack(manifest, "other", "dark")).toBe("#778899")
+    // A preset of a built-in engine takes that engine's tint.
+    expect(engineColorForPack(manifest, { id: "claude-work", protocol: "claude" }, "dark")).toBe("#cc785c")
 
     applyThemePackage(el, null, vars)
     expect(styleMap.size).toBe(0)

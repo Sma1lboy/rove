@@ -35,6 +35,8 @@ describe("worktree refs", () => {
     expect(refs.branches).toEqual(expect.arrayContaining(["main", "feature", "other"]))
     expect(refs.tags).toEqual(["v1"])
     expect(refs.commits.map((c) => c.subject)).toEqual(["two", "one"])
+    // Each commit carries its time, for a client that draws them on a timeline.
+    expect(refs.commits.every((c) => Math.abs((c.at ?? 0) - Date.now()) < 3_600_000)).toBe(true)
   })
 
   test("a ref must be a commit in the repository and never an option", async () => {

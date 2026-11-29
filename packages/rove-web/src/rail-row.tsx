@@ -18,6 +18,7 @@ import { todoCount } from "./task-todos.ts"
 import { engineColorForPack } from "./theme-package/apply.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
+import { ownWorktree } from "./theme-package/slot-extras.ts"
 import { tc } from "./tui-copy.ts"
 import { Chevron } from "./ui/chevron.tsx"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
@@ -39,6 +40,8 @@ export function RailRow(props: {
   tabs?: readonly TabRow[]
   /** The task's engine's brand mark; absent = a neutral ring. */
   engineIcon?: EngineIconData | undefined
+  /** A group header's sessions, folded ones included. */
+  count?: number
   selected: boolean
   cursor: boolean
   moving: boolean
@@ -98,7 +101,7 @@ export function RailRow(props: {
           kind: row.kind,
           label: row.label,
           repo: row.kind === "project" && !row.noProject ? row.repo : undefined,
-          count: 0,
+          count: props.count ?? 0,
           collapsed: !!props.collapsed,
           onToggle: () => props.onClick(),
           onNewTask: props.onNewTask,
@@ -212,9 +215,12 @@ export function RailRow(props: {
         title: row.attempt ?? task.label,
         branch: task.branch || undefined,
         repo: props.repo ?? (task.repo ? task.repo.split("/").pop() : undefined),
+        worktree: ownWorktree(task),
         engineId: task.engine?.id ?? undefined,
         engineName: task.engine?.name,
-        engineColor: engineColorForPack(pack?.manifest, task.engine?.id ?? undefined, mode),
+        model: task.model,
+        engineFamily: task.engine?.protocol,
+        engineColor: engineColorForPack(pack?.manifest, task.engine, mode),
         statusKind: status?.kind ?? "idle",
         statusLabel: status?.kind ?? "idle",
         selected: props.selected,

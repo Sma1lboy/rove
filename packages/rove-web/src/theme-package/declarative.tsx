@@ -9,13 +9,17 @@
 
 import type { ModNode } from "@sma1lboy/rove-core/lib/mods-core.ts"
 import {
+  type SlotDataKind,
   type SlotDataMap,
+  type SlotExtras,
   type ThemeSlotId,
   type ThemeSlotSpec,
   interpolateSlotTemplate,
 } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { THEME_PACKAGE_FILE } from "@sma1lboy/rove-core/theme/package/index.ts"
-import type { CSSProperties, ReactNode } from "react"
+import { type CSSProperties, type ReactNode, createContext, useContext } from "react"
+import { useLocale } from "../i18n/index.ts"
+import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { useMode } from "../task-colors.ts"
 import { Button } from "../ui/button.tsx"
@@ -34,8 +38,12 @@ import {
 } from "../ui/theme-package.ts"
 import { SlotErrorBoundary } from "./boundaries.tsx"
 import { type ThemeSlotComponentProps, themeTokensStore, useActiveThemePackage, useThemePackages } from "./runtime.ts"
+import { slotDataKinds, useSlotExtras } from "./slot-extras.ts"
 
 const SPACE_PX = [0, 4, 8, 14] as const
+
+/** What `SlotExtrasProvider` read for the active package's slots. */
+export const SlotExtrasContext = createContext<SlotExtras>({})
 
 function flattenFields<K extends ThemeSlotId>(
   slot: K,
@@ -292,6 +300,7 @@ export function ThemeSlot<K extends ThemeSlotId>({
   const state = useThemePackages()
   const pack = useActiveThemePackage()
   const mode = useMode()
+  const locale = useLocale()
   const tokens = useStore(themeTokensStore)
 
   if (!pack) return fallback
@@ -303,11 +312,15 @@ export function ThemeSlot<K extends ThemeSlotId>({
   const boundaryKey = `${pack.id}:${pack.fingerprint}:${slot}`
 
   if (CustomComp) {
+    const props = { slot, data, defaultNode: fallback, spec, tokens, mode, locale }
+    const kinds = slotDataKinds(pack.manifest, slot)
     return (
       <SlotErrorBoundary key={boundaryKey} packId={pack.id} slot={slot} file={spec.component} fallback={fallback}>
-        <CustomComp slot={slot} data={data} defaultNode={fallback} spec={spec} tokens={tokens} mode={mode}>
-          {fallback}
-        </CustomComp>
+        {kinds.length > 0 ? (
+          <WithExtras Comp={CustomComp} props={props} kinds={kinds} />
+        ) : (
+          <CustomComp {...props}>{fallback}</CustomComp>
+        )}
       </SlotErrorBoundary>
     )
   }
@@ -321,4 +334,36 @@ export function ThemeSlot<K extends ThemeSlotId>({
   }
 
   return fallback
+}
+
+/** The component with its spec's `data` kinds picked out of what the provider read. Mounted only for a slot that lists some. */
+function WithExtras<K extends ThemeSlotId>({
+  Comp,
+  props,
+  kinds,
+}: {
+  readonly Comp: React.ComponentType<ThemeSlotComponentProps<K>>
+  readonly props: ThemeSlotComponentProps<K>
+  readonly kinds: readonly SlotDataKind[]
+}): ReactNode {
+  const all = useContext(SlotExtrasContext)
+  const extras = Object.fromEntries(kinds.flatMap((kind) => (kind in all ? [[kind, all[kind]]] : [])))
+  return (
+    <Comp {...props} data={{ ...props.data, ...extras }}>
+      {props.defaultNode}
+    </Comp>
+  )
+}
+
+/**
+ * Reads, once for the page, every data kind the active package's slots list, and hands it to those slots.
+ * With no package, or one that lists none, it reads nothing.
+ */
+export function SlotExtrasProvider({ model, children }: { readonly model: AppModel; readonly children: ReactNode }) {
+  const pack = useActiveThemePackage()
+  const mode = useMode()
+  const slots = Object.keys(pack?.manifest.slots ?? {})
+  const kinds = [...new Set(slots.flatMap((slot) => slotDataKinds(pack?.manifest, slot)))]
+  const extras = useSlotExtras(model, kinds, pack?.manifest, mode)
+  return <SlotExtrasContext value={extras}>{children}</SlotExtrasContext>
 }

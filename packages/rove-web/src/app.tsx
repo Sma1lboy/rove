@@ -1,5 +1,6 @@
 /** Layout: Tasks rail | workspace (tab strip + terminal) | Files, over a one-line status footer, like the TUI. */
 
+import type { SlotShellData } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type CSSProperties, useEffect, useState } from "react"
 import { backSwiping } from "./back-swipe.ts"
 import { ConnectScreen } from "./connect-view.tsx"
@@ -7,20 +8,26 @@ import { useDaemonHealth } from "./daemon-health.tsx"
 import { DocumentTitle } from "./document-title.tsx"
 import { useEscapeInterrupt } from "./esc-interrupt.ts"
 import { t, useLocale } from "./i18n/index.ts"
+import { InboxDialog } from "./inbox-view.tsx"
 import { CELL_PX, MIN_WORKSPACE_WIDTH, enterWorkspace, narrowPane, surfaceFor, useNarrow } from "./layout.ts"
 import { maybeAskLegacyAdopt } from "./legacy-adopt-prompt.tsx"
 import { LoginScreen } from "./login-view.tsx"
 import { passwordLoginOn } from "./login.ts"
 import { type AppModel, selectedRow } from "./model.ts"
+import { startNewUngrouped } from "./new-session-view.tsx"
 import { Overlays } from "./overlays.tsx"
+import { usePageNav } from "./pages-host.tsx"
 import { PANEL_MIN_PX, clampPanelWidth, panelExpanded, panelWidth } from "./panel-layout.ts"
 import { usePanelShown, useTaskPanel } from "./panel-state.ts"
 import { usePluginChords } from "./plugin-keys.ts"
 import { PrefixHud } from "./prefix-guide.tsx"
 import { usePrefixLayer } from "./prefix.tsx"
 import { usePrefsApply } from "./prefs-apply.ts"
+import { resolveMode } from "./prefs-theme.ts"
+import { setPref, usePrefs } from "./prefs.ts"
 import { RailBar } from "./rail-chrome.tsx"
 import { RAIL_DEFAULT_PX, clampRailWidth, peekRail, railFolded, railPeek, railWidth } from "./rail-layout.ts"
+import { useStatusFilter } from "./rail-status-filter.ts"
 import { RailView } from "./rail-view.tsx"
 import { SettingsDialog } from "./settings-view.tsx"
 import { SidePanel } from "./side-panel.tsx"
@@ -28,7 +35,7 @@ import { useSkillStatus } from "./skill-status.ts"
 import { StatusBar } from "./status-bar.tsx"
 import { useStore } from "./store.ts"
 import { ThemePackageBoundary, ThemePackageErrorBanner } from "./theme-package/boundaries.tsx"
-import { ThemeSlot } from "./theme-package/declarative.tsx"
+import { SlotExtrasProvider, ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { dialog, layoutMoving, newSession, openNewSessionFromLink, page } from "./ui.ts"
 import { PhoneBarHost } from "./ui/phone.tsx"
@@ -129,8 +136,15 @@ function Shell({ model }: { model: AppModel }) {
   const pack = useActiveThemePackage()
   const packFrame = pack?.manifest.layout?.frame
   const packRailWidth = pack?.manifest.layout?.railWidth
+  // A package that draws the panel's frame keeps the column up for a local session, at its own width.
+  const framed = pack?.manifest.slots?.["panel.frame"]?.component !== undefined && !!task
+  const packPanelWidth = framed ? pack?.manifest.layout?.panelWidth : undefined
+  const { prefs } = usePrefs()
+  const statusFilter = useStatusFilter(payload?.tasks ?? [])
+  const pages = usePageNav(model)
   const openPx = clampRailWidth(pinned ?? packRailWidth ?? RAIL_DEFAULT_PX)
-  const panelPx = panelPinned === null ? null : clampPanelWidth(panelPinned, folded ? 0 : openPx)
+  const panelWant = panelPinned ?? packPanelWidth ?? null
+  const panelPx = panelWant === null ? null : clampPanelWidth(panelWant, folded ? 0 : openPx)
   // Unpinned, the panel is a share of what the rail leaves rather than a size of its own, so opening the rail
   // narrows the browser and the terminal together instead of crushing the terminal. The terminal keeps
   // `MIN_WORKSPACE_WIDTH` of that row.
@@ -148,8 +162,8 @@ function Shell({ model }: { model: AppModel }) {
   const grid = (
     <div
       className={`${appClass({
-        panel: panelShown && (!!task || !!remoteTask) && !narrow,
-        expanded: panelWide && panelShown && !narrow,
+        panel: (panelShown || framed) && (!!task || !!remoteTask) && !narrow,
+        expanded: panelWide && (panelShown || framed) && !narrow,
         surface: surface && backing ? "back" : surface,
         folded: folded && !narrow,
         peek: folded && peek && !narrow,
@@ -157,7 +171,8 @@ function Shell({ model }: { model: AppModel }) {
       })} ${!narrow ? tpShellClass(packFrame) : ""}`}
       style={narrow ? undefined : railVars}
     >
-      {!narrow && <RailBar model={model} />}
+      {/* A package's top bar carries the fold itself. */}
+      {!narrow && <RailBar model={model} hidden={!!pack?.manifest.slots?.["shell.topBar"]?.component} />}
       {/* Folded, the page's left edge brings the rail back as a floating panel, and a click on it unfolds;
           leaving the edge without reaching the rail (out of the window, a quick flick) closes it again. */}
       {folded && !narrow && (
@@ -181,23 +196,36 @@ function Shell({ model }: { model: AppModel }) {
       <DocumentTitle model={model} />
     </div>
   )
+  const mode = resolveMode(prefs.themeMode, matchMedia("(prefers-color-scheme: dark)").matches)
+  const shell: SlotShellData = {
+    ...statusFilter,
+    taskCount: (payload?.tasks.length ?? 0) + remote.length,
+    selectedId: task?.id,
+    selectedTitle: task?.label ?? "",
+    railFolded: folded && !narrow,
+    onToggleRail: () => railFolded.set(!folded),
+    mode,
+    onSetMode: (next) => void setPref(model.client, "themeMode", next),
+    unreadCount: payload?.attention.filter((row) => row.unread).length ?? 0,
+    pages,
+    onNewSession: () => startNewUngrouped(),
+    onOpenSettings: () => dialog.set(<SettingsDialog model={model} />),
+    onOpenInbox: () => dialog.set(<InboxDialog model={model} />),
+  }
   return (
-    <div className={APP_SHELL}>
-      <ThemePackageErrorBanner
-        client={model.client}
-        onOpenSettings={() => dialog.set(<SettingsDialog model={model} section="appearance" />)}
-      />
-      <ThemeSlot
-        slot="shell.frame"
-        data={{
-          taskCount: (payload?.tasks.length ?? 0) + remote.length,
-          selectedTitle: task?.label ?? "",
-          panelOpen: panelShown && !narrow,
-          railFolded: folded && !narrow,
-          narrow,
-        }}
-        fallback={grid}
-      />
-    </div>
+    <SlotExtrasProvider model={model}>
+      <div className={APP_SHELL}>
+        <ThemePackageErrorBanner
+          client={model.client}
+          onOpenSettings={() => dialog.set(<SettingsDialog model={model} section="appearance" />)}
+        />
+        {!narrow && <ThemeSlot slot="shell.topBar" data={shell} fallback={null} />}
+        <ThemeSlot
+          slot="shell.frame"
+          data={{ ...shell, panelOpen: (panelShown || framed) && !narrow, narrow }}
+          fallback={grid}
+        />
+      </div>
+    </SlotExtrasProvider>
   )
 }

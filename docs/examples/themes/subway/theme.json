@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json",
-  "description": "The right panel draws the branch as a subway map: commits are stations, the PR is an interchange, other sessions in the repo run alongside.",
+  "description": "A transit control room: sessions are line tickets, the branch is a subway line with a station per commit and the PR as the interchange, the conversation reads as a dispatch log.",
   "author": "Rove",
   "defs": {
     "darkBg": "#0e0d0c",
@@ -26,13 +26,13 @@
     "darkTerracotta": "#ec6f74",
     "lightBg": "#e9e2d2",
     "lightBgRaised": "#f5efe2",
-    "lightBgInset": "#e8e0cf",
-    "lightBgMenu": "#ddd4c0",
-    "lightBorderSubtle": "#e0d7c4",
+    "lightBgInset": "#ece4d3",
+    "lightBgMenu": "#e2d8c4",
+    "lightBorderSubtle": "#e3dac8",
     "lightBorder": "#d3c9b4",
     "lightBorderActive": "#8b8170",
     "lightText": "#1c1916",
-    "lightTextMuted": "#5a5348",
+    "lightTextMuted": "#4f483e",
     "lightTextSubtle": "#7a7163",
     "lightPrimary": "#b5532f",
     "lightSecondary": "#b5532f",
@@ -278,16 +278,50 @@
   },
   "layout": {
     "frame": "cards",
-    "paneGap": 8,
-    "shellPadding": 8,
-    "radius": 10,
-    "radiusSm": 6,
-    "radiusXs": 4,
-    "density": "comfortable"
+    "paneGap": 10,
+    "shellPadding": 10,
+    "radius": 12,
+    "radiusSm": 8,
+    "radiusXs": 5,
+    "density": "compact",
+    "railWidth": 334,
+    "panelWidth": 618,
+    "statusBar": "auto"
   },
   "slots": {
-    "panel.section": {
-      "component": "components/SubwayMap.tsx"
+    "shell.topBar": {
+      "component": "components/TopBar.tsx",
+      "data": ["sessions", "activity"]
+    },
+    "rail.header": {
+      "component": "components/RailHeader.tsx"
+    },
+    "rail.groupHeader": {
+      "component": "components/ZoneHeader.tsx",
+      "data": ["sessions"]
+    },
+    "rail.row": {
+      "component": "components/LineTicket.tsx",
+      "data": ["sessions", "context"]
+    },
+    "rail.footer": {
+      "component": "components/RailFoot.tsx",
+      "data": ["usage"]
+    },
+    "session.header": {
+      "hidden": true
+    },
+    "session.body": {
+      "component": "components/Cab.tsx",
+      "data": ["sessions", "commits", "transcript", "decisions"]
+    },
+    "session.footer": {
+      "component": "components/CabFoot.tsx",
+      "data": ["context"]
+    },
+    "panel.frame": {
+      "component": "components/Panel.tsx",
+      "data": ["sessions", "commits", "files", "checks", "activity"]
     }
   }
 }

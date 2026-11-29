@@ -110,6 +110,8 @@ body {
 #root {
   box-sizing: border-box;
   height: var(--vvh, 100%);
+  /* A pane sliding in from the right must not widen the page: a phone keeps the wider layout viewport afterwards. */
+  overflow-x: clip;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
