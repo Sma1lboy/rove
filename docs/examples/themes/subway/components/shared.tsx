@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react"
 import { CSS_CHROME } from "./css-chrome.ts"
 import { CSS_HOST } from "./css-host.ts"
 import { CSS_PANEL } from "./css-panel.ts"
+import { CSS_PHONE } from "./css-phone.ts"
 
 export type Mode = "dark" | "light"
 export type Locale = "en" | "zh"
@@ -99,6 +100,14 @@ const WORDS = {
     held: "信号待命 · 等你放行",
     emptyLog: "这条线路还没有对话记录",
     streaming: "Agent 正在运行",
+    phLines: "线路",
+    phCab: "驾驶室",
+    phMap: "线路图",
+    phBack: "‹ 线路",
+    phMore: "视图 ▾",
+    phNew: "＋ 新线路",
+    phPick: "先在线路里选一条",
+    phSearch: "搜索线路…",
     thought: "Thought",
     nLines: (n: number) => `${n} 行`,
     tabMap: "线路详图",
@@ -171,6 +180,14 @@ const WORDS = {
     held: "Signal held · your call",
     emptyLog: "No conversation on this line yet",
     streaming: "Agent running",
+    phLines: "Lines",
+    phCab: "Cab",
+    phMap: "Line map",
+    phBack: "‹ Lines",
+    phMore: "Views ▾",
+    phNew: "＋ New line",
+    phPick: "Pick a line first",
+    phSearch: "Search lines…",
     thought: "Thought",
     nLines: (n: number) => `${n} lines`,
     tabMap: "Line map",
@@ -268,7 +285,7 @@ export const prColor = (pr: Pr): string =>
 export function Style() {
   return (
     <style href="rove-theme-subway" precedence="default">
-      {CSS_CHROME + CSS_PANEL + CSS_HOST}
+      {CSS_CHROME + CSS_PANEL + CSS_HOST + CSS_PHONE}
     </style>
   )
 }
@@ -368,3 +385,24 @@ export const root = (mode: Mode | undefined, extra = "") => ({
   className: `sw ${extra}`.trim(),
   "data-m": mode === "light" ? "light" : "dark",
 })
+
+/** The LED board's line: the latest real event, else how many trains run. */
+export function ledText(
+  t: Words,
+  sessions: readonly Session[] | undefined,
+  activity: readonly Activity[] | undefined,
+  running: number,
+): { text: string; session?: Session } {
+  const last = activity?.length ? activity[activity.length - 1] : undefined
+  const session = last ? sessions?.find((s) => s.id === last.sessionId) : undefined
+  if (!last) return { text: running > 0 ? `▶ ${t.ledRunning(running)}` : t.ledIdle }
+  const what = [
+    last.kind.startsWith("tool") ? toolName(last.detail) : last.detail || last.kind,
+    last.summary && clip(last.summary, 60),
+  ]
+  const code = lineCodes(sessions).get(last.sessionId) ?? ""
+  return {
+    text: `▶ ${code} ${clip(session?.title ?? "", 28)} · ${what.filter(Boolean).join(" ")} · ${t.ledRunning(running)}`,
+    session,
+  }
+}

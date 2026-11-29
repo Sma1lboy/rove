@@ -99,6 +99,6 @@ export const CSS_CENTER = `
 .zen-tfoot.zen-narrow .zen-qtrack { width: 22px; }
 .zen-tfoot.zen-narrow .zen-qname, .zen-tfoot.zen-narrow .zen-foot-wait { display: none; }
 .zen-head.zen-narrow { padding: 0 18px; height: 48px; }
-.zen-head.zen-narrow .zen-meta .zen-m, .zen-head.zen-narrow .zen-idx { display: none; }
+.zen-head.zen-narrow .zen-meta .zen-m { display: none; }
 .zen-head.zen-narrow .zen-h1 { font-size: 15px; }
 `

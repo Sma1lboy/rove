@@ -99,6 +99,46 @@ export const CENTRE_CSS = `
   .rc-quota .hint { display: none; }
   .rc-bar { width: 48px; }
 }
+/* phone bars */
+.rc-ptop { height: 56px; padding: 0 10px; gap: 8px; }
+.rc-ptop .rc-controls { gap: 6px; }
+.rc-ptop .rc-ctrl { height: 40px; min-width: 40px; justify-content: center; padding: 0 9px; font-size: 13px; }
+.rc-ptop .rc-switch button { height: 34px; }
+.rc-cnt { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 4px; background: var(--rc-amber-bg); color: var(--rc-amber-ink); font: 700 10px var(--rc-mono); }
+.rc-phead { min-height: 52px; justify-content: flex-start !important; }
+.rc-phead .rc-head-title { display: flex; }
+.rc-phead .rc-seg button { min-height: 36px; }
+.rc-back { min-height: 40px; padding: 0 10px; border-radius: 6px; font: 600 12px var(--rc-mono); color: var(--ink); background: var(--rc-surface); border: 1px solid var(--line); flex: none; }
+.rc-ptabs { overflow-x: auto; scrollbar-width: none; }
+.rc-ptabs .rc-tab { flex: 1 0 auto; height: 40px; padding: 0 12px; }
+.rc-pfeed { min-width: 0; }
+.rc-pnav-wrap { flex: none; display: flex; flex-direction: column; background: var(--rc-pane); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.rc-pnav-wrap .rc-rail-foot { background: none; }
+.rc-pnav { display: flex; gap: 4px; padding: 6px 8px; }
+.rc-pnav button { flex: 1; min-width: 0; height: 40px; border-radius: 6px; font: 600 12px var(--rc-mono); color: var(--muted); background: var(--inset); border: 1px solid var(--rc-line-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-pnav button[aria-pressed="true"] { background: var(--rc-surface); color: var(--rc-ink-strong); border-color: var(--line-active); }
+.rc-pnav button:disabled { opacity: .45; cursor: default; }
+/* The mockup's phone: each pane a paper card on the desk, 8px in from the edges. */
+@media (max-width: 560px) {
+  :root[data-tp-pack$="receipt"] [data-tp-region="rail"],
+  :root[data-tp-pack$="receipt"] [data-tp-region="workspace"] {
+    box-sizing: border-box; margin: 8px; max-width: calc(100% - 16px); min-height: 0;
+    background: var(--rc-pane); border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+  }
+}
+@media (max-width: 560px) {
+  .rc-new { height: 40px; }
+  .rc-search { height: 40px; }
+  .rc-search [data-tp-part="search"] { font-size: 16px; }
+  .rc-pages button { min-height: 32px; }
+  .rc-ws { min-height: 40px; padding-top: 2px; }
+  .rc-ws > button:first-child, .rc-ws-add { min-height: 40px; }
+  .rc-ws-add { opacity: 1; width: 32px; }
+  .rc-composer { padding: 6px 8px; }
+  .rc-composer .chev { display: none; }
+  :root[data-tp-pack$="receipt"] .rc-composer [data-tp-part="composer-input"] { font-size: 15px; }
+  .rc-row-main { min-height: 48px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .rc-root *, .rc-root *::before, .rc-root *::after { animation: none !important; transition: none !important; }
 }

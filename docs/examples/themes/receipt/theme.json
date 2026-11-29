@@ -309,7 +309,8 @@
       "component": "components/SessionHeader.tsx"
     },
     "session.body": {
-      "component": "components/SessionBody.tsx"
+      "component": "components/SessionBody.tsx",
+      "data": ["transcript", "context", "files", "sessions", "decisions"]
     },
     "session.footer": {
       "component": "components/SessionFooter.tsx",
@@ -318,6 +319,31 @@
     "panel.frame": {
       "component": "components/Panel.tsx",
       "data": ["transcript", "context", "files", "sessions", "decisions"]
+    },
+    "phone.topBar": {
+      "component": "components/Phone.tsx",
+      "export": "PhoneTopBar"
+    },
+    "phone.listHeader": {
+      "component": "components/Rail.tsx",
+      "export": "RailHeader"
+    },
+    "phone.groupHeader": {
+      "component": "components/GroupHeader.tsx"
+    },
+    "phone.row": {
+      "component": "components/LineItem.tsx",
+      "data": ["sessions", "context", "decisions"]
+    },
+    "phone.sessionHeader": {
+      "component": "components/Phone.tsx",
+      "export": "PhoneSessionHeader",
+      "data": ["sessions", "transcript"]
+    },
+    "phone.tabs": {
+      "component": "components/Phone.tsx",
+      "export": "PhoneTabs",
+      "data": ["sessions"]
     }
   }
 }

@@ -313,7 +313,7 @@
     },
     "session.body": {
       "component": "components/Cab.tsx",
-      "data": ["sessions", "commits", "decisions"]
+      "data": ["sessions", "commits", "decisions", "files", "checks", "activity"]
     },
     "session.footer": {
       "component": "components/CabFoot.tsx",
@@ -322,6 +322,28 @@
     "panel.frame": {
       "component": "components/Panel.tsx",
       "data": ["sessions", "commits", "files", "checks", "activity"]
+    },
+    "phone.topBar": {
+      "component": "components/PhoneTop.tsx",
+      "data": ["sessions", "activity"]
+    },
+    "phone.listHeader": {
+      "component": "components/PhoneList.tsx"
+    },
+    "phone.groupHeader": {
+      "component": "components/PhoneZone.tsx",
+      "data": ["sessions"]
+    },
+    "phone.row": {
+      "component": "components/LineTicket.tsx",
+      "data": ["sessions", "context"]
+    },
+    "phone.sessionHeader": {
+      "component": "components/PhoneHead.tsx"
+    },
+    "phone.tabs": {
+      "component": "components/PhoneFoot.tsx",
+      "data": ["usage"]
     }
   }
 }

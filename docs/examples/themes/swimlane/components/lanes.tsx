@@ -20,7 +20,7 @@ import {
 } from "./shared.tsx"
 
 /** Where NOW sits across a track, in percent: the mockup keeps a little room right of it. */
-const NOW_AT = 96.5
+export const NOW_AT = 96.5
 const LANE_H = 36
 /** More lanes than this fold into a "+N" row: the lanes that matter stay readable. */
 const LANE_CAP = 12
@@ -33,7 +33,7 @@ const LOST_MS = 10_000
 /** Reasoning without an end runs to the session's next event, never longer than this. */
 const MAX_THINK_MS = 5 * 60_000
 
-type BlockKind = ToolKind | "think" | "wait" | "failed"
+export type BlockKind = ToolKind | "think" | "wait" | "failed"
 
 interface Block {
   readonly key: string
@@ -179,7 +179,7 @@ function StateIcon({ kind, w }: { kind: string; w: Words }) {
   return <span style={{ color: statusColor(kind) }}>{STATUS_GLYPH[look]}</span>
 }
 
-const blockColor = (k: BlockKind) => (k === "failed" ? "var(--sw-error)" : `var(--sw-${k})`)
+export const blockColor = (k: BlockKind) => (k === "failed" ? "var(--sw-error)" : `var(--sw-${k})`)
 const blockInk = (k: BlockKind) => `var(--sw-pill-ink-${k === "failed" ? "error" : k})`
 
 interface Tip {
@@ -209,10 +209,25 @@ export function Lanes(props: {
   const swim = useRef<HTMLDivElement>(null)
   const [trackW, setTrackW] = useState(0)
   const [tip, setTip] = useState<Tip | null>(null)
+  const newest = useRef(0)
+  const placed = useRef(false)
+  // Where the lanes scroll sideways (a phone), they open once on the newest block: NOW while anything runs.
+  useLayoutEffect(() => {
+    const box = swim.current
+    const el = inner.current
+    if (placed.current || !box || !el || !newest.current || box.scrollWidth <= box.clientWidth) return
+    const gutter = Number.parseFloat(getComputedStyle(el).getPropertyValue("--gutter")) || 158
+    const at = gutter + (newest.current / 100) * (el.clientWidth - gutter)
+    box.scrollLeft = at - gutter - (box.clientWidth - gutter) * 0.8
+    placed.current = true
+  })
   useLayoutEffect(() => {
     const el = inner.current
     if (!el) return
-    const measure = () => setTrackW(Math.max(0, el.clientWidth - 158))
+    const measure = () =>
+      setTrackW(
+        Math.max(0, el.clientWidth - (Number.parseFloat(getComputedStyle(el).getPropertyValue("--gutter")) || 158)),
+      )
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
@@ -230,6 +245,7 @@ export function Lanes(props: {
     }
   }
   const total = [...groups.values()].reduce((n, l) => n + l.length, 0)
+  newest.current = Math.max(0, ...[...groups.values()].flat().flatMap((l) => l.blocks.map((b) => x(b.to))))
   const capped = count > LANE_CAP
   if (capped) y += MORE_H
   const arcs = showArcs
@@ -418,80 +434,5 @@ export function Lanes(props: {
         </div>
       )}
     </div>
-  )
-}
-
-const BINS = 60
-const LAYERS = ["read", "write", "bash", "other", "wait"] as const
-
-/** Calls per time slice, stacked by kind, and how many sessions were waiting on you then. */
-export function Wave({
-  sessions,
-  activity,
-  now,
-  windowMs,
-  decisions,
-}: {
-  sessions: readonly Session[]
-  activity: readonly Activity[]
-  now: number
-  windowMs: number
-  decisions: readonly Decision[]
-}) {
-  const left = now - windowMs
-  const bins = Array.from({ length: BINS }, () => ({ read: 0, write: 0, bash: 0, other: 0, wait: 0, failed: 0 }))
-  for (const e of activity) {
-    if ((e.kind !== "tool" && e.kind !== "tool-failed") || e.at < left || e.at > now) continue
-    const i = Math.min(BINS - 1, Math.floor(((e.at - left) / windowMs) * BINS))
-    bins[i][e.kind === "tool-failed" ? "failed" : toolKind(e.detail)] += 1
-  }
-  // A session waits from its open question, or else from when it entered needs-input.
-  for (const s of sessions) {
-    const asked = decisions.find((d) => d.sessionId === s.id)?.at
-    const from = asked ?? (s.statusKind === "needs-input" ? s.since : undefined)
-    if (from === undefined) continue
-    for (let i = 0; i < BINS; i++) if (left + ((i + 1) / BINS) * windowMs >= from) bins[i].wait += 1
-  }
-  const max = Math.max(4, ...bins.map((b) => b.read + b.write + b.bash + b.other + b.wait + b.failed))
-  const W = 1000 * (NOW_AT / 100)
-  const X = (i: number) => (i / (BINS - 1)) * W
-  const Y = (v: number) => 40 - (v / max) * 36
-  const cum = new Array<number>(BINS).fill(0)
-  const paths = [...LAYERS, "failed" as const].map((k) => {
-    const top = bins.map((b, i) => cum[i] + b[k])
-    const d = `M ${top.map((v, i) => `${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(" L ")} L ${[...cum]
-      .map((v, i) => `${X(i).toFixed(1)} ${Y(v).toFixed(1)}`)
-      .reverse()
-      .join(" L ")} Z`
-    top.forEach((v, i) => {
-      cum[i] = v
-    })
-    return <path key={k} d={d} fill={blockColor(k)} fillOpacity={k === "wait" ? 0.5 : 0.44} />
-  })
-  const env = `M ${cum.map((v, i) => `${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(" L ")}`
-  return (
-    <svg viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
-      {[1, 2].map((g) => (
-        <line
-          key={g}
-          x1="0"
-          x2="1000"
-          y1={(40 / 3) * g}
-          y2={(40 / 3) * g}
-          stroke="var(--sw-line)"
-          vectorEffect="non-scaling-stroke"
-        />
-      ))}
-      {paths}
-      <path
-        d={env}
-        fill="none"
-        stroke="var(--sw-soft)"
-        strokeOpacity="0.7"
-        strokeWidth="1.2"
-        vectorEffect="non-scaling-stroke"
-      />
-      <line x1={W} x2={W} y1="0" y2="40" stroke="var(--sw-wait)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-    </svg>
   )
 }

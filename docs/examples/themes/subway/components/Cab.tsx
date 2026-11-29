@@ -1,7 +1,12 @@
 import { ui } from "@rove/theme"
 import type React from "react"
 import { useState } from "react"
+import type { ChangedFile } from "./Inspector.tsx"
+import type { Check } from "./LineMap.tsx"
+import MapPane from "./MapPane.tsx"
+import { MAP_VIEW } from "./PhoneTop.tsx"
 import {
+  type Activity,
   type Commit,
   type Mode,
   type Pr,
@@ -34,6 +39,11 @@ interface Props {
     readonly sessions?: readonly Session[]
     readonly commits?: readonly Commit[]
     readonly decisions?: readonly Decision[]
+    readonly onShowView?: (kind: string) => void
+    readonly packageView?: string | null
+    readonly files?: readonly ChangedFile[]
+    readonly checks?: readonly Check[]
+    readonly activity?: readonly Activity[]
   }
   readonly defaultNode: React.ReactNode
   readonly mode: Mode
@@ -75,6 +85,26 @@ export default function Cab({ data, defaultNode, mode, locale }: Props) {
     setView(v)
   }
   const held = data.decisions?.find((decision) => decision.sessionId === data.taskId)
+
+  if (data.narrow && data.packageView === MAP_VIEW)
+    return (
+      <MapPane
+        taskId={data.taskId}
+        title={data.title}
+        engineColor={data.engineColor}
+        statusKind={data.statusKind}
+        sessions={data.sessions ?? []}
+        commits={data.commits ?? []}
+        files={data.files ?? []}
+        checks={data.checks ?? []}
+        activity={data.activity ?? []}
+        mode={mode}
+        locale={locale}
+        onOpenDiff={data.onShowView ? () => data.onShowView?.("diff") : undefined}
+      />
+    )
+  // Rove's phone terminal brings its own composer: under it the cab draws none.
+  const composer = !(data.narrow && view === "term")
 
   return (
     <div
@@ -186,14 +216,16 @@ export default function Cab({ data, defaultNode, mode, locale }: Props) {
         </div>
       )}
       <div className={`sw-aurora ${live ? "on" : ""}`} />
-      <div className="sw-composer">
-        <span className="sw-glyph">❯</span>
-        <ui.Composer
-          taskId={data.taskId}
-          placeholder={data.narrow ? t.placeholderShort : t.placeholder}
-          sendLabel={t.depart}
-        />
-      </div>
+      {composer && (
+        <div className="sw-composer">
+          <span className="sw-glyph">❯</span>
+          <ui.Composer
+            taskId={data.taskId}
+            placeholder={data.narrow ? t.placeholderShort : t.placeholder}
+            sendLabel={t.depart}
+          />
+        </div>
+      )}
     </div>
   )
 }

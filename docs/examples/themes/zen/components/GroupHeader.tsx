@@ -13,10 +13,10 @@ interface Props {
 }
 
 /** A group is a tracked small-caps name, a hairline running to its count, and a "+" on hover. */
-export default function GroupHeader({ data, locale }: Props) {
+export default function GroupHeader({ data, locale, slot }: Props & { readonly slot?: string }) {
   const w = words(locale)
   return (
-    <div className="zen-root zen-ws">
+    <div className={slot === "phone.groupHeader" ? "zen-root zen-ws zen-pws" : "zen-root zen-ws"}>
       <Css />
       <button type="button" className="zen-ws-name" aria-expanded={!data.collapsed} onClick={data.onToggle}>
         {data.label}

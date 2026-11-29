@@ -44,7 +44,7 @@ ${P} [data-tp-part="tool-time"] { margin-left: auto; flex: none; font: 10.5px va
 ${P} [data-tp-part="tool-full"] { display: none; }
 ${P} [data-tp-part="tool-output"] { margin: 4px 0 0 14px; padding: 0; border: 0; background: transparent; font: 11.5px/1.6 var(--z-mono); color: var(--z-ink2); white-space: pre-wrap; word-break: break-word; max-height: 4.8em; overflow: hidden; }
 ${P} [data-tp-part="tool-output"][data-failed] { color: var(--z-err); }
-${P} [data-tp-part="tool-edit"] { margin: 6px 0 0 14px; padding: 0; border: 0; background: transparent; font: 11.5px/1.64 var(--z-mono); color: var(--z-ink3); max-height: 9em; overflow: hidden; }
+${P} [data-tp-part="tool-edit"] { margin: 6px 0 0 14px; padding: 0; border: 0; background: transparent; font: 11.5px/1.64 var(--z-mono); color: var(--z-ink3); }
 ${P} [data-tp-part="tool-edit"] [data-line="add"] { background: var(--z-add-bg); color: var(--z-ok); box-shadow: inset 1.5px 0 var(--z-ok); }
 ${P} [data-tp-part="tool-edit"] [data-line="del"] { background: var(--z-rem-bg); color: var(--z-err); box-shadow: inset 1.5px 0 var(--z-err); }
 
@@ -53,8 +53,9 @@ ${P} [data-tp-part="notice"] { margin: 0 0 12px; padding: 0 0 0 16px; border: 0;
 ${P} [data-tp-part="notice"] > summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* the composer: a bare line behind the engine-coloured sigil */
-${P} .zen-composer { flex: none; display: flex; align-items: center; gap: 12px; padding: 6px 34px; border-top: 1px solid var(--z-hair); background: var(--z-sheet); }
-${P} .zen-composer > .zen-sigil { color: var(--tp-engine-color, var(--accent)); flex: none; }
+${P} .zen-composer { flex: none; display: flex; align-items: flex-end; gap: 12px; padding: 6px 34px; border-top: 1px solid var(--z-hair); background: var(--z-sheet); }
+/* the sigil sits on the field's text line, under any attached pictures */
+${P} .zen-composer > .zen-sigil { color: var(--tp-engine-color, var(--accent)); flex: none; line-height: 22px; padding-bottom: 17px; }
 ${P} .zen-composer > :not(.zen-sigil) { flex: 1; min-width: 0; }
 ${P} [data-tp-part="composer"] { min-height: 0; padding: 0; }
 ${P} [data-tp-part="composer-row"] { border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }

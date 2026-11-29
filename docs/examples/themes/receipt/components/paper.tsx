@@ -51,22 +51,31 @@ export function EngineGlyph({ family, color }: { family?: string; color?: string
   )
 }
 
-/** Which centre view is up, shared by `session.header` (the switch) and `session.body` (what it shows). */
-let centreView: "log" | "terminal" = "log"
-const listeners = new Set<() => void>()
-export function setCentreView(next: "log" | "terminal") {
-  centreView = next
-  for (const fn of listeners) fn()
+/** A value the package's slots share across the page; each slot is its own React tree. */
+function shared<T>(initial: T) {
+  let value = initial
+  const listeners = new Set<() => void>()
+  const set = (next: T) => {
+    if (next === value) return
+    value = next
+    for (const fn of listeners) fn()
+  }
+  const use = () =>
+    useSyncExternalStore(
+      (fn) => {
+        listeners.add(fn)
+        return () => listeners.delete(fn)
+      },
+      () => value,
+    )
+  return [set, use] as const
 }
-export function useCentreView() {
-  return useSyncExternalStore(
-    (fn) => {
-      listeners.add(fn)
-      return () => listeners.delete(fn)
-    },
-    () => centreView,
-  )
-}
+
+/** Which centre view is up, shared by the header (the switch) and `session.body` (what it shows). */
+export const [setCentreView, useCentreView] = shared<"log" | "terminal">("log")
+
+/** The name of this package's own phone tab: the thermal feed. */
+export const FEED_VIEW = "receipt"
 
 export const pad2 = (n: number) => String(n).padStart(2, "0")
 export function clock(at: number) {
@@ -172,7 +181,8 @@ export function receiptLine(tool: Tool) {
               ? "PR"
               : "BASH"
   // `cd <worktree> && …` says where, not what: the receipt prints the what.
-  const what = dropCd(tool.summary)
+  // A summary may start with "…/" where Rove shortened a long path; the receipt prints its file name.
+  const what = dropCd(tool.summary).replace(/^…(?=\/)/, "")
   const desc = looksPath(what) ? basename(what) : what || name
   const val = tool.failed ? "FAIL" : edit ? `+${edit.add}/-${edit.rem}` : took(tool) || "OK"
   return { verb, cls, desc, val, tone: tool.failed ? "neg" : edit ? "pos" : "" }

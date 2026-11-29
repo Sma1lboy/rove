@@ -23,6 +23,8 @@ interface HeaderProps {
 export default function SessionHeader({ data, locale }: HeaderProps) {
   const w = words(locale)
   const view = useCentreView()
+  // On a phone `phone.sessionHeader` carries the title and the switch; this keeps only a session's extra tabs.
+  if (data.narrow && data.tabs.length < 2) return null
   return (
     <div className="rc-root rc-head">
       <Css />
@@ -52,7 +54,7 @@ export default function SessionHeader({ data, locale }: HeaderProps) {
           ))}
         </div>
       )}
-      <fieldset className="rc-seg" aria-label={w("viewGroup")}>
+      <fieldset className="rc-seg" aria-label={w("viewGroup")} hidden={data.narrow}>
         <button type="button" aria-pressed={view === "terminal"} onClick={() => setCentreView("terminal")}>
           {w("terminal")}
         </button>
