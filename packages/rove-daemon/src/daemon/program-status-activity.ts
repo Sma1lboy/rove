@@ -52,6 +52,6 @@ export function programStatusActivity(
     if (event.status.state === "idle") await inbox?.deleteEpisode(taskId, tabId)
     // A tab's first status after a restart is the host's replay, unless it is newer than what the last daemon took.
     else if (!closed && (previous || (await fresh) !== false))
-      await inbox?.record(taskId, report.kind, report.detail, tabId)
+      await inbox?.record(taskId, report.kind, report.detail, tabId, event.at)
   }
 }

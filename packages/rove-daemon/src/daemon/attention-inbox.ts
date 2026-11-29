@@ -177,12 +177,14 @@ export class AttentionInboxStore {
    * `tabId` is nullable: an engine started by hand in a shell (including the
    * one an exited engine leaves behind) has no `ROVE_TAB_ID`, so its hooks
    * report task-only. A task-level episode still navigates to the active tab.
+   * `at` is when the status happened; a hook reports as it happens, so it defaults to now.
    */
   async record(
     taskId: string,
     kind: EngineActivityKind,
     detail: EngineActivityDetail | undefined,
     tabIdInput: string | null,
+    at: number = this.now(),
   ): Promise<void> {
     // "" is not a tab; don't key an episode on it.
     const tabId = tabIdInput === null || tabIdInput.length === 0 ? null : tabIdInput
@@ -203,7 +205,7 @@ export class AttentionInboxStore {
           ...(detail ? { detail } : {}),
           // Old-client wire compat only: stored episodes are always pending.
           unread: true,
-          at: this.now(),
+          at,
         })
       }
       await this.commit(next)
