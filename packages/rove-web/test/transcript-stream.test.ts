@@ -118,3 +118,10 @@ test("a message's `images[N]: /path` lines come out of its words as image paths"
   })
   expect(splitImageRefs("images[0] is the first one")).toEqual({ text: "images[0] is the first one", images: [] })
 })
+
+test("an image block is the message's picture, also when the message says nothing else", () => {
+  const page = [{ role: "user", blocks: [{ type: "image", path: "/h/.rove/attachments/a.png" }] }]
+  expect(addPage(EMPTY, page, 0).entries).toEqual([
+    { index: 0, role: "user", at: "", text: "", tools: [], images: ["/h/.rove/attachments/a.png"] },
+  ])
+})

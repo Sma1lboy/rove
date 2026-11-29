@@ -20,6 +20,24 @@ export function isSyntheticClaudeRecord(record: Record<string, unknown>): boolea
 }
 
 /**
+ * The meta row Claude Code writes after a turn with pasted images, one
+ * `[Image: source: /path]` text per image, as image blocks; null for any other record.
+ */
+export function claudeImageSources(record: Record<string, unknown>): ContentBlock[] | null {
+  if (record.isMeta !== true || !isObject(record.message)) return null
+  const content = record.message.content
+  if (!Array.isArray(content) || content.length === 0) return null
+  const out: ContentBlock[] = []
+  for (const block of content) {
+    const text = isObject(block) && typeof block.text === "string" ? block.text.trim() : ""
+    const path = /^\[Image: source: (.+)\]$/.exec(text)?.[1]
+    if (!path) return null
+    out.push({ type: "image", path })
+  }
+  return out
+}
+
+/**
  * Claude Code's prompt-suggestion side request is written into the main chain
  * unflagged (`isSidechain: false`) and only rewound later. Its prompt opens
  * with this text; its reply chains off it by `parentUuid`.

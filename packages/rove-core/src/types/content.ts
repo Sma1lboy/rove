@@ -2,8 +2,8 @@
  * Vendor-neutral content blocks (`Message.blocks`, wire and disk). Vendor
  * adapters normalize into this (e.g. `engine/claude-code-local/normalize.ts`).
  *
- * Four kinds, one per UI affordance; `image`, `redacted_thinking` and
- * citations are left out so "we don't render this" is explicit.
+ * Five kinds, one per UI affordance; `redacted_thinking` and citations are
+ * left out so "we don't render this" is explicit.
  * `tool_result.output` is `unknown` because outputs are tool-specific
  * (string, diff, arbitrary MCP JSON); renderers narrow per tool.
  */
@@ -27,3 +27,5 @@ export type ContentBlock =
       readonly isError: boolean
     }
   | { readonly type: "thinking"; readonly text: string }
+  /** A picture the user attached, by its path on the engine's machine; the bytes stay in the transcript. */
+  | { readonly type: "image"; readonly path: string }

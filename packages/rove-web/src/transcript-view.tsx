@@ -103,6 +103,7 @@ function EntryView(props: {
     </p>
   ))
   const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
+  const images = [...new Set([...said.images, ...(entry.images ?? [])])]
   const bad = entry.tools.filter((tool) => props.failed.has(tool.callId)).length
   return (
     <article className={s.chatEntryClass(props)} data-index={entry.index}>
@@ -114,9 +115,9 @@ function EntryView(props: {
         </Button>
       </header>
       {said.text !== "" && <MarkdownView source={said.text} needle={props.needle} />}
-      {said.images.length > 0 && (
+      {images.length > 0 && (
         <div className={s.CHAT_IMAGES}>
-          {said.images.map((path) => (
+          {images.map((path) => (
             <ImageRef key={path} model={props.model} path={path} />
           ))}
         </div>
