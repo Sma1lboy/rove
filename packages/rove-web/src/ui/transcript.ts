@@ -30,7 +30,13 @@ export const CHAT_FOLD_SUMMARY =
   "flex cursor-pointer list-none items-baseline gap-1.5 font-mono text-meta text-subtle hover:text-muted focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden"
 export const CHAT_FOLD_CHEVRON = "inline-block flex-none group-open/fold:rotate-90"
 
-/** Attached images: small previews under the words, each a link to the full picture. */
+/** Attached images: small previews under the words, each opening the full picture over the page. */
+export const CHAT_IMAGE_OPEN = "cursor-zoom-in rounded-sm p-0"
+export const CHAT_IMAGE_OVERLAY =
+  "overlay fixed inset-0 z-20 grid cursor-zoom-out place-items-center bg-(--scrim) motion-safe:animate-fade-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-fade-out"
+export const CHAT_IMAGE_DIALOG = "dialog static m-0 cursor-default border-0 bg-transparent p-0"
+export const CHAT_IMAGE_FULL =
+  "block max-h-[calc(100dvh-32px)] max-w-[calc(100vw-32px)] rounded-sm object-contain shadow-dialog"
 export const CHAT_IMAGES = "mt-1 flex flex-wrap gap-1.5"
 export const CHAT_IMAGE =
   "block h-20 min-w-20 max-w-48 rounded-sm border-hairline border-line bg-inset object-cover hover:border-line-active"
