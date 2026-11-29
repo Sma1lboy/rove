@@ -60,8 +60,10 @@ export type RawBlock = {
 export interface ToolLine {
   readonly callId: string
   readonly name: string
-  /** The one argument that says what the call did: a command, a path, a pattern. */
+  /** The one argument that says what the call did, shortened to read at a glance: the command without its `cd`, a path by its tail. */
   readonly summary: string
+  /** That argument whole, when `summary` cut it: shown on expand and on hover. */
+  readonly full?: string
   /** The call's input as the engine wrote it. */
   readonly input?: unknown
 }
@@ -75,6 +77,20 @@ export interface Entry {
   readonly tools: readonly ToolLine[]
   /** Paths of the pictures attached to it, on the engine's machine; absent when there are none. */
   readonly images?: readonly string[]
+  /** Set when the message is a notice an engine's harness wrote into the conversation, not something a person said. */
+  readonly notice?: Notice
+}
+
+/** A harness notice: a message that is one tagged block (`<task-notification>…</task-notification>`). */
+export interface Notice {
+  /** The block's tag, with spaces: `task notification`. */
+  readonly kind: string
+  /** Its `<status>` when it has one. */
+  readonly status?: string
+  /** Its `<summary>`, else its first line of words. */
+  readonly summary: string
+  /** Its fields as `name: value` lines, for the fold. */
+  readonly details: string
 }
 
 export interface Transcript {
@@ -114,17 +130,67 @@ function outputText(output: unknown): string {
 }
 
 const SUMMARY_KEYS = ["command", "cmd", "file_path", "path", "pattern", "query", "url", "description", "prompt"]
+const COMMAND_KEYS = new Set(["command", "cmd"])
+const PATH_KEYS = new Set(["file_path", "path"])
 const SUMMARY_CHARS = 100
+const FULL_CHARS = 4000
+const PATH_CHARS = 48
 
 function clip(text: string): string {
   const line = (text.split("\n").find((l) => l.trim() !== "") ?? "").trim()
   return line.length > SUMMARY_CHARS ? `${line.slice(0, SUMMARY_CHARS - 1)}…` : line
 }
 
-/** What a tool call was about, from its vendor-shaped input: a command line, a file, a pattern; "" when none reads as text. */
-export function toolSummary(input: unknown): string {
-  if (typeof input === "string") return clip(input)
-  if (!input || typeof input !== "object") return ""
+/** A long path by its last three segments. */
+export function briefPath(path: string): string {
+  if (path.length <= PATH_CHARS) return path
+  const parts = path.split("/").filter((part) => part !== "")
+  return parts.length > 3 ? `…/${parts.slice(-3).join("/")}` : path
+}
+
+/**
+ * A shell command as its point: the `cd … &&` and `VAR=…` it starts with dropped, a heredoc's body counted
+ * instead of shown, and long paths by their tails.
+ */
+export function briefCommand(command: string): string {
+  const lines = command.split("\n")
+  let line = (lines.find((l) => l.trim() !== "") ?? "").trim()
+  for (let prev = ""; prev !== line; ) {
+    prev = line
+    line = line.replace(/^cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*(?:&&|;)\s*/, "").replace(/^[A-Za-z_][A-Za-z0-9_]*=\S*\s+/, "")
+  }
+  const heredoc = line.match(/\s*<<-?\s*['"]?\w+['"]?/)
+  if (heredoc?.index !== undefined) {
+    const rest = lines.length - 2
+    line = `${line.slice(0, heredoc.index)}${rest > 0 ? ` (${rest} lines)` : ""}`
+  }
+  line = line.replace(/(?:~|\.{0,2})?\/[^\s"'|;&<>()]+/g, (path) => briefPath(path))
+  return line.length > SUMMARY_CHARS ? `${line.slice(0, SUMMARY_CHARS - 1)}…` : line
+}
+
+/** A message that is one tagged block, as a notice; null for anything a person or the agent wrote. */
+export function parseNotice(text: string): Notice | null {
+  const block = text.trim().match(/^<([a-z][a-z0-9]*(?:-[a-z0-9]+)+)>([\s\S]*)<\/\1>$/)
+  if (!block) return null
+  const [, tag = "", inner = ""] = block
+  const fields = [...inner.matchAll(/<([a-z][a-z0-9-]*)>([\s\S]*?)<\/\1>/g)].map(
+    ([, name = "", value = ""]) => [name, value.trim()] as const,
+  )
+  const field = (name: string): string | undefined => fields.find(([key]) => key === name)?.[1]
+  const words = inner.replace(/<[^>]+>/g, " ").trim()
+  const status = field("status")
+  return {
+    kind: tag.replaceAll("-", " "),
+    ...(status ? { status } : {}),
+    summary: clip(field("summary") ?? words),
+    details: fields.length > 0 ? fields.map(([name, value]) => `${name}: ${value}`).join("\n") : words,
+  }
+}
+
+/** The argument of a tool call that says what it did, from its vendor-shaped input, and which kind it is. */
+function toolArgument(input: unknown): { text: string; kind: "command" | "path" | "other" } {
+  if (typeof input === "string") return { text: input, kind: "other" }
+  if (!input || typeof input !== "object") return { text: "", kind: "other" }
   const fields = input as Record<string, unknown>
   const as = (value: unknown): string =>
     typeof value === "string"
@@ -136,13 +202,26 @@ export function toolSummary(input: unknown): string {
   for (const [k, v] of Object.entries(fields)) lower.set(k.toLowerCase(), v)
   for (const key of SUMMARY_KEYS) {
     const text = as(fields[key] ?? lower.get(key))
-    if (text.trim()) return clip(text)
+    if (text.trim()) return { text, kind: COMMAND_KEYS.has(key) ? "command" : PATH_KEYS.has(key) ? "path" : "other" }
   }
   for (const value of Object.values(fields)) {
     const text = as(value)
-    if (text.trim()) return clip(text)
+    if (text.trim()) return { text, kind: "other" }
   }
-  return ""
+  return { text: "", kind: "other" }
+}
+
+/** A tool call in one short line, and the whole argument when the line cut it. */
+export function toolBrief(input: unknown): { summary: string; full?: string } {
+  const { text, kind } = toolArgument(input)
+  const whole = text.trim()
+  const summary = kind === "command" ? briefCommand(whole) : kind === "path" ? clip(briefPath(whole)) : clip(whole)
+  return summary === whole ? { summary } : { summary, full: whole.slice(0, FULL_CHARS) }
+}
+
+/** What a tool call was about: a command line, a file, a pattern; "" when none reads as text. */
+export function toolSummary(input: unknown): string {
+  return toolBrief(input).summary
 }
 
 function roleOf(role: string | undefined): Entry["role"] | null {
@@ -186,7 +265,7 @@ function parsePage(
         tools.push({
           callId: block.callId ?? "",
           name: block.name ?? "tool",
-          summary: toolSummary(block.input),
+          ...toolBrief(block.input),
           input: block.input,
         })
       } else if (block.type === "tool_result" && block.callId) {
@@ -197,7 +276,12 @@ function parsePage(
       }
     }
     if (texts.length === 0 && tools.length === 0 && images.length === 0) return
-    const entry = { index: firstIndex + offset, role, at: message.timestamp ?? "", text: texts.join("\n\n"), tools }
+    const said = texts.join("\n\n")
+    // A harness notice reads as its summary everywhere (search, copy, export); the card shows the rest.
+    const notice = tools.length === 0 && role !== "assistant" ? parseNotice(said) : null
+    const entry: Entry = notice
+      ? { index: firstIndex + offset, role: "system", at: message.timestamp ?? "", text: notice.summary, tools, notice }
+      : { index: firstIndex + offset, role, at: message.timestamp ?? "", text: said, tools }
     entries.push(images.length > 0 ? { ...entry, images } : entry)
   })
   return { entries, failed, outputs, ended, thoughts }
