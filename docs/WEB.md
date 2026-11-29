@@ -99,7 +99,8 @@ the two share one token.
 - The Chat tab (first of the panel's buttons) reads the task's conversation from
   the engine's own history (`output.read`, claude, codex, ACP, and other
   history-capable engines alike): user and
-  assistant turns as Markdown, each tool call folded to one line, `[ copy ]` per
+  assistant turns as Markdown, a message's tool calls folded behind their count
+  (tool-only agent messages join the agent message before them), `[ copy ]` per
   message, a find box, `[ export .md ]` for the whole thread, and live
   incremental updates pushed over the bridge (`transcript.subscribe` /
   `transcript.update`, triggered by daemon hook events and transcript file

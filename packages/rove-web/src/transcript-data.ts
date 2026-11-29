@@ -147,6 +147,24 @@ export function addPage(base: Transcript, messages: readonly RawMessage[], first
   return { entries: [...byIndex.values()].sort((a, b) => a.index - b.index), failed }
 }
 
+/** The thread as the tab draws it: an agent message that only ran tools joins the agent message before it, so a working stretch reads as one message with one list of calls. */
+export function foldToolRuns(entries: readonly Entry[]): Entry[] {
+  const rows: Entry[] = []
+  for (const entry of entries) {
+    const last = rows.at(-1)
+    if (last && entry.text === "" && entry.role === "assistant" && last.role === "assistant")
+      rows[rows.length - 1] = { ...last, tools: [...last.tools, ...entry.tools] }
+    else rows.push(entry)
+  }
+  return rows
+}
+
+/** Whether one of the entry's tool lines holds `query`: the cue to open its folded calls. */
+export function toolsMatch(entry: Entry, query: string): boolean {
+  const needle = query.trim().toLowerCase()
+  return needle !== "" && entry.tools.some((tool) => `${tool.name} ${tool.summary}`.toLowerCase().includes(needle))
+}
+
 /** Indexes of the entries whose words or tool lines hold `query` (case-insensitive), in order. */
 export function findEntries(entries: readonly Entry[], query: string): number[] {
   const needle = query.trim().toLowerCase()

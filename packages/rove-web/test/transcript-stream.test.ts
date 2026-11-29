@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { BridgeRequestError } from "../src/bridge.ts"
 import { composerSendError } from "../src/transcript-composer.tsx"
-import { EMPTY, addPage, isTranscriptUpdateEvent, toolSummary } from "../src/transcript-data.ts"
+import { EMPTY, addPage, foldToolRuns, isTranscriptUpdateEvent, toolSummary } from "../src/transcript-data.ts"
 import { type TranscriptState, applyTranscriptUpdate } from "../src/transcript-load.ts"
 
 describe("applyTranscriptUpdate", () => {
@@ -89,4 +89,17 @@ describe("composerSendError", () => {
     expect(composerSendError(new BridgeRequestError("AWAITING_PERMISSION", "blocked"))).not.toBe("blocked")
     expect(composerSendError(new Error("custom failure"))).toBe("custom failure")
   })
+})
+
+test("tool-only agent messages join the agent message before them, and a user message ends the run", () => {
+  const call = (name: string) => ({ role: "assistant", blocks: [{ type: "tool_call", callId: name, name }] })
+  const say = (role: string, text: string) => ({ role, blocks: [{ type: "text", text }] })
+  const page = [say("user", "go"), call("a"), call("b"), say("assistant", "done"), call("c"), say("user", "more")]
+  const rows = foldToolRuns(addPage(EMPTY, page, 0).entries)
+  expect(rows.map((row) => [row.index, row.text, row.tools.map((tool) => tool.name).join()])).toEqual([
+    [0, "go", ""],
+    [1, "", "a,b"],
+    [3, "done", "c"],
+    [5, "more", ""],
+  ])
 })
