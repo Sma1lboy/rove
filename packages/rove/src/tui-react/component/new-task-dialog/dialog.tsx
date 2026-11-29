@@ -45,8 +45,9 @@ export function NewTaskDialogView(props: NewTaskDialogProps) {
   const t = useT()
   const padX = useDialogPaddingX()
   const vm = useNewTaskViewModel(props)
-  // The sky is decoration: it shows only where the composer and an open picker still fit under it.
-  const plateFits = useTerminalSize().height >= PLATE_ROWS + 26
+  // The sky is decoration: it shows where the composer fits under it, and gives way to an open picker.
+  const pickerOpen = vm.field !== "prompt" && vm.field !== "confirm"
+  const plateFits = useTerminalSize().height >= PLATE_ROWS + (pickerOpen ? 26 : 18)
 
   const tabLabel: Record<DialogTab, string> = {
     existing: t("newTask.tabs.existing"),

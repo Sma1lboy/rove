@@ -187,7 +187,7 @@ rove
   across a TUI restart (`sidebar.collapsedTasks` / `sidebar.openedTasks` in the
   TUI's KV store), the selected child keeps its parent open, and search shows
   every row.
-  - A collapsed parent shows the child count and the most urgent child state.
+  - A collapsed parent shows the child count; its one status mark is the most urgent of itself and its children.
   - Indentation stops growing at 3 levels.
 - Each child shows a marker: shared directory (`⑂`) or own worktree (`⎇`).
 - Engine tabs are no longer sidebar rows. Shell and other non-engine tabs live

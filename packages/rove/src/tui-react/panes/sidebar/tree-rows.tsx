@@ -7,8 +7,8 @@
  *
  * A task is one conversation, so its row carries that conversation's status:
  * the daemon's row status (`row-status-sync.ts`) drawn through `rowStatusGlyph`.
- * A folded task also names how many children it hides and the most urgent
- * state among them.
+ * A folded task also names how many children it hides, and its status is the
+ * most urgent among itself and them.
  */
 
 import { TextAttributes } from "@opentui/core"
@@ -26,17 +26,11 @@ import {
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
 import { useMemo, useState } from "react"
-import { rowStatusGlyph } from "../../../lib/row-status-glyph"
-import { breathColor, breathGlyph } from "../../../tui/lib/breathe"
+import { breathColor } from "../../../tui/lib/breathe"
 import { dotsDip, dotsGlyph, litDots } from "../../../tui/lib/status-dots"
 import { currentBranch, pollCurrentBranch } from "../../../tui/panes/sidebar/git-head"
 import { remoteMarkLive, remoteRowCaption } from "../../../tui/panes/sidebar/machine-layer"
-import {
-  type SidebarRowView,
-  buildSidebarRowView,
-  sidebarTone,
-  withSpinnerFrame,
-} from "../../../tui/panes/sidebar/row-view"
+import { type SidebarRowView, buildSidebarRowView, withSpinnerFrame } from "../../../tui/panes/sidebar/row-view"
 import {
   type RemoteMark,
   type TreeFold,
@@ -52,7 +46,7 @@ import { ShimmerLabel } from "../../lib/shimmer-label"
 import { useGlyphs } from "../../lib/use-glyphs"
 import { useTabRowStatus, useTaskRowStatus } from "../../workspace/row-status-sync"
 import { CHEVRON_FOLDED, CHEVRON_OPEN } from "./chrome"
-import { useMostUrgentStatus } from "./fold-summary"
+import { moreUrgent, useMostUrgentStatus } from "./fold-summary"
 import { completionStampOf, useClockTick, useDonePulse, usePollOnClock, useSpinnerFrame } from "./row-cards"
 import { MoveChip, RowShell, type TreeRowShared, clusterCells, treeLabelBudget } from "./tree-row-shell"
 
@@ -62,6 +56,7 @@ const REMOTE_TITLE_CELLS = 12
 /** Fixed terminal glyphs, the routines twisty's exception: a child's directory is shared (`⑂`) or its own (`⎇`). */
 export const SHARED_MARK = "⑂"
 export const WORKTREE_MARK = "⎇"
+const NO_IDS: readonly string[] = []
 const FOLD_OPEN = CHEVRON_OPEN
 const FOLD_CLOSED = CHEVRON_FOLDED
 
@@ -112,11 +107,14 @@ function useStateCell(args: {
  * child's conversation is still its parent's tab, so it reads that tab; a
  * task-level job or deletion (the rollup's `busy`) shows over either.
  */
-function useTaskStateCell(task: Task, shared: TreeRowShared) {
+function useTaskStateCell(task: Task, shared: TreeRowShared, fold: TreeFold | undefined) {
   const alias = task.ptyAlias
   const rollup = useTaskRowStatus(task.id)
   const aliased = useTabRowStatus(alias?.taskId ?? task.id, alias?.tabId ?? "")
-  const status = alias && rollup?.kind !== "busy" ? aliased : rollup
+  const own = alias && rollup?.kind !== "busy" ? aliased : rollup
+  // A folded row has one mark: the most urgent of itself and what it hides.
+  const hidden = useMostUrgentStatus(fold?.descendantIds ?? NO_IDS, fold?.collapsed === true)
+  const status = useMemo(() => moreUrgent(own, hidden), [own, hidden])
   const cell = useStateCell({
     task,
     status,
@@ -126,14 +124,10 @@ function useTaskStateCell(task: Task, shared: TreeRowShared) {
   return { status, ...cell }
 }
 
-/** `▸ 3 ●` on a folded task: the fold, how many descendants it hides, and the most urgent of them. */
+/** `▸ 3` on a folded task: the fold and how many descendants it hides. */
 function FoldCluster(props: { readonly task: Task; readonly fold: TreeFold; readonly shared: TreeRowShared }) {
   const { theme } = useTheme()
-  const glyphs = useGlyphs()
   const { fold } = props
-  const urgent = useMostUrgentStatus(fold.descendantIds, fold.collapsed)
-  const mark = rowStatusGlyph(urgent, glyphs)
-  const frame = useSpinnerFrame(fold.collapsed && mark.spinning)
   return (
     <box
       flexDirection="row"
@@ -150,11 +144,6 @@ function FoldCluster(props: { readonly task: Task; readonly fold: TreeFold; read
       {fold.collapsed ? (
         <text fg={theme.textMuted} wrapMode="none">
           {String(fold.count)}
-        </text>
-      ) : null}
-      {fold.collapsed && urgent && (mark.spinning || mark.glyph !== glyphs.idle) ? (
-        <text fg={toneColor(theme, sidebarTone(mark.tone))} wrapMode="none">
-          {mark.spinning ? breathGlyph(glyphs.spinner, frame) : mark.glyph}
         </text>
       ) : null}
     </box>
@@ -199,7 +188,7 @@ export function WorktreeTreeRow(props: {
   usePollOnClock(livePath, pollCurrentBranch)
   const label = worktreeRowLabel(task, livePath ? { liveBranch: currentBranch(livePath) } : {})
   const moving = shared.movingRowId === props.rowId
-  const { status, rowView, fg, pulsing, frame } = useTaskStateCell(task, shared)
+  const { status, rowView, fg, pulsing, frame } = useTaskStateCell(task, shared, props.fold)
   // The deletion WORD is a task fact; the glyph is the daemon's.
   const deletionPhase = task.deletion?.phase
   const deleting = deletionPhase === "queued" || deletionPhase === "running"
@@ -252,8 +241,7 @@ export function WorktreeTreeRow(props: {
     (props.level !== undefined ? clusterCells(String(props.level)) : 0) +
     (extraRepoText ? clusterCells(extraRepoText) : 0) +
     (fold
-      ? clusterCells(fold.collapsed ? FOLD_CLOSED : FOLD_OPEN) +
-        (fold.collapsed ? clusterCells(String(fold.count)) + clusterCells(glyphs.idle) : 0)
+      ? clusterCells(fold.collapsed ? FOLD_CLOSED : FOLD_OPEN) + (fold.collapsed ? clusterCells(String(fold.count)) : 0)
       : 0) +
     (cloud ? clusterCells(cloud) : 0) +
     (task.pinned === true ? 2 : 0) +
