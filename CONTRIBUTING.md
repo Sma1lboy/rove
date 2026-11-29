@@ -77,7 +77,7 @@ live in [`docs/HARNESS.md`](./docs/HARNESS.md).
 ### Scope and style
 
 - Keep PRs focused. Cross-cutting changes should be surfaced and discussed first, not bundled in.
-- **Layout is flex-first.** opentui boxes follow Yoga flexbox semantics — use `flexGrow`/`flexShrink`/`flexBasis` for sizing, not hardcoded `width={N}`/`height={N}`. Hardcoded dimensions are acceptable only for documented conventions, fixed terminal glyphs, or modal overlays. See "Layout: flex-first, hardcode last" in [`CLAUDE.md`](./CLAUDE.md).
+- **Layout is flex-first.** opentui boxes follow Yoga flexbox semantics — use `flexGrow`/`flexShrink`/`flexBasis` for sizing, not hardcoded `width={N}`/`height={N}`. Hardcoded dimensions are acceptable only for documented conventions, fixed terminal glyphs, or modal overlays. See "Layout" in [`docs/agents/dev-loop.md`](./docs/agents/dev-loop.md).
 - **Engine adapters own UI data.** Neutral layers (TUI, orchestrator) must not hard-code Claude/Codex-specific strings, parse vendor transcript files, or derive vendor-specific metrics. Product names, model catalogs, history, and usage metrics all come from the engine contract (`AIEngine.identity`, `EngineCapabilities`, `EngineHistory`). If a pane needs engine-specific data, extend the engine contract first.
 - Background consumers subscribe as `role: "pane"` (the default). `role: "gui"` is reserved for an attached TUI or browser whose lifetime represents a human client — getting this wrong breaks daemon shutdown. See "Daemon lifecycle" in [`AGENTS.md`](./AGENTS.md).
 - Diagrams in `docs/` use Mermaid fences, not ASCII art (tiny ≤3-node relationships excepted).

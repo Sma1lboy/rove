@@ -23,4 +23,4 @@ If your output contradicts an existing ADR, surface it explicitly rather than si
 
 > _Contradicts ADR-0003 (daemon owns web transport) — but worth reopening because…_
 
-Also remember the repo-wide rule from `CLAUDE.md`: the docs are the source of truth — if docs and implementation disagree, surface the mismatch before widening scope.
+Also remember the repo-wide rule from `AGENTS.md`: the docs are the source of truth — if docs and implementation disagree, surface the mismatch before widening scope.

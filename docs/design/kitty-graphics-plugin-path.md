@@ -267,7 +267,7 @@ a dialect it can emit.
 viewer, a chart pane or a PDF preview would use the same verb. A tab kind
 means the neutral TUI layer owns a unix socket protocol, an `init` handshake
 and a browser process's lifecycle — vendor machinery in the layer that
-[CLAUDE.md](../../CLAUDE.md) keeps vendor-free — and the transport above still
+[AGENTS.md](../../AGENTS.md) keeps vendor-free — and the transport above still
 has to be built underneath it.
 
 ---
