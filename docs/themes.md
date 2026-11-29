@@ -204,6 +204,30 @@ Returning `defaultNode` inside a wrapper adds to a slot without rebuilding it.
 Edits to `theme.json` or `components/` show after a hard refresh of the page;
 nothing is rebuilt and the bridge keeps running.
 
+`data` holds the slot's fields from the table above, with the actions that go
+with them (`onSelect`, `onToggle`, `onClose` and so on). Two slots carry more
+than their own row:
+
+- **`rail.row`**: `onMenu` opens the row's menu. Pass it the `contextmenu`
+  event (`onContextMenu={data.onMenu}`), or a custom row has no way to rename,
+  archive or delete its session.
+- **`panel.section`**, for a component only:
+  - `commits`: the branch's commits ahead of its base, newest first, each `{ sha, subject }`.
+  - `sessions`: every session in the list, each `{ id, title, repo, branch,
+    engineName, engineColor, statusKind, since, ahead, pr, selected, onSelect }`.
+    `since` is when the session entered `statusKind`, in epoch milliseconds
+    (`0` when unknown). Rove reports a session's state and when it began, not
+    its history.
+  - `index`: the column's place in the panel. The panel can show several
+    columns side by side and calls the component once for each, so one that
+    adds a header usually draws it only at `index === 0`.
+
+A component file may import other files in the package (`./shared.tsx`).
+
+On a phone the session list keeps Rove's own rows, which carry the swipe
+actions, and a panel has no header of its own. A package's colours and its
+`panel.section` still apply there.
+
 ### When a package is broken
 
 - **`theme.json` does not load** (bad JSON, a bad colour, an unknown key, a
@@ -221,16 +245,31 @@ The banner and the Settings page both have **Switch to the default theme**.
 
 ### Examples
 
-Two packages to copy are in the repository:
+Six packages to copy are in the repository. Each has a light and a dark palette.
 
-- [`docs/examples/themes/ticket-cards/`](./examples/themes/ticket-cards/): its
-  own palette, floating card panes, an engine-tinted session row and a status strip.
-- [`docs/examples/themes/status-inspector/`](./examples/themes/status-inspector/):
-  extends `claude`, lays out two-line rail rows from fields, and adds a status
-  header above the right panel.
+| Package | What it draws |
+|---|---|
+| [`zen`](./examples/themes/zen/) | The plainest one, meant as a base to start from. No cards or fills: a session is one line of type, its dot breathes while it runs, and the title gets heavier the more it needs you. |
+| [`receipt`](./examples/themes/receipt/) | Sessions as receipt line items, status where the price would be. The right panel prints the selected session as a receipt: one line per commit, a stamp for its status. |
+| [`subway`](./examples/themes/subway/) | The right panel draws the branch as a subway line: a station per commit, a dashed stretch for uncommitted work, the pull request as the interchange back to the base. The repo's other sessions run under it. |
+| [`swimlane`](./examples/themes/swimlane/) | The right panel draws one time lane per session, a bar for each stretch it ran, waited for you, finished or stopped, starting from the state it was in when the page opened. |
+| [`ticket-cards`](./examples/themes/ticket-cards/) | Floating card panes, an engine-tinted session row and a status strip. |
+| [`status-inspector`](./examples/themes/status-inspector/) | Extends `claude`, lays out two-line rail rows from fields alone, and adds a status header above the right panel. |
+
+![zen: sessions as single lines of type separated by hairlines](assets/themes/zen.png)
+
+![receipt: sessions as receipt line items and the selected session printed as a receipt](assets/themes/receipt.png)
+
+![subway: the selected branch drawn as a subway line with a station per commit](assets/themes/subway.png)
+
+![swimlane: one time lane per session](assets/themes/swimlane.png)
+
+![ticket-cards: floating card panes with engine-tinted session rows](assets/themes/ticket-cards.png)
+
+![status-inspector: two-line rail rows and a status header above the right panel](assets/themes/status-inspector.png)
 
 ```sh
-rove theme add docs/examples/themes/ticket-cards --use
+rove theme add docs/examples/themes/zen --use
 ```
 
 ## CLI

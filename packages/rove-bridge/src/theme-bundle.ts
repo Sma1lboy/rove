@@ -4,6 +4,7 @@
  * under strict `script-src 'self'` CSP, sharing the host's single React instance.
  */
 
+import { realpathSync } from "node:fs"
 import { dirname, resolve, sep } from "node:path"
 import { scanUserThemes } from "@sma1lboy/rove-core/theme/loader.ts"
 import { isThemeName } from "@sma1lboy/rove-core/theme/name.ts"
@@ -84,7 +85,8 @@ function buildEntrySource(pack: LoadedThemePackage): string {
 }
 
 function hostPlugin(pack: LoadedThemePackage, entrySource: string): BunPlugin {
-  const packRoot = resolve(pack.dir)
+  // The bundler hands back real paths, so a themes dir behind a symlink must be compared as one.
+  const packRoot = realpathSync(resolve(pack.dir))
   return {
     name: "rove-theme-host",
     setup(build) {
@@ -96,9 +98,10 @@ function hostPlugin(pack: LoadedThemePackage, entrySource: string): BunPlugin {
         contents: entrySource,
         loader: "ts",
       }))
-      build.onResolve({ filter: /^react$/ }, () => ({ path: "react", namespace: "rove-ap-shim" }))
+      // Not named "react": the bundler wraps a module of that name as CommonJS and drops the shim's exports.
+      build.onResolve({ filter: /^react$/ }, () => ({ path: "host-react", namespace: "rove-ap-shim" }))
       build.onResolve({ filter: /^react\/jsx-(?:dev-)?runtime$/ }, () => ({
-        path: "react/jsx-runtime",
+        path: "host-jsx-runtime",
         namespace: "rove-ap-shim",
       }))
       build.onResolve({ filter: /^@rove\/theme$/ }, () => ({
@@ -106,8 +109,8 @@ function hostPlugin(pack: LoadedThemePackage, entrySource: string): BunPlugin {
         namespace: "rove-ap-shim",
       }))
       build.onLoad({ filter: /.*/, namespace: "rove-ap-shim" }, (args) => {
-        if (args.path === "react") return { contents: REACT_SHIM, loader: "js" }
-        if (args.path === "react/jsx-runtime") return { contents: JSX_RUNTIME_SHIM, loader: "js" }
+        if (args.path === "host-react") return { contents: REACT_SHIM, loader: "js" }
+        if (args.path === "host-jsx-runtime") return { contents: JSX_RUNTIME_SHIM, loader: "js" }
         return { contents: HOST_SHIM, loader: "js" }
       })
       // Keep relative imports strictly inside the pack directory.
@@ -121,6 +124,14 @@ function hostPlugin(pack: LoadedThemePackage, entrySource: string): BunPlugin {
       })
     },
   }
+}
+
+/** A thrown build carries its reasons in `errors`; its own message is only "Bundle failed". */
+function buildErrorMessage(err: unknown): string {
+  const nested =
+    err instanceof AggregateError ? err.errors.map((e) => (e instanceof Error ? e.message : String(e))) : []
+  if (nested.length > 0) return [...new Set(nested)].join("; ")
+  return err instanceof Error ? err.message : String(err)
 }
 
 /** Compile all custom components of a pack into one browser ESM module, cached by fingerprint. */
@@ -185,7 +196,7 @@ export async function bundleThemePackage(pack: LoadedThemePackage): Promise<Them
         id: pack.id,
         file: pack.components[0]?.relPath ?? THEME_PACKAGE_FILE,
         ...(pack.components[0] ? { slot: pack.components[0].slot } : {}),
-        message: err instanceof Error ? err.message : String(err),
+        message: buildErrorMessage(err),
       },
     }
     bundleCache.set(pack.id, fail)

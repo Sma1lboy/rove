@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { resolveThemeSlotHex } from "@sma1lboy/rove-core/theme/hex.ts"
@@ -22,6 +22,65 @@ function withTempDir(fn: (dir: string) => Promise<void> | void): Promise<void> {
 afterEach(() => clearThemeBundleCache())
 
 describe("theme package bundling & ops", () => {
+  test("every example package in docs/ loads and its components bundle", async () => {
+    const scanned = scanUserThemes(join(import.meta.dir, "../../../docs/examples/themes"))
+    expect(scanned.errors).toEqual([])
+    const built = await Promise.all(
+      scanned.themes.flatMap((theme) => (theme.package ? [bundleThemePackage(theme.package)] : [])),
+    )
+    expect(built.flatMap((result) => (result.ok ? [] : [result.error]))).toEqual([])
+    expect(built.length).toBeGreaterThan(0)
+  })
+
+  test("a component gets the host's hooks and may import a sibling file, with the themes dir behind a symlink", async () => {
+    await withTempDir(async (real) => {
+      const packDir = join(real, "themes", "lanes")
+      mkdirSync(join(packDir, "components"), { recursive: true })
+      writeFileSync(join(packDir, "components", "shared.tsx"), `export const LABEL = "lane"\n`)
+      writeFileSync(
+        join(packDir, "components", "Row.tsx"),
+        `import React, { useState } from "react"
+import { LABEL } from "./shared.tsx"
+export default function Row() {
+  const [n] = useState(7)
+  return <React.Fragment>{LABEL}:{n}</React.Fragment>
+}
+`,
+      )
+      writeFileSync(
+        join(packDir, "theme.json"),
+        JSON.stringify({
+          theme: { background: "#111110" },
+          slots: { "rail.row": { component: "components/Row.tsx" } },
+        }),
+      )
+      const linked = join(real, "linked")
+      symlinkSync(join(real, "themes"), linked)
+
+      const loaded = loadThemePackage(join(linked, "lanes"), "lanes")
+      if (!loaded.ok) throw new Error(loaded.error.message)
+      const built = await bundleThemePackage(loaded.pack)
+      if (!built.ok) throw new Error(built.error.message)
+
+      const Fragment = Symbol("fragment")
+      const jsx = (type: unknown, props: { children?: unknown }) => ({ type, children: props.children })
+      const host = globalThis as { __ROVE_THEME_HOST__?: unknown }
+      host.__ROVE_THEME_HOST__ = {
+        React: { Fragment, useState: (initial: number) => [initial * 6] },
+        jsxRuntime: { Fragment, jsx, jsxs: jsx, jsxDEV: jsx },
+      }
+      try {
+        // A fresh directory: the runtime remembers the listing of one it has already read.
+        const file = join(mkdtempSync(join(real, "out-")), "bundle.mjs")
+        writeFileSync(file, built.code)
+        const mod = (await import(file)) as { slots: Record<string, () => unknown> }
+        expect(mod.slots["rail.row"]?.()).toEqual({ type: Fragment, children: ["lane", ":", 42] })
+      } finally {
+        host.__ROVE_THEME_HOST__ = undefined
+      }
+    })
+  })
+
   test("bundles custom TSX component with host React shim and serves it over HTTP", async () => {
     await withTempDir(async (root) => {
       const packDir = join(root, "ticket-pack")

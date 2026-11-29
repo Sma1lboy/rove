@@ -62,6 +62,29 @@ export interface SlotDiffStats {
   readonly removed: number
 }
 
+export interface SlotCommit {
+  readonly sha: string
+  readonly subject: string
+}
+
+/** One session of the list, for a panel that draws more than the selected one. */
+export interface SlotSession {
+  readonly id: string
+  readonly title: string
+  readonly repo?: string
+  readonly branch?: string
+  readonly engineName?: string
+  readonly engineColor?: string
+  readonly statusKind: string
+  /** When it entered `statusKind` (ms epoch); 0 when unknown. */
+  readonly since: number
+  /** Commits its branch is ahead of its base. */
+  readonly ahead?: number
+  readonly pr?: SlotPrInfo
+  readonly selected: boolean
+  readonly onSelect: () => void
+}
+
 export interface SlotUsageReading {
   readonly label: string
   readonly pct: number | null
@@ -120,6 +143,8 @@ export interface RailRowSlotData {
   readonly diffStats?: SlotDiffStats
   readonly cost?: string
   readonly onSelect: () => void
+  /** Opens the row's menu; pass it the `contextmenu` event. */
+  readonly onMenu?: (event: unknown) => void
 }
 
 export interface RailFooterSlotData {
@@ -159,6 +184,8 @@ export interface PanelTabsSlotData {
 
 export interface PanelSectionSlotData {
   readonly taskId: string
+  /** The column's place in the panel, 0 = leftmost. */
+  readonly index: number
   readonly kind: string
   readonly title: string
   readonly branch?: string
@@ -171,6 +198,10 @@ export interface PanelSectionSlotData {
   readonly todos?: { readonly done: number; readonly total: number }
   readonly pr?: SlotPrInfo
   readonly cost?: string
+  /** The branch's commits ahead of its base, newest first. Only a component gets it. */
+  readonly commits?: readonly SlotCommit[]
+  /** Every session in the list. Only a component gets it. */
+  readonly sessions?: readonly SlotSession[]
 }
 
 export interface StatusBarSlotData {
