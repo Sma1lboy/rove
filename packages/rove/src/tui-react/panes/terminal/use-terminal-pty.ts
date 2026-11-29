@@ -23,8 +23,11 @@ import type {
 } from "../../../tui/panes/terminal/pty"
 import type { PtyRegistry } from "../../../tui/panes/terminal/registry"
 import type { RowWrapFlags } from "../../../tui/panes/terminal/terminal-wrap"
+import { useDedupedState } from "../../lib/use-deduped-state"
 import { useLatest } from "../../lib/use-latest"
 import { terminalFrameScheduler } from "./terminal-frame-scheduler"
+
+const NO_ROWS: readonly TerminalRow[] = []
 
 /** Stable empty flags for backends that report none. */
 const NO_WRAP: RowWrapFlags = []
@@ -72,13 +75,14 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
   const [pty, setPty] = useState<TaskPty | null>(null)
   // Surfaced when `registry.acquire()` throws, or the pane renders blank.
   const [acquireError, setAcquireError] = useState<string | null>(null)
-  const [snapshot, setSnapshot] = useState<readonly TerminalRow[]>([])
+  // Deduped: `onData` replays the current frame on subscribe, and a switch would pay a commit for it.
+  const [snapshot, setSnapshot] = useDedupedState<readonly TerminalRow[]>(NO_ROWS)
   const snapshotWindowRef = useRef<TerminalSnapshotWindow | null>(null)
   // A ref written in the `onData` that calls `setSnapshot`, so that render sees matching flags.
   const wrappedRef = useRef<RowWrapFlags>(NO_WRAP)
-  const [cursor, setCursor] = useState<CursorPos | null>(null)
+  const [cursor, setCursor] = useDedupedState<CursorPos | null>(null)
   // Flips on PTY exit; the last snapshot stays, banner + F5 reset recover.
-  const [exited, setExited] = useState(false)
+  const [exited, setExited] = useDedupedState(false)
 
   const commandRef = useLatest(opts.command)
   const machineRef = useLatest(opts.machine)
@@ -102,7 +106,7 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
   useEffect(() => {
     if (!cwd || !taskId || !geometryReady) {
       setPty(null)
-      setSnapshot([])
+      setSnapshot(NO_ROWS)
       snapshotWindowRef.current = null
       wrappedRef.current = NO_WRAP
       setCursor(null)
@@ -128,17 +132,33 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
       const message = errorMessage(err)
       setAcquireError(message)
       setPty(null)
-      setSnapshot([])
+      setSnapshot(NO_ROWS)
       snapshotWindowRef.current = null
       wrappedRef.current = NO_WRAP
       setCursor(null)
       return
     }
     setAcquireError(null)
-    setSnapshot([])
+    // Primed in the same batch as `setPty`, so a switch paints the cached screen in one commit.
+    let primed: readonly TerminalRow[] = NO_ROWS
+    let primedCursor: CursorPos | null = null
     snapshotWindowRef.current = null
     wrappedRef.current = NO_WRAP
-    setCursor(null)
+    if (!handle.killed) {
+      try {
+        primed = handle.capture()
+        primedCursor = handle.captureCursor()
+        snapshotWindowRef.current = handle.captureWindow()
+        wrappedRef.current = handle.captureWrapped?.() ?? NO_WRAP
+      } catch {
+        primed = NO_ROWS
+        primedCursor = null
+        snapshotWindowRef.current = null
+        wrappedRef.current = NO_WRAP
+      }
+    }
+    setSnapshot(primed)
+    setCursor(primedCursor)
     setExited(handle.killed)
     setPty(handle)
     // Reset the caller's viewport on task switch — every task gets its own.
@@ -201,7 +221,7 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
           : registryRef.current.reset(nextTaskId, nextCwd, opts)
         if (!fresh) return
         setPty(fresh)
-        setSnapshot([])
+        setSnapshot(NO_ROWS)
         snapshotWindowRef.current = null
         wrappedRef.current = NO_WRAP
         setCursor(null)
@@ -211,7 +231,7 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
         // `registry.reset()` killed the old PTY first, so show the error, not a dead snapshot.
         setAcquireError(message)
         setPty(null)
-        setSnapshot([])
+        setSnapshot(NO_ROWS)
         snapshotWindowRef.current = null
         wrappedRef.current = NO_WRAP
         setCursor(null)
