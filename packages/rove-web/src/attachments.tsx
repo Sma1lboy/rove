@@ -59,7 +59,7 @@ export function AttachPicker(props: {
   children: ReactNode
 }) {
   return (
-    <label className={props.className} title={props.title}>
+    <label className={props.className} title={props.title} data-tp-part="composer-attach">
       {props.children}
       <input
         type="file"

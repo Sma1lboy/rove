@@ -366,7 +366,7 @@ export function TranscriptView({
   }
 
   return (
-    <div className={s.CHAT} data-tp-part="transcript">
+    <div className={s.CHAT} data-tp-part="transcript" data-live={live || undefined}>
       {bar && (
         <div className={s.CHAT_BAR} data-tp-part="transcript-bar">
           <input
