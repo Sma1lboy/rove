@@ -115,6 +115,16 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "/" },
   },
   {
+    // PROPOSED, awaiting owner sign-off (docs/design/keybinding-decisions.md).
+    // All tab only: `.` names what it hides. Free in the Files scope.
+    id: "files.hidden",
+    scope: "files",
+    keys: ["."],
+    category: "Files",
+    description: "Show or hide dot files and folders on the All tab",
+    hint: { keys: "." },
+  },
+  {
     // Only while searching; j/k reach the query. POSITIONAL: [down, up] pairs.
     id: "files.search.nav",
     scope: "files",

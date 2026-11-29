@@ -233,6 +233,7 @@ header's menu (**Move to top**, **Move up**, **Move down**).
 | `a` | Insert an `@path` mention into the engine pane |
 | `[` / `]` | Switch file tabs |
 | `/` | Search file names and text: `↑`/`↓` move, `enter` opens, `esc` closes (**proposed**, awaiting sign-off) |
+| `.` | On All, hide or show dot files and folders (**proposed**, awaiting sign-off) |
 
 `h` / `l` fold directories on both tabs — on Changes they also expand
 and collapse untracked-directory rows.

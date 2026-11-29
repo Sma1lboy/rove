@@ -48,6 +48,8 @@ export type FileTreeController = {
   openDiffAll?: () => void
   /** PROPOSED `/` — open the file name + text search row. */
   openSearch?: () => void
+  /** PROPOSED `.` — show / hide dot entries on the All tab. */
+  toggleHidden?: () => void
 }
 
 /**
@@ -84,6 +86,7 @@ export function fileTreeBindings(opts: FileTreeController): Binding[] {
     "files.diff": () => opts.openDiff?.(),
     "files.diffAll": () => opts.openDiffAll?.(),
     "files.search.enter": () => opts.openSearch?.(),
+    "files.hidden": () => opts.toggleHidden?.(),
   })
 }
 

@@ -392,6 +392,11 @@ skips binaries. A task on another machine matches names only. `↑`/`↓` move,
 `enter` opens the highlighted file as it would from the tree, and `esc`
 closes the search and brings the tree back.
 
+**Dot entries.** Press `.` on the All tab to hide files and folders whose name
+starts with a dot (`.github/`, `.env`, …) and again to show them. While they
+are hidden a line under the tabs says so. The choice holds across task
+switches until Rove restarts. The Changes tab and search still list them.
+
 The pane watches local worktrees for changes and also supports `r` for an
 explicit refresh. Set `ROVE_FILETREE_WATCH=0` to turn the watcher off and leave
 `r` as the only way to repopulate the list. See
