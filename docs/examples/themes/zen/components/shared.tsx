@@ -2,6 +2,7 @@ import type React from "react"
 import { useSyncExternalStore } from "react"
 import { CSS_CENTER } from "./css-center.ts"
 import { CSS_HOST } from "./css-host.ts"
+import { CSS_PHONE } from "./css-phone.ts"
 import { CSS_RIGHT } from "./css-right.ts"
 import { CSS_SHELL } from "./css-shell.ts"
 
@@ -9,7 +10,7 @@ import { CSS_SHELL } from "./css-shell.ts"
 export function Css() {
   return (
     <style href="rove-theme-zen" precedence="default">
-      {CSS_SHELL + CSS_CENTER + CSS_HOST + CSS_RIGHT}
+      {CSS_SHELL + CSS_CENTER + CSS_HOST + CSS_RIGHT + CSS_PHONE}
     </style>
   )
 }
@@ -35,6 +36,10 @@ const WORDS = {
     newIn: "新建会话于",
     inbox: "收件",
     settings: "设置",
+    settingsShort: "设",
+    sessionsTab: "会话",
+    gardenTab: "枯山水 · 观测",
+    more: "更多",
     toPaper: "纸",
     toInk: "墨",
     modeHint: "切换宣纸 / 墨夜",
@@ -97,6 +102,10 @@ const WORDS = {
     newIn: "New session in",
     inbox: "Inbox",
     settings: "Settings",
+    settingsShort: "settings",
+    sessionsTab: "Sessions",
+    gardenTab: "Garden",
+    more: "More",
     toPaper: "paper",
     toInk: "ink",
     modeHint: "Switch washi / sumi",

@@ -23,7 +23,7 @@ interface Props {
 }
 
 /** A session as one line of type: weight and the breathing dot carry the status; selected, an engine hairline and a sub-line. */
-export default function Row({ data, locale }: Props) {
+export default function Row({ data, locale, slot }: Props & { readonly slot?: string }) {
   const w = words(locale)
   const status = zenStatus(data.statusKind, data.pr?.state)
   const mine = (data.activity ?? []).filter((e) => e.sessionId === data.id && e.kind !== "thinking")
@@ -59,10 +59,10 @@ export default function Row({ data, locale }: Props) {
   return (
     <button
       type="button"
-      className="zen-root zen-row"
+      className={slot === "phone.row" ? "zen-root zen-row zen-prow" : "zen-root zen-row"}
       data-status={status}
       aria-current={data.selected || undefined}
-      style={{ paddingLeft: 28 + data.depth * 14, "--zc": color } as CSSProperties}
+      style={{ paddingLeft: (slot === "phone.row" ? 20 : 28) + data.depth * 14, "--zc": color } as CSSProperties}
       onClick={data.onSelect}
       onContextMenu={data.onMenu as React.MouseEventHandler}
     >

@@ -1,6 +1,8 @@
 import { ui } from "@rove/theme"
 import type React from "react"
-import { setCentreView, useCentreView } from "./paper.tsx"
+import { Feed } from "./Feed.tsx"
+import type { ReceiptData } from "./Receipt.tsx"
+import { FEED_VIEW, setCentreView, useCentreView } from "./paper.tsx"
 import { Css } from "./style.tsx"
 import { words } from "./words.ts"
 
@@ -16,7 +18,9 @@ interface BodyProps {
     readonly model?: string
     readonly statusKind: string
     readonly activeTab?: string
-  }
+    readonly narrow?: boolean
+    readonly packageView?: string | null
+  } & ReceiptData
   readonly defaultNode: React.ReactNode
   readonly locale: string
 }
@@ -28,6 +32,14 @@ const SHOW = { thinking: true, output: true, duration: true, edits: true, open: 
 export default function SessionBody({ data, defaultNode, locale }: BodyProps) {
   const w = words(locale)
   const view = useCentreView()
+  // On a phone the bottom tabs pick the pane: the feed is the package's own (Rove draws its own views itself).
+  if (data.narrow && data.packageView === FEED_VIEW)
+    return (
+      <div className="rc-root rc-panel rc-pfeed">
+        <Css />
+        <Feed data={data} locale={locale} />
+      </div>
+    )
   const running = data.statusKind === "running"
   const banner =
     data.statusKind === "needs-input"
@@ -79,7 +91,11 @@ export default function SessionBody({ data, defaultNode, locale }: BodyProps) {
             <span className="chev" aria-hidden="true">
               ❯
             </span>
-            <ui.Composer taskId={data.taskId} placeholder={w("composer")} sendLabel={w("send")} />
+            <ui.Composer
+              taskId={data.taskId}
+              placeholder={w(data.narrow ? "composerShort" : "composer")}
+              sendLabel={w("send")}
+            />
           </div>
         )}
         {/* The terminal stays mounted, after the log and its composer, so switching back does not restart its stream. */}

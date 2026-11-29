@@ -1,6 +1,6 @@
 import { type Mode, Style, hhmm, root, words } from "./shared.tsx"
 
-interface Reading {
+export interface Reading {
   readonly label: string
   readonly pct: number | null
   readonly tone: "ok" | "warn" | "crit"
@@ -30,9 +30,27 @@ export default function RailFoot({ data, mode, locale }: Props) {
   return (
     <div {...root(mode, "sw-rfoot")}>
       <Style />
-      {data.usage.map((u) => {
+      <PowerBars usage={data.usage} resets={t.resets} />
+      <div className="sw-rlinks">
+        <button type="button" className="sw-rlink" onClick={data.onOpenInbox}>
+          {t.inbox}
+          {data.unreadCount > 0 ? ` ${data.unreadCount}` : ""}
+        </button>
+        <button type="button" className="sw-rlink" onClick={data.onOpenSettings}>
+          ⚙ {data.settingsLabel || t.settings}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** One bar per engine quota window, in the engine's colour, with the window and percent. */
+export function PowerBars({ usage, resets }: { usage: readonly Reading[]; resets: string }) {
+  return (
+    <>
+      {usage.map((u) => {
         const c = TONE[u.tone] ?? u.engineColor ?? "var(--sw-ink2)"
-        const reset = u.resetsAt ? ` · ${t.resets} ${hhmm(u.resetsAt)}` : ""
+        const reset = u.resetsAt ? ` · ${resets} ${hhmm(u.resetsAt)}` : ""
         return (
           <div className="sw-power" key={`${u.label}:${u.window ?? ""}`} title={`${u.detail ?? u.label}${reset}`}>
             <span style={{ color: u.engineColor ?? "var(--sw-ink2)" }}>● {u.label}</span>
@@ -45,15 +63,6 @@ export default function RailFoot({ data, mode, locale }: Props) {
           </div>
         )
       })}
-      <div className="sw-rlinks">
-        <button type="button" className="sw-rlink" onClick={data.onOpenInbox}>
-          {t.inbox}
-          {data.unreadCount > 0 ? ` ${data.unreadCount}` : ""}
-        </button>
-        <button type="button" className="sw-rlink" onClick={data.onOpenSettings}>
-          ⚙ {data.settingsLabel || t.settings}
-        </button>
-      </div>
-    </div>
+    </>
   )
 }

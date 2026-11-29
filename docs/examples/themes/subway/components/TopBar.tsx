@@ -5,11 +5,9 @@ import {
   type Mode,
   type Session,
   Style,
-  clip,
-  lineCodes,
+  ledText,
   pad2,
   root,
-  toolName,
   useNow,
   words,
 } from "./shared.tsx"
@@ -39,15 +37,7 @@ export default function TopBar({ data, mode, locale }: Props) {
   const t = words(locale)
   const now = useNow(1000)
   const d = new Date(now)
-  const codes = lineCodes(data.sessions)
-  const last = data.activity?.length ? data.activity[data.activity.length - 1] : undefined
-  const lastSession = last ? data.sessions?.find((s) => s.id === last.sessionId) : undefined
-  const running = data.counts.working ?? 0
-  const led = last
-    ? `▶ ${codes.get(last.sessionId) ?? ""} ${clip(lastSession?.title ?? "", 28)} · ${[last.kind.startsWith("tool") ? toolName(last.detail) : last.detail || last.kind, last.summary && clip(last.summary, 60)].filter(Boolean).join(" ")} · ${t.ledRunning(running)}`
-    : running > 0
-      ? `▶ ${t.ledRunning(running)}`
-      : t.ledIdle
+  const { text: led, session: lastSession } = ledText(t, data.sessions, data.activity, data.counts.working ?? 0)
   return (
     <div {...root(mode, "sw-top")}>
       <Style />

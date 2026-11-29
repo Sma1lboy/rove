@@ -1,10 +1,16 @@
 /** One task or header row of the rail: its marks, chips and fold count. The list and its menus are `rail-view.tsx`. */
 
+import type {
+  RailGroupHeaderSlotData,
+  RailRowSlotData,
+  ThemePackageManifest,
+} from "@sma1lboy/rove-core/theme/package/index.ts"
 import type { MouseEvent } from "react"
 import type { RowStatus, TabRow, TaskRow } from "rove-bridge/protocol"
 import { t } from "./i18n/index.ts"
 import { CloudMark } from "./machines-view.tsx"
 import { PrChip } from "./pr-chip.tsx"
+import type { Mode } from "./prefs-theme.ts"
 import type { TreeGuide } from "./rail-blocks.ts"
 import type { DragProps, RowPlace } from "./rail-drag.ts"
 import { agentless, statusMark } from "./rail-glyphs.ts"
@@ -93,22 +99,7 @@ export function RailRow(props: {
         />
       </h2>
     )
-    return (
-      <ThemeSlot
-        slot="rail.groupHeader"
-        data={{
-          id: row.id,
-          kind: row.kind,
-          label: row.label,
-          repo: row.kind === "project" && !row.noProject ? row.repo : undefined,
-          count: props.count ?? 0,
-          collapsed: !!props.collapsed,
-          onToggle: () => props.onClick(),
-          onNewTask: props.onNewTask,
-        }}
-        fallback={head}
-      />
-    )
+    return <ThemeSlot slot="rail.groupHeader" data={groupSlotData(props)} fallback={head} />
   }
   const task = row.task
   const running = task.rowStatus?.kind === "running"
@@ -194,6 +185,31 @@ export function RailRow(props: {
   ) : (
     button
   )
+  return <ThemeSlot slot="rail.row" data={rowSlotData(props, pack?.manifest, mode)} fallback={rowNode} />
+}
+
+type RowProps = Parameters<typeof RailRow>[0]
+
+/** A group header as `rail.groupHeader` and `phone.groupHeader` get it. */
+export function groupSlotData(props: RowProps): RailGroupHeaderSlotData {
+  const row = props.row as Extract<NavRow, { kind: "project" | "state" }>
+  return {
+    id: row.id,
+    kind: row.kind,
+    label: row.label,
+    repo: row.kind === "project" && !row.noProject ? row.repo : undefined,
+    count: props.count ?? 0,
+    collapsed: !!props.collapsed,
+    onToggle: () => props.onClick(),
+    onNewTask: props.onNewTask,
+  }
+}
+
+/** A session row as `rail.row` and `phone.row` get it. */
+export function rowSlotData(props: RowProps, manifest: ThemePackageManifest | undefined, mode: Mode): RailRowSlotData {
+  const row = props.row as Extract<NavRow, { kind: "task" }>
+  const task = row.task
+  const status = row.fold?.collapsed ? props.rollup : task.rowStatus
   const diffStats =
     task.changes && !("unreadable" in task.changes)
       ? { files: 0, added: task.changes.added, removed: task.changes.deleted }
@@ -207,39 +223,33 @@ export function RailRow(props: {
         : ageMs < 3_600_000
           ? `${Math.round(ageMs / 60_000)}m`
           : `${Math.round(ageMs / 3_600_000)}h`
-  return (
-    <ThemeSlot
-      slot="rail.row"
-      data={{
-        id: task.id,
-        title: row.attempt ?? task.label,
-        branch: task.branch || undefined,
-        repo: props.repo ?? (task.repo ? task.repo.split("/").pop() : undefined),
-        worktree: ownWorktree(task),
-        engineId: task.engine?.id ?? undefined,
-        engineName: task.engine?.name,
-        model: task.model,
-        engineFamily: task.engine?.protocol,
-        engineColor: engineColorForPack(pack?.manifest, task.engine, mode),
-        statusKind: status?.kind ?? "idle",
-        statusLabel: status?.kind ?? "idle",
-        selected: props.selected,
-        cursor: props.cursor,
-        stale: props.stale,
-        pinned: Boolean(task.pinned),
-        depth: row.depth,
-        pr: task.pr?.number ? { number: task.pr.number, state: task.pr.lifecycle, url: task.pr.url } : undefined,
-        todos: count ?? undefined,
-        tokens: task.rowTokens?.map((tok) => ({ key: tok.source, text: tok.text })),
-        age,
-        cloud: props.cloud,
-        diffStats,
-        onSelect: () => props.onClick(),
-        onMenu: (event) => props.onMenu(event as MouseEvent),
-      }}
-      fallback={rowNode}
-    />
-  )
+  return {
+    id: task.id,
+    title: row.attempt ?? task.label,
+    branch: task.branch || undefined,
+    repo: props.repo ?? (task.repo ? task.repo.split("/").pop() : undefined),
+    worktree: ownWorktree(task),
+    engineId: task.engine?.id ?? undefined,
+    engineName: task.engine?.name,
+    model: task.model,
+    engineFamily: task.engine?.protocol,
+    engineColor: engineColorForPack(manifest, task.engine, mode),
+    statusKind: status?.kind ?? "idle",
+    statusLabel: status?.kind ?? "idle",
+    selected: props.selected,
+    cursor: props.cursor,
+    stale: props.stale,
+    pinned: Boolean(task.pinned),
+    depth: row.depth,
+    pr: task.pr?.number ? { number: task.pr.number, state: task.pr.lifecycle, url: task.pr.url } : undefined,
+    todos: todoCount(task) ?? undefined,
+    tokens: task.rowTokens?.map((tok) => ({ key: tok.source, text: tok.text })),
+    age,
+    cloud: props.cloud,
+    diffStats,
+    onSelect: () => props.onClick(),
+    onMenu: (event) => props.onMenu(event as MouseEvent),
+  }
 }
 
 /** A parent's fold, as the project header's: `3 ›` when folded (a click unfolds), an open chevron on hover that folds. The menu and the keyboard fold it too. */

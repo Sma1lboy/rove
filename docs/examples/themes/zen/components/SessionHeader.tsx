@@ -12,6 +12,10 @@ interface Props {
     readonly model?: string
     readonly statusKind: string
     readonly narrow?: boolean
+    readonly packageView?: string | null
+    readonly onPackageView?: (view: string | null) => void
+    readonly onShowView?: (kind: string) => void
+    readonly view?: string
     readonly tabs: readonly { id: string; label: string; active: boolean }[]
     readonly onSelectTab: (tabId: string) => void
     readonly sessions?: readonly { id: string; pr?: { state: string } }[]
@@ -22,6 +26,13 @@ interface Props {
 export default function SessionHeader({ data, locale }: Props) {
   const w = words(locale)
   const view = useView()
+  // On a phone, Rove's own views (Files, Diff…) or the garden can fill the pane: then neither switch is pressed.
+  const away = !!data.packageView || (!!data.narrow && !!data.view && data.view !== "terminal")
+  // On a phone 对话 or 终端 also leaves whatever Rove view or package view fills the pane.
+  const show = (next: "transcript" | "terminal") => {
+    setView(next)
+    if (data.narrow) data.onShowView?.("terminal")
+  }
   const at = data.sessions?.findIndex((s) => s.id === data.taskId) ?? -1
   const status = zenStatus(data.statusKind, data.sessions?.[at]?.pr?.state)
   return (
@@ -57,8 +68,8 @@ export default function SessionHeader({ data, locale }: Props) {
           <button
             type="button"
             className="zen-vbtn"
-            aria-pressed={view === "transcript"}
-            onClick={() => setView("transcript")}
+            aria-pressed={!away && view === "transcript"}
+            onClick={() => show("transcript")}
           >
             {w.transcript}
           </button>
@@ -69,10 +80,10 @@ export default function SessionHeader({ data, locale }: Props) {
                 type="button"
                 className="zen-vbtn"
                 title={tab.label}
-                aria-pressed={view === "terminal" && tab.active}
+                aria-pressed={!away && view === "terminal" && tab.active}
                 onClick={() => {
                   data.onSelectTab(tab.id)
-                  setView("terminal")
+                  show("terminal")
                 }}
               >
                 {i === 0 ? w.terminal : `${i + 1}`}
@@ -82,8 +93,8 @@ export default function SessionHeader({ data, locale }: Props) {
             <button
               type="button"
               className="zen-vbtn"
-              aria-pressed={view === "terminal"}
-              onClick={() => setView("terminal")}
+              aria-pressed={!away && view === "terminal"}
+              onClick={() => show("terminal")}
             >
               {w.terminal}
             </button>

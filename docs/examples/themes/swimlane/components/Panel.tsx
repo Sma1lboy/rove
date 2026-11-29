@@ -1,6 +1,6 @@
 import React, { type CSSProperties, type ReactNode, useState } from "react"
 import type { Entry } from "./Transcript.tsx"
-import { Lanes, Wave } from "./lanes.tsx"
+import { Lanes } from "./lanes.tsx"
 import {
   type Activity,
   Css,
@@ -22,6 +22,7 @@ import {
   useStore,
   words,
 } from "./shared.tsx"
+import { Wave } from "./wave.tsx"
 
 interface PanelProps {
   readonly data: {
@@ -32,9 +33,11 @@ interface PanelProps {
     readonly engineFamily?: string
     readonly engineColor?: string
     readonly diffStats?: { readonly added: number; readonly removed: number }
-    readonly views: readonly { readonly kind: string; readonly title: string; readonly open: boolean }[]
+    readonly views: readonly { readonly kind: string; readonly title: string; readonly open?: boolean }[]
     readonly activeView?: string
-    readonly onShowView: (kind: string) => void
+    readonly onShowView?: (kind: string) => void
+    /** Drawn as a phone view by `session.body`. */
+    readonly narrow?: boolean
     readonly sessions?: readonly Session[]
     readonly activity?: readonly Activity[]
     readonly transcript?: readonly Entry[]
@@ -106,9 +109,11 @@ function Trace({ data, w }: { data: PanelProps["data"]; w: Words }) {
 }
 
 /** The right column: Swimlane, Trace and Rove's own views as tabs; a time window, a legend, the lanes, the wave. */
-export default function Panel({ data, defaultNode, mode, locale }: PanelProps) {
+export function Panel({ data, defaultNode, mode, locale }: PanelProps) {
   const w = words(locale)
-  const tab = useStore(panelTab)
+  const picked = useStore(panelTab)
+  // A phone shows the lanes and the trace; Diff leaves them for Rove's view, the rest are in the bar's menu.
+  const tab = data.narrow && picked !== "trace" ? "swimlane" : picked
   const windowMs = useStore(laneWindow)
   const arcs = useStore(arcsOn)
   const [paused, setPaused] = useState<number | null>(null)
@@ -121,9 +126,9 @@ export default function Panel({ data, defaultNode, mode, locale }: PanelProps) {
   // A Rove view the frame shows on its own when its tab is picked.
   const pick = (kind: string) => {
     panelTab.set(kind)
-    if (kind !== "swimlane" && kind !== "trace") data.onShowView(kind)
+    if (kind !== "swimlane" && kind !== "trace") data.onShowView?.(kind)
   }
-  const views = data.views.filter((v) => v.kind !== "diff")
+  const views = data.narrow ? [] : data.views.filter((v) => v.kind !== "diff")
   const style = { "--sw-eng": data.engineColor ?? "var(--sw-claude)" } as CSSProperties
   const legend: { kind: ToolKind | "think" | "wait" | "failed"; label: string }[] = [
     { kind: "read", label: w.read },
@@ -142,7 +147,7 @@ export default function Panel({ data, defaultNode, mode, locale }: PanelProps) {
   const waiting = sessions.filter((s) => s.statusKind === "needs-input" || asked.has(s.id)).length
 
   return (
-    <div className="swl-stage" {...root(mode)} style={style}>
+    <div className={`swl-stage ${data.narrow ? "swl-narrow" : ""}`} {...root(mode)} style={style}>
       <Css />
       <div className="swl-shead">
         <div className="swl-stabs" role="tablist">
@@ -163,9 +168,17 @@ export default function Panel({ data, defaultNode, mode, locale }: PanelProps) {
             </svg>
             {w.trace}
           </button>
-          <button type="button" className="swl-stab" aria-pressed={tab === "diff"} onClick={() => pick("diff")}>
-            Diff {data.diffStats && data.diffStats.added > 0 && <span className="g">+{data.diffStats.added}</span>}
-          </button>
+          {(!data.narrow || data.onShowView) && (
+            <button
+              type="button"
+              className="swl-stab"
+              aria-pressed={tab === "diff"}
+              disabled={!data.taskId}
+              onClick={() => pick("diff")}
+            >
+              Diff {data.diffStats && data.diffStats.added > 0 && <span className="g">+{data.diffStats.added}</span>}
+            </button>
+          )}
           {views.map((v) => (
             <button
               type="button"
@@ -275,3 +288,44 @@ export default function Panel({ data, defaultNode, mode, locale }: PanelProps) {
     </div>
   )
 }
+
+/** The lanes as a phone pane of their own (`package.view`), with or without a session open. On a desktop the right panel has them. */
+export function LanesView({ data, mode, locale }: { data: LanesViewData; mode?: string; locale?: string }) {
+  if (!data.narrow) return null
+  const s = data.sessions?.find((x) => x.selected)
+  return (
+    <div className="swl-centre swl-narrow" {...root(mode)} style={{ flex: 1, minHeight: 0 }}>
+      <Css />
+      <Panel
+        data={{
+          taskId: s?.id ?? "",
+          title: s?.title ?? "",
+          engineName: s?.engineName,
+          engineFamily: s?.engineFamily,
+          engineColor: s?.engineColor,
+          views: [],
+          onShowView: data.onShowView,
+          narrow: true,
+          sessions: data.sessions,
+          activity: data.activity,
+          decisions: data.decisions,
+          transcript: s ? data.transcript : [],
+        }}
+        mode={mode}
+        locale={locale}
+      />
+    </div>
+  )
+}
+
+interface LanesViewData {
+  readonly narrow: boolean
+  /** Rove's view of the selected session, leaving the lanes. */
+  readonly onShowView: (kind: string) => void
+  readonly sessions?: readonly Session[]
+  readonly activity?: readonly Activity[]
+  readonly decisions?: readonly Decision[]
+  readonly transcript?: readonly Entry[]
+}
+
+export default Panel

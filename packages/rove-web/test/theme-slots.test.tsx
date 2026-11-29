@@ -6,6 +6,7 @@ import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
 import { SlotExtrasProvider, ThemeSlot } from "../src/theme-package/declarative.tsx"
+import { PhoneBarData, PhoneSlot } from "../src/theme-package/phone-slots.tsx"
 import { type ThemeSlotComponentProps, themePackageStore } from "../src/theme-package/runtime.ts"
 
 const EMPTY = themePackageStore.get()
@@ -64,6 +65,42 @@ describe("theme package slots", () => {
       expect(draw(slot)).toBe(`<i>${slot}:</i>`)
     },
   )
+
+  test.each(["phone.row", "phone.groupHeader", "phone.listHeader", "package.view"] as const)(
+    "a package component draws %s in place of the phone's own",
+    (slot) => {
+      activate({ [slot]: { component: "components/C.tsx" } }, { [slot]: Keys })
+      expect(draw(slot)).toBe(`<i>${slot}:</i>`)
+    },
+  )
+
+  test("the phone's bars reach a package with the pane and the ways to switch it, and stay Rove's own without one", () => {
+    const bars = { pane: "session", view: "terminal", packageView: "feed" } as never
+    const bar = (slot: "phone.topBar" | "phone.sessionHeader" | "phone.tabs") =>
+      renderToStaticMarkup(
+        <PhoneBarData value={bars}>
+          <PhoneSlot slot={slot} fallback={<b>built-in</b>} />
+        </PhoneBarData>,
+      )
+    expect(bar("phone.tabs")).toBe("<b>built-in</b>")
+    const Pane: AnyComponent = ({ data }) => {
+      const d = data as { pane: string; packageView: string }
+      return (
+        <i>
+          {d.pane}/{d.packageView}
+        </i>
+      )
+    }
+    activate(
+      { "phone.tabs": { component: "components/C.tsx" }, "phone.topBar": { component: "components/C.tsx" } },
+      { "phone.tabs": Pane, "phone.topBar": Pane },
+    )
+    expect(bar("phone.tabs")).toBe("<i>session/feed</i>")
+    expect(bar("phone.topBar")).toBe("<i>session/feed</i>")
+    expect(bar("phone.sessionHeader")).toBe("<b>built-in</b>")
+    // On a desktop there is no bar data: the phone slots draw nothing of the package's.
+    expect(renderToStaticMarkup(<PhoneSlot slot="phone.tabs" fallback={<b>built-in</b>} />)).toBe("<b>built-in</b>")
+  })
 
   test("with no package every slot draws the built-in UI", () => {
     expect(draw("session.body")).toBe("<b>built-in</b>")

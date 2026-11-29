@@ -163,8 +163,15 @@ const TERMINAL_ICON = (
 )
 
 // Chat leads the panel kinds here: the desktop opens it from the side panel's + menu, the phone only from this sheet.
-const VIEWS = ["terminal", "chat", ...LAUNCHED_KINDS] as const
-const viewName = (id: NarrowView): string => (id === "terminal" ? t("layout.narrowTerminal") : t(`panel.${id}`))
+/** What a session shows on a phone: the terminal, then the side panel's kinds. */
+export const VIEWS = ["terminal", "chat", ...LAUNCHED_KINDS] as const
+export const viewName = (id: NarrowView): string => (id === "terminal" ? t("layout.narrowTerminal") : t(`panel.${id}`))
+
+/** Puts `view` of the session on the phone's screen, opening its panel column when it has none. */
+export function showNarrowView(taskId: string, tabId: string | null, view: NarrowView): void {
+  if (view !== "terminal") showPanel(taskId, view)
+  pickNarrowView(taskId, tabId, view)
+}
 
 /**
  * Narrow layout, content panel: the way back to the list the viewport has no room to show beside it.
@@ -198,10 +205,7 @@ export function NarrowBackBar({
           title={t("layout.narrowViews")}
           value={view}
           picks={VIEWS.map((id) => ({ value: id, label: viewName(id) }))}
-          onPick={(id) => {
-            if (id !== "terminal") showPanel(taskId, id)
-            pickNarrowView(taskId, tabId, id)
-          }}
+          onPick={(id) => showNarrowView(taskId, tabId, id)}
           onClose={() => setPicking(false)}
         />
       )}

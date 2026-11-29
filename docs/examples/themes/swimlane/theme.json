@@ -333,6 +333,39 @@
     "panel.frame": {
       "component": "components/Panel.tsx",
       "data": ["sessions", "activity", "transcript", "decisions"]
+    },
+    "phone.topBar": {
+      "component": "components/Phone.tsx",
+      "export": "PhoneTopBar",
+      "data": ["sessions"]
+    },
+    "phone.listHeader": {
+      "component": "components/Phone.tsx",
+      "export": "PhoneListHeader"
+    },
+    "phone.groupHeader": {
+      "component": "components/Phone.tsx",
+      "export": "PhoneGroup",
+      "data": ["sessions"]
+    },
+    "phone.row": {
+      "component": "components/Phone.tsx",
+      "export": "PhoneRow",
+      "data": ["sessions", "activity", "context"]
+    },
+    "phone.sessionHeader": {
+      "component": "components/Phone.tsx",
+      "export": "PhoneSessionHeader"
+    },
+    "phone.tabs": {
+      "component": "components/Phone.tsx",
+      "export": "PhoneTabs",
+      "data": ["usage"]
+    },
+    "package.view": {
+      "component": "components/Panel.tsx",
+      "export": "LanesView",
+      "data": ["sessions", "activity", "decisions", "transcript"]
     }
   }
 }

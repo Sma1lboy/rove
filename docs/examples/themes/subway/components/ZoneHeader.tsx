@@ -13,10 +13,12 @@ interface Props {
   }
   readonly mode: Mode
   readonly locale: string
+  /** Drawn in the phone's list: 40px touch rows. */
+  readonly phone?: boolean
 }
 
 /** A workspace as a fare zone: its letter, name, the base its lines leave from and how many are running. */
-export default function ZoneHeader({ data, mode, locale }: Props) {
+export default function ZoneHeader({ data, mode, locale, phone }: Props) {
   const t = words(locale)
   const name = data.repo?.split("/").pop() ?? data.label
   const all = zones(data.sessions)
@@ -25,7 +27,7 @@ export default function ZoneHeader({ data, mode, locale }: Props) {
   const base = commonBase(mine)
   const running = mine.filter((s) => signal(s.statusKind) === "run").length
   return (
-    <div {...root(mode)}>
+    <div {...root(mode, phone ? "ph" : "")}>
       <Style />
       <div className="sw-zone" style={{ paddingRight: 10 }}>
         <button

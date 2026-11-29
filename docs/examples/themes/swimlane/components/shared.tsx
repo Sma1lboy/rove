@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react"
 import { CSS_HOST } from "./css-host.ts"
 import { CSS_PANEL } from "./css-panel.ts"
+import { CSS_PHONE } from "./css-phone.ts"
 import { CSS_SHELL } from "./css-shell.ts"
 
 export type Locale = "en" | "zh"
@@ -12,6 +13,11 @@ const WORDS = {
     review: "待审",
     moreLanes: "+{n} 条泳道",
     fewerLanes: "收起泳道",
+    sessionsTab: "Sessions",
+    lanesTab: "Swimlane",
+    more: "更多",
+    back: "返回列表",
+    inbox: "收件箱",
     nextWait: "跳到下一个等你的会话",
     answer: "回答",
     recommended: "推荐",
@@ -69,6 +75,11 @@ const WORDS = {
     review: "review",
     moreLanes: "+{n} more lanes",
     fewerLanes: "Fewer lanes",
+    sessionsTab: "Sessions",
+    lanesTab: "Swimlane",
+    more: "More",
+    back: "Back to the list",
+    inbox: "Inbox",
     nextWait: "Jump to the next session waiting for you",
     answer: "Answer",
     recommended: "recommended",
@@ -129,7 +140,7 @@ export const words = (locale: string | undefined): Words => (locale === "zh" ? W
 export function Css() {
   return (
     <style href="rove-theme-swimlane" precedence="default">
-      {CSS_SHELL + CSS_PANEL + CSS_HOST}
+      {CSS_SHELL + CSS_PANEL + CSS_HOST + CSS_PHONE}
     </style>
   )
 }
@@ -257,6 +268,9 @@ function store<T>(initial: T): Store<T> {
   }
 }
 
+/** The package's own phone tab, as `onPackageView` names it. */
+export const LANES = "swimlane"
+
 export const centreView = store<"cards" | "terminal">("cards")
 export const arcsOn = store(true)
 export const panelTab = store("swimlane")
@@ -276,6 +290,7 @@ export interface Session {
   readonly worktree?: string
   readonly engineId?: string
   readonly engineName?: string
+  readonly engineFamily?: string
   readonly engineColor?: string
   readonly model?: string
   readonly statusKind: string

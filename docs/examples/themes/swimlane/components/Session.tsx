@@ -100,8 +100,6 @@ function Head({ data, w }: { data: Open; w: Words }) {
 
 /** Engine glyph, title, workspace / branch chips, model, the session's tabs, and the Terminal | Cards switch. */
 export function SessionHeader({ data, mode, locale }: Props) {
-  // On a phone Rove's back bar already names the session; the switch moves into the body there.
-  if (data.narrow) return null
   return (
     <div {...root(mode)} style={engStyle(data)}>
       <Css />
@@ -123,11 +121,6 @@ export function SessionBody({ data, defaultNode, mode, locale }: Props) {
   return (
     <div className={`swl-centre ${data.narrow ? "swl-narrow" : ""}`} {...root(mode)} style={engStyle(data)}>
       <Css />
-      {data.narrow && (
-        <div className="swl-narrow-switch">
-          <ViewSwitch w={w} />
-        </div>
-      )}
       {view === "terminal" ? (
         <div className="swl-term">{defaultNode}</div>
       ) : (
@@ -184,7 +177,7 @@ export function SessionFooter({ data, mode, locale }: Props) {
           </div>
         )}
       </div>
-      {!data.narrow && crew.some((s) => s.id !== data.taskId) && (
+      {crew.some((s) => s.id !== data.taskId) && (
         <div className="swl-crew">
           {crew.map((s) => {
             const dot = statusColor(s.statusKind)

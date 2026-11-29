@@ -15,10 +15,10 @@ interface Props {
 }
 
 /** A search line and "+ new" on one hairline; Rove's page links as small mono words under it. */
-export default function RailHeader({ data, locale }: Props) {
+export default function RailHeader({ data, locale, slot }: Props & { readonly slot?: string }) {
   const w = words(locale)
   return (
-    <div className="zen-root zen-rail-top">
+    <div className={slot === "phone.listHeader" ? "zen-root zen-rail-top zen-plist" : "zen-root zen-rail-top"}>
       <Css />
       <div className="zen-rail-line">
         <div className="zen-search">

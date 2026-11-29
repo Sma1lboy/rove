@@ -293,23 +293,25 @@ interface FooterProps extends Common {
 }
 
 /** One quota bar per engine: its fullest window. */
-export function RailFooter({ data, mode }: FooterProps) {
+type Usage = FooterProps["data"]["usage"]
+
+/** One quota bar per engine: its fullest window. */
+export function Quotas({ usage, onOpen }: { usage: Usage; onOpen: () => void }) {
   const best = new Map<string, { label: string; pct: number; window?: string }>()
-  for (const u of data.usage ?? []) {
+  for (const u of usage ?? []) {
     if (u.pct === null) continue
     const key = u.engineId ?? u.label
     const had = best.get(key)
     if (!had || u.pct > had.pct) best.set(key, { label: u.engineId ?? u.label, pct: u.pct, window: u.window })
   }
   return (
-    <div className="swl-rfoot" {...root(mode)}>
-      <Css />
+    <>
       {[...best.entries()].map(([key, u]) => {
         const color = /claude|codex|gemini/.test(key)
           ? `var(--sw-${key.match(/claude|codex|gemini/)?.[0]})`
           : "var(--sw-muted)"
         return (
-          <button type="button" key={key} className="swl-quota" title={u.window} onClick={data.onOpenSettings}>
+          <button type="button" key={key} className="swl-quota" title={u.window} onClick={onOpen}>
             <span className="ql" style={{ color }}>
               {u.label.charAt(0).toUpperCase() + u.label.slice(1)}
             </span>
@@ -320,6 +322,16 @@ export function RailFooter({ data, mode }: FooterProps) {
           </button>
         )
       })}
+    </>
+  )
+}
+
+export function RailFooter({ data, mode }: FooterProps) {
+  const any = (data.usage ?? []).some((u) => u.pct !== null)
+  return (
+    <div className="swl-rfoot" {...root(mode)}>
+      <Css />
+      <Quotas usage={data.usage} onOpen={data.onOpenSettings} />
       <div className="swl-rfoot-row">
         <button type="button" onClick={data.onOpenSettings}>
           ⚙ {data.settingsLabel}
@@ -329,7 +341,7 @@ export function RailFooter({ data, mode }: FooterProps) {
             ✉ {data.unreadCount}
           </button>
         )}
-        {best.size === 0 && <span>{data.usageSummary}</span>}
+        {!any && <span>{data.usageSummary}</span>}
       </div>
     </div>
   )

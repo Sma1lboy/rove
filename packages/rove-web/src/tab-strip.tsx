@@ -4,8 +4,12 @@ import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { PanelLauncher } from "./panel-launcher.tsx"
+import { type NarrowView, narrowView } from "./panel-layout.ts"
+import type { PanelKind } from "./panel-model.ts"
+import { showPanel } from "./panel-state.ts"
 import type { Mode } from "./prefs-theme.ts"
 import { usePrefs } from "./prefs.ts"
+import { VIEWS, showNarrowView } from "./rail-chrome.tsx"
 import { openMenu } from "./rail-view.tsx"
 import { tabLabel } from "./rail.ts"
 import { taskMenu } from "./row-actions.tsx"
@@ -13,6 +17,7 @@ import { useStore } from "./store.ts"
 import { useMode } from "./task-colors.ts"
 import { engineColorForPack } from "./theme-package/apply.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
+import { packageView, showPackageView } from "./theme-package/package-view.ts"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { ownWorktree } from "./theme-package/slot-extras.ts"
 import { tuckRare } from "./ui.ts"
@@ -27,6 +32,7 @@ export function TabStrip({
 }: { model: AppModel; task: TaskRow; tabs: readonly TabRow[]; narrow: boolean }) {
   const selection = useStore(model.selection)
   const { prefs } = usePrefs()
+  const ownView = useStore(packageView)
   const pack = useActiveThemePackage()
   const mode = useMode()
   // `chat.tabStrip.mode` hides the session tabs (the rail tree lists them); the panel launcher stays.
@@ -53,7 +59,7 @@ export function TabStrip({
   return (
     <ThemeSlot
       slot="session.header"
-      data={sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, narrow)}
+      data={sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, narrow, ownView)}
       fallback={defaultStrip}
     />
   )
@@ -68,6 +74,7 @@ export function sessionSlotData(
   manifest: ThemePackageManifest | undefined,
   mode: Mode,
   narrow: boolean,
+  ownView: string | null,
 ): SessionHeaderSlotData {
   const activeTab = tabs.find((tab) => tab.id === tabId)
   return {
@@ -87,5 +94,14 @@ export function sessionSlotData(
     tabCount: tabs.length,
     onSelectTab: (id) => model.select(task.id, id),
     narrow,
+    packageView: ownView,
+    onPackageView: showPackageView,
+    view: narrow ? narrowView.get() : "terminal",
+    onShowView: (kind) => {
+      if (!(VIEWS as readonly string[]).includes(kind)) return
+      if (!narrow) return kind === "terminal" ? undefined : showPanel(task.id, kind as PanelKind)
+      packageView.set(null)
+      showNarrowView(task.id, tabId, kind as NarrowView)
+    },
   }
 }

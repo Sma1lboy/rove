@@ -23,7 +23,8 @@ interface Props {
   readonly files: readonly ChangedFile[]
   readonly activity: readonly Activity[]
   readonly sessions: readonly Session[]
-  readonly onOpenDiff: () => void
+  /** Absent where Rove's Diff view can't be opened (the phone's session body). */
+  readonly onOpenDiff?: () => void
 }
 
 const dur = (ms: number | null): string =>
@@ -106,7 +107,14 @@ export default function Inspector(p: Props) {
         <div className="sw-fhead">{files.length ? t.filesHead(p.files.length) : t.noFiles}</div>
         <div className="sw-files">
           {files.map((f) => (
-            <button type="button" key={f.path} className="sw-file" title={f.path} onClick={p.onOpenDiff}>
+            <button
+              type="button"
+              key={f.path}
+              className="sw-file"
+              title={f.path}
+              disabled={!p.onOpenDiff}
+              onClick={p.onOpenDiff}
+            >
               <span className="sw-fpath">
                 <bdi>{f.path}</bdi>
               </span>

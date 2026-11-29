@@ -1,5 +1,5 @@
 import type React from "react"
-import { clock, fmtK } from "./paper.tsx"
+import { FEED_VIEW, clock, fmtK } from "./paper.tsx"
 import { Css } from "./style.tsx"
 import { words } from "./words.ts"
 
@@ -13,6 +13,8 @@ interface FooterProps {
     readonly engineColor?: string
     readonly model?: string
     readonly narrow: boolean
+    readonly packageView?: string | null
+    readonly view?: string
     readonly usage?: readonly {
       readonly label: string
       readonly pct: number | null
@@ -57,6 +59,8 @@ export default function SessionFooter({ data, locale }: FooterProps) {
   ].slice(0, 3)
   const ctx = data.context
   const subs = subagents(data.activity, data.taskId)
+  // On a phone the strip belongs to the terminal pane, as in the mockup: not under the feed or Rove's views.
+  if (data.narrow && (data.packageView === FEED_VIEW || (data.view ?? "terminal") !== "terminal")) return null
   return (
     <div
       className="rc-root rc-foot"

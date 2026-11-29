@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react"
-import { useEffect } from "react"
+import { useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { ArchivedPane } from "./archived-pane.tsx"
 import { AttemptsStrip } from "./attempts-strip.tsx"
@@ -12,8 +12,10 @@ import { trackNav } from "./nav-history.ts"
 import { NewChatDialog } from "./new-chat-dialog.tsx"
 import { NewSessionView } from "./new-session-view.tsx"
 import { PagesHost } from "./pages-host.tsx"
-import { narrowView, openNarrowView } from "./panel-layout.ts"
-import { NarrowBackBar } from "./rail-chrome.tsx"
+import { type NarrowView, narrowView, openNarrowView } from "./panel-layout.ts"
+import type { PanelKind } from "./panel-model.ts"
+import { showPanel } from "./panel-state.ts"
+import { NarrowBackBar, VIEWS, showNarrowView } from "./rail-chrome.tsx"
 import { composerKey } from "./retry-seed.ts"
 import { SidePanel } from "./side-panel.tsx"
 import { SplitPane } from "./split-view.tsx"
@@ -26,7 +28,9 @@ import { TermComposer } from "./term-composer.tsx"
 import { streamKey } from "./term-contract.ts"
 import { TermKeyRow } from "./term-key-row.tsx"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
-import { useActiveThemePackage } from "./theme-package/runtime.ts"
+import { packageView } from "./theme-package/package-view.ts"
+import { PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
+import { themePackageStore, useActiveThemePackage } from "./theme-package/runtime.ts"
 import { dialog, newSession, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { PANE, PANE_WORKING, PLACEHOLDER, PLACEHOLDER_BOX, WORKSPACE, WORKSPACE_FRAME } from "./ui/shell.ts"
@@ -53,6 +57,9 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const mode = useMode()
   const paneCard = !narrow ? tpPaneCardClass(pack?.manifest.layout?.frame) : ""
   const view = useStore(narrowView)
+  const ownView = useStore(packageView)
+  const shell = useContext(ShellData)
+  const drawsView = usePackageDraws("package.view")
   const panelOn = view !== "terminal" && narrow && !!task
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   // Picking a task or tab leaves the composer and a page, and opens the phone on that tab's own view; a tab
@@ -64,6 +71,9 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       page.set(null)
       newSession.set(null)
       const next = model.selection.get()
+      // A package's full view gives way to the session picked.
+      if (next.taskId !== last.taskId && themePackageStore.get().activePack?.manifest.slots?.["package.view"])
+        packageView.set(null)
       if (next.taskId !== last.taskId || next.tabId !== last.tabId) openNarrowView(next.taskId, next.tabId)
       last = next
     })
@@ -72,7 +82,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   if (pageOn === "worktrees") {
     return (
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-        {narrow && <NarrowBackBar client={model.client} />}
+        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <WorktreesView model={model} />
       </main>
     )
@@ -80,15 +90,36 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   if (pageOn) {
     return (
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-        {narrow && <NarrowBackBar client={model.client} />}
+        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <PagesHost model={model} page={pageOn} />
+      </main>
+    )
+  }
+  if (shell && ownView !== null && drawsView) {
+    return (
+      <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
+        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
+        <ThemeSlot
+          slot="package.view"
+          data={{
+            ...shell,
+            narrow,
+            onShowView: (kind) => {
+              if (!task || !(VIEWS as readonly string[]).includes(kind)) return
+              packageView.set(null)
+              if (narrow) showNarrowView(task.id, selection.tabId, kind as NarrowView)
+              else if (kind !== "terminal") showPanel(task.id, kind as PanelKind)
+            },
+          }}
+          fallback={null}
+        />
       </main>
     )
   }
   if (composing) {
     return (
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-        {narrow && <NarrowBackBar client={model.client} />}
+        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <div className={PANE}>
           {/* A different seed remounts the composer so its chips follow; the prompt draft survives. */}
           <NewSessionView key={composerKey(composing)} model={model} seed={composing} />
@@ -100,7 +131,9 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   if (task?.archived) {
     return (
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-        {narrow && <NarrowBackBar client={model.client} title={task.title} />}
+        {narrow && (
+          <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} title={task.title} />} />
+        )}
         <div className={PANE}>
           <ArchivedPane model={model} task={task} />
         </div>
@@ -128,18 +161,26 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   // What a package's `session.body` and `session.footer` read; the body's `defaultNode` is the pane below.
   const session = task
     ? {
-        ...sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, narrow),
+        ...sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, narrow, ownView),
         onSend: (prompt: string) =>
           void model.client
             .request("tab.send", { ...model.engineTarget(task.id), prompt })
             .catch((e) => toast(String(e), "error")),
       }
     : null
+  // A phone showing one of Rove's own views (Files, Diff, ...) in the pane draws that, not the package's body.
   const withBody = (pane: ReactNode) =>
-    session ? <ThemeSlot slot="session.body" data={session} fallback={pane} /> : pane
+    session && !panelOn ? <ThemeSlot slot="session.body" data={session} fallback={pane} /> : pane
   return (
     <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard}`}>
-      {narrow && <NarrowBackBar client={model.client} taskId={task?.id} tabId={selection.tabId} title={task?.title} />}
+      {narrow && (
+        <PhoneSlot
+          slot="phone.sessionHeader"
+          fallback={
+            <NarrowBackBar client={model.client} taskId={task?.id} tabId={selection.tabId} title={task?.title} />
+          }
+        />
+      )}
       {task && <TabStrip model={model} task={task} tabs={tabs} narrow={narrow} />}
       {task && !task.groupId && <StackStrip model={model} taskId={task.id} />}
       {task?.groupId && <AttemptsStrip model={model} taskId={task.id} groupId={task.groupId} />}

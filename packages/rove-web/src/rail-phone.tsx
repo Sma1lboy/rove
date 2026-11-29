@@ -9,12 +9,16 @@ import { useCopy, useReload } from "./pages-kit.ts"
 import { extPages, lastExtPage, rememberExtPage, sessionLine2 } from "./phone-rows.ts"
 import { PrChip } from "./pr-chip.tsx"
 import { agentless } from "./rail-glyphs.ts"
+import { groupSlotData, rowSlotData } from "./rail-row.tsx"
 import type { RailRowProps } from "./rail-view.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
 import { SettingsDialog } from "./settings-view.tsx"
 import { PHONE_DOWN_GRACE_MS, useDownFor } from "./status-bar.tsx"
 import { useStore } from "./store.ts"
+import { useMode } from "./task-colors.ts"
+import { ThemeSlot } from "./theme-package/declarative.tsx"
+import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { dialog } from "./ui.ts"
 import { EngineIcon } from "./ui/engine-icon.tsx"
 import { ExtensionsButton, PhoneGroupHead, PhoneStatusRow, RoutinesButton } from "./ui/phone-rows.tsx"
@@ -26,10 +30,12 @@ import { SwipeRow } from "./ui/swipe-row.tsx"
 export function PhoneRailRow(props: RailRowProps) {
   const { row } = props
   const returns = useStore(listReturns)
+  const pack = useActiveThemePackage()
+  const mode = useMode()
   if (row.kind === "project" || row.kind === "state") {
     // Another machine's project has no checkout here, so no actions of its own.
     const hasMenu = row.kind === "project" && row.machine === undefined
-    return (
+    const head = (
       <h2
         className={`${projectHead({ moving: props.moving, dragging: false, grab: false })} narrow:mb-0`}
         onContextMenu={props.onMenu}
@@ -44,11 +50,12 @@ export function PhoneRailRow(props: RailRowProps) {
         />
       </h2>
     )
+    return <ThemeSlot slot="phone.groupHeader" data={groupSlotData(props)} fallback={head} />
   }
   const task = row.task
   const line = sessionLine2(task)
   const status = row.fold?.collapsed ? props.rollup : task.rowStatus
-  const button = (
+  const native = (
     <PhoneStatusRow
       lead={
         props.guides && (
@@ -81,6 +88,8 @@ export function PhoneRailRow(props: RailRowProps) {
       {...props.place}
     />
   )
+  // A package's row keeps the swipe actions: they wrap whatever is drawn.
+  const button = <ThemeSlot slot="phone.row" data={rowSlotData(props, pack?.manifest, mode)} fallback={native} />
   return props.swipe ? (
     <SwipeRow left={props.swipe.left} right={props.swipe.right} ground="paper">
       {button}
