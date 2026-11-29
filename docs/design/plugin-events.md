@@ -134,7 +134,7 @@ read, connect-if-running, always exit 0).
 
 | Event | C | X | K | P | O | Status |
 |---|---|---|---|---|---|---|
-| `subagent.start` / `subagent.stop` | N | N* | N | — | — | ✅ (Claude) — `{ type, id }`; feeds the nested-subagent-rows rule (CLAUDE.md §Engine-owned UI data). Neither pi-family CLI exposes a subagent lifecycle event |
+| `subagent.start` / `subagent.stop` | N | N* | N | — | — | ✅ (Claude) — `{ type, id }`; feeds the nested-subagent-rows rule (AGENTS.md §Engine-owned UI data). Neither pi-family CLI exposes a subagent lifecycle event |
 
 ## Payload envelope (plugin-facing)
 

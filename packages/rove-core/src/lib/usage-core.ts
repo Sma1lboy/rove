@@ -184,7 +184,7 @@ export function buildFooterChips(opts: {
  *
  * `null` with no snapshot, no `contextWindowTokens`, or a zero window. Never
  * guess the denominator from a model name: that is the ADAPTER's arithmetic
- * (CLAUDE.md, "Engine-owned UI data"). Same tones as the quota chips.
+ * (AGENTS.md, "Engine-owned UI data"). Same tones as the quota chips.
  */
 export function contextChip(
   usage: { contextTokens: number; contextWindowTokens?: number; approximate?: boolean } | null | undefined,

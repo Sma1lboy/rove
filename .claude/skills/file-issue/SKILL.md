@@ -47,7 +47,7 @@ Pick the mode, then follow the per-issue steps below for each issue.
   confirmation; a single obvious issue can be filed right after you show it.
   Editing an already-filed issue is fine without re-asking.
 - **No AI / Anthropic / Claude / Codex attribution** anywhere in the title, body, or
-  comments (per CLAUDE.md). No "Generated with…" footers.
+  comments (per AGENTS.md). No "Generated with…" footers.
 - **Never invent file paths, line numbers, flags, or function names.** Every pointer in
   the body must be verified against the current tree (see Step 2). A wrong pointer
   costs a contributor 30–50% of their session reconciling a false premise.

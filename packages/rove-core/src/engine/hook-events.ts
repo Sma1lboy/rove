@@ -5,7 +5,7 @@
  * Code's Stop / StopFailure / Notification / Session*, Codex's hooks.json).
  * Each {@link EngineHookAdapter} maps its vendor hook to a NORMALIZED verb and
  * shells out to `rove hook <verb>`; everything downstream speaks only this
- * vocabulary, so no vendor strings leak past the adapter (CLAUDE.md
+ * vocabulary, so no vendor strings leak past the adapter (AGENTS.md
  * "Engine-owned UI data").
  *
  * Pure (no I/O). {@link reduceActivity} lives in the daemon package, re-exported below.
