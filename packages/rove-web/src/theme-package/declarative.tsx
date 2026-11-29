@@ -17,7 +17,7 @@ import {
   interpolateSlotTemplate,
 } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { THEME_PACKAGE_FILE } from "@sma1lboy/rove-core/theme/package/index.ts"
-import { type CSSProperties, type ReactNode, createContext, useContext } from "react"
+import { type CSSProperties, type ReactNode, createContext, useContext, useEffect } from "react"
 import { useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
@@ -37,6 +37,7 @@ import {
   tpSlotVariantClass,
 } from "../ui/theme-package.ts"
 import { SlotErrorBoundary } from "./boundaries.tsx"
+import { SessionTerminal, hostModel } from "./host-controls.tsx"
 import { type ThemeSlotComponentProps, themeTokensStore, useActiveThemePackage, useThemePackages } from "./runtime.ts"
 import { slotDataKinds, useSlotExtras } from "./slot-extras.ts"
 
@@ -313,13 +314,18 @@ export function ThemeSlot<K extends ThemeSlotId>({
 
   if (CustomComp) {
     const props = { slot, data, defaultNode: fallback, spec, tokens, mode, locale }
+    // `ui.Terminal` inside a session.body component is that slot's terminal.
+    const inBody = (node: ReactNode) =>
+      slot === "session.body" ? <SessionTerminal value={fallback}>{node}</SessionTerminal> : node
     const kinds = slotDataKinds(pack.manifest, slot)
     return (
       <SlotErrorBoundary key={boundaryKey} packId={pack.id} slot={slot} file={spec.component} fallback={fallback}>
-        {kinds.length > 0 ? (
-          <WithExtras Comp={CustomComp} props={props} kinds={kinds} />
-        ) : (
-          <CustomComp {...props}>{fallback}</CustomComp>
+        {inBody(
+          kinds.length > 0 ? (
+            <WithExtras Comp={CustomComp} props={props} kinds={kinds} />
+          ) : (
+            <CustomComp {...props}>{fallback}</CustomComp>
+          ),
         )}
       </SlotErrorBoundary>
     )
@@ -365,5 +371,10 @@ export function SlotExtrasProvider({ model, children }: { readonly model: AppMod
   const slots = Object.keys(pack?.manifest.slots ?? {})
   const kinds = [...new Set(slots.flatMap((slot) => slotDataKinds(pack?.manifest, slot)))]
   const extras = useSlotExtras(model, kinds, pack?.manifest, mode)
+  // The host controls a package draws (`ui.Composer`, `ui.Transcript`) read sessions and send through the model.
+  useEffect(() => {
+    hostModel.set(model)
+    return () => hostModel.set(null)
+  }, [model])
   return <SlotExtrasContext value={extras}>{children}</SlotExtrasContext>
 }

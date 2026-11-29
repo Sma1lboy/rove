@@ -29,6 +29,12 @@ export const CHAT_TOOL_OPEN = `${CHAT_TOOL} mt-0 cursor-pointer list-none hover:
 export const CHAT_TOOL_FULL =
   "m-0 mt-1 mb-1 max-h-60 overflow-auto rounded-sm border-hairline border-line bg-inset px-2.5 py-1.5 font-mono text-meta leading-[1.45] whitespace-pre-wrap text-muted wrap-anywhere"
 
+/** An edit's two sides, in the diff inks. */
+export const CHAT_EDIT_ADD = "text-diff-added"
+export const CHAT_EDIT_DEL = "text-diff-removed"
+/** The engine's reasoning: quiet, italic, three lines at most. */
+export const CHAT_THINKING = "m-0 mt-1 mb-1 line-clamp-3 font-mono text-meta text-subtle italic"
+
 /** A harness notice: one quiet line (what it is, its status, its summary) that opens its fields. */
 export const chatNoticeClass = (o: { flash: boolean; current: boolean }): string =>
   `group/notice mt-3 rounded-sm border-hairline px-2.5 py-1 ${o.flash ? "border-accent bg-accent-soft" : o.current ? "border-line-active bg-inset" : "border-line bg-inset"}`

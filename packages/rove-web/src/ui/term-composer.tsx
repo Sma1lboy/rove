@@ -24,6 +24,10 @@ import { GROW, useGrow } from "./grow.ts"
  */
 /** One line tall for good: the capsule stands on its bottom edge and overflows upward. */
 const BAR = "relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5 touch:flex"
+/** In a theme package's layout the composer is the way to type on a desktop too, and grows with its text. */
+const BAR_ALWAYS = "relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5"
+export const COMPOSER_SEND =
+  "m-1 flex h-9 flex-none items-center rounded-[10px] bg-accent px-3 font-sans text-body font-medium text-paper disabled:opacity-50"
 /** Its own first line in the capsule: previews over the terminal's text would hide it. */
 const CHIPS = "basis-full px-1.5 pt-1.5 pb-1"
 const SUGGEST = "absolute inset-x-2.5 bottom-full z-6 mb-2.5"
@@ -329,27 +333,31 @@ export function TermComposerBar(props: {
   drop?: { readonly [handler: string]: (e: DragEvent<HTMLDivElement>) => unknown }
   dropHint?: string
   onSend: () => void
+  /** A theme package's composer: drawn on a desktop too, with a Send button after the field. */
+  inPackage?: { readonly send?: ReactNode }
 }) {
   const grow = useGrow(props.value, props.fieldRef)
   return (
     <form
-      className={BAR}
+      className={props.inPackage ? BAR_ALWAYS : BAR}
       data-composer={props.composerKey}
+      data-tp-part="composer"
       onSubmit={(e) => {
         e.preventDefault()
         props.onSend()
       }}
     >
-      <div className={ROW} {...props.drop}>
+      <div className={ROW} data-tp-part="composer-row" {...props.drop}>
         {props.attached && <div className={CHIPS}>{props.attached}</div>}
         {props.suggest && <div className={SUGGEST}>{props.suggest}</div>}
         {props.dropHint && <DropHint label={props.dropHint} />}
         {props.attach}
         {props.voice ?? (
-          <div className={FIELD_BOX}>
+          <div className={FIELD_BOX} data-tp-part="composer-field">
             <textarea
               ref={grow}
               className={FIELD}
+              data-tp-part="composer-input"
               rows={1}
               value={props.value}
               placeholder={props.placeholder}
@@ -364,6 +372,7 @@ export function TermComposerBar(props: {
             {props.dictate}
           </div>
         )}
+        {props.inPackage?.send}
       </div>
     </form>
   )
