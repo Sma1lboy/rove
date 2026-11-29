@@ -332,7 +332,7 @@ same way:
 |---|---|
 | Composer | `composer`, `composer-row`, `composer-attachments` (empty until something is attached), `composer-attach`, `composer-field`, `composer-input`, `composer-send` |
 | Search field | `search` |
-| Transcript | `transcript` (with `data-live` while the session works), `transcript-bar`, `transcript-thread`, `entry` (with `data-role`), `entry-head`, `entry-who`, `entry-time`, `entry-copy`, `thinking`, `tools-fold`, `tools-summary`, `tool` (with `data-tool` and `data-failed`), `tool-line`, `tool-name`, `tool-arg`, `tool-time`, `tool-full`, `tool-output`, `tool-edit` (its lines have `data-line="add"` or `"del"`), `notice` (with `data-status`) |
+| Transcript | `transcript` (with `data-live` while the session works), `transcript-bar`, `transcript-thread`, `entry` (with `data-role`), `entry-head`, `entry-who`, `entry-time`, `entry-copy`, `entry-text`, `thinking`, `tools-fold`, `tools-summary`, `tool` (with `data-tool` and `data-failed`), `tool-line`, `tool-name`, `tool-arg`, `tool-time`, `tool-full`, `tool-output`, `tool-edit` (its lines have `data-line="add"` or `"del"`), `notice` (with `data-status`) |
 | Decision | `decision` (with `data-answered`), `decision-option` (with `data-recommended`), `decision-input` |
 
 A component file may import other files in the package (`./shared.tsx`).

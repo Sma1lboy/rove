@@ -168,7 +168,11 @@ function EntryView(props: {
           {t("transcript.copy")}
         </Button>
       </header>
-      {said.text !== "" && <MarkdownView source={said.text} needle={props.needle} />}
+      {said.text !== "" && (
+        <div data-tp-part="entry-text">
+          <MarkdownView source={said.text} needle={props.needle} />
+        </div>
+      )}
       {images.length > 0 && (
         <div className={s.CHAT_IMAGES}>
           {images.map((path) => (
