@@ -3,6 +3,7 @@
  * becomes a session row in the External messages workspace: a notify with no engine, an agent message with one.
  */
 
+import { randomBytes } from "node:crypto"
 import { mkdir } from "node:fs/promises"
 import { runAutomationOnce } from "./automation-runner.ts"
 import { logDaemonError } from "./crash-log.ts"
@@ -65,7 +66,18 @@ class InboxError extends Error {
   }
 }
 
-const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/
+const ID = /^[a-z0-9][a-z0-9_-]{0,31}$/
+
+/** An id from the name's ASCII letters (`Grok Bot` → `grok-bot`); a name with none gets `token-<hex>`. */
+export function tokenIdFor(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32)
+    .replace(/-+$/, "")
+  return slug || `token-${randomBytes(3).toString("hex")}`
+}
 
 /** The one-line send, for a human or a script: build the envelope, encrypt it, post it. */
 export function sendOneLiner(url: string, recipient: string, token: string): string {
@@ -78,6 +90,7 @@ function publicAddress(address: InboxAddress | null) {
 
 function tokenView(t: InboxToken, ctx: DaemonHandlerContext, now: number) {
   return {
+    id: t.id,
     name: t.name,
     agent: t.agent === true || t.routineId !== undefined,
     routineId: t.routineId ?? null,
@@ -105,8 +118,12 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "inbox.tokenAdd",
     async handle(payload, ctx) {
-      const name = requireString(payload, "name")
-      if (!NAME.test(name)) throw new InboxError("name: letters, digits, - and _, at most 32", "BAD_NAME")
+      const name = requireString(payload, "name").trim()
+      // Any script; no control characters, since the name lands in row titles and the untrusted fence.
+      if (!name || name.length > 64 || /[\p{Cc}`]/u.test(name))
+        throw new InboxError("name: 1-64 characters, no backticks or control characters", "BAD_NAME")
+      const id = optionalString(payload, "id") ?? tokenIdFor(name)
+      if (!ID.test(id)) throw new InboxError("id: lowercase letters, digits, - and _, at most 32", "BAD_ID")
       // Neither `agent` nor `to`: every message is a notify, whatever the sender asks for.
       const agent = optionalBoolean(payload, "agent") === true
       const to = optionalString(payload, "to")
@@ -126,6 +143,7 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
       if (ttl === null) throw new InboxError("--expires is Nd or Nh", "BAD_EXPIRES")
       const address = await inboxStore().ensureAddress(optionalString(payload, "server"))
       const added = await inboxStore().addToken({
+        id,
         name,
         ...(agent ? { agent: true as const } : {}),
         ...(routineId ? { routineId } : {}),
@@ -134,9 +152,11 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
         ...(daily !== undefined ? { daily } : {}),
         ...(ttl !== undefined ? { expiresAt: new Date(Date.now() + ttl).toISOString() } : {}),
       })
-      if ("error" in added) throw new InboxError(`a token named ${name} exists; revoke it first`, "NAME_TAKEN")
+      if ("error" in added)
+        throw new InboxError(`a token with id ${id} exists; pass another id or revoke it first`, "ID_TAKEN")
       const url = inboxUrl(address)
       return {
+        id,
         name,
         token: added.token,
         url,
@@ -156,7 +176,7 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "inbox.tokenRevoke",
     async handle(payload) {
-      return { revoked: await inboxStore().revokeToken(requireString(payload, "name")) }
+      return { revoked: await inboxStore().revokeToken(requireString(payload, "id")) }
     },
   },
   {

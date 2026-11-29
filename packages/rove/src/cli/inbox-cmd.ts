@@ -13,20 +13,23 @@ import { encryptEnvelope } from "@sma1lboy/rove-daemon/daemon/relay-inbox"
 const CLI = `${ROVE_PRODUCT_NAME} inbox`
 
 const USAGE = `Usage:
-  ${CLI} token add --name NAME [--agent] [--to routine:ID] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
+  ${CLI} token add --name NAME [--id ID] [--agent] [--to routine:ID] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
   ${CLI} token list [--json]
-  ${CLI} token revoke NAME
+  ${CLI} token revoke ID
   ${CLI} rotate [--server URL]        new address and key; every old address stops working
   ${CLI} send URL --pubkey KEY --token TOKEN [--kind notify|agent] [--text TEXT]   (text from stdin without --text)
 
 An end-to-end encrypted inbox outside agents post to through the relay. Each message becomes a row
 in the External messages workspace. A "notify" message is only shown. An "agent" message starts
 your default engine on it, marked untrusted, and only for a token made with --agent; any other
-token's messages are always shown only. --to makes an agent message start that routine instead.`
+token's messages are always shown only. --to makes an agent message start that routine instead.
+NAME is what you read (any language); ID is the handle revoke takes, lowercase ASCII, made from NAME
+when not given (or token-<hex> when NAME has no ASCII letters).`
 
 class UsageError extends Error {}
 
 interface TokenRow {
+  id: string
   name: string
   agent: boolean
   routineId: string | null
@@ -63,6 +66,7 @@ async function tokenCmd(argv: string[]): Promise<void> {
       args: rest,
       options: {
         name: { type: "string" },
+        id: { type: "string" },
         agent: { type: "boolean" },
         to: { type: "string" },
         rate: { type: "string" },
@@ -74,21 +78,26 @@ async function tokenCmd(argv: string[]): Promise<void> {
       },
     })
     if (!values.name) throw new UsageError("token add needs --name")
-    const res = await rpc<{ token: string; url: string; recipient: string; command: string; prompt: string }>(
-      "inbox.tokenAdd",
-      {
-        name: values.name,
-        ...(values.agent ? { agent: true } : {}),
-        ...(values.to ? { to: values.to } : {}),
-        ...(values.rate ? { rate: values.rate } : {}),
-        ...(values.burst ? { burst: Number(values.burst) } : {}),
-        ...(values.daily ? { daily: Number(values.daily) } : {}),
-        ...(values.expires ? { expires: values.expires } : {}),
-        ...(values.server ? { server: values.server } : {}),
-      },
-    )
+    const res = await rpc<{
+      id: string
+      token: string
+      url: string
+      recipient: string
+      command: string
+      prompt: string
+    }>("inbox.tokenAdd", {
+      name: values.name,
+      ...(values.id ? { id: values.id } : {}),
+      ...(values.agent ? { agent: true } : {}),
+      ...(values.to ? { to: values.to } : {}),
+      ...(values.rate ? { rate: values.rate } : {}),
+      ...(values.burst ? { burst: Number(values.burst) } : {}),
+      ...(values.daily ? { daily: Number(values.daily) } : {}),
+      ...(values.expires ? { expires: values.expires } : {}),
+      ...(values.server ? { server: values.server } : {}),
+    })
     if (values.json) return void console.log(JSON.stringify(res, null, 2))
-    console.log(`Token "${values.name}" added. It is shown only now.\n`)
+    console.log(`Token "${values.name}" (id ${res.id}) added. It is shown only now.\n`)
     console.log(`URL:     ${res.url}\nKey:     ${res.recipient}\nToken:   ${res.token}\n`)
     console.log(`Try it:\n  ${res.command}\n`)
     console.log(`Prompt for the agent that will send (paste it as is):\n\n${res.prompt}`)
@@ -108,7 +117,7 @@ async function tokenCmd(argv: string[]): Promise<void> {
         t.expiresAt ? `expires ${t.expiresAt}` : "",
       ]
       console.log(
-        `${t.name}  → ${t.routineId ? `routine ${t.routineName ?? "(missing)"} (${t.routineId})` : t.agent ? "may start an agent" : "notify only"}  ${limits.filter(Boolean).join(", ")}\n` +
+        `${t.id}  ${t.name === t.id ? "" : `"${t.name}"  `}→ ${t.routineId ? `routine ${t.routineName ?? "(missing)"} (${t.routineId})` : t.agent ? "may start an agent" : "notify only"}  ${limits.filter(Boolean).join(", ")}\n` +
           `  last used ${t.lastUsedAt ?? "never"}; 24h: ${t.last24h.accepted} accepted, ${t.last24h.rejected} refused`,
       )
       for (const d of t.recent.slice(0, 5))
@@ -117,11 +126,11 @@ async function tokenCmd(argv: string[]): Promise<void> {
     return
   }
   if (verb === "revoke") {
-    const name = rest[0]
-    if (!name) throw new UsageError("token revoke needs a name")
-    const { revoked } = await rpc<{ revoked: boolean }>("inbox.tokenRevoke", { name })
-    if (!revoked) throw new UsageError(`no token named ${name}`)
-    console.log(`Revoked ${name}.`)
+    const id = rest[0]
+    if (!id) throw new UsageError("token revoke needs an id (`token list` shows it)")
+    const { revoked } = await rpc<{ revoked: boolean }>("inbox.tokenRevoke", { id })
+    if (!revoked) throw new UsageError(`no token with id ${id}`)
+    console.log(`Revoked ${id}.`)
     return
   }
   throw new UsageError(`unknown token verb: ${verb ?? "(none)"}`)

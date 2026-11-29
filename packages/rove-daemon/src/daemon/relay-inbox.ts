@@ -40,6 +40,9 @@ export interface InboxDeliveryRecord {
 }
 
 export interface InboxToken {
+  /** The handle: unique, ASCII, what `revoke` takes. */
+  readonly id: string
+  /** What people read: any text, rows and the untrusted fence name the sender by it. */
   readonly name: string
   readonly hash: string
   /** May start an agent. Absent: every message is a notify, whatever its envelope asks for. */
@@ -170,6 +173,11 @@ function readEnvelope(
   return { token: v.token, ts: v.ts, nonce: v.nonce, text: v.text, ...kind }
 }
 
+/** Tokens from before ids existed: the name was the handle, so it becomes the id. */
+function withId(t: InboxToken): InboxToken {
+  return t.id ? t : { ...t, id: t.name }
+}
+
 export class RelayInboxStore {
   #file: InboxFile = { version: 1, address: null, tokens: [] }
   #loaded = false
@@ -182,7 +190,11 @@ export class RelayInboxStore {
     if (this.#loaded) return this.#file
     try {
       const raw = JSON.parse(await readFile(this.path, "utf8")) as Partial<InboxFile>
-      this.#file = { version: 1, address: raw.address ?? null, tokens: Array.isArray(raw.tokens) ? raw.tokens : [] }
+      this.#file = {
+        version: 1,
+        address: raw.address ?? null,
+        tokens: Array.isArray(raw.tokens) ? raw.tokens.map(withId) : [],
+      }
     } catch {
       // Absent or unreadable: an empty inbox; a broken file is overwritten on the next write.
     }
@@ -221,6 +233,7 @@ export class RelayInboxStore {
   }
 
   addToken(input: {
+    id: string
     name: string
     agent?: true
     routineId?: string
@@ -228,10 +241,10 @@ export class RelayInboxStore {
     burst: number
     daily?: number
     expiresAt?: string
-  }): Promise<{ token: string; record: InboxToken } | { error: "NAME_TAKEN" }> {
+  }): Promise<{ token: string; record: InboxToken } | { error: "ID_TAKEN" }> {
     return serialized(this.path, async () => {
       const file = await this.#load()
-      if (file.tokens.some((t) => t.name === input.name)) return { error: "NAME_TAKEN" as const }
+      if (file.tokens.some((t) => t.id === input.id)) return { error: "ID_TAKEN" as const }
       const token = `rvi_${randomBytes(24).toString("base64url")}`
       const now = Date.now()
       const rec: InboxToken = {
@@ -249,11 +262,11 @@ export class RelayInboxStore {
     })
   }
 
-  revokeToken(name: string): Promise<boolean> {
+  revokeToken(id: string): Promise<boolean> {
     return serialized(this.path, async () => {
       const file = await this.#load()
       const before = file.tokens.length
-      file.tokens = file.tokens.filter((t) => t.name !== name)
+      file.tokens = file.tokens.filter((t) => t.id !== id)
       if (file.tokens.length === before) return false
       await this.#save()
       return true

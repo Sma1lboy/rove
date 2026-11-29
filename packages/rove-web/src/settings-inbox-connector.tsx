@@ -35,6 +35,7 @@ import { ACTIONS } from "./ui/text.ts"
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
 interface TokenRow {
+  readonly id: string
   readonly name: string
   readonly agent: boolean
   readonly routineId: string | null
@@ -54,6 +55,7 @@ interface InboxStatus {
 }
 
 interface Created {
+  readonly id: string
   readonly name: string
   readonly token: string
   readonly url: string
@@ -103,6 +105,7 @@ function NewTokenDialog({ model }: { model: AppModel }) {
     () => lastReply<RoutinesReply>(client, "routine.list")?.automations.filter((a) => !a.script) ?? null,
   )
   const [name, setName] = useState("")
+  const [id, setId] = useState("")
   // "": notify only; "agent": the default engine; else a routine id.
   const [starts, setStarts] = useState("")
   const [rate, setRate] = useState<string>("2/s")
@@ -125,6 +128,7 @@ function NewTokenDialog({ model }: { model: AppModel }) {
       setCreated(
         await client.request<Created>("inbox.tokenAdd", {
           name: name.trim(),
+          ...(id.trim() ? { id: id.trim() } : {}),
           ...(starts === "agent" ? { agent: true } : starts ? { to: `routine:${starts}` } : {}),
           rate,
           burst: Number(burst),
@@ -177,9 +181,20 @@ function NewTokenDialog({ model }: { model: AppModel }) {
             // biome-ignore lint/a11y/noAutofocus: the dialog's first field
             autoFocus
             spellCheck={false}
-            placeholder="grokbot"
+            placeholder="Grok Bot"
             value={name}
             onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <label className={FIELD}>
+          <span className={FIELD_LABEL}>{c("inboxId")}</span>
+          <input
+            className={`${SETTINGS_INPUT} font-mono`}
+            spellCheck={false}
+            autoCapitalize="off"
+            placeholder={c("inboxIdAuto")}
+            value={id}
+            onChange={(e) => setId(e.target.value)}
           />
         </label>
         <div className={FIELD}>
@@ -252,7 +267,10 @@ function TokenCard({ row, onRevoke }: { row: TokenRow; onRevoke: () => Promise<v
       <div className={CARD_HEAD}>
         <span className={CARD_HEAD_TITLE}>
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className={`${SETTINGS_NAME} font-mono`}>{row.name}</span>
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span className={SETTINGS_NAME}>{row.name}</span>
+              {row.id !== row.name && <span className={`${SETTINGS_NOTE} font-mono`}>{row.id}</span>}
+            </span>
             <span className={SETTINGS_NOTE}>
               {row.routineId
                 ? (row.routineName ?? c("inboxMissingRoutine"))
@@ -384,7 +402,7 @@ export function InboxConnector({ model }: { model: AppModel }) {
           )}
         </div>
         {status?.tokens.map((row) => (
-          <TokenCard key={row.name} row={row} onRevoke={() => act("inbox.tokenRevoke", { name: row.name })} />
+          <TokenCard key={row.id} row={row} onRevoke={() => act("inbox.tokenRevoke", { id: row.id })} />
         ))}
       </div>
     </section>

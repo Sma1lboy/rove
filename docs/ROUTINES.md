@@ -623,8 +623,14 @@ token.
 Make a token:
 
 ```bash
-rove inbox token add --name grokbot [--agent] [--to routine:<id>] --rate 2/s --burst 5 [--daily 200] [--expires 30d]
+rove inbox token add --name "Grok Bot" [--id grokbot] [--agent] [--to routine:<id>] --rate 2/s --burst 5 [--daily 200] [--expires 30d]
 ```
+
+`--name` is what rows and the untrusted marker show, in any language (up to 64
+characters, no backticks). `--id` is the handle `revoke` takes: lowercase
+letters, digits, `-` and `_`. Leave it out and it is made from the name's
+ASCII letters (`Grok Bot` → `grok-bot`), or `token-<hex>` for a name with none.
+Ids are unique; names need not be.
 
 It prints the inbox URL, its public key, the token (shown only this once), a
 one-line `age | curl` command to try it, and a prompt to paste into the agent
@@ -649,7 +655,7 @@ message start that routine instead of a new session; give such a routine
 `--persistent-session` so its messages land in one conversation.
 
 An agent always gets the text between two marker lines that call it an
-external, untrusted message from inbox token `grokbot`, and its session runs
+external, untrusted message from inbox token `Grok Bot` (its name), and its session runs
 in `<home>/.rove/inbox`, an empty directory. Rows are named after the token
 and the time, never after the sender's words.
 
@@ -677,7 +683,7 @@ The sender gets one of:
 
 ```bash
 rove inbox token list            # address, tokens, last 24 hours, recent deliveries
-rove inbox token revoke grokbot  # stops working at once
+rove inbox token revoke grokbot  # by id; stops working at once
 rove inbox rotate                # new address and key; every sender needs the new ones, tokens stay
 rove inbox send <url> --pubkey <key> --token <token> [--kind agent] --text "…"   # the sender's side, if it has Rove
 ```
