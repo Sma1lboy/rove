@@ -97,15 +97,6 @@ export function rowIsLoading(status: RowStatus | undefined): boolean {
   return rowStatusGlyph(status, DEFAULT_GLYPHS).spinning
 }
 
-/**
- * OR of `rowIsLoading` over a task list. No production caller: the spinner
- * interval runs on `spinner-frame-store` subscriber count; only its
- * agreement test uses this.
- */
-export function anyRowLoading(tasks: readonly Task[], status: (taskId: string) => RowStatus | undefined): boolean {
-  return tasks.some((task) => rowIsLoading(status(task.id)))
-}
-
 export function buildSidebarRowView(opts: {
   readonly task: Task
   /**

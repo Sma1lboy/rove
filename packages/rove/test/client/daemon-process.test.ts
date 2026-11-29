@@ -215,21 +215,18 @@ describe("tryAcquireSpawnLock", () => {
 })
 
 /**
- * Point BOTH env namespaces at the test's throwaway paths, and hand back a
- * restore function. Writing only `ROVE_*` is not isolation: `readRoveEnv`
- * prefers `ROVE_*`, so an inherited `ROVE_DAEMON_SOCKET_PATH` would quietly
- * aim these tests at the developer's real daemon. `undefined` clears a pair,
- * which is how a test escapes `insideEngineSession()` — this suite itself
- * normally runs inside a Rove engine tab, where the task id is set.
+ * Point `ROVE_*` at the test's throwaway paths, and hand back a restore
+ * function. `undefined` clears a variable, which is how a test escapes
+ * `insideEngineSession()` — this suite itself normally runs inside a Rove
+ * engine tab, where the task id is set.
  */
 function overrideRoveEnv(vars: Record<string, string | undefined>): () => void {
   const saved: [string, string | undefined][] = []
   for (const [suffix, value] of Object.entries(vars)) {
-    for (const name of [`ROVE_${suffix}`, `ROVE_${suffix}`]) {
-      saved.push([name, process.env[name]])
-      if (value === undefined) Reflect.deleteProperty(process.env, name)
-      else process.env[name] = value
-    }
+    const name = `ROVE_${suffix}`
+    saved.push([name, process.env[name]])
+    if (value === undefined) Reflect.deleteProperty(process.env, name)
+    else process.env[name] = value
   }
   return () => {
     for (const [name, value] of saved) {

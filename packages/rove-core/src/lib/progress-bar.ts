@@ -1,13 +1,9 @@
 /**
  * Terminal progress glyphs. The partial-block vocabulary is lifted from
  * Claude Code's design-system ProgressBar (refs/claude-code
- * `src/components/design-system/ProgressBar.tsx`): an INDETERMINATE comet
- * sweep (worktree materializing) and a DETERMINATE ratio→blocks meter
+ * `src/components/design-system/ProgressBar.tsx`): a ratio→blocks meter
  * (the Settings usage dashboard).
  */
-
-/** Comet profile, head-first: full block, then two tapering tails. */
-const COMET = ["█", "▋", "▍"] as const
 
 const SWEEP_WIDTH = 8
 
@@ -29,21 +25,4 @@ export function ratioBar(ratio: number, width = SWEEP_WIDTH): string {
   }
   const partial = full < width ? (EIGHTHS[eighth] ?? "") : ""
   return `${"█".repeat(full)}${partial}`.padEnd(width, "░")
-}
-
-/**
- * One frame of the indeterminate sweep: a 3-cell comet crossing a
- * `width`-cell track left→right, fully exiting before it wraps (the
- * `+ COMET.length` overshoot), so the motion reads as repeated passes
- * rather than a loop snap. Pure — drive it with the shared spinner
- * tick. Always returns exactly `width` chars.
- */
-export function sweepBar(frame: number, width = SWEEP_WIDTH): string {
-  const head = frame % (width + COMET.length)
-  let out = ""
-  for (let i = 0; i < width; i++) {
-    const d = head - i
-    out += d >= 0 && d < COMET.length ? (COMET[d] ?? " ") : " "
-  }
-  return out
 }

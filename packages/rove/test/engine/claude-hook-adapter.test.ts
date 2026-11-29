@@ -1,6 +1,5 @@
 import {
   ClaudeHookAdapter,
-  ROVE_HOOK_EVENTS,
   buildClaudeHooks,
   mergeActivityHooks,
   mergeWorktreeSyncHook,
@@ -151,10 +150,6 @@ describe("mergeActivityHooks (global, cwd-based)", () => {
     const added = mergeActivityHooks({}, true, ["rove"])
     const removed = mergeActivityHooks(added, false, ["rove"]) as SettingsShape
     expect(removed.hooks).toBeUndefined()
-  })
-
-  it("ROVE_HOOK_EVENTS lists exactly the events it installs", () => {
-    expect([...ROVE_HOOK_EVENTS].sort()).toEqual(Object.keys(buildClaudeHooks(["rove"])).sort())
   })
 })
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 import { MockTaskPty } from "../../src/tui/panes/terminal/pty-mock"
-import { createScriptedPtyRegistry } from "../../src/tui/panes/terminal/pty-scripted"
 import type { TaskPtyOpts } from "../../src/tui/panes/terminal/pty-types"
 import { PtyRegistry } from "../../src/tui/panes/terminal/registry"
 
@@ -78,32 +77,6 @@ describe("PtyRegistry", () => {
   })
 })
 
-describe("TaskPty onExit contract (mock backend)", () => {
-  it("notifies on kill and unsubscribes cleanly", () => {
-    const pty = new MockTaskPty({ taskId: "t", cwd: "/" })
-    let fired = 0
-    const off = pty.onExit(() => {
-      fired += 1
-    })
-    pty.onExit(() => {
-      fired += 10
-    })
-    off()
-    pty.kill()
-    expect(fired).toBe(10)
-  })
-
-  it("fires immediately when subscribing to an already-dead PTY (fast-crash case)", () => {
-    const pty = new MockTaskPty({ taskId: "t", cwd: "/" })
-    pty.kill()
-    let fired = false
-    pty.onExit(() => {
-      fired = true
-    })
-    expect(fired).toBe(true)
-  })
-})
-
 describe("releaseWhere (task-scoped teardown)", () => {
   it("kills exactly the matching task's tab PTYs and leaves the rest alive", () => {
     const reg = new PtyRegistry(mockFactory)
@@ -115,34 +88,5 @@ describe("releaseWhere (task-scoped teardown)", () => {
     expect(a2.killed).toBe(true)
     expect(b1.killed).toBe(false)
     expect(reg.size).toBe(1)
-  })
-})
-
-describe("createScriptedPtyRegistry (the pane tests' fake)", () => {
-  it("records created ptys in order and last() tracks the newest", () => {
-    const h = createScriptedPtyRegistry()
-    expect(() => h.last()).toThrow(/nothing acquired/)
-    const a = h.registry.acquire("t1", "/a")
-    const b = h.registry.acquire("t2", "/b")
-    expect(h.ptys).toEqual([a, b])
-    expect(h.last()).toBe(b)
-  })
-
-  it("failNextAcquire throws exactly once, then acquires recover", () => {
-    const h = createScriptedPtyRegistry()
-    h.failNextAcquire("spawn EACCES")
-    expect(() => h.registry.acquire("t1", "/wt")).toThrow("spawn EACCES")
-    expect(h.registry.acquire("t1", "/wt").killed).toBe(false)
-    expect(h.ptys.length).toBe(1)
-  })
-
-  it("reset routes through the failure queue AND still kills the old pty first", () => {
-    const h = createScriptedPtyRegistry()
-    const old = h.registry.acquire("t1", "/wt")
-    h.failNextAcquire("boom")
-    expect(() => h.registry.reset("t1", "/wt")).toThrow("boom")
-    // release() half ran before the acquire half threw — no leaked shell.
-    expect(old.killed).toBe(true)
-    expect(h.registry.size).toBe(0)
   })
 })

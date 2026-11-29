@@ -14,16 +14,14 @@
  *    lifecycle status must have no effect on runtime chrome at all — the
  *    assertion is "all six statuses produce ONE projection", which is a
  *    property, not a row);
- *  - agreement BETWEEN two functions (`rowIsLoading` / `anyRowLoading` vs the
- *    view's own `loading`), which no single snapshot can express;
- *  - `sweepBar`, which belongs to a different module entirely.
+ *  - agreement BETWEEN two functions (`rowIsLoading` vs the view's own
+ *    `loading`), which no single snapshot can express.
  */
 
-import { sweepBar } from "@sma1lboy/rove-core/lib/progress-bar.ts"
 import type { Task, TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it } from "vitest"
-import { anyRowLoading, buildSidebarRowView, rowIsLoading } from "../../src/tui/panes/sidebar/row-view.ts"
+import { buildSidebarRowView, rowIsLoading } from "../../src/tui/panes/sidebar/row-view.ts"
 
 function task(overrides: Omit<Partial<Task>, "id"> & { id?: string } = {}): Task {
   return {
@@ -86,25 +84,11 @@ describe("persisted lifecycle status never reaches the runtime row", () => {
   })
 })
 
-// Chrome-animation helper — pure string math, pinned so a refactor can't
-// silently break the sweep geometry.
-describe("sweepBar", () => {
-  it("sweepBar always renders exactly `width` cells and the comet crosses the track", () => {
-    const lengths = Array.from({ length: 30 }, (_, frame) => sweepBar(frame, 8).length)
-    expect(lengths).toEqual(Array(30).fill(8))
-    expect(sweepBar(0, 8)).toBe("█       ")
-    expect(sweepBar(2, 8)).toBe("▍▋█     ")
-    // Head has run off the end: comet fully exited before the wrap.
-    expect(sweepBar(10, 8)).toBe("        ")
-  })
-})
-
 // O11: `rowIsLoading` must stay exactly what `buildSidebarRowView` decides,
 // or a row's spinner disagrees with the row. This is an agreement between
 // functions, which is why it survived the move to the golden — the table
-// records outputs, not that they match. `anyRowLoading` no longer gates
-// anything (see its docstring); it is pinned here as a pure function.
-describe("rowIsLoading / anyRowLoading (spinner gate)", () => {
+// records outputs, not that they match.
+describe("rowIsLoading (spinner gate)", () => {
   const base = { spinnerFrame: 0, subtitleBudget: 80, truncateBranch: (b: string) => b } as const
 
   it("rowIsLoading matches buildSidebarRowView.loading across cases", () => {
@@ -128,14 +112,5 @@ describe("rowIsLoading / anyRowLoading (spinner gate)", () => {
     expect(cases.map((c) => rowIsLoading(c.status))).toEqual(
       cases.map((c) => buildSidebarRowView({ ...base, ...c }).loading),
     )
-  })
-
-  it("anyRowLoading is true iff at least one row has live runtime activity", () => {
-    const idle = task({ id: "idle", status: "backlog" })
-    const busy = task({ id: "busy", status: "in_progress" })
-    const reads = (id: string) => (id === "busy" ? ({ kind: "running", since: 1 } as const) : undefined)
-    expect(anyRowLoading([idle], reads)).toBe(false)
-    expect(anyRowLoading([idle, busy], reads)).toBe(true)
-    expect(anyRowLoading([], reads)).toBe(false)
   })
 })
