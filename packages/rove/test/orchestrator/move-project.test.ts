@@ -18,6 +18,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 let home: string
 let repoA: string
 let repoB: string
+/** Where directory sessions run: one in `home` may never join a project. */
+let plainDir: string
 let store: TaskIndexStore
 let orch: Orchestrator
 let originalHome: string | undefined
@@ -55,6 +57,7 @@ beforeEach(async () => {
   process.env.ROVE_HOME_DIR = home
   repoA = await mkdtemp(join(tmpdir(), "rove-move-a-"))
   repoB = await mkdtemp(join(tmpdir(), "rove-move-b-"))
+  plainDir = await mkdtemp(join(tmpdir(), "rove-move-dir-"))
   store = new TaskIndexStore({ homeDir: home })
   await store.load()
   orch = new Orchestrator({ store, worktrees: worktrees as unknown as GitWorktreeManager })
@@ -67,7 +70,7 @@ afterEach(async () => {
   // biome-ignore lint/performance/noDelete: assigning undefined would leave the string "undefined".
   if (originalHome === undefined) delete process.env.ROVE_HOME_DIR
   else process.env.ROVE_HOME_DIR = originalHome
-  for (const dir of [home, repoA, repoB]) await rm(dir, { recursive: true, force: true })
+  for (const dir of [home, repoA, repoB, plainDir]) await rm(dir, { recursive: true, force: true })
 })
 
 describe("moveTaskToProject", () => {
@@ -114,7 +117,7 @@ describe("moveTaskToProject", () => {
   })
 
   it("an Ungrouped session joins the project and keeps its directory", async () => {
-    const scratch = await orch.openDirectoryTask({ dir: join(home), noProject: true })
+    const scratch = await orch.openDirectoryTask({ dir: plainDir, noProject: true })
     await orch.moveTaskToProject(scratch.id, repoB)
     const moved = orch.getTask(scratch.id)
     expect(moved?.repo).toBe(repoB)
@@ -136,7 +139,7 @@ describe("moveTaskToProject", () => {
   })
 
   it("a directory session with a worktree child goes to Ungrouped; the child follows and keeps its repo", async () => {
-    const session = await orch.openDirectoryTask({ dir: home })
+    const session = await orch.openDirectoryTask({ dir: plainDir })
     await orch.moveTaskToProject(session.id, repoA)
     const child = await seedWorktreeTask(repoB, { parentTaskId: session.id, archived: true, worktreePath: "" })
     const out = await orch.moveTaskToProject(session.id, null)
@@ -150,7 +153,7 @@ describe("moveTaskToProject", () => {
     ["a worktree task", async () => (await seedWorktreeTask(repoA)).id, "TASK_NOT_MOVABLE"],
     [
       "an Ungrouped session",
-      async () => (await orch.openDirectoryTask({ dir: home, noProject: true })).id,
+      async () => (await orch.openDirectoryTask({ dir: plainDir, noProject: true })).id,
       "SAME_PROJECT",
     ],
   ])("refuses to move %s to Ungrouped before writing anything", async (_label, pick, code) => {
