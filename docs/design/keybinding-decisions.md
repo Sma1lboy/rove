@@ -8,6 +8,12 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
+## PROPOSED: `/` searches settings in the Settings dialog
+
+**2026-11-28 — PROPOSED, owner sign-off pending.** Inside Settings (both TUI and web), `/` focuses the search input. Typing fuzzy-matches setting names, descriptions, section/group titles, and keywords across all sections, listing matches in the right pane; `↑`/`↓` select a result, `enter` jumps to that section and focuses/highlights the target item, and `esc` cancels search before closing Settings.
+
+**Why `/`.** It matches Rove's in-surface search key in the sidebar, `F1` help, and the Files pane, and was unbound in Settings. Settings-scoped only: nothing global is added or moved, and while a text input or the Feedback form holds focus `/` stays an ordinary character.
+
 ## New task → Open folder: `h`/`←` step back, `l`/`→` step in, `enter` selects
 
 **2026-11-28 — owner sign-off.** Inside the New task composer's **+ Open folder…**

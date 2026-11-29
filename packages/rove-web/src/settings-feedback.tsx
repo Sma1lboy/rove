@@ -13,7 +13,7 @@ import { Button } from "./ui/button.tsx"
 import { TEXTAREA } from "./ui/form.ts"
 import { useGrow } from "./ui/grow.ts"
 import { Segmented } from "./ui/segmented.tsx"
-import { FEEDBACK_BAR, FEEDBACK_FOOTNOTE, SETTINGS_INPUT, SETTINGS_NOTE } from "./ui/settings.ts"
+import { FEEDBACK_BAR, FEEDBACK_FOOTNOTE, SETTINGS_FLASH, SETTINGS_INPUT, SETTINGS_NOTE } from "./ui/settings.ts"
 import { ACTIONS } from "./ui/text.ts"
 
 type Kind = "bug" | "idea" | "question"
@@ -45,7 +45,8 @@ export function FeedbackSection({ model }: { model: AppModel }) {
   const empty = !text.trim()
   return (
     <form
-      className="flex flex-col gap-3"
+      data-setting-id="feedback.form"
+      className={`flex flex-col gap-3 ${SETTINGS_FLASH}`}
       onSubmit={(e) => {
         e.preventDefault()
         setBusy(true)

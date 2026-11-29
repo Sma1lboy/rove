@@ -54,6 +54,7 @@ function UpdateRows({ client }: { client: BridgeClient }) {
   return (
     <>
       <Choice
+        settingId="about.updateChannel"
         label={ts("general.updateChannelTitle")}
         hint={ts("general.updatesHint")}
         value={prefs.updateChannel}
@@ -61,12 +62,13 @@ function UpdateRows({ client }: { client: BridgeClient }) {
         onPick={pick}
       />
       <Toggle
+        settingId="about.updateNotify"
         label={ts("general.updateNotify")}
         hint={ts("general.updateNotifyHint")}
         checked={prefs.updateNotify}
         onChange={(next) => void setPref(client, "updateNotify", next)}
       />
-      <Row label={ts("general.updates")} hint={ts("general.updateCheckHint")}>
+      <Row settingId="about.updateCheck" label={ts("general.updates")} hint={ts("general.updateCheckHint")}>
         {phase === "done" && info?.hasUpdate && (
           <Button
             variant="action"
@@ -140,6 +142,7 @@ function SignInRows({ client }: { client: BridgeClient }) {
   return (
     <Group title={t("settings.about.access")}>
       <Choice
+        settingId="about.signIn"
         label={t("settings.about.signIn")}
         hint={t(`settings.about.signInHint.${shown}`)}
         value={shown}
@@ -185,6 +188,7 @@ export function AboutSection({ client }: { client: BridgeClient }) {
         {host && <Row label={t("settings.about.computer")} hint={host} />}
         {daemon?.daemonVersion && (
           <Row
+            settingId="about.daemon"
             label={t("settings.about.daemon")}
             hint={t(daemon.stale ? "settings.about.daemonStale" : "settings.about.daemonCurrent", {
               version: daemon.daemonVersion,
@@ -195,7 +199,7 @@ export function AboutSection({ client }: { client: BridgeClient }) {
       </Group>
       <SignInRows client={client} />
       <Group title={t("settings.about.browser")}>
-        <Row label={t("settings.about.signOut")} hint={t("settings.about.browserHint")}>
+        <Row settingId="about.signOut" label={t("settings.about.signOut")} hint={t("settings.about.browserHint")}>
           <Button variant="action" onClick={() => void signOut().then(() => window.location.reload())}>
             {t("settings.about.signOut")}
           </Button>

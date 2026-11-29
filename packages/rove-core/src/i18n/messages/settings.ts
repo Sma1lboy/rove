@@ -13,44 +13,31 @@
  * five sections' copy around.
  */
 
+import { en as appearanceEn, zh as appearanceZh } from "./settings-appearance"
 import { en as autoRoutingEn, zh as autoRoutingZh } from "./settings-auto-routing"
 import { en as devEn, zh as devZh } from "./settings-dev"
 import { en as engineCard, zh as engineCardZh } from "./settings-engines"
 import { en as pluginsEn, zh as pluginsZh } from "./settings-plugins"
 
 export const en = {
-  appearance: {
-    enabled: "On",
-    disabled: "Off",
-    borderFlow: "Flowing gradient",
-    borderStill: "Still",
-    glyphsBraille: "Braille",
-    glyphsStarburst: "Starburst (needs a font with the Dingbats block)",
-    glyphsAscii: "ASCII",
-    titleShimmer: "Shimmer",
-    titleStill: "Still",
-    preview: "Workspace preview",
-    tasks: "Tasks",
-    terminal: "Terminal",
-    files: "Files",
-    testsPassed: "Tests passed",
-    transparent: "Transparent background",
-    opaque: "Opaque background",
-    modeDark: "Dark",
-    modeLight: "Light",
-    modeAuto: "Auto (follow the terminal)",
-    openHint: "Enter to choose an option and preview it.",
-    chooseHint: "↑/↓ or j/k preview · enter apply · esc cancel",
-    importFromTerminal: "Import from {terminal}",
-    themePackage: "· package: colours here, layout and components in the web client",
-    syncFromTerminal: "Sync from {terminal}",
-  },
+  ...appearanceEn,
   title: "Settings",
   esc: "esc",
+  search: {
+    placeholder: "Search settings…",
+    hint: "/ Search settings…",
+    title: "Search results",
+    count: "{count} results",
+    countOne: "1 result",
+    empty: 'No settings match "{query}".',
+    emptyHint: "Try another keyword or press esc to return.",
+    clear: "Clear search",
+  },
   nav: {
-    default: "j/k pick · h/l switch level · enter activate · esc close",
-    keys: "j/k pick · enter record a key · backspace default · x unbind · esc close",
+    default: "j/k pick · h/l switch level · / search · enter activate · esc close",
+    keys: "j/k pick · / search · enter record a key · backspace default · x unbind · esc close",
     feedback: "tab next field · enter sends on Send · esc close",
+    search: "↑/↓ pick · enter jump · esc cancel",
   },
   groups: { preferences: "Preferences", agents: "Agents", more: "More" },
   sections: {
@@ -273,38 +260,24 @@ export const en = {
 }
 
 export const zh: typeof en = {
-  appearance: {
-    enabled: "开启",
-    disabled: "关闭",
-    borderFlow: "流动渐变",
-    borderStill: "静止",
-    glyphsBraille: "盲文点",
-    glyphsStarburst: "星芒（需要含 Dingbats 符号区的字体）",
-    glyphsAscii: "ASCII",
-    titleShimmer: "流光",
-    titleStill: "静止",
-    preview: "工作区预览",
-    tasks: "任务",
-    terminal: "终端",
-    files: "文件",
-    testsPassed: "测试通过",
-    transparent: "透明背景",
-    opaque: "不透明背景",
-    modeDark: "深色",
-    modeLight: "浅色",
-    modeAuto: "自动（跟随终端）",
-    openHint: "按 Enter 打开选项和预览。",
-    chooseHint: "↑/↓ 或 j/k 预览 · enter 应用 · esc 取消",
-    importFromTerminal: "从 {terminal} 导入",
-    themePackage: "· 主题包：这里只画配色，布局和组件在 web 端",
-    syncFromTerminal: "从 {terminal} 重新同步",
-  },
+  ...appearanceZh,
   title: "设置",
   esc: "esc",
+  search: {
+    placeholder: "搜索设置…",
+    hint: "/ 搜索设置…",
+    title: "搜索结果",
+    count: "{count} 项结果",
+    countOne: "1 项结果",
+    empty: "没有匹配「{query}」的设置。",
+    emptyHint: "换个关键词试试，或按 esc 返回。",
+    clear: "清除搜索",
+  },
   nav: {
-    default: "j/k 选择 · h/l 切换层级 · enter 确认 · esc 关闭",
-    keys: "j/k 选择 · enter 录入按键 · backspace 恢复默认 · x 解绑 · esc 关闭",
+    default: "j/k 选择 · h/l 切换层级 · / 搜索 · enter 确认 · esc 关闭",
+    keys: "j/k 选择 · / 搜索 · enter 录入按键 · backspace 恢复默认 · x 解绑 · esc 关闭",
     feedback: "tab 下一项 · enter 在发送项发送 · esc 关闭",
+    search: "↑/↓ 选择 · enter 跳转 · esc 取消",
   },
   groups: { preferences: "偏好", agents: "智能体", more: "更多" },
   sections: {

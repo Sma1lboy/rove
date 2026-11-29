@@ -136,7 +136,7 @@ export function SnippetsSection({ model }: { model: AppModel }) {
       .catch((err) => toast(errorText(err), "error"))
   return (
     <div className="flex flex-col gap-4">
-      <Group>
+      <Group settingId="snippets.list">
         {snippets.length === 0 &&
           form === null &&
           (read.done ? <Row label={t("snippets.empty")} /> : <SectionPending failed={read.failed} onRetry={reload} />)}

@@ -21,6 +21,7 @@ import {
   ENG_SHEET_FACTS,
   ENG_SUB,
   ENG_TITLE,
+  SETTINGS_FLASH,
   engDotClass,
   engStatusClass,
 } from "./ui/settings.ts"
@@ -50,7 +51,7 @@ function EngineRow(props: { engine: EngineSetting; icon: EngineIconData | undefi
   const { engine: e, run } = props
   const tone = TONE[health(e).tone]
   return (
-    <div className={ENG_PHONE_ROW}>
+    <div className={`${ENG_PHONE_ROW} ${SETTINGS_FLASH}`} data-setting-id={`engines.item:${e.id}`}>
       <Button variant="row" className={ENG_PHONE_OPEN} aria-haspopup="dialog" onClick={props.onOpen}>
         <EngineIcon icon={props.icon} />
         <span className={ENG_TITLE}>

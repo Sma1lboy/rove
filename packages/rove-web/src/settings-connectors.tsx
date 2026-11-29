@@ -31,6 +31,7 @@ import {
   CARD_HEAD_TITLE,
   CONFIRM_INLINE,
   SETTINGS_ACTIONS,
+  SETTINGS_FLASH,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
   SETTINGS_NAME,
@@ -321,10 +322,18 @@ function GithubCard({ model }: { model: AppModel }) {
 export function ConnectorsSection({ model }: { model: AppModel }) {
   return (
     <>
-      <GithubCard model={model} />
-      <ChatConnectors model={model} />
-      <PhoneConnector model={model} />
-      <InboxConnector model={model} />
+      <div data-setting-id="connectors.github" className={SETTINGS_FLASH}>
+        <GithubCard model={model} />
+      </div>
+      <div data-setting-id="connectors.chat" className={SETTINGS_FLASH}>
+        <ChatConnectors model={model} />
+      </div>
+      <div data-setting-id="connectors.phone" className={SETTINGS_FLASH}>
+        <PhoneConnector model={model} />
+      </div>
+      <div data-setting-id="connectors.inbox" className={SETTINGS_FLASH}>
+        <InboxConnector model={model} />
+      </div>
     </>
   )
 }

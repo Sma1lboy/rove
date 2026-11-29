@@ -5,7 +5,7 @@ Legend: ✅ same as TUI · 🟡 partial or different · ↔ different by design 
 A row is verified with Playwright (headed Chromium) against `rove --web` on a real sandbox daemon. Screenshots stay local in `.scratch/web/shots` (not in git); the comparison text lives in the row.
 Browser-reserved chords (Ctrl+W, Ctrl+T, Ctrl+Q, Ctrl+N) cannot be used on the web: each such row needs a different PROPOSED chord, which needs owner sign-off (docs/KEYBINDINGS.md).
 
-Score: 206 / 231 rows at ✅ (7 🟡, 2 ↔, 5 🚫, 11 ❌). Regenerate from the table, never by hand: `awk -F'|' '/^\| *([0-9]+|—) *\|/{gsub(/ /,"",$5); c[$5]++} END{for(k in c) print k, c[k]}' docs/web/PARITY.md`
+Score: 209 / 234 rows at ✅ (7 🟡, 1 ↔, 1 ⚠️ differs, 5 🚫, 11 ❌). Regenerate from the table, never by hand: `awk -F'|' '/^\| *([0-9]+|—) *\|/{gsub(/ /,"",$5); c[$5]++} END{for(k in c) print k, c[k]}' docs/web/PARITY.md`
 
 ## Navigation, help, command layer and global chrome
 
@@ -239,6 +239,7 @@ Score: 206 / 231 rows at ✅ (7 🟡, 2 ↔, 5 🚫, 11 ❌). Regenerate from th
 
 | # | Action | TUI trigger | Web | Bridge | Verify |
 |---|---|---|---|---|---|
+| — | Search across all Settings items and jump to a match | `/` or click `/ Search settings…`, ↑/↓, Enter, Esc (`/` proposed) | ✅ | local | Both clients share `filterSettingsEntries` (`packages/rove-client/src/settings/search.ts`). Desktop web puts the search box in the Settings sidebar and renders ranked results in the right pane; phone shows results under the search box; clicking or pressing Enter jumps to the section, scrolls the target `data-setting-id` row into view, and flashes it. TUI `/` opens the search input at the top of Settings, lists matches in the right column, and Enter jumps the body cursor directly onto that row. |
 | 156 | Select UI language | General: language | ✅ | local | settings: General → 中文 / English wrote `locale` in state.json, and the whole page switched (title `设置`, rail `新建任务`). The old `rove.locale` localStorage key is gone. Patching `locale` in state.json (as the TUI would) and focusing the page switched it back. Shot 03. |
 | 157 | Choose named theme | Appearance: Theme (compact tiles; rove.run themes behind a disclosure) | ✅ | local | settings: Chose `conductor`: `activeTheme` written, `--paper` equals that theme's dark `background` from `prefs.get`. Back to `claude` restored the original palette. User themes come through `prefs.get` too. Shot 04. |
 | 158 | Choose dark / light / system appearance | Appearance: mode | ✅ | local | settings: Light / Dark / Auto: `themeMode` written, and the page repainted in the light palette (shot 05). Auto follows `prefers-color-scheme` (emulated dark and light); the label reads "follow the browser" instead of the TUI's "follow the terminal". |

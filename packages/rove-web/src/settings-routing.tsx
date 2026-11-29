@@ -18,6 +18,7 @@ import { Chevron } from "./ui/chevron.tsx"
 import { Segmented } from "./ui/segmented.tsx"
 import {
   SETTINGS_ACTIONS,
+  SETTINGS_FLASH,
   SETTINGS_INPUT,
   SETTINGS_NAME,
   SETTINGS_NAV_CHEVRON,
@@ -182,7 +183,11 @@ export function RoutingSection({ client }: { client: BridgeClient }) {
             </span>
           )
           return (
-            <div key={row.tier} className={TIER_ROW}>
+            <div
+              key={row.tier}
+              className={`${TIER_ROW} ${SETTINGS_FLASH}`}
+              data-setting-id={`autoRouting.tier.${row.tier}`}
+            >
               {narrow ? (
                 // A phone's tier is one target: it unfolds its editor, `›` turning down while it is open.
                 <Button
@@ -236,6 +241,7 @@ export function RoutingSection({ client }: { client: BridgeClient }) {
           }
         />
         <Choice
+          settingId="autoRouting.classifier"
           label={ts("autoRouting.classifierLabel")}
           hint={modeHint.replace(/^[—\s]+/, "")}
           value={c.mode}
@@ -244,9 +250,17 @@ export function RoutingSection({ client }: { client: BridgeClient }) {
         />
       </Group>
       <Group title={t("prefs.classifierConnection")} hint={t("prefs.editInTui")}>
-        <ReadOnlyRow label={ts("autoRouting.endpointLabel")} value={c.endpointHost || t("prefs.unset")} />
-        <ReadOnlyRow label={ts("autoRouting.thresholdLabel")} value={c.threshold.toFixed(2)} />
-        <Row label={ts("autoRouting.keyLabel")} hint={keyLine} />
+        <ReadOnlyRow
+          settingId="autoRouting.endpoint"
+          label={ts("autoRouting.endpointLabel")}
+          value={c.endpointHost || t("prefs.unset")}
+        />
+        <ReadOnlyRow
+          settingId="autoRouting.threshold"
+          label={ts("autoRouting.thresholdLabel")}
+          value={c.threshold.toFixed(2)}
+        />
+        <Row settingId="autoRouting.key" label={ts("autoRouting.keyLabel")} hint={keyLine} />
       </Group>
     </>
   )

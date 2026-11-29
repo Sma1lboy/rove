@@ -34,6 +34,7 @@ export function KeysSection({ model }: { model: AppModel }) {
     <>
       <Group hint={t("keys.editHint")}>
         <Choice
+          settingId="keys.tapPresentation"
           label={ts("keybindings.tapPresentation")}
           hint={ts("keybindings.tapPresentationHint")}
           value={prefs.prefixTap}
@@ -44,6 +45,7 @@ export function KeysSection({ model }: { model: AppModel }) {
           onPick={(next) => void setPref(client, "prefixTap", next)}
         />
         <Row
+          settingId="keys.prefix"
           label={ts("keybindings.prefixTitle", { prefix })}
           hint={bindingHint(
             editor,
@@ -82,7 +84,7 @@ export function KeysSection({ model }: { model: AppModel }) {
         </Group>
       )}
       {/* Last: where the keys are stored and the agent that edits them, after the keys themselves. */}
-      <Group title={ts("keybindings.configFile")} hint={t("prefs.keysYaml")}>
+      <Group settingId="keys.configFile" title={ts("keybindings.configFile")} hint={t("prefs.keysYaml")}>
         <Row
           label={
             <span className="font-mono break-all">{keys.path + (keys.exists ? "" : ts("keybindings.notCreated"))}</span>

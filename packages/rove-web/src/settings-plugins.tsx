@@ -55,7 +55,7 @@ function BuiltinMods({ model }: { model: AppModel }) {
       .catch((e) => toast(errorText(e), "error"))
   }
   return (
-    <Group title={t("settings.plugins.builtIn")} hint={t("settings.plugins.builtInHint")}>
+    <Group settingId="plugins.builtIn" title={t("settings.plugins.builtIn")} hint={t("settings.plugins.builtInHint")}>
       {mods.map((mod) => (
         <Row key={mod.id} label={mod.name} hint={mod.description} inline>
           <Switch
@@ -76,7 +76,7 @@ export function PluginsSection({ model }: { model: AppModel }) {
   return (
     <>
       <BuiltinMods model={model} />
-      <Group title={t("settings.plugins.registered")}>
+      <Group settingId="plugins.registered" title={t("settings.plugins.registered")}>
         {!plugins ? (
           <SectionPending failed={failed} onRetry={load} />
         ) : plugins.length === 0 ? (

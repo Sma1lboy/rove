@@ -13,6 +13,7 @@ import {
   ROW_NAME,
   ROW_UNDER,
   SETTINGS_CONTROL,
+  SETTINGS_FLASH,
   SETTINGS_GROUP,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
@@ -29,9 +30,12 @@ import {
 } from "./ui/settings.ts"
 import { Switch } from "./ui/switch.tsx"
 
-export function Group(props: { title?: string; hint?: string; children: ReactNode }) {
+export function Group(props: { title?: string; hint?: string; settingId?: string; children: ReactNode }) {
   return (
-    <section className={SETTINGS_GROUP}>
+    <section
+      className={props.settingId ? `${SETTINGS_GROUP} ${SETTINGS_FLASH}` : SETTINGS_GROUP}
+      data-setting-id={props.settingId}
+    >
       {props.title && <h2 className={SETTINGS_GROUP_LABEL}>{props.title}</h2>}
       {props.hint && <p className={SETTINGS_GROUP_HINT}>{props.hint}</p>}
       <div className={SETTINGS_ROWS}>{props.children}</div>
@@ -52,6 +56,7 @@ export function Row(props: {
   inline?: boolean
   stack?: boolean
   labelId?: string
+  settingId?: string
 }) {
   const text = (
     <div className={SETTINGS_TEXT}>
@@ -62,16 +67,17 @@ export function Row(props: {
       {props.sample && <span className={`${SETTINGS_SAMPLE} ${ROW_UNDER}`}>{props.sample}</span>}
     </div>
   )
+  const flash = props.settingId ? ` ${SETTINGS_FLASH}` : ""
   if (props.stack) {
     return (
-      <div className={SETTINGS_ROW_STACK}>
+      <div className={`${SETTINGS_ROW_STACK}${flash}`} data-setting-id={props.settingId}>
         {text}
         {props.children}
       </div>
     )
   }
   return (
-    <div className={props.inline ? SETTINGS_ROW_INLINE : SETTINGS_ROW}>
+    <div className={`${props.inline ? SETTINGS_ROW_INLINE : SETTINGS_ROW}${flash}`} data-setting-id={props.settingId}>
       {text}
       {props.children && <div className={SETTINGS_CONTROL}>{props.children}</div>}
     </div>
@@ -83,11 +89,12 @@ export function Toggle(props: {
   hint?: string
   checked: boolean
   disabled?: boolean
+  settingId?: string
   onChange: (next: boolean) => void
 }) {
   const id = useId()
   return (
-    <Row label={props.label} hint={props.hint} labelId={id} inline>
+    <Row label={props.label} hint={props.hint} labelId={id} settingId={props.settingId} inline>
       <Switch
         on={props.checked}
         aria-labelledby={id}
@@ -126,20 +133,21 @@ export function Choice<T extends string | number>(props: {
   sample?: ReactNode
   value: T
   picks: readonly Pick<T>[]
+  settingId?: string
   onPick: (next: T) => void
 }) {
   const Control = fitsJoined(props.picks, useNarrow()) ? Segmented : Select
   return (
-    <Row label={props.label} hint={props.hint} sample={props.sample}>
+    <Row label={props.label} hint={props.hint} sample={props.sample} settingId={props.settingId}>
       <Control label={props.label} value={props.value} picks={props.picks} onPick={props.onPick} />
     </Row>
   )
 }
 
 /** Something this page shows but only the Mac may change (a command or path it would run or store). */
-export function ReadOnlyRow(props: { label: string; value: string; note?: string }) {
+export function ReadOnlyRow(props: { label: string; value: string; note?: string; settingId?: string }) {
   return (
-    <Row label={props.label} hint={props.note}>
+    <Row label={props.label} hint={props.note} settingId={props.settingId}>
       <span className={SETTINGS_VALUE}>{props.value}</span>
     </Row>
   )

@@ -59,6 +59,7 @@ export function AppearanceSection({ model }: { model: AppModel }) {
 
   const choice = (key: EnumKey, label: string, hint?: string, sample?: ReactNode) => (
     <Choice
+      settingId={`appearance.${key}`}
       label={ts(label)}
       hint={hint}
       sample={sample}
@@ -76,6 +77,7 @@ export function AppearanceSection({ model }: { model: AppModel }) {
   // The on/off prefs the TUI stores as "on" / "off" are switches here.
   const flag = (key: FlagKey, label: string, hint?: string) => (
     <Toggle
+      settingId={`appearance.${key}`}
       label={ts(label)}
       hint={hint}
       checked={state.prefs[key] === "on"}
@@ -111,6 +113,7 @@ export function AppearanceSection({ model }: { model: AppModel }) {
         {choice("splitStyle", "general.splitStyle")}
         {choice("railFold", "general.railFold", ts("general.railFoldHint"))}
         <Choice<RailGroup>
+          settingId="appearance.railGroup"
           label={t("settings.appearance.railGroup")}
           value={grouping}
           picks={RAIL_GROUPS.map((value) => ({
@@ -120,6 +123,7 @@ export function AppearanceSection({ model }: { model: AppModel }) {
           onPick={setRailGroup}
         />
         <Choice<StatusMarkStyle>
+          settingId="appearance.statusMark"
           label={t("settings.appearance.statusMark")}
           sample={<StatusMarkSample model={model} />}
           value={mark}

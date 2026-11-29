@@ -27,6 +27,24 @@ export const settingsPageClass = (swiping: boolean): string =>
 export const SETTINGS_NAV =
   "flex w-56 flex-none flex-col gap-5 overflow-y-auto scrollbar-none [border-right:var(--hairline)_solid_var(--line)] px-2.5 py-4"
 export const SETTINGS_NAV_TITLE = "m-0 px-2 pb-0.5 font-sans text-title font-semibold normal-nums text-ink"
+export const SETTINGS_NAV_TOP = "flex flex-col gap-2.5"
+/** Search input in the sidebar (desktop) or under the large title (phone). */
+export const SETTINGS_SEARCH_WRAP = "relative flex items-center"
+export const SETTINGS_SEARCH_ICON =
+  "pointer-events-none absolute left-2.5 block size-3.5 text-subtle w-narrow:left-3 w-narrow:size-4"
+export const SETTINGS_SEARCH_INPUT = `${FIELD_FRAME} w-full py-1.25 pr-7 pl-7.5 font-sans text-body w-narrow:min-h-10 w-narrow:rounded-[10px] w-narrow:border-0 w-narrow:bg-surface w-narrow:py-2 w-narrow:pr-9 w-narrow:pl-9`
+export const SETTINGS_SEARCH_CLEAR =
+  "absolute right-1 grid size-5.5 place-items-center rounded-xs text-body leading-none text-muted hover:bg-hover hover:text-ink focus-visible:outline-1 focus-visible:outline-focus w-narrow:right-1.5 w-narrow:size-7"
+/** Right-pane search results list (desktop). */
+export const SETTINGS_RESULTS =
+  "flex flex-col border-t-hairline border-t-line [&>*]:border-b-hairline [&>*]:border-b-line"
+export const settingsResultClass = (selected: boolean): string =>
+  `flex w-full flex-col gap-0.5 px-2.5 py-2.5 text-left transition-none focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-focus ${selected ? "bg-menu" : "hover:bg-hover"}`
+export const SETTINGS_RESULT_HEAD = "flex w-full min-w-0 items-baseline justify-between gap-3"
+export const SETTINGS_RESULT_PATH = "flex-none whitespace-nowrap font-mono text-meta text-subtle"
+/** Temporary highlight wash when jumping to a setting from search. */
+export const SETTINGS_FLASH =
+  "rounded-sm data-[setting-flash=true]:-mx-2 data-[setting-flash=true]:bg-accent-soft data-[setting-flash=true]:px-2 w-narrow:data-[setting-flash=true]:mx-0 w-narrow:data-[setting-flash=true]:rounded-none w-narrow:data-[setting-flash=true]:px-3"
 export const SETTINGS_NAV_GROUP = "flex flex-col gap-0.5"
 /** A group's name above its sections: small mono and faint, so it never reads as one more section. */
 export const SETTINGS_NAV_LABEL = "m-0 px-2 pb-1 font-mono text-meta font-normal text-subtle"
