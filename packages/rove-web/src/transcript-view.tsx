@@ -27,7 +27,7 @@ import {
 } from "./transcript-data.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
 import { useTranscript } from "./transcript-load.ts"
-import { toast } from "./ui.ts"
+import { closeDialog, dialog, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { INPUT } from "./ui/text.ts"
 import * as s from "./ui/transcript.ts"
@@ -54,6 +54,26 @@ const timeOf = (at: string): string => {
   return Number.isNaN(when.getTime()) ? "" : when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
 }
 
+/** The full picture over the page: Esc or a click outside it closes. */
+function ImageDialog({ url, name }: { url: string; name: string }) {
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return
+      e.preventDefault()
+      closeDialog()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
+  return (
+    <div className={s.CHAT_IMAGE_OVERLAY} onMouseDown={(e) => e.target === e.currentTarget && closeDialog()}>
+      <dialog open aria-label={name} className={s.CHAT_IMAGE_DIALOG}>
+        <img src={url} alt={name} className={s.CHAT_IMAGE_FULL} />
+      </dialog>
+    </div>
+  )
+}
+
 /** One attached image: a small preview that opens the full picture; its path when the bridge cannot read it. */
 function ImageRef({ model, path }: { model: AppModel; path: string }) {
   const [base64, setBase64] = useState<string | null>(null)
@@ -73,10 +93,14 @@ function ImageRef({ model, path }: { model: AppModel; path: string }) {
   if (failed) return <span className={s.CHAT_TOOL}>{path}</span>
   if (!url) return <span className={s.CHAT_IMAGE} />
   return (
-    // ponytail: the full picture opens in a new tab; an in-page viewer if the phone shell cannot follow a blob link
-    <a href={url} target="_blank" rel="noreferrer noopener" title={name}>
+    <Button
+      variant="row"
+      className={s.CHAT_IMAGE_OPEN}
+      title={name}
+      onClick={() => dialog.set(<ImageDialog url={url} name={name} />)}
+    >
       <img src={url} alt={name} className={s.CHAT_IMAGE} />
-    </a>
+    </Button>
   )
 }
 
