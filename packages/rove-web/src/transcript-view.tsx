@@ -93,14 +93,14 @@ function ImageRef({ model, path }: { model: AppModel; path: string }) {
   if (failed) return <span className={s.CHAT_TOOL}>{path}</span>
   if (!url) return <span className={s.CHAT_IMAGE} />
   return (
-    <button
-      type="button"
+    <Button
+      variant="row"
       className={s.CHAT_IMAGE_OPEN}
       title={name}
       onClick={() => dialog.set(<ImageDialog url={url} name={name} />)}
     >
       <img src={url} alt={name} className={s.CHAT_IMAGE} />
-    </button>
+    </Button>
   )
 }
 
