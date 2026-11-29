@@ -140,8 +140,9 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
             .catch((e) => toast(String(e), "error")),
       }
     : null
+  // A phone showing one of Rove's own views (Files, Diff, ...) in the pane draws that, not the package's body.
   const withBody = (pane: ReactNode) =>
-    session ? <ThemeSlot slot="session.body" data={session} fallback={pane} /> : pane
+    session && !panelOn ? <ThemeSlot slot="session.body" data={session} fallback={pane} /> : pane
   return (
     <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard}`}>
       {narrow && (

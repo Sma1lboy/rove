@@ -381,7 +381,11 @@ replaces the buttons Rove had there, so draw `pages`, `onOpenSettings`,
 `onOpenInbox` and `onNewSession` somewhere, and a way back to the list.
 
 `session.header`, `session.body`, `session.footer`, `panel.section` and
-`shell.frame` are drawn on a phone as on a desktop, with `data.narrow` true.
+`shell.frame` are drawn on a phone as on a desktop, with `data.narrow` true. While the
+phone shows one of Rove's own views in the pane (Files, Diff, Chat, ...),
+`session.body` steps aside for it. The list and the session pane carry
+`data-tp-region="rail"` and `"workspace"` on a phone too, for a package that
+frames them (margins, a card edge) from its stylesheet.
 
 ### When a package is broken
 
