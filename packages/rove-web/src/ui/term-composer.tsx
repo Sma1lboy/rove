@@ -31,7 +31,7 @@ const CHIPS = "basis-full px-1.5 pt-1.5 pb-1"
 const SUGGEST = "absolute inset-x-2.5 bottom-full z-6 mb-2.5"
 /** The one capsule: on the key row's own left and right edges, with its corners. */
 /** Focused, its edge only firms up: the accent is Send's and recording's. */
-const ROW = `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[14px] p-0.5 ${glass()} focus-within:border-line-active`
+const ROW = `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[14px] p-0.5 ${glass()} focus-within:border-line-active transition-colors duration-150 has-[[data-recording]]:border-accent has-[[data-recording=on]]:bg-accent-soft has-[[data-recording=armed]]:bg-accent has-[[data-recording=on]]:text-accent has-[[data-recording=armed]]:text-paper has-[[data-recording]]:*:text-inherit`
 /** The field, bare inside the capsule: the mic sits at its right end. */
 const FIELD_BOX = "flex min-h-11 min-w-0 flex-1 items-end has-[textarea:disabled]:opacity-60"
 /** One line is the 44px of the controls beside it; each further line adds 22px, up to the cap. */
@@ -61,15 +61,19 @@ export const composerAttach = (on = false): string => `${KEY} ${on ? "text-accen
 /** The mic inside the field. */
 export const composerMic = (recording: boolean): string => `${KEY} ${recording ? "text-accent" : "text-muted"}`
 
+const HOLD = `relative z-6 flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[12px] px-3.5 font-sans touch-manipulation disabled:text-muted ${PRESS_WIDE}`
+
 /**
  * The hold-to-talk control, in the field's place: its mic and words straight on the capsule at rest (no block of its
  * own), tinted while recording, solid accent once slid up to send. Disabled it greys its text and keeps its opacity: the bubble inside it must stay solid, and above the
  * strip over the terminal.
  */
 export const composerHold = (recording: boolean, armed: boolean): string =>
-  `relative z-6 flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[12px] px-3.5 font-sans touch-manipulation disabled:text-muted ${PRESS_WIDE} ${
-    armed ? "bg-accent text-paper" : recording ? "bg-accent-soft text-accent" : "bg-transparent text-muted"
-  }`
+  `${HOLD} ${armed ? "bg-accent text-paper" : recording ? "bg-accent-soft text-accent" : "bg-transparent text-muted"}`
+
+/** The hold control inside the bar: the whole capsule takes the take's tint (ROW), so the control draws none of its own. */
+export const composerHoldInBar = (recording: boolean, armed: boolean): string =>
+  `${HOLD} ${armed ? "text-paper" : recording ? "text-accent" : "text-muted"}`
 
 function Glyph({ d }: { d: string }) {
   return (

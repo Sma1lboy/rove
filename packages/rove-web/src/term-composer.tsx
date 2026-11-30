@@ -23,7 +23,7 @@ import {
   MicFace,
   TermComposerBar,
   composerAttach,
-  composerHold,
+  composerHoldInBar,
   composerMic,
 } from "./ui/term-composer.tsx"
 import { DictationButton, useVoiceHosted } from "./voice/dictation-button.tsx"
@@ -176,7 +176,7 @@ export function TermComposer({
           <DictationButton
             {...talk}
             onSend={sendDictated}
-            look={composerHold}
+            look={composerHoldInBar}
             onTap={toKeys}
             idle={t("voice.holdOrType")}
             face={(state) => (
