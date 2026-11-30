@@ -34,20 +34,14 @@ import {
   toggleDir,
   watchWorktree,
 } from "../../../tui/panes/filetree/pane-core"
-import {
-  type Row,
-  flattenTree,
-  reconcileRows,
-  sameFileList,
-  sameStatusEntries,
-  statusRows,
-} from "../../../tui/panes/filetree/rows"
+import { type Row, flattenTree, reconcileRows, sameFileList, sameStatusEntries } from "../../../tui/panes/filetree/rows"
 import { type TreeNode, buildTree, withoutDotEntries } from "../../../tui/panes/filetree/tree"
 import { useBindings } from "../../lib/keymap"
 import { useLatest } from "../../lib/use-latest"
 import { useTerminalSize } from "../../lib/use-terminal-size"
 import { FileTreeBodyView } from "./body-view"
 import { FileTreeHeaderView } from "./header-view"
+import { changesRows, useChangesView } from "./use-changes-view"
 import { useFileSearch } from "./use-file-search"
 
 export type FileTreeProps = {
@@ -95,7 +89,9 @@ export function FileTree(props: FileTreeProps) {
   const [expandedDirs, setExpandedDirs] = useState<ReadonlySet<string>>(() => new Set())
   // `.` on the All tab; kept across task switches, like a view preference.
   const [showDot, setShowDot] = useState(true)
-  // The row the cursor sat on when `.` flipped, re-found once the rows rebuild.
+  const changesView = useChangesView(props.worktreePath)
+  const { tree: changesTree, folded: changesFolded } = changesView
+  // The row the cursor sat on when `.` or `t` flipped, re-found once the rows rebuild.
   const keepCursorPath = useRef<string | null>(null)
 
   const pathRef = useLatest(props.worktreePath)
@@ -271,12 +267,12 @@ export function FileTree(props: FileTreeProps) {
       // `expandedDirs` doubles as the Changes-tab untracked-dir expansion set —
       // status dir paths carry a trailing `/`, so the keys never collide with
       // the All tab's slash-less dir paths.
-      if (changes != null) next.push(...statusRows(changes, expandedDirs))
+      if (changes != null) next.push(...changesRows(changesTree, changesFolded, changes, expandedDirs))
     }
     const reconciled = reconcileRows(prevRows.current, next)
     prevRows.current = reconciled
     return reconciled
-  }, [tab, tree, expandedDirs, changes, search.filtering, search.rows])
+  }, [tab, tree, expandedDirs, changes, changesTree, changesFolded, search.filtering, search.rows])
 
   // Every query edit puts the cursor on the best match.
   useEffect(() => {
@@ -285,15 +281,16 @@ export function FileTree(props: FileTreeProps) {
     setCursorIndex(0)
   }, [search.query, search.active])
 
-  // Same render as the `.` flip, so `rows` is already the new listing; a hidden row sends the cursor to the top.
+  // Same render as the `.`/`t` flip, so `rows` is already the new listing; a hidden row sends the cursor to the top.
   useEffect(() => {
     void showDot
+    void changesTree
     const keep = keepCursorPath.current
     if (keep == null) return
     keepCursorPath.current = null
     const index = rows.findIndex((r) => r.path === keep)
     setCursorIndex(index < 0 ? 0 : index)
-  }, [showDot, rows])
+  }, [showDot, changesTree, rows])
 
   // Clamp a preserved cursor when a refresh shrinks the list.
   useEffect(() => {
@@ -308,17 +305,30 @@ export function FileTree(props: FileTreeProps) {
   function applyNav(action: NavAction | null): void {
     if (!action) return
     if (action.type === "cursor") setCursorIndex(action.index)
+    // A Changes tree folder; untracked-dir status paths end `/` and stay in `expandedDirs`.
+    else if (tab === "changes" && !action.path.endsWith("/"))
+      changesView.setFold(action.path, action.type === "collapse")
     else if (action.type === "expand") setExpandedDirs((prev) => new Set(prev).add(action.path))
     else setExpandedDirs((prev) => toggleDir(prev, action.path))
   }
 
-  /** Shared enter/click activation: dirs (All-tab dirs AND untracked-dir
-   *  status rows, whose paths end `/`) toggle, files open. Stable (reads
-   *  the open handler via ref) so the memoized rows share ONE callback. */
-  const activateRow = useCallback((row: Row): void => {
-    if (row.kind === "dir" || row.path.endsWith("/")) setExpandedDirs((prev) => toggleDir(prev, row.path))
-    else onOpenFileRef.current(row.path)
-  }, [])
+  /** Shared enter/click activation: dirs (All-tab dirs, Changes tree folders
+   *  AND untracked-dir status rows, whose paths end `/`) toggle, files open.
+   *  Stable (reads the open handler via ref) so the memoized rows share ONE callback. */
+  const toggleFold = changesView.toggleFold
+  const activateRow = useCallback(
+    (row: Row): void => {
+      if (row.kind === "dir" && tabRef.current === "changes") toggleFold(row.path)
+      else if (row.kind === "dir" || row.path.endsWith("/")) setExpandedDirs((prev) => toggleDir(prev, row.path))
+      else onOpenFileRef.current(row.path)
+    },
+    [toggleFold],
+  )
+
+  const toggleChangesView = (): void => {
+    keepCursorPath.current = rows[cursorIndex]?.path ?? null
+    changesView.toggleTree()
+  }
 
   /** ONE identity across renders so j/k re-renders only the two rows whose
    *  `cursor` flag flipped (FileTreeRowView is memoized). */
@@ -379,6 +389,9 @@ export function FileTree(props: FileTreeProps) {
         // Branch scope diffs vs the resolved base; working scope vs HEAD.
         props.onOpenDiff?.(spec, scope === "branch" && base != null ? base : undefined)
       },
+      toggleChangesView: () => {
+        if (tab === "changes") toggleChangesView()
+      },
       toggleHidden: () => {
         if (tab !== "all") return
         keepCursorPath.current = rows[cursorIndex]?.path ?? null
@@ -435,6 +448,8 @@ export function FileTree(props: FileTreeProps) {
         resultCount={rows.length}
         onSelectTab={setTab}
         dotHidden={!showDot}
+        changesTree={changesTree}
+        onToggleChangesView={toggleChangesView}
         onDiffAll={
           props.onOpenDiff
             ? () => props.onOpenDiff?.(".", scope === "branch" && base != null ? base : undefined)

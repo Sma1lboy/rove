@@ -110,21 +110,21 @@ export function expandOrDescendAction(rows: readonly Row[], cursorIndex: number)
 }
 
 /** `h`: collapse an open dir, else jump to the parent dir. Changes-tab
- * untracked dirs collapse too; other status rows are flat and no-op. */
+ * untracked dirs collapse too; flat-list status rows have no parent and no-op. */
 export function collapseOrParentAction(rows: readonly Row[], cursorIndex: number): NavAction | null {
   const row = rows[cursorIndex]
   if (!row) return null
   if (row.kind === "dir" && row.expanded) return { type: "collapse", path: row.path }
-  if (row.kind === "status") {
-    return row.fileCount != null && row.expanded ? { type: "collapse", path: row.path } : null
-  }
-  if (row.kind !== "dir" && row.kind !== "file") return null
+  if (row.kind === "status" && row.fileCount != null && row.expanded) return { type: "collapse", path: row.path }
+  if (row.depth == null) return null
   const targetDepth = row.depth - 1
   if (targetDepth < 0) return null
   for (let j = cursorIndex - 1; j >= 0; j--) {
     const candidate = rows[j]
-    if (!candidate) continue
-    if (candidate.kind === "dir" && candidate.depth === targetDepth) return { type: "cursor", index: j }
+    if (candidate?.depth !== targetDepth) continue
+    if (candidate.kind === "dir" || (candidate.kind === "status" && candidate.fileCount != null)) {
+      return { type: "cursor", index: j }
+    }
   }
   return null
 }

@@ -234,9 +234,12 @@ header's menu (**Move to top**, **Move up**, **Move down**).
 | `[` / `]` | Switch file tabs |
 | `/` | Search file names and text: `↑`/`↓` move, `enter` opens, `esc` closes (**proposed**, awaiting sign-off) |
 | `.` | On All, hide or show dot files and folders (**proposed**, awaiting sign-off) |
+| `t` | On Changes, show the changes as a folder tree or a flat list (**proposed**, awaiting sign-off — the Changes tab's `[t] tree view` / `[t] list view` chip does the same with no chord) |
 
 `h` / `l` fold directories on both tabs — on Changes they also expand
-and collapse untracked-directory rows.
+and collapse untracked-directory rows. In the Changes tree view, folders
+start open, a folder holding only one folder shares its row
+(`src/tui/panes/`), and `h` on a change jumps to its folder.
 
 Click a project header to fold or unfold its tasks. Search (`/`) temporarily
 opens folded projects and task trees. It matches the conversation name, task

@@ -397,6 +397,13 @@ starts with a dot (`.github/`, `.env`, …) and again to show them. While they
 are hidden a line under the tabs says so. The choice holds across task
 switches until Rove restarts. The Changes tab and search still list them.
 
+**Changes as a tree.** Press `t` on the Changes tab, or click its `[t] tree
+view` chip, to group the changes under their folders; `t` again (or `[t] list
+view`) goes back to the flat path list. Folders start open, a folder holding
+only one folder shares its row (`src/tui/panes/`), and `h`/`l`, `enter` or a
+click fold a folder; `d` on a folder opens its combined diff. The choice holds
+across task switches until Rove restarts.
+
 The pane watches local worktrees for changes and also supports `r` for an
 explicit refresh. Set `ROVE_FILETREE_WATCH=0` to turn the watcher off and leave
 `r` as the only way to repopulate the list. See

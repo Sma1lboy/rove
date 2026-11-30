@@ -37,6 +37,19 @@ bridge, and ⌘Q quits and stops the bridge. Windows and Linux keep quitting
 when the last window closes, since a windowless app there has nowhere to be
 reopened from. No Rove chord moved; this is the platform's own menu item.
 
+## PROPOSED: `t` shows the Files Changes tab as a folder tree
+
+**2026-11-30 — PROPOSED, owner sign-off pending.** With the Files pane focused
+on the Changes tab, `t` switches the changes between the flat path list and a
+folder tree (folders open, single-folder chains on one row, `h`/`l` fold); `t`
+again switches back. The cursor stays on the row it was on, and the choice
+holds across task switches. A `[t] tree view` / `[t] list view` chip under the
+legend does the same with the mouse, so nothing depends on the chord.
+
+**Why `t`.** It names the view, and it was free in the Files scope (the
+sidebar's `t` sort is a different scope). Files-scoped only: nothing global is
+added or moved.
+
 ## PROPOSED: `.` hides dot entries on the Files All tab
 
 **2026-11-29 — PROPOSED, owner sign-off pending.** With the Files pane focused

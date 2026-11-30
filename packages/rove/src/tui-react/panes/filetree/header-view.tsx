@@ -26,6 +26,27 @@ export type FileTreeHeaderProps = {
   onDiffAll?: () => void
   /** All tab: `.` is hiding dot entries, so say so (the tree alone can't). */
   dotHidden?: boolean
+  /** Changes tab: drawn as a folder tree (else a flat list). */
+  changesTree: boolean
+  onToggleChangesView: () => void
+}
+
+/** A clickable header action. stopPropagation: bubbling would also run the
+ *  host's focus-the-pane onMouseUp. */
+function HeaderChip(props: { label: string; onPress: () => void }) {
+  const { theme } = useTheme()
+  return (
+    <text
+      fg={theme.accent}
+      wrapMode="none"
+      onMouseUp={(e: { stopPropagation(): void }) => {
+        e.stopPropagation()
+        props.onPress()
+      }}
+    >
+      {props.label}
+    </text>
+  )
 }
 
 /** One tab: the active one in the accent, the others brighten under the pointer. */
@@ -91,19 +112,13 @@ export function FileTreeHeaderView(props: FileTreeHeaderProps) {
           <text fg={theme.textMuted} wrapMode="none">
             {t("files.legend.changes")}
           </text>
-          {props.onDiffAll ? (
-            // stopPropagation: bubbling would also run the host's focus-the-pane onMouseUp.
-            <text
-              fg={theme.accent}
-              wrapMode="none"
-              onMouseUp={(e: { stopPropagation(): void }) => {
-                e.stopPropagation()
-                props.onDiffAll?.()
-              }}
-            >
-              {t("files.actions.diffAll")}
-            </text>
-          ) : null}
+          <box flexDirection="row" flexWrap="wrap" columnGap={2}>
+            {props.onDiffAll ? <HeaderChip label={t("files.actions.diffAll")} onPress={props.onDiffAll} /> : null}
+            <HeaderChip
+              label={t(props.changesTree ? "files.actions.listView" : "files.actions.treeView")}
+              onPress={props.onToggleChangesView}
+            />
+          </box>
         </box>
       ) : (
         <box flexDirection="row" paddingBottom={1} flexShrink={0}>
