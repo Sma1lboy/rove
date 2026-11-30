@@ -10,7 +10,7 @@
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { bridgeScriptUrl, relayed } from "../relay-transport.ts"
 import { type Store, createStore } from "../store.ts"
-import { type Captions, startCaptions } from "./captions.ts"
+import { type Captions, captionsGone, startCaptions } from "./captions.ts"
 
 // Served from `public/` as a plain file: the bridge's CSP is `script-src 'self'`, so a blob:/data: worklet
 // is refused there, and a bundler-emitted asset breaks the bun test runner that imports this module.
@@ -62,6 +62,8 @@ export interface DictationScope {
 
 /** How often a held take sends what it recorded since the last chunk. */
 const LIVE_MS = 1000
+/** How long a press waits for the microphone before it gives up and says so. */
+const MIC_WAIT_MS = 5000
 /** How long the phone's recognizer may hear words the recording does not before it is judged to hold the microphone. */
 const CAPTION_GRACE_MS = 1500
 
@@ -201,9 +203,26 @@ export class Dictation {
     this.live = null
     this.view.set({ ...IDLE, phase: "recording" })
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-      })
+      // The last take's recognizer may still hold the microphone; asking before it lets go can hang on iOS.
+      const holding = captionsGone()
+      if (holding) {
+        await holding
+        if (session !== this.session) return null
+      }
+      // A grant that never comes must not leave the button recording forever; a late one is closed below.
+      const waiting = window.setTimeout(() => {
+        if (session !== this.session) return
+        this.release()
+        this.fail(new Error("the microphone did not answer"))
+      }, MIC_WAIT_MS)
+      let stream: MediaStream
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+        })
+      } finally {
+        window.clearTimeout(waiting)
+      }
       if (session !== this.session) return drop(stream)
       this.stream = stream
       const context = new AudioContext()

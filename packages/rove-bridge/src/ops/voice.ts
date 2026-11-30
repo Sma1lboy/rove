@@ -238,7 +238,7 @@ async function sendTake(a: Args, { api, notify }: OpContext, prefix: string): Pr
     said = transcript(body).text.trim()
     // Nothing heard is not a failure, but a prefix the phone already cleared has to go back to it.
     if (!said) {
-      if (prefix) notify?.("voice.sendFailed", { ...target(a), text: "", prefix, reason: "nothing was heard" })
+      notify?.("voice.sendFailed", { ...target(a), text: "", prefix, reason: "nothing was heard" })
       return
     }
     const argv = [flag("task-id", taskId(a)), "--plain", flag("prompt", prefix ? `${prefix} ${said}` : said)]
@@ -251,6 +251,8 @@ async function sendTake(a: Args, { api, notify }: OpContext, prefix: string): Pr
     if (res.delivered !== true && res.queued !== true) {
       throw new Error(sendReason(res.targetDetail ?? res.reason) ?? "not confirmed")
     }
+    // The phone shows the take as on its way until this (or `voice.sendFailed`) arrives.
+    notify?.("voice.sent", target(a))
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err)
     console.error(`[rove-bridge] voice.send task=${String(a.taskId)} failed: ${reason}`)
@@ -298,7 +300,7 @@ export const voiceOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "voice.transcribe (`wav`) or the last chunk of voice.stream (`seq` + `pcm`), then rove api send --plain, as tab.send; answers before either, and a failure reaches the requester as the event `voice.sendFailed`",
+      "voice.transcribe (`wav`) or the last chunk of voice.stream (`seq` + `pcm`), then rove api send --plain, as tab.send; answers before either, then the requester gets the event `voice.sent`, or `voice.sendFailed` on a failure",
     async run(a: Args, ctx) {
       taskId(a)
       if (a.tabId !== undefined && a.tabId !== null) tabId(a)

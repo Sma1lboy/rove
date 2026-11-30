@@ -112,3 +112,13 @@ test("a take voice.send could not deliver comes back to the phone with its words
     data: { taskId: "t1", tabId: null, text: "heard", prefix: "", reason: "tab is gone" },
   })
 })
+
+test("a take voice.send delivered tells the phone it went out", async () => {
+  const told = Promise.withResolvers<unknown>()
+  const verb = (async (name: string) => (name === "send" ? { delivered: true } : {})) as BridgeApi["verb"]
+  await voiceOps["voice.send"]?.run(
+    { taskId: "t1", tabId: "tab-1", session: "take-3", wav: "00" },
+    { api: api(verb), notify: (event, data) => told.resolve({ event, data }) },
+  )
+  expect(await told.promise).toEqual({ event: "voice.sent", data: { taskId: "t1", tabId: "tab-1" } })
+})

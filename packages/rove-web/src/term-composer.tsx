@@ -12,7 +12,7 @@ import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { useSnippetSuggest } from "./snippet-suggest.tsx"
-import { useStore } from "./store.ts"
+import { createStore, useStore } from "./store.ts"
 import { draftKey, getDraft, setDraft, subscribeDrafts } from "./term-drafts.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -35,6 +35,16 @@ interface SendReply {
 }
 
 const restoring = new WeakSet<BridgeClient>()
+/** Held takes the computer has but has not sent yet, by draft key: the hold control says so until they land. */
+const onTheirWay = createStore<Readonly<Record<string, number>>>({})
+/** Past this a take the bridge never reported on stops showing as on its way (a bridge restart drops its events). */
+const ON_THEIR_WAY_MS = 60_000
+const settle = (key: string): void => {
+  const now = onTheirWay.get()
+  if (!now[key]) return
+  const { [key]: count = 0, ...rest } = now
+  onTheirWay.set(count > 1 ? { ...rest, [key]: count - 1 } : rest)
+}
 
 /** A held take the computer could not send goes back into its tab's draft, whichever tab is on screen. */
 function restoreUnsentTakes(client: BridgeClient): void {
@@ -45,7 +55,12 @@ function restoreUnsentTakes(client: BridgeClient): void {
     const key = take.taskId && take.tabId ? draftKey(take.taskId, take.tabId) : null
     const words = [key ? getDraft(key) : "", take.prefix, take.text].filter(Boolean).join(" ")
     if (key && words) setDraft(key, words)
+    if (key) settle(key)
     toast(t("layout.composerNotSent", { reason: take.reason ?? "" }), "error")
+  })
+  client.on("voice.sent", (data) => {
+    const take = data as { taskId?: string; tabId?: string | null }
+    if (take.taskId && take.tabId) settle(draftKey(take.taskId, take.tabId))
   })
 }
 
@@ -109,7 +124,10 @@ export function TermComposer({
   useEffect(() => restoreUnsentTakes(model.client), [model.client])
   // A hold let go in place is the computer's from there: it transcribes and sends, and the phone is free.
   const handoff = async () => ({ taskId, tabId, prefix: withRefs(text.trim(), await ready()).trim() })
+  const sending = (useStore(onTheirWay)[key] ?? 0) > 0
   const handedOff = () => {
+    onTheirWay.set({ ...onTheirWay.get(), [key]: (onTheirWay.get()[key] ?? 0) + 1 })
+    window.setTimeout(() => settle(key), ON_THEIR_WAY_MS)
     setDraft(key, "")
     clear()
     heard.current = null
@@ -203,11 +221,11 @@ export function TermComposer({
             onHandedOff={handedOff}
             look={composerHoldInBar}
             onTap={toKeys}
-            idle={t("voice.holdOrType")}
+            idle={t(sending ? "voice.sending" : "voice.holdOrType")}
             face={(state) => (
               <HoldFace
                 state={state}
-                idle={t("voice.holdOrType")}
+                idle={t(sending ? "voice.sending" : "voice.holdOrType")}
                 working={t("voice.working")}
                 slide={t("voice.slideToEdit")}
                 release={t("voice.tipEdit")}
