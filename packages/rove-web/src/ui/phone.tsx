@@ -8,6 +8,7 @@ import { createStore, useStore } from "../store.ts"
 import { GLASS_HOVER, GLASS_HOVER_IN, PRESS, SQUARE_BAR, glass } from "./glass.ts"
 import { haptic } from "./haptic.ts"
 import { NavButton, PlusGlyph } from "./nav-button.tsx"
+import { termKey } from "./shell.ts"
 
 const BAR = {
   /** Under a pane's own padding (a task, a page). */
@@ -455,5 +456,29 @@ export function PhonePage(props: {
         {props.children}
       </div>
     </div>
+  )
+}
+
+/**
+ * The terminal key row's last key while the keyboard is up (`html[data-keyboard]`): it blurs the focused field. WebKit's
+ * own ✓ bar is hidden in the iPhone app (WebShellView.swift), so this is the way to put the keyboard away there.
+ */
+export function HideKeyboardKey({ label }: { label: string }) {
+  return (
+    <button
+      type="button"
+      className={`${termKey("off")} hidden keyboard:block`}
+      aria-label={label}
+      onClick={() => (document.activeElement as HTMLElement | null)?.blur()}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="mx-auto size-5 fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.6]"
+        aria-hidden="true"
+      >
+        <rect x="3" y="3" width="18" height="12" rx="2" />
+        <path d="M7 7h.01M11 7h.01M15 7h.01M8 11h8M9 19l3 3 3-3" />
+      </svg>
+    </button>
   )
 }

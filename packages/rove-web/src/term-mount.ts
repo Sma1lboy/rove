@@ -93,7 +93,11 @@ export function mountTerminal(o: MountOpts): TermHandle {
   term.loadAddon(serialize)
   term.loadAddon(new Unicode11Addon())
   term.unicode.activeVersion = "11"
-  term.loadAddon(new WebLinksAddon())
+  // Straight to a new tab with the URL: the defaults open a blank window first (and OSC 8 asks `confirm()`), which the
+  // iPhone app's web view refuses, so a tapped link did nothing there. OSC 8 links stay http(s) only.
+  const openLink = (_e: MouseEvent, uri: string) => void window.open(uri, "_blank", "noopener")
+  term.options.linkHandler = { activate: openLink }
+  term.loadAddon(new WebLinksAddon(openLink))
   term.open(el)
   const renderer = loadTerminalRenderer(term, () => refit())
   const images = attachKittyImages(term)
