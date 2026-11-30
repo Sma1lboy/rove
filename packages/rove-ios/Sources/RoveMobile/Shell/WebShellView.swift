@@ -14,6 +14,8 @@ struct WebShellView: UIViewRepresentable {
     var onPage: (UIColor) -> Void = { _ in }
     /// The page finished loading: the can't-reach screen's details say when that last happened.
     var onLoaded: () -> Void = {}
+    /// The page's computer, by the name its bridge gives (`host:<name>` on the shell channel).
+    var onHost: (String) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -72,8 +74,9 @@ struct WebShellView: UIViewRepresentable {
 
     func updateUIView(_ web: WKWebView, context: Context) {
         let c = context.coordinator
-        let changed = c.parent.computer != computer || c.parent.reloadToken != reloadToken
-        if c.parent.computer != computer { c.failingSince = nil }
+        // By link, not by value: the computer learning its name must not reload the page.
+        let changed = c.parent.computer.url != computer.url || c.parent.reloadToken != reloadToken
+        if c.parent.computer.url != computer.url { c.failingSince = nil }
         c.parent = self
         if changed { c.load(web) }
     }
@@ -113,13 +116,14 @@ struct WebShellView: UIViewRepresentable {
                 parent.onPage(color)
             } else if message.name == "shell" {
                 if body == "computers" { parent.onSwitch() }
+                else if body.hasPrefix("host:") { parent.onHost(String(body.dropFirst(5))) }
             } else {
                 Haptic.play(body)
             }
         }
 
         private func sameOrigin(_ url: URL) -> Bool {
-            ShellComputer(url: url).origin == parent.computer.origin
+            ShellComputer(url: url, name: nil).origin == parent.computer.origin
         }
 
         func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction,

@@ -25,7 +25,7 @@ import { repoLabel } from "./rail-labels.ts"
 import { peekRail, railFolded, railPeek } from "./rail-layout.ts"
 import { PaneRowView, openPane } from "./rail-pane-row.tsx"
 import { withPanes } from "./rail-panes.ts"
-import { PhoneExtensions, PhoneRailNote, PhoneRailRow, PhoneRoutines } from "./rail-phone.tsx"
+import { PhoneComputer, PhoneExtensions, PhoneRailNote, PhoneRailRow, PhoneRoutines } from "./rail-phone.tsx"
 import { pickClick, pickEscape, pickRowMenu, railPick } from "./rail-pick.tsx"
 import { RoundRowView } from "./rail-round-row.tsx"
 import { RailRow } from "./rail-row.tsx"
@@ -144,9 +144,11 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
   const head = (
     <header className={RAIL_HEAD}>
       {/* `data-wordmark`: where the relay loader's logo lands (`relay-shell.ts`). */}
-      <span className={`${WORDMARK} mr-auto`} data-wordmark>
+      <span className={`${WORDMARK} ${narrow ? "" : "mr-auto"}`} data-wordmark>
         <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
       </span>
+      {narrow && <PhoneComputer model={model} />}
+      {narrow && <span className="mr-auto" />}
       {!narrow && (
         <span className="relative">
           <button

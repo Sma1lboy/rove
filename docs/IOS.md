@@ -20,7 +20,7 @@ Native in the app: the QR scanner, the list of paired computers (in the Keychain
 
 Settings → Connectors → Phone shows a QR code from any `rove --web` page, and `--preset relay` and `rove-bridge` (the `pair:` link) print one in the terminal; for the other `rove --web` runs, paste the `open:` link. A `pair:` link from a plain `rove-bridge` has no page behind it: run `rove --web`.
 
-Pairing a second computer adds it to the list; pairing the same host and port again replaces its link. Hold two fingers on the page for the list of computers, where you open another, forget one, or pair a new one. A computer that does not answer shows a retry screen with the same list. A phone paired with the earlier native app keeps its computer.
+Pairing a second computer adds it to the list; pairing the same host and port again replaces its link. Computers paired through a relay share its address, so each one's pairing code keeps it apart (from build 2026113001; earlier builds kept only the newest). The list names each computer as its bridge does (the page sends `host:<name>` once connected). The session list shows the computer on screen beside the `[ rove ]` wordmark: tap it (or hold two fingers on the page) for the list of computers, where you open another, forget one, or pair a new one. A computer that does not answer shows a retry screen with the same list. A phone paired with the earlier native app keeps its computer.
 
 Links to another site open in Safari. Hold-to-talk asks for the microphone once; the page can only record on a secure address (https, a relay or tunnel link), so a plain `http://` LAN or tailnet address has no dictation, as in Safari. Notifications are not wired up yet: the page's Web Push needs a home-screen install, which a web view is not.
 

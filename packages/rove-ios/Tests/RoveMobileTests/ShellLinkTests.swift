@@ -41,6 +41,20 @@ final class ShellLinkTests: XCTestCase {
         XCTAssertEqual(a.display, "h:1")
     }
 
+    func testComputersBehindOneRelayAreSeparateEntries() throws {
+        let home = try ShellLink.parse("https://relay.example/#code=aaa&token=t1")
+        let work = try ShellLink.parse("https://relay.example/#code=bbb&token=t2")
+        XCTAssertNotEqual(home.id, work.id)
+        // A rotated token for the same computer still replaces its entry.
+        XCTAssertEqual(home.id, try ShellLink.parse("https://relay.example/#code=aaa&token=t3").id)
+    }
+
+    func testANamedComputerShowsItsName() throws {
+        var c = try ShellLink.parse("https://relay.example/#code=aaa&token=t1")
+        c.name = "studio-mac"
+        XCTAssertEqual(c.display, "studio-mac")
+    }
+
     func testRejections() {
         func code(_ s: String) -> PairingError? {
             do { _ = try ShellLink.parse(s); return nil } catch { return error as? PairingError }

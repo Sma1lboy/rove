@@ -5,10 +5,16 @@ import Foundation
 /// its own storage and off the address bar. It is a password: it lives in the Keychain only.
 struct ShellComputer: Codable, Equatable, Identifiable {
     var url: URL
-    var id: String { origin }
+    /// The computer's own name, as its bridge reports it once the page connects (`host:` on the shell channel).
+    var name: String?
+    /// Every relay link shares the relay's origin, so its pairing code tells the computers apart.
+    var id: String { relayCode.map { "\(origin)#\($0)" } ?? origin }
+    var relayCode: String? {
+        URLComponents(string: "?" + (url.fragment ?? ""))?.queryItems?.first { $0.name == "code" }?.value
+    }
     /// What the list shows: host and port, never the fragment.
     var origin: String { "\(url.scheme ?? "")://\(url.host ?? "")\(url.port.map { ":\($0)" } ?? "")" }
-    var display: String { "\(url.host ?? "")\(url.port.map { ":\($0)" } ?? "")" }
+    var display: String { name ?? "\(url.host ?? "")\(url.port.map { ":\($0)" } ?? "")" }
 }
 
 /// Turns any link the bridge prints into the rove-web page to load:
@@ -50,6 +56,6 @@ enum ShellLink {
             throw PairingError.unsupportedScheme
         }
         guard let url = comps.url else { throw PairingError.invalidURL }
-        return ShellComputer(url: url)
+        return ShellComputer(url: url, name: nil)
     }
 }

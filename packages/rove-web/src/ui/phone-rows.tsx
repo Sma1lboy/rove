@@ -140,3 +140,19 @@ export function ExtensionsButton(props: { label: string; onClick: () => void }) 
     </GlassButton>
   )
 }
+
+/** Beside the wordmark in the iPhone app: the computer on screen, a tap opens the app's list to switch or pair another. */
+export function ComputerSwitch(props: { name: string; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="ml-2.5 flex min-h-11 min-w-0 cursor-pointer items-center gap-1 border-none bg-transparent p-0 font-mono text-meta text-muted active:text-ink"
+      aria-label={props.label}
+      data-computer-switch
+      onClick={props.onClick}
+    >
+      <span className="truncate">{props.name}</span>
+      <Chevron />
+    </button>
+  )
+}

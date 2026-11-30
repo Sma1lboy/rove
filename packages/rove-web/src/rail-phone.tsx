@@ -21,7 +21,7 @@ import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { dialog } from "./ui.ts"
 import { EngineIcon } from "./ui/engine-icon.tsx"
-import { ExtensionsButton, PhoneGroupHead, PhoneStatusRow, RoutinesButton } from "./ui/phone-rows.tsx"
+import { ComputerSwitch, ExtensionsButton, PhoneGroupHead, PhoneStatusRow, RoutinesButton } from "./ui/phone-rows.tsx"
 import { CHILD_INDENT, guideClass, projectHead } from "./ui/rail.ts"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "./ui/sheet.tsx"
 import { StatusDots } from "./ui/status-dots.tsx"
@@ -194,5 +194,28 @@ export function PhoneExtensions({ model }: { model: AppModel }) {
         </Sheet>
       )}
     </>
+  )
+}
+
+/** The iPhone app's shell channel (`WebShellView.swift`): `computers` opens its list, `host:<name>` names this one. */
+function iosShell(): { postMessage(body: string): void } | undefined {
+  return Reflect.get(globalThis, "webkit")?.messageHandlers?.shell
+}
+
+/** Beside the wordmark, in the iPhone app only: which computer this is, and the way to another. */
+export function PhoneComputer({ model }: { model: AppModel }) {
+  useLocale()
+  const host = useStore(model.client.conn).hello?.host
+  const shell = iosShell()
+  useEffect(() => {
+    if (host) shell?.postMessage(`host:${host}`)
+  }, [host, shell])
+  if (!shell) return null
+  return (
+    <ComputerSwitch
+      name={host ?? t("rail.computer")}
+      label={t("rail.switchComputer")}
+      onClick={() => shell.postMessage("computers")}
+    />
   )
 }
