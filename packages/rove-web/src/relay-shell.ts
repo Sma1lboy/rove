@@ -42,6 +42,14 @@ function syncThemeColor(): () => void {
   return () => mq.removeEventListener("change", apply)
 }
 
+function loadingDots(): HTMLElement {
+  const dots = document.createElement("span")
+  dots.className = "dots"
+  dots.setAttribute("aria-hidden", "true")
+  dots.append(...[0, 1, 2].map(() => document.createElement("i")))
+  return dots
+}
+
 function mountSplashStatus() {
   const statusEl = document.getElementById("relay-status")
   const retryEl = document.getElementById("relay-retry")
@@ -49,7 +57,9 @@ function mountSplashStatus() {
   return createRelayStatus({
     show(text, tone, retryLabel) {
       if (statusEl) {
-        statusEl.textContent = text
+        statusEl.textContent = tone === "loading" ? text.replace(/…$/, "") : text
+        // A wait reads as its words and three hopping dots in place of the ellipsis.
+        if (tone === "loading") statusEl.append(loadingDots())
         statusEl.setAttribute("role", tone === "error" ? "alert" : "status")
         if (tone === "loading") statusEl.removeAttribute("data-tone")
         else statusEl.dataset.tone = tone
@@ -167,6 +177,8 @@ function shownWordmark(): HTMLElement | null {
 function handOff(): void {
   const logo = document.getElementById("relay-logo")
   if (!logo) return
+  // The glide carries the word at rest, not mid-hop.
+  logo.dataset.still = ""
   const from = logo.getBoundingClientRect()
   const overlay = document.createElement("div")
   overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none"

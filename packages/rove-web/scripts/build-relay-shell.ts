@@ -44,6 +44,15 @@ const css = [
   "#relay-splash{box-sizing:border-box;min-height:100%;display:grid;grid-template-rows:calc(50dvh - 11px - 24px - env(safe-area-inset-top)) auto 1fr;justify-items:center;padding:24px;text-align:center}",
   '#relay-logo{grid-row:2;font:700 22px/1 "JetBrains Mono","IBM Plex Mono","SF Mono",Menlo,Consolas,ui-monospace,monospace;letter-spacing:.02em;white-space:nowrap;user-select:none;-webkit-user-select:none}',
   "#relay-logo .b{color:var(--rs-accent)}",
+  // While it loads the letters hop in a wave; `data-still` (the hand-off) and reduced motion keep them put.
+  "#relay-logo .w i{display:inline-block;font-style:normal;animation:rs-hop 1.4s cubic-bezier(.3,0,.3,1) infinite}",
+  "#relay-logo .w i:nth-child(2){animation-delay:.09s}#relay-logo .w i:nth-child(3){animation-delay:.18s}#relay-logo .w i:nth-child(4){animation-delay:.27s}",
+  "#relay-logo[data-still] .w i{animation:none}",
+  "@keyframes rs-hop{0%,36%,100%{transform:none}18%{transform:translateY(-6px)}}",
+  "#relay-status .dots{display:inline-flex;gap:3px;margin-left:6px;vertical-align:middle}",
+  "#relay-status .dots i{width:4px;height:4px;border-radius:50%;background:var(--rs-accent);animation:rs-dot 1s ease-in-out infinite}",
+  "#relay-status .dots i:nth-child(2){animation-delay:.15s}#relay-status .dots i:nth-child(3){animation-delay:.3s}",
+  "@keyframes rs-dot{0%,70%,100%{opacity:.3;transform:none}35%{opacity:1;transform:translateY(-3px)}}",
   "#relay-body{grid-row:3;align-self:start;display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:16px;max-width:34ch}",
   "#relay-status{margin:0;font-size:13px;line-height:1.5;color:var(--rs-subtle);opacity:0;transition:opacity 200ms ease-out}",
   "#relay-status[data-visible]{opacity:1}",
@@ -62,7 +71,7 @@ const css = [
   "#relay-details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;list-style:none}",
   "#relay-details summary::-webkit-details-marker{display:none}",
   '#relay-detail-text{margin:0 0 10px;padding:10px;background:var(--rs-surface);border:1px solid var(--rs-line);border-radius:6px;white-space:pre-wrap;word-break:break-word;font:12px/1.5 "SF Mono",Menlo,ui-monospace,monospace;color:var(--rs-ink);user-select:text;-webkit-user-select:text}',
-  "@media (prefers-reduced-motion:reduce){#relay-status,#relay-body button{transition:none}#relay-body button:active{transform:none}}",
+  "@media (prefers-reduced-motion:reduce){#relay-status,#relay-body button{transition:none}#relay-body button:active{transform:none}#relay-logo .w i,#relay-status .dots i{animation:none}}",
 ].join("")
 const html = `<!doctype html>
 <html lang="en">
@@ -75,7 +84,7 @@ const html = `<!doctype html>
     <style>${css}</style>
   </head>
   <body>
-    <div id="root"><main id="relay-splash"><div id="relay-logo" aria-label="rove"><span class="b" aria-hidden="true">[</span> rove <span class="b" aria-hidden="true">]</span></div><div id="relay-body"><p id="relay-status" role="status" aria-live="polite"></p><div id="relay-actions"><button id="relay-retry" type="button" hidden></button><button id="relay-switch" class="ghost" type="button" hidden></button></div><details id="relay-details" hidden><summary id="relay-details-label"></summary><pre id="relay-detail-text"></pre><button id="relay-copy" class="ghost" type="button"></button></details></div></main></div>
+    <div id="root"><main id="relay-splash"><div id="relay-logo" role="img" aria-label="rove"><span class="b" aria-hidden="true">[</span> <span class="w" aria-hidden="true"><i>r</i><i>o</i><i>v</i><i>e</i></span> <span class="b" aria-hidden="true">]</span></div><div id="relay-body"><p id="relay-status" role="status" aria-live="polite"></p><div id="relay-actions"><button id="relay-retry" type="button" hidden></button><button id="relay-switch" class="ghost" type="button" hidden></button></div><details id="relay-details" hidden><summary id="relay-details-label"></summary><pre id="relay-detail-text"></pre><button id="relay-copy" class="ghost" type="button"></button></details></div></main></div>
     <script type="module">${js}</script>
   </body>
 </html>
