@@ -219,6 +219,8 @@ export function DictationButton(props: {
       type="button"
       className={`${(props.look ?? C.dictateChip)(recording, armed)} ${C.DICTATE_PRESS}`}
       disabled={props.disabled || view.phase === "transcribing"}
+      // What a surrounding box reads to light up with the take (the composer bar's capsule).
+      data-recording={recording ? (armed ? "armed" : "on") : undefined}
       title={view.error ?? t("voice.hint")}
       aria-label={props.face ? label : undefined}
       onPointerDown={down}
