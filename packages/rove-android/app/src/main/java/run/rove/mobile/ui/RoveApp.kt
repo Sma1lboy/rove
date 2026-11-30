@@ -62,7 +62,7 @@ import run.rove.mobile.R
             }
         }
     }
-    if (create) CreateSheet(model, null, { create = false }, { id, _ -> open(Route.Task(id)); create = false }, initialRepo = createIn)
+    if (create) CreateSheet(model, null, { create = false }, createIn) { id, _ -> open(Route.Task(id)); create = false }
     if (error != null) AlertDialog(onDismissRequest = { model.error.value = null }, containerColor = Rove.c.paper,
         title = { Text(stringResource(R.string.app_error_title), color = Rove.c.ink, style = Rove.face(17, FontWeight.SemiBold)) },
         text = { Text(error!!, color = Rove.c.muted, style = Rove.mono(13)) },

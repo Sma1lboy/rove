@@ -18,7 +18,7 @@ import run.rove.mobile.R
 import run.rove.mobile.data.BridgeFailure
 
 /** iOS `NewTaskView` (existing mode) when [taskId] is null, `NewSessionSheet` (same-worktree tab) otherwise. [initialRepo] starts the project pick. */
-@Composable fun CreateSheet(model: AppModel, taskId: String?, dismiss: () -> Unit, created: (taskId: String, tabId: String?) -> Unit, initialRepo: String? = null) {
+@Composable fun CreateSheet(model: AppModel, taskId: String?, dismiss: () -> Unit, initialRepo: String? = null, created: (taskId: String, tabId: String?) -> Unit) {
     val engines by model.engines.collectAsStateWithLifecycle()
     val repos by model.repos.collectAsStateWithLifecycle()
     val tasks by model.tasks.collectAsStateWithLifecycle()
