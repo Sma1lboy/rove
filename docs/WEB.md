@@ -245,12 +245,6 @@ the only public path to it.
   and puts the words back in that tab's draft. A phone that has disconnected by then never gets the
   event. A tap, a hold slid up to edit and the New session card still get the transcript back
   (`voice.transcribe` / `voice.stream`), and so does a page talking to a bridge without `voice.send`.
-- **The phone's own captions.** Where the browser has a speech recognizer (Web Speech: Siri's on an
-  iPhone, which the iPhone app allows from build 2026112901), a held take shows that recognizer's
-  words instead of the sidecar's partials: they come back faster. They are only captions: what is
-  sent is still the computer's transcript of the recording. If the recognizer hears words while the
-  recording stays silent, it has taken the microphone, so it is stopped and that device keeps the
-  sidecar's partials from then on (`rove.voice.nativeCaptions.off` in the page's storage).
 - **Sound-alikes.** After the spelling fix, a word the recognizer *heard* wrong is matched by
   pronunciation (Metaphone; a Chinese run is read as pinyin first): "Jithub" → GitHub, "Cavin" →
   Kevin. Only a run that is not all dictionary words and keys within a close length of a term is
