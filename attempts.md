@@ -605,3 +605,15 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 **Approach (counted).** Per switch TerminalSession re-keys and commits: bodyEl → geometry → pty → snapshot+grid → a no-op commit. The no-op came from `onData`/`onRecovery` replaying current values on subscribe (React renders for a same-value set right after a commit) and from `setRecovery(null)` before the synchronous replay (A → null → A). Fix: prime snapshot/cursor in the acquire effect with `setPty`, keep the grid box mounted (`visible={pty !== null}`), `useDedupedState` for snapshot/cursor/exited/recovery, skip the pre-clear when `onRecovery` exists. switch commit.workspace 6 → 5, root 6.8 → 5.7–6.0, timings unchanged. Branch `perf/nightly-2026-11-29`.
 
 **Next on this path:** bodyEl → geometry are still two commits (ref callback, then onSizeChange measurement); the two sidebar commits per switch (click selection + Enter) look like the same state set twice.
+
+## 2026-11-30 — switch.perOp.commit.sidebar, active-task echo no longer re-renders the host (main 6a49ac8), PR #2468
+
+**No regression.** Both runs exited 1 only on the idle boot burst (commit.root/workspace 5, sidebar 3, frame 3, stateNotify 4, stateListener 15; see 11-28/11-29), run 1 also on switch paintRow/styled 2.7 (feed 0.7, the live-bash swing). #2454 (11-29's PR) landed: switch commit.workspace 6 → 5. typing.echo 130 → 45 ✓ is the fast sandbox; baseline not moved. 13 commits since 4897fd0. No open `perf:` issues. Tonight's history line is run 2.
+
+**What the second sidebar commit is.** Same method as 11-29 (dispatcher-wrapped setters + a stack log in `createStateCell.set`). Per switch: hover commit (sidebar+root, sometimes folded into the click), the click's selection commit (sidebar+workspace+root), then ~8 ms later the daemon's `active-task` echo of this client's own `setActiveTask`. `WorkspaceRoot` read that cell through `useDaemonState`, so the echo re-rendered the whole host, sidebar included.
+
+**Approach (counted).** `useWorkspaceSelection` owns the subscription via a new `useAccessorWhile(state, live)` (uSES with a no-op subscribe when not live). It is live only in narrow mode, with nothing selected, or before the first pick/restore. switch commit.sidebar 2.6–2.7 → 1.8–2.0, stateListener 2 → 1; root/workspace and timings unchanged (two runs each). Branch `perf/nightly-2026-11-30`.
+
+**Next on this path:** the remaining sidebar commit above 1 is the pointer hover (11-27: do not retry hover-as-ref; that night's zero-hover-commit reading looks wrong against tonight's traces, which show `processMouseEvent` → setState → sidebar commit before the click; worth a re-check with the trace method). bodyEl → geometry still two workspace commits.
+
+**Sandbox:** as 11-29. Render suite on main fails 3–4 tests already (host-new-task-page ×2, row status cell, Open folder… timeout); not caused by perf work.
