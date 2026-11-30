@@ -13,13 +13,7 @@ import { type Store, createStore, useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import * as C from "../ui/composer.ts"
 import { type HapticKind, haptic } from "../ui/haptic.ts"
-import {
-  Dictation,
-  type DictationPhase,
-  type DictationResult,
-  type DictationScope,
-  type Handoff,
-} from "./dictation.ts"
+import { Dictation, type DictationPhase, type DictationResult, type DictationScope, type Handoff } from "./dictation.ts"
 
 const clock = (seconds: number) => `0:${String(Math.floor(seconds)).padStart(2, "0")}`
 /** A press held this long is a hold, not a tap. */
