@@ -15,7 +15,7 @@ interface Recognition {
 }
 
 /** Set once a recognizer took the microphone from the recording: this device keeps the computer's captions. */
-const OFF_KEY = "rove.voice.nativeCaptions.off"
+const OFF_KEY = "rove.voice.nativeCaptions.off.v2"
 
 export interface Captions {
   /** Ends it. `forever`: never start one on this device again. */

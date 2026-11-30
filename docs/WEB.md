@@ -250,7 +250,8 @@ the only public path to it.
   words instead of the sidecar's partials: they come back faster. They are only captions: what is
   sent is still the computer's transcript of the recording. If the recognizer hears words while the
   recording stays silent, it has taken the microphone, so it is stopped and that device keeps the
-  sidecar's partials from then on (`rove.voice.nativeCaptions.off` in the page's storage).
+  sidecar's partials from then on (`rove.voice.nativeCaptions.off.v2` in the page's storage). A held take whose
+  recording came out silent sends the recognizer's words instead of dropping the take.
 - **Sound-alikes.** After the spelling fix, a word the recognizer *heard* wrong is matched by
   pronunciation (Metaphone; a Chinese run is read as pinyin first): "Jithub" → GitHub, "Cavin" →
   Kevin. Only a run that is not all dictionary words and keys within a close length of a term is

@@ -346,3 +346,16 @@ test("a recognizer that hears words while the recording stays silent is dropped,
   expect(FakeRecognition.made).toHaveLength(1)
   dictation.cancel()
 })
+
+test("a held take whose recording came out silent sends what the phone's recognizer heard", async () => {
+  withRecognizer()
+  const dictation = new Dictation(streaming, () => ({ draft: "" }))
+  const starting = dictation.start(true)
+  grant?.()
+  await starting
+  lastNode?.port.onmessage?.({ data: new Float32Array(24_000) })
+  FakeRecognition.made[0]?.hear("phone words")
+  jest.advanceTimersByTime(600)
+
+  expect((await dictation.stop())?.text).toBe("phone words")
+})

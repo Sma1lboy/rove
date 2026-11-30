@@ -176,6 +176,8 @@ export class Dictation {
   /** The phone's recognizer drawing a held take's words; `captioned` once it has drawn any. */
   private captions: Captions | null = null
   private captioned = false
+  /** The recognizer's last words, kept after it stops: the fallback for a recording that came out silent. */
+  private nativeText = ""
 
   constructor(
     private readonly client: BridgeClient,
@@ -251,9 +253,11 @@ export class Dictation {
         }
         this.liveTimer = window.setInterval(() => void this.pump(false), LIVE_MS)
         this.captioned = false
+        this.nativeText = ""
         this.captions = startCaptions(
           (text) => {
             this.captioned = true
+            this.nativeText = text
             const view = this.view.get()
             if (view.phase === "recording") this.view.set({ ...view, partial: text })
           },
@@ -310,6 +314,8 @@ export class Dictation {
     if (this.view.get().phase !== "recording") return null
     const rate = this.context?.sampleRate ?? TARGET_RATE
     const chunks = this.chunks
+    // What the phone's recognizer heard: the words to send if the recording itself came out silent.
+    const heard = this.nativeText.trim()
     // Stop the clock before the await: the UI must not keep counting while we wait on the model.
     this.view.set({ ...this.view.get(), phase: "transcribing", level: 0 })
     this.release()
@@ -318,6 +324,7 @@ export class Dictation {
     if (seconds < 0.3 || this.peak < SILENCE_LEVEL) {
       this.live = null
       this.view.set(IDLE)
+      if (heard) return { text: heard, seconds, ms: 0 }
       return { text: "", seconds, ms: 0, reason: "silent" }
     }
     try {
