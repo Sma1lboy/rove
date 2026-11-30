@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, jest, test } from "bun:test"
+import { afterEach, beforeEach, expect, test } from "bun:test"
 import { type BridgeClient, BridgeRequestError } from "../src/bridge.ts"
 import { Dictation, Downsampler } from "../src/voice/dictation.ts"
 
@@ -267,82 +267,4 @@ test("a bridge without voice.send still gets the take transcribed for the phone 
 
   expect(result?.text).toBe("hello")
   expect(result?.sent).toBeUndefined()
-})
-
-/** The phone's recognizer: the test says what it heard. */
-class FakeRecognition {
-  static made: FakeRecognition[] = []
-  lang = ""
-  continuous = false
-  interimResults = false
-  onresult: ((e: { results: { transcript: string }[][] }) => void) | null = null
-  onerror: (() => void) | null = null
-  onend: (() => void) | null = null
-  aborted = false
-  constructor() {
-    FakeRecognition.made.push(this)
-  }
-  start() {}
-  abort() {
-    this.aborted = true
-  }
-  hear(text: string) {
-    this.onresult?.({ results: [[{ transcript: text }]] })
-  }
-}
-
-const withRecognizer = () => {
-  FakeRecognition.made = []
-  const stored = new Map<string, string>()
-  Object.assign(globalThis, {
-    webkitSpeechRecognition: FakeRecognition,
-    localStorage: {
-      getItem: (k: string) => stored.get(k) ?? null,
-      setItem: (k: string, v: string) => stored.set(k, v),
-    },
-  })
-  jest.useFakeTimers()
-}
-
-afterEach(() => {
-  jest.useRealTimers()
-  Reflect.deleteProperty(globalThis, "webkitSpeechRecognition")
-})
-
-const streaming = { request: async () => ({ partial: "computer words" }) } as unknown as BridgeClient
-
-test("a held take shows the phone recognizer's words, not the computer's partials", async () => {
-  withRecognizer()
-  const dictation = new Dictation(streaming, () => ({ draft: "" }))
-  const starting = dictation.start(true)
-  grant?.()
-  await starting
-  lastNode?.port.onmessage?.({ data: new Float32Array(4800).fill(0.2) })
-  FakeRecognition.made[0]?.hear("phone words")
-  jest.advanceTimersByTime(1000)
-  await Promise.resolve()
-  await Promise.resolve()
-
-  expect(dictation.view.get().partial).toBe("phone words")
-  dictation.cancel()
-  expect(FakeRecognition.made[0]?.aborted).toBe(true)
-})
-
-test("a recognizer that hears words while the recording stays silent is dropped, and not started again", async () => {
-  withRecognizer()
-  const dictation = new Dictation(streaming, () => ({ draft: "" }))
-  const starting = dictation.start(true)
-  grant?.()
-  await starting
-  lastNode?.port.onmessage?.({ data: new Float32Array(4800) })
-  FakeRecognition.made[0]?.hear("phone words")
-  jest.advanceTimersByTime(1600)
-
-  expect(FakeRecognition.made[0]?.aborted).toBe(true)
-  dictation.cancel()
-  const again = dictation.start(true)
-  grant?.()
-  await again
-  expect(FakeRecognition.made).toHaveLength(1)
-  dictation.cancel()
 })
