@@ -30,7 +30,12 @@ data class TaskRow(
     val tabStatus: Map<String, TabStatus> = emptyMap(),
     val parentTaskId: String? = null,
     val extraRepoCount: Int = 0,
+    val noProject: Boolean = false,
 ) {
+    /** A No folder session: it sits in the one Ungrouped group until a move takes it out (`isUngrouped` in rove-daemon). */
+    val ungrouped get() = kind == "dir" && noProject
+    /** The list section this row sits in: its project, or [TaskSection.UNGROUPED]. */
+    val section get() = if (ungrouped) TaskSection.UNGROUPED else repo
     /** The bridge's row name; an older bridge sends none, then the stored title / branch / id. `title` stays the one a rename edits. */
     val displayTitle get() = label?.takeIf { it.isNotEmpty() } ?: title.ifEmpty { branch.ifEmpty { id } }
     /** The daemon's own reading: this tab's engine waits at a menu that takes digits and Enter as keys. */
@@ -94,14 +99,15 @@ object TaskOrdering {
 
     /** iOS `TaskListLogic.projects`, attention mode: rows in `sorted` order per repo; repos by their most urgent task (main/pinned do not lift a repo). */
     fun sections(rows: List<TaskRow>): List<TaskSection> {
-        val byRepo = sorted(rows).groupBy { it.repo }
+        val byRepo = sorted(rows).groupBy { it.section }
         val urgency = rows.sortedWith(compareBy<TaskRow> { groups.indexOf(group(it.group)) }.thenBy { it.rank })
-        return urgency.map { it.repo }.distinct().map { TaskSection(it, byRepo.getValue(it)) }
+        return urgency.map { it.section }.distinct().map { TaskSection(it, byRepo.getValue(it)) }
     }
 }
 
 data class TaskSection(val repo: String, val rows: List<TaskRow>) {
     val name get() = repo.trimEnd('/').substringAfterLast('/')
+    companion object { const val UNGROUPED = "" }
 }
 
 /** A row as last received, and when: the age clock restarts only when the row changes (iOS `TaskStore.receivedAt`). */

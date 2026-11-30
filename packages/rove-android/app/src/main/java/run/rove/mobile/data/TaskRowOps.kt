@@ -1,9 +1,11 @@
 package run.rove.mobile.data
 
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import run.rove.mobile.domain.OpenedTab
 import run.rove.mobile.domain.SyncResult
 import run.rove.mobile.domain.FixChecksResult
@@ -15,7 +17,10 @@ suspend fun RoveRepository.setTaskStatus(taskId: String, status: String) { bridg
 
 /** Applies to the task's next session. */
 suspend fun RoveRepository.setTaskEngine(taskId: String, engine: String) { bridge.request("task.setEngine", args("taskId" to taskId, "engine" to engine)) }
-suspend fun RoveRepository.moveTaskToProject(taskId: String, repo: String) { bridge.request("task.moveToProject", args("taskId" to taskId, "repo" to repo)) }
+/** A null [repo] moves the task back to Ungrouped. */
+suspend fun RoveRepository.moveTaskToProject(taskId: String, repo: String?) {
+    bridge.request("task.moveToProject", buildJsonObject { put("taskId", taskId); put("repo", repo) })
+}
 suspend fun RoveRepository.worktreePath(taskId: String): String? =
     bridge.request("task.get", args("taskId" to taskId))["task"]?.jsonObject?.get("worktreePath")?.jsonPrimitive?.contentOrNull
 

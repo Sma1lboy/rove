@@ -80,9 +80,9 @@ object TaskListLogic {
 
     fun attentionCount(items: List<Attention>) = items.count { it.unread }
 
-    fun repos(rows: List<TaskRow>) = visible(rows).map { it.repo }.filter { it.isNotEmpty() }.distinct().sorted()
+    fun repos(rows: List<TaskRow>) = visible(rows).map { it.section }.filter { it.isNotEmpty() }.distinct().sorted()
 
-    fun filtered(rows: List<TaskRow>, repo: String?) = visible(rows).filter { repo == null || it.repo == repo }
+    fun filtered(rows: List<TaskRow>, repo: String?) = visible(rows).filter { repo == null || it.section == repo }
 
     /**
      * Rows in display order: search score first (only with a query), then `main`, pinned, the rest, then the mode's
@@ -98,10 +98,11 @@ object TaskListLogic {
      */
     fun projects(rows: List<TaskRow>, mode: TaskSortMode = TaskSortMode.Attention, query: String = "",
                  tabTitles: Map<String, List<String>> = emptyMap()): List<TaskSection> {
-        val sections = sorted(rows, mode, query, tabTitles).groupBy { it.repo }.map { (repo, rs) -> TaskSection(repo, rs) }
+        val sections = sorted(rows, mode, query, tabTitles).groupBy { it.section }.map { (repo, rs) -> TaskSection(repo, rs) }
         if (sections.size < 2) return sections
         val position = projectOrder(rows, mode).withIndex().associate { it.value to it.index }
-        return sections.sortedBy { position[it.repo] ?: Int.MAX_VALUE }
+        // Ungrouped sits above every project, as on the web.
+        return sections.sortedBy { if (it.repo == TaskSection.UNGROUPED) -1 else position[it.repo] ?: Int.MAX_VALUE }
     }
 
     fun emptiness(loaded: Boolean, total: Int, shown: Int) = when {
@@ -187,11 +188,11 @@ object TaskListLogic {
     private fun projectOrder(rows: List<TaskRow>, mode: TaskSortMode): List<String> {
         val keys = LinkedHashSet<String>()
         if (mode == TaskSortMode.Attention) {
-            rank(rows, TaskSortMode.Attention, "", floating = false).forEach { keys += it.repo }
+            rank(rows, TaskSortMode.Attention, "", floating = false).forEach { keys += it.section }
         } else {
             val stored = rank(rows, TaskSortMode.Default, "", floating = false)
-            stored.filter { it.kind == "main" }.forEach { keys += it.repo }
-            stored.forEach { keys += it.repo }
+            stored.filter { it.kind == "main" }.forEach { keys += it.section }
+            stored.forEach { keys += it.section }
         }
         return keys.toList()
     }

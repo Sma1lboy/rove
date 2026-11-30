@@ -48,4 +48,6 @@
     <string name="listheader_note_delete_confirm">delete note</string>
     <string name="listheader_note_delete_hint">Fresh sessions on this repo stop receiving it. This cannot be undone.</string>
     <string name="listheader_page_search">search</string>
+    <string name="listheader_ungrouped">Ungrouped</string>
+    <string name="listheader_new_task_in">New task in %1$s</string>
 </resources>

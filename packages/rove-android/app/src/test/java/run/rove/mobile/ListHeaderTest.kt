@@ -21,6 +21,18 @@ class ListHeaderTest {
                     rank: Double = 0.0, order: Int? = null, branch: String = "") =
         TaskRow(id = id, title = title, repo = repo, kind = kind, group = group, rank = rank, order = order, branch = branch)
 
+    @Test fun noFolderSessionsShareOneUngroupedSectionAboveEveryProject() {
+        val home = row("home", "/Users/me", kind = "dir").copy(noProject = true)
+        val tmp = row("tmp", "/tmp", kind = "dir", group = "idle").copy(noProject = true)
+        val moved = row("moved", "/Users/me", kind = "dir", group = "waiting-on-you")
+        val rows = listOf(row("a-1", "/r/a", group = "waiting-on-you"), home, tmp, moved)
+        val sections = TaskListLogic.projects(rows, TaskSortMode.Attention)
+        assertEquals(TaskSection.UNGROUPED, sections[0].repo)
+        assertEquals(setOf("/Users/me", "/r/a"), sections.drop(1).map { it.repo }.toSet())
+        assertEquals(setOf("home", "tmp"), sections[0].rows.map { it.id }.toSet())
+        assertEquals(listOf("/Users/me", "/r/a"), TaskListLogic.repos(rows))
+    }
+
     @Test fun projectOrderFollowsTheSortMode() {
         val rows = listOf(
             row("a-main", "/r/a", kind = "main", order = 2, group = "idle"),
