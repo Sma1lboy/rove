@@ -72,7 +72,7 @@ function Probe(props: { orch: RemoteOrchestrator; kv: TabsSnapshotKv; initial: T
   useWorkspaceSelection({
     orch: props.orch,
     tasks,
-    activeTaskId: null,
+    narrow: false,
     focusWorkspace: () => {},
     kv: props.kv,
   })

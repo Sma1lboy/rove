@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react"
 import { defaultShell } from "../../tui/panes/terminal/pty-types"
 import { getDefaultPtyRegistry } from "../../tui/panes/terminal/registry"
 import { useT } from "../i18n"
+import { useAccessorWhile } from "../lib/use-accessor"
 import { useLatest } from "../lib/use-latest"
 import { forgetTaskTabs, knownTaskTabs, reviveEmptiedTabs } from "./terminal-tabs-shared"
 import {
@@ -36,6 +37,8 @@ export interface WorkspaceSelection {
   readonly selectedId: string | null
   readonly setSelectedId: (id: string | null) => void
   readonly selectedTask: Task | undefined
+  /** The daemon's shared focus; fresh while it can change what is shown, else as of the last render. */
+  readonly activeTaskId: string | null
   /** Click/cursor selection — publishes the shared active-task focus. */
   readonly selectTask: (id: string) => void
   /** Enter/double-click activation — materializes the worktree if needed. */
@@ -47,7 +50,8 @@ export interface WorkspaceSelection {
 export function useWorkspaceSelection(args: {
   readonly orch: RemoteOrchestrator
   readonly tasks: readonly Task[]
-  readonly activeTaskId: string | null
+  /** Narrow mode shows the daemon's focus (the "↩ recent" row), so it follows every change. */
+  readonly narrow: boolean
   readonly focusWorkspace: () => void
   readonly kv: TabsSnapshotKv
   /** A task's worktree disappeared out-of-band and its tabs were dropped. */
@@ -57,7 +61,7 @@ export function useWorkspaceSelection(args: {
   /** The selected task was archived, deleted or went away: the host shows the global New task in its place. */
   readonly onSelectedLeft?: () => void
 }): WorkspaceSelection {
-  const { orch, tasks, activeTaskId, kv } = args
+  const { orch, tasks, kv } = args
   const t = useT()
   // Daemon's replayed focus, else persisted lastActive; the effect below
   // corrects a stale/deleting id.
@@ -66,6 +70,12 @@ export function useWorkspaceSelection(args: {
   const focusRestoredRef = useRef(false)
   const userPickedRef = useRef(false)
   const bootFocusRef = useRef(false)
+  // Once the user has picked a task, the daemon echoing that pick (or a sibling's) changes nothing on a wide
+  // screen, so it must not re-render the whole host.
+  const activeTaskId = useAccessorWhile(
+    orch.activeTaskSignal(),
+    args.narrow || selectedId === null || (!userPickedRef.current && !focusRestoredRef.current),
+  )
   // The selected id while it was listed (not archived, not deleting); null otherwise.
   const liveSelectedRef = useRef<string | null>(null)
   // The task the USER left for the current one; automatic moves (archive, delete) don't record.
@@ -223,5 +233,5 @@ export function useWorkspaceSelection(args: {
   }
 
   const selectedTask = selectedId ? tasks.find((task) => task.id === selectedId) : undefined
-  return { selectedId, setSelectedId, selectedTask, selectTask, activateTask, backToPreviousTask }
+  return { selectedId, setSelectedId, selectedTask, activeTaskId, selectTask, activateTask, backToPreviousTask }
 }

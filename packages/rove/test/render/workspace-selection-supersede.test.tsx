@@ -56,7 +56,7 @@ test("a direct pick made while another task's worktree is materializing wins", a
   } as unknown as RemoteOrchestrator
   let selection = null as WorkspaceSelection | null
   function Probe() {
-    selection = useWorkspaceSelection({ orch, tasks: TASKS, activeTaskId: active(), focusWorkspace: () => {}, kv: KV })
+    selection = useWorkspaceSelection({ orch, tasks: TASKS, narrow: false, focusWorkspace: () => {}, kv: KV })
     return null
   }
   await renderComponent(<Probe />, { width: 40, height: 6 })

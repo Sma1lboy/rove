@@ -20,6 +20,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect } from "react"
 import { KanbanPage } from "../../src/bundled-plugins/kanban/kanban-page"
@@ -268,7 +269,7 @@ function SelectionHarness(props: { orch: never; notifyError: (m: string) => void
         updatedAt: "2026-01-01T00:00:00.000Z",
       },
     ],
-    activeTaskId: null,
+    narrow: false,
     focusWorkspace: () => {},
     kv: { store: {}, set: () => {} },
     notifyError: props.notifyError,
@@ -284,7 +285,7 @@ function SelectionHarness(props: { orch: never; notifyError: (m: string) => void
 
 test("workspace: Enter on an unmaterializable task raises a toast, not just a log line", async () => {
   const orch = {
-    activeTaskSignal: () => () => null,
+    activeTaskSignal: () => createStateCell<string | null>(null),
     setActiveTask: async () => {},
     reportUiEvent: () => {},
     ensureWorktree: async () => {

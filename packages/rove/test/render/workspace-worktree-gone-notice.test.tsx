@@ -61,7 +61,7 @@ function Probe(props: {
   useWorkspaceSelection({
     orch: mockOrchestrator(),
     tasks: [task("alpha", worktreePath)],
-    activeTaskId: null,
+    narrow: false,
     focusWorkspace: () => {},
     kv: props.kv,
     notifyWorktreeGone: props.onGone,

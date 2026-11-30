@@ -60,7 +60,7 @@ test("archiving the open task leaves nothing selected; opening an archived one k
     const selection = useWorkspaceSelection({
       orch,
       tasks,
-      activeTaskId: active(),
+      narrow: false,
       focusWorkspace: () => {},
       kv: KV,
       onSelectedLeft: () => left++,

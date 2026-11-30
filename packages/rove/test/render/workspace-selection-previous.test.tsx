@@ -55,7 +55,7 @@ test("back to the previous task toggles between the last two and skips an archiv
   function Probe() {
     const [tasks, set] = useState<Task[]>([task("alpha"), task("bravo"), task("charlie")])
     setTasks = set
-    selection = useWorkspaceSelection({ orch, tasks, activeTaskId: active(), focusWorkspace: () => {}, kv: KV })
+    selection = useWorkspaceSelection({ orch, tasks, narrow: false, focusWorkspace: () => {}, kv: KV })
     return null
   }
   await renderComponent(<Probe />, { width: 40, height: 6 })

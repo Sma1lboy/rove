@@ -90,17 +90,8 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
   // Daemon-broadcast toasts (`rove api notify` → notice.event).
   useDaemonNotices(orch, notif.notify, dialog)
 
-  const {
-    tasks,
-    activeTaskId,
-    engineState,
-    engineLifecycle,
-    engineTabState,
-    inboxItems,
-    taskJobs,
-    rowTokens,
-    worktreeChanges,
-  } = useDaemonState(orch)
+  const { tasks, engineState, engineLifecycle, engineTabState, inboxItems, taskJobs, rowTokens, worktreeChanges } =
+    useDaemonState(orch)
 
   // Mutes the host's letter chords while typing in sidebar search.
   const [searchActive, setSearchActive] = useState(false)
@@ -111,11 +102,11 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
 
   const { notifyError, notifyInfo, notifyNeedsInput, notifyWorktreeGone } = useHostNotifiers({ notif, t })
 
-  const { selectedId, setSelectedId, selectedTask, selectTask, activateTask, backToPreviousTask } =
+  const { selectedId, setSelectedId, selectedTask, activeTaskId, selectTask, activateTask, backToPreviousTask } =
     useWorkspaceSelection({
       orch,
       tasks,
-      activeTaskId,
+      narrow: isNarrowWidth(dims.width),
       focusWorkspace: () => focus.setFocused("workspace"),
       kv,
       notifyWorktreeGone,
