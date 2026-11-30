@@ -91,7 +91,14 @@ struct WebShellView: UIViewRepresentable {
             parent.onFail(nil)
             // Always the paired link, fragment included: rove-web re-reads the token from it, so a page whose
             // storage was cleared signs back in without the user re-pairing.
-            web.load(URLRequest(url: parent.computer.url))
+            let url = parent.computer.url
+            // A relay link opens the loader built into the app, at the relay's own address (same storage and
+            // permissions as before); the relay then only carries the tunnel. A retry's reload fetches the relay's.
+            if RelayShell.opens(url), let html = RelayShell.html {
+                web.loadSimulatedRequest(URLRequest(url: url), responseHTML: html)
+            } else {
+                web.load(URLRequest(url: url))
+            }
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -210,5 +217,16 @@ extension WebShellView {
     private static var deviceId: String {
         let vendor = UIDevice.current.identifierForVendor?.uuidString ?? "unknown"
         return SHA256.hash(data: Data(vendor.utf8)).prefix(4).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+/// The relay's loader page (`rove-web/dist/relay/index.html`), copied into the app by `scripts/build-demo-web.sh`.
+enum RelayShell {
+    static let html: String? = Bundle.main.url(forResource: "relay-shell", withExtension: "html", subdirectory: "DemoWeb")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+
+    /// A relay pairing: `#code=…` in the fragment (`ShellLink`).
+    static func opens(_ url: URL) -> Bool {
+        URLComponents(string: "?" + (url.fragment ?? ""))?.queryItems?.contains { $0.name == "code" } ?? false
     }
 }
