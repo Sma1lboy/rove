@@ -26,6 +26,8 @@ export interface OpContext {
   readonly api: BridgeApi
   /** Streams one progress line to the connection that sent this request (`op.progress`); absent when nobody listens. */
   readonly progress?: (line: string) => void
+  /** Pushes an event to that connection after the op has answered; a closed socket drops it. */
+  readonly notify?: (event: string, data: unknown) => void
 }
 
 export interface OpSpec {

@@ -292,6 +292,11 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
       const result = await spec.run(a, {
         api: deps.api,
         progress: (line) => ws.send(pushEvent("op.progress", { id: req.id, line })),
+        notify: (event, data) => {
+          try {
+            ws.send(pushEvent(event, data))
+          } catch {}
+        },
       })
       if (req.op === "tab.send" && typeof a.taskId === "string") deps.transcripts?.poke(a.taskId)
       return result

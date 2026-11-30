@@ -233,6 +233,18 @@ the only public path to it.
   large-v3, 1 s chunks): a partial every 1.43 s p50 (1.68 s p90), the text trails speech by 1.43 s
   p50 (2.66 s p90), the first words show at 2.1 s p50, and the final text equals the one-shot text on
   11/11 clips.
+- **Let go and the phone is done.** In a session's composer, a hold let go in place goes through the
+  bridge op `voice.send` instead: the page hands over the audio (the last chunk of a live take, or
+  the whole take) with the tab and whatever was already in the draft, and the bridge answers
+  `{ accepted: true }` before it transcribes. The phone is idle from that reply on and can go to
+  another app; the bridge transcribes, then sends the words with `rove api send --plain --queue`, so a
+  busy tab holds them until its turn ends. A phone that lost the reply asks again with the same take
+  id, and the take is still sent once. When the bridge cannot transcribe or the send is neither
+  delivered nor queued, it logs the reason and pushes the event `voice.sendFailed`
+  `{ taskId, tabId, text, prefix, reason }` to the connection that asked: the page shows the reason
+  and puts the words back in that tab's draft. A phone that has disconnected by then never gets the
+  event. A tap, a hold slid up to edit and the New session card still get the transcript back
+  (`voice.transcribe` / `voice.stream`), and so does a page talking to a bridge without `voice.send`.
 - **Sound-alikes.** After the spelling fix, a word the recognizer *heard* wrong is matched by
   pronunciation (Metaphone; a Chinese run is read as pinyin first): "Jithub" → GitHub, "Cavin" →
   Kevin. Only a run that is not all dictionary words and keys within a close length of a term is

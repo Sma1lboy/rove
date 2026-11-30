@@ -10,8 +10,8 @@ import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
 import { BridgeError } from "../protocol.ts"
-import { flag, tabId, taskId } from "./args.ts"
-import type { Args, BridgeApi, OpTable } from "./types.ts"
+import { flag, sendReason, tabId, taskId } from "./args.ts"
+import type { Args, BridgeApi, OpContext, OpTable } from "./types.ts"
 
 /** 16-bit 16 kHz mono: one second is 32 KB, ~64 KB as hex. A minute is under the socket's cap. */
 const MAX_WAV_HEX = 5 * 1024 * 1024
@@ -190,23 +190,87 @@ function transcript(body: Record<string, unknown>): VoiceTranscript {
   }
 }
 
+function wavArg(a: Args): string {
+  const wav = a.wav
+  if (typeof wav !== "string" || wav.length === 0) throw new BridgeError("BAD_ARGS", "wav is empty")
+  if (wav.length > MAX_WAV_HEX) throw new BridgeError("BAD_ARGS", "wav is longer than a dictation")
+  if (!HEX.test(wav)) throw new BridgeError("BAD_ARGS", "wav must be lowercase hex")
+  return wav
+}
+
+function sessionArg(a: Args): string {
+  const session = a.session
+  if (typeof session !== "string" || !SESSION.test(session)) throw new BridgeError("BAD_ARGS", "session is not an id")
+  return session
+}
+
+function chunkArgs(a: Args): { session: string; seq: number; pcm: string } {
+  const session = sessionArg(a)
+  const seq = a.seq
+  if (!Number.isInteger(seq) || (seq as number) < 0) throw new BridgeError("BAD_ARGS", "seq must count from 0")
+  const pcm = typeof a.pcm === "string" ? a.pcm : ""
+  if (pcm.length > MAX_WAV_HEX) throw new BridgeError("BAD_ARGS", "chunk is longer than a dictation")
+  if (pcm !== "" && !HEX.test(pcm)) throw new BridgeError("BAD_ARGS", "pcm must be lowercase hex")
+  return { session, seq: seq as number, pcm }
+}
+
+const language = (a: Args) => (a.language === "zh" || a.language === "en" ? a.language : undefined)
+
+/** Takes `voice.send` already took: a phone that lost the reply asks again, and the words must go out once. */
+const taken = new Set<string>()
+const TAKEN_MAX = 500
+/** Same cap as `tab.send`'s prompt. */
+const PREFIX_MAX = 100_000
+
+/** The rest of `voice.send`, after its reply: transcribe, then queue the words into the tab. */
+async function sendTake(a: Args, { api, notify }: OpContext, prefix: string): Promise<void> {
+  let said = ""
+  try {
+    const whole = a.wav !== undefined
+    // A live take gave its vocabulary with its first chunk; only a take that short gives it here.
+    const vocabulary =
+      whole || a.seq === 0
+        ? { context: draftText(a.context), conversation: await conversation(a, api), language: language(a) }
+        : {}
+    const body = whole
+      ? await post("/transcribe", { wav: a.wav, ...vocabulary })
+      : await post("/stream", { ...chunkArgs(a), final: true, ...vocabulary })
+    said = transcript(body).text.trim()
+    // Nothing heard is not a failure, but a prefix the phone already cleared has to go back to it.
+    if (!said) {
+      if (prefix) notify?.("voice.sendFailed", { ...target(a), text: "", prefix, reason: "nothing was heard" })
+      return
+    }
+    const argv = [flag("task-id", taskId(a)), "--plain", flag("prompt", prefix ? `${prefix} ${said}` : said)]
+    if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
+    argv.push("--queue")
+    const res = await api.verb<{ delivered?: boolean; queued?: boolean; reason?: unknown; targetDetail?: unknown }>(
+      "send",
+      argv,
+    )
+    if (res.delivered !== true && res.queued !== true) {
+      throw new Error(sendReason(res.targetDetail ?? res.reason) ?? "not confirmed")
+    }
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err)
+    console.error(`[rove-bridge] voice.send task=${String(a.taskId)} failed: ${reason}`)
+    notify?.("voice.sendFailed", { ...target(a), text: said, prefix, reason })
+  }
+}
+
+const target = (a: Args) => ({ taskId: a.taskId, tabId: a.tabId ?? null })
+
 export const voiceOps: OpTable = {
   "voice.transcribe": {
     kind: "read",
     destructive: false,
     wraps: "rove api read-output (vocabulary) + POST :8791/transcribe of scripts/voice/asr_server.py",
     async run(a: Args, { api }) {
-      const wav = a.wav
-      if (typeof wav !== "string" || wav.length === 0) throw new BridgeError("BAD_ARGS", "wav is empty")
-      if (wav.length > MAX_WAV_HEX) throw new BridgeError("BAD_ARGS", "wav is longer than a dictation")
-      if (!HEX.test(wav)) throw new BridgeError("BAD_ARGS", "wav must be lowercase hex")
-      const context = draftText(a.context)
-      const language = a.language === "zh" || a.language === "en" ? a.language : undefined
       const body = await post("/transcribe", {
-        wav,
-        context,
+        wav: wavArg(a),
+        context: draftText(a.context),
         conversation: await conversation(a, api),
-        language,
+        language: language(a),
       })
       return transcript(body)
     },
@@ -217,31 +281,40 @@ export const voiceOps: OpTable = {
     wraps:
       "POST :8791/stream of scripts/voice/asr_server.py (live.py): one chunk of a held take; the first reads the vocabulary like voice.transcribe",
     async run(a: Args, { api }) {
-      const session = a.session
-      if (typeof session !== "string" || !SESSION.test(session))
-        throw new BridgeError("BAD_ARGS", "session is not an id")
-      const seq = a.seq
-      if (!Number.isInteger(seq) || (seq as number) < 0) throw new BridgeError("BAD_ARGS", "seq must count from 0")
-      const pcm = typeof a.pcm === "string" ? a.pcm : ""
-      if (pcm.length > MAX_WAV_HEX) throw new BridgeError("BAD_ARGS", "chunk is longer than a dictation")
-      if (pcm !== "" && !HEX.test(pcm)) throw new BridgeError("BAD_ARGS", "pcm must be lowercase hex")
-      const first = seq === 0
+      const chunk = chunkArgs(a)
       const body = await post("/stream", {
-        session,
-        seq,
-        pcm,
+        ...chunk,
         final: a.final === true,
-        ...(first
-          ? {
-              context: draftText(a.context),
-              conversation: await conversation(a, api),
-              language: a.language === "zh" || a.language === "en" ? a.language : undefined,
-            }
+        ...(chunk.seq === 0
+          ? { context: draftText(a.context), conversation: await conversation(a, api), language: language(a) }
           : {}),
       })
       if (a.final === true) return transcript(body)
       const partial = body.partial
       return { partial: typeof partial === "string" ? partial : null }
+    },
+  },
+  "voice.send": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "voice.transcribe (`wav`) or the last chunk of voice.stream (`seq` + `pcm`), then rove api send --plain --queue; answers before either, and a failure reaches the requester as the event `voice.sendFailed`",
+    async run(a: Args, ctx) {
+      taskId(a)
+      if (a.tabId !== undefined && a.tabId !== null) tabId(a)
+      const prefix = a.prefix === undefined ? "" : a.prefix
+      if (typeof prefix !== "string" || prefix.length > PREFIX_MAX)
+        throw new BridgeError("BAD_ARGS", "prefix must be text no longer than a message")
+      draftText(a.context)
+      const session = sessionArg(a)
+      if (a.wav !== undefined) wavArg(a)
+      else chunkArgs(a)
+      if (!taken.has(session)) {
+        if (taken.size >= TAKEN_MAX) taken.clear()
+        taken.add(session)
+        void sendTake(a, ctx, prefix.trim())
+      }
+      return { accepted: true }
     },
   },
   "voice.learn": {

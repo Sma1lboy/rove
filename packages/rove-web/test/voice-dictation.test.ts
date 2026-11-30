@@ -227,3 +227,44 @@ test("a take whose socket drops while it is transcribed is sent again once the b
   expect(sent).toEqual(["voice.transcribe", "voice.transcribe"])
   expect(dictation.view.get().phase).toBe("idle")
 })
+
+test("a held take handed to the computer is done once the audio is accepted, with no transcript awaited", async () => {
+  const sent: { op: string; args: Record<string, unknown> }[] = []
+  const host = {
+    request: async (op: string, args: Record<string, unknown>) => {
+      sent.push({ op, args })
+      return { accepted: true }
+    },
+  } as unknown as BridgeClient
+  const dictation = new Dictation(host, () => ({ draft: "" }))
+  const starting = dictation.start()
+  grant?.()
+  await starting
+  lastNode?.port.onmessage?.({ data: new Float32Array(24_000).fill(0.2) })
+
+  const result = await dictation.stop(async () => ({ taskId: "t1", tabId: "tab-1", prefix: "@a.png" }))
+
+  expect(result).toMatchObject({ sent: true, text: "" })
+  expect(dictation.view.get().phase).toBe("idle")
+  expect(sent.map((s) => s.op)).toEqual(["voice.send"])
+  expect(sent[0]?.args).toMatchObject({ taskId: "t1", tabId: "tab-1", prefix: "@a.png" })
+})
+
+test("a bridge without voice.send still gets the take transcribed for the phone to send", async () => {
+  const old = {
+    request: async (op: string) => {
+      if (op === "voice.send") throw new BridgeRequestError("UNKNOWN_OP", "unknown op: voice.send")
+      return { text: "hello", seconds: 1, ms: 5 }
+    },
+  } as unknown as BridgeClient
+  const dictation = new Dictation(old, () => ({ draft: "" }))
+  const starting = dictation.start(true)
+  grant?.()
+  await starting
+  lastNode?.port.onmessage?.({ data: new Float32Array(24_000).fill(0.2) })
+
+  const result = await dictation.stop(async () => ({ taskId: "t1", prefix: "" }))
+
+  expect(result?.text).toBe("hello")
+  expect(result?.sent).toBeUndefined()
+})
