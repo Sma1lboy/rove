@@ -10,8 +10,20 @@ struct DemoStrip: View {
     /// The page under it, so the strip and the status bar read as part of the page.
     var fill = Theme.paper
     var exit: (() -> Void)?
+    @State private var keyboardUp = false
+    @Environment(\.verticalSizeClass) private var verticalSize
+    /// Landscape with the keyboard up leaves ~230 pt: the strip folds away like the detail header does.
+    private var folded: Bool { keyboardUp && verticalSize == .compact }
 
     var body: some View {
+        strip
+            .frame(height: folded ? 0 : nil, alignment: .bottom)
+            .clipped()
+            .accessibilityHidden(folded)
+            .trackKeyboard($keyboardUp)
+    }
+
+    private var strip: some View {
         HStack(spacing: 8) {
             Text(status)
                 .font(Theme.mono(11, .medium))
