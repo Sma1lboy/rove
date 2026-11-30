@@ -237,8 +237,8 @@ the only public path to it.
   bridge op `voice.send` instead: the page hands over the audio (the last chunk of a live take, or
   the whole take) with the tab and whatever was already in the draft, and the bridge answers
   `{ accepted: true }` before it transcribes. The phone is idle from that reply on and can go to
-  another app; the bridge transcribes, then sends the words with `rove api send --plain --queue`, so a
-  busy tab holds them until its turn ends. A phone that lost the reply asks again with the same take
+  another app; the bridge transcribes, then sends the words with `rove api send --plain` as Send does,
+  so a busy agent takes them into its own input queue, shown in its terminal. A phone that lost the reply asks again with the same take
   id, and the take is still sent once. When the bridge cannot transcribe or the send is neither
   delivered nor queued, it logs the reason and pushes the event `voice.sendFailed`
   `{ taskId, tabId, text, prefix, reason }` to the connection that asked: the page shows the reason

@@ -68,9 +68,9 @@ test("a transcript read that fails or hangs never holds the dictation up", async
   expect(Date.now() - started).toBeLessThan(3000)
 })
 
-test("voice.send answers before the sidecar does, then queues the transcript into the tab", async () => {
+test("voice.send answers before the sidecar does, then sends the transcript into the tab like typed text", async () => {
   const hold = Promise.withResolvers<void>()
-  const queued = Promise.withResolvers<readonly string[]>()
+  const sent = Promise.withResolvers<readonly string[]>()
   const slow = Bun.serve({
     port: 0,
     async fetch() {
@@ -82,16 +82,16 @@ test("voice.send answers before the sidecar does, then queues the transcript int
   try {
     const verb = (async (name: string, argv: readonly string[]) => {
       if (name !== "send") return {}
-      queued.resolve(argv)
-      return { queued: true }
+      sent.resolve(argv)
+      return { delivered: true }
     }) as BridgeApi["verb"]
     const args = { taskId: "t1", tabId: "tab-1", session: "take-1", wav: "00", prefix: "@a.png" }
     expect(await voiceOps["voice.send"]?.run(args, { api: api(verb) })).toEqual({ accepted: true })
     // A phone that lost that reply asks again: the take still goes out once.
     expect(await voiceOps["voice.send"]?.run(args, { api: api(verb) })).toEqual({ accepted: true })
     hold.resolve()
-    const argv = await queued.promise
-    expect(argv).toContain("--queue")
+    const argv = await sent.promise
+    expect(argv).not.toContain("--queue")
     expect(argv.join(" ")).toContain("@a.png run the tests")
   } finally {
     slow.stop(true)
