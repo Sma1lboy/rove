@@ -24,6 +24,7 @@ import run.rove.mobile.R
     // Screens above the task list, newest last (iOS NavigationStack path).
     var stack by rememberSaveable(stateSaver = RouteStackSaver) { mutableStateOf(listOf<Route>()) }
     var create by rememberSaveable { mutableStateOf(false) }
+    var createIn by rememberSaveable { mutableStateOf<String?>(null) }
     val open: (Route) -> Unit = { stack = stack + it }
     // The list leaves composition while a page is on top; this keeps its filter, search and scroll.
     val saved = rememberSaveableStateHolder()
@@ -48,7 +49,7 @@ import run.rove.mobile.R
             if (!paired) PairingScreen(pairingUrl, onUrl, scan, model::pair, model::startDemo)
             else when (val top = stack.lastOrNull()) {
                 null -> saved.SaveableStateProvider("list") {
-                    TaskListScreen(model, onSelect = { open(Route.Task(it)) }, onCreate = { create = true }, open = open)
+                    TaskListScreen(model, onSelect = { open(Route.Task(it)) }, onCreate = { createIn = it; create = true }, open = open)
                 }
                 is Route.Task -> key(top) { TaskDetailScreen(model, top.id, pop, top.tab, open) }
                 Route.Inbox -> InboxScreen(model, pop, open)
@@ -61,7 +62,7 @@ import run.rove.mobile.R
             }
         }
     }
-    if (create) CreateSheet(model, null, { create = false }, { id, _ -> open(Route.Task(id)); create = false })
+    if (create) CreateSheet(model, null, { create = false }, { id, _ -> open(Route.Task(id)); create = false }, initialRepo = createIn)
     if (error != null) AlertDialog(onDismissRequest = { model.error.value = null }, containerColor = Rove.c.paper,
         title = { Text(stringResource(R.string.app_error_title), color = Rove.c.ink, style = Rove.face(17, FontWeight.SemiBold)) },
         text = { Text(error!!, color = Rove.c.muted, style = Rove.mono(13)) },

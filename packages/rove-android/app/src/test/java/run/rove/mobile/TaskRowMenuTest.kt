@@ -54,6 +54,12 @@ class TaskRowMenuTest {
         assertEquals(listOf(MoveTarget("/a/app", "/a/app"), MoveTarget("/b/app", "/b/app")), TaskRowMenuLogic.moveTargets(TaskRow("t", repo = "/a/one"), saved))
         assertEquals(listOf(MoveTarget("/a/one", "one"), MoveTarget("/b/app", "app")), TaskRowMenuLogic.moveTargets(TaskRow("t", repo = "/a/app"), saved))
     }
+    @Test fun aDirectorySessionCanMoveBackToUngroupedAndAnUngroupedOneIntoItsOwnFolder() {
+        val saved = listOf("/a/one", "/a/two")
+        assertEquals(listOf(MoveTarget(null, ""), MoveTarget("/a/two", "two")), TaskRowMenuLogic.moveTargets(TaskRow("t", repo = "/a/one", kind = "dir"), saved))
+        assertEquals(listOf(MoveTarget("/a/one", "one"), MoveTarget("/a/two", "two")),
+            TaskRowMenuLogic.moveTargets(TaskRow("t", repo = "/a/one", kind = "dir", noProject = true), saved))
+    }
     @Test fun aProjectMovesBesideThisMachinesProjectsInListOrder() {
         val sections = listOf(TaskSection("/a", listOf(TaskRow("1", repo = "/a"))), TaskSection("ssh://mini/far", listOf(TaskRow("2", machine = TaskMachine("mini")))),
             TaskSection("/b", listOf(TaskRow("3", repo = "/b"))), TaskSection("/c", listOf(TaskRow("4", repo = "/c"))))

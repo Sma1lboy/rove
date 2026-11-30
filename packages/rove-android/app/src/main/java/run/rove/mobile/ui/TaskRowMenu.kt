@@ -202,7 +202,7 @@ private fun copy(model: AppModel, text: String?) {
         }
         is RowRequest.Move -> PickDialog(stringResource(R.string.rowmenu_move_to_project), close) {
             request.targets.forEach { target ->
-                RoveMenuItem(target.label) {
+                RoveMenuItem(if (target.repo == null) stringResource(R.string.listheader_ungrouped) else target.label) {
                     close()
                     model.action { model.repository.moveTaskToProject(request.row.id, target.repo); model.refresh() }
                 }

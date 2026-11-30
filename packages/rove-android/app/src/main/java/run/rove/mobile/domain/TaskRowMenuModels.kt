@@ -17,8 +17,8 @@ data class ProjectMoves(val top: String?, val above: String?, val below: String?
     }
 }
 
-/** A saved project a task can regroup into; the label is the full path only when two projects share a name. */
-data class MoveTarget(val repo: String, val label: String)
+/** Where a task can regroup: a saved project (the label is the full path only when two share a name), or Ungrouped when [repo] is null. */
+data class MoveTarget(val repo: String?, val label: String)
 
 @Serializable data class FixChecksResult(val outcome: String = "", val detail: String? = null)
 @Serializable data class SyncResult(val baseRef: String = "", val alreadyCurrent: Boolean = false)
@@ -54,13 +54,17 @@ object TaskRowMenuLogic {
     /** Folded under More, as on the web's phone menu. */
     val RARE = setOf(RowMenuItem.MoveToProject, RowMenuItem.ChangeEngine, RowMenuItem.SyncBase, RowMenuItem.RenameBranch)
 
-    /** This machine's saved projects (`repos.list`) other than the task's own; moving only regroups, so the checkout stays. */
+    /**
+     * Ungrouped first for a directory session in a project, then this machine's saved projects (`repos.list`) other than
+     * the task's own (an Ungrouped one can join its own folder's project). Moving only regroups, so the checkout stays.
+     */
     fun moveTargets(row: TaskRow, saved: List<String>): List<MoveTarget> {
-        val repos = saved.filter { !it.startsWith("ssh://") && it != row.repo }
-        return repos.map { repo ->
+        val repos = saved.filter { !it.startsWith("ssh://") && (row.ungrouped || it != row.repo) }
+        val projects = repos.map { repo ->
             val name = repo.substringAfterLast('/')
             MoveTarget(repo, if (repos.count { it.endsWith("/$name") } > 1) repo else name)
         }
+        return if (row.kind == "dir" && !row.ungrouped) listOf(MoveTarget(null, "")) + projects else projects
     }
 
     /** What a failed sync's error names: the daemon spells the two recoverable refusals with a code before the files. */

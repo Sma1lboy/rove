@@ -17,14 +17,14 @@ import kotlinx.coroutines.launch
 import run.rove.mobile.R
 import run.rove.mobile.data.BridgeFailure
 
-/** iOS `NewTaskView` (existing mode) when [taskId] is null, `NewSessionSheet` (same-worktree tab) otherwise. */
-@Composable fun CreateSheet(model: AppModel, taskId: String?, dismiss: () -> Unit, created: (taskId: String, tabId: String?) -> Unit) {
+/** iOS `NewTaskView` (existing mode) when [taskId] is null, `NewSessionSheet` (same-worktree tab) otherwise. [initialRepo] starts the project pick. */
+@Composable fun CreateSheet(model: AppModel, taskId: String?, dismiss: () -> Unit, created: (taskId: String, tabId: String?) -> Unit, initialRepo: String? = null) {
     val engines by model.engines.collectAsStateWithLifecycle()
     val repos by model.repos.collectAsStateWithLifecycle()
     val tasks by model.tasks.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val failed = stringResource(R.string.create_failed)
-    var pickedRepo by remember { mutableStateOf("") }
+    var pickedRepo by remember { mutableStateOf(initialRepo.orEmpty()) }
     var pickedEngine by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var prompt by remember { mutableStateOf("") }

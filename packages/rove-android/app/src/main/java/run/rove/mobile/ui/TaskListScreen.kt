@@ -39,7 +39,8 @@ private fun two(n: Int) = String.format(Locale.ROOT, "%02d", n)
 internal data class ListActions(
     val onSelect: (String) -> Unit = {},
     val onRefresh: () -> Unit = {},
-    val onCreate: () -> Unit = {},
+    /** A project path preselects it in the sheet; null leaves the pick to the sheet. */
+    val onCreate: (repo: String?) -> Unit = {},
     val onInbox: () -> Unit = {},
     val onPage: (Route) -> Unit = {},
     val onRepair: () -> Unit = {},
@@ -48,7 +49,7 @@ internal data class ListActions(
     val onRowMenu: (TaskRow, RowMenuItem) -> Unit = { _, _ -> },
 )
 
-@Composable fun TaskListScreen(model: AppModel, onSelect: (String) -> Unit, onCreate: () -> Unit, open: (Route) -> Unit) {
+@Composable fun TaskListScreen(model: AppModel, onSelect: (String) -> Unit, onCreate: (repo: String?) -> Unit, open: (Route) -> Unit) {
     val tasks by model.tasks.collectAsStateWithLifecycle()
     val host by model.host.collectAsStateWithLifecycle()
     val engines by model.engines.collectAsStateWithLifecycle()
@@ -135,7 +136,7 @@ internal data class ListActions(
                 if (!loaded) item(key = "loading") { Loading(connection, actions.onRepair) }
             }
         }
-        NewTaskBar(actions.onCreate)
+        NewTaskBar { actions.onCreate(null) }
     }
 }
 
@@ -172,8 +173,19 @@ internal data class ListActions(
 
 @Composable private fun SectionHeader(section: TaskSection, moves: ProjectMoves, actions: ListActions) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Ungrouped holds No folder sessions: no project to start a task in, take notes on or forget.
+        if (section.repo == TaskSection.UNGROUPED) {
+            Kicker(stringResource(R.string.listheader_ungrouped), Modifier.weight(1f))
+            Text(two(section.rows.size), color = Rove.c.muted, maxLines = 1, style = Rove.mono(11), modifier = Modifier.padding(end = 8.dp))
+            return@Row
+        }
         Kicker(section.name, Modifier.weight(1f))
         Text(two(section.rows.size), color = Rove.c.muted, maxLines = 1, style = Rove.mono(11))
+        val newHere = stringResource(R.string.listheader_new_task_in, section.name)
+        Box(Modifier.size(36.dp, 28.dp).pressable { actions.onCreate(section.repo) }.semantics { contentDescription = newHere },
+            contentAlignment = Alignment.Center) {
+            Text("+", color = Rove.c.muted, style = Rove.mono(16, FontWeight.Medium))
+        }
         ProjectMenu(moves, actions.onMove, actions.onProject, section.repo)
     }
 }
