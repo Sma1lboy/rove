@@ -3,7 +3,7 @@
  * leads with its engine's mark; a routine row ends with its last run's dots.
  */
 
-import type { ComponentProps, MouseEvent, ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { Chevron } from "./chevron.tsx"
 import { CountBadge, GlassButton } from "./nav-button.tsx"
 
@@ -69,14 +69,14 @@ export function PhoneStatusRow(
 const HEAD_BUTTON =
   "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 text-left text-inherit [font:inherit] hover:text-ink"
 
-/** A group's header: its name in capitals (a tap folds it), then a ⋯ for its actions. */
+/** A group's header: its name in capitals (a tap folds it), then a + for a new session in it; a long press opens its actions. */
 export function PhoneGroupHead(props: {
   label: string
   collapsed: boolean
   foldLabel: string
   onToggle: () => void
-  /** The ⋯: the group's actions as a sheet. Absent on a group that has none. */
-  more?: { label: string; onClick: (e: MouseEvent<HTMLButtonElement>) => void }
+  /** The +: a new session in this group. Absent on a group that cannot start one. */
+  add?: { label: string; onClick: () => void }
 }) {
   return (
     <>
@@ -90,15 +90,15 @@ export function PhoneGroupHead(props: {
         <span className="truncate tracking-[0.06em] uppercase">{props.label}</span>
         {props.collapsed && <Chevron right />}
       </button>
-      {props.more && (
+      {props.add && (
         <button
           type="button"
           className="-mr-2 grid size-11 flex-none cursor-pointer place-items-center border-none bg-transparent font-sans text-display text-muted hover:text-ink active:text-ink"
-          aria-label={props.more.label}
-          data-group-more
-          onClick={props.more.onClick}
+          aria-label={props.add.label}
+          data-group-add
+          onClick={props.add.onClick}
         >
-          ⋯
+          +
         </button>
       )}
     </>
