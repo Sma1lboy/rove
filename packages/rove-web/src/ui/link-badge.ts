@@ -2,9 +2,12 @@
 
 /** The field: its text is the layer's to draw, only the caret and placeholder show; no UA padding, which the layer lacks. */
 export const FIELD = "relative p-0 text-transparent caret-ink placeholder:text-muted"
-/** Same box and wrapping as the field, so every character lands where the field puts it. */
+/**
+ * Same box, wrapping and type size as the field, so every character lands where the field puts it. A touch screen
+ * forces fields to the display size (tailwind.css, against iOS's zoom); the layer follows, or the caret drifts off the text.
+ */
 export const LAYER =
-  "pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap text-ink [overflow-wrap:break-word]"
+  "pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap text-ink [overflow-wrap:break-word] touch:text-[length:var(--fs-display)]"
 /** Block padding only: on an inline box it paints without moving the line; the sides are spaces in the text. */
 const PILL = "rounded-full py-[2px] box-decoration-clone"
 export const BADGE = `${PILL} bg-hover text-ink`
