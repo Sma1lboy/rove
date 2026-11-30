@@ -78,12 +78,15 @@ struct WebShellView: UIViewRepresentable {
         if changed { c.load(web) }
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UIGestureRecognizerDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate,
+        UIGestureRecognizerDelegate {
         var parent: WebShellView
         /// When loads began failing; cleared by a load that lands. Back from the background the network often
         /// isn't up for the first load, so failures shorter than `failGrace` retry quietly instead of showing.
         var failingSince: Date?
         private static let failGrace: TimeInterval = 8
+        /// Where each running download lands, for the share sheet once it finishes.
+        private var saving: [WKDownload: URL] = [:]
 
         init(_ parent: WebShellView) { self.parent = parent }
 
@@ -122,6 +125,8 @@ struct WebShellView: UIViewRepresentable {
         func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let url = action.request.url else { return decisionHandler(.allow) }
+            // `<a download>` (the Chat pane's export): a web view saves nothing on its own; the share sheet does.
+            if action.shouldPerformDownload { return decisionHandler(.download) }
             // Subframes (the preview / browser panel) load whatever they load; only the page itself stays home.
             let mainFrame = action.targetFrame?.isMainFrame ?? true
             if mainFrame, ["http", "https"].contains(url.scheme?.lowercased() ?? ""), !sameOrigin(url) {
@@ -129,6 +134,32 @@ struct WebShellView: UIViewRepresentable {
                 return decisionHandler(.cancel)
             }
             decisionHandler(.allow)
+        }
+
+        func webView(_ web: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+            download.delegate = self
+        }
+
+        func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String,
+                      completionHandler: @escaping (URL?) -> Void) {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let file = dir.appendingPathComponent(suggestedFilename)
+            saving[download] = file
+            completionHandler(file)
+        }
+
+        func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+            saving[download] = nil
+        }
+
+        func downloadDidFinish(_ download: WKDownload) {
+            guard let file = saving.removeValue(forKey: download), let web = download.webView,
+                  var top = web.window?.rootViewController else { return }
+            while let shown = top.presentedViewController { top = shown }
+            let share = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            share.popoverPresentationController?.sourceView = web
+            top.present(share, animated: true)
         }
 
         /// `window.open` / `target=_blank`: the page's own origin stays in the app, anything else goes to Safari.
