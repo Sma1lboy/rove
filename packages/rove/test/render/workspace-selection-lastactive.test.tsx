@@ -58,13 +58,12 @@ afterEach(() => {
 function Probe(props: {
   orch: RemoteOrchestrator
   tasks: readonly Task[]
-  activeTaskId: string | null
   onReady: (selectTask: (id: string) => void, selectedId: string | null) => void
 }) {
   const selection = useWorkspaceSelection({
     orch: props.orch,
     tasks: props.tasks,
-    activeTaskId: props.activeTaskId,
+    narrow: false,
     focusWorkspace: () => {},
     kv: KV,
   })
@@ -84,7 +83,6 @@ describe("selectTask on a fresh home", () => {
       <Probe
         orch={orch}
         tasks={tasks}
-        activeTaskId={null}
         onReady={(fn, sel) => {
           selectTask = fn
           selectedId = sel

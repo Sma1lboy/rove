@@ -22,7 +22,6 @@ import { useMergedTasks } from "./hub-singleton"
 
 export interface UseDaemonStateResult {
   tasks: readonly Task[]
-  activeTaskId: string | null
   engineState: ReadonlyMap<string, TaskEngineState>
   engineLifecycle: EngineLifecycleMap
   engineTabState: EngineTabStateMap
@@ -36,7 +35,6 @@ export function useDaemonState(orchestrator: RemoteOrchestrator): UseDaemonState
   // Machines-aware: the merged list when any machine is registered, the
   // orchestrator's own cell otherwise (`hub-singleton.ts`).
   const tasks = useMergedTasks(orchestrator)
-  const activeTaskId = useAccessor(orchestrator.activeTaskSignal())
   const engineState = useAccessor(orchestrator.engineStateSignal())
   const engineLifecycle = useAccessor(orchestrator.engineLifecycleSignal())
   const engineTabState = useAccessor(orchestrator.engineTabStatesSignal())
@@ -47,7 +45,6 @@ export function useDaemonState(orchestrator: RemoteOrchestrator): UseDaemonState
 
   return {
     tasks,
-    activeTaskId,
     engineState,
     engineLifecycle,
     engineTabState,
