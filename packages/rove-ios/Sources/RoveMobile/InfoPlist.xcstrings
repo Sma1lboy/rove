@@ -75,6 +75,23 @@
           }
         }
       }
+    },
+    "NSSpeechRecognitionUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While you hold the talk button, Rove shows your words as you say them using Apple's speech recognition."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住说话按钮时，Rove 用 Apple 的语音识别即时显示你说的话。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
