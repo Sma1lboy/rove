@@ -240,9 +240,11 @@ the only public path to it.
   another app; the bridge transcribes, then sends the words with `rove api send --plain` as Send does,
   so a busy agent takes them into its own input queue, shown in its terminal. A phone that lost the reply asks again with the same take
   id, and the take is still sent once. When the bridge cannot transcribe or the send is neither
-  delivered nor queued, it logs the reason and pushes the event `voice.sendFailed`
+  delivered nor queued (or nothing was heard), it logs the reason and pushes the event `voice.sendFailed`
   `{ taskId, tabId, text, prefix, reason }` to the connection that asked: the page shows the reason
-  and puts the words back in that tab's draft. A phone that has disconnected by then never gets the
+  and puts the words back in that tab's draft. A take that went out pushes `voice.sent`
+  `{ taskId, tabId }`; until one of the two arrives (at most a minute) the hold control reads
+  "Sending what you said…". A phone that has disconnected by then never gets the
   event. A tap, a hold slid up to edit and the New session card still get the transcript back
   (`voice.transcribe` / `voice.stream`), and so does a page talking to a bridge without `voice.send`.
 - **The phone's own captions.** Where the browser has a speech recognizer (Web Speech: Siri's on an
@@ -250,7 +252,9 @@ the only public path to it.
   words instead of the sidecar's partials: they come back faster. They are only captions: what is
   sent is still the computer's transcript of the recording. If the recognizer hears words while the
   recording stays silent, it has taken the microphone, so it is stopped and that device keeps the
-  sidecar's partials from then on (`rove.voice.nativeCaptions.off.v2` in the page's storage). A held take whose
+  sidecar's partials from then on (`rove.voice.nativeCaptions.off.v2` in the page's storage). The next take asks
+  for the microphone only once the last recognizer has ended (at most 1 s), and a microphone that does
+  not answer within 5 s ends the take with an error instead of leaving the button recording. A held take whose
   recording came out silent sends the recognizer's words instead of dropping the take.
 - **Sound-alikes.** After the spelling fix, a word the recognizer *heard* wrong is matched by
   pronunciation (Metaphone; a Chinese run is read as pinyin first): "Jithub" → GitHub, "Cavin" →

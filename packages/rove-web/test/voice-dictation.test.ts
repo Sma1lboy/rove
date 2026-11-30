@@ -285,6 +285,7 @@ class FakeRecognition {
   start() {}
   abort() {
     this.aborted = true
+    this.onend?.()
   }
   hear(text: string) {
     this.onresult?.({ results: [[{ transcript: text }]] })
@@ -358,4 +359,17 @@ test("a held take whose recording came out silent sends what the phone's recogni
   jest.advanceTimersByTime(600)
 
   expect((await dictation.stop())?.text).toBe("phone words")
+})
+
+test("a microphone that never answers leaves the button usable again", async () => {
+  jest.useFakeTimers()
+  const dictation = new Dictation(client, () => ({ draft: "" }))
+  void dictation.start(true)
+  jest.advanceTimersByTime(5000)
+
+  expect(dictation.view.get().phase).toBe("error")
+  // The grant that comes late is closed, not left recording.
+  grant?.()
+  await Promise.resolve()
+  expect(liveTracks).toBe(0)
 })

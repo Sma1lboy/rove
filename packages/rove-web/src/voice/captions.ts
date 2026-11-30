@@ -17,6 +17,14 @@ interface Recognition {
 /** Set once a recognizer took the microphone from the recording: this device keeps the computer's captions. */
 const OFF_KEY = "rove.voice.nativeCaptions.off.v2"
 
+/** Settles when the last recognizer has really ended: iOS gives the microphone back only then. Null once it has. */
+let gone: Promise<void> | null = null
+
+/** Null when no recognizer holds the microphone; else waits for it to let go, at most `ms` (an `onend` that never comes). */
+export function captionsGone(ms = 1000): Promise<void> | null {
+  return gone && Promise.race([gone, new Promise<void>((resolve) => setTimeout(resolve, ms))])
+}
+
 export interface Captions {
   /** Ends it. `forever`: never start one on this device again. */
   stop(forever?: boolean): void
@@ -44,11 +52,23 @@ export function startCaptions(onText: (text: string) => void, onEnd: () => void)
     if (!over) onText(text.trim())
   }
   // Refused (no permission, the iPhone app without the usage string), or iOS ending it after a pause.
+  let ended = () => {}
+  const mine: Promise<void> = new Promise((resolve) => {
+    ended = () => {
+      if (gone === mine) gone = null
+      resolve()
+    }
+  })
+  gone = mine
   rec.onerror = end
-  rec.onend = end
+  rec.onend = () => {
+    ended()
+    end()
+  }
   try {
     rec.start()
   } catch {
+    ended()
     return null
   }
   return {
