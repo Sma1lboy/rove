@@ -2,33 +2,34 @@
 
 The web client at 390 wide (`packages/rove-web`, narrow layout below 560 px) is the reference for what `packages/rove-android` should offer. A routine updates this page each run; open `[routine] parity-android:` PRs carry the work in progress.
 
-Last run: run 8, 2026-11-26, `main` at `717e6b7b5`, web 0.9.305. Run 5 was 2026-11-16 at `a29383a48`; runs 6 and 7 left no PR. Since run 5 a project has no main session: opening a project starts a new session in its checkout (#2100). The web also gained a Shell row in New session's engine menu (#2111), a question about children when archiving a session that has them (#2166), Compare attempts that reads each attempt's diff side by side (#2199), usage shown as what is left (#2104), Update as its own sidebar page (#2119, #2121), Connectors as a card grid, a file from Files opening as a Browser tab, and a new session on another machine that skips the worktree.
+Last run: run 9, 2026-11-30, `main` at `2f7288a04`, rove 0.9.309. Run 8 was 2026-11-26 at `717e6b7b5`. Since run 8 the web phone layout gained one Ungrouped group for No folder sessions with Move to project back to it (#2386, #2414), a `+` on each project header in place of `⋯` (#2459), firmer row swipes, an archived session that opens read only (#2394), a composer that sends on return with no Send button (#2415), hold to talk transcribed by the computer (#2462), paired phones with Forget and an Encrypted inbox under Connectors (#2419, #2424), a reconnect screen that offers another computer (#2410), Settings search (#2440), and theme packages that can redraw the phone layout (#2428, #2451).
 
 ## How the pages were listed
 
-The web has no page-listing tool. The list comes from `PageId` in `packages/rove-web/src/ui.ts`, the rail, `SECTION_GROUPS` in `settings-sections.ts` and the panel switch on the task page. Pages marked **opened** were opened at 390x844 with Playwright touch emulation against `rove --web` in a throwaway `HOME`. **Read only** means the row comes from source because the fixture could not reach the page. The column keeps the last run that opened a page; run 8 opened the task list, a project header's menu, Archive on a task with children and New session with the Shell row.
+Since #2345 the web has a page-listing tool: `bun run tour --viewports phone` shoots every phone entry of `MANIFEST` in `packages/rove-harness/e2e/tour/manifest.ts` against seeded throwaway homes, and prints `manifest misses` for any `PageId` or Settings section no entry reaches. Run 9 used it: 41 phone shots, none failed, no misses. Pages marked **opened** were opened at 390x844 with touch emulation; **read only** means the row comes from source. The column keeps the last run that opened a page. Run 9 also opened the task list, Move to project and a project header's `+` against the Android fixture's bridge.
 
 Android frames come from the allen emulator `rove_test` sized with `wm size 1024x2216` (390x844 dp), paired through `10.0.2.2` to a `rove --web` bound to allen's loopback in a throwaway `HOME`. The web frames in this run's PRs load that same bridge through an SSH tunnel, so both clients show the same data. Fake `claude` and `codex` scripts stand in for the engines.
 
-States seeded in run 3: a failing `--script` routine run twice under one name for the Inbox, `engine-report --kind awaiting-input` for a tab at a menu, a second repo for move to project, and a commit on a task branch for land. Run 4 added a live claude task with one finished turn (`engine-report --kind turn-complete`) and a codex task, and rebuilt `rove-web/dist` in the fixture checkout: a stale build had hidden the engine marks. Run 5 set `ROVE_FAKE_UPDATE=99.0.0` and put a fake `sh` first on the fixture's PATH that answers the `curl … | sh` installer, so Update now and Restart Rove ran end to end without installing anything. Run 8 reused that home: #2100 turned its old main row into a dir session, and a task with three children covered archive.
+States seeded in run 3: a failing `--script` routine run twice under one name for the Inbox, `engine-report --kind awaiting-input` for a tab at a menu, a second repo for move to project, and a commit on a task branch for land. Run 4 added a live claude task with one finished turn (`engine-report --kind turn-complete`) and a codex task, and rebuilt `rove-web/dist` in the fixture checkout: a stale build had hidden the engine marks. Run 5 set `ROVE_FAKE_UPDATE=99.0.0` and put a fake `sh` first on the fixture's PATH that answers the `curl … | sh` installer, so Update now and Restart Rove ran end to end without installing anything. Run 8 reused that home: #2100 turned its old main row into a dir session, and a task with three children covered archive. Run 9 added two No folder sessions with `task.openScratch` and archived `Audit login flow`.
 
 ## Pages and states
 
 | Web phone page or state | How it opens | Checked | Android | Status |
 | --- | --- | --- | --- | --- |
 | Pair / log in | first load | read only | Pairing screen | has |
-| Welcome (first run) | first load, no projects | read only | none | missing |
-| Task list: projects, tasks, marks, `↩ Recent` | home | opened | Task list | has, no Recent row |
+| Welcome (first run) | first load, no projects | opened (tour) | none | missing |
+| Task list: projects, tasks, marks, `↩ Recent` | home | opened | Task list | has, no Recent row. #2471 groups No folder sessions under Ungrouped above every project. Swipe actions on a row are missing |
 | Row labels | task list, `rove api row-token` | read only | Task row | missing: the row field `rowTokens`; it lands in `TaskRowView.kt`, which #1998 changes, so it waits for #1998 |
 | Engine mark before a task title | task list | opened | Task row | #1998 adds the static brand mark; the status-coloured mark, its Appearance setting and the returning-user notice are missing |
-| Row menu, `More` fold | long-press a row | opened | Row menu | has land, copy, move, change engine, remove, archive and the fold; #2213 asks about children on archive and lists Move to project targets from `repos.list` (empty since #2100); retry, compare, continue in another engine, scheduled start still missing |
-| Project menu | `···` on a project header | opened | Project menu | field notes and remove; the order items vanished with main rows (#2100) and come back through `project.move` in #2213; New task in this project and View all sessions missing |
+| Row menu, `More` fold | long-press a row | opened | Row menu | has land, copy, move, change engine, remove, archive and the fold; #2213 asks about children on archive and lists Move to project targets from `repos.list` (empty since #2100); #2471 puts Ungrouped first for a directory session; retry, compare, continue in another engine, scheduled start still missing |
+| Project header | `+` on a project header (`⋯` until #2459) | opened | Project menu | Android keeps `···` with order, field notes and remove; #2471 adds the `+` that starts New task in that project. View all sessions missing |
 | Archived fold | end of the list on Android | read only | Archived fold | Android keeps its fold |
-| Sessions page | rail, project header menu | read only | Archived fold | not planned: the web added it because its rail lists no archived sessions; Android's fold already lists them with Unarchive and Remove |
+| Sessions page | desktop rail; no phone entry since #2459 | read only | Archived fold | not planned: Android's fold already lists archived sessions with Unarchive and Remove |
 | New session | `New task` | opened | Create sheet | partial: no branch, folder, machine chip or automatic placement, `Later`, start from a task's branch, GitHub project picker and clone; an engine task needs its first prompt. #2214 adds the Shell row, worktree only |
 | Compare attempts | row menu `Compare` on a round | read only | none | missing; since #2199 it shows the prompt and each attempt's diff |
-| Terminal, key row | tap a task | opened | Task detail | has |
-| Message bar: hold to talk, type instead | engine tab | opened | Composer | typing has; voice missing |
+| Terminal, key row | tap a task | opened (tour) | Task detail | has |
+| Archived session, read only | open an archived session | not reachable on the phone | Task detail | #2470 shows the history and Unarchive instead of tabs and a terminal |
+| Message bar: hold to talk, type instead | engine tab | opened (tour) | Composer | typing has, with a Send button the web dropped in #2415; voice missing |
 | Attachments | message bar | read only | Composer | images and PDFs up to 5 MB; the web sends any file up to 500 MB in parts (`attachment.part`) |
 | Swipe back to the task list | swipe right on a task | read only | system back gesture | has, Android's own |
 | Queued messages | | gone from the web (#1781) | none | gone since #1817; the engine queues input itself |
@@ -47,13 +48,15 @@ States seeded in run 3: a failing `--script` routine run twice under one name fo
 | Worktrees | no phone rail entry | read only | Worktrees | Android has more than the phone rail |
 | Search | none since #1673 (command palette) | not on a phone | Search | Android keeps its page |
 | Dispatch | removed from the web (#1673) | gone | none | no longer a gap |
-| Settings › General, Appearance | Settings | opened | none | missing |
+| Settings › General, Appearance | Settings | opened (tour) | none | missing; Appearance now holds theme packages |
+| Settings search | Settings | read only | none | missing |
+| Bridge lost | the bridge goes away | opened (tour) | Loading with `pair again` | partial: no switch computer or copyable details (#2410) |
 | Settings › Notifications | Settings | opened | Notifications | has, Android's own permission flow |
 | Settings › Snippets | Settings | opened | none | missing |
 | Settings › Engines | Settings | opened | Engines | #1996 adds engine integrations (install missing, remove all) and the Rove agent skill install |
 | Settings › Auto routing | Settings | opened | none | missing |
 | Settings › Voice | Settings | opened | none | missing |
-| Settings › Connectors | Settings | opened | none | missing |
+| Settings › Connectors | Settings | opened (tour) | none | missing; now also paired phones, Lark and the Encrypted inbox |
 | Settings › Plugins | Settings | opened | Plugins | has |
 | Settings › Keybindings, Dev | Settings | opened | none | not applicable: chords and desktop reset |
 | Settings › About | Settings | opened | About | has |
@@ -68,7 +71,6 @@ An op exists in `packages/rove-bridge/src/ops` for each unless the row says othe
 | A task's other PRs on its row | row field `sessionPrs` | S |
 | Files browser, file preview, create PR | `files.list`, `file.read`, `tab.requestPR` | M |
 | Row labels on task rows, after #1998 | row field `rowTokens` | S |
-| New task in this project, from the project menu | `task.spawn` with `repo` | S |
 | Usage as what is left | `prefs.get`, `prefs.set` (`usage.show`) | S |
 | Compare attempts with their diffs | `diff.files`, `diff.file`, `output.read` | M |
 | New task: shell in the project checkout or no folder | `task.openCheckout`, `task.openScratch`, `tab.new` with `own` | S |
@@ -77,6 +79,8 @@ An op exists in `packages/rove-bridge/src/ops` for each unless the row says othe
 | Attach any file up to 500 MB | `attachment.part` | M |
 | Machines page | `machines.list`, `machines.repos` | M |
 | Context panel | `context.usage` | S |
+| Swipe actions on a task row | as the row menu | S |
+| Settings search | none, client-side | S |
 | Snippets, `@name` in the composer | `snippets.get`, `snippets.save`, `snippets.remove` | S |
 | Change engine: model, effort, hide engines the Mac cannot start | `task.setEngine`, `engines.list` | S |
 | Retry an engine that died inside a live shell | `term.revive` with `restartExited` | S |
@@ -97,5 +101,7 @@ Found in run 4: Android read the `output.read` terminal tail as one string, but 
 Found in run 5, web: at 390 wide, Settings › About › Open Update page rendered the Update page under Settings. #2119 and #2121 made Update its own page; run 8 did not reopen it.
 
 Found in run 8: #2100 removed main rows, and Android had read a project's order and its Move to project targets from them, so both went empty; #2213 fixes both. On the web phone, after the project order changed, the rail still drew `repo` above `repo2` while `repo2`'s menu offered only Move down, as if it were first.
+
+Found in run 9: the daemon now refuses to revive an archived task's tabs, and Android still loaded and attached them; #2470 fixes it. On the web phone, an archived session cannot be opened at all: the Sessions page was reached from the header's `⋯`, which #2459 replaced, and archiving the open session drops to New session.
 
 Backend gaps found: none. Every missing feature above has an op.
