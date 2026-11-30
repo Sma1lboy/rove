@@ -606,7 +606,7 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 
 **Next on this path:** bodyEl → geometry are still two commits (ref callback, then onSizeChange measurement); the two sidebar commits per switch (click selection + Enter) look like the same state set twice.
 
-## 2026-11-30 — switch.perOp.commit.sidebar, active-task echo no longer re-renders the host (main 6a49ac8), PR #2468
+## 2026-11-30 — switch.perOp.commit.sidebar, active-task echo no longer re-renders the host (main 6a49ac8), landed as PR #2468
 
 **No regression.** Both runs exited 1 only on the idle boot burst (commit.root/workspace 5, sidebar 3, frame 3, stateNotify 4, stateListener 15; see 11-28/11-29), run 1 also on switch paintRow/styled 2.7 (feed 0.7, the live-bash swing). #2454 (11-29's PR) landed: switch commit.workspace 6 → 5. typing.echo 130 → 45 ✓ is the fast sandbox; baseline not moved. 13 commits since 4897fd0. No open `perf:` issues. Tonight's history line is run 2.
 
