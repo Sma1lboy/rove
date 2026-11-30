@@ -13,6 +13,9 @@ export const en = {
   actions: {
     /** Chip on the Changes tab — the whole worktree's diff in one tab. */
     diffAll: "[D] diff everything",
+    /** Changes-tab chip naming the view `t` switches to. */
+    treeView: "[t] tree view",
+    listView: "[t] list view",
   },
   legend: {
     changes: "M modified · A added · D deleted · ? untracked",
@@ -72,6 +75,8 @@ export const zh: typeof en = {
   },
   actions: {
     diffAll: "[D] 查看全部改动",
+    treeView: "[t] 树状视图",
+    listView: "[t] 列表视图",
   },
   legend: {
     changes: "M 已修改 · A 已添加 · D 已删除 · ? 未跟踪",

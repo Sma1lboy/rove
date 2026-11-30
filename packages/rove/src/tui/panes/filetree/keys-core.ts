@@ -50,6 +50,8 @@ export type FileTreeController = {
   openSearch?: () => void
   /** PROPOSED `.` — show / hide dot entries on the All tab. */
   toggleHidden?: () => void
+  /** PROPOSED `t` — Changes tab as a flat list ⇄ a folder tree. */
+  toggleChangesView?: () => void
 }
 
 /**
@@ -87,6 +89,7 @@ export function fileTreeBindings(opts: FileTreeController): Binding[] {
     "files.diffAll": () => opts.openDiffAll?.(),
     "files.search.enter": () => opts.openSearch?.(),
     "files.hidden": () => opts.toggleHidden?.(),
+    "files.changesView": () => opts.toggleChangesView?.(),
   })
 }
 

@@ -125,6 +125,16 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "." },
   },
   {
+    // PROPOSED, awaiting owner sign-off (docs/design/keybinding-decisions.md).
+    // Changes tab only: flat list ⇄ folder tree; the header chip does the same chord-free.
+    id: "files.changesView",
+    scope: "files",
+    keys: ["t"],
+    category: "Files",
+    description: "Show Changes as a folder tree or a flat list",
+    hint: { keys: "t" },
+  },
+  {
     // Only while searching; j/k reach the query. POSITIONAL: [down, up] pairs.
     id: "files.search.nav",
     scope: "files",

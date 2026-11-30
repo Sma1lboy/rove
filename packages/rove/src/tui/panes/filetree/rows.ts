@@ -15,7 +15,7 @@ import { truncateStartCells } from "@sma1lboy/rove-core/lib/truncate.ts"
 import type { FileStatus, StatusEntry } from "@sma1lboy/rove-core/worktree/git-status.ts"
 import type { TreeNode } from "./tree"
 
-/** All tab: file/dir tree rows with `depth`. Changes tab: flat status rows with +/- stats. */
+/** All tab: file/dir tree rows with `depth`. Changes tab: status rows with +/- stats, flat or under `dir` rows. */
 export type Row =
   | {
       kind: "file"
@@ -37,6 +37,9 @@ export type Row =
       expanded?: boolean
       /** True for a file row emitted under an expanded untracked dir. */
       child?: boolean
+      /** Tree view only: nesting level and the label shown in place of `path`. */
+      depth?: number
+      name?: string
     }
 
 /** Flatten the visible portion of a built tree into render rows. */
@@ -127,7 +130,9 @@ function rowEquals(a: Row, b: Row): boolean {
         a.deleted === o.deleted &&
         a.fileCount === o.fileCount &&
         a.expanded === o.expanded &&
-        a.child === o.child
+        a.child === o.child &&
+        a.depth === o.depth &&
+        a.name === o.name
       )
     }
   }

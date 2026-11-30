@@ -93,7 +93,9 @@ export const FileTreeRowView = memo(function FileTreeRowView(props: FileTreeRowP
   const isUntrackedDir = row.fileCount !== undefined
   const marker = isUntrackedDir ? (row.expanded ? "▾ " : "▸ ") : ""
   const countSuffix = isUntrackedDir ? ` (${row.fileCount})` : ""
-  const indent = row.child ? "  " : ""
+  // Tree view rows carry their own depth and short name; flat rows show the path.
+  const indent = row.depth != null ? "  ".repeat(row.depth) : row.child ? "  " : ""
+  const label = row.name ?? row.path
   // Everything on the line spends the path's CELL budget: `.length` would
   // under-charge a wide glyph and reopen the overflow `truncatePathTail` closes.
   const pathBudget = props.pathBudget - displayWidth(marker) - displayWidth(countSuffix) - displayWidth(indent)
@@ -122,7 +124,7 @@ export const FileTreeRowView = memo(function FileTreeRowView(props: FileTreeRowP
           {row.status}
         </text>
         <text fg={isUntrackedDir ? theme.textMuted : theme.text} wrapMode="none" flexGrow={1}>
-          {`${indent}${marker}${truncatePathTail(row.path, pathBudget)}${countSuffix}`}
+          {`${indent}${marker}${truncatePathTail(label, pathBudget)}${countSuffix}`}
         </text>
         {props.statWidths.added > 0 ? (
           <text fg={inks.added} wrapMode="none">
