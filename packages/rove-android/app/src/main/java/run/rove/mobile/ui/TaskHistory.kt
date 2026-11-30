@@ -1,6 +1,8 @@
 package run.rove.mobile.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -23,6 +25,33 @@ private const val PAGE_SIZE = 30
  * otherwise a labeled terminal tail.
  */
 @Composable fun TaskHistorySheet(model: AppModel, taskId: String, dismiss: () -> Unit) {
+    SheetScaffold(title = stringResource(R.string.history_title), onDismiss = dismiss, kicker = stringResource(R.string.history_kicker)) {
+        TaskHistoryContent(model, taskId)
+    }
+}
+
+/**
+ * The web's archived view: archiving stopped the task's sessions, so it shows the engine history and Unarchive in place
+ * of tabs and a terminal, which would attach and start one.
+ */
+@Composable fun ArchivedPane(model: AppModel, taskId: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Kicker(stringResource(R.string.detail_archived), color = Rove.c.warning)
+                Text(stringResource(R.string.detail_archived_note), color = Rove.c.muted, style = Rove.mono(12))
+            }
+            TileLabel(stringResource(R.string.rowmenu_unarchive), Modifier.padding(start = 4.dp), tint = Rove.c.accent) {
+                model.action { model.repository.archiveTask(taskId, archived = false); model.refresh() }
+            }
+        }
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp)) { TaskHistoryContent(model, taskId) }
+    }
+}
+
+@Composable private fun TaskHistoryContent(model: AppModel, taskId: String) {
     val fallback = stringResource(R.string.history_failed)
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<SettingsLoad<OutputEnvelope>>(SettingsLoad.Loading) }
@@ -62,22 +91,20 @@ private const val PAGE_SIZE = 30
     }
     LaunchedEffect(taskId) { load() }
 
-    SheetScaffold(title = stringResource(R.string.history_title), onDismiss = dismiss, kicker = stringResource(R.string.history_kicker)) {
-        when (val s = state) {
-            SettingsLoad.Loading -> BrailleSpinner(14)
-            is SettingsLoad.Failed -> {
-                ErrorLine(s.message)
-                RefreshButton { scope.launch { load() } }
-            }
-            is SettingsLoad.Loaded -> {
-                val envelope = s.value
-                HistoryHeader(envelope)
-                if (envelope.source == "history" && envelope.history != null) {
-                    Transcript(messages, total, limited, moreError, hasMore = cursor != null, loadingMore, nothingNewer, ::loadNewer)
-                } else TerminalTail(envelope)
-                envelope.warnings.forEach { Text(it, color = Rove.c.muted, style = Rove.mono(12)) }
-                RefreshButton { scope.launch { load() } }
-            }
+    when (val s = state) {
+        SettingsLoad.Loading -> BrailleSpinner(14)
+        is SettingsLoad.Failed -> {
+            ErrorLine(s.message)
+            RefreshButton { scope.launch { load() } }
+        }
+        is SettingsLoad.Loaded -> {
+            val envelope = s.value
+            HistoryHeader(envelope)
+            if (envelope.source == "history" && envelope.history != null) {
+                Transcript(messages, total, limited, moreError, hasMore = cursor != null, loadingMore, nothingNewer, ::loadNewer)
+            } else TerminalTail(envelope)
+            envelope.warnings.forEach { Text(it, color = Rove.c.muted, style = Rove.mono(12)) }
+            RefreshButton { scope.launch { load() } }
         }
     }
 }

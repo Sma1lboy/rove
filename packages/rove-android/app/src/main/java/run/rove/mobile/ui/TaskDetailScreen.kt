@@ -50,6 +50,8 @@ import java.util.Locale
     val connected = connection is Connection.Connected
     val taskSnapshot by model.tasks.collectAsStateWithLifecycle()
     val task = taskSnapshot.tasks.firstOrNull { it.id == taskId } ?: taskSnapshot.archived.firstOrNull { it.id == taskId }
+    // The daemon refuses to revive an archived task's tabs (TASK_ARCHIVED): read only until Unarchive.
+    val archived = task?.archived == true
     var tabs by remember(taskId) { mutableStateOf<List<TabRow>?>(null) }
     var tabStates by remember(taskId) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var diffStat by remember(taskId) { mutableStateOf<DiffStat?>(null) }
@@ -78,8 +80,8 @@ import java.util.Locale
             checkLand(model, taskId, task?.machine != null)?.let { preflight = it.preflight; action = "land"; confirmation = 1 }
         }
     }
-    LaunchedEffect(taskId, connection, revision) {
-        if (!connected) return@LaunchedEffect
+    LaunchedEffect(taskId, connection, revision, archived) {
+        if (!connected || archived) return@LaunchedEffect
         try {
             val loaded = model.repository.tabs(taskId)
             tabs = loaded
@@ -94,8 +96,8 @@ import java.util.Locale
         catch (_: Exception) {}
     }
     // Per-tab activity does not always move the task's rolled-up row, so poll while visible.
-    LaunchedEffect(taskId, connected) {
-        while (connected) { tabStates = model.repository.tabStates(taskId); delay(4000) }
+    LaunchedEffect(taskId, connected, archived) {
+        while (connected && !archived) { tabStates = model.repository.tabStates(taskId); delay(4000) }
     }
     if (diff) DiffScreen(model, taskId, back = { diff = false })
     else Column(Modifier.fillMaxSize().background(Rove.c.paper)) {
@@ -118,12 +120,13 @@ import java.util.Locale
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            MetaStrip(task, showMode = selected != null, fit = fit, onFit = { fit = it })
-            TabStrip(tabs.orEmpty(), selected, tabStates, diffStat, connected, onSelect = { selected = it }, onTabMenu = { tab, a -> tabAction = tab to a },
+            if (!archived) MetaStrip(task, showMode = selected != null, fit = fit, onFit = { fit = it })
+            if (!archived) TabStrip(tabs.orEmpty(), selected, tabStates, diffStat, connected, onSelect = { selected = it }, onTabMenu = { tab, a -> tabAction = tab to a },
                 onNewTab = { newTab = true }, onDiff = { diff = true }, onLand = startLand)
         }
         val current = tabs?.firstOrNull { it.id == selected }
-        if (current != null) key(taskId, current.id) { TerminalView(model, taskId, current.id, current.engineName, fit, task?.atMenu(current.id) == true) }
+        if (archived) ArchivedPane(model, taskId, Modifier.weight(1f))
+        else if (current != null) key(taskId, current.id) { TerminalView(model, taskId, current.id, current.engineName, fit, task?.atMenu(current.id) == true) }
         else if (tabs != null) NoTabState(tabs.orEmpty().isEmpty()) { newTab = true }
     }
     if (newTab) CreateSheet(model, taskId, { newTab = false }) { opened, tab ->
