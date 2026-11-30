@@ -10,6 +10,7 @@
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { bridgeScriptUrl, relayed } from "../relay-transport.ts"
 import { type Store, createStore } from "../store.ts"
+import { type Captions, startCaptions } from "./captions.ts"
 
 // Served from `public/` as a plain file: the bridge's CSP is `script-src 'self'`, so a blob:/data: worklet
 // is refused there, and a bundler-emitted asset breaks the bun test runner that imports this module.
@@ -30,7 +31,7 @@ export interface DictationView {
   /** Loudest block of the last tick, 0–1: what a level meter or waveform draws. */
   readonly level: number
   readonly error: string | null
-  /** A live take's text so far (a local recognizer only); empty until the first partial. */
+  /** A live take's text so far (the phone's recognizer, else the computer's); empty until the first partial. */
   readonly partial: string
 }
 
@@ -61,6 +62,8 @@ export interface DictationScope {
 
 /** How often a held take sends what it recorded since the last chunk. */
 const LIVE_MS = 1000
+/** How long the phone's recognizer may hear words the recording does not before it is judged to hold the microphone. */
+const CAPTION_GRACE_MS = 1500
 
 /**
  * Down to 16 kHz, the model's rate and a third of the bytes on the wire, one batch of blocks at a time:
@@ -170,6 +173,11 @@ export class Dictation {
   private session = 0
   private live: LiveTake | null = null
   private liveTimer: number | null = null
+  /** The phone's recognizer drawing a held take's words; `captioned` once it has drawn any. */
+  private captions: Captions | null = null
+  private captioned = false
+  /** The recognizer's last words, kept after it stops: the fallback for a recording that came out silent. */
+  private nativeText = ""
 
   constructor(
     private readonly client: BridgeClient,
@@ -227,6 +235,11 @@ export class Dictation {
       this.timer = window.setInterval(() => {
         this.view.set({ ...this.view.get(), seconds: (Date.now() - started) / 1000, level: this.recent })
         this.recent = 0
+        // It hears words while the recording stays silent: it took the microphone, so it goes, here for good.
+        if (this.captions && this.captioned && Date.now() - started > CAPTION_GRACE_MS && this.peak < SILENCE_LEVEL) {
+          this.captions.stop(true)
+          this.captions = null
+        }
       }, 100)
       this.capTimer = window.setTimeout(() => void this.stop(), MAX_SECONDS * 1000)
       if (live) {
@@ -239,6 +252,19 @@ export class Dictation {
           dead: false,
         }
         this.liveTimer = window.setInterval(() => void this.pump(false), LIVE_MS)
+        this.captioned = false
+        this.nativeText = ""
+        this.captions = startCaptions(
+          (text) => {
+            this.captioned = true
+            this.nativeText = text
+            const view = this.view.get()
+            if (view.phase === "recording") this.view.set({ ...view, partial: text })
+          },
+          () => {
+            this.captions = null
+          },
+        )
       }
       return null
     } catch (err) {
@@ -271,7 +297,8 @@ export class Dictation {
       const reply = await request
       if (final) return reply
       const view = this.view.get()
-      if (this.live === live && view.phase === "recording" && typeof reply.partial === "string") {
+      const native = this.captions !== null && this.captioned
+      if (this.live === live && !native && view.phase === "recording" && typeof reply.partial === "string") {
         this.view.set({ ...view, partial: reply.partial })
       }
     } catch {
@@ -287,6 +314,8 @@ export class Dictation {
     if (this.view.get().phase !== "recording") return null
     const rate = this.context?.sampleRate ?? TARGET_RATE
     const chunks = this.chunks
+    // What the phone's recognizer heard: the words to send if the recording itself came out silent.
+    const heard = this.nativeText.trim()
     // Stop the clock before the await: the UI must not keep counting while we wait on the model.
     this.view.set({ ...this.view.get(), phase: "transcribing", level: 0 })
     this.release()
@@ -295,6 +324,7 @@ export class Dictation {
     if (seconds < 0.3 || this.peak < SILENCE_LEVEL) {
       this.live = null
       this.view.set(IDLE)
+      if (heard) return { text: heard, seconds, ms: 0 }
       return { text: "", seconds, ms: 0, reason: "silent" }
     }
     try {
@@ -391,6 +421,8 @@ export class Dictation {
     this.timer = null
     this.capTimer = null
     this.liveTimer = null
+    this.captions?.stop()
+    this.captions = null
     this.node?.port.close()
     this.node = null
     for (const track of this.stream?.getTracks() ?? []) track.stop()
