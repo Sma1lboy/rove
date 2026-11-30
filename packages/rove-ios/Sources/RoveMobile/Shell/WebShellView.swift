@@ -166,7 +166,10 @@ struct WebShellView: UIViewRepresentable {
         func webView(_ web: WKWebView, createWebViewWith config: WKWebViewConfiguration,
                      for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
             if let url = action.request.url {
-                if sameOrigin(url) { web.load(action.request) } else { UIApplication.shared.open(url) }
+                // A blob the page made (Files' PDF "open") has nowhere to open outside the page: offer it as a file.
+                if url.scheme == "blob" {
+                    web.startDownload(using: action.request) { $0.delegate = self }
+                } else if sameOrigin(url) { web.load(action.request) } else { UIApplication.shared.open(url) }
             }
             return nil
         }
