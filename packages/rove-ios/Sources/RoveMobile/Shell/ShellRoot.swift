@@ -31,6 +31,14 @@ final class ShellModel {
         save()
     }
 
+    /// The page on screen named its computer: kept for the list, without reloading it.
+    func name(_ name: String) {
+        guard !name.isEmpty, var c = computers.first, c.name != name else { return }
+        c.name = name
+        computers[0] = c
+        save()
+    }
+
     func forget(_ computer: ShellComputer) {
         computers.removeAll { $0.id == computer.id }
         save()
@@ -63,7 +71,7 @@ struct ShellRoot: View {
                                  failure = msg
                              } },
                              onSwitch: { switching = true }, onPage: { page = $0 },
-                             onLoaded: { lastLoaded = Date() })
+                             onLoaded: { lastLoaded = Date() }, onHost: { model.name($0) })
                     .ignoresSafeArea()
                     .overlay { if let failure { failed(computer, failure) } }
                     .sheet(isPresented: $switching) {
