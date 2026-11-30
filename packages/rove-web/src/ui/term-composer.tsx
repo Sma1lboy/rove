@@ -355,7 +355,10 @@ export function TermComposerBar(props: {
         {props.suggest && <div className={SUGGEST}>{props.suggest}</div>}
         {props.dropHint && <DropHint label={props.dropHint} />}
         {props.attach}
-        {props.voice ?? (
+        {props.voice}
+        {/* Balances attach so the hold label centers on the bar, not on what is right of the paperclip. */}
+        {props.voice && <span className="size-11 shrink-0" aria-hidden="true" />}
+        {!props.voice && (
           <div className={FIELD_BOX} data-tp-part="composer-field">
             <textarea
               ref={grow}

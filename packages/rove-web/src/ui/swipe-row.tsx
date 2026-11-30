@@ -3,9 +3,10 @@ import { haptic } from "./haptic.ts"
 
 /** The screen's left edge belongs to the system's back swipe: a touch starting this close to it never moves a row. */
 const EDGE_PX = 24
-const SLOP_PX = 10
-/** Let go this far out and the action runs. */
-const COMMIT_PX = 72
+/** A swipe starts only past this, and only when the finger moved twice as far across as down. */
+const SLOP_PX = 16
+/** Let go this far out (counted from where the swipe started) and the action runs. */
+const COMMIT_PX = 120
 
 const TONE = {
   accent: "bg-accent text-paper",
@@ -57,13 +58,15 @@ export function SwipeRow(props: {
         if (!start.on) {
           const y = touch.clientY - start.y
           if (Math.hypot(x, y) < SLOP_PX) return
-          if (Math.abs(x) <= Math.abs(y)) {
+          if (Math.abs(x) <= 2 * Math.abs(y)) {
             drag.current = null
             return
           }
           start.on = true
+          // The row follows from here, so it does not jump by the slop.
+          start.x = touch.clientX
         }
-        setDx(clamp(x))
+        setDx(clamp(Math.round(touch.clientX - start.x)))
       }}
       onTouchEnd={() => {
         const was = drag.current
@@ -96,7 +99,8 @@ export function SwipeRow(props: {
         </div>
       )}
       <div
-        className={`relative ${dx === 0 ? "" : GROUND[props.ground ?? "surface"]} ${dx === 0 ? "transition-transform duration-200 ease-snap motion-reduce:transition-none" : ""}`}
+        // Its own layer while it moves: repainted in place, WebKit leaves slivers of the row's ground over the action.
+        className={`relative ${dx === 0 ? "transition-transform duration-200 ease-snap motion-reduce:transition-none" : `${GROUND[props.ground ?? "surface"]} will-change-transform`}`}
         style={dx ? { transform: `translateX(${dx}px)` } : undefined}
       >
         {props.children}

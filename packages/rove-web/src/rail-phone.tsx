@@ -1,4 +1,4 @@
-/** The session list as a phone draws it: two-line rows with a status mark, group headers with a ⋯, and the line under the wordmark. */
+/** The session list as a phone draws it: two-line rows with a status mark, group headers with a + (a long press opens their actions), and the line under the wordmark. */
 
 import { useEffect, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
@@ -33,8 +33,6 @@ export function PhoneRailRow(props: RailRowProps) {
   const pack = useActiveThemePackage()
   const mode = useMode()
   if (row.kind === "project" || row.kind === "state") {
-    // Another machine's project has no checkout here, so no actions of its own.
-    const hasMenu = row.kind === "project" && row.machine === undefined
     const head = (
       <h2
         className={`${projectHead({ moving: props.moving, dragging: false, grab: false })} narrow:mb-0`}
@@ -46,7 +44,7 @@ export function PhoneRailRow(props: RailRowProps) {
           collapsed={!!props.collapsed}
           foldLabel={t(props.collapsed ? "rail.expandGroup" : "rail.collapseGroup", { name: row.label })}
           onToggle={props.onClick}
-          more={hasMenu ? { label: t("rail.groupActions", { name: row.label }), onClick: props.onMenu } : undefined}
+          add={props.onNewTask ? { label: t("rail.newTask"), onClick: props.onNewTask } : undefined}
         />
       </h2>
     )
