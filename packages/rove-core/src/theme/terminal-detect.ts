@@ -361,7 +361,10 @@ function detectWezterm(env: ResolvedEnv): DetectedTerminalTheme | null {
 // ── Public API ───────────────────────────────────────────────────────────────
 
 export function detectTerminalTheme(id: TerminalId, opts?: DetectTerminalEnv): DetectedTerminalTheme | null {
-  const env = resolveEnv(opts)
+  return detectResolved(id, resolveEnv(opts))
+}
+
+function detectResolved(id: TerminalId, env: ResolvedEnv): DetectedTerminalTheme | null {
   switch (id) {
     case "ghostty":
       return detectGhostty(env)
@@ -379,7 +382,7 @@ export function detectLocalTerminalThemes(opts?: DetectTerminalEnv): DetectedTer
   const env = resolveEnv(opts)
   const out: DetectedTerminalTheme[] = []
   for (const id of TERMINAL_IDS) {
-    const found = detectTerminalTheme(id, env)
+    const found = detectResolved(id, env)
     if (found) out.push(found)
   }
   return out
