@@ -12,7 +12,7 @@ Native in the app: the QR scanner, the list of paired computers (in the Keychain
    | Link | Opens |
    | --- | --- |
    | `http(s)://host[:port]/#token=…` (`open:`) | that page, as is; a bare address with no token signs in in the page (password, or `open` mode) |
-   | `https://<relay>/#code=…&token=…` (`--preset relay`) | that page, as is |
+   | `https://<relay>/#code=…&token=…` (`--preset relay`) | the relay's loader page built into the app (from build 2026112902), shown at that address, so the relay only carries the encrypted tunnel; a retry after a failed connect fetches the relay's own copy |
    | `ws(s)://host[:port]/?token=…[&preset=…]` (`pair:`) | `http(s)://host[:port]/#token=…` on the same host |
    | `rove://pair?url=<percent-encoded link>` | the wrapped link; opens the app from another app |
 
