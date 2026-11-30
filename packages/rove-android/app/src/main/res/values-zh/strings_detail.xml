@@ -50,4 +50,6 @@
     <string name="detail_land_dirty_base">基础检出有未提交改动。先在 Mac 上提交，再合入。</string>
     <string name="detail_composer_not_sent">没发出去：%1$s</string>
     <string name="detail_composer_at_menu">agent 正在等你选择。用按键行回答；你的消息已保留。</string>
+    <string name="detail_archived">已归档</string>
+    <string name="detail_archived_note">没有在运行的终端，取消归档后重新打开</string>
 </resources>
