@@ -222,7 +222,7 @@ const TAKEN_MAX = 500
 /** Same cap as `tab.send`'s prompt. */
 const PREFIX_MAX = 100_000
 
-/** The rest of `voice.send`, after its reply: transcribe, then queue the words into the tab. */
+/** The rest of `voice.send`, after its reply: transcribe, then send the words as Send would (`tab.send`). */
 async function sendTake(a: Args, { api, notify }: OpContext, prefix: string): Promise<void> {
   let said = ""
   try {
@@ -242,8 +242,8 @@ async function sendTake(a: Args, { api, notify }: OpContext, prefix: string): Pr
       return
     }
     const argv = [flag("task-id", taskId(a)), "--plain", flag("prompt", prefix ? `${prefix} ${said}` : said)]
+    // No `--queue`: a busy engine takes it into its own input queue, shown in its terminal, as typed text is.
     if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
-    argv.push("--queue")
     const res = await api.verb<{ delivered?: boolean; queued?: boolean; reason?: unknown; targetDetail?: unknown }>(
       "send",
       argv,
@@ -298,7 +298,7 @@ export const voiceOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "voice.transcribe (`wav`) or the last chunk of voice.stream (`seq` + `pcm`), then rove api send --plain --queue; answers before either, and a failure reaches the requester as the event `voice.sendFailed`",
+      "voice.transcribe (`wav`) or the last chunk of voice.stream (`seq` + `pcm`), then rove api send --plain, as tab.send; answers before either, and a failure reaches the requester as the event `voice.sendFailed`",
     async run(a: Args, ctx) {
       taskId(a)
       if (a.tabId !== undefined && a.tabId !== null) tabId(a)
