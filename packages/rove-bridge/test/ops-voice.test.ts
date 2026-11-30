@@ -67,3 +67,48 @@ test("a transcript read that fails or hangs never holds the dictation up", async
   expect(sent?.conversation).toBeUndefined()
   expect(Date.now() - started).toBeLessThan(3000)
 })
+
+test("voice.send answers before the sidecar does, then queues the transcript into the tab", async () => {
+  const hold = Promise.withResolvers<void>()
+  const queued = Promise.withResolvers<readonly string[]>()
+  const slow = Bun.serve({
+    port: 0,
+    async fetch() {
+      await hold.promise
+      return Response.json({ text: "run the tests" })
+    },
+  })
+  process.env.ROVE_VOICE_PORT = String(slow.port)
+  try {
+    const verb = (async (name: string, argv: readonly string[]) => {
+      if (name !== "send") return {}
+      queued.resolve(argv)
+      return { queued: true }
+    }) as BridgeApi["verb"]
+    const args = { taskId: "t1", tabId: "tab-1", session: "take-1", wav: "00", prefix: "@a.png" }
+    expect(await voiceOps["voice.send"]?.run(args, { api: api(verb) })).toEqual({ accepted: true })
+    // A phone that lost that reply asks again: the take still goes out once.
+    expect(await voiceOps["voice.send"]?.run(args, { api: api(verb) })).toEqual({ accepted: true })
+    hold.resolve()
+    const argv = await queued.promise
+    expect(argv).toContain("--queue")
+    expect(argv.join(" ")).toContain("@a.png run the tests")
+  } finally {
+    slow.stop(true)
+    process.env.ROVE_VOICE_PORT = String(server.port)
+  }
+})
+
+test("a take voice.send could not deliver comes back to the phone with its words", async () => {
+  const failed = Promise.withResolvers<unknown>()
+  const verb = (async (name: string) =>
+    name === "send" ? { delivered: false, reason: "tab is gone" } : {}) as BridgeApi["verb"]
+  await voiceOps["voice.send"]?.run(
+    { taskId: "t1", session: "take-2", wav: "00" },
+    { api: api(verb), notify: (event, data) => failed.resolve({ event, data }) },
+  )
+  expect(await failed.promise).toEqual({
+    event: "voice.sendFailed",
+    data: { taskId: "t1", tabId: null, text: "heard", prefix: "", reason: "tab is gone" },
+  })
+})

@@ -13,7 +13,13 @@ import { type Store, createStore, useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import * as C from "../ui/composer.ts"
 import { type HapticKind, haptic } from "../ui/haptic.ts"
-import { Dictation, type DictationPhase, type DictationResult, type DictationScope } from "./dictation.ts"
+import {
+  Dictation,
+  type DictationPhase,
+  type DictationResult,
+  type DictationScope,
+  type Handoff,
+} from "./dictation.ts"
 
 const clock = (seconds: number) => `0:${String(Math.floor(seconds)).padStart(2, "0")}`
 /** A press held this long is a hold, not a tap. */
@@ -110,6 +116,9 @@ export function DictationButton(props: {
   readonly onText: (text: string) => void
   /** Where a hold let go in place sends the transcript (slid up, it goes to `onText`); without it the slide does nothing. */
   readonly onSend?: (text: string) => void
+  /** With `onSend`: the computer transcribes and sends a hold let go in place, and `onHandedOff` runs once it has the audio. */
+  readonly handoff?: () => Promise<Handoff>
+  readonly onHandedOff?: () => void
   /** A press too short to be a hold. Without it a tap starts a take and the next tap stops it. */
   readonly onTap?: () => void
   readonly disabled?: boolean
@@ -190,7 +199,9 @@ export function DictationButton(props: {
     tick()
     setHold(null)
     await p.started
-    deliver((await dictation.current?.stop()) ?? null, !p.armed)
+    const result = (await dictation.current?.stop(p.armed ? undefined : latest.current.handoff)) ?? null
+    if (result?.sent) latest.current.onHandedOff?.()
+    else deliver(result, !p.armed)
   }
   const cancel = async () => {
     const p = press.current

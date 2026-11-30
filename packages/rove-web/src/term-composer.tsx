@@ -5,10 +5,10 @@
  * own input queue; Rove holds nothing. A draft survives switching tabs; it is cleared once the engine took it.
  */
 
-import { useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "./attachments.tsx"
-import { BridgeRequestError } from "./bridge.ts"
+import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { useSnippetSuggest } from "./snippet-suggest.tsx"
@@ -32,6 +32,21 @@ import { type Heard, afterTake, learnFromSend } from "./voice/learn.ts"
 interface SendReply {
   readonly delivered: boolean
   readonly reason?: string
+}
+
+const restoring = new WeakSet<BridgeClient>()
+
+/** A held take the computer could not send goes back into its tab's draft, whichever tab is on screen. */
+function restoreUnsentTakes(client: BridgeClient): void {
+  if (restoring.has(client)) return
+  restoring.add(client)
+  client.on("voice.sendFailed", (data) => {
+    const take = data as { taskId?: string; tabId?: string | null; text?: string; prefix?: string; reason?: string }
+    const key = take.taskId && take.tabId ? draftKey(take.taskId, take.tabId) : null
+    const words = [key ? getDraft(key) : "", take.prefix, take.text].filter(Boolean).join(" ")
+    if (key && words) setDraft(key, words)
+    toast(t("layout.composerNotSent", { reason: take.reason ?? "" }), "error")
+  })
 }
 
 export function TermComposer({
@@ -91,6 +106,14 @@ export function TermComposer({
     if (!(await send(draft))) setDraft(key, draft)
   }
   const sendDictated = (spoken: string) => void sendSpoken(spoken)
+  useEffect(() => restoreUnsentTakes(model.client), [model.client])
+  // A hold let go in place is the computer's from there: it transcribes and sends, and the phone is free.
+  const handoff = async () => ({ taskId, tabId, prefix: withRefs(text.trim(), await ready()).trim() })
+  const handedOff = () => {
+    setDraft(key, "")
+    clear()
+    heard.current = null
+  }
   /** True once the engine has it. */
   const send = async (draft = text): Promise<boolean> => {
     setBusy(true)
@@ -176,6 +199,8 @@ export function TermComposer({
           <DictationButton
             {...talk}
             onSend={sendDictated}
+            handoff={handoff}
+            onHandedOff={handedOff}
             look={composerHoldInBar}
             onTap={toKeys}
             idle={t("voice.holdOrType")}

@@ -41,6 +41,15 @@ export interface DictationResult {
   readonly seconds: number
   readonly ms: number
   readonly reason?: string
+  /** The computer took the take and sends the words itself (`voice.send`); `text` is empty. */
+  readonly sent?: boolean
+}
+
+/** Where a take the computer sends by itself goes: the tab, and what the page wants before the words. */
+export interface Handoff {
+  readonly taskId: string
+  readonly tabId?: string
+  readonly prefix: string
 }
 
 /** What the take is dictated into: the draft so far, and the conversation the bridge reads for vocabulary. */
@@ -124,6 +133,8 @@ function toHex(bytes: Uint8Array): string {
   for (let i = 0; i < bytes.length; i++) parts[i] = bytes[i].toString(16).padStart(2, "0")
   return parts.join("")
 }
+
+const takeId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
 
 /**
  * A held take streamed as it is recorded (`voice.stream`): one chunk in flight at a time, each answered with
@@ -220,7 +231,7 @@ export class Dictation {
       this.capTimer = window.setTimeout(() => void this.stop(), MAX_SECONDS * 1000)
       if (live) {
         this.live = {
-          id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`,
+          id: takeId(),
           resample: new Downsampler(context.sampleRate / TARGET_RATE),
           sent: 0,
           seq: 0,
@@ -271,7 +282,8 @@ export class Dictation {
     return null
   }
 
-  async stop(): Promise<DictationResult | null> {
+  /** `handoff`: let the computer transcribe and send it, so the page is done once the audio is there. */
+  async stop(handoff?: () => Promise<Handoff>): Promise<DictationResult | null> {
     if (this.view.get().phase !== "recording") return null
     const rate = this.context?.sampleRate ?? TARGET_RATE
     const chunks = this.chunks
@@ -286,6 +298,10 @@ export class Dictation {
       return { text: "", seconds, ms: 0, reason: "silent" }
     }
     try {
+      if (handoff && (await this.sendOnHost(wav, await handoff()))) {
+        this.view.set(IDLE)
+        return { text: "", seconds, ms: 0, sent: true }
+      }
       // A live take ends with its last chunk; one whose stream failed is sent whole, as a tapped take is.
       const streamed = this.live ? await this.pump(true) : null
       this.live = null
@@ -296,6 +312,33 @@ export class Dictation {
       this.live = null
       this.fail(err)
       return null
+    }
+  }
+
+  /** False when the bridge has no `voice.send`: the take is then transcribed here, as before. */
+  private async sendOnHost(wav: Uint8Array, to: Handoff): Promise<boolean> {
+    const live = this.live
+    this.live = null
+    if (live?.inFlight) await live.inFlight.catch(() => {})
+    // One id per take: the bridge sends a take it is asked about twice only once.
+    const base = { ...to, context: this.scope().draft, session: live?.id ?? takeId() }
+    const whole = () => ({ ...base, wav: toHex(wav) })
+    let args: Record<string, unknown> =
+      live && !live.dead
+        ? { ...base, seq: live.seq, pcm: toHex(pcmBytes(live.resample.push(this.chunks.slice(live.sent)))) }
+        : whole()
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await this.client.request("voice.send", args)
+        return true
+      } catch (err) {
+        const code = err instanceof BridgeRequestError ? err.code : undefined
+        if (code === "UNKNOWN_OP") return false
+        if (code === "NOT_CONNECTED" && attempt < 2 && (await this.reconnected())) continue
+        // A last chunk the bridge refused: the whole take, once.
+        if ("wav" in args) throw err
+        args = whole()
+      }
     }
   }
 
