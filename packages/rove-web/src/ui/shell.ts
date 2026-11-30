@@ -114,7 +114,8 @@ export const TERM_QUOTE = "absolute top-2.5 right-2.5 z-4"
 
 /** What a soft keyboard lacks; touch screens only. A narrower column keeps each label whole, then scrolls the row. */
 /** One glass capsule holding the keys, each a thumb wide (44px) and 8px from the next; more than fit scroll sideways. A pixel of side padding: seven keys just fit a 375px screen. */
-export const TERM_KEY_ROW = `mx-0.5 mb-1.5 keyboard:mb-0 hidden gap-2 overflow-x-auto scrollbar-none rounded-[14px] px-px py-0.5 touch:flex ${glass()}`
+/** With the keyboard up the row gains a hide-keyboard key; no gap keeps all eight on a 360px screen (the caps are bare, so spacing reads the same). */
+export const TERM_KEY_ROW = `mx-0.5 mb-1.5 keyboard:mb-0 hidden gap-2 keyboard:gap-0 overflow-x-auto scrollbar-none rounded-[14px] px-px py-0.5 touch:flex ${glass()}`
 const KEY_LOOK = {
   off: "bg-transparent text-ink",
   on: "bg-accent-soft text-accent",

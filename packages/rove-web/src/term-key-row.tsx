@@ -1,9 +1,10 @@
-/** A touch screen's key row under the terminal: esc, ⇧tab, ^C, up, down and Enter, then `⋯` for a sticky Ctrl, tab, left and right; at a menu, 1–4 first. */
+/** A touch screen's key row under the terminal: esc, ⇧tab, ^C, up, down and Enter, then `⋯` for a sticky Ctrl, tab, left and right; at a menu, 1–4 first. With the keyboard up, a last key puts it away. */
 
 import { useEffect, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import type { TermHandle } from "./term-contract.ts"
 import { type TermKey, keyPages } from "./term-keys.ts"
+import { HideKeyboardKey } from "./ui/phone.tsx"
 import { TERM_KEY_ROW, termKey } from "./ui/shell.ts"
 
 /** Keys whose cap is a symbol a screen reader can't say. */
@@ -78,6 +79,7 @@ export function TermKeyRow({ to, atMenu }: { to: TermHandle | ((data: string) =>
       >
         ⋯
       </button>
+      <HideKeyboardKey label={t("layout.termKeyHideKeyboard")} />
     </div>
   )
 }
