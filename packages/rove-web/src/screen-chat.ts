@@ -9,6 +9,7 @@ import type { ScreenBlock, ScreenChat, ScreenRow, ScreenRun } from "@sma1lboy/ro
 import type { Terminal } from "@xterm/xterm"
 import { useEffect, useState } from "react"
 import type { AppModel } from "./model.ts"
+import { useStore } from "./store.ts"
 import { streamKey } from "./term-contract.ts"
 import { liveHandle } from "./term-pool.ts"
 import type { Entry } from "./transcript-data.ts"
@@ -97,6 +98,14 @@ export function liveTail(
   if (start !== -1) return { from: null, blocks: blocks.slice(start) }
   const last = blocks.at(-1)
   return { from: null, blocks: last?.kind === "tool" && last.state === "running" ? [last] : [] }
+}
+
+/** The engine tab a task's Chat reads and writes: the one picked, else its first. */
+export function useEngineTab(model: AppModel, taskId: string): string | undefined {
+  const tabs = useStore(model.tabs)[taskId]
+  const picked = useStore(model.selection).tabId
+  return (tabs?.find((tab) => tab.id === picked && tab.kind === "engine") ?? tabs?.find((tab) => tab.kind === "engine"))
+    ?.id
 }
 
 /** The engine's screen as a conversation, re-read as it changes; null when off, unreadable or not mounted. */

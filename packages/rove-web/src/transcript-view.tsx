@@ -12,8 +12,9 @@ import { t, useLocale } from "./i18n/index.ts"
 import { MarkdownView, markText } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { ScreenBlocks } from "./screen-chat-view.tsx"
-import { liveTail, useScreenChat } from "./screen-chat.ts"
+import { liveTail, useEngineTab, useScreenChat } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
+import { streamKey } from "./term-contract.ts"
 import {
   type Entry,
   entryCopyText,
@@ -270,11 +271,8 @@ export function TranscriptView({
   // While a turn runs, the engine's screen is the newest end of the thread: history up to the first message on screen, then the screen.
   const kind = task.rowStatus?.kind
   const live = kind === "running" || kind === "needs-input"
-  const tabs = useStore(model.tabs)[task.id]
-  const pickedTab = useStore(model.selection).tabId
-  const engineTab =
-    tabs?.find((tab) => tab.id === pickedTab && tab.kind === "engine") ?? tabs?.find((tab) => tab.kind === "engine")
-  const screen = useScreenChat(model, task.id, engineTab?.id, task.engine?.protocol, active && live && ready !== null)
+  const engineTab = useEngineTab(model, task.id)
+  const screen = useScreenChat(model, task.id, engineTab, task.engine?.protocol, active && live && ready !== null)
   const tail = useMemo(() => (screen ? liveTail(entries, screen.blocks) : null), [screen, entries])
   const from = tail?.from ?? null
   const settled = from === null ? entries : entries.filter((entry) => entry.index < from)
@@ -474,7 +472,19 @@ export function TranscriptView({
             onCopy={() => copy(entry)}
           />
         ))}
-        {tail && <ScreenBlocks blocks={tail.blocks} status={screen?.status ?? null} />}
+        {tail && (
+          <ScreenBlocks
+            blocks={tail.blocks}
+            status={screen?.status ?? null}
+            menu={screen?.menu ?? null}
+            onAnswer={(keys) =>
+              engineTab &&
+              void model.client
+                .request("term.input", { stream: streamKey(task.id, engineTab), data: keys })
+                .catch((e) => toast(String(e), "error"))
+            }
+          />
+        )}
       </div>
     </div>
   )

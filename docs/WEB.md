@@ -110,10 +110,12 @@ the two share one token.
   tail. While a Claude Code turn runs, the end of the thread comes from the
   engine's own screen instead of its history: the reply being written, the call
   in progress and Claude's status line show as they are drawn, and history takes
-  over again once the turn ends. This needs the session's terminal open in the
+  over again once the turn ends. A choice Claude is waiting on (a question
+  with options, a confirmation) shows as a card under the thread, and picking
+  an option there answers it. On a wide page the Chat column has a message box
+  under the thread, beside the terminal. This needs the session's terminal open in the
   same page; Claude Code in fullscreen mode shows one screenful, so earlier
-  messages still come from history. The Chat tab is for reading and has no message box of its own: on a wide
-  screen the terminal beside it takes the typing, and on a touch phone the
+  messages still come from history. On a touch phone the
   shared message composer and key row sit under the view, so a message,
   esc or ^C still goes to the agent. An archived session's conversation has neither.
   There the key row writes straight to the session (no terminal is attached,

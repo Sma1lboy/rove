@@ -106,3 +106,10 @@ export const toolDot = (state: "running" | "ok" | "failed"): string =>
 export const LIVE_STATUS = "m-0 mt-4 flex min-w-0 items-center gap-2 font-mono text-meta"
 export const LIVE_STATUS_TEXT =
   "min-w-0 truncate bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted"
+
+/** A choice the engine waits on: its question, then one row per option. */
+export const LIVE_MENU = "mt-3 flex flex-col gap-1 rounded-md border-hairline border-line bg-inset p-1.5"
+export const LIVE_MENU_TITLE = "m-0 px-2 pt-1 pb-0.5 font-semibold"
+export const LIVE_MENU_OPTION =
+  "flex min-w-0 cursor-pointer flex-col items-start gap-0.5 rounded-sm px-2 py-1.5 text-left hover:bg-hover active:scale-99 touch:min-h-11 touch:justify-center"
+export const LIVE_MENU_DETAIL = "text-meta text-muted"

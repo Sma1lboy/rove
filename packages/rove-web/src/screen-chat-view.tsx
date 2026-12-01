@@ -1,6 +1,13 @@
 /** The live blocks under the Chat tab's history: the engine's screen, drawn as messages. */
 
-import type { ScreenBlock, ScreenChat, ScreenInline, ScreenPart } from "@sma1lboy/rove-core/types/screen-chat.ts"
+import type {
+  ScreenBlock,
+  ScreenChat,
+  ScreenInline,
+  ScreenMenu,
+  ScreenPart,
+} from "@sma1lboy/rove-core/types/screen-chat.ts"
+import { Button } from "./ui/button.tsx"
 import * as s from "./ui/transcript.ts"
 
 function Inline({ inline }: { inline: readonly ScreenInline[] }) {
@@ -131,13 +138,40 @@ function Block({ block }: { block: ScreenBlock }) {
   )
 }
 
-export function ScreenBlocks({ blocks, status }: { blocks: readonly ScreenBlock[]; status: ScreenChat["status"] }) {
+/** A choice the engine is waiting on: each option answers it. */
+function Menu({ menu, onAnswer }: { menu: ScreenMenu; onAnswer: (keys: string) => void }) {
+  return (
+    <section className={s.LIVE_MENU} data-tp-part="live-menu">
+      {menu.title && <p className={s.LIVE_MENU_TITLE}>{menu.title}</p>}
+      {menu.options.map((option, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a menu's options keep their order
+        <Button key={i} variant="row" className={s.LIVE_MENU_OPTION} onClick={() => onAnswer(option.keys)}>
+          <span>{option.label}</span>
+          {option.detail && <span className={s.LIVE_MENU_DETAIL}>{option.detail}</span>}
+        </Button>
+      ))}
+    </section>
+  )
+}
+
+export function ScreenBlocks({
+  blocks,
+  status,
+  menu,
+  onAnswer,
+}: {
+  blocks: readonly ScreenBlock[]
+  status: ScreenChat["status"]
+  menu: ScreenMenu | null
+  onAnswer: (keys: string) => void
+}) {
   return (
     <div data-tp-part="live">
       {blocks.map((block, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the screen's blocks keep their order as they grow
         <Block key={i} block={block} />
       ))}
+      {menu && <Menu menu={menu} onAnswer={onAnswer} />}
       {status?.working && (
         <p className={s.LIVE_STATUS} data-tp-part="live-status">
           <span className={s.toolDot("running")} />
