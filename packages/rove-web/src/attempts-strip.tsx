@@ -1,5 +1,3 @@
-/** A round attempt's task page starts with its siblings: one bracketed choice per attempt, and the Compare page. */
-
 import { attemptsOf } from "./compare-data.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { openCompare } from "./layout.ts"
@@ -9,7 +7,6 @@ import { Button } from "./ui/button.tsx"
 import { ATTEMPTS_STRIP } from "./ui/compare.ts"
 import { StatusDots } from "./ui/status-dots.tsx"
 
-/** Nothing for a task outside a round, or one left alone in it (the others archived): it is then a plain task. */
 export function AttemptsStrip({ model, taskId, groupId }: { model: AppModel; taskId: string; groupId: string }) {
   useLocale()
   const payload = useStore(model.tasks)

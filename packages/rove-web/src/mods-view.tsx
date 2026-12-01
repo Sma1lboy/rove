@@ -1,11 +1,3 @@
-/**
- * The Mods page: every open mod pane, drawn from the same validated element tree the TUI draws
- * (`tui-react/component/mods-page.tsx`), with DOM elements instead of OpenTUI ones. Spacing steps
- * map to a fixed px scale; tones to the theme's tokens. Text is set as text, never as markup, so a
- * mod cannot put HTML in the page. A press goes back to the mod over `mod.press` and a submitted
- * field over `mod.submit`; the redraw arrives as the next `mods` push.
- */
-
 import { en as modsEn, zh as modsZh } from "@sma1lboy/rove-core/i18n/messages/mods.ts"
 import {
   type ModControlRef,
@@ -54,7 +46,6 @@ interface TreeProps {
   readonly onFocus: (ref: ModControlRef) => void
 }
 
-/** A field keeps the user's typing until the mod draws it with a new `value` (its React key). */
 function ModField(props: {
   readonly id: string
   readonly placeholder?: string
@@ -127,7 +118,6 @@ function ModTree(props: TreeProps): ReactNode {
       }}
     >
       {node.children.map((child, i) => (
-        // Children carry no stable id; position is the identity a redraw keeps.
         // biome-ignore lint/suspicious/noArrayIndexKey: see above
         <ModTree key={i} {...props} node={child} />
       ))}
@@ -136,12 +126,10 @@ function ModTree(props: TreeProps): ReactNode {
 }
 
 export function ModsView({ model }: { model: AppModel }) {
-  // The TUI's own copy, as the other rail pages share it.
   const copy = useLocale() === "zh" ? modsZh : modsEn
   const phone = useNarrow()
   const only = useStore(modPane)
   const open = useStore(model.mods)
-  // A phone opens one pane from its Extensions list; a pane that has since closed falls back to all of them.
   const picked = phone ? open.filter((pane) => `${pane.plugin}/${pane.id}` === only) : []
   const panes = picked.length > 0 ? picked : open
   const controls = modControls(panes)
@@ -188,7 +176,6 @@ export function ModsView({ model }: { model: AppModel }) {
         move(-1)
         return true
       case "Enter":
-        // A focused <button> already presses itself on Enter.
         if (e.target instanceof HTMLButtonElement) return false
         if (cursor?.kind === "button") press(cursor)
         return true
@@ -206,7 +193,6 @@ export function ModsView({ model }: { model: AppModel }) {
     ) : (
       panes.map((pane) => (
         <section className={MOD_PANE} key={`${pane.plugin}/${pane.id}`}>
-          {/* A phone showing one pane names it in the page's title. */}
           {picked.length === 0 && (
             <header className={MOD_PANE_TITLE}>
               {pane.title} <span className="text-muted">{pane.plugin}</span>

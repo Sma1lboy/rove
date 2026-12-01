@@ -1,5 +1,3 @@
-/** The composer's branch chips: the Worktree toggle and where the worktree is cut from (this machine), or the remote's base ref. */
-
 import { filterBranches } from "@sma1lboy/rove-core/lib/branch-match.ts"
 import { useState } from "react"
 import { t } from "./i18n/index.ts"
@@ -17,20 +15,15 @@ export function BranchChips(props: {
   remoteBase: string
   onRemoteBase: (ref: string) => void
   remote: boolean
-  /** On another machine: "required" when only a worktree can serve (the agent runs there, a clone). */
   remoteWorktree: "on" | "off" | "required"
   ungrouped: boolean
   inPlace: boolean
-  /** A picked folder has no git: no worktree to toggle. */
   plain: boolean
-  /** The Worktree toggle. */
   onToggleWorktree: () => void
   repos: readonly string[]
   probes: Readonly<Record<string, ProbeResult>>
-  /** The ref each repo's worktree branches from ("" = its current branch). */
   bases: Readonly<Record<string, string>>
   onBase: (path: string, ref: string) => void
-  /** The one branch name several repos share. */
   branchName: string
   onBranchName: (name: string) => void
 }) {

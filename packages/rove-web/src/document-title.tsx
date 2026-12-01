@@ -2,7 +2,6 @@ import { useEffect } from "react"
 import { type AppModel, selectedRow } from "./model.ts"
 import { useStore } from "./store.ts"
 
-/** The browser tab says which task is open and how much waits in the Inbox, like claude.ai's conversation titles. */
 export function DocumentTitle({ model }: { model: AppModel }) {
   const selection = useStore(model.selection)
   const payload = useStore(model.tasks)

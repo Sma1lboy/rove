@@ -1,8 +1,3 @@
-/**
- * Back / forward over where the workspace has been: a task, a page, or the New session composer, as
- * Claude Desktop's arrows. In memory only; the browser's own history is left alone (the token lives in it).
- */
-
 import { openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { createStore } from "./store.ts"
@@ -15,14 +10,12 @@ export type NavPlace =
 
 const MAX = 50
 
-/** Entries by place, not tab: switching tabs inside a task is not a step. */
 export function samePlace(a: NavPlace, b: NavPlace): boolean {
   if (a.kind === "task" && b.kind === "task") return a.taskId === b.taskId
   if (a.kind === "page" && b.kind === "page") return a.id === b.id
   return a.kind === "new" && b.kind === "new"
 }
 
-/** The stack and its cursor, pure so the rules are testable without stores. */
 export interface NavState {
   readonly entries: readonly NavPlace[]
   readonly at: number
@@ -30,7 +23,6 @@ export interface NavState {
 
 export const emptyNav: NavState = { entries: [], at: -1 }
 
-/** A new place truncates anything forward of the cursor; the same place only refreshes its tab. */
 export function visit(state: NavState, place: NavPlace): NavState {
   const here = state.entries[state.at]
   if (here && samePlace(here, place)) {
@@ -42,7 +34,6 @@ export function visit(state: NavState, place: NavPlace): NavState {
   return { entries, at: entries.length - 1 }
 }
 
-/** The nearest live entry in `dir` from the cursor, or -1. */
 export function step(state: NavState, dir: -1 | 1, live: (place: NavPlace) => boolean): number {
   for (let i = state.at + dir; i >= 0 && i < state.entries.length; i += dir) {
     const place = state.entries[i]
@@ -62,7 +53,6 @@ function currentPlace(model: AppModel): NavPlace | null {
   return taskId ? { kind: "task", taskId, tabId } : null
 }
 
-/** A task still listed and not being deleted; pages and the composer are always reachable. */
 export function isLive(model: AppModel, place: NavPlace): boolean {
   if (place.kind !== "task") return true
   const task = model.tasks.get()?.tasks.find((row) => row.id === place.taskId)
@@ -71,10 +61,6 @@ export function isLive(model: AppModel, place: NavPlace): boolean {
 
 let traversing = false
 
-/**
- * Records each settled place. One click can fire several stores (a selection clears the page and the
- * composer), so the record waits a microtask and reads where things ended up.
- */
 export function trackNav(model: AppModel): () => void {
   let queued = false
   const record = () => {
@@ -112,7 +98,6 @@ export function go(model: AppModel, dir: -1 | 1): void {
     newSession.set(place.start)
   }
   navState.set({ entries: state.entries, at: to })
-  // After the stores' own cascades have run, so they are not recorded as a new visit.
   queueMicrotask(() => {
     traversing = false
   })

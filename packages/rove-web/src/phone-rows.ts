@@ -1,31 +1,21 @@
-/** What the phone's lists show that the desktop rail does not, as pure rules: a session row's second line, and the pages extensions add. */
-
 import type { ModPaneView } from "@sma1lboy/rove-core/lib/mods-core.ts"
 import type { TaskRow } from "rove-bridge/protocol"
 import { createStore } from "./store.ts"
 import type { PageId } from "./ui.ts"
 
-/**
- * A session row's second line: its branch, and `↓N` when the branch is N commits behind its base. The count is the
- * daemon's `worktree.changes` push the row already carries (`changes.behind`), the one the TUI sidebar draws as `↓N`.
- */
 export function sessionLine2(task: Pick<TaskRow, "branch" | "changes">): { branch: string; behind: string | null } {
   const behind = task.changes && "behind" in task.changes ? (task.changes.behind ?? 0) : 0
   return { branch: task.branch, behind: behind > 0 ? `↓${behind}` : null }
 }
 
 export interface ExtPage {
-  /** Stable across reloads: what "last opened" remembers. */
   readonly id: string
   readonly page: PageId
   readonly title: string
-  /** A mod pane's plugin. */
   readonly note?: string
-  /** A mod pane: the Mods page shows this one alone. */
   readonly pane?: string
 }
 
-/** The pages extensions add: the installed first-party mods' own pages, then every open mod pane. */
 export function extPages(
   installed: ReadonlySet<string>,
   panes: readonly ModPaneView[],
@@ -49,9 +39,7 @@ const savedLast = (): string | null => {
     return null
   }
 }
-/** The extension page opened last, kept across visits like the rail's folds. */
 export const lastExtPage = createStore<string | null>(typeof localStorage === "undefined" ? null : savedLast())
-/** The one mod pane the Mods page shows on a phone; null = all of them. */
 export const modPane = createStore<string | null>(null)
 
 export function rememberExtPage(entry: ExtPage): void {

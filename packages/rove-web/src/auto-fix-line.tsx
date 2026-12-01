@@ -1,5 +1,3 @@
-/** The checks section's auto-fix line: the opt-in toggle for the daemon's fix-CI loop and where it stands (`1/3`). */
-
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -7,7 +5,6 @@ import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { TONE } from "./ui/tone.ts"
 
-/** The daemon's attempt cap (`AUTO_FIX_MAX`, not importable here). */
 const MAX = 3
 
 export function AutoFixLine({ model, task }: { model: AppModel; task: TaskRow }) {

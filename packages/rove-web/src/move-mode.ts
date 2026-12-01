@@ -1,8 +1,3 @@
-/**
- * Reorder (TUI sidebar move mode): Shift+M, `ctrl+a m` or the menu turns it on, then j/k move
- * the cursor row at its own level: a task within its project. Every level stops at its edge. Enter or Esc leaves.
- */
-
 import type { AppModel } from "./model.ts"
 import { railGroup, setRailGroup } from "./rail-group.ts"
 import { railSort, setRailSort } from "./rail-sort.ts"
@@ -13,7 +8,6 @@ import { toast } from "./ui.ts"
 
 export const moveMode = createStore(false)
 
-/** Reorder edits the stored manual order, so any other sort switches to manual first (with a toast). */
 export function setMoveMode(on: boolean): void {
   if (on && (railSort.get() !== "default" || railGroup.get() === "state")) {
     setRailSort("default")
@@ -25,7 +19,6 @@ export function setMoveMode(on: boolean): void {
 
 type Movable = Extract<NavRow, { kind: "task" }>
 
-/** Move `row` one step; `delta` -1 is up. A refusal is a toast and the row keeps its place. */
 export async function moveRow(model: AppModel, row: Movable, delta: -1 | 1): Promise<void> {
   const direction = delta < 0 ? "up" : "down"
   try {
@@ -35,7 +28,6 @@ export async function moveRow(model: AppModel, row: Movable, delta: -1 | 1): Pro
   }
 }
 
-/** A drop: `steps` single moves, one after another, as the daemon moves one place at a time. */
 export async function moveTaskBy(model: AppModel, taskId: string, steps: number): Promise<void> {
   const direction = steps < 0 ? "up" : "down"
   try {

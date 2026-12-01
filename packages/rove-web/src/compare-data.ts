@@ -1,8 +1,5 @@
-/** What the Compare page reads of a round: its attempts in order, each one's latest reply and changed files. */
-
 import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
 
-/** The slice of an `output.read` reply the excerpt reads: structured history when the engine has it, else the terminal tail. */
 export interface OutputReply {
   readonly history?: {
     readonly messages?: ReadonlyArray<{
@@ -14,13 +11,11 @@ export interface OutputReply {
   readonly terminal?: { readonly tail?: readonly string[] }
 }
 
-/** A `diff.files` reply. */
 export interface DiffReply {
   readonly base: string | null
   readonly files: readonly DiffFileRow[]
 }
 
-/** A round's live attempts, in the order they were created (`#i/N` follows it). */
 export function attemptsOf(rows: readonly TaskRow[], groupId: string): TaskRow[] {
   return rows
     .filter((row) => row.groupId === groupId)
@@ -30,10 +25,6 @@ export function attemptsOf(rows: readonly TaskRow[], groupId: string): TaskRow[]
 const EXCERPT_CHARS = 400
 const TAIL_LINES = 6
 
-/**
- * The attempt's latest assistant message, clipped; an engine without a history reader gives the last few
- * non-blank lines of its terminal instead. Null = nothing to show yet.
- */
 export function replyExcerpt(reply: OutputReply): string | null {
   let latest: { at: string; text: string } | null = null
   for (const message of reply.history?.messages ?? []) {
@@ -58,7 +49,6 @@ export interface AttemptChanges {
   readonly deleted: number
 }
 
-/** The uncommitted changes when there are any (an attempt still working), else what its branch holds over the base. */
 export function attemptChanges(diff: DiffReply): AttemptChanges {
   const working = diff.files.filter((file) => file.scope === "working")
   const scope = working.length > 0 ? "working" : "branch"

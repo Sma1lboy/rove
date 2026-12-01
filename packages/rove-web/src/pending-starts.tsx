@@ -1,8 +1,3 @@
-/**
- * The Routines page's "LATER" block: one-shot starts the daemon holds (the composer's Later). Nothing exists for
- * them until their time; a start that failed stays here with its reason until it is cancelled.
- */
-
 import { useEffect, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { t } from "./i18n/index.ts"

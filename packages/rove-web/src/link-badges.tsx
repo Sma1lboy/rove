@@ -1,9 +1,3 @@
-/**
- * A pasted http(s) link shows in the prompt as a badge: the page's icon and a cut title. The textarea holds a
- * short token in its place, so the caret, selection, snippets and dictation stay native; a layer behind the
- * transparent text draws the badge, and a send swaps each token back for its URL.
- */
-
 import {
   type ClipboardEvent,
   type KeyboardEvent,
@@ -18,16 +12,12 @@ import type { useSnippetSuggest } from "./snippet-suggest.tsx"
 import * as L from "./ui/link-badge.ts"
 
 const MARK = "\u2063"
-/** The icon's slot in the token: blank in the textarea, the favicon in the layer behind it. */
 const SLOT = "\u2003"
-/** Breathing room inside the pill: the badge can't take padding without moving the text off the field's. */
 const PAD = "\u2009"
-/** Word joiner between every character of a token: no line break falls inside a badge, CJK and spaces included. */
 const JOIN = "\u2060"
 const glue = (text: string) => Array.from(text).join(JOIN)
 const HEAD = glue(`${MARK}${PAD}${PAD}${SLOT}${PAD}`) + JOIN
 const TAIL = glue(`${PAD}${PAD}${MARK}`)
-/** The token: a gap outside the pill, then inside it room, the icon slot, room, the label, room; a gap again. */
 const TOKEN = new RegExp(`${HEAD}((?:[^\u2063\u2060\n]${JOIN})*?)${TAIL}`, "gu")
 const LABEL_MAX = 22
 const LINKS_KEY = "rove.web.newSession.links"
@@ -35,7 +25,6 @@ const LINKS_KEY = "rove.web.newSession.links"
 interface Link {
   readonly url: string
   readonly icon?: string
-  /** Its title is still being fetched: the badge shimmers. */
   readonly loading?: boolean
 }
 
@@ -48,7 +37,6 @@ function cut(text: string, max = LABEL_MAX): string {
   return chars.length > max ? `${chars.slice(0, max - 1).join("")}…` : chars.join("")
 }
 
-/** Host and path before a title arrives, or when there is none; a long one keeps its tail, where links on one site differ. */
 function place(url: URL): string {
   const chars = clean(`${url.host}${url.pathname.replace(/\/$/, "")}`)
   return chars.length > LABEL_MAX ? `…${chars.slice(1 - LABEL_MAX).join("")}` : chars.join("")
@@ -62,7 +50,6 @@ function loadLinks(): Record<string, Link> {
   }
 }
 
-/** The prompt as the agent reads it: each badge back to its URL, a broken token's marks dropped. */
 export function expandLinks(text: string, links: Readonly<Record<string, Link>>): string {
   return text
     .replace(TOKEN, (whole, label: string) => links[label.replaceAll(JOIN, "")]?.url ?? whole)
@@ -74,9 +61,7 @@ export function useLinkBadges(o: {
   value: string
   onChange: (value: string) => void
   area: RefObject<HTMLTextAreaElement | null>
-  /** The snippet list's field handlers, which these wrap. */
   field: ReturnType<typeof useSnippetSuggest>["field"]
-  /** Pasted files, tried before a pasted link. */
   onFilePaste?: (e: ClipboardEvent<HTMLTextAreaElement>) => void
 }) {
   const [links, setLinksState] = useState(loadLinks)
@@ -89,11 +74,8 @@ export function useLinkBadges(o: {
     setLinksState(next)
     try {
       sessionStorage.setItem(LINKS_KEY, JSON.stringify(next))
-    } catch {
-      // Storage blocked: badges still expand this visit, and fall back to their labels after a reload.
-    }
+    } catch {}
   }
-  // The caret can only move once React has put the new text in the field; a frame later, typing may have moved on.
   const landing = useRef<number | null>(null)
   useLayoutEffect(() => {
     const to = landing.current
@@ -106,10 +88,6 @@ export function useLinkBadges(o: {
     o.onChange(value)
     landing.current = caret
   }
-  /**
-   * A label no other badge in the prompt holds, so each token maps to one URL. Only two different links with the
-   * same title get a counter; a link removed from the prompt holds nothing.
-   */
   const free = (label: string, url: string): string => {
     const { links: all, value } = latest.current
     const taken = (name: string) => all[name] && all[name].url !== url && value.includes(token(name))
@@ -156,7 +134,6 @@ export function useLinkBadges(o: {
   }
 
   const caret = useRef(0)
-  /** A caret never rests inside a badge: it hops to the far side, in the direction it was moving. */
   const onSelect = (e: { currentTarget: HTMLTextAreaElement }): void => {
     const el = e.currentTarget
     const { selectionStart: from, selectionEnd: to } = el
@@ -173,7 +150,6 @@ export function useLinkBadges(o: {
     if (a !== from || b !== to) el.setSelectionRange(a, b)
   }
 
-  /** Backspace or Delete next to a badge removes all of it. */
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
     const el = e.currentTarget
     if ((e.key !== "Backspace" && e.key !== "Delete") || el.selectionStart !== el.selectionEnd) return false
@@ -195,8 +171,6 @@ export function useLinkBadges(o: {
   let last = 0
   for (const m of o.value.matchAll(TOKEN)) {
     const link = links[labelOf(m)]
-    // The token's own characters, sliced where the pill starts and ends (HEAD and TAIL), MARKs and joiners too:
-    // a font may give them width, and any difference drifts the text off the field's.
     const t = m[0]
     parts.push(o.value.slice(last, m.index), t.slice(0, 4))
     parts.push(
@@ -215,7 +189,6 @@ export function useLinkBadges(o: {
   parts.push(`${o.value.slice(last)}​`)
 
   return {
-    /** The layer behind the field, which wears `FIELD` (ui/link-badge.ts) and spreads `field`. */
     layer: (
       <div ref={layer} aria-hidden className={L.LAYER}>
         {parts}
@@ -236,7 +209,6 @@ export function useLinkBadges(o: {
         o.field.onSelect(e)
       },
     },
-    /** Text at the caret (dictation), glued to the word before with a space; `focus` brings the keyboard up. */
     insert: (text: string, focus: boolean) => {
       const el = o.area.current
       const { value } = latest.current
@@ -252,7 +224,6 @@ export function useLinkBadges(o: {
   }
 }
 
-/** The page's icon; a link glyph while it loads, or when the page has none. */
 function Favicon({ src }: { src?: string }) {
   const [failed, setFailed] = useState(false)
   if (!src || failed) return <LinkGlyph />

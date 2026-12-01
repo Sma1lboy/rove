@@ -1,5 +1,3 @@
-/** The Inbox's rows and what they do, shared by the desktop dialog and the phone's sheet. */
-
 import { useEffect, useState } from "react"
 import type { AttentionRow, GateRow, TaskRow } from "rove-bridge/protocol"
 import { t } from "./i18n/index.ts"
@@ -17,7 +15,6 @@ export interface Card {
   readonly taskId: string | null
   readonly tabId: string | null
   readonly identity: string
-  /** The identity's two halves, for a row that stacks them. */
   readonly project: string
   readonly label: string
   readonly subtitle: string
@@ -25,7 +22,6 @@ export interface Card {
   readonly attention?: AttentionRow
 }
 
-/** How a card answers inline: absent when it can't (another machine, a routine, nothing to read). */
 export interface Peek {
   readonly id: string
   readonly tabId: string | null
@@ -99,7 +95,6 @@ export function useInbox(model: AppModel) {
   const peekOf = (card: Card): Peek | null => {
     const row = card.attention
     const task = card.taskId ? tasks.get(card.taskId) : undefined
-    // Another machine's rows are read-only here, as in the terminal composer.
     const gate = row?.gateId ? payload?.gates?.find((g) => g.id === row.gateId && g.status === "open") : undefined
     const tabId = card.tabId ?? gate?.tabId ?? null
     const peekable =
@@ -109,7 +104,6 @@ export function useInbox(model: AppModel) {
     const mode: PeekMode = gate ? "gate" : row?.state === "dead" ? "readonly" : atMenu ? "menu" : "reply"
     return { id: `${card.taskId}:${card.tabId}:${row?.gateId ?? ""}`, tabId, mode, gate }
   }
-  /** A row's menu (right-click, long press): what its buttons do, where there is no pointer to show them. */
   const menuOf = (card: Card, reply: (peek: Peek) => void): MenuItem[] => {
     const peek = peekOf(card)
     return [

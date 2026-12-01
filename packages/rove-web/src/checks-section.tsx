@@ -1,10 +1,3 @@
-/**
- * The Files pane's merge-readiness section: one line (checks passed, merge and review state), then each CI check
- * with its state, how long it took and how long ago it finished (a running one: how long it has run). A failed
- * Actions job opens its log tail in place. Read on open, on a PR state change and on refresh, never on a timer
- * (`pr.checks` runs `gh`).
- */
-
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { AutoFixLine } from "./auto-fix-line.tsx"
@@ -45,7 +38,6 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
   const [open, setOpen] = useState<boolean | null>(null)
   const [logs, setLogs] = useState<Readonly<Record<string, LogView>>>({})
   const [refresh, setRefresh] = useState(0)
-  // What the poll learned: a change here means the checks moved, so read them again.
   const signature = `${pr?.number}:${pr?.checkState}:${pr?.mergeable}:${pr?.reviewDecision}`
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: signature and refresh are triggers the body doesn't read
@@ -190,7 +182,6 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
 
 export function ChecksSection({ model, task }: { model: AppModel; task: TaskRow }) {
   if (!hasChecks(task)) return null
-  // The pane's own keys (Enter opens a file row) must not swallow a button's Enter or Space.
   return (
     <div onKeyDown={(e) => e.stopPropagation()}>
       <Checks model={model} task={task} />

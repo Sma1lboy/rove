@@ -1,12 +1,3 @@
-/**
- * The story drawer (TUI `issue-detail-dialog.tsx`). Detail mode edits title, description and
- * status of a story and starts or opens its session; create mode is the board's `n` intake.
- * Tab cycles the fields in the TUI's order, arrows steer the selector fields, Esc saves a
- * detail draft and cancels a new story, Ctrl+Enter commits (start / open), Ctrl+S in create
- * files the story without starting anything. Every way out resolves to an {@link Outcome};
- * the board owns the writes.
- */
-
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
 import { type ClipboardEvent, type DragEvent, type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { errorText } from "./dialogs.tsx"
@@ -69,7 +60,6 @@ export interface StartChoice {
   readonly jump: boolean
 }
 
-/** Every way out of the drawer; `null` (a cancelled new story) is passed to `onCancel`. */
 export type Outcome =
   | ({ kind: "start" } & StartChoice & Draft)
   | ({ kind: "open"; taskId: string } & Draft)
@@ -136,7 +126,6 @@ export function IssueDrawer(props: {
   const [status, setStatus] = useState<IssueStatus>(issue.status)
   const [engine, setEngine] = useState(props.defaultEngine)
   const [placement, setPlacement] = useState<Placement>(PLACEMENTS[0] as Placement)
-  // Follow-or-stay defaults to STAY: the board is the tracking surface.
   const [jump, setJump] = useState(false)
   const [uploading, setUploading] = useState(false)
   const refs = useRef<Partial<Record<Field, HTMLElement | null>>>({})
@@ -171,7 +160,6 @@ export function IssueDrawer(props: {
 
   const latest = useRef({ commit, saveOnly, close })
   latest.current = { commit, saveOnly, close }
-  // Capture + stopImmediatePropagation: Esc here saves, so the shared dialog Esc must not also run.
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       const act =
@@ -221,7 +209,6 @@ export function IssueDrawer(props: {
 
   const cycle = <T,>(list: readonly T[], current: T, dir: 1 | -1): T =>
     list[(Math.max(0, list.indexOf(current)) + dir + list.length) % list.length] as T
-  /** A selector field: ←/→/h/l (or ↑/↓ on the workspace list) steps it, Enter runs `enter`. */
   const selector = (axis: "x" | "y", step: (dir: 1 | -1) => void, enter?: () => void) => (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     const dirs: Record<string, 1 | -1> =
@@ -263,7 +250,6 @@ export function IssueDrawer(props: {
               {linkedTaskId && <span className="text-accent">{kanban.detail.linked}</span>}
             </h1>
           )}
-          {/* Esc's twin for a touch screen: saves an open story, drops a new one. */}
           <DialogClose onClick={() => latest.current.close()} />
         </div>
         <div className={DIALOG_BODY}>
@@ -434,7 +420,6 @@ export function IssueDrawer(props: {
               <p className={`touch:empty:hidden! text-muted ${KB_LEGEND}`}>
                 <Legend text={deviceHint(create ? kanban.detail.createLegend : kanban.detail.startLegend)} />
               </p>
-              {/* The keys' click targets: a phone has no ctrl+s or ctrl+enter. */}
               <div className={ACTIONS}>
                 {create && (
                   <button type="button" className={LINK} onClick={saveOnly}>

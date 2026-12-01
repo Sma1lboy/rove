@@ -1,33 +1,15 @@
-/**
- * The Browser view's address rules: what a typed string means, and whether this page may frame it.
- * A frame only works when the browser can reach the address and let a page embed it, so the view falls
- * back to a link everywhere else.
- */
-
-export type Frameable =
-  /** Shown in the frame. */
-  | "yes"
-  /** This page itself: it holds the bridge token, so it is never framed (the server forbids it too). */
-  | "self"
-  /** `http:` on another machine. */
-  | "unreachable"
-  /** A loopback address while this page is not on the machine Rove runs on: that server is out of reach. */
-  | "remote"
+export type Frameable = "yes" | "self" | "unreachable" | "remote"
 
 const FILE = "file:"
 
-/** A file in the task's directory as a tab's address: `file:` and its path relative to that directory. */
 export const fileAddress = (path: string): string => `${FILE}${path}`
 
-/** The path of a file address, or null for a web address. */
 export const filePath = (url: string): string | null => (url.startsWith(FILE) ? url.slice(FILE.length) : null)
 
-/** What the address bar shows for a file: its path on the machine. `root`: the task's directory, when known. */
 export function fileShown(path: string, root: string | undefined): string {
   return root ? `${root.replace(/\/$/, "")}/${path}` : path
 }
 
-/** `path` cut at a folder boundary to what `fits`, the file name always whole: `…/rate/limiter.ts`. */
 export function elidePath(path: string, fits: (text: string) => boolean): string {
   if (fits(path)) return path
   const parts = path.split("/")
@@ -38,10 +20,6 @@ export function elidePath(path: string, fits: (text: string) => boolean): string
   return parts.length > 1 ? `…/${parts.at(-1)}` : path
 }
 
-/**
- * A typed local path (`/abs/x`, `./x`, `file:///abs/x`) as a file address; "outside" when it is not
- * under `root`, the only directory the bridge reads; null when it is not a path.
- */
 export function normalizePath(input: string, root: string | undefined): string | "outside" | null {
   const text = input.trim().replace(/^file:\/\//i, "")
   let rel: string
@@ -54,7 +32,6 @@ export function normalizePath(input: string, root: string | undefined): string |
   return rel && !rel.split("/").includes("..") ? fileAddress(rel) : "outside"
 }
 
-/** `localhost`, `127.0.0.0/8` and `[::1]`: the machine the browser runs on. */
 export function isLoopbackHost(hostname: string): boolean {
   return (
     hostname === "localhost" ||
@@ -64,12 +41,9 @@ export function isLoopbackHost(hostname: string): boolean {
   )
 }
 
-/** `localhost:3000`, `127.0.0.1`, `[::1]:8080/x`: a bare local address, which means `http`. */
 const BARE_LOOPBACK = /^(localhost|127(\.\d{1,3}){3}|\[::1\])(:\d+)?([/?#]|$)/i
-/** A scheme (`javascript:`, `file:`), as opposed to `host:port`. */
 const SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d+([/?#]|$))/i
 
-/** What the user typed as an `http(s)` URL, or null when it is empty, unparsable or another scheme. */
 export function normalizeUrl(input: string): string | null {
   const text = input.trim()
   if (!text || /\s/.test(text)) return null
@@ -81,7 +55,6 @@ export function normalizeUrl(input: string): string | null {
       : `https://${text.replace(/^\/\//, "")}`
   try {
     const url = new URL(withScheme)
-    // A CSP `frame-src` cannot name an IPv6 literal, so the page could never frame this one.
     if (url.hostname === "[::1]") url.hostname = "localhost"
     return url.hostname ? url.href : null
   } catch {
@@ -89,12 +62,6 @@ export function normalizeUrl(input: string): string | null {
   }
 }
 
-/**
- * Whether a page at `page` (its `location`) may put `url` (from `normalizeUrl`) in an iframe, or
- * in a native desktop `WebContentsView` (`native: true`). `local`: this page is on the machine Rove
- * runs on (the bridge says so in `hello`; a loopback page address says so too), which is where a
- * loopback address means the dev server.
- */
 export function canFrame(
   url: string,
   page: Pick<Location, "origin" | "hostname">,
@@ -103,22 +70,17 @@ export function canFrame(
 ): Frameable {
   const target = new URL(url)
   if (target.origin === page.origin) return "self"
-  // Native Electron WebContentsView has no mixed-content or iframe blocking.
   if (native) return "yes"
-  // A loopback address is the Rove machine's own server, whatever the scheme.
   if (isLoopbackHost(target.hostname)) return local ? "yes" : "remote"
-  // Plain http elsewhere is mixed content on an https page and a dead end on the rest.
   return target.protocol === "https:" ? "yes" : "unreachable"
 }
 
-/** What the bridge's `browser.probe` says about an https page: one `HEAD` for `X-Frame-Options` and `frame-ancestors`. */
 export interface FrameProbe {
   readonly reachable: boolean
   readonly frameable: boolean
   readonly reason?: string
 }
 
-/** The quiet one-liner for an address that will not be framed, or null when it will be (`browser.*` keys). */
 export function frameNote(
   url: string,
   verdict: Frameable,

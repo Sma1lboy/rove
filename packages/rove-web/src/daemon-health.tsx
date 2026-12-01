@@ -1,11 +1,3 @@
-/**
- * "DAEMON OUT OF DATE" (TUI `VersionSkewBanner`) and its action, prefix `r` (`app.refresh`):
- * after `rove update` the daemon outlives the new build, so the bridge compares its own
- * build with the daemon's (`daemon.info`). The TUI's refresh also relaunches itself; a page
- * has no process to replace, so here it is the daemon restart (`daemon.restart`) and the
- * reconnect that follows: engine sessions live in the PTY host and keep running.
- */
-
 import { useEffect } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { ConfirmDialog } from "./dialogs.tsx"
@@ -37,7 +29,6 @@ async function check(client: BridgeClient): Promise<boolean> {
   }
 }
 
-/** Checked on every (re)connect and every 20 s, like the TUI's daemon signals. */
 export function useDaemonHealth(client: BridgeClient): void {
   useEffect(() => {
     const off = client.onOpen(() => void check(client))
@@ -49,7 +40,6 @@ export function useDaemonHealth(client: BridgeClient): void {
   }, [client])
 }
 
-/** Confirm, restart the daemon, then wait (bounded) for the reconnect to report the new build. */
 export function refreshRove(client: BridgeClient): void {
   if (!daemonHealth.get().stale) {
     toast(tc("update", "refresh.alreadyCurrent"), "error")

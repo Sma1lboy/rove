@@ -1,8 +1,3 @@
-/**
- * What a click changes in the task list, drawn before the daemon confirms it. Each edit is the
- * list the daemon's next push will carry, so the row moves when clicked and not a round trip later.
- */
-
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { isNoProject } from "./rail.ts"
 
@@ -12,7 +7,6 @@ const patch =
   (id: string, change: Partial<TaskRow>): TasksEdit =>
   (payload) => ({ ...payload, tasks: payload.tasks.map((task) => (task.id === id ? { ...task, ...change } : task)) })
 
-/** A row whose label is its title shows the new one; a label the engine set stays. */
 const renameEdit =
   (id: string, title: string): TasksEdit =>
   (payload) => ({
@@ -22,7 +16,6 @@ const renameEdit =
     ),
   })
 
-/** The task and everything under it, as the daemon archives and deletes a subtree. */
 function subtree(rows: readonly TaskRow[], id: string): ReadonlySet<string> {
   const ids = new Set([id])
   for (let grew = true; grew; ) {
@@ -39,11 +32,6 @@ function subtree(rows: readonly TaskRow[], id: string): ReadonlySet<string> {
 
 const orderOf = (task: TaskRow): number => task.order ?? task.rank
 
-/**
- * The daemon's `holdProjectPlace`, drawn ahead of it: a project sits where its first row does, so
- * before `id` leaves, the project's later rows close up right behind it. Without this the project
- * jumps to its next row's place and back when the daemon's list arrives.
- */
 function holdProjectPlace(rows: readonly TaskRow[], id: string): TaskRow[] {
   const gone = rows.find((task) => task.id === id)
   if (!gone || isNoProject(gone)) return [...rows]
@@ -51,7 +39,6 @@ function holdProjectPlace(rows: readonly TaskRow[], id: string): TaskRow[] {
   const later = rows
     .filter((task) => task.repo === gone.repo && !isNoProject(task) && orderOf(task) > at)
     .sort((a, b) => orderOf(a) - orderOf(b))
-  // Fractions keep them between `at` and the next whole index, in their own order.
   const step = new Map(later.map((task, i) => [task.id, at + (i + 1) / (later.length + 1)]))
   return rows.map((task) => {
     const order = step.get(task.id)
@@ -59,7 +46,6 @@ function holdProjectPlace(rows: readonly TaskRow[], id: string): TaskRow[] {
   })
 }
 
-/** `promote` archives the row alone; its children stay and move up to its parent. */
 export const archiveEdit =
   (id: string, archived: boolean, promote = false): TasksEdit =>
   (payload) => {
@@ -75,7 +61,6 @@ export const archiveEdit =
       : { ...payload, tasks: [...payload.tasks, ...moved], archived: rest }
   }
 
-/** A delete in flight: the row is gone. `cascade` takes its children too; without it they stay and the daemon re-parents them. */
 const deleteEdit =
   (id: string, cascade: boolean): TasksEdit =>
   (payload) => {
@@ -95,7 +80,6 @@ const deleteEdit =
 
 type Args = Readonly<Record<string, unknown>>
 
-/** Every op whose effect on the list is known before the daemon answers. `AppModel.act` draws it on the click. */
 const EDITS: Readonly<Record<string, (id: string, args: Args) => TasksEdit>> = {
   "task.pin": (id, a) => patch(id, { pinned: a.pinned === true }),
   "task.keep": (id, a) => patch(id, { kept: a.kept === true } as Partial<TaskRow>),

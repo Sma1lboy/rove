@@ -1,23 +1,13 @@
-/**
- * Narrow layout: dragging a panel right is its back button. The content panel goes back to the task list;
- * a full-screen dialog names its own panels with `backPanel`. The panel rides the finger over what is
- * under it, then slides off or springs back. Anywhere on the panel, not only its left edge, which
- * belongs to the browser's own history swipe.
- */
-
 import { backToTasks, isNarrow, narrowPane } from "./layout.ts"
 import { createStore } from "./store.ts"
 
 const SLOP_PX = 10
 const SETTLE_MS = 200
-/** What a sideways drag already means something in: a caret. */
 const OWN = "input, textarea, select, [contenteditable]"
 const PANEL = "[data-back-panel]"
 
-/** A back swipe is on screen, and whose: the app's content panel (`narrow-back`) or a `backPanel`. */
 export const backSwiping = createStore<"app" | "panel" | null>(null)
 
-/** A ref for a panel a back swipe drags; `onBack` runs once it has slid off. */
 export const backPanel = (onBack: () => void) => (el: HTMLElement | null) => {
   if (!el) return
   el.dataset.backPanel = ""
@@ -28,7 +18,6 @@ export const backPanel = (onBack: () => void) => (el: HTMLElement | null) => {
   }
 }
 
-/** The panel a touch on `target` would drag: the nearest `backPanel`, else the content panel when nothing covers it. */
 function panelFor(target: Element): HTMLElement | null {
   const marked = target.closest<HTMLElement>(PANEL)
   if (marked) return marked
@@ -36,10 +25,8 @@ function panelFor(target: Element): HTMLElement | null {
   return document.querySelector<HTMLElement>(".app > main")
 }
 
-/** Past the slop, only a mostly rightward drag takes the panel; anything else stays a scroll or a tap. */
 export const startsBack = (dx: number, dy: number): boolean => dx > 0 && dx > Math.abs(dy)
 
-/** Let go a third of the way across, or after a quick flick. */
 export const completesBack = (dx: number, width: number, ms: number): boolean =>
   dx >= width / 3 || (dx >= 40 && ms < 250)
 
@@ -60,7 +47,6 @@ export function swipeBackToTasks(): void {
       else backToTasks()
       backSwiping.set(null)
     }
-    // Gone back, the panel keeps its place off screen: a dialog still fades out there.
     const to = back ? panel.offsetWidth : 0
     panel.style.setProperty("--back-x", `${to}px`)
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -77,7 +63,6 @@ export function swipeBackToTasks(): void {
     (e) => {
       const { target } = e
       drag = null
-      // A panel still sliding is not grabbed again.
       if (backSwiping.get() || e.touches.length !== 1 || !isNarrow() || !(target instanceof Element)) return
       if (target.closest(OWN) || scrollsSideways(target)) return
       const panel = panelFor(target)
@@ -85,7 +70,6 @@ export function swipeBackToTasks(): void {
     },
     { passive: true },
   )
-  // Capture: once the panel moves, the terminal under the finger must not scroll with it.
   document.addEventListener(
     "touchmove",
     (e) => {
@@ -94,7 +78,6 @@ export function swipeBackToTasks(): void {
       if (!drag.on) {
         const dy = e.touches[0].clientY - drag.y
         if (Math.hypot(dx, dy) < SLOP_PX) return
-        // A drag that selects text is a selection.
         if (e.touches.length !== 1 || !startsBack(dx, dy) || !document.getSelection()?.isCollapsed) {
           drag = null
           return

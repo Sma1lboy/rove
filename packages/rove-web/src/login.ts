@@ -1,8 +1,3 @@
-/**
- * Password login (`rove --web --set-password`). A right password gets a device token of its own,
- * stored exactly as a `#token=` link's; signing out forgets it here and revokes it on the bridge.
- */
-
 import { forgetToken, saveToken, storedToken } from "./auth.ts"
 import { bridgeFetch } from "./relay-transport.ts"
 
@@ -15,7 +10,6 @@ export type LoginOutcome =
   | { readonly kind: "lockedHost" }
   | { readonly kind: "unreachable" }
 
-/** The bridge's answer to `POST /login`, as the login screen shows it. */
 export function loginOutcome(status: number, body: unknown): LoginOutcome {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>
   if (status === 200 && typeof b.token === "string" && /^[A-Za-z0-9_-]{43}$/.test(b.token)) {
@@ -30,7 +24,6 @@ export function loginOutcome(status: number, body: unknown): LoginOutcome {
   return { kind: "unreachable" }
 }
 
-/** True when the bridge has a password set; without one `/login` is just the app shell. */
 export async function passwordLoginOn(fetchFn: Fetch = bridgeFetch): Promise<boolean> {
   try {
     const res = await fetchFn("/login", { headers: { Accept: "application/json" }, cache: "no-store" })
@@ -42,7 +35,6 @@ export async function passwordLoginOn(fetchFn: Fetch = bridgeFetch): Promise<boo
   }
 }
 
-/** True when the bridge runs on this computer and asks its own browser for no token. */
 export async function openWithoutToken(fetchFn: Fetch = bridgeFetch): Promise<boolean> {
   try {
     const res = await fetchFn("/auth", { headers: { Accept: "application/json" }, cache: "no-store" })
@@ -69,7 +61,6 @@ export async function submitPassword(password: string, fetchFn: Fetch = bridgeFe
   }
 }
 
-/** Forget this browser's token and revoke it on the bridge (a no-op there for the shared token). */
 export async function signOut(fetchFn: Fetch = bridgeFetch): Promise<void> {
   const token = storedToken()
   forgetToken()

@@ -1,16 +1,12 @@
-/** The diff view's strip above the rows: the scope menu, hide-whitespace, totals, and the jump/fold buttons. */
-
 import type { ReactNode } from "react"
 import { t } from "./i18n/index.ts"
 import { Button } from "./ui/button.tsx"
 
 export function DiffToolbar(props: {
-  /** `main → All changes ▾`, when the task has a base. */
   picker: ReactNode
   ignoreWs: boolean
   onToggleWs: () => void
   files: number
-  /** `effort 3/5 · 2 tests`: the rule-based shape of the change. */
   shape: string
   added: number
   removed: number
@@ -18,7 +14,6 @@ export function DiffToolbar(props: {
   allFolded: boolean
   onFoldAll: () => void
   onNextFile: () => void
-  /** Null when no comment is on screen. */
   onNextComment: (() => void) | null
 }) {
   return (

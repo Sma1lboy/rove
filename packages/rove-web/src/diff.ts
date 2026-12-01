@@ -1,9 +1,3 @@
-/**
- * Unified diff → display rows with gutter numbers. A review note anchors to
- * the gutter number the row shows (new-file for added/context rows, old-file
- * for removed), the TUI's `DiffComment.line` contract (`worktree/diff-comments.ts`).
- */
-
 export type DiffRowKind = "file" | "hunk" | "add" | "del" | "ctx" | "meta"
 
 export interface DiffRow {
@@ -11,20 +5,13 @@ export interface DiffRow {
   readonly text: string
   readonly oldNo: number | null
   readonly newNo: number | null
-  /** The file this row belongs to (combined diffs carry several). */
   readonly path: string | null
-  /** A removed row whose old-side number counts lines of a base the agent never saw: no note anchors to it. */
   readonly foreignOld?: true
 }
 
 const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/
 
-export function parseUnifiedDiff(
-  text: string,
-  fallbackPath: string | null = null,
-  /** Old-side numbers belong to a base picked by hand, so removed rows carry no note anchor. */
-  foreignBase = false,
-): DiffRow[] {
+export function parseUnifiedDiff(text: string, fallbackPath: string | null = null, foreignBase = false): DiffRow[] {
   const rows: DiffRow[] = []
   let oldNo = 0
   let newNo = 0
@@ -47,7 +34,6 @@ export function parseUnifiedDiff(
       continue
     }
     if (!inHunk) {
-      // index / --- / +++ / mode lines: shown dim, never anchored.
       rows.push({ kind: "meta", text: line, oldNo: null, newNo: null, path })
       continue
     }
@@ -67,7 +53,6 @@ export function parseUnifiedDiff(
   return rows
 }
 
-/** Plain file content as rows, numbered like a diff's new side. */
 export function codeRows(text: string, path: string): DiffRow[] {
   return text
     .replace(/\n$/, "")
@@ -75,7 +60,6 @@ export function codeRows(text: string, path: string): DiffRow[] {
     .map((line, i) => ({ kind: "ctx", text: line, oldNo: null, newNo: i + 1, path }))
 }
 
-/** The number a note on this row anchors to; null on rows a note can't sit on. */
 export function displayLine(row: DiffRow): number | null {
   return row.kind === "del"
     ? row.foreignOld
@@ -86,13 +70,11 @@ export function displayLine(row: DiffRow): number | null {
       : null
 }
 
-/** A range as text for the engine's prompt: its own `@path` file mention, then the lines in words. */
 export function chatReference(range: { path: string; line: number; startLine?: number }): string {
   const lines = range.startLine ? `lines ${range.startLine}-${range.line}` : `line ${range.line}`
   return `@${range.path} (${lines}) `
 }
 
-/** `v` anchor + cursor → the note's range, like the TUI's `commentRange`. */
 export function noteRange(
   rows: readonly DiffRow[],
   cursor: number,
@@ -112,7 +94,6 @@ export function noteRange(
     : { path: at.path, startLine: Math.min(start, end), line: Math.max(start, end) }
 }
 
-/** A note's range plus the row indexes it spans (`first..last`), the rows its quoted code comes from. */
 export interface NoteTarget {
   readonly path: string
   readonly line: number
@@ -128,7 +109,6 @@ export function noteTarget(rows: readonly DiffRow[], cursor: number, anchor: num
   return { ...range, first: spans ? Math.min(anchor, cursor) : cursor, last: spans ? Math.max(anchor, cursor) : cursor }
 }
 
-/** Indexes of the rows shown when the files in `folded` show only their header row. */
 export function visibleIndexes(rows: readonly DiffRow[], folded: ReadonlySet<string>): number[] {
   const shown: number[] = []
   let hiding = false
@@ -139,7 +119,6 @@ export function visibleIndexes(rows: readonly DiffRow[], folded: ReadonlySet<str
   return shown
 }
 
-/** Added and removed line counts per file, keyed by the file's header row. */
 export function fileStats(rows: readonly DiffRow[]): Map<number, { added: number; removed: number }> {
   const stats = new Map<number, { added: number; removed: number }>()
   let at = -1

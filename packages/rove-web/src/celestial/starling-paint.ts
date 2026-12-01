@@ -81,7 +81,6 @@ function openingStar(
 ) {
   const fade = 1 - presence
   const pulse = 0.5 + 0.5 * Math.sin(time * (1.6 + bird.pace) + bird.phase)
-  // Snap the core to a whole cell: antialiasing alone can erase a star on a phone.
   ink.save()
   ink.setTransform(
     1,
@@ -178,7 +177,6 @@ function drawFlock(ink: CanvasRenderingContext2D, time: number, small: boolean, 
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 
-/** All reads and dithering stay on the small field, even on Retina displays. */
 export function starlingPainter(canvas: HTMLCanvasElement) {
   const field = document.createElement("canvas")
   const ink = field.getContext("2d", { willReadFrequently: true })

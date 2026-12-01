@@ -1,8 +1,3 @@
-/**
- * The TUI's choose-one chip row: one Tab stop, Left/Right (and h/l) move the choice and the
- * focus with it, a click picks.
- */
-
 import { useRef } from "react"
 import { CHIPS_ROW, chipClass } from "./ui/form.ts"
 
@@ -10,7 +5,6 @@ export interface Chip {
   readonly id: string
   readonly label: string
   readonly title?: string
-  /** A trailing dot for a choice that exists but is not ready. */
   readonly dim?: boolean
 }
 
@@ -22,7 +16,6 @@ export function ChipRow(props: {
   onChange: (id: string) => void
 }) {
   const root = useRef<HTMLDivElement>(null)
-  // Holds the latest choice, so two quick presses step twice before React re-renders.
   const current = useRef(props.value)
   current.current = props.value
   const move = (e: React.KeyboardEvent, dir: 1 | -1) => {
@@ -32,7 +25,6 @@ export function ChipRow(props: {
     if (!next) return
     current.current = next.id
     props.onChange(next.id)
-    // The chip re-renders with tabIndex 0; focus follows once it does.
     requestAnimationFrame(() => root.current?.querySelector<HTMLElement>("[aria-pressed=true]")?.focus())
   }
   return (

@@ -1,7 +1,6 @@
 import { appearanceEn, appearanceZh } from "./settings-appearance.ts"
 import { connectorsEn, connectorsZh } from "./settings-connectors.ts"
 
-/** `settings`, `prefs`, `keys`, `pages` messages. English is the source of truth; `zh: typeof en` keeps the shapes locked together. */
 export const en = {
   settings: {
     title: "Settings",
@@ -179,7 +178,6 @@ export const en = {
   pages: {
     attachTooLarge: "{name} is larger than 500 MB",
     new: "[ new ]",
-    /** A phone's bottom-bar + on that page, named for a screen reader. */
     newRoutine: "New routine",
     newCard: "New issue",
     deleteIssue: "Delete issue",

@@ -1,12 +1,6 @@
-/**
- * Overlays fade out as a DOM copy: the React tree (its effects, its window key listeners) goes at once,
- * so a closing dialog can't eat the next key or fire twice; only its pixels linger for the fade.
- */
-
 import { hud } from "./prefix-state.ts"
 import { LEAVE_MS, dialog, menu, reducedMotion } from "./ui.ts"
 
-/** Copies every `selector` match still on screen into an inert `is-leaving` ghost; the CSS fades it. */
 function leaveCopies(selector: string): void {
   if (reducedMotion()) return
   for (const el of document.querySelectorAll<HTMLElement>(`${selector}:not(.is-leaving)`)) {
@@ -15,7 +9,6 @@ function leaveCopies(selector: string): void {
     ghost.inert = true
     ghost.setAttribute("aria-hidden", "true")
     document.body.append(ghost)
-    // A clone starts unscrolled and without typed text; the fade should show what was there.
     const from = el.querySelectorAll<HTMLElement>("*")
     const to = ghost.querySelectorAll<HTMLElement>("*")
     from.forEach((node, i) => {
@@ -39,7 +32,6 @@ function finishScrimFade(): void {
   }
 }
 
-/** Subscribed before React's own listeners (module order), so the old DOM is still there to copy. */
 export function watchLeaving(): void {
   let lastDialog = dialog.get()
   let closedAt = Number.NEGATIVE_INFINITY
@@ -49,7 +41,6 @@ export function watchLeaving(): void {
       closedAt = performance.now()
       leaveCopies(".overlay")
     } else if (next !== null) {
-      // A dialog replacing another (directly, or the palette closing then running one) keeps the scrim.
       const swap = lastDialog !== null || performance.now() - closedAt < LEAVE_MS
       dropGhosts(".overlay")
       if (swap) requestAnimationFrame(finishScrimFade)

@@ -1,9 +1,3 @@
-/**
- * Reads a side panel back from localStorage. Three shapes arrive: the columns this writes, the tab
- * groups (`top` / `bottom`) it wrote before, and the two keys before those (`panelTab`, `panelUrl`).
- * Anything unreadable is dropped, so the task falls back to a fresh panel.
- */
-
 import { blankBrowser, openUrl, parseBrowser } from "./browser-tabs.ts"
 import type { PanelKind } from "./panel-model.ts"
 import { type Column, type DiffScope, type TaskPanel, inKindOrder, newPanel, showFile } from "./panel-model.ts"
@@ -34,7 +28,6 @@ function parseWeights(raw: unknown, columns: readonly Column[]): TaskPanel["weig
   return Object.fromEntries(entries)
 }
 
-/** The tab groups' tabs, in group order (top, then bottom), with the order they were shown in. */
 function oldTabs(r: Record<string, unknown>): { tabs: Record<string, unknown>[]; recent: string[] } | null {
   const groups = [r.top, r.bottom].map((group) =>
     group && typeof group === "object" && "tabs" in group && Array.isArray(group.tabs) ? group.tabs : null,
@@ -47,10 +40,6 @@ function oldTabs(r: Record<string, unknown>): { tabs: Record<string, unknown>[];
   return { tabs, recent }
 }
 
-/**
- * Tab groups into columns: each kind that had a tab becomes a column, in its fixed place; the Diff
- * column keeps the diff shown last, the Browser all its tabs.
- */
 function fromGroups(r: Record<string, unknown>): TaskPanel | null {
   const old = oldTabs(r)
   if (!old) return null
@@ -77,7 +66,6 @@ function fromGroups(r: Record<string, unknown>): TaskPanel | null {
   return { columns: inKindOrder(columns), weights: {} }
 }
 
-/** A stored panel back into shape; null when nothing usable is in it. */
 export function parsePanel(raw: unknown): TaskPanel | null {
   if (!raw || typeof raw !== "object") return null
   const r = raw as Record<string, unknown>
@@ -88,12 +76,10 @@ export function parsePanel(raw: unknown): TaskPanel | null {
     if (col && !columns.some((c) => c.kind === col.kind)) columns.push(col)
   }
   const panel = { columns: inKindOrder(columns), weights: parseWeights(r.weights, columns) }
-  // The File column a panel once had: its file is a Browser tab now.
   const file = r.columns.find((c) => c?.kind === "file" && typeof c.path === "string" && c.path !== "")
   return file ? showFile(panel, file.path) : panel
 }
 
-/** What the panel kept before it had tabs: the view it was on (a diff's file was never kept) and the Browser's last address. */
 function fromLegacy(view: unknown, url: unknown): TaskPanel {
   const files = newPanel()
   const address = typeof url === "string" && url !== "" ? url : ""
@@ -110,7 +96,6 @@ function entriesOf(raw: string | null): [string, unknown][] {
   }
 }
 
-/** The newest `REMEMBERED_TASKS` tasks, the one written last at the end. */
 export function remember(
   panels: Readonly<Record<string, TaskPanel>>,
   taskId: string,
@@ -122,10 +107,6 @@ export function remember(
   return next
 }
 
-/**
- * Every task's panel from storage. `legacy` is what the two keys this replaced held (`panelTab`,
- * `panelUrl`); those tasks join, older than the ones already here, and the caller then drops the keys.
- */
 export function loadPanels(
   stored: string | null,
   legacy: { tab: string | null; url: string | null },

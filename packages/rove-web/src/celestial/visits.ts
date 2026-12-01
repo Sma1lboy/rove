@@ -12,15 +12,12 @@ function lastSky(): string | null {
 
 let previous = lastSky()
 
-/** Advance on opening a composer; renders, history and restored drafts keep the same sky. */
 export function nextSky(): SkyScene {
   const index = scenes.findIndex((scene) => scene === previous)
   const next = scenes[(index + 1) % scenes.length]
   previous = next
   try {
     sessionStorage.setItem(KEY, next)
-  } catch {
-    // The current tab still has its sequence.
-  }
+  } catch {}
   return next
 }

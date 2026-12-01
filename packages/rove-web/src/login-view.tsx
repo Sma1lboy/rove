@@ -1,5 +1,3 @@
-/** The password screen a page without a token shows when the bridge has a password set. */
-
 import { useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import { type LoginOutcome, submitPassword } from "./login.ts"

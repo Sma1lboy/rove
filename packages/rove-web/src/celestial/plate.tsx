@@ -23,7 +23,6 @@ function paint(canvas: HTMLCanvasElement, cells: Uint8Array): void {
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, COLS * PITCH, ROWS * PITCH)
-  // Tokens are read per frame so a theme switch repaints in the new palette.
   const style = getComputedStyle(canvas)
   for (let ink = SUBTLE; ink <= ACCENT; ink++) {
     ctx.fillStyle = style.getPropertyValue(TOKEN[ink] ?? "") || style.color
@@ -77,7 +76,6 @@ export function CelestialPlate({ scene }: { scene: SkyScene }) {
       sync()
     })
     seen.observe(canvas)
-    // A motionless plate still follows a theme change.
     const theme = new MutationObserver(() => {
       if (visible && motion.matches) draw()
     })

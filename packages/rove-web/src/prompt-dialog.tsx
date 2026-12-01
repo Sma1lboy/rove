@@ -1,9 +1,3 @@
-/**
- * A plugin's input dialog (`rove api prompt`) on the web, the TUI's host dialog's twin: the bridge
- * pushes the question as `prompt`, and the answer (or the cancel, when the dialog closes without
- * one) goes back over `ui.promptReply`. The first client to answer wins; a later one is told so.
- */
-
 import { en as commonEn, zh as commonZh } from "@sma1lboy/rove-core/i18n/messages/common.ts"
 import { useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
@@ -30,7 +24,6 @@ function PromptDialog({ client, prompt }: { client: BridgeClient; prompt: Prompt
   const [value, setValue] = useState(prompt.initial ?? "")
   const answered = useRef(false)
   const { busy, error, submit } = useSubmit()
-  // Esc, a click outside or Cancel unmounts the dialog: that is the plugin's cancel.
   useEffect(
     () => () => {
       if (!answered.current) void client.request("ui.promptReply", { promptId: prompt.promptId }).catch(() => {})
@@ -66,7 +59,6 @@ function PromptDialog({ client, prompt }: { client: BridgeClient; prompt: Prompt
   )
 }
 
-/** Show a pushed question, unless the user is already in another dialog (then it waits for its timeout). */
 export function openPrompt(client: BridgeClient, prompt: PromptPush): void {
   if (dialog.get()) return
   dialog.set(<PromptDialog key={prompt.promptId} client={client} prompt={prompt} />)

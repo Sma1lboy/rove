@@ -1,4 +1,3 @@
-/** `quote` (terminal selection into the prompt) and `snippets` (saved `@name` prompts) messages. English is the source of truth. */
 export const en = {
   quote: {
     action: "[ quote ]",
@@ -19,7 +18,6 @@ export const en = {
     remove: "[ remove ]",
     removed: "Removed @{name}",
     badName: "A name is letters, digits, - or _, up to 32.",
-    /** A phone's buttons and rows, without the terminal's brackets. */
     phone: { add: "Add snippet", save: "Save", cancel: "Cancel", remove: "Delete snippet" },
   },
 }

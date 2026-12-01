@@ -1,5 +1,3 @@
-/** A file's Browser tab and its Diff column point at each other: `[ diff ]` from the file, `[ file ]` from its diff. */
-
 import { useEffect, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { parseUnifiedDiff } from "./diff.ts"
@@ -8,7 +6,6 @@ import { openDiff, openFile } from "./panel-state.ts"
 import { requestRemembered } from "./remembered.ts"
 import { Button } from "./ui/button.tsx"
 
-/** `file`: this is the file itself, so the link opens the diff beside it; otherwise the file. */
 export function OtherViewLink(props: { taskId: string; path: string; file: boolean }) {
   const open = () =>
     props.file
@@ -23,7 +20,6 @@ export function OtherViewLink(props: { taskId: string; path: string; file: boole
   )
 }
 
-/** The new-side line numbers the working tree added or changed in `path`; null until read, or when `on` is false. */
 export function useChangedLines(
   client: BridgeClient,
   taskId: string,

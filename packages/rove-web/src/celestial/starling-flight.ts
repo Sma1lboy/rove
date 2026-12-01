@@ -32,7 +32,6 @@ export const backgroundStars = Array.from({ length: 12 }, () => ({
   phase: random() * 2 * Math.PI,
 }))
 
-// Time and position along the flock's turn; tangents match across keyframes.
 const path = [
   [-2, 174, 174],
   [0, 222, 172],
@@ -91,7 +90,6 @@ export function flightPosition(bird: Starling, time: number) {
   const width = 43 + 15 * Math.sin(time * 0.61) + 17 * wave
   const along = bird.along * 67 + 8 * Math.sin(time * 0.58 + bird.phase)
   const across = bird.across * width + wave * 18 + (bird.depth - 0.5) * 25 + 6 * Math.sin(time * 0.72 + bird.phase)
-  // The three foreground birds overtake the flock on the downward pass.
   const near = bird.near ? smooth((time - 5) / 3) * (1 - smooth((time - 11.6) / 2.1)) : 0
   return {
     x: x + dx * along - dy * across + near * (bird.depth - 0.5) * 135,

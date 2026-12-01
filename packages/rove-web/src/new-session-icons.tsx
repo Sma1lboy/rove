@@ -1,5 +1,3 @@
-/** The New session composer's chip glyphs. */
-
 import * as C from "./ui/composer.ts"
 
 export function FolderIcon() {

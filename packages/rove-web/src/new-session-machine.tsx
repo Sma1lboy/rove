@@ -1,5 +1,3 @@
-/** The New session composer's other-machine parts: the machine chip, that machine's project list, a branch chip that takes a typed ref, and Start there. */
-
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import { isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { useEffect, useState } from "react"
@@ -25,16 +23,13 @@ import { CHIP_WORD, EMPTY_NOTE, ICON, NOTE } from "./ui/composer.ts"
 import { ROW_TITLE_RUNNING } from "./ui/row.ts"
 import { BusyDots } from "./ui/status-dots.tsx"
 
-/** The i18n key for each `machines.repos` reason that has a line of its own; any other reason shows the machine's message. */
 const REASON_COPY: Readonly<Record<string, string>> = {
   offline: "newSession.remoteOffline",
   outdated: "newSession.remoteOutdated",
 }
 
-/** `machines.repos` for this machine: its repos by id, to find a project picked here on another machine. */
 export const LOCAL = "local"
 
-/** The machine chip's "let Rove place it" row, and `task.spawn`'s `machine` for it. */
 export const AUTO = "auto"
 const AUTO_KEY = "rove.newSession.autoMachine"
 
@@ -55,14 +50,12 @@ interface RemoteReply {
 export interface RemoteRepos {
   readonly repos: readonly RemoteRepo[]
   readonly loaded: boolean
-  /** Why the list is empty when it could not be read; "" otherwise. */
   readonly problem: string
 }
 
 const readRepos = (model: AppModel, machine: string): Promise<RemoteReply> =>
   requestRemembered<RemoteReply>(model, "machines.repos", { machine })
 
-/** Read every online machine's project list, and this one's by id (`local`), before one is picked. */
 export function usePrefetchRemoteRepos(model: AppModel, machines: readonly MachineRow[]): void {
   const online = machines
     .filter((m) => m.state === "online")
@@ -77,7 +70,6 @@ interface EnginesReply {
   readonly engines: readonly RemoteEngine[]
 }
 
-/** The engines `machine` lists, each with whether its CLI is there: none until it answers, when it cannot say, or for this machine (""). */
 export function useRemoteEngines(model: AppModel, machine: string): readonly RemoteEngine[] {
   const [state, setState] = useState<{ readonly machine: string; readonly reply: EnginesReply } | null>(null)
   useEffect(() => {
@@ -96,7 +88,6 @@ export function useRemoteEngines(model: AppModel, machine: string): readonly Rem
   return reply?.engines ?? []
 }
 
-/** The engine chip's choice on `machine`: its engines once it lists them, and the first it has when it lacks the picked one. `missing` is undefined for this machine (""). */
 export function useEnginesOn<E extends { readonly id: string; readonly name: string }>(
   model: AppModel,
   machine: string,
@@ -108,10 +99,6 @@ export function useEnginesOn<E extends { readonly id: string; readonly name: str
   return { engines: there.rows, engine, setEngine: choice.setEngine, missing: machine ? there.missing : undefined }
 }
 
-/**
- * Keeps the project across a machine switch. Call the result at the switch with the machine left (`LOCAL` for this
- * one; "" carries nothing) and the pick there; once both lists are in, `onPick` gets the pick on the new machine.
- */
 export function useCarriedPick(
   model: AppModel,
   list: RemoteRepos,
@@ -121,17 +108,12 @@ export function useCarriedPick(
   const fromList = useRemoteRepos(model, carry?.from ?? "")
   useEffect(() => {
     if (!carry || !fromList.loaded || !list.loaded) return
-    // A machine that could not list its repos is not asked to clone one.
     if (!list.problem) onPick(carriedPick(carry.ref, fromList.repos, list.repos))
     setCarry(null)
   }, [carry, fromList, list, onPick])
   return (from, ref) => setCarry(from && ref ? { from, ref } : null)
 }
 
-/**
- * The composer's other-machine state: which machine ("" = this one), its project list and the pick there,
- * the ref to branch from, and whether the engine runs there too (off: the agent is this machine's).
- */
 export function useRemoteTarget<E extends { readonly id: string; readonly name: string }>(
   model: AppModel,
   seed: { readonly machine?: string | undefined; readonly repo?: string | undefined },
@@ -139,7 +121,6 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
 ) {
   const machines = useMachines(model)
   const [machine, setMachine] = useState(seed.machine ?? "")
-  // Auto keeps the composer on this machine's projects and engines; the machine is chosen at Start.
   const [auto, setAuto] = useState(() => !seed.machine && storedAuto())
   const remoteList = useRemoteRepos(model, machine)
   const [engineThere, setEngineThere] = useState(false)
@@ -148,7 +129,6 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
   const [pick, setPick] = useState<RemotePick | null>(null)
   const [base, setBase] = useState("")
   const carry = useCarriedPick(model, remoteList, (carried) => setPick((now) => now ?? carried))
-  // The project a rail row named on another machine is picked once that machine's list is in.
   // biome-ignore lint/correctness/useExhaustiveDependencies: seeded once per list load; a later pick or machine switch stands
   useEffect(() => {
     if (!machine || !remoteList.loaded || machine !== seed.machine) return
@@ -168,7 +148,6 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
     setPick,
     base,
     setBase,
-    /** Switch machines, carrying the project picked on the one left (`localPick` when that is this machine). */
     switchTo(picked: string, localPick: string): void {
       const alias = picked === AUTO ? "" : picked
       setAuto(picked === AUTO)
@@ -183,7 +162,6 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
   }
 }
 
-/** `machine`'s repos by id, from the prefetched list while it rereads; nothing is asked for this machine (""). */
 export function useRemoteRepos(model: AppModel, machine: string): RemoteRepos {
   useLocale()
   const [state, setState] = useState<{
@@ -202,7 +180,6 @@ export function useRemoteRepos(model: AppModel, machine: string): RemoteRepos {
     }
   }, [model, machine])
   if (!machine) return { repos: [], loaded: true, problem: "" }
-  // A reply for the machine picked before this one is not this one's list.
   const live = state?.machine === machine ? state : undefined
   const cached = lastReply<RemoteReply>(model, "machines.repos", { machine })
   if (!live && !cached) return { repos: [], loaded: false, problem: "" }
@@ -232,10 +209,8 @@ function MachineIcon() {
   )
 }
 
-/** Auto, this machine, then every registered one; a machine that is not online is listed with its state and cannot be picked. */
 export function MachineChip(props: {
   machines: readonly MachineRow[]
-  /** The picked machine's alias; "" = this machine, `AUTO` = Rove places it at Start. */
   value: string
   onPick: (alias: string) => void
 }) {
@@ -288,14 +263,11 @@ export function MachineChip(props: {
 }
 
 export interface AgentPlace {
-  /** The picked machine's name. */
   readonly machine: string
-  /** The engine runs on `machine`; false (the default) = the agent is this machine's and only the work is there. */
   readonly there: boolean
   readonly onPick: (there: boolean) => void
 }
 
-/** Where the agent runs for a task on another machine, one step down in the composer's `⋯`. */
 export function AgentPlaceMenu(props: AgentPlace & { onBack: () => void }) {
   const { machine } = props
   return (
@@ -318,7 +290,6 @@ export function AgentPlaceMenu(props: AgentPlace & { onBack: () => void }) {
   )
 }
 
-/** The ref a task on another machine branches from: that machine's current branch, or a ref typed here (this page cannot list its branches). */
 export function RemoteBranchChip(props: { value: string; onPick: (ref: string) => void }) {
   const [query, setQuery] = useState("")
   const typed = query.trim()
@@ -343,13 +314,11 @@ export function RemoteBranchChip(props: { value: string; onPick: (ref: string) =
   )
 }
 
-/** Start on another machine through `task.spawn`: that machine's `add` runs there (cloning first when asked) with its own credentials. Resolves to the new task's id. */
 export async function spawnOnMachine(model: AppModel, input: RemoteStartInput): Promise<string | undefined> {
   const res = await model.client.request<{ taskIds: string[] }>("task.spawn", remoteSpawnArgs(input))
   return res.taskIds[0]
 }
 
-/** Clone progress and the last failure, floating over the composer. A full disk gets its own words and a Retry of the clone or start that failed: the fix is outside Rove. */
 export function ComposerNote(props: {
   progress: string | null
   error: string | null
@@ -379,7 +348,6 @@ export function ComposerNote(props: {
   )
 }
 
-/** A refusal in the composer's slot: git error's own words for a failed clone, the machine's message otherwise. */
 export function startError(err: unknown): string {
   if (err instanceof BridgeRequestError && err.code === "CLONE_FAILED") {
     return tc("newTask", "error.cloneFailed", { error: err.message })

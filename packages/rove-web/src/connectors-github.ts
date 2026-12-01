@@ -1,9 +1,3 @@
-/**
- * Settings → Connectors → GitHub: what each machine's `gh` says. Rove's account is this machine's own
- * login; a machine's row is a mark comparing its account to that one. The bridge answers a machine it
- * cannot reach with a `reason`, not an error, so every row has a state to show.
- */
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { errorText } from "./dialogs.tsx"
 import { type MachineRow, useMachines } from "./machines-view.tsx"
@@ -31,7 +25,6 @@ export interface GithubStatus {
 
 export type FailReason = "offline" | "outdated" | "denied" | "failed"
 
-/** One machine's answer; `status` is null when it could not give one. */
 export interface Probe {
   readonly status: GithubStatus | null
   readonly reason?: FailReason
@@ -51,10 +44,8 @@ export type Mark =
   | "denied"
   | "failed"
 
-/** This machine's key in the probe table; a remote machine's key is its alias. */
 export const LOCAL = ""
 
-/** How a machine's GitHub sign-in compares to Rove's account. */
 export function markOf(probe: Probe | undefined, machine: MachineRow["state"] | null, rove: string | null): Mark {
   if (machine === "offline") return "offline"
   if (machine === "unsupported" || machine === "mismatch") return "outdated"
@@ -77,7 +68,6 @@ export function useGithubConnector(model: AppModel) {
   const machines = useMachines(model)
   const [fresh, setProbes] = useState<Readonly<Record<string, Probe>>>({})
   const [refreshing, setRefreshing] = useState(false)
-  // What each machine said last time shows at once while it is asked again, so reopening the page moves nothing.
   const probes = useMemo(() => {
     const seen: Record<string, Probe> = {}
     for (const key of [LOCAL, ...machines.map((m) => m.alias)]) {
@@ -92,7 +82,6 @@ export function useGithubConnector(model: AppModel) {
 
   const probe = useCallback(
     async (key: string): Promise<void> => {
-      // A request that failed (a bridge mid-restart) keeps the last answer rather than reading as signed out.
       const next = await requestRemembered<Probe>(client, "github.status", argsOf(key)).catch(
         (e): Probe =>
           lastReply<Probe>(client, "github.status", argsOf(key)) ?? {
@@ -115,10 +104,8 @@ export function useGithubConnector(model: AppModel) {
     }
   }, [probe, online])
 
-  // On open, not on mount: asked before the socket is up, every probe fails.
   useEffect(() => client.onOpen(() => void refresh()), [client, refresh])
 
-  // Poll only the machines mid sign-in. One that just finished may have signed others in: look at all again.
   useEffect(() => {
     const busy = new Set(Object.entries(probes).flatMap(([key, p]) => (loginBusy(p.status) ? [key] : [])))
     const finished = [...busyBefore.current].some((key) => !busy.has(key))

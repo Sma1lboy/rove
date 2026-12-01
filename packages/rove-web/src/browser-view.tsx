@@ -1,11 +1,3 @@
-/**
- * The side panel's Browser: an address bar over an iframe, or over a file of the task read through the
- * bridge (its path is the address). A frame only shows what the browser can reach and the site lets a
- * page embed, and a refusal is silent, so the open-in-a-new-tab button beside a web address always
- * works. Back and forward walk the addresses opened here; moves inside the frame are the frame's own
- * (a cross-origin page's history cannot be read).
- */
-
 import { useEffect, useRef, useState } from "react"
 import { BrowserAnnotate } from "./browser-annotate.tsx"
 import { canCapture } from "./browser-capture.ts"
@@ -49,7 +41,6 @@ function Glyph({ d }: { d: string }) {
   )
 }
 
-/** A tab with no address: the pages this task serves, one click each, over the hint. */
 function BlankTab(props: { model: AppModel; taskId: string; onOpen: (url: string) => void }) {
   const ports = usePagePorts(props.model, props.taskId)
   return (
@@ -91,9 +82,7 @@ export function BrowserView({
   model: AppModel
   taskId: string
   tab: BrowserTab
-  /** The task's directory on its machine: what a file's address is shown under. */
   root: string | undefined
-  /** This tab is the one on screen. */
   shown: boolean
   restored: boolean
   onClose: () => void
@@ -115,13 +104,11 @@ export function BrowserView({
   const isNative = hasDesktopBrowser()
   const verdict = url && path === null ? canFrame(url, window.location, peerLocal, isNative) : null
 
-  // An address set from outside (`rove api panel-show`, Files, back / forward) loads like a typed one.
   useEffect(() => {
     setDraft(address)
     setProblem(null)
   }, [address])
 
-  // A path's end is the file: a bar too narrow for all of it drops leading folders, never part of a name.
   const [editing, setEditing] = useState(false)
   const [barWidth, setBarWidth] = useState(0)
   useEffect(() => {
@@ -133,7 +120,6 @@ export function BrowserView({
   }, [])
   const shownDraft = path === null || editing || !bar.current ? draft : elideToBar(bar.current, draft, barWidth)
 
-  // An https page is asked first (`browser.probe`) only in iframe mode: native WebContentsView has no frame block.
   const host = verdict ? new URL(url).hostname : ""
   const needsProbe = !isNative && verdict === "yes" && url.startsWith("https:") && !isLoopbackHost(host)
   const { pending, probe } = useFrameProbe(model.client, url, needsProbe)
@@ -153,7 +139,6 @@ export function BrowserView({
   const load = (input: string) => {
     const file = normalizePath(input, root)
     const next = file === "outside" ? null : (file ?? normalizeUrl(input))
-    // An empty field is nothing to load, not a mistake.
     setProblem(file === "outside" ? "outside" : next === null && input.trim() !== "" ? "invalid" : null)
     if (next === null) return
     if (next === url) {
@@ -275,7 +260,6 @@ export function BrowserView({
             <Glyph d="M3 13l.6-2.6L10.9 3.1l2 2L5.6 12.4zM9.6 4.4l2 2" />
           </Button>
         )}
-        {/* The way out when a page refuses to be framed, or cannot be: it works for every address. */}
         {url && path === null ? (
           <a
             className={iconButton({ small: true })}
@@ -316,7 +300,6 @@ export function BrowserView({
           )}
           {annotating && (
             <BrowserAnnotate
-              // Marks belong to the page they were drawn on.
               key={`${url}#${reloads}`}
               model={model}
               taskId={taskId}

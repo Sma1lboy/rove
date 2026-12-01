@@ -1,4 +1,3 @@
-/** `rail`, `inbox` messages. English is the source of truth; `zh: typeof en` keeps the shapes locked together. */
 export const en = {
   rail: {
     markNotice: "Task rows now start with the engine's icon. Change it in Settings → Appearance.",
@@ -59,7 +58,6 @@ export const en = {
     replyPlaceholder: "reply to this session",
     gateKept: "Saved; the engine isn't running and will get it with its next message.",
     gateAnswer: "Answer",
-    /** Sentence case: the phone's sheet, and the desktop rows' buttons and menu. */
     phone: {
       title: "Inbox",
       empty: "Nothing needs you right now.",

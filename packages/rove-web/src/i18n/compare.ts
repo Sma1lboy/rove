@@ -1,4 +1,3 @@
-/** `compare` messages: one prompt run by several engines, the attempts side by side. English is the source of truth; `zh: typeof en` keeps the shapes locked together. */
 export const en = {
   compare: {
     title: "Compare attempts",
@@ -17,7 +16,6 @@ export const en = {
     strip: "[ compare ]",
     stackLabel: "Stacked tasks",
     landBottom: "[ land bottom ]",
-    /** The phone's one-line chain: plain words, no brackets. */
     landBottomPhone: "Land bottom",
     terminal: "[ terminal ]",
     diff: "[ diff ]",

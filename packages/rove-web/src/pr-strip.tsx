@@ -1,5 +1,3 @@
-/** One quiet line of PR actions in the Files pane: only what the task's PR needs now. */
-
 import type { TaskRow } from "rove-bridge/protocol"
 import { prefillEngine } from "./engine-prefill.ts"
 import { t } from "./i18n/index.ts"
@@ -9,7 +7,6 @@ import { archiveFlow } from "./task-flows.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 
-/** The prompt is built bridge-side (`task.prompt`), the way the send flows build theirs. */
 async function prefill(model: AppModel, task: TaskRow, kind: PrPromptKind): Promise<void> {
   try {
     const res = await model.client.request<{

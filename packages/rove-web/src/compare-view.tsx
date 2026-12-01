@@ -1,10 +1,3 @@
-/**
- * The Compare page: the prompt of one parallel round (`add --count` / `--agents`, one `groupId`), then its attempts
- * side by side, each with its status, latest reply and the diff it wrote. Keep one; its terminal and full diff are
- * a click away. It opens from the round's rail row, a task's menu, or straight after a compare Start. On a phone the
- * attempts stack.
- */
-
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import {
@@ -45,7 +38,6 @@ import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "./ui/page.ts"
 import { StatusDots } from "./ui/status-dots.tsx"
 import { PLACEHOLDER_LINE } from "./ui/text.ts"
 
-/** One attempt's latest reply and changes: reread when its status moves or its worktree changes. */
 function useAttemptData(model: AppModel, row: TaskRow) {
   const [reply, setReply] = useState<string | null>(null)
   const [diff, setDiff] = useState<DiffReply | null>(
@@ -81,7 +73,6 @@ function useAttemptData(model: AppModel, row: TaskRow) {
   return { reply, changes: diff ? attemptChanges(diff) : null, refresh: `${changeKey}|${statusKey}` }
 }
 
-/** The change's size, then the change itself; the column's diff action opens the rest. */
 function Changes(props: {
   model: AppModel
   row: TaskRow
@@ -110,7 +101,6 @@ function Changes(props: {
   )
 }
 
-/** The rail's mark for the attempt: its engine's icon (carrying the status when the rail's marks do), or its dots; only dots with no agent behind it. */
 function AttemptMark({ model, row, icon }: { model: AppModel; row: TaskRow; icon: EngineIconData | undefined }) {
   const style = useStatusMarkStyle()
   const tabs = useStore(model.tabs)[row.id]
@@ -134,7 +124,6 @@ function Attempt(props: {
   const { reply, changes, refresh } = useAttemptData(model, row)
   const { look } = statusMark(row.rowStatus)
   const kept = row.kept === true
-  // The task's own page: its terminal first, then its diff in the side panel.
   const showDiff = (path: string) => {
     model.select(row.id)
     openDiff({ taskId: row.id, path, scope: changes?.scope ?? "working" })
@@ -173,7 +162,6 @@ function Attempt(props: {
   )
 }
 
-/** What the round was asked: every attempt got the same prompt, so the first one's stored brief speaks for all. */
 function useRoundPrompt(model: AppModel, taskId: string | undefined): string | null {
   type Reply = { task?: { prompt?: string } }
   const [prompt, setPrompt] = useState<string | null>(() =>

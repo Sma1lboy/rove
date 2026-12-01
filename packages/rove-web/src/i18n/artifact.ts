@@ -1,4 +1,3 @@
-/** `artifact` messages: the Files pane's rendered preview of a markdown, HTML, SVG, image or PDF file. English is the source of truth; `zh: typeof en` keeps the shapes locked together. */
 export const en = {
   artifact: {
     preview: "preview",

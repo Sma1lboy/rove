@@ -1,5 +1,3 @@
-/** The composer's engine and model chips; the engine chip has a compare mode: one prompt to several engines, kept apart as sibling attempts. */
-
 import { type ReactNode, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
@@ -12,11 +10,9 @@ interface EngineRow {
   readonly id: string
   readonly name: string
   readonly ready?: boolean
-  /** The registry's mark (`engines.list`); a ring without one. */
   readonly icon?: EngineIconData
 }
 
-/** In a tight bar the word gives way to `mark`; the word stays the button's name. */
 function TightLabel(props: { mark: ReactNode; word: string }) {
   return (
     <>
@@ -26,21 +22,13 @@ function TightLabel(props: { mark: ReactNode; word: string }) {
   )
 }
 
-/** What the chip shows and Start sends: the engines in pick order, and whether compare mode is on. */
 export interface EnginePicks {
   readonly ids: readonly string[]
   readonly comparing: boolean
-  /** Compare mode on (seeded with the current engine) or off (back to the first of the list). */
   setComparing(on: boolean): void
-  /** Add or drop an engine in compare mode; the list is never emptied. */
   toggle(id: string): void
 }
 
-/**
- * The engines Start will run: the single pick, or the compare list. Compare needs a worktree per attempt, so
- * `available` (not in place, not remote, not ungrouped) gates it; a list picked before that went away is kept
- * but not used.
- */
 export function useEnginePicks(
   choice: { readonly engine: string; readonly setEngine: (id: string) => void },
   available: boolean,
@@ -55,19 +43,15 @@ export function useEnginePicks(
     toggle(id) {
       const next = toggleEngine(ids, id)
       setList(next)
-      // The first pick stays the project's engine for the model chip and the next visit.
       if (next[0] && next[0] !== choice.engine) choice.setEngine(next[0])
     },
   }
 }
 
-/** Nothing to choose between with one engine, so no chip. */
 export function EngineChip(props: {
   choice: { readonly engines: readonly EngineRow[]; readonly engine: string; readonly setEngine: (id: string) => void }
   picks: EnginePicks
-  /** Compare is offered; false = a plain single-engine chip. */
   available: boolean
-  /** Starting on another machine: the engines it has no CLI for. This machine's own readiness says nothing there. */
   missing: ReadonlySet<string> | undefined
 }) {
   const { picks, choice } = props
@@ -151,7 +135,6 @@ export function ModelChip(props: {
   )
 }
 
-/** The model chip's mark in a tight bar: a spark, the engine's own mark already sits beside it. */
 function ModelGlyph() {
   return (
     <svg className={ICON} viewBox="0 0 16 16" aria-hidden="true">

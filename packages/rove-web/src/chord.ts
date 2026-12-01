@@ -1,9 +1,3 @@
-/**
- * A key press as `RoveKeymap` spells it: the candidate strings the TUI's `matchKey()` mints,
- * most specific first, so one comparison covers defaults and the user's `keybindings.yaml`.
- * Modifier order is the dispatcher's (ctrl, cmd, alt, shift).
- */
-
 export interface KeyPress {
   readonly key: string
   readonly code?: string
@@ -25,7 +19,6 @@ const NAMED: Readonly<Record<string, string>> = {
   PageDown: "pagedown",
 }
 
-/** Option rewrites the typed character on a Mac, so name the physical key instead. */
 function nameOf(e: KeyPress): string {
   if (e.altKey && e.code) {
     const letter = /^Key([A-Z])$/.exec(e.code)
@@ -46,12 +39,10 @@ export function chordCandidates(e: KeyPress): string[] {
   const single = name.length === 1
   if (e.shiftKey && !single) mods.push("shift")
   if (mods.length === 0) return e.shiftKey && single ? [...base.map((n) => `shift+${n}`), ...base] : base
-  // A browser can tell Ctrl+Shift+Z from Ctrl+Z, and the grammar has no chord for it: no candidate.
   if (e.shiftKey && single) return []
   return base.map((n) => `${mods.join("+")}+${n}`)
 }
 
-/** A stroke as it is read: `shift+p` is the typed `P`, anything else stays as the keymap spells it. */
 export function strokeText(chord: string): string {
   return chord.startsWith("shift+") && chord.length === "shift+".length + 1
     ? chord.slice("shift+".length).toUpperCase()

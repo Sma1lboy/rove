@@ -1,9 +1,3 @@
-/**
- * The Markdown an agent writes, as a tree the Chat view draws. Deliberately small and safe: headings, fenced code,
- * lists, quotes, pipe tables, paragraphs, and inline code / bold / italic / http(s) links. There is no raw HTML and
- * no other URL scheme, so a message can never inject markup or a `javascript:` link into the page.
- */
-
 export type Inline =
   | { readonly t: "text"; readonly v: string }
   | { readonly t: "code"; readonly v: string }
@@ -75,7 +69,6 @@ export function parseInline(text: string): Inline[] {
     } else if (ch === "h" && !WORD.test(text[i - 1] ?? "")) {
       const m = BARE_URL.exec(rest)
       if (m) {
-        // A sentence's closing punctuation is not part of the address.
         const url = m[0].replace(/[.,;:!?]+$/, "")
         flush()
         out.push({ t: "link", href: url, c: [{ t: "text", v: url }] })

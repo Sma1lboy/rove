@@ -1,8 +1,3 @@
-/**
- * An archived session, read only: its conversation from the engine's history and an Unarchive button. Archiving
- * stopped its processes, so nothing here attaches a terminal or starts one; Unarchive brings the normal view back.
- */
-
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"

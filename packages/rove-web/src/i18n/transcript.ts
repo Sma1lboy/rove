@@ -1,4 +1,3 @@
-/** `transcript` messages: the side panel's Chat tab. English is the source of truth; `zh: typeof en` keeps the shapes locked together. */
 export const en = {
   transcript: {
     you: "You",

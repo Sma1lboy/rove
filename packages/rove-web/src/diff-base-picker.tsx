@@ -1,5 +1,3 @@
-/** `main → All changes ▾`: one menu for what the diff shows, and against which branch, tag or commit (a typed ref works too). */
-
 import { matchBranch } from "@sma1lboy/rove-core/lib/branch-match.ts"
 import { useEffect, useState } from "react"
 import { t } from "./i18n/index.ts"
@@ -56,9 +54,7 @@ export function DiffScopeMenu(props: {
   model: AppModel
   scope: DiffScope
   onScope: (scope: DiffScope) => void
-  /** The task's own base. */
   base: string
-  /** The ref picked by hand; null = the task's base. */
   custom: string | null
   onPick: (ref: string | null) => void
 }) {
@@ -94,7 +90,6 @@ export function DiffScopeMenu(props: {
     <span
       className="relative"
       onKeyDown={(e) => {
-        // Typing here must not reach the diff view's one-letter keys (r reloads, s sends, c comments).
         e.stopPropagation()
         if (e.key === "Escape" && open) {
           setOpen(false)

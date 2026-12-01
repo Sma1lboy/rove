@@ -1,8 +1,3 @@
-/**
- * One column of the side panel: its slim header (a title, or the Browser's tab strip, then expand and
- * close at the right), its view, and the divider that sits between two columns.
- */
-
 import { type PointerEvent, type RefObject, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { type BrowserColumn, browserUrl, mountedTabs, navigate, stepTab } from "./browser-tabs.ts"
@@ -41,7 +36,6 @@ const SCOPE_LABEL = {
   task: "review.scopeTask",
 } as const
 
-/** A column's name in its header: the kind, or for a diff its file (the whole worktree: its scope). */
 function title(col: Exclude<Column, BrowserColumn>): { text: string; hint: string } {
   if (col.kind !== "diff") return { text: t(`panel.${col.kind}`), hint: t(`panel.${col.kind}`) }
   if (col.path === ".") return { text: t(SCOPE_LABEL[col.scope]), hint: t("preview.whole") }
@@ -89,11 +83,6 @@ function WindowButtons({ taskId, kind, expand }: { taskId: string; kind: PanelKi
   )
 }
 
-/**
- * Desktop: every column's header. A phone shows one column without a header, except the Browser's tabs
- * and a diff's name, which it needs to switch tabs and to leave.
- */
-/** Desktop's message box under the Chat column; the phone draws its own under the whole view. */
 function ChatComposer({ model, taskId }: { model: AppModel; taskId: string }) {
   const tabId = useEngineTab(model, taskId)
   return tabId ? <TermComposer model={model} taskId={taskId} tabId={tabId} inPackage={{}} /> : null
@@ -162,10 +151,8 @@ function BrowserTabs({
   column,
   restored,
 }: { model: AppModel; task: TaskRow; column: BrowserColumn; restored: boolean }) {
-  // A tab mounts when first shown and then stays, hidden, so its page keeps its place; past `MAX_FRAMES` the oldest go.
   const mounted = useRef<string[]>([])
   mounted.current = mountedTabs(mounted.current, column.active, column.tabs)
-  // A file opened later in a restored column was asked for: only what the column first drew leaves the keyboard alone.
   const first = useRef(column.tabs.map(tabKey))
   return column.tabs
     .filter((tab) => mounted.current.includes(tab.id))
@@ -186,7 +173,6 @@ function BrowserTabs({
     ))
 }
 
-/** A column's view. `restored`: it was on screen when the panel first drew, so it leaves the keyboard alone. */
 export function ColumnView({
   model,
   task,
@@ -248,7 +234,6 @@ export function ColumnView({
   )
 }
 
-/** The line between column `index` and the next: drag to move it, double-click to go back to the default widths. */
 export function ColumnDivider({
   taskId,
   kinds,
@@ -263,7 +248,6 @@ export function ColumnDivider({
       (kind) => body.current?.querySelector(`[data-kind="${kind}"]`)?.getBoundingClientRect().width ?? 0,
     )
     drag.current = { x: e.clientX, widths }
-    // A frame under the pointer would swallow the drag.
     body.current?.classList.add("is-resizing")
     e.currentTarget.setPointerCapture(e.pointerId)
   }

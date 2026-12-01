@@ -1,8 +1,3 @@
-/**
- * The Inbox on a phone: a sheet from the bottom bar, one session per two-line row. A tap opens the session (and acks
- * it), a swipe left acks it, a long press opens its menu (reply here, open, ack). Ack all sits at the sheet's foot.
- */
-
 import { useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import { type Card, useInbox } from "./inbox-data.ts"
@@ -19,7 +14,6 @@ export function InboxSheet({ model }: { model: AppModel }) {
   useLocale()
   const { attention, recent, now, open, ack, ackAll, peekOf, menuOf } = useInbox(model)
   const [peeked, setPeeked] = useState<string | null>(null)
-  // What waits on the owner leads, ahead of errors and done (a stable sort keeps the shared order inside each).
   const needsYou = (card: Card) => (card.attention && inboxBadge(card.attention.state).glyph === "?" ? 0 : 1)
   const waiting = [...attention].sort((a, b) => needsYou(a) - needsYou(b))
 
@@ -39,7 +33,6 @@ export function InboxSheet({ model }: { model: AppModel }) {
         trailing={
           <>
             {badge && (
-              // Done is history, not a call to act: it stays quiet.
               <span
                 className={`flex-none font-sans text-meta ${badge.tone === "success" ? "text-subtle" : TONE_CLASS[badge.tone]}`}
               >

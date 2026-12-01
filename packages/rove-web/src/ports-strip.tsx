@@ -1,8 +1,3 @@
-/**
- * The Files pane's open action: one `[ open :PORT ]` per port where the task's own processes serve a page
- * (the dev server an agent or a shell tab started), shown in the Browser panel. No page shows nothing.
- */
-
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "./i18n/index.ts"
@@ -16,10 +11,8 @@ export interface PagePort {
   readonly command: string
 }
 
-// ponytail: a fixed poll (each read is one listener scan on the Mac); push from the daemon if this shows up in bridge load
 const POLL_MS = 5000
 
-/** The pages a task's own processes serve, read while mounted. Another machine's task has none here. */
 export function usePagePorts(model: AppModel, taskId: string): PagePort[] {
   const [ports, setPorts] = useState<PagePort[]>([])
   useEffect(() => {

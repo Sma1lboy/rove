@@ -5,7 +5,6 @@ import { Button } from "./ui/button.tsx"
 
 type State = { error: Error | null; componentStack: string }
 
-/** A render error unmounts the whole tree; show what threw, copyable, instead of an empty page. */
 export class CrashBoundary extends Component<{ children: ReactNode }, State> {
   state: State = { error: null, componentStack: "" }
 

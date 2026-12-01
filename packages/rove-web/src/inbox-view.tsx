@@ -1,10 +1,3 @@
-/**
- * The Inbox dialog (TUI `AttentionInboxPane`): ATTENTION = pending episodes
- * from the daemon, RECENT = sessions this browser opened. ↑/↓ or j/k move,
- * Enter or click opens (and acks the episode), `d` acks without opening, Ack all acks every one. A row under
- * the pointer swaps its age for reply and ack; its right-click menu carries the same.
- */
-
 import { useEffect, useRef, useState } from "react"
 import { DialogShell } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
@@ -38,7 +31,6 @@ import { GLYPH, rowClass } from "./ui/row.ts"
 import { KICKER } from "./ui/text.ts"
 import { TONE_CLASS } from "./ui/tone.ts"
 
-/** A phone gets its own sheet (inbox-sheet.tsx); the rows and what they do are shared (inbox-data.ts). */
 export function InboxDialog({ model }: { model: AppModel }) {
   return useNarrow() ? <InboxSheet model={model} /> : <InboxDesk model={model} />
 }
@@ -51,7 +43,6 @@ function InboxDesk({ model }: { model: AppModel }) {
   const [peeked, setPeeked] = useState<string | null>(null)
   const current = cards[Math.min(index, cards.length - 1)]
 
-  // Only the keys scroll: a pointer over a half-shown row must not pull the list under it.
   const keyed = useRef(false)
   const move = (by: number) => {
     keyed.current = true
@@ -64,7 +55,6 @@ function InboxDesk({ model }: { model: AppModel }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // A reply field takes its own keys: typing j or d there moves or clears nothing.
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return
       if (e.key === "ArrowDown" || e.key === "j") move(1)
       else if (e.key === "ArrowUp" || e.key === "k") move(-1)
@@ -80,7 +70,6 @@ function InboxDesk({ model }: { model: AppModel }) {
 
   const renderCard = (card: Card) => {
     const badge = card.attention ? inboxBadge(card.attention.state) : null
-    // Done is history, not a call to act: its mark stays quiet and its word is left out.
     const done = badge?.tone === "success"
     const active = card === current
     const peek = peekOf(card)

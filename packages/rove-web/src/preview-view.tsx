@@ -1,12 +1,3 @@
-/**
- * A read-only file or diff in the side panel (TUI `ops/preview.tsx` +
- * `preview-review.tsx`). Keys while focused, the TUI's: j/k cursor, v anchor
- * a range (or Shift+click), c add a note, x drop the note under the cursor, s send unsent
- * notes to the engine, z fold the file, r reload, q/Esc close. A click (a tap, on a phone) picks a line
- * and offers "comment"; a selection also offers "ask in chat", which puts its lines in the engine's prompt.
- * Notes wait in the tray under the diff until one send delivers them all.
- */
-
 import { type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from "react"
 import type { DiffFileRow as ChangedFile } from "rove-bridge/protocol"
 import { BridgeRequestError } from "./bridge.ts"
@@ -59,10 +50,8 @@ export function PreviewView({
   const [ws, setWs] = useState(loadIgnoreWs)
   const [marks, setMarks] = useState(loadMarks)
   const [picked_, pickBase] = useDiffBase(view)
-  // A base chosen by hand only means something to the whole-task scope.
   const custom = view.scope === "task" ? picked_ : null
   const foreign = custom !== null
-  // A file opened from the Files tree is read as itself; its diff is a toggle away.
   const file = view.file === true
   const params = {
     taskId: view.taskId,
@@ -74,7 +63,6 @@ export function PreviewView({
   }
   const cacheId = diffCacheId(model, view.taskId)
   const cached = { ...params, taskId: cacheId }
-  // The diff as last read shows at once; a refresh keeps the rows on screen until the reread lands.
   const [loaded, setLoaded] = useState<Loaded | null>(() => {
     const last = lastReply<unknown>(model, "diff.file", cached)
     return last === undefined ? null : load(last, view.path, foreign)
@@ -87,9 +75,7 @@ export function PreviewView({
   )
   const [cursor, setCursor] = useState(0)
   const [anchor, setAnchor] = useState<number | null>(null)
-  // A line was clicked or tapped: the cursor row that opens with the view is not an offer to comment.
   const [picked, setPicked] = useState(false)
-  // A fold the reviewer chose, over the default (generated files, lockfiles and viewed files start folded).
   const [foldChoice, setFoldChoice] = useState<ReadonlyMap<string, boolean>>(new Map())
   const [sending, setSending] = useState(false)
   const [nonce, setNonce] = useState(0)
@@ -104,7 +90,6 @@ export function PreviewView({
       (data) => live && setLoaded(load(remember(c, "diff.file", cached, data), view.path, foreign)),
       (err) => {
         if (!live) return
-        // A ref the repository refuses must not stay chosen: it would leave this view with nothing to pick from.
         if (custom && err instanceof BridgeRequestError && err.code === "BAD_REF") {
           pickBase(null)
           toast(err.message, "error")
@@ -134,7 +119,6 @@ export function PreviewView({
     void requestRemembered<{ notes: Note[] }>(c, "review.list", { taskId: view.taskId }).then((r) => setNotes(r.notes))
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload with the view.
   useEffect(refreshNotes, [c, view.taskId, nonce])
-  // A tab brought to the front takes the keys; one restored when the page loaded leaves them where they were.
   const mounted = useRef(false)
   useEffect(() => {
     if (active && (mounted.current || !restored)) host.current?.focus()
@@ -144,16 +128,12 @@ export function PreviewView({
   const rows = loaded?.kind === "rows" ? loaded.rows : NO_ROWS
   const isDiff = loaded?.kind === "rows" && loaded.diff
   const base = changes?.base ?? null
-  // Only a file with uncommitted changes has a diff to flip to; an older bridge answers a file read with the diff, so there is nothing to flip.
   const flips = view.path !== "." && view.scope === "working" && hasWorkingDiff(changes?.files ?? [], view.path)
   const changedLines = useChangedLines(c, view.taskId, view.path, file && flips && !isDiff, nonce)
-  // Row order is fixed per load (the view remounts per file), so position is identity.
   const rowIds = useMemo(() => rows.map((_, n) => `row-${n}`), [rows])
   const stats = useMemo(() => fileStats(rows), [rows])
   const hashes = useMemo(() => fileHashes(rows), [rows])
   const viewed = useMemo(() => viewedFiles(marks, view.taskId, hashes), [marks, view.taskId, hashes])
-  // Derived, not set by an effect: the first render already leaves folded files out (a big diff is mostly
-  // generated files, and rendering their rows once to fold them after froze the page).
   const folded = useMemo(() => {
     const out = new Set<string>()
     for (const path of hashes.keys()) {
@@ -168,7 +148,6 @@ export function PreviewView({
       return next
     })
   const shown = useMemo(() => visibleIndexes(rows, folded), [rows, folded])
-  // Notes handed to the engine are done with; the rest wait in the tray.
   const unsent = useMemo(() => notes.filter((n) => n.sentAt === undefined), [notes])
   const placed = useMemo(() => unsent.map((note) => ({ note, at: locate(note, rows) })), [unsent, rows])
   const covered = useMemo(() => {
@@ -181,7 +160,6 @@ export function PreviewView({
     for (const { note, at } of placed) if (at) byRow.set(at.last, [...(byRow.get(at.last) ?? []), note])
     return byRow
   }, [placed])
-  // Every changed file is on screen only in the whole-worktree view, once it has loaded.
   const whole = view.path === "." && loaded !== null && !(loaded.kind === "text" && loaded.error)
   const states = useMemo(() => {
     const byNote = new Map<string, NoteState>()
@@ -189,7 +167,6 @@ export function PreviewView({
     return byNote
   }, [placed, rows, whole])
 
-  // A fold that hides the cursor moves it to the file's header.
   useEffect(() => {
     if (shown.includes(cursor)) return
     let i = cursor
@@ -197,7 +174,6 @@ export function PreviewView({
     setCursor(i)
     setAnchor(null)
   }, [shown, cursor, rows])
-  // Not on mount: the first row is in view already, and asking would lay out the whole diff at once.
   const scrolled = useRef(false)
   useEffect(() => {
     if (!scrolled.current) {
@@ -220,7 +196,6 @@ export function PreviewView({
     const next = withMark(marks, view.taskId, path, viewed.has(path) ? undefined : hashes.get(path))
     setMarks(next)
     saveMarks(next)
-    // Marking folds the file and unmarking opens it again: drop any hand fold so the mark decides.
     setFoldChoice((cur) => {
       const choice = new Map(cur)
       choice.delete(path)
@@ -246,7 +221,6 @@ export function PreviewView({
     },
     focusView: () => host.current?.focus(),
   })
-  // The note's lines come into view first, so the editor opens where the note sits.
   const editNote = (note: Note) => {
     showNote(note)
     if (view.path === "." || view.path === note.filePath) composer.edit(note)
@@ -256,7 +230,6 @@ export function PreviewView({
       .request("review.remove", { taskId: view.taskId, id: note.id })
       .then(refreshNotes)
       .catch((e) => toast(bridgeError(e).message, "error"))
-  // The selection as a reference in the task's engine prompt, then the prompt takes the keys to ask about it.
   const stream = useStore(activeStream)
   const askInChat = () => {
     const range = noteRange(rows, cursor, anchor)
@@ -273,7 +246,6 @@ export function PreviewView({
       })
       .catch((e) => toast(e instanceof Error ? e.message : String(e), "error"))
   }
-  // From the tray: the note's lines when they are on screen, else the file where they were.
   const showNote = (note: Note) => {
     const at = locate(note, rows)
     const header = rows.findIndex((row) => row.kind === "file" && row.path === note.filePath)
@@ -342,13 +314,11 @@ export function PreviewView({
       if (path && isDiff) toggleFold(path)
     } else if (k === "r") setNonce((n) => n + 1)
     else if (k === "q" || k === "Escape") onClose()
-    // Ctrl+C closes it as the TUI's preview does; a text selection keeps the browser's own copy.
     else if (e.ctrlKey && !e.metaKey && k.toLowerCase() === "c" && !window.getSelection()?.toString()) onClose()
     else return
     e.preventDefault()
   }
 
-  // A mouse drag across lines selects them as `v` does.
   const selectDragged = () => {
     const sel = window.getSelection()
     if (!sel || sel.isCollapsed) return
@@ -361,12 +331,9 @@ export function PreviewView({
     setPicked(true)
   }
 
-  // The rows' handlers read this render's state through a ref, so the memoised rows keep one identity.
   const handlers = {
     rowClick: (i: number, e: MouseEvent) => {
       if (window.getSelection()?.isCollapsed === false) return
-      // Shift+click extends a selection from the cursor, as `v` then j/k does; on a phone a tap
-      // extends it once "range" started one.
       if (e.shiftKey) setAnchor((a) => a ?? cursor)
       else if (!touch || anchor === null) setAnchor(null)
       setCursor(i)
@@ -388,7 +355,6 @@ export function PreviewView({
   return (
     <div
       className="group/preview @container/preview flex min-h-0 min-w-0 flex-1 flex-col outline-none"
-      // A file read as itself has one line number per row, not a diff's old and new.
       data-file={file && !isDiff ? "" : undefined}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the view owns its keys while focused, as the TUI's preview does
       tabIndex={0}

@@ -1,4 +1,3 @@
-/** `machines` messages: the Machines overview. English is the source of truth; `zh: typeof en` keeps the shapes locked together. */
 export const en = {
   machines: {
     title: "Machines",

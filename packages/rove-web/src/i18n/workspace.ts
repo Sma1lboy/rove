@@ -1,4 +1,3 @@
-/** `workspace`, `tab`, `status`, `connect`, `login`, `layout` messages. English is the source of truth; `zh: typeof en` keeps the shapes locked together. */
 export const en = {
   workspace: {
     pickTask: "pick a task on the left",
@@ -25,7 +24,6 @@ export const en = {
     resumingQuota: "resuming…",
     usageLimit: "usage limit reached",
     dismiss: "Dismiss",
-    /** Action on a cross-task toast: go to that task. */
     openTask: "Open",
   },
   tab: {

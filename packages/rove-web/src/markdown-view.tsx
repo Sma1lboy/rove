@@ -1,11 +1,8 @@
-/** An agent's Markdown drawn as the page's own elements (see `markdown-parse.ts` for what is understood). */
-
 import { Children, Fragment, type ReactNode, useMemo } from "react"
 import { type Block, type Inline, parseMarkdown } from "./markdown-parse.ts"
 import { SEARCH_MARK } from "./ui/search.ts"
 import * as s from "./ui/transcript.ts"
 
-/** `text` with each case-insensitive `needle` wrapped in a mark. */
 export function markText(text: string, needle: string): ReactNode {
   const n = needle.trim().toLowerCase()
   if (!n) return text
@@ -32,7 +29,6 @@ function Heading({ level, children }: { level: number; children: ReactNode }) {
   return <Tag className={s.MD_H}>{children}</Tag>
 }
 
-/** `items` drawn in order. Markdown nodes carry no ids, so their place is their key. */
 function each<T>(items: readonly T[], render: (item: T) => ReactNode): ReactNode[] {
   // biome-ignore lint/suspicious/noArrayIndexKey: a parsed message is never reordered
   return items.map((item, i) => <Fragment key={i}>{render(item)}</Fragment>)

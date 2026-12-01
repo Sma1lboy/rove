@@ -1,15 +1,3 @@
-/**
- * The TUI's prefix layer (`keymap-dispatch.ts`): the prefix key (Ctrl+A unless the user's
- * `keybindings.yaml` says otherwise) arms it from anywhere, the terminal included, except a text field, which keeps the key
- * (Ctrl+A selects all there); the next key runs a `prefixKeys` binding; Escape cancels; a miss
- * is swallowed so it can't type into the terminal; an open dialog blocks arming.
- * Holding Ctrl alone for 400 ms reveals the direct shortcuts (`ctrl-hold.ts`).
- * What the HUD shows is `prefix-guide.tsx`; the state it reads is `prefix-state.ts`.
- *
- * Which stroke runs what is read from the command registry, so a stroke registered by
- * any pane (a split's `w`) competes by focus like the TUI's binding stack.
- */
-
 import { CTRL_HOLD_THRESHOLD_MS } from "@sma1lboy/rove-client/keys/ctrl-hold.ts"
 import { useEffect } from "react"
 import { chordCandidates, strokeText } from "./chord.ts"
@@ -35,9 +23,7 @@ import { dialog, toast } from "./ui.ts"
 import { defaultPrefixKeys, prefixKey, userKeys } from "./user-keys.ts"
 
 interface PrefixAction {
-  /** The TUI binding id: the HUD label comes from its `keys.desc` entry. */
   readonly id: string
-  /** False hides it from the guide and makes the stroke a miss, as an unreachable TUI row. */
   readonly live: (model: AppModel) => boolean
   readonly run: (model: AppModel) => void
 }
@@ -47,7 +33,6 @@ const selectedTask = (model: AppModel) => {
   return model.tasks.get()?.tasks.find((task) => task.id === taskId) ?? null
 }
 
-/** The same Ctrl+W route as the split: `workspace.split.close` owns `w` while the tab is split. */
 const unsplit = (model: AppModel): boolean => {
   const { taskId, tabId } = model.selection.get()
   const tab = taskId ? model.tabs.get()[taskId]?.find((row) => row.id === tabId) : undefined
@@ -55,7 +40,6 @@ const unsplit = (model: AppModel): boolean => {
 }
 
 export const ACTIONS: readonly PrefixAction[] = [
-  // Registered only while a refresh is available, so the guide never advertises a no-op (TUI `app.refresh`).
   {
     id: "app.refresh",
     live: () => daemonHealth.get().stale,
@@ -117,11 +101,9 @@ export const ACTIONS: readonly PrefixAction[] = [
     run: (model) => {
       const { taskId, tabId } = model.selection.get()
       if (!taskId || !tabId) return
-      // No confirm: the TUI's `<prefix> w` closes the active tab outright.
       void model.closeTab(taskId, tabId).catch((e) => toast(e instanceof Error ? e.message : String(e), "error"))
     },
   },
-  // Rail pages in the rail's top-to-bottom order; they swap only the workspace, so 1 → 2 → 3 hops directly.
   { id: "kanban.open", live: (m) => m.installedMods.get().has("kanban"), run: () => openPage("kanban") },
   { id: "automations.open", live: () => true, run: () => openPage("routines") },
   { id: "workItems.open", live: (m) => m.installedMods.get().has("issues"), run: () => openPage("issues") },
@@ -169,12 +151,10 @@ registerCommands(() =>
   })),
 )
 
-/** What the HUD calls a stroke: a typed character as typed (`P`), anything else as the keymap spells it. */
 function strokeLabel(candidates: readonly string[]): string {
   return strokeText(candidates[0] ?? "")
 }
 
-/** The prefix command a stroke runs here: the focused pane's own beats the workspace's beats global. */
 function resolve(model: AppModel, candidates: readonly string[]): WebCommand | undefined {
   const surface = currentSurface()
   const commands = allCommands().filter((c) => c.prefix && appliesOn(c, surface) && c.live?.(model) !== false)
@@ -198,7 +178,6 @@ function disarm(): void {
   if (state.guide?.kind === "prefix") hud.set({ ...state, guide: null })
 }
 
-/** The mouse path in (the footer's hint, a keycap badge): arm without a key, like `armPrefixFromCurrentStack`; again disarms. */
 export function armPrefix(): void {
   if (armedAt !== null) {
     disarm()
@@ -211,7 +190,6 @@ export function armPrefix(): void {
   armTimer = window.setTimeout(disarm, userKeys.get().prefix.timeoutMs)
 }
 
-/** Run the armed prefix's stroke (a key's candidates, or a click on a guide row); a miss shows `∅`. */
 export function runPrefixStroke(model: AppModel, stroke: string | readonly string[]): void {
   disarm()
   const candidates = typeof stroke === "string" ? [stroke] : stroke
@@ -237,7 +215,6 @@ function startHold(): void {
   }, CTRL_HOLD_THRESHOLD_MS)
 }
 
-/** Window-level, capture phase: it must see the prefix key before xterm does. */
 export function usePrefixLayer(model: AppModel): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -245,7 +222,6 @@ export function usePrefixLayer(model: AppModel): void {
         if (!e.repeat) startHold()
         return
       }
-      // Any other key ends a hold, so Ctrl+C or Ctrl+A never flashes the guide.
       cancelHold()
       if (["Shift", "Alt", "Meta"].includes(e.key)) return
       const candidates = chordCandidates(e)
@@ -267,7 +243,6 @@ export function usePrefixLayer(model: AppModel): void {
       }
     }
     const onKeyUp = (e: KeyboardEvent) => e.key === "Control" && cancelHold()
-    // A touch screen has no esc: a press outside the guide (and its keycap badges) dismisses it.
     const onPointer = (e: PointerEvent) => {
       if (armedAt === null) return
       if (e.target instanceof Element && e.target.closest(".prefix-guide, .shortcut-badge, [data-prefix-arm]")) return

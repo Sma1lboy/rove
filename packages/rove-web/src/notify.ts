@@ -1,12 +1,3 @@
-/**
- * Cross-task attention, as the TUI's `use-attention.ts`: a task that is not open crosses into
- * an attention state (needs an answer, errored, finished a turn) and the page toasts, chimes
- * and, when the tab is in the background, raises a desktop notification. The rules are the
- * TUI's own (`notify-state.ts`): errors always toast, the chime follows the sound switch,
- * finished turns follow the finished-turns switch, the whole thing follows the cross-task
- * switch. The bridge reports one activity per task, so this diffs the task rollup (the TUI does the same for sessions with no tab identity).
- */
-
 import pulseUrl from "@sma1lboy/rove-client/assets/pulse.wav?url"
 import {
   type NotificationKind,
@@ -29,7 +20,6 @@ const GLYPH: Record<NotificationKind, string> = { done: "✓", needs_input: "?",
 export function chime(volume: number): void {
   const audio = new Audio(pulseUrl)
   audio.volume = Math.min(1, Math.max(0, volume))
-  // Autoplay can refuse before the first click on the page; the toast still shows.
   void audio.play().catch(() => undefined)
 }
 
@@ -38,7 +28,6 @@ function desktopNotice(taskId: string, kind: NotificationKind, title: string): v
   void showTaskNotice(taskId, kind, title, GLYPH[kind]).catch(() => undefined)
 }
 
-/** Ask once, from a click: browsers refuse the prompt outside a user gesture. */
 export function allowDesktopNotices(): void {
   if (typeof Notification !== "undefined" && Notification.permission === "default") {
     void Notification.requestPermission()
@@ -52,7 +41,6 @@ function states(payload: TasksPayload): Map<string, string> {
 }
 
 export function useCrossTaskNotices(model: AppModel): void {
-  // Seeded by the first payload so what was already waiting does not toast on load.
   const previous = useRef<Map<string, string> | null>(null)
   useEffect(() => {
     const check = () => {

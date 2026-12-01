@@ -1,10 +1,3 @@
-/**
- * The TUI's new-task dialog (`tui-react/component/new-task-dialog`): three modes (Existing,
- * New Repo, Adopt Worktree) in one frame, Ctrl+[ / Ctrl+] switch the mode, Ctrl+E cycles the
- * engine. Copy comes from the TUI's own `newTask` catalog. This machine's disk only: another
- * machine's task starts from the composer.
- */
-
 import { filterBranches } from "@sma1lboy/rove-core/lib/branch-match.ts"
 import { useEffect, useRef, useState } from "react"
 import { ChipRow } from "./chip-row.tsx"
@@ -39,7 +32,6 @@ export interface ProbeResult {
   readonly ok: boolean
   readonly repo: string
   readonly reason?: string
-  /** `false`: a folder git cannot use; it opens in place, with no worktree or branch. */
   readonly git?: false
   readonly branches?: readonly string[]
   readonly current?: string | null
@@ -53,7 +45,6 @@ export interface AdoptableRow {
   readonly roveManaged: boolean
 }
 
-/** The repo field and everything derived from it, shared by the Existing and Adopt modes. */
 export interface RepoField {
   readonly text: string
   readonly saved: readonly string[]
@@ -217,7 +208,6 @@ function ExistingTab(props: TabProps & { repo: RepoField }) {
   const probe = repo.probe?.ok ? repo.probe : null
   const branches = probe?.branches ?? []
 
-  // The ref follows the repo's current branch until typed over (the TUI's baseRef sync).
   useEffect(() => {
     if (!touched && probe?.current) setBaseRef(probe.current)
   }, [touched, probe])
@@ -246,7 +236,6 @@ function ExistingTab(props: TabProps & { repo: RepoField }) {
         model.selectWhenListed(res.taskId)
         return
       }
-      // A task is born by its first prompt: the composer takes the project and branch from here.
       openNewSession(fresh.repo, (ref ?? baseRef).trim())
     })
 
@@ -365,7 +354,6 @@ export function NewTaskDialog({ model, repo: initialRepo }: { model: AppModel; r
   const common = { model, engine: choice.engine, busy, error, setError, run: submit }
   return (
     <DialogShell title={tc("newTask", "title")} wide>
-      {/* Chords are the TUI's: mode ctrl+[ ], engine ctrl+e (select-all ctrl+a lives in the adopt list). */}
       <div
         ref={root}
         onKeyDown={(e) => {
