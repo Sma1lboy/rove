@@ -205,7 +205,9 @@ const newTool = (name: string, arg: string, state: Tool["state"]): Draft => ({
   hung: false,
 })
 
-const OWN_ROWS = 4
+const INTERRUPTIBLE = /\b(?:esc|ctrl\+c) to inter/
+const OWN_ROWS = 8
+const BOXED = /^\s*[╭│╰]/
 
 function frame(rows: readonly ScreenRow[]): { end: number; status: ScreenChat["status"] } {
   const rules = rows.flatMap((row, i) => (RULE.test(textOf(row)) ? [i] : []))
@@ -221,8 +223,9 @@ function frame(rows: readonly ScreenRow[]): { end: number; status: ScreenChat["s
     seen++
     if (STATUS.test(text)) return { end: i, status: { text: text.slice(2).trim(), working: text.includes("…") } }
     const notice = /^\s{4,}/.test(text) && text.length >= width - 2
-    if (!notice && !/^\s*⎿/.test(text)) break
-    if (notice) end = i
+    const boxed = BOXED.test(text)
+    if (!notice && !boxed && !/^\s*⎿/.test(text)) break
+    if (notice || boxed) end = i
   }
   return { end, status: null }
 }
@@ -348,7 +351,11 @@ export function parseClaudeScreen(screen: readonly ScreenRow[]): ScreenChat {
     blankBefore = false
     if (LOGO.test(text)) continue
     if (cur?.kind === "user" && QUEUED_HINT.test(text)) {
-      cur.queued = true
+      for (let i = drafts.length - 1; i >= 0; i--) {
+        const draft = drafts[i] as Draft
+        if (draft.kind !== "user") break
+        draft.queued = true
+      }
       continue
     }
     if (/^[❯!] /.test(text) && banded(row)) {
@@ -428,11 +435,14 @@ export function parseClaudeScreen(screen: readonly ScreenRow[]): ScreenChat {
     if (draft.kind === "user") return [{ kind: "user", parts, ...(draft.queued ? { queued: true as const } : {}) }]
     return [{ kind: "text", parts, ...(draft.partial ? { partial: true as const } : {}) }]
   })
-  const resting = status !== null && !status.working
+  const lines = screen.map(textOf)
+  const footer = lines.slice(lines.map((line) => RULE.test(line)).lastIndexOf(true) + 1).join(" ")
+  const working = status?.working === true || INTERRUPTIBLE.test(footer)
+  const resting = status !== null && !working
   const settled = resting
     ? blocks.map((block) =>
         block.kind === "tool" && block.state === "running" ? { ...block, state: "ok" as const } : block,
       )
     : blocks
-  return { blocks: settled, status, menu }
+  return { blocks: settled, status, menu, working }
 }

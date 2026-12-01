@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { parseClaudeScreen } from "@sma1lboy/rove-core/engine/claude-code-local/screen-chat.ts"
 import type { ScreenBlock, ScreenRow, ScreenRun } from "@sma1lboy/rove-core/types/screen-chat.ts"
-import { liveTail } from "../src/screen-chat.ts"
+import { appended, freshBlocks, liveTail, screenIsLive, typedBlocks } from "../src/screen-chat.ts"
 import type { Entry } from "../src/transcript-data.ts"
 
 const WHITE = "#ffffff"
@@ -39,6 +39,9 @@ describe("Claude Code's screen as conversation blocks", () => {
       row({ text: "✻", fg: "#d77757" }, " Working… (12s)"),
       row(),
       row({ text: "  ⎿  Tip: use /theme", fg: GREY }),
+      row(` ╭${"─".repeat(36)}╮`),
+      row(" │ Resize your terminal to show more  │"),
+      row(` ╰${"─".repeat(36)}╯`),
       row("✔ Update installed".padStart(40)),
       ...PROMPT,
     ])
@@ -302,6 +305,8 @@ describe("a message sent while the turn runs", () => {
     const chat = parseClaudeScreen([
       row({ text: "⏺", fg: WHITE }, " Working on it."),
       row(),
+      row({ text: "❯ ", fg: GREY, bg: BAND }, { text: "first", fg: WHITE, bg: BAND }),
+      row(),
       row({ text: "❯ ", fg: GREY, bg: BAND }, { text: "one more thing", fg: WHITE, bg: BAND }),
       row("  ", { text: "ctrl+x ctrl+s to send now", fg: GREY }),
       row(),
@@ -311,6 +316,7 @@ describe("a message sent while the turn runs", () => {
     ])
     expect(chat.blocks).toEqual([
       { kind: "text", parts: [{ kind: "para", inline: [{ text: "Working on it." }] }] },
+      { kind: "user", queued: true, parts: [{ kind: "para", inline: [{ text: "first" }] }] },
       { kind: "user", queued: true, parts: [{ kind: "para", inline: [{ text: "one more thing" }] }] },
     ])
   })
@@ -362,6 +368,60 @@ describe("Claude Code outside fullscreen mode", () => {
       { kind: "tool", name: "Bash", arg: "ls", state: "ok", result: ["a.txt"], diff: [] },
       { kind: "tool", name: "", arg: "Answered a question", state: "ok", result: [], diff: [] },
     ])
+  })
+})
+
+describe("the typing effect", () => {
+  const para = (text: string): ScreenBlock => ({ kind: "text", parts: [{ kind: "para", inline: [{ text }] }] })
+  const tool: ScreenBlock = { kind: "tool", name: "Bash", arg: "ls", state: "running", result: [], diff: [] }
+
+  test("what was added is told apart from what scrolled away at the top", () => {
+    const before = "The sea is salty because rivers carry dissolved minerals down to it."
+    expect(appended(before, `${before} Evaporation`)).toBe(12)
+    expect(appended(before, `${before.slice(30)} Evaporation leaves`)).toBe(19)
+    expect(appended(before, "Something else entirely.")).toBe(0)
+  })
+
+  test("the untyped end of a reply is held back to a whole word, with whatever follows it", () => {
+    const blocks = [para("Hello "), para("there, world"), tool]
+    expect(typedBlocks(blocks, 0)).toBe(blocks)
+    expect(typedBlocks(blocks, 3)).toEqual([para("Hello "), para("there, ")])
+    expect(typedBlocks(blocks, 7)).toEqual([para("Hello ")])
+    expect(typedBlocks([para("你好世界")], 2)).toEqual([para("你好")])
+  })
+
+  test("the words just typed are marked, from a word's start, so only they fade in", () => {
+    const marked = freshBlocks([para("Hello there, world"), tool], 3)
+    expect(marked as unknown).toEqual([
+      { kind: "text", parts: [{ kind: "para", inline: [{ text: "Hello there, " }, { text: "world", fresh: true }] }] },
+      tool,
+    ])
+  })
+
+  test("a turn is in progress while the engine works, waits on a choice, or holds a queued message", () => {
+    const base = { blocks: [], status: null, menu: null, working: false }
+    expect(screenIsLive(base)).toBe(false)
+    expect(screenIsLive({ ...base, working: true })).toBe(true)
+    expect(screenIsLive({ ...base, menu: { title: "", body: [], options: [] } })).toBe(true)
+  })
+
+  test("a reply streaming with no status line on screen is still working: the footer says it can be interrupted", () => {
+    const streaming = parseClaudeScreen([
+      row({ text: "⏺", fg: WHITE }, " Windmills turn the movement of air into"),
+      RULE,
+      row({ text: "❯ ", fg: GREY }),
+      RULE,
+      row("  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt"),
+    ])
+    expect(streaming.working).toBe(true)
+    const narrow = parseClaudeScreen([
+      RULE,
+      row({ text: "❯ ", fg: GREY }),
+      RULE,
+      row("  ⏵⏵ bypass permissions on · esc to interr…"),
+    ])
+    expect(narrow.working).toBe(true)
+    expect(parseClaudeScreen([row({ text: "⏺", fg: WHITE }, " Done."), row(), ...PROMPT]).working).toBe(false)
   })
 })
 

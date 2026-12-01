@@ -1,7 +1,14 @@
 import { screenChatParser } from "@sma1lboy/rove-core/engine/screen-chat.ts"
-import type { ScreenBlock, ScreenChat, ScreenRow, ScreenRun } from "@sma1lboy/rove-core/types/screen-chat.ts"
+import type {
+  ScreenBlock,
+  ScreenChat,
+  ScreenInline,
+  ScreenPart,
+  ScreenRow,
+  ScreenRun,
+} from "@sma1lboy/rove-core/types/screen-chat.ts"
 import type { Terminal } from "@xterm/xterm"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
 import { streamKey } from "./term-contract.ts"
@@ -81,6 +88,166 @@ export function liveTail(
   if (start !== -1) return { from: null, blocks: blocks.slice(start) }
   const last = blocks.at(-1)
   return { from: null, blocks: last?.kind === "tool" && last.state === "running" ? [last] : [] }
+}
+
+export const screenIsLive = (chat: ScreenChat): boolean =>
+  chat.working || chat.menu !== null || chat.blocks.some((block) => block.kind === "user" && block.queued)
+
+const inlineText = (inline: readonly ScreenInline[]): string => inline.map((piece) => piece.text).join("")
+const partText = (part: ScreenPart): string =>
+  part.kind === "code"
+    ? part.lines.join("\n")
+    : part.kind === "table"
+      ? part.rows.map((row) => row.map(inlineText).join("")).join("")
+      : inlineText(part.inline)
+
+export function replyText(blocks: readonly ScreenBlock[]): string {
+  const out: string[] = []
+  for (const block of blocks) {
+    if (block.kind !== "text") continue
+    for (const part of block.parts) out.push(partText(part))
+  }
+  return out.join("")
+}
+
+const ANCHOR_CHARS = [48, 24, 12]
+
+export function appended(prev: string, next: string): number {
+  if (prev === "") return next.length
+  for (const size of ANCHOR_CHARS) {
+    const anchor = prev.slice(-size)
+    const at = next.lastIndexOf(anchor)
+    if (at !== -1) return next.length - (at + anchor.length)
+  }
+  return 0
+}
+
+const CJK_CHARS = "\\u2E80-\\u9FFF\\u3000-\\u303F\\uFF00-\\uFFEF"
+const WORD = new RegExp(`[${CJK_CHARS}]|[^\\s${CJK_CHARS}]+\\s*|\\s+`, "g")
+
+export const splitWords = (text: string): string[] => text.match(WORD) ?? []
+
+function wordFloor(text: string, limit: number): number {
+  let at = 0
+  for (const word of splitWords(text)) {
+    if (at + word.length > limit) break
+    at += word.length
+  }
+  return at
+}
+
+function cutInline(inline: readonly ScreenInline[], room: number): ScreenInline[] {
+  const out: ScreenInline[] = []
+  let left = room
+  for (const piece of inline) {
+    if (left <= 0) break
+    const keep = piece.text.length <= left ? piece.text.length : wordFloor(piece.text, left)
+    if (keep > 0) out.push(keep === piece.text.length ? piece : { ...piece, text: piece.text.slice(0, keep) })
+    left -= piece.text.length
+  }
+  return out
+}
+
+export function typedBlocks(blocks: readonly ScreenBlock[], hidden: number): readonly ScreenBlock[] {
+  if (hidden <= 0) return blocks
+  let room = replyText(blocks).length - hidden
+  const out: ScreenBlock[] = []
+  for (const block of blocks) {
+    if (block.kind !== "text") {
+      out.push(block)
+      continue
+    }
+    const parts: ScreenPart[] = []
+    for (const part of block.parts) {
+      const size = partText(part).length
+      if (size <= room) parts.push(part)
+      else if (room > 0 && part.kind === "code")
+        parts.push({ kind: "code", lines: part.lines.join("\n").slice(0, room).split("\n") })
+      else if (room > 0 && part.kind !== "table" && part.kind !== "code") {
+        const inline = cutInline(part.inline, room)
+        if (inline.length > 0) parts.push({ ...part, inline })
+      }
+      room -= size
+      if (room <= 0) break
+    }
+    if (parts.length > 0) out.push({ ...block, parts })
+    if (room <= 0) return out
+  }
+  return out
+}
+
+export type LiveInline = ScreenInline & { readonly fresh?: true }
+
+export function freshBlocks(blocks: readonly ScreenBlock[], fresh: number): readonly ScreenBlock[] {
+  if (fresh <= 0) return blocks
+  let left = fresh
+  const out = [...blocks]
+  for (let b = out.length - 1; b >= 0 && left > 0; b--) {
+    const block = out[b] as ScreenBlock
+    if (block.kind !== "text") continue
+    const parts = [...block.parts]
+    for (let p = parts.length - 1; p >= 0 && left > 0; p--) {
+      const part = parts[p] as ScreenPart
+      if (part.kind === "code" || part.kind === "table") {
+        left -= partText(part).length
+        continue
+      }
+      const inline: LiveInline[] = [...part.inline]
+      for (let k = inline.length - 1; k >= 0 && left > 0; k--) {
+        const piece = inline[k] as ScreenInline
+        const from = piece.text.length <= left ? 0 : wordFloor(piece.text, piece.text.length - left)
+        const head = piece.text.slice(0, from)
+        inline.splice(k, 1, ...(head ? [{ ...piece, text: head }] : []), {
+          ...piece,
+          text: piece.text.slice(from),
+          fresh: true,
+        })
+        left -= piece.text.length
+      }
+      parts[p] = { ...part, inline }
+    }
+    out[b] = { ...block, parts }
+  }
+  return out
+}
+
+const TYPING_LAG_MS = 350
+const TYPING_MIN_CPS = 40
+const FRESH_MS = 220
+
+export function useTyped(blocks: readonly ScreenBlock[]): readonly ScreenBlock[] {
+  const text = replyText(blocks)
+  const seen = useRef<string | null>(null)
+  const hidden = useRef(0)
+  const steps = useRef<{ at: number; chars: number }[]>([])
+  const [, redraw] = useState(0)
+  if (seen.current !== text) {
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    hidden.current =
+      seen.current === null || still ? 0 : Math.min(text.length, hidden.current + appended(seen.current, text))
+    seen.current = text
+  }
+  const moving = hidden.current > 0 || steps.current.length > 0
+  useEffect(() => {
+    if (!moving) return
+    let last = performance.now()
+    let frame = requestAnimationFrame(function tick(now) {
+      const ms = now - last
+      last = now
+      if (hidden.current > 0) {
+        const speed = Math.max(TYPING_MIN_CPS, (hidden.current * 1000) / TYPING_LAG_MS)
+        const chars = Math.min(hidden.current, Math.max(1, Math.round((speed * ms) / 1000)))
+        hidden.current -= chars
+        steps.current.push({ at: now, chars })
+      }
+      steps.current = steps.current.filter((step) => now - step.at < FRESH_MS)
+      redraw((n) => n + 1)
+      if (hidden.current > 0 || steps.current.length > 0) frame = requestAnimationFrame(tick)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [moving])
+  const fresh = steps.current.reduce((sum, step) => sum + step.chars, 0)
+  return freshBlocks(typedBlocks(blocks, hidden.current), fresh)
 }
 
 export function useEngineTab(model: AppModel, taskId: string): string | undefined {

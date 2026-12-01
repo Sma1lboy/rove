@@ -1,30 +1,41 @@
-import type {
-  ScreenBlock,
-  ScreenChat,
-  ScreenInline,
-  ScreenMenu,
-  ScreenPart,
-} from "@sma1lboy/rove-core/types/screen-chat.ts"
-import { t } from "./i18n/index.ts"
+import type { ScreenBlock, ScreenMenu, ScreenPart } from "@sma1lboy/rove-core/types/screen-chat.ts"
+import { Fragment, type ReactNode } from "react"
+import { type LiveInline, splitWords, useTyped } from "./screen-chat.ts"
 import { Button } from "./ui/button.tsx"
 import * as s from "./ui/transcript.ts"
 
-function Inline({ inline }: { inline: readonly ScreenInline[] }) {
+function words(piece: LiveInline, offset: number): ReactNode {
+  if (!piece.fresh) return piece.text
+  let at = offset
+  return splitWords(piece.text).map((word) => {
+    const key = at
+    at += word.length
+    return (
+      <span key={key} className={s.LIVE_WORD}>
+        {word}
+      </span>
+    )
+  })
+}
+
+function Inline({ inline }: { inline: readonly LiveInline[] }) {
+  let offset = 0
   return (
     <>
-      {inline.map((piece, i) =>
-        piece.code ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one fixed line
-          <code key={i} className={s.MD_CODE}>
-            {piece.text}
+      {inline.map((piece) => {
+        const at = offset
+        offset += piece.text.length
+        const key = `${at}${piece.fresh ? "f" : ""}`
+        return piece.code ? (
+          <code key={key} className={s.MD_CODE}>
+            {words(piece, at)}
           </code>
         ) : piece.bold ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one fixed line
-          <strong key={i}>{piece.text}</strong>
+          <strong key={key}>{words(piece, at)}</strong>
         ) : (
-          piece.text
-        ),
-      )}
+          <Fragment key={key}>{words(piece, at)}</Fragment>
+        )
+      })}
     </>
   )
 }
@@ -124,7 +135,6 @@ function Block({ block }: { block: ScreenBlock }) {
   const role = block.kind === "user" ? "user" : "assistant"
   return (
     <article className={s.chatTurnClass({ flash: false, current: false, role })} data-tp-part="entry" data-role={role}>
-      {block.kind === "user" && block.queued && <span className={s.LIVE_QUEUED}>{t("transcript.queued")}</span>}
       <div className={role === "user" ? s.chatBubble(block.kind === "user" && block.queued === true) : "min-w-0"}>
         <div className={s.MD}>
           {block.parts.map((part, i) => (
@@ -165,28 +175,30 @@ function Menu({ menu, onAnswer }: { menu: ScreenMenu; onAnswer: (keys: string) =
 
 export function ScreenBlocks({
   blocks,
-  status,
   menu,
   onAnswer,
 }: {
   blocks: readonly ScreenBlock[]
-  status: ScreenChat["status"]
   menu: ScreenMenu | null
   onAnswer: (keys: string) => void
 }) {
+  const typed = useTyped(blocks)
   return (
     <div data-tp-part="live">
-      {blocks.map((block, i) => (
+      {typed.map((block, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the screen's blocks keep their order as they grow
         <Block key={i} block={block} />
       ))}
       {menu && <Menu menu={menu} onAnswer={onAnswer} />}
-      {status?.working && (
-        <p className={s.LIVE_STATUS} data-tp-part="live-status">
-          <span className={s.toolDot("running")} />
-          <span className={s.LIVE_STATUS_TEXT}>{status.text}</span>
-        </p>
-      )}
     </div>
+  )
+}
+
+export function LiveStatus({ text }: { text: string }) {
+  return (
+    <p className={s.LIVE_STATUS} data-tp-part="live-status">
+      <span className={s.toolDot("running")} />
+      <span className={s.LIVE_STATUS_TEXT}>{text}</span>
+    </p>
   )
 }

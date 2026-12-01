@@ -110,7 +110,12 @@ the two share one token.
   tail. While a Claude Code turn runs, the end of the thread comes from the
   engine's own screen instead of its history: the reply being written, the call
   in progress and Claude's status line show as they are drawn, and history takes
-  over again once the turn ends. A choice Claude is waiting on (a question
+  over again once the turn ends. Whether a turn is in
+  progress is read off that screen too (Claude's own "esc to interrupt"
+  footer, a choice it waits on, a queued message), not from the session's
+  status. The reply is typed out word by word at the pace Claude writes, each
+  word fading in; a message sent while the turn runs shows dimmed until Claude
+  takes it. A choice Claude is waiting on (a question
   with options, a permission prompt, a confirmation) shows as a card under the
   thread with what it is about (the command a permission prompt would run), and
   picking an option there answers it; a multi-choice question ticks options and

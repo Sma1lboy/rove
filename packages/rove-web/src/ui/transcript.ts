@@ -81,7 +81,7 @@ export const liveDiffLine = (kind: "add" | "del" | "ctx"): string =>
   `block px-2 ${kind === "add" ? "bg-diff-added-bg text-diff-added" : kind === "del" ? "bg-diff-removed-bg text-diff-removed" : "text-muted"}`
 export const toolDot = (state: "running" | "ok" | "failed"): string =>
   `inline-block size-1.5 flex-none self-center rounded-full ${state === "ok" ? "bg-line-active" : state === "failed" ? "bg-error" : "bg-accent motion-safe:animate-mark-pulse"}`
-export const LIVE_STATUS = "m-0 mt-4 flex min-w-0 items-center gap-2 font-mono text-meta"
+export const LIVE_STATUS = "m-0 flex min-h-7 min-w-0 flex-none items-center gap-2 px-3 font-mono text-meta"
 export const LIVE_STATUS_TEXT =
   "min-w-0 truncate bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted"
 
@@ -95,5 +95,5 @@ export const LIVE_MENU_BODY =
 export const LIVE_MENU_LABEL = "flex min-w-0 items-center gap-2"
 export const liveCheck = (on: boolean): string =>
   `inline-block size-3 flex-none rounded-xs border-hairline ${on ? "border-accent bg-accent" : "border-line-active"}`
-export const LIVE_QUEUED = "mb-0.5 font-mono text-meta text-subtle"
 export const chatBubble = (queued: boolean): string => (queued ? `${CHAT_BUBBLE} opacity-60` : CHAT_BUBBLE)
+export const LIVE_WORD = "motion-safe:animate-fade-in"
