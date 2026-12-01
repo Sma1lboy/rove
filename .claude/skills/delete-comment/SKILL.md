@@ -45,9 +45,11 @@ node scripts/comment-gate.mjs --strip <path>
 bunx biome format --write <path>      # only this path, never the repo root
 ```
 
+A package the root Biome config ignores (`rove-harness`, `rove-docs`, `rove-landing`, `branding`) has its own formatter or none: use that package's `format` script, or do not format at all. Root Biome there changes quote style and `--verify` then reports every file.
+
 Then show that the code is the same: `node scripts/comment-gate.mjs --verify` transpiles each changed file at the merge base and in the working tree with comments removed and compares them. Zero files may differ. Then the package's own typecheck and tests, and `packages/rove` `test/architecture` (some of those tests read source text).
 
-Tool directives are kept by the script (`biome-ignore`, `@ts-expect-error`, `@jsxImportSource`, knip's `@public`, `silent-catch-ok:`, `ui-ok:`, `/// <reference`, coverage ignores), and `*.generated.*` files are skipped because their generator writes the header back. A comment a tool reads that the script does not know belongs in `DIRECTIVE`, not in an exemption.
+Tool directives are kept by the script (`biome-ignore`, `@ts-expect-error`, `@jsxImportSource`, knip's `@public`, `silent-catch-ok:`, `ui-ok:`, `/// <reference`, coverage ignores), and a `/*!` licence header stays. A doc comment that carries `@public` is cut down to `/** @public */`. Files the script never looks at: declaration files (`.d.ts`, `.d.mts`), generated ones (`*.generated.*`, `*.gen.*`, whose generator writes the header back), `*.min.*`, and anything under `vendor/`. A comment a tool reads that the script does not know belongs in `DIRECTIVE`, not in an exemption.
 
 ## 4. Add the path to the list
 

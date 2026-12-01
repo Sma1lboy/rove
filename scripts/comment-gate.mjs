@@ -47,12 +47,23 @@ export const CLEAN = [
   "packages/rove/src/tabs/",
   "packages/rove/src/tui/",
   "packages/rove/src/types/",
+  "packages/branding/",
+  "packages/promo-kit/",
+  "packages/rove-desktop/",
+  "packages/rove-docs/",
+  "packages/rove-harness/",
+  "packages/rove-landing/",
+  "packages/rove-lark/",
+  "packages/rove-relay/",
+  "packages/rove-weixin/",
+  "packages/rove/scripts/",
+  "scripts/",
 ]
 
 const SOURCE = /\.(tsx?|mts|jsx?|mjs)$/
-const checked = (f) => SOURCE.test(f) && !/\.d\.[cm]?ts$|\.(generated|gen)\./.test(f)
+const checked = (f) => SOURCE.test(f) && !/\.d\.[cm]?ts$|\.(generated|gen|min)\.|\/vendor\//.test(f)
 const DIRECTIVE =
-  /^(\/\/\/\s*<|\/(?:\/|\*+)\s*(biome-ignore|@ts-|eslint-|prettier-ignore|v8 ignore|c8 ignore|istanbul ignore|@vitest-environment|@jsx|@public|[@#]__|silent-catch-ok:|ui-ok:))/
+  /^(\/\/\/\s*<|\/\*!|\/(?:\/|\*+)\s*(biome-ignore|@ts-|eslint-|prettier-ignore|v8 ignore|c8 ignore|istanbul ignore|@vitest-environment|@jsx|@public|[@#]__|silent-catch-ok:|ui-ok:))/
 
 const ts = createRequire(new URL("../packages/rove-client/package.json", import.meta.url))("typescript")
 
@@ -74,7 +85,7 @@ export function comments(text, file = "x.tsx") {
   visit(sf)
   return [...found.values()]
     .filter((c) => !jsxText.some(([a, b]) => c.pos >= a && c.pos < b))
-    .filter((c) => !DIRECTIVE.test(c.text))
+    .filter((c) => !DIRECTIVE.test(c.text.replace(/^\{\s*/, "")))
     .sort((a, b) => a.pos - b.pos)
     .map((c) => ({ ...c, line: sf.getLineAndCharacterOfPosition(c.pos).line + 1 }))
 }
@@ -82,7 +93,8 @@ export function comments(text, file = "x.tsx") {
 export function strip(text, file) {
   const mark = ["\uE000", "\uE001", "\uE002"].find((m) => !text.includes(m))
   let out = text
-  for (const c of comments(text, file).reverse()) out = out.slice(0, c.pos) + mark + out.slice(c.end)
+  for (const c of comments(text, file).reverse())
+    out = out.slice(0, c.pos) + (/^\/\*\*[^]*@public\b/.test(c.text) ? "/** @public */" : mark) + out.slice(c.end)
   return out
     .split("\n")
     .filter((line) => !line.includes(mark) || line.replaceAll(mark, "").trim() !== "")

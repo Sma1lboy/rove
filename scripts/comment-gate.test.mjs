@@ -20,6 +20,27 @@ test("finds comments and leaves strings, regexes, JSX text and directives alone"
   )
 })
 
+test("a doc comment carrying knip's @public shrinks to the tag; JSX-wrapped and license comments stay", () => {
+  const src = [
+    "/*! lib 1.0 @license */",
+    "/**",
+    " * What it does.",
+    " * @public",
+    " */",
+    "export const a = <p>{/* biome-ignore lint/x: reason */}</p>",
+    "",
+  ].join("\n")
+  assert.equal(
+    strip(src, "x.tsx"),
+    [
+      "/*! lib 1.0 @license */",
+      "/** @public */",
+      "export const a = <p>{/* biome-ignore lint/x: reason */}</p>",
+      "",
+    ].join("\n"),
+  )
+})
+
 test("strip keeps a NUL byte that is part of the source", () => {
   assert.equal(strip('const k = [a, b].join("\u0000") // key\n', "x.ts"), 'const k = [a, b].join("\u0000")\n')
 })
