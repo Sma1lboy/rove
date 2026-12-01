@@ -1,25 +1,11 @@
-/**
- * Every toast `WorkspaceRoot` raises. Action toasts carry no `taskId`: a toast with one opens that task when clicked.
- */
-
 import type { ToastOptions } from "@sma1lboy/rove-core/lib/notify-state.ts"
 import type { NotificationKind, NotificationsContext } from "../context/notifications"
 import type { WorktreeGoneEvent } from "./use-workspace-selection"
 
 export interface HostNotifiers {
-  /**
-   * Red failure toast: under the alternate screen `console.error` only reaches
-   * the daemon log, so a failed key press would look like a no-op. Call sites
-   * KEEP their `console.error` for forensics.
-   */
   readonly notifyError: (message: string, opts?: ToastOptions) => void
-  /** Green "this happened" confirmation (engine cycled, creating task, already up to date). */
   readonly notifyInfo: (message: string, opts?: ToastOptions) => void
-  /** Amber "over to you": stopped on something only the user can settle
-   *  (land conflict, dirty base, kept worktree). */
   readonly notifyNeedsInput: (message: string) => void
-  /** Carries the affected task's id, not the selection: another client may
-   *  remove a worktree while the user looks at a different task. */
   readonly notifyWorktreeGone: (event: WorktreeGoneEvent) => void
 }
 

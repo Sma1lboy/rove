@@ -1,14 +1,3 @@
-/**
- * Tree-sidebar search state — the `/` query, its keystroke capture, and the
- * enter/exit transitions.
- *
- * Its own hook because it does something the rest of the tree does not:
- * bypass the component's normal key handling entirely. A raw renderer
- * keypress listener rather than an opentui `<input>`, registered after the
- * keymap dispatcher so chords that already preventDefault'd never leak into
- * the query.
- */
-
 import type { KeyEvent } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
 import { useCallback, useEffect, useState } from "react"
@@ -46,8 +35,6 @@ export function useTreeSearch(opts: {
     onActiveChange?.(true)
   }, [onActiveChange])
 
-  // Enter and esc both just close the query row; which row ends up selected
-  // is the controller's business, not the search box's.
   const exit = useCallback((): void => {
     setActive(false)
     setQuery("")
@@ -58,8 +45,6 @@ export function useTreeSearch(opts: {
   useEffect(() => {
     if (!active || !renderer) return
     const listener = (evt: KeyEvent): void => {
-      // Raw listener — it bypasses dispatch, so it has to honor the dialog
-      // overlay's modal barrier itself (same as the terminal catch-all).
       if (!focusedRef.current || modalActive()) return
       setQuery((q) => searchQueryKeystroke(q, evt) ?? q)
     }

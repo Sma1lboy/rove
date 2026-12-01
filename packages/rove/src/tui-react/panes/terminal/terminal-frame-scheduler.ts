@@ -4,8 +4,6 @@ import type { TerminalRefreshScheduler } from "../../../tui/panes/terminal/pty-t
 
 const schedulers = new WeakMap<CliRenderer, TerminalRefreshScheduler>()
 
-/** Build all dirty terminal snapshots and commit their rows before this frame
- * draws. A separate snapshot timer can otherwise miss the renderer's deadline. */
 export function terminalFrameScheduler(renderer: CliRenderer): TerminalRefreshScheduler {
   const existing = schedulers.get(renderer)
   if (existing) return existing
@@ -14,7 +12,6 @@ export function terminalFrameScheduler(renderer: CliRenderer): TerminalRefreshSc
     renderer.removeFrameCallback(flush)
     const batch = [...pending]
     pending.clear()
-    // This frame draws committed rows; deferred refreshes still need another frame.
     const requestRender = renderer.requestRender
     renderer.requestRender = () => {}
     try {

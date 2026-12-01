@@ -1,5 +1,3 @@
-/** Pointer events routed to the app inside the PTY, in emulator order. */
-
 import { useRef } from "react"
 import type { TaskPtyLike } from "../../../tui/panes/terminal/pty-types"
 
@@ -13,11 +11,9 @@ type PointerEvent = {
 export function useTerminalPointerForward(opts: {
   pty: TaskPtyLike | null
   bodyEl: { screenX: number; screenY: number } | null
-  /** Move rove's local viewport; positive is toward newer output. */
   scrollBy: (lines: number) => void
 }) {
   const { pty, bodyEl, scrollBy } = opts
-  // True between a press the app accepted and its release.
   const mouseOwnedByApp = useRef(false)
 
   const paneCell = (screenX: number, screenY: number, body: { screenX: number; screenY: number }) => ({
@@ -25,14 +21,6 @@ export function useTerminalPointerForward(opts: {
     row: Math.max(1, screenY - body.screenY + 1),
   })
 
-  /**
-   * Emulator order for ANY scroll (wheel, or a selection drag past an edge):
-   * an app on the alternate screen gets wheel events; on the normal screen
-   * the wheel moves rove's local viewport, unless `shift` hands it to an app
-   * that tracks the mouse (`encodeWheel`). Engines on the ALTERNATE screen
-   * have no local scrollback, so an edge drag must ask the app. Coords are
-   * absolute. True = forwarded; the selection hook then tracks the shift.
-   */
   const scrollFromPointer = (lines: number, screenX: number, screenY: number, shift = false): boolean => {
     if (lines === 0) return false
     const direction = lines < 0 ? "up" : "down"
@@ -47,12 +35,6 @@ export function useTerminalPointerForward(opts: {
     return false
   }
 
-  /**
-   * Button transitions: with mouse tracking, send an SGR event to the app and
-   * skip the grid selection. Shift bypasses the app (as iTerm/kitty do). A
-   * forwarded press owns its release, so a drag can't turn into a local
-   * selection halfway.
-   */
   const forwardMouse = (kind: "down" | "up" | "drag", evt: PointerEvent): boolean => {
     if (kind === "down") mouseOwnedByApp.current = false
     if (!pty || pty.killed || !bodyEl) return false
@@ -62,13 +44,9 @@ export function useTerminalPointerForward(opts: {
     const { col, row } = paneCell(evt.x, evt.y, bodyEl)
     const forwarded = pty.click(kind, evt.button, col, row, evt.modifiers)
     if (kind === "down") mouseOwnedByApp.current = forwarded
-    // A drag the app declined (x10/vt200 tracking) is still its gesture.
     return forwarded || mouseOwnedByApp.current
   }
 
-  /** Hover (no button held): reaches the app only under any-motion tracking
-   *  (1003), which is how claude highlights the row under the pointer. One
-   *  report per cell, as terminals do; each one is a PTY write. */
   const lastHoverCell = useRef("")
   const forwardHover = (evt: PointerEvent): void => {
     if (!pty || pty.killed || !bodyEl || evt.modifiers?.shift) return

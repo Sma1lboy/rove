@@ -1,24 +1,3 @@
-/**
- * Tab-strip dialog flows (F2 rename, the unified new-conversation dialog),
- * kept apart from the places the component acts. No state of its own: the
- * caller rebuilds it every render, so closures read the CURRENT `state`/`active`.
- *
- * `requestNewChat` is the single entry: one `NewChatDialog`, two toggles.
- * A tab destination is a child task sharing this directory (`onSpawnChild`),
- * except for a task's first conversation, which stays its own engine tab:
- *
- *   destination=tab  + context=fresh    → new conversation here (ctrl+e enter,
- *                                         incl. shell / plugin panes as tabs)
- *   destination=tab  + context=continue → fork/handoff child task
- *                                         (`ctrl+a c`)
- *   destination=fork + context=fresh    → QuickTaskComposer child task
- *                                         (`ctrl+a f`)
- *   destination=fork + context=continue → composer, first prompt led by the
- *                                         transcript handoff brief
- *   destination=scratch (fresh only)    → new Scratch task in $HOME, tab-1
- *                                         running the picked engine or shell
- */
-
 import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import {
   type ChatForkPlan,
@@ -78,36 +57,24 @@ export function useTabDialogs(deps: {
   state: TabsState
   active: TerminalTab
   vendor: VendorId
-  /** Passed to plugin panes as `ROVE_PLUGIN_TASK_ID`. */
   taskId: string
   worktree: string
-  /** The task's title, carried into a handoff brief. */
   taskTitle?: string
   liveTitles: ReadonlyMap<string, string>
   update: (next: TabsState) => void
   pinSession: (s: TabsState, vendor: VendorId | undefined) => TabsState
-  /** Active leaf's emulator cells for split-core's size gate (null = unknown). */
   activeLeafSize: () => { cols: number; rows: number } | null
-  /** A choice whose vendor is persisted as the task's default (the task's own engine tab). */
   onChooseEngine?: (vendor: VendorId) => void
-  /** Absent = new conversations stay tabs (a remote task cannot have local children). */
   onSpawnChild?: (request: ChildSpawnRequest) => void
   onQuickFork?: (repo: string, result: QuickTaskResult, source?: QuickForkSource) => void
-  /** Absent = the dialog's "scratch" destination isn't offered. Engine
-   *  undefined = a bare shell. */
   onOpenScratch?: (vendor: VendorId | undefined) => void
-  /** Toast for the "nothing to continue from" refusals. */
   notifyError: (title: string) => void
-  /** The active tab's engine is gone (only its fallback shell is left): a handoff takes the tab's slot. */
   sourceDead: () => boolean
-  /** Relaunch the active tab from its (just rewritten) row, as the dead strip's Retry does. */
   restartActive: () => void
 }): {
   requestRename: () => void
   requestNewChat: (preset?: NewChatPreset) => void
-  /** True when the pick became a child task rather than a tab here. */
   newConversation: (vendor: VendorId) => boolean
-  /** A new shell: its own row, a child sharing this directory. */
   newShell: () => void
 } {
   const { dialog, t, state, active, update, pinSession } = deps
@@ -132,9 +99,6 @@ export function useTabDialogs(deps: {
         : t("terminal.tab.nothingToFork"),
     )
 
-  /** A new conversation here; true when it became a child task. The task's first
-   *  one runs in its own engine tab; once that has a live PTY or a transcript, another is
-   *  a child sharing the directory. No `onSpawnChild` (a remote task) keeps the second tab. */
   const newConversation = (vendor: VendorId): boolean => {
     const isLive = (tab: TerminalTab): boolean => {
       const pty = getDefaultPtyRegistry().get(tabPtyKeyFor(deps.taskId, tab))
@@ -149,7 +113,6 @@ export function useTabDialogs(deps: {
     return false
   }
 
-  /** A new shell is a child task sharing this directory, as a later conversation is. No `onSpawnChild` (a remote task) keeps a tab here. */
   const newShell = (): void => {
     if (!deps.onSpawnChild) {
       update(openCommandTab(state, [defaultShell()], null))
@@ -163,9 +126,6 @@ export function useTabDialogs(deps: {
     })
   }
 
-  /** Fresh (`newConversation`) or continuing (fork/handoff). Picking the id the tab was
-   *  LAUNCHED under (`tabVendor`) continues under its live protocol
-   *  (`source`) rather than reading as a handoff to a foreign engine. */
   const openTabHere = async (choice: NewChatChoice, tabVendor: VendorId, source: VendorId): Promise<void> => {
     const vendor = choice.pick as VendorId
     if (choice.context === "continue") {
@@ -177,7 +137,6 @@ export function useTabDialogs(deps: {
         } else update(pinSession(addForkTab(state, vendor, target, plan.sessionId), target))
       } else if (plan.kind === "handoff") {
         if (deps.sourceDead()) {
-          // A dead engine's conversation is replaced where it sat, not accompanied by a child task.
           update(pinSession(replaceTabWithHandoff(state, active.id, vendor, plan.prompt), vendor))
           deps.restartActive()
         } else if (deps.onSpawnChild) deps.onSpawnChild({ parentTaskId: deps.taskId, vendor, prompt: plan.prompt })
@@ -185,13 +144,10 @@ export function useTabDialogs(deps: {
       } else notifyRefusal(plan)
       return
     }
-    // The task's own default engine changes only when the pick runs in its own tab, never for a child.
     if (!newConversation(vendor)) deps.onChooseEngine?.(vendor)
     setLastActiveVendor(vendor)
   }
 
-  /** Child task seeded from THIS task's repo/branch and the picked engine;
-   *  with context=continue its first prompt opens on the handoff brief. */
   const forkChildTask = async (
     choice: NewChatChoice,
     source: VendorId,
@@ -224,15 +180,11 @@ export function useTabDialogs(deps: {
     })
   }
 
-  /** `ctrl+e` opens it pristine; `ctrl+a c` / `ctrl+a f` pre-flip a toggle. */
   const requestNewChat = (preset: NewChatPreset = {}): void => {
     void (async () => {
       const tabVendor = (active.kind === "engine" ? active.vendor : undefined) ?? deps.vendor
       const source = liveSourceProtocol(active, tabVendor)
       const available = await availableEngineIds()
-      // Plugin panes ride the picker too ("what runs in this tab"). A
-      // synchronous read of a few small registry files; the dialog shows them
-      // only in the default combo.
       let panes: PaneLaunch[] = []
       try {
         panes = listPaneLaunches({
@@ -240,14 +192,10 @@ export function useTabDialogs(deps: {
           binPath: ROVE_PRODUCT_NAME,
           taskId: deps.taskId,
         })
-      } catch {
-        /* registry unreadable → engines only */
-      }
+      } catch {}
       const choice = await NewChatDialog.show(
         dialog,
         available,
-        // Continue-presets highlight the tab's own engine; pristine keeps
-        // the task engine.
         preset.context === "continue" ? tabVendor : deps.vendor,
         {
           allowShell: true,
@@ -262,7 +210,6 @@ export function useTabDialogs(deps: {
         await forkChildTask(choice, source, available)
         return
       }
-      // A whole Scratch TASK, not a tab; this is its only entry point.
       if (choice.destination === "scratch") {
         deps.onOpenScratch?.(choice.pick === "shell" ? undefined : (choice.pick as VendorId))
         return
@@ -272,8 +219,6 @@ export function useTabDialogs(deps: {
         update(openPluginPane(state, pane.argv, pane.title, pane.placement, undefined, deps.activeLeafSize()))
         return
       }
-      // A shell is its own row (a child sharing this directory); null label so the live process names it
-      // ("zsh", "vim").
       if (choice.pick === "shell") {
         newShell()
         return

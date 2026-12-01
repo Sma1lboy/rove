@@ -1,10 +1,3 @@
-/**
- * Builds the `CreateTaskContext` the shared `tui/lib/task-actions` flows run
- * on (confirm copy, DIRTY_WORKTREE, errors live there). Only this host's
- * divergences are wired: dialogs, toasts, selection. No `reload`: this host
- * is render-driven.
- */
-
 import { useRenderer } from "@opentui/react"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
@@ -46,61 +39,40 @@ export type WorkspaceTaskActionDeps = {
   dialog: DialogContext
   notifyError: (message: string) => void
   notifyInfo: (message: string) => void
-  /** Attention tone (yellow): it worked, but something needs a human next. */
   notifyNeedsInput: (message: string) => void
-  /** Passed in, not `useT()`: the unit tests have no React render. */
   t: (key: string, params?: Record<string, string | number>) => string
   selectedId: () => string | null
   setSelectedId: (id: string | null) => void
   selectedTask: () => Task | undefined
   activateTask: (id: string) => Promise<void>
-  /** Reclaim a deleted task's terminal-tab snapshot. */
   forgetTaskTabs: (taskId: string) => void
-  /** New-task dialog with a first message: create the task and run its engine on it. */
   startWithPrompt?: CreateTaskContext["startWithPrompt"]
   openScratch?: CreateTaskContext["openScratch"]
   promptNewTask: CreateTaskContext["promptNewTask"]
 }
 
 export type WorkspaceTaskActions = {
-  /** The new-task page; `repo` starts it in that project, else on No folder. */
   createTask: (repo?: string) => Promise<void>
-  /** The new-task dialog seeded with a task's repo and branch as the base. */
   createTaskFromBranch: (id: string) => Promise<void>
   deleteTask: (id: string) => Promise<void>
-  /** Project-header menu "Remove project": un-save the repo. */
   forgetProject: (repo: string) => Promise<void>
   renameTask: (id: string) => Promise<void>
   renameBranch: (id: string) => Promise<void>
   cycleVendor: (id: string) => Promise<void>
-  /** Tree-menu "Change engine": `v`'s persist behind a picker. */
   pickVendor: (id: string) => Promise<void>
-  /** ctrl+e engine pick: `cycleVendor`'s persist, silent on success. */
   setVendor: (id: string, vendor: VendorId) => Promise<void>
   togglePin: (id: string) => Promise<void>
   moveTask: (id: string, delta: -1 | 1) => Promise<void>
-  /** Project-header menu: the whole project beside another one. */
   moveProject: (repo: string, target: string, side: "before" | "after") => Promise<void>
-  /** Tree-menu "Set status" — a picker over the six board statuses. */
   setStatus: (id: string) => Promise<void>
-  /** Tree-menu "Move session to…": a picker over the other saved projects; regroups only. */
   moveToProject: (id: string) => Promise<void>
-  /** Tree-menu "Copy task ID" / "Copy tab address" / "Copy branch name" / "Copy path" — system clipboard + toast. */
   copyTaskField: (id: string, field: TaskCopyField, tabId?: string) => void
-  /** Project-row menu "Field notes" — read-only list of the repo's notes. */
   showFieldNotes: (repo: string) => void
-  /** Row menu "Run again": the brief dialog; resolves the task to re-fire, or
-   *  `undefined` on cancel. quick-fork's `runAgainTask` does the create. */
   confirmRunAgain: (id: string) => Promise<Task | undefined>
-  /** Row menu "Land": the Worktrees page's `l`. No busy state: the row goes with its worktree. */
   landTask: (id: string) => Promise<void>
-  /** Row menu "Archive" / "Unarchive": hide or restore the task and its children. */
   archiveTask: (id: string) => Promise<void>
-  /** Row menu "Sync with base": merge the base branch into the worktree. */
   syncBase: (id: string) => Promise<boolean>
-  /** Row menu "Re-run failed checks": restart the PR's failed CI jobs. */
   rerunChecks: (id: string) => Promise<void>
-  /** Row menu "Abort paused merge or rebase": `git <op> --abort` behind a confirm. */
   abortOperation: (id: string) => Promise<void>
 }
 
@@ -122,13 +94,11 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
       logPrefix: "[rove workspace]",
       enterTask: deps.activateTask,
     }),
-    // Pickers are adapters so the flows stay opentui-free.
     pickStatus: (current) => StatusPickerDialog.show(dialog, { current }),
     pickProject: (projects, ungrouped) => ProjectPickerDialog.show(dialog, { projects, ungrouped }),
     pickEngine: (opts) => EnginePickerDialog.show(dialog, opts),
     startWithPrompt: deps.startWithPrompt,
     openScratch: deps.openScratch,
-    // Local pipe + OSC52 (the half that reaches the user's machine over SSH).
     copyText: (text) => copyTextToSystemClipboard(text, (payload) => renderer?.copyToClipboardOSC52(payload)),
     onTaskDeleted: deps.forgetTaskTabs,
   }
@@ -153,8 +123,6 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     })
   }
 
-  // `b`: branch-listing picker. `setBranch` rejects main/dir rows, so guard
-  // before opening a picker that could only end in an error toast.
   async function renameBranch(id: string): Promise<void> {
     const task = tasks().find((t) => t.id === id)
     if (!task || !workspaceCapabilities(task).ownsBranch) return
@@ -167,13 +135,11 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
 
   async function confirmRunAgain(id: string): Promise<Task | undefined> {
     const task = tasks().find((t) => t.id === id)
-    // Only a stale row reaches here (the menu hides it without a brief).
     if (task?.prompt === undefined) return undefined
     const ok = await RunAgainDialog.show(dialog, { taskTitle: task.title, prompt: task.prompt })
     return ok === true ? task : undefined
   }
 
-  // The land is `land-task-action.ts`; this is the host's dialog and toasts.
   async function landTask(id: string): Promise<void> {
     const task = tasks().find((candidate) => String(candidate.id) === id)
     if (!task) return
@@ -199,7 +165,6 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     )
   }
 
-  // Archive only hides, so it asks only when an engine is still busy (TASK_BUSY).
   async function archiveTask(id: string): Promise<void> {
     const task = tasks().find((candidate) => String(candidate.id) === id)
     if (!task) return
@@ -234,7 +199,6 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     )
   }
 
-  // No dialog: a merge from base is additive and `git merge --abort` undoes it.
   const syncBase = (id: string): Promise<boolean> =>
     syncBaseAction(
       { orchestrator, notifyInfo: deps.notifyInfo, notifyNeedsInput: deps.notifyNeedsInput, notifyError, t },
@@ -278,7 +242,6 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     renameBranch,
     cycleVendor: (id) => cycleVendorFlow(taskActions, id),
     pickVendor: (id) => pickVendorFlow(taskActions, id),
-    // Silent on success: the opened tab IS the new engine. Failures still toast.
     setVendor: async (id, vendor) => {
       await applyVendorChange(taskActions, id, vendor, { silentSuccess: true })
     },

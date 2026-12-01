@@ -1,12 +1,3 @@
-/**
- * Tree sidebar keybindings, one registration per mode. Not one registration:
- * `escape` must NOT be bound when no mode is active, or the sidebar silently
- * eats it; and the search chords are user-rebindable registry ids.
- *
- * Registration order main → move → search → menu gives the LIFO stack the
- * priority menu > search > move > main.
- */
-
 import type { createSidebarController } from "../../../tui/panes/sidebar/controller"
 import { RECENT_ROW_ID, parseRowId } from "../../../tui/panes/sidebar/tree-core"
 import { bindByIds } from "../../context/keybindings"
@@ -30,8 +21,6 @@ export interface TreeBindingsOpts
   readonly moveCursorRow: (delta: -1 | 1) => void
 }
 
-/** The task a cursor row names, or null ("↩ recent", empty tree). Shared with
- *  the host's `b`/`v`/`o` chords so both resolve the same target. */
 export function cursorTaskIdOf(rowId: string | undefined): string | null {
   if (rowId === undefined || rowId === RECENT_ROW_ID) return null
   return parseRowId(rowId).taskId
@@ -59,7 +48,6 @@ export function useTreeBindings(opts: TreeBindingsOpts): void {
     if (taskId !== null && fn) fn(taskId)
   }
 
-  // 1. Main navigation & per-row verbs.
   useBindings(() => ({
     enabled: focused && !search.active && !menu.open,
     bindings: bindByIds({
@@ -108,13 +96,11 @@ export function useTreeBindings(opts: TreeBindingsOpts): void {
     }),
   }))
 
-  // 2. Move-mode escape: no registry id, so a raw key.
   useBindings(() => ({
     enabled: focused && moveMode,
     bindings: [{ key: "escape", cmd: () => onMoveModeExit?.() }],
   }))
 
-  // 3. Search mode.
   useBindings(() => ({
     enabled: focused && search.active,
     bindings: bindByIds({
@@ -131,7 +117,6 @@ export function useTreeBindings(opts: TreeBindingsOpts): void {
     }),
   }))
 
-  // 4. Menu mode: separate so `sidebar.nav`/`sidebar.select` reuse doesn't collide.
   useBindings(() => ({
     enabled: focused && menu.open,
     bindings: [

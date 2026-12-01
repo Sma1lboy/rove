@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The workspace pane's frame: border, running-flow overlay and title. It owns
- * the spinner subscription on purpose — `flow` breathes at 12.5 Hz, and that
- * must re-render this box alone, not the whole workspace host.
- */
 
 import type { RGBA } from "@opentui/core"
 import type { ReactNode } from "react"
@@ -13,13 +8,10 @@ import { useSpinnerFrame } from "../panes/sidebar/row-cards"
 import { runningPaneFlow } from "./running-pane-chrome"
 
 export function WorkspacePaneFrame(props: {
-  /** The selected task's engine is running and the working border is `flow`. */
   readonly workingFlow: boolean
-  /** The selected task's own hue, if any. */
   readonly taskInk: RGBA | undefined
   readonly focused: boolean
   readonly inactiveBorder: RGBA
-  /** The task title + "running" hint, or undefined when not running. */
   readonly title: string | undefined
   readonly onActivate: () => void
   readonly children?: ReactNode

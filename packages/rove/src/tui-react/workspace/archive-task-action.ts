@@ -1,11 +1,3 @@
-/**
- * Row menu "Archive" / "Unarchive". Archive hides the row and ends its idle
- * sessions, so it asks only two things: what happens to its children (move up
- * or go with it), and, when the daemon refuses with TASK_BUSY (an engine is
- * working or waiting on you), whether to retry with `force`. React-free for
- * unit tests, like `sync-base-action.ts`.
- */
-
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 
@@ -14,9 +6,7 @@ const REFUSAL_RE = /\bTASK_BUSY: ([\s\S]*)$/
 
 export interface ArchiveTaskDeps {
   readonly orchestrator: Pick<RemoteOrchestrator, "archiveTask">
-  /** The "archive anyway" question; resolves true to retry with force. */
   readonly confirmBusy: (title: string) => Promise<boolean>
-  /** Asked when the task has listed children; `undefined` aborts. Absent → they are archived with it. */
   readonly pickChildren?: (title: string, count: number) => Promise<"promote" | "cascade" | undefined>
   readonly tasks?: () => readonly Pick<Task, "parentTaskId" | "archived" | "worktreeOnly">[]
   readonly notifyInfo: (message: string) => void
@@ -24,7 +14,6 @@ export interface ArchiveTaskDeps {
   readonly t: (key: string, params?: Record<string, string | number>) => string
 }
 
-/** Flip `task.archived`; true when it changed. Every outcome is reported. */
 export async function archiveTaskAction(
   deps: ArchiveTaskDeps,
   task: Pick<Task, "id" | "title" | "archived">,

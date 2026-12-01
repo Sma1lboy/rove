@@ -1,12 +1,3 @@
-/**
- * The terminal pane's F5 reset, one policy for both paths:
- *
- *  - a LIVE pty: confirm first (in-flight vim/htop will die), then reacquire,
- *    guarding against a task switch while the confirm was open;
- *  - a FAILED acquire (pty null): retry immediately. Nothing to destroy, and
- *    this is the one state with no other way out.
- */
-
 import { useLayoutEffect, useRef } from "react"
 import type { TaskPty } from "../../../tui/panes/terminal/pty"
 import { useT } from "../../i18n"
@@ -41,14 +32,11 @@ export function useTerminalReset(args: {
 
   return (): void => {
     if (!args.pty && !args.acquireError) return
-    // Snapshot at click-time so a task switch mid-confirm doesn't reset
-    // the wrong shell.
     const ptyAtClick = args.pty
     const cwdAtClick = args.cwd
     const taskIdAtClick = args.taskId
     const geometryAtClick = args.bodyGeometry
     if (!cwdAtClick || !taskIdAtClick || !geometryAtClick) return
-    // No live PTY: the confirm's "shell will be killed" would be a lie.
     if (!ptyAtClick) {
       args.forceReacquire(cwdAtClick, taskIdAtClick, geometryAtClick)
       return

@@ -47,8 +47,6 @@ import {
 import { readInboxVisits } from "./inbox-visits"
 import { activeTabIdFor, knownTaskTab, tabsRevision, taskTabExists } from "./terminal-tabs-shared"
 
-/** Episodes the owner may drop. An open decision is answered, never dismissed; one answered while
- *  the engine was away can be closed, since no answer will ever deliver it. */
 function isDismissible(row: InboxRow | undefined): boolean {
   if (row?.kind !== "attention") return false
   return row.item.state !== "decision_needed" || row.item.detail?.gate?.undelivered === true
@@ -56,19 +54,10 @@ function isDismissible(row: InboxRow | undefined): boolean {
 
 const MAX_VISIBLE_CARDS = 6
 const CARD_ROWS_WITH_GAP = 3
-// Title + hints + two section headers + two "+N more" lines, each with a gap
-// row; headers take no card slot, so the chrome estimate carries them.
 const DIALOG_CHROME_ROWS = 12
 const AGE_REFRESH_MS = 30_000
-/** Identity keeps at least this many cells before the badge drops its label. */
 const IDENTITY_FLOOR_CELLS = 16
 
-/**
- * Tab title for a (task, tab), "" when unknown or gone (the card then falls
- * back to task identity, not a raw `tab-N`). `tabTitleStable`, NOT
- * `tabTitle`: for unhosted tabs `tabTitle` falls back to a FROZEN engine
- * status line.
- */
 function taskTabLabel(taskId: string | null, tabId: string | null, task: Task | undefined, kv: KVContext): string {
   const tab = tabId && taskId ? knownTaskTab(kv, taskId, tabId) : undefined
   return tab ? tabTitleStable(tab, task?.vendor ?? DEFAULT_TASK_VENDOR) : ""
@@ -81,16 +70,12 @@ function tabLabel(
 ): { label: string; available: boolean } {
   return {
     label: taskTabLabel(item.taskId, item.tabId, task, kv),
-    // Tri-state: `available: false` makes enter DISMISS the episode instead
-    // of opening it, so an unreadable tab list must not answer "gone".
     available: isAttentionInboxItemAvailable(item, task, (tabId) =>
       item.taskId === null ? undefined : taskTabExists(kv, item.taskId, tabId),
     ),
   }
 }
 
-/** A RECENT row's only badge: still working? Every other state already
- *  surfaced as an ATTENTION episode. */
 function runningBadge(opts: {
   activity: TaskEngineState | undefined
   task: Task
@@ -110,7 +95,6 @@ function runningBadge(opts: {
 const NOOP_SUBSCRIBE = () => () => {}
 const ZERO_FRAME = () => 0
 
-/** Shared spinner pulse, subscribed only while a row actually animates. */
 function useSpinnerFrame(active: boolean): number {
   return useSyncExternalStore(
     active ? subscribeSpinnerFrame : NOOP_SUBSCRIBE,
@@ -118,12 +102,6 @@ function useSpinnerFrame(active: boolean): number {
   )
 }
 
-/**
- * ONE card grammar: line 1 is WHERE (`project › tab` / `project › task`) +
- * badge + age, line 2 the context. Only the attention badge is coloured.
- * Both lines are cell-budgeted and end in `…` (Yoga's bare cut reads as the
- * full name); under the identity floor the badge drops its label first.
- */
 function InboxCard(props: {
   identity: string
   subtitle: string
@@ -134,8 +112,6 @@ function InboxCard(props: {
 }) {
   const { theme } = useTheme()
   const dimensions = useTerminalSize()
-  // Dialog medium = 80 cols (maxWidth terminal-2); pane padding (2) +
-  // marker column (2) + trailing padding (2) leave the row's cell budget.
   const rowCells = Math.min(80, dimensions.width - 2) - 6
   const ageText = `  ${props.age}`
   const fullBadge = props.badge ? ` ${props.badge.glyph} ${props.badge.label}` : ""
@@ -145,7 +121,6 @@ function InboxCard(props: {
   const badgeText = props.badge ? (dropLabel ? ` ${props.badge.glyph}` : fullBadge) : ""
   const identity = truncateEndCells(props.identity, rowCells - cells(ageText) - cells(badgeText), approxCharCells)
   const subtitle = truncateEndCells(props.subtitle, rowCells, approxCharCells)
-  // The shared row chrome: ONE cursor vocabulary across navigable lists.
   const selection = resolveRowSelectionChrome(theme, { cursor: props.active })
   return (
     <box
@@ -157,7 +132,6 @@ function InboxCard(props: {
         props.onOpen()
       }}
     >
-      {/* Selection bar — the sidebar's rail language, not a frame. */}
       <box flexDirection="column" flexShrink={0} paddingRight={1}>
         <text fg={selection.markerColor} wrapMode="none">
           {selection.marker}
@@ -213,21 +187,14 @@ export function AttentionInboxPane(props: {
   const dimensions = useTerminalSize()
   const [cursor, setCursor] = useState(0)
   const [now, setNow] = useState(() => Date.now())
-  // Tab existence comes from the daemon's tabs (`tabs-sync.ts`), not the kv: recompute on its revision.
   const tabsRev = useAccessor(tabsRevision)
   const { availableItems } = useMemo(() => {
     void tabsRev
-    // Tri-state, same predicate as the host's partition: "don't know" is not "gone".
     return partitionAttentionInboxAvailability(props.items, props.tasks, (taskId, tabId) =>
       taskTabExists(props.kv, taskId, tabId),
     )
   }, [props.items, props.tasks, props.kv, tabsRev])
-  // Every episode is pending (opening removes it), so ATTENTION always leads.
-  // Unavailable targets hide here; the Workspace host dismisses them. RECENT
-  // follows the visit log; memoized on KV identity (changes only on a real
-  // write) so `rows` survives the spinner tick.
   const visits = useMemo(() => readInboxVisits(props.kv), [props.kv])
-  // Drop only the tab you're on; its sibling tabs are what RECENT is for.
   const selectedTabId = props.selectedId ? activeTabIdFor(props.selectedId) : null
   const rows = useMemo(() => {
     void tabsRev
@@ -287,7 +254,6 @@ export function AttentionInboxPane(props: {
         const row = selected()
         if (row) open(row)
       },
-      // Only episodes are dismissible — a recent task has nothing to drop.
       "inbox.delete": () => {
         const row = selected()
         if (row?.kind === "attention" && isDismissible(row)) props.onDelete(row.item)
@@ -342,8 +308,6 @@ export function AttentionInboxPane(props: {
               const project = sidebarProjectLabel(row.task.repo, repos)
               const title = row.task.title
               const tab = taskTabLabel(row.task.id, row.tabId, row.task, props.kv)
-              // Same identity grammar as an episode row: `project › tab`
-              // once we know which tab you were last on, task title below.
               return (
                 <InboxCard
                   key={row.id}
@@ -366,16 +330,12 @@ export function AttentionInboxPane(props: {
             const item = row.item
             const task = props.tasks.find((candidate) => candidate.id === item.taskId)
             const tab = tabLabel(item, task, props.kv)
-            // A routine episode may have no task: name the ROUTINE instead.
             const routine = item.detail?.routine
             const gate = item.detail?.gate
             const title = routine?.name ?? task?.title ?? item.taskId ?? ""
-            // Surface an armed auto-resume (`Task.quotaResume`): "back at 3:14"
-            // vs "stuck, go do something".
             const resumeNote = quotaResumeNote(item.state, task, t) ?? reportMissingNote(item)
             const contextLine = resumeNote ? `${title} · ${resumeNote}` : title
             const project = task ? sidebarProjectLabel(task.repo, repos) : ""
-            // `project › tab` leads (what a user scans for); task title is line 2.
             return (
               <InboxCard
                 key={row.id}
@@ -409,9 +369,6 @@ export function AttentionInboxPane(props: {
         <text fg={theme.textMuted} wrapMode="none">
           {t("workspace.inbox.openHint")}
         </text>
-        {/* Only attention rows are dismissible — dim the hint on any other
-         row (a recent task has nothing to drop) so the footer doesn't
-         advertise a chord that would silently no-op. */}
         <text
           fg={theme.textMuted}
           attributes={isDismissible(selected()) ? undefined : TextAttributes.DIM}

@@ -28,7 +28,6 @@ export function EmptyWorkspacePane(props: {
   focused: boolean
   vendor?: VendorId
   command?: string
-  /** A shell opens as a child task sharing this directory; absent = a tab here. */
   onSpawnChild?: (request: ChildSpawnRequest) => void
 }): ReactNode {
   const { theme } = useTheme()
@@ -37,8 +36,6 @@ export function EmptyWorkspacePane(props: {
   const dialog = useDialog()
   const vendor = props.vendor ?? DEFAULT_TASK_VENDOR
 
-  // `reviveEmptiedTabs` bumps the revision `show-workspace` watches, which
-  // swaps in TerminalTabs next render; no host callback needed.
   const reopen = (): void => {
     reviveEmptiedTabs(
       kv,
@@ -57,7 +54,6 @@ export function EmptyWorkspacePane(props: {
   }
 
   const startRequestedTab = useLatest((kind: "chat" | "shell" | "continue") => {
-    // An empty task holds no conversation to continue: the plain picker is all there is.
     if (kind !== "shell") chooseEngine()
     else if (props.onSpawnChild) {
       props.onSpawnChild({
@@ -77,7 +73,6 @@ export function EmptyWorkspacePane(props: {
       const kind = takeNewTab(props.taskId)
       if (kind) startRequestedTab.current(kind)
     }
-    // Sidebar starts can arrive before activation mounts this pane.
     consume()
     tabActivationListeners.add(consume)
     return () => {
@@ -92,7 +87,6 @@ export function EmptyWorkspacePane(props: {
       "chat.tab.chooseEngine": chooseEngine,
     }),
   }))
-  // ⏎ reopens what the task last ran; a shell task's last tab was a shell.
   const reopensShell = knownTabsState(kv, props.taskId)?.reopenAs?.kind === "command"
 
   return (

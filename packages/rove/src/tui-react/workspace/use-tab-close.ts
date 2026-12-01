@@ -1,16 +1,3 @@
-/**
- * Every way a tab goes away, in one per-render hook so the subtly different
- * exits can't drift (freshness from the per-render rebuild, plus refs for
- * mount-only callers):
- *
- *   - `closeActive`: ctrl+w. The last tab closes too and the row re-opens on
- *     ⏎ / ctrl+e; on a scratch task it tears the task down (its whole life IS
- *     that shell).
- *   - `closeById`: a close named from OUTSIDE (tree menu); ctrl+w minus the toast.
- *   - `closeExited`: the process ended; no viewport carve-out needed.
- *   - `handleActiveExit`: policy above `closeExited`: resume, close, or recycle in place.
- */
-
 import {
   type TabsState,
   type TerminalTab,
@@ -30,15 +17,10 @@ export interface TabCloseDeps {
   readonly stateRef: { readonly current: TabsState }
   readonly propsRef: { readonly current: { readonly taskId: string } }
   readonly updateRef: { readonly current: (next: TabsState) => void }
-  /** Render-scope, so the hook is rebuilt with it. */
   readonly active: TerminalTab
-  /** Recycle path: mint a fresh engine-session id on the active engine tab. */
   readonly pinSession: (state: TabsState, vendor: VendorId | undefined) => TabsState
-  /** Nudge Terminal to re-acquire under the visible tab's key. */
   readonly bumpResetToken: () => void
-  /** One-shot-per-tab dead-on-attach resume marks; component-owned to survive rebuilds. */
   readonly resumeTriedRef: { readonly current: Set<string> }
-  /** The active tab is gone already (a stale close). */
   readonly notifyCannotCloseLast: (tabId: string) => void
 }
 
@@ -53,7 +35,6 @@ export interface TabClose {
 export function useTabClose(deps: TabCloseDeps): TabClose {
   const taskId = (): string => deps.propsRef.current.taskId
 
-  /** Reads FRESH state: exit events can come from a stale render. */
   function closeExited(id: string): void {
     const current = deps.stateRef.current
     const closing = current.tabs.find((tab) => tab.id === id)
@@ -62,8 +43,6 @@ export function useTabClose(deps: TabCloseDeps): TabClose {
       const key = closing ? tabPtyKeyFor(taskId(), closing) : tabPtyKey(taskId(), closedId)
       releaseSplitLeaves(key, closing?.splitTree ?? null)
       getDefaultPtyRegistry().release(key)
-      // Keep the orphan backstop from re-adopting the dying session before
-      // its next poll sees the exit (closed-tab-suppress.ts).
       noteClosedPtyKey(key)
     }
     deps.updateRef.current(next)
@@ -90,7 +69,6 @@ export function useTabClose(deps: TabCloseDeps): TabClose {
     releaseClosedTabPtys(taskId(), closing, closedId)
   }
 
-  /** The user's Retry on a dead engine: the corpse-on-attach resume, on demand. */
   function retryActive(): void {
     const active = deps.active
     deps.resumeTriedRef.current.delete(active.id)
@@ -100,14 +78,7 @@ export function useTabClose(deps: TabCloseDeps): TabClose {
 
   function handleActiveExit(info?: { deadOnAttach?: boolean }): void {
     const active = deps.active
-    // Possibly the echo of an intentional ctrl+w (the killed PTY's onExit hits
-    // a STALE render). Acting on it would resurrect the closed tab
-    // ("ctrl+w needs two presses").
     if (!deps.stateRef.current.tabs.some((tab) => tab.id === active.id)) return
-    // `tabExitAction`: a live exit means the tab's SHELL ended (engines run
-    // inside it), so close; a corpse found on reattach (host restart, reboot)
-    // gets ONE resume: releasing the handle makes `engineTabSpawn` type
-    // `--resume <sessionId>` on re-acquire (`spawned && !live`).
     const action = tabExitAction(active, info?.deadOnAttach === true, deps.resumeTriedRef.current.has(active.id))
     if (action === "resume") {
       deps.resumeTriedRef.current.add(active.id)
@@ -119,17 +90,12 @@ export function useTabClose(deps: TabCloseDeps): TabClose {
       closeExited(active.id)
       return
     }
-    // A shell's last tab ending leaves the row open and empty (⏎ starts a fresh shell) rather than
-    // conjuring an engine nobody asked for; the task is never deleted here.
     if (active.kind === "command") {
       closeById(active.id)
       return
     }
-    // Last tab exited: recycle in place as a fresh engine tab (new session)
-    // instead of freezing on the exit banner; `recycleTabs` keeps the title.
     getDefaultPtyRegistry().release(tabPtyKeyFor(taskId(), active))
     deps.resumeTriedRef.current.clear()
-    // New tab id → new pty key, so Terminal re-acquires without a resetToken nudge.
     deps.updateRef.current(deps.pinSession(recycleTabs(deps.stateRef.current, active), undefined))
   }
 

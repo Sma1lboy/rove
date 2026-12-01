@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Each engine's quota in the rail's foot, one line apiece as the web draws it:
- * its name, a fill line and the tightest window's figure (`Claude ━━━━━━━ 5h 42%`).
- * A vendor with no reading draws nothing, never 0.
- */
 
 import type { UsageSnapshotMap } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
@@ -16,7 +11,6 @@ import { useTheme } from "../../context/theme"
 import { useAccessor } from "../../lib/use-accessor"
 
 const BAR = "━"
-/** Below this many cells the fill line says nothing; the figure stands alone. */
 const MIN_BAR = 4
 
 export function SidebarUsageLines(props: { usage: ReadableState<UsageSnapshotMap | null>; width: number }) {

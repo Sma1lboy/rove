@@ -38,29 +38,18 @@ export function useInboxHost(args: {
   dialog: DialogContext
   selectedId: string | null
   selectTask: (taskId: string) => void
-  /** Where a `routine_failed` episode lands — the Routines page. */
   openAutomations: () => void
   focusWorkspace: () => void
   notifyError: (message: string) => void
 }) {
   const { orchestrator: orch } = args
-  // Tab existence comes from the daemon's tabs (`tabs-sync.ts`), not the kv: recompute on its revision.
   const tabsRev = useAccessor(tabsRevision)
   const { availableItems, unavailableItems } = useMemo(() => {
     void tabsRev
-    return (
-      // Tri-state (see taskTabExists): `undefined` when this task has no
-      // readable tab list here, so an episode is never deleted just because
-      // its task hasn't mounted in this process.
-      partitionAttentionInboxAvailability(args.items, args.tasks, (taskId, tabId) =>
-        taskTabExists(args.kv, taskId, tabId),
-      )
+    return partitionAttentionInboxAvailability(args.items, args.tasks, (taskId, tabId) =>
+      taskTabExists(args.kv, taskId, tabId),
     )
   }, [args.items, args.tasks, args.kv, tabsRev])
-  // Episodes targeting what you're ALREADY looking at never surface: the
-  // daemon records them unconditionally and the push beats the background
-  // dismiss below, so without this sync filter the count flashes 1 → 0 on
-  // every turn-complete of the current tab. The dismiss still cleans up.
   const viewingResolved = args.selectedId
     ? new Set(
         visitResolvedEpisodes(availableItems, {
@@ -79,10 +68,6 @@ export function useInboxHost(args: {
   const unavailableSignature = episodeSignature(unavailableItems)
   const attemptedUnavailable = useRef(new Set<string>())
 
-  // The host is always mounted (unlike the Inbox dialog): hide unavailable
-  // targets from the count now and remove their records in the background, so
-  // cleanup never needs the dialog open. One attempt per episode while
-  // unavailable: unrelated KV rebuilds must not repeat the RPC or its toast.
   useEffect(() => {
     const currentItems = unavailableItemsRef.current
     if (episodeSignature(currentItems) !== unavailableSignature) return
@@ -99,8 +84,6 @@ export function useInboxHost(args: {
   }, [unavailableSignature, orch])
 
   function openItem(item: AttentionInboxItem, knownAvailable?: boolean): void {
-    // routine_failed: the subject is a SCHEDULE, so land on the Routines page
-    // (run history, `run now`), not a task that may not exist.
     if (isRoutineInboxState(item.state)) {
       notifyInboxRpcFailure(dismissEpisode(item, orch), "dismiss", args.notifyError)
       if (args.dialog.stack.length > 0) args.dialog.clear({ refocus: false })
@@ -108,9 +91,6 @@ export function useInboxHost(args: {
       return
     }
 
-    // A question for the owner: answer it here, don't jump to the tab. An
-    // already-answered one (engine away) has nothing left to decide, so it
-    // opens the tab like any episode.
     const gate = item.state === "decision_needed" ? item.detail?.gate : undefined
     if (gate && !gate.undelivered && item.taskId !== null) {
       const taskTitle = orch.getTask(item.taskId)?.title ?? item.taskId
@@ -136,7 +116,6 @@ export function useInboxHost(args: {
     args.focusWorkspace()
   }
 
-  /** RECENT rows carry no episode — land on the task and its last tab. */
   function openTask(taskId: string, tabId: string | null): void {
     if (args.dialog.stack.length > 0) args.dialog.clear({ refocus: false })
     args.selectTask(taskId)
@@ -144,7 +123,6 @@ export function useInboxHost(args: {
     args.focusWorkspace()
   }
 
-  /** `d`: drop an episode, or close a decision answered while the engine was away. */
   function closeItem(item: AttentionInboxItem): void {
     const gate = item.state === "decision_needed" ? item.detail?.gate : undefined
     if (!gate) {
@@ -187,18 +165,11 @@ export function useInboxHost(args: {
     [orch],
   )
 
-  /**
-   * One landing = the resolved episode + a visit for RECENT order. Recorded
-   * here, not off task selection, so RECENT returns to the tab you left.
-   */
   function resolveVisited(taskId: string, tabId: string): void {
     resolveEpisodes(availableItemsRef.current, { taskId, tabId })
     writeInboxVisit(args.kv, { taskId, tabId, at: Date.now() })
   }
 
-  // Resolve episodes that arrive while their target is already visible. The
-  // stable signature changes for queue episodes or availability, not for an
-  // unrelated KV context rebuild; selection/tab reads use the current render.
   useEffect(() => {
     const currentItems = availableItemsRef.current
     if (episodeSignature(currentItems) !== availableSignature) return

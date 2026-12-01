@@ -12,7 +12,6 @@ type OpenTaskWorktreeDeps = {
   openFailedMessage: (label: string) => string
 }
 
-/** Ensure a task worktree exists, then open it with the detected editor. */
 export async function requestTaskWorktreeOpen(id: string, deps: OpenTaskWorktreeDeps): Promise<void> {
   let path = deps.taskPath
   if (!path || !existsSync(path)) {
@@ -39,8 +38,6 @@ export async function requestTaskWorktreeOpen(id: string, deps: OpenTaskWorktree
   }
 }
 
-/** The host's standard wiring for {@link requestTaskWorktreeOpen}: resolve
- *  the task's recorded path and use the stock toast copy. */
 export function openTaskWorktreeFor(
   id: string,
   opts: {

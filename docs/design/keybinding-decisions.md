@@ -1078,3 +1078,10 @@ Moved out of comments in `packages/rove/src/tui-react/{component,ops}/` under [A
 - **Scratch trails `tab` and `fork` in `NewChatDialog` (`new-chat-dialog.tsx`).** Putting `scratch` last keeps `fork` one `tab` press away.
 - **In `RunAgainDialog` (`run-again-dialog.tsx`), `up`/`down` scroll the brief while `left`/`right` move between buttons.** Splitting axes keeps neither navigation pair from shadowing the other.
 - **`o` in `PreviewScreen` (`ops/preview.tsx`) registers only while the binary card is shown for a local worktree.** Keeping it scoped prevents shadowing when viewing text diffs or remote tasks where no local file exists to open.
+
+## Sidebar pin and rail fold (2026-12-01)
+
+Moved out of comments in `packages/rove/src/tui-react/panes/sidebar/` under [ADR 0004](../adr/0004-comment-free-paths.md).
+
+- **`sidebar.pin` is `shift+p` only.** Bare `p` is left unbound so a mistype in the sidebar cannot churn a task's pin state.
+- **`CollapseButton` (folding the task rail) is mouse-only.** No keyboard chord is bound without owner sign-off, and folding moves focus off the sidebar because unmounting the tree leaves no chord to unfold it.

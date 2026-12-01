@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * A notify row of the External messages workspace, opened: what an outside agent sent through the Relay Inbox
- * (`rove inbox`), read-only. The row is a session with no engine; ⏎ starts one in it on this text.
- */
 
 import { bindByIds } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc"
@@ -18,7 +14,6 @@ interface Message {
   readonly text: string
 }
 
-/** `fallback`: the emptied-session pane, for a row whose text is gone. */
 export function ExternalMessagePane(props: {
   taskId: string
   rpc: DaemonRpcClient
@@ -37,7 +32,6 @@ export function ExternalMessagePane(props: {
   }, [props.taskId, props.rpc])
   const shown = message !== null && message !== "none"
 
-  // The engine tab the daemon opens replaces this pane.
   const toAgent = (): void => void props.rpc.request("inbox.toAgent", { id: props.taskId }).catch(() => {})
   useBindings(() => ({
     enabled: props.focused && shown,

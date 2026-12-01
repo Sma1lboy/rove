@@ -1,8 +1,3 @@
-/**
- * Chrome for the workspace pane while the selected task works: a colour
- * gradient flows around the border, and the top edge names what is running.
- */
-
 import { type OptimizedBuffer, type RGBA, type Renderable, TargetChannel } from "@opentui/core"
 import { charWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
 import { truncateEndCells } from "@sma1lboy/rove-core/lib/truncate.ts"
@@ -10,11 +5,9 @@ import { flowInk, flowPalette, flowPhase, perimeter } from "../../tui/lib/border
 import { mixInk } from "../../tui/lib/breathe"
 
 const TITLE_LABEL_CELLS = 32
-/** Unfocused panes flow fainter so focus still reads at a glance. */
 const UNFOCUSED_SHARE = 0.55
 const inkMatrices = new WeakMap<RGBA, Float32Array>()
 
-/** A colour matrix that turns any opaque foreground into `ink`. */
 function inkMatrix(ink: RGBA): Float32Array {
   let matrix = inkMatrices.get(ink)
   if (!matrix) {
@@ -25,14 +18,11 @@ function inkMatrix(ink: RGBA): Float32Array {
   return matrix
 }
 
-/** `renderAfter` for the pane box: re-inks every border cell from the moving gradient. */
 export function runningPaneFlow(accent: RGBA, inactive: RGBA, focused: boolean, tick: number, partnerDeg?: number) {
   const ramp = flowPalette(accent, partnerDeg)
   const palette = focused ? ramp : ramp.map((ink) => mixInk(ink, inactive, UNFOCUSED_SHARE))
   return function paint(this: Renderable, buffer: OptimizedBuffer): void {
     const cells = perimeter(this.width, this.height)
-    // A paint hook cannot read the frame, so the border glyphs stay as drawn and only their
-    // foreground is recoloured: one mask of cells per ink of the gradient.
     const masks = new Map<RGBA, number[]>()
     cells.forEach(([dx, dy], index) => {
       const x = this.x + dx

@@ -1,7 +1,6 @@
 import { useMemo } from "react"
 import { type PausedGitOperation, pausedGitOperation } from "../../../tui/ops/conflict-prompt"
 
-/** Re-read on every `refreshKey` change; a few stat calls, cheap enough for render. */
 export function usePausedOperation(
   worktreePath: string | null,
   remote: boolean,

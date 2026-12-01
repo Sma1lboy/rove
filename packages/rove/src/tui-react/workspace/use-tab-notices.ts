@@ -1,8 +1,3 @@
-/**
- * The strips over the active tab's terminal: "engine exited" (the daemon marked the engine dead) and
- * "usage limit" (its activity is `rate_limited`). The dead strip outranks the limit.
- */
-
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { HookTabState } from "../../tui/workspace/turn-state-merge"

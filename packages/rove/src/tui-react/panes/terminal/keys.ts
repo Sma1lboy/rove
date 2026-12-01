@@ -1,10 +1,3 @@
-/**
- * Terminal pane key bindings (React registration). When focused, every key
- * the shell expects is forwarded verbatim; the command prefix,
- * `RESERVED_GLOBAL_CHORDS`, and ctrl+pgup/pgdown stay rove-owned (rationale
- * in `keys-pure.ts`).
- */
-
 import { type KeyEvent, decodePasteBytes } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
 import { asAttachmentPaths } from "@sma1lboy/rove-core/lib/attachments.ts"
@@ -23,34 +16,23 @@ import { useLatest } from "../../lib/use-latest"
 
 export type TerminalBindingsOpts = {
   focused: boolean
-  /** Whether this caller explicitly owns image/PDF path pastes while unfocused. */
   unfocusedAttachmentTarget: boolean
   write: (data: string) => void
-  /** Read the child PTY's current cursor/keypad application modes. */
   inputModes?: () => TerminalInputModes
-  /** Deliver pasted text (backend applies bracketed-paste wrapping). */
   paste: (text: string) => void
-  /** Scroll the local scrollback view by N lines (negative = up). */
   scroll: (lines: number) => void
-  /** How many lines `ctrl+pgup`/`ctrl+pgdown` move per press. Defaults to `DEFAULT_PAGE_SIZE`. */
   pageSize?: number
-  /** Tear down the current PTY and spawn a fresh shell at the same worktree (F5, confirm-gated). */
   reset: () => void
-  /** Copy + clear the selection; false (none) lets ctrl+c stay an interrupt. */
   copySelection: () => boolean
 }
 
-/** Register the terminal pane's pane-local bindings. */
 export function useTerminalBindings(opts: TerminalBindingsOpts): void {
   const pageSize = opts.pageSize ?? DEFAULT_PAGE_SIZE
   const optsRef = useLatest(opts)
   const pageSizeRef = useLatest(pageSize)
 
-  // Built once per mount: the pane re-renders per output frame and the
-  // ~850-entry table never changes. Handlers read live opts via ref.
   const bindings = useMemo(() => {
     const table: Binding[] = []
-    // FIRST, to beat the passthrough `pageup`/`pagedown` variants.
     table.push(
       ...bindByIds({
         "terminal.scroll-up": () => optsRef.current.scroll(-pageSizeRef.current),
@@ -58,8 +40,6 @@ export function useTerminalBindings(opts: TerminalBindingsOpts): void {
         "terminal.reset": () => optsRef.current.reset(),
       }),
     )
-    // BEFORE the table, to beat its `ctrl+shift+c`. `cmd+c` has no table
-    // entry, but the raw catch-all would encode it; this stops it.
     for (const chord of COPY_CHORDS) {
       table.push({
         key: chord,
@@ -81,13 +61,9 @@ export function useTerminalBindings(opts: TerminalBindingsOpts): void {
     bindings,
   }))
 
-  // Catch-all forwarder for IME commits and names outside `PASSTHROUGH_NAMES`.
-  // Registered ONCE; reads `opts` via ref.
   const renderer = useRenderer()
   useEffect(() => {
     if (!renderer) return
-    // Pane focus doesn't change when a dialog opens; raw listeners must gate
-    // themselves or dialog typing lands in the PTY.
     const forwardUnhandled = (evt: KeyEvent) => {
       if (!optsRef.current.focused) return
       if (evt.defaultPrevented || modalActive()) return

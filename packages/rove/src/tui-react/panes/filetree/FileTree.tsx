@@ -1,14 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * File tree pane: React reactivity only, following THE ASYNC CANON
- * (`src/tui-react/history/host.tsx`): the last resolved value stays visible
- * during a refresh, stale completions drop (AbortController + fetch
- * sequence), and the fs watch bumps `refreshTick` rather than fetching.
- *
- * Fetch effects: worktree change (wipe + reload), tab change (cache-first +
- * cursor reset), refresh tick (cursor-preserving). Content-equality setters
- * keep no-change refreshes from re-rendering (see rows.ts).
- */
 
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { openExternally } from "@sma1lboy/rove-core/lib/open-path-external.ts"
@@ -46,27 +36,13 @@ import { useFileSearch } from "./use-file-search"
 import { usePausedOperation } from "./use-paused-operation"
 
 export type FileTreeProps = {
-  /** Active task's worktree path; `null` renders the "No worktree" placeholder. */
   worktreePath: string | null
-  /** Task's PR base ref (`task.prStatus.baseRef`), when it has an open PR —
-   *  the preferred base for Branch (vs-base) scope. Absent falls back to the
-   *  repo's default branch (`resolveBase`). */
   prBaseRef?: string
-  /** A task on another machine: read its worktree there (forwarded verbs), not from this disk. */
   remote?: { readonly machine: string; readonly taskId: string }
-  /** Fires when the user activates a row (enter / click); worktree-relative path. */
   onOpenFile: (relPath: string) => void
-  /** `d` — open the current file's read-only diff in a workspace content tab.
-   *  `base` (Branch scope) makes it a vs-base diff; omitted = diff vs HEAD. */
   onOpenDiff?: (relPath: string, base?: string) => void
-  /** `a` — paste an `@<path>` mention into the engine's composer, no submit
-   *  (workspace host only; see docs/TUI.md). */
   onMention?: (relPath: string) => void
-  /** Whether the pane has keyboard focus. Defaults to `true`. */
   focused?: boolean
-  /** CONTENT width (cells) of this pane; the path budget must come from it, not
-   *  the terminal width, or long paths right-clip and lose the filename.
-   *  Defaults to the terminal width. */
   paneWidth?: number
 }
 
@@ -74,25 +50,18 @@ export function FileTree(props: FileTreeProps) {
   const dims = useTerminalSize()
 
   const [tab, setTab] = useState<FileTreeTab>("all")
-  // Until the user presses `b` (`scopeManual`), a clean working tree
-  // auto-falls-back to Branch scope: the engine committed everything.
   const [scope, setScope] = useState<GitScope>("working")
   const [scopeManual, setScopeManual] = useState(false)
-  // Branch-scope base ref; null = unresolved → working scope only.
   const [base, setBase] = useState<string | null>(null)
   const [cursorIndex, setCursorIndex] = useState(0)
-  // Bumped by `r` (and the opt-in fs watch) to force a re-fetch.
   const [refreshTick, setRefreshTick] = useState(0)
   const [allFiles, setAllFiles] = useState<string[] | null>(null)
   const [changes, setChanges] = useState<StatusEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // Expanded directory paths (worktree-relative). Reset on worktree change.
   const [expandedDirs, setExpandedDirs] = useState<ReadonlySet<string>>(() => new Set())
-  // `.` on the All tab; kept across task switches, like a view preference.
   const [showDot, setShowDot] = useState(true)
   const changesView = useChangesView(props.worktreePath)
   const { tree: changesTree, folded: changesFolded } = changesView
-  // The row the cursor sat on when `.` or `t` flipped, re-found once the rows rebuild.
   const keepCursorPath = useRef<string | null>(null)
 
   const pathRef = useLatest(props.worktreePath)
@@ -114,8 +83,6 @@ export function FileTree(props: FileTreeProps) {
   const searchExitRef = useLatest(search.exit)
   const pausedOperation = usePausedOperation(props.worktreePath, props.remote != null, `${refreshTick}:${tab}`)
 
-  /** Fetch a tab's data. The other tab's cache is wiped only on worktree
-   *  change, so tab switches are cache-first. */
   const refetch = useCallback(
     async (currentTab: FileTreeTab, path: string | null, signal?: AbortSignal): Promise<void> => {
       const seq = ++fetchSeq.current
@@ -141,7 +108,6 @@ export function FileTree(props: FileTreeProps) {
               ? await statusFilesBranch(path, baseRef.current as string, signal)
               : await statusFiles(path, signal)
           if (signal?.aborted || seq !== fetchSeq.current || pathRef.current !== path) return
-          // Auto-fallback to Branch scope (needs a base); the scope effect refetches.
           if (!wantBranch && entries.length === 0 && !scopeManualRef.current && baseRef.current != null) {
             setScope("branch")
             return
@@ -149,7 +115,6 @@ export function FileTree(props: FileTreeProps) {
           setChanges((prev) => (sameStatusEntries(prev, entries) ? prev : entries))
         }
       } catch (err) {
-        // An aborted fetch throws via the killed subprocess; the next run owns state.
         if (signal?.aborted) return
         const message = errorMessage(err)
         if (seq === fetchSeq.current && pathRef.current === path) setError(message)
@@ -158,10 +123,6 @@ export function FileTree(props: FileTreeProps) {
     [],
   )
 
-  // Worktree change: wipe caches and reset scope. Cleanup aborts the in-flight
-  // git read so rapid task switches don't stack subprocesses. On the All tab
-  // the list starts from this worktree's last listing until the refetch lands;
-  // elsewhere it stays null so the tab effect refetches on the way back.
   useEffect(() => {
     const path = props.worktreePath
     setAllFiles(path != null && tabRef.current === "all" ? cachedFileList(cacheKey(path, remoteRef.current)) : null)
@@ -177,7 +138,6 @@ export function FileTree(props: FileTreeProps) {
     return () => controller.abort()
   }, [props.worktreePath, refetch])
 
-  // Resolve the Branch-scope base; its arrival is what lets the auto-fallback flip.
   useEffect(() => {
     const path = props.worktreePath
     if (path == null) {
@@ -204,7 +164,6 @@ export function FileTree(props: FileTreeProps) {
     }
   }, [props.worktreePath, props.prBaseRef])
 
-  // Scope or base changed: refetch Changes (the All tab is scope-agnostic).
   // biome-ignore lint/correctness/useExhaustiveDependencies: reads tab/path via refs; runs on the scope/base transition, matching the other refetch effects' shape.
   useEffect(() => {
     if (tabRef.current !== "changes") return
@@ -215,18 +174,14 @@ export function FileTree(props: FileTreeProps) {
     return () => controller.abort()
   }, [scope, base, refetch])
 
-  // Watch is on by default; `ROVE_FILETREE_WATCH=0` leaves only `r` and tab/worktree changes.
   useEffect(() => {
     const path = props.worktreePath
     if (path == null) return
     if (readRoveEnv("FILETREE_WATCH") === "0") return
-    // Another machine's worktree is not on this disk to watch; `r` refreshes it.
     if (props.remote) return
     return watchWorktree(path, () => setRefreshTick((n) => n + 1))
   }, [props.worktreePath, props.remote])
 
-  // Tab change: cache-first, and the only place the cursor resets — a
-  // refresh of the SAME tab must not yank it to the top.
   useEffect(() => {
     setCursorIndex(0)
     const path = pathRef.current
@@ -240,7 +195,6 @@ export function FileTree(props: FileTreeProps) {
     return () => controller.abort()
   }, [tab, refetch])
 
-  // Refresh tick (`r` or fs watch). Tick 0 is mount; the worktree effect fetched.
   useEffect(() => {
     if (refreshTick === 0) return
     const path = pathRef.current
@@ -250,14 +204,11 @@ export function FileTree(props: FileTreeProps) {
     return () => controller.abort()
   }, [refreshTick, refetch])
 
-  // Tree built once per `allFiles` change and reused while expansion
-  // state mutates — flattening below is O(visible-rows).
   const tree = useMemo<TreeNode | null>(
     () => (allFiles == null ? null : buildTree(showDot ? allFiles : withoutDotEntries(allFiles))),
     [allFiles, showDot],
   )
 
-  // Reconciled so unchanged rows keep identity and opentui reuses renderables.
   const prevRows = useRef<readonly Row[]>([])
   const rows = useMemo<readonly Row[]>(() => {
     const next: Row[] = []
@@ -266,9 +217,6 @@ export function FileTree(props: FileTreeProps) {
     } else if (tab === "all") {
       if (tree != null) flattenTree(tree, expandedDirs, 0, next)
     } else if (tab === "changes") {
-      // `expandedDirs` doubles as the Changes-tab untracked-dir expansion set —
-      // status dir paths carry a trailing `/`, so the keys never collide with
-      // the All tab's slash-less dir paths.
       if (changes != null) next.push(...changesRows(changesTree, changesFolded, changes, expandedDirs))
     }
     const reconciled = reconcileRows(prevRows.current, next)
@@ -276,14 +224,12 @@ export function FileTree(props: FileTreeProps) {
     return reconciled
   }, [tab, tree, expandedDirs, changes, changesTree, changesFolded, search.filtering, search.rows])
 
-  // Every query edit puts the cursor on the best match.
   useEffect(() => {
     void search.query
     void search.active
     setCursorIndex(0)
   }, [search.query, search.active])
 
-  // Same render as the `.`/`t` flip, so `rows` is already the new listing; a hidden row sends the cursor to the top.
   useEffect(() => {
     void showDot
     void changesTree
@@ -294,7 +240,6 @@ export function FileTree(props: FileTreeProps) {
     setCursorIndex(index < 0 ? 0 : index)
   }, [showDot, changesTree, rows])
 
-  // Clamp a preserved cursor when a refresh shrinks the list.
   useEffect(() => {
     if (rows.length === 0) return
     setCursorIndex((i) => (i > rows.length - 1 ? rows.length - 1 : i))
@@ -307,16 +252,12 @@ export function FileTree(props: FileTreeProps) {
   function applyNav(action: NavAction | null): void {
     if (!action) return
     if (action.type === "cursor") setCursorIndex(action.index)
-    // A Changes tree folder; untracked-dir status paths end `/` and stay in `expandedDirs`.
     else if (tab === "changes" && !action.path.endsWith("/"))
       changesView.setFold(action.path, action.type === "collapse")
     else if (action.type === "expand") setExpandedDirs((prev) => new Set(prev).add(action.path))
     else setExpandedDirs((prev) => toggleDir(prev, action.path))
   }
 
-  /** Shared enter/click activation: dirs (All-tab dirs, Changes tree folders
-   *  AND untracked-dir status rows, whose paths end `/`) toggle, files open.
-   *  Stable (reads the open handler via ref) so the memoized rows share ONE callback. */
   const toggleFold = changesView.toggleFold
   const activateRow = useCallback(
     (row: Row): void => {
@@ -332,8 +273,6 @@ export function FileTree(props: FileTreeProps) {
     changesView.toggleTree()
   }
 
-  /** ONE identity across renders so j/k re-renders only the two rows whose
-   *  `cursor` flag flipped (FileTreeRowView is memoized). */
   const handleRowActivate = useCallback(
     (row: Row, index: number): void => {
       setCursorIndex(index)
@@ -361,7 +300,6 @@ export function FileTree(props: FileTreeProps) {
       },
       mentionCurrent: () => {
         const row = rows[cursorIndex]
-        // Files only; untracked-dir status rows end `/`.
         if (!row || row.kind === "dir" || row.path.endsWith("/")) return
         props.onMention?.(row.path)
       },
@@ -375,7 +313,6 @@ export function FileTree(props: FileTreeProps) {
         setRefreshTick((n) => n + 1)
       },
       toggleScope: () => {
-        // Only meaningful on the Changes tab; Branch scope needs a base.
         if (tab !== "changes") return
         if (base == null) return
         setScopeManual(true)
@@ -384,11 +321,7 @@ export function FileTree(props: FileTreeProps) {
       openDiff: () => {
         const row = rows[cursorIndex]
         if (!row) return
-        // A directory is a pathspec → one combined diff. The trailing slash
-        // tells the loader it spans files, so an empty result says "no changes
-        // in src/" instead of reading the directory as a file.
         const spec = row.kind === "dir" || row.path.endsWith("/") ? `${row.path.replace(/\/+$/, "")}/` : row.path
-        // Branch scope diffs vs the resolved base; working scope vs HEAD.
         props.onOpenDiff?.(spec, scope === "branch" && base != null ? base : undefined)
       },
       toggleChangesView: () => {
@@ -403,7 +336,6 @@ export function FileTree(props: FileTreeProps) {
         props.onOpenDiff?.(".", scope === "branch" && base != null ? base : undefined)
       },
       openSearch: () => {
-        // Names match the All listing; the Changes tab may not have read it yet.
         const path = props.worktreePath
         const remote = props.remote
         if (allFiles == null && path != null) {
@@ -476,7 +408,6 @@ export function FileTree(props: FileTreeProps) {
   )
 }
 
-/** The file-list cache key: two machines can hold the same worktree path. */
 function cacheKey(path: string, remote: { readonly machine: string } | undefined): string {
   return remote ? `${remote.machine}:${path}` : path
 }
