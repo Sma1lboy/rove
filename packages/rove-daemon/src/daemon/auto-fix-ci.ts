@@ -1,14 +1,3 @@
-/**
- * Auto-fix CI runner: for each task that opted in (`Task.autoFixCi`), when the PR poller shows red checks on a
- * head sha not yet tried and the engine is at rest, type the fix-CI prompt (with the failing logs) into its
- * engine session. The rule is `autoFixDecision`; this file reads the world and applies the verdict.
- *
- *  - Stateless per tick, like quota-resume: the persisted `autoFixCi` is the whole memory, so a restart loses nothing.
- *  - Never interrupts: a busy engine only means "look again next tick" (the red sha stays untried).
- *  - A prompt that could not be read or delivered does not spend an attempt.
- *  - Ungated: unattended is the point.
- */
-
 import { AUTO_FIX_MAX, type AutoFixState, autoFixDecision } from "../auto-fix-ci.ts"
 import type { DaemonActivityRegistry } from "./activity-registry.ts"
 import type { AttentionInboxStore } from "./attention-inbox.ts"
@@ -26,16 +15,13 @@ export interface AutoFixDeps {
   readonly runtime: Pick<DaemonRuntimeAdapter, "buildCIPrompt" | "deliverPromptToLiveEngineDetailed">
   readonly activity: Pick<DaemonActivityRegistry, "stateOf">
   readonly inbox?: Pick<AttentionInboxStore, "record">
-  /** `gh` reads; injectable for tests. */
   readonly readChecks?: typeof readFailingChecks
 }
 
-/** Tasks the loop may act on. A task being deleted or archived is left alone. */
 export function autoFixTasks(tasks: readonly DaemonTask[]): DaemonTask[] {
   return tasks.filter((task) => task.autoFixCi && task.worktreePath && !task.deletion && !task.archived)
 }
 
-/** True while the PR poller has a reason to run for an opted-in task (an open PR), awake or not. */
 export function needsPrPoll(tasks: readonly DaemonTask[]): boolean {
   return autoFixTasks(tasks).some((task) => {
     const life = task.prStatus?.lifecycle
@@ -70,7 +56,6 @@ async function fixOne(deps: AutoFixDeps, task: DaemonTask): Promise<void> {
   const headSha = pr?.headSha
   if (typeof prNumber !== "number" || !headSha || !task.worktreePath) return
   const read = await (deps.readChecks ?? readFailingChecks)({ worktreePath: task.worktreePath, prNumber })
-  // `gh` not answering, or nothing red any more: try again next tick, nothing is spent.
   if (read.unavailable || read.checks.length === 0) return
   const next: AutoFixState = { attempts: state.attempts + 1, lastSha: headSha }
   const prompt = await deps.runtime.buildCIPrompt(task.worktreePath, {
@@ -79,7 +64,6 @@ async function fixOne(deps: AutoFixDeps, task: DaemonTask): Promise<void> {
     checks: read.checks,
     totalFailing: read.totalFailing,
   })
-  // Recorded before the paste so an overlapping tick cannot type it twice; undone if nothing took it.
   await deps.orch.setAutoFixCi(task.id, next)
   const sent = await deps.runtime
     .deliverPromptToLiveEngineDetailed(
@@ -107,7 +91,6 @@ async function fixOne(deps: AutoFixDeps, task: DaemonTask): Promise<void> {
   )
 }
 
-/** One pass over every opted-in task. */
 export async function runAutoFixPass(deps: AutoFixDeps): Promise<void> {
   for (const task of autoFixTasks(deps.orch.listTasks())) {
     await fixOne(deps, task).catch((err) => logDaemonError("auto-fix-ci", err))

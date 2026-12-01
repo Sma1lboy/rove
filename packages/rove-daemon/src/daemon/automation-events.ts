@@ -1,12 +1,3 @@
-/**
- * Daemon-side event triggers for Routines:
- *   - Reuses the PR status poller's `TaskPRStatus` updates via `orch.subscribeTasks`
- *     to detect `ci_failed` and `pr_review_requested` transitions (seeded on boot so
- *     existing red/review PRs never cause a restart stampede).
- *   - Evaluates webhook trigger filters for `/hooks/routines/<id>`.
- *   - Dispatches local / emitted events (`automation.emitEvent`) to matching routines.
- */
-
 import { samePath } from "../path-identity.ts"
 import {
   type AutomationEventTrigger,
@@ -24,7 +15,6 @@ import type { DaemonEventBus } from "./event-bus.ts"
 const PR_POLLED_KINDS = new Set(["ci_failed", "pr_review_requested"])
 const FAILING_CONCLUSIONS = new Set(["failure", "timed_out", "action_required", "startup_failure"])
 
-/** True when any enabled routine listens to PR-poller-backed events (`ci_failed` / `pr_review_requested`). */
 export function hasPrEventRoutine(automations: readonly Automation[]): boolean {
   return automations.some((a) => a.enabled && a.eventTriggers?.some((t) => PR_POLLED_KINDS.has(t.kind)))
 }
@@ -37,10 +27,6 @@ function text(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined
 }
 
-/**
- * True when an incoming GitHub webhook matches at least one configured event trigger on a routine.
- * Routines with `webhook` and NO `eventTriggers` bypass this check (legacy catch-all behavior).
- */
 export function webhookMatchesTriggers(
   triggers: readonly AutomationEventTrigger[],
   event: WebhookEvent,
@@ -99,7 +85,6 @@ export function webhookMatchesTriggers(
   })
 }
 
-/** True when `automation` matches `event` (enabled, repo scope, and at least one event trigger). */
 export function automationMatchesEvent(
   automation: Automation,
   event: AutomationTriggerEvent,
@@ -118,7 +103,6 @@ export interface EmittedRunResult {
   readonly status: AutomationRunStatus
 }
 
-/** Fire every enabled routine matching `event`. */
 export async function dispatchAutomationEvent(
   deps: RunnerDeps,
   event: AutomationTriggerEvent,
@@ -138,7 +122,6 @@ export async function dispatchAutomationEvent(
   return results
 }
 
-/** Observed PR snapshot used to detect transitions without re-firing on unchanged polls. */
 export interface ObservedPrState {
   readonly checkState: TaskPRStatus["checkState"]
   readonly headSha?: string
@@ -179,11 +162,6 @@ function trackedPrsOf(tasks: readonly DaemonTask[]): TrackedPr[] {
   return out
 }
 
-/**
- * Diff the live task list's PR statuses against `observed` and emit transition events.
- * Mutates `observed` in place and prunes keys whose tasks/PRs disappeared.
- * `seedOnly: true` records the baseline on daemon boot without emitting events.
- */
 export function extractPrTriggerEvents(
   observed: Map<string, ObservedPrState>,
   tasks: readonly DaemonTask[],
@@ -214,7 +192,6 @@ export function extractPrTriggerEvents(
     const branchPart = branch ? ` on ${branch}` : ""
     const urlPart = pr.url ? ` ${pr.url}` : ""
 
-    // Fire `ci_failed` when checks transition to failing, or fail on a new head commit.
     const ciTransitioned =
       pr.checkState === "failing" &&
       (prev?.checkState !== "failing" || (Boolean(pr.headSha) && prev?.headSha !== pr.headSha))
@@ -230,7 +207,6 @@ export function extractPrTriggerEvents(
       })
     }
 
-    // Fire `pr_review_requested` when reviewDecision enters REVIEW_REQUIRED or CHANGES_REQUESTED.
     const decision = (pr.reviewDecision ?? "").toUpperCase()
     const reviewWanted = decision === "REVIEW_REQUIRED" || decision === "CHANGES_REQUESTED"
     const reviewTransitioned =
@@ -253,11 +229,6 @@ export function extractPrTriggerEvents(
   return events
 }
 
-/**
- * Subscribe to the daemon event bus's `task.snapshot` channel (updated by the PR poller)
- * and fire matching `ci_failed` / `pr_review_requested` routines. Subscribing to `bus`
- * instead of `orch.subscribeTasks` keeps one single orchestrator listener in `server.ts`.
- */
 export function startAutomationEventWatcher(
   orch: Pick<DaemonOrchestrator, "listTasks">,
   bus: Pick<DaemonEventBus, "onPublish">,

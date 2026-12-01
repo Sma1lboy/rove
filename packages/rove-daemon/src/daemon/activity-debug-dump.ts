@@ -1,14 +1,6 @@
-/**
- * `rove api inspect`'s raw view of the activity registry. Nothing in the
- * daemon depends on it. Deliberately NOT the wire payload: it adds what
- * `engine-state` omits (probe vendor, lapse watchdog armed, which SOURCE won
- * arbitration), which tells "the hook says running" from "we observed it".
- */
-
 import type { EffectiveActivity } from "./activity-arbitrate.ts"
 import type { EngineActivityDetail, TaskActivityState } from "./contracts.ts"
 
-/** The task-rollup fields the dump reads (the registry owns the real shape). */
 export interface DumpableEntry {
   readonly state: TaskActivityState
   readonly at: number
@@ -17,7 +9,6 @@ export interface DumpableEntry {
   readonly lapse?: unknown
 }
 
-/** The per-tab record the dump reads: its arbitrated result + its hook slot. */
 export interface DumpableTabEntry {
   readonly effective: EffectiveActivity
   readonly hook?: { readonly lapse?: unknown }
@@ -28,14 +19,12 @@ export interface ActivityDebugTask {
   readonly at: number
   readonly vendor?: string
   readonly lapseArmed: boolean
-  /** Why a sticky state holds (failure class + text, exit record), when the engine said. */
   readonly detail?: EngineActivityDetail
 }
 
 export interface ActivityDebugTab extends ActivityDebugTask {
   readonly observed?: true
   readonly source: EffectiveActivity["source"]
-  /** Present for a `dead` tab: how the engine process died. */
   readonly exit?: EngineActivityDetail["exit"]
 }
 

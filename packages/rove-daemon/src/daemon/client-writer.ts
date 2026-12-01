@@ -1,4 +1,3 @@
-/** Per-connection FIFO with bounded backpressure and explicit snapshot replacement. */
 export interface BackpressureSocket {
   destroy(): void
   write(data: string): boolean
@@ -7,8 +6,6 @@ export interface BackpressureSocket {
 
 export interface ClientWriterOptions {
   readonly highWaterMark?: number
-  /** Observe overflow and disconnect. The numbers are the queue's state at the
-   *  moment it tipped, so the overflow log can name what piled up. */
   readonly onOverflow?: (info: {
     readonly queuedBytes: number
     readonly frames: number
@@ -52,13 +49,10 @@ export class ClientWriter {
   get pendingCount(): number {
     return this.queue.size
   }
-  /** Superseded snapshots, never arbitrary events. */
   get dropped(): number {
     return this.droppedFrames
   }
 
-  /** Only complete, independently replaceable state gets a key. All other
-   * frames use null and retain their order, including RPC and PTY bytes. */
   write(line: string, replaceKey: string | null = null): void {
     if (this.overflowed) return
     if (!this.paused) {
@@ -78,7 +72,6 @@ export class ClientWriter {
     if (replaceKey !== null) this.snapshots.set(replaceKey, id)
     this.queuedBytes += frame.bytes
     if (this.queuedBytes <= this.highWaterMark) return
-    // A latest snapshot cannot be discarded: there may never be another publish.
     const queuedBytes = this.queuedBytes
     const frames = this.queue.size
     this.overflowed = true

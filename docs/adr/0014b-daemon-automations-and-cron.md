@@ -1,0 +1,41 @@
+# ADR 0014b — Daemon automations, prechecks, webhooks, and cron
+
+- Status: accepted
+- Date: 2026-12-01
+
+## Context
+
+`packages/rove-daemon/src/daemon/automation-*.ts`, `automations-store*.ts`, and `cron.ts` implement scheduled, webhook, and event-driven routines, prechecks, and local-time cron evaluation. These rules were comments in that code until ADR 0004 moved them here. High-level routine behavior, standing sessions, and run statuses live in [`docs/design/automations.md`](../design/automations.md) and [`docs/design/long-run-controls.md`](../design/long-run-controls.md).
+
+## Decision
+
+### Cron parsing and local-calendar scanning (`cron.ts`)
+
+1. `nextCronAfter` and `latestCronAtOrBefore` scan local calendar days and named hours/minutes (`LocalDay` and `instantOf`) instead of stepping epoch minutes. Epoch-minute stepping fired daily routines twice on autumn DST fall-back and skipped them on spring-forward, and minute-stepping `0 0 29 2 *` across 2100 allocated ~4.7M `Date` objects (~150 ms) on every keypress of the TUI schedule preview.
+2. `SCAN_DAYS` is `9 * 366` (sized for the 8-year leap-day gap across 2100 for `0 0 29 2 *`), and `MAX_EXPRESSION_LENGTH` (256) bounds input before parsing. `nextCronAfter` throws when no occurrence exists within `SCAN_DAYS` (such as `0 0 30 2 *`) so impossible schedules fail at create time instead of becoming silent no-ops.
+3. `fieldNumber` requires literal ASCII digits (`/^\d+$/`) because `Number("")` is `0` and `Number(" 5 ")` is `5`. Day-of-week folds `7` into `0`, and a bare `N/step` runs from `N` to the field maximum rather than `N` alone.
+4. `latestCronAtOrBefore` starts from the hour (not minute) on the boundary day because during a repeated DST hour `01:10` on the second pass happens after `01:50` on the first pass, so cutting at the minute would drop an occurrence that already passed.
+5. `countCronBetween` caps its scan at `cap` (default 500) and starts at `fromMs - 1` (since `nextCronAfter` is strictly after) so a per-minute schedule after a week offline does not walk 10,000 instants.
+
+### Prechecks, scripts, webhooks, and event triggers (`automation-precheck.ts`, `automation-repo-check.ts`, `automation-webhook.ts`, `automation-events.ts`, `automation-event-contracts.ts`)
+
+6. `runAutomationPrecheck` (`automation-precheck.ts`) checks `existsSync(cwd)` before spawning because a missing directory fails with `spawn <shell> ENOENT`, which misreads as a broken login shell. It spawns the login shell with `-ilc` and `detached: process.platform !== "win32"` so `killGroup` can `SIGKILL` the whole process group (pipelines like `gh pr list | grep ...` survive a pid-only kill) and caps user timeouts at `MAX_TIMEOUT_SECONDS` (600).
+7. `withWatchdog` (`automation-precheck.ts`) makes the shell enforce a `+1 s` self-timeout (so a live daemon's timer still wins and reports a timeout) because a `SIGKILL`ed daemon leaves orphan polling shells running (33 such orphans held a Mac at load 170). It runs `set +m` so the watchdog stays in the same process group without job-control noise, detaches the watchdog's stdio so Node's `close` does not wait out the `sleep`, and kills the watchdog with `SIGKILL` in an `EXIT` trap because interactive bash ignores `SIGTERM` and holds fd 255 open.
+8. `tail` (`automation-precheck.ts`) joins raw `Buffer` chunks before UTF-8 decoding and slices by code points to `MAX_OUTPUT_CHARS` (4,000), preventing split multi-byte characters and lone surrogates. `precheckSkip` logs each distinct failure reason once until a passing run clears it so a failing precheck does not flood `daemon.log`.
+9. `assertRoutineRepo` and `assertRoutineBaseRef` (`automation-repo-check.ts`) validate local repos at create and update time rather than waiting for first fire, skipping `ssh://` roots in `isProbeable` because they cannot be probed locally. `assertRoutineBaseRef` passes non-work-tree repos so a broken repo does not block updating its base ref.
+10. `webhookSignatureValid` (`automation-webhook.ts`) verifies `X-Hub-Signature-256` in constant time. `readWebhookEvent` forwards the raw body up to `WEBHOOK_BODY_PROMPT_MAX_CHARS` (16,000) as untrusted external data only when no `X-GitHub-Event` header is present (GitHub payloads never enter the prompt body). `webhookMatchesTriggers` (`automation-events.ts`) bypasses trigger filters when a routine has `webhook` with no `eventTriggers` to keep legacy catch-all webhooks working.
+11. `startAutomationEventWatcher` (`automation-events.ts`) subscribes to `bus`'s `task.snapshot` channel instead of `orch.subscribeTasks` so `server.ts` stays the sole orchestrator listener, and `extractPrTriggerEvents` seeds `observed` on boot (`seedOnly: true`) so existing red PRs or review requests never trigger a restart stampede. `globMatch` (`automation-event-contracts.ts`) uses linear wildcard matching instead of regular expressions to avoid backtracking.
+
+### Sweep ordering, dispatch, and store invariants (`automation-runner.ts`, `automation-dispatch.ts`, `automation-target.ts`, `automations-store.ts`, `automations-store-codec.ts`, `automation-wiring.ts`, `automation-contracts.ts`)
+
+12. `resolveDueOccurrence` (`automation-runner.ts`) enforces a minimum missed-run grace floor of one `tickMs` because polling discovers a healthy firing 0..`tickMs` late and `missedRunGraceMinutes: 0` would otherwise mark every run missed. `sweepAutomations` computes `droppedOccurrences` before `advanceNextRun` (which overwrites `nextRunAt`) and advances `nextRunAt` before dispatching so an overlapping sweep or slow spawn cannot fire the same occurrence twice.
+13. `runAutomationOnce` checks `routineRepoMissing` before running the precheck; running the precheck first would record a missing repo as a quiet `skipped_precheck`. It arms the delivery before pasting the prompt (a failed turn can fire its hook within milliseconds), cancels the delivery if dispatch did not reach an engine, and persists `linkSessionTask` before `recordRun` so a crash between them costs one run record instead of creating a second standing task on the next firing.
+14. `dispatchAutomation` (`automation-dispatch.ts`) routes both `no-session` and `no-engine` on a standing task through the `revived` respawn path; letting `no-engine` paste into a surviving `keepAlive` login shell would run the prompt as shell commands. It exempts `engine-dead` from `runnability.check` on standing tasks so the revive path can respawn it, while `ALARMING_REFUSALS` (`engine-dead`, `engine-error`) turns non-revivable target refusals into `dispatch_failed` so broken bound tabs raise a `routine_failed` Inbox episode.
+15. `mergeAutomationTargetOptions` (`automation-target.ts`) clears `newConversation` when leaving `persistentSession` mode (unless the same patch asks for both) and refuses `model` or `modelEffort` without an explicit `vendor` so pins validated against one engine never launch on the default engine.
+16. `AutomationsStore` (`automations-store.ts`) checks `repinned` inside its serialized `enqueue` queue so `update` orders deterministically against `linkSessionTask` and a mid-flight creation cannot adopt stale pins. `reserveRun` claims `id` and `runNumber` before dispatch so the delivered prompt can name the run, and `markSessionCompacted` stamps the newest run delivered to that tab so a standing session re-sends the full prompt after compaction.
+17. `pruneRuns` (`automations-store-codec.ts`) requires an explicit `deletedAutomationIds` set instead of dropping unknown ids, because the runner may write runs while the store is mid-mutation; surviving runs keep their original append order. `automations-store-codec.ts` reads legacy `lastRunAt` as `lastOccurrenceAt`, salvages unreadable files via `salvageUnreadable`, and `initAutomationsStore` (`automation-wiring.ts`) starts empty on corruption so a malformed file never blocks boot.
+18. `ROUTINE_RESPONSE_MAX_CHARS` (32,000) in `automation-contracts.ts` is enforced by refusal rather than truncation, and `ROUTINE_RESPONSE_WINDOW_MS` (2 hours) in `routineRunResponseState` is only the fallback for runs that predate deliveries.
+
+## Consequences
+
+Prechecks and script routines run inside the serial sweep (`automation-runner.ts`), so a slow command delays later routines in the same tick up to `MAX_TIMEOUT_SECONDS`.

@@ -1,10 +1,3 @@
-/**
- * Durable, daemon-owned attention Inbox; survives daemon restarts, unlike live
- * activity. An item leaves when its target is opened, the user removes it,
- * that Task+Tab starts another turn, or the Task is hard-deleted. A newer event
- * for the same target replaces the older item at the queue tail.
- */
-
 import { readFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
@@ -25,24 +18,16 @@ import { serialized, writeJsonAtomic } from "./json-file.ts"
 interface AttentionInboxFile {
   readonly version: 1
   readonly items: AttentionInboxItem[]
-  /** PTY generations already raised as `restored`: an acked one never comes back, across daemon restarts. */
   readonly restoresSeen?: string[]
-  /** Time of the newest program status a daemon took: what a restarted one need not file again. */
   readonly statusMark?: number
 }
 
-/** One freeze-restored PTY session, as the host lists it. */
 export interface RestoredSession {
   readonly taskId: string
   readonly tabId: string
-  /** New on every thaw, so the next reboot raises the tab again. */
   readonly generation: string
 }
 
-/**
- * Retention cap, prune-oldest: a never-revisited task keeps its episode
- * forever, and every record rewrites the whole file.
- */
 export const MAX_EPISODES = 500
 
 export function defaultAttentionInboxPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
@@ -59,7 +44,6 @@ function stateFor(kind: EngineActivityKind, detail?: EngineActivityDetail): Atte
 function normalizeItem(value: unknown): AttentionInboxItem | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null
   const item = value as Partial<AttentionInboxItem>
-  // `null` is legal only for a routine episode, which has no task by nature.
   const taskless = item.taskId === null || item.taskId === undefined
   if (taskless ? !isRoutineInboxState(item.state) : typeof item.taskId !== "string" || item.taskId.length === 0) {
     return null
@@ -72,7 +56,6 @@ function normalizeItem(value: unknown): AttentionInboxItem | null {
     tabId: item.tabId,
     state: item.state,
     ...(item.detail ? { detail: item.detail } : {}),
-    // Written for snapshot compatibility only; the queue model never reads it.
     unread: item.unread !== false,
     at: item.at,
   }
@@ -94,11 +77,7 @@ async function readStore(
     }
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code
-    // Nothing CAN be there (ENOTDIR: broken config; the write will fail too).
     if (code === "ENOENT" || code === "ENOTDIR") return empty
-    // An I/O failure is not an empty queue: `[]` would let the next commit()
-    // rewrite the file empty, so one transient EACCES/EIO destroys the queue.
-    // Malformed JSON (no errno) still reads as empty, by decision.
     if (code !== undefined) throw err
     logDaemonError("attention-inbox-load", err)
     return empty
@@ -124,11 +103,9 @@ export class AttentionInboxStore {
   private readonly items = new Map<string, AttentionInboxItem>()
   private restoresSeen = new Set<string>()
   private statusMark = 0
-  /** {@link statusMark} as the last daemon left it: fixed for this one's life. */
   private statusMarkAtBoot = 0
   private projection: () => AttentionInboxItem[] = () => []
   private hidden: (taskId: string) => boolean = () => false
-  /** False until one read SUCCEEDED; {@link commit} refuses to write before that. */
   private loaded = false
 
   constructor(
@@ -149,36 +126,20 @@ export class AttentionInboxStore {
     })
   }
 
-  /** Stored episodes plus the projected rows ({@link setProjection}), less hidden tasks' ({@link setHidden}), oldest first. */
   snapshot(): AttentionInboxItem[] {
     return [...this.items.values(), ...this.projection()]
       .filter((item) => item.taskId === null || !this.hidden(item.taskId))
       .sort(compareItems)
   }
 
-  /**
-   * Tasks whose rows no snapshot or push carries (archived ones). The rows stay stored, so they
-   * are back once the task is; whoever changes the answer calls {@link publish}.
-   */
   setHidden(hidden: (taskId: string) => boolean): void {
     this.hidden = hidden
   }
 
-  /**
-   * Rows computed from another store (decision gates), merged into every
-   * snapshot and push but never written to attention-inbox.json: episode
-   * cleanup (turn-start, open, dismiss, prune) cannot touch what it never held.
-   */
   setProjection(rows: () => AttentionInboxItem[]): void {
     this.projection = rows
   }
 
-  /**
-   * `tabId` is nullable: an engine started by hand in a shell (including the
-   * one an exited engine leaves behind) has no `ROVE_TAB_ID`, so its hooks
-   * report task-only. A task-level episode still navigates to the active tab.
-   * `at` is when the status happened; a hook reports as it happens, so it defaults to now.
-   */
   async record(
     taskId: string,
     kind: EngineActivityKind,
@@ -186,7 +147,6 @@ export class AttentionInboxStore {
     tabIdInput: string | null,
     at: number = this.now(),
   ): Promise<void> {
-    // "" is not a tab; don't key an episode on it.
     const tabId = tabIdInput === null || tabIdInput.length === 0 ? null : tabIdInput
     await this.enqueue(async () => {
       const key = attentionInboxItemKey({ taskId, tabId })
@@ -196,14 +156,12 @@ export class AttentionInboxStore {
       } else {
         const state = stateFor(kind, detail)
         if (!state) return
-        // One episode per task+tab; the fresh one takes the queue tail.
         next.delete(key)
         next.set(key, {
           taskId,
           tabId,
           state,
           ...(detail ? { detail } : {}),
-          // Old-client wire compat only: stored episodes are always pending.
           unread: true,
           at,
         })
@@ -212,27 +170,16 @@ export class AttentionInboxStore {
     })
   }
 
-  /**
-   * Remember a program status stamped `at`. False when the daemon before this one had already taken
-   * one that new: the PTY host replays every tab's standing status to a restarted daemon, and a
-   * status filed once must not come back as a fresh row, least of all one the user acked.
-   */
   async claimStatus(at: number): Promise<boolean> {
     return this.enqueue(async () => {
       if (this.loaded && at > this.statusMark) {
         await writeStore(this.path, [...this.items.values()], this.restoresSeen, at)
         this.statusMark = at
       }
-      // ponytail: a system clock set back hides a tab's first status until it passes the mark; key the mark by PTY generation if that bites.
       return at > this.statusMarkAtBoot
     })
   }
 
-  /**
-   * A `dead` episode from the pty-host's exit record (pty-exit-watch.ts). Not
-   * a `record()` kind: a KILLED engine fires no hook, so it has no
-   * {@link EngineActivityKind}. Deduped per task+tab like the rest.
-   */
   async recordEngineDeath(taskId: string, tabId: string, detail: EngineActivityDetail, at: number): Promise<void> {
     await this.enqueue(async () => {
       const key = attentionInboxItemKey({ taskId, tabId })
@@ -243,10 +190,6 @@ export class AttentionInboxStore {
     })
   }
 
-  /**
-   * `restored` episodes for the host's freeze-restored sessions not raised before, given the
-   * WHOLE current list: generations no longer restored (respawned, closed) are forgotten.
-   */
   async recordRestored(sessions: readonly RestoredSession[]): Promise<void> {
     await this.enqueue(async () => {
       const live = new Set(sessions.map((s) => s.generation))
@@ -263,11 +206,6 @@ export class AttentionInboxStore {
     })
   }
 
-  /**
-   * A `report_missing` episode for an armed delivery that ended unreported.
-   * Keyed on the delivery, so the tab's next `turn-start` does not clear it;
-   * only a late report or a dismiss does.
-   */
   async recordReportMissing(
     taskId: string,
     tabId: string | null,
@@ -285,7 +223,6 @@ export class AttentionInboxStore {
     })
   }
 
-  /** Clear a delivery's `report_missing` episode (late report, or dismiss). */
   async deleteDeliveryEpisode(deliveryId: string): Promise<boolean> {
     return await this.enqueue(async () => {
       const key = attentionInboxItemKey({
@@ -302,12 +239,10 @@ export class AttentionInboxStore {
     })
   }
 
-  /** Old clients' `attention.markRead`; resolves exactly like {@link deleteEpisode}. */
   async markRead(taskId: string, tabId: string | null, at: number): Promise<boolean> {
     return await this.deleteEpisode(taskId, tabId, at)
   }
 
-  /** Delete the episode for a task+tab, optionally pinned to its event time. */
   async deleteEpisode(taskId: string, tabId: string | null, at?: number): Promise<boolean> {
     return await this.enqueue(async () => {
       const key = attentionInboxItemKey({ taskId, tabId })
@@ -333,17 +268,10 @@ export class AttentionInboxStore {
     })
   }
 
-  /** Task deletion must continue even when Inbox persistence is unavailable. */
   async deleteTaskBestEffort(taskId: string): Promise<void> {
     await this.deleteTask(taskId).catch((err) => logDaemonError("attention-inbox-task-delete", err))
   }
 
-  /**
-   * Record (or refresh) a routine's `routine_failed` episode. No engine
-   * reported it, and other surfaces are keyed on a task the firing may never
-   * have created. Deduped on the ROUTINE: a fresh-task routine failing every
-   * minute yields ONE episode, not 1,440 a day.
-   */
   async recordRoutineFailure(
     routine: { automationId: string; name: string; status: string; error?: string },
     taskId: string | null,
@@ -359,8 +287,6 @@ export class AttentionInboxStore {
     })
   }
 
-  /** Drop a routine's episodes (only `state`'s, when given). A deleted
-   *  routine's episodes: nothing else would ever clear them. */
   async deleteRoutineEpisode(automationId: string, state?: AttentionInboxState): Promise<void> {
     await this.enqueue(async () => {
       const next = new Map(this.items)
@@ -375,20 +301,15 @@ export class AttentionInboxStore {
     })
   }
 
-  /** Serialize mutations so concurrent hook/RPC writes cannot clobber the file. */
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
     return serialized(this.path, operation)
   }
 
-  /** Rewrite the whole file, then publish. */
   private async commit(
     next: ReadonlyMap<string, AttentionInboxItem>,
     restoresSeen: Set<string> = this.restoresSeen,
   ): Promise<void> {
-    // Never write a file we could not read: a failed load plus a whole-file
-    // rewrite would permanently delete every pending episode.
     if (!this.loaded) throw new Error(`attention inbox never loaded (${this.path}) — refusing to overwrite it`)
-    // Sorted ascending by `at`, so the tail is the newest — prune-oldest.
     const items = [...next.values()].sort(compareItems).slice(-MAX_EPISODES)
     await writeStore(this.path, items, restoresSeen, this.statusMark)
     this.restoresSeen = restoresSeen
@@ -397,7 +318,6 @@ export class AttentionInboxStore {
     this.publish()
   }
 
-  /** Push the current snapshot, e.g. after a projected row appeared or went. */
   publish(): void {
     this.bus.publish("attention.inbox", { items: this.snapshot() })
   }

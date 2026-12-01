@@ -1,13 +1,3 @@
-/**
- * Durable, daemon-owned Automations store. Same shape as
- * {@link AttentionInboxStore}: in-memory map over one JSON document, mutations
- * serialized through a promise tail, tmp+rename writes. The daemon is the only
- * writer, so no cross-process lockfile. In-memory because the runner sweeps it
- * every 60s.
- *
- * Corruption: log and start empty; a malformed file must never block boot.
- */
-
 import { randomUUID } from "node:crypto"
 import { homedir } from "node:os"
 import { join } from "node:path"
@@ -41,7 +31,6 @@ function samePins(a: Pins, b: Pins): boolean {
 export class AutomationsStore {
   private automations: Automation[] = []
   private runs: AutomationRun[] = []
-  /** Highest run number handed out per automation, recorded or not yet. */
   private readonly reserved = new Map<string, number>()
 
   constructor(
@@ -65,7 +54,6 @@ export class AutomationsStore {
     return this.automations.find((a) => a.id === id)
   }
 
-  /** Runs for one automation, newest first. */
   runsFor(automationId: string, limit = MAX_RUNS_PER_AUTOMATION): AutomationRun[] {
     return this.runs
       .filter((run) => run.automationId === automationId)
@@ -73,7 +61,6 @@ export class AutomationsStore {
       .slice(0, limit)
   }
 
-  /** True when any enabled automation exists — the daemon's keep-alive gate. */
   hasEnabled(): boolean {
     return this.automations.some((a) => a.enabled)
   }
@@ -95,7 +82,6 @@ export class AutomationsStore {
         ...rest,
         id: randomUUID(),
         enabled: input.enabled !== false,
-        // Throws on an expression that parses but never fires.
         ...(schedule ? { schedule, nextRunAt: new Date(nextCronAfter(schedule, nowMs)).toISOString() } : {}),
         ...(eventTriggers ? { eventTriggers } : {}),
         createdAt: iso,
@@ -114,7 +100,6 @@ export class AutomationsStore {
       const current = this.automations[index] as Automation
       const targetOptions = mergeAutomationTargetOptions(current, patch)
       assertAutomationTargetOptions(targetOptions)
-      // Decided inside the queue so it orders against `linkSessionTask`.
       const repinned =
         current.sessionTaskId !== undefined &&
         targetOptions.sessionTaskId === current.sessionTaskId &&
@@ -163,8 +148,6 @@ export class AutomationsStore {
     })
   }
 
-  /** Adopt a just-created standing task, unless the pins it launched with were
-   *  replaced while it was being created. False when not adopted. */
   async linkSessionTask(
     id: string,
     taskId: string,
@@ -186,15 +169,11 @@ export class AutomationsStore {
     return await this.enqueue(async () => {
       if (!this.automations.some((a) => a.id === id)) return false
       this.automations = this.automations.filter((a) => a.id !== id)
-      // Drops its run history too, named explicitly: retention never drops an unknown id.
       await this.commit(new Set([id]))
       return true
     })
   }
 
-  /** Move the schedule past `afterMs` and stamp `lastOccurrenceAt` (the
-   *  SCHEDULED time). Called BEFORE dispatch so an overlapping sweep can't
-   *  fire the same occurrence twice. */
   async advanceNextRun(id: string, afterMs: number, expectedNextRunAt?: string): Promise<Automation | null> {
     return await this.enqueue(async () => {
       const index = this.automations.findIndex((a) => a.id === id)
@@ -220,10 +199,6 @@ export class AutomationsStore {
     })
   }
 
-  /**
-   * Claim a run's id and number BEFORE dispatch, so the delivered prompt can
-   * name the run it belongs to. Pass the result to {@link recordRun}.
-   */
   reserveRun(automationId: string): { id: string; runNumber: number } {
     const recorded = this.runs.reduce(
       (n, run) => (run.automationId === automationId ? Math.max(n, run.runNumber) : n),
@@ -251,7 +226,6 @@ export class AutomationsStore {
     return this.runs.find((run) => run.id === runId)
   }
 
-  /** Store (or replace) a run's response. Null for an unknown or pruned run id. */
   async setRunResponse(runId: string, text: string): Promise<AutomationRun | null> {
     return await this.enqueue(async () => {
       const index = this.runs.findIndex((run) => run.id === runId)
@@ -266,10 +240,6 @@ export class AutomationsStore {
     })
   }
 
-  /**
-   * Keep on the run what its delivery concluded, for a delivery about to be deleted with its task.
-   * Null for an unknown or pruned run id.
-   */
   async settleRun(runId: string, delivery: Pick<Delivery, "status" | "report">): Promise<AutomationRun | null> {
     return await this.enqueue(async () => {
       const index = this.runs.findIndex((run) => run.id === runId)
@@ -285,10 +255,6 @@ export class AutomationsStore {
     })
   }
 
-  /**
-   * The engine on (taskId, tabId) compacted or switched conversation: stamp the newest run delivered
-   * there, so a standing session's next run sends the full prompt again. No-op for a non-routine task.
-   */
   async markSessionCompacted(taskId: string, tabId: string | null): Promise<void> {
     await this.enqueue(async () => {
       const target = this.runs
@@ -311,7 +277,6 @@ export class AutomationsStore {
     await writeAutomationsStoreFile(this.path, this.automations, this.runs)
   }
 
-  /** Serialize mutations so concurrent RPC/sweep writes cannot clobber the file. */
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
     return serialized(this.path, operation)
   }

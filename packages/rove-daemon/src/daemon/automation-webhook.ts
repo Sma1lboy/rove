@@ -1,34 +1,19 @@
-/**
- * Webhook trigger for a routine: GitHub (or anything that signs the same way)
- * POSTs to the web server's `/hooks/routines/<id>`, the daemon checks the
- * `X-Hub-Signature-256` HMAC against the routine's own secret and fires one
- * run. The secret never leaves the daemon except in the routine record.
- */
-
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto"
 
-/** What fired a webhook run, as the precheck and the prompt see it. */
 export interface WebhookEvent {
-  /** `X-GitHub-Event`, e.g. `issues`; `unknown` when the sender names none. */
   readonly name: string
-  /** The payload's `action` (`opened`, `reopened`…), when it has one. */
   readonly action?: string
-  /** Associated branch (PR head, check/workflow branch, or push ref), when present. */
   readonly branch?: string
-  /** One line for the prompt: event, repo, number and link when the payload has them. */
   readonly summary: string
-  /** Text from outside that goes into the prompt as untrusted data, and who sent it. */
   readonly external?: { readonly from: string; readonly text: string }
 }
 
-/** A non-GitHub body reaches the prompt up to this size; GitHub payloads never do. */
 export const WEBHOOK_BODY_PROMPT_MAX_CHARS = 16_000
 
 export function newWebhookSecret(): string {
   return randomBytes(24).toString("hex")
 }
 
-/** True when `header` is `sha256=<hex>` of `body` under `secret`. Constant-time. */
 export function webhookSignatureValid(secret: string, body: string, header: string | null | undefined): boolean {
   if (!header?.startsWith("sha256=")) return false
   const expected = createHmac("sha256", secret).update(body, "utf8").digest()
@@ -44,10 +29,6 @@ function text(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined
 }
 
-/**
- * Reads the event out of a JSON body; a body that isn't JSON still fires, with just the event name.
- * A sender that names no event (not GitHub) also gets its body into the prompt, capped.
- */
 export function readWebhookEvent(name: string | null | undefined, body: string): WebhookEvent {
   const event = text(name) ?? "unknown"
   let payload: unknown
@@ -86,7 +67,6 @@ export function readWebhookEvent(name: string | null | undefined, body: string):
   }
 }
 
-/** Env the precheck runs with, so it can filter: `[ "$ROVE_WEBHOOK_ACTION" = opened ]`. */
 export function webhookPrecheckEnv(event: WebhookEvent): Record<string, string> {
   return {
     ROVE_WEBHOOK_EVENT: event.name,
