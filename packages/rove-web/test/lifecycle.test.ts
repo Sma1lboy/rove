@@ -16,6 +16,9 @@ class Renderer {
   write() {}
   textarea = null
   attachCustomKeyEventHandler() {}
+  registerLinkProvider() {
+    return { dispose() {} }
+  }
   onScroll() {
     return { dispose() {} }
   }
@@ -49,7 +52,6 @@ class Addon {
 mock.module("@xterm/xterm", () => ({ Terminal: Renderer }))
 mock.module("@xterm/addon-fit", () => ({ FitAddon: Addon }))
 mock.module("@xterm/addon-unicode11", () => ({ Unicode11Addon: Addon }))
-mock.module("@xterm/addon-web-links", () => ({ WebLinksAddon: Addon }))
 mock.module("@xterm/addon-webgl", () => ({ WebglAddon: Addon }))
 // Bun's module mocks outlive this file, so keep the real catalogs for files that load i18n after it.
 const realI18n = { ...i18n }

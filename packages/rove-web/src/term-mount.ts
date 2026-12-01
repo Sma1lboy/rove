@@ -7,7 +7,6 @@
 
 import { SerializeAddon } from "@xterm/addon-serialize"
 import { Unicode11Addon } from "@xterm/addon-unicode11"
-import { WebLinksAddon } from "@xterm/addon-web-links"
 import { Terminal } from "@xterm/xterm"
 import "@xterm/xterm/css/xterm.css"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
@@ -21,6 +20,7 @@ import { attachDictationGuard } from "./term-dictation.ts"
 import { OverlayFitAddon } from "./term-fit.ts"
 import { attachKittyImages } from "./term-images.ts"
 import { ctrlChord } from "./term-keys.ts"
+import { linkProvider } from "./term-links.ts"
 import { FONT_FAMILY, XTERM_THEME, followFontSize, termFontSize } from "./term-look.ts"
 import { createReplyGate } from "./term-replies.ts"
 import { linesFromBottom, viewportAfterWrite } from "./term-scroll.ts"
@@ -95,9 +95,9 @@ export function mountTerminal(o: MountOpts): TermHandle {
   term.unicode.activeVersion = "11"
   // Straight to a new tab with the URL: the defaults open a blank window first (and OSC 8 asks `confirm()`), which the
   // iPhone app's web view refuses, so a tapped link did nothing there. OSC 8 links stay http(s) only.
-  const openLink = (_e: MouseEvent, uri: string) => void window.open(uri, "_blank", "noopener")
-  term.options.linkHandler = { activate: openLink }
-  term.loadAddon(new WebLinksAddon(openLink))
+  const openLink = (uri: string) => void window.open(uri, "_blank", "noopener")
+  term.options.linkHandler = { activate: (_e, uri) => openLink(uri) }
+  term.registerLinkProvider(linkProvider(term, openLink))
   term.open(el)
   const renderer = loadTerminalRenderer(term, () => refit())
   const images = attachKittyImages(term)
