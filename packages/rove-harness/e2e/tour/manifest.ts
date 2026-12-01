@@ -57,7 +57,7 @@ const themed = (id: string, caption: string, title?: string, more: Partial<Entry
   id: `theme-${id}`,
   caption,
   theme: true,
-  on: ["desktop", "phone"],
+  on: ["desktop"],
   variants: true,
   steps: title ? [{ click: { has: title } }] : [],
   ...more,
@@ -65,6 +65,10 @@ const themed = (id: string, caption: string, title?: string, more: Partial<Entry
 
 export const MANIFEST: readonly Entry[] = [
   themed("list", "Theme package: nothing selected"),
+  themed("phone", "Theme package: a phone draws Rove's own UI, not the package", "Page the audit log", {
+    on: ["phone"],
+    variants: undefined,
+  }),
   themed("finished", "Theme package: a session whose turn finished", "Add a usage section"),
   themed("running", "Theme package: a session mid-turn, one tool call failed", "Page the audit log", {
     steps: [{ report: { title: "Page the audit log", kind: "turn-start" } }, { click: { has: "Page the audit log" } }],

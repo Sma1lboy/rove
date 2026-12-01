@@ -351,6 +351,10 @@ A component file may import other files in the package (`./shared.tsx`).
 
 #### On a phone
 
+> **Not drawn for now.** Theme packages are desktop only: on a phone (a page under 560px wide) Rove draws its
+> own phone UI in the package's colours, and no slot of the package is mounted, `phone.*` included. What follows
+> describes the slots as a manifest may still declare them; they validate and are ignored.
+
 A phone shows one pane at a time: the session list, or the open session (or
 one of Rove's pages). `shell.topBar`, `rail.header`, `rail.row`,
 `rail.groupHeader`, `rail.footer` and `panel.frame` are not drawn there. A
