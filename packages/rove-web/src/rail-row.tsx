@@ -14,6 +14,7 @@ import type { Mode } from "./prefs-theme.ts"
 import type { TreeGuide } from "./rail-blocks.ts"
 import type { DragProps, RowPlace } from "./rail-drag.ts"
 import { agentless, statusMark } from "./rail-glyphs.ts"
+import { stateOf } from "./rail-states.ts"
 import type { NavRow } from "./rail.ts"
 import { useRowTip } from "./row-tip.tsx"
 import { RowTokens } from "./row-tokens.tsx"
@@ -236,6 +237,7 @@ export function rowSlotData(props: RowProps, manifest: ThemePackageManifest | un
     engineColor: engineColorForPack(manifest, task.engine, mode),
     statusKind: status?.kind ?? "idle",
     statusLabel: status?.kind ?? "idle",
+    state: stateOf(task),
     selected: props.selected,
     cursor: props.cursor,
     stale: props.stale,

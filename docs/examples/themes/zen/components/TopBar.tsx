@@ -1,12 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { Css, Dot, STATE_INK, verb, words, zenStatus } from "./shared.tsx"
+import { Css, Dot, STATES, STATE_INK, type State, look, stateOf, verb, words } from "./shared.tsx"
 
 interface Session {
   readonly id: string
   readonly title: string
   readonly engineColor?: string
   readonly statusKind: string
-  readonly pr?: { readonly state: string }
+  readonly state?: State
   readonly onSelect: () => void
 }
 interface Props {
@@ -25,18 +25,15 @@ interface Props {
   }
 }
 
-/** The mockup's order; review and landing are Rove's own groups, drawn only when they hold sessions. */
-const GROUPS = ["working", "waiting-on-you", "attention", "ready-for-review", "landing", "idle", "merged"] as const
-const OPTIONAL = new Set(["ready-for-review", "landing"])
-/** The filters' dots in the rows' state inks. */
-const DOT: Record<string, string> = {
-  working: STATE_INK.running,
-  "waiting-on-you": STATE_INK.waiting,
-  attention: STATE_INK.error,
-  "ready-for-review": STATE_INK.done,
+/** The bucket each state filters by on a Rove from before the states: the daemon's nearest list group. */
+const OLD_BUCKET: Record<State, string> = {
+  needs: "waiting-on-you",
+  working: "working",
+  ready: "ready-for-review",
+  idle: "idle",
 }
 
-/** The hairline bar: brand, status filters as type with a sliding underline, the latest activity, mode toggles. */
+/** The hairline bar: brand, the four states as filters under a sliding underline, what a running session is doing, mode toggles. */
 export default function TopBar({ data, locale }: Props) {
   const w = words(locale)
   const nav = useRef<HTMLElement>(null)
@@ -60,10 +57,15 @@ export default function TopBar({ data, locale }: Props) {
     }
   }, [focus])
 
-  const last = [...(data.activity ?? [])].reverse().find((e) => e.kind === "tool" || e.kind === "tool-failed")
-  const lastSession = last && data.sessions?.find((s) => s.id === last.sessionId)
+  // What is happening now: the newest tool call of a session that is still running.
+  const sessions = (data.sessions ?? []).map((s) => ({ ...s, state: stateOf(s.state, s.statusKind) }))
+  const running = new Map(sessions.filter((s) => s.state === "working").map((s) => [s.id, s]))
+  const last = [...(data.activity ?? [])].reverse().find((e) => running.has(e.sessionId) && e.kind.startsWith("tool"))
+  const lastSession = last && running.get(last.sessionId)
 
-  const groups = GROUPS.filter((g) => !OPTIONAL.has(g) || (data.counts[g] ?? 0) > 0)
+  const old = data.counts.needs === undefined
+  const bucket = (state: State) => (old ? OLD_BUCKET[state] : state)
+  const total = old ? data.taskCount : STATES.reduce((n, state) => n + (data.counts[state] ?? 0), 0)
   return (
     <header className="zen-root zen-top">
       <Css />
@@ -79,18 +81,18 @@ export default function TopBar({ data, locale }: Props) {
           aria-pressed={data.filter === null}
           onClick={() => data.onFilter(null)}
         >
-          {w.all} <span className="zen-cnt">{data.taskCount}</span>
+          {w.all} <span className="zen-cnt">{total}</span>
         </button>
-        {groups.map((g) => (
+        {STATES.map((state) => (
           <button
-            key={g}
+            key={state}
             type="button"
             className="zen-filter"
-            aria-pressed={data.filter === g}
-            onClick={() => data.onFilter(data.filter === g ? null : g)}
+            aria-pressed={data.filter === bucket(state)}
+            onClick={() => data.onFilter(data.filter === bucket(state) ? null : bucket(state))}
           >
-            {DOT[g] && <span className="zen-fdot" style={{ background: DOT[g] }} />}
-            {w[g]} <span className="zen-cnt">{data.counts[g] ?? 0}</span>
+            <span className="zen-fdot" style={{ background: STATE_INK[state] }} />
+            {w[state]} <span className="zen-cnt">{data.counts[bucket(state)] ?? 0}</span>
           </button>
         ))}
         <span className="zen-underline" style={{ width: line.w, transform: `translateX(${line.x}px)` }} />
@@ -98,7 +100,7 @@ export default function TopBar({ data, locale }: Props) {
       <div className="zen-top-right">
         {last && lastSession && (
           <button type="button" className="zen-whisper" title={lastSession.title} onClick={lastSession.onSelect}>
-            <Dot status={zenStatus(lastSession.statusKind, lastSession.pr?.state)} color={lastSession.engineColor} />
+            <Dot status={look(lastSession.state, lastSession.statusKind)} color={lastSession.engineColor} />
             <span className="zen-whisper-text" key={`${last.sessionId}${last.at}`}>
               {lastSession.title} · {verb(last.detail)}
             </span>

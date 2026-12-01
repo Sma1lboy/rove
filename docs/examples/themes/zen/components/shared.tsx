@@ -18,165 +18,124 @@ export function Css() {
 const WORDS = {
   zh: {
     all: "全部",
-    working: "跑着",
-    "waiting-on-you": "等你",
-    "ready-for-review": "待审",
-    attention: "出错",
+    needs: "等你",
+    working: "运行中",
+    ready: "待看",
+    idle: "空闲",
+    error: "出错",
     merged: "已合并",
-    thought: "思考",
     decide: "待确认",
     decideText: "这个问题要写字回答，在收件箱里回答。",
-    focus: "静",
+    focus: "专注",
     focusHint: "专注：淡出两侧栏，悬停时恢复",
-    landing: "落地",
-    idle: "空闲",
-    unknown: "其他",
     search: "检索会话、分支、目录…",
     new: "+ 新建",
     newIn: "新建会话于",
-    inbox: "收件",
+    inbox: "收件箱",
     settings: "设置",
-    settingsShort: "设",
     sessionsTab: "会话",
-    gardenTab: "枯山水 · 观测",
+    sessionTab: "当前会话",
     more: "更多",
-    toPaper: "纸",
-    toInk: "墨",
-    modeHint: "切换宣纸 / 墨夜",
-    rail: "栏",
+    toPaper: "浅色",
+    toInk: "深色",
+    modeHint: "切换浅色 / 深色",
+    rail: "侧栏",
     railHint: "收起 / 展开会话栏",
-    sessions: "会话",
-    transcript: "对话",
+    transcript: "记录",
     terminal: "终端",
-    send: "↵ 发送",
-    compose: "输入指令或回应代理，回车发送…",
-    earlier: "更早的",
-    empty: "这个会话还没有对话。",
-    loading: "读取对话…",
-    tool: "调用",
-    you: "你",
+    compose: "给代理发消息…",
     st_running: "运行中",
-    st_waiting: "等你回复",
-    st_error: "异常中断",
-    st_done: "回合结束",
-    st_idle: "静置",
     st_busy: "处理中",
-    st_merged: "已合并",
-    tag_waiting: "等你",
-    tag_error: "出错",
-    tag_done: "完成",
-    tag_busy: "处理",
-    filesWaiting: "文件改动",
+    "st_needs-input": "等你回复",
+    st_attention: "出错停下了",
+    st_unseen: "这一轮跑完了，还没看",
+    st_idle: "空闲",
+    filesChanged: "个文件有改动",
     usage: "引擎额度",
-    garden: "枯山水 · 会话场",
-    breathing: "息动",
-    waitingN: "待应",
-    clickStone: "点击石点切换会话",
-    elapsed: "耗时",
+    garden: "枯山水",
+    sessions: "个会话",
+    clickStone: "点一块石头打开它的会话",
     ctx: "上下文",
-    lines: "改动行",
-    trace: "足迹 · Trace",
-    current: "当前",
-    global: "全局",
+    uncommitted: "未提交",
+    trace: "工具调用",
+    current: "当前会话",
+    global: "所有会话",
     noTrace: "还没有工具调用。",
-    ago: "前",
-    noUsage: "暂无额度读数",
   },
   en: {
     all: "All",
+    needs: "Needs you",
     working: "Running",
-    "waiting-on-you": "Waiting",
-    "ready-for-review": "Review",
-    attention: "Error",
-    merged: "Merged",
-    thought: "Thinking",
+    ready: "Ready",
+    idle: "Idle",
+    error: "error",
+    merged: "merged",
     decide: "Waiting on you",
     decideText: "This one takes a written answer: answer it in the Inbox.",
     focus: "focus",
     focusHint: "Focus: dim the side columns, back on hover",
-    landing: "Landing",
-    idle: "Idle",
-    unknown: "Other",
     search: "Search sessions, branches, folders…",
     new: "+ New",
     newIn: "New session in",
     inbox: "Inbox",
     settings: "Settings",
-    settingsShort: "settings",
     sessionsTab: "Sessions",
-    gardenTab: "Garden",
+    sessionTab: "Session",
     more: "More",
-    toPaper: "paper",
-    toInk: "ink",
-    modeHint: "Switch washi / sumi",
+    toPaper: "light",
+    toInk: "dark",
+    modeHint: "Switch light / dark",
     rail: "rail",
     railHint: "Fold / unfold the session rail",
-    sessions: "sessions",
     transcript: "Transcript",
     terminal: "Terminal",
-    send: "↵ send",
-    compose: "Type an instruction or answer the agent, Enter to send…",
-    earlier: "earlier",
-    empty: "This session has no conversation yet.",
-    loading: "Reading the conversation…",
-    tool: "call",
-    you: "you",
+    compose: "Message the agent…",
     st_running: "running",
-    st_waiting: "waiting for you",
-    st_error: "stopped",
-    st_done: "turn done",
-    st_idle: "at rest",
     st_busy: "busy",
-    st_merged: "merged",
-    tag_waiting: "you",
-    tag_error: "error",
-    tag_done: "done",
-    tag_busy: "busy",
-    filesWaiting: "files changed",
+    "st_needs-input": "waiting for your reply",
+    st_attention: "stopped on an error",
+    st_unseen: "turn finished, not opened yet",
+    st_idle: "idle",
+    filesChanged: "files changed",
     usage: "Engine quota",
-    garden: "Dry garden · sessions",
-    breathing: "running",
-    waitingN: "waiting",
+    garden: "Garden",
+    sessions: "sessions",
     clickStone: "Click a stone to open its session",
-    elapsed: "Elapsed",
     ctx: "Context",
-    lines: "Lines",
-    trace: "Trace",
-    current: "This",
-    global: "All",
+    uncommitted: "Uncommitted",
+    trace: "Tool calls",
+    current: "This session",
+    global: "Every session",
     noTrace: "No tool calls yet.",
-    ago: "ago",
-    noUsage: "No quota readings",
   },
 }
 
 export type Words = (typeof WORDS)["en"]
 export const words = (locale: string | undefined): Words => (locale === "zh" ? WORDS.zh : WORDS.en)
 
-/** Rove's row status as the mockup's five: running, waiting, error, done (a finished turn), idle, merged. */
-export function zenStatus(kind: string, prState?: string): string {
-  if (kind === "running") return "running"
-  if (kind === "needs-input") return "waiting"
-  if (kind === "attention") return "error"
-  if (kind === "unseen") return "done"
-  if (kind === "busy") return "busy"
-  if (prState === "merged") return "merged"
-  return "idle"
-}
+/** The status filter's four buckets: every session is in one, named by its `state`. */
+export const STATES = ["needs", "working", "ready", "idle"] as const
+export type State = (typeof STATES)[number]
 
-/** One ink per state, the same in the rail, the header, the filters and the garden caption. */
-export const STATE_INK: Record<string, string> = {
-  running: "var(--z-ok)",
-  waiting: "var(--z-wait)",
-  error: "var(--z-err)",
-  done: "var(--info)",
-  busy: "var(--z-ink3)",
+/** A Rove from before the states hands a session no `state`: read it off what the engine is doing. */
+export const stateOf = (state: State | undefined, statusKind: string): State =>
+  state ?? (statusKind === "running" || statusKind === "busy" ? "working" : statusKind === "idle" ? "idle" : "needs")
+
+/** One ink per state, the same in the filters, the rows and the header. */
+export const STATE_INK: Record<State, string> = {
+  needs: "var(--z-wait)",
+  working: "var(--z-ok)",
+  ready: "var(--info)",
   idle: "var(--z-ink3)",
-  merged: "var(--z-ink4)",
 }
 
-export function statusWord(w: Words, status: string): string {
-  return (w as Record<string, string>)[`st_${status}`] ?? w.st_idle
+/** The stylesheet's name for how a session draws (dot, title weight, tag ink): its state, an error apart. */
+const LOOK: Record<State, string> = { needs: "waiting", working: "running", ready: "done", idle: "idle" }
+export const look = (state: State, statusKind: string): string => (statusKind === "attention" ? "error" : LOOK[state])
+
+/** What the engine is doing in words, for the open session's header. */
+export function statusWord(w: Words, statusKind: string): string {
+  return (w as Record<string, string>)[`st_${statusKind}`] ?? w.st_idle
 }
 
 /** The engine's breathing dot: its core and halo animate by status. */
@@ -198,7 +157,7 @@ export const hm = (at: number): string => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
 }
 
-/** A span as the mockup writes it: 14m, 3h, 2d. */
+/** A span in its largest unit: 14m, 3h, 2d. */
 export function span(ms: number): { n: string; u: string } {
   const m = Math.max(0, Math.round(ms / 60000))
   if (m < 60) return { n: String(m), u: "m" }

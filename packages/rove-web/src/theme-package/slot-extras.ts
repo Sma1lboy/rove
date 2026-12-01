@@ -24,6 +24,7 @@ import { everyVisible } from "../every-visible.ts"
 import { answerGate } from "../inbox-peek.ts"
 import { type AppModel, selectedRow } from "../model.ts"
 import type { Mode } from "../prefs-theme.ts"
+import { stateOf } from "../rail-states.ts"
 import { lastReply, requestRemembered } from "../remembered.ts"
 import { useStore } from "../store.ts"
 import { EMPTY, type ReadReply, addPage } from "../transcript-data.ts"
@@ -67,6 +68,7 @@ export function slotSession(
     engineFamily: row.engine?.protocol,
     baseRef: row.baseRef,
     statusKind: row.rowStatus?.kind ?? "idle",
+    state: stateOf(row),
     since: row.rowStatus?.since ?? 0,
     ahead: aheadOf(row),
     diffStats: changes ? { files: 0, added: changes.added, removed: changes.deleted } : undefined,

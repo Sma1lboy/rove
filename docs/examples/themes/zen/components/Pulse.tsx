@@ -1,6 +1,6 @@
 import React, { useState } from "react"
 import Garden, { type GardenSession } from "./Garden.tsx"
-import { hm, kilo, span, statusWord, verb, words, zenStatus } from "./shared.tsx"
+import { STATES, hm, kilo, span, stateOf, verb, words } from "./shared.tsx"
 
 interface Session extends GardenSession {
   readonly since?: number
@@ -46,17 +46,22 @@ function capStones(sessions: readonly Session[], selectedId: string) {
   return { shown: ranked.slice(0, CAP), rest: sessions.length - CAP }
 }
 
-/** The garden, three stat cells over a diff-ratio hairline, and the trace of real tool calls. */
+/** The garden, the open session's numbers over a diff-ratio hairline, and its tool calls. */
 export default function Pulse({ data, locale }: { data: PulseData; locale?: string }) {
   const w = words(locale)
   const [scope, setScope] = useState<"session" | "global">("session")
   const [hovered, setHovered] = useState<GardenSession | null>(null)
   const sessions = data.sessions ?? []
   const me = sessions.find((s) => s.id === data.taskId)
-  const running = sessions.filter((s) => s.statusKind === "running").length
-  const waiting = sessions.filter((s) => s.statusKind === "needs-input").length
+  const stateOfSession = (s: GardenSession) => stateOf(s.state, s.statusKind)
+  // The caption counts the same four states as the top bar, and leaves out the empty ones.
+  const tally = STATES.map((state) => ({
+    state,
+    n: sessions.filter((s) => stateOfSession(s) === state).length,
+  })).filter((t) => t.n > 0)
 
-  const elapsed = me?.createdAt ? span(Date.now() - me.createdAt) : null
+  // How long the open session has been in its state: the cell is labelled with that state.
+  const inState = me?.since ? span(Date.now() - me.since) : null
   const ctx = data.context ? kilo(data.context.used) : null
   const add = data.diffStats?.added ?? 0
   const rem = data.diffStats?.removed ?? 0
@@ -64,12 +69,12 @@ export default function Pulse({ data, locale }: { data: PulseData; locale?: stri
 
   // Only the cells Rove has a number for: an idle session without context or changes shows fewer, never "—".
   const cells = [
-    elapsed && (
-      <div key="elapsed" className="zen-mcell">
-        <div className="zen-mlabel">{w.elapsed}</div>
+    me && inState && (
+      <div key="state" className="zen-mcell">
+        <div className="zen-mlabel">{w[stateOfSession(me)]}</div>
         <div className="zen-mval">
-          {elapsed.n}
-          <span className="zen-msub">{elapsed.u}</span>
+          {inState.n}
+          <span className="zen-msub">{inState.u}</span>
         </div>
       </div>
     ),
@@ -84,7 +89,7 @@ export default function Pulse({ data, locale }: { data: PulseData; locale?: stri
     ),
     total > 0 && (
       <div key="lines" className="zen-mcell">
-        <div className="zen-mlabel">{w.lines}</div>
+        <div className="zen-mlabel">{w.uncommitted}</div>
         <div className="zen-mval">
           <span className="zen-add">+{add}</span>
           <span className="zen-rem">−{rem}</span>
@@ -109,17 +114,16 @@ export default function Pulse({ data, locale }: { data: PulseData; locale?: stri
           .slice(-14)
           .reverse()
       : (data.activity ?? [])
-          .filter((e) => e.kind !== "thinking")
+          .filter((e) => e.kind === "tool" || e.kind === "tool-failed")
           .slice(-14)
           .reverse()
           .map((e, i) => {
             const s = sessions.find((x) => x.id === e.sessionId)
-            const tool = e.kind === "tool" || e.kind === "tool-failed"
             return {
               key: `${e.sessionId}${e.at}${i}`,
               at: e.at,
-              verb: tool ? verb(e.detail) : e.kind,
-              detail: `${s?.title ?? ""}${tool && e.summary ? ` · ${e.summary}` : ""}`,
+              verb: verb(e.detail),
+              detail: `${s?.title ?? ""}${e.summary ? ` · ${e.summary}` : ""}`,
               color: e.kind === "tool-failed" ? "var(--z-err)" : (s?.engineColor ?? "var(--z-ink3)"),
             }
           })
@@ -131,16 +135,10 @@ export default function Pulse({ data, locale }: { data: PulseData; locale?: stri
           <Garden sessions={shown} rest={rest} activity={data.activity ?? []} onHover={setHovered} />
           <div className="zen-gcap">
             <span className="zen-gcap-title">{w.garden}</span>
-            <span className="zen-gcap-stat">
-              {running} {w.breathing} · {waiting} {w.waitingN}
-            </span>
+            <span className="zen-gcap-stat">{tally.map((t) => `${t.n} ${w[t.state]}`).join(" · ")}</span>
           </div>
           <div className="zen-glegend">
-            <span>
-              {hovered
-                ? `${hovered.title} · ${statusWord(w, zenStatus(hovered.statusKind, hovered.pr?.state))}`
-                : w.clickStone}
-            </span>
+            <span>{hovered ? `${hovered.title} · ${w[stateOfSession(hovered)]}` : w.clickStone}</span>
             <span className="zen-ghint">
               {sessions.length} {w.sessions}
             </span>
@@ -190,7 +188,7 @@ export default function Pulse({ data, locale }: { data: PulseData; locale?: stri
           {data.branch ? ` · ${data.branch}` : ""}
         </span>
         <span>
-          {data.pr ? `PR #${data.pr.number} · ${data.pr.state}` : ""}
+          {data.pr ? `PR #${data.pr.number}` : ""}
           {!data.pr && data.context?.percent != null ? `${w.ctx} ${Math.round(data.context.percent)}%` : ""}
         </span>
       </footer>

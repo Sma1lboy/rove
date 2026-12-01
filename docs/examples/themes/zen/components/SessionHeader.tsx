@@ -1,5 +1,5 @@
 import React from "react"
-import { Css, Dot, setView, statusWord, useView, words, zenStatus } from "./shared.tsx"
+import { Css, Dot, type State, look, setView, stateOf, statusWord, useView, words } from "./shared.tsx"
 
 interface Props {
   readonly locale?: string
@@ -11,41 +11,39 @@ interface Props {
     readonly engineColor?: string
     readonly model?: string
     readonly statusKind: string
-    readonly narrow?: boolean
+    readonly state?: State
     readonly packageView?: string | null
-    readonly onPackageView?: (view: string | null) => void
+    readonly narrow?: boolean
     readonly onShowView?: (kind: string) => void
     readonly view?: string
     readonly tabs: readonly { id: string; label: string; active: boolean }[]
     readonly onSelectTab: (tabId: string) => void
-    readonly sessions?: readonly { id: string; pr?: { state: string } }[]
   }
 }
 
-/** A serif-numbered title, the state as a word, repo · branch · model, and the Transcript | Terminal switch. */
+/** The title, its state in words, repo · branch · model, and the Transcript | Terminal switch. */
 export default function SessionHeader({ data, locale }: Props) {
   const w = words(locale)
   const view = useView()
   // On a phone, Rove's own views (Files, Diff…) or the garden can fill the pane: then neither switch is pressed.
   const away = !!data.packageView || (!!data.narrow && !!data.view && data.view !== "terminal")
-  // On a phone 对话 or 终端 also leaves whatever Rove view or package view fills the pane.
+  // On a phone 对话 or 终端 also leaves whatever Rove view fills the pane.
   const show = (next: "transcript" | "terminal") => {
     setView(next)
     if (data.narrow) data.onShowView?.("terminal")
   }
-  const at = data.sessions?.findIndex((s) => s.id === data.taskId) ?? -1
-  const status = zenStatus(data.statusKind, data.sessions?.[at]?.pr?.state)
+  const state = stateOf(data.state, data.statusKind)
+  const status = look(state, data.statusKind)
   return (
     <div className={`zen-root zen-head${data.narrow ? " zen-narrow" : ""}`}>
       <Css />
       <div className="zen-head-left">
         <Dot status={status} color={status === "error" ? "var(--z-err)" : data.engineColor} />
-        {at >= 0 && <span className="zen-idx">{String(at + 1).padStart(2, "0")}</span>}
         <h1 className="zen-h1" title={data.title}>
           {data.title}
         </h1>
         <span className="zen-state" data-status={status}>
-          {statusWord(w, status)}
+          {data.statusKind === "idle" ? w[state] : statusWord(w, data.statusKind)}
         </span>
       </div>
       <div className="zen-meta">
@@ -86,7 +84,7 @@ export default function SessionHeader({ data, locale }: Props) {
                   show("terminal")
                 }}
               >
-                {i === 0 ? w.terminal : `${i + 1}`}
+                {i === 0 ? w.terminal : tab.label}
               </button>
             ))
           ) : (

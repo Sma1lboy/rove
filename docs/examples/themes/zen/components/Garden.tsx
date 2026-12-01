@@ -1,6 +1,6 @@
 import type React from "react"
 import { useEffect, useRef } from "react"
-import { zenStatus } from "./shared.tsx"
+import { type State, look, stateOf } from "./shared.tsx"
 
 export interface GardenSession {
   readonly id: string
@@ -8,7 +8,7 @@ export interface GardenSession {
   readonly repo?: string
   readonly engineColor?: string
   readonly statusKind: string
-  readonly pr?: { readonly state: string }
+  readonly state?: State
   readonly selected: boolean
   readonly onSelect: () => void
 }
@@ -84,7 +84,7 @@ function layout(sessions: readonly GardenSession[], w: number, h: number) {
       const a = i * 2.39996 + hash(name) * 6.283
       stones.push({
         s,
-        status: zenStatus(s.statusKind, s.pr?.state),
+        status: look(stateOf(s.state, s.statusKind), s.statusKind),
         x: Math.max(PAD_X - 14, Math.min(w - PAD_X + 14, cx + Math.cos(a) * r * (cw / ch > 1 ? 1.25 : 1))),
         y: Math.max(PAD_TOP - 8, Math.min(h - PAD_BOT + 4, cy + Math.sin(a) * r * 0.82)),
       })

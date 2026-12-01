@@ -5,8 +5,9 @@ export const CSS_SHELL = `
   --z-sheet: var(--surface);
   --z-ink: var(--ink);
   --z-ink2: var(--muted);
-  --z-ink3: color-mix(in srgb, var(--ink) 47%, var(--paper));
-  --z-ink4: color-mix(in srgb, var(--ink) 27%, var(--paper));
+  --z-ink3: color-mix(in srgb, var(--ink) 70%, var(--paper));
+  /* The faintest text: 4.5:1 on the light sheet, 6:1 on the dark one. */
+  --z-ink4: color-mix(in srgb, var(--ink) 60%, var(--paper));
   --z-hair: color-mix(in srgb, var(--ink) 12.5%, transparent);
   --z-hair-soft: color-mix(in srgb, var(--ink) 6.8%, transparent);
   --z-hair-strong: color-mix(in srgb, var(--ink) 30%, transparent);
@@ -66,7 +67,6 @@ export const CSS_SHELL = `
 [data-tp-pack$="zen"] .zen-search [data-tp-part="search"] { width: 100%; height: auto; border: 0; border-bottom: 1px solid var(--z-hair); border-radius: 0; background: transparent; box-shadow: none; outline: none; padding: 3px 14px 5px 0; font: 300 12px/1.5 var(--z-sans); color: var(--z-ink); transition: border-color .25s; }
 [data-tp-pack$="zen"] .zen-search [data-tp-part="search"]::placeholder { color: var(--z-ink4); font-weight: 300; }
 [data-tp-pack$="zen"] .zen-search [data-tp-part="search"]:focus { border-bottom-color: var(--z-ink); }
-.zen-kbd { position: absolute; right: 0; font: 10px var(--z-mono); color: var(--z-ink4); pointer-events: none; }
 .zen-root .zen-new { font-size: 11.5px; color: var(--z-ink3); letter-spacing: .06em; padding: 3px 0 5px; white-space: nowrap; transition: color .2s; }
 .zen-root .zen-new:hover { color: var(--z-ink); }
 .zen-pages { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font: 10.5px var(--z-mono); }
@@ -134,10 +134,6 @@ export const CSS_SHELL = `
 /* ---------- the 36px foot shared by all three columns ---------- */
 .zen-foot { flex: none; height: 36px; border-top: 1px solid var(--z-hair); display: flex; align-items: center; justify-content: space-between; gap: 12px; font: 10.5px var(--z-mono); color: var(--z-ink3); }
 .zen-root.zen-rail-foot { padding: 0 24px 0 28px; width: 100%; }
-.zen-tally { display: flex; align-items: center; gap: 14px; min-width: 0; overflow: hidden; }
-.zen-tally span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.zen-tally i { width: 5px; height: 5px; border-radius: 50%; display: inline-block; }
-.zen-tally b { font-weight: 600; color: var(--z-ink2); }
 .zen-root .zen-foot-link { color: var(--z-ink4); transition: color .2s; white-space: nowrap; }
 .zen-root .zen-foot-link:hover { color: var(--z-ink); }
 

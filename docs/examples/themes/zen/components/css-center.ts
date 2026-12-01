@@ -3,7 +3,6 @@ export const CSS_CENTER = `
 .zen-head { flex: none; height: 54px; width: 100%; padding: 0 34px; border-bottom: 1px solid var(--z-hair); display: flex; align-items: center; justify-content: space-between; gap: 16px; background: var(--z-sheet); color: var(--z-ink); font: 13px/1.5 var(--z-sans); min-width: 0; }
 .zen-head-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 auto; }
 .zen-head-left .zen-h1 { min-width: 6em; }
-.zen-idx { font: 12.5px var(--z-serif); color: var(--z-ink4); letter-spacing: .04em; flex: none; font-variant-numeric: tabular-nums; }
 .zen-h1 { font: 600 17px/1.3 var(--z-serif); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; min-width: 0; }
 .zen-state { font-size: 11.5px; letter-spacing: .06em; color: var(--z-ink3); flex: none; white-space: nowrap; }
 .zen-state[data-status="waiting"] { color: var(--z-wait); font-weight: 500; }
@@ -23,6 +22,7 @@ export const CSS_CENTER = `
 .zen-meta .zen-views::before { font: 11px var(--z-mono); align-self: center; margin-right: -3px; }
 .zen-meta .zen-trunc { overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
 .zen-views { display: flex; gap: 12px; font: 11px var(--z-sans); }
+.zen-head.zen-narrow .zen-state { display: none; }
 .zen-root .zen-vbtn { color: var(--z-ink4); position: relative; padding: 2px 0; transition: color .2s; }
 .zen-root .zen-vbtn:hover { color: var(--z-ink); }
 .zen-root .zen-vbtn[aria-pressed="true"] { color: var(--z-ink); font-weight: 600; }

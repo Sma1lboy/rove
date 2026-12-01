@@ -39,6 +39,9 @@ export interface SlotCommit {
   readonly at?: number
 }
 
+/** What a session needs from a person: one per session, and the status filter's four buckets. */
+export type SlotSessionState = "needs" | "working" | "ready" | "idle"
+
 /** One session of the list. */
 export interface SlotSession {
   readonly id: string
@@ -54,7 +57,10 @@ export interface SlotSession {
   readonly engineFamily?: string
   /** The model it was started with. */
   readonly model?: string
+  /** What its engine is doing, as the row's mark draws it: `running`, `busy`, `needs-input`, `attention`, `unseen` or `idle`. */
   readonly statusKind: string
+  /** The bucket of the status filter it counts in. */
+  readonly state: SlotSessionState
   /** When it entered `statusKind` (ms epoch); 0 when unknown. */
   readonly since: number
   /** Commits its branch is ahead of its base. */

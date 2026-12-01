@@ -23,7 +23,6 @@ export default function RailHeader({ data, locale, slot }: Props & { readonly sl
       <div className="zen-rail-line">
         <div className="zen-search">
           <ui.SearchField value={data.query} onChange={data.onSearch} placeholder={w.search} />
-          <span className="zen-kbd">/</span>
         </div>
         <button type="button" className="zen-new" onClick={data.onNewSession}>
           {w.new}
