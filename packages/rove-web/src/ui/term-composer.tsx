@@ -18,7 +18,8 @@ const BAR = "relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end px-0
 const BAR_ALWAYS = "relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5"
 const CHIPS = "basis-full px-1.5 pt-1.5 pb-1"
 const SUGGEST = "absolute inset-x-2.5 bottom-full z-6 mb-2.5"
-const ROW = `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[14px] p-0.5 ${glass()} focus-within:border-line-active transition-colors duration-150 has-[[data-recording]]:border-accent has-[[data-recording=on]]:bg-accent-soft has-[[data-recording=armed]]:bg-accent has-[[data-recording=on]]:text-accent has-[[data-recording=armed]]:text-paper has-[[data-recording]]:*:text-inherit`
+const row = (faint: boolean): string =>
+  `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[14px] p-0.5 ${glass(faint ? "faint" : "neutral")} focus-within:border-line-active transition-colors duration-150 has-[[data-recording]]:border-accent has-[[data-recording=on]]:bg-accent-soft has-[[data-recording=armed]]:bg-accent has-[[data-recording=on]]:text-accent has-[[data-recording=armed]]:text-paper has-[[data-recording]]:*:text-inherit`
 const FIELD_BOX = "flex min-h-11 min-w-0 flex-1 items-end has-[textarea:disabled]:opacity-60"
 const FIELD = `${GROW} min-w-0 flex-1 resize-none bg-transparent py-[11px] pr-2 pl-1 font-sans text-display leading-[22px] text-ink outline-none [border:0] placeholder:text-muted has-[+button]:pr-0`
 const PRESS_WIDE =
@@ -275,6 +276,7 @@ export function TermComposerBar(props: {
   dropHint?: string
   onSend: () => void
   inPackage?: { readonly send?: ReactNode }
+  faint?: boolean
 }) {
   const grow = useGrow(props.value, props.fieldRef)
   return (
@@ -287,7 +289,7 @@ export function TermComposerBar(props: {
         props.onSend()
       }}
     >
-      <div className={ROW} data-tp-part="composer-row" {...props.drop}>
+      <div className={row(props.faint === true)} data-tp-part="composer-row" {...props.drop}>
         {props.attached && (
           <div className={props.inPackage ? `${CHIPS} empty:hidden` : CHIPS} data-tp-part="composer-attachments">
             {props.attached}
