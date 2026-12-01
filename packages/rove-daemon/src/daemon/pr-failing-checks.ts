@@ -1,69 +1,32 @@
-/**
- * On-demand read of a PR's FAILING check logs ("fix my CI"), so the TUI can
- * paste the failing jobs' log tails into the task's engine.
- *
- * ON DEMAND ONLY, never on the poll interval: `gh run view --log-failed`
- * downloads whole job logs, orders of magnitude costlier than the rollup.
- *
- * Two `gh` calls, both in the task's worktree:
- *   1. `gh pr view <n> --json statusCheckRollup` — the CURRENT rollup, so job
- *      names and conclusions agree with the chip the user just looked at.
- *   2. `gh run view <runId> --log-failed` — once per distinct workflow run
- *      (normally one), yielding `job<TAB>step<TAB>text` lines.
- *
- * The run id comes from each check's `detailsUrl`
- * (`…/actions/runs/<runId>/job/<jobId>`); the PR's `databaseId` is a
- * different number `gh run view` rejects.
- *
- * Capped at {@link MAX_FAILING_JOBS} jobs × {@link MAX_TAIL_LINES} lines: a
- * CI job can log tens of thousands of lines, and this lands in an engine's
- * context window. Only {@link readFailingChecks} touches a subprocess.
- */
-
 import { logDaemonError, logDaemonInfo } from "./crash-log.ts"
 import { PR_VIEW_TIMEOUT_MS, spawnGh } from "./pr-gh-runner.ts"
 
-/** At most this many failing jobs are reported — the rest are counted, not read. */
 export const MAX_FAILING_JOBS = 3
-/** Last N log lines kept per job. */
 export const MAX_TAIL_LINES = 200
-/** A whole job log download is slower than the rollup fetch; give it longer. */
 export const RUN_LOG_TIMEOUT_MS = 30_000
 
-/** One failing check, with the tail of its job log. */
 export interface PrFailingCheck {
   readonly jobName: string
-  /** `gh`'s own conclusion word (FAILURE / TIMED_OUT / …). */
   readonly conclusion: string
-  /** The check's `detailsUrl` — where a human would open it. */
   readonly url: string
-  /** Last {@link MAX_TAIL_LINES} log lines, or "" when the log is unavailable. */
   readonly tail: string
 }
 
-/** Why no answer could be obtained, as opposed to "the answer was none". */
 export interface PrChecksUnavailable {
-  /** `gh_failed` — the CLI ran and refused (not installed, not authenticated,
-   *  no network, no such PR); `gh_error` — the read threw before/while parsing. */
   readonly reason: "gh_failed" | "gh_error"
-  /** `gh`'s stderr (or the thrown message), trimmed — the only clue to WHICH cause. */
   readonly detail: string
 }
 
 export interface PrFailingChecksResult {
   readonly checks: readonly PrFailingCheck[]
-  /** How many failing checks existed before the {@link MAX_FAILING_JOBS} cap. */
   readonly totalFailing: number
-  /** Set when the rollup could not be read at all, so `checks: []` alone means genuinely green. */
   readonly unavailable?: PrChecksUnavailable
 }
 
-/** A failing rollup entry reduced to what the log fetch needs. */
 export interface FailingCheckTarget {
   readonly jobName: string
   readonly conclusion: string
   readonly url: string
-  /** Workflow run id parsed out of `detailsUrl`, or null for a non-Actions check. */
   readonly runId: string | null
 }
 
@@ -73,17 +36,10 @@ function stringField(value: unknown, key: string): string {
   return typeof field === "string" ? field : ""
 }
 
-/** `…/actions/runs/33738142593/job/100593506044` → `33738142593`. */
 export function runIdFromDetailsUrl(url: string): string | null {
   return /\/actions\/runs\/(\d+)\b/.exec(url)?.[1] ?? null
 }
 
-/**
- * FAILING rollup entries, in `gh`'s order. Narrower than
- * `checkStateFromRollup`: a still-running check is skipped even with a stale
- * conclusion, a cancelled run has no log worth fixing, and a legacy
- * `StatusContext` is read from its `state`.
- */
 export function failingCheckTargets(rollup: readonly unknown[]): FailingCheckTarget[] {
   const targets: FailingCheckTarget[] = []
   for (const entry of rollup) {
@@ -108,12 +64,6 @@ export function failingCheckTargets(rollup: readonly unknown[]): FailingCheckTar
   return targets
 }
 
-/**
- * Group `gh run view --log-failed` lines (`job<TAB>step<TAB>timestamp text`)
- * by job. The step column is dropped; the timestamp stays (it tells a slow
- * step from a crashed one). Only the LAST `maxLines` per job survive — the
- * cause is at the end. Tab-less lines (gh preamble) are ignored.
- */
 export function parseFailedRunLog(text: string, maxLines: number = MAX_TAIL_LINES): Map<string, string[]> {
   const byJob = new Map<string, string[]>()
   for (const raw of text.split("\n")) {
@@ -135,11 +85,6 @@ export function parseFailedRunLog(text: string, maxLines: number = MAX_TAIL_LINE
   return byJob
 }
 
-/**
- * Join targets to log tails, capped at {@link MAX_FAILING_JOBS}. A job with no
- * lines still reports (empty `tail`); dropping it would make an unreadable log
- * look like a passing check.
- */
 export function joinFailingChecks(
   targets: readonly FailingCheckTarget[],
   logsByJob: ReadonlyMap<string, string[]>,
@@ -153,10 +98,6 @@ export function joinFailingChecks(
   return { checks, totalFailing: targets.length }
 }
 
-/**
- * One `gh` command under a timeout. Returns the failure rather than `""`, so
- * callers can tell absent `gh`, unauthenticated `gh` and a real empty answer apart.
- */
 export async function ghText(
   args: readonly string[],
   cwd: string,
@@ -176,10 +117,6 @@ export async function ghText(
   }
 }
 
-/**
- * Failing checks + log tails for a PR. Never throws: failures degrade to fewer
- * facts. Empty `checks` becomes a TUI toast, not an engine prompt.
- */
 export async function readFailingChecks(opts: {
   readonly worktreePath: string
   readonly prNumber: number
@@ -191,7 +128,6 @@ export async function readFailingChecks(opts: {
       PR_VIEW_TIMEOUT_MS,
     )
     if (!rollupRead.ok) {
-      // The toast carries one truncated line; the full stderr (e.g. "please run: gh auth login") survives only here.
       logDaemonInfo("pr-failing-checks", `gh could not read PR #${opts.prNumber}: ${rollupRead.detail}`)
       return { checks: [], totalFailing: 0, unavailable: { reason: "gh_failed", detail: rollupRead.detail } }
     }
@@ -199,14 +135,12 @@ export async function readFailingChecks(opts: {
     const rollup = Array.isArray(parsed.statusCheckRollup) ? parsed.statusCheckRollup : []
     const targets = failingCheckTargets(rollup)
     if (targets.length === 0) return { checks: [], totalFailing: 0 }
-    // One download per distinct run among the capped targets, so a matrix isn't N downloads.
     const runIds: string[] = []
     for (const target of targets.slice(0, MAX_FAILING_JOBS)) {
       if (target.runId && !runIds.includes(target.runId)) runIds.push(target.runId)
     }
     const logsByJob = new Map<string, string[]>()
     for (const runId of runIds) {
-      // A failed download degrades to an empty tail; the check still reports.
       const log = await ghText(["run", "view", runId, "--log-failed"], opts.worktreePath, RUN_LOG_TIMEOUT_MS)
       if (!log.ok) continue
       for (const [job, lines] of parseFailedRunLog(log.stdout)) if (!logsByJob.has(job)) logsByJob.set(job, lines)

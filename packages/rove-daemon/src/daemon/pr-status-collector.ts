@@ -1,39 +1,3 @@
-/**
- * Daemon-side PR-status poller: per eligible task, find its PR
- * ({@link makeGhPrViewRunner}) → neutral {@link TaskPRStatus} → `orch.setPRStatus`.
- * Persisting on the Task lets the `task.snapshot` broadcast carry the chip to
- * every pane and the web board, and survives a daemon restart. The poller only
- * persists; the TUI fires the checks-resolved toast/bell.
- *
- * `pr list --head`, not `pr view`, so "no PR" is a success (exit 0, empty
- * array), never a guessed stderr pattern. Multiple PRs per branch: see
- * {@link pickPr}.
- *
- * The failure classifier and `--json` field set live in rove's
- * `monitor/pr-status.ts` and arrive via `runtime.prStatus.classify` /
- * `viewFields`: rove-daemon must not depend on the `rove` package.
- *
- * GitHub only: `ssh://` projects and non-GitHub remotes yield no PR. Session PRs
- * (`task.sessionPrs`, attached by URL) are polled by URL in `session-pr-poll.ts`.
- *
- * Per-task schedule by outcome:
- *   - open PR → tick cadence (checks move).
- *   - merged / closed → {@link SETTLED_BACKOFF_MS}.
- *   - no PR → {@link NO_PR_BACKOFF_MS}.
- *   - `gh`/transport error (missing, unauthed, timeout, network, bad JSON, or
- *     ANY unrecognized non-zero exit) → exponential backoff capped at
- *     {@link PR_FAILURE_CAP_MS}; the kind is logged.
- *   - no GitHub remote → {@link NO_REMOTE_BACKOFF_MS}.
- * Every delay is jittered ({@link PR_POLL_JITTER_RATIO}) so tasks re-armed
- * together (a reconnect) don't poll in lockstep.
- *
- * A status is WRITTEN only from exit 0 + non-empty array; error or empty keeps
- * the last value, so a transient blip never clobbers a known chip. A non-zero
- * exit is ALWAYS `error`, never "no PR". At most {@link PR_POLL_CONCURRENCY}
- * `gh` calls in flight; a per-task failure is logged, never fatal, never blocks
- * other tasks.
- */
-
 import { workspaceCapabilities } from "../workspace.ts"
 import type { DaemonOrchestrator, DaemonTask as Task } from "./contracts.ts"
 import { logDaemonError } from "./crash-log.ts"
@@ -60,52 +24,28 @@ export type PrViewErrorKind =
   | "no-remote"
   | "unknown"
 
-/** `gh` hits the network; 30s tracks checks without hammering it. */
 export const DEFAULT_PR_STATUS_POLL_MS = 30_000
 export const NO_PR_BACKOFF_MS = 5 * 60_000
 export const SETTLED_BACKOFF_MS = 10 * 60_000
-/** First failure backoff; doubles per consecutive failure. */
 export const PR_FAILURE_BASE_MS = DEFAULT_PR_STATUS_POLL_MS
 export const PR_FAILURE_CAP_MS = 15 * 60_000
 export const NO_REMOTE_BACKOFF_MS = 30 * 60_000
-/** ± jitter ratio on every scheduled delay (de-syncs N tasks after a reconnect). */
 export const PR_POLL_JITTER_RATIO = 0.2
-/**
- * `gh pr list` calls in flight per pass. `startTicker` drops ticks while a pass
- * runs, so a serial pass makes the refresh `max(tickMs, N × gh_latency)`:
- * measured at 800ms/call, 42s at 50 tasks, 170s at 200. 8 keeps 200 tasks in
- * one tick, far below fd/process ceilings; `gh` is network-bound, and the
- * `nextPoll` backoffs are what bound how often it runs.
- */
 export const PR_POLL_CONCURRENCY = 8
 
-/**
- * One `gh pr list --head <branch>`:
- *   - `pr`    — {@link pickPr} chose a payload (the only case that WRITES a status).
- *   - `empty` — exit 0, the branch has no PR.
- *   - `error` — any `gh`/transport failure or non-zero exit; keeps the last
- *               status and logs why, rather than reading as "no PR".
- */
 export type PrViewResult =
   | { kind: "pr"; view: GhPrView }
   | { kind: "empty" }
   | { kind: "error"; error: PrViewErrorKind }
 
-/**
- * Finds a repo's PR: `branch` from its worktree, `pinned` the PR number its
- * last status carried. Injectable for tests.
- */
 export type PrViewRunner = (worktreePath: string, branch: string, pinned?: number) => Promise<PrViewResult>
 
-/** Finds one PR by its URL, from any cwd. Never `empty`: an unknown PR is an `error`. */
 export type PrUrlRunner = (url: string) => Promise<PrViewResult>
 
-/** A real branch on a LOCAL worktree; branchless `dir` rows and remote projects are skipped. */
 export function isPrPollable(task: Task): boolean {
   return isRepoPollable(task, task)
 }
 
-/** {@link isPrPollable} for one repo of `task` (its own repo/branch/worktree). */
 function isRepoPollable(task: Task, view: { repo: string; branch: string; worktreePath?: string }): boolean {
   if (!workspaceCapabilities(task).ownsBranch) return false
   if (!view.branch || !view.worktreePath) return false
@@ -113,19 +53,15 @@ function isRepoPollable(task: Task, view: { repo: string; branch: string; worktr
   return true
 }
 
-/** `failures` is the consecutive-failure streak driving backoff; reset to 0 on
- * success / empty / no-remote. */
 export interface PrPollEntry {
   readonly nextAllowedAt: number
   readonly failures: number
 }
 
-/** Keyed by task id (the primary repo) or `${task.id}::${extra.name}` (an extra); carried across passes by the live poller. */
 export type PrPollSchedule = Map<string, PrPollEntry>
 
 const EXTRA_KEY_SEP = "::"
 
-/** The schedule key of one repo: the task id for the primary, `id::name` for an extra. */
 function pollKey(taskId: string, extraName: string | undefined): string {
   return extraName === undefined ? taskId : `${taskId}${EXTRA_KEY_SEP}${extraName}`
 }
@@ -133,24 +69,14 @@ function pollKey(taskId: string, extraName: string | undefined): string {
 export interface PrStatusPassOptions {
   readonly runtime: Pick<DaemonRuntimeAdapter, "prStatus">
   readonly run: PrViewRunner
-  /** Resolves session PRs by URL; absent → they are not polled. */
   readonly runUrl?: PrUrlRunner
-  /** Epoch ms. */
   readonly now: number
-  /** ISO timestamp stamped onto each status. */
   readonly at: string
   readonly schedule: PrPollSchedule
   readonly tickMs?: number
-  /** Jitter source; `() => 0.5` yields the exact base delay. */
   readonly rand?: () => number
 }
 
-/**
- * Set or clear `lastError` on the last good status, keeping its value. Returns
- * whether anything was persisted; no-op without a PR status (no chip drawn).
- * `samePrStatus` ignores `lastError`, so this change check is what stops a long
- * outage re-persisting and re-broadcasting every backoff tick.
- */
 async function setPrStaleMarker(
   orch: DaemonOrchestrator,
   taskId: string,
@@ -165,7 +91,6 @@ async function setPrStaleMarker(
   return true
 }
 
-/** One pass over eligible, due repos of every task. Returns ids whose persisted status changed. */
 export async function runPrStatusPass(orch: DaemonOrchestrator, opts: PrStatusPassOptions): Promise<string[]> {
   const tickMs = opts.tickMs ?? DEFAULT_PR_STATUS_POLL_MS
   const rand = opts.rand
@@ -179,8 +104,6 @@ export async function runPrStatusPass(orch: DaemonOrchestrator, opts: PrStatusPa
     jitterRatio: PR_POLL_JITTER_RATIO,
   }
   const tasks = orch.listTasks()
-  // Drop entries for deleted tasks and removed extras; the ineligible-delete
-  // below never sees them, so they'd grow unbounded.
   const liveKeys = new Set<string>()
   for (const task of tasks) {
     liveKeys.add(task.id)
@@ -190,8 +113,6 @@ export async function runPrStatusPass(orch: DaemonOrchestrator, opts: PrStatusPa
   for (const key of opts.schedule.keys()) {
     if (!liveKeys.has(key)) opts.schedule.delete(key)
   }
-  // Select due repos against one `opts.now` before any `gh` runs, so the set
-  // doesn't depend on how long the pass takes.
   const due: Array<{ task: Task; extraName: string | undefined; repo: DuePollRepo; prevFailures: number }> = []
   for (const task of tasks) {
     const repos: Array<{ extraName: string | undefined; repo: DuePollRepo }> = [
@@ -201,7 +122,7 @@ export async function runPrStatusPass(orch: DaemonOrchestrator, opts: PrStatusPa
     for (const { extraName, repo } of repos) {
       const key = pollKey(task.id, extraName)
       if (!isRepoPollable(task, repo)) {
-        opts.schedule.delete(key) // forget backoff for now-ineligible repos
+        opts.schedule.delete(key)
         continue
       }
       const entry = opts.schedule.get(key)
@@ -210,7 +131,6 @@ export async function runPrStatusPass(orch: DaemonOrchestrator, opts: PrStatusPa
     }
   }
 
-  /** One repo's poll. Returns the task id when the persisted status changed. */
   const pollOne = async (
     task: Task,
     extraName: string | undefined,
@@ -224,7 +144,6 @@ export async function runPrStatusPass(orch: DaemonOrchestrator, opts: PrStatusPa
         extraName === undefined ? task.prStatus : task.extraRepos?.find((e) => e.name === extraName)?.prStatus
       const result = await opts.run(repo.worktreePath ?? "", repo.branch, prev?.number)
       if (result.kind === "error") {
-        // Not "no PR": keep the last value, log, mark stale, back off.
         logOncePerChange(
           `pr-poll:${key}`,
           "pr-status-poller",
@@ -239,15 +158,12 @@ export async function runPrStatusPass(orch: DaemonOrchestrator, opts: PrStatusPa
       }
       if (result.kind === "empty") {
         logOncePerChange(`pr-poll:${key}`, "pr-status-poller", undefined)
-        // Keep the last value. `gh` reaching the provider clears the stale
-        // marker, whatever it answered.
         const marked = await setPrStaleMarker(orch, task.id, extraName, undefined)
         opts.schedule.set(key, opts.runtime.prStatus.nextPoll({ kind: "empty" }, prevFailures, opts.now, cfg, rand))
         return marked ? task.id : undefined
       }
       logOncePerChange(`pr-poll:${key}`, "pr-status-poller", undefined)
       const next = opts.runtime.prStatus.mapView(result.view, opts.at)
-      // Re-read: the task may have been deleted during the await.
       const current = orch.getTask(task.id)
       if (!current) {
         opts.schedule.delete(key)
@@ -255,8 +171,6 @@ export async function runPrStatusPass(orch: DaemonOrchestrator, opts: PrStatusPa
       }
       const currentPr =
         extraName === undefined ? current.prStatus : current.extraRepos?.find((e) => e.name === extraName)?.prStatus
-      // `sameStatus` ignores `lastError`; `next` never carries one, so writing
-      // it is what clears the stale marker.
       const wasStale = currentPr?.lastError !== undefined
       let changedId: string | undefined
       if (wasStale || !opts.runtime.prStatus.sameStatus(currentPr, next ?? undefined)) {
@@ -267,7 +181,6 @@ export async function runPrStatusPass(orch: DaemonOrchestrator, opts: PrStatusPa
       opts.schedule.set(key, opts.runtime.prStatus.nextPoll({ kind: "pr", settled }, prevFailures, opts.now, cfg, rand))
       return changedId
     } catch (err) {
-      // Only an injected runner throws; back off as a transient error.
       logDaemonError("pr-status-poller", err)
       const marked = await setPrStaleMarker(orch, task.id, extraName, "network").catch(() => false)
       opts.schedule.set(
@@ -278,7 +191,6 @@ export async function runPrStatusPass(orch: DaemonOrchestrator, opts: PrStatusPa
     }
   }
 
-  // Session PRs share the pool, queued after the branch repos.
   const sessionJobs = opts.runUrl
     ? sessionPrJobs(orch, tasks, {
         runtime: opts.runtime,
@@ -291,7 +203,6 @@ export async function runPrStatusPass(orch: DaemonOrchestrator, opts: PrStatusPa
       })
     : []
   const total = due.length + sessionJobs.length
-  // Per-job slots keep returned ids in task order however polls interleave.
   const slots = new Array<string | undefined>(total)
   let cursor = 0
   const worker = async (): Promise<void> => {
@@ -305,29 +216,15 @@ export async function runPrStatusPass(orch: DaemonOrchestrator, opts: PrStatusPa
     }
   }
   await Promise.all(Array.from({ length: Math.min(PR_POLL_CONCURRENCY, total) }, worker))
-  // A task with several changed PRs reports once.
   return [...new Set(slots.filter((id): id is string => id !== undefined))]
 }
 
-/** The fields of a repo (the task row itself for the primary, an extra otherwise) the poller reads. */
 interface DuePollRepo {
   readonly repo: string
   readonly branch: string
   readonly worktreePath?: string
 }
 
-/**
- * Start the live poller; `intervalMs <= 0` disables it (no-op stop).
- *
- * Gate: `hasSubscribers() || hasWorkingAgent()`. `prStatus` is Rove's only CI
- * truth, and an unattended agent has no GUI yet needs `checkState` fresh when
- * it asks whether its PR is green. `hasWorkingAgent` reads the in-memory
- * engine-activity registry (fed by the ungated `engine.reportEvent` path), so
- * it costs nothing; a parked daemon (no GUI, no live engine) still polls nobody.
- *
- * `refreshMs` is the user's open-PR cadence, read every tick: `0` pauses the
- * poller, `undefined` keeps `intervalMs`. It cannot run faster than the tick.
- */
 export function startPrStatusPoller(
   orch: DaemonOrchestrator,
   runtime: Pick<DaemonRuntimeAdapter, "prStatus">,

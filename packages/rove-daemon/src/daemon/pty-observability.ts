@@ -1,37 +1,24 @@
-/** Read-only PTY-host inventory types, ring peeks, and OSC title tracking. */
-
 import type { StringDecoder } from "node:string_decoder"
 import type { PtyPeekResult, PtySessionExit } from "./protocol.ts"
 import type { PtyExit } from "./pty-driver.ts"
 
-/** One session's inventory row — what `pty.list` reports. */
 export interface PtySessionInfo {
   readonly key: string
-  /** Incarnation token, absent on hosts predating conditional teardown. */
   readonly generation?: string
   readonly alive: boolean
   readonly pid: number | null
   readonly command: readonly string[]
-  /** Last OSC 0/2 window title the child set ("" until it sets one). */
   readonly programStatusEvent?: import("./program-status-event").ProgramStatusEvent
   readonly programStatus?: import("./osc-signals").ProgramStatus
   readonly contexts?: readonly import("./osc-signals").OscContext[]
   readonly title: string
-  /** Total bytes the child has EVER written (monotonic, never reduced by
-   *  ring trimming) — the daemon activity observer's output heartbeat. */
   readonly totalBytes?: number
-  /** A local TUI parked this session and retained a serialized xterm screen. */
   readonly parked?: boolean
-  /** Byte size of that local parked screen; zero when no parked screen exists. */
   readonly parkedScreenBytes?: number
-  /** How the child died — null while alive or before exit was observed. */
   readonly exit?: PtySessionExit | null
-  /** True while the session is a freeze-restored corpse awaiting its
-   *  respawn-on-open (a host-death casualty, not a death the user saw). */
   readonly restored?: boolean
 }
 
-/** One session state → its `pty.list` row (the host's `list()` mapping). */
 export function sessionInfo(s: {
   key: string
   generation?: string
@@ -65,24 +52,19 @@ export function sessionInfo(s: {
   }
 }
 
-/** What the host hands `onSessionExit` — the death record for one session. */
 export interface PtySessionEndInfo {
   readonly key: string
   readonly pid: number | null
   readonly exit: PtySessionExit
-  /** Raw ring tail at exit, escapes included; the exit store strips it
-   *  (`plainTail`) before persisting or rendering. */
   readonly tail: string
 }
 
-/** Human suffix for the host's `session <key> exited` log line. */
 export function describeExit(exit: PtyExit | undefined): string {
   if (exit?.signal) return ` (signal ${exit.signal})`
   if (exit && exit.code !== null) return ` (code ${exit.code})`
   return " (cause unknown)"
 }
 
-/** Last `maxBytes` of the ring as lossy UTF-8 — the child's final output. */
 export function ringTail(chunks: readonly Buffer[], bytes: number, maxBytes: number): string {
   const skip = Math.max(0, bytes - maxBytes)
   let seen = 0
@@ -94,19 +76,15 @@ export function ringTail(chunks: readonly Buffer[], bytes: number, maxBytes: num
   return Buffer.concat(parts).toString("utf8")
 }
 
-/** Aggregate, read-only terminal retention facts returned with `pty.list`. */
 export interface PtyHostStats {
   readonly ringBytes: number
   readonly ringCapacityBytes: number
   readonly parkedSessions: number
   readonly parkedScreenBytes: number
-  /** Exact delta wakes since this host started. */
   readonly parkRestoreDeltas: number
-  /** Park wakes that had to fall back to a full ring replay. */
   readonly parkRestoreFallbacks: number
 }
 
-/** The host's `stats()` aggregation (the cap math included). */
 export function hostStats(
   sessions: Iterable<{ bytes: number; parked: boolean; parkedScreenBytes: number }>,
   perSessionCap: number,
@@ -141,27 +119,16 @@ type PtyTitleState = {
   readonly titleDecoder: StringDecoder
 }
 
-/** A complete OSC 0/2 window-title sequence (BEL- or ST-terminated). */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: matching the raw ESC/BEL title wire encoding is the whole point
 const OSC_TITLE_RE = /\x1b\][02];([^\x07\x1b]*)(?:\x07|\x1b\\)/g
-/** Titles are short — a longer carry isn't an in-progress title sequence. */
 const TITLE_CARRY_CAP = 1024
 
-/**
- * Carry from `rest`: an incomplete title starts at the last `\x1b]` (or a
- * trailing bare ESC may be its first byte). Anchoring on any later bare ESC
- * — a split ST terminator, a color escape — loses the `\x1b]0;title` prefix.
- */
 function titleCarryFrom(rest: string): string {
   const osc = rest.lastIndexOf("\x1b]")
   if (osc !== -1) return rest.slice(osc, osc + TITLE_CARRY_CAP)
   return rest.endsWith("\x1b") ? "\x1b" : ""
 }
 
-/**
- * carry + decoded chunk → last complete OSC 0/2 title (`null` = none closed)
- * and the next carry. Exported for cross-chunk boundary tests.
- */
 export function foldOscTitle(prevCarry: string, chunkText: string): { title: string | null; carry: string } {
   const text = prevCarry + chunkText
   let title: string | null = null
@@ -174,27 +141,21 @@ export function foldOscTitle(prevCarry: string, chunkText: string): { title: str
   return { title, carry: titleCarryFrom(text.slice(end)) }
 }
 
-/** Keep the latest complete OSC title while preserving a split escape tail. */
 export function scanOscTitle(session: PtyTitleState, buf: Buffer): void {
   const { title, carry } = foldOscTitle(session.titleCarry, session.titleDecoder.write(buf))
   if (title !== null) session.title = title
   session.titleCarry = carry
 }
 
-/** The ring fields `peekRing` reads (structural subset of PtySessionState). */
 export interface PtyRingView {
   readonly alive: boolean
   readonly chunks: readonly Buffer[]
-  /** Bytes currently held in the ring (after trimming). */
   readonly bytes: number
-  /** Total bytes the child has ever written (monotonic). */
   readonly totalBytes: number
   readonly proc: { readonly pid: number } | null
-  /** Recorded death cause, when the child already exited. */
   readonly exit?: PtySessionExit | null
 }
 
-/** Pure half of `pty.peek`: full ring, or exact delta since an in-window `sinceOffset`. */
 export function peekRing(session: PtyRingView | undefined, sinceOffset?: number): PtyPeekResult {
   if (!session) {
     return { exists: false, alive: false, pid: null, offset: 0, data: "", sinceValid: false, exit: null }

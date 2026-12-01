@@ -1,27 +1,11 @@
-/**
- * Keep-alive for `DaemonLifetime` while the PTY host owns a live session.
- * The daemon is the only collector of hook activity events and hooks never
- * spawn one, so an idle-stopped daemon would drop every event from engines
- * still running and lose the (unpersisted) activity registry.
- *
- * `isHeld()` is a sync cached flag, refreshed by polling the host socket
- * plus `probeSoon()` on gui disconnect so the idle-grace recheck isn't
- * poll-stale. held→released calls `onRelease` (`lifetime.reevaluateIdle()`).
- * The probe never spawns a host; an unreadable host keeps the hold until absence is confirmed.
- */
-
 import { logDaemonInfo } from "./crash-log.ts"
 
-/** Only bounds how long a gui-less daemon outlives its last session; `probeSoon()` gives freshness. */
 const DEFAULT_POLL_MS = 15_000
 
 export interface PtyLiveHoldOptions {
-  /** Null is unknown; only a confirmed false releases the hold. Never spawns. */
   readonly probe: () => Promise<boolean | null>
-  /** Fired once per held→released transition; wire to `reevaluateIdle()`. */
   readonly onRelease: () => void
   readonly pollMs?: number
-  /** Structured log sink (default: {@link logDaemonInfo}); injected by tests. */
   readonly log?: (event: string, message: string) => void
 }
 
@@ -42,19 +26,16 @@ export class PtyLiveHold {
     this.log = options.log ?? logDaemonInfo
   }
 
-  /** Begin the initial probe and the steady-state poll. */
   start(): void {
     void this.probeSoon()
     this.timer = setInterval(() => void this.probeSoon(), this.pollMs)
     this.timer.unref?.()
   }
 
-  /** Cached answer — sync, read by `DaemonLifetime.keepAlive`. */
   isHeld(): boolean {
     return this.held
   }
 
-  /** Refresh now, deduped against an in-flight probe. */
   probeSoon(): Promise<void> {
     this.inFlight ??= this.refresh().finally(() => {
       this.inFlight = null
@@ -72,7 +53,7 @@ export class PtyLiveHold {
     try {
       next = await this.probe()
     } catch {
-      return // probe contract is throw-free; on a bug, keep the last answer
+      return
     }
     const initialProbe = !this.probed
     this.probed = true
