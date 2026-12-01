@@ -1,20 +1,3 @@
-/**
- * Automation sweep: WHEN due schedules fire, and recording what happened.
- * WHERE the prompt lands is `automation-dispatch.ts`; WHAT it says, `routine-prompt.ts`.
- *
- * Same shape as {@link startQuotaResumeRunner} (stateless tick, re-entrancy
- * latch, unref'd timer) and deliberately exempt from the `hasSubscribers`
- * gate: running with nobody attached is the point of a schedule.
- *
- * `Automation.nextRunAt` is an absolute on-disk timestamp, so a restarted
- * daemon re-discovers every armed schedule on its first tick; no re-arm pass.
- *
- * Downtime: an occurrence within `missedRunGraceMinutes` runs late, else it
- * records `skipped_missed`. Only the most recent missed occurrence is ever
- * RUN (a week offline must not stampede seven runs at boot); the ones passed
- * over are still COUNTED and recorded ({@link droppedOccurrences}).
- */
-
 import type { DaemonRpcClient } from "../client/rpc.ts"
 import { type DispatchOutcome, type DispatchRunnability, dispatchAutomation } from "./automation-dispatch.ts"
 import { formatPrecheckSkip, precheckPassed, precheckSkip, runAutomationPrecheck } from "./automation-precheck.ts"
@@ -43,11 +26,8 @@ import type { SkipVerdict } from "./runnability-contracts.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
 import { startTicker } from "./ticker.ts"
 
-/** How often the sweep looks for due schedules. Cron's own resolution is one
- *  minute, so a faster tick would only re-ask the same question. */
 export const DEFAULT_AUTOMATION_TICK_MS = 60_000
 
-/** Automations whose armed time has arrived. Event-only routines (no schedule) never enter the sweep. */
 export function dueAutomations(automations: readonly Automation[], nowMs: number): Automation[] {
   return automations.filter((a) => {
     if (!a.enabled || !a.schedule || !a.nextRunAt) return false
@@ -56,16 +36,6 @@ export function dueAutomations(automations: readonly Automation[], nowMs: number
   })
 }
 
-/**
- * Which occurrence this firing is for, and whether it is still worth running
- * (the whole missed-run policy, pure). `notBefore` is the creation time, so a
- * new schedule can't claim occurrences that predate it.
- *
- * The grace has a FLOOR of one tick: the sweep polls, so `now - scheduledFor`
- * is 0..tickMs on a healthy run, and `missedRunGraceMinutes: 0` would
- * otherwise mark every firing missed. Grace N = up to N minutes late, plus
- * the tick that discovered it.
- */
 export function resolveDueOccurrence(
   automation: Automation,
   nowMs: number,
@@ -74,15 +44,11 @@ export function resolveDueOccurrence(
   if (!automation.schedule) return null
   const notBefore = Date.parse(automation.createdAt)
   const scheduledFor = latestCronAtOrBefore(automation.schedule, nowMs, Number.isFinite(notBefore) ? notBefore : 0)
-  // `nextRunAt` is stale for the current expression (hand edit, or an edit
-  // that lost a race); the caller re-anchors.
   if (scheduledFor === null) return null
   const graceMs = automation.missedRunGraceMinutes * 60_000 + Math.max(tickMs, 0)
   return { scheduledFor, missed: nowMs - scheduledFor > graceMs }
 }
 
-/** The slice of the orchestrator this runner needs. `getTask` resolves a
- *  standing session's task before re-delivering into it. */
 export type AutomationOrchestrator = Pick<DaemonOrchestrator, "createTask" | "openDirectoryTask" | "getTask"> &
   Partial<Pick<DaemonOrchestrator, "listTasks">>
 
@@ -94,35 +60,25 @@ export type AutomationRuntime = Pick<
 
 export interface RunnerDeps {
   readonly store: AutomationsStore
-  /** Every dispatched prompt owes a report; the delivery is armed before the paste. */
   readonly deliveries: Pick<DeliveriesStore, "arm" | "cancel" | "setTab">
   readonly orch: AutomationOrchestrator
   readonly runtime: AutomationRuntime
-  /** In-process RPC client, or a getter: the server's self-link is built after
-   *  the collectors start. */
   readonly link: DaemonRpcClient | (() => DaemonRpcClient)
-  /** Plugin event sink (getter, same reason as `link`); one automation.* event
-   *  per recorded run. */
   readonly plugins?: () => { handleUiReport(report: PluginRunReport): void } | null
   readonly inbox?: RunnerInbox
   readonly gates?: GateLedger
-  /** Should-run: a scheduled firing at a task that cannot use it is recorded `skipped_blocked`. */
   readonly runnability?: DispatchRunnability
-  /** The dispatch ledger: a firing that reached (or failed to reach) a task is a row there. */
   readonly dispatches?: Pick<DispatchLedger, "record">
   readonly now?: () => number
   readonly stopped?: () => boolean
 }
 
-/** The Inbox slice the runner needs: an unattended firing that needs a human
- *  has nowhere else to surface. */
 export interface RunnerInbox {
   recordRoutineFailure(
     routine: { automationId: string; name: string; status: string; error?: string },
     taskId: string | null,
     at: number,
   ): Promise<void>
-  /** Optional so a daemon booted with only the dispatch slice still runs. */
   deleteRoutineEpisode?(automationId: string, state?: "routine_failed"): Promise<void>
 }
 
@@ -142,7 +98,6 @@ function resolveLink(link: RunnerDeps["link"]): DaemonRpcClient {
   return typeof link === "function" ? link() : link
 }
 
-/** Best-effort plugin event for one recorded run — never throws. */
 function emitRunEvent(
   deps: RunnerDeps,
   automation: Automation,
@@ -161,7 +116,6 @@ function emitRunEvent(
       ...(extra.error ? { reason: extra.error } : {}),
     })
   }
-  // handleUiReport guards its own dispatch; the getter is a plain closure.
   deps.plugins?.()?.handleUiReport({
     kind: runEventFor(status),
     ...(extra.taskId ? { taskId: extra.taskId } : {}),
@@ -178,12 +132,6 @@ function emitRunEvent(
   })
 }
 
-/**
- * Keep the Inbox agreeing with the latest run. Only outcomes that need a
- * person raise an episode ({@link automationRunNeedsAttention}; not
- * `skipped_precheck`, a healthy "nothing to do"); a working run clears it.
- * Best-effort: an Inbox write must never fail the already-recorded run.
- */
 async function raiseOrClearInboxEpisode(
   deps: RunnerDeps,
   automation: Automation,
@@ -204,12 +152,10 @@ async function raiseOrClearInboxEpisode(
         extra.taskId ?? null,
         now(),
       )
-    : // Failure episode only: an unread response to an earlier run stays.
-      inbox.deleteRoutineEpisode?.(automation.id, "routine_failed")
+    : inbox.deleteRoutineEpisode?.(automation.id, "routine_failed")
   await write?.catch((err: unknown) => logDaemonError("automation-inbox", err))
 }
 
-/** Record a run the sweep decided NOT to make (both skip paths). */
 async function recordSkip(
   deps: RunnerDeps,
   automation: Automation,
@@ -229,12 +175,6 @@ async function recordSkip(
   emitRunEvent(deps, automation, status, { scheduledFor, trigger: "scheduled" }, { error })
 }
 
-/**
- * Occurrences between the armed time and the one the sweep found. A serial
- * pass with dropped re-entrant ticks lets one slow precheck stall every
- * routine behind it, and `latestCronAtOrBefore` returns only the newest
- * occurrence, so without this the skipped ones leave no record.
- */
 function droppedOccurrences(automation: Automation, scheduledFor: number): { count: number; firstMs: number } | null {
   if (!automation.schedule || !automation.nextRunAt) return null
   const armedAt = Date.parse(automation.nextRunAt)
@@ -243,12 +183,6 @@ function droppedOccurrences(automation: Automation, scheduledFor: number): { cou
   return count > 0 ? { count, firstMs: armedAt } : null
 }
 
-/**
- * A script routine's whole run: the command in the repo (projectless: the routine's directory), no engine. Non-empty
- * stdout is the response; a failure carries its stderr as the error. Shares
- * the precheck's shell, output cap and timeout ceiling, and like the precheck
- * it runs inside the serial sweep, so a slow script delays later routines.
- */
 async function runScript(
   script: AutomationPrecheck,
   automation: Automation,
@@ -272,9 +206,6 @@ async function runScript(
   })
 }
 
-/** Execute one automation now, recording exactly one run. A manual trigger
- *  (`automation.runNow`) skips the precheck; a webhook one runs it with the
- *  event in its env. */
 export async function runAutomationOnce(
   deps: RunnerDeps,
   automation: Automation,
@@ -323,7 +254,6 @@ export async function runAutomationOnce(
       error: "routine disabled, changed, deleted or runner stopped before delivery",
     })
 
-  // Before the precheck: its "could not run" would record a missing repo as a quiet `skipped_precheck`.
   if (await routineRepoMissing(automation.repo))
     return await record("skipped_unavailable", { error: `repo does not exist: ${automation.repo}` })
 
@@ -341,11 +271,8 @@ export async function runAutomationOnce(
   if (automation.script) return await runScript(automation.script, automation, record, now, env)
 
   let outcome: DispatchOutcome
-  // Armed against the task the prompt lands in, BEFORE the paste: a failed
-  // turn can fire its hook within milliseconds of it.
   let deliveryId: string | undefined
   let elided = false
-  // What a conversation that outlived the last run was sent, should a revive reopen it.
   let elidedLive = false
   const settleDelivery = async (delivered: { tabId?: string } | null): Promise<void> => {
     if (!deliveryId) return
@@ -364,13 +291,11 @@ export async function runAutomationOnce(
         runtime: deps.runtime,
         link: () => resolveLink(deps.link),
         ...(deps.gates ? { gates: deps.gates } : {}),
-        // A manual run is the owner asking now: it bypasses should-run like the precheck.
         ...(deps.runnability && args.trigger !== "manual" ? { runnability: deps.runnability } : {}),
         ...(deps.now ? { now: deps.now } : {}),
       },
       automation,
       async (target) => {
-        // A revive re-asks for the full prompt; it is the same delivery.
         deliveryId ??= (
           await deps.deliveries.arm({
             taskId: target.taskId,
@@ -387,21 +312,15 @@ export async function runAutomationOnce(
       },
     )
   } catch (err) {
-    // A moved or forgotten repo: the target is gone, not the schedule.
     const error = err instanceof Error ? err.message : String(err)
     logDaemonError("automation-dispatch", err)
     await settleDelivery(null)
     return await record("skipped_unavailable", { error })
   }
   if (outcome.status === "revived" && outcome.resumed) elided = elidedLive
-  // Only a prompt that reached an engine owes a report.
   await settleDelivery(outcome.status === "dispatched" || outcome.status === "revived" ? outcome : null)
 
-  // Persist the standing-session link BEFORE recording the run: a crash
-  // between the two costs one run record, while the reverse would leave the
-  // routine building a second standing task on its next firing.
   if (outcome.sessionTaskIdToSet) {
-    // The task launched with `automation`'s pins; adopted only if they still stand.
     const linked = await deps.store
       .linkSessionTask(automation.id, outcome.sessionTaskIdToSet, automation)
       .catch((err) => {
@@ -429,7 +348,6 @@ export async function runAutomationOnce(
   })
 }
 
-/** One sweep pass. `tickMs` sets the grace floor ({@link resolveDueOccurrence}). */
 export async function sweepAutomations(deps: RunnerDeps, tickMs: number = DEFAULT_AUTOMATION_TICK_MS): Promise<void> {
   const now = deps.now ?? Date.now
   for (const automation of dueAutomations(deps.store.list(), now())) {
@@ -441,16 +359,11 @@ export async function sweepAutomations(deps: RunnerDeps, tickMs: number = DEFAUL
       continue
     }
 
-    // Read the gap BEFORE advancing: `nextRunAt` is what this automation was
-    // armed for, and advancing overwrites it with the occurrence we found.
     const dropped = droppedOccurrences(automation, occurrence.scheduledFor)
 
-    // Advance BEFORE doing any work: an overlapping sweep (or a slow engine
-    // spawn) must never see this occurrence as still due and fire it twice.
     const claimed = await deps.store.advanceNextRun(automation.id, occurrence.scheduledFor, automation.nextRunAt)
     if (!claimed) continue
 
-    // One row for the skipped occurrences, recorded whatever happens next.
     if (dropped) {
       const first = new Date(dropped.firstMs).toISOString()
       await recordSkip(
@@ -480,12 +393,10 @@ export async function sweepAutomations(deps: RunnerDeps, tickMs: number = DEFAUL
   }
 }
 
-/** Start the sweep. `tickMs: 0` disables it (the test harness zeroes every collector). */
 export function startAutomationRunner(
   deps: RunnerDeps,
   tickMs: number = DEFAULT_AUTOMATION_TICK_MS,
 ): ReturnType<typeof startTicker> {
-  // Ungated: a schedule must not require an audience.
   let stopped = false
   return startTicker({
     name: "automation-sweep",

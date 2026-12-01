@@ -12,7 +12,6 @@ export function automationTarget(automation: Automation): AutomationTarget {
   return automation.persistentSession ? { kind: "standing", taskId: automation.sessionTaskId } : { kind: "fresh" }
 }
 
-/** Absent retains the binding; null explicitly returns to task creation. */
 export function readAutomationTarget(value: unknown): Automation["target"] | null {
   if (value === null) return null
   if (
@@ -48,7 +47,6 @@ export function assertAutomationTargetOptions(
     throw new Error("newConversation needs persistentSession: a fresh task per run already starts a new conversation")
   }
   if (!value.target) {
-    // Pins were validated against one engine; a vendor-less run would launch the default one.
     if ((value.model || value.modelEffort) && !value.vendor) {
       throw new Error("a routine that pins model or effort must also store the vendor they were validated against")
     }
@@ -61,7 +59,6 @@ export function assertAutomationTargetOptions(
   }
 }
 
-/** One merge policy for boundary validation and durable updates. */
 export function mergeAutomationTargetOptions(automation: Automation, patch: AutomationPatch) {
   const persistentSession = patch.persistentSession ?? automation.persistentSession
   return {
@@ -71,7 +68,6 @@ export function mergeAutomationTargetOptions(automation: Automation, patch: Auto
     modelEffort: patch.modelEffort === null ? undefined : (patch.modelEffort ?? automation.modelEffort),
     baseRef: patch.baseRef === null ? undefined : (patch.baseRef ?? automation.baseRef),
     persistentSession,
-    // It only qualifies a standing task: leaving that mode drops it, unless this patch asks for both.
     newConversation: patch.newConversation ?? (persistentSession ? automation.newConversation : undefined),
     sessionTaskId:
       patch.target || patch.sessionTaskId === null ? undefined : (patch.sessionTaskId ?? automation.sessionTaskId),
@@ -85,7 +81,6 @@ export async function assertAutomationTargetTask(
   if (!value.target) return
   const task = orch.getTask(value.target.taskId)
   if (!task || task.deletion || !task.worktreePath) throw new Error(`target task unavailable: ${value.target.taskId}`)
-  // A projectless routine has no repo to match; the task existing is the whole check.
   if (!value.repo) return
   const [repo, taskRepo] = await Promise.all([realpath(value.repo), realpath(task.repo)])
   if (repo !== taskRepo) throw new Error(`routine repo must match target task repo: ${task.repo}`)

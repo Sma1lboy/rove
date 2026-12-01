@@ -1,45 +1,29 @@
-/**
- * Event-trigger contracts for Routines: trigger kinds, filter matching,
- * mode derivation (`schedule` vs `event` vs `hybrid`), and formatting helpers.
- * Pure (no fs/network/orchestrator imports) so daemon, API, core, TUI and web share one contract.
- */
-
 export const AUTOMATION_EVENT_KINDS = ["ci_failed", "pr_review_requested", "issue_opened", "webhook", "local"] as const
 
 export type AutomationEventKind = (typeof AUTOMATION_EVENT_KINDS)[number]
 
-/** High-level routine trigger mode, derived from schedule + eventTriggers/webhook. */
 export type AutomationTriggerMode = "schedule" | "event" | "hybrid"
 
-/** Optional predicates narrowing when an event trigger fires a routine. */
 export interface AutomationEventFilter {
-  /** Branch name or `*`-glob (e.g. `main`, `release/*`). */
   readonly branch?: string
-  /** Event name or `*`-glob (e.g. `issues`, `pull_request`, `deploy.*`). */
   readonly event?: string
-  /** Event action or `*`-glob (e.g. `opened`, `reopened`, `changes_requested`). */
   readonly action?: string
 }
 
-/** One event trigger rule attached to a routine. */
 export interface AutomationEventTrigger {
   readonly kind: AutomationEventKind
   readonly filter?: AutomationEventFilter
 }
 
-/** What fired an event or webhook run, as precheck env, prompt header and run history see it. */
 export interface AutomationTriggerEvent {
   readonly kind?: AutomationEventKind
-  /** Event name (`X-GitHub-Event` for webhooks, or the event kind/custom hook name). */
   readonly name: string
   readonly action?: string
   readonly branch?: string
   readonly repo?: string
   readonly url?: string
   readonly detail?: string
-  /** One-line summary stored on the run and prefixed to the delivered prompt. */
   readonly summary: string
-  /** Text from outside that goes into the prompt as untrusted data, and who sent it. */
   readonly external?: { readonly from: string; readonly text: string }
 }
 
@@ -47,7 +31,6 @@ export function isAutomationEventKind(value: unknown): value is AutomationEventK
   return typeof value === "string" && (AUTOMATION_EVENT_KINDS as readonly string[]).includes(value)
 }
 
-/** Derive `schedule` vs `event` vs `hybrid` from a routine's configured triggers. */
 export function automationTriggerMode(automation: {
   readonly schedule?: string
   readonly eventTriggers?: readonly AutomationEventTrigger[]
@@ -60,7 +43,6 @@ export function automationTriggerMode(automation: {
   return "schedule"
 }
 
-/** True when a routine has at least one event trigger or an enabled webhook. */
 export function hasAutomationEventTrigger(automation: {
   readonly eventTriggers?: readonly AutomationEventTrigger[]
   readonly webhook?: { readonly secret: string }
@@ -68,7 +50,6 @@ export function hasAutomationEventTrigger(automation: {
   return Boolean((automation.eventTriggers && automation.eventTriggers.length > 0) || automation.webhook)
 }
 
-/** True when any event trigger wants a webhook endpoint (`/hooks/routines/<id>`). */
 export function triggersWantWebhook(triggers: readonly AutomationEventTrigger[] | undefined): boolean {
   return Boolean(triggers?.some((t) => t.kind === "webhook" || t.kind === "issue_opened"))
 }
@@ -93,7 +74,6 @@ function normalizeFilter(value: unknown): AutomationEventFilter | undefined {
   }
 }
 
-/** Tolerant on-disk loader for `Automation.eventTriggers`; drops malformed entries. */
 export function normalizeEventTriggers(value: unknown): AutomationEventTrigger[] | undefined {
   if (!Array.isArray(value)) return undefined
   const out: AutomationEventTrigger[] = []
@@ -107,7 +87,6 @@ export function normalizeEventTriggers(value: unknown): AutomationEventTrigger[]
   return out.length > 0 ? out : undefined
 }
 
-/** Strict RPC/API validator for `eventTriggers` (null clears; array validates every element). */
 export function parseEventTriggers(value: unknown): AutomationEventTrigger[] | null {
   if (value === null) return null
   if (!Array.isArray(value)) throw new Error("eventTriggers must be an array or null")
@@ -132,7 +111,6 @@ export function parseEventTriggers(value: unknown): AutomationEventTrigger[] | n
   return out
 }
 
-/** Simple `*`-wildcard matcher (no regex backtracking). */
 export function globMatch(pattern: string, value: string): boolean {
   if (pattern === "*") return true
   const parts = pattern.split("*")
@@ -155,7 +133,6 @@ export function globMatch(pattern: string, value: string): boolean {
   return true
 }
 
-/** True when `event` satisfies every populated field of `filter`. */
 export function matchEventFilter(
   filter: AutomationEventFilter | undefined,
   event: Pick<AutomationTriggerEvent, "name" | "action" | "branch">,
@@ -167,13 +144,11 @@ export function matchEventFilter(
   return true
 }
 
-/** True when a non-webhook daemon/local event matches `trigger`. */
 export function matchEventTrigger(trigger: AutomationEventTrigger, event: AutomationTriggerEvent): boolean {
   if (event.kind !== trigger.kind) return false
   return matchEventFilter(trigger.filter, event)
 }
 
-/** Env vars exposed to a routine's precheck and script when fired by an event or webhook. */
 export function eventPrecheckEnv(event: AutomationTriggerEvent, trigger: "webhook" | "event"): Record<string, string> {
   return {
     ROVE_EVENT_KIND: event.kind ?? trigger,
@@ -191,7 +166,6 @@ export function eventPrecheckEnv(event: AutomationTriggerEvent, trigger: "webhoo
   }
 }
 
-/** Compact one-trigger description, e.g. `ci_failed (main)` or `webhook (issues.opened)`. */
 export function formatEventTrigger(trigger: AutomationEventTrigger): string {
   const f = trigger.filter
   if (!f) return trigger.kind
@@ -202,7 +176,6 @@ export function formatEventTrigger(trigger: AutomationEventTrigger): string {
   return parts.length > 0 ? `${trigger.kind} (${parts.join(", ")})` : trigger.kind
 }
 
-/** Compact summary of all event triggers (and bare webhook) on a routine. */
 export function formatEventTriggers(automation: {
   readonly eventTriggers?: readonly AutomationEventTrigger[]
   readonly webhook?: { readonly secret: string }

@@ -1,19 +1,3 @@
-/**
- * Context-window collector: one guarded engine-owned read per LIVE ENGINE
- * SESSION, published on `usage.context` keyed `taskId::tabId`, so the footer
- * shows `ctx 62%` without a pane touching a vendor transcript. Tabs without a
- * session id (shells, unopened tasks, engines with no transcript store) render
- * nothing.
- *
- * Cadence is deliberately SLOW: the number moves once per turn and each read
- * parses a transcript. Same guards as the other collectors (in-flight dedupe,
- * timeout, backoff, adaptive cadence).
- *
- * Publishes the FULL map, only when membership or a value changed, so
- * last-value replay gives a late subscriber the whole picture. A throw keeps
- * the entry's last value.
- */
-
 import type { DaemonActivityRegistry } from "./activity-registry.ts"
 import type { DaemonOrchestrator, EngineContextUsage, VendorId } from "./contracts.ts"
 import { logDaemonError } from "./crash-log.ts"
@@ -21,25 +5,17 @@ import type { DaemonEventBus } from "./event-bus.ts"
 import { computeNextAllowedAt } from "./poll-scheduling.ts"
 import type { DaemonRuntimeAdapter, PollCadenceConfig, PollScheduleState } from "./runtime.ts"
 
-/** A context reading changes per TURN, not per frame. */
 export const DEFAULT_CONTEXT_USAGE_TICK_MS = 10_000
-/** Kill a transcript parse that runs longer than this. */
 export const CONTEXT_USAGE_TIMEOUT_MS = 4_000
-/** After a timeout, leave the session alone for this long. */
 export const CONTEXT_USAGE_SLOW_RETRY_MS = 60_000
-/** Floor between successful reads per session. */
 export const CONTEXT_USAGE_MIN_INTERVAL_MS = 5_000
 
-/** One live engine session the collector reads. */
 export interface ContextUsageTarget {
-  /** `taskId::tabId` — the published map's key. */
   readonly key: string
   readonly vendor: VendorId
   readonly sessionId: string
 }
 
-/** Every field: a turn can grow the totals yet leave `contextTokens` unchanged
- *  (compaction, cached prompt), and that change must still publish. */
 export function sameContextUsage(a: EngineContextUsage, b: EngineContextUsage): boolean {
   return (
     a.contextTokens === b.contextTokens &&
@@ -53,11 +29,6 @@ export function sameContextUsage(a: EngineContextUsage, b: EngineContextUsage): 
   )
 }
 
-/**
- * Registry entries naming BOTH a tab and a session id, joined to their task's
- * vendor. Task-level entries are skipped (the meter is per tab), as are
- * sessions whose task is gone (the registry outlives a delete by one tick).
- */
 export function contextUsageTargets(
   states: readonly { taskId: string; tabId?: string; sessionId?: string }[],
   getVendor: (taskId: string) => VendorId | undefined,
@@ -78,15 +49,12 @@ export function contextUsageTargets(
 
 interface Entry extends PollScheduleState {
   value?: EngineContextUsage
-  /** Owner of `value`; a tab's NEW session must not show the old one's occupancy. */
   sessionId?: string
 }
 
 export interface ContextUsageCollectorOptions {
   readonly cadence?: PollCadenceConfig
-  /** Injectable reader — tests avoid real transcripts. */
   readonly read?: (target: ContextUsageTarget, signal: AbortSignal) => Promise<EngineContextUsage | null>
-  /** Consumer gate, same as the other collectors: no subscribers, no work. */
   readonly hasSubscribers?: () => boolean
 }
 
@@ -131,8 +99,6 @@ export class ContextUsageCollector {
       entry = { inFlight: false, nextAllowedAt: 0 }
       this.entries.set(target.key, entry)
     }
-    // New session: drop the old reading now, and PUBLISH the drop, or the
-    // footer keeps the previous conversation's occupancy.
     if (entry.sessionId !== undefined && entry.sessionId !== target.sessionId) {
       const had = entry.value !== undefined
       entry.value = undefined
@@ -157,7 +123,6 @@ export class ContextUsageCollector {
     void read(target, controller.signal)
       .then((value) => {
         if (controller.signal.aborted || this.stopped) return
-        // Pruned (task deleted) mid-read: a completion must not resurrect it.
         if (this.entries.get(target.key) !== held) return
         if (!value) return
         if (held.value && sameContextUsage(held.value, value)) return
@@ -180,7 +145,6 @@ export class ContextUsageCollector {
   }
 }
 
-/** Start the production collector on an interval; `tickMs <= 0` disables it. */
 export function startContextUsageCollector(
   registry: Pick<DaemonActivityRegistry, "liveSessions">,
   orch: Pick<DaemonOrchestrator, "getTask">,

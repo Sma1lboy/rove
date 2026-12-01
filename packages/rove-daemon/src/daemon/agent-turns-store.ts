@@ -1,11 +1,3 @@
-/**
- * Durable per-turn telemetry ({@link AgentTurnRecord}): joins engine turns to
- * task/tab/vendor and keeps them across restarts for `rove api agent-turns`.
- *
- * Every Stop re-reads the whole transcript, so turns dedupe by engine turn id;
- * last write wins (a later re-read is more complete).
- */
-
 import { readFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
@@ -22,10 +14,6 @@ interface AgentTurnsFile {
   readonly turns: AgentTurnRecord[]
 }
 
-/**
- * Newest kept. ~200 bytes/record → a few MB worst case, weeks of a busy machine.
- * ponytail: one flat cap, not per-task; revisit if a digest needs deeper history.
- */
 const MAX_TURNS = 10_000
 
 export function defaultAgentTurnsPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
@@ -53,13 +41,10 @@ function normalize(value: unknown): AgentTurnRecord | null {
   }
 }
 
-/** Engine turn ids are unique per session, not globally, so scope by task. */
 function keyOf(turn: Pick<AgentTurnRecord, "taskId" | "id">): string {
   return `${turn.taskId}\0${turn.id}`
 }
 
-/** Both sides are {@link normalize} output (fixed key order), so this never
- *  misses a change; a reordered `usage` costs at most one harmless write. */
 function sameRecord(a: AgentTurnRecord, b: AgentTurnRecord): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
@@ -76,7 +61,6 @@ export class AgentTurnsStore {
     })
   }
 
-  /** Returns how many were NEW; writes only if something was added or changed. */
   async record(turns: readonly AgentTurnRecord[]): Promise<number> {
     return await this.enqueue(async () => {
       let added = 0
@@ -87,9 +71,7 @@ export class AgentTurnsStore {
         const key = keyOf(turn)
         const prev = this.turns.get(key)
         if (prev === undefined) added++
-        // A changed re-read must reach disk too, not only new turns.
         else if (!sameRecord(prev, turn)) changed = true
-        // Re-insert so Map order tracks recency; the cap evicts from the head.
         this.turns.delete(key)
         this.turns.set(key, turn)
       }
@@ -104,7 +86,6 @@ export class AgentTurnsStore {
     })
   }
 
-  /** Newest-first, optionally filtered. `limit` bounds the answer. */
   list(filter: { taskId?: string; repo?: string; since?: number; limit?: number } = {}): AgentTurnRecord[] {
     const limit = filter.limit && filter.limit > 0 ? filter.limit : 200
     const out: AgentTurnRecord[] = []
@@ -137,7 +118,6 @@ export class AgentTurnsStore {
       return parsed.turns.map(normalize).filter((t): t is AgentTurnRecord => t !== null)
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === "ENOENT") return []
-      // Unreadable is not empty: keep the bytes aside before any later write.
       salvageUnreadable(this.path, "agent-turns-load", err)
       return []
     }
@@ -146,14 +126,12 @@ export class AgentTurnsStore {
   private async write(): Promise<void> {
     const body: AgentTurnsFile = { version: 1, turns: [...this.turns.values()] }
     try {
-      // 0600: no credentials, but records name every repo you work in and when.
       await writeJsonAtomic(this.path, body, { mode: OWNER_ONLY_FILE_MODE, compact: true })
     } catch (err) {
       logDaemonError("agent-turns-write", err)
     }
   }
 
-  /** Concurrent hook ingests must not interleave read-modify-write and lose turns. */
   private enqueue<T>(work: () => Promise<T>): Promise<T> {
     return serialized(this.path, work)
   }

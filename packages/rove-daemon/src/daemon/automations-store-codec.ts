@@ -1,9 +1,3 @@
-/**
- * On-disk JSON codec and run retention for `automations.json`, split out of
- * `automations-store.ts` so the store class owns mutations and this file owns
- * backwards-compatible serialization/normalization.
- */
-
 import { readFile } from "node:fs/promises"
 import { assertAutomationTargetOptions, readAutomationTarget } from "./automation-target.ts"
 import { type Automation, type AutomationPrecheck, type AutomationRun, normalizeEventTriggers } from "./contracts.ts"
@@ -11,7 +5,6 @@ import { writeJsonAtomic } from "./json-file.ts"
 import { parseSkipVerdict } from "./runnability-contracts.ts"
 import { salvageUnreadable } from "./store-salvage.ts"
 
-/** Per-automation run history cap; every write re-serializes the whole document. */
 export const MAX_RUNS_PER_AUTOMATION = 100
 
 interface AutomationsFile {
@@ -24,7 +17,6 @@ export function nonEmptyString(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined
 }
 
-/** A precheck or script `{command, timeoutSeconds}`; a missing or bad timeout reads as 120. */
 function readTimedCommand(value: unknown): AutomationPrecheck | undefined {
   if (!value || typeof value !== "object") return undefined
   const raw = value as Partial<AutomationPrecheck>
@@ -58,7 +50,6 @@ function normalizeAutomation(value: unknown): Automation | null {
     return null
   }
   const precheck = readTimedCommand(raw.precheck)
-  // `lastRunAt` is the legacy on-disk spelling; read it so existing files keep the value.
   const lastOccurrenceAt = nonEmptyString(raw.lastOccurrenceAt ?? (value as { lastRunAt?: unknown }).lastRunAt)
   const grace = raw.missedRunGraceMinutes
   const now = new Date().toISOString()
@@ -154,7 +145,6 @@ export async function readAutomationsStoreFile(
     return { automations, runs }
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return { automations: [], runs: [] }
-    // Unreadable is not empty: keep the bytes aside before any later write.
     salvageUnreadable(path, "automations-load", err)
     return { automations: [], runs: [] }
   }
@@ -169,13 +159,6 @@ export async function writeAutomationsStoreFile(
   await writeJsonAtomic(path, body)
 }
 
-/**
- * Keep the newest {@link MAX_RUNS_PER_AUTOMATION} runs per automation (by
- * `at`, ties by `runNumber`).
- *
- * `deletedAutomationIds` is opt-IN, not "keep only live ids": the runner writes
- * runs while the store may be mid-mutation, so an unknown id is not garbage.
- */
 export function pruneRuns(
   runs: readonly AutomationRun[],
   deletedAutomationIds: ReadonlySet<string> = new Set(),
@@ -193,6 +176,5 @@ export function pruneRuns(
     list.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.runNumber - a.runNumber)
     for (const run of list.slice(0, Math.max(0, maxPer))) kept.add(run.id)
   }
-  // Survivors keep their original append order — callers read this as a log.
   return runs.filter((run) => kept.has(run.id))
 }

@@ -1,11 +1,8 @@
-/** Session-scoped evidence for the activity lapse watchdog. Unknown is not completion. */
-
 import { stat } from "node:fs/promises"
 import type { ActivityLiveness } from "./activity-registry.ts"
 import type { VendorId } from "./contracts.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
 
-/** The slice of the orchestrator this probe reads. */
 export interface LivenessTaskLookup {
   getTask(taskId: string): { worktreePath?: string; vendor?: VendorId } | undefined
 }
@@ -22,10 +19,6 @@ export async function readActivityLiveness(
   const task = orch.getTask(taskId)
   if (!task?.worktreePath) return undefined
   if (!transcriptPath) return { unknown: true }
-  // The hook's own `--engine` tag outranks the task's configured vendor: a
-  // custom wrapper id (`claudecpa` → cc-switch → claude) has no transcript
-  // store of its own, so probing by task.vendor read mtime 0 and lapsed
-  // every long turn to idle mid-work.
   const vendor = (reportedVendor as VendorId | undefined) ?? task.vendor ?? runtime.defaultTaskVendor
   const detector = runtime.createEngineTurnDetector(vendor)
   if (!detector?.supportsCompletionMarkers()) {
