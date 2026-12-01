@@ -205,7 +205,9 @@ function iosShell(): { postMessage(body: string): void } | undefined {
 /** Beside the wordmark, in the iPhone app only: which computer this is, and the way to another. */
 export function PhoneComputer({ model }: { model: AppModel }) {
   useLocale()
-  const host = useStore(model.client.conn).hello?.host
+  const hello = useStore(model.client.conn).hello
+  // An older bridge sends only the network name: `Mac.lan` reads as `Mac`.
+  const host = hello ? (hello.name ?? hello.host.replace(/\.(local|lan|home|localdomain)$/i, "")) : undefined
   const shell = iosShell()
   useEffect(() => {
     if (host) shell?.postMessage(`host:${host}`)

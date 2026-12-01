@@ -114,7 +114,7 @@ JSON text frames over one WebSocket. Request `{"id": 1, "op": "tasks.list", "arg
 
 | Op | Args | Result |
 | --- | --- | --- |
-| `hello` | — | `{protocol, apiVersion, roveVersion, host}`; `apiVersion` is the verb contract `api.invoke` speaks |
+| `hello` | — | `{protocol, apiVersion, roveVersion, host, name}`; `name` is what the owner calls the computer (macOS's Computer Name, else the hostname without `.local`/`.lan`), shown by the phone's computer switch; `apiVersion` is the verb contract `api.invoke` speaks |
 | `api.invoke` | `verb`, `params?` (keyed by flag name, as `rove api schema --verb` lists them) | the verb's result; a refusal is the verb's full error object ([API.md](API.md#one-contract-three-transports)) |
 | `tasks.subscribe` | — | `{tasks, attention, gates}`, then `tasks` pushes on change, and `tabs` pushes (`{taskIds}`) when only those tasks' Terminal Tabs changed (re-read them with `task.tabs`; older apps ignore it) |
 | `tasks.list` | — | `{tasks, attention, gates}` (fresh read) |
