@@ -1,0 +1,213 @@
+import { describe, expect, test } from "bun:test"
+import { parseClaudeScreen } from "@sma1lboy/rove-core/engine/claude-code-local/screen-chat.ts"
+import type { ScreenBlock, ScreenRow, ScreenRun } from "@sma1lboy/rove-core/types/screen-chat.ts"
+import { liveTail } from "../src/screen-chat.ts"
+import type { Entry } from "../src/transcript-data.ts"
+
+// The colours Claude Code's dark theme paints with, as a real session's cells carry them.
+const WHITE = "#ffffff"
+const GREY = "#999999"
+const CODE = "#b1b9f9"
+const BAND = "#373737"
+const row = (...runs: (string | ScreenRun)[]): ScreenRow =>
+  runs.map((run) => (typeof run === "string" ? { text: run } : run))
+const RULE = row({ text: "─".repeat(40), fg: "#888888" })
+const PROMPT = [RULE, row({ text: "❯ ", fg: GREY }), RULE, row("  ⏵⏵ bypass permissions on")]
+
+describe("Claude Code's screen as conversation blocks", () => {
+  test("a running turn: the message, the reply, folded and open calls with their diff, and the status line, without the hints the engine hangs on them", () => {
+    const chat = parseClaudeScreen([
+      row({ text: "❯ ", fg: GREY, bg: BAND }, { text: "fix the greeting ", fg: WHITE, bg: BAND }),
+      row({ text: "  ", bg: BAND }, { text: "in greet.py", fg: WHITE, bg: BAND }),
+      row(),
+      row("  ", { text: "Thought for 2s", fg: GREY }),
+      row(),
+      row({ text: "⏺", fg: WHITE }, " I'll read ", { text: "greet.py", fg: CODE }, " and then make the"),
+      row("  change.", { text: " · summary", fg: GREY }),
+      row(),
+      row("  ", { text: "Read 2 files", fg: GREY }),
+      row(),
+      row({ text: "⏺", fg: "#4eba65" }, " ", { text: "Write", bold: true }, "(greet.py)"),
+      row({ text: "  ⎿  ", fg: GREY }, "Added 1 line, removed 1 line"),
+      row("     ", { text: " 1 -", fg: "#dc5a5a", bg: "#3d0100" }, { text: "print('hello')  ", bg: "#3d0100" }),
+      row("     ", { text: " 1 +", fg: "#50c850", bg: "#022800" }, { text: "print(f'hello {name}')", bg: "#022800" }),
+      row(),
+      row("  ", { text: "Read 1 file", fg: GREY }),
+      row(),
+      row({ text: " ", fg: GREY }, " Running tests"),
+      row({ text: "  ⎿  $ pytest", fg: GREY }),
+      row(),
+      row({ text: "✻", fg: "#d77757" }, " Working… (12s)"),
+      row(),
+      row({ text: "  ⎿  Tip: use /theme", fg: GREY }),
+      row("✔ Update installed".padStart(40)),
+      ...PROMPT,
+    ])
+    expect(chat.status).toEqual({ text: "Working… (12s)", working: true })
+    expect(chat.blocks).toEqual([
+      { kind: "user", parts: [{ kind: "para", inline: [{ text: "fix the greeting in greet.py" }] }] },
+      { kind: "note", text: "Thought for 2s" },
+      {
+        kind: "text",
+        parts: [
+          {
+            kind: "para",
+            inline: [{ text: "I'll read " }, { text: "greet.py", code: true }, { text: " and then make the change." }],
+          },
+        ],
+      },
+      { kind: "note", text: "Read 2 files" },
+      {
+        kind: "tool",
+        name: "Write",
+        arg: "greet.py",
+        state: "ok",
+        result: ["Added 1 line, removed 1 line"],
+        diff: [
+          { kind: "del", no: "1", text: "print('hello')" },
+          { kind: "add", no: "1", text: "print(f'hello {name}')" },
+        ],
+      },
+      { kind: "note", text: "Read 1 file" },
+      { kind: "tool", name: "", arg: "Running tests", state: "running", result: ["$ pytest"], diff: [] },
+    ])
+  })
+
+  test("a reply's rows: a phrase wrapped mid-code stays one phrase; lists, code and tables keep their shape", () => {
+    const chat = parseClaudeScreen([
+      row({ text: "⏺", fg: WHITE }, " Ran ", { text: "git ", fg: CODE }),
+      row("  ", { text: "log", fg: CODE }, " twice."),
+      row(),
+      row("  - ", { text: "Edited:", bold: true }, " one file"),
+      row("  1. second"),
+      row(),
+      row("  ", { text: "def", fg: "p4" }, " greet():"),
+      row("      pass"),
+      row(),
+      row("  ┌────┬────┐"),
+      row("  │ A  │ B  │"),
+      row("  ├────┼────┤"),
+      row("  │ 1  │ ", { text: "ok", fg: CODE }, " │"),
+      row("  └────┴────┘"),
+      row(),
+      row("  ", { text: "▎", dim: true }, " mind the ", { text: "rate", fg: CODE }),
+      row(),
+      row({ text: "✻", fg: GREY }, { text: " Churned for 19s", fg: GREY }),
+      row(),
+      ...PROMPT,
+    ])
+    expect(chat.status).toEqual({ text: "Churned for 19s", working: false })
+    expect(chat.blocks).toEqual([
+      {
+        kind: "text",
+        parts: [
+          { kind: "para", inline: [{ text: "Ran " }, { text: "git log", code: true }, { text: " twice." }] },
+          { kind: "item", marker: "-", depth: 0, inline: [{ text: "Edited:", bold: true }, { text: " one file" }] },
+          { kind: "item", marker: "1.", depth: 0, inline: [{ text: "second" }] },
+          { kind: "code", lines: ["def greet():", "    pass"] },
+          {
+            kind: "table",
+            rows: [
+              [[{ text: "A" }], [{ text: "B" }]],
+              [[{ text: "1" }], [{ text: "ok", code: true }]],
+            ],
+          },
+          { kind: "quote", inline: [{ text: "mind the " }, { text: "rate", code: true }] },
+        ],
+      },
+    ])
+  })
+
+  test("a reply that started above the screen is marked as cut; the engine's own rows end the conversation", () => {
+    const chat = parseClaudeScreen([
+      row("  the end of a long reply."),
+      row(),
+      row({ text: "⏺", fg: WHITE }, " Done."),
+      row("◐ medium".padStart(40)),
+      ...PROMPT,
+    ])
+    expect(chat.blocks).toEqual([
+      { kind: "text", partial: true, parts: [{ kind: "para", inline: [{ text: "the end of a long reply." }] }] },
+      { kind: "text", parts: [{ kind: "para", inline: [{ text: "Done." }] }] },
+    ])
+  })
+
+  test("a call's file lines: a diff keeps its context rows, a new file is listed by number, a result cut off above is dropped", () => {
+    const chat = parseClaudeScreen([
+      row({ text: "  ⎿  ", fg: GREY }, "Wrote 2 lines to cut.ts"),
+      row("     ", { text: " 1 ", dim: true }, "export {}"),
+      row(),
+      row({ text: "⏺", fg: "#4eba65" }, " ", { text: "Update", bold: true }, "(a.ts)"),
+      row({ text: "  ⎿  ", fg: GREY }, "Added 1 line"),
+      row("     ", { text: " 1 ", dim: true }, " const a = 1"),
+      row("     ", { text: " 2 +", fg: "#50c850", bg: "#022800" }, { text: "const b = 2", bg: "#022800" }),
+      row(),
+      row("  ", { text: "Ran 1 shell command · ", fg: GREY }, { text: "1 failed", fg: "#ff6b80" }),
+      row(),
+      row({ text: "⏺", fg: "#4eba65" }, " ", { text: "Write", bold: true }, "(b.ts)", {
+        text: " Jump to bottom ",
+        bg: BAND,
+      }),
+      row({ text: "  ⎿  ", fg: GREY }, "Wrote 2 lines to b.ts"),
+      row("     ", { text: " 1 ", dim: true }, "if (a) {"),
+      row("     ", { text: " 2 ", dim: true }, "  b()"),
+      row(),
+      ...PROMPT,
+    ])
+    expect(chat.blocks).toEqual([
+      {
+        kind: "tool",
+        name: "Update",
+        arg: "a.ts",
+        state: "ok",
+        result: ["Added 1 line"],
+        diff: [
+          { kind: "ctx", no: "1", text: "const a = 1" },
+          { kind: "add", no: "2", text: "const b = 2" },
+        ],
+      },
+      { kind: "note", text: "Ran 1 shell command · 1 failed" },
+      {
+        kind: "tool",
+        name: "Write",
+        arg: "b.ts",
+        state: "ok",
+        result: ["Wrote 2 lines to b.ts"],
+        diff: [
+          { kind: "ctx", no: "1", text: "if (a) {" },
+          { kind: "ctx", no: "2", text: "  b()" },
+        ],
+      },
+    ])
+  })
+})
+
+describe("where the screen takes over from history", () => {
+  const entry = (index: number, role: Entry["role"], text: string): Entry => ({ index, role, at: "", text, tools: [] })
+  const said = (text: string, partial?: true): ScreenBlock => ({
+    kind: "text",
+    parts: [{ kind: "para", inline: [{ text }] }],
+    ...(partial ? { partial } : {}),
+  })
+  const running: ScreenBlock = { kind: "tool", name: "", arg: "Running tests", state: "running", result: [], diff: [] }
+  const history = [
+    entry(4, "user", "fix the greeting"),
+    entry(5, "assistant", "I'll read `greet.py` and **then** change it."),
+  ]
+
+  test("a message already in history is drawn once, from the screen", () => {
+    const blocks = [said("cut off above", true), said("I'll read greet.py and then change it."), running]
+    expect(liveTail(history, blocks)).toEqual({ from: 5, blocks: blocks.slice(1) })
+  })
+
+  test("a reply history has not got yet is added after it", () => {
+    const blocks = [said("Now running the tests to check the change."), running]
+    expect(liveTail(history, blocks)).toEqual({ from: null, blocks })
+  })
+
+  test("a screen of calls with no whole message adds only the call still running", () => {
+    const done: ScreenBlock = { ...running, state: "ok" }
+    expect(liveTail(history, [said("cut off above", true), done, running])).toEqual({ from: null, blocks: [running] })
+    expect(liveTail(history, [said("cut off above", true), done])).toEqual({ from: null, blocks: [] })
+  })
+})

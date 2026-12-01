@@ -11,6 +11,8 @@ import { blobType } from "./artifact.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { MarkdownView, markText } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
+import { ScreenBlocks } from "./screen-chat-view.tsx"
+import { liveTail, useScreenChat } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import {
   type Entry,
@@ -118,9 +120,6 @@ function EntryView(props: {
   onCopy: () => void
 }) {
   const { entry } = props
-  const who = t(
-    entry.role === "user" ? "transcript.you" : entry.role === "assistant" ? "transcript.agent" : "transcript.system",
-  )
   const began = Date.parse(entry.at)
   const lines = entry.tools.map((tool, i) => {
     const ended = Date.parse(props.ended.get(tool.callId) ?? "")
@@ -155,29 +154,32 @@ function EntryView(props: {
     )
   }
   return (
-    <article className={s.chatEntryClass(props)} data-index={entry.index} data-tp-part="entry" data-role={entry.role}>
+    <article
+      className={s.chatTurnClass({ ...props, role: entry.role })}
+      data-index={entry.index}
+      data-tp-part="entry"
+      data-role={entry.role}
+    >
       {props.thinking && <Thinking text={props.thinking} />}
-      <header className={s.CHAT_HEAD} data-tp-part="entry-head">
+      {entry.role === "system" && (
         <span className={s.chatWho(entry.role)} data-tp-part="entry-who">
-          {who}
+          {t("transcript.system")}
         </span>
-        <span className={s.CHAT_WHEN} data-tp-part="entry-time">
-          {timeOf(entry.at)}
-        </span>
-        <Button className={s.CHAT_COPY} data-tp-part="entry-copy" onClick={props.onCopy}>
-          {t("transcript.copy")}
-        </Button>
-      </header>
-      {said.text !== "" && (
-        <div data-tp-part="entry-text">
-          <MarkdownView source={said.text} needle={props.needle} />
-        </div>
       )}
-      {images.length > 0 && (
-        <div className={s.CHAT_IMAGES}>
-          {images.map((path) => (
-            <ImageRef key={path} model={props.model} path={path} />
-          ))}
+      {(said.text !== "" || images.length > 0) && (
+        <div className={entry.role === "user" ? s.CHAT_BUBBLE : "min-w-0"}>
+          {said.text !== "" && (
+            <div data-tp-part="entry-text">
+              <MarkdownView source={said.text} needle={props.needle} />
+            </div>
+          )}
+          {images.length > 0 && (
+            <div className={s.CHAT_IMAGES}>
+              {images.map((path) => (
+                <ImageRef key={path} model={props.model} path={path} />
+              ))}
+            </div>
+          )}
         </div>
       )}
       {entry.tools.length > 1 ? (
@@ -195,6 +197,22 @@ function EntryView(props: {
         </details>
       ) : (
         lines
+      )}
+      {said.text !== "" && (
+        <footer className={s.CHAT_FOOT} data-tp-part="entry-head">
+          <Button
+            variant="icon"
+            aria-label={t("transcript.copy")}
+            title={`${t("transcript.copy")} · ${timeOf(entry.at)}`}
+            data-tp-part="entry-copy"
+            onClick={props.onCopy}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+              <path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" />
+            </svg>
+          </Button>
+        </footer>
       )}
     </article>
   )
@@ -249,14 +267,24 @@ export function TranscriptView({
   const at = matches.length === 0 ? 0 : Math.min(step, matches.length - 1)
   const currentIndex = matches[at] ?? null
 
+  // While a turn runs, the engine's screen is the newest end of the thread: history up to the first message on screen, then the screen.
+  const kind = task.rowStatus?.kind
+  const live = kind === "running" || kind === "needs-input"
+  const tabs = useStore(model.tabs)[task.id]
+  const pickedTab = useStore(model.selection).tabId
+  const engineTab =
+    tabs?.find((tab) => tab.id === pickedTab && tab.kind === "engine") ?? tabs?.find((tab) => tab.kind === "engine")
+  const screen = useScreenChat(model, task.id, engineTab?.id, task.engine?.protocol, active && live && ready !== null)
+  const tail = useMemo(() => (screen ? liveTail(entries, screen.blocks) : null), [screen, entries])
+  const from = tail?.from ?? null
+  const settled = from === null ? entries : entries.filter((entry) => entry.index < from)
+
   const scrollTo = (index: number) => {
     pinned.current = false
     thread.current?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: "center" })
   }
 
   // Live: while the engine works, read what it wrote since; the moment it stops, once more.
-  const kind = task.rowStatus?.kind
-  const live = kind === "running" || kind === "needs-input"
   const { refresh } = loader
   // biome-ignore lint/correctness/useExhaustiveDependencies: a status change is the cue to read again
   useEffect(() => {
@@ -277,7 +305,7 @@ export function TranscriptView({
       el.scrollTop = anchor.current.top + (el.scrollHeight - anchor.current.height)
       anchor.current = null
     } else if (pinned.current) el.scrollTop = el.scrollHeight
-  }, [entries])
+  }, [entries, screen])
 
   const older = async () => {
     const el = thread.current
@@ -398,8 +426,17 @@ export function TranscriptView({
               </Button>
             </>
           )}
-          <Button onClick={() => void exportAll()} disabled={entries.length === 0}>
-            {t("transcript.export")}
+          <Button
+            variant="icon"
+            className={s.CHAT_EXPORT}
+            aria-label={t("transcript.export")}
+            title={t("transcript.export")}
+            onClick={() => void exportAll()}
+            disabled={entries.length === 0}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 2.5v8m0 0L5 7.5m3 3 3-3M3 13.5h10" />
+            </svg>
           </Button>
         </div>
       )}
@@ -420,8 +457,8 @@ export function TranscriptView({
             </Button>
           </p>
         )}
-        {entries.length === 0 && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>}
-        {entries.map((entry) => (
+        {entries.length === 0 && !tail?.blocks.length && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>}
+        {settled.map((entry) => (
           <EntryView
             key={entry.index}
             model={model}
@@ -437,6 +474,7 @@ export function TranscriptView({
             onCopy={() => copy(entry)}
           />
         ))}
+        {tail && <ScreenBlocks blocks={tail.blocks} status={screen?.status ?? null} />}
       </div>
     </div>
   )

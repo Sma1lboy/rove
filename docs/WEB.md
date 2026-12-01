@@ -101,13 +101,18 @@ the two share one token.
   history-capable engines alike): user and
   assistant turns as Markdown, a message's tool calls folded behind their count
   (tool-only agent messages join the agent message before them), an attached
-  image (Rove's `images[N]: /path` line, or one pasted into the engine) as a small preview that opens the full picture in a dialog (Esc or a click outside closes it), `[ copy ]` per
-  message, a find box, `[ export .md ]` for the whole thread, and live
+  image (Rove's `images[N]: /path` line, or one pasted into the engine) as a small preview that opens the full picture in a dialog (Esc or a click outside closes it), a copy button under each
+  message, a find box, an export button for the whole thread as Markdown, and live
   incremental updates pushed over the bridge (`transcript.subscribe` /
   `transcript.update`, triggered by daemon hook events and transcript file
   changes, with polling kept as fallback). A palette conversation hit opens it scrolled to
   that message. An engine with no readable history shows its labelled terminal
-  tail. The Chat tab is for reading and has no message box of its own: on a wide
+  tail. While a Claude Code turn runs, the end of the thread comes from the
+  engine's own screen instead of its history: the reply being written, the call
+  in progress and Claude's status line show as they are drawn, and history takes
+  over again once the turn ends. This needs the session's terminal open in the
+  same page; Claude Code in fullscreen mode shows one screenful, so earlier
+  messages still come from history. The Chat tab is for reading and has no message box of its own: on a wide
   screen the terminal beside it takes the typing, and on a touch phone the
   shared message composer and key row sit under the view, so a message,
   esc or ^C still goes to the agent. An archived session's conversation has neither.

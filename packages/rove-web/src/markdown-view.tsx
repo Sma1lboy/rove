@@ -81,7 +81,7 @@ function BlockView({ block, needle }: { block: Block; needle: string }) {
     case "code":
       return (
         <pre className={s.MD_PRE}>
-          <code>{markText(block.v, needle)}</code>
+          <code className="font-mono">{markText(block.v, needle)}</code>
         </pre>
       )
     case "quote":
