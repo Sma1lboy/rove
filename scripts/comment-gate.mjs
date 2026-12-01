@@ -8,7 +8,8 @@ const HELP = `Comment-free paths (.claude/skills/delete-comment/SKILL.md, docs/a
   node scripts/comment-gate.mjs                 fail on any comment under a CLEAN path
   node scripts/comment-gate.mjs --list  <path>  print every comment with the code line it sits on
   node scripts/comment-gate.mjs --strip <path>  delete them (tool directives stay)
-  node scripts/comment-gate.mjs --count [path]  comment lines per package`
+  node scripts/comment-gate.mjs --count [path]  comment lines per package
+  node scripts/comment-gate.mjs --verify [base] fail unless every file changed since base (default origin/main) compiles to the same JavaScript`
 
 export const CLEAN = ["packages/rove-client/"]
 
@@ -86,6 +87,18 @@ if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
       const next = strip(text, f)
       if (next !== text) writeFileSync(f, next)
     }
+  } else if (mode === "--verify") {
+    const git = (args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 << 20 })
+    const base = git(["merge-base", paths[0] ?? "origin/main", "HEAD"]).trim()
+    const js = (text, f) =>
+      ts
+        .transpileModule(text, { fileName: f, compilerOptions: { removeComments: true, target: 99, module: 99, jsx: 1 } })
+        .outputText.replace(/\s+/g, "")
+    const changed = git(["diff", "--name-only", "--diff-filter=M", base]).split("\n")
+    const differs = changed.filter((f) => SOURCE.test(f) && js(git(["show", `${base}:${f}`]), f) !== js(read(f), f))
+    for (const f of differs) console.error(`${f}: compiles to different JavaScript than at ${base.slice(0, 10)}`)
+    console.log(`${changed.filter((f) => SOURCE.test(f)).length} changed source files, ${differs.length} differ`)
+    process.exit(differs.length ? 1 : 0)
   } else if (mode === "--count") {
     const per = {}
     for (const f of files(paths.length ? paths : ["packages/", "scripts/"])) {

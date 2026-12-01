@@ -45,7 +45,7 @@ node scripts/comment-gate.mjs --strip <path>
 bunx biome format --write <path>      # only this path, never the repo root
 ```
 
-Then show that the code is the same: transpile each changed file at `HEAD` and in the working tree with `removeComments: true` and compare the output with whitespace removed. Zero files may differ. Then the package's own typecheck and tests, and `packages/rove` `test/architecture` (some of those tests read source text).
+Then show that the code is the same: `node scripts/comment-gate.mjs --verify` transpiles each changed file at the merge base and in the working tree with comments removed and compares them. Zero files may differ. Then the package's own typecheck and tests, and `packages/rove` `test/architecture` (some of those tests read source text).
 
 Tool directives are kept by the script (`biome-ignore`, `@ts-expect-error`, `silent-catch-ok:`, `ui-ok:`, `/// <reference`, coverage ignores). A comment a tool reads that the script does not know belongs in `DIRECTIVE`, not in an exemption.
 
