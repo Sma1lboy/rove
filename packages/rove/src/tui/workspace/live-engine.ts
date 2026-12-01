@@ -1,41 +1,16 @@
-/**
- * Which engine is live in each tab, from the process tree: one snapshot of the
- * tab shells' subtrees per tick (`/proc` on Linux, else `ps`), walked from each
- * tab's shell pid (`engine/foreground.ts`). Not the OSC title — free text; a claude summary mentioning "codex" would relabel it.
- *
- * Enumerates the PTY registry itself so both consumers (turn-poll attach,
- * tab-strip titles) share ONE probe instead of racing reconciles.
- */
-
 import { type PsSnapshot, foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { descendantSnapshot } from "../../engine/proc-descendants"
 import type { TaskPtyLike } from "../panes/terminal/pty-types"
 import { getDefaultPtyRegistry } from "../panes/terminal/registry"
 
-/** Live PTYs to probe — injectable so tests drive a fake set. */
 type PtyEntries = () => readonly (readonly [string, TaskPtyLike])[]
 
 export interface LiveEngineStore {
-  /** Live vendor for a ptyKey, or null when it runs no engine. */
   get(key: string): VendorId | null
-  /**
-   * Vendor = that engine runs under the shell now; null = the last probe
-   * walked the shell and found no engine (e.g. ctrl+C'd to the prompt);
-   * undefined = couldn't look (no PTY/pid yet, ps failed) → callers use the
-   * recorded identity. The split lets a creation pin cover the spawn window
-   * without resurrecting a dead engine's name.
-   */
   resolve(key: string): VendorId | null | undefined
-  /**
-   * Extra ptyKey → shell pid pairs from the pty host's `pty.list`, for hosted
-   * tabs this process never attached. Sourced from the host inventory, so a
-   * foreign terminal can't be probed. The registry's pid wins on overlap.
-   */
   setAuxPids(pids: ReadonlyMap<string, number>): void
-  /** Subscribe to identity changes (fires when any key's vendor moved). */
   subscribe(listener: () => void): () => void
-  /** Run one probe pass now — the interval calls this; tests await it. */
   probe(): Promise<void>
   dispose(): void
 }
@@ -43,15 +18,8 @@ export interface LiveEngineStore {
 export type LiveEngineOpts = {
   entries?: PtyEntries
   snapshot?: PsSnapshot
-  /** Engines start and stop on human timescales — one probe every 2s. */
   intervalMs?: number
-  /**
-   * OFF-edge debounce: consecutive engine-free walks before a lit identity
-   * goes dark (engines vanish briefly mid-restart, e.g. claude after /login).
-   * ON is immediate: a vendor needs positive argv evidence.
-   */
   releaseAfterMisses?: number
-  /** Longest a quiet tick may skip the walk; see `walkIsCurrent`. */
   maxQuietSkipMs?: number
   now?: () => number
 }
@@ -63,29 +31,23 @@ export function createLiveEngines(opts: LiveEngineOpts = {}): LiveEngineStore {
   const maxQuietSkipMs = opts.maxQuietSkipMs ?? 10_000
   const now = opts.now ?? Date.now
   const vendors = new Map<string, VendorId>()
-  /** Consecutive engine-free walks per lit key — the OFF-edge debounce. */
   const misses = new Map<string, number>()
-  /** Keys the last successful probe walked: present without vendor = null, absent = undefined in resolve(). */
   const answered = new Set<string>()
-  /** Hosted-session pids the local registry can't see — see setAuxPids. */
   let auxPids: ReadonlyMap<string, number> = new Map()
   const listeners = new Set<() => void>()
   let disposed = false
-  /** The last successful walk: when, which pids, and each PTY's output stamp before it. */
   let lastWalk: { at: number; pids: Map<string, number>; out: Map<string, number | null> } | null = null
 
   const emit = (): void => {
     for (const l of listeners) l()
   }
 
-  /** Output stamp per registry key; null when that PTY can't report one. */
   const outputStamps = (): Map<string, number | null> => {
     const out = new Map<string, number | null>()
     for (const [key, pty] of entries()) out.set(key, pty.lastOutputAtMs ? pty.lastOutputAtMs() : null)
     return out
   }
 
-  /** Every key to walk and its pid; `live` also holds keys with no walkable pid yet. */
   const collectPids = (): { pids: Map<string, number>; live: Set<string> } => {
     const pids = new Map<string, number>()
     const live = new Set<string>()
@@ -96,18 +58,11 @@ export function createLiveEngines(opts: LiveEngineOpts = {}): LiveEngineStore {
     for (const [key, pty] of entries()) {
       live.add(key)
       const pid = pty.shellPid ?? null
-      // Registry pid outranks the host's, but a null (unspawned) one must not erase it.
       if (pid !== null) pids.set(key, pid)
     }
     return { pids, live }
   }
 
-  /**
-   * An engine that starts or exits under a shell prints, so a walk is still
-   * current while the same pids printed nothing since. Keys with no output
-   * stamp (aux-only hosted tabs, stamp-less backends) and a pending OFF-edge
-   * miss always re-walk; `maxQuietSkipMs` bounds a silent start.
-   */
   const walkIsCurrent = (): boolean => {
     if (!lastWalk || misses.size > 0 || now() - lastWalk.at >= maxQuietSkipMs) return false
     const { pids } = collectPids()
@@ -126,7 +81,6 @@ export function createLiveEngines(opts: LiveEngineOpts = {}): LiveEngineStore {
       if (disposed) return
       const { pids, live } = collectPids()
       let changed = false
-      // No walkable pid → no identity and no answer ("can't look", not "empty").
       for (const key of [...vendors.keys()]) {
         if (live.has(key) && pids.has(key)) continue
         vendors.delete(key)
@@ -145,7 +99,7 @@ export function createLiveEngines(opts: LiveEngineOpts = {}): LiveEngineStore {
         } catch {
           lastWalk = null
           if (changed) emit()
-          return // an identity we can't read leaves the last one standing
+          return
         }
         if (disposed) return
         lastWalk = { at: now(), pids, out }
@@ -208,7 +162,6 @@ export function createLiveEngines(opts: LiveEngineOpts = {}): LiveEngineStore {
   return store
 }
 
-/** App-wide store — both consumers read this one so they share a probe. */
 let defaultStore: LiveEngineStore | null = null
 
 export function getDefaultLiveEngines(): LiveEngineStore {

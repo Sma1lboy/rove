@@ -1,21 +1,9 @@
-/**
- * Sidebar tree shaping — project → Task → child Tasks, as ONE flat row list
- * with `depth`. This module owns the shape; the renderer owns the glyphs.
- *
- * Flat because navigation is one cursor over `flatTaskIds` (`controller.ts`):
- * j/k/gg/search/ctrl+digit walk children with no parallel traversal.
- *
- * A Task is one conversation, so tabs are never rows. Row ids are task ids
- * (or a sentinel); a tab's `${taskId}::${tabId}` composite names a PTY, not a row.
- */
-
 import { isSharedChild } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { type SidebarGroup, type SidebarGroupInput, buildSidebarGroups } from "./project-groups"
 import { RECENT_ROW_ID } from "./tree-ids"
 
-// Re-exported so callers name the whole tree vocabulary from one module.
 export { filterTreeRows } from "./tree-search"
 export {
   RECENT_ROW_ID,
@@ -25,34 +13,18 @@ export {
 } from "./tree-ids"
 export { rowLiveBranchPath, worktreeRowLabel } from "@sma1lboy/rove-client/sidebar/tree-labels.ts"
 
-/** One shared grouping (project-groups.ts), so tree and folded rail agree on which projects exist. */
 export { ownerProjectKey, projectKeysOf } from "./project-groups"
 
-/** The tree's projection of a tab (the tab module owns the real shape). */
 export interface TreeTab {
   readonly id: string
-  /** Already-resolved display name; precedence is the tab module's job. */
   readonly label: string
-  /** What the engine conversation is called, when it has a name (`conversationTitle`); absent = unnamed. */
   readonly title?: string
-  /** The task's ACTIVE tab — carries the session's state glyph. */
   readonly active?: boolean
-  /** Coding-agent tab. Shell/command/content tabs always wear the plain dot. */
   readonly engine?: boolean
-  /**
-   * Engine running in the tab now, from the pty's process tree
-   * (`liveEngines.resolve`), else the tab's recorded identity. An observation,
-   * not config. `null`/absent = not an engine, or nothing answered.
-   */
   readonly liveVendor?: VendorId | null
 }
 
-/**
- * Where a row from ANOTHER machine lives, stamped by the machine layer
- * (`machine-layer.ts`): the row says where it runs, toned by `state`.
- */
 export interface RemoteMark {
-  /** Remote hostname when known, else the alias. */
   readonly host: string
   readonly state: MachineRowState
   readonly version?: string
@@ -64,9 +36,7 @@ export type TreeRow =
       readonly id: string
       readonly repo: string
       readonly label: string
-      /** A chat connector's project: the renderer names the app. */
       readonly connector?: string
-      /** The home checkout's machine (what the header's actions act on); `"local"` for this computer. */
       readonly machineId: string
       readonly depth: number
     }
@@ -74,67 +44,48 @@ export type TreeRow =
       readonly kind: "worktree"
       readonly id: string
       readonly task: Task
-      /** Indent level: 1 for a top-level task, +1 per generation, held at {@link MAX_TREE_DEPTH}. */
       readonly depth: number
-      /** The real generation (4+) of a row deeper than the indent cap; absent while the indent still tells. */
       readonly level?: number
-      /** Set on a task with children. */
       readonly fold?: TreeFold
-      /** Set when the task lives on another machine. */
       readonly remote?: RemoteMark
     }
   | { readonly kind: "recent"; readonly id: typeof RECENT_ROW_ID; readonly task: Task; readonly depth: number }
 
-/** `mismatch` = remote protocol range this build can't speak; affects only that row. */
 export type MachineRowState = "connecting" | "online" | "offline" | "unsupported" | "mismatch"
 
-/** Prepend "↩ recent: <task>" (narrow mode; caller gates): one keystroke back after a cold reconnect. */
 export function withRecentRow(rows: readonly TreeRow[], recent: Task | null): TreeRow[] {
   if (!recent) return [...rows]
   return [{ kind: "recent", id: RECENT_ROW_ID, task: recent, depth: 1 }, ...rows]
 }
 
-/** Indent stops growing here; a deeper row keeps this depth and wears its real level. */
 export const MAX_TREE_DEPTH = 3
 
-/** A parent with more children than this starts folded; the fold only applies where `collapsedTasks` is passed (the full tree, not search or the icon rail). */
 export const AUTO_FOLD_CHILDREN = 5
 
-/** What a task row says about its children. */
 export interface TreeFold {
-  /** Every descendant, not just direct children: what a closed fold hides. */
   readonly count: number
   readonly collapsed: boolean
-  /** Their ids, so a closed fold can still surface the most urgent one. */
   readonly descendantIds: readonly string[]
 }
 
-/** `shared` = runs in its owner's directory, `worktree` = its own checkout. */
 export type ChildMarker = "shared" | "worktree"
 
-/** Null for a task that was never anyone's child. */
 export function childMarkerOf(task: Task): ChildMarker | null {
   if (task.parentTaskId === undefined) return null
   return isSharedChild(task) ? "shared" : "worktree"
 }
 
 export interface TreeInput extends SidebarGroupInput {
-  /** Task ids whose children are folded away; absent = no folding at all (search, the icon rail). */
   readonly collapsedTasks?: ReadonlySet<string>
-  /** Task ids the user opened: they stay open past {@link AUTO_FOLD_CHILDREN}. */
   readonly openedTasks?: ReadonlySet<string>
-  /** The selected task: an automatic fold never hides it. */
   readonly selectedTaskId?: string
 }
 
 export interface TreeRowsInput {
   readonly collapsedProjects?: ReadonlySet<string>
-  /** The sections to render, already selected, grouped and ordered. */
   readonly groups: readonly SidebarGroup[]
   readonly collapsedTasks?: ReadonlySet<string>
-  /** Task ids the user opened: they stay open past {@link AUTO_FOLD_CHILDREN}. */
   readonly openedTasks?: ReadonlySet<string>
-  /** The selected task: an automatic fold never hides it. */
   readonly selectedTaskId?: string
 }
 
@@ -143,7 +94,6 @@ interface ChildIndex {
   readonly nested: ReadonlySet<string>
 }
 
-/** True when `task`'s parent chain comes back to `task`. */
 function loopsBack(task: Task, byId: ReadonlyMap<string, Task>): boolean {
   const seen = new Set<string>([task.id])
   for (let at = task.parentTaskId; at !== undefined; at = byId.get(at)?.parentTaskId) {
@@ -153,11 +103,6 @@ function loopsBack(task: Task, byId: ReadonlyMap<string, Task>): boolean {
   return false
 }
 
-/**
- * Children nest under their parent wherever it sits, another project's
- * included. One whose parent is not on screen (or whose lineage loops) stays
- * top-level. Children keep list order.
- */
 function indexChildren(groups: readonly SidebarGroup[]): ChildIndex {
   const byId = new Map<string, Task>()
   for (const group of groups) for (const task of group.tasks) byId.set(task.id, task)
@@ -188,14 +133,12 @@ interface PushContext extends ChildIndex {
   readonly selectedId: string | undefined
 }
 
-/** The user's fold wins; else a parent with more than {@link AUTO_FOLD_CHILDREN} children folds, unless the selected task is under it. */
 function isFolded(id: string, childCount: number, descendants: readonly string[], ctx: PushContext): boolean {
   if (ctx.collapsed?.has(id)) return true
   if (ctx.opened?.has(id) || childCount <= AUTO_FOLD_CHILDREN) return false
   return ctx.selectedId === undefined || !descendants.includes(ctx.selectedId)
 }
 
-/** A task's row, then its children's (unless folded), one indent level deeper each. */
 function pushTask(rows: TreeRow[], task: Task, generation: number, ctx: PushContext): void {
   const kids = ctx.children.get(task.id)
   const ids = kids ? descendantIds(ctx.children, task.id) : []
@@ -213,10 +156,6 @@ function pushTask(rows: TreeRow[], task: Task, generation: number, ctx: PushCont
   for (const child of kids) pushTask(rows, child, generation + 1, ctx)
 }
 
-/**
- * Sections → flat rows. Presentation only: membership and order come from
- * `buildSidebarGroups`, which the folded rail also reads.
- */
 export function buildRowsFromGroups(input: TreeRowsInput): TreeRow[] {
   const ctx: PushContext = {
     ...indexChildren(input.groups),
@@ -227,10 +166,7 @@ export function buildRowsFromGroups(input: TreeRowsInput): TreeRow[] {
   const rows: TreeRow[] = []
   for (const group of input.groups) {
     const top = group.tasks.filter((task) => !ctx.nested.has(task.id))
-    // Every task here hangs under a parent elsewhere: a bare header would read as an empty project.
     if (top.length === 0) continue
-    // Scratch reuses the project-row shape; its id (SCRATCH_SECTION_ID) can't
-    // be a repo path, and the renderer translates the label.
     rows.push({
       kind: "project",
       id: group.key,
@@ -246,7 +182,6 @@ export function buildRowsFromGroups(input: TreeRowsInput): TreeRow[] {
   return rows
 }
 
-/** Grouping pass + row pass. The React sidebar calls them separately because the rail needs groups alone. */
 export function buildTreeRows(input: TreeInput): TreeRow[] {
   return buildRowsFromGroups({
     groups: buildSidebarGroups(input),
@@ -256,10 +191,6 @@ export function buildTreeRows(input: TreeInput): TreeRow[] {
   })
 }
 
-/**
- * The cursor's id list. Project headers are excluded: `enter` would have no
- * session and every per-task chord (d/a/r) would need a header guard.
- */
 export function treeFlatIds(rows: readonly TreeRow[]): string[] {
   const ids: string[] = []
   for (const row of rows) {

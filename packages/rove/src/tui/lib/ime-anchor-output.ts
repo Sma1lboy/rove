@@ -1,16 +1,3 @@
-/**
- * IME cursor anchoring at the OpenTUI output boundary (macOS and Windows).
- *
- * OpenTUI restores a visible cursor after each diff frame, but a hidden
- * cursor is left at the last painted cell. macOS input methods and Windows
- * Terminal's TSF composition use that real terminal cursor for
- * preedit/candidate placement. This adapter buffers each
- * synchronized update as one transaction and inserts the focused embedded
- * terminal's hidden cursor position immediately before its terminator. A
- * truncated frame is therefore discarded before any partial paint can reach
- * the outer terminal.
- */
-
 const SYNC_START = Buffer.from("\x1b[?2026h")
 const SYNC_END = Buffer.from("\x1b[?2026l")
 const HIDE_CURSOR = "\x1b[?25l"
@@ -20,7 +7,6 @@ export interface ImeAnchor {
   readonly y: number
 }
 
-/** Single-owner state: stale split-pane cleanup cannot clear a newer claim. */
 export class ImeAnchorController {
   private owner: symbol | null = null
   private anchor: ImeAnchor | null = null
@@ -80,9 +66,6 @@ class ImeAnchorFrameTransformer {
       const end = data.indexOf(SYNC_END, offset)
       const restart = data.indexOf(SYNC_START, offset)
       if (restart >= 0 && (end < 0 || restart < end)) {
-        // A new transaction means the prior one was truncated. Nothing from
-        // it has reached the terminal, so discard it and recover at the new
-        // frame boundary instead of exposing a half-painted screen.
         this.frame = Buffer.from(SYNC_START)
         offset = restart + SYNC_START.length
         continue
@@ -92,7 +75,6 @@ class ImeAnchorFrameTransformer {
         if (end > offset) this.frame = Buffer.concat([this.frame, data.subarray(offset, end)])
         output.push(this.frame)
         const anchor = this.controller.current()
-        // Renderer coordinates are zero-based; ANSI CUP rows/columns are one-based.
         if (anchor) output.push(Buffer.from(`\x1b[${anchor.y + 1};${anchor.x + 1}H${HIDE_CURSOR}`))
         output.push(SYNC_END)
         this.frame = Buffer.alloc(0)
@@ -112,10 +94,6 @@ class ImeAnchorFrameTransformer {
   }
 
   flush(): Buffer {
-    // Never expose an incomplete synchronized update during teardown. The
-    // terminal never saw its opener, so dropping it preserves the last fully
-    // committed screen. A partial opener outside a frame is ordinary pending
-    // output and still needs to be restored verbatim.
     if (this.frame.length > 0) {
       this.frame = Buffer.alloc(0)
       this.pending = Buffer.alloc(0)
@@ -164,11 +142,6 @@ export interface HostImeOutput {
   flush(): void
 }
 
-/**
- * Return a TTY-compatible proxy whose distinct identity selects OpenTUI's
- * ordered NativeSpanFeed, while every property except `write` delegates to
- * the real terminal stream.
- */
 export function createImeAnchoredOutput(
   target: NodeJS.WriteStream,
   controller: ImeAnchorController = imeAnchorController,
@@ -213,17 +186,8 @@ export function createImeAnchoredOutput(
   }
 }
 
-/**
- * Platforms whose terminals place the IME preedit/candidate window at the
- * REAL cursor: macOS terminals, and Windows Terminal / conhost (the TSF
- * composition follows the console cursor). Without the anchor, Windows drew
- * a pinyin composition at whatever cell OpenTUI painted last — the sidebar's
- * top row — instead of at the engine's input line. Linux terminals vary;
- * left on the direct path until one is shown to need it.
- */
 const IME_ANCHOR_PLATFORMS: ReadonlySet<NodeJS.Platform> = new Set<NodeJS.Platform>(["darwin", "win32"])
 
-/** Select the custom output path only for fullscreen TUIs on an IME-anchoring platform. */
 export function createHostImeOutput(opts: {
   readonly platform: NodeJS.Platform
   readonly fullscreen: boolean
@@ -248,7 +212,6 @@ export function createHostImeOutput(opts: {
   }
 }
 
-/** Restore the resize handling OpenTUI omits when stdout is a custom stream. */
 export function installRendererResizeForwarder(
   renderer: { resize(width: number, height: number): void },
   terminal: Pick<NodeJS.WriteStream, "columns" | "rows">,

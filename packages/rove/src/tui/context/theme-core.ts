@@ -1,9 +1,3 @@
-/**
- * Framework-free theme core behind `src/tui-react/context/theme.tsx`: resolves
- * theme data (`src/theme/theme-data.ts`, re-exported here) to opentui colors
- * and applies the display overlay.
- */
-
 import { RGBA } from "@opentui/core"
 
 import { parseRgbLiteral } from "@sma1lboy/rove-core/theme/color-literal.ts"
@@ -13,14 +7,12 @@ import { ensureContrast } from "./contrast-guard"
 
 export * from "@sma1lboy/rove-core/theme/theme-data.ts"
 
-/** Slot names mirror opencode's so lifted components compile; missing slots fall back to a related one. */
 export type Theme = {
   primary: RGBA
   secondary: RGBA
   accent: RGBA
   error: RGBA
   warning: RGBA
-  /** Warning ink for chrome that paints directly on the host background. */
   warningOnHost: RGBA
   success: RGBA
   info: RGBA
@@ -30,7 +22,6 @@ export type Theme = {
   backgroundPanel: RGBA
   backgroundElement: RGBA
   backgroundMenu: RGBA
-  /** Modal card surface; stays opaque in transparent mode. Falls back to `backgroundPanel`. */
   backgroundDialog: RGBA
   border: RGBA
   borderActive: RGBA
@@ -42,16 +33,10 @@ export type Theme = {
   diffAddedBg: RGBA
   diffRemovedBg: RGBA
   selectedListItemText: RGBA
-  /** Resolved from the user's `focusAccent` slot; focus painters read this, not primary/success/info. */
   focusAccent: RGBA
-  // arbitrary string access falls through to text
   [key: string]: RGBA
 }
 
-/**
- * Missing slots fall back (foregrounds → `text`, backgrounds → `background`),
- * so an opencode theme lacking later-added slots never throws.
- */
 export function resolveTheme(theme: ThemeJson, mode: ThemeMode = "dark"): Theme {
   const defs = theme.defs ?? {}
 
@@ -62,7 +47,6 @@ export function resolveTheme(theme: ThemeJson, mode: ThemeMode = "dark"): Theme 
       const rgb = parseRgbLiteral(c)
       if (rgb) return RGBA.fromInts(rgb.r, rgb.g, rgb.b, rgb.a)
       if (chain.includes(c)) {
-        // circular ref: black rather than throw, to keep the TUI alive
         return RGBA.fromInts(0, 0, 0)
       }
       const next = defs[c] ?? (theme.theme[c] as ColorValue | undefined)
@@ -110,17 +94,6 @@ export function resolveTheme(theme: ThemeJson, mode: ThemeMode = "dark"): Theme 
   return { ...fallback, ...out } as Theme
 }
 
-/**
- * Display-time overlay:
- *   1. `focusAccent` from the user's slot, else `primary` (user themes may lack it).
- *   2. Transparent: `background` AND `backgroundPanel` go alpha-0 (all panels
- *      read panel). `backgroundElement` stays tinted so inputs stay legible;
- *      `backgroundDialog` stays OPAQUE, since a translucent modal lets pane
- *      content bleed through its text.
- *   3. Transparent + known host background: `text`, `textMuted` and
- *      `warningOnHost` are contrast-guarded against it (`contrast-guard.ts`);
- *      base `warning` stays for opaque surfaces. Unknown host bg → unchanged.
- */
 export function applyDisplayOverlay(
   base: Theme,
   focusAccent: FocusAccentSlot,
@@ -149,13 +122,8 @@ export function applyDisplayOverlay(
   }
 }
 
-/** Inks for anything shown as an added/removed pair. */
 export type DiffInks = { added: RGBA; removed: RGBA; addedBg: RGBA; removedBg: RGBA }
 
-/**
- * `colorblind` turns the added hue +60° and its chroma ×0.71, toward blue, so
- * the pair stops being red/green; removed keeps the theme's own ink.
- */
 export function diffInks(theme: Theme, colorblind: boolean): DiffInks {
   const added = (ink: RGBA) => (colorblind ? turnHue(ink, 60, 1, 0.71) : ink)
   return {

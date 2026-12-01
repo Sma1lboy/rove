@@ -1,7 +1,5 @@
 import type { CursorPos, TerminalRow } from "./pty-types"
 
-// ConPTY can emit a frame end before its correcting cursor write. Recorded
-// corrections took 30–63 ms; wait only on vertical moves at those frame ends.
 const CONPTY_CURSOR_SETTLE_MS = 80
 
 export class TerminalCursorSettlement {
@@ -36,8 +34,6 @@ export class TerminalCursorSettlement {
         this.candidate = { row: cursor.y, since: now }
       }
       if (now - this.candidate.since < CONPTY_CURSOR_SETTLE_MS) {
-        // Retain only a cell whose row has not changed underneath it. Output
-        // still paints immediately; a scrolling/replaced row hides the caret.
         return this.settled && rows[this.settled.y] === this.settledRow ? this.settled : null
       }
     }

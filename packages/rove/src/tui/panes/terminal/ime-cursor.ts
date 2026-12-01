@@ -22,15 +22,8 @@ class PtyCoordinateRetention {
   }
 }
 
-/**
- * IME anchoring and cursor painting have different visibility semantics.
- * The painted cursor follows the PTY's current DECTCEM state; the IME anchor
- * retains the last visible position while an app briefly hides its cursor to
- * redraw. A new PTY identity starts with no inherited coordinate.
- */
 export class ImeCursorRetention extends PtyCoordinateRetention {}
 
 export type ImeScreenAnchor = CursorPos
 
-/** Retain layout gaps for one PTY without leaking coordinates to the next. */
 export class ImeScreenAnchorRetention extends PtyCoordinateRetention {}

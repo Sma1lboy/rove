@@ -37,7 +37,6 @@ type RenderStyle = {
 
 const DEFAULT_RENDER_STYLE: RenderStyle = Object.freeze({ fg: "", bg: "", attrs: 0 })
 
-/** Resolve a `colorKey` token (`""` / `rgb:<packed>` / `pal:<index>`) straight to RGB, no ANSI. */
 function colorKeyToRGB(key: string): RGB | undefined {
   if (key === "") return undefined
   const sep = key.indexOf(":")
@@ -68,7 +67,6 @@ function cellAttributes(cell: XtermCellLike): number {
   if (cell.isUnderline()) attrs |= ATTR.UNDERLINE
   if (cell.isBlink()) attrs |= ATTR.BLINK
   if (cell.isInverse()) attrs |= ATTR.INVERSE
-  // xterm's "invisible" flag is the SGR 8 concealed attribute → ATTR.HIDDEN.
   if (cell.isInvisible()) attrs |= ATTR.HIDDEN
   if (cell.isStrikethrough()) attrs |= ATTR.STRIKETHROUGH
   return attrs
@@ -111,19 +109,10 @@ function renderStyleToChunkFields(style: RenderStyle): Pick<Chunk, "fg" | "bg" |
   }
 }
 
-/** Solid-block glyphs that read as pure color fills when fg == bg. */
 function isSolidBlock(chars: string): boolean {
   return chars === "▀" || chars === "▄" || chars === "█"
 }
 
-/**
- * Same pixel color? The one definition behind solid-block substitution,
- * shared by converter and comparator, on RESOLVED RGB: keys differ for the
- * same color (`pal:231` vs `rgb:16777215`, common in half-block renderers),
- * and a converter/comparator split on that re-rendered the pane forever.
- *
- * Two undefined (default) paints are NOT a fill: that block is a real glyph.
- */
 function paintsSamePixel(fg: RGB | undefined, bg: RGB | undefined): boolean {
   if (fg === undefined || bg === undefined) return false
   return fg[0] === bg[0] && fg[1] === bg[1] && fg[2] === bg[2]
@@ -135,15 +124,6 @@ function isVisibleCell(cell: XtermCellLike): boolean {
   return !cell.isAttributeDefault() || !cell.isFgDefault() || !cell.isBgDefault()
 }
 
-/**
- * Program-wide scratch cell for `getCell(x, cell)`; the no-arg form allocates
- * per cell on the render hot path. `@xterm/headless` exports no `CellData`
- * constructor and `getNullCell()` needs a buffer, so it's seeded lazily from
- * the first `getCell`.
- *
- * Safe ONLY because nothing retains a cell across iterations (`cellStyle`
- * and `getChars()` copy out immediately); a stashed cell would be clobbered.
- */
 let scratchCell: XtermCellLike | undefined
 
 export type XtermLineLike = {
@@ -153,7 +133,6 @@ export type XtermLineLike = {
 
 function getCellReusing(line: XtermLineLike, x: number): XtermCellLike | undefined {
   if (scratchCell === undefined) {
-    // First-ever call: no scratch yet, so this one fresh cell becomes it.
     const seeded = line.getCell(x)
     if (seeded) scratchCell = seeded
     return seeded
@@ -161,18 +140,11 @@ function getCellReusing(line: XtermLineLike, x: number): XtermCellLike | undefin
   return line.getCell(x, scratchCell)
 }
 
-/**
- * One xterm line → style runs, coalescing same-style cells (no ANSI round
- * trip). `minLast` keeps the cursor column emitted even over trailing
- * blanks, matching the snapshot the cursor overlay uses.
- */
 export function xtermLineToChunks(
   line: XtermLineLike,
   minLast = -1,
   styleRewrites?: readonly TerminalStyleRewrite[],
 ): Chunk[] {
-  // `Math.max` keeps the `minLast` seed; `last = x` would drop trailing
-  // typed spaces and freeze the cursor overlay at end-of-text.
   let last = Math.min(line.length - 1, minLast)
   for (let x = 0; x < line.length; x++) {
     const cell = getCellReusing(line, x)
@@ -183,8 +155,6 @@ export function xtermLineToChunks(
 
   const out: Chunk[] = []
   let active = DEFAULT_RENDER_STYLE
-  // Whether `active` paints fg and bg as one color — recomputed only when
-  // the style changes, so the per-cell path stays allocation-free.
   let activeIsFill = false
   let buf = ""
   const flush = () => {
@@ -202,9 +172,6 @@ export function xtermLineToChunks(
       activeIsFill = paintsSamePixel(colorKeyToRGB(next.fg), colorKeyToRGB(next.bg))
     }
     const chars = cell.getChars() || " "
-    // fg == bg solid blocks become bg-only spaces, so the host's
-    // minimum-contrast (iTerm) can't darken the glyph half — zebra stripes
-    // in half-block renderers (carbonyl, the video plugin).
     buf += isSolidBlock(chars) && activeIsFill ? " " : chars
   }
   flush()
@@ -254,7 +221,6 @@ function chunkStyleMatchesCell(
   )
 }
 
-/** Compare xterm cells with their rendered chunks without allocating a replacement row. */
 export function xtermLineMatchesChunks(
   line: XtermLineLike | undefined,
   row: readonly Chunk[],
@@ -278,8 +244,6 @@ export function xtermLineMatchesChunks(
     const chunk = row[chunkIndex]
     if (!chunk || !chunkStyleMatchesCell(chunk, cell, styleRewrites)) return false
     const raw = cell.getChars() || " "
-    // Same substitution as the converter; `chunkStyleMatchesCell` proved the
-    // chunk colors are this cell's, so reading them off the chunk can't drift.
     const text = isSolidBlock(raw) && paintsSamePixel(chunk.fg, chunk.bg) ? " " : raw
     if (!chunk.text.startsWith(text, textOffset)) return false
     textOffset += text.length

@@ -22,14 +22,10 @@ export class MockTaskPty implements TaskPtyLike {
   private _title: string | null = null
   private readonly exitListeners = new Set<() => void>()
   private readonly titleListeners = new Set<(title: string) => void>()
-  /** Pasted payloads, observable by tests. */
   readonly pastes: string[] = []
-  /** Set before `kill()` to simulate an engine that died while detached
-   *  (see `TaskPtyLike.deadOnAttach`). */
   deadOnAttach = false
   readonly wheels: { direction: "up" | "down"; col: number; row: number }[] = []
   readonly clicks: { kind: MouseTransition; button: number; col: number; row: number }[] = []
-  /** Flip to make the mock claim the app owns the mouse (mouse tracking on). */
   appOwnsMouse = false
   private _cols: number
   private _rows: number
@@ -41,7 +37,6 @@ export class MockTaskPty implements TaskPtyLike {
     this.cwd = opts.cwd
     this._cols = opts.cols ?? DEFAULT_COLS
     this._rows = opts.rows ?? DEFAULT_ROWS
-    // Fresh spawn always — surface the typed engine line to tests as a write.
     if (opts.initialInput) this.writes.push(opts.initialInput)
   }
 
@@ -49,7 +44,6 @@ export class MockTaskPty implements TaskPtyLike {
     return this._killed
   }
 
-  /** A pane is subscribed: it has committed this pty, so its input reaches it (acquire alone runs a render earlier). */
   get attached(): boolean {
     return this.listeners.size > 0
   }
@@ -71,18 +65,14 @@ export class MockTaskPty implements TaskPtyLike {
       for (const cb of this.titleListeners) {
         try {
           cb(title)
-        } catch {
-          /* one listener must not break the others */
-        }
+        } catch {}
       }
     }
     const rows = this.capture()
     for (const cb of this.listeners) {
       try {
         cb(rows, this._cursor, null)
-      } catch {
-        /* one listener must not break the others */
-      }
+      } catch {}
     }
   }
 
@@ -95,7 +85,6 @@ export class MockTaskPty implements TaskPtyLike {
     return this.modes
   }
 
-  /** Replace the whole snapshot, as an alternate-screen app redraws. */
   replaceScreen(data: string): void {
     if (this._killed) return
     this.buffer = ""
@@ -107,9 +96,7 @@ export class MockTaskPty implements TaskPtyLike {
     if (this.buffer !== "") {
       try {
         cb(this.capture(), this._cursor, null)
-      } catch {
-        /* one listener must not break the others */
-      }
+      } catch {}
     }
     return () => {
       this.listeners.delete(cb)
@@ -123,8 +110,6 @@ export class MockTaskPty implements TaskPtyLike {
   }
 
   capture(): readonly TerminalRow[] {
-    // Tests `feed()` raw ANSI/text; expose it as the same parsed rows
-    // the production backends emit.
     return parseAnsiSnapshot(this.buffer)
   }
 
@@ -183,9 +168,7 @@ export class MockTaskPty implements TaskPtyLike {
     if (this._title) {
       try {
         cb(this._title)
-      } catch {
-        /* one listener must not break the others */
-      }
+      } catch {}
     }
     return () => {
       this.titleListeners.delete(cb)

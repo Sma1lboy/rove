@@ -1,17 +1,8 @@
-/**
- * Event-loop stall telemetry: a 1s heartbeat measures wall-clock drift, and a
- * late beat's gap IS the stall. The log line carries heap numbers to tell a
- * JS-blocked loop (a Rove bug) from a paged-out process (OS memory pressure):
- *   - big gap + rss far above heapUsed → swapped/paged (OS)
- *   - big gap + heapUsed near rss      → in-process work; `sample` the pid
- *     during the next stall for the stack
- */
 import { logClient } from "@sma1lboy/rove-daemon/client/client-log"
 
 export const STALL_HEARTBEAT_MS = 1000
 export const STALL_THRESHOLD_MS = 2000
 
-/** Pure decision + message builder, unit-testable without timers. */
 export function stallReport(
   gapMs: number,
   mem: { rss: number; heapUsed: number },
@@ -24,7 +15,6 @@ export function stallReport(
   return `event loop stalled ~${stallMs}ms — rss=${mb(mem.rss)}MB heapUsed=${mb(mem.heapUsed)}MB`
 }
 
-/** Returns a stop function; the timer is unref'd so it never keeps a dying host alive. */
 export function installEventLoopStallTelemetry(): () => void {
   let last = Date.now()
   const timer = setInterval(() => {

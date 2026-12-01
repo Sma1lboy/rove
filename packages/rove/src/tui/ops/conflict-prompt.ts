@@ -1,10 +1,3 @@
-/**
- * The "resolve these conflicts" engine prompt for a worktree whose merge,
- * rebase, cherry-pick or revert stopped on a conflict (a conflicted "Sync with
- * base" leaves its merge in place on purpose). `pausedGitOperation` is sync so
- * the row menu can gate on it at open time; it reads only a few marker files.
- */
-
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { isAbsolute, join, resolve } from "node:path"
 import { spawnCapture } from "@sma1lboy/rove-core/lib/background-poll.ts"
@@ -15,7 +8,6 @@ export type PausedGitOperation = "merge" | "rebase" | "cherry-pick" | "revert"
 
 const GIT_TIMEOUT_MS = 10_000
 
-/** A linked worktree's `.git` is a `gitdir: <path>` file; a main checkout's is the dir itself. */
 function gitDirOf(worktree: string): string | null {
   const dotGit = join(worktree, ".git")
   try {
@@ -29,8 +21,6 @@ function gitDirOf(worktree: string): string | null {
   }
 }
 
-/** The git operation paused in `worktree`, or null. Rebase is checked first:
- *  a stopped rebase step can also leave a CHERRY_PICK_HEAD or MERGE_HEAD. */
 export function pausedGitOperation(worktree: string): PausedGitOperation | null {
   if (worktree === "") return null
   const gitDir = gitDirOf(worktree)
@@ -43,7 +33,6 @@ export function pausedGitOperation(worktree: string): PausedGitOperation | null 
   return null
 }
 
-/** Unmerged paths, or null when git could not be asked. */
 export async function conflictedPaths(worktree: string): Promise<string[] | null> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), GIT_TIMEOUT_MS)
@@ -65,7 +54,6 @@ export async function conflictedPaths(worktree: string): Promise<string[] | null
   }
 }
 
-/** `git <op> --abort`: puts the branch back where it was before the operation. Null on success, else git's first line. */
 export async function abortPausedOperation(worktree: string, operation: PausedGitOperation): Promise<string | null> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), GIT_TIMEOUT_MS)
@@ -88,7 +76,6 @@ export interface ConflictPromptState {
   readonly files: readonly string[]
 }
 
-// `GIT_EDITOR=true`: the engine's shell has no one to answer a message editor.
 const CONTINUE_COMMAND: Record<PausedGitOperation, string> = {
   merge: "git commit --no-edit",
   rebase: "GIT_EDITOR=true git rebase --continue",

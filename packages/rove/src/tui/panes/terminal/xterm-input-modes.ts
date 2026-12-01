@@ -1,19 +1,8 @@
-/**
- * What the PTY program asked the terminal to do with pointer and key input,
- * read off xterm's mode state. Encoders return bytes for the caller to write.
- *
- * Every probe is best-effort: a killed or mid-teardown emulator can throw from
- * `term.modes`, and the pane must fall back to Rove's own handling, never
- * take the TUI down.
- */
-
 import type { Terminal as XtermHeadless } from "@xterm/headless"
 import { type MouseTransition, type TerminalInputModes, encodeMouseButton, encodeWheel } from "./keys-pure"
 
-/** Derived from xterm's type, not restated, so a widened `mouseTrackingMode` union can't slip past `keys-pure`. */
 export type XtermModeSource = Pick<XtermHeadless, "modes" | "buffer">
 
-/** Cursor-key / keypad modes, as `keys-pure` needs them to encode a keypress. */
 export function readInputModes(term: XtermModeSource): TerminalInputModes {
   try {
     return {
@@ -25,7 +14,6 @@ export function readInputModes(term: XtermModeSource): TerminalInputModes {
   }
 }
 
-/** True while the program is tracking the mouse itself (Rove must not). */
 export function appOwnsMouse(term: XtermModeSource): boolean {
   try {
     return term.modes.mouseTrackingMode !== "none"
@@ -34,7 +22,6 @@ export function appOwnsMouse(term: XtermModeSource): boolean {
   }
 }
 
-/** Bytes for a wheel tick, or null when the program wants none. */
 export function wheelSequence(
   term: XtermModeSource,
   direction: "up" | "down",
@@ -59,7 +46,6 @@ export function wheelSequence(
   }
 }
 
-/** Bytes for a mouse button event, or null when the program wants none. */
 export function mouseButtonSequence(
   term: XtermModeSource,
   kind: MouseTransition,

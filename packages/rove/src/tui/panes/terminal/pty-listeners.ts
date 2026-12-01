@@ -1,11 +1,3 @@
-/**
- * Isolated, failure-tolerant listener fan-out for one terminal emulator.
- *
- * `XtermTaskPty` owns when a terminal becomes observable; this small helper
- * owns only safe Set bookkeeping and notification. Keeping that policy out of
- * the emulator makes lifecycle teardown less coupled to VT/snapshot code.
- */
-
 import type { CursorPos, DataListener, TerminalRow, TerminalSnapshotWindow } from "./pty-types"
 import type { RowWrapFlags } from "./terminal-wrap"
 
@@ -45,9 +37,7 @@ export class PtyListeners {
     for (const listener of this.data) {
       try {
         listener(snapshot, cursor, window, wrapped)
-      } catch {
-        /* one listener must not break the others */
-      }
+      } catch {}
     }
   }
 
@@ -55,13 +45,10 @@ export class PtyListeners {
     for (const listener of this.titles) {
       try {
         listener(title)
-      } catch {
-        /* one listener must not break the others */
-      }
+      } catch {}
     }
   }
 
-  /** Remove and return exit listeners for one final, isolated notification. */
   drainExits(): ExitListener[] {
     const listeners = [...this.exits]
     this.exits.clear()
