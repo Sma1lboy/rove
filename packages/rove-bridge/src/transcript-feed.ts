@@ -250,7 +250,7 @@ export class TranscriptFeed {
         const sig = JSON.stringify(tailMsgs[tailMsgs.length - 1])
         if (sig === sub.lastHistoryTailSig) return
         sub.lastHistoryTailSig = sig
-        sub.cursor = tailRes.cursor ?? sub.cursor
+        sub.pendingAgain = true
         sub.emit({
           taskId: target.taskId,
           ...(target.tab ? { tab: target.tab } : {}),
