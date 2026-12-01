@@ -3,6 +3,8 @@ import type {
   ScreenChat,
   ScreenDiffLine,
   ScreenInline,
+  ScreenMenu,
+  ScreenMenuOption,
   ScreenPart,
   ScreenRow,
 } from "@sma1lboy/rove-core/types/screen-chat.ts"
@@ -218,7 +220,66 @@ function frame(rows: readonly ScreenRow[]): { end: number; status: ScreenChat["s
   return { end, status: null }
 }
 
-export function parseClaudeScreen(rows: readonly ScreenRow[]): ScreenChat {
+const MENU_LOOK_UP = 20
+const OWN_RESULT = /^Allowed by auto mode$/
+
+function menuOf(rows: readonly ScreenRow[]): { start: number; menu: ScreenMenu } | null {
+  const line = (i: number): string => textOf(rows[i] as ScreenRow).trimEnd()
+  const isCursor = (row: ScreenRow): boolean => {
+    const first = inked(row)[0]
+    return first?.text.trim() === "❯" && hued(first.fg)
+  }
+  let cursorRow = rows.length - 1
+  while (cursorRow >= 0 && !isCursor(rows[cursorRow] as ScreenRow)) cursorRow--
+  if (cursorRow === -1) return null
+  const labelCol = line(cursorRow).indexOf("❯") + 2
+  const lead = (text: string): string => text.slice(0, labelCol).replace("❯", " ")
+  const isOption = (text: string): boolean =>
+    text.length > labelCol && lead(text).trim() === "" && text[labelCol] !== " "
+  const inside = (text: string): boolean => text.trim() !== "" && (RULE.test(text.trim()) || lead(text).trim() === "")
+  let top = cursorRow
+  while (top > 0 && inside(line(top - 1))) top--
+  while (top < cursorRow && !isOption(line(top))) top++
+  const options: { -readonly [K in keyof ScreenMenuOption]: ScreenMenuOption[K] }[] = []
+  let current = 0
+  for (let i = top; i < rows.length && inside(line(i)); i++) {
+    const text = line(i)
+    if (RULE.test(text.trim())) continue
+    const last = options.at(-1)
+    if (isOption(text)) {
+      if (i === cursorRow) current = options.length
+      options.push({ label: text.slice(labelCol).replace(/^\d+\.\s+/, ""), keys: "" })
+    } else if (last) last.detail = `${last.detail ? `${last.detail} ` : ""}${text.trim()}`
+  }
+  if (options.length < 2) return null
+  for (const [i, option] of options.entries()) {
+    option.keys = `${(i > current ? "\x1b[B" : "\x1b[A").repeat(Math.abs(i - current))}\r`
+    if (i === current) option.current = true
+  }
+  let start = top
+  let title = ""
+  for (let i = top - 1; i >= 0 && i >= top - MENU_LOOK_UP; i--) {
+    const text = line(i)
+    if (RULE.test(text.trim())) {
+      start = i
+      break
+    }
+    if (text.trim() === "") continue
+    const ink = inked(rows[i] as ScreenRow)
+    const bold = ink.every((run) => run.bold)
+    if (title === "" || bold) {
+      title = text.trim()
+      start = i
+    }
+    if (bold) continue
+  }
+  return { start, menu: { title, options } }
+}
+
+export function parseClaudeScreen(screen: readonly ScreenRow[]): ScreenChat {
+  const found = menuOf(screen)
+  const rows = found ? screen.slice(0, found.start) : screen
+  const menu = found?.menu ?? null
   const { end, status } = frame(rows)
   const drafts: Draft[] = []
   let blankBefore = true
@@ -238,7 +299,7 @@ export function parseClaudeScreen(rows: readonly ScreenRow[]): ScreenChat {
       drafts.push({ kind: "user", rows: [row] })
       continue
     }
-    if (/^[⏺ ] \S/.test(text) && row[0]?.text.length === 1 && row[0].fg && grey(row[0])) {
+    if (!/^\s*⎿/.test(text) && /^[⏺ ] \S/.test(text) && row[0]?.text.length === 1 && row[0].fg && grey(row[0])) {
       drafts.push(newTool("", text.slice(LEAD), "running"))
       continue
     }
@@ -262,7 +323,7 @@ export function parseClaudeScreen(rows: readonly ScreenRow[]): ScreenChat {
       }
       tool.hung = true
       const said = (hang[1] as string).replace(HINT, "")
-      if (said) tool.result.push(said)
+      if (said && !OWN_RESULT.test(said)) tool.result.push(said)
       continue
     }
     if (!text.startsWith(" ".repeat(LEAD))) continue
@@ -281,12 +342,12 @@ export function parseClaudeScreen(rows: readonly ScreenRow[]): ScreenChat {
         if (cur.hung && said) cur.result.push(said)
         else if (cur.hung) continue
         else cur.tool.arg = `${cur.tool.arg}${text.trim()}`.replace(/\)$/, "")
-      } else drafts.push({ kind: "note", text: text.trim() })
+      } else drafts.push({ kind: "note", text: text.trim().replace(HINT, "") })
       continue
     }
     if (cur?.kind === "note" && !wasBlank && allGrey(row)) cur.text = `${cur.text} ${text.trim()}`
     else if (wasBlank && greyLed(row) && !banded(row) && NOTE_INDENT.test(text))
-      drafts.push({ kind: "note", text: text.trim() })
+      drafts.push({ kind: "note", text: text.trim().replace(HINT, "") })
     else if (cur?.kind === "user" && banded(row)) cur.rows.push(row)
     else if (cur?.kind === "text") cur.rows.push(row)
     else drafts.push({ kind: "text", rows: [row], partial: true })
@@ -305,5 +366,11 @@ export function parseClaudeScreen(rows: readonly ScreenRow[]): ScreenChat {
     if (parts.length === 0) return []
     return [{ kind: draft.kind, parts, ...(draft.partial ? { partial: true as const } : {}) }]
   })
-  return { blocks, status }
+  const resting = status !== null && !status.working
+  const settled = resting
+    ? blocks.map((block) =>
+        block.kind === "tool" && block.state === "running" ? { ...block, state: "ok" as const } : block,
+      )
+    : blocks
+  return { blocks: settled, status, menu }
 }

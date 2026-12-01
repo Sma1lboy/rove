@@ -9,6 +9,7 @@ import type { ScreenBlock, ScreenChat, ScreenRow, ScreenRun } from "@sma1lboy/ro
 import type { Terminal } from "@xterm/xterm"
 import { useEffect, useState } from "react"
 import type { AppModel } from "./model.ts"
+import { useStore } from "./store.ts"
 import { streamKey } from "./term-contract.ts"
 import { liveHandle } from "./term-pool.ts"
 import type { Entry } from "./transcript-data.ts"
@@ -20,8 +21,9 @@ const FIND_MS = 500
 /** Letters of a block that must match a message for the two to be the same. */
 const KEY_CHARS = 40
 const KEY_MIN = 8
-/** How far back a message is looked for. */
+/** How far back a message is looked for; a short one, matched whole, only among the last few. */
 const LOOK_BACK = 40
+const SHORT_BACK = 8
 
 /** The visible screen as styled rows. */
 export function screenRows(term: Terminal): ScreenRow[] {
@@ -66,31 +68,44 @@ function blockKey(block: ScreenBlock): string {
   return first && "inline" in first ? letters(first.inline.map((piece) => piece.text).join("")).slice(0, KEY_CHARS) : ""
 }
 
+/** The message a block already is: its opening words inside a recent one, or all of a short one said in the last few. */
+function entryOf(entries: readonly Entry[], block: ScreenBlock): Entry | undefined {
+  const key = blockKey(block)
+  if (key === "") return undefined
+  const role = block.kind === "user" ? "user" : "assistant"
+  const long = key.length >= KEY_MIN
+  return entries
+    .slice(long ? -LOOK_BACK : -SHORT_BACK)
+    .reverse()
+    .find((entry) => entry.role === role && (long ? letters(entry.text).includes(key) : letters(entry.text) === key))
+}
+
 /**
- * Where the screen takes over from history: the blocks from the first one whose start is on screen, and the
- * index of the message that block already is (`from`), so the two are not drawn twice. With no such block
- * (a long run of tool calls), the call still running.
+ * Where the screen takes over from history: the blocks from the first whole one history already has, and that
+ * message's index (`from`), so the two are not drawn twice. With none in history yet, the whole blocks follow
+ * it; with no whole block (a long run of tool calls), the call still running.
  */
 export function liveTail(
   entries: readonly Entry[],
   blocks: readonly ScreenBlock[],
 ): { from: number | null; blocks: readonly ScreenBlock[] } {
-  const start = blocks.findIndex((block) => block.kind === "user" || (block.kind === "text" && !block.partial))
-  if (start === -1) {
-    const last = blocks.at(-1)
-    return { from: null, blocks: last?.kind === "tool" && last.state === "running" ? [last] : [] }
+  const whole = (block: ScreenBlock) => block.kind === "user" || (block.kind === "text" && !block.partial)
+  for (const [i, block] of blocks.entries()) {
+    const same = whole(block) ? entryOf(entries, block) : undefined
+    if (same) return { from: same.index, blocks: blocks.slice(i) }
   }
-  const head = blocks[start] as ScreenBlock
-  const key = blockKey(head)
-  const role = head.kind === "user" ? "user" : "assistant"
-  const same =
-    key.length >= KEY_MIN
-      ? entries
-          .slice(-LOOK_BACK)
-          .reverse()
-          .find((entry) => entry.role === role && letters(entry.text).includes(key))
-      : undefined
-  return { from: same?.index ?? null, blocks: blocks.slice(start) }
+  const start = blocks.findIndex(whole)
+  if (start !== -1) return { from: null, blocks: blocks.slice(start) }
+  const last = blocks.at(-1)
+  return { from: null, blocks: last?.kind === "tool" && last.state === "running" ? [last] : [] }
+}
+
+/** The engine tab a task's Chat reads and writes: the one picked, else its first. */
+export function useEngineTab(model: AppModel, taskId: string): string | undefined {
+  const tabs = useStore(model.tabs)[taskId]
+  const picked = useStore(model.selection).tabId
+  return (tabs?.find((tab) => tab.id === picked && tab.kind === "engine") ?? tabs?.find((tab) => tab.kind === "engine"))
+    ?.id
 }
 
 /** The engine's screen as a conversation, re-read as it changes; null when off, unreadable or not mounted. */

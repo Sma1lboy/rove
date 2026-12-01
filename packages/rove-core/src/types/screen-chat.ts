@@ -40,8 +40,21 @@ export type ScreenBlock =
     }
   | { readonly kind: "note"; readonly text: string }
 
+export interface ScreenMenuOption {
+  readonly label: string
+  readonly detail?: string
+  readonly current?: true
+  readonly keys: string
+}
+
+export interface ScreenMenu {
+  readonly title: string
+  readonly options: readonly ScreenMenuOption[]
+}
+
 export interface ScreenChat {
   readonly blocks: readonly ScreenBlock[]
+  readonly menu: ScreenMenu | null
   readonly status: { readonly text: string; readonly working: boolean } | null
 }
 

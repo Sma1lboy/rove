@@ -24,9 +24,11 @@ import {
 import { closeBrowserTab, closePanelColumn, editBrowserColumn, editPanel } from "./panel-state.ts"
 import { BrowserTabStrip } from "./panel-tabs.tsx"
 import { PreviewHost } from "./preview-host.tsx"
+import { useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { useMode } from "./task-colors.ts"
 import { todoCount } from "./task-todos.ts"
+import { TermComposer } from "./term-composer.tsx"
 import { engineColorForPack } from "./theme-package/apply.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
@@ -91,6 +93,12 @@ function WindowButtons({ taskId, kind, expand }: { taskId: string; kind: PanelKi
  * Desktop: every column's header. A phone shows one column without a header, except the Browser's tabs
  * and a diff's name, which it needs to switch tabs and to leave.
  */
+/** Desktop's message box under the Chat column; the phone draws its own under the whole view. */
+function ChatComposer({ model, taskId }: { model: AppModel; taskId: string }) {
+  const tabId = useEngineTab(model, taskId)
+  return tabId ? <TermComposer model={model} taskId={taskId} tabId={tabId} inPackage={{}} /> : null
+}
+
 export function ColumnHead({ taskId, column, narrow }: { taskId: string; column: Column; narrow: boolean }) {
   useLocale()
   const expanded = useStore(panelExpanded)
@@ -196,6 +204,7 @@ export function ColumnView({
       <div className={SIDE_VIEW}>
         {column.kind === "files" && <FilesView model={model} task={task} narrow={narrow} />}
         {column.kind === "chat" && <TranscriptView model={model} task={task} active />}
+        {column.kind === "chat" && !narrow && <ChatComposer model={model} taskId={task.id} />}
         {column.kind === "quota" && <ContextView model={model} task={task} active />}
         {column.kind === "diff" && (
           <PreviewHost

@@ -182,6 +182,82 @@ describe("Claude Code's screen as conversation blocks", () => {
   })
 })
 
+describe("a choice Claude Code is waiting on", () => {
+  const PICK = "#b1b9f9"
+  test("a numbered question: its options with their details, and the keys that pick each from the cursor", () => {
+    const chat = parseClaudeScreen([
+      row({ text: "⏺", fg: WHITE }, " One question."),
+      row(),
+      RULE,
+      row({ text: " ☐ Colour ", bg: PICK }),
+      row(),
+      row({ text: "Which colour?", bold: true }),
+      row(),
+      row("  ", { text: "1.", fg: GREY }, " Red"),
+      row("     ", { text: "Warm.", fg: GREY }),
+      row({ text: "❯", fg: PICK }, " ", { text: "2.", fg: GREY }, " ", { text: "Green", fg: PICK }),
+      row("     ", { text: "Calm and", fg: GREY }),
+      row("     ", { text: "fresh.", fg: GREY }),
+      RULE,
+      row("  3. Chat about this"),
+      row(),
+      row({ text: "Enter to select", fg: GREY }),
+    ])
+    expect(chat.blocks).toEqual([{ kind: "text", parts: [{ kind: "para", inline: [{ text: "One question." }] }] }])
+    expect(chat.menu).toEqual({
+      title: "Which colour?",
+      options: [
+        { label: "Red", detail: "Warm.", keys: "\x1b[A\r" },
+        { label: "Green", detail: "Calm and fresh.", keys: "\r", current: true },
+        { label: "Chat about this", keys: "\x1b[B\r" },
+      ],
+    })
+  })
+
+  test("an unnumbered confirmation is a menu too; the prompt's own ❯ is not", () => {
+    const chat = parseClaudeScreen([
+      RULE,
+      row("  ", { text: "Trust this folder?", bold: true }),
+      row(),
+      row("  ", { text: "❯", fg: PICK }, " ", { text: "No, exit", fg: PICK }),
+      row("    Yes, I trust this folder"),
+      row(),
+      row({ text: "  Enter to confirm", fg: GREY }),
+    ])
+    expect(chat.menu).toEqual({
+      title: "Trust this folder?",
+      options: [
+        { label: "No, exit", keys: "\r", current: true },
+        { label: "Yes, I trust this folder", keys: "\x1b[B\r" },
+      ],
+    })
+    expect(parseClaudeScreen([row({ text: "⏺", fg: WHITE }, " Done."), row(), ...PROMPT]).menu).toBeNull()
+  })
+})
+
+describe("Claude Code outside fullscreen mode", () => {
+  test("lines hung under a call stay its result, its own notes and key hints are dropped, and a finished turn leaves no call running", () => {
+    const chat = parseClaudeScreen([
+      row("  ", { text: "Read 1 file (ctrl+o to expand)", fg: GREY }),
+      row(),
+      row({ text: "⏺", fg: "#4eba65" }, " ", { text: "Bash", bold: true }, "(ls)"),
+      row({ text: " ", fg: GREY }, { text: " ⎿  a.txt", fg: GREY }),
+      row({ text: " ", fg: GREY }, { text: " ⎿  Allowed by auto mode", fg: GREY }),
+      row(),
+      row({ text: "⏺", fg: GREY }, " Answered a question"),
+      row(),
+      row({ text: "✻", fg: GREY }, { text: " Worked for 2s", fg: GREY }),
+      row(),
+      ...PROMPT,
+    ])
+    expect(chat.blocks).toEqual([
+      { kind: "note", text: "Read 1 file" },
+      { kind: "tool", name: "Bash", arg: "ls", state: "ok", result: ["a.txt"], diff: [] },
+      { kind: "tool", name: "", arg: "Answered a question", state: "ok", result: [], diff: [] },
+    ])
+  })
+})
+
 describe("where the screen takes over from history", () => {
   const entry = (index: number, role: Entry["role"], text: string): Entry => ({ index, role, at: "", text, tools: [] })
   const said = (text: string, partial?: true): ScreenBlock => ({
@@ -198,6 +274,17 @@ describe("where the screen takes over from history", () => {
   test("a message already in history is drawn once, from the screen", () => {
     const blocks = [said("cut off above", true), said("I'll read greet.py and then change it."), running]
     expect(liveTail(history, blocks)).toEqual({ from: 5, blocks: blocks.slice(1) })
+  })
+
+  test("a message of a few words is still matched, so a short prompt is not drawn twice", () => {
+    const sent: ScreenBlock = { kind: "user", parts: [{ kind: "para", inline: [{ text: "顺便做了呗" }] }] }
+    const blocks = [said("cut off above", true), sent, said("三件一起做:桌面 Chat 列加输入框。"), running]
+    const after = [
+      ...history,
+      entry(6, "user", "顺便做了呗"),
+      entry(7, "assistant", "三件一起做:桌面 Chat 列加输入框。"),
+    ]
+    expect(liveTail(after, blocks)).toEqual({ from: 6, blocks: blocks.slice(1) })
   })
 
   test("a reply history has not got yet is added after it", () => {
