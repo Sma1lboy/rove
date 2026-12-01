@@ -404,6 +404,12 @@ only one folder shares its row (`src/tui/panes/`), and `h`/`l`, `enter` or a
 click fold a folder; `d` on a folder opens its combined diff. The choice holds
 across task switches until Rove restarts.
 
+**Paused git operations.** While a merge, rebase, cherry-pick or revert is
+stopped mid-way in a local task's worktree (usually on conflicts), a line under
+the tabs names it on both tabs, so a half-finished operation is not mistaken
+for ordinary changes. Finish it in a terminal, or use the task menu's *Resolve
+conflicts* or *Abort paused merge or rebase*; the line goes once git is done.
+
 The pane watches local worktrees for changes and also supports `r` for an
 explicit refresh. Set `ROVE_FILETREE_WATCH=0` to turn the watcher off and leave
 `r` as the only way to repopulate the list. See
