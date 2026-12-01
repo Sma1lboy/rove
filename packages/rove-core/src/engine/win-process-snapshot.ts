@@ -1,59 +1,8 @@
-/**
- * The Windows half of the process walk: the snapshot `foreground.ts` cannot
- * take with `ps`, and the parent chain Windows does not keep.
- *
- * 1. **No usable `ps`.** The `ps` on PATH is Git for Windows' Cygwin build:
- *    it rejects `-A` (exit 1, EMPTY stdout) and its `-W` mode lists native
- *    processes with PPID 0 and no argv. Zero rows would read as a confident
- *    "no engine anywhere", so the table comes from `Get-CimInstance
- *    Win32_Process` instead.
- *
- * 2. **The parent chain to the engine is severed.** An npm-installed engine
- *    launches through a `.cmd` shim, so the real tree is
- *
- *        bash.exe (the tab's shell)
- *          └─ bash.exe -ilc "<launch script>"
- *               └─ cmd.exe (the npm shim)          ← exits immediately
- *                    └─ sh.exe .../npm/claude …
- *                         └─ claude.exe
- *
- *    The shim's `cmd.exe` exits at once, so `sh.exe`'s ParentProcessId names
- *    a dead pid and NO ancestor walk from the tab's shell reaches
- *    `claude.exe`; Windows has no reparent-to-init rule to heal this.
- *
- *    The CONSOLE survives: every process in the chain inherited the tab's
- *    ConPTY console, so `GetConsoleProcessList` (a native addon node-pty
- *    already ships) still names the whole cohort, and
- *    {@link repairConsoleParentage} re-attaches members with a missing parent
- *    to the tab's shell.
- *
- *    The same break hits the OTHER end of the identity walk: a `rove api`
- *    call from an engine's Bash tool runs through the npm `sh` shim, and the
- *    forked Git-Bash process exits on exec of `sh.exe` (MSYS parent → MSYS
- *    child), leaving a dead ParentProcessId. Without repair
- *    `hasAncestor(cli, tabShell)` is false, no dispatcher is recorded, and a
- *    bare `send` falls back to the ACTIVE task. The CLI's own (hidden)
- *    console still names its chain, so the same repair, anchored on the CLI,
- *    re-attaches the orphan to that console's root.
- *
- * win32 only: `psSnapshot` branches on the platform.
- */
-
 import { existsSync } from "node:fs"
 import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
 import { type ProcRow, PsProbeUnavailableError, serializeProcRows } from "./process-rows.ts"
 
-/**
- * `Get-CimInstance Win32_Process` rendered as `pid ppid commandline`.
- *
- * `CommandLine` is null for processes this user may not open, so `Name`
- * stands in: a textless row would be dropped by the parser and break a chain
- * running THROUGH it. Newlines are flattened (Rove's own launch script has
- * them; the format is one process per line). Rows are in creation order
- * because {@link repairConsoleParentage} takes the OLDEST off-console member
- * as a console's root.
- */
 const WIN_PROCESS_LIST_COMMAND =
   "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; " +
   "Get-CimInstance -ClassName Win32_Process -Property ProcessId,ParentProcessId,CommandLine,Name,CreationDate | " +
@@ -61,18 +10,11 @@ const WIN_PROCESS_LIST_COMMAND =
   "ForEach-Object { $c = $_.CommandLine; if (-not $c) { $c = $_.Name }; " +
   "\"$($_.ProcessId) $($_.ParentProcessId) $($c -replace '[\\r\\n\\t]+', ' ')\" }"
 
-/** Windows path basename — both separators, no `node:path` platform coupling. */
 function winBasename(path: string): string {
   const parts = path.split(/[\\/]+/)
   return parts[parts.length - 1] || path
 }
 
-/**
- * A Windows command line with argv[0] replaced by its basename, so it looks
- * like a `ps` row. argv[0] is usually an absolute path, quoted when it has
- * spaces (`"C:\Program Files\Git\usr\bin\sh.exe" …`); split on whitespace,
- * the identity parser would see `Program`, not `sh`. Arguments stay verbatim.
- */
 export function normalizeWindowsArgs(commandLine: string): string {
   const line = commandLine.trim()
   if (!line) return ""
@@ -86,7 +28,6 @@ export function normalizeWindowsArgs(commandLine: string): string {
   return `${winBasename(line.slice(0, space))}${line.slice(space)}`
 }
 
-/** Parse {@link WIN_PROCESS_LIST_COMMAND} output; unparsable lines are skipped. */
 export function parseWinProcessList(text: string): ProcRow[] {
   const rows: ProcRow[] = []
   for (const line of text.split("\n")) {
@@ -96,22 +37,6 @@ export function parseWinProcessList(text: string): ProcRow[] {
   return rows
 }
 
-/**
- * Re-attach each console cohort's orphans to the root of that console.
- *
- * `cohorts` maps an anchor pid to every pid on its console (`null` = console
- * unreadable, e.g. the shell exited; that anchor is left alone, not guessed
- * at). Membership is the authority. A member whose parent is ALSO in the
- * cohort keeps it, preserving depth so the shallowest-engine walk still
- * prefers a wrapper's engine child over its helpers; a member whose parent is
- * dead or off-console hangs off the root.
- *
- * The root is the anchor when the console begins there (a tab's shell, whose
- * parent is the off-console PTY host). An anchor can also be a LEAF (the
- * `rove api` CLI asking about its own console, see the header): then the root
- * is the oldest member whose parent is alive and off the console, and the
- * leaf is never a target, so the repair cannot build a cycle.
- */
 export function repairConsoleParentage(
   rows: readonly ProcRow[],
   cohorts: ReadonlyMap<number, readonly number[] | null>,
@@ -137,14 +62,6 @@ export function repairConsoleParentage(
   })
 }
 
-/**
- * The member a console's orphans hang off: the anchor when its own parent is
- * off the console (a tab's shell), else the oldest member whose parent is
- * alive and off the console, else the oldest whose parent is merely off it.
- * `rows` are in creation order (see {@link WIN_PROCESS_LIST_COMMAND}), so
- * "first" is "oldest". `undefined` when every member's parent is also a
- * member — a cycle, which a real process table cannot hold.
- */
 function cohortRoot(
   rows: readonly ProcRow[],
   byPid: ReadonlyMap<number, ProcRow>,
@@ -162,34 +79,19 @@ function cohortRoot(
   return orphanRoot
 }
 
-/** The two Windows reads, injectable so tests never spawn anything. */
 export interface WinProcessProbe {
-  /** `pid ppid commandline` for every process, or a throw. */
   processList(): Promise<string>
-  /** Pids sharing each anchor's console; `null` where the console is unreadable. */
   consoleCohorts(anchors: readonly number[]): Promise<ReadonlyMap<number, readonly number[] | null>>
 }
 
-/** `powershell.exe` by absolute path — PATH is not guaranteed under a PTY. */
 function powershellPath(): string {
   const root = process.env.SystemRoot || process.env.windir || "C:\\Windows"
   const absolute = join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
   return existsSync(absolute) ? absolute : "powershell.exe"
 }
 
-/**
- * The Windows snapshot's whole budget, shared by both of its children.
- *
- * Not {@link import("./foreground.ts").PS_PROBE_TIMEOUT_MS} (sized for a
- * ~20ms probe): PowerShell start + CIM query is ~0.8s idle, and under a dozen
- * compiling agents a 5s cap fired on merely-slow probes, turning tabs
- * "unknown" and making `send` refuse with `ENGINE_PROBE_FAILED`. 10s never
- * costs a true answer and still fits two attempts in the 20s engine
- * readiness window.
- */
 export const WIN_PROBE_TIMEOUT_MS = 10_000
 
-/** Run a child to completion by `deadline`, or throw {@link PsProbeUnavailableError}. */
 async function capture(cmd: readonly string[], what: string, deadline: number): Promise<string> {
   const remaining = deadline - Date.now()
   if (remaining <= 0) throw new PsProbeUnavailableError(`${what} had no time left in the probe budget`)
@@ -197,13 +99,9 @@ async function capture(cmd: readonly string[], what: string, deadline: number): 
   let timedOut = false
   const timer = setTimeout(() => {
     timedOut = true
-    // Kill first: an abandoned child holding a pipe nobody reads is how a
-    // one-off hang becomes a permanent leak in a long-lived daemon.
     try {
       proc.kill()
-    } catch {
-      /* already gone */
-    }
+    } catch {}
   }, remaining)
   try {
     const [out, err, code] = await Promise.all([
@@ -223,10 +121,6 @@ async function capture(cmd: readonly string[], what: string, deadline: number): 
   }
 }
 
-/**
- * node-pty's `GetConsoleProcessList` addon, resolved at runtime: the bundle
- * keeps `node-pty` external, so this is the copy actually loaded.
- */
 function consoleListAddonPath(): string {
   let pkg: string
   try {
@@ -244,17 +138,6 @@ function consoleListAddonPath(): string {
   return found
 }
 
-/**
- * Ask a CHILD process which pids share each anchor's console.
- *
- * It has to be a child: reading another console means `FreeConsole()` +
- * `AttachConsole(pid)`, and a process has one console at a time, so doing it
- * in the CLI or TUI would detach the user's terminal. One child loops over
- * every anchor: one spawn per snapshot, not per tab.
- *
- * The child reports its OWN pid because `GetConsoleProcessList` counts the
- * attached caller as a member, and it is not part of the tab.
- */
 function agentScript(addon: string, anchors: readonly number[]): string {
   return `const native = require(${JSON.stringify(addon)})
 const lists = {}
@@ -275,10 +158,6 @@ function parseCohorts(json: string, anchors: readonly number[]): ReadonlyMap<num
   return out
 }
 
-/**
- * The production probe. Both children share ONE deadline taken at snapshot
- * start, so the caller's budget is not doubled.
- */
 export function defaultWinProcessProbe(budgetMs: number = WIN_PROBE_TIMEOUT_MS): WinProcessProbe {
   const deadline = Date.now() + budgetMs
   return {
@@ -296,17 +175,6 @@ export function defaultWinProcessProbe(budgetMs: number = WIN_PROBE_TIMEOUT_MS):
   }
 }
 
-/**
- * The win32 replacement for one `ps -A -o pid=,ppid=,args=` run, same text
- * shape.
- *
- * `anchors`: every tab shell about to be walked, plus the caller for an
- * ancestry check on itself. Only the console repair uses them; the POSIX
- * branch of {@link import("./foreground.ts").PsSnapshot} ignores them.
- *
- * Failure is a THROW, never a thin snapshot: unrepaired rows would answer
- * "no engine" for a tab whose engine is running.
- */
 export async function winProcessSnapshot(anchors: readonly number[], probe: WinProcessProbe): Promise<string> {
   const rows = parseWinProcessList(await probe.processList())
   if (rows.length === 0) throw new PsProbeUnavailableError("Win32_Process returned no rows")

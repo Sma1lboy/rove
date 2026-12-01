@@ -6,7 +6,6 @@ export const MAX_JSONL_LINE_CHARS = 8 * 1024 * 1024
 const READ_CHUNK_BYTES = 64 * 1024
 const READ_FLAGS = constants.O_RDONLY | constants.O_NONBLOCK
 
-/** Cap bytes on the open handle, including growth after stat and path replacement. */
 export async function readTextFileIfRegular(p: string, maxBytes = MAX_ENGINE_FILE_BYTES): Promise<string | null> {
   const file = await open(p, READ_FLAGS)
   try {
@@ -27,12 +26,10 @@ export async function readTextFileIfRegular(p: string, maxBytes = MAX_ENGINE_FIL
   }
 }
 
-/** History readers keep their empty-result fallback for refused files. */
 export async function readTextFileBounded(p: string, maxBytes = MAX_ENGINE_FILE_BYTES): Promise<string> {
   return (await readTextFileIfRegular(p, maxBytes)) ?? ""
 }
 
-/** Metadata discovery reads the first nonblank line, never the transcript body. */
 export async function readFirstLineBounded(p: string, maxBytes = MAX_JSONL_LINE_CHARS): Promise<string> {
   const file = await open(p, READ_FLAGS)
   try {
@@ -68,7 +65,6 @@ export async function readFirstLineBounded(p: string, maxBytes = MAX_JSONL_LINE_
   }
 }
 
-/** Missing or oversized credentials retain the existing not-detected result. */
 export function readTextFileSyncBounded(p: string, maxBytes = MAX_ENGINE_FILE_BYTES): string | null {
   try {
     return readTextFileIfRegularSync(p, maxBytes)
@@ -78,7 +74,6 @@ export function readTextFileSyncBounded(p: string, maxBytes = MAX_ENGINE_FILE_BY
   }
 }
 
-/** Synchronous strict reader: refusal is null; IO failures propagate. */
 export function readTextFileIfRegularSync(p: string, maxBytes = MAX_ENGINE_FILE_BYTES): string | null {
   const fd = openSync(p, READ_FLAGS)
   try {

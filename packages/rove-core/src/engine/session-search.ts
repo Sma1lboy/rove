@@ -1,12 +1,3 @@
-/**
- * Find text across every task's engine conversations, through each engine's own history reader
- * (`EngineHistoryReader`); the `rove api search` verb and the TUI's command palette both call this. Reading
- * every transcript per query takes seconds at real scale (68 tasks, 441 sessions: ~11 s), so the
- * transcript FILES are prefiltered for the query first (`rg -l`, or an in-process scan without it) and
- * only sessions that contain it are parsed, newest first, until `limit` hits are found. Only user and
- * assistant prose is searched: tool calls and their output would match nearly everything.
- */
-
 import { readFile, stat } from "node:fs/promises"
 import { protocolEntry, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { type EngineHistoryReader, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
@@ -15,15 +6,11 @@ import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 
-/** What the search reads of a task; a daemon row and the TUI's task both have it. */
 export type SearchableTask = Pick<SerializedTask, "id" | "title" | "repo" | "worktreePath" | "vendor" | "origin">
 
-/** One chatty session must not fill the page. */
 export const PER_SESSION = 3
 const SNIPPET_RADIUS = 60
-/** Sessions parsed at once. */
 const READ_BATCH = 8
-/** Past this, stop reading sessions and say the page is partial. */
 const READ_BUDGET_MS = 1500
 
 export interface SearchMatch {
@@ -41,7 +28,6 @@ export interface SearchResult {
   readonly query: string
   readonly matches: readonly SearchMatch[]
   readonly skipped: readonly { readonly taskId: string; readonly reason: SkipReason }[]
-  /** True when `limit` or the time budget stopped the scan before every candidate session was read. */
   readonly truncated: boolean
 }
 
@@ -54,7 +40,6 @@ interface Candidate {
   mtimeMs: number
 }
 
-/** `text` around the first case-insensitive hit of `needle`, whitespace folded in both; null when absent. */
 export function snippetOf(text: string, needle: string): string | null {
   const flat = text.replace(/\s+/g, " ")
   const want = needle.replace(/\s+/g, " ")
@@ -65,7 +50,6 @@ export function snippetOf(text: string, needle: string): string | null {
   return `${start > 0 ? "…" : ""}${flat.slice(start, end).trim()}${end < flat.length ? "…" : ""}`
 }
 
-/** User and assistant prose that contains `needle`, at most `max`, in conversation order. */
 export function matchMessages(
   messages: readonly Message[],
   needle: string,
@@ -86,15 +70,10 @@ export function matchMessages(
   return out
 }
 
-/**
- * The longest word of `query` a JSONL transcript stores verbatim: quotes and backslashes are
- * escaped on disk and newlines become `\n`, so a prefilter on the whole query could miss a hit.
- */
 export function prefilterToken(query: string): string {
   return query.split(/["\\\s]+/).reduce((a, b) => (b.length > a.length ? b : a), "")
 }
 
-/** Each task's sessions; a session two tasks could claim belongs to the one whose tab pinned it. */
 async function candidatesOf(
   tasks: readonly SearchableTask[],
   skipped: { taskId: string; reason: SkipReason }[],
@@ -127,8 +106,6 @@ async function candidatesOf(
       skipped.push({ taskId: task.id, reason: "engine-unsupported" })
       continue
     }
-    // No pinned session (an engine that takes no caller-set id): the directory's sessions, unless
-    // another task works in the same directory and they cannot be told apart.
     const worktree = task.worktreePath
     if (worktree && (sharedDirs.get(worktree) ?? 0) === 1) {
       unpinned.push({ task, reader: protocolEntry(vendor).history, worktree })
@@ -157,7 +134,6 @@ async function candidatesOf(
   )
 }
 
-/** Transcript files that contain `token`, case-insensitively. */
 async function filesContaining(paths: readonly string[], token: string): Promise<Set<string>> {
   if (paths.length === 0 || token === "") return new Set(paths)
   const rg = Bun.which("rg")
@@ -190,12 +166,9 @@ export async function searchTasks(
   const candidates = await candidatesOf(tasks, skipped)
   const withPath = candidates.filter((c) => c.path !== null).map((c) => c.path as string)
   const hits = await filesContaining(withPath, prefilterToken(query))
-  // A reader with no file to scan (one database for every session) is read in full.
   const toRead = candidates.filter((c) => c.path === null || hits.has(c.path)).sort((a, b) => b.mtimeMs - a.mtimeMs)
   const matches: SearchMatch[] = []
-  // Counted per session, not per batch: the limit can stop the scan partway through the last batch.
   let scanned = 0
-  // A word common in tool output passes the file prefilter in many sessions whose prose lacks it.
   while (scanned < toRead.length && matches.length < limit && Date.now() - started < budgetMs) {
     const batch = toRead.slice(scanned, scanned + READ_BATCH)
     const read = await Promise.all(batch.map((c) => c.reader.readHistory(c.sessionId).catch(() => [])))

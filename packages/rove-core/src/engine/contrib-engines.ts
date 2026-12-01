@@ -1,14 +1,3 @@
-/**
- * Shipped contrib engines as DATA: id, display name, launch command and a
- * screen-state manifest (`./screen-state.ts`), plus whichever optional
- * capabilities of the base contract the CLI was checked to support (model
- * flag, list verb, hook adapter…). Plugins register the same shape.
- *
- * A contrib engine appears in the new-task selector only when
- * `defaultCommand[0]` is on PATH (`account-detect.ts`), so the catalog costs
- * users without these CLIs nothing. Blocked rules go before working rules.
- */
-
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { bypassFlag } from "@sma1lboy/rove-core/lib/argv.ts"
@@ -44,21 +33,10 @@ import type { EngineRegistryEntry } from "./registry.ts"
 import type { EngineScreenManifest } from "./screen-state.ts"
 import { skillsDirUnder, xdgConfigHome } from "./vendor-home.ts"
 
-/**
- * A contrib engine is an {@link EngineRegistryEntry} minus the registry's own
- * keys: name, command and screen manifest are required, every capability the
- * base contract has is available and optional. Derived, not listed, so a new
- * base capability needs no edit here.
- */
 export type ContribEngineSpec = Pick<EngineRegistryEntry, "displayName" | "defaultCommand"> & {
   readonly screenManifest: EngineScreenManifest
 } & Partial<Omit<EngineRegistryEntry, "vendor" | "builtin" | "displayName" | "defaultCommand" | "screenManifest">>
 
-/**
- * Plugin engines from enabled manifests' `[[engines]]` tables, held here so
- * `registry.ts` stays import-cycle-free and state-free. Shipped catalog ids and
- * built-ins win over a same-named plugin engine.
- */
 const pluginEngines = new Map<string, ContribEngineSpec>()
 
 export function registerPluginEngine(id: string, spec: ContribEngineSpec): boolean {
@@ -67,7 +45,6 @@ export function registerPluginEngine(id: string, spec: ContribEngineSpec): boole
   return true
 }
 
-/** Test seam: drop all plugin-registered engines. */
 export function clearPluginEngines(): void {
   pluginEngines.clear()
 }
@@ -76,19 +53,14 @@ export function pluginEngineIds(): readonly string[] {
   return [...pluginEngines.keys()]
 }
 
-/** The shipped catalog. Key = the engine's VendorId. */
 export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
   gemini: {
     displayName: "Gemini CLI",
     defaultCommand: ["gemini"],
     screenManifest: GEMINI,
-    // `-m/--model` is documentation-derived, unverified (CLI not installed here).
     modelArgv: (base, model) => [...base, "--model", model],
     skillsDir: () => skillsDirUnder(join(homedir(), ".gemini")),
   },
-  // opencode's positional is a project DIRECTORY: an argv first message exits
-  // `Failed to change directory to <cwd>/<prompt>` (opencode 0.6.3). Other
-  // entries keep "argv" with positional semantics UNVERIFIED.
   opencode: {
     displayName: "OpenCode",
     defaultCommand: ["opencode"],
@@ -103,7 +75,6 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     displayName: "Cursor Agent",
     defaultCommand: ["cursor-agent"],
     screenManifest: CURSOR,
-    // `--model` per cursor-agent 2026.09.15 `--help`; its list verb needs a login, so no list.
     modelArgv: (base, model) => [...base, "--model", model],
     permissionBypass: bypassFlag("--force", "-f", "--yolo"),
     createHookAdapter: () => new CursorHookAdapter(),
@@ -124,9 +95,6 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     skillsDir: () => skillsDirUnder(join(homedir(), ".factory")),
   },
   amp: { displayName: "Amp", defaultCommand: ["amp"], screenManifest: AMP },
-  // The hook's `SessionStart` reports the live session; the manifest owns
-  // working/blocked/idle. Screen strings are uncaptured (CLI not installed
-  // when written), and "argv" delivery is UNVERIFIED.
   devin: {
     displayName: "Devin",
     defaultCommand: ["devin"],
@@ -143,9 +111,6 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     createHookAdapter: () => new QodercliHookAdapter(),
     skillsDir: () => skillsDirUnder(join(homedir(), ".qoder")),
   },
-  // Commands are each CLI's executable, not the manifest id (kiro → `kiro-cli`).
-  // `processNames` maps other process spellings back (`foreground.ts`). Screen
-  // strings are uncaptured and "argv" delivery is UNVERIFIED for these four.
   cline: { displayName: "Cline", defaultCommand: ["cline"], screenManifest: CLINE },
   kiro: {
     displayName: "Kiro CLI",
@@ -155,7 +120,6 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     skillsDir: () => skillsDirUnder(join(homedir(), ".kiro")),
   },
   maki: { displayName: "Maki", defaultCommand: ["maki"], screenManifest: MAKI },
-  // A positional exits `unexpected argument` (agy 1.5.17); `-i` runs the prompt and stays interactive.
   antigravity: {
     displayName: "Antigravity",
     icon: ANTIGRAVITY_ICON,
@@ -171,7 +135,6 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     permissionBypass: bypassFlag("--dangerously-skip-permissions"),
     skillsDir: () => skillsDirUnder(join(homedir(), ".gemini", "antigravity")),
   },
-  // Hook schemas and screen strings below are documentation-derived, not captured.
   hermes: {
     displayName: "Hermes Agent",
     defaultCommand: ["hermes"],
@@ -180,7 +143,6 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     createHookAdapter: () => new HermesHookAdapter(),
     skillsDir: () => skillsDirUnder(hermesConfigDir()),
   },
-  // Like OpenCode, Kilo takes a project directory as its positional argument.
   kilo: {
     displayName: "Kilo",
     defaultCommand: ["kilo"],
@@ -205,14 +167,9 @@ export function isContribEngine(id: string): boolean {
 
 export const CONTRIB_ENGINE_IDS: readonly string[] = Object.keys(CONTRIB_ENGINES)
 
-/**
- * Overlay a contrib spec on the caller's empty custom entry. `base` is passed
- * in because this module must not import registry.ts at runtime (cycle).
- */
 export function contribEngineEntry(id: string, base: EngineRegistryEntry): EngineRegistryEntry {
   const spec = CONTRIB_ENGINES[id] ?? pluginEngines.get(id)
   if (!spec) return base
-  // An explicit `undefined` must not erase the base's default (e.g. `history`).
   const declared = Object.fromEntries(Object.entries(spec).filter(([, v]) => v !== undefined))
   return { ...base, ...declared }
 }
