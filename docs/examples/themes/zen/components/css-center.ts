@@ -13,13 +13,11 @@ export const CSS_CENTER = `
 .zen-meta .zen-m { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
 .zen-meta .zen-views { flex: none; }
 /* Separators come with their item, so an item hidden at a narrower width takes its dot along. */
-.zen-meta .zen-m + .zen-m::before, .zen-meta .zen-m + .zen-views::before { content: "·"; color: var(--z-ink4); margin-right: 9px; }
+.zen-meta .zen-m + .zen-m::before { content: "·"; color: var(--z-ink4); margin-right: 9px; }
 @media (max-width: 1440px) {
   .zen-meta .zen-m[data-k="repo"], .zen-meta .zen-m[data-k="model"] { display: none; }
   .zen-meta .zen-m[data-k="branch"]::before { content: none; }
 }
-.zen-head.zen-narrow .zen-meta .zen-views::before { content: none; }
-.zen-meta .zen-views::before { font: 11px var(--z-mono); align-self: center; margin-right: -3px; }
 .zen-meta .zen-trunc { overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
 .zen-views { display: flex; gap: 12px; font: 11px var(--z-sans); }
 .zen-head.zen-narrow .zen-state { display: none; }

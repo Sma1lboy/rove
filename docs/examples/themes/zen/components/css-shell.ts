@@ -36,7 +36,7 @@ export const CSS_SHELL = `
 [data-tp-pack$="zen"][data-zen-focus="on"] [data-tp-region="rail"]:hover, [data-tp-pack$="zen"][data-zen-focus="on"] [data-tp-region="panel"]:hover { opacity: 1; }
 
 /* ---------- top bar ---------- */
-.zen-top { height: 46px; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 28px; border-bottom: 1px solid var(--z-hair); background: var(--z-bg); color: var(--z-ink); font: 13px/1.5 var(--z-sans); position: relative; z-index: 20; }
+.zen-top { height: 46px; flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px; padding: 0 28px; border-bottom: 1px solid var(--z-hair); background: var(--z-bg); color: var(--z-ink); font: 13px/1.5 var(--z-sans); position: relative; z-index: 20; }
 .zen-brand { display: flex; align-items: baseline; gap: 10px; flex: none; user-select: none; }
 .zen-brand-word { font-size: 14px; font-weight: 500; letter-spacing: .26em; text-transform: lowercase; }
 .zen-brand-slash { color: var(--z-ink4); font-weight: 200; font-size: 13px; }
@@ -49,7 +49,7 @@ export const CSS_SHELL = `
 .zen-filter[aria-pressed="true"] .zen-cnt { color: var(--z-ink2); }
 .zen-fdot { width: 4.5px; height: 4.5px; border-radius: 50%; display: inline-block; margin-right: 1px; }
 .zen-underline { position: absolute; left: 0; bottom: -1px; height: 1px; background: var(--z-ink); pointer-events: none; transition: transform .36s var(--z-ease), width .36s var(--z-ease); }
-.zen-top-right { display: flex; align-items: center; gap: 18px; flex: none; min-width: 0; }
+.zen-top-right { display: flex; align-items: center; gap: 18px; min-width: 0; justify-self: end; }
 .zen-root .zen-whisper { display: inline-flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--z-ink3); max-width: 300px; min-width: 0; transition: color .25s; }
 .zen-root .zen-whisper:hover { color: var(--z-ink); }
 .zen-whisper-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 300; animation: zen-in .35s var(--z-ease) both; }
@@ -84,23 +84,23 @@ export const CSS_SHELL = `
 
 /* ---------- session row: type, weight, a breathing dot, a hairline ---------- */
 .zen-root.zen-row { position: relative; display: flex; flex-direction: column; width: 100%; padding: 6.5px 24px 6.5px 28px; font: 13px/1.5 var(--z-sans); text-align: left; }
-.zen-row[aria-current="true"] { padding-top: 8px; padding-bottom: 8px; }
+.zen-row[aria-current="true"] { padding-top: 8px; padding-bottom: 8px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .zen-row-main { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .zen-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.8px; letter-spacing: .01em; transition: transform .26s var(--z-ease), color .25s; }
 .zen-row:hover .zen-title { color: var(--z-ink); transform: translateX(3px); }
 .zen-row[data-status="waiting"] .zen-title { font-weight: 600; color: var(--z-ink); }
 .zen-row[data-status="running"] .zen-title, .zen-row[data-status="done"] .zen-title { font-weight: 400; color: var(--z-ink); }
-.zen-row[data-status="error"] .zen-title { font-weight: 600; color: var(--z-err); }
+.zen-row[data-status="error"] .zen-title { font-weight: 600; color: var(--z-ink); }
 .zen-row[data-status="idle"] .zen-title, .zen-row[data-status="busy"] .zen-title { font-weight: 300; color: var(--z-ink2); }
 .zen-row[data-status="merged"] .zen-title { font-weight: 300; color: var(--z-ink3); }
 .zen-row[aria-current="true"] .zen-title { color: var(--z-ink); font-weight: 600; }
-.zen-row[aria-current="true"][data-status="error"] .zen-title { color: var(--z-err); }
-.zen-stag { flex: none; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 10.5px var(--z-mono); letter-spacing: .02em; color: var(--z-ink4); font-variant-numeric: tabular-nums; }
+.zen-stag { flex: none; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 10.5px var(--z-mono); letter-spacing: .02em; color: var(--z-ink4); font-variant-numeric: tabular-nums; }
 .zen-row[data-status="waiting"] .zen-stag { font: 500 11px var(--z-sans); color: var(--z-wait); }
 .zen-row[data-status="running"] .zen-stag { color: var(--z-ok); }
 .zen-row[data-status="done"] .zen-stag { color: var(--info); }
-.zen-row[data-status="error"] .zen-stag { color: var(--z-err); font-weight: 600; }
-.zen-sline { height: 1px; margin: 5px -24px 0 23px; position: relative; }
+.zen-row[data-status="error"] .zen-stag { font: 500 11px var(--z-sans); color: var(--z-err); }
+.zen-row[data-status="running"] .zen-stag, .zen-row[data-status="done"] .zen-stag { font: 500 11px var(--z-sans); }
+.zen-sline { height: 1px; margin: 5px 0 0 23px; position: relative; }
 .zen-sline[data-on="true"] { background: var(--zc); transform-origin: left center; animation: zen-draw .42s var(--z-ease) both; }
 .zen-sline[data-on="true"]::after { content: ""; position: absolute; right: 0; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--zc); }
 .zen-ssub { margin: 5px 0 0 23px; font: 10.5px var(--z-mono); color: var(--z-ink3); display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; animation: zen-in .35s var(--z-ease) both; }

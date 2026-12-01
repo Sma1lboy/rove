@@ -1,5 +1,5 @@
 import React from "react"
-import { Css, Dot, type State, look, setView, stateOf, statusWord, useView, words } from "./shared.tsx"
+import { Css, Dot, type State, StateTag, look, sessionInk, setView, stateOf, useView, words } from "./shared.tsx"
 
 interface Props {
   readonly locale?: string
@@ -38,12 +38,12 @@ export default function SessionHeader({ data, locale }: Props) {
     <div className={`zen-root zen-head${data.narrow ? " zen-narrow" : ""}`}>
       <Css />
       <div className="zen-head-left">
-        <Dot status={status} color={status === "error" ? "var(--z-err)" : data.engineColor} />
+        <Dot status={status} color={sessionInk(state, data.statusKind)} />
         <h1 className="zen-h1" title={data.title}>
           {data.title}
         </h1>
         <span className="zen-state" data-status={status}>
-          {data.statusKind === "idle" ? w[state] : statusWord(w, data.statusKind)}
+          <StateTag w={w} state={state} statusKind={data.statusKind} />
         </span>
       </div>
       <div className="zen-meta">

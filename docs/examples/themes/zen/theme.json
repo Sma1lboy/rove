@@ -283,7 +283,7 @@
     "radius": 2,
     "radiusSm": 2,
     "radiusXs": 0,
-    "railWidth": 340,
+    "railWidth": 360,
     "panelWidth": 420
   },
   "slots": {
@@ -313,7 +313,7 @@
     },
     "session.footer": {
       "component": "components/SessionFooter.tsx",
-      "data": ["usage", "files"]
+      "data": ["usage"]
     },
     "phone.topBar": {
       "component": "components/Phone.tsx",

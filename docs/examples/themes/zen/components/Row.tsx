@@ -1,6 +1,6 @@
 import type React from "react"
 import { type CSSProperties, useEffect, useRef, useState } from "react"
-import { Css, Dot, type State, look, stateOf, verb, words } from "./shared.tsx"
+import { Css, Dot, type State, StateTag, look, sessionInk, stateOf, verb, words } from "./shared.tsx"
 
 interface Props {
   readonly locale?: string
@@ -16,7 +16,7 @@ interface Props {
     readonly depth: number
     readonly pr?: { readonly number: number; readonly state: string }
     readonly age?: string
-    readonly diffStats?: { readonly added: number; readonly removed: number }
+    readonly diffStats?: { readonly files?: number; readonly added: number; readonly removed: number }
     readonly activity?: readonly { sessionId: string; kind: string; at: number; detail: string }[]
     readonly onSelect: () => void
     readonly onMenu?: (event: unknown) => void
@@ -44,17 +44,11 @@ export default function Row({ data, locale, slot }: Props & { readonly slot?: st
   }, [lastAt])
 
   // A running session says what it is doing; a quiet one whose PR is in says that, and otherwise nothing.
-  const tag =
-    data.statusKind === "attention"
-      ? w.error
-      : state === "working"
-        ? verb(lastTool?.detail ?? "") || w.working
-        : state === "idle"
-          ? data.pr?.state === "merged"
-            ? w.merged
-            : ""
-          : w[state]
-  const color = status === "error" ? "var(--z-err)" : (data.engineColor ?? "var(--z-ink3)")
+  // A quiet session whose PR is in says so; otherwise the tag is the state, and a running one adds what it is doing.
+  const doing = state === "working" ? verb(lastTool?.detail ?? "") : ""
+  const quiet = state === "idle" && data.statusKind !== "attention"
+  const color = sessionInk(state, data.statusKind)
+  const uncommitted = data.diffStats ? data.diffStats.files || data.diffStats.added + data.diffStats.removed : 0
   return (
     <button
       type="button"
@@ -68,23 +62,34 @@ export default function Row({ data, locale, slot }: Props & { readonly slot?: st
       <Css />
       <span className="zen-row-main">
         <span className={burst ? "zen-burst-wrap" : undefined} style={{ display: "contents" }}>
-          <Dot status={status} color={data.engineColor} />
+          <Dot status={status} color={color} />
         </span>
         <span className="zen-title">{data.title}</span>
         <span className="zen-stag">
-          {tag}
-          {data.selected && tag && data.age ? ` · ${data.age}` : ""}
+          {quiet ? (
+            data.pr?.state === "merged" && w.merged
+          ) : (
+            <StateTag w={w} state={state} statusKind={data.statusKind} />
+          )}
+          {doing && ` · ${doing}`}
         </span>
       </span>
       <span className="zen-sline" data-on={data.selected} />
       {data.selected && (
         <span className="zen-ssub">
           <span className="zen-br">{data.branch ?? data.worktree ?? "—"}</span>
-          {data.diffStats && (data.diffStats.added > 0 || data.diffStats.removed > 0) && (
+          {data.age && (
             <>
               <span>·</span>
-              <span className="zen-add">+{data.diffStats.added}</span>
-              <span className="zen-rem">−{data.diffStats.removed}</span>
+              <span>{data.age}</span>
+            </>
+          )}
+          {uncommitted > 0 && (
+            <>
+              <span>·</span>
+              <span>
+                {uncommitted} {uncommitted === 1 ? w.uncommittedFile : w.uncommittedFiles}
+              </span>
             </>
           )}
         </span>

@@ -64,7 +64,9 @@ export function slotSession(
     state: stateOf(row),
     since: row.rowStatus?.since ?? 0,
     ahead: aheadOf(row),
-    diffStats: changes ? { files: 0, added: changes.added, removed: changes.deleted } : undefined,
+    diffStats: changes
+      ? { files: changes.added + changes.deleted, added: changes.added, removed: changes.deleted }
+      : undefined,
     pr: row.pr?.number
       ? { number: row.pr.number, state: row.pr.lifecycle, url: row.pr.url, checkState: row.pr.checkState }
       : undefined,

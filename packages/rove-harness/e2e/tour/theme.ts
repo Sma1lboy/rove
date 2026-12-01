@@ -63,6 +63,28 @@ const PAGING: readonly Line[] = [
   { at: 48, role: "assistant", tokens: 39_800, content: [say("`rows` was never imported in this file. Checking where it lives."), call("p5", "Bash", { command: "grep -rn 'export const rows' src", description: "Find the rows export" })] },
 ]
 
+const STORE: readonly Line[] = [
+  { at: 0, role: "user", content: "Sessions live in process memory, so a deploy logs everyone out. Move them to a store." },
+  { at: 6, role: "assistant", tokens: 22_400, content: [call("s1", "Grep", { pattern: "sessions", path: "src" })] },
+  { at: 7, role: "user", content: [result("s1", "src/math.ts: no matches\npackage.json: no session library installed")] },
+  { at: 15, role: "assistant", tokens: 24_900, content: [call("s2", "Read", { file_path: "package.json" })] },
+  { at: 16, role: "user", content: [result("s2", '     1\t{\n     2\t  "name": "acme-api",\n     3\t  "version": "1.0.0"\n     4\t}\n')] },
+  {
+    at: 24,
+    role: "assistant",
+    tokens: 26_300,
+    content: [say("Nothing here talks to Redis or Postgres yet, so either one is a new dependency. Which store should sessions go in?")],
+  },
+]
+
+const LOCKFILE: readonly Line[] = [
+  { at: 0, role: "user", content: "Bump every dependency to its latest minor and make sure the build still passes." },
+  { at: 5, role: "assistant", tokens: 15_100, content: [call("l1", "Bash", { command: "npm outdated", description: "List outdated packages" })] },
+  { at: 9, role: "user", content: [result("l1", "Package  Current  Wanted  Latest\nvite     5.2.0    5.4.8   5.4.8")] },
+  { at: 14, role: "assistant", tokens: 16_000, content: [call("l2", "Bash", { command: "npm install vite@5.4.8", description: "Bump vite" })] },
+  { at: 31, role: "user", content: [result("l2", "npm error code ENOTFOUND\nnpm error network request to https://registry.npmjs.org/vite failed", true)] },
+]
+
 const projectDir = (cwd: string) => cwd.replace(/[^a-zA-Z0-9]/g, "-")
 
 async function writeConversation(h: Home, cwd: string, sessionId: string, lines: readonly Line[], endedAgo: number): Promise<void> {
@@ -103,6 +125,8 @@ export async function seedTheme(h: Home, repos: { api: string; web: string }, pa
   }
   const usage = add(repos.web, THEME_READY, "dunlin")
   const paging = add(repos.api, "Page the audit log", "stilt")
+  const store = add(repos.api, "Choose a session store", "plover")
+  const lockfile = add(repos.web, "Bump the lockfile", "godwit")
   const usageDir = await worktree(h, usage.taskId)
   const pagingDir = await worktree(h, paging.taskId)
   sh(
@@ -115,11 +139,32 @@ git commit -qam "docs: usage section"`,
   sh(
     h.root,
     pagingDir,
-    `printf 'export function listAudit(after = 0, limit = 50) {\\n  return rows.filter((row) => row.id > after).slice(0, limit)\\n}\\n' > src/audit.ts`,
+    `printf 'export function listAudit() {\\n  return rows\\n}\\n' > src/audit.ts
+git add -A && git commit -qm "audit: list every row"
+printf 'export function listAudit(after = 0, limit = 50) {\\n  return rows.filter((row) => row.id > after).slice(0, limit)\\n}\\n' > src/audit.ts`,
     h.env,
   )
-  await writeConversation(h, usageDir, pinned(usage.taskId), USAGE, 9 * 60)
-  await writeConversation(h, pagingDir, pinned(paging.taskId), PAGING, 20)
+  await writeConversation(h, usageDir, pinned(usage.taskId), USAGE, 8)
+  await writeConversation(h, pagingDir, pinned(paging.taskId), PAGING, 3)
+  await writeConversation(h, await worktree(h, store.taskId), pinned(store.taskId), STORE, 6)
+  await writeConversation(h, await worktree(h, lockfile.taskId), pinned(lockfile.taskId), LOCKFILE, 4)
+  api(h, [
+    "gate-raise",
+    "--task-id",
+    store.taskId,
+    "--tab",
+    "tab-1",
+    "--question",
+    "Which store should sessions go in?",
+    "--option",
+    "redis=Redis",
+    "--option",
+    "postgres=Postgres, in the existing database",
+    "--recommend",
+    "postgres",
+  ])
+  api(h, ["engine-report", "--task-id", store.taskId, "--tab", "tab-1", "--kind", "awaiting-input"])
+  api(h, ["engine-report", "--task-id", lockfile.taskId, "--tab", "tab-1", "--kind", "turn-failed"])
   api(h, ["engine-report", "--task-id", usage.taskId, "--tab", "tab-1", "--kind", "turn-complete"])
   api(h, ["engine-report", "--task-id", paging.taskId, "--tab", "tab-1", "--kind", "turn-start"])
   rove(h, ["theme", "add", packageDir, "--use"])

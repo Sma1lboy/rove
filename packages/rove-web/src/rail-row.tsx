@@ -190,7 +190,7 @@ export function rowSlotData(props: RowProps, manifest: ThemePackageManifest | un
   const status = row.fold?.collapsed ? props.rollup : task.rowStatus
   const diffStats =
     task.changes && !("unreadable" in task.changes)
-      ? { files: 0, added: task.changes.added, removed: task.changes.deleted }
+      ? { files: task.changes.added + task.changes.deleted, added: task.changes.added, removed: task.changes.deleted }
       : undefined
   const ageMs = task.activity?.forMs
   const age =

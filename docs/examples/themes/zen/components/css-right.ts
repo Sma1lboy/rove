@@ -17,13 +17,12 @@ export const CSS_RIGHT = `
 .zen-rove > * { flex: 1; min-height: 0; }
 
 /* the dry garden */
-.zen-garden { position: relative; height: 324px; flex: none; border-bottom: 1px solid var(--z-hair); overflow: hidden; cursor: crosshair; }
-.zen-garden canvas { width: 100%; height: 100%; display: block; }
+.zen-garden { position: relative; flex: none; border-bottom: 1px solid var(--z-hair); overflow: hidden; cursor: crosshair; }
+.zen-garden canvas { width: 100%; height: 262px; display: block; }
 .zen-gcap { z-index: 1; position: absolute; top: 13px; left: 26px; right: 26px; display: flex; justify-content: space-between; align-items: baseline; pointer-events: none; }
 .zen-gcap-title { font: 12.5px var(--z-serif); color: var(--z-ink2); letter-spacing: .14em; }
 .zen-gcap-stat { font: 10.5px var(--z-mono); color: var(--z-ink3); }
-.zen-glegend { z-index: 1; position: absolute; bottom: 10px; left: 26px; right: 26px; display: flex; justify-content: space-between; gap: 12px; pointer-events: none; font-size: 10.5px; color: var(--z-ink3); white-space: nowrap; }
-.zen-glegend span { overflow: hidden; text-overflow: ellipsis; }
+.zen-glegend { padding: 2px 26px 12px; pointer-events: none; font-size: 11px; line-height: 1.45; color: var(--z-ink2); }
 .zen-glegend .zen-ghint { font-weight: 300; color: var(--z-ink4); flex: none; }
 
 /* stat cells */

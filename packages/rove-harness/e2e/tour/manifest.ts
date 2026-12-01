@@ -73,8 +73,8 @@ export const MANIFEST: readonly Entry[] = [
   themed("running", "Theme package: a session mid-turn, one tool call failed", "Page the audit log", {
     steps: [{ report: { title: "Page the audit log", kind: "turn-start" } }, { click: { has: "Page the audit log" } }],
   }),
-  themed("waiting", "Theme package: a session waiting on you, no conversation", "Add rate limiting to /auth"),
-  themed("failed", "Theme package: a session whose turn failed", "Upgrade React to 19"),
+  themed("waiting", "Theme package: a session waiting on an answer to its question", "Choose a session store"),
+  themed("failed", "Theme package: a session whose turn failed on a command", "Bump the lockfile"),
   themed("live", "Theme package: a tool call reported while the page is open", "Add a usage section", {
     on: ["desktop"],
     variants: undefined,

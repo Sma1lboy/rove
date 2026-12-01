@@ -1,6 +1,6 @@
 import React, { useState } from "react"
 import Garden, { type GardenSession } from "./Garden.tsx"
-import { STATES, hm, kilo, span, stateOf, verb, words } from "./shared.tsx"
+import { STATES, hm, kilo, span, stateLabel, stateOf, verb, words } from "./shared.tsx"
 
 interface Session extends GardenSession {
   readonly since?: number
@@ -76,7 +76,7 @@ export default function Pulse({ data, locale }: { data: PulseData; locale?: stri
   const cells = [
     me && inState && (
       <div key="state" className="zen-mcell">
-        <div className="zen-mlabel">{w[stateOfSession(me)]}</div>
+        <div className="zen-mlabel">{stateLabel(w, stateOfSession(me), me.statusKind)}</div>
         <div className="zen-mval">
           {inState.n}
           <span className="zen-msub">{inState.u}</span>
@@ -96,8 +96,8 @@ export default function Pulse({ data, locale }: { data: PulseData; locale?: stri
       <div key="lines" className="zen-mcell">
         <div className="zen-mlabel">{w.uncommitted}</div>
         <div className="zen-mval">
-          <span className="zen-add">+{add}</span>
-          <span className="zen-rem">−{rem}</span>
+          {total}
+          <span className="zen-msub">{total === 1 ? w.file : w.files}</span>
         </div>
       </div>
     ),
@@ -150,7 +150,7 @@ export default function Pulse({ data, locale }: { data: PulseData; locale?: stri
           <div className="zen-glegend">
             <span>
               {hovered
-                ? `${hovered.s.title} · ${w[stateOfSession(hovered.s)]}${hovered.lastAt ? ` · ${w.lastActive} ${ago(hovered.lastAt)}` : ""}`
+                ? `${hovered.s.title} · ${stateLabel(w, stateOfSession(hovered.s), hovered.s.statusKind)}${hovered.lastAt ? ` · ${w.lastActive} ${ago(hovered.lastAt)}` : ""}`
                 : w.gardenKey}
             </span>
           </div>
@@ -158,12 +158,6 @@ export default function Pulse({ data, locale }: { data: PulseData; locale?: stri
         {cells.length > 0 && (
           <div className="zen-metrics" style={{ gridTemplateColumns: `repeat(${cells.length}, 1fr)` }}>
             {cells}
-          </div>
-        )}
-        {total > 0 && (
-          <div className="zen-ratio">
-            <i style={{ width: `${(add / total) * 100}%`, background: "var(--z-ok)" }} />
-            <i style={{ width: `${(rem / total) * 100}%`, background: "var(--z-err)" }} />
           </div>
         )}
         <div className="zen-trace-head">

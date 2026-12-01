@@ -107,7 +107,7 @@ export function layout(sessions: readonly GardenSession[], activity: Activity, w
       // A session with no time on record sits on the day ring: nothing says it moved lately.
       const quiet = last ? drift(now - last) : 1
       // With company, "now" is a small ring, not a point: several sessions at work must not pile up.
-      const r = ordered.length > 1 ? 0.14 + 0.86 * quiet : quiet
+      const r = ordered.length > 1 ? 0.3 + 0.7 * quiet : quiet
       const a = ((i + 0.5) / ordered.length) * 6.283 + hash(name) * 6.283
       stones.push({
         s,

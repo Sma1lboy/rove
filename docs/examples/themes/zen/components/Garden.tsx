@@ -34,6 +34,8 @@ interface Ripple {
   alpha: number
 }
 
+/** A stone, and the ripples from it, take the ink of its session's state: the top bar's colours. */
+const STATE_PIGMENT: Record<string, string> = { running: "OK", waiting: "WAIT", done: "INFO", error: "ERR" }
 const MAX_RIPPLES = 4
 const FRESH_MS = 10_000
 
@@ -83,7 +85,7 @@ export default function Garden({ sessions, activity, onHover, rest }: Props) {
     const st = live.current.stones.find((p) => p.s.id === id)
     const as = RIPPLES[kind]
     if (!st || !as) return
-    const color = as.color ?? st.s.engineColor ?? "INK2"
+    const color = as.color ?? STATE_PIGMENT[st.status] ?? "INK2"
     addRipple(ripples.current, { id, x: st.x, y: st.y, r: 5, max: as.max, color, strength: as.strength, alpha: 0.78 })
   }
 
@@ -118,7 +120,6 @@ export default function Garden({ sessions, activity, onHover, rest }: Props) {
     const ctx = cv.getContext("2d")
     if (!ctx) return
     let raf = 0
-    let lastAmbient = 0
     const resize = () => {
       const r = cv.getBoundingClientRect()
       if (!r.width || !r.height) return
@@ -143,7 +144,10 @@ export default function Garden({ sessions, activity, onHover, rest }: Props) {
       const paper = css.getPropertyValue("--paper").trim() || "#000"
       const err = css.getPropertyValue("--error").trim() || "#e66"
       const wait = css.getPropertyValue("--warning").trim() || "#ec6"
-      const pigment = (c: string) => (c === "ERR" ? err : c === "WAIT" ? wait : c === "INK2" ? ink2 : c)
+      const ok = css.getPropertyValue("--success").trim() || "#9c8"
+      const info = css.getPropertyValue("--info").trim() || "#6af"
+      const named: Record<string, string> = { ERR: err, WAIT: wait, OK: ok, INFO: info, INK2: ink2 }
+      const pigment = (c: string) => named[c] ?? c
       ctx.clearRect(0, 0, w, h)
 
       const rs = ripples.current
@@ -153,23 +157,6 @@ export default function Garden({ sessions, activity, onHover, rest }: Props) {
         rp.alpha = Math.max(0, (1 - rp.r / rp.max) * 0.72)
         if (rp.r >= rp.max) rs.splice(i, 1)
       }
-      // A running session keeps a slow wave going from its stone: motion only while something really runs.
-      const runners = stones.filter((p) => p.status === "running")
-      if (!still() && runners.length && ts - lastAmbient > 3200) {
-        lastAmbient = ts
-        const p = runners[Math.floor(t / 3.2) % runners.length]
-        addRipple(rs, {
-          id: p.s.id,
-          x: p.x,
-          y: p.y,
-          r: 5,
-          max: 135,
-          color: p.s.engineColor ?? "INK2",
-          strength: 0.95,
-          alpha: 0.78,
-        })
-      }
-
       // 1. raked sand
       const lines = 26
       const top = 40
@@ -210,18 +197,18 @@ export default function Garden({ sessions, activity, onHover, rest }: Props) {
       }
 
       // 2. repo names, quiet
-      ctx.globalAlpha = 0.22
+      ctx.globalAlpha = 0.6
       ctx.fillStyle = ink
-      ctx.font = '500 8.5px "SF Mono", Menlo, monospace'
+      ctx.font = '500 9.5px "SF Mono", Menlo, monospace'
       ctx.textAlign = "center"
-      for (const l of labels) ctx.fillText(l.name.slice(0, 18), l.x, l.y)
+      for (const l of labels) ctx.fillText(l.name.slice(0, 22), l.x, l.y)
 
-      const sel = stones.find((p) => p.s.selected)
+      const marks: { x: number; y: number }[] = []
       // 3. each cell's scale: a dotted ring an hour of quiet out, another a day out
       ctx.strokeStyle = ink
       ctx.lineWidth = 0.7
       ctx.setLineDash([1.5, 4])
-      ctx.font = '500 7.5px "SF Mono", Menlo, monospace'
+      ctx.font = '500 9px "SF Mono", Menlo, monospace'
       ctx.textAlign = "left"
       for (const cell of cells) {
         for (const [share, mark] of [
@@ -232,8 +219,10 @@ export default function Garden({ sessions, activity, onHover, rest }: Props) {
           ctx.beginPath()
           ctx.ellipse(cell.cx, cell.cy, cell.rx * share, cell.ry * share, 0, 0, Math.PI * 2)
           ctx.stroke()
-          ctx.globalAlpha = 0.34
-          ctx.fillText(mark, cell.cx + cell.rx * share * 0.72 + 3, cell.cy + cell.ry * share * 0.7 + 7)
+          ctx.globalAlpha = 0.6
+          const at = { x: cell.cx + cell.rx * share * 0.72 + 3, y: cell.cy + cell.ry * share * 0.7 + 7 }
+          marks.push({ x: at.x + 6, y: at.y - 3 })
+          ctx.fillText(mark, at.x, at.y)
         }
       }
       ctx.setLineDash([])
@@ -253,24 +242,12 @@ export default function Garden({ sessions, activity, onHover, rest }: Props) {
           ctx.stroke()
         }
       }
-      // 5. crosshair on the selected stone
-      if (sel) {
-        ctx.globalAlpha = 0.18
-        ctx.strokeStyle = ink
-        ctx.lineWidth = 0.7
-        ctx.beginPath()
-        ctx.moveTo(sel.x, 38)
-        ctx.lineTo(sel.x, h - 26)
-        ctx.moveTo(0, sel.y)
-        ctx.lineTo(w - 20, sel.y)
-        ctx.stroke()
-      }
       // 6. stones
       stones.forEach((p, idx) => {
         const { x, y, status } = p
         const isSel = p.s.selected
         const isHov = p.s.id === hover.current
-        const col = status === "error" ? err : (p.s.engineColor ?? ink2)
+        const col = pigment(STATE_PIGMENT[status] ?? "INK2")
         const phase = still() ? 0 : t * 2.1 + idx * 0.9
         ctx.save()
         if (isSel) {
@@ -348,19 +325,33 @@ export default function Garden({ sessions, activity, onHover, rest }: Props) {
           ctx.fill()
         }
         if (isSel || isHov) {
-          const label = p.s.title.length > 14 ? `${p.s.title.slice(0, 14)}…` : p.s.title
-          const right = x > w * 0.6
+          const label = p.s.title.length > 24 ? `${p.s.title.slice(0, 24)}…` : p.s.title
           ctx.save()
-          ctx.font = `${isSel ? 500 : 400} 10.5px "PingFang SC", -apple-system, sans-serif`
-          ctx.textAlign = right ? "right" : "left"
+          ctx.globalAlpha = 1
+          ctx.font = `${isSel ? 500 : 400} 11.5px "PingFang SC", -apple-system, sans-serif`
+          const tw = ctx.measureText(label).width
+          // Beside the stone, else above or below it: the first place inside the field that covers no other stone.
+          const places = [
+            { lx: x + 16, ly: y, align: "left" as const, x0: x + 16 },
+            { lx: x - 16, ly: y, align: "right" as const, x0: x - 16 - tw },
+            { lx: x, ly: y - 20, align: "center" as const, x0: x - tw / 2 },
+            { lx: x, ly: y + 20, align: "center" as const, x0: x - tw / 2 },
+            { lx: x, ly: y - 36, align: "center" as const, x0: x - tw / 2 },
+            { lx: x, ly: y + 36, align: "center" as const, x0: x - tw / 2 },
+          ]
+          const covered = (at: (typeof places)[number]) =>
+            [...stones.filter((q) => q !== p), ...marks].filter(
+              (q) => q.x > at.x0 - 12 && q.x < at.x0 + tw + 8 && Math.abs(q.y - at.ly) < 15,
+            ).length + (at.x0 < 6 || at.x0 + tw > w - 6 ? 100 : 0)
+          const at = places.reduce((best, next) => (covered(next) < covered(best) ? next : best))
+          ctx.textAlign = at.align
           ctx.textBaseline = "middle"
-          const lx = right ? x - 16 : x + 16
           ctx.lineJoin = "round"
           ctx.lineWidth = 4
           ctx.strokeStyle = paper
-          ctx.strokeText(label, lx, y - 0.5)
+          ctx.strokeText(label, at.lx, at.ly - 0.5)
           ctx.fillStyle = isSel ? ink : ink2
-          ctx.fillText(label, lx, y - 0.5)
+          ctx.fillText(label, at.lx, at.ly - 0.5)
           ctx.restore()
         }
       })
