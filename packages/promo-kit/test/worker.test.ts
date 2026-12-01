@@ -89,7 +89,6 @@ test("members save copy versions and log sends; the list shows who sent it", asy
 
   const saved = await (await call("/api/items/a/versions", ann, { posts: ["v2", "reply"] })).json()
   expect(saved.versions.map((v: { by: string }) => v.by)).toEqual(["上传", "ann@x.com"])
-  // Saving identical copy adds no version.
   expect((await (await call("/api/items/a/versions", bob, { posts: ["v2", "reply"] })).json()).versions).toHaveLength(2)
 
   expect((await call("/api/items/a/events", bob, { action: "send" })).status).toBe(200)
@@ -126,7 +125,6 @@ test("an item keeps its created stamp across re-pushes; older items get it from 
 
   const first = await (await put(item)).json()
   expect(first.created).toBe(first.updated)
-  // A client-sent `created` is ignored, and a re-push only moves `updated`.
   const again = await (await put({ ...item, created: "1999-01-01T00:00:00.000Z", posts: ["y"] })).json()
   expect(again.created).toBe(first.created)
   expect(again.updated >= first.updated).toBe(true)
@@ -157,7 +155,6 @@ test("an item can carry images, or images and a video; one with no attachment is
     (await put("bad", { title: "P", media: [{ key: "bad/1.pdf", size: 1, kind: "document" }], posts: ["x"] })).status,
   ).toBe(400)
 
-  // A video item re-pushed as images drops the old video instead of showing both.
   await put("swap", { title: "S", video: { key: "swap/video.mp4", size: 1 }, posts: ["x"] })
   const swapped = await (await put("swap", { title: "S", media: images, posts: ["x"] })).json()
   expect(swapped.video).toBeUndefined()

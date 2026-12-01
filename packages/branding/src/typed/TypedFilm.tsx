@@ -1,6 +1,3 @@
-// The typed film: Rove sells itself by being used. Eight prompts get typed, each leaves
-// a row in one task list, and the pull-back at the end shows the list as the summary.
-// Copy lives in copy.ts (one entry per language), beats in timeline.ts.
 
 import { AbsoluteFill, useCurrentFrame } from "remotion"
 import { P, Wordmark } from "../promo/promo-theme"
@@ -11,7 +8,6 @@ import { at, CARD, cardStart, CHAPTERS, chapterAt, cutAt, FINALE_START, WIPE } f
 
 type Cam = { tx: number; ty: number; s: number }
 
-/** Park world row `y` on the line the eye rests on. */
 const focus = (y: number, s = 1.5): Cam => ({ tx: 200, ty: 500 - (y + 36) * s, s })
 
 const SHOTS: { f: number; d: number; cam: Cam }[] = [
@@ -66,7 +62,6 @@ const DotGrid: React.FC = () => (
   />
 )
 
-/** The opening: launch rove, then the claim, typed. */
 const Intro: React.FC<{ frame: number; lang: Lang }> = ({ frame, lang }) => {
   const c = COPY[lang]
   const launched = frame >= 62
@@ -123,7 +118,6 @@ const Intro: React.FC<{ frame: number; lang: Lang }> = ({ frame, lang }) => {
   )
 }
 
-/** The end card: a dot becomes the wordmark, then the line and where to get it. */
 const EndCard: React.FC<{ t: number; tagline: string }> = ({ t, tagline }) => {
   const mark = rise(t, 104, 14)
   const line = rise(t, 150, 16)
@@ -153,7 +147,6 @@ export const TypedFilm: React.FC<{ lang?: Lang }> = ({ lang = "en" }) => {
 
   const cam = cameraAt(frame)
   const prev = cameraAt(frame - 1)
-  // A cheap stand-in for motion blur: soften the stage in proportion to camera speed.
   const blur = Math.min(7, (Math.abs(cam.tx - prev.tx) + Math.abs(cam.ty - prev.ty)) * 0.12)
   const stageOut = prog(tEnd, 96, 20)
   const phone = ch === 7 ? rise(frame, at(7, 34), 24) * (1 - prog(tEnd, 0, 24)) : 0

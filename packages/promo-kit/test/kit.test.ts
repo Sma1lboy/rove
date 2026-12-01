@@ -19,8 +19,8 @@ test("probe reads mvhd duration and codec inside moov only", () => {
     return b
   }
   const mvhd = new Uint8Array(100)
-  new DataView(mvhd.buffer).setUint32(12, 1000) // timescale
-  new DataView(mvhd.buffer).setUint32(16, 42500) // duration
+  new DataView(mvhd.buffer).setUint32(12, 1000)
+  new DataView(mvhd.buffer).setUint32(16, 42500)
   const cat = (...a: Uint8Array[]) => Uint8Array.from(a.flatMap((x) => [...x]))
   const mdat = box("mdat", new TextEncoder().encode("hvc1 noise in media data"))
   const moov = box("moov", cat(box("mvhd", mvhd), box("stsd", new TextEncoder().encode("....avc1"))))

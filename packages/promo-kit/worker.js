@@ -1,17 +1,6 @@
-// promo-kit: team X promo library. Static page + R2 media (videos, images) + a tiny JSON index.
-// Reads need a verified Cloudflare Access JWT (header, or the CF_Authorization
-// cookie on /api/*, which Access bypasses at the edge) or an upload token.
-// Writes need an upload token: the UPLOAD_TOKEN secret, or a per-user token a
-// logged-in member mints at POST /api/token. The site never talks to X.
-//
-// Gate: with ACCESS_TEAM / ACCESS_AUD unset every browser request is denied,
-// so the domain stays closed until the Access app exists.
-
 const INDEX = "index.json"
-// ':' can't appear in item ids or upload keys, so writers can never reach these.
 const TOK = "auth:tok/"
 const USER = "auth:user/"
-// Per-item history: copy versions [{posts, by, at}] and member actions [{action, post?, by, at}].
 const VERSIONS = "meta:versions/"
 const EVENTS = "meta:events/"
 const ACTIONS = new Set(["send", "download", "copy"])
@@ -27,7 +16,6 @@ const b64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("")
 const sha256 = async (s) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))
 
-// Returns the Access identity (email, or "(service)" for service tokens) or null.
 async function accessUser(req, env) {
   if (env.DEV_NO_ACCESS === "1") return "dev@local"
   const jwt =
@@ -55,7 +43,6 @@ async function accessUser(req, env) {
   }
 }
 
-// Returns who owns the bearer upload token, or null.
 async function tokenUser(req, env) {
   const t = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1]
   if (!t) return null
@@ -64,7 +51,6 @@ async function tokenUser(req, env) {
   return o ? (await o.json()).email : null
 }
 
-// One token per email: minting again revokes the previous one.
 async function mintToken(env, email) {
   const token = "pk_" + hex(crypto.getRandomValues(new Uint8Array(32)))
   const hash = await sha256(token)
@@ -79,7 +65,6 @@ async function readIndex(env) {
   const o = await env.BUCKET.get(INDEX)
   return o ? o.json() : { items: [] }
 }
-// ponytail: read-modify-write on one JSON object; fine for one uploader, move to per-item keys if several push at once.
 const writeIndex = (env, idx) =>
   env.BUCKET.put(INDEX, JSON.stringify(idx), { httpMetadata: { contentType: "application/json" } })
 
@@ -87,14 +72,12 @@ const readList = async (env, key) => {
   const o = await env.BUCKET.get(key)
   return o ? o.json() : []
 }
-// ponytail: read-modify-write per item; two saves in the same instant can drop one. Use a Durable Object if that bites.
 async function append(env, key, entry) {
   const list = await readList(env, key)
   list.push({ ...entry, at: new Date().toISOString() })
   await env.BUCKET.put(key, JSON.stringify(list))
   return list
 }
-// Items pushed before history existed get their current copy as version 1.
 async function versionsOf(env, item) {
   const list = await readList(env, VERSIONS + item.id)
   return list.length ? list : [{ posts: item.posts, by: "上传", at: item.updated }]
@@ -107,7 +90,6 @@ async function saveVersion(env, item, posts, by) {
   item.posts = posts
   return list
 }
-// Items pushed before `created` existed: their first copy version is when they arrived.
 async function backfillCreated(env, idx) {
   const missing = idx.items.filter((it) => !it.created)
   if (!missing.length) return
@@ -147,14 +129,12 @@ async function api(req, env, url, writer, viewer) {
   if (path === "/api/items" && req.method === "GET") {
     const idx = await readIndex(env)
     await backfillCreated(env, idx)
-    // ponytail: one R2 read per item for the "who sent it" badge; fine for dozens of items.
     const sends = await Promise.all(
       idx.items.map(async (it) => (await readList(env, EVENTS + it.id)).filter((e) => e.action === "send")),
     )
     return json({ me: who, items: idx.items.map((it, i) => ({ ...it, sends: sends[i] })) })
   }
 
-  // Member routes: any logged-in browser or token holder, same-origin only.
   const hm = path.match(/^\/api\/items\/([\w-]+)\/(history|versions|events)$/)
   if (hm) {
     if (req.headers.get("sec-fetch-site") === "cross-site") return json({ error: "cross-site" }, 403)
@@ -189,7 +169,6 @@ async function api(req, env, url, writer, viewer) {
 
   if (m && req.method === "PUT") {
     const item = await req.json()
-    // An item carries media[] (videos and images); one pushed before images were allowed has only video.
     const hasMedia =
       Array.isArray(item.media) &&
       item.media.length > 0 &&
@@ -212,7 +191,6 @@ async function api(req, env, url, writer, viewer) {
       const posts = item.posts
       item.posts = idx.items[i].posts
       idx.items[i] = { ...idx.items[i], ...item }
-      // A re-push replaces the attachments whole: no video left over from the previous set.
       if (hasMedia && !item.video) delete idx.items[i].video
       if (!item.cover) delete idx.items[i].cover
       await saveVersion(env, idx.items[i], posts, writer)
@@ -242,7 +220,6 @@ async function api(req, env, url, writer, viewer) {
     return json({ ok: true })
   }
 
-  // Multipart upload through the Worker (request bodies cap at 100MB, videos go to 512MB).
   const key = url.searchParams.get("key")
   if (path.startsWith("/api/upload") && !validKey(key)) return json({ error: "bad key" }, 400)
   if (path === "/api/upload" && req.method === "POST") {

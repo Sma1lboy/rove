@@ -1,4 +1,3 @@
-// The inbox routes against in-memory Durable Object doubles: storage, tagged sockets, namespaces.
 import { describe, expect, test } from "bun:test"
 import { type InboxEnv, InboxGuard, InboxRoom, inboxFetch } from "../src/inbox.ts"
 
@@ -14,7 +13,6 @@ class FakeState {
   }
 }
 
-/** A bridge: answers every forwarded message with `status`, or throws on send when `dead`. */
 class FakeSocket {
   constructor(
     readonly room: () => InboxRoom,
@@ -35,7 +33,6 @@ function relay() {
   const rooms = new Map<string, { room: InboxRoom; state: FakeState }>()
   const guards = new Map<string, InboxGuard>()
   const env = {} as InboxEnv
-  // A stub's fetch takes (url, init) as well as a Request.
   const ns = (get: (name: string) => { fetch(r: Request): Promise<Response> }) => ({
     idFromName: (name: string) => name,
     get: (name: string) => ({

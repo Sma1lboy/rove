@@ -1,35 +1,14 @@
-// Vendored from relay-kit (https://github.com/nanami-0713/relay-kit, MIT, see LICENSE-relay-kit) at
-// 8159a643b3e9fc57c5768e9477c3f14a98700776, workers/relay/src/index.ts. Rove's additions are the abuse
-// limits of a shared, hosted relay: a per-IP connect rate, phones per room, and a daily byte budget per room.
-//
-// relay-e2e/v1 relay server for Cloudflare Workers.
-// Behavior spec: PROTOCOL.md §3-§5. The server is a blind byte pump:
-// it routes by sha256(routingToken), assigns tunnel ids, wraps/unwraps
-// wmsg frames, and never sees plaintext (E2E is enforced by path design).
-//
-// Sockets use the WebSocket Hibernation API: the isolate is evicted while
-// connections stay open, so idle duration bills ~zero. (With plain
-// ws.accept() the always-on agent sockets pinned their DOs in memory 24/7
-// — 2 x 86,400s x 0.125GB = 21.6k GB-s/day against the 13k free tier.)
-// Per-socket state therefore lives in the socket attachment (role, tunnel
-// id, pending deadline) and in storage (early-frame buffer), never in
-// closures — those die with the isolate.
-
 import { type InboxEnv, inboxFetch } from "./inbox.ts"
 
 export { InboxGuard, InboxRoom } from "./inbox.ts"
 
 export interface Env extends InboxEnv {
   RELAY_ROOM: DurableObjectNamespace
-  /** Cloudflare rate limiting binding: connects per client IP per minute. */
   CONNECTS?: { limit(opts: { key: string }): Promise<{ success: boolean }> }
 }
 
-/** Every open phone of one pairing: a person's browsers and app, with headroom. */
 const MAX_PHONES = 8
-/** Bytes a room may relay per UTC day, both directions. Far above a day of terminal use; stops a free proxy. */
 const DAILY_BYTES = 2 * 1024 ** 3
-/** How often the running count is written down: an evicted isolate forgets at most this much. */
 const PERSIST_EVERY = 8 * 1024 ** 2
 
 const encoder = new TextEncoder()
@@ -54,18 +33,10 @@ function abToB64(buf: ArrayBuffer): string {
 }
 
 const NO_AGENT_TIMEOUT_MS = 60_000
-// A pending phone's buffered frames live at this storage key. Early frames
-// are the E2E handshake (3 tiny JSON messages, <1 KB total), so these caps
-// are ~64x headroom for a legit client — and a hard ceiling for a hostile
-// one: without the byte cap, 256 x 1 MiB frames could pin ~256 MB of DO
-// storage per room on a public relay.
 const EARLY = (pid: string) => `early:${pid}`
 const EARLY_MAX_FRAMES = 256
 const EARLY_MAX_BYTES = 64 * 1024
 
-// Attachments (<= ~100B, well under the 2KiB cap). `reg` marks the one
-// registered agent; `id` marks a phone whose tunnel the agent accepted
-// (wopen sent); `deadline` is a pending phone's give-up time.
 interface AgentAtt {
   role: "agent"
   reg: boolean
@@ -80,16 +51,12 @@ interface PhoneAtt {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
-    // Inbox posts (`/in/`) are bounded by InboxGuard and each inbox's daily budget instead.
     const limited = url.pathname === "/agent" || url.pathname === "/inbox-agent" || url.pathname.startsWith("/c/")
     if (env.CONNECTS && limited) {
       const ip = request.headers.get("CF-Connecting-IP") ?? "unknown"
       if (!(await env.CONNECTS.limit({ key: ip })).success) return new Response("too many connections", { status: 429 })
     }
 
-    // Desktop agent registration. The original request is forwarded verbatim:
-    // stub.fetch() must carry the Upgrade header for the WS handshake to
-    // survive the hop into the Durable Object.
     if (url.pathname === "/agent") {
       const th = url.searchParams.get("th") ?? ""
       if (!/^[0-9a-f]{64}$/.test(th)) return new Response("bad token hash", { status: 400 })
@@ -97,8 +64,6 @@ export default {
       return stub.fetch(request)
     }
 
-    // Phone E2E connection. Same verbatim-forward rule; the DO identifies
-    // the role from the pathname.
     const m = url.pathname.match(/^\/c\/([A-Za-z0-9_-]{16,64})\/__alma_e2e__\/?$/)
     if (m) {
       const th = await sha256Hex(m[1])
@@ -112,8 +77,6 @@ export default {
 
 export class RelayRoom implements DurableObject {
   #state: DurableObjectState
-  // tunnel id -> phone ws. Pure cache of the phone attachments (which are
-  // the source of truth); rebuilt by scanning on a miss.
   #phones = new Map<string, WebSocket>()
   #day = ""
   #bytes = 0
@@ -131,12 +94,9 @@ export class RelayRoom implements DurableObject {
       return new Response("too many browsers on this pairing", { status: 429 })
     const [client, server] = Object.values(new WebSocketPair())
     if (url.pathname === "/agent") {
-      // Registered only on the "register" frame, not on connect.
       server.serializeAttachment({ role: "agent", reg: false } as AgentAtt)
       this.#state.acceptWebSocket(server, ["agent"])
     } else if (url.pathname.startsWith("/c/")) {
-      // Decide the phone's fate synchronously — no awaits before the
-      // attachment is in place, so the first frame can never race it.
       const agent = this.#agentSocket()
       const att: PhoneAtt = agent
         ? { role: "phone", id: crypto.randomUUID(), pid: crypto.randomUUID(), deadline: null }
@@ -144,8 +104,6 @@ export class RelayRoom implements DurableObject {
       server.serializeAttachment(att)
       this.#state.acceptWebSocket(server, ["phone"])
       if (att.id && agent) {
-        // wopen must precede any wmsg: the agent drops frames for tunnels
-        // it hasn't opened. A failed send kills the tunnel at birth.
         if (!this.#send(agent, JSON.stringify({ t: "wopen", id: att.id, path: "/__alma_e2e__" }))) {
           this.#phones.delete(att.id)
           try {
@@ -175,10 +133,7 @@ export class RelayRoom implements DurableObject {
     const att = ws.deserializeAttachment() as AgentAtt | PhoneAtt | undefined
     if (!att) return
     if (att.role === "agent") {
-      // An unregistered or already-demoted socket leaving changes nothing.
       if (!att.reg) return
-      // The registered agent is gone: tear down every open tunnel. Pending
-      // phones stay queued — the next agent picks them up.
       for (const w of this.#state.getWebSockets("phone")) {
         const pa = w.deserializeAttachment() as PhoneAtt | undefined
         if (pa?.id) {
@@ -190,9 +145,6 @@ export class RelayRoom implements DurableObject {
       this.#phones.clear()
       return
     }
-    // Phone: drop any buffered early frames and tell the agent, if this
-    // tunnel was ever opened. (The agent-side wclose path clears `id`
-    // first, so an agent-requested close doesn't echo back.)
     await this.#state.storage.delete(EARLY(att.pid))
     if (att.id) {
       this.#phones.delete(att.id)
@@ -212,8 +164,6 @@ export class RelayRoom implements DurableObject {
     }
     switch (msg.t) {
       case "register": {
-        // Same pairing, second agent: the newcomer wins, the old one gets
-        // 4000. Demote first so the loser's own close handler is a no-op.
         for (const other of this.#state.getWebSockets("agent")) {
           if (other === ws) continue
           other.serializeAttachment({ role: "agent", reg: false } as AgentAtt)
@@ -252,15 +202,11 @@ export class RelayRoom implements DurableObject {
         } catch {}
         break
       }
-      // wopened / werr need no server action; the phone learns outcomes
-      // from the handshake and tunnel traffic itself.
     }
   }
 
   async #onPhoneMessage(ws: WebSocket, att: PhoneAtt, message: string | ArrayBuffer): Promise<void> {
     if (att.id) {
-      // Tunnel open: blind-forward. If the agent is gone its close handler
-      // is already closing this phone — drop the frame, as before.
       const agent = this.#agentSocket()
       if (!agent) return
       this.#send(agent, JSON.stringify(this.#wrap(att.id, message)))
@@ -268,17 +214,11 @@ export class RelayRoom implements DurableObject {
     }
     const agent = this.#agentSocket()
     if (agent) {
-      // An agent registered between this phone's connect and its first
-      // frame (or while buffered frames were still arriving): open now,
-      // replay what was buffered, then forward this frame.
       const id = await this.#openTunnel(ws, att, agent)
       if (!id) return
       this.#send(agent, JSON.stringify(this.#wrap(id, message)))
       return
     }
-    // Buffer, don't drop: the E2E initiator sends its hello the moment its
-    // socket opens. Storage, not memory — the isolate may be evicted before
-    // an agent ever shows up, and a lost hello is a handshake deadlock.
     const key = EARLY(att.pid)
     const buf = (await this.#state.storage.get<{ s?: string; b?: string }[]>(key)) ?? []
     const buffered = buf.reduce((n, f) => n + (f.s?.length ?? f.b?.length ?? 0), 0)
@@ -294,7 +234,6 @@ export class RelayRoom implements DurableObject {
     await this.#armPendingAlarm()
   }
 
-  // Give up on pending phones whose agent never came.
   async alarm(): Promise<void> {
     const now = Date.now()
     for (const ws of this.#state.getWebSockets("phone")) {
@@ -307,9 +246,6 @@ export class RelayRoom implements DurableObject {
     await this.#armPendingAlarm()
   }
 
-  // Assign a tunnel id to a pending phone, tell the agent (wopen), then
-  // replay whatever the phone sent while it waited. Returns the id, or
-  // null if the agent vanished.
   async #openTunnel(ws: WebSocket, att: PhoneAtt, agent?: WebSocket | null): Promise<string | null> {
     // biome-ignore lint/style/noParameterAssign: upstream relay-kit code, kept as vendored
     agent ??= this.#agentSocket()
@@ -330,8 +266,6 @@ export class RelayRoom implements DurableObject {
     const key = EARLY(att.pid)
     const early = await this.#state.storage.get<{ s?: string; b?: string }[]>(key)
     if (early) {
-      // Replay only after the wopen above: the agent drops wmsgs for
-      // tunnels it hasn't opened yet.
       for (const f of early)
         this.#send(agent, JSON.stringify(this.#wrap(id, f.s !== undefined ? f.s : b64ToArrayBuffer(f.b!))))
       await this.#state.storage.delete(key)
@@ -339,8 +273,6 @@ export class RelayRoom implements DurableObject {
     return id
   }
 
-  // Earliest deadline among still-pending phones; setAlarm replaces the
-  // current alarm, so always set the minimum.
   async #armPendingAlarm(): Promise<void> {
     let next: number | null = null
     for (const ws of this.#state.getWebSockets("phone")) {
@@ -375,7 +307,6 @@ export class RelayRoom implements DurableObject {
     return this.#phones.get(id) ?? null
   }
 
-  /** Today's count, read back after an eviction; a new UTC day starts from zero. */
   async #overBudget(): Promise<boolean> {
     const day = new Date().toISOString().slice(0, 10)
     if (this.#day !== day) {
@@ -386,7 +317,6 @@ export class RelayRoom implements DurableObject {
     return this.#bytes >= DAILY_BYTES
   }
 
-  /** Counts a relayed frame; past the budget every socket of the room closes. True = drop the frame. */
   async #spend(size: number): Promise<boolean> {
     if (await this.#overBudget()) return true
     this.#bytes += size

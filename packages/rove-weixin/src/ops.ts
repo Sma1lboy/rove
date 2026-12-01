@@ -1,9 +1,3 @@
-/**
- * {@link RoveOps} over the real `rove api` verbs, run in-process against a
- * daemon client — so a WeChat `send`/`add` behaves exactly like the CLI verb,
- * refusals included.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { loadContext } from "@sma1lboy/rove-api/cli/api/handlers-context.ts"
 import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime.ts"
@@ -14,7 +8,6 @@ import type { Automation, AutomationRun, Gate } from "@sma1lboy/rove-daemon/daem
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { RoveOps, TaskRef } from "./commands.ts"
 
-/** High enough that the status counts cover the whole fleet. */
 const STATUS_TASK_LIMIT = 500
 
 function stringField(value: unknown, key: string): string | undefined {
@@ -46,13 +39,11 @@ export function createRoveOps(client: DaemonRpc): RoveOps {
     repos: async () => [...new Set([...getSavedRepos(), ...(await liveTasks(client)).map((t) => t.repo)])],
 
     send: async (taskId, tab, prompt) => {
-      // `--plain`: the text is the user's own words, not a peer agent's.
       const result = await invokeVerb(
         "send",
         ["--task-id", taskId, ...(tab ? ["--tab", tab] : []), "--plain", "--prompt", prompt],
         { client },
       )
-      // `session` is `<taskId>::<tabId>`.
       const session = stringField(result, "session")
       const landedTab = session?.split("::")[1]
       const started = Boolean(result && typeof result === "object" && Reflect.get(result, "started") === true)
@@ -87,7 +78,6 @@ export function createRoveOps(client: DaemonRpc): RoveOps {
     },
 
     openAgentTask: async (dir, title) => {
-      // The preferred engine is resolved by `task.openDir`, as for `rove .`.
       const { taskId } = await client.request<{ taskId: string }>("task.openDir", { dir })
       await client.request("task.rename", { taskId, title })
       await client.request("task.pin", { taskId, pinned: true })
@@ -115,8 +105,6 @@ export function createRoveOps(client: DaemonRpc): RoveOps {
     },
 
     add: async (repo, prompt) => {
-      // As `runApiSubcommand` does: a repo whose default engine is a plugin's
-      // must not launch as `generic`.
       ensurePluginEnginesLoaded()
       const result = await invokeVerb("add", ["--repo", repo, "--prompt", prompt], { client })
       const taskId = stringField(result, "taskId")

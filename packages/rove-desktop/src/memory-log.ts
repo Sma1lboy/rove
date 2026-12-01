@@ -1,20 +1,9 @@
-/**
- * The app's own log file, plus a once-a-minute memory line for every process it owns (main, renderer, GPU,
- * utilities, the bridge child). A Finder launch has no terminal, and a leak is only diagnosable from a
- * record that was already being kept when it happened.
- *
- * Numbers are what the OS charges the process with: on macOS the footprint (`top`'s MEM, compressed and
- * swapped pages included — RSS hides exactly what a leak pushes out), on Linux VmRSS + VmSwap, elsewhere
- * Electron's working set.
- */
-
 import { spawnSync } from "node:child_process"
 import { appendFileSync, readFileSync, renameSync, statSync } from "node:fs"
 import { app } from "electron"
 
 const MAX_BYTES = 5 * 1024 * 1024
 const EVERY_MS = 60_000
-/** One process past this gets its own line, easy to grep for after the fact. */
 const WARN_MB = 2048
 
 let file: string | null = null
@@ -29,7 +18,6 @@ export function openLog(path: string): void {
   }
 }
 
-/** Append one timestamped line; past 5 MB the file moves to `.1` (one generation kept). */
 export function writeLog(line: string): void {
   if (!file) return
   const text = `${new Date().toISOString()} ${line}\n`
@@ -40,12 +28,9 @@ export function writeLog(line: string): void {
     }
     appendFileSync(file, text, "utf8")
     size += text.length
-  } catch {
-    // A full disk or a removed directory must not take the app down.
-  }
+  } catch {}
 }
 
-/** Start the per-minute memory line; `bridgePid` is read each time, since the bridge can be restarted. */
 export function watchMemory(bridgePid: () => number | undefined): () => void {
   const sample = () => {
     const procs = app.getAppMetrics().map((m) => ({
@@ -90,9 +75,7 @@ function chargedMb(pids: number[]): Map<number, number> {
         const status = readFileSync(`/proc/${pid}/status`, "utf8")
         const kb = (key: string) => Number(new RegExp(`^${key}:\\s+(\\d+)`, "m").exec(status)?.[1] ?? 0)
         out.set(pid, Math.round((kb("VmRSS") + kb("VmSwap")) / 1024))
-      } catch {
-        // Gone between listing and reading.
-      }
+      } catch {}
     }
   }
   return out

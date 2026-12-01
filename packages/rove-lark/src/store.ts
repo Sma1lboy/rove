@@ -1,21 +1,8 @@
-/**
- * `<home>/.rove/lark/` — the Lark binding's on-disk state, owner-only.
- *
- *   - `config.json`  the bot, allowed senders and tone. Written by the CLI
- *     (`rove lark connect|allow|deny|tone`), re-read by the daemon per message.
- *   - `state.json`   the agent's task and tab, seen and pending message ids.
- *     Written by the daemon only.
- *   - `agent/`       the Lark agent's working directory (its own project).
- *
- * The app credentials stay in lark-cli's own store; Rove keeps none.
- */
-
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
 
-/** Message ids remembered for de-duplication (Lark redelivers). */
 const SEEN_CAP = 500
 
 export const DEFAULT_TONE = "简短直接，像同事聊天，结论先说，不客套"
@@ -23,10 +10,8 @@ export const DEFAULT_TONE = "简短直接，像同事聊天，结论先说，不
 export interface LarkConfig {
   readonly botOpenId: string
   readonly botName: string
-  /** lark-cli's signed-in user at connect: always let through. */
   readonly ownerOpenId?: string
   readonly ownerName?: string
-  /** Other people's open_ids whose messages reach the agent. */
   readonly allow: readonly string[]
   readonly tone: string
   readonly savedAt: string
@@ -34,10 +19,8 @@ export interface LarkConfig {
 
 export interface LarkState {
   readonly agent?: { readonly taskId: string; readonly tab: string }
-  /** The tone the agent last heard; a change is announced with the next message. */
   readonly tone?: string
   readonly seen: readonly string[]
-  /** Admitted messages whose turn has not ended yet: they get "DONE" when it does. */
   readonly pending: readonly string[]
 }
 
@@ -93,7 +76,6 @@ export class LarkStore {
     writeJson(join(this.dir, "config.json"), config)
   }
 
-  /** Disconnect: the binding and the daemon's state go; the agent's directory and task stay. */
   clearConfig(): boolean {
     const had = this.readConfig() !== null
     rmSync(join(this.dir, "config.json"), { force: true })

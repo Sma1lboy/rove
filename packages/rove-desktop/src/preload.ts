@@ -1,9 +1,3 @@
-/**
- * Minimal sandboxed preload for the main Rove window only (never attached to embedded browser
- * WebContentsViews). Exposes only the narrow native browser control API; every IPC call is
- * origin-checked in the main process against the local bridge origin.
- */
-
 import { contextBridge, ipcRenderer } from "electron"
 import type { BrowserBounds, BrowserHandoffEvent, BrowserOwner, BrowserTabInfo } from "./browser-protocol"
 

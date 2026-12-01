@@ -1,25 +1,19 @@
-// The stage: one task list that grows a row per prompt. Everything here is laid out in
-// world space and is a pure function of the frame; TypedFilm.tsx moves a camera over it.
 
 import { P } from "../promo/promo-theme"
 import type { Strings } from "./copy"
 import { AMBER, Caret, Glyph, type GlyphKind, MONO, Popup, prog, rise, SANS, Sel, typed } from "./kit"
 import { at, cutAt, FINALE_START } from "./timeline"
 
-/** World y of each top-level row, and of the three agents the third one dispatches. */
 export const SLOT_Y = [0, 120, 240, 620]
 const KID_Y = [352, 436, 520]
 const TEXT_X = 84
 const FS = 52
 
-/** The terminal window drawn around the list in the wide shots. */
 export const WINDOW = { x: -90, y: -100, w: 1250, h: 850 }
 
-// The beats, as absolute frames.
 const C0 = at(0, 114)
 const C1 = at(1, 100)
 const C2 = at(2, 78)
-/** The dispatching agent types one command per worker; each lands when its command ends. */
 const CMD = [at(2, 100), at(2, 132), at(2, 164)]
 const CMD_LEN = 24
 const KIDS = CMD.map((f) => f + CMD_LEN + 2)
@@ -61,14 +55,12 @@ const Tag: React.FC<{ children: React.ReactNode; show?: number; accent?: boolean
 type RowProps = {
   y: number
   frame: number
-  /** Frame the row lands. */
   born: number
   glyph: GlyphKind
   title: string
   sub?: React.ReactNode
   engine?: string
   after?: React.ReactNode
-  /** 0..1: how far the text has faded. The status mark never fades. */
   fade: number
   kid?: boolean
 }
@@ -114,7 +106,6 @@ const Row: React.FC<RowProps> = ({ y, frame, born, glyph, title, sub, engine, af
   )
 }
 
-/** The line being typed, in the slot its row will land in. */
 const Live: React.FC<{ y: number; frame: number; text: string; typing: boolean }> = ({ y, frame, text, typing }) => (
   <div style={{ position: "absolute", left: 0, top: y, fontFamily: MONO, fontSize: FS, color: P.ink, whiteSpace: "nowrap" }}>
     <span style={{ display: "inline-block", width: TEXT_X, color: P.accent }}>❯</span>
@@ -127,7 +118,6 @@ const label: React.CSSProperties = { color: P.ink2, marginRight: 14 }
 
 export const Stage: React.FC<{ frame: number; ch: number; c: Strings }> = ({ frame, ch, c }) => {
   const closed = rise(frame, CLOSE, 16) - rise(frame, REOPEN, 16)
-  // In a close shot, rows from earlier chapters step back, the way finished text greys out.
   const closeShot = ch !== 3 && ch !== 7 && frame < FINALE_START
   const focus = ch === 4 ? 1 : ch === 5 ? 0 : -1
   const fade = (row: number, born: number) =>
@@ -329,7 +319,6 @@ export const Stage: React.FC<{ frame: number; ch: number; c: Strings }> = ({ fra
   )
 }
 
-/** The same list on a paired phone: same rows, same status marks, same beat. */
 export const PhoneList: React.FC<{ frame: number; c: Strings }> = ({ frame, c }) => {
   const rows: [GlyphKind, string, string][] = [
     ["done", c.fix, "claude · PR #128"],

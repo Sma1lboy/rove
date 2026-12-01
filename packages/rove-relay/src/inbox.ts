@@ -1,13 +1,3 @@
-// Relay Inbox (docs/ROUTINES.md § Inbox): an outside agent POSTs an age-encrypted envelope to
-// /in/<inbox-id>; the owner's bridge, connected out to /inbox-agent, decrypts it at home and
-// answers with the HTTP status. The relay sees ciphertext and an id, never the token or text.
-//
-// - InboxRoom (one per inbox id): holds the bridge's socket, forwards a body, waits for its ack.
-//   No queue: an inbox with no bridge online is 404, the same answer as an id that never existed.
-// - InboxGuard (one per client IP): counts that IP's 404s and 401s; past FAIL_LIMIT in FAIL_WINDOW
-//   the IP gets 429 on every inbox for BAN_MS. Abuse is bounded here, server side, only: the
-//   client code is open source, so nothing tries to prove a sender is Rove.
-
 export interface InboxEnv {
   INBOX_ROOM: DurableObjectNamespace
   INBOX_GUARD: DurableObjectNamespace
@@ -18,14 +8,11 @@ const FAIL_WINDOW_MS = 10 * 60_000
 const FAIL_LIMIT = 20
 const BAN_MS = 60 * 60_000
 const ACK_TIMEOUT_MS = 15_000
-/** Per inbox per UTC day: a cost ceiling far above an agent posting summaries. */
 const DAILY_MESSAGES = 2000
 const DAILY_BYTES = 32 * 1024 ** 2
-/** Statuses the bridge may answer with; anything else is a broken bridge. */
 const ACK_STATUSES = new Set([202, 401, 409, 413, 429, 503])
 
 const text = (body: string, status: number) => new Response(`${body}\n`, { status })
-/** Byte-identical for an unknown id and an offline inbox, so a scanner learns nothing. */
 const NOT_FOUND = () => text("not found", 404)
 
 function b64(buf: ArrayBuffer): string {
@@ -43,11 +30,9 @@ async function idOfAgentKey(key: string): Promise<string> {
     .replace(/=+$/, "")
 }
 
-/** `/in/<id>` and `/inbox-agent`; null for any other path. */
 export async function inboxFetch(request: Request, env: InboxEnv): Promise<Response | null> {
   const url = new URL(request.url)
   if (url.pathname === "/inbox-agent") {
-    // The id is derived from the key: only the machine holding the key can serve that inbox.
     const key = url.searchParams.get("key") ?? ""
     if (!/^[A-Za-z0-9_-]{43}$/.test(key)) return text("bad key", 400)
     const room = env.INBOX_ROOM.get(env.INBOX_ROOM.idFromName(await idOfAgentKey(key)))
@@ -96,7 +81,6 @@ export class InboxGuard implements DurableObject {
 
 export class InboxRoom implements DurableObject {
   #state: DurableObjectState
-  // Acks resolve in-memory: the isolate stays up while the POST that waits on them is open.
   #pending = new Map<string, (status: number) => void>()
 
   constructor(state: DurableObjectState, _env: InboxEnv) {
@@ -107,7 +91,6 @@ export class InboxRoom implements DurableObject {
     const url = new URL(request.url)
     if (url.pathname === "/inbox-agent") {
       if (request.headers.get("Upgrade") !== "websocket") return text("expected websocket", 426)
-      // The newest bridge wins, as with the phone relay's agent.
       for (const old of this.#state.getWebSockets("agent")) {
         try {
           old.close(4000, "Another bridge took over this inbox")

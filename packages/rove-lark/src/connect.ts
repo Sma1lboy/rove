@@ -1,15 +1,9 @@
-/**
- * Connecting Lark: lark-cli needs an app, a working bot and a signed-in user (the owner). The CLI runs the
- * interactive lark-cli steps in its terminal; Settings connects only when none is needed.
- */
-
 import { spawnSync } from "node:child_process"
 import type { ChatConnectOutcome } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
 import { LARK_CLI, authStatus, botInfo } from "./lark-cli.ts"
 import { DEFAULT_TONE, type LarkConfig, type LarkStore } from "./store.ts"
 
 export interface ConnectOptions {
-  /** Run lark-cli's own setup and login in this terminal when they are missing. */
   readonly interactive: boolean
   readonly brand?: string
   readonly say?: (line: string) => void

@@ -1,4 +1,3 @@
-/** Build the local AppKit preview and connect it to this checkout's bridge. */
 import { existsSync } from "node:fs"
 import { resolve } from "node:path"
 import { start } from "../src/bridge.ts"

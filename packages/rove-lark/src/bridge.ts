@@ -1,11 +1,3 @@
-/**
- * Lark → Rove. Each `im.message.receive_v1` event lark-cli streams is gated
- * (a person, addressing the bot by DM or @, on the allow list), marked "OnIt",
- * and handed to the Lark agent's task as a turn. The agent replies on Lark
- * itself with lark-cli; the bridge never reads its screen. When the agent's
- * turn ends, every message it was handling gets "DONE".
- */
-
 import { agentBrief } from "./brief.ts"
 import type { LarkConfig, LarkStore } from "./store.ts"
 
@@ -20,12 +12,9 @@ export interface LarkEvent {
   readonly mentions?: readonly { readonly id?: string }[]
 }
 
-/** The Rove verbs the bridge needs, over the daemon socket. */
 export interface LarkOps {
   taskExists(taskId: string): Promise<boolean>
-  /** Open `dir` as a pinned directory task named `title`, marked as the `lark` connector's session. */
   openAgentTask(dir: string, title: string): Promise<{ readonly taskId: string }>
-  /** A new engine tab in `taskId` whose first message is `prompt`. */
   newConversation(taskId: string, prompt: string): Promise<{ readonly tab: string }>
   send(taskId: string, tab: string, prompt: string): Promise<void>
   taskRunning(taskId: string): Promise<boolean>
@@ -59,7 +48,6 @@ export function eventPrompt(e: LarkEvent): string {
 export function createLarkBridge(deps: LarkBridgeDeps, timings = DONE_TIMINGS) {
   const cli = deps.cli ?? "rove"
   let watching: Promise<void> | null = null
-  // One message at a time: two arriving together must not both open an agent.
   let queue: Promise<void> = Promise.resolve()
 
   async function deliver(e: LarkEvent, config: LarkConfig): Promise<string> {
@@ -79,7 +67,6 @@ export function createLarkBridge(deps: LarkBridgeDeps, timings = DONE_TIMINGS) {
     return agent.taskId
   }
 
-  /** "DONE" on every pending message once the agent's turn ends (or never starts, or runs past the ceiling). */
   function watchDone(taskId: string): void {
     watching ??= waitTurnEnd(taskId).finally(() => {
       watching = null
@@ -123,7 +110,6 @@ export function createLarkBridge(deps: LarkBridgeDeps, timings = DONE_TIMINGS) {
   }
 
   return {
-    /** One line of `lark-cli event consume` output. */
     onLine(line: string): Promise<void> {
       let e: LarkEvent
       try {
@@ -136,7 +122,6 @@ export function createLarkBridge(deps: LarkBridgeDeps, timings = DONE_TIMINGS) {
       queue = queue.then(() => handle(e, config)).catch((err) => deps.log(String(err)))
       return queue
     },
-    /** Resolves once no turn is being watched for DONE. */
     idle: (): Promise<void> => watching ?? Promise.resolve(),
   }
 }

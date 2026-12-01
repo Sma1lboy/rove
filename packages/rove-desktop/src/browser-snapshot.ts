@@ -1,9 +1,3 @@
-/**
- * Compact accessibility/interactive element snapshot formatter over raw CDP `Accessibility.getFullAXTree`
- * nodes. Pure logic so ref assignment, `--interactive` filtering, `--root @eN` scoping, and truncation
- * are tested without spawning Electron.
- */
-
 import type { SnapshotNode } from "./browser-protocol"
 
 export interface RawAxValue {
@@ -29,7 +23,6 @@ export interface RawAxNode {
 
 export interface BuiltSnapshot {
   readonly nodes: readonly SnapshotNode[]
-  /** `@eN` → CDP `backendDOMNodeId`, kept by the tab for subsequent `--root @eN` and `batch` steps. */
   readonly refs: ReadonlyMap<string, number>
   readonly totalNodes: number
   readonly truncated: boolean
@@ -58,7 +51,6 @@ const INTERACTIVE_ROLES = new Set([
   "summary",
 ])
 
-/** Roles worth keeping in full snapshots even when non-interactive (structure & readable content). */
 const LANDMARK_ROLES = new Set([
   "RootWebArea",
   "heading",
@@ -104,7 +96,6 @@ function propValue(node: RawAxNode, name: string): unknown {
 
 function isInteractiveRole(role: string, node: RawAxNode, insideEditable: boolean): boolean {
   if (INTERACTIVE_ROLES.has(role)) return true
-  // Chromium exposes an unnamed internal `generic` node with editable=plaintext inside every <input>.
   if (insideEditable && (role === "generic" || role === "GenericContainer")) return false
   if (propValue(node, "editable") === "plaintext" || propValue(node, "editable") === "richtext") return true
   return false
@@ -130,7 +121,6 @@ function clip(text: string, max = 120): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
-/** Format one snapshot node into a single compact line: `  @e4 [button] "Continue" disabled`. */
 export function formatSnapshotLine(node: SnapshotNode): string {
   const indent = "  ".repeat(Math.min(node.depth, 10))
   const parts = [`${indent}${node.ref} [${node.role}]`]
@@ -148,11 +138,6 @@ export function formatSnapshotLine(node: SnapshotNode): string {
   return parts.join(" ")
 }
 
-/**
- * Build a compact snapshot from a flat CDP AXTree list.
- * When `rootBackendNodeId` is set (`--root @eN`), traversal starts at the AX node matching that
- * backend DOM node id; returns `null` if the root no longer exists in the live AX tree.
- */
 export function buildSnapshot(
   rawNodes: readonly RawAxNode[],
   opts: {

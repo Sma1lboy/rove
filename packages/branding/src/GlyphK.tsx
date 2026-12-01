@@ -1,13 +1,7 @@
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion"
 import { colors, monoStack } from "./colors"
 
-// Concept 4 — Glyph R (app-icon shape, Conductor-style pixel tile)
-// Rounded-square dark tile + a chunky pixel-grid "R". Mirrors the Conductor
-// app icon's grammar: blocky letterform sitting in a tinted rounded tile,
-// reads as a real macOS / iOS / Linux app icon. Pixels reveal row-by-row
-// on intro; tile holds a subtle inner glow.
 
-// 7×5 pixel R: a closed upper bowl and a diagonal leg.
 const R_PATTERN: ReadonlyArray<ReadonlyArray<0 | 1>> = [
   [1, 1, 1, 1, 0],
   [1, 0, 0, 0, 1],
@@ -27,12 +21,10 @@ export const GlyphK: React.FC = () => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
 
-  // Tile entrance.
   const tileSpring = spring({ frame, fps, config: { damping: 18, stiffness: 110 } })
   const tileScale = interpolate(tileSpring, [0, 1], [0.92, 1])
   const tileOpacity = interpolate(tileSpring, [0, 1], [0, 1])
 
-  // Continuous subtle pulse on the glow once tile has settled.
   const glow = interpolate(frame % 90, [0, 45, 90], [0.35, 0.7, 0.35])
 
   return (
@@ -51,9 +43,7 @@ export const GlyphK: React.FC = () => {
           borderRadius: 144,
           background: `linear-gradient(160deg, ${colors.panel}, ${colors.bg})`,
           boxShadow: [
-            // Outer drop shadow grounds the tile.
             "0 30px 80px rgba(0,0,0,0.5)",
-            // Inner highlight + inner shadow for the dimensional tile feel.
             `inset 0 2px 0 rgba(255,255,255,0.05)`,
             `inset 0 -2px 0 rgba(0,0,0,0.4)`,
           ].join(", "),
@@ -66,7 +56,6 @@ export const GlyphK: React.FC = () => {
           overflow: "hidden",
         }}
       >
-        {/* Soft halo behind the glyph */}
         <div
           style={{
             position: "absolute",
@@ -78,7 +67,6 @@ export const GlyphK: React.FC = () => {
           }}
         />
 
-        {/* Pixel grid R */}
         <div
           style={{
             display: "grid",

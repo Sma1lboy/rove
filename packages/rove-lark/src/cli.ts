@@ -1,9 +1,3 @@
-/**
- * `rove lark <connect|disconnect|status|allow|deny|tone>` — bind a Lark (飞书)
- * bot to this Rove. The daemon does the listening (connector.ts); these
- * commands edit the binding on disk, which the daemon re-reads.
- */
-
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { connectLark } from "./connect.ts"

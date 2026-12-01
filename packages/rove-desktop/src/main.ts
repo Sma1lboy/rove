@@ -1,13 +1,3 @@
-/**
- * The desktop app: one window on the rove-web client, driven by the Rove the owner already has
- * installed (`bridge.ts` spawns `rove --web` on loopback). No client code lives here — the page,
- * the daemon and the terminal are the ones the TUI and the phones use.
- *
- * Renderer keeps `contextIsolation` and `sandbox` on with `nodeIntegration` off, navigation locked
- * to the bridge's own origin, and a narrow origin-checked preload solely for the native side-panel
- * `WebContentsView` browser (`browser-manager.ts`, `browser-ipc.ts`).
- */
-
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { BrowserWindow, Menu, type MenuItemConstructorOptions, app, dialog, screen, session, shell } from "electron"
@@ -19,11 +9,9 @@ import { openLog, watchMemory, writeLog } from "./memory-log"
 import { type Setup, openSetup } from "./setup"
 
 const APP_NAME = "Rove"
-/** The page's own paper colour, so the first frame is not a white flash. */
 const PAPER = "#141413"
 const DOCS_URL = "https://docs.rove.run"
 
-/** Breadcrumbs on stderr (for `bun run start`) and in the app's log file (for a Finder launch and bug reports). */
 const log = (message: string): void => {
   const line = redact(message)
   console.error(`[rove-desktop] ${line}`)
@@ -35,7 +23,6 @@ let bridge: Started | null = null
 let win: BrowserWindow | null = null
 let quitting = false
 let setup: Setup | null = null
-/** The start in flight, so a Dock click during it does not start a second bridge. */
 let booting: Promise<void> | null = null
 let lockedOrigin: string | null = null
 let webContentsGuardInstalled = false
@@ -53,7 +40,6 @@ interface Bounds {
   readonly maximized: boolean
 }
 
-/** The window the owner left, unless its display is gone (a docked laptop, a closed lid). */
 function savedBounds(): Bounds {
   try {
     const saved = JSON.parse(readFileSync(stateFile(), "utf8")) as Partial<Bounds>
@@ -80,9 +66,7 @@ function rememberBounds(window: BrowserWindow): void {
     const next: Bounds = { ...bounds, maximized: window.isMaximized() }
     try {
       writeFileSync(stateFile(), `${JSON.stringify(next)}\n`, "utf8")
-    } catch {
-      // A full disk must not take the window down; the next launch just uses the defaults.
-    }
+    } catch {}
   }
   window.on("resized", write)
   window.on("moved", write)
@@ -90,7 +74,6 @@ function rememberBounds(window: BrowserWindow): void {
   window.on("unmaximize", write)
 }
 
-/** Only the bridge's own origin may ask for anything; everything else is a browser's job. */
 function lockDown(origin: string): void {
   lockedOrigin = origin
   const ours = (url: string | undefined): boolean => {
@@ -101,12 +84,10 @@ function lockDown(origin: string): void {
       return false
     }
   }
-  // Notifications and the clipboard (image paste) are the page's; the rest is denied.
   const allowed = new Set(["notifications", "clipboard-read", "clipboard-sanitized-write"])
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
     callback(allowed.has(permission) && ours(details.requestingUrl))
   })
-  // `requestingOrigin` arrives as a URL (`http://127.0.0.1:port/`), not a bare origin: compare parsed.
   session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin) => {
     return allowed.has(permission) && ours(requestingOrigin)
   })
@@ -114,7 +95,6 @@ function lockDown(origin: string): void {
     webContentsGuardInstalled = true
     app.on("web-contents-created", (_event, contents) => {
       contents.on("will-attach-webview", (event) => event.preventDefault())
-      // Embedded browser WebContentsViews live in `persist:rove-browser` and register their own handler.
       if (contents.session !== session.defaultSession) return
       contents.setWindowOpenHandler(({ url }) => {
         if (!ours(url)) void shell.openExternal(url)
@@ -133,9 +113,6 @@ function createWindow(started: Started): void {
     title: APP_NAME,
     backgroundColor: PAPER,
     show: false,
-    // macOS: no title bar. The traffic lights float over the page's top-left corner, centred on the
-    // page's top bar; the page steps its bar right of them and makes the strip above the panes a drag
-    // handle once told it is in this shell (`data-shell` below).
     ...(process.platform === "darwin"
       ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 14, y: 13 } }
       : { autoHideMenuBar: false }),
@@ -152,13 +129,9 @@ function createWindow(started: Started): void {
   browserManager.setWindow(win, started.origin)
   registerBrowserRendererIpc(browserManager, () => bridge?.origin ?? lockedOrigin)
   win.once("ready-to-show", () => win?.show())
-  // A page that never finishes loading must not stay an invisible process: show it anyway and let
-  // the page's own connection banner say what is wrong.
   const fallback = setTimeout(() => win?.show(), 5_000)
   win.once("closed", () => clearTimeout(fallback))
   win.webContents.on("did-fail-load", (_event, code, description) => log(`page failed to load: ${code} ${description}`))
-  // Set on every load (a reload or a reconnect re-runs it); a page from an older rove ignores it.
-  // Full screen hides the traffic lights, so the page drops the inset they need.
   if (process.platform === "darwin") {
     const markShell = () => {
       const shell = win?.isFullScreen() ? "mac-full" : "mac-inset"
@@ -171,25 +144,16 @@ function createWindow(started: Started): void {
   if (process.env.ROVE_DESKTOP_DEBUG) {
     win.webContents.on("console-message", (event) => log(`page: ${event.message}`))
   }
-  // The page leads its title with the inbox count (`(33) task - rove`); the Dock shows the same number.
   win.on("page-title-updated", (_event, title) => {
     app.setBadgeCount(Number(/^\((\d+)\)/.exec(title)?.[1] ?? 0))
   })
   smokeTest(win)
-  // macOS: closing the window leaves the app in the Dock with its bridge, and a Dock click brings the window back
-  // (`showWindow`). Elsewhere close means quit: a windowless app there is a process the owner cannot see.
   win.on("closed", () => {
     browserManager.setWindow(null, bridge?.origin ?? null)
     win = null
     if (!quitting && process.platform !== "darwin") app.quit()
   })
 
-  /**
-   * `ROVE_DESKTOP_SMOKE=<png>`: load the page, save what it drew, print the facts a person would check,
-   * and quit. `ROVE_DESKTOP_SMOKE_TASK=<n>` opens the nth rail row first, so the capture shows a real
-   * terminal painting rather than the empty workspace. The honest test of this shell — real window,
-   * real page, real daemon — without a screen capture that depends on which space is in front.
-   */
   function smokeTest(window: BrowserWindow): void {
     const target = process.env.ROVE_DESKTOP_SMOKE
     if (!target) return
@@ -242,7 +206,6 @@ function createWindow(started: Started): void {
   })
 }
 
-/** Shown instead of a blank window when the app cannot reach Rove at all. */
 function explain(text: string, buttons: string[], message = "Rove could not start."): Promise<number> {
   const options = {
     type: "warning" as const,
@@ -258,7 +221,6 @@ function explain(text: string, buttons: string[], message = "Rove could not star
     : dialog.showMessageBox(options).then((r) => r.response)
 }
 
-/** A file picker for the `rove` binary; a Finder-launched app has no login PATH to search. */
 async function chooseBinary(): Promise<string | null> {
   const picked = await dialog.showOpenDialog({
     title: "Choose the rove program",
@@ -309,10 +271,6 @@ async function boot(): Promise<void> {
   setup = null
 }
 
-/**
- * A bridge that dies under an open window comes back on the same port, so the page's own reconnect
- * finds it and nothing reloads. Five tries with backoff, then the owner decides.
- */
 function keepUp(bin: string, running: Started): void {
   running.onExit(async () => {
     if (quitting) return
@@ -412,13 +370,11 @@ function buildMenu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
-/** After pointing the app at another rove, start over rather than leave a half-configured window. */
 function relaunch(): void {
   app.relaunch()
   app.exit(0)
 }
 
-/** The window back: the open one to the front, else a new one on the running bridge, else a fresh start. */
 function showWindow(): void {
   if (win) {
     if (win.isMinimized()) win.restore()
@@ -433,7 +389,6 @@ function startOnce(): void {
   })
 }
 
-// One window per install: a second launch focuses the first rather than starting a second bridge.
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {

@@ -2,9 +2,6 @@ import { Easing } from "remotion"
 import type { Stroke } from "./pen"
 import { partStart } from "./timeline"
 
-// The drawing field is a viewport onto model space, the way a CAD layout frames a
-// model: each revision the camera pulls back to fit everything inked so far, so the
-// sheet opens close on day 0 and only reaches 1:1 once the system fills it.
 
 export const FIELD = { x: 40, y: 40, w: 1400, h: 820 }
 export type Box = [number, number, number, number]
@@ -12,9 +9,7 @@ export type Camera = { s: number; cx: number; cy: number }
 
 const PAD = 70
 const MAX_ZOOM = 2.6
-/** Every revision pulls back at least this much, so each one reads as growth. */
 const STEP = 0.92
-/** Frames a move takes; it lands on the revision's first frame, with the downbeat. */
 const MOVE = 22
 
 export const union = (a: Box | null, b: Box): Box =>
@@ -28,7 +23,6 @@ export function strokesBox(strokes: Stroke[]): Box {
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
-/** One framing per revision, from the running union of model-space boxes (null: a sheet-space part). */
 export function framings(boxes: (Box | null)[]): Camera[] {
   let seen: Box | null = null
   let prev = MAX_ZOOM / STEP
@@ -51,7 +45,6 @@ export function framings(boxes: (Box | null)[]): Camera[] {
 
 const ease = Easing.inOut(Easing.cubic)
 
-/** Framing i holds until the move into i + 1, which ends on that revision's first frame. */
 export function cameraAt(frame: number, cams: Camera[]): Camera {
   for (let i = cams.length - 1; i >= 1; i--) {
     const end = partStart(i)

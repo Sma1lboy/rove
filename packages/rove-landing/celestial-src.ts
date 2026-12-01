@@ -1,31 +1,15 @@
-/**
- * The hero's backdrop: a coral peony, larger than the page, shown half as it is and half rebuilt
- * from square cells printed with their brightness (00–99). A line divides the two and sweeps
- * slowly by itself. The flower breathes (a slow swell and sway), and the cells are converted from
- * it on every frame, so their colours and numbers keep changing. The picture's plain background
- * is cut away, so the flower stands on the page's own paper and the cells end in a ragged edge
- * with a few loose ones. Both halves clear behind the headline so the text reads over them.
- *
- * Built to celestial.js by `bun run build:celestial`; edit here, not there.
- */
 
 const SRC = "/assets/hero-peony.webp"
-/** A cell's pitch and its filled side, in px. */
 const PITCH = 16
 const TILE = 15
-/** The picture's height in canvas heights, and where its centre sits on the canvas (fractions of its width and height). */
 const TALL = 1.12
 const AT_X = 0.8
-/** The flower's centre is never nearer the page's middle than this many px, so a narrow window pushes it off the edge, not over the text. */
 const CLEAR = 600
 const AT_Y = 0.5
-/** How much the flower swells, how far it sways in px, and the speed of each in radians per second. */
 const SWELL = 0.03
 const SWAY = 10
 const BREATH = 0.45
-/** The size the picture is read at to colour the cells. */
 const READ = 512
-/** Where the line rests (a fraction of the width), how far it swings, and its speed in radians per second. */
 const REST = 0.8
 const SWING = 0.07
 const PACE = 0.3
@@ -37,7 +21,6 @@ const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
-/** A stable pseudo-random number in [0, 1) for a cell. */
 const hash = (col: number, row: number) => {
   const n = Math.sin(col * 127.1 + row * 311.7) * 43758.5453
   return n - Math.floor(n)
@@ -52,13 +35,11 @@ const board = (width: number, height: number, read = false) => {
 if (canvas && ctx) {
   const motion = matchMedia("(prefers-reduced-motion: reduce)")
   const picture = new Image()
-  /** The picture at its own size with its background cut away, and a small copy the cells read. */
   let cut: HTMLCanvasElement | null = null
   let pixels: ImageData | null = null
   let w = 0
   let h = 0
   let dpr = 1
-  /** The two halves at the canvas's size, and what is erased from both (behind the text, toward the edges). */
   let [real, realPen] = board(1, 1)
   let [cells, cellPen] = board(1, 1)
   let [hole, holePen] = board(1, 1)
@@ -67,12 +48,9 @@ if (canvas && ctx) {
   let elapsed = 0
   let timer = 0
   let visible = false
-  /** The flower's centre across the canvas, in px. */
   const centre = () => Math.max(w * AT_X, w / 2 + CLEAR)
-  /** Where the line is `t` seconds in, in px. */
   const lineAt = (t: number) => w * (REST + SWING * Math.sin(t * PACE))
 
-  /** Cut the pale, colourless background out of the picture. */
   const prepare = () => {
     const [full, pen] = board(picture.naturalWidth, picture.naturalHeight, true)
     if (!pen) return
@@ -85,7 +63,6 @@ if (canvas && ctx) {
       const b = d[i + 2] ?? 0
       const light = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
       const colour = (Math.max(r, g, b) - Math.min(r, g, b)) / 255
-      // Background is both bright and nearly grey; a pale petal still keeps some colour.
       d[i + 3] = Math.round(255 * (1 - smooth(0.82, 0.93, light) * (1 - smooth(0.05, 0.14, colour))))
     }
     pen.putImageData(data, 0, 0)
@@ -96,7 +73,6 @@ if (canvas && ctx) {
     pixels = smallPen.getImageData(0, 0, small.width, small.height)
   }
 
-  /** What is erased from both halves: behind the headline and the install box, and toward the top and bottom edges. */
   const punch = () => {
     ;[hole, holePen] = board(w * dpr, h * dpr)
     if (!holePen) return
@@ -105,7 +81,6 @@ if (canvas && ctx) {
     holePen.translate(w * 0.5, h * 0.3)
     holePen.scale(w * 0.3, h * 0.3)
     const middle = holePen.createRadialGradient(0, 0, 0.55, 0, 0, 1.1)
-    // The glass over the middle (.sky-glass) blurs what is left here.
     middle.addColorStop(0, "rgb(0 0 0 / 0.45)")
     middle.addColorStop(1, "rgb(0 0 0 / 0)")
     holePen.fillStyle = middle
@@ -135,7 +110,6 @@ if (canvas && ctx) {
     punch()
   }
 
-  /** Paint both halves with the flower as it is `t` seconds in. */
   const paint = (t: number) => {
     if (!cut || !pixels || !realPen || !cellPen || !w) return
     const tall = h * TALL * (1 + SWELL * Math.sin(t * BREATH))
@@ -159,7 +133,6 @@ if (canvas && ctx) {
     cellPen.font = `700 7.5px ${getComputedStyle(canvas).fontFamily}`
     cellPen.textAlign = "center"
     cellPen.textBaseline = "middle"
-    // Only the cells right of where the line can reach are ever shown.
     const from = Math.max(0, Math.floor((w * (REST - SWING) - PITCH) / PITCH) * PITCH)
     for (let y = 0, row = 0; y < h; y += PITCH, row++) {
       for (let x = from, col = Math.round(from / PITCH); x < w; x += PITCH, col++) {
@@ -174,7 +147,6 @@ if (canvas && ctx) {
         const b = pixels.data[i + 2] ?? 0
         cellPen.fillStyle = `rgb(${r} ${g} ${b})`
         if (solid < 0.8) {
-          // The edge: some cells are missing, the rest are small, pale and blank.
           if (hash(col, row) > 0.5) continue
           const side = TILE * (0.4 + 0.45 * hash(row, col))
           cellPen.globalAlpha = 0.3 + solid * 0.5
@@ -202,7 +174,6 @@ if (canvas && ctx) {
     const at = Math.max(0, Math.min(canvas.width, Math.round(line * dpr)))
     if (at > 0) ctx.drawImage(real, 0, 0, at, canvas.height, 0, 0, at, canvas.height)
     if (at < canvas.width) ctx.drawImage(cells, at, 0, canvas.width - at, canvas.height, at, 0, canvas.width - at, canvas.height)
-    // The line itself, fading out toward both ends.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     const style = getComputedStyle(canvas)
     const ink = style.getPropertyValue("--ink-3") || style.color

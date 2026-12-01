@@ -104,7 +104,6 @@ export function Detail({ item, me, onChange }: { item: Item; me: string; onChang
                   playsInline
                   preload="metadata"
                   onLoadedMetadata={(e) => {
-                    // Read now: the event's target is gone by the time the updater runs.
                     const frame = { w: e.currentTarget.videoWidth, h: e.currentTarget.videoHeight }
                     setDims((d) => d ?? frame)
                   }}
@@ -175,7 +174,6 @@ function Post(props: {
   index: number
   total: number
   text: string
-  /** What rides on this post: "0:42", "3 张图". */
   attach?: string
   onCopy: () => void
   onChange: (v: string) => void
@@ -240,7 +238,6 @@ function Post(props: {
 
 const fileName = (item: Item, m: Media, i: number, n: number) => `${item.id}${n > 1 ? `-${i + 1}` : ""}.${extOf(m.key)}`
 
-// navigator.share must run inside the tap, so on phones every attachment is fetched ahead of time.
 function useMediaFiles(item: Item, enabled: boolean) {
   const [state, setState] = useState<{ files?: File[]; pct: number; failed?: boolean }>({ pct: 0 })
   useEffect(() => {
@@ -295,10 +292,10 @@ function SendBar(props: { item: Item; text: string; thread: boolean; onAction: (
 
   const send = async () => {
     if (MOBILE && ready.files) {
-      const copied = copy(text) // same tap as share; not awaited so share keeps the gesture
+      const copied = copy(text)
       try {
         await navigator.share({ files: ready.files, text })
-        props.onAction("send") // only once the share sheet handed it off, not on cancel
+        props.onAction("send")
         toast((await copied) ? "文案已复制，X 里没带上文字就粘贴" : "X 里没带上文字的话，回来点「复制」", 6000)
       } catch (e) {
         if ((e as Error).name !== "AbortError") toast(`分享失败：${(e as Error).message}。先下载${noun}再手动发`, 6000)

@@ -1,9 +1,3 @@
-// Writes index.html from src/ + scenes.json + clips/clips.json.
-//
-// A HyperFrames root `data-duration` is read once at compile time, so scene
-// timing cannot be computed in the page. Every start and duration below is
-// derived here from the clip durations the cast renderer reports; a re-take
-// changes clips.json and nothing else.
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -16,7 +10,6 @@ const FPS = 30
 const KEYS = ["r", "o", "v", "e", "⏎"]
 
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-/** HTML attribute seconds that never land after the true frame boundary. */
 const seconds = (frames) => Math.floor((frames / FPS) * 1e6) / 1e6
 
 function loadClips(scenes) {
@@ -37,7 +30,6 @@ function loadClips(scenes) {
   return manifest
 }
 
-/** Lay scenes end to end on the frame grid; a take scene is as long as its clips. */
 function layout(scenes, manifest) {
   let cursor = 0
   return scenes.map((scene, index) => {
@@ -77,7 +69,6 @@ function film(scenes) {
   })
 }
 
-/** U+23CE is in none of the shipped fonts, so the ⏎ keycap draws its outline itself. */
 const RETURN_ICON =
   '<svg class="ret" viewBox="0 0 29.5 31" width="29.5" height="31"><path d="M19.25 .5H28V25.25H10.5V29.85L.5 20.25L10.5 10.5V14.85H19.25Z"/></svg>'
 
@@ -86,7 +77,6 @@ const keyRow = () =>
     key === "⏎" ? `<div class="key key-${i} wide">${RETURN_ICON}</div>` : `<div class="key key-${i}">${key}</div>`,
   ).join("")
 
-/** `[n]` in a caption renders as a keycap, so the key reads as a key. */
 const headline = (text) =>
   text
     .split(/(\[[^\]]+\])/)
@@ -120,9 +110,6 @@ export function build() {
     .flatMap((scene) => scene.clips)
     .map(
       (clip) =>
-        // Sized inline, in window pixels: the renderer swaps each video for its
-        // extracted frames and keeps only inline styles, so a stylesheet 100%
-        // leaves a 2x capture at its intrinsic size.
         `              <video id="clip-${clip.id}" src="clips/${clip.id}.mp4" data-start="${seconds(clip.start)}" data-duration="${seconds(clip.frames)}" data-track-index="0" muted playsinline style="position:absolute;left:0;top:0;width:1440px;height:810px;object-fit:fill"></video>`,
     )
   const keyRings = scenes

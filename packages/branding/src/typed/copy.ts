@@ -1,4 +1,3 @@
-// Every string on screen, per language. English is the source; a new language is a new entry here.
 
 const en = {
   header: "the agentic development environment for your terminal · open source",

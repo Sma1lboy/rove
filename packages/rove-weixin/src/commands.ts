@@ -1,18 +1,3 @@
-/**
- * What a WeChat message can ask Rove to do. Each verb is the phone-sized twin of
- * a `rove api` verb:
- *
- *   status [repo]                 → `context`
- *   send <id> [tab-N] <text>      → `send --task-id <id> [--tab tab-N]`
- *   add <repo> <prompt>           → `add --repo <repo> --prompt <prompt>`
- *   gates                         → `gates` (decisions a task put to its owner)
- *   answer <g-N> <key> [note]     → `gate-answer --gate g-N --option key [--text note]`
- *
- * Tasks are named by the last characters of their id (what `status` prints);
- * repos by their directory name. Everything Rove-side goes through
- * {@link RoveOps}, so routing is tested without a daemon.
- */
-
 import { basename } from "node:path"
 import type { ContextPayload } from "@sma1lboy/rove-api/cli/api/context-view.ts"
 import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
@@ -29,10 +14,8 @@ export interface TaskRef {
 }
 
 export interface RoveOps {
-  /** `repo: null` = every repo. `gatesUnreadable`: the gate read failed, so `gates` is unknown rather than empty. */
   status(repo: string | null): Promise<ContextPayload & { gatesUnreadable?: boolean }>
   tasks(): Promise<readonly TaskRef[]>
-  /** Saved projects plus every repo a task lives in. */
   repos(): Promise<readonly string[]>
   send(
     taskId: string,
@@ -40,31 +23,21 @@ export interface RoveOps {
     prompt: string,
   ): Promise<{ readonly tab?: string; readonly started?: boolean }>
   add(repo: string, prompt: string): Promise<{ readonly taskId: string }>
-  /** Open decision gates. */
   gates(): Promise<readonly Gate[]>
-  /** `by: "weixin"`; `delivered` = the engine received it now. */
   answerGate(gateId: string, answer: { option?: string; text?: string }): Promise<{ readonly delivered: boolean }>
-  /** Dismiss a `report_missing` row (`attention-dismiss --delivery`); throws DELIVERY_NOT_FOUND for an unknown id. */
   clearReport(deliveryId: string): Promise<void>
-  /** Routines created with `--notify`, each with its run history. */
   notifyingRoutineRuns(): Promise<readonly NotifyingRoutine[]>
-  /** Open `dir` as a pinned directory task named `title` (the WeChat agent's project). */
   openAgentTask(dir: string, title: string): Promise<{ readonly taskId: string }>
-  /** Mark `taskId` as the WeChat connector's session (the sidebar sorts its project last). */
   markConnector(taskId: string): Promise<void>
-  /** A new engine tab in `taskId` whose first message is `prompt`. */
   newConversation(taskId: string, prompt: string): Promise<{ readonly tab: string }>
-  /** The daemon shows `taskId`'s engine mid-turn. */
   taskRunning(taskId: string): Promise<boolean>
 }
 
-/** The agent free text goes to (`rove weixin agent <task-id> [tab-N]`). */
 export interface AgentBinding {
   readonly taskId: string
   readonly tab?: string
 }
 
-/** Fewer characters than this matches too many ids to be a reference. */
 const MIN_ID_CHARS = 4
 const TAB_RE = /^tab-\d+$/
 
@@ -116,24 +89,16 @@ function resolveRepo(repos: readonly string[], ref: string): Resolved<string> {
   return { ok: false, reply: [`"${ref}" names ${hits.length} repos; use the full path:`, ...hits].join("\n") }
 }
 
-/** `Failed (CODE): message` from an ApiError, or the message alone. */
 function failure(err: unknown): string {
   if (err instanceof ApiError) return `Failed (${err.code}): ${err.message}`
   return `Failed: ${err instanceof Error ? err.message : String(err)}`
 }
 
-/** What an inbound message produced: a reply to send, and the agent task now working on it, if any. */
 export interface InboundResult {
   readonly reply: string
   readonly agentTaskId?: string
 }
 
-/**
- * One inbound message → the reply text ("" when the agent will answer by
- * itself) and, when it went to the agent, that agent's task. With an agent,
- * plain text is a conversation and commands need a leading `/` (`/status`,
- * `/new` for a fresh conversation); without one, every message is a command.
- */
 export async function handleInbound(text: string, ops: RoveOps, agent: AgentControl | null): Promise<InboundResult> {
   const trimmed = text.trim()
   if (!agent) return { reply: await handleCommand(trimmed, ops) }
@@ -154,7 +119,6 @@ export async function handleInbound(text: string, ops: RoveOps, agent: AgentCont
   }
   try {
     const { agent: live, created } = await agent.current(agentPrompt(trimmed))
-    // A just-created conversation already carried this message.
     if (created) return { reply: "", agentTaskId: live.taskId }
     const result = await ops.send(live.taskId, live.tab, agentPrompt(trimmed))
     return {
@@ -166,7 +130,6 @@ export async function handleInbound(text: string, ops: RoveOps, agent: AgentCont
   }
 }
 
-/** One inbound message → the reply text. Never throws: a failure is a reply. */
 export async function handleCommand(text: string, ops: RoveOps, agentBound = false): Promise<string> {
   const [word, rest] = head(text)
   try {

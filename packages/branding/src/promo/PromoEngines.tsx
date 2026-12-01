@@ -1,7 +1,6 @@
 import { AbsoluteFill } from "remotion"
 import { ENGINES, MONO, P, SANS, Wordmark, statement } from "./promo-theme"
 
-// Engine roster: solid chips ship an adapter, outlined ones come from the catalog, dashed ones are yours.
 
 const chip: React.CSSProperties = {
   height: 58,

@@ -1,5 +1,3 @@
-/** Public entry: the WeChat chat connector module Rove's connector registry loads. */
-
 import type { ChatConnectorModule } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
 import { runWeixinCli } from "./cli.ts"
 import { createWeixinConnector } from "./connector.ts"
@@ -21,7 +19,6 @@ const weixin: ChatConnectorModule = {
       allow: account.allow,
     }
   },
-  // Credentials go; a new binding needs the QR code in a terminal again.
   disconnect: () => new WeixinStore().clearAccount(),
   update(settings) {
     const store = new WeixinStore()

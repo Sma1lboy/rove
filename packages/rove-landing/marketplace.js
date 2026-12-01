@@ -1,6 +1,3 @@
-/* Rove marketplace: the plugin list and the hash-routed detail view.
-   Loaded by plugins.html after ROVE_I18N is defined. Classic script (no module),
-   so it also runs from file:// while iterating locally. */
 (function () {
   var grid = document.getElementById('grid');
   var countEl = document.getElementById('count');
@@ -12,10 +9,6 @@
   var detailSec = document.getElementById('detail');
   if (!grid) return;
 
-  // The first-party plugins live in subdirectories of one repo. Subdirectories can
-  // never carry a GitHub topic, so they are seeded here. The parent repo, which DOES
-  // carry the topic, is dropped from the community results below (it would be a
-  // seventh card duplicating these six) after lending them its stars and push date.
   var FIRST_PARTY_REPO = 'Sma1lboy/rove-plugins';
   var SEED = [
     { ref: 'Sma1lboy/rove-plugins/notify', name: 'notify', owner: 'Sma1lboy', firstParty: true,
@@ -33,7 +26,7 @@
   ];
 
   var items = [];
-  var readmes = {}; // ref -> rendered html, or false once the fetch has failed
+  var readmes = {};
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function repoOf(it) { return it.ref.split('/').slice(0, 2).join('/'); }
@@ -60,7 +53,6 @@
   function fromApi(r) {
     return {
       ref: r.full_name,
-      // only follow github.com links, whatever the API hands back
       url: /^https:\/\/github\.com\//.test(r.html_url || '') ? r.html_url : 'https://github.com/' + r.full_name,
       name: r.name,
       owner: (r.owner && r.owner.login) || String(r.full_name || '').split('/')[0],
@@ -77,7 +69,6 @@
     return '<span class="rating" title="' + esc(n + ' ' + ROVE_I18N.t('mk.stars')) + '">★' + esc(n) + '</span>';
   }
 
-  // first party, language, relative push date: every part optional
   function metaRow(it) {
     var parts = [];
     if (it.firstParty) parts.push(ROVE_I18N.t('mk.firstParty'));
@@ -120,7 +111,6 @@
       : '<p class="empty">' + esc(ROVE_I18N.t('mk.none')) + '</p>';
   }
 
-  // ── minimal markdown → html (headings, paragraphs, fenced code, inline code, links, lists) ──
   function mdInline(src) {
     var codes = [];
     var s = String(src).replace(/`([^`]+)`/g, function (m, c) { codes.push(c); return '\uE000' + (codes.length - 1) + '\uE001'; });
@@ -170,7 +160,6 @@
     return out.join('');
   }
 
-  // ── detail view ──
   function readmeUrl(it) {
     var sub = subdirOf(it);
     return 'https://raw.githubusercontent.com/' + repoOf(it) + '/HEAD/' + (sub ? sub + '/' : '') + 'README.md';
@@ -245,14 +234,12 @@
   ROVE_I18N.onChange(function () { if (items.length) route(false); });
   window.addEventListener('hashchange', function () { route(true); });
 
-  // whole card opens the detail view; the install button copies instead
   grid.addEventListener('click', function (e) {
     if (!e.target.closest || e.target.closest('.card-install') || e.target.closest('a')) return;
     var art = e.target.closest('.card');
     if (art) location.hash = art.getAttribute('data-ref');
   });
 
-  // copy an install command (delegated on document: list and detail both render buttons)
   document.addEventListener('click', function (e) {
     var btn = e.target.closest && e.target.closest('.card-install');
     if (!btn) return;
@@ -263,8 +250,6 @@
     setTimeout(function () { label.textContent = cmd; }, 1500);
   });
 
-  // Seed-only listings get their own notice, and the community disclaimer is
-  // hidden: nothing community-published is on screen to disclaim.
   function seedNotice(key, isErr) {
     var host = document.getElementById('disclaimer');
     host.hidden = true;
@@ -289,7 +274,7 @@
       var parent = null;
       var community = found.map(fromApi).filter(function (r) {
         if (r.ref !== FIRST_PARTY_REPO) return true;
-        parent = r; // the seeds already cover it: keep its numbers, drop the card
+        parent = r;
         return false;
       });
       if (parent) {
@@ -297,7 +282,6 @@
       }
       items = SEED.concat(community);
       if (!found.length) seedNotice('mk.empty', false);
-      // nothing community-published on screen, so nothing for the disclaimer to disclaim
       else if (!community.length) document.getElementById('disclaimer').hidden = true;
       route(false);
     })

@@ -1,9 +1,3 @@
-/**
- * Authenticated HTTP `fetch` sharing a live browser tab's persistent Electron session/cookies.
- * Same-origin (or relative) URLs run inside the page context (`window.fetch` with `credentials: "include"`);
- * cross-origin absolute URLs run through `webContents.session.fetch` so persistent cookies still apply.
- */
-
 import { type AutomationTab, evalTab } from "./browser-automation"
 import { type FetchResult, validateBrowserUrl } from "./browser-protocol"
 
@@ -86,9 +80,7 @@ function formatFetchResult(
   if (!truncated && (raw.headers["content-type"] ?? "").includes("json")) {
     try {
       json = JSON.parse(body)
-    } catch {
-      /* non-JSON body with JSON content-type: leave json undefined */
-    }
+    } catch {}
   }
   return {
     id,

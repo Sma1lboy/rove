@@ -1,6 +1,3 @@
-// Publishes renders/hero.mp4: the landing hero as-is, and the README gif
-// (960x540, 10 fps, one palette for the whole film), then checks that the
-// colours the film is about survived the gif's palette.
 import { execFileSync } from "node:child_process"
 import { copyFileSync, statSync } from "node:fs"
 import { dirname, resolve } from "node:path"
@@ -9,7 +6,6 @@ import { build } from "./build.mjs"
 
 const dir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const render = resolve(dir, "renders/hero.mp4")
-// FILM_PUBLISH_DIR redirects both files for a trial run that must not touch the committed assets.
 const trial = process.env.FILM_PUBLISH_DIR && resolve(process.env.FILM_PUBLISH_DIR)
 const landing = trial ? resolve(trial, "hero-multirepo.mp4") : resolve(dir, "../../../rove-landing/assets/hero-multirepo.mp4")
 const gif = trial ? resolve(trial, "demo.gif") : resolve(dir, "../../../../docs/assets/demo.gif")
@@ -18,33 +14,16 @@ const GIF_WIDTH = 960
 const GIF_HEIGHT = 540
 const GIF_FPS = 10
 
-/**
- * Colours that must own a palette entry. palettegen keeps what is common, and
- * the diff's thin +N / -M glyphs are a few hundred pixels against a whole
- * film of wallpaper, so a plain palette drops the green. Each colour is
- * stacked under every frame as a swatch for palettegen only; the encoded
- * frames never carry it.
- */
-const SWATCHES = ["0xD77757" /* Claude orange */, "0x97C683" /* diff green */, "0xD47563" /* diff red */]
+const SWATCHES = ["0xD77757" , "0x97C683" , "0xD47563" ]
 const swatchInputs = SWATCHES.map((c, i) => `color=c=${c}:s=${GIF_WIDTH}x24:r=${GIF_FPS}[s${i}];`).join("")
 const GIF_FILTER =
   `fps=${GIF_FPS},scale=${GIF_WIDTH}:${GIF_HEIGHT}:flags=lanczos,split[a][b];${swatchInputs}` +
   `[a]${SWATCHES.map((_, i) => `[s${i}]`).join("")}vstack=inputs=${SWATCHES.length + 1}:shortest=1[pal];` +
-  // 96 colours, no dither: at 64 the diff red merges into Rove's clay; dithering a
-  // glyph edge trades crispness for noise a gif cannot compress.
   "[pal]palettegen=stats_mode=full:max_colors=96[p];" +
   "[b][p]paletteuse=dither=none:diff_mode=rectangle"
 
-/** The terminal window inside the 1920x1080 composition (film.css #win), as fractions. */
 const WINDOW = { x0: 240 / 1920, y0: 148 / 1080, x1: 1680 / 1920, y1: 992 / 1080 }
 
-/**
- * Colours the gif must still show inside the window, in at least one sampled
- * frame. Orange and red are matched exactly, within a few units: Rove's clay
- * (204,120,92) sits between Claude orange (215,119,87) and the diff red
- * (212,117,99), so a palette that merges any two must fail. Green has no
- * neighbour and is matched by hue, which antialiased glyphs keep.
- */
 const near = (rgb, tol) => (r, g, b) => Math.abs(r - rgb[0]) <= tol && Math.abs(g - rgb[1]) <= tol && Math.abs(b - rgb[2]) <= tol
 const KEEP = [
   { label: "Claude orange", minPixels: 200, test: near([215, 119, 87], 5) },
@@ -52,11 +31,6 @@ const KEEP = [
   { label: "diff red", minPixels: 10, test: near([212, 117, 99], 4) },
 ]
 
-/**
- * Seconds at which the window is fully on screen: inside every take scene,
- * clear of its open/close moves. Elsewhere the window rect is wallpaper, and
- * the wallpaper's gradient passes for orange and red.
- */
 function windowTimes() {
   const times = []
   for (const scene of build().scenes.filter((s) => s.kind === "take")) {
@@ -66,7 +40,6 @@ function windowTimes() {
   return times
 }
 
-/** Most matches of each KEEP colour inside WINDOW in any sampled frame of `path`. */
 function keptColours(path) {
   const pick = windowTimes()
     .map((t) => `between(t,${t.toFixed(3)},${(t + 0.05).toFixed(3)})`)

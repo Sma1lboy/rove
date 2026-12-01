@@ -1,13 +1,3 @@
-/* demo.js: the hero's app window. A drawn copy of the Rove web client, whose panes are
- * terminals running each agent's own TUI. It plays scripted scenes; nothing here talks
- * to a real agent.
- *
- *   #scenes button[data-scene]   picks a scene; the pressed one shows progress in --p
- *   #demo                        the window body this file fills
- *
- * The scenes themselves are in demo-scenes.js, loaded first. A scene is an async function over the helpers in `kit`. Every wait goes through
- * `kit.w`, so one dry run sums a scene's length and reduced motion skips to its end.
- */
 (function () {
   'use strict';
 
@@ -15,10 +5,9 @@
   var tabs = document.getElementById('scenes');
   if (!root || !tabs) return;
 
-  /** Every wait is scaled by this; lower plays faster. */
   var SPEED = 0.55;
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var run = 0;          // bumped on every scene start; a stale scene stops at its next wait
+  var run = 0;
   var visible = true;
 
   function el(tag, cls, html) {
@@ -31,9 +20,6 @@
   function icon(name) {
     return '<svg class="d-ic d-ic-' + name + '" aria-hidden="true"><use href="#ic-' + name + '"/></svg>';
   }
-  /* A row's status as the web client's 3×3 dot mark, ported from packages/rove-core/src/lib/status-dots.ts
-     (after ELYTerminal's session orb, MIT). Every mark steps on one 80 ms clock: work ripples out
-     from the centre, a wait dips twice a round, a settled state draws its shape dot by dot and holds. */
   var STEP_MS = 80;
   var SHAPE = { done: { dots: [3, 7, 5, 2], bright: 1 }, idle: { dots: [1, 2, 5, 8, 7, 6, 3, 0], bright: 0.6 } };
   function dotLevels(look, step, held, slow) {
@@ -73,7 +59,6 @@
     });
   }, STEP_MS);
 
-  /* The small cloud the web rail puts on a task that lives on another machine (rove-core/src/lib/cloud-dots.ts). */
   var CLOUD = ['..##..', '##..#.', '#....#', '.####.'].map(function (row, y) {
     return row.split('').map(function (cell, x) {
       return cell === '#' ? '<circle cx="' + (x * 2 + 0.75) + '" cy="' + (y * 2 + 0.75) + '" r=".75"/>' : '';
@@ -93,7 +78,6 @@
       '</aside>' +
       '<div class="d-main" id="dMain"></div>';
   }
-  /* `machine` adds the chip that says where the task's files and commands are; a machine other than this one is `remote`. */
   function head(o) {
     return icon(o.label) + '<b>' + NAMES[o.label] + '</b>' + (o.where ? '<span>' + o.where + '</span>' : '') +
       (o.machine ? '<em class="d-chip' + (o.remote ? ' is-remote' : '') + '">' + cloud(o.machine) + o.machine + '</em>' : '');
@@ -162,13 +146,11 @@
       },
       pane: function (o) {
         if (dry) return;
-        // `is-<engine>` picks that engine's own TUI look: its prompt, bullets, spinner and footer.
         var p = el('section', 'd-pane is-' + o.label,
           '<header>' + head(o) + '</header><div class="d-lines"></div><div class="d-input"><i></i></div><div class="d-foot"></div>');
         p.id = 'dPane-' + o.id;
         document.getElementById('dMain').appendChild(p);
       },
-      /* The Browser panel of the web and desktop clients, showing the page a task's dev server serves. */
       web: function (url) {
         if (dry) return;
         var p = el('section', 'd-pane d-web', '<header><b>Browser</b><span>' + url + '</span></header><div class="d-page" id="dPage"></div>');
@@ -185,12 +167,10 @@
         document.querySelector('#dPage .is-cards').appendChild(el('div', 'd-card', '<i></i><b>' + name + '</b><span>' + price + '</span>'));
       },
       pageStyle: function () { if (!dry) document.getElementById('dPage').classList.add('is-styled'); },
-      /* Bring one pane (and its sidebar row) to the front; the others keep running out of view. */
       show: function (ids) {
         if (dry) return;
         [].forEach.call(root.querySelectorAll('.d-pane'), function (p) {
           var on = ids.indexOf(p.id.slice(6)) >= 0;
-          // A pane coming back fades in; replaying its opening animation would make the row jump.
           if (on && p.hidden) p.style.animation = 'd-fade .3s both';
           p.hidden = !on;
         });
@@ -198,7 +178,6 @@
           r.classList.toggle('is-on', ids.indexOf(r.id.slice(5)) >= 0);
         });
       },
-      /* A spinner that does not hold the script: it stays until the returned function is called. */
       spin: function (paneId, label) {
         if (dry || still) return function () {};
         var box = document.querySelector('#dPane-' + paneId + ' .d-lines');
@@ -217,7 +196,6 @@
         void h.offsetWidth;
         h.classList.add('is-new');
       },
-      /* The machine menu under the pane's chip: the highlight walks down to `chosen`, then the menu closes. */
       pick: async function (paneId, items, chosen) {
         var m = null;
         if (!dry && !still) {
@@ -239,7 +217,6 @@
         box.appendChild(el('p', 'd-line ' + (cls || ''), html));
         box.scrollTop = box.scrollHeight;
       },
-      /* The Routines page: a pane-sized list of schedules, each with a state cell on the right. */
       list: function (o) {
         if (dry) return;
         var p = el('section', 'd-pane d-list', '<header><b>' + o.title + '</b><span id="dClock">' + o.clock + '</span></header>' +
@@ -257,7 +234,6 @@
         it.querySelector('em').textContent = state;
       },
       clock: function (text) { if (!dry) document.getElementById('dClock').textContent = text; },
-      /* A line that arrives word by word, the way an agent's reply streams in. */
       say: async function (paneId, text, cls) {
         var words = text.split(' ');
         var p = null;
@@ -271,14 +247,12 @@
           await kit.w(38);
         }
       },
-      /* Several lines in quick succession: a tool's output landing. */
       burst: async function (paneId, lines) {
         for (var i = 0; i < lines.length; i++) {
           kit.line(paneId, lines[i][0], lines[i][1]);
           await kit.w(120);
         }
       },
-      /* The agent is busy: a spinner line holds the pause, then gives way to what comes next. */
       think: async function (paneId, ms, label) {
         var p = null;
         if (!dry && !still) {
@@ -291,7 +265,6 @@
       },
       type: async function (paneId, text) {
         var box = dry ? null : document.querySelector('#dPane-' + paneId + ' .d-input i');
-        // Three characters a step: one wait cannot be shorter than the 40 ms tick in `w`.
         for (var i = 3; i < text.length + 3; i += 3) {
           if (box) box.textContent = text.slice(0, i);
           await kit.w(40);
@@ -310,7 +283,7 @@
   var lengths = {};
   order.forEach(function (name) {
     var k = makeKit(-1, true);
-    scenes[name](k);          // dry: no wait sleeps, so the sum is complete a few microtasks later
+    scenes[name](k);
     lengths[name] = k;
   });
 

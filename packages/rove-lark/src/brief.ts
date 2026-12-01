@@ -1,5 +1,3 @@
-/** The Lark agent's standing instructions: a router in the dsh-superagent style, replying through lark-cli. */
-
 export function agentBrief(botName: string, cli: string): string {
   const bot = botName ? ` (bot "${botName}")` : ""
   return `You are the owner's agent on Lark${bot}, running as a Rove task. Rove listens to Lark and pastes each admitted

@@ -23,28 +23,16 @@ import {
   type Voice,
 } from "./score-dsp"
 
-// The rove-life score, synthesised the way the sheet is drawn: no samples, no
-// library track. 171 BPM, one milestone = two bars of an anthem progression
-// (Bm–G–D–A). The groove builds revision by revision, empties out under a riser
-// on the PTY host, drops on the rename with the hook, and lands on D today.
-//
-// usage: bun scripts/life-score.ts   → public/life/score.wav
 
 const N = Math.ceil((LIFE.durationInFrames / LIFE.fps) * SR)
 const END = N / SR
-/** One beat at 171.4 BPM; a milestone is eight. */
 const B = BEAT / LIFE.fps / 8
 const at = (k: number, beat = 0) => partStart(k) / LIFE.fps + beat * B
-/** The last revision. Milestone 11 is the resolution bar, 12 the final hit. */
 const TODAY = 10
-/** The PTY host: its second half empties out under the riser into the drop. */
 const BREAK = RENAME_PART - 1
 const inDrop = (k: number) => k >= RENAME_PART && k <= TODAY
 const cut = (k: number, beat: number) => (k === BREAK && beat >= 4) || (k === 11 && beat >= 6)
 
-// The mix, in one place: level per bus and how hard the kick ducks it (the pump).
-// The script prints each bus's RMS so it can be balanced by numbers; relative to the
-// kick, aim for bass -3, snare -2, lead/arp/bell/pad -8 to -10, fx -11, hats -14.
 const MIX = {
   kick: { level: 0.44, duck: 0 },
   snare: { level: 0.6, duck: 0 },
@@ -62,7 +50,6 @@ const energy = Object.fromEntries(Object.keys(MIX).map((bus) => [bus, 0])) as Re
 const L = new Float32Array(N)
 const R = new Float32Array(N)
 const send = new Float32Array(N)
-/** Sidechain amount: 1 on each kick, decaying. Filled before anything ducked is added. */
 const pump = new Float32Array(N)
 
 function add(bus: Bus, onset: number, len: number, pan: number, wet: number, fn: Voice) {
@@ -82,9 +69,7 @@ function add(bus: Bus, onset: number, len: number, pan: number, wet: number, fn:
 const hit = (bus: Bus, buf: Float32Array, onset: number, vel: number, pan = 0, wet = 0) =>
   add(bus, onset, buf.length / SR, pan, wet, (t) => vel * buf[Math.min(buf.length - 1, Math.round(t * SR))])
 
-// Harmony ---------------------------------------------------------------------
 
-// Voicings move by step around G3–A4; bass roots sit at 49–73 Hz.
 const CHORDS = {
   Bm: { bass: 35, pad: [59, 62, 66, 69], arp: [69, 71, 74, 78, 81] },
   G: { bass: 31, pad: [59, 62, 67, 69], arp: [67, 71, 74, 79, 81] },
@@ -95,7 +80,6 @@ const CHORDS = {
 } as const
 type Chord = keyof typeof CHORDS
 
-// [milestone, beat, chord]: vi–IV–I–V twice, then vi–IV–V into I for the resolution.
 const CHANGES: [number, number, Chord][] = [
   [0, 0, "Bm"],
   [1, 0, "G"],
@@ -117,7 +101,6 @@ const segments = CHANGES.map(([k, beat, chord], i) => {
 })
 const chordAt = (t: number) => (segments.findLast((s) => s.start <= t + 1e-6) ?? segments[0]).chord
 
-// Drums -------------------------------------------------------------------------
 
 const KICK = kickShot()
 const SNARE = snareShot()
@@ -127,7 +110,6 @@ const SHAKER = shakerShot()
 const CRASH = crashShot()
 const IMPACT = impactShot()
 
-// Two-step kick; day 0 is a heartbeat on 1 and 5.
 const kicks: [number, number][] = []
 for (let k = 0; k <= 11; k++)
   for (const b of k === 0 ? [0, 4] : [0, 2.5, 4, 6.5]) if (!cut(k, b)) kicks.push([at(k, b), b === 0 ? 1 : 0.85])
@@ -140,7 +122,6 @@ for (const [t] of kicks) {
 }
 for (const [t, vel] of kicks) hit("kick", KICK, t, vel)
 
-// Half-time backbeat for v0.1, full backbeat from the daemon on; rolls into the drop and the resolution.
 for (let k = 1; k <= 11; k++)
   for (const b of k === 1 ? [2, 6] : [1, 3, 5, 7]) if (!cut(k, b)) hit("snare", SNARE, at(k, b), 1, 0, 0.12)
 for (let i = 0; i < 8; i++) hit("snare", SNARE, at(BREAK, 4 + i / 4), 0.3 + 0.03 * i, 0, 0.12)
@@ -171,9 +152,7 @@ hit("fx", riserShot(2 * B), at(1, 6), 0.5, 0, 0.3)
 hit("fx", riserShot(4 * B), at(BREAK, 4), 1, 0, 0.3)
 hit("fx", riserShot(4 * B), at(TODAY, 4), 0.7, 0, 0.3)
 
-// Tonal parts -------------------------------------------------------------------
 
-// [beat, beats, octave]: the bass locks to the kick; in the drop it jumps octaves.
 const GROOVE = [
   [0, 2, 0],
   [2.5, 1.25, 0],
@@ -203,7 +182,6 @@ for (let k = 1; k <= 11; k++) {
 }
 add("bass", at(12), 3, 0, 0, bass(CHORDS.D.bass, 2.2))
 
-// Pad: a centre voice plus two light detuned sides, brightening revision by revision.
 for (const s of segments) {
   const bright = inDrop(s.k) ? 0.95 : s.k >= 11 ? 0.6 : Math.min(0.8, 0.2 + 0.07 * s.k)
   const gain = inDrop(s.k) ? 1.3 : 1
@@ -216,7 +194,6 @@ for (const s of segments) {
   }
 }
 
-// Arpeggio: quarters on day 0, eighths after; the break sweeps it open into the drop.
 for (let k = 0; k <= 11; k++) {
   const steps = k === 0 ? 8 : k === 11 ? 12 : 16
   for (let s = 0; s < steps; s++) {
@@ -231,8 +208,6 @@ for (let k = 0; k <= 11; k++) {
   }
 }
 
-// [milestone, beat, midi, beats]: the hook enters on the rename, its top note as ROVE
-// is lettered, and climbs to D for the resolution.
 const reletter = (RELETTER - partStart(RENAME_PART)) / LIFE.fps / B
 const HOOK: [number, number, number, number][] = [
   [8, 0, 74, 1.5],
@@ -264,7 +239,6 @@ for (const [k, b, m, beats] of HOOK) {
   add("lead", at(k, b), dur + 0.5, 0, 0.2, lead(m - 12, dur, 0.45, 0))
 }
 
-// [milestone, beat, midi, velocity]: the revision stamps, all chord tones.
 const BELLS: [number, number, number, number][] = [
   [0, 0, 78, 0.8],
   [1, 0, 79, 0.7],
@@ -289,7 +263,6 @@ const BELLS: [number, number, number, number][] = [
 ]
 for (const [k, b, m, vel] of BELLS) add("bell", at(k, b), 5, 0, 0.5, bell(m, vel))
 
-// Mixdown and master -------------------------------------------------------------
 
 const wetL = reverb(send, 0)
 const wetR = reverb(send, 23)
@@ -325,7 +298,6 @@ const raw = join(tmpdir(), "rove-life-score.raw.wav")
 const limited = join(tmpdir(), "rove-life-score.limited.wav")
 writeFileSync(raw, pcm)
 
-// Push 1 dB past -14 LUFS into a limiter, then one linear gain capped at -1 dBTP.
 const outDir = join(import.meta.dir, "../public/life")
 mkdirSync(outDir, { recursive: true })
 const out = join(outDir, "score.wav")

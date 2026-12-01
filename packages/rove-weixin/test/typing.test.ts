@@ -3,7 +3,6 @@ import { startTyping } from "../src/typing.ts"
 
 const TIMINGS = { keepaliveMs: 10, warmupMs: 100, maxMs: 1_000 }
 
-/** A virtual clock: each sleep advances it, so no test waits on real time. */
 function clock() {
   const t = { now: 0 }
   const sleep = async (ms: number) => {

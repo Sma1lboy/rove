@@ -58,7 +58,6 @@ describe("classifyIlink", () => {
     [{}, "ok"],
     [{ ret: -14 }, "session-expired"],
     [{ errcode: -14 }, "session-expired"],
-    // -2 is a rate limit unless iLink's text says the session is stale.
     [{ ret: -2, errmsg: "unknown error" }, "session-expired"],
     [{ errcode: -2, errmsg: "prepare failed" }, "session-expired"],
     [{ ret: -2, errmsg: "frequency limit" }, "rate-limited"],

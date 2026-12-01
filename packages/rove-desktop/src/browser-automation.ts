@@ -1,9 +1,3 @@
-/**
- * CDP-backed browser automation primitives for a single Electron `WebContents`:
- * `snap` (compact AX snapshot + `@eN` refs), `eval`, `batch` (multi-step actions),
- * and `fetch` (authenticated via the tab's page context or persistent Electron session).
- */
-
 import type { WebContents } from "electron"
 import {
   type BatchResult,
@@ -54,7 +48,6 @@ async function cdp<T = Record<string, unknown>>(
   return (await wc.debugger.sendCommand(method, params)) as T
 }
 
-/** Navigate `wc` and optionally wait for `load` or `domcontentloaded`. */
 export async function navigateContents(
   wc: WebContents,
   url: string,
@@ -67,9 +60,7 @@ export async function navigateContents(
   const valid = validateBrowserUrl(url, opts.bridgeOrigin)
   const waitUntil = opts.waitUntil ?? "load"
   if (waitUntil === "none") {
-    void wc.loadURL(valid.href).catch(() => {
-      /* navigation errors surface via did-fail-load on the view */
-    })
+    void wc.loadURL(valid.href).catch(() => {})
     return
   }
   const timeoutMs = Math.min(MAX_WAIT_TIMEOUT_MS, Math.max(500, opts.timeoutMs ?? DEFAULT_NAV_TIMEOUT_MS))
@@ -87,7 +78,6 @@ export async function navigateContents(
     }
     const onLoad = () => done(resolve)
     const onFail = (_e: Electron.Event, code: number, desc: string, _url: string, isMainFrame: boolean) => {
-      // ERR_ABORTED (-3) fires on normal client-side redirects; wait for the real target load.
       if (!isMainFrame || code === -3) return
       done(() => reject(new Error(`navigation failed (${code}): ${desc}`)))
     }
@@ -106,7 +96,6 @@ export async function navigateContents(
   })
 }
 
-/** Take a compact accessibility/interactive snapshot via CDP and store `@eN` refs on the tab. */
 export async function snapTab(
   tab: AutomationTab,
   opts: { readonly interactive?: boolean; readonly root?: string; readonly maxNodes?: number } = {},
@@ -144,7 +133,6 @@ export async function snapTab(
   }
 }
 
-/** Evaluate a JS expression in the tab's main world and return its JSON-serializable result. */
 export async function evalTab(
   tab: AutomationTab,
   expr: string,
@@ -288,7 +276,6 @@ async function waitForCondition(
   throw new Error(`wait timed out after ${opts.timeoutMs}ms (${opts.selector ?? opts.text ?? ""})`)
 }
 
-/** Run a sequence of browser automation steps in one IPC call. */
 export async function batchTab(
   tab: AutomationTab,
   steps: readonly BatchStep[],
@@ -314,7 +301,6 @@ export async function batchTab(
             if (pt) await dispatchMouseClick(wc, pt.x, pt.y)
             else await callOnObject(wc, objectId, "function() { this.click(); }")
           } else {
-            // Detached background tabs do not receive OS mouse hit-testing; click via DOM with userGesture.
             await callOnObject(wc, objectId, "function() { this.scrollIntoView?.({ block: 'center' }); this.click(); }")
           }
           break
@@ -333,7 +319,6 @@ export async function batchTab(
         }
         case "fill": {
           const objectId = await resolveTargetObjectId(tab, step)
-          // Use the prototype value setter so React/Vue controlled inputs observe the change.
           await callOnObject(
             wc,
             objectId,

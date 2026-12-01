@@ -9,6 +9,5 @@ it("a reply that quotes a picture brings that picture, unless it carries media o
   expect(messageMedia({ item_list: [quoting, image("own")] }).map((ref) => ref.media.encrypt_query_param)).toEqual([
     "own",
   ])
-  // An item with no CDN reference is nothing to download.
   expect(messageMedia({ item_list: [{ type: 2, image_item: {} }] })).toEqual([])
 })

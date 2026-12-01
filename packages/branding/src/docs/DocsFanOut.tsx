@@ -1,9 +1,6 @@
 import { AbsoluteFill } from "remotion"
 import { InsetFrame, KeyLabel, MONO, T } from "./docs-theme"
 
-// Docs still — fan-out: one prompt box fans out to three task cards.
-// Each card carries the Task triple as tiny mono rows: worktree, engine,
-// branch. Rendered to docs/assets/fan-out.png (QUICKSTART.md).
 
 type TaskCard = {
   name: string
@@ -80,7 +77,6 @@ const Card: React.FC<{ card: TaskCard; top: number }> = ({ card, top }) => (
 export const DocsFanOut: React.FC = () => {
   return (
     <AbsoluteFill style={{ backgroundColor: T.paper, fontFamily: MONO }}>
-      {/* Terracotta fan-out curves, under the cards */}
       <svg width={1600} height={900} style={{ position: "absolute", inset: 0 }}>
         {CARD_TOPS.map((top) => {
           const y = top + CARD_H / 2
@@ -99,7 +95,6 @@ export const DocsFanOut: React.FC = () => {
         <circle cx={PROMPT_RIGHT} cy={PROMPT_MID_Y} r={6} fill={T.accent} />
       </svg>
 
-      {/* Prompt box */}
       <div
         style={{
           position: "absolute",

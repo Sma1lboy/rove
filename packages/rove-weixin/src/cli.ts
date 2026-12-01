@@ -1,10 +1,3 @@
-/**
- * `rove weixin <login|logout|status|allow|deny|send|agent>` — bind a WeChat
- * (微信) bot to this Rove. The daemon does the talking (bridge.ts); these
- * commands edit the binding on disk, which the daemon re-reads every cycle.
- * `send` is the exception: it pushes one message itself, so a script or
- * agent can reach the owner without going through the daemon.
- */
 import { readFileSync, statSync } from "node:fs"
 import { basename, resolve } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
@@ -64,7 +57,6 @@ export async function runWeixinCli(argv: readonly string[]): Promise<void> {
     process.stdout.write(`${WEIXIN_USAGE}\n`)
     return
   }
-  // Shared with `completions`, so a verb missing there fails loud here.
   if (!SUBCOMMAND_VERBS.weixin.includes(verb)) usageError(`unknown verb "${verb}"`)
   const store = new WeixinStore()
   switch (verb) {
@@ -157,7 +149,6 @@ async function readStdin(): Promise<string> {
   return Buffer.concat(chunks).toString("utf8")
 }
 
-/** `send [--subject S] [--file F | -] [--attach P]… [text…]` → the owner, within the reply window. */
 async function send(store: WeixinStore, args: readonly string[]): Promise<void> {
   let subject: string | undefined
   let file: string | undefined
@@ -187,7 +178,6 @@ async function send(store: WeixinStore, args: readonly string[]): Promise<void> 
   ).trim()
   if (!body && !subject && attachments.length === 0) usageError("nothing to send")
   const text = subject ? (body ? `${subject}\n${body}` : subject) : body
-  // How the undelivered log keeps the part of a message that never went out.
   const unsent = (rest: string, paths: readonly string[]) =>
     [rest, ...paths.map((path) => `[attachment: ${resolve(path)}]`)].filter(Boolean).join("\n")
 
@@ -226,7 +216,6 @@ async function send(store: WeixinStore, args: readonly string[]): Promise<void> 
   process.stdout.write("Sent.\n")
 }
 
-/** `agent` shows, `agent off` clears, `agent <task-id> [tab-N]` binds. */
 async function bindAgent(store: WeixinStore, args: readonly string[]): Promise<void> {
   const account = store.readAccount()
   if (!account) fail(`not bound — run \`${CLI_NAME} weixin login\` first`)
@@ -262,7 +251,6 @@ async function bindAgent(store: WeixinStore, args: readonly string[]): Promise<v
   )
 }
 
-/** A full id, or a unique suffix as `status` prints it. Needs the daemon. */
 async function resolveTaskId(ref: string): Promise<string> {
   const client = await connectIfRunning().catch(() => null)
   if (!client) fail(`the daemon is not running — start it with \`${CLI_NAME} daemon start\``)

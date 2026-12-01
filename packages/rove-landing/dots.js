@@ -1,11 +1,3 @@
-/* dots.js: the page's dot-matrix details, in the app's own vocabulary (its status marks and
- * cloud are dots on a grid).
- *
- *   .can > div      each feature gets a 5×5 glyph that draws itself dot by dot when the
- *                   grid scrolls into view, and ripples while its card is hovered
- *   [data-glyph]    a page's own mark beside its headline, drawn on load
- *   .dotfield       a field of dots behind a page's headline; the ones near the pointer light up
- */
 (function () {
   'use strict';
 
@@ -22,7 +14,6 @@
     swatches: ['##.##', '##.##', '.....', '##.##', '##.##'],
     list: ['#.###', '.....', '#.###', '.....', '#.###'],
   };
-  /* The feature grid's marks, in page order. */
   var FEATURES = ['branch', 'handover', 'fanout', 'moon', 'cloud', 'clock', 'tick', 'screen'];
 
   function fill(g, name) {
@@ -41,7 +32,6 @@
     fill(g, FEATURES[n]);
     card.insertBefore(g, card.firstChild);
   });
-  /* A page's own mark, written in the HTML as <i class="glyph is-page" data-glyph="name">: drawn on load. */
   [].forEach.call(document.querySelectorAll('[data-glyph]'), function (g) {
     fill(g, g.getAttribute('data-glyph'));
     requestAnimationFrame(function () { requestAnimationFrame(function () { g.classList.add('is-in'); }); });

@@ -1,8 +1,3 @@
-/**
- * Wire contract shared by the Electron main process, the sandboxed preload, and the local
- * browser IPC server (`rove api web`). Pure types and small helpers only — no Electron import.
- */
-
 import { createHash } from "node:crypto"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
@@ -183,7 +178,6 @@ export type IpcResponse =
   | { readonly id: string; readonly ok: true; readonly result: unknown }
   | { readonly id: string; readonly ok: false; readonly error: { readonly code: string; readonly message: string } }
 
-/** Must match `defaultDesktopBrowserSocketPath` in `packages/rove-daemon/src/daemon/paths.ts`. */
 export function desktopBrowserSocketPath(homeDir?: string, platform: NodeJS.Platform = process.platform): string {
   const override = process.env.ROVE_DESKTOP_BROWSER_SOCKET_PATH?.trim()
   if (override) return override
@@ -195,7 +189,6 @@ export function desktopBrowserSocketPath(homeDir?: string, platform: NodeJS.Plat
   return join(tmpdir(), `rove-${tag}-desktop-browser.sock`)
 }
 
-/** Validate a URL that may be loaded in a native browser view (`http(s)` only, never Rove's own bridge origin). */
 export function validateBrowserUrl(raw: string, bridgeOrigin: string | null): URL {
   let url: URL
   try {

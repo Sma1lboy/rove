@@ -1,6 +1,3 @@
-// Docs illustration theme — the rove-landing warm-paper palette
-// (packages/rove-landing/tokens.css), flat hairlines, JetBrains Mono only.
-// Used by the Docs*.tsx still compositions rendered into ../../docs/assets/.
 
 import { loadFont } from "@remotion/google-fonts/JetBrainsMono"
 
@@ -25,7 +22,6 @@ export const T = {
 
 export const MONO = '"JetBrains Mono", ui-monospace, monospace'
 
-/** Inset hairline frame so the figure reads as a deliberate card on light themes too. */
 export const InsetFrame: React.FC = () => (
   <div
     style={{
@@ -38,7 +34,6 @@ export const InsetFrame: React.FC = () => (
   />
 )
 
-/** Small dim uppercase mono label, the shared caption grammar. */
 export const KeyLabel: React.FC<{ children: React.ReactNode; color?: string }> = ({
   children,
   color = T.dim,

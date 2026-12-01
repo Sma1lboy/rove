@@ -1,8 +1,6 @@
 import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion"
 import { colors, monoStack } from "./colors"
 
-// Concept 1 — Bracket Chip [ rove ]
-// Supported engine marks travel directly into the letters of the Rove wordmark.
 
 const agents = [
   { id: "claude", file: "claude.svg", startX: 320, targetX: 692, size: 54 },

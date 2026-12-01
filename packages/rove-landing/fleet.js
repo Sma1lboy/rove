@@ -1,13 +1,3 @@
-// Fleet mock — Rove's own layout, made interactive: pick a task in the Tasks
-// rail and the workspace tab strip, both panes, and the Files pane swap with it.
-//
-// Block structure mirrors the product (packages/rove/src/tui-react): grouped
-// task cards carrying their terminal tabs, a workspace tab strip, side-by-side
-// panes, a status bar split between quota and key hints. The finish is a notch
-// more polished than the real TUI on purpose — this is a marketing page.
-//
-// Everything inside the frame is TUI chrome and stays English, like the other
-// terminal mocks here; only the prose around it is translated.
 (function () {
   var rail = document.getElementById('fleetRail');
   var tagA = document.getElementById('fleetTagA');
@@ -50,10 +40,6 @@
   var TASKS = {
     'streaming-diff': {
       tagA: 'claude', tab2: 'bun dev',
-      // Frame grammar traced from a live Claude Code session (headless-xterm
-      // capture, v2.1.239): crab glyph + 3-line header, ❯ prompt echo,
-      // ⏺ response bullet, indented tool-result line, ✻ spinner, and the
-      // input row fenced by two rules.
       work:
         '<span class="art"><span class="ps"> ▐▛███▛█</span>   <span class="hi">Claude Code</span>\n' +
         '<span class="ps">▝▜██████▀</span>  <span class="d">Opus 5 · API Usage Billing</span>\n' +
@@ -84,9 +70,6 @@
     },
     'oauth-refresh': {
       tagA: 'codex', tab2: 'pytest',
-      // Frame grammar traced from a live Codex session + refs/codex tui:
-      // rounded box header, › prompt, dim • bullets, "  └" result lines,
-      // "Working (… • esc to interrupt)" status.
       work:
         '<span class="art"><span class="d">╭────────────────────────────────────────────╮</span>\n' +
         '<span class="d">│</span> <span class="hi">&gt;_ OpenAI Codex</span>                            <span class="d">│</span>\n' +
@@ -152,9 +135,6 @@
     },
     'flaky-e2e': {
       tagA: 'kimi', tab2: 'git',
-      // Frame grammar traced from a live Kimi Code session: rounded welcome
-      // box with the two-row block logo, ✨ user message, rounded input box,
-      // dim status strip under it.
       work:
         '<span class="art"><span class="d">╭────────────────────────────────────────────────────╮</span>\n' +
         '<span class="d">│</span>                                                    <span class="d">│</span>\n' +
@@ -201,9 +181,6 @@
     return n;
   }
 
-  // Two-line card, like the product's task rows: the worktree line carries the
-  // diffstat, and the line under it lists that task's terminal tabs with their
-  // own state glyphs (the task row itself has none).
   function taskRow(task) {
     var btn = el('button', 'fl-row task');
     btn.type = 'button';
@@ -218,7 +195,6 @@
     btn.appendChild(head);
     btn.appendChild(el('span', 'fl-tabsline', task.tabs.map(function (tab) {
       return '<span class="fl-glyph ' + (tab.cls || '') + '">' + tab.glyph + '</span> ' + tab.label;
-    // `|` not `·` — the middle dot is already the non-agent tab's state glyph
     }).join('<span class="sep">|</span>')));
     return btn;
   }
@@ -248,8 +224,6 @@
     tagA.textContent = t.tagA;
     tagB.textContent = t.tab2;
     work.querySelector('pre').innerHTML = t.work;
-    // Engine input row pinned to the pane's bottom edge, like the real TUI —
-    // scrollback grows downward, the composer stays put.
     var input = work.querySelector('.fl-input');
     if (!input) {
       input = el('pre', 'fl-input');
@@ -289,7 +263,6 @@
     if (btn) select(btn);
   });
 
-  // roving cursor, matching the pane's own j/k vocabulary
   rail.addEventListener('keydown', function (e) {
     var items = Array.prototype.slice.call(rail.querySelectorAll('.fl-row.task'));
     var i = items.indexOf(document.activeElement);
@@ -305,18 +278,14 @@
   var frame = document.querySelector('.fleet-frame');
   var zenOn = document.getElementById('fleetZenOn');
   var zenOff = document.getElementById('fleetZenOff');
-  var zen = true; // the mock opens in zen — the engine pane is the subject
+  var zen = true;
 
   function applyZen() {
     frame.classList.toggle('zen', zen);
-    // zen drops Files from the grid entirely (host.tsx:448 hides the pane, it
-    // does not merely dim it) — leaving it in would keep its column track
     var files = document.getElementById('fleetFiles');
     files.hidden = zen || !!frame.querySelector('.fl-page:not([hidden])');
     zenOff.hidden = !zen;
     zenOn.setAttribute('aria-pressed', String(zen));
-    // the note says "pick a task on the left" either way — the rail survives
-    // zen — but the Files/Changes half of the sentence only applies outside it
     document.querySelectorAll('[data-zen-only]').forEach(function (el) { el.hidden = !zen; });
     document.querySelectorAll('[data-full-only]').forEach(function (el) { el.hidden = zen; });
   }
@@ -324,40 +293,31 @@
   function setZen(next) {
     zen = next;
     applyZen();
-    // leaving zen restores the split view; a rail page would hide Files anyway
     if (!zen && frame.querySelector('.fl-page:not([hidden])')) showView('split');
   }
 
   zenOn.addEventListener('click', function () { setZen(!zen); });
   zenOff.addEventListener('click', function () { setZen(false); });
 
-  // The nav rail swaps the whole workspace column for a full-window page,
-  // the way Kanban / Routines / Inbox replace the terminal in the product.
   function showView(name) {
     var split = name === 'split' || name === 'inbox';
     document.querySelector('.fl-work').hidden = !split;
-    // zen hides Files regardless of view (host.tsx:448 — `!zen && !openPage`),
-    // and zen only fades it: an un-hidden pane still holds its 26ch grid track
     document.getElementById('fleetFiles').hidden = !split || zen;
     document.getElementById('fleetKanban').hidden = name !== 'kanban';
     document.getElementById('fleetRoutines').hidden = name !== 'routines';
-    // the Inbox is a dialog: it covers the frame instead of replacing a column
     document.getElementById('fleetInbox').hidden = name !== 'inbox';
     document.querySelectorAll('.fl-nav').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.getAttribute('data-view') === name));
     });
-    // a page owns the whole column, so the rail's task cursor goes quiet
     rail.classList.toggle('page-open', name === 'kanban' || name === 'routines');
   }
 
-  // The Inbox is a dialog, so it closes the three ways a dialog does: the esc
-  // chip, the Escape key, and a click on the backdrop outside the card.
   var inbox = document.getElementById('fleetInbox');
   document.getElementById('fleetInboxEsc').addEventListener('click', function () {
     showView('split');
   });
   inbox.addEventListener('click', function (e) {
-    if (e.target === inbox) showView('split'); // backdrop only, never the card
+    if (e.target === inbox) showView('split');
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !inbox.hidden) showView('split');

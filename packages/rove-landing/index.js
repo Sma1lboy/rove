@@ -1,5 +1,3 @@
-// EN / 中文 — one page, two language versions. Terminal-mock content
-// (commands, branch names, TUI chrome) deliberately stays English.
 var ROVE_I18N = (function () {
   var zh = {
     'meta.title': 'Rove：一个终端工作区，跑所有编程 agent',
@@ -110,7 +108,6 @@ var ROVE_I18N = (function () {
 
   function t(key) { return dicts[lang][key] || dicts.en[key] || ''; }
 
-  // demo.js announces the scene it plays; its description is the window's accessible name.
   var scene = 'dispatch';
   function showScene(name) {
     scene = name;
@@ -139,7 +136,6 @@ var ROVE_I18N = (function () {
     var toggle = document.getElementById('langToggle');
     if (toggle) {
       toggle.textContent = lang === 'zh' ? 'EN' : '中文';
-      // the label names the OTHER language — tag it so screen readers switch voice
       toggle.lang = lang === 'zh' ? 'en' : 'zh-CN';
     }
   }
@@ -149,14 +145,12 @@ var ROVE_I18N = (function () {
     toggleBtn.addEventListener('click', function () {
       lang = lang === 'zh' ? 'en' : 'zh';
       try { localStorage.setItem('rove_lang', lang); } catch (e) {}
-      // The browser cross-fades the two languages; without the API, or with reduced motion, it just swaps.
       if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply);
       else apply();
     });
   }
-  apply(); // first paint: honors ?lang= / stored pref / browser language
+  apply();
 
-  // The marquee loops over two copies of the list; with reduced motion it stays one wrapped row.
   var mq = document.getElementById('engineMarquee');
   if (mq && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     var copy = mq.firstElementChild.cloneNode(true);
@@ -168,7 +162,6 @@ var ROVE_I18N = (function () {
   return { t: t };
 })();
 
-// live GitHub star count (cache for instant first paint, refresh each load, graceful fallback)
 (function () {
   var el = document.getElementById('starCount');
   if (!el) return;

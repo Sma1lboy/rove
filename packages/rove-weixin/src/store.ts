@@ -1,19 +1,3 @@
-/**
- * `<home>/.rove/weixin/` — the WeChat binding's on-disk state, owner-only.
- *
- *   - `account.json`  credentials, allowlist, bound agent. Written by the CLI
- *     (`rove weixin login|logout|allow|deny|agent`), read by the daemon.
- *   - `state.json`    long-poll cursor, per-peer context tokens, recently
- *     refused senders, the WeChat agent's conversations. Written by the
- *     daemon only; stamped with the account id so a re-bind never resumes
- *     another account's cursor.
- *   - `agent/`        the WeChat agent's working directory (its own project).
- *   - `undelivered.jsonl`  pushes that could not be sent (reply window shut,
- *     iLink refused), so nothing is dropped silently.
- *
- * Two writers never share a file, so plain tmp+rename is enough.
- */
-
 import { appendFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
@@ -21,29 +5,23 @@ import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
 
 const DIR_MODE = 0o700
 const FILE_MODE = 0o600
-/** Refused senders kept for `rove weixin status`, newest first. */
 const REJECTED_CAP = 10
 
 export interface WeixinAccount {
   readonly accountId: string
   readonly token: string
   readonly baseUrl: string
-  /** The WeChat user who scanned the QR; always allowed. */
   readonly ownerUserId: string
-  /** Additional senders allowed to command Rove. */
   readonly allow: readonly string[]
   readonly savedAt: string
-  /** Where free text (not a command) goes: one engine tab of one task. */
   readonly agent?: { readonly taskId: string; readonly tab?: string }
 }
 
 interface WeixinPeer {
   readonly contextToken?: string
-  /** Epoch ms of the peer's last message — opens the reply window. */
   readonly lastInboundAt: number
 }
 
-/** The WeChat agent: one task, one engine tab per conversation; `tab` is the live one. */
 export interface WeixinAgentState {
   readonly taskId: string
   readonly tab: string
@@ -112,7 +90,6 @@ export class WeixinStore {
     return join(this.dir, "undelivered.jsonl")
   }
 
-  /** `null` when unbound or unreadable — an unreadable file is not a binding. */
   readAccount(): WeixinAccount | null {
     const raw = readJson(this.accountPath) as Partial<WeixinAccount> | null
     if (!raw || typeof raw.accountId !== "string" || typeof raw.token !== "string" || !raw.accountId || !raw.token)
@@ -140,7 +117,6 @@ export class WeixinStore {
     writeJson(this.accountPath, account)
   }
 
-  /** Unbind: credentials, cursor and context tokens go; the undelivered log stays. */
   clearAccount(): boolean {
     const had = this.readAccount() !== null
     rmSync(this.accountPath, { force: true })
@@ -148,7 +124,6 @@ export class WeixinStore {
     return had
   }
 
-  /** The runtime state for `accountId`; a different account's state reads as fresh. */
   readState(accountId: string): WeixinRuntimeState {
     const raw = readJson(this.statePath) as Partial<WeixinRuntimeState> | null
     if (!raw || raw.accountId !== accountId) return { accountId, syncBuf: "", peers: {}, rejected: [] }
@@ -183,15 +158,12 @@ export class WeixinStore {
       if (!line.trim()) continue
       try {
         entries.push(JSON.parse(line) as UndeliveredEntry)
-      } catch {
-        /* a torn last line from a crash */
-      }
+      } catch {}
     }
     return entries
   }
 }
 
-/** Who may command Rove: the owner who scanned, plus `rove weixin allow` additions. */
 export function isAllowedSender(account: WeixinAccount, userId: string): boolean {
   return userId !== "" && (userId === account.ownerUserId || account.allow.includes(userId))
 }

@@ -1,12 +1,3 @@
-/**
- * Local owner-only IPC server (AF_UNIX socket on POSIX, named pipe on Windows) exposing
- * native `WebContentsView` tabs to `rove api web <tab|nav|snap|batch|eval|fetch|handoff>`.
- *
- * Transport is newline-delimited JSON: one `{ id, method, params }` request per line,
- * one `{ id, ok, result | error }` response per line. Decoupled from Electron via a narrow
- * handler interface so tests can drive the full socket protocol without spawning Electron.
- */
-
 import { chmodSync, existsSync, mkdirSync, unlinkSync } from "node:fs"
 import { type Server, type Socket, createServer } from "node:net"
 import { dirname } from "node:path"
@@ -197,9 +188,7 @@ export async function startBrowserIpcServer(
     if (existsSync(socketPath)) {
       try {
         unlinkSync(socketPath)
-      } catch {
-        /* stale socket unlink failed; listen will surface any real conflict */
-      }
+      } catch {}
     }
   }
 
@@ -234,9 +223,7 @@ export async function startBrowserIpcServer(
   if (!isWindowsPipe(socketPath)) {
     try {
       chmodSync(socketPath, 0o600)
-    } catch {
-      /* best-effort chmod on non-POSIX filesystems */
-    }
+    } catch {}
   }
   opts.log?.(`browser IPC listening on ${socketPath}`)
 
@@ -247,9 +234,7 @@ export async function startBrowserIpcServer(
       if (!isWindowsPipe(socketPath) && existsSync(socketPath)) {
         try {
           unlinkSync(socketPath)
-        } catch {
-          /* already removed */
-        }
+        } catch {}
       }
     },
   }

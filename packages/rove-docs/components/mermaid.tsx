@@ -3,11 +3,6 @@
 import { useTheme } from 'next-themes';
 import { use, useEffect, useId, useState } from 'react';
 
-/**
- * Renders ```mermaid fences client-side (static-export safe).
- * Brand palette mirrored from app/global.css so diagrams read as rove
- * in both themes: warm paper, bone/graphite ink, terracotta accents.
- */
 export function Mermaid({ chart }: { chart: string }) {
   const [mounted, setMounted] = useState(false);
 
@@ -30,8 +25,6 @@ function cachePromise<T>(key: string, setPromise: () => Promise<T>): Promise<T> 
   return promise;
 }
 
-// Mermaid's color parser (khroma) has no oklch support, so the brand
-// oklch values from app/global.css are baked to hex equivalents here.
 const DARK = {
   background: 'transparent',
   primaryColor: '#131311',
