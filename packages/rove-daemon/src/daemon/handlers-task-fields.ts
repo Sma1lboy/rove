@@ -1,8 +1,3 @@
-/**
- * `task.pin` / `task.keep` / `task.connector` / `task.autoFixCi` / `task.notes` / `task.worktreeOnly`: the small per-task settings
- * flipped on a row: pin it, mark the kept attempt, opt in to auto-fix CI, keep notes and a checklist, mark a bare checkout.
- */
-
 import { TodoRefusedError, parseTodoOps } from "../task-notes.ts"
 import { optionalBoolean, requireString } from "./handler-validators.ts"
 import type { DaemonRequestHandler } from "./handlers.ts"
@@ -49,7 +44,6 @@ export const FIELD_HANDLERS: readonly DaemonRequestHandler[] = [
       const taskId = requireString(payload, "taskId")
       const enabled = optionalBoolean(payload, "enabled")
       if (enabled === undefined) throw new Error("enabled must be a boolean")
-      // On starts a fresh count (also what re-enabling after a stop means); off forgets it.
       await ctx.orch.setAutoFixCi(taskId, enabled ? { attempts: 0 } : null)
       return {}
     },
@@ -66,7 +60,6 @@ export const FIELD_HANDLERS: readonly DaemonRequestHandler[] = [
           ...(ops ? { ops } : {}),
         })
       } catch (err) {
-        // The `CODE: message` shape every daemon refusal travels in.
         if (err instanceof TodoRefusedError) throw new Error(`${err.code}: ${err.message}`)
         throw err
       }

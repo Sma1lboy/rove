@@ -1,4 +1,3 @@
-/** Single-home daemon lease, held from bootstrap through shutdown. */
 import { readFile, rename, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { type DaemonSocketState, probeDaemonSocket } from "../client/daemon-process.ts"
@@ -32,7 +31,6 @@ export async function readHomeOwnerClaim(homeDir: string): Promise<HomeOwnerClai
   }
 }
 
-/** Only the constructor differs between the production Bun runtime and Node's test runner. */
 async function openLeaseDatabase(path: string) {
   if (typeof Bun !== "undefined") {
     const { Database } = await import("bun:sqlite")
@@ -54,19 +52,11 @@ async function acquireLeaseDatabase(path: string) {
         err instanceof Error &&
         (("code" in err && err.code === "SQLITE_BUSY") || ("errcode" in err && err.errcode === 5))
       if (!busy || attempt >= 4) throw err
-      // Concurrent first opens can both lose the shared-to-exclusive upgrade.
-      // Release that connection before retrying; never reclaim or replace a lock.
       await new Promise((resolve) => setTimeout(resolve, 10 + Math.random() * 20))
     }
   }
 }
 
-/**
- * SQLite supplies the OS-backed exclusion and crash recovery. This file is
- * never unlinked: replacing its inode would let two processes hold locks on
- * different files. No tables, application data, or committed writes live here.
- * Like the daemon sockets, this lease is for a local filesystem.
- */
 export async function acquireHomeClaim(options: {
   readonly homeDir: string
   readonly socketPath: string
@@ -83,8 +73,6 @@ export async function acquireHomeClaim(options: {
   })
 
   try {
-    // An older daemon does not hold the SQLite lease. Its socket and PID must
-    // still be checked, including a live process whose socket stopped answering.
     const claim = await readHomeOwnerClaim(homeDir)
     const incumbentSocket = claim?.socketPath ?? socketPath
     const incumbent = await probe(incumbentSocket)

@@ -1,9 +1,3 @@
-/**
- * `api.invoke`: the verb contract over the daemon socket. The verb runs in
- * this process, so its side effects (PTY host, git, state) happen on the
- * machine whose daemon answered — the property a forwarded socket needs.
- */
-
 import { ROVE_API_VERSION } from "@sma1lboy/rove-plugin-sdk/contract"
 import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-plugin-sdk/contract"
 import { optionalBoolean, optionalString, requireString } from "./handler-validators.ts"
@@ -13,7 +7,6 @@ function refusal(code: string, message: string): ApiEnvelope {
   return { apiVersion: ROVE_API_VERSION, ok: false, error: { code, message } }
 }
 
-/** Flag values are scalars or string lists; anything else cannot be a flag. */
 function isParamValue(value: unknown): boolean {
   if (typeof value === "string" || typeof value === "boolean") return true
   if (typeof value === "number") return Number.isFinite(value)
@@ -22,7 +15,6 @@ function isParamValue(value: unknown): boolean {
 
 let invoking = 0
 
-/** Verbs running in this daemon right now: what a restart would cut off. */
 export function invokingVerbs(): number {
   return invoking
 }

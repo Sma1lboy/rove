@@ -1,5 +1,3 @@
-/** `project.forget`: drop a project from the list; its tasks and files stay. */
-
 import { requireString } from "./handler-validators.ts"
 import type { DaemonRequestHandler } from "./handlers.ts"
 

@@ -1,10 +1,5 @@
-/** Request limit excludes the newline and counts wire bytes, not UTF-16 characters.
- * Matches the outbound queue budget; permits multi-megabyte prompts and PTY input.
- * Larger requests must be split by the caller before sending. */
 export const MAX_REQUEST_FRAME_BYTES = 8 * 1024 * 1024
 
-/** Each incoming byte is scanned once. Geometric storage growth amortizes copies;
- * decoding only complete lines preserves UTF-8 codepoints split across chunks. */
 export class LineReceiver {
   private storage = Buffer.alloc(0)
   private length = 0

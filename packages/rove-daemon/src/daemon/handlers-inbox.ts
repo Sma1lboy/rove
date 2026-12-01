@@ -1,8 +1,3 @@
-/**
- * Relay Inbox RPCs (relay-inbox.ts): tokens and address for the CLI and web, `deliver` for the bridge. A delivery
- * becomes a session row in the External messages workspace: a notify with no engine, an agent message with one.
- */
-
 import { randomBytes } from "node:crypto"
 import { mkdir } from "node:fs/promises"
 import { runAutomationOnce } from "./automation-runner.ts"
@@ -27,7 +22,6 @@ import {
 import { externalMessagePrompt } from "./routine-prompt.ts"
 
 let store: RelayInboxStore | null = null
-/** One store per daemon home; tests point ROVE_HOME at a fresh dir before the first call. */
 function inboxStore(): RelayInboxStore {
   const path = defaultInboxPath()
   if (store?.path !== path) store = new RelayInboxStore(path)
@@ -36,17 +30,11 @@ function inboxStore(): RelayInboxStore {
 
 const messages = (): InboxMessageStore => new InboxMessageStore(defaultInboxMessagesPath())
 const fromToken = (name: string): string => `inbox token \`${name}\``
-/** The mark on every external-message session: clients gather them into one workspace below the projects. */
 export const INBOX_CONNECTOR = "inbox"
 
-/**
- * The row an accepted message shows as. Its title is the token's name and the hour, never the sender's words:
- * a title is read by other agents (`rove api list`) with no untrusted fence around it.
- */
 async function openMessageTask(ctx: DaemonHandlerContext, from: string): Promise<string> {
   const dir = defaultInboxDir()
   await mkdir(dir, { recursive: true })
-  // `sv-SE` prints local time as `2026-11-28 15:39:55`.
   const at = new Date().toLocaleString("sv-SE").slice(5, 16)
   const task = await ctx.orch.openDirectoryTask({ dir, title: `${from} ${at}` })
   await ctx.orch.setConnector(task.id, INBOX_CONNECTOR)
@@ -58,7 +46,6 @@ async function startOn(ctx: DaemonHandlerContext, taskId: string, prompt: string
   if (!outcome.started) throw new Error(outcome.error ?? "the engine did not start")
 }
 
-/** `name` carries the code over the wire (DaemonError has no code field). */
 class InboxError extends Error {
   constructor(message: string, code: string) {
     super(message)
@@ -68,7 +55,6 @@ class InboxError extends Error {
 
 const ID = /^[a-z0-9][a-z0-9_-]{0,31}$/
 
-/** An id from the name's ASCII letters (`Grok Bot` → `grok-bot`); a name with none gets `token-<hex>`. */
 export function tokenIdFor(name: string): string {
   const slug = name
     .toLowerCase()
@@ -79,7 +65,6 @@ export function tokenIdFor(name: string): string {
   return slug || `token-${randomBytes(3).toString("hex")}`
 }
 
-/** The one-line send, for a human or a script: build the envelope, encrypt it, post it. */
 export function sendOneLiner(url: string, recipient: string, token: string): string {
   return `printf '%s' "$(jq -cn --arg text 'hello from my agent' --arg nonce "$(openssl rand -hex 16)" --argjson ts "$(date +%s)" '{token:"${token}",ts:$ts,nonce:$nonce,text:$text}')" | age -r ${recipient} | curl -sS -w ' %{http_code}\\n' --data-binary @- ${url}`
 }
@@ -119,12 +104,10 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "inbox.tokenAdd",
     async handle(payload, ctx) {
       const name = requireString(payload, "name").trim()
-      // Any script; no control characters, since the name lands in row titles and the untrusted fence.
       if (!name || name.length > 64 || /[\p{Cc}`]/u.test(name))
         throw new InboxError("name: 1-64 characters, no backticks or control characters", "BAD_NAME")
       const id = optionalString(payload, "id") ?? tokenIdFor(name)
       if (!ID.test(id)) throw new InboxError("id: lowercase letters, digits, - and _, at most 32", "BAD_ID")
-      // Neither `agent` nor `to`: every message is a notify, whatever the sender asks for.
       const agent = optionalBoolean(payload, "agent") === true
       const to = optionalString(payload, "to")
       const routineId = to === undefined ? undefined : /^routine:(.+)$/.exec(to)?.[1]
@@ -186,7 +169,6 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   {
-    // The bridge asks what to serve: the relay, and the key that proves this machine owns the id.
     name: "inbox.agent",
     async handle() {
       const file = await inboxStore().read()
@@ -195,7 +177,6 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   {
-    // One ciphertext from the relay. The answer is the HTTP status the sender gets.
     name: "inbox.deliver",
     async handle(payload, ctx) {
       const body = Buffer.from(requireString(payload, "body"), "base64")
@@ -209,7 +190,6 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
       if (!verdict.agent || !verdict.token.routineId) {
         const taskId = await openMessageTask(ctx, name)
         await messages().add({ id: taskId, from: name, text: verdict.text })
-        // The owner's default engine (the one `rove .` starts), in the background: the sender does not wait for it.
         if (verdict.agent)
           void startOn(ctx, taskId, externalMessagePrompt(external, true)).catch((err: unknown) =>
             logDaemonError("relay-inbox", err),
@@ -231,7 +211,6 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   {
-    // What a notify row shows: who sent it, when, and the whole text.
     name: "inbox.message",
     async handle(payload) {
       const id = requireString(payload, "id")
@@ -241,7 +220,6 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   {
-    // The owner hands a notify to an agent: its own row gets an engine, with the text fenced as untrusted.
     name: "inbox.toAgent",
     async handle(payload, ctx) {
       const id = requireString(payload, "id")

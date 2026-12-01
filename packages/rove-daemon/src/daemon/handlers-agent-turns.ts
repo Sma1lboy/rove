@@ -1,6 +1,3 @@
-/** Per-turn telemetry read RPC. Read-only; the write side is the
- *  hook-driven ingest in `agent-turns-ingest.ts`. */
-
 import { optionalNumber, optionalString } from "./handler-validators.ts"
 import type { DaemonRequestHandler } from "./handlers.ts"
 

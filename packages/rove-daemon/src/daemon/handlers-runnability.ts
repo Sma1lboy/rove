@@ -1,11 +1,8 @@
-/** Should-run RPCs: the read verdict, and the admit/release pair `send --if-runnable` brackets its paste with. */
-
 import { optionalBoolean, optionalString, requireString } from "./handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
 import type { RunnabilityVerdict, SkipReason } from "./runnability-contracts.ts"
 import { type RunnabilityDeps, evaluateRunnability, quotaResetReader } from "./runnability.ts"
 
-/** The handler context's slice the evaluator reads. */
 export function runnabilityDepsOf(ctx: DaemonHandlerContext): RunnabilityDeps {
   return {
     orch: ctx.orch,
@@ -16,10 +13,6 @@ export function runnabilityDepsOf(ctx: DaemonHandlerContext): RunnabilityDeps {
   }
 }
 
-/**
- * A canonical or new-tab send respawns a dead engine itself, so `engine-dead`
- * only blocks an exact tab that was not asked to be respawned.
- */
 function ignoredFor(tabId: string | undefined, respawn: boolean | undefined): readonly SkipReason[] {
   return tabId && tabId !== "new" && !respawn ? [] : ["engine-dead"]
 }
@@ -35,9 +28,6 @@ export const RUNNABILITY_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   {
-    // Evaluate, claim and (when the send owes a report) arm without an await between the
-    // verdict and the claim, so two concurrent ticks cannot both be admitted. The paste itself
-    // happens in the CLI; the claim keeps the tab `busy` until `send.release` or its expiry.
     name: "send.admit",
     async handle(payload, ctx) {
       const taskId = requireString(payload, "taskId")
@@ -50,7 +40,6 @@ export const RUNNABILITY_HANDLERS: readonly DaemonRequestHandler[] = [
         optionalBoolean(payload, "expectReport") === true || ctx.orch.getTask(taskId)?.requireReport === true
       const pinnedTab = tabId && tabId !== "new" ? tabId : null
       if (!verdict.run) {
-        // Only a send that would have owed a report leaves a delivery row.
         const skipped = armed
           ? await ctx.deliveries.recordSkipped({
               taskId,
@@ -62,7 +51,6 @@ export const RUNNABILITY_HANDLERS: readonly DaemonRequestHandler[] = [
           : undefined
         return { skipped: verdict, ...(skipped ? { deliveryId: skipped.id } : {}) }
       }
-      // A `--tab new` claim is its own slot: it must not read as the canonical tab's and block exact tabs.
       const claimId = ctx.deliveries.claims.claim(taskId, tabId || null, armed)
       if (!armed) return { claimId }
       try {

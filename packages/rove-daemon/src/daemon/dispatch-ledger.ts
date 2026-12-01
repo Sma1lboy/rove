@@ -1,14 +1,3 @@
-/**
- * The daemon's dispatch ledger: every prompt one session hands another (`api send`,
- * `api dispatch`, `api add` with a dispatcher, a routine firing) and how far it got —
- * delivered, the target's engine working on it, asking, done, failed. Published whole on
- * `dispatch.snapshot` after every change, so a client that (re)connects sees what is still
- * in flight instead of reconstructing it from events it missed.
- *
- * Display-only: it owes nobody a report and never blocks should-run. That is the
- * deliveries store's job (`deliveries-store.ts`); an armed row links its delivery by id.
- */
-
 import type { TaskActivityState } from "./contracts.ts"
 import type { DaemonEventBus } from "./event-bus.ts"
 
@@ -17,32 +6,25 @@ export type DispatchStatus = "delivered" | "working" | "asking" | "done" | "fail
 
 export interface DispatchEnd {
   readonly taskId: string
-  /** `null` until the landing tab is known. */
   readonly tabId: string | null
 }
 
 export interface DispatchRow {
-  /** `x-<n>`, monotonic per daemon run. */
   readonly id: string
   readonly kind: DispatchKind
-  /** The sending session; `null` = the owner (no verified rove session sent it), or a routine. */
   readonly from: DispatchEnd | null
-  /** The routine's name, for `kind: "routine"`. */
   readonly routine?: string
   readonly to: DispatchEnd
   readonly promptHead: string
-  /** Epoch ms. */
   readonly at: number
   readonly status: DispatchStatus
   readonly statusAt: number
-  /** Why it failed. */
   readonly reason?: string
   readonly deliveryId?: string
 }
 
 export interface DispatchSnapshot {
   readonly rows: readonly DispatchRow[]
-  /** Rises on every change; a client keeps the newest. */
   readonly rev: number
 }
 
@@ -58,33 +40,25 @@ export interface DispatchInput {
 }
 
 export const DISPATCH_PROMPT_HEAD_CHARS = 160
-/** Settled rows kept for the view's recent history. */
 const KEEP_SETTLED = 40
-/** In-flight rows kept at most; past it the oldest go. */
 const KEEP_OPEN = 100
-/** An in-flight row nothing has moved for this long is dropped, not shown forever. */
 const OPEN_TTL_MS = 6 * 60 * 60_000
 
 const SETTLED: ReadonlySet<DispatchStatus> = new Set(["done", "failed"])
 
-/** Where one engine-state report moves an in-flight row; undefined = it does not. */
 function next(status: DispatchStatus, state: TaskActivityState): DispatchStatus | undefined {
   if (state === "error" || state === "dead") return "failed"
   if (state === "running" && (status === "delivered" || status === "asking")) return "working"
   if (state === "permission_needed" && (status === "delivered" || status === "working")) return "asking"
-  // A turn end before the engine started ours belongs to the prompt it was still on.
   if ((state === "turn_complete" || state === "idle") && (status === "working" || status === "asking")) return "done"
   return undefined
 }
 
-// ponytail: in memory, so `rove daemon restart` drops in-flight rows; persist beside
-// deliveries if the view has to survive a restart.
 export class DispatchLedger {
   private rows: DispatchRow[] = []
   private seq = 1
   private rev = 0
   private expiry: ReturnType<typeof setTimeout> | null = null
-  /** Other machines' tasks the hub's last relay had a reading for. */
   private relayed: ReadonlySet<string> = new Set()
   private readonly off: () => void
   private readonly now: () => number
@@ -96,7 +70,6 @@ export class DispatchLedger {
     this.now = now ?? Date.now
     this.off = bus.onPublish((event) => {
       if (event.channel === "engine-state") this.take(event.payload)
-      // Another machine's task, sent to from here: its readings arrive as the hub's relay.
       else if (event.channel === "machines") this.takeRelayed(event.payload)
     })
   }
@@ -162,7 +135,6 @@ export class DispatchLedger {
       seen.add(taskId)
       this.take({ ...reading, taskId })
     }
-    // The relay holds no idle readings: a task that drops out of it has gone idle.
     for (const taskId of this.relayed) if (!seen.has(taskId)) this.take({ taskId, state: "idle", at: this.now() })
     this.relayed = seen
   }
@@ -174,7 +146,6 @@ export class DispatchLedger {
     this.scheduleExpiry()
   }
 
-  /** A stuck row must leave on its own: on a quiet daemon no other change would publish the prune. */
   private scheduleExpiry(): void {
     this.clearExpiry()
     const open = this.rows.filter((r) => !SETTLED.has(r.status))

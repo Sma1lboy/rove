@@ -1,5 +1,3 @@
-/** Automation CRUD + manual-trigger RPC handlers. */
-
 import { dispatchAutomationEvent, webhookMatchesTriggers } from "./automation-events.ts"
 import { assertRoutineBaseRef, assertRoutineRepo } from "./automation-repo-check.ts"
 import { type RunnerDeps, runAutomationOnce } from "./automation-runner.ts"
@@ -43,10 +41,8 @@ export function runnerDepsOf(ctx: DaemonHandlerContext): RunnerDeps {
   }
 }
 
-/** Why a webhook POST did or did not fire; the web server maps it to an HTTP status. */
 export type WebhookVerdict = "fired" | "pong" | "ignored" | "not_found" | "bad_signature" | "disabled"
 
-/** Validate a cron expression when present; `null` / empty clears on update. */
 function optionalSchedule(payload: Record<string, unknown>, key: string): string | null | undefined {
   if (!(key in payload)) return undefined
   const raw = payload[key]
@@ -65,7 +61,6 @@ function readModeFilter(payload: Record<string, unknown>): AutomationTriggerMode
   return mode
 }
 
-/** `null` clears the precheck (or script); absent leaves it untouched. */
 function readPrecheck(
   payload: Record<string, unknown>,
   key: "precheck" | "script" = "precheck",
@@ -75,14 +70,11 @@ function readPrecheck(
   if (raw === null) return null
   if (!raw || typeof raw !== "object") throw new Error(`${key} must be an object or null`)
   const command = requireString(raw as Record<string, unknown>, "command")
-  // `automations-store.ts` keeps only `> 0`, so 0/negative would silently
-  // become 120 on the next boot.
   const timeoutSeconds = optionalNumber(raw as Record<string, unknown>, "timeoutSeconds") ?? 120
   if (timeoutSeconds <= 0) throw new Error(`${key}.timeoutSeconds must be greater than zero`)
   return { command, timeoutSeconds }
 }
 
-/** A script routine launches no engine, so engine and delivery options would be silently ignored. */
 function assertScriptOptions(value: {
   script?: AutomationPrecheck
   prompt?: string
@@ -102,11 +94,6 @@ function assertScriptOptions(value: {
   }
 }
 
-/**
- * Refuse a negative grace window: it makes every firing `missed` until
- * `normalizeAutomation` rewrites it to 60 on the next boot. Zero is legal: no
- * slack beyond the discovering tick (see `resolveDueOccurrence`).
- */
 function readGraceMinutes(payload: Record<string, unknown>): number | undefined {
   const value = optionalNumber(payload, "missedRunGraceMinutes")
   if (value !== undefined && value < 0) {
@@ -117,7 +104,6 @@ function readGraceMinutes(payload: Record<string, unknown>): number | undefined 
 
 const NO_PROJECT_BASE_REF = "a routine with no project has no base branch; drop baseRef or give it a repo"
 
-/** How far back a routine row looks for its last failure: ~8 hours of a 10-minute routine. */
 const FAILURE_LOOKBACK_RUNS = 50
 
 export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
@@ -127,8 +113,6 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
       const mode = readModeFilter(payload)
       const all = ctx.automations.list()
       const automations = mode ? all.filter((a) => automationTriggerMode(a) === mode) : all
-      // Latest run status so the list shows broken routines, and the newest failure among the
-      // recent runs so a stalled or self-healed routine still says why. Details stay behind `automation.runs`.
       const lastRunStatus: Record<string, AutomationRunStatus> = {}
       const lastFailure: Record<string, RoutineFailure> = {}
       for (const automation of automations) {
@@ -141,7 +125,6 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
         automations,
         lastRunStatus,
         lastFailure,
-        // Why the daemon stays up, without a second round-trip.
         keepsDaemonAlive: ctx.automations.hasEnabled(),
       }
     },
@@ -150,12 +133,10 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "automation.create",
     async handle(payload, ctx) {
       const precheck = readPrecheck(payload)
-      // Absent repo = projectless: runs happen in the routine's own directory.
       const repo = optionalString(payload, "repo")
       const baseRef = optionalString(payload, "baseRef")
       const target = "target" in payload ? readAutomationTarget(payload.target) : undefined
       if (!repo && baseRef) throw new Error(NO_PROJECT_BASE_REF)
-      // Validate before persisting, not at the first unattended failure.
       if (repo && !target) await assertRoutineRepo(repo)
       if (repo && baseRef) await assertRoutineBaseRef(repo, baseRef)
       const model = optionalString(payload, "model")
@@ -204,14 +185,12 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
         ...(optionalBoolean(payload, "newConversation") === true ? { newConversation: true } : {}),
         ...(optionalBoolean(payload, "enabled") !== undefined ? { enabled: optionalBoolean(payload, "enabled") } : {}),
       })
-      // A projectless routine's cwd must exist before its first firing; a save that can't make it is no save.
       if (!repo) {
         await ensureRoutineCwd(automation).catch(async (error) => {
           await ctx.automations.delete(automation.id)
           throw error
         })
       }
-      // A new enabled routine (scheduled or event-driven) may be the daemon's only reason to stay up.
       ctx.daemon.reevaluateIdle()
       return { automation }
     },
@@ -220,9 +199,6 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "automation.update",
     async handle(payload, ctx) {
       const id = requireString(payload, "id")
-      // Validate a new base ref (a clear has nothing to check). The repo isn't
-      // patchable (a routine never converts between a repo and no project), so
-      // it's validated only at create.
       const nextBaseRef = "baseRef" in payload ? optionalString(payload, "baseRef") : undefined
       const currentRepo = ctx.automations.get(id)?.repo
       if (nextBaseRef && ctx.automations.get(id) && !currentRepo) throw new Error(NO_PROJECT_BASE_REF)
@@ -237,7 +213,6 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
           : optionalVendor(payload, "vendor") !== undefined
             ? { vendor: optionalVendor(payload, "vendor") }
             : {}),
-        // Wire key is `effort`, as on `task.create`; `null` or "" clears.
         ...("model" in payload ? { model: optionalString(payload, "model") ?? null } : {}),
         ...("effort" in payload ? { modelEffort: optionalString(payload, "effort") ?? null } : {}),
         ...("target" in payload ? { target: readAutomationTarget(payload.target) } : {}),
@@ -258,7 +233,6 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
       }
       const current = ctx.automations.get(id)
       if (!current) throw new Error(`automation not found: ${id}`)
-      // Turning it on again keeps the secret, so a configured sender keeps working.
       const webhook = optionalBoolean(payload, "webhook")
       if (webhook !== undefined) {
         patch = { ...patch, webhook: webhook ? (current.webhook ?? { secret: newWebhookSecret() }) : null }
@@ -272,13 +246,10 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
         script: patch.script === null ? undefined : (patch.script ?? current.script),
         prompt: patch.prompt ?? current.prompt,
       })
-      // A stale target must remain pausable, clearable and repairable.
       if (patch.target) await assertAutomationTargetTask({ repo: current.repo, target: patch.target }, ctx.orch)
       const automation = await ctx.automations.update(id, patch)
       if (!automation) throw new Error(`automation not found: ${id}`)
-      // Disabling the last one releases the hold; nothing else would notice.
       ctx.daemon.reevaluateIdle()
-      // The task a re-pin or a new target let go of still exists; name it so the caller can find it.
       const released = current.sessionTaskId && !automation.sessionTaskId ? current.sessionTaskId : undefined
       return { automation, ...(released ? { releasedSessionTaskId: released } : {}) }
     },
@@ -289,7 +260,6 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
       const id = requireString(payload, "id")
       const deleted = await ctx.automations.delete(id)
       if (deleted) {
-        // Nothing else clears the routine's Inbox episode.
         await ctx.inbox.deleteRoutineEpisode(id).catch(() => {})
         ctx.daemon.reevaluateIdle()
       }
@@ -300,8 +270,6 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "automation.runs",
     async handle(payload, ctx) {
       const automationId = requireString(payload, "id")
-      // `{runs:[]}` for an unknown id would read as "not run yet" and make an
-      // agent wait instead of fixing the id.
       if (!ctx.automations.get(automationId)) throw new Error(`automation not found: ${automationId}`)
       return { runs: ctx.automations.runsFor(automationId).map((run) => withDeliveryReport(run, ctx.deliveries)) }
     },
@@ -316,13 +284,10 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
       }
       const stored = ctx.automations.getRun(runId)
       if (!stored) return { run: null }
-      // A run armed with a delivery answers through it: `routine-respond` is
-      // the routine-flavoured spelling of `rove api report --outcome done`.
       if (stored.deliveryId && ctx.deliveries.get(stored.deliveryId)) {
         await reportDelivery(deliveryDepsOf(ctx), stored.deliveryId, { outcome: "done", summary: text })
         return { run: withDeliveryReport(stored, ctx.deliveries) }
       }
-      // Predates deliveries: the response lives on the run itself.
       const run = await ctx.automations.setRunResponse(runId, text)
       return { run: run ?? null }
     },
@@ -334,7 +299,6 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
       const id = requireString(payload, "id")
       const automation = ctx.automations.get(id)
       if (!automation) throw new Error(`automation not found: ${id}`)
-      // `manual` skips the precheck: the user asking is the answer.
       const status = await runAutomationOnce(runnerDepsOf(ctx), automation, {
         scheduledFor: Date.now(),
         trigger: "manual",
@@ -343,19 +307,15 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   {
-    // A signed POST from the web server (`/hooks/routines/<id>`). Answers at once and runs in the
-    // background: GitHub gives a delivery 10s, a run takes longer.
     name: "automation.webhook",
     async handle(payload, ctx) {
       const automation = ctx.automations.get(requireString(payload, "id"))
-      // An unknown id and a routine without a webhook look the same from outside.
       if (!automation?.webhook) return { verdict: "not_found" satisfies WebhookVerdict }
       const body = typeof payload.body === "string" ? payload.body : ""
       if (!webhookSignatureValid(automation.webhook.secret, body, optionalString(payload, "signature"))) {
         return { verdict: "bad_signature" satisfies WebhookVerdict }
       }
       const name = optionalString(payload, "event")
-      // GitHub's hello when a hook is added; nothing to run.
       if (name === "ping") return { verdict: "pong" satisfies WebhookVerdict }
       if (!automation.enabled) return { verdict: "disabled" satisfies WebhookVerdict }
       const event = readWebhookEvent(name, body)

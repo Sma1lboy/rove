@@ -1,5 +1,3 @@
-/** External work-item RPC handlers — read a tracker, start work on one item. The Issues mod owns them. */
-
 import { requireBuiltinMod } from "../plugins/builtin-mods.ts"
 import { optionalNumber, requireString } from "./handler-validators.ts"
 import type { DaemonRequestHandler } from "./handlers.ts"
@@ -26,8 +24,6 @@ function optionalStringList(payload: Record<string, unknown>, key: string): stri
   return value.filter((v): v is string => typeof v === "string" && v.length > 0)
 }
 
-/** `gh` failures carry a `kind` naming the fix (install / login / no remote).
- *  Rethrow with it prefixed so the CLI surfaces the actionable half. */
 function rethrowWorkItemError(err: unknown): never {
   if (err instanceof WorkItemError) throw new Error(`${err.kind}: ${err.message}`)
   throw err
@@ -68,8 +64,6 @@ export const WORK_ITEM_HANDLERS: readonly DaemonRequestHandler[] = [
       requireBuiltinMod("issues", ctx.daemon.homeDir)
       const repo = requireString(payload, "repo")
       const number = requireNumberField(payload, "number")
-      // Always re-fetch the single item: the list view omits bodies, and the
-      // prompt is only useful with one.
       let item: Awaited<ReturnType<typeof fetchWorkItem>>
       try {
         item = await fetchWorkItem(repo, number)

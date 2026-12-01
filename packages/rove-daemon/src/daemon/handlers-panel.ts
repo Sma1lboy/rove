@@ -1,10 +1,3 @@
-/**
- * `panel.show` (`rove api panel-show`): bring up the web side panel (Files / Diff / Browser) on a
- * task. Like `tab.open` the daemon validates and publishes; each web client remembers the view
- * for the task, and one that is on the task with a panel opens it. The daemon owns nothing else:
- * it only reports who it expects to show it (`viewers`) and whether a page can be framed.
- */
-
 import { isAbsolute, normalize } from "node:path"
 import { checkFrame, isLoopbackHost } from "./frame-check.ts"
 import { objectPayload, optionalString, requireString } from "./handler-validators.ts"
@@ -13,7 +6,6 @@ import type { Viewer } from "./viewers.ts"
 
 export const PANEL_VIEWS = ["browser", "files", "diff"] as const
 
-/** A relative path that stays inside the worktree: not absolute, no `..` segment. */
 function validPath(path: string): string {
   const clean = normalize(path)
   if (
@@ -39,13 +31,11 @@ function validUrl(raw: string): URL {
   return url
 }
 
-/** What the daemon can say about a URL before any page loads it. */
 async function judgeUrl(url: URL, viewers: readonly Viewer[]) {
   if (!isLoopbackHost(url.hostname)) {
     const { reachable, frameable, reason } = await checkFrame(url.href)
     return { reachable, frameable, ...(reason ? { reason } : {}) }
   }
-  // `localhost` is the agent's machine: a remote web screen cannot load it, so one is enough to say no.
   const remote = viewers.filter((v) => v.surface === "web" && !v.local).length
   const reachable = remote === 0
   return {
@@ -81,7 +71,6 @@ export const PANEL_HANDLERS: readonly DaemonRequestHandler[] = [
       const all = ctx.rowStatus?.viewers() ?? []
       const viewers = all.filter((v) => v.taskId === taskId)
       return {
-        // Web screens on the task with a panel open it; every attached web screen remembers it.
         shown: viewers.filter((v) => v.surface === "web" && v.panel).length,
         remembered: all.filter((v) => v.surface === "web").length,
         viewers,

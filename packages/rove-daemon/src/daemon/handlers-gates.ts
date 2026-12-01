@@ -1,5 +1,3 @@
-/** Decision-gate RPCs: raise, answer (persist, then hand to the engine), withdraw, list. */
-
 import { logDaemonError } from "./crash-log.ts"
 import type { Gate, GateAnswerSurface, GateOption, GateStatus } from "./gate-contracts.ts"
 import { type GateAnswerDelivery, armGateAnswerDelivery, countGateRaiseAsReport } from "./gate-deliveries.ts"
@@ -22,7 +20,6 @@ function parseOptions(raw: unknown): GateOption[] {
   })
 }
 
-/** Tail of each task's delivery chain: two answers for one tab must not take the same owed answer. */
 const deliveryChains = new Map<string, Promise<unknown>>()
 
 function deliverGateAnswer(ctx: DaemonHandlerContext, gate: Gate): Promise<boolean> {
@@ -36,11 +33,6 @@ function deliverGateAnswer(ctx: DaemonHandlerContext, gate: Gate): Promise<boole
   return run
 }
 
-/**
- * Hand an answered gate (and any older answers still owed to the same tab) to
- * the live engine. Never spawns, queues or retries: no live engine leaves the
- * handoff `undelivered`, and the next prompt to that tab carries it.
- */
 async function pasteGateAnswer(ctx: DaemonHandlerContext, gate: Gate): Promise<boolean> {
   const task = ctx.orch.getTask(gate.taskId)
   if (!task || task.deletion || !task.worktreePath) return false
@@ -53,7 +45,6 @@ async function pasteGateAnswer(ctx: DaemonHandlerContext, gate: Gate): Promise<b
     worktreePath: task.worktreePath,
     scope: ptyScopeFor(ctx.orch.listTasks(), task.id),
   }
-  // Arms a delivery when the task requires reports; its footer rides the paste.
   let armed: GateAnswerDelivery | null = null
   try {
     armed = await armGateAnswerDelivery(ctx, task, gate)
@@ -62,7 +53,6 @@ async function pasteGateAnswer(ctx: DaemonHandlerContext, gate: Gate): Promise<b
       ? await ctx.runtime.deliverPromptToLiveEngineTabDetailed({ ...target, tabId: gate.tabId }, text)
       : await ctx.runtime.deliverPromptToLiveEngineDetailed(target, text)
     if (result.outcome !== "delivered") {
-      // Nothing landed: no turn will come, so the expectation must not linger.
       if (armed) await ctx.deliveries.cancel(armed.deliveryId)
       return false
     }
@@ -135,7 +125,6 @@ export const GATE_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   {
-    // Read-only: `send` marks only after its paste landed, so a failed one loses nothing.
     name: "gate.takeUndelivered",
     handle(payload, ctx) {
       const handoff = takeUndeliveredGateAnswers(

@@ -1,12 +1,4 @@
-/**
- * The Kitty image uploads a PTY child sent, kept out of the ring. One screenshot's base64 is larger
- * than the whole ring, so a full replay would otherwise keep the placements and placeholder cells
- * but never the image they draw. A full replay sends these first; a delta never needs them.
- */
-
-/** Newest images kept per session; older ones are dropped first. */
 const MAX_IMAGES = 8
-/** Raw bytes kept per session; one upload past this is not kept at all. */
 const MAX_BYTES = 16 * 1024 * 1024
 
 const ESC = 0x1b
@@ -23,29 +15,24 @@ function parseKeys(control: string): Map<string, string> {
 }
 
 export class KittyTransmits {
-  /** Image id → its upload's APCs, raw; Map order is age. */
   private readonly images = new Map<number, Buffer>()
   private bytes = 0
-  /** Inside `ESC _`: the body so far; null outside one. */
   private apc: Buffer[] | null = null
   private apcBytes = 0
-  /** The previous chunk ended on ESC (an opener or the terminator, split). */
   private escPending = false
-  /** A chunked upload (`m=1`) still arriving. */
   private upload: { id: number; parts: Buffer[]; bytes: number } | null = null
 
-  /** Observe one chunk of child output. */
   push(buf: Buffer): void {
     let i = 0
     if (this.escPending && buf.length > 0) {
       this.escPending = false
-      if (this.apc && buf[0] === 0x5c /* \ */) {
+      if (this.apc && buf[0] === 0x5c) {
         this.finish()
         i = 1
       } else {
         this.apc = null
-        if (buf[0] === 0x5f /* _ */) this.open()
-        if (buf[0] === 0x5f || buf[0] === 0x63 /* c, RIS */) i = 1
+        if (buf[0] === 0x5f) this.open()
+        if (buf[0] === 0x5f || buf[0] === 0x63) i = 1
         if (buf[0] === 0x63) this.clear()
       }
     }
@@ -61,7 +48,6 @@ export class KittyTransmits {
           this.escPending = true
           return
         }
-        // Any other escape aborts the string, as in xterm's parser.
         if (buf[esc + 1] === 0x5c) this.finish()
         else this.apc = null
         i = esc + 2
@@ -80,7 +66,6 @@ export class KittyTransmits {
     }
   }
 
-  /** Every kept upload, oldest first, ready to precede a full replay. */
   replay(): Buffer {
     return Buffer.concat([...this.images.values()])
   }
@@ -94,18 +79,16 @@ export class KittyTransmits {
     if (!this.apc || part.length === 0) return
     this.apcBytes += part.length
     if (this.apcBytes > MAX_BYTES) this.apc = null
-    // A copy: the chunk stays in the ring, which trims it independently.
     else this.apc.push(Buffer.from(part))
   }
 
   private finish(): void {
     const body = this.apc ? Buffer.concat(this.apc) : null
     this.apc = null
-    if (!body || body[0] !== 0x47 /* G */) return
-    const semi = body.indexOf(0x3b /* ; */)
+    if (!body || body[0] !== 0x47) return
+    const semi = body.indexOf(0x3b)
     const keys = parseKeys(body.subarray(1, semi === -1 ? body.length : semi).toString("latin1"))
     const raw = Buffer.concat([OPEN, body, CLOSE])
-    // A follow-up chunk carries only `m` (and `q`).
     if (this.upload && [...keys.keys()].every((k) => k === "m" || k === "q")) {
       this.upload.parts.push(raw)
       this.upload.bytes += raw.length
@@ -144,7 +127,6 @@ export class KittyTransmits {
     this.bytes -= kept.length
   }
 
-  /** RIS: the terminal forgets every image. */
   private clear(): void {
     this.images.clear()
     this.bytes = 0

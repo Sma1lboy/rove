@@ -10,18 +10,8 @@ export type IssueStatus = "open" | "doing" | "hold" | "done"
 
 export const ISSUE_STATUSES: readonly IssueStatus[] = ["open", "doing", "hold", "done"]
 
-/**
- * A `CODE: ` message prefix, since an error's `name` doesn't survive the RPC
- * wire. The CLI lifts it into the envelope's `code`, so scripts can tell a
- * stale issue id from a transport failure (`RPC_ERROR`).
- */
 const ISSUE_NOT_FOUND_CODE = "ISSUE_NOT_FOUND"
 
-/**
- * Same trick for a record this read couldn't understand. Reads stay soft
- * (counted into {@link RepoIssues.skipped}); WRITES refuse — a whole-file
- * write would drop everything it didn't parse.
- */
 const ISSUE_STORE_UNREADABLE_CODE = "ISSUE_STORE_UNREADABLE"
 
 export interface Issue {
@@ -30,7 +20,6 @@ export interface Issue {
   status: IssueStatus
   created: string
   body: string
-  /** Linked task ULID — set when a task is spawned from this issue (link op). */
   taskId?: string
 }
 
@@ -39,10 +28,6 @@ export interface RepoIssues {
   exists: boolean
   nextId: number
   issues: Issue[]
-  /**
-   * File entries this read couldn't use (e.g. non-numeric `id`). Non-zero means
-   * `issues` is NOT the whole board; only `0` means "you have it all".
-   */
   skipped: number
 }
 
@@ -50,12 +35,7 @@ interface RepoIssueRecord {
   repoRoot: string
   nextId: number
   issues: Issue[]
-  /** Raw entries {@link normalizeIssue} rejected, re-emitted verbatim on every write so a write never erases them. */
   unusable: readonly unknown[]
-  /**
-   * `issues` wasn't an array, so nothing was parsed. Holds the whole record so
-   * a sibling repo's write round-trips it; a write to THIS repo refuses.
-   */
   unreadable?: { readonly raw: unknown }
 }
 
@@ -99,10 +79,8 @@ function normalizeIssue(entry: unknown): Issue | null {
   }
 }
 
-/** One read of the store file, plus what that read had to throw away. */
 interface StoreRead {
   readonly file: IssuesStoreFile
-  /** repoKey → number of unusable issue entries this read dropped. */
   readonly skipped: ReadonlyMap<string, number>
 }
 
@@ -110,11 +88,6 @@ function emptyStore(): IssuesStoreFile {
   return { version: 1, repos: {} }
 }
 
-/**
- * Id allocation when `nextId` is unusable. `1` would duplicate an existing id,
- * and id-keyed ops would hit whichever `find` reaches first. Scans RAW entries
- * so even an unparsed issue's id is skipped past.
- */
 function nextIdFallback(entries: readonly unknown[]): number {
   let max = 0
   for (const entry of entries) {
@@ -125,7 +98,6 @@ function nextIdFallback(entries: readonly unknown[]): number {
 }
 
 function todayStamp(): string {
-  // Visual-fixture pin: Kanban screenshots render `created`. Never set in production.
   const pinned = process.env.ROVE_ISSUES_TODAY
   if (pinned && /^\d{4}-\d{2}-\d{2}$/.test(pinned)) return pinned
   const d = new Date()
@@ -140,7 +112,6 @@ async function resolveRepo(raw: unknown): Promise<{ repoRoot: string; repoKey: s
   if (typeof raw !== "string" || raw.length === 0) throw new Error("repoRoot is required")
   try {
     const { repoRoot, repoKey } = await resolveRepoRoot(raw)
-    // No worktree line: fall back to the toplevel rather than refuse.
     return { repoRoot: repoRoot ?? (await gitTopLevel(resolve(raw))), repoKey }
   } catch (err) {
     if (isGitNotRepositoryError(err)) throw new Error(NOT_A_REPO)
@@ -148,7 +119,6 @@ async function resolveRepo(raw: unknown): Promise<{ repoRoot: string; repoKey: s
   }
 }
 
-/** Stories a non-array `issues` hides. Never `0`, which {@link RepoIssues.skipped} reserves for "you have it all". */
 function unreadableCount(raw: unknown): number {
   if (raw !== null && typeof raw === "object" && !Array.isArray(raw)) return Math.max(1, Object.keys(raw).length)
   return 1
@@ -189,7 +159,6 @@ async function readStore(path: string): Promise<StoreRead> {
       for (const [key, value] of Object.entries(raw.repos)) {
         if (!value || typeof value !== "object") continue
         const { record, dropped } = readRecord(value)
-        // Never drop silently: count for `list`, log to name the repo.
         if (dropped > 0) {
           skipped.set(key, dropped)
           const why = record.unreadable ? '"issues" is not an array' : "id is not a number"
@@ -204,12 +173,10 @@ async function readStore(path: string): Promise<StoreRead> {
     return { file: { version: 1, repos }, skipped }
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return { file: emptyStore(), skipped: new Map() }
-    // Broken JSON fails loudly, file intact; prefix the path so the error names the store.
     throw new Error(`${path}: ${err instanceof Error ? err.message : String(err)}`)
   }
 }
 
-/** Parsed issues, then raw unusable ones; an unreadable record round-trips whole. */
 function serializeRecord(record: RepoIssueRecord): unknown {
   if (record.unreadable) return record.unreadable.raw
   return { repoRoot: record.repoRoot, nextId: record.nextId, issues: [...record.issues, ...record.unusable] }
@@ -247,11 +214,6 @@ export class IssuesStore {
     })
   }
 
-  /**
-   * Every repo root with a record — the board's sections. Not the task index:
-   * a backlog must stay visible after its tasks are deleted, or in a repo
-   * that never had one.
-   */
   async repos(): Promise<readonly string[]> {
     return serialized(this.path, async () => {
       const { file } = await readStore(this.path)
@@ -261,14 +223,8 @@ export class IssuesStore {
     })
   }
 
-  /**
-   * Mirror task→done onto the issue whose `taskId` links it, in ONE lock so a
-   * concurrent reopen can't be clobbered by a stale decision. `null` when there
-   * is no record, no linked issue, or it's already done.
-   */
   async mirrorTaskDone(repo: unknown, taskId: string): Promise<RepoIssues | null> {
     if (!taskId) return null
-    // A directory task outside git has no issue record, so nothing links to it.
     const resolved = await resolveRepo(repo).catch((err) => {
       if (err instanceof Error && err.message === NOT_A_REPO) return null
       throw err
@@ -288,13 +244,8 @@ export class IssuesStore {
     })
   }
 
-  /**
-   * On task delete, drop the link pointing at it — otherwise `issueColumnKey`
-   * parks the card in In progress forever. One lock; `null` if nothing linked.
-   */
   async unlinkTask(repo: unknown, taskId: string): Promise<RepoIssues | null> {
     if (!taskId) return null
-    // A directory task outside git has no issue record, so nothing links to it.
     const resolved = await resolveRepo(repo).catch((err) => {
       if (err instanceof Error && err.message === NOT_A_REPO) return null
       throw err
@@ -327,8 +278,6 @@ export class IssuesStore {
         store.repos[repoKey] = record
       }
       if (record.unreadable) {
-        // A whole-file write would replace the unparsed stories with the op's
-        // result. Name file + repo so the refusal is actionable.
         throw new Error(
           `${ISSUE_STORE_UNREADABLE_CODE}: ${repoRoot}'s record in ${this.path} has a non-array "issues" — refusing to write over stories this build cannot read`,
         )
@@ -363,10 +312,6 @@ export class IssuesStore {
           throw new Error("title must be a non-empty string")
         }
         if (typed.body !== undefined && typeof typed.body !== "string") throw new Error("body must be a string")
-        // The link rides the SAME write as title/body (string links, `null`
-        // unlinks, absent keeps) so the command is all-or-nothing: nothing
-        // reaches disk before the final `writeStore`, so ANY throw here leaves
-        // the store byte-for-byte unchanged.
         if (
           typed.taskId !== undefined &&
           typed.taskId !== null &&

@@ -1,11 +1,3 @@
-/**
- * Tasks an older Rove added on its own when a worktree was created or a
- * session started in one: still in backlog, still named after the directory.
- * The adopt path left no mark, so this is a shape match (a row the user
- * opened once still counts; one adopted on purpose and never renamed matches
- * too): a caller shows the list to a person before deleting anything.
- */
-
 export interface LegacyAdoptCandidate {
   readonly id: string
   readonly title: string
