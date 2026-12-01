@@ -20,6 +20,10 @@ test("finds comments and leaves strings, regexes, JSX text and directives alone"
   )
 })
 
+test("strip keeps a NUL byte that is part of the source", () => {
+  assert.equal(strip('const k = [a, b].join("\u0000") // key\n', "x.ts"), 'const k = [a, b].join("\u0000")\n')
+})
+
 test("strip deletes comment-only lines and trims the rest", () => {
   const src = ["/**", " * doc", " */", "const a = 1 // why", "", "  // gone", "const b = `// kept`", ""].join("\n")
   assert.equal(strip(src, "x.ts"), ["const a = 1", "", "const b = `// kept`", ""].join("\n"))

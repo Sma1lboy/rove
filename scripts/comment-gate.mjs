@@ -12,21 +12,46 @@ const HELP = `Comment-free paths (.claude/skills/delete-comment/SKILL.md, docs/a
   node scripts/comment-gate.mjs --verify [base] fail unless every file changed since base (default origin/main) compiles to the same JavaScript`
 
 export const CLEAN = [
-  "packages/rove-client/",
   "packages/rove-api/",
   "packages/rove-bridge/",
+  "packages/rove-client/",
+  "packages/rove-daemon/",
+  "packages/rove-core/src/automations/",
+  "packages/rove-core/src/client/",
+  "packages/rove-core/src/connectors/",
+  "packages/rove-core/src/engine/",
+  "packages/rove-core/src/exec/",
+  "packages/rove-core/src/github/",
+  "packages/rove-core/src/i18n/",
   "packages/rove-core/src/lib/",
+  "packages/rove-core/src/machines/",
+  "packages/rove-core/src/monitor/",
   "packages/rove-core/src/orchestrator/",
   "packages/rove-core/src/state/",
+  "packages/rove-core/src/tabs/",
+  "packages/rove-core/src/types/",
+  "packages/rove-core/src/worktree/",
+  ":(glob)packages/rove-core/src/*.ts",
   "packages/rove/src/bundled-plugins/",
   "packages/rove/src/cli/",
+  "packages/rove/src/client/",
+  "packages/rove/src/connectors/",
   "packages/rove/src/core/",
+  "packages/rove/src/engine/",
+  "packages/rove/src/keys/",
+  "packages/rove/src/lib/",
+  "packages/rove/src/machines/",
+  "packages/rove/src/monitor/",
+  "packages/rove/src/orchestrator/",
+  "packages/rove/src/state/",
+  "packages/rove/src/tabs/",
   "packages/rove/src/tui/",
+  "packages/rove/src/types/",
 ]
 
 const SOURCE = /\.(tsx?|mts|jsx?|mjs)$/
 const DIRECTIVE =
-  /^(\/\/\/\s*<|\/(?:\/|\*+)\s*(biome-ignore|@ts-|eslint-|prettier-ignore|v8 ignore|c8 ignore|istanbul ignore|@vitest-environment|@jsx|[@#]__|silent-catch-ok:|ui-ok:))/
+  /^(\/\/\/\s*<|\/(?:\/|\*+)\s*(biome-ignore|@ts-|eslint-|prettier-ignore|v8 ignore|c8 ignore|istanbul ignore|@vitest-environment|@jsx|@public|[@#]__|silent-catch-ok:|ui-ok:))/
 
 const ts = createRequire(new URL("../packages/rove-client/package.json", import.meta.url))("typescript")
 
@@ -54,12 +79,13 @@ export function comments(text, file = "x.tsx") {
 }
 
 export function strip(text, file) {
+  const mark = ["\uE000", "\uE001", "\uE002"].find((m) => !text.includes(m))
   let out = text
-  for (const c of comments(text, file).reverse()) out = out.slice(0, c.pos) + "\u0000" + out.slice(c.end)
+  for (const c of comments(text, file).reverse()) out = out.slice(0, c.pos) + mark + out.slice(c.end)
   return out
     .split("\n")
-    .filter((line) => !line.includes("\u0000") || line.replaceAll("\u0000", "").trim() !== "")
-    .map((line) => (line.includes("\u0000") ? line.replaceAll("\u0000", "").trimEnd() : line))
+    .filter((line) => !line.includes(mark) || line.replaceAll(mark, "").trim() !== "")
+    .map((line) => (line.includes(mark) ? line.replaceAll(mark, "").trimEnd() : line))
     .join("\n")
 }
 
@@ -74,7 +100,7 @@ if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const files = (under) =>
     execFileSync("git", ["ls-files", "--", ...under], { encoding: "utf8", maxBuffer: 64 << 20 })
       .split("\n")
-      .filter((f) => SOURCE.test(f) && !f.endsWith(".d.ts"))
+      .filter((f) => SOURCE.test(f) && !f.endsWith(".d.ts") && !f.includes(".generated."))
   const read = (f) => readFileSync(f, "utf8")
 
   if (mode === "--list") {

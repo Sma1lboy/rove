@@ -37,3 +37,4 @@ The list grows one package or directory at a time. A path joins it in the PR tha
 ## Listed since
 
 - 2026-12-01: `packages/rove-api` (ADR 0009), `packages/rove-bridge` (0008), `packages/rove-core/src/orchestrator` (0010), `packages/rove-core/src/lib` and `src/state` (0011), `packages/rove/src/tui` (0012), `packages/rove/src/cli`, `src/core` and `src/bundled-plugins` (0013). Six sessions ran in parallel, one path each, with ADR numbers handed out beforehand and this list edited only by the session that merged them.
+- 2026-12-01, second run of eight sessions: all of `packages/rove-daemon` (ADR 0014–0017, 0021), `packages/rove-core/src/engine` (0018, 0019), the rest of `packages/rove-core/src` except `theme` (0020), and the small `packages/rove/src` directories (0021c). `theme` and `packages/rove/src/tui-react` had open branches and were left for later. Generated files (`*.generated.*`) are not checked: their generator writes the header.
