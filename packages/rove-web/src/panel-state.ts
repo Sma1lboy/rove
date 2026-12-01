@@ -1,4 +1,5 @@
 import { type BrowserColumn, activateTab, closeTab } from "./browser-tabs.ts"
+import { chatSidebar, sideColumns } from "./chat-mode.ts"
 import { browserPanelKey, closeNativePanelTab, queueAdoptedTab } from "./desktop-browser.ts"
 import { isNarrow } from "./layout.ts"
 import { type PanelPush, applyPlan, planPanelPush } from "./panel-contract.ts"
@@ -43,15 +44,16 @@ export function useTaskPanel(taskId: string): TaskPanel {
 
 export function usePanelShown(taskId: string | null): boolean {
   const panel = useTaskPanel(taskId ?? "")
+  useStore(chatSidebar)
   const open = useStore(panelOpen)
   const elsewhere = useStore(newSession) !== null
   const onPage = useStore(page) !== null
-  return open && !elsewhere && !onPage && (taskId === null || panel.columns.length > 0)
+  return open && !elsewhere && !onPage && (taskId === null || sideColumns(panel.columns, isNarrow()).length > 0)
 }
 
 export function panelShown(taskId: string | null): boolean {
   if (!panelOpen.get() || newSession.get() !== null || page.get() !== null) return false
-  return taskId === null || (panels.get()[taskId] ?? FRESH).columns.length > 0
+  return taskId === null || sideColumns((panels.get()[taskId] ?? FRESH).columns, isNarrow()).length > 0
 }
 
 export const onPanelsChange = (fn: () => void): (() => void) => panels.subscribe(fn)

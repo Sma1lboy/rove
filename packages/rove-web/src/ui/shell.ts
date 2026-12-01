@@ -164,3 +164,5 @@ export const CONNECT_CARD =
   "flex w-[min(460px,100%)] flex-col gap-3 rounded-md border-hairline border-line bg-surface p-6 [&_p]:m-0"
 
 export const REMOTE_NOTICE = `flex flex-col gap-2 p-3.5 text-left font-sans text-meta ${FONT_RESET} leading-[1.5]`
+export const CHAT_MAIN = "flex min-h-0 min-w-0 flex-1 justify-center pt-2"
+export const CHAT_MAIN_COLUMN = "flex min-h-0 w-full max-w-3xl min-w-0 flex-col pb-2"

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { chatSidebar, setChatSidebar } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
@@ -47,6 +48,7 @@ export function AppearanceSection({ model }: { model: AppModel }) {
   const state = usePrefs()
   const mode = useMode()
   const grouping = useStore(railGroup)
+  const sidebar = useStore(chatSidebar)
   const mark = useStatusMarkStyle()
   const pick = <K extends PrefKey>(key: K, value: Prefs[K]) => void setPref(client, key, value)
 
@@ -113,6 +115,13 @@ export function AppearanceSection({ model }: { model: AppModel }) {
             label: t(value === "state" ? "settings.appearance.railGroupState" : "settings.appearance.railGroupProject"),
           }))}
           onPick={setRailGroup}
+        />
+        <Toggle
+          settingId="appearance.chatSidebar"
+          label={t("settings.appearance.chatSidebar")}
+          hint={t("settings.appearance.chatSidebarNote")}
+          checked={sidebar}
+          onChange={setChatSidebar}
         />
         <Choice<StatusMarkStyle>
           settingId="appearance.statusMark"

@@ -1,5 +1,6 @@
 import { type PointerEvent, type RefObject, useEffect, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { chatSidebar, sideColumns } from "./chat-mode.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { openMachines } from "./machines-dialog.tsx"
 import { RemoteNotice } from "./machines-view.tsx"
@@ -66,7 +67,8 @@ function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; na
     if (narrow && !chosen) editPanel(task.id, (p) => showKind(p, kind))
   }, [narrow, chosen, kind, task.id])
 
-  const visible = narrow ? (chosen ? [chosen] : []) : panel.columns
+  useStore(chatSidebar)
+  const visible = narrow ? (chosen ? [chosen] : []) : sideColumns(panel.columns, false)
   const kinds = visible.map((col) => col.kind)
   const shares = narrow ? [1] : columnWeights(panel)
   const tracks = shares.map((share, i) => `${i > 0 ? "var(--divider) " : ""}minmax(0, ${share}fr)`).join(" ")

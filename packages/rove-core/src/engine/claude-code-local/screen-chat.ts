@@ -338,9 +338,11 @@ export function parseClaudeScreen(screen: readonly ScreenRow[]): ScreenChat {
   const truecolor = screen.some((row) => row.some((run) => run.fg?.startsWith("#")))
   const drafts: Draft[] = []
   let blankBefore = true
+  const width = Math.max(...screen.map((row) => textOf(row).length))
   for (const raw of rows.slice(0, end)) {
     const row = unpilled(raw)
     const text = textOf(row).trimEnd()
+    if (text.search(/\S/) > width / 3 && text.length >= width - 2) continue
     const cur = drafts.at(-1)
     if (text === "") {
       if (cur?.kind === "user" || cur?.kind === "text") cur.rows.push(row)

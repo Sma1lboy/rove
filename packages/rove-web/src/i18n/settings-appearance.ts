@@ -5,6 +5,9 @@ export const appearanceEn = {
   colorblindNote: "Shows added and removed lines in blue and red instead of green and red.",
   workingBorderNote: "The pane's border while the selected task is working.",
   railGroup: "Task list",
+  chatSidebar: "Chat as a side column",
+  chatSidebarNote:
+    "Off: the Chat button switches the session between its terminal and Chat. On: Chat opens beside the terminal.",
   railGroupProject: "By project",
   railGroupState: "By state",
   statusMark: "Task status",
@@ -33,6 +36,8 @@ export const appearanceZh: typeof appearanceEn = {
   colorblindNote: "新增和删除的行用蓝色和红色，而不是绿色和红色。",
   workingBorderNote: "所选任务工作时，面板边框的样子。",
   railGroup: "任务列表",
+  chatSidebar: "对话放在侧栏",
+  chatSidebarNote: "关闭时，对话按钮在终端和对话之间切换整个会话视图；打开时，对话在终端旁边单独一栏。",
   railGroupProject: "按项目",
   railGroupState: "按状态",
   statusMark: "任务状态",
