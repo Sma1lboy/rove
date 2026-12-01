@@ -1,14 +1,11 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { useBlobUrl } from "./artifact-view.tsx"
 import { blobType } from "./artifact.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { MarkdownView, markText } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
-import { LiveStatus, ScreenBlocks } from "./screen-chat-view.tsx"
-import { liveTail, noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
-import { streamKey } from "./term-contract.ts"
 import {
   type Entry,
   entryCopyText,
@@ -21,6 +18,7 @@ import {
   toolsMatch,
 } from "./transcript-data.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
+import { useLiveChat } from "./transcript-live.tsx"
 import { useTranscript } from "./transcript-load.ts"
 import { Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
 import { closeDialog, dialog, toast } from "./ui.ts"
@@ -209,7 +207,6 @@ function EntryView(props: {
 }
 
 const PLAIN: TranscriptShow = {}
-const NOTE_SHOW: TranscriptShow = { output: true, edits: true }
 
 export function TranscriptView({
   model,
@@ -254,39 +251,19 @@ export function TranscriptView({
   const currentIndex = matches[at] ?? null
 
   const kind = task.rowStatus?.kind
-  const engineTab = useEngineTab(model, task.id)
-  const screen = useScreenChat(model, task.id, engineTab, task.engine?.protocol, active && ready !== null)
-  const live = screen ? screenIsLive(screen) : kind === "running" || kind === "needs-input"
-  const tail = useMemo(() => (screen && live ? liveTail(entries, screen.blocks) : null), [screen, live, entries])
-  const from = tail?.from ?? null
-  const details = useMemo(() => {
-    const out = new Map<number, ReactNode>()
-    if (!tail || !ready) return out
-    for (const [at, detail] of noteDetails(ready.transcript.entries, ready.transcript.thoughts, tail.blocks)) {
-      if (detail.tools.length === 0 && detail.thoughts.length === 0) continue
-      out.set(
-        at,
-        <>
-          {detail.thoughts.map((text) => (
-            <p key={text} className={s.LIVE_THOUGHT}>
-              {text}
-            </p>
-          ))}
-          {detail.tools.map((tool) => (
-            <ToolRow
-              key={tool.callId}
-              tool={tool}
-              failed={failed.has(tool.callId)}
-              needle=""
-              output={outputs.get(tool.callId)}
-              show={NOTE_SHOW}
-            />
-          ))}
-        </>,
-      )
-    }
-    return out
-  }, [tail, ready, failed, outputs])
+  const {
+    live,
+    from,
+    thread: liveThread,
+    status: liveStatus,
+    screen,
+  } = useLiveChat({
+    model,
+    task,
+    active,
+    entries,
+    transcript: ready?.transcript ?? null,
+  })
   const settled = from === null ? entries : entries.filter((entry) => entry.index < from)
 
   const scrollTo = (index: number) => {
@@ -463,7 +440,7 @@ export function TranscriptView({
             </Button>
           </p>
         )}
-        {entries.length === 0 && !tail?.blocks.length && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>}
+        {entries.length === 0 && !screen && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>}
         {settled.map((entry) => (
           <EntryView
             key={entry.index}
@@ -480,21 +457,9 @@ export function TranscriptView({
             onCopy={() => copy(entry)}
           />
         ))}
-        {tail && (
-          <ScreenBlocks
-            blocks={tail.blocks}
-            details={details}
-            menu={screen?.menu ?? null}
-            onAnswer={(keys) =>
-              engineTab &&
-              void model.client
-                .request("term.input", { stream: streamKey(task.id, engineTab), data: keys })
-                .catch((e) => toast(String(e), "error"))
-            }
-          />
-        )}
+        {liveThread}
       </div>
-      {screen && live && screen.working && <LiveStatus text={screen.status?.text ?? ""} />}
+      {liveStatus}
     </div>
   )
 }
