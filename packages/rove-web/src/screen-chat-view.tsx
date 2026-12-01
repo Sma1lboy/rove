@@ -1,4 +1,4 @@
-import type { ScreenBlock, ScreenChat, ScreenMenu, ScreenPart } from "@sma1lboy/rove-core/types/screen-chat.ts"
+import type { ScreenBlock, ScreenMenu, ScreenPart } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { Fragment, type ReactNode } from "react"
 import { type LiveInline, splitWords, useTyped } from "./screen-chat.ts"
 import { Button } from "./ui/button.tsx"
@@ -175,12 +175,10 @@ function Menu({ menu, onAnswer }: { menu: ScreenMenu; onAnswer: (keys: string) =
 
 export function ScreenBlocks({
   blocks,
-  status,
   menu,
   onAnswer,
 }: {
   blocks: readonly ScreenBlock[]
-  status: ScreenChat["status"]
   menu: ScreenMenu | null
   onAnswer: (keys: string) => void
 }) {
@@ -192,12 +190,15 @@ export function ScreenBlocks({
         <Block key={i} block={block} />
       ))}
       {menu && <Menu menu={menu} onAnswer={onAnswer} />}
-      {status?.working && (
-        <p className={s.LIVE_STATUS} data-tp-part="live-status">
-          <span className={s.toolDot("running")} />
-          <span className={s.LIVE_STATUS_TEXT}>{status.text}</span>
-        </p>
-      )}
     </div>
+  )
+}
+
+export function LiveStatus({ text }: { text: string }) {
+  return (
+    <p className={s.LIVE_STATUS} data-tp-part="live-status">
+      <span className={s.toolDot("running")} />
+      <span className={s.LIVE_STATUS_TEXT}>{text}</span>
+    </p>
   )
 }

@@ -414,6 +414,13 @@ describe("the typing effect", () => {
       row("  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt"),
     ])
     expect(streaming.working).toBe(true)
+    const narrow = parseClaudeScreen([
+      RULE,
+      row({ text: "❯ ", fg: GREY }),
+      RULE,
+      row("  ⏵⏵ bypass permissions on · esc to interr…"),
+    ])
+    expect(narrow.working).toBe(true)
     expect(parseClaudeScreen([row({ text: "⏺", fg: WHITE }, " Done."), row(), ...PROMPT]).working).toBe(false)
   })
 })

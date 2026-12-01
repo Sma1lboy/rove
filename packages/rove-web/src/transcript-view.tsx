@@ -5,7 +5,7 @@ import { blobType } from "./artifact.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { MarkdownView, markText } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
-import { ScreenBlocks } from "./screen-chat-view.tsx"
+import { LiveStatus, ScreenBlocks } from "./screen-chat-view.tsx"
 import { liveTail, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { streamKey } from "./term-contract.ts"
@@ -454,7 +454,6 @@ export function TranscriptView({
         {tail && (
           <ScreenBlocks
             blocks={tail.blocks}
-            status={screen?.status ?? null}
             menu={screen?.menu ?? null}
             onAnswer={(keys) =>
               engineTab &&
@@ -465,6 +464,7 @@ export function TranscriptView({
           />
         )}
       </div>
+      {screen && live && screen.working && <LiveStatus text={screen.status?.text ?? ""} />}
     </div>
   )
 }
