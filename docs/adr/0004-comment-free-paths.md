@@ -24,7 +24,7 @@ What a comment used to carry goes elsewhere:
 - why it is built this way → `docs/adr/` (chord placement → `docs/design/keybinding-decisions.md`);
 - a known defect → `TODO.md`, and then a fix.
 
-The list grows one package or directory at a time. A path joins it in the PR that empties it, following `.claude/skills/delete-comment/SKILL.md`. Paths not on the list keep the AGENTS.md rule (a one-line invariant or non-obvious why is allowed).
+The list grew one package or directory at a time until it covered everything (see the end of this page). A path joined it in the PR that emptied it, following `.claude/skills/delete-comment/SKILL.md`. Paths not on the list keep the AGENTS.md rule (a one-line invariant or non-obvious why is allowed).
 
 `packages/rove-client` was the first entry. Its decision records are ADR 0005 (keymap dispatch), 0006 (the client's copy of daemon state), 0007 (sidebar, worktree and settings view models), and a section at the end of `docs/design/keybinding-decisions.md`.
 
@@ -40,3 +40,4 @@ The list grows one package or directory at a time. A path joins it in the PR tha
 - 2026-12-01, second run of eight sessions: all of `packages/rove-daemon` (ADR 0014–0017, 0021), `packages/rove-core/src/engine` (0018, 0019), the rest of `packages/rove-core/src` except `theme` (0020), and the small `packages/rove/src` directories (0021c). `theme` and `packages/rove/src/tui-react` had open branches and were left for later. Generated files (`*.generated.*`) are not checked: their generator writes the header.
 - 2026-12-01, third run of three sessions: `packages/rove-harness` (ADR 0022), the small packages `rove-weixin`, `rove-lark`, `rove-desktop`, `rove-relay`, `rove-landing`, `rove-docs`, `branding`, `promo-kit` (0023), and `scripts/` plus `packages/rove/scripts` (0024). Declaration files, `*.gen.*`, `*.min.*` and anything under a `vendor/` directory are not checked, and a `/*!` licence header is kept.
 - 2026-12-01: `packages/rove/test` (5,609 comments, 17,257 lines), deleted without an ADR on the owner's call. A test comment mostly said which regression the test guards; that belongs in the test's name, and the history is in `git log`.
+- 2026-12-01, last run: `packages/rove/src/tui-react` and `packages/rove-core/src/theme` (ADR 0025, 0026), `packages/rove-web` (0027, 0028), and five leftover files (0029). The list is now all of `packages/` and `scripts/`, so a new package is covered from its first commit. The one exception is `packages/rove-plugin-sdk`: its doc comments are what outside plugin authors read in their editor.
