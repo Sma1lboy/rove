@@ -11,12 +11,6 @@ import {
   webTokenPath,
 } from "../pty-auth.mjs"
 
-/**
- * The PTY routes spawn a shell in the worktree, so their gate is the one that
- * has to fail closed. These cases pin the two properties that matter: an
- * unauthenticated caller is refused even when it looks like a browser, and the
- * expected value comes from the same 0600 file the daemon writes.
- */
 
 function homeWithToken(token: string): string {
   const home = mkdtempSync(join(tmpdir(), "pty-auth-"))
@@ -86,10 +80,8 @@ describe("ptyRequestAuthorized", () => {
   it("refuses the tokenless and wrong-token callers the origin check let through", () => {
     const home = homeWithToken("live-token")
     const env = { ROVE_HOME_DIR: home }
-    // No Origin at all — a non-browser process, which `originAllowed` admits.
     expect(ptyRequestAuthorized({}, new URL("http://localhost/pty?tab=t1&taskId=k1"), env)).toBe(false)
     resetPtyTokenCache()
-    // A page on another loopback port, which `originAllowed` also admits.
     expect(
       ptyRequestAuthorized(
         { origin: "http://localhost:3000", authorization: "Bearer guessed" },

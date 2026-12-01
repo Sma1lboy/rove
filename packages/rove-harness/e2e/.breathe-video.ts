@@ -1,4 +1,3 @@
-// Scratch (not committed): record a real harness session while the fixture task runs.
 import { mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { chromium } from "@playwright/test"

@@ -7,36 +7,19 @@ const BODY = "Make status, project, and next action easy to scan."
 type VisualJourney = (terminal: Locator, buffer: Locator) => Promise<void>
 
 async function pressTerminal(terminal: Locator, key: string): Promise<void> {
-  // Keep each browser key event targeted at xterm. Page-level keyboard events
-  // can be consumed by the browser after a dialog changes the active element.
   await terminal.focus()
   await terminal.press(key)
 }
 
-/** Prefix-sequence chord: the PureTUI first stroke (`ctrl+a`), then the key. */
 async function pressPrefixed(terminal: Locator, key: string): Promise<void> {
   await pressTerminal(terminal, "Control+a")
   await pressTerminal(terminal, key)
 }
 
-/**
- * Re-anchor keyboard scope on the sidebar by clicking its EMPTY lower area.
- * Not (24, 24): in the tree sidebar that pixel is the project header row,
- * and clicking a header toggles its collapse — which hid every task row and
- * made "Visual Fixture" assertions time out.
- */
 async function clickSidebar(terminal: Locator): Promise<void> {
   await terminal.click({ position: { x: 24, y: 400 } })
 }
 
-/**
- * Point the content pane at the Kanban (`prefix+1`, rail row 1).
- *
- * Waits on a CARD, never on the word "Kanban": the sidebar rail prints that
- * label permanently, so asserting it passes whether or not the board opened.
- * That false positive is what let the chord move from `prefix+c` to `prefix+1`
- * with these tests still "checking" the board.
- */
 async function openKanban(terminal: Locator, buffer: Locator): Promise<void> {
   await pressPrefixed(terminal, "1")
   await expect(buffer).toContainText("Backlog fixture")
@@ -52,8 +35,6 @@ async function waitForVisualPty(harness: Locator, buffer: Locator): Promise<void
 }
 
 async function withVisualTui(page: Page, run: VisualJourney): Promise<void> {
-  // Warm mode needs a fresh session per run (a reused tab would resume the
-  // previous TUI mid-Kanban); hermetic mode keeps the stable id.
   const runId = process.env.ROVE_VISUAL_KEEP === "1" ? `${VISUAL_RUN_ID}-${Date.now()}` : VISUAL_RUN_ID
   try {
     await page.goto(`/harness?run=${runId}`)
@@ -62,15 +43,11 @@ async function withVisualTui(page: Page, run: VisualJourney): Promise<void> {
     const buffer = page.getByTestId("opentui-buffer")
 
     await waitForVisualPty(harness, buffer)
-    // The tree sidebar (default since the worktree tree landed) has no
-    // PROJECTS/TASKS section headers — ready means the project row and the
-    // fixture task's worktree row are both up.
     await expect(buffer).toContainText("fixture-repo", { timeout: 45_000 })
     await expect(buffer).toContainText("Visual Fixture")
     await expect(buffer).not.toContainText("PROJECTS")
     await run(terminal, buffer)
   } finally {
-    // Kill this run's TUI so warm mode never accumulates PTY children.
     await page.request
       .post(`http://127.0.0.1:${VISUAL_PTY_PORT}/pty/close`, { data: { tab: `visual-${runId}` }, headers: fixtureAuthHeaders() })
       .catch(() => {})
@@ -88,9 +65,6 @@ test("workspace help and settings render in the real OpenTUI", async ({ page }) 
     await pressTerminal(terminal, "Escape")
     await expect(buffer).not.toContainText("keybindings")
 
-    // Re-anchor the sidebar scope after the modal closes before sending its
-    // local shortcut. Avoid Ctrl+Q here: browser PTYs may reserve the
-    // flow-control character before it reaches OpenTUI.
     await clickSidebar(terminal)
     await pressTerminal(terminal, "s")
     await expect(buffer).toContainText("Settings")
@@ -123,8 +97,6 @@ test("Kanban fixture detail opens and returns through the real OpenTUI", async (
     await clickSidebar(terminal)
     await openKanban(terminal, buffer)
 
-    // Kanban opens focused on the fixture task's linked card; move to the
-    // independent Backlog card before opening its editable detail drawer.
     await pressTerminal(terminal, "ArrowLeft")
     await pressTerminal(terminal, "Enter")
     await expect(buffer).toContainText("#1")
@@ -165,19 +137,11 @@ test("the key hints and the Settings row render in the real OpenTUI", async ({ p
   test.skip(process.env.ROVE_VISUAL !== "1", "visual ground-truth only")
 
   await withVisualTui(page, async (_terminal, buffer) => {
-    // The status-bar micro-hint, resolved from the live keymap.
     await expect(buffer).toContainText("F1 help")
     await expect(buffer).toContainText("commands")
-    // Settings is a row at the task list's foot, not a chip in the status bar; the list carries no hint line.
     await expect(buffer).toContainText("Settings")
     await expect(buffer).not.toContainText("[settings]")
     await expect(buffer).not.toContainText("j/k move")
 
-    // NOT asserted here: the terminal-passthrough variant (`⌃Q sidebar`).
-    // The fixture task has no started engine session, so the workspace
-    // never mounts a live PTY passthrough surface in this journey (and CI
-    // has no engine binary at all). Both hint variants and the flip are
-    // pinned by test/render/keyboard-hints.test.tsx against the real
-    // binding stack.
   })
 })

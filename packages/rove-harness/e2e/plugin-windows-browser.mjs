@@ -18,7 +18,6 @@ try {
   await expect(tui.getByTestId("opentui-harness")).toHaveAttribute("data-pty-status", "open", { timeout: 60000 })
   await expect(buffer).toContainText("Kanban", { timeout: 60000 })
   if (baseline) {
-    // Give both live subscribers time to receive a pane from the already-running mod.
     await new Promise((resolve) => setTimeout(resolve, 3000))
     await expect(web.getByRole("button", { name: "Mods", exact: true })).toHaveCount(0)
     await expect(buffer).not.toContainText("Mods")

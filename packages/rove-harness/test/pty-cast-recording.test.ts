@@ -20,7 +20,6 @@ describe("PTY session cast recording", () => {
     expect(manager.markCast("tab", "beat")).toBe(true)
     ptys[0].emitExit()
 
-    // The TUI quit and the page reattached: same tab, fresh process.
     await attach(new FakeSocket())
     clock = 2_000
     ptys[1].emitData("again")

@@ -1,7 +1,3 @@
-/**
- * `bun run tour` — screenshots every page, dialog, menu and Settings section of rove-web for review, on throwaway
- * homes under the system temp dir. Usage and flags: docs/agents/dev-loop.md § Screenshot tour.
- */
 
 import { execFileSync } from "node:child_process"
 import { existsSync } from "node:fs"
@@ -26,7 +22,6 @@ import { type Shot, type Variant, shoot } from "./shoot.ts"
 
 const REPO = resolve(import.meta.dirname, "../../../..")
 const argv = process.argv.slice(2)
-// `--compare` alone means `--compare main`.
 const at = argv.indexOf("--compare")
 if (at >= 0 && (argv[at + 1] === undefined || argv[at + 1]!.startsWith("--"))) argv.splice(at + 1, 0, "main")
 const { values: flags } = parseArgs({
@@ -48,7 +43,6 @@ const log = (line: string) => console.log(line)
 const sh = (cmd: string, args: string[], cwd: string) => execFileSync(cmd, args, { cwd, stdio: "pipe", encoding: "utf8" }).trim()
 const started = Date.now()
 const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")
-// A theme package by directory, or by name for one of `docs/examples/themes`.
 const theme = flags.theme && (existsSync(resolve(flags.theme)) ? resolve(flags.theme) : join(REPO, "docs/examples/themes", flags.theme))
 if (theme && !existsSync(join(theme, "theme.json"))) throw new Error(`--theme: no theme.json in ${theme}`)
 const out = resolve(flags.out ?? join(REPO, ".scratch", theme ? `theme-${basename(theme)}` : "tour", stamp))
@@ -56,7 +50,6 @@ const runRoot = await mkdtemp(join(tmpdir(), "rove-tour-"))
 const variants: Variant[] = ["default", ...(flags.variants!.split(",").filter(Boolean) as Variant[])]
 const viewports = flags.viewports!.split(",").filter(Boolean) as ("desktop" | "phone")[]
 const filter = flags.only ? new RegExp(flags.only) : undefined
-/** The commit, marked when the tree has changes on top of it (the usual `--compare` case). */
 const head = (dir: string) =>
   `${sh("git", ["rev-parse", "--short", "HEAD"], dir)}${sh("git", ["status", "--porcelain"], dir) ? "+changes" : ""}`
 
@@ -68,7 +61,6 @@ async function pass(checkout: string, dir: string): Promise<{ shots: Shot[]; fai
   sh("bun", ["run", "build"], join(checkout, "packages/rove-web"))
   const window = flags.electron ? await electronWindow(join(runRoot, "electron"), REPO) : undefined
   try {
-    // One path for both sides of a compare: it shows on screen (a project's directory).
     const homes = join(runRoot, "homes")
     await rm(homes, { recursive: true, force: true })
     const result = await shoot({ checkout, out: dir, runRoot: homes, viewports, variants, filter, window, theme }, log)
@@ -133,7 +125,6 @@ async function compare(before: readonly Shot[], after: readonly Shot[]): Promise
   return changes
 }
 
-/** Images inlined as JPEG: the share host takes one self-contained page per round. */
 async function inline(files: string[]): Promise<Map<string, string>> {
   const browser = await chromium.launch()
   const bench = await browser.newPage()
@@ -159,7 +150,6 @@ async function shareCompare(title: string, note: string, changes: readonly Chang
   return parts.map((part, i) => comparePage(`${title} (${i + 1}/${parts.length})`, note, part, (side, f) => urls.get(join(out, side, f)) ?? ""))
 }
 
-/** Publishes each page as one round of a series through the owner's share tool, when this machine has it. */
 async function share(series: string, pages: string[]): Promise<void> {
   const bin = [join(homedir(), ".local/bin/brand-studio-share")].find((p) => existsSync(p))
   if (!bin) {

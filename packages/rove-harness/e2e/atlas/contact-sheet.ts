@@ -1,15 +1,3 @@
-/**
- * `bun e2e/atlas/contact-sheet.ts [--dir=…] [--cols=N] [--thumb=N]`
- *
- * Stitches the atlas frames into ONE tall PNG — every flow a labelled row, every
- * step a labelled cell — so the whole product can be reviewed in one scroll.
- *
- * There is no ImageMagick on this machine and ffmpeg's build is `--disable-filters`
- * (no `tile`, no `drawtext`), so the montage is laid out as HTML and photographed
- * with the Playwright already installed for the captures. It also writes the same
- * layout as `contact-sheet.html`, which stays interactive: click a frame for the
- * full-resolution original.
- */
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
@@ -34,7 +22,6 @@ type Shot = {
   file: string
   subject: string
   failed?: string
-  /** Byte-identical to the previous step — the step changed nothing on screen. */
   unchanged?: boolean
 }
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {

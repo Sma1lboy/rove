@@ -10,8 +10,6 @@ describe("ptyEnv", () => {
       TERM: "xterm-256color",
     }
 
-    // The contract is removals + additions, per the test name — not the exact
-    // key set, which turns every new passthrough var into a red.
     const env = ptyEnv(base)
     expect(env).not.toHaveProperty("NO_COLOR")
     expect(env).not.toHaveProperty("TERM_PROGRAM")

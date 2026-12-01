@@ -1,8 +1,3 @@
-/**
- * Record a film's take: drive the live TUI through `/harness` on the warm hero
- * stack and save what the PTY printed, redacted, as `films/<name>.cast.gz`.
- * No video is recorded here — `render.ts` makes every frame from the cast.
- */
 
 import { mkdir, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
@@ -15,11 +10,6 @@ import { assertColorProbes, castGrid } from "./probe.ts"
 import { assertCastClean, redactCast } from "./redact.ts"
 import { openReplay } from "./render.ts"
 
-/**
- * Exact strings a take must never show, registered at RUN time — a real API
- * key a storyboard needs cannot be written into this committed file.
- * Short strings are ignored: a two-character "secret" matches half the screen.
- */
 const forbiddenLiterals: string[] = []
 
 export function forbidLiteral(value: string): void {
@@ -48,7 +38,6 @@ export async function take(film: Film): Promise<string> {
     const page = await browser.newPage({ viewport: film.viewport ?? VIEWPORT })
     await page.goto(url)
     await page.getByTestId("opentui-harness").waitFor({ timeout: 15_000 })
-    // Until the TUI has taken the terminal over, keys land in a shell.
     await look(page, film.ready ?? "orbit-sdk", 60_000)
     await page.getByTestId("opentui-terminal").click({ position: { x: 24, y: 400 } })
     await page.waitForTimeout(2_000)
@@ -69,8 +58,6 @@ export async function take(film: Film): Promise<string> {
       failed = err
     })
   } finally {
-    // Read the recording before the close; the close must happen on EVERY exit
-    // so a failed take cannot leave a TUI running on the fixture.
     cast = await (await pty(`/pty/cast?tab=${tab}`)).text()
     await pty("/pty/close", { method: "POST", body: JSON.stringify({ tab }) })
     await browser.close()
@@ -82,9 +69,6 @@ export async function take(film: Film): Promise<string> {
     await assertCastClean(redacted, forbiddenLiterals)
     await probeTake(film, redacted)
   } catch (err) {
-    // A take can cost real turns: park it for inspection rather than drop it,
-    // but never over the committed cast. `.scratch/` is gitignored, so a take
-    // that failed the identity check is kept local.
     const rejected = join(REPO_ROOT, ".scratch", "film", `${film.name}.rejected.cast.gz`)
     await mkdir(dirname(rejected), { recursive: true })
     await writeFile(rejected, gzipSync(redacted, { level: 9 }))
@@ -96,7 +80,6 @@ export async function take(film: Film): Promise<string> {
   return path
 }
 
-/** The colour probes, on the take's own replay through the warm stack's Vite. */
 async function probeTake(film: Film, cast: string): Promise<void> {
   if (!film.colorProbes?.length) return
   const browser = await chromium.launch({ headless: true })

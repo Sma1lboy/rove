@@ -1,20 +1,3 @@
-/**
- * `bun e2e/hero-issues.ts` — seed the hero fixture's KANBAN board: the
- * daemon-owned issue store filled with a plausible backlog, stories already
- * linked to running tasks, and shipped work in Done.
- *
- * Split from `hero-fixture.ts` for the same reason `hero-seed.ts` is: the
- * fixture is the cheap part and gets rebuilt often, while the board is what
- * the kanban captures are OF and wants to be re-seedable on its own.
- *
- * Costs no engine quota. A story reaches In progress by being LINKED to a
- * task (`issue-update --task`) — that link IS the column, exactly how an
- * agent moves its own card — so the idle tasks `hero-fixture.ts` already
- * created are enough to populate it.
- *
- * Idempotent: a board that already carries these titles is left alone, so a
- * re-shoot keeps the ids the earlier stills were framed on.
- */
 
 import { HERO_REPO } from "./hero-env.ts"
 import { heroApi } from "./hero-fixture.ts"
@@ -22,23 +5,10 @@ import { heroApi } from "./hero-fixture.ts"
 type Story = {
   readonly title: string
   readonly body: string
-  /** `hold` reads as the warning chip on a backlog card. */
   readonly status?: "hold" | "done"
-  /**
-   * Title of an EXISTING fixture task to link this story to — the link is
-   * what puts a card in the In-progress column. Missing task: the story just
-   * stays in Backlog. Nothing here creates a task, because a task carrying a
-   * `hero-seed.ts` title would make the next seeding run think it had already
-   * paid for that session and skip it, leaving the README demo sessionless.
-   */
   readonly task?: string
 }
 
-/**
- * Board contents. Titles are what the columns are read by, so they stay
- * short enough to sit on one card line; bodies stay within the card's
- * two-line preview and carry the rest in the detail drawer.
- */
 const STORIES: readonly Story[] = [
   {
     title: "Add a request timeout",
@@ -102,8 +72,6 @@ for (const story of STORIES) {
     continue
   }
   const created = heroApi(["issue-create", "--repo", HERO_REPO, "--title", story.title, "--body", story.body])
-  // `issue.mutate` answers with the whole board, so the new id is the record
-  // that was not there a moment ago — the daemon owns id allocation.
   const id = ((created as { issues?: Issue[] }).issues ?? []).find((issue) => issue.title === story.title)?.id
   if (id === undefined) throw new Error(`issue-create returned no record for ${story.title}`)
 

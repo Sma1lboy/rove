@@ -8,11 +8,9 @@ function signal(pid, name) {
   }
 }
 
-/** Detached services belong to a different session, even while their PPID is ours. */
 export function killPtyTree(pty) {
   try {
     if (process.platform !== "win32") {
-      // macOS masks `sess`; a PTY's controlling terminal identifies its session.
       const scope = process.platform === "darwin" ? "tty" : "sess"
       const rows = execFileSync("ps", ["-axo", `pid=,${scope}=`], { encoding: "utf8" })
         .trim().split("\n").map((row) => row.trim().split(/\s+/))
@@ -28,10 +26,8 @@ export function killPtyTree(pty) {
     console.error(`PTY session cleanup failed for ${pty.pid}: ${error.message}`)
   } finally {
     try {
-      // Windows node-pty cleans its console; taskkill /T crosses service boundaries.
       pty.kill()
     } catch {
-      // POSIX session cleanup may already have closed the PTY.
     }
   }
 }

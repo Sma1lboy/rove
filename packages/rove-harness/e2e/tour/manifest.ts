@@ -1,26 +1,18 @@
-/**
- * Every page, dialog, menu and Settings section the tour shoots, and how a person reaches it. Adding a screen is
- * adding one entry. Each entry starts from a fresh load of its home (storage cleared), so entries never depend on
- * each other. `PAGE_IDS` and `SECTION_GROUPS` come from rove-web itself; `uncovered()` names any the list misses.
- */
 
 import { PAGE_IDS } from "../../../rove-web/src/ui.ts"
 import { SECTION_GROUPS } from "../../../rove-web/src/settings-sections.ts"
 
-/** Text a control shows or its aria-label (exact, else prefix); `{ t }` an i18n key, so a step reads in any language. */
 export type Target =
   | string
   | { readonly t: string }
   | { readonly css: string }
   | { readonly label: string }
-  /** The smallest control whose text contains this: a theme package may put anything before a row's title. */
   | { readonly has: string }
 export type Step =
   | { readonly click: Target }
   | { readonly right: Target }
   | { readonly hover: Target }
   | { readonly wait: Target }
-  /** A key, sent to the element `on` names (the sidebar's own keys need it focused) or to whatever has focus. */
   | { readonly press: string; readonly on?: string }
   | { readonly type: string }
 
@@ -30,26 +22,16 @@ export type HomeKind = "full" | "empty" | "token"
 export interface Entry {
   readonly id: string
   readonly caption: string
-  /** Default `full`. */
   readonly home?: HomeKind
-  /** Default desktop only. */
   readonly on?: readonly Viewport[]
-  /** `sessionStorage` set before the load: the way into a page with no control of its own. `{round}` = the seeded Compare round. */
   readonly storage?: Readonly<Record<string, string>>
   readonly steps?: readonly Step[]
-  /** Replaces `steps` on a phone. */
   readonly phoneSteps?: readonly Step[]
-  /** Up to this many further screenfuls of the biggest scroller. */
   readonly pages?: number
-  /** Also shot in the `light` / `zh` variants. Steps must then name controls by `{ t }`, `{ css }` or seeded data. */
   readonly variants?: true
-  /** Only in the Electron window (the install window has no web twin). */
   readonly electron?: "only"
-  /** The bridge goes away after the steps (the page's reconnect states). */
   readonly offline?: true
-  /** The Electron setup window's installer command (`electron: "only"` entries). */
   readonly installCmd?: string
-  /** Shot only by `--theme <dir>`, with that theme package in use; every other entry is skipped then. */
   readonly theme?: true
 }
 
@@ -63,7 +45,6 @@ const page = (id: string) => ({ "rove.web.page": JSON.stringify(id) })
 const rowMenu = (title: string, ...more: Step[]): Step[] => [{ right: title }, { wait: { css: "[role=menuitem]" } }, ...more]
 const composer: Step[] = [{ click: { t: "rail.newTask" } }, { wait: { css: "textarea" } }]
 const phoneComposer: Step[] = [{ click: { t: "newTask.title" } }, { wait: { css: "textarea" } }]
-/** The composer's chips by field (`repo`, `engine`, `model`, `more`, `branch`): their labels change with the pick. */
 const chip = (field: string): Step => ({ click: { css: `[data-field="${field}"]` } })
 const pickProject: Step[] = [chip("repo"), { click: "acme-api" }]
 const inProject: Step[] = [...composer, ...pickProject]
@@ -71,7 +52,6 @@ const extension = (name: string): Step[] => [{ click: { t: "rail.extensions" } }
 const railKey = (...keys: string[]): Step[] => keys.map((press) => ({ press, on: ".rail" }))
 const shellFor = (title: string): Step[] => [...open(title), { click: { css: ".xterm" } }]
 
-/** A theme package may redraw anything, so these steps name only seeded session titles. */
 const themed = (id: string, caption: string, title?: string): Entry => ({
   id: `theme-${id}`,
   caption,
@@ -82,14 +62,12 @@ const themed = (id: string, caption: string, title?: string): Entry => ({
 })
 
 export const MANIFEST: readonly Entry[] = [
-  // ── A theme package (`--theme <dir>` only) ──
   themed("list", "Theme package: nothing selected"),
   themed("finished", "Theme package: a session whose turn finished", "Add a usage section"),
   themed("running", "Theme package: a session mid-turn, one tool call failed", "Page the audit log"),
   themed("waiting", "Theme package: a session waiting on you, no conversation", "Add rate limiting to /auth"),
   themed("failed", "Theme package: a session whose turn failed", "Upgrade React to 19"),
 
-  // ── Electron install window (no Rove on PATH) ──
   { id: "setup-rove-missing", caption: "Install window: Rove not found", electron: "only", installCmd: "true" },
   {
     id: "setup-installing",
@@ -106,7 +84,6 @@ export const MANIFEST: readonly Entry[] = [
     steps: [{ click: "Install Rove" }, { wait: "Try again" }],
   },
 
-  // ── First run and empty states ──
   { id: "welcome", caption: "First run: welcome checklist", home: "empty", on: ["desktop", "phone"], variants: true, steps: [{ wait: { t: "firstRun.projectFix" } }] },
   { id: "welcome-pick-project", caption: "First run: Pick a project", home: "empty", steps: [{ click: { t: "firstRun.projectFix" } }] },
   { id: "empty-routines", caption: "Routines, none yet", home: "empty", on: ["desktop", "phone"], storage: page("routines") },
@@ -114,7 +91,6 @@ export const MANIFEST: readonly Entry[] = [
   { id: "empty-settings-engines", caption: "Settings › Engines on a fresh home", home: "empty", pages: 3, steps: settings("engines") },
   { id: "sign-in", caption: "Sign in: token required", home: "token", on: ["desktop", "phone"] },
 
-  // ── The workspace ──
   { id: "sidebar", caption: "Sidebar with projects, a round and the inbox", on: ["desktop", "phone"], variants: true },
   {
     id: "task-terminal",
@@ -167,11 +143,9 @@ export const MANIFEST: readonly Entry[] = [
   },
   { id: "rail-folded", caption: "Sidebar folded", steps: [...open("Fix login redirect loop"), { click: { label: "Fold the task list" } }] },
 
-  // ── Inbox ──
   { id: "inbox", caption: "Inbox", on: ["desktop", "phone"], variants: true, steps: [{ click: { t: "rail.inbox" } }] },
   { id: "inbox-reply", caption: "Inbox: replying to a task", steps: [{ click: { t: "rail.inbox" } }, { click: "[ reply ]" }] },
 
-  // ── Routines ──
   { id: "routines", caption: "Routines", on: ["desktop", "phone"], steps: [{ click: "Routines" }] },
   { id: "routine-ok", caption: "Routines: a passing routine", steps: [{ click: "Routines" }, { click: "Weekly dependency audit" }] },
   { id: "routine-failed-runs", caption: "Routines: runs filtered to failures", steps: [{ click: "Routines" }, { click: "[ failed ]" }] },
@@ -179,7 +153,6 @@ export const MANIFEST: readonly Entry[] = [
   { id: "routine-paused", caption: "Routines: a paused prompt routine", steps: [{ click: "Routines" }, { click: "Weekly changelog draft" }] },
   { id: "routine-new", caption: "Routines: new routine", steps: [{ click: "Routines" }, { click: "[ new ]" }] },
 
-  // ── Kanban and Issues ──
   { id: "kanban", caption: "Kanban", on: ["desktop", "phone"], steps: [{ click: "Kanban" }], phoneSteps: extension("Kanban") },
   { id: "kanban-card", caption: "Kanban: a card's detail", steps: [{ click: "Kanban" }, { click: "Retry failed webhooks" }] },
   { id: "kanban-new", caption: "Kanban: new card", steps: [{ click: "Kanban" }, { click: "[ new ]" }] },
@@ -187,12 +160,10 @@ export const MANIFEST: readonly Entry[] = [
   { id: "issues", caption: "Issues", on: ["desktop", "phone"], steps: [{ click: "Issues" }], phoneSteps: extension("Issues") },
   { id: "extensions", caption: "Extensions sheet", on: ["phone"], phoneSteps: [{ click: { t: "rail.extensions" } }, { wait: "Kanban" }] },
 
-  // ── New task composer ──
   { id: "new-task", caption: "New task", on: ["desktop", "phone"], variants: true, steps: composer, phoneSteps: phoneComposer },
   { id: "new-task-project-menu", caption: "New task: project menu", on: ["desktop", "phone"], steps: [...composer, chip("repo")], phoneSteps: [...phoneComposer, chip("repo")] },
   { id: "new-task-engine-menu", caption: "New task: engine menu", on: ["desktop", "phone"], steps: [...composer, chip("engine")], phoneSteps: [...phoneComposer, chip("engine")] },
   { id: "new-task-model-menu", caption: "New task: model menu", steps: [...composer, chip("model")] },
-  // The last project's `+` (titled New task, like the sidebar's own row).
   { id: "new-task-in-project", caption: "New task from a project's +", steps: [{ click: { css: 'button[title="New task"]' } }] },
   { id: "new-task-project", caption: "New task with a project picked", on: ["desktop", "phone"], steps: inProject, phoneSteps: [...phoneComposer, ...pickProject] },
   { id: "new-task-more-menu", caption: "New task: more options", steps: [...inProject, chip("more")] },
@@ -205,7 +176,6 @@ export const MANIFEST: readonly Entry[] = [
     steps: [...inProject, { click: { css: "textarea" } }, { type: "Add a /health endpoint that reports the build sha" }],
   },
 
-  // ── Pages with no sidebar row ──
   { id: "page-worktrees", caption: "Worktrees (sidebar key w)", steps: railKey("w") },
   { id: "page-usage", caption: "Usage", storage: page("usage") },
   { id: "page-sessions", caption: "Sessions of a project (its name in the sidebar)", steps: [{ click: "acme-api" }] },
@@ -215,14 +185,11 @@ export const MANIFEST: readonly Entry[] = [
   { id: "page-compare-empty", caption: "Compare with no round", storage: page("compare") },
   { id: "page-compare", caption: "Compare: a round's two attempts", on: ["desktop", "phone"], steps: [{ click: "Try two navbar layouts" }] },
 
-  // ── Keyboard layers ──
   { id: "prefix-guide", caption: "Prefix guide (ctrl+a)", steps: railKey("Control+a") },
   { id: "palette", caption: "Command palette (ctrl+a /)", steps: [...railKey("Control+a", "/"), { wait: { css: ".palette input" } }] },
-  // Typed only once the palette has the focus: in the sidebar these letters are commands.
   { id: "palette-search", caption: "Command palette: searching", steps: [...railKey("Control+a", "/"), { wait: { css: ".palette input" } }, { type: "rate" }] },
   { id: "help-keys", caption: "Keybindings help (F1)", steps: railKey("F1") },
 
-  // ── A task row's menu ──
   { id: "row-menu", caption: "Task row menu", steps: rowMenu("Fix login redirect loop") },
   { id: "row-menu-status", caption: "Row menu › Set status", steps: rowMenu("Fix login redirect loop", { hover: "Set status" }) },
   { id: "row-menu-copy", caption: "Row menu › Copy", steps: rowMenu("Fix login redirect loop", { hover: "Copy" }) },
@@ -230,10 +197,8 @@ export const MANIFEST: readonly Entry[] = [
   { id: "rename", caption: "Rename a task", steps: rowMenu("Fix login redirect loop", { click: "Rename" }) },
   { id: "remove-confirm", caption: "Remove a session: confirm", steps: rowMenu("Fix login redirect loop", { click: "Remove session" }) },
   { id: "land-confirm", caption: "Land into base branch: confirm", steps: rowMenu("Add rate limiting to /auth", { click: "Land into base branch" }) },
-  // Never "New conversation": it starts the real engine at once.
   { id: "project-menu", caption: "Project header menu", steps: [{ right: "acme-api" }, { wait: { css: "[role=menuitem]" } }] },
 
-  // ── Settings: every section, from SECTION_GROUPS ──
   ...SECTION_GROUPS.flatMap((group) =>
     group.sections.map(
       (section): Entry => ({
@@ -251,12 +216,10 @@ export const MANIFEST: readonly Entry[] = [
 
   { id: "bridge-lost", caption: "The bridge went away", on: ["desktop", "phone"], offline: true },
 
-  // ── Last: these change the seeded state for every entry after them ──
   { id: "split-right", caption: "Terminal split right (ctrl+\\)", steps: [...shellFor("Dark mode for settings page"), { press: "Control+\\" }] },
   { id: "split-down", caption: "Terminal split down (ctrl+=)", steps: [...shellFor("Upgrade React to 19"), { press: "Control+=" }] },
 ]
 
-/** Page ids and Settings sections rove-web has that no entry reaches (an entry `<page>` or `page-<page>`). */
 export function uncovered(): string[] {
   const ids = new Set(MANIFEST.map((e) => e.id))
   return [

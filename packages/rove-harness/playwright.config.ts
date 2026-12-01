@@ -10,8 +10,6 @@ import {
 
 const ROVE_DIR = resolve(import.meta.dirname, "../rove")
 const visual = process.env.ROVE_VISUAL === "1"
-// Warm iteration mode: reuse a `visual:serve` server pair and keep the
-// fixture alive after the run. Hermetic acceptance keeps strict ownership.
 const keepWarm = visual && process.env.ROVE_VISUAL_KEEP === "1"
 const webPort = visual ? VISUAL_WEB_PORT : 5173
 const ptyPort = visual ? VISUAL_PTY_PORT : 5175
@@ -24,11 +22,6 @@ const baseEnv = visual
     }
   : process.env
 
-/**
- * Browser → xterm → PTY → OpenTUI. `ROVE_VISUAL=1` owns the one visual
- * ground-truth path: an isolated real dev:sandbox, fixed viewport, fresh
- * servers, and app-owned terminal synchronization seams.
- */
 export default defineConfig({
   testDir: "./e2e",
   globalSetup: visual ? "./e2e/visual-fixture.ts" : undefined,
@@ -52,7 +45,6 @@ export default defineConfig({
       env: baseEnv,
     },
     {
-      // node-pty does not run under Bun; Playwright owns this Node sidecar.
       command: "node pty-server.mjs",
       port: ptyPort,
       reuseExistingServer: visual ? keepWarm : !process.env.CI,

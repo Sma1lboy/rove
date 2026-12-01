@@ -37,20 +37,10 @@ const XDG_STATE_HOME = join(VISUAL_HOME, ".local", "state")
 const XDG_CACHE_HOME = join(VISUAL_HOME, ".cache")
 const XDG_RUNTIME_DIR = join(VISUAL_HOME, ".runtime")
 
-// Kanban cards render their `created` date, so the screenshot gate breaks at
-// every midnight unless the stamp is pinned. Must match the committed
-// sandbox.spec.ts-snapshots; whichever process starts the daemon wins, so the
-// pin rides both VISUAL_ENV and the PTY command.
 const VISUAL_TODAY = "2026-07-15"
 
-/** Backstop life ceiling for fixture daemons and PTY hosts (`pty-server.ts`).
- *  Generous next to a ~15s journey, short next to the two DAYS the stranded
- *  hosts reached. Deliberately absent from production and the interactive
- *  `dev:sandbox`, where a long-lived host is somebody's live environment. */
 const VISUAL_PTY_MAX_LIFETIME_MS = String(30 * 60 * 1000)
 
-/** Re-exported so the capture scripts reach the fixture's PTY sidecar (now
- *  token-gated) through the same module that owns its ports. */
 export { fixtureAuthHeaders }
 
 export const VISUAL_ENV = buildFixtureEnv({
@@ -60,23 +50,10 @@ export const VISUAL_ENV = buildFixtureEnv({
   homePolicy: "redirect",
   extra: {
     ROVE_ISSUES_TODAY: VISUAL_TODAY,
-    // A fixture host has no business outliving the run that made it. Teardown
-    // below is the primary reaper; this is the backstop for the run that never
-    // reaches teardown at all (a killed harness, an interrupted Playwright).
     ROVE_PTY_MAX_LIFETIME_MS: VISUAL_PTY_MAX_LIFETIME_MS,
   },
 })
 
-// Inlined into the PTY command: the child runs under `/bin/sh -lc`, and a
-// login shell or env-passing gap must NEVER let it fall back to the shared
-// `.dev-sandbox/home` (the owner's live environment).
-//
-// The explicit path assignments pin the fixture's runtime files under its
-// own home. A rove engine session exports ROVE_DAEMON_SOCKET_PATH into its
-// terminal so in-task agents can reach the owning daemon -- which means an
-// agent running this suite from inside a rove task would otherwise hand the
-// fixture TUI a socket pointing at the OWNER'S live daemon, and the
-// "isolated" journey renders real tasks.
 export const VISUAL_PTY_COMMAND = `${[
   `HOME=${VISUAL_HOME}`,
   `XDG_CONFIG_HOME=${XDG_CONFIG_HOME}`,
@@ -98,20 +75,12 @@ export const VISUAL_PTY_COMMAND = `${[
   "ROVE_TASK_ID=",
   "ROVE_TAB_ID=",
   "ROVE_TAB_ID=",
-  // Opt-in PATH override for capturing the "nothing installed" states. Only
-  // the contrib engines resolve through `Bun.which`, so a stripped PATH is the
-  // one lever that hides them; the built-ins have their own finders and stay
-  // visible as installed-but-not-logged-in, which is what the onboarding
-  // wizard's not-ready verdict needs. Absent by default — a fixture with no
-  // engines is not the state most journeys want.
   ...(process.env.ROVE_VISUAL_MIN_PATH ? [`PATH=${process.env.ROVE_VISUAL_MIN_PATH}`] : []),
-  // Opt-in profile sinks for `perf:measure`; absent, the TUI records nothing.
   ...["ROVE_RENDER_PROFILE", "ROVE_SPAWN_PROFILE"].flatMap((name) =>
     process.env[name] ? [`${name}=${process.env[name]}`] : [],
   ),
 ].join(" ")} bun run dev:sandbox`
 
-/** Bump when the fixture shape changes so warm reuse rebuilds. */
 const FIXTURE_VERSION = "6"
 const FIXTURE_MARKER = join(VISUAL_ROOT, "fixture-ok")
 
@@ -150,27 +119,17 @@ async function seedStartupState(): Promise<void> {
 
   const state: Record<string, string | boolean | string[]> = {
     "app.lastRunVersion": packageJson.version,
-    // A fixture is a sandbox someone has BEEN using, so it must never be owed
-    // the first-run welcome dialog — it would cover whatever a journey came
-    // to photograph. `app.lastRunVersion` alone already settles the gate;
-    // this is the explicit half, so the fixture stays quiet even if the
-    // fallback stamp ever moves.
     welcomed: true,
     skillHintSeen: "1",
-    // The Worktrees page audits saved projects rather than task rows. Keep
-    // the fixture repo in this independent registry so that visual journey
-    // exercises the real daemon-backed audit instead of its empty state.
     savedRepos: [VISUAL_REPO],
   }
   if (skillVersion) state[`skillHintSeen:v${skillVersion}`] = "1"
   const stateDir = join(XDG_CONFIG_HOME, "rove")
   await mkdir(stateDir, { recursive: true })
   await writeFile(join(stateDir, "state.json"), `${JSON.stringify(state, null, 2)}\n`)
-  // Journeys photograph the Kanban and Issues pages, which are first-party mods.
   for (const id of BUILTIN_MOD_IDS) setBuiltinModInstalled(id, true, VISUAL_HOME)
 }
 
-/** Pid a runtime pidfile names right now, or null when absent/unreadable. */
 async function pidFromFile(path: string): Promise<number | null> {
   try {
     const pid = Number.parseInt((await readFile(path, "utf8")).trim(), 10)
@@ -180,18 +139,9 @@ async function pidFromFile(path: string): Promise<number | null> {
   }
 }
 
-/**
- * Teardown must PROVE it cleaned up. `rm -rf VISUAL_ROOT` deletes the socket
- * and pidfile that are the only handles anyone has on the fixture's daemon and
- * PTY host, so a reset that quietly failed used to leave a running process
- * nothing could ever address again — and the deletion erased the evidence
- * that it had. Read the pids BEFORE the delete, check them after, and say so
- * out loud when one survived.
- */
 async function assertFixtureProcessesGone(pids: ReadonlyMap<string, number>): Promise<void> {
   const survivors: string[] = []
   for (const [role, pid] of pids) {
-    // A dying process can take a moment past its socket close.
     for (let attempt = 0; attempt < 10 && isProcessAlive(pid); attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 200))
     }
@@ -207,16 +157,12 @@ async function assertFixtureProcessesGone(pids: ReadonlyMap<string, number>): Pr
 export async function cleanupVisualFixture(): Promise<void> {
   assertSafeVisualRoot()
   assertFixtureIsolation(VISUAL_HOME, VISUAL_ROOT)
-  // Kill the harness TUI first: globalTeardown runs BEFORE Playwright stops
-  // the PTY sidecar, and a live TUI auto-restarts the daemon right after our
-  // reset -- leaking a detached daemon whose home we are about to delete.
   await fetch(`http://127.0.0.1:${VISUAL_PTY_PORT}/pty/close`, {
     method: "POST",
     headers: { "content-type": "application/json", ...fixtureAuthHeaders() },
     body: JSON.stringify({ tab: `visual-${VISUAL_RUN_ID}` }),
   }).catch(() => {})
   await new Promise((resolve) => setTimeout(resolve, 500))
-  // Read the addresses BEFORE reset or rm can remove them; verified after.
   const owners = new Map<string, number>()
   for (const [role, path] of [
     ["daemon", PATHS.daemonPidPath],
@@ -228,8 +174,6 @@ export async function cleanupVisualFixture(): Promise<void> {
   try {
     run("bun", ["run", "dev:sandbox:reset"])
   } finally {
-    // Teardown runs before Playwright stops the PTY sidecar, so the sandbox
-    // TUI can still be flushing state -- retry until its writers are gone.
     for (let attempt = 0; ; attempt += 1) {
       try {
         await rm(VISUAL_ROOT, { recursive: true, force: true })
@@ -243,12 +187,10 @@ export async function cleanupVisualFixture(): Promise<void> {
   await assertFixtureProcessesGone(owners)
 }
 
-/** Warm-path probe: marker matches and the fixture daemon still answers. */
 async function fixtureIsWarm(): Promise<boolean> {
   if (process.env.ROVE_VISUAL_FRESH === "1") return false
   try {
     if ((await readFile(FIXTURE_MARKER, "utf8")).trim() !== FIXTURE_VERSION) return false
-    // `rove api list` auto-starts the fixture daemon when it idled out.
     const listed = runRove(["list"]) as { tasks?: Array<{ title?: unknown }> }
     return listed.tasks?.some((task) => task.title === "Visual Fixture") ?? false
   } catch {
@@ -266,7 +208,6 @@ export default async function setupVisualFixture(): Promise<void> {
     ),
   )
   await chmod(XDG_RUNTIME_DIR, 0o700)
-  // Before the first command that can start the fixture daemon.
   await writeFixtureWebToken(VISUAL_HOME)
   await seedStartupState()
 
@@ -278,8 +219,6 @@ export default async function setupVisualFixture(): Promise<void> {
     { email: "visual@rove.local", name: "rove visual" },
   )
 
-  // A plain shell, not Claude: the journeys assert the row label "Visual Fixture", which an engine's first-turn
-  // title would overwrite, and CI has no engine binary (the tab would boot into the code-127 dead-engine state).
   const added = runRove([
     "add",
     "--repo",

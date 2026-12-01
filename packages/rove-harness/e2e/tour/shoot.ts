@@ -1,4 +1,3 @@
-/** One pass of the tour over one checkout: seed homes, start a bridge per home, shoot every entry. */
 
 import { type ChildProcess, spawn } from "node:child_process"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
@@ -18,7 +17,6 @@ export interface Shot {
   readonly viewport: Viewport
   readonly variant: Variant
   readonly page: number
-  /** Animated marks (status dots), in image pixels: a compare ignores what changes inside them. */
   readonly moving?: readonly (readonly number[])[]
 }
 export interface ShootOptions {
@@ -28,9 +26,7 @@ export interface ShootOptions {
   readonly viewports: readonly Viewport[]
   readonly variants: readonly Variant[]
   readonly filter?: RegExp
-  /** Drives an already-open page instead of a fresh Chromium (the Electron window); returns the frame capture. */
   readonly window?: WindowDriver
-  /** A theme package directory: shoots the `theme` entries with it in use, instead of every other entry. */
   readonly theme?: string
 }
 export interface WindowDriver {
@@ -43,7 +39,6 @@ const SIZES: Record<Viewport, { width: number; height: number }> = {
   desktop: { width: 1440, height: 900 },
   phone: { width: 390, height: 844 },
 }
-/** What shows once a home's page has loaded and talked to its bridge. */
 const READY: Record<HomeKind, Target> = {
   full: "Fix login redirect loop",
   empty: { t: "rail.settings" },
@@ -88,7 +83,6 @@ export async function startBridge(home: Home): Promise<Bridge> {
   return { home, url, proc }
 }
 
-/** SIGTERM, then wait for the exit: the bridge is the one process the tour itself started. */
 async function stopBridge(bridge: Bridge): Promise<void> {
   if (bridge.proc.exitCode !== null) return
   const gone = new Promise((r) => bridge.proc.once("exit", r))
@@ -148,12 +142,9 @@ export async function shoot(opts: ShootOptions, log: (line: string) => void): Pr
           locale: variant === "zh" ? "zh-CN" : "en-US",
         })
         await context.addInitScript(SEEDED_RANDOM)
-        // "12m ago" instead of whatever the seconds since seeding were: the page's clock stands still past the seed.
         await context.clock.setFixedTime(seededAt + 12 * 60_000)
         contexts.set(viewport, context)
       }
-      // Entry by entry, every viewport in turn: an entry that changes the seeded state (a split) does so for the
-      // entries after it on every viewport alike.
       for (const entry of entries) {
         for (const viewport of viewports) {
           if (!(entry.on ?? ["desktop"]).includes(viewport)) continue
@@ -190,13 +181,10 @@ interface EntryRun {
   readonly bridges: Map<HomeKind, Bridge>
   readonly context: BrowserContext | undefined
   readonly opts: ShootOptions
-  /** What went wrong on the page while it was shot (a theme package's own errors); the shot is kept. */
   readonly broken: string[]
 }
 
-/** Loads the entry's home fresh, runs its steps, and writes one shot per screenful. */
 async function shootEntry({ entry, viewport, variant, name, kind, bridges, context, opts, broken }: EntryRun): Promise<Shot[]> {
-  // The install window has no bridge: it is what the shell shows when it finds no Rove at all.
   const bridge = entry.electron === "only" ? undefined : bridges.get(kind)
   const shots: Shot[] = []
   let page: Page | null = null
@@ -249,10 +237,8 @@ async function shootEntry({ entry, viewport, variant, name, kind, bridges, conte
   }
 }
 
-/** A slot of the package that threw (Rove draws its own part there and a banner), and text a box cuts off with no ellipsis. */
 const THEME_FAULTS = () => {
   const banners = [...document.querySelectorAll("[data-theme-package-error-banner]")].map((e) => `slot failed: ${e.textContent?.trim()}`)
-  /** How far `e`'s text runs past the first ancestor that clips it; a scroller clips nothing, its content is a scroll away. */
   const overrun = (e: HTMLElement): number => {
     const box = e.getBoundingClientRect()
     if (box.width <= 1 || box.height <= 1) return 0
@@ -277,6 +263,5 @@ const MOVING = () =>
     return [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v * devicePixelRatio))
   })
 
-/** Same sequence every load: anything drawn from `Math.random` (sky scenes, ids in the DOM) stops differing run to run. */
 const SEEDED_RANDOM = `(() => { let s = 0x2f6b1d; Math.random = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x80000000 } })()`
 

@@ -1,10 +1,3 @@
-/**
- * `bun run visual:serve` — warm server pair for fast OpenTUI visual
- * iteration. Ensures the isolated fixture (skipping rebuild when warm),
- * then keeps Vite + the PTY sidecar up on the visual ports so each
- * `visual:dev` / `visual:shot` run only pays TUI startup. Ctrl-C stops it;
- * the hermetic `bun run visual` requires this to be stopped first.
- */
 
 import { resolve } from "node:path"
 import setupVisualFixture, {

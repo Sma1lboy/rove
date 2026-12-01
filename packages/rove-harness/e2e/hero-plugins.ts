@@ -1,22 +1,3 @@
-/**
- * `bun e2e/hero-plugins.ts` — link every SDK example plugin into the hero
- * fixture, so the plugin captures film the real host surfaces (`ctrl+e`
- * picker, Settings → Plugins, the engine selector) rather than a shell
- * tailing a log file.
- *
- * Split from `hero-fixture.ts` for the same reason `hero-issues.ts` is: the
- * examples change on their own cadence and want to be re-linkable without
- * paying for a fixture rebuild.
- *
- * Costs no engine quota and is idempotent — `plugin link` re-registers an
- * already-linked directory in place.
- *
- * ORDERING MATTERS: the TUI reads the plugin registry ONCE at boot
- * (`loadPluginEngines()` in `tui/index.tsx`, and the pane/settings sections
- * alongside it). Linking mid-recording registers nothing the running TUI can
- * see, so every example is linked here — before `hero-serve.ts` starts the
- * harness — and the storyboards only ever USE what is already installed.
- */
 
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
@@ -25,7 +6,6 @@ import { HERO_CLI, HERO_HOME, HERO_ROOT, ROVE_DIR, assertHeroIsolation, heroEnv 
 const REPO_ROOT = resolve(import.meta.dirname, "../../..")
 const EXAMPLES = join(REPO_ROOT, "packages", "rove-plugin-sdk", "examples")
 
-/** Every example under `packages/rove-plugin-sdk/examples/`, in doc order. */
 export const EXAMPLE_PLUGINS: readonly { readonly dir: string; readonly id: string }[] = [
   { dir: "hello-events", id: "examples.hello-events" },
   { dir: "turn-notify", id: "examples.turn-notify" },
@@ -44,12 +24,6 @@ function run(args: readonly string[]): string {
   return out
 }
 
-/**
- * Non-default values for `settings-demo`, written where the plugin reads them
- * (`$ROVE_PLUGIN_CONFIG_DIR/.env`). Settings → Plugins renders declared
- * settings whatever their value, but a section showing only the manifest
- * defaults photographs as inert — these prove the editor round-trips.
- */
 function seedSettingsDemoConfig(): void {
   const dir = join(HERO_HOME, ".rove", "plugins", "examples.settings-demo", "config")
   mkdirSync(dir, { recursive: true })
@@ -59,12 +33,6 @@ function seedSettingsDemoConfig(): void {
 if (!existsSync(HERO_HOME)) throw new Error(`no hero fixture at ${HERO_HOME} — run \`bun e2e/hero-fixture.ts --fresh\``)
 assertHeroIsolation()
 
-/**
- * Settings → Plugins prints each plugin's linked path, and a path under the
- * operator's checkout carries their user name — a film take refuses to save a
- * cast that shows it. So the examples are linked from a copy under the
- * (neutral) hero root; re-run this script to pick up an edited example.
- */
 const LINKED = join(HERO_ROOT, "plugin-examples")
 
 for (const plugin of EXAMPLE_PLUGINS) {

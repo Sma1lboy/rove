@@ -1,4 +1,3 @@
-/** Runs one manifest entry's steps on a page and decides when the page is still enough to shoot. */
 
 import type { Page } from "@playwright/test"
 import { en, zh } from "../../../rove-web/src/i18n/index.ts"
@@ -10,11 +9,9 @@ function lookup(locale: Locale, key: string): string {
   let node: unknown = locale === "zh" ? zh : en
   for (const part of key.split(".")) node = (node as Record<string, unknown> | undefined)?.[part]
   if (typeof node !== "string") throw new Error(`no i18n key ${key}`)
-  // A `{placeholder}` is matched as a prefix: everything before it.
   return node.split("{")[0]!.trim()
 }
 
-/** The centre of the topmost visible element the target names, or null. */
 async function locate(page: Page, target: Target, locale: Locale): Promise<[number, number] | null> {
   const spec: { css?: string; text?: string; byLabel?: true; has?: true } =
     typeof target === "string"
@@ -42,8 +39,6 @@ async function locate(page: Page, target: Target, locale: Locale): Promise<[numb
       ].filter(visible)
       const name = (e: Element) => ((e as HTMLElement).innerText ?? "").trim().replace(/\s+/g, " ")
       const aria = (e: Element) => e.getAttribute("aria-label") ?? e.getAttribute("title") ?? ""
-      // A menu or dialog floats over the page: its entry wins over a same-named one underneath (a project in the
-      // composer's menu over the project's sidebar header).
       const floating = (e: Element) => {
         for (let a: Element | null = e; a; a = a.parentElement) {
           const st = getComputedStyle(a)
@@ -72,7 +67,6 @@ async function locate(page: Page, target: Target, locale: Locale): Promise<[numb
 
 const STEP_MS = 8000
 
-/** Polls until the target shows up: a click waits for what it clicks, never a fixed delay. */
 async function waitLocate(page: Page, target: Target, locale: Locale): Promise<[number, number]> {
   const end = Date.now() + STEP_MS
   for (;;) {
@@ -99,14 +93,12 @@ export async function runSteps(page: Page, steps: readonly Step[], locale: Local
     } else if ("wait" in step) await waitLocate(page, step.wait, locale)
     else if ("press" in step) await (step.on ? page.locator(step.on).first().press(step.press) : page.keyboard.press(step.press))
     else if ("type" in step) {
-      // A terminal drops keys typed before it has attached to its stream.
       await quiet(page)
       await page.keyboard.type(step.type)
     }
   }
 }
 
-/** A long-press is a touch held: CDP's touch events on one session, as a finger does it. */
 async function longPress(page: Page, x: number, y: number): Promise<void> {
   const cdp = await page.context().newCDPSession(page)
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
@@ -116,17 +108,14 @@ async function longPress(page: Page, x: number, y: number): Promise<void> {
 }
 
 const QUIET_MS = 300
-/** A request this old is a long poll, not one the screen is waiting on. */
 const LONG_POLL_MS = 5000
 
-/** When the page last heard from its bridge, and when its oldest unanswered request went out. */
 interface Wire {
   last: number
   pending: Map<number, number>
 }
 const wires = new WeakMap<Page, Wire>()
 
-/** Follows the page's bridge WebSocket: rove-web sends `{ id, op }` and the bridge answers `{ id, ok }`. Call before the page loads. */
 export function trackWire(page: Page): void {
   if (wires.has(page)) return
   const wire: Wire = { last: Date.now(), pending: new Map() }
@@ -153,7 +142,6 @@ export function trackWire(page: Page): void {
   wires.set(page, wire)
 }
 
-/** Every request answered (bar long polls) and nothing on the wire for a moment. */
 async function quiet(page: Page): Promise<void> {
   const wire = wires.get(page)
   for (let i = 0; wire && i < 60; i++) {
@@ -164,17 +152,12 @@ async function quiet(page: Page): Promise<void> {
   }
 }
 
-/**
- * Still enough to shoot: fonts loaded, the bridge quiet for a moment, then two captures in a row identical. A blinking terminal cursor would never
- * settle, so an unfocused one is asked for first (it draws hollow and still).
- */
 export async function settle(page: Page, capture: () => Promise<Buffer>): Promise<Buffer> {
   await page.evaluate(async () => {
     await document.fonts.ready
     const el = document.activeElement as HTMLElement | null
     if (el?.closest(".xterm")) el.blur()
   })
-  // Replies still on the wire (a skill check, an engine scan) would land after the shot.
   await quiet(page)
   let last = await capture()
   for (let i = 0; i < 30; i++) {
@@ -186,7 +169,6 @@ export async function settle(page: Page, capture: () => Promise<Buffer>): Promis
   return last
 }
 
-/** Scrolls the page's biggest scroller (Settings sections, long lists) to its `n`th screenful; false past the end. */
 export async function scrollTo(page: Page, n: number): Promise<boolean> {
   return page.evaluate((n) => {
     const els = [...document.querySelectorAll("*")].filter((e) => {

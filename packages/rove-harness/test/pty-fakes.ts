@@ -1,4 +1,3 @@
-/** Test doubles for the PTY session manager (node-pty process + ws socket). */
 
 import { EventEmitter } from "node:events"
 import { createScrollback } from "../pty-scrollback.mjs"

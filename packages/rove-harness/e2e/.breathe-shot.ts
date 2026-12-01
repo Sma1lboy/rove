@@ -1,5 +1,3 @@
-// Scratch capture (not committed): start a turn on the fixture task, then
-// burst-shoot the sidebar so the breathing spinner can be seen frame by frame.
 import { mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { chromium } from "@playwright/test"

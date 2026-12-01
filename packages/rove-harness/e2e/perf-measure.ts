@@ -1,16 +1,3 @@
-/**
- * `bun run perf:measure [--out=dir] [--baseline=file] [--update-baseline]` —
- * counts and timings for the TUI's user paths. With `--baseline`, compares
- * against that file; a missing file is created from this run, so the first
- * run of a series is its baseline.
- *
- * Starts its own isolated fixture on port base 5373 (so a warm `visual:serve`
- * on 5273 is left alone), drives the real OpenTUI through the browser harness,
- * and reads the counters the TUI writes under `ROVE_RENDER_PROFILE` /
- * `ROVE_SPAWN_PROFILE`. Wall-clock numbers are machine-dependent: this is a
- * fixed-machine tool, not a CI gate. Exit 1 when any metric regresses past
- * its tolerance.
- */
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
@@ -28,7 +15,6 @@ const out = resolve(
 )
 mkdirSync(out, { recursive: true })
 
-// Read at import by visual-fixture and by the TUI command it builds.
 process.env.ROVE_VISUAL_PORT_BASE ??= "5373"
 process.env.ROVE_RENDER_PROFILE = join(out, "render.jsonl")
 process.env.ROVE_SPAWN_PROFILE = join(out, "spawn.jsonl")
@@ -37,7 +23,6 @@ for (const f of [process.env.ROVE_RENDER_PROFILE, process.env.ROVE_SPAWN_PROFILE
 const fixture = await import("./visual-fixture.ts")
 const { fixturePaths } = await import("../../rove/scripts/fixture-core.ts")
 
-/** Two tasks on a plain shell: switching and typing must not depend on a real engine starting. */
 function seedShellTasks(): void {
   const repo = fixturePaths(fixture.VISUAL_ROOT, "fixture-repo").repo
   for (const [title, extra] of [["Perf A", ["--activate"]], ["Perf B", []]] as const) {
@@ -53,7 +38,6 @@ type Row = Record<string, number | string>
 type Phase = { name: string; start: number; end: number; ops: number }
 const phases: Phase[] = []
 const metrics: Record<string, number> = {}
-/** Harness cell height at the 1280×800 viewport (50 rows). */
 const CELL_H = 16
 const median = (xs: number[]) =>
   xs.length ? +(xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)] as number).toFixed(1) : Number.NaN
@@ -69,11 +53,9 @@ async function phase(name: string, ops: number, body: () => Promise<void>): Prom
   await body()
   const end = Date.now()
   phases.push({ name, start, end, ops })
-  // Counters flush once a second: a quiet gap keeps rows from bleeding into the next phase.
   await new Promise((r) => setTimeout(r, 1500))
 }
 
-/** Latency from a key press to the first change of the harness buffer. */
 async function pressTimed(page: Page, key: string): Promise<number> {
   await page.evaluate(() => {
     const el = document.querySelector('[data-testid="opentui-buffer"]')
@@ -113,10 +95,8 @@ async function drive(): Promise<void> {
     await pg.waitForTimeout(3000)
     await phase("idle", 1, () => pg.waitForTimeout(10_000))
 
-    // Each shell gets its own prompt, so "the other task is showing" is a text check.
     const openTask = async (title: string) => {
       const lines = ((await pg.getByTestId("opentui-buffer").textContent()) ?? "").split("\n")
-      // The row shows the title ("Perf A") until the task has a branch ("perf-a").
       const row = lines.findIndex((line) => {
         const cell = line.slice(0, 30).toLowerCase()
         return cell.includes(title) || cell.includes(title.replace("-", " "))
@@ -125,8 +105,6 @@ async function drive(): Promise<void> {
       await pg.mouse.click(40, row * CELL_H + CELL_H / 2)
       await pg.keyboard.press("Enter")
     }
-    // The echoed command contains the prompt too, so "set" means cleared and showing it. A key sent
-    // before the click's focus commits lands on the sidebar (`P` pins the row), hence the settle and retry.
     const setPrompt = async (title: string, prompt: string) => {
       await openTask(title)
       await pg.waitForTimeout(1500)
@@ -166,7 +144,6 @@ async function drive(): Promise<void> {
     })
     metrics["switch.shown.p50.ms"] = median(switches)
 
-    // The last switch landed on Perf B.
     await pg.mouse.click(600, 300)
     await pg.keyboard.press("Control+u")
     await pg.waitForTimeout(1500)
@@ -210,7 +187,6 @@ function summarize(): void {
   const tuiRows = render.filter((r) => r.pid === tui.pid && r.mark === undefined)
   const spawns = readRows(process.env.ROVE_SPAWN_PROFILE as string)
   for (const p of phases) {
-    // A row flushed at t covers the second before it.
     const inWindow = (t: number) => t > p.start && t <= p.end + 1000
     const sums = new Map<string, number>()
     for (const row of tuiRows.filter((r) => inWindow(Number(r.t)))) {
@@ -232,12 +208,10 @@ function golden(): void {
   for (const r of json.results ?? []) if (!r.skipped) metrics[`golden.${r.metric}`] = r.value
 }
 
-/** Counts get 10% (or 1) slack, timings 50% (or 15 ms): wall-clock on a working machine is noisy, a structural slowdown is not. */
 function compare(base: Record<string, number>): string[] {
   const failures: string[] = []
   const lines = ["| metric | baseline | now | Δ |", "| --- | ---: | ---: | ---: |"]
   for (const key of Object.keys({ ...base, ...metrics }).sort()) {
-    // A phase counter that never ticked is absent, not missing data: read it as 0.
     const zero = /^(idle|switch|typing)\./.test(key) && !key.endsWith(".ms") ? 0 : undefined
     const was = base[key] ?? zero
     const now = metrics[key] ?? zero
@@ -259,7 +233,6 @@ function compare(base: Record<string, number>): string[] {
   return failures
 }
 
-// Always cold: a warm fixture may carry tasks from an earlier visual:serve on this port base.
 await fixture.cleanupVisualFixture()
 await fixture.default()
 seedShellTasks()

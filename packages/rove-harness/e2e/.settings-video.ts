@@ -1,4 +1,3 @@
-// Scratch (not committed): record Settings → Appearance with the animated preview.
 import { mkdirSync } from "node:fs"
 import { chromium } from "@playwright/test"
 import { VISUAL_WEB_PORT } from "./visual-fixture.ts"

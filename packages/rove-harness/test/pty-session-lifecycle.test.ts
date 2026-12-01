@@ -138,10 +138,6 @@ describe("createPtySessionManager", () => {
     expect(ptys[0].writes).toEqual(["\x1b[200~hello\x1b[201~", "\r"])
   })
 
-  // Issue #25: a paste-delivery vendor's (kimi) launch keeps the first
-  // message OUT of its argv; the launch spec carries it as `firstMessage`
-  // and the sidecar owes the FRESH spawn a paste. A re-attach must never
-  // redeliver it.
   it("pastes a spec-carried first message into a fresh spawn only", async () => {
     vi.useFakeTimers()
     const { manager, ptys } = setup({
@@ -156,7 +152,6 @@ describe("createPtySessionManager", () => {
     await vi.advanceTimersByTimeAsync(10)
     expect(ptys[0].writes).toEqual(["\x1b[200~repo init\x1b[201~", "\r"])
 
-    // Reusing the live session must not paste it again.
     await manager.ensureSession("tab", "task", "engine", 80, 24)
     await vi.advanceTimersByTimeAsync(100)
     expect(ptys).toHaveLength(1)
@@ -235,7 +230,6 @@ describe("createPtySessionManager", () => {
     await manager.ensureSession("a", "task-a", "engine", 80, 24)
     await manager.ensureSession("b", "task-b", "engine", 80, 24)
 
-    // Third tab over the cap of 2: oldest (a, no sockets) is killed + evicted.
     await manager.ensureSession("c", "task-c", "engine", 80, 24)
 
     expect(manager.sessionCount()).toBe(2)
@@ -263,7 +257,6 @@ describe("createPtySessionManager", () => {
     await manager.ensureSession("a", "task-a", "engine", 80, 24)
     await manager.ensureSession("b", "task-b", "engine", 80, 24)
 
-    // ensureSession("a") returns the existing entry — no spawn, no eviction.
     await manager.ensureSession("a", "task-a", "engine", 80, 24)
     expect(manager.sessionCount()).toBe(2)
     expect(manager.closeSession("b")).toBe(true)
@@ -338,15 +331,12 @@ describe("createPtySessionManager", () => {
     expect(ptys[0].paused).toBe(true)
     expect(ptys[0].pauseCount).toBe(1)
 
-    // A second flood while already paused must not re-pause.
     ptys[0].emitData("more")
     expect(ptys[0].pauseCount).toBe(1)
 
-    // Still saturated → no resume on the drain poll.
     vi.advanceTimersByTime(10)
     expect(ptys[0].paused).toBe(true)
 
-    // Drained back under the low-water mark → resume on the next poll.
     ws.bufferedAmount = 0
     vi.advanceTimersByTime(10)
     expect(ptys[0].paused).toBe(false)
