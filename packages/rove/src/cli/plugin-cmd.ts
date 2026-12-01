@@ -6,6 +6,7 @@ import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { flagValue } from "@sma1lboy/rove-core/lib/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
+import { updatePluginRegistry } from "@sma1lboy/rove-core/state/plugin-registry.ts"
 import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
 import { isBuiltinModId } from "@sma1lboy/rove-daemon/plugins/builtin-mods"
 import { buildPluginEnv } from "@sma1lboy/rove-daemon/plugins/env"
@@ -19,12 +20,7 @@ import {
 } from "@sma1lboy/rove-daemon/plugins/manifest"
 import { buildPaneArgv } from "@sma1lboy/rove-daemon/plugins/pane-command"
 import { pluginCheckoutDir, pluginConfigDir, pluginLogPath } from "@sma1lboy/rove-daemon/plugins/plugin-paths"
-import {
-  type PluginRegistryEntry,
-  loadPluginRegistry,
-  removePluginEntry,
-  savePluginRegistry,
-} from "@sma1lboy/rove-daemon/plugins/registry"
+import { type PluginRegistryEntry, loadPluginRegistry, removePluginEntry } from "@sma1lboy/rove-daemon/plugins/registry"
 import { resolvePluginBinPath } from "./plugin-bin-path.ts"
 import { builtinModRows, setBuiltinMod } from "./plugin-builtin.ts"
 import { PluginCliError, installPlugin, linkPlugin } from "./plugin-install.ts"
@@ -98,18 +94,17 @@ function listPlugins(): void {
 }
 
 function setEnabled(id: string, enabled: boolean): void {
-  const entry = requireEntry(id)
-  const registry = loadPluginRegistry()
-  savePluginRegistry({
-    plugins: registry.plugins.map((p) => (p.id === id ? { ...entry, enabled } : p)),
-  })
+  requireEntry(id)
+  updatePluginRegistry((registry) => ({
+    plugins: registry.plugins.map((p) => (p.id === id ? { ...p, enabled } : p)),
+  }))
   console.log(`${enabled ? "enabled" : "disabled"} ${id}`)
 }
 
 function unlink(id: string): void {
   const entry = requireEntry(id)
   if (entry.source.kind !== "link") throw new PluginCliError(`\`${id}\` is a GitHub install; use uninstall`)
-  savePluginRegistry(removePluginEntry(loadPluginRegistry(), id))
+  updatePluginRegistry((registry) => removePluginEntry(registry, id))
   console.log(`unlinked ${id} (files untouched at ${entry.root})`)
 }
 
@@ -120,7 +115,7 @@ function uninstall(idOrSpec: string): void {
   )
   if (!entry) throw new PluginCliError(`no plugin registered as \`${idOrSpec}\``)
   if (entry.source.kind === "link") throw new PluginCliError(`\`${entry.id}\` is linked; use unlink`)
-  savePluginRegistry(removePluginEntry(registry, entry.id))
+  updatePluginRegistry((fresh) => removePluginEntry(fresh, entry.id))
   rmSync(pluginCheckoutDir(entry.id), { recursive: true, force: true })
   console.log(`uninstalled ${entry.id} (config/state kept under ~/.rove/plugins/${entry.id}/)`)
 }

@@ -129,7 +129,9 @@ managed checkout but keeps `config/` + `state/`; `unlink` never touches files.
 `plugin outdated` compares a GitHub install's checkout HEAD with the remote
 HEAD, and `plugin update` reinstalls it; linked plugins are never touched.
 
-Registry: `~/.rove/plugins.json`, written only by the CLI. The daemon
+Registry: `~/.rove/plugins.json`, written by the CLI, every TUI and the web
+bridge through `updatePluginRegistry` (one lock, each change applied to the
+file as it is then). The daemon
 (`plugins/runtime.ts`, wired in `daemon/server.ts`) stat-polls it (not
 `fs.watch` — macOS FSEvents can permanently drop writes landing in its async
 startup window), so install/enable/disable apply to a running daemon without

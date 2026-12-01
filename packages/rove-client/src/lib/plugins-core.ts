@@ -1,5 +1,6 @@
 import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs"
 import { reloadPluginEngines } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
+import { updatePluginRegistry } from "@sma1lboy/rove-core/state/plugin-registry.ts"
 import {
   currentPluginPlatform,
   parsePluginManifest,
@@ -8,11 +9,7 @@ import {
 } from "@sma1lboy/rove-daemon/plugins/manifest"
 import { readOutdatedCache } from "@sma1lboy/rove-daemon/plugins/outdated-cache"
 import { pluginLogPath } from "@sma1lboy/rove-daemon/plugins/plugin-paths"
-import {
-  type PluginRegistryEntry,
-  loadPluginRegistry,
-  savePluginRegistry,
-} from "@sma1lboy/rove-daemon/plugins/registry"
+import { type PluginRegistryEntry, loadPluginRegistry } from "@sma1lboy/rove-daemon/plugins/registry"
 import { readPluginSettings, writePluginSettings } from "@sma1lboy/rove-daemon/plugins/settings-env"
 import { pluginPageErrors } from "./page-errors"
 import { type PluginSettingRowView, pluginSettingRows } from "./plugin-settings-core"
@@ -198,7 +195,9 @@ export function setPluginSetting(pluginId: string, key: string, value: string, h
 }
 
 export function setPluginEnabled(id: string, enabled: boolean, homeDir?: string): void {
-  const registry = loadPluginRegistry(homeDir)
-  savePluginRegistry({ plugins: registry.plugins.map((p) => (p.id === id ? { ...p, enabled } : p)) }, homeDir)
+  updatePluginRegistry(
+    (registry) => ({ plugins: registry.plugins.map((p) => (p.id === id ? { ...p, enabled } : p)) }),
+    homeDir,
+  )
   reloadPluginEngines(homeDir)
 }
