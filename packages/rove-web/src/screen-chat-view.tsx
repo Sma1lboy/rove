@@ -129,7 +129,17 @@ function Tool({ block }: { block: Extract<ScreenBlock, { kind: "tool" }> }) {
   )
 }
 
-function Block({ block }: { block: ScreenBlock }) {
+function Block({ block, detail }: { block: ScreenBlock; detail?: ReactNode }) {
+  if (block.kind === "note" && detail)
+    return (
+      <details className={s.LIVE_NOTE_FOLD} data-tp-part="live-note">
+        <summary className={s.CHAT_FOLD_SUMMARY}>
+          <span className={s.CHAT_FOLD_CHEVRON}>›</span>
+          {block.text}
+        </summary>
+        {detail}
+      </details>
+    )
   if (block.kind === "note") return <p className={s.LIVE_NOTE}>{block.text}</p>
   if (block.kind === "tool") return <Tool block={block} />
   const role = block.kind === "user" ? "user" : "assistant"
@@ -175,10 +185,12 @@ function Menu({ menu, onAnswer }: { menu: ScreenMenu; onAnswer: (keys: string) =
 
 export function ScreenBlocks({
   blocks,
+  details,
   menu,
   onAnswer,
 }: {
   blocks: readonly ScreenBlock[]
+  details: ReadonlyMap<number, ReactNode>
   menu: ScreenMenu | null
   onAnswer: (keys: string) => void
 }) {
@@ -187,7 +199,7 @@ export function ScreenBlocks({
     <div data-tp-part="live">
       {typed.map((block, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the screen's blocks keep their order as they grow
-        <Block key={i} block={block} />
+        <Block key={i} block={block} detail={details.get(i)} />
       ))}
       {menu && <Menu menu={menu} onAnswer={onAnswer} />}
     </div>

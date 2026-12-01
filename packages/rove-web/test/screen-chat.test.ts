@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { parseClaudeScreen } from "@sma1lboy/rove-core/engine/claude-code-local/screen-chat.ts"
 import type { ScreenBlock, ScreenRow, ScreenRun } from "@sma1lboy/rove-core/types/screen-chat.ts"
-import { appended, freshBlocks, liveTail, screenIsLive, typedBlocks } from "../src/screen-chat.ts"
-import type { Entry } from "../src/transcript-data.ts"
+import { appended, freshBlocks, screenIsLive, typedBlocks } from "../src/screen-chat.ts"
 
 const WHITE = "#ffffff"
 const GREY = "#999999"
@@ -429,46 +428,5 @@ describe("the typing effect", () => {
     ])
     expect(narrower.working).toBe(true)
     expect(parseClaudeScreen([row({ text: "⏺", fg: WHITE }, " Done."), row(), ...PROMPT]).working).toBe(false)
-  })
-})
-
-describe("where the screen takes over from history", () => {
-  const entry = (index: number, role: Entry["role"], text: string): Entry => ({ index, role, at: "", text, tools: [] })
-  const said = (text: string, partial?: true): ScreenBlock => ({
-    kind: "text",
-    parts: [{ kind: "para", inline: [{ text }] }],
-    ...(partial ? { partial } : {}),
-  })
-  const running: ScreenBlock = { kind: "tool", name: "", arg: "Running tests", state: "running", result: [], diff: [] }
-  const history = [
-    entry(4, "user", "fix the greeting"),
-    entry(5, "assistant", "I'll read `greet.py` and **then** change it."),
-  ]
-
-  test("a message already in history is drawn once, from the screen", () => {
-    const blocks = [said("cut off above", true), said("I'll read greet.py and then change it."), running]
-    expect(liveTail(history, blocks)).toEqual({ from: 5, blocks: blocks.slice(1) })
-  })
-
-  test("a message of a few words is still matched, so a short prompt is not drawn twice", () => {
-    const sent: ScreenBlock = { kind: "user", parts: [{ kind: "para", inline: [{ text: "顺便做了呗" }] }] }
-    const blocks = [said("cut off above", true), sent, said("三件一起做:桌面 Chat 列加输入框。"), running]
-    const after = [
-      ...history,
-      entry(6, "user", "顺便做了呗"),
-      entry(7, "assistant", "三件一起做:桌面 Chat 列加输入框。"),
-    ]
-    expect(liveTail(after, blocks)).toEqual({ from: 6, blocks: blocks.slice(1) })
-  })
-
-  test("a reply history has not got yet is added after it", () => {
-    const blocks = [said("Now running the tests to check the change."), running]
-    expect(liveTail(history, blocks)).toEqual({ from: null, blocks })
-  })
-
-  test("a screen of calls with no whole message adds only the call still running", () => {
-    const done: ScreenBlock = { ...running, state: "ok" }
-    expect(liveTail(history, [said("cut off above", true), done, running])).toEqual({ from: null, blocks: [running] })
-    expect(liveTail(history, [said("cut off above", true), done])).toEqual({ from: null, blocks: [] })
   })
 })

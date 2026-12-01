@@ -97,3 +97,5 @@ export const liveCheck = (on: boolean): string =>
   `inline-block size-3 flex-none rounded-xs border-hairline ${on ? "border-accent bg-accent" : "border-line-active"}`
 export const chatBubble = (queued: boolean): string => (queued ? `${CHAT_BUBBLE} opacity-60` : CHAT_BUBBLE)
 export const LIVE_WORD = "motion-safe:animate-fade-in"
+export const LIVE_NOTE_FOLD = "group/fold mt-2.5"
+export const LIVE_THOUGHT = "m-0 mt-1 mb-1 whitespace-pre-wrap font-mono text-meta text-subtle italic wrap-anywhere"

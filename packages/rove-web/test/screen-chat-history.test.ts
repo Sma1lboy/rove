@@ -1,0 +1,88 @@
+import { describe, expect, test } from "bun:test"
+import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
+import { liveTail, noteDetails } from "../src/screen-chat.ts"
+import type { Entry } from "../src/transcript-data.ts"
+
+describe("what a folded line stands for", () => {
+  const entry = (index: number, role: Entry["role"], text: string, tools: string[] = []): Entry => ({
+    index,
+    role,
+    at: "",
+    text,
+    tools: tools.map((name) => ({ callId: name, name, summary: "" })),
+  })
+  const said = (text: string): ScreenBlock => ({ kind: "text", parts: [{ kind: "para", inline: [{ text }] }] })
+  const note = (text: string): ScreenBlock => ({ kind: "note", text })
+  const open: ScreenBlock = { kind: "tool", name: "Update", arg: "a.ts", state: "ok", result: [], diff: [] }
+
+  test("the calls and thoughts history holds between the messages around it, in order and past the calls shown open", () => {
+    const history = [
+      entry(1, "user", "please fix the greeting"),
+      entry(3, "assistant", "", ["Read", "Grep"]),
+      entry(4, "assistant", "I will change the greeting now."),
+      entry(5, "assistant", "", ["Bash-1"]),
+      entry(6, "assistant", "", ["Update"]),
+      entry(7, "assistant", "", ["Bash-2", "Bash-3"]),
+      entry(8, "assistant", "Everything is done and checked."),
+    ]
+    const thoughts = new Map([[2, { text: "look first" }]])
+    const blocks = [
+      { kind: "user", parts: [{ kind: "para", inline: [{ text: "please fix the greeting" }] }] } as ScreenBlock,
+      note("Thought for 2s, read 1 file, searched for 1 pattern"),
+      said("I will change the greeting now."),
+      note("Ran 1 shell command"),
+      open,
+      note("Ran 2 shell commands"),
+      said("Everything is done and checked."),
+    ]
+    const names = (at: number) =>
+      noteDetails(history, thoughts, blocks)
+        .get(at)
+        ?.tools.map((tool) => tool.name)
+    expect(names(1)).toEqual(["Read", "Grep"])
+    expect(noteDetails(history, thoughts, blocks).get(1)?.thoughts).toEqual(["look first"])
+    expect(names(3)).toEqual(["Bash-1"])
+    expect(names(5)).toEqual(["Bash-2", "Bash-3"])
+  })
+})
+
+describe("where the screen takes over from history", () => {
+  const entry = (index: number, role: Entry["role"], text: string): Entry => ({ index, role, at: "", text, tools: [] })
+  const said = (text: string, partial?: true): ScreenBlock => ({
+    kind: "text",
+    parts: [{ kind: "para", inline: [{ text }] }],
+    ...(partial ? { partial } : {}),
+  })
+  const running: ScreenBlock = { kind: "tool", name: "", arg: "Running tests", state: "running", result: [], diff: [] }
+  const history = [
+    entry(4, "user", "fix the greeting"),
+    entry(5, "assistant", "I'll read `greet.py` and **then** change it."),
+  ]
+
+  test("a message already in history is drawn once, from the screen", () => {
+    const blocks = [said("cut off above", true), said("I'll read greet.py and then change it."), running]
+    expect(liveTail(history, blocks)).toEqual({ from: 5, blocks: blocks.slice(1) })
+  })
+
+  test("a message of a few words is still matched, so a short prompt is not drawn twice", () => {
+    const sent: ScreenBlock = { kind: "user", parts: [{ kind: "para", inline: [{ text: "顺便做了呗" }] }] }
+    const blocks = [said("cut off above", true), sent, said("三件一起做:桌面 Chat 列加输入框。"), running]
+    const after = [
+      ...history,
+      entry(6, "user", "顺便做了呗"),
+      entry(7, "assistant", "三件一起做:桌面 Chat 列加输入框。"),
+    ]
+    expect(liveTail(after, blocks)).toEqual({ from: 6, blocks: blocks.slice(1) })
+  })
+
+  test("a reply history has not got yet is added after it", () => {
+    const blocks = [said("Now running the tests to check the change."), running]
+    expect(liveTail(history, blocks)).toEqual({ from: null, blocks })
+  })
+
+  test("a screen of calls with no whole message adds only the call still running", () => {
+    const done: ScreenBlock = { ...running, state: "ok" }
+    expect(liveTail(history, [said("cut off above", true), done, running])).toEqual({ from: null, blocks: [running] })
+    expect(liveTail(history, [said("cut off above", true), done])).toEqual({ from: null, blocks: [] })
+  })
+})

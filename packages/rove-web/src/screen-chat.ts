@@ -13,7 +13,7 @@ import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
 import { streamKey } from "./term-contract.ts"
 import { liveHandle } from "./term-pool.ts"
-import type { Entry } from "./transcript-data.ts"
+import type { Entry, ToolLine } from "./transcript-data.ts"
 
 const READ_MS = 80
 const BUSY_MS = 1500
@@ -74,6 +74,63 @@ function entryOf(entries: readonly Entry[], block: ScreenBlock): Entry | undefin
     .slice(long ? -LOOK_BACK : -SHORT_BACK)
     .reverse()
     .find((entry) => entry.role === role && (long ? letters(entry.text).includes(key) : letters(entry.text) === key))
+}
+
+export interface NoteDetail {
+  readonly thoughts: readonly string[]
+  readonly tools: readonly ToolLine[]
+}
+
+function noteCount(text: string): number {
+  let count = 0
+  for (const clause of text.split(/[,·]/)) {
+    if (/thought for|failed/i.test(clause) || clause.trim() === "") continue
+    count += Number(clause.match(/\d+/)?.[0] ?? 1)
+  }
+  return count
+}
+
+export function noteDetails(
+  raw: readonly Entry[],
+  thoughts: ReadonlyMap<number, { readonly text: string }>,
+  blocks: readonly ScreenBlock[],
+): ReadonlyMap<number, NoteDetail> {
+  const out = new Map<number, NoteDetail>()
+  const anchors = blocks.map((block) =>
+    block.kind === "user" || (block.kind === "text" && !block.partial) ? entryOf(raw, block)?.index : undefined,
+  )
+  let b = 0
+  while (b < blocks.length) {
+    const lo = anchors[b]
+    if (lo === undefined) {
+      b++
+      continue
+    }
+    let end = b + 1
+    while (end < blocks.length && anchors[end] === undefined) end++
+    const hi = anchors[end] ?? Number.POSITIVE_INFINITY
+    const between = raw.filter((entry) => entry.index > lo && entry.index < hi)
+    const tools = between.flatMap((entry) => entry.tools)
+    const thought = [...thoughts].filter(([index]) => index > lo && index < hi).map(([, t]) => t.text)
+    const notes = []
+    for (let i = b + 1; i < end; i++) if (blocks[i]?.kind === "note") notes.push(i)
+    let at = 0
+    for (let i = b + 1; i < end; i++) {
+      const block = blocks[i] as ScreenBlock
+      if (block.kind === "tool") at++
+      if (block.kind !== "note") continue
+      const last = i === notes.at(-1)
+      const later = blocks.slice(i + 1, end).filter((next) => next.kind === "tool").length
+      const take = last ? Math.max(0, tools.length - at - later) : noteCount(block.text)
+      out.set(i, {
+        thoughts: i === notes[0] && /thought/i.test(block.text) ? thought : [],
+        tools: tools.slice(at, at + take),
+      })
+      at += take
+    }
+    b = end
+  }
+  return out
 }
 
 export function liveTail(
