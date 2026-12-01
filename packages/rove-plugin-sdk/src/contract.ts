@@ -133,6 +133,7 @@ export const DAEMON_CHANNELS = [
   "tab.rename",
   "tab.add",
   "engine.lifecycle",
+  "engine.event",
   "notice.event",
   "panel.show",
   "usage.snapshot",

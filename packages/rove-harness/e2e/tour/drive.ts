@@ -77,9 +77,20 @@ async function waitLocate(page: Page, target: Target, locale: Locale): Promise<[
   }
 }
 
-export async function runSteps(page: Page, steps: readonly Step[], locale: Locale, touch: boolean): Promise<void> {
+export type Report = Extract<Step, { report: unknown }>["report"]
+
+export async function runSteps(
+  page: Page,
+  steps: readonly Step[],
+  locale: Locale,
+  touch: boolean,
+  report?: (event: Report) => void,
+): Promise<void> {
   for (const step of steps) {
-    if ("click" in step) {
+    if ("report" in step) {
+      await quiet(page)
+      report?.(step.report)
+    } else if ("click" in step) {
       const [x, y] = await waitLocate(page, step.click, locale)
       if (touch) await page.touchscreen.tap(x, y)
       else await page.mouse.click(x, y)

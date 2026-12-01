@@ -4,9 +4,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { createServer } from "node:net"
 import { join } from "node:path"
 import { type Browser, type BrowserContext, type Page, chromium } from "@playwright/test"
-import { type Locale, runSteps, scrollTo, settle, trackWire } from "./drive.ts"
+import { type Locale, type Report, runSteps, scrollTo, settle, trackWire } from "./drive.ts"
 import { type Entry, type HomeKind, MANIFEST, type Target, type Viewport } from "./manifest.ts"
-import { type Home, seedHome, settled, stopHome } from "./seed.ts"
+import { type Home, api, seedHome, settled, stopHome } from "./seed.ts"
 import { THEME_READY } from "./theme.ts"
 
 export type Variant = "default" | "light" | "zh"
@@ -172,6 +172,14 @@ export async function shoot(opts: ShootOptions, log: (line: string) => void): Pr
   return { shots, failures }
 }
 
+function reportEvent(home: Home, event: Report): void {
+  const tasks = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks
+  const task = tasks.find((t) => t.title === event.title)
+  if (!task) throw new Error(`no seeded session titled ${event.title}`)
+  const detail = event.tool ? ["--detail", JSON.stringify({ tool: { name: event.tool } })] : []
+  api(home, ["engine-report", "--task-id", task.id, "--tab", "tab-1", "--kind", event.kind, ...detail])
+}
+
 interface EntryRun {
   readonly entry: Entry
   readonly viewport: Viewport
@@ -211,7 +219,7 @@ async function shootEntry({ entry, viewport, variant, name, kind, bridges, conte
       await runSteps(page, [{ wait: opts.theme ? { has: THEME_READY } : READY[kind] }], locale, false)
     }
     const steps = (viewport === "phone" ? (entry.phoneSteps ?? entry.steps) : entry.steps) ?? []
-    await runSteps(page, steps, locale, viewport === "phone")
+    await runSteps(page, steps, locale, viewport === "phone", bridge && ((event) => reportEvent(bridge.home, event)))
     if (entry.offline && bridge) {
       await stopBridge(bridge)
       await page.waitForFunction(() => /reconnect|disconnect|lost|offline/i.test(document.body.innerText), undefined, { timeout: 20_000 })
@@ -247,6 +255,7 @@ const THEME_FAULTS = () => {
     for (let up = e.parentElement; up; up = up.parentElement) {
       const flow = getComputedStyle(up).overflowX
       if (flow === "auto" || flow === "scroll") return 0
+      if ((flow === "hidden" || flow === "clip") && getComputedStyle(up).textOverflow === "ellipsis") return 0
       if (flow === "hidden" || flow === "clip") return Math.max(0, Math.min(box.right, innerWidth + box.width) - up.getBoundingClientRect().right)
     }
     return Math.max(0, box.right - innerWidth)

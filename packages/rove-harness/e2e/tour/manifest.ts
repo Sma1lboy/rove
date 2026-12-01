@@ -9,6 +9,7 @@ export type Target =
   | { readonly label: string }
   | { readonly has: string | { readonly t: string } }
 export type Step =
+  | { readonly report: { readonly title: string; readonly kind: string; readonly tool?: string } }
   | { readonly click: Target }
   | { readonly right: Target }
   | { readonly hover: Target }
@@ -65,9 +66,22 @@ const themed = (id: string, caption: string, title?: string, more: Partial<Entry
 export const MANIFEST: readonly Entry[] = [
   themed("list", "Theme package: nothing selected"),
   themed("finished", "Theme package: a session whose turn finished", "Add a usage section"),
-  themed("running", "Theme package: a session mid-turn, one tool call failed", "Page the audit log"),
+  themed("running", "Theme package: a session mid-turn, one tool call failed", "Page the audit log", {
+    steps: [{ report: { title: "Page the audit log", kind: "turn-start" } }, { click: { has: "Page the audit log" } }],
+  }),
   themed("waiting", "Theme package: a session waiting on you, no conversation", "Add rate limiting to /auth"),
   themed("failed", "Theme package: a session whose turn failed", "Upgrade React to 19"),
+  themed("live", "Theme package: a tool call reported while the page is open", "Add a usage section", {
+    on: ["desktop"],
+    variants: undefined,
+    steps: [
+      { click: { has: "Add a usage section" } },
+      { report: { title: "Page the audit log", kind: "turn-start" } },
+      { report: { title: "Page the audit log", kind: "tool-pre", tool: "WebFetch" } },
+      { wait: { has: "WebFetch" } },
+      { report: { title: "Page the audit log", kind: "subagent-start" } },
+    ],
+  }),
   themed("diff", "Theme package: the side panel on Diff", "Page the audit log", {
     on: ["desktop"],
     steps: [{ click: { has: "Page the audit log" } }, { click: { has: { t: "panel.diff" } } }, { wait: { has: "audit.ts" } }],

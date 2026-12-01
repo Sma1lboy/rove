@@ -46,11 +46,16 @@ function capStones(sessions: readonly Session[], selectedId: string) {
   return { shown: ranked.slice(0, CAP), rest: sessions.length - CAP }
 }
 
+const ago = (at: number) => {
+  const { n, u } = span(Date.now() - at)
+  return `${n}${u}`
+}
+
 /** The garden, the open session's numbers over a diff-ratio hairline, and its tool calls. */
 export default function Pulse({ data, locale }: { data: PulseData; locale?: string }) {
   const w = words(locale)
   const [scope, setScope] = useState<"session" | "global">("session")
-  const [hovered, setHovered] = useState<GardenSession | null>(null)
+  const [hovered, setHovered] = useState<{ s: GardenSession; lastAt: number } | null>(null)
   const sessions = data.sessions ?? []
   const me = sessions.find((s) => s.id === data.taskId)
   const stateOfSession = (s: GardenSession) => stateOf(s.state, s.statusKind)
@@ -132,15 +137,21 @@ export default function Pulse({ data, locale }: { data: PulseData; locale?: stri
     <>
       <div className="zen-rpanel">
         <div className="zen-garden">
-          <Garden sessions={shown} rest={rest} activity={data.activity ?? []} onHover={setHovered} />
+          <Garden
+            sessions={shown}
+            rest={rest}
+            activity={data.activity ?? []}
+            onHover={(s, lastAt) => setHovered(s && { s, lastAt })}
+          />
           <div className="zen-gcap">
             <span className="zen-gcap-title">{w.garden}</span>
             <span className="zen-gcap-stat">{tally.map((t) => `${t.n} ${w[t.state]}`).join(" · ")}</span>
           </div>
           <div className="zen-glegend">
-            <span>{hovered ? `${hovered.title} · ${w[stateOfSession(hovered)]}` : w.clickStone}</span>
-            <span className="zen-ghint">
-              {sessions.length} {w.sessions}
+            <span>
+              {hovered
+                ? `${hovered.s.title} · ${w[stateOfSession(hovered.s)]}${hovered.lastAt ? ` · ${w.lastActive} ${ago(hovered.lastAt)}` : ""}`
+                : w.gardenKey}
             </span>
           </div>
         </div>

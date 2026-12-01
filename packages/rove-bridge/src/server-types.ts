@@ -3,6 +3,7 @@ import type { ModPaneView } from "@sma1lboy/rove-daemon/plugins/mod-tree"
 import type { AccessVerifier } from "./cf-access.ts"
 import type { CredentialSockets } from "./credential-sockets.ts"
 import type { DispatchFeed } from "./dispatch-feed.ts"
+import type { EngineEventFeed } from "./engine-events.ts"
 import type { TaskFeed } from "./feed.ts"
 import type { NoticeFeed } from "./notices.ts"
 import type { BridgeApi, OpTable } from "./ops/types.ts"
@@ -35,6 +36,7 @@ export interface BridgeDeps {
   readonly notices?: Pick<NoticeFeed, "subscribe">
   readonly prompts?: Pick<PromptFeed, "subscribe">
   readonly panels?: Pick<PanelFeed, "subscribe">
+  readonly engineEvents?: Pick<EngineEventFeed, "subscribe">
   readonly mods?: {
     current(): readonly ModPaneView[]
     subscribe(listener: (panes: readonly ModPaneView[]) => void): () => void
@@ -74,5 +76,6 @@ export interface Conn {
   unsubscribePrompts: (() => void) | null
   unsubscribeDispatches: (() => void) | null
   unsubscribePanels: (() => void) | null
+  unsubscribeEngineEvents: (() => void) | null
   transcriptSubs: Map<string, () => void>
 }

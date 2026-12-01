@@ -33,6 +33,8 @@ import { engineColorForPack } from "./apply.ts"
 
 const POLL_MS = 15_000
 const ACTIVITY_SESSIONS = 24
+/** After an engine event, how long a session stays quiet before its activity is read again. */
+const LIVE_REREAD_MS = 1_200
 /** `output.read` hands out 50 messages a page. */
 const ACTIVITY_PAGES = 3
 
@@ -217,9 +219,32 @@ function useActivity(model: AppModel, rows: readonly TaskRow[] | null): readonly
     })
     load(stale.map((stamp) => stamp.split("@")[0] ?? ""))
     const stop = running ? everyVisible(POLL_MS, () => load(running.split(","))) : undefined
+    // An engine event as it happens: the package sees it at once, then the session's reread brings the call's
+    // arguments and replaces it.
+    const rereads = new Map<string, ReturnType<typeof setTimeout>>()
+    const off = model.client.on("engine.event", (data) => {
+      const event = data as { taskId?: unknown; kind?: unknown; at?: unknown; detail?: unknown }
+      if (typeof event?.taskId !== "string" || typeof event.kind !== "string" || typeof event.at !== "number") return
+      const { taskId, kind, at } = event
+      if (!read.current.has(taskId)) return
+      const now: SlotActivityEvent = {
+        sessionId: taskId,
+        kind,
+        at,
+        detail: typeof event.detail === "string" ? event.detail : "",
+      }
+      setBySession((prev) => new Map(prev).set(taskId, [...(prev.get(taskId) ?? []), now]))
+      clearTimeout(rereads.get(taskId))
+      rereads.set(
+        taskId,
+        setTimeout(() => load([taskId]), LIVE_REREAD_MS),
+      )
+    })
     return () => {
       live = false
       stop?.()
+      off()
+      for (const timer of rereads.values()) clearTimeout(timer)
     }
   }, [model, stamps, running])
   return useMemo(

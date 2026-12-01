@@ -28,6 +28,7 @@ import {
 } from "./cli-args.ts"
 import { CredentialSockets } from "./credential-sockets.ts"
 import { DispatchFeed } from "./dispatch-feed.ts"
+import { EngineEventFeed } from "./engine-events.ts"
 import { TaskFeed } from "./feed.ts"
 import { startInboxAgent } from "./inbox-agent.ts"
 import { LOCAL_CREDENTIAL, plainLocalRun } from "./local-access.ts"
@@ -200,11 +201,21 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   const dispatches = new DispatchFeed(statusClient)
   const panels = new PanelFeed()
   statusClient.onChannel("panel.show", (panel) => panels.push(panel))
+  const engineEvents = new EngineEventFeed()
+  statusClient.onChannel("engine.event", (event) => engineEvents.push(event))
   let statusRetryMs = STATUS_RECONNECT_MS
   const syncStatus = async (): Promise<void> => {
     try {
       await statusClient.subscribe({
-        channels: ["row.status", "dispatch.snapshot", "panel.show", "tabs.changed", "engine-state", "engine.lifecycle"],
+        channels: [
+          "row.status",
+          "dispatch.snapshot",
+          "panel.show",
+          "tabs.changed",
+          "engine-state",
+          "engine.lifecycle",
+          "engine.event",
+        ],
         role: "pane",
       })
       await rowStatus.resync()
@@ -331,6 +342,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     notices,
     prompts,
     panels,
+    engineEvents,
     mods,
     tabs,
     transcripts,

@@ -74,6 +74,14 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
       ...(detail ? { detail } : {}),
       at: Date.now(),
     })
+    const about = detail?.tool?.name ?? detail?.subagent?.type
+    ctx.bus.publish("engine.event", {
+      taskId,
+      kind,
+      at: Date.now(),
+      ...(tabId ? { tabId } : {}),
+      ...(about ? { detail: about } : {}),
+    })
     if (kind === "pre-compact" || kind === "post-compact") await markCompacted(ctx, taskId, tabId ?? null)
     if (kind === "pre-compact" || kind === "post-compact" || kind === "subagent-start" || kind === "subagent-stop") {
       ctx.bus.publish("engine.lifecycle", { taskId, kind, ...(tabId ? { tabId } : {}), at: Date.now() })

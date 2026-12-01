@@ -1,5 +1,6 @@
 import { DAEMON_CHANNELS, type ModPaneView } from "@sma1lboy/rove-plugin-sdk/contract"
 import type {
+  EngineEventPayload,
   EngineLifecyclePayload,
   GraphicsWritePayload,
   NoticeEventPayload,
@@ -22,6 +23,7 @@ import type {
 } from "./contracts.ts"
 export type {
   CellPixelSize,
+  EngineEventPayload,
   EngineLifecyclePayload,
   GraphicsWritePayload,
   NoticeEventPayload,
@@ -96,6 +98,7 @@ export interface ChannelPayloads {
   "tab.rename": TabRenamePayload
   "tab.add": TabAddPayload
   "engine.lifecycle": EngineLifecyclePayload
+  "engine.event": EngineEventPayload
   "notice.event": NoticeEventPayload
   "panel.show": PanelShowPayload
   "usage.snapshot": {
