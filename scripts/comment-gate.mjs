@@ -64,7 +64,7 @@ export const CLEAN = [
 const SOURCE = /\.(tsx?|mts|jsx?|mjs)$/
 const checked = (f) => SOURCE.test(f) && !/\.d\.[cm]?ts$|\.(generated|gen|min)\.|\/vendor\//.test(f)
 const DIRECTIVE =
-  /^(\/\/\/\s*<|\/\*!|\/(?:\/|\*+)\s*(biome-ignore|@ts-|eslint-|prettier-ignore|v8 ignore|c8 ignore|istanbul ignore|@vitest-environment|@jsx|@public|[@#]__|silent-catch-ok:|ui-ok:))/
+  /^(\/\/\/\s*<|\/\*!|\/(?:\/|\*+)\s*(biome-ignore|@ts-|eslint-|prettier-ignore|v8 ignore|c8 ignore|istanbul ignore|@vitest-environment|@jsx|@public|@vite-ignore|webpack[A-Z]|[@#]__|silent-catch-ok:|ui-ok:))/
 
 const ts = createRequire(new URL("../packages/rove-client/package.json", import.meta.url))("typescript")
 
