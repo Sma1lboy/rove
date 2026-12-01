@@ -1,10 +1,3 @@
-/**
- * Every choose-one field in a dialog is a `ChipRow` (ui/dialog-parts). A
- * component that hand-rolls a `▸ `-marked `<text>` per choice is the exact
- * drift this guards: three dialogs had grown their own selector before the
- * shared one existed, and each looked different from the others.
- */
-
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
@@ -15,15 +8,6 @@ const DIALOG_FILES = [
   ...readdirSync(join(ROOT, "component/new-task-dialog")).map((f) => `new-task-dialog/${f}`),
 ].filter((f) => f.endsWith(".tsx") && !f.endsWith("/picker-list.tsx"))
 
-/**
- * Cursor-driven vertical lists — a different CONTROL from a chip row, so the
- * `▸` marker here is the list idiom (`worktrees-page.tsx` renders the same
- * one), not choose-one drift:
- *
- * - `field-notes-dialog.tsx` — a scrollable list of RECORDS with a delete
- *   cursor, not a field with options. There is nothing to choose; `d` acts on
- *   the row under the cursor.
- */
 const CURSOR_LISTS = new Set(["field-notes-dialog.tsx"])
 
 describe("dialog choose-one grammar", () => {

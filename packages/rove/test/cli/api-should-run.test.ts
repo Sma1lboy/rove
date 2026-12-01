@@ -1,5 +1,3 @@
-/** `should-run`, `send --if-runnable` and the `runnability` field: the CLI side of the should-run verdict. */
-
 import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
@@ -23,7 +21,6 @@ afterEach(() => {
 
 const BUSY = { run: false, reason: "busy", detail: "a turn is running" }
 
-/** The error `runApiSubcommand` turns into "payload on stdout, exit 3". */
 async function skipped(run: () => Promise<unknown>): Promise<Record<string, unknown>> {
   try {
     await run()
@@ -72,7 +69,6 @@ describe("send --if-runnable", () => {
       "delivery.settle": () => ({ cancelled: false }),
     })
   }
-  /** Only the claim/delivery traffic; `send` also reads the task, gates and activity. */
   const names = (client: FakeClient) =>
     client.requests
       .map((r) => r.name)
@@ -118,7 +114,6 @@ describe("send --if-runnable", () => {
       claimId: "c-1",
       delivered: true,
     })
-    // The daemon arms inside admit; the CLI must not arm a second delivery.
     expect(names(client)).not.toContain("delivery.arm")
   })
 

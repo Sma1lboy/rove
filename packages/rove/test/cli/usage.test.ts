@@ -2,7 +2,6 @@ import { SUBCOMMAND_VERBS, TOP_LEVEL_SUBCOMMANDS } from "@sma1lboy/rove-api/cli/
 import { describe, expect, it } from "vitest"
 import { topLevelUsage } from "../../src/cli/usage.ts"
 
-/** The command names listed under the `Commands:` block of `rove --help`. */
 function usageCommandNames(usage: string): string[] {
   const lines = usage.split("\n")
   const start = lines.indexOf("Commands:")
@@ -17,9 +16,6 @@ describe("topLevelUsage", () => {
   const usage = topLevelUsage()
 
   it("keeps TOP_LEVEL_SUBCOMMANDS in lock-step with the help text (completion drift guard)", () => {
-    // `rove completions` builds its scripts from TOP_LEVEL_SUBCOMMANDS; the help
-    // text is the human-facing list. If they drift, completion silently stops
-    // offering (or wrongly offers) a command. Assert the two are the same set.
     const help = [...usageCommandNames(usage)].sort()
     const completions = [...TOP_LEVEL_SUBCOMMANDS].sort()
     expect(completions).toEqual(help)

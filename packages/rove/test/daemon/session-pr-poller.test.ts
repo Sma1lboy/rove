@@ -1,9 +1,3 @@
-/**
- * Session PRs (`task.sessionPrs`): polled by URL on their own schedule keys,
- * for tasks that own no branch. Same harness as pr-status-poller.test.ts: a
- * REAL Orchestrator + on-disk store with an injected URL runner.
- */
-
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -43,12 +37,10 @@ afterEach(() => {
 
 const emptyRunner: PrViewRunner = async () => ({ kind: "empty" })
 
-/** Cancel jitter (rand 0.5 → no offset) so the scheduled delays are exact. */
 const noJitter = (): number => 0.5
 
 const url = "https://github.com/o/r/pull/9"
 
-/** A `kind: "dir"` task: no branch of its own, only the PRs its session attached. */
 async function makeDirTask(urls: string[] = [url]): Promise<string> {
   const task = await orch.createTask({ repo: "/repo" })
   await store.update(task.id, { kind: "dir", sessionPrs: urls.map((u) => ({ url: u, addedAt: "t0" })) })
@@ -92,7 +84,7 @@ describe("session PR polling", () => {
 
     expect(await pass(10_000)).toEqual([])
     expect(polled).toHaveLength(1)
-    expect(await pass(30_000)).toEqual([]) // polled again, nothing changed
+    expect(await pass(30_000)).toEqual([])
     expect(polled).toHaveLength(2)
   })
 

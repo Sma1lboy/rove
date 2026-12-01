@@ -64,7 +64,6 @@ describe("low-disk watch", () => {
     await h.check()
     expect(h.published).toHaveLength(2)
 
-    // Hovering just above the line is not a recovery: no fresh toast on the next dip.
     h.disks["/vol1/a"] = { device: 1, freeBytes: 6 * GIB }
     await h.check()
     h.disks["/vol1/a"] = { device: 1, freeBytes: 4 * GIB }

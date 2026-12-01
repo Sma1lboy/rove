@@ -70,8 +70,6 @@ describe("PluginHost", () => {
     )
 
     const host = new PluginHost({ homeDir: home, socketPath: "/tmp/fake.sock", binPath: "rove-test-bin" })
-    // Redirections create the file BEFORE the write lands — always wait for
-    // the expected CONTENT, never mere existence (CI race, releases #1/#3).
     const read = (name: string): string => {
       try {
         return readFileSync(join(root, name), "utf8")
@@ -83,13 +81,10 @@ describe("PluginHost", () => {
     try {
       await waitFor(() => read("started.txt") === "startup")
 
-      host.handleChannel(snapshotEvent(["a"])) // baseline — must NOT fire
+      host.handleChannel(snapshotEvent(["a"]))
       host.handleChannel(snapshotEvent(["a", "b"]))
       await waitFor(() => read("event.txt") === "task.created:example.probe:rove-test-bin")
 
-      // The log line lands AFTER each hook process exits — later than the
-      // file the hook itself writes — so wait for both entries, not just
-      // the log file's existence (CI-speed race, release 0.8.24 #1).
       const logLines = () => {
         try {
           return readFileSync(pluginLogPath("example.probe", home), "utf8").trimEnd().split("\n")
@@ -124,12 +119,6 @@ command = ["sh", "-c", "printf %s \\"$ROVE_PLUGIN_EVENT\\" > enabled.txt"]
 `,
     )
     mkdirSync(join(home, ".rove"), { recursive: true })
-    // Start with an EMPTY registry — the plugin is enabled by a later write,
-    // which is exactly the transition plugin.enabled reports. The write below
-    // lands in the same tick as start(); with fs.watch it would sit inside the
-    // FSEvents async-startup window and be dropped forever under load (~8% of
-    // runs at 8 lanes). The stat-poll watcher makes delivery deterministic —
-    // do not reintroduce fs.watch here.
     savePluginRegistry({ plugins: [] }, home)
     const host = new PluginHost({ homeDir: home, socketPath: "/tmp/fake.sock", binPath: "rove" })
     const read = (name: string): string => {
@@ -151,7 +140,6 @@ command = ["sh", "-c", "printf %s \\"$ROVE_PLUGIN_EVENT\\" > enabled.txt"]
       )
       await waitFor(() => read("enabled.txt") === "plugin.enabled")
     } finally {
-      // stop() resolves only after the shutdown hook exited (or was killed).
       await host.stop()
     }
     expect(read("stopped.txt")).toBe("shutdown")

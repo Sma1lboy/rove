@@ -6,7 +6,6 @@ import {
 } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { describe, expect, it } from "vitest"
 
-/** Every built-in binary missing, no files/env — overridable per test. */
 function accountDeps(over: Partial<DetectDeps> = {}): DetectDeps {
   const missing = async (): Promise<string> => {
     throw new Error("not found")
@@ -42,7 +41,6 @@ describe("detectEngineStatus", () => {
       command: () => ["opencode"],
       which: (b) => (b === "opencode" ? "/usr/local/bin/opencode" : null),
     })
-    // `null` account means "no detector for this engine" — NOT "not logged in".
     expect(status).toEqual({
       vendor: "opencode",
       binary: { found: true, path: "/usr/local/bin/opencode" },
@@ -65,7 +63,7 @@ describe("detectEngineStatus", () => {
 
   it("falls back to the launch-command override when a built-in's finder misses", async () => {
     const status = await detectEngineStatus("codex", {
-      command: () => ["cx"], // user's `engineCommand.codex` override
+      command: () => ["cx"],
       which: (b) => (b === "cx" ? "/opt/cx" : null),
       accountDeps: accountDeps(),
     })

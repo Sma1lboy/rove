@@ -1,12 +1,3 @@
-/**
- * Shared fixtures for the automation-runner specs.
- *
- * Extracted when the file crossed the size cap, along the seam the specs
- * already had: `automation-runner.test.ts` covers WHEN a schedule fires, and
- * `automation-runner-honesty.test.ts` covers what gets RECORDED about it.
- * Both need the same fake store, orchestrator, runtime and Inbox.
- */
-
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -17,9 +8,8 @@ import type { Automation, DaemonTask } from "@sma1lboy/rove-daemon/daemon/contra
 import type { ArmDeliveryInput } from "@sma1lboy/rove-daemon/daemon/deliveries-store"
 import type { Delivery } from "@sma1lboy/rove-daemon/daemon/delivery-contracts"
 
-export const NOW = new Date(2026, 6, 31, 10, 0, 0).getTime() // Fri 2026-07-31 10:00 local
+export const NOW = new Date(2026, 6, 31, 10, 0, 0).getTime()
 export const HOUR = 3_600_000
-/** A real directory: prechecks spawn with `cwd: automation.repo`. */
 export const REPO = process.cwd()
 
 export function automation(overrides: Partial<Automation> = {}): Automation {
@@ -47,7 +37,6 @@ export async function tempStore(now = () => NOW): Promise<AutomationsStore> {
 
 export const link = {} as DaemonRpcClient
 
-/** Records what the runner arms; ids count up like the real store's. */
 export function fakeDeliveries() {
   const armed: ArmDeliveryInput[] = []
   const cancelled: string[] = []
@@ -77,19 +66,15 @@ export function fakeDeps(args: {
   store: AutomationsStore
   createTask?: (input: unknown) => Promise<DaemonTask>
   start?: DispatchRuntime["startTaskSessionWithPrompt"]
-  /** Tasks `resolveStandingTask` can find, keyed by id. */
   tasks?: Record<string, DaemonTask>
   deliver?: DispatchRuntime["deliverPromptToLiveEngineDetailed"]
   deliverTab?: DispatchRuntime["deliverPromptToLiveEngineTabDetailed"]
 }) {
   const created: unknown[] = []
-  /** Inputs of `openDirectoryTask` — the projectless path. */
   const openedDirs: unknown[] = []
   const deliveries = fakeDeliveries()
   const prompts: string[] = []
   const delivered: string[] = []
-  /** One slot per routine — the store's real dedupe shape, so the test can
-   *  tell "refreshed the same episode" from "filed another one". */
   const episodes = new Map<string, { name: string; status: string; error?: string; taskId: string | null }>()
   const inbox = {
     recordPromptDeferred: async () => {},

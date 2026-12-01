@@ -23,7 +23,6 @@ import { FakeClient, expectApiError, stubRuntime, taskFixture } from "./api-hand
 
 const runtime = stubRuntime()
 
-/** g1 = a running worker, an idle one, and a running one whose pty is gone; t4 runs outside the round. */
 function fleet(options: { secondary?: boolean; unknown?: boolean; alias?: boolean; both?: boolean } = {}) {
   pty.writes.length = 0
   pty.sessions = [

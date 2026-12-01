@@ -17,8 +17,6 @@ const ROLLUP = JSON.stringify({
   ],
 })
 
-/** Real spawns through a fake `gh` on PATH: answers `pr view` with {@link ROLLUP},
- *  logs every `run rerun`, and refuses run 30 when asked to. */
 describe("rerunFailedChecks", () => {
   let binDir: string
   let cwd: string
@@ -61,7 +59,6 @@ describe("rerunFailedChecks", () => {
     fakeGh(false)
     const res = await rerunFailedChecks({ worktreePath: cwd, prNumber: 7 })
 
-    // Run 20 failed twice (a matrix) and is restarted once; passing run 10 is left alone.
     expect(readFileSync(calls, "utf8").trim().split("\n")).toEqual(["run rerun 20 --failed", "run rerun 30 --failed"])
     expect(res).toEqual({ rerunRuns: 2, external: 1 })
   })

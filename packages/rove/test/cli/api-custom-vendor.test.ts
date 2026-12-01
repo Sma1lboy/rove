@@ -1,25 +1,3 @@
-/**
- * Custom engines are NAMED PRESETS on the dispatch face.
- *
- * A user registers a slug in `customEngineIds`, its launch command in
- * `engineCommand.<id>`, and — the piece this suite exists for — the protocol
- * it speaks in `engineProtocol.<id>`. That declaration is what makes
- * `--command my-engine` deterministic: the protocol is resolved from the
- * command's argv[0] before anything spawns, not sniffed afterwards.
- *
- * Three things are pinned here:
- *   - `engine-list` is WYSIWYG: every entry's raw command, so an agent can
- *     copy one into `--command` and edit its flags.
- *   - protocol resolution tiers: preset id → registered command's argv[0] →
- *     built-in binary (including through wrappers) → `generic`.
- *   - `--vendor` survives on the surfaces the dispatch face does NOT own
- *     (routines, work-items), where an engine is still picked by id.
- *
- * `--vendor` on `add`/`send`/`set-vendor` is gone, and so is the closed-
- * enum-vs-open-registry gate those verbs needed: `--command` is a plain
- * string with no enum to disagree about.
- */
-
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -31,12 +9,6 @@ import { ALL_VENDORS } from "@sma1lboy/rove-core/types/vendor.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { FakeClient, openedTab, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
-// `engine-list` attaches each engine's model list, and pi/omp answer that by
-// RUNNING their CLI (`model-lists.ts`: `pi --list-models`, `omp models --json`).
-// Two real spawns per call, uncached between calls, cost these tests ~1.4s
-// each against a 5s timeout — and only on a machine that has pi/omp installed,
-// so it read as a flake. Stubbed to the shape the verb consumes; the product
-// fix (memoize the per-protocol lookup) is issue #112.
 vi.mock("@sma1lboy/rove-core/engine/model-lists.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sma1lboy/rove-core/engine/model-lists.ts")>()),
   listPiModels: async () => [{ id: "openai/gpt-5.1" }],
@@ -84,8 +56,6 @@ describe("engine-list", () => {
     const { engines } = (await invokeVerb("engine-list", [], { client: null, runtime })) as {
       engines: Array<{ id: string; command: string }>
     }
-    // WYSIWYG: what `engine-list` prints is what a launch runs — an agent
-    // copies this string into --command and edits a flag.
     expect(engines.find((e) => e.id === "claude")?.command).toBe("claudecpa --model opus")
   })
 
@@ -105,7 +75,6 @@ describe("engine-list", () => {
       command: "my-pi --interactive",
       protocol: "claude",
       builtin: false,
-      // Keyed by PROTOCOL: a claude-protocol wrapper lists claude's aliases.
       models: [{ id: "fable" }, { id: "opus" }, { id: "sonnet" }],
     })
   })
@@ -116,7 +85,6 @@ describe("engine-list", () => {
       engines: Array<{ id: string; protocol: string; models: unknown }>
     }
     expect(engines.find((e) => e.id === "aider")?.protocol).toBe(GENERIC_PROTOCOL)
-    // null = "cannot list", never `[]` = "listed, found none".
     expect(engines.find((e) => e.id === "aider")?.models).toBeNull()
     expect(engines.find((e) => e.id === "copilot")?.models).toBeNull()
   })
@@ -124,8 +92,6 @@ describe("engine-list", () => {
 
 describe("protocol resolution from a raw command", () => {
   it("a preset id wins over a coincidental binary of the same name", () => {
-    // `claude` here is a REGISTERED preset declaring the codex protocol; the
-    // id lookup must run before the argv walk that would say "claude".
     writeState({
       customEngineIds: ["myclaude"],
       "engineCommand.myclaude": "claude",
@@ -161,8 +127,6 @@ describe("the dispatch face takes a command, not an engine enum", () => {
     writeState({ customEngineIds: ["my-pi"], "engineCommand.my-pi": "my-pi", "engineProtocol.my-pi": "claude" })
     const client = new FakeClient({ "task.create": () => ({ taskId: "t9", task: taskFixture({ id: "t9" }) }) })
     await invokeVerb("add", ["--repo", "/repo/x", "--command", "my-pi", "--start"], { client, runtime })
-    // The ID is recorded, not its expansion — so a later Settings edit of
-    // `engineCommand.my-pi` still reaches this task.
     expect(client.requests[0]?.payload).toMatchObject({ command: "my-pi", vendor: "claude" })
   })
 

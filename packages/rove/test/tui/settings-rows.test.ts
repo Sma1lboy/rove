@@ -1,10 +1,3 @@
-/**
- * Settings dialog row registry (settings/model.ts). Keyboard nav and
- * every section view's cursor highlight key off "a row's body index is its
- * position in the section's row list", so these pin the positional contracts
- * the views rely on and the id-lookup helpers they use instead of arithmetic.
- */
-
 import {
   SECTIONS,
   type SettingsRowsInput,
@@ -24,7 +17,6 @@ import { LOCALES } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import { ALL_VENDORS } from "@sma1lboy/rove-core/types/vendor.ts"
 import { describe, expect, it } from "vitest"
 
-/** Language picker rows sit right after the theme list — count them in the offsets. */
 const LANG = LOCALES.length
 
 function input(overrides: Partial<SettingsRowsInput> = {}): SettingsRowsInput {
@@ -54,12 +46,8 @@ describe("engineRows", () => {
     const list = [...ALL_VENDORS, ...customs]
     const rows = engineRows(list)
     expect(rows.length).toBe(ALL_VENDORS.length + customs.length + 5)
-    // Engine row index === its position in the engine list (the section's <For> order).
     expect(list.map((vendor) => rowIndex(rows, engineRowId(vendor)))).toEqual(list.map((_, i) => i))
     expect(rows.slice(0, list.length).map((row) => row.kind === "engine" && row.vendor)).toEqual(list)
-    // The add row sits at index === engine count (the section's addRowIndex),
-    // then the buttons in the order they render: hooks install, hooks remove,
-    // skill install. The view keys off `addRowIndex + 1` / `+ 2` / `+ 3`.
     expect(rowAt(rows, list.length)?.kind).toBe("engineAdd")
     expect(rowAt(rows, list.length + 1)?.kind).toBe("engineHooksInstall")
     expect(rowAt(rows, list.length + 2)?.kind).toBe("engineHooksUninstall")

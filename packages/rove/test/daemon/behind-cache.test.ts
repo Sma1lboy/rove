@@ -1,16 +1,3 @@
-/**
- * Behind-count memo — `git rev-list --count HEAD..<base>` was half the
- * collector's process budget (570 of 1280 spawns in a 62-second idle
- * measurement) for an answer that can only move when HEAD or the base ref
- * moves. Both are ref files, so the memo is keyed on the two SHAs read off
- * disk.
- *
- * What has to hold: it must serve a hit ONLY while both shas are unchanged,
- * and it must never serve one it could not key properly — an unreadable sha
- * or a failed `rev-list` has to fall through to the real command every time,
- * because a stale drift count is worse than a slow one.
- */
-
 import { execFileSync } from "node:child_process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -40,7 +27,6 @@ afterEach(() => {
   resetBehindCache()
 })
 
-/** A `compute` that counts its calls and returns a fixed answer. */
 function counter(value: number | null) {
   let calls = 0
   return {
@@ -80,8 +66,6 @@ describe("driftCached", () => {
   })
 
   test("falls through every time when a sha will not read", async () => {
-    // No such ref, so the key can never be formed — the memo must not
-    // silently degrade into "same worktree, same answer".
     const c = counter(7)
     expect(await driftCached(repo, "origin/nope", c.compute)).toBe(7)
     expect(await driftCached(repo, "origin/nope", c.compute)).toBe(7)

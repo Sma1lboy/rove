@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Real-render coverage for the two vim-style panes: the workspace's
- * HostSidebar (flat + tree mounts, flat keys via `useSidebarBindings`) and
- * the FileTree over a real git worktree. Presses real keys.
- */
 
 import { describe, expect, it } from "bun:test"
 import { execSync } from "node:child_process"
@@ -84,8 +79,6 @@ function withTempKvHome(): void {
   process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-panes-"))
 }
 
-/** Mimic the workspace frame: a bounded ROW container so the sidebar column
- *  stretches to full height and its bottom hint line lands on-screen. */
 function inFrameRow(ui: React.ReactNode, height: number) {
   return (
     <box flexDirection="row" height={height}>
@@ -129,7 +122,6 @@ describe("FileTree", () => {
       <FileTree worktreePath={repo} onOpenFile={(p) => opened.push(p)} focused={true} paneWidth={44} />,
       { width: 44, height: 24 },
     )
-    // The listing loads through an async git read — poll the real frame.
     const text = await waitForFrameText(frame, "alpha.ts")
     expect(text).toContain("beta.md")
 
@@ -137,7 +129,6 @@ describe("FileTree", () => {
     await settle()
     expect(opened).toEqual(["alpha.ts"])
 
-    // Switch to the Changes tab and back with the real bracket chords.
     act(() => mockInput.pressKey("]"))
     await settle()
     act(() => mockInput.pressKey("["))
@@ -173,11 +164,8 @@ describe("HostFilesPane", () => {
       ),
       { width: 90, height: 24, providers: { focus: true } },
     )
-    // The listing loads through an async git read — poll the real frame.
     await waitForFrameText(frame, "alpha.ts")
 
-    // The `a` chord fires the pane's onMention with the row's path — the
-    // host pastes `@<path>` into the engine composer (mentionText).
     act(() => mockInput.pressKey("a"))
     await settle()
     expect(mentions).toEqual(["alpha.ts"])

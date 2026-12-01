@@ -26,10 +26,6 @@ describe("startupible environment access", () => {
     expect(kvStatePath()).toBe("/rove-home/.config/rove/state.json")
   })
 
-  // `VAR=` is how a shell says "unset". Read raw, it made the home `""` and
-  // every state path RELATIVE — `.rove`, `.config/rove/state.json` — resolved
-  // against whatever cwd the process happened to have, which for the TUI is
-  // the user's repository.
   test("an empty HOME_DIR means unset, never a relative state root", () => {
     process.env.ROVE_HOME_DIR = ""
     expect(homeDir()).toBe(homedir())

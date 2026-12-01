@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Real-render coverage for the keyboard-discoverability hints: the
- * status-bar micro-hint (prefix/help, including terminal passthrough), the
- * master toggle, and the onboarding wizard's "Keyboard basics" page.
- */
 
 import { describe, expect, it } from "bun:test"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
@@ -58,7 +53,6 @@ const CLOSED_PAGES: HostPagesState = {
   closeWelcome: NOOP,
 }
 
-/** Minimal orchestrator stand-in — the frame only reads the usage signal. */
 function fakeOrchestrator(): RemoteOrchestrator {
   const cell = createStateCell(null)
   return {
@@ -67,7 +61,6 @@ function fakeOrchestrator(): RemoteOrchestrator {
   } as unknown as RemoteOrchestrator
 }
 
-/** Find a substring's cell coordinates in a captured char frame. */
 function locate(frameText: string, needle: string): { x: number; y: number } {
   const lines = frameText.split("\n")
   for (let y = 0; y < lines.length; y++) {
@@ -77,7 +70,6 @@ function locate(frameText: string, needle: string): { x: number; y: number } {
   throw new Error(`not on screen: ${needle}`)
 }
 
-/** Registers the real workspace chord set so reachability has live data. */
 function WorkspaceDriver(props: { children?: React.ReactNode; onToggleFiles?: () => void }) {
   const focus = useFocus()
   const dialog = useDialog()
@@ -107,7 +99,6 @@ function WorkspaceDriver(props: { children?: React.ReactNode; onToggleFiles?: ()
   return <>{props.children}</>
 }
 
-/** Simulates the embedded terminal owning input: focus workspace + an enabled passthrough table. */
 function TerminalPassthroughDriver(props: { children?: React.ReactNode }) {
   const focus = useFocus()
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-once focus seed for the scenario.
@@ -119,7 +110,6 @@ function TerminalPassthroughDriver(props: { children?: React.ReactNode }) {
   return <>{props.children}</>
 }
 
-/** Writes KV keys on mount, then renders children — for persisted-state cases. */
 function KvSeed(props: { entries: readonly [string, unknown][]; children?: React.ReactNode }) {
   const kv = useKV()
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-once KV seed for the scenario.
@@ -143,13 +133,6 @@ function withGuideKvHome(): void {
   process.env.ROVE_HOME_DIR = home
 }
 
-// The command guide is a deliberate delayed reveal: PrefixHud only opens it
-// PREFIX_GUIDE_DELAY_MS after the tap. DRIVE that product timer, never wait on
-// it — the real one rides an event loop this suite saturates, and the armed
-// prefix cancels itself (tearing the guide down) 5000ms after the tap, so a
-// slipped timer deletes the answer rather than delaying it. Waiting longer is
-// therefore not an option; the budget below covers frame latency only and must
-// stay well under 5000ms (see waitForFrameText in ./harness for both ceilings).
 const GUIDE_FRAME_TIMEOUT_MS = 2_000
 
 async function waitForGuideText(
@@ -219,12 +202,9 @@ describe("StatusKeyHintBar", () => {
     act(() => mockInput.pressKey("F1"))
     await settle()
     const text = await frame()
-    // The hint row is the anchor the user navigates back by — it must not
-    // blink out from under the dialog.
     expect(text).toContain("F1 help")
     expect(text).toContain("[settings]")
 
-    // …but its segments are inert: no second dialog under the open one.
     const at = locate(text, "[settings]")
     await mockMouse.click(at.x + 1, at.y)
     await settle()
@@ -272,12 +252,6 @@ describe("footer hint clicks", () => {
     )
     await settle()
     const spot = locate(await frame(), "F1 help")
-    // The click opens the dialog through a React state update that is neither
-    // inside React's event system nor inside `flushSync`, so its commit rides
-    // the concurrent scheduler. `settle()` + one `frame()` was a bet on that
-    // landing inside 60ms; when it did not, the captured frame was the footer
-    // with no dialog over it — the CI failure. `act` flushes the commit and
-    // `waitForFrameText` waits for the paint instead of guessing at it.
     await act(async () => {
       await mockMouse.click(spot.x + 1, spot.y)
     })
@@ -322,7 +296,6 @@ describe("welcome dialog — questions then keyboard basics", () => {
     await settle()
     const first = await frame()
     expect(first).toContain("Rove agent skill")
-    // No shell → nothing to hook completions into, so that question never renders.
     expect(first).not.toContain("Shell completions")
     act(() => mockInput.pressEnter())
     await settle()
@@ -353,15 +326,12 @@ describe("welcome dialog — questions then keyboard basics", () => {
     expect(await frame()).toContain("Shell completions for zsh")
     act(() => mockInput.pressEnter())
     await settle()
-    // The answered question stays on screen as a transcript line.
     const second = await frame()
     expect(second).toContain("Rove agent skill")
     expect(second).toContain("Shell completions for zsh")
-    // The skill defaults to Yes: a bare Enter installs it.
     act(() => mockInput.pressEnter())
     await settle()
     expect(await frame()).toContain("Keyboard basics")
-    // Installed on the spot; the transcript line says where.
     expect(await frame()).toContain("Installed for Codex")
     act(() => mockInput.pressEnter())
     await settle()

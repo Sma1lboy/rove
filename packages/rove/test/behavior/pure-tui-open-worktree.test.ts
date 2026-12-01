@@ -1,10 +1,3 @@
-/**
- * Regression pin for the v0.7.98 Workspace Host gap: the keymap advertised
- * editor-open actions, but the host never registered their handlers. Drive
- * the built Pure TUI and prove both sidebar `o` and global prefix-o launch the
- * selected task worktree through the detected editor.
- */
-
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
@@ -18,8 +11,6 @@ import {
   runRove,
 } from "./harness.ts"
 
-// Shared loader: skips when node-pty is missing OR cannot spawn here (a
-// sandboxed shell denies posix_spawnp) — see harness.ts.
 const nodePty = await loadNodePty()
 
 async function readInvocations(marker: string): Promise<string[]> {
@@ -29,24 +20,6 @@ async function readInvocations(marker: string): Promise<string[]> {
   )
 }
 
-/**
- * Press `keys` REPEATEDLY until the editor shim records more invocations
- * than `base`. A single early keypress can land before the sidebar's
- * async selection adoption makes the `o` handler live (the handler gates
- * on `selectedId`) — on a slow CI runner that keypress is silently
- * dropped and a fixed one-shot wait then flakes (the recurring
- * `expected [] to deeply equal [repo]` failure). Retrying the press is
- * the deterministic harness-level fix; assertions below use set/count
- * semantics so extra presses can't break them.
- *
- * Do NOT re-send `ctrl+q` inside this loop to "re-assert" sidebar focus:
- * that chord is NOT idempotent. `focus.sidebar` (scope workspace) returns
- * to the sidebar, but `app.quit` binds BOTH `q` and `ctrl+q` in scope
- * sidebar — so once focus is already there, the same byte opens the quit
- * confirm, whose modal barrier then swallows every `o` for the rest of the
- * loop. It turns an occasional slow-boot flake into a deterministic failure
- * on every retry.
- */
 async function pressUntilInvoked(
   child: { write(data: string): void },
   keys: string,
@@ -75,7 +48,6 @@ describe.skipIf(!nodePty)("Pure TUI open-worktree keys (behavior)", () => {
     marker = join(env.home, "editor-opens.log")
     const stateDir = join(env.home, ".config", "rove")
     await mkdir(stateDir, { recursive: true })
-    // Already greeted: a first launch opens the welcome dialog over the sidebar, which takes the keys.
     await writeFile(join(stateDir, "state.json"), JSON.stringify({ welcomed: true }))
     const codeShim = join(env.bin, "code")
     await writeFile(codeShim, `#!/bin/sh\nprintf '%s\\n' "$1" >> "${marker}"\n`)
@@ -89,7 +61,6 @@ describe.skipIf(!nodePty)("Pure TUI open-worktree keys (behavior)", () => {
   })
 
   it("opens the selected worktree with sidebar o and global ctrl+a then o", async () => {
-    // `rove <repo>` opens a session in the checkout: a saved project alone lists no row to select.
     const child = nodePty!.spawn("bun", [DIST_ROVE_CLI, repo], {
       cols: 140,
       rows: 40,
@@ -101,17 +72,8 @@ describe.skipIf(!nodePty)("Pure TUI open-worktree keys (behavior)", () => {
       raw += chunk
     })
     try {
-      // Wait for the task list to actually hydrate (the scratch repo's row) —
-      // the `o` handler needs a selection. The tree sidebar (default since
-      // the worktree tree) has no PROJECTS header; the repo row is the
-      // hydration signal.
       await vi.waitFor(() => expect(raw).toContain("scratch-repo"), { timeout: 30_000, interval: 100 })
 
-      // Boot lands focus in the CONTENT pane when there is a session to
-      // resume into, and sidebar `o` is gated on sidebar
-      // focus. ctrl+q is the documented way back, so press it before the
-      // sidebar-scoped chord — otherwise `o` is legitimately dead here. An `o`
-      // that lands before the focus move renders is retried by pressUntilInvoked.
       child.write("\x11")
 
       const direct = await pressUntilInvoked(child, "o", marker, 0)

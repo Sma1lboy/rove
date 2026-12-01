@@ -1,16 +1,3 @@
-/**
- * Everything the plugin subsystem persists is either a credential the docs
- * told the user to paste there, or output a plugin printed — and the plugin
- * log is both, because `run()` captures the child's stdout AND stderr into
- * the record. A plugin that prints its own token on failure writes it to a
- * file `rove plugin log` then displays; world-readable is the wrong default
- * for all of it.
- *
- * Modes are asserted with `statSync` on the REAL file, not the arguments a
- * write was called with — a dropped option or umask interaction has to fail
- * here. Same shape as `test/daemon/secret-file-modes.test.ts`.
- */
-
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -36,7 +23,6 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-/** Permission bits only — `statSync().mode` carries the file type too. */
 function mode(path: string): number {
   return statSync(path).mode & 0o777
 }
@@ -49,8 +35,6 @@ async function waitFor(predicate: () => boolean, ms = 5_000): Promise<void> {
   }
 }
 
-/** A plugin whose startup hook prints a secret — the realistic leak: the
- *  plugin is not malicious, it just logs what it got when something fails. */
 const LEAKY = `
 id = "example.leaky"
 name = "Leaky"
@@ -79,10 +63,6 @@ describe("plugin subsystem files are owner-only", () => {
   })
 
   it("creates config/state 0700 when the CLI registers the plugin first", () => {
-    // Whoever mkdirs first sets the mode: `mkdirSync` never chmods an
-    // existing directory, so a 0755 from `plugin link` survives every later
-    // 0700 the daemon asks for. The daemon-side assertion below cannot see
-    // that — it only ever runs against a home the CLI never touched.
     const home = tmp("rove-pmode-link-")
     const root = tmp("rove-pmode-link-root-")
     writeFileSync(join(root, "rove-plugin.toml"), LEAKY)
@@ -107,7 +87,6 @@ describe("plugin subsystem files are owner-only", () => {
           return false
         }
       })
-      // The secret really is in there — that is why the mode matters.
       expect(readFileSync(logPath, "utf8")).toContain("sk-live-abc123")
       expect(mode(logPath)).toBe(0o600)
       expect(mode(pluginConfigDir("example.leaky", home))).toBe(0o700)
@@ -125,8 +104,6 @@ describe("the plugin log is size-capped", () => {
     installPlugin(home, root, LEAKY, "example.leaky")
     const logPath = pluginLogPath("example.leaky", home)
     mkdirSync(pluginConfigDir("example.leaky", home), { recursive: true })
-    // Past the 4MB cap: what a `tool.pre`/`tool.post` subscriber accumulates
-    // over enough sessions when nothing ever truncates.
     appendFileSync(logPath, `${"x".repeat(5 * 1024 * 1024)}\n`)
 
     const host = new PluginHost({ homeDir: home, socketPath: "/tmp/fake.sock", binPath: "rove-test-bin" })
@@ -139,7 +116,6 @@ describe("the plugin log is size-capped", () => {
           return false
         }
       })
-      // Fresh file holding only the new record; one generation preserved.
       expect(statSync(logPath).size).toBeLessThan(1024 * 1024)
       expect(readFileSync(logPath, "utf8")).toContain('"kind":"startup"')
       expect(statSync(`${logPath}.old`).size).toBeGreaterThan(4 * 1024 * 1024)

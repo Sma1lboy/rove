@@ -1,20 +1,3 @@
-/**
- * The worktree change probe, against REAL git repos — including a linked
- * worktree, whose `.git` is a file and whose refs live in the main
- * checkout's common dir.
- *
- * Two halves matter, and the second is the one that keeps the collector
- * correct:
- *
- *   1. what the fingerprint DOES notice (staging, commits, ref moves, an
- *      entry created in the worktree root) — the accelerator;
- *   2. what it does NOT (a content edit of an existing file, a new file in a
- *      subdirectory) — which is why the collector keeps a safety poll behind
- *      it rather than treating a quiet probe as proof of no change.
- *
- * `mtime` has coarse granularity on some filesystems, so every mutation is
- * preceded by a short sleep rather than trusting sub-millisecond stamps.
- */
 
 import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
@@ -47,7 +30,6 @@ function newRepo(): string {
   return dir
 }
 
-/** mtime resolution is only guaranteed to ~1s on some filesystems. */
 function pause(): void {
   execFileSync("sleep", ["1.1"])
 }
@@ -84,9 +66,6 @@ describe("worktreeFingerprint", () => {
   })
 
   test("moves when a default base ref moves, even with no recorded baseRef", () => {
-    // The task usually records no base; the runner resolves `main`/`origin/main`
-    // later. The fingerprint has to watch those files anyway or a fetch that
-    // advanced the base is invisible until the safety poll.
     git(repo, "branch", "-f", "otherbase", "HEAD")
     git(repo, "checkout", "-q", "-b", "work")
     const before = worktreeFingerprint(repo)
@@ -108,9 +87,6 @@ describe("worktreeFingerprint", () => {
   })
 
   test("does NOT move for a content edit of an existing file — the blind spot", () => {
-    // Both of these are real `git status` changes the probe cannot see. The
-    // collector's safety poll is what covers them; if this ever starts
-    // failing, the safety poll may be relaxed.
     const before = worktreeFingerprint(repo)
     pause()
     writeFileSync(join(repo, "root.txt"), "root edited\n")
@@ -125,7 +101,6 @@ describe("worktreeFingerprint", () => {
     dirs.push(linked)
     const probeDirs = resolveGitDirs(linked)
     expect(probeDirs).not.toBeNull()
-    // A linked worktree keeps its own gitDir but shares the repo-wide one.
     expect(probeDirs?.gitDir).not.toBe(probeDirs?.commonDir)
     expect(worktreeFingerprint(linked)).not.toBeNull()
     expect(readHeadSha(probeDirs as NonNullable<typeof probeDirs>)).toBe(git(linked, "rev-parse", "HEAD"))
@@ -144,13 +119,11 @@ describe("ref reads", () => {
     const probeDirs = resolveGitDirs(repo) as NonNullable<ReturnType<typeof resolveGitDirs>>
     const expected = git(repo, "rev-parse", "main")
     expect(readRefSha(probeDirs, "main")).toBe(expected)
-    // `pack-refs` deletes the loose file — the packed-refs path must cover it.
     git(repo, "pack-refs", "--all")
     expect(readRefSha(probeDirs, "main")).toBe(expected)
   })
 
   test("readRefSha reads a packed ref when the git-dir path contains a 'refs' substring", () => {
-    // `prefs/` places the misleading `refs/` substring before the ref namespace.
     const parent = mkdtempSync(join(tmpdir(), "rove-probe-andrefs-"))
     dirs.push(parent)
     const nested = join(parent, "prefs", "proj")
@@ -159,10 +132,10 @@ describe("ref reads", () => {
     writeFileSync(join(nested, "f.txt"), "x\n")
     git(nested, "add", "-A")
     git(nested, ...AUTHOR, "commit", "-qm", "init")
-    git(nested, "pack-refs", "--all") // move `main` out of its loose file
+    git(nested, "pack-refs", "--all")
 
     const probeDirs = resolveGitDirs(nested) as NonNullable<ReturnType<typeof resolveGitDirs>>
-    expect(probeDirs.gitDir).toContain("refs") // the trigger condition
+    expect(probeDirs.gitDir).toContain("refs")
     expect(readRefSha(probeDirs, "main")).toBe(git(nested, "rev-parse", "main"))
   })
 })

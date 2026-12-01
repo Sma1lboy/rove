@@ -1,15 +1,3 @@
-/**
- * The UI-facing half of a background task deletion, over the real socket.
- *
- * `rove api delete` returns `{queued: true}` and destroys the worktree behind
- * it, so the row a user is looking at has to leave the list on the ACCEPTANCE,
- * not on the removal — and has to come back, with a reason, when the removal
- * fails. The three properties pinned here are the ones that make that safe:
- * the accepted-deletion snapshot is broadcast strictly before anything is
- * destroyed, a failure both restores the row and says why, and a REFUSED
- * delete never publishes a deletion at all (so no row flashes out and back).
- */
-
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -31,15 +19,11 @@ interface Fixture {
   readonly task: Task
   readonly orch: Orchestrator
   readonly client: RoveDaemonClient
-  /** Every channel frame this client received, in arrival order. */
   readonly events: ReadonlyArray<{ name: string; payload: unknown }>
-  /** Did a `task.snapshot` carry this task with the given deletion phase? */
   sawPhase(phase: string): boolean
-  /** The `notice.event` toasts that reached the client. */
   notices(): Array<{ title: string; body?: string; kind: string; taskId?: string }>
 }
 
-/** Boot a daemon over a real socket with one task and an injectable removal. */
 async function boot(worktrees: Partial<GitWorktreeManager>): Promise<Fixture> {
   const home = await mkdtemp(join(tmpdir(), "rove-delete-background-"))
   const store = new TaskIndexStore({ homeDir: home })
@@ -94,8 +78,6 @@ async function boot(worktrees: Partial<GitWorktreeManager>): Promise<Fixture> {
 
 describe("background deletion over the daemon socket", () => {
   it("broadcasts the accepted deletion before it destroys anything", async () => {
-    // Never resolves until released: while this is pending, NOTHING has been
-    // destroyed — which is the window the queued snapshot has to land in.
     let releaseRemoval: (() => void) | undefined
     const remove = vi.fn(
       () =>
@@ -106,12 +88,8 @@ describe("background deletion over the daemon socket", () => {
     const f = await boot({ remove })
     cleanups.push(async () => releaseRemoval?.())
 
-    // Returns while the removal is still pending (a blocked reply times the test out).
     await f.client.request("task.delete", { taskId: f.task.id })
 
-    // The teardown has STARTED and cannot have finished (the fake is pending),
-    // and the queued snapshot — the push a UI drops its row on — is already
-    // out. Move the acceptance write after the removal and this never arrives.
     await vi.waitFor(() => expect(remove).toHaveBeenCalledOnce())
     await vi.waitFor(() => expect(f.sawPhase("queued")).toBe(true))
     expect(f.orch.getTask(f.task.id)).toBeDefined()
@@ -129,10 +107,7 @@ describe("background deletion over the daemon socket", () => {
 
     await f.client.request("task.delete", { taskId: f.task.id })
 
-    // The row comes back: the task is still indexed, now in `error` — which is
-    // the phase the sidebar keeps rendering (with its `delete failed` caption).
     expect(await waitFor(() => f.orch.getTask(f.task.id)?.deletion?.phase === "error")).toBe(true)
-    // And the reason reaches the user, not just `daemon.log`.
     await vi.waitFor(() => expect(f.notices()).toHaveLength(1))
     const [toast] = f.notices()
     expect(toast?.kind).toBe("error")
@@ -142,8 +117,6 @@ describe("background deletion over the daemon socket", () => {
   })
 
   it("publishes no deletion at all when the request is refused", async () => {
-    // A dirty worktree without --force is refused synchronously, before the
-    // acceptance is ever written — so no row may flash out and back.
     const remove = vi.fn(async () => {})
     const f = await boot({ dirtyPaths: async () => ["notes.md"], remove })
 

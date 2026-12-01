@@ -1,10 +1,3 @@
-/**
- * Vendor worktree pre-trust: each adapter writes its vendor's
- * first-run trust record for a Rove-created worktree — merge-preserving and
- * idempotent, because these stores belong to the user's real CLI installs.
- * Runs against temp HOME dirs; the real stores are never touched.
- */
-
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
 import fs from "node:fs"
@@ -17,10 +10,6 @@ import { kimiTrustFilePath, trustKimiWorktree } from "@sma1lboy/rove-core/engine
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { trustClaudeWorktree } from "../../src/engine/claude-code-local/trust.ts"
 import { corePath } from "../core-package.ts"
-// Static, and deliberately: `registry.ts` and `builtin-engines.ts` form an
-// import cycle, and registry reads BUILTIN_ENGINES at module init. Entering
-// that cycle through builtin-engines resolves it to undefined and throws;
-// entering through registry initializes both. See the guard below.
 import "@sma1lboy/rove-core/engine/registry.ts"
 
 const tempDirs: string[] = []
@@ -38,9 +27,6 @@ function tempHome(): string {
 const WORKTREE = "/wt/rove-task-1"
 
 describe("trustKimiWorktree", () => {
-  // Kimi hashes the RESOLVED path and lowercases the basename — read off a
-  // record kimi 0.40.1 wrote itself. A record keyed on the literal path
-  // suppresses no dialog, which is the whole point of writing one.
   it("hashes the resolved path and lowercases the dirname segment", () => {
     const home = tempHome()
     const real = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "rove-real-"))
@@ -53,10 +39,7 @@ describe("trustKimiWorktree", () => {
 
     const file = kimiTrustFilePath(viaLink, home)
     expect(path.basename(file)).toBe(`wd_task-a_${createHash("sha256").update(target).digest("hex").slice(0, 12)}`)
-    // …and the same worktree reached the long way round lands on one record.
     expect(kimiTrustFilePath(target, home)).toBe(file)
-    // The record's own `root` resolves too, so it is shaped like one kimi
-    // writes rather than merely being FILED where kimi looks.
     trustKimiWorktree(viaLink, home)
     expect((JSON.parse(fs.readFileSync(file, "utf8")) as { root: string }).root).toBe(target)
   })
@@ -88,7 +71,6 @@ describe("trustClaudeWorktree", () => {
     const doc = JSON.parse(fs.readFileSync(path.join(home, ".claude.json"), "utf8"))
     expect(doc.numStartups).toBe(42)
     expect(doc.projects["/repo"]).toEqual({ allowedTools: ["Bash(git *)"], hasTrustDialogAccepted: true })
-    // The worktree's existing per-project state survives the trust merge.
     expect(doc.projects[WORKTREE]).toMatchObject({
       allowedTools: ["Read"],
       hasTrustDialogAccepted: true,
@@ -141,16 +123,12 @@ describe("trustCodexWorktree", () => {
     const dir = path.join(home, ".codex")
     fs.mkdirSync(dir, { recursive: true })
     const other = `[projects."/wt/other"]\n${'trust_level = "trusted"'}\n`
-    // What a check-then-act race leaves behind: the same table appended
-    // twice. TOML rejects the whole file on the duplicate key — this is
-    // the machine-wide outage the self-heal must clear.
     fs.writeFileSync(path.join(dir, "config.toml"), `model = "gpt-5"\n\n${other}\n${other}`)
     trustCodexWorktree(WORKTREE, home)
     const text = fs.readFileSync(path.join(dir, "config.toml"), "utf8")
     expect(text.split(`[projects."/wt/other"]`)).toHaveLength(2)
     expect(text).toContain(`[projects.${JSON.stringify(WORKTREE)}]\ntrust_level = "trusted"`)
     expect(text).toContain('model = "gpt-5"')
-    // Header lines only ever appear once per path now.
     const headers = text.split("\n").filter((l) => l.startsWith("[projects."))
     expect(new Set(headers).size).toBe(headers.length)
   })
@@ -160,8 +138,6 @@ describe("trustCodexWorktree", () => {
     const dir = path.join(home, ".codex")
     fs.mkdirSync(dir, { recursive: true })
     const lockFile = path.join(dir, "config.toml.rove.lock")
-    // A rival writer (any process, not just Rove) holds the lock, writes
-    // its stanza, then releases. The trust call must serialize AFTER it.
     const rival = spawn(
       process.execPath,
       [
@@ -180,12 +156,9 @@ describe("trustCodexWorktree", () => {
       { stdio: "ignore" },
     )
     try {
-      // Wait until the rival actually holds the lock before entering.
       await vi.waitFor(() => expect(fs.existsSync(lockFile)).toBe(true), { timeout: 2000, interval: 10 })
       trustCodexWorktree(WORKTREE, home)
       const text = fs.readFileSync(path.join(dir, "config.toml"), "utf8")
-      // Both stanzas survive — without the lock this call reads the file
-      // BEFORE the rival's write and the rival then clobbers it.
       expect(text).toContain('[projects."/wt/rival"]')
       expect(text).toContain(`[projects.${JSON.stringify(WORKTREE)}]`)
     } finally {
@@ -243,8 +216,6 @@ describe("trustCopilotWorktree", () => {
   it("appends to trustedFolders, preserving other keys and copilot's JSONC header", () => {
     const home = tempHome()
     fs.mkdirSync(path.join(home, ".copilot"), { recursive: true })
-    // Byte-for-byte what Copilot CLI v1.0.82 writes: two `//` lines above the
-    // body, which plain JSON.parse chokes on.
     fs.writeFileSync(
       configOf(home),
       `// User settings belong in settings.json.\n// This file is managed automatically.\n${JSON.stringify({ firstLaunchAt: "2026-01-01T00:00:00.000Z", trustedFolders: ["/repo"] }, null, 2)}`,
@@ -280,25 +251,8 @@ describe("trustCopilotWorktree", () => {
   })
 })
 
-/**
- * The registry-level guard. Every builtin gates a never-seen directory behind a
- * first-run dialog a hosted session cannot answer, so an entry without
- * `trustWorktree` launches into that dialog and hangs — which looks like the
- * engine being slow, not like a missing hook. Copilot shipped that way.
- *
- * If a future engine genuinely has no trust gate, do not just delete its name
- * here: say WHY on the registry entry, then relax this with that reason. The
- * failure this catches is silence, not the absence itself.
- */
 describe("BUILTIN_ENGINES trust coverage", () => {
-  /**
-   * Engines with NO trust gate, each because it was driven and shown to start
-   * straight into the composer in a directory it had never seen. Listed by
-   * name so "has no gate" stays a claim someone verified, never a default.
-   */
-  const NO_TRUST_GATE: readonly string[] = [
-    "omp", // driven in a fresh dir on 2026-09-11: no dialog, straight to the composer
-  ]
+  const NO_TRUST_GATE: readonly string[] = ["omp"]
 
   it("every builtin engine pre-trusts a Rove worktree", async () => {
     const { BUILTIN_ENGINES } = await import("@sma1lboy/rove-core/engine/builtin-engines.ts")
@@ -307,7 +261,6 @@ describe("BUILTIN_ENGINES trust coverage", () => {
       .map(([vendor]) => vendor)
       .filter((vendor) => !NO_TRUST_GATE.includes(vendor))
     expect(missing, `no trustWorktree hook: ${missing.join(", ")}`).toEqual([])
-    // Guard the guard: an empty registry would satisfy the assertion above.
     expect(Object.keys(BUILTIN_ENGINES).sort()).toEqual(["bob", "claude", "codex", "copilot", "kimi", "omp", "pi"])
   })
 })

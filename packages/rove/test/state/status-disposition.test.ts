@@ -1,11 +1,3 @@
-/**
- * Pins the Symphony fail-safe (refs/symphony SPEC.md §14.4): a status value
- * this build does not recognize must PARK — stop work, preserve the
- * worktree — never launch an engine ("active") or reclaim state
- * ("terminal"). The known-value table itself is not enumerated here
- * (implementation-mirroring); only the behaviors that could silently break.
- */
-
 import { statusDisposition } from "@sma1lboy/rove-daemon/daemon/status-disposition"
 import { describe, expect, test } from "vitest"
 

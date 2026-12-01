@@ -1,10 +1,3 @@
-/**
- * A normalized `turn-complete` report makes the daemon checkpoint the task's
- * worktree; `task.rewind` refuses while the engine is mid-turn. Real git and a
- * real `GitWorktreeManager` behind a fake orchestrator, so the whole path —
- * receiver → per-task queue → refs in the repo — is exercised without a socket.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -43,11 +36,9 @@ afterEach(() => {
   fs.rmSync(tmpRoot, { recursive: true, force: true })
 })
 
-/** The two tasks sharing `wt`: owner `t1` and its shared child `child1`. */
 const SHARERS = ["t1", "child1"]
 const scopeOf = (id: string) => ({ ownerId: SHARERS.includes(id) ? "t1" : id, sharerIds: SHARERS })
 
-/** A handler context whose orchestrator checkpoints `wt` for owner `t1` and its sharer `child1` (or refuses, as a main task does). */
 function ctxFor(
   opts: { checkpointable?: boolean; engineState?: string; engineStates?: Record<string, string> } = {},
 ): DaemonHandlerContext {
@@ -89,7 +80,6 @@ describe("turn-complete checkpoints", () => {
     await turnComplete(ctx)
     await ctx.checkpoints.drain()
     expect((await mgr.listCheckpoints(wt, "t1")).map((c) => c.n)).toEqual([1, 2])
-    // The tree was never touched: HEAD still the init commit, edits still unstaged.
     expect(git(wt, "log", "--format=%s")).toBe("init\n")
   })
 
@@ -150,7 +140,6 @@ describe("a workspace shared by an owner and a child", () => {
     expect((await mgr.listCheckpoints(wt, "t1")).map((c) => c.n)).toEqual([1])
     expect(await mgr.listCheckpoints(wt, "child1")).toEqual([])
 
-    // Same tree reported by the owner: already the owner's latest, so nothing new.
     await turnComplete(ctx, "t1")
     await ctx.checkpoints.drain()
     expect((await mgr.listCheckpoints(wt, "t1")).length).toBe(1)
@@ -179,7 +168,6 @@ describe("a workspace shared by an owner and a child", () => {
   })
 
   it("refuses a rewind while a sibling sharer's engine runs, naming it, unless forced", async () => {
-    // The owner is idle; the child that did NOT ask is mid-turn in the same files.
     const ctx = ctxFor({ engineStates: { child1: "running" } })
     fs.writeFileSync(path.join(wt, "a.txt"), "a1\n")
     await dispatch("task.checkpoint", { taskId: "t1" }, ctx)

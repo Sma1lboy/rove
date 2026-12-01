@@ -1,13 +1,6 @@
-/**
- * Leaving the TUI must not outrun the terminal restore: OpenTUI's `destroy()`
- * only schedules it, and a process that exits (or execs, or blocks on a child)
- * first leaves the alt screen up.
- */
-
 import { restoreTerminal } from "@sma1lboy/rove-core/lib/restore-terminal.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
-/** A renderer whose restore finishes when the test says so. */
 function fakeRenderer() {
   let finish: () => void = () => {}
   let fail: (err: Error) => void = () => {}

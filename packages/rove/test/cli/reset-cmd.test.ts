@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   stopDaemonProcess: vi.fn(),
   stopLegacyTmux: vi.fn(),
   stampResetGate: vi.fn(),
-  /** Answer the reset command's y/N prompt reads off stdin. */
   promptAnswer: { value: "n" },
 }))
 
@@ -30,10 +29,6 @@ vi.mock("../../src/cli/legacy-tmux.ts", () => ({
 vi.mock("../../src/cli/reset-gate.ts", () => ({
   stampResetGate: mocks.stampResetGate,
 }))
-
-// clearFrozenSessions stays REAL — it rm -rf's a directory under the tmp home,
-// and a stub would leave the "did reset actually drop the archives?" assertion
-// checking nothing.
 
 import { runResetSubcommand } from "../../src/cli/reset-cmd.ts"
 
@@ -145,9 +140,6 @@ describe("runResetSubcommand", () => {
   })
 
   it("--hard names what it destroys in the settings file, with counts", async () => {
-    // The preview used to say "UI state", which is not what gets unlinked:
-    // saved projects and every registered custom engine live in the same file
-    // and have no other record.
     mkdirSync(join(home, ".config", "rove"), { recursive: true })
     writeFileSync(
       join(home, ".config", "rove", "state.json"),
@@ -173,15 +165,12 @@ describe("runResetSubcommand", () => {
   })
 
   it("drops frozen sessions itself, and forces the host stop that would otherwise be refused", async () => {
-    // The host never wipes its own freeze store, whichever way it stops, so a graceful stop
-    // must not leave the scene behind. It also refuses a bare stop while it holds live
-    // sessions: reset is the one caller that has to say `force`.
     const freezeDir = join(home, ".rove", "pty-sessions")
     mkdirSync(freezeDir, { recursive: true })
     writeFileSync(join(freezeDir, "task--tab-1.json"), "{}")
     mocks.stopDaemonProcess
-      .mockResolvedValueOnce({ pid: 1, method: "graceful" }) // the daemon
-      .mockResolvedValueOnce({ pid: 2, method: "graceful" }) // the pty host
+      .mockResolvedValueOnce({ pid: 1, method: "graceful" })
+      .mockResolvedValueOnce({ pid: 2, method: "graceful" })
 
     await runResetSubcommand(["--yes"])
 
@@ -191,10 +180,6 @@ describe("runResetSubcommand", () => {
   })
 
   it("--hard without --yes on a non-TTY refuses: nothing stopped, nothing wiped", async () => {
-    // Every other test passes --yes, so the whole confirmation block
-    // (reset-cmd.ts:104-116) can be deleted with the suite still green. This
-    // is the regression that block exists to prevent: `rove reset --hard` in
-    // a pipe/CI/agent shell silently wiping the task index with no prompt.
     const tasksPath = join(home, ".rove", "tasks.json")
     const statePath = join(home, ".config", "rove", "state.json")
     mkdirSync(join(home, ".config", "rove"), { recursive: true })
@@ -210,15 +195,11 @@ describe("runResetSubcommand", () => {
 
     expect(existsSync(tasksPath)).toBe(true)
     expect(existsSync(statePath)).toBe(true)
-    // The refusal is a true preflight: it returns BEFORE any runtime is torn
-    // down, so a refused reset leaves the daemon and PTY host running.
     expect(mocks.stopDaemonProcess).not.toHaveBeenCalled()
     expect(mocks.stopLegacyTmux).not.toHaveBeenCalled()
     expect(mocks.stampResetGate).not.toHaveBeenCalled()
     expect(output()).toContain("re-run with --yes to proceed")
     expect(output()).not.toContain("reset complete")
-    // A refused no-op must not exit 0: a caller reading only the status would
-    // take "I did nothing" for "I reset your install".
     expect(process.exitCode).toBe(2)
   })
 
@@ -268,7 +249,6 @@ describe("runResetSubcommand", () => {
       exit.mockRestore()
       stderr.mockRestore()
     }
-    // A typo must not be read as a bare `reset` and tear the daemon down.
     expect(mocks.stopDaemonProcess).not.toHaveBeenCalled()
   })
 })

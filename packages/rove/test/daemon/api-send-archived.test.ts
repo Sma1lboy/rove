@@ -1,8 +1,3 @@
-/**
- * Boundary test over the real daemon socket: `send` to an archived task is refused with
- * TASK_ARCHIVED and delivers nothing; after `unarchive` the same send goes through.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { afterEach, describe, expect, it } from "vitest"

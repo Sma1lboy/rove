@@ -17,7 +17,6 @@ const FULL: ComposerDraft = {
   schedule: "0 9 * * MON-FRI",
 }
 
-/** Friday 31 July 2026, 10:00 local — the reference "now" for every preview test. */
 const NOW = new Date(2026, 6, 31, 10, 0, 0).getTime()
 
 type OkPreview = Extract<ReturnType<typeof previewSchedule>, { kind: "ok" }>
@@ -137,8 +136,6 @@ describe("previewSchedule", () => {
   })
 
   test("flags a cron that parses but never fires", () => {
-    // Feb 30 is syntactically fine and completely useless — the one class of
-    // typo that looks correct right up until it silently never runs.
     expect(previewSchedule("0 0 30 2 *", NOW).kind).toBe("never")
   })
 
@@ -148,13 +145,11 @@ describe("previewSchedule", () => {
   })
 
   test("names the weekday once it is not today", () => {
-    // 10:00 Friday; the next weekday 09:00 is Monday.
     const preview = previewSchedule("0 9 * * MON-FRI", NOW)
     expect(preview).toMatchObject({ kind: "ok", absolute: "Mon 09:00" })
   })
 
   test("adds the date once it is more than a week out", () => {
-    // Next Feb 1 from July is far enough that "Sun 00:00" would be ambiguous.
     expect(previewSchedule("0 0 1 2 *", NOW)).toMatchObject({ kind: "ok", absolute: expect.stringContaining("Feb 1") })
   })
 
@@ -164,7 +159,6 @@ describe("previewSchedule", () => {
   })
 
   test("the preview's own timestamp is the time it claims", () => {
-    // Guards the two formatters drifting from the timestamp they describe.
     const preview = previewSchedule("0 9 * * *", NOW) as OkPreview
     expect(preview.kind).toBe("ok")
     const at = new Date(preview.nextRunMs)
@@ -173,13 +167,6 @@ describe("previewSchedule", () => {
   })
 })
 
-/**
- * The schedule preview is the ONE line that answers "when does this fire",
- * and it was the last fully-English line in an otherwise Chinese composer:
- * `weekdays at 09:00 · in 2d · Mon 09:00`. The assertion is on ASCII LETTERS
- * rather than on exact wording — the wording is a translation call, "no
- * English left in it" is the contract.
- */
 describe("the schedule preview under a non-English locale", () => {
   const ASCII_LETTER = /[A-Za-z]/
 
@@ -202,15 +189,12 @@ describe("the schedule preview under a non-English locale", () => {
     expect(preview.kind).toBe("ok")
     expect(preview.relative).not.toMatch(ASCII_LETTER)
     expect(preview.absolute).not.toMatch(ASCII_LETTER)
-    // The whole line, as the composer assembles it.
     expect(`${describeCron("0 9 * * MON-FRI")} · ${preview.relative} · ${preview.absolute}`).not.toMatch(ASCII_LETTER)
   })
 
   test("a date beyond the week follows the locale's own order, not an English template", () => {
     const preview = previewSchedule("0 0 1 2 *", NOW) as OkPreview
     expect(preview.kind).toBe("ok")
-    // zh-CN puts the month first and the weekday last; the old WEEKDAYS /
-    // MONTHS tables could only ever emit `Mon Feb 1, 00:00`.
     expect(preview.absolute).toContain("2月1日")
     expect(preview.absolute).not.toMatch(ASCII_LETTER)
   })

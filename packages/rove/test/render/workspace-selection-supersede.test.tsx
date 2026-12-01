@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * A worktree activation that resolves after the user picked another task
- * (an Inbox jump, a rail click) leaves the newer pick selected.
- */
 
 import { afterEach, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"

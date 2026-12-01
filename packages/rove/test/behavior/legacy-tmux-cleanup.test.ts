@@ -51,9 +51,7 @@ afterEach(() => {
   if (panePgid && panePgid > 1) {
     try {
       process.kill(-panePgid, "SIGKILL")
-    } catch {
-      // The regression path already cleaned it.
-    }
+    } catch {}
   }
   panePgid = null
   tmux("kill-server")

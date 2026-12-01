@@ -1,10 +1,3 @@
-/**
- * Unit tests for `src/tui/panes/sidebar/view-core.ts` — the framework-free
- * sidebar view logic. These pin the shared derivations (tab cycle, budgets,
- * empty-state key selection, the `/`-search keystroke reducer, and the small
- * row helpers).
- */
-
 import { describe, expect, it } from "vitest"
 import {
   BRANCH_LABEL_MAX,
@@ -22,19 +15,14 @@ describe("line budgets", () => {
   it("reserves 5 cells on both lines (cards subtract live clusters), floored at 6", () => {
     expect(titleBudgetFor(24)).toBe(19)
     expect(subtitleBudgetFor(24)).toBe(19)
-    // A collapsed pane never produces a <=0 budget.
     expect(titleBudgetFor(4)).toBe(6)
     expect(subtitleBudgetFor(10)).toBe(6)
   })
 
   it("caps the PROJECTS scroll region and shrinks it to real content", () => {
-    // Tall terminal, many projects: hits the 10-cell rail cap.
     expect(projectScrollMaxHeightFor(60, 12)).toBe(10)
-    // One project (2-line card): reserves only its own height.
     expect(projectScrollMaxHeightFor(60, 1)).toBe(2)
-    // Short terminal: the 25%-of-cells cap wins over content.
     expect(projectScrollMaxHeightFor(16, 5)).toBe(4)
-    // Degenerate terminal still yields the 2-cell floor.
     expect(projectScrollMaxHeightFor(3, 5)).toBe(2)
   })
 
@@ -44,13 +32,9 @@ describe("line budgets", () => {
       "shushu-internshi…",
     )
     expect(truncateProjectFilterLabel({ label: "长项目名称", sectionLabel: "PROJECTS", width: 17 })).toBe("长…")
-    // Exact boundary: four label cells fit at width 17; one fewer cell
-    // reserves the ellipsis instead of painting a fifth cell.
     expect(truncateProjectFilterLabel({ label: "rove", sectionLabel: "PROJECTS", width: 17 })).toBe("rove")
     expect(truncateProjectFilterLabel({ label: "rove", sectionLabel: "PROJECTS", width: 16 })).toBe("ro…")
     expect(truncateProjectFilterLabel({ label: "all", sectionLabel: "PROJECTS", width: 16 })).toBe("all")
-    // At this degenerate width even one suffix cell would overflow; containment
-    // takes precedence. Production's sidebar inner width is 30 cells.
     expect(truncateProjectFilterLabel({ label: "anything", sectionLabel: "PROJECTS", width: 12 })).toBe("")
   })
 })
@@ -77,10 +61,8 @@ describe("searchQueryKeystroke", () => {
     expect(searchQueryKeystroke("k", key({ sequence: "p", ctrl: true }))).toBeNull()
     expect(searchQueryKeystroke("k", key({ sequence: "p", meta: true }))).toBeNull()
     expect(searchQueryKeystroke("k", key({ sequence: "p", option: true }))).toBeNull()
-    // esc / arrows: multi-byte sequences or empty
     expect(searchQueryKeystroke("k", key({ name: "escape", sequence: "" }))).toBeNull()
     expect(searchQueryKeystroke("k", key({ name: "up", sequence: "[A" }))).toBeNull()
-    // control chars and DEL are not printable
     expect(searchQueryKeystroke("k", key({ sequence: "" }))).toBeNull()
     expect(searchQueryKeystroke("k", key({ sequence: "" }))).toBeNull()
     expect(searchQueryKeystroke("k", key({ sequence: undefined }))).toBeNull()

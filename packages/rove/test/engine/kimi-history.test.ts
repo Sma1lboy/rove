@@ -1,9 +1,3 @@
-/**
- * Kimi's path-only history reader: the store layout is verified against a
- * live install even though the wire format isn't, which is exactly
- * enough for a cross-engine handoff — it hands over a PATH, not messages.
- */
-
 import {
   type KimiHistoryDeps,
   listSessionIdsForWorktree,
@@ -18,7 +12,6 @@ const INDEX = [
   '{"sessionId":"session_c","sessionDir":"/home/.kimi-code/sessions/wd_q_2/session_c","workDir":"/other"}',
 ].join("\n")
 
-/** mtimes keyed by wire path; a path absent from the map doesn't exist. */
 function deps(index: string, mtimes: Record<string, number>): KimiHistoryDeps {
   return {
     kimiDir: () => "/home/.kimi-code",
@@ -46,8 +39,6 @@ describe("parseSessionIndex", () => {
 
 describe("listSessionIdsForWorktree", () => {
   it("returns this worktree's sessions oldest-first by stream mtime", async () => {
-    // Index order is a,b but b was touched FIRST — the handoff forks from
-    // `.at(-1)`, which must be the most recently worked-in conversation.
     const d = deps(INDEX, { [wire("session_a")]: 200, [wire("session_b")]: 100 })
     expect(await listSessionIdsForWorktree("/wt", d)).toEqual(["session_b", "session_a"])
   })
@@ -67,8 +58,6 @@ describe("transcriptPath", () => {
   it("returns null for an unknown id, and for an id whose file vanished", async () => {
     const d = deps(INDEX, { [wire("session_a")]: 5 })
     expect(await transcriptPath("session_zzz", d)).toBeNull()
-    // In the index, but no stream on disk — briefing an agent with a path
-    // that doesn't resolve is worse than refusing the handoff.
     expect(await transcriptPath("session_b", d)).toBeNull()
   })
 })

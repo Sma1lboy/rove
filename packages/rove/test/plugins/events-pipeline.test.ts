@@ -1,17 +1,3 @@
-/**
- * Regression: the historically DROPPED plugin events now fire from the real
- * orchestrator calls, not just from hand-built snapshot pairs.
- *
- * Wiring mirrors server.ts exactly: `orch.subscribeTasks` → `serializeTask`
- * → `PluginEventReducer.reduce` (the bus is a pass-through for the reducer,
- * so feeding it directly is the same seam). Real git + real store on disk —
- * adopt shells `git worktree list`, so mocking would only test the mock.
- *
- * The path under test: `adoptWorktree` creates the task WITH its worktree, so
- * BOTH `task.created` and `worktree.created` must fire — neither the
- * `ensureWorktree` job nor any RPC handler runs on the adopt path.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -39,7 +25,6 @@ beforeEach(async () => {
   const store = new TaskIndexStore({ homeDir: path.join(tmpRoot, "home") })
   await store.load()
   orch = new Orchestrator({ store, worktrees: new GitWorktreeManager() })
-  // The server.ts pipeline, minus the bus (a pass-through for the reducer).
   const reducer = new PluginEventReducer()
   events = []
   unsubscribe = orch.subscribeTasks((snapshot) => {
@@ -50,7 +35,6 @@ beforeEach(async () => {
       } as never),
     )
   })
-  // Drain the baseline snapshot (subscribe replays eagerly).
   events.length = 0
 })
 
@@ -58,9 +42,7 @@ afterEach(() => {
   unsubscribe()
   try {
     fs.rmSync(tmpRoot, { recursive: true, force: true })
-  } catch {
-    // ignored
-  }
+  } catch {}
 })
 
 describe("dropped-path regressions through the real orchestrator", () => {
@@ -71,7 +53,6 @@ describe("dropped-path regressions through the real orchestrator", () => {
 
     const task = await orch.adoptWorktree({ repo, worktreePath: ext, branch: "feat" })
 
-    // Adopt also ensures the project main task; scope to the adopted id.
     const mine = events.filter((e) => e.taskId === task.id)
     expect(mine.map((e) => e.event)).toEqual(["task.created", "worktree.created"])
     expect(mine[1]?.task?.worktreePath).toBe(fs.realpathSync(ext))

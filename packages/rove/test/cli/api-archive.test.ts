@@ -1,5 +1,3 @@
-/** `archive` / `unarchive`: one `task.archive` request each, `--force` only ever on the way in. */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, stubRuntime } from "./api-handler-fixtures.ts"

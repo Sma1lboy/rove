@@ -1,5 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/** The selected session archived, deleted or gone opens the global New task, through the real host; another one leaving changes nothing. */
 
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
@@ -25,7 +24,6 @@ afterEach(() => setUiEventReporter(null))
 const NULL_CELL = createStateCell(null)
 const EMPTY_MAP = createStateCell(new Map())
 const EMPTY_ARR = createStateCell(Object.freeze([]))
-// No worktreePath: the workspace shows its empty state instead of mounting terminals.
 const OPEN = Object.freeze({ id: "t1", title: "Fix the flaky login", repo: "/tmp/repo", branch: "b", kind: "dir" })
 const OTHER = Object.freeze({ id: "t2", title: "Tidy the docs", repo: "/tmp/repo", branch: "c", kind: "dir" })
 

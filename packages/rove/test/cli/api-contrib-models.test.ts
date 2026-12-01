@@ -1,9 +1,3 @@
-/**
- * A contrib engine that declares a list verb and a model flag is pickable end
- * to end: `engine-list` carries its catalog, and `add --model` passes the gate
- * and reaches the launch argv. Antigravity (`agy models`) is the fixture.
- */
-
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -12,7 +6,6 @@ import { withEngineModel } from "@sma1lboy/rove-core/engine/interactive-command.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { FakeClient, openedTab, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
-// The real `pi`/`omp` list verbs cost seconds on a machine that has them.
 vi.mock("@sma1lboy/rove-core/engine/model-lists.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sma1lboy/rove-core/engine/model-lists.ts")>()),
   listPiModels: async () => [],
@@ -24,7 +17,6 @@ let dir = ""
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "rove-contrib-models-"))
-  // Real `agy models` shape: progress line on stderr, `id<TAB>label` on stdout.
   const agy = join(dir, "agy")
   writeFileSync(
     agy,
@@ -46,7 +38,6 @@ afterEach(() => {
 
 describe("contrib engine models", () => {
   it("engine-list carries the list verb's catalog", async () => {
-    // Contrib discovery is `Bun.which`, absent under vitest's node.
     vi.stubGlobal("Bun", { which: (bin: string) => (bin === "agy" ? join(dir, "agy") : null) })
     const { engines } = (await invokeVerb("engine-list", [], { client: null, runtime: stubRuntime() })) as {
       engines: Array<{ id: string; models: unknown }>

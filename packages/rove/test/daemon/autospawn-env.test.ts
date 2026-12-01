@@ -1,15 +1,3 @@
-/**
- * Env contract for AUTOSPAWNED daemons (`connectOrStartDaemon`'s spawn).
- *
- * Why this matters: a `rove` helper running INSIDE an engine tab inherits
- * the session's identity env (ROVE_TASK_ID/ROVE_TAB_ID/ROVE_TUI/
- * ROVE_TERMINAL_PTY, plus their ROVE_* aliases). Passing that straight into a
- * spawned daemon breeds zombies: long-lived shared daemons stamped with one
- * tab's identity, invisible to the idle-stop policy (they never see a gui). The
- * spawn env must drop the session markers and carry the autospawn flag the
- * lifetime policy keys its first-gui grace on.
- */
-
 import { autospawnDaemonEnv } from "@sma1lboy/rove-daemon/client/daemon-process"
 import { describe, expect, it } from "vitest"
 
@@ -35,7 +23,6 @@ describe("autospawnDaemonEnv", () => {
     expect(env.ROVE_TUI).toBeUndefined()
     expect(env.ROVE_TERMINAL_PTY).toBeUndefined()
     expect(env.ROVE_INVOKED_AS).toBe("rove")
-    // Explicit isolation overrides (dev:sandbox, captures) must survive.
     expect(env.ROVE_HOME_DIR).toBe("/tmp/sandbox-home")
     expect(env.ROVE_DAEMON_SOCKET_PATH).toBe("/tmp/sandbox.sock")
     expect(env.PATH).toBe("/usr/bin")

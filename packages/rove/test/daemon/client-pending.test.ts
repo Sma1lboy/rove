@@ -5,31 +5,21 @@ import { join } from "node:path"
 import { RoveDaemonClient, RpcTimeoutError } from "@sma1lboy/rove-daemon/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-/**
- * `request()` awaits `connect()` before parking the entry in `pending`, so
- * after firing a request we must yield the event loop once — otherwise a
- * synchronous teardown lands BEFORE the entry exists and the rejection comes
- * from the "connection is not open" guard, not the pending sweep under test.
- */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0))
 }
 
-/** A unix-socket server that ACCEPTS connections but never answers a frame. */
 function silentServer(socketPath: string): Promise<Server> {
   return new Promise((resolve, reject) => {
     const server = createServer((socket) => {
       socket.on("error", () => {})
-      socket.on("data", () => {
-        /* swallow — never respond, so requests stay in-flight */
-      })
+      socket.on("data", () => {})
     })
     server.once("error", reject)
     server.listen(socketPath, () => resolve(server))
   })
 }
 
-/** Server that hands back its accepted socket so a test can push raw frames. */
 function pushServer(socketPath: string): Promise<{ server: Server; nextSocket: () => Promise<Socket> }> {
   let resolveSock: ((s: Socket) => void) | null = null
   const socketPromise = new Promise<Socket>((r) => {
@@ -72,7 +62,6 @@ describe("RoveDaemonClient pending-request cleanup", () => {
     await settle()
     client.close()
     await expect(inflight).rejects.toThrow("daemon connection closed")
-    // Disposed stays disposed — no silent revival path that could re-park entries.
     await expect(client.request("daemon.status")).rejects.toThrow("daemon client disposed")
   })
 
@@ -83,23 +72,15 @@ describe("RoveDaemonClient pending-request cleanup", () => {
     await settle()
     client.forceDisconnect()
     await expect(stale).rejects.toThrow("daemon connection closed")
-    // Reconnect must start from a clean pending map (no stale rejections).
     await client.connect()
     const fresh = client.request("daemon.status")
     await settle()
-    // Still a silent server — tear down again and confirm only the NEW
-    // request is swept, proving the map was empty between connections.
     client.forceDisconnect()
     await expect(fresh).rejects.toThrow("daemon connection closed")
     client.close()
   })
 })
 
-/**
- * A WEDGED daemon (process alive, socket accepting, no response frame) must
- * NOT hang a request forever — the per-request deadline converts it into the
- * ordinary disconnected→reconnect lifecycle so the UI sees the failure.
- */
 describe("RoveDaemonClient wedged-daemon deadline", () => {
   let dir: string
   let socketPath: string
@@ -109,8 +90,8 @@ describe("RoveDaemonClient wedged-daemon deadline", () => {
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), "rove-clientwedge-"))
     socketPath = join(dir, "daemon.sock")
-    server = await silentServer(socketPath) // accepts, never answers → wedged
-    process.env.ROVE_RPC_TIMEOUT_MS = "40" // short deadline for the test
+    server = await silentServer(socketPath)
+    process.env.ROVE_RPC_TIMEOUT_MS = "40"
   })
 
   afterEach(async () => {
@@ -133,9 +114,6 @@ describe("RoveDaemonClient wedged-daemon deadline", () => {
     client.onLifecycle("close", () => {
       closed = true
     })
-    // The deadline must fire the lifecycle "close" itself: forceDisconnect
-    // nulls the socket before destroy(), so onSocketClose's stale guard would
-    // otherwise swallow it and connectionState would stay stuck "online".
     await expect(client.request("task.status")).rejects.toBeInstanceOf(RpcTimeoutError)
     expect(closed).toBe(true)
     client.close()
@@ -151,20 +129,14 @@ describe("RoveDaemonClient wedged-daemon deadline", () => {
       settled = true
     }
     exempt.then(markSettled, markSettled)
-    // Past the (short) deadline it must still be pending, not rejected.
     await vi.advanceTimersByTimeAsync(1_000)
     expect(settled).toBe(false)
     vi.useRealTimers()
-    client.close() // sweeps it now
+    client.close()
     await expect(exempt).rejects.toThrow("daemon connection closed")
   })
 })
 
-/**
- * Event dispatch must survive a throwing subscriber: one bad handler must not
- * skip the rest of the same frame, and the throw must not escape the socket
- * 'data' callback (which would go deaf on all further frames).
- */
 describe("RoveDaemonClient emit isolates a throwing handler", () => {
   let dir: string
   let socketPath: string
@@ -204,10 +176,10 @@ describe("RoveDaemonClient emit isolates a throwing handler", () => {
     })
 
     const frame = JSON.stringify({ type: "event", name: "active-task", payload: { taskId: "t1" } })
-    sock.write(`${frame}\n${frame}\n`) // two frames back to back
+    sock.write(`${frame}\n${frame}\n`)
 
-    await vi.waitFor(() => expect(star).toBe(2)) // '*' not skipped by the earlier throw
-    expect(good).toBe(2) // both frames reached the good handler despite the throw
+    await vi.waitFor(() => expect(star).toBe(2))
+    expect(good).toBe(2)
     client.close()
   })
 })

@@ -23,11 +23,9 @@ function initRepo(dir: string): void {
 }
 
 beforeEach(async () => {
-  // realpath: macOS tmpdir is a symlink, and savedRepos stores the resolved checkout.
   tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "rove-projects-")))
   repo = path.join(tmpRoot, "repo")
   initRepo(repo)
-  // Isolate state.json (savedRepos) from the developer's real one.
   originalHome = process.env.ROVE_HOME_DIR
   process.env.ROVE_HOME_DIR = path.join(tmpRoot, "home")
   store = new TaskIndexStore({ homeDir: path.join(tmpRoot, "home") })

@@ -1,12 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Render coverage for the files-pane chrome: a rounded border whose color
- * follows pane focus — `focusAccent` when the files pane holds the focus,
- * `borderActive` when it does not. The tree inside is FileTree's own contract
- * (see
- * `host-sidebar-filetree.test.tsx`); here it only proves the pane mounts
- * through its real git read so the border frames actual content.
- */
 
 import { expect, test } from "bun:test"
 import { execSync } from "node:child_process"
@@ -44,9 +36,6 @@ function mounted(worktree: string, initial: "workspace" | "files") {
   )
 }
 
-/** Distinct fg colors carried by the pane frame's rounded corner glyphs —
- *  the corners are unique to the border (FileTree's guide lines never draw
- *  rounded corners), so they isolate the border color from tree chrome. */
 function borderColors(frame: CapturedFrame): Set<string> {
   const colors = new Set<string>()
   for (const line of frame.lines) {
@@ -62,7 +51,6 @@ async function borderColorsWhenFocused(initial: "workspace" | "files"): Promise<
     width: 90,
     height: 20,
   })
-  // The tree loads through an async git read — wait until the border frames real content.
   await waitForFrameText(frame, "alpha.ts")
   return borderColors(await spans())
 }
@@ -70,10 +58,7 @@ async function borderColorsWhenFocused(initial: "workspace" | "files"): Promise<
 test("the pane draws a rounded border around the live tree, colored by pane focus", async () => {
   const unfocused = await borderColorsWhenFocused("workspace")
   const focused = await borderColorsWhenFocused("files")
-  // Rounded corners are drawn at all.
   expect(unfocused.size).toBeGreaterThan(0)
-  // One border color per mount — and focus flips it (borderActive vs
-  // focusAccent). The exact hex pairing is screenshot-verified.
   expect(focused.size).toBe(1)
   expect(unfocused.size).toBe(1)
   expect([...focused][0]).not.toBe([...unfocused][0])

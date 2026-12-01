@@ -1,17 +1,3 @@
-/**
- * `rove completions <shell>` — asserts each generated script actually
- * carries every top-level subcommand AND every sub-verb in that shell's
- * grammar, plus the usage / unknown-shell error surface.
- *
- * The set-equality tests below are the anti-drift gate: they re-parse the
- * verbs back OUT of each generated script and compare them to the registries
- * the CLI itself dispatches on. A shell generator that drops, mangles or
- * hand-lists a verb goes red — and so does a verb added to one registry but
- * not carried into all three shells. Stale completions are worse than none
- * (they tell a user a verb does not exist), so this is the test that has to
- * fail before the feature can rot.
- */
-
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -20,14 +6,8 @@ import { SUBCOMMAND_VERBS, TOP_LEVEL_SUBCOMMANDS } from "@sma1lboy/rove-api/cli/
 import { type MockInstance, afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { runCompletionsSubcommand } from "../../src/cli/completions-cmd.ts"
 
-/** What every generated script must offer, keyed by command. */
 const EXPECTED_VERBS: Readonly<Record<string, readonly string[]>> = { ...SUBCOMMAND_VERBS, api: API_VERBS }
 
-/**
- * Re-read the verb lists out of a generated script. Each parser is anchored
- * to that shell's emitted shape, so it yields an empty map — never a passing
- * one — if the generator stops emitting a second level at all.
- */
 function parseVerbs(script: string, pattern: RegExp): Record<string, string[]> {
   const found: Record<string, string[]> = {}
   for (const m of script.matchAll(pattern)) {
@@ -83,9 +63,7 @@ describe("runCompletionsSubcommand", () => {
     await runCompletionsSubcommand(["zsh"])
     const script = stdoutText()
     expect(script.startsWith("#compdef rove")).toBe(true)
-    // fpath-autoload path: the funcstack guard runs the completion fn.
     expect(script).toContain('if [ "${funcstack[1]}" = "_rove" ]')
-    // source <(...) path: falls through to an explicit compdef registration.
     expect(script).toContain("compdef _rove rove")
   })
 
@@ -105,10 +83,6 @@ describe("runCompletionsSubcommand", () => {
   })
 })
 
-/**
- * The pre-generated half: the build writes these files into the tarball, and
- * they are what a shell sources instead of paying a process start.
- */
 describe("runCompletionsSubcommand with a shipped script", () => {
   let shippedDir: string
   let scriptPath: string

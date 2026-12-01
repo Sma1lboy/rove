@@ -1,12 +1,3 @@
-/**
- * `rove api inspect` — hermetic offline run. No daemon, no PTY host: the
- * daemon/sessions sections must degrade to null (an honest "couldn't look",
- * never an error), while the offline sections still answer — the persisted
- * tab snapshots from state.json and the durable session
- * death records from pty-exits.json (the one place a crashed engine's exit
- * code + output tail survives the host's idle-exit).
- */
-
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -23,8 +14,6 @@ beforeEach(() => {
   for (const key of ENV_KEYS) saved[key] = process.env[key]
   process.env.HOME = home
   process.env.ROVE_HOME_DIR = home
-  // Point both sockets at paths nothing listens on — the sections must
-  // degrade to null instead of touching any real daemon/host.
   process.env.ROVE_DAEMON_SOCKET_PATH = join(home, "no-daemon.sock")
   process.env.ROVE_PTY_SOCKET_PATH = join(home, "no-pty.sock")
 })
@@ -50,7 +39,6 @@ function seedHome(): void {
     }),
     "utf8",
   )
-  // Canonical: the PTY host moves this out of `.rove` at its first boot.
   mkdirSync(join(home, ".rove"), { recursive: true })
   writeFileSync(
     join(home, ".rove", "pty-exits.json"),
@@ -90,7 +78,6 @@ describe("rove api inspect (offline)", () => {
     expect(res.daemon).toBeNull()
     expect(res.sessions).toBeNull()
     expect(res.tabs.t1?.tabs[0]).toMatchObject({ id: "tab-1", lastTitle: "crashed run" })
-    // Both records, host long gone — the issue-#9 "how did it die" read.
     expect(res.sessionExits).toHaveLength(2)
     expect(res.sessionExits.find((r) => r.key === "t1::tab-1")).toMatchObject({
       code: 1,
@@ -107,20 +94,14 @@ describe("rove api inspect (offline)", () => {
   })
 })
 
-/**
- * The `tabs` section reconciled against the live session inventory (issue
- * #20): a live `<taskId>::tab-N` session the snapshot does not list must be
- * called out as `unregistered`, never silently dropped — that silence is how
- * a writable engine stayed invisible for 1h44m.
- */
 describe("inspect tabs section reconciliation", () => {
   type TabsOut = Record<string, { activeId: string | null; tabs: { id: string }[]; unregistered?: string[] }>
 
   it("flags an alive session missing from the task's snapshot", () => {
-    seedHome() // snapshot for t1: tab-1 only
+    seedHome()
     const out = tabsSection("t1", [
       { key: "t1::tab-1", alive: true },
-      { key: "t1::tab-9", alive: true }, // alive on the host, unknown to the snapshot
+      { key: "t1::tab-9", alive: true },
     ]) as TabsOut
     expect(out.t1?.tabs.map((t) => t.id)).toEqual(["tab-1"])
     expect(out.t1?.unregistered).toEqual(["tab-9"])
@@ -136,7 +117,6 @@ describe("inspect tabs section reconciliation", () => {
     seedHome()
     const agreed = tabsSection("t1", [{ key: "t1::tab-1", alive: true }]) as TabsOut
     expect(agreed.t1?.unregistered).toBeUndefined()
-    // Offline inspect passes the degraded sessions section (null) through.
     const offline = tabsSection("t1", null) as TabsOut
     expect(offline.t1?.unregistered).toBeUndefined()
   })

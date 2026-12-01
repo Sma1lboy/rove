@@ -1,18 +1,3 @@
-/**
- * Force-removing a worktree must leave the destroyed work recoverable.
- *
- * `remove(path, { force: true })` runs `git worktree remove --force`, which
- * deletes uncommitted edits AND untracked files with no copy anywhere. Three
- * callers reach it without a fresh dirty check (a queued task deletion whose
- * `force` was frozen a daemon restart earlier, the scratch-shell teardown, and
- * the worktrees page's force retry on a stale row), so the salvage guard lives
- * at the shared chokepoint rather than in each of them.
- *
- * Real git, real files, real destruction: the assertions read the recovered
- * content back out of the object database AFTER the directory is gone, because
- * a snapshot nobody can restore from is the failure this exists to prevent.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -48,7 +33,6 @@ afterEach(() => {
   fs.rmSync(tmpRoot, { recursive: true, force: true })
 })
 
-/** A worktree holding one modified tracked file and one never-added file. */
 function dirtyWorktree(branch: string): string {
   const wt = path.join(tmpRoot, branch)
   git(repo, "worktree", "add", "-q", wt, "-b", branch)
@@ -73,21 +57,13 @@ test("a force-removed worktree's uncommitted work is recoverable from the salvag
   expect(record).not.toBeNull()
   expect(record?.ref).toMatch(/^refs\/rove\/salvage\/feature-\d{8}T\d{6}Z$/)
 
-  // The recovery a user actually performs, against the destroyed worktree.
   expect(git(repo, "show", `${record?.ref}:never-added.txt`)).toBe("brand new file\n")
   expect(git(repo, "show", `${record?.ref}:tracked.txt`)).toBe("committed\nuncommitted edit\n")
 
-  // Reachable by ref, so `gc` can't reap it and `for-each-ref` finds it.
   expect(git(repo, "for-each-ref", "refs/rove/salvage", "--format=%(refname)")).toContain(record?.ref)
 })
 
 test("a bulk ignored tree stays out of the snapshot", async () => {
-  // The exclusion is by SIZE, not by ignored-ness — `.gitignore` says "don't
-  // track this", not "this isn't the user's work", and gitignored notes are
-  // now rescued (see `salvage-ignored.test.ts` for both directions). What
-  // still has to hold is that a dependency tree cannot bloat the snapshot, so
-  // this one is genuinely over the per-entry budget: 70 MB of real bytes, not
-  // a sparse file (`du` reports a sparse file's allocated size, which is 0).
   const wt = dirtyWorktree("ignored")
   fs.mkdirSync(path.join(wt, "node_modules"))
   fs.writeFileSync(path.join(wt, "node_modules", "big.bin"), Buffer.alloc(70 * 1024 * 1024))
@@ -102,8 +78,6 @@ test("a bulk ignored tree stays out of the snapshot", async () => {
 
   const ref = (salvaged as { ref: string } | null)?.ref
   expect(git(repo, "ls-tree", "-r", "--name-only", String(ref))).not.toContain("node_modules")
-  // The ordinary dirty work is still there — the budget skipped one entry,
-  // it did not abandon the snapshot.
   expect(git(repo, "show", `${ref}:never-added.txt`)).toBe("brand new file\n")
 })
 
@@ -140,15 +114,6 @@ test("an unforced removal of a clean worktree takes no snapshot", async () => {
   expect(called).toBe(false)
 })
 
-/**
- * A snapshot that reports success while holding a POINTER instead of the work.
- *
- * `git add -A` stages a submodule (and a nested worktree) as a `160000`
- * gitlink — its commit SHA, never its file contents. The ref was written, the
- * audit line told the user to `git restore --source=<ref>`, and the file was
- * in neither the tree nor the SHA the gitlink names. Silence about that is the
- * failure; the record has to say which paths it could not take.
- */
 test("a submodule's uncommitted work is reported as uncaptured, not silently missed", async () => {
   const child = path.join(tmpRoot, "child")
   fs.mkdirSync(child)
@@ -177,25 +142,10 @@ test("a submodule's uncommitted work is reported as uncaptured, not silently mis
 
   const record = salvaged as unknown as { ref: string; uncaptured: readonly string[] } | null
   expect(record?.ref).toBeTruthy()
-  // The snapshot genuinely cannot hold it — the point is that it says so.
   expect(git(repo, "ls-tree", "-r", "--name-only", record?.ref as string)).not.toContain("subwork.txt")
   expect(record?.uncaptured).toEqual(["vendor/child"])
 })
 
-/**
- * A file the repo TRACKS whose path its own `.gitignore` also covers.
- *
- * That combination is ordinary — a committed `dist/README.md` under `dist/`, a
- * committed `server.log` under `*.log` — and the snapshot silently dropped
- * every uncommitted edit to it. The throwaway index was created EMPTY, so git
- * saw those paths as untracked and `.gitignore` applied; the `add -f` rescue
- * pass could not cover for it either, because its input is
- * `git status --ignored`, which reports a tracked file as ` M` and never `!!`.
- *
- * The assertion is the recovered CONTENT, plus the diff direction: the broken
- * snapshot did not merely omit the files, it recorded them as deletions while
- * reporting a clean salvage.
- */
 test("a tracked file that .gitignore also matches keeps its uncommitted edits", async () => {
   fs.mkdirSync(path.join(repo, "dist"))
   fs.writeFileSync(path.join(repo, "dist", "README.md"), "committed\n")
@@ -222,23 +172,9 @@ test("a tracked file that .gitignore also matches keeps its uncommitted edits", 
   expect(ref).toBeTruthy()
   expect(git(repo, "show", `${ref}:dist/README.md`)).toBe("committed\nuncommitted edit\n")
   expect(git(repo, "show", `${ref}:server.log`)).toBe("committed\nuncommitted edit\n")
-  // Recorded as edits, not as the deletions the empty index produced.
   expect(git(repo, "diff", "--stat", `${ref}^`, ref as string)).not.toContain("deletion")
 })
 
-/**
- * Two force-removes inside the same second.
- *
- * The ref name carries only a second-resolution stamp and a lossy slug
- * (`feat/login` and `feat-login` flatten together), and `git update-ref`
- * overwrites unconditionally — so deleting a batch of tasks, which lands
- * several removals in one second by construction, left the first snapshot as a
- * dangling commit reachable from nothing. Both callers were handed a ref and
- * told their work was saved.
- *
- * The clock is pinned because the bug is invisible whenever the two calls
- * happen to straddle a second boundary.
- */
 test("two salvages in the same second both stay recoverable", async () => {
   const exec = new LocalExecHost()
   const deps = {
@@ -257,17 +193,12 @@ test("two salvages in the same second both stay recoverable", async () => {
 
   const refs = [await salvageOf("feat/login", "WORK-A"), await salvageOf("feat-login", "WORK-B")]
 
-  // Distinct names, and BOTH still resolve — the second write must not have
-  // been allowed to take the first one's name.
   expect(new Set(refs).size).toBe(2)
   expect(git(repo, "show", `${refs[0]}:only.txt`)).toBe("WORK-A\n")
   expect(git(repo, "show", `${refs[1]}:only.txt`)).toBe("WORK-B\n")
   expect(git(repo, "for-each-ref", "refs/rove/salvage", "--format=%(refname)").trim().split("\n")).toHaveLength(2)
 })
 
-/** A branch with no ASCII in it must still be identifiable in the ref name.
- *  The old `[^A-Za-z0-9._-]` filter erased it to the empty string, so every
- *  non-ASCII branch's snapshot was called `detached-<stamp>`. */
 test("a non-ASCII branch name survives into the salvage ref", () => {
   expect(salvageRef("修复/登录问题", new Date("2026-01-02T03:04:05Z"))).toBe(
     "refs/rove/salvage/修复-登录问题-20260102T030405Z",

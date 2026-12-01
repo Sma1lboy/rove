@@ -1,13 +1,3 @@
-/**
- * Freeze/restore against REAL PTY children (`/bin/cat` echo) and the REAL
- * per-session file store — the end-to-end half of the contract the fake
- * driver tests in test/daemon can't cover: a thawed session's respawn must
- * produce a working terminal, and the replay must be the pre-restart bytes.
- *
- * Lives in test/render (the bun-test track) for the same reason as
- * pty-host.test.ts: `Bun.spawn(..., { terminal })` needs the Bun runtime.
- */
-
 import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -70,13 +60,11 @@ describe("PtyHost freeze/restore with real PTYs", () => {
     hostA.write("t1::tab-1", "before-restart\n")
     await until(() => dataText(first.frames).includes("before-restart"))
 
-    // The host process ends: children are ended, freeze records stay.
     await hostA.shutdown()
-    expect(hosts.splice(0).includes(hostA)).toBe(true) // removed so afterEach skips it
+    expect(hosts.splice(0).includes(hostA)).toBe(true)
     const records = loadFrozenSessions(freezeDir)
     expect(records.map((r) => r.key)).toEqual(["t1::tab-1"])
 
-    // The next host incarnation thaws the record; the first open respawns.
     const hostB = makeHost({ freeze: fileFreezeSink(freezeDir) })
     expect(hostB.restoreFrozen(records)).toBe(1)
     const second = collector()
@@ -91,13 +79,6 @@ describe("PtyHost freeze/restore with real PTYs", () => {
 
 describe("kill()", () => {
   test("leaves no frozen record once the child has actually exited", async () => {
-    // `kill` drops the record synchronously and then awaits `endChild`, so the
-    // `onExit` freeze runs a tick LATER and re-creates exactly the file the
-    // drop removed — with a fresh `updatedAt` that outlives the TTL/cap prune.
-    // The next host incarnation then resurrects a tab the user closed and
-    // `pty.open` replays its old scrollback with `respawned: true`. Asserting
-    // right after `drop` (before the await) is green either way; the await is
-    // the whole test.
     const dir = makeFreezeDir()
     const host = makeHost({ freeze: fileFreezeSink(dir) })
     const { frames, sink } = collector()

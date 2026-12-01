@@ -92,8 +92,6 @@ describe("deriveTaskGroup — waiting on you", () => {
   })
 
   it("never derives a dead tab from the ABSENCE of an activity signal", () => {
-    // No activity record at all: a crashed engine and a task whose engine
-    // never started look identical, so neither may be claimed.
     expect(deriveTaskGroup({ task: task(), tabAlive: false, now: NOW })).toBe("unknown")
   })
 
@@ -112,7 +110,6 @@ describe("deriveTaskGroup — working", () => {
       reviewDecision: "APPROVED",
     } as const
     expect(deriveTaskGroup({ task: task({ prStatus }), activity: act("running"), now: NOW })).toBe("working")
-    // …and still sorts BELOW the groups that need a person.
     expect(taskGroupRank("working")).toBeGreaterThan(taskGroupRank("landing"))
   })
 

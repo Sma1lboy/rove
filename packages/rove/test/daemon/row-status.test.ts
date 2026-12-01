@@ -1,8 +1,3 @@
-/**
- * The daemon decides every rail's status (`row-status.ts`, `row-status-store.ts`);
- * clients only map it to glyphs (`lib/row-status-glyph.ts`).
- */
-
 import { deriveTaskActivity } from "@sma1lboy/rove-daemon/daemon/activity-registry"
 import { tabStatus, taskStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
 import { RowStatusStore, type StatusSession } from "@sma1lboy/rove-daemon/daemon/row-status-store"
@@ -148,7 +143,6 @@ describe("the store", () => {
     emit("attention.inbox", { items: [{ taskId: "t", tabId: "tab-1", state: "turn_complete", at: 10, unread: true }] })
     await flush()
     expect(latest().tabs["tab-1"]?.kind).toBe("unseen")
-    // A restored session is attention only while its Inbox episode is pending: acking it calms the rail.
     expect(latest().tabs["tab-2"]).toMatchObject({ kind: "idle", restored: true })
     emit("attention.inbox", {
       items: [

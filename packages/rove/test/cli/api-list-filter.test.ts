@@ -1,5 +1,3 @@
-/** `list --repo/--status/--activity`: the "which tasks need me" read without a jq pipeline. */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"

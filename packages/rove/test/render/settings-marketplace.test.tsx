@@ -1,14 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Settings → Marketplace, mounted for real: the listing joins against the
- * registry so an installed plugin is marked instead of offered again, and
- * enter on a row hands the ref to the installer and reports what came back.
- *
- * Nothing here is allowed to clone: both rows the test activates fail before
- * any network or filesystem work (one is already installed, the other is not
- * valid GitHub shorthand), which is exactly what makes the chord's wiring
- * observable without a real install.
- */
 
 import { afterAll, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
@@ -56,9 +46,6 @@ test("Marketplace marks installed plugins and reports an install it refused", as
   )
 
   const realFetch = globalThis.fetch
-  // Topic results land AFTER the first-party seeds, so the two rows under
-  // test are the last two — reachable by wrapping upward from row 0, with no
-  // dependence on how many seeds the fallback list happens to carry.
   globalThis.fetch = (async () => ({
     ok: true,
     json: async () => ({
@@ -84,19 +71,17 @@ test("Marketplace marks installed plugins and reports an install it refused", as
       return await waitForFrameText(frame, outcome)
     }
 
-    // General → Engines → Auto routing → Plugins → Marketplace
     await repeat(5, () => press("j"))
     const listing = await waitForFrameText(frame, "you/rove-thing")
-    // Joined against the registry: the tag replaces the star count.
     expect(listing).toContain("installed")
     expect(listing).not.toContain("★12")
 
-    await press("l") // into the body, row 0
-    await press("k") // wrap to the last row — the invalid ref
+    await press("l")
+    await press("k")
     const refused = await enter("install failed")
     expect(refused).toContain("GitHub shorthand")
 
-    await press("k") // → you/rove-thing, the installed one
+    await press("k")
     await enter("already installed as acme.thing")
   } finally {
     globalThis.fetch = realFetch

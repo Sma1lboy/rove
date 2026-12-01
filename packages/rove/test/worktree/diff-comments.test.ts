@@ -107,7 +107,6 @@ describe("commentRange", () => {
   })
 
   it("collapses a non-monotonic range to the cursor line", () => {
-    // rows 1 (del old:2) → 2 (add new:2): display lines don't order.
     expect(commentRange(rows, 2, 1)).toEqual({ line: 2 })
   })
 
@@ -139,11 +138,10 @@ describe("computeReviewPaint", () => {
       comment({ id: "c3", filePath: "other.ts", line: 1 }),
     ]
     const paint = computeReviewPaint(rows, 0, null, comments, "a.ts")
-    // display lines 2..3 → rows 1 (del old:2), 2 (add new:2), 3 (add new:3)
     expect(paint.get(1)).toBe("note")
     expect(paint.get(2)).toBe("note")
     expect(paint.get(3)).toBe("note")
-    expect(paint.get(4)).toBeUndefined() // sent comment (line 4) not painted
+    expect(paint.get(4)).toBeUndefined()
     expect(paint.get(0)).toBe("cursor")
   })
 })
@@ -168,8 +166,6 @@ describe("commentAtRow", () => {
   })
 
   it("ignores notes on another file and rows outside every range", () => {
-    // n2 sits on b.ts at the same display line, so this is the assertion that
-    // the file path is part of the match rather than incidental.
     expect(commentAtRow(rows, 1, notes, "c.ts")).toBeUndefined()
     expect(commentAtRow(rows, 1, notes, "b.ts")?.id).toBe("n2")
     expect(commentAtRow(rows, 0, notes, "a.ts")).toBeUndefined()
@@ -230,22 +226,17 @@ describe("buildDiffReview", () => {
     expect(sends[0]).toContain('User comment: "first"')
     const stored = kv.store.get(diffCommentsKey("t1")) as DiffComment[]
     expect(stored.every((c) => c.sentAt !== undefined)).toBe(true)
-    // A second send with nothing unsent is a no-op.
     review.send()
     expect(sends).toHaveLength(1)
   })
 
   it("keeps the notes unsent when the engine send is refused", () => {
-    // The whole point of the guard: `s` on a task with no engine session used
-    // to mark everything sent, so the footer read `0 unsent` and the batch was
-    // indistinguishable from a delivered one — forever.
     const kv = fakeKv()
     const review = buildDiffReview(kv, "t1", () => false)
     review.add({ filePath: "a.ts", line: 3, body: "keep me" })
     expect(review.send()).toBe(false)
     const stored = kv.store.get(diffCommentsKey("t1")) as DiffComment[]
     expect(unsentComments(stored)).toHaveLength(1)
-    // And a later send that DOES reach an engine still delivers it.
     const sends: string[] = []
     const live = buildDiffReview(kv, "t1", (text) => {
       sends.push(text)
@@ -288,7 +279,6 @@ describe("two clients on one task's notes", () => {
     rmSync(home, { recursive: true, force: true })
   })
 
-  // Two windows, each with the copy of state.json it booted with; neither has had the other's push yet.
   it("a note added in one window survives a note added in another", () => {
     const a = createKvCore()
     const b = createKvCore()
@@ -298,7 +288,6 @@ describe("two clients on one task's notes", () => {
     b.flush()
     const onDisk = createKvCore().get(diffCommentsKey("t1")) as DiffComment[]
     expect(onDisk.map((c) => c.body)).toEqual(["from b", "from a"])
-    // The window sees the other's note at once, not after the next push.
     expect((a.get(diffCommentsKey("t1")) as DiffComment[]).map((c) => c.body)).toEqual(["from b", "from a"])
   })
 
@@ -337,7 +326,6 @@ describe("two clients on one task's notes", () => {
     buildDiffReview(a, "t1", () => true).add({ filePath: "a.ts", line: 1, body: "sent" })
     const sent: string[] = []
     const review = buildDiffReview(a, "t1", (text) => {
-      // The other window adds a note while this batch is on its way to the engine.
       buildDiffReview(b, "t1", () => true).add({ filePath: "a.ts", line: 2, body: "late" })
       sent.push(text)
       return true
@@ -351,9 +339,6 @@ describe("two clients on one task's notes", () => {
 })
 
 describe("stale paths in the sent prompt", () => {
-  // The anchoring ceiling keeps a note on the path it was written against
-  // forever. When the branch renames or deletes that file, the prompt named a
-  // path the agent cannot open and said nothing about why.
   const note = { filePath: "src/parser.js", line: 2, body: "use String() not trim" }
   let root: string
 

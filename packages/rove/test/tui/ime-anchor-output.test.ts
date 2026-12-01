@@ -34,7 +34,6 @@ function collectingOutput() {
   }
 }
 
-/** Cuts `s` into chunks whose widths rotate with `seed`, so chunk boundaries land everywhere. */
 function rotatingChunks(s: string, seed: number): string[] {
   const out: string[] = []
   for (let offset = 0; offset < s.length; ) {
@@ -45,7 +44,6 @@ function rotatingChunks(s: string, seed: number): string[] {
   return out
 }
 
-/** Every split point strictly inside `s`. */
 const splitsOf = (s: string): number[] => Array.from({ length: s.length - 1 }, (_, i) => i + 1)
 
 describe("ImeAnchorController", () => {

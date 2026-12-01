@@ -1,14 +1,3 @@
-/**
- * Pins the issue-chat prompt contract — the shared builders in
- * `rove-daemon/prompts/issue-prompts.ts` that the TUI
- * (state/issue-chat.ts) sends.
- * Both prompts frame the story (#id + title + body) and
- * end with the daemon-owned `issue-update … done` instruction; the
- * worktree prompt carries the worktree/merge discipline, the project prompt
- * replaces it with the stay-on-checkout note. A drift here changes what
- * every story-spawned agent is told to do.
- */
-
 import {
   issueChatTaskTitle,
   issueProjectPrompt,
@@ -76,7 +65,6 @@ describe("image placeholders in the body", () => {
   })
 
   test("a body with a deleted middle placeholder resumes past the highest index, not the count", () => {
-    // images[1] was edited out of the draft, so two lines remain at indices 0 and 2.
     const body = "images[0]: /a.png\nimages[2]: /c.png"
     expect(nextPlaceholderIndex(body)).toBe(3)
     expect(withImagePlaceholders(body, ["/d.png"])).toBe("images[0]: /a.png\nimages[2]: /c.png\nimages[3]: /d.png")

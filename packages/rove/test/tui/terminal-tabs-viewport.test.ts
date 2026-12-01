@@ -1,16 +1,3 @@
-/**
- * Viewport tabs (`EngineTab.ptyTask`) + the daemon's tab store — the kanban
- * `projectWorktree` / `project` placement mechanics.
- *
- * Why these matter: a viewport tab presents another task's session inside
- * the PROJECT workspace. If its PTY key, cwd, or launch identity drift from
- * the referenced task, the project strip would spawn a SECOND session on
- * the story's worktree (duplicate engines, orphaned PTYs) instead of
- * attaching to the one the kanban start launched — and the daemon append is
- * what makes a non-mounted workspace render the new tab at all. The daemon
- * mints the appended tab's id, so no other client can be minting the same one.
- */
-
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -41,7 +28,6 @@ afterEach(() => {
   fs.rmSync(tmpHome, { recursive: true, force: true })
 })
 
-/** A daemon whose `main-task` already shows one tab (tab-1), attached and loaded. */
 async function withDaemon(): Promise<TabsSyncDaemon> {
   const strip: SharedTabs = {
     tabs: [{ kind: "engine", id: "tab-1", title: null, ordinal: 1 }],
@@ -67,7 +53,6 @@ describe("viewport tab key/cwd", () => {
   it("attaches to the referenced task's FIRST session and runs in its worktree", () => {
     expect(tabPtyKeyFor("main-task", viewport)).toBe("child-task::tab-1")
     expect(tabCwdFor(viewport, "/repo/main")).toBe("/wt/child")
-    // Ordinary tabs stay keyed under their own task.
     const plain = initialTabs().tabs[0]
     expect(tabPtyKeyFor("main-task", plain)).toBe("main-task::tab-1")
     expect(tabCwdFor(plain, "/repo/main")).toBe("/repo/main")
@@ -77,7 +62,6 @@ describe("viewport tab key/cwd", () => {
 describe("appendBackgroundEngineTab", () => {
   it("appends after the existing strip under an id the daemon mints, keeping the given sessionId", async () => {
     const { store, tabs } = await withDaemon()
-    // Another client holds tab-2 and tab-3 from the daemon's counter.
     store.reserve("main-task", 2)
     const tab = await appendBackgroundEngineTab("main-task", {
       vendor: "claude",
@@ -94,7 +78,6 @@ describe("appendBackgroundEngineTab", () => {
       spawned: true,
       ptyTask: { id: "child-task", worktree: "/wt/child" },
     })
-    // The daemon holds it after the existing strip, and the view shows the daemon's tabs.
     expect(tabs("main-task")?.tabs.map((t) => t.id)).toEqual(["tab-1", "tab-4"])
     expect(tabsByTask.get("main-task")?.tabs.map((t) => t.id)).toEqual(["tab-1", "tab-4"])
   })

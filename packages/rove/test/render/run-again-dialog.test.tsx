@@ -1,17 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Run-again confirm (`component/run-again-dialog.tsx`) — REAL keypresses
- * against the mounted view.
- *
- * The load-bearing property is that the brief survives the round trip
- * VERBATIM: the whole point of the entry is re-running the exact words, and a
- * flattened or clipped multi-line brief looks completely correct on screen
- * while re-running something the user never wrote. So the tests assert the
- * blank line and the trailing constraint, not just the opening sentence.
- *
- * The second is the commit mapping. Confirming CREATES a task, so a stray
- * Enter must not land on cancel and a stray Escape must not land on confirm.
- */
 
 import { describe, expect, test } from "bun:test"
 import { RunAgainDialogView } from "../../src/tui-react/component/run-again-dialog"
@@ -41,10 +28,7 @@ describe("RunAgainDialogView", () => {
     expect(f).toContain("Run again")
     expect(f).toContain("seed the brief")
     expect(f).toContain("Print the third line of README.md.")
-    // The constraint after the blank line is the half a single-line preview
-    // would have dropped.
     expect(f).toContain("do not edit anything")
-    // And it says what confirming does — a new task, not a restart in place.
     expect(f).toContain("new task")
   })
 
@@ -59,8 +43,6 @@ describe("RunAgainDialogView", () => {
   })
 
   test("up/down scroll the brief instead of moving between the buttons", async () => {
-    // The two gestures share one dialog; if `down` were wired to the button
-    // row, a user scrolling a long brief would silently arm Cancel.
     const p = mount(Array.from({ length: 60 }, (_, i) => `line ${i}`).join("\n"))
     const { frame, mockInput } = await p
     await frame()

@@ -41,7 +41,6 @@ describe("attached screen approval", () => {
       },
     )
     try {
-      // Activity broadcasts precede inbox persistence; the inbox event confirms both are ready.
       await blocked
       expect(states.at(-1)).toBe("permission_needed")
       expect(await client.request("attention.list", {})).toMatchObject({

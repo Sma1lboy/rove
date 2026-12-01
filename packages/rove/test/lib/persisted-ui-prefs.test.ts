@@ -1,24 +1,8 @@
-/**
- * readPersistedUiPrefs — the pane subprocess's read-only view of the outer
- * TUI's state.json. Pinned: theme names are validated against the registry
- * (a stale name falls back), the transparent/focus-accent/locale fields
- * validate independently, and a missing/corrupt file yields full defaults
- * instead of throwing (a pane must always render).
- *
- * `transparentBackground` has no fixed default any more — an ABSENT key
- * resolves through `defaultTransparentBackground()`, which is opaque on
- * Windows and transparent everywhere else. The assertions below compare
- * against that function rather than a literal, so the suite means the same
- * thing on every platform; the platform split itself is pinned separately.
- */
-
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
-// Stub the theme registry to a controlled set so the fallback assertions
-// don't depend on the full bundled-theme list.
 vi.mock("../../src/tui/context/theme-core", () => ({
   FOCUS_ACCENT_SLOTS: ["primary", "success", "info"] as const,
   THEME_MODE_PREFERENCES: ["dark", "light", "auto"] as const,
@@ -30,7 +14,6 @@ const { defaultTransparentBackground, readPersistedUiPrefs } = await import(
   "@sma1lboy/rove-core/lib/persisted-ui-prefs.ts"
 )
 
-/** What an unset `transparentBackground` resolves to on THIS platform. */
 const UNSET_TRANSPARENT = defaultTransparentBackground()
 
 let home: string
@@ -79,9 +62,6 @@ describe("readPersistedUiPrefs", () => {
     expect(readPersistedUiPrefs("claude").theme).toBe("claude")
   })
 
-  // A host that loaded ~/.rove/themes first knows more than the bundled set.
-  // Without this seam every `rove theme add` theme reverts to the fallback on
-  // the next boot — which is most themes now that only three ship bundled.
   test("a caller-supplied registry check keeps a user-installed theme", () => {
     writeState(JSON.stringify({ activeTheme: "gruvbox" }))
     expect(readPersistedUiPrefs("claude").theme).toBe("claude")
@@ -93,8 +73,8 @@ describe("readPersistedUiPrefs", () => {
     writeState(
       JSON.stringify({
         activeTheme: "claude",
-        themeMode: "sepia", // unknown → dark, the mode every earlier release drew
-        transparentBackground: "yes", // garbage → the platform default; only a real boolean overrides
+        themeMode: "sepia",
+        transparentBackground: "yes",
         focusAccent: "not-a-slot",
         locale: "xx-nope",
       }),
@@ -104,11 +84,10 @@ describe("readPersistedUiPrefs", () => {
     expect(prefs.themeMode).toBe("dark")
     expect(prefs.transparent).toBe(UNSET_TRANSPARENT)
     expect(prefs.focusAccent).toBeNull()
-    expect(prefs.locale).toBe("en") // DEFAULT_LOCALE
+    expect(prefs.locale).toBe("en")
   })
 
   test("missing or corrupt state.json yields full defaults, never throws", () => {
-    // no file at all
     expect(readPersistedUiPrefs("claude")).toEqual({
       theme: "claude",
       themeMode: "dark",
@@ -116,8 +95,6 @@ describe("readPersistedUiPrefs", () => {
       focusAccent: null,
       locale: "en",
     })
-    // An explicitly stored boolean always wins over the platform default,
-    // in BOTH directions — a Windows user who chose transparency keeps it.
     writeState(JSON.stringify({ transparentBackground: false }))
     expect(readPersistedUiPrefs("claude").transparent).toBe(false)
     writeState(JSON.stringify({ transparentBackground: true }))
@@ -129,10 +106,6 @@ describe("readPersistedUiPrefs", () => {
 })
 
 describe("defaultTransparentBackground", () => {
-  // Windows Terminal ships acrylic/background images on by default, and in
-  // transparent mode nothing in Rove paints an opaque cell — so any cell the
-  // renderer skips shows the wallpaper instead of the last frame. Opaque is
-  // the Windows default; every POSIX platform keeps transparency.
   test("opaque on Windows, transparent everywhere else", () => {
     expect(defaultTransparentBackground("win32")).toBe(false)
     expect(defaultTransparentBackground("darwin")).toBe(true)

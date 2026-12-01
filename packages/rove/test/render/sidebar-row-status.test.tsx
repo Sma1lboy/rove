@@ -1,14 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The sidebar draws the daemon's row status (`row.status`) and nothing else.
- *
- * - a TASK row shows the status of its conversation: spinner, `?`, `!` (amber
- *   for a rate limit, red for an error), `●` for a finish nobody has seen,
- *   `○` at rest; a task-level job or deletion (`busy`) spins over any of them;
- * - a migrated child shows the status of the parent's tab its conversation
- *   still lives in;
- * - the workspace reports what it shows (`ui.viewing`) as the tab changes.
- */
 
 import { afterEach, expect, test } from "bun:test"
 import type { BoxRenderable } from "@opentui/core"
@@ -30,7 +20,6 @@ import {
 import { dotsGlyph, litDots } from "../../src/tui/lib/status-dots"
 import { act, renderComponent, waitForFrameText } from "./harness"
 
-/** The 3×3 mark a task row draws for `look`, and every frame of the working ripple. */
 const mark = (look: DotLook): string => dotsGlyph(litDots(look, 0))
 const WORKING = Array.from({ length: 12 }, (_, tick) => dotsGlyph(litDots("working", tick * 100)))
 
@@ -64,14 +53,12 @@ function seed(task: RowStatus): void {
   resetRowStatusForTests({ alpha: { task, tabs: {} } })
 }
 
-/** The task row's glyph cell: its text (the last cell of the row, after any cloud) and ink. */
 async function taskCell(task: Task = TASK): Promise<{ text: string; fg: number[] | undefined }> {
   const { spans } = await renderComponent(
     <WorktreeTreeRow rowId={task.id} flatIndex={0} task={task} shared={shared()} />,
     { width: 30, height: 3 },
   )
   const label = task.title
-  // Joined per line: a running label may shimmer, one span per character.
   const line = (await spans()).lines.find((l) =>
     l.spans
       .map((s) => s.text)
@@ -79,7 +66,6 @@ async function taskCell(task: Task = TASK): Promise<{ text: string; fg: number[]
       .includes(label),
   )
   const text = (line?.spans.map((s) => s.text).join("") ?? "").split(label)[1]?.trim().split(/\s+/).pop() ?? ""
-  // A quiet glyph shares the label's muted ink, so the two may come back as one span.
   const cell = line?.spans.find((s) => text.length > 0 && s.text.includes(text))
   return { text, fg: cell?.fg?.toInts() }
 }
@@ -102,7 +88,6 @@ test("a task row draws the daemon's status for its conversation", async () => {
   const errored = await statusCell({ kind: "attention", reason: "error", since: NOW })
   expect(limited.text).toBe(mark("waiting"))
   expect(errored.text).toBe(mark("error"))
-  // A wait you can clear is amber like a question, a failure is red.
   expect(limited.fg).toEqual(asks.fg)
   expect(limited.fg).not.toEqual(errored.fg)
 
@@ -136,7 +121,6 @@ test("a migrated child draws the status of the parent's tab its conversation liv
 })
 
 test("another machine's task row shows the status built from the hub's relayed tab readings", async () => {
-  // Not in the local snapshot: the store builds it from relayed engine-state.
   acceptRemoteActivity(
     new Map(),
     new Map([
@@ -165,10 +149,8 @@ test("a task-level job spins the task row", async () => {
   expect(WORKING.some((frame) => row.includes(frame))).toBe(true)
 })
 
-/** The shown tab, as a module store the way the workspace reads the daemon's tabs (`tabs-sync.ts`). */
 const shownTab = createStateCell("tab-1")
 
-/** Stands in for the workspace pane: reports the tab it shows. */
 function Viewer() {
   const tab = useAccessor(shownTab)
   useViewingReport("alpha", tab)
@@ -191,13 +173,11 @@ test("switching tabs reports ui.viewing for the new tab, and leaving reports non
   const { frame, destroy } = await renderComponent(<Viewer />, { width: 20, height: 2 })
   await frame()
   await act(async () => shownTab.set("tab-2"))
-  // The report is an async effect: poll for it rather than sleep.
   await waitForFrameText(async () => JSON.stringify(viewing), '["alpha","tab-2"]')
   expect(viewing).toEqual([
     ["alpha", "tab-1"],
     ["alpha", "tab-2"],
   ])
   destroy()
-  // The unmount report rides a cleanup effect: poll for it.
   expect(await waitForFrameText(async () => JSON.stringify(viewing.at(-1)), "[null,null]")).toBe("[null,null]")
 })

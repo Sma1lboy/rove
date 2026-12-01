@@ -1,14 +1,3 @@
-/**
- * The pure half of `tab-snapshot.ts`: joining a persisted tab snapshot against
- * hosted-session liveness (`joinTaskTabs`) and the `.running` rule built on it
- * (`hasLiveEngineTab`). Both are total functions over their arguments.
- *
- * Split from `api-tab-snapshot.test.ts`, which covers the WRITERS — those need
- * a temp HOME and a real `state.json` on disk, and this half touches no
- * filesystem at all. Keeping them together meant every read-side case paid for
- * a home fixture it never used.
- */
-
 import { hasLiveEngineTab } from "@sma1lboy/rove-api/cli/api/task-running.ts"
 import { findHostedEngineKey } from "@sma1lboy/rove-core/engine/hosted-session.ts"
 import { joinTaskTabs } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
@@ -39,15 +28,12 @@ describe("hasLiveEngineTab (the get-task/collect .running rule)", () => {
     ])
     const sessions = [
       { key: "t1::tab-1", alive: false },
-      { key: "t1::tab-2", alive: true }, // command tab — a paste target this must never bless
-      { key: "t2::tab-1", alive: true }, // someone else's task
+      { key: "t1::tab-2", alive: true },
+      { key: "t2::tab-1", alive: true },
     ]
     expect(hasLiveEngineTab(snap, "t1", sessions)).toBe(false)
   })
 
-  // keepAlive `exec`s a login shell where an engine exits, so the PTY outlives
-  // the engine by hours. Session liveness alone reported those tasks as
-  // running the whole time.
   it("a live PTY whose ENGINE is gone does not count as running", () => {
     const snap = snapshot([{ kind: "engine", id: "tab-1", title: null, ordinal: 1 }])
     const sessions = [{ key: "t1::tab-1", alive: true }]
@@ -73,7 +59,7 @@ describe("joinTaskTabs", () => {
     } as unknown as TabsState
     const rows = joinTaskTabs(snap, "t1", [
       { key: "t1::tab-2", alive: true, title: "Fix the login redirect" },
-      { key: "t1::tab-1::leaf-2", alive: true }, // split shell leaf — not the tab itself
+      { key: "t1::tab-1::leaf-2", alive: true },
     ])
     expect(rows).toEqual([
       {
@@ -110,9 +96,9 @@ describe("joinTaskTabs", () => {
 
   it("a live foreground-walk verdict overrides the recorded liveVendor", () => {
     const snap = vendorSnap([
-      { kind: "command", id: "tab-1", title: null, ordinal: 1 }, // shell, user typed claude
-      { kind: "engine", id: "tab-2", title: null, ordinal: 2, liveVendor: "codex" }, // ctrl+C'd
-      { kind: "engine", id: "tab-3", title: null, ordinal: 3, liveVendor: "codex" }, // not walked
+      { kind: "command", id: "tab-1", title: null, ordinal: 1 },
+      { kind: "engine", id: "tab-2", title: null, ordinal: 2, liveVendor: "codex" },
+      { kind: "engine", id: "tab-3", title: null, ordinal: 3, liveVendor: "codex" },
     ])
     const rows = joinTaskTabs(
       snap,
@@ -124,9 +110,8 @@ describe("joinTaskTabs", () => {
       ],
       {},
       new Map([
-        ["t1::tab-1", "claude"], // shell running a live engine → lights up
-        ["t1::tab-2", null], // walked, engine-free → goes dark
-        // tab-3 absent: couldn't look → recorded value stands
+        ["t1::tab-1", "claude"],
+        ["t1::tab-2", null],
       ]),
     )
     expect(rows.map((r) => r.liveVendor)).toEqual(["claude", null, "codex"])
@@ -170,9 +155,6 @@ describe("joinTaskTabs", () => {
     ])
   })
 
-  // An unreachable pty host answers nothing. Rendering that as `alive: false`
-  // asserts a death nobody observed, and a cleanup loop deletes worktrees on
-  // it — so every liveness field on every row goes to `null` instead.
   it("an unasked pty host leaves every liveness field null, not false", () => {
     const snap = { tabs: [{ kind: "engine", id: "tab-1", title: null, ordinal: 1 }] } as unknown as TabsState
     const rows = joinTaskTabs(snap, "t1", null)
@@ -183,8 +165,6 @@ describe("joinTaskTabs", () => {
   })
 
   it("a task with no snapshot still lists its live sessions as unregistered rows", () => {
-    // Returning [] here would make an alive engine invisible to the
-    // discovery read.
     expect(joinTaskTabs(undefined, "t1", [{ key: "t1::tab-1", alive: true }])).toEqual([
       {
         id: "tab-1",
@@ -204,8 +184,6 @@ describe("joinTaskTabs", () => {
   })
 
   it("surfaces an alive session the snapshot does not list — the invisible engine", () => {
-    // The shape: snapshot holds only tab-2, yet the pty host has tab-1 +
-    // tab-2 alive, so tab-1 runs for hours with zero UI presence.
     const snap = {
       tabs: [{ kind: "engine", id: "tab-2", title: null, ordinal: 2 }],
       activeId: "tab-2",
@@ -228,8 +206,8 @@ describe("joinTaskTabs", () => {
       nextOrdinal: 3,
     } as unknown as TabsState
     const rows = joinTaskTabs(snap, "t1", [
-      { key: "t1::tab-1", alive: false }, // dead — the exit records answer for it
-      { key: "t1::tab-2::leaf-1", alive: true }, // split leaf — belongs to tab-2
+      { key: "t1::tab-1", alive: false },
+      { key: "t1::tab-2::leaf-1", alive: true },
       { key: "t1::tab-2", alive: true },
     ])
     expect(rows.map((r) => r.id)).toEqual(["tab-2"])
@@ -239,9 +217,6 @@ describe("joinTaskTabs", () => {
     ({ tabs: [{ kind: "engine", id, title: null, ordinal: 1 }], activeId: id, nextOrdinal: 2 }) as TabsState
 
   it("takes the durable record's banner code when the live host's exit has none", () => {
-    // The host's in-memory exit is fresher but carries only a wait status, and
-    // a SIGKILLed session has no code in one. The record for the same death
-    // recovered the engine's from the wrapper banner.
     const at = "2026-08-11T00:00:00.000Z"
     const rows = joinTaskTabs(
       oneTabSnap("tab-1"),
@@ -268,14 +243,10 @@ describe("joinTaskTabs", () => {
       tail: ["Error: ENOSPC: no space left on device", "  at write (node:fs)"],
     }
     const rows = joinTaskTabs(oneTabSnap("tab-1"), "t1", [], { "t1::tab-1": record })
-    // `layer` is added by the join: this key is structurally the PTY layer.
     expect(rows[0]?.exit).toEqual({ ...record, layer: "pty" })
   })
 
   it("a stale record never captions a NEWER death — different `at`, no tail borrowed", () => {
-    // The key was reopened and died again: the host's fresh exit wins, and the
-    // previous incarnation's tail must not be attached to it as if it were the
-    // cause. Wrong output on a real death is worse than no output.
     const fresh = { code: 137, signal: "SIGKILL", at: "2026-08-12T00:00:00.000Z" }
     const older = { code: 1, signal: null, at: "2026-08-11T00:00:00.000Z", tail: ["from the PREVIOUS incarnation"] }
     const rows = joinTaskTabs(oneTabSnap("tab-1"), "t1", [{ key: "t1::tab-1", alive: false, exit: fresh }], {
@@ -286,11 +257,6 @@ describe("joinTaskTabs", () => {
   })
 
   it("a snapshot claiming a live engine loses to the pty truth: dead reads dead, with its cause", () => {
-    // The round-health divergence (the reason `list`'s cached `running` lies):
-    // a mounted TUI recorded `liveVendor: claude` on this tab, then the engine
-    // crashed. The snapshot still SAYS an engine is there. Process truth must
-    // win on `alive`/`running`, and the exit cause must come back with it —
-    // a coordinator polling this must never be told the worker is still going.
     const snap = {
       tabs: [{ kind: "engine", id: "tab-1", title: null, ordinal: 1, liveVendor: "claude" }],
       activeId: "tab-1",
@@ -304,12 +270,6 @@ describe("joinTaskTabs", () => {
     expect(hasLiveEngineTab(snap, "t1", sessions)).toBe(false)
   })
 
-  // The live incident: a worker's engine was SIGTERMed, `inspect` held the
-  // whole record, and `get-task`/`collect` answered `exit: null` for two
-  // hours. Two independent reasons, both gone now — the row only looked for
-  // an exit when the SESSION was dead (an engine-layer record is by
-  // definition the session-alive case), and it looked under the bare key
-  // while engine records live under `<key>#engine`.
   describe("engine-layer exit on a tab whose session outlived its engine", () => {
     const engineRecord = {
       code: 143,
@@ -333,7 +293,6 @@ describe("joinTaskTabs", () => {
     })
 
     it("says nothing while an engine is running — a stale record must not caption a live one", () => {
-      // The tab restarted its engine after the death. The record is history.
       const rows = joinTaskTabs(
         oneTabSnap("tab-1"),
         "t1",
@@ -368,13 +327,6 @@ describe("joinTaskTabs", () => {
   })
 })
 
-/**
- * `send` and `.running` must not disagree about which tabs hold an engine.
- * They used to: delivery walked the launch argv while `.running` read the
- * persisted `kind` label, so a live session missing from the snapshot — the
- * `unregistered` shape `joinTaskTabs` renders a row for — was a tab `send`
- * delivered to on a task `get-task` reported as stopped.
- */
 describe("the engine-tab judgement is shared with delivery", () => {
   const shellLaunch = (inner: string): readonly string[] => ["/bin/zsh", "-ilc", inner]
 
@@ -395,7 +347,6 @@ describe("the engine-tab judgement is shared with delivery", () => {
   ] as unknown as ReadonlyArray<{ name: string; sessions: PtySessionInfo[]; snapshot?: TabsState }>
 
   it.each(cases)("agrees on $name", ({ sessions, snapshot }) => {
-    // The premise: delivery finds a target here.
     expect(findHostedEngineKey(sessions, "t1")).not.toBeNull()
     expect(hasLiveEngineTab(snapshot, "t1", sessions)).toBe(true)
   })
@@ -410,7 +361,6 @@ describe("the engine-tab judgement is shared with delivery", () => {
     const sessions = [
       { key: "t1::tab-2", alive: true, command: shellLaunch("exec /opt/my-wrapper.sh") },
     ] as unknown as PtySessionInfo[]
-    // No vendor table names `my-wrapper.sh`, so both halves need the task's argv.
     expect(hasLiveEngineTab(undefined, "t1", sessions)).toBe(false)
     expect(hasLiveEngineTab(undefined, "t1", sessions, undefined, "my-wrapper.sh")).toBe(true)
     expect(findHostedEngineKey(sessions, "t1", "my-wrapper.sh")).toBe("t1::tab-2")

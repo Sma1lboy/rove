@@ -1,9 +1,3 @@
-/**
- * The Routines row's "last failed" line: a precheck that finds nothing to do is the routine working,
- * not a failure; a dispatch error, a firing held on an unreported tick, or a delivery its engine
- * ended with no report is.
- */
-
 import type { AutomationRun } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { Delivery } from "@sma1lboy/rove-daemon/daemon/delivery-contracts"
 import { lastRoutineFailure } from "@sma1lboy/rove-daemon/daemon/delivery-ops"

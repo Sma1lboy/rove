@@ -1,13 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * A freeze-restored conversation must not read as a quiet one.
- *
- * The pty host thaws a dead session with its scrollback intact and marks it
- * `restored`; opening such a tab silently re-runs the recorded launch
- * command. The row used to wear `○` — the one glyph that means "nothing to
- * do here". The daemon now folds the host's session list into the row
- * status (`attention`, reason `restored`), so the task row draws what it is told.
- */
 
 import { afterEach, expect, test } from "bun:test"
 import type { BoxRenderable } from "@opentui/core"
@@ -58,8 +49,6 @@ async function glyphOf(status: TabStatus): Promise<string> {
 afterEach(() => resetRowStatusForTests())
 
 test("a restored tab wears the attention glyph, a quiet one does not", async () => {
-  // Both rows carry NO engine activity, which is exactly the case the bug hid
-  // in: only the host knows the session is a corpse awaiting respawn.
   const quiet = await glyphOf({ kind: "idle", since: 0, alive: true, restored: false, tracked: false })
   const restored = await glyphOf({
     kind: "attention",

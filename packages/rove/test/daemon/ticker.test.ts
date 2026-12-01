@@ -1,32 +1,17 @@
 import { startTicker } from "@sma1lboy/rove-daemon/daemon/ticker"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-/**
- * The shared daemon ticker.
- *
- * Seven collectors used to hand-roll this skeleton, and the three ways they
- * legitimately differ — ungated vs gated, a two-term gate, an immediate first
- * tick — are now explicit options rather than the shape of the code. The
- * brief that prompted the extraction warned that getting the first-tick timing
- * or the gate wrong "changes startup timing, not correctness, and no test will
- * catch it", so this file is that test.
- */
-
 describe("startTicker", () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
   it("is a no-op at tickMs <= 0, immediate pass included", () => {
-    // The harness boots a daemon with collectors zeroed, and `setInterval(fn, 0)`
-    // is a hot loop — which is what `quota-resume` and `quota-usage-cache` armed
-    // before they shared this guard.
     const run = vi.fn()
     const onStop = vi.fn()
     const stop = startTicker({ name: "t", tickMs: 0, immediate: true, run, onStop })
     vi.advanceTimersByTime(10_000)
     expect(run).not.toHaveBeenCalled()
     stop()
-    // A disabled ticker never started the collector, so it must not stop one.
     expect(onStop).not.toHaveBeenCalled()
   })
 
@@ -48,7 +33,7 @@ describe("startTicker", () => {
     const run = vi.fn()
     startTicker({ name: "t", tickMs: 100, immediate: true, gate: () => open, run })
 
-    expect(run).not.toHaveBeenCalled() // immediate pass, gate shut
+    expect(run).not.toHaveBeenCalled()
     vi.advanceTimersByTime(100)
     expect(run).not.toHaveBeenCalled()
     open = true
@@ -75,8 +60,6 @@ describe("startTicker", () => {
   })
 
   it("keeps ticking after a pass throws", async () => {
-    // A wedged reentrancy flag would silently stop the collector for the rest
-    // of the daemon's life, with only one log line to show for it.
     const run = vi.fn().mockRejectedValueOnce(new Error("boom")).mockResolvedValue(undefined)
     startTicker({ name: "t", tickMs: 100, immediate: true, run })
 
@@ -119,9 +102,6 @@ describe("startTicker", () => {
   })
 
   it("unrefs the timer", () => {
-    // Without this a gui-less daemon never exits and `rove daemon restart`
-    // hangs — the one property here whose absence is invisible in tests that
-    // only count passes.
     const unref = vi.fn()
     const spy = vi.spyOn(globalThis, "setInterval").mockReturnValue({ unref } as unknown as NodeJS.Timeout)
     try {

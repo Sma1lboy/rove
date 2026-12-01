@@ -1,11 +1,3 @@
-/**
- * Durable death records: a crashed engine's exit code, signal,
- * time, and last output must survive the PTY host's idle-exit. The store is
- * the persistence half; the host's onSessionExit hook is wired to it in
- * pty-server.ts. Noise rules matter as much as retention — clean exits and
- * the warm spare must never pollute the file.
- */
-
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -48,7 +40,6 @@ describe("pty exit store", () => {
       signal: null,
       at: "2026-08-11T00:00:00.000Z",
     })
-    // ANSI stripped — the record is directly pasteable evidence.
     expect(records["t1::tab-1"]?.tail).toEqual(["Error: config missing", "exiting"])
   })
 
@@ -67,9 +58,6 @@ describe("pty exit store", () => {
   })
 
   it("recovers the engine's exit code from the wrapper banner when the OS gave none", () => {
-    // A SIGKILLed session has no wait-status code, but the wrapper printed
-    // the engine's own — the record used to report null beside a tail that
-    // spelled the number out.
     recordPtyExit(
       endInfo({
         exit: { code: null, signal: "SIGKILL", at: "2026-08-11T00:00:00.000Z" },
@@ -102,7 +90,6 @@ describe("pty exit store", () => {
     }
     const records = readPtyExitRecords(path)
     expect(Object.keys(records).length).toBe(50)
-    // The oldest (t1::tab-1 and the first t2 tabs) were trimmed; the newest kept.
     expect(records["t1::tab-1"]).toBeUndefined()
     expect(records["t2::tab-59"]).toBeDefined()
   })
@@ -111,18 +98,13 @@ describe("pty exit store", () => {
     const rec = (at: string) => ({ key: "k", pid: null, code: 1, signal: null, at, tail: [] })
     const older = rec("2026-08-11T00:00:00.000Z")
     const newer = rec("2026-08-11T01:00:00.000Z")
-    // Newest first.
     expect(compareByExitAtDesc(newer, older)).toBeLessThan(0)
     expect(compareByExitAtDesc(older, newer)).toBeGreaterThan(0)
-    // Equal timestamps tie (0) instead of the non-transitive `? 1 : -1`, which
-    // claimed each preceded the other.
     expect(compareByExitAtDesc(rec("t"), rec("t"))).toBe(0)
     expect(compareByExitAtDesc(newer, newer)).toBe(0)
   })
 
   it("caps to the 50 newest even when the newest all share one timestamp", () => {
-    // A burst the observer stamps in one sweep: 50 deaths at the same instant,
-    // plus one strictly older. The older one must be the record that is trimmed.
     const tied = "2026-08-12T00:00:00.000Z"
     recordPtyExit(endInfo({ key: "old::tab-1", exit: { code: 1, signal: null, at: "2026-08-11T00:00:00.000Z" } }), path)
     for (let i = 0; i < 50; i++) {
@@ -141,31 +123,18 @@ describe("pty exit store", () => {
     expect(readPtyExitRecords(path)).toEqual({})
     recordPtyExit(endInfo(), path)
     expect(readPtyExitRecords(path)["t1::tab-1"]).toBeDefined()
-    // And the file itself is valid JSON again.
     expect(() => JSON.parse(readFileSync(path, "utf8"))).not.toThrow()
   })
 
   it("replaces the file by rename, so a concurrent reader never sees it truncated", () => {
-    // TWO processes write this store (the PTY host's exit hook and the
-    // daemon's activity observer) while a THIRD — the daemon's own
-    // pty-exit-watch — reads it. `writeFileSync` truncates first, and a read
-    // inside that window came back unparsable, which emptied the watcher's
-    // `seen` map and resurrected every death on disk. tmp+rename removes the
-    // window: the inode a reader holds is never the one being written, so a
-    // rewrite must swap in a NEW inode rather than refill the old one.
     recordPtyExit(endInfo({ exit: { code: 1, signal: null, at: "2026-08-11T00:00:00.000Z" } }), path)
     const first = statSync(path).ino
     recordPtyExit(endInfo({ key: "t1::tab-2", exit: { code: 1, signal: null, at: "2026-08-11T01:00:00.000Z" } }), path)
     expect(statSync(path).ino).not.toBe(first)
-    // …and the tmp file does not linger beside it.
     expect(readdirSync(dirname(path))).toEqual(["pty-exits.json"])
   })
 
   it("refuses to rewrite a store it could not READ, but still recovers a corrupt one", () => {
-    // Unreadable (EISDIR here; EACCES/EMFILE in the wild) means the records
-    // are presumably intact and we do not know them — rewriting would drop up
-    // to MAX_RECORDS other deaths. Unparsable means the bytes are already not
-    // a store, so overwriting is the only way back (pinned above).
     const walled = join(mkdtempSync(join(tmpdir(), "rove-pty-exits-walled-")), "pty-exits.json")
     mkdirSync(walled)
     expect(() => recordPtyExit(endInfo(), walled)).toThrow(/unreadable/)

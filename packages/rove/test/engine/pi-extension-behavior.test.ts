@@ -1,18 +1,3 @@
-/**
- * The generated pi/omp extension is a BUILD ARTIFACT, so this drives it the
- * way the CLIs do: evaluate the rendered source, hand its default export a
- * fake `pi` API, and fire events at it. Asserting on the spawned argv (not on
- * the source text) is the difference between "the file says turn-start" and
- * "the engine reports turn-start".
- *
- * Evaluated with `new Function` rather than written to disk and imported: the
- * module has no imports (it only uses the `pi` API it is handed), and Vite
- * will not serve a file outside the project root — which is exactly what a
- * temp-dir import is on Windows, where the path arrives as
- * `C:/Users/RUNNER~1/…/Temp/…` and `loadAndTransform` answers "Does the file
- * exist?" for a file that plainly does.
- */
-
 import { ROVE_HOOK_VERSION } from "@sma1lboy/rove-core/engine/json-hooks.ts"
 import { renderPiExtensionSource } from "@sma1lboy/rove-core/engine/pi-local/extension-source.ts"
 import { describe, expect, it } from "vitest"
@@ -47,13 +32,11 @@ function fakePi(): FakePi {
     registered: () => [...handlers.keys()],
     async fire(event, payload = {}, ctx = {}) {
       for (const handler of handlers.get(event) ?? []) await handler(payload, ctx)
-      // Let the fire-and-forget spawns settle before assertions read `execs`.
       await Promise.resolve()
     },
   }
 }
 
-/** The CLI's own hook context shape, reduced to what the extension reads. */
 const CONTEXT = {
   cwd: "/repo/worktree",
   sessionManager: {
@@ -67,12 +50,6 @@ function payloadOf(call: ExecCall): Record<string, unknown> {
   return JSON.parse(call.args[flag + 1] as string) as Record<string, unknown>
 }
 
-/**
- * Evaluate the rendered module and return its default export.
- *
- * The only edit to the artifact is the export form — everything else runs
- * verbatim, so the consts and helpers the handlers close over come along.
- */
 function loadFactory(source: string): (pi: unknown) => void {
   return new Function(`${source.replace("export default ", "return ")}`)() as (pi: unknown) => void
 }
@@ -92,8 +69,6 @@ describe("the generated pi-family extension", () => {
 
     expect(pi.execs.map((c) => c.args[1])).toEqual(["turn-start", "turn-complete"])
     expect(pi.execs[0]?.command).toBe("rove")
-    // Every report names the engine that decodes it AND the installed shape,
-    // so a stale extension left behind by an older Rove is readable as such.
     expect(pi.execs[0]?.args.slice(2, 7)).toEqual([
       "--engine",
       "omp",
@@ -123,7 +98,6 @@ describe("the generated pi-family extension", () => {
     const pi = load("omp")
     await pi.fire("message_end", { message: { role: "assistant", stopReason: "error", errorMessage: "429" } }, CONTEXT)
     await pi.fire("message_end", { message: { role: "assistant", stopReason: "aborted" } }, CONTEXT)
-    // Ordinary user/assistant traffic is not an edge.
     await pi.fire("message_end", { message: { role: "assistant", stopReason: "stop" } }, CONTEXT)
     await pi.fire("message_end", { message: { role: "user" } }, CONTEXT)
 
@@ -165,8 +139,6 @@ describe("the generated pi-family extension", () => {
   it("keeps the high-volume tool family out unless the volume gate is on", async () => {
     const off = load("pi")
     await off.fire("tool_call", { toolName: "bash" }, CONTEXT)
-    // The ungated tool_call subscription only ever fires for the question
-    // tool, so an ordinary call spawns nothing.
     expect(off.execs).toEqual([])
 
     const on = load("pi", true)

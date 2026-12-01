@@ -1,10 +1,3 @@
-/**
- * `rove plugin install owner/repo --ref=X` must reach `installPlugin` with
- * `ref: "X"`. The old local `flagValue` did an exact-token `indexOf`, so the
- * attached form silently installed the default branch (#58 residual).
- * Sibling of plugin-cmd.test.ts, which drives the real link/list flow.
- */
-
 import { describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({ installPlugin: vi.fn() }))

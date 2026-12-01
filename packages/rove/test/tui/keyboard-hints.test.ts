@@ -1,12 +1,3 @@
-/**
- * Unit tests for the keyboard-discoverability hint assembly
- * (`src/tui/lib/keyboard-hints.ts`). The contract that matters: every hint
- * resolves through the LIVE keymap and reachability snapshot — a rebound
- * chord shows its new key, an unbound/disabled one drops its token, and the
- * terminal passthrough boundary is never lied about (the configured prefix
- * remains Rove-owned there while every other unreserved key reaches the PTY).
- */
-
 import { findBinding, resetKeymapToDefaults } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import type { BindingReachability } from "@sma1lboy/rove-client/keys/keymap-reachability.ts"
 import { afterEach, describe, expect, test } from "vitest"
@@ -30,7 +21,6 @@ function reach(
   }
 }
 
-/** Rebind a keymap row in place, the same mutation the override path does. */
 function rebind(id: string, keys: string[], hint?: string): void {
   const row = findBinding(id)
   if (!row) throw new Error(`unknown binding ${id}`)

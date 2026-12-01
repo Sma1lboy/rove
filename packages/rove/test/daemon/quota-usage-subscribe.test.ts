@@ -22,8 +22,6 @@ describe("quota usage collector subscription wake", () => {
       vendorsWithQuotaProbe: () => ["codex"],
     }
     h = await bootDaemonHarness({
-      // The production poll interval is 60 seconds, far outside the
-      // assertion window. The subscriber transition itself must wake it.
       server: { runtime },
     })
 
@@ -48,7 +46,6 @@ describe("quota usage collector subscription wake", () => {
     })
 
     const secondClient = h.client()
-    // The wake runs inside the subscribe dispatch, so its reply is the barrier.
     await secondClient.subscribe({ role: "pane" })
     expect(quotaUsage).toHaveBeenCalledTimes(1)
   })

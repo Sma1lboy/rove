@@ -1,9 +1,3 @@
-/**
- * `createTask({ forkFrom })`: a sibling whose worktree is a clone of the parent's, uncommitted work included.
- * Real git, real store; only the volume probe and the clone primitive are injected, because `cp -c` / reflink
- * need a clone-capable filesystem the CI runner may not have. The cloning itself is covered by the sandbox E2E.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -23,7 +17,6 @@ const git = (cwd: string, ...args: string[]): string => {
   return r.stdout.trim()
 }
 
-/** A plain recursive copy standing in for `cp -c`: same file set, no filesystem support needed. */
 const copyEntries = async (entries: readonly string[], to: string): Promise<void> => {
   for (const entry of entries) {
     await fs.promises.cp(entry, path.join(to, path.basename(entry)), { recursive: true, verbatimSymlinks: true })
@@ -62,7 +55,6 @@ afterEach(() => {
   fs.rmSync(tmpRoot, { recursive: true, force: true })
 })
 
-/** A materialised parent with one of each kind of uncommitted state. */
 async function dirtyParent(orch: Orchestrator) {
   const parent = await orch.createTask({ repo, title: "parent work" })
   const dir = await orch.ensureWorktree(parent.id)
@@ -90,7 +82,6 @@ describe("fork with uncommitted state", () => {
     expect(fs.readFileSync(path.join(child.worktreePath, "README.md"), "utf8")).toContain("edited, not committed")
     expect(fs.readFileSync(path.join(child.worktreePath, "untracked.txt"), "utf8")).toBe("untracked\n")
     expect(fs.existsSync(path.join(child.worktreePath, "node_modules/dep/index.js"))).toBe(true)
-    // Staged stays staged, and the edit stays unstaged: status reads the same as the parent's.
     expect(git(child.worktreePath, "diff", "--cached", "--name-only")).toBe("staged.txt")
     expect(git(child.worktreePath, "status", "--porcelain")).toBe(parentStatus)
 
@@ -167,7 +158,6 @@ describe("fork refusals", () => {
     const { parent, dir } = await dirtyParent(orch)
     const rows = store.list().length
     const branches = git(repo, "branch", "--list")
-    // Something (another client) enters the child the moment its row appears.
     const unsubscribe = store.subscribe((tasks) => {
       const child = tasks.find((t) => t.workspace?.backend === "cow-clone")
       if (child) void orch.ensureWorktree(child.id).catch(() => {})

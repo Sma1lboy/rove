@@ -1,10 +1,3 @@
-/**
- * Live auto-title poller (KOB). Drives the pass logic against a REAL
- * Orchestrator + on-disk store, with an injected title-deriver so no real
- * worktree / transcript is needed — the seam under test is the placeholder
- * filter, the re-check-before-rename guard, and per-task error isolation.
- */
-
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -31,20 +24,15 @@ beforeEach(async () => {
 afterEach(() => {
   try {
     fs.rmSync(tmpRoot, { recursive: true, force: true })
-  } catch {
-    // ignored
-  }
+  } catch {}
 })
 
-/** Create a task, then stamp a worktreePath on it (createTask leaves it empty). */
 async function makeTask(opts: { title?: string; worktree?: string; groupId?: string }) {
   const task = await orch.createTask({ repo: "/repo", title: opts.title, groupId: opts.groupId })
   if (opts.worktree !== undefined) await store.update(task.id, { worktreePath: opts.worktree })
   return task.id
 }
 
-/** The pass takes its placeholder and default vendor from the runtime adapter
- *  in production; neither is what these cases are about. */
 const runAutoTitlePass = (
   ...args: [Parameters<typeof runPassWithVendor>[0], Parameters<typeof runPassWithVendor>[1]]
 ): ReturnType<typeof runPassWithVendor> => runPassWithVendor(args[0], args[1], "(new task)", "claude")
@@ -81,8 +69,6 @@ describe("runAutoTitlePass", () => {
   test("does not overwrite a manual rename that lands during the disk read", async () => {
     const id = await makeTask({ worktree: "/wt/a" })
 
-    // Simulate the user renaming mid-read: the deriver (standing in for the
-    // slow transcript read) renames the task before returning its own title.
     const renamed = await runAutoTitlePass(orch, async () => {
       await orch.setTitle(id, "User chose this")
       return "derived-title"
@@ -93,9 +79,6 @@ describe("runAutoTitlePass", () => {
   })
 
   test("appends #i/N to fan-out siblings whose derived titles would collide", async () => {
-    // Fan-out siblings share their first prompt, so the deriver returns the
-    // SAME title for each — the group ordinal is what keeps them tellable
-    // apart in the sidebar.
     const a = await makeTask({ worktree: "/wt/a", groupId: "g1" })
     const b = await makeTask({ worktree: "/wt/b", groupId: "g1" })
     const solo = await makeTask({ worktree: "/wt/solo" })

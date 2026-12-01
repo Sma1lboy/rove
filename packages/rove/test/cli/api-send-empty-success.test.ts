@@ -1,17 +1,3 @@
-/**
- * `send` refuses a `succeeded:` report from a branch with zero commits.
- *
- * The claim and the contradicting evidence are both in hand at the same
- * moment — the sender's own worktree — so this is the loop's earliest honest
- * rejection point. `land`'s EMPTY_BRANCH catches the same mismatch two steps
- * later, after the coordinator has already believed the report.
- *
- * What each test pins is a REFUSAL BOUNDARY, not the happy path: the guard is
- * only allowed to fire on a verified sender, a managed task, and a definite
- * `ahead === 0`. Every other shape must deliver, because a worker blocked
- * from reporting at all is worse than an unverified report.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import {
   type SelfSessionProbe,
@@ -29,7 +15,6 @@ function restoreEnv(name: string, saved: string | undefined): void {
   else process.env[name] = saved
 }
 
-/** A process tree where this process descends from the session's shell. */
 function probeFor(key: string, opts: { detached?: boolean } = {}): SelfSessionProbe {
   const shellPid = 100
   return {
@@ -46,7 +31,6 @@ async function asSession(taskId: string, tabId: string, opts?: { detached?: bool
   await verifiedSelfSession({ ROVE_TASK_ID: taskId, ROVE_TAB_ID: tabId }, probeFor(`${taskId}::${tabId}`, opts))
 }
 
-/** Sender is `worker-1`; every other id answers as the coordinator. */
 function clientWith(senderOverrides: Record<string, unknown> = {}): FakeClient {
   return new FakeClient({
     "task.get": (payload) => {
@@ -59,7 +43,6 @@ function clientWith(senderOverrides: Record<string, unknown> = {}): FakeClient {
   })
 }
 
-/** The signal that makes the guard fire: a resolvable base, zero commits. */
 const emptyBranch = { readBranchSignals: async () => ({ baseRef: "origin/main", ahead: 0, behind: null, diff: null }) }
 
 beforeEach(async () => {
@@ -87,7 +70,6 @@ describe("send refuses an empty-branch success report", () => {
       "EMPTY_SUCCESS_REPORT",
       /fix\/thing has 0 commits/,
     )
-    // The refusal is only worth anything if the false claim never lands.
     expect(calls).toHaveLength(0)
   })
 
@@ -122,9 +104,6 @@ describe("send refuses an empty-branch success report", () => {
       const data = (error as { data?: Record<string, unknown> }).data ?? {}
       expect(data.branch).toBe("fix/thing")
       expect(String(data.hint)).toMatch(/commit your work/)
-      // The retry argv must be runnable verbatim, carrying the original text
-      // AND the target it was addressed to: run without `--task-id`, the retry
-      // re-resolves through the active-task fallback and can land somewhere else.
       expect(data.nextCommandArgs).toEqual([
         "api",
         "send",
@@ -160,9 +139,6 @@ describe("send refuses an empty-branch success report", () => {
   })
 
   it("measures against the task's RECORDED base, not the origin/main guess", async () => {
-    // A task cut from `release/2.x` (ahead of main) with no commits of its
-    // own: against the recorded base it is empty; against the guess it reads
-    // ahead — the read that let a hollow success walk past this guard.
     const { calls, deliver } = recordingDelivery()
     await expect(
       invokeVerb("send", ["--task-id", "coord-1", "--prompt", "succeeded: done"], {

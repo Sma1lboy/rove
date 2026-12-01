@@ -1,10 +1,3 @@
-/**
- * `spawnGh` reports WHY it failed to spawn: a deleted worktree and a `gh` that
- * is not installed both surface as ENOENT, and the PR poller treats them very
- * differently (a gone worktree settles, a missing binary backs off). Pinned
- * against real spawns: an absent cwd, and an empty PATH with a live cwd.
- */
-
 import { randomUUID } from "node:crypto"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"

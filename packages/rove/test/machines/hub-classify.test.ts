@@ -1,12 +1,3 @@
-/**
- * How a failed machine handshake reads on its row.
- *
- * Tested as a pure classification rather than by downgrading a real machine:
- * the message shapes below are the two `performInit` actually throws, and a
- * machine you can only reach over SSH is a poor place to install an old build
- * on purpose.
- */
-
 import { classifyHandshakeFailure } from "@sma1lboy/rove-client/machines/hub.ts"
 import { describe, expect, it } from "vitest"
 
@@ -25,8 +16,6 @@ describe("classifyHandshakeFailure", () => {
   it("calls everything else offline", () => {
     expect(classifyHandshakeFailure("connect ENOENT /x/daemon.sock")).toBe("offline")
     expect(classifyHandshakeFailure("socket closed before hello")).toBe("offline")
-    // "protocol" without a version is not the protocol check — don't grey a
-    // machine as incompatible on a word.
     expect(classifyHandshakeFailure("protocol error: bad frame")).toBe("offline")
   })
 })

@@ -1,22 +1,3 @@
-/**
- * ui-prefs watcher (KOB — live theme propagation). Why these tests matter:
- * the watcher is the daemon half of "a theme switch in one session restyles
- * every pane". Its load-bearing mechanics are easy to regress silently:
- *
- *   - it must watch the state.json DIRECTORY and survive the State Store's
- *     atomic tmp+rename (an fs.watch on the file itself goes dead after the
- *     first write — panes would stop following prefs with no error);
- *   - it must publish ONLY when the visual prefs actually changed, so the
- *     many non-visual keys in state.json (saved repos, engine commands…)
- *     don't make every pane re-apply on unrelated churn;
- *   - it must seed the bus's last-value cache at start so a late subscriber
- *     replays the current prefs.
- *
- * The writes here go through the real State Store (`patchStateFile`), so
- * the test exercises the exact tmp+rename pattern production uses. Isolated
- * via ROVE_HOME_DIR → a temp home (kvStatePath honours it).
- */
-
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -58,12 +39,9 @@ afterEach(() => {
   else process.env.ROVE_HOME_DIR = savedHomeDir
   try {
     fs.rmSync(tmpHome, { recursive: true, force: true })
-  } catch {
-    // ignored
-  }
+  } catch {}
 })
 
-/** Past the watcher's stat-poll (200ms) + debounce: every due publish has run. */
 function settle(): void {
   vi.advanceTimersByTime(1_000)
 }
@@ -73,9 +51,9 @@ describe("readUiPrefsFromStateFile", () => {
     fs.mkdirSync(path.dirname(statePath), { recursive: true })
     fs.writeFileSync(statePath, "{not json", "utf8")
     expect(readUiPrefsFromStateFile(statePath)).toEqual({
-      theme: null, // the daemon has no theme registry — the TUI picks the default
+      theme: null,
       themeMode: null,
-      transparentBackground: true, // transparent-by-default
+      transparentBackground: true,
       focusAccent: null,
       locale: "en",
       sortMode: "default",
@@ -94,7 +72,6 @@ describe("readUiPrefsFromStateFile", () => {
   test("mirrors locale verbatim (UI-neutral); empty/missing falls back to en", () => {
     patchStateFile({ locale: "zh" })
     expect(readUiPrefsFromStateFile(statePath).locale).toBe("zh")
-    // The daemon doesn't validate — an unknown id passes through; the TUI rejects it.
     patchStateFile({ locale: "klingon" })
     expect(readUiPrefsFromStateFile(statePath).locale).toBe("klingon")
     patchStateFile({ locale: "" })
@@ -114,7 +91,7 @@ describe("startUiPrefsWatcher", () => {
       {
         theme: "dracula",
         themeMode: null,
-        transparentBackground: true, // transparent-by-default
+        transparentBackground: true,
         focusAccent: "info",
         locale: "en",
         sortMode: "default",
@@ -122,16 +99,13 @@ describe("startUiPrefsWatcher", () => {
         projectFilter: null,
       },
     ])
-    // The bus last-value cache is warm — what a `subscribe` replays.
     expect(bus.snapshot().find((e) => e.channel === "ui-prefs")?.payload).toEqual(events[0])
   })
 
   test("a State-Store write (tmp+rename) is seen and published; unchanged values are not re-published", () => {
     stop = startUiPrefsWatcher(bus, { statePath, debounceMs: 25 })
-    expect(events).toHaveLength(1) // initial defaults
+    expect(events).toHaveLength(1)
 
-    // Real production write path: tmp + rename swaps the inode, which is
-    // exactly the case a file-watch (instead of dir-watch) would go dead on.
     patchStateFile({ activeTheme: "tokyonight", transparentBackground: true })
     settle()
     expect(events).toHaveLength(2)
@@ -146,14 +120,11 @@ describe("startUiPrefsWatcher", () => {
       projectFilter: null,
     })
 
-    // A write that doesn't move the visual prefs (an unrelated key, then
-    // the SAME visual values again) publishes nothing.
     patchStateFile({ lastSelectedVendor: "codex" })
     patchStateFile({ activeTheme: "tokyonight", transparentBackground: true })
     settle()
     expect(events).toHaveLength(2)
 
-    // A later real change still lands (the watcher is alive after renames).
     patchStateFile({ focusAccent: "success" })
     settle()
     expect(events).toHaveLength(3)
@@ -175,6 +146,6 @@ describe("startUiPrefsWatcher", () => {
     stop = null
     patchStateFile({ activeTheme: "nord" })
     settle()
-    expect(events).toHaveLength(1) // only the initial publish
+    expect(events).toHaveLength(1)
   })
 })

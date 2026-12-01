@@ -1,9 +1,3 @@
-/**
- * `add --repo A --repo B [--base-for REPO=REF]`: the first repo is the primary,
- * the rest ride `task.create` as `extraRepos` in pick order. The flag errors
- * name the offending repo before anything is created.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { describe, expect, it } from "vitest"
 import {

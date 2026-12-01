@@ -1,19 +1,3 @@
-/**
- * `state.json` key renames (`src/state/state-key-migration.ts`).
- *
- * The property under test is not "the new name appears" — it is that a
- * configuration someone already had keeps WORKING. `autoEffort.<tier>.engine`
- * shipped in v0.9.207 and `readAutoRoutingTable` reads a tier with no engine
- * as "the feature is off", so a rename that dropped the value would have
- * switched auto routing off silently, for exactly the users who had bothered
- * to configure it. The last case here asserts that end to end rather than
- * asserting about keys.
- *
- * Isolation is the same as the other state tests: `ROVE_HOME_DIR` points at a
- * per-test tmpdir, so the operator's real `~/.config/rove/state.json` is never
- * read or written.
- */
-
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -67,9 +51,6 @@ describe("migrateRenamedStateKeys", () => {
   })
 
   it("leaves every other key exactly as it found it", () => {
-    // The file is shared with every other setting Rove has, written by other
-    // processes. A migration that rewrote the whole blob from its own idea of
-    // what belongs there is the lost-update bug `store.ts` exists to prevent.
     writeDisk({ savedRepos: ["/repo/a"], "autoEffort.deep.engine": "codex", theme: "gruvbox" })
     migrateRenamedStateKeys()
     expect(readDisk()).toEqual({ savedRepos: ["/repo/a"], "autoRouting.deep.engine": "codex", theme: "gruvbox" })
@@ -88,13 +69,6 @@ describe("migrateRenamedStateKeys", () => {
   })
 
   it("leaves a file that is not JSON exactly where it is", () => {
-    // Reading through `loadStateFile` here QUARANTINES such a file — that is
-    // the store's corrupt-file policy, and it is right for a reader that needs
-    // a value. This is not one. It cost a real regression: on the first launch
-    // after the `.rove` → `.rove` layout copy, the copy publishes the legacy
-    // blob at this path and the rename then renamed it away, so a migration
-    // that had nothing to do destroyed the file the migration before it had
-    // just saved (test/behavior/rove-alias.test.ts).
     fs.mkdirSync(path.dirname(statePath()), { recursive: true })
     fs.writeFileSync(statePath(), "legacy prefs", "utf8")
     expect(migrateRenamedStateKeys()).toEqual({ moved: 0, superseded: 0 })
@@ -103,9 +77,6 @@ describe("migrateRenamedStateKeys", () => {
   })
 
   it("leaves an unparseable file alone even when it mentions the old prefix", () => {
-    // The substring peek hits, but the transaction reads through the store's
-    // corrupt-file policy — reaching it would quarantine a hand edit of
-    // exactly these keys that lost a comma.
     fs.mkdirSync(path.dirname(statePath()), { recursive: true })
     const broken = '{"autoEffort.deep.engine": "codex",}'
     fs.writeFileSync(statePath(), broken, "utf8")
@@ -115,8 +86,6 @@ describe("migrateRenamedStateKeys", () => {
   })
 
   it("takes no action on a value that merely mentions the old prefix", () => {
-    // The pre-check is a substring test, so this reaches the transaction —
-    // which walks real keys, finds none to move, and must not rewrite the file.
     writeDisk({ "engineCommand.claude": 'claude --note "autoEffort.deep.engine"' })
     const before = fs.statSync(statePath()).mtimeMs
     expect(migrateRenamedStateKeys()).toEqual({ moved: 0, superseded: 0 })
@@ -131,21 +100,12 @@ describe("migrateRenamedStateKeys", () => {
   })
 
   it("keeps the NEW name when both exist, and still drops the stale twin", () => {
-    // Reachable by running an older Rove once after this one: it rewrites the
-    // legacy key while the new one is already set. The value under the new
-    // name is the one this version's Settings wrote, so it wins — and leaving
-    // the loser behind would put a value in every `rove config` dump that no
-    // reader consults.
     writeDisk({ "autoEffort.deep.engine": "claude", "autoRouting.deep.engine": "codex" })
     expect(migrateRenamedStateKeys()).toEqual({ moved: 0, superseded: 1 })
     expect(readDisk()).toEqual({ "autoRouting.deep.engine": "codex" })
   })
 
   it("keeps a configured table CONFIGURED across the rename", () => {
-    // The whole point. Without the move, `readAutoRoutingTable` sees a tier
-    // whose engine is unset, reads it as the shipped default, and a user who
-    // had pointed `deep` at codex silently gets claude back — or, with a
-    // blanked engine, loses the feature entirely with nothing printed.
     writeDisk({ "autoEffort.deep.engine": "codex", "autoEffort.deep.effort": "xhigh" })
     migrateRenamedStateKeys()
     expect(readAutoRoutingTable(getPersistedString)?.deep).toEqual({

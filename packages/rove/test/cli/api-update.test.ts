@@ -1,10 +1,3 @@
-/**
- * `update` — the one task-metadata verb. What a caller relies on: every field
- * validated before anything is written, writes in a fixed order with the
- * git-side branch rename first, and a mid-way refusal that names what
- * already applied instead of looking like nothing happened.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import {
   type SelfSessionProbe,
@@ -55,7 +48,6 @@ describe("update", () => {
       "task.rename",
       "task.pin",
     ])
-    // The effort is judged against, and recorded on, the engine the new command runs.
     expect(client.requests[3]?.payload).toEqual({ taskId: "t1", vendor: "codex", effort: "high" })
     expect(client.requests[5]?.payload).toEqual({ taskId: "t1", pinned: false })
     expect(out).toMatchObject({

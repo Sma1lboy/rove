@@ -1,19 +1,3 @@
-/**
- * `tabTitleStable` — the sidebar tree's naming rule.
- *
- * The tree shows rove's OWN state glyph (daemon activity) beside each tab and
- * renders tabs it does not host, so it has no live title stream and reads the
- * RECORDED `lastTitle`.
- *
- * The status prefix is stripped where the title enters the
- * app, so what is recorded is the NAME and the tree keeps it. Throwing that
- * recording away instead — as one must when it is the engine's whole status
- * line (`⠐ 利用自进化…`) — leaves every row reading "claude 1" while
- * the tab strip shows the real conversation title. Titles recorded by an
- * older rove still carry their prefix and are stripped again here, so
- * those snapshots heal on display without a migration.
- */
-
 import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
 import { conversationTitle, tabTitle, tabTitleStable } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
@@ -28,8 +12,6 @@ describe("tabTitleStable", () => {
     expect(tabTitleStable(tab, "claude", "claude")).toBe("修复Settings页面输入焦点和前缀键问题 1")
   })
 
-  // Recorded before the entry-point strip shipped: heal it on display rather
-  // than migrating the snapshot.
   it("strips a status prefix left in an older recording", () => {
     const tab = engineTab({ lastTitle: "⠂ 多Agent协作技巧分享", liveVendor: "claude" })
     expect(tabTitleStable(tab, "claude", "claude")).toBe("多Agent协作技巧分享 1")
@@ -40,22 +22,15 @@ describe("tabTitleStable", () => {
     expect(tabTitleStable(tab, "codex", "codex")).toBe("add the ruler 1")
   })
 
-  // A recording that was ONLY decoration is not a name: fall through to the
-  // next rung instead of rendering a lone glyph.
   it("falls through when the recording was only decoration", () => {
     expect(tabTitleStable(engineTab({ lastTitle: "✳", liveVendor: "claude" }), "claude", "claude")).toBe("claude 1")
     const withAuto = engineTab({ lastTitle: "✳", autoTitle: "wire up the digest verb", liveVendor: "claude" })
     expect(tabTitleStable(withAuto, "claude", "claude")).toBe("wire up the digest verb")
   })
 
-  // Regression: a tab pinned to a user WRAPPER
-  // (`claudecpa` — a zsh function that ends up running real claude) is a
-  // custom vendor and declares no glyph vocabulary, so its rows kept the
-  // prefix. Cleaning is not gated on `ownsStatus` for exactly this reason.
   it("heals a wrapper vendor's title too", () => {
     const tab = engineTab({ id: "tab-2", ordinal: 2, vendor: "claudecpa", lastTitle: "⠂ 多Agent协作技巧分享" })
     expect(tabTitleStable(tab, "claudecpa" as never, "claudecpa" as never)).toBe("多Agent协作技巧分享 2")
-    // ...and when the process walk resolves the REAL engine underneath.
     expect(tabTitleStable(tab, "claude", "claude")).toBe("多Agent协作技巧分享 2")
   })
 
@@ -65,8 +40,6 @@ describe("tabTitleStable", () => {
   })
 
   it("leaves engines that do not own their title alone (a real process name)", () => {
-    // copilot declares no `terminalTitle.ownsStatus`, so its OSC title is an
-    // ordinary process name and makes a perfectly good label.
     const tab = engineTab({ lastTitle: "copilot-run", vendor: "copilot" })
     expect(tabTitleStable(tab, "copilot")).toBe(tabTitle(tab, "copilot"))
     expect(tabTitleStable(tab, "copilot")).toContain("copilot-run")
@@ -78,9 +51,6 @@ describe("tabTitleStable", () => {
   })
 
   it("a confirmed-dead engine tab is a shell — no pin, no frozen status", () => {
-    // Tab spawned as codex, engine ctrl+C'd: the probe CONFIRMS no engine
-    // (liveVendor === null). Neither "codex N" nor the stale status may name
-    // it; the first-prompt summary (if any) still beats the bare default.
     const tab = engineTab({ vendor: "codex", lastTitle: "⠹ my thread", autoTitle: "add the ruler" })
     expect(tabTitleStable(tab, "codex", null)).toBe("add the ruler")
     const bare = engineTab({ vendor: "codex", lastTitle: "⠹ my thread" })
@@ -88,15 +58,10 @@ describe("tabTitleStable", () => {
   })
 
   it("the LIVE vendor renames a tab pinned to another engine", () => {
-    // Spawned as codex, now running claude: the pin is history. The recording
-    // was pure decoration, so the resolved vendor names it.
     const tab = engineTab({ vendor: "codex", lastTitle: "⠐" })
     expect(tabTitleStable(tab, "codex", "claude")).toBe("claude 1")
   })
 
-  // Regression: quit rove with `claude` running in
-  // a shell tab, restart, and the sidebar row reads "shell N" if the rule
-  // carries a resolved vendor through only for tabs born as engine tabs.
   it("names a shell tab after the engine running in it, not 'shell'", () => {
     const tab = {
       kind: "command",
@@ -107,15 +72,10 @@ describe("tabTitleStable", () => {
       liveVendor: "claude",
     } as unknown as TerminalTab
     expect(tabTitleStable(tab, "claude", "claude")).toBe("claude 2")
-    // With a real recorded name, that name wins.
     const named = { ...tab, lastTitle: "wire up the digest verb" } as TerminalTab
     expect(tabTitleStable(named, "claude", "claude")).toBe("wire up the digest verb 2")
   })
 
-  // Regression: clicking into a tab flashes the
-  // engine's live status line before settling. The live vendor comes from a
-  // ~2s ps walk, so for one render the probe answers `undefined` — without
-  // the RECORDED identity the rule drops to the raw-title branch.
   it("falls back to the RECORDED vendor so the status line never flashes", () => {
     const tab = {
       kind: "command",
@@ -134,31 +94,17 @@ describe("tabTitleStable", () => {
     expect(tabTitleStable(tab, "codex")).toBe("codex 1")
   })
 
-  // Codex's OSC title is its thread ID until the thread is named, so the
-  // recorded/live title on a codex row is `01a00ee9-…` — an identifier, not a
-  // name.
   it("a codex thread id is not a name — the first prompt is", () => {
     const id = "01a00ee9-f0e9-7503-a11c-83b4eface0f6"
     const tab = engineTab({ vendor: "codex", lastTitle: id, autoTitle: "add a login form" })
     expect(tabTitleStable(tab, "codex", "codex")).toBe("add a login form")
-    // The host's LIVE title (the argument) goes through the same judgement,
-    // spinner prefix and all.
     expect(tabTitleStable(tab, "codex", "codex", `⠹ ${id}`)).toBe("add a login form")
-    // With nothing derived yet, the vendor default — never the raw id.
     const bare = engineTab({ vendor: "codex", lastTitle: id })
     expect(tabTitleStable(bare, "codex", "codex")).toBe("codex 1")
-    // A named thread is a name again, with no further signal needed.
     expect(tabTitleStable(tab, "codex", "codex", "⠹ rework the parser")).toBe("rework the parser 1")
   })
 })
 
-/**
- * The demotion branch (`liveVendor === null` on an engine tab → "shell N")
- * is right: a ctrl+C'd tab must stop wearing its engine's name. It was only
- * ever wrong because the probe LIED — the walk's id set was built-ins only,
- * so a working OpenCode answered the confirmed-no-engine arm and its tab
- * lost its title. Wired through the real walk, not a hand-passed `null`.
- */
 describe("tabTitleStable over the real foreground walk", () => {
   const rows = parsePsSnapshot(`
 100 1 /bin/zsh -l
@@ -194,7 +140,6 @@ describe("conversationTitle", () => {
   })
 
   it("strips the status of the engine that wrote the title, not the one the tab was launched as", () => {
-    // A claude tab whose engine exited, with omp started by hand in the shell left behind.
     const tab = engineTab({ vendor: "claude" })
     expect(conversationTitle(tab, "claude", "π ⠸ Resume Claude Session")).toBe("Resume Claude Session")
     expect(conversationTitle(tab, "claude", "π > Resume Claude Session")).toBe("Resume Claude Session")

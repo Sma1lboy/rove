@@ -1,17 +1,3 @@
-/**
- * `PluginHost.stop()` is documented as resolving only once EVERY shutdown
- * hook has exited or been SIGKILLed, "or `process.exit` destroys the grace
- * timers and the hook children become unbounded orphans". That promise held
- * only while `runPluginHook` never rejected — which nothing enforced. Two
- * manifests reach `spawn` through a reject, and one bad plugin then returned
- * `stop()` early while every other plugin's hook was still running,
- * unawaited and unreaped.
- *
- * Both are driven through a REAL `PluginHost` against a real registry in an
- * isolated home — no stubbed hook runner, because the thing under test is
- * whether the host actually waits for a child process it spawned.
- */
-
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -30,10 +16,6 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-/** TOML's escape for a NUL byte. A manifest may write it, the parser accepts
- *  it, and the argv reaching `spawn` then holds a real NUL — which throws
- *  ERR_INVALID_ARG_VALUE synchronously, inside the hook's promise executor.
- *  Written as an escape here so this source file stays free of control bytes. */
 const NUL_ESCAPE = "\\u0000"
 
 function manifest(id: string, section: string, hook: string): string {
@@ -42,8 +24,6 @@ function manifest(id: string, section: string, hook: string): string {
   )
 }
 
-/** A hook that appends a marker to a file the test can read, so "the hook ran
- *  to completion" is observed rather than assumed. */
 function healthyShutdown(markerPath: string): string {
   return manifest("example.healthy", "[[shutdown]]", `command = ["sh", "-c", "echo done > '${markerPath}'"]`)
 }
@@ -95,9 +75,6 @@ describe("one plugin's failure does not abandon another plugin's shutdown hook",
       ["example.broken", manifest("example.broken", "[[shutdown]]", 'command = ["sh", "-c", "true"]')],
       ["example.healthy", healthyShutdown(marker)],
     ])
-    // A FILE where the 0700 config dir has to go, so `mkdirSync` answers
-    // EEXIST. Same shape as EACCES on an unwritable home or ENOSPC on a full
-    // disk — the three reasons this call was ever going to fail in the field.
     mkdirSync(join(home, ".rove", "plugins", "example.broken"), { recursive: true })
     writeFileSync(pluginConfigDir("example.broken", home), "not a directory")
 
@@ -105,12 +82,9 @@ describe("one plugin's failure does not abandon another plugin's shutdown hook",
     h.start()
     await h.stop()
 
-    // The author's one diagnostic surface (`rove plugin log`) has to say what
-    // happened, rather than go silent on the failure that took the host down.
     const broken = records(home, "example.broken")
     expect(broken.filter((r) => typeof r.spawnError === "string")).toHaveLength(1)
     expect(String(broken[0]?.spawnError)).toMatch(/EEXIST|ENOTDIR|EACCES|ENOSPC/)
-    // ...and the healthy plugin's hook was still awaited to completion.
     expect(readFileSync(marker, "utf8").trim()).toBe("done")
     expect(records(home, "example.healthy").some((r) => r.exitCode === 0)).toBe(true)
   })
@@ -119,8 +93,6 @@ describe("one plugin's failure does not abandon another plugin's shutdown hook",
     const home = tmp("rove-shutdown-nul-")
     const marker = join(tmp("rove-shutdown-marker2-"), "healthy")
     install(home, [
-      // Registered first, so a short-circuiting `Promise.all` abandons the
-      // healthy hook while it is still in flight.
       ["example.broken", manifest("example.broken", "[[shutdown]]", `command = ["ec${NUL_ESCAPE}ho", "bye"]`)],
       ["example.healthy", healthyShutdown(marker)],
     ])
@@ -145,8 +117,6 @@ describe("one plugin's failure does not abandon another plugin's shutdown hook",
     const h = host(home, (line) => lines.push(line))
     h.start()
     try {
-      // Event hooks are fired with `void`, so a rejection escaping here is an
-      // unhandledRejection in a daemon that runs for days.
       h.handleUiReport({ kind: "task.opened", taskId: "t1" })
       await waitFor(() => lines.some((l) => l.startsWith("plugin example.broken task.opened:")))
     } finally {

@@ -1,23 +1,6 @@
-/**
- * The `CSI 16 t` cell measurement — the one fact Rove had at no layer, and the
- * prerequisite for placing anything sized in pixels inside a grid sized in
- * cells.
- *
- * Two things are worth pinning, and neither needs a terminal. The PARSE has to
- * read `CSI 6 ; height ; width t` in that order (they are swapped relative to
- * how everything else in the codebase spells a size, and swapping them silently
- * produces a plausible wrong number rather than a failure), and has to read the
- * zeros a terminal answers when it has no pixel geometry as "no capability",
- * not as a cell of size zero. The QUERY has to hand stdin back exactly as it
- * found it: it runs at boot, microseconds before the renderer claims the same
- * stream, so a raw mode or a flow state left flipped eats the user's first
- * keystrokes with nothing on screen to explain it.
- */
-
 import { describe, expect, it } from "vitest"
 import { type CellQueryInput, parseCellPixelReply, queryCellPixelSize } from "../../src/tui/lib/cell-pixel-size.ts"
 
-/** A scriptable stdin: records the mode/flow calls, replays `script` on resume. */
 function fakeStdin(script: string | null, opts: { isRaw?: boolean; paused?: boolean } = {}) {
   const listeners: Array<(chunk: Buffer | string) => void> = []
   const calls: string[] = []
@@ -28,7 +11,6 @@ function fakeStdin(script: string | null, opts: { isRaw?: boolean; paused?: bool
     calls,
     setRawMode(mode: boolean) {
       calls.push(`setRawMode(${mode})`)
-      // Node's setRawMode resumes the stream; the real footgun this models.
       paused = false
     },
     resume() {
@@ -59,9 +41,6 @@ function fakeStdout() {
 
 describe("parseCellPixelReply", () => {
   it("reads HEIGHT then WIDTH, in the order the terminal sends them", () => {
-    // Ghostty's measured answer at the probe's font size: 16px wide, 34 high.
-    // Reading the two numbers the other way round yields 34×16, which is a
-    // perfectly plausible cell and places every picture wrong.
     expect(parseCellPixelReply("\x1b[6;34;16t")).toEqual({ width: 16, height: 34 })
   })
 
@@ -89,8 +68,6 @@ describe("queryCellPixelSize", () => {
   })
 
   it("settles on a bare DA1 reply — a terminal that ignored the size query has answered", async () => {
-    // Without the fence this costs the full timeout on EVERY boot in a
-    // terminal with no pixel geometry, which is most of them.
     const { stdin } = fakeStdin("\x1b[?62;22c")
     const started = Date.now()
     expect(await queryCellPixelSize({ stdin, stdout: fakeStdout(), timeoutMs: 5000 })).toBeNull()
@@ -98,8 +75,6 @@ describe("queryCellPixelSize", () => {
   })
 
   it("restores the raw mode and the paused state it found", async () => {
-    // The renderer takes this same stdin a few lines later. Leaving it raw, or
-    // leaving it flowing, silently swallows the first keys the user presses.
     const { stdin } = fakeStdin("\x1b[6;34;16t", { isRaw: false, paused: true })
     await queryCellPixelSize({ stdin, stdout: fakeStdout() })
     expect(stdin.calls).toEqual(["setRawMode(true)", "resume", "setRawMode(false)", "pause"])
@@ -128,8 +103,6 @@ describe("queryCellPixelSize", () => {
   })
 
   it("settles immediately on a zeros answer instead of waiting out the timeout", async () => {
-    // A terminal that answers `0` HAS answered. Waiting the full window for it
-    // would put the timeout on every boot in such a terminal.
     const { stdin } = fakeStdin("\x1b[6;0;0t")
     const started = Date.now()
     expect(await queryCellPixelSize({ stdin, stdout: fakeStdout(), timeoutMs: 5000 })).toBeNull()

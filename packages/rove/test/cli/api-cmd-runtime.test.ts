@@ -1,13 +1,3 @@
-/**
- * `defaultApiRuntime` — the real side-effect seam `rove api` handlers run
- * against in production. Each operation lazily imports (or statically uses)
- * a heavier module; those modules are mocked here so what's asserted is the
- * DELEGATION contract: which underlying function each runtime op calls,
- * with what arguments, and the swallow-semantics of tearDownSession (a
- * teardown failure must never fail the already-committed RPC). Plus the
- * offline `feedback` verb, whose GitHub call is a mocked seam.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -59,9 +49,6 @@ vi.mock("@sma1lboy/rove-core/engine/session-launch.ts", () => ({
   buildEngineSessionLaunch: mocks.buildEngineSessionLaunch,
 }))
 
-// Real join/liveness logic, mocked STATE READ: unit tests must never touch
-// the developer's actual ~/.config/rove/state.json (also silences the
-// publishCliTabSnapshot write deliverPrompt would otherwise attempt).
 vi.mock("@sma1lboy/rove-core/tabs/tab-snapshot.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@sma1lboy/rove-core/tabs/tab-snapshot.ts")>()
   return {
@@ -76,9 +63,6 @@ vi.mock("@sma1lboy/rove-api/cli/api/pty-delivery.ts", () => ({
   ensurePtyHost: mocks.ensurePtyHost,
   deliverHostedPrompt: mocks.deliverHostedPrompt,
   listSessions: mocks.listSessions,
-  // Same stub behind both: the tri-state reader is what `taskTabs` calls now,
-  // and every `mocks.listSessions.mockResolvedValue([...])` below is still
-  // "the host answered with this inventory".
   listSessionsOrNull: mocks.listSessions,
   findEngineKey: mocks.findEngineKey,
   taskKeys: mocks.taskKeys,
@@ -143,8 +127,6 @@ describe("defaultApiRuntime", () => {
     await expect(defaultApiRuntime.isTaskRunning("t1")).resolves.toBe(true)
   })
 
-  // An unreachable host is "could not look", and a caller that deletes
-  // worktrees on `running:false` must never be handed one for it.
   it("isTaskRunning is null — not false — when the PTY host cannot be reached", async () => {
     mocks.openPtyHost.mockResolvedValueOnce(null)
     await expect(defaultApiRuntime.isTaskRunning("t1")).resolves.toBeNull()
@@ -189,8 +171,6 @@ describe("defaultApiRuntime", () => {
         liveTitle: null,
         autoTitle: null,
         alive: true,
-        // These rows carry no pid, so nothing walked them: `null` is
-        // "couldn't look", and `running` still reads true because of it.
         engineAlive: null,
         exit: null,
       },
@@ -247,7 +227,6 @@ describe("realPromptDeliveryOps (deliverPrompt with the default ops)", () => {
       "go",
     )
     expect(mocks.ensurePtyHost).toHaveBeenCalledOnce()
-    // (vendor, effort, model) — the task pins no model, so the third slot is empty.
     expect(mocks.interactiveEngineCommand).toHaveBeenCalledWith("claude", "high", undefined)
     expect(mocks.buildEngineSessionLaunch).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -259,7 +238,6 @@ describe("realPromptDeliveryOps (deliverPrompt with the default ops)", () => {
     )
     expect(mocks.deliverHostedPrompt).toHaveBeenCalledWith(
       expect.anything(),
-      // The parent is told which of its keys a migrated child's conversation owns.
       { id: "t1", engineBin: "claude", scope: { claimed: ["t1::tab-3"] } },
       "/wt/t1",
       "go",

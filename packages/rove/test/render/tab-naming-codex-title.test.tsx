@@ -1,22 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The tab auto-naming pass (`useTabNaming`), end to end for the engine whose
- * session id Rove cannot pin.
- *
- * Claude tabs carry a `--session-id` Rove chose at spawn, so the pass has
- * always had a session to read a first prompt from. Codex accepts no such
- * flag — its tabs had NO id, were skipped entirely, and wore `codex N`
- * forever. The one place codex does publish its thread id is its own OSC
- * title (it writes the id there until the thread is named), so the pass now
- * reads it back through the engine contract (`sessionIdFromTitle`) and names
- * the tab from that thread's rollout.
- *
- * Lives in the bun-run render track: the hook is a React effect, so it needs
- * a real renderer to mount against. ONE case on purpose — the pass runs on a
- * real 5s interval, so every extra case costs another 5s of wall clock, and
- * the negative side ("a title that is a NAME yields no session id") is a pure
- * rule already pinned in test/engine/terminal-title-placeholder.test.ts.
- */
 
 import { afterEach, expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
@@ -27,7 +9,6 @@ import type { ReactNode } from "react"
 import { type TabLifecycleIO, useTabHydration, useTabNaming } from "../../src/tui-react/workspace/use-tab-lifecycle"
 import { renderComponent } from "./harness"
 
-/** A codex thread id, exactly as codex writes it into its OSC title. */
 const THREAD_ID = "01a00ee9-f0e9-7503-a11c-83b4eface0f6"
 const FIRST_PROMPT = "make the sidebar scroll"
 
@@ -42,7 +23,6 @@ afterEach(async () => {
   codexHome = undefined
 })
 
-/** A real `~/.codex` tree holding one rollout for THREAD_ID. */
 async function seedCodexRollout(cwd = "/wt"): Promise<void> {
   codexHome = await mkdtemp(path.join(tmpdir(), "rove-codex-home-"))
   const day = path.join(codexHome, "sessions", "2026", "08", "18")
@@ -59,7 +39,6 @@ async function seedCodexRollout(cwd = "/wt"): Promise<void> {
   process.env.CODEX_HOME = codexHome
 }
 
-/** A mutable `TabLifecycleIO` whose `update` refreshes `stateRef` like the host's. */
 function lifecycleIO(
   state: TabsState,
   vendor: "claude" | "codex",
@@ -80,7 +59,6 @@ function lifecycleIO(
   }
 }
 
-/** The tab under test — always an engine tab, so assertions read `EngineTab`. */
 function engineTab(state: TabsState): EngineTab {
   const tab = state.tabs[0]
   if (!tab || tab.kind !== "engine") throw new Error("expected an engine tab")
@@ -95,7 +73,6 @@ function codexTabs(over: Record<string, unknown> = {}): TabsState {
   }
 }
 
-/** Poll until `done()` or the budget runs out — the pass runs on a 5s interval. */
 async function until(done: () => boolean, budgetMs = 12_000): Promise<void> {
   const deadline = Date.now() + budgetMs
   while (!done() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100))
@@ -126,7 +103,5 @@ test("names a codex tab from the thread id in its own OSC title", async () => {
 
   await until(() => engineTab(io.state()).autoTitle != null)
   expect(engineTab(io.state()).autoTitle).toBe(FIRST_PROMPT)
-  // Deriving a title off a real transcript also proves the session exists,
-  // which is exactly what `spawned` records (it gates the resume path).
   expect(engineTab(io.state()).spawned).toBe(true)
 }, 20_000)

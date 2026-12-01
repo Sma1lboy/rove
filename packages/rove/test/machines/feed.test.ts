@@ -1,9 +1,3 @@
-/**
- * A client's machine list comes from the daemon's `machines` push, so a
- * machine registered or removed after the client started still shows up or
- * goes away. With none registered the local task array passes through as is.
- */
-
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { MachineFeed } from "@sma1lboy/rove-client/machines/feed.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"

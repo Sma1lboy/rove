@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Hover with no button held reaches the PTY app as pane-local motion, so an
- * any-motion (1003) app like claude can highlight the row under the pointer.
- */
 
 import { expect, test } from "bun:test"
 import { Terminal } from "../../src/tui-react/panes/terminal/Terminal"
@@ -14,7 +10,6 @@ test("hover over the pane is forwarded as pane-local motion", async () => {
   let handle: RenderHandle | undefined
   await act(async () => {
     handle = await renderComponent(
-      // Two spacer rows stand in for the workspace tab strip above the pane.
       <box flexDirection="column" height={18}>
         <box height={2}>
           <text>spacer</text>
@@ -24,7 +19,6 @@ test("hover over the pane is forwarded as pane-local motion", async () => {
       { width: 60, height: 18, providers: { dialog: true } },
     )
   })
-  // A pane learns its size on the frame after it mounts, and acquires its PTY then.
   await act(async () => {
     await handle?.frame()
   })

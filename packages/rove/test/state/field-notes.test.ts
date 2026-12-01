@@ -1,9 +1,3 @@
-/**
- * Field-note reader tests — the launch path's view of the daemon-owned
- * store. Pins: repoRoot matching, the injection cap, and total tolerance of
- * a missing/garbage store (a knowledge feature must never block a launch).
- */
-
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"

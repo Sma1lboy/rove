@@ -1,14 +1,3 @@
-/**
- * The `worktree.changes` wire contract's pure helpers — parsing a payload and
- * comparing two maps.
- *
- * Split from `remote-orchestrator.test.ts` along the same seam as the source
- * (`remote-orchestrator-worktree-changes.ts`): this channel is the one whose
- * payload says two different things about a key, so "counts", "not collected"
- * and "could not read" all have to stay distinguishable here. The sibling file
- * covers the orchestrator's channel plumbing.
- */
-
 import {
   type WorktreeChangesMap,
   parseWorktreeChangesPayload,
@@ -18,8 +7,6 @@ import { describe, expect, it } from "vitest"
 
 describe("worktree.changes pure helpers", () => {
   it("parseWorktreeChangesPayload maps the daemon's unreadable paths to null", () => {
-    // `unreadable` is additive: an older daemon omits it entirely, and the
-    // parser must still accept the payload rather than reject the whole map.
     expect(parseWorktreeChangesPayload({ changes: { "/wt": { added: 1, deleted: 0 } } })).toEqual(
       new Map([["/wt", { added: 1, deleted: 0 }]]),
     )
@@ -27,7 +14,6 @@ describe("worktree.changes pure helpers", () => {
       changes: { "/wt": { added: 1, deleted: 0 } },
       unreadable: ["/wt/broken"],
     })
-    // PRESENT with a null value, not absent: absent would read as a clean row.
     expect(withUnreadable?.has("/wt/broken")).toBe(true)
     expect(withUnreadable?.get("/wt/broken")).toBeNull()
   })

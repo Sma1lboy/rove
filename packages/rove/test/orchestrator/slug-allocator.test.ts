@@ -2,12 +2,7 @@ import { WorktreeNameTakenError } from "@sma1lboy/rove-core/orchestrator/errors.
 import { SlugAllocator } from "@sma1lboy/rove-core/orchestrator/worktree/slug-allocator.ts"
 import { describe, expect, it } from "vitest"
 
-// A repo path with no managed worktree roots on disk → listWorktreeDirNames
-// returns [], so "occupied" reduces to active + pending slugs and the
-// allocator's pure logic can be exercised without touching the filesystem.
 const REPO = "/tmp/rove-slug-test-does-not-exist"
-// random:() => 0 makes `Math.floor(random() * n)` always pick index 0,
-// so allocations are deterministic.
 const FIRST = () => 0
 
 describe("SlugAllocator", () => {
@@ -46,8 +41,6 @@ describe("SlugAllocator", () => {
 
   describe("claim (add --worktree-name)", () => {
     it("refuses a name an active task already holds, rather than suffixing it", async () => {
-      // A `-v2` fallback would defeat the flag's whole purpose: the caller
-      // named the directory so it could predict the path afterwards.
       const alloc = new SlugAllocator(() => ["probe-1"], { pool: ["panda"], random: FIRST })
       await expect(alloc.claim(REPO, "probe-1")).rejects.toBeInstanceOf(WorktreeNameTakenError)
     })

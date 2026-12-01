@@ -7,29 +7,6 @@ import { TabsStore } from "@sma1lboy/rove-daemon/daemon/tabs-store"
 import { describe, expect, it } from "vitest"
 import { TASK, dispatch, fakeCtx } from "./handler-test-context.ts"
 
-/**
- * RPC dispatch seam tests (registry in `rove-daemon/src/daemon/handlers.ts`).
- *
- * WHY these matter: the registry makes the RPC dispatch seam testable WITHOUT
- * a socket — dispatch through a fake context and assert the payload, instead
- * of leaving the end-to-end socket suite as the only proof the surface works.
- * These tests pin the
- * WIRE CONTRACT — success payload shapes (including which calls return `{}`
- * vs an object), validation-error wording (`"repo is required"`), and the
- * unknown-request error — so a future handler edit that drifts the on-wire
- * shape fails here first, not in a client.
- *
- * `subscribe` is deliberately absent from the registry (connection
- * lifecycle — per-socket state + the gui-refcount idle timer + direct
- * channel-replay writes); its behavior is covered end-to-end by
- * `lazy-shutdown.test.ts` over a real socket.
- *
- * Task CRUD, the issue store, and the worktree verbs live in the sibling
- * `handlers-task-crud.test.ts`, and the daemon-PROCESS verbs (`daemon.status`,
- * `daemon.stop`) in `handlers-daemon-lifecycle.test.ts` — this file keeps the
- * RPCs that move task and UI state (both splits were the 500-line cap).
- */
-
 describe("daemon handler registry", () => {
   describe("ui.reportEvent", () => {
     it("feeds valid UI kinds to the plugin sink and rejects unknown kinds", async () => {
@@ -44,10 +21,6 @@ describe("daemon handler registry", () => {
       await expect(dispatch("ui.reportEvent", { kind: "task.created" }, ctx)).rejects.toThrow(/unknown ui event/)
     })
 
-    // `tab.closed` is the ONE place every terminal-tab close funnels through
-    // (the TUI's own path, and the daemon's `terminalTab.close`, which drives
-    // it). A real registry, not a spy: the assertion is that the LEDGER is
-    // swept, so cutting either the wiring here or `clearTab` itself fails.
     it("sweeps the closed tab's activity ledger entry", async () => {
       const { ctx } = fakeCtx({ getTask: () => TASK })
       const bus = new DaemonEventBus()
@@ -61,7 +34,6 @@ describe("daemon handler registry", () => {
         await dispatch("ui.reportEvent", { kind: "tab.closed", taskId: "t1", detail: { tabId: "tab-1" } }, ctx)
 
         expect(activity.debugSnapshot().tabs.t1?.["tab-1"]).toBeUndefined()
-        // …and the task row follows: nothing is left to be running.
         expect(activity.replaySnapshot()).toEqual([])
       } finally {
         activity.close()
@@ -80,7 +52,6 @@ describe("daemon handler registry", () => {
       const ok = await dispatch("ui.promptReply", { promptId, value: "https://rove.dev" }, ctx)
       expect(ok).toEqual({ ok: true })
       expect(await pending).toEqual({ value: "https://rove.dev" })
-      // A second reply to the same prompt is dropped.
       expect(await dispatch("ui.promptReply", { promptId, value: "late" }, ctx)).toEqual({ ok: false })
     })
 
@@ -113,19 +84,15 @@ describe("daemon handler registry", () => {
       ;(ctx as { engineEvents?: EngineEventLog }).engineEvents = log
       await dispatch("engine.reportEvent", { taskId: "t1", kind: "pre-compact" }, ctx)
       await dispatch("engine.reportEvent", { taskId: "t1", kind: "tool-post", detail: { tool: { name: "Bash" } } }, ctx)
-      // Lifecycle-only kinds never touch the activity badge or the inbox.
       expect(rec.reported).toHaveLength(0)
       expect(rec.inboxRecords).toHaveLength(0)
-      // Only the low-frequency kind broadcast on engine.lifecycle (no tool spam).
       const lifecycle = rec.published.filter((p) => p.channel === "engine.lifecycle")
       expect(lifecycle).toHaveLength(1)
       expect(lifecycle[0]?.payload).toMatchObject({ taskId: "t1", kind: "pre-compact" })
-      // Every kind goes out on engine.event, for the one client that asks for them all: a page drawing them live.
       expect(rec.published.filter((p) => p.channel === "engine.event").map((p) => p.payload)).toMatchObject([
         { taskId: "t1", kind: "pre-compact" },
         { taskId: "t1", kind: "tool-post", detail: "Bash" },
       ])
-      // Both kinds landed in the recent-events buffer, readable over RPC.
       const res = (await dispatch("task.recentEvents", { taskId: "t1" }, ctx)) as { events: { kind: string }[] }
       expect(res.events.map((e) => e.kind)).toEqual(["pre-compact", "tool-post"])
     })
@@ -210,7 +177,6 @@ describe("daemon handler registry", () => {
   })
 
   describe("session.deliver", () => {
-    /** Swap in a canned delivery verdict for the exact-tab adapter. */
     const withOutcome = (ctx: DaemonHandlerContext, outcome: unknown): DaemonHandlerContext =>
       ({
         ...ctx,
@@ -218,10 +184,6 @@ describe("daemon handler registry", () => {
       }) as DaemonHandlerContext
 
     it("reports the paste it actually performed, and does NOT also broadcast it", async () => {
-      // The bug this pins: `dispatch` against a TUI-hosted task used to answer
-      // `ok: true` while nothing pasted, because the daemon only broadcast and
-      // the TUI never subscribed. Delivering AND publishing would be the
-      // opposite failure — a listening browser pasting the same text twice.
       const { ctx, rec } = fakeCtx({ getTask: (id: string) => (id === "t1" ? TASK : undefined) })
       const result = await dispatch(
         "session.deliver",
@@ -233,9 +195,6 @@ describe("daemon handler registry", () => {
     })
 
     it("falls back to the broadcast when no hosted session answers", async () => {
-      // The browser-hosted case: the SPA mints its own tab ids, so its
-      // sessions are invisible to the PTY host and the channel is the only
-      // way to reach one. `delivered: false` says the paste is unconfirmed.
       const { ctx, rec } = fakeCtx({ getTask: (id: string) => (id === "t1" ? TASK : undefined) })
       const result = await dispatch(
         "session.deliver",
@@ -289,11 +248,6 @@ describe("daemon handler registry", () => {
   })
 
   describe("broadcast reach (clients)", () => {
-    // A broadcast-only handler returning a bare { ok: true } reads to a
-    // headless agent (no TUI attached) as "the pane opened", reporting a
-    // thing that never happened. `clients` is the same reach signal
-    // `session.deliver` reports: connection count, where 0 is the
-    // unambiguous "nobody performed it".
     it("tab.open / tab.close / notice.send report clients: 0 when nothing is attached", async () => {
       const { ctx } = fakeCtx({ getTask: () => TASK })
       ;(ctx.daemon as { clientCount: () => number }).clientCount = () => 0
@@ -308,8 +262,6 @@ describe("daemon handler registry", () => {
       await expect(dispatch("notice.send", { title: "t" }, ctx)).resolves.toEqual({ ok: true, clients: 0 })
     })
 
-    // Headless, the calling CLI is itself a connection, so `clients` is never
-    // 0 for it; only `reached` tells it no front-end heard the pane request.
     it("tab.open / tab.close report reached: false when no subscriber takes the channel", async () => {
       const { ctx } = fakeCtx({ getTask: () => TASK })
       const headless = { ...ctx, daemon: { ...ctx.daemon, hasSubscribersFor: () => false } }
@@ -334,7 +286,6 @@ describe("daemon handler registry", () => {
         {
           kind: "awaiting-input",
           cwd: `${TASK.worktreePath}/src/deep`,
-          // `junk` must be dropped; the normalized keys survive.
           detail: { waiting: "permission", junk: 1 },
         },
         ctx,
@@ -388,7 +339,6 @@ describe("daemon handler registry", () => {
         expect(tabs.get("t1").state?.tabs[0]).toMatchObject({ sessionId: "s-1", spawned: true })
 
         const rev = tabs.get("t1").rev
-        // The report itself always goes out on engine.event; an unchanged id announces no tab change on top.
         const announced = () => rec.published.filter((p) => p.channel !== "engine.event").length
         const before = announced()
         await report(ctx, { taskId: "t1", tabId: "tab-1", sessionId: "s-1", engine: "claude" })
@@ -456,7 +406,6 @@ describe("daemon handler registry", () => {
         },
       })
       await expect(dispatch("task.setActive", { taskId: "t1" }, ctx)).resolves.toEqual({})
-      // Omitted taskId means "clear focus" — null, not an error.
       await expect(dispatch("task.setActive", {}, ctx)).resolves.toEqual({})
       expect(active).toEqual(["t1", null])
       expect(rec.published).toEqual([
@@ -465,6 +414,4 @@ describe("daemon handler registry", () => {
       ])
     })
   })
-
-  // "error shaping" moved to handlers-error-shape.test.ts (file-size cap).
 })

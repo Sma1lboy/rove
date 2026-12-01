@@ -1,21 +1,3 @@
-/**
- * Deleting a branch must not make its commits unreachable.
- *
- * `land --strategy squash --delete-branch` is the sequence that loses work
- * without an anchor: the squash writes ONE new commit onto the base with no
- * link back, the
- * worktree removal takes `.git/worktrees/<slug>/logs/HEAD` (the only reflog
- * that ever recorded this branch's tip, because the base checkout never had
- * the branch checked out), and `git branch -D` then takes the branch ref AND
- * its reflog. The original commits end up reachable from nothing — findable
- * only by `git fsck --lost-found`, and only until gc collects them.
- *
- * Real git and a real land: the assertions run `git rev-list --all` and
- * `for-each-ref --contains` AFTER the branch is gone, because "the object is
- * still in the database" is exactly the state that loses the work. What has to
- * hold is REACHABILITY.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -50,7 +32,6 @@ function task(branch: string, worktreePath: string): Task {
   }
 }
 
-/** Whether `sha` is reachable from ANY ref in the repo. */
 function reachable(sha: string): boolean {
   return git(repo, "rev-list", "--all")
     .split("\n")
@@ -77,7 +58,6 @@ afterEach(() => {
   fs.rmSync(tmpRoot, { recursive: true, force: true })
 })
 
-/** A worktree on `branch` with `count` separate commits, tip returned. */
 function worktreeWithCommits(branch: string, count: number): { wt: string; tip: string; shas: string[] } {
   const wt = path.join(tmpRoot, branch)
   git(repo, "worktree", "add", "-q", wt, "-b", branch)
@@ -100,24 +80,16 @@ test("squash land with --delete-branch keeps every original commit reachable", a
     deps(),
   )
 
-  // The land itself did what it says: one squashed commit, branch gone,
-  // worktree gone. This is the destructive sequence, not a softened one.
   expect(res.strategy).toBe("squash")
   expect(fs.existsSync(wt)).toBe(false)
   expect(git(repo, "branch", "--list", "feature").trim()).toBe("")
 
-  // The anchor is reported, not just written — a ref nobody is told about is
-  // barely better than a dangling object.
   expect(res.branchAnchor?.ref).toMatch(/^refs\/rove\/salvage\/feature-/)
   expect(res.branchAnchor?.commit).toBe(tip)
 
-  // The point of the whole exercise: `git rev-parse` finding the object is
-  // NOT enough (a dangling commit answers that too, right up until gc). All
-  // twelve must be reachable from a ref.
   expect(shas.filter((sha) => !reachable(sha))).toEqual([])
-  expect(git(repo, "rev-list", "--count", `${res.branchAnchor?.ref}`).trim()).toBe("13") // 12 + base
+  expect(git(repo, "rev-list", "--count", `${res.branchAnchor?.ref}`).trim()).toBe("13")
 
-  // And the recovery path in the docs actually works.
   git(repo, "branch", "recovered", res.branchAnchor?.ref as string)
   expect(git(repo, "log", "--oneline", "recovered").split("\n").filter(Boolean)).toHaveLength(13)
 })
@@ -132,21 +104,13 @@ test("merge land with --delete-branch writes no anchor — the merge commit alre
   )
 
   expect(git(repo, "branch", "--list", "merged").trim()).toBe("")
-  // No ref written: `--no-ff` parents the commits under the merge, so an
-  // anchor would be permanent clutter for work that was never at risk.
   expect(res.branchAnchor).toBeUndefined()
   expect(git(repo, "for-each-ref", "refs/rove/salvage").trim()).toBe("")
   expect(reachable(tip)).toBe(true)
 })
 
 test("a plain deleteBranch on an unlanded branch anchors its tip", async () => {
-  // Not a land: the same `-D` reached directly (task delete --delete-branch).
-  // Nothing has merged this branch, so every commit on it is at risk.
   const { wt, tip } = worktreeWithCommits("unlanded", 2)
-  // Remove the worktree first — git refuses to delete a branch checked out in
-  // a live one, which is also why the real caller (task deletion) removes the
-  // directory before deleting the branch, taking the per-worktree reflog with
-  // it. That ordering is precisely what leaves the tip with nothing to hold it.
   git(repo, "worktree", "remove", "--force", wt)
   let anchored: { ref: string; commit: string } | null = null
 

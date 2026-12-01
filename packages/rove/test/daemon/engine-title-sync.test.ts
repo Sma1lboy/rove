@@ -1,8 +1,3 @@
-/**
- * The engine's OSC title is one more title report: the newest report wins. Real Orchestrator +
- * on-disk store, rove's real `conversationTitle`; only the tab layout is a literal.
- */
-
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -50,7 +45,6 @@ test("the newest report wins: engine title, then a rename, then a NEW engine tit
   expect(orch.getTask(id)?.title).toBe("Fix the login bug")
 
   await orch.setTitle(id, "my own name")
-  // The same report again (every tick, every daemon restart) is not news.
   await syncEngineTitle(deps(), id, "tab-1", "✳ Fix the login bug")
   expect(orch.getTask(id)?.title).toBe("my own name")
 

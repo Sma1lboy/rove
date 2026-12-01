@@ -12,7 +12,6 @@ const colors = { foreground: [234, 231, 223], background: [20, 20, 19] } as cons
 
 async function setup() {
   const handle = await renderComponent(<box />, { width: 30, height: 8 })
-  // A colored pane background: cells a row does not paint must show it, not the row buffer's own fill.
   const grid = new BoxRenderable(handle.renderer, { width: 20, height: 5, left: 3, top: 1, backgroundColor: "#102030" })
   handle.renderer.root.add(grid)
   const painter = new TerminalRowPainter(grid, handle.renderer)

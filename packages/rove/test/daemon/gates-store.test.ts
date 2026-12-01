@@ -1,5 +1,3 @@
-/** `gates.json` on disk: an unreadable file is never overwritten, and pruning keeps every open or owed gate. */
-
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -44,7 +42,6 @@ describe("gates store on disk", () => {
       JSON.stringify({
         version: 1,
         nextId: 400,
-        // The oldest two are the ones that must survive: open, and answered-but-owed.
         gates: [
           mk(1, "open"),
           mk(2, "answered", { handoff: "undelivered", answer: { text: "x", by: "cli", at: "" } }),

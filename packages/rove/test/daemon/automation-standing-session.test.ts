@@ -1,20 +1,3 @@
-/**
- * A routine's STANDING session: one task re-delivered into every
- * firing, instead of a fresh worktree + branch per run.
- *
- * The four paths a firing can take are here because they are the ones that
- * fail silently in production, and each fails DIFFERENTLY:
- *
- *   1. first firing      — build the task, mark it, remember its id
- *   2. live engine       — deliver into it (no second task, no second branch)
- *   3. dead engine       — respawn in the SAME worktree, recorded as `revived`
- *   4. task deleted      — self-heal by rebuilding, rather than failing forever
- *
- * (4) is the one worth the most: a stored task id whose task is gone would
- * otherwise wedge the routine permanently, and a wedged schedule looks exactly
- * like a schedule that is merely quiet.
- */
-
 import { mkdtempSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -62,7 +45,6 @@ function task(over: Partial<DaemonTask> = {}): DaemonTask {
   } as DaemonTask
 }
 
-/** Records every call so a test can prove which path a firing actually took. */
 function harness(
   args: {
     tasks?: Record<string, DaemonTask>
@@ -114,9 +96,6 @@ describe("standing session — first firing", () => {
     const outcome = await dispatchAutomation(deps, automation())
 
     expect(created).toHaveLength(1)
-    // The marker is what folds the task behind the sidebar's count row. Without
-    // it the routine's task renders as an ordinary loose row — the exact noise
-    // this issue exists to remove.
     expect(created[0]).toMatchObject({ repo: REPO, routine: { automationId: "auto-1" } })
     expect(spawned).toEqual([{ taskId: "task-1", prompt: "what changed since yesterday?" }])
     expect(outcome).toMatchObject({ status: "dispatched", taskId: "task-1", sessionTaskIdToSet: "task-1" })
@@ -127,7 +106,6 @@ describe("standing session — first firing", () => {
 
     const outcome = await dispatchAutomation(deps, automation({ persistentSession: false }))
 
-    // Every run folds out of the task list; the Routines page is where runs open.
     expect(created[0]).toMatchObject({ routine: { automationId: "auto-1" } })
     expect(outcome).not.toHaveProperty("sessionTaskIdToSet")
   })
@@ -137,8 +115,6 @@ describe("standing session — first firing", () => {
 
     const outcome = await dispatchAutomation(deps, automation())
 
-    // The worktree exists either way, so the NEXT firing must revive this task
-    // rather than stack a second standing task beside it.
     expect(outcome).toMatchObject({ status: "dispatch_failed", taskId: "task-1", sessionTaskIdToSet: "task-1" })
   })
 })
@@ -165,7 +141,6 @@ describe("standing session — later firings", () => {
     const outcome = await dispatchAutomation(deps, automation({ sessionTaskId: "task-1" }))
 
     expect(created).toHaveLength(0)
-    // The live prompt rides along for a conversation the engine can reopen.
     expect(spawned).toEqual([
       {
         taskId: "task-1",
@@ -173,7 +148,6 @@ describe("standing session — later firings", () => {
         options: { resumedPrompt: "what changed since yesterday?" },
       },
     ])
-    // NOT `dispatched`: the engine was started for this run.
     expect(outcome).toMatchObject({ status: "revived", taskId: "task-1" })
   })
 
@@ -253,7 +227,6 @@ describe("runAutomationOnce persists the standing link", () => {
       },
     )
 
-    // Relinked to the REBUILT task, not left pointing at the corpse.
     expect(store.get(created.id)?.sessionTaskId).toBe("task-1")
   })
 })

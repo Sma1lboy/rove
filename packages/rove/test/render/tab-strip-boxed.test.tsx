@@ -1,17 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Boxed tab strip: every tab is a closed rounded box;
- * the ACTIVE tab omits its bottom edge so the frame reads as a notch opening
- * into the pane below (claude-squad's `activeTabBorder`). Tabs sit flush —
- * the frames are the gutter — and the one-row viewport scrolls per cell to
- * keep the active tab fully visible, so the drawn width (2 cells of frame +
- * 2 of padding) and the scroll math's width must agree.
- *
- * The scroll half of that contract is driven by REAL keypresses: a sibling
- * binding cycles the active tab and the assertion is on which titles the
- * clipped frame still shows — an undercounted width would leave the active
- * tab's title clipped.
- */
 
 import { expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
@@ -26,9 +13,6 @@ import { resetRowStatusForTests } from "../../src/tui-react/workspace/row-status
 import { TabStrip } from "../../src/tui-react/workspace/tab-strip"
 import { renderComponent } from "./harness"
 
-// The strip is OFF by default — the sidebar tree already lists
-// these tabs. This file is about what it DRAWS when asked for, so the mode is
-// pinned to `always` for every test here.
 process.env.ROVE_HOME_DIR ??= mkdtempSync(join(tmpdir(), "rove-tab-strip-boxed-"))
 mkdirSync(join(process.env.ROVE_HOME_DIR, ".config", "rove"), { recursive: true })
 writeFileSync(
@@ -38,7 +22,6 @@ writeFileSync(
 
 const count = (haystack: string, needle: string): number => haystack.split(needle).length - 1
 
-/** Cycle driver: `tab` advances the active id, like the workspace binding. */
 function StripDriver(props: { tabs: readonly TerminalTab[]; start: string; width: number }) {
   const [activeId, setActiveId] = useState(props.start)
   const ids = props.tabs.map((tab) => tab.id)
@@ -71,19 +54,6 @@ async function pressTabs(input: { pressTab: () => void }, frame: () => Promise<s
   }
 }
 
-/**
- * A title longer than the pane is truncated, not drawn past the strip.
- *
- * The strip is `overflow: hidden`, so an over-long title does not merely spill
- * — it pushes the tab's own right frame off the edge and runs to the last
- * column with no ellipsis, leaving nothing on screen to say the name was cut.
- * The narrow form (`tab-strip-narrow.test.tsx`) truncates; this is the same
- * rule for the wide one.
- *
- * Truncation happens before the width each entry reports, so this also guards
- * the scroll math: measuring an untruncated title would scroll the viewport by
- * a width nothing ever draws.
- */
 test("a title wider than the pane is ellipsised inside its own frame", async () => {
   const tabs: readonly TerminalTab[] = [
     {
@@ -104,14 +74,10 @@ test("a title wider than the pane is ellipsised inside its own frame", async () 
       liveTitles={new Map()}
       turnVendors={new Map()}
     />,
-    // Above NARROW_BREAKPOINT, so this exercises the wide path.
     { width: 72, height: 6, providers: { kv: true } },
   )
   const titleRow = (await frame()).split("\n").find((line) => line.includes("a-very-long-shell")) ?? ""
-  // Cut, and visibly so.
   expect(titleRow).toContain("…")
-  // The tab's own right frame survives: both verticals are on the row, which
-  // is exactly what an over-long title pushes off the edge when unclamped.
   expect(count(titleRow, "│")).toBe(2)
 })
 
@@ -127,14 +93,11 @@ test("the scroll window follows key-driven tab switches and keeps the active tab
     height: 4,
     providers: { kv: true },
   })
-  // 8 boxes × 14 cells (frame 2 + padding 2 + "workspace-N" 10) = 112 cells
-  // against a 59-cell viewport — the row must scroll.
   expect(await frame()).toContain("workspace-1")
   await pressTabs(mockInput, frame, 7)
   const atEnd = await frame()
   expect(atEnd).toContain("workspace-8")
   expect(atEnd).not.toContain("workspace-1")
-  // Wrap back to the first tab: the window returns with it.
   mockInput.pressTab()
   expect(await frame()).toContain("workspace-1")
 })
@@ -145,7 +108,6 @@ test("the running chip uses the semantic info color, never the focus accent", as
     { kind: "engine", id: "tab-2", title: "two", ordinal: 2 },
     { kind: "engine", id: "tab-3", title: "three", ordinal: 3 },
   ]
-  // The daemon says two tabs run (`row.status`).
   const running = { kind: "running", since: 1, state: "running", alive: true, restored: false, tracked: true } as const
   resetRowStatusForTests({
     alpha: { task: { kind: "running", since: 1 }, tabs: { "tab-1": running, "tab-2": running } },
@@ -165,11 +127,6 @@ test("the running chip uses the semantic info color, never the focus accent", as
   const chips = (await spans()).lines
     .flatMap((line) => line.spans)
     .filter((span) => DEFAULT_GLYPHS.spinner.some((frame) => span.text.includes(frame)))
-  // Two running tabs → two chips. The defect painted them with
-  // `focusAccent`: on the default claude theme that is the SAME #CC785C as
-  // the active tab's frame, so several running tabs drowned the "you are
-  // here" signal. The semantic `info` slot (claude dark: #61AAF2) keeps
-  // activity distinct from focus on every bundled theme.
   const INFO: [number, number, number, number] = [97, 170, 242, 255]
   expect(chips.map((chip) => chip.fg?.toInts())).toEqual([INFO, INFO])
 })

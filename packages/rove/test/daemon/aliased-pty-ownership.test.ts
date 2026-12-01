@@ -1,9 +1,3 @@
-/**
- * A migrated child's conversation is a PTY keyed under its parent. Observed
- * activity, OSC program status and exit records all name that PTY by its key,
- * so each must be handed to the child; the parent's own tabs stay as they were.
- */
-
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -51,7 +45,6 @@ describe("a migrated child owns its parent-keyed PTY", () => {
     const exits: unknown[] = []
     const io: ActivityObserverIo = {
       listSessions: async () => sessions,
-      // The second conversation's engine is gone from the third walk on.
       foregroundEngines: async (pids) =>
         new Map(pids.map((pid) => [pid, pid === 2 && walks >= 2 ? null : { vendor: "claude", pid: 100 + pid }])),
       titleTurnHint: () => {
@@ -90,7 +83,6 @@ describe("a migrated child owns its parent-keyed PTY", () => {
       death("parent::tab-1", "2026-01-02T00:00:01.000Z")
       await vi.waitFor(() => expect(reports).toHaveLength(2), { timeout: 5_000 })
 
-      // The store's record order is not the death order, so compare as a set.
       expect(reports.map((r) => [r.taskId, r.detail?.key])).toEqual(
         expect.arrayContaining([
           ["child", "parent::tab-2"],
@@ -107,7 +99,6 @@ describe("a migrated child owns its parent-keyed PTY", () => {
 
   it("takes the PTY's OSC program status for the child, even after the parent task is gone", async () => {
     const { activity, of } = rig()
-    // Only the child exists: the parent was deleted and the child promoted.
     const accept = programStatusActivity(activity, (id) => id === "child", undefined, undefined, ownerOf)
 
     await accept({

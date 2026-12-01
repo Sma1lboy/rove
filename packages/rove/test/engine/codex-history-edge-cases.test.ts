@@ -1,18 +1,3 @@
-/**
- * Edge-case coverage for `src/engine/codex-local/history.ts` beyond what
- * `codex-history.test.ts` already pins (rollout listing, cwd memoization,
- * usage-metric derivation). This file covers:
- *   - `parseJsonl` / `normalizeCodexResponseItem`'s per-`response_item`-type
- *     branches (reasoning, function_call, custom_tool_call, tool_search_call,
- *     *_output variants, single-record tools, malformed/dropped lines).
- *   - `rolloutCwd`'s direct parsing contract.
- *   - `readHistoryWithMetrics` / `readHistory` end-to-end (file found/missing,
- *     unreadable file).
- *   - `deleteHistory` against a REAL temp rollout tree (it calls node's
- *     `unlink` directly, not through `HistoryDeps` — so this is exercised
- *     against real files rather than mocked).
- */
-
 import { mkdir, mkdtemp, readFile as readFileReal, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -41,8 +26,6 @@ describe("rolloutCwd", () => {
   })
 
   it("tolerates a malformed FIRST line without throwing, but still stops there (no meta)", () => {
-    // session_meta is only ever the first record; a malformed first line
-    // means "no meta" even if a later line happens to be valid.
     const raw = ["{not json", JSON.stringify({ type: "session_meta", payload: { cwd: "/wt" } })].join("\n")
     expect(rolloutCwd(raw)).toBe("")
   })
@@ -90,7 +73,7 @@ describe("parseJsonl — message records", () => {
       "   ",
       "{not json",
       JSON.stringify({ type: "turn_context" }),
-      JSON.stringify({ type: "response_item" }), // no payload
+      JSON.stringify({ type: "response_item" }),
       meta({ type: "message", role: "user", content: "ok" }),
     ].join("\n")
     expect(parseJsonl(raw, SID)).toHaveLength(1)
@@ -213,16 +196,12 @@ describe("parseJsonl — tool call / result records", () => {
     },
   )
 
-  // `status` shapes taken from real `~/.codex/sessions` rollouts: call
-  // records carry `"completed"`, and Codex's own failure verdict spells
-  // itself `"failed"` (221 of them across one month of local sessions).
-  // `in_progress` is the Responses-API "still running", not a failure.
   it.each<[Record<string, string>, boolean]>([
     [{ status: "completed" }, false],
     [{ status: "in_progress" }, false],
     [{ status: "failed" }, true],
     [{ status: "incomplete" }, true],
-    [{}, false], // no verdict recorded ⇒ no failure claimed
+    [{}, false],
   ])("reads a single-record tool's own status %j instead of hard-coding isError:false", (status, isError) => {
     const raw = meta({ type: "local_shell_call", call_id: "c9", ...status, query: "x" })
     const result = parseJsonl(raw, SID)[0]?.blocks[1]
@@ -253,11 +232,6 @@ describe("parseJsonl — tool call / result records", () => {
 })
 
 describe("deriveCodexUsageMetrics — real rollout event_msg token_count", () => {
-  // The shape codex-cli actually writes to ~/.codex/sessions/**.jsonl: usage is
-  // an event_msg with payload.type=token_count carrying info.total_token_usage +
-  // model_context_window. The old parser matched only `turn.completed` (an exec
-  // --json stream event that never appears in a rollout), so History showed
-  // 0 tok and the context window stayed 0 despite sitting in the file.
   it("reads tokens + context window from an event_msg token_count record", () => {
     const raw = JSON.stringify({
       type: "event_msg",
@@ -272,12 +246,9 @@ describe("deriveCodexUsageMetrics — real rollout event_msg token_count", () =>
       },
     })
     expect(deriveCodexUsageMetrics(raw)).toEqual({
-      input_tokens: 1000, // total_input (1200) − cached (200)
+      input_tokens: 1000,
       output_tokens: 340,
       cache_read_input_tokens: 200,
-      // The last turn's total input IS its full prompt — the context figure
-      // the transcript header renders (moved into the adapter so no neutral
-      // layer re-derives vendor math).
       context_tokens: 400,
       context_window_tokens: 258_400,
     })
@@ -298,9 +269,6 @@ describe("deriveCodexUsageMetrics — real rollout event_msg token_count", () =>
   })
 
   it("stamps last_token_usage onto the nearest assistant message (History per-msg sum)", () => {
-    // The History host sums Message.usage.output_tokens; codex never set it, so
-    // the panel read 0 tok. token_count follows the turn's assistant message, so
-    // last_token_usage lands on that message.
     const raw = [
       JSON.stringify({
         type: "response_item",
@@ -397,7 +365,6 @@ describe("deleteHistory (real temp rollout tree)", () => {
   let tmpRoot: string
 
   afterEach(async () => {
-    // ponytail: best-effort cleanup, not the point of the test
     if (tmpRoot) await import("node:fs/promises").then((fs) => fs.rm(tmpRoot, { recursive: true, force: true }))
   })
 

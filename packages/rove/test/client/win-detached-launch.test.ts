@@ -1,11 +1,3 @@
-/**
- * The Windows detached launcher — the shape of the spawn, never a real
- * PowerShell. What it must get right: the child's command line survives
- * MSVCRT's argv parser, the launcher's parameters ride the env (nothing to
- * quote twice), and the launcher itself is spawned in the one shape Bun
- * honours on Windows (`windowsHide` + `stdio: "ignore"`).
- */
-
 import type { ChildProcess } from "node:child_process"
 import { EventEmitter } from "node:events"
 import {

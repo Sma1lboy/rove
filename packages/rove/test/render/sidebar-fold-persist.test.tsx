@@ -1,5 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/** A parent's folded children stay folded across a TUI restart (a fresh KV read of state.json). */
 
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import fs from "node:fs"
@@ -73,7 +72,6 @@ test("a folded parent is still folded after a restart", async () => {
   const line = open.split("\n").find((l) => l.includes("parent")) ?? ""
   await first.mockMouse.click(line.indexOf("v"), open.split("\n").indexOf(line), 0)
   expect(await first.frame()).not.toContain("check types")
-  // The KV write is debounced: wait for it to reach state.json, as a quit's flush would.
   await waitForFrameText(readState, COLLAPSED_TASKS_KEY)
   first.destroy()
 

@@ -1,16 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The rename prompt (`component/rename-task-dialog.tsx`) wearing the house
- * dialog grammar — `docs/design/dialogs.md`.
- *
- * It is the most REUSED dialog in the app: ~10 call sites hand it a label and
- * a submit verb (tab titles, split names, engine id/command/protocol, the
- * scrollback and worktree-base settings). That is exactly why its chrome is
- * worth pinning — a dialog reached from ten places is the one most likely to
- * be re-drawn by hand at the eleventh, and the frame it draws is the only
- * thing on screen saying "this is a field, and it is the one you are typing
- * into".
- */
 
 import { expect, test } from "bun:test"
 import { RenameTaskDialogView } from "../../src/tui-react/component/rename-task-dialog"

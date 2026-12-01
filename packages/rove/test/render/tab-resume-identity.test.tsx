@@ -9,7 +9,6 @@ import { getDefaultPtyRegistry } from "../../src/tui/panes/terminal/registry"
 import { getDefaultLiveEngines } from "../../src/tui/workspace/live-engine"
 import { act, renderComponent } from "./harness"
 
-/** Fire a snapshot of `listeners` (one may unsubscribe while it runs). */
 function notifyAll(listeners: ReadonlySet<() => void>): void {
   for (const listener of [...listeners]) listener()
 }

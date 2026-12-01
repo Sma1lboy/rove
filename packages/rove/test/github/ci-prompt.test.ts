@@ -25,7 +25,6 @@ describe("buildCIPrompt", () => {
     expect(text).toContain("The failing job is render-track (failure).")
     expect(text).toContain("### render-track — https://github.com/acme/demo/actions/runs/1/job/2")
     expect(text).toContain("```\ncoverage floor not met\nexit 1\n```")
-    // No leftover holes.
     expect(text).not.toMatch(/\{\{[a-zA-Z]/)
   })
 
@@ -61,7 +60,6 @@ describe("buildCIPrompt", () => {
   })
 })
 
-/** A whitespace-only override must not blank the prompt. */
 describe("buildCIPromptForWorktree per-repo override", () => {
   const state = { branch: "feat/x", checks: [check()] }
   const write = (dir: string, relDir: string, body: string) => {

@@ -1,11 +1,3 @@
-/**
- * Tab-strip visibility: the default, the legacy-boolean migration, and how a
- * mode turns into "does it render".
- *
- * The default is the load-bearing part: with nothing pinning it, a flip
- * rides along in an unrelated change and is only noticed on screen.
- */
-
 import {
   DEFAULT_TAB_STRIP_MODE,
   TAB_STRIP_MODES,
@@ -31,7 +23,6 @@ describe("resolveTabStripMode", () => {
   })
 
   it("falls back for a stored value that is not a mode", () => {
-    // A hand-edited state.json, or a key from a future version.
     expect(resolveTabStripMode("sometimes", undefined)).toBe("never")
     expect(resolveTabStripMode(42, undefined)).toBe("never")
     expect(resolveTabStripMode(null, undefined)).toBe("never")
@@ -43,8 +34,6 @@ describe("resolveTabStripMode", () => {
   })
 
   it("lets the new key win once it exists", () => {
-    // Someone who set the legacy toggle and then touched the new setting keeps
-    // the new one — otherwise the legacy value would silently outrank it.
     expect(resolveTabStripMode("never", false)).toBe("never")
     expect(resolveTabStripMode("always", true)).toBe("always")
   })

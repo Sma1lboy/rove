@@ -1,7 +1,3 @@
-/**
- * Web, bridge and chat connectors must not import the TUI.
- */
-
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"

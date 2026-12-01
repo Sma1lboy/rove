@@ -14,7 +14,6 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-/** An executable in the temp dir; `ran` records that it was invoked at all. */
 function fakeCli(name: string, body: string): string {
   const file = join(dir, name)
   writeFileSync(file, `#!/bin/sh\ntouch "${join(dir, `${name}.ran`)}"\n${body}\n`)

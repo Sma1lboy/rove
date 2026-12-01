@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Settings → Engines: `space` switches the engine under the cursor off, so it
- * stops being offered when picking an engine for a task. Driven with the real
- * chord through the real dialog — a binding that never registers is the
- * failure mode a snapshot of the row list would miss.
- */
 
 import { afterAll, expect, spyOn, test } from "bun:test"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
@@ -18,9 +12,7 @@ import { act, renderComponent, waitForFrameText } from "./harness"
 
 const NOOP = (): void => {}
 
-// Each case points ROVE_HOME_DIR at a temp home with renamed engines; later files must not read it.
 const savedHome = process.env.ROVE_HOME_DIR
-// Which CLIs are installed is a fact about the machine running the suite; only "aider" is missing here.
 const probe = spyOn(engineStatus, "detectEngineStatuses").mockImplementation(async (vendors) =>
   vendors.map((vendor) => ({
     vendor,
@@ -34,7 +26,6 @@ afterAll(() => {
   else process.env.ROVE_HOME_DIR = savedHome
 })
 
-/** The on/off mark on an engine's row: the line naming it with a status dot. */
 function markOf(frame: string, name: string): string | undefined {
   const line = frame.split("\n").find((l) => l.includes(name) && l.includes("●"))
   return line?.match(/\b(available|off)\b/)?.[1]
@@ -58,12 +49,11 @@ test("space switches the focused engine off and back on", async () => {
   }
 
   await press("j")
-  await press("j") // sidebar: General → Keybindings → Engines
-  await press("l") // into the engine list
-  const enabled = await press("j") // second engine (leave the default alone)
+  await press("j")
+  await press("l")
+  const enabled = await press("j")
   expect(markOf(enabled, "Codex")).toBe("available")
 
-  // A literal space — "space" as a key NAME would type those five letters.
   expect(markOf(await press(" "), "Codex")).toBe("off")
   expect(markOf(await press(" "), "Codex")).toBe("available")
 })
@@ -85,11 +75,10 @@ test("switching an engine off keeps the one another client switched off a moment
     return await frame()
   }
   await press("j")
-  await press("j") // → Engines
+  await press("j")
   await press("l")
-  await press("j") // Codex
+  await press("j")
 
-  // The phone's switch is on disk; the daemon's push has not reached this window yet.
   patchStateFile({ disabledEngineIds: ["copilot"] })
   const after = await press(" ")
   act(() => void win.kv?.flush())
@@ -107,9 +96,8 @@ test("clicking the available mark toggles it instead of opening the command edit
     providers: { kv: true, dialog: true },
   })
   act(() => mockInput.pressKey("j"))
-  act(() => mockInput.pressKey("j")) // → Engines
+  act(() => mockInput.pressKey("j"))
 
-  // Locate the real mark on screen rather than hard-coding a cell.
   const lines = (await frame()).split("\n")
   const y = lines.findIndex((line) => line.includes("Codex") && line.includes("●"))
   expect(y).toBeGreaterThan(-1)
@@ -120,7 +108,6 @@ test("clicking the available mark toggles it instead of opening the command edit
   })
 
   const after = await frame()
-  // Clicking the ROW opens the launch-command editor; the mark must not.
   expect(after).not.toContain("Codex launch command")
   expect(markOf(after, "Codex")).toBe("off")
 })
@@ -150,23 +137,19 @@ test("one line per engine; a renamed engine keeps its registry name as a subtitl
     return await frame()
   }
   await press("j")
-  await press("j") // → Engines
-  await press("l") // into the list (Claude)
-  await press("j") // Work Codex
-  // Engine health probes resolve asynchronously; wait for Aider's verdict.
+  await press("j")
+  await press("l")
+  await press("j")
   const text = await waitForFrameText(frame, "Not on PATH")
 
   const lines = text.split("\n")
   const codexRow = lines.find((l) => l.includes("Work Codex") && l.includes("●")) ?? ""
   expect(codexRow).toContain("(Codex)")
   expect(markOf(text, "Work Codex")).toBe("available")
-  // A custom engine says so, and a command that points nowhere is "Not on PATH".
   const aiderRow = lines.find((l) => l.includes("Aider") && l.includes("●")) ?? ""
   expect(aiderRow).toContain("(custom)")
   expect(aiderRow).toContain("Not on PATH")
-  // An engine that cannot start has nothing to switch: no mark at all.
   expect(markOf(text, "Aider")).toBeUndefined()
-  // The details follow the cursor: Work Codex's facts, its default command.
   expect(text).toMatch(/Command\s+codex/)
   expect(text).toContain("Engine integrations")
 })

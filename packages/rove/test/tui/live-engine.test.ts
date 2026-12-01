@@ -1,18 +1,9 @@
-/**
- * The live-engine store owns rove's process identity, NOT OSC-title
- * sniffing (a claude session whose summary says "codex" would
- * relabel its tab codex). These lock the two properties it depends
- * on: identity comes from the tree under the tab's OWN shell pid, and it
- * is released the moment that process is gone.
- */
-
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { TaskPtyLike } from "../../src/tui/panes/terminal/pty-types"
 import { createLiveEngines } from "../../src/tui/workspace/live-engine"
 
 const pty = (shellPid: number | null): TaskPtyLike => ({ shellPid }) as unknown as TaskPtyLike
 
-/** tab A's shell runs claude (under cc-switch's sh wrapper); tab B idles. */
 const TREE = `
 100 1 -zsh
 101 100 /bin/sh -c claude_bin="$1"; settings_path="$2"
@@ -72,12 +63,10 @@ describe("createLiveEngines", () => {
     await store.probe()
     expect(store.get("a")).toBe("claude")
 
-    // A single engine-free walk (engine mid-restart) must not strobe the badge.
     tree = IDLE
     await store.probe()
     expect(store.get("a")).toBe("claude")
 
-    // The engine came back — the miss counter resets.
     tree = TREE
     await store.probe()
     expect(store.get("a")).toBe("claude")
@@ -85,7 +74,6 @@ describe("createLiveEngines", () => {
     await store.probe()
     expect(store.get("a")).toBe("claude")
 
-    // Second consecutive miss: the exit is real.
     await store.probe()
     expect(store.get("a")).toBeNull()
     store.dispose()
@@ -102,7 +90,6 @@ describe("createLiveEngines", () => {
     expect(store.get("t1::tab-2")).toBe("claude")
     expect(store.resolve("t1::tab-2")).toBe("claude")
 
-    // Aux key gone (session died / inventory refreshed) → identity released.
     store.setAuxPids(new Map())
     await store.probe()
     expect(store.resolve("t1::tab-2")).toBeUndefined()
@@ -115,7 +102,7 @@ describe("createLiveEngines", () => {
     await store.probe()
     expect(store.get("a")).toBe("claude")
 
-    live = [["a", pty(null)]] // mock/unspawned PTY — nothing to walk
+    live = [["a", pty(null)]]
     await store.probe()
     expect(store.get("a")).toBeNull()
 
@@ -130,22 +117,19 @@ describe("createLiveEngines", () => {
     let live: readonly (readonly [string, TaskPtyLike])[] = [
       ["a", pty(100)],
       ["b", pty(200)],
-      ["c", pty(null)], // attached but unspawned — nothing to walk
+      ["c", pty(null)],
     ]
     const store = createLiveEngines({ entries: () => live, snapshot: async () => tree, releaseAfterMisses: 1 })
     await store.probe()
-    expect(store.resolve("a")).toBe("claude") // engine live
-    expect(store.resolve("b")).toBeNull() // shell walked, confirmed engine-free
-    expect(store.resolve("c")).toBeUndefined() // can't look
+    expect(store.resolve("a")).toBe("claude")
+    expect(store.resolve("b")).toBeNull()
+    expect(store.resolve("c")).toBeUndefined()
     expect(store.resolve("never-seen")).toBeUndefined()
 
-    // The engine exits (ctrl+C back to the prompt): a is now CONFIRMED empty,
-    // not unknown — recorded identity must not resurrect through it.
     tree = IDLE
     await store.probe()
     expect(store.resolve("a")).toBeNull()
 
-    // The PTY detaches entirely → back to "can't look".
     live = []
     await store.probe()
     expect(store.resolve("a")).toBeUndefined()
@@ -185,14 +169,12 @@ describe("createLiveEngines", () => {
     await vi.advanceTimersByTimeAsync(3000)
     expect(walks).toBe(1)
 
-    // `claude` typed at the prompt: the echo and the engine's UI are output.
     tree = TREE
     lastOut = 2
     await vi.advanceTimersByTimeAsync(1000)
     expect(walks).toBe(2)
     expect(store.get("a")).toBe("claude")
 
-    // A silent change is still seen within maxQuietSkipMs.
     tree = IDLE
     await vi.advanceTimersByTimeAsync(5000)
     expect(walks).toBe(3)

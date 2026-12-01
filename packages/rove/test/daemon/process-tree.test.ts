@@ -1,17 +1,6 @@
 import { msysDescendantWinpids, msysPsFor, parseMsysPs } from "@sma1lboy/rove-daemon/daemon/process-tree"
 import { describe, expect, test } from "vitest"
 
-/**
- * The MSYS half of the Windows tree kill. `taskkill /T` walks Windows parent
- * pids, and under Git Bash an `exec` leaves the new program hanging off a
- * forked process that already exited — so a deleted task's engine survived
- * its tab's teardown. MSYS's own table keeps the real parentage; these pin
- * the read of it. Pure over `ps -l` text, so they run on every platform.
- */
-
-// Shaped on a real orphan: pty root bash (WINPID 59448) → forked subshell
-// (exited on Windows, still MSYS pid 44600) → the engine the `claude` shim
-// exec'd (WINPID 48024), plus an unrelated shell in another console.
 const PS = [
   "      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND",
   "    44524       1   44524      59448  cons10    197612 22:25:54 /usr/bin/bash",

@@ -26,11 +26,6 @@ describe("attention inbox store invariants", () => {
     expect(await store.markRead("task-1", "tab-1", 100)).toBe(true)
   })
 
-  // A missing tab identity records at TASK level (an engine typed into a bare
-  // shell inherits no ROVE_TAB_ID). An EMPTY string
-  // is not a tab either: normalize it to null rather than keying an episode
-  // on `""`.
-  // Once per thaw: an acked restore stays gone across a daemon restart; the next reboot's thaw raises it again.
   it("raises a restored session once per thaw, across daemon restarts", async () => {
     dir = await mkdtemp(join(tmpdir(), "rove-attention-inbox-invariants-"))
     const path = join(dir, "attention-inbox.json")
@@ -57,7 +52,6 @@ describe("attention inbox store invariants", () => {
     await store.record("task-1", "turn-complete", undefined, "")
     expect(store.snapshot().map((episode) => episode.tabId)).toEqual([null])
 
-    // The same task's tab-level episode is a DIFFERENT queue entry.
     await store.record("task-1", "turn-complete", undefined, "tab-1")
     expect(new Set(store.snapshot().map((episode) => episode.tabId))).toEqual(new Set([null, "tab-1"]))
   })

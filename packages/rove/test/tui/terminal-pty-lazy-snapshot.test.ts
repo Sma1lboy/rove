@@ -1,19 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { FakeTransportPty, rowsText, settleRefresh } from "./pty-fake"
 
-/**
- * Lazy snapshot rebuild for unwatched PTYs.
- *
- * Why this matters: the workspace keeps every task's engine PTYs alive in
- * the registry, but only the visible tab subscribes via `onData`. Before
- * the lazy path, EVERY live PTY re-converted its full grid + 200-row
- * scrollback margin at output cadence (~60Hz) even though its only reader
- * was the 1.5s turn-status poll's `capture()` — N background streaming
- * sessions burned N× a full-screen conversion for nothing. These tests pin
- * the contract: no subscriber → no eager rebuild; `capture()` and a late
- * `onData` subscribe still always see fresh content.
- */
-
 describe("XtermTaskPty lazy snapshot (no subscribers)", () => {
   it("defers the rebuild until capture(), then serves it without re-converting", async () => {
     const pty = new FakeTransportPty({ taskId: "t1", cwd: "/wt" })
@@ -22,14 +9,11 @@ describe("XtermTaskPty lazy snapshot (no subscribers)", () => {
 
     await pty.pump("hello from background\r\n")
     await settleRefresh()
-    // Output landed but nobody is watching — no conversion ran.
     expect(refresh).not.toHaveBeenCalled()
 
-    // The turn poll's read path: capture() rebuilds once, lazily.
     expect(rowsText(pty.capture())).toContain("hello from background")
     expect(refresh).toHaveBeenCalledTimes(1)
 
-    // Clean now — a second read doesn't rebuild again.
     pty.capture()
     pty.captureCursor()
     expect(refresh).toHaveBeenCalledTimes(1)

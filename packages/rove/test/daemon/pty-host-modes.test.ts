@@ -1,10 +1,3 @@
-/**
- * What a reattaching emulator and a headless engine see from the PTY host:
- *   - a full replay re-sets modes whose bytes the ring already trimmed (an
- *     engine's startup mouse tracking), also across a freeze/thaw;
- *   - DA1/DECRQM are answered by the host only while no emulator is attached.
- */
-
 import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
 import type { FrozenPtySession, PtyFreezeSink } from "@sma1lboy/rove-daemon/daemon/pty-freeze-store"
 import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
@@ -14,7 +7,6 @@ import { describe, expect, it } from "vitest"
 class QuietChild {
   static nextPid = 5000
   readonly pid = QuietChild.nextPid++
-  /** What the host wrote to the child's stdin (its query replies). */
   readonly stdin: string[] = []
   readonly exited = new Promise<PtyExit>(() => {})
   constructor(readonly emit: (data: string) => void) {}
@@ -48,7 +40,6 @@ async function emulate(replayB64: string): Promise<Terminal> {
   return term
 }
 
-/** Enough redraw traffic to push the startup sequence out of a 64-byte ring. */
 function scrollStartupOut(child: QuietChild): void {
   for (let i = 0; i < 8; i++) child.emit(`\x1b[H\x1b[2Kframe ${i} ${"x".repeat(40)}`)
 }
@@ -75,7 +66,6 @@ describe("PtyHost terminal modes", () => {
   it("a reattach after the ring trimmed the engine's startup still has its mouse tracking", async () => {
     const h = harness()
     h.host.open(KEY, SPEC, {}, () => {})
-    // Split mid-sequence: the chunk boundary must not lose the mode.
     h.children[0]?.emit(ENGINE_STARTUP.slice(0, 15))
     h.children[0]?.emit(ENGINE_STARTUP.slice(15))
     scrollStartupOut(h.children[0] as QuietChild)
@@ -105,7 +95,6 @@ describe("PtyHost terminal modes", () => {
       (await emulate(replay)).buffer.active.getLine(0)?.translateToString(true)
     const h = harness()
     h.host.open(KEY, SPEC, {}, () => {})
-    // One Kitty transmit spanning two reads; the cap drops the first, leaving the ring inside the APC.
     h.children[0]?.emit(`\x1b_Ga=t,f=100,i=1,m=1;${"QUFB".repeat(20)}`)
     h.children[0]?.emit(`${"QkJC".repeat(20)}\x1b\\hello`)
     expect(await screenAfter(h.host.open(KEY, SPEC, {}, () => {}, undefined, undefined, true).replay)).toBe("hello")
@@ -129,7 +118,6 @@ describe("PtyHost terminal modes", () => {
       Buffer.from(h.host.open(KEY, SPEC, {}, () => {}, undefined, undefined, true).replay, "base64").toString("latin1")
     expect(replay()).toContain(upload)
     expect(replay()).not.toContain("i=9")
-    // RIS: the terminal forgot every image.
     h.children[0]?.emit("\x1bc")
     expect(replay()).not.toContain("i=7")
   })

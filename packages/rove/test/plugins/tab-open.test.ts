@@ -11,10 +11,8 @@ describe("tab-open pending request", () => {
     try {
       requestTabOpen("task-a", ["sh", "-lc", "true"], "demo")
       expect(fired).toBe(1)
-      // The wrong task consumes nothing; the pending request survives.
       expect(takeTabOpen("task-b")).toBeNull()
       expect(takeTabOpen("task-a")).toMatchObject({ argv: ["sh", "-lc", "true"], title: "demo" })
-      // Consumed exactly once.
       expect(takeTabOpen("task-a")).toBeNull()
     } finally {
       tabActivationListeners.delete(listener)

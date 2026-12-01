@@ -1,18 +1,3 @@
-/**
- * Golden behavior — session events → sidebar running state, anchored end to
- * end. Each case feeds a REAL hook-event sequence through
- * the daemon's activity registry, over the actual `engine-state` wire payload,
- * into the client accumulator, folds it the way the daemon's row-status store
- * does (`tabStatus`, with the attention inbox's episode for a finished turn),
- * and derives what a sidebar TAB row renders (`buildSidebarRowView`).
- *
- * The stakes: don't borrow a sibling's spinner, honour a cold-registry Stop,
- * keep liveness session-scoped. Deliberately asserted at DISPLAY level, so
- * later signal work (output heartbeat / unknown state / reconciler) may light
- * up rows that render nothing today, but must never change what these
- * sequences render.
- */
-
 import { handleOrchestratorEvent } from "@sma1lboy/rove-client/client/remote-orchestrator-events.ts"
 import type {
   EngineTabStateMap,
@@ -50,12 +35,10 @@ const TASK: Task = {
 
 interface RowOpts {
   readonly active?: boolean
-  /** A client is looking at this tab (`ui.viewing`). */
   readonly viewed?: boolean
   readonly transcript?: { readonly mtimeMs: number }
 }
 
-/** One daemon + one attached client, wired over the real wire payloads. */
 function harness(opts: { staleMs?: number; probe?: ActivityLivenessProbe } = {}) {
   const bus = new DaemonEventBus()
   const published: EngineStatePayload[] = []
@@ -72,7 +55,6 @@ function harness(opts: { staleMs?: number; probe?: ActivityLivenessProbe } = {})
       engineLifecycleAcc: lifecycle,
       setEngineLifecycleSig: lifecycle.set,
     } as unknown as OrchestratorSignals
-    // What TabTreeRow computes for one tab row of TASK.
     const row = (tabId: string, o: RowOpts = {}) => {
       const tabs = engineTabState().get(TASK_ID)
       const activity = tabRowActivity({
@@ -80,7 +62,6 @@ function harness(opts: { staleMs?: number; probe?: ActivityLivenessProbe } = {})
         tabActivities: tabs,
         ...{ taskActivity: engineState().get(TASK_ID), active: o.active === true },
       })
-      // The inbox opens an episode for a finished turn; the daemon shows it unseen until viewed.
       const status = tabStatus({
         ...(activity ? { activity: { state: activity.state, at: activity.at } } : {}),
         ...(activity?.state === "turn_complete" ? { pending: { state: "turn_complete", at: activity.at } } : {}),
@@ -96,7 +77,6 @@ function harness(opts: { staleMs?: number; probe?: ActivityLivenessProbe } = {})
       })
       return { activity, loading: view.loading, glyph: view.stateGlyph, tone: view.tone }
     }
-    /** A subscribe-time replay landing on this client. */
     const receive = (payloads: readonly EngineStatePayload[]) => {
       for (const payload of payloads) handleOrchestratorEvent("engine-state", payload, signals)
     }
@@ -132,7 +112,6 @@ describe("golden: session events → sidebar running state", () => {
     expect(row.tone).toBe("primary")
     const last = h.published.filter((p) => p.tabId).at(-1)
     expect(last).toMatchObject({ taskId: TASK_ID, tabId: "tab-1", state: "running", sessionId: "s1" })
-    // …and the derived task rollup follows it, so the task row spins too.
     expect(h.published.at(-1)).toMatchObject({ taskId: TASK_ID, state: "running", sessionId: "s1" })
   })
 
@@ -150,9 +129,6 @@ describe("golden: session events → sidebar running state", () => {
   })
 
   it("a Stop on a COLD registry completes the turn (fresh daemon, a4f901d5)", () => {
-    // The one real way a task's first event is a Stop: the turn started
-    // before a daemon restart wiped the in-memory registry. The ● lamp must
-    // not be eaten.
     const h = track(harness())
     h.registry.report(TASK_ID, "turn-complete", undefined, "tab-1")
     expect(h.row("tab-1").glyph).toBe("●")
@@ -168,9 +144,6 @@ describe("golden: session events → sidebar running state", () => {
   })
 
   it("an interrupt drops the spinner without a completion lamp", () => {
-    // The `turn-interrupted` event is what the TUI's interrupt observer
-    // reports after confirming an ESC — and what Kimi fires
-    // natively instead of Stop. Either way: idle, never a ● lamp.
     const h = track(harness())
     h.registry.report(TASK_ID, "turn-start", undefined, "tab-1")
     expect(h.row("tab-1").loading).toBe(true)
@@ -181,8 +154,6 @@ describe("golden: session events → sidebar running state", () => {
   })
 
   it("an interrupted tab re-lights on its next turn-start, and that turn completes normally", () => {
-    // The transitions AROUND an interrupt: interrupt →
-    // idle must not poison the next turn's running edge or its ● lamp.
     const h = track(harness())
     h.registry.report(TASK_ID, "turn-start", undefined, "tab-1")
     h.registry.report(TASK_ID, "turn-interrupted", undefined, "tab-1")
@@ -197,14 +168,9 @@ describe("golden: session events → sidebar running state", () => {
     perm.registry.report(TASK_ID, "awaiting-input", { waiting: "permission" }, "tab-1")
     const permRow = perm.row("tab-1")
     expect(permRow).toMatchObject({ loading: false, glyph: "?", tone: "warning" })
-    // Sticky: no lapse watchdog armed — an engine blocked on the user writes
-    // nothing, so a watchdog here would idle exactly the tasks needing a human.
     expect(perm.registry.debugSnapshot().tasks[TASK_ID]?.lapseArmed).toBe(false)
     expect(perm.registry.debugSnapshot().tabs[TASK_ID]?.["tab-1"]?.lapseArmed).toBe(false)
 
-    // Same `!`, amber tone: the quota wall is the one attention state that
-    // resolves without anyone doing anything, so it does not wear the colour
-    // the unrecoverable ones do.
     const limited = track(harness())
     limited.registry.report(TASK_ID, "turn-failed", { failure: "rate_limit" }, "tab-1")
     expect(limited.row("tab-1")).toMatchObject({ loading: false, glyph: "!", tone: "warning" })
@@ -217,13 +183,9 @@ describe("golden: session events → sidebar running state", () => {
   it("a tab row never borrows a sibling's spinner (a85f0919)", () => {
     const h = track(harness())
     h.registry.report(TASK_ID, "turn-start", undefined, "tab-1")
-    // tab-2 is the ACTIVE tab and has no entry of its own; once ANY tab of
-    // the task has reported, the task rollup means "whichever tab moved
-    // last" and must not light this row.
     const other = h.row("tab-2", { active: true })
     expect(other.activity).toBeUndefined()
     expect(other.loading).toBe(false)
-    // The reporting tab keeps its own spinner whether or not it is active.
     expect(h.row("tab-1", { active: false }).loading).toBe(true)
   })
 
@@ -240,18 +202,15 @@ describe("golden: session events → sidebar running state", () => {
     const probed: Array<string | undefined> = []
     const probe: ActivityLivenessProbe = (_taskId, _vendor, transcriptPath) => {
       probed.push(transcriptPath)
-      return Promise.resolve(undefined) // silent engine → lapse
+      return Promise.resolve(undefined)
     }
     vi.useFakeTimers()
     const h = track(harness({ staleMs: 25, probe }))
     h.registry.report(TASK_ID, "turn-start", undefined, "tab-1", { id: "s1", transcriptPath: "/t/s1.jsonl" }, "claude")
     h.registry.report(TASK_ID, "turn-start", undefined, "tab-2", { id: "s2", transcriptPath: "/t/s2.jsonl" }, "claude")
     await vi.advanceTimersByTimeAsync(120)
-    // Each tab's watchdog asked about ITS OWN session transcript — inheriting
-    // the task rollup leaked another tab's session onto the probe.
     expect(probed).toContain("/t/s1.jsonl")
     expect(probed).toContain("/t/s2.jsonl")
-    // Both rows dropped their spinner; the per-tab idle went over the wire.
     expect(h.published.some((p) => p.tabId === "tab-1" && p.state === "idle")).toBe(true)
     expect(h.published.some((p) => p.tabId === "tab-2" && p.state === "idle")).toBe(true)
     expect(h.row("tab-1").loading).toBe(false)
@@ -283,7 +242,6 @@ describe("golden: session events → sidebar running state", () => {
     const at = h.published.at(-1)?.at ?? 0
     h.registry.report(TASK_ID, "turn-start", undefined, "tab-2", { id: "sibling" }, "codex")
     expect(h.row("tab-2").loading).toBe(true)
-    // Worktree-wide transcript growth belongs to no individual tab.
     const busy = h.row("tab-1", { transcript: { mtimeMs: at + 5000 } })
     expect(busy.loading).toBe(false)
     expect(busy.glyph).toBe("●")
@@ -298,7 +256,6 @@ describe("golden: session events → sidebar running state", () => {
   it("replay lights a late subscriber's rows (reattach without new events)", () => {
     const h = track(harness())
     h.registry.report(TASK_ID, "turn-start", undefined, "tab-1", { id: "s1" }, "claude")
-    // A fresh client attaches: no live events, only the subscribe-time replay.
     const late = h.makeClient()
     late.receive(h.registry.replaySnapshot())
     expect(late.row("tab-1").loading).toBe(true)

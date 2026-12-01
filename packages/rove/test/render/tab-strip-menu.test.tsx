@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The tab strip's right-click menu, driven by a REAL right-click through the
- * renderer: button 2 has to survive the mouse pipeline onto a tab box, and
- * the menu's verbs must act on the tab that was clicked, not the one that
- * was active before.
- */
 
 import { expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
@@ -71,7 +65,6 @@ function Driver(props: {
   )
 }
 
-/** Screen cell of the first occurrence of `needle`. */
 function cellOf(text: string, needle: string): { x: number; y: number } {
   const lines = text.split("\n")
   const y = lines.findIndex((line) => line.includes(needle))
@@ -120,7 +113,6 @@ test("an engine tab offers Continue in another engine and Copy session ID, actin
   expect(shellMenu).not.toContain("Continue in another engine")
   expect(shellMenu).not.toContain("Copy session ID")
   mockInput.pressEscape()
-  // The lone ESC byte is held for opentui's escape-sequence window.
   await settle()
 
   const engine = cellOf(await frame(), "beta-two")
@@ -146,7 +138,6 @@ test("a lone preview tab offers only rename and close; escape dismisses", async 
   await act(async () => mockMouse.click(at.x, at.y, RIGHT))
   const open = await waitForFrameText(frame, "Rename tab")
   expect(open).toContain("Close tab")
-  // Nothing runs in a preview for `rove api send --tab` to reach, and no sibling to close.
   expect(open).not.toContain("Copy tab address")
   expect(open).not.toContain("Close other tabs")
 
@@ -160,7 +151,6 @@ test("on a narrow screen the one visible tab opens the same menu", async () => {
     { kind: "engine", id: "tab-1", title: "alpha-one", ordinal: 1 },
     { kind: "engine", id: "tab-2", title: "beta-two", ordinal: 2 },
   ]
-  // Below the narrow breakpoint the strip shows only the active tab and a `1/2` counter.
   const { frame, mockMouse } = await renderComponent(<Driver tabs={tabs} onRename={() => {}} />, {
     width: 50,
     height: 16,
@@ -174,13 +164,11 @@ test("on a narrow screen the one visible tab opens the same menu", async () => {
 type MenuInput = { pressKey: (key: string, modifiers?: { ctrl?: boolean }) => void }
 type MenuControls = { select?: (id: string) => void; remove?: () => void }
 
-/** How the menu goes stale under the user: the active tab moves, or the clicked tab goes away. */
 const CHANGES = [
   ["keyboard", (input: MenuInput) => input.pressKey("]", { ctrl: true })],
   ["external selection", (_input: MenuInput, controls: MenuControls) => controls.select?.("tab-1")],
   ["disappearance", (_input: MenuInput, controls: MenuControls) => controls.remove?.()],
 ] as const
-/** Cursor moves from the menu's first row onto the verb: rename, continue, copy address, copy session, close others, close. */
 const ACTIONS = [
   ["rename", 0],
   ["close", 5],

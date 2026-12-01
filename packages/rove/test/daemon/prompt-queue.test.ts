@@ -1,9 +1,3 @@
-/**
- * `send --queue`: a prompt for a busy tab waits for that tab's turn to end, one per turn, and is never
- * pasted into a permission menu, even when a turn-end event arrives while the menu is still up. Codex drops
- * the work in flight when a prompt lands mid-turn, and Enter into a menu confirms its highlighted option.
- */
-
 import assert from "node:assert"
 import type { TaskActivityState } from "@sma1lboy/rove-daemon/daemon/attention-contracts"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
@@ -11,7 +5,6 @@ import { heldBack } from "@sma1lboy/rove-daemon/daemon/handlers-queue"
 import { PromptQueue, type QueuedPrompt } from "@sma1lboy/rove-daemon/daemon/prompt-queue"
 import { describe, expect, it, vi } from "vitest"
 
-/** `deliver` behaves as `pasteQueued`: it re-reads the tab and holds back while it is at a menu or busy. */
 function harness(initial: TaskActivityState | undefined, opts: { landed?: () => boolean; gated?: boolean } = {}) {
   const bus = new DaemonEventBus()
   let state = initial
@@ -30,7 +23,6 @@ function harness(initial: TaskActivityState | undefined, opts: { landed?: () => 
     },
     Date.now,
     () => {
-      // Called synchronously when a hand-over starts, before anything is pasted.
       settles++
       return opts.gated ? gate.promise : Promise.resolve()
     },
@@ -39,7 +31,6 @@ function harness(initial: TaskActivityState | undefined, opts: { landed?: () => 
     state = next
     bus.publish("engine-state", { taskId: "t", tabId: "tab-1", state: next, at: 0 })
   }
-  // The reading changes with no event: no turn edge was seen.
   const quietly = (next: TaskActivityState) => {
     state = next
   }
@@ -81,11 +72,9 @@ describe("PromptQueue", () => {
   it("hands nothing over on a Stop that comes straight from a menu", async () => {
     const { queue, pasted, to, attempts } = harness("permission_needed")
     queue.add({ taskId: "t", tabId: "tab-1", text: "after" })
-    // The menu is still drawn: Enter would confirm its highlighted option, so no hand-over may even start.
     to("turn_complete")
     expect(attempts()).toBe(0)
     expect(queue.list()).toMatchObject([{ text: "after" }])
-    // A real approval reports `running`, then its Stop: that turn end hands it over.
     to("running")
     to("turn_complete")
     await vi.waitFor(() => expect(pasted).toEqual(["after"]))
@@ -94,13 +83,11 @@ describe("PromptQueue", () => {
   it("does not paste when the tab is back at a menu by the time the turn end settles", async () => {
     const { queue, pasted, to, quietly, release } = harness("running", { gated: true })
     queue.add({ taskId: "t", tabId: "tab-1", text: "after" })
-    // The turn ends and the next menu's event lands before the paste.
     to("turn_complete")
     quietly("permission_needed")
     release()
     await vi.waitFor(() => expect(queue.list()).toMatchObject([{ text: "after", lastError: "awaiting-permission" }]))
     expect(pasted).toEqual([])
-    // Answered, that turn works and ends: the held-back prompt goes then.
     to("running")
     to("turn_complete")
     release()

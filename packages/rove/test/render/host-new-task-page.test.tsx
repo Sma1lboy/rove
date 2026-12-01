@@ -1,5 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/** New task opened from a selected, running task, through the real host. */
 
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
@@ -25,8 +24,6 @@ afterEach(() => setUiEventReporter(null))
 const NULL_CELL = createStateCell(null)
 const EMPTY_MAP = createStateCell(new Map())
 const EMPTY_ARR = createStateCell(Object.freeze([]))
-// No worktreePath: the workspace shows its empty state instead of mounting terminals, whose PTY
-// connection would fail on the missing socket whenever it lost the race with the test.
 const TASK = Object.freeze({
   id: "t1",
   title: "Fix the flaky login",
@@ -109,7 +106,6 @@ test("the global New task opens on No folder and starts a no-folder session with
   })
   const orch = {
     ...orchestrator,
-    // Never settles: the session's own entry is not what this pins.
     openDirectoryTask: (input: unknown) => {
       opened(input)
       return new Promise(() => {})
@@ -121,7 +117,6 @@ test("the global New task opens on No folder and starts a no-folder session with
     providers: { kv: true, focus: true, dialog: true, notifications: true },
   })
   const before = await waitForFrameText(frame, "Fix the flaky login · running")
-  // The selected task's project is not guessed: the page opens on No folder.
   await mockMouse.click(
     3,
     before.split("\n").findIndex((line) => line.includes("New task")),
@@ -164,7 +159,6 @@ test("a project's + pressed while the New task page is open moves the page to th
     lines.findIndex((line) => line.includes("New task")),
   )
   await waitForFrameText(frame, "Choose folder")
-  // The header's + shows under the pointer.
   await mockMouse.moveTo(4, header)
   const hovered = await waitForFrameText(frame, "repo v")
   const plus = hovered.split("\n")[header]?.indexOf("+") ?? -1

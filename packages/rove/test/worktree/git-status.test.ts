@@ -1,19 +1,3 @@
-/**
- * Unit tests for the file tree's git wrappers (`worktree/git-status.ts`).
- *
- * Focus: `parseNumstat` rename handling. `git diff --numstat -z` renders
- * renames as NUL-delimited old/new path pairs. The Changes tab merges these
- * counts onto the porcelain `R` row by PATH, so the parser must resolve the
- * numstat record to the same canonical post-rename path porcelain reports —
- * otherwise a renamed file silently shows no +/- line counts.
- *
- * Also covers `parseStatusEntries` (headline collapsing), `buildTree` (dir/file
- * grouping), and the `listFiles`/`statusFiles` git-invoking wrappers, whose
- * only seam is `runWorktreeGit`/`readWorktreeFile` from `worktree/content.ts` —
- * mocked below (spreading the real module so any export the code path touches
- * that we didn't stub still resolves, per the mocking gotcha).
- */
-
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -55,7 +39,6 @@ function fail(stderr = "boom"): { stdout: string; stderr: string; status: number
 
 type GitResult = ReturnType<typeof ok>
 type Route = readonly [match: (args: readonly string[]) => boolean, result: GitResult]
-/** Matches when every word is one of git's argv elements. */
 const has =
   (...words: string[]) =>
   (args: readonly string[]) =>
@@ -63,7 +46,6 @@ const has =
 const sub = (cmd: string) => (args: readonly string[]) => args[0] === cmd
 const any = () => true
 
-/** Fake git: the first matching route answers; an unmatched call throws. */
 function routeGit(...routes: Route[]): void {
   runGit.mockImplementation(async (_cwd, args) => {
     const hit = routes.find(([match]) => match(args))
@@ -72,7 +54,6 @@ function routeGit(...routes: Route[]): void {
   })
 }
 
-/** No remote at all: every origin/* probe fails. */
 const NO_REMOTE: Route[] = [
   [has("symbolic-ref"), fail("no origin/HEAD")],
   [has("origin/main"), fail("no such ref")],
@@ -92,18 +73,11 @@ describe("parseNumstat", () => {
     expect(parseNumstat("3\t2\tsrc/app.ts\0")).toEqual([{ path: "src/app.ts", added: 3, deleted: 2 }])
   })
 
-  // ── Rename forms (the bug this file pins) ────────────────────────────────
-  // With `-z`, git emits the source and destination paths as separate NUL-delimited
-  // fields; the canonical NEW path must match what `git status --porcelain`
-  // reports as the `R` row's path.
-
   test("resolves a cross-directory rename", () => {
-    // git: `0\t0\t\0dir/x.txt\0other/x.txt\0`  (porcelain row: `other/x.txt`)
     expect(parseNumstat("0\t0\t\0dir/x.txt\0other/x.txt\0")).toEqual([{ path: "other/x.txt", added: 0, deleted: 0 }])
   })
 
   test("resolves a root-level rename", () => {
-    // git: `0\t0\t\0root1.txt\0root2.txt\0`  (porcelain row: `root2.txt`)
     expect(parseNumstat("0\t0\t\0root1.txt\0root2.txt\0")).toEqual([{ path: "root2.txt", added: 0, deleted: 0 }])
   })
 
@@ -129,8 +103,6 @@ describe("parseStatusEntries", () => {
   })
 
   test("skips a row whose collapsed status is unrecognized", () => {
-    // "!" is git's ignored-file marker in porcelain v2 extensions; v1 never
-    // emits it, so this exercises the "skip rather than display garbage" branch.
     expect(parseStatusEntries("!! ignored.txt\n")).toEqual([])
   })
 
@@ -162,7 +134,6 @@ describe("attachUntrackedChildren", () => {
         { path: "assets/sub/y.png", status: "?" },
       ],
     })
-    // Non-dir rows are untouched.
     expect(entries[0]).toEqual({ path: "a.ts", status: "M" })
   })
 })
@@ -280,7 +251,6 @@ describe("parseNameStatus", () => {
 
 describe("statusFilesBranch", () => {
   test("merges name-status headlines with numstat counts over base...HEAD", async () => {
-    // Three-dot merge-base range, never a literal $(merge-base) subshell.
     routeGit(
       [has("--name-status", "origin/main...HEAD"), ok("M\tsrc/a.ts\nA\tsrc/b.ts\n")],
       [has("--numstat", "-z", "origin/main...HEAD"), ok("3\t1\tsrc/a.ts\0" + "10\t0\tsrc/b.ts\0")],
@@ -312,22 +282,15 @@ describe("resolveBase", () => {
     expect(await resolveBase("/repo")).toBeNull()
   })
 
-  // A repo with no remote used to resolve no base at all, which made Branch
-  // scope unreachable: an attempt that had committed everything showed
-  // `no changes — clean worktree` beside a sidebar row reading `↑1`.
   test("falls back to a LOCAL default branch when the repo has no remote", async () => {
     routeGit(...NO_REMOTE, [has("HEAD"), ok("aaaaaaa\n")], [has("main"), ok("bbbbbbb\n")], [any, fail("nope")])
     expect(await resolveBase("/repo")).toBe("main")
   })
 
-  // `main...HEAD` is empty by construction when `main` IS this HEAD, so
-  // offering it would move the empty pane behind a toggle rather than say
-  // there is nothing to compare against.
   test("skips a local default branch that is this worktree's own HEAD", async () => {
     routeGit(...NO_REMOTE, [has("HEAD"), ok("samesha\n")], [has("main"), ok("samesha\n")], [any, fail("nope")])
     expect(await resolveBase("/repo")).toBeNull()
   })
-  // Every task switch remounts the pane; the ladder was six `git` spawns each time.
   test("reuses a base across mounts until HEAD moves", async () => {
     const withHead = (head: string) =>
       routeGit(...NO_REMOTE, [has("HEAD"), ok(head)], [has("main"), ok("samesha\n")], [any, fail("nope")])

@@ -5,17 +5,11 @@ import { describe, expect, test } from "vitest"
 
 const TUI_ROOT = fileURLToPath(new URL("../../src/tui", import.meta.url))
 
-/**
- * Files (relative to src/tui) allowed to reference sync subprocess APIs,
- * each with a one-line reason. Everything else must stay async.
- */
 const WHITELIST: Record<string, string> = {}
 
 const SYNC_NAMES = ["spawnSync", "execSync", "execFileSync"] as const
 
-/** A call: `spawnSync(`, `execSync(`, `execFileSync(`. */
 const CALL_RE = new RegExp(`\\b(?:${SYNC_NAMES.join("|")})\\s*\\(`)
-/** An import/require line that binds one of the sync names from child_process. */
 const IMPORT_RE = new RegExp(
   `\\b(?:${SYNC_NAMES.join("|")})\\b[^\\n]*?from\\s*["'](?:node:)?child_process["']|require\\(\\s*["'](?:node:)?child_process["']\\s*\\)`,
 )
@@ -30,9 +24,6 @@ function listSources(dir: string, acc: string[] = []): string[] {
 }
 
 function usesSyncSubprocess(source: string): boolean {
-  // Check imports line-by-line so a prose mention in a comment block
-  // (e.g. "not `spawnSync`") doesn't false-positive, while a real
-  // `import { spawnSync } from "node:child_process"` always trips.
   for (const line of source.split("\n")) {
     if (IMPORT_RE.test(line)) return true
     if (CALL_RE.test(line)) return true
@@ -59,7 +50,7 @@ describe("render-path sync-subprocess guard", () => {
   })
 
   test.each(Object.keys(WHITELIST))("whitelist entry %s still exists and still uses sync subprocesses", (rel) => {
-    const source = readFileSync(join(TUI_ROOT, rel), "utf8") // throws if the file vanished
+    const source = readFileSync(join(TUI_ROOT, rel), "utf8")
     expect(usesSyncSubprocess(source), `${rel} no longer uses sync subprocesses — drop it from the whitelist`).toBe(
       true,
     )

@@ -1,8 +1,3 @@
-/**
- * A routine's pins launch on the engine they were validated against:
- * `routine-create` / `routine-update` → daemon store → run task → engine argv.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import type { ApiRuntime } from "@sma1lboy/rove-api/cli/api/types.ts"
 import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
@@ -94,7 +89,6 @@ describe("routine engine pins launch on the engine they were validated against",
   it("validates against the built-in default when the repo has none", async () => {
     const { h, cli, routines, runNow } = await routineHarness()
     try {
-      // `none` is codex's level, not claude's.
       await expect(cli("routine-create", create("--effort", "none"))).rejects.toMatchObject({ code: "BAD_EFFORT" })
       expect(await routines()).toEqual([])
       await cli("routine-create", create("--model", "sonnet"))

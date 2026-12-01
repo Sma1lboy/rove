@@ -1,12 +1,3 @@
-/**
- * Dispatcher provenance — the collaboration loop's reply address.
- *
- * The contract under test is RECEIVER-side routing, not sender-side success:
- * a create records who dispatched it, a worker's bare `send` must land on
- * that exact tab (then the dispatcher task's live canonical engine, then
- * fail LOUD) — never on a freshly spawned engine that swallows the reply.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import {
   type SelfSessionProbe,
@@ -27,11 +18,6 @@ function restoreEnv(name: string, saved: string | undefined): void {
   } else process.env[name] = saved
 }
 
-/**
- * A pty host + process tree where THIS process (pid 500) descends from the
- * session's shell — the shape a real `rove api` call inside an engine tab
- * has: tab shell → engine → its Bash tool → this CLI.
- */
 function probeFor(
   key: string,
   opts: { shellPid?: number; alive?: boolean; detached?: boolean } = {},
@@ -63,7 +49,6 @@ afterEach(() => {
   restoreEnv("ROVE_TAB_ID", savedTabId)
 })
 
-/** `add --start` from a session: these cases are about the dispatcher it records, not the engine. */
 const openedTab = async () => ({
   tab: { kind: "engine" as const, id: "tab-1", title: null, ordinal: 1 },
   session: "t1::tab-1",
@@ -71,9 +56,6 @@ const openedTab = async () => ({
 
 describe("verifiedSelfSession (env identity is inheritable, so it must be proven)", () => {
   it("anchors the snapshot on BOTH ends of the walk — the tab's shell and this CLI", async () => {
-    // Windows severs the chain at both: the engine shim's cmd.exe under the
-    // shell, and the forked bash that exec'd the npm sh shim above the CLI.
-    // Each console re-links its own side (win-process-snapshot.ts).
     const base = probeFor("d1::tab-4", { shellPid: 100 })
     let anchors: readonly number[] | undefined
     const probe: SelfSessionProbe = {
@@ -88,16 +70,12 @@ describe("verifiedSelfSession (env identity is inheritable, so it must be proven
   })
 
   it("REFUSES an inherited env: a detached background process no longer descends from the tab", async () => {
-    // The shape: a Claude Code background daemon forked out of boccha's
-    // tab-1, reparented to init, and still exporting boccha's ids. The
-    // session is perfectly alive — only the lineage is broken.
     expect(
       await verifiedSelfSession(
         { ROVE_TASK_ID: "boccha", ROVE_TAB_ID: "tab-1" },
         probeFor("boccha::tab-1", { detached: true }),
       ),
     ).toBeNull()
-    // The degrade is never silent — it rides the verb's JSON result.
     expect(takeIdentityWarning()).toContain("not running inside that tab")
   })
 
@@ -121,7 +99,6 @@ describe("verifiedSelfSession (env identity is inheritable, so it must be proven
   it("the warning is read-and-CLEAR, and a verified resolution leaves none behind", async () => {
     await verifiedSelfSession({ ROVE_TASK_ID: "d1" }, probeFor("d1::tab-1", { detached: true }))
     expect(takeIdentityWarning()).toBeTruthy()
-    // One notice per degrade: a second read must not re-warn a later verb.
     expect(takeIdentityWarning()).toBeNull()
     await verifiedSelfSession({ ROVE_TASK_ID: "d1" }, probeFor("d1::tab-1", { detached: true }))
     await verifiedSelfSession({ ROVE_TASK_ID: "d1" }, probeFor("d1::tab-1"))
@@ -129,7 +106,6 @@ describe("verifiedSelfSession (env identity is inheritable, so it must be proven
   })
 })
 
-/** Prime the verified-identity memo so `invokeVerb` runs no real pty/ps IO. */
 async function asSession(taskId: string, tabId: string, opts?: { detached?: boolean }): Promise<void> {
   await verifiedSelfSession({ ROVE_TASK_ID: taskId, ROVE_TAB_ID: tabId }, probeFor(`${taskId}::${tabId}`, opts))
 }
@@ -163,10 +139,6 @@ describe("create records the dispatcher ($ROVE_TASK_ID/$ROVE_TAB_ID)", () => {
   })
 
   it("add with an INHERITED env records no dispatcher at all", async () => {
-    // Every field is real — boccha's task exists, its tab-1 is alive — but
-    // this process was forked out of it days ago and detached. Recording
-    // {boccha, tab-1} here is what sent finished workers' reports to a
-    // stranger; the honest record is NO record.
     await asSession("boccha", "tab-1", { detached: true })
     const client = new FakeClient({ "task.create": () => ({ taskId: "t1", task: taskFixture() }) })
     await invokeVerb("add", ["--repo", "/repo/x", "--start"], { client, runtime: stubRuntime({ openTab: openedTab }) })
@@ -189,7 +161,6 @@ describe("create records the dispatcher ($ROVE_TASK_ID/$ROVE_TAB_ID)", () => {
       dispatcher,
       dispatcher,
     ])
-    // Every delivered sibling's brief is persisted on its own task record.
     const brief = expect.objectContaining({ prompt: "go" })
     expect(client.requests.filter((r) => r.name === "task.setPrompt").map((r) => r.payload)).toEqual([brief, brief])
   })
@@ -223,7 +194,6 @@ describe("bare send replies to the dispatcher", () => {
         }),
       }),
     })
-    // Never consults the active task — the dispatcher IS the default target.
     expect(client.subscribeCount).toBe(0)
     expect(calls[0].target).toMatchObject({ id: "disp-1", tab: "tab-2" })
   })
@@ -265,8 +235,6 @@ describe("bare send replies to the dispatcher", () => {
         }),
       "DISPATCHER_UNREACHABLE",
     )
-    // The delivery layer is never entered: a dead reply target must not
-    // boot a fresh engine that swallows the outcome.
     expect(calls).toHaveLength(0)
   })
 
@@ -300,8 +268,6 @@ describe("bare send replies to the dispatcher", () => {
     client.replay.push({ channel: "active-task", payload: { taskId: "active-1" } })
     const { calls, deliver } = recordingDelivery()
     await invokeVerb("send", ["--prompt", "hi"], { client, runtime: stubRuntime({ deliverPrompt: deliver }) })
-    // worker-1's own dispatcher is never even looked up — this process has
-    // no proven identity, so it has no reply address to inherit.
     expect(calls[0].target.id).toBe("active-1")
   })
 
@@ -331,7 +297,6 @@ describe("a migrated child's PTY env names its parent", () => {
     new FakeClient({
       "task.list": listed,
       "task.create": () => ({ taskId: "t1", task: taskFixture() }),
-      // Both children sit in the caller's own repo, so `add` nests and cuts from the tip.
       "task.spawn": () => ({ taskId: "t1", task: taskFixture(), parentDirty: false, sharedLinks: [] }),
     })
 

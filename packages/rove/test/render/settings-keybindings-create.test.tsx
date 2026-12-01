@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Settings → Keybindings needs no file to start from: the first saved change writes
- * `keybindings.yaml` from the commented starter, with that one entry live in it.
- */
 
 import { afterAll, expect, test } from "bun:test"
 import { existsSync, mkdtempSync, readFileSync } from "node:fs"
@@ -15,7 +11,6 @@ import { act, renderComponent } from "./harness"
 
 const NOOP = (): void => {}
 
-// The live keymap is process-wide: hand later files the defaults, not this file's YAML.
 const savedHome = process.env.ROVE_HOME_DIR
 afterAll(() => {
   process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-keys-clean-"))
@@ -32,8 +27,6 @@ function Driver() {
 test("the first saved binding creates keybindings.yaml from the starter", async () => {
   const home = mkdtempSync(join(tmpdir(), "rove-keys-create-"))
   process.env.ROVE_HOME_DIR = home
-  // The report memoizes its path on first call and bun runs every render test in one
-  // process: drop the cache once the env var is set, or the save lands in another test's home.
   reloadUserKeybindings()
   const yaml = join(home, ".rove", "settings", "keybindings.yaml")
   expect(existsSync(yaml)).toBe(false)
@@ -48,12 +41,11 @@ test("the first saved binding creates keybindings.yaml from the starter", async 
     return await frame()
   }
 
-  await press("j") // → Keybindings
+  await press("j")
   expect(await frame()).toContain("not created yet")
   await press("l")
   await press("j")
-  await press("j") // past the two prefix-tap rows → Prefix key
-  // `pressEnter()`: the mock's key names are uppercase, a lowercase one is typed as letters.
+  await press("j")
   act(() => mockInput.pressEnter())
   const after = await press("b", { ctrl: true })
 

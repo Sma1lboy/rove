@@ -34,7 +34,6 @@ describe("help dialog mark legend", () => {
       providers: { kv: true, dialog: true },
     })
 
-    // Filter to the legend so it sits on screen instead of below the fold.
     act(() => mockInput.pressKey("/"))
     await act(async () => mockInput.typeText("exited"))
     const filtered = await waitForFrameText(frame, "MARKS — tab strip and Inbox")

@@ -1,23 +1,3 @@
-/**
- * The five CLI halves that were missing while the TUI (or the create/read
- * side) already had them. Each test fails with its verb removed and with
- * nothing else, because each pins the ONE request the missing half has to
- * send — not the plumbing around it.
- *
- * - `issue-delete` — the kanban page's `d` runs the store's `delete` op; the
- *   CLI could only mark a story `done` and leave it.
- * - `note-delete` — the reader dialog can retire a note; the CLI could only
- *   append and list, so a note whose fact stopped being true kept riding into
- *   every new session on the repo.
- * - `delete --group` — create (`add --count`) and read (`collect --group`)
- *   are batched; closing the round was one call per loser.
- * - `remove-worktree` — `ensure-worktree` materializes without an engine and
- *   had no inverse, so reclaiming a checkout meant `delete`, which takes the
- *   task record too.
- * - `update --tab` — a tab could be opened, closed, read and written from the
- *   CLI, but not named.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { publishCliTabSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { describe, expect, it } from "vitest"
@@ -36,16 +16,11 @@ describe("issue-delete", () => {
 
 describe("note-delete", () => {
   it("addresses the note by ID, not by its position in the list", async () => {
-    // Notes are prepended and evicted from the tail, so an index names a
-    // different fact tomorrow. This is the assertion that a switch to
-    // positional addressing has to break.
     const client = new FakeClient({ "note.delete": () => ({ deleted: false }) })
     const res = (await invokeVerb("note-delete", ["--repo", "/repo/x", "--id", "1"], {
       client,
       runtime: stubRuntime(),
     })) as { deleted: boolean }
-    // An id nothing holds answers false rather than throwing — an evicted
-    // note and a mistyped id are the same answer, and neither is an error.
     expect(res.deleted).toBe(false)
     expect(client.requests).toEqual([{ name: "note.delete", payload: { repo: "/repo/x", id: 1 } }])
   })
@@ -71,14 +46,10 @@ describe("delete --group", () => {
 
     expect(res).toMatchObject({ groupId: "g1", count: 2, failures: 0 })
     expect(res.results.map((r) => r.taskId)).toEqual(["a", "b"])
-    // The sibling in another round is never touched — the whole point of
-    // selecting by groupId rather than by repo.
     expect(killed).toEqual(["a", "b"])
   })
 
   it("records a sibling's refusal instead of aborting the rest of the round", async () => {
-    // A round routinely holds one dirty worktree. Throwing there would leave
-    // the caller unable to tell which of N were already removed.
     const client = new FakeClient({
       "task.list": () => ({ tasks: round }),
       "task.delete": (payload) => {
@@ -94,7 +65,6 @@ describe("delete --group", () => {
 
     expect(res.failures).toBe(1)
     expect(res.results[0]).toMatchObject({ taskId: "a", status: "failed", code: "DIRTY_WORKTREE" })
-    // The survivor still ran — a partial round has to stay readable.
     expect(res.results[1]).toMatchObject({ taskId: "b", status: "queued" })
   })
 
@@ -123,13 +93,8 @@ describe("remove-worktree", () => {
       "worktree.remove": () => ({ removed: true }),
     })
     const res = await invokeVerb("remove-worktree", ["--task-id", "t1"], { client, runtime: stubRuntime() })
-    // Routing through `worktree.remove` is the load-bearing part: that path
-    // tears the session down first, salvages on force, and clears the task's
-    // worktree pointer so `ensure-worktree` can re-materialize it.
     expect(client.requests[1]).toEqual({ name: "worktree.remove", payload: { path: "/wt/t1", force: false } })
     expect(res).toMatchObject({ taskId: "t1", worktreePath: "/wt/t1", branch: "feat/x", removed: true })
-    // No `task.delete` anywhere: the record survives, which is the whole
-    // difference from `delete`.
     expect(client.requests.some((r) => r.name === "task.delete")).toBe(false)
   })
 
@@ -171,7 +136,6 @@ describe("remove-worktree", () => {
 })
 
 describe("update --tab", () => {
-  /** A daemon holding a real two-tab record — seeded by the same writers the CLI's own launch path uses. */
   async function seedTabs(taskId: string, broadcast: Record<string, () => unknown> = {}) {
     const daemon = tabsDaemon({ extra: broadcast })
     await publishCliTabSnapshot(daemon.client, taskId)
@@ -181,8 +145,6 @@ describe("update --tab", () => {
   }
 
   it("renames through the daemon's tab store, then broadcasts for older listeners", async () => {
-    // The daemon's apply is the whole rename (it publishes `tabs.changed` to
-    // every attached TUI); `terminalTab.rename` is kept for older listeners.
     const { daemon, tabId } = await seedTabs("rename-both", {
       "terminalTab.rename": () => ({ ok: true, clients: 2 }),
     })

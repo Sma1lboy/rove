@@ -1,9 +1,3 @@
-/**
- * Routine responses: every delivered prompt names its run, the agent answers
- * that run with `routine-respond`, and a run owing an answer reads as
- * awaiting, then missing.
- */
-
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -19,7 +13,6 @@ import { NOW, REPO, automation, fakeDeps, tempStore } from "./automation-runner-
 
 const STANDING_TASK = { id: "standing", repo: REPO, worktreePath: REPO } as never
 
-/** The delivery id a delivered prompt's header names. */
 function headerDeliveryId(prompt: string | undefined): string | undefined {
   return prompt?.match(/^\[ROVE ROUTINE\][^\n]* report --delivery (\S+) /)?.[1]
 }
@@ -41,7 +34,6 @@ describe("delivered prompt names its run", () => {
       },
     })
     const a = await store.create(automation(overrides))
-    // Two firings: the second must name run #2, not reuse #1's id.
     await runAutomationOnce(f.deps, a, { scheduledFor: NOW, trigger: "manual" })
     await runAutomationOnce(f.deps, a, { scheduledFor: NOW, trigger: "manual" })
 

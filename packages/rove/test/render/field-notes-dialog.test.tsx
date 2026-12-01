@@ -1,12 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Field-notes reader (`component/field-notes-dialog.tsx`) against the
- * mounted view. Three states matter and each fails silently if wrong: an
- * empty repo must show the empty MESSAGE (a blank card looks like a load
- * that never finished), a filled list must show each note's provenance
- * (author + time — the point of the reader), and a rejected load must
- * surface its error rather than sit on "Loading…" forever.
- */
 
 import { describe, expect, test } from "bun:test"
 import type { StoredFieldNote } from "@sma1lboy/rove-core/state/field-notes.ts"
@@ -33,11 +25,8 @@ describe("FieldNotesDialogView", () => {
     expect(f).toContain("fix-the-pty")
     expect(f).toContain("older lesson")
     expect(f).toContain("seed-branch")
-    // Provenance line precedes its note body, and the newer note comes first.
     expect(f.indexOf("fix-the-pty")).toBeLessThan(f.indexOf("the gotcha"))
     expect(f.indexOf("the gotcha")).toBeLessThan(f.indexOf("older lesson"))
-    // The time is rendered to the minute in local time — assert the shape,
-    // not the zone-dependent digits.
     expect(f).toMatch(/\d{4}-\d{2}-\d{2} \d{2}:\d{2} · fix-the-pty/)
   })
 

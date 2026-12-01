@@ -29,12 +29,8 @@ describe("daemon worktree adapter", () => {
   let worktree: string
   let previousHome: string | undefined
 
-  // Per-test fixture: the removal test deletes the worktree and saves a broken repo.
   beforeEach(async () => {
     previousHome = process.env.ROVE_HOME_DIR
-    // realpath: macOS `os.tmpdir()` is a symlink (`/var` → `/private/var`), and
-    // savedRepos stores the repository's RESOLVED primary checkout — so a fixture
-    // built under the un-resolved spelling would compare unequal to what was saved.
     root = await realpath(await mkdtemp(join(tmpdir(), "rove-daemon-worktrees-")))
     process.env.ROVE_HOME_DIR = join(root, "home")
     repo = join(root, "repo")
@@ -68,13 +64,8 @@ describe("daemon worktree adapter", () => {
   })
 
   it("removes a worktree and surfaces a failed audit as a rejection", async () => {
-    // A clean worktree removes without residue: git deregisters it AND
-    // deletes the directory, so there is nothing left to report.
     expect(await removeWorktreeAdapter(worktree, false)).toBeNull()
 
-    // A saved project that is not a repository — the audit must fail on
-    // it. `skipGate` because the admission gate would (correctly) refuse a
-    // non-repo path, and this test needs the broken entry to EXIST.
     await mkdir(join(root, "not-a-repo"))
     addSavedRepo(join(root, "not-a-repo"), { skipGate: true })
     await expect(listWorktreeProjectsAdapter(true)).rejects.toThrow()

@@ -1,13 +1,3 @@
-/**
- * Hook-wins merge (`turn-state-merge.ts`) — the precedence rule between the
- * daemon's hook-driven per-tab engine state and the local quiescence poll.
- * Why these matter: the merge is the consolidation seam — if the mapping
- * table drifts from the daemon vocabulary, or hook data stops superseding
- * the poll (or supersedes when absent), the tab chip silently falls back to
- * the 3–6 s poll path and the latency win evaporates without any test
- * failing elsewhere.
- */
-
 import type { ChatTabTurnState } from "@sma1lboy/rove-core/engine/turn-detector.ts"
 import { describe, expect, it } from "vitest"
 import { activityTurnState, mergeTurnStates } from "../../src/tui/workspace/turn-state-merge"
@@ -17,8 +7,6 @@ describe("activityTurnState", () => {
     expect(activityTurnState("running")).toBe("running")
     expect(activityTurnState("turn_complete")).toBe("done")
     expect(activityTurnState("error")).toBe("error")
-    // NOT "error": a limit that clears itself and a broken engine ask for
-    // opposite actions, and the sidebar rail has always drawn them apart.
     expect(activityTurnState("rate_limited")).toBe("rate_limited")
     expect(activityTurnState("dead")).toBe("dead")
     expect(activityTurnState("permission_needed")).toBe("needs_input")
@@ -44,7 +32,7 @@ describe("mergeTurnStates", () => {
     const hook = new Map([["tab-1", { state: "turn_complete" as const }]])
     const merged = mergeTurnStates(hook, poll)
     expect(merged.get("tab-1")).toBe("done")
-    expect(merged.get("tab-2")).toBe("idle") // untouched
+    expect(merged.get("tab-2")).toBe("idle")
   })
 
   it("adds hook-only tabs the poll has no detector for", () => {

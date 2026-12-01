@@ -23,8 +23,6 @@ describe("contrastRatio", () => {
   })
 
   it("claude textMuted on a white host is below the readable floor (the reported defect)", () => {
-    // #A9A39A carries sidebar subtitles, footer chips, hint bars, and empty
-    // states; on a light host terminal it lands near 2.5:1.
     const ratio = contrastRatio(rgb("#A9A39A"), rgb("#FFFFFF"))
     expect(ratio).toBeLessThan(HOST_TEXT_MIN_CONTRAST)
     expect(ratio).toBeCloseTo(2.5, 0)
@@ -68,24 +66,18 @@ describe("ensureContrast", () => {
   })
 
   it("mid-tone host lightens rather than darkens, keeping opaque dark surfaces readable", () => {
-    // A mid-gray wallpaper: darkening would hit the host floor but sink the
-    // token to ~1:1 on the still-opaque dark dialog/element surfaces.
     const out = ensureContrast(rgb("#A9A39A"), rgb("#808080"))
     const outLum = relativeLuminance([out.toInts()[0], out.toInts()[1], out.toInts()[2]])
     expect(outLum).toBeGreaterThan(relativeLuminance([0xa9, 0xa3, 0x9a]))
-    // …and the result stays legible on the opaque dark theme surfaces.
     expect(contrastRatio(out, rgb("#141413"))).toBeGreaterThanOrEqual(3)
   })
 
   it("preserves hue — channel ordering survives the lightness move", () => {
-    // A warm gray keeps its r ≥ g ≥ b ordering rather than collapsing to a
-    // pure neutral (or inverting).
     const gray = ensureContrast(rgb("#A9A39A"), rgb("#FFFFFF")).toInts()
     expect(gray[0]).toBeGreaterThanOrEqual(gray[1])
     expect(gray[1]).toBeGreaterThanOrEqual(gray[2])
 
     const blue = ensureContrast(rgb("#828bb8"), rgb("#F5F2EA")).toInts()
-    // blue stays the dominant channel
     expect(blue[2]).toBeGreaterThan(blue[0])
     expect(blue[2]).toBeGreaterThan(blue[1])
   })

@@ -1,9 +1,3 @@
-/**
- * A quick-fork branches off the SOURCE TASK'S worktree branch, not off the
- * main checkout's branch — the child has to carry the parent's commits.
- * Pinned against a throwaway tmpdir repo + worktree.
- */
-
 import { spawnSync } from "node:child_process"
 import * as fs from "node:fs"
 import * as os from "node:os"

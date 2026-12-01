@@ -1,14 +1,3 @@
-/**
- * Engine-layer death records. Without them, engines killed by a provider
- * usage limit leave `pty-exits.json` with ZERO records, because every
- * wrapper shell survives its engine.
- *
- * Two halves, tested where each lives: the store must persist an engine
- * death with the wrapper's exit code scraped out of the tail, and the
- * activity observer must FIRE one exactly on the walk's vendor→no-engine
- * edge of a session that is still alive.
- */
-
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -31,8 +20,6 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-// The real shape of a quota death: provider error, zsh's own kill notice,
-// then the keepAlive wrapper's banner (ANSI-wrapped). 143 = 128 + SIGTERM.
 const INCIDENT_TAIL =
   "Error: [provider.auth_error] 403 You_ve reached your 5-hour usage limit.\r\n" +
   "zsh: terminated  kimi -y\r\n" +
@@ -67,9 +54,7 @@ describe("engine death records", () => {
       signal: null,
       parentAlive: true,
     })
-    // The 403 line is why this record exists at all.
     expect(record?.tail.join("\n")).toContain("5-hour usage limit")
-    // Tail is stored plain — no raw escapes leak into the record.
     expect(record?.tail.join("\n")).not.toContain("\x1b")
   })
 
@@ -86,14 +71,10 @@ describe("engine death records", () => {
 })
 
 interface WalkFires {
-  /** The vendor→no-engine EDGE — a death this observer watched happen. */
   readonly exits: Array<Record<string, unknown>>
-  /** The BOOT case — a live session with no engine on the first walk, so
-   *  there is no previous vendor and never will be one. */
   readonly absent: Array<Record<string, unknown>>
 }
 
-/** Drive the observer's walk with a steerable per-walk vendor table. */
 function observeWalk(steps: readonly (string | null)[]): Promise<WalkFires> {
   const fired: Array<Record<string, unknown>> = []
   const absent: Array<Record<string, unknown>> = []
@@ -105,8 +86,6 @@ function observeWalk(steps: readonly (string | null)[]): Promise<WalkFires> {
       foregroundEngines: (pids) => {
         const vendor = steps[Math.min(walk, steps.length - 1)] ?? null
         walk++
-        // Engine pid deliberately differs from the session pid — a record
-        // naming the surviving PTY instead of the dead engine is the bug.
         return Promise.resolve(new Map(pids.map((pid) => [pid, vendor ? { vendor, pid: 9001 } : null])))
       },
       titleTurnHint: () => null,
@@ -142,25 +121,14 @@ describe("observer engine-death edge", () => {
   })
 })
 
-/**
- * The boot case. Every track starts at `vendor: undefined`, so the edge above
- * can only report a death this daemon watched happen — and the registry is
- * in-memory by contract. A `rove daemon restart` therefore turned a dead
- * engine's tab back into `idle`, and an engine that died while the daemon was
- * DOWN was never recorded at all. Both need a fact only the first walk has:
- * this session was already live and there is no engine in it.
- */
 describe("observer boot reconciliation", () => {
   it("reports a live, engine-free session on the first walk", async () => {
     const { absent, exits } = await observeWalk([null, null, null])
     expect(absent).toEqual([{ taskId: "t1", tabId: "tab-1", key: "t1::tab-1" }])
-    // It is NOT an observed death — nothing was watched dying.
     expect(exits).toEqual([])
   })
 
   it("stays silent when the first walk finds an engine — including after it later dies", async () => {
-    // A session that WAS walked with an engine has a real edge; routing it
-    // through the boot path too would double-report the same death.
     const { absent, exits } = await observeWalk(["kimi", "kimi", null, null])
     expect(absent).toEqual([])
     expect(exits).toHaveLength(1)

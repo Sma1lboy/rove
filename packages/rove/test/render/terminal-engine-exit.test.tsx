@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * A dead engine leaves a live keepAlive shell, so the pane cannot tell on its
- * own. The strip appears only when the host passes positive evidence
- * (`engineExit`), and every way out it names must be reachable by a click.
- */
 import { beforeEach, expect, test } from "bun:test"
 import { Terminal } from "../../src/tui-react/panes/terminal/Terminal"
 import type { EngineExit, UsageLimit } from "../../src/tui-react/panes/terminal/engine-exit-banner"
@@ -33,13 +28,11 @@ beforeEach(() => {
   calls.length = 0
 })
 
-/** Poll `check` with a cap: F5 travels the key parser before Retry fires. */
 async function until(check: () => boolean, timeoutMs = 3_000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (!check() && Date.now() < deadline) await settle(25)
 }
 
-/** Click the strip action labelled `label`. */
 async function clickLabel({ frame, mockMouse }: RenderHandle, label: string): Promise<void> {
   const rows = (await frame()).split("\n")
   const y = rows.findIndex((row) => row.includes(label))

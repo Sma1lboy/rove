@@ -5,7 +5,6 @@ import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { apiPath, corePath } from "../core-package.ts"
 
-/** Seeds the same hook file in three places, runs the cleanup twice in a child bun, and returns what it left. */
 function runCleanup(stored: (home: string) => string | undefined) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "rove-hook-profile-"))
   const profile = path.join(home, "selected")

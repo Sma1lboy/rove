@@ -39,24 +39,8 @@ function rows(tasks: readonly Task[]): SidebarRow[] {
   return tasks.map((t, flatIndex) => ({ kind: "task", task: t, flatIndex }))
 }
 
-/**
- * Identity contract for the sidebar's row reconciler (docs/DESIGN.md §5.5).
- *
- * Why these matter: the Tasks pane lives for days in every tmux session,
- * list rendering keys rows by OBJECT IDENTITY, and @opentui/core 0.2.4
- * retains ~300B of native memory per renderable create/destroy cycle.
- * Every daemon `task.snapshot` push deserializes ALL-new Task objects —
- * including the no-visual-change push from `setActiveTask`'s recency
- * touch on EVERY task switch — so without reconciliation each push
- * destroys and recreates every row's renderables (the same leak class
- * as the Ops-pane filetree, `test/tui/filetree-rows.test.ts`). The fix
- * is invisible to value-equality assertions: these tests pin identity
- * reuse with toBe — break it and the UI renders identically while the
- * leak silently returns.
- */
 describe("reconcileSidebarRows", () => {
   it("a content-identical snapshot push returns the PREVIOUS array itself (no downstream notify)", () => {
-    // Simulates the daemon echo: all-new Task objects, identical content.
     const prev = rows([task({ id: "a", title: "a" }), task({ id: "b", title: "b" })])
     const next = rows([task({ id: "a", title: "a" }), task({ id: "b", title: "b" })])
     expect(reconcileSidebarRows(prev, next)).toBe(prev)
@@ -76,8 +60,8 @@ describe("reconcileSidebarRows", () => {
     const next = rows([task({ id: "a", title: "renamed" }), task({ id: "b", title: "b" })])
     const out = reconcileSidebarRows(prev, next)
     expect(out).not.toBe(prev)
-    expect(out[0]).toBe(next[0]) // title changed → fresh object (renderer captures task non-reactively)
-    expect(out[1]).toBe(prev[1]) // untouched → reused, <For> keeps its renderables
+    expect(out[0]).toBe(next[0])
+    expect(out[1]).toBe(prev[1])
   })
 
   it("a reorder breaks reuse via flatIndex (renderer captures flatIndex non-reactively)", () => {
@@ -138,21 +122,19 @@ describe("resolveCursorTarget", () => {
 
   it("empty list → -1, except a stray cursor with null selection resolves to 0", () => {
     expect(resolveCursorTarget("a", [], 0)).toBe(-1)
-    expect(resolveCursorTarget(null, [], 3)).toBe(0) // cursor>=len(0) path snaps to max(0,-1)=0... see null-empty
+    expect(resolveCursorTarget(null, [], 3)).toBe(0)
     expect(resolveCursorTarget(null, [], -1)).toBe(-1)
   })
 
   it("null selection: snap an unset cursor to the first row, else keep it", () => {
     expect(resolveCursorTarget(null, ids, -1)).toBe(0)
     expect(resolveCursorTarget(null, ids, 2)).toBe(2)
-    expect(resolveCursorTarget(null, ids, 9)).toBe(2) // out of range → clamp to last
+    expect(resolveCursorTarget(null, ids, 9)).toBe(2)
   })
 })
 
 describe("project identity and labels across machines", () => {
   it("keys the same path on two machines as two projects", () => {
-    // Without the machine in the key, `~/i/rove` on the laptop and on the
-    // build box merged into ONE sidebar row carrying both machines' tasks.
     expect(sidebarProjectKey("/i/rove", "narwhal")).not.toBe(sidebarProjectKey("/i/rove"))
   })
 
@@ -174,9 +156,6 @@ describe("project identity and labels across machines", () => {
   })
 
   it("uses the path tail when the collision is on the same REMOTE machine", () => {
-    // Both checkouts answered `narwhal:rove` when the machine test came
-    // first — two headers reading as one project, on the very machine whose
-    // name was supposed to be doing the telling-apart.
     const repos = [
       { repo: "/Users/n/gihub/rove", hostLabel: "narwhal" },
       { repo: "/Users/n/i/rove", hostLabel: "narwhal" },

@@ -1,9 +1,3 @@
-/**
- * The React-free core of the Resolve-conflicts action: the finished-meanwhile
- * toast, the stale-continuation guard, and the park slot for an inactive row.
- * Git IO is injected; `conflict-prompt.test.ts` covers detection and wording.
- */
-
 import { describe, expect, test } from "vitest"
 import {
   requestResolveConflicts,

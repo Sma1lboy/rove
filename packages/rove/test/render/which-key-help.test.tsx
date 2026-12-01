@@ -1,5 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/** Real-render coverage for the prefix guide and its F1 reference view. */
 
 import { afterEach, beforeEach, describe, expect, it } from "bun:test"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
@@ -293,16 +292,7 @@ describe("which-key prefix guide", () => {
 })
 
 describe("the resolved-action feed against a CELL budget", () => {
-  /**
-   * Rove defaults to Simplified Chinese, so a wide label is the ordinary case
-   * for this row. The HUD's `width` is CELLS; a code-point truncator reads
-   * `ctrl+a + 2 → 打开例行任务（定时任务）` as 25 points against a 26 budget,
-   * returns it whole, and `wrapMode="none"` lets Yoga hard-cut it — the user
-   * gets a label ending in a dangling 「（」 with no ellipsis to say anything
-   * was dropped. The English twin clips cleanly at the same width, which is
-   * why an ASCII-only assertion cannot catch this.
-   */
-  const HUD_WIDTH = 28 // 26 cells of text between the 1-cell paddings
+  const HUD_WIDTH = 28
 
   let restore = currentLang()
   beforeEach(() => {
@@ -326,7 +316,6 @@ describe("the resolved-action feed against a CELL budget", () => {
   it("clips a Chinese label with an ellipsis inside its cell budget", async () => {
     const row = await feedRow("zh")
     expect(row).toContain("打开例行任务…")
-    // The tail the code-point truncator kept, and Yoga then sheared off.
     expect(row).not.toContain("定时任务）")
     expect(displayWidth(row.trim())).toBeLessThanOrEqual(HUD_WIDTH - 2)
   })

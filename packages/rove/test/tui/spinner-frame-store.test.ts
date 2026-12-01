@@ -1,10 +1,3 @@
-/**
- * Shared spinner-frame store — the Sidebar's shared pulse. Pins the lifecycle
- * that makes it cheap: the interval exists only while someone subscribes, an
- * all-idle rail keeps zero timers, and unsubscribing the last row rewinds the
- * frame so a later loading row starts from a deterministic 0.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { spinnerFrameSnapshot, spinnerTimerRunning, subscribeSpinnerFrame } from "../../src/tui/lib/spinner-frame-store"
 import { SPINNER_FRAME_MS } from "../../src/tui/panes/sidebar/row-view"
@@ -32,7 +25,6 @@ describe("spinner frame store", () => {
     expect(spinnerTimerRunning()).toBe(false)
     expect(spinnerFrameSnapshot()).toBe(0)
 
-    // No zombie notifications after the last unsubscribe.
     vi.advanceTimersByTime(SPINNER_FRAME_MS * 3)
     expect(ticks).toEqual([1, 2, 3])
   })

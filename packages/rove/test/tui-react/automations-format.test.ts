@@ -1,13 +1,3 @@
-/**
- * The Routines page's clocks, in both locales.
- *
- * These three formatters produced the last English text on an otherwise
- * translated page — `in 5m`, a raw `skipped_precheck`, and a `toLocaleDateString()`
- * with NO locale argument, which follows the machine rather than the UI
- * setting and is therefore wrong in both directions: a zh UI on an `en-US`
- * box printed `8/3/2026`, an en UI on a `zh-CN` box printed `2026/8/3`.
- */
-
 import { currentLang, setLocaleLang, t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 import { formatRunStatus, formatWhen } from "../../src/tui-react/component/automations-format"
@@ -41,8 +31,6 @@ describe("formatWhen", () => {
 
   test("Chinese >24h date fallback follows the UI locale", () => {
     setLocaleLang("zh")
-    // The fallback formats through Intl for the UI locale; zh-CN puts the
-    // year first, which an OS-locale `en-US` box would never produce.
     expect(formatWhen(iso(3 * 24 * 3_600_000), NOW)).toBe("2026/8/3")
   })
 
@@ -61,8 +49,6 @@ describe("formatRunStatus", () => {
   })
 
   test("an unmapped status falls through to its raw value, loudly", () => {
-    // A status the daemon adds and the catalog has not caught up with must
-    // still print something the reader can search for — never a blank cell.
     expect(formatRunStatus("invented_status", t)).toBe("invented_status")
   })
 })

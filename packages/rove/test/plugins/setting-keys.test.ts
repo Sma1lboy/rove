@@ -1,15 +1,3 @@
-/**
- * A `[[settings]]` row is an env var injected into the plugin's own process:
- * the manifest declares the key, Settings → Plugins renders it as an ordinary
- * editable row, and the value lands as `KEY=value` in the config `.env` that
- * plugin commands source. So a manifest can hand the user a row labelled
- * "Search path" that actually rewrites `PATH` — the label is plugin-owned
- * copy, and nothing about the row says what the key steers.
- *
- * These pin both halves: which keys a manifest may declare at all, and that a
- * value can never break out of its own line.
- */
-
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -42,9 +30,6 @@ describe("settings keys a manifest may declare", () => {
     expect(manifest.settings[0]?.key).toBe("ROVE_EXAMPLE_MODE")
   })
 
-  // Each of these would otherwise become an editable row whose innocuous
-  // label hides that it redirects binary resolution, library loading, or a
-  // subprocess the plugin shells out to.
   it.each(["PATH", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "NODE_OPTIONS", "GIT_SSH_COMMAND", "BASH_ENV", "HOME"])(
     "rejects the process-steering key %s",
     (key) => {
@@ -54,8 +39,6 @@ describe("settings keys a manifest may declare", () => {
     },
   )
 
-  // An API-key-shaped name is the FEATURE — a plugin asking for a token is
-  // why `[[settings]]` exists. The line is mechanism, not sensitivity.
   it("still allows a plugin to ask for a token", () => {
     const { manifest } = parsePluginManifest(
       manifestWithSetting('key = "OPENAI_API_KEY"\nlabel = "API key"\ntype = "secret"'),

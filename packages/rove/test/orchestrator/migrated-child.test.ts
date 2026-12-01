@@ -15,7 +15,6 @@ beforeEach(async () => {
   home = await mkdtemp(join(tmpdir(), "rove-migrated-child-"))
   store = new TaskIndexStore({ homeDir: home })
   await store.load()
-  // Any git call would throw: a boot-time migration must never touch a worktree.
   orch = new Orchestrator({ store, worktrees: {} as unknown as GitWorktreeManager })
 })
 

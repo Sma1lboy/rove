@@ -1,23 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The PR check-resolution toast's WIRING, through the real host.
- *
- * The daemon has always persisted and broadcast `task.prStatus.checkState`;
- * for a long time nothing in the TUI subscribed, so a CI run finishing was
- * silent. `usePrCheckNotifier` is that subscriber, and deleting its one call
- * in `host.tsx` is not a type error — it is a toast that quietly stops
- * appearing. So this mounts `WorkspaceRoot` and drives the tasks signal the
- * daemon writes, the same way host-worktree-gone-toast does.
- *
- * The two edges asserted here are the whole rule: `none → pending` ("CI
- * started") must stay quiet, `pending → failing` must announce itself once. A
- * test against `checkResolutionNotify` alone already covers the rule and would
- * stay green with the subscription deleted, which is why this one exists.
- *
- * As in the sibling test, the selected task deliberately has NO worktree —
- * TerminalTabs would mount PTYs and fs watchers that outlive the test in this
- * single-process track.
- */
 
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
@@ -46,8 +27,6 @@ afterEach(() => {
   setUiEventReporter(null)
 })
 
-// `useAccessor` re-renders on snapshot IDENTITY change, so every constant is
-// hoisted — a getter returning a fresh value each call spins forever.
 const NULL_CELL = createStateCell(null)
 const FALSE_CELL = createStateCell(false)
 const EMPTY_MAP = createStateCell(new Map())
@@ -68,14 +47,12 @@ function task(id: string, over: Partial<Task> = {}): Task {
   }
 }
 
-/** What the poller writes: an open PR whose checks are at `checkState`. */
 function withChecks(checkState: PRCheckState): Task {
   return task("beta", {
     prStatus: { provider: "github", lifecycle: "open", checkState, number: 7 },
   })
 }
 
-/** The task the user is sitting on. No worktree, so no TerminalTabs mount. */
 const HELD = task("held", { worktreePath: "" })
 
 function fakeOrchestrator(initial: readonly Task[]) {
@@ -89,8 +66,6 @@ function fakeOrchestrator(initial: readonly Task[]) {
     staleInstallSignal: () => NULL_CELL,
     daemonStaleSignal: () => createStateCell(false),
     daemonVersionSignal: () => NULL_CELL,
-    // The host's banner hook reads this to decide whether the refresh chord
-    // has anything to do; a plain false is "nothing is being replaced".
     daemonRestartingSignal: () => FALSE_CELL,
     engineStateSignal: () => EMPTY_MAP,
     engineLifecycleSignal: () => EMPTY_MAP,
@@ -131,23 +106,17 @@ test("checks resolving on an unselected task raise the host's toast — starting
   })
   expect(await frame()).not.toContain("Checks")
 
-  // CI starts. Not a resolution — the user learns nothing from being told a
-  // run began, and this is the flap the rule exists to swallow.
   await act(async () => {
     tasks.set([HELD, withChecks("pending")])
   })
   expect(await frame()).not.toContain("Checks")
 
-  // CI lands red: the edge worth interrupting for.
   await act(async () => {
     tasks.set([HELD, withChecks("failing")])
   })
   const text = await waitForFrameText(frame, 'Checks failed for "beta"')
-  // The body names WHICH pr — the sidebar chip can't, and a parallel-task user
-  // has several in flight.
   expect(text).toContain("#7")
 
-  // A re-broadcast snapshot sitting at the same state is not a second edge.
   await act(async () => {
     tasks.set([HELD, withChecks("failing")])
   })

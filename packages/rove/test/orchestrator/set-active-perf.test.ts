@@ -1,19 +1,3 @@
-/**
- * Op budget for the focus-switch hot path — OPERATION COUNTS, never wall-clock
- * (docs/HARNESS.md §Performance contracts).
- *
- * `setActiveTask` is the most frequent user action in this multi-session TUI
- * (every task/focus switch). It records the last-focused id on its own and
- * touches nothing in the task index: no fsync'd read-merge-write, no
- * `updatedAt` bump (the `recent` sort must not move a row under a click), no
- * task-snapshot broadcast.
- *
- * The disk-write count is observed at the SAME seam production writes: the
- * atomic `rename(tmpPath, tasks.json)` that completes a `doSave`. A regression
- * that puts a persist back on the focus path shows up as extra renames to the
- * manifest, which the UI would never reveal.
- */
-
 import type * as FsPromises from "node:fs/promises"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -23,12 +7,6 @@ import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-/**
- * The store completes a doSave with `rename(tmpPath, tasks.json)`. Wrap the
- * real `node:fs/promises` so `rename` records every call while behaving
- * normally — the SAME seam the store writes through. (A plain `vi.spyOn` can't
- * redefine the ESM named binding the store already captured.)
- */
 const renameCalls = vi.hoisted(() => ({ dests: [] as string[] }))
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>()
@@ -61,7 +39,6 @@ describe("setActiveTask focus-switch op budget", () => {
     await rm(home, { recursive: true, force: true })
   })
 
-  /** Renames whose destination is the store's manifest = a completed doSave. */
   function diskWritesToManifest(): number {
     return renameCalls.dests.filter((dest) => dest === store.filePath).length
   }
@@ -79,7 +56,6 @@ describe("setActiveTask focus-switch op budget", () => {
       snapshotPublishes++
     })
 
-    // Isolate the focus-switch path from the creates + the subscribe echo.
     renameCalls.dests.length = 0
     snapshotPublishes = 0
 

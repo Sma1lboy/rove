@@ -9,7 +9,6 @@ describe("reverse tunnel", () => {
   test("the ssh command forwards the other machine's loopback port back here and fails fast", () => {
     const argv = reverseTunnelArgv(mac, ports)
     expect(argv.slice(0, 2)).toEqual(["ssh", "-N"])
-    // A supervisor restarts on exit, so a forward that cannot bind must exit, and a dead link must be noticed.
     expect(argv).toContain("ExitOnForwardFailure=yes")
     expect(argv).toContain("ServerAliveInterval=15")
     expect(argv).toContain("BatchMode=yes")

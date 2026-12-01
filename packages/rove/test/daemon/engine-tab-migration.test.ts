@@ -24,7 +24,6 @@ function parentTask(): DaemonTask {
   } as unknown as DaemonTask
 }
 
-/** An orchestrator that only knows the rows the migration reads and creates. */
 function rig(tabsOf: readonly TabRow[], hostSessions: { key: string; alive: boolean; restored?: boolean }[]) {
   const tasks: DaemonTask[] = [parentTask()]
   const orch = {
@@ -82,7 +81,6 @@ describe("migrating extra engine tabs into child tasks", () => {
       vendor: "codex",
       ptyAlias: { taskId: "parent", tabId: "tab-2" },
     })
-    // The conversation stays on `tab-2`'s PTY: the child's own tab views it and nothing is respawned.
     expect(r.tabs.get(child.id).state?.tabs).toEqual([
       expect.objectContaining({
         id: "tab-2",
@@ -106,7 +104,6 @@ describe("migrating extra engine tabs into child tasks", () => {
       ],
       [
         { key: "parent::tab-1", alive: true },
-        // A freeze-restored corpse is as dead as an absent session.
         { key: "parent::tab-4", alive: true, restored: true },
       ],
     )
@@ -136,7 +133,6 @@ describe("migrating extra engine tabs into child tasks", () => {
     expect(await r.run()).toEqual({ aliased: 0, resumable: 0, dropped: 0 })
     expect(r.tasks).toHaveLength(2)
 
-    // The child row exists but the parent's tab was never closed: found by its alias, not re-created.
     const crashed = rig(
       [engine("tab-1"), engine("tab-2", { sessionId: "s2" })],
       [
@@ -191,7 +187,6 @@ describe("migration edge cases", () => {
     Object.assign(r.tasks[0] as DaemonTask, { parentTaskId: "root" })
     r.tasks.push(
       { ...parentTask(), id: "root", worktreePath: "/wt/root" } as unknown as DaemonTask,
-      // A same-titled root child in another directory is not this tab's conversation.
       { ...parentTask(), id: "other", parentTaskId: "root", sharesWorkspaceOf: "root", title: "second" } as never,
       { ...parentTask(), id: "early", parentTaskId: "root", sharesWorkspaceOf: "parent", title: "second" } as never,
     )

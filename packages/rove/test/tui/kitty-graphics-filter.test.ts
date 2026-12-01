@@ -1,10 +1,3 @@
-/**
- * What a pane may hand to the GUI's real terminal. Pane output is untrusted
- * (`cat` of any file), so the filter forwards only commands that draw the same
- * from any cursor position, forces every one quiet so the outer terminal never
- * replies into the GUI's stdin, and hands xterm every other byte unchanged.
- */
-
 import { describe, expect, it } from "vitest"
 import { KittyGraphicsFilter } from "../../src/tui/panes/terminal/kitty-graphics"
 

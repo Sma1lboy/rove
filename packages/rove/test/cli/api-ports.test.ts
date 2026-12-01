@@ -1,9 +1,3 @@
-/**
- * `ports` — which TCP listeners belong to a task. Pins attribution by the
- * listener's cwd (extra repos included, the deepest checkout wins),
- * the "couldn't scan" null, and that the real scan sees a live listener.
- */
-
 import { createServer } from "node:net"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import {

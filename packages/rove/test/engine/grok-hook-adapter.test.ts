@@ -1,13 +1,3 @@
-/**
- * Grok's `hooks/rove.json` merge + install. Grok merges every `*.json` in that
- * directory, so Rove owns one file there rather than editing a shared one —
- * and the file is still a well-behaved merge target, because a user may add
- * their own entry to it. These pin the one-event table, the guard that leaves
- * a machine without grok alone, the subdirectory the guard must NOT check, and
- * the three properties every launch-time installer owes: idempotent,
- * merge-safe, ownership-based.
- */
-
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -26,8 +16,6 @@ const OPTS = { extraArgs: roveHookArgs("grok") }
 const INSTALLED = {
   hooks: [{ type: "command", command: `rove hook session-start --engine grok --hook-version ${ROVE_HOOK_VERSION}` }],
 }
-/** A user's own entry in the same file — grok merges the whole directory, so
- *  someone may well have put one here. */
 const FOREIGN = { hooks: [{ type: "command", command: "sh '/Users/x/.grok/hooks/audit.sh' session", timeout: 10 }] }
 
 function merge(doc: Record<string, unknown>, install: boolean, inv = PROD): Record<string, unknown> {
@@ -83,16 +71,12 @@ describe("grok hook merge", () => {
     expect(sessionStart(merge(merge({}, true), false))).toEqual([])
   })
 
-  // Grok's other hook events gate its own actions rather than observing them;
-  // the screen manifest keeps owning working/blocked.
   it("wires SessionStart and nothing else", () => {
     expect(GROK_HOOK_EVENT_MAP).toEqual([{ event: "SessionStart", verb: "session-start" }])
   })
 })
 
 describe("grokHooksPath", () => {
-  // `join`, not a literal — the separator is the platform's, and a
-  // "/home/x/.grok/…" spelling passes everywhere except the Windows CI job.
   afterEach(() => vi.unstubAllEnvs())
 
   it("lands in grok's own hooks directory under the default config home", () => {
@@ -128,9 +112,6 @@ describe("GrokHookAdapter install", () => {
     expect(existsSync(join(home, ".grok"))).toBe(false)
   })
 
-  // A grok install that has never had a hook has the config home and no
-  // `hooks/`. Guarding on the settings file's own parent — the default — would
-  // skip this machine forever, which is why the adapter guards one level up.
   it("creates hooks/ under an existing config home", async () => {
     mkdirSync(join(home, ".grok"))
     const file = join(home, ".grok", "hooks", "rove.json")
@@ -181,9 +162,6 @@ describe("GrokHookAdapter payload readers", () => {
     })
   })
 
-  // The id also rides the environment as GROK_SESSION_ID, which this seam
-  // cannot see — it does not need to, since the payload carries it. A payload
-  // with no id at all stays unidentified rather than invented.
   it("answers nothing rather than guessing when the payload carries no id", () => {
     expect(adapter.sessionFromPayload({})).toBeUndefined()
     expect(adapter.sessionFromPayload({ session_id: "" })).toBeUndefined()

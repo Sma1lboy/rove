@@ -1,9 +1,3 @@
-/**
- * `digest` tests — the ruler's arithmetic and its window/repo filtering.
- * Pins: routine runs bucket by status, and both sides drop anything older
- * than the window or belonging to another repo.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { buildDigest } from "@sma1lboy/rove-api/cli/api/handlers-digest.ts"
 import type { AutomationRun } from "@sma1lboy/rove-daemon/daemon/contracts"
@@ -42,7 +36,6 @@ describe("digest handler", () => {
           taskFixture({ id: "fresh", repo: "/repo/x", updatedAt: inWindow }),
           taskFixture({ id: "stale", repo: "/repo/x", updatedAt: outOfWindow }),
           taskFixture({ id: "other", repo: "/repo/y", updatedAt: inWindow }),
-          // A directory session is not a unit of work.
           taskFixture({ id: "dir", kind: "dir", repo: "/repo/x", updatedAt: inWindow }),
         ],
       }),

@@ -1,22 +1,9 @@
-/**
- * The dispatcher-facing half of `rove api`: `watch`, the worker report, and
- * the named worktree.
- *
- * Each of these exists because a supervisor could not otherwise SEE something
- * — when a worker died, what it delivered, where its files are — so the
- * assertions here are about what reaches the caller, not about internal
- * state. Delete's branch report has its own file (it needs a real git repo);
- * `interrupt`'s live path needs a pty host and is covered by the PR's
- * recorded runs.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, openedTab, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
 const runtime = stubRuntime({ openTab: openedTab })
 
-/** `watch` writes NDJSON straight to stdout; capture it rather than the console. */
 async function captureStdout<T>(fn: () => Promise<T>): Promise<{ result: T; lines: unknown[] }> {
   const written: string[] = []
   const original = process.stdout.write.bind(process.stdout)
@@ -52,8 +39,6 @@ describe("watch", () => {
 
   it("streams one line per transition and stops at the first --until state", async () => {
     const client = new FakeClient()
-    // The daemon publishes a transition at tab level AND as a task-level
-    // rollup, so a real stream interleaves the two shapes.
     client.replay.push(
       { channel: "engine-state", payload: event() as never },
       { channel: "engine-state", payload: event({ tabId: undefined }) as never },
@@ -71,10 +56,6 @@ describe("watch", () => {
   })
 
   it("prints one line per DISTINCT event, even when an unrelated publish separates two identical ones", async () => {
-    // The bug this pins: comparing only against the previous line let the
-    // third publish through, because the task-level rollup sat between two
-    // byte-identical tab-level events and a caller counting lines saw two
-    // turn-starts where the engine had one.
     const client = new FakeClient()
     client.replay.push(
       { channel: "engine-state", payload: event() as never },
@@ -89,8 +70,6 @@ describe("watch", () => {
   })
 
   it("refuses a state that does not exist, instead of waiting forever for it", async () => {
-    // The worst failure mode for a verb whose whole job is to wait: a typo
-    // that cannot ever match reads exactly like a task that is taking a while.
     await expectApiError(
       () => invokeVerb("watch", ["--task-ids", "t1", "--until", "died"], { client: new FakeClient(), runtime }),
       "BAD_FLAG",
@@ -147,8 +126,6 @@ describe("update --status --report-*", () => {
   })
 
   it("sends no report fields when none were given", async () => {
-    // An empty report would restamp `at` and tell a dispatcher the worker
-    // reported again when it only moved the status.
     const client = new FakeClient({ "task.status": () => ({}) })
     await invokeVerb("update", ["--task-id", "t1", "--status", "done"], { client, runtime })
     expect(client.requests[0]?.payload).toEqual({

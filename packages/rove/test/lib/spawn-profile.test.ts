@@ -4,18 +4,6 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-/**
- * The spawn profiler's two halves, both of which have to hold or the
- * instrument is worse than nothing: OFF must touch no disk (these calls sit
- * in paths that fork several times a second), and ON must actually write —
- * an instrument that reports nothing is indistinguishable from a quiet
- * system, which is the failure that sent the last investigation down a
- * monkey-patch that silently no-opped under Bun.
- *
- * `ROVE_SPAWN_PROFILE` is read at MODULE LOAD, so each case resets the module
- * registry and re-imports with the env already set — importing once and
- * flipping the variable afterwards would be testing a frozen constant.
- */
 describe("spawn profile", () => {
   let dir: string
   let previous: string | undefined
@@ -51,8 +39,6 @@ describe("spawn profile", () => {
       cwd: "/wt/a",
       pid: process.pid,
     })
-    // No cwd passed → the key is absent, not an empty string: "not recorded"
-    // and "spawned in the root" must not read the same in the log.
     expect(rows[1]).toMatchObject({ site: "engine.foregroundWalk" })
     expect(rows[1]).not.toHaveProperty("cwd")
   })
@@ -64,12 +50,10 @@ describe("spawn profile", () => {
 
     recordSpawn("sidebar.worktreeChanges", ["git", "status"], "/wt/a")
 
-    // Nothing was created anywhere under the case's own directory.
     expect(existsSync(join(dir, "spawns.log"))).toBe(false)
   })
 
   it("survives an unwritable target instead of taking the process down", async () => {
-    // A directory where the log file should be: every append throws.
     process.env.ROVE_SPAWN_PROFILE = dir
     const { recordSpawn } = await import("@sma1lboy/rove-core/lib/spawn-profile.ts")
     expect(() => recordSpawn("tui.gitSnapshot", ["git", "status"], "/wt/a")).not.toThrow()

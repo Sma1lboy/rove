@@ -1,20 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Closing the LAST tab is a TRANSITION, not a start state.
- *
- * show-workspace-empty.test.tsx seeds `tabsByTask` before the first render, so
- * ShowWorkspace decides once and never re-decides — which is exactly what the
- * real close is not. The close happens the other way round: the tab list
- * empties while the component is already mounted, and the decision to stop
- * mounting TerminalTabs has to arrive from `tabsByTask`, a module-level Map
- * React cannot observe on its own.
- *
- * The transition is driven here from the KNOWN-EMPTY side (empty -> one tab)
- * rather than the other way: both directions need the same subscription, and
- * this one never mounts TerminalTabs, which opens a daemon socket and needs
- * four more providers. What is under test is whether ShowWorkspace re-decides
- * at all when the map changes under it.
- */
 
 import { describe, expect, it } from "bun:test"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -60,8 +44,6 @@ describe("the tab map changing under a mounted ShowWorkspace", () => {
     await act(async () => {})
     expect(await frame()).toContain("No sessions here")
 
-    // A session opens again (⏎ / ctrl+e on the empty row) — the same
-    // module-map write closing the last tab performs, in reverse.
     await act(async () => {
       setTaskTabs("t1", {
         tabs: [{ kind: "engine", id: "tab-1", title: null, ordinal: 1 }],
@@ -70,8 +52,6 @@ describe("the tab map changing under a mounted ShowWorkspace", () => {
       })
     })
 
-    // Before the revision subscription this frame still read "No sessions
-    // here": the map had changed and nothing told React to look again.
     expect(await frame()).not.toContain("No sessions here")
   })
 })

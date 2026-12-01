@@ -1,20 +1,3 @@
-/**
- * The OpenCode-family plugin (opencode + kilo): the generated module's
- * BEHAVIOUR, the install, and the two paths that differ between the vendors.
- *
- * The plugin is a build artifact, so it is driven the way the CLIs drive it —
- * evaluate the rendered source, hand its export the plugin input, fire events
- * at it, and assert on the SPAWNED ARGV rather than on the source text. That is
- * the difference between "the file says turn-start" and "the engine reports
- * turn-start".
- *
- * Evaluated with `new Function` rather than imported from a temp file: Vite
- * will not serve a file outside the project root, which is what a temp-dir
- * import is. Two edits make the module body evaluatable — the static import is
- * dropped in favour of an injected `spawn`, and the single `export` keyword is
- * stripped. Nothing else is rewritten, so what runs here is the shipped bytes.
- */
-
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -127,7 +110,6 @@ describe("generated opencode plugin behaviour", () => {
     expect(spawns.map(verbOf)).toEqual(["turn-start", "turn-complete"])
   })
 
-  // OpenCode's session.created carries the Session as `info`, with no `sessionID`.
   describe.each(["opencode", "kilo"] as const)("%s session.created", (vendor) => {
     it("reports the root session's identity from info.id", async () => {
       const { hooks, spawns } = await loadPlugin(vendor, INPUT)
@@ -188,12 +170,6 @@ describe("generated opencode plugin behaviour", () => {
     })
   })
 
-  /**
-   * A sub-agent finishing must not light the "turn done" lamp while the user's
-   * own turn is still running, and its id must never become the pane's session.
-   * Its permission wait DOES still block the whole task, so that one reports —
-   * without a session id.
-   */
   it("keeps sub-agent sessions from replacing the root session or completing its turn", async () => {
     const { hooks, spawns } = await loadPlugin("opencode", INPUT)
     await hooks.event({
@@ -227,8 +203,6 @@ describe("generated opencode plugin behaviour", () => {
 
 describe("generated opencode plugin source", () => {
   it("exports exactly one binding", () => {
-    // The loader's legacy path registers EVERY export of the module; a second
-    // one either throws or doubles every report.
     const source = renderOpencodePluginSource({ vendor: "opencode", invocation: INVOCATION })
     expect(source.match(/^export /gm)).toHaveLength(1)
   })
@@ -242,9 +216,6 @@ describe("generated opencode plugin source", () => {
 })
 
 describe("opencodeFamilyPluginPath", () => {
-  // `join`, not a literal — the separator is the platform's. The subdirectory
-  // spelling differs between the two CLIs; writing into the other one leaves a
-  // file nothing ever loads.
   it("uses each vendor's own config dir and plugin subdirectory", () => {
     expect(opencodeFamilyConfigDir("opencode", "/home/x")).toBe(join("/home/x", ".config", "opencode"))
     expect(opencodeFamilyPluginPath("opencode", "/home/x")).toBe(
@@ -305,8 +276,6 @@ describe("OpencodeFamilyHookAdapter payload readers", () => {
       failure: "rate_limit",
       note: "429 rate limit",
     })
-    // A 402 arrives as a four-hundred like a 429 does, but an exhausted
-    // balance needs a human — it must not arm the auto-resume timer.
     expect(adapter.activityDetailFromPayload("turn-failed", { error_message: "insufficient credits" })).toMatchObject({
       failure: "billing",
     })

@@ -8,14 +8,6 @@ import type {
 import { bunTerminalDriver, nodePtyDriver } from "@sma1lboy/rove-daemon/daemon/pty-driver"
 import { describe, expect, test } from "vitest"
 
-/**
- * The node-pty translation, unit-tested with the native binding injected out.
- *
- * node-pty ships no Linux prebuild, so a test that spawned a real ConPTY child
- * would only ever run where the module happened to build. Everything worth
- * asserting here is the translation anyway: which spawn options are passed,
- * how the events wire up, and when the exit promise settles.
- */
 function fakeNodePty() {
   const calls: string[] = []
   let onData: (data: string) => void = () => {}
@@ -84,11 +76,7 @@ describe("nodePtyDriver", () => {
     driver(request())
 
     expect(pty.spawnArgs?.file).toBe(launcher)
-    // Nothing but the launcher's own path is added to the command line: the
-    // first prompt can ride it, and its length is capped.
     expect(pty.spawnArgs?.args).toEqual(["C:\\Program Files\\Git\\bin\\bash.exe", "-ilc", "claude"])
-    // The tab learns its job and whose it is, so a Rove started inside it can
-    // tell "outlive the tab" (same instance) from "end with it" (nested).
     const env = pty.spawnArgs?.options.env as Record<string, string>
     expect(env.ROVE_PTY_JOB).toMatch(/^Local\\rove-pty-[0-9a-f-]{36}$/)
     expect(env).toMatchObject({ ROVE_TASK_ID: "t1", ROVE_PTY_JOB_OWNER: "C:\\home\\.rove\\daemon.sock" })
@@ -159,17 +147,12 @@ describe("nodePtyDriver", () => {
 
     proc.write("ls\r")
     proc.resize(120, 40)
-    // ConPTY has no signals: SIGTERM and SIGKILL must reach the same call, or
-    // the host's escalation would look like it had two distinct steps.
     proc.kill("SIGTERM")
     proc.kill("SIGKILL")
     expect(pty.calls).toEqual(["write:ls\r", "resize:120x40", "kill", "kill"])
   })
 
   test("supplies endTree, aimed at the child's own pid and shell — the subtree kill() cannot reach", async () => {
-    // node-pty's kill() is TerminateProcess on the shell alone; the engine
-    // and everything it spawned survive it with their cwd in the worktree,
-    // which is what made a deleted worktree's directory undeletable.
     const pty = fakeNodePty()
     const asked: [number, string | undefined][] = []
     const driver = await nodePtyDriver(pty.spawn, async (pid, shellFile) => {
@@ -179,21 +162,17 @@ describe("nodePtyDriver", () => {
     const proc = driver(request())
 
     await expect(proc.endTree?.()).resolves.toBe("taskkill /T /F /PID 31337: SUCCESS")
-    // The shell's path is what lets a Git Bash tree be read from MSYS's table.
     expect(asked).toEqual([[31337, "C:\\Program Files\\Git\\bin\\bash.exe"]])
-    // Asking is not killing: the handle release stays a separate `kill()`.
     expect(pty.calls).toEqual([])
   })
 })
 
-/** The driver every macOS and Linux user runs — `Bun` is not a global here. */
 function fakeBunTerminal(withHandle = true) {
   const calls: string[] = []
   let emit: (data: Uint8Array) => void = () => {}
   let spawnArgs: { argv: string[]; options: Record<string, unknown> } | null = null
   let settleExit: (code: number | null, signal?: string | null) => void = () => {}
 
-  // Mutable like Bun's Subprocess: exitCode/signalCode are set at exit time.
   const proc: BunTerminalProc & { exitCode: number | null; signalCode: string | null } = {
     pid: 777,
     exitCode: null,
@@ -237,7 +216,6 @@ describe("bunTerminalDriver", () => {
     bunTerminalDriver(bun.spawn)(request({ argv, cwd: "/wt/task-1", env: { TERM: "xterm-256color" } }))
 
     expect(bun.spawnArgs?.argv).toEqual(argv)
-    // A copy, not the caller's array — the spec's argv is readonly.
     expect(bun.spawnArgs?.argv).not.toBe(argv)
     expect(bun.spawnArgs?.options).toMatchObject({ cwd: "/wt/task-1", env: { TERM: "xterm-256color" } })
     expect(bun.spawnArgs?.options.terminal).toMatchObject({ cols: 100, rows: 30, name: "xterm-256color" })
@@ -259,15 +237,12 @@ describe("bunTerminalDriver", () => {
     proc.write("ls\r")
     proc.resize(120, 40)
     proc.close()
-    // Bun DOES distinguish the signals, so they must arrive as sent.
     proc.kill("SIGTERM")
     proc.kill("SIGKILL")
     expect(bun.calls).toEqual(["write:ls\r", "resize:120x40", "close", "kill:SIGTERM", "kill:SIGKILL"])
   })
 
   test("tolerates a terminal handle that is already gone", () => {
-    // Bun drops it once the child exits; a detaching client's last write must
-    // not throw past the host and take the session's cleanup with it.
     const bun = fakeBunTerminal(false)
     const proc = bunTerminalDriver(bun.spawn)(request())
 
@@ -283,8 +258,6 @@ describe("bunTerminalDriver", () => {
     expect(proc.pid).toBe(777)
 
     bun.settleExit(3)
-    // The driver reads Bun's exitCode/signalCode after settle, so the death
-    // cause survives instead of being dropped here.
     await expect(proc.exited).resolves.toEqual({ code: 3, signal: null })
   })
 

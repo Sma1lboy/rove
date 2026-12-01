@@ -57,17 +57,12 @@ describe("attention Inbox handlers", () => {
 
   it("rejects an orphaned tabId without exact task identity", async () => {
     const { ctx, rec } = fakeCtx({ listTasks: () => [{ id: "t1", worktreePath: "/repo" }] })
-    // This value makes the test distinguish the intended AND gate from an accidental OR.
     await dispatch("engine.reportEvent", { cwd: "/repo/src", tabId: "tab-9", kind: "turn-complete" }, ctx)
 
     expect(rec.reported).toEqual([{ taskId: "t1", kind: "turn-complete", detail: undefined }])
     expect(rec.inboxRecords).toEqual([])
   })
 
-  // A missing tabId records a TASK-level episode rather than dropping the
-  // event. An engine the user typed into a bare shell (including the shell an
-  // exited engine leaves in place) inherits no ROVE_TAB_ID, and dropping
-  // those would let such a session finish without ever appearing in the Inbox.
   it("records a task-level episode when the event carries no tabId", async () => {
     const { ctx, rec } = fakeCtx()
     await dispatch("engine.reportEvent", { taskId: "t1", kind: "turn-complete" }, ctx)

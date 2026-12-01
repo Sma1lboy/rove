@@ -1,16 +1,3 @@
-/**
- * Architecture guard: argv flag checks must see the attached --flag=value form.
- *
- * `parseEngineCommand` (and `process.argv`) keep `--flag=value` as ONE token,
- * so a bare `argv.includes("--flag")` guard silently misses the attached form —
- * the recurring bug class behind double `--session-id` (claude refuses to
- * launch), double `--append-system-prompt` injection, and a `--port=N` that
- * bound the default port with no error.
- * The rule: presence checks go through `argvHasFlag`, value reads through
- * `flagValue` (both in rove-core/src/lib/argv.ts). A check that genuinely must match
- * ONLY the bare token needs an allowlist entry here with its reason.
- */
-
 import { readFileSync, readdirSync } from "node:fs"
 import { join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -19,37 +6,20 @@ import { CLIENT_SRC, CORE_SRC } from "../core-package.ts"
 
 const SRC_ROOT = fileURLToPath(new URL("../../src", import.meta.url))
 
-// Files allowed to keep exact-token argv flag checks, with why.
-const BARE_TOKEN_ALLOWED = new Set([
-  // `rove reset` parses user-typed process argv against a closed `known` set
-  // and exit(2)s on anything else — an attached `--hard=x` is rejected as an
-  // unknown argument before these checks run, so bare matching is fail-closed.
-  join(SRC_ROOT, "cli", "reset-cmd.ts"),
-])
+const BARE_TOKEN_ALLOWED = new Set([join(SRC_ROOT, "cli", "reset-cmd.ts")])
 
-// Boolean flags whose presence check may stay exact-token anywhere: an
-// attached `--yes=…` form carries no meaning for them, so a user typing it
-// gets nothing worse than the flag being ignored — never a wrong value.
 const BOOLEAN_FLAG_ALLOWED = new Set([
-  "--help", // help output
-  "-h", // help output
-  "--yes", // `plugin install/update`: skip the confirmation prompt
-  "--all", // `plugin update`: every installed plugin
-  "--routes-only", // `web`: daemon transport without static assets
-  "--bridge-only", // `web`: legacy spelling of --routes-only
-  "--no-takeover", // `web`: leave a running PTY server alone
+  "--help",
+  "-h",
+  "--yes",
+  "--all",
+  "--routes-only",
+  "--bridge-only",
+  "--no-takeover",
 ])
 
-// Rule 1 — any receiver probed with an exact-token method for a `-`-leading
-// flag literal (`args.includes("--port")`, `rest.indexOf("--ref")`). The
-// receiver name is deliberately unconstrained: requiring it to end in `argv`
-// would miss every CLI file, which names it `args`.
 const BARE_FLAG_LITERAL = /\.(includes|indexOf)\(\s*(["'`])(-[-\w][^"'`]*)\2/
 
-// Rule 2 — value extraction: `indexOf` on an argv-shaped receiver, flag
-// passed as anything at all (`rest.indexOf(flag)` then `rest[i + 1]`). The
-// only reason to take the INDEX of a flag is to read the token after it,
-// which the attached form never has. `flagValue` is the correct spelling.
 const ARGV_INDEXOF = /\b(?:[\w$]*[Aa]rgv|args|rest)\.indexOf\(/
 
 function isOffender(line: string): boolean {

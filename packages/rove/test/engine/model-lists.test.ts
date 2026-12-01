@@ -1,11 +1,3 @@
-/**
- * The list-verb parsers in `engine/model-lists.ts`, pinned against the real
- * output shapes captured on 2026-09-17 (`pi --list-models` 0.x table,
- * `omp models --json`), plus the catalog cache: a second `engine-list` must
- * not spawn `pi` again, and an upgraded binary must not answer from the old
- * catalog.
- */
-
 import { chmodSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -56,7 +48,6 @@ describe("listPiModels", () => {
   const before = { PATH: process.env.PATH, ROVE_HOME_DIR: process.env.ROVE_HOME_DIR }
   let binDir = ""
 
-  /** A `pi` on PATH that prints `model` and stamps its own mtime. */
   function fakePi(model: string, mtimeSeconds: number): void {
     const script = `#!/bin/sh\nprintf 'provider model\\np ${model}\\n'\n`
     writeFileSync(join(binDir, "pi"), script, { mode: 0o755 })
@@ -79,11 +70,9 @@ describe("listPiModels", () => {
     fakePi("m1", 1_700_000_000)
     expect(await listPiModels()).toEqual([{ id: "p/m1", label: "m1" }])
 
-    // Same binary identity, new output: the cache must answer, not the probe.
     fakePi("m2", 1_700_000_000)
     expect(await listPiModels()).toEqual([{ id: "p/m1", label: "m1" }])
 
-    // An engine upgrade moves the mtime: the old catalog must not survive.
     fakePi("m2", 1_700_000_100)
     expect(await listPiModels()).toEqual([{ id: "p/m2", label: "m2" }])
   })

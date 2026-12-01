@@ -181,7 +181,6 @@ describe("local loopback provider gateway server", () => {
 
     const token = gw.sessionEnv().token as string
 
-    // 1. Direct Anthropic passthrough: upstream sees ONLY real Keychain key, never placeholder token.
     const r1 = await fetch(`${gw.baseUrl}/v1/messages`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": token },
@@ -198,7 +197,6 @@ describe("local loopback provider gateway server", () => {
       content: [{ type: "text", text: "from primary" }],
     })
 
-    // 2. Primary hits 429 -> gateway cools it down and fails over to OpenAI provider with translation + modelMap.
     primaryStatus = 429
     const r2 = await fetch(`${gw.baseUrl}/v1/messages`, {
       method: "POST",
@@ -219,7 +217,6 @@ describe("local loopback provider gateway server", () => {
       content: [{ type: "text", text: "from openai fallback" }],
     })
 
-    // 3. Next request skips primary-ant while in cooldown (primary request count stays at 2).
     const r3 = await fetch(`${gw.baseUrl}/v1/messages`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": token },
@@ -234,14 +231,12 @@ describe("local loopback provider gateway server", () => {
     expect(fallback.requests).toHaveLength(2)
     expect(gw.status().providers.find((p) => p.id === "primary-ant")?.inCooldown).toBe(true)
 
-    // 4. Structured logs record failover and NEVER leak any real key or placeholder token.
     expect(logs.some((l) => l.event === "failover" && l.providerId === "primary-ant" && l.status === 429)).toBe(true)
     const serializedLogs = JSON.stringify(logs)
     expect(serializedLogs).not.toContain(primaryKey)
     expect(serializedLogs).not.toContain(fallbackKey)
     expect(serializedLogs).not.toContain(token)
 
-    // 5. Resetting cooldown brings primary back online.
     primaryStatus = 200
     expect(gw.resetCooldown("primary-ant")).toBe(1)
     const r4 = await fetch(`${gw.baseUrl}/v1/messages`, {

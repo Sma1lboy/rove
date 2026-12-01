@@ -1,14 +1,3 @@
-/**
- * The footer's session-token chip (`tokenTotalChip`) and the narrowing that
- * feeds it (`daemonRuntime.readEngineContextUsage`).
- *
- * Both halves exist to carry a number the vendor already computed without
- * inventing one. The refusals are what these pin: a vendor that reports no
- * tokens renders NOTHING rather than a free-looking `0`, and a field the
- * adapter omitted stays omitted on the wire rather than arriving as a zero
- * some later reader would sum.
- */
-
 import { daemonRuntime } from "@/core/daemon-runtime"
 import type { EngineUsageSnapshot } from "@sma1lboy/rove-core/types/engine.ts"
 import { describe, expect, test, vi } from "vitest"
@@ -18,7 +7,6 @@ vi.mock("@sma1lboy/rove-core/engine/registry.ts", async (importOriginal) => {
   return { ...actual, engineEntry: vi.fn(actual.engineEntry) }
 })
 
-/** Drive the narrowing with one canned snapshot, through the real adapter. */
 async function narrow(snapshot: EngineUsageSnapshot | undefined) {
   const { engineEntry } = await import("@sma1lboy/rove-core/engine/registry.ts")
   vi.mocked(engineEntry).mockReturnValueOnce({
@@ -51,8 +39,6 @@ describe("readEngineContextUsage", () => {
   })
 
   test("a field the adapter omitted is ABSENT, never zero", async () => {
-    // The distinction the whole contract rests on: "this session used no
-    // cache" and "this engine does not report cache" must not look alike.
     const usage = await narrow({
       input_tokens: 10,
       output_tokens: 20,

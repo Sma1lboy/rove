@@ -1,4 +1,3 @@
-/** `worktreeRefs` / `checkRef` / `worktreeDiffFile --base`: comparing a worktree against a ref picked by hand. */
 import { execFileSync } from "node:child_process"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -9,7 +8,6 @@ import { describe, expect, test } from "vitest"
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd, encoding: "utf8" })
 
-/** main (a.ts = 1) <- tag v1 <- feature (a.ts = 2); worktree on feature with a.ts = 3 uncommitted. */
 function repo(): string {
   const dir = mkdtempSync(join(tmpdir(), "rove-refs-"))
   git(dir, "init", "-q", "-b", "main")
@@ -35,7 +33,6 @@ describe("worktree refs", () => {
     expect(refs.branches).toEqual(expect.arrayContaining(["main", "feature", "other"]))
     expect(refs.tags).toEqual(["v1"])
     expect(refs.commits.map((c) => c.subject)).toEqual(["two", "one"])
-    // Each commit carries its time, for a client that draws them on a timeline.
     expect(refs.commits.every((c) => Math.abs((c.at ?? 0) - Date.now()) < 3_600_000)).toBe(true)
   })
 

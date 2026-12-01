@@ -19,7 +19,6 @@ test("the rail's foot draws one quota line per engine, figures in one column", a
   )
   const { frame } = await renderComponent(<SidebarUsageLines usage={usage} width={30} />, { width: 30, height: 4 })
   const lines = (await frame()).split("\n")
-  // The session window, half of a 14-cell line filled; the narrower figure is right-aligned under it.
   expect(lines[0]).toBe(" Claude ━━━━━━━━━━━━━━ 5h 50% ")
   expect(lines[1]).toBe(" Codex  ━━━━━━━━━━━━━━  5h 5% ")
 })

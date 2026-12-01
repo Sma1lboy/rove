@@ -1,16 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The frame goldens (`test/render/golden/*.frame.txt`) lock what this sidebar
- * RENDERS — the project header, the per-level indent, the resting and live
- * state glyphs, the pruned search tree — as whole captured frames rather than
- * as substring probes that say nothing about the cells they don't name.
- *
- * This file covers what no frame can: pressing a real key and proving the
- * CALLBACK fired. A `Binding[]` passed as an object literal is enough to kill
- * every key on a page while a frame-only test stays green — a tree whose
- * j/k/enter silently do nothing looks exactly like a tree that renders
- * correctly.
- */
 import { expect, test } from "bun:test"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
@@ -34,7 +22,6 @@ function task(id: string, over: Partial<Task> = {}): Task {
   }
 }
 
-/** Seed the module-level tab map the tree reads through `knownTaskTabs`. */
 function seedTabs(taskId: string, tabIds: readonly string[]): void {
   tabsByTask.set(taskId, {
     tabs: tabIds.map((id, i) => ({ kind: "engine" as const, id, title: `tab ${i + 1}`, ordinal: i + 1 })),
@@ -43,7 +30,6 @@ function seedTabs(taskId: string, tabIds: readonly string[]): void {
   })
 }
 
-/** One input inside act, then a render pass. */
 async function step(frame: () => Promise<string>, fire: () => unknown): Promise<void> {
   act(() => {
     fire()
@@ -72,7 +58,6 @@ test("a child task is its own row: j reaches it and enter selects it", async () 
     width: 28,
     height: 20,
   })
-  // Cursor lands on the selected `a`; j steps onto its child.
   await step(frame, () => mockInput.typeText("j"))
   await step(frame, () => mockInput.pressEnter())
 
@@ -87,22 +72,15 @@ test("j/k move the cursor over worktree rows", async () => {
     height: 20,
   })
 
-  // No tabs seeded, so every row is a worktree: a, b — cursor starts on
-  // the selected `a`. `selectedId` is a fixed prop here (a real host would
-  // re-render with the new one and the follow effect would re-anchor), so
-  // the cursor moves freely: j lands on `b`, k returns to `a`.
   await step(frame, () => mockInput.typeText("j"))
   await step(frame, () => mockInput.pressEnter())
   await step(frame, () => mockInput.typeText("k"))
   await step(frame, () => mockInput.pressEnter())
 
-  // Two DIFFERENT ids — a cursor that never moved would report `a` twice.
   expect(chosen).toEqual(["b", "a"])
 })
 
 test("keys stay dead while another pane holds focus", async () => {
-  // The tree binds bare j/k/h/l. Focused elsewhere it must not consume them —
-  // the terminal pane needs them as text.
   seedTabs("a", ["tab-1"])
   const picked: string[] = []
   const { frame, mockInput } = await renderComponent(tree({ focused: false, onSelect: (id) => picked.push(id) }), {
@@ -125,7 +103,6 @@ test("escape leaves search and restores the full tree", async () => {
   expect(await frame()).not.toContain("alpha")
 
   act(() => mockInput.pressEscape())
-  // A lone ESC resolves only after opentui's escape-sequence window.
   const text = await waitForFrameText(frame, "alpha")
   expect(text).toContain("bravo")
 })
@@ -146,7 +123,6 @@ test("search enters a folded directory task by its name and restores the project
   const open = await waitForFrameText(frame, "Publish build notes")
   const header = open.split("\n").findIndex((line) => line.includes("rove") && !line.includes("[ rove ]"))
   await mockMouse.click(2, header, 0)
-  // Waited for, not read at once: the fold lands a render after the click.
   expect(await waitForFrameText(frame, "rove ›")).not.toContain("Publish build notes")
   await step(frame, () => mockInput.typeText("/"))
   await step(frame, () => mockInput.typeText("Publish build"))
@@ -166,8 +142,6 @@ test("search enters a folded directory task by its name and restores the project
   expect(entered).toEqual(["other", "target", "other"])
 })
 
-// ─── Move mode is scope-aware: the cursor row's LEVEL moves ───
-
 test("move mode on a TASK row moves the task itself within its repo group", async () => {
   tabsByTask.clear()
   const moves: Array<[string, number]> = []
@@ -177,8 +151,6 @@ test("move mode on a TASK row moves the task itself within its repo group", asyn
     { width: 28, height: 20 },
   )
 
-  // The cursor sits on `a`, so j/k move IT (the repo-group partition lives
-  // in moveTask), not its project.
   await step(frame, () => mockInput.typeText("j"))
   await step(frame, () => mockInput.typeText("k"))
 
@@ -186,8 +158,6 @@ test("move mode on a TASK row moves the task itself within its repo group", asyn
     ["a", 1],
     ["a", -1],
   ])
-  // …the cursor did NOT walk (j/k belong to the drag), and the dragged ROW
-  // wears the chip — not the project header.
   expect(await frame()).toContain(" move")
 })
 
@@ -199,13 +169,9 @@ test("escape leaves move mode", async () => {
     height: 20,
   })
   act(() => mockInput.pressEscape())
-  // A lone ESC resolves only after opentui's escape-sequence window.
   expect(await waitForFrameText(async () => `exited=${exited}`, "exited=1")).toBe("exited=1")
 })
 
-// Regression: when no transient mode is active, the sidebar must not register
-// an escape binding. If it does, dispatch considers it a match and swallows the
-// key, even though the handler is a no-op.
 test("escape bubbles out when no sidebar mode is active", async () => {
   tabsByTask.clear()
   let escaped = false
@@ -230,6 +196,5 @@ test("escape bubbles out when no sidebar mode is active", async () => {
     </>,
   )
   act(() => mockInput.pressEscape())
-  // A lone ESC resolves only after opentui's escape-sequence window.
   expect(await waitForFrameText(async () => `escaped=${escaped}`, "escaped=true")).toBe("escaped=true")
 })

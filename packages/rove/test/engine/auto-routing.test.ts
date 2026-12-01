@@ -1,10 +1,3 @@
-/**
- * Auto routing (`engine/auto-routing.ts`): the tier table's read rules and the
- * gate. The gate is the load-bearing half — a tier that passes here and dies
- * at launch is the exact "accepted everywhere, dropped at spawn" failure the
- * effort/model gates exist to prevent.
- */
-
 import {
   DEFAULT_AUTO_ROUTING,
   autoRoutingKey,

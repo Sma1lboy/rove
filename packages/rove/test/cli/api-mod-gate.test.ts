@@ -1,5 +1,3 @@
-/** `issue-*` belongs to the Kanban mod and `workitem-*` to the Issues mod: hidden and refused until installed. */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { ISSUE_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers-issues"
 import { afterEach, describe, expect, it, vi } from "vitest"

@@ -3,8 +3,6 @@ import type { ReactElement } from "react"
 import { type OnboardingChoices, WelcomeDialog } from "../../src/tui-react/onboarding/host"
 import type { DialogContext } from "../../src/tui-react/ui/dialog"
 
-// The real stack runs every entry's onClose on clear(); an accepted answer used
-// to be followed by a "declined everything" one that overwrote it.
 function fakeDialog() {
   let entry: { thunk: () => ReactElement; onClose?: () => void } | null = null
   const dialog = {

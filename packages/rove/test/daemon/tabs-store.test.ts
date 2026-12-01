@@ -1,9 +1,3 @@
-/**
- * The daemon's tab store is the one writer of every task's terminal tabs.
- * These pin its rules and replay the multi-client races that used to corrupt
- * the tabs when each client wrote its own copy to state.json.
- */
-
 import {
   type SharedTabs,
   type TabRow,
@@ -40,7 +34,6 @@ function store() {
   return { tabs, published, saved }
 }
 
-/** A client: edits its copy with a reducer, then sends what changed — what `tabs-sync.ts` does. */
 function edit(tabs: TabsStore, taskId: string, copy: SharedTabs, reducer: (s: SharedTabs) => SharedTabs) {
   return tabs.apply(taskId, diffTabs(copy, reducer(copy)))
 }
@@ -103,7 +96,6 @@ describe("tab ops", () => {
     const b = reserveOrdinals(a.state, 2)
     expect([a.from, b.from]).toEqual([2, 4])
     expect(releaseOrdinals(b.state, 4, 6)?.nextOrdinal).toBe(4)
-    // Not the tail any more: nothing to give back.
     expect(releaseOrdinals(b.state, 2, 4)?.nextOrdinal).toBe(6)
   })
 
@@ -123,17 +115,14 @@ describe("two clients on one task", () => {
     const { tabs } = store()
     tabs.apply("t", [{ op: "seed", state: state(["tab-1", "tab-2", "tab-3"]) }])
     const bCopy = tabs.get("t").state as SharedTabs
-    // A closes tab-3.
     const aCopy = tabs.get("t").state as SharedTabs
     edit(tabs, "t", aCopy, (s) => ({ ...s, tabs: s.tabs.filter((t) => t.id !== "tab-3") }))
-    // B, still holding tab-3, renames tab-1 and touches tab-3 (a title probe).
     edit(tabs, "t", bCopy, (s) => ({
       ...s,
       tabs: s.tabs.map((t) =>
         t.id === "tab-1" ? { ...t, title: "renamed" } : t.id === "tab-3" ? { ...t, title: "x" } : t,
       ),
     }))
-    // The orphan poll sees tab-3's dying session and adopts it.
     tabs.apply("t", [{ op: "open", row: row("tab-3") }])
     expect(tabs.get("t").state?.tabs).toEqual([row("tab-1", { title: "renamed" }), row("tab-2")])
   })
@@ -144,10 +133,8 @@ describe("two clients on one task", () => {
     const a = tabs.reserve("t", 2)
     const b = tabs.reserve("t", 2)
     const copy = tabs.get("t").state as SharedTabs
-    // Each mints from its own reservation off the same stale copy.
     edit(tabs, "t", copy, (s) => ({ ...s, tabs: [...s.tabs, row(`tab-${a.from}`)] }))
     edit(tabs, "t", copy, (s) => ({ ...s, tabs: [...s.tabs, row(`tab-${b.from}`)] }))
-    // Both land, each where its client put it (after tab-1); every client then shows this one order.
     expect(ids(tabs.get("t").state)).toEqual(["tab-1", `tab-${b.from}`, `tab-${a.from}`])
     expect(a.from).not.toBe(b.from)
   })
@@ -156,7 +143,7 @@ describe("two clients on one task", () => {
     const { tabs, published } = store()
     tabs.apply("t", [{ op: "seed", state: state(["tab-1"]) }])
     tabs.apply("t", [{ op: "open", row: { kind: "engine", title: null } }])
-    tabs.apply("t", [{ op: "patch", id: "tab-1", set: { title: null } }]) // no change: no publish
+    tabs.apply("t", [{ op: "patch", id: "tab-1", set: { title: null } }])
     expect(published.map((p) => [p.rev, ids(p.state)])).toEqual([
       [1, ["tab-1"]],
       [2, ["tab-1", "tab-2"]],

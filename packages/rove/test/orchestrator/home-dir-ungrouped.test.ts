@@ -1,5 +1,3 @@
-/** The home directory is never a project: its sessions live in Ungrouped, new and stored alike. */
-
 import { execFileSync } from "node:child_process"
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -93,7 +91,6 @@ describe("home directory", () => {
     expect(storedRepos()).toEqual([other])
     await core.close()
 
-    // Persisted: a second load finds nothing left to move.
     const again = new TaskIndexStore({ homeDir: home })
     await again.load()
     expect(again.get("01HOME")?.noProject).toBe(true)

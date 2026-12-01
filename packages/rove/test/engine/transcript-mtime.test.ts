@@ -1,12 +1,3 @@
-/**
- * Activity-poll transcript-mtime readers (KOB-254). Each engine exposes
- * `latestTranscriptMtimeForWorktree(worktree)` returning the newest
- * transcript mtime for a worktree (0 when none) — the signal the Ops
- * pane polls to light its "new activity" badge. Codex/Copilot are
- * tested with injected deps; Claude uses a real temp dir since its
- * lister stats the filesystem directly.
- */
-
 import { mkdtemp, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -26,7 +17,6 @@ describe("codex latestTranscriptMtimeForWorktree", () => {
   function deps(files: Record<string, { cwd: string; mtimeMs: number }>): CodexDeps {
     return {
       sessionsDir: () => "/sessions",
-      // Single flat day-dir so listRolloutFiles enumerates our files.
       readdir: async (p) => {
         if (p === "/sessions") return ["2026"]
         if (p === "/sessions/2026") return ["05"]
@@ -53,27 +43,15 @@ describe("codex latestTranscriptMtimeForWorktree", () => {
       "rollout-2026-05-29T02-00-00-bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb.jsonl": { cwd: "/wt", mtimeMs: 2000 },
       "rollout-2026-05-29T03-00-00-cccccccc-cccc-cccc-cccc-cccccccccccc.jsonl": { cwd: "/other", mtimeMs: 3000 },
     }
-    // Newest filename (03:00, /other) belongs to another worktree and is
-    // skipped; the max mtime among /wt's rollouts is 02:00's 2000.
     expect(await codexMtime("/wt", deps(files))).toBe(2000)
   })
 
   it("returns the max mtime even when an older-by-filename rollout is the active one", async () => {
-    // Filename order is CREATION order. A resumed older session appended to
-    // after a newer, idle rollout was created carries the higher mtime — the
-    // Ops badge and turn detector want that newest ACTIVITY, i.e. the max
-    // mtime, not whichever rollout was created most recently. This mirrors
-    // the Claude/Copilot readers. The pre-fix "first cwd match by filename"
-    // returned the newer-but-idle 3000-mtime file's 3000 here.
     const files = {
-      // Older filename, but the session the agent is actively appending to.
       "rollout-2026-05-29T01-00-00-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.jsonl": { cwd: "/wt", mtimeMs: 9000 },
-      // Newer filename, idle since creation.
       "rollout-2026-05-29T02-00-00-bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb.jsonl": { cwd: "/wt", mtimeMs: 3000 },
     }
     expect(await codexMtime("/wt", deps(files))).toBe(9000)
-    // findLatestRolloutForWorktree surfaces the PATH of that active rollout —
-    // the file the turn detector then reads for the completion marker.
     const found = await codexFindLatest("/wt", deps(files))
     expect(found?.mtimeMs).toBe(9000)
     expect(found?.path).toContain("rollout-2026-05-29T01-00-00-aaaaaaaa")
@@ -113,9 +91,6 @@ describe("copilot latestTranscriptMtimeForWorktree", () => {
 
 describe("claude latestTranscriptMtimeForWorktree", () => {
   it("returns the newest session-file mtime for the worktree", async () => {
-    // Claude encodes the worktree cwd as the projects subdir name
-    // (`/`→`-`), and its lister reads ~/.claude/projects. Point HOME at
-    // a temp dir and build that layout for a fake worktree path.
     const home = await mkdtemp(path.join(tmpdir(), "rove-claude-mtime-"))
     const prevHome = process.env.HOME
     process.env.HOME = home

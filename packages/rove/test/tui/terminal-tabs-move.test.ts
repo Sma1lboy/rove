@@ -1,11 +1,3 @@
-/**
- * Tab reorder within a task (sidebar move mode): the pure
- * `moveTab` core (edge-stop, no wrap) and the mounted-vs-background fork in
- * `moveTaskTab` — order must land in the view (`tabsByTask`) AND the daemon's
- * tab store, which persists it so it survives restart (`rehydrateTabs` keeps
- * array order). The kv snapshot is the daemon's; this side never writes it.
- */
-
 import type { TabsSnapshotKv } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import { type TabsState, moveTab, rehydrateTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { SharedTabs } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
@@ -30,7 +22,6 @@ describe("moveTab (core)", () => {
     const s = state(["tab-1", "tab-2", "tab-3"])
     expect(order(moveTab(s, "tab-2", 1))).toEqual(["tab-1", "tab-3", "tab-2"])
     expect(order(moveTab(s, "tab-2", -1))).toEqual(["tab-2", "tab-1", "tab-3"])
-    // activeId is position-independent — a move never changes it.
     expect(moveTab(s, "tab-2", 1).activeId).toBe("tab-1")
   })
 
@@ -60,7 +51,6 @@ describe("moveTaskTab (background write)", () => {
     daemon = null
   })
 
-  /** A daemon holding these tasks' tabs, attached and loaded. */
   async function withDaemon(tasks: Record<string, TabsState>): Promise<TabsSyncDaemon> {
     daemon = await attachTabsDaemon(tasks as unknown as Record<string, SharedTabs>)
     return daemon
@@ -127,9 +117,6 @@ describe("moveTaskTab (background write)", () => {
   })
 
   it("a mounted claimant owns the write — background touches nothing", async () => {
-    // Same claim protocol as closeTaskTab: a listener that consumes the
-    // request stands in for the mounted TerminalTabs, and moveTaskTab must
-    // then leave the view and the daemon alone.
     const kv = kvStub()
     const { store } = await withDaemon({ t1: state(["tab-1", "tab-2"]) })
     const before = store.get("t1")

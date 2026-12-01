@@ -1,12 +1,3 @@
-/**
- * Presentation of the derived task group: which word a board badge shows,
- * and the `attention` sort's ranking.
- *
- * The derivation itself is tested in `test/lib/task-group.test.ts`; this pins
- * the half the board and the sort share, so they cannot disagree about what
- * `waiting-on-you` means.
- */
-
 import { TASK_GROUPS } from "@sma1lboy/rove-core/lib/task-group.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it } from "vitest"
@@ -39,8 +30,6 @@ describe("taskGroupIn", () => {
   })
 
   it("answers unknown when a pane has no entry — never idle", () => {
-    // A pane holds the daemon's activity map, not the pty host's inventory,
-    // so it cannot prove a task is resting.
     expect(taskGroupIn(task("t"), undefined, NOW)).toBe("unknown")
   })
 })
@@ -74,10 +63,6 @@ describe("compareTaskGroup", () => {
   })
 
   it("is stable across a debounce boundary crossing mid-sort", () => {
-    // `now` is captured once for the whole sort. Reading the clock per
-    // comparison would let one task's `error` age past 20s partway through,
-    // which makes the comparator inconsistent — the shape that produces a
-    // different order every time it runs on the same data.
     const at = NOW - 20_000
     const tasks = Array.from({ length: 8 }, (_, i) => task(`t${i}`))
     const compare = compareTaskGroup(() => ({ state: "error", at }), NOW)

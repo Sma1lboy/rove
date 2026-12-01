@@ -11,17 +11,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const TTL = 1_000
 
-/**
- * Liveness watchdog (KOB-bug: a still-running task flips to idle after ~10min).
- *
- * A long single agent turn emits only `turn-start` … `Stop` over many minutes
- * with NO hook events in between, so a fixed lapse timer fires mid-turn and
- * wrongly idles a working agent. The watchdog probes the engine's
- * transcript mtime when the timer fires: a write within the trailing staleness
- * window means the turn is alive (re-arm instead of idling); a genuinely
- * silent engine (missed Stop / hung process) still lapses to idle. These tests
- * drive that with a FAKE clock + FAKE probe — no real filesystem.
- */
 describe("activity registry liveness watchdog", () => {
   let bus: DaemonEventBus
   let states: Record<string, TaskActivityState[]>
@@ -48,15 +37,12 @@ describe("activity registry liveness watchdog", () => {
   })
 
   it("re-arms (does not idle) a running turn whose transcript keeps advancing", async () => {
-    // Probe always reports "written just now" ⇒ alive every window.
     const probe: ActivityLivenessProbe = vi.fn(() => Promise.resolve({ mtimeMs: Date.now() }))
     registry = new DaemonActivityRegistry(bus, TTL, () => Date.now(), probe)
 
     registry.report("t", "turn-start")
     expect(states.t).toEqual(["running"])
 
-    // Cross three full TTL windows — a fixed timer would have idled at the
-    // first; the heartbeat keeps it running.
     await vi.advanceTimersByTimeAsync(TTL)
     await vi.advanceTimersByTimeAsync(TTL)
     await vi.advanceTimersByTimeAsync(TTL)
@@ -66,10 +52,6 @@ describe("activity registry liveness watchdog", () => {
   })
 
   it("idles a turn whose transcript kept advancing but ALREADY completed", async () => {
-    // The reported bug: an engine parked at its prompt keeps touching its
-    // transcript, so an mtime-only heartbeat re-armed forever and the sidebar
-    // spun long after the turn ended (a missed Stop hook left `running` with
-    // nothing to clear it). A completion at/after the turn start settles it.
     const probe: ActivityLivenessProbe = vi.fn(() => Promise.resolve({ mtimeMs: Date.now(), completedAt: Date.now() }))
     registry = new DaemonActivityRegistry(bus, TTL, () => Date.now(), probe)
 
@@ -79,14 +61,11 @@ describe("activity registry liveness watchdog", () => {
     await vi.advanceTimersByTimeAsync(TTL)
 
     expect(states.t).toEqual(["running", "idle"])
-    // and it stays idle — no re-arm resurrects it
     await vi.advanceTimersByTimeAsync(TTL * 2)
     expect(states.t).toEqual(["running", "idle"])
   })
 
   it("keeps a long turn lit when the completion predates it (stale marker)", async () => {
-    // A marker from the PREVIOUS turn must not idle the current one; only a
-    // completion at/after this turn's start counts.
     const startedAt = Date.now()
     const probe: ActivityLivenessProbe = vi.fn(() =>
       Promise.resolve({ mtimeMs: Date.now(), completedAt: startedAt - 1 }),
@@ -101,23 +80,17 @@ describe("activity registry liveness watchdog", () => {
   })
 
   it("probes with the policed entry's OWN session transcript (not just task+vendor)", async () => {
-    // Several tabs share one worktree; a worktree-scoped probe read a
-    // sibling's Stop as "this turn ended". The registry must hand the probe
-    // the entry's own transcript so it can scope to THIS session.
     const probe: ActivityLivenessProbe = vi.fn(() => Promise.resolve({ mtimeMs: Date.now() }))
     registry = new DaemonActivityRegistry(bus, TTL, () => Date.now(), probe)
 
     registry.report("t", "turn-start", undefined, "tab-1", { id: "s1", transcriptPath: "/tp/s1.jsonl" }, "claude")
     await vi.advanceTimersByTimeAsync(TTL)
 
-    // Both watchdogs (task-level and tab-level) probe with the same lineage.
     expect(probe).toHaveBeenCalledWith("t", "claude", "/tp/s1.jsonl")
     expect(vi.mocked(probe).mock.calls.every((call) => call[2] === "/tp/s1.jsonl")).toBe(true)
   })
 
   it("lapses to idle when the transcript has not advanced within the window", async () => {
-    // Probe reports an mtime stuck at the report instant (epoch 0) — outside
-    // the trailing window once the timer fires at TTL.
     const probe: ActivityLivenessProbe = vi.fn(() => Promise.resolve({ mtimeMs: 0 }))
     registry = new DaemonActivityRegistry(bus, TTL, () => Date.now(), probe)
 
@@ -134,28 +107,18 @@ describe("activity registry liveness watchdog", () => {
     registry = new DaemonActivityRegistry(bus, TTL, () => Date.now(), probe)
 
     registry.report("t", "turn-start")
-    // First window: alive ⇒ rescheduled. Exactly one pending timer remains.
     await vi.advanceTimersByTimeAsync(TTL)
     expect(vi.getTimerCount()).toBe(1)
 
-    // A fresh event must clear the rescheduled timer and arm a new one — never
-    // leak a second timer.
     registry.report("t", "turn-start")
     expect(vi.getTimerCount()).toBe(1)
 
-    // Now go silent: only the post-report timer should fire and idle once.
-    // (The second report re-publishes "running"; the reschedule itself never
-    // publishes, so the lone "idle" proves no leaked timer double-idled.)
     alive = false
     await vi.advanceTimersByTimeAsync(TTL)
     expect(states.t).toEqual(["running", "running", "idle"])
   })
 
   it("passes the REPORTING engine's vendor to the probe (custom wrapper ids)", async () => {
-    // A task configured with a custom wrapper vendor (`claudecpa`) has no
-    // transcript store under that id — the probe must ask about the engine
-    // the hook actually reported (`--engine claude`), else mtime reads 0
-    // and every long turn lapses mid-work.
     const probe: ActivityLivenessProbe = vi.fn(() => Promise.resolve({ mtimeMs: Date.now() }))
     registry = new DaemonActivityRegistry(bus, TTL, () => Date.now(), probe)
 
@@ -163,8 +126,6 @@ describe("activity registry liveness watchdog", () => {
     await vi.advanceTimersByTimeAsync(TTL)
 
     expect(probe).toHaveBeenCalledWith("t", "claude", undefined)
-    // Carried forward WITHIN the reporting source: a later event on the same
-    // tab without the tag keeps that tab's known vendor.
     registry.report("t", "turn-start", undefined, "tab-1")
     await vi.advanceTimersByTimeAsync(TTL)
     expect(probe).toHaveBeenLastCalledWith("t", "claude", undefined)
@@ -181,13 +142,6 @@ describe("activity registry liveness watchdog", () => {
     expect(probe).toHaveBeenCalledTimes(1)
   })
 
-  /**
-   * Per-tab watchdog (turn-state consolidation): the tab strip's chip now
-   * keys off the hook-driven per-tab `running`, so a missed Stop pinning a
-   * tab entry would pin the ● indefinitely. The tab entry gets its own
-   * probe-then-idle heartbeat; on lapse the daemon publishes a per-tab idle
-   * so hook-wins subscribers fall back to the quiescence poll.
-   */
   it("lapses a silent per-tab entry and publishes a tabId-scoped idle", async () => {
     const probe: ActivityLivenessProbe = vi.fn(() => Promise.resolve({ mtimeMs: 0 }))
     registry = new DaemonActivityRegistry(bus, TTL, () => Date.now(), probe)
@@ -207,16 +161,10 @@ describe("activity registry liveness watchdog", () => {
       { tabId: "tab-1", state: "running" },
       { tabId: "tab-1", state: "idle" },
     ])
-    // The lapsed tab entry must not linger in the replay set.
     expect(registry.replaySnapshot().filter((p) => "tabId" in p && p.tabId)).toEqual([])
   })
 
   it("stops re-arming once the transcript has been unreadable for MAX_UNKNOWN_REARMS probes", async () => {
-    // The second way a `running` claim outlives its engine. An unknown probe
-    // is the absence of evidence, and the watchdog treated it as evidence of
-    // work — so once the transcript stopped being readable at all (worktree
-    // deleted, session replaced), every probe from then on said unknown and
-    // the claim re-armed forever.
     registry = new DaemonActivityRegistry(
       bus,
       TTL,
@@ -225,20 +173,14 @@ describe("activity registry liveness watchdog", () => {
     )
     registry.report("t", "turn-start")
 
-    // Generous on purpose: one unreadable probe is a filesystem hiccup, and
-    // idling a mid-turn engine over it is the worse failure.
     await vi.advanceTimersByTimeAsync(TTL * MAX_UNKNOWN_REARMS)
     expect(states.t).toEqual(["running"])
 
-    // …but it is a bound, not a licence.
     await vi.advanceTimersByTimeAsync(TTL)
     expect(states.t).toEqual(["running", "idle"])
   })
 
   it("a readable probe resets the unknown streak, so a long healthy turn never lapses", async () => {
-    // The streak counts CONSECUTIVE unknowns. A transcript that flickers
-    // unreadable and comes back is a working engine, and must keep its badge
-    // however long the turn runs.
     let readable = false
     registry = new DaemonActivityRegistry(
       bus,
@@ -247,7 +189,6 @@ describe("activity registry liveness watchdog", () => {
       async () => (readable ? { mtimeMs: Date.now() } : { unknown: true }),
     )
     registry.report("t", "turn-start")
-    // Two full unknown streaks, each broken by one readable probe.
     await vi.advanceTimersByTimeAsync(TTL * MAX_UNKNOWN_REARMS)
     readable = true
     await vi.advanceTimersByTimeAsync(TTL)
@@ -323,24 +264,16 @@ describe("activity registry liveness watchdog", () => {
     registry = new DaemonActivityRegistry(bus, TTL, () => Date.now(), probe)
 
     registry.report("t", "turn-start")
-    await vi.advanceTimersByTimeAsync(TTL) // timer fires, probe is now in flight
-    registry.clearTask("t") // supersedes the in-flight lapse
-    resolveProbe?.({ mtimeMs: 0 }) // would lapse, but the entry is gone
+    await vi.advanceTimersByTimeAsync(TTL)
+    registry.clearTask("t")
+    resolveProbe?.({ mtimeMs: 0 })
     await Promise.resolve()
     await Promise.resolve()
 
-    // clearTask published idle; the resolved probe must NOT publish a second.
     expect(states.t).toEqual(["running", "idle"])
   })
 })
 
-/**
- * `readActivityLiveness` session scoping: several tabs share one worktree
- * (the rove main task runs many tabs in one checkout), so the worktree-wide
- * completion scan read a SIBLING's Stop as "this turn ended" and idled a
- * genuinely mid-turn engine at the TTL. With the hook-piped transcript path
- * the probe must ask that one session; a vanished file stays unknown.
- */
 describe("readActivityLiveness session scoping", () => {
   const orch = { getTask: () => ({ worktreePath: "/wt" }) }
   const runtimeWith = (detector?: Record<string, unknown>) =>

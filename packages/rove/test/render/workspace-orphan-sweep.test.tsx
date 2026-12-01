@@ -1,13 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Orphan `terminalTabs.*` records (a task deleted by a sibling client, or while
- * no daemon ran) are the DAEMON's to sweep now (`TabsStore.sweep`, pinned in
- * test/daemon/tabs-store.test.ts, including its never-on-an-empty-list guard).
- * useWorkspaceSelection used to sweep the kv on every task-list change; a TUI
- * writing those keys is the multi-writer race the daemon exists to end. This
- * probe pins that a task-list change — a foreign delete, or the empty list of a
- * pre-connection render — writes no tabs key from the TUI at all.
- */
 
 import { afterEach, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
@@ -36,7 +27,6 @@ function task(id: string): Task {
   }
 }
 
-/** Fake kv: `set(k, undefined)` deletes the key, matching kv-core; records every key written. */
 function fakeKv(initial: Record<string, unknown> = {}): TabsSnapshotKv & { writes: string[] } {
   const store: Record<string, unknown> = { ...initial }
   const writes: string[] = []
@@ -97,11 +87,9 @@ test("a task deleted by a sibling client leaves its tabs record to the daemon �
   })
   await act(async () => {})
 
-  // Sibling client deletes bravo: the change arrives as a new list identity.
   await act(async () => {
     setTasksList([task("alpha")])
   })
-  // A later re-render with a FRESH array identity.
   await act(async () => {
     setTasksList([task("alpha")])
   })
@@ -118,8 +106,6 @@ test("an empty task list writes no tabs key either", async () => {
   await act(async () => {
     setTasksList([])
   })
-  // Empty is the shape of a pre-connection render AND a corrupt-manifest
-  // recovery; nothing here may wipe a live record.
   expect(tabsWrites(kv)).toEqual([])
   expect(kv.store[terminalTabsKey("alpha")]).toEqual({ tabs: [] })
 })

@@ -1,14 +1,7 @@
-/**
- * The Sidebar re-renders only when a poll lands a changed value, so the change
- * signal is the contract: an equal result must stay silent or the idle tree
- * repaints every tick again.
- */
-
 import { createBackgroundPoller, subscribeBackgroundPolls } from "@sma1lboy/rove-core/lib/background-poll.ts"
 import { afterEach, describe, expect, test, vi } from "vitest"
 
 describe("subscribeBackgroundPolls", () => {
-  // A frozen clock makes each run's duration 0, so the cadence floor never drops a poll.
   afterEach(() => {
     vi.useRealTimers()
   })

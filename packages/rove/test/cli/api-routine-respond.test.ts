@@ -1,5 +1,3 @@
-/** `rove api routine-respond`: payload shape, the unknown-run rejection, the size cap. */
-
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"

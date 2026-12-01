@@ -1,11 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Narrow-mode breakpoint under a REAL opentui renderer:
- * proves the flag consumers derive from `useTerminalSize().width`
- * flips live when the terminal resizes across the 70-col boundary, and when
- * `layout.narrowBelow` changes without a resize — the same reactive path the
- * workspace host branches its layout on.
- */
 
 import { afterEach, expect, test } from "bun:test"
 import { isNarrowWidth, setNarrowBreakpoint } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
@@ -26,13 +19,11 @@ test("narrow flag flips live on resize across the breakpoint", async () => {
   const { frame, resize } = await renderComponent(<NarrowProbe />, { width: 80, height: 24 })
   expect(await frame()).toContain("layout:wide")
 
-  // Phone-SSH target viewport (~46×70 cells).
   await act(async () => {
     resize(46, 70)
   })
   expect(await frame()).toContain("layout:narrow")
 
-  // Back to exactly the breakpoint — desktop layout, not narrow.
   await act(async () => {
     resize(70, 24)
   })

@@ -1,20 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Change-engine picker (`component/engine-picker-dialog.tsx`) — REAL
- * keypresses against the mounted view, same shape as the status-picker test.
- *
- * The list is rendered from the `engines` prop and the commit indexes back
- * into it, so an off-by-one produces a dialog that looks right and persists
- * the neighbouring engine. Every test asserts the value that came OUT.
- *
- * The effort row is the second axis: it exists only for engines that DECLARE
- * levels (codex), and a level must never ride along with an engine that
- * declares none — that is the silent drop `withEngineEffort` performs at
- * launch, and the dialog must not manufacture it. The model row is the
- * third: every engine here declares a model flag, so `model` always rides
- * (`""` = clear), and a pinned model never follows the cursor to another
- * engine — a claude alias on codex kills the launch.
- */
 
 import { describe, expect, test } from "bun:test"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
@@ -80,7 +64,6 @@ describe("EnginePickerDialogView", () => {
     const p = mount("codex")
     const { frame, mockInput } = await p
     await frame()
-    // choices are [engine default, none, low, medium, high, xhigh, max]
     act(() => mockInput.pressArrow("right"))
     act(() => mockInput.pressArrow("right"))
     act(() => mockInput.pressArrow("right"))
@@ -101,8 +84,6 @@ describe("EnginePickerDialogView", () => {
   })
 
   test("a level never rides along to an engine that declares none", async () => {
-    // The task is on codex/xhigh; moving the cursor to kimi must submit no
-    // level rather than a codex level kimi would silently drop.
     const p = mount("codex", "xhigh")
     const { frame, mockInput } = await p
     await frame()
@@ -126,7 +107,6 @@ describe("EnginePickerDialogView", () => {
   })
 
   test("a pinned model never follows the cursor to another engine", async () => {
-    // claude/sonnet → codex must submit an EMPTY model (clear), not `sonnet`.
     const p = mount("claude", undefined, "sonnet")
     const { mockInput } = await p
     await settle()

@@ -1,8 +1,3 @@
-/**
- * Moving a task to another project (`update --project`) regroups the rows only: the checkout and branch stay
- * put, and anything git-side (delete, land) still runs in the repo that cut the worktree.
- */
-
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -18,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 let home: string
 let repoA: string
 let repoB: string
-/** Where directory sessions run: one in `home` may never join a project. */
 let plainDir: string
 let store: TaskIndexStore
 let orch: Orchestrator
@@ -30,7 +24,6 @@ const worktrees = {
   ignoredWork: vi.fn(async () => [] as string[]),
 }
 
-/** A saved project; the fixture dirs are not git repos, so the eligibility gate is skipped. */
 function seedProject(repo: string): string {
   const { repo: normalized } = normalizeMainRepo(repo)
   addSavedRepo(normalized, { skipGate: true })
@@ -52,7 +45,6 @@ async function seedWorktreeTask(repo: string, extra: Partial<Task> = {}): Promis
 beforeEach(async () => {
   worktrees.remove.mockClear()
   home = await mkdtemp(join(tmpdir(), "rove-move-home-"))
-  // savedRepos lives in state.json: keep it off the developer's real one.
   originalHome = process.env.ROVE_HOME_DIR
   process.env.ROVE_HOME_DIR = home
   repoA = await mkdtemp(join(tmpdir(), "rove-move-a-"))

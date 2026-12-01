@@ -1,10 +1,3 @@
-/**
- * `liveTaskIds` — which tasks own a live hosted session. A migrated child's
- * conversation is a PTY keyed under its parent, so that key is alive FOR THE
- * CHILD: `context` would otherwise refute a running child as stale and credit
- * the parent with a session it does not have.
- */
-
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({ handlePtyList: vi.fn() }))

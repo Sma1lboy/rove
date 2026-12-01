@@ -1,16 +1,3 @@
-/**
- * `vendorConfigHome` is the single derivation of "where does vendor X keep
- * its state" that six engine modules used to re-write by hand. What is pinned
- * here is the part a copy gets wrong silently: the exact env-var name per
- * vendor, the exact default dir, and the empty-override rule.
- *
- * The empty-override rule mattered before this module existed: the four
- * resolvers disagreed. `claudeGlobalConfigPath` used `override ? … : …`
- * (treating `""` as absent) while the other three used `override ?? …` —
- * and `.trim()` yields `""`, not `undefined`, so `CODEX_HOME="  "` resolved
- * to `/auth.json` at the filesystem root.
- */
-
 import {
   claudeGlobalConfigPath,
   codexAuthPath,

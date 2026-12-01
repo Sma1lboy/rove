@@ -44,7 +44,6 @@ it("enforces the persisted cap through the runtime for --tab tab-2", async () =>
     { key: "other::tab-1", pid: 123, alive: true, command: ["claude"], title: "" },
     { key: "t::tab-2", pid: null, alive: false, restored: true, command: ["codex"], title: "" },
   ]
-  // The daemon's tab store holds the same tabs the file shows (it is the file's one writer).
   const daemon = tabsDaemon({ seed: { t: tabs } })
   await expect(
     deliverPrompt(
@@ -78,7 +77,6 @@ it("enforces the persisted cap through the runtime for --tab tab-2", async () =>
     },
   })
   expect(fixture.opens).toBe(0)
-  // A refusal leaves the tabs and state.json as they were.
   expect(daemon.tabs("t")?.tabs).toEqual(tabs.tabs)
   expect(JSON.parse(readFileSync(statePath, "utf8"))["terminalTabs.t"].tabs).toEqual(tabs.tabs)
 })

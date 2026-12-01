@@ -29,7 +29,6 @@ test.each([
 })
 
 class LivePty extends MockTaskPty {
-  /** Size changes only: a same-size resize raises no SIGWINCH. */
   readonly resizes: string[] = []
   private last = ""
   currentRecovery(): SessionRecovery {

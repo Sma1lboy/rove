@@ -1,19 +1,3 @@
-/**
- * The observation reaches the text that needs it.
- *
- * Two consumers, two different mechanisms, and the difference is the point:
- *
- *  - The missing-dependencies coda is built one line after the user's own
- *    prompt, so it reads the language straight out of that text — no stored
- *    state involved.
- *  - The quota-resume continuation fires from a TIMER, minutes-to-hours
- *    after any human turn, with no user message in hand. It can only read
- *    what was observed and persisted at task creation.
- *
- * A task with no observation reads English, which is what every record
- * predating the field does.
- */
-
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -28,7 +12,6 @@ describe("quota resume (no user text in hand — reads the stored observation)",
 
   test("English, and no observation at all, both read English", () => {
     expect(quotaResumeContinuePrompt("en")).toContain("Continue the task")
-    // Records created before the field exists — must not become Chinese.
     expect(quotaResumeContinuePrompt(undefined)).toContain("Continue the task")
   })
 })
@@ -37,8 +20,6 @@ describe("missing-dependencies coda (user text one line away)", () => {
   let worktree: string
 
   beforeEach(() => {
-    // A committed lockfile with no install output — the exact shape the coda
-    // fires on, so this exercises the real detection, not a stub of it.
     worktree = mkdtempSync(join(tmpdir(), "rove-deps-"))
     writeFileSync(join(worktree, "bun.lock"), "")
   })
@@ -52,7 +33,6 @@ describe("missing-dependencies coda (user text one line away)", () => {
   })
 
   test("names the missing directory in either language", () => {
-    // The payload is the fact, not the prose: it must survive translation.
     expect(missingDependenciesCoda(worktree, "zh")).toContain("node_modules")
     expect(missingDependenciesCoda(worktree, "en")).toContain("node_modules")
   })

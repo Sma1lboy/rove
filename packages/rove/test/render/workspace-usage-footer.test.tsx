@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The quota footer renders from a daemon snapshot only — never fetches, and
- * never occupies a row when there is nothing to show.
- */
 
 import { expect, test } from "bun:test"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -12,9 +8,6 @@ import type { EngineQuotaUsage } from "@sma1lboy/rove-core/types/engine.ts"
 import { WorkspaceFrame } from "../../src/tui-react/workspace/host-footer"
 import { isolateHome, renderComponent } from "./harness"
 
-/** Minimal stand-in: the footer reads the quota map and the per-session
- *  context map, and nothing else. `context` defaults to empty so the existing
- *  quota cases keep asserting the quota half alone. */
 function orchestratorWith(
   usage: ReadonlyMap<string, EngineQuotaUsage> | null,
   context: ReadonlyMap<
@@ -80,7 +73,6 @@ test("the context meter renders the active tab's occupancy, and only that tab's"
   )
   const out = await frame()
   expect(out).toContain("ctx 62%")
-  // tab-2's 4% belongs to a session the user is not looking at.
   expect(out).not.toContain("4%")
 })
 

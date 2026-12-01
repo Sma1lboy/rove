@@ -54,7 +54,6 @@ async function setup(width = 120, height = 48) {
   }
   async function pressEscape() {
     act(() => h.mockInput.pressEscape())
-    // The lone ESC byte waits out opentui's escape-sequence window (see `settle`).
     await settle()
     return h.frame()
   }
@@ -122,7 +121,6 @@ describe("appearance choices", () => {
       const frame = await h.press("return")
       expect(frame).toContain("Import from Alacritty")
 
-      // Move past the 4 bundled themes onto the Alacritty import row, verify live preview, then apply.
       await h.pressTimes("j", 4)
       expect(await h.frame()).toContain("Alacritty")
       await h.press("return")

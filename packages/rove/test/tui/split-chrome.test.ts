@@ -1,8 +1,3 @@
-/**
- * Split styles: persisted values normalize, and each style frames a pane the
- * way its name promises, keeping neighbouring edges from fusing.
- */
-
 import { RGBA } from "@opentui/core"
 import { normalizeSplitStyle } from "@sma1lboy/rove-core/state/split-style.ts"
 import { describe, expect, it } from "vitest"
@@ -48,7 +43,6 @@ describe("split chrome", () => {
 
   it("a line divider borders only the leaves on its edge, so it lights for the focused pane on either side", () => {
     const leaf = (id: string) => ({ kind: "leaf" as const, id, title: null, content: null })
-    // row [ a | column [ b / row [ c | d ] ] ]: the column's left divider borders b and c, not d.
     const right = {
       kind: "group" as const,
       orientation: "column" as const,

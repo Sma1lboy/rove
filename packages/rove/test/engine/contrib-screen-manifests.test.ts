@@ -1,17 +1,5 @@
 import { CONTRIB_ENGINES } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
 import { type EngineScreenManifest, classifyScreen } from "@sma1lboy/rove-core/engine/screen-state.ts"
-/**
- * Translation fidelity for the four screen-only contrib engines — cline,
- * kiro, maki, antigravity — whose rules were written from each CLI's
- * documented interface rather than a capture (none of the four CLIs was
- * installed where they were written).
- *
- * The negative cases carry the weight. The blocked judgement is deliberately
- * strict — it only claims `blocked` when a known approval or question UI is
- * on screen — because: a false `blocked` lights Rove's attention inbox and keeps it lit,
- * which is worse than reading nothing at all (`null` = keep the previous
- * reading).
- */
 import { describe, expect, it } from "vitest"
 
 function manifest(id: string): EngineScreenManifest {
@@ -31,8 +19,6 @@ describe("cline screen manifest", () => {
     expect(classifyScreen(cline, "[PLAN MODE]\nUse this tool?\n❯ Yes  No")).toBe("blocked")
   })
 
-  // The mode banner alone is not an approval UI, and neither is a half-drawn
-  // dialog — both must stay unclassified rather than become a false blocker.
   it("does not claim blocked on a mode banner or a dialog missing its answer", () => {
     expect(classifyScreen(cline, "[ACT MODE]\nReading src/app.ts…")).toBeNull()
     expect(classifyScreen(cline, "Execute command?\n  npm run build")).toBeNull()
@@ -68,9 +54,6 @@ describe("kiro screen manifest", () => {
     expect(classifyScreen(kiro, "◑ Searching the workspace\n  esc to cancel")).toBe("working")
   })
 
-  // Both blocked rules are conjunctions: the approval banner without its
-  // option list, and the subagent banner without its actions, classify as
-  // nothing.
   it("does not claim blocked on an approval banner with no options", () => {
     expect(classifyScreen(kiro, "Using tool: executeBash (requires approval)\n   ⋮ npm test")).toBeNull()
     expect(classifyScreen(kiro, "2 tool approvals pending from subagents")).toBeNull()
@@ -95,21 +78,14 @@ describe("maki screen manifest", () => {
     expect(classifyScreen(maki, "assistant output\n [BUILD] main · ready")).toBe("idle")
   })
 
-  // The idle rule reads the bottom row only, and sits below the spinner rule,
-  // so a streaming pane can never fall through to idle.
   it("never reads a streaming pane as idle", () => {
     const streaming = " [PLAN] main · ready\n ⠹ [PLAN] main · 2s"
     expect(classifyScreen(maki, streaming)).toBe("working")
   })
 
-  // Documented gap: the narrow-pane idle fallback needs two `not` gates the
-  // classifier cannot express, so it was dropped — a bare chevron reports
-  // nothing rather than a possibly-wrong idle.
   it("answers null on the prompt chevron alone (dropped narrow-pane rule)", () => {
     expect(classifyScreen(maki, "assistant output\n❯ ")).toBeNull()
     expect(classifyScreen(maki, "Permission required")).toBeNull()
-    // A status bar scrolled out from under an overlay is stale: both status
-    // rules read the bottom row only, so this is null, not idle.
     expect(classifyScreen(maki, " [BUILD] main · ready\nSelect a file\n❯ ")).toBeNull()
   })
 })
@@ -126,7 +102,6 @@ describe("antigravity screen manifest", () => {
     )
   })
 
-  // Captured from agy 1.5.17 in an unseen worktree.
   it("reads the folder-trust question as blocked", () => {
     expect(
       classifyScreen(agy, "Do you trust the contents of this project?\n\n> Yes, I trust this folder\n  No, exit"),
@@ -164,8 +139,6 @@ describe("devin screen manifest", () => {
     expect(classifyScreen(devin, "❭ \n  context: 12%")).toBe("idle")
   })
 
-  // Order stands in for the `not` gates the classifier lacks: an approval on
-  // screen must win over the prompt footer still drawn underneath it.
   it("keeps blocked and working ahead of the idle footers", () => {
     expect(classifyScreen(devin, "Approve once   Select   Confirm   esc cancel\n❭ \n  context: 12%")).toBe("blocked")
     expect(classifyScreen(devin, "Running tools…\n  esc to interrupt\n❭ \n  context: 12%")).toBe("working")
@@ -193,8 +166,6 @@ describe("qodercli screen manifest", () => {
     expect(classifyScreen(qodercli, "⠸ Editing src/app.ts")).toBe("working")
   })
 
-  // A confirmation banner with no answer row is not an approval UI, and a
-  // bare braille cell with no text beside it is not a spinner.
   it("does not claim blocked or working on a half-drawn screen", () => {
     expect(classifyScreen(qodercli, "Waiting for user confirmation")).toBeNull()
     expect(classifyScreen(qodercli, "Awaiting approval")).toBeNull()

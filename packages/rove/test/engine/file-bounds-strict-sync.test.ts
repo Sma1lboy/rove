@@ -29,7 +29,6 @@ describe("strict synchronous file reads", () => {
     expect(readTextFileIfRegularSync(dir, 4)).toBeNull()
   })
 
-  // root reads through mode 0, so the permission error never happens there.
   it.skipIf(process.getuid?.() === 0)(
     "propagates permission failures while keeping credential fallback unchanged",
     () => {

@@ -1,15 +1,3 @@
-/**
- * Machines in the sidebar tree: no machine sections. Projects from every
- * machine share one list, a repo checked out on several machines is ONE
- * project (merged by `repoId`), and a task living on another machine wears a
- * cloud mark instead of sitting under a machine header.
- *
- * The load-bearing test is the FIRST one: an install with no machines must get
- * back the very array it handed in. Every screenshot, golden and muscle memory
- * recorded before machines existed depends on that being literally true rather
- * than merely equal.
- */
-
 import { sidebarProjectKey } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it } from "vitest"
@@ -41,7 +29,6 @@ const ROVE_ID = "github.com/sma1lboy/rove"
 const MAC = { machineId: "mac", hostLabel: "mac-mini" }
 const MAC_ONLINE: MachineLayerEntry = { alias: "mac", hostLabel: "mac-mini", state: "online", version: "0.9.259" }
 
-/** rove checked out here AND on the mac, a task on each. */
 function mergedTasks(macOrigin: Task["origin"] = MAC): Task[] {
   return [
     task({ id: "local-checkout", repo: "/i/rove", repoId: ROVE_ID }),
@@ -73,11 +60,9 @@ describe("applyMachineLayer", () => {
   it("merges one repo across local + mac into ONE header, both machines' tasks under it", () => {
     const rows = applyMachineLayer(buildTreeRows({ tasks: mergedTasks(), tabsByTask: NO_TABS }), [MAC_ONLINE])
     const projects = rows.filter((row) => row.kind === "project")
-    // One header, named by the repo, keyed by THIS machine's checkout.
     expect(projects).toEqual([
       expect.objectContaining({ label: "rove", id: sidebarProjectKey("/i/rove"), machineId: "local", depth: 0 }),
     ])
-    // No machine header rows, no extra indent; only the mac rows carry the mark.
     expect(rows.every((row) => row.kind === "project" || row.depth === 1)).toBe(true)
     expect(worktrees(rows)).toEqual([
       { id: "local-checkout", remote: undefined },
@@ -92,7 +77,6 @@ describe("applyMachineLayer", () => {
     const rows = applyMachineLayer(buildTreeRows({ tasks, tabsByTask: NO_TABS }), [
       { alias: "mac", hostLabel: "mac-mini", state: "offline" },
     ])
-    // A laptop with a closed lid has not stopped having these tasks.
     expect(worktrees(rows).filter((row) => row.remote)).toEqual([
       { id: "mac-checkout", remote: { host: "mac-mini", state: "offline" } },
       { id: "mac-task", remote: { host: "mac-mini", state: "offline" } },
@@ -120,7 +104,6 @@ describe("applyMachineLayer", () => {
       }),
     ]
     const rows: readonly TreeRow[] = applyMachineLayer(buildTreeRows({ tasks, tabsByTask: NO_TABS }), [MAC_ONLINE])
-    // An unmarked remote row would read as a local one.
     expect(rows).toHaveLength(0)
   })
 
@@ -134,7 +117,6 @@ describe("applyMachineLayer", () => {
       { id: "plain", remote: undefined },
       { id: "linked", remote: { host: "mac-mini", state: "online", version: "0.9.259" } },
     ])
-    // The row is this machine's: an unregistered workspace machine costs it the mark, never the row.
     expect(worktrees(applyMachineLayer(rows, [{ ...MAC_ONLINE, alias: "deck" }])).map((row) => row.id)).toEqual([
       "plain",
       "linked",
@@ -165,7 +147,6 @@ describe("merged projects", () => {
   })
 
   it("project actions pick the local checkout when the repo exists here", () => {
-    // The mac's checkout listed FIRST must not become the header's home.
     const tasks = [...mergedTasks().slice(2), ...mergedTasks().slice(0, 2)]
     const [group] = buildSidebarGroups({ tasks, tabsByTask: NO_TABS })
     expect(group).toMatchObject({ repo: "/i/rove", machineId: "local", key: sidebarProjectKey("/i/rove") })

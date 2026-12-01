@@ -23,7 +23,6 @@ describe("extractPluginKeybindings", () => {
       "darwin",
     )
     expect(entries).toEqual([{ chord: "ctrl+g", kind: "action", target: "examples.notify.test" }])
-    // A different platform ignores the overlay.
     const linux = extractPluginKeybindings({ plugins: { "ctrl+g": "pane:examples.lazygit.git" } }, "linux")
     expect(linux.entries[0]?.kind).toBe("pane")
   })
@@ -32,9 +31,9 @@ describe("extractPluginKeybindings", () => {
     const { entries, warnings } = extractPluginKeybindings(
       {
         plugins: {
-          "ctrl+g": "examples.lazygit.git", // missing pane:/action: prefix
-          "": "pane:examples.lazygit.git", // empty chord
-          f7: { pane: "x" }, // non-string value
+          "ctrl+g": "examples.lazygit.git",
+          "": "pane:examples.lazygit.git",
+          f7: { pane: "x" },
         },
       },
       "linux",

@@ -44,7 +44,6 @@ describe("editKeybindingsYaml", () => {
     )
     expect(out).not.toContain("chat.tab.new")
     expect(out).not.toContain("{}")
-    // Restoring again, with only comments left, must not print an empty root either.
     const again = textOf(edit(`# mine\n${out}`, { id: "chat.tab.new", mode: "prefix", keys: "default" }))
     expect(again.split("\n").filter((line) => line && !line.startsWith("#"))).toEqual([])
   })

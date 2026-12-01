@@ -1,14 +1,3 @@
-/**
- * `ensurePtyHostReachable` against a pty host that is alive but not answering
- * (busy thawing sessions, say) with no pidfile naming it. By pid it looks
- * dead, but it is not: a `daemon.stop` sent to it is read whenever the host
- * next runs, long after this client gave up, and ends every session in it.
- *
- * The stand-in is a real socket that records every request name. It stays
- * silent rather than dropping connections: the probe reads a dropped
- * connection as a reply, which would skip the branch under test.
- */
-
 import { mkdtempSync, rmSync } from "node:fs"
 import { type Server, type Socket, createServer } from "node:net"
 import { tmpdir } from "node:os"
@@ -16,7 +5,6 @@ import { join } from "node:path"
 import { ensurePtyHostReachable } from "@sma1lboy/rove-daemon/client/pty-process"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-// Short path: macOS caps unix-socket paths at ~104 chars and tmpdir() can be long.
 const SOCK_DIR = process.platform === "darwin" ? "/tmp" : tmpdir()
 const ENV_NAMES = ["ROVE_PTY_SOCKET_PATH", "ROVE_PTY_PID_PATH", "ROVE_HOME_DIR"] as const
 
@@ -33,7 +21,6 @@ beforeEach(() => {
   rmSync(socketPath, { force: true })
   for (const name of ENV_NAMES) saved.set(name, process.env[name])
   process.env.ROVE_PTY_SOCKET_PATH = socketPath
-  // Never written: nothing names the host's pid.
   process.env.ROVE_PTY_PID_PATH = join(dir, "pty.pid")
   process.env.ROVE_HOME_DIR = dir
   seen.length = 0
@@ -50,7 +37,6 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-/** Leaves the first `silentConnections` clients hanging, then answers `hello` like a host that caught up. */
 async function listenHost(silentConnections: number): Promise<void> {
   let connections = 0
   server = createServer((socket) => {
@@ -82,8 +68,6 @@ describe("ensurePtyHostReachable with a silent host and no pidfile", () => {
     expect(seen).not.toContain("daemon.stop")
   }, 30_000)
 
-  // Real time on purpose: the 15s grace window and each probe's 3s hello deadline race real
-  // socket I/O, which fake timers cannot drive, so the refusal cannot arrive any sooner.
   it("refuses to restart a host that stays silent, and never sends it daemon.stop", async () => {
     await listenHost(Number.POSITIVE_INFINITY)
 

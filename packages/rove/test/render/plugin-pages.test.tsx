@@ -1,11 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * An installed plugin's `[[pages]]` module, loaded from outside node_modules,
- * renders in the content pane on the host's OWN React: its hooks work (a second
- * React instance throws "Invalid hook call"), it binds keys through the host
- * keymap and reads strings it registered. A broken page loads as nothing,
- * with its reason kept for Settings → Plugins.
- */
 
 import { afterEach, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
@@ -34,8 +27,6 @@ title = "Broken"
 entry = "broken.ts"
 `
 
-// Classic JSX: Bun resolves the automatic runtime's injected import outside
-// any plugin hook, so a page outside node_modules cannot use it.
 const PAGE = `/** @jsxRuntime classic */
 /** @jsx h */
 import { createElement as h, useState } from "react"
@@ -71,7 +62,6 @@ function installDemo(): string {
   return home
 }
 
-// The registry is process-wide and bun runs every render file in one process.
 afterEach(() => replacePageSources("plugin:", new Map()))
 
 function deps(nav: string): HostPageDeps {

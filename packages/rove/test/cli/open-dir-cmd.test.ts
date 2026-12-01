@@ -1,8 +1,3 @@
-/**
- * `rove <path>` — directory-open gesture. Tests the routing predicate and
- * both execution branches: daemon-handoff vs in-process orchestrator.
- */
-
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -12,7 +7,6 @@ const mocks = vi.hoisted(() => ({
   publishRoveTerminalTitle: vi.fn(),
   startTui: vi.fn(),
   apply: vi.fn(),
-  /** Git toplevel of the opened dir. Equal to the dir = it IS a repo root. */
   repoRootOf: vi.fn((p: string) => p),
   isGitRepo: vi.fn(() => false),
   ensureProject: vi.fn(async (repo: string) => repo),
@@ -77,7 +71,6 @@ beforeEach(() => {
   mocks.writeLastActiveTaskId.mockReset()
   mocks.publishRoveTerminalTitle.mockReset()
   mocks.startTui.mockReset().mockResolvedValue(undefined)
-  // Default: not a repo — the dir-task path every pre-existing test expects.
   mocks.repoRootOf.mockReset().mockImplementation((p: string) => p)
   mocks.isGitRepo.mockReset().mockReturnValue(false)
   mocks.ensureProject.mockClear()
@@ -147,7 +140,6 @@ describe("runOpenDirectory", () => {
   })
 
   describe("a git repo ROOT opens as the project", () => {
-    /** The opened dir is its own git toplevel = a repo root. */
     function asRepoRoot(): void {
       mocks.statSync.mockReturnValue({ isDirectory: () => true })
       mocks.isGitRepo.mockReturnValue(true)
@@ -181,8 +173,6 @@ describe("runOpenDirectory", () => {
     })
 
     it("keeps the dir task for a SUBDIRECTORY of a repo", async () => {
-      // Opening `my-repo/packages/app` must not silently re-target the whole
-      // monorepo — and must not save a project named after a subdirectory.
       mocks.statSync.mockReturnValue({ isDirectory: () => true })
       mocks.isGitRepo.mockReturnValue(true)
       mocks.repoRootOf.mockImplementation(() => "/somewhere/my-repo")
@@ -195,7 +185,6 @@ describe("runOpenDirectory", () => {
     })
 
     it("keeps the dir task for a repo at a path that cannot be a project", async () => {
-      // A real checkout inside `.dev-sandbox` — the shape that leaked.
       mocks.statSync.mockReturnValue({ isDirectory: () => true })
       mocks.isGitRepo.mockReturnValue(true)
       mocks.repoRootOf.mockImplementation((p: string) => p)

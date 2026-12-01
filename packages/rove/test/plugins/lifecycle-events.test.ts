@@ -84,16 +84,13 @@ describe("PluginHost.handleEngineReport", () => {
     const host = new PluginHost({ homeDir: home, socketPath: "/tmp/fake.sock", binPath: "rove" })
     host.start()
     try {
-      // An undeclared event dispatches nothing.
       host.handleEngineReport({ kind: "pre-compact", taskId: "t1" })
-      // The declared one fires with the normalized envelope.
       host.handleEngineReport({
         kind: "tool-post",
         taskId: "t1",
         vendor: "claude",
         detail: { tool: { name: "Bash" } },
       })
-      // Content-based waits: redirections create files before the write lands.
       const read = (name: string): string => {
         try {
           return readFileSync(join(root, name), "utf8")

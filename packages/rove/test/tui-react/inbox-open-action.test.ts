@@ -10,9 +10,6 @@ const item: AttentionInboxItem = {
   at: 123,
 }
 
-// Opening RESOLVES the episode (queue-drain model): both
-// the available and the unavailable path dismiss it from the daemon store;
-// only navigation differs (an unavailable target can't be jumped to).
 describe("requestInboxItemOpen", () => {
   it("resolves an available item and allows navigation", () => {
     const rpc = { dismissAttention: vi.fn().mockResolvedValue(undefined), dismissRoutineAttention: vi.fn() }
@@ -63,7 +60,6 @@ describe("dismissEpisode", () => {
   })
 })
 
-// A decision belongs to its gate: only `gate.answer` / `gate.withdraw` end it.
 describe("a decision_needed row", () => {
   const decision: AttentionInboxItem = {
     ...item,

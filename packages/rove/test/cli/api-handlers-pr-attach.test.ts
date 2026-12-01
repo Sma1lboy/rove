@@ -1,5 +1,3 @@
-/** `api pr-attach`: what reaches the daemon for each accepted spelling of `--url`, and what is refused before it does. */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, stubRuntime } from "./api-handler-fixtures.ts"

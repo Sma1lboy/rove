@@ -1,17 +1,3 @@
-/**
- * `syncWorktreeWithBase`'s dirty guard, against real git.
- *
- * The guard existed to stop `git merge` clobbering (or refusing over) files the
- * worktree already has, and its comment named untracked files as the hazard —
- * but it ran `git status --untracked-files=no`, which is blind to exactly that.
- * An untracked file the base also adds slipped past it, `git merge` refused,
- * `--diff-filter=U` came back empty, and the user got a bare "git merge failed"
- * that `sync-base-action.ts` cannot map to any named outcome.
- *
- * Real git because the whole question is which states git refuses and what it
- * reports for each; a stubbed runner would only restate the assumption.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -54,9 +40,7 @@ beforeEach(() => {
 afterEach(() => {
   try {
     fs.rmSync(tmpRoot, { recursive: true, force: true })
-  } catch {
-    // ignored
-  }
+  } catch {}
 })
 
 describe("syncWorktreeWithBase dirty guard", () => {
@@ -65,16 +49,13 @@ describe("syncWorktreeWithBase dirty guard", () => {
     gitOk(["add", "-A"])
     gitOk(["commit", "-m", "base adds new.txt"])
     gitOk(["checkout", "feat"])
-    write("new.txt", "mine\n") // untracked here; main has it tracked
+    write("new.txt", "mine\n")
 
     const err = await sync()
 
     expect(err?.message).toContain(SYNC_DIRTY)
     expect(err?.message).not.toContain("git merge main failed")
-    // Names the file: "commit or stash the worktree's changes" is not
-    // actionable when the change is one untracked file nobody knew was there.
     expect(err?.message).toContain("new.txt")
-    // Refused BEFORE touching anything — the file is still the worktree's own.
     expect(fs.readFileSync(path.join(repo, "new.txt"), "utf8")).toBe("mine\n")
   })
 

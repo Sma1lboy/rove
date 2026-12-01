@@ -1,9 +1,3 @@
-/**
- * `task.archive`: hide or restore a task together with its descendants.
- * Archiving ends the subtree's sessions; the one guard is the busy refusal (a
- * row that still needs eyes must not be stopped by accident).
- */
-
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it } from "vitest"
 import { TASK, dispatch, fakeCtx } from "./handler-test-context.ts"
@@ -13,7 +7,6 @@ const CHILD = { ...TASK, id: "c", parentTaskId: "p" } as Task
 const GRANDCHILD = { ...TASK, id: "g", parentTaskId: "c" } as Task
 const OTHER = { ...TASK, id: "o" } as Task
 const MAIN = { ...TASK, id: "m", kind: "dir" } as Task
-/** A bare checkout OTHER cut with no parent: only `dispatcher` says whose it is. */
 const CHECKOUT = { ...TASK, id: "w", worktreeOnly: true, dispatcher: { taskId: "o", tabId: "tab-1" } } as Task
 const TASKS = [PARENT, CHILD, GRANDCHILD, OTHER, MAIN, CHECKOUT]
 

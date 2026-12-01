@@ -1,13 +1,3 @@
-/**
- * Behavioral tests for the `rove add` / `rove remove` / `rove adopt`
- * subcommands in `src/cli/index.ts` — the sibling of
- * `index-dispatch.test.ts` (same fresh-import + first-exit-throws
- * technique; see that file's header). Here the state/orchestrator/daemon
- * seams are stateful fakes so the tests assert real flow decisions:
- * which target `remove` matches, when `add` folds worktrees in, and when
- * `adopt` requires the glob + `--yes` gate.
- */
-
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
 import { type MockInstance, afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
@@ -18,9 +8,6 @@ const fake = vi.hoisted(() => ({
   adoptable: [] as Array<{ path: string; branch: string; dirty?: boolean; roveManaged?: boolean }>,
   customEngineIds: [] as string[],
   discoverError: null as Error | null,
-  // Mirrors the real `addSavedRepo`, which owns the admission gate: an
-  // ineligible path comes back `rejected` instead of being written.
-  // `rove add` turns that into its exit-1 error.
   addSavedRepo: vi.fn((p: string) =>
     fake.isGitRepo ? { added: true, path: p, total: 1 } : { added: false, path: p, total: 0, rejected: "notGitRepo" },
   ),
@@ -140,9 +127,6 @@ describe("rove add", () => {
   test("rejects a non-git path with exit 1 before polluting the picker", async () => {
     fake.isGitRepo = false
     await runCli("add", ",")
-    // The gate moved INSIDE addSavedRepo (state/project-eligibility.ts), so
-    // the call happens and returns a refusal — what must not happen is a
-    // saved entry, and what must happen is a non-zero exit naming the reason.
     expect(fake.addSavedRepo).toHaveReturnedWith(expect.objectContaining({ added: false, rejected: "notGitRepo" }))
     expect(exitSpy).toHaveBeenCalledWith(1)
     expect(stderrText()).toContain("not a git repository")
@@ -178,7 +162,6 @@ describe("rove add", () => {
       vendor: "claude",
     })
     expect(close).toHaveBeenCalled()
-    // The in-process orchestrator write path is NOT used when the daemon answers.
     expect(fake.adoptWorktree).not.toHaveBeenCalled()
     expect(logText()).toContain("adopted rove/a → task d1 (via-daemon)")
   })
@@ -205,9 +188,6 @@ describe("rove remove", () => {
     expect(fake.forgetProject).toHaveBeenCalledWith("/repo")
   })
 
-  // The stored SSH password is the one thing `remove` must not destroy by
-  // default — but before this it had no deletion path at all once the
-  // `remoteRepos` entry holding its keychain ref was dropped.
   describe("remote credentials", () => {
     const SSH = "ssh://dev@box"
     const ref = { service: "rove-remote-ssh", account: "dev@box" }
@@ -310,9 +290,6 @@ describe("rove adopt", () => {
   })
 
   test("a misspelled --vendor exits 2 and creates nothing", async () => {
-    // coerceVendorId only rejects the empty string, so a typo used to be
-    // written onto every matched task and only surface when each of them first
-    // failed to launch a binary that does not exist.
     fake.adoptable = [
       { path: "/repo/wt-a", branch: "a" },
       { path: "/repo/wt-b", branch: "b" },
@@ -321,8 +298,6 @@ describe("rove adopt", () => {
     expect(exitSpy).toHaveBeenCalledWith(2)
     expect(fake.adoptWorktree).not.toHaveBeenCalled()
     expect(stderrText()).toContain('unknown engine "cluade"')
-    // Naming the accept-set is the whole point — a bare rejection leaves the
-    // caller guessing which spelling this install actually knows.
     expect(stderrText()).toContain("claude")
   })
 

@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Narrow mode's "↩ Recent" jump row: renders as the
- * FIRST navigable row of the sidebar tree, and ⏎ on it activates the recent
- * task — real keys, real tree cursor, no new chord.
- */
 
 import { afterAll, describe, expect, it } from "bun:test"
 import { mkdtempSync } from "node:fs"
@@ -94,11 +89,9 @@ describe("recent jump row", () => {
     )
     const text = await frame()
     expect(text).toContain("↩ Recent: bravo")
-    // The row is above the first task row.
     const lines = text.split("\n")
     expect(lines.findIndex((l) => l.includes("↩ Recent"))).toBeLessThan(lines.findIndex((l) => l.includes("alpha")))
 
-    // gg jumps the cursor to the top row (the recent row), ⏎ activates it.
     act(() => mockInput.pressKey("g"))
     act(() => mockInput.pressKey("g"))
     await frame()

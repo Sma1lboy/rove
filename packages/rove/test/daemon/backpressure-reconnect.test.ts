@@ -96,7 +96,6 @@ it.each(["pane", "gui"] as const)(
     const orch = new RemoteOrchestrator(client, { role, ensureReachable: async () => {} })
     try {
       await orch.init()
-      // Blocking RPCs have no deadline; rejection must come from the connection close.
       await expect(client.request("task.ensureWorktree", { id: "pending" })).rejects.toThrow("connection closed")
       expect(overflows).toBe(1)
       expect(await waitFor(() => orch.listTasks()[0]?.title === "FINAL", 3000)).toBe(true)

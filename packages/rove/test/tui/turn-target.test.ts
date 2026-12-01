@@ -1,14 +1,3 @@
-/**
- * `targetFor` — which engine a tab's turn detector tracks.
- *
- * The live probe (tri-state) outranks the tab's creation pin: the pin only
- * covers the spawn/attach window where the probe cannot answer (undefined).
- * Before this, an engine tab's pin won unconditionally, so a ctrl+C'd codex
- * tab stayed "codex" forever — wrong detector, wrong recorded identity,
- * wrong sidebar label (the screenshot bug: an idle tab wearing "codex 1"
- * while actually running claude).
- */
-
 import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
@@ -29,7 +18,6 @@ describe("targetFor", () => {
   it("pin covers the spawn window (probe can't look yet)", () => {
     const tab = engineTab({ vendor: "codex" })
     expect(targetFor("t", tab, "claude", () => undefined)).toEqual({ vendor: "codex", key: "t::tab-1" })
-    // unpinned engine tab inherits the task vendor
     expect(targetFor("t", engineTab(), "claude", () => undefined)).toEqual({ vendor: "claude", key: "t::tab-1" })
   })
 
@@ -44,14 +32,6 @@ describe("targetFor", () => {
   })
 })
 
-/**
- * The composed path the TUI actually runs: process walk → `targetFor` →
- * `engineEntry(...).screenManifest`. Contrib engines exist as a category
- * *because* they ship hand-tuned screen manifests, and nothing evaluated
- * them for a contrib task — the walk answered `null` (its id set was
- * built-ins only), so `targetFor` detached and `use-turn-polls` never
- * reached the manifest.
- */
 describe("targetFor over the real foreground walk", () => {
   const rows = parsePsSnapshot(`
 100 1 /bin/zsh -l

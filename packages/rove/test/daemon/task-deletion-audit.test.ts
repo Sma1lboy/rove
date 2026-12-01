@@ -1,14 +1,3 @@
-/**
- * Task deletion is the most destructive thing an `rove api` caller can do to
- * someone else's live session. Logging a line only when the worktree removal
- * FAILS leaves a successful delete with no record and no note of who asked,
- * so "a tab I was working in vanished and it wasn't me" is traceable only by
- * the accident of that removal happening to fail.
- *
- * These assert the two properties a reader of `daemon.log` depends on: every
- * phase leaves a line, and each line carries enough to answer "who and what".
- */
-
 import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts"
 import {
   auditDeletionFailed,
@@ -61,14 +50,12 @@ describe("task-deletion audit", () => {
     expect(line).toContain("/wt/hammerhead")
     expect(line).toContain("force=true")
     expect(line).toContain("deleteBranch=false")
-    // The whole point: WHO asked.
     expect(line).toContain("by=01CALLER::tab-2")
     expect(line).toContain("client=7")
   })
 
   test("an unverified caller is left unattributed rather than blamed via the spawner", () => {
     const { lines, restore } = capture()
-    // `dispatcher` is the task's SPAWNER — reported, but never as the deleter.
     auditDeletionRequested("01TASK", task({ dispatcher: { taskId: "01SPAWNER", tabId: "tab-1" } }), { clientId: 3 })
     restore()
     const line = lines.join("")
@@ -93,7 +80,6 @@ describe("task-deletion audit", () => {
     const line = lines.join("")
     expect(line).toContain("failed")
     expect(line).toContain("is not a git worktree")
-    // The half a bare stack never told anyone: the task is half-deleted.
     expect(line).toContain("ALREADY ran")
   })
 

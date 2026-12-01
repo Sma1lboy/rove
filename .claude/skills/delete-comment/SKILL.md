@@ -55,6 +55,10 @@ Tool directives are kept by the script (`biome-ignore`, `@ts-expect-error`, `@js
 
 Add it to `CLEAN` in `scripts/comment-gate.mjs` and run `node scripts/comment-gate.mjs`: exit 0. From then on `pre-pr` and CI fail any PR that adds a comment there.
 
+## Test directories
+
+Tests get no ADR: strip, format, `--verify`, run the suites, list the path. Skim `--list` for a comment that names a real defect first. `--verify` can report a file whose only change is parentheses Biome added around an arrow body once the comment above it was gone; read that diff and move on.
+
 ## Several paths at once
 
 Six sessions did six paths in one afternoon (2026-12-01) without a merge conflict. What made that work:

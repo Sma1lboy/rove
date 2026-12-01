@@ -1,5 +1,3 @@
-/** Request-traffic tests for API collection, lifecycle, adoption, and delivery. */
-
 import {
   ApiError,
   type PromptDeliveryOps,
@@ -45,8 +43,6 @@ describe("collect handler", () => {
       ["a", true],
       ["b", false],
     ])
-    // The per-tab join rides along so a coordinator can pick a `send --tab`
-    // target without a second get-task hop.
     expect(result.tasks[0].tabs).toEqual([expect.objectContaining({ id: "tab-1", alive: true })])
     expect(result.tasks[0].changes).toEqual({ added: 2, deleted: 1 })
   })
@@ -86,7 +82,6 @@ describe("collect handler", () => {
       }>
     }
     const [multi, single] = result.tasks
-    // The top-level pair stays the primary's.
     expect(multi?.changes).toEqual({ added: 1, deleted: 0 })
     expect(multi?.base.baseRef).toBe("origin/main")
     expect(multi?.repos?.map((r) => [r.name, r.worktreePath, r.changes])).toEqual([
@@ -112,9 +107,6 @@ describe("collect handler", () => {
         },
       }),
     })) as { tasks: Array<{ changes: unknown; base: unknown }> }
-    // `null`, matching the all-null `base` beside it: there was nothing to
-    // read. `{0,0}` would be a positive claim the caller acts on — the verb
-    // documents non-zero `changes` as "this attempt cannot land".
     expect(result.tasks[0].changes).toBeNull()
     expect(result.tasks[0].base).toEqual({ baseRef: null, ahead: null, behind: null, diff: null })
   })
@@ -196,13 +188,10 @@ describe("collect handler", () => {
     const activity = result.tasks[0].activity
     expect(activity?.state).toBe("permission_needed")
     expect(activity?.at).toBe(new Date(at).toISOString())
-    // Stuck-for duration, not a bare timestamp — the coordinator's actual question.
     expect(activity?.forMs).toBeGreaterThanOrEqual(90_000)
   })
 
   it("an unreachable registry degrades to activity null and still returns the git + pty truth", async () => {
-    // `running`/`changes`/`base` come from the pty host and git, not the
-    // daemon's registry — a daemon that just restarted must not blank them.
     const client = new FakeClient({
       "debug.inspect": () => {
         throw new Error("no daemon")
@@ -218,7 +207,6 @@ describe("collect handler", () => {
     })) as { tasks: Array<{ activity: unknown; running: boolean; base: { ahead: number | null } }> }
     expect(result.tasks[0].activity).toBeNull()
     expect(result.tasks[0].running).toBe(true)
-    // ahead:0 with a resolved base is the "succeeded but committed nothing" tell.
     expect(result.tasks[0].base.ahead).toBe(0)
   })
 })
@@ -227,8 +215,6 @@ describe("task lifecycle handlers", () => {
   it("pairs get-task with tab liveness — running + per-tab alive from one read", async () => {
     const task = taskFixture()
     const client = new FakeClient({ "task.get": () => ({ task }) })
-    // The issue-#5 shape: canonical tab-1 dead, a later engine tab alive —
-    // running must be true and the tabs array must say which tab to target.
     const tabs = [
       {
         id: "tab-1",
@@ -265,11 +251,6 @@ describe("task lifecycle handlers", () => {
   })
 
   it("plain land leaves removeWorktree undefined (daemon default: remove) and always sends callerCwd", async () => {
-    // Removal is the default path, so the "refusing to remove the caller's
-    // own worktree" guard must be armed on EVERY land — sending callerCwd only
-    // for the explicit flag would leave an agent free to delete its own cwd.
-    // `removeWorktree` stays undefined so the orchestrator default applies;
-    // coercing it to false here would silently pin an opt-in it does not have.
     const client = new FakeClient({
       "task.land": () => ({ result: { branch: "b", strategy: "merge", landedOn: "main", commit: "abc" } }),
     })
@@ -280,8 +261,6 @@ describe("task lifecycle handlers", () => {
   })
 
   it("land maps EMPTY_BRANCH_DIRTY_WORKTREE to an executable recovery send (worker commits its own work)", async () => {
-    // The daemon wire preserves only the message, so the CLI lifts the branch
-    // back out of it for the prefilled prompt.
     const client = new FakeClient({
       "task.land": () => {
         throw new Error(
@@ -316,9 +295,6 @@ describe("task lifecycle handlers", () => {
         )
       },
     })
-    // The code is lifted out of the message like every other daemon refusal,
-    // but this one gets NO recovery path: "the worker reported success and
-    // delivered nothing" is for a human to look at, not to auto-retry.
     try {
       await invokeVerb("land", ["--task-id", "t1"], { client, runtime: stubRuntime() })
       expect.unreachable("should have thrown")
@@ -327,7 +303,6 @@ describe("task lifecycle handlers", () => {
       const apiErr = err as ApiError
       expect(apiErr.code).toBe("EMPTY_BRANCH")
       expect(apiErr.message).toMatch(/no commits ahead of 'main'/)
-      // The prefix is gone from the message — it IS the `code` field now.
       expect(apiErr.message).not.toMatch(/^EMPTY_BRANCH:/)
       expect(apiErr.data?.hint).toBeUndefined()
       expect(apiErr.data?.nextCommandArgs).toBeUndefined()

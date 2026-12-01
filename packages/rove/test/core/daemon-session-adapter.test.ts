@@ -8,9 +8,6 @@ const mocks = vi.hoisted(() => ({
   openHost: vi.fn(),
   ensureEngine: vi.fn(async () => ({ alive: true, created: true })),
   listSessions: vi.fn(async () => [{ key: "task-3::tab-1", alive: true }]),
-  // Same rule as the real resolver for these fixtures: the task's first alive
-  // session. What matters here is that it resolves a key from the SPAWN argv
-  // and therefore keeps resolving one after the engine is gone.
   findEngineKey: vi.fn(
     (sessions: readonly { key: string; alive?: boolean }[], taskId: string) =>
       sessions.find((s) => s.alive && s.key.startsWith(`${taskId}::`))?.key ?? null,
@@ -110,8 +107,6 @@ describe("daemon session adapter", () => {
   })
 
   it("launches an explicit first prompt as a new-task intent (branch-rename coda)", async () => {
-    // Both callers (automation runner, work-item start) create the task
-    // immediately ahead of this call, so the first prompt is a new-worktree entry.
     await expect(startTaskSessionWithPromptAdapter(link(), "task-1", "do the thing")).resolves.toEqual({
       started: true,
     })
@@ -120,11 +115,6 @@ describe("daemon session adapter", () => {
     )
   })
 
-  // An argv-delivery vendor has nothing left to deliver after the spawn, which
-  // is exactly why nothing used to check that the spawn produced an ENGINE:
-  // `pty.open` reports the LOGIN SHELL alive, and keepAlive keeps that shell
-  // alive when the engine binary does not exist. A routine then recorded
-  // `dispatched` forever with a dead task behind every firing.
   it("reports a start only once the engine process is seen, and says why when it isn't", async () => {
     mocks.awaitEngineProcess.mockResolvedValueOnce(null)
     await expect(startTaskSessionWithPromptAdapter(link(), "task-1", "do the thing")).resolves.toEqual({
@@ -134,7 +124,6 @@ describe("daemon session adapter", () => {
     expect(mocks.awaitEngineProcess).toHaveBeenCalled()
   })
 
-  // `pty.open` on a key that is already live reattaches: the launch argv, and the prompt on it, never ran.
   it("pastes the prompt into a tab-1 that was already live, and fails loudly when it cannot", async () => {
     mocks.ensureEngine.mockResolvedValueOnce({ alive: true, created: false })
     await expect(startTaskSessionWithPromptAdapter(link(), "task-1", "do the thing")).resolves.toEqual({
@@ -183,12 +172,10 @@ describe("daemon session adapter", () => {
     await expect(
       startTaskSessionWithPromptAdapter(client, "task-1", "full prompt", { resumedPrompt: "as before" }),
     ).resolves.toEqual({ started: true })
-    // A conversation that never saw the instructions needs them whole.
     expect(launchedPrompt(1)).toBe("full prompt")
     expect(mocks.killSessions).toHaveBeenCalledWith(expect.anything(), ["task-1::tab-1"], { wait: true })
     expect(launchedArgv(1)).toContain("--session-id")
     expect(launchedArgv(1)).not.toContain("--resume")
-    // The new conversation replaces the dead one on the row, or the next start retries it forever.
     const newId = launchedArgv(1)[launchedArgv(1).indexOf("--session-id") + 1]
     expect(client.request).toHaveBeenCalledWith("tabs.apply", {
       taskId: "task-1",
@@ -198,7 +185,6 @@ describe("daemon session adapter", () => {
 
   it("tears down a task session best-effort", async () => {
     await tearDownTaskSessionAdapter("task-3")
-    // `wait: true` — the callers are about to unlink the session's cwd.
     expect(mocks.killSessions).toHaveBeenCalledWith(expect.anything(), ["task-3::tab-1"], { wait: true })
     expect(mocks.close).toHaveBeenCalledOnce()
   })
@@ -263,11 +249,6 @@ describe("daemon session adapter", () => {
     expect(mocks.deliver).not.toHaveBeenCalled()
   })
 
-  // The two adapters below resolve their tab by matching the session's SPAWN
-  // argv, which keeps matching after the engine exits — keepAlive leaves a
-  // login shell in its place. Delivering there does not paste text into an
-  // engine, it hands zsh a natural-language instruction to RUN. Both must
-  // refuse for the same reason the exact-tab sibling already does.
   it("the routine runner refuses a tab whose engine exited to the fallback shell", async () => {
     mocks.listSessions.mockResolvedValueOnce([{ key: "task-3::tab-1", alive: true, pid: 4242 } as never])
     mocks.enginePresence.mockResolvedValueOnce({ kind: "none" })

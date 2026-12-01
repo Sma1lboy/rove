@@ -1,12 +1,3 @@
-/**
- * Pins the kanban column contract (state/issue-board.ts): columns derive
- * from the ISSUE's own lifecycle — terminal (done) wins over a stale task
- * link, parked (hold / unknown-status) outranks the link too, a linked issue
- * is otherwise In progress, everything else (open/doing) is Backlog — plus
- * the newest-first ordering and the accreting-column caps. The TUI page
- * renders straight from these buckets, so a regression here IS a wrong board.
- */
-
 import {
   COLUMN_CAP,
   applyBoardAttention,
@@ -24,7 +15,6 @@ function issue(over: Partial<Issue> & { id: number }): Issue {
 
 describe("issueColumnKey", () => {
   test("hold → parked, WITH or without a task link (the disposition defect)", () => {
-    // The original bug: a linked hold issue rendered as In progress.
     expect(issueColumnKey(issue({ id: 3, status: "hold", taskId: "01T" }))).toBe("parked")
     expect(issueColumnKey(issue({ id: 4, status: "hold" }))).toBe("parked")
   })
@@ -33,22 +23,12 @@ describe("issueColumnKey", () => {
     expect(issueColumnKey(issue({ id: 5, status: "wat" as Issue["status"] }))).toBe("parked")
   })
 
-  // `doing` needs no task to mean what it says. Bucketing it with `open` made
-  // the documented open → doing step move no card, and left the drawer's
-  // `project` placement — which writes exactly this status and links nothing —
-  // running an engine behind a card still sitting in Backlog.
   test("an unlinked `doing` issue is in progress on its own say-so", () => {
     expect(issueColumnKey(issue({ id: 9, status: "doing" }))).toBe("in_progress")
     expect(issueColumnKey(issue({ id: 11, status: "doing", taskId: "" }))).toBe("in_progress")
-    // …and a `doing` card whose task vanished stays there rather than falling
-    // back to Backlog: the link is gone, the issue's own status is not.
     expect(issueColumnKey(issue({ id: 12, status: "doing", taskId: "01GONE" }), () => false)).toBe("in_progress")
   })
 
-  // The defensive half of the link contract. The daemon unlinks an issue when
-  // its task is deleted, so a live link resolves — but a store carried over
-  // from a build that predates that cascade can hold one that doesn't, and
-  // such a card would sit In progress with no gesture to get it out.
   test("a link to a task that no longer exists reads as backlog", () => {
     const gone = () => false
     expect(issueColumnKey(issue({ id: 11, taskId: "01GONE" }), gone)).toBe("backlog")
@@ -115,8 +95,6 @@ describe("buildIssueBoard", () => {
 })
 
 describe("applyBoardAttention", () => {
-  // in_progress (newest-first post-build): 3, 2, 1 · backlog: 10 ·
-  // parked: 30 (hold + linked + blocked engine) · done: 20.
   const base = buildIssueBoard([
     issue({ id: 1, created: "2026-07-01", taskId: "T1" }),
     issue({ id: 2, created: "2026-07-02", taskId: "T2" }),
@@ -128,10 +106,6 @@ describe("applyBoardAttention", () => {
   const inProgress = (cols: readonly ReturnType<typeof buildIssueBoard>[number][]) =>
     cols.find((c) => c.key === "in_progress")?.issues.map((i) => i.id)
 
-  // WHICH tasks need a person is the derived group's job now
-  // (`lib/task-group.ts`, tested there): this module only partitions on the
-  // predicate it is handed. That split is what let `dead` be missing from the
-  // board's own state list while every other surface already knew about it.
   test("cards whose predicate answers true float to the head of In progress", () => {
     const needsYou = new Set(["T1", "T2"])
     const { columns, attentionCount } = applyBoardAttention(base, (id) => needsYou.has(id))
@@ -147,8 +121,6 @@ describe("applyBoardAttention", () => {
   })
 
   test("parked/done/backlog are never partitioned nor counted, even with blocked links", () => {
-    // Issue 30 is parked AND its task needs a person — that is often WHY it
-    // was parked, so it neither floats nor counts as attention.
     const { columns, attentionCount } = applyBoardAttention(base, () => true)
     expect(columns.find((c) => c.key === "parked")?.issues.map((i) => i.id)).toEqual([30])
     expect(columns.find((c) => c.key === "done")?.issues.map((i) => i.id)).toEqual([20])
@@ -158,8 +130,6 @@ describe("applyBoardAttention", () => {
 })
 
 describe("moveBoardSelection", () => {
-  // backlog: 1,2,3 · in_progress: (empty) · parked: 6 · done: 5,4
-  // (same-day → id desc within a column).
   const columns = buildIssueBoard([
     issue({ id: 1, created: "2026-07-03" }),
     issue({ id: 2, created: "2026-07-02" }),
@@ -182,21 +152,14 @@ describe("moveBoardSelection", () => {
   })
 
   test("left/right skip empty columns and clamp the row across all four", () => {
-    // From backlog row 2 (id 3) → skips empty in_progress → parked row 0.
     expect(moveBoardSelection(columns, 3, "right")).toBe(6)
-    // Parked row 0 → done row 0.
     expect(moveBoardSelection(columns, 6, "right")).toBe(5)
-    // From done row 1 (id 4) back left → parked's single card (row clamp).
     expect(moveBoardSelection(columns, 4, "left")).toBe(6)
-    // Board edge: stay put.
     expect(moveBoardSelection(columns, 1, "left")).toBe(1)
     expect(moveBoardSelection(columns, 4, "right")).toBe(4)
   })
 
   test("a card moving columns between renders re-anchors, not strands", () => {
-    // Selection was on id 7 (linked, in_progress); a refetch marks it hold →
-    // it now lives in parked. The id is still findable, so the cursor
-    // follows the card instead of falling back to first-visible.
     const before = buildIssueBoard([issue({ id: 7, taskId: "T7" }), issue({ id: 8 })])
     expect(moveBoardSelection(before, 7, "down")).toBe(7)
     const after = buildIssueBoard([issue({ id: 7, status: "hold", taskId: "T7" }), issue({ id: 8 })])

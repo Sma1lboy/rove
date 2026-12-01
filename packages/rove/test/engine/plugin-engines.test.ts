@@ -57,8 +57,6 @@ describe("plugin manifest [[engines]]", () => {
   })
 
   it("keeps the daemon-side reserved list in lockstep with rove's engine lists", () => {
-    // The daemon cannot import rove (dependency direction), so its manifest
-    // parser carries its own copy — this pins the two halves together.
     expect([...RESERVED_ENGINE_IDS].sort()).toEqual([...BUILTIN_VENDORS, ...CONTRIB_ENGINE_IDS].sort())
   })
 
@@ -68,8 +66,6 @@ describe("plugin manifest [[engines]]", () => {
   })
 
   it("rejects an unknown first_message_delivery rather than falling back to argv", () => {
-    // Silently defaulting would leave the author with the launch failure the
-    // key exists to fix, and no error pointing at the typo.
     const bad = MANIFEST.replace('name = "Aider"', 'name = "Aider"\nfirst_message_delivery = "stdin"')
     expect(() => parsePluginManifest(bad)).toThrow(/first_message_delivery must be argv \| paste/)
   })
@@ -103,7 +99,6 @@ describe("plugin engine registration", () => {
     expect(entry.defaultCommand).toEqual(["aider"])
     expect(entry.screenManifest).toBeDefined()
     expect(entry.builtin).toBe(false)
-    // Identity rides the overlay — TUI copy comes from here, never hard-coded.
     expect(entry.identity).toEqual({ shortName: "Aider" })
   })
 
@@ -121,7 +116,6 @@ describe("plugin engine registration", () => {
 describe("loadPluginEngines + reloadPluginEngines", () => {
   afterEach(() => clearPluginEngines())
 
-  /** A throwaway home whose registry links one plugin at `root`. */
   function registryLinking(root: string, enabled = true): string {
     const home = mkdtempSync(join(tmpdir(), "rove-pe-home-"))
     savePluginRegistry(
@@ -140,17 +134,12 @@ describe("loadPluginEngines + reloadPluginEngines", () => {
   }
 
   it("contributes nothing for a manifest whose engine id is rejected at parse time", () => {
-    // `gemini` now fails manifest parsing (reserved id), so the loader's
-    // best-effort catch skips the plugin — no engine, no crash.
     const home = registryLinking(pluginRoot(MANIFEST.replace('id = "aider"', 'id = "gemini"')))
     expect(loadPluginEngines(home)).toEqual([])
     expect(pluginEngineIds()).toEqual([])
   })
 
   it("warns and skips a catalog id that slips past the manifest check (drift guard)", () => {
-    // Simulate the drift this guard exists for: rove's shipped catalog gains
-    // an engine the daemon-side reserved list doesn't know about. The manifest
-    // parses, registration refuses — the user must hear about it, not lose it.
     CONTRIB_ENGINES.drifted = {
       displayName: "Drifted",
       defaultCommand: ["drifted"],

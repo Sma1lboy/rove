@@ -1,14 +1,3 @@
-/**
- * Behavioral tests for the user-keybindings loader
- * (`src/tui/context/keybindings-user.ts`): the once-per-process apply, the
- * caching, PureTUI keymap application, and reload-from-clean-slate
- * path. The file READER (`state/keybindings-file.ts`) is mocked — it needs
- * `Bun.YAML`, unavailable under vitest's node VM, and its parse behavior
- * isn't what this module owns. What IS asserted: the parsed doc lands as
- * real chord mutations on `RoveKeymap` and as an accurate applied/warnings
- * report, and a reload restores defaults for removed overrides.
- */
-
 import { type MockInstance, afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 const fileState = vi.hoisted(() => ({
@@ -30,7 +19,7 @@ vi.mock("@sma1lboy/rove-core/state/keybindings-file.ts", () => ({
 const { findBinding, resetKeymapToDefaults } = await import("@sma1lboy/rove-client/keys/keybindings.ts")
 const userKb = await import("../../src/tui/context/keybindings-user")
 
-const ID = "sidebar.rename" // overridable, default ["r"], carries a hint
+const ID = "sidebar.rename"
 
 let warnSpy: MockInstance
 
@@ -39,14 +28,12 @@ beforeEach(() => {
   fileState.doc = null
   fileState.warnings = []
   warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
-  // Each test starts from pristine defaults + an empty loader cache.
   userKb.reloadUserKeybindings()
   resetKeymapToDefaults()
 })
 
 afterEach(() => {
   warnSpy.mockRestore()
-  // Leave the shared keymap pristine for sibling test files.
   fileState.doc = null
   userKb.reloadUserKeybindings()
   resetKeymapToDefaults()
@@ -171,7 +158,7 @@ describe("reloadUserKeybindings", () => {
     userKb.reloadUserKeybindings()
     expect([...(findBinding(ID)?.keys ?? [])]).toEqual(["ctrl+r"])
 
-    fileState.doc = null // the user deleted the override
+    fileState.doc = null
     userKb.reloadUserKeybindings()
     expect([...(findBinding(ID)?.keys ?? [])]).toEqual(defaultKeys)
   })

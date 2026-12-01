@@ -4,7 +4,6 @@ import { join } from "node:path"
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-/** Self-heal-on-load coercion (`coerceTask`). */
 describe("TaskIndexStore self-heal on load", () => {
   let home: string
 
@@ -43,14 +42,6 @@ describe("TaskIndexStore self-heal on load", () => {
   })
 })
 
-/**
- * Vendor coercion on load. The bug it guards: validating the persisted
- * `vendor` against a narrow `claude | codex` literal check silently downgrades
- * a `copilot` task — or any user-registered custom engine — to `claude` on
- * every daemon restart. Engines are an OPEN set, so load must
- * preserve any non-empty recorded vendor (built-in OR custom) and only fall
- * back to the default for a truly absent/empty value.
- */
 describe("TaskIndexStore vendor coercion on load", () => {
   let home: string
 

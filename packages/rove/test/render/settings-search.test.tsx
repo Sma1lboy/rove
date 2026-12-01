@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Render tests for TUI Settings search: `/` opens the search input, typing filters across
- * sections in the right column, `q` types into the query without closing Settings, `enter`
- * jumps directly into the target section's body row, and `esc` cancels search before closing.
- */
 
 import { afterAll, describe, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
@@ -61,12 +56,10 @@ describe("SettingsDialog search", () => {
     expect(resultsFrame).toContain("Reload settings")
     expect(resultsFrame).toContain("Dev")
 
-    // Pressing Enter exits search, switches to Dev, and lands the body cursor on Reload settings.
     const landed = await sendKey(h, "return")
     expect(landed).toContain("[enter] Reload")
     expect(landed).not.toContain("Search results")
 
-    // Pressing Enter again activates the landed row directly (proof the body cursor landed on it).
     const activated = await sendKey(h, "return")
     expect(activated).toContain("state.json")
   })
@@ -82,12 +75,10 @@ describe("SettingsDialog search", () => {
     expect(closed).toBe(0)
     expect(emptyFrame).toContain('No settings match "qqqnotfound"')
 
-    // First Esc leaves search without closing the Settings page.
     await sendKey(h, "escape")
     await waitForFrameText(h.frame, "/ Search settings")
     expect(closed).toBe(0)
 
-    // Second Esc closes Settings as usual.
     await sendKey(h, "escape")
     expect(closed).toBe(1)
   })

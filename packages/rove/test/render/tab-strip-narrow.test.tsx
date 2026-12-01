@@ -1,11 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Narrow condensed tab strip: below the breakpoint the
- * strip shows only the ACTIVE tab plus a `2/3` position counter — narrow
- * overrides the mode gate, because the sidebar tree is not on screen beside
- * a narrow workspace, so the condensed strip is the only tab affordance
- * there. Desktop rendering honours the configured mode (default `always`).
- */
 
 import { afterAll, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
@@ -24,7 +17,6 @@ afterAll(() => {
   else process.env.ROVE_HOME_DIR = priorHome
 })
 
-/** A fresh home whose stored tab-strip mode is `mode`. */
 function homeWithMode(mode: "always" | "never"): void {
   process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-tab-strip-"))
   mkdirSync(join(process.env.ROVE_HOME_DIR, ".config", "rove"), { recursive: true })
@@ -42,7 +34,6 @@ const TABS: readonly TerminalTab[] = [
 
 const SESSION = { alive: true, restored: false, tracked: true } as const
 
-/** The daemon's view (`row.status`): tab-2 runs, tab-3 errored. */
 function seedStatus(): void {
   resetRowStatusForTests({
     alpha: {
@@ -75,19 +66,14 @@ test("narrow strip shows the active tab truncated with a position counter", asyn
   const { frame } = await renderComponent(strip("tab-2"), { width: 46, height: 4, providers: { kv: true } })
   const out = await frame()
   expect(out).toContain("2/3")
-  // The long title is clipped with an ellipsis instead of wrapping.
   expect(out).toContain("…")
   expect(out).not.toContain("than fits")
 })
 
 test("desktop renders the boxed strip when the mode is `always`", async () => {
-  // Explicit, because `never` is the default: the sidebar tree
-  // already lists these tabs. This pins what the strip DRAWS when asked for.
   homeWithMode("always")
   const { frame } = await renderComponent(strip("tab-2"), { width: 100, height: 4, providers: { kv: true } })
   const out = await frame()
-  // No `2/3` counter outside narrow mode, but the strip itself draws: every
-  // tab is a bordered box, so the frame carries the rounded corners.
   expect(out).not.toContain("2/3")
   expect(out).toContain("╭")
   expect(out).toContain("a much longer engine tab title")
@@ -100,11 +86,6 @@ test("desktop honours a stored `never`", async () => {
 })
 
 test("narrow keeps each turn state its own tone, the way the wide strip does", async () => {
-  // The narrow form used to paint the chip in `backgroundElement` — one
-  // colour for every state, so `● running` and
-  // `! error` differed only by glyph. Painting the tone ON the focusAccent
-  // fill would not have fixed it either: error red lands at a 1.02 contrast
-  // ratio there. The chip therefore sits outside the fill, on ambient.
   homeWithMode("always")
   seedStatus()
   const glyphs: Record<string, readonly string[]> = {
@@ -131,8 +112,6 @@ test("narrow keeps each turn state its own tone, the way the wide strip does", a
   const running = await chipFg("tab-2")
   const error = await chipFg("tab-3")
   expect(running?.fg?.toInts()).not.toEqual(error?.fg?.toInts())
-  // And on the ambient surface, not inside the active-tab fill — that fill is
-  // where every tone collapsed back into the orange.
   const ambient = (
     await (await renderComponent(strip("tab-2"), { width: 46, height: 4, providers: { kv: true } })).spans()
   ).lines[2]?.spans[0]

@@ -1,22 +1,9 @@
-/**
- * A verb whose daemon RPC does not exist is a VERSION SKEW, not a failed call.
- *
- * The failure shape: `rove api schema --verb archive` prints a full spec and
- * exits 0, then `rove api archive --task-id …` comes back
- * `{"error":{"message":"unknown daemon request: task.archive","code":"RPC_ERROR"}}`
- * 200ms later, because the CLI is an older build than the daemon that dropped
- * the verb. Schema is how an agent DISCOVERS a capability, so the rejection
- * has to say "these two builds disagree", not "the call failed".
- */
-
 import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, stubRuntime } from "./api-handler-fixtures.ts"
 
 describe("unknown daemon request", () => {
   it("types the daemon's unknown-request rejection as a version skew, with the restart command", async () => {
-    // The daemon's own wording (daemon/handlers.ts) — matched verbatim so a
-    // reworded daemon error can't silently fall back to bare RPC_ERROR.
     const client = new FakeClient({
       "task.setActive": () => {
         throw new Error("unknown daemon request: task.setActive")
@@ -29,17 +16,13 @@ describe("unknown daemon request", () => {
       expect(error).toBeInstanceOf(ApiError)
       const err = error as ApiError
       expect(err.code).toBe("DAEMON_VERSION_SKEW")
-      // The hint must say what the CALLER does, not just that versions differ.
       expect(err.data?.hint).toMatch(/restart the daemon/i)
       expect(err.data?.nextCommandArgs).toEqual(["daemon", "restart"])
-      // The daemon's message survives so the caller can see WHICH verb.
       expect(err.message).toContain("task.setActive")
     }
   })
 
   it("leaves an ordinary handler failure as RPC_ERROR", async () => {
-    // The branch must not swallow every RPC failure — an unrelated daemon
-    // error is still the untyped fall-through.
     const client = new FakeClient({
       "task.setActive": () => {
         throw new Error("disk is full")

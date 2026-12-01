@@ -1,13 +1,3 @@
-/**
- * `landTask` integration tests — real git in a tmp repo (no mocks), same
- * rationale as `worktree.test.ts`: the whole job is git's merge/squash/conflict
- * surface, so mocking it would just test the mock.
- *
- * Covers the three branches that matter: a clean merge lands and reports the
- * base branch + commit; squash collapses to one commit; a conflict aborts (base
- * checkout left clean) and throws `LandConflictError` with the file list.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -55,12 +45,9 @@ beforeEach(() => {
 afterEach(() => {
   try {
     fs.rmSync(tmpRoot, { recursive: true, force: true })
-  } catch {
-    // ignored
-  }
+  } catch {}
 })
 
-/** A minimal task whose branch is `branch`, rooted at the local repo. */
 function task(branch: string): Task {
   const now = new Date().toISOString()
   return {
@@ -100,11 +87,10 @@ describe("landTask", () => {
 
     const res = await landTask(task("feat"), { strategy: "squash" })
     expect(res.strategy).toBe("squash")
-    // A squash merge is a normal (single-parent) commit — not a merge commit.
     const parents = spawnSync("git", ["rev-list", "--parents", "-1", "HEAD"], { cwd: repo, encoding: "utf8" })
       .stdout.trim()
       .split(/\s+/)
-    expect(parents.length).toBe(2) // <commit> <one-parent>
+    expect(parents.length).toBe(2)
   })
 
   test("conflict aborts, leaves base clean, throws with the file list", async () => {
@@ -116,28 +102,21 @@ describe("landTask", () => {
     git(["commit", "-am", "main edit"], repo)
 
     await expect(landTask(task("feat"))).rejects.toBeInstanceOf(LandConflictError)
-    // Base checkout must be clean after the abort (no half-merge left behind).
     const status = spawnSync("git", ["status", "--porcelain"], { cwd: repo, encoding: "utf8" }).stdout.trim()
     expect(status).toBe("")
   })
 
   test("merge refuses a branch with no commits ahead (already merged / empty)", async () => {
-    // `feat` branches off main but adds no commits of its own. Landing it
-    // would be a git-level no-op — landTask must reject it as EMPTY_BRANCH
-    // rather than report a fake success on the unchanged base commit.
     git(["branch", "feat"], repo)
     const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim()
 
     await expect(landTask(task("feat"))).rejects.toBeInstanceOf(EmptyBranchError)
     await expect(landTask(task("feat"))).rejects.toThrow(EMPTY_BRANCH_CODE)
-    // Base checkout must be untouched — no phantom merge commit.
     const after = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim()
     expect(after).toBe(head)
   })
 
   test("empty branch + clean worktree → EMPTY_BRANCH (no-op, worker delivered nothing)", async () => {
-    // A materialised worktree on `feat` with no commits and no local changes:
-    // the worker may have reported success without delivering anything.
     const wt = path.join(tmpRoot, "wt-clean")
     git(["worktree", "add", "-b", "feat", wt], repo)
     const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim()
@@ -149,9 +128,6 @@ describe("landTask", () => {
   })
 
   test("empty branch + dirty worktree → EMPTY_BRANCH_DIRTY_WORKTREE listing the uncommitted files", async () => {
-    // The work was WRITTEN but never committed: branch has 0 commits ahead,
-    // the worktree still holds the changes. Refuse, name the files, and hint
-    // at committing in the worktree — never silently drop them into a no-op.
     const wt = path.join(tmpRoot, "wt-dirty")
     git(["worktree", "add", "-b", "feat", wt], repo)
     fs.writeFileSync(path.join(wt, "wip.txt"), "uncommitted work\n")
@@ -163,17 +139,11 @@ describe("landTask", () => {
     expect(msg).toContain("wip.txt")
     expect(msg).toContain(wt)
     expect(msg).toMatch(/commit them in the worktree/)
-    // The uncommitted file survives the refusal, and the base is untouched.
     expect(fs.existsSync(path.join(wt, "wip.txt"))).toBe(true)
     expect(fs.existsSync(path.join(repo, "wip.txt"))).toBe(false)
   })
 
   test("a branch that no longer resolves is MISSING_REF, not a phantom conflict", async () => {
-    // The recorded branch was renamed outside Rove, so `git rev-list --count
-    // main..feat` exits 128 with empty stdout. Before the exitCode guard the
-    // unparseable count read as "has work", the merge then failed with "not
-    // something we can merge", and land reported LAND_CONFLICT with an empty
-    // conflicted-file list — sending the operator hunting for files to resolve.
     git(["checkout", "-b", "feat"], repo)
     write("b.txt", "feature\n")
     git(["add", "."], repo)
@@ -185,7 +155,6 @@ describe("landTask", () => {
     await expect(landTask(task("feat"))).rejects.toBeInstanceOf(MissingRefError)
     await expect(landTask(task("feat"))).rejects.toThrow(MISSING_REF_CODE)
     await expect(landTask(task("feat"))).rejects.toThrow(/'feat' does not resolve/)
-    // No merge was attempted: base checkout clean, HEAD unmoved.
     const status = spawnSync("git", ["status", "--porcelain"], { cwd: repo, encoding: "utf8" }).stdout.trim()
     expect(status).toBe("")
     expect(spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim()).toBe(head)
@@ -197,7 +166,7 @@ describe("landTask", () => {
     git(["add", "."], repo)
     git(["commit", "-m", "feat commit"], repo)
     git(["checkout", "main"], repo)
-    write("dirty.txt", "uncommitted\n") // untracked → dirty
+    write("dirty.txt", "uncommitted\n")
 
     await expect(landTask(task("feat"))).rejects.toBeInstanceOf(MainCheckoutDirtyError)
   })
@@ -206,7 +175,6 @@ describe("landTask", () => {
 describe("landTaskWithCleanup worktree cleanup", () => {
   let wt: string
 
-  /** Real worktree on branch `feat` with one committed file, base back on main. */
   function makeWorktree(): void {
     wt = path.join(tmpRoot, "wt")
     git(["worktree", "add", "-b", "feat", wt], repo)
@@ -233,9 +201,6 @@ describe("landTaskWithCleanup worktree cleanup", () => {
   }
 
   test("land with no opts removes the worktree by default, keeping the branch", async () => {
-    // The DEFAULT, not the flag: `{}` is what the TUI and a flagless
-    // `rove api land` send. Revert land.ts to `opts.removeWorktree ? … :
-    // undefined` and this goes red on its first two assertions.
     makeWorktree()
     const { deps: d, cleared } = deps()
     const res = await landTaskWithCleanup({ ...task("feat"), worktreePath: wt }, {}, d)
@@ -254,17 +219,11 @@ describe("landTaskWithCleanup worktree cleanup", () => {
     expect(fs.existsSync(wt)).toBe(true)
     expect(branchExists("feat")).toBe(true)
     expect(cleared).toEqual([])
-    expect(fs.existsSync(path.join(repo, "b.txt"))).toBe(true) // the merge still landed
+    expect(fs.existsSync(path.join(repo, "b.txt"))).toBe(true)
   })
 
   test("a half-removed worktree still counts as landed, and names the leftover directory", async () => {
-    // git deregisters the worktree, then fails to unlink it (an unwritable
-    // directory inside). Reporting `removed: false` here would send the user
-    // to retry a removal git cannot act on at all.
     makeWorktree()
-    // Committed, not untracked: an untracked file would trip the dirty
-    // refusal, which is a different (already-covered) branch. The tree is
-    // clean — it is only the FILESYSTEM that will not give the directory up.
     const locked = path.join(wt, "fixture")
     fs.mkdirSync(locked)
     fs.writeFileSync(path.join(locked, "keep.txt"), "x")
@@ -275,14 +234,11 @@ describe("landTaskWithCleanup worktree cleanup", () => {
       const { deps: d, cleared } = deps()
       const res = await landTaskWithCleanup({ ...task("feat"), worktreePath: wt }, {}, d)
 
-      // The merge landed and the bookkeeping ran — the only thing that did not
-      // happen is the directory delete, and that is what `residue` says.
       expect(res.worktree?.removed).toBe(true)
       expect(res.worktree?.residue?.path).toBe(wt)
       expect(res.worktree?.residue?.reason).toMatch(/Permission denied/)
       expect(cleared).toEqual(["t-land"])
       expect(fs.existsSync(path.join(repo, "b.txt"))).toBe(true)
-      // Reported, not cleaned up: land never deletes what git could not.
       expect(fs.existsSync(path.join(locked, "keep.txt"))).toBe(true)
     } finally {
       fs.chmodSync(locked, 0o755)
@@ -295,8 +251,6 @@ describe("landTaskWithCleanup worktree cleanup", () => {
     const { deps: d, cleared } = deps()
     const res = await landTaskWithCleanup({ ...task("feat"), worktreePath: wt }, {}, d)
     expect(res.worktree?.removed).toBe(false)
-    // The code, not the prose: it is the only part of a refusal that survives
-    // the daemon wire, so it is what every caller discriminates on.
     expect(res.worktree?.reason).toMatch(/DIRTY_WORKTREE: /)
     expect(fs.existsSync(path.join(wt, "wip.txt"))).toBe(true)
     expect(cleared).toEqual([])
@@ -331,16 +285,6 @@ describe("landTaskWithCleanup worktree cleanup", () => {
     expect(fs.existsSync(wt)).toBe(false)
   })
 
-  /**
-   * Same ordering bug as the worktrees page, reached through land: the dirty
-   * check that let this land through ran seconds earlier in `landTask`, and
-   * an engine still running has kept writing since then. Removing its directory
-   * first means every write after that goes to an unlinked inode.
-   *
-   * The assertion is the ORDER — recorded at the moment teardown runs, when
-   * the directory must still exist. "teardown was called" alone would pass
-   * with the calls reversed, which is the bug.
-   */
   test("tears the engine session down before removing the landed worktree", async () => {
     makeWorktree()
     const order: string[] = []
@@ -363,8 +307,6 @@ describe("landTaskWithCleanup worktree cleanup", () => {
   })
 
   test("a refused removal does not tear down the session", async () => {
-    // No directory is going anywhere, so killing a live engine would be pure
-    // collateral damage — the caller keeps working in that worktree.
     makeWorktree()
     fs.writeFileSync(path.join(wt, "wip.txt"), "uncommitted\n")
     const torn: string[] = []
@@ -385,9 +327,6 @@ describe("landTaskWithCleanup worktree cleanup", () => {
   })
 
   test("a failing teardown does not strand the landed worktree", async () => {
-    // The merge has already committed; a dead or unreachable session must not
-    // leave the directory behind forever. `remove()`'s own dirty refusal is
-    // the real guard on unsaved work.
     makeWorktree()
     const res = await landTaskWithCleanup(
       { ...task("feat"), worktreePath: wt },
@@ -404,15 +343,6 @@ describe("landTaskWithCleanup worktree cleanup", () => {
     expect(fs.existsSync(wt)).toBe(false)
   })
 
-  /**
-   * The gate: `git branch -D` cannot delete a branch a live worktree has
-   * checked out, and `deleteBranch` is best-effort (exit code discarded), so
-   * without the gate `--delete-branch` ran, git refused, and land reported a
-   * clean success — anchor included — for a branch that is still right there.
-   *
-   * Mutation: drop `&& !worktreeGone` from the gate in `land.ts` and this goes
-   * red on `branchKept` (the delete runs and reports nothing).
-   */
   test("keeps the branch when the worktree it is checked out in stays", async () => {
     makeWorktree()
     const { deps: d } = deps()
@@ -421,11 +351,8 @@ describe("landTaskWithCleanup worktree cleanup", () => {
       { removeWorktree: false, deleteBranch: true, strategy: "squash" },
       d,
     )
-    // git keeps the branch either way; the point is that the RESULT says so.
     expect(branchExists("feat")).toBe(true)
     expect(res.branchKept?.reason).toMatch(/still has the branch checked out/)
-    // No anchor: writing one before the delete is attempted would name a
-    // salvage ref for a branch nothing deleted.
     expect(res.branchAnchor).toBeUndefined()
   })
 
@@ -449,7 +376,6 @@ describe("landTaskWithCleanup worktree cleanup", () => {
   })
 
   test("a task that never materialised a worktree still deletes its branch", async () => {
-    // Nothing holds the branch, so the gate must not block it.
     git(["branch", "feat"], repo)
     git(["checkout", "feat"], repo)
     write("b.txt", "feature\n")

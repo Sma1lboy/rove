@@ -18,12 +18,6 @@ const item = (
   at: number,
 ): AttentionInboxItem => ({ taskId, tabId, state, unread: true, at })
 
-// Queue-drain model (owner 2026-07-16): every stored episode is pending —
-// opening one removes it, a fresh event on the same task+tab replaces the
-// stale one at the latest position. The list reads oldest → latest, top-down
-// WITHIN each band: episodes that are BLOCKED on a human come before finished
-// turns, because F7 walks this order and a stuck agent must not queue behind
-// four turns that simply ended.
 describe("attention inbox ordering", () => {
   test("counts every pending episode", () => {
     expect(attentionInboxCounts([item("a", null, "error", 1), item("b", null, "turn_complete", 2)])).toEqual({
@@ -42,15 +36,10 @@ describe("attention inbox ordering", () => {
       ],
       ["a", "b"],
     )
-    // The three blocked ones in age order, then the finished turn — which is
-    // NEWER than two of them and still sorts last.
     expect(ordered.map(attentionInboxKey)).toEqual(["b\u0000tab-2", "a\u0000tab-2", "a\u0000tab-1", "b\u0000tab-1"])
   })
 
   test("a NEWER blocked episode still outranks an older finished turn", () => {
-    // The five-session case the band exists for: four turns landed while one
-    // agent sat on a permission prompt. Age alone buries the prompt; F7 must
-    // reach it first.
     const ordered = sortAttentionInbox(
       [
         item("a", "tab-1", "turn_complete", 1),
@@ -63,10 +52,7 @@ describe("attention inbox ordering", () => {
     expect(ordered.map(attentionInboxKey)).toEqual(["d\u0000tab-1", "a\u0000tab-1", "b\u0000tab-1", "c\u0000tab-1"])
   })
 
-  // Read off the daemon's own list rather than restating it, so a state added
-  // to `ATTENTION_INBOX_STATES` is covered here the day it lands.
   test.each(ATTENTION_INBOX_STATES.filter((state) => state !== "turn_complete"))("%s bands as blocking", (state) => {
-    // The blocked one is the NEWEST, so only the band can float it.
     const ordered = sortAttentionInbox(
       [item("a", "tab-1", "turn_complete", 1), item("b", "tab-1", state, 2)],
       ["a", "b"],
@@ -128,9 +114,6 @@ describe("attention inbox ordering", () => {
     ).toBe(open)
   })
 
-  // Visited = handled: landing on a tab resolves its episode without an
-  // explicit open — the queue must never show attention the user has
-  // already looked at.
   test("visiting a tab resolves its exact episode plus the task-level one", () => {
     const exact = item("a", "tab-1", "turn_complete", 1)
     const otherTab = item("a", "tab-2", "error", 2)

@@ -1,10 +1,3 @@
-/**
- * `@opentui/react`'s `useTerminalDimensions` / `useOnResize` add a renderer
- * listener per caller; past ten mounted callers Node prints
- * MaxListenersExceededWarning into the terminal. Components read the size
- * through `tui-react/lib/use-terminal-size`, which shares one listener.
- */
-
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"

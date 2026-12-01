@@ -1,25 +1,3 @@
-/**
- * Daemon worktree-changes collector — the single `git status`
- * collector that replaces per-pane polling. What matters here:
- *
- *   - **Exclusions**: remote (`ssh://`) projects are never collected — a
- *     remote project's worktree isn't on this filesystem at all.
- *   - **Publish-on-change only**: a status pass that round-trips to the
- *     same counts publishes nothing — subscribed panes must not re-render
- *     rows on unchanged ticks (DESIGN §5.5, daemon side).
- *   - **Pruning**: a task deleted between ticks drops its entry
- *     from the published map (with a republish), and a status run that
- *     completes AFTER its entry was pruned must not resurrect it.
- *   - **In-flight dedupe**: ticks landing while a worktree's status is
- *     still running start nothing — the guard that keeps a slow repo at
- *     one background child, not one per tick.
- *
- * The runner is injected (no real git / worktrees); the cadence floor is
- * zeroed so successive ticks are immediately eligible. The pure timing
- * math (adaptive cadence, hard backoff) is covered by the shared
- * poll-scheduling tests — this file pins the collector's pass logic.
- */
-
 import type { WorktreeChanges } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
@@ -31,7 +9,6 @@ import {
 } from "@sma1lboy/rove-daemon/daemon/worktree-changes-collector"
 import { describe, expect, test } from "vitest"
 
-/** Minimal Task — only the fields the collector reads. */
 function task(over: Omit<Partial<Task>, "id"> & { id: string }): Task {
   const { id, ...rest } = over
   return {
@@ -47,11 +24,8 @@ function task(over: Omit<Partial<Task>, "id"> & { id: string }): Task {
   } as Task
 }
 
-/** Cadence with a zero floor so every tick is immediately eligible. */
-// durationFactor 0: these tests tick again at once, and a run that took 1 ms must not decline that tick.
 const FAST = { timeoutMs: 1_000, slowRetryMs: 1_000, minIntervalMs: 0, durationFactor: 0 }
 
-/** Let the collector's fire-and-forget run completions settle. */
 async function settle(): Promise<void> {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))
 }
@@ -86,7 +60,6 @@ describe("trackedWorktreePaths", () => {
       task({ id: "a" }),
       task({ id: "remote", repo: "ssh://dev@build-box", worktreePath: "/remote/wt/remote" }),
       task({ id: "backlog", worktreePath: "" }),
-      // Two dir rows of the same repo share worktreePath = repo root.
       task({ id: "main1", kind: "dir", repo: "/repo", worktreePath: "/repo" }),
       task({ id: "main2", kind: "dir", repo: "/repo", worktreePath: "/repo" }),
     ]
@@ -94,9 +67,6 @@ describe("trackedWorktreePaths", () => {
   })
 
   test("carries each path's recorded base ref, and the first task that has one wins", () => {
-    // A `dir` row records no base and shares the repo root with a based task;
-    // whichever order they list in, the based task's answer must survive — the
-    // behind count is measured against it.
     const tasks = [
       task({ id: "main", kind: "dir", repo: "/repo", worktreePath: "/repo" }),
       task({ id: "based", repo: "/repo", worktreePath: "/repo", baseRef: "release/2.x" }),
@@ -106,8 +76,6 @@ describe("trackedWorktreePaths", () => {
     const tracked = trackedWorktreePaths(tasks)
     expect(tracked.get("/repo")).toBe("release/2.x")
     expect(tracked.get("/wt/a")).toBe("origin/main")
-    // A task with no recorded base is still tracked; the runner then falls
-    // back to its own resolution.
     expect(tracked.has("/wt/none")).toBe(true)
     expect(tracked.get("/wt/none")).toBeUndefined()
   })
@@ -138,12 +106,10 @@ describe("WorktreeChangesCollector", () => {
     await settle()
     expect(published.length).toBe(1)
 
-    // Same counts again → no publish (panes must not re-render on noise).
     collector.tick()
     await settle()
     expect(published.length).toBe(1)
 
-    // Changed counts → publish.
     counts["/wt/a"] = { added: 3, deleted: 0 }
     collector.tick()
     await settle()
@@ -160,7 +126,6 @@ describe("WorktreeChangesCollector", () => {
     await settle()
     expect(Object.keys(published.at(-1)?.changes ?? {}).sort()).toEqual(["/wt/a", "/wt/b"])
 
-    // b deleted → its entry drops and the pruned map is republished.
     setTasks([task({ id: "a" })])
     collector.tick()
     await settle()
@@ -203,9 +168,9 @@ describe("WorktreeChangesCollector", () => {
           release = r
         }),
     })
-    collector.tick() // starts the run
-    tasks.current = [] // task deleted while git status runs
-    collector.tick() // prunes the (valueless) entry
+    collector.tick()
+    tasks.current = []
+    collector.tick()
     release?.({ added: 5, deleted: 5 })
     await settle()
     expect(published).toEqual([])
@@ -227,14 +192,11 @@ describe("WorktreeChangesCollector", () => {
       },
     })
 
-    // Zero subscribers (gui-less daemon) → the tick spawns no git, publishes
-    // nothing: no consumer-less disk/CPU churn.
     collector.tick()
     await settle()
     expect(runs).toEqual([])
     expect(published).toEqual([])
 
-    // A pane subscribes → the next tick repopulates and publishes.
     subscribed = true
     collector.tick()
     await settle()
@@ -245,9 +207,6 @@ describe("WorktreeChangesCollector", () => {
 
 describe("the behind-base count", () => {
   test("hands the recorded base ref to the runner, and republishes when only it changed", async () => {
-    // `sameWorktreeChanges` gates every publish. A worktree whose file counts
-    // are unchanged but whose base has moved MUST still republish, or the
-    // drift chip never appears until the user edits a file.
     const bus = new DaemonEventBus()
     const published: WorktreeChangesPayload[] = []
     bus.onPublish((event) => published.push(event.payload as WorktreeChangesPayload))
@@ -276,7 +235,6 @@ describe("the behind-base count", () => {
     expect(published.at(-1)?.changes["/wt/a"]).toEqual({ added: 1, deleted: 0, behind: 3 })
     expect(published).toHaveLength(2)
 
-    // Same everything → no third publish.
     collector.tick()
     await settle()
     expect(published).toHaveLength(2)
@@ -285,15 +243,10 @@ describe("the behind-base count", () => {
 
 describe("parseAheadBehind", () => {
   test("reads the left half as behind and the right half as ahead", () => {
-    // `git rev-list --left-right --count <base>...HEAD` prints one tab-joined
-    // line, base side first. Getting the halves the wrong way round would
-    // render a worker who committed as one who fell behind.
     expect(parseAheadBehind("3\t7\n")).toEqual({ behind: 3, ahead: 7 })
   })
 
   test("a half-read line yields nothing rather than a guess", () => {
-    // A single number is what the OLD one-way `--count` printed. Accepting it
-    // would silently reinterpret a behind-count as a pair.
     expect(parseAheadBehind("3")).toBeNull()
     expect(parseAheadBehind("3\t-1")).toBeNull()
     expect(parseAheadBehind("")).toBeNull()
@@ -303,8 +256,6 @@ describe("parseAheadBehind", () => {
 
 describe("a worktree whose git status fails", () => {
   test("is published as unreadable, not omitted, and never blocks the readable ones", async () => {
-    // `harness`'s runner throws for any path without seeded counts — the same
-    // shape a real EACCES `.git` or a moved admin dir produces.
     const { collector, published } = harness([task({ id: "ok" }), task({ id: "broken" })], {
       "/wt/ok": { added: 3, deleted: 1 },
     })
@@ -313,16 +264,11 @@ describe("a worktree whose git status fails", () => {
 
     const last = published.at(-1)
     expect(last?.changes["/wt/ok"]).toEqual({ added: 3, deleted: 1 })
-    // The whole point. Before this, a failed run reached no callback at all,
-    // so the path fell out of the map — and an absent key is indistinguishable
-    // from "not collected", which every subscriber draws as a clean row.
     expect(last?.changes["/wt/broken"]).toBeUndefined()
     expect(last?.unreadable).toEqual(["/wt/broken"])
   })
 
   test("omits the field entirely when everything read cleanly", async () => {
-    // Wire compatibility: the common payload stays byte-identical to what this
-    // channel has always published, so an older client sees no new key.
     const { collector, published } = harness([task({ id: "ok" })], { "/wt/ok": { added: 1, deleted: 0 } })
     collector.tick()
     await settle()
@@ -330,9 +276,6 @@ describe("a worktree whose git status fails", () => {
   })
 
   test("does NOT overwrite counts that once read cleanly", async () => {
-    // Stale beats unknown once there is a real value to go stale from — the
-    // same trade `prCheckChip` makes for a provider it could not reach. Only a
-    // worktree that has NEVER read cleanly publishes as unreadable.
     const h = harness([task({ id: "a" })], { "/wt/a": { added: 4, deleted: 0 } })
     h.collector.tick()
     await settle()

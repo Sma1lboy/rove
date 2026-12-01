@@ -1,18 +1,3 @@
-/**
- * Background issue-chat spawn (`tui/workspace/issue-chat-spawn.ts`) — the
- * kanban board's trigger contract.
- *
- * Why these matter: a background Start must (1) actually LAUNCH the engine
- * with the story prompt riding the argv — the pre-2026-07 behavior parked
- * the prompt until the first visit, so "started in background" ran nothing —
- * and (2) leave a tab snapshot that makes a later visit ATTACH to the same
- * hosted session (same `taskId::tab-1` key, spawned=true, pinned session id)
- * instead of spawning a second engine on the same worktree.
- *
- * State is isolated via `ROVE_HOME_DIR` (interactiveEngineCommand and the
- * protocol gates read the shared state.json).
- */
-
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -62,9 +47,7 @@ describe("buildIssueChatBackgroundSpawn", () => {
     expect(spawn.ptyKey).toBe("task-9::tab-1")
     expect(spawn.command.slice(0, 2)).toEqual(["/bin/zsh", "-ilc"])
     const script = spawn.command[2] ?? ""
-    // The prompt IS the launch — no held prompt, no first-visit wait.
     expect(script).toContain("Work on user story #7: Fix the flaky poll")
-    // The self-report instruction the agent uses to move its own card.
     expect(script).toContain("issue-update --repo . --id 7 --status done")
   })
 
@@ -96,11 +79,6 @@ describe("buildIssueChatBackgroundSpawn", () => {
     expect(spawn.command[2] ?? "").not.toContain("Work on user story #7: Fix the flaky poll")
   })
 
-  // Issue #25: kimi's positional CLI slot is a subcommand, so the story
-  // prompt in the argv kills the launch (`Unknown command`). For a
-  // paste-delivery vendor the composition must surface the prompt as
-  // `firstMessage` (the hosted PTY pastes it post-spawn) and keep the
-  // launch line clean.
   it("kimi: the story prompt rides as firstMessage, never in the argv", () => {
     const spawn = buildIssueChatBackgroundSpawn({
       issue: story,

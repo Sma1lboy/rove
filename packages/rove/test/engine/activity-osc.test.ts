@@ -134,7 +134,6 @@ it("a restarted daemon files only the statuses the one before it never took", as
   const boot = async () => {
     const bus = new DaemonEventBus()
     const activity = new DaemonActivityRegistry(bus)
-    // A clock that moves on every read: rows filed in the host's replay order must still sort by when they finished.
     const inbox = new AttentionInboxStore(path, bus, () => clock++)
     await inbox.init()
     return { activity, inbox, accept: programStatusActivity(activity, () => true, inbox) }
@@ -154,7 +153,6 @@ it("a restarted daemon files only the statuses the one before it never took", as
   before.activity.close()
   const after = await boot()
   try {
-    // The host replays every tab's standing status; tab-4 and tab-3 finished while no daemon ran.
     await after.accept(done("tab-1", 1000))
     await after.accept(done("tab-2", 1100))
     await after.accept(done("tab-4", 1300))

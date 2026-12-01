@@ -1,15 +1,3 @@
-/**
- * `update --effort` — which engine's levels govern a task, and what the verb
- * is allowed to write back.
- *
- * Split out of `api-handlers-more.test.ts` (file-size cap) along its own seam:
- * those pin the generic simple-RPC edit verbs, where the payload IS the
- * behaviour. This one is about ENGINE RESOLUTION — `taskEngine` picking the
- * right levels to validate against, and the write-back deliberately not
- * changing which engine a task says it is. Its sibling `api-add-effort.test.ts`
- * covers the same gate on the create side.
- */
-
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -18,11 +6,6 @@ import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, stubRuntime } from "./api-handler-fixtures.ts"
 
-/**
- * Register a `mycodex` preset declaring the codex protocol, in a throwaway
- * ROVE_HOME_DIR. `engine-presets.ts` reads state.json per call, so writing the
- * file is the whole registration.
- */
 function withPreset(): void {
   const home = mkdtempSync(join(tmpdir(), "rove-api-effort-"))
   presetHomes.push(home)
@@ -55,7 +38,6 @@ afterEach(() => {
 })
 
 describe("update --effort", () => {
-  /** A task.get responder — the verb reads the task to learn its engine. */
   const taskOf = (task: Record<string, unknown>) => ({ "task.get": () => ({ task: { id: "t1", ...task } }) })
 
   it("sends the level on task.setVendor once the task's engine declares it", async () => {
@@ -72,8 +54,6 @@ describe("update --effort", () => {
   })
 
   it("resolves the engine from a PINNED command, not just the recorded vendor", async () => {
-    // A task launched with `--command "codex --search"` is a codex launch;
-    // reading `vendor` alone would judge the level against the wrong engine.
     const client = new FakeClient({
       ...taskOf({ vendor: "generic", command: "codex --search" }),
       "task.setVendor": () => ({}),
@@ -86,9 +66,6 @@ describe("update --effort", () => {
   })
 
   it("refuses a level the engine does not declare, naming the ones it does", async () => {
-    // The whole point of the verb: `withEngineEffort` DROPS an unknown
-    // level at launch, so passing it through would look like success and
-    // run at the default.
     const client = new FakeClient(taskOf({ vendor: "codex" }))
     await expectApiError(
       () => invokeVerb("update", ["--task-id", "t1", "--effort", "turbo"], { client, runtime: stubRuntime() }),
@@ -111,10 +88,6 @@ describe("update --effort", () => {
     }
   })
 
-  // A preset declaring the codex protocol IS a codex launch, and the TUI
-  // records the preset id in `vendor`. Reading that id raw found the
-  // registry's empty custom entry, so every level was refused — the effort pin
-  // could not set one at all on the tasks most likely to want one.
   it("accepts a level on a wrapped preset that declares the engine's protocol", async () => {
     withPreset()
     const client = new FakeClient({ ...taskOf({ vendor: "mycodex" }), "task.setVendor": () => ({}) })
@@ -125,9 +98,6 @@ describe("update --effort", () => {
     expect(out).toEqual({ ok: true, taskId: "t1", updated: ["effort"], engine: "codex" })
   })
 
-  // Setting a level must not change WHICH engine the task says it is: the
-  // footer labels a task from `engineName.<vendor>`, so rewriting `mycodex`
-  // to `codex` silently dropped the user's own name for it.
   it("leaves a wrapped preset's own id on the task", async () => {
     withPreset()
     const client = new FakeClient({

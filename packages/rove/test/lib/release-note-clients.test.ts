@@ -75,14 +75,11 @@ describe("groupReleaseNotes", () => {
       ["daemon", 1],
       ["other", 1],
     ])
-    // Multi-tag `web · ios` appears once under ios with inline tag stripped and PR link kept.
     expect(web.own[0]?.sections[0]?.entries[0]).toContain("[#2237](https://github.com/Sma1lboy/rove/pull/2237)")
     expect(web.own[0]?.sections[0]?.entries[0]).toContain("Phone glass.\n  A wrapped line of the phone entry.")
     expect(web.own[0]?.sections[0]?.entries[0]).not.toContain("**web · ios**")
-    // `tui · daemon` lands under daemon on web with inline tag dropped.
     expect(web.own[0]?.sections[2]?.entries[0]).toContain("Cleanup pasted TUI images.")
     expect(web.own[0]?.sections[2]?.entries[0]).not.toContain("**tui · daemon**")
-    // Folded other-client sections keep their own scope grouping.
     expect(web.otherCount).toBe(3)
     expect(web.other[0]?.heading).toBeNull()
     expect(web.other[0]?.sections.map((s) => [s.scope, s.count])).toEqual([

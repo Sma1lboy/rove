@@ -1,13 +1,3 @@
-/**
- * FileTree's two open actions (src/tui-react/workspace/use-file-open-actions).
- *
- * Despite the `use` prefix these are plain closures — no React hooks — so they
- * run under vitest directly. What's pinned here is the resolution ORDER
- * (plugin > editor tab > OS opener), the stale-continuation guard that keeps a
- * slow editor resolve from delivering into whatever task the user switched to,
- * and the rule that a read-only diff must not steal focus.
- */
-
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -82,8 +72,6 @@ describe("openFileInEditor", () => {
     expect(reportUiEvent).not.toHaveBeenCalled()
   })
 
-  // The bug this guard exists for: the user switches tasks while the editor
-  // resolve is in flight, and the file lands in the NEW task's tab.
   test("drops the continuation when the selected worktree changed mid-resolve", async () => {
     const selectedWorktreeRef = { current: "/wt" }
     mocks.resolveEditorLaunch.mockImplementation(async () => {
@@ -117,7 +105,6 @@ describe("openDiff", () => {
     expect(openDiffTab).toHaveBeenCalledWith("src/deep/a.ts", "a.ts", "main")
   })
 
-  // A read-only open is a content swap, not a navigation.
   test("does not pull focus", () => {
     const { actions, setFocused } = setup()
     actions.openDiff("a.ts")

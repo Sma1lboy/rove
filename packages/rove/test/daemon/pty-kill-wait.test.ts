@@ -1,19 +1,3 @@
-/**
- * `pty.kill { wait: true }` — the reply is the child's EXIT, not the
- * acknowledgement.
- *
- * A task deletion asks for this before it runs `git worktree remove`: the
- * plain verb answers `accepted` while the child is still exiting, and a
- * process whose cwd is inside the worktree keeps that directory undeletable
- * on Windows. The dispatch loop is otherwise synchronous, so this is also
- * the one place a promise-shaped reply has to be awaited by the server
- * rather than serialised as `{}`.
- *
- * The socket is a named pipe on Windows: a unix socket under `%TEMP%` cannot
- * be listened on there (`EACCES`), which is why the sibling restart test
- * never runs on a Windows box.
- */
-
 import { randomUUID } from "node:crypto"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -44,11 +28,6 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-/**
- * A child that takes a while to die: the first signal starts a timer, the
- * exit lands `EXIT_DELAY_MS` later. `pid = 1` so `signalProcessGroup` never
- * reaches for a real process group (it only does for `pid > 1`).
- */
 const EXIT_DELAY_MS = 150
 class SlowChild implements PtyChild {
   readonly pid = 1
@@ -101,8 +80,6 @@ describe("pty.kill with wait", () => {
     SlowChild.exits = []
     const before = Date.now()
     const reply = await client.request("pty.kill", { key: "t1::tab-1", wait: true })
-    // The reply carried the exit: it arrived after the child's own delay,
-    // and the exit had landed by then.
     expect(reply).toEqual({ accepted: true, ended: true })
     expect(Date.now() - before).toBeGreaterThanOrEqual(EXIT_DELAY_MS - 5)
     expect(SlowChild.exits).toHaveLength(1)
@@ -118,7 +95,6 @@ describe("pty.kill with wait", () => {
     SlowChild.exits = []
     const reply = await client.request("pty.kill", { key: "t2::tab-1" })
     expect(reply).toEqual({ accepted: true })
-    // Still dying when the reply came back.
     expect(SlowChild.exits).toHaveLength(0)
   })
 

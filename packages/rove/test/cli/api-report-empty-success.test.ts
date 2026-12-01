@@ -1,8 +1,3 @@
-/**
- * `report --outcome done` on a `send` delivery is the worker's success claim,
- * so it gets the same zero-commit refusal as a `succeeded:` send.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { resetVerifiedSelfSession, verifiedSelfSession } from "@sma1lboy/rove-api/cli/api/dispatcher.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"

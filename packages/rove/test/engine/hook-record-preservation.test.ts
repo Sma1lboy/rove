@@ -17,7 +17,6 @@ describe("shared hook groups", () => {
     const installed = mergeActivityHooks(current, true, events, ["rove"])
     expect(installed).toMatchObject({
       extra: true,
-      // The single-quoted legacy entry is recognized as ours and re-written bare.
       hooks: { Stop: [kept, { hooks: [{ command: "rove hook turn-complete" }] }] },
     })
     expect(mergeActivityHooks(installed, false, events, ["rove"])).toEqual({ extra: true, hooks: { Stop: [kept] } })

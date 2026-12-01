@@ -1,10 +1,3 @@
-/**
- * The orphan predicate's branches, held against the shapes a live machine
- * cannot stage on demand — a group whose leader is still running, a live
- * session's group, our own group. Each row here is a way the sweep could kill
- * something it must not.
- */
-
 import { spawn } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -14,16 +7,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { killOrphanGroups, orphanCandidates, orphanDoctorLines, parsePsRows } from "../../src/cli/doctor-orphans.ts"
 
 const PS = [
-  //  pid  ppid  pgid  etime         rss    command
   "  100     1   100   05-01:00:00   4096   /usr/libexec/some-daemon",
   "  200     1   150   04-22:42:56  25600   bun test test/render",
   "  300   250   150   04-22:42:56  25600   bun --coverage test/render",
   "  400     1   350   00:31:00     20480   node server.js",
-  // 500's group is one `pty.list` still calls alive, and its leader row is
-  // ABSENT — the window between a child dying and the host recording it. Only
-  // the live-session clause spares this one.
   "  500     1   600   01:00:00      1024   sh -c worker",
-  // 800's leader IS in the table, so the dead-leader clause spares it.
   "  800     1   850   01:00:00      1024   sh -c another worker",
   "  850   840   850   01:00:00      1024   /bin/sh -c trap '' HUP; worker",
   "  700     1   900   02:00:00      2048   my own shell's child",
@@ -54,13 +42,10 @@ describe("orphanCandidates", () => {
   })
 
   it("spares a process whose parent is still alive", () => {
-    // 300's parent (250) never died, so nothing about it is abandoned.
     expect(pids).not.toContain(300)
   })
 
   it("spares a reparented process whose group the PTY host still calls live", () => {
-    // The tab is on screen; the user owns what is in it. Load-bearing on its
-    // own here — 600 has no row, so only `liveSessionPids` rules 500 out.
     expect(pids).not.toContain(500)
   })
 
@@ -87,16 +72,7 @@ describe("orphanDoctorLines", () => {
   })
 })
 
-// POSIX only, like the sweep itself (see the module header): Windows has no
-// process groups to signal, so `process.kill(-pgid)` throws there and nothing
-// is ever killed OR logged. `sleep` is not on PATH there either.
 describe.skipIf(process.platform === "win32")("killOrphanGroups leaves a trace", () => {
-  // This is the ONLY path in Rove that ends a hosted session's process tree
-  // without going through the PTY host, so nothing else records it: the host
-  // writes no exit record (it was never asked) and doctor's stdout is gone as
-  // soon as the terminal scrolls. Someone asking later "who killed those two
-  // shells?" could rule out every Rove path except this one, which left
-  // nothing at all behind.
   let home: string
   const prevHome = process.env.ROVE_HOME_DIR
 
@@ -113,8 +89,6 @@ describe.skipIf(process.platform === "win32")("killOrphanGroups leaves a trace",
   })
 
   it("writes one timestamped daemon.log line naming the pgid, signal, and who did it", async () => {
-    // A real detached child so the kill is a real kill: `detached` makes the
-    // child its own group leader, which is the shape the sweep signals.
     const child = spawn("sleep", ["30"], { detached: true, stdio: "ignore" })
     child.unref()
     const pgid = child.pid as number

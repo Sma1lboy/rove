@@ -53,13 +53,6 @@ function tempHome(mode?: "local" | "guide"): string {
   return home
 }
 
-// The command guide is a deliberate delayed reveal: PrefixHud only opens it
-// PREFIX_GUIDE_DELAY_MS after the tap. DRIVE that product timer, never wait on
-// it — the real one rides an event loop this suite saturates, and the armed
-// prefix cancels itself (tearing the guide down) 5000ms after the tap, so a
-// slipped timer deletes the answer rather than delaying it. Waiting longer is
-// therefore not an option; the budget below covers frame latency only and must
-// stay well under 5000ms (see waitForFrameText in ./harness for both ceilings).
 const GUIDE_FRAME_TIMEOUT_MS = 2_000
 
 async function waitForGuideText(

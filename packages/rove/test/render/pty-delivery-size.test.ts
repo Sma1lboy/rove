@@ -1,17 +1,3 @@
-/**
- * `rove api send` delivery must not resize the pane's PTY.
- *
- * The attached TUI opens a session at its real pane size; a headless delivery
- * client that reattaches via `pty.open {cols:80, rows:24}` hits the host's
- * last-attach-wins rule → the engine gets SIGWINCH, repaints at 80 cols, and
- * the pane garbles (content wrapped into the left half, right half blank).
- * The anchored property: after a delivery, the child's terminal size still
- * equals the attached client's pane size.
- *
- * Runs against a real Bun PTY child (`/bin/sh`, probed with `stty size`),
- * like pty-host.test.ts — the spawn/terminal plumbing is production's.
- */
-
 import { afterEach, describe, expect, test } from "bun:test"
 import { type HostedSessionRpc, deliverToHostedKey } from "@sma1lboy/rove-core/engine/hosted-session.ts"
 import type { DaemonFrame } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -52,8 +38,6 @@ async function until(cond: () => boolean, ms = 5000): Promise<void> {
   }
 }
 
-/** The host wrapped as the delivery client's rpc — anything beyond
- *  peek/write throws, so delivery attaching or resizing fails the test. */
 function deliveryRpc(host: PtyHost): HostedSessionRpc {
   return {
     request: async <T>(name: string, payload?: unknown): Promise<T> => {
@@ -72,23 +56,16 @@ describe("prompt delivery vs pane size", () => {
   test("after a peer delivery, the PTY still has the attached pane's size", async () => {
     const host = makeHost()
     const { frames, sink } = collector()
-    // The TUI: attached at its real pane size (deliberately NOT 80×24).
     const open = host.open("t1::tab-1", { cwd: process.cwd(), command: ["/bin/sh"], cols: 120, rows: 10 }, {}, sink)
     expect(open.alive).toBe(true)
 
-    // A peer `rove api send` lands through the real delivery helper.
-    // `/bin/sh` never announces DECSET 2004, so this also pins the fallback:
-    // the readiness wait times out, delivery still happens, and it reports
-    // `ready: false` rather than pretending the engine was confirmed reading.
     const delivered = await deliverToHostedKey(deliveryRpc(host), "t1::tab-1", "true", {
       pasteReadyTimeoutMs: 200,
     })
     expect(delivered).not.toBeNull()
     expect(delivered?.ready).toBe(false)
-    // The bracketed-pasted prompt reached the child (pty echoes it back).
     await until(() => dataText(frames).includes("true"))
 
-    // The pane-width anchor: the child's terminal size is unchanged.
     host.write("t1::tab-1", "stty size\n")
     await until(() => dataText(frames).includes("10 120"))
     expect(dataText(frames)).not.toInclude("24 80")
@@ -107,7 +84,6 @@ describe("prompt delivery vs pane size", () => {
     const host = makeHost()
     const a = collector()
     host.open("t1::tab-1", { cwd: process.cwd(), command: ["/bin/sh"], cols: 120, rows: 10 }, {}, a.sink)
-    // A second TUI attaches at a different real size — that must keep working.
     const b = collector()
     host.open("t1::tab-1", { cwd: process.cwd(), cols: 90, rows: 20 }, { other: true }, b.sink)
     host.write("t1::tab-1", "stty size\n")

@@ -1,10 +1,3 @@
-/**
- * `add --model` and `update --model` — pinning a model on a task, gated the way
- * effort is (`assertEngineAcceptsModel`, one gate for both entry points) but
- * WITHOUT a closed set: a model is the engine's own spelling, so the only
- * thing to refuse is an engine that declares no flag to carry it.
- */
-
 import { type ApiRuntime, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import {

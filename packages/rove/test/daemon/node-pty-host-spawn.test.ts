@@ -8,25 +8,14 @@ import {
 import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
 import { describe, expect, test } from "vitest"
 
-/**
- * Every case injects platform + disk. These branches only ever execute on
- * Windows, so on a POSIX CI host they would otherwise be unreachable — i.e.
- * shipped untested. The injection is the only reason this file means anything.
- */
 const DIR = "/pkg/src/client"
 const PACKAGED = "/pkg/src/client/pty-host-node.mjs"
 const ENTRY = "/pkg/src/daemon/pty-host-node-entry.ts"
 const CACHE = "/pkg/.cache/pty-host-node.mjs"
-// One PATH entry keeps the fixture free of the host's path delimiter.
 const PATH_DIR = "/tools/bin"
 const NODE = "/tools/bin/node.EXE"
 const ENV = { PATH: PATH_DIR, PATHEXT: ".EXE;.CMD" }
 
-/**
- * `node:path` resolves with the HOST's separators, so these assertions must
- * not care whether the runner produced `/pkg/x` or `C:\pkg\x` — otherwise the
- * file is green on CI and red on a contributor's Windows box.
- */
 const norm = (path: string) => path.replace(/\\/g, "/").replace(/^[A-Za-z]:/, "")
 
 const diskWith = (...present: string[]) => {
@@ -60,8 +49,6 @@ describe("resolveNodePtyHostSpawn", () => {
         },
       }),
     )
-    // An absolute node, not the bare name: the detached child must not depend
-    // on how PATH looks by the time it starts.
     expect(norm(spawn?.[0] ?? "")).toBe(NODE)
     expect(norm(spawn?.[1] ?? "")).toBe(PACKAGED)
     expect(bundled).toBe(false)
@@ -79,9 +66,6 @@ describe("resolveNodePtyHostSpawn", () => {
       }),
     )
     expect(norm(spawn?.[1] ?? "")).toBe(CACHE)
-    // The bundler is asked for the exact file that gets spawned, and the cache
-    // MUST stay inside the daemon package: the bundle imports node-pty
-    // externally, so it resolves against that package's node_modules.
     expect(seen).toEqual([[ENTRY, CACHE]])
   })
 
@@ -94,15 +78,12 @@ describe("resolveNodePtyHostSpawn", () => {
   })
 
   test("says node is missing rather than letting the spawn fail into a 5s timeout", async () => {
-    // `bun install -g @sma1lboy/rove` never brings node along, and without
-    // this the only symptom is a pty host that never answers.
     await expect(resolveNodePtyHostSpawn(win({ exists: diskWith(PACKAGED, ENTRY) }))).rejects.toThrow(
       /no node was found on PATH/,
     )
   })
 
   test("accepts a shim that only exists under a later PATHEXT entry", async () => {
-    // Volta/fnm publish node.cmd, not node.exe.
     const shim = `${PATH_DIR}/node.CMD`
     const spawn = await resolveNodePtyHostSpawn(win({ exists: diskWith(shim, PACKAGED) }))
     expect(norm(spawn?.[0] ?? "")).toBe(shim)
@@ -137,15 +118,12 @@ describe("bundleWithBun", () => {
 
     expect(result.success).toBe(true)
     const staging = `${CACHE}.${process.pid}.tmp`
-    // Never built straight to CACHE: another instance may be spawning it.
     expect(calls).toContain(`build:/pkg/.cache/${staging.split("/").pop()}`)
     expect(calls).toContain(`rename:${staging}->${CACHE}`)
     expect(calls.some((c) => c.startsWith("discard:"))).toBe(false)
   })
 
   test("keeps the bundle node-targeted with node-pty external", async () => {
-    // Inlining node-pty's napi loader would break its resolution from the
-    // installed package; a bun target would not run under node at all.
     const { calls, io: fake } = io(true)
     await bundleWithBun("/pkg/entry.ts", CACHE, fake)
     expect(calls).toContain("target:node")
@@ -164,8 +142,6 @@ describe("bundleWithBun", () => {
 
 describe("resolveNodeBinary", () => {
   test("returns null when PATH is empty or unset rather than a bare name", () => {
-    // A bare "node" would defer the failure to spawn time, where it surfaces
-    // only as a pty host that never answers.
     expect(resolveNodeBinary({}, diskWith(NODE), "win32")).toBeNull()
     expect(resolveNodeBinary({ PATH: "" }, diskWith(NODE), "win32")).toBeNull()
   })
@@ -177,7 +153,6 @@ describe("resolveNodeBinary", () => {
   test("POSIX looks for a bare node, with no extension appended", () => {
     const posixNode = "/usr/local/bin/node"
     expect(norm(resolveNodeBinary({ PATH: "/usr/local/bin" }, diskWith(posixNode), "linux") ?? "")).toBe(posixNode)
-    // …and must not invent an extension that only exists on Windows.
     expect(resolveNodeBinary({ PATH: "/usr/local/bin" }, diskWith("/usr/local/bin/node.EXE"), "linux")).toBeNull()
   })
 

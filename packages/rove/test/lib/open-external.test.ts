@@ -1,10 +1,3 @@
-/**
- * Why: `systemOpenArgv` is the one per-platform branch in the system-viewer
- * hand-off (ops preview `o` on an image/binary card). Locking the argv per
- * platform keeps a refactor from silently breaking the two platforms the
- * author isn't developing on.
- */
-
 import { describe, expect, test } from "vitest"
 import { systemOpenArgv } from "../../src/lib/open-external.ts"
 

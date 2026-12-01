@@ -1,9 +1,3 @@
-/**
- * `ctrl+a f` hands `useQuickFork().onQuickFork` the source task; the hook must turn "continue from the source's own
- * branch" into a clone request (`forkFrom`), or the fork silently starts from the last commit and the uncommitted
- * work stays behind — with no toast, because nothing was refused.
- */
-
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -21,7 +15,6 @@ let savedHome: string | undefined
 
 beforeEach(() => {
   savedHome = process.env.ROVE_HOME_DIR
-  // The create path records the repo and engine preference; keep that out of the operator's state.json.
   process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-quick-fork-source-"))
 })
 

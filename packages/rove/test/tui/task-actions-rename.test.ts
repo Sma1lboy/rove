@@ -1,15 +1,5 @@
-/**
- * Rename/branch/vendor flows from `src/tui/lib/task-actions.ts` — split out
- * of task-actions.test.ts (delete flows) to keep both files under the
- * ~500-line cap. Same harness shape: modal UI arrives as context adapters, so
- * the flows run with plain mocks; engine detection is
- * module-mocked (every export the flows touch is stubbed).
- */
-
 import { describe, expect, test, vi } from "vitest"
 
-// cycleVendorFlow calls availableEngineIds() — the real one probes PATH
-// binaries + reads state.json. Stub for hermeticity.
 vi.mock("@sma1lboy/rove-core/engine/account-detect.ts", () => ({
   availableEngineIds: vi.fn(async () => ["claude", "codex"]),
 }))
@@ -59,11 +49,8 @@ function makeCtx(opts: {
   tasks: readonly Task[]
   orch: OrchMock | null
   promptTextResult?: string | undefined
-  /** `undefined` = the picker was cancelled; omit the key entirely to leave
-   *  `pickStatus` unwired, the shape a host without the dialog has. */
   pickStatusResult?: TaskStatus | undefined
   wirePickStatus?: boolean
-  /** Same shape as `wirePickStatus`: false = a host with no clipboard writer. */
   wireCopyText?: boolean
   copyTextResult?: boolean
 }): {
@@ -196,11 +183,6 @@ describe("cycleVendorFlow", () => {
 
     await cycleVendorFlow(ctx, "t1")
 
-    // account-detect is mocked to ["claude", "codex"] — cycling from claude
-    // lands on codex.
-    // `undefined` effort = the cycle chord has no opinion on the reasoning
-    // level, so the task keeps the one it has.
-    // `undefined` model, likewise: the cycle chord never touches the pinned model.
     expect(orch.setVendor).toHaveBeenCalledWith("t1", "codex", undefined, undefined)
     expect(notifyInfo).toHaveBeenCalledWith(expect.stringContaining("applies on reopen"))
     expect(reload).toHaveBeenCalledTimes(1)
@@ -240,16 +222,6 @@ describe("cycleVendorFlow", () => {
   })
 })
 
-/**
- * The set-status flow. Its whole job is one RPC, so the tests name the FIELD
- * that RPC carries: dropping the `setStatus` call, or sending a stale value,
- * has to turn something red here.
- *
- * The cosmetic contract is asserted as an absence — no other orchestrator
- * method may fire. A status is a board LABEL (`docs/CONCEPTS.md`), and the
- * failure this guards against is a future "canceled should also stop the
- * session" edit quietly turning a relabel into a teardown.
- */
 describe("setStatusFlow", () => {
   test("writes the picked status and reloads", async () => {
     const tasks = [makeTask({ id: "t1", status: "in_progress" })]
@@ -315,14 +287,6 @@ describe("setStatusFlow", () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  /**
-   * `done ↔ error` is refused by the orchestrator (`IllegalTransitionError`,
-   * task-editor.ts) — a guard written when nothing but code could attempt it
-   * ("we still refuse … to surface bad code"). The picker offers all six
-   * values, so a person can now walk into it, which makes the toast the only
-   * thing standing between them and a silent no-op. Pinned here so that
-   * remains true whoever changes the guard next.
-   */
   test("a transition the orchestrator refuses reports instead of failing quietly", async () => {
     const tasks = [makeTask({ id: "t1", status: "done" })]
     const orch = makeOrch({
@@ -389,8 +353,6 @@ describe("copyTaskFieldFlow", () => {
   })
 
   test("path: copies the RECORDED worktree path — never materializes it", async () => {
-    // The path may not exist yet (a task opened once never ran ensureWorktree);
-    // a copy is a read, so the flow has no orchestrator call to make at all.
     const orch = makeOrch()
     const tasks = [makeTask({ id: "t1", worktreePath: "/wt/not-yet" })]
     const { ctx, copyText } = makeCtx({ tasks, orch })

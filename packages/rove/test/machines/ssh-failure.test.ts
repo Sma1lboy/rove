@@ -2,14 +2,13 @@ import { classifySshFailure, sshFailureRemedy } from "@sma1lboy/rove-core/machin
 import { WINDOWS_SSHD_BANNER } from "@sma1lboy/rove-core/machines/windows-remote.ts"
 import { describe, expect, it } from "vitest"
 
-/** Captured from OpenSSH 9 (Linux) unless noted; each kind has a different remedy. */
 describe("classifySshFailure", () => {
   it.each([
     ["ssh: Could not resolve hostname nosuchhost.invalid: Name or service not known", "unresolved"],
-    ["ssh: Could not resolve hostname narwhal: nodename nor servname provided, or not known", "unresolved"], // macOS
+    ["ssh: Could not resolve hostname narwhal: nodename nor servname provided, or not known", "unresolved"],
     ["ssh: connect to host 127.0.0.1 port 2223: Connection refused", "refused"],
     ["ssh: connect to host 10.255.255.1 port 22: Connection timed out", "timeout"],
-    ["ssh: connect to host narwhal port 22: Operation timed out", "timeout"], // macOS
+    ["ssh: connect to host narwhal port 22: Operation timed out", "timeout"],
     ["nobody@127.0.0.1: Permission denied (publickey).", "auth-denied"],
     [
       "No ED25519 host key is known for [127.0.0.1]:2222 and you have requested strict checking.\nHost key verification failed.",
@@ -44,7 +43,6 @@ describe("sshFailureRemedy on a Windows machine", () => {
   })
 
   it("reads the server banner `ssh -v` prints before any login", () => {
-    // Verbatim from OpenSSH for Windows 9.5.
     const stderr = "debug1: Remote protocol version 2.0, remote software version OpenSSH_for_Windows_9.5"
     expect(WINDOWS_SSHD_BANNER.test(stderr)).toBe(true)
     expect(WINDOWS_SSHD_BANNER.test("debug1: Remote protocol version 2.0, remote software version OpenSSH_9.6")).toBe(

@@ -1,15 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The linked story's half of the drawer: the two action chips and the EVENTS
- * feed under them. Both only exist when the story HAS a task — a startable
- * story renders the engine/workspace pickers instead — so nothing else in the
- * render track reaches them.
- *
- * Unlink is the only way a card whose task is gone gets back to Backlog, and
- * the chip's border says which action enter will fire. A chip drawn as
- * focused whose binding was never registered looks identical to one that
- * works, so the test presses the keys rather than reading the frame alone.
- */
 
 import { expect, test } from "bun:test"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -26,16 +15,12 @@ const LINKED_ISSUE = {
   taskId: "01KZTASKLINKED",
 }
 
-/** Just the one call the EVENTS feed makes — everything else stays absent so
- *  a second dependency can't creep in unnoticed. */
 function orchestratorWithEvents(events: readonly unknown[]): RemoteOrchestrator {
   return {
     recentTaskEvents: () => Promise.resolve({ events }),
   } as unknown as RemoteOrchestrator
 }
 
-/** The feed's fetch resolves a microtask after mount, so the first captured
- *  frame still says "Loading events…". Drain it before reading rows. */
 function flushFeed(): Promise<void> {
   return act(async () => {})
 }
@@ -63,7 +48,6 @@ test("tab moves from Open to Unlink and enter drops the task link", async () => 
 
   expect(await frame()).toContain("Unlink")
 
-  // Focus opens on Open — enter there would jump at the task instead.
   act(() => mockInput.pressTab())
   act(() => mockInput.pressEnter())
 

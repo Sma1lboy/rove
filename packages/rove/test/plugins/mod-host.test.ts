@@ -1,9 +1,3 @@
-/**
- * A mod end to end through the real PluginHost: a node process speaking the
- * JSON-lines wire, its trees validated onto `mod.ui`, and a client press
- * round-tripping back into it.
- */
-
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -27,8 +21,6 @@ async function waitFor(predicate: () => boolean, ms = 10_000): Promise<void> {
   }
 }
 
-// Counts presses of `inc`; `bad` sends a tree no host can draw; `quit` exits.
-// `Last:` shows the newest submitted note or `task.opened` event.
 const COUNTER_MOD = `
 let count = 0
 let last = "-"
@@ -114,7 +106,6 @@ describe("mods", () => {
     await waitFor(() => countText(latest()) === "Count: 0")
     host.pressMod("t.counter", "main", "bad")
     host.pressMod("t.counter", "main", "inc")
-    // `inc` was written after `bad`, so once it shows, the bad tree was seen and refused.
     await waitFor(() => countText(latest()) === "Count: 1")
   })
 
@@ -133,7 +124,6 @@ describe("mods", () => {
     await waitFor(() => countText(latest()) === "Count: 1")
     host.pressMod("t.counter", "main", "quit")
     await waitFor(() => latest().length === 0)
-    // A fresh process: its own state starts over.
     await waitFor(() => countText(latest()) === "Count: 0")
   })
 
@@ -150,7 +140,6 @@ describe("mods", () => {
     await waitFor(() => lastText(latest()) === "Last: -")
     host.handleUiReport({ kind: "task.opened", taskId: "T1" })
     await waitFor(() => lastText(latest()) === "Last: task.opened T1")
-    // Not subscribed: a press round-trips after it, so if it had been sent it would show by then.
     host.handleUiReport({ kind: "file.opened", taskId: "T0" })
     host.pressMod("t.counter", "main", "inc")
     await waitFor(() => countText(latest()) === "Count: 1")

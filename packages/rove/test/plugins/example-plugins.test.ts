@@ -1,11 +1,3 @@
-/**
- * The SDK examples are the first thing a plugin author copies, so a drifted
- * manifest field or a renamed hook costs them their afternoon. Nothing else
- * loads them: they are outside every runtime path and every other test.
- *
- * Discovery is by directory listing — a sixth example is covered the moment
- * it lands, without editing this file.
- */
 import { existsSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -19,8 +11,6 @@ const EXAMPLES = readdirSync(EXAMPLES_DIR, { withFileTypes: true })
   .map((entry) => entry.name)
   .sort()
 
-/** Every declared command is argv, and every example launches its entrypoint
- *  by relative path (`$ROVE_PLUGIN_ROOT/` prefixed or bare). */
 const SCRIPT_ARG_RE = /\.(ts|js|mjs|cjs|sh)$/
 
 function declaredScripts(command: readonly string[]): string[] {
@@ -39,10 +29,6 @@ describe("plugin SDK examples", () => {
     const { manifest, warnings } = readPluginManifest(join(EXAMPLES_DIR, name))
 
     expect(manifest.id).toBe(`examples.${name}`)
-    // A misspelled event name, an unsupported pane placement and a stale
-    // version key are all warnings, not throws — an example that earns one
-    // still installs and then silently does nothing. The missing `platforms`
-    // note is deliberate: the examples run everywhere.
     expect(warnings.filter((w) => !w.includes("`platforms`"))).toEqual([])
   })
 

@@ -1,12 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * What a worktree row does and does NOT put in its cells.
- *
- * A real mount rather than a pure assertion for the reason
- * `sidebar-tree-materializing.test.tsx` gives: the claim is "this reaches the
- * frame", and the failure mode of a row-level label is a value that arrives
- * everywhere except the terminal.
- */
 import { expect, test } from "bun:test"
 import type { RowToken } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
@@ -62,8 +54,6 @@ test("a plugin's row token reaches the cells beside the branch", async () => {
 })
 
 test("an expired token is gone from the frame without waiting for a push", async () => {
-  // The daemon republishes at each expiry, but a frame between the deadline
-  // and that push must not paint a label that has already lapsed.
   const tokens = new Map([
     ["claimed", [{ source: "examples.row-tokens", key: "claim", text: "@ana", expiresAt: NOW - 1 }]],
   ])

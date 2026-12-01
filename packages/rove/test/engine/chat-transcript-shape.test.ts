@@ -1,9 +1,3 @@
-/**
- * The web Chat tab reads `output.read` history, which is the engines' neutral `Message[]`. These run RAW claude and
- * codex transcript lines through the real history parsers, then through the tab's own shaping, so a change in either
- * side's block format breaks here and not in a browser.
- */
-
 import { parseJsonl as parseClaude } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
 import { parseJsonl as parseCodex } from "@sma1lboy/rove-core/engine/codex-local/history-parse.ts"
 import { describe, expect, it } from "vitest"

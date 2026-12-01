@@ -1,5 +1,3 @@
-/** Durable per-turn telemetry: store persistence + the hook-driven ingest. */
-
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -53,14 +51,12 @@ describe("AgentTurnsStore", () => {
     const { store } = await createStore()
     expect(await store.record([record()])).toBe(1)
     expect(await store.record([record(), record({ id: "msg_b", endedAt: 3000 })])).toBe(1)
-    expect(store.list().map((t) => t.id)).toEqual(["msg_b", "msg_a"]) // newest first
+    expect(store.list().map((t) => t.id)).toEqual(["msg_b", "msg_a"])
   })
 
   it("persists a field-only re-read of an existing turn (last write wins, durably)", async () => {
     const { store, path } = await createStore()
     expect(await store.record([record({ usage: { input_tokens: 1, output_tokens: 2 } })])).toBe(1)
-    // A later Stop re-reads the same turn with a more complete usage. No NEW
-    // turn, so record() still reports 0 — but the update must reach disk.
     const fuller = record({ usage: { input_tokens: 1, output_tokens: 99 }, endedAt: 2500 })
     expect(await store.record([fuller])).toBe(0)
     expect(store.list()[0].usage?.output_tokens).toBe(99)
@@ -154,11 +150,6 @@ describe("ingestAgentTurns", () => {
     expect(store.list()).toEqual([])
   })
 
-  // The whole join, with NO stubbed reader: real runtime adapter -> real
-  // registry lookup -> the vendor's own parser. This is what tells an
-  // `agent-turns` page that is honestly empty apart from one that is empty
-  // because the engine has no reader — with codex's `readTurns` unregistered
-  // this records 0 and the assertions below fail.
   it("records codex turns through the real runtime adapter", async () => {
     const { store } = await createStore()
     const rollout = join(dir as string, "rollout.jsonl")
@@ -209,8 +200,6 @@ describe("ingestAgentTurns", () => {
     expect(store.list()).toEqual([
       {
         id: turnId,
-        // Read off the rollout's `session_meta`, so the record names the codex
-        // session it came from and not just the Rove task.
         sessionId: "sess-cx",
         taskId: "task-cx",
         vendor: "codex",

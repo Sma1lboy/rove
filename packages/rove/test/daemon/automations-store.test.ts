@@ -5,7 +5,7 @@ import { AutomationsStore, pruneRuns } from "@sma1lboy/rove-daemon/daemon/automa
 import type { AutomationRun } from "@sma1lboy/rove-daemon/daemon/contracts"
 import { afterEach, describe, expect, it } from "vitest"
 
-const NOW = new Date(2026, 6, 31, 10, 0, 0).getTime() // 2026-07-31 10:00 local
+const NOW = new Date(2026, 6, 31, 10, 0, 0).getTime()
 
 function tempStore(now = () => NOW): { store: AutomationsStore; path: string } {
   const dir = mkdtempSync(join(tmpdir(), "rove-automations-"))
@@ -33,7 +33,6 @@ describe("AutomationsStore", () => {
     store = t.store
     await store.init()
     const created = await store.create(BASE)
-    // 10:00 now, daily 09:00 → tomorrow.
     expect(created.nextRunAt).toBeDefined()
     expect(new Date(created.nextRunAt ?? "").getDate()).toBe(1)
     expect(new Date(created.nextRunAt ?? "").getHours()).toBe(9)
@@ -52,7 +51,6 @@ describe("AutomationsStore", () => {
     await store.init()
     const created = await store.create(BASE)
 
-    // A second store over the same path is exactly what a daemon restart is.
     const reborn = new AutomationsStore(t.path, () => NOW)
     await reborn.init()
     expect(reborn.list()).toHaveLength(1)
@@ -73,7 +71,6 @@ describe("AutomationsStore", () => {
     const t = tempStore()
     writeFileSync(t.path, "{ not json")
     store = t.store
-    // Must not reject — a bad automations file cannot block daemon boot.
     await store.init()
     expect(store.list()).toEqual([])
   })
@@ -122,16 +119,12 @@ describe("AutomationsStore", () => {
     const created = await store.create({ ...BASE, schedule: "*/15 * * * *" })
     const fired = Date.parse(created.nextRunAt ?? "")
     const advanced = await store.advanceNextRun(created.id, fired)
-    // Strictly-after, or the sweep would re-fire the same occurrence forever.
     expect(Date.parse(advanced?.nextRunAt ?? "")).toBeGreaterThan(fired)
     expect(advanced?.lastOccurrenceAt).toBe(new Date(fired).toISOString())
   })
 
   it("reads a pre-rename lastRunAt as lastOccurrenceAt", async () => {
     const t = tempStore()
-    // The field was renamed because it never meant "last run" — it is the
-    // occurrence the sweep consumed, stamped before dispatch and set for
-    // skips too. A file written by an older Rove must keep its value.
     writeFileSync(
       t.path,
       JSON.stringify({
@@ -158,8 +151,6 @@ describe("AutomationsStore", () => {
 
   it("disables an automation whose stored schedule can no longer resolve", async () => {
     const t = tempStore()
-    // Hand-edited file with a schedule that parses but never fires. Left
-    // enabled it would stay permanently due and spin the sweep every tick.
     writeFileSync(
       t.path,
       JSON.stringify({
@@ -269,8 +260,6 @@ describe("pruneRuns", () => {
   })
 
   it("keeps runs whose automation id it does not recognize", () => {
-    // Retention must never be the reason a legitimate run disappears — an
-    // unknown id is not evidence of garbage.
     const runs = [run("a1", "a", NOW, 1), run("unknown", "not-in-store", NOW, 1)]
     expect(pruneRuns(runs).map((r) => r.id)).toEqual(["a1", "unknown"])
   })

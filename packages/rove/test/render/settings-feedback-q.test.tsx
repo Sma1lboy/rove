@@ -27,7 +27,6 @@ it("q closes Settings from the nav, but is a letter in the Feedback form", async
   await press("q")
   expect(closed).toBe(1)
 
-  // Feedback is the last section: two up from the top wraps into it.
   await press("k")
   await press("k")
   await press("l")
@@ -37,7 +36,6 @@ it("q closes Settings from the nav, but is a letter in the Feedback form", async
   expect(closed).toBe(1)
   expect(await r.frame()).toContain("quiq")
 
-  // A lone ESC resolves only after opentui's escape-sequence window.
   act(() => r.mockInput.pressEscape())
   expect(await waitForFrameText(async () => `closed=${closed}`, "closed=2")).toBe("closed=2")
 })

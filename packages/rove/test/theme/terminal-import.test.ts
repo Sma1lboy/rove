@@ -1,9 +1,3 @@
-/**
- * Zero-dependency parsers and auto-detection for Ghostty, Kitty, Alacritty, and WezTerm configs.
- * Uses an in-memory filesystem map through `DetectTerminalEnv` so tests are fast, deterministic,
- * and never read the operator's real home directory.
- */
-
 import { resolveThemeSlotHex } from "@sma1lboy/rove-core/theme/hex.ts"
 import { validateTheme } from "@sma1lboy/rove-core/theme/schema.ts"
 import {
@@ -65,7 +59,6 @@ describe("Ghostty parser and detector", () => {
     expect(parsed.scheme.background).toBe("#1e1e2e")
     expect(parsed.scheme.foreground).toBe("#cdd6f4")
     expect(parsed.scheme.cursor).toBe("#f5e0dc")
-    // First non-empty font-family wins; bold variant does not overwrite it.
     expect(parsed.scheme.fontFamily).toBe("Berkeley Mono")
     expect(parsed.scheme.ansi[0]).toBe("#45475a")
     expect(parsed.scheme.ansi[1]).toBe("#f38ba8")
@@ -187,7 +180,6 @@ color = "#7aa6da"
     expect(parsed.scheme.ansi[12]).toBe("#7aa6da")
     expect(parsed.scheme.ansi[15]).toBe("#eaeaea")
 
-    // Also works through parseTerminalScheme (used by `rove theme add`).
     const scheme = parseTerminalScheme(toml)
     expect(scheme?.background).toBe("#1d1f21")
     expect(scheme?.fontFamily).toBe("CommitMono")

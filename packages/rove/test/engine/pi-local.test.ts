@@ -1,20 +1,7 @@
-/**
- * The pi family's three detection surfaces, each pinned against what the
- * installed binaries actually wrote (2026-09-11):
- *
- *  - the OSC title (`π ⠋ label` working, `π > label` resting, `π ! label`
- *    blocked at an approval prompt),
- *  - the screen states captured at those same moments,
- *  - the session store layout, including the two directory encodings.
- */
-
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
 
-// `os.homedir()` reads the SYSTEM account on macOS, not $HOME, so the
-// default-deps test below needs the module mocked the way
-// `history-default-deps.test.ts` does it. Injected-deps tests are unaffected.
 const tmpHome = vi.hoisted(() => {
   const { mkdtempSync: mk } = require("node:fs")
   const { tmpdir: td } = require("node:os")
@@ -50,8 +37,6 @@ describe("pi-family terminal titles", () => {
     expect(engineTitleTurnHint("omp", "π ⠋ Fix the sidebar")).toBe("working")
     expect(engineTitleTurnHint("omp", "π ⠏ Fix the sidebar")).toBe("working")
     expect(engineTitleTurnHint("omp", "π > Fix the sidebar")).toBe("rest")
-    // Blocked on a human is NEITHER: an approval prompt does not end the turn,
-    // and the interrupt observer must not read it as an escape.
     expect(engineTitleTurnHint("omp", "π ! Fix the sidebar")).toBeNull()
   })
 
@@ -70,7 +55,6 @@ describe("pi-family terminal titles", () => {
 
 describe("pi-family screen manifests", () => {
   it("classifies omp's approval prompt as blocked, and its rest footer as idle", () => {
-    // Captured at a real `Allow tool: bash` prompt (omp 18.1.17).
     const blocked = [
       "  󱊷 Running echo command",
       "╭─ Allow tool: bash ──────────────╮",
@@ -117,12 +101,8 @@ describe("pi-family session store", () => {
   }
 
   it("derives omp's home-, temp- and absolute-form directories", () => {
-    // omp writes the home-relative form for a cwd under $HOME …
     expect(sessionDirNamesForWorktree("omp", "/Users/me/i/rove", deps)).toEqual(["-i-rove", "--Users-me-i-rove--"])
-    // … the temp-relative form under the (canonicalized) temp root …
     expect(sessionDirNamesForWorktree("omp", "/private/tmp/x", deps)).toEqual(["-tmp-x", "--private-tmp-x--"])
-    // … and the absolute form for anything else, which is also what its own
-    // older versions wrote for every path.
     expect(sessionDirNamesForWorktree("omp", "/opt/src", deps)).toEqual(["--opt-src--"])
   })
 
@@ -139,9 +119,6 @@ describe("pi-family session store", () => {
     }
     const withFiles: PiHistoryDeps = {
       ...deps,
-      // Basename, never a "/"-split: the injected deps still build their paths
-      // with `path.join`, which is a backslash on Windows — and this suite runs
-      // there too (the split version answered `[]` under the Windows job).
       readdir: async (dir) => (basename(dir) === "sessions" ? ["--Users-me-i-rove--"] : (files[basename(dir)] ?? [])),
       stat: async (file) => ({ mtimeMs: file.endsWith("2026-01-02_b.jsonl") ? 200 : 100, isFile: true }),
     }
@@ -187,7 +164,6 @@ describe("pi-family session parsing", () => {
           timestamp: 3,
         },
       }),
-      // Extension state, not conversation.
       JSON.stringify({ type: "custom", customType: "rove", data: {} }),
     ].join("\n")
 
@@ -230,7 +206,6 @@ describe("pi-family session parsing", () => {
       { key: "system", tokens: 22000 },
       { key: "messages", tokens: 64600 },
     ])
-    // pi records no snapshot: the last prompt's counters, marked approximate, and no split.
     const pi = parsePiSessionRaw("f", turn("a1", { input: 100, output: 5, cacheRead: 900 }), "s1").usageMetrics
     expect(pi?.context_tokens).toBe(1000)
     expect(pi?.context_tokens_approximate).toBe(true)
@@ -238,13 +213,6 @@ describe("pi-family session parsing", () => {
   })
 })
 
-/**
- * The default-deps path: real `$HOME` resolution and the REAL session
- * directory encoding for both CLIs, against a temp agent dir. The injected
- * suite above would stay green if `vendorAgentDir` read the wrong env var or
- * the encoder dropped a separator, so this drives the shipped defaults with
- * an actual file on disk.
- */
 describe("pi-family session store, default deps", () => {
   afterEach(() => {
     vi.unstubAllEnvs()
@@ -261,16 +229,11 @@ describe("pi-family session store, default deps", () => {
     )
     vi.stubEnv("PI_CODING_AGENT_DIR", agentDir)
 
-    // The worktree must EXIST: both CLIs encode the RESOLVED path, and on
-    // macOS an unresolved `/var/…` never matches the `/private/var/…` the
-    // store was written under.
     const worktree = join(tmpHome, "i", "rove")
     mkdirSync(worktree, { recursive: true })
     expect(await listSessionIdsForWorktree("omp", worktree)).toEqual(["aaaa-bbbb"])
     expect(await transcriptPath("omp", "aaaa-bbbb", worktree)).toBe(file)
     expect(await latestTranscriptMtimeForWorktree("omp", worktree)).toBeGreaterThan(0)
-    // Resolving the file is half the point; the other half is that the
-    // shipped parser turns its one record into a neutral message.
     expect((await readHistory("omp", "aaaa-bbbb"))[0]?.blocks).toEqual([{ type: "text", text: "hi" }])
   })
 })

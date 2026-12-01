@@ -1,9 +1,3 @@
-/**
- * The tunnel's argv. This is the whole transport: if a flag here is wrong, a
- * machine either never connects or — worse — looks connected while forwarding
- * nothing.
- */
-
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -14,11 +8,6 @@ import { describe, expect, it } from "vitest"
 const HOME = "/tmp/rove-home"
 const config: MachineConfig = { host: "narwhal", auth: { kind: "key" } }
 
-/**
- * POSIX-only. Every assertion below is about unix-socket forwarding, which
- * OpenSSH on Windows does not have — `startTunnel` reports `unsupported`
- * there rather than pretending, and the path arithmetic uses `/`.
- */
 const POSIX = process.platform !== "win32"
 
 describe.skipIf(!POSIX)("machineSshArgs", () => {
@@ -40,7 +29,6 @@ describe.skipIf(!POSIX)("machineSshArgs", () => {
   })
 
   it("offers this hub's own key to a machine registered without one", () => {
-    // Such an entry logged in through ssh-agent or a live master: both are gone after a reboot.
     const home = mkdtempSync(join(tmpdir(), "rove-hubkey-"))
     try {
       expect(machineSshArgs("m", config, { home })).not.toContain("-i")
@@ -56,9 +44,6 @@ describe.skipIf(!POSIX)("machineSshArgs", () => {
 
 describe.skipIf(!POSIX)("machineSocketDir", () => {
   it("falls back to a short path when a socket inside it would not fit", () => {
-    // A Rove home inside a worktree already spends most of the ~104-byte
-    // sun_path budget; ssh's own refusal is `ControlPath too long`, which
-    // names neither the machine nor the remedy.
     const deep = "/Users/someone/.rove/worktrees/rove-0aff3858ab76/ocelot/.scratch/opentui-visual-5473/home"
     const dir = machineSocketDir("narwhal", deep)
     expect(dir).not.toContain(deep)
@@ -66,7 +51,6 @@ describe.skipIf(!POSIX)("machineSocketDir", () => {
   })
 
   it("leaves room for the name ssh binds the master under before renaming it to `cm`", () => {
-    // `daemon.sock` fits here; `cm.` plus 16 random characters does not.
     const home = "/Users/someone/i/rove/packages/rove/.dev-sandbox/named/rwmcp/home"
     const dir = machineSocketDir("win", home)
     expect(Buffer.byteLength(`${dir}/cm.0123456789abcdef`)).toBeLessThanOrEqual(100)

@@ -7,7 +7,6 @@ import {
 } from "@sma1lboy/rove-daemon/daemon/cron"
 import { describe, expect, it } from "vitest"
 
-/** Local-time helper — the parser is local-time by design, so tests must be too. */
 function at(y: number, mo: number, d: number, h = 0, mi = 0): number {
   return new Date(y, mo - 1, d, h, mi, 0, 0).getTime()
 }
@@ -45,7 +44,6 @@ describe("parseCron", () => {
   it("treats weekday 7 and 0 as the same Sunday", () => {
     const zero = parseCron("0 0 * * 0")
     const seven = parseCron("0 0 * * 7")
-    // Aug 2 2026 is a Sunday.
     expect(cronMatches(zero, at(2026, 8, 2))).toBe(true)
     expect(cronMatches(seven, at(2026, 8, 2))).toBe(true)
   })
@@ -57,11 +55,9 @@ describe("parseCron", () => {
 })
 
 describe("cronMatches day-field OR rule", () => {
-  // Vixie cron: when BOTH day fields are restricted they are OR'd, not AND'd.
   const rule = parseCron("0 0 1 * MON")
 
   it("matches either day field and rejects a day that satisfies neither", () => {
-    // Sep 1 2026 is a Tuesday, Sep 7 a Monday, Sep 2 a Wednesday.
     expect(cronMatches(rule, at(2026, 9, 1))).toBe(true)
     expect(cronMatches(rule, at(2026, 9, 7))).toBe(true)
     expect(cronMatches(rule, at(2026, 9, 2))).toBe(false)
@@ -74,7 +70,6 @@ describe("cronMatches day-field OR rule", () => {
   })
 
   it("treats a starred step like `*/2` as unrestricted, so the day fields AND", () => {
-    // Sep 7 2026 is an odd-day Monday, Sep 14 an even-day Monday, Sep 3 an odd-day Thursday.
     const oddMondays = parseCron("0 0 */2 * MON")
     expect(cronMatches(oddMondays, at(2026, 9, 7))).toBe(true)
     expect(cronMatches(oddMondays, at(2026, 9, 14))).toBe(false)
@@ -84,13 +79,11 @@ describe("cronMatches day-field OR rule", () => {
 
 describe("nextCronAfter", () => {
   it("is strictly after — a matching instant does not return itself", () => {
-    // Without strict-after the runner would re-fire the timestamp it just ran.
     const now = at(2026, 7, 31, 9, 0)
     expect(nextCronAfter("0 9 * * *", now)).toBe(at(2026, 8, 1, 9, 0))
   })
 
   it("skips to Monday for a weekday schedule run on Friday evening", () => {
-    // Jul 31 2026 is a Friday; next weekday 09:00 is Monday Aug 3.
     expect(nextCronAfter("0 9 * * MON-FRI", at(2026, 7, 31, 18, 0))).toBe(at(2026, 8, 3, 9, 0))
   })
 
@@ -99,7 +92,6 @@ describe("nextCronAfter", () => {
   })
 
   it("skips a day-of-month that does not exist in short months", () => {
-    // Feb has no 31st, so a `31st` schedule jumps Feb entirely.
     expect(iso(nextCronAfter("0 0 31 * *", at(2026, 1, 31, 1, 0)))).toBe("2026-03-31 00:00")
   })
 
@@ -117,7 +109,6 @@ describe("latestCronAtOrBefore", () => {
   })
 
   it("looks backwards past a daemon downtime", () => {
-    // Daemon was down; it is now 14:30 and 09:00 today was missed.
     expect(latestCronAtOrBefore("0 9 * * *", at(2026, 7, 31, 14, 30), CREATED)).toBe(at(2026, 7, 31, 9, 0))
   })
 

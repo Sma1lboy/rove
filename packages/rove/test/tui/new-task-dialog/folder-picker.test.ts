@@ -1,7 +1,3 @@
-/**
- * Unit tests for the folder-picker pure helpers (`src/tui/component/new-task-dialog/folder-picker.ts`).
- */
-
 import {
   NO_FOLDER,
   OPEN_FOLDER_ROW,

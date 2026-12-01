@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The standalone Settings page scrolls its content; the nav hint must not
- * scroll with it. On a short terminal the General section is taller than the
- * viewport, so a hint living at the end of the content would be below the
- * fold — exactly when a section you can't fully see is what makes you want it.
- */
 
 import { afterAll, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
@@ -35,8 +29,6 @@ test("the nav hint stays visible on a short standalone page", async () => {
     providers: { kv: true, dialog: true },
   })
   const text = await frame()
-  // Any heading from the section body proves the content rendered; the
-  // section is taller than 20 rows, so this is the one nearest the top.
   expect(text).toContain("Appearance")
   expect(text).toContain("j/k pick")
 })

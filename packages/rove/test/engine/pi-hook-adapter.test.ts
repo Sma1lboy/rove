@@ -14,9 +14,6 @@ import { trustPiWorktree } from "@sma1lboy/rove-core/engine/pi-local/trust.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { corePath } from "../core-package.ts"
 
-// Pin the CLI invocation module whole (same rule as the kimi/codex adapter
-// tests: vi.mock replaces EVERY export, so a new invocation.ts function would
-// otherwise reach these assertions as undefined()).
 vi.mock("@sma1lboy/rove-core/lib/invocation.ts", () => ({
   roveCliInvocation: () => ["rove"],
   roveHookInvocation: () => ["rove"],
@@ -33,17 +30,13 @@ describe("PiFamilyHookAdapter", () => {
 
   it("classifies a permission wait and reads the tool name", () => {
     expect(pi.activityDetailFromPayload("awaiting-input", { waiting: "permission" })).toEqual({ waiting: "permission" })
-    // The question tool blocks on an answer, which is a different plugin event.
     expect(pi.activityDetailFromPayload("awaiting-input", { waiting: "input" })).toEqual({ waiting: "input" })
-    // An older extension that sent no `waiting` stays a permission wait.
     expect(pi.activityDetailFromPayload("awaiting-input", {})).toEqual({ waiting: "permission" })
     expect(pi.activityDetailFromPayload("tool-pre", { tool_name: "bash" })).toEqual({ tool: { name: "bash" } })
     expect(pi.activityDetailFromPayload("turn-complete", {})).toBeUndefined()
   })
 
   it("separates a rate limit from a billing wall — they need different actions", () => {
-    // The daemon arms an auto-resume timer for the first and refuses to for
-    // the second: an empty balance does not refill on a clock.
     expect(pi.activityDetailFromPayload("turn-failed", { error_message: "429 Too Many Requests" })?.failure).toBe(
       "rate_limit",
     )
@@ -97,15 +90,12 @@ describe("PiFamilyHookAdapter", () => {
       expect(installPath()).toBe(
         join(piExtensionsDir("pi", { env: () => undefined, home: () => home }), "rove-activity.ts"),
       )
-      // The CLI loads the module's default export; the argv is the hook channel.
       expect(written).toContain("export default function (pi)")
       expect(written).toContain('"hook",')
       expect(written).toContain('"--engine",')
     })
 
     it("skips the install when the agent directory was never created", async () => {
-      // No ~/.pi at all means no pi to read the extension — not a refusal,
-      // just nothing to install for (same contract as the Kimi adapter).
       expect(await pi.installActivityHooks(installPath())).toEqual({ ok: true })
       expect(existsSync(installPath())).toBe(false)
     })
@@ -116,7 +106,7 @@ describe("PiFamilyHookAdapter", () => {
       const before = await readFile(installPath(), "utf8")
       await pi.installActivityHooks(installPath())
       expect(await readFile(installPath(), "utf8")).toBe(before)
-      expect(before).toContain('pi.on("tool_call"') // the ungated question hook
+      expect(before).toContain('pi.on("tool_call"')
     })
 
     it("leaves no extension behind after remove", async () => {
@@ -124,15 +114,12 @@ describe("PiFamilyHookAdapter", () => {
       await pi.installActivityHooks(installPath())
       await pi.removeActivityHooks(installPath())
       expect(existsSync(installPath())).toBe(false)
-      // Idempotent: removing what is not there must not throw.
       await expect(pi.removeActivityHooks(installPath())).resolves.toBeUndefined()
     })
 
     it("carries the tool family only under the plugin volume gate", async () => {
       await mkdir(agentDir, { recursive: true })
       await pi.installActivityHooks(installPath())
-      // `tool_call` itself is always present (the question-tool report), so
-      // the gate is read off the family's own verbs.
       expect(await readFile(installPath(), "utf8")).not.toContain('"tool-pre"')
       await pi.installActivityHooks(installPath(), { toolEvents: true })
       expect(await readFile(installPath(), "utf8")).toContain('"tool-pre"')
@@ -160,8 +147,6 @@ describe("trustPiWorktree", () => {
     trustPiWorktree(target, { env: () => undefined, home: () => home })
 
     const written = JSON.parse(await readFile(store, "utf8"))
-    // The store is keyed by the CANONICAL path (pi resolves with realpath),
-    // which on macOS differs from the temp path by the /private prefix.
     const keys = Object.keys(written)
     expect(keys.some((k) => k.endsWith("worktree"))).toBe(true)
     expect(keys.find((k) => k.endsWith("worktree"))).not.toBe("/some/other")

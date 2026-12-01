@@ -75,9 +75,6 @@ describe("TaskDeletionRunner", () => {
     expect(orch.finishTaskDeletion).toHaveBeenCalledTimes(2)
   })
 
-  // Logging only a FAILED removal leaves a successful delete — the
-  // destructive case that actually closes somebody's tabs — with no trace,
-  // and neither line says what was destroyed.
   it("audits both outcomes, naming the task even though the index has dropped it", async () => {
     const lines: string[] = []
     const spy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
@@ -90,8 +87,6 @@ describe("TaskDeletionRunner", () => {
       finishTaskDeletion: vi.fn(async (id: string) => {
         if (id === failing) throw new Error("is not a git worktree")
       }),
-      // Mirrors production: after `finishTaskDeletion` the task is GONE from
-      // the index, so the audit has to have snapshotted it beforehand.
       getTask: vi.fn((id: string) => task(id, "running")),
       listTasks: vi.fn(() => []),
     } as unknown as DaemonOrchestrator
@@ -109,7 +104,6 @@ describe("TaskDeletionRunner", () => {
     expect(log).toContain("is not a git worktree")
   })
 
-  // The host here is a key list: the runner hands the runtime a scope, the same `hostedTaskKeys` applies it.
   it("tears a parent down without the PTYs its surviving children live in, and a child takes its own along", async () => {
     const sessions = ["p::tab-1", "p::tab-2", "p::tab-2::leaf-1", "p::tab-3", "other::tab-1"].map((key) => ({ key }))
     const tasks = [
@@ -138,7 +132,6 @@ describe("TaskDeletionRunner", () => {
     runner.enqueue("leaves")
     await runner.drain()
 
-    // `keeps` has no `deletion`: its conversation survives; `leaves` is going too.
     expect(killed.p).toEqual(["p::tab-1", "p::tab-3"])
     expect(killed.leaves).toEqual(["p::tab-3"])
   })

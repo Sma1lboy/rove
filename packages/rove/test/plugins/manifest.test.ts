@@ -76,7 +76,6 @@ describe("parsePluginManifest", () => {
     )
     expect(manifest.panes[0]).toMatchObject({ id: "git", title: "lazygit", command: ["lazygit"], placement: "split" })
     expect(warnings.some((w) => w.includes("placement"))).toBe(true)
-    // Known placements parse silently.
     const tab = parsePluginManifest(`${base}[[panes]]\nid = "b"\ntitle = "B"\ncommand = ["true"]\nplacement = "tab"`)
     expect(tab.manifest.panes[0]?.placement).toBe("tab")
     expect(tab.warnings.some((w) => w.includes("placement"))).toBe(false)
@@ -127,7 +126,6 @@ describe("platform helpers", () => {
     expect(supportsPlatform({}, manifest, "macos")).toBe(true)
     expect(supportsPlatform({}, manifest, "linux")).toBe(false)
     expect(supportsPlatform({ platforms: ["linux"] }, manifest, "linux")).toBe(true)
-    // No declaration anywhere → runs everywhere.
     expect(supportsPlatform({}, {}, undefined)).toBe(true)
   })
 })
@@ -146,9 +144,6 @@ describe("settings + file handlers", () => {
   })
 
   it("stores a TOML boolean or number default as the string it is stored as", () => {
-    // `type = "boolean"` invites `default = true`; that used to fail the whole
-    // manifest with "must be a non-empty string". `false` means no default,
-    // matching the storage convention where a boolean is on iff its value is "1".
     const settings = (toml: string) => parsePluginManifest(`${base}${toml}`).manifest.settings
     expect(settings('[[settings]]\nkey = "K_ON"\nlabel = "On"\ntype = "boolean"\ndefault = true')).toEqual([
       { key: "K_ON", label: "On", type: "boolean", default: "1" },
@@ -159,7 +154,6 @@ describe("settings + file handlers", () => {
     expect(settings('[[settings]]\nkey = "K_N"\nlabel = "N"\ntype = "number"\ndefault = 5')).toEqual([
       { key: "K_N", label: "N", type: "number", default: "5" },
     ])
-    // Anything else still has to be a real string.
     expect(() => settings('[[settings]]\nkey = "K_X"\nlabel = "X"\ntype = "string"\ndefault = ""')).toThrow(/default/)
   })
 

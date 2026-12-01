@@ -1,13 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The Automations page's keys actually fire.
- *
- * Worth its own test because they silently did not: `useBindings` takes a
- * `Binding[]`, the page passed an object literal (`{ n: fn, j: fn }`), and
- * spreading an array into it widened the type enough that tsc let it through.
- * Every key the page advertised was dead — including the `n` its own empty
- * state told the user to press — with nothing failing anywhere.
- */
 
 import { expect, test } from "bun:test"
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
@@ -22,20 +13,14 @@ const AUTOMATION = {
   prompt: "audit",
   schedule: "0 9 * * MON-FRI",
   enabled: true,
-  // 100 minutes, not a flat hour: the preview FLOORS, so a fixture sitting on
-  // the boundary reads `59m` the moment the render takes a millisecond. 100
-  // also separates the two rules — flooring says `in 1h`, rounding said `in 2h`.
   nextRunAt: new Date(NOW + 100 * 60_000).toISOString(),
   missedRunGraceMinutes: 60,
   createdAt: "2026-07-01T00:00:00Z",
   updatedAt: "2026-07-01T00:00:00Z",
 }
 
-/** Hoisted: `useSyncExternalStore` re-subscribes whenever the store identity
- *  changes, so a cell built inside the accessor would churn every render. */
 const ONLINE = createStateCell("online")
 
-/** The first `listAutomations()` result has rendered. */
 const EMPTY_LOADED = "No routines scheduled."
 
 async function waitUntil(check: () => boolean | Promise<boolean>): Promise<void> {
@@ -48,8 +33,6 @@ async function waitUntil(check: () => boolean | Promise<boolean>): Promise<void>
 
 function orchestrator(automations: unknown[] = []) {
   return {
-    // The page does not read this; kept so a re-added reader can't silently
-    // crash the test.
     connectionStateSignal: () => ONLINE,
     listAutomations: async () => ({ automations, keepsDaemonAlive: automations.length > 0 }),
     automationRuns: async () => ({ runs: [] }),
@@ -58,8 +41,6 @@ function orchestrator(automations: unknown[] = []) {
 }
 
 test("esc closes the create flow", async () => {
-  // A composer that binds escape itself and only resolves the promise is a
-  // modal MEMBER outranking the barrier, so the card never pops.
   const { frame, mockInput } = await renderComponent(
     <AutomationsPage orchestrator={orchestrator() as never} focused={true} onClose={() => {}} />,
     { width: 60, height: 16, providers: { dialog: true, notifications: true } },
@@ -89,8 +70,6 @@ test("esc closes the page", async () => {
 })
 
 test("keys stay dead while another pane holds focus", async () => {
-  // The sidebar binds `n` too (new task), and rail pages do not disable the
-  // workspace chords, so both are live at once and the page must yield.
   const { frame, mockInput } = await renderComponent(
     <AutomationsPage orchestrator={orchestrator() as never} focused={false} onClose={() => {}} />,
     { width: 60, height: 16, providers: { dialog: true, notifications: true } },
@@ -101,21 +80,15 @@ test("keys stay dead while another pane holds focus", async () => {
 })
 
 test("the schedule row is five editable cells, not a text field", async () => {
-  // ←/→ moves between cells and ↑/↓ changes the one under the cursor. Typing
-  // cron means knowing the field order before you can say anything.
   const { frame, mockInput } = await renderComponent(
     <AutomationsPage orchestrator={orchestrator() as never} focused={true} onClose={() => {}} />,
     { width: 72, height: 30, providers: { dialog: true, notifications: true } },
   )
   await waitForFrameText(frame, EMPTY_LOADED)
   mockInput.typeText("n")
-  // The whole thing is restated in words plus a real next-run time.
   const before = await waitForFrameText(frame, "weekdays at 09:00")
-  // Each cell is labelled — the structure is visible without knowing cron.
   expect(before).toMatch(/min.*hour.*day.*month.*weekday/)
 
-  // Tab to schedule (name → repo → target → prompt → triggerMode → schedule), step to the hour cell,
-  // and change it.
   mockInput.pressTab()
   mockInput.pressTab()
   mockInput.pressTab()
@@ -125,14 +98,10 @@ test("the schedule row is five editable cells, not a text field", async () => {
   mockInput.pressArrow("right")
   mockInput.pressArrow("up")
 
-  // The hour ladder starts at `*`, so one step off `9` lands there and the
-  // description follows it.
   expect(await frame()).not.toContain("weekdays at 09:00")
 })
 
 test("a selected routine offers an on-demand run", async () => {
-  // Running one now is how you find out it works without waiting for its
-  // schedule — the reason it is a visible button, not only the `s` key.
   const { frame } = await renderComponent(
     <AutomationsPage orchestrator={orchestrator([AUTOMATION]) as never} focused={true} onClose={() => {}} />,
     { width: 74, height: 20, providers: { dialog: true, notifications: true } },
@@ -233,12 +202,10 @@ test("a routine says what its runs launch on: the model on its row, engine and m
   )
   const text = await waitForFrameText(frame, "0 9 * * MON-FRI · gpt-9-test")
   expect(text).toContain("Codex · gpt-9-test · high")
-  // A bound tab keeps its own engine: the routine's stored one would be a lie.
   expect(text).not.toContain("never-shown")
 })
 
 test("a click on an older run opens that run's task, not the latest", async () => {
-  // The sidebar lists no routine runs, so this click is the only way back to an older one.
   const run = (n: number, taskId: string) => ({
     id: `run-${n}`,
     runNumber: n,
@@ -298,7 +265,6 @@ test("event-driven routines render their trigger source without a cron schedule 
   mockInput.typeText("n")
   await waitForFrameText(frame, "New routine")
   mockInput.typeText("PR reviewer")
-  // name → repo → target → prompt → triggerMode
   mockInput.pressTab()
   mockInput.pressTab()
   mockInput.pressTab()
@@ -306,10 +272,8 @@ test("event-driven routines render their trigger source without a cron schedule 
   mockInput.typeText("Review requested PR")
   mockInput.pressTab()
   await frame()
-  // Switch from Schedule to Event mode
   mockInput.pressArrow("right")
   await waitForFrameText(frame, "EVENT SOURCE")
-  // eventKind → eventFilter → confirm
   mockInput.pressTab()
   await frame()
   mockInput.pressArrow("down")

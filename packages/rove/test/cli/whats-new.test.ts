@@ -1,11 +1,3 @@
-/**
- * The once-per-upgrade gate's pure decision. Wrong here is visible on every
- * launch: a false positive re-greets the user with the same notes forever,
- * a false negative means the feature never fires at all. The three "say
- * nothing" cases (fresh install, relaunch, downgrade) are the ones worth
- * pinning — they are what keeps the first screen from becoming a gate.
- */
-
 import { describe, expect, test } from "vitest"
 import { LAST_RUN_VERSION_KEY } from "../../src/cli/reset-gate.ts"
 import { WHATS_NEW_SEEN_KEY, whatsNewFromVersion } from "../../src/cli/whats-new.ts"

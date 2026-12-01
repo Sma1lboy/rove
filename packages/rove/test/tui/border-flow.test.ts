@@ -1,8 +1,3 @@
-/**
- * Flowing border gradient: every border cell is inked exactly once per frame,
- * the ramp slides clockwise, and its colours loop without a seam.
- */
-
 import { RGBA } from "@opentui/core"
 import { normalizeWorkingBorder } from "@sma1lboy/rove-core/state/working-border.ts"
 import { describe, expect, it } from "vitest"

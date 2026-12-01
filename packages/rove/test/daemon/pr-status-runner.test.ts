@@ -1,9 +1,3 @@
-/**
- * The live `gh` runner's lookup order, against a fake `gh` on PATH and a real
- * git worktree: an agent that pushes HEAD to a ref named unlike its task branch
- * must still get its PR chip.
- */
-
 import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -17,7 +11,6 @@ let repo: string
 let head: string
 const savedPath = process.env.PATH
 
-/** `gh` answering by argv: no PR on any branch, PR 42 in `pinnedState`, and a sha search hit. */
 function fakeGh(search: string, pinnedState = "OPEN"): void {
   const bin = path.join(tmp, "bin")
   fs.mkdirSync(bin)

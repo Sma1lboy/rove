@@ -22,7 +22,6 @@ const turn = (model: string, input: number): string =>
     message: { role: "assistant", model, content: "hi", usage: { input_tokens: input, output_tokens: 5 } },
   })
 
-/** What `claude -p` prints for `get_context_usage`, trimmed to the fields read. */
 const reply = (model: string): string =>
   [
     JSON.stringify({ type: "system", subtype: "init" }),

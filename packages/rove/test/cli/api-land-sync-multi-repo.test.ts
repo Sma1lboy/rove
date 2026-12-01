@@ -1,9 +1,3 @@
-/**
- * `land` / `sync` on a task that spans several repos: `--repo` narrows the run,
- * and a run that stopped partway is the usual error carrying each repo's status
- * so the caller sees what already landed.
- */
-
 import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, stubRuntime } from "./api-handler-fixtures.ts"
@@ -35,7 +29,6 @@ describe("land on a multi-repo task", () => {
 
   it("raises a stop as the usual error, with every repo's status and the way to resume", async () => {
     const repos = [landed, { name: "api", status: "conflict", code: "LAND_CONFLICT" }]
-    // As the daemon sends it: a failed request whose error carries the per-repo statuses.
     const client = new FakeClient({
       "task.land": () => {
         throw Object.assign(new Error("LAND_CONFLICT: merging 'b' hit conflicts — conflicted files: x"), {

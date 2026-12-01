@@ -1,5 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/** Clicking a toast that names a task opens it; an action toast (no task) only dismisses. */
 
 import { expect, it } from "bun:test"
 import { useEffect, useRef } from "react"

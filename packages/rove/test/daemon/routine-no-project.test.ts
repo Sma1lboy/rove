@@ -1,8 +1,3 @@
-/**
- * A routine with no project: `routine-create --no-repo` → daemon store → a
- * `noProject` directory task in the routine's own dir.
- */
-
 import { existsSync, mkdtempSync, realpathSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -48,7 +43,6 @@ describe("routine-create --no-repo", () => {
     try {
       const { automation } = (await cli("routine-create", ["--no-repo", ...CREATE])) as { automation: Automation }
       expect(automation).not.toHaveProperty("repo")
-      // Created at save, before any firing.
       expect(existsSync(routineDir(automation.id))).toBe(true)
 
       expect(await client.request("automation.runNow", { id: automation.id })).toEqual({ status: "dispatched" })

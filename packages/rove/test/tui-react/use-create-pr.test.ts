@@ -1,9 +1,3 @@
-/**
- * The React-free core of the Create-PR action (`createPRAction`): the
- * target-branch toast and both stale-continuation identity guards. Git IO
- * is injected, so these pin the control flow, not the prompt content.
- */
-
 import { describe, expect, test } from "vitest"
 import { createPRAction } from "../../src/tui-react/workspace/use-create-pr"
 

@@ -1,10 +1,3 @@
-/**
- * `rove daemon <status|start|stop|restart>` (`runDaemonSubcommand`).
- * Daemon client / lifecycle / server / core are all mocked — a real one
- * would dial sockets and spawn a daemon. paths resolve off a ROVE_HOME_DIR
- * tempdir so readPidFile (kept real) reads a real pidfile.
- */
-
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -31,8 +24,6 @@ vi.mock("@sma1lboy/rove-daemon/client", () => ({
 }))
 
 vi.mock("@sma1lboy/rove-daemon/client/daemon-process", async (importOriginal) => {
-  // `daemonSpawnReason` stays REAL: it reads the env the spawner stamped, and
-  // a stub would make the boot-line assertions test nothing.
   const actual = await importOriginal<typeof import("@sma1lboy/rove-daemon/client/daemon-process")>()
   return {
     ...actual,
@@ -60,7 +51,6 @@ vi.mock("../../src/core/index.ts", () => ({
   createRoveCore: mocks.createRoveCore,
 }))
 
-// Chat connectors would dial the (mocked) daemon socket and poll the network.
 vi.mock("../../src/connectors/registry.ts", () => ({
   startChatConnectors: vi.fn(async () => []),
 }))
@@ -83,9 +73,6 @@ beforeEach(() => {
   process.env.ROVE_HOME_DIR = home
   process.env.ROVE_HOME_DIR = home
   mkdirSync(join(home, ".rove"), { recursive: true })
-  // An agent/dev shell can already be inside a spawned daemon's environment,
-  // which would make `daemonSpawnReason()` read "autospawn" for a `daemon
-  // start` this test typed itself.
   originalSpawnReason = process.env.ROVE_DAEMON_SPAWN_REASON
   originalAutospawned = process.env.ROVE_DAEMON_AUTOSPAWNED
   Reflect.deleteProperty(process.env, "ROVE_DAEMON_SPAWN_REASON")
@@ -176,7 +163,6 @@ describe("rove daemon stop", () => {
 
 describe("rove daemon restart", () => {
   it("restarts in one step that owns the respawn, and says so", async () => {
-    // Stop-then-connect left the respawn to whichever client reconnected first: `restartDaemon` holds the spawn lock across both.
     mocks.restartDaemon.mockResolvedValue(undefined)
     await runDaemonSubcommand(["restart"])
     expect(mocks.restartDaemon).toHaveBeenCalledTimes(1)
@@ -186,7 +172,6 @@ describe("rove daemon restart", () => {
 
 describe("rove daemon start", () => {
   it("installs crash handlers, creates the core, and starts the server", async () => {
-    // `store.stateDir` is where boot sweeps a crashed predecessor's leftovers.
     const core = {
       orchestrator: { tag: "orch" },
       homeDir: home,
@@ -208,7 +193,6 @@ describe("rove daemon start", () => {
       expect.objectContaining({ socketPath: expect.any(String) }),
     )
     expect(output()).toContain("listening on /tmp/x.sock")
-    // A bare `daemon start` was nobody's autospawn and nobody's restart.
     expect(mocks.logDaemonInfo).toHaveBeenCalledWith("boot", expect.stringContaining("manual"))
   })
 

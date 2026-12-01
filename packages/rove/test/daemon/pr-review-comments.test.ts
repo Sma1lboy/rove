@@ -1,8 +1,3 @@
-/**
- * `readReviewComments` through a REAL spawn of a fake `gh` on PATH, so the
- * argv GitHub needs and the "gh could not answer" path are both pinned.
- */
-
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"

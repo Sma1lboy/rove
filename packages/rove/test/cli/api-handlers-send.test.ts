@@ -1,7 +1,3 @@
-/** Request-traffic tests for the `send` handler — split out of
- *  `./api-handlers.test.ts` (which keeps single-task `add`) when that file
- *  crossed the size cap. The seam is the verb: nothing here touches `add`. */
-
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -11,10 +7,6 @@ import { deliverHostedPrompt } from "@sma1lboy/rove-api/cli/api/pty-delivery.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { FakeClient, expectApiError, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
-// Peer provenance AND dispatcher provenance both key off the caller's own
-// $ROVE_TASK_ID/$ROVE_TAB_ID — unset them file-wide so exact-payload
-// assertions stay deterministic when the runner itself lives inside a rove
-// task. Tests that WANT provenance set them in their own beforeEach.
 const savedEnv = { taskId: process.env.ROVE_TASK_ID, tabId: process.env.ROVE_TAB_ID }
 beforeEach(() => {
   // biome-ignore lint/performance/noDelete: env must fully unset (assigning undefined leaves the string "undefined").
@@ -43,8 +35,6 @@ describe("send handler", () => {
     })
     expect(client.subscribeCount).toBe(0)
     expect(calls[0].prompt).toBe("hi")
-    // send targets an EXISTING task — never flagged as a new-task first
-    // prompt, so the branch-rename coda can't reach it.
     expect(calls[0].target.newTask).toBeUndefined()
     expect(result).toMatchObject({ ok: true, taskId: "abc", started: true })
   })
@@ -92,11 +82,6 @@ describe("send handler", () => {
     )
   })
 
-  // docs/API.md documents `delivered`, `bytes` and `promptEcho` under `send`.
-  // The delivery layer measured all three for every path and `send` dropped
-  // them, so a successful send carried no `delivered` key at all while a
-  // deferred one reported it as the only outcome field — `add` had been
-  // emitting the same three the whole time.
   it("reports the delivery facts it documents", async () => {
     const client = new FakeClient({ "task.get": () => ({ task: taskFixture({ id: "abc" }) }) })
     const { deliver } = recordingDelivery({ bytes: 42, promptEcho: "confirmed" })
@@ -107,8 +92,6 @@ describe("send handler", () => {
     expect(result).toMatchObject({ delivered: true, bytes: 42, promptEcho: "confirmed" })
   })
 
-  // A send is a paste plus Enter. At a permission menu the paste waited in the engine's input and
-  // Enter took the highlighted "Yes": answering "4" (No) from the web composer ran the command.
   it("refuses a tab showing a menu, and sends once a client has answered it", async () => {
     const tabs = (kind: string) => ({ "tab-1": { kind, since: 1, alive: true, restored: false, tracked: true } })
     const at = (kind: string) =>
@@ -142,7 +125,6 @@ describe("send handler", () => {
     expect(answered.calls).toHaveLength(1)
   })
 
-  // A menu event can trail the Stop that ended a turn: a tab that only just came to rest is read again before the paste.
   it("reads a freshly rested tab again after the settle window, and refuses if a menu showed up meanwhile", async () => {
     let reads = 0
     const client = new FakeClient({
@@ -170,10 +152,6 @@ describe("send handler", () => {
     )
   })
 
-  // The shell, not Rove, was eating prompts: backticks inside a double-quoted
-  // --prompt are command substitution, so the text that names a reply
-  // command (`rove api send …`) shipped as that command's OUTPUT. A file (or
-  // stdin) bypasses every quoting rule — the bytes on disk are the message.
   it("--prompt-file delivers the file's bytes verbatim, backticks and all", async () => {
     const dir = mkdtempSync(join(tmpdir(), "rove-prompt-"))
     const file = join(dir, "msg.md")
@@ -250,9 +228,6 @@ describe("send handler", () => {
     const saved = process.env.ROVE_TASK_ID
     beforeEach(async () => {
       process.env.ROVE_TASK_ID = "sender-1"
-      // Identity is the VERIFIED env pair — prime the memo with a
-      // process tree where this process really does descend from the tab's
-      // shell, so no real pty-host/ps read happens here.
       await verifiedSelfSession(
         { ROVE_TASK_ID: "sender-1", ROVE_TAB_ID: "tab-1" },
         {
@@ -285,34 +260,16 @@ describe("send handler", () => {
         runtime: stubRuntime({ deliverPrompt: deliver }),
       })
       expect(calls[0].prompt).toContain("[ROVE PEER] from task sender-1 (")
-      // Both skill ids, so a receiver on either install finds it.
       expect(calls[0].prompt).toContain("/rove")
       expect(calls[0].prompt).toContain("send --task-id sender-1")
-      // The self-teach pointer: a receiver that has never seen rove learns
-      // where the rest of the coordination verbs live.
       expect(calls[0].prompt).toContain("Rove agent skill")
-      // …and reads it ONCE PER SESSION. "FIRST" had receivers re-loading it
-      // per message.
       expect(calls[0].prompt).toContain("once per session")
-      // The prefix names where a reply GOES; it does not order one. The old
-      // "then reply:" was read as "answer every message", and peers spent a
-      // full engine turn each on receipts, started-work notices and
-      // acknowledgements of acknowledgements.
       expect(calls[0].prompt).toContain("reply only if it changes what I do next")
       expect(calls[0].prompt).not.toContain("then reply")
-      // The sender's text is LAST and whole, after a blank line — not the
-      // object of the provenance sentence. A model generates in the language
-      // of the tokens nearest its turn, so a non-English prompt wrapped in an
-      // English clause came back in English.
       expect(calls[0].prompt).toMatch(/\)\n\nhi$/)
     })
 
     it("gives a dispatched task the same reply address in its opening brief", async () => {
-      // `add --prompt` from inside a rove session is agent-to-agent too, and
-      // its brief is where the reply address matters most: every report that
-      // task ever sends flows back through it. Recording the sender only as
-      // `dispatcher` on the task ROW — data a receiver has to think to go
-      // read — leaves a dispatched worker finished and sitting waiting.
       const { calls, deliver } = recordingDelivery()
       await invokeVerb("add", ["--repo", "/repo/x", "--prompt", "研究一下 X"], {
         client: new FakeClient({
@@ -326,7 +283,6 @@ describe("send handler", () => {
       })
       expect(calls[0].prompt).toContain("[ROVE PEER] from task sender-1 (")
       expect(calls[0].prompt).toContain("send --task-id sender-1 --tab tab-1")
-      // Same shape as `send`: the brief is last and whole.
       expect(calls[0].prompt.endsWith("研究一下 X")).toBe(true)
     })
 

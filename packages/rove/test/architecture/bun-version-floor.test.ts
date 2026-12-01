@@ -1,19 +1,3 @@
-/**
- * The minimum Bun version is written down in three places that cannot import
- * each other: `package.json#engines.bun` (the declaration), the launcher's
- * `MIN_BUN_VERSION` (the runtime gate), and `scripts/install.sh`'s `MIN_BUN`
- * (the curl installer, a POSIX shell script served from rove.run).
- *
- * A floor that drifts between them is invisible in the worst direction: the
- * install path would keep waving through a Bun the runtime then refuses, or
- * the declaration is raised for a new Bun API while the two enforcement
- * points keep waving through the version below it.
- *
- * So: package.json is the source of truth, and this test is what makes the
- * other two follow it. When you raise `engines.bun`, this test tells you the
- * other two spellings exist.
- */
-
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -36,7 +20,6 @@ describe("bun version floor", () => {
 
   test("scripts/install.sh checks the same floor", () => {
     expect(installScript).toContain(`MIN_BUN="${MIN_BUN_VERSION}"`)
-    // A MIN_BUN nothing reads would pass the line above and check nothing.
     expect(installScript).toContain('version_older "$BUN_VERSION" "$MIN_BUN"')
   })
 })

@@ -1,11 +1,3 @@
-/**
- * A daemon client whose `tabs.*` RPCs run against the REAL tab store
- * (`@sma1lboy/rove-daemon/daemon/tabs-store`) with in-memory persistence, so a
- * CLI test asserts the tabs the daemon ends up holding (and the ops it was
- * sent) instead of state.json writes. Any other request goes to `extra`, or
- * throws.
- */
-
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { type TabsRpc, allocateTab } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
@@ -13,7 +5,6 @@ import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SharedTabs, TabOp } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
 import { TabsStore } from "@sma1lboy/rove-daemon/daemon/tabs-store"
 
-/** Open another engine tab through the daemon's counter; resolves its id. */
 export async function mintEngineTab(
   client: TabsRpc,
   taskId: string,
@@ -32,17 +23,13 @@ export async function mintEngineTab(
 export interface TabsDaemon {
   readonly client: DaemonRpc
   readonly store: TabsStore
-  /** Every `tabs.apply` in arrival order. */
   readonly applied: Array<{ taskId: string; ops: readonly TabOp[] }>
-  /** Every request name, in order. */
   readonly requests: string[]
-  /** The task's tabs as the daemon holds them; undefined = no record. */
   tabs(taskId: string): TabsState | undefined
 }
 
 export function tabsDaemon(
   opts: {
-    /** Records the store loads at start, keyed by task id. */
     readonly seed?: Readonly<Record<string, unknown>>
     readonly extra?: Readonly<Record<string, (payload: Record<string, unknown>) => unknown>>
   } = {},
@@ -65,7 +52,6 @@ export function tabsDaemon(
         case "tabs.apply": {
           const ops = payload.ops as TabOp[]
           applied.push({ taskId, ops })
-          // A JSON round trip, as over the socket: the caller never shares the store's objects.
           return JSON.parse(JSON.stringify(store.apply(taskId, ops))) as T
         }
         case "tabs.get":

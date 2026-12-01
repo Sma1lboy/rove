@@ -1,9 +1,3 @@
-/**
- * Row-token store + its RPC. The load-bearing property is the TTL: a token
- * must EXPIRE on its own, and the store must republish when it does, or a
- * plugin that dies leaves its labels on the user's screen forever.
- */
-
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -31,7 +25,6 @@ function dispatch(name: DaemonRequestName, payload: unknown, ctx: DaemonHandlerC
   return dispatchDaemonRequest(createDaemonHandlerRegistry(), name, payload, ctx)
 }
 
-/** A store on a fake clock the test drives, plus every payload it published. */
 function harness(startAt = 1_000_000) {
   let now = startAt
   const published: RowTokenMap[] = []
@@ -62,11 +55,9 @@ describe("row-token clamps", () => {
   })
 
   it("clips on a code-point boundary so an astral char at the cap is not bisected", () => {
-    // 23 ASCII + 😀 lands the emoji's surrogate pair astride the 24-unit cap.
     const clipped = normalizeRowTokenText(`${"x".repeat(23)}😀yyy`)
     expect([...clipped]).toHaveLength(ROW_TOKEN_MAX_TEXT)
     expect(clipped.endsWith("😀")).toBe(true)
-    // No lone (unpaired) surrogate survives the clip.
     expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(clipped)).toBe(false)
   })
 })
@@ -82,8 +73,6 @@ describe("RowTokenStore", () => {
   })
 
   it("republishes at the expiry so a fading label needs no writer", () => {
-    // The store's default clock and expiry timer, both faked: the republish
-    // must come from the timer firing, not from another write.
     vi.useFakeTimers()
     try {
       const published: RowTokenMap[] = []
@@ -107,7 +96,6 @@ describe("RowTokenStore", () => {
     advance(9_000)
     store.set({ taskId: "t1", source: "p", key: "claim", text: "@ana", ttlMs: 10_000 })
     advance(2_000)
-    // The first deadline has passed; the refresh carried the label through it.
     expect(store.snapshot().t1).toHaveLength(1)
   })
 
@@ -118,7 +106,6 @@ describe("RowTokenStore", () => {
     }
     const live = store.snapshot().t1 ?? []
     expect(live).toHaveLength(ROW_TOKEN_MAX_PER_SOURCE)
-    // "a" had the nearest deadline — the one whose writer had gone quiet longest.
     expect(live.map((t) => t.key).sort()).toEqual(["b", "c"])
   })
 

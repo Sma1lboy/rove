@@ -1,11 +1,3 @@
-/**
- * What a sidebar-tree row is CALLED (`tree-labels.ts`) and how it is
- * ADDRESSED (`tree-ids.ts`). Split out of `sidebar-tree-core.test.ts`:
- * none of these read a task LIST, they answer "what is this one row
- * called" and "which task and tab is this id". Imported through
- * `tree-core`, the module that re-exports the tree's whole vocabulary.
- */
-
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, test } from "vitest"
@@ -43,8 +35,6 @@ describe("rowLiveBranchPath", () => {
 
   test("dir rows resolve their own checkout's HEAD", () => {
     expect(rowLiveBranchPath(task("m", { kind: "dir", branch: "", worktreePath: "/repos/rove" }))).toBe("/repos/rove")
-    // A scratch shell is a dir task: opened inside a repo it IS on a branch,
-    // and showing its path instead read as a different kind of row.
     const scratch = task("s", {
       kind: "dir",
       branch: "",
@@ -64,7 +54,6 @@ describe("rowLiveBranchPath", () => {
       repo: "/Users/me/x",
     })
     expect(worktreeRowLabel(dir, { liveBranch: "main", home: "/Users/me" })).toBe("main")
-    // Not a repo (poller answers "") → the path fallback still stands.
     expect(worktreeRowLabel(dir, { liveBranch: "", home: "/Users/me" })).toBe("~/x")
   })
 })
@@ -93,7 +82,6 @@ describe("worktreeRowLabel", () => {
       repo: "/Users/me/projects/deep/nested/dir",
     })
     const label = worktreeRowLabel(dir, { home: "/Users/me" })
-    // "~/projects/deep/nested/dir" is 26 chars → tail-truncated to 24.
     expect(label).toBe("…rojects/deep/nested/dir")
     expect(label).not.toContain("jacksonc")
   })
@@ -108,7 +96,6 @@ describe("worktreeRowLabel", () => {
     })
     expect(worktreeRowLabel(named, { home: "/Users/me" })).toBe("fix the flaky login test")
     expect(worktreeRowLabel(named, { liveBranch: "main", home: "/Users/me" })).toBe("fix the flaky login test")
-    // Titled with the repo's own name (an adopted scratch) it is still the path/branch.
     expect(worktreeRowLabel({ ...named, title: "rove" }, { liveBranch: "main" })).toBe("main")
   })
 

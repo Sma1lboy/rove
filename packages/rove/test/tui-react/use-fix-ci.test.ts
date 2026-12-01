@@ -1,11 +1,3 @@
-/**
- * The React-free core of the Fix-failing-checks action (`fixCIAction`): the
- * empty-result toast, both stale-continuation identity guards, and the park
- * slot for a row that is not the active task. Daemon + prompt IO are injected,
- * so these pin the control flow, not the prompt content (`ci-prompt.test.ts`
- * owns that).
- */
-
 import { describe, expect, test } from "vitest"
 import { fixCIAction, requestFixCI, takeFixCI } from "../../src/tui-react/workspace/use-fix-ci"
 
@@ -50,8 +42,6 @@ describe("fixCIAction", () => {
   })
 
   test("distinguishes an unreadable gh from checks that are no longer red", async () => {
-    // Both arrive as `checks: []`. Only one of them means the user can stop
-    // worrying about the red badge they clicked on.
     const { base, sent, errors } = deps({
       fetchChecks: async () => ({
         checks: [],

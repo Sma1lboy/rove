@@ -1,15 +1,9 @@
-/**
- * Colorblind diff inks: off leaves the theme's pair alone; on turns only the
- * added ink away from green, and palette-indexed inks pass through untouched.
- */
-
 import { RGBA } from "@opentui/core"
 import { describe, expect, it } from "vitest"
 import { BUNDLED_THEMES, type Theme, diffInks, resolveTheme } from "../../src/tui/context/theme-core"
 
 const theme = resolveTheme(BUNDLED_THEMES.claude ?? { theme: {} }, "dark")
 
-/** Hue in degrees from RGB (HSV), enough to tell green from blue. */
 function hue(color: RGBA): number {
   const [r, g, b] = color.toInts().map((v) => v / 255) as [number, number, number]
   const max = Math.max(r, g, b)

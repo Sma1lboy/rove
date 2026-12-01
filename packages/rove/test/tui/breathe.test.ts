@@ -1,9 +1,3 @@
-/**
- * Breathing spinner: the running glyph's speed and accent follow one cycle.
- * Pins what a viewer sees: no jump when the shared tick wraps, a visibly
- * slower exhale than inhale, and palette-indexed inks left untouched.
- */
-
 import { RGBA } from "@opentui/core"
 import { DEFAULT_SPINNER_FRAMES } from "@sma1lboy/rove-core/engine/spinner-frames.ts"
 import { describe, expect, it } from "vitest"
@@ -12,7 +6,6 @@ import { SPINNER_TICK_CYCLE } from "../../src/tui/panes/sidebar/row-view"
 
 const frames = DEFAULT_SPINNER_FRAMES
 
-/** Ticks each glyph is held for across one breath, in order. */
 function dwells(): number[] {
   const out: number[] = []
   let run = 1

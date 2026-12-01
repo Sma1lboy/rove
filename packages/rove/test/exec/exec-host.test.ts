@@ -26,7 +26,6 @@ const PW_SPEC: RemoteSpec = {
   controlPath: "/tmp/rove/ssh/box.sock",
 }
 
-/** Records every spawn so a test can assert the exact argv/env without a real ssh. */
 function recordingSpawner(result: ExecResult = { stdout: "", stderr: "", exitCode: 0 }) {
   const calls: Array<{ argv: string[]; env?: Record<string, string> }> = []
   const spawn: Spawner = (argv, env) => {
@@ -38,7 +37,6 @@ function recordingSpawner(result: ExecResult = { stdout: "", stderr: "", exitCod
 
 describe("shQuote / shJoin", () => {
   it("escapes embedded single quotes the POSIX way", () => {
-    // a'b → 'a'\''b'
     expect(shQuote("a'b")).toBe("'a'\\''b'")
   })
 })
@@ -77,20 +75,15 @@ describe("RemoteExecHost.run", () => {
 
     await host.run(["git", "status"], { cwd: "/srv/wt" })
 
-    // First call: `-O check` (master probe). It returns exit 0 here, so the
-    // master is considered up and no -fN bring-up happens.
     expect(calls[0]?.argv).toContain("-O")
     expect(calls[0]?.argv).toContain("check")
 
-    // Second call: the actual command over the multiplexed connection.
     const runCall = calls[1]
     expect(runCall?.argv[0]).toBe("ssh")
     expect(runCall?.argv).toContain("BatchMode=yes")
     expect(runCall?.argv.at(-1)).toBe("cd '/srv/wt' && 'git' 'status'")
-    // No sshpass on a per-call command — the master carries the channel.
     expect(runCall?.argv).not.toContain("sshpass")
 
-    // A second run reuses the master: no further `-O check`.
     await host.run(["git", "log"])
     const checks = calls.filter((c) => c.argv.includes("check"))
     expect(checks).toHaveLength(1)
@@ -108,9 +101,6 @@ describe("RemoteExecHost.run", () => {
     expect(calls[1]?.argv.at(-1)).toBe("cd '/srv/wt' && GIT_OPTIONAL_LOCKS='0' 'git' 'status'")
   })
 
-  // A cached RemoteExecHost (exec/resolve.ts) lives for the whole daemon
-  // process, so a dropped/expired ControlPersist socket must self-heal
-  // instead of leaving `masterUp` confidently (and permanently) wrong.
   it("self-heals: an ssh-level failure (exit 255) resets masterUp so the next run() re-checks", async () => {
     let exitCode = 0
     const calls: string[][] = []
@@ -120,16 +110,15 @@ describe("RemoteExecHost.run", () => {
     }
     const host = new RemoteExecHost(KEY_SPEC, spawn)
 
-    await host.run(["git", "status"]) // master probe (exit 0) + the command
+    await host.run(["git", "status"])
     expect(calls.filter((c) => c.includes("check"))).toHaveLength(1)
 
-    exitCode = 255 // simulate the multiplexed socket dying mid-command
+    exitCode = 255
     await host.run(["git", "status"])
-    expect(calls.filter((c) => c.includes("check"))).toHaveLength(1) // still cached — this run() itself failed
+    expect(calls.filter((c) => c.includes("check"))).toHaveLength(1)
 
     exitCode = 0
     await host.run(["git", "status"])
-    // masterUp was reset by the 255 above → this run() re-probes before the command.
     expect(calls.filter((c) => c.includes("check"))).toHaveLength(2)
   })
 
@@ -139,15 +128,12 @@ describe("RemoteExecHost.run", () => {
 
     await host.run(["git", "status"])
     await host.run(["git", "status"])
-    // Both runs' remote command failed with exit 1 (a real git error, not an
-    // ssh-transport failure) — still only ONE `-O check` across both calls.
     expect(calls.filter((c) => c.argv.includes("check"))).toHaveLength(1)
   })
 })
 
 describe("RemoteExecHost master bring-up (password)", () => {
   it("brings up the master with sshpass -e + SSHPASS env, never -p, when the probe fails", () => {
-    // `-O check` fails (exit 1) → master must be opened.
     const { spawn, calls } = recordingSpawner({ stdout: "", stderr: "", exitCode: 1 })
     const host = new RemoteExecHost(PW_SPEC, spawn)
     host.ensureReady()
@@ -155,11 +141,9 @@ describe("RemoteExecHost master bring-up (password)", () => {
     const bringUp = calls.find((c) => c.argv[0] === "sshpass")
     expect(bringUp).toBeDefined()
     expect(bringUp?.argv).toEqual(expect.arrayContaining(["sshpass", "-e"]))
-    // The password rides in the env, NEVER on argv (-p leaks via ps).
     expect(bringUp?.argv).not.toContain("-p")
     expect(bringUp?.argv).not.toContain("hunter2")
     expect(bringUp?.env?.SSHPASS).toBe("hunter2")
-    // -fN backgrounded master.
     expect(bringUp?.argv).toContain("-fN")
   })
 })
@@ -173,9 +157,7 @@ describe("RemoteExecHost.wrapCommand", () => {
     expect(line.startsWith("ssh ")).toBe(true)
     expect(line).toContain("-tt")
     expect(line).toContain("dev@box.example.com")
-    // The remote half is single-quoted as one arg for the local shell.
     expect(line).toContain("'cd '\\''/srv/wt'\\'' && claude'")
-    // No password, no sshpass — the pane command must never carry a secret.
     expect(line).not.toContain("sshpass")
     expect(line).not.toContain("hunter2")
   })
@@ -187,7 +169,6 @@ describe("RemoteExecHost.wrapCommand", () => {
       auth: { kind: "key", keyPath: "/home/dev/my keys/id_ed25519" },
     }
     const line = new RemoteExecHost(spec, spawn).wrapCommand("claude", { tty: true, cwd: "/srv/wt" })
-    // The space-bearing path is single-quoted as a whole; bare flags stay bare.
     expect(line).toContain("'/home/dev/my keys/id_ed25519'")
     expect(line.startsWith("ssh ")).toBe(true)
     expect(line).toContain("dev@box.example.com")
@@ -196,7 +177,6 @@ describe("RemoteExecHost.wrapCommand", () => {
 
 describe("RemoteExecHost fs helpers", () => {
   it("maps exists/readFile/readdir to remote shell commands", async () => {
-    // Keyed by the remote command line; anything else (the `-O check` probe included) exits 1.
     const responses: Record<string, ExecResult> = {
       "'test' '-e' '/srv/wt/.git'": { stdout: "", stderr: "", exitCode: 0 },
       "'cat' '/srv/wt/README.md'": { stdout: "file body", stderr: "", exitCode: 0 },
@@ -228,9 +208,6 @@ describe("LocalExecHost.run (async, non-blocking)", () => {
   })
 
   it("does not block the event loop while the subprocess runs", async () => {
-    // The daemon-freeze pin: under a spawnSync implementation no timer can
-    // fire while a command runs. Start a 300ms subprocess, then
-    // prove a macrotask scheduled after it runs FIRST — the event loop kept turning.
     const host = new LocalExecHost()
     const order: string[] = []
     const runP = host.run(["sleep", "0.3"]).then((r) => {

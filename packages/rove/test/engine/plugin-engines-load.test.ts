@@ -17,7 +17,6 @@ function tmp(prefix: string): string {
 const savedHome = process.env.ROVE_HOME_DIR
 afterEach(() => {
   clearPluginEngines()
-  // Assigning undefined would store the string "undefined" — a real delete.
   if (savedHome === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
   else process.env.ROVE_HOME_DIR = savedHome
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
@@ -75,8 +74,6 @@ describe("loadPluginEngines", () => {
     expect(loadPluginEngines()).toEqual(["aider"])
     const entry = engineEntry("aider")
     expect(entry.displayName).toBe("Aider")
-    // The manifest sets `input_placeholder`, a key the loader does not know:
-    // it must register without throwing, and the field is simply absent.
     expect(entry.identity).toEqual({ shortName: "Aid" })
   })
 
@@ -88,7 +85,7 @@ describe("loadPluginEngines", () => {
   })
 
   it("skips disabled plugins and unreadable manifests without throwing", () => {
-    const broken = tmp("rove-engines-broken-") // no manifest file at all
+    const broken = tmp("rove-engines-broken-")
     homeWith([
       { id: "off.plugin", root: pluginRoot(MANIFEST), enabled: false },
       { id: "broken.plugin", root: broken },
@@ -96,9 +93,6 @@ describe("loadPluginEngines", () => {
     expect(loadPluginEngines()).toEqual([])
   })
 
-  // A subcommand- or directory-positional CLI dies on its own first prompt
-  // under the "argv" default. The manifest key is the author's only fix, so it
-  // has to survive all three hops: TOML parse -> ContribEngineSpec -> registry.
   it("carries first_message_delivery from the manifest to the registry entry", () => {
     const paste = MANIFEST.replace('command = ["aider"]', 'command = ["aider"]\nfirst_message_delivery = "paste"')
     homeWith([{ id: "acme.engines", root: pluginRoot(paste) }])

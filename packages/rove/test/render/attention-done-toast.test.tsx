@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The cross-task notifier (use-attention) turns an engine-state rising edge
- * into a toast, driven through the real hook.
- */
 
 import { expect, test } from "bun:test"
 import type { AttentionInboxItem, TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -98,10 +94,10 @@ test("an idle → turn_complete edge fires a done toast for that task", async ()
   const { notif, calls } = notifSpy()
   const tasks = [task("task-1"), task("task-2"), task("task-3")]
   await renderComponent(<AttentionScaleProbe tasks={tasks} notif={notif} />, { width: 80, height: 24 })
-  expect(calls).toHaveLength(0) // seed render fires nothing
+  expect(calls).toHaveLength(0)
 
   await act(async () => {
-    pushEdge() // rising edge: idle → turn_complete on task-1
+    pushEdge()
   })
   await act(async () => {})
   expect(calls).toEqual([expect.objectContaining({ kind: "done", taskId: "task-1" })])

@@ -1,11 +1,3 @@
-/**
- * pane-core — the framework-free file-tree logic. The pane drives its cursor
- * / expansion / stat-column behavior through these functions, so this suite
- * is the single behavioral pin for hierarchy navigation (`h`/`l` semantics),
- * the Changes-tab stat alignment math, git-error summarization, and the
- * fs-watch event filter.
- */
-
 import { describe, expect, test } from "vitest"
 import {
   collapseOrParentAction,
@@ -22,11 +14,6 @@ import {
 } from "../../src/tui/panes/filetree/pane-core"
 import type { Row } from "../../src/tui/panes/filetree/rows"
 
-// A small All-tab row list:
-//   0  dir  src/        (expanded, has children)
-//   1  file src/a.ts    (depth 1)
-//   2  dir  src/lib/    (closed, has children, depth 1)
-//   3  file top.ts      (depth 0)
 const treeRows: Row[] = [
   { kind: "dir", path: "src", name: "src", depth: 0, expanded: true, hasChildren: true },
   { kind: "file", path: "src/a.ts", name: "a.ts", depth: 1 },
@@ -40,8 +27,6 @@ const statusRowsFixture: Row[] = [
   { kind: "status", path: "bin.dat", status: "A", added: null, deleted: null },
 ]
 
-// A small Changes-tab list: a plain modified file, then an untracked
-// directory (collapsed) with its children following once expanded.
 const changesRows: Row[] = [
   { kind: "status", path: "src/index.ts", status: "M", added: 12, deleted: 202 },
   { kind: "status", path: "untracked/", status: "?", added: 3, deleted: 0, fileCount: 2, expanded: false },
@@ -71,8 +56,6 @@ describe("summarizeGitError", () => {
 
 describe("gitErrorIsRetryable", () => {
   test("hides `press r to retry` where pressing r can never change the answer", () => {
-    // Each label now carries its own action (`git init`, install git); the
-    // retry hint beside them contradicts it.
     expect(gitErrorIsRetryable("fatal: not a git repository")).toBe(false)
     expect(gitErrorIsRetryable("bash: git: not found")).toBe(false)
   })
@@ -85,7 +68,6 @@ describe("gitErrorIsRetryable", () => {
 
 describe("stat columns", () => {
   test("widths pad to the widest sibling, sign included", () => {
-    // widest added `+12` → 3; widest deleted `-202` → 4.
     expect(computeStatWidths(statusRowsFixture)).toEqual({ added: 3, deleted: 4 })
   })
   test("non-status rows and null counts contribute nothing", () => {
@@ -112,7 +94,7 @@ describe("toggleDir", () => {
     expect([...opened].sort()).toEqual(["a", "b"])
     const closed = toggleDir(opened, "a")
     expect([...closed]).toEqual(["b"])
-    expect([...start]).toEqual(["a"]) // untouched
+    expect([...start]).toEqual(["a"])
   })
 })
 

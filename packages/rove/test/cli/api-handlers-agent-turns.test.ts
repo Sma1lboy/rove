@@ -1,5 +1,3 @@
-/** `agent-turns` — the totals roll-up and the filter it sends the daemon. */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { summarizeTurns } from "@sma1lboy/rove-api/cli/api/handlers-agent-turns.ts"
 import type { AgentTurnRecord } from "@sma1lboy/rove-daemon/daemon/contracts"

@@ -14,20 +14,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/**
- * The classifier `rove doctor`'s legacy-tmux row hangs on. tmux exits 1 both
- * when there is no server and when the inspection genuinely broke, so getting
- * this wrong shows a red ✗ to a machine with nothing wrong with it.
- */
 describe("isMissingServer", () => {
   const failure = (stderr: string) => ({ code: 1, stdout: "", stderr, missing: false })
 
   it.each([
-    // tmux 3.5a (Apple Git build and Homebrew) when the socket file is absent
-    // — every machine that never ran pre-v0.8 Rove. This is the one that was
-    // missing, and it turned a healthy install into `✗ inspection failed`.
     "error connecting to /private/tmp/tmux-501/rove (No such file or directory)",
-    // Same wording when the socket is there but its server died.
     "error connecting to /private/tmp/tmux-501/rove (Connection refused)",
     "no server running on /tmp/tmux-501/rove",
     "failed to connect to server",
@@ -46,8 +37,6 @@ describe("isMissingServer", () => {
 
 describe("legacy tmux process inspection", () => {
   it("reports the healthy no-sessions line when the socket file does not exist", async () => {
-    // End to end from the tmux message to the doctor line: this exact stderr
-    // is what a machine that never ran pre-v0.8 Rove produces.
     vi.stubGlobal("Bun", {
       spawn: vi.fn((argv: readonly string[]) =>
         argv.join(" ") === "tmux -V"

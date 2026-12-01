@@ -1,8 +1,3 @@
-/**
- * Row-menu "Abort paused merge or rebase" against real git: a confirmed abort
- * puts the branch back, a cancelled one leaves the operation paused.
- */
-
 import { execFileSync } from "node:child_process"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -17,7 +12,6 @@ function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", [...ID, ...args], { cwd, stdio: ["ignore", "pipe", "ignore"] }).toString()
 }
 
-/** `feature` (in a linked worktree) and `main` both rewrite `a.txt`, then `feature` stops rebasing onto `main`. */
 function pausedRebase(): { worktree: string; head: string } {
   const repo = mkdtempSync(join(tmpdir(), "rove-abort-"))
   git(repo, "init", "-q", "-b", "main")

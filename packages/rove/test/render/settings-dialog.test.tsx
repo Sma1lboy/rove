@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Real-render coverage for the Settings dialog: mount the actual component,
- * walk every section with the real `j` chord, and assert each section's own
- * body content — including the localized Keybindings command-layer block
- * with its live prefix/timeout values.
- */
 
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test"
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
@@ -21,7 +15,6 @@ const NOOP = (): void => {}
 
 let kv: KVContext | undefined
 
-/** One key per act + render pass: keys that land in the same pass act on a stale cursor. */
 async function pressTimes(
   h: { mockInput: { pressKey(k: string): void }; frame(): Promise<string> },
   key: string,
@@ -39,11 +32,8 @@ function Driver() {
 }
 
 describe("SettingsDialog", () => {
-  // Marketplace queries GitHub the moment it is opened, and every test here
-  // that walks past that section would otherwise make a real request.
   const realFetch = globalThis.fetch
   const savedHome = process.env.ROVE_HOME_DIR
-  // Which CLIs are installed is a fact about the machine running the suite.
   const probe = spyOn(engineStatus, "detectEngineStatuses").mockImplementation(async (vendors) =>
     vendors.map((vendor) => ({ vendor, binary: { found: true, path: `/bin/${vendor}` }, account: null })),
   )
@@ -64,12 +54,10 @@ describe("SettingsDialog", () => {
     process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-settings-"))
     const { frame, mockInput } = await renderComponent(<Driver />, {
       width: 110,
-      // Tall enough for a whole section inside the page's scroll viewport.
       height: 90,
       providers: { kv: true, dialog: true },
     })
 
-    // General opens first: theme list + the keyboard-hints toggle.
     let text = await frame()
     expect(text).toContain("Theme")
     expect(text).toContain("Show keyboard hints")
@@ -79,32 +67,27 @@ describe("SettingsDialog", () => {
       return await frame()
     }
 
-    text = await press("j") // → Keybindings
+    text = await press("j")
     expect(text).toContain("Command layer (ctrl+a)")
     expect(text).toContain("5000ms second-stroke window")
     expect(text).toContain("On-screen entries + complete guide (default)")
     expect(text).toContain("Complete guide only")
     expect(text).toContain("Prefix key")
-    // Engines now carries what was the Accounts section: each engine's row is
-    // followed by what detection found for it.
-    text = await press("j") // → Engines
+    text = await press("j")
     expect(text).toContain("Engines Rove can start on this machine")
-    expect(text).toMatch(/Claude\s+● .*available/) // one line per engine: name, status, the on/off mark
+    expect(text).toMatch(/Claude\s+● .*available/)
     expect(text).toContain("Engine integrations")
-    text = await press("j") // → Auto routing
+    text = await press("j")
     expect(text).toContain("Routing by depth: a task says how deep the work is")
-    // The rows, not the verdict: whether claude is logged in is a fact about
-    // the machine running the suite (CI is not), so the gate line is pinned
-    // by settings-auto-routing-section.test.tsx with a stubbed verdict.
     expect(text).toContain("swift      Claude · sonnet · engine default")
-    text = await press("j") // → Plugins
+    text = await press("j")
     expect(text).toContain("Kanban and Issues are first-party mods")
-    await press("j") // → Marketplace
+    await press("j")
     text = await waitForFrameText(frame, "you/rove-demo")
     expect(text).toContain("★7")
-    text = await press("j") // → Feedback
+    text = await press("j")
     expect(text).toContain("GitHub issue")
-    text = await press("j") // → Dev
+    text = await press("j")
     expect(text).toContain("Reset UI state")
   })
 
@@ -113,13 +96,11 @@ describe("SettingsDialog", () => {
     process.env.ROVE_HOME_DIR = home
     const h = await renderComponent(<Driver />, {
       width: 110,
-      // Tall enough for a whole section inside the page's scroll viewport.
       height: 90,
       providers: { kv: true, dialog: true },
     })
     const { frame, mockInput } = h
 
-    // General → Keybindings.
     await pressTimes(h, "j", 1)
     expect(await frame()).toContain("(●) On-screen entries + complete guide (default)")
 
@@ -145,13 +126,12 @@ describe("SettingsDialog", () => {
       providers: { kv: true, dialog: true },
     })
     const { frame, mockInput } = h
-    await pressTimes(h, "k", 1) // General wraps up to Dev
+    await pressTimes(h, "k", 1)
     expect(await frame()).toContain("[ ] Remote projects")
 
     mkdirSync(join(home, ".config", "rove"), { recursive: true })
     writeFileSync(join(home, ".config", "rove", "state.json"), JSON.stringify({ "experimental.remoteProjects": true }))
     await pressTimes(h, "l", 1)
-    // No orchestrator prop, so no daemon-restart row.
     await pressTimes(h, "j", rowIndex(devRows(false), "dev-reload"))
     act(() => mockInput.pressEnter())
     const text = await frame()

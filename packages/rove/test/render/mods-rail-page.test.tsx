@@ -1,5 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/** The rail offers Mods only while some mod has a pane open, and drops it when the last one closes. */
 
 import { expect, test } from "bun:test"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"

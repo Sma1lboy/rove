@@ -14,7 +14,6 @@ const BASE = {
   proxyjump: "none",
 }
 
-/** `ssh -G` decides which known_hosts entry ssh will check; the confirmation must look up the same one. */
 describe("parseSshG", () => {
   it("names a non-default port the way known_hosts stores it", () => {
     const d = parseSshG(G({ ...BASE, port: "2222" }), "/home/me")

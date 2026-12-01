@@ -10,11 +10,11 @@ describe("globToRegExp", () => {
 
   it("lets an interior `**` match zero intervening directories", () => {
     const re = globToRegExp("src/**/task.ts")
-    expect(re.test("src/task.ts")).toBe(true) // zero directories between
+    expect(re.test("src/task.ts")).toBe(true)
     expect(re.test("src/a/task.ts")).toBe(true)
     expect(re.test("src/a/b/task.ts")).toBe(true)
-    expect(re.test("srctask.ts")).toBe(false) // separator is still required
-    expect(re.test("src/task.tsx")).toBe(false) // still anchored
+    expect(re.test("srctask.ts")).toBe(false)
+    expect(re.test("src/task.tsx")).toBe(false)
   })
 
   it("lets a leading `**/` match zero or more leading directories", () => {
@@ -44,8 +44,6 @@ describe("matchPathGlob", () => {
   })
 
   it("matches a nested `**` filter against a worktree directly under the prefix", () => {
-    // A globstar that required at least one intervening directory would fail
-    // to match `/work/src/login`.
     expect(matchPathGlob("/work/**/login", "/work/login")).toBe(true)
     expect(matchPathGlob("/work/**/login", "/work/feature/login")).toBe(true)
   })

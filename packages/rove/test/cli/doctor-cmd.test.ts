@@ -13,10 +13,6 @@ const mocks = vi.hoisted(() => ({
   listPresetIds: vi.fn(),
 }))
 
-// The engines block must be a LOOP over the registered engines, not a fixed
-// set of rows. Stubbing the probe (real ones read this machine's PATH and
-// credential files) keeps the assertions about composition: every id the
-// registry lists gets a row, in that order, with its own account shape.
 vi.mock("@sma1lboy/rove-core/engine/engine-status.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/engine-status.ts")>()
   return { ...actual, detectEngineStatuses: mocks.detectEngineStatuses }
@@ -27,10 +23,6 @@ vi.mock("@sma1lboy/rove-core/engine/engine-presets.ts", async (importOriginal) =
   return { ...actual, listPresetIds: mocks.listPresetIds }
 })
 
-// The registry list is the mocked authority here, so the machine's own
-// installed CLIs must not widen it: `probeableEngineIds` unions the presets
-// with whatever binary discovery finds, which made this assertion depend on
-// which engines the developer happened to have installed.
 vi.mock("@sma1lboy/rove-core/engine/account-detect.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/account-detect.ts")>()
   return { ...actual, installedEngineIds: async () => [] }
@@ -129,20 +121,15 @@ describe("runDoctorSubcommand", () => {
 
     expect(output()).toContain("daemon:  ✓ running (pid 42, up 1m 5s, 2 task(s), 1 client(s))")
     expect(output()).toContain("pty host: ✓ running (2 session(s), 1 live, 1 parked)")
-    // Sizes render through the shared lib/format-bytes.ts (≥100 drops the decimal).
     expect(output()).toContain("pid 99, 12.0 MB RSS")
     expect(output()).toContain("ring: 128 KB / 1.0 MB")
     expect(output()).toContain("parked screens: 100 KB")
     expect(output()).toContain("park wakes: 7 delta, 2 full replay fallback")
     expect(output()).toContain("legacy tmux: tmux 3.6b — no sessions on `rove`")
-    // No `version` in the reply: an older host, which is itself the finding.
     expect(output()).toContain("build: unknown — this host predates the version check")
   })
 
   it("flags a pty host serving an older build than the CLI, and points at reset", async () => {
-    // The host is the one process `daemon restart` never replaces — that is
-    // its purpose — so an install upgraded underneath it keeps running old
-    // code for as long as sessions live. Doctor could not see this at all.
     mocks.request.mockImplementation(async (name: string) => {
       if (name === "daemon.status") return { daemonPid: 42, roveVersion: CURRENT_VERSION }
       if (name === "pty.list") return { sessions: [], version: "0.0.1-ancient" }
@@ -156,12 +143,6 @@ describe("runDoctorSubcommand", () => {
   })
 
   it("prints the whole terminal section, multiplexer and kitty probe included", async () => {
-    // Regression guard: this section collapses to a single env line if it is
-    // treated as tmux-runtime output. Multiplexer NESTING and the kitty probe
-    // are not about Rove hosting tmux, and the consequence of losing them is
-    // real: docs/KEYBINDINGS.md says both split chords need the kitty
-    // protocol, so without the probe doctor cannot answer a "split doesn't
-    // work" report at all.
     mocks.request.mockResolvedValue(null)
     await runDoctorSubcommand([])
     const text = output()
@@ -175,26 +156,15 @@ describe("runDoctorSubcommand", () => {
 
     await runDoctorSubcommand(["--fix"])
 
-    // Runnable fix shown with its exact command…
     expect(output()).toContain("will run:")
     expect(output()).toContain("daemon restart")
-    // …and a cold home proposes NO `reset`. Nothing here is broken: the PTY
-    // host is started on demand by the first task tab, so "no pidfile, no
-    // socket" is the normal state of a brand-new install. Doctor used to
-    // prescribe `reset` — which it describes in the same breath as not
-    // undoable and as killing every live session — to a user with nothing
-    // wrong and nothing to lose yet.
     expect(output()).not.toContain("rove reset")
     expect(output()).toContain("starts on demand")
-    // …and nothing ran (no TTY → no confirmations → no executions).
     expect(output()).toContain("nothing was executed")
     expect(output()).not.toContain("✓ done")
   })
 
   it("still proposes reset for a WEDGED pty host (live pid, dead socket)", async () => {
-    // The positive control for the cold case above: same unreachable socket,
-    // but a pidfile whose process is alive. That IS broken, and `reset` is
-    // the documented remedy.
     mocks.request.mockRejectedValue(new Error("not running"))
     const { defaultPtyHostPidPath } = await import("@sma1lboy/rove-daemon/daemon/paths")
     const pidPath = defaultPtyHostPidPath()
@@ -206,16 +176,9 @@ describe("runDoctorSubcommand", () => {
     expect(output()).toContain("WEDGED")
     expect(output()).toMatch(/(rove|rove) reset/)
     expect(output()).not.toContain("starts on demand")
-    // The label must name the condition that actually fired. "unreachable or
-    // not running" read as true either way, including in the cold case above
-    // where doctor now (correctly) proposes nothing at all.
     expect(output()).toContain("the PTY host process is alive but its socket is unreachable (wedged)")
   })
 
-  // The cwd is mocked to a DIFFERENT directory than the home on purpose: the
-  // bundle landing in the user's repo (untracked, gitignored nowhere, full of
-  // logs and env) is the regression, so "not in the cwd" is half the contract
-  // and asserting only the home path would pass with both writes happening.
   it("--report writes the bundle under the Rove home, never the cwd", async () => {
     mocks.request.mockRejectedValue(new Error("not running"))
     const cwd = mkdtempSync(join(tmpdir(), "rove-doctor-cwd-"))
@@ -233,11 +196,6 @@ describe("runDoctorSubcommand", () => {
   })
 })
 
-// Why: hardcoding three rows (claude/codex/copilot) with three hand-written
-// label functions makes kimi INVISIBLE despite its real `detectKimiAccount`,
-// and no contrib/custom engine can ever appear. The
-// test that catches a regression is "every registered id gets a row", not
-// "these four names are present".
 describe("runDoctorSubcommand engines block", () => {
   beforeEach(() => {
     mocks.request.mockRejectedValue(new Error("not running"))
@@ -264,9 +222,7 @@ describe("runDoctorSubcommand engines block", () => {
         account: { kind: "chatgpt", email: "x@y.z", plan: "pro" },
       },
       { vendor: "copilot", binary: { found: false, error: "not found on PATH" }, account: { kind: "none" } },
-      // kimi's JWT carries no email claim — "logged in" with no identity.
       { vendor: "kimi", binary: { found: true, path: "/bin/kimi" }, account: { kind: "oauth" } },
-      // No detector: NOT the same claim as "not logged in".
       { vendor: "my-agent", binary: { found: true, path: "/bin/my-agent" }, account: null },
     ])
     await runDoctorSubcommand([])
@@ -279,10 +235,6 @@ describe("runDoctorSubcommand engines block", () => {
   })
 
   it("counts ANY usable engine, not a hardcoded few", async () => {
-    // Only kimi is installed and logged in. An `anyUsable` that ORs three
-    // hardcoded vendors tells this user they have NO engine at all.
-    // The verdict is only visible as a proposed fix, so count them: the
-    // no-engine finding is present in one case and absent in the other.
     mocks.listPresetIds.mockReturnValue(["claude", "codex", "copilot", "kimi"])
     const missing = (vendor: string) => ({
       vendor,
@@ -305,7 +257,6 @@ describe("runDoctorSubcommand engines block", () => {
     const withNone = Number(/(\d+) finding/.exec(output())?.[1] ?? -1)
 
     expect(withKimi).toBeGreaterThanOrEqual(0)
-    // Nothing usable adds exactly the no-engine finding on top.
     expect(withNone).toBe(withKimi + 1)
   })
 })

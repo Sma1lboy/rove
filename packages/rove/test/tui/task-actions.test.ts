@@ -1,21 +1,3 @@
-/**
- * Shared task-action flow tests (`src/tui/lib/task-actions.ts`).
- *
- * Why these matter: the flows are the ONE implementation behind both the
- * deprecated outer monitor (app.tsx) and the Tasks pane (tasks-pane/host.tsx),
- * so a regression here breaks task lifecycle in every host at once. The
- * load-bearing branch under test:
- *
- *   - delete's DIRTY_WORKTREE re-prompt — the guard that keeps a worktree
- *     with uncommitted work from being destroyed without an explicit
- *     force-confirm (KOB-244). A failed/declined delete must leave the hosted
- *     session and selection untouched.
- *
- * The module deliberately has no `@opentui` imports: modal UI arrives as
- * context adapters (`confirm`, `promptText`), so the flows run here with
- * plain mocks. Hosted session operations are module-mocked.
- */
-
 import { hostedTaskKeys, killHostedSessions, openHostedSessionHost } from "@sma1lboy/rove-core/engine/hosted-session.ts"
 import { DIRTY_WORKTREE_CODE } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { beforeEach, describe, expect, test, vi } from "vitest"
@@ -26,8 +8,6 @@ vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", () => ({
   hostedTaskKeys: vi.fn((_sessions: unknown, taskId: string) => [`${taskId}::tab-1`]),
   killHostedSessions: vi.fn(async () => {}),
 }))
-// Rename/branch/vendor flows live in task-actions-rename.test.ts (file split
-// to stay under the ~500-line cap).
 
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
@@ -74,7 +54,6 @@ function makeCtx(opts: {
   updateActiveTask?: boolean
   promptTextResult?: string | undefined
   deleteBranchOnDelete?: boolean
-  /** What the extra children dialog answers; absent = the host has none. */
   childChoice?: "promote" | "cascade" | "dismiss"
 }): {
   ctx: TaskActionContext
@@ -136,18 +115,14 @@ describe("deleteTaskFlow — dirty-worktree branch", () => {
 
     await deleteTaskFlow(ctx, "t1")
 
-    // Two confirms: the normal delete prompt, then the force re-prompt with
-    // the uncommitted-changes copy — the copy is the contract both hosts share.
     expect(confirm).toHaveBeenCalledTimes(2)
     expect(confirm.mock.calls[1]?.[0]).toMatchObject({
       title: `"dirty" has uncommitted changes`,
       confirmLabel: "force remove",
     })
-    // The refusal's file list reaches the dialog — it's what the user weighs.
     expect(confirm.mock.calls[1]?.[0].body).toContain("Refused because: worktree has uncommitted changes: src/a.ts")
     expect(orch.deleteTask).toHaveBeenNthCalledWith(1, "t1")
     expect(orch.deleteTask).toHaveBeenNthCalledWith(2, "t1", { force: true })
-    // Successful force-delete proceeds to teardown + host selection hook.
     expect(killHostedSessions).toHaveBeenCalledWith(expect.anything(), ["t1::tab-1"])
     expect(reload).toHaveBeenCalledTimes(1)
     expect(onTaskDeleted).toHaveBeenCalledWith("t1")
@@ -180,7 +155,6 @@ describe("deleteTaskFlow — dirty-worktree branch", () => {
 
     await deleteTaskFlow(ctx, "t1")
 
-    // No force re-prompt for a non-DIRTY error.
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(notifyError).toHaveBeenCalledWith('Couldn\'t delete "t1": daemon exploded')
     expect(killHostedSessions).not.toHaveBeenCalled()
@@ -266,7 +240,6 @@ describe("deleteTaskFlow — child tasks", () => {
     })
     await deleteTaskFlow(ctx, "p")
     expect(pickChildren.mock.calls[0]?.[0]).toMatchObject({ title: '"p" has 1 child tasks' })
-    // One dialog, not a confirm followed by the picker.
     expect(confirm).not.toHaveBeenCalled()
     expect(orch.deleteTask).toHaveBeenCalledWith("p")
     expect(killHostedSessions).toHaveBeenCalledTimes(1)
@@ -287,7 +260,7 @@ describe("deleteTaskFlow — child tasks", () => {
   })
 
   test("an older daemon ignores the cascade: only the task it deleted is torn down", async () => {
-    const orch = makeOrch() // replies with neither `deleted` nor `teardown`
+    const orch = makeOrch()
     const { ctx, onTaskDeleted } = makeCtx({ tasks: family(), orch, confirms: [true], childChoice: "cascade" })
     await deleteTaskFlow(ctx, "p")
     expect(vi.mocked(killHostedSessions).mock.calls.map((call) => call[1])).toEqual([["p::tab-1"]])
@@ -330,7 +303,6 @@ describe("forgetProjectFlow", () => {
 
     await forgetProjectFlow(ctx, "/repos/alpha")
 
-    // Project-specific copy (the "remove" verb, not "delete").
     expect(confirm.mock.calls[0]?.[0]).toMatchObject({ title: `Remove project "alpha"?`, confirmLabel: "remove" })
     expect(orch.forgetProject).toHaveBeenCalledWith("/repos/alpha")
     expect(orch.deleteTask).not.toHaveBeenCalled()

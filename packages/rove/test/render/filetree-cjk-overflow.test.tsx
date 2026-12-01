@@ -1,20 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * A Changes row must not draw past the file pane's right edge — measured on
- * the real frame, in cells, with a real Chinese path.
- *
- * Rove defaults to Simplified Chinese, so a CJK path is the ordinary case,
- * not an exotic one. The row's budget (`computePathBudget`) is in CELLS, and
- * spending it with a code-point counter is the trap: a 26-cell budget "fits"
- * `文档/设计/终端渲染说明书笔记.md` at 18 code points and draws its 31 cells,
- * five of them through the border and onto the workspace pane, taking the
- * `+N`/`−N` stat columns with it.
- *
- * Asserting the truncated STRING would not catch that — the string is the
- * same either way until you ask what it costs. So the assertion is on the
- * grid: every rendered line stays inside the pane's width. An ASCII path is
- * green with the bug present, which is exactly why it can't be the test.
- */
 
 import { expect, test } from "bun:test"
 import { execSync } from "node:child_process"
@@ -25,7 +9,6 @@ import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
 import { FileTree } from "../../src/tui-react/panes/filetree/FileTree"
 import { act, renderComponent, waitForFrameText } from "./harness"
 
-/** The file pane at its widest; `computePathBudget` leaves 26 cells here. */
 const PANE_WIDTH = 34
 
 function repoWith(path: string): string {
@@ -35,7 +18,6 @@ function repoWith(path: string): string {
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, "hello\n")
   execSync("git add -A && git -c user.email=t@t -c user.name=t commit -q -m add", { cwd: repo })
-  // Modify it so the row lands on the Changes tab with real +N/−N stats.
   writeFileSync(file, "hello\nworld\nagain\n")
   return repo
 }
@@ -45,34 +27,26 @@ async function changesFrame(repo: string, marker: string): Promise<string> {
     <FileTree worktreePath={repo} onOpenFile={() => {}} focused={true} paneWidth={PANE_WIDTH} />,
     { width: PANE_WIDTH, height: 20 },
   )
-  act(() => mockInput.pressKey("]")) // → Changes tab
+  act(() => mockInput.pressKey("]"))
   return waitForFrameText(frame, marker)
 }
 
-/** The widest rendered line, in terminal cells. */
 function widestLine(text: string): number {
   return Math.max(...text.split("\n").map((line) => displayWidth(line.replace(/\s+$/, ""))))
 }
 
 test("a CJK Changes row stays inside the pane's cell width", async () => {
   const path = "文档/设计/终端渲染说明书笔记.md"
-  // The trap in one line: fewer code points than the budget, more cells.
   expect([...path].length).toBeLessThan(26)
   expect(displayWidth(path)).toBeGreaterThan(26)
 
   const text = await changesFrame(repoWith(path), ".md")
-  expect(text).toContain(".md") // the row rendered at all
-  // Real CJK glyphs, not git's octal escaping: `git status --porcelain`
-  // emits `"\346\226\207…"` by default and `unquoteGitPath` decodes it —
-  // so this also pins that the wide-glyph path really reaches the renderer.
+  expect(text).toContain(".md")
   expect(text).toContain("笔记.md")
   expect(widestLine(text)).toBeLessThanOrEqual(PANE_WIDTH)
 })
 
 test("the All tab shows a CJK filename, not git's octal escaping", async () => {
-  // Sibling of the row above, one code path over: the Changes tab decoded
-  // `"\346\226\207…"` through `unquoteGitPath`, the All tab did not — so a
-  // Chinese filename rendered as escape gibberish no width budget can save.
   const repo = repoWith("文档/设计/终端渲染说明书笔记.md")
   const { frame } = await renderComponent(
     <FileTree worktreePath={repo} onOpenFile={() => {}} focused={true} paneWidth={PANE_WIDTH} />,

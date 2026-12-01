@@ -1,18 +1,3 @@
-/**
- * `rove pty-host` boot (`runPtyHostSubcommand`).
- *
- * The one thing pinned here is log rotation. `pty.log` is stdout/stderr
- * inherited as an append fd from the parent's `spawnDetachedDaemon`, so boot
- * is the only point at which it can safely be rotated — and it is the
- * easiest of the three logs to leave uncapped. The PTY host is also the
- * longest-lived process in the
- * system by design, so it is the least likely to ever restart and clean up
- * after itself.
- *
- * Real filesystem against a ROVE_HOME_DIR tempdir; only the server itself is
- * mocked, so the path resolution the rotation depends on stays real.
- */
-
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -48,12 +33,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  // boot() registers real SIGINT/SIGTERM handlers on this process; leaving
-  // them stacked would have the runner's own signals call process.exit(0).
   process.removeAllListeners("SIGINT")
   process.removeAllListeners("SIGTERM")
-  // Assigning undefined would set the literal string "undefined"; the var has
-  // to actually go away or every later test file inherits a bogus home.
   if (prevHome === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
   else process.env.ROVE_HOME_DIR = prevHome
   rmSync(home, { recursive: true, force: true })
@@ -67,9 +48,6 @@ async function boot(): Promise<void> {
 
 describe("pty-host log lines and version reporting", () => {
   it("timestamps every host log line, the way daemon.log does", async () => {
-    // Bare `[pty-host <event>] …` lines cannot be correlated against
-    // daemon.log at all: two readers of the same incident placed the same
-    // session death nine minutes apart because pty.log carried no time.
     const logged = vi.spyOn(console, "log").mockImplementation(() => {})
     await boot()
 
@@ -79,7 +57,6 @@ describe("pty-host log lines and version reporting", () => {
     expect(
       lines.some((line) => /^\[\d{4}-\d\d-\d\dT[\d:.]+Z\] pty-host \[freeze\]: wrote 3 sessions$/.test(line)),
     ).toBe(true)
-    // The host's own boot line is subject to the same rule.
     expect(lines.some((line) => /^\[\d{4}-.+Z\] pty-host \[listen\]: /.test(line))).toBe(true)
   })
 
@@ -97,7 +74,6 @@ describe("pty-host boot rotates pty.log", () => {
 
     expect(existsSync(`${logPath}.old`)).toBe(true)
     expect(readFileSync(`${logPath}.old`, "utf8").length).toBe(11 * 1024 * 1024)
-    // Rotation is a rename: the live path is free for the inherited fd.
     expect(existsSync(logPath)).toBe(false)
     expect(mocks.startPtyHostServer).toHaveBeenCalledOnce()
   })

@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Kanban and Issues ship as built-in plugins. Turning one off in Settings →
- * Plugins must take its rail row AND its page-open chord with it; the rest of
- * the rail keeps its order.
- */
 
 import { afterEach, expect, test } from "bun:test"
 import { registerBundledPlugins } from "../../src/tui-react/pages/bundled-pages"

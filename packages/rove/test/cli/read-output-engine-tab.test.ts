@@ -1,21 +1,3 @@
-/**
- * `rove api read-output --source terminal` WITHOUT `--tab`: which session it
- * resolves to.
- *
- * The engine is not always on tab-1 — tab-1 dies, or gets closed, and
- * `send --tab new` puts the replacement on tab-2. Resolution then falls to
- * matching the task's launch binary against each session's spawn argv, and
- * deriving that binary from the task's VENDOR alone loses every wrapper
- * command (`claudecpa`, any custom preset): a task whose tabs run `claudecpa`
- * was searched for as `claude`, matched nothing, and the verb answered "no
- * live terminal session for this task" while `--tab tab-2` returned a live
- * tail from the same task.
- *
- * The real `findEngineKey` runs here — only the pty host is faked — so this
- * pins the WIRING (which binary read-output hands the resolver), which is the
- * half that was wrong.
- */
-
 import { describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({ openPtyHost: vi.fn() }))
@@ -30,7 +12,6 @@ import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 
 const TAIL = "SENTINEL ENGINE UP argv: phase A\n"
 
-/** Sessions as the pty host reports them: a dead tab-1, a live engine on tab-2. */
 function sessions(engineWord: string) {
   return [
     { key: "t1::tab-1", alive: false, pid: null, command: ["/bin/zsh", "-ilc", `${engineWord} 'x'`], title: "" },

@@ -1,12 +1,3 @@
-/**
- * Tests for `runApiSubcommand` — the process-exit / JSON-emit wrapper around
- * `invokeVerb` (which api-handlers.test.ts covers). What's pinned: the JSON
- * error contract on stderr ({error:{message,code}} + exit code), the usage /
- * per-verb help paths, offline-verb emission without a daemon session, and
- * the BAD_DAEMON path when the daemon can't be reached. `daemon-session` is
- * mocked so no socket is ever opened.
- */
-
 import { type MockInstance, afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 const fake = vi.hoisted(() => ({
@@ -16,9 +7,6 @@ const fake = vi.hoisted(() => ({
 }))
 
 vi.mock("@sma1lboy/rove-core/client/daemon-session.ts", () => ({
-  // Re-exported through this module, so the mock has to carry it: without it a
-  // verb using the implicit target dies on the mock itself, and its real
-  // no-target refusal is never reached.
   resolveActiveTaskId: vi.fn(async () => null),
   openDaemonSession: vi.fn(async () => {
     if (fake.openError) throw fake.openError
@@ -144,9 +132,6 @@ describe("runApiSubcommand", () => {
   })
 
   test("an unverified session identity rides the verb's own JSON result", async () => {
-    // The degrade must be VISIBLE: stderr carries one JSON error envelope by
-    // contract, so a plain-text warning there would corrupt it — the notice
-    // goes on stdout, attached to the successful result.
     fake.request.mockResolvedValue({ tasks: [] })
     await verifiedSelfSession(
       { ROVE_TASK_ID: "boccha", ROVE_TAB_ID: "tab-1" },
@@ -169,20 +154,10 @@ describe("runApiSubcommand", () => {
   })
 
   test("PARTIAL_FANOUT emits the full result payload to STDOUT and exits 3", async () => {
-    // The whole point of exit 3: scripts must receive the created taskIds on
-    // stdout (not a bare error on stderr) so partially-spawned tasks are
-    // never orphaned. This is the dispatcher half of the contract — a
-    // refactor that reroutes PARTIAL_FANOUT through the generic error path
-    // would exit 1 with no taskIds and silently break every consumer.
-    // First create fails ⇒ zero tasks reach the (real-runtime) delivery
-    // stage, so the test never touches a PTY host — it exercises exactly the
-    // handler-throws-PARTIAL → dispatcher-emit seam.
     fake.request.mockImplementation(async (name: string) => {
       if (name === "task.create") throw new Error("create exploded")
       return { tasks: [] }
     })
-    // A REAL repo path: this goes through the real ApiRuntime, whose
-    // `isUsableRepo` gate rejects a non-repo before any create is attempted.
     await expect(runApiSubcommand(["add", "--repo", process.cwd(), "--prompt", "go", "--count", "2"])).rejects.toThrow(
       "exit(3)",
     )
@@ -197,15 +172,6 @@ describe("runApiSubcommand", () => {
     expect(out.failures[0]?.error.code).toBe("CREATE_FAILED")
     expect(fake.closed).toBeGreaterThanOrEqual(1)
   })
-  // ── The recovery half of the envelope ──────────────────────────────────────
-  //
-  // docs/API.md promises `hint` + `nextCommandArgs` on common rejections. The
-  // dispatcher's two flag-rejection paths used to call `fail(msg, code, 2)`
-  // with no `data`, so the three HIGHEST-traffic refusals on the surface —
-  // unknown flag, missing required flag, bad enum value — arrived stripped of
-  // both. It was invisible because every other test on this contract asserts
-  // `toApiError()`'s return value; nothing read the envelope that actually
-  // reaches stderr. These do.
 
   test("a MISSING_FLAG envelope carries the verb's --help recovery", async () => {
     await expect(runApiSubcommand(["get-task"])).rejects.toThrow("exit(2)")
@@ -233,8 +199,6 @@ describe("runApiSubcommand", () => {
   })
 
   test("schema --verb on a name that never existed answers like the verb itself would", async () => {
-    // `schema --verb` is the DISCOVERY path — probing a name is what it is
-    // for — so it must not answer a typo differently from `api <typo>`.
     await expect(runApiSubcommand(["schema", "--verb", "nope"])).rejects.toThrow("exit(2)")
     const err = stderrJson().error
     expect(err.code).toBe("BAD_VERB")
@@ -249,24 +213,16 @@ describe("runApiSubcommand", () => {
   })
 
   test("a verb with no --task-id and no active task refuses with MISSING_TARGET", async () => {
-    // Not TASK_NOT_FOUND: nothing was named, so nothing can be missing. Same
-    // code as read-output / send / collect under the same condition.
     await expect(runApiSubcommand(["pane-open"])).rejects.toThrow("exit(1)")
     expect(stderrJson().error.code).toBe("MISSING_TARGET")
   })
 
   test("pane-close reports the same MISSING_TARGET as pane-open", async () => {
-    // Its sibling. `--title` is required first, so the pre-fix TASK_NOT_FOUND
-    // here was only reachable past that flag — which is why the pane-open test
-    // alone left this half unguarded.
     await expect(runApiSubcommand(["pane-close", "--title", "x"])).rejects.toThrow("exit(1)")
     expect(stderrJson().error.code).toBe("MISSING_TARGET")
   })
 
   test("a one-task round that fails still exits 3 with count 0 — 'partial' can mean nothing created", async () => {
-    // docs/API.md used to promise exit 3 meant "some tasks created, some
-    // failed". `--count 1` goes through the same parallel path, so a lone
-    // failure lands here with an EMPTY tasks array.
     fake.request.mockImplementation(async (name: string) => {
       if (name === "task.create") throw new Error("create exploded")
       return { tasks: [] }

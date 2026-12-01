@@ -1,13 +1,6 @@
-/** Socket backpressure preserves ordered frames and replaces only superseded snapshots. */
-
 import { ClientWriter } from "@sma1lboy/rove-daemon/daemon/client-writer"
 import { describe, expect, it } from "vitest"
 
-/**
- * Fake socket whose `write` returns `accept` (set `false` to simulate a full
- * send buffer) and that captures `'drain'` listeners so a test can fire drain
- * deterministically. Records every line handed to the wire.
- */
 class FakeSocket {
   writes: string[] = []
   accept = true
@@ -38,20 +31,16 @@ describe("ClientWriter backpressure", () => {
     const sock = new FakeSocket()
     const writer = new ClientWriter(sock)
 
-    // Socket buffer is full: the first frame is accepted by the kernel but
-    // write() reports false → the writer must pause.
     sock.accept = false
     writer.write("a\n", null)
     expect(sock.writes).toEqual(["a\n"])
     expect(writer.isPaused).toBe(true)
 
-    // While paused, further frames are buffered, NOT handed to the socket.
     writer.write("b\n", null)
     writer.write("c\n", null)
     expect(sock.writes).toEqual(["a\n"])
     expect(writer.pendingCount).toBe(2)
 
-    // Drain → flush the queue in order, then unpause.
     sock.accept = true
     sock.emitDrain()
     expect(sock.writes).toEqual(["a\n", "b\n", "c\n"])
@@ -63,12 +52,10 @@ describe("ClientWriter backpressure", () => {
     const sock = new FakeSocket()
     const writer = new ClientWriter(sock, { highWaterMark: 12 })
 
-    // Saturate the socket so subsequent frames queue.
     sock.accept = false
     writer.write("PAUSE", null)
     expect(writer.isPaused).toBe(true)
 
-    // A newer snapshot replaces the same channel while the lifecycle frame stays queued.
     writer.write("old01", "task.snapshot")
     writer.write("STOP!", null)
     writer.write("new02", "task.snapshot")
@@ -78,7 +65,6 @@ describe("ClientWriter backpressure", () => {
     sock.accept = true
     sock.emitDrain()
 
-    // Surviving frames keep their original order.
     expect(sock.writes).toEqual(["PAUSE", "STOP!", "new02"])
     expect(sock.writes).toContain("STOP!")
     expect(sock.writes).not.toContain("old01")
@@ -113,8 +99,6 @@ describe("ClientWriter backpressure", () => {
     writer.write("L1!!!", null)
 
     expect(overflows).toBe(1)
-    // The overflow log names what piled up: the queue's size, its frame count,
-    // and the frame that tipped it.
     expect(reported).toEqual({ queuedBytes: 5, frames: 1, frameBytes: 5 })
     expect(writer.pendingBytes).toBe(0)
     expect(writer.pendingCount).toBe(0)
@@ -129,24 +113,22 @@ describe("ClientWriter backpressure", () => {
     const writer = new ClientWriter(sock)
 
     sock.accept = false
-    writer.write("a\n", null) // pause
+    writer.write("a\n", null)
     writer.write("b\n", null)
     writer.write("c\n", null)
 
-    // First drain: socket accepts exactly one more frame then saturates again.
     let served = 0
     const realWrite = sock.write.bind(sock)
     sock.write = (data: string): boolean => {
       realWrite(data)
       served++
-      return served < 1 // only the first flushed frame is accepted
+      return served < 1
     }
     sock.emitDrain()
-    expect(sock.writes).toEqual(["a\n", "b\n"]) // b flushed, then re-paused
+    expect(sock.writes).toEqual(["a\n", "b\n"])
     expect(writer.isPaused).toBe(true)
-    expect(writer.pendingCount).toBe(1) // c still queued
+    expect(writer.pendingCount).toBe(1)
 
-    // Second drain with a healthy socket: c finally lands.
     sock.write = realWrite
     sock.accept = true
     sock.emitDrain()
@@ -161,7 +143,6 @@ describe("ClientWriter backpressure", () => {
       throw new Error("EPIPE: socket destroyed")
     }
     expect(() => writer.write("a\n", null)).not.toThrow()
-    // Swallowed write is treated as accepted → no pause, no queue leak.
     expect(writer.isPaused).toBe(false)
     expect(writer.pendingCount).toBe(0)
   })

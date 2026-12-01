@@ -7,7 +7,6 @@ import {
 } from "@sma1lboy/rove-daemon/daemon/osc-signals"
 import { describe, expect, it } from "vitest"
 
-/** Feeds `raw` to a fresh parser in two chunks cut at `split`; the anonymous record it leaves. */
 function statusAfterSplit(raw: string, split: number) {
   const state = createOscSignals()
   scanOscSignals(state, Buffer.from(raw.slice(0, split)), 1)

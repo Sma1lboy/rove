@@ -1,17 +1,3 @@
-/**
- * The FIRST task mutation after a daemon start must reach an event plugin.
- *
- * The daemon publishes a baseline `task.snapshot` while wiring the
- * orchestrator, long before the plugin host exists. The host's reducer treats
- * the first snapshot it sees as baseline, so without a replay of the bus's
- * last-value cache the first real mutation IS that baseline and every plugin
- * misses the first `task.created` of the daemon's life.
- *
- * Driven end to end: a real daemon, a real registry entry, a real spawned
- * hook writing a real file — a reducer unit test would not have caught the
- * bug, which lives in the wiring order, not in the reducer.
- */
-
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
@@ -32,7 +18,6 @@ const TASK = {
   updatedAt: 1,
 }
 
-/** Plugin root + registry entry, written into the temp home before boot. */
 function seedPlugin(dir: string): void {
   const root = join(dir, "plugin")
   mkdirSync(root, { recursive: true })
@@ -66,13 +51,9 @@ function hits(harness: DaemonHarness): string[] {
   return readFileSync(file, "utf8").trim().split("\n").filter(Boolean)
 }
 
-/** Boot with `baseline` as the pre-existing task list; returns a pusher for
- *  later snapshots (the real orchestrator's `subscribeTasks` shape). */
 async function bootWith(baseline: unknown[]): Promise<{ harness: DaemonHarness; push: (tasks: unknown[]) => void }> {
   let listener: ((snapshot: unknown[]) => void) | undefined
   const orchestrator = {
-    // The real orchestrator fires eagerly with the current list; that eager
-    // baseline is what the bug swallowed.
     subscribeTasks: (sink: (snapshot: unknown[]) => void) => {
       listener = sink
       sink(baseline)
@@ -108,10 +89,8 @@ describe("plugin events across a daemon start", () => {
       const t2 = { ...TASK, id: "t2", title: "second" }
       push([TASK, t2])
       expect(await waitFor(() => hits(harness).length > 0, 3000)).toBe(true)
-      // A later create is the barrier: a replayed t1 would have spawned before it.
       push([TASK, t2, { ...TASK, id: "t3", title: "third" }])
       expect(await waitFor(() => hits(harness).includes("t3"), 3000)).toBe(true)
-      // Only the new ones: the seeded baseline must stay a baseline.
       expect(hits(harness).sort()).toEqual(["t2", "t3"])
     } finally {
       await harness.close()

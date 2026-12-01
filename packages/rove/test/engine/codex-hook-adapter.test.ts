@@ -4,13 +4,6 @@ import { join } from "node:path"
 import { CodexHookAdapter, ROVE_CODEX_HOOK_EVENTS } from "@sma1lboy/rove-core/engine/codex-local/hook-adapter.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-// The adapter's install path builds hook commands from `roveHookInvocation()`
-// (whose dev fallback is `roveCliInvocation()`). Pin the whole module so the
-// roundtrip exercises the merge/IO, not CLI-path resolution. NOTE: vi.mock
-// replaces EVERY export — a new function
-// added to invocation.ts must be stubbed here too, or json-hooks' default-arg
-// call becomes undefined() and editJsonSettings' best-effort catch silently
-// eats it (that exact gap shipped red CI once).
 vi.mock("@sma1lboy/rove-core/lib/invocation.ts", () => ({
   roveCliInvocation: () => ["rove"],
   roveHookInvocation: () => ["rove"],
@@ -19,10 +12,6 @@ vi.mock("@sma1lboy/rove-core/lib/invocation.ts", () => ({
 describe("CodexHookAdapter", () => {
   const adapter = new CodexHookAdapter()
 
-  // Field names + nullability taken from the `stop.command.input` JSON schema
-  // embedded in codex-cli 0.153.2's binary, which REQUIRES both keys. Without
-  // this the daemon records a turn-complete carrying no transcript, so codex's
-  // turn reader is never reached and `agent-turns` stays empty.
   it("extracts session identity from a Stop payload", () => {
     expect(
       adapter.sessionFromPayload({
@@ -43,8 +32,6 @@ describe("CodexHookAdapter", () => {
   })
 
   it("never owns an event Codex has no clean signal for", () => {
-    // Codex's enum has no failure event at all, and its only "waiting" event
-    // is PermissionRequest — an allow/deny DECISION hook Rove must not observe.
     const unsafe = ["StopFailure", "PostToolUseFailure", "Notification", "PermissionRequest", "TurnFailed"]
     expect(ROVE_CODEX_HOOK_EVENTS.filter((event) => unsafe.includes(event))).toEqual([])
   })
@@ -87,7 +74,6 @@ describe("CodexHookAdapter install/remove roundtrip (real file)", () => {
   })
 
   it("installs the session, turn, compaction and subagent events, preserving the user's hooks", async () => {
-    // Seed a user-authored hook that must survive rove's merge.
     await writeFile(file, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "user-stop" }] }] } }))
 
     await adapter.installActivityHooks(file)
@@ -96,19 +82,14 @@ describe("CodexHookAdapter install/remove roundtrip (real file)", () => {
     expect(hooks.SessionStart).toBeDefined()
     expect(hooks.UserPromptSubmit).toBeDefined()
     expect(hooks.Stop).toBeDefined()
-    // SessionEnd closes the session out — without it a cleanly-quit codex task
-    // keeps whatever state its last hook set.
     expect(JSON.stringify(hooks.SessionEnd)).toContain("session-end")
     expect(JSON.stringify(hooks.SubagentStart)).toContain("subagent-start")
     expect(JSON.stringify(hooks.SubagentStop)).toContain("subagent-stop")
-    // Codex never delivers these → rove must not install them.
     expect(hooks.StopFailure).toBeUndefined()
     expect(hooks.Notification).toBeUndefined()
     expect(hooks.PermissionRequest).toBeUndefined()
-    // rove's Stop coexists with the user's Stop hook.
     expect(JSON.stringify(hooks.Stop)).toContain("turn-complete")
     expect(JSON.stringify(hooks.Stop)).toContain("user-stop")
-    // The PostToolUse(Bash) watch observer is never installed.
     expect(hooks.PostToolUse).toBeUndefined()
   })
 
@@ -124,9 +105,6 @@ describe("CodexHookAdapter install/remove roundtrip (real file)", () => {
     expect(hooks.SessionStart).toBeUndefined()
   })
 
-  // End-to-end uninstall through real file I/O: this is what an upgrading user
-  // gets on their next launch. The watch hook goes; a co-resident hook from
-  // another tool must survive, and a second launch must not churn the file.
   it("uninstalls an already-registered watch hook, sparing another tool's entry", async () => {
     await writeFile(
       file,
@@ -148,7 +126,6 @@ describe("CodexHookAdapter install/remove roundtrip (real file)", () => {
     expect(after).toContain("other-tool post-bash")
     expect(after).toContain("gpt-5")
 
-    // Idempotent: a second launch is a no-op, so the file is not even rewritten.
     await adapter.removeWorktreeWatchHook(file)
     expect(await readFile(file, "utf8")).toBe(after)
   })

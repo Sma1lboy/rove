@@ -1,8 +1,3 @@
-/**
- * `scratch` is a legacy stored/wire spelling of `noProject`: only the store codec and the client's
- * wire decode read it (mapping it onto `noProject`), and nothing writes it.
- */
-
 import { readFileSync, readdirSync } from "node:fs"
 import { join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -14,7 +9,6 @@ const ALLOWED = new Set([
   "rove-core/src/orchestrator/index/store-codec-rows.ts",
   "rove-client/src/client/remote-orchestrator-payloads.ts",
 ])
-// A property read (`x.scratch`; not the `.scratch/` directory or an i18n key) or a write.
 const DIRECT = /(?<!["'`/])\.scratch\b(?![/"'`])|\bscratch:\s*(true|false)\b/
 
 function sources(dir: string, acc: string[] = []): string[] {

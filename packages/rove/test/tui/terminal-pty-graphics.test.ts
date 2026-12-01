@@ -1,10 +1,3 @@
-/**
- * A pane inside the GUI: graphics commands reach the real terminal, the
- * placeholder cells reach xterm, and `CSI 16 t` is answered with the GUI's
- * measured cell size. Everywhere else (no GUI installed a host) the emulator
- * must behave exactly as before.
- */
-
 import { afterEach, describe, expect, it } from "vitest"
 import { installTerminalGraphics } from "../../src/tui/lib/terminal-graphics"
 import { FakeTransportPty, rowsText, settleRefresh } from "./pty-fake"
@@ -37,7 +30,6 @@ async function screenOf(pty: FakeTransportPty): Promise<string> {
 }
 
 describe("pane graphics passthrough", () => {
-  // omp in placeholder mode: chunked transmit, virtual placement, startup delete-all.
   const ompOutput = [
     apc("a=d,d=A,q=2"),
     apc("a=t,f=100,q=2,i=1193046,m=1;AAAA"),

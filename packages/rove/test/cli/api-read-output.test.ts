@@ -1,10 +1,3 @@
-/**
- * `rove api read-output` core rules — pagination, fallback labeling, and
- * cursor pinning (the contract an external coordinator scripts against).
- * Runs the pure `readTaskOutput` against fake deps; no daemon, PTY host,
- * or vendor transcript files.
- */
-
 import {
   DEFAULT_PAGE_MESSAGES,
   DEFAULT_TAIL_LINES,
@@ -183,18 +176,10 @@ describe("read-output history paging", () => {
   })
 
   it("clips on a code-point boundary so an astral char straddling the cut is not bisected", () => {
-    // The emoji is the last code point within the cap, but its two UTF-16
-    // units straddle the raw `STRING_CLIP_CHARS` index — a bare `.slice` would
-    // keep only its high surrogate and drop the low one, leaving an orphaned
-    // half that renders as U+FFFD in the JSON an agent reads back.
     const value = `${"y".repeat(STRING_CLIP_CHARS - 1)}😀${"z".repeat(10)}`
     const clipped = clipStrings({ text: value }) as { text: string }
-    // No lone surrogate survives: a UTF-8 round-trip is lossless only when
-    // every surrogate is paired, and there is no replacement glyph.
     expect(Buffer.from(clipped.text, "utf8").toString("utf8")).toBe(clipped.text)
     expect(clipped.text).not.toContain("�")
-    // The emoji is kept whole (it is the final in-cap code point); only the
-    // trailing `z`s past the cap are clipped.
     expect(clipped.text).toBe(`${"y".repeat(STRING_CLIP_CHARS - 1)}😀…[+10 chars clipped]`)
   })
 })
@@ -281,17 +266,14 @@ describe("read-output cursor rules", () => {
     const p1 = await read(d1, { source: "terminal" })
     expect(t1.offsets).toEqual([undefined])
 
-    // Continuation passes the pinned offset through to the peek.
     const t2 = fakeTerminal({ pid: 42, offset: 160, text: "two\n" })
     const p2 = await read(deps(null, t2.peek), { cursor: p1.cursor ?? undefined })
     expect(t2.offsets).toEqual([100])
     expect(p2.terminal?.tail).toContain("two")
 
-    // A new pid = a new incarnation: typed error, never silent switching.
     const t3 = fakeTerminal({ pid: 43, offset: 5, text: "other\n" })
     await expectApiError(() => read(deps(null, t3.peek), { cursor: p2.cursor ?? undefined }), "SOURCE_CHANGED")
 
-    // Session gone on continuation is also SOURCE_CHANGED, not a fresh read.
     await expectApiError(() => read(deps(null, noTerminal()), { cursor: p2.cursor ?? undefined }), "SOURCE_CHANGED")
   })
 
@@ -438,20 +420,14 @@ describe("read-output terminal tail shaping", () => {
   })
 
   it("keeps the last line even when it alone exceeds the byte budget", () => {
-    // A single line larger than the byte cap (a minified dump / base64 blob
-    // with no newline) must not blank the whole tail — the read has to show
-    // something. Regression: the budget loop counted the final line first and
-    // set `start` past the end, returning an empty tail.
     const huge = "x".repeat(TERMINAL_TAIL_BYTES + 5000)
     const shaped = boundedTail(huge)
     expect(shaped.tail).toEqual([huge])
-    // Nothing older was dropped — there was only the one line.
     expect(shaped.truncated).toBe(false)
   })
 })
 
 describe("read-output in a directory several tasks share", () => {
-  // The newest session in the directory is a sibling's; the task's own is older.
   const calls: string[] = []
   const history = fakeHistory(
     ["s-mine", "s-sibling"],

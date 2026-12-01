@@ -1,5 +1,3 @@
-/** Prefix/terminal boundary regressions kept separate from the legacy dispatcher suite. */
-
 import type { KeyEvent } from "@opentui/core"
 import { bindByIds } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import {

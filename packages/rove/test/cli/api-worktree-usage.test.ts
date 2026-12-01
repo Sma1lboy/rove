@@ -1,9 +1,3 @@
-/**
- * `worktree-usage` — which checkouts count as a task's own, largest-first
- * ranking with unmeasured rows last, and that the real measurement splits
- * out the gitignored part of a worktree.
- */
-
 import { execFileSync } from "node:child_process"
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"

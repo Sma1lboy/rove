@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Child tasks in the real tree: nested under their parent with a marker for
- * where they run, and folded away behind a count, the most urgent state in the parent's one mark.
- */
 
 import { afterEach, expect, test } from "bun:test"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
@@ -58,7 +54,6 @@ test("a collapsed parent shows its child count, and one mark with the most urgen
   expect(lineWith(open, "check types")).toContain(dotsGlyph(litDots("waiting", 0)))
   expect(lineWith(open, "parent")).toContain("v")
 
-  // Folding is a click on the parent's fold glyph.
   const parentLine = lineWith(open, "parent")
   await mockMouse.click(parentLine.indexOf("v"), open.split("\n").indexOf(parentLine), 0)
 
@@ -66,7 +61,6 @@ test("a collapsed parent shows its child count, and one mark with the most urgen
   expect(folded).not.toContain("check types")
   expect(folded).not.toContain("port tree builder")
   const summary = lineWith(folded, "parent")
-  // One mark after the count: the row's own dots, carrying the hidden children's state.
   expect(summary.trimEnd()).toMatch(/› 2 [\u2801-\u28ff][\u2800-\u28ff]$/)
 })
 

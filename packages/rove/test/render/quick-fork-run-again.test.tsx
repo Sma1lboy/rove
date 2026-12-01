@@ -1,21 +1,3 @@
-/**
- * `runAgainTask` (`workspace/quick-fork.ts`) — the row menu's "Run again"
- * create path, driven against a stub orchestrator.
- *
- * Three properties fail SILENTLY if they break, which is why each is asserted
- * on what came out rather than on the call completing:
- *
- *  - The brief must reach the child VERBATIM. A re-run whose prompt lost its
- *    blank lines looks completely successful and runs something the user never
- *    wrote — the whole reason this path bypasses the single-line composer.
- *  - The child must inherit the SOURCE's fork point and engine, not the
- *    defaults, or the "same run, clean worktree" promise quietly becomes
- *    "some other run".
- *  - A task with no stored brief must create NOTHING. The menu withholds the
- *    entry, so reaching here means a stale row, and creating an empty task
- *    would be worse than doing nothing.
- */
-
 import { describe, expect, test } from "bun:test"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { runAgainTask } from "../../src/tui-react/workspace/quick-fork"
@@ -43,7 +25,6 @@ function task(over: Partial<Task> = {}): Task {
   }
 }
 
-/** Records what the flow asked the orchestrator to do. */
 function stub() {
   const created: Array<{ repo: string; baseRef: string; vendor: string }> = []
   const prompts: Array<{ id: string; prompt: string }> = []
@@ -81,8 +62,6 @@ describe("runAgainTask", () => {
 
     expect(id).toBe("child")
     expect(s.prompts).toEqual([{ id: "child", prompt: BRIEF }])
-    // The blank line and the trailing newline are the halves a flattening
-    // composer would have eaten.
     expect(s.prompts[0]?.prompt).toContain("\n\n")
     expect(s.prompts[0]?.prompt.endsWith("\n")).toBe(true)
     expect(s.errors).toEqual([])
@@ -93,7 +72,6 @@ describe("runAgainTask", () => {
     // biome-ignore lint/suspicious/noExplicitAny: structural stub.
     await runAgainTask(s.orch as any, task({ baseRef: "release/2", vendor: "codex" }), s.hooks)
     expect(s.created).toEqual([{ repo: "/repos/rove", baseRef: "release/2", vendor: "codex" }])
-    // And the new task is entered, so the brief's delivery mount actually runs.
     expect(s.entered).toEqual(["child"])
   })
 
@@ -107,8 +85,6 @@ describe("runAgainTask", () => {
   })
 
   test("a failed persist still returns the created task rather than erroring", async () => {
-    // The brief is already on its way to the tab by then; turning a created
-    // task into a failure would strand a worktree the user can see.
     const s = stub()
     const orch = { ...s.orch, setPrompt: async () => Promise.reject(new Error("daemon gone")) }
     // biome-ignore lint/suspicious/noExplicitAny: structural stub.

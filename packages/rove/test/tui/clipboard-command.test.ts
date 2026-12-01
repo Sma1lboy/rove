@@ -1,7 +1,3 @@
-/**
- * Pure-helper tests for system-clipboard command resolution.
- */
-
 import { describe, expect, test } from "vitest"
 import { resolveClipboardCopyCommand } from "../../src/lib/clipboard-command"
 
@@ -11,8 +7,6 @@ const all = () => true
 describe("resolveClipboardCopyCommand", () => {
   test("darwin → pbcopy, and null when even pbcopy is not on PATH", () => {
     expect(resolveClipboardCopyCommand("darwin", all)).toEqual(["pbcopy"])
-    // Probed like every other platform: an honest "no clipboard command" beats
-    // spawning one that exits non-zero where the caller now reads the status.
     expect(resolveClipboardCopyCommand("darwin", none)).toBeNull()
   })
 

@@ -1,8 +1,3 @@
-/**
- * Real git: `worktree add` writes its checkout meter into Rove's stderr pipe,
- * and creating a task's worktree reports it as whole percents.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -17,7 +12,6 @@ let prevHome: string | undefined
 let prevDelay: string | undefined
 
 function git(cwd: string, ...args: string[]): void {
-  // No auto gc/maintenance: `commit` detaches one that can still be writing `.git/objects` at teardown.
   const config = ["user.email=t@t", "user.name=t", "commit.gpgsign=false", "gc.auto=0", "maintenance.auto=false"]
   const r = spawnSync("git", [...config.flatMap((c) => ["-c", c]), ...args], {
     cwd,
@@ -31,7 +25,6 @@ beforeEach(() => {
   repo = path.join(tmpRoot, "repo")
   prevHome = process.env.ROVE_HOME_DIR
   process.env.ROVE_HOME_DIR = path.join(tmpRoot, "home")
-  // Git holds its meter back for two seconds; a small test repo checks out faster than that.
   prevDelay = process.env.GIT_PROGRESS_DELAY
   process.env.GIT_PROGRESS_DELAY = "0"
   fs.mkdirSync(repo, { recursive: true })

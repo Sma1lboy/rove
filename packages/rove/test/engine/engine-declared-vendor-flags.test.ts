@@ -1,17 +1,3 @@
-/**
- * Engine-DECLARED launch flags, proven with a NON-BUILT-IN engine.
- *
- * Both rules under test were data-driven at the gate and hardcoded at the
- * flag — `if (v === "codex")` for effort, `coerceVendorId(vendor) !== "claude"`
- * for the system prompt — so a declared level or protocol was accepted
- * everywhere and then dropped at launch, silently.
- *
- * Every case here uses an engine that is NOT literally named codex/claude:
- * a wrapper preset (`claudecpa`, declaring the claude protocol) and a fake
- * engine that declares `effortLevels` + `effortArgv`. Asserting on the
- * built-ins alone proves nothing — they were green while both bugs were live.
- */
-
 import { execFileSync } from "node:child_process"
 import {
   existsSync,
@@ -71,7 +57,6 @@ function writeState(state: Record<string, unknown>): void {
   writeFileSync(join(dir, "state.json"), JSON.stringify(state), "utf8")
 }
 
-/** A real wrapper preset: its own id + command, declaring the claude protocol. */
 function registerClaudeWrapper(): void {
   writeState({
     customEngineIds: ["claudecpa"],
@@ -85,8 +70,6 @@ beforeEach(() => {
   originalHome = process.env.ROVE_HOME_DIR
   originalClaudeConfigDir = process.env.CLAUDE_CONFIG_DIR
   process.env.ROVE_HOME_DIR = home
-  // Claude's transcript reader honours this, so the history assertions read
-  // fixtures under the temp home instead of the developer's ~/.claude.
   process.env.CLAUDE_CONFIG_DIR = join(home, ".claude")
   writeState({})
 })
@@ -105,14 +88,10 @@ afterEach(() => {
 
 describe("declared effort reaches the launch argv", () => {
   it("applies a NON-CODEX engine's own effortArgv", () => {
-    // The whole bug: this engine declares levels, so "high" passes the gate,
-    // shows in the picker and rides /api/engines — and an `if (v === "codex")`
-    // argv branch would then drop it with no error.
     expect(withEngineEffort(["fake-cli"], "fakeengine", "high")).toEqual(["fake-cli", "--reasoning", "high"])
   })
 
   it("drops a level for an engine that declares levels but no argv", () => {
-    // Honest refusal, not a guess: nothing here knows how to spell it.
     expect(withEngineEffort(["copilot"], "copilot", "high")).toEqual(["copilot"])
   })
 
@@ -146,16 +125,11 @@ describe("system-prompt protocols reach a wrapper engine", () => {
   it("injects the worktree protocol into a claudecpa launch", () => {
     registerClaudeWrapper()
     const argv = withWorktreeProtocol(["claudecpa"], "claudecpa", "t1", { status: on, notes: on })
-    // Without this, `experimental.autoStatus` never moves the card to
-    // in_review on a wrapper engine — the exact silent gap the removed
-    // `withClaudeSessionId` had.
     expect(argv).toContain("--append-system-prompt")
     expect(argv.join("\n")).toContain("api update --task-id t1 --status in_review")
   })
 
   it("still refuses an engine whose protocol is not claude", () => {
-    // A wrapper is not a blanket pass: kimi takes no --append-system-prompt,
-    // and passing one would kill the launch.
     writeState({
       customEngineIds: ["mykimi"],
       "engineCommand.mykimi": "kimi-wrapper",
@@ -165,16 +139,7 @@ describe("system-prompt protocols reach a wrapper engine", () => {
   })
 })
 
-/**
- * `docs/ENGINES.md` promises that setting `engineProtocol.<id>` makes "the
- * transcript reader, workspace-trust pre-answer, and first-message delivery
- * all apply". All three looked the entry up by the RAW preset id, which finds
- * the empty custom entry — so a wrapper got the trust dialog Rove is supposed
- * to pre-answer, read no history, and (on a kimi protocol) took its first
- * message on argv, where kimi reads it as an unknown subcommand and exits.
- */
 describe("a declared protocol reaches trust, delivery and history", () => {
-  /** A worktree with one claude transcript in the temp CLAUDE_CONFIG_DIR. */
   function seedClaudeTranscript(): string {
     const worktree = join(home, "wt")
     const dir = join(home, ".claude", "projects", encodeCwd(worktree))

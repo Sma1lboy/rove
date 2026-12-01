@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * One Workspace Host region throwing during render must not take its
- * siblings down, and the region must come back once its input changes or
- * the user clicks retry.
- */
 
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
@@ -19,7 +14,6 @@ let restoreConsole: () => void = () => {}
 beforeEach(() => {
   previousHome = process.env.ROVE_HOME_DIR
   process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-region-crash-"))
-  // React reports caught render failures to console.error; these are expected.
   const spy = spyOn(console, "error").mockImplementation(() => {})
   restoreConsole = () => spy.mockRestore()
 })

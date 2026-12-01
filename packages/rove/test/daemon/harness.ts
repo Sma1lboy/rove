@@ -1,15 +1,3 @@
-/**
- * Shared daemon test harness — ONE call boots a real daemon server on a
- * throwaway temp home + temp Unix socket with an injectable orchestrator
- * double; one call tears everything down (clients, raw sockets, server,
- * env, temp dir). One boot path shared by lazy-shutdown / channel-filter /
- * active-task-replay / activity-state (and mirrored by
- * scripts/perf-golden.ts), so every daemon integration test isolates the same
- * way: never the real `~/.rove`, never the default sockets — a test run on
- * the default pty-host socket sweeps the user's live engine sessions — and no
- * leaked clients or sockets between tests.
- */
-
 import { mkdtempSync, rmSync } from "node:fs"
 import { type Socket, connect } from "node:net"
 import { tmpdir } from "node:os"
@@ -19,12 +7,6 @@ import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { type DaemonServer, type DaemonServerOptions, startDaemonServer } from "@sma1lboy/rove-daemon/daemon/server"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 
-/**
- * Minimal orchestrator double — the daemon boot path only touches
- * `subscribeTasks` (fired once eagerly, warming the bus's `task.snapshot`
- * last-value) + `listTasks`. Tests that need more (e.g. `activeTaskSignal`
- * for the focus replay) pass overrides.
- */
 export function fakeOrchestrator(overrides: Record<string, unknown> = {}): Orchestrator {
   return {
     subscribeTasks: (listener: (snapshot: unknown[]) => void) => {
@@ -33,14 +15,12 @@ export function fakeOrchestrator(overrides: Record<string, unknown> = {}): Orche
     },
     listTasks: () => [],
     getTask: () => undefined,
-    // `turn-complete` asks before snapshotting; no task here has a worktree.
     canCheckpoint: () => false,
     settleProjectRows: async () => {},
     ...overrides,
   } as unknown as Orchestrator
 }
 
-/** Poll `cond` every 10ms until true or the timeout elapses. Returns the final value. */
 export async function waitFor(cond: () => boolean, timeoutMs = 2000): Promise<boolean> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
@@ -50,7 +30,6 @@ export async function waitFor(cond: () => boolean, timeoutMs = 2000): Promise<bo
   return cond()
 }
 
-/** A wire frame as decoded off the raw socket — loose on purpose (adversarial tests). */
 export interface RawWireFrame {
   readonly type?: string
   readonly id?: string
@@ -59,31 +38,19 @@ export interface RawWireFrame {
   readonly error?: { readonly message: string; readonly name?: string }
 }
 
-/**
- * A raw JSON-lines connection to the daemon socket, below `RoveDaemonClient`
- * — for sending malformed/adversarial bytes and asserting on the exact
- * response frames.
- */
 export interface RawDaemonSocket {
   readonly socket: Socket
-  /** Every frame the daemon has written to this connection, in order. */
   readonly frames: readonly RawWireFrame[]
   sendLine(line: string): void
-  /** Convenience: send a well-formed request frame. */
   request(name: string, payload?: unknown, id?: string): void
-  /** Resolve the first already-received or future frame matching `match`. */
   nextFrame(match: (frame: RawWireFrame) => boolean, timeoutMs?: number): Promise<RawWireFrame>
   destroy(): void
 }
 
 export interface DaemonHarnessOptions {
   orchestrator?: Orchestrator
-  /** Overrides merged over the harness defaults (every poller/watcher off). */
   server?: Partial<DaemonServerOptions>
-  /** Env vars to set for the daemon's lifetime; restored on `close()`. */
   env?: Record<string, string>
-  /** Write into the temp home BEFORE the daemon boots — for state the daemon
-   *  only reads at start (the plugin registry, for one). */
   seedHome?: (dir: string) => void
 }
 
@@ -92,9 +59,7 @@ export interface DaemonHarness {
   readonly socketPath: string
   readonly pidPath: string
   readonly server: DaemonServer
-  /** A tracked socket client — auto-closed by `close()`. */
   client(): RoveDaemonClient
-  /** A tracked raw JSON-lines connection — auto-destroyed by `close()`. */
   rawSocket(): Promise<RawDaemonSocket>
   close(): Promise<void>
 }
@@ -104,8 +69,6 @@ export async function bootDaemonHarness(opts: DaemonHarnessOptions = {}): Promis
   const socketPath = join(dir, "daemon.sock")
   const pidPath = join(dir, "daemon.pid")
 
-  // Point every ambient home-dir read at the temp home BEFORE boot, plus any
-  // test-specific knobs (grace/TTL envs are read once at server start).
   const savedEnv = new Map<string, string | undefined>()
   const setEnv = (key: string, value: string): void => {
     if (!savedEnv.has(key)) savedEnv.set(key, process.env[key])
@@ -161,9 +124,7 @@ export async function bootDaemonHarness(opts: DaemonHarnessOptions = {}): Promis
             if (line.trim().length > 0) {
               try {
                 frames.push(JSON.parse(line) as RawWireFrame)
-              } catch {
-                /* the daemon never writes garbage; ignore partial teardown noise */
-              }
+              } catch {}
             }
             nl = buffer.indexOf("\n")
           }

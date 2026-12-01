@@ -29,9 +29,7 @@ describe("applyDisplayOverlay", () => {
     expect(out.backgroundPanel.a).toBe(0)
     expect(out.background.toInts().slice(0, 3)).toEqual(base.background.toInts().slice(0, 3))
     expect(out.backgroundPanel.toInts().slice(0, 3)).toEqual(base.backgroundPanel.toInts().slice(0, 3))
-    // The composer body tint survives so input stays legible…
     expect(out.backgroundElement).toBe(base.backgroundElement)
-    // …and the dialog card stays opaque so overlays stay readable.
     expect(out.backgroundDialog).toBe(base.backgroundDialog)
   })
 
@@ -40,7 +38,6 @@ describe("applyDisplayOverlay", () => {
 
     it("guards host-backed warning without changing warning on opaque surfaces", () => {
       const out = applyDisplayOverlay(base, "primary", true, lightHost)
-      // These sit directly on the host terminal background.
       expect(contrastRatio(out.text, lightHost)).toBeGreaterThanOrEqual(4.5)
       expect(contrastRatio(out.textMuted, lightHost)).toBeGreaterThanOrEqual(4.5)
       expect(out.warningOnHost).toBeDefined()
@@ -48,7 +45,6 @@ describe("applyDisplayOverlay", () => {
       expect(out.warning).toBe(base.warning)
       expect(contrastRatio(out.warning, out.backgroundDialog)).toBeGreaterThanOrEqual(4.5)
       expect(contrastRatio(out.warning, out.backgroundElement)).toBeGreaterThanOrEqual(4.5)
-      // …and the lift moves away from the light host, not toward it.
       expect(out.textMuted.toInts()[0]).toBeLessThan(base.textMuted.toInts()[0])
     })
 
@@ -122,7 +118,6 @@ describe("skylight", () => {
           .filter(({ ink, surface }) => contrastRatio(theme[ink], theme[surface]) < 4.5)
           .map(({ ink, surface }) => `${ink} on ${surface}`),
       ).toEqual([])
-      // A selected list row paints selectedListItemText on the primary fill.
       expect(contrastRatio(theme.selectedListItemText, theme.primary)).toBeGreaterThanOrEqual(4.5)
     },
   )

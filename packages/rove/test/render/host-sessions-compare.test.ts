@@ -1,18 +1,3 @@
-/**
- * `sameSessions` — the comparator that decides whether a pty-host poll
- * rebuilds the sidebar tree.
- *
- * It lives behind a gate that is OFF under every runner: `pollingAllowed()`
- * exists so a mounted sidebar cannot pin the shared PTY client and strand
- * `pty-hosted.test.ts`, and nothing passes `enabled = true`. So the poll body
- * and this comparator never executed in any track. The function is pure, so a
- * direct test is the whole of it — and it belongs on the render track because
- * its module value-imports react, which vitest's node environment never runs.
- *
- * Too loose and a renamed tab never shows; too tight and a quiet host
- * re-renders the tree every two seconds forever.
- */
-
 import { describe, expect, test } from "bun:test"
 import type { LiveSession } from "../../src/tui-react/panes/sidebar/orphan-tabs"
 import { sameSessions } from "../../src/tui-react/panes/sidebar/use-host-sessions"
@@ -24,12 +9,7 @@ describe("sameSessions", () => {
   test("reports a change on each field the tree reads", () => {
     expect(sameSessions([session()], [session({ key: "task-2:tab-1" })])).toBe(false)
     expect(sameSessions([session()], [session({ alive: false })])).toBe(false)
-    // The title projection is the reason this comparator got fields at all.
     expect(sameSessions([session()], [session({ title: "codex" })])).toBe(false)
-    // A host death turns live sessions into freeze-restored corpses in place:
-    // same key, same title, and `alive` was already false for other reasons.
-    // If this field is not compared, the row keeps the glyph that says
-    // "nothing to do here" until some unrelated field happens to move.
     expect(sameSessions([session()], [session({ restored: true })])).toBe(false)
     expect(sameSessions([session({ restored: true })], [session({ restored: true })])).toBe(true)
   })

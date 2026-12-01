@@ -42,14 +42,11 @@ describe("remoteRepoKey / isRemoteRepoKey", () => {
   it("encodes ssh://user@host[:port][/basePath] and round-trips through resolveRepoRoot", () => {
     expect(remoteRepoKey("box", "dev", 2222)).toBe("ssh://dev@box:2222")
     expect(remoteRepoKey("box", "dev")).toBe("ssh://dev@box")
-    // The base path is part of the identity: it is the only thing that tells
-    // two projects on one host+user apart.
     expect(remoteRepoKey("box", "dev", 2222, "/srv/work")).toBe("ssh://dev@box:2222/srv/work")
     expect(remoteRepoKey("box", "dev", undefined, "srv/work")).toBe("ssh://dev@box/srv/work")
     expect(remoteRepoKey("box", "dev", undefined, "/srv/work/")).toBe("ssh://dev@box/srv/work")
     expect(isRemoteRepoKey("ssh://dev@box")).toBe(true)
     expect(isRemoteRepoKey("/Users/dev/proj")).toBe(false)
-    // resolveRepoRoot must NOT canonicalize a remote key (no local path to ask git about).
     expect(resolveRepoRoot("ssh://dev@box:2222")).toBe("ssh://dev@box:2222")
   })
 })
@@ -76,11 +73,6 @@ describe("addRemoteRepo", () => {
     expect(getSavedRepos().filter((r) => r === "ssh://dev@box/a")).toHaveLength(1)
   })
 
-  // Two repos on one host+user are two projects. Keying without the base path
-  // made the second registration overwrite the first's config in place and
-  // report it as "updated remote project" — the user asked for a second
-  // project and silently lost the first, and repoA's tasks then resolved
-  // their worktree root under repoB.
   it("keeps two projects on one host+user distinct", () => {
     const a = addRemoteRepo({ host: "box", user: "dev", basePath: "/a", auth: { kind: "key" } })
     const b = addRemoteRepo({ host: "box", user: "dev", basePath: "/b", auth: { kind: "key" } })
@@ -92,9 +84,6 @@ describe("addRemoteRepo", () => {
     expect(getSavedRepos().filter((r) => r.startsWith("ssh://dev@box"))).toHaveLength(2)
   })
 
-  // A project registered before the key carried its base path keeps its
-  // pathless key — its tasks store that string as `task.repo`, so minting the
-  // new key would strand them behind a second, config-less sidebar row.
   it("updates a legacy pathless registration in place", () => {
     mkdirSync(dirname(kvStatePath()), { recursive: true })
     writeFileSync(
@@ -149,10 +138,6 @@ describe("execHostForRepo", () => {
     expect(execHostForRepo("ssh://ghost@nowhere").isRemote).toBe(false)
   })
 
-  // The whole point of the controlPath cache (exec/resolve.ts) is that repeat
-  // calls for the same remote project reuse ONE RemoteExecHost instance
-  // instead of paying its sync ControlMaster `-O check` (see exec-host.ts)
-  // on every git operation.
   it("caches the RemoteExecHost instance by controlPath across repeat calls", () => {
     const { key } = addRemoteRepo({ host: "box", user: "dev", basePath: "/srv", auth: { kind: "key" } })
     const first = execHostForRepo(key)
@@ -168,10 +153,6 @@ describe("execHostForRepo", () => {
   })
 })
 
-// The intent-named seam queries: callers around ensureSession/spawning ask
-// these instead of deriving remoteness per call site (`isRemoteRepoKey(...)
-// ? repo : undefined`, `.isRemote || existsSync`, `.isRemote ? homeDir() :
-// cwd`). A third adapter must only change `exec/`, never the call sites.
 describe("remoteKeyForRepo", () => {
   it("passes a remote ssh:// key through and drops local/absent repos", () => {
     expect(remoteKeyForRepo("ssh://dev@box:2222")).toBe("ssh://dev@box:2222")
@@ -183,13 +164,12 @@ describe("remoteKeyForRepo", () => {
 
 describe("worktreeUsable", () => {
   it("local paths keep the real on-disk check", () => {
-    expect(worktreeUsable(home)).toBe(true) // the temp home exists
+    expect(worktreeUsable(home)).toBe(true)
     expect(worktreeUsable(join(home, "definitely-missing"))).toBe(false)
   })
 
   it("a path under a remote project's basePath is trusted without a local stat", () => {
     addRemoteRepo({ host: "box", user: "dev", basePath: "/srv/work", auth: { kind: "key" } })
-    // Doesn't exist locally — must still be usable (it lives on the remote).
     expect(worktreeUsable("/srv/work/rove-task-1")).toBe(true)
   })
 })
@@ -197,7 +177,6 @@ describe("worktreeUsable", () => {
 describe("localSpawnCwd", () => {
   it("falls back to the local home dir for a remote worktree path", () => {
     addRemoteRepo({ host: "box", user: "dev", basePath: "/srv/work", auth: { kind: "key" } })
-    // ROVE_HOME_DIR (= the temp home) overrides os.homedir() in env.homeDir().
     expect(localSpawnCwd("/srv/work/rove-task-1")).toBe(home)
   })
 })

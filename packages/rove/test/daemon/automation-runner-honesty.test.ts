@@ -4,11 +4,6 @@ import { runAutomationOnce, sweepAutomations } from "@sma1lboy/rove-daemon/daemo
 import { describe, expect, it } from "vitest"
 import { HOUR, NOW, REPO, automation, fakeDeps, tempStore } from "./automation-runner-fixtures.ts"
 
-/**
- * A schedule is the only thing in Rove that acts with nobody watching, so the
- * queue that says "this needs you" is the only place its failures can land.
- * These pin the two rules that make that queue readable rather than noise.
- */
 describe("routine failures in the Inbox", () => {
   it("files one episode per ROUTINE, however many firings fail", async () => {
     const store = await tempStore()
@@ -20,9 +15,6 @@ describe("routine failures in the Inbox", () => {
     for (let firing = 0; firing < 10; firing += 1) {
       await runAutomationOnce(deps as never, a, { scheduledFor: NOW, trigger: "scheduled" })
     }
-    // A fresh-task routine mints a new task every firing, so an episode keyed
-    // on the task would be 10 rows here — and 1,440 a day for a broken
-    // per-minute schedule.
     expect(episodes.size).toBe(1)
     expect(episodes.get(a.id)).toMatchObject({ name: "audit", status: "dispatch_failed" })
   })
@@ -52,7 +44,6 @@ describe("routine failures in the Inbox", () => {
     expect(episodes.size).toBe(1)
 
     const healthy = fakeDeps({ store, start: async () => ({ started: true }) })
-    // Same episode map: a fixed routine must not keep a permanent scar.
     healthy.episodes.set(a.id, { name: "audit", status: "dispatch_failed", taskId: null })
     await runAutomationOnce(healthy.deps as never, a, { scheduledFor: NOW, trigger: "scheduled" })
     expect(healthy.episodes.size).toBe(0)
@@ -61,8 +52,6 @@ describe("routine failures in the Inbox", () => {
   it("stays quiet for a precheck that found nothing to do", async () => {
     const store = await tempStore()
     const { deps, episodes } = fakeDeps({ store })
-    // `false` exits non-zero: healthy, and filing it would train the user to
-    // ignore the queue.
     await runAutomationOnce(
       deps as never,
       await store.create(automation({ precheck: { command: "false", timeoutSeconds: 5 } })),
@@ -75,18 +64,9 @@ describe("routine failures in the Inbox", () => {
   })
 })
 
-/**
- * The sweep is serial and its ticker drops re-entrant ticks, so one slow
- * precheck stalls every routine behind it. The stall is survivable; a history
- * that does not mention it is not — `latestCronAtOrBefore` returns only the
- * newest occurrence, so the ones passed over used to leave no trace at all.
- */
 describe("occurrences the sweep never reached", () => {
   it("records how many were passed over, and when the first was due", async () => {
     const store = await tempStore()
-    // Armed for 09:55; the sweep only gets here at 10:00, so 09:55 (the one it
-    // was armed for) through 09:59 are occurrences that will never run — five
-    // of a per-minute schedule. 10:00 is the one it does run.
     const created = await store.create({
       name: "minute",
       repo: REPO,
@@ -111,14 +91,10 @@ describe("occurrences the sweep never reached", () => {
     const runs = store.runsFor(created.id)
     const gap = runs.find((run) => run.status === "skipped_missed")
     expect(gap?.error).toBe(`5 earlier occurrences never ran (from ${new Date(NOW - 5 * 60_000).toISOString()})`)
-    // The occurrence it DID reach still runs — the gap row is a record, not a
-    // replacement for the firing.
     expect(runs.some((run) => run.status === "dispatched")).toBe(true)
   })
 
   it("stays silent when the sweep arrived on time", async () => {
-    // Armed one minute ago, swept now: the healthy case, and the one that must
-    // not grow a second row.
     const store = await tempStore(() => NOW - 60_000)
     const created = await store.create({
       name: "minute",
@@ -135,8 +111,6 @@ describe("occurrences the sweep never reached", () => {
 
 describe("a routine resumed after a pause", () => {
   it("waits for its next occurrence instead of reporting the pause as missed runs", async () => {
-    // Daily 09:00, paused Monday 10:00, resumed Friday 09:30, swept at 10:00:
-    // Tue–Fri 09:00 were never due, so nothing fires and nothing is "missed".
     let clock = NOW - 4 * 24 * HOUR
     const store = await tempStore(() => clock)
     const created = await store.create(automation())

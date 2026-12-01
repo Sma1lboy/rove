@@ -1,8 +1,3 @@
-/**
- * `worktree-reclaim` — removes the candidates' worktrees, never forced, and
- * reports each one it left alone with a code instead of stopping the batch.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { createDaemonHandlerRegistry, dispatchDaemonRequest } from "@sma1lboy/rove-daemon/daemon/server"
 import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/server"

@@ -1,19 +1,9 @@
-/**
- * Behavioral tests for the IO half of editor-launch.ts that
- * `editor-launch.test.ts` leaves out (that file only covers the pure
- * command builders). `Bun.spawn` is stubbed with a tiny fake that only
- * needs to answer `.exited` — both `binaryAvailable` (a `command -v` probe)
- * and `fileHasDiff` (`git diff --quiet`) only ever read the exit code, never
- * stdout/stderr. `getPersistedString` (state/repos) is mocked so
- * `resolveEditorCommand` doesn't touch a real state.json.
- */
-
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 const state = vi.hoisted(() => ({
   persisted: {} as Record<string, string | undefined>,
-  binaryExitCode: 0, // `sh -c "command -v …"` exit code
-  diffExitCode: 1, // `git diff --quiet` exit code (1 = has a diff)
+  binaryExitCode: 0,
+  diffExitCode: 1,
 }))
 
 vi.mock("@sma1lboy/rove-core/state/repos.ts", () => ({
@@ -121,7 +111,7 @@ describe("resolveEditorCommand", () => {
 
   test("auto with no env falls back to probing AUTO_EDITOR_CANDIDATES in order", async () => {
     state.persisted["editor.kind"] = "auto"
-    state.binaryExitCode = 0 // every candidate "found" — first one (nvim) wins
+    state.binaryExitCode = 0
     await expect(editorLaunch.resolveEditorCommand("/wt/a.ts")).resolves.toEqual({
       bin: "nvim",
       command: "nvim '/wt/a.ts'",

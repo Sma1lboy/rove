@@ -1,21 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The rail's drag grip, against real mouse events.
- *
- * Every claim here is one a props-level assertion cannot make, because what
- * breaks is ROUTING, not arithmetic. opentui hands pointer capture to whatever
- * sits under the cursor on the first motion report, so a grip that is one cell
- * wide is handed the press and then never hears from the gesture again — and
- * that failure renders identically to a working grip. The component mounts,
- * the handlers exist, and the rail simply never moves.
- *
- * So these mount the real split — grip on the rail's edge, gesture finished by
- * the row that holds the panes — and drive press → travel → release through
- * the renderer's own mouse pipeline. A version that expanded the grip on press
- * instead passed a browser driver (which pauses 30ms between press and move,
- * long enough for a React commit) and failed here, which is the honest answer:
- * a real flick of the wrist does not wait for a frame either.
- */
 
 import { expect, test } from "bun:test"
 import { useSidebarResizeGesture } from "../../src/tui-react/workspace/sidebar-resize-gesture"
@@ -23,11 +6,9 @@ import { SidebarResizeGrip } from "../../src/tui-react/workspace/sidebar-resize-
 import { renderComponent } from "./harness"
 
 const RAIL_WIDTH = 24
-/** The grip's own column: the rail's last cell, zero-indexed. */
 const EDGE_X = RAIL_WIDTH - 1
 const ROW_Y = 6
 
-/** The workspace's shape in miniature: a pane row with a rail inside it. */
 function Workspace(props: {
   onResize?: (w: number) => void
   onRelease?: (w: number) => void
@@ -56,8 +37,6 @@ test("a drag that leaves the grip still resizes, by the cursor's travel", async 
   })
 
   await mockMouse.pressDown(EDGE_X, ROW_Y)
-  // Each step leaves the grip's column further behind — the case that silently
-  // did nothing while the grip tried to own the gesture itself.
   await mockMouse.moveTo(30, ROW_Y)
   await mockMouse.moveTo(38, ROW_Y)
   await mockMouse.moveTo(45, ROW_Y)
@@ -65,8 +44,6 @@ test("a drag that leaves the grip still resizes, by the cursor's travel", async 
   await rerender()
 
   expect(widths.length).toBeGreaterThan(0)
-  // Offset from the press, not the cursor's absolute column: the gesture never
-  // learns where the rail's left edge is, so the two only agree by accident.
   expect(widths.at(-1)).toBe(RAIL_WIDTH + (45 - EDGE_X))
 })
 
@@ -77,8 +54,6 @@ test("dragging anywhere else in the workspace resizes nothing", async () => {
     height: 12,
   })
 
-  // Same row, same handler — but the press never touched the grip, so this is
-  // somebody selecting text in a pane, not a resize.
   await mockMouse.pressDown(40, ROW_Y)
   await mockMouse.moveTo(50, ROW_Y)
   await mockMouse.release(50, ROW_Y)
@@ -118,8 +93,6 @@ test("two quick drags are two resizes, not a double-click", async () => {
   await mockMouse.release(40, ROW_Y)
   await rerender()
 
-  // Both releases land inside the double-click window, and both gestures
-  // MOVED: setting a width twice in a row must not throw the second one away.
   expect(resets).toBe(0)
 })
 

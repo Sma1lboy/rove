@@ -1,12 +1,3 @@
-/**
- * Story-drawer EVENTS feed view model (lib/issue-events-core.ts).
- *
- * The daemon's ring hands over loosely-typed `detail` records, so what can
- * silently go wrong is pinned here: which fragment wins per kind, a detail
- * whose shape isn't what the kind implies, and the tail-of-the-ring +
- * newest-last ordering the section renders.
- */
-
 import type { RecentTaskEvent } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { detailFragment, eventRows } from "@sma1lboy/rove-client/lib/issue-events-core.ts"
 import { describe, expect, it } from "vitest"

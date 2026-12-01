@@ -1,10 +1,3 @@
-/**
- * `peekRing` — the pure half of `pty.peek` (read-only ring snapshot for
- * `rove api read-output`'s terminal fallback). Exercised directly with a
- * fake session view: slicing math and the missing-key shape must hold
- * without ever attaching to or spawning a PTY.
- */
-
 import { type PtyRingView, peekRing } from "@sma1lboy/rove-daemon/daemon/pty-observability"
 import { describe, expect, it } from "vitest"
 
@@ -50,13 +43,11 @@ describe("peekRing", () => {
   })
 
   it("accounts for trimmed bytes: window offsets stay comparable across trims", () => {
-    // 100 bytes were trimmed away; the ring holds the last 11.
     const trimmed = view(["hello ", "world"], 100)
     const inWindow = peekRing(trimmed, 106)
     expect(inWindow.sinceValid).toBe(true)
     expect(Buffer.from(inWindow.data, "base64").toString("utf8")).toBe("world")
 
-    // An offset older than the window falls back to the full ring, labeled.
     const stale = peekRing(trimmed, 50)
     expect(stale.sinceValid).toBe(false)
     expect(Buffer.from(stale.data, "base64").toString("utf8")).toBe("hello world")

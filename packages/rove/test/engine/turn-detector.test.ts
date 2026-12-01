@@ -17,10 +17,6 @@ describe("latestCodexCompletionMarkerFromJsonl", () => {
     expect(marker?.timestampMs).toBe(Date.parse("2026-05-29T01:00:03.000Z"))
   })
 
-  // The bug: a REAL codex rollout never writes a top-level `turn.completed` —
-  // completion is an `event_msg` whose flattened EventMsg tag is task_complete /
-  // turn_complete / turn_aborted. Without this arm codex turns never reached
-  // "done" (background toast / unread badge never fired).
   test("recognizes an event_msg task_complete as the completion marker (real rollout)", () => {
     const raw = [
       JSON.stringify({ type: "response_item", timestamp: "2026-05-29T01:00:00.000Z", payload: { type: "message" } }),
@@ -77,9 +73,6 @@ describe("latestClaudeCompletionMarkerFromJsonl", () => {
     expect(marker?.timestampMs).toBe(Date.parse("2026-05-29T01:00:04.000Z"))
   })
 
-  // The bug: Claude Code appends one assistant record per STEP, and ~95% of
-  // them are `stop_reason: "tool_use"` — mid-turn. Minting a completion for
-  // those made the daemon's lapse watchdog idle a working engine at the TTL.
   test("a mid-turn tool_use record is NOT a completion", () => {
     expect(latestClaudeCompletionMarkerFromJsonl(toolUse("2026-05-29T01:00:05.000Z"), "session")).toBeNull()
   })
@@ -95,18 +88,12 @@ describe("latestClaudeCompletionMarkerFromJsonl", () => {
     expect(marker?.timestampMs).toBe(Date.parse("2026-05-29T01:00:09.000Z"))
   })
 
-  // Allowlist, not `!== "tool_use"`: pause_turn is mid-turn too, and so is
-  // whatever mid-turn value the API adds next.
   test("pause_turn and a missing stop_reason are both mid-turn", () => {
     expect(latestClaudeCompletionMarkerFromJsonl(assistant("2026-05-29T01:00:07.000Z", "pause_turn"))).toBeNull()
     expect(latestClaudeCompletionMarkerFromJsonl(assistant("2026-05-29T01:00:08.000Z"))).toBeNull()
   })
 })
 
-// The mtime gate matters because the Ops pane calls latestCompletion from a
-// 1.5s poll for the whole pane lifetime: without it every poll re-read and
-// re-parsed multi-MB session JSONLs that hadn't changed. The cache must be
-// invisible (same markers as a fresh parse) and keyed strictly on mtime.
 describe("ClaudeTurnDetector mtime gating", () => {
   const record = (ts: string) =>
     JSON.stringify({
@@ -128,10 +115,10 @@ describe("ClaudeTurnDetector mtime gating", () => {
 
     const first = await detector.latestCompletion("/wt")
     const second = await detector.latestCompletion("/wt")
-    expect(reads).toHaveLength(1) // second poll served from the mtime memo
+    expect(reads).toHaveLength(1)
     expect(second).toEqual(first)
 
-    mtime = 2000 // the engine appended — mtime advanced, must re-read
+    mtime = 2000
     await detector.latestCompletion("/wt")
     expect(reads).toHaveLength(2)
   })

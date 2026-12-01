@@ -1,13 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Render contract for the New task folder picker popover:
- *   - Clean search input (`Search folders...`) with `No folder`, `Recent`, and `Open folder…`.
- *   - Unique basenames render cleanly without full path clutter; duplicate basenames
- *     show their parent directory muted so each row stays distinguishable and submits its own path.
- *   - `Open folder…` opens the in-TUI folder browser starting at the active folder's parent,
- *     marks git repos, and lets the user pick a sibling or nested folder directly.
- *   - Typing a path directly in the search box still browses subdirectories verbatim.
- */
 
 import { expect, test } from "bun:test"
 import { execSync } from "node:child_process"
@@ -20,7 +11,6 @@ import { act, isolateHome, renderComponent, settle } from "./harness"
 
 isolateHome()
 
-/** A repo whose PARENT path is long enough to crowd the row. */
 function repoUnderLongParent(name: string): string {
   const parent = mkdtempSync(join(tmpdir(), "rove-reponame-with-a-deliberately-long-parent-path-"))
   const dir = join(parent, name)
@@ -103,7 +93,6 @@ test("a resolved repo shows its clean NAME with ✓ in Recent, and submits the f
   expect(f).toContain("quokka")
   expect(f).toContain("✓")
   expect(f).toContain("+ Open folder…")
-  // Unique basename stays clean — no noisy parent path dumped beside it.
   const parent = dir.slice(0, dir.lastIndexOf("/") + 1)
   expect(f).not.toContain(parent.slice(0, 30))
 
@@ -121,16 +110,13 @@ test("duplicate basenames show their parent directories and submit the chosen pa
 
   await pressTab(h, TO_REPO)
   const f = await h.frame()
-  // Both share the basename `app`, so their parent dirs render muted to tell them apart.
   expect(f).toContain("app")
   expect(f).toContain(a.slice(0, 20))
 
-  // Pick the second `app` (cursor starts on `a` at index 1, so one Down lands on `b`).
   act(() => h.mockInput.pressArrow("down"))
   await settle()
   act(() => h.mockInput.pressEnter())
   await settle()
-  // Extra repos stop sits before baseRef; walk to baseRef and commit.
   await pressTab(h, 1)
   await commit(h)
   expect(h.submitted).toHaveLength(1)
@@ -147,14 +133,12 @@ test("Open folder… browses sibling directories and picks an unsaved git repo d
   await pressTab(h, TO_REPO)
   await click(h, "Open folder…")
   const browseFrame = await h.frame()
-  // Starts in `alpha`'s parent directory, listing sibling `beta-sibling/` with a git badge.
   expect(browseFrame).toContain("beta-sibling/")
   expect(browseFrame).toContain("git")
   expect(browseFrame).toContain("← Back")
 
   await click(h, "beta-sibling/")
   expect(await h.frame()).toContain("beta-sibling")
-  // Picking `beta-sibling` advanced directly to `baseRef`; Enter picks branch, second Enter commits.
   await commit(h)
   expect(h.submitted).toHaveLength(1)
   expect(h.submitted[0]).toMatchObject({ repo: sibling })
@@ -170,20 +154,17 @@ test("Open folder… steps in with l, steps back with h, confirms with enter, an
 
   await pressTab(h, TO_REPO)
   await click(h, "+ Open folder…")
-  // Paste a quoted filepath into Open folder… and confirm with Enter.
   await act(async () => h.mockInput.typeText(`"${pasted}"`))
   await settle()
   act(() => h.mockInput.pressEnter())
   await settle()
   expect(await h.frame()).toContain("pasted-app")
 
-  // Reopen Open folder… from `pasted-app`: lands in `root` with `group/` listed and key hint shown.
   await click(h, "pasted-app")
   await click(h, "+ Open folder…")
   const rootFrame = await h.frame()
   expect(rootFrame).toContain("h/← back · l/→ open · enter select · esc return")
   expect(rootFrame).toContain("group/")
-  // Move up from `pasted-app/` to `group/`, step IN with `l`, step BACK with `h`, step IN again with `l`, then confirm with Enter.
   act(() => h.mockInput.pressArrow("up"))
   await settle()
   act(() => h.mockInput.pressKey("l"))
@@ -208,7 +189,6 @@ test("pasting a full path with a trailing slash or file:// URI confirms that exa
   const h = await mount("", [])
 
   await pressTab(h, TO_REPO)
-  // Trailing slash lists `src/` below the input, yet Enter without arrowing down must pick `dir` itself.
   await act(async () => h.mockInput.typeText(`${dir}/`))
   await settle()
   act(() => h.mockInput.pressEnter())
@@ -217,7 +197,6 @@ test("pasting a full path with a trailing slash or file:// URI confirms that exa
   expect(h.submitted).toHaveLength(1)
   expect(h.submitted[0]).toMatchObject({ repo: dir })
 
-  // A Linux file:// URI pasted directly into Search folders... resolves and submits cleanly too.
   await click(h, "pasted-with-children")
   const dir2 = repo("from-file-uri")
   await act(async () => h.mockInput.typeText(`file://${dir2}`))

@@ -1,10 +1,3 @@
-/**
- * Landing and syncing a task that spans several repos, end to end through the
- * Orchestrator with real git: every repo is probed before anything merges, the
- * merge order is the picked order, the first conflict stops the run with earlier
- * repos landed, and a re-run resumes.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -73,7 +66,6 @@ afterEach(() => {
   fs.rmSync(tmpRoot, { recursive: true, force: true })
 })
 
-/** A two-repo task whose workers committed `web.txt` in web and `api.txt` in api. */
 async function workedTask(): Promise<{ task: Task; webWt: string; apiWt: string }> {
   const created = await orch.createTask({ repo: web, title: "land both", extraRepos: [{ repo: api }] })
   const webWt = await orch.ensureWorktree(created.id)
@@ -117,7 +109,6 @@ describe("landing a multi-repo task", () => {
 
   test("a conflict in the second repo stops there with the first landed, and a re-run resumes", async () => {
     const { task, webWt, apiWt } = await workedTask()
-    // `api`'s base moves the same file the worker changed.
     commitFile(apiWt, "clash.txt", "from the worker\n", "worker clash")
     commitFile(api, "clash.txt", "from main\n", "main clash")
 
@@ -127,10 +118,8 @@ describe("landing a multi-repo task", () => {
     expect(first.repos?.map((r) => r.status)).toEqual(["landed", "conflict"])
     expect(git(api, "status", "--porcelain")).toBe("")
     expect(fs.existsSync(path.join(web, "web.txt"))).toBe(true)
-    // Nothing is removed while a repo is unlanded: the engine may still be fixing it.
     expect(fs.existsSync(webWt) && fs.existsSync(apiWt)).toBe(true)
 
-    // Resolve in the worker's api worktree by merging the base into it.
     spawnSync("git", ["merge", "main"], { cwd: apiWt, encoding: "utf8" })
     fs.writeFileSync(path.join(apiWt, "clash.txt"), "resolved\n")
     git(apiWt, "add", ".")
@@ -188,7 +177,6 @@ describe("landing a multi-repo task", () => {
     expect(fs.existsSync(webWt) && fs.existsSync(apiWt)).toBe(true)
     expect(torndown).toEqual([])
 
-    // Landing an extra afterwards removes only that extra; the engine's directory stays.
     await orch.landTask(task.id, { repo: "api" })
     expect(torndown).toEqual([])
     expect(fs.existsSync(apiWt)).toBe(false)
@@ -236,7 +224,6 @@ describe("landing a multi-repo task", () => {
       ["web", "skipped"],
       ["api", "ready"],
     ])
-    // The top level answers the one-repo question: the repo that would land.
     expect(pf.branch).toBe(task.extraRepos?.[0]?.branch)
     expect(pf.refusal).toBeUndefined()
   })

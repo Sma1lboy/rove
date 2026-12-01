@@ -1,15 +1,3 @@
-/**
- * `~/.rove/secrets.json` (`src/state/secrets.ts`).
- *
- * The interesting cases are all about what must NOT happen: a key must not
- * reach a caller that only asked whether one exists, a concurrent writer must
- * not erase one, a crash must not leave one lying in a file nobody reads, and
- * an environment variable must not be quietly outranked by a stored value.
- *
- * `ROVE_HOME_DIR` points at a per-test tmpdir throughout, so the operator's
- * real `~/.rove/secrets.json` is never read or written.
- */
-
 import { spawn } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -51,18 +39,12 @@ describe("writeSecret / readSecret", () => {
   it.skipIf(process.platform === "win32")(
     "writes the file owner-only, and never lands a world-readable version of it",
     () => {
-      // Mode on the staging file, not a chmod after the rename: between a 0644
-      // create and a later chmod there is a window where the key is readable by
-      // anyone on the box. (POSIX only — on Windows the ACL decides, which is
-      // why the docs do not promise 0600 there.)
       writeSecret("TYPESAFE_API_KEY", "sk-live-abcd")
       expect(fs.statSync(secretsPath()).mode & 0o777).toBe(0o600)
     },
   )
 
   it("removes the FILE when the last key is cleared, not just the key", () => {
-    // Absence is the signal callers read as "no secrets stored"; an empty
-    // object left behind would make that question need a parse.
     writeSecret("A", "one")
     writeSecret("A", "")
     expect(fs.existsSync(secretsPath())).toBe(false)
@@ -90,8 +72,6 @@ describe("writeSecret / readSecret", () => {
   })
 
   it("sets a corrupt file ASIDE before writing, so the keys still in it survive", () => {
-    // A hand edit that lost a comma still holds every key someone put there.
-    // Storing one more must not cost them the rest.
     fs.mkdirSync(path.dirname(secretsPath()), { recursive: true })
     const broken = '{"B": "two", "C": "three",}'
     fs.writeFileSync(secretsPath(), broken, "utf8")
@@ -111,8 +91,6 @@ describe("writeSecret / readSecret", () => {
   })
 
   it("carries entries it does not read through a write untouched", () => {
-    // Readers only see strings; the writer must not narrow the FILE to what
-    // readers see, or a hand-added entry of another type vanishes on save.
     fs.mkdirSync(path.dirname(secretsPath()), { recursive: true })
     fs.writeFileSync(secretsPath(), JSON.stringify({ note: { from: "me" } }), "utf8")
     writeSecret("A", "one")
@@ -120,12 +98,7 @@ describe("writeSecret / readSecret", () => {
   })
 
   it("does not lose a key written by another process between our read and our write", () => {
-    // The lost update this takes the index lockfile for. Simulated at the one
-    // point a second writer could interleave: the transaction re-reads under
-    // the lock, so a key written after our caller last looked is still there
-    // when ours lands.
     writeSecret("FIRST", "one")
-    // Another process stores a different key.
     fs.writeFileSync(secretsPath(), JSON.stringify({ FIRST: "one", SECOND: "two" }), "utf8")
     writeSecret("THIRD", "three")
     expect(readDisk()).toEqual({ FIRST: "one", SECOND: "two", THIRD: "three" })
@@ -134,16 +107,6 @@ describe("writeSecret / readSecret", () => {
 
 describe("concurrent writers", () => {
   it("keeps EVERY key when separate processes store different ones at once", async () => {
-    // The lost update the index lockfile is taken for, driven for real rather
-    // than simulated: without mutual exclusion each process reads the same
-    // file, adds its own key to its own copy, and the last rename wins — the
-    // others vanish with nothing raised anywhere. This machine runs dozens of
-    // sessions at once, so "two at the same moment" is the normal case.
-    //
-    // Every child is SPAWNED before any is awaited, and they all spin until a
-    // shared wall-clock instant: a synchronous `execFileSync` in a loop runs
-    // them one after another, which is exactly the shape that passes whether
-    // or not the lock exists.
     const module = corePath("state/secrets.ts")
     const writers = ["ALPHA", "BRAVO", "CHARLIE", "DELTA", "ECHO", "FOXTROT", "GOLF", "HOTEL"]
     const startAt = String(Date.now() + 1500)
@@ -181,9 +144,6 @@ describe("concurrent writers", () => {
 
 describe("staging files", () => {
   it("sweeps a staging file a crashed writer left holding a key", () => {
-    // A crash between write and rename leaves the key verbatim in a file that
-    // is 0600, permanent, and invisible: nothing reads `*.tmp`, so it never
-    // shows in the UI and never expires. The next write clears it.
     fs.mkdirSync(path.dirname(secretsPath()), { recursive: true })
     const orphan = `${secretsPath()}.9999.abandoned.tmp`
     fs.writeFileSync(orphan, JSON.stringify({ TYPESAFE_API_KEY: "sk-leaked" }), { mode: 0o600 })
@@ -211,8 +171,6 @@ describe("resolveSecret", () => {
   })
 
   it("reads an EMPTY environment value as unset, not as a deliberate blank", () => {
-    // `export FOO=` in a shell profile means "I did not set this", and
-    // reading it the other way would silently disable a key the user saved.
     writeSecret("K", "stored")
     expect(resolveSecret("K", { K: "" })).toBe("stored")
     expect(resolveSecret("K", { K: "   " })).toBe("stored")
@@ -224,14 +182,11 @@ describe("secretStatus and secretHint", () => {
     expect(secretStatus("K", {})).toEqual({ source: "none", hint: "" })
     writeSecret("K", "sk-live-wxyz")
     expect(secretStatus("K", {})).toEqual({ source: "file", hint: "…wxyz" })
-    // Still the STORED hint, because that is what "did I paste the right one"
-    // is asking about — but the source says the environment is what will be sent.
     expect(secretStatus("K", { K: "other" })).toEqual({ source: "env", hint: "…wxyz" })
   })
 
   it("never yields enough of a key to use", () => {
     expect(secretHint("sk-live-abcdefgh")).toBe("…efgh")
-    // A short value would otherwise be shown whole.
     expect(secretHint("abcd")).toBe("…")
     expect(secretHint("ab")).toBe("…")
   })

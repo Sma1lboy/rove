@@ -2,7 +2,6 @@ import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-re
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import { describe, expect, it } from "vitest"
 
-/** The derived task-level rollup, as every production consumer reads it. */
 function rollup(registry: DaemonActivityRegistry) {
   return registry.replaySnapshot().find((payload) => !payload.tabId)
 }
@@ -34,8 +33,6 @@ describe("derived task rollup", () => {
       registry.observeTab("t", "tab-1", "rest", { correctHookRunningAfterMs: 0 })
       expect(rollup(registry)).toMatchObject({ state: "running", at: 2 })
       registry.recordEngineDeath("t", "tab-2", { code: 1 }, now)
-      // Both engines are gone — the task reports the DEATH, not idle. A dead
-      // engine and a task nobody ever ran are different things to look at.
       expect(rollup(registry)).toMatchObject({ state: "dead" })
     } finally {
       registry.close()
@@ -65,7 +62,6 @@ describe("derived task rollup", () => {
       registry.report("t", "turn-start", undefined, "tab-2")
       now = 3
       registry.report("t", "turn-complete", undefined, "tab-1")
-      // tab-1 finished LAST; tab-2 is still working, so the task is working.
       expect(rollup(registry)).toMatchObject({ state: "running", at: 2 })
       now = 4
       registry.report("t", "turn-complete", undefined, "tab-2")

@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Switching off finished-turn alerts leaves approvals and errors loud and
- * keeps every unread mark. Drives the real KV + notifications providers, so
- * the switch is read the way Settings writes it.
- */
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"

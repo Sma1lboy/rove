@@ -1,9 +1,3 @@
-/**
- * `rove doctor` node-pty row: the pure formatter over injected
- * helper states, plus the real resolver against this checkout — which the
- * root postinstall has already fixed, so on macOS it must report healthy.
- */
-
 import { describe, expect, test } from "vitest"
 import { installedSpawnHelpers, spawnHelperDoctorLines } from "../../src/cli/doctor-node-pty"
 

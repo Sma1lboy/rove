@@ -1,5 +1,3 @@
-/** Request-traffic tests for the `pane-open` verb. */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -27,8 +25,6 @@ describe("pane-open handler", () => {
       placement: "split",
       direction: "right",
     })
-    // The resolved title rides back in the result — it is what `pane-close
-    // --title` must match — and the daemon's reach signal passes through.
     expect(result).toEqual({ ok: true, clients: 1, title: "btop" })
   })
 
@@ -47,7 +43,6 @@ describe("pane-open handler", () => {
     expect(payload.argv).toEqual([resolveSessionShell(), "-il"])
     expect(payload.title).toBe("logs")
     expect(client.requests[0].payload).toMatchObject({ placement: "tab", direction: "down" })
-    // An explicit --title is echoed back verbatim.
     expect(result.title).toBe("logs")
   })
 
@@ -59,8 +54,6 @@ describe("pane-open handler", () => {
     })) as { ok: boolean; clients: number }
     expect(client.requestNames).toEqual(["tab.close"])
     expect(client.requests[0].payload).toEqual({ taskId: "t9", title: "fx" })
-    // The daemon's reach signal (0 = no attached TUI performed the close)
-    // passes through unaltered — a headless close must be visible.
     expect(result).toEqual({ ok: true, clients: 0 })
     const bare = new FakeClient()
     await expectApiError(() => invokeVerb("pane-close", [], { client: bare, runtime: stubRuntime() }), "MISSING_FLAG")

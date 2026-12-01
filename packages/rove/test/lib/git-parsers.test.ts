@@ -1,22 +1,3 @@
-/**
- * Unit tests for the shared git porcelain/numstat parser
- * (`src/lib/git-parsers.ts`).
- *
- * The hard cases — verified against real `git status --porcelain` /
- * `git diff --numstat -z` output — are:
- *   - C-string unquoting: git wraps any path with a space (porcelain
- *     renames), a tab/newline/quote, or a non-ASCII byte in a double-quoted,
- *     C-escaped string, and emits non-ASCII as three-digit OCTAL bytes
- *     (`\303\274` = the UTF-8 bytes of `ü`).
- *   - rename resolution: porcelain uses ` -> ` with each side quoted
- *     independently; numstat uses `-z` and emits the source and destination paths as
- *     separate NUL-delimited fields, avoiding brace-compaction ambiguity.
- *   - the join: porcelain quotes a spaced path (`"a b.txt"`) while numstat
- *     with `-z` emits the raw path (`a b.txt\0`); unquoting BOTH yields one
- *     canonical path so a renamed/modified spaced file's numstat counts key
- *     onto its status row.
- */
-
 import {
   type NumstatRow,
   parseNumstatRows,
@@ -86,12 +67,10 @@ describe("parseNumstatRows", () => {
   })
 
   test("skips malformed fields", () => {
-    // A field with no tabs and a valid record after it.
     expect(parseNumstatRows("notatabline\0" + "3\t1\ta.ts\0")).toEqual([numstat("a.ts", 3, 1)])
   })
 
   test("resolves a same-directory rename", () => {
-    // `git diff --numstat -z` emits the source and destination paths as separate fields.
     expect(parseNumstatRows("0\t0\t\0src/old.txt\0src/new.txt\0")).toEqual([
       numstat("src/new.txt", 0, 0, "src/old.txt"),
     ])
@@ -102,26 +81,18 @@ describe("parseNumstatRows", () => {
   })
 
   test("a literal brace survives a rename path", () => {
-    // Brace-compaction makes this path unparseable without `-z`:
-    //   path:       src/{a{b/f.txt  →  src/c/f.txt
-    //   non-z:      src/{{a{b => c}/f.txt   (three `{`, ambiguous)
-    // With `-z` the two paths are independent fields.
     expect(parseNumstatRows("0\t0\t\0src/{a{b/f.txt\0src/c/f.txt\0")).toEqual([
       numstat("src/c/f.txt", 0, 0, "src/{a{b/f.txt"),
     ])
   })
 
   test("keeps a raw path that begins with a literal double-quote verbatim", () => {
-    // `-z` emits the leading quote literally, not as C-quoting.
     expect(parseNumstatRows('3\t4\t"weird.txt\0')).toEqual([numstat('"weird.txt', 3, 4)])
   })
 })
 
 describe("porcelain ↔ numstat path coherence (the join the bug breaks)", () => {
   test("a spaced rename resolves to the SAME canonical path in both formats", () => {
-    // Porcelain quotes the spaced paths; numstat with `-z` emits raw paths.
-    // Both must unquote/resolve to `src/has space2.txt` so the numstat counts
-    // key onto the porcelain `R` row.
     const [p] = parsePorcelainRows('R  "src/has space.txt" -> "src/has space2.txt"')
     const [n] = parseNumstatRows("4\t2\t\0src/has space.txt\0src/has space2.txt\0")
     expect(p?.path).toBe("src/has space2.txt")
@@ -130,7 +101,6 @@ describe("porcelain ↔ numstat path coherence (the join the bug breaks)", () =>
   })
 
   test("a spaced (non-rename) modify resolves identically across formats", () => {
-    // Porcelain quotes `"a b.txt"`; numstat with `-z` emits the raw path.
     const [p] = parsePorcelainRows(' M "a b.txt"')
     const [n] = parseNumstatRows("1\t0\ta b.txt\0")
     expect(p?.path).toBe("a b.txt")
@@ -138,9 +108,6 @@ describe("porcelain ↔ numstat path coherence (the join the bug breaks)", () =>
   })
 
   test("a leading-quote-named modify resolves identically across formats", () => {
-    // A filename literally starting with `"`. Porcelain quotes it and escapes
-    // the leading quote (`"\"weird.txt"`); numstat with `-z` emits it raw. Both
-    // must resolve to `"weird.txt` or the numstat counts orphan the porcelain row.
     const [p] = parsePorcelainRows(' M "\\"weird.txt"')
     const [n] = parseNumstatRows('1\t0\t"weird.txt\0')
     expect(p?.path).toBe('"weird.txt')
@@ -148,9 +115,6 @@ describe("porcelain ↔ numstat path coherence (the join the bug breaks)", () =>
   })
 
   test("a move OUT of a subdirectory keys onto the same porcelain path", () => {
-    // `git mv src/sub/a.txt src/a.txt`. Porcelain reports the full new path;
-    // numstat with `-z` emits the source and destination paths as separate fields. Both
-    // must resolve to `src/a.txt` or the +/- counts orphan from the status row.
     const [p] = parsePorcelainRows("R  src/sub/a.txt -> src/a.txt")
     const [n] = parseNumstatRows("4\t2\t\0src/sub/a.txt\0src/a.txt\0")
     expect(p?.path).toBe("src/a.txt")

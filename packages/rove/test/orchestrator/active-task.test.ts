@@ -13,8 +13,6 @@ describe("Orchestrator active task recency", () => {
 
   beforeEach(async () => {
     home = await mkdtemp(join(tmpdir(), "rove-active-task-"))
-    // Isolate the global `lastActive` record (state/last-active.ts writes
-    // through kvStatePath(), which honours ROVE_HOME_DIR).
     vi.stubEnv("ROVE_HOME_DIR", home)
     const store = new TaskIndexStore({ homeDir: home })
     await store.load()
@@ -29,8 +27,6 @@ describe("Orchestrator active task recency", () => {
     await rm(home, { recursive: true, force: true })
   })
 
-  // A click must never move a row: `recent` ranks by creation, which neither focus
-  // nor bookkeeping writes (a first open, a rename) can change.
   it("`recent` order survives focusing and renaming tasks", async () => {
     vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"))
     const a = await orch.createTask({ repo: "/repo", title: "a", branch: "a", vendor: "claude" })
@@ -53,9 +49,6 @@ describe("Orchestrator active task recency", () => {
     expect(order()).toEqual([c.id, b.id, a.id])
   })
 
-  // The `lastActive` contract (state/last-active.ts): whoever focused last
-  // wins globally, and a fresh orchestrator (daemon restart, new `rove`)
-  // opens on that task instead of null → "first in the list".
   it("restores the persisted lastActive focus in a fresh orchestrator", async () => {
     const task = await orch.createTask({ repo: "/repo", title: "t", branch: "t", vendor: "claude" })
     await orch.setActiveTask(task.id)

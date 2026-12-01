@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * General → Updates: the channel row persists the preference `rove update` and the update check read, and the
- * notify checkbox persists the one that gates the update chip.
- */
 
 import { afterAll, expect, it } from "bun:test"
 import { mkdtempSync, readFileSync } from "node:fs"
@@ -42,14 +38,12 @@ it("enter on Update channel walks stable → next → nightly, and the notify ch
     act(() => (key === "return" ? mockInput.pressEnter() : mockInput.pressKey(key)))
     return await frame()
   }
-  // The KV store debounces its write; flush it rather than wait the debounce out.
   const persisted = () => {
     act(() => kv?.flush())
     return JSON.parse(readFileSync(join(home, ".config", "rove", "state.json"), "utf8"))
   }
 
   const text = await press("l")
-  // A stable build, never switched: follows stable, notifies.
   expect(text).toContain("Channel: stable  ")
   expect(text).toContain("[x] Notify on updates")
   await repeat(rowIndex(generalRows(), "update-channel"), () => press("j"))

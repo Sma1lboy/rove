@@ -1,9 +1,3 @@
-/**
- * `rove skill <install|status|print>`: argv handling and what each verb tells
- * the user. Detection and the copy are stubbed — `test/lib/skill-install.test.ts`
- * covers them on a real filesystem.
- */
-
 import type { SkillTarget } from "@sma1lboy/rove-core/lib/skill-install.ts"
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 

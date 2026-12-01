@@ -1,12 +1,3 @@
-/**
- * `context` tests — the coordinator's start-of-turn read.
- *
- * Pins: rank ordering (the first row is what needs a person next), the
- * unit-of-work filter, repo scoping of the inbox, the `--limit` tail drop,
- * the tri-state liveness, and that a failed side read degrades to an empty
- * section instead of failing the whole verb.
- */
-
 import { resolve } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { type ContextPayload, buildContext, renderContext } from "@sma1lboy/rove-api/cli/api/context-view.ts"
@@ -16,9 +7,6 @@ import { describe, expect, it } from "vitest"
 import { FakeClient, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
 const NOW = 1_800_000_000_000
-// `requireRepo` resolves its flag against the platform's own root, so a bare
-// "/repo/x" becomes `D:\repo\x` on Windows and stops matching a fixture that
-// spelled it POSIX-style. Resolve once and use the same string on both sides.
 const REPO = resolve("/repo/x")
 const OTHER = resolve("/repo/y")
 
@@ -153,11 +141,8 @@ describe("context handler", () => {
       "task.list": () => ({
         tasks: [
           serialized({ id: "work", repo: REPO }),
-          // Not a unit of work: a directory somebody opened.
           serialized({ id: "dir", kind: "dir", repo: REPO }),
-          // Another project.
           serialized({ id: "other", repo: OTHER }),
-          // Already being removed — spent.
           serialized({
             id: "going",
             repo: REPO,

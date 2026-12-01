@@ -47,12 +47,6 @@ describe("RemoteOrchestrator attention channel", () => {
   })
 
   it("keeps a routine episode that NAMES a task, and its siblings with it", () => {
-    // The episode `automation-runner.ts` actually files after a firing that
-    // built a task and then failed to start its engine: `automation-dispatch`
-    // returns `{ status: "dispatch_failed", taskId }` — a STRING — and the
-    // daemon persists it. Rejecting that shape used to drop the WHOLE event,
-    // so the two unrelated episodes below vanished from the UI too, on every
-    // republish and every fresh attach, with nothing on screen to dismiss.
     const { client, emit } = fakeClient()
     const orch = new RemoteOrchestrator(client)
     const permission = { taskId: "task-a", tabId: "tab-1", state: "permission_needed" as const, unread: true, at: 1 }
@@ -74,16 +68,12 @@ describe("RemoteOrchestrator attention channel", () => {
     const { client, emit } = fakeClient()
     const orch = new RemoteOrchestrator(client)
     const good = { taskId: "task-a", tabId: "tab-1", state: "permission_needed" as const, unread: true, at: 1 }
-    // A state this client does not know — what a newer daemon looks like to an
-    // older TUI, and the shape that made the entire Inbox read `0`.
     const future = { taskId: "task-b", tabId: "tab-1", state: "invented_later", unread: true, at: 2 }
 
     emit("attention.inbox", { items: [good, future] })
     expect(orch.attentionInboxSignal()()).toEqual([good])
     expect(logClientError).toHaveBeenCalledWith("orch", expect.stringContaining("dropped 1 malformed"))
 
-    // …but a payload where NOTHING parsed is not evidence of an empty queue:
-    // keep the last good snapshot rather than invent one.
     emit("attention.inbox", { items: [future] })
     expect(orch.attentionInboxSignal()()).toEqual([good])
   })

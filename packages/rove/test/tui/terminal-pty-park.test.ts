@@ -1,31 +1,13 @@
-/**
- * PTY parking — the registry's idle sweep.
- *
- * Why this matters: without it every open tab keeps a full @xterm/headless
- * instance (grid + scrollback) resident forever — the workspace host sits
- * at 250-300MB and is the first process killed under memory pressure.
- * The sweep detaches persistent-backend handles that have had no data
- * subscriber for the idle window; the child keeps running in the pty
- * host, and re-acquire reattaches + replays the host ring buffer (the
- * exact TUI-restart path), so revived content matches what a restart
- * would show. These tests pin who may be parked and who must never be:
- * subscribed (visible) panes, non-persistent backends, and young idlers
- * all survive.
- */
-
 import { describe, expect, it } from "vitest"
 import { MockTaskPty } from "../../src/tui/panes/terminal/pty-mock"
 import type { ParkedScreen, TaskPtyOpts } from "../../src/tui/panes/terminal/pty-types"
 import { XtermTaskPty } from "../../src/tui/panes/terminal/pty-xterm-base"
 import { PARK_QUIET_MS, PtyRegistry } from "../../src/tui/panes/terminal/registry"
 
-/** Persistent-backend stand-in: detachable, with the real unwatched clock. */
 class ParkableFakePty extends MockTaskPty {
   detached = false
   private unwatchedSince: number | null
-  /** Test seam: last live output — null (never) unless a test sets it. */
   lastOutputAt: number | null = null
-  /** Test seam: park-state capture, overridden per test. */
   capturePark: (() => ParkedScreen | null) | undefined
 
   constructor(opts: TaskPtyOpts, unwatchedSince: number | null) {
@@ -59,14 +41,13 @@ describe("PtyRegistry.parkIdle", () => {
     reg.acquire("t::tab-1", "/wt")
     expect(reg.parkIdle(IDLE, NOW)).toEqual(["t::tab-1"])
     expect(fake?.detached).toBe(true)
-    expect(fake?.killed).toBe(false) // the child keeps running in the host
+    expect(fake?.killed).toBe(false)
     expect(reg.has("t::tab-1")).toBe(false)
   })
 
   it("never parks a watched handle (visible pane) or a young idler", () => {
     const fakes: ParkableFakePty[] = []
     const reg = new PtyRegistry((opts) => {
-      // watched (null) for tab-1, hidden-but-young for tab-2
       const fake = new ParkableFakePty(opts, fakes.length === 0 ? null : NOW - IDLE + 5_000)
       fakes.push(fake)
       return fake
@@ -79,20 +60,16 @@ describe("PtyRegistry.parkIdle", () => {
   })
 
   it("never parks a hidden handle whose child is still streaming (quiet gate)", () => {
-    // An active stream defeats the lossless wake three ways (ring overflow,
-    // split escape sequence, coalesced repaint wiggle) — the sweep must
-    // leave it resident and re-check next round.
     let fake: ParkableFakePty | undefined
     const reg = new PtyRegistry((opts) => {
       fake = new ParkableFakePty(opts, NOW - IDLE - 1)
-      fake.lastOutputAt = NOW - 1_000 // streamed a second ago
+      fake.lastOutputAt = NOW - 1_000
       return fake
     })
     reg.acquire("t::tab-1", "/wt")
     expect(reg.parkIdle(IDLE, NOW)).toEqual([])
     expect(fake?.detached).toBe(false)
 
-    // Once the stream has been quiet past the window, it parks normally.
     fake!.lastOutputAt = NOW - PARK_QUIET_MS
     expect(reg.parkIdle(IDLE, NOW)).toEqual(["t::tab-1"])
     expect(fake?.detached).toBe(true)
@@ -140,9 +117,9 @@ describe("PtyRegistry.parkIdle", () => {
     reg.acquire("t::tab-1", "/wt")
     expect(reg.parkIdle(IDLE, NOW)).toEqual(["t::tab-1"])
 
-    reg.acquire("t::tab-1", "/wt") // wake — restore rides along
+    reg.acquire("t::tab-1", "/wt")
     reg.parkIdle(IDLE, NOW)
-    reg.acquire("t::tab-1", "/wt") // second wake — captured again, not reused
+    reg.acquire("t::tab-1", "/wt")
     expect(seen.map((s) => s?.byteOffset)).toEqual([undefined, 4096, 4096])
     expect(seen[1]).toBe(SCREEN)
   })
@@ -176,7 +153,6 @@ describe("PtyRegistry.parkIdle", () => {
   })
 })
 
-/** The real unwatched clock on the shared xterm base. */
 class FakeTransportPty extends XtermTaskPty {
   protected transportWrite(_data: string): void {}
   protected transportResize(_cols: number, _rows: number): void {}
@@ -193,12 +169,12 @@ describe("XtermTaskPty.unwatchedSinceMs", () => {
     expect(pty.unwatchedSinceMs()).toBeNull()
 
     offA()
-    expect(pty.unwatchedSinceMs()).toBeNull() // one subscriber remains
+    expect(pty.unwatchedSinceMs()).toBeNull()
     offB()
     expect(pty.unwatchedSinceMs()).not.toBeNull()
 
     pty.onData(() => {})
-    expect(pty.unwatchedSinceMs()).toBeNull() // resubscribe protects again
+    expect(pty.unwatchedSinceMs()).toBeNull()
     pty.kill()
   })
 })

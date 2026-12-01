@@ -37,28 +37,20 @@ describe("deriveTitleFromPrompt", () => {
     const long = "x".repeat(TITLE_CHAR_CAP + 20)
     const out = deriveTitleFromPrompt(long)
     expect(out.endsWith("…")).toBe(true)
-    expect([...out].length).toBe(TITLE_CHAR_CAP + 1) // capped chars + the ellipsis
+    expect([...out].length).toBe(TITLE_CHAR_CAP + 1)
   })
 
   it("never splits a surrogate pair when truncating at the cap", () => {
-    // An emoji straddling the cut point must not be bisected into an orphaned
-    // half (which renders as a replacement glyph).
     const prompt = `${"x".repeat(TITLE_CHAR_CAP - 1)}😀tail`
     const out = deriveTitleFromPrompt(prompt)
     expect(out.endsWith("…")).toBe(true)
     expect(out).not.toContain("�")
-    // No lone surrogate: a UTF-8 round-trip is lossless only if every surrogate
-    // is paired.
     expect(Buffer.from(out, "utf8").toString("utf8")).toBe(out)
   })
 })
 
 describe("sanitizeTaskTitle", () => {
   it("flattens a newline into a single space instead of letting it through", () => {
-    // `add --title $'line1\nline2'` used to land verbatim in the store. The
-    // sidebar row is `wrapMode="none"` and display-width measures a newline
-    // as ZERO cells, so the truncator never sees it and the row grows a
-    // second line at render time.
     expect(sanitizeTaskTitle("line1\nline2")).toBe("line1 line2")
     expect(sanitizeTaskTitle("a\r\nb")).toBe("a b")
   })
@@ -82,7 +74,6 @@ describe("sanitizeTaskTitle", () => {
   })
 
   it("reduces a control-only title to the empty string, so callers can fall back", () => {
-    // `createTask` swaps this for the placeholder; `setTitle` rejects it.
     expect(sanitizeTaskTitle("\n\n\t ")).toBe("")
   })
 })

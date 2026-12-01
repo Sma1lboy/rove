@@ -1,9 +1,3 @@
-/**
- * The per-session Job Object (Windows). Pure parts everywhere; the real
- * launcher — compiled by csc, an orphan killed through it — only on Windows,
- * where the leak it fixes exists.
- */
-
 import { execFile, spawn } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -59,7 +53,6 @@ describe("the launcher source", () => {
 })
 
 const alive = (pid: number): boolean => {
-  // process.kill(0) is THIS process's group: a missing pid must not read as live.
   if (!(pid > 0)) return false
   try {
     process.kill(pid, 0)
@@ -78,8 +71,6 @@ describe.skipIf(process.platform !== "win32")("the real launcher (Windows)", () 
     expect(launcher.reason).toBeUndefined()
     const exe = launcher.path as string
 
-    // shell (stays) → middle → detached orphan, then middle exits: no
-    // ParentProcessId walk (taskkill /T) reaches the orphan any more.
     const pidFile = join(dir, "orphan.pid")
     const orphanJs = join(dir, "orphan.js")
     const middleJs = join(dir, "middle.js")
@@ -106,14 +97,11 @@ describe.skipIf(process.platform !== "win32")("the real launcher (Windows)", () 
       await new Promise((r) => setTimeout(r, 100))
       try {
         orphan = Number(readFileSync(pidFile, "utf8"))
-      } catch {
-        /* not yet */
-      }
+      } catch {}
     }
     expect(orphan).toBeGreaterThan(0)
     expect(alive(orphan)).toBe(true)
 
-    // End the session the way the host does: the launcher dies, so does the job.
     await new Promise((r) => execFile("taskkill", ["/F", "/PID", String(session.pid)], r))
     for (let i = 0; i < 50 && alive(orphan); i++) await new Promise((r) => setTimeout(r, 100))
     const survived = alive(orphan)
@@ -137,8 +125,6 @@ describe.skipIf(process.platform !== "win32")("the real launcher (Windows)", () 
   it("rebuilds a cached launcher that will not run, instead of crashing the host or giving up", async () => {
     const bin = join(dir, "broken-bin")
     mkdirSync(bin, { recursive: true })
-    // A truncated or quarantined build: Windows refuses to start it, and
-    // execFile throws synchronously.
     writeFileSync(join(bin, launcherFileName()), "MZ not a program")
     const launcher = await ensurePtyJobLauncher(bin)
     expect(launcher.reason).toBeUndefined()

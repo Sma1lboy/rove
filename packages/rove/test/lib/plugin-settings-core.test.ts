@@ -1,13 +1,3 @@
-/**
- * Per-plugin settings view model (settings-dialog/plugin-settings-core.ts).
- *
- * These are the rules a wrong edit writes straight into a plugin's config
- * .env: which value a row shows when nothing is stored, what enter does to
- * an enum/boolean, and what counts as a number. The boolean case is the
- * subtle one — "off" normally REMOVES the key, which would silently read
- * back as on for a setting whose manifest default is truthy.
- */
-
 import {
   type PluginSettingRowView,
   displaySettingValue,
@@ -113,18 +103,10 @@ describe("normalizeNumberInput", () => {
   })
 })
 
-/**
- * The settings dialog is on screen during screen shares, screenshots, and
- * recordings, and `[[settings]]` is the documented place for a plugin's API
- * key. A `secret` row must therefore never route the stored value to the
- * renderer — that is the whole point of the type.
- */
 describe("displaySettingValue", () => {
   it("never returns any part of a stored secret", () => {
     const token = "sk-live-51H8xQ2eZvKYlo"
     const shown = displaySettingValue({ type: "secret", value: token })
-    // Not a prefix, suffix, or any run of it either — a masked-but-hinted
-    // value is still a leak on a recording someone can pause.
     expect(shown).toBe("••••••••")
   })
 

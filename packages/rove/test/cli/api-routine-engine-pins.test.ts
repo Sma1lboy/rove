@@ -1,9 +1,3 @@
-/**
- * `routine-create` / `routine-update --model --effort`: a pin the routine's
- * engine cannot carry is refused at save time, not at the first unattended
- * firing, and an empty flag clears the pin.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, stubRuntime } from "./api-handler-fixtures.ts"

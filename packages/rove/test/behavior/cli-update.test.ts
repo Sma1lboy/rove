@@ -1,14 +1,3 @@
-/**
- * `rove update` black-box behavior + the update.sh package-manager matrix.
- *
- * Pins the bug class: the update must run through the package manager
- * that OWNS the `rove` on PATH, or the new version lands in another prefix
- * and PATH keeps resolving the stale install. The manager decision lives in
- * scripts/update.sh (fetched remotely by `rove update`), so the matrix here
- * executes that actual script with a fully shimmed PATH — fake `rove`, `npm`,
- * `bun` that log their argv — and asserts which manager got the install.
- */
-
 import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { chmod, mkdir, readFile, readdir, realpath, symlink, writeFile } from "node:fs/promises"
@@ -43,14 +32,6 @@ describe("rove update (behavior)", () => {
   })
 })
 
-/**
- * Run scripts/update.sh with PATH shims. `roveBinDir` decides the manager
- * (a path containing `/.bun/` → bun, else npm). Both managers log to
- * `calls.log` instead of installing anything. `linkTo` makes the on-PATH
- * `rove` a symlink to that entry file, which is how the script tells a
- * legacy @sma1lboy/rove install from a migrated one. `arg` is the script's
- * positional argument — a pinned version or a channel/dist-tag.
- */
 async function runUpdateScript(
   base: string,
   roveBinDir: string,
@@ -63,10 +44,6 @@ async function runUpdateScript(
   await mkdir(roveBinDir, { recursive: true })
   const logFile = join(base, "calls.log")
 
-  // Post-install `rove -v` must match `npm view` output or the script exits 1
-  // (the shadowed-install guard) — keep both at 9.9.9 for the happy path.
-  // Both packages ship a `rove` AND a `rove` bin, and the script prefers
-  // `rove`, so the fixture has to carry both like a real install does.
   for (const name of ["rove"]) {
     if (linkTo) {
       await symlink(linkTo, join(roveBinDir, name))
@@ -106,12 +83,8 @@ describe("scripts/update.sh manager detection", () => {
     const r = await runUpdateScript(base, join(base, ".bun", "bin"))
     expect(r.code).toBe(0)
     expect(r.out).toContain("via bun")
-    // `--no-cache`: bun's manifest cache serves a stale version for minutes
-    // after a publish, so a cached update reports success while installing
-    // what was already there.
     expect(r.log).toContain("bun install -g --no-cache @sma1lboy/rove@latest")
     expect(r.log).not.toContain("npm install -g")
-    // A bun install has no npm prefix to pin; --prefix is npm-only.
     expect(r.log).not.toContain("--prefix")
   })
 
@@ -124,8 +97,6 @@ describe("scripts/update.sh manager detection", () => {
     expect(r.log).not.toContain("bun install")
   })
 
-  // A channel name rides the same `pkg@<arg>` slot a version does; npm
-  // makes no distinction there.
   it("a channel name installs that dist-tag", async () => {
     const base = join(env.home, "case-channel")
     const r = await runUpdateScript(base, join(base, "npm-global", "bin"), undefined, "nightly")
@@ -134,10 +105,6 @@ describe("scripts/update.sh manager detection", () => {
     expect(r.log).not.toContain("@sma1lboy/rove@latest")
   })
 
-  // The verify step compares the installed `rove -v` against what the target
-  // RESOLVES to. A bare dist-tag has to be resolved through the registry
-  // first — comparing against the literal string "nightly" would fail every
-  // nightly install with a bogus "another install is shadowing it".
   it("resolves a channel through the registry before the shadowed-install check", async () => {
     const base = join(env.home, "case-channel-verify")
     const r = await runUpdateScript(base, join(base, "npm-global", "bin"), undefined, "nightly")
@@ -146,20 +113,12 @@ describe("scripts/update.sh manager detection", () => {
     expect(r.out).not.toContain("shadowing")
   })
 
-  // The rename migration: an install whose bin resolves into an
-  // @sma1lboy/rove package dir must be uninstalled BEFORE rove goes in —
-  // both packages own a `rove` and a `rove` bin, so a plain install over
-  // the top dies with EEXIST.
   it("a non-legacy install is not uninstalled", async () => {
     const base = join(env.home, "case-no-migrate")
     const r = await runUpdateScript(base, join(base, "npm-global", "bin"))
     expect(r.log).not.toContain("uninstall")
   })
 
-  // The second half of the same bug class. Choosing npm-vs-bun is not enough: with several
-  // npm on one machine, `npm install -g` writes to the prefix of whichever
-  // node runs npm — not the prefix that owns the binary on PATH. The
-  // install must be pinned to the prefix we resolved the binary into.
   it("pins the install to the prefix that owns the binary on PATH", async () => {
     const base = join(env.home, "case-prefix")
     const prefix = join(base, "owning-prefix")
@@ -171,13 +130,10 @@ describe("scripts/update.sh manager detection", () => {
 
     const r = await runUpdateScript(base, join(prefix, "bin"), entry)
     expect(r.code).toBe(0)
-    // The script resolves symlinks, and macOS hides /var behind /private/var.
     const real = await realpath(prefix)
     expect(r.log).toContain(`npm install -g --prefix ${real} @sma1lboy/rove@latest`)
   })
 
-  // No prefix to derive (bin is not under a `lib/node_modules` tree) must
-  // stay exactly as it was — no --prefix, npm decides.
   it("omits --prefix when the binary is not in an npm global layout", async () => {
     const base = join(env.home, "case-no-prefix")
     const r = await runUpdateScript(base, join(base, "loose", "bin"))
@@ -186,8 +142,6 @@ describe("scripts/update.sh manager detection", () => {
     expect(r.log).not.toContain("--prefix")
   })
 
-  // The silent half of the failure: two installs, and the one running is not
-  // the one you think. Updating only names the winner, so say so.
   it("warns when a second install is on PATH, naming which one is updated", async () => {
     const base = join(env.home, "case-dupes")
     const prefixA = join(base, "prefix-a")
@@ -212,7 +166,6 @@ describe("scripts/update.sh manager detection", () => {
     expect(r.out).toContain("rove is installed more than once")
     expect(r.out).toContain(join(prefixA, "bin", "rove"))
     expect(r.out).toContain(join(prefixB, "bin", "rove"))
-    // Only the owning prefix is written to.
     const realA = await realpath(prefixA)
     expect(r.log).toContain(`npm install -g --prefix ${realA} @sma1lboy/rove@latest`)
     expect(r.log).not.toContain(await realpath(prefixB))
@@ -231,7 +184,6 @@ describe("scripts/update.sh manager detection", () => {
     const bin = join(base, "bin")
     await mkdir(shims, { recursive: true })
     await mkdir(bin, { recursive: true })
-    // rove stays at 1.0.0 while the registry says 9.9.9 → shadowed install.
     await writeFile(join(bin, "rove"), `#!/bin/sh\necho "rove 1.0.0"\n`)
     await chmod(join(bin, "rove"), 0o755)
     await Promise.all(
@@ -250,14 +202,6 @@ describe("scripts/update.sh manager detection", () => {
   })
 })
 
-/**
- * Windows leaves npm's retire dir behind. npm moves the old package dir to
- * a sibling `.rove-<hash>` before unpacking the new one and deletes it after;
- * a DLL a running Rove has mapped cannot be deleted on Windows, so the dir
- * survives — and the hash is path-derived, so the NEXT update finds the same
- * dir already there, falls back to a file-by-file copy, and dies with EBUSY
- * on the mapped DLL. The script sweeps those leftovers before npm runs.
- */
 describe("scripts/update.sh stale npm retire dirs", () => {
   let env: BehaviorEnv
   beforeAll(async () => {
@@ -267,7 +211,6 @@ describe("scripts/update.sh stale npm retire dirs", () => {
     await env.dispose()
   })
 
-  /** A Windows-style npm global: shims at the prefix root, node_modules beside them. */
   async function windowsLayout(base: string): Promise<{ binDir: string; scope: string; entry: string }> {
     const binDir = join(base, "npm-global")
     const scope = join(binDir, "node_modules", "@sma1lboy")
@@ -295,7 +238,6 @@ describe("scripts/update.sh stale npm retire dirs", () => {
     expect(r.code).toBe(0)
     expect(existsSync(retired)).toBe(false)
     expect(existsSync(legacy)).toBe(false)
-    // The live package is untouched and the install still goes through npm.
     expect(existsSync(join(scope, "rove", "dist", "cli", "rove.js"))).toBe(true)
     expect(r.log).toContain("npm install -g @sma1lboy/rove@latest")
   })
@@ -317,16 +259,10 @@ describe("scripts/update.sh stale npm retire dirs", () => {
     expect(existsSync(entry)).toBe(true)
   })
 
-  // The mapped-DLL case: the delete fails (Windows refuses to unlink a file
-  // a process has loaded), so the dir must be moved out of npm's way
-  // instead — a rename of a mapped file is allowed, and npm's deterministic
-  // retire path is free again.
   it("moves a retire dir aside when it cannot be deleted", async () => {
     const base = join(env.home, "case-retire-mapped")
     const { binDir, scope } = await windowsLayout(base)
     const retired = await plantRetireDir(scope, ".rove-xsdjqHxL")
-    // `rm` refuses anything under a retire dir; everything else (the
-    // script's own log cleanup) goes to the real rm.
     const shims = join(base, "rm-shim")
     await mkdir(shims, { recursive: true })
     await writeFile(

@@ -1,10 +1,3 @@
-/**
- * `pty-delivery.ts` — the CANONICAL delivery path: find the task's engine
- * session or create it, and the bracketed paste `rove api` routes through.
- * The engine-key resolver's own tests live in `pty-engine-key.test.ts`;
- * delivery into ONE addressed tab is `exact-tab-delivery.test.ts`.
- */
-
 import { deliverHostedPrompt, deliverToKey } from "@sma1lboy/rove-api/cli/api/pty-delivery.ts"
 import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
@@ -14,26 +7,14 @@ function session(key: string, command: string[], alive = true): PtySessionInfo {
   return { key, alive, pid: alive ? 123 : null, command, title: "" }
 }
 
-/** A ps snapshot in which pid 123 (the session shell) hosts `child`. */
 function psWith(child: string): () => Promise<string> {
   return async () => `123 1 -zsh\n456 123 ${child}\n`
 }
 
-/**
- * A `pty.peek` reply from an engine that has announced bracketed paste, i.e.
- * one that is in raw mode and READING. Delivery now waits for exactly this
- * before writing — a prompt written into the pre-raw window is truncated at
- * the tty's 1024-byte canonical buffer (see `pty-large-prompt.test.ts`).
- */
 function readyPeek(echo = ""): { exists: boolean; alive: boolean; data: string; offset: number } {
   return { exists: true, alive: true, data: Buffer.from(`\x1b[?2004h${echo}`).toString("base64"), offset: 0 }
 }
 
-/**
- * A fake engine that echoes what it was written, the way a real composer
- * redraws pasted text. Delivery confirms the prompt's tail on capture, so a
- * fake that stayed silent would poll until its confirm budget expired.
- */
 function echoingPeek(): { seen: () => string; onWrite: (data: string) => void; peek: () => unknown } {
   let buffer = ""
   return {
@@ -63,18 +44,9 @@ describe("deliverToKey", () => {
   it("peeks (never attaches/resizes) then writes bracketed prompt + deferred CR", async () => {
     const { rpc, calls } = recorder()
     const ok = await deliverToKey(rpc, "t1::tab-1", "do the thing")
-    // The outcome is OBSERVED, not assumed: it carries the byte count,
-    // the readiness verdict, and whether the tail was echoed back.
     expect(ok).toMatchObject({ ready: true, confirmed: true })
-    // pty.peek, NOT pty.open: an open would last-attach-wins resize the
-    // live session away from its attached TUI — delivery must
-    // be indistinguishable from keyboard input (pure pty.write).
-    // Peeks (gate, readiness) then the paste, the CR, and the echo confirm —
-    // still no open/resize, and NO peek between the paste and the key: the
-    // submit key is Enter for every engine, not a footer read.
     expect(calls.map((c) => c.name)).toEqual(["pty.peek", "pty.peek", "pty.write", "pty.write", "pty.peek"])
     expect(calls[0].payload).toEqual({ key: "t1::tab-1" })
-    // Bracketed paste markers wrap the prompt; the CR is a SEPARATE write.
     expect(calls[2].payload).toEqual({ key: "t1::tab-1", data: "\x1b[200~do the thing\x1b[201~" })
     expect(calls[3].payload).toEqual({ key: "t1::tab-1", data: "\r" })
   })
@@ -89,7 +61,7 @@ describe("deliverToKey", () => {
       },
     }
     expect(await deliverToKey(rpc, "t1::tab-1", "x")).toBeNull()
-    expect(calls.map((c) => c.name)).toEqual(["pty.peek"]) // no write into a dead pty
+    expect(calls.map((c) => c.name)).toEqual(["pty.peek"])
   })
 })
 
@@ -100,8 +72,6 @@ describe("deliverHostedPrompt", () => {
     const rpc = {
       request: async <T>(name: string, payload?: unknown): Promise<T> => {
         calls.push({ name, payload })
-        // The post-open list is the readiness walk: nothing confirms an
-        // argv-carried prompt except the engine PROCESS being there.
         if (name === "pty.list") return { sessions: opened ? [session("t1::tab-1", ["claude 'fix it'"])] : [] } as T
         if (name === "pty.open") {
           opened = true
@@ -136,13 +106,8 @@ describe("deliverHostedPrompt", () => {
   })
 
   it("does not report engineReady/delivered from a session that holds no engine", async () => {
-    // `pty.open` reports `alive` for a launch command that does not exist —
-    // keepAlive drops into a login shell where the engine should be — so
-    // `engineReady: open.alive` reported a clean success for a spawn that
-    // ran nothing. The walk is the only thing that separates the two.
     const rpc = {
       request: async <T>(name: string): Promise<T> => {
-        // The spawn died; the readiness walk sees it and stops immediately.
         if (name === "pty.list") return { sessions: [session("t1::tab-1", ["claude 'go'"], false)] } as T
         if (name === "pty.open") return { replay: "", alive: true, created: true } as T
         if (name === "pty.peek")
@@ -164,8 +129,6 @@ describe("deliverHostedPrompt", () => {
       { snapshot: psWith("/bin/zsh") },
     )
     expect(result).toMatchObject({ started: true, engineReady: false, delivered: false })
-    // …and it says WHY, in the session's own words, so a fan-out of N bad
-    // launches is not N identical green rows.
     expect(result.reason).toContain("Engine exited (code 127)")
   })
 
@@ -239,9 +202,6 @@ describe("deliverHostedPrompt", () => {
   })
 
   it("delivers into a surviving shell-wrapped engine tab instead of spawning", async () => {
-    // The shape that breaks: tab-1 dead, tab-2 a live shell-wrapped engine.
-    // Spawning here mints a fresh unsandboxed engine at launch.key and
-    // returns ok while tab-2 never sees the prompt.
     const calls: string[] = []
     const engine = echoingPeek()
     const rpc = {
@@ -268,13 +228,10 @@ describe("deliverHostedPrompt", () => {
       { snapshot: psWith("claude") },
     )
     expect(result).toMatchObject({ session: "t1::tab-2", started: false, delivered: true })
-    expect(calls).not.toContain("pty.open") // NEVER a new engine while one lives
+    expect(calls).not.toContain("pty.open")
   })
 
   it("FAILS LOUD instead of spawning when live tabs exist but none is an engine", async () => {
-    // A live shell tab, no engine anywhere: pre-fix this silently booted a
-    // brand-new engine at tab-1 and reported ok — sender and receiver both
-    // believed the message arrived. It must be a typed error instead.
     const calls: string[] = []
     const rpc = {
       request: async <T>(name: string, payload?: unknown): Promise<T> => {
@@ -293,8 +250,8 @@ describe("deliverHostedPrompt", () => {
     expect(err).toBeInstanceOf(ApiError)
     expect((err as ApiError).code).toBe("NO_ENGINE_TAB")
     expect((err as ApiError).data).toMatchObject({ nextCommandArgs: ["api", "pty-list"] })
-    expect(calls).not.toContain("pty.open") // no session was created
-    expect(calls).not.toContain("pty.write") // and nothing was pasted anywhere
+    expect(calls).not.toContain("pty.open")
+    expect(calls).not.toContain("pty.write")
   })
 
   it("starts tab-1 beside a live shell when the call IS the task's first conversation", async () => {
@@ -321,10 +278,6 @@ describe("deliverHostedPrompt", () => {
   })
 
   it("bare send reaches a live non-tab-1 engine instead of refusing", async () => {
-    // End-to-end shape of the report: the task's only live tab is tab-22
-    // running plain `claude` while the task's vendor is the `claudecpa`
-    // preset. Pre-fix the resolver returned null and this threw
-    // NO_ENGINE_TAB with the engine sitting right there.
     const calls: string[] = []
     const engine = echoingPeek()
     const rpc = {
@@ -348,14 +301,10 @@ describe("deliverHostedPrompt", () => {
       { snapshot: psWith("claude") },
     )
     expect(result).toMatchObject({ session: "t1::tab-22", started: false, delivered: true })
-    expect(calls).not.toContain("pty.open") // delivered into the live tab, never spawned
+    expect(calls).not.toContain("pty.open")
   })
 
   it("a freeze-RESTORED corpse is respawned in place — never killed, prompt not pasted twice", async () => {
-    // After a pty-host restart the canonical session lists as a dead,
-    // restored corpse. Delivery must NOT pty.kill it (the open respawns it,
-    // keeping the pre-restart scrollback) and must NOT writePrompt after
-    // the respawn (the prompt already rode the launch argv).
     const calls: Array<{ name: string; payload?: unknown }> = []
     let opened = false
     const rpc = {
@@ -411,10 +360,9 @@ describe("deliverHostedPrompt", () => {
       { key: "t1::tab-1", command: ["/bin/zsh", "-ilc", "claude 'go'"] },
       { snapshot: psWith("claude") },
     )
-    // started:true is the "a NEW session was created" marker.
     expect(result).toMatchObject({ session: "t1::tab-1", started: true, delivered: true })
     const open = calls.find((c) => c.name === "pty.open")
-    expect(open?.payload).toMatchObject({ cwd: "/wt/t1" }) // the task's worktree, never the caller's repo
+    expect(open?.payload).toMatchObject({ cwd: "/wt/t1" })
   })
 
   it("REFUSES an existing session whose engine exited into the keepAlive shell", async () => {
@@ -430,7 +378,7 @@ describe("deliverHostedPrompt", () => {
       "/wt/t1",
       "go",
       { key: "t1::tab-1", command: ["claude"] },
-      { snapshot: psWith("/bin/sh") }, // keepAlive fallback: shell only
+      { snapshot: psWith("/bin/sh") },
     ).then(
       () => null,
       (e) => e,
@@ -467,8 +415,6 @@ describe("deliverHostedPrompt frozen-tab disclosure", () => {
       { key: "t1::tab-1", command: ["zsh", "-lc", "claude 'go'"] },
       { snapshot: psWith("claude") },
     )
-    // Without this the reply is byte-identical to a healthy first start,
-    // while both real conversations sit frozen in the same host.
     expect(result.started).toBe(true)
     expect(result.frozenTabs?.map((t) => t.tab)).toEqual(["tab-2", "tab-3"])
   })

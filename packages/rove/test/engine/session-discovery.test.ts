@@ -1,17 +1,3 @@
-/**
- * Discovery + existence against a REAL kimi session store on disk — the
- * layout `kimi-local/history.ts` reads, written here exactly as a live kimi
- * install writes it (`session_index.jsonl` + `<dir>/agents/main/wire.jsonl`).
- *
- * Both functions exist because of one bug each:
- *   - kimi tabs never recorded an id, because kimi's CLI cannot be TOLD one
- *     and its OSC title is a sentence, so the store is the only source;
- *   - the restart check asked `readHistory(id).length > 0`, which silently
- *     means "rove can parse this engine's messages" — kimi's reader ships no
- *     parser, so every kimi session reported as absent and its tab respawned
- *     blank under a fresh conversation.
- */
-
 import { mkdir, mkdtemp, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -20,11 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let home: string
 let worktree: string
-// Restored verbatim in afterEach — including `undefined`, which the env
-// object accepts as "unset" for the reader's `?.trim()` lookup.
 const prevHome = process.env.KIMI_CODE_HOME as string
 
-/** Write one kimi session for `wt`, newest-last by wire.jsonl mtime. */
 async function writeSession(id: string, wt: string, mtime: Date): Promise<void> {
   const dir = path.join(home, "sessions", `wd_${id}`)
   await mkdir(path.join(dir, "agents", "main"), { recursive: true })

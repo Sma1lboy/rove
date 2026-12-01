@@ -1,8 +1,3 @@
-/**
- * A dispatched worker stopped by its engine's usage or billing limit tells
- * its dispatcher once, saying whether Rove resumes it and when.
- */
-
 import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/server"
