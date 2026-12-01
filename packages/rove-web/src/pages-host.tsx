@@ -1,10 +1,3 @@
-/**
- * The rail's page destinations (TUI `SidebarNavRail` + `nav-core.ts`): Kanban, Routines,
- * Issues, under New task. Kanban and Issues are first-party mods, listed only
- * while installed. A page takes over the workspace; selecting a task
- * brings the terminal back, as picking a task in the TUI rail leaves the page.
- */
-
 import { CompareView } from "./compare-view.tsx"
 import { t } from "./i18n/index.ts"
 import { IssuesView } from "./issues-view.tsx"
@@ -25,9 +18,7 @@ import { UsageView } from "./usage-page.tsx"
 
 interface NavItem {
   readonly id: PageId & ("kanban" | "routines" | "issues" | "mods")
-  /** A TUI `tasks.nav` key. */
   readonly label: "kanban" | "automations" | "issues" | "mods"
-  /** The first-party mod that has to be installed for this row to show. */
   readonly mod?: "kanban" | "issues"
 }
 
@@ -39,11 +30,9 @@ const NAV: readonly NavItem[] = [
   { id: "issues", label: "issues", mod: "issues" },
 ]
 
-/** The rail's page destinations, for the nav and for a theme package's rail header. */
 export function usePageNav(model: AppModel): { id: string; label: string; active: boolean; onOpen: () => void }[] {
   const { nav } = useCopy()
   const open = useStore(page)
-  // As the TUI rail: Mods is a destination only while some mod has a pane open.
   const hasMods = useStore(model.mods).length > 0
   const installed = useStore(model.installedMods)
   const shown = NAV.filter((item) => !item.mod || installed.has(item.mod))
@@ -59,7 +48,6 @@ export function PageNav({ model }: { model: AppModel }) {
   const items = usePageNav(model)
   return (
     <div className={RAIL_NAV}>
-      {/* Starting a task is the first destination, drawn like the pages under it. */}
       <RailNavRow plus onSelect={() => startNewTask()}>
         {t("rail.newTask")}
       </RailNavRow>

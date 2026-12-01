@@ -1,10 +1,3 @@
-/**
- * The GitHub Issues page (TUI `work-items-page.tsx`): a project's issues, read-only, through the
- * daemon's `gh` listing. j/k or arrows move, Tab cycles projects, `a` filters to issues assigned
- * to me, `r` forces past the daemon's 60 s cache, Enter starts a task on the issue (or opens the
- * task already started from it), q/Esc close. Nothing here writes to GitHub.
- */
-
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
 import { useEffect, useRef, useState } from "react"
 import { useNarrow } from "./layout.ts"
@@ -51,7 +44,6 @@ interface WorkItem {
   readonly updatedAt: string
 }
 
-/** A `gh` failure names its fix: `no-remote`, `gh-missing` and `auth` get their own hint. */
 function useErrorHint() {
   const { items } = useCopy()
   return (error: string) => {
@@ -82,7 +74,6 @@ function IssueList({ model }: { model: AppModel }) {
     return Math.max(0, at)
   })
   const repo = repos[repoIndex]
-  // A repo's list (and its linked tasks) as last read shows at once; the reread replaces it.
   const listKey = (forRepo: string, onlyMine: boolean) => ({
     repo: forRepo,
     limit: LIMIT,
@@ -104,7 +95,6 @@ function IssueList({ model }: { model: AppModel }) {
   const [starting, setStarting] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const root = usePageFocus()
-  // Only `r` bypasses the cache; a repo switch or filter toggle stays instant.
   const refresh = useRef(false)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reloadTick is a trigger the body doesn't read
@@ -137,7 +127,6 @@ function IssueList({ model }: { model: AppModel }) {
 
   const rows = items ?? []
   const at = Math.min(cursor, Math.max(0, rows.length - 1))
-  // A repo switch or filter toggle stales the notice; nothing else clears it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: repo/filter are triggers
   useEffect(() => setNotice(null), [repo, mine])
   const list = useRef<HTMLDivElement>(null)
@@ -154,7 +143,6 @@ function IssueList({ model }: { model: AppModel }) {
   const startSelected = async () => {
     const item = rows[at]
     if (!item || !repo || starting) return
-    // The daemon creates unconditionally by contract; the dedup lives here.
     const linked = links[item.number]
     if (linked) {
       setNotice(fill(copy.openingLinked, { title: titleOf(linked) }))
@@ -169,7 +157,6 @@ function IssueList({ model }: { model: AppModel }) {
         number: item.number,
       })
       if (res.started) openTask(res.taskId)
-      // The task exists even when its engine did not come up; say so.
       else setNotice(fill(copy.startedNoEngine, { title: res.title }))
     } catch (err) {
       toast(fill(copy.startFailed, { number: item.number, error: errorMessage(err) }), "error")
@@ -282,7 +269,6 @@ function IssueList({ model }: { model: AppModel }) {
   )
 }
 
-/** Issues, or the PRs waiting on the signed-in user; the palette's "Review queue" lands on the second. */
 export function IssuesView({ model }: { model: AppModel }) {
   const source = useStore(issuesSource)
   return source === "reviews" ? <ReviewQueueView model={model} /> : <IssueList model={model} />

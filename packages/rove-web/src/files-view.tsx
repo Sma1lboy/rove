@@ -1,10 +1,3 @@
-/**
- * The Files pane (TUI `panes/filetree`): the worktree tree, each changed file coloured by its git status (a directory
- * by the strongest beneath it). Keys are the TUI pane's own, live only while the pane has focus: j/k move, h/l fold, r
- * refresh, Enter or a click opens the file in a tab on the right (web only: the TUI opens its editor tab), d its
- * diff, Shift+D the whole diff, a mention `@path`, o opens media in the Mac's app.
- */
-
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
 import { ChecksSection } from "./checks-section.tsx"
@@ -35,7 +28,6 @@ interface Row {
   readonly state: FileState | undefined
 }
 
-/** `narrow`: the phone's full-panel list. */
 export function FilesView({ model, task, narrow = false }: { model: AppModel; task: TaskRow; narrow?: boolean }) {
   useLocale()
   const [files, setFiles] = useState<readonly string[] | null>(
@@ -44,9 +36,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   const [states, setStates] = useState<ReadonlyMap<string, FileState>>(() =>
     treeStates(lastReply<{ files: DiffFileRow[] }>(model, "diff.files", { taskId: task.id })?.files ?? []),
   )
-  // The worktree's absolute path; absent for a task on another machine.
   const [root, setRoot] = useState<string | null>(null)
-  // The bridge sends at most MAX_FILES names; the rest of a huge worktree is not in `files`.
   const [truncated, setTruncated] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
@@ -55,7 +45,6 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   const pane = useRef<HTMLDivElement>(null)
   const stream = useStore(activeStream)
   const conn = useStore(model.client.conn)
-  // The feed's change counts move whenever the worktree does (files come and go): refetch then, like the TUI's watcher.
   const changeKey = JSON.stringify(task.changes ?? null)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: changeKey and nonce are refetch triggers.
@@ -76,7 +65,6 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
     }
   }, [model, task.id, changeKey, nonce, conn.state])
 
-  // Git status for the colours, on the same triggers; a failed read leaves the tree plain.
   // biome-ignore lint/correctness/useExhaustiveDependencies: changeKey and nonce are refetch triggers.
   useEffect(() => {
     let live = true
@@ -89,7 +77,6 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
     }
   }, [model, task.id, changeKey, nonce, conn.state])
 
-  // The panel remounts per task, so `files` is always this task's.
   const loaded = files !== null
   const rows: Row[] = visibleTree(files ?? [], expanded).map((r) => ({
     path: r.path,
@@ -109,7 +96,6 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       else next.delete(path)
       return next
     })
-  // The file itself in a Browser tab; its diff is `d`, or the tab's `[ diff ]`.
   const open = (path: string) => openFile(task.id, path)
   const openChanges = (path: string) => openDiff({ taskId: task.id, path, scope: "working" })
   const mention = (path: string) => {
@@ -119,7 +105,6 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
     }
     void model.client.request("term.input", { stream, data: `@${path} ` }).catch((e) => toast(String(e), "error"))
   }
-  // Acts on the Mac's own screen, so not for a file on another machine.
   const onMac = (op: string, path: string, done?: string) =>
     task.machine
       ? toast(t("files.remoteNoExternal", { host: task.machine.label }), "error")
@@ -133,7 +118,6 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       .request("file.openTerminal", { taskId: task.id, path })
       .catch((e) => toast(e instanceof Error ? e.message : String(e), "error"))
 
-  /** A row's right-click menu: every key the pane has for it, plus what has no key. */
   const menuFor = (r: Row): MenuItem[] => {
     const rel = r.dir ? r.path.slice(0, -1) : r.path
     return [

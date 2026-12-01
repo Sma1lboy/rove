@@ -1,4 +1,3 @@
-/** `review` messages: the Issues page's "PRs waiting on me" source. English is the source of truth; `zh: typeof en` keeps the shapes locked together. */
 export const en = {
   reviewQueue: {
     sourceIssues: "[ issues ]",

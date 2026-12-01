@@ -1,4 +1,3 @@
-/** `settings.connectors` messages: GitHub, machines and the chat connectors. */
 export const connectorsEn = {
   githubDescription: "Clone, push and open PRs on every machine with one GitHub account",
   phone: "Phone",

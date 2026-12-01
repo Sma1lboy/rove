@@ -1,10 +1,3 @@
-/**
- * Change engine (TUI `engine-picker-dialog.tsx`): a pick over the engines this machine can
- * run, a reasoning-level row for engines that declare levels, and a model input for engines
- * with a model flag. The caller says what it opens on and where the pick goes: a task's next
- * session, or a routine's runs.
- */
-
 import { useEffect, useState } from "react"
 import { DialogActions, DialogShell, useSubmit } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
@@ -33,14 +26,12 @@ export interface EngineCurrent {
   readonly model?: string
 }
 
-/** A pick that differs from what the dialog opened on; an absent level or model is one the engine does not take. */
 export interface EnginePick {
   readonly engine: PickerEngine
   readonly effort?: string
   readonly model?: string
 }
 
-/** The level to open on: the task's own when that engine still declares it, else "engine default". */
 function seedEffort(engine: PickerEngine | undefined, current: string | undefined): string {
   const level = current?.trim() ?? ""
   return level && engine?.effortLevels?.includes(level) ? level : ""
@@ -64,7 +55,6 @@ export function ChangeEngineDialog(props: {
   useEffect(() => {
     void Promise.all([model.client.request<{ engines: PickerEngine[] }>("engines.list"), props.current()]).then(
       ([list, got]) => {
-        // The TUI lists detected, enabled engines; the current one stays so it can be re-picked at another level.
         const usable = offeredEngines(list.engines, got.engine).filter((e) => e.ready !== false || e.id === got.engine)
         const start = usable.find((e) => e.id === got.engine) ?? usable[0]
         setEngines(usable)

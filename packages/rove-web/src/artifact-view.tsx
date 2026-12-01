@@ -1,11 +1,3 @@
-/**
- * A file the agent wrote, drawn instead of its diff: markdown through the page's own renderer (no raw HTML), an
- * image or an SVG as an `<img>` (an SVG is never inlined: it would run), a PDF in the browser's viewer from a blob,
- * and an HTML report in a frame with `sandbox=""`: no scripts, no same-origin, no forms, no popups. Scripts stay off
- * because a report is read, not used, and a page that runs code could act for the user inside the bridge's origin
- * (`allow-scripts` without `allow-same-origin` still lets it fetch and exfiltrate). The bytes come from `file.read`.
- */
-
 import { useEffect, useMemo, useState } from "react"
 import { type ArtifactKind, blobType, bytesOf, htmlDocument, textOf } from "./artifact.ts"
 import { BridgeRequestError } from "./bridge.ts"
@@ -39,7 +31,6 @@ function failure(err: unknown): string {
   return fill(t("artifact.failed"), { error: err instanceof Error ? err.message : String(err) })
 }
 
-/** The file's bytes, read again whenever `changeKey` moves (the agent rewrote its worktree). */
 function useFile(model: AppModel, taskId: string, path: string, changeKey: string): Load {
   const [load, setLoad] = useState<Load>({ kind: "loading" })
   // biome-ignore lint/correctness/useExhaustiveDependencies: changeKey is a refetch trigger
@@ -56,7 +47,6 @@ function useFile(model: AppModel, taskId: string, path: string, changeKey: strin
   return load
 }
 
-/** A blob URL for `base64` as `type`, revoked when it is replaced or the view goes. */
 export function useBlobUrl(base64: string | null, type: string): string | null {
   const url = useMemo(
     () => (base64 === null ? null : URL.createObjectURL(new Blob([bytesOf(base64)], { type }))),
@@ -93,8 +83,6 @@ export function ArtifactView({
         title={path}
         sandbox=""
         srcDoc={htmlDocument(textOf(load.file.base64))}
-        // A report assumes a light page. `color-scheme: light` alone leaves the canvas transparent (the frame and
-        // its document agree), so a report with no background drew black text on the dark panel: paint it white.
         style={{ colorScheme: "light", background: "#fff" }}
         className="min-h-0 w-full flex-1 border-none"
       />

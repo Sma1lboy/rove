@@ -1,11 +1,3 @@
-/**
- * The user's plugin chords (`plugins:` in `keybindings.yaml`, TUI `use-plugin-keybindings.ts`):
- * a `pane:` chord opens the plugin pane in the open task, an `action:` chord runs the action the
- * Mac's file binds to it. Host-level like the TUI's (registered last in its stack, so a plugin
- * chord beats a built-in one it shadows): inert while a dialog or a full-window page is open, or a
- * field has focus. The page names a pane or a chord; what runs is the Mac's.
- */
-
 import { useEffect } from "react"
 import { chordCandidates } from "./chord.ts"
 import { errorText } from "./dialogs.tsx"

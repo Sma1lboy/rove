@@ -1,4 +1,3 @@
-/** `usage` messages: the Usage page. English is the source of truth; `zh: typeof en` keeps the shapes locked together. */
 export const en = {
   usage: {
     title: "Usage",

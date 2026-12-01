@@ -1,5 +1,3 @@
-/** The project popover's "+ Open folder…": walks the daemon machine's folders and picks one, or takes a pasted path. */
-
 import { Fragment, useEffect, useRef, useState } from "react"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -22,11 +20,9 @@ import {
 import { KICKER } from "./ui/text.ts"
 
 interface Listing {
-  /** The folder listed, ending in its separator. */
   readonly base: string
   readonly names: readonly string[]
   readonly git: readonly string[]
-  /** The typed text itself when it names a real folder. */
   readonly dir: string | null
 }
 
@@ -35,7 +31,6 @@ const USE = "\0use"
 const USE_TYPED = "\0use-typed"
 const BACK = "\0back"
 
-/** A pasted path rather than a filter: the bridge normalizes quotes, `file://` and `\\?\` itself. */
 function isPasted(text: string): boolean {
   return /^(?:[~/'"]|file:|[A-Za-z]:[\\/]|\\\\)/i.test(text.trim())
 }
@@ -47,7 +42,6 @@ function parentOf(base: string): string {
 
 export function FolderBrowser(props: {
   model: AppModel
-  /** Where it opens, ending in a separator. */
   start: string
   onUse: (path: string) => void
   onBack: () => void
@@ -64,7 +58,6 @@ export function FolderBrowser(props: {
       .then((res) => {
         if (stale) return
         setList(res)
-        // `~/` comes back expanded: walk on from the real folder.
         if (!text && res.base && res.base !== dir) setDir(res.base)
       })
       .catch(() => !stale && setList(null))
@@ -89,7 +82,6 @@ export function FolderBrowser(props: {
       text: `${name}/`,
       dim: list?.git.includes(name) ? t("newSession.folderGit") : undefined,
     })),
-    // A pasted folder's own row says where it lands; "Use" the listed parent beside it would be a second answer.
     ...(typed ? [] : [{ key: USE, text: t("newSession.folderUse", { name: splitRepoRow(here).base || here }) }]),
     { key: BACK, text: t("newSession.folderBack") },
   ]
@@ -157,7 +149,6 @@ export function FolderBrowser(props: {
             e.preventDefault()
             go(parentOf(base))
           } else if ((e.key === "ArrowRight" && !text) || e.key === "Tab") {
-            // Only a folder row opens; the action rows are not places.
             if (!row || row.key.startsWith("\0")) return
             e.preventDefault()
             open(row.key)
@@ -180,7 +171,6 @@ export function FolderBrowser(props: {
               title={row.key.startsWith("\0") ? undefined : base + row.key}
               className={rowClass({ cursor: i === at })}
               onMouseMove={() => setCursor(i)}
-              // A click walks into a folder; "Use" picks where you are.
               onClick={() => open(row.key)}
             >
               <span className={CHECK} />

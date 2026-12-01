@@ -1,4 +1,3 @@
-/** `settings.appearance` messages: colours, task list, and theme-package notes. */
 export const appearanceEn = {
   groupColours: "Colours",
   groupTasks: "Tasks and panes",

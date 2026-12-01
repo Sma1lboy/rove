@@ -1,5 +1,3 @@
-/** The `pr.checks` reply and the words the Files pane's checks section builds from it. */
-
 import type { TaskRow } from "rove-bridge/protocol"
 import { compactAge } from "./inbox.ts"
 
@@ -9,11 +7,9 @@ export interface CheckRow {
   readonly name: string
   readonly state: CheckState
   readonly durationMs: number | null
-  /** Epoch ms; absent from an older bridge, null when the check never reported it. */
   readonly startedAt?: number | null
   readonly completedAt?: number | null
   readonly url: string
-  /** The Actions run whose log can be read; null for a check from another provider. */
   readonly runId: string | null
 }
 
@@ -35,7 +31,6 @@ export type LogReply =
   | { readonly outcome: "none" }
   | { readonly outcome: "unavailable"; readonly detail: string }
 
-/** Only an open PR on this Mac's own worktree has checks worth reading now. */
 export function hasChecks(task: TaskRow): boolean {
   const pr = task.pr
   return (
@@ -49,7 +44,6 @@ export function checkCounts(checks: readonly CheckRow[]): Record<CheckState, num
   return counts
 }
 
-/** `42s`, `3m12s`, `1h05m`: a CI duration, compact. */
 export function duration(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000))
   if (s < 60) return `${s}s`
@@ -58,7 +52,6 @@ export function duration(ms: number): string {
   return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}m`
 }
 
-/** A check's timing line: how long a finished one took and how long ago it finished, or how long a running one has run. */
 export function checkTiming(
   check: CheckRow,
   now: number,
@@ -76,15 +69,10 @@ export function checkTiming(
 
 export type MergeTone = "success" | "warning" | "attention"
 export interface MergePart {
-  /** i18n key under `files.merge.*`. */
   readonly key: string
   readonly tone: MergeTone
 }
 
-/**
- * What stands between this PR and a merge, most blocking first, as keys the page words. A conflict hides the
- * check-derived blockers (they rerun after the merge); the review decision is always its own part.
- */
 export function mergeParts(view: {
   mergeable: string
   mergeState: string

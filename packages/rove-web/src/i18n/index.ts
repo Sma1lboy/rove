@@ -1,10 +1,3 @@
-/**
- * `t("ns.key", params)` over the en/zh catalogs. Call it inside render, never
- * into a module-level constant, or the language freezes. The locale is the TUI's
- * own `locale` setting (state.json, set in Settings); `prefs.ts` keeps it in step.
- * Until the first reply it is the last one seen, else the browser's.
- */
-
 import { createStore, useStore } from "../store.ts"
 import * as artifact from "./artifact.ts"
 import * as compare from "./compare.ts"
@@ -42,7 +35,6 @@ const parts = [
   voice,
 ]
 
-/** English is the source of truth; `zh` must carry exactly these keys and `{placeholders}`. */
 export const en = Object.assign({}, ...parts.map((part) => part.en)) as typeof rail.en &
   typeof workspace.en &
   typeof dialogs.en &
@@ -71,15 +63,12 @@ function lastKnownLocale(): Locale {
         return prefs.locale
       }
     }
-  } catch {
-    // No cache: the browser's language.
-  }
+  } catch {}
   return globalThis.navigator?.language?.toLowerCase().startsWith("zh") ? "zh" : "en"
 }
 
 export const locale = createStore<Locale>(lastKnownLocale())
 
-/** `<html lang>` follows the UI language: screen readers pick their voice and the browser its Han glyph shapes from it. */
 function syncDocumentLang(): void {
   const root = typeof document === "undefined" ? undefined : document.documentElement
   if (root) root.lang = locale.get() === "zh" ? "zh-CN" : "en"
@@ -102,19 +91,16 @@ function fill(text: string, params?: Params): string {
   return params ? text.replace(/\{(\w+)\}/g, (match, name: string) => String(params[name] ?? match)) : text
 }
 
-/** A `count` of 1 reads the key's `…One` sibling when there is one ("1 note", not "1 notes"). */
 export function t(key: string, params?: Params): string {
   const one = params?.count === 1 ? `${key}One` : null
   const text = (one && (lookup(CATALOGS[locale.get()], one) ?? lookup(en, one))) || lookup(CATALOGS[locale.get()], key)
   return fill(text ?? lookup(en, key) ?? key, params)
 }
 
-/** `t` over the TUI's own catalogs (English first, like the TUI), for copy the TUI already words. */
 export function tFrom(catalogs: Record<Locale, unknown>, key: string, params?: Params): string {
   return fill(lookup(catalogs[locale.get()], key) ?? lookup(catalogs.en, key) ?? key, params)
 }
 
-/** Re-render on language change. */
 export function useLocale(): Locale {
   return useStore(locale)
 }

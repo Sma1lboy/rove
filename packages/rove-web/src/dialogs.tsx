@@ -1,9 +1,3 @@
-/**
- * The TUI's modal grammar on the web: one centred card, Esc or a click
- * outside cancels, Enter submits. Every submit is a bridge call; a refusal
- * stays in the dialog as its message instead of closing it.
- */
-
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import { closeDialog } from "./ui.ts"
@@ -15,20 +9,17 @@ import { DIALOG_BODY, DIALOG_HEAD, DIALOG_TITLE, OVERLAY, dialogClass } from "./
 import { GLYPH, ROW_TITLE, rowClass } from "./ui/row.ts"
 import { ACTIONS, INPUT, LINK } from "./ui/text.ts"
 
-/** Buttons read in sentence case; copy shared with the TUI keeps its lowercase there. */
 const sentence = (label: string): string => label.charAt(0).toUpperCase() + label.slice(1)
 
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-/** `onClose` replaces closing the app's one dialog slot: a dialog opened from Settings goes back to it. */
 export function DialogShell(props: { title: string; children: ReactNode; wide?: boolean; onClose?: () => void }) {
   useLocale()
   const ref = useRef<HTMLDialogElement>(null)
   const close = props.onClose ?? closeDialog
   useEffect(() => {
-    // Opened from the terminal, focus would stay in xterm, which stops keys (Esc too) at itself.
     if (ref.current && !ref.current.contains(document.activeElement)) ref.current.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -52,7 +43,6 @@ export function DialogShell(props: { title: string; children: ReactNode; wide?: 
   )
 }
 
-/** Runs `action`; closes on success, shows the refusal on failure. */
 function useSubmit() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -75,9 +65,7 @@ export function TextDialog(props: {
   title: string
   initial?: string
   submitLabel: string
-  /** A blank value is a valid answer (a rename that clears back to the default name). */
   allowEmpty?: boolean
-  /** A text area: Enter adds a line, Ctrl/Cmd+Enter or the button submits. */
   multiline?: boolean
   onSubmit: (value: string) => Promise<void>
 }) {
@@ -135,13 +123,10 @@ export function ConfirmDialog(props: {
   body: string
   confirmLabel: string
   onConfirm: () => Promise<void>
-  /** A second way to confirm, shown beside the first (delete with its children); a refusal escalates with `run(true)`. */
   secondary?: { readonly label: string; readonly onConfirm: () => Promise<void> }
-  /** A refusal that can be retried harder (dirty worktree → force). `title`/`body` replace the dialog's own once it fires. */
   escalate?: {
     readonly when: (err: unknown) => boolean
     readonly label: string
-    /** `secondary`: the refused attempt was the secondary action's, so the harder retry keeps it. */
     readonly run: (secondary: boolean) => Promise<void>
     readonly title?: string
     readonly body?: (err: unknown) => string
@@ -204,7 +189,6 @@ export interface Choice {
   readonly label: string
 }
 
-/** A short list: ↑/↓ moves, Enter or click picks; the current value is marked. */
 export function ChoiceDialog(props: {
   title: string
   choices: readonly Choice[]

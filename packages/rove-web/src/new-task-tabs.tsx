@@ -1,5 +1,3 @@
-/** The new-task dialog's "For New Repo" and "Adopt Worktree" modes (TUI `tab-clone.tsx`, `tab-adopt.tsx`). */
-
 import { isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { useEffect, useState } from "react"
 import { BridgeRequestError } from "./bridge.ts"
@@ -80,7 +78,6 @@ export function CloneTab({ model, engine, busy, error, run }: TabProps) {
         throw err
       }
       localStorage.setItem(CLONE_PARENT_KEY, parent.trim())
-      // A fresh clone has nothing to tell an agent yet: its engine starts idle for the person to type into.
       const res = await model.client.request<{ taskIds: string[] }>("task.spawn", {
         repo: cloned.path,
         start: true,
@@ -234,7 +231,6 @@ export function AdoptTab({
           try {
             res = await model.client.request<{ taskId: string }>("worktree.adopt", args)
           } catch (err) {
-            // A repo the bridge has never seen becomes a project first, as the TUI's auto-save does.
             if (!(err instanceof BridgeRequestError && err.code === "UNKNOWN_REPO")) throw err
             await model.client.request("project.ensure", { repo: repoPath })
             res = await model.client.request<{ taskId: string }>("worktree.adopt", args)
@@ -266,7 +262,6 @@ export function AdoptTab({
         void adopt()
       }}
       onKeyDown={(e) => {
-        // Select-all exists only here; elsewhere ctrl+a stays the field's line-home.
         if (!(e.ctrlKey && !e.shiftKey && !e.metaKey && e.key.toLowerCase() === "a")) return
         e.preventDefault()
         e.stopPropagation()

@@ -1,5 +1,3 @@
-/** Keep one attempt of a round: mark it, then offer to archive the others (the rail's archive, behind a confirm). */
-
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "./bridge.ts"
 import { ConfirmDialog, errorText } from "./dialogs.tsx"
@@ -7,7 +5,6 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { dialog, toast } from "./ui.ts"
 
-/** Archives the attempts still listed (an archived row leaves the feed), so a retry after a partial run skips the done ones. */
 async function archiveAttempts(model: AppModel, ids: readonly string[], force: boolean): Promise<void> {
   const live = new Set(model.tasks.get()?.tasks.map((task) => task.id))
   let done = 0
@@ -18,7 +15,6 @@ async function archiveAttempts(model: AppModel, ids: readonly string[], force: b
     }
   } catch (err) {
     if (done > 0) toast(t("compare.archived", { count: done }))
-    // A busy attempt goes back to the dialog, which offers "archive anyway".
     if (err instanceof BridgeRequestError && err.code === "TASK_BUSY") throw err
     toast(t("compare.archiveFailed", { error: errorText(err) }), "error")
     return
@@ -26,7 +22,6 @@ async function archiveAttempts(model: AppModel, ids: readonly string[], force: b
   toast(t("compare.archived", { count: done }))
 }
 
-/** Marks `keep` as the round's one kept attempt (clearing a previous one), then asks whether to archive the rest. */
 export async function keepAttempt(model: AppModel, keep: TaskRow, round: readonly TaskRow[]): Promise<void> {
   try {
     for (const other of round) {

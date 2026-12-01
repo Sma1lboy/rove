@@ -1,8 +1,3 @@
-/**
- * Renderer side of the Electron `rove-desktop` native `WebContentsView` browser.
- * Absent in browser-only `rove --web` mode, where `BrowserView` keeps its `<iframe>` fallback.
- */
-
 export type DesktopBrowserOwner = "human" | "agent"
 
 export interface DesktopBrowserBounds {
@@ -82,7 +77,6 @@ export function browserPanelKey(taskId: string, tabId: string): string {
   return `${taskId}:${tabId}`
 }
 
-/** Pending live desktop tab id to adopt when a newly opened panel tab attaches. */
 const pendingAdoptions = new Map<string, string>()
 
 export function queueAdoptedTab(panelKey: string, desktopTabId: string): void {
@@ -98,17 +92,11 @@ export function takeAdoptedTab(panelKey: string): string | undefined {
 export function closeNativePanelTab(taskId: string, tabId: string): void {
   const bridge = desktopBrowser()
   if (!bridge) return
-  void bridge.closeByPanelKey(browserPanelKey(taskId, tabId)).catch(() => {
-    /* tab already closed or window shutting down */
-  })
+  void bridge.closeByPanelKey(browserPanelKey(taskId, tabId)).catch(() => {})
 }
 
 const OVERLAY_SELECTOR = '[role="dialog"], [role="menu"], dialog[open]'
 
-/**
- * Native `WebContentsView`s paint above HTML, so hide them while any modal dialog or context menu
- * is open in the document.
- */
 export function watchOverlayOcclusion(onChange: (occluded: boolean) => void): () => void {
   if (typeof document === "undefined" || typeof MutationObserver === "undefined") return () => {}
   let last = Boolean(document.querySelector(OVERLAY_SELECTOR))

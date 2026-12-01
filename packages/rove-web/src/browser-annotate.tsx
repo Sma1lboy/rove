@@ -1,9 +1,3 @@
-/**
- * Marks over the Browser's page: pen, box and text, drawn on a layer of ours above the frame (the page
- * itself is out of reach). "Add to chat" takes a picture of the frame with the marks on it and types
- * its path into the task's engine, as a dropped image does.
- */
-
 import { type MouseEvent, type PointerEvent, type RefObject, useRef, useState } from "react"
 import { captureBackdropWithMarks, captureElement } from "./browser-capture.ts"
 import { browserHost } from "./browser-tabs.ts"
@@ -48,9 +42,7 @@ export function BrowserAnnotate({
   model: AppModel
   taskId: string
   url: string
-  /** What the picture is cut to: the frame and this layer. */
   target: RefObject<HTMLDivElement | null>
-  /** Native desktop snapshot data URL when annotating a `WebContentsView` (skips `getDisplayMedia`). */
   backdrop?: string
   onClose: () => void
 }) {
@@ -67,7 +59,6 @@ export function BrowserAnnotate({
   }
   const down = (e: PointerEvent<SVGSVGElement>) => {
     const { x, y } = at(e)
-    // Text is placed on the click: this press first takes focus from a field being typed in, which keeps its text.
     if (tool === "text") return
     e.currentTarget.setPointerCapture(e.pointerId)
     setDraft(tool === "pen" ? { kind: "pen", d: `M${x} ${y}` } : { kind: "box", x, y, w: 0, h: 0 })
@@ -76,7 +67,6 @@ export function BrowserAnnotate({
     if (!draft) return
     const { x, y } = at(e)
     if (draft.kind === "pen") setDraft({ kind: "pen", d: `${draft.d} L${x} ${y}` })
-    // The box keeps its first corner; a drag up or left is left for the pen.
     else if (draft.kind === "box") setDraft({ ...draft, w: Math.max(0, x - draft.x), h: Math.max(0, y - draft.y) })
   }
   const up = () => {
@@ -96,7 +86,6 @@ export function BrowserAnnotate({
       toast(t("browser.noEngine"), "error")
       return
     }
-    // The bar is hidden while the browser asks, so it is not in the picture.
     setBusy(true)
     try {
       const fileName = `browser-${browserHost(url)}.png`
@@ -106,7 +95,6 @@ export function BrowserAnnotate({
       await dropFiles(model.client, handle, [file])
       onClose()
     } catch (err) {
-      // Saying no to the browser's question is an answer, not a failure.
       if (!(err instanceof DOMException && err.name === "NotAllowedError")) {
         toast(t("browser.captureFailed", { error: err instanceof Error ? err.message : String(err) }), "error")
       }
@@ -130,7 +118,6 @@ export function BrowserAnnotate({
       >
         <title>{t("browser.annotate")}</title>
         {[...marks, ...(draft ? [draft] : [])].map((mark, i) => (
-          // Marks are only ever added at the end or dropped from it.
           // biome-ignore lint/suspicious/noArrayIndexKey: the index is the mark's identity
           <MarkShape key={i} mark={mark} />
         ))}

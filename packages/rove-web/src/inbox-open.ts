@@ -1,19 +1,8 @@
-/**
- * Acknowledging an Inbox episode (TUI `dismissEpisode` / `openItem` in `inbox-open-action.ts`,
- * `use-inbox-host.ts`). A routine episode's subject is a schedule, so it is cleared by its
- * automation id and opening it lands on the Routines page, not a task.
- */
-
 import type { AttentionRow } from "rove-bridge/protocol"
 import { isRoutineState } from "./inbox.ts"
 import type { AppModel } from "./model.ts"
 import { closeDialog, page, routineFocus, toast } from "./ui.ts"
 
-/**
- * Delete one episode, whichever thing it is about. A decision is answered, never dismissed. A
- * `report_missing` episode is keyed by its delivery and survives an open: only an explicit ack
- * clears it, since it keeps blocking should-run until the owner does.
- */
 export async function dismissEpisode(model: AppModel, row: AttentionRow, explicit = false): Promise<void> {
   let method = "attention.dismiss"
   let args: Record<string, string>

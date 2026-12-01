@@ -13,7 +13,6 @@ import { confirmTerminalReset } from "./terminal-reset.tsx"
 import type { TerminalViewProps } from "./terminal-view.tsx"
 import { TERM_BODY, TERM_HOST, TERM_PANE } from "./ui/shell.ts"
 
-/** Native views sit above WebKit. Menus and dialogs must retain their mouse and keyboard targets. */
 function trackFrame(el: HTMLElement, send: (rect: DOMRect, visible: boolean) => void) {
   let last = ""
   let frame = 0

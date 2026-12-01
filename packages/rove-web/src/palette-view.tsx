@@ -1,11 +1,3 @@
-/**
- * The command palette (TUI `command-palette.tsx`, prefix `/`): every command the
- * focused pane can run, by the TUI's label. Rows come
- * from the web's own command registry, so nothing listed is unrunnable. Under the commands it lists
- * the tasks whose title matches (the rail's filter) and, from two characters, what was said in any
- * task's conversations.
- */
-
 import { matchesHelpAction } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { fuzzyMatch } from "@sma1lboy/rove-core/lib/fuzzy.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -32,7 +24,6 @@ import { DIALOG_BODY } from "./ui/overlay.ts"
 import { PALETTE_INPUT, PALETTE_LIST, PALETTE_NAME, paletteRow } from "./ui/shell.ts"
 import { prefixKey, userKeys } from "./user-keys.ts"
 
-/** Rows shown at once; the list scrolls inside (the TUI caps it at ten). */
 const VISIBLE_ROWS = 10
 
 interface PaletteRow {
@@ -49,7 +40,6 @@ type Entry =
   | { readonly kind: "machines"; readonly name: string }
   | { readonly kind: "report"; readonly name: string }
 
-/** One row per id, most local first (the TUI walks its binding stack top-down); a direct chord beats the prefix form of the same id. */
 export function paletteRows(model: AppModel, surface: Surface | null): PaletteRow[] {
   const rank = (command: WebCommand): number => (command.surface === surface ? 0 : command.surface ? 1 : 2)
   const live = allCommands().filter((command) => appliesOn(command, surface) && command.live?.(model) !== false)
@@ -68,7 +58,6 @@ export function paletteRows(model: AppModel, surface: Surface | null): PaletteRo
     rows.push({
       command,
       name: actionDesc(command.id),
-      // The filter still matches the chord, so typing `ctrl+a n` finds New task.
       raw: command.prefix ? `${prefixKey()} + ${key}` : key,
     })
   }
@@ -80,7 +69,6 @@ export function openPalette(model: AppModel): void {
   dialog.set(<PaletteDialog model={model} surface={currentSurface()} origin={origin} />)
 }
 
-/** Tasks shown under the commands; the list scrolls, but a title match past this is better found by typing more. */
 const MAX_TASKS = 8
 
 function PaletteDialog({
@@ -98,18 +86,14 @@ function PaletteDialog({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the user's chords moving re-labels the rows
   const rows = useMemo(() => paletteRows(model, surface), [model, surface, keys])
   const shown = rows.filter((row) => matchesHelpAction(query, row.name, row.raw))
-  // The Machines overview has no chord of its own: only worth listing once another machine is registered.
   const machines = useMachines(model)
   const machineEntries = (machines.length > 0 ? [{ name: t("machines.title") }] : []).filter((entry) =>
     matchesHelpAction(query, entry.name, ""),
   )
-  // Chordless, like Machines: an agent-led Rove issue report, always on offer.
   const reportEntries = [{ name: t("settings.feedback.report") }].filter((entry) =>
     matchesHelpAction(query, entry.name, ""),
   )
   const q = query.trim()
-  // The rail's own filter: title, branch or project; a routine's run stays on the Routines page.
-  // Archived tasks match too: the rail does not list them, so this is where one is brought back.
   const tasks =
     q === ""
       ? []
@@ -123,7 +107,6 @@ function PaletteDialog({
               ),
           )
           .slice(0, MAX_TASKS)
-  // Pages with no chord of their own: named, so the palette is the way in beside their own entry points.
   const issuesOn = useStore(model.installedMods).has("issues")
   const pages: { id: PageId; name: string; source?: IssuesSource }[] = [
     { id: "usage" as const, name: t("usage.title") },
@@ -141,7 +124,6 @@ function PaletteDialog({
   ]
   const index = Math.min(selected, Math.max(0, entries.length - 1))
 
-  // Closing hands focus back to the pane the palette was opened from, as the TUI's dialog stack does.
   useEffect(() => () => origin?.focus(), [origin])
   // biome-ignore lint/correctness/useExhaustiveDependencies: the selection moving is the trigger
   useEffect(() => {
@@ -150,7 +132,6 @@ function PaletteDialog({
 
   const open = (entry: Entry) => {
     if (entry.kind === "machines") {
-      // Replaces the palette with the overview, so there is nothing to close.
       openMachines(model)
       return
     }
@@ -161,7 +142,6 @@ function PaletteDialog({
       return
     }
     if (entry.kind === "command") {
-      // Re-check: the state may have moved while the palette was open.
       if (entry.row.command.live?.(model) === false) toast(helpText("unavailable"), "error")
       else entry.row.command.run(model)
       return
@@ -171,12 +151,10 @@ function PaletteDialog({
       openPage(entry.id)
       return
     }
-    // Picking an archived task unarchives it first: the rail lists it again, selected.
     if (entry.kind === "task" && entry.task.archived) void archiveFlow(model, entry.task)
     if (entry.kind === "task") model.select(entry.task.id)
     else model.select(entry.hit.taskId, entry.hit.tabId ?? null)
     enterWorkspace()
-    // After the selection: picking a task resets a phone's panel view, and the hit then opens Chat on its message.
     if (entry.kind === "hit") openTranscriptAt(entry.hit.taskId, entry.hit)
   }
 

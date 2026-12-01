@@ -1,5 +1,3 @@
-/** The note editor that opens under the selected line(s) of a diff or file, in place of a dialog: add a note, or edit one where it sits. */
-
 import { type ReactNode, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import type { DiffRow, NoteTarget } from "./diff.ts"
@@ -12,30 +10,22 @@ import { TEXTAREA } from "./ui/form.ts"
 import { useGrow } from "./ui/grow.ts"
 import { INPUT } from "./ui/text.ts"
 
-/** What is being written: a new note on a selection, or the text of one that exists. */
 type Composing = { readonly kind: "add"; readonly target: NoteTarget } | { readonly kind: "edit"; readonly note: Note }
 
 export interface NoteComposerHandle {
-  /** The editor to draw, or null while none is open. */
   readonly node: ReactNode
-  /** The row it sits under (the note's or selection's last); -1 = after the last row (a note whose lines are not on screen); null = closed. */
   readonly row: number | null
-  /** The note being edited: its line gives way to the editor. */
   readonly editId: string | undefined
   add: () => void
   edit: (note: Note) => void
 }
 
-/** The editor's state for one diff or file view: what it is writing, where it sits, and the save that follows. */
 export function useNoteComposer(o: {
   client: BridgeClient
   taskId: string
   rows: readonly DiffRow[]
-  /** The selection a new note would be on. */
   target: NoteTarget | null
-  /** A note was written: the view rereads its notes (and, for a new one, drops the selection). */
   onSaved: (added: boolean) => void
-  /** Where the keys go when the editor closes. */
   focusView: () => void
 }): NoteComposerHandle {
   const [composing, setComposing] = useState<Composing | null>(null)
@@ -92,9 +82,7 @@ export function useNoteComposer(o: {
   }
 }
 
-/** Keys and clicks stay here: the view around it takes j/k/c/x/s/q and Esc as commands. */
 export function NoteComposer(props: {
-  /** Where the note sits, as the tray words it (`src/a.ts:12-14`). */
   location: string
   initial?: string
   onSubmit: (body: string) => Promise<void>

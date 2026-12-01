@@ -1,9 +1,3 @@
-/**
- * The Browser column's tabs, the only tabs the side panel has: icon-less short names sitting tight as in
- * a browser's tab bar, a × on hover, middle-click to close, right-click for the close menu, and a quiet
- * + after the last one that opens a blank tab. Also the panel's kind icons, shared with the top bar.
- */
-
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import {
   type BrowserColumn,
@@ -53,16 +47,12 @@ function label(tab: BrowserTab): string {
   return url ? browserHost(url) : t("panel.browser")
 }
 
-/** The row's font is 12px mono: one column per ASCII character, two for wide ones (CJK). */
 const COLUMN_PX = 7.3
-/** Padding and the × slot around a tab's label; and the cap from `.ptab`'s max-width. */
 const TAB_CHROME_PX = 22
 const TAB_MAX_PX = 160
-/** The tab row's gap, and the + beside it. */
 const TAB_GAP_PX = 2
 const NEW_TAB_PX = 24
 
-/** Whether every tab fits at its full label; past that, the row goes compact (only the shown tab keeps its name). */
 export function tabsFit(labels: readonly string[], width: number): boolean {
   let total = 0
   for (const text of labels) {
@@ -89,7 +79,6 @@ export function BrowserTabStrip({ taskId, column }: { taskId: string; column: Br
   useLocale()
   const box = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
-  // The box fills the head up to its buttons, so its width is the room the column gives the tabs.
   const [room, setRoom] = useState(0)
   useEffect(() => {
     const el = box.current
@@ -99,7 +88,6 @@ export function BrowserTabStrip({ taskId, column }: { taskId: string; column: Br
     return () => watch.disconnect()
   }, [])
   const compact = room > 0 && !tabsFit(column.tabs.map(label), room - NEW_TAB_PX)
-  // The shown tab stays in view when the row scrolls.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `active`, the tab count and compaction are what move the shown tab
   useEffect(() => {
     strip.current?.querySelector(".is-active")?.scrollIntoView({ block: "nearest", inline: "nearest" })

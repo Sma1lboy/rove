@@ -1,16 +1,9 @@
-/**
- * Inbox item → glyph, tone and state word, the TUI's vocabulary
- * (`tui-react/workspace/inbox-item-view.ts`) so a rate limit and a crash
- * read differently here too.
- */
-
 import type { AttentionRow } from "rove-bridge/protocol"
 import type { Tone } from "./rail-glyphs.ts"
 
 export interface InboxBadge {
   readonly glyph: string
   readonly tone: Tone
-  /** i18n key under `inbox.state.*`. */
   readonly stateKey: string
 }
 
@@ -37,7 +30,6 @@ export function inboxBadge(state: string): InboxBadge {
   }
 }
 
-/** `3m`, `2h`, `4d`: the TUI's compact age. */
 export function compactAge(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000))
   if (s < 60) return `${s}s`
@@ -48,12 +40,10 @@ export function compactAge(ms: number): string {
   return `${Math.round(h / 24)}d`
 }
 
-/** TUI `isRoutineInboxState`: the episode's subject is a schedule, not a task. */
 export const isRoutineState = (state: string): boolean => state === "routine_failed"
 
 const keyOf = (row: Pick<AttentionRow, "taskId" | "tabId">) => `${row.taskId ?? ""}:${row.tabId ?? ""}`
 
-/** TUI `sortAttentionInbox`: blocked episodes first, then oldest first, task order breaking ties. */
 export function sortAttention(rows: readonly AttentionRow[], taskOrder: readonly string[]): AttentionRow[] {
   const at = new Map(taskOrder.map((id, i) => [id, i]))
   const band = (row: AttentionRow) => (row.state === "turn_complete" ? 1 : 0)
@@ -63,10 +53,6 @@ export function sortAttention(rows: readonly AttentionRow[], taskOrder: readonly
   )
 }
 
-/**
- * F7's target, as TUI `nextAttentionInboxTarget`: the episode after the one being viewed, else the
- * first. A routine episode (no task) stays eligible; a task episode needs its task listed.
- */
 export function nextAttention(
   rows: readonly AttentionRow[],
   taskOrder: readonly string[],
@@ -82,21 +68,17 @@ export function nextAttention(
 
 export const PEEK_LINES = 12
 
-/** What a peek shows: `null` while the first read is out, `"unreadable"` when it failed before any read landed. */
 export type PeekTail = string[] | null | "unreadable"
 
-/** A failed poll keeps the lines already shown; only a peek that never read anything says it can't. */
 export function nextPeekTail(cur: PeekTail, read: string[] | "failed"): PeekTail {
   if (read !== "failed") return read
   return Array.isArray(cur) ? cur : "unreadable"
 }
 
-/** The slice of an `output.read` reply a peek draws. */
 export interface TerminalReply {
   readonly terminal?: { readonly tail?: readonly string[] }
 }
 
-/** The tab's last output lines, as the engine left them: row padding trimmed, blank rows around the text dropped. */
 export function tailOf(reply: TerminalReply): string[] {
   const rows = (reply.terminal?.tail ?? []).map((line) => line.trimEnd())
   let end = rows.length

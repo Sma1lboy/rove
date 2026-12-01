@@ -1,16 +1,9 @@
-/**
- * The side panel's Browser column as plain data: the one column that has tabs. Every function returns
- * the next column (or null when the last tab closed) and leaves the one it was given alone.
- */
-
 import { filePath } from "./browser-url.ts"
 
 export interface BrowserTab {
   readonly id: string
   readonly urls: readonly string[]
-  /** Index into `urls` of the address shown; -1 while blank. */
   readonly at: number
-  /** When a panel push last asked for this tab's file; a new time reads the file again. Not stored. */
   readonly read?: number
 }
 
@@ -18,18 +11,14 @@ export interface BrowserColumn {
   readonly kind: "browser"
   readonly tabs: readonly BrowserTab[]
   readonly active: string
-  /** Tab ids, most recently shown last. */
   readonly recent: readonly string[]
-  /** The number the next tab id is made from. */
   readonly next: number
 }
 
 export const MAX_TABS = 12
-/** Tabs with a live frame at once; the rest keep their address and history and reload when shown. */
 export const MAX_FRAMES = 3
 export const BROWSER_HISTORY = 30
 
-/** The address a tab is on ("" = none yet): a web address, or a file's (`browser-url.ts`). */
 export function browserUrl(tab: BrowserTab): string {
   return tab.urls[tab.at] ?? ""
 }
@@ -44,7 +33,6 @@ export function browserHost(url: string): string {
   }
 }
 
-/** A column with one blank tab. */
 export function blankBrowser(): BrowserColumn {
   return { kind: "browser", tabs: [{ id: "t1", urls: [], at: -1 }], active: "t1", recent: ["t1"], next: 2 }
 }
@@ -55,7 +43,6 @@ export function activateTab(col: BrowserColumn, id: string): BrowserColumn {
   return { ...col, active: id, recent: [...col.recent.filter((r) => r !== id), id] }
 }
 
-/** Past `MAX_TABS` the least recently shown tab that is not on screen closes. */
 function trim(col: BrowserColumn): BrowserColumn {
   let next = col
   while (next.tabs.length > MAX_TABS) {
@@ -74,7 +61,6 @@ function addTab(col: BrowserColumn, urls: readonly string[]): BrowserColumn {
   return trim(activateTab({ ...col, tabs: [...col.tabs, tab], next: col.next + 1 }, id))
 }
 
-/** A new blank tab, shown. */
 export function newTab(col: BrowserColumn): BrowserColumn {
   return addTab(col, [])
 }
@@ -83,7 +69,6 @@ function replaceTab(col: BrowserColumn, tab: BrowserTab): BrowserColumn {
   return { ...col, tabs: col.tabs.map((t) => (t.id === tab.id ? tab : t)) }
 }
 
-/** Typing or following an address in a tab: forward history is dropped, the oldest entries age out. */
 export function navigate(col: BrowserColumn, id: string, url: string): BrowserColumn {
   const hit = col.tabs.find((tab) => tab.id === id)
   if (!hit || browserUrl(hit) === url) return col
@@ -91,14 +76,12 @@ export function navigate(col: BrowserColumn, id: string, url: string): BrowserCo
   return replaceTab(col, { ...hit, urls, at: urls.length - 1 })
 }
 
-/** Back / forward inside a tab's own history. */
 export function stepTab(col: BrowserColumn, id: string, at: number): BrowserColumn {
   const hit = col.tabs.find((tab) => tab.id === id)
   if (!hit || at === hit.at || at < 0 || at >= hit.urls.length) return col
   return replaceTab(col, { ...hit, at })
 }
 
-/** An address: the tab already on it, else a blank tab, else a new one. */
 export function openUrl(col: BrowserColumn, url: string): BrowserColumn {
   const same = col.tabs.find((tab) => browserUrl(tab) === url)
   if (same) return activateTab(col, same.id)
@@ -107,10 +90,6 @@ export function openUrl(col: BrowserColumn, url: string): BrowserColumn {
   return addTab(col, [url])
 }
 
-/**
- * A file: the tab already on it, else the shown tab when it holds a file or nothing (so walking the
- * Files tree stays in one tab, with its history), else a new tab. `read`: a panel push's time.
- */
 export function openFileTab(col: BrowserColumn, url: string, read?: number): BrowserColumn {
   const same = col.tabs.find((tab) => browserUrl(tab) === url)
   const shown = col.tabs.find((tab) => tab.id === col.active)
@@ -129,7 +108,6 @@ function dropTab(col: BrowserColumn, id: string): BrowserColumn | null {
   return { ...col, tabs, active, recent: [...recent.filter((r) => r !== active), active] }
 }
 
-/** Null when it was the last tab: the column closes with it. */
 export function closeTab(col: BrowserColumn, id: string): BrowserColumn | null {
   return col.tabs.some((tab) => tab.id === id) ? dropTab(col, id) : col
 }
@@ -140,17 +118,12 @@ export function closeOtherTabs(col: BrowserColumn, id: string): BrowserColumn {
   return { ...col, tabs: [keep], active: id, recent: [id] }
 }
 
-/**
- * The tabs to keep mounted: `prev` plus the shown one, dropping tabs that are gone and, past
- * `MAX_FRAMES`, the least recently shown. The shown tab is never dropped.
- */
 export function mountedTabs(prev: readonly string[], active: string, tabs: readonly BrowserTab[]): string[] {
   const live = new Set(tabs.map((tab) => tab.id))
   const next = [...prev.filter((id) => live.has(id) && id !== active), ...(live.has(active) ? [active] : [])]
   return next.slice(Math.max(0, next.length - MAX_FRAMES))
 }
 
-/** A stored tab list back into shape: keep what is well-formed, drop the rest; null when no tab survives. */
 export function parseBrowser(rawTabs: unknown, active: unknown, recent: unknown, next: unknown): BrowserColumn | null {
   if (!Array.isArray(rawTabs)) return null
   const tabs: BrowserTab[] = []

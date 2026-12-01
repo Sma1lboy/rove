@@ -1,5 +1,3 @@
-/** A file's header row in the diff: fold chevron, name, +/- counts, and its "viewed" mark. */
-
 import { memo } from "react"
 import { t } from "./i18n/index.ts"
 import { Button } from "./ui/button.tsx"
@@ -7,7 +5,6 @@ import { Chevron } from "./ui/chevron.tsx"
 import { Chip } from "./ui/chip.tsx"
 import { DIFF_FILE_NAME, diffRowClass } from "./ui/diff-row.ts"
 
-/** Memoised with stable callbacks: folding one file or moving the cursor leaves the other headers alone. */
 export const DiffFileRow = memo(function DiffFileRow(props: {
   index: number
   name: string
@@ -30,7 +27,6 @@ export const DiffFileRow = memo(function DiffFileRow(props: {
         className={`${diffRowClass("file", { cursor: props.cursor, noted: false })} min-w-0 flex-1 text-left`}
         onClick={() => props.onToggleFold(props.index, props.path)}
       >
-        {/* The header has no line numbers: the chevron takes the first cell and the name the rest. */}
         <span className="grid place-items-center text-subtle">
           <Chevron right={props.closed} />
         </span>

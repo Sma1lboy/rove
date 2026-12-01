@@ -1,4 +1,3 @@
-/** `runLog` messages: the Routines page's run log. English is the source of truth; `zh: typeof en` keeps the shapes locked together. */
 export const en = {
   runLog: {
     title: "Runs",

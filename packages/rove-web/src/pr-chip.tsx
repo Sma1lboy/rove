@@ -1,5 +1,3 @@
-/** A rail row's PRs, after Claude's list: one icon (with a count past one) and, on hover or tap, every PR. */
-
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
@@ -30,7 +28,6 @@ interface Entry {
   readonly mark: PrMark
 }
 
-/** `owner/repo` from a forge PR URL, or undefined for anything else. */
 export function prRepo(url: string | undefined): string | undefined {
   const match = url?.match(/^https?:\/\/[^/]+\/([^/]+\/[^/]+)\/(?:pull|merge_requests|-\/merge_requests)\//)
   return match?.[1]
@@ -42,11 +39,6 @@ function stateText(mark: PrMark): string {
   return [t(`rail.pr.state.${mark.state}`), ...(mark.checks ? [t(`rail.pr.checks.${mark.checks}`)] : [])].join(", ")
 }
 
-/**
- * One entry per PR, from each task's own branch PR and the PRs its session opened. A child sharing
- * its parent's directory sits on the same branch, so the same PR. Each task polls its own checks, so
- * a duplicate keeps whichever copy needs you most; a polled copy beats one still `unknown`.
- */
 export function prEntries(tasks: readonly TaskRow[]): Entry[] {
   const byPr = new Map<string, Entry>()
   for (const task of tasks) {
@@ -75,13 +67,11 @@ export function prEntries(tasks: readonly TaskRow[]): Entry[] {
 }
 
 const STATE_ORDER = { open: 0, merged: 1, closed: 2 } as const
-/** Open first, then merged, then closed; the order within each as found. */
 const byState = (entries: readonly Entry[]): Entry[] =>
   [...entries].sort((a, b) => STATE_ORDER[a.mark.state] - STATE_ORDER[b.mark.state])
 
 const entryKey = (task: TaskRow, pr: TaskRowPr): string => pr.url ?? `${task.id}#${pr.number ?? ""}`
 
-/** A PR's title over its state, checks, repo and number, and its line counts at the end. */
 function PrSummary({ task, pr, mark }: Entry) {
   const repo = prRepo(pr.url)
   const stats = pr.additions !== undefined && pr.deletions !== undefined
@@ -118,10 +108,6 @@ const chipLabel = (entries: readonly Entry[], lead: PrMark): string =>
     ? `PR #${entries[0]?.pr.number ?? ""}, ${stateText(lead)}`
     : t("rail.pr.many", { count: entries.length })
 
-/**
- * On a phone row: the chip is its own 44px target (the row under it doesn't open), and a tap raises the PRs as a
- * sheet: a compact list, a tap on a PR opens it on the forge.
- */
 function PrChipSheet({ entries, lead }: { entries: readonly Entry[]; lead: PrMark }) {
   const [open, setOpen] = useState(false)
   return (
@@ -143,7 +129,6 @@ function PrChipSheet({ entries, lead }: { entries: readonly Entry[]; lead: PrMar
         </span>
       </span>
       {open && (
-        // The sheet is portalled, but React events still bubble to the row's button: a tap on its scrim too.
         <span
           className="contents"
           onClick={(e) => e.stopPropagation()}
@@ -179,10 +164,6 @@ function PrChipSheet({ entries, lead }: { entries: readonly Entry[]; lead: PrMar
   )
 }
 
-/**
- * `tasks`: the row's task, then its descendants when the row is folded; those without a PR draw nothing. `onOpen`: the list is opening.
- * `sheet`: a phone row's chip, a tap target of its own that raises a sheet instead of the card.
- */
 export function PrChip({ tasks, onOpen, sheet }: { tasks: readonly TaskRow[]; onOpen?: () => void; sheet?: boolean }) {
   if (sheet) {
     const entries = prEntries(tasks)
@@ -198,10 +179,7 @@ function PrChipCard({ tasks, onOpen }: { tasks: readonly TaskRow[]; onOpen?: () 
   const chip = useRef<HTMLSpanElement>(null)
   const leave = useRef<number | null>(null)
   const list = useRef<HTMLDivElement>(null)
-  // A touch screen has no hover: a tap toggles the list and a tap anywhere else closes it.
   const coarse = isTouch()
-  // A row low in the rail opens its list upward far enough to stay on screen; one at the right
-  // edge (a phone's full-width rail) drops below the chip, inside the screen.
   useLayoutEffect(() => {
     const el = list.current
     if (!el || !at) return
@@ -220,7 +198,6 @@ function PrChipCard({ tasks, onOpen }: { tasks: readonly TaskRow[]; onOpen?: () 
     setClosing(false)
     if (chip.current && !at) setAt(chip.current.getBoundingClientRect())
   }
-  // The fade out doubles as the grace that lets the pointer cross from the chip into the list.
   const hide = () => {
     setClosing(true)
     leave.current = window.setTimeout(() => setAt(null), 140)
@@ -256,7 +233,6 @@ function PrChipCard({ tasks, onOpen }: { tasks: readonly TaskRow[]; onOpen?: () 
       onMouseLeave={coarse ? undefined : hide}
       onClick={(e) => {
         if (!coarse) return
-        // The tap belongs to the chip, not the row underneath.
         e.stopPropagation()
         if (at && !closing) hide()
         else show()
@@ -266,7 +242,6 @@ function PrChipCard({ tasks, onOpen }: { tasks: readonly TaskRow[]; onOpen?: () 
       {entries.length > 1 && <span className={PR_CHIP_COUNT}>{entries.length}</span>}
       {at &&
         createPortal(
-          // Events still bubble through the portal to the row's button; the list keeps them.
           <div
             ref={list}
             className={prListClass(closing)}

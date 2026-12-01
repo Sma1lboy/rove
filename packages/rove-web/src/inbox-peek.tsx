@@ -1,9 +1,3 @@
-/**
- * An attention card opened in place: the tab's last output, then the way to answer it without leaving the
- * Inbox. A decision gate offers its choices; a menu its keys; anything else a one-line reply. A decision
- * the page cannot answer (an engine that exited) shows the output alone.
- */
-
 import { useEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
 import { t, useLocale } from "./i18n/index.ts"
@@ -44,7 +38,6 @@ function useTail(model: AppModel, taskId: string, tabId: string | null): { lines
   return { lines, refresh: () => setTick((n) => n + 1) }
 }
 
-/** A 16px stroke icon for the Inbox's icon buttons. */
 export function Icon({ d }: { d: string }) {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -59,7 +52,6 @@ export function InboxPeek(props: {
   tabId: string | null
   mode: PeekMode
   gate?: GateRow
-  /** Opens the tab itself: the way out for a menu that wants arrow keys. */
   onOpenTab: () => void
 }) {
   useLocale()
@@ -69,7 +61,6 @@ export function InboxPeek(props: {
   const [text, setText] = useState("")
   const [busy, setBusy] = useState(false)
 
-  // The newest line stays in view as the tab prints.
   // biome-ignore lint/correctness/useExhaustiveDependencies: lines is the trigger
   useEffect(() => {
     const el = tail.current

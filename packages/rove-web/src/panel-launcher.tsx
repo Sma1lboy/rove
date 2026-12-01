@@ -1,5 +1,3 @@
-/** The workspace's top-right buttons, one per kind of view: each opens or closes its own column of the side panel, and reads as on while that column is showing. */
-
 import { t, useLocale } from "./i18n/index.ts"
 import { LAUNCHED_KINDS } from "./panel-layout.ts"
 import { columnOf } from "./panel-model.ts"

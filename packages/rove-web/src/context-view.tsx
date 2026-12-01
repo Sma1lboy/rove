@@ -1,10 +1,3 @@
-/**
- * The side panel's Context column: what this conversation's context window holds (`context.usage`): `9% used`
- * and `86.6k / 1M`, a bar split by what the engine reports (system prompt, tools, memory files, skills,
- * messages), then a row per part that opens onto what it is made of. An engine that records no context draws a
- * plain note, never a zero.
- */
-
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { everyVisible } from "./every-visible.ts"
@@ -15,7 +8,6 @@ import { useStore } from "./store.ts"
 import * as s from "./ui/context.ts"
 
 const POLL_MS = 10_000
-/** A part keeps its colour whichever parts sit beside it; theme roles, never literal hex. */
 const COLOURS: Readonly<Record<string, string>> = {
   system: "var(--info)",
   system_prompt: "var(--info)",
@@ -58,7 +50,6 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
   const conn = useStore(model.client.conn)
   const selection = useStore(model.selection)
   const tabs = useStore(model.tabs)[task.id] ?? []
-  // The conversation in view: the selected tab when it is an engine, else the task's first engine tab.
   const picked = selection.taskId === task.id ? tabs.find((tab) => tab.id === selection.tabId) : undefined
   const tabId = (picked?.kind === "engine" ? picked : tabs.find((tab) => tab.kind === "engine"))?.id ?? null
   const [load, setLoad] = useState<Load>({ kind: "loading" })
@@ -67,7 +58,6 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
 
   useEffect(() => {
     if (!active || conn.state !== "open") return
-    // Another conversation's numbers never stand in for this one's.
     const session = `${task.id}::${tabId}`
     if (shown.current !== session) setLoad({ kind: "loading" })
     shown.current = session
@@ -84,13 +74,10 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
           (err) =>
             live && setLoad((prev) => (prev.kind === "ready" ? prev : { kind: "failed", error: errorMessage(err) })),
         )
-    // Every read asks for the engine's own breakdown: the daemon holds one for minutes and paces its retries,
-    // so this starts a process only when the session is new to it (a restart, a cleared conversation).
     const probe = () => {
       setProbing(true)
       void read(true).finally(() => live && setProbing(false))
     }
-    // The transcript's total paints at once; the breakdown lands when the probe answers.
     void read(false).then(probe)
     const stop = everyVisible(POLL_MS, probe)
     return () => {
@@ -153,7 +140,6 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
               </span>
             </>
           )
-          // What is left over sits apart from what is used, and what loads on demand apart from both.
           const opens = row.deferred ? !meter.rows[index - 1]?.deferred : row.share === undefined
           const gap = opens ? s.CTX_GAP : undefined
           if (!row.items) {
@@ -185,7 +171,6 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
   )
 }
 
-/** A path keeps its file name and gives up its directories first; any other name truncates at the end. */
 function Item({ name, tokens: count }: ContextItem) {
   const cut = name.lastIndexOf("/") + 1
   return (

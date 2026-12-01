@@ -1,16 +1,8 @@
-/**
- * Story → engine session, sequenced from bridge atoms the way the TUI's `use-issue-chat.ts`
- * does it: `worktree` makes the story's task and links the issue (the link moves the card to
- * In progress); `project` starts a session of its own in the project's checkout and flips the
- * story to `doing`. A link or status refusal is reported but never strands a session that is running.
- */
-
 import type { BridgeClient } from "./bridge.ts"
 import { startInCheckout } from "./new-session.ts"
 import { errorMessage } from "./pages-kit.ts"
 
 export type Placement = "worktree" | "project"
-/** The TUI drawer's order: the isolated task first. */
 export const PLACEMENTS: readonly Placement[] = ["worktree", "project"]
 
 export interface StoryRef {
@@ -26,9 +18,7 @@ export interface StartRequest {
 }
 
 export interface StartResult {
-  /** The session's task. */
   readonly taskId: string
-  /** Best-effort steps that failed after the session was running. */
   readonly warnings: readonly { readonly kind: "link" | "status"; readonly error: string }[]
 }
 

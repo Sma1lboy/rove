@@ -1,8 +1,3 @@
-/**
- * What the side panel remembers: per task, its columns (per browser, in localStorage, for the newest
- * `REMEMBERED_TASKS` tasks), and the ways to bring a view up.
- */
-
 import { type BrowserColumn, activateTab, closeTab } from "./browser-tabs.ts"
 import { browserPanelKey, closeNativePanelTab, queueAdoptedTab } from "./desktop-browser.ts"
 import { isNarrow } from "./layout.ts"
@@ -25,7 +20,6 @@ import { createStore, useStore } from "./store.ts"
 import { type Preview, newSession, page } from "./ui.ts"
 
 const KEY = "rove.web.panels"
-// What the panel kept before it had tabs: the view per task and the Browser's address per task.
 const LEGACY_VIEW_KEY = "rove.web.panelTab"
 const LEGACY_URL_KEY = "rove.web.panelUrl"
 
@@ -41,18 +35,12 @@ function readPanels(): Record<string, TaskPanel> {
 }
 
 const panels = createStore(readPanels())
-/** A task whose panel was never opened has none: another task's open panel must not hand it a Files column. */
 const FRESH: TaskPanel = { columns: [], weights: {} }
 
 export function useTaskPanel(taskId: string): TaskPanel {
   return useStore(panels)[taskId] ?? FRESH
 }
 
-/**
- * Whether the panel is on screen for this task (null = no local task, e.g. a remote one). Each task's
- * panel is its own: it shows while that task has a column, whatever any other task opened or closed,
- * and only beside the task itself, never beside the composer or a page.
- */
 export function usePanelShown(taskId: string | null): boolean {
   const panel = useTaskPanel(taskId ?? "")
   const open = useStore(panelOpen)
@@ -61,16 +49,13 @@ export function usePanelShown(taskId: string | null): boolean {
   return open && !elsewhere && !onPage && (taskId === null || panel.columns.length > 0)
 }
 
-/** `usePanelShown` outside a component (what the page reports to the daemon). */
 export function panelShown(taskId: string | null): boolean {
   if (!panelOpen.get() || newSession.get() !== null || page.get() !== null) return false
   return taskId === null || (panels.get()[taskId] ?? FRESH).columns.length > 0
 }
 
-/** Runs `fn` whenever any task's columns change. */
 export const onPanelsChange = (fn: () => void): (() => void) => panels.subscribe(fn)
 
-/** Apply an edit to a task's panel and keep it; the task becomes the newest remembered. */
 export function editPanel(taskId: string, edit: (panel: TaskPanel) => TaskPanel): void {
   const now = panels.get()[taskId] ?? FRESH
   const next = edit(now)
@@ -80,48 +65,38 @@ export function editPanel(taskId: string, edit: (panel: TaskPanel) => TaskPanel)
   localStorage.setItem(KEY, JSON.stringify(all))
 }
 
-/** Bring a kind of view up: open the panel (and, narrow, leave the terminal for it). */
 export function showPanel(taskId: string, kind: PanelKind): void {
   editPanel(taskId, (panel) => showKind(panel, kind))
   panelOpen.set(true)
   if (isNarrow()) narrowView.set(kind)
 }
 
-/** A launcher button in the workspace's top bar toggles its column. */
 export function launchPanel(taskId: string, kind: PanelKind): void {
   const open = panelOpen.get()
   const next = launch(panels.get()[taskId] ?? FRESH, open, kind)
   editPanel(taskId, () => next.panel)
-  // Closing this task's last column closes its panel only: the flag stays, so another task keeps its own.
   if (next.open) panelOpen.set(true)
   else panelExpanded.set(false)
 }
 
-/** A file's diff (`.` = the whole worktree) opens in the Diff column beside the terminal, not over it. */
 export function openDiff(view: Preview): void {
   editPanel(view.taskId, (panel) => showDiff(panel, view.path, view.scope))
   panelOpen.set(true)
   if (isNarrow()) narrowView.set("diff")
 }
 
-/** A file from the Files tree opens as itself in a Browser tab, its path as the address. */
 export function openFile(taskId: string, path: string): void {
   editPanel(taskId, (panel) => showFile(panel, path))
   panelOpen.set(true)
   if (isNarrow()) narrowView.set("browser")
 }
 
-/** An address opens in a Browser tab beside the terminal (the one already on it, else a blank one, else a new one). */
 export function openBrowser(taskId: string, url: string): void {
   editPanel(taskId, (panel) => showBrowser(panel, url))
   panelOpen.set(true)
   if (isNarrow()) narrowView.set("browser")
 }
 
-/**
- * After a column went: this task's panel goes with its last one (and stops covering the terminal); the phone's panel always shows something,
- * so it falls back to Files when its kind is gone.
- */
 function settleClosed(taskId: string, kind: PanelKind): void {
   const left = panels.get()[taskId] ?? FRESH
   if (!isNarrow() && left.columns.length === 0) panelExpanded.set(false)
@@ -139,7 +114,6 @@ export function closePanelColumn(taskId: string, kind: PanelKind): void {
   settleClosed(taskId, kind)
 }
 
-/** Edits the task's Browser column; closing its last tab closes the column. */
 export function editBrowserColumn(taskId: string, edit: (col: BrowserColumn) => BrowserColumn | null): void {
   const before = columnOf(panels.get()[taskId] ?? FRESH, "browser")
   editPanel(taskId, (panel) => editBrowser(panel, edit))
@@ -157,7 +131,6 @@ export function closeBrowserTab(taskId: string, id: string): void {
   editBrowserColumn(taskId, (col) => closeTab(col, id))
 }
 
-/** Open or focus a live desktop browser tab handed off from an agent (`rove api web tab handoff`). */
 export function focusDesktopBrowserTab(opts: {
   readonly taskId: string
   readonly desktopTabId: string
@@ -184,10 +157,6 @@ export function focusDesktopBrowserTab(opts: {
   if (isNarrow()) narrowView.set("browser")
 }
 
-/**
- * A `rove api panel-show` request: every page keeps the view in the task's panel, whatever page is
- * open; only a page that is on that task opens the panel.
- */
 export function applyPanelPush(push: PanelPush, hereTaskId: string | null): void {
   const plan = planPanelPush(push, { taskId: hereTaskId, narrow: isNarrow() })
   editPanel(push.taskId, (panel) => applyPlan(panel, plan, push.at))

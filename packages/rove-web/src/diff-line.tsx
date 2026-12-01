@@ -1,5 +1,3 @@
-/** One code row of the diff view, memoised: a cursor move re-renders the rows it touches, not the whole diff. */
-
 import { Fragment, type MouseEvent, type ReactNode, memo, useMemo, useRef } from "react"
 import { DiffNoteLine } from "./diff-row-actions.tsx"
 import type { DiffRow } from "./diff.ts"
@@ -14,7 +12,6 @@ export interface RowHandlers {
   editNote: (note: Note) => void
 }
 
-/** This render's handlers behind identities that never change, so the memoised rows skip re-rendering. */
 export function useRowHandlers(handlers: RowHandlers): RowHandlers {
   const latest = useRef(handlers)
   latest.current = handlers
@@ -29,7 +26,6 @@ export function useRowHandlers(handlers: RowHandlers): RowHandlers {
   )
 }
 
-/** A line past this draws clipped: one minified or binary-ish line of megabytes took the browser seconds to lay out. */
 const MAX_DRAWN = 2000
 
 export const DiffLine = memo(function DiffLine(props: {
@@ -37,16 +33,11 @@ export const DiffLine = memo(function DiffLine(props: {
   row: DiffRow
   cursor: boolean
   noted: boolean
-  /** The floating comment / range / ask buttons, on the selection's last row only. */
   actions: ReactNode
-  /** Notes whose range ends on this row. */
   notes: readonly Note[] | undefined
-  /** A file row the working tree changed (file view): the gutter marks it. */
   changed: boolean
-  /** The note editor, on the row the note being written ends at: under the notes, or (`editId`) in place of that one. */
   composer?: ReactNode
   editId?: string
-  /** Stable across renders, so an unchanged row skips re-rendering. */
   onClick: (index: number, e: MouseEvent) => void
   onEditNote: (note: Note) => void
 }) {

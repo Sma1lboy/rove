@@ -1,10 +1,3 @@
-/**
- * The TUI's Settings knobs as the page sees them: `prefs.get` reads state.json through the TUI's
- * own normalizers, `prefs.set` writes one key back, so changing a knob here changes the TUI
- * (live for theme, mode, accent and language; at its next start for the rest). The last reply is
- * kept in localStorage only to paint the first frame in the right colours.
- */
-
 import type { BridgeClient } from "./bridge.ts"
 import { locale } from "./i18n/index.ts"
 import { createStore, useStore } from "./store.ts"
@@ -24,7 +17,6 @@ export interface Prefs {
   readonly colorblind: "on" | "off"
   readonly runningTitle: "shimmer" | "still"
   readonly statusMark: "engine" | "both" | "dots"
-  /** The "task rows changed" notice was shown, or was not owed (`status-mark-notice.ts`). */
   readonly statusMarkNoticeSeen: boolean
   readonly railSort: "default" | "recent" | "attention" | "name"
   readonly railGroup: "project" | "state"
@@ -49,7 +41,6 @@ export interface Prefs {
 
 export type PrefKey = keyof Prefs
 
-/** One theme resolved to `#rrggbb` per slot, for each half (`prefs.get` → `themes`). */
 export interface ThemeEntry {
   readonly name: string
   readonly bundled: boolean
@@ -58,7 +49,6 @@ export interface ThemeEntry {
   readonly light: Readonly<Record<string, string>>
 }
 
-/** The TUI's state-mark vocabulary for one preset (`lib/glyphs.ts`). */
 export interface GlyphSet {
   readonly spinner: readonly string[]
   readonly idle: string
@@ -79,7 +69,6 @@ export interface GlyphSet {
 export type Options = Readonly<Record<string, readonly (string | number | boolean)[] | { min: number; max: number }>>
 
 export interface PrefsState {
-  /** False until a reply (or a cached one) arrives; nothing is overridden before. */
   readonly loaded: boolean
   readonly prefs: Prefs
   readonly options: Options
@@ -98,7 +87,6 @@ interface PrefsReply {
 
 const CACHE_KEY = "rove.prefs"
 
-/** What the TUI shows with an empty state.json; replaced by the first reply. */
 const DEFAULTS: Prefs = {
   locale: "en",
   theme: "claude",
@@ -113,7 +101,6 @@ const DEFAULTS: Prefs = {
   colorblind: "off",
   runningTitle: "shimmer",
   statusMark: "both",
-  // True until the daemon says otherwise: a cache from before the key must not raise the notice.
   statusMarkNoticeSeen: true,
   railSort: "recent",
   railGroup: "project",
@@ -141,12 +128,9 @@ function cached(): PrefsState {
     const raw: unknown = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null")
     if (raw && typeof raw === "object" && "prefs" in raw && "themes" in raw) {
       const cache = raw as PrefsState
-      // A cache from before a key existed still reads every key.
       return { ...cache, prefs: { ...DEFAULTS, ...cache.prefs }, loaded: true }
     }
-  } catch {
-    // A corrupt cache is just no cache.
-  }
+  } catch {}
   return {
     loaded: false,
     prefs: DEFAULTS,
@@ -159,7 +143,6 @@ function cached(): PrefsState {
 
 export const prefsStore = createStore<PrefsState>(cached())
 
-/** The language comes from state.json: the same setting the TUI shows. */
 function syncLocale(prefs: Prefs): void {
   if (prefs.locale === "en" || prefs.locale === "zh") locale.set(prefs.locale)
 }
@@ -179,7 +162,6 @@ function accept(reply: PrefsReply): void {
   localStorage.setItem(CACHE_KEY, JSON.stringify(next))
 }
 
-/** The page's client, for `savePref` callers that hold none (a key handler, a drag). */
 let page: BridgeClient | null = null
 
 export async function loadPrefs(client: BridgeClient): Promise<void> {
@@ -187,7 +169,6 @@ export async function loadPrefs(client: BridgeClient): Promise<void> {
   accept(await client.request<PrefsReply>("prefs.get"))
 }
 
-/** Writes one key. The page shows the new value at once and takes the bridge's read-back (or reverts) when it answers. */
 export async function setPref<K extends PrefKey>(client: BridgeClient, key: K, value: Prefs[K]): Promise<void> {
   const before = prefsStore.get()
   prefsStore.set({ ...before, prefs: { ...before.prefs, [key]: value } })
@@ -203,7 +184,6 @@ export async function setPref<K extends PrefKey>(client: BridgeClient, key: K, v
   }
 }
 
-/** `setPref` through the page's client; before it has connected, the page alone changes. */
 export function savePref<K extends PrefKey>(key: K, value: Prefs[K]): void {
   if (page) return void setPref(page, key, value)
   const now = prefsStore.get()
@@ -214,7 +194,6 @@ export function usePrefs(): PrefsState {
   return useStore(prefsStore)
 }
 
-/** The choices the bridge offers for an enum key. */
 export function choicesOf(state: PrefsState, key: PrefKey): readonly (string | number | boolean)[] {
   const options = state.options[key]
   return Array.isArray(options) ? options : []

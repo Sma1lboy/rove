@@ -1,5 +1,3 @@
-/** The page's recent errors in localStorage: a crash, a reload or an upgrade reload keeps what the console said. */
-
 const KEY = "rove.crashLog"
 const MAX_ENTRIES = 100
 const MAX_ENTRY = 4000
@@ -27,12 +25,9 @@ export function record(kind: string, ...details: unknown[]): void {
   const line = `${new Date().toISOString()} [${kind}] ${details.map(describe).join(" ")}`.slice(0, MAX_ENTRY)
   try {
     localStorage.setItem(KEY, JSON.stringify([...read(), line].slice(-MAX_ENTRIES)))
-  } catch {
-    // Storage full or blocked: the live console still has it.
-  }
+  } catch {}
 }
 
-/** Oldest first, one entry per line block. In devtools: `copy(localStorage["rove.crashLog"])`. */
 export function crashLog(): string {
   return read().join("\n")
 }
@@ -45,6 +40,5 @@ export function captureErrors(): void {
   }
   window.addEventListener("error", (event) => record("uncaught", event.error ?? event.message))
   window.addEventListener("unhandledrejection", (event) => record("rejection", event.reason))
-  // Doesn't bubble: the capture phase sees every canvas in the page.
   document.addEventListener("webglcontextlost", () => record("webgl", "context lost"), true)
 }

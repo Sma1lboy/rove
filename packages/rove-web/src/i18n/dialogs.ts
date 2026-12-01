@@ -1,4 +1,3 @@
-/** `dialog`, `crash`, `whatsNew`, `menu`, `confirm`, `newTask`, `newChat`, `newSession`, `search`, `taskops` messages. English is the source of truth; `zh: typeof en` keeps the shapes locked together. */
 export const en = {
   dialog: {
     cancel: "Cancel",
@@ -196,7 +195,6 @@ export const en = {
   },
   search: {
     tasks: "Tasks",
-    /** A matched task that is archived; picking it unarchives it. {repo} is its project */
     archived: "{repo} · archived, pick to unarchive",
     commands: "Commands",
     inConversations: "In conversations",

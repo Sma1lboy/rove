@@ -1,10 +1,3 @@
-/**
- * The Machines overview (palette: Machines; the `[ machines ]` link where a remote task's files are
- * out of reach): one section per registered machine with its state, version and why it is not online,
- * its tasks by the rail's states, its repos, and a way to start a task there. Only what the bridge
- * already knows (`machines.list`, the task feed, `machines.repos`): nothing about load or disk.
- */
-
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"

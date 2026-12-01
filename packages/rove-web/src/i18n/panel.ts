@@ -1,4 +1,3 @@
-/** `files`, `preview`, `panel`, `browser` messages. English is the source of truth; `zh: typeof en` keeps the shapes locked together. */
 export const en = {
   files: {
     autoFix: {

@@ -1,9 +1,3 @@
-/**
- * F1 keybinding help (TUI `help-dialog.tsx`): the same grammar sections
- * (here / one press / after prefix / other pane) from the TUI's own
- * `grammarHelpSections`, fed only the bindings the web handles.
- */
-
 import { formatChord } from "@sma1lboy/rove-client/keys/chord-glyphs.ts"
 import {
   type HelpGrammarSection,
@@ -76,7 +70,6 @@ function HelpDialog({
   useEffect(() => () => origin?.focus(), [origin])
   useEffect(() => {
     const box = scroll.current
-    // Native navigation keys only: no new Rove-owned chords (TUI help).
     const onKey = (e: KeyboardEvent) => {
       if (!box || e.ctrlKey || e.metaKey || e.altKey) return
       const page = box.clientHeight

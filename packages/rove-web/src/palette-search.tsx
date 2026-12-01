@@ -1,5 +1,3 @@
-/** What the command palette adds to its commands: tasks by title (the rail's match) and what was said in any conversation. */
-
 import { useEffect, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { compactAge } from "./inbox.ts"
@@ -8,7 +6,6 @@ import { type Hit, type HitState, type Reply, hitSearch } from "./search-hits.ts
 import { Button } from "./ui/button.tsx"
 import * as s from "./ui/search.ts"
 
-/** Conversation hits for `query`; a reply for an older query never lands. */
 export function useConversationHits(model: AppModel, query: string): HitState {
   const [state, setState] = useState<HitState>({ kind: "idle" })
   useEffect(() => {
@@ -19,7 +16,6 @@ export function useConversationHits(model: AppModel, query: string): HitState {
   return state
 }
 
-/** `text` with each case-insensitive `needle` wrapped in a mark. */
 function marked(text: string, needle: string) {
   const parts: (string | { readonly hit: string; readonly at: number })[] = []
   const lower = text.toLowerCase()

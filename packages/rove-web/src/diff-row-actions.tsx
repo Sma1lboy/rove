@@ -1,14 +1,10 @@
-/** What hangs off a diff row: the floating comment / range / ask buttons, and a note's inline line. */
-
 import { t } from "./i18n/index.ts"
 import type { Note } from "./review-notes.ts"
 import { Button } from "./ui/button.tsx"
 import { DIFF_NOTE_TEXT, OLD_GUTTER, diffRowClass } from "./ui/diff-row.ts"
 
 export function DiffRowActions(props: {
-  /** A phone offers "range" until one is started. */
   showRange: boolean
-  /** A range is selected: it can be asked about in chat. */
   ranged: boolean
   onComment: () => void
   onRange: () => void

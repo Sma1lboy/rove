@@ -1,8 +1,3 @@
-/**
- * One attempt's change, read-only, in its Compare column: the side panel's `diff.file` read and row look, without
- * its cursor, notes or folds. A file's name opens that file in the task's own diff.
- */
-
 import { useEffect, useMemo, useState } from "react"
 import { type DiffRow, fileStats } from "./diff.ts"
 import { t } from "./i18n/index.ts"
@@ -15,14 +10,12 @@ import { CMP_DIFF, CMP_DIFF_FILE, CMP_DIFF_NAME } from "./ui/compare.ts"
 import { DIFF_FILE_NAME, DIFF_GUTTER, OLD_GUTTER, diffCodeClass, diffRowClass, diffSignClass } from "./ui/diff-row.ts"
 import { PLACEHOLDER_LINE } from "./ui/text.ts"
 
-// ponytail: a cap, not virtualisation; the task's own diff has the rest.
 const MAX_ROWS = 400
 
 export function CompareDiff(props: {
   model: AppModel
   taskId: string
   scope: "working" | "branch"
-  /** Changes whenever the attempt's files or status do: the reread trigger. */
   refresh: string
   onOpen: (path: string) => void
 }) {
@@ -44,7 +37,6 @@ export function CompareDiff(props: {
     }
   }, [model, taskId, scope, props.refresh])
 
-  // index / --- / +++ lines say nothing the file row does not.
   const rows = useMemo(
     () => (loaded?.kind === "rows" ? loaded.rows.filter((row) => row.kind !== "meta") : []),
     [loaded],
@@ -101,7 +93,6 @@ function FileRow(props: {
       className={`${diffRowClass("file", { cursor: false, noted: false })} ${CMP_DIFF_FILE}`}
       onClick={() => props.onOpen(row.path ?? ".")}
     >
-      {/* No line numbers on a file row: the first cell stays blank and the name takes the rest. */}
       <span />
       <span className={DIFF_FILE_NAME}>
         <span className={CMP_DIFF_NAME}>{row.text}</span>

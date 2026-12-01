@@ -1,11 +1,3 @@
-/**
- * The Kanban page (TUI `kanban-page.tsx`): the daemon-owned issue store as a Backlog / In progress /
- * Parked / Done board, one project at a time. Tab cycles projects, arrows or h/j/k/l move the card,
- * Enter (or a click on the selected card) opens the story drawer, `n` files a story, `d` deletes
- * after a confirm, `r` refetches, right-click moves a card to another status, q/Esc close. A 5 s
- * poll shows agent moves (`rove api issue-*`) live. Column math is the TUI's `state/issue-board.ts`.
- */
-
 import {
   type IssueBoardColumn,
   applyBoardAttention,
@@ -36,7 +28,6 @@ import { useNarrow } from "./layout.ts"
 import { PAGE, PAGE_TITLE, PG_ACTIONS, PG_ACTION_LINK } from "./ui/page.ts"
 import { PhonePage } from "./ui/phone.tsx"
 const POLL_MS = 5_000
-/** Four lanes need about this much width before a card stops being readable. */
 const MIN_BOARD_PX = 760
 import {
   KB_BOARD,
@@ -76,7 +67,6 @@ export function KanbanView({ model }: { model: AppModel }) {
   }, [root])
 
   const list = boards ?? []
-  // The project the selected task lives in is where the board opens (TUI: the active task's repo).
   const landing = selectedRepo
     ? list.find((b) => b.repoRoot.replace(/^\/private\//, "/") === selectedRepo.replace(/^\/private\//, "/"))
     : undefined
@@ -87,7 +77,6 @@ export function KanbanView({ model }: { model: AppModel }) {
   const board = list[index]
   const repoRoots = list.map((b) => b.repoRoot)
 
-  // A read error toasts once per distinct set, not on every poll.
   const errorKey = list
     .filter((b) => b.readError)
     .map((b) => `${b.repoRoot}\0${b.readError}`)
@@ -175,7 +164,6 @@ export function KanbanView({ model }: { model: AppModel }) {
   const finishDetail = async (issue: Issue, outcome: Outcome) => {
     if (!board) return
     if (outcome.kind === "create") return
-    // Only fields changed since the drawer opened: writing an untouched one back would revert an agent's edit.
     const patch: { title?: string; body?: string } = {}
     if (outcome.title !== issue.title) patch.title = outcome.title
     if (outcome.body !== issue.body) patch.body = outcome.body
@@ -234,7 +222,6 @@ export function KanbanView({ model }: { model: AppModel }) {
               })
               reload()
               if (!outcome.start) return
-              // The daemon allocates the id from nextId; fall back to the newest record if a racing writer moved the counter.
               const created =
                 state.issues.find((entry) => entry.id === blank.id) ??
                 state.issues.reduce<Issue | null>((max, entry) => (max && max.id > entry.id ? max : entry), null)
@@ -279,7 +266,6 @@ export function KanbanView({ model }: { model: AppModel }) {
     const next = moveBoardSelection(columns, selectedId, dir)
     if (next != null) setSelectedId(next)
   }
-  // Left/right walk cards; on an empty board they cycle projects like Tab.
   const moveOrCycle = (dir: "left" | "right") =>
     columns.some((column) => column.issues.length > 0) ? moveCursor(dir) : cycleProject(dir === "left" ? -1 : 1)
 
@@ -348,7 +334,6 @@ export function KanbanView({ model }: { model: AppModel }) {
           }),
         )
         .concat(
-          // A phone has no Delete link at the top: the card's own menu carries it, last and red.
           phone
             ? [{ label: t("pages.deleteIssue"), danger: true, section: "danger", run: () => requestDelete(issue) }]
             : [],
@@ -360,7 +345,6 @@ export function KanbanView({ model }: { model: AppModel }) {
     columns.find((col) => col.issues.some((issue) => issue.id === selectedId)) ??
     columns.find((col) => col.issues.length > 0) ??
     columns[0]
-  // The desktop's lane header and the phone's lane tab say the same thing; the phone's strip has room only for `!N`.
   const laneTitle = (col: IssueBoardColumn, compact = false) => {
     const attention = fill(kanban.attention, { count: String(attentionCount) })
     return (
@@ -463,7 +447,6 @@ export function KanbanView({ model }: { model: AppModel }) {
       <div className="kb-top">
         <h1 className={PAGE_TITLE}>{kanban.title}</h1>
         <span className="mono keys-only text-muted">{kanban.hint}</span>
-        {/* Touch without a phone's layout has no n/d either: the same verbs as buttons. Delete acts on the selected card. */}
         <span className={`mono ${PG_ACTIONS}`}>
           <button type="button" className={`${LINK} ${PG_ACTION_LINK.kanban}`} disabled={!board} onClick={openIntake}>
             {t("pages.new")}

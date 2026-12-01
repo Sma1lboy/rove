@@ -1,11 +1,3 @@
-/**
- * The page's one socket to rove-bridge: `{id, op, args}` requests answered by
- * id, `{event, data}` pushes fanned out by name. Same contract the phones
- * speak (docs/IOS.md); the token rides as a `Sec-WebSocket-Protocol` because a
- * browser cannot set `Authorization`. Reconnects with backoff like the phone
- * clients and replays `onOpen` hooks so subscriptions and terminals reattach.
- */
-
 import { forgetToken } from "./auth.ts"
 import { openBridgeSocket } from "./relay-transport.ts"
 import { type Store, createStore } from "./store.ts"
@@ -16,16 +8,13 @@ export interface Hello {
   readonly protocol: number
   readonly roveVersion: string
   readonly host: string
-  /** What the owner calls the computer ("Jackson's MacBook Pro"); absent from a bridge that predates it. */
   readonly name?: string
-  /** Where this page is, as the bridge saw the upgrade; absent from a bridge that predates it. */
   readonly peer?: { readonly surface: "web" | "phone"; readonly local: boolean }
 }
 
 export interface ConnView {
   readonly state: ConnState
   readonly hello: Hello | null
-  /** Consecutive failures since the last good connection. */
   readonly failures: number
 }
 
@@ -33,7 +22,6 @@ export class BridgeRequestError extends Error {
   constructor(
     readonly code: string,
     message: string,
-    /** The refusal's own fields beside `code` and `message` (a partial fan-out's `groupId`); absent for a local failure. */
     readonly detail?: Readonly<Record<string, unknown>>,
   ) {
     super(message)
@@ -47,9 +35,7 @@ interface Pending {
 }
 
 const BACKOFF_MS = [500, 1000, 2000, 4000, 8000, 15000]
-/** A woken page's socket gets this long to answer `hello` before it counts as dead. */
 const WAKE_PROBE_MS = 4000
-/** A new socket gets this long to open and answer its first `hello`. */
 const CONNECT_DEADLINE_MS = 10_000
 
 export class BridgeClient {
@@ -60,7 +46,6 @@ export class BridgeClient {
   private readonly listeners = new Map<string, Set<(data: unknown) => void>>()
   private readonly openHooks = new Set<() => void>()
   private retryTimer: number | null = null
-  /** Drops `ws` unless a `hello` answers first: armed on connect and by a wake probe. */
   private deadline: number | null = null
 
   constructor(
@@ -70,7 +55,6 @@ export class BridgeClient {
 
   start(): void {
     this.connect()
-    // A phone back from sleep may hold a socket that never fires `close`, or sit in a long backoff.
     const wake = () => {
       if (document.visibilityState === "visible") this.checkNow()
     }
@@ -79,7 +63,6 @@ export class BridgeClient {
     window.addEventListener("pageshow", wake)
   }
 
-  /** Reconnect now if retrying; if open, drop the socket unless it answers `hello` quickly. */
   private checkNow(): void {
     if (this.retryTimer !== null) {
       this.retryNow()
@@ -90,7 +73,6 @@ export class BridgeClient {
     this.armDeadline(ws, WAKE_PROBE_MS)
     this.request("hello").then(
       () => this.clearDeadline(),
-      // Any reply, even an error, proves the socket is alive.
       (e) => {
         if (e instanceof BridgeRequestError && e.code !== "NOT_CONNECTED") this.clearDeadline()
       },
@@ -107,7 +89,6 @@ export class BridgeClient {
     this.deadline = null
   }
 
-  /** Run now if connected, and again after every reconnect. */
   onOpen(hook: () => void): () => void {
     this.openHooks.add(hook)
     if (this.conn.get().state === "open") hook()
@@ -124,7 +105,6 @@ export class BridgeClient {
     return () => set.delete(handler)
   }
 
-  /** `onProgress` receives the `op.progress` lines an op streams while it runs (a clone's git output). */
   request<T>(op: string, args: Record<string, unknown> = {}, onProgress?: (line: string) => void): Promise<T> {
     const ws = this.ws
     if (!ws || ws.readyState !== WebSocket.OPEN) {
@@ -139,13 +119,11 @@ export class BridgeClient {
 
   private connect(): void {
     this.retryTimer = null
-    // No token: this computer's own bridge lets its browser in without one.
     const ws = openBridgeSocket(this.url, this.token ? ["rove.v1", `rove.bearer.${this.token}`] : ["rove.v1"])
     this.ws = ws
     this.armDeadline(ws, CONNECT_DEADLINE_MS)
     ws.onmessage = (ev) => this.receive(String(ev.data))
     ws.onopen = () => {
-      // The relay forwards no headers, so the page names itself for Settings' list of paired phones.
       this.request<Hello>("hello", { userAgent: navigator.userAgent }).then(
         (hello) => {
           this.clearDeadline()
@@ -168,11 +146,7 @@ export class BridgeClient {
     ws.close()
     for (const p of this.pending.values()) p.reject(new BridgeRequestError("NOT_CONNECTED", "connection lost"))
     this.pending.clear()
-    // 4401: the bridge closed us because this token was revoked (see rove-bridge
-    // credential-sockets.ts). A browser-level constant, not a server import.
     if (code === 4401) {
-      // The host revoked this token (Sign out, a device revoked): retrying cannot
-      // succeed. Forget it and land on the sign-in screen instead of backoff.
       forgetToken()
       this.conn.set({ state: "retrying", hello: null, failures: 2 })
       return
@@ -215,7 +189,6 @@ export class BridgeClient {
     pending.reject(new BridgeRequestError(code, message, error as Readonly<Record<string, unknown>>))
   }
 
-  /** Retry now instead of waiting out the backoff (the status bar's reconnect). */
   retryNow(): void {
     if (this.retryTimer === null) return
     window.clearTimeout(this.retryTimer)
@@ -223,7 +196,6 @@ export class BridgeClient {
   }
 }
 
-/** Same origin as the page: `rove --web` serves both, and the dev server proxies `/ws`. */
 export function bridgeUrl(): string {
   const scheme = window.location.protocol === "https:" ? "wss:" : "ws:"
   return `${scheme}//${window.location.host}/ws`

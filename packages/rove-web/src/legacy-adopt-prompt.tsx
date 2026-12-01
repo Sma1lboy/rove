@@ -1,8 +1,3 @@
-/**
- * Once per page after connect, like the TUI at launch: the sidebar still holds rows an older Rove added by itself.
- * "Ask an agent" starts a session in the project's own checkout with the list; it deletes only what the user confirms.
- */
-
 import { useState } from "react"
 import { DialogShell } from "./dialogs.tsx"
 import type { AppModel } from "./model.ts"
@@ -45,20 +40,17 @@ function dismiss(): void {
   } catch {}
 }
 
-/** The dialog's short list: `repo/name`, capped. */
 function summary(tasks: readonly Leftover[]): string {
   const lines = tasks.slice(0, LISTED).map((task) => `  ${repoName(task.repo)}/${task.title}`)
   if (tasks.length > LISTED) lines.push(`  ${tc("tasks", "confirm.legacyAdoptMore", { count: tasks.length - LISTED })}`)
   return lines.join("\n")
 }
 
-/** What the agent is told: every row, with the id and path it needs. */
 function prompt(tasks: readonly Leftover[]): string {
   const list = tasks.map((task) => `- ${task.id} · ${task.title} · ${task.worktreePath}`).join("\n")
   return tc("tasks", "confirm.legacyAdoptPrompt", { list })
 }
 
-/** Call once a connection says hello. Another open dialog (the update prompt) wins; this page does not ask again. */
 export async function maybeAskLegacyAdopt(model: AppModel): Promise<void> {
   if (asked || dismissed()) return
   asked = true

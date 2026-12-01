@@ -26,7 +26,6 @@ export function onMacEvent(consume: (event: MacEvent) => void): () => void {
   return () => window.removeEventListener("rove-mac", handle)
 }
 
-/** The title bar uses the very same history cursor and sidebar state as the web buttons. */
 export function useMacToolbar(
   folded: boolean,
   waiting: boolean,

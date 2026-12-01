@@ -1,21 +1,11 @@
-/**
- * The side panel's side of `rove api panel-show` and `rove api viewers`, as plain functions: what the
- * page reports about its panel (`ui.viewing`), and what a `panel` push asks of it. The stores they act
- * on live in `panel-state.ts` and `panel-report.ts`.
- */
-
 import type { PanelKind } from "./panel-model.ts"
 import { type TaskPanel, showBrowser, showDiff, showFile, showKind } from "./panel-model.ts"
 
-/** The `panel` push the bridge sends for `rove api panel-show`. */
 export interface PanelPush {
   readonly taskId: string
   readonly view: PanelKind
-  /** Browser view: an absolute http(s) address. */
   readonly url?: string
-  /** Files and Diff views: a file relative to the task's worktree. */
   readonly path?: string
-  /** Publish time (ms epoch). */
   readonly at: number
 }
 
@@ -34,34 +24,20 @@ export function isPanelPush(data: unknown): data is PanelPush {
   )
 }
 
-/**
- * What `ui.viewing` says about the panel. A narrow page has none (its Files / Diff / Browser are
- * full-pane views); a desktop page has one.
- */
 export function panelFields(layout: { narrow: boolean; panelOpen: boolean }) {
   return layout.narrow
     ? { panel: false, panelOpen: false, narrow: true }
     : { panel: true, panelOpen: layout.panelOpen, narrow: false }
 }
 
-/** What to do with a `panel` push on this page. */
 export interface PanelPlan {
-  /** The column this task's panel will show: a path is a Browser tab on the file with `--view files`, else the Diff column. */
   readonly tab: PanelKind
-  /** The Browser's address for the task. */
   readonly url?: string
-  /** The file to open, or to diff. */
   readonly path?: string
-  /** Open the panel now: this page is on the task and has a side panel. */
   readonly show: boolean
 }
 
-/**
- * Every page remembers the view for the task; only a page that is on the task, with a side panel,
- * opens it, and it never moves to another task or takes focus.
- */
 export function planPanelPush(push: PanelPush, here: { taskId: string | null; narrow: boolean }): PanelPlan {
-  // A path with `--view files` is the file itself; otherwise its diff.
   const tab: PanelKind = push.path ? (push.view === "files" ? "browser" : "diff") : push.view
   return {
     tab,
@@ -71,7 +47,6 @@ export function planPanelPush(push: PanelPush, here: { taskId: string | null; na
   }
 }
 
-/** The panel after a push (sent `at`): an address finds or opens its Browser tab, a path opens its file in a Browser tab or retargets the Diff column (read again if already on it), a kind alone opens its column. */
 export function applyPlan(panel: TaskPanel, plan: PanelPlan, at: number): TaskPanel {
   if (plan.url) return showBrowser(panel, plan.url)
   if (plan.path)

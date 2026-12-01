@@ -1,5 +1,3 @@
-/** The New session composer's popovers: a chip that opens a searchable list (project, branch) and the choice menu the model and engine chips share. */
-
 import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
@@ -29,17 +27,13 @@ import { haptic } from "./ui/haptic.ts"
 import { Sheet } from "./ui/sheet.tsx"
 import { INPUT, KICKER } from "./ui/text.ts"
 
-/** A chip that opens a popover above itself; Esc, a click outside, or `close()` shuts it and returns focus to the chip. */
 export function ChipPopover(props: {
   label: ReactNode
   title: string
   field: string
   disabled?: boolean
-  /** The one chip that shortens when the bar is full. */
   yields?: boolean
-  /** Runs whenever the popover shuts, however it shut. */
   onClose?: () => void
-  /** Mounts already open: the opener asked for this choice. */
   startOpen?: boolean
   children: (close: () => void) => ReactNode
 }) {
@@ -53,7 +47,6 @@ export function ChipPopover(props: {
   const root = useRef<HTMLSpanElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
-  // Anchored to its chip's edge, a popover from a chip mid-row on a phone runs off the screen; slide it back in.
   useLayoutEffect(() => {
     const el = pop.current
     if (!open || !el) return
@@ -67,7 +60,6 @@ export function ChipPopover(props: {
     button.current?.focus()
   }
   useEffect(() => {
-    // A phone's sheet closes on a tap outside itself.
     if (!open || narrow) return
     const away = (e: MouseEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false)
@@ -76,7 +68,6 @@ export function ChipPopover(props: {
     return () => window.removeEventListener("mousedown", away)
   }, [open, narrow])
   return (
-    // Escape is caught here from the popover's own fields.
     <span
       ref={root}
       className={chipWrap(props.yields)}
@@ -97,7 +88,6 @@ export function ChipPopover(props: {
         aria-expanded={open}
         disabled={props.disabled}
         onClick={() => {
-          // The same tap the phone's other sheets give as they open.
           if (narrow && !open) haptic()
           setOpen((now) => !now)
         }}
@@ -106,7 +96,6 @@ export function ChipPopover(props: {
       </button>
       {open &&
         (narrow ? (
-          // The list names itself (a heading, a search field), so the sheet carries no title of its own.
           <Sheet label={props.title} onClose={close}>
             {(slide) => <div className="flex min-h-0 flex-col px-1.5">{props.children(slide)}</div>}
           </Sheet>
@@ -122,18 +111,13 @@ export function ChipPopover(props: {
 export interface PickRow {
   readonly key: string
   readonly text: string
-  /** Muted tail (a project's directory). */
   readonly dim?: string
-  /** Full text of a long `dim`; the row stays one line and shows it on hover. */
   readonly title?: string
-  /** `dim` is a path: when it does not fit, its head is cut, not its tail. */
   readonly dimPath?: boolean
-  /** Starts a new group: a hairline above it. */
   readonly ruled?: boolean
   readonly checked?: boolean
 }
 
-/** A searchable single-choice list. `extra` offers the typed text itself as a row (a path no saved project names); `more` is a second group below `rows`. */
 export function SearchList(props: {
   placeholder: string
   empty: string
@@ -143,11 +127,8 @@ export function SearchList(props: {
   extra?: PickRow | null
   more?: readonly PickRow[]
   moreLabel?: string
-  /** A row held under the scrolling list, past a hairline: it stays in view however long the list runs. */
   pinned?: PickRow | null
-  /** A muted line under the rows. */
   hint?: string
-  /** `add`: picked with Shift (or ⌘ / Ctrl) held, for a list that can hold several. */
   onPick: (key: string, add: boolean) => void
 }) {
   const [cursor, setCursor] = useState(0)
@@ -232,11 +213,9 @@ export function SearchList(props: {
 
 type Option = Choice & {
   readonly dim?: boolean
-  /** Shown but not pickable; its label says why. */
   readonly disabled?: boolean
 }
 
-/** A radio row: check on the picked one, the row's digit (when it has one) on the others. `multi`: a check-list row. */
 function OptionRow(props: {
   option: Option
   checked: boolean
@@ -266,11 +245,6 @@ function OptionRow(props: {
   )
 }
 
-/**
- * A single-choice menu under a heading. Arrows move, Enter picks, `1`-`9` pick that row when `digits`;
- * with `onBack`, Esc and Left return to the menu it came from instead of closing everything.
- * `values` makes it a check-list (every id in it is checked, a pick toggles for the caller); `footer` sits under the rows.
- */
 export function ChoiceMenu(props: {
   heading: string
   options: readonly Option[]
@@ -341,22 +315,15 @@ export function ChoiceMenu(props: {
   )
 }
 
-/** One picked repo's row in the Branches menu: the refs its worktree can branch from. */
 export interface BranchRepo {
   readonly path: string
   readonly name: string
   readonly primary: boolean
   readonly branches: readonly string[]
-  /** The repo's current branch: what "" (no pick) means. */
   readonly current: string
-  /** The ref picked for it ("" = its current branch). */
   readonly base: string
 }
 
-/**
- * The composer's Branches menu, for a task over several repos: the one branch name every repo's worktree gets
- * (blank = derived), and for each repo the ref it branches from.
- */
 export function BranchesMenu(props: {
   repos: readonly BranchRepo[]
   branch: string

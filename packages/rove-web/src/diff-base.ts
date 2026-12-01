@@ -1,5 +1,3 @@
-/** The ref a task's diff is compared against when the reviewer picked one, kept per task in this browser. */
-
 import { useState } from "react"
 import { openDiff } from "./panel-state.ts"
 import type { Preview } from "./ui.ts"
@@ -16,7 +14,6 @@ function loadAll(): Record<string, string> {
   }
 }
 
-/** The task's chosen ref; null = its own base. */
 export function loadBase(taskId: string): string | null {
   return loadAll()[taskId] ?? null
 }
@@ -27,12 +24,9 @@ export function saveBase(taskId: string, ref: string | null): void {
   else all[taskId] = ref
   try {
     localStorage.setItem(KEY, JSON.stringify(all))
-  } catch {
-    // Storage off: the choice lasts this page only.
-  }
+  } catch {}
 }
 
-/** The task's chosen ref and its setter; choosing one moves the view to the scope that uses it. */
 export function useDiffBase(view: Preview): [string | null, (ref: string | null) => void] {
   const [picked, setPicked] = useState(() => loadBase(view.taskId))
   const pick = (ref: string | null) => {

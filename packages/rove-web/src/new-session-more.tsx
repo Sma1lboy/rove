@@ -1,8 +1,3 @@
-/**
- * New session's `⋯`: the composer's rarer moves, so the bar keeps only what most sessions touch (project,
- * machine, worktree, branch, engine, model). Later and where the agent runs open one step down inside the same popover.
- */
-
 import { type ReactNode, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { LaterField } from "./new-session-later.tsx"
@@ -14,10 +9,8 @@ import { KICKER } from "./ui/text.ts"
 
 export function ComposerMore(props: {
   busy: boolean
-  /** Absent where a scheduled start does not apply (another machine, no project, a compare round). */
   onLater?: (at: Date) => void
   onInvalid: (message: string) => void
-  /** Present while another machine is picked. */
   agentPlace?: AgentPlace | undefined
 }) {
   const [view, setView] = useState<"root" | "later" | "agent">("root")

@@ -1,14 +1,8 @@
-/** File attachments for a message: stored on the Mac by `attachment.put`, referenced like the TUI composer does. */
-
 import { type ClipboardEvent, type DragEvent, type ReactNode, useRef, useState } from "react"
 import { storeAttachment } from "./kanban-attach.ts"
 import type { AppModel } from "./model.ts"
 import { AttachThumbs } from "./ui/attach-thumbs.tsx"
 
-/**
- * Drop a file on the box (a photo dragged in from another app on a phone, too), or paste one into its field; text
- * drags and pastes pass through. `onOver` says whether files are held over the box.
- */
 export function fileTargets(attach: (files: File[]) => void, onOver?: (over: boolean) => void) {
   const files = (e: DragEvent) => e.dataTransfer.types.includes("Files")
   return {
@@ -16,11 +10,9 @@ export function fileTargets(attach: (files: File[]) => void, onOver?: (over: boo
       onDragEnter: (e: DragEvent) => files(e) && onOver?.(true),
       onDragOver: (e: DragEvent) => {
         if (!files(e)) return
-        // Without this the page takes the drop and opens the file.
         e.preventDefault()
         onOver?.(true)
       },
-      // Leaving for a child also fires dragleave: only a pointer outside the box ends the hover.
       onDragLeave: (e: DragEvent) => {
         const box = e.currentTarget.getBoundingClientRect()
         const inside = e.clientX > box.left && e.clientX < box.right && e.clientY > box.top && e.clientY < box.bottom
@@ -30,7 +22,6 @@ export function fileTargets(attach: (files: File[]) => void, onOver?: (over: boo
         onOver?.(false)
         if (e.dataTransfer.files.length === 0) return
         e.preventDefault()
-        // The terminal pane around a session's composer would also type the files' paths into the engine.
         e.stopPropagation()
         attach(Array.from(e.dataTransfer.files))
       },
@@ -44,13 +35,11 @@ export function fileTargets(attach: (files: File[]) => void, onOver?: (over: boo
   }
 }
 
-/** `fileTargets` plus whether files are held over the box, for its drop ring. */
 export function useFileDrop(attach: (files: File[]) => void) {
   const [over, setOver] = useState(false)
   return { over, ...fileTargets(attach, setOver) }
 }
 
-/** A label that opens the system file picker (the phone's photo library): `children` is what it shows. */
 export function AttachPicker(props: {
   className: string
   title: string
@@ -81,16 +70,13 @@ export interface Attachment {
   readonly name: string
   readonly size: number
   readonly mime: string
-  /** A small copy of an image, kept with the draft so it shows again after a reload. */
   readonly thumb?: string
-  /** Where the Mac stored it; absent while it uploads. */
   readonly path?: string
   readonly kind?: string
 }
 
 const LABEL: Record<string, string> = { image: "images", pdf: "pdf" }
 
-/** `images[0]: /path` lines, as the TUI appends them to the first prompt; a file that is neither image nor PDF is `files[N]`. */
 export function withRefs(prompt: string, attachments: readonly Attachment[]): string {
   const stored = attachments.filter((a) => a.path !== undefined)
   if (stored.length === 0) return prompt
@@ -98,7 +84,6 @@ export function withRefs(prompt: string, attachments: readonly Attachment[]): st
   return `${prompt}\n\n${refs}`
 }
 
-/** Twice the 56px block, for a dense screen. */
 const THUMB_PX = 112
 
 async function thumbOf(file: File): Promise<string | undefined> {
@@ -113,7 +98,6 @@ async function thumbOf(file: File): Promise<string | undefined> {
     bitmap.close()
     return canvas.toDataURL("image/webp", 0.8)
   } catch {
-    // An image the browser cannot decode still attaches; its block shows the extension.
     return undefined
   }
 }
@@ -130,14 +114,8 @@ function loadKept(key: string | undefined): readonly Attachment[] {
 
 let nextId = 0
 
-/**
- * Dropped or pasted files. A file shows at once and uploads behind
- * it; a refusal goes to `onError`. With `keepKey` the stored ones survive a reload of this browser tab.
- * `task` is the task whose agent reads them, which may be on another machine.
- */
 export function useAttachments(model: AppModel, onError: (message: string) => void, keepKey?: string, task?: string) {
   const [attachments, setAttachments] = useState<readonly Attachment[]>(() => loadKept(keepKey))
-  // The list as of the last change, for `ready` to read after an upload lands and before React renders it.
   const list = useRef(attachments)
   const uploads = useRef(new Set<Promise<void>>())
   const update = (change: (now: readonly Attachment[]) => readonly Attachment[]): void => {
@@ -146,9 +124,7 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
     if (!keepKey) return
     try {
       sessionStorage.setItem(keepKey, JSON.stringify(list.current.filter((a) => a.path !== undefined)))
-    } catch {
-      // Storage blocked or full: the attachments just do not survive a reload.
-    }
+    } catch {}
   }
   const upload = async (file: File): Promise<void> => {
     const id = `${Date.now()}-${nextId++}`
@@ -169,7 +145,6 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
       void job.finally(() => uploads.current.delete(job))
     }
   }
-  /** The attachments once every upload in flight has landed: what a send waits for. */
   const ready = async (): Promise<readonly Attachment[]> => {
     await Promise.all(uploads.current)
     return list.current
@@ -178,7 +153,6 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
   return { attachments, attach, remove, ready, clear: () => update(() => []) }
 }
 
-/** The attached files as small previews; a click on × drops one. */
 export function AttachmentThumbs(props: { attachments: readonly Attachment[]; onRemove: (id: string) => void }) {
   return (
     <AttachThumbs

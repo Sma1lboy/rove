@@ -1,9 +1,6 @@
-/** What git says about each file, as the Files tree shows it: a colour and a letter per file, a colour per directory. */
-
 import type { DiffFileRow } from "rove-bridge/protocol"
 import type { Tone } from "./ui/tone.ts"
 
-/** Weakest first: a directory takes the last of these found under it. */
 const STRENGTH = ["renamed", "added", "untracked", "modified", "deleted", "conflict"] as const
 export type FileState = (typeof STRENGTH)[number]
 
@@ -36,13 +33,8 @@ export const STATE_LETTER: Readonly<Record<FileState, string>> = {
   renamed: "R",
 }
 
-/**
- * `diff.files` rows → a state per file path and per directory (keys ending in `/`, as the tree names them).
- * An uncommitted state beats a committed one for the same file; a directory takes its strongest descendant.
- */
 export function treeStates(rows: readonly DiffFileRow[]): Map<string, FileState> {
   const files = new Map<string, FileState>()
-  // Branch rows first: the working row of the same file overwrites them.
   for (const scope of ["branch", "working"] as const) {
     for (const row of rows) {
       const state = row.scope === scope ? OF_CODE[row.status] : undefined
@@ -60,7 +52,6 @@ export function treeStates(rows: readonly DiffFileRow[]): Map<string, FileState>
   return out
 }
 
-/** Whether the file has an uncommitted change that has a diff to show (an untracked file is all new: its content is its diff). */
 export function hasWorkingDiff(rows: readonly DiffFileRow[], path: string): boolean {
   return rows.some((row) => row.scope === "working" && row.path === path && row.status !== "?")
 }

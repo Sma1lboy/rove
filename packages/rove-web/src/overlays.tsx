@@ -1,5 +1,3 @@
-/** The one open menu or dialog, and the toast stack. Esc / outside click dismisses a menu (TUI tree menu). */
-
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useNarrow } from "./layout.ts"
 import { MenuSheet } from "./menu-sheet.tsx"
@@ -21,10 +19,8 @@ import {
   toastClass,
 } from "./ui/overlay.ts"
 
-/** How long the pointer rests on `Set status ›` before its choices open, so a diagonal sweep past it doesn't flash them. */
 const SUB_OPEN_MS = 120
 
-/** Flip to the anchor's other side when the box would run off screen, as native menus do. */
 function flip(at: number, size: number, room: number, other = at - size): number {
   return at + size + 8 <= room ? at : Math.max(8, Math.min(other, room - size - 8))
 }
@@ -69,7 +65,6 @@ function MenuRow(props: {
 function ContextMenu() {
   const state = useStore(menu)
   const [index, setIndex] = useState(0)
-  // The entry whose choices are open to the side, the highlight among them, and whether keys drive them.
   const [sub, setSub] = useState<number | null>(null)
   const [subIndex, setSubIndex] = useState(-1)
   const [inSub, setInSub] = useState(false)
@@ -82,12 +77,10 @@ function ContextMenu() {
 
   useLayoutEffect(() => {
     if (!state || !ref.current) return
-    // A pointer-opened menu highlights nothing until the pointer or a key picks an entry.
     setIndex(state.start ?? (state.fromKeyboard ? 0 : -1))
     setSub(null)
     setInSub(false)
     const { width, height } = ref.current.getBoundingClientRect()
-    // offsetWidth, not the rect: the opening scale shrinks the rect and would leave the right edges apart.
     const x = state.right === undefined ? state.x : Math.max(state.right - ref.current.offsetWidth, 0)
     setPos({ x: flip(x, width, window.innerWidth), y: flip(state.y, height, window.innerHeight) })
     const target = state.target
@@ -95,7 +88,6 @@ function ContextMenu() {
     return () => target?.removeAttribute("data-menu-open")
   }, [state])
 
-  // The choices open beside their entry, their first row level with it; to the left when the right has no room.
   useLayoutEffect(() => {
     const row = sub === null ? null : rows.current[sub]
     if (!row || !ref.current || !subRef.current) return
@@ -152,7 +144,6 @@ function ContextMenu() {
       else if (k === "Home") setIndex(0)
       else if (k === "End") setIndex(last)
       else if ((k === "ArrowRight" || k === "l") && here?.children) openHere()
-      // Nothing highlighted yet: Enter is swallowed, so it doesn't reach the row under the menu.
       else if (k === "Enter") {
         if (here?.children) openHere()
         else pick(here)
@@ -164,7 +155,6 @@ function ContextMenu() {
       const inside = e.target instanceof Node && (ref.current?.contains(e.target) || subRef.current?.contains(e.target))
       if (!inside) close()
     }
-    // Capture phase: a menu opened over the terminal still gets its keys, which xterm would otherwise stop at itself.
     window.addEventListener("keydown", onKey, true)
     window.addEventListener("mousedown", onDown)
     return () => {
@@ -248,7 +238,6 @@ export function Overlays() {
         {list.map((item) => {
           const card = `${toastClass(item.tone === "error")} ${item.leaving ? "is-leaving" : ""}`
           const action = item.action
-          // A card with its own button is not itself a button: only the action acts.
           return action ? (
             <div key={item.id} className={`${card} ${TOAST_WITH_ACTION}`}>
               <span className={TOAST_TEXT}>{item.text}</span>

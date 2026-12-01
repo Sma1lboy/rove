@@ -1,11 +1,3 @@
-/**
- * The shortcut HUD (TUI `prefix-hud.tsx`, `shortcut-reveal.tsx`), bottom-left over the rail.
- * Armed prefix: `ctrl+a ⋯`, and after 180 ms the complete command map, grouped, each row
- * a click target. Held Ctrl: the direct shortcuts. Each resolved stroke: `ctrl+a + z →
- * Show or hide Files` (or `∅`) for four seconds. While the prefix is armed, controls that
- * name a binding carry a keycap with its real chord (`ShortcutBadge`).
- */
-
 import { guideCategory } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { RoveKeymap } from "@sma1lboy/rove-client/keys/keybindings-table.ts"
 import {
@@ -42,7 +34,6 @@ interface GuideOption {
   readonly action: string
 }
 
-/** Strokes the armed prefix would run here: the most local command wins a shared stroke (the TUI's first-seen). */
 function prefixOptions(model: AppModel): GuideOption[] {
   const surface = currentSurface()
   const best = new Map<string, { action: string; rank: number }>()
@@ -62,7 +53,6 @@ interface GuideGroup {
   readonly actions: { readonly action: string; readonly strokes: string[] }[]
 }
 
-/** Catalogue order, aliases collapsed (`p / P`), grouped by the guide's own headings. */
 function groupOptions(options: readonly GuideOption[]): GuideGroup[] {
   const order = new Map(RoveKeymap.map((binding, index) => [binding.id, index]))
   const byAction = new Map<string, string[]>()
@@ -81,7 +71,6 @@ function groupOptions(options: readonly GuideOption[]): GuideGroup[] {
 const labelOf = (action: string): string =>
   action === DIRECT_GUIDE_PREFIX_ACTION_ID ? helpText("moreCommandsPrefix") : actionLabel(action)
 
-/** Re-render when the next timer is due: the guide's delay, then each line's expiry. */
 function useDeadline(deadline: number | null): void {
   const [, tick] = useState(0)
   useEffect(() => {
@@ -111,11 +100,7 @@ export function PrefixHud({ model }: { model: AppModel }) {
       ? directGuideOptions(reachability(model, currentSurface()), prefixKey())
       : prefixOptions(model)
     return (
-      <output
-        className={`mono ${PREFIX_GUIDE}`}
-        // The guide must not take focus from the pane the stroke is meant for.
-        onMouseDown={(e) => e.preventDefault()}
-      >
+      <output className={`mono ${PREFIX_GUIDE}`} onMouseDown={(e) => e.preventDefault()}>
         <div className={PREFIX_GUIDE_HEAD}>
           <span className="text-accent">
             {direct ? helpText("directLayer") : helpText("commandLayer", { prefix: prefixKey() ?? "" })}
@@ -162,11 +147,9 @@ export function PrefixHud({ model }: { model: AppModel }) {
   )
 }
 
-/** Fades out as it expires, timed from the stroke, not the mount: the guide unmounts lines and brings them back late. */
 function HudLine({ at, children }: { at: number; children: ReactNode }) {
   const [mountedAt] = useState(Date.now)
   const late = mountedAt - at > LEAVE_MS
-  // Negative once inside the last LEAVE_MS: the fade starts part-way and still ends at HUD_TTL_MS.
   const out = { "--hud-out": `${at + HUD_TTL_MS - LEAVE_MS - mountedAt}ms` } as CSSProperties
   return (
     <div className={prefixHudLine(late)} style={out}>
@@ -175,8 +158,6 @@ function HudLine({ at, children }: { at: number; children: ReactNode }) {
   )
 }
 
-/** A keycap over a control that already names a binding, shown only while the prefix is armed (`local` mode); a click runs the binding's stroke. */
-/** `head`: under the rail head, where the badge hangs below its chip. */
 export function ShortcutBadge({
   model,
   bindingId,

@@ -1,5 +1,3 @@
-/** The Kanban page's data hooks and its card (TUI `use-kanban-boards.ts`, `kanban-card.tsx`). */
-
 import type { IssueBoardColumn } from "@sma1lboy/rove-core/state/issue-board.ts"
 import { useEffect, useState } from "react"
 import type { EngineOption, Issue } from "./kanban-drawer.tsx"
@@ -13,11 +11,9 @@ export interface Board {
   readonly repoRoot: string
   readonly nextId: number
   readonly issues: readonly Issue[]
-  /** The read's error; absent = the read worked (`issues` may still be empty). */
   readonly readError?: string
 }
 
-/** Task-group badge tones, as the TUI's `taskGroupTone`. */
 export const TONE: Record<string, string> = {
   "waiting-on-you": "text-error",
   landing: "text-success",
@@ -25,20 +21,14 @@ export const TONE: Record<string, string> = {
   working: "text-accent",
 }
 
-/** The New session composer's engine pick (the one last started on, else Settings' default), so both open on the same engine. */
 export function useEngines(model: AppModel): { engines: readonly EngineOption[]; defaultEngine: string } {
   const { engines, engine } = useEngineChoice(model)
   return { engines, defaultEngine: engine }
 }
 
-/**
- * Every project's issue file: saved projects, live task repos and the store's own keys, none complete
- * alone. A rejected read keeps its section, carrying the error, so a project doesn't silently vanish.
- */
 export function useBoards(model: AppModel, tick: number) {
   const taskRepos = useTaskRepos(model)
   const repoKey = taskRepos.join("\n")
-  // The boards as last read show at once on every visit; the reread replaces them.
   const [boards, setBoards] = useState<readonly Board[] | null>(
     () => lastReply<readonly Board[]>(model, "kanban.boards") ?? null,
   )

@@ -1,19 +1,9 @@
-/**
- * A task's side panel as plain data: side-by-side columns, one per kind of view, always left to right
- * in `PANEL_KINDS` order (Context first, Browser last), whatever order they were opened in. Only the
- * Browser column has tabs (`browser-tabs.ts`). Every function returns the next panel and leaves the one
- * it was given alone; `panel-state.ts` stores them, `panel-storage.ts` reads them back and
- * `side-panel.tsx` draws them.
- */
-
 import { type BrowserColumn, blankBrowser, openFileTab, openUrl } from "./browser-tabs.ts"
 import { fileAddress } from "./browser-url.ts"
 
-/** The side panel's kinds of view; each is a column of its own. This order is the columns' left to right and the launcher icons'. */
 export const PANEL_KINDS = ["quota", "files", "diff", "chat", "browser"] as const
 export type PanelKind = (typeof PANEL_KINDS)[number]
 
-/** `working` = uncommitted, `branch` = committed since the base, `task` = both. */
 export type DiffScope = "working" | "branch" | "task"
 
 export type Column =
@@ -22,19 +12,14 @@ export type Column =
   | BrowserColumn
 
 export interface TaskPanel {
-  /** Left to right in `PANEL_KINDS` order; at most one per kind. */
   readonly columns: readonly Column[]
-  /** Share of the width per kind; a kind without one (just opened) takes the mean of the others. */
   readonly weights: Readonly<Partial<Record<PanelKind, number>>>
 }
 
-/** No column is narrower than this when a divider is dragged. */
 export const COLUMN_MIN_PX = 220
-/** What `columnWeights` adds up to. */
 const WEIGHT_TOTAL = 1000
 const WIDE_KINDS: ReadonlySet<PanelKind> = new Set(["diff", "browser"])
 
-/** A task never seen: Files alone. */
 export function newPanel(): TaskPanel {
   return { columns: [{ kind: "files" }], weights: {} }
 }
@@ -51,7 +36,6 @@ function replaceColumn(panel: TaskPanel, col: Column): TaskPanel {
   return { ...panel, columns: panel.columns.map((c) => (c.kind === col.kind ? col : c)) }
 }
 
-/** `columns` in their fixed places. */
 export function inKindOrder(columns: readonly Column[]): Column[] {
   return [...columns].sort((a, b) => PANEL_KINDS.indexOf(a.kind) - PANEL_KINDS.indexOf(b.kind))
 }
@@ -60,7 +44,6 @@ function addColumn(panel: TaskPanel, col: Column): TaskPanel {
   return { ...panel, columns: inKindOrder([...panel.columns, col]) }
 }
 
-/** A view by kind alone (`--view files`, the phone's switch, a launcher): its column, opened in its place if closed. */
 export function showKind(panel: TaskPanel, kind: PanelKind): TaskPanel {
   if (columnOf(panel, kind)) return panel
   const col: Column =
@@ -68,7 +51,6 @@ export function showKind(panel: TaskPanel, kind: PanelKind): TaskPanel {
   return addColumn(panel, col)
 }
 
-/** A file read as itself: a Browser tab on its path (`openFileTab`); the column opens if closed. `at`: a panel push's time; a new one reads the file again. */
 export function showFile(panel: TaskPanel, path: string, at?: number): TaskPanel {
   const open = columnOf(panel, "browser")
   if (open?.kind !== "browser") return addColumn(panel, openFileTab(blankBrowser(), fileAddress(path), at))
@@ -76,7 +58,6 @@ export function showFile(panel: TaskPanel, path: string, at?: number): TaskPanel
   return next === open ? panel : replaceColumn(panel, next)
 }
 
-/** A file's diff (`.` = the whole worktree): the Diff column, retargeted if it is open. `at`: a panel push's time; a new one reads the diff again. */
 export function showDiff(panel: TaskPanel, path: string, scope: DiffScope, at?: number): TaskPanel {
   const col: Column = at === undefined ? { kind: "diff", path, scope } : { kind: "diff", path, scope, at }
   const open = columnOf(panel, "diff")
@@ -86,21 +67,18 @@ export function showDiff(panel: TaskPanel, path: string, scope: DiffScope, at?: 
     : replaceColumn(panel, col)
 }
 
-/** An address: the Browser tab already on it, else a blank one, else a new tab; the column opens if closed. */
 export function showBrowser(panel: TaskPanel, url: string): TaskPanel {
   const open = columnOf(panel, "browser")
   if (open?.kind === "browser") return replaceColumn(panel, openUrl(open, url))
   return addColumn(panel, openUrl(blankBrowser(), url))
 }
 
-/** Closing a column forgets what it held (a diff's file, a Browser's tabs) and its share of the width. */
 export function closeColumn(panel: TaskPanel, kind: PanelKind): TaskPanel {
   if (!columnOf(panel, kind)) return panel
   const { [kind]: _gone, ...weights } = panel.weights
   return { columns: panel.columns.filter((col) => col.kind !== kind), weights }
 }
 
-/** Edits the Browser column; a null result (its last tab closed) closes the column. */
 export function editBrowser(panel: TaskPanel, edit: (col: BrowserColumn) => BrowserColumn | null): TaskPanel {
   const open = columnOf(panel, "browser")
   if (open?.kind !== "browser") return panel
@@ -109,12 +87,6 @@ export function editBrowser(panel: TaskPanel, edit: (col: BrowserColumn) => Brow
   return next ? replaceColumn(panel, next) : closeColumn(panel, "browser")
 }
 
-/**
- * A launcher button toggles its own column. `visible`: the panel is on screen. Pressed on a column that
- * is showing, it closes that column (the panel goes with its last one); otherwise it opens it.
- * With the panel shut, the columns it remembers (a new task's Files, what another visit left)
- * were not asked for: the button opens its own column alone.
- */
 export function launch(panel: TaskPanel, visible: boolean, kind: PanelKind): { panel: TaskPanel; open: boolean } {
   if (!visible) {
     const own = panel.columns.filter((col) => col.kind === kind)
@@ -127,20 +99,17 @@ export function launch(panel: TaskPanel, visible: boolean, kind: PanelKind): { p
   return { panel: showKind(panel, kind), open: true }
 }
 
-/** Each column's share of the panel, in column order, adding up to `WEIGHT_TOTAL`. */
 export function columnWeights(panel: TaskPanel): number[] {
   const given = panel.columns.flatMap((col) => {
     const w = panel.weights[col.kind]
     return w !== undefined && w > 0 ? [w] : []
   })
   const mean = given.length > 0 ? given.reduce((a, b) => a + b, 0) / given.length : 1
-  // Code and pages need the width that a list or a gauge does not: they open at twice its share.
   const raw = panel.columns.map((col) => panel.weights[col.kind] || mean * (WIDE_KINDS.has(col.kind) ? 2 : 1))
   const sum = raw.reduce((a, b) => a + b, 0)
   return raw.map((w) => (w / sum) * WEIGHT_TOTAL)
 }
 
-/** Pixel widths in column order, as measured: keep them as the shares. */
 export function setWidths(panel: TaskPanel, widths: readonly number[]): TaskPanel {
   const total = widths.reduce((a, b) => a + b, 0)
   if (widths.length !== panel.columns.length || !(total > 0)) return panel
@@ -151,12 +120,10 @@ export function setWidths(panel: TaskPanel, widths: readonly number[]): TaskPane
   return same ? panel : { ...panel, weights }
 }
 
-/** Equal shares again. */
 export function resetWidths(panel: TaskPanel): TaskPanel {
   return Object.keys(panel.weights).length === 0 ? panel : { ...panel, weights: {} }
 }
 
-/** A divider between column `index` and the next, dragged by `delta` px: only those two change, neither under `min`. */
 export function moveDivider(widths: readonly number[], index: number, delta: number, min: number): number[] {
   const left = widths[index]
   const right = widths[index + 1]

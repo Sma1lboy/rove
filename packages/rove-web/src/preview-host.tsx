@@ -1,5 +1,3 @@
-/** A file tab in the side panel: a markdown, image, SVG, PDF or HTML file opens rendered, with `[ source ]` for its diff or code; any other file, and `.`, is the diff view alone. */
-
 import { useState } from "react"
 import { ArtifactView } from "./artifact-view.tsx"
 import { artifactKind } from "./artifact.ts"
@@ -20,7 +18,6 @@ export function PreviewHost(props: {
   useLocale()
   const { model, view } = props
   const kind = view.path === "." ? null : artifactKind(view.path)
-  // The path whose source is on screen: another file starts on its preview again.
   const [sourceOf, setSourceOf] = useState<string | null>(null)
   const payload = useStore(model.tasks)
   if (!kind) return <PreviewView {...props} />
