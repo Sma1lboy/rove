@@ -8,6 +8,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs"
 import { chmod, mkdir, writeFile } from "node:fs/promises"
 import { isAbsolute, join, relative } from "node:path"
 import { buildFixtureEnv, writeFixtureWebToken } from "../../../rove/scripts/fixture-core.ts"
+import { seedTheme, standInClaude } from "./theme.ts"
 
 export type HomeName = "empty" | "full"
 export interface Home {
@@ -43,7 +44,7 @@ export function rove(h: Pick<Home, "env" | "roveDir">, args: readonly string[], 
     stdio: ["ignore", "pipe", "pipe"],
   }).trim()
 }
-const api = (h: Home, args: readonly string[]) => JSON.parse(rove(h, ["api", ...args]))
+export const api = (h: Home, args: readonly string[]) => JSON.parse(rove(h, ["api", ...args]))
 
 async function writeState(h: Home, state: Record<string, unknown>): Promise<void> {
   const dir = join(h.home, ".config", "rove")
@@ -52,7 +53,7 @@ async function writeState(h: Home, state: Record<string, unknown>): Promise<void
 }
 
 /** Runs a seeding script, only ever inside the home's own root: a script that ran in the caller's checkout would commit there. */
-function sh(root: string, cwd: string, script: string, env: Record<string, string>): void {
+export function sh(root: string, cwd: string, script: string, env: Record<string, string>): void {
   const inside = relative(realpathSync(root), realpathSync(cwd))
   if (!cwd || inside.startsWith("..") || isAbsolute(inside)) throw new Error(`refusing to seed outside ${root}: ${cwd}`)
   execFileSync("bash", ["-c", script], { cwd, env, stdio: ["ignore", "ignore", "inherit"] })
@@ -74,10 +75,11 @@ printf 'export const VERSION = "1.0.0"\\n' > src/version.ts && git add -A && git
   )
 }
 
-export async function seedHome(name: HomeName, root: string, roveDir: string, version: string): Promise<Home> {
+/** `theme` is a theme package directory: the home then also gets two sessions with conversations, and that package in use. */
+export async function seedHome(name: HomeName, root: string, roveDir: string, version: string, theme?: string): Promise<Home> {
   const h: Home = { name, root, home: join(root, "home"), env: homeEnv(root), roveDir }
   try {
-    await seed(h, version)
+    await seed(h, version, theme)
   } catch (err) {
     stopHome(h)
     throw err
@@ -86,7 +88,7 @@ export async function seedHome(name: HomeName, root: string, roveDir: string, ve
 }
 
 /** `add --start` answers before the task has a worktree: its path shows up in the list once it is on disk. */
-async function worktree(h: Home, taskId: string): Promise<string> {
+export async function worktree(h: Home, taskId: string): Promise<string> {
   for (let i = 0; ; i++) {
     const tasks = (api(h, ["list"]) as { tasks: { id: string; worktreePath?: string }[] }).tasks
     const path = tasks.find((t) => t.id === taskId)?.worktreePath
@@ -96,7 +98,7 @@ async function worktree(h: Home, taskId: string): Promise<string> {
   }
 }
 
-async function seed(h: Home, version: string): Promise<void> {
+async function seed(h: Home, version: string, theme?: string): Promise<void> {
   const { name, root, env } = h
   await mkdir(join(h.home, ".runtime"), { recursive: true })
   await chmod(join(h.home, ".runtime"), 0o700)
@@ -119,6 +121,7 @@ async function seed(h: Home, version: string): Promise<void> {
     customEngineIds: ["helper"],
     "engineCommand.helper": "bash --noprofile --norc -i",
     "engineName.helper": "Helper",
+    ...(theme ? await standInClaude(h.home) : {}),
   })
   const api$ = join(root, "acme-api")
   const web$ = join(root, "acme-web")
@@ -179,6 +182,7 @@ sed -i '' 's/Demo project./Demo project, now with safe redirects./' README.md`,
   } catch {
     // Expected: see above.
   }
+  if (theme) await seedTheme(h, { api: api$, web: web$ }, theme)
 }
 
 /** Both Compare attempts' shells exit at once; the inbox lists them once the PTY host has recorded it. */

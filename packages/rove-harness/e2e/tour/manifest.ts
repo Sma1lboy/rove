@@ -8,7 +8,13 @@ import { PAGE_IDS } from "../../../rove-web/src/ui.ts"
 import { SECTION_GROUPS } from "../../../rove-web/src/settings-sections.ts"
 
 /** Text a control shows or its aria-label (exact, else prefix); `{ t }` an i18n key, so a step reads in any language. */
-export type Target = string | { readonly t: string } | { readonly css: string } | { readonly label: string }
+export type Target =
+  | string
+  | { readonly t: string }
+  | { readonly css: string }
+  | { readonly label: string }
+  /** The smallest control whose text contains this: a theme package may put anything before a row's title. */
+  | { readonly has: string }
 export type Step =
   | { readonly click: Target }
   | { readonly right: Target }
@@ -43,6 +49,8 @@ export interface Entry {
   readonly offline?: true
   /** The Electron setup window's installer command (`electron: "only"` entries). */
   readonly installCmd?: string
+  /** Shot only by `--theme <dir>`, with that theme package in use; every other entry is skipped then. */
+  readonly theme?: true
 }
 
 const open = (title: string): Step[] => [{ click: title }, { wait: { css: ".xterm canvas" } }]
@@ -63,7 +71,24 @@ const extension = (name: string): Step[] => [{ click: { t: "rail.extensions" } }
 const railKey = (...keys: string[]): Step[] => keys.map((press) => ({ press, on: ".rail" }))
 const shellFor = (title: string): Step[] => [...open(title), { click: { css: ".xterm" } }]
 
+/** A theme package may redraw anything, so these steps name only seeded session titles. */
+const themed = (id: string, caption: string, title?: string): Entry => ({
+  id: `theme-${id}`,
+  caption,
+  theme: true,
+  on: ["desktop", "phone"],
+  variants: true,
+  steps: title ? [{ click: { has: title } }] : [],
+})
+
 export const MANIFEST: readonly Entry[] = [
+  // ── A theme package (`--theme <dir>` only) ──
+  themed("list", "Theme package: nothing selected"),
+  themed("finished", "Theme package: a session whose turn finished", "Add a usage section"),
+  themed("running", "Theme package: a session mid-turn, one tool call failed", "Page the audit log"),
+  themed("waiting", "Theme package: a session waiting on you, no conversation", "Add rate limiting to /auth"),
+  themed("failed", "Theme package: a session whose turn failed", "Upgrade React to 19"),
+
   // ── Electron install window (no Rove on PATH) ──
   { id: "setup-rove-missing", caption: "Install window: Rove not found", electron: "only", installCmd: "true" },
   {

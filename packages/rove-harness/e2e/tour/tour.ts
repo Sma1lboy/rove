@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { homedir, tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { basename, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { chromium } from "@playwright/test"
 import { electronWindow } from "./electron.ts"
@@ -40,6 +40,7 @@ const { values: flags } = parseArgs({
     share: { type: "boolean", default: false },
     out: { type: "string" },
     keep: { type: "boolean", default: false },
+    theme: { type: "string" },
   },
 })
 
@@ -47,7 +48,10 @@ const log = (line: string) => console.log(line)
 const sh = (cmd: string, args: string[], cwd: string) => execFileSync(cmd, args, { cwd, stdio: "pipe", encoding: "utf8" }).trim()
 const started = Date.now()
 const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")
-const out = resolve(flags.out ?? join(REPO, ".scratch", "tour", stamp))
+// A theme package by directory, or by name for one of `docs/examples/themes`.
+const theme = flags.theme && (existsSync(resolve(flags.theme)) ? resolve(flags.theme) : join(REPO, "docs/examples/themes", flags.theme))
+if (theme && !existsSync(join(theme, "theme.json"))) throw new Error(`--theme: no theme.json in ${theme}`)
+const out = resolve(flags.out ?? join(REPO, ".scratch", theme ? `theme-${basename(theme)}` : "tour", stamp))
 const runRoot = await mkdtemp(join(tmpdir(), "rove-tour-"))
 const variants: Variant[] = ["default", ...(flags.variants!.split(",").filter(Boolean) as Variant[])]
 const viewports = flags.viewports!.split(",").filter(Boolean) as ("desktop" | "phone")[]
@@ -56,7 +60,7 @@ const filter = flags.only ? new RegExp(flags.only) : undefined
 const head = (dir: string) =>
   `${sh("git", ["rev-parse", "--short", "HEAD"], dir)}${sh("git", ["status", "--porcelain"], dir) ? "+changes" : ""}`
 
-const missing = uncovered()
+const missing = theme ? [] : uncovered()
 if (missing.length > 0) log(`manifest misses: ${missing.join(", ")}`)
 
 async function pass(checkout: string, dir: string): Promise<{ shots: Shot[]; failures: string[] }> {
@@ -67,7 +71,7 @@ async function pass(checkout: string, dir: string): Promise<{ shots: Shot[]; fai
     // One path for both sides of a compare: it shows on screen (a project's directory).
     const homes = join(runRoot, "homes")
     await rm(homes, { recursive: true, force: true })
-    const result = await shoot({ checkout, out: dir, runRoot: homes, viewports, variants, filter, window }, log)
+    const result = await shoot({ checkout, out: dir, runRoot: homes, viewports, variants, filter, window, theme }, log)
     const sha = head(checkout)
     const note = `${result.shots.length} shots of ${sha}${flags.electron ? " in the Electron window" : ""}, ${new Date().toLocaleString()}.${result.failures.length ? ` ${result.failures.length} failed: ${result.failures.join("; ")}` : ""}`
     await writeIndex(dir, `Rove screenshot tour · ${sha}`, note, result.shots)

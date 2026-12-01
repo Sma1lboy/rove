@@ -8,6 +8,7 @@ import { type Browser, type BrowserContext, type Page, chromium } from "@playwri
 import { type Locale, runSteps, scrollTo, settle, trackWire } from "./drive.ts"
 import { type Entry, type HomeKind, MANIFEST, type Target, type Viewport } from "./manifest.ts"
 import { type Home, seedHome, settled, stopHome } from "./seed.ts"
+import { THEME_READY } from "./theme.ts"
 
 export type Variant = "default" | "light" | "zh"
 export interface Shot {
@@ -29,6 +30,8 @@ export interface ShootOptions {
   readonly filter?: RegExp
   /** Drives an already-open page instead of a fresh Chromium (the Electron window); returns the frame capture. */
   readonly window?: WindowDriver
+  /** A theme package directory: shoots the `theme` entries with it in use, instead of every other entry. */
+  readonly theme?: string
 }
 export interface WindowDriver {
   open(url: string, entry: Entry): Promise<Page>
@@ -104,7 +107,7 @@ async function variantState(home: Home, variant: Variant): Promise<void> {
 export async function shoot(opts: ShootOptions, log: (line: string) => void): Promise<{ shots: Shot[]; failures: string[] }> {
   const version = JSON.parse(await readFile(join(opts.checkout, "packages/rove/package.json"), "utf8")).version as string
   const roveDir = join(opts.checkout, "packages/rove")
-  const wanted = MANIFEST.filter((e) => !opts.filter || opts.filter.test(e.id))
+  const wanted = MANIFEST.filter((e) => Boolean(e.theme) === Boolean(opts.theme) && (!opts.filter || opts.filter.test(e.id)))
   const shots: Shot[] = []
   const failures: string[] = []
   await mkdir(opts.out, { recursive: true })
@@ -120,7 +123,7 @@ export async function shoot(opts: ShootOptions, log: (line: string) => void): Pr
     try {
       for (const kind of kinds) {
         const started = Date.now()
-        const home = await seedHome(kind === "full" ? "full" : "empty", join(runRoot, kind), roveDir, version)
+        const home = await seedHome(kind === "full" ? "full" : "empty", join(runRoot, kind), roveDir, version, opts.theme)
         if (kind === "token") {
           await mkdir(join(home.home, ".rove", "bridge"), { recursive: true })
           await writeFile(join(home.home, ".rove", "bridge", "config.json"), `${JSON.stringify({ auth: "token" })}\n`)
@@ -158,8 +161,10 @@ export async function shoot(opts: ShootOptions, log: (line: string) => void): Pr
           const kind = entry.home ?? "full"
           const t0 = Date.now()
           try {
-            shots.push(...(await shootEntry({ entry, viewport, variant, name, bridges, kind, context: contexts.get(viewport), opts })))
-            log(`  ✓ ${name} (${Date.now() - t0}ms)`)
+            const broken: string[] = []
+            shots.push(...(await shootEntry({ entry, viewport, variant, name, bridges, kind, context: contexts.get(viewport), opts, broken })))
+            failures.push(...broken.map((what) => `${name}: ${what}`))
+            log(`  ${broken.length ? "✗" : "✓"} ${name} (${Date.now() - t0}ms)${broken.map((what) => `\n      ${what}`).join("")}`)
           } catch (err) {
             failures.push(`${name}: ${String(err).split("\n")[0]}`)
             log(`  ✗ ${name}: ${String(err).split("\n")[0]}`)
@@ -185,10 +190,12 @@ interface EntryRun {
   readonly bridges: Map<HomeKind, Bridge>
   readonly context: BrowserContext | undefined
   readonly opts: ShootOptions
+  /** What went wrong on the page while it was shot (a theme package's own errors); the shot is kept. */
+  readonly broken: string[]
 }
 
 /** Loads the entry's home fresh, runs its steps, and writes one shot per screenful. */
-async function shootEntry({ entry, viewport, variant, name, kind, bridges, context, opts }: EntryRun): Promise<Shot[]> {
+async function shootEntry({ entry, viewport, variant, name, kind, bridges, context, opts, broken }: EntryRun): Promise<Shot[]> {
   // The install window has no bridge: it is what the shell shows when it finds no Rove at all.
   const bridge = entry.electron === "only" ? undefined : bridges.get(kind)
   const shots: Shot[] = []
@@ -199,6 +206,10 @@ async function shootEntry({ entry, viewport, variant, name, kind, bridges, conte
     else {
       page = await context!.newPage()
       trackWire(page)
+      if (opts.theme) {
+        page.on("pageerror", (err) => broken.push(`page error: ${err.message.split("\n")[0]}`))
+        page.on("console", (msg) => msg.type() === "error" && broken.push(`console error: ${msg.text().split("\n")[0]}`))
+      }
       await page.goto(url)
     }
     const locale: Locale = variant === "zh" ? "zh" : "en"
@@ -209,7 +220,7 @@ async function shootEntry({ entry, viewport, variant, name, kind, bridges, conte
         for (const [k, v] of Object.entries(storage)) sessionStorage.setItem(k, v)
       }, entry.storage ?? {})
       await page.reload()
-      await runSteps(page, [{ wait: READY[kind] }], locale, false)
+      await runSteps(page, [{ wait: opts.theme ? { has: THEME_READY } : READY[kind] }], locale, false)
     }
     const steps = (viewport === "phone" ? (entry.phoneSteps ?? entry.steps) : entry.steps) ?? []
     await runSteps(page, steps, locale, viewport === "phone")
@@ -218,6 +229,7 @@ async function shootEntry({ entry, viewport, variant, name, kind, bridges, conte
       await page.waitForFunction(() => /reconnect|disconnect|lost|offline/i.test(document.body.innerText), undefined, { timeout: 20_000 })
     }
     if (!steps.some((s) => "hover" in s)) await page.mouse.move(SIZES[viewport].width - 2, SIZES[viewport].height - 2)
+    if (opts.theme) broken.push(...(await page.evaluate(THEME_FAULTS)))
     const shown = page
     const capture = () => (opts.window ? opts.window.capture(shown) : shown.screenshot({ animations: "disabled", caret: "hide" }))
     for (let n = 0; n <= (entry.pages ?? 0); n++) {
@@ -235,6 +247,28 @@ async function shootEntry({ entry, viewport, variant, name, kind, bridges, conte
     if (!opts.window) await page?.close()
     if (entry.offline && bridge) bridges.set(kind, await startBridge(bridge.home))
   }
+}
+
+/** A slot of the package that threw (Rove draws its own part there and a banner), and text a box cuts off with no ellipsis. */
+const THEME_FAULTS = () => {
+  const banners = [...document.querySelectorAll("[data-theme-package-error-banner]")].map((e) => `slot failed: ${e.textContent?.trim()}`)
+  /** How far `e`'s text runs past the first ancestor that clips it; a scroller clips nothing, its content is a scroll away. */
+  const overrun = (e: HTMLElement): number => {
+    const box = e.getBoundingClientRect()
+    if (box.width <= 1 || box.height <= 1) return 0
+    if (getComputedStyle(e).textOverflow !== "ellipsis" && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === "hidden")
+      return e.scrollWidth - e.clientWidth
+    for (let up = e.parentElement; up; up = up.parentElement) {
+      const flow = getComputedStyle(up).overflowX
+      if (flow === "auto" || flow === "scroll") return 0
+      if (flow === "hidden" || flow === "clip") return Math.max(0, Math.min(box.right, innerWidth + box.width) - up.getBoundingClientRect().right)
+    }
+    return Math.max(0, box.right - innerWidth)
+  }
+  const cut = [...document.querySelectorAll<HTMLElement>("body *")]
+    .filter((e) => !e.closest(".xterm") && e.children.length === 0 && e.textContent?.trim() && overrun(e) > 2)
+    .map((e) => `text cut off: "${e.textContent!.trim().slice(0, 40)}"`)
+  return [...banners, ...new Set(cut)]
 }
 
 const MOVING = () =>
