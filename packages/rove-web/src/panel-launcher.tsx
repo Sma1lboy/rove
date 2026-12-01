@@ -1,4 +1,4 @@
-import { chatMode, chatSidebar, setChatMode } from "./chat-mode.ts"
+import { chatSidebar, setChatMode, useChatMode } from "./chat-mode.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { LAUNCHED_KINDS } from "./panel-layout.ts"
 import { columnOf } from "./panel-model.ts"
@@ -12,7 +12,7 @@ export function PanelLauncher({ taskId }: { taskId: string }) {
   const panel = useTaskPanel(taskId)
   const shown = usePanelShown(taskId)
   const sidebar = useStore(chatSidebar)
-  const mode = useStore(chatMode)
+  const mode = useChatMode(taskId)
   return (
     <div className={PANEL_LAUNCH}>
       {LAUNCHED_KINDS.map((kind) => {
@@ -26,7 +26,7 @@ export function PanelLauncher({ taskId }: { taskId: string }) {
             title={t(`panel.${kind}`)}
             aria-label={t(`panel.${kind}`)}
             aria-pressed={on}
-            onClick={() => (inMain ? setChatMode(!mode) : launchPanel(taskId, kind))}
+            onClick={() => (inMain ? setChatMode(taskId, !mode) : launchPanel(taskId, kind))}
           >
             <Icon>{ICONS[kind]}</Icon>
           </button>

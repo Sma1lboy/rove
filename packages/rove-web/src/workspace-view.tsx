@@ -3,7 +3,7 @@ import { useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { ArchivedPane } from "./archived-pane.tsx"
 import { AttemptsStrip } from "./attempts-strip.tsx"
-import { chatMode, chatSidebar } from "./chat-mode.ts"
+import { chatSidebar, useChatMode } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
 import { ExternalMessage } from "./inbox-messages.tsx"
 import { openMachines } from "./machines-dialog.tsx"
@@ -62,7 +62,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const shell = useContext(ShellData)
   const drawsView = usePackageDraws("package.view")
   const panelOn = view !== "terminal" && narrow && !!task
-  const chatPicked = useStore(chatMode)
+  const chatPicked = useChatMode(task?.id)
   const chatSide = useStore(chatSidebar)
   const chatOn = chatPicked && !chatSide && !narrow && !!task
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
