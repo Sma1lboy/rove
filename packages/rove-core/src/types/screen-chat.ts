@@ -57,6 +57,7 @@ export interface ScreenMenu {
 export interface ScreenChat {
   readonly blocks: readonly ScreenBlock[]
   readonly menu: ScreenMenu | null
+  readonly working: boolean
   readonly status: { readonly text: string; readonly working: boolean } | null
 }
 

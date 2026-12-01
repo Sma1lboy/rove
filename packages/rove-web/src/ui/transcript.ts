@@ -95,5 +95,5 @@ export const LIVE_MENU_BODY =
 export const LIVE_MENU_LABEL = "flex min-w-0 items-center gap-2"
 export const liveCheck = (on: boolean): string =>
   `inline-block size-3 flex-none rounded-xs border-hairline ${on ? "border-accent bg-accent" : "border-line-active"}`
-export const LIVE_QUEUED = "mb-0.5 font-mono text-meta text-subtle"
 export const chatBubble = (queued: boolean): string => (queued ? `${CHAT_BUBBLE} opacity-60` : CHAT_BUBBLE)
+export const LIVE_WORD = "motion-safe:animate-fade-in"

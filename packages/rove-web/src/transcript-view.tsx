@@ -6,7 +6,7 @@ import { t, useLocale } from "./i18n/index.ts"
 import { MarkdownView, markText } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { ScreenBlocks } from "./screen-chat-view.tsx"
-import { liveTail, useEngineTab, useScreenChat } from "./screen-chat.ts"
+import { liveTail, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { streamKey } from "./term-contract.ts"
 import {
@@ -253,10 +253,10 @@ export function TranscriptView({
   const currentIndex = matches[at] ?? null
 
   const kind = task.rowStatus?.kind
-  const live = kind === "running" || kind === "needs-input"
   const engineTab = useEngineTab(model, task.id)
-  const screen = useScreenChat(model, task.id, engineTab, task.engine?.protocol, active && live && ready !== null)
-  const tail = useMemo(() => (screen ? liveTail(entries, screen.blocks) : null), [screen, entries])
+  const screen = useScreenChat(model, task.id, engineTab, task.engine?.protocol, active && ready !== null)
+  const live = screen ? screenIsLive(screen) : kind === "running" || kind === "needs-input"
+  const tail = useMemo(() => (screen && live ? liveTail(entries, screen.blocks) : null), [screen, live, entries])
   const from = tail?.from ?? null
   const settled = from === null ? entries : entries.filter((entry) => entry.index < from)
 
@@ -269,7 +269,7 @@ export function TranscriptView({
   // biome-ignore lint/correctness/useExhaustiveDependencies: a status change is the cue to read again
   useEffect(() => {
     if (active) void refresh()
-  }, [active, kind, refresh])
+  }, [active, kind, live, refresh])
   useEffect(() => {
     if (!active || !live) return
     const timer = setInterval(() => void refresh(), streaming ? FALLBACK_POLL_MS : LIVE_MS)
