@@ -1,8 +1,3 @@
-/**
- * `rove machine mcp <alias> [<name> <url> | <name> --clear]`: HTTP MCP servers on that machine's loopback,
- * forwarded into each session whose workspace is there (`machines/remote-mcp.ts`). With no name, lists them.
- */
-
 import { argvHasFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { getMachine, updateMachine } from "@sma1lboy/rove-core/machines/registry.ts"
 import { forwardedMcp } from "@sma1lboy/rove-core/machines/remote-mcp.ts"

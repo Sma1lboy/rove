@@ -1,12 +1,3 @@
-/**
- * `rove gateway <verb>` — configure and inspect the opt-in local loopback
- * provider gateway (`rove-daemon`).
- *
- * Security: API keys are never accepted on argv flags and never written to
- * plain files; `set-key` reads from hidden TTY prompt or stdin and stores in
- * macOS Keychain via `security`, with an explicit env-var fallback on other OSes.
- */
-
 import { createInterface } from "node:readline"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { argvHasFlag, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"

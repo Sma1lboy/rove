@@ -1,24 +1,12 @@
-/**
- * `rove doctor` row for node-pty's macOS `spawn-helper`. node-pty@1.1.0 is
- * published with `prebuilds/darwin-*\/spawn-helper` at 0644 and no installer
- * adds the exec bit back, so every PTY spawn through node-pty fails until
- * something runs chmod. The root `postinstall` does that on install; this row
- * covers a tree where it did not run, so the symptom has a name instead of a
- * silent dead terminal.
- */
-
 import { readdirSync, statSync } from "node:fs"
 import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
 
 export type SpawnHelper = { path: string; executable: boolean }
 
-/** node-pty's darwin spawn-helpers next to the package this process resolves. */
 export function installedSpawnHelpers(): SpawnHelper[] {
   let pkg: string
   try {
-    // createRequire, not import.meta.resolve: the latter is missing under
-    // vitest's SSR transform, and this row must be testable there.
     pkg = dirname(createRequire(import.meta.url).resolve("node-pty/package.json"))
   } catch {
     return []
@@ -35,14 +23,11 @@ export function installedSpawnHelpers(): SpawnHelper[] {
     const path = join(prebuilds, arch, "spawn-helper")
     try {
       helpers.push({ path, executable: (statSync(path).mode & 0o100) !== 0 })
-    } catch {
-      // no helper for this arch — nothing to check
-    }
+    } catch {}
   }
   return helpers
 }
 
-/** Doctor lines plus the broken paths (empty when healthy). */
 export function spawnHelperDoctorLines(helpers: readonly SpawnHelper[]): { lines: string[]; broken: string[] } {
   const broken = helpers.filter((helper) => !helper.executable).map((helper) => helper.path)
   if (helpers.length === 0) return { lines: ["node-pty: ? no darwin spawn-helper found next to node-pty"], broken }

@@ -1,16 +1,7 @@
-/**
- * Top-level `rove` CLI help text.
- *
- * Kept as one tested string so `rove help` / `rove --help` and the
- * unknown-command path in {@link ./index.ts} render the same thing, and
- * so adding a subcommand updates help in one place.
- */
-
 import type { ProductCliName } from "@sma1lboy/rove-core/product.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 
-/** The full `rove help` text (no trailing newline). */
 export function topLevelUsage(cliName: ProductCliName = ROVE_PRODUCT_NAME): string {
   return [
     `${cliName} ${CURRENT_VERSION}`,
@@ -41,9 +32,6 @@ export function topLevelUsage(cliName: ProductCliName = ROVE_PRODUCT_NAME): stri
     `  skill <verb>            Install the ${cliName} agent skill (install|status|command|print)`,
     "  plugin <verb>           Install and run plugins (install|link|list|action|…)",
     "  feedback                File a GitHub issue on the Rove repo",
-    // `channel` has shipped since `update` learned --channel/bare channel
-    // names; the subcommand lock-step test only compares the command LIST, so
-    // this description drifted past CI for several releases.
     `  update [version|channel|list]   Self-update ${cliName}, switch channel, or list versions`,
     "",
     "Options:",

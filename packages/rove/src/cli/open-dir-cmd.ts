@@ -1,24 +1,9 @@
-/**
- * `<path>` — the `code .` gesture: open a directory and land in the TUI on it.
- *
- * Always a new `kind:"dir"` session in that directory: no worktree, and
- * deleting it only drops the index entry. The root of an eligible git repo is
- * also saved as a project (as `rove add .` does), so the session sits under it.
- *
- * Prefers a RUNNING daemon; falls back to the in-process orchestrator,
- * persisting focus for the daemon the TUI is about to boot.
- */
-
 import { statSync } from "node:fs"
 import { resolve } from "node:path"
 import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { pathSyntax } from "@sma1lboy/rove-daemon/path-identity"
 
-/**
- * True for EXPLICIT path syntax (`.`, `..`, `./x`, `/abs`, `~/x`). Narrow on
- * purpose: a bare word (`statsu`) stays an unknown-command error.
- */
 export function isPathLikeArg(arg: string): boolean {
   return (
     arg === "." ||
@@ -35,17 +20,11 @@ export function isPathLikeArg(arg: string): boolean {
   )
 }
 
-/**
- * `dir` if it is the ROOT of an eligible repo. Only the toplevel: `rove .`
- * in `monorepo/packages/app` must not re-target the whole monorepo.
- */
 async function projectRootFor(dir: string): Promise<string | null> {
   const { isGitRepo, resolveRepoRoot } = await import("@sma1lboy/rove-core/state/repos.ts")
   const { projectRejection } = await import("@sma1lboy/rove-core/state/project-eligibility.ts")
   const top = resolveRepoRoot(dir)
   if (top !== dir) return null
-  // `explicit`: the user typed the path. `derived` (for inferred repos) would
-  // refuse `rove .` in any checkout under /tmp.
   return projectRejection(top, isGitRepo, "explicit") ? null : top
 }
 
@@ -61,7 +40,6 @@ export async function runOpenDirectory(arg: string): Promise<void> {
     process.stderr.write(`${ROVE_PRODUCT_NAME}: "${arg}" is not a directory (resolved to ${dir}).\n`)
     process.exit(1)
   }
-  // A repo root is saved as a project too (see header).
   const projectRoot = await projectRootFor(dir)
   const { withDaemonOrLocal } = await import("./orchestrator-bridge.ts")
   await withDaemonOrLocal({

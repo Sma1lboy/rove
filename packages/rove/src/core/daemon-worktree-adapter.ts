@@ -84,9 +84,6 @@ export async function listWorktreeProjectsAdapter(network: boolean): Promise<Wor
           ])
           const judgement = judgeWorktree(
             {
-              // Unreadable reads as not-dirty for staleness only. Safe: removal
-              // calls `dirtyPaths` UNCAUGHT (`manager-remove.ts`) and throws; the
-              // row still carries the honest `null`.
               dirty: worktree.dirty === true,
               prState: states?.get(worktree.branch) ?? null,
               aheadOfDefault: aheadBy,
@@ -109,17 +106,10 @@ export async function listWorktreeProjectsAdapter(network: boolean): Promise<Wor
   )
 }
 
-/** Admin dirs `git worktree list` silently omitted (`unreadableWorktreeNames`),
- *  so an empty `discover-adoptable` never hides an unreadable worktree. */
 export async function listUnreadableWorktreesAdapter(repo: string): Promise<readonly string[]> {
   return manager.listUnreadableWorktrees(repo)
 }
 
-/**
- * The daemon runtime's `removeWorktree`. A force retry reuses a `row` captured
- * before the dirty refusal, so the tree may hold work the confirm never
- * described; `manager.remove` salvages it first and this records where.
- */
 export async function removeWorktreeAdapter(
   path: string,
   force: boolean,
@@ -130,8 +120,6 @@ export async function removeWorktreeAdapter(
     onSalvage: (record) => {
       if (record) auditWorktreeSalvaged(path, record.ref, record.commit, record.uncaptured)
     },
-    // Deregistered but directory left behind: not a failure (a retry would be
-    // fatal), but logged — nothing in Rove lists that path again.
     onResidue: (r) => {
       residue = { path: r.path, reason: r.reason }
       auditWorktreeResidue(r.path, r.reason)

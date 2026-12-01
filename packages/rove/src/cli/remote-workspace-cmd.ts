@@ -1,15 +1,3 @@
-/**
- * `rove remote-workspace <bash-hook|file-hook|mcp> --dir <link>`: INTERNAL, run by an engine whose workspace is on
- * another machine (`machines/remote-workspace.ts`).
- *
- * - `bash-hook` answers an engine's pre-tool hook: the shell command is rewritten to run there through `rx`,
- *   except Rove's own CLI: the task, its daemon and the paths it names are this machine's.
- * - `file-hook` answers the same hook for the engine's own file tools: they stay on for this machine's
- *   files, and a call aimed at the project is turned back with where to send it.
- * - `mcp` is a stdio MCP server whose read / write / edit tools work on that machine's files.
- * - `mcp-hook` answers the pre-tool hook on a server forwarded from that machine: it brings the forward back up.
- */
-
 import { spawnSync } from "node:child_process"
 import { realpathSync } from "node:fs"
 import { dirname, resolve } from "node:path"
@@ -28,7 +16,6 @@ export async function runRemoteWorkspaceSubcommand(args: readonly string[]): Pro
   else if (args[0] === "mcp") await serveMcp(rxPath(dir))
   else if (args[0] === "mcp-hook") {
     const ws = readRemoteWorkspace(dir)
-    // Run as asked either way: a forward that stays down shows as the call's own connection error.
     if (ws) ensureMcpForwards(ws.machine, machineMcp(ws.machine))
   }
 }
@@ -39,16 +26,8 @@ async function readAll(stream: NodeJS.ReadableStream): Promise<string> {
   return text
 }
 
-/** A command line that starts with Rove's CLI, env assignments allowed ahead of it. */
 const ROVE_COMMAND = /^\s*(?:[A-Za-z_]\w*=\S*\s+)*(?:\S*\/)?rove(?:\s|$)/
 
-/**
- * The reply to a PreToolUse hook on the shell tool: the same call with its command sent through `rx`.
- * No permission decision rides along, so the engine's own rules and prompts still judge the call.
- * "" (run as asked) for a payload with no command, one that already goes through `rx`, or one that
- * starts with `rove` (env assignments allowed ahead of it): there it would reach that machine's daemon,
- * which has no such task, and Git Bash would rewrite its `/Users/…` paths.
- */
 export function bashHookReply(payload: string, rx: string): string {
   let input: Record<string, unknown>
   try {
@@ -66,11 +45,6 @@ export function bashHookReply(payload: string, rx: string): string {
   })
 }
 
-/**
- * The reply to a PreToolUse hook on a local file tool. "" (run as asked) for a path on this machine;
- * a path in the link directory or under the project's path on that machine is denied, since the tool
- * would read an empty directory or write a file the project never sees.
- */
 export function fileHookReply(payload: string, dir: string): string {
   let call: { tool_input?: Record<string, unknown>; cwd?: string }
   try {
@@ -80,7 +54,6 @@ export function fileHookReply(payload: string, dir: string): string {
   }
   const input = call.tool_input ?? {}
   const named = [input.file_path, input.notebook_path, input.path].find((p) => typeof p === "string" && p)
-  // A search with no path runs in the working directory, which is the link.
   const target = resolve(call.cwd ?? dir, typeof named === "string" ? named : ".")
   const ws = readRemoteWorkspace(dir)
   const roots = [dir, realPath(dir), ...(ws ? [ws.path] : [])]
@@ -112,7 +85,6 @@ const runThrough =
     return { ok: res.status === 0, out: res.status === 0 ? res.stdout : (res.stderr || res.stdout || "failed").trim() }
   }
 
-/** A read with no range returns at most this many lines, and says when it cut. */
 const READ_LINES = 2000
 
 const TOOLS = [
@@ -155,7 +127,6 @@ const TOOLS = [
   },
 ]
 
-/** One tool call against the workspace. Throws with what the model should read. */
 export function callWorkspaceTool(run: Run, name: string, a: Record<string, unknown>): string {
   const path = typeof a.path === "string" ? a.path : ""
   if (!path) throw new Error("path is required")
@@ -170,7 +141,6 @@ export function callWorkspaceTool(run: Run, name: string, a: Record<string, unkn
     const count = Math.max(1, Math.trunc(Number(a.limit) || READ_LINES))
     const text = must(run(`sed -n '${from},${from + count}p' -- ${file}`))
     const lines = text.split("\n")
-    // One line past the range was asked for, to tell a cut from the end of the file.
     if (lines.length <= count + 1) return text
     return `${lines.slice(0, count).join("\n")}\n[cut at line ${from + count - 1}; pass offset to read on]`
   }
@@ -200,7 +170,6 @@ interface RpcMessage {
   readonly params?: Record<string, unknown>
 }
 
-/** The answer to one JSON-RPC message of the MCP stdio transport; null for a notification. */
 export function mcpReply(run: Run, msg: RpcMessage): Record<string, unknown> | null {
   if (msg.id === undefined || !msg.method) return null
   const result = (value: unknown) => ({ jsonrpc: "2.0", id: msg.id, result: value })

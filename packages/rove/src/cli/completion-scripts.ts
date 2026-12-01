@@ -1,36 +1,20 @@
-/**
- * Shell completion scripts as pure functions, plus where pre-generated copies
- * live. `scripts/build.ts` writes them to `dist/completions/<cli>.<shell>` so a
- * shell `source`s a file instead of starting a process per shell.
- *
- * Must stay runtime-free (imports only the subcommand registry) so the build
- * can evaluate it. The `api` verb list is passed IN as {@link SubVerbs}: that
- * registry imports every handler and stays lazy at runtime. Everything is
- * DERIVED from {@link TOP_LEVEL_SUBCOMMANDS}, {@link SUBCOMMAND_VERBS} and the
- * `VERBS` registry, never transcribed.
- */
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { SUBCOMMAND_VERBS, TOP_LEVEL_SUBCOMMANDS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import type { ProductCliName } from "@sma1lboy/rove-core/product.ts"
 
-/** Shells rove generates completions for; also the install/detect vocabulary. */
 export const SHELLS = ["bash", "zsh", "fish"] as const
 
 export type ShellKind = (typeof SHELLS)[number]
 
-/** command → its verbs, in the order each source declares them. */
 export type SubVerbs = ReadonlyArray<readonly [command: string, verbs: readonly string[]]>
 
 export function isShellKind(value: string | undefined): value is ShellKind {
   return SHELLS.some((shell) => shell === value)
 }
 
-/** `dist/completions` when installed; `src/completions` in a checkout, which
- *  doesn't exist, so a checkout generates on the fly. */
 const SHIPPED_COMPLETIONS_DIR = fileURLToPath(new URL("../completions/", import.meta.url))
 
-/** Where the build wrote `<cli>.<shell>`; not necessarily on disk in a checkout. */
 export function shippedCompletionsPath(
   shell: ShellKind,
   cliName: ProductCliName,
@@ -39,7 +23,6 @@ export function shippedCompletionsPath(
   return join(dir, `${cliName}.${shell}`)
 }
 
-/** Every command's verbs, sorted by command: `SUBCOMMAND_VERBS` + the api verb names. */
 export function mergeSubVerbs(apiVerbs: readonly string[]): SubVerbs {
   const merged: Record<string, readonly string[]> = { ...SUBCOMMAND_VERBS, api: apiVerbs }
   return Object.keys(merged)
@@ -124,7 +107,6 @@ function generateZshCompletions(cliName: ProductCliName, subVerbs: SubVerbs): st
 }
 
 function generateFishCompletions(cliName: ProductCliName, subVerbs: SubVerbs): string {
-  // `__fish_use_subcommand`: top level only before a subcommand is typed.
   const lines = [
     ...TOP_LEVEL_SUBCOMMANDS.map((s) => `complete -c ${cliName} -f -n __fish_use_subcommand -a ${s}`),
     ...subVerbs.map(

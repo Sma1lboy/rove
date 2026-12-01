@@ -1,10 +1,3 @@
-/**
- * `rove plugin outdated|update` for GitHub installs: `git ls-remote HEAD` vs
- * the checkout's HEAD; update = reinstall (config/state live outside the
- * checkout). Linked plugins are never touched. Every check rewrites the
- * outdated cache Settings reads — the TUI never hits the network.
- */
-
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, renameSync } from "node:fs"
 import { join } from "node:path"
@@ -28,9 +21,7 @@ interface OutdatedRow {
   readonly id: string
   readonly spec: string
   readonly version: string
-  /** null when the checkout has no readable git HEAD. */
   readonly localSha: string | null
-  /** null when the remote probe failed (offline, repo gone). */
   readonly remoteSha: string | null
   readonly behind: boolean
 }
@@ -58,7 +49,6 @@ function checkEntry(entry: PluginRegistryEntry & { source: { kind: "github"; spe
   }
 }
 
-/** Probe every GitHub-installed plugin; refreshes the Settings cache. */
 function listOutdated(): OutdatedRow[] {
   const rows = loadPluginRegistry()
     .plugins.filter(
@@ -87,18 +77,12 @@ export function printOutdated(): void {
   }
 }
 
-/**
- * A renamed plugin installs under its new id, leaving the old entry firing
- * every hook too. Carry data over and unregister the old id; the stale
- * checkout is left and reported, so a rename never loses configuration.
- */
 function migrateRenamedPlugin(oldId: string, newId: string): void {
   for (const dirOf of [pluginConfigDir, pluginStateDir]) {
     const from = dirOf(oldId)
     const to = dirOf(newId)
     if (!existsSync(from)) continue
     mkdirSync(to, { recursive: true })
-    // Never clobber what the fresh install already created.
     for (const entry of readdirSync(from)) {
       if (existsSync(join(to, entry))) continue
       renameSync(join(from, entry), join(to, entry))
@@ -109,7 +93,6 @@ function migrateRenamedPlugin(oldId: string, newId: string): void {
   console.log(`  leftover checkout (safe to remove): ${pluginDataDir(oldId)}`)
 }
 
-/** Reinstall the named plugins — or with `all`, every stale one. */
 export async function updatePlugins(ids: readonly string[], opts: { all: boolean; yes: boolean }): Promise<void> {
   const rows = listOutdated()
   let targets: OutdatedRow[]
@@ -134,6 +117,5 @@ export async function updatePlugins(ids: readonly string[], opts: { all: boolean
     const installedId = await installPlugin(target.spec, { yes: opts.yes })
     if (installedId !== target.id) migrateRenamedPlugin(target.id, installedId)
   }
-  // Reinstall moved HEADs — refresh the cache so Settings drops its marks.
   listOutdated()
 }

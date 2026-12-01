@@ -1,5 +1,3 @@
-/** `rove plugin` for first-party mods: install/uninstall only flip `builtin-mods.json`; nothing is cloned or run. */
-
 import {
   BUILTIN_MODS,
   type BuiltinModId,

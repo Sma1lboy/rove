@@ -1,8 +1,3 @@
-/**
- * `rove inbox`: the Relay Inbox (docs/ROUTINES.md § Inbox). Tokens and the address live in the
- * daemon (`inbox.*` RPCs); `send` is the sender's side and needs no daemon.
- */
-
 import { randomBytes } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { parseArgs } from "node:util"
@@ -136,7 +131,6 @@ async function tokenCmd(argv: string[]): Promise<void> {
   throw new UsageError(`unknown token verb: ${verb ?? "(none)"}`)
 }
 
-/** The sender's side, for an agent that has Rove: the same envelope `age | curl` would post. */
 async function send(argv: string[]): Promise<void> {
   const { values, positionals } = parseArgs({
     args: argv,

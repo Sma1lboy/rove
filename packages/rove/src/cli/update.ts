@@ -1,12 +1,3 @@
-/**
- * `update` — delegates to the GitHub-hosted `scripts/update.sh` rather than
- * baking the package-manager command into the binary, so install-flow
- * changes need only a script edit on main.
- *
- * Crossing a {@link BREAKING_VERSIONS} entry prints a heads-up; the boot gate
- * in reset-gate.ts enforces `reset`, the script stays dumb.
- */
-
 import { spawnSync } from "node:child_process"
 import { updaterShell, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/updater-shell.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -38,15 +29,12 @@ type RunDeps = {
   stdout: Pick<typeof process.stdout, "write">
   stderr: Pick<typeof process.stderr, "write">
   exit: (code: number) => never
-  /** The stored channel preference (state.json `update.channel`). */
   channel: { get: () => ReleaseChannel; remember: (channel: ReleaseChannel) => void }
 }
 
-/** `target` (exact version, or channel = npm dist-tag) rides the same `sh -s -- <arg>` slot. */
 export function updatePlan(target?: string): UpdatePlan {
   const shell = updateCommandFor(target)
   return {
-    // Not bare `sh`: Windows has none on PATH. See lib/updater-shell.ts.
     command: updaterShell(),
     args: ["-c", shell],
     display: shell,
@@ -57,9 +45,7 @@ type ParsedArgs = {
   help: boolean
   dryRun: boolean
   list: boolean
-  /** Pinned target version (`rove update 0.7.90`); undefined = channel head. */
   version?: string
-  /** Explicit channel (`--nightly`, `--channel x`, bare name); undefined = the stored preference. */
   channel?: ReleaseChannel
 }
 
@@ -69,7 +55,6 @@ function isReleaseChannel(value: string): value is ReleaseChannel {
   return (RELEASE_CHANNELS as readonly string[]).includes(value)
 }
 
-/** Shorthand flags; `stable` is what users call `latest`. */
 const CHANNEL_FLAGS: Readonly<Record<string, ReleaseChannel>> = {
   "--nightly": "nightly",
   "--next": "next",
@@ -96,8 +81,6 @@ export function parseUpdateArgs(args: readonly string[]): ParsedArgs {
       list = true
       continue
     }
-    // Unknown names are refused: an unpublished dist-tag 404s into a generic
-    // script failure that reads like a broken network.
     if (arg === "--channel" || arg.startsWith("--channel=")) {
       const inline = arg.startsWith("--channel=") ? arg.slice("--channel=".length) : undefined
       const value = inline ?? args[++i]
@@ -118,7 +101,6 @@ export function parseUpdateArgs(args: readonly string[]): ParsedArgs {
       channel = flagged
       continue
     }
-    // A bare channel name is the shorthand: `rove update nightly`.
     if (channel === undefined && isReleaseChannel(arg)) {
       channel = arg
       continue
@@ -127,7 +109,6 @@ export function parseUpdateArgs(args: readonly string[]): ParsedArgs {
       version = arg
       continue
     }
-    // Error AND usage, so a wrong guess lands on the instructions.
     process.stderr.write(`${CLI_NAME} update: unknown argument "${arg}"\n\n`)
     printUsage(process.stderr)
     process.exit(2)
@@ -188,7 +169,6 @@ function printUsage(out: Pick<typeof process.stderr, "write">): void {
   )
 }
 
-/** `--list`: recent GitHub releases, newest first, current marked. */
 async function printVersionList(io: RunDeps): Promise<void> {
   const releases = await fetchReleaseSummaries(20)
   if (releases.length === 0) {
@@ -209,13 +189,7 @@ async function printVersionList(io: RunDeps): Promise<void> {
   io.stdout.write(`\ninstall one with: ${CLI_NAME} update <version>\n`)
 }
 
-/**
- * Best-effort heads-up when the move crosses a breaking version. Pinned
- * targets need no network; a channel head resolves via the registry and
- * stays silent when offline — the boot gate is the real enforcement point.
- */
 async function warnBreakingCrossings(target: string | undefined, channel: ReleaseChannel, io: RunDeps): Promise<void> {
-  // Keeps the common path (and tests) off the network.
   if (BREAKING_VERSIONS.length === 0) return
   const resolved = target ?? (await checkLatestVersion({ force: true, channel }))?.latest
   if (!resolved) return
@@ -231,11 +205,6 @@ async function warnBreakingCrossings(target: string | undefined, channel: Releas
   )
 }
 
-/**
- * What an install has NOT done: the daemon and the PTY host keep running the
- * old build. The PTY host survives `daemon restart` by design; only `reset`
- * replaces it, ending every live session.
- */
 const FOLLOW_UP_NOTE = [
   "",
   `${CLI_NAME}: installed. Two background processes are still running the old build:`,
@@ -260,7 +229,6 @@ export async function runUpdateSubcommand(args: readonly string[], deps?: Partia
     return
   }
   if (parsed.list) {
-    // TTY → TUI versions browser; injected deps or a pipe → plain text.
     if (deps === undefined && process.stdout.isTTY) {
       const { startVersionsHost } = await import("../tui-react/component/versions-page.tsx")
       await startVersionsHost()
@@ -270,7 +238,6 @@ export async function runUpdateSubcommand(args: readonly string[], deps?: Partia
     return
   }
 
-  // Pinned version > explicit channel > the stored preference.
   const channel = parsed.channel ?? io.channel.get()
   const target = parsed.version ?? (channel === DEFAULT_RELEASE_CHANNEL ? undefined : channel)
   const plan = updatePlan(target)
@@ -278,7 +245,6 @@ export async function runUpdateSubcommand(args: readonly string[], deps?: Partia
   io.stdout.write(`${CLI_NAME} ${CURRENT_VERSION} -> ${target ?? channel}\n`)
   if (switching) io.stdout.write(`switching channel: ${channelOf()} -> ${channel}\n`)
   io.stdout.write(`running: ${plan.display}\n`)
-  // Warn BEFORE the dry-run bail: a rehearsal must show what you'd act on.
   await warnBreakingCrossings(parsed.version, channel, io)
   if (parsed.dryRun) return
 
@@ -290,7 +256,6 @@ export async function runUpdateSubcommand(args: readonly string[], deps?: Partia
     io.exit(1)
   }
   if (result.status === 0) {
-    // Only a successful install of a picked channel moves the preference.
     if (parsed.channel !== undefined && parsed.version === undefined) io.channel.remember(parsed.channel)
     io.stdout.write(FOLLOW_UP_NOTE)
   }

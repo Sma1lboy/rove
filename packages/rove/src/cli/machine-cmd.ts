@@ -1,13 +1,3 @@
-/**
- * `rove machine <verb>` (verbs: `SUBCOMMAND_VERBS.machine`). Machines are reached by forwarding the
- * daemon's unix socket over SSH — no ports, no own auth. The remote socket
- * path is always asked, never guessed.
- *
- * `add` VERIFIES before saving: a silently-offline row can't say whether the
- * host, install or daemon is at fault, so a failed probe fails the command
- * with the specific remedy.
- */
-
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { argvHasFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { type DiscoverResult, learnedFrom, sshServerIsWindows } from "@sma1lboy/rove-core/machines/discover.ts"
@@ -95,8 +85,6 @@ function fail(message: string): never {
   process.exit(1)
 }
 
-/** `--name value` and `--name=value` both. Missing a value is a usage error,
- *  not a silently-absent flag. */
 function flagValue(argv: readonly string[], name: string): string | undefined {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
@@ -116,7 +104,6 @@ export async function runMachineSubcommand(argv: readonly string[]): Promise<voi
     process.stdout.write(`${MACHINE_USAGE}\n`)
     return
   }
-  // Gate on the registry first: a verb dispatched below but missing there would not complete in the shell.
   if (!SUBCOMMAND_VERBS.machine.includes(verb)) usageError(`unknown verb "${verb}"`)
   if (verb === "list") return list()
   if (verb === "add") return await add(rest)
@@ -140,8 +127,6 @@ async function add(argv: readonly string[]): Promise<void> {
   if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) usageError("--port must be 1-65535")
   const identity = flagValue(argv, "identity")
 
-  // The default alias may need the remote hostname, known only after the
-  // probe; the provisional alias just names a ControlMaster socket.
   const requested = flagValue(argv, "alias")
   if (requested && !isValidMachineAlias(requested)) {
     usageError(`--alias must be letters/digits/._- and cannot be "local" (got "${requested}")`)
@@ -188,7 +173,6 @@ async function add(argv: readonly string[]): Promise<void> {
   }
   addMachine(alias, { ...settled, ...learned, identity: identityTriple })
   setMachineIdentity(alias, identityTriple)
-  // Forward now, or `rove api list` can't see it until a TUI starts one.
   const { ensureForwards } = await import("@sma1lboy/rove-core/machines/tunnel.ts")
   const up = await ensureForwards({
     alias,
@@ -206,7 +190,6 @@ async function add(argv: readonly string[]): Promise<void> {
     )
   }
   if (duplicate) {
-    // Not an error; the sidebar shows one row (`MachineHub.republishTasks`).
     process.stdout.write(
       `${CLI_NAME} machine: ${alias} is the same machine as ${duplicate} (hostname/homeDir/pid match) — the sidebar shows one row\n`,
     )
@@ -225,11 +208,6 @@ function setupRuntime(argv: readonly string[]): SetupRuntime {
   }
 }
 
-/**
- * Re-check registered machines: reachable, Rove answering, socket forwarded.
- * A machine that drifted (key revoked, Rove uninstalled, moved PATH) gets the
- * same fixes `add` offers, and its registry entry is refreshed.
- */
 async function doctor(argv: readonly string[]): Promise<void> {
   const alias = positionalOf(argv)
   const entries = listMachines().filter((m) => !alias || m.alias === alias)
@@ -271,7 +249,6 @@ async function doctor(argv: readonly string[]): Promise<void> {
   if (failed > 0) process.exitCode = 1
 }
 
-/** Sessions on that machine live in its PTY host, so a daemon restart leaves them running. */
 async function update(argv: readonly string[]): Promise<void> {
   const alias = positionalOf(argv)
   const entries = dedupeMachines(listMachines()).filter((m) => !alias || m.alias === alias)
@@ -301,7 +278,6 @@ async function update(argv: readonly string[]): Promise<void> {
   if (failed > 0) process.exitCode = 1
 }
 
-/** What a working machine still gets wrong: version skew, a noisy shell, a Windows sshd that runs a Unix shell. */
 async function doctorNotes(name: string, config: MachineConfig, found: DiscoverResult): Promise<string[]> {
   const notes: string[] = []
   const windows = isWindowsMachine(config)
@@ -323,11 +299,6 @@ async function doctorNotes(name: string, config: MachineConfig, found: DiscoverR
   return notes
 }
 
-/**
- * Show a never-seen host key's fingerprint before trusting it. A terminal is
- * asked; a script keeps ssh's own trust-on-first-use and gets the fingerprint
- * on stderr, so the log still records what was trusted.
- */
 async function confirmHostKey(config: MachineConfig): Promise<void> {
   const check = await checkHostKey(config)
   if (check.state !== "unknown") return
@@ -413,10 +384,6 @@ No service manager Rove supports here; keep the command above running yourself.
   }
 }
 
-/**
- * This machine's policy for verbs another machine's hub forwards here. Classes are the verb groups
- * plus `land` (land, publish). Nothing is denied until you deny it.
- */
 function inbound(argv: readonly string[]): void {
   const [action, cls] = argv
   if (action === "allow" || action === "deny") {
@@ -456,16 +423,13 @@ function list(): void {
   }
 }
 
-/** Flags that carry no value; every other flag eats the next token. */
 const SWITCHES = new Set(["--yes", "--install", "--uninstall", "--print"])
 
-/** The first argument that is neither a `--flag` nor a flag's value. */
 function positionalOf(argv: readonly string[]): string | undefined {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === undefined) continue
     if (arg.startsWith("--")) {
-      // `--flag=value` carries its value; `--flag value` eats the next token.
       if (!arg.includes("=") && !SWITCHES.has(arg)) i++
       continue
     }

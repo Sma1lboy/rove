@@ -1,5 +1,4 @@
 import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
-/** Read-only health report for the PureTUI runtime. */
 
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
@@ -51,7 +50,6 @@ const CLI_NAME = ROVE_PRODUCT_NAME
 
 type PtySessionStatus = { alive?: boolean; parked?: boolean; pid?: number | null }
 
-/** The slice of `debug.inspect` the hook-channel check reads. */
 type InspectSnapshot = {
   activity?: { tabs?: Record<string, Record<string, { source?: string }>> }
 }
@@ -59,7 +57,6 @@ type InspectSnapshot = {
 type PtyInventory = {
   pid?: number
   rssBytes?: number
-  /** The HOST's build, not this CLI's. Absent = a host older than the check, so stale. */
   version?: string
   sessions?: PtySessionStatus[]
   stats?: {
@@ -133,11 +130,6 @@ function tailFile(path: string, count: number): string {
   }
 }
 
-/**
- * Is the entry point this process would re-exec still on disk? Uses the spawn
- * path's own resolver so the two can't disagree. Only a StaleInstallError is a
- * finding; any other throw is a resolver problem, not a verdict on the install.
- */
 function describeInstall(): { line: string; ok: boolean } {
   try {
     const [, entry] = resolveRoveSpawn([])
@@ -170,17 +162,11 @@ async function appendUnavailableProcess(
   return wedged ? "wedged" : "down"
 }
 
-/**
- * Assemble the full read-only diagnosis as printable lines, plus the fixes
- * each failing check proposes (collected, never executed here).
- */
 async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; orphans: Orphan[] }> {
   const daemonSocket = defaultDaemonSocketPath()
   const daemonLog = defaultDaemonLogPath()
   const ptySocket = defaultPtyHostSocketPath()
   const ptyLog = defaultPtyHostLogPath()
-  // Same fallback the daemon-free readers use (`export`), so doctor never
-  // prints "absent" for an unmigrated home whose tasks `export` can list.
   const canonicalTasks = join(roveStateDir(), "tasks.json")
   const legacyTasks = join(preRenameStateDir(homeDir()), "tasks.json")
   const readableLegacy = readableLegacyIndexPath(canonicalTasks, legacyTasks)
@@ -192,11 +178,8 @@ async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; o
   if (!git.found) fixes.push(humanOnlyFix("git"))
   const engines = await probeEngines()
   if (!engines.anyUsable) fixes.push(noEngineFix(engines.signedOut))
-  // A running process holds its entry by inode, so an uninstall leaves it alive
-  // on a gone path until it needs to spawn a daemon — then it fails forever.
   const install = describeInstall()
   if (!install.ok) fixes.push(reinstallManualFix())
-  // Reachable only behind ROVE_SKIP_BUN_CHECK; the launcher refuses an old Bun.
   const staleBun = !isBunAtLeast(Bun.version)
   if (staleBun) fixes.push(humanOnlyFix("staleBun"))
   const out = [
@@ -229,25 +212,18 @@ async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; o
       out.push(`         → run \`${CLI_NAME} daemon restart\`, then relaunch Rove`)
       fixes.push(daemonRestartFix(CLI_NAME, "daemonStale"))
     } else if (version) out.push(`         build: v${version}`)
-    // A daemon on a DIFFERENT state root is the "my tasks vanished" symptom: a
-    // sandbox daemon on the production socket answers with an empty index.
     if (isForeignDaemonHome(typeof daemon.homeDir === "string" ? daemon.homeDir : undefined, homeDir())) {
       out.push(`         ⚠ foreign home: daemon serves ${String(daemon.homeDir)}, you are reading ${homeDir()}`)
       out.push(`         → clear ROVE_HOME_DIR/ROVE_HOME_DIR, then \`${CLI_NAME} daemon restart\``)
     }
-    // Hooks are the only sub-second badge path and fail SILENTLY (`rove hook`
-    // swallows everything), so a dead channel reads as a sluggish UI.
     const snapshot = await requestIfReachable<InspectSnapshot>(daemonSocket, "debug.inspect")
     const tabs = snapshot?.activity?.tabs
     if (tabs) {
-      // The install was refused, so the hooks were never written.
       const hookInput = { socketPath: daemonSocket, configIssues: hookConfigIssues() }
       const verdict = classifyHookChannel({ tabs, ...hookInput })
       out.push("", ...hookChannelDoctorLines(verdict, hookInput, CLI_NAME))
       if (verdict.kind === "down") fixes.push(daemonRestartFix(CLI_NAME, "hooksDown"), engineTabsManualFix())
     } else {
-      // `requestIfReachable` returns null on failure (e.g. a daemon predating
-      // `debug.inspect`); say the check couldn't run rather than stay silent.
       out.push("", "hooks:   ? could not read the daemon's activity registry (debug.inspect unavailable)")
       fixes.push(daemonRestartFix(CLI_NAME, "inspectStale"))
     }
@@ -274,9 +250,6 @@ async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; o
     if (typeof inventory.pid === "number" && typeof inventory.rssBytes === "number") {
       out.push(`         pid ${inventory.pid}, ${formatBytes(inventory.rssBytes)} RSS`)
     }
-    // `daemon restart` never replaces the host, so it serves its boot-time code
-    // as long as sessions live. Only `rove reset` swaps it, killing sessions, so
-    // this is print-only.
     const hostVersion = typeof inventory.version === "string" ? inventory.version : undefined
     if (hostVersion === undefined) {
       out.push("         build: unknown — this host predates the version check, so it is at least that old")
@@ -299,15 +272,10 @@ async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; o
       )
     }
   } else {
-    // Only a WEDGED host is a finding: the host starts with the first task tab,
-    // so "no pidfile, no socket" is normal on a fresh install, and proposing the
-    // non-undoable `reset` there would be wrong.
     const ptyState = await appendUnavailableProcess(out, "pty host", defaultPtyHostPidPath(), ptySocket)
     if (ptyState === "wedged") fixes.push(resetManualFix(CLI_NAME, "resetPty"))
     else out.push("         starts on demand — the first task tab launches it; nothing to fix")
   }
-  // Windows runs the PTY host under node (Bun has no PTY there); a `bun install
-  // -g` may have no node, and the only symptom is a host that never comes up.
   if (process.platform === "win32") {
     const node = resolveNodeBinary()
     out.push(
@@ -317,8 +285,6 @@ async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; o
     )
     if (!node) fixes.push(humanOnlyFix("windowsNode"))
   }
-  // macOS: node-pty@1.1.0 ships spawn-helper at 0644; without the postinstall's
-  // +x every spawn fails with nothing on screen.
   if (process.platform === "darwin") {
     const helpers = spawnHelperDoctorLines(installedSpawnHelpers())
     out.push(...helpers.lines)
@@ -326,8 +292,6 @@ async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; o
   }
   out.push("")
 
-  // Leftovers of PTY sessions killed from OUTSIDE Rove. Read-only: a leak looks
-  // like a deliberately backgrounded process, so `--kill-orphans` is the consent.
   const liveSessionPids = new Set<number>()
   for (const session of inventory?.sessions ?? []) {
     if (session.alive && typeof session.pid === "number") liveSessionPids.add(session.pid)
@@ -368,7 +332,6 @@ async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; o
   return { lines: out, fixes, orphans: orphaned.orphans }
 }
 
-/** `--kill-orphans`: end every listed process group; reports survivors of SIGKILL too. */
 async function sweepOrphans(orphans: readonly Orphan[]): Promise<string[]> {
   if (orphans.length === 0) return ["orphans: nothing to kill"]
   const { groups, survivors } = await killOrphanGroups(orphans)

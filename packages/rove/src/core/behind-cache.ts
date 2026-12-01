@@ -1,13 +1,3 @@
-/**
- * Base-drift memo for the daemon's per-worktree polls. The `rev-list` count
- * was 570 of 1280 collector spawns in a 62s idle measurement, yet only moves
- * when HEAD or the base ref moves — so key it on both SHAs read off disk
- * (loose ref, else `packed-refs`). Ahead and behind share one key.
- *
- * Fails safe: an unreadable sha is `null`, which always recomputes via git,
- * and a result is cached only when BOTH shas read cleanly.
- */
-
 import { readHeadSha, readRefSha, resolveGitDirs } from "@sma1lboy/rove-daemon/daemon/worktree-probe"
 
 interface DriftEntry {
@@ -18,12 +8,10 @@ interface DriftEntry {
 
 const cache = new Map<string, DriftEntry>()
 
-/** Test seam — the daemon keeps one process-wide cache. */
 export function resetBehindCache(): void {
   cache.clear()
 }
 
-/** The `(HEAD, base)` sha pair, or null when either will not read. */
 function readShas(worktreePath: string, baseRef: string): { head: string; base: string } | null {
   const dirs = resolveGitDirs(worktreePath)
   if (!dirs) return null
@@ -32,10 +20,6 @@ function readShas(worktreePath: string, baseRef: string): { head: string; base: 
   return head && base ? { head, base } : null
 }
 
-/**
- * Runs `compute` only when the ref shas changed. A `null` result (non-zero
- * exit, unparseable) passes through uncached. Value type is the caller's.
- */
 export async function driftCached<T>(
   worktreePath: string,
   baseRef: string,

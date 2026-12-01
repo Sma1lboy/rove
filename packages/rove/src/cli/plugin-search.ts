@@ -1,15 +1,8 @@
-/**
- * Plugin marketplace: GitHub topic `rove-plugin`, plus
- * a first-party list that doubles as the offline fallback. `fetchMarketplace`
- * is the data layer (also Settings → Marketplace).
- */
-
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 
 const SEARCH_TIMEOUT_MS = 5_000
 const CLI_NAME = ROVE_PRODUCT_NAME
 
-/** First-party examples under Sma1lboy/rove-plugins/ — also the offline fallback. */
 const FIRST_PARTY: readonly { ref: string; desc: string }[] = [
   { ref: "Sma1lboy/rove-plugins/notify", desc: "Desktop/ntfy notifications when an agent finishes or needs input" },
   { ref: "Sma1lboy/rove-plugins/github-start", desc: "Start a Rove task from a GitHub issue or PR" },
@@ -28,7 +21,6 @@ export interface MarketEntry {
 
 export interface MarketplaceResult {
   readonly entries: readonly MarketEntry[]
-  /** Both topic searches failed — `entries` is the first-party list only. */
   readonly offline: boolean
 }
 
@@ -56,8 +48,6 @@ async function fetchTopic(topic: string, query: string | undefined): Promise<Mar
   }
 }
 
-/** Both topics + seeds, de-duplicated by repo ref. Never rejects: offline
- *  returns the seeds with `offline: true` (the TUI has no error surface). */
 export async function fetchMarketplace(query?: string): Promise<MarketplaceResult> {
   const topicResults = await Promise.all([fetchTopic("rove-plugin", query)])
   const lower = query?.toLowerCase()

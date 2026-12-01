@@ -1,5 +1,3 @@
-/** `rove config`: open rove's single user config file in your editor. */
-
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { kvStatePath } from "@sma1lboy/rove-core/env.ts"
@@ -44,8 +42,6 @@ export async function runConfigSubcommand(argv: readonly string[] = []): Promise
     process.exit(2)
   }
 
-  // Editors open a missing path as a blank "new file" buffer; seed an empty
-  // object so first-run `rove config` lands on real, valid JSON instead.
   if (!existsSync(path)) {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, "{}\n")
@@ -59,8 +55,6 @@ export async function runConfigSubcommand(argv: readonly string[] = []): Promise
     process.exit(1)
   }
 
-  // Inherit stdio so the terminal editor takes over this TTY; exit with its
-  // code so `:cq` / a non-zero quit propagates.
   const proc = Bun.spawn(["sh", "-c", resolved.command], {
     stdin: "inherit",
     stdout: "inherit",

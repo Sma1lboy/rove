@@ -1,10 +1,3 @@
-/**
- * The Kanban board's right-click menu: which card was clicked, the statuses it
- * can move to, and the highlight. What the menu offers lives here; what an
- * entry does is the page's mutation callback; `ContextMenu` only draws.
- * Menu-only verb, no chord, on purpose.
- */
-
 import type { Issue, IssueStatus } from "@sma1lboy/rove-daemon/daemon/issues-store"
 import { useCallback, useState } from "react"
 import type { ContextMenuEntry } from "../../tui-react/ui/context-menu"
@@ -14,7 +7,6 @@ const useT = hostFn((h) => h.i18n.useT)
 const useBindings = hostFn((h) => h.keymap.useBindings)
 const useGlobalMouseDown = hostFn((h) => h.layout.useGlobalMouseDown)
 
-/** Written out so the `Record` makes the compiler demand a key for a new status. */
 const STATUS_LABEL_KEY: Record<IssueStatus, string> = {
   open: "kanban.detail.status.open",
   doing: "kanban.detail.status.doing",
@@ -31,11 +23,8 @@ export interface KanbanCardMenu {
   readonly y: number
   readonly close: () => void
   readonly moveCursor: (delta: 1 | -1) => void
-  /** Fire the highlighted entry (enter). */
   readonly pickCurrent: () => void
-  /** Fire an entry by status id (a click on a menu row). */
   readonly pick: (id: string) => void
-  /** Right-click landed on a card. */
   readonly openForCard: (issue: Issue, x: number, y: number) => void
 }
 
@@ -47,9 +36,7 @@ interface OpenMenu {
 }
 
 export function useKanbanCardMenu(deps: {
-  /** The page owns the mutation, its reload and its error toast. */
   readonly setStatus: (issue: Issue, status: IssueStatus) => void
-  /** Moves the board cursor onto the menu's card so highlight and menu agree. */
   readonly onSelect: (issueId: number) => void
 }): KanbanCardMenu {
   const t = useT()
@@ -58,8 +45,6 @@ export function useKanbanCardMenu(deps: {
 
   const openForCard = useCallback(
     (issue: Issue, x: number, y: number): void => {
-      // The current status is omitted: it would be a no-op write, and its
-      // absence marks which one the card is on.
       const statuses = host().issues.ISSUE_STATUSES.filter((status) => status !== issue.status)
       deps.onSelect(issue.id)
       setMenu({ issue, statuses, x, y })
@@ -70,8 +55,6 @@ export function useKanbanCardMenu(deps: {
 
   const close = useCallback((): void => setMenu(null), [])
 
-  // A press elsewhere dismisses it; presses inside never reach the root
-  // (`ContextMenu` stops the down phase), so picking still gets its mouse-up.
   useGlobalMouseDown(menu !== null, close)
 
   const moveCursor = useCallback(
@@ -86,7 +69,6 @@ export function useKanbanCardMenu(deps: {
   const fire = useCallback(
     (status: IssueStatus | undefined): void => {
       if (!menu || status === undefined) return
-      // Close before dispatching: the mutation reloads the board underneath.
       const issue = menu.issue
       setMenu(null)
       deps.setStatus(issue, status)
@@ -94,8 +76,6 @@ export function useKanbanCardMenu(deps: {
     [menu, deps.setStatus],
   )
 
-  // Menu keys live with the menu state; the page's bindings just stand down
-  // while it is open.
   useBindings(() => ({
     enabled: menu !== null,
     bindings: [

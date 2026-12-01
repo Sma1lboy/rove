@@ -1,7 +1,6 @@
 #!/usr/bin/env bun
 import { resolve } from "node:path"
 import { switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
-/** Rove CLI entry. Unknown commands print usage instead of TUI. */
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -10,8 +9,6 @@ import { BUILTIN_VENDORS, type VendorId, coerceVendorId, isBuiltinVendor } from 
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
 import { matchPathGlob } from "../lib/path-glob.ts"
 import { type CommandHandler, DYNAMIC_COMMANDS } from "./index-commands.ts"
-// Static imports here load on every CLI call (`--version` included): the
-// daemon client, orchestrator and i18n catalog stay behind dynamic imports.
 import { isPathLikeArg } from "./open-dir-cmd.ts"
 import type { openLocalOrchestrator } from "./orchestrator-bridge.ts"
 import { topLevelUsage } from "./usage.ts"
@@ -46,8 +43,6 @@ async function runAddSubcommand(rest: readonly string[]): Promise<void> {
   }
   const target = resolve(process.cwd(), expandTilde(arg && arg.length > 0 ? arg : "."))
   const { addSavedRepo } = await import("@sma1lboy/rove-core/state/repos.ts")
-  // `added: false` also means "already saved", so a rejection must be
-  // reported here or we'd claim to have stored what we refused.
   const result = addSavedRepo(target)
   if (result.rejected) {
     process.stderr.write(
@@ -82,11 +77,6 @@ const REMOVE_USAGE = [
   "",
 ].join("\n")
 
-/**
- * `rove remove [path]`. Match order: exact saved entry (so garbage like `","`
- * or an `ssh://` key is removable verbatim), then the resolved path's git
- * toplevel, then the resolved absolute path. No match prints the saved list.
- */
 async function runRemoveSubcommand(rest: readonly string[]): Promise<void> {
   const purgeCredentials = switchFlag(rest, PURGE_FLAG)
   const positional = rest.filter((a) => a !== PURGE_FLAG && !a.startsWith(`${PURGE_FLAG}=`))
@@ -95,7 +85,6 @@ async function runRemoveSubcommand(rest: readonly string[]): Promise<void> {
     process.stdout.write(REMOVE_USAGE)
     return
   }
-  // Checked before anything is forgotten: an unreadable value must not purge.
   if (purgeCredentials === undefined) {
     process.stderr.write(`${CLI_NAME} remove: ${PURGE_FLAG} takes true or false\n\n${REMOVE_USAGE}`)
     process.exit(2)
@@ -111,7 +100,6 @@ async function runRemoveSubcommand(rest: readonly string[]): Promise<void> {
     return
   }
   const raw = arg && arg.length > 0 ? arg : "."
-  // resolveRepoRoot shells git, so only compute it when needed.
   const target = saved.includes(raw)
     ? raw
     : (() => {
@@ -126,11 +114,8 @@ async function runRemoveSubcommand(rest: readonly string[]): Promise<void> {
     for (const p of saved) process.stderr.write(`  ${p}\n`)
     process.exit(1)
   }
-  // Read the keychain ref BEFORE forgetting — forgetProject drops the
-  // project's `remoteRepos` entry, and the ref only lives there.
   const auth = getRemoteRepoConfig(target)?.auth
   const keychainRef = auth?.kind === "password" ? auth.keychainRef : null
-  // Through the daemon when one runs, so a live client sees the project go.
   await (await bridge()).withDaemonOrLocal({
     daemon: (client) => client.request("project.forget", { repo: target }),
     local: (orch) => orch.forgetProject(target),
@@ -140,11 +125,6 @@ async function runRemoveSubcommand(rest: readonly string[]): Promise<void> {
   if (keychainRef) await reportCredentialExit(keychainRef, purgeCredentials)
 }
 
-/**
- * The SSH password outlives the project on purpose (`remove` is
- * non-destructive), but its ref is gone after forget, so purge on request or
- * name the flag — otherwise the item is unreachable.
- */
 async function reportCredentialExit(
   ref: { readonly service: string; readonly account: string },
   purge: boolean,
@@ -163,11 +143,6 @@ async function reportCredentialExit(
   else console.error(`--purge-credentials: no keychain item found for ${ref.service}/${ref.account}`)
 }
 
-/**
- * Adopt every unlinked worktree of `repo`, most-recently-active first.
- * Discovery is in-process (git + tasks.json) so a plain repo never boots a
- * daemon. A scan failure is reported, not fatal to `rove add`.
- */
 async function adoptAllWorktrees(repo: string): Promise<void> {
   const orch = await (await bridge()).openLocalOrchestrator()
   let candidates: readonly AdoptableWorktree[]
@@ -184,10 +159,6 @@ async function adoptAllWorktrees(repo: string): Promise<void> {
   await adoptWorktreesInto(orch, repo, candidates, coerceVendorId(undefined))
 }
 
-/**
- * Prefers a RUNNING daemon (a live TUI updates, no split-brain index); else
- * in-process. Never boots a daemon.
- */
 async function adoptWorktreesInto(
   orch: Awaited<ReturnType<typeof openLocalOrchestrator>>,
   repo: string,
@@ -211,7 +182,6 @@ async function adoptWorktreesInto(
   }
 }
 
-/** Scans worktrees outside rove-managed roots too. */
 const ADOPT_USAGE = [
   `Usage: ${CLI_NAME} adopt [glob] [--repo <path>] [--vendor <v>] [--yes]`,
   "",
@@ -253,7 +223,6 @@ async function runAdoptSubcommand(args: readonly string[]): Promise<void> {
     } else if (a && !a.startsWith("-") && glob === undefined) {
       glob = a
     } else {
-      // Unknown flag or a second positional → don't silently ignore it.
       adoptUsageError(`unexpected argument "${a}"`)
     }
   }
@@ -261,9 +230,6 @@ async function runAdoptSubcommand(args: readonly string[]): Promise<void> {
   const { getCustomEngineIds, resolveRepoRoot } = await import("@sma1lboy/rove-core/state/repos.ts")
   const repo = resolveRepoRoot(resolve(process.cwd(), expandTilde(repoArg && repoArg.length > 0 ? repoArg : ".")))
 
-  // Reject an unknown engine BEFORE anything is created: `coerceVendorId`
-  // only rejects "", so a typo would land on every matched task and fail at
-  // launch. Accept-set matches `resolvePersistedVendor`.
   const typed = vendorArg?.trim()
   if (typed && !isBuiltinVendor(typed) && !getCustomEngineIds().includes(typed)) {
     const known = [...BUILTIN_VENDORS, ...getCustomEngineIds()].join(", ")
@@ -271,7 +237,6 @@ async function runAdoptSubcommand(args: readonly string[]): Promise<void> {
   }
   const vendor = coerceVendorId(vendorArg)
 
-  // Local read: listing never boots a daemon.
   const orch = await (await bridge()).openLocalOrchestrator()
   const worktrees = await orch.discoverAdoptableWorktrees(repo)
   if (worktrees.length === 0) {
@@ -279,14 +244,11 @@ async function runAdoptSubcommand(args: readonly string[]): Promise<void> {
     return
   }
 
-  // Match by absolute path, and by basename for convenience (so
-  // `rove adopt 'feature-*'` works without typing the full path).
   const isMatch = (w: AdoptableWorktree) => !glob || matchPathGlob(glob, w.path)
 
   console.log(`adoptable worktrees in ${repo}:`)
   for (const w of worktrees) {
     const hit = glob ? (isMatch(w) ? "*" : " ") : "-"
-    // `dirty?` — the probe failed; not the same claim as a clean worktree.
     const dirtyTag = w.dirty === true ? "dirty" : w.dirty === null ? "dirty?" : ""
     const tags = [dirtyTag, w.roveManaged ? "" : "external"].filter(Boolean).join(",")
     console.log(`  ${hit} ${w.branch}\t${w.path}${tags ? `  (${tags})` : ""}`)
@@ -313,7 +275,6 @@ function printTopLevelUsage(out: Pick<typeof process.stderr, "write">): void {
   out.write(`${topLevelUsage()}\n`)
 }
 
-/** Heavy commands are dynamic imports so `rove add` doesn't load the TUI. */
 const COMMANDS = new Map<string, CommandHandler>([
   ["add", runAddSubcommand],
   ["remove", runRemoveSubcommand],
@@ -335,8 +296,6 @@ async function main(): Promise<void> {
     return
   }
   if (subcommand === "--skill") {
-    // Agent-facing: print the bundled SKILL.md so a coding agent can learn
-    // the `rove api` surface with one command.
     const { runSkillSubcommand } = await import("./skill-cmd.ts")
     await runSkillSubcommand(["print"])
     return
@@ -353,21 +312,17 @@ async function main(): Promise<void> {
     return
   }
 
-  // `rove <path>` opens a dir task. Path syntax only, so typos still error.
   if (subcommand !== undefined && isPathLikeArg(subcommand)) {
     const { runOpenDirectory } = await import("./open-dir-cmd.ts")
     await runOpenDirectory(subcommand)
     return
   }
-  // Only a bare `rove` launches the TUI; a typo exits non-zero.
   if (subcommand !== undefined) {
     console.error(`${CLI_NAME}: unknown command '${subcommand}'`)
     printTopLevelUsage(process.stderr)
     process.exit(2)
   }
 
-  // Own the terminal title before the first-run gate: onboarding is itself
-  // an interactive Rove UI and may return without ever calling startTui().
   const { publishRoveTerminalTitle } = await import("../tui/lib/outer-terminal-title.ts")
   publishRoveTerminalTitle()
 
@@ -375,7 +330,6 @@ async function main(): Promise<void> {
   await launchTui()
 }
 
-/** Settles when the command finishes; tests await it instead of counting ticks. */
 export const cliDone = main().catch(async (err) => {
   const { formatCliFailure } = await import("./cli-failure.ts")
   console.error(formatCliFailure(err, { cliName: CLI_NAME, argv: process.argv, cwd: process.cwd(), env: process.env }))

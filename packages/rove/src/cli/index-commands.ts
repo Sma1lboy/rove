@@ -1,10 +1,3 @@
-/**
- * Lazy dispatch entries for `index.ts`: only `import()` thunks, since any
- * static import here is paid on EVERY CLI invocation (a bare `add` must not
- * load the TUI/opentui/plugins). The cheap `add`/`remove`/`adopt` handlers
- * stay in `index.ts`.
- */
-
 export type CommandHandler = (args: string[]) => Promise<void>
 
 export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
@@ -22,9 +15,7 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
       for (const path of paths) {
         try {
           trustClaudeWorktree(path)
-        } catch {
-          // Leave Claude's own trust dialog available if its store cannot be updated.
-        }
+        } catch {}
       }
     },
   ],
@@ -99,7 +90,6 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
     },
   ],
   [
-    // A chat connector package; the registry names its entry.
     "weixin",
     async (args) => {
       const { runConnectorCli } = await import("../connectors/registry.ts")
@@ -144,8 +134,6 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
   [
     "pty-host",
     async (args) => {
-      // Internal (spawned detached by ensurePtyHostReachable): owns terminal
-      // PTYs so they survive TUI exits and daemon restarts.
       const { runPtyHostSubcommand } = await import("./pty-host-cmd.ts")
       await runPtyHostSubcommand(args)
     },
@@ -167,7 +155,6 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
   [
     "remote-workspace",
     async (args) => {
-      // Internal: an engine whose workspace is on another machine reaches it through this.
       const { runRemoteWorkspaceSubcommand } = await import("./remote-workspace-cmd.ts")
       await runRemoteWorkspaceSubcommand(args)
     },
@@ -175,8 +162,6 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
   [
     "hook",
     async (args) => {
-      // Internal: engine hooks report activity events to the daemon.
-      // Always exits 0; never spawns the daemon.
       const { runHookSubcommand } = await import("@sma1lboy/rove-api/cli/hook-cmd.ts")
       await runHookSubcommand(args)
     },

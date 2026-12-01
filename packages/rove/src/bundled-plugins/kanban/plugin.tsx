@@ -1,6 +1,3 @@
-/** @jsxImportSource @opentui/react */
-/** Kanban: the daemon issue store as a story board, shipped as a first-party mod. */
-
 import type { PageProps } from "../../tui-react/pages/registry"
 import type { BundledPlugin } from "../types"
 import { bindHost, host } from "./host"
@@ -15,7 +12,6 @@ function KanbanRailPage(props: PageProps) {
       onClose={props.onClose}
       onStartChat={startChat}
       engineStates={props.engineStates}
-      // Opens on the selected task's project, cursor on its linked story card.
       focusTask={props.selectedTask ? { id: props.selectedTask.id, repo: props.selectedTask.repo } : undefined}
       onOpenTask={props.onOpenTask}
     />

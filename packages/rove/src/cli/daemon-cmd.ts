@@ -1,5 +1,3 @@
-/** `rove daemon <command>` — daemon lifecycle. `argv` is already trimmed of the `daemon` verb. */
-
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import type { ChatConnector } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
 import { cancelAllLogins } from "@sma1lboy/rove-core/github/login.ts"
@@ -51,16 +49,12 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
     return
   }
 
-  // Accept-set shared with `rove completions`, so every verb is completable.
   if (!SUBCOMMAND_VERBS.daemon.includes(command)) {
     process.stderr.write(`${CLI_NAME} daemon: unknown command "${command}"\n\n`)
     printDaemonUsage(process.stderr)
     process.exit(2)
   }
 
-  // The stdio transport: a hub that cannot forward unix sockets (native Windows, a host whose sshd
-  // refuses streamlocal) runs `ssh <here> rove daemon relay [--pty]` and speaks to this daemon
-  // (or PTY host) through the session's stdin/stdout. Bytes in, bytes out; nothing parsed here.
   if (command === "relay") {
     const pty = argvHasFlag(flags, "--pty")
     const { ensureDaemonReachable } = await import("@sma1lboy/rove-daemon/client/daemon-process")
@@ -68,7 +62,6 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
     const target = pty ? await ensurePtyHostReachable() : await ensureDaemonReachable(undefined, "autospawn")
     const { connect } = await import("node:net")
     const socket = connect(target)
-    // Whatever the remote shell printed before this process (a profile, an rc echo) ends here.
     if (argvHasFlag(flags, "--preamble")) process.stdout.write(RELAY_PREAMBLE)
     process.stdin.pipe(socket)
     socket.pipe(process.stdout)
@@ -84,7 +77,6 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
     return autostartCommand(flags)
   }
 
-  // `status --json` is what other machines' `machine add` sends; its output is JSON either way.
   const badFlag = flags.find(
     (flag) =>
       !(command === "start" && argvHasFlag([flag], "--resident")) &&
@@ -102,7 +94,6 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
     const client = new RoveDaemonClient(socketPath)
     try {
       const status = await client.request<Record<string, unknown>>("daemon.status")
-      // Not the daemon's: what THIS `rove` can do when a hub runs it over ssh.
       console.log(JSON.stringify({ ...status, relayPreamble: true }, null, 2))
     } catch {
       const pid = await readPidFile(pidPath)
@@ -121,8 +112,6 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
       await client.request("daemon.stop")
       console.log(`${CLI_NAME} daemon: stop requested`)
     } catch {
-      // Nothing running already satisfies "stop": exit 0, so a defensive
-      // `daemon stop` in a teardown script doesn't fail.
       console.log(`${CLI_NAME} daemon: no daemon running at ${socketPath}`)
     } finally {
       client.close()
@@ -131,25 +120,16 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
   }
 
   if (command === "restart") {
-    // Respawn as a detached child, not in-process, or restart blocks the shell.
-    // Reason `restart` is relayed to every attached TUI, so a client learns its
-    // build is about to be stale before the socket drops.
-    // One step holding the spawn lock: no other client's build can take the respawn.
     await restartDaemon()
     console.log(`${CLI_NAME} daemon: restarted, listening on ${socketPath}`)
     return
   }
 
-  // We ARE the daemon from here. `daemon.log` is an inherited append fd, so
-  // boot — before the first byte — is the only rotation point.
   rotateLogIfNeeded(defaultDaemonLogPath())
 
-  // Before any work, so a startup rejection is logged, not a silent death.
-  // Only ever runs in the spawned daemon process, never the TUI or tests.
   installDaemonCrashHandlers()
   dropParentAgentSession()
 
-  // First line: who asked (`explicit-restart`, `autospawn`, `manual`).
   logDaemonInfo("boot", `daemon starting — ${daemonSpawnReason()} (pid ${process.pid}, v${CURRENT_VERSION})`)
 
   let core: RoveCore | undefined
@@ -173,10 +153,7 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
       runtime: daemonRuntime,
       socketPath,
       pidPath,
-      // Plugin callbacks exec THIS Rove where that is expressible as one
-      // absolute path, else the invoked name on PATH (see plugin-bin-path.ts).
       plugins: { binPath: resolvePluginBinPath() },
-      // A bound chat connector must keep answering after the TUI closes.
       keepAlive: () => connectors.some((connector) => connector.keepAlive()),
       resident,
       onStop: async () => {
@@ -187,7 +164,6 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
     },
   )
   console.log(`${CLI_NAME} daemon: listening on ${server.socketPath}`)
-  // A boot follows every upgrade: bring installed skill copies up to this build.
   try {
     for (const { target, error } of refreshOutdatedSkills()) {
       if (error) logDaemonError("skill-refresh", new Error(`${target.dir}: ${error}`))

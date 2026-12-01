@@ -1,13 +1,3 @@
-/**
- * First-run welcome — the disk/process half (the dialog is
- * `tui-react/onboarding/host.tsx`). The dialog resolves while the TUI owns
- * the screen, where any stdout line corrupts the frame, so answers are
- * applied silently: completions are RECORDED then and APPLIED after
- * `startTui()` returns so their summary line reaches a real terminal
- * (re-runnable via `rove completions --help`). The skill step installs inside
- * the dialog itself.
- */
-
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, join } from "node:path"
@@ -18,56 +8,36 @@ import { loadStateFile, patchStateFile } from "@sma1lboy/rove-core/state/store.t
 import type { OnboardingChoices } from "../tui-react/onboarding/host.tsx"
 import { type ShellKind, isShellKind, shippedCompletionsPath } from "./completion-scripts.ts"
 
-/** Completions the user accepted, deferred until the TUI releases the terminal. */
 const PENDING_COMPLETIONS_KEY = "welcomePendingCompletions"
 
-/** Detect the user's shell from $SHELL; null = unknown (step is skipped). */
 export function detectShell(env: NodeJS.ProcessEnv = process.env): ShellKind | null {
   const shell = basename(env.SHELL ?? "")
   return shell === "zsh" || shell === "bash" || shell === "fish" ? shell : null
 }
 
-/**
- * The hook line for one shell. Sourcing the shipped script spawns nothing;
- * without one (a source checkout has no `dist/completions`) the live line
- * costs a process per shell.
- */
 function completionHook(shell: ShellKind, cli: ProductCliName, shipped: string | null): string {
   if (shipped === null) return legacyCompletionHook(shell, cli)
-  // fish spells the guard `test ...; and ...`; bash and zsh both take `[ ] &&`.
   return shell === "fish"
     ? `test -f "${shipped}"; and source "${shipped}"`
     : `[ -f "${shipped}" ] && source "${shipped}"`
 }
 
-/** What rove wrote before the scripts were pre-generated: regenerates, but spawns. */
 function legacyCompletionHook(shell: ShellKind, cli: ProductCliName): string {
   return shell === "fish"
     ? `${cli} completions fish | source`
     : `command -v ${cli} >/dev/null && source <(${cli} completions ${shell})`
 }
 
-/** The pre-generated script for this shell; null when nothing is built. */
 function shippedScriptFor(shell: ShellKind, cli: ProductCliName): string | null {
   const path = shippedCompletionsPath(shell, cli)
   return existsSync(path) ? path : null
 }
 
-/** What {@link installCompletions} did. */
 export interface CompletionInstall {
-  /** The rc file (or fish autoload file) the hook lives in. */
   readonly path: string
-  /** False when the file already covered this shell (including a user's own
-   *  `<cli> completions` block, never clobbered) and nothing was written. */
   readonly installed: boolean
 }
 
-/**
- * Hook completions into the shell: one source line in the zsh/bash rc (the
- * zsh script self-registers via compdef), or a fish autoload file (no rc
- * edit). `shipped` defaults to the script beside the installed bundle, so
- * completions track their binary and never go stale.
- */
 export function installCompletions(
   shell: ShellKind,
   home: string = homedir(),
@@ -85,35 +55,25 @@ export function installCompletions(
   const rc = join(home, shell === "zsh" ? ".zshrc" : ".bashrc")
   const existing = existsSync(rc) ? readFileSync(rc, "utf8") : ""
   if (existing.includes(hook)) return { path: rc, installed: false }
-  // Upgrade a legacy hook line in place.
   const legacy = legacyCompletionHook(shell, cli)
   if (existing.includes(legacy)) {
     writeFileSync(rc, existing.replace(legacy, hook))
     return { path: rc, installed: true }
   }
-  // Anything else mentioning `<cli> completions` is the user's own block.
   if (existing.includes(`${cli} completions`)) return { path: rc, installed: false }
   appendFileSync(rc, `\n# ${cli} completions\n${hook}\n`)
   return { path: rc, installed: true }
 }
 
-/**
- * Apply the dialog's answers. Runs while the TUI owns the screen: file and
- * state writes only, no stdout. Completions are queued for
- * {@link runPendingWelcomeInstalls}.
- */
 export function recordWelcomeChoices(choices: OnboardingChoices, shell: ShellKind | null): void {
   try {
     patchStateFile({
       [PENDING_COMPLETIONS_KEY]: choices.completions && shell !== null ? shell : undefined,
       "welcomeInstall.completions": choices.completions ? { status: "queued" } : undefined,
     })
-  } catch {
-    // A read-only home loses the deferred install, not the session.
-  }
+  } catch {}
 }
 
-/** Apply and clear what the welcome dialog recorded. Runs AFTER the renderer is destroyed. */
 export function runPendingWelcomeInstalls(): void {
   const state = loadStateFile()
   const shell = state[PENDING_COMPLETIONS_KEY]
@@ -127,9 +87,7 @@ export function runPendingWelcomeInstalls(): void {
         [PENDING_COMPLETIONS_KEY]: undefined,
         "welcomeInstall.completions": { status: "failed", reason: "Unsupported shell" },
       })
-    } catch {
-      /* Read-only settings must not block the remaining setup. */
-    }
+    } catch {}
   }
   if (pendingShell === null) return
 
@@ -168,7 +126,6 @@ export function runPendingWelcomeInstalls(): void {
   }
 }
 
-/** A successful explicit retry satisfies the matching queued setup request. */
 export function settleWelcomeInstall(item: "completions", shell?: ShellKind): void {
   const state = loadStateFile()
   if (state[PENDING_COMPLETIONS_KEY] !== shell) return

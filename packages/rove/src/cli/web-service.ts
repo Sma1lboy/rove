@@ -1,9 +1,3 @@
-/**
- * `rove --web --install` / `--uninstall` / `--stop` / `--start`: keep `rove --web` running as a login service (a launchd agent on macOS, a
- * systemd user unit on Linux), restarted when it dies, logging to `<home>/.rove/bridge/web.log`. It dials the relay
- * a phone pairs through, so the phone reaches this computer whenever it is on, with no terminal left open.
- */
-
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -22,15 +16,10 @@ export const WEB_SERVICE: LoginService = {
   keepAlive: true,
 }
 
-/** The service runs `rove --web` with the flags given after `--install` (`--port 7979`). */
 const withFlags = (flags: readonly string[]): LoginService => ({
   ...WEB_SERVICE,
   args: [...WEB_SERVICE.args, ...flags],
 })
-/**
- * One service per Rove home: a sandbox or second home (`ROVE_HOME_DIR`) gets its own name, so installing there never
- * replaces the default home's service, which lives in the same `~/Library/LaunchAgents` or systemd directory.
- */
 export function serviceNames(roveHome: string | undefined): { label: string; unit: string } {
   if (!roveHome) return { label: WEB_SERVICE.launchdLabel, unit: "rove-web.service" }
   const tag = createHash("sha256").update(roveHome).digest("hex").slice(0, 8)
@@ -61,11 +50,9 @@ function context(): AutostartContext {
 
 const gui = () => `gui/${process.getuid?.() ?? 0}`
 
-/** Writes the service, starts it now, and says where it went. */
 async function install(platform: NodeJS.Platform, flags: readonly string[]): Promise<string> {
   const path = servicePath(platform)
   if (!path) throw new Error(`no login service can be written on ${platform}; run \`rove --web\` in a terminal`)
-  // A unit written by hand is the owner's: say so and leave it. Ours names its label (plist) or description (unit).
   const existing = existsSync(path) ? readFileSync(path, "utf8") : null
   if (
     existing !== null &&
@@ -75,8 +62,6 @@ async function install(platform: NodeJS.Platform, flags: readonly string[]): Pro
     throw new Error(`${path} exists and does not run rove --web; move it away first`)
   }
   const ctx = context()
-  // No preset needed: the saved relay keeps the phone's way in, and this computer's own
-  // browser still opens without a token.
   const bridge = await import("rove-bridge")
   const configPath = join(dirname(defaultDaemonLogPath()), "bridge", "config.json")
   const saved: unknown = existsSync(configPath) ? JSON.parse(readFileSync(configPath, "utf8")) : {}
@@ -109,7 +94,6 @@ function uninstall(platform: NodeJS.Platform): string {
   return `Stopped and removed the rove --web login service (${path}).`
 }
 
-/** Stops the service now; it stays installed and comes back at the next login, or with `--start`. */
 function stop(platform: NodeJS.Platform): string {
   const path = servicePath(platform)
   if (!path || !existsSync(path))
@@ -118,7 +102,6 @@ function stop(platform: NodeJS.Platform): string {
     platform === "darwin"
       ? run("launchctl", ["bootout", `${gui()}/${names().label}`])
       : run("systemctl", ["--user", "stop", names().unit])
-  // launchd answers "No such process" when it was already stopped.
   if (!res.ok && !/no such process|not loaded|could not find/i.test(res.out))
     throw new Error(`could not stop it: ${res.out}`)
   return "Stopped rove --web. It starts again at your next login, or now with `rove --web --start`; `--uninstall` removes it."
@@ -131,12 +114,10 @@ function start(platform: NodeJS.Platform): string {
     platform === "darwin"
       ? run("launchctl", ["bootstrap", gui(), path])
       : run("systemctl", ["--user", "start", names().unit])
-  // Bootstrapping a loaded service fails with "already" / EIO (5): it is running, which is what was asked.
   if (!res.ok && !/already|input\/output error/i.test(res.out)) throw new Error(`could not start it: ${res.out}`)
   return `rove --web is running. Log: ${context().logPath}`
 }
 
-/** Handles `--install` / `--uninstall` / `--stop` / `--start`; false when `args` asks for none. */
 export async function webServiceCommand(args: readonly string[], platform = process.platform): Promise<boolean> {
   if (argvHasFlag(args, "--uninstall")) {
     console.log(uninstall(platform))

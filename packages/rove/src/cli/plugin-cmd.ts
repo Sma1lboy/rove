@@ -1,8 +1,4 @@
 import { failureHint } from "../lib/failure-hint"
-/**
- * `rove plugin`. A plugin is a dir with `rove-plugin.toml`. Owns `~/.rove/plugins.json`, which the
- * daemon's PluginHost watches, so changes apply without a restart.
- */
 
 import { spawnSync } from "node:child_process"
 import { readFileSync, rmSync } from "node:fs"
@@ -125,7 +121,6 @@ function uninstall(idOrSpec: string): void {
   if (!entry) throw new PluginCliError(`no plugin registered as \`${idOrSpec}\``)
   if (entry.source.kind === "link") throw new PluginCliError(`\`${entry.id}\` is linked; use unlink`)
   savePluginRegistry(removePluginEntry(registry, entry.id))
-  // Managed checkout goes; config/ and state/ stay so a reinstall keeps user data.
   rmSync(pluginCheckoutDir(entry.id), { recursive: true, force: true })
   console.log(`uninstalled ${entry.id} (config/state kept under ~/.rove/plugins/${entry.id}/)`)
 }
@@ -139,7 +134,6 @@ function listActions(pluginFilter?: string): void {
   }
 }
 
-/** Plugin ids may contain dots, so match the longest registered id prefix. */
 function findByLongestPluginPrefix<T>(
   qualified: string,
   options: { enabledOnly?: boolean },
@@ -157,7 +151,6 @@ function findByLongestPluginPrefix<T>(
   return undefined
 }
 
-/** Honor manifest `platforms`, as the daemon host and TUI pane picker do. */
 function assertPlatformSupported(
   label: string,
   item: { readonly platforms?: readonly PluginPlatform[] },
@@ -175,7 +168,6 @@ function invokeAction(qualified: string, extraArgs: string[]): void {
   if (!hit) throw new PluginCliError(`no action \`${qualified}\`; see \`${CLI_NAME} plugin action list\``)
   assertPlatformSupported(qualified, hit.item, hit.manifest)
 
-  // Extra CLI args append to the action's argv (`plugin action invoke p.start <url>`).
   const action = hit.item
   const [cmd, ...args] = [...action.command, ...extraArgs]
   const res = spawnSync(cmd as string, args, {
@@ -192,7 +184,6 @@ function invokeAction(qualified: string, extraArgs: string[]): void {
   process.exit(res.status ?? 1)
 }
 
-/** Resolve `<plugin-id>.<pane-id>` (plugin ids may contain dots — longest registered prefix wins). */
 function resolvePaneQualified(qualified: string): { pluginId: string; entrypoint: string } {
   const hit = findByLongestPluginPrefix(qualified, { enabledOnly: false }, (manifest, entrypoint) =>
     manifest.panes.find((p) => p.id === entrypoint),
@@ -214,8 +205,6 @@ async function openPane(pluginId: string, entrypoint: string, taskFlag: string |
   try {
     const taskId = taskFlag ?? (await resolveActiveTaskId(session.client))
     if (!taskId) throw new PluginCliError("no active task; pass --task <id>")
-    // Task resolved BEFORE argv: its id rides the env contract into the pane.
-    // Same composition as the TUI's ctrl+e picker.
     const argv = buildPaneArgv(loaded.entry.id, loaded.entry.root, pane, {
       socketPath: defaultDaemonSocketPath(),
       binPath: resolvePluginBinPath(),
@@ -227,8 +216,6 @@ async function openPane(pluginId: string, entrypoint: string, taskFlag: string |
       title: pane.title,
       placement: pane.placement,
     })) as Record<string, unknown> | undefined
-    // Same shape as `api pane-open`: exit 0 means broadcast sent; only
-    // `clients` says whether a UI performed the split.
     console.log(JSON.stringify({ ...reply, ok: true, pane: `${pluginId}.${pane.id}`, taskId, title: pane.title }))
   } finally {
     session.close()
@@ -250,8 +237,6 @@ function tailLog(id: string, count: number): void {
 
 export async function runPluginSubcommand(rest: string[]): Promise<void> {
   const [command, ...args] = rest
-  // `subcommands.ts` gates verbs so completions match exactly: an unlisted
-  // case is unreachable rather than silently uncompletable.
   if (command !== undefined && !SUBCOMMAND_VERBS.plugin.includes(command)) {
     const isHelp = command === "help" || command === "--help" || command === "-h"
     printUsage(isHelp ? process.stdout : process.stderr)
@@ -299,7 +284,6 @@ export async function runPluginSubcommand(rest: string[]): Promise<void> {
       case "enable":
       case "disable": {
         if (!args[0]) throw new PluginCliError(`${command} needs a plugin id`)
-        // A first-party mod has no disabled-but-installed state: enable installs it.
         if (isBuiltinModId(args[0])) console.log(setBuiltinMod(args[0], command === "enable"))
         else setEnabled(args[0], command === "enable")
         return
