@@ -1,30 +1,14 @@
-/**
- * On-demand restart of a PR's FAILING checks ("re-run failed checks"), for a
- * red chip the user believes is flaky rather than broken by the change.
- *
- * Reads the CURRENT rollup (so it restarts what the chip shows, not a stale
- * poll), then `gh run rerun <runId> --failed` once per distinct workflow run:
- * only the failed jobs restart, a matrix is one call, and passing jobs keep
- * their results. A failing check outside GitHub Actions (a legacy status from
- * another service) has no run id and is counted, not restarted.
- */
-
 import { logDaemonError, logDaemonInfo } from "./crash-log.ts"
 import { type PrChecksUnavailable, failingCheckTargets, ghText } from "./pr-failing-checks.ts"
 import { PR_VIEW_TIMEOUT_MS } from "./pr-gh-runner.ts"
 
 export interface PrRerunResult {
-  /** Workflow runs whose failed jobs were restarted. */
   readonly rerunRuns: number
-  /** Failing checks with no Actions run behind them, which `gh` cannot restart. */
   readonly external: number
-  /** `gh`'s first refusal when a run could not be restarted (e.g. still in progress). */
   readonly refused?: string
-  /** Set when the rollup could not be read at all. */
   readonly unavailable?: PrChecksUnavailable
 }
 
-/** Restart every failed Actions job on the PR. Never throws. */
 export async function rerunFailedChecks(opts: {
   readonly worktreePath: string
   readonly prNumber: number

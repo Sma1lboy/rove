@@ -1,11 +1,3 @@
-/**
- * Daemon wire protocol (v0.6): task-CRUD + subscribe, since engine sessions
- * live in hosted PTYs and the daemon is the task index's single writer.
- *
- * Compatibility POLICY lives in `protocol-compat.ts` (re-exported below); this
- * file is the wire VOCABULARY (frames, request names, task serialization).
- */
-
 import type { ChannelName } from "./channels.ts"
 export type {
   PtyCheckedOpenResult,
@@ -49,8 +41,6 @@ export {
   normalizeChannelFilter,
 } from "./channels.ts"
 
-// Handshake policy (version range, build skew, home ownership); re-exported so
-// `daemon/protocol` stays the one import.
 export {
   DAEMON_PROTOCOL_VERSION,
   MIN_COMPATIBLE_PROTOCOL_VERSION,
@@ -72,7 +62,6 @@ export type DaemonFrame =
 
 export type DaemonRequestName =
   | "hello"
-  // Run one `rove api` verb in this process (the shared verb contract).
   | "api.invoke"
   | "daemon.status"
   | "daemon.stop"
@@ -80,48 +69,30 @@ export type DaemonRequestName =
   | "task.list"
   | "task.get"
   | "task.create"
-  // A child of an existing task: shares its directory, or gets its own worktree.
   | "task.spawn"
   | "task.rename"
   | "task.setBranch"
   | "task.observeLanguage"
   | "task.setVendor"
-  // RAW engine launch command (`update --command`). The caller resolves its protocol
-  // (presets live in rove's state.json, unreadable here) and sends both.
   | "task.setCommand"
   | "task.delete"
-  // Merge/squash a task's branch into its base repo. Refuses a dirty base
-  // checkout; aborts on conflict, returning the conflicted files.
   | "task.land"
-  // Read-only land preflight (base branch, commits ahead, refusals). Four git
-  // reads — deliberately NOT in BLOCKING_RPCS.
   | "task.landPreflight"
-  // Merge base INTO the worktree (behind-base chip). Never rebase: a live
-  // engine may hold files open.
   | "task.syncBase"
   | "task.pin"
-  // Mark the attempt kept from a parallel round (`groupId` siblings); a flag only, nothing else of the task moves.
   | "task.keep"
   | "task.connector"
-  // The owner's notes and checklist: replace notes, apply todo ops (add/check/edit/remove) atomically.
   | "task.notes"
-  // Opt in or out of auto-fixing failing CI for a task; the daemon keeps the attempt count.
   | "task.autoFixCi"
-  // Move a task under another (or to top level) and point its reply address at it; nothing else of the task moves.
   | "task.setParent"
-  // Hide or restore a task and its descendants; nothing is stopped or removed.
   | "task.archive"
-  // One-shot delayed start of an unstarted task (scheduled-start.ts); the first writes the schedule, the last starts it now.
   | "task.scheduleStart"
   | "task.cancelScheduledStart"
   | "task.startScheduledNow"
-  // "Later": a start that creates its task, engine and prompt when due; nothing exists before then.
   | "pendingStart.add"
   | "pendingStart.list"
   | "pendingStart.cancel"
-  // Continue rate-limited tasks now rather than at their quota reset.
   | "task.resumeQuota"
-  // File-only undo points of a managed task's worktree (refs/rove/checkpoints/<task>/<n>).
   | "task.checkpointList"
   | "task.checkpoint"
   | "task.rewind"
@@ -129,17 +100,11 @@ export type DaemonRequestName =
   | "task.move"
   | "project.move"
   | "task.status"
-  // Record the brief only AFTER confirmed delivery; the engine transcript isn't
-  // durable, so this copy is what survives engine/context loss.
   | "task.setPrompt"
-  // Attach a PR the engine session opened (any directory); the daemon polls its status.
   | "task.addSessionPr"
   | "project.ensure"
-  // Open an existing directory as a standalone `kind:"dir"` task (`rove .`).
   | "task.openDir"
-  // One part of a file another machine sends for an agent here (`machines/send-file.ts`).
   | "attachment.append"
-  // An Ungrouped session moves itself under a project (`update --project`); its directory stays.
   | "task.moveToProject"
   | "project.forget"
   | "task.ensureWorktree"
@@ -148,8 +113,6 @@ export type DaemonRequestName =
   | "task.progress"
   | "task.worktreeOnly"
   | "issue.list"
-  // Repo roots the issue store holds a record for — a board section means
-  // "this repo has a backlog", which the task index cannot answer.
   | "issue.repos"
   | "issue.mutate"
   | "tabs.apply"
@@ -163,52 +126,31 @@ export type DaemonRequestName =
   | "panel.show"
   | "activity.answered"
   | "worktree.discoverAdoptable"
-  // Never-started tasks an older Rove added by itself for worktrees it did not create.
   | "worktree.legacyAdopted"
   | "worktree.adopt"
-  // Cross-project worktree audit: every worktree of every local saved project
-  // (managed or not, linked or not) with dirty/age/remote-branch status.
-  // Remove refuses a dirty worktree unless `force: true`.
   | "worktree.list"
   | "worktree.remove"
-  // `rove hook <verb>` reports a normalized activity event; folded into the
-  // task's transient activity state and broadcast as `engine-state`.
   | "engine.reportEvent"
-  // Guarded removal of the Inbox item at an event timestamp (dismiss/open/visit).
   | "attention.dismiss"
   | "attention.dismissRoutine"
-  // Pending episodes for headless coordinators: the `attention.inbox` channel
-  // only reaches an ATTACHED GUI.
   | "attention.list"
-  // Decision gates (docs/design/long-run-controls.md § 3): a task asks its
-  // owner; the answer is persisted, then routed back to the engine tab.
-  // `takeUndelivered`/`markDelivered` serve `send`, whose delivery runs CLI-side.
   | "gate.raise"
   | "gate.answer"
   | "gate.withdraw"
   | "gate.list"
   | "gate.takeUndelivered"
   | "gate.markDelivered"
-  // Plugin-written task-row tokens (docs/PLUGIN-AUTHORING.md § Task-row
-  // tokens). In-memory, TTL-bounded, broadcast on `task.tokens`.
   | "task.rowToken"
-  // Legacy alias for resolving the exact item; `at` guards stale clients.
   | "attention.read"
-  // Scheduled Automations (docs/design/automations.md): CRUD + manual trigger;
-  // the sweep itself is internal.
   | "automation.list"
   | "automation.create"
   | "automation.update"
   | "automation.delete"
   | "automation.runs"
   | "automation.runNow"
-  // A signed POST relayed by the web server; fires one run in the background.
   | "automation.webhook"
-  // Fire matching event-driven routines from a local hook / CLI event (`rove api routine-emit`).
   | "automation.emitEvent"
-  // One agent-reported response per run; `{run:null}` for an unknown run id.
   | "automation.respond"
-  // Relay Inbox (relay-inbox.ts): tokens and address for the CLI/web; `agent` + `deliver` for the bridge.
   | "inbox.status"
   | "inbox.tokenAdd"
   | "inbox.tokenRevoke"
@@ -217,106 +159,50 @@ export type DaemonRequestName =
   | "inbox.deliver"
   | "inbox.message"
   | "inbox.toAgent"
-  // Armed deliveries (docs/design/long-run-controls.md): `arm` persists an
-  // awaiting delivery BEFORE the CLI pastes; `settle` pins its tab or drops it
-  // when the paste failed; `report` is the agent's structured result (a late
-  // one clears `report_missing`); `list` is newest first.
   | "delivery.arm"
   | "delivery.settle"
   | "delivery.report"
   | "delivery.list"
-  // The dispatch ledger (`dispatch-ledger.ts`): `list` is the whole snapshot; `record`
-  // is the CLI telling the daemon about an `api send` it pasted itself.
   | "dispatch.list"
   | "dispatch.record"
-  // Prompts held for a busy tab until its turn ends (`prompt-queue.ts`, `send --queue`).
   | "queue.add"
   | "queue.list"
   | "queue.edit"
   | "queue.cancel"
-  // `send.check`: which tabs of a task a paste would land in a menu on (`handlers-queue.ts`), read-only.
   | "send.check"
-  // Should-run: `task.runnability` is the read verdict. `send.admit` evaluates,
-  // claims and (when the send owes a report) arms in one daemon tick for
-  // `send --if-runnable`; `send.release` frees the claim after the paste.
   | "task.runnability"
   | "send.admit"
   | "send.release"
-  // GitHub issues via `gh` (docs/design/work-items.md): READ-ONLY, plus start a
-  // task on one. Never mirrored into the local issue store.
   | "workitem.list"
   | "workitem.start"
-  // Dispatcher messenger (docs/design/dispatcher.md): publish `session.deliver`
-  // for a task's live session; the hosting front-end delivers.
   | "session.deliver"
-  // A PR's FAILING check logs, once per human click. Never polled: it
-  // downloads whole job logs.
   | "pr.failingChecks"
-  // Restart a PR's failed Actions jobs, once per human click.
   | "pr.rerunFailedChecks"
-  // A PR's unresolved review threads, on demand (`rove api review-comments`).
   | "pr.reviewComments"
-  // Read one task's recent engine lifecycle events (the TUI event feed).
   | "task.recentEvents"
-  // One engine session's context reading, fresh from the engine's reader;
-  // `probe: true` first has the engine refresh its own breakdown (may start a process).
   | "engine.contextUsage"
-  // Turn store read side; written only by hook ingest on `turn-complete`.
   | "agentTurn.list"
-  // `rove api inspect`: RAW activity-registry entries (probe vendor, armed
-  // watchdogs) beyond the engine-state payload. Read-only.
   | "debug.inspect"
-  // TUI-originated product events (file/task/project opens) → plugin hooks.
   | "ui.reportEvent"
-  // Plugin input dialog (`rove api prompt`): blocks until an attached TUI
-  // answers via `ui.promptReply` or the broker times out.
   | "ui.prompt"
   | "ui.promptReply"
-  // A client pressed a mod's button: forward it to the mod process.
   | "mod.press"
-  // A client submitted a mod input field's text: forward it to the mod.
   | "mod.submit"
-  // Plugin panes: publish `tab.open` so the hosting TUI runs argv in a tab.
-  // Same trust boundary as `pty.open`; the daemon only validates + publishes.
   | "tab.open"
-  // Publish `tab.close`: the hosting TUI closes the panes it opened under a title.
   | "tab.close"
-  // Ask an attached TUI to run its ctrl+w close path and ack ownership; the
-  // CLI falls back to the standalone PTY Host when nobody confirms.
   | "terminalTab.close"
   | "terminalTab.closeReply"
-  // Broadcast on `tab.rename` (`rove api update --tab`). No reply: rename is
-  // idempotent and the CLI also writes the persisted snapshot.
   | "terminalTab.rename"
-  // Broadcast on `tab.add` (`rove api tab-new`): the CLI already wrote the
-  // persisted row; this tells attached TUIs so they absorb it.
   | "terminalTab.add"
-  // Toast to every attached UI on `notice.event` (`rove api notify`).
   | "notice.send"
-  // OPAQUE graphics bytes for each attached GUI's tty (`rove api pane-graphics`),
-  // on `graphics.write`. The daemon allocates the image id (a pane can't: the id
-  // space is the terminal's) and parses nothing.
   | "graphics.write"
-  // Field note (docs/design/dispatcher.md): APPEND a one-line gotcha to the
-  // per-repo notes store. `note.list` seeds each fresh session's system prompt.
   | "note.file"
   | "note.list"
-  // The newest notes are injected into every fresh session, so a stale one
-  // must be removable.
   | "note.delete"
-  // Optional local loopback provider gateway: status, session placeholder env,
-  // cooldown reset, and live config reload.
   | "gateway.status"
   | "gateway.sessionEnv"
   | "gateway.resetCooldown"
   | "gateway.reload"
-  // Hosted PTYs (v4), served by the standalone PTY HOST (`rove pty-host`, own
-  // socket, `pty-server.ts`), NOT the daemon: the daemon restarts routinely.
-  // Same frame grammar and client class. The host owns the PTY child + a byte
-  // ring buffer per session key and answers only OSC 10/11 color queries (so
-  // headless children see a palette); the TUI keeps VT emulation. `pty.open`
-  // attaches the CONNECTION (spawn on first open, ring replay on reattach);
-  // `pty.data` frames go only to attached connections.
   | "pty.open"
   | "pty.openChecked"
   | "pty.write"
@@ -325,58 +211,23 @@ export type DaemonRequestName =
   | "pty.detach"
   | "pty.list"
   | "pty.watchStatus"
-  // Re-key a running session (`{from, to}` → `{renamed: boolean}`); the child
-  // keeps running. Older hosts reject it, so callers must check `renamed`.
   | "pty.rename"
-  // Ring-buffer peek (no attach/spawn/resize) for `rove api read-output`'s
-  // terminal fallback. Older hosts reject it; callers treat that as no data.
   | "pty.peek"
-  // Pre-spawn an idle, rc-initialized shell for a cwd; the next bare-shell
-  // `pty.open` there adopts it. Best-effort; older hosts reject the verb.
   | "pty.warm"
-  // Windows: launch a child of this Rove instance OUTSIDE every session's Job
-  // Object (win-pty-job.ts), so a daemon restarted from a tab outlives it.
-  // Older hosts reject it; the caller falls back to its own launcher.
   | "spawn.detached"
 
-/**
- * Verbs whose CONTRACT is to block, so the client puts no wedge deadline on them.
- *
- * Blowing the client's 20s deadline rejects with `RpcTimeoutError`,
- * force-disconnects and drops every channel subscription on the TUI's
- * connection — right for a wedged daemon, wrong for a slow `task.land` on a
- * large repo. These verbs wait on a human, shell out on a user-sized repo or
- * `gh`, or deliver serially into PTYs; the DAEMON owns settlement.
- *
- * Lives here, next to {@link DaemonRequestName}, because the client must not
- * import the handler registry (it would drag every daemon module into the
- * CLI). Registry entries declare `blocking: true`;
- * `test/daemon/rpc-deadline.test.ts` fails if the two drift.
- */
 export const BLOCKING_RPCS: ReadonlySet<DaemonRequestName> = new Set<DaemonRequestName>([
-  // Any verb, `land` and `add --wait` included; the verb owns its own budget.
   "api.invoke",
-  // Blocks on a human answering the TUI dialog (default 120s, max 600s).
   "ui.prompt",
-  // Merge/squash plus optional worktree removal, on a repo of any size.
   "task.land",
-  // `gh` lookup (its own 20s subprocess budget) then task/worktree/engine setup.
   "workitem.start",
-  // Precheck subprocess, then a full session start.
   "automation.runNow",
-  // Dispatches matching event-driven routines (prechecks + session starts).
   "automation.emitEvent",
-  // Materializes the worktree and starts the engine.
   "task.startScheduledNow",
-  // One serial paste per rate-limited task.
   "task.resumeQuota",
-  // Rollup lookup followed by serial gh reruns, each with its own subprocess budget.
   "pr.rerunFailedChecks",
-  // Serial thread/comment pages each have their own gh subprocess budget.
   "pr.reviewComments",
-  // Worktree work and forge lookups (ls-remote, gh PR states) — minute-scale.
   "task.ensureWorktree",
-  // Cuts a worktree for the child; same minute-scale cost as ensureWorktree.
   "task.spawn",
   "project.ensure",
   "task.moveToProject",
@@ -384,41 +235,21 @@ export const BLOCKING_RPCS: ReadonlySet<DaemonRequestName> = new Set<DaemonReque
   "worktree.adopt",
   "worktree.list",
   "worktree.remove",
-  // Snapshot / rewrite of a user-sized working tree.
   "task.checkpoint",
   "task.rewind",
   "task.exportBranch",
 ])
 
-/**
- * WHO is subscribing, so the refcounted lazy shutdown counts only real attaches.
- *
- * - `gui` — a user-facing front-end (the `rove` TUI, or the deprecated outer
- *   monitor); HOLDS the daemon alive.
- * - `pane` — a helper pane (Tasks pane, Ops, settings/new-task windows,
- *   transient `rove api` pokes) that only RECEIVES channels. Panes outlive the
- *   attach, so counting them would pin the daemon open forever.
- *
- * Default is `pane`, so a client that forgets to declare can't pin the daemon.
- */
 export type SubscribeRole = "gui" | "pane"
 
-/**
- * Every {@link ChannelName}, plus `daemon.stopping` (NOT a channel: no
- * last-value, never replayed to a late subscriber) and `pty.data`/`pty.exit`
- * (v4) — also not channels: written only to attached connections, an ordered
- * byte stream (drop/replay corrupts VT state), never via the event bus.
- */
 export type DaemonEventName = ChannelName | "daemon.stopping" | `pty.${"data" | "exit" | "size" | "programStatus"}`
 
 export interface DaemonError {
   readonly message: string
   readonly name?: string
-  /** Structured context a thrown error carried (`Error.data`), e.g. a stopped multi-repo land's `repos`. */
   readonly data?: unknown
 }
 
-/** Wire error name of a PTY host declining `daemon.stop` while it holds live sessions and the caller did not say `force`. */
 export const PTY_STOP_REFUSED = "PtyStopRefused"
 
 export type { SerializedTask } from "./serialized-task-shape.ts"

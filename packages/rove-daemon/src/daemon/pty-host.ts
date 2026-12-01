@@ -1,33 +1,3 @@
-/**
- * PtyHost — daemon-hosted PTY sessions (protocol v4).
- *
- * Owns the raw PTY child (via a `PtyDriver`) plus a capped byte ring per
- * session key, so an engine session outlives the TUI and replays on
- * reattach. VT emulation stays in the TUI; the host answers the OSC 10/11
- * color query always, and DA1/DECRQM while no emulator is attached
- * (`terminal-modes.ts`), so headless engines still detect features.
- * All output bytes enter the ring and cross the socket unchanged; a full
- * replay is prefixed with the modes set by bytes already trimmed.
- *
- * Delivery is TARGETED, not pub/sub: output goes only to a session's
- * attached sinks as `pty.data` frames, which must never be dropped or
- * reordered (a lost chunk corrupts client VT state) — server.ts marks them
- * critical for the ClientWriter.
- *
- * Runs in the standalone `rove pty-host` process (`pty-server.ts`), not the
- * daemon, so `rove daemon restart` never touches running sessions. An
- * exited session keeps its scrollback until an explicit `kill` or the
- * task-deletion sweep (`sweepPtyHostSessions` in `client/pty-process.ts`).
- *
- * Freeze/restore (`pty-freeze-store.ts`): metadata and ring persist to disk
- * (throttled while streaming, immediately on exit, fully at shutdown), so
- * host idle-exit, crash, or reboot loses nothing. The next host thaws each
- * session as a dead "restored" corpse; the first `open` respawns it in
- * place from the caller's spec (the TUI passes its engine `--resume` argv).
- * Only `kill`, task deletion, or `rove reset` (wipes the store) forget a
- * session for good.
- */
-
 import { logDaemonError } from "./crash-log.ts"
 import type { DaemonFrame, PtyPeekResult } from "./protocol.ts"
 import { PtyChildController } from "./pty-child-controller.ts"
@@ -48,20 +18,14 @@ import { parseTerminalDefaultColors } from "./terminal-colors.ts"
 import { replayStart, terminalModePreamble } from "./terminal-modes.ts"
 
 export type { PtyHostStats, PtySessionInfo } from "./pty-observability.ts"
-// Re-exported for the cross-chunk title-boundary tests (pure fold).
 export { foldOscTitle } from "./pty-observability.ts"
 export type { PtyAttachResult, PtyHostOptions, PtySessionState, PtySink, PtySpawnSpec } from "./pty-host-types.ts"
 
-/** Writes at or above the tty's 1024-byte canonical buffer (the size a
- *  delivery path can silently truncate) get a `daemon.log` line. */
 const LOGGED_WRITE_BYTES = 1024
 
-/** Per-session scrollback cap — same order as the web PTY sidecar's 256KB. */
 export const DEFAULT_SCROLLBACK_CAP = 512 * 1024
-/** Raw ring tail captured into a session's death record. */
 const EXIT_TAIL_BYTES = 16 * 1024
 
-/** A full ring replay: the trimmed bytes' modes, the images the ring may have lost, then the ring from its first byte outside a string escape. */
 function fullReplay(session: PtySessionState, ring: Buffer): Buffer {
   return Buffer.concat([
     Buffer.from(terminalModePreamble(session.ringModes.modes), "latin1"),
@@ -70,20 +34,16 @@ function fullReplay(session: PtySessionState, ring: Buffer): Buffer {
   ])
 }
 
-/** Freeze cadence policy, re-exported from `pty-freeze-policy.ts`. */
 export { FREEZE_INTERVAL_MS, FREEZE_MIN_APPENDED_BYTES, FREEZE_STALE_MS } from "./pty-freeze-policy.ts"
 
 export class PtyHost {
   private readonly sessions = new Map<string, PtySessionState>()
   private readonly opts: PtyHostOptions
   private readonly scrollbackCap: number
-  /** Set by `shutdown()`: the children it ends are casualties, not exits to record. */
   private shuttingDown = false
   private parkRestoreDeltas = 0
   private parkRestoreFallbacks = 0
-  /** Per-child lifecycle; this class owns the set of sessions. */
   private readonly childController: PtyChildController
-  /** The one warm-spare shell slot (see `pty-warm.ts`). */
   private readonly warmSpare: WarmSpare
 
   constructor(opts: PtyHostOptions = {}) {
@@ -117,12 +77,7 @@ export class PtyHost {
         }
         for (const sink of session.sinks.values()) sink(frame)
         this.opts.log?.("pty", `session ${session.key} exited${describeExit(exit)}`)
-        // Final freeze: the exit record AND the scrollback as it stood at death
-        // must both survive this host's own end (idle-exit, crash).
         this.maybeFreeze(session, true)
-        // A CLOSED session did not die. Its child still exits under a signal,
-        // which the death record's clean-exit rule can't tell apart, so without
-        // this every task delete surfaced as a red engine-death toast.
         if (!session.closedByRequest) {
           try {
             this.opts.onSessionExit?.({
@@ -131,9 +86,7 @@ export class PtyHost {
               exit,
               tail: ringTail(session.chunks, session.bytes, EXIT_TAIL_BYTES),
             })
-          } catch {
-            // A death-record hook must never block session teardown.
-          }
+          } catch {}
         }
         this.opts.onSessionEnd?.()
       },
@@ -148,13 +101,6 @@ export class PtyHost {
     })
   }
 
-  /**
-   * Attach `token`'s connection to the session for `key`, spawning the
-   * child on first open (adopting the warm spare when it matches). On
-   * reattach the spec is IGNORED — an existing session wins — and the
-   * caller gets the ring replay either way. `answersQueries`: the caller
-   * runs an emulator that replies to DA1/DECRQM itself.
-   */
   open(
     key: string,
     spec: PtySpawnSpec,
@@ -172,8 +118,6 @@ export class PtyHost {
       session = this.warmSpare.adopt(key, spec) ?? this.childController.spawn(key, spec)
       this.sessions.set(key, session)
     } else if (!session.alive && session.restored) {
-      // A freeze-restored corpse is a host-death casualty, not a death the
-      // user saw: respawn in place, scrollback kept.
       this.respawn(session, spec)
       respawned = session.alive
     } else if (
@@ -182,9 +126,6 @@ export class PtyHost {
       spec.rows !== undefined &&
       (session.cols !== spec.cols || session.rows !== spec.rows)
     ) {
-      // Last-attach-wins: the SIGWINCH repaints over the stale-size replay.
-      // Size-less (headless) opens never resize — shrinking a live session
-      // under its attached TUI garbles the pane.
       this.resize(key, spec.cols, spec.rows)
     }
     const defaultColors = parseTerminalDefaultColors(spec.defaultColors)
@@ -194,11 +135,6 @@ export class PtyHost {
     else session.emulatorSinks.delete(token)
     session.parked = false
     session.parkedScreenBytes = 0
-    // Delta replay: when the parked client's offset is still in the ring
-    // window AND the child is the incarnation it parked against (`sincePid`),
-    // replay only bytes since — serialized screen + delta is bit-identical to
-    // never detaching. The pid check lives here because a stale restore must
-    // get the full ring, not a delta the client would discard.
     const windowStart = session.totalBytes - session.bytes
     let replay: Buffer = Buffer.concat(session.chunks)
     let sinceValid = false
@@ -217,10 +153,6 @@ export class PtyHost {
       if (sinceValid) this.parkRestoreDeltas++
       else this.parkRestoreFallbacks++
     }
-    // A full replay starts mid-stream: re-set what the trimmed bytes had set
-    // (an engine's startup mouse tracking, above all), and skip the tail of a
-    // string escape the cut fell inside. A delta lands on a parked screen that
-    // already holds the current modes.
     if (!sinceValid) replay = fullReplay(session, replay)
     return {
       replay: replay.toString("base64"),
@@ -235,25 +167,19 @@ export class PtyHost {
     }
   }
 
-  /** Pre-spawn one idle shell for adoption — policy lives in `pty-warm.ts`. */
   warm(cwd: string, shell?: string, cols = 80, rows = 24): void {
     this.warmSpare.warm(cwd, shell, cols, rows)
   }
 
-  /** Forward client input (already UTF-8 text from xterm) to the child. */
   write(key: string, data: string): void {
     const session = this.sessions.get(key)
     if (!session?.alive || data.length === 0) return
-    // Audit trail so a delivered prompt and a lost one are distinguishable
-    // after the fact. Large writes only: keystrokes would drown the log.
     if (data.length >= LOGGED_WRITE_BYTES) {
       this.opts.log?.("pty", `wrote ${data.length} bytes to ${key}`)
     }
     try {
       session.proc?.write(data)
     } catch (error) {
-      // Not fatal: `proc.exited` is the single source of truth for exit. Logged
-      // because the API still reports `delivered: true` for a failed write.
       this.opts.log?.("pty", `write failed on ${key} (${data.length} bytes): ${String(error)}`)
     }
   }
@@ -266,21 +192,12 @@ export class PtyHost {
     session.rows = rows
     try {
       session.proc?.resize(cols, rows)
-    } catch {
-      // See write(): wait for `proc.exited`, not the PTY stream state.
-    }
+    } catch {}
     if (!changed) return
-    // Viewers that never size the PTY (a phone) follow the one that did.
     const frame: DaemonFrame = { type: "event", name: "pty.size", payload: { key, cols, rows } }
     for (const sink of session.sinks.values()) sink(frame)
   }
 
-  /**
-   * Compare and remove synchronously, so a reopened key cannot inherit an old
-   * kill. The child's teardown is async (SIGTERM, up to 500ms grace, then
-   * SIGKILL), so the answer is `accepted`, not `killed` — the PTY may still
-   * be running when this returns.
-   */
   killIfGeneration(
     key: string,
     expectedGeneration: string,
@@ -292,24 +209,15 @@ export class PtyHost {
     return { accepted: true }
   }
 
-  /** End the child AND forget the session (explicit close / task deletion). */
   kill(key: string): Promise<void> {
     const session = this.sessions.get(key)
     if (!session) return Promise.resolve()
     this.sessions.delete(key)
-    // Drop the freeze record so the next host doesn't resurrect a closed tab;
-    // `onExit` reads the flag to skip the death record.
     session.closedByRequest = true
     this.opts.freeze?.drop(key)
     return this.childController.endChild(session)
   }
 
-  /**
-   * Re-key a running session (`pty.rename`); the
-   * child is untouched. False when the source is missing or the target is
-   * taken. The freeze record moves with it; attached sinks keep streaming
-   * under the new `session.key`.
-   */
   rename(from: string, to: string): boolean {
     const session = this.sessions.get(from)
     if (!session || from === to || this.sessions.has(to)) return false
@@ -328,48 +236,32 @@ export class PtyHost {
     return true
   }
 
-  /** Detach one connection from one session; the child keeps running. */
   detach(key: string, token: object, parked = false, parkedScreenBytes = 0): void {
     const session = this.sessions.get(key)
     if (!session) return
     session.sinks.delete(token)
     session.emulatorSinks.delete(token)
-    // One socket has one sink per key. Only the final detach describes the
-    // session's current visibility; a second attached client is still live.
     this.applyParkedOnDetach(session, parked, parkedScreenBytes)
   }
 
-  /** Detach one connection from EVERY session (socket closed). */
   detachClient(token: object): void {
     for (const session of this.sessions.values()) {
-      // Only sessions this token held: an already-parked session has no sinks,
-      // so an unrelated socket close (`ptyHostHasLiveSessions` polls every
-      // 15s) would otherwise wipe every tab's parked bookkeeping.
       session.emulatorSinks.delete(token)
       if (!session.sinks.delete(token)) continue
-      // No explicit park detach, so no client is guaranteed a restorable screen.
       this.applyParkedOnDetach(session)
     }
   }
 
-  /** Update parked state when the last sink just left; a still-attached
-   *  session keeps its prior visibility. */
   private applyParkedOnDetach(session: PtySessionState, parked = false, parkedScreenBytes = 0): void {
     if (session.sinks.size !== 0) return
     session.parked = parked
     session.parkedScreenBytes = parked ? Math.max(0, parkedScreenBytes) : 0
   }
 
-  /** Session inventory — lets a fresh TUI discover background sessions. */
   list(): PtySessionInfo[] {
     return Array.from(this.sessions.values(), (s) => sessionInfo(s))
   }
 
-  /**
-   * Read-only ring peek (`pty.peek`) — no attach, no spawn, no resize. `preamble`: a full peek
-   * starts with the mode-setting bytes the trimmed ring lost, like `pty.open`'s replay, so a
-   * page can repaint from it.
-   */
   peek(key: string, sinceOffset?: number, preamble = false): PtyPeekResult {
     const session = this.sessions.get(key)
     const peek = { ...peekRing(session, sinceOffset), cols: session?.cols, rows: session?.rows }
@@ -377,22 +269,16 @@ export class PtyHost {
     return { ...peek, data: fullReplay(session, Buffer.from(peek.data, "base64")).toString("base64") }
   }
 
-  /** Retention facts for diagnostics; no terminal bytes leave the host. */
   stats(): PtyHostStats {
     return hostStats(this.sessions.values(), this.scrollbackCap, this.parkRestoreDeltas, this.parkRestoreFallbacks)
   }
 
-  /** Kill every session and the warm spare before host shutdown completes. */
   async killAll(): Promise<void> {
     const sessions = Array.from(this.sessions.keys(), (key) => this.kill(key))
     sessions.push(this.warmSpare.end())
     await Promise.all(sessions)
   }
 
-  /**
-   * Host-process teardown: freeze every session FIRST, then end the
-   * children. Unlike killAll this never drops freeze records.
-   */
   async shutdown(): Promise<void> {
     this.flushFrozen()
     this.shuttingDown = true
@@ -401,16 +287,10 @@ export class PtyHost {
     await Promise.all(endings)
   }
 
-  /** Persist every session's freeze snapshot now (shutdown path). */
   flushFrozen(): void {
     for (const session of this.sessions.values()) this.maybeFreeze(session, true)
   }
 
-  /**
-   * Thaw freeze records at host boot as dead "restored" corpses. Records
-   * for keys already present lose (never in practice — restore runs before
-   * listen). Returns how many thawed.
-   */
   restoreFrozen(records: readonly FrozenPtySession[]): number {
     let restoredCount = 0
     for (const record of records) {
@@ -424,11 +304,6 @@ export class PtyHost {
     return restoredCount
   }
 
-  /**
-   * Respawn a restored corpse in place, keeping the thawed ring. The
-   * caller's command wins, else the frozen one. `restored` clears either
-   * way so a failed respawn isn't retried on every attach.
-   */
   private respawn(session: PtySessionState, spec: PtySpawnSpec): void {
     session.restored = false
     session.exit = null
@@ -442,18 +317,9 @@ export class PtyHost {
     this.opts.onSessionStart?.()
   }
 
-  /**
-   * Throttled freeze writer (thresholds in `pty-freeze-policy.ts`). `force`
-   * writes regardless: an exit record is a change no byte counter sees.
-   * Internal `::` keys (the warm spare) never freeze.
-   */
   private maybeFreeze(session: PtySessionState, force = false): void {
     const freeze = this.opts.freeze
     if (!freeze || session.key.startsWith("::")) return
-    // `kill()` drops the record then awaits `endChild`, so the `onExit` freeze
-    // lands a tick later and would recreate it with a fresh `updatedAt` that
-    // survives the TTL prune — resurrecting a closed tab. Guarded here so
-    // every writer honors it.
     if (session.closedByRequest || this.shuttingDown) return
     const now = Date.now()
     if (!force && !shouldFreeze(session, now)) return
@@ -462,7 +328,6 @@ export class PtyHost {
     freeze.save(freezeSession(session))
   }
 
-  /** Running children; `pty-server.ts` idle-exits at zero. */
   liveCount(): number {
     let n = 0
     for (const session of this.sessions.values()) if (session.alive) n++

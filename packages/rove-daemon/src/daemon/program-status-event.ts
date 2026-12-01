@@ -8,7 +8,6 @@ export interface ProgramStatusEvent {
   readonly status: ProgramStatus | null
 }
 
-/** Validate the host socket boundary before a report can change activity. */
 export function parseProgramStatusEvent(value: unknown): ProgramStatusEvent | null {
   if (
     !value ||

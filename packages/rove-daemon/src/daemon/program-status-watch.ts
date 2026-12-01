@@ -3,7 +3,6 @@ import { logDaemonError } from "./crash-log"
 import { defaultPtyHostSocketPath } from "./paths"
 import { type ProgramStatusEvent, parseProgramStatusEvent } from "./program-status-event"
 
-/** A non-GUI subscription; it reconnects but never starts a PTY host. */
 export function watchProgramStatus(
   receive: (event: ProgramStatusEvent) => Promise<void>,
   options: { homeDir?: string; socketPath?: string; retryMs?: number } = {},
@@ -13,7 +12,6 @@ export function watchProgramStatus(
   let retry: ReturnType<typeof setTimeout> | undefined
   let connecting: Promise<void> | undefined
   const baseDelay = options.retryMs ?? 1000
-  // Doubles while no PTY host answers (a headless daemon may never get one); a watch resets it.
   let delay = baseDelay
   const deliveries = new Set<Promise<void>>()
   const schedule = () => {
