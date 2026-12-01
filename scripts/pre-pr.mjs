@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// The owner's PR gate, from the same scripts CI runs. The default tier is
-// fast (gates, typecheck, touched packages' tests: well under a minute);
-// the full suite runs on main's scheduled batch, before every release, and
-// on other people's PRs (ci.yml). `--full` runs that suite here instead.
-//
-// Usage:
-//   bun run pre-pr -- --body-file pr.md   # the same file you give `gh pr create`
-//   bun run pre-pr -- --full              # every suite, in a parallel pool
-//   bun run pre-pr -- --quick             # the few-second subset (pre-push hook)
-//   options: --base <branch> (default main), --no-fetch, --jobs <n> (default: half the cores),
-//            --no-wsl (Windows: run the POSIX suites natively instead of in WSL)
 
 import { spawn, spawnSync } from "node:child_process"
 import { createWriteStream, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
@@ -22,12 +11,9 @@ import { validateUiEvidence } from "./ui-evidence.mjs"
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url))
 
-// Their suites have dedicated steps below rather than their `test` script.
 const DEDICATED = new Set(["@sma1lboy/rove", "rove-harness"])
-// CI ran these on every PR whatever the diff touched.
 const ALWAYS = ["rove-bridge", "rove-weixin", "rove-lark"]
 
-/** Mirrors the old changeset-cap job: published-package source needs an added changeset. */
 export function missingChangeset(changedFiles, addedFiles) {
   const userFacing = changedFiles.some((f) =>
     /^packages\/(rove|rove-core|rove-client|rove-api|rove-daemon)\/src\//.test(f),
@@ -36,7 +22,6 @@ export function missingChangeset(changedFiles, addedFiles) {
   return userFacing && !added
 }
 
-/** Added changesets whose body does not open with client tags (`[web][ios] …`); empty ones version nothing. */
 export function untaggedChangesets(addedFiles, read) {
   return addedFiles
     .filter((f) => /^\.changeset\/[^/]+\.md$/.test(f) && !f.endsWith("README.md"))
@@ -46,10 +31,6 @@ export function untaggedChangesets(addedFiles, read) {
     })
 }
 
-/**
- * Package `test` scripts to run: the always-run ones plus every touched
- * package with a `test` script. `manifests` maps `packages/<dir>` to package.json.
- */
 export function packagesToTest(files, manifests) {
   const dirs = new Set(files.map((f) => f.match(/^packages\/([^/]+)\//)?.[1]).filter(Boolean))
   const names = new Set(ALWAYS)
@@ -62,12 +43,10 @@ export function packagesToTest(files, manifests) {
 
 const AI_ATTRIBUTION = /co-authored-by:[^\n]*(claude|anthropic|codex|openai)|generated with \[?claude/i
 
-/** The commit messages or PR body lines that credit an AI tool, which AGENTS.md forbids. */
 export function aiAttribution(text) {
   return text.split("\n").filter((line) => AI_ATTRIBUTION.test(line))
 }
 
-/** Path-filtered suites, matching the `paths` filters of their workflows. */
 export function touchedAreas(files) {
   const any = (re) => files.some((f) => re.test(f))
   return {
@@ -117,7 +96,6 @@ function git(args) {
     .filter(Boolean)
 }
 
-// On Windows a bare `bash` can resolve to WSL's System32 shim; use Git's own.
 function bashPath() {
   if (process.platform !== "win32") return "bash"
   const execPath = spawnSync("git", ["--exec-path"], { encoding: "utf8" }).stdout.trim()
@@ -144,7 +122,6 @@ function record(name, ok, start, log) {
   return ok
 }
 
-/** Inline step: output streams to the terminal. */
 function step(name, fn) {
   const start = Date.now()
   process.stdout.write(`\n▶ ${name}\n`)
@@ -164,7 +141,6 @@ function run(cmd, args, env, cwd = ROOT) {
   return r.status === 0
 }
 
-/** Pooled job: a list of commands run in order, output to a log file. */
 function job(name, commands) {
   return async () => {
     const start = Date.now()
@@ -211,9 +187,7 @@ function heavyJobs(touched) {
     process.platform === "win32"
       ? WINDOWS_HARNESS
       : ["test/pty-session-lifecycle.test.ts", "test/pty-tree-lifecycle.test.mjs", "test/pty-sidecar-shutdown.test.mjs"]
-  // On Linux, macOS's ratchet list is known to fail; macOS runs everything.
   const renderArgs = process.platform === "linux" ? ["--platform=linux"] : []
-  // The render track is the long pole serially (~3.5 min); shard it as CI does.
   const renderShards = [1, 2, 3, 4].map((i) =>
     job(`render track ${i}/4`, [
       bun(["scripts/render-track.mjs", ...renderArgs, "--half=main", `--shard=${i}/4`], ROVE),
@@ -225,8 +199,6 @@ function heavyJobs(touched) {
     job("rove unit tests", [
       bun(["x", "vitest", "run", "--passWithNoTests", "--minWorkers=1", "--maxWorkers=8"], ROVE),
     ]),
-    // The socket suite (test/daemon) only ever ran in release.yml; a PR could
-    // break the daemon protocol and every gate still went green.
     ...[1, 2].map((i) =>
       job(`daemon socket ${i}/2`, [
         bun(
@@ -249,7 +221,6 @@ function heavyJobs(touched) {
         ),
       ]),
     ),
-    // Serial within a shard, as test:behavior is; each file isolates its own ROVE_HOME, so shards can overlap.
     ...[1, 2, 3].map((i) =>
       job(`behavior ${i}/3`, [
         bun(
@@ -292,14 +263,11 @@ function heavyJobs(touched) {
   return jobs
 }
 
-/** The fast tier's suites: the repo-wide guards, the package tests the diff calls for, and the docs build. */
 function fastJobs(touched) {
   const jobs = packagesToTest(touched, readManifests()).map((name) =>
     job(`${name} tests`, [bun(["--filter", name, "test"])]),
   )
-  // Repo-wide invariants (skill fingerprint, engine-owned copy, i18n keys) break from any diff, in seconds.
   const guards = bun(["x", "vitest", "run", "test/architecture"], ROVE)
-  // The guards regenerate rove-docs/content/docs, so the docs build must not run beside them.
   if (touchedAreas(touched).docs)
     jobs.push(
       job("rove architecture guards, docs site build", [
@@ -311,11 +279,6 @@ function fastJobs(touched) {
   return jobs
 }
 
-/**
- * It swaps daemon plugin sources to a baseline and back, so nothing else on
- * this checkout may run beside it (WSL has its own copy), and it rewrites the
- * tracked `plugin-evidence/`, which is put back unless it was already edited.
- */
 async function pluginWindowsAcceptance() {
   const evidenceClean = git(["status", "--porcelain", "--", "plugin-evidence"]).length === 0
   await job("plugin-windows acceptance", [
@@ -326,7 +289,6 @@ async function pluginWindowsAcceptance() {
   if (evidenceClean) git(["checkout", "--", "plugin-evidence"])
 }
 
-/** Windows: the tier's POSIX suites in WSL, against a copy of HEAD. */
 function wslJob(touched, distro, jobs, full) {
   const name = basename(ROOT.replace(/[\\/]+$/, ""))
   const ref = `refs/pre-pr/${name}`
@@ -358,9 +320,7 @@ async function main() {
     if (f.status !== 0) console.warn(`warning: git fetch origin ${opts.base} failed; diffing against the local ref`)
   }
   if (opts.suitesOnly) {
-    // The WSL half: HEAD is a detached copy with no origin, so the host passes the diff.
     const touched = readFileSync(opts.touchedFile, "utf8").split("\n").filter(Boolean)
-    // Typecheck builds the plugin SDK's dist, which the architecture guards import.
     if (!opts.full)
       step("typecheck", () => run("bun", ["run", "typecheck"])) && (await pool(fastJobs(touched), opts.jobs))
     else if (step("build", () => run("bun", ["run", "build"]))) await pool(heavyJobs(touched), opts.jobs)
@@ -443,9 +403,7 @@ async function main() {
     process.stdout.write(
       `\n▶ ${opts.full ? "full" : "fast"} tier, suites in parallel (--jobs ${opts.jobs}), logs in ${LOGS}\n`,
     )
-    // WSL builds its own copy, so it need not wait for this checkout's typecheck.
     const wsl = distro ? wslJob(touched, distro, opts.jobs, opts.full)() : null
-    // Typecheck and build rebuild the plugin SDK's dist, which the suites here read: run them first.
     if (!opts.full) {
       if (await job("typecheck", [bun(["run", "typecheck"])])()) await pool(distro ? [] : fastJobs(touched), opts.jobs)
     } else if (

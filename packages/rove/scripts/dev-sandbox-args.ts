@@ -1,9 +1,7 @@
 type SandboxMode = "run" | "reset" | "home" | "smoketest" | "seed" | "sweep"
 export type SandboxArgs = {
   readonly mode: SandboxMode
-  /** Named sandbox instance (`--name x`): own home/daemon/registry/port. */
   readonly name?: string
-  /** `run` only: rove argv to exec instead of the TUI (`run api list`). */
   readonly roveArgs: readonly string[]
 }
 
@@ -20,11 +18,6 @@ function isSandboxMode(value: string | undefined): value is SandboxMode {
   )
 }
 
-/**
- * `[--name <x>] [mode] [rove argv…]`. Extra argv is accepted for `run` only
- * and becomes the rove command to exec in the sandbox env (`run plugin link
- * <dir>`, `run api list`); with none, `run` starts the TUI as before.
- */
 export function parseSandboxArgs(args: readonly string[]): SandboxArgs {
   const rest = [...args]
   let name: string | undefined

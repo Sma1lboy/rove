@@ -1,39 +1,12 @@
 #!/usr/bin/env bun
-// Changeset frontmatter validator — the LOCAL, pre-commit half of the
-// changeset gates. CI already rejects a bad package name
-// (test/architecture/package-distribution.test.ts) and a missing changeset
-// (ci.yml's changeset-cap), but both only speak up after a push, and the
-// package-name check fails inside `typecheck-and-test` — which means a bad
-// changeset that reaches main turns main AND every branch cut from it red
-// until someone fixes it. That happened: PR #445 shipped
-// `"@sma1lboy/rove": patch` (the pre-2026-08-13 canonical name), and main
-// stayed red across several commits until #446 retargeted the one line.
-//
-// So this runs at commit time, where the author is still holding the
-// context, and costs milliseconds. It is not a replacement for the CI
-// checks — a hook is trivially bypassed (`--no-verify`) and only exists on
-// machines that ran `bun run hooks:install`. It is the fast feedback path.
-//
-// Usage:
-//   bun scripts/check-changeset.mjs           # every .changeset/*.md
-//   bun scripts/check-changeset.mjs a.md b.md # only these (pre-commit passes staged paths)
 
 import { readFileSync, readdirSync, existsSync } from "node:fs"
 import { join, basename } from "node:path"
 import { fileURLToPath } from "node:url"
 
-// `fileURLToPath`, not `.pathname`: on Windows the latter is `/C:/…`, which
-// `join` turns into `\C:\…` and every fs call rejects with ENOENT.
 const ROOT = fileURLToPath(new URL("..", import.meta.url))
 const DIR = join(ROOT, ".changeset")
 
-/**
- * Publishable workspace packages a changeset may version, read from the
- * workspace itself rather than hard-coded — the 2026-08-13 rename
- * (`@sma1lboy/rove` → `@sma1lboy/rove`) is exactly the kind of change a
- * hard-coded list would have gone stale against, which is how the stale
- * name survived long enough to reach main in the first place.
- */
 function publishablePackages() {
   const names = []
   for (const dir of readdirSync(join(ROOT, "packages"))) {
@@ -46,13 +19,6 @@ function publishablePackages() {
   return names
 }
 
-/**
- * The compatibility aliases that are still published (so they LOOK valid)
- * but must not be what a changeset versions. Keyed to the canonical name a
- * stale changeset meant. Purely for the error message — the rejection above
- * is driven by the live workspace manifests, not by this map, so forgetting
- * to extend it makes the message vaguer, never the check weaker.
- */
 const RENAMED = new Map([
   ["@sma1lboy/rove", "@sma1lboy/rove"],
   ["@sma1lboy/rove-plugin-sdk", "@sma1lboy/rove-plugin-sdk"],
@@ -72,25 +38,15 @@ function check(file) {
   const path = file.includes("/") ? join(ROOT, file) : join(DIR, file)
   const name = basename(path)
   if (name === "README.md" || !name.endsWith(".md")) return
-  if (!existsSync(path)) return // deleted in this commit
+  if (!existsSync(path)) return
   const source = readFileSync(path, "utf8")
 
-  // Frontmatter must be the canonical Changesets form. The `packages:` /
-  // `bump:` variant parses nowhere and only throws at release time
-  // (`invalid release type for package "packages"`) — seen 2026-06-26,
-  // fixed mid-release twice.
-  //
-  // `\n?` on the opening delimiter: `changeset --empty` writes the two
-  // fences with NOTHING between them (`---\n---\n`), which is the escape
-  // hatch ci.yml's changeset-cap points tooling/docs-only PRs at. Requiring
-  // a body line rejected the tool's own output.
   const fm = /^---\n([\s\S]*?)\n?---/.exec(source)
   if (!fm) {
     problems.push(`${name}: no --- frontmatter block`)
     return
   }
   const body = fm[1]
-  // An empty block is the deliberate "no package versioned" changeset.
   if (body.trim() === "") return
   if (/^\s*(packages:|bump:)/m.test(body)) {
     problems.push(`${name}: uses the invalid "packages:/bump:" form — write '"<pkg>": patch' instead`)

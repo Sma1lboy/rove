@@ -1,16 +1,3 @@
-/**
- * rove-bench — how Rove behaves as the number of tasks and branches grows.
- *
- * For each size it seeds a throwaway home (never ~/.rove) with that many tasks, starts the REAL
- * daemon on it, and times the paths a user waits on: daemon start, the first snapshot, reading the
- * list, changing one row, the web bridge's list build, and the CLI. A second pass grows one repo's
- * branch count and times the branch pickers. Numbers are this machine's; compare runs with
- * `--baseline <file>`, not across machines.
- *
- * From packages/rove:  bun run rove-bench [--sizes 100,1000,10000] [--branches 100,1000,10000]
- *                                         [--json <out>] [--baseline <file>]
- */
-
 import { execFileSync, spawn } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -24,7 +11,6 @@ const SIZES = list("sizes", [100, 1000, 10000])
 const BRANCHES = list("branches", [100, 1000, 10000])
 const PKG = join(import.meta.dir, "..")
 const CLI = join(PKG, "src/cli/rove.ts")
-// Short on purpose: a unix socket path is capped near 104 bytes.
 const ROOT = mkdtempSync("/tmp/rvb-")
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -61,7 +47,6 @@ function makeRepo(dir: string): string {
   return dir
 }
 
-/** Tasks as a long-lived install holds them: 20 projects, a third archived, some with prompts and PR state. */
 async function seed(home: string, n: number): Promise<string[]> {
   const { ulid } = await import("@sma1lboy/rove-core/orchestrator/index/ulid.ts")
   const repos = Array.from({ length: 20 }, (_, i) => makeRepo(join(home, "repos", `project-${i}`)))
@@ -131,7 +116,6 @@ async function benchTasks(n: number): Promise<void> {
       await timed(15, () => client.request("task.rename", { taskId: id, title: `renamed ${name++}` })),
     )
 
-    // The web bridge's list: what every browser is sent when anything changes.
     const { createRoveOps } = await import("../../rove-bridge/src/rove-ops.ts")
     const ops = createRoveOps(client as never)
     const payload = await ops.tasks()
@@ -139,7 +123,6 @@ async function benchTasks(n: number): Promise<void> {
     const json = JSON.stringify(payload)
     record("bridge push payload (KB)", n, json.length / 1024)
     record("bridge change check, stringify (ms)", n, await timed(7, () => JSON.stringify(payload)))
-    // The same change as a patch: what a browser that asked for patches is sent instead.
     const { diffPayload, indexPayload } = await import("../../rove-bridge/src/tasks-patch.ts")
     const edited = {
       ...payload,
@@ -153,7 +136,6 @@ async function benchTasks(n: number): Promise<void> {
       n,
       await timed(7, () => diffPayload(before, indexPayload(edited), edited, 1)),
     )
-    // What each browser does with that push before React draws: parse it, then lay the rail out.
     record("browser: parse the push (ms)", n, await timed(7, () => JSON.parse(json)))
     const { railRows } = await import("../../rove-web/src/rail.ts")
     const rail = () => railRows({ tasks: payload.tasks, remote: [], machines: [], sort: "default", query: "" })
@@ -169,7 +151,6 @@ async function benchTasks(n: number): Promise<void> {
       "CLI `rove api list` wall (ms)",
       n,
       await timed(3, () =>
-        // The list is megabytes at this size: read it all, as a script piping it would.
         execFileSync("bun", [CLI, "api", "list"], { env, stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1 << 30 }),
       ),
     )

@@ -2,7 +2,6 @@ import { readFileSync, readdirSync } from "node:fs"
 import path from "node:path"
 import ts from "typescript"
 
-// Inventory candidates for semantic review; a path-looking name is not proof of a bug.
 const pathName = /(?:path|cwd|repo|root|directory|home)/i
 const comparison = new Set([ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken])
 
