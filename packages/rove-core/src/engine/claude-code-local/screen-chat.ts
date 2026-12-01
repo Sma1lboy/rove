@@ -187,7 +187,7 @@ function partsOf(rows: readonly ScreenRow[], truecolor: boolean): ScreenPart[] {
 
 type Tool = Extract<ScreenBlock, { kind: "tool" }>
 type Draft =
-  | { kind: "user" | "text"; rows: ScreenRow[]; partial?: true }
+  | { kind: "user" | "text"; rows: ScreenRow[]; partial?: true; queued?: true }
   | {
       kind: "tool"
       tool: { -readonly [K in keyof Tool]: Tool[K] }
@@ -229,6 +229,7 @@ function frame(rows: readonly ScreenRow[]): { end: number; status: ScreenChat["s
 
 const MENU_LOOK_UP = 40
 const OWN_RESULT = /^Allowed by auto mode$/
+const QUEUED_HINT = /\bto send now$/
 const OWN_HANG = /^\d+ skills? available$/
 const DASHES = /^╌{10,}/
 const CHECKBOX = /^\[([ ✔✓x])\] /
@@ -346,6 +347,10 @@ export function parseClaudeScreen(screen: readonly ScreenRow[]): ScreenChat {
     const wasBlank = blankBefore
     blankBefore = false
     if (LOGO.test(text)) continue
+    if (cur?.kind === "user" && QUEUED_HINT.test(text)) {
+      cur.queued = true
+      continue
+    }
     if (/^[❯!] /.test(text) && banded(row)) {
       drafts.push({ kind: "user", rows: [row] })
       continue
@@ -420,7 +425,8 @@ export function parseClaudeScreen(screen: readonly ScreenRow[]): ScreenChat {
     }
     const parts = partsOf(draft.rows, truecolor)
     if (parts.length === 0) return []
-    return [{ kind: draft.kind, parts, ...(draft.partial ? { partial: true as const } : {}) }]
+    if (draft.kind === "user") return [{ kind: "user", parts, ...(draft.queued ? { queued: true as const } : {}) }]
+    return [{ kind: "text", parts, ...(draft.partial ? { partial: true as const } : {}) }]
   })
   const resting = status !== null && !status.working
   const settled = resting

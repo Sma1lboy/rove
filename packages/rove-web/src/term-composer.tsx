@@ -10,6 +10,7 @@ import { flushSync } from "react-dom"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "./attachments.tsx"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
+import { isTouch } from "./key-hints.ts"
 import type { AppModel } from "./model.ts"
 import { useSnippetSuggest } from "./snippet-suggest.tsx"
 import { createStore, useStore } from "./store.ts"
@@ -178,7 +179,7 @@ export function TermComposer({
     disabled: busy,
   }
   // Attaching keeps the voice row: what is said next goes with the files.
-  const voiceFirst = hosted === true && !typing && text === ""
+  const voiceFirst = hosted === true && isTouch() && !typing && text === ""
   const toKeys = () => {
     // Synchronously, inside the tap: iOS raises the keyboard only for a focus the gesture itself made.
     flushSync(() => setTyping(true))

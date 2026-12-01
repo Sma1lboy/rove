@@ -28,7 +28,7 @@ export interface ScreenDiffLine {
 }
 
 export type ScreenBlock =
-  | { readonly kind: "user"; readonly parts: readonly ScreenPart[] }
+  | { readonly kind: "user"; readonly parts: readonly ScreenPart[]; readonly queued?: true }
   | { readonly kind: "text"; readonly parts: readonly ScreenPart[]; readonly partial?: true }
   | {
       readonly kind: "tool"
