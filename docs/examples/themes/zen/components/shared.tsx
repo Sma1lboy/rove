@@ -20,11 +20,11 @@ const WORDS = {
     all: "全部",
     needs: "等你",
     working: "运行中",
-    ready: "待看",
+    ready: "就绪",
     idle: "空闲",
     error: "出错",
     merged: "已合并",
-    decide: "待确认",
+    decide: "等你",
     decideText: "这个问题要写字回答，在收件箱里回答。",
     focus: "专注",
     focusHint: "专注：淡出两侧栏，悬停时恢复",
@@ -36,27 +36,26 @@ const WORDS = {
     sessionsTab: "会话",
     sessionTab: "当前会话",
     more: "更多",
-    toPaper: "浅色",
-    toInk: "深色",
-    modeHint: "切换浅色 / 深色",
+    dark: "深色",
+    modeHint: "深色模式：开 / 关",
     rail: "侧栏",
     railHint: "收起 / 展开会话栏",
     transcript: "记录",
     terminal: "终端",
     compose: "给代理发消息…",
-    st_running: "运行中",
-    st_busy: "处理中",
-    "st_needs-input": "等你回复",
-    st_attention: "出错停下了",
-    st_unseen: "这一轮跑完了，还没看",
-    st_idle: "空闲",
+    fileChanged: "个文件有改动",
     filesChanged: "个文件有改动",
+    uncommittedFiles: "个文件未提交",
+    uncommittedFile: "个文件未提交",
     usage: "引擎额度",
     garden: "枯山水",
-    gardenKey: "越靠中心越刚有动静 · 波纹 = 工具调用 · 卵石 = 子代理",
+    gardenKey:
+      "越靠里，越是刚有过动静 · 颜色 = 状态 · 波纹 = 引擎刚报了一件事（工具调用、回合结束）· 卵石 = 在外的子代理",
     lastActive: "上次动静",
     ctx: "上下文",
     uncommitted: "未提交",
+    file: "个文件",
+    files: "个文件",
     trace: "工具调用",
     current: "当前会话",
     global: "所有会话",
@@ -70,7 +69,7 @@ const WORDS = {
     idle: "Idle",
     error: "error",
     merged: "merged",
-    decide: "Waiting on you",
+    decide: "Needs you",
     decideText: "This one takes a written answer: answer it in the Inbox.",
     focus: "focus",
     focusHint: "Focus: dim the side columns, back on hover",
@@ -82,27 +81,26 @@ const WORDS = {
     sessionsTab: "Sessions",
     sessionTab: "Session",
     more: "More",
-    toPaper: "light",
-    toInk: "dark",
-    modeHint: "Switch light / dark",
+    dark: "dark",
+    modeHint: "Dark mode: on / off",
     rail: "rail",
     railHint: "Fold / unfold the session rail",
     transcript: "Transcript",
     terminal: "Terminal",
     compose: "Message the agent…",
-    st_running: "running",
-    st_busy: "busy",
-    "st_needs-input": "waiting for your reply",
-    st_attention: "stopped on an error",
-    st_unseen: "turn finished, not opened yet",
-    st_idle: "idle",
+    fileChanged: "file changed",
     filesChanged: "files changed",
+    uncommittedFiles: "files uncommitted",
+    uncommittedFile: "file uncommitted",
     usage: "Engine quota",
     garden: "Garden",
-    gardenKey: "Centre = active now · ripple = tool call · pebble = subagent",
+    gardenKey:
+      "Closer in = active more recently · colour = state · ripple = the engine just reported something (a tool call, a turn ending) · pebble = a subagent out",
     lastActive: "last active",
     ctx: "Context",
     uncommitted: "Uncommitted",
+    file: "file",
+    files: "files",
     trace: "Tool calls",
     current: "This session",
     global: "Every session",
@@ -133,10 +131,24 @@ export const STATE_INK: Record<State, string> = {
 const LOOK: Record<State, string> = { needs: "waiting", working: "running", ready: "done", idle: "idle" }
 export const look = (state: State, statusKind: string): string => (statusKind === "attention" ? "error" : LOOK[state])
 
-/** What the engine is doing in words, for the open session's header. */
-export function statusWord(w: Words, statusKind: string): string {
-  return (w as Record<string, string>)[`st_${statusKind}`] ?? w.st_idle
+/** A session's state in the words every part of the page uses: the top bar's word, and "error" after it for one that stopped on one. */
+export function stateLabel(w: Words, state: State, statusKind: string): string {
+  return statusKind === "attention" ? `${w[state]} · ${w.error}` : w[state]
 }
+
+/** The state as a tag: its word in its ink, and "error" in red after it for a session that stopped on one. */
+export function StateTag({ w, state, statusKind }: { w: Words; state: State; statusKind: string }) {
+  return (
+    <>
+      <span style={{ color: STATE_INK[state] }}>{w[state]}</span>
+      {statusKind === "attention" && <span style={{ color: "var(--z-err)" }}> · {w.error}</span>}
+    </>
+  )
+}
+
+/** The ink a session draws in: its state's, an error in red. */
+export const sessionInk = (state: State, statusKind: string): string =>
+  statusKind === "attention" ? "var(--z-err)" : STATE_INK[state]
 
 /** The engine's breathing dot: its core and halo animate by status. */
 export function Dot({ status, color }: { status: string; color?: string }) {
@@ -159,6 +171,7 @@ export const hm = (at: number): string => {
 
 /** A span in its largest unit: 14m, 3h, 2d. */
 export function span(ms: number): { n: string; u: string } {
+  if (ms < 60_000) return { n: String(Math.max(1, Math.round(ms / 1000))), u: "s" }
   const m = Math.max(0, Math.round(ms / 60000))
   if (m < 60) return { n: String(m), u: "m" }
   const h = Math.round(m / 60)

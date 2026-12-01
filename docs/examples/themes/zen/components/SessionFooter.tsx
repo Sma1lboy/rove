@@ -18,7 +18,6 @@ interface Props {
     readonly engineFamily?: string
     readonly narrow: boolean
     readonly usage?: readonly Reading[]
-    readonly files?: readonly unknown[]
   }
 }
 
@@ -35,20 +34,11 @@ export default function SessionFooter({ data, locale }: Props) {
       r.pct !== null && r.engineId !== undefined && (r.engineId === data.engineId || r.engineId === data.engineFamily),
   )
   const fullest = [...readings].sort((a, b) => pctOf(b) - pctOf(a))[0]
-  const files = data.files?.length ?? 0
   return (
     <footer className={`zen-root zen-foot zen-tfoot${data.narrow ? " zen-narrow" : ""}`}>
       <Css />
       <div className="zen-foot-left">
         <span style={{ color: "var(--z-ink2)" }}>{data.engineName ?? "—"}</span>
-        {files > 0 && (
-          <>
-            <span className="zen-dim zen-foot-wait">·</span>
-            <span className="zen-foot-wait">
-              {files} {w.filesChanged}
-            </span>
-          </>
-        )}
       </div>
       {fullest && (
         <div

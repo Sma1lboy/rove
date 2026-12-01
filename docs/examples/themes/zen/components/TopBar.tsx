@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { Css, Dot, STATES, STATE_INK, type State, look, stateOf, verb, words } from "./shared.tsx"
+import { Css, Dot, STATES, STATE_INK, type State, look, sessionInk, stateOf, verb, words } from "./shared.tsx"
 
 interface Session {
   readonly id: string
@@ -100,7 +100,10 @@ export default function TopBar({ data, locale }: Props) {
       <div className="zen-top-right">
         {last && lastSession && (
           <button type="button" className="zen-whisper" title={lastSession.title} onClick={lastSession.onSelect}>
-            <Dot status={look(lastSession.state, lastSession.statusKind)} color={lastSession.engineColor} />
+            <Dot
+              status={look(lastSession.state, lastSession.statusKind)}
+              color={sessionInk(lastSession.state, lastSession.statusKind)}
+            />
             <span className="zen-whisper-text" key={`${last.sessionId}${last.at}`}>
               {lastSession.title} · {verb(last.detail)}
             </span>
@@ -129,9 +132,10 @@ export default function TopBar({ data, locale }: Props) {
           type="button"
           className="zen-toggle"
           title={w.modeHint}
+          aria-pressed={data.mode === "dark"}
           onClick={() => data.onSetMode(data.mode === "dark" ? "light" : "dark")}
         >
-          {data.mode === "dark" ? w.toPaper : w.toInk}
+          {w.dark}
         </button>
       </div>
     </header>

@@ -142,7 +142,7 @@ export async function shoot(opts: ShootOptions, log: (line: string) => void): Pr
           locale: variant === "zh" ? "zh-CN" : "en-US",
         })
         await context.addInitScript(SEEDED_RANDOM)
-        await context.clock.setFixedTime(seededAt + 12 * 60_000)
+        if (!opts.theme) await context.clock.setFixedTime(seededAt + 12 * 60_000)
         contexts.set(viewport, context)
       }
       for (const entry of entries) {

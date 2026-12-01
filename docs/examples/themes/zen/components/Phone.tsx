@@ -62,7 +62,7 @@ export function PhoneTopBar({ data, locale }: Props) {
             title={w.modeHint}
             onClick={() => data.onSetMode(data.mode === "dark" ? "light" : "dark")}
           >
-            {data.mode === "dark" ? w.toPaper : w.toInk}
+            {w.dark}
           </button>
         </div>
       </header>
