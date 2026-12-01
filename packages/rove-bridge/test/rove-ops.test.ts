@@ -157,6 +157,32 @@ describe("engines.list enabled flag", () => {
       restoreEnv("ROVE_HOME_DIR", prev)
     }
   })
+
+  test("fresh queries bypass a warm background scan to pick up newly installed engines", async () => {
+    let agyInstalled = false
+    let scans = 0
+    const api: BridgeApi = {
+      verb: async <T>() => {
+        scans++
+        return {
+          engines: [
+            { id: "claude", name: "Claude", command: "claude", protocol: "claude", builtin: true },
+            ...(agyInstalled
+              ? [{ id: "antigravity", name: "Antigravity", command: "agy", protocol: "antigravity", builtin: false }]
+              : []),
+          ],
+        } as T
+      },
+      rpc: () => Promise.reject(new Error("unused")),
+    }
+    const ops = createRoveOps({} as RoveDaemonClient, undefined, api)
+    expect((await ops.engines()).map((e) => e.id)).toEqual(["claude"])
+    agyInstalled = true
+    expect((await ops.engines()).map((e) => e.id)).toEqual(["claude"])
+    expect((await ops.engines({ fresh: true })).map((e) => e.id)).toEqual(["claude", "antigravity"])
+    expect((await ops.engines({ maxAgeMs: 2_000 })).map((e) => e.id)).toEqual(["claude", "antigravity"])
+    expect(scans).toBe(2)
+  })
 })
 
 describe("task row extras", () => {

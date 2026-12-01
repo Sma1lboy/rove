@@ -121,7 +121,9 @@ async function probeBinary(probe: () => Promise<string>): Promise<BinaryStatus> 
   }
 }
 
-let cachedDefaultVendors: Promise<readonly VendorId[]> | null = null
+const VENDOR_CACHE_TTL_MS = 5_000
+
+let cachedDefaultVendors: { at: number; promise: Promise<readonly VendorId[]> } | null = null
 
 async function probeAvailableVendors(deps: DetectDeps): Promise<readonly VendorId[]> {
   const probes: ReadonlyArray<readonly [VendorId, () => Promise<string>]> = [
@@ -140,23 +142,27 @@ async function probeAvailableVendors(deps: DetectDeps): Promise<readonly VendorI
 
 export function detectAvailableVendors(deps: DetectDeps = defaultDeps): Promise<readonly VendorId[]> {
   if (deps !== defaultDeps) return probeAvailableVendors(deps)
-  if (cachedDefaultVendors) return cachedDefaultVendors
-  const pending = probeAvailableVendors(deps).catch((err) => {
-    cachedDefaultVendors = null
-    throw err
-  })
-  cachedDefaultVendors = pending
-  return pending
+  if (cachedDefaultVendors && Date.now() - cachedDefaultVendors.at < VENDOR_CACHE_TTL_MS) {
+    return cachedDefaultVendors.promise
+  }
+  const entry: { at: number; promise: Promise<readonly VendorId[]> } = {
+    at: Date.now(),
+    promise: probeAvailableVendors(deps).catch((err) => {
+      if (cachedDefaultVendors === entry) cachedDefaultVendors = null
+      throw err
+    }),
+  }
+  cachedDefaultVendors = entry
+  return entry.promise
 }
 
 export function resetAvailableVendorsCache(): void {
   cachedDefaultVendors = null
-  cachedContribEngines = null
 }
 
 export async function installedEngineIds(deps: DetectDeps = defaultDeps): Promise<readonly VendorId[]> {
   const builtins = await detectAvailableVendors(deps)
-  const contrib = await detectContribEngines()
+  const contrib = detectContribEngines()
   return [...new Set([...builtins, ...getCustomEngineIds(), ...contrib])]
 }
 
@@ -165,12 +171,9 @@ export async function availableEngineIds(deps: DetectDeps = defaultDeps): Promis
   return (await installedEngineIds(deps)).filter((id) => !disabled.has(id))
 }
 
-let cachedContribEngines: Promise<readonly VendorId[]> | null = null
-
-function detectContribEngines(): Promise<readonly VendorId[]> {
-  if (cachedContribEngines) return cachedContribEngines
+function detectContribEngines(): readonly VendorId[] {
   const which: ((bin: string) => string | null) | undefined = globalThis.Bun?.which
-  cachedContribEngines = Promise.resolve([
+  return [
     ...(which
       ? CONTRIB_ENGINE_IDS.filter((id) => {
           const bin = CONTRIB_ENGINES[id]?.defaultCommand[0]
@@ -178,8 +181,7 @@ function detectContribEngines(): Promise<readonly VendorId[]> {
         })
       : []),
     ...pluginEngineIds(),
-  ])
-  return cachedContribEngines
+  ]
 }
 
 export async function detectClaudeAccount(deps: DetectDeps = defaultDeps): Promise<EngineAccountStatus<ClaudeAccount>> {

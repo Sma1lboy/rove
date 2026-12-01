@@ -10,6 +10,7 @@ import {
   worktreeDiff,
   worktreeRefs,
 } from "@sma1lboy/rove-client/worktree/review-read.ts"
+import { resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { type EngineIcon, engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
@@ -60,9 +61,14 @@ export interface EngineRow {
   readonly icon?: EngineIcon
 }
 
+export interface EngineQueryOptions {
+  readonly fresh?: boolean
+  readonly maxAgeMs?: number
+}
+
 export interface RoveOps {
   tasks(): Promise<TasksPayload>
-  engines(): Promise<readonly EngineRow[]>
+  engines(opts?: EngineQueryOptions): Promise<readonly EngineRow[]>
   repos(): Promise<readonly string[]>
   createTask(input: { repo: string; engine?: string; prompt?: string; title?: string }): Promise<{ taskId: string }>
   deleteTask(taskId: string, force: boolean, cascade?: boolean): Promise<{ status: string }>
@@ -158,23 +164,34 @@ export function createRoveOps(
   signals?: LiveRowSignals,
   api: BridgeApi = createBridgeApi(client),
 ): RoveOps {
-  let engineCache: { at: number; engines: readonly Omit<EngineRow, "enabled">[] } | null = null
-  let engineLoad: Promise<readonly Omit<EngineRow, "enabled">[]> | null = null
+  let engineCache: { at: number; freshAt: number; engines: readonly Omit<EngineRow, "enabled">[] } | null = null
+  let engineLoad: { fresh: boolean; promise: Promise<readonly Omit<EngineRow, "enabled">[]> } | null = null
 
-  const engines = async (): Promise<readonly EngineRow[]> => {
+  const engines = async (opts?: EngineQueryOptions): Promise<readonly EngineRow[]> => {
+    const forceFresh = opts?.fresh === true
+    const wantFresh = forceFresh || opts?.maxAgeMs !== undefined
+    const maxAge = opts?.maxAgeMs ?? (forceFresh ? 0 : ENGINE_CACHE_MS)
+    const now = Date.now()
+    const stamp = engineCache ? (wantFresh ? engineCache.freshAt : engineCache.at) : 0
     let rows: readonly Omit<EngineRow, "enabled">[]
-    if (engineCache && Date.now() - engineCache.at < ENGINE_CACHE_MS) rows = engineCache.engines
-    else {
-      engineLoad ??= loadEngines().finally(() => {
-        engineLoad = null
+    if (engineCache && maxAge > 0 && now - stamp < maxAge) {
+      rows = engineCache.engines
+    } else if (engineLoad && (!wantFresh || engineLoad.fresh)) {
+      rows = await engineLoad.promise
+    } else {
+      const entry = { fresh: wantFresh, promise: Promise.resolve<readonly Omit<EngineRow, "enabled">[]>([]) }
+      entry.promise = loadEngines(wantFresh).finally(() => {
+        if (engineLoad === entry) engineLoad = null
       })
-      rows = await engineLoad
+      engineLoad = entry
+      rows = await entry.promise
     }
     const off = getDisabledEngineIds()
     return rows.map((row) => ({ ...row, enabled: !off.includes(row.id) }))
   }
 
-  const loadEngines = async (): Promise<readonly Omit<EngineRow, "enabled">[]> => {
+  const loadEngines = async (fresh: boolean): Promise<readonly Omit<EngineRow, "enabled">[]> => {
+    resetAvailableVendorsCache()
     const res = await api.verb<{ engines: ReadonlyArray<Omit<EngineRow, "enabled">> }>("engine-list", [])
     const rows = await Promise.all(
       res.engines.map(async ({ id, name, command, protocol, builtin, models }) => {
@@ -193,7 +210,8 @@ export function createRoveOps(
         }
       }),
     )
-    engineCache = { at: Date.now(), engines: rows }
+    const at = Date.now()
+    engineCache = { at, freshAt: fresh ? at : (engineCache?.freshAt ?? 0), engines: rows }
     return rows
   }
 

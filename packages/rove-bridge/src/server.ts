@@ -37,6 +37,8 @@ import { serveWebFile } from "./web-static.ts"
 
 export type { BridgeDeps } from "./server-types.ts"
 
+const ENGINES_LIST_CACHE_MS = 2_000
+
 async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request): Promise<unknown> {
   const { ops } = deps
   const a = req.args
@@ -93,8 +95,14 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
     }
     case "tasks.list":
       return deps.feed.refresh()
-    case "engines.list":
-      return { engines: await ops.engines(), preferred: taskOpDeps.preferredEngine() }
+    case "engines.list": {
+      const fresh = !conn.enginesProbed
+      conn.enginesProbed = true
+      return {
+        engines: await ops.engines(fresh ? { fresh: true } : { maxAgeMs: ENGINES_LIST_CACHE_MS }),
+        preferred: taskOpDeps.preferredEngine(),
+      }
+    }
     case "repos.list":
       return { repos: await ops.repos() }
     case "task.create":
@@ -351,6 +359,7 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
         viewer: `bridge-${++nextViewer}`,
         who: `device=${who.name} from=${from}`,
         credential: who.credential,
+        enginesProbed: false,
         terminal: null,
         machineTerminals: new Map(),
         streamOwner: new Map(),

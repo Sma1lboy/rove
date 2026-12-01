@@ -64,6 +64,7 @@ export interface Conn {
   readonly viewer: string
   readonly who: string
   readonly credential: Credential
+  enginesProbed: boolean
   terminal: TerminalForwarder | null
   machineTerminals: Map<string, Promise<TerminalForwarder>>
   streamOwner: Map<string, TerminalForwarder>

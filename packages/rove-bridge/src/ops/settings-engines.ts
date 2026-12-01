@@ -1,4 +1,4 @@
-import { installedEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
+import { installedEngineIds, resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { type EngineStatus, detectEngineStatuses } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { type EngineIntegration, engineIntegrations } from "@sma1lboy/rove-core/engine/integration-status.ts"
 import {
@@ -38,7 +38,10 @@ export const realDeps: EngineDeps = {
       return undefined
     })
   },
-  installed: installedEngineIds,
+  installed: () => {
+    resetAvailableVendorsCache()
+    return installedEngineIds()
+  },
   statuses: detectEngineStatuses,
   integrations: engineIntegrations,
   engineName: engineDisplayName,

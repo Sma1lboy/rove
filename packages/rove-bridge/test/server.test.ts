@@ -449,3 +449,20 @@ describe("gate.answer", () => {
     expect((await c.call("gate.answer", { gateId: "nope" })).error?.code).toBe("BAD_ARGS")
   })
 })
+
+describe("engines.list", () => {
+  test("a fresh connection re-probes engines once, then coalesces follow-up reads on that socket", async () => {
+    const calls: unknown[] = []
+    const engines: RoveOps["engines"] = async (opts) => {
+      calls.push(opts)
+      return []
+    }
+    const h = start({ ops: { ...fakeOps(), engines } })
+    const first = await connect(h.url, AUTH)
+    await first.call("engines.list")
+    await first.call("engines.list")
+    const reloaded = await connect(h.url, AUTH)
+    await reloaded.call("engines.list")
+    expect(calls).toEqual([{ fresh: true }, { maxAgeMs: 2_000 }, { fresh: true }])
+  })
+})
