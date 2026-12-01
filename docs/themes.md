@@ -438,7 +438,7 @@ The banner and the Settings page both have **Switch to the default theme**.
 
 ### Examples
 
-Six packages to copy are in the repository. Each has a light and a dark palette,
+Seven packages to copy are in the repository. Each has a light and a dark palette,
 so each is offered as both the light and the dark theme. The web client draws
 a package's layout and components while that package is the pick for the mode
 on screen; switching mode swaps to the other pick's package (or to none) at
@@ -450,6 +450,7 @@ once.
 | [`receipt`](./examples/themes/receipt/) | A paper desk with three card columns. Sessions are tickets with a status stamp, the conversation is a structured log with tool output boxes, and the right panel prints the selected session as a receipt: one line per tool call with its time and duration, totals, a stamp, a barcode from the session id and a tear-off stub. |
 | [`subway`](./examples/themes/subway/) | A transit control room. Sessions are line tickets with a station dot per commit, and the right panel draws the selected branch as a subway line: a station per commit, a dashed stretch for uncommitted work, the pull request as the interchange back to the base, with the repo's other sessions as sibling lines, the changed files and the pull request's checks under the map. |
 | [`swimlane`](./examples/themes/swimlane/) | The right panel is a wide timeline with one lane per session and a block for each tool call, placed by its start and end and coloured by kind, with arcs from a session to the ones it started, a concurrency wave and the newest event under the lanes. Sessions are cards showing their latest tool call. |
+| [`mahjong`](./examples/themes/mahjong/) | Jade felt and carved ivory. Keeps Rove's rail and workspace as they are and turns the right panel into a playable four-player mahjong table (136 tiles, chow, pong, and four-sets-plus-pair wins) with your local engines seated around the table as bots, while keeping Rove's own panel views reachable from the tab bar. |
 | [`ticket-cards`](./examples/themes/ticket-cards/) | Floating card panes, an engine-tinted session row and a status strip. |
 | [`status-inspector`](./examples/themes/status-inspector/) | Extends `claude`, lays out two-line rail rows from fields alone, and adds a status header above the right panel. |
 
@@ -461,11 +462,13 @@ once.
 
 ![swimlane: session cards on the left and one time lane per session with a block per tool call](assets/themes/swimlane.png)
 
+![mahjong: jade felt and carved ivory mahjong table in the right panel with local engines seated around the table](assets/themes/mahjong.png)
+
 ![ticket-cards: floating card panes with engine-tinted session rows](assets/themes/ticket-cards.png)
 
 ![status-inspector: two-line rail rows and a status header above the right panel](assets/themes/status-inspector.png)
 
-All six are also hosted on rove.run, so they install without a checkout:
+All seven are also hosted on rove.run, so they install without a checkout:
 
 ```sh
 rove theme add https://rove.run/themes/zen.package.json --use
@@ -586,7 +589,7 @@ Ten more themes are hosted rather than bundled: `catppuccin`, `dracula`,
 rove theme add https://rove.run/themes/gruvbox.json
 ```
 
-The six [example packages](#examples) are hosted too, each as one file:
+The seven [example packages](#examples) are hosted too, each as one file:
 
 ```sh
 rove theme add https://rove.run/themes/receipt.package.json
