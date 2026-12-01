@@ -1,7 +1,8 @@
 import { t } from "../i18n/index.ts"
 import { openSessions } from "../layout.ts"
+import { openViewMenu } from "../rail-sort.ts"
 import { Chevron } from "./chevron.tsx"
-import { PROJECT_ADD, PROJECT_NAME, PROJECT_TOGGLE, projectChevron } from "./rail.ts"
+import { PROJECT_ADD, PROJECT_NAME, PROJECT_TOGGLE, PROJECT_TOOLS, projectChevron } from "./rail.ts"
 
 export function GroupActions(props: {
   label: string
@@ -30,11 +31,31 @@ export function GroupActions(props: {
         {!repo && <span className="truncate">{label}</span>}
         <Chevron right={collapsed} className={projectChevron(collapsed)} />
       </button>
-      {props.onNewTask && (
-        <button type="button" className={PROJECT_ADD} title={t("rail.newTask")} onClick={props.onNewTask}>
-          +
+      <span className={PROJECT_TOOLS}>
+        <button
+          type="button"
+          className={PROJECT_ADD}
+          title={t("rail.view.title")}
+          aria-label={t("rail.view.title")}
+          aria-haspopup="menu"
+          onClick={openViewMenu}
+        >
+          <svg className="size-3" viewBox="0 0 12 12" aria-hidden="true">
+            <path
+              d="M2 3.5h8M3.5 6h5M5 8.5h2"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.2"
+              strokeLinecap="round"
+            />
+          </svg>
         </button>
-      )}
+        {props.onNewTask && (
+          <button type="button" className={PROJECT_ADD} title={t("rail.newTask")} onClick={props.onNewTask}>
+            +
+          </button>
+        )}
+      </span>
     </>
   )
 }

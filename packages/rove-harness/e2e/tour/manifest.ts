@@ -217,6 +217,7 @@ export const MANIFEST: readonly Entry[] = [
   { id: "remove-confirm", caption: "Remove a session: confirm", steps: rowMenu("Fix login redirect loop", { click: "Remove session" }) },
   { id: "land-confirm", caption: "Land into base branch: confirm", steps: rowMenu("Add rate limiting to /auth", { click: "Land into base branch" }) },
   { id: "project-menu", caption: "Project header menu", steps: [{ right: "acme-api" }, { wait: { css: "[role=menuitem]" } }] },
+  { id: "rail-view-sort", caption: "Rail view menu › Sort by", steps: [{ click: { t: "rail.view.title" } }, { wait: { css: "[role=menuitem]" } }, { hover: "Sort by" }] },
 
   ...SECTION_GROUPS.flatMap((group) =>
     group.sections.map(
