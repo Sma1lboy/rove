@@ -1,7 +1,7 @@
 /**
  * The side panel's Chat tab: the engine's own conversation (`output.read` history + live `transcript.update`
  * pushes) as readable messages, newest at the bottom. Read only: typing goes to the terminal. A message's tool calls
- * fold behind a count; Copy takes one message, Export the thread, and the find box steps through matches.
+ * fold behind a count; Copy takes one message.
  */
 
 import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
@@ -225,14 +225,14 @@ export function TranscriptView({
   task,
   active,
   show = PLAIN,
-  bar = true,
+  bar = false,
 }: {
   model: AppModel
   task: TaskRow
   active: boolean
   /** What a theme package's transcript adds to each entry; the Chat tab adds nothing. */
   show?: TranscriptShow
-  /** The find box and Export above the thread. */
+  /** The find box and Export above the thread; a theme package asks for them, the Chat tab has neither. */
   bar?: boolean
 }) {
   useLocale()

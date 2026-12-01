@@ -164,7 +164,7 @@ const TERMINAL_ICON = (
 
 // Chat leads the panel kinds here: the desktop opens it from the side panel's + menu, the phone only from this sheet.
 /** What a session shows on a phone: the terminal, then the side panel's kinds. */
-export const VIEWS = ["terminal", "chat", ...LAUNCHED_KINDS] as const
+export const VIEWS = ["terminal", ...LAUNCHED_KINDS] as const
 export const viewName = (id: NarrowView): string => (id === "terminal" ? t("layout.narrowTerminal") : t(`panel.${id}`))
 
 /** Puts `view` of the session on the phone's screen, opening its panel column when it has none. */

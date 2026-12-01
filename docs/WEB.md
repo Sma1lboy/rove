@@ -102,7 +102,7 @@ the two share one token.
   assistant turns as Markdown, a message's tool calls folded behind their count
   (tool-only agent messages join the agent message before them), an attached
   image (Rove's `images[N]: /path` line, or one pasted into the engine) as a small preview that opens the full picture in a dialog (Esc or a click outside closes it), a copy button under each
-  message, a find box, an export button for the whole thread as Markdown, and live
+  message, and live
   incremental updates pushed over the bridge (`transcript.subscribe` /
   `transcript.update`, triggered by daemon hook events and transcript file
   changes, with polling kept as fallback). A palette conversation hit opens it scrolled to
