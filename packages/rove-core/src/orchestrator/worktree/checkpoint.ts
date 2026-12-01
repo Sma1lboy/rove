@@ -1,22 +1,3 @@
-/**
- * Checkpoints: file-only undo points for a managed task's worktree.
- *
- * Same technique as {@link salvageWorktree} — a throwaway index seeded from
- * HEAD, `add -A`, `write-tree`, `commit-tree` — so the real index, HEAD and the
- * branch are never touched. Unlike salvage, `.gitignore` is honoured in full:
- * a checkpoint covers what the agent edits, not `node_modules/` or `.env`.
- *
- *     refs/rove/checkpoints/<taskId>/<n>   commit whose tree = the working tree
- *
- * Refs live in the repo's common gitdir, so removing the worktree does not
- * remove them; {@link deleteTaskCheckpoints} does, when the task goes.
- *
- * Rewind is files-only and undoable: it checkpoints the current state first,
- * then lets git rewrite the tree with `read-tree --reset -u` over a throwaway
- * index seeded with that snapshot — git deletes exactly the paths the snapshot
- * has and the target lacks, so ignored files are never in its way.
- */
-
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import type {
   CheckpointRecord,
@@ -25,17 +6,14 @@ import type {
 } from "@sma1lboy/rove-daemon/daemon/checkpoint-contracts"
 import type { GitRunOpts, GitRunResult } from "./git.ts"
 
-/** The git primitive checkpoints borrow from the manager (same shape as `SalvageDeps`). */
 export interface CheckpointDeps {
   runGit(exec: ExecHost, args: readonly string[], opts: GitRunOpts): Promise<GitRunResult>
 }
 
-/** Newest checkpoints kept per task. */
 export const CHECKPOINT_RETENTION = 100
 
 const REF_ROOT = "refs/rove/checkpoints"
 
-/** Thrown with a `CODE: reason` message — the shape the CLI's `splitDaemonCode` parses. */
 export class CheckpointError extends Error {
   constructor(
     readonly code: "CHECKPOINT_NOT_FOUND" | "CHECKPOINT_FAILED",
@@ -50,7 +28,6 @@ export function checkpointRef(taskId: string, n: number): string {
   return `${REF_ROOT}/${taskId}/${n}`
 }
 
-// `git commit-tree` refuses without an identity, and a fresh sandbox HOME has none.
 const FALLBACK_IDENTITY = {
   GIT_AUTHOR_NAME: "Rove",
   GIT_AUTHOR_EMAIL: "rove@localhost",
@@ -58,14 +35,12 @@ const FALLBACK_IDENTITY = {
   GIT_COMMITTER_EMAIL: "rove@localhost",
 }
 
-/** Parse `rove checkpoint <n> [tabId] <iso>`; ids and the stamp hold no spaces. */
 function parseSubject(subject: string): { at: string; tabId?: string } {
   const parts = subject.trim().split(/\s+/).slice(3)
   const at = parts.pop() ?? ""
   return parts[0] ? { at, tabId: parts[0] } : { at }
 }
 
-/** Every checkpoint of `taskId`, oldest first (numeric order, not ref-name order). */
 export async function listCheckpoints(
   deps: CheckpointDeps,
   exec: ExecHost,
@@ -93,7 +68,6 @@ export async function listCheckpoints(
   return records.sort((a, b) => a.n - b.n)
 }
 
-/** The `160000` (gitlink) paths of `tree`: their contents are never captured. */
 async function gitlinkPaths(exec: ExecHost, deps: CheckpointDeps, cwd: string, tree: string): Promise<string[]> {
   const out = await deps.runGit(exec, ["ls-tree", "-r", tree], { cwd, allowFail: true, readOnly: true })
   if (out.exitCode !== 0) return []
@@ -104,10 +78,6 @@ async function gitlinkPaths(exec: ExecHost, deps: CheckpointDeps, cwd: string, t
     .filter((p) => p.length > 0)
 }
 
-/**
- * Run `body` with a throwaway index inside the git dir (never in the worktree,
- * where `add -A` would capture it), removed afterwards.
- */
 async function withTempIndex<T>(
   deps: CheckpointDeps,
   exec: ExecHost,
@@ -133,7 +103,6 @@ async function withTempIndex<T>(
   }
 }
 
-/** The tree of the working tree: tracked edits + untracked, minus ignored. */
 async function snapshotTree(
   deps: CheckpointDeps,
   exec: ExecHost,
@@ -141,14 +110,6 @@ async function snapshotTree(
   head: string,
 ): Promise<{ tree: string; uncaptured: string[] }> {
   const tree = await withTempIndex(deps, exec, cwd, async (gitIdx, indexPath) => {
-    // Seed from the worktree's real index: it carries stat data, so `add -A`
-    // only rehashes files that changed, and it lists every tracked path, so
-    // `.gitignore` cannot hide a tracked file (an empty index would snapshot
-    // it as a deletion). No index yet: seed from HEAD, which has the paths but
-    // no stat data. `cp -p` keeps the index's mtime: git treats an entry as
-    // possibly stale ("racily clean") only when it is not older than the index
-    // file, so a fresh mtime would let a same-size edit made just after the
-    // last index write look unchanged.
     const real = (
       await deps.runGit(exec, ["rev-parse", "--git-path", "index"], { cwd, allowFail: true, readOnly: true })
     ).stdout.trim()
@@ -170,11 +131,6 @@ async function headCommit(deps: CheckpointDeps, exec: ExecHost, cwd: string): Pr
   return out.exitCode === 0 ? out.stdout.trim() : ""
 }
 
-/**
- * Snapshot the working tree as checkpoint `max(n) + 1`, unless it already equals
- * the latest checkpoint's tree. Prunes past {@link CHECKPOINT_RETENTION}.
- * Throws {@link CheckpointError}; the daemon trigger logs, the verbs report.
- */
 export async function takeCheckpoint(
   deps: CheckpointDeps,
   exec: ExecHost,
@@ -205,7 +161,6 @@ export async function takeCheckpoint(
     if (commit.exitCode !== 0 || !sha)
       throw new CheckpointError("CHECKPOINT_FAILED", `commit-tree failed: ${commit.stderr.trim()}`)
     const ref = checkpointRef(taskId, n)
-    // Empty old value = create-only, so a concurrent writer can never be overwritten.
     if (
       (await deps.runGit(exec, ["update-ref", ref, sha, ""], { cwd: worktreePath, allowFail: true })).exitCode === 0
     ) {
@@ -224,7 +179,6 @@ async function deleteRefs(deps: CheckpointDeps, exec: ExecHost, cwd: string, ref
   for (const ref of refs) await deps.runGit(exec, ["update-ref", "-d", ref], { cwd, allowFail: true })
 }
 
-/** Drop all but the newest `keep` checkpoints of `taskId`; returns how many went. */
 export async function pruneCheckpoints(
   deps: CheckpointDeps,
   exec: ExecHost,
@@ -243,7 +197,6 @@ export async function pruneCheckpoints(
   return doomed.length
 }
 
-/** Remove every checkpoint ref of a deleted task; returns how many went. */
 export async function deleteTaskCheckpoints(
   deps: CheckpointDeps,
   exec: ExecHost,
@@ -260,11 +213,6 @@ export async function deleteTaskCheckpoints(
   return all.length
 }
 
-/**
- * Re-key `fromId`'s checkpoints under `toId` when a workspace changes owner (a
- * deleted owner's heir inherits the directory, and the history with it). An
- * existing `toId` ref is never overwritten; returns how many moved.
- */
 export async function moveTaskCheckpoints(
   deps: CheckpointDeps,
   exec: ExecHost,
@@ -285,11 +233,6 @@ export async function moveTaskCheckpoints(
   return moved
 }
 
-/**
- * Make the working tree equal checkpoint `n`'s tree, files only. Checkpoints the
- * current state first (reported as `undo`) so the rewind is itself undoable.
- * HEAD and the branch stay; the index is reset to HEAD.
- */
 export async function rewindTo(
   deps: CheckpointDeps,
   exec: ExecHost,
@@ -301,21 +244,17 @@ export async function rewindTo(
   const target = (await listCheckpoints(deps, exec, worktreePath, taskId)).find((c) => c.n === n)
   if (!target) throw new CheckpointError("CHECKPOINT_NOT_FOUND", `task ${taskId} has no checkpoint ${n}`)
 
-  // Unchanged since the latest checkpoint → that one already is the undo point.
   const taken = await takeCheckpoint(deps, exec, worktreePath, taskId, { now: opts.now })
   const undo = taken.checkpoint
   const uncaptured = taken.created ? taken.uncaptured : []
 
   await withTempIndex(deps, exec, worktreePath, async (gitIdx) => {
-    // The seed names every path currently on disk; `--reset -u` then removes
-    // those the target lacks and writes those it has.
     if ((await gitIdx(["read-tree", undo.tree])).exitCode !== 0)
       throw new CheckpointError("CHECKPOINT_FAILED", "read-tree (current) failed")
     const res = await gitIdx(["read-tree", "--reset", "-u", target.tree])
     if (res.exitCode !== 0) throw new CheckpointError("CHECKPOINT_FAILED", `read-tree failed: ${res.stderr.trim()}`)
   })
 
-  // The real index goes back to HEAD; the branch has not moved.
   const head = await headCommit(deps, exec, worktreePath)
   await deps.runGit(exec, head ? ["reset", "-q"] : ["read-tree", "--empty"], { cwd: worktreePath, allowFail: true })
   return { target, undo, uncaptured }

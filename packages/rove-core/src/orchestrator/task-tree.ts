@@ -1,4 +1,3 @@
-/** Task-tree and shared-workspace helpers; one implementation shared with the daemon. */
 export {
   childrenOf,
   deletionTargets,

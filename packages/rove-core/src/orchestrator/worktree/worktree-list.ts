@@ -1,5 +1,3 @@
-/** `git worktree list --porcelain` parser (not the `git status --porcelain` format). */
-
 export interface RawWorktree {
   path?: string
   head?: string
@@ -8,17 +6,6 @@ export interface RawWorktree {
   bare?: boolean
 }
 
-/**
- * `man git-worktree`, "PORCELAIN FORMAT":
- *   worktree <path>
- *   HEAD <sha>
- *   branch refs/heads/<name>     # OR
- *   detached
- *   bare                         # OR
- *   locked [<reason>]
- *   prunable [<reason>]
- *   <blank line separates records>
- */
 export function parseWorktreeListPorcelain(out: string): RawWorktree[] {
   const records: RawWorktree[] = []
   let current: RawWorktree | null = null

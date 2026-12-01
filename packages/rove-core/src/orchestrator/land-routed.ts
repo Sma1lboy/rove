@@ -1,5 +1,3 @@
-/** `Orchestrator.landTask` past its checks: one repo lands through `land.ts`, several through `land-multi.ts`. */
-
 import { pickRepos } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { canonPath } from "./core-helpers.ts"
@@ -17,7 +15,6 @@ export interface LandRoutedDeps {
 
 export async function landRouted(task: Task, opts: LandTaskOpts, deps: LandRoutedDeps): Promise<LandResult> {
   pickRepos(task, opts.repo)
-  // Sharers keep running in the directory a land would unlink.
   const sharing = (landed: Task, path: string): boolean =>
     deps
       .list()

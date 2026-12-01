@@ -12,10 +12,8 @@ import type { DisposeTarget, MaterializeSpec, WorkspaceBackend, WorkspaceHandle 
 
 const run = promisify(execFile)
 
-/** Can `from`'s volume clone files into `toDir`? Injected so a test can stand in a volume that cannot. */
 export type CloneProbe = (from: string, toDir: string) => Promise<boolean>
 
-/** Clone each top-level `entries` path (absolute) into the directory `to`. Throws if any cannot be cloned. */
 export type CloneEntries = (entries: readonly string[], to: string) => Promise<void>
 
 export interface CowCloneDeps {
@@ -23,10 +21,8 @@ export interface CowCloneDeps {
   readonly cloneEntries?: CloneEntries
 }
 
-/** One `cp` per chunk keeps argv far below ARG_MAX on a repo with thousands of top-level entries. */
 const CP_CHUNK = 200
 
-/** `cp -c` is APFS clonefile(2); `--reflink=always` is FICLONE and fails instead of silently copying. */
 function cloneFlags(): readonly string[] | null {
   if (process.platform === "darwin") return ["-c", "-R", "-P"]
   if (process.platform === "linux") return ["--reflink=always", "-a"]
@@ -48,23 +44,17 @@ const cpClone: CloneEntries = async (entries, to) => {
 
 const probeCache = new Map<string, Promise<boolean>>()
 
-/**
- * One clone that must succeed or fail, never degrade: `cp -c` quietly copies when the volumes cannot clone
- * (macOS exits 0 across volumes), so the macOS probe calls clonefileat(2) itself, as clone-ignored.ts does.
- */
 async function cloneOneFile(source: string, target: string): Promise<void> {
   if (process.platform === "darwin") await run("/usr/bin/perl", ["-e", CLONEFILEAT_PERL, source, target])
   else if (process.platform === "linux") await run("cp", ["--reflink=always", source, target])
   else throw new Error(`no clone primitive on ${process.platform}`)
 }
 
-/** Tries to clone one of the parent's own files into the destination; cached per source/destination volume pair. */
 const volumeProbe: CloneProbe = (from, toDir) => {
   const key = `${statSync(from).dev}:${statSync(toDir).dev}`
   let known = probeCache.get(key)
   if (!known) {
     known = (async () => {
-      // The worktree's `.git` file: tiny, always there, and read-only to us.
       const probe = path.join(toDir, `.rove-clone-probe-${process.pid}`)
       try {
         await cloneOneFile(path.join(from, ".git"), probe)
@@ -85,12 +75,6 @@ async function git(cwd: string, args: readonly string[]): Promise<string> {
   return stdout.trim()
 }
 
-/**
- * A git worktree whose files are a copy-on-write clone of another task's worktree, so a fork keeps the parent's
- * uncommitted, staged and gitignored files. Cloning is near-instant and costs no disk until either side writes.
- * A materialisation without a fork source (a vanished directory coming back later) is a plain worktree on the
- * task's own branch: re-cloning the parent's present state into an old task would be wrong.
- */
 export class CowCloneBackend implements WorkspaceBackend {
   readonly id = "cow-clone"
   readonly capabilities = WORKSPACE_CAPABILITIES["cow-clone"]
@@ -118,7 +102,6 @@ export class CowCloneBackend implements WorkspaceBackend {
       )
     }
     const head = await git(parent, ["rev-parse", "HEAD"])
-    // No checkout: the tree comes from the clone, so the fork sees the parent's working files, not HEAD's.
     await git(spec.repo, ["worktree", "add", "--no-checkout", "-b", spec.branch, target, head])
     try {
       const entries = (await fs.readdir(parent))
@@ -133,19 +116,16 @@ export class CowCloneBackend implements WorkspaceBackend {
     return { backend: this.id, path: target }
   }
 
-  /** The index is per worktree and lives in its gitdir: copying it keeps staged state, then refresh re-stats the cloned files. */
   private async carryIndex(parent: string, target: string): Promise<void> {
     const indexOf = (dir: string) => git(dir, ["rev-parse", "--path-format=absolute", "--git-path", "index"])
     try {
       await fs.copyFile(await indexOf(parent), await indexOf(target))
       await git(target, ["update-index", "-q", "--refresh"])
     } catch {
-      // No usable index to carry: unstaged-but-present is still right, only staging is lost.
       await git(target, ["reset", "-q"])
     }
   }
 
-  /** Undo this call's own half-built worktree and the branch it cut; nothing else of the user's is touched. */
   private async discard(repo: string, target: string, branch: string): Promise<void> {
     await git(repo, ["worktree", "remove", "--force", target]).catch(() => {})
     await fs.rm(target, { recursive: true, force: true })

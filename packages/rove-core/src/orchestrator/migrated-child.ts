@@ -1,9 +1,3 @@
-/**
- * Rows for the engine-tab → child-task migration: a parent's extra engine
- * conversation becomes a shared child, and the alias that points it at a
- * still-running parent-keyed PTY comes and goes here.
- */
-
 import { PLACEHOLDER_TASK_TITLE, sanitizeTaskTitle } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { MigratedChildInput } from "@sma1lboy/rove-daemon/daemon/child-contracts"
@@ -13,7 +7,6 @@ import { TaskDeletingError, TaskNotFoundError } from "./errors.ts"
 import type { TaskIndexStore } from "./index/store.ts"
 import { sharedChildRow } from "./spawn-child.ts"
 
-/** The parent's directory as recorded: a boot-time migration must not run `git worktree add`. */
 export async function createMigratedChildRow(
   deps: { store: TaskIndexStore },
   input: MigratedChildInput,
@@ -22,7 +15,6 @@ export async function createMigratedChildRow(
   if (!parent) throw new TaskNotFoundError(input.parentTaskId)
   if (parent.deletion) throw new TaskDeletingError(String(parent.id))
 
-  // A tab that pinned no engine ran what its parent runs.
   const inherit = !input.vendor && !input.command
   const row = sharedChildRow(parent, parent.worktreePath, {
     parentTaskId: lineageRootId(deps.store.list(), parent.id),

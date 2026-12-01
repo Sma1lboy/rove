@@ -1,10 +1,3 @@
-/**
- * `spawnChildTask`: a new conversation as a child of an existing task, either
- * in the parent's own directory (a shared child) or in a fresh worktree cut
- * from the parent's current branch tip. Takes its collaborators, not the
- * Orchestrator.
- */
-
 import { isAbsolute, relative, resolve, sep } from "node:path"
 import { PLACEHOLDER_TASK_TITLE, sanitizeTaskTitle } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { isGitRepo, isRemoteRepoKey, resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
@@ -40,13 +33,10 @@ export interface SpawnChildDeps {
   readonly store: TaskIndexStore
   readonly worktrees: Pick<GitWorktreeManager, "dirtyPaths" | "remove">
   readonly createTask: (input: CreateTaskInput) => Promise<Task>
-  /** Materialises a managed task's worktree (a sharer resolves to its owner's). */
   readonly ensureWorktree: (id: TaskId) => Promise<string>
 }
 
-/** Fields the caller picks for a child; everything else comes from the parent. */
 export interface ChildRowFields {
-  /** The tree parent: the spawning task's top-level ancestor ({@link lineageRootId}). */
   readonly parentTaskId: string
   readonly title: string
   readonly vendor: Task["vendor"]
@@ -59,7 +49,6 @@ export interface ChildRowFields {
   readonly groupId?: string
 }
 
-/** The row of a child that shares `parent`'s directory (`workspace`), owner resolved through the parent's own sharing. */
 export function sharedChildRow(parent: Task, workspace: string, fields: ChildRowFields): TaskCreateInput {
   const command = fields.command?.trim()
   return {
@@ -68,7 +57,6 @@ export function sharedChildRow(parent: Task, workspace: string, fields: ChildRow
     worktreePath: workspace,
     status: "backlog",
     kind: parent.kind === "task" ? "task" : "dir",
-    // A child lists under its parent, so it sits in the parent's group: Ungrouped too.
     ...(isUngrouped(parent) ? { noProject: true } : {}),
     title: fields.title,
     vendor: fields.vendor,
@@ -93,13 +81,11 @@ export async function spawnChildTaskRow(deps: SpawnChildDeps, input: SpawnChildI
   if (isRemoteRepoKey(found.repo)) throw new RemoteParentUnsupportedError(String(found.id))
   if (input.isolateIn && !input.worktree) throw new Error("INVALID_SPAWN: isolateIn needs a worktree child")
 
-  // A lazy managed parent has no directory until first entered.
   const workspace = found.kind === "task" ? await deps.ensureWorktree(found.id) : found.worktreePath
   const parent = deps.store.get(found.id) ?? found
   const cwd = taskCwd({ worktreePath: workspace, cwdSubpath: parent.cwdSubpath })
   const links = scanLinkedRepos(cwd)
 
-  // A child with neither engine field set runs what its parent runs.
   const inherit = !input.vendor && !input.command
   const common = {
     parentTaskId: lineageRootId(deps.store.list(), parent.id),
@@ -127,7 +113,6 @@ export async function spawnChildTaskRow(deps: SpawnChildDeps, input: SpawnChildI
   const sub = relative(canonPath(top), canonPath(sourceDir))
   const cwdSubpath = sub && !sub.split(sep).includes("..") && !isAbsolute(sub) ? sub : undefined
   const baseRef = input.baseRef?.trim() || headCommit(sourceDir)
-  // Keep a managed parent's own repo key; a dir or linked repo resolves to its primary checkout.
   const repo = source || parent.kind === "dir" ? resolveMainRepoRoot(sourceDir) : gitRepoOf(parent)
   const parentDirty = await isDirty(deps, sourceDir)
 
@@ -149,17 +134,14 @@ export async function spawnChildTaskRow(deps: SpawnChildDeps, input: SpawnChildI
     branch: input.branch,
     worktreeName: input.worktreeName,
   })
-  // A moved parent's child is cut from the repo that owns the checkout but shows under the parent's project.
   if (!source && parent.gitRepo) await deps.store.update(child.id, { repo: parent.repo, gitRepo: parent.gitRepo })
   if (input.lazy) {
     if (input.prompt) await deps.store.update(child.id, { prompt: input.prompt })
     return { task: deps.store.get(child.id) ?? child, parentDirty, sharedLinks: source ? [] : links.map((l) => l.name) }
   }
-  // Eager, so a refused checkout surfaces here and never leaves a pathless child.
   try {
     await deps.ensureWorktree(child.id)
   } catch (err) {
-    // A checkout that got as far as the row is brand new: take it and its fresh branch down too.
     const partial = deps.store.get(child.id)
     if (partial?.worktreePath) {
       await deps.worktrees
@@ -179,7 +161,6 @@ export async function spawnChildTaskRow(deps: SpawnChildDeps, input: SpawnChildI
   return { task, parentDirty, sharedLinks: source ? [] : links.map((l) => l.name) }
 }
 
-/** `--isolate-in` names a top-level link: by name, or by a path that resolves to one directly under `cwd`. */
 function requireLink(links: readonly LinkedRepo[], isolateIn: string, cwd: string): LinkedRepo {
   const name = isAbsolute(isolateIn) || isolateIn.includes("/") ? relative(cwd, resolve(cwd, isolateIn)) : isolateIn
   const link = links.find((l) => l.name === name)
@@ -195,7 +176,6 @@ function gitOut(cwd: string, args: readonly string[]): string {
   return git(args, { cwd, readOnly: true }).stdout.trim()
 }
 
-/** Unreadable status reads as clean: the flag is advisory, never a reason to refuse a spawn. */
 async function isDirty(deps: SpawnChildDeps, dir: string): Promise<boolean> {
   try {
     return (await deps.worktrees.dirtyPaths(dir)).length > 0
