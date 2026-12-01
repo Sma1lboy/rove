@@ -115,7 +115,9 @@ the two share one token.
   footer, a choice it waits on, a queued message), not from the session's
   status. The reply is typed out word by word at the pace Claude writes, each
   word fading in; a message sent while the turn runs shows dimmed until Claude
-  takes it. A choice Claude is waiting on (a question
+  takes it. A line that folds several
+  steps ("Thought for 34s, ran 3 shell commands") opens to the thinking and the
+  calls it stands for, once the engine has written them to its history. A choice Claude is waiting on (a question
   with options, a permission prompt, a confirmation) shows as a card under the
   thread with what it is about (the command a permission prompt would run), and
   picking an option there answers it; a multi-choice question ticks options and

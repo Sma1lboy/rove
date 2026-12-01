@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { parseClaudeScreen } from "@sma1lboy/rove-core/engine/claude-code-local/screen-chat.ts"
 import type { ScreenBlock, ScreenRow, ScreenRun } from "@sma1lboy/rove-core/types/screen-chat.ts"
-import { appended, freshBlocks, liveTail, screenIsLive, typedBlocks } from "../src/screen-chat.ts"
+import { appended, freshBlocks, liveTail, noteDetails, screenIsLive, typedBlocks } from "../src/screen-chat.ts"
 import type { Entry } from "../src/transcript-data.ts"
 
 const WHITE = "#ffffff"
@@ -429,6 +429,49 @@ describe("the typing effect", () => {
     ])
     expect(narrower.working).toBe(true)
     expect(parseClaudeScreen([row({ text: "⏺", fg: WHITE }, " Done."), row(), ...PROMPT]).working).toBe(false)
+  })
+})
+
+describe("what a folded line stands for", () => {
+  const entry = (index: number, role: Entry["role"], text: string, tools: string[] = []): Entry => ({
+    index,
+    role,
+    at: "",
+    text,
+    tools: tools.map((name) => ({ callId: name, name, summary: "" })),
+  })
+  const said = (text: string): ScreenBlock => ({ kind: "text", parts: [{ kind: "para", inline: [{ text }] }] })
+  const note = (text: string): ScreenBlock => ({ kind: "note", text })
+  const open: ScreenBlock = { kind: "tool", name: "Update", arg: "a.ts", state: "ok", result: [], diff: [] }
+
+  test("the calls and thoughts history holds between the messages around it, in order and past the calls shown open", () => {
+    const history = [
+      entry(1, "user", "please fix the greeting"),
+      entry(3, "assistant", "", ["Read", "Grep"]),
+      entry(4, "assistant", "I will change the greeting now."),
+      entry(5, "assistant", "", ["Bash-1"]),
+      entry(6, "assistant", "", ["Update"]),
+      entry(7, "assistant", "", ["Bash-2", "Bash-3"]),
+      entry(8, "assistant", "Everything is done and checked."),
+    ]
+    const thoughts = new Map([[2, { text: "look first" }]])
+    const blocks = [
+      { kind: "user", parts: [{ kind: "para", inline: [{ text: "please fix the greeting" }] }] } as ScreenBlock,
+      note("Thought for 2s, read 1 file, searched for 1 pattern"),
+      said("I will change the greeting now."),
+      note("Ran 1 shell command"),
+      open,
+      note("Ran 2 shell commands"),
+      said("Everything is done and checked."),
+    ]
+    const names = (at: number) =>
+      noteDetails(history, thoughts, blocks)
+        .get(at)
+        ?.tools.map((tool) => tool.name)
+    expect(names(1)).toEqual(["Read", "Grep"])
+    expect(noteDetails(history, thoughts, blocks).get(1)?.thoughts).toEqual(["look first"])
+    expect(names(3)).toEqual(["Bash-1"])
+    expect(names(5)).toEqual(["Bash-2", "Bash-3"])
   })
 })
 
