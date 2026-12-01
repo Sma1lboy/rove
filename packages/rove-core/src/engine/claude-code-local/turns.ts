@@ -1,21 +1,8 @@
-/**
- * Claude Code's {@link EngineTurnReader}: per-turn telemetry from its JSONL.
- *
- * A `user` record with real prompt content opens a turn; following `assistant`
- * records belong to it until the next such `user` record. Tool-result `user`
- * records are the engine feeding itself mid-turn and open nothing.
- *
- * Usage is summed per assistant MESSAGE id, not per record: Claude repeats the
- * SAME `message.usage` on each content-block record, so summing records
- * multiplies cost by block count. `model` is the last one seen.
- */
-
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { AgentTurn } from "../agent-turn.ts"
 import { isJsonlLineWithinBound, readTextFileBounded } from "../file-bounds.ts"
 import { isSyntheticClaudeRecord, trackClaudeSideRequest } from "./synthetic.ts"
 
-/** A human prompt: non-empty string content, or not purely `tool_result` blocks. */
 function opensTurn(content: unknown): boolean {
   if (typeof content === "string") return content.trim().length > 0
   if (!Array.isArray(content)) return false
@@ -35,7 +22,6 @@ interface Draft {
   model?: string
   startedAt: number
   endedAt: number
-  /** Per assistant `message.id` — Claude repeats one usage across a message's records. */
   usageByMessage: Map<string, Usage>
 }
 
@@ -54,7 +40,6 @@ function readUsage(v: unknown): Usage | undefined {
 }
 
 function finish(draft: Draft): AgentTurn | null {
-  // No assistant reply (interrupted early) → no id, nothing to attribute.
   if (!draft.id) return null
   const totals: Usage = {
     input_tokens: 0,
@@ -78,7 +63,6 @@ function finish(draft: Draft): AgentTurn | null {
   }
 }
 
-/** Completed turns, oldest-first. `fallbackSessionId` covers records omitting `sessionId`. */
 export function parseClaudeTurns(raw: string, fallbackSessionId = ""): AgentTurn[] {
   const out: AgentTurn[] = []
   let draft: Draft | null = null
@@ -117,14 +101,11 @@ export function parseClaudeTurns(raw: string, fallbackSessionId = ""): AgentTurn
     draft.endedAt = at
     if (typeof inner.model === "string") draft.model = inner.model
     const messageId = typeof inner.id === "string" ? inner.id : ""
-    // Id = LAST assistant message: stable across re-reads, unique per turn.
     if (messageId) draft.id = messageId
     const usage = readUsage(inner.usage)
     if (usage && messageId) draft.usageByMessage.set(messageId, usage)
   }
 
-  // The trailing draft counts: this read is triggered on Stop. A still-running
-  // turn re-reads next time and dedupes on the same message id.
   if (draft) {
     const done = finish(draft)
     if (done) out.push(done)
@@ -132,7 +113,6 @@ export function parseClaudeTurns(raw: string, fallbackSessionId = ""): AgentTurn
   return out
 }
 
-/** Bounded read + {@link parseClaudeTurns}. Never throws; unreadable → no turns. */
 export async function readClaudeTurns(transcriptPath: string): Promise<readonly AgentTurn[]> {
   try {
     const raw = await readTextFileBounded(transcriptPath)

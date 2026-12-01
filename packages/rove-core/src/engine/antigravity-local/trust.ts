@@ -1,15 +1,3 @@
-/**
- * Antigravity CLI workspace trust. A first launch in an unseen directory asks
- * "Do you trust the contents of this project?", which a hosted session can't
- * answer. The worktree comes from a repo the user already runs sessions in, so
- * pre-accepting is the same trust domain, as for claude/codex/copilot.
- *
- * The store is `~/.gemini/antigravity-cli/settings.json` → `trustedWorkspaces`,
- * an array of absolute paths. Verified against agy 1.5.17: answering "Yes, I
- * trust this folder" appends the path there, and a pre-written entry boots
- * straight to the prompt.
- */
-
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { updateSharedJsonSync } from "../shared-config-write.ts"
@@ -22,7 +10,6 @@ export function trustAntigravityWorktree(worktreePath: string, home: string = ho
       try {
         return JSON.parse(raw) as Record<string, unknown>
       } catch {
-        // The file also holds the user's settings: leave an unreadable one alone.
         return undefined
       }
     },

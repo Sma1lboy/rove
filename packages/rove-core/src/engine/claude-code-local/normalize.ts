@@ -1,20 +1,5 @@
-/**
- * Claude Code on-disk / stream-json content blocks → neutral {@link ContentBlock}.
- *
- * Drop-list (silently elided from output):
- *   - `image` blocks (rove doesn't render images yet)
- *   - `redacted_thinking` (no usable text)
- *   - any unknown block type
- */
-
 import type { ContentBlock } from "@sma1lboy/rove-core/types/content.ts"
 
-/**
- * Coerce a Claude `content` field into neutral blocks. Shapes on disk:
- *   - `string`                                → single text block
- *   - `Array<string | { type, ... }>`         → element-wise normalization
- *   - anything else (null, object, number)    → empty list
- */
 export function normalizeClaudeContent(content: unknown): ContentBlock[] {
   if (typeof content === "string") {
     return content.length > 0 ? [{ type: "text", text: content }] : []
@@ -58,7 +43,6 @@ export function normalizeClaudeContent(content: unknown): ContentBlock[] {
     if (b.type === "thinking" && typeof b.thinking === "string") {
       out.push({ type: "thinking", text: b.thinking })
     }
-    // Unknown / image / redacted_thinking — drop.
   }
   return out
 }

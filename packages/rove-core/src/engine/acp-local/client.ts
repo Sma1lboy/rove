@@ -1,9 +1,3 @@
-/**
- * Zero-dependency ACP JSON-RPC 2.0 NDJSON client over an arbitrary Readable/Writable pair.
- * Handles `initialize`, `session/new`, `session/load`, `session/prompt`, `session/cancel`,
- * inbound `session/update` notifications, and inbound `session/request_permission` requests.
- */
-
 import type { Readable, Writable } from "node:stream"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
@@ -51,7 +45,6 @@ export class AcpClient {
     this.input.on("error", this.onError)
   }
 
-  /** Perform the ACP `initialize` handshake and return the agent's negotiated capabilities + info. */
   initialize(clientInfo = { name: "rove", version: CURRENT_VERSION }): Promise<AcpInitializeResult> {
     return this.request<AcpInitializeResult>("initialize", {
       protocolVersion: ACP_PROTOCOL_VERSION,
@@ -82,7 +75,6 @@ export class AcpClient {
     })
   }
 
-  /** Send a `session/cancel` notification to interrupt an in-flight turn. */
   cancel(sessionId: string): void {
     this.notify("session/cancel", { sessionId })
   }
@@ -130,14 +122,12 @@ export class AcpClient {
     try {
       raw = JSON.parse(line)
     } catch {
-      // Non-JSON diagnostic lines on stdout are ignored rather than crashing the stream.
       return
     }
     if (!isObject(raw)) return
     const hasId = typeof raw.id === "number" || typeof raw.id === "string"
     const hasMethod = typeof raw.method === "string"
 
-    // Response to an outbound client → agent request.
     if (hasId && !hasMethod) {
       const pending = this.pending.get(raw.id as number | string)
       if (!pending) return
@@ -152,7 +142,6 @@ export class AcpClient {
       return
     }
 
-    // Inbound agent → client notification (`session/update`).
     if (hasMethod && !hasId) {
       if (raw.method === "session/update" && isObject(raw.params)) {
         const sessionId = typeof raw.params.sessionId === "string" ? raw.params.sessionId : ""
@@ -164,7 +153,6 @@ export class AcpClient {
       return
     }
 
-    // Inbound agent → client request (e.g. `session/request_permission`).
     if (hasMethod && hasId) {
       void this.handleInboundRequest(raw.id as number | string, raw.method as string, raw.params)
     }

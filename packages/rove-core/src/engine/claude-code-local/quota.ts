@@ -1,13 +1,3 @@
-/**
- * Claude subscription-quota probe: when does the exhausted window reset? Lets
- * the quota-resume runner schedule a continue prompt after a `rate_limit` hook.
- *
- * Mirrors the CLI's `/usage` contract (OAuth beta header; unknown clients are
- * rejected). Token from macOS Keychain, then `~/.claude/.credentials.json` (or
- * `$CLAUDE_CONFIG_DIR`'s). Tokens are only READ: racing the CLI's refresh-token
- * rotation can log the user out, so an expired token just means no probe.
- */
-
 import { homedir, userInfo } from "node:os"
 import path from "node:path"
 import { spawnCapture } from "@sma1lboy/rove-core/lib/poll-scheduling.ts"
@@ -21,7 +11,6 @@ const OAUTH_USER_AGENT = "claude-cli/2.1.198 (external, cli)"
 const USAGE_TIMEOUT_MS = 10_000
 const KEYCHAIN_SERVICE = "Claude Code-credentials"
 
-/** One row of the usage response's `limits[]` array (stable across codenames). */
 interface UsageLimit {
   readonly kind?: string
   readonly percent?: number
@@ -35,7 +24,6 @@ export interface ClaudeUsagePayload {
   readonly seven_day?: { readonly utilization?: number; readonly resets_at?: number | string | null } | null
 }
 
-/** Parse `resets_at` in any form the API emits: epoch seconds, epoch ms, ISO. */
 export function parseResetsAtMs(value: number | string | null | undefined): number | null {
   if (value == null) return null
   const numeric = typeof value === "number" ? value : /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : null
@@ -49,14 +37,11 @@ export function parseResetsAtMs(value: number | string | null | undefined): numb
 
 const clampPercent = (value: number): number => Math.min(100, Math.max(0, Math.round(value)))
 
-/** Display label for a raw window kind ("5h" / "7d" / a scoped model name). */
 function windowLabel(kind: string, scopeModel: string | null | undefined): string {
   if (kind === "weekly_scoped" && scopeModel) return scopeModel
   return kind.startsWith("weekly") || kind.startsWith("seven_day") ? "7d" : "5h"
 }
 
-/** Usage response → neutral windows. Prefers `limits[]` (stable shape; top-level
- *  codenames churn), falling back to legacy `five_hour`/`seven_day`. */
 export function usageFromClaudePayload(payload: ClaudeUsagePayload, capturedAt: number): EngineQuotaUsage {
   const windows: EngineQuotaWindow[] = []
   if (payload.limits?.length) {
@@ -125,10 +110,6 @@ async function readKeychainCredentials(): Promise<OAuthCredentials | null> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 3000)
   try {
-    // `-a` is load-bearing: one service can hold SEVERAL items (a stale
-    // `acct=unknown` row beside today's login), and service-only returns
-    // whichever scans first. The CLI pairs `-a $USER` with `-s`
-    // (refs/claude-code `macOsKeychainStorage.ts`).
     const result = await spawnCapture(
       "security",
       ["find-generic-password", "-a", userInfo().username, "-w", "-s", KEYCHAIN_SERVICE],
@@ -143,11 +124,6 @@ async function readKeychainCredentials(): Promise<OAuthCredentials | null> {
   }
 }
 
-/**
- * The freshest CLI login this process would resolve. An isolated
- * `CLAUDE_CONFIG_DIR` profile ignores the default Keychain/`~/.claude` login
- * (the CLI does the same), so only that profile's file is consulted.
- */
 async function readAccessToken(): Promise<string | null> {
   const configDir = process.env.CLAUDE_CONFIG_DIR?.trim()
   if (configDir) {
@@ -158,9 +134,6 @@ async function readAccessToken(): Promise<string | null> {
   return candidates.find((c): c is OAuthCredentials => c != null && isFresh(c))?.accessToken ?? null
 }
 
-/** Quota windows, or null when unfetchable. Never throws. The endpoint is
- *  itself rate-limited: never call on a hot path (the daemon's usage cache
- *  enforces min-interval + backoff). */
 export async function fetchClaudeQuotaUsage(now: () => number = Date.now): Promise<EngineQuotaUsage | null> {
   const token = await readAccessToken().catch(() => null)
   if (!token) return null

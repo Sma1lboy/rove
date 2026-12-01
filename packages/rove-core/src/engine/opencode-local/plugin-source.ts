@@ -1,49 +1,11 @@
-/**
- * The Rove activity plugin Rove WRITES into an OpenCode-family config
- * directory — the opencode/kilo half of the hook channel, as source text.
- *
- * Why a generated module instead of a settings merge: these CLIs have no hook
- * TABLE to edit. Their extension point is an ES module discovered from
- * `<config dir>/{plugin,plugins}/*.js`, whose exported function is called once
- * per server start and returns an object of named lifecycle handlers. The two
- * handlers below are the whole surface Rove needs:
- *
- *   chat.message  → a user message entered the session (the turn began)
- *   event         → the CLI's own event bus, one `type` per lifecycle edge
- *
- * Event → verb:
- *
- *   session.created                    → session-start   (identity)
- *   chat.message, tool/permission/question replies, session.status(active)
- *                                      → turn-start      (running)
- *   permission.asked / question.asked  → awaiting-input   (blocked on a human)
- *   session.error                      → turn-failed
- *   session.idle / session.status(idle) → turn-complete
- *   session.compacted                  → post-compact
- *
- * EXACTLY ONE named export. The loader's legacy path walks every export of the
- * module and registers each one, so a second export (a helper, a constant)
- * either throws "Plugin export is not a function" or registers the plugin
- * twice and doubles every report.
- *
- * `tool.execute.before` / `.after` are deliberately NOT subscribed: they would
- * only re-assert "running", once per tool call, at the cost of a process spawn
- * each time.
- */
-
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { ROVE_HOOK_VERSION } from "../json-hooks.ts"
 
 export interface OpencodePluginSourceOptions {
   readonly vendor: VendorId
-  /** argv prefix that reaches `rove hook <verb>` (see `rove-core/src/lib/invocation.ts`). */
   readonly invocation: readonly string[]
 }
 
-/**
- * Render the plugin module. Pure: the same options always produce the same
- * bytes, which is what lets the installer skip the write when nothing changed.
- */
 export function renderOpencodePluginSource(opts: OpencodePluginSourceOptions): string {
   const { vendor, invocation } = opts
   return `/**

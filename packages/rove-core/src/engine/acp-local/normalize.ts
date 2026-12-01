@@ -1,8 +1,3 @@
-/**
- * Normalize ACP wire events and persisted JSONL records into Rove's neutral
- * `Message` / `ContentBlock` and `EngineActivityKind` vocabularies.
- */
-
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { ContentBlock, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound } from "../file-bounds.ts"
@@ -18,14 +13,12 @@ import {
   extractAcpToolOutput,
 } from "./protocol.ts"
 
-/** Map an ACP `stopReason` into Rove's normalized activity event kind. */
 export function activityFromAcpStopReason(stopReason: AcpStopReason): EngineActivityKind {
   if (stopReason === "cancelled") return "turn-interrupted"
   if (stopReason === "error") return "turn-failed"
   return "turn-complete"
 }
 
-/** Map an ACP `session/update` payload to a Rove lifecycle event, or null for content chunks. */
 export function activityFromAcpUpdate(
   update: AcpSessionUpdate,
 ): { readonly kind: EngineActivityKind; readonly detail?: EngineActivityDetail } | null {
@@ -69,7 +62,6 @@ function parseJsonLine(line: string): Record<string, unknown> | null {
   }
 }
 
-/** Parse bounded JSONL text into ACP transcript records; malformed lines are skipped. */
 export function parseAcpJsonl(raw: string): AcpTranscriptRecord[] {
   const records: AcpTranscriptRecord[] = []
   for (const line of raw.split("\n")) {
@@ -114,12 +106,6 @@ interface PendingAssistant {
   toolIndex: Map<string, number>
 }
 
-/**
- * Fold ACP transcript records into Rove's neutral `Message[]`.
- * Consecutive `agent_message_chunk` / `agent_thought_chunk` deltas coalesce into
- * single `text` / `thinking` blocks; `tool_call` + `tool_call_update` emit paired
- * `tool_call` and terminal `tool_result` blocks.
- */
 export function normalizeAcpRecords(records: readonly AcpTranscriptRecord[], sessionId: string): Message[] {
   const messages: Message[] = []
   let assistant: PendingAssistant | null = null
@@ -268,7 +254,6 @@ export function normalizeAcpRecords(records: readonly AcpTranscriptRecord[], ses
   return messages
 }
 
-/** Latest `turn_end` completion marker from an ACP session JSONL (JSC slice-safe id). */
 export function latestAcpCompletionMarkerFromJsonl(
   raw: string,
   sourceId = "acp",

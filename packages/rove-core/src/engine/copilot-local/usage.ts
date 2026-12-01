@@ -1,14 +1,3 @@
-/**
- * Copilot usage-snapshot derivation.
- *
- * The Copilot CLI's `session.shutdown` event carries a `modelMetrics`
- * map (per-model token tallies) plus a `currentTokens` context figure.
- * This collapses that into the neutral {@link EngineUsageSnapshot} the
- * history reader returns, the same way `codex-local/usage.ts` does for
- * Codex. Extracted from the v0.5 Copilot stream adapter that v0.6
- * dropped — the live engine runs in a hosted PTY; we only read its history.
- */
-
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { EngineUsageSnapshot } from "@sma1lboy/rove-core/types/engine.ts"
 

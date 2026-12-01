@@ -1,13 +1,3 @@
-/**
- * Codex rollout JSONL → Message[], on the append-aware per-file cache
- * (`../history-cache.ts`) so ~2.5s `readHistory` polls don't re-parse the file.
- *
- * One fold pass extracts both messages and the latest usage snapshot. The fold
- * is line-local apart from the usage carry-over, which threads through the
- * cached state, so folding an appended slice onto the cached prefix equals a
- * full parse, with stable message identities.
- */
-
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { ContentBlock } from "@sma1lboy/rove-core/types/content.ts"
 import type { EngineHistory, EngineUsageSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
@@ -18,11 +8,8 @@ import { isSyntheticCodexUserRow } from "./synthetic"
 import { codexUsageToSnapshot } from "./usage"
 
 interface CodexParseState {
-  /** `response_item` messages in file order (pre-sort). */
   readonly messages: readonly Message[]
-  /** Winning usage snapshot so far (token_count / turn.completed). */
   readonly latestUsage: EngineUsageSnapshot | undefined
-  /** Timestamp (epoch ms) of that snapshot, when it carried one. */
   readonly latestUsageTimestampMs: number | null
 }
 
@@ -33,24 +20,20 @@ const cache = createAppendParseCache<CodexParseState, string>({
   parseChunk: foldRolloutChunk,
 })
 
-/** Parse the full rollout `raw`, reusing the cached fold when the file only appended. */
 export function parseRolloutRaw(filePath: string, raw: string, sessionId: string): EngineHistory {
   const state = cache(filePath, raw, sessionId)
   const messages = sortByTimestamp(state.messages)
   return { messages, ...(state.latestUsage ? { usageMetrics: state.latestUsage } : {}) }
 }
 
-/** Uncached message-only parse. */
 export function parseJsonl(raw: string, sessionId: string): readonly Message[] {
   return foldRolloutChunk(raw, emptyState, sessionId).messages
 }
 
-/** Latest usage snapshot in `raw` (token_count / turn.completed), uncached. */
 export function deriveCodexUsageMetrics(raw: string): EngineUsageSnapshot | undefined {
   return foldRolloutChunk(raw, emptyState, "").latestUsage
 }
 
-/** Fold rollout lines onto `prev` without mutating it (cache contract). */
 function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: string): CodexParseState {
   let updatedMessages: Message[] | undefined
   const writableMessages = () => {
@@ -85,15 +68,11 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
     if (!usageFields) continue
     const base = codexUsageToSnapshot(usageFields.usage, { contextWindowTokens: usageFields.contextWindow })
     if (!base) continue
-    // Last turn's total input (cached included) IS the context size. Engine-reported,
-    // so not approximate; absent when the record has no per-turn split.
     const lastPrompt = usageFields.lastUsage ? numberOr(usageFields.lastUsage.input_tokens) : 0
     const snapshot: EngineUsageSnapshot = {
       ...base,
       ...(lastPrompt > 0 ? { context_tokens: lastPrompt } : {}),
     }
-    // token_count follows its turn's response_items, so the nearest preceding
-    // assistant message owns this turn's usage. Replace, never mutate (cache contract).
     const lastUsage = usageFields.lastUsage && codexLastUsageToMessageUsage(usageFields.lastUsage)
     if (lastUsage) {
       const messages = updatedMessages ?? prev.messages
@@ -106,8 +85,6 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
       latestUsageTimestampMs = timestampMs
       latestUsage = snapshot
     } else if (latestUsageTimestampMs === null) {
-      // No timestamped winner yet: keep advancing in FILE order. Gating on
-      // `latestUsage === undefined` would freeze on untimestamped turn 1.
       latestUsage = snapshot
     }
   }
@@ -115,26 +92,12 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
   return { messages: updatedMessages ?? prev.messages, latestUsage, latestUsageTimestampMs }
 }
 
-/** A usage record's token fields plus the model context window it reported. */
 interface CodexUsageFields {
-  /** Session-cumulative usage → the aggregate `usageMetrics` snapshot. */
   readonly usage: Record<string, unknown>
-  /** This turn's delta → stamped onto the turn's assistant Message. */
   readonly lastUsage: Record<string, unknown> | undefined
   readonly contextWindow: number | undefined
 }
 
-/**
- * Token usage + context window from a rollout usage record, or `undefined`.
- * Two shapes:
- *
- *   - REAL rollout (what codex-cli writes to `~/.codex/sessions/**.jsonl`):
- *     `{ type: "event_msg", payload: { type: "token_count", info: {
- *     total_token_usage, last_token_usage, model_context_window } } }` —
- *     session aggregate and this turn's delta.
- *   - LEGACY `codex exec --json`: `{ type: "turn.completed", usage: {…} }`
- *     (no context window, no per-turn split).
- */
 function codexUsageFields(parsed: Record<string, unknown>): CodexUsageFields | undefined {
   if (parsed.type === "event_msg") {
     const payload = isObject(parsed.payload) ? parsed.payload : undefined
@@ -148,14 +111,11 @@ function codexUsageFields(parsed: Record<string, unknown>): CodexUsageFields | u
   }
   if (parsed.type === "turn.completed") {
     const usage = isObject(parsed.usage) ? parsed.usage : undefined
-    // Stream shape is per-turn already, so it doubles as `lastUsage`.
     return usage ? { usage, lastUsage: usage, contextWindow: undefined } : undefined
   }
   return undefined
 }
 
-/** Map codex `last_token_usage` (a TokenUsage) to the neutral `Message.usage`
- *  shape (non-cached input + output + cache read), or undefined when empty. */
 function codexLastUsageToMessageUsage(usage: Record<string, unknown>): Message["usage"] | undefined {
   const totalInput = numberOr(usage.input_tokens)
   const cachedInput = numberOr(usage.cached_input_tokens)
@@ -181,8 +141,6 @@ function normalizeCodexResponseItem(
     const role = payload.role
     if (role !== "user" && role !== "assistant" && role !== "system") return undefined
     const blocks = normalizeCodexContent(payload.content)
-    // Codex persists repo instructions and the environment envelope as
-    // role=user rows the live stream never shows; hide them.
     if (role === "user" && isSyntheticCodexUserRow(blocks)) return undefined
     return { role, blocks, timestamp, sessionId }
   }
@@ -270,11 +228,6 @@ function normalizeCodexToolResult(
   return { role: "user", blocks: [block], timestamp, sessionId }
 }
 
-/**
- * Non-failure statuses for a single-record tool (`in_progress` = still
- * running). Anything else (`failed`, `incomplete`) is an error; an allow-list
- * so an unseen spelling reads as an error, not a silent success.
- */
 const CODEX_OK_STATUSES: ReadonlySet<string> = new Set(["completed", "in_progress"])
 
 function normalizeSingleRecordTool(
@@ -288,9 +241,6 @@ function normalizeSingleRecordTool(
   const name = stringOr(payload.name, type)
   const input = stripPayload(payload, ["type", "call_id", "status"])
   const output = stripPayload(payload, ["type", "call_id"])
-  // `status` is the call's verdict (metadata, so stripped from `input`). The
-  // `*_output` records carry none — `{type, id, call_id, output}`; Codex puts it
-  // on `item_completed.item.status`, which this parser doesn't read.
   const status = payload.status
   const isError = typeof status === "string" && !CODEX_OK_STATUSES.has(status)
   return {

@@ -1,9 +1,3 @@
-/**
- * Claude JSONL → Message[]. Append-caching is sound because `parseJsonl` is
- * line-local: `parse(prefix) ++ parse(appended)` equals `parse(whole)`, and
- * `sortByTimestamp` reorders the same objects, keeping identities stable.
- */
-
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound } from "../file-bounds"
@@ -19,7 +13,6 @@ import {
 
 interface ParseState {
   messages: readonly Message[]
-  /** Side-request branch uuids; carried across chunks because a reply can land after its prompt was cached. */
   side: ReadonlySet<string>
 }
 
@@ -32,20 +25,14 @@ const cache = createAppendParseCache<ParseState, string>({
   },
 })
 
-/** `raw` is the full current file; an append-only change reuses the cached prefix. */
 export function parseSessionRaw(filePath: string, raw: string, sessionId: string): readonly Message[] {
   return sortByTimestamp(cache(filePath, raw, sessionId).messages)
 }
 
-/** Role+content records only. */
 export function parseJsonl(raw: string, sessionId: string): Message[] {
   return parseLines(raw, sessionId, new Set()).messages
 }
 
-/**
- * The only cross-line state is `side`, so `parseLines(a + b)` equals parsing `b` with `a`'s `side`, but for
- * an image row that opens `b`: its message is in `a`, and the images are dropped.
- */
 function parseLines(
   raw: string,
   sessionId: string,
@@ -56,7 +43,6 @@ function parseLines(
   for (const line of raw.split("\n")) {
     const trimmed = line.trim()
     if (!trimmed) continue
-    // Skip mega-lines before JSON.parse can hang on them.
     if (!isJsonlLineWithinBound(trimmed)) continue
     let parsed: unknown
     try {
@@ -81,10 +67,6 @@ function parseLines(
 }
 
 function extractMessage(record: Record<string, unknown>, fallbackSessionId: string): Message | null {
-  // Usually { type, message: { role, content }, timestamp, sessionId }; older
-  // records put role+content at the top level. Synthetic rows (flagged on the
-  // OUTER record) are dropped as Claude's own title path does, or a session
-  // opening with a slash command auto-titles from boilerplate.
   if (isSyntheticClaudeRecord(record)) return null
 
   const inner = isObject(record.message) ? (record.message as Record<string, unknown>) : record
@@ -93,12 +75,9 @@ function extractMessage(record: Record<string, unknown>, fallbackSessionId: stri
   if (role !== "user" && role !== "assistant" && role !== "system") return null
 
   if (!("content" in inner)) return null
-  // Empty blocks are kept: "no renderable content" differs from "no message" (null).
   const all = normalizeClaudeContent(inner.content)
-  // Text Claude Code injects into the user's turn (context, hook output), not anything typed.
   const blocks = role === "user" ? all.filter((b) => !isClaudeSystemReminder(b)) : all
   if (all.length > 0 && blocks.length === 0) return null
-  // Un-flagged `<command-name>…` breadcrumb before the real prompt; not a title.
   if (role === "user" && isClaudeCommandBreadcrumb(blocks)) return null
 
   const ts = typeof record.timestamp === "string" ? (record.timestamp as string) : new Date().toISOString()
@@ -110,10 +89,6 @@ function extractMessage(record: Record<string, unknown>, fallbackSessionId: stri
     : { role, blocks, timestamp: ts, sessionId: sid }
 }
 
-/**
- * Fold usage by assistant message id, last write wins; id-less records stay distinct.
- * `last` follows the newest timestamp, with file order breaking ties or missing timestamps.
- */
 export function foldSessionUsage(raw: string): {
   byMessage: Map<string, NonNullable<Message["usage"]>>
   last: NonNullable<Message["usage"]> | undefined
@@ -138,8 +113,6 @@ export function foldSessionUsage(raw: string): {
     if (!usage) continue
     const id = typeof inner.id === "string" && inner.id ? inner.id : `#anon-${anon++}`
     byMessage.set(id, usage)
-    // Newest by timestamp is the context prompt; a record with no parseable
-    // timestamp folds into the running max so the last one in file order wins.
     const at = typeof parsed.timestamp === "string" ? Date.parse(parsed.timestamp) : Number.NaN
     const ts = Number.isFinite(at) ? at : lastAt
     if (ts >= lastAt) {

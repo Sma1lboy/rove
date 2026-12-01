@@ -1,9 +1,3 @@
-/**
- * Agent Client Protocol (ACP) wire types (JSON-RPC 2.0 over newline-delimited stdio).
- * Engine-owned schema: neutral layers consume Rove's `Message` / `EngineActivityKind`
- * produced by `normalize.ts`, never raw ACP frames.
- */
-
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 
 export const ACP_PROTOCOL_VERSION = 1
@@ -188,7 +182,6 @@ export type AcpPermissionOutcome =
   | { readonly outcome: "selected"; readonly optionId: string }
   | { readonly outcome: "cancelled" }
 
-/** Transcript record written to `<ROVE_HOME>/.rove/acp-sessions/<cwd>/<sessionId>.jsonl`. */
 export type AcpTranscriptRecord =
   | {
       readonly type: "session_meta"
@@ -215,7 +208,6 @@ export type AcpTranscriptRecord =
       readonly timestamp: string
     }
 
-/** Extract plain text from a string, ACP `ContentBlock` (`{ type: "text", text }`), or diff block. */
 export function extractAcpText(content: unknown): string {
   if (typeof content === "string") return content
   if (!isObject(content)) return ""
@@ -232,7 +224,6 @@ function isEmptyPlainObject(value: unknown): boolean {
   return isObject(value) && !Array.isArray(value) && Object.keys(value).length === 0
 }
 
-/** Extract readable tool output from `rawOutput`, `output`, `result`, or structured `content[]`. */
 export function extractAcpToolOutput(update: AcpToolCallProgressUpdate): unknown {
   const hasContent = Array.isArray(update.content)
     ? update.content.length > 0

@@ -1,16 +1,3 @@
-/**
- * Interactive PTY host for ACP (`agent-client-protocol`) agents: `rove _acp-bridge`.
- *
- * Bridges a human/API PTY session on stdin/stdout to an ACP agent speaking JSON-RPC 2.0
- * on piped stdio:
- *  - Performs `initialize` + `session/new` (or `session/load` on `--resume`) + optional `session/set_model`
- *  - Streams `session/update` text/thinking/tool calls to both the terminal and Rove's
- *    ACP transcript JSONL store (driving `rove api read-output` and web `TranscriptView`)
- *  - Reports normalized `engine.reportEvent` hooks to the daemon (recording `sessionId` for
- *    resume and driving activity state) and emits OSC 7501 sequences as standalone fallback
- *  - Translates Ctrl+C mid-turn into ACP `session/cancel`
- */
-
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import { createInterface } from "node:readline"
@@ -46,7 +33,6 @@ export interface ParsedAcpBridgeArgs {
   readonly agentArgv: readonly string[]
 }
 
-/** Parse `rove _acp-bridge [--resume ID] [--model ID] [--prompt TEXT] [--bypass-permissions] -- <agent-argv...>`. */
 export function parseAcpBridgeArgs(argv: readonly string[]): ParsedAcpBridgeArgs {
   const sep = argv.findIndex((token) => token === "--")
   const bridgeFlags = sep >= 0 ? argv.slice(0, sep) : []
@@ -64,12 +50,10 @@ export function parseAcpBridgeArgs(argv: readonly string[]): ParsedAcpBridgeArgs
   }
 }
 
-/** True when an ACP `session/update` belongs in the persisted conversation transcript. */
 export function isTranscriptAcpUpdate(update: AcpSessionUpdate): boolean {
   return TRANSCRIPT_UPDATES.has(update.sessionUpdate)
 }
 
-/** Pick the safest auto-approve option when `--bypass-permissions` is enabled. */
 export function pickAutoApproveOption(options: readonly AcpPermissionOption[]): AcpPermissionOutcome {
   const preferred =
     options.find((o) => o.kind === "allow_always") ?? options.find((o) => o.kind === "allow_once") ?? options[0]
@@ -84,7 +68,6 @@ function oscTitle(title: string): void {
   process.stdout.write(`\x1b]0;${title}\x07`)
 }
 
-/** Best-effort daemon `engine.reportEvent` sender for Rove-hosted ACP sessions. */
 function createDaemonReporter(cwd: string) {
   const taskId = process.env.ROVE_TASK_ID?.trim()
   const tabId = process.env.ROVE_TAB_ID?.trim()
@@ -140,7 +123,6 @@ function createDaemonReporter(cwd: string) {
   }
 }
 
-/** Run `rove _acp-bridge`. Exits with the agent's exit code (or 1 on setup error). */
 export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<void> {
   const parsed = parseAcpBridgeArgs(argv)
   const [cmd, ...cmdArgs] = parsed.agentArgv
@@ -332,7 +314,6 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
   }
 
   const rl = createInterface({ input: process.stdin, output: process.stdout, prompt: "\n> " })
-  // Advertise DECSET 2004 so Rove's `awaitPasteReady` delivers follow-up prompts immediately.
   process.stdout.write("\x1b[?2004h")
 
   const shutdown = (code: number): void => {
@@ -369,7 +350,6 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
   }
 
   rl.on("line", (line) => {
-    // Strip bracketed paste wrappers if the terminal sent them raw.
     const clean = line.replaceAll("\x1b[200~", "").replaceAll("\x1b[201~", "")
     if (awaitingPermission) {
       awaitingPermission(clean)

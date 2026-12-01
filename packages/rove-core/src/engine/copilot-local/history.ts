@@ -29,8 +29,6 @@ const defaultDeps: CopilotHistoryDeps = {
     }
   },
   async readFile(p) {
-    // Size-bounded: an oversize/corrupt events.jsonl degrades to "" rather
-    // than slurping a multi-GB file into memory.
     return await readTextFileBounded(p)
   },
   stat,
@@ -45,11 +43,6 @@ export async function listSessionDirs(deps: CopilotHistoryDeps = defaultDeps): P
   return names.map((name) => path.join(root, name))
 }
 
-/**
- * Session ids of Copilot conversations rooted at `worktree`, oldest-first
- * (by `updatedAt`, like the other vendors' readers). Each session is
- * `~/.copilot/session-state/<id>/` with a `workspace.yaml` recording `cwd`.
- */
 export async function listSessionIdsForWorktree(
   worktree: string,
   deps: CopilotHistoryDeps = defaultDeps,
@@ -63,10 +56,6 @@ export async function listSessionIdsForWorktree(
   return matches.sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).map((m) => m.id)
 }
 
-/**
- * Newest `events.jsonl` mtime (epoch ms) across sessions rooted at
- * `worktree`, 0 when none — polled to detect new output without parsing the PTY.
- */
 export async function latestTranscriptMtimeForWorktree(
   worktree: string,
   deps: CopilotHistoryDeps = defaultDeps,
@@ -79,9 +68,7 @@ export async function latestTranscriptMtimeForWorktree(
     try {
       const { mtimeMs } = await deps.stat(path.join(dir, "events.jsonl"))
       if (mtimeMs > newest) newest = mtimeMs
-    } catch {
-      // session dir without an events.jsonl yet — skip
-    }
+    } catch {}
   }
   return newest
 }
@@ -142,8 +129,6 @@ export async function readWorkspace(
 export function parseWorkspaceYaml(raw: string): CopilotWorkspaceMeta {
   const out: Record<string, string> = {}
   for (const rawLine of raw.split("\n")) {
-    // Strip CR: Copilot writes CRLF on Windows, and the greedy `.*$` below
-    // would keep `\r`, breaking the `cwd` match and the quote-strip.
     const line = rawLine.replace(/\r$/, "")
     const match = line.match(/^([A-Za-z_]+):\s*(.*)$/)
     if (!match) continue
@@ -169,12 +154,6 @@ export function parseEvents(
   return { messages: state.messages, usageMetrics: state.usageMetrics, firstUserMessage: state.firstUserMessage }
 }
 
-/**
- * Fold state for `events.jsonl`. The stream is NOT line-local (`session.start`
- * sets the sessionId for what follows; firstUserMessage/usage are
- * first/last-wins), so the append-aware cache snapshots this whole state at
- * the prefix boundary and folding an appended slice reproduces a full parse.
- */
 interface CopilotParseState {
   readonly messages: readonly Message[]
   readonly sessionId: string
@@ -196,7 +175,6 @@ const eventsCache = createAppendParseCache<CopilotParseState, string>({
   parseChunk: (chunk, prev) => foldEvents(chunk, prev),
 })
 
-/** Fold event lines onto `prev` without mutating it (cache contract). */
 function foldEvents(raw: string, prev: CopilotParseState): CopilotParseState {
   let updatedMessages: Message[] | undefined
   const appendMessage = (message: Message) => {
@@ -230,8 +208,6 @@ function foldEvents(raw: string, prev: CopilotParseState): CopilotParseState {
     if (record.type === "user.message") {
       const text = typeof data.content === "string" ? data.content : ""
       if (!text) continue
-      // Force-copy: JSC `.slice` shares the parent's buffer, so the preview
-      // would pin the full message text.
       if (!firstUserMessage) firstUserMessage = Buffer.from(text.slice(0, PREVIEW_CHAR_CAP), "utf8").toString("utf8")
       appendMessage({ role: "user", blocks: [{ type: "text", text }], timestamp, sessionId })
       continue
