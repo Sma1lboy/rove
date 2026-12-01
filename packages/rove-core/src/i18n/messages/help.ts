@@ -1,10 +1,4 @@
-/**
- * `help.*` messages. English is the source of truth; `zh: typeof en` keeps
- * the shapes locked together. Filled during the TUI i18n migration.
- */
-
 export const en = {
-  /** Dialog title */
   title: "Rove — keybindings",
   palette: "Search commands",
   search: "Type an action name or chord…",
@@ -15,11 +9,7 @@ export const en = {
   reportPrompt:
     "You are helping the user report a problem with Rove itself (not their own project) as a GitHub issue. First ask what they were doing and what felt wrong: one to three short questions, one at a time. Then collect context: run `rove --version` and `rove daemon status`, and read the last ~50 lines of {logPath} only if the problem could involve the daemon. Draft an issue title and body (what happened, what they expected, steps, relevant output) and show it to the user. Only after they say OK, file it with a heredoc: `rove feedback --kind bug|idea|question --title \"...\" --body-file - <<'EOF'` followed by the body and `EOF`. Then share the issue URL. If it prints a prefilled link instead (gh missing or signed out), give the user that link and tell them to run `gh auth login`.",
   unavailable: "This action is no longer available. Close and reopen the palette.",
-  /** Close / cancel hint */
   esc: "esc",
-  /** Corner hint next to `esc`. The list is a scrollbox and routinely runs
-   *  two thirds below the fold behind a one-cell scrollbar thumb, with
-   *  nothing on screen naming the keys that move it. */
   scrollKeys: "↑↓ ⇞⇟ scroll",
   commandLayer: "{prefix} — more Rove commands",
   escCancel: "esc cancel",
@@ -29,17 +19,12 @@ export const en = {
   moreCommandsPrefix: "More commands (prefix)",
   focused: "Focused: {surface}",
   allBindings: "All keybinding contexts",
-  /** The sentence that names every way to drive Rove. Right-click belongs in
-   *  it: six sidebar verbs (set status, the two copies, run again, field
-   *  notes, sync with base) have no chord at all, and until this line nothing
-   *  in the running TUI said the menu existed. */
   grammar: "Use keys here · one-press Rove shortcuts · {prefix} for more commands · right-click a row for its menu",
   disabled: "prefix disabled",
   here: "HERE — only in {surface}",
   direct: "ONE PRESS — Rove shortcuts",
   afterPrefix: "AFTER PREFIX — more Rove commands",
   otherPane: "OTHER PANE — {surface}",
-  /** Legend section titles, below the keybinding sections. */
   marks: {
     rows: "MARKS — task and tab rows",
     inbox: "MARKS — tab strip and Inbox",

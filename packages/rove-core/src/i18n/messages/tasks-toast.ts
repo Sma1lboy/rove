@@ -1,8 +1,4 @@
-/** Task action notifications. */
-
 export const en = {
-  // `rove daemon restart` is what `doctor.fix.daemonDown` prescribes for the
-  // identical condition — the TUI and doctor must not disagree on the fix.
   noDaemonWorktree: "No daemon running — can't create the worktree. Start it with `rove daemon restart`.",
   noEditor: "No editor found — set ROVE_OPEN_EDITOR (e.g. 'code', 'cursor', 'nvim')",
   openWorktreeFailed: "Couldn't open worktree with {label}",
@@ -15,9 +11,6 @@ export const en = {
   worktreeGoneTitle: 'Worktree for "{title}" is gone',
   worktreeGoneBody:
     "Closed {count} tab(s). The branch {branch} is still there — reopen the task to re-create its worktree.",
-  // PR checks RESOLVING is the edge worth interrupting for — a run that
-  // merely STARTED (none → pending) is not. `checkResolutionNotify` in
-  // monitor/pr-status.ts owns that rule; these are its two landings.
   checksPassingTitle: 'Checks passed for "{title}"',
   checksFailingTitle: 'Checks failed for "{title}"',
   checksResolvedBody: "PR {pr} on {branch}",
@@ -26,11 +19,8 @@ export const en = {
   copiedSession: "Copied session ID {text}",
   copiedBranch: "Copied branch {text}",
   copiedPath: "Copied path {text}",
-  // Both clipboard channels refused: no platform clipboard command on PATH
-  // (a headless box), and a terminal that answers "no" to OSC 52.
   copyFailed: "Couldn't reach a clipboard — no clipboard command on PATH, and this terminal refused OSC 52.",
 
-  /** Action failures: what failed and why. A failed action changes nothing, so don't say so. */
   forgetProjectFailed: "Couldn't remove the project: {error}",
   deleteFailed: 'Couldn\'t delete "{title}": {error}',
   createFailed: "Couldn't create the task: {error}",
@@ -51,8 +41,6 @@ export const en = {
   inboxMarkReadFailed: "Couldn't mark it read: {error}",
   inboxDismissFailed: "Couldn't dismiss it: {error}",
 
-  /** Successes with nothing on screen to show them — both changes only
-   *  become visible later, so the toast is the only feedback. */
   engineSwitched: "Engine → {engine} (applies on reopen)",
   statusSet: "Status → {status}",
 }

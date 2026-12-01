@@ -1,9 +1,3 @@
-/**
- * `terminal.*` messages — the embedded terminal pane: the
- * in-process PTY running the task's engine CLI (or a plain worktree
- * shell). English is the source of truth; `zh: typeof en` locks shapes.
- */
-
 export const en = {
   noTask: "(no task — press n to create)",
   exited: "process exited — F5 restarts it",
@@ -27,16 +21,11 @@ export const en = {
     restored: "Historical screen restored; previous process ended. Restart and check the engine before continuing.",
   },
   tab: {
-    // A NORMAL (single) tab's default name is "$process $ordinal" —
-    // built in code from the live process identity (e.g. "engine 3",
-    // "shell 5"), not translated. Only the SPLIT label lives here.
     groupTitle: "group {n}",
     renameTitle: "Rename tab",
     renameField: "TAB TITLE",
     renameSubmit: "rename",
     chooseEngineHint: "←/→ or h/l choose, enter confirm, esc cancel",
-    // Unified new-conversation dialog: the ctrl+e picker plus
-    // two footer toggles — tab flips the destination, ctrl+f the context.
     newChat: {
       title: "New conversation",
       engine: "ENGINE",
@@ -54,7 +43,6 @@ export const en = {
     closeOthersBody: "Closing {count} · their sessions end, this tab stays open.",
     closeOthersConfirm: "close tabs",
     closeOthersCancel: "cancel",
-    // Right-click on a tab in the strip.
     menu: {
       rename: "Rename tab",
       copyAddress: "Copy tab address",
@@ -69,8 +57,6 @@ export const en = {
     noTranscriptToHandOff: "{engine} keeps no readable transcript to hand over",
   },
   split: {
-    // F2-while-split rename dialog (each leaf's own name — the corner
-    // tag defaults to the basename of what the leaf runs).
     renameTitle: "Rename split",
     renameField: "SPLIT NAME",
   },
@@ -78,16 +64,9 @@ export const en = {
   scrollFirst: "[first]",
   scrollLatest: "[latest]",
   unavailable: {
-    // The PTY host resolves its shell from `$SHELL` alone (`resolveSessionShell`
-    // in rove-daemon) — there is no Settings row for it, so `$SHELL` is the
-    // only place a user can act.
     shellMissing:
       "terminal unavailable — the shell named by $SHELL isn't on this machine. Point $SHELL at one that exists, or unset it to fall back to the system default.",
-    // `~/.rove/pty.log` is where session-host startup failures land
-    // (docs/TROUBLESHOOTING.md).
     spawnFailed: "terminal unavailable — the shell exited immediately. Its error is in ~/.rove/pty.log.",
-    // The pane is otherwise a dead end: there is no PTY to key into, so the
-    // only way out has to be named on screen.
     retry: "F5 tries again",
   },
   reset: {

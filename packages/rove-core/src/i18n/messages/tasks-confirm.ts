@@ -1,34 +1,26 @@
-/** The delete / remove confirm dialogs a task row opens. */
-
 export const en = {
   cancel: "cancel",
-  /** A project is a saved repo, not a worktree — Remove project un-saves it. */
   forgetProjectTitle: 'Remove project "{title}"?',
   forgetProjectBody:
     "Forgets it from the projects list. The repo, its branches, worktrees and the sessions under it stay — re-add it with `rove add`.",
   forgetProjectConfirm: "remove",
   deleteTitle: 'Remove session "{title}"?',
-  /** A `dir` task is one conversation in a folder the user owns: name it so, not "task". */
   deleteTitleDir: 'Remove session "{title}"?',
-  /** A `dir` task pins the user's own directory; deletion never touches it. */
   deleteBodyDir: "Ends this session and closes all its tabs. Nothing on disk changes: the folder and its files stay.",
   deleteBodyTask: "Ends this session, closes all its tabs and removes its worktree folder. The git branch stays.",
   deleteBodyTaskBranch:
     "Ends this session, closes all its tabs and removes its worktree folder, and its git branch if it is merged. An unmerged branch stays.",
   deleteConfirm: "remove",
-  /** The delete dialog when the task has child tasks (it replaces the plain confirm); the default keeps them. */
   childrenTitle: '"{title}" has {count} child tasks',
   childrenBody:
     "Promote moves them up one level and keeps their worktrees and sessions. Remove with children removes them too.",
   childrenPromote: "promote children",
   childrenCascade: "remove with children",
-  /** The archive dialog's version of the two; the title and the promote button are shared. */
   archiveChildrenBody:
     "Promote moves them up one level and keeps them running. Archive with children hides them too and ends their sessions.",
   archiveChildrenAll: "archive with children",
   forceDeleteTitle: '"{title}" has uncommitted changes',
   forceDeleteConfirm: "force remove",
-  /** Rows an older Rove added by itself for worktrees made outside it. */
   legacyAdoptTitle: "Remove {count} sessions Rove added by itself?",
   legacyAdoptBody:
     "An older Rove added a session whenever a worktree was created outside it. It no longer does. These look like leftovers:\n{list}\n\nAn agent can list them, remove the ones you confirm, and take out any old Rove worktree hook still in your settings.",

@@ -1,9 +1,3 @@
-/**
- * `worktrees.*` messages — the standalone worktree-management page
- * (`rove worktrees`). English is the source of truth; `zh: typeof en` keeps
- * the shapes locked together.
- */
-
 export const en = {
   title: "Worktrees",
   loading: "Loading worktrees…",
@@ -38,17 +32,8 @@ export const en = {
     confirmTitle: "Delete worktree?",
     confirmBody: 'Delete the worktree for "{branch}"? This removes the working directory; the branch itself is kept.',
     forceTitle: "Force delete worktree?",
-    /** Shared with the task force-delete confirm (`tui/lib/task-actions.ts`):
-        the same event, and it used to be described twice in different words,
-        one of them shouting. Neither said the true part — every force path
-        snapshots the work first (`orchestrator/worktree/manager-remove.ts`
-        calls `salvageWorktree` before `git worktree remove --force`), and
-        overstating the danger pushes people to cancel a safe operation. */
     forceBody:
       '"{branch}" has uncommitted, untracked, or gitignored work. Force delete removes the worktree, but the work is snapshotted first to a salvage ref — list them with `git for-each-ref refs/rove/salvage`. Force delete anyway?',
-    /** The daemon's own words for WHICH of the three refusals fired. Only that
-        message names the gitignored paths, and `git status` cannot see those —
-        without them the user goes looking with a command that reports nothing. */
     forceReason: "Refused because: {reason}",
     failed: "Failed to delete worktree: {error}",
     residue:
@@ -58,13 +43,8 @@ export const en = {
   land: {
     button: "Land",
     confirmTitle: "Land branch?",
-    // NAMES the destination and commit count, read by `task.landPreflight`
-    // before the dialog opens. Dirty base / empty branch refuse BEFORE this
-    // dialog, so the body doesn't warn about them.
     confirmBody:
       'Merge "{branch}" into {landedOn} ({commits} commits), then remove this worktree? The branch is kept. Conflicts abort with a file list.',
-    /** Singular sibling of {@link confirmBody} — "1 commits" is the kind of
-     *  wrong that makes a user distrust the number next to it. */
     confirmBodyOne:
       'Merge "{branch}" into {landedOn} (1 commit), then remove this worktree? The branch is kept. Conflicts abort with a file list.',
     noTask: "This worktree isn't tracked as a Rove task — nothing to land.",
@@ -72,7 +52,6 @@ export const en = {
     dirtyBase:
       "The base checkout has uncommitted changes — commit them, then land. Never `git stash` here: the stash stack lives in the repo's common dir and is shared by every linked worktree, so a stash can entangle other tasks' work.",
     failed: "Land failed: {error}",
-    /** One line per preflight refusal (`land-preflight.ts`), so no error code reaches the reader. */
     refusal: {
       EMPTY_BRANCH: 'Nothing to land: "{branch}" has no commits ahead of {landedOn}.',
       EMPTY_BRANCH_DIRTY_WORKTREE:

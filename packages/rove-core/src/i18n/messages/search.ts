@@ -1,8 +1,3 @@
-/**
- * `search.*` messages — the command palette's task and conversation sections: what you and the agents wrote in any task's conversation.
- * English is the source of truth; `zh: typeof en` keeps the shapes locked.
- */
-
 export const en = {
   commands: "Commands",
   tasks: "Tasks",

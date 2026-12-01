@@ -1,19 +1,11 @@
-/**
- * `files.*` messages. English is the source of truth; `zh: typeof en` keeps
- * the shapes locked together.
- */
-
 export const en = {
-  /** Error toast when `a` has no engine session to paste the mention into. */
   mentionNoEngine: "No engine session in this task — nothing to mention into. Open one with ctrl+t.",
   tabs: {
     all: "All",
     changes: "Changes",
   },
   actions: {
-    /** Chip on the Changes tab — the whole worktree's diff in one tab. */
     diffAll: "[D] diff everything",
-    /** Changes-tab chip naming the view `t` switches to. */
     treeView: "[t] tree view",
     listView: "[t] list view",
   },
@@ -24,8 +16,6 @@ export const en = {
     working: "scope: working tree",
     branch: "scope: vs {base}",
     toggleHint: "b to toggle",
-    /** Stated in place of the toggle hint when no base ref resolved: Branch
-     *  scope is unreachable, and a silent `b` reads as a broken key. */
     noBase: "no base ref for branch scope (no origin/HEAD, main or master)",
   },
   empty: {
@@ -34,23 +24,16 @@ export const en = {
     noChanges: "(no changes — clean worktree)",
     noMatches: "(no file name or text matches)",
   },
-  /** All-tab line while `.` hides dot entries. */
   dotHidden: "dot files hidden · . to show",
   search: {
     placeholder: "file names and text",
-    /** Suffix while `git grep` for the current query is still running. */
     searchingText: "searching text…",
   },
   error: {
-    /** Only rendered for the two kinds `r` can actually resolve — see
-     *  {@link gitErrorIsRetryable}. */
     retryHint: "press r to retry",
     notGitRepo: "not a git repository — run `git init` here, or open a task in a repo",
-    // Matches `tasks.toast.worktreeGoneBody`, which prescribes the same
-    // recovery for the same condition.
     pathMissing: "the worktree directory is gone — reopen the task to re-create it",
     permissionDenied: "permission denied reading the worktree — check the directory's owner and mode",
-    // Wording aligned with `doctor.fix.git` / `doctor.fix.gitAction`.
     gitNotInstalled: "git is not on PATH — install it with your OS package manager",
     gitFailed: "git command failed; run `git status` in this worktree to diagnose",
   },
@@ -59,15 +42,12 @@ export const en = {
     noPausedOperation: "Nothing to resolve — no merge, rebase or cherry-pick is paused here",
     conflictReadFailed: "Git could not read the conflicted files. Run git status in this worktree, then retry.",
     conflictSendFailed: "Could not send the conflict prompt. Open an engine tab in this task, then retry.",
-    /** `gh` unavailable, the run expired, or the checks went green while the
-     *  menu was open — better than pasting a prompt with no evidence in it. */
     ciNoFailingChecks: "No failing check logs to read — the run may have expired, or the checks are no longer red",
     ciChecksUnavailable: "gh could not read this PR's checks: {detail}. Run `gh auth status`, then retry.",
   },
 }
 
 export const zh: typeof en = {
-  /** `a` 没有引擎会话可粘贴提及时的错误 toast。 */
   mentionNoEngine: "这个任务没有引擎会话——没有地方可以提及。用 ctrl+t 开一个。",
   tabs: {
     all: "全部",

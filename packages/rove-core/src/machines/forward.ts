@@ -1,12 +1,3 @@
-/**
- * Run a `rove api` verb on another machine: the verb crosses the forwarded
- * daemon socket as `api.invoke`, so it executes inside THAT machine's daemon —
- * its git, its PTY host, its engine logins. This machine only routes.
- *
- * A forwarded call carries `forwarded: true, from: hostname()` and is never routed again, so two
- * machines that registered each other cannot bounce a verb between them.
- */
-
 import { hostname } from "node:os"
 import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
@@ -39,20 +30,11 @@ import { recordSend } from "../client/dispatch-provenance.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
 import { ensureForwards } from "./tunnel.ts"
 
-/** `--machine local` names this machine explicitly. */
 export const LOCAL_MACHINE = "local"
 
-/**
- * The local end of a machine's daemon socket, bringing the forward up when
- * nothing listens. It rides the shared ssh connection, so only the first call
- * after a quiet period pays a connect. A machine whose ssh answers but whose
- * daemon idle-stopped gets that daemon started again. Null when unreachable.
- */
 export async function machineDaemonSocket(entry: MachineEntry): Promise<string | null> {
   const socketPath = localDaemonSocketPath(entry.alias)
   if (await answers(socketPath)) return socketPath
-  // A forward accepts connections even when nothing listens at its far end,
-  // so only `hello` proves a daemon is there.
   if (!entry.sockets || !(await forward(entry, entry.sockets))) return null
   if (await answers(socketPath)) return socketPath
   const found = await discoverMachine(entry.alias, entry)
@@ -71,7 +53,6 @@ function forward(entry: MachineEntry, sockets: { readonly daemon: string; readon
   })
 }
 
-/** One request to `entry`'s own daemon; MACHINE_UNREACHABLE when it cannot be reached. */
 export async function machineRequest<T>(
   entry: MachineEntry,
   method: DaemonRequestName,
@@ -101,7 +82,6 @@ async function answers(socketPath: string): Promise<boolean> {
   }
 }
 
-/** A machine's tasks, or null when it cannot be reached. */
 export async function machineTasks(entry: MachineEntry): Promise<SerializedTask[] | null> {
   const socketPath = await machineDaemonSocket(entry)
   if (!socketPath) return null
@@ -116,12 +96,10 @@ export async function machineTasks(entry: MachineEntry): Promise<SerializedTask[
   }
 }
 
-/** The machine `--machine auto` places a task in `repo` on, by alias; undefined = this one. */
 export async function autoMachineFor(params: ApiParams): Promise<string | undefined> {
   return (await pickMachine(machineLoad, undefined, repoHosts(params))).entry?.alias
 }
 
-/** The registered machine called `alias`; a typo is a usage error, not a silent local run. */
 export function requireMachine(alias: string): MachineEntry {
   const entry = listMachines().find((m) => m.alias === alias)
   if (entry) return entry
@@ -131,13 +109,10 @@ export function requireMachine(alias: string): MachineEntry {
   })
 }
 
-/** `--machine auto`: let Rove place the work. */
 export const AUTO_MACHINE = "auto"
 
-/** A remote machine has to be clearly idler than this one: load per core moves this much on its own. */
 const LOCAL_HEAD_START = 0.25
 
-/** A machine's own load reading, or null when it cannot be reached or reports none (an older Rove, Windows). */
 export async function machineLoad(entry: MachineEntry): Promise<number | null> {
   const socketPath = await machineDaemonSocket(entry)
   if (!socketPath) return null
@@ -152,13 +127,6 @@ export async function machineLoad(entry: MachineEntry): Promise<number | null> {
   }
 }
 
-/**
- * Where `--machine auto` sends new work: the machine with the lowest load per core, as each machine
- * reports it; another machine wins only when it is clearly idler than this one. A machine with no
- * reading is skipped. With `hosts`, only the machines it accepts (null = this one) are candidates,
- * e.g. those that have the repo; when it accepts none, load alone decides. `loads` and `skipped`
- * are what was measured, so the caller can say why.
- */
 export async function pickMachine(
   readLoad: (entry: MachineEntry) => Promise<number | null> = machineLoad,
   machines: readonly MachineEntry[] = dedupeMachines(listMachines()),
@@ -196,7 +164,6 @@ export async function pickMachine(
   return { entry: best, loads, ...(skipped ? { skipped } : {}) }
 }
 
-/** The identity a `--repo` value names, judged here; null when there is nothing here to compare. */
 export function repoWanted(repo: unknown): RepoIdentity | null {
   if (typeof repo !== "string") return null
   const ref = parseRepoRef(repo)
@@ -204,16 +171,11 @@ export function repoWanted(repo: unknown): RepoIdentity | null {
   return isLocalCheckout(ref.path) ? repoIdentity(ref.path) : null
 }
 
-/**
- * `--machine auto`'s filter: does a machine (null = this one) have the repo `params.repo` names?
- * Undefined — no filter — without a comparable `--repo`, or with `--clone` (any machine can fetch it).
- */
 export function repoHosts(params: ApiParams): ((entry: MachineEntry | null) => Promise<boolean>) | undefined {
   if (flagOn(params.clone)) return undefined
   const want = repoWanted(params.repo)
   if (!want || (!want.origin && !want.root)) return undefined
   const here = typeof params.repo === "string" && parseRepoRef(params.repo).kind === "path" ? params.repo : null
-  // Another machine only has what was pushed: work that starts from commits no remote has stays here.
   const base = typeof params["base-branch"] === "string" ? params["base-branch"] : "HEAD"
   const ahead = here !== null && isLocalCheckout(here) && (unpushedCommits(here, base) ?? 0) > 0
   return async (entry) => {
@@ -239,16 +201,10 @@ export function repoHosts(params: ApiParams): ((entry: MachineEntry | null) => P
   }
 }
 
-/**
- * Which machine a verb should run on: the explicit `--machine`, else the
- * machine holding `--task-id`, else null (this machine). A task id this
- * daemon knows is answered here without touching any other machine.
- */
 export async function routeTarget(args: {
   readonly machine?: string
   readonly taskId?: string
   readonly isLocalTask: (taskId: string) => Promise<boolean>
-  /** The verb's params: `--machine auto` only places where the `--repo` they name is. */
   readonly params?: ApiParams
 }): Promise<MachineEntry | null> {
   if (args.machine === AUTO_MACHINE) {
@@ -266,7 +222,6 @@ export async function routeTarget(args: {
   return null
 }
 
-/** Run `verb` inside `entry`'s daemon. Never rejects: failures come back as an error envelope. */
 export async function forwardVerb(
   entry: MachineEntry,
   verb: string,
@@ -279,8 +234,6 @@ export async function forwardVerb(
   try {
     const repo = await translateRepo(client, entry.alias, params)
     if (repo.failure) return repo.failure
-    // Merging into a base checkout only makes sense where that checkout is; from a hub,
-    // landing another machine's task means sending its branch back through the remote.
     if (verb === "land" && params["dry-run"] === undefined) {
       const published = await client.request<ApiEnvelope>("api.invoke", {
         verb: "publish",
@@ -310,10 +263,6 @@ export async function forwardVerb(
   }
 }
 
-/**
- * A prompt handed to another machine's task lands in THAT daemon's dispatch ledger; record it in
- * this one's too, so this machine's Dispatch view draws the wire into the machine it went to.
- */
 async function recordHere(verb: string, params: ApiParams, envelope: ApiEnvelope): Promise<void> {
   if ((verb !== "send" && verb !== "dispatch") || !envelope.ok || typeof params.prompt !== "string") return
   const sent = envelope.result as {
@@ -345,13 +294,6 @@ async function recordHere(verb: string, params: ApiParams, envelope: ApiEnvelope
   }
 }
 
-/**
- * `--repo` naming a checkout on THIS machine means "that repo", not that path: the target is
- * asked for its own checkout of it (`repo-match`) and the path swapped. A path that is not a
- * checkout here passes through as the target's own path, as before. A repo id (`owner/name`,
- * a URL) is matched by origin the same way, with or without a checkout here. A target too old
- * to know `repo-match` gets the value unchanged.
- */
 async function translateRepo(
   client: RoveDaemonClient,
   alias: string,
@@ -379,7 +321,6 @@ async function translateRepo(
   const answer = ask.result as { repo?: string | null; fork?: string }
   const found = answer.repo
   if (found) {
-    // The runner only has what was pushed: a base with commits no remote has cannot be built on there.
     const base = params["base-branch"]
     const unpushed = local && typeof base === "string" ? unpushedCommits(repo, base) : null
     if (typeof base === "string" && unpushed) {
@@ -402,7 +343,6 @@ async function translateRepo(
       ),
     }
   }
-  // The target lacks it: with --clone it fetches the repo itself (`add` resolves the id there).
   if (flagOn(params.clone) && identity.origin) {
     return { params: { ...params, repo: ref.kind === "id" ? repo : identity.origin } }
   }
@@ -434,38 +374,25 @@ function failure(code: string, message: string, data: Record<string, unknown>): 
   return { apiVersion: ROVE_API_VERSION, ok: false, error: { message, code, ...data } }
 }
 
-/** What `--workspace-on` cannot serve: these stay requests for the machine's own daemon. */
 const NEEDS_ENGINE_THERE = ["count", "agents", "fork", "tier", "worktree-only", "workspace", "isolate-in"]
 
-/**
- * `add --machine X` runs the agent HERE and keeps the work on X (`add --workspace-on X`), so X needs no
- * engine. It stays X's own `add` when `--engine-there` asks for that, when the request is one only that
- * daemon serves (a round of attempts, a fork, a bare checkout, several repos). `--no-worktree` stays here:
- * the agent works in X's checkout itself.
- */
 export function addStaysHere(verb: string, params: ApiParams): boolean {
   if (verb !== "add" || flagOn(params["engine-there"])) return false
   if (NEEDS_ENGINE_THERE.some((name) => params[name] !== undefined)) return false
   return !Array.isArray(params.repo) || params.repo.length <= 1
 }
 
-/** `params` as the machine's own daemon takes them: `--engine-there` is this side's word only. */
 function withoutEngineThere(params: ApiParams): ApiParams {
   const { "engine-there": _, ...rest } = params
   return rest
 }
 
-/**
- * The routing step every `api.invoke` server shares (daemon, bridge): forward
- * to the machine the call names or whose task it targets, else run here.
- */
 export async function invokeRouted(args: {
   readonly verb: string
   readonly params: ApiParams
   readonly machine?: string
   readonly forwarded?: boolean
   readonly isLocalTask: (taskId: string) => Promise<boolean>
-  /** Run the verb in this daemon with `params`: the call's own, or as routing rewrote them. */
   readonly runHere: (params: ApiParams) => Promise<ApiEnvelope>
 }): Promise<ApiEnvelope> {
   if (args.forwarded) return args.runHere(args.params)
@@ -487,10 +414,8 @@ export async function invokeRouted(args: {
   return forwardVerb(target, args.verb, withoutEngineThere(args.params))
 }
 
-/** The local end of `alias`'s forwarded PTY-host socket, once its tunnel is up. */
 export async function machinePtySocket(alias: string): Promise<string> {
   const entry = requireMachine(alias)
-  // Both forwards go up together: a live daemon socket means the PTY socket is live too.
   if (!(await machineDaemonSocket(entry))) {
     throw new ApiError(`machine "${alias}" did not answer`, "MACHINE_UNREACHABLE")
   }

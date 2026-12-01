@@ -1,9 +1,3 @@
-/**
- * The automation composer card's fields and validation, with no terminal or i18n import (the web
- * client reuses it). Supports both time-driven (schedule/cron) and event-driven routines.
- * The schedule preview that goes with it is `cron-core.ts`.
- */
-
 import {
   AUTOMATION_EVENT_KINDS,
   type Automation,
@@ -17,7 +11,6 @@ export { AUTOMATION_EVENT_KINDS, type AutomationEventKind, type AutomationEventT
 
 export type ComposerTriggerMode = "schedule" | "event"
 
-/** Card fields, in tab order. `confirm` is the Create button. */
 export type ComposerField =
   | "name"
   | "repo"
@@ -43,11 +36,6 @@ export const COMPOSER_FIELDS: readonly ComposerField[] = [
   "confirm",
 ]
 
-/**
- * Tab / shift-tab, wrapping — the card is a loop, not a wizard with an end.
- * Target fields are skipped without a project; `targetTab` unless bound;
- * `schedule` is shown in schedule mode, `eventKind` + `eventFilter` in event mode.
- */
 export function nextComposerField(
   field: ComposerField,
   delta: 1 | -1 = 1,
@@ -70,14 +58,11 @@ export function nextComposerField(
 
 export interface ComposerDraft {
   readonly name: string
-  /** `null` = Ungrouped: the routine runs in its own scratch directory. `""` = not chosen yet. */
   readonly repo: string | null
   readonly prompt: string
-  /** Absent defaults to `"schedule"` for backwards compatibility. */
   readonly triggerMode?: ComposerTriggerMode
   readonly schedule: string
   readonly eventKind?: AutomationEventKind
-  /** Optional freeform filter: branch for PR events, `event.action` for webhook, event name for local. */
   readonly eventFilter?: string
   readonly target?: Automation["target"]
 }
@@ -96,7 +81,6 @@ export function draftTriggerMode(draft: Pick<ComposerDraft, "triggerMode">): Com
   return draft.triggerMode === "event" ? "event" : "schedule"
 }
 
-/** Convert composer `eventKind` + single-line `eventFilter` into a typed {@link AutomationEventTrigger}. */
 export function buildEventTriggerFromDraft(kind: AutomationEventKind, rawFilter = ""): AutomationEventTrigger {
   const trimmed = rawFilter.trim()
   if (!trimmed) return { kind }
@@ -117,7 +101,6 @@ export function buildEventTriggerFromDraft(kind: AutomationEventKind, rawFilter 
   return { kind, filter }
 }
 
-/** Ready to submit? Every required field carries something and the active trigger is valid. */
 export function canSubmitDraft(draft: ComposerDraft): boolean {
   const mode = draftTriggerMode(draft)
   const triggerValid =
@@ -133,10 +116,6 @@ export function canSubmitDraft(draft: ComposerDraft): boolean {
   )
 }
 
-/**
- * First incomplete field on a refused submit. Never `confirm` (a button can't
- * be blank), so the return type rules out a message that can't exist.
- */
 export function firstIncompleteField(draft: ComposerDraft): Exclude<ComposerField, "confirm"> | null {
   if (draft.name.trim().length === 0) return "name"
   if (draft.repo !== null && draft.repo.trim().length === 0) return "repo"

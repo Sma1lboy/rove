@@ -1,13 +1,7 @@
-/**
- * `automations.*` messages — the scheduled-automations page. English is the
- * source of truth; `zh: typeof en` keeps the shapes locked together.
- */
-
 export const en = {
   title: "ROUTINES",
   holdingDaemon: "keeping the daemon awake",
   notHolding: "none active",
-  /** Header count of routines whose latest run needs a human. `{count}` of `{total}`. */
   needAttention: "{count} of {total} need you ·",
   paused: "paused",
   newTitle: "New routine",
@@ -57,12 +51,6 @@ export const en = {
     dayOfWeek: "weekday",
   },
 
-  /**
-   * The schedule preview — the one line that answers "when does this fire".
-   * `describeCron` names the recurrence, `when.*` the next occurrence. Word
-   * order is part of the translation, so each phrase is ONE key with slots
-   * rather than fragments the caller concatenates.
-   */
   schedule: {
     everyDay: "every day {at}",
     weekdays: "weekdays {at}",
@@ -73,7 +61,6 @@ export const en = {
     everyHours: "every {n}h",
     hourlyAt: "hourly at :{minute}",
     atClock: "at {time}",
-    /** Recurring weekday phrase — English pluralises, Chinese prefixes. */
     dow: {
       MON: "Mondays",
       TUE: "Tuesdays",
@@ -84,7 +71,6 @@ export const en = {
       SUN: "Sundays",
     },
   },
-  /** Next-run and last-run clocks. `{n}` is already a coarse bucket. */
   when: {
     inMinutes: "in {n}m",
     inHours: "in {n}h",
@@ -93,16 +79,8 @@ export const en = {
     hoursAgo: "{n}h ago",
     now: "now",
     justNow: "just now",
-    /** `{date}` is `Intl`-formatted for the UI locale, so it carries its own
-     *  word order; only the comma before the clock is ours. */
     dateTime: "{date}, {time}",
   },
-  /**
-   * The daemon's `AutomationRunStatus` enum, so a run row is not half English
-   * in a Chinese page. `run.error` beside it stays untranslated on purpose —
-   * it is a machine message the user searches for and pastes into an issue,
-   * and a translated copy of it matches nothing.
-   */
   runStatus: {
     dispatched: "dispatched",
     revived: "revived",
@@ -132,15 +110,12 @@ export const en = {
   loadFailed: "Could not read the routines: {message}",
   emptyHint: "Press n to create one.",
   precheck: "precheck: {command}",
-  /** A routine that stores no engine: its runs launch the default one. */
   engineDefault: "default engine",
   engineChanged: "{name} now runs on {engine}.",
   engineChangedNewSession:
     "{name} now runs on {engine}. Its next run starts a new session; the earlier one stays as a task.",
-  /** The newest failure among the recent runs; `{when}` is relative ("3h ago"). */
   lastFailed: "last failed {when}: {reason}",
   recentRuns: "RECENT RUNS",
-  /** Header of the latest run's precheck detail. `{exit}` is `exited 1` or `timed out`. */
   precheckDetail: "WHY IT SKIPPED — precheck {exit} in {duration}ms",
   precheckExited: "exited {code}",
   precheckTimedOut: "timed out",
@@ -160,11 +135,6 @@ export const en = {
   deleteTitle: "Delete routine?",
   deleteBody: "{name} and its run history will be removed. Tasks it already created are untouched.",
   deleteButton: "Delete",
-  /** Error toasts for a failed create/delete/toggle/run. Each names the action
-   *  that failed, then carries the daemon's own `{error}`. Kept short on
-   *  purpose: the toast is ONE truncated line — about 38 cells at 90 columns —
-   *  so a longer clause buys nothing and costs the cause. The toggle pair
-   *  states the surviving state because that is what separates the two. */
   createFailed: "Couldn't create the routine: {error}",
   deleteFailed: 'Couldn\'t delete "{name}": {error}',
   enableFailed: '"{name}" stays paused: {error}',
@@ -289,7 +259,6 @@ export const zh: typeof en = {
   engineChangedNewSession: "{name} 已改用 {engine}。下次运行会新开会话，原来的会话保留为任务。",
   lastFailed: "上次失败（{when}）：{reason}",
   recentRuns: "最近执行",
-  /** 最近一次执行的预检详情标题。`{exit}` 为“退出码 1”或“超时”。 */
   precheckDetail: "为什么跳过 —— 预检{exit}，耗时 {duration}ms",
   precheckExited: "退出码 {code}",
   precheckTimedOut: "超时",
@@ -309,7 +278,6 @@ export const zh: typeof en = {
   deleteTitle: "删除这条例行任务？",
   deleteBody: "将删除 {name} 及其执行记录。它已经创建的任务不受影响。",
   deleteButton: "删除",
-  /** 创建/删除/开关/立即运行失败时的错误 toast。`{error}` = daemon 返回的信息。 */
   createFailed: "创建例行任务失败：{error}",
   deleteFailed: "删除“{name}”失败：{error}",
   enableFailed: "“{name}”仍处于暂停状态：{error}",

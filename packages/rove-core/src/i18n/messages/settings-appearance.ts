@@ -1,8 +1,3 @@
-/**
- * `settings.appearance.*` — copy for the Settings Appearance picker and live preview.
- * Spread into `./settings.ts` so every caller keeps spelling `settings.appearance.…`.
- */
-
 export const en = {
   appearance: {
     enabled: "On",

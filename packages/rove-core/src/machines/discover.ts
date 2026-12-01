@@ -1,12 +1,3 @@
-/**
- * Ask a machine where its daemon listens.
- *
- * `ssh <target> 'rove daemon status --json'` (after `rove daemon restart` if
- * nothing runs). The answer carries the remote socket paths verbatim: the
- * remote home may be another user's, and `fitSocketPath` may have SHORTENED a
- * path for `sun_path`. Rove never guesses a remote socket path.
- */
-
 import { spawn } from "node:child_process"
 import { mkdirSync } from "node:fs"
 import { posix } from "node:path"
@@ -33,43 +24,32 @@ export interface RemoteDaemonStatus {
   readonly hostname: string
   readonly roveVersion: string
   readonly daemonPid: number
-  /** The machine's `rove` (not its daemon) accepts `daemon relay --preamble`. */
   readonly relayPreamble: boolean
 }
 
 export interface DiscoverResult {
   readonly ok: true
   readonly status: RemoteDaemonStatus
-  /** Set when `rove` was found off the non-interactive PATH; persist it as `MachineConfig.roveBin`. */
   readonly roveBin?: string
-  /** Bytes the remote shell printed before Rove's output (a login banner, a PowerShell profile). */
   readonly shellNoise?: number
 }
 export interface DiscoverFailure {
   readonly ok: false
   readonly code: "SSH_FAILED" | "NO_ROVE" | "NO_DAEMON" | "BAD_STATUS"
   readonly message: string
-  /** The answer came from a Windows shell (cmd or PowerShell), not sh. */
   readonly windows?: boolean
-  /** For `SSH_FAILED`: the cause read from ssh's stderr. */
   readonly ssh?: SshFailureKind
 }
 
-/** Run one command on the machine. Never throws; a spawn failure is exit -1. */
 export async function runOnMachine(
   alias: string,
   config: MachineConfig,
   command: string,
   opts: { readonly home?: string; readonly timeoutMs?: number; readonly sshFlags?: readonly string[] } = {},
 ): Promise<{ stdout: string; stderr: string; exitCode: number }> {
-  // The ControlPath's directory must exist first, else ssh's `Control socket
-  // connect(...): No such file or directory` reads like a missing Rove.
   try {
     mkdirSync(machineSocketDir(alias, opts.home), { recursive: true, mode: 0o700 })
-  } catch {
-    /* already there, or a filesystem without modes */
-  }
-  // Extra flags (`-v`) want a fresh connection: through a shared master, ssh says nothing about the server.
+  } catch {}
   const base = machineSshArgs(alias, config, { home: opts.home, mux: opts.sshFlags === undefined })
   const argv = [base[0] ?? "ssh", ...(opts.sshFlags ?? []), ...base.slice(1), command]
   return await new Promise((resolve) => {
@@ -99,24 +79,11 @@ export async function runOnMachine(
   })
 }
 
-/** The pid `daemon status` prints when a pidfile exists but its socket did not answer. */
 export function unansweringDaemonPid(stdout: string): number | null {
   const match = /\(stale pidfile pid=(\d+)\)/.exec(stdout)
   return match ? Number(match[1]) : null
 }
 
-/**
- * `rove daemon status --json`, starting the remote daemon once if none is up.
- *
- * Starting it is fine: the user just registered the machine, and the remote
- * daemon idle-stops once nothing is attached. Failure is classified, not
- * thrown, so `machine add` can say which: unreachable host, Rove not
- * installed, or daemon refused to start.
- *
- * A `rove` missing from the non-interactive PATH (the usual case for a
- * bun- or nvm-installed Rove: the rc file that adds it never runs) is looked
- * up once and reported back as `roveBin`, so nobody's rc file gets edited.
- */
 export async function discoverMachine(
   alias: string,
   config: MachineConfig,
@@ -131,7 +98,6 @@ export async function discoverMachine(
   return retry.ok ? { ...retry, roveBin: located } : retry
 }
 
-/** What a successful probe teaches the registry about a machine. */
 export function learnedFrom(found: DiscoverResult): {
   sockets: { daemon: string; pty: string }
   roveBin?: string
@@ -144,23 +110,16 @@ export function learnedFrom(found: DiscoverResult): {
   }
 }
 
-/** `rove <args>` on the machine, in whatever shell its sshd runs. */
 export function remoteRove(roveBin: string | undefined, args: readonly string[]): string {
   if (roveBin && isWindowsPath(roveBin)) return windowsRoveCommand(roveBin, args)
   return [roveCommand(roveBin), ...args].join(" ")
 }
 
-/**
- * The remote `rove` invocation. An absolute binary runs with its own
- * directory first on PATH: its shebang (`env bun`, `env node`) lives beside
- * it in every install layout that hides it from a non-interactive shell.
- */
 export function roveCommand(roveBin: string | undefined): string {
   if (!roveBin) return "rove"
   return `PATH=${shQuote(posix.dirname(roveBin))}:"$PATH" ${shQuote(roveBin)}`
 }
 
-/** Asks the login shell first, then the install dirs bun, npm and nvm use. */
 const LOCATE_ROVE_SCRIPT = [
   `p=$("\${SHELL:-sh}" -lc 'command -v rove' 2>/dev/null)`,
   `if [ -n "$p" ] && [ -x "$p" ]; then echo "ROVE_BIN=$p"; exit 0; fi`,
@@ -170,18 +129,11 @@ const LOCATE_ROVE_SCRIPT = [
   "exit 1",
 ].join("\n")
 
-/** The `ROVE_BIN=` line a locate script prints; an absolute POSIX or Windows path, or nothing. */
 export function parseLocatedRove(stdout: string): string | null {
   const match = /^ROVE_BIN=((?:\/|[A-Za-z]:\\)\S.*)$/m.exec(stdout)
   return match?.[1]?.trim() ?? null
 }
 
-/**
- * The shells' own "no such command" phrasings, anchored on the command name,
- * plus the "no such file" forms a stale absolute `roveBin` produces. A bare
- * `No such file or directory` is not enough: ssh says exactly that about its
- * own control socket, whose path contains `.rove`.
- */
 const ROVE_MISSING =
   /(?:^|\W)rove:? (?:command not found|not found)|command not found:? rove|\/rove:? No such file or directory|no such file or directory: \S*\/rove\b/i
 
@@ -208,7 +160,6 @@ async function probe(
   }
   if (first.exitCode === 255 || first.exitCode === -1) {
     const ssh = classifySshFailure(first.stderr)
-    // A rejected key is fixed differently on Windows; its sshd says what it is before any login.
     const windows =
       isWindowsMachine(config) || (ssh === "auth-denied" && (await sshServerIsWindows(alias, config, opts)))
     const remedy = sshFailureRemedy(ssh, sshTargetOf(config), windows)
@@ -220,8 +171,6 @@ async function probe(
       message: ssh === "unknown" && combined ? `${remedy}\n${combined}` : remedy,
     }
   }
-  // A live pid that does not answer is busy, not gone: `restart` would kill it mid-work, sessions and all.
-  // ponytail: a stale pidfile whose pid was reused reads as busy too; the message says how to clear it.
   const pid = unansweringDaemonPid(first.stdout)
   if (pid && !isWindowsMachine(config)) {
     const alive = await runOnMachine(alias, config, `kill -0 ${pid}`, opts)
@@ -233,8 +182,6 @@ async function probe(
       }
     }
   }
-  // No daemon over there yet — start one and ask again. `restart` spawns it
-  // detached; `start` would make this ssh session the daemon and never return.
   const started = await runOnMachine(alias, config, remoteRove(roveBin, ["daemon", "restart"]), {
     ...opts,
     timeoutMs: 60_000,
@@ -242,8 +189,6 @@ async function probe(
   const second = await runOnMachine(alias, config, status, opts)
   const retry = parseStatusJson(second.stdout)
   if (retry) return withNoise(windowsReady(alias, retry), second.stdout)
-  // A remote Rove predating `ptySocketPath` answers but can't be tunnelled —
-  // report that, not a daemon that would not start.
   if (looksLikeOldStatus(second.stdout)) {
     return {
       ok: false,
@@ -263,7 +208,6 @@ function withNoise(found: DiscoverResult | DiscoverFailure, stdout: string): Dis
   return found.ok && noise > 0 ? { ...found, shellNoise: noise } : found
 }
 
-/** Whether the machine's sshd is OpenSSH for Windows, read from `ssh -v` before authentication. */
 export async function sshServerIsWindows(
   alias: string,
   config: MachineConfig,
@@ -273,11 +217,6 @@ export async function sshServerIsWindows(
   return WINDOWS_SSHD_BANNER.test(run.stderr)
 }
 
-/**
- * A Windows machine is reachable only through `rove daemon relay`, and its
- * PowerShell profile may print on every ssh command: a `rove` that cannot mark
- * where the relayed bytes start is too old to serve a hub from there.
- */
 function windowsReady(alias: string, status: RemoteDaemonStatus): DiscoverResult | DiscoverFailure {
   if (status.relayPreamble || !isWindowsPath(status.socketPath)) return { ok: true, status }
   return {
@@ -287,10 +226,6 @@ function windowsReady(alias: string, status: RemoteDaemonStatus): DiscoverResult
   }
 }
 
-/**
- * The first brace-balanced `{…}` in `text`, or null. Matching the closing `}`
- * lets a trailing shell line survive; braces inside strings are skipped.
- */
 function firstJsonObject(text: string): string | null {
   const start = text.indexOf("{")
   if (start < 0) return null
@@ -312,7 +247,6 @@ function firstJsonObject(text: string): string | null {
   return null
 }
 
-/** A status payload that parses but predates `ptySocketPath`. */
 export function looksLikeOldStatus(stdout: string): boolean {
   const json = firstJsonObject(stdout)
   if (json === null) return false
@@ -324,15 +258,6 @@ export function looksLikeOldStatus(stdout: string): boolean {
   }
 }
 
-/**
- * Pull the status object out of a command's stdout.
- *
- * Extracts the first brace-balanced object to tolerate noise on both sides
- * (login banner or update notice before, rc-file echo or "you have mail"
- * after) — common on non-interactive logins. Returns null unless BOTH socket
- * paths are present, so an older remote Rove (no `ptySocketPath`) is a clean
- * "upgrade that machine", not a half-forwarding tunnel.
- */
 export function parseStatusJson(stdout: string): RemoteDaemonStatus | null {
   const json = firstJsonObject(stdout)
   if (json === null) return null
@@ -358,7 +283,6 @@ export function parseStatusJson(stdout: string): RemoteDaemonStatus | null {
   }
 }
 
-/** A pre-rename daemon's version still explains a skew. */
 function statusVersion(o: Record<string, unknown>): string {
   if (typeof o.roveVersion === "string") return o.roveVersion
   const old = o[PRE_RENAME_VERSION_KEY]

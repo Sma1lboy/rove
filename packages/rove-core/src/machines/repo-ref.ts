@@ -1,11 +1,3 @@
-/**
- * `--repo` names a repo, not only a path. A repo id is `host/owner/name` (the
- * normalized `origin`); a path is just one machine's checkout of it. This module
- * reads what a `--repo` value means and turns an id into a checkout on THIS
- * machine: the primary one if marked, else a clean one, else any; a fork (same
- * history, other origin) only when asked; a fresh clone only when asked.
- */
-
 import { execFile, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync } from "node:fs"
 import { homedir } from "node:os"
@@ -16,18 +8,12 @@ import { type RepoIdentity, normalizeRemoteUrl, repoIdentity } from "./repo-iden
 
 export type RepoRef =
   | { readonly kind: "path"; readonly path: string }
-  /** `id` is `host/owner/name`; `cloneUrl` is what `git clone` gets when asked to fetch it. */
   | { readonly kind: "id"; readonly id: string; readonly cloneUrl: string }
 
 const URL_LIKE = /^[a-z][a-z0-9+.-]*:\/\//i
 const SCP_LIKE = /^[^@/\s]+@[^:/\s]+:[^\s]+$/
 const SEGMENT = /^[A-Za-z0-9_.-]+$/
 
-/**
- * What a `--repo` value means. A path wins whenever it could be one: absolute, `~`/`.`-led, or an
- * existing relative directory under `cwd`. `ssh://…` stays the remote-project key it already is.
- * Otherwise a remote URL, `host/owner/name` (host has a dot; GitLab subgroups too) or `owner/name` (GitHub) is an id.
- */
 export function parseRepoRef(raw: string, cwd: string = process.cwd(), exists = existsSync): RepoRef {
   const value = raw.trim()
   const asPath: RepoRef = { kind: "path", path: value }
@@ -50,7 +36,6 @@ export function parseRepoRef(raw: string, cwd: string = process.cwd(), exists = 
   return asPath
 }
 
-/** A repo's id: its normalized origin, else `root:<sha>`, else null. */
 export function repoIdOf(identity: RepoIdentity | null): string | null {
   if (!identity) return null
   if (identity.origin) return identity.origin
@@ -64,13 +49,10 @@ export interface Checkout {
 
 export interface CheckoutMatch {
   readonly path: string
-  /** `root` = same first commit; `origin` = same remote. */
   readonly via: "root" | "origin"
-  /** Same history but a different origin: another fork of the repo. */
   readonly fork: boolean
 }
 
-/** Every candidate that is `want`, in candidate order. */
 export function findCheckouts(want: RepoIdentity, candidates: readonly Checkout[]): CheckoutMatch[] {
   const out: CheckoutMatch[] = []
   for (const c of candidates) {
@@ -83,10 +65,6 @@ export function findCheckouts(want: RepoIdentity, candidates: readonly Checkout[
   return out
 }
 
-/**
- * The one checkout to use: forks only with `allowFork`; then the primary, a clean one, the first.
- * `fork` names the fork that was skipped when nothing else matched, so the caller can say so.
- */
 export function pickCheckout(
   matches: readonly CheckoutMatch[],
   opts: { readonly primary?: string; readonly allowFork?: boolean; readonly isClean?: (path: string) => boolean },
@@ -115,7 +93,6 @@ export function isCleanCheckout(path: string): boolean {
 
 export const REPO_PRIMARY_KEY = "repoPrimary"
 
-/** repo id → the checkout path this machine prefers for it. */
 export function primaryCheckouts(state: Record<string, unknown> = loadStateFile() as Record<string, unknown>) {
   const raw = state[REPO_PRIMARY_KEY]
   const out: Record<string, string> = {}
@@ -125,7 +102,6 @@ export function primaryCheckouts(state: Record<string, unknown> = loadStateFile(
   return out
 }
 
-/** Mark (or with `path` null, unmark) this machine's primary checkout of `id`. */
 export function setPrimaryCheckout(id: string, path: string | null): void {
   updateStateFile((state) => {
     const next = primaryCheckouts(state as Record<string, unknown>)
@@ -136,15 +112,10 @@ export function setPrimaryCheckout(id: string, path: string | null): void {
   })
 }
 
-/** Where `--clone` puts a repo it fetches: `~/.rove/repos/<host>/<owner>/<name>`. */
 export function cloneDirFor(id: string, home: string = homedir()): string {
   return join(home, ".rove", "repos", ...id.split("/"))
 }
 
-/**
- * Clone `ref` into its clone dir (or reuse a checkout already there). Throws with git's message.
- * Async on purpose: this runs inside the daemon, and a blocked daemon reads as dead to the machine that asked.
- */
 export async function cloneRepo(
   ref: { readonly id: string; readonly cloneUrl: string },
   home?: string,
