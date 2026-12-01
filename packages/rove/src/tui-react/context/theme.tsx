@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * React side of theming; semantics live in `src/tui/context/theme-core.ts`.
- * `useTheme().theme` is a plain resolved object (re-renders come via
- * context). Registry state is a module-level external store, so
- * `addTheme`/`listThemes` work outside any provider.
- */
 
 import { RGBA } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
@@ -32,7 +26,6 @@ export type { FocusAccentSlot, Theme, ThemeJson } from "../../tui/context/theme-
 type State = {
   readonly themes: Record<string, ThemeJson>
   readonly active: string
-  /** The user's choice; `auto` is resolved against the host in the provider. */
   readonly mode: ThemeModePreference
   readonly transparentBackground: boolean
   readonly focusAccent: FocusAccentSlot
@@ -42,8 +35,6 @@ const store = createStateCell<State>({
   themes: { ...BUNDLED_THEMES },
   active: DEFAULT_THEME,
   mode: DEFAULT_THEME_MODE,
-  // Hosts reseed this before first render from `readPersistedUiPrefs`, whose
-  // unset default is platform-aware (`defaultTransparentBackground`).
   transparentBackground: true,
   focusAccent: "primary",
 })
@@ -52,7 +43,6 @@ function listThemes(): string[] {
   return Object.keys(store.get().themes)
 }
 
-/** Themes that also bring layout or components, which a terminal cannot draw. */
 export function themePackageNames(): string[] {
   return Object.entries(store.get().themes)
     .filter(([, theme]) => isThemePackage(theme))
@@ -69,9 +59,6 @@ export function addTheme(name: string, theme: ThemeJson): boolean {
   store.update((s) => ({ ...s, themes: { ...s.themes, [name]: theme } }))
   return true
 }
-
-// Usable outside the provider: host-boot seeds prefs before first render (no
-// flash) and applies daemon ui-prefs pushes without a hook scope.
 
 export function selectedTheme(): string {
   return store.get().active
@@ -108,14 +95,11 @@ export function setThemeMode(mode: ThemeModePreference): void {
 }
 
 export type ThemeContextValue = {
-  /** The resolved palette. Plain object — re-renders arrive via context. */
   theme: Theme
   selected: string
   transparentBackground: boolean
   focusAccent: FocusAccentSlot
-  /** The persisted choice, `auto` included. */
   modePreference: ThemeModePreference
-  /** The half actually drawn — `auto` already resolved against the host. */
   mode(): ThemeMode
   set(name: string): boolean
   setMode(mode: ThemeModePreference): void
@@ -134,27 +118,18 @@ export type ThemeContextValue = {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
-/** OSC 11 reply wait before falling back to the unguarded palette; silent terminals must not stall. */
 const HOST_PALETTE_QUERY_TIMEOUT_MS = 2_000
 
 function resolveActive(state: State, mode: ThemeMode): Theme {
   const active = state.themes[state.active]
   if (active) return resolveTheme(active, mode)
-  // safety net: if active was somehow cleared, fall back to the default theme
   const fallback = state.themes[DEFAULT_THEME] ?? Object.values(state.themes)[0]
   if (!fallback) {
-    // truly empty — synthesize a black theme so the renderer can stand up
     return resolveTheme({ theme: { background: "#000000", text: "#ffffff" } }, mode)
   }
   return resolveTheme(fallback, mode)
 }
 
-/**
- * The host terminal's light/dark reading. opentui asks for it at startup
- * (OSC 10/11) and again whenever the terminal reports an appearance change,
- * emitting `theme_mode` each time the answer differs; `null` until a
- * terminal answers, and forever for one that never does.
- */
 function useHostThemeMode(renderer: ReturnType<typeof useRenderer> | null): ThemeMode | null {
   const [mode, setMode] = useState<ThemeMode | null>(() => renderer?.themeMode ?? null)
   useEffect(() => {
@@ -170,7 +145,6 @@ function useHostThemeMode(renderer: ReturnType<typeof useRenderer> | null): Them
 }
 
 export function ThemeProvider(props: { children?: ReactNode; mode?: ThemeModePreference; theme?: string }) {
-  // Seed during the first render, not an effect, so the first paint is right.
   // biome-ignore lint/correctness/useExhaustiveDependencies: seed-once semantics.
   useMemo(() => {
     store.update((s) => ({
@@ -185,10 +159,6 @@ export function ThemeProvider(props: { children?: ReactNode; mode?: ThemeModePre
   const hostMode = useHostThemeMode(renderer)
   const mode = resolveThemeMode(state.mode, hostMode)
 
-  // Host background for the transparent-mode contrast guard: muted ink draws
-  // on a background the palette author never saw, and OSC 11 is the only
-  // source. One-shot per toggle; a miss leaves the unguarded palette. Inline
-  // hosts skip: their stdin is not an interactive terminal.
   const [hostBackground, setHostBackground] = useState<RGBA | null>(null)
   useEffect(() => {
     if (!state.transparentBackground) return
@@ -218,8 +188,6 @@ export function ThemeProvider(props: { children?: ReactNode; mode?: ThemeModePre
     [state, mode, hostBackground],
   )
 
-  // Inline (split-footer) hosts never paint a background: a CLI command sits
-  // on the shell's own.
   useEffect(() => {
     if (renderer?.screenMode === "split-footer") return
     renderer?.setBackgroundColor(theme.background ?? RGBA.fromInts(0, 0, 0))

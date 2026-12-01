@@ -1,13 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Run-again confirm: shows a task's verbatim brief (`task.prompt`) before
- * re-firing it into a FRESH task.
- *
- * Scrollable, not truncated: the constraints that decide a re-run usually sit
- * at the END of a long brief, which a one-line `DialogConfirm` would clip.
- * Not destructive (creates a task, touches nothing existing), so initial focus
- * is on confirm.
- */
 
 import { TextAttributes } from "@opentui/core"
 import type { ScrollBoxRenderable } from "@opentui/core"
@@ -18,9 +9,7 @@ import { useBindings } from "../lib/keymap"
 import { type DialogContext, showDialog, useDialog, useDialogPaddingX } from "../ui/dialog"
 
 export function RunAgainDialogView(props: {
-  /** The source task's title — names whose brief is on screen. */
   taskTitle: string
-  /** The brief, verbatim. Newlines and blank lines are preserved. */
   prompt: string
   onConfirm: () => void
   onCancel: () => void
@@ -31,9 +20,6 @@ export function RunAgainDialogView(props: {
   const padX = useDialogPaddingX()
   const [active, setActive] = useState<"confirm" | "cancel">("confirm")
 
-  // Resolving does not pop the stack; the view closes itself. `refocus: false`
-  // on commit: confirming ENTERS the new task, and the provider's deferred
-  // restore would yank focus back to the sidebar a tick later.
   const commit = (): void => {
     props.onConfirm()
     dialog.clear({ refocus: false })
@@ -43,7 +29,6 @@ export function RunAgainDialogView(props: {
     dialog.clear()
   }
 
-  // Up/down scroll the brief; left/right move between buttons, so neither shadows the other.
   const scrollRef = useRef<ScrollBoxRenderable | null>(null)
   const scrollBy = (lines: number): void => {
     const scroll = scrollRef.current
@@ -118,8 +103,6 @@ export function RunAgainDialogView(props: {
   )
 }
 
-/** Open the confirm; resolves `true` only when the user commits the re-run
- *  (esc / backdrop dismissal resolves `undefined` through `showDialog`). */
 function show(dialog: DialogContext, opts: { taskTitle: string; prompt: string }): Promise<boolean | undefined> {
   return showDialog<boolean>(
     dialog,

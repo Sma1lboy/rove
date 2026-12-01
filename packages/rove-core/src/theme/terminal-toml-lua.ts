@@ -1,13 +1,7 @@
-/**
- * Zero-dependency parsers for Alacritty TOML and WezTerm Lua/TOML configs.
- * Static text parsing only — never executes Lua or spawns a terminal process.
- */
-
 import { type PartialTerminalScheme, cleanFontFamily, emptyPartialScheme, parseSchemeColor } from "./terminal-parsers"
 
 const TOML_COLOR_NAMES = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"] as const
 
-/** Strip an unquoted `#` comment from a TOML line. */
 function stripTomlComment(line: string): string {
   let quote: '"' | "'" | null = null
   let escaped = false
@@ -46,7 +40,6 @@ function unquoteTomlString(raw: string): string | null {
   return null
 }
 
-/** Parse a TOML array of string literals (single or multi-line). */
 function parseTomlStringArray(raw: string): string[] {
   const trimmed = raw.trim()
   if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) return []
@@ -78,7 +71,6 @@ function parseTomlStringArray(raw: string): string[] {
   return items
 }
 
-/** Parse top-level `key = value` entries inside a `{ ... }` inline TOML table. */
 function parseTomlInlineTable(raw: string): Array<[string, string]> {
   const trimmed = raw.trim()
   if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return []
@@ -142,12 +134,6 @@ export interface AlacrittyParseResult {
   readonly imports: readonly string[]
 }
 
-/**
- * Parse Alacritty's `alacritty.toml` (and WezTerm's `[colors]` TOML scheme files):
- * `[colors.primary]`, `[colors.cursor]`, `[colors.normal]`, `[colors.bright]`,
- * `[[colors.indexed_colors]]`, `[font.normal]`, `[general] import = [...]`,
- * and WezTerm `[colors]` `ansi = [...]` / `brights = [...]` / `cursor_bg`.
- */
 export function parseAlacrittyToml(text: string): AlacrittyParseResult {
   const scheme = emptyPartialScheme()
   const imports: string[] = []
@@ -182,7 +168,6 @@ export function parseAlacrittyToml(text: string): AlacrittyParseResult {
       return
     }
 
-    // WezTerm TOML color files store ansi/brights as 8-item arrays under `[colors]`.
     if (k === "colors.ansi" || k === "colors.brights") {
       const offset = k === "colors.brights" ? 8 : 0
       const arr = parseTomlStringArray(val)
@@ -298,9 +283,6 @@ export function parseAlacrittyToml(text: string): AlacrittyParseResult {
   return { scheme, imports }
 }
 
-// ── WezTerm Lua parser (static, zero external dependencies) ──────────────────
-
-/** Strip Lua `--` line comments and `--[[ ... ]]` block comments while preserving quoted strings. */
 function stripLuaComments(text: string): string {
   let out = ""
   let i = 0
@@ -345,7 +327,6 @@ function stripLuaComments(text: string): string {
   return out
 }
 
-/** Extract the inner text of the balanced `{ ... }` starting at `openBraceIdx`, or `null`. */
 function extractBalancedBraces(text: string, openBraceIdx: number): string | null {
   if (text[openBraceIdx] !== "{") return null
   let depth = 0
@@ -375,7 +356,6 @@ function extractBalancedBraces(text: string, openBraceIdx: number): string | nul
   return null
 }
 
-/** Extract all quoted string literals in order from a Lua snippet. */
 function extractLuaStrings(snippet: string): string[] {
   const out: string[] = []
   const re = /"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'/g
@@ -393,7 +373,6 @@ export interface WeztermParseResult {
   readonly colorScheme?: string
 }
 
-/** Parse basic colors (`colors = { ... }`, `color_scheme`) and font (`wezterm.font*`) from `wezterm.lua`. */
 export function parseWeztermLua(text: string): WeztermParseResult {
   const clean = stripLuaComments(text)
   const scheme = emptyPartialScheme()

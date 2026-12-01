@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The "story editor" dialog grammar as components (caps labels, rounded field
- * wells, chips, a key legend); see `docs/design/dialogs.md`. `ui/dialog.tsx`
- * owns the card itself. Compose these rather than re-deriving the look.
- */
 
 import type { BoxRenderable, RGBA } from "@opentui/core"
 import { TextAttributes } from "@opentui/core"
@@ -13,22 +8,17 @@ import { useTerminalSize } from "../lib/use-terminal-size"
 import { useDialogFocus } from "./dialog-body"
 import { FRAME } from "./frame"
 
-/** Short terminals omit borders to leave more rows for editable values.
- * Scrolling forms still keep their header and actions outside the body. */
 const FRAMED_DIALOG_MIN_ROWS = 34
 
-/** Is the viewport too short to spend two rows per field on a border? */
 function useDialogCompact(): boolean {
   return useTerminalSize().height < FRAMED_DIALOG_MIN_ROWS
 }
 
-/** Field-well fill; transparent in transparent mode too. */
 function useFieldFill(): RGBA | "transparent" {
   const { theme, transparentBackground } = useTheme()
   return transparentBackground ? "transparent" : theme.backgroundElement
 }
 
-/** Top row: title (or `children` for a richer header) left, `esc` right. */
 export function DialogHeader(props: { title?: string; children?: ReactNode; onClose: () => void }) {
   const { theme } = useTheme()
   return (
@@ -45,7 +35,6 @@ export function DialogHeader(props: { title?: string; children?: ReactNode; onCl
   )
 }
 
-/** Field label: BOLD, muted until focused, then primary + underlined; `hint` trails it muted. */
 export function DialogLabel(props: { label: string; focused: boolean; hint?: string; onPress?: () => void }) {
   const { theme } = useTheme()
   return (
@@ -67,11 +56,9 @@ export function DialogLabel(props: { label: string; focused: boolean; hint?: str
   )
 }
 
-/** A field's well: rounded border; one cell of padding keeps the caret off the border. */
 export function DialogField(props: { focused: boolean; children?: ReactNode; paddingBottom?: number }) {
   const { theme } = useTheme()
   const fill = useFieldFill()
-  // Compact: indented to where the border would be, to line up under the label.
   if (useDialogCompact()) {
     return (
       <box paddingLeft={2} paddingBottom={props.paddingBottom} flexShrink={0}>
@@ -94,7 +81,6 @@ export function DialogField(props: { focused: boolean; children?: ReactNode; pad
   )
 }
 
-/** Label + its content, tight (`gap={0}`) so the two read as one field. */
 export function DialogSection(props: {
   label: string
   focused: boolean
@@ -112,17 +98,10 @@ export function DialogSection(props: {
   )
 }
 
-/**
- * The dialog's one button shape: bordered, PRIMARY + BOLD when selected. No
- * fill: border cells share the parent's background, so a fill halos around
- * the border line.
- */
 export function ChipButton(props: {
   label: string
   selected: boolean
   onPress: () => void
-  /** Colour when NOT selected: `muted` for a picker option (default), `text`
-   *  for an action meant to stay readable while focus is elsewhere. */
   tone?: "muted" | "text"
   paddingBottom?: number
 }) {
@@ -138,7 +117,6 @@ export function ChipButton(props: {
       {props.label}
     </text>
   )
-  // Compact: `▸ ` carries the selection a border would have shown.
   if (useDialogCompact()) {
     return (
       <box flexDirection="row" flexShrink={0} maxWidth="100%" onMouseUp={props.onPress}>
@@ -165,16 +143,13 @@ export function ChipButton(props: {
   )
 }
 
-/** The ONLY pick-one-value control: {@link ChipButton}s side by side, wrapping by whole chips. */
 export function ChipRow<T extends string>(props: {
   choices: readonly T[]
   selected: T
   onPick: (choice: T) => void
-  /** Display text for a choice (default: the choice itself). */
   display?: (choice: T) => string
   paddingBottom?: number
 }) {
-  // columnGap, not gap: `gap` would also add a blank row between wrapped lines.
   return (
     <box flexDirection="row" flexWrap="wrap" alignItems="flex-start" columnGap={1} rowGap={0} flexShrink={0}>
       {props.choices.map((choice) => (
@@ -190,8 +165,6 @@ export function ChipRow<T extends string>(props: {
   )
 }
 
-/** The muted key legend every dialog ends with; carries its own bottom cell
- *  since the card owns only `paddingTop`. */
 export function DialogFooter(props: { children?: ReactNode; paddingBottom?: number }) {
   const { theme } = useTheme()
   return (
@@ -203,11 +176,6 @@ export function DialogFooter(props: { children?: ReactNode; paddingBottom?: numb
   )
 }
 
-/**
- * Bottom-right `[ action ]` for a dialog with a focusable confirm field.
- * Focus adds a `▸ ` caret too, for terminals with colour off. A dialog that
- * commits from any field states the verb in its legend instead.
- */
 export function DialogActions(props: {
   label: string
   focused: boolean

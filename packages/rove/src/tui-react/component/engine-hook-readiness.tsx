@@ -15,10 +15,8 @@ async function probeReadiness(vendor: VendorId): Promise<HookReadiness> {
   return { status, integration }
 }
 
-/** Only engines declaring a manual trust step get this first-task guidance. */
 export function EngineHookReadiness(props: {
   vendor: VendorId
-  /** Session identity comes from a hook payload, never from a screen/poll badge. */
   hookSessionId?: string
   probe?: (vendor: VendorId) => Promise<HookReadiness>
 }) {

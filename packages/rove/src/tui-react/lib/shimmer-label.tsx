@@ -3,7 +3,6 @@ import { type RGBA, TextAttributes } from "@opentui/core"
 import { charWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
 import { SHIMMER_CREST, shimmerInk, shimmerIntensity } from "../../tui/lib/shimmer"
 
-/** `label` as per-glyph spans lit by the shimmer band at `tick`; wide glyphs count by cells. */
 export function ShimmerLabel(props: {
   readonly label: string
   readonly tick: number
@@ -15,7 +14,6 @@ export function ShimmerLabel(props: {
   for (const ch of props.label) {
     const width = charWidth(ch.codePointAt(0) ?? 0)
     const last = glyphs[glyphs.length - 1]
-    // A zero-width mark rides on the glyph it combines with.
     if (width === 0 && last) last.text += ch
     else glyphs.push({ text: ch, cell: cells, width })
     cells += width

@@ -1,8 +1,3 @@
-/**
- * The Existing tab's "also include" list: the saved repos a task can span besides its primary (the repo
- * field), multi-selected in pick order. State only; JSX is in `./tab-existing.tsx`.
- */
-
 import { samePath } from "@sma1lboy/rove-daemon/path-identity"
 import { MULTI_REPO_CAP } from "@sma1lboy/rove-daemon/task-tree"
 import { useMemo, useState } from "react"
@@ -18,7 +13,6 @@ export function useExtraRepos(args: { savedRepos: readonly string[]; primary: st
   const [picked, setPicked] = useState<readonly string[]>([])
   const [cursor, setCursor] = useState(0)
 
-  // Every saved repo but the primary. A repo that became the primary drops out of the picks with it.
   const candidates = useMemo(
     () => computeRepoOptions("", args.savedRepos).filter((repo) => !args.primary || !samePath(repo, args.primary)),
     [args.savedRepos, args.primary],

@@ -1,14 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Settings → Marketplace. Two lines per listed plugin, the same shape the
- * Plugins section uses: a navigable `owner/repo  ★12` row (tagged `installed`
- * and dimmed once it is in the registry) over a muted description line. Two
- * lines rather than three columns because a `owner/repo/subdir` ref plus a
- * repo blurb does not fit one 110-cell row — side by side they clip into each
- * other mid-word. Enter previews the install (every command it would run) and
- * asks before anything executes — that gate lives in `use-section-data`; this
- * file only maps rows to boxes.
- */
 
 import { type BoxRenderable, TextAttributes } from "@opentui/core"
 import { useTheme } from "../../context/theme"
@@ -56,7 +46,6 @@ function MarketRow(props: {
       </box>
       {row.desc ? (
         <box flexDirection="row" paddingLeft={5} paddingRight={1}>
-          {/* Repo description is publisher-owned text, shown raw. */}
           <text fg={theme.textMuted} wrapMode="none">
             {row.desc}
           </text>
@@ -71,7 +60,6 @@ export function MarketplaceSettingsSection(
     rows: readonly MarketplaceRowView[]
     loading: boolean
     offline: boolean
-    /** Phase or outcome of the last install attempt; "" when idle. */
     status: string
     install: (ref: string) => void
   },

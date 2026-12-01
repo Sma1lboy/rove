@@ -1,9 +1,3 @@
-/**
- * Pure searchable catalog for TUI Settings. Every entry's `id` is the exact `SettingsRow["id"]`
- * from `@sma1lboy/rove-client/settings/model.ts` (or `""` for section-level entries when a
- * lazily loaded section has no rows yet), so jumping lands the body cursor directly on that row.
- */
-
 import { PREFIX_KEY_ID } from "@sma1lboy/rove-client/keys/chord-recorder.ts"
 import { editableBindings } from "@sma1lboy/rove-client/keys/editable-bindings.ts"
 import { APPEARANCE_SETTINGS, type AppearanceSetting } from "@sma1lboy/rove-client/settings/appearance.ts"
@@ -119,7 +113,6 @@ export function buildTuiSettingsCatalog(
   ]
 
   return [
-    // General
     item("general", languageRowId(firstLocale), t("settings.general.language"), {
       hint: t("settings.general.languageHint"),
       keywords: ["language", "locale", "english", "chinese", "中文", "语言"],
@@ -211,7 +204,6 @@ export function buildTuiSettingsCatalog(
       keywords: ["usage", "quota", "percentage", "used", "left", "context", "用量"],
     }),
 
-    // Keybindings
     item("keys", prefixTapPresentationRowId("local"), t("settings.keybindings.tapPresentation"), {
       hint: t("settings.keybindings.tapPresentationHint"),
       keywords: ["prefix tap", "guide", "badges", "command layer", "点按"],
@@ -229,7 +221,6 @@ export function buildTuiSettingsCatalog(
       })
     }),
 
-    // Engines
     ...input.engineList.map((vendor) =>
       item("engines", engineRowId(vendor), engineLabel(vendor), {
         hint: t("settings.engines.hint"),
@@ -257,7 +248,6 @@ export function buildTuiSettingsCatalog(
       keywords: ["permission", "bypass", "yolo", "auto approve", "权限"],
     }),
 
-    // Auto routing
     ...AUTO_ROUTING_TIERS.map((tier) =>
       item("autoRouting", `auto-routing:${tier}`, t(`tasks.tier.${tier}`), {
         hint: t(`tasks.tierDesc.${tier}`),
@@ -283,17 +273,14 @@ export function buildTuiSettingsCatalog(
       keywords: ["api key", "secret", "classifier", "密钥"],
     }),
 
-    // Plugins & Marketplace
     ...pluginEntries,
     ...marketplaceEntries,
 
-    // Feedback
     item("feedback", "feedback-title", t("settings.feedback.title"), {
       hint: t("settings.feedback.hint"),
       keywords: ["feedback", "bug", "idea", "question", "issue", "github", "report", "反馈"],
     }),
 
-    // Dev
     item("dev", "dev-reset", t("settings.dev.reset"), {
       hint: t("settings.dev.resetHint"),
       keywords: ["reset", "wipe", "clear", "state.json", "tasks.json", "dev", "重置"],

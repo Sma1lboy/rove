@@ -1,8 +1,3 @@
-/**
- * Dev-section actions. The flows themselves are framework-free
- * (`actions-core.ts`); only the confirm-dialog wiring lives here.
- */
-
 import { relaunchSelf } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { type RestorableRenderer, restoreTerminal } from "@sma1lboy/rove-core/lib/restore-terminal.ts"
@@ -14,11 +9,6 @@ import { DialogConfirm } from "../../ui/dialog-confirm"
 
 export { hasRestartableDaemon } from "../../../tui/component/settings-dialog/actions-core"
 
-/**
- * Reset is "wipe + relaunch" rather than "wipe + snap defaults in place":
- * kv.clear() only resets the on-disk KV store, not the live UI state the
- * running processes persist on their next change.
- */
 export async function confirmResetState(
   dialog: DialogContext,
   kv: KVContext,
@@ -43,11 +33,6 @@ export async function confirmResetState(
   process.exit(0)
 }
 
-/**
- * Stop the daemon, then relaunch this process on the on-disk build: both
- * halves must reload for the edit-daemon-code-see-it-run loop. Engine sessions
- * are untouched; they belong to the PTY host, which outlives both processes.
- */
 export async function confirmRestartDaemon(
   dialog: DialogContext,
   orchestrator: RoveOrchestrator | undefined,
@@ -56,15 +41,10 @@ export async function confirmRestartDaemon(
   if (!hasRestartableDaemon(orchestrator)) return
   const ok = await DialogConfirm.show(dialog, t("settings.restart.title"), t("settings.restart.body"), "cancel")
   if (ok !== true) return
-  // Stop BEFORE the relaunch: this process is about to exit, so nothing queued
-  // "later" runs. `restart` tells every OTHER attached window the code is being
-  // swapped, not that the daemon is done. Best-effort: a gone or wedged daemon
-  // leaves nothing to stop, and the successor spawns one on first connect.
   await orchestrator.restartDaemon()
   await relaunchSelf({ renderer, notice: t("settings.restart.done") })
 }
 
-/** Settings → Dev "Reload settings": the status line the section shows after a reload. */
 export function reloadSettingsStatus(kv: KVContext): string {
   const result = kv.reload()
   if (!result.ok) {
@@ -76,35 +56,13 @@ export function reloadSettingsStatus(kv: KVContext): string {
     : t("settings.dev.reloadDone", { count: result.changed })
 }
 
-/**
- * Install (or refresh) Rove's activity hooks in every engine's config.
- *
- * Reuses the launch-time `ensureGlobalRoveHooks`, which owns the
- * plugin-takeover skip, the tool-event volume gate and retired-hook cleanups;
- * a second installer would drift. Imported dynamically: a static edge from a
- * render path to a CLI verb's module is a bundle-only TDZ crash (see
- * `engine/hook-config-check.ts`). Best-effort; the panel's re-probe reports
- * the result.
- */
 export async function installEngineHooks(): Promise<void> {
   try {
     const { ensureGlobalRoveHooks } = await import("@sma1lboy/rove-api/cli/hook-cmd.ts")
-    // `quiet`: a stderr write under a live OpenTUI render paints over the
-    // frame, and the panel already shows the refusal on the engine's row.
     await ensureGlobalRoveHooks({ quiet: true })
-  } catch {
-    /* never let a settings keypress throw through the render path */
-  }
+  } catch {}
 }
 
-/**
- * Remove Rove's activity hooks from every engine config that has them.
- *
- * Per-adapter so third-party entries in the same file survive;
- * `removeActivityHooks` is idempotent, so an unhooked engine costs a stat.
- * Each engine is caught on its own so one unwritable config doesn't abandon
- * the rest. The panel's re-probe reports the result.
- */
 export async function uninstallEngineHooks(): Promise<void> {
   try {
     const { activityHookAdapters } = await import("@sma1lboy/rove-core/engine/hook-adapter.ts")
@@ -112,12 +70,8 @@ export async function uninstallEngineHooks(): Promise<void> {
       activityHookAdapters().map(async (adapter) => {
         try {
           await adapter.removeActivityHooks(adapter.globalSettingsPath())
-        } catch {
-          /* unwritable or absent config — the panel re-probe shows it stayed */
-        }
+        } catch {}
       }),
     )
-  } catch {
-    /* never let a settings keypress throw through the render path */
-  }
+  } catch {}
 }

@@ -1,18 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Settings → Auto routing: one row per depth tier, each showing the
- * engine · model · effort it launches, with the gate's verdict under it.
- * Enter opens the change-engine picker on that row. The prose above names
- * what the tiers are FOR; the rows name what they RUN — the two never quote
- * each other (see `engine/auto-routing.ts`).
- *
- * Under them, the CLASSIFIER — who picks a tier, as opposed to what a tier
- * runs. Its data-flow sentence is rendered ABOVE its switch rather than under
- * it, and is not folded into the section hint: the design decision this
- * implements (`docs/design/auto-routing-classifier.md`, hard requirement 4)
- * is that sending a task's first message to someone who is not the user's
- * engine vendor must be stated where the switch is, never behind it.
- */
 
 import { TextAttributes } from "@opentui/core"
 import { autoRoutingRows, rowIndex } from "@sma1lboy/rove-client/settings/model.ts"
@@ -105,14 +91,6 @@ export function AutoRoutingSettingsSection(
   )
 }
 
-/**
- * The classifier: a mode switch, the endpoint it uses in `custom`, the
- * confidence floor under which nothing is chosen, and the key.
- *
- * The status line under them is per-MODE, not per-"is it on" — see `status`
- * below for why treating those as the same thing tells a `custom` user the
- * opposite of the truth.
- */
 function ClassifierRows(
   props: SectionCursorProps & { autoRouting: AutoRoutingSettings; classifier: ClassifierSettings },
 ) {
@@ -148,18 +126,6 @@ function ClassifierRows(
     }
   }
 
-  /**
-   * The line under the rows, and the one place the three modes genuinely
-   * differ.
-   *
-   * `jev` needs a key, so its absence is a warning. A CUSTOM endpoint does
-   * not: it is POSTed to with no Authorization header unless the user named
-   * the variable themselves, so "no key" there is normal operation and a
-   * STORED key is the surprising case — it is not sent. Gating this on "the
-   * classifier is on" would give custom jev's semantics and be wrong in both
-   * directions: warning that a working setup is silent, and reporting a key
-   * as configured when nothing would carry it.
-   */
   const status: { ok: boolean; text: string } | null = (() => {
     if (c.mode === "off") return null
     if (!c.keyConfigured) return { ok: true, text: t("settings.autoRouting.keyCustomUnused") }
@@ -173,10 +139,6 @@ function ClassifierRows(
   const threshold = open("auto-routing-threshold", () => void c.editThreshold())
   const key = open("auto-routing-key", () => void c.editKey())
 
-  // What the key row says about itself. The env case names the variable
-  // because the environment OUTRANKS a stored key — someone who pastes one
-  // here while a shell export is live would otherwise watch it have no effect
-  // and have nothing to blame.
   const keyValue =
     c.keySource === "env"
       ? t("settings.autoRouting.keyFromEnv", { env: c.keyEnv })

@@ -1068,3 +1068,13 @@ These sat as comments beside the rows in `packages/rove-client/src/keys/` until 
 Moved out of comments in `packages/rove/src/bundled-plugins/kanban/` under [ADR 0004](../adr/0004-comment-free-paths.md).
 
 - **Status changes live in `IssueDetailDialog` and the right-click card menu (`useKanbanCardMenu`), with no board chord on purpose.** Board keys only steer (`h`/`j`/`k`/`l`, arrows), open (`enter`), create (`n`), refresh (`r`), and delete (`d`). Putting status in the drawer reuses its existing `tab` + `←`/`→` cycle and keeps the right-click menu verb chord-free instead of introducing a new board chord.
+
+## Dialog, composer, and preview chord placements (2026-12-01)
+
+Moved out of comments in `packages/rove/src/tui-react/{component,ops}/` under [ADR 0004](../adr/0004-comment-free-paths.md).
+
+- **`ctrl+v` in `quickTaskBindings` (`quick-task-bindings.ts`) is field-independent.** Text paste arrives as a bracketed `PasteEvent`, so raw `ctrl+v` steals nothing from text inputs and is the only route to paste a clipboard image or copied file.
+- **`ctrl+a` in the New task page (`new-task-dialog/view-model.ts`) selects all only on the Adopt tab.** On every other tab it falls through to the focused input as line-home. `ctrl+[` and `ctrl+]` switch tabs with no `RoveKeymap` row because the page prints `MODE  ctrl+[ ]` itself.
+- **Scratch trails `tab` and `fork` in `NewChatDialog` (`new-chat-dialog.tsx`).** Putting `scratch` last keeps `fork` one `tab` press away.
+- **In `RunAgainDialog` (`run-again-dialog.tsx`), `up`/`down` scroll the brief while `left`/`right` move between buttons.** Splitting axes keeps neither navigation pair from shadowing the other.
+- **`o` in `PreviewScreen` (`ops/preview.tsx`) registers only while the binary card is shown for a local worktree.** Keeping it scoped prevents shadowing when viewing text diffs or remote tasks where no local file exists to open.

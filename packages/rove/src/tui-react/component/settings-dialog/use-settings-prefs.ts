@@ -1,9 +1,3 @@
-/**
- * kv-backed General/Dev preference getters + toggles, passed to sections as one
- * `prefs: SettingsPrefs` prop. Reads are plain `kv.get`: KVProvider re-renders
- * on every `kv.set`.
- */
-
 import { accessSync, constants as fsConstants, mkdirSync } from "node:fs"
 import {
   PREFIX_TAP_PRESENTATION_KEY,
@@ -122,17 +116,12 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
   function toggleSound(): void {
     kv.set("notifications.sound.enabled", !soundEnabled())
   }
-  // Chime level, applied to the WAV samples at play time (tui/lib/sound.ts).
-  // Cycles, not prompts: hearing the next value is how you pick. The toggle
-  // above stays the mute.
   function soundVolume(): number {
     return normalizeSoundVolume(kv.get(SOUND_VOLUME_KEY, DEFAULT_SOUND_VOLUME))
   }
   function cycleSoundVolume(): void {
     kv.set(SOUND_VOLUME_KEY, nextSoundVolume(soundVolume()))
   }
-  // Notify (bell/toast/OSC 9) when a NON-selected task pauses on an approval,
-  // errors, or finishes a turn. Default on.
   function crossTaskEnabled(): boolean {
     return (kv.get("notifications.crossTask.enabled", true) as boolean) !== false
   }
@@ -152,7 +141,6 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
   function selectPrefixTapPresentation(next: PrefixTapPresentation): void {
     kv.set(PREFIX_TAP_PRESENTATION_KEY, next)
   }
-  // Appearance: how split leaves draw — full box frames or single dividers.
   function splitStyle(): SplitStyle {
     return normalizeSplitStyle(kv.get(SPLIT_STYLE_KEY))
   }
@@ -160,11 +148,9 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
     kv.set(SPLIT_STYLE_KEY, style)
   }
 
-  // Update channel (`state/update-channel.ts`): unset reads as the running build's channel.
   function updateChannel(): ReleaseChannel {
     return normalizeReleaseChannel(kv.get(UPDATE_CHANNEL_KEY)) ?? channelOf()
   }
-  /** Cycles stable → next → nightly (`RELEASE_CHANNELS` order). */
   function cycleUpdateChannel(): void {
     const at = RELEASE_CHANNELS.indexOf(updateChannel())
     kv.set(UPDATE_CHANNEL_KEY, RELEASE_CHANNELS[(at + 1) % RELEASE_CHANNELS.length])
@@ -176,8 +162,6 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
     kv.set(UPDATE_NOTIFY_KEY, !updateNotify())
   }
 
-  // Chat tab strip: never / 2+ tabs / always (state/tab-strip.ts); "off" is
-  // the default since the sidebar tree lists tabs.
   function tabStripMode(): TabStripMode {
     return resolveTabStripMode(kv.get(TAB_STRIP_MODE_KEY, undefined), kv.get(TAB_STRIP_HIDE_SINGLE_KEY, undefined))
   }
@@ -193,7 +177,6 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
     kv.set(USAGE_SHOW_KEY, USAGE_SHOWS[(USAGE_SHOWS.indexOf(usageShow()) + 1) % USAGE_SHOWS.length])
   }
 
-  // Experimental flags (Dev section).
   function remoteProjectsEnabled(): boolean {
     return kv.get("experimental.remoteProjects", false) === true
   }
@@ -251,7 +234,6 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
   function selectRunningTitle(style: RunningTitle): void {
     kv.set(RUNNING_TITLE_KEY, style)
   }
-  // Editor preference: which editor the file tree's `e` key launches.
   function editorKind(): EditorKind {
     return normalizeEditorKind(kv.get(EDITOR_KIND_KEY, DEFAULT_EDITOR_KIND))
   }
@@ -266,8 +248,6 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
   }
   async function editEditorCustom(): Promise<void> {
     const next = await RenameTaskDialog.show(dialog, editorCustomCommand(), {
-      // No params: `{file}` here is a command placeholder, not an i18n slot,
-      // and `interpolate` leaves the template untouched without params.
       dialogTitle: t("settings.general.editorCustomTitle"),
       fieldLabel: t("settings.field.command"),
       submitLabel: t("settings.action.save"),
@@ -276,12 +256,9 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
     if (next === undefined) return
     const cmd = next.trim()
     kv.set(EDITOR_CUSTOM_KEY, cmd)
-    // A command typed here should take effect — flip the kind to `custom`.
     if (cmd) kv.set(EDITOR_KIND_KEY, "custom")
   }
 
-  // Scrollback rows per embedded terminal; applies only to terminals spawned
-  // after the change (state/scrollback.ts).
   function scrollbackRows(): number {
     return normalizeScrollbackRows(kv.get(SCROLLBACK_ROWS_KEY, DEFAULT_SCROLLBACK_ROWS))
   }
@@ -306,8 +283,6 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
     kv.set(SCROLLBACK_ROWS_KEY, normalizeScrollbackRows(n))
   }
 
-  // Worktree location: a global override for where new LOCAL task worktrees
-  // are created — preset cycle (default → next-to-project → custom) + validation.
   function worktreeBasePath(): string {
     const v = kv.get(WORKTREE_BASE_KEY, "")
     return typeof v === "string" ? v : ""
@@ -322,7 +297,6 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
   function worktreeCustomPath(): string {
     const v = kv.get(WORKTREE_BASE_CUSTOM_KEY, "")
     const remembered = typeof v === "string" ? v.trim() : ""
-    // Legacy custom paths live only in the base key; surface them, not "(unset)".
     return remembered || (worktreeKind() === "custom" ? worktreeBasePath().trim() : "")
   }
   function cycleWorktreeBase(): void {
@@ -330,7 +304,6 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
     if (kind === "default") {
       kv.set(WORKTREE_BASE_KEY, PROJECT_SIBLING_BASE)
     } else if (kind === "nextToProject") {
-      // No remembered custom path → nothing to cycle onto; back to default.
       kv.set(WORKTREE_BASE_KEY, worktreeCustomPath())
     } else {
       kv.set(WORKTREE_BASE_CUSTOM_KEY, worktreeBasePath().trim())
@@ -347,7 +320,6 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
     })
     if (next === undefined) return
     const raw = next.trim()
-    // Validate (create + writability check) and refuse to save a bad path.
     if (raw.includes(PROJECT_DIR_TOKEN)) {
       if (!hasProjectDirToken(raw)) {
         await DialogConfirm.show(
@@ -433,5 +405,4 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
   }
 }
 
-/** The prefs bundle sections receive as a single `prefs` prop. */
 export type SettingsPrefs = ReturnType<typeof useSettingsPrefs>

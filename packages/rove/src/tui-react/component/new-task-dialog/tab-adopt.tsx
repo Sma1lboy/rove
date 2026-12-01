@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Adopt tab of the new-task dialog — discover existing git worktrees not yet linked to a task, filter by a
- * path glob, multi-select, then import. Discovery + selection state live
- * in the view-model; this file is JSX only.
- */
 
 import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
@@ -17,7 +12,6 @@ export function AdoptTab({ vm }: { vm: NewTaskVm }) {
   const t = useT()
 
   const rows = vm.adoptVisible.map((w) => {
-    // `dirty?` — the probe failed; not the same claim as a clean worktree.
     const dirtyTag = w.dirty === true ? "dirty" : w.dirty === null ? "dirty?" : ""
     const tags = [dirtyTag, w.roveManaged ? "" : "external"].filter(Boolean).join(",")
     return {

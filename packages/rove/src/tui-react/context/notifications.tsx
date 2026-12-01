@@ -1,12 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Per-ChatTab completion notifications: sound, toast, unread mark. Pure
- * transforms and the "error toasts always show" invariant live in
- * `src/lib/notify-state.ts`. Toggles come from KV, else (render tests,
- * mock host) a one-time `state.json` snapshot. A `silent` input keeps the
- * toast and the unread mark but skips the audible half (dispatched tasks); a
- * muted task keeps only the unread mark, plus an error's toast.
- */
 import { useRenderer } from "@opentui/react"
 import {
   FINISHED_ALERTS_KEY,
@@ -60,7 +52,6 @@ export function NotificationsProvider(props: { children?: ReactNode }) {
   )
   const counter = useRef(0)
 
-  // Cleared on unmount so `dismiss()` never fires against a torn-down tree.
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>())
   useEffect(
     () => () => {
@@ -76,24 +67,16 @@ export function NotificationsProvider(props: { children?: ReactNode }) {
 
   const notify = useCallback(
     (input: NotifyInput): void => {
-      // The unread dot is passive, so neither toggle gates it.
       setUnread((prev) => addUnread(prev, input))
       const muted = input.taskId !== "" && prefs.mutedTasks.has(input.taskId)
       if (!shouldAlert(input, (prefs[FINISHED_ALERTS_KEY] as boolean | undefined) !== false, muted)) return
 
-      // One toggle for BEL + chime + OSC 9. OSC 9 matters over SSH: it rides
-      // the stream to the LOCAL terminal (iTerm2/kitty/WezTerm/Ghostty raise
-      // an OS notification; others ignore it), unlike `afplay`, which rings
-      // on the remote box.
       const soundEnabled = (prefs["notifications.sound.enabled"] as boolean | undefined) !== false
       if (shouldPlaySound(input, soundEnabled, muted)) {
-        // Through the renderer: its native thread owns fd 1 while `useThread`
-        // is on (all but Linux), so a bare write could split a frame's escapes.
         writeThroughRenderer(renderer, `\x07${osc9(`Rove — ${input.title}`)}`)
         pulseSound()
       }
 
-      // Independent of sound; `error` always shows.
       const toastEnabled = (prefs["notifications.toast.enabled"] as boolean | undefined) !== false
       if (shouldShowToast(input.kind, toastEnabled)) {
         const id = ++counter.current
@@ -126,7 +109,6 @@ export function useNotifications(): NotificationsContext {
   return value
 }
 
-/** Null instead of throwing, for panes that also mount in render tests and mock hosts. */
 export function useOptionalNotifications(): NotificationsContext | null {
   return useContext(ctx)
 }

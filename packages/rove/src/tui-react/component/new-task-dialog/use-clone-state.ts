@@ -1,9 +1,3 @@
-/**
- * "For New Repo" tab state: git URL, parent-dir drill-down, auto-derived
- * folder name, base branch, and the async `git clone`. fs/spawn plumbing is
- * in `src/tui/component/new-task-dialog/clone.ts`.
- */
-
 import { expandHome, joinPicked } from "@sma1lboy/rove-core/lib/path-helpers.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import {
@@ -45,11 +39,9 @@ export function useCloneState(args: {
   const [cloneFolder, setCloneFolder] = useState("")
   const [cloneFolderTouched, setCloneFolderTouched] = useState(false)
   const [cloneBaseRef, setCloneBaseRef] = useState(DEFAULT_BASE_REF)
-  // True while `git clone` runs — inputs dim, tab switching is gated.
   const [cloneInFlight, setCloneInFlight] = useState(false)
   const [cloneProgress, setCloneProgress] = useState("")
   const [cloneParentCursor, setCloneParentCursor] = useState(0)
-  // "Selected, not drilled" latch — collapses the dropdown after Enter/click.
   const [cloneParentPicked, setCloneParentPicked] = useState(false)
 
   const { split: cloneParentSplit, filtered: cloneParentFiltered } = useDerivedDir(cloneParent)
@@ -59,8 +51,6 @@ export function useCloneState(args: {
     pickerVisibleRows(useTerminalSize().height),
   )
 
-  // Folder name follows the URL until manually edited; auto-suffixes on
-  // collision inside the chosen parent dir.
   useEffect(() => {
     if (cloneFolderTouched) return
     setCloneFolder(findAvailableFolderName(cloneParent, deriveFolderName(cloneUrl)))
@@ -92,11 +82,6 @@ export function useCloneState(args: {
     args.setField("cloneFolder")
   }
 
-  /**
-   * Tab in the parent-dir field: shell-style completion of the highlighted
-   * row; "next field" only once nothing is left to finish. Always a browse
-   * walk (a parent dir is only ever a path). The caller owns the focus check.
-   */
   function completeCloneParent(): boolean {
     if (cloneParentPicked) return false
     const done = completeRepoInput({
@@ -137,7 +122,6 @@ export function useCloneState(args: {
     const targetReason = validateCloneTarget(cloneParent, cloneFolder)
     if (targetReason) {
       args.setSubmitError(targetReason)
-      // Probe which input is at fault instead of blaming the whole form.
       const folder = cloneFolder.trim()
       const folderStructurallyBad = !folder || folder.includes("/") || folder.includes("\\")
       const parentAtFault = !folderStructurallyBad && validateCloneTarget(cloneParent, "__rove_probe__") != null

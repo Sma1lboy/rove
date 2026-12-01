@@ -17,7 +17,6 @@ export function useDialogFocus<T extends Renderable>(focused: boolean) {
   return { ref, onSizeChange: reveal }
 }
 
-/** The form scrolls within the card; its header, errors and actions stay visible. */
 export function DialogBody(props: { children: ReactNode }) {
   const { theme } = useTheme()
   const t = useT()
@@ -35,7 +34,6 @@ export function DialogBody(props: { children: ReactNode }) {
       previous = { above, below }
       setOverflow(previous)
     }
-    // Measure after Yoga settles, including keyboard, mouse and resize scrolls.
     renderer.addPostProcessFn(refresh)
     refresh()
     return () => renderer.removePostProcessFn(refresh)
@@ -61,7 +59,6 @@ export function DialogBody(props: { children: ReactNode }) {
         flexShrink={1}
         overflow="hidden"
         scrollX={false}
-        // The default 100% minimum stretches short forms to the card height.
         contentOptions={{ minHeight: 0 }}
         horizontalScrollbarOptions={{ visible: false }}
         onSizeChange={reveal}

@@ -1,19 +1,3 @@
-/**
- * Framework-free KV core (data + persistence) behind the React `KVProvider`.
- *
- *   - Hydrates synchronously from `state.json` at creation, so the first
- *     render has persisted values, then follows the daemon's `state` push
- *     (`follow`), so another process's writes and hand edits show up live.
- *   - Writes are debounced (250ms) and dirty-key merged under the state lock:
- *     only keys this process changed reach disk, so a concurrent process's
- *     writes are never clobbered. Dirty keys survive a failed flush.
- *   - `update()` changes ONE key against the file as it is now, under the
- *     file lock: for a list several clients add to, where `set` would write
- *     this process's copy over a row another client just added.
- *   - `clear()` is the one whole-file write: reset wipes everything,
- *     including other processes' keys.
- */
-
 import { kvStatePath } from "@sma1lboy/rove-core/env.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { SIDEBAR_COLLAPSED_KEY, SIDEBAR_WIDTH_KEY } from "@sma1lboy/rove-core/state/sidebar-collapsed.ts"
@@ -30,93 +14,44 @@ import { FILES_OPEN_KEY } from "../../state/files-pane.ts"
 
 const WRITE_DEBOUNCE_MS = 250
 
-/** Per-window layout: another window folding its rail must not fold this one. The file keeps the last write, for the next launch. */
 const PER_WINDOW_KEYS: ReadonlySet<string> = new Set([SIDEBAR_COLLAPSED_KEY, SIDEBAR_WIDTH_KEY, FILES_OPEN_KEY])
 
-/** A debounced or exit flush that did not reach disk. */
 export interface KvWriteFailure {
-  /** The keys still unwritten — deduped, so a repeat failure on the same key is silent. */
   readonly keys: readonly string[]
-  /** The file that could not be written, so the toast can name it. */
   readonly file: string
   readonly error: unknown
 }
 
 export type KvWriteErrorListener = (failure: KvWriteFailure) => void
 
-/** `changed` counts keys whose value differs from the snapshot before the reload. */
 export type KvReloadResult =
   | { readonly ok: true; readonly changed: number }
   | { readonly ok: false; readonly error: unknown }
 
 export interface KvCore {
-  /** Current in-memory snapshot (immutable per change; React-safe). */
   snapshot(): Record<string, unknown>
-  /** Subscribe to snapshot changes; returns the unsubscribe function. */
   subscribe(listener: () => void): () => void
   get(key: string, defaultValue?: unknown): unknown
-  /** Set + mark dirty + schedule the debounced disk flush. */
   set(key: string, value: unknown): void
-  /**
-   * `set` without a new snapshot: `get` and disk see it, subscribers don't
-   * re-render. For write-often keys whose local writes need no render (the inbox visit log).
-   */
   setQuiet(key: string, value: unknown): void
-  /**
-   * Change one key from its value ON DISK now (locked read-modify-write), then adopt the
-   * result. For a collection other clients also change: `mutate` gets their rows too.
-   * Mutations must be pure: failed writes retain them for replay against fresh disk
-   * state. False = pending persistence; the snapshot includes the local edit.
-   * `quiet`: the `setQuiet` flavour — debounced, `get` sees it, subscribers don't re-render.
-   */
   update(key: string, mutate: (current: unknown) => unknown, opts?: { readonly quiet?: boolean }): boolean
-  /**
-   * In-memory default seeding (the `signal(name, default)` contract): sets
-   * the key ONLY when currently undefined, and never marks it dirty — a
-   * default must not be persisted just because it was read.
-   */
   seed(key: string, value: unknown): void
-  /** Synchronously flush pending dirty keys (before process.exit). */
   flush(): boolean
-  /** Wipe every persisted key; false preserves the snapshot and pending edits. */
   clear(): boolean
-  /**
-   * Re-read `state.json` into the snapshot. Pending keys flush first; any that
-   * still can't reach disk keep their local value. An unreadable or invalid
-   * file changes nothing and is left in place. Flushes retain pending keys
-   * until the file is repaired.
-   */
   reload(): KvReloadResult
-  /**
-   * Adopt the daemon's `state` push (every key but `isUnpublishedStateKey`), the
-   * way `reload` adopts the file: unflushed local keys win until they land.
-   */
   follow(shared: Readonly<Record<string, unknown>>): void
-  /**
-   * Subscribe to flushes that did not reach disk. The debounced write is
-   * fire-and-forget and `set()` already updated the snapshot, so without this
-   * a failed write shows fine all session and reverts next launch
-   * (`console.error` is invisible under the alternate screen).
-   */
   onWriteError(listener: KvWriteErrorListener): () => void
 }
 
 export function createKvCore(): KvCore {
   const store = createStateCell<Record<string, unknown>>(loadStateFile(), "kv.snapshot")
 
-  /** Keys this process has `set()` since the last successful flush. */
   const dirtyKeys = new Set<string>()
   const pendingUpdates = new Map<string, ((current: unknown) => unknown)[]>()
-  /** `setQuiet` values, read over the snapshot until `set` or a changed remote value. */
   const quiet = new Map<string, unknown>()
-  /** `seed()` defaults, restored by `reload()` for keys the file doesn't carry. */
   const seeded = new Map<string, unknown>()
   let writeTimer: ReturnType<typeof setTimeout> | null = null
   const errorListeners = new Set<KvWriteErrorListener>()
-  /**
-   * Keys already reported unwritten: a read-only state dir fails every flush,
-   * and would toast per keystroke. Cleared when a write lands.
-   */
   const reportedKeys = new Set<string>()
 
   function reportWriteError(
@@ -131,9 +66,8 @@ export function createKvCore(): KvCore {
   }
 
   function writeNow(label: string): boolean {
-    if (dirtyKeys.size === 0 && pendingUpdates.size === 0) return true // nothing of ours to merge
+    if (dirtyKeys.size === 0 && pendingUpdates.size === 0) return true
     try {
-      // A key set to `undefined` locally becomes a deletion on disk.
       const patch: Record<string, unknown> = {}
       const snap = store.get()
       for (const key of dirtyKeys) patch[key] = quiet.has(key) ? quiet.get(key) : snap[key]
@@ -172,7 +106,6 @@ export function createKvCore(): KvCore {
       reportedKeys.clear()
       return true
     } catch (err) {
-      // Kept for log forensics; `reportWriteError` is the on-screen half.
       console.error(`[rove] kv ${label} failed:`, err)
       reportWriteError(err)
       return false
@@ -194,10 +127,6 @@ export function createKvCore(): KvCore {
     }, WRITE_DEBOUNCE_MS)
   }
 
-  /**
-   * Adopt `fresh` as the snapshot, keeping this process's unflushed keys and seeded defaults. Returns the keys that moved.
-   * `keepQuiet` suppresses identical echoes of flushed quiet writes; changed remote values notify readers.
-   */
   function merge(fresh: Record<string, unknown>, keepQuiet: boolean): number {
     const before = store.get()
     const next: Record<string, unknown> = { ...fresh }
@@ -222,7 +151,6 @@ export function createKvCore(): KvCore {
     for (const key of new Set([...Object.keys(before), ...Object.keys(next)])) {
       if (JSON.stringify(before[key]) !== JSON.stringify(next[key])) changed++
     }
-    // A remote value can equal the snapshot while differing from the quiet overlay.
     if (changed > 0 || quietChanged) store.set(next)
     return changed
   }
@@ -234,20 +162,15 @@ export function createKvCore(): KvCore {
       return (quiet.has(key) ? quiet.get(key) : store.get()[key]) ?? defaultValue
     },
     set(key, value) {
-      // The daemon is the only writer of terminal tabs (`tabs-store.ts`); a whole-key write from
-      // here would be the multi-writer race it exists to end.
       if (key.startsWith(TERMINAL_TABS_PREFIX)) {
         logClientError("kv", new Error(`refused a local write of ${key}: tabs go through the daemon`))
         return
       }
       pendingUpdates.delete(key)
       quiet.delete(key)
-      // `undefined` DELETES the key, matching disk. An enumerable `undefined`
-      // makes `sweepOrphanTabsSnapshots` (walks `Object.keys`, re-runs on
-      // every kv identity change) loop setState forever (React #185).
       store.update((s) => {
         if (value !== undefined) return { ...s, [key]: value }
-        if (!(key in s)) return s // already absent — no snapshot churn
+        if (!(key in s)) return s
         const next = { ...s }
         delete next[key]
         return next
@@ -265,7 +188,6 @@ export function createKvCore(): KvCore {
       const next = mutate(quiet.has(key) ? quiet.get(key) : store.get()[key])
       const pending = pendingUpdates.get(key) ?? []
       pendingUpdates.set(key, [...pending, mutate])
-      // Updates supersede older whole-key writes and always replay against fresh disk state.
       dirtyKeys.delete(key)
       if (opts?.quiet) {
         quiet.set(key, next)
@@ -309,8 +231,6 @@ export function createKvCore(): KvCore {
     },
     reload() {
       try {
-        // Validate before flushing: a flush through a corrupt file would
-        // move the user's half-finished edit aside.
         readStateFileStrict()
         cancelTimer()
         writeNow("reload flush")
@@ -320,7 +240,6 @@ export function createKvCore(): KvCore {
       }
     },
     follow(shared) {
-      // The push leaves out the unpublished keys; keep ours.
       const next: Record<string, unknown> = { ...shared }
       for (const key of PER_WINDOW_KEYS) delete next[key]
       for (const [key, value] of Object.entries(store.get())) {

@@ -1,11 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * In-workspace update details page, mounted as an in-place swap: close
- * (q/esc/Ctrl+C/[Close]) calls `onClose()`. After a successful update
- * `runUpdater()` still destroys the renderer and exits, since the process is
- * replaced; a status line is shown first so the workspace doesn't vanish
- * unexplained.
- */
 
 import { TextAttributes } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
@@ -35,33 +28,20 @@ export function UpdatePage(props: { onClose: () => void }) {
   const t = useT()
   const renderer = useRenderer()
   const [info, setInfo] = useState<UpdateInfo | null>(null)
-  /**
-   * Whether the registry check ANSWERED. `checkLatestVersion` returns null on
-   * fetch failure and when suppressed, so `info === null` alone can't tell
-   * "could not look" from "up to date".
-   */
   const [checked, setChecked] = useState(false)
   const [releaseNotes, setReleaseNotes] = useState<ReleaseNotesRangeItem[]>([])
   const [loadingNotes, setLoadingNotes] = useState(true)
-  /**
-   * Starts on "close", NOT "update": `enter` on "Update now" before the
-   * registry answers could DOWNGRADE when `latest < current` (stale dist-tag,
-   * local build). `load()` promotes it only once `hasUpdate` is true.
-   */
   const [selected, setSelected] = useState<ActionId>("close")
   const [status, setStatus] = useState<string | null>(null)
-  // Read once: the check and the install must agree on the channel.
   const [channel] = useState(() => preferredReleaseChannel())
   const command = updateCommandFor(channel)
 
   const latest = info?.latest ?? CURRENT_VERSION
   const latestUnknown = checked && info === null
   const hasUpdate = info?.hasUpdate === true
-  /** The registry answered, and it answered "nothing newer". */
   const upToDate = checked && info !== null && !hasUpdate
   const releaseUrl = releaseNotes[0]?.url ?? releasePageUrl(latest)
   const actions: ReadonlyArray<{ id: ActionId; key: string; label: string; detail: string }> = [
-    // Offered only when there IS a newer release.
     ...(hasUpdate ? [{ id: "update" as const, key: "U", label: t("update.actions.updateNow"), detail: command }] : []),
     {
       id: "release",
@@ -78,14 +58,10 @@ export function UpdatePage(props: { onClose: () => void }) {
   }, [])
 
   async function load(): Promise<void> {
-    // Nothing to catch: `checkLatestVersion` answers null on fetch errors
-    // (`checked` turns that into "could not reach the registry"), and
-    // `fetchReleaseNotesRange` answers [].
     const next = await checkLatestVersion({ force: true, channel })
     setInfo(next)
     setChecked(true)
     if (next?.hasUpdate) setSelected("update")
-    // Only a FORWARD range has notes; a backwards one would read as a failed fetch.
     const fetched = next?.hasUpdate
       ? await fetchReleaseNotesRange({ current: CURRENT_VERSION, latest: next.latest, locale: currentLang() })
       : []
@@ -105,7 +81,6 @@ export function UpdatePage(props: { onClose: () => void }) {
       props.onClose()
       return
     }
-    // `u` stays bound, but with no newer release there is nothing to run.
     if (id === "update" && !hasUpdate) return
     if (id === "release") {
       setStatus(openWithSystemViewer(releaseUrl) ? t("update.statusReleaseOpened") : t("update.statusReleaseError"))
@@ -161,9 +136,6 @@ export function UpdatePage(props: { onClose: () => void }) {
         <text fg={theme.textMuted} wrapMode="none">
           {t("update.latest")}
         </text>
-        {/* A failed lookup must not read as "you are up to date": those two
-            used to be the same green `v{latest}` pixels. Muted prose instead
-            of a version number, since there IS no known latest version. */}
         {latestUnknown ? (
           <text fg={theme.textMuted} attributes={TextAttributes.BOLD} wrapMode="none">
             {t("update.latestUnknown")}
@@ -181,8 +153,6 @@ export function UpdatePage(props: { onClose: () => void }) {
         </text>
       ) : null}
 
-      {/* Green-vs-amber on the version number was the ONLY thing that ever
-          said "nothing to install". A colour is not a sentence. */}
       {upToDate ? (
         <box flexShrink={0} paddingTop={1}>
           <text fg={theme.success} wrapMode="word">
@@ -193,8 +163,6 @@ export function UpdatePage(props: { onClose: () => void }) {
 
       <box flexDirection="column" flexShrink={0} paddingTop={1} gap={0}>
         {actions.map((action) => {
-          // Shared cursor chrome (▌ + tint, no fill under transparency): a
-          // `primary` bar on this full-window page paints over the wallpaper.
           const cursor = selected === action.id
           const chrome = resolveRowSelectionChrome(theme, { cursor })
           return (
@@ -251,8 +219,6 @@ export function UpdatePage(props: { onClose: () => void }) {
       >
         <box flexDirection="column" paddingRight={1} paddingBottom={1} gap={0}>
           {loadingNotes ? <text fg={theme.textMuted}>{t("update.loadingNotes")}</text> : null}
-          {/* Only a real fetch can fail. With nothing newer to fetch, this
-              line was reporting a failure that never happened. */}
           {!loadingNotes && hasUpdate && releaseNotes.length === 0 ? (
             <text fg={theme.textMuted} wrapMode="word">
               {t("update.notesUnavailable")}

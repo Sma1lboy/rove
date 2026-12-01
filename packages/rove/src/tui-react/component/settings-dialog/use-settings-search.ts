@@ -1,7 +1,3 @@
-/**
- * State and keybindings for TUI Settings search (`/` to enter, ↑/↓ to select, Enter to jump, Esc to cancel).
- */
-
 import {
   type NavLevel,
   SECTIONS,
@@ -32,7 +28,6 @@ export function useSettingsSearch(opts: {
   const [active, setActive] = useState(false)
   const [query, setQuery] = useState("")
   const [cursor, setSearchCursor] = useState(0)
-  // Lazily-loaded sections (plugins, marketplace) may receive their rows after jumping.
   const [pendingJump, setPendingJump] = useState<{ section: SectionId; rowId: string } | null>(null)
 
   const showingResults = active && query.trim() !== ""

@@ -1,14 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * A GitHub release body as markdown — the one renderer for every
- * release-notes page (update, versions, what's new).
- *
- * Parsing is opentui's `MarkdownRenderable`; this owns the theme mapping:
- * `markup.*` captures render plain unless each has a registered style (same
- * contract as `tui/ops/preview-syntax.ts`).
- *
- * `SyntaxStyle` holds a native handle — built once per theme, not per render.
- */
 
 import { type NativeResourceOwner, SyntaxStyle } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
@@ -46,8 +36,6 @@ function buildReleaseNotesStyle(theme: Theme, owner: NativeResourceOwner): Synta
       "markup.list.checked": { fg: theme.success },
       "markup.list.unchecked": { fg: theme.textMuted },
       "markup.quote": { fg: theme.textMuted, italic: true },
-      // Links keep their label and lose their address (see
-      // `release-notes-markdown.ts`); the label still reads as a reference.
       "markup.link": { fg: theme.info },
       "markup.link.label": { fg: theme.info },
       "markup.link.url": { fg: theme.textMuted, dim: true },
@@ -73,7 +61,6 @@ function renderGroupsMarkdown(
   return parts.join("\n\n")
 }
 
-/** The TUI's own scope sections first; the ones tagged for other clients fold under one clickable line. */
 export function ReleaseNotesBody(props: { body: string }) {
   const { theme } = useTheme()
   const t = useT()
@@ -97,7 +84,6 @@ export function ReleaseNotesBody(props: { body: string }) {
   )
 }
 
-/** Markdown in the theme's release-notes styling; also routine responses. */
 export function MarkdownText(props: { content: string }) {
   const { theme } = useTheme()
   const renderer = useRenderer()

@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Two-column Settings PAGE — one full-window surface, mounted once from
- * `workspace/host-pages.tsx`. The pure row registry owns order and payloads;
- * preference hooks own KV reads/writes. j/k navigate, h/l switch levels,
- * `/` searches across all sections, Enter activates, and the surrounding dialog stack owns Escape.
- */
 
 import { TextAttributes } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
@@ -61,16 +55,12 @@ import { useUpdateCheck } from "./use-update-check"
 
 export type SettingsDialogProps = {
   kv: KVContext
-  /** Enables daemon-only Settings actions when present. */
   orchestrator?: RoveOrchestrator
-  /** Section to open on; absent = the first. */
   initialSection?: SectionId
-  /** Leaves Settings for the Update page, which asks the registry on open. */
   onCheckUpdate?: () => void
   onClose: () => void
 }
 
-/** Stable empty cell for hosts without a daemon connection (hook-order safety). */
 const EMPTY_USAGE_SIGNAL = createStateCell<UsageSnapshotMap | null>(null)
 
 export function SettingsDialog(props: SettingsDialogProps) {
@@ -97,12 +87,9 @@ export function SettingsDialog(props: SettingsDialogProps) {
   const updateCheck = useUpdateCheck(prefs.updateChannel(), props.onCheckUpdate)
   const appearance = useAppearanceSettings(props.kv, dialog, prefs)
   const engines = useEngineSettings(props.kv, dialog, (max) => setBodyRow((r) => Math.max(0, Math.min(r, max))))
-  // A local orchestrator has no daemon quota channel and uses the empty cell.
   const usage = useAccessor(remote ? remote.usageSnapshotSignal() : EMPTY_USAGE_SIGNAL)
 
-  // Lazily-probed section data (accounts / plugins) — see ./use-section-data.
   const engineStatuses = useAccountProbes(section, engines.engineList())
-  // An engine Rove cannot start has nothing to switch on or make the default.
   const startable = (v: VendorId) => engineStatuses?.find((s) => s.vendor === v)?.binary.found !== false
   const toggleEngine = (v: VendorId) => {
     if (startable(v)) engines.toggleEngineEnabled(v)
@@ -110,8 +97,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
   const chooseDefault = (v: VendorId) => {
     if (startable(v)) engines.chooseDefaultEngine(v)
   }
-  // What Rove installed INTO each engine (hooks) — read separately from the
-  // account probe above, and re-read after the install row runs.
   const integrations = useEngineIntegrations(section, engines.engineList())
   const needsHookInstall = enginesNeedingHookInstall(integrations.rows ?? [])
   const hooksInstalled = enginesWithHooksInstalled(integrations.rows ?? [])
@@ -128,7 +113,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
     setSkillError(installSkillNow())
     integrations.reprobe()
   }
-  // The tier targets, gated against the same account probe the cards read.
   const autoRouting = useAutoRoutingSettings(props.kv, dialog, engines.engineList, engineStatuses)
   const classifier = useClassifierSettings(props.kv, dialog, section === "autoRouting")
   const keyEditor = useKeybindingEditor()
@@ -158,11 +142,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
     onClosePage: props.onClose,
   })
 
-  /**
-   * The active section's ordered navigable rows (the row registry).
-   * Recomputed per call so kv-driven changes (custom engines) are always
-   * fresh in key handlers.
-   */
   function bodyRows(): SettingsRow[] {
     return sectionRows(section, rowsInput)
   }
@@ -171,24 +150,18 @@ export function SettingsDialog(props: SettingsDialogProps) {
     return bodyRows().length
   }
 
-  // Live in-process via setLocaleLang (useT() consumers re-render); persisted
-  // so other panes pick it up on their next boot.
   function selectLanguage(locale: LocaleId): void {
     if (currentLang() === locale) return
     setLocaleLang(locale)
     props.kv.set(LOCALE_KEY, locale)
   }
 
-  /** The engine row under the body cursor, or null on the "+ Add engine" row / off-section. */
   function currentEngineRow(): VendorId | null {
     if (section !== "engines" || level !== "body") return null
     const row = rowAt(bodyRows(), bodyRow)
     return row?.kind === "engine" ? row.vendor : null
   }
 
-  // The Feedback section is an inline form; while it holds focus we suspend
-  // this dialog's own j/k/h/l/t nav and drive the form with a dedicated Tab
-  // cycle + a Send-row Enter binding below.
   const feedback = useFeedbackForm(() => setBodyRow(0))
   const editingFeedback = section === "feedback" && level === "body" && !search.active
 
@@ -231,11 +204,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
     setLevel("sidebar")
   }
 
-  /**
-   * Activation lookup, keyed by row kind. Payload-bearing rows carry their
-   * payload in the descriptor, so enter never reverse-engineers it from an
-   * index.
-   */
   const rowActivators: { [K in SettingsRow["kind"]]: (row: Extract<SettingsRow, { kind: K }>) => void } = {
     appearance: (row) => appearance.open(row.setting),
     language: (row) => selectLanguage(row.locale),
@@ -282,7 +250,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
     devDispatcher: () => prefs.toggleDispatcher(),
   }
 
-  /** The binding under the body cursor in the Keybindings section. */
   function currentKeyRow(): string | null {
     const row = level === "body" ? rowAt(bodyRows(), bodyRow) : undefined
     return row?.kind === "keybinding" ? row.bindingId : null
@@ -295,7 +262,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
   }
 
   useBindings(() => ({
-    // Suspend navigation keys while a sub-dialog, feedback form, or search input owns focus.
     enabled: dialog.stack.length === 0 && !editingFeedback && !search.active,
     bindings: [
       { key: "/", cmd: search.open },
@@ -319,8 +285,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
         },
       },
       {
-        // Engines section only: `r` renames the focused engine's display
-        // label, `x` resets a built-in (or removes a custom) engine.
         key: "r",
         cmd: () => {
           const v = currentEngineRow()
@@ -337,7 +301,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
         },
       },
       {
-        // Keybindings section: `x` above unbinds the focused binding, `backspace` restores its default.
         key: "backspace",
         cmd: () => {
           const id = currentKeyRow()
@@ -345,7 +308,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
         },
       },
       {
-        // Engines section: `d` sets the focused engine as the global default.
         key: "d",
         cmd: () => {
           const v = currentEngineRow()
@@ -353,8 +315,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
         },
       },
       {
-        // Engines section: `space` switches the focused engine on or off.
-        // PROPOSED chord — surfaced for sign-off, see docs/KEYBINDINGS.md.
         key: "space",
         cmd: () => {
           const v = currentEngineRow()
@@ -364,8 +324,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
     ],
   }))
 
-  // Feedback-form navigation, live only while that form holds focus —
-  // Tab/Shift+Tab step the fields so typed letters reach the inputs.
   useBindings(() => ({
     enabled: editingFeedback,
     bindings: [
@@ -377,14 +335,11 @@ export function SettingsDialog(props: SettingsDialogProps) {
     enabled: editingFeedback && bodyRow === 2,
     bindings: [{ key: "return", cmd: () => feedback.send() }],
   }))
-  // Close keys live here because only this page knows a text field has focus:
-  // while one does, `q` is a letter, and while search is open `escape` cancels search first.
   useBindings(() => ({
     enabled: dialog.stack.length === 0 && !search.active,
     bindings: pageCloseBindings(props.onClose).filter((b) => !editingFeedback || b.key !== "q"),
   }))
 
-  // Cursor-follow: rows register by body index (or search result index while searching) so navigation never lands below the fold.
   const follow = useCursorFollow(search.showingResults ? search.cursor : level === "body" ? bodyRow : -1)
 
   const navHint = (
@@ -481,9 +436,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
       >
         {body}
       </scrollbox>
-      {/* Floating footer: the page content scrolls, this line does not —
-          the nav hint is exactly what you want when a long section has
-          scrolled its own header out of sight. */}
       <box paddingLeft={padX} paddingRight={padX}>
         {navHint}
       </box>

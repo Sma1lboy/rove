@@ -1,20 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Field-notes reader (project row menu). Agents file repo gotchas with
- * `rove api note`; the newest 15 seed every fresh worktree session
- * (`state/field-notes.ts`), so a stale note misleads later agents.
- *
- * Read plus RETIRE (`d`); no edit — a changed fact is a new note. Rows show
- * author and time because the next move is usually opening that session.
- * The daemon stays the store's only writer.
- *
- * PROPOSED CHORD, pending owner sign-off (docs/KEYBINDINGS.md): `d` deletes
- * the selected note, matching the kanban board's and tasks pane's `d`. It
- * shadows nothing: this dialog binds only navigation keys and has no input.
- *
- * Reads the `note.list` RPC, not the launch-path reader, to show the whole
- * store (50) rather than the 15-note injection cap.
- */
 
 import { TextAttributes } from "@opentui/core"
 import type { ScrollBoxRenderable } from "@opentui/core"
@@ -28,7 +12,6 @@ import { type DialogContext, showDialog, useDialog, useDialogPaddingX } from "..
 import { DialogConfirm } from "../ui/dialog-confirm"
 import { FailureHint } from "./failure-hint"
 
-/** The two store calls {@link show} binds, instead of the whole orchestrator. */
 interface FieldNotesIO {
   listFieldNotes(repo: string): Promise<readonly StoredFieldNote[]>
   deleteFieldNote(repo: string, id: number): Promise<boolean>
@@ -39,7 +22,6 @@ type LoadState =
   | { readonly kind: "ready"; readonly notes: readonly StoredFieldNote[] }
   | { readonly kind: "error"; readonly message: string }
 
-/** ISO `at` → local time to the minute; unparseable → the raw string, not "Invalid Date". */
 function formatAt(at: string): string {
   const d = new Date(at)
   if (Number.isNaN(d.getTime())) return at
@@ -48,11 +30,8 @@ function formatAt(at: string): string {
 }
 
 export function FieldNotesDialogView(props: {
-  /** The repo root the notes belong to — shown under the title. */
   repo: string
   load: () => Promise<readonly StoredFieldNote[]>
-  /** Retire one note by id. Absent (mocks, offline) makes the list read-only:
-   *  `d` binds only when there is somewhere for the delete to go. */
   remove?: (id: number) => Promise<boolean>
   onClose: () => void
 }) {
@@ -79,12 +58,10 @@ export function FieldNotesDialogView(props: {
   }, [props.load])
 
   const notes = state.kind === "ready" ? state.notes : []
-  // Re-clamp on row-count change so a tail delete can't strand the cursor.
   useEffect(() => {
     setCursor((c) => Math.max(0, Math.min(c, notes.length - 1)))
   }, [notes.length])
 
-  // Rows wrap to variable height, so keep the selection in view.
   const follow = useCursorFollow(cursor)
   const scrollRef = useRef<ScrollBoxRenderable | null>(null)
   const moveCursor = (delta: number): void => {
@@ -95,7 +72,6 @@ export function FieldNotesDialogView(props: {
   function requestDelete(): void {
     const note = notes[cursor]
     const remove = props.remove
-    // An id-less (legacy, unstamped) note can't be deleted safely.
     if (!note || !remove || note.id === undefined) return
     const id = note.id
     void DialogConfirm.show(
@@ -107,12 +83,10 @@ export function FieldNotesDialogView(props: {
       { danger: true },
     ).then(async (confirmed) => {
       if (confirmed !== true) return
-      // No repaint: the confirm replaced (unmounted) this reader; `show` reopens it.
       await remove(id).catch(() => false)
     })
   }
 
-  // Navigation keys only; esc is the DialogProvider's.
   useBindings(() => ({
     bindings: [
       { key: "up", cmd: () => moveCursor(-1) },
@@ -182,11 +156,6 @@ export function FieldNotesDialogView(props: {
   )
 }
 
-/**
- * Open the reader; resolves on close (deletes write through `remove` live).
- * Binds the store calls from the orchestrator here; the VIEW takes plain
- * callbacks so it mounts in the render track with no daemon.
- */
 function show(dialog: DialogContext, opts: { repo: string; orchestrator: FieldNotesIO }): void {
   const { repo, orchestrator } = opts
   void showDialog<void>(dialog, (resolve) => (
@@ -195,8 +164,6 @@ function show(dialog: DialogContext, opts: { repo: string; orchestrator: FieldNo
       load={() => orchestrator.listFieldNotes(repo)}
       remove={async (id) => {
         const deleted = await orchestrator.deleteFieldNote(repo, id)
-        // Reopen: the confirm REPLACED the reader. Doing it after the store
-        // call resolves reloads fresh, so the note can't be drawn back.
         if (deleted) show(dialog, opts)
         return deleted
       }}

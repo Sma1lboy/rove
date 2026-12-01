@@ -1,13 +1,3 @@
-/**
- * The Existing tab's folder picker state: selected folder, pure search query,
- * saved/path-browse/folder-browse modes, cursor, and every route that changes the answer.
- *
- * The `<input>` holds ONLY the user's search query (or a pasted/typed path),
- * never the selected repo's name — so opening the picker starts with an empty
- * `Search folders...` box, duplicate basenames never collide, and `selectedRepo`
- * always carries the real canonical path.
- */
-
 import * as os from "node:os"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import {
@@ -50,17 +40,11 @@ export { BROWSE_BACK_ROW, BROWSE_SELECT_HERE_ROW, BROWSE_UP_ROW, NO_FOLDER, OPEN
 export type FolderPickerMode = "saved" | "path-browse" | "folder-browse"
 
 export type RepoFieldOpts = {
-  /** Seeds the selected folder and heads the saved list; `NO_FOLDER` opens on No folder. */
   defaultRepo: string
-  /** User-curated repo list (`rove add`). */
   savedRepos: readonly string[]
-  /** Rows the picker may paint — the terminal-height budget from the caller. */
   pickerRows: number
-  /** Whether the folder picker currently holds focus. */
   focused: boolean
-  /** A DIFFERENT repo is now selected (any route). */
   onChanged: () => void
-  /** Enter / a click has answered the field with `repo`; move focus along. */
   onAnswered: (repo: string) => void
 }
 
@@ -70,7 +54,6 @@ function indexOfSelected(selected: string, items: readonly string[]): number {
   return found >= 0 ? found : 0
 }
 
-/** Pick initial cursor inside `dir`: highlight `highlightLeaf` if present, else the first subfolder, else `..`/0. */
 function browseCursorFor(dir: string, highlightLeaf?: string): number {
   const hasParent = parentDir(dir) !== dir
   const subdirs = filterSubdirs(listSubdirs(dir), "")
@@ -86,9 +69,7 @@ export function useRepoField(opts: RepoFieldOpts) {
   const [selectedRepo, setSelectedRepo] = useState(() => opts.defaultRepo.trim())
   const [addedRepos, setAddedRepos] = useState<readonly string[]>([])
   const [searchQuery, setSearchQuery] = useState("")
-  // Sync mirror of `searchQuery` so rapid paste/type never lets `h`/`l` key bindings eat chars mid-burst.
   const searchQueryRef = useRef("")
-  // Tracks whether the user explicitly moved the picker cursor since their last edit/paste.
   const cursorMovedRef = useRef(false)
   const [browsingDir, setBrowsingDir] = useState<string | null>(null)
   const [repoPicked, setRepoPicked] = useState(false)
@@ -115,8 +96,6 @@ export function useRepoField(opts: RepoFieldOpts) {
 
   const [repoCursor, setRepoCursor] = useState(() => indexOfSelected(opts.defaultRepo.trim(), saved.items))
 
-  // Reopen cleanly whenever focus enters the folder chip: empty search box,
-  // back on the saved list, cursor resting on the currently selected folder.
   const wasFocused = useRef(opts.focused)
   useEffect(() => {
     if (opts.focused && !wasFocused.current) {
@@ -134,7 +113,6 @@ export function useRepoField(opts: RepoFieldOpts) {
     wasFocused.current = opts.focused
   }, [opts.focused, repoOptions, selectedRepo])
 
-  // Directory listing for both `path-browse` (typed path) and `folder-browse` (Open folder…).
   const dirInput =
     mode === "folder-browse"
       ? isRepoPathInput(trimmedQuery)
@@ -145,7 +123,6 @@ export function useRepoField(opts: RepoFieldOpts) {
         : ""
   const { split: subdirSplit, filtered: subdirFiltered } = useDerivedDir(dirInput)
   const browseDirBase = mode === "folder-browse" ? subdirSplit.base || browsingDir || "" : subdirSplit.base
-  // Hide `..` while actively filtering or pasting a path so row 0 is the matched folder and Enter confirms it.
   const browseHasParent =
     mode === "folder-browse" && !trimmedQuery && browseDirBase !== "" && parentDir(browseDirBase) !== browseDirBase
 
@@ -170,8 +147,6 @@ export function useRepoField(opts: RepoFieldOpts) {
   const activeList = mode === "folder-browse" ? browseItems : mode === "path-browse" ? subdirFiltered : saved.items
   const listCap = Math.max(2, opts.pickerRows - 2)
 
-  // Window only the scrollable middle rows so `No folder` / `+ Open folder…` (and
-  // `Use this folder` / `← Back` in browse mode) stay pinned visible.
   const recentOffset = saved.showNoFolder ? 1 : 0
   const recentCursor = clampCursor(repoCursor - recentOffset, saved.recent.length)
   const recentWindow: PickerWindow = windowAround(saved.recent, recentCursor, listCap)
@@ -209,7 +184,6 @@ export function useRepoField(opts: RepoFieldOpts) {
     enterBrowseDir(start, seed ? pathLeaf(stripTrailingSlash(seed)) : undefined)
   }
 
-  /** Step back one level (`h` / `←` / `Backspace` on empty input), keeping cursor on the folder we just left. */
   function stepUpBrowse(): boolean {
     if (mode !== "folder-browse" || !browseDirBase) return false
     const up = parentDir(browseDirBase)
@@ -219,7 +193,6 @@ export function useRepoField(opts: RepoFieldOpts) {
     return true
   }
 
-  /** Step forward one level (`l` / `→` / `Tab`) into the highlighted subfolder (or back on `..`). */
   function stepIntoBrowse(): boolean {
     if (mode !== "folder-browse") return false
     const picked = browseItems[repoCursor]
@@ -261,7 +234,6 @@ export function useRepoField(opts: RepoFieldOpts) {
     if (mode === "path-browse") {
       const picked = subdirFiltered[repoCursor]
       if (!picked) {
-        // Nothing left to drill: adopt the typed path as the selection before Tab advances.
         if (trimmedQuery) commitSelection(trimmedQuery, false)
         return false
       }
@@ -272,8 +244,6 @@ export function useRepoField(opts: RepoFieldOpts) {
       return true
     }
     if (mode === "folder-browse") return stepIntoBrowse()
-    // Saved mode: Tab completes only while actively filtering a repo; an empty
-    // search box lets Tab walk straight on to the next composer chip.
     if (!trimmedQuery) return false
     const picked = saved.items[repoCursor]
     if (picked === undefined || picked === OPEN_FOLDER_ROW) return false
@@ -282,8 +252,6 @@ export function useRepoField(opts: RepoFieldOpts) {
   }
 
   function activateIndex(absoluteIndex: number, fromEnter = false): void {
-    // Pasting a full path (POSIX, Windows, UNC, trailing slash, symlink, or hidden dir) and pressing
-    // Enter without arrowing down into children confirms THAT exact pasted path rather than a child or parent.
     if (
       fromEnter &&
       !cursorMovedRef.current &&
@@ -331,7 +299,6 @@ export function useRepoField(opts: RepoFieldOpts) {
         exitBrowse()
         return
       }
-      // Enter confirms the highlighted folder directly (`l` / `→` / `Tab` drills into subfolders).
       commitSelection(`${browseDirBase}${picked}`, true)
       return
     }
@@ -364,7 +331,6 @@ export function useRepoField(opts: RepoFieldOpts) {
   }
 
   return {
-    /** Selected canonical repo path (or `""` for No folder). */
     repo: selectedRepo,
     searchQuery,
     isSearchEmpty: () => searchQueryRef.current === "",

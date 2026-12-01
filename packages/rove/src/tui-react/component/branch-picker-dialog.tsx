@@ -1,13 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Set-branch dialog (sidebar `b`): the task repo's local branches with
- * filter-as-you-type, sharing the new-task `fromBranch` picker's helpers and
- * `PickerList` so the two stay in lockstep.
- *
- * A typed name not in the list renames the branch (`git branch -m`); Enter
- * resolves via `resolveBaseRef` (exact match → highlighted row → typed text).
- * Esc/ctrl+c belong to DialogProvider.
- */
 
 import { TextAttributes } from "@opentui/core"
 import { listLocalBranches } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
@@ -31,9 +22,7 @@ import { INPUT_SCROLL } from "../ui/input-scroll"
 import { PickerList } from "./new-task-dialog/picker-list"
 
 export function BranchPickerDialogView(props: {
-  /** The task's current branch — prefills the input. */
   currentBranch: string
-  /** Repo whose local branches populate the picker. */
   repo: string
   onSubmit: (value: string) => void
   onCancel: () => void
@@ -46,7 +35,6 @@ export function BranchPickerDialogView(props: {
   const [value, setValue] = useState(props.currentBranch)
   const [cursor, setCursor] = useState(0)
 
-  // One-shot enumeration on open (repo is fixed for the dialog's lifetime).
   const branches = useMemo(() => listLocalBranches(props.repo), [props.repo])
   const filtered = useMemo(() => filterBranches(branches, value), [branches, value])
   const window: PickerWindow = windowAround(filtered, cursor, pickerVisibleRows(useTerminalSize().height))
@@ -69,7 +57,6 @@ export function BranchPickerDialogView(props: {
     accent: value.trim() === name,
   }))
 
-  // Always registered so up/down preventDefault away from the single-line input.
   useBindings(() => ({
     bindings: [
       { key: "up", cmd: () => move(-1) },
@@ -124,7 +111,6 @@ export function BranchPickerDialogView(props: {
   )
 }
 
-/** Resolve with the chosen/typed branch, `undefined` on cancel. */
 function show(dialog: DialogContext, opts: { currentBranch: string; repo: string }): Promise<string | undefined> {
   return showDialog<string>(dialog, (resolve) => (
     <BranchPickerDialogView

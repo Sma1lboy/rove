@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * "Move session to" dialog: a plain pick over Ungrouped (first, when offered) and the saved projects, no free text.
- * The move only regroups the row; the picker says nothing about directories
- * because none change.
- */
 
 import { sidebarProjectLabel } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import { useState } from "react"
@@ -18,7 +13,6 @@ const UNGROUPED = ""
 
 export function ProjectPickerDialogView(props: {
   projects: readonly string[]
-  /** Offer Ungrouped as the first entry; picking it submits `null`. */
   ungrouped?: boolean
   onSubmit: (repo: string | null) => void
   onCancel: () => void
@@ -28,7 +22,6 @@ export function ProjectPickerDialogView(props: {
   const padX = useDialogPaddingX()
   const [cursor, setCursor] = useState(0)
 
-  // `UNGROUPED` is no repo path, so it can share the list with the projects.
   const choices = props.ungrouped ? [UNGROUPED, ...props.projects] : [...props.projects]
   const window = windowAround(choices, cursor)
   const rows = window.items.map((repo, index) => ({
@@ -61,7 +54,6 @@ export function ProjectPickerDialogView(props: {
   )
 }
 
-/** Open the picker and resolve with the chosen project's repo — `null` for Ungrouped, `undefined` on cancel. */
 function show(
   dialog: DialogContext,
   opts: { projects: readonly string[]; ungrouped?: boolean },

@@ -1,10 +1,3 @@
-/**
- * Bridge daemon broadcasts (`rove api notify`, tab open/close/rename/add,
- * prompts) into the host. Channels replay their last value on connect, so
- * every bridge dedupes on `at` (unique per publish) and drops replays older
- * than {@link STALE_NOTICE_MS}.
- */
-
 import type { TabAddSignal } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
@@ -27,10 +20,8 @@ import { renameTaskTab } from "../workspace/terminal-tabs-rename"
 import { requestPaneClose, requestTabOpen } from "../workspace/terminal-tabs-shared"
 import { useAccessor } from "./use-accessor"
 
-/** Replays older than this never toast — they're reconnect echoes, not news. */
 const STALE_NOTICE_MS = 10_000
 
-/** Stable empty store so the hook stays unconditional when no daemon is attached. */
 const NO_NOTICES = createStateCell<NoticeEventPayload | null>(null)
 const NO_TAB_OPENS = createStateCell<TabOpenPayload | null>(null)
 const NO_TAB_CLOSES = createStateCell<TabClosePayload | null>(null)
@@ -38,7 +29,6 @@ const NO_TAB_RENAMES = createStateCell<TabRenamePayload | null>(null)
 const NO_TAB_ADDS = createStateCell<TabAddSignal | null>(null)
 const NO_PROMPTS = createStateCell<UiPromptPayload | null>(null)
 
-/** `tab.open` (plugin panes) → the pending tab-open request TerminalTabs consumes. */
 function useDaemonTabOpens(orch: RemoteOrchestrator | null): void {
   const request = useAccessor(orch ? orch.tabOpenStore() : NO_TAB_OPENS)
   const seenAt = useRef<number | null>(null)
@@ -50,7 +40,6 @@ function useDaemonTabOpens(orch: RemoteOrchestrator | null): void {
   }, [request])
 }
 
-/** Bridge pane-close and exact Terminal Tab close broadcasts. */
 function useDaemonTabCloses(orch: RemoteOrchestrator | null): void {
   const kv = useKV()
   const request = useAccessor(orch ? orch.tabCloseStore() : NO_TAB_CLOSES)
@@ -68,8 +57,6 @@ function useDaemonTabCloses(orch: RemoteOrchestrator | null): void {
   }, [request, kv, orch])
 }
 
-/** `tab.rename` (`rove api update --tab`): the CLI already persisted it, so
- *  this is the repaint half, with no reply. */
 function useDaemonTabRenames(orch: RemoteOrchestrator | null): void {
   const kv = useKV()
   const request = useAccessor(orch ? orch.tabRenameStore() : NO_TAB_RENAMES)
@@ -82,7 +69,6 @@ function useDaemonTabRenames(orch: RemoteOrchestrator | null): void {
   }, [request, kv])
 }
 
-/** `tab.add` (`rove api tab-new`): the CLI already persisted the row; absorb it so this TUI's next write keeps it. */
 function useDaemonTabAdds(orch: RemoteOrchestrator | null): void {
   const kv = useKV()
   const request = useAccessor(orch ? orch.tabAddStore() : NO_TAB_ADDS)
@@ -95,10 +81,6 @@ function useDaemonTabAdds(orch: RemoteOrchestrator | null): void {
   }, [request, kv])
 }
 
-/**
- * `ui.prompt` → input dialog, answered via `ui.promptReply` (undefined =
- * cancel). First attached TUI to answer wins; the daemon drops the rest.
- */
 function useDaemonPrompts(orch: RemoteOrchestrator | null, dialog: DialogContext): void {
   const request = useAccessor(orch ? orch.uiPromptStore() : NO_PROMPTS)
   const seenAt = useRef<number | null>(null)
@@ -136,7 +118,6 @@ export function useDaemonNotices(
     if (!notice || notice.at === seenAt.current) return
     seenAt.current = notice.at
     if (Date.now() - notice.at > STALE_NOTICE_MS) return
-    // Any kind is allowed on the wire; unknown ones render as "done".
     const kind = notice.kind === "needs_input" || notice.kind === "error" ? notice.kind : "done"
     notifyRef.current({
       kind,

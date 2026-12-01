@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Detail panel of the Routines page: selected routine prompt/target/engine/events/precheck,
- * Run now button, run history, and responses. Split out of `automations-page.tsx` so the page
- * owns the list + keyboard actions and this file owns rendering one selected routine.
- */
 
 import { TextAttributes } from "@opentui/core"
 import { routineWebhookPath } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"

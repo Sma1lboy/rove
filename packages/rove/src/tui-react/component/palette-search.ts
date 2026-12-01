@@ -1,5 +1,3 @@
-/** What the command palette adds to its commands: tasks by title (the rail's fuzzy match) and what was said in any conversation. */
-
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { isNamedDir } from "@sma1lboy/rove-client/sidebar/tree-labels.ts"
 import { type SearchResult, searchTasks } from "@sma1lboy/rove-core/engine/session-search.ts"
@@ -11,12 +9,10 @@ export const MIN_CHARS = 2
 export const DEBOUNCE_MS = 300
 const LIMIT = 30
 
-/** The host's tasks and the way into one; the palette lists commands only without it. */
 export interface PaletteSearch {
   readonly orchestrator: RemoteOrchestrator
   readonly tasks: readonly Task[]
   readonly openTask: (taskId: string, tabId?: string) => void
-  /** Wait after the last keystroke before searching conversations. */
   readonly debounceMs?: number
 }
 
@@ -29,11 +25,9 @@ export type SaidState =
 export function matchingTasks(tasks: readonly Task[], query: string): readonly Task[] {
   const q = query.trim()
   if (!q) return []
-  // A title the sidebar does not show (a scratch shell, an auto-named session) must not match.
   return tasks.filter((task) => (task.kind !== "dir" || isNamedDir(task)) && fuzzyMatch(q, task.title))
 }
 
-/** Conversation hits for `query`; a reply for an older query never lands. */
 export function useSaid(search: PaletteSearch | undefined, query: string): SaidState {
   const [state, setState] = useState<SaidState>({ kind: "idle" })
   const seq = useRef(0)
@@ -65,7 +59,6 @@ export function useMatchingTasks(search: PaletteSearch | undefined, query: strin
   return useMemo(() => (tasks ? matchingTasks(tasks, query) : []), [tasks, query])
 }
 
-/** `text` split around each case-insensitive `needle`; odd parts are the matches. */
 export function splitMarked(text: string, needle: string): readonly string[] {
   const n = needle.trim().toLowerCase()
   if (!n) return [text]

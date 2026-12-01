@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Settings → Plugins. Per plugin: a toggle row (`[x] id v0.1.0 owner/repo`),
- * a muted detail line (declares + last hook run), then one indented row per
- * `[[settings]]`. Data comes from `./plugins-core`.
- */
 
 import { type BoxRenderable, TextAttributes } from "@opentui/core"
 import {
@@ -17,10 +12,6 @@ import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
 import type { SectionCursorProps } from "./rows"
 
-/**
- * Body-row index of each plugin's toggle row. A plugin owns
- * `1 + settings.length` rows, matching `pluginRows()` in the shared model.
- */
 function toggleRowOffsets(plugins: readonly PluginRowView[]): number[] {
   const offsets: number[] = []
   let next = 0
@@ -31,11 +22,6 @@ function toggleRowOffsets(plugins: readonly PluginRowView[]): number[] {
   return offsets
 }
 
-/**
- * One declared setting, indented under its plugin: `label  value`. The
- * label is plugin-owned copy (like an action title) so it renders raw;
- * only the fallback wording around it is ours.
- */
 function SettingRow(props: {
   setting: PluginSettingRowView
   cursor: boolean
@@ -77,9 +63,7 @@ function SettingRow(props: {
 export function PluginSettingsSection(
   props: SectionCursorProps & {
     plugins: readonly PluginRowView[]
-    /** Enter / click on a plugin row — flips its enabled flag. */
     toggle: (id: string) => void
-    /** Enter / click on a setting row — cycles, flips, or prompts. */
     editSetting: (pluginId: string, key: string) => void
   },
 ) {
@@ -93,9 +77,6 @@ export function PluginSettingsSection(
       <text fg={theme.text} attributes={TextAttributes.BOLD}>
         {t("settings.plugins.title")}
       </text>
-      {/* With nothing installed (built-ins aside), the install command is the
-          useful line; the operating hint repeats it and describes settings
-          rows that aren't there. One or the other. */}
       <text fg={theme.textMuted} wrapMode="word">
         {t(props.plugins.some((plugin) => !plugin.builtIn) ? "settings.plugins.hint" : "settings.plugins.empty")}
       </text>
@@ -141,7 +122,6 @@ export function PluginSettingsSection(
                     </text>
                   ) : null}
                 </box>
-                {/* A first-party mod declares nothing but its pages and never runs a hook. */}
                 {plugin.builtIn ? null : (
                   <box flexDirection="row" gap={1} paddingLeft={5} paddingRight={1}>
                     <text fg={plugin.declares ? theme.textMuted : theme.warning} wrapMode="none">
@@ -189,10 +169,7 @@ export function PluginSettingsSection(
                                     : t("settings.plugins.runExit", { code: String(plugin.lastRun.exitCode) }),
                               ago: relativeAge(plugin.lastRun.at, now),
                             })
-                          : // "never run" only means something when the plugin
-                            // declares commands that could have run; a
-                            // panes/settings/engines-only plugin is quiet by design.
-                            plugin.hooksDeclared
+                          : plugin.hooksDeclared
                             ? t("settings.plugins.neverRun")
                             : t("settings.plugins.noHooks")}
                     </text>

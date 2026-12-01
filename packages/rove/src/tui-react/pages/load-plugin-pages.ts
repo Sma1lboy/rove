@@ -1,14 +1,3 @@
-/**
- * Load installed plugins' `[[pages]]` into the page registry. A page module
- * runs in the TUI process with the trust its plugin's commands already have.
- *
- * React must be ONE instance: a page's own `react` / `@opentui/react` /
- * `@opentui/core` imports are rewritten to the host's by OpenTUI's Bun runtime
- * plugin, installed before the first page import. Best-effort per page: a
- * broken one contributes nothing and its error is shown in Settings → Plugins.
- * A module is imported once per process; new code needs a restart.
- */
-
 import { existsSync } from "node:fs"
 import { resolve, sep } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -31,7 +20,6 @@ async function ensureSharedRuntime(): Promise<void> {
   runtimeReady = true
 }
 
-/** A page module's default export: `(host) => Component` or `(host) => ({ component })`. */
 async function importPage(root: string, entry: string): Promise<PageComponent> {
   const path = resolve(root, entry)
   if (!path.startsWith(`${resolve(root)}${sep}`)) throw new Error(`entry \`${entry}\` is outside the plugin`)
@@ -45,19 +33,13 @@ async function importPage(root: string, entry: string): Promise<PageComponent> {
   return component as PageComponent
 }
 
-/**
- * (Re)load every enabled plugin's pages; replaces all `plugin:` sources at once.
- * Never rejects: each failure is caught where it happens and shown in Settings → Plugins.
- */
 export async function loadPluginPages(homeDir?: string): Promise<void> {
   const byPlugin = new Map<string, PageEntry[]>()
   const failed: PluginPageError[] = []
   let entries: ReturnType<typeof loadPluginRegistry>["plugins"] = []
   try {
     entries = loadPluginRegistry(homeDir).plugins
-  } catch {
-    /* unreadable registry → no plugin pages */
-  }
+  } catch {}
   for (const entry of entries) {
     if (!entry.enabled) continue
     let pages: ReturnType<typeof readPluginManifest>["manifest"]["pages"]

@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The RUN HISTORY half of the Routines page: a projection of the daemon's run
- * records with no state of its own; its one action is a click opening a run's
- * task. Exports the block, not the box — the page owns the shared detail frame and the order.
- */
 
 import { MouseButton, type RGBA, TextAttributes } from "@opentui/core"
 import { type AutomationRun, routineRunResponseState } from "@sma1lboy/rove-daemon/daemon/contracts"
@@ -13,15 +8,10 @@ import { useT } from "../i18n"
 import { formatRunStatus, formatWhen } from "./automations-format"
 import { MarkdownText } from "./release-notes"
 
-/** Run-status → glance tone. The "didn't run" reasons stay distinct:
- *  `skipped_precheck` is healthy, `dispatch_failed` wants a human. */
 const RUN_TONE: Record<string, "success" | "muted" | "warning" | "error"> = {
   dispatched: "success",
-  // Delivered, so not grey: `revived` reached a respawned session (the status
-  // text carries the lost-context caveat).
   revived: "success",
   skipped_precheck: "muted",
-  // The gate, missing report or error behind it is already in the Inbox.
   skipped_blocked: "muted",
   skipped_cancelled: "muted",
   skipped_missed: "warning",
@@ -31,7 +21,6 @@ const RUN_TONE: Record<string, "success" | "muted" | "warning" | "error"> = {
   script_failed: "error",
 }
 
-/** A run's tone as a colour; shared with the list so glyph and history line agree. */
 export function runToneColor(
   status: string,
   theme: { success: RGBA; warning: RGBA; error: RGBA; textMuted: RGBA },
@@ -43,10 +32,6 @@ export function runToneColor(
   return theme.textMuted
 }
 
-/**
- * Latest run in one cell, in the rail/Inbox vocabulary (`inbox-item-view.ts`):
- * `✓` done, `†` engine process gone, `!` wants a look, `·` nothing to do.
- */
 export function runGlyph(status: string): string {
   const tone = RUN_TONE[status] ?? "muted"
   if (tone === "success") return "✓"
@@ -55,28 +40,17 @@ export function runGlyph(status: string): string {
   return "·"
 }
 
-/** `·` cron fired it, `▸` a human did, `◆` an event or webhook did. */
 function triggerGlyph(trigger: AutomationRun["trigger"]): string {
   if (trigger === "manual") return "▸"
   if (trigger === "webhook" || trigger === "event") return "◆"
   return "·"
 }
 
-/** Last ~10 lines of a captured stream, trailing blanks trimmed. Truncated at
- *  display, never in the stored record. */
 function outputTail(text: string, limit = 10): string[] {
   const lines = text.replace(/\s+$/, "").split("\n")
   return lines.length > limit ? lines.slice(-limit) : lines
 }
 
-/**
- * Why the latest run did not run: the precheck's exit code, duration, and
- * captured stdout/stderr from the `skipped_precheck` record.
- *
- * MOST RECENT run only: it explains the state on screen, and showing it
- * unconditionally avoids a per-run cursor (which would need a new chord).
- * An empty stream is omitted so it can't look like one that failed to load.
- */
 function PrecheckDetail(props: { run: AutomationRun | undefined }): ReactNode {
   const { theme } = useTheme()
   const t = useT()
@@ -112,10 +86,6 @@ function PrecheckDetail(props: { run: AutomationRun | undefined }): ReactNode {
   )
 }
 
-/**
- * Recent runs newest-first, then why the top one did not run (when it didn't).
- * A click on a run that made a task opens it: the sidebar lists no routine runs.
- */
 export function RunHistory(props: {
   runs: readonly AutomationRun[]
   now: number
@@ -133,7 +103,6 @@ export function RunHistory(props: {
         <text fg={theme.textMuted}>{t("automations.noRuns")}</text>
       ) : (
         runs.slice(0, 5).map((run) => {
-          // A delivered run still owing its response reads as such; missing is a warning.
           const pending = routineRunResponseState(run, props.now)
           const note =
             pending === "awaiting"
@@ -161,7 +130,6 @@ export function RunHistory(props: {
   )
 }
 
-/** Responses newest first, each headed by the run it answers. Markdown body. */
 export function RunResponses(props: { runs: readonly AutomationRun[]; now: number }): ReactNode {
   const { theme } = useTheme()
   const t = useT()

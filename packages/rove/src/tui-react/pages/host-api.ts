@@ -1,13 +1,3 @@
-/**
- * The page host API: everything a plugin page may use from Rove, handed to its
- * factory (`export default (host) => Page`). A page imports `react`,
- * `@opentui/react` and `@opentui/core` itself (the host's own instances, see
- * `load-plugin-pages.ts`); the rest reaches it only through this object, so
- * the host's internals can move without breaking a page.
- *
- * Experimental: `apiVersion` bumps on any incompatible change.
- */
-
 import { EVENT_FEED_LIMIT, eventRows } from "@sma1lboy/rove-client/lib/issue-events-core.ts"
 import { sidebarProjectLabel } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
@@ -55,7 +45,6 @@ export const PAGE_HOST_API_VERSION = 1
 
 export const pageHost = {
   apiVersion: PAGE_HOST_API_VERSION,
-  /** `t` reads the current language once; components use `useT` to follow changes. */
   i18n: { useT, t, registerMessages },
   theme: { useTheme },
   keymap: { useBindings, pageCloseBindings },
@@ -85,11 +74,8 @@ export const pageHost = {
     ISSUE_STATUSES,
     ISSUE_CHAT_PLACEMENTS,
     withImagePlaceholders,
-    /** Story board columns from the issue store (shared with `rove --web`). */
     board: { buildIssueBoard, applyBoardAttention, moveBoardSelection },
-    /** A task's recent engine events as feed rows. */
     events: { eventRows, EVENT_FEED_LIMIT },
-    /** Start an engine session on an issue; the host owns tabs and the PTY. */
     useStartChat: () => usePageServices().startIssueChat,
   },
 } as const

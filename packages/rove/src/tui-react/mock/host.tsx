@@ -1,13 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * `dev:mock` — the one general mock scene, no daemon: the real Sidebar on
- * synthetic fixtures next to real TerminalTabs running throwaway shells, on
- * the full provider stack. New surfaces needing a bench go HERE, not in a new
- * dev:mock-* entry; per-pane hosts exist only for bespoke seams.
- *
- * Keys: q / ctrl+c quit · tab cycles pane focus · sidebar j/k/enter live ·
- * terminal tabs ctrl+t/w/]/[ + ctrl+\ / ctrl+= splits live.
- */
 
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -42,7 +33,6 @@ function MockScene() {
 
   return (
     <box flexDirection="row" flexGrow={1} backgroundColor={theme.background}>
-      {/* Borderless rail — mirrors workspace/host.tsx (2026-07-27). */}
       <box
         width={SIDEBAR_WIDTH}
         flexShrink={0}

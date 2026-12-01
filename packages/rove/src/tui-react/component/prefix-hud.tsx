@@ -1,12 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Bottom-left shortcut HUD, over the sidebar (over the terminal it collided
- * with the engine's status line). Armed prefix → live `ctrl+a ⋯`; held Ctrl →
- * direct-shortcut guide; each resolved sequence → `ctrl+a + t → tab.new` (or
- * `∅`). The last three lines flush PREFIX_HUD_TTL_MS after landing. Timers
- * live HERE so the feed (src/keys/prefix-hud.ts) and headless dispatch
- * stay timer-free.
- */
 
 import { guideCategory } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { RoveKeymap, findBinding } from "@sma1lboy/rove-client/keys/keybindings.ts"
@@ -32,18 +24,10 @@ import { useShortcutRevealPresentation } from "./shortcut-reveal"
 
 const BOTTOM_MARGIN = 1
 
-/**
- * Human label for a resolved action: the RoveKeymap row's help description,
- * clipped at its `:` lead when present (`Quick-fork: create child task…` →
- * `Quick-fork`). Falls back to the raw id for rows without a description.
- */
 function actionLabel(action: string, translate: ReturnType<typeof useT>): string {
   if (action === DIRECT_GUIDE_PREFIX_ACTION_ID) return translate("help.moreCommandsPrefix")
   const binding = findBinding(action)
   if (!binding) return action
-  // HUD rows are cheat-sheet captions, not documentation: also clip a
-  // dash-led elaboration ("New conversation — engine/shell picker with …"
-  // → "New conversation"). The F1 help dialog keeps the full description.
   const label = tKeys("desc", action)
   const dash = label.search(/\s—\s|——/)
   return dash > 0 ? label.slice(0, dash) : label
@@ -52,7 +36,6 @@ function actionLabel(action: string, translate: ReturnType<typeof useT>): string
 type GuideAction = { action: string; strokes: string[] }
 type GuideGroup = { category: string; actions: GuideAction[] }
 
-/** Keep catalogue order while collapsing aliases such as p / shift+p. */
 function groupPrefixGuideOptions(options: readonly { stroke: string; action: string }[]): GuideGroup[] {
   const order = new Map(RoveKeymap.map((binding, index) => [binding.id, index]))
   const byAction = new Map<string, GuideAction>()
@@ -85,13 +68,10 @@ export function PrefixHud(props: { left: number; width: number }) {
   const showCommandGuide = guide?.kind === "direct" || showPrefixGuide
   const [, setFlushTick] = useState(0)
 
-  // All "now" reads and timers go through the HUD clock, never globals —
-  // render tests advance it to make the delayed reveal deterministic.
   const clock = prefixHudClock()
   const now = clock.now()
   const fresh = hud.entries.filter((entry) => now - entry.at < PREFIX_HUD_TTL_MS)
 
-  // Wake up when the oldest visible line crosses its TTL so it flushes out.
   const oldestAt = fresh[0]?.at
   useEffect(() => {
     if (oldestAt === undefined) return
@@ -121,15 +101,10 @@ export function PrefixHud(props: { left: number; width: number }) {
     const columns = narrow ? 1 : Math.min(dims.width < 140 ? 2 : 3, Math.max(1, groups.length))
     const guideWidth = Math.max(20, dims.width - 4)
     const groupWidth = narrow ? guideWidth - 4 : Math.max(18, Math.floor((guideWidth - 4) / columns))
-    // ONE key-cap width per group (its widest stroke), so every label in the
-    // group starts at the same column instead of each row measuring its own.
     const groupKeyWidth = (group: GuideGroup): number =>
       Math.min(9, Math.max(3, ...group.actions.map((action) => displayWidth(action.strokes.join("/")))))
     const actionHeight = (group: GuideGroup, action: GuideAction): number => {
       const strokes = action.strokes.join("/")
-      // Cell widths, not String.length: CJK action labels and ⌘-class chord
-      // glyphs occupy 2 (or ambiguous) cells — .length under-measures them
-      // and the guide's height estimate runs off the screen bottom.
       const keyWidth = groupKeyWidth(group)
       const labelWidth = Math.max(1, groupWidth - keyWidth - 1)
       const keyLines = Math.ceil(displayWidth(strokes) / keyWidth)
@@ -138,8 +113,6 @@ export function PrefixHud(props: { left: number; width: number }) {
     }
     const groupHeight = (group: GuideGroup): number =>
       1 + group.actions.reduce((sum, action) => sum + actionHeight(group, action), 0)
-    // Split the ordered groups into `columns` CONTIGUOUS chunks minimizing the
-    // tallest column, then stack each chunk; short groups pack under each other.
     const heights = groups.map(groupHeight)
     const chunkHeight = (from: number, to: number): number =>
       heights.slice(from, to).reduce((sum, h) => sum + h, 0) + Math.max(0, to - from - 1)
@@ -250,9 +223,6 @@ export function PrefixHud(props: { left: number; width: number }) {
     )
   }
 
-  // Narrow: full width just above the footer (covering the frame border, not
-  // terminal content). Not ON the footer: it paints after the panes, so the
-  // two texts would interleave per cell.
   const narrow = isNarrowWidth(dims.width)
   const left = narrow ? 0 : props.left
   const width = narrow ? dims.width : props.width
@@ -263,14 +233,6 @@ export function PrefixHud(props: { left: number; width: number }) {
       {fresh.map((entry) => (
         <box key={entry.id} paddingLeft={1} paddingRight={1} backgroundColor={theme.backgroundDialog}>
           <text fg={theme.textMuted} wrapMode="none">
-            {/*
-              `width` is a CELL budget, so it must be spent by the cell-aware
-              truncator: the code-point twin reads a Chinese label as fitting,
-              returns it whole, and `wrapMode="none"` hands Yoga a hard cut with
-              no ellipsis — 「打开例行任务（定时任务）」 clipped to 「打开例行任务（」,
-              which reads as a complete label ending in a dangling bracket.
-              Same reasoning as the height math above.
-            */}
             {truncateEndCells(
               `${entry.prefixKey ? `${entry.prefixKey} + ` : ""}${entry.stroke} ${
                 entry.action ? `→ ${actionLabel(entry.action, t)}` : "∅"

@@ -1,14 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * AutomationsPage — the daemon's scheduled automations as a full-page list.
- * Same shape as {@link WorktreesPage}: stale `reloadTick` effect completions
- * are dropped by an effect-local `disposed` flag.
- *
- * `n` composes via {@link AutomationComposer}; on the cursor row `e`
- * pauses/resumes, `s` runs now, `d` deletes, `enter` opens the latest run's
- * task. A routine's engine shows here; changing it, prechecks, grace windows
- * and standing-session mode stay CLI-only (`rove api routine-update`).
- */
 
 import { TextAttributes } from "@opentui/core"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -46,7 +36,6 @@ import { AutomationsDetail } from "./automations-detail"
 import { formatWhen } from "./automations-format"
 import { runGlyph, runToneColor } from "./automations-runs"
 
-/** Agent-driven edits land within a poll; `automation.list` is a local read. */
 const POLL_MS = 5_000
 
 function repoLabel(repo: string): string {
@@ -56,21 +45,14 @@ function repoLabel(repo: string): string {
 export function AutomationsPage(props: {
   orchestrator: RemoteOrchestrator | null
   onClose: () => void
-  /** False while another pane holds focus, so bare j/k/d don't fire there. */
   focused?: boolean
   onOpenTask?: (taskId: string) => void
-  /** Repo the create flow defaults to (the selected task's project). */
   focusRepo?: string
 }): ReactNode {
   const { theme } = useTheme()
   const dialog = useDialog()
   const t = useT()
   const dims = useTerminalSize()
-  /**
-   * Failures go to the toast queue, not the muted notice line (which reads as
-   * a hint); error toasts show even with toasts disabled. Empty taskId/tabId:
-   * only the toast queue is consumed.
-   */
   const notif = useNotifications()
   function notifyError(message: string): void {
     notif.notify({ kind: "error", taskId: "", tabId: "", title: message })
@@ -78,7 +60,6 @@ export function AutomationsPage(props: {
 
   const [automations, setAutomations] = useState<readonly Automation[] | null>(null)
   const [keepsDaemonAlive, setKeepsDaemonAlive] = useState(false)
-  /** Latest run status per routine id — the list's health column. */
   const [lastRunStatus, setLastRunStatus] = useState<Record<string, AutomationRunStatus>>({})
   const [lastFailure, setLastFailure] = useState<Record<string, { readonly at: string; readonly reason: string }>>({})
   const [runs, setRuns] = useState<readonly AutomationRun[]>([])
@@ -86,7 +67,6 @@ export function AutomationsPage(props: {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const refetch = (): void => setReloadTick((tick) => tick + 1)
-  /** Set only while nothing has loaded: a failed first read, not "no routines". */
   const [loadError, setLoadError] = useState<string | null>(null)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reloadTick is a TRIGGER (the body doesn't read it).
@@ -104,13 +84,10 @@ export function AutomationsPage(props: {
           if (disposed) return
           setAutomations(result.automations)
           setKeepsDaemonAlive(result.keepsDaemonAlive)
-          // Older daemons omit it; empty renders every row as "never run".
           setLastRunStatus(result.lastRunStatus ?? {})
           setLastFailure(result.lastFailure ?? {})
         })
         .catch((err: unknown) => {
-          // Keep the previous rows (stale, not wrong) until the next poll succeeds;
-          // with none, a failed first load is not an empty routine list.
           if (disposed) return
           setAutomations((prev) => prev ?? [])
           setLoadError((prev) => prev ?? (err instanceof Error ? err.message : String(err)))
@@ -135,10 +112,8 @@ export function AutomationsPage(props: {
   }, [rows.length])
 
   const selected = rows[cursor]
-  // Three-cell strips: past a dozen, routines are unreachable without this.
   const follow = useCursorFollow(cursor)
 
-  // Run history follows the cursor.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reloadTick is a TRIGGER (the body doesn't read it).
   useEffect(() => {
     let disposed = false
@@ -160,9 +135,6 @@ export function AutomationsPage(props: {
     }
   }, [props.orchestrator, selected, reloadTick])
 
-  // A notice names ONE routine; clear it on selection change. Keyed on the id,
-  // not `selected` (new object every poll) or `reloadTick` (`runNow` bumps it
-  // right after writing the notice).
   // biome-ignore lint/correctness/useExhaustiveDependencies: the id is a TRIGGER — the body clears state rather than reading it.
   useEffect(() => {
     setNotice(null)
@@ -177,7 +149,6 @@ export function AutomationsPage(props: {
       refetch()
     } catch (err) {
       console.error("[rove automations] toggle failed:", err)
-      // Unchanged routine: name the state it had BEFORE, not the one requested.
       notifyError(
         t(selected.enabled ? "automations.disableFailed" : "automations.enableFailed", {
           name: selected.name,
@@ -206,13 +177,9 @@ export function AutomationsPage(props: {
     }
   }
 
-  /** Create flow: one card, Tab between fields (automation-composer-dialog). */
   async function createAutomation(): Promise<void> {
     const orch = props.orchestrator
     if (!orch || busyId) return
-    // Saved projects UNION task repos — the New-task dialog's set
-    // (`use-repo-field.ts`); task repos alone hide a just-saved project. No-project
-    // tasks run in a synthetic dir, so their repo is not a project.
     const repos = [
       ...new Set([
         ...getSavedRepos(),
@@ -244,7 +211,6 @@ export function AutomationsPage(props: {
       await orch.createAutomation(payload)
       refetch()
     } catch (err) {
-      // The daemon's cron error names the fix; carry it verbatim.
       console.error("[rove automations] create failed:", err)
       notifyError(t("automations.createFailed", { error: errorMessage(err) }))
     } finally {
@@ -290,8 +256,6 @@ export function AutomationsPage(props: {
       { key: "s", cmd: () => void runNow() },
       { key: "d", cmd: () => void requestDelete() },
       {
-        // `runsFor` is newest-first. Never fall through to an older run's task
-        // when the latest made none — that opens a different run than shown.
         key: "return",
         cmd: () => {
           const taskId = runs[0]?.taskId
@@ -309,8 +273,6 @@ export function AutomationsPage(props: {
 
   return (
     <box flexDirection="column" flexGrow={1} paddingTop={1} paddingLeft={2} paddingRight={2}>
-      {/* Section header in the sidebar's grammar: BOLD CAPS label, a rule
-          filling the gap, the daemon-hold state right-stuck. */}
       <box flexDirection="row" gap={1} flexShrink={0}>
         <text attributes={TextAttributes.BOLD} fg={theme.text} wrapMode="none" flexShrink={0}>
           {t("automations.title")}
@@ -318,9 +280,6 @@ export function AutomationsPage(props: {
         <text fg={theme.borderSubtle} wrapMode="none" flexBasis={0} flexGrow={1} flexShrink={1}>
           {dividerRule(dims.width)}
         </text>
-        {/* How many routines are broken, before the daemon-hold state: the
-            page's own claim is that these run unattended, so the count of the
-            ones that cannot is the first thing worth reading here. */}
         {needAttention > 0 ? (
           <text fg={theme.error} wrapMode="none" flexShrink={0}>
             {t("automations.needAttention", { count: String(needAttention), total: String(rows.length) })}
@@ -338,7 +297,6 @@ export function AutomationsPage(props: {
       ) : loadError !== null && automations === null ? (
         <text fg={theme.textMuted}>{t("automations.loadFailed", { message: loadError })}</text>
       ) : rows.length === 0 ? (
-        // Empty state points at `n`, not a CLI command.
         <box flexDirection="column" paddingTop={1} gap={1}>
           <text fg={theme.textMuted}>{t("automations.empty")}</text>
           <text fg={theme.text}>{t("automations.emptyHint")}</text>
@@ -353,8 +311,6 @@ export function AutomationsPage(props: {
           verticalScrollbarOptions={{ trackOptions: { foregroundColor: "transparent" } }}
         >
           {rows.map((automation, index) => {
-            // One boxed strip per automation (border, one content line,
-            // border); the frame separates rows instead of a marker column.
             const isCursor = index === cursor
             const lastRun = lastRunStatus[automation.id]
             return (
@@ -378,9 +334,6 @@ export function AutomationsPage(props: {
                 >
                   {automation.name}
                 </text>
-                {/* A rule between the name and its details: without it the
-                    two run together, and the strip has no marker column to
-                    separate them the way the sidebar's cards do. */}
                 <text fg={theme.borderSubtle} wrapMode="none" flexBasis={0} flexGrow={1} flexShrink={1}>
                   {dividerRule(dims.width)}
                 </text>
@@ -393,7 +346,6 @@ export function AutomationsPage(props: {
                     .filter(Boolean)
                     .join(" · ")}
                 </text>
-                {/* Paused reads as a state, not a missing feature. */}
                 {automation.enabled ? null : (
                   <text fg={theme.warning} wrapMode="none" flexShrink={0}>
                     {`${t("automations.paused")} ·`}
@@ -402,12 +354,6 @@ export function AutomationsPage(props: {
                 <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
                   {automation.nextRunAt ? formatWhen(automation.nextRunAt, now) : t("automations.eventModeBadge")}
                 </text>
-                {/* How the last run went. One cell, right of the next-run
-                    time: without it a routine that has failed every firing
-                    for an hour is pixel-identical to one that has succeeded
-                    every firing, and finding the broken one means arrowing
-                    through every row to read the detail box. A routine that
-                    has never run gets a blank cell, not a verdict. */}
                 <text
                   fg={lastRun ? runToneColor(lastRun, theme) : theme.textMuted}
                   wrapMode="none"

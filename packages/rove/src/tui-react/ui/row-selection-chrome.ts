@@ -1,13 +1,3 @@
-/**
- * Shared row-selection semantics. Pane focus belongs to the frame
- * (`focusAccent`); rows stay neutral: the cursor gets the strongest marker +
- * tint, a persistent selection stays visible after the cursor moves.
- *
- * Transparent mode: NO fill (a tint over the wallpaper reads as a patch); the
- * ▌ marker takes the focus accent instead. Detected from the theme
- * (`background` alpha is zero), so callers thread nothing.
- */
-
 import type { Theme } from "../context/theme"
 
 export type RowSelectionState = {

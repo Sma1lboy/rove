@@ -1,5 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/** The web composer's sky, drawn in braille: the same frames, 64 × 20 cells. */
 
 import { ACCENT, COLS, INK, ROWS } from "@sma1lboy/rove-core/lib/celestial/grid.ts"
 import { orbitFrame } from "@sma1lboy/rove-core/lib/celestial/orbit.ts"
@@ -9,14 +8,12 @@ import { brailleRows } from "../../lib/celestial/braille"
 import { useTheme } from "../context/theme"
 
 const SCENES = [orbitFrame, cometFrame, ringsFrame] as const
-/** Rows the plate draws: a caller hides it when the pane cannot spare them. */
 export const PLATE_ROWS = ROWS / 4
 const FRAME_MS = 125
 let opened = 0
 
 export function CelestialPlate() {
   const { theme } = useTheme()
-  // Each opening shows the next sky; a re-render keeps the one it has.
   const [scene] = useState(() => SCENES[opened++ % SCENES.length] ?? orbitFrame)
   const cells = useMemo(() => new Uint8Array(COLS * ROWS), [])
   const [t, setT] = useState(7)

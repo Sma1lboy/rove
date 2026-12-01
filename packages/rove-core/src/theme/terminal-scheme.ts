@@ -1,10 +1,3 @@
-/**
- * A terminal emulator's color scheme file turned into a Rove theme, so `rove theme add` and
- * `rove theme import` can make Rove match the terminal it runs in. Reads Ghostty (`key = value`
- * with `palette = N=#hex`), Kitty (`key value` with `colorN`), Alacritty TOML, WezTerm Lua/TOML,
- * and Xresources (`*.key: value`) lines. Opentui-free: the CLI and bridge import it.
- */
-
 import {
   type PartialTerminalScheme,
   cleanFontFamily,
@@ -17,11 +10,8 @@ import type { ThemeJson } from "./theme-data"
 export interface TerminalScheme {
   readonly background: string
   readonly foreground: string
-  /** Optional cursor color (`#rrggbb`). */
   readonly cursor?: string
-  /** Optional monospace font family from the terminal config. */
   readonly fontFamily?: string
-  /** ANSI 0–15; a slot the file never set is absent. */
   readonly ansi: ReadonlyArray<string | undefined>
 }
 
@@ -48,7 +38,6 @@ export const TERMINAL_ANSI_SLOTS = ANSI_NAMES.map(
   (name) => `terminal${name[0]!.toUpperCase()}${name.slice(1)}`,
 ) as readonly string[]
 
-/** `*.background`, `URxvt.color4`, `Color_4` → `background`, `color4`, `color4`. */
 function normalizeKey(raw: string): string {
   return raw
     .trim()
@@ -57,7 +46,6 @@ function normalizeKey(raw: string): string {
     .toLowerCase()
 }
 
-/** `[key, value]`, split on the first `=`, `:` or run of whitespace; `null` for a blank or comment line. */
 function splitLine(line: string): [string, string] | null {
   const trimmed = line.trim()
   if (trimmed === "" || trimmed.startsWith("#") || trimmed.startsWith("!") || trimmed.startsWith(";")) return null
@@ -65,7 +53,6 @@ function splitLine(line: string): [string, string] | null {
   return m ? [m[1] as string, (m[2] as string).trim()] : null
 }
 
-/** Promote a partial scheme once both background and foreground are present. */
 export function finalizeTerminalScheme(partial: PartialTerminalScheme): TerminalScheme | null {
   if (!partial.background || !partial.foreground) return null
   const ansi = partial.ansi.slice(0, 16)
@@ -79,7 +66,6 @@ export function finalizeTerminalScheme(partial: PartialTerminalScheme): Terminal
   }
 }
 
-/** The scheme in `text`, or `null` when it names no background and foreground (not a scheme file). */
 export function parseTerminalScheme(text: string): TerminalScheme | null {
   if (/^\s*\[colors\b/m.test(text) || /^\s*colors\.primary\./m.test(text)) {
     const toml = finalizeTerminalScheme(parseAlacrittyToml(text).scheme)
@@ -140,7 +126,6 @@ export function parseTerminalScheme(text: string): TerminalScheme | null {
   }
 }
 
-/** `from` moved `amount` (0–1) of the way to `to`, per channel. */
 export function mix(from: string, to: string, amount: number): string {
   const channel = (hex: string, i: number) => Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16)
   let out = "#"
@@ -151,12 +136,6 @@ export function mix(from: string, to: string, amount: number): string {
   return out
 }
 
-/**
- * The scheme as a theme: its background, foreground, optional cursor and font family, surfaces
- * stepped from the background toward the foreground, and the ANSI hues for the roles terminal
- * programs give them (red errors, green additions) plus explicit `terminal*` ANSI 0–15 slots.
- * A role whose color the file left out is omitted, so the theme's own fallback (usually text) applies.
- */
 export function themeFromTerminalScheme(scheme: TerminalScheme): ThemeJson {
   const defs: Record<string, string> = { background: scheme.background, foreground: scheme.foreground }
   if (scheme.cursor) defs.cursor = scheme.cursor
@@ -229,11 +208,9 @@ export function themeFromTerminalScheme(scheme: TerminalScheme): ThemeJson {
   if (defs.red) defs.removedBg = mix(bg, defs.red, 0.16)
   if (defs.addedBg) theme.diffAddedBg = "addedBg"
   if (defs.removedBg) theme.diffRemovedBg = "removedBg"
-  // Preserve every declared ANSI 0–15 color for clients with an embedded terminal (e.g. rove-web xterm).
   ANSI_NAMES.forEach((name, i) => {
     if (defs[name]) theme[TERMINAL_ANSI_SLOTS[i] as string] = name
   })
-  // A def named like a slot (`background`, `border`) reads as a circular ref, so every def is prefixed.
   const ref = (name: string) => `scheme.${name}`
   return {
     ...(scheme.fontFamily ? { fontFamily: scheme.fontFamily } : {}),

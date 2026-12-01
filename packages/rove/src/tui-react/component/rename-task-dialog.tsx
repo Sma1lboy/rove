@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Single pre-filled input: Enter commits, esc cancels. Label overrides let
- * it double for chat-tab renames, branch names, launch commands, etc.
- * `stripNewlines` because opentui `<input>` inserts a literal `\n` on Enter.
- */
 
 import { useState } from "react"
 import { isBlankText, stripNewlines } from "../../tui/component/new-task-dialog/state"
@@ -15,13 +10,9 @@ import { INPUT_SCROLL } from "../ui/input-scroll"
 export function RenameTaskDialogView(props: {
   currentTitle: string
   dialogTitle?: string
-  /** Inner field label — override for non-title reuses (e.g. `"command"`). */
   fieldLabel?: string
-  /** Footer verb shown after `enter`. Defaults to `"rename"`. */
   submitLabel?: string
-  /** Input placeholder. Defaults to {@link currentTitle}. */
   placeholder?: string
-  /** Allow submitting an empty value (e.g. "blank = default"). Default false. */
   allowEmpty?: boolean
   onSubmit: (value: string) => void
   onCancel: () => void
@@ -33,7 +24,6 @@ export function RenameTaskDialogView(props: {
 
   function commit(): void {
     const v = value.trim()
-    // Full-width spaces `　` count as blank (`.trim()` strips U+3000 too).
     if (isBlankText(v) && !props.allowEmpty) return
     props.onSubmit(v)
     dialog.clear()
@@ -61,19 +51,14 @@ export function RenameTaskDialogView(props: {
   )
 }
 
-/** Resolve with the new title (trimmed); `undefined` on cancel. */
 function show(
   dialog: DialogContext,
   currentTitle: string,
   opts: {
     dialogTitle?: string
-    /** Inner field label — override for non-title reuses (e.g. `"command"`). */
     fieldLabel?: string
-    /** Footer verb after `enter` (default `"rename"`). */
     submitLabel?: string
-    /** Input placeholder (default = `currentTitle`). */
     placeholder?: string
-    /** Allow submitting an empty value (e.g. "blank = default"). */
     allowEmpty?: boolean
   } = {},
 ): Promise<string | undefined> {

@@ -1,17 +1,8 @@
-/**
- * Keep a list page's cursor row in view via `scrollChildIntoView`; rows are
- * not uniform height, so offset arithmetic doesn't apply. `scrollRef` may be
- * attached to several scrollboxes: one that doesn't hold the row no-ops, so
- * only the kanban lane owning the card scrolls.
- */
-
 import type { BoxRenderable, ScrollBoxRenderable } from "@opentui/core"
 import { useEffect, useRef } from "react"
 
 export type CursorFollow<K> = {
-  /** `ref` for a scrollbox holding cursor rows. */
   scrollRef: (r: ScrollBoxRenderable | null) => (() => void) | undefined
-  /** `ref` for one row, keyed the same way the cursor is. */
   rowRef: (key: K) => (r: BoxRenderable | null) => (() => void) | undefined
 }
 

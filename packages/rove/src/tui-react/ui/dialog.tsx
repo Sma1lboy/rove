@@ -1,15 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Dialog stack: `useDialog` → `{ replace, push, pop, clear, stack, size,
- * setSize }`, dialog bodies passed as THUNKS so each body is created fresh
- * per render of the provider.
- *
- * The provider dims its background subtree and puts the pointer-catching
- * overlay above it. Do not implement the dimmer as a translucent full-screen
- * box: opentui's alpha box fill replaces wide-glyph cells with spaces. The
- * renderable that held native focus when the first dialog opened is refocused
- * after the stack empties, and the card stays opaque in transparent mode.
- */
 
 import type { Renderable } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
@@ -20,7 +9,6 @@ import { ModalScopeContext, useBindings } from "../lib/keymap"
 import { useLatest } from "../lib/use-latest"
 import { useTerminalSize } from "../lib/use-terminal-size"
 
-/** Dialog BODY horizontal padding: 2 cells, 1 below the narrow breakpoint. Follows live resize. */
 export function useDialogPaddingX(): number {
   const dims = useTerminalSize()
   return isNarrowWidth(dims.width) ? 1 : 2
@@ -43,13 +31,10 @@ function Dialog(props: {
   const renderer = useRenderer()
 
   const dismissRef = useRef(false)
-  // medium = 80 cols, small = 50; narrow PTYs cap at width-2 via maxWidth.
   const width = props.size === "xlarge" ? 140 : props.size === "large" ? 110 : props.size === "small" ? 50 : 80
 
   const VERTICAL_MARGIN = 2
-  // Narrow: always centered; upper-fifth anchoring wastes rows a phone lacks.
   const upperFifth = props.placement === "upper-fifth" && !isNarrowWidth(dimensions.width)
-  // Back up one cell for the card's paddingTop so the header lands at exactly one fifth.
   const headerTop = Math.max(VERTICAL_MARGIN, Math.floor(dimensions.height / 5))
   const cardTop = upperFifth ? Math.max(VERTICAL_MARGIN, headerTop - 1) : 0
   const maxCardHeight = Math.max(
@@ -72,8 +57,6 @@ function Dialog(props: {
       width={dimensions.width}
       height={dimensions.height}
       alignItems="center"
-      // Most dialogs stay centered. Attention queues may opt into an upper
-      // anchor so their header aligns with the viewport's first fifth.
       justifyContent={upperFifth ? "flex-start" : "center"}
       paddingTop={cardTop}
       position="absolute"
@@ -91,9 +74,7 @@ function Dialog(props: {
         maxWidth={dimensions.width - 2}
         maxHeight={maxCardHeight}
         flexShrink={1}
-        // Content-sized + maxHeight: tall cards hit the cap and clip.
         flexGrow={0}
-        // ALWAYS opaque, even in transparent mode, or panes bleed through the text.
         backgroundColor={theme.backgroundDialog}
         paddingTop={1}
       >
@@ -105,18 +86,10 @@ function Dialog(props: {
 
 type StackEntry = { key: number; element: () => ReactNode; onClose?: () => void }
 
-/** Per-entry React key seq, so consecutive dialogs of the SAME component
- *  don't reconcile in place and leak input state. */
 let entrySeq = 0
 
 export type DialogContext = {
-  /**
-   * Empty the stack. Pass `refocus: false` when the dialog action itself
-   * navigates to a different pane, so the deferred restore cannot pull native
-   * focus back to the pane that was active before the dialog opened.
-   */
   clear(options?: { refocus?: boolean }): void
-  /** Replace the current dialog. The thunk runs inside the provider's render, so hooks resolve. */
   replace(thunk: () => ReactNode, onClose?: () => void): void
   push(thunk: () => ReactNode, onClose?: () => void): void
   pop(): void
@@ -138,7 +111,6 @@ export function DialogProvider(props: { children?: ReactNode }) {
 
   const focusRef = useRef<Renderable | null>(null)
   const refocusTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  // Cancel a pending refocus on unmount: it could hit a destroyed renderable.
   useEffect(
     () => () => {
       if (refocusTimer.current) clearTimeout(refocusTimer.current)
@@ -165,12 +137,9 @@ export function DialogProvider(props: { children?: ReactNode }) {
     }, 1)
   }, [renderer])
 
-  // A ref so replace/push/pop/clear stay identity-stable.
   const stackRef = useLatest(stack)
 
   const captureFocusIfFirst = useCallback(() => {
-    // Opening the NEXT dialog in the same turn (`clear()` then `replace()`)
-    // must cancel the pending refocus, or ~1ms later it steals the new input's focus.
     if (refocusTimer.current) clearTimeout(refocusTimer.current)
     if (stackRef.current.length === 0) {
       focusRef.current = renderer?.currentFocusedRenderable ?? null
@@ -178,8 +147,6 @@ export function DialogProvider(props: { children?: ReactNode }) {
     }
   }, [renderer])
 
-  // With a text selection the FIRST press clears it, the next closes. Never
-  // disable the binding on a selection: a stale highlight would kill esc.
   const dismissTop = useCallback(() => {
     const selection = renderer?.getSelection()
     if (selection) {
@@ -220,8 +187,6 @@ export function DialogProvider(props: { children?: ReactNode }) {
         if (stackRef.current.length <= 1) refocus()
       },
       get stack() {
-        // Read the snapshot so identity visibly follows the stack; return the
-        // ref so holders of an older context object see the latest stack.
         void stack
         return stackRef.current
       },
@@ -234,9 +199,6 @@ export function DialogProvider(props: { children?: ReactNode }) {
       },
       setPlacement,
     }),
-    // `stack` is a dependency on purpose: consumers gate on
-    // `dialog.stack.length`, and without a new value on push/pop a host could
-    // keep its gates disabled after Escape until something re-renders it.
     [stack, size, placement, refocus, captureFocusIfFirst],
   )
 
@@ -251,9 +213,6 @@ export function DialogProvider(props: { children?: ReactNode }) {
       </box>
       <box position="absolute" zIndex={3000}>
         {top ? (
-          // Modal precedence is DECLARED, not positional: body bindings join
-          // MODAL_SCOPE and `insertRegistration` slots the barrier below them,
-          // regardless of effect-commit order.
           <ModalScopeContext value={MODAL_SCOPE}>
             <ModalBarrier dismissTop={dismissTop} />
             <Dialog key={top.key} onClose={() => value.clear()} size={size} placement={placement}>
@@ -266,15 +225,8 @@ export function DialogProvider(props: { children?: ReactNode }) {
   )
 }
 
-/** One process, one dialog overlay → one scope token (module-stable). */
 const MODAL_SCOPE = Symbol("rove.dialog.modal")
 
-/**
- * Mounted exactly while a dialog is up: esc/ctrl+c dismiss AND the modal
- * cut-off. Keys the body doesn't handle stop here, so background bindings
- * need no `dialog.stack.length === 0` gates. `modalOwner` (stack position)
- * + `modal: true` (cut-off) are the contract; see RegisteredBinding.
- */
 function ModalBarrier(props: { dismissTop: () => void }) {
   useBindings(
     () => ({
@@ -295,24 +247,16 @@ export function useDialog(): DialogContext {
   return value
 }
 
-/** The dialog context, or null outside a provider. */
 export function useOptionalDialog(): DialogContext | null {
   return useContext(ctx)
 }
 
-/**
- * Open a dialog resolving one value: `body` wires `resolve` to submit/cancel,
- * and resolving closes the dialog; dismissal via the stack resolves
- * `undefined`. Not for dialogs that also resolve on onClose (e.g. SettingsDialog).
- */
 export function showDialog<T>(
   dialog: DialogContext,
   body: (resolve: (value: T | undefined) => void) => ReactNode,
   opts?: { size?: DialogSize },
 ): Promise<T | undefined> {
   return new Promise<T | undefined>((resolve) => {
-    // Set before either path runs the other: the stack's onClose must not
-    // clear a dialog that replaced this one.
     let settled = false
     const finish = (value: T | undefined) => {
       if (settled) return

@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Settings sections — Feedback + Dev.
- * Feedback-form design notes: the body is an UNCONTROLLED `<textarea>` so
- * pasted newlines survive; edits mirror back through `onContentChange`,
- * and an external reset clears the edit buffer through the ref.
- */
 
 import { TextAttributes, type TextareaRenderable } from "@opentui/core"
 import { devRows, rowIndex } from "@sma1lboy/rove-client/settings/model.ts"
@@ -37,9 +31,6 @@ export function FeedbackSettingsSection(
   const labelFg = (focused: boolean) => (focused ? theme.primary : theme.textMuted)
   const labelAttrs = (focused: boolean) => (focused ? TextAttributes.BOLD | TextAttributes.UNDERLINE : undefined)
 
-  // Uncontrolled textarea: an external reset (parent clears `feedbackBody`
-  // after send) must clear the buffer here. The resulting onContentChange also
-  // sets "", so the guard makes this one-shot.
   const bodyEl = useRef<TextareaRenderable | null>(null)
   useEffect(() => {
     if (props.body === "" && bodyEl.current && bodyEl.current.plainText !== "") {
@@ -138,12 +129,9 @@ export function DevSettingsSection(
     props.setBodyRow(row)
     action()
   }
-  // `[x] Label`: the checkbox is the state, so the label doesn't repeat it.
   const toggleRow = (id: string, enabled: boolean, hintKey: string, labelKey: string, act: () => void) => {
     const row = rowIndex(rows, id)
     return (
-      // A box, not a fragment, so paddingTop separates experiments; without it
-      // prose and switches run into one wall.
       <box flexDirection="column" gap={0} paddingTop={1}>
         <text fg={theme.textMuted} wrapMode="word">
           {t(hintKey)}

@@ -1,9 +1,3 @@
-/**
- * Auto-detect and import color themes (and optional font family) from local terminal emulator
- * configs: Ghostty, Kitty, Alacritty, and WezTerm. Zero external dependencies, read-only probing
- * with an injectable environment for unit tests.
- */
-
 import { readFileSync, readdirSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, isAbsolute, join, resolve } from "node:path"
@@ -39,9 +33,7 @@ export interface DetectedTerminalTheme {
   readonly id: TerminalId
   readonly label: string
   readonly configPath: string
-  /** Default Rove theme name (`ghostty`, `kitty`, `alacritty`, `wezterm`). */
   readonly themeName: string
-  /** Named scheme referenced inside the terminal config (e.g. Ghostty `theme = ...`, WezTerm `color_scheme`). */
   readonly sourceTheme?: string
   readonly scheme: TerminalScheme
   readonly theme: ThemeJson
@@ -106,7 +98,6 @@ function resolveRelative(raw: string, baseDir: string, homeDir: string): string 
   return isAbsolute(expanded) ? expanded : resolve(baseDir, expanded)
 }
 
-/** Expand a single-level `*` filename wildcard (e.g. `themes/*.conf`) using `readDir`. */
 function expandSimpleGlob(targetPath: string, readDir: (dir: string) => string[]): string[] {
   if (!targetPath.includes("*")) return [targetPath]
   const dir = dirname(targetPath)
@@ -138,8 +129,6 @@ function buildDetected(
     theme,
   }
 }
-
-// ── Ghostty ──────────────────────────────────────────────────────────────────
 
 function ghosttyThemeSearchDirs(env: ResolvedEnv): string[] {
   const dirs = [join(env.xdgConfigHome, "ghostty", "themes")]
@@ -193,7 +182,6 @@ function readGhosttyRecursive(
 }
 
 function detectGhostty(env: ResolvedEnv): DetectedTerminalTheme | null {
-  // Ghostty reads XDG config first (`config`, then `config.ghostty`), then macOS Application Support.
   const candidates = [
     join(env.xdgConfigHome, "ghostty", "config"),
     join(env.xdgConfigHome, "ghostty", "config.ghostty"),
@@ -230,7 +218,6 @@ function detectGhostty(env: ResolvedEnv): DetectedTerminalTheme | null {
       if (themePath) {
         const themeText = env.readText(themePath)
         if (themeText !== null) {
-          // Base theme first, inline config keys override it.
           acc = mergePartialSchemes(parseGhosttyConfig(themeText).scheme, acc)
         }
       }
@@ -239,8 +226,6 @@ function detectGhostty(env: ResolvedEnv): DetectedTerminalTheme | null {
 
   return buildDetected("ghostty", activePath, acc, sourceTheme)
 }
-
-// ── Kitty ────────────────────────────────────────────────────────────────────
 
 function readKittyRecursive(filePath: string, env: ResolvedEnv, seen: Set<string>): PartialTerminalScheme {
   const abs = resolve(filePath)
@@ -271,8 +256,6 @@ function detectKitty(env: ResolvedEnv): DetectedTerminalTheme | null {
   const seen = new Set<string>()
   let acc = hasMain ? readKittyRecursive(mainPath, env, seen) : emptyPartialScheme()
 
-  // If `current-theme.conf` exists and wasn't already pulled in via `include`, use it for colors
-  // while keeping `kitty.conf` settings (like `font_family`) on top.
   if (hasTheme && !seen.has(resolve(themePath))) {
     const themeScheme = readKittyRecursive(themePath, env, seen)
     acc = mergePartialSchemes(themeScheme, acc)
@@ -281,8 +264,6 @@ function detectKitty(env: ResolvedEnv): DetectedTerminalTheme | null {
   const configPath = hasMain ? mainPath : themePath
   return buildDetected("kitty", configPath, acc)
 }
-
-// ── Alacritty ────────────────────────────────────────────────────────────────
 
 function readAlacrittyRecursive(filePath: string, env: ResolvedEnv, seen: Set<string>): PartialTerminalScheme {
   const abs = resolve(filePath)
@@ -316,8 +297,6 @@ function detectAlacritty(env: ResolvedEnv): DetectedTerminalTheme | null {
   const scheme = readAlacrittyRecursive(configPath, env, new Set<string>())
   return buildDetected("alacritty", configPath, scheme)
 }
-
-// ── WezTerm ──────────────────────────────────────────────────────────────────
 
 function findWeztermSchemeToml(name: string, configPath: string, env: ResolvedEnv): string | null {
   const dirs = [join(dirname(configPath), "colors"), join(env.xdgConfigHome, "wezterm", "colors")]
@@ -358,8 +337,6 @@ function detectWezterm(env: ResolvedEnv): DetectedTerminalTheme | null {
   return buildDetected("wezterm", configPath, acc, parsed.colorScheme)
 }
 
-// ── Public API ───────────────────────────────────────────────────────────────
-
 export function detectTerminalTheme(id: TerminalId, opts?: DetectTerminalEnv): DetectedTerminalTheme | null {
   return detectResolved(id, resolveEnv(opts))
 }
@@ -377,7 +354,6 @@ function detectResolved(id: TerminalId, env: ResolvedEnv): DetectedTerminalTheme
   }
 }
 
-/** Probe Ghostty, Kitty, Alacritty, and WezTerm on this machine; returns those with a readable color scheme. */
 export function detectLocalTerminalThemes(opts?: DetectTerminalEnv): DetectedTerminalTheme[] {
   const env = resolveEnv(opts)
   const out: DetectedTerminalTheme[] = []
@@ -399,7 +375,6 @@ export interface InstalledTerminalTheme {
   readonly fontFamily?: string
 }
 
-/** Write a detected terminal theme into `<roveStateDir()>/themes/` and optionally switch `activeTheme` to it. */
 export function installDetectedTerminalTheme(
   detected: DetectedTerminalTheme,
   opts: { name?: string; force?: boolean; activate?: boolean } = {},

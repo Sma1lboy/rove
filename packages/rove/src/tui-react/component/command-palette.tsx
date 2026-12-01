@@ -34,7 +34,6 @@ type Entry =
       readonly snippet: string
     }
 
-/** A palette entry with no keybinding: the F1 guide and chord table never list it. */
 export type PaletteExtra = { readonly id: string; readonly name: string; readonly run: () => void }
 
 export function CommandPalette({
@@ -100,7 +99,6 @@ export function CommandPalette({
       : []
   const rows = [...commands, ...tasks, ...hits]
   const extra = tasks.length > 0 || said.kind !== "idle"
-  // Heads, notes and two-line hits take room the plain command list does not.
   const visibleCount = Math.max(1, Math.min(10, dimensions.height - 10 - (extra ? 6 : 0)))
   const index = Math.min(selected, Math.max(0, rows.length - 1))
   const run = (row: Entry) => {
@@ -108,7 +106,6 @@ export function CommandPalette({
     if (row.kind === "command") {
       if (!row.action.run()) dialog.replace(() => <text fg={theme.warning}>{t("help.unavailable")}</text>)
     } else {
-      // The sidebar does not list archived tasks: picking one here brings it back, then opens it.
       const task = row.kind === "task" ? search?.tasks.find((candidate) => candidate.id === row.taskId) : undefined
       if (task?.archived) void search?.orchestrator.archiveTask(task.id, false)
       search?.openTask(row.taskId, row.kind === "said" ? row.tabId : undefined)

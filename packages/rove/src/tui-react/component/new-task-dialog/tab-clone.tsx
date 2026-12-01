@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Clone ("For New Repo") tab of the new-task dialog — git URL, parent dir (with the same drill-down picker the
- * existing tab uses), auto-derived folder name, base branch. The async
- * clone runs in the view-model; this file is JSX only.
- */
 
 import { DEFAULT_BASE_REF } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import { useTheme } from "../../context/theme"
@@ -61,8 +56,6 @@ export function CloneTab({ vm }: { vm: NewTaskVm }) {
           />
         </DialogField>
       </DialogSection>
-      {/* Persistence hint — this field remembers its last value across
-          dialog opens (kv `lastClonedRepoParent`). */}
       {vm.field === "cloneParent" ? (
         <box paddingLeft={2}>
           <text fg={theme.textMuted} wrapMode="none">
@@ -108,7 +101,6 @@ export function CloneTab({ vm }: { vm: NewTaskVm }) {
             focused={vm.field === "cloneBaseRef"}
             onMouseUp={() => vm.setField("cloneBaseRef")}
             onInput={(v: string) => vm.setCloneBaseRefText(v)}
-            // Last field on the tab — Enter kicks off the clone + create.
             onSubmit={() => void vm.commitClone()}
           />
         </DialogField>

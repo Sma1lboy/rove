@@ -27,7 +27,6 @@ export function AppearancePicker(props: {
   setting: AppearanceSetting
   current: AppearanceSnapshot
   themes: readonly string[]
-  /** Themes whose layout and components only the web client draws; the row says so. */
   themePackages?: readonly string[]
   terminalImports?: readonly DetectedTerminalTheme[]
   onCommit: (choice: AppearanceChoice) => void

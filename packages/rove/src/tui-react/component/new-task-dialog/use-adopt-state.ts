@@ -1,10 +1,3 @@
-/**
- * Adopt-tab state hook for the new-task dialog — split out of
- * `./view-model.ts`: worktree discovery (async
- * canon: useState + dependency-keyed effect with a disposed flag), glob
- * filter, windowed cursor, and the multi-select import commit.
- */
-
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -22,7 +15,6 @@ import { useTerminalSize } from "../../lib/use-terminal-size"
 import { toggleInSet, toggleSelectAll } from "./pure"
 
 export function useAdoptState(args: {
-  /** Discovery runs only while the Adopt tab is active. */
   active: boolean
   expandedRepo: string
   vendor: VendorId
@@ -46,7 +38,6 @@ export function useAdoptState(args: {
   const adoptDiscoveredCount = (adoptable ?? []).length
 
   const { active, expandedRepo, discoverAdoptable } = args
-  // Refetch whenever the Adopt tab is active for the current repo.
   useEffect(() => {
     if (!active) return
     let disposed = false
@@ -67,13 +58,10 @@ export function useAdoptState(args: {
     }
   }, [active, expandedRepo, discoverAdoptable])
 
-  // Keep the cursor in range as the filtered list shrinks/grows.
   useEffect(() => {
     setAdoptCursor((c) => clampCursor(c, adoptList.length))
   }, [adoptList])
 
-  // Reset the multi-select when the resolved repo changes — worktree paths
-  // are unique per repo; a stale set would silently no-op the import.
   const prevRepo = useRef<string | undefined>(undefined)
   useEffect(() => {
     if (prevRepo.current !== undefined && prevRepo.current !== expandedRepo) {

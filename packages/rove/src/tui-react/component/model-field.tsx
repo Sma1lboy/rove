@@ -1,15 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The MODEL row shared by engine-choosing dialogs (new-task, change-engine).
- * Free text — an alias, full id or fuzzy pattern, so no closed list can
- * validate it — with `listModels` as filtered suggestions while focused.
- * ↑↓ COPY the highlighted id into the input, so the input is exactly what
- * gets pinned; typing filters again.
- *
- * Renders only for engines with `modelArgv` (caller checks
- * {@link engineAcceptsModel}); a failed/absent list degrades to the bare
- * input, never hides it — claude lists three aliases and takes any full id.
- */
 
 import { type EngineModel, engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -21,13 +10,10 @@ import { DialogField, DialogSection } from "../ui/dialog-parts"
 import { INPUT_SCROLL } from "../ui/input-scroll"
 import { PickerList } from "./new-task-dialog/picker-list"
 
-/** Same lookup the effort row uses (`engineEntry` on the raw id). */
 export function engineAcceptsModel(vendor: VendorId): boolean {
   return engineEntry(vendor).modelArgv !== undefined
 }
 
-// One list per vendor per process: pi/omp spawn a binary to answer. A failed
-// list is evicted so the next open retries.
 const lists = new Map<VendorId, Promise<readonly EngineModel[]>>()
 
 function modelsFor(vendor: VendorId): Promise<readonly EngineModel[]> | null {
@@ -54,13 +40,9 @@ export type ModelListStatus = "none" | "loading" | "loaded" | "failed"
 
 export function useModelField(opts: {
   vendor: VendorId
-  /** Rows the suggestion list may paint. */
   pickerRows: number
-  /** The value to open on, valid for `initialVendor` only — another engine
-   *  starts empty (a claude alias pinned on codex would kill its launch). */
   initial?: string
   initialVendor?: VendorId
-  /** Bump to re-apply `initial` without a vendor change (a tier pick). */
   seedKey?: number
 }) {
   const [query, setQuery] = useState(() => (opts.vendor === opts.initialVendor ? (opts.initial ?? "") : ""))
@@ -127,7 +109,6 @@ export function ModelSection(props: {
   focused: boolean
   hint?: string
   onFocus: () => void
-  /** Enter inside the input. */
   onSubmit: () => void
 }) {
   const { theme } = useTheme()

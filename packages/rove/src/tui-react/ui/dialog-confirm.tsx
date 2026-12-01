@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Confirm dialog — yes/no prompt with focused buttons. Left/right (or h/l)
- * switch focus, enter commits, esc cancels via the dialog stack;
- * `DialogConfirm.show(dialog, title, message, label?)` resolves
- * `boolean | undefined` (`undefined` = dismissed without an answer).
- */
 
 import { useT } from "../i18n"
 import { type DialogContext, type DialogSize, showDialog } from "./dialog"
@@ -15,14 +9,9 @@ export type DialogConfirmProps = {
   message: string
   onConfirm?: () => void
   onCancel?: () => void
-  /** Custom label for the cancel button (default: `cancel`). Titlecased on render. */
   label?: string
-  /** Custom label for the confirm button (default: `confirm`). Titlecased on render. */
   confirmLabel?: string
-  /** Destructive: initial focus on Cancel (a stray Enter must not commit) and
-   *  confirm drawn in `theme.error`. */
   danger?: boolean
-  /** Which button receives initial keyboard focus (default: `confirm`, or `cancel` when `danger`). */
   initialActive?: "confirm" | "cancel"
 }
 
@@ -30,7 +19,6 @@ export type DialogConfirmResult = boolean | undefined
 type DialogConfirmOptions = {
   danger?: boolean
   initialActive?: "confirm" | "cancel"
-  /** Card width when `small` (50 cells) is too narrow to show what will run. */
   size?: DialogSize
 }
 
