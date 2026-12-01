@@ -11,6 +11,7 @@ test("finds comments and leaves strings, regexes, JSX text and directives alone"
     "const re = /\\/\\/x/",
     "const tpl = `// not ${1 /* inner */} one`",
     "const el = <p>// text {/* gone */}</p>",
+    "const m = import(/* @vite-ignore */ url)",
     "// @ts-expect-error wrong on purpose",
     "const n: string = 1",
   ].join("\n")
