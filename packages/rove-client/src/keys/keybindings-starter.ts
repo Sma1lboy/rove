@@ -1,16 +1,3 @@
-/**
- * The starter `keybindings.yaml` Rove writes on request from Settings →
- * Keybindings.
- *
- * Rove writes the file rather than printing the example for the user to
- * retype: the same text is worth more inside the file, where
- * it sits next to what you are actually writing.
- *
- * Everything is commented out, so creating the file cannot change behavior: an
- * empty override set applies nothing. That is what makes the action safe to
- * offer behind a single keypress.
- */
-
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { DEFAULT_PREFIX_CONFIGURATION } from "./keymap-dispatch"
@@ -35,11 +22,6 @@ export const KEYBINDINGS_STARTER = `# Rove keybindings — every line below is a
 #     palette.open: [cmd+p, ctrl+p]
 `
 
-/**
- * Write the starter file unless one is already there. Returns whether it
- * created anything, so the caller can tell "made you one" from "it existed".
- * Throws only on a real I/O failure — the caller surfaces that.
- */
 export function createKeybindingsFile(path: string): boolean {
   if (existsSync(path)) return false
   mkdirSync(dirname(path), { recursive: true })

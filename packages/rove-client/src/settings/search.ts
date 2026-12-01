@@ -1,34 +1,13 @@
-/**
- * Pure search matcher and ranker for Settings items, shared by the TUI and web clients.
- *
- * Every whitespace-separated token in the query must match at least one field of an item.
- * Short structured fields (label, section, group, keywords) support substring and compact-span
- * fuzzy matching; long prose descriptions (`hint`) use substring matching only so unrelated
- * sentences never produce false-positive subsequence hits.
- */
-
 export interface SettingsSearchEntry<Section extends string = string> {
-  /** Target setting anchor (web `data-setting-id` or TUI row id). */
   readonly id: string
-  /** Section this setting belongs to. */
   readonly section: Section
-  /** Localized section name shown on the result row. */
   readonly sectionLabel: string
-  /** Optional localized subgroup heading. */
   readonly groupLabel?: string
-  /** Primary setting name shown in the result list. */
   readonly label: string
-  /** Optional localized description shown under the label. */
   readonly hint?: string
-  /** Canonical terms and aliases (e.g. English keywords when viewing in zh). */
   readonly keywords?: readonly string[]
 }
 
-/**
- * Case-insensitive subsequence match bounded to a compact span so genuine abbreviations
- * (`wktr` → `Worktree`, `scbk` → `Scrollback`) match while scattered letters across long
- * labels (`sound` in `Transparent background`) do not.
- */
 function compactFuzzyMatch(token: string, haystack: string): boolean {
   const h = haystack.toLowerCase()
   const maxSpan = token.length * 2 + 2
@@ -45,7 +24,6 @@ function compactFuzzyMatch(token: string, haystack: string): boolean {
   return false
 }
 
-/** Lower score = better match for a single token against one entry; Infinity = no match. */
 function scoreToken(token: string, entry: SettingsSearchEntry): number {
   const label = entry.label.toLowerCase()
   if (label === token) return 0
@@ -77,10 +55,6 @@ function scoreToken(token: string, entry: SettingsSearchEntry): number {
   return Number.POSITIVE_INFINITY
 }
 
-/**
- * Filter and rank Settings entries against `query`.
- * Empty or whitespace-only queries return `[]` so callers treat blank input as "not searching".
- */
 export function filterSettingsEntries<Section extends string>(
   entries: readonly SettingsSearchEntry<Section>[],
   query: string,

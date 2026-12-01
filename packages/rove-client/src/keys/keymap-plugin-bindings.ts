@@ -1,30 +1,8 @@
-/**
- * User chords → plugin invocations, the `plugins:` section of
- * `~/.rove/settings/keybindings.yaml`:
- *
- * ```yaml
- * plugins:                       # applies on every platform
- *   ctrl+g: pane:examples.lazygit.git
- *   f6: action:examples.notify.test
- * darwin:                        # platform overlay — wins per chord
- *   plugins:
- *     cmd+g: pane:examples.lazygit.git
- * ```
- *
- * No default plugin chords: each is the user's placement call
- * (docs/KEYBINDINGS.md). Values are `pane:<plugin-id>.<pane>` or
- * `action:<plugin-id>.<action>`, resolved by the CLI at fire time, so a chord
- * for an uninstalled plugin parses fine and errors in the log when pressed.
- * Zero-opentui; grammar shared with keymap-overrides-parse.
- */
-
 import { normalizeChord } from "./keymap-overrides-parse"
 
 export type PluginKeyBinding = {
-  /** Normalized chord (the exact candidate string matchKey mints). */
   readonly chord: string
   readonly kind: "pane" | "action"
-  /** Qualified `<plugin-id>.<local-id>`. */
   readonly target: string
 }
 
@@ -73,7 +51,6 @@ function collect(section: Record<string, unknown>, into: Map<string, PluginKeyBi
   }
 }
 
-/** Platform overlays win per chord, like `bindings:` overlays. */
 export function extractPluginKeybindings(doc: unknown, platform: string): ExtractedPluginKeybindings {
   const warnings: string[] = []
   const byChord = new Map<string, PluginKeyBinding>()

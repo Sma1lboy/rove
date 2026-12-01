@@ -1,0 +1,25 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { comments, strip } from "./comment-gate.mjs"
+
+test("finds comments and leaves strings, regexes, JSX text and directives alone", () => {
+  const src = [
+    "/** doc */",
+    "// biome-ignore lint/x: reason",
+    'const url = "http://a/b" // trailing',
+    "const re = /\\/\\/x/",
+    "const tpl = `// not ${1 /* inner */} one`",
+    "const el = <p>// text {/* gone */}</p>",
+    "// @ts-expect-error wrong on purpose",
+    "const n: string = 1",
+  ].join("\n")
+  assert.deepEqual(
+    comments(src).map((c) => c.text),
+    ["/** doc */", "// trailing", "/* inner */", "{/* gone */}"],
+  )
+})
+
+test("strip deletes comment-only lines and trims the rest", () => {
+  const src = ["/**", " * doc", " */", "const a = 1 // why", "", "  // gone", "const b = `// kept`", ""].join("\n")
+  assert.equal(strip(src, "x.ts"), ["const a = 1", "", "const b = `// kept`", ""].join("\n"))
+})

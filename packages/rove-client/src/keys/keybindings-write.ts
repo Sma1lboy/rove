@@ -1,10 +1,3 @@
-/**
- * Writes one binding change into the text of `~/.rove/settings/keybindings.yaml`, for the
- * Settings → Keybindings editors (TUI and web bridge). Comments and the user's other entries
- * survive; the result is checked with the same resolver the loader runs, so a chord the loader
- * would drop is refused here instead of saved.
- */
-
 import { type Document, isMap, parseDocument } from "yaml"
 import { PREFIX_KEY_ID } from "./chord-recorder"
 import { resolveUserKeybindings } from "./keybindings-resolve"
@@ -13,9 +6,7 @@ import type { OverridableBinding } from "./keymap-overrides"
 
 export type KeybindingEdit = {
   id: string
-  /** `direct` = the binding's own chords; `prefix` = its second stroke after the prefix key. Ignored for `PREFIX_KEY_ID`. */
   mode: "direct" | "prefix"
-  /** The chords to bind, `[]` to unbind, or `"default"` to drop the override. */
   keys: readonly string[] | "default"
 }
 
@@ -27,13 +18,11 @@ function platformSections(platform: NodeJS.Platform): string[] {
   return [platform]
 }
 
-/** Every place the file can set `id` for `mode` on this platform. */
 function pathsOf(doc: Document, edit: KeybindingEdit, platform: NodeJS.Platform): string[][] {
   const roots: string[][] = [[], ...platformSections(platform).map((name) => [name])]
   if (edit.id === PREFIX_KEY_ID) return roots.map((root) => [...root, "prefix", "key"])
   const paths: string[][] = []
   for (const root of roots) {
-    // A platform section may hold its ids directly, without a `bindings:` level.
     const flat = root.length > 0 && !isMap(doc.getIn([...root, "bindings"]))
     const bindings = flat ? root : [...root, "bindings"]
     const shaped = isMap(doc.getIn([...bindings, edit.id]))
@@ -54,7 +43,6 @@ function deleteAndPrune(doc: Document, path: string[]): void {
   }
 }
 
-/** A root with nothing in it prints as `{}` or `null`; the file should be its comments alone. */
 function printed(doc: Document): string {
   const text = doc.toString()
   const empty = doc.contents === null || (isMap(doc.contents) && doc.contents.items.length === 0)
@@ -66,7 +54,6 @@ function edited(text: string, edit: KeybindingEdit, platform: NodeJS.Platform): 
   if (doc.errors.length > 0) throw new Error(doc.errors[0]?.message ?? "invalid YAML")
   if (doc.contents !== null && !isMap(doc.contents)) throw new Error("config root must be a YAML mapping")
   const paths = pathsOf(doc, edit, platform)
-  // The first path is the base one; a platform entry would win over it, so those go.
   const [base, ...rest] = paths
   for (const path of rest) deleteAndPrune(doc, path)
   if (!base) return printed(doc)
@@ -84,10 +71,6 @@ function edited(text: string, edit: KeybindingEdit, platform: NodeJS.Platform): 
 const sameKeys = (a: readonly string[] | undefined, b: readonly string[]): boolean =>
   (a ?? []).length === b.length && b.every((key, i) => a?.[i] === key)
 
-/**
- * `text` with `edit` applied. `keymap` is a throwaway copy of the DEFAULT keymap: the resolver
- * mutates it to show what the new file would do.
- */
 export function editKeybindingsYaml(
   text: string,
   edit: KeybindingEdit,

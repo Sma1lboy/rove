@@ -1,10 +1,3 @@
-/**
- * Mirrors the daemon's {@link Orchestrator}: same read surface, writes
- * forwarded as daemon RPCs. Event handling gets an explicit
- * {@link OrchestratorSignals} deps bag built from the same state cells the
- * read methods return, not `this`.
- */
-
 import {
   type ExternalStore,
   type ReadableState,
@@ -87,8 +80,6 @@ export class RemoteOrchestrator {
   private readonly activeTaskAcc = createStateCell<string | null>(null, "orchestrator.active-task")
   private readonly updateAcc = createStateCell<UpdateInfo | null>(null)
   private readonly daemonVersionAcc = createStateCell<string | null>(null)
-  /** Set by a `daemon.stopping` frame naming `reason: "restart"`, cleared by
-   *  the next successful handshake — see {@link daemonRestartingSignal}. */
   private readonly daemonRestartingAcc = createStateCell<boolean>(false)
   private readonly daemonStaleAcc = mapReadableState(this.daemonVersionAcc, (version) =>
     isDaemonVersionStale(version ?? undefined, CURRENT_VERSION),
@@ -109,28 +100,22 @@ export class RemoteOrchestrator {
   private readonly tabCloseAcc = createStateCell<TabClosePayload | null>(null)
   private readonly tabRenameAcc = createStateCell<TabRenamePayload | null>(null)
   private readonly tabAddAcc = createStateCell<TabAddSignal | null>(null)
-  readonly tabs: TabsChannel // the daemon's tab store: RPCs + `tabs.changed`
-  readonly rowStatus: RowStatusChannel // the daemon's row status: `row.status` + its two reports
+  readonly tabs: TabsChannel
+  readonly rowStatus: RowStatusChannel
   private readonly uiPromptAcc = createStateCell<UiPromptPayload | null>(null)
   private readonly engineLifecycleAcc = createStateCell<EngineLifecycleMap>(new Map())
   private readonly uiPrefsAcc = createStateCell<UiPrefsPayload | null>(null)
   private readonly rawAcc = { state: createStateCell<unknown>(null), machines: createStateCell<unknown>(null) }
   private readonly keybindingsRevAcc = createStateCell<number | null>(null)
   private readonly connectionStateAcc = createStateCell<DaemonConnectionState>("online", "orchestrator.connection")
-  /** Set once, by the reconnect loop giving up — see {@link staleInstallSignal}. */
   private readonly staleInstallAcc = createStateCell<string | null>(null)
   private readonly ensureReachable: () => Promise<unknown>
   private readonly role: SubscribeRole
-  /** This terminal's measured cell size, sent with every (re)subscribe. */
   private readonly cellPixelSize: CellPixelSize | null
-  /** Per-channel subscribe filter; `undefined` = subscribe to all channels. */
   private readonly channels?: readonly ChannelName[]
-  /** True when the filter excludes `task.snapshot` — skip hello task hydration. */
   private readonly subscribesTasks: boolean
-  /** Machine connection: the far daemon's own home is expected to differ. */
   private readonly expectForeignHome: boolean
   private readonly onPeerIdentity: RemoteOrchestratorOptions["onPeerIdentity"]
-  /** Start or join the reconnect loop; subscribe replay rehydrates every signal. */
   private readonly reconnectLoop: (spawnDaemon: boolean) => Promise<void>
   private readonly signals: OrchestratorSignals
 
@@ -155,8 +140,6 @@ export class RemoteOrchestrator {
     this.tabs = new TabsChannel(client)
     this.rowStatus = new RowStatusChannel(client)
     this.signals = {
-      // A pane has no tty of its own worth drawing on, so the default sink is
-      // a gui's own fd 1 and nothing otherwise. Injectable for tests.
       writeGraphics: options.graphicsOut ?? (this.role === "gui" ? writeGraphicsToStdout : () => {}),
       tasksAcc: this.tasksAcc,
       setTasks: this.tasksAcc.set,
@@ -200,12 +183,6 @@ export class RemoteOrchestrator {
       setConnectionState: this.connectionStateAcc.set,
     }
     this.client.on("*", (frame) => handleOrchestratorEvent(frame.name, frame.payload, this.signals))
-    // On socket drop:
-    //   - gui: spawning reconnect — it owns daemon availability.
-    //   - pane: non-spawning reconnect. Lazy-shutdown idle-stops the daemon 3s
-    //     after the last gui quits while tmux panes persist; without reconnect
-    //     the task list freezes at the last snapshot. It must NOT spawn (panes
-    //     alone never hold the daemon alive), so no `ensureReachable`.
     this.client.onLifecycle("close", () => {
       this.connectionStateAcc.set("disconnected")
       const spawnDaemon = this.role === "gui"
@@ -219,12 +196,10 @@ export class RemoteOrchestrator {
     })
   }
 
-  /** Write graphics bytes to this GUI's terminal through the same sink `graphics.write` events use. */
   writeGraphics(data: Buffer): void {
     this.signals.writeGraphics(data)
   }
 
-  /** Open the daemon socket, hello, subscribe to the task snapshot stream. */
   async init(): Promise<void> {
     await performInit(
       this.client,
@@ -244,13 +219,10 @@ export class RemoteOrchestrator {
     return this.connectionStateAcc
   }
 
-  /** Non-null once this process is confirmed running from a deleted install.
-   *  Latched: otherwise a stale install shows "reconnecting" forever. */
   staleInstallSignal(): ReadableState<string | null> {
     return this.staleInstallAcc
   }
 
-  /** Explicitly force the same spawning recovery used by a GUI socket drop. */
   async manualReconnect(): Promise<void> {
     this.client.forceDisconnect()
     await this.reconnectLoop(true)
@@ -259,8 +231,6 @@ export class RemoteOrchestrator {
   dispose(): void {
     this.client.close()
   }
-
-  // Reads return the same cells written by hello and channel events.
 
   readonly tasksSignal = (): ReadableState<Task[]> => this.tasksAcc
 
@@ -272,102 +242,66 @@ export class RemoteOrchestrator {
 
   readonly daemonStaleSignal = (): ReadableState<boolean> => this.daemonStaleAcc
 
-  /**
-   * True while a daemon that announced a restart hasn't come back. Set only
-   * by the daemon saying so — never a stand-in for generic socket drop. Keeps
-   * `planSelfRefresh` from stopping a daemon someone else is replacing.
-   */
   readonly daemonRestartingSignal = (): ReadableState<boolean> => this.daemonRestartingAcc
 
-  /**
-   * Restart the daemon so it reloads code from disk (the half of a build skew
-   * relaunching this process can't fix), on the build installed here. Best-effort:
-   * a failure is covered by the caller's relaunch, which spawns one.
-   */
   async restartDaemon(): Promise<void> {
     await restartDaemon().catch(() => {})
   }
 
   readonly engineStateSignal = (): ReadableState<ReadonlyMap<string, TaskEngineState>> => this.engineStateAcc
 
-  /** Per-TAB engine activity (taskId → tabId → state) — the F7 attention
-   *  jump's tab-precise read. Sparse; see {@link EngineTabStateMap}. */
   readonly engineTabStatesSignal = (): ReadableState<EngineTabStateMap> => this.engineTabStateAcc
 
   readonly attentionInboxSignal = (): ReadableState<readonly AttentionInboxItem[]> => this.attentionInboxAcc
 
-  /** Gates still needing the owner or the engine (the `gates` channel); empty until the daemon says otherwise. */
   readonly gatesSignal = (): ReadableState<readonly ActiveGate[]> => this.gatesAcc
 
   readonly taskJobsSignal = (): ReadableState<ReadonlyMap<string, TaskJobState>> => this.taskJobsAcc
 
-  /** Plugin-written row labels, TTL-bounded (`task.tokens`). An EMPTY map —
-   *  no plugin has anything to say — is the resting state, so there is no null. */
   readonly rowTokensSignal = (): ReadableState<RowTokenMap> => this.rowTokensAcc
 
-  /** Every open mod pane (`mod.ui`); empty when no mod draws anything. */
   readonly modPanesSignal = (): ReadableState<readonly ModPaneView[]> => this.modPanesAcc
 
-  /** Forward a button press to the mod that drew it. */
   readonly pressMod = (plugin: string, pane: string, key: string): Promise<unknown> =>
     this.client.request("mod.press", { plugin, pane, key })
 
-  /** Forward an input field's submitted text to the mod that drew it. */
   readonly submitMod = (plugin: string, pane: string, key: string, value: string): Promise<unknown> =>
     this.client.request("mod.submit", { plugin, pane, key, value })
 
-  /** null means the daemon has not supplied this channel; readers may poll locally. */
   readonly worktreeChangesSignal = (): ReadableState<WorktreeChangesMap | null> => this.worktreeChangesAcc
 
   readonly usageSnapshotSignal = (): ReadableState<UsageSnapshotMap | null> => this.usageSnapshotAcc
-  /** Per-session context occupancy (`usage.context`) — the footer's ctx meter. */
   readonly contextUsageSignal = (): ReadableState<ContextUsageMap | null> => this.contextUsageAcc
 
   readonly transcriptActivitySignal = (): ReadableState<TranscriptActivityMap | null> => this.transcriptActivityAcc
 
-  /** Store and signal access share one cell and one subscription stream. */
   readonly transcriptActivityStore = (): ExternalStore<TranscriptActivityMap | null> => this.transcriptActivityAcc
 
-  /** Latest daemon-broadcast notice (`notice.event`) — consumers dedupe on `at`. */
   readonly noticeStore = (): ExternalStore<NoticeEventPayload | null> => this.noticeAcc
 
-  /** Latest `tab.open` request (plugin panes) — consumers dedupe on `at`. */
   readonly tabOpenStore = (): ExternalStore<TabOpenPayload | null> => this.tabOpenAcc
 
-  /** Latest `tab.close` request (pane or exact Terminal Tab) — consumers dedupe on `at`. */
   readonly tabCloseStore = (): ExternalStore<TabClosePayload | null> => this.tabCloseAcc
 
-  /** Latest `tab.rename` request (`rove api update --tab`) — consumers dedupe on `at`. */
   readonly tabRenameStore = (): ExternalStore<TabRenamePayload | null> => this.tabRenameAcc
 
-  /** Latest `tab.add` (`rove api tab-new`) — consumers dedupe on `at`. */
   readonly tabAddStore = (): ExternalStore<TabAddSignal | null> => this.tabAddAcc
 
-  /**
-   * Bare request/response for verbs this class doesn't wrap. Narrowed to
-   * {@link DaemonRpcClient}: exposing `subscribe`/`close` would let a caller
-   * take down the whole UI's event stream.
-   */
   readonly rpc: DaemonRpcClient = { request: (name, payload) => this.client.request(name, payload) }
 
   replyTerminalTabClose = (requestId: string, closed: boolean): void =>
     writes.replyTabCloseOp(this.client, requestId, closed)
 
-  /** Latest `ui.prompt` request (host input dialog) — consumers dedupe on `at`. */
   readonly uiPromptStore = (): ExternalStore<UiPromptPayload | null> => this.uiPromptAcc
 
-  /** Answer a `ui.prompt` request; omit `value` to report a cancel. */
   readonly replyPrompt = (promptId: string, value?: string): void => writes.replyPromptOp(this.client, promptId, value)
 
-  /** Transient per-task lifecycle marks (subagent activity). */
   readonly engineLifecycleSignal = (): ReadableState<EngineLifecycleMap> => this.engineLifecycleAcc
 
-  /** One task's recent engine events (the event feed; newest last). */
   recentTaskEvents(id: TaskId | string): Promise<{ events: readonly RecentTaskEvent[] }> {
     return writes.recentTaskEventsOp(this.client, id)
   }
 
-  /** Fire-and-forget UI moment → plugin event hooks (`ui.reportEvent`). */
   readonly reportUiEvent = (kind: string, taskId?: string, detail?: Record<string, unknown>): void =>
     writes.reportUiEventOp(this.client, kind, taskId, detail)
 
@@ -375,7 +309,6 @@ export class RemoteOrchestrator {
     await this.client.request("engine.reportEvent", { source: "screen", taskId, tabId, blocked })
   }
 
-  /** Confirmed ESC interrupt on a hook-running tab — see {@link reportEngineInterruptOp}. */
   readonly reportEngineInterrupt = (taskId: TaskId | string, tabId: string): void =>
     writes.reportEngineInterruptOp(this.client, String(taskId), tabId)
 
@@ -392,8 +325,6 @@ export class RemoteOrchestrator {
   subscribeTasks(listener: (snapshot: readonly Task[]) => void): Unsubscribe {
     return subscribeTasksOp(this.tasksAcc, listener)
   }
-
-  // RPC serialization and result handling live in remote-orchestrator-writes.ts.
 
   createTask = (input: Parameters<typeof writes.createTaskOp>[1]): Promise<Task> =>
     writes.createTaskOp(this.client, input)
@@ -432,13 +363,10 @@ export class RemoteOrchestrator {
   answerGate = (gateId: string, answer: writes.GateAnswer) => writes.answerGateOp(this.client, gateId, answer)
   withdrawGate = (gateId: string): Promise<void> => writes.withdrawGateOp(this.client, gateId)
 
-  /** Read-only land probe: destination, commit count, refusal. */
   landPreflight(id: TaskId | string): ReturnType<typeof writes.landPreflightOp> {
     return writes.landPreflightOp(this.client, id)
   }
 
-  /** Throws with a `LAND_CONFLICT` / `MAIN_CHECKOUT_DIRTY` sentinel in the
-   *  message on guarded failures. */
   landTask(id: TaskId | string, opts?: Parameters<typeof writes.landTaskOp>[2]): ReturnType<typeof writes.landTaskOp> {
     return writes.landTaskOp(this.client, id, opts)
   }
@@ -451,27 +379,22 @@ export class RemoteOrchestrator {
     return writes.adoptWorktreeOp(this.client, input)
   }
 
-  /** Every worktree of every saved project. `network: false` = local-only fast pass. */
   listWorktrees(opts?: { network?: boolean }): Promise<readonly WorktreeProject[]> {
     return writes.listWorktreesOp(this.client, opts)
   }
 
-  /** A repo's daemon-owned issues (`issue.list`) — the kanban page's read. */
   listIssues(repoRoot: string): Promise<RepoIssues> {
     return writes.listIssuesOp(this.client, repoRoot)
   }
 
-  /** Repo roots the issue store knows; see {@link writes.listIssueReposOp}. */
   listIssueRepos(): Promise<readonly string[]> {
     return writes.listIssueReposOp(this.client)
   }
 
-  /** One issue-store mutation (`issue.mutate`). */
   mutateIssue(repoRoot: string, op: unknown): Promise<RepoIssues> {
     return writes.mutateIssueOp(this.client, repoRoot, op)
   }
 
-  // Automations, work items and field notes.
   listAutomations = () => writes.listAutomationsOp(this.client)
   createAutomation = (i: Parameters<typeof writes.createAutomationOp>[1]) => writes.createAutomationOp(this.client, i)
   automationRuns = (id: string) => writes.automationRunsOp(this.client, id)
@@ -482,20 +405,15 @@ export class RemoteOrchestrator {
   listFieldNotes = (repo: string) => writes.listFieldNotesOp(this.client, repo)
 
   deleteFieldNote = (repo: string, id: number) => writes.deleteFieldNoteOp(this.client, repo, id)
-  /** A PR's failing checks + log tails (`pr.failingChecks`). On demand only. */
   failingChecks = (taskId: string) => writes.failingChecksOp(this.client, taskId)
-  /** Restart a PR's failed Actions jobs (`pr.rerunFailedChecks`). On demand only. */
   rerunFailedChecks = (taskId: string) => writes.rerunFailedChecksOp(this.client, taskId)
-  /** Merge a task's base branch into its worktree (`task.syncBase`). */
   syncBase = (taskId: string) => writes.syncBaseOp(this.client, taskId)
   startWorkItem = (a: Parameters<typeof writes.startWorkItemOp>[1]) => writes.startWorkItemOp(this.client, a)
 
-  /** Refuses a dirty worktree unless `force`. */
   removeWorktree(path: string, force?: boolean): Promise<WorktreeResidue | null> {
     return writes.removeWorktreeOp(this.client, path, force)
   }
 
-  /** Published on `active-task` so every pane highlights the same task. */
   setActiveTask(id: TaskId | string | null): Promise<void> {
     return writes.setActiveTaskOp(this.client, id)
   }

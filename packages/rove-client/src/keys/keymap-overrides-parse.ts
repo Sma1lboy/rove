@@ -1,48 +1,7 @@
-/**
- * Chord grammar + YAML extraction for user keybinding overrides
- * (~/.rove/settings/keybindings.yaml). Zero-opentui; `keymap-overrides.ts`
- * keeps the apply/validation policy and re-exports this.
- *
- * Config shape (per-field optional):
- *
- * ```yaml
- * bindings:                 # applies on every platform
- *   chat.fork.new: ctrl+g   # string = single chord
- *   sidebar.select: [enter] # list  = multiple chords (all fire the action)
- *   files.createPR: null    # null / [] = unbind
- * darwin:                   # platform overlay — wins over `bindings`
- *   bindings:
- *     palette.open: [cmd+p, ctrl+p]
- * linux:
- *   bindings:
- *     palette.open: ctrl+p
- * ```
- *
- * Platform sections: `darwin` (aliases `macos` / `mac`), `linux`, `win32`
- * (alias `windows`), matched against `process.platform`. A platform entry
- * replaces the SAME id's `bindings:` entry wholesale (no per-chord merge).
- *
- * Chord grammar mirrors `matchKey()` (keymap-match.ts): the override must be
- * exactly the candidate string the dispatcher mints.
- *   - `mod+...+key`, modifiers in any order/alias; canonicalized to the
- *     dispatcher's order: ctrl, cmd, alt, shift.
- *   - aliases: control/ctl→ctrl, command/meta/super/win→cmd,
- *     option/opt→alt, esc→escape, pgup/pgdn→pageup/pagedown.
- *   - `shift+z` (or the sugar `Z`) is a valid chord: matchKey mints a
- *     `shift+<char>` candidate from an uppercase keypress. Shift COMBINED
- *     with other modifiers on a single char (`ctrl+shift+z`) is rejected —
- *     legacy terminals send the same byte with and without shift there.
- *   - left/right ARROW keys are just `left` / `right`; left vs right
- *     MODIFIER keys cannot be told apart by terminal protocols, so there
- *     is no `lctrl`/`rcmd` syntax.
- */
-
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 
-/** One requested override after extraction: `keys: []` means "unbind". */
 export type KeymapOverrideEntry = { id: string; keys: string[] }
 
-/** Extraction result: direct-chord overrides, prefix-stroke overrides, warnings. */
 export type ExtractedKeybindingOverrides = {
   entries: KeymapOverrideEntry[]
   prefixEntries: KeymapOverrideEntry[]
@@ -72,10 +31,6 @@ const KEY_ALIASES: Readonly<Record<string, string>> = {
   pgdown: "pagedown",
 }
 
-/**
- * Named keys opentui delivers via `evt.name`. Descriptive, not a gate: an
- * unlisted multi-char name still applies, with a "may never fire" warning.
- */
 const KNOWN_NAMED_KEYS = new Set([
   "up",
   "down",
@@ -96,24 +51,16 @@ const KNOWN_NAMED_KEYS = new Set([
   ...Array.from({ length: 12 }, (_, i) => `f${i + 1}`),
 ])
 
-/** Canonical modifier order — MUST match `matchKey()`'s prefix order. */
 const MOD_ORDER: ReadonlyArray<"ctrl" | "cmd" | "alt" | "shift"> = ["ctrl", "cmd", "alt", "shift"]
 
 export type ChordResult = { chord: string; warning?: string } | { error: string }
 
-/** Normalize to the exact string `matchKey()` mints, or explain why it can't work. */
 export function normalizeChord(raw: string): ChordResult {
-  // A BARE uppercase letter is sugar for shift+ ("P" → shift+p), so check
-  // before lowercasing. After modifiers it stays plain: "Control+T" = ctrl+t.
   const rawTrimmed = raw.trim()
   const upperLetterKey = rawTrimmed.length === 1 && rawTrimmed >= "A" && rawTrimmed <= "Z"
   const trimmed = raw.trim().toLowerCase()
   if (!trimmed) return { error: "empty chord" }
 
-  // A trailing "+" leaves an empty last token; the part before decides:
-  //   "ctrl++" → ["ctrl", "", ""]  empty marker precedes → key is "+".
-  //   "+"      → ["", ""]          the plus key alone.
-  //   "ctrl+"  → ["ctrl", ""]      modifier precedes → no key, error below.
   const parts = trimmed.split("+")
   let key = parts.pop() ?? ""
   if (key === "" && parts.length > 0 && parts[parts.length - 1] === "") {
@@ -132,8 +79,6 @@ export function normalizeChord(raw: string): ChordResult {
   key = KEY_ALIASES[key] ?? key
   if (upperLetterKey) mods.add("shift")
 
-  // Shift with other modifiers on one char can't match: legacy terminals send
-  // ctrl+shift+z and ctrl+z as the same C0 byte (only kitty tells them apart).
   if (mods.has("shift") && mods.size > 1 && key.length === 1) {
     return {
       error: `"${raw}": shift with other modifiers on a single character can never match — legacy terminals send the same byte with and without shift`,
@@ -149,7 +94,6 @@ export function normalizeChord(raw: string): ChordResult {
   return { chord }
 }
 
-/** Platform-section spellings accepted in the YAML, per process.platform. */
 function platformSectionNames(platform: string): string[] {
   if (platform === "darwin") return ["darwin", "macos", "mac"]
   if (platform === "win32") return ["win32", "windows"]
@@ -158,16 +102,11 @@ function platformSectionNames(platform: string): string[] {
 
 function extractBindingsMap(section: unknown): Record<string, unknown> | null {
   if (!isObject(section)) return null
-  // Accept both `darwin: { bindings: {...} }` and flat `darwin: {...}`.
   const nested = section.bindings
   if (isObject(nested)) return nested
   return section
 }
 
-/**
- * Flatten a parsed YAML document for `platform`. Never throws; malformed pieces
- * become warnings, prefixed `"<id>: "` when about one binding.
- */
 export function extractKeybindingOverrides(doc: unknown, platform: string): ExtractedKeybindingOverrides {
   const warnings: string[] = []
   if (doc === null || doc === undefined) return { entries: [], prefixEntries: [], warnings }
@@ -179,7 +118,6 @@ export function extractKeybindingOverrides(doc: unknown, platform: string): Extr
     }
   }
 
-  // id → keys, base layer first, platform overlay replacing per id.
   const merged = new Map<string, string[]>()
   const prefixMerged = new Map<string, string[]>()
 
@@ -207,7 +145,6 @@ export function extractKeybindingOverrides(doc: unknown, platform: string): Extr
           : ([[merged, value]] as const)
       for (const [target, modeValue] of modeValues) {
         if (modeValue === undefined) continue
-        // Unbind spellings: null / false / empty list.
         if (modeValue === null || modeValue === false || (Array.isArray(modeValue) && modeValue.length === 0)) {
           target.set(id, [])
           continue

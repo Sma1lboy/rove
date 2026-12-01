@@ -1,11 +1,3 @@
-/**
- * Framework-free view model for the Settings → Plugins section: turns a
- * `~/.rove/plugins.json` entry plus its `rove-plugin.toml` and the tail of
- * its `log.jsonl` into one row. Accepts canonical and legacy manifest
- * spellings. Pure except the disk wrappers; the daemon
- * (`@sma1lboy/rove-daemon/plugins/*`) owns the layout.
- */
-
 import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs"
 import { reloadPluginEngines } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
 import {
@@ -25,14 +17,11 @@ import { readPluginSettings, writePluginSettings } from "@sma1lboy/rove-daemon/p
 import { pluginPageErrors } from "./page-errors"
 import { type PluginSettingRowView, pluginSettingRows } from "./plugin-settings-core"
 
-/** Last appended `log.jsonl` record, normalized for display. */
 export interface PluginLastRun {
   readonly at: number
-  /** Event name / `startup` / action id — whatever the runtime logged. */
   readonly label: string
   readonly exitCode: number | null
   readonly ok: boolean
-  /** Hook not exited: logged once it outlives its slow threshold, so a hang is visible. */
   readonly running: boolean
   readonly spawnError?: string
 }
@@ -49,28 +38,18 @@ export interface PluginRowView {
   readonly id: string
   readonly version: string
   readonly enabled: boolean
-  /** `rove plugin link` install — `source` is then the author's directory. */
   readonly linked: boolean
-  /** Linked path, or the `owner/repo` install spec. */
   readonly source: string
-  /** null when no supported plugin manifest is present or parsable. */
   readonly declares: PluginDeclares | null
-  /** False when the manifest excludes this platform (the daemon skips it). */
   readonly platformOk: boolean
-  /** Declares a runnable command (actions/events/startup); "never run" means nothing otherwise. */
   readonly hooksDeclared: boolean
   readonly lastRun: PluginLastRun | null
-  /** Declared `[[settings]]` joined with their stored values; [] when none. */
   readonly settings: readonly PluginSettingRowView[]
-  /** From the CLI-written outdated cache (`rove plugin outdated`); advisory. */
   readonly updateAvailable: boolean
-  /** Pages the last load could not mount (or mounted without their chord), with why. */
   readonly pageErrors: readonly string[]
-  /** A first-party mod compiled into Rove (`src/bundled-plugins/`): `enabled` means installed. */
   readonly builtIn: boolean
 }
 
-/** A first-party mod as Settings lists it. */
 export interface BuiltInPluginInfo {
   readonly id: string
   readonly description: string
@@ -96,10 +75,6 @@ function builtInRowView(info: BuiltInPluginInfo): PluginRowView {
   }
 }
 
-/**
- * Newest parsable record: a half-written trailing line (appended while we
- * read) must not blank the row.
- */
 export function parseLastRun(logText: string | null): PluginLastRun | null {
   if (!logText) return null
   const lines = logText.trimEnd().split("\n")
@@ -120,7 +95,6 @@ export function parseLastRun(logText: string | null): PluginLastRun | null {
       at: record.at,
       label: typeof record.label === "string" ? record.label : typeof record.kind === "string" ? record.kind : "run",
       exitCode,
-      // In-flight is neither ok nor failed; `running` carries that state.
       ok: !running && spawnError === undefined && exitCode === 0,
       running,
       ...(spawnError ? { spawnError } : {}),
@@ -129,7 +103,6 @@ export function parseLastRun(logText: string | null): PluginLastRun | null {
   return null
 }
 
-/** One row from a registry entry + the raw text of its manifest and log. */
 export function pluginRowView(
   outdated: ReadonlySet<string>,
   entry: PluginRegistryEntry,
@@ -140,8 +113,6 @@ export function pluginRowView(
 ): PluginRowView {
   let declares: PluginDeclares | null = null
   let settings: readonly PluginSettingRowView[] = []
-  // Unknown (unparsable manifest) must not pile a platform warning on top of
-  // "manifest unreadable" — true means "no evidence it is unsupported".
   let platformOk = true
   let hooksDeclared = false
   if (manifestText !== null) {
@@ -178,7 +149,6 @@ export function pluginRowView(
   }
 }
 
-/** ponytail: only the last record is shown, so read the log's tail, not all of it. */
 const LOG_TAIL_BYTES = 64 * 1024
 
 function readTail(path: string): string | null {
@@ -206,7 +176,6 @@ function readTextOrNull(path: string | null): string | null {
   }
 }
 
-/** The first-party mods first, then every registered one in registry order, ready to render. */
 export function readPluginRows(builtIns: readonly BuiltInPluginInfo[] = [], homeDir?: string): PluginRowView[] {
   const outdated = new Set(readOutdatedCache(homeDir))
   const registered = loadPluginRegistry(homeDir).plugins.map((entry) =>
@@ -224,19 +193,10 @@ export function readPluginRows(builtIns: readonly BuiltInPluginInfo[] = [], home
   return [...builtIns.map(builtInRowView), ...registered]
 }
 
-/**
- * "" removes the key (manifest default applies). Takes effect on the next
- * plugin command run.
- */
 export function setPluginSetting(pluginId: string, key: string, value: string, homeDir?: string): void {
   writePluginSettings(pluginId, { [key]: value }, homeDir)
 }
 
-/**
- * The daemon file-watches plugins.json, so no restart there. Engine
- * contributions are rove-process state, so this TUI's engine table is re-read
- * too, or the selector stays stale until restart.
- */
 export function setPluginEnabled(id: string, enabled: boolean, homeDir?: string): void {
   const registry = loadPluginRegistry(homeDir)
   savePluginRegistry({ plugins: registry.plugins.map((p) => (p.id === id ? { ...p, enabled } : p)) }, homeDir)

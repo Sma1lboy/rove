@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+import { execFileSync } from "node:child_process"
+import { readFileSync, realpathSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
+import { fileURLToPath } from "node:url"
+
+const HELP = `Comment-free paths (.claude/skills/delete-comment/SKILL.md, docs/adr/0004).
+  node scripts/comment-gate.mjs                 fail on any comment under a CLEAN path
+  node scripts/comment-gate.mjs --list  <path>  print every comment with the code line it sits on
+  node scripts/comment-gate.mjs --strip <path>  delete them (tool directives stay)
+  node scripts/comment-gate.mjs --count [path]  comment lines per package`
+
+export const CLEAN = ["packages/rove-client/"]
+
+const SOURCE = /\.(tsx?|mts|jsx?|mjs)$/
+const DIRECTIVE =
+  /^(\/\/\/\s*<|\/[/*]\s*(biome-ignore|@ts-|eslint-|prettier-ignore|v8 ignore|c8 ignore|istanbul ignore|@vitest-environment|@jsx|[@#]__|silent-catch-ok:|ui-ok:))/
+
+const ts = createRequire(new URL("../packages/rove-client/package.json", import.meta.url))("typescript")
+
+export function comments(text, file = "x.tsx") {
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  const found = new Map()
+  const jsxText = []
+  const add = (pos, end) => found.set(pos, { pos, end, text: text.slice(pos, end) })
+  const visit = (node) => {
+    if (node.kind === ts.SyntaxKind.JsxText) return void jsxText.push([node.pos, node.end])
+    if (node.kind === ts.SyntaxKind.JsxExpression && !node.expression) return void add(node.getStart(sf), node.end)
+    const kids = node.getChildren(sf)
+    if (kids.length === 0) {
+      for (const r of ts.getLeadingCommentRanges(text, node.pos) ?? []) add(r.pos, r.end)
+      for (const r of ts.getTrailingCommentRanges(text, node.end) ?? []) add(r.pos, r.end)
+    }
+    for (const kid of kids) visit(kid)
+  }
+  visit(sf)
+  return [...found.values()]
+    .filter((c) => !jsxText.some(([a, b]) => c.pos >= a && c.pos < b))
+    .filter((c) => !DIRECTIVE.test(c.text))
+    .sort((a, b) => a.pos - b.pos)
+    .map((c) => ({ ...c, line: sf.getLineAndCharacterOfPosition(c.pos).line + 1 }))
+}
+
+export function strip(text, file) {
+  let out = text
+  for (const c of comments(text, file).reverse()) out = out.slice(0, c.pos) + "\u0000" + out.slice(c.end)
+  return out
+    .split("\n")
+    .filter((line) => !line.includes("\u0000") || line.replaceAll("\u0000", "").trim() !== "")
+    .map((line) => (line.includes("\u0000") ? line.replaceAll("\u0000", "").trimEnd() : line))
+    .join("\n")
+}
+
+const lineCount = (cs) => cs.reduce((n, c) => n + c.text.split("\n").length, 0)
+
+if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [mode, ...paths] = process.argv.slice(2)
+  if (mode === "--help") {
+    console.log(HELP)
+    process.exit(0)
+  }
+  const files = (under) =>
+    execFileSync("git", ["ls-files", "--", ...under], { encoding: "utf8", maxBuffer: 64 << 20 })
+      .split("\n")
+      .filter((f) => SOURCE.test(f) && !f.endsWith(".d.ts"))
+  const read = (f) => readFileSync(f, "utf8")
+
+  if (mode === "--list") {
+    for (const f of files(paths)) {
+      const text = read(f)
+      const lines = text.split("\n")
+      const blocks = []
+      for (const c of comments(text, f)) {
+        const last = blocks.at(-1)
+        const lineComment = c.text.startsWith("//")
+        if (last && lineComment && last.lineComment && c.line === last.end + 1) {
+          last.text += `\n${c.text}`
+          last.end = c.line
+        } else blocks.push({ line: c.line, end: c.line + c.text.split("\n").length - 1, text: c.text, lineComment })
+      }
+      for (const b of blocks) console.log(`${f}:${b.line}\n${b.text}\n  → ${(lines[b.end] ?? "").trim()}\n`)
+    }
+  } else if (mode === "--strip") {
+    for (const f of files(paths)) {
+      const text = read(f)
+      const next = strip(text, f)
+      if (next !== text) writeFileSync(f, next)
+    }
+  } else if (mode === "--count") {
+    const per = {}
+    for (const f of files(paths.length ? paths : ["packages/", "scripts/"])) {
+      const key = f.split("/").slice(0, 2).join("/")
+      per[key] = (per[key] ?? 0) + lineCount(comments(read(f), f))
+    }
+    for (const [k, n] of Object.entries(per)) console.log(`${String(n).padStart(6)}  ${k}`)
+    console.log(`${String(Object.values(per).reduce((a, b) => a + b, 0)).padStart(6)}  total`)
+  } else {
+    let bad = 0
+    for (const f of files(CLEAN))
+      for (const c of comments(read(f), f)) {
+        console.error(`${f}:${c.line}: comment in a comment-free path: ${c.text.split("\n")[0].slice(0, 80)}`)
+        bad++
+      }
+    if (bad) console.error("Say it in the code, or record the decision in docs/adr. .claude/skills/delete-comment/SKILL.md")
+    process.exit(bad ? 1 : 0)
+  }
+}

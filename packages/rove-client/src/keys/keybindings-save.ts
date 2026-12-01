@@ -1,9 +1,3 @@
-/**
- * Settings → Keybindings saving, shared by the TUI and the web bridge: read the YAML (the starter
- * when there is none), apply `edits`, write it back. All or nothing: a refused edit leaves the
- * file alone. The caller reloads its own keymap.
- */
-
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { readKeybindingsFile, resetKeybindingsFileCache } from "@sma1lboy/rove-core/state/keybindings-file.ts"
@@ -11,7 +5,6 @@ import { defaultKeymapCopy } from "./keybindings"
 import { KEYBINDINGS_STARTER } from "./keybindings-starter"
 import { type KeybindingEdit, editKeybindingsYaml } from "./keybindings-write"
 
-/** `lines` are the refusal reasons, or the loader's warnings about what was saved. */
 export type KeybindingSaveResult = { ok: boolean; lines: string[] }
 
 export function writeKeybindingEdits(

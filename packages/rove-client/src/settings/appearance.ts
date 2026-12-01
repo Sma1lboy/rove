@@ -10,7 +10,6 @@ import {
   type ThemeModePreference,
 } from "@sma1lboy/rove-core/theme/theme-data.ts"
 
-/** The collapsed sidebar rail's look; the rail itself lives in `tui-react/panes/sidebar/collapsed-rail.tsx`. */
 export type CollapsedRailStyle = "hairline" | "glyphs" | "initials"
 
 export const APPEARANCE_SETTINGS = [

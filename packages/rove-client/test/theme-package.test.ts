@@ -229,7 +229,6 @@ describe("scanUserThemes", () => {
       }
       writeFileSync(join(dir, "plain.json"), JSON.stringify(PALETTE))
       writeFileSync(join(dir, "broken-plain.json"), JSON.stringify({ defs: {} }))
-      // A package wins over a plain file of the same name.
       writeFileSync(join(dir, "ticket-cards.json"), JSON.stringify(PALETTE))
       pkg("ticket-cards", { ...PALETTE, slots: { "rail.row": { component: "components/Row.tsx" } } })
       const compPath = join(dir, "ticket-cards", "components", "Row.tsx")
@@ -259,7 +258,6 @@ describe("scanUserThemes", () => {
       ])
       expect(first.errors.find((e) => e.id === "missing-comp")?.slot).toBe("rail.row")
 
-      // Editing a component changes the fingerprint so a hard refresh reloads it.
       const bumped = new Date(Date.now() + 2000)
       utimesSync(compPath, bumped, bumped)
       const second = scanUserThemes(dir).themes.find((t) => t.name === "ticket-cards")

@@ -1,15 +1,7 @@
-/**
- * `task.tokens` channel: plugin-written row labels keyed by task id (see
- * `rove-daemon/daemon/row-tokens.ts`). Validated field by field, not cast:
- * plugins are THIRD-PARTY publishers, so a malformed token is dropped here
- * rather than rendered as `undefined`.
- */
-
 import { type RowToken, isRowTokenTone } from "@sma1lboy/rove-daemon/daemon/row-tokens"
 
 export type { RowToken }
 
-/** taskId → its live tokens. */
 export type RowTokenMap = ReadonlyMap<string, readonly RowToken[]>
 
 function parseToken(raw: unknown): RowToken | null {
@@ -27,7 +19,6 @@ function parseToken(raw: unknown): RowToken | null {
   }
 }
 
-/** Parse the channel payload, or `null` when it is not a token map at all. */
 export function parseRowTokensPayload(payload: unknown): RowTokenMap | null {
   const tokens = (payload as { tokens?: unknown } | undefined)?.tokens
   if (!tokens || typeof tokens !== "object" || Array.isArray(tokens)) return null
@@ -40,8 +31,6 @@ export function parseRowTokensPayload(payload: unknown): RowTokenMap | null {
   return out
 }
 
-/** Value equality, so an unchanged republish (the bus replays on every
- *  reconnect) does not swap the map reference and re-render every row. */
 export function sameRowTokenMap(a: RowTokenMap, b: RowTokenMap): boolean {
   if (a.size !== b.size) return false
   for (const [taskId, left] of a) {
@@ -63,7 +52,6 @@ export function sameRowTokenMap(a: RowTokenMap, b: RowTokenMap): boolean {
   return true
 }
 
-/** The tokens a row should draw right now — expired ones dropped. */
 export function liveRowTokens(map: RowTokenMap | undefined, taskId: string, now: number): readonly RowToken[] {
   const tokens = map?.get(taskId)
   if (!tokens || tokens.length === 0) return []

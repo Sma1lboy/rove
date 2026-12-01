@@ -1,0 +1,35 @@
+# ADR 0004 — Listed paths carry no code comments
+
+- Status: accepted
+- Date: 2026-12-01
+
+## Context
+
+`packages/rove-client` was 8471 lines, 1694 of them comments (852 comments). Read one by one they fell into four kinds:
+
+- **Restatement** (about 600): `/** Delete an automation and its history. */` above `deleteAutomationOp`. The name already said it.
+- **Stale** (about 15): the settings model header described a Codex section "v0.6 deleted" and a "Solid .tsx" the React port must not import; several pointed at `lib/…` and `src/tui/…` paths that moved long ago.
+- **Excuse** (1): `KNOWN BUG` in `keymap-match.ts`, saying Option-key chords never fire. It had sat there instead of being fixed or tracked.
+- **Decision record** (about 240): why a chord is `f4` and not `tab`, why an unreadable worktree is `null` and not zero.
+
+Agents read comments as instructions. A stale one sends them to a file that is gone, and an excuse tells the next one that the workaround is accepted, so it copies it.
+
+## Decision
+
+A path listed in `CLEAN` in `scripts/comment-gate.mjs` holds no comments. `node scripts/comment-gate.mjs` fails on any, and runs in `pre-pr` and CI. Tool directives stay (`biome-ignore`, `@ts-expect-error`, `silent-catch-ok:`, `ui-ok:`, `/// <reference`).
+
+What a comment used to carry goes elsewhere:
+
+- what the code does → a better name, or nothing;
+- why it is built this way → `docs/adr/` (chord placement → `docs/design/keybinding-decisions.md`);
+- a known defect → `TODO.md`, and then a fix.
+
+The list grows one package or directory at a time. A path joins it in the PR that empties it, following `.claude/skills/delete-comment/SKILL.md`. Paths not on the list keep the AGENTS.md rule (a one-line invariant or non-obvious why is allowed).
+
+`packages/rove-client` is the first entry. Its decision records are ADR 0005 (keymap dispatch), 0006 (the client's copy of daemon state), 0007 (sidebar, worktree and settings view models), and a section at the end of `docs/design/keybinding-decisions.md`.
+
+## Consequences
+
+- The stripped files compile to the same JavaScript as before (checked per file with `removeComments`); the package went from 8471 to about 6700 lines.
+- The whole repo holds about 64,500 comment lines (`node scripts/comment-gate.mjs --count`): `packages/rove` 28,700, `rove-core` 12,400, `rove-daemon` 8,100, `rove-web` 5,000. If the other packages match rove-client, about 70% of those lines are deleted outright and the rest become a few hundred lines of ADR.
+- Exported API loses its hover text. `rove-plugin-sdk` is published for outside authors, so its doc comments are its documentation: do not list it without moving them into `docs/PLUGIN-SDK.md` first.

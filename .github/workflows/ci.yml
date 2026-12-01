@@ -94,6 +94,9 @@ jobs:
         # can't express "console.error inside a catch", hence a script gate.
         run: node scripts/no-silent-catch.mjs
 
+      - name: No comments in comment-free paths
+        run: node scripts/comment-gate.mjs
+
       - name: Typecheck (rove package)
         # Workspaces hoist deps; per-package commands run via `bun --filter`.
         run: bun run typecheck

@@ -1,0 +1,61 @@
+---
+name: delete-comment
+description: Empty one package or directory of code comments and add it to the comment-free list. Every comment is read and sorted (restatement, stale, excuse, decision record); decisions move to docs/adr, known defects to TODO.md, the rest is deleted, and scripts/comment-gate.mjs then keeps the path empty. Use when the owner says "delete-comment", "清注释", "注释清理", "把 X 的注释删掉", or names a path to make comment-free.
+---
+
+# delete-comment
+
+Why and what the rule is: [`docs/adr/0004-comment-free-paths.md`](../../../docs/adr/0004-comment-free-paths.md). This page is how to do one more path.
+
+Take **one** package or directory per PR. `packages/rove-client` (852 comments, 1694 lines) was one sitting; `packages/rove` is 28,700 lines and has to go directory by directory.
+
+## 1. Read every comment
+
+```bash
+node scripts/comment-gate.mjs --count                     # where the lines are
+node scripts/comment-gate.mjs --list <path> > /tmp/c.txt  # each comment with the code line under it
+```
+
+Read the whole file. Do not sample, and do not hand the sorting to a regex: a decision record and a restatement look the same until you read the code line under them.
+
+Sort each comment into one of four:
+
+| Kind | Looks like | What happens |
+| --- | --- | --- |
+| Restatement | `/** Delete an automation. */` over `deleteAutomationOp` | deleted |
+| Stale | names a file, version or framework that is gone | deleted; `git grep` the name before you decide |
+| Excuse | `KNOWN BUG`, `TODO`, `hack`, `for now`, `workaround` | deleted, and the defect goes into `TODO.md` with file and symptom |
+| Decision record | why this and not the obvious other thing; what breaks if you change it | moved to an ADR |
+
+If you cannot tell stale from decision, check the code. A "must stay in sync with X" comment where X no longer exists is stale; where X exists it is a decision.
+
+## 2. Write the decisions down before deleting anything
+
+- Chord placement goes in `docs/design/keybinding-decisions.md`. Search it first: most placements are already there.
+- A topic with a `docs/design/*.md` page goes on that page.
+- Everything else goes in a new `docs/adr/NNNN-<topic>.md`, one per topic (0005–0007 are the model): numbered rules, each one sentence of rule and one of what breaks without it, naming the function.
+- Check every function, file and binding id you name in the ADR against the code. In the first pass three names written from memory were wrong.
+
+A decision that is already recorded is not written twice.
+
+## 3. Strip and prove nothing else changed
+
+```bash
+node scripts/comment-gate.mjs --strip <path>
+bunx biome format --write <path>      # only this path, never the repo root
+```
+
+Then show that the code is the same: transpile each changed file at `HEAD` and in the working tree with `removeComments: true` and compare the output with whitespace removed. Zero files may differ. Then the package's own typecheck and tests, and `packages/rove` `test/architecture` (some of those tests read source text).
+
+Tool directives are kept by the script (`biome-ignore`, `@ts-expect-error`, `silent-catch-ok:`, `ui-ok:`, `/// <reference`, coverage ignores). A comment a tool reads that the script does not know belongs in `DIRECTIVE`, not in an exemption.
+
+## 4. Add the path to the list
+
+Add it to `CLEAN` in `scripts/comment-gate.mjs` and run `node scripts/comment-gate.mjs`: exit 0. From then on `pre-pr` and CI fail any PR that adds a comment there.
+
+## Do not
+
+- List `packages/rove-plugin-sdk` before its doc comments are in `docs/PLUGIN-SDK.md`: outside plugin authors read them in their editor.
+- Delete a comment in a path you are not finishing. Half-emptied paths cannot go on the list, and nothing stops the comments coming back.
+- Replace a deleted comment with a longer name that restates it (`deleteAutomationAndItsHistoryOp`).
+- Add a per-line escape marker to the gate. A reason worth keeping is worth an ADR line.

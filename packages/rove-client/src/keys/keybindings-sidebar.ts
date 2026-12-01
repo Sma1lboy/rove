@@ -1,18 +1,7 @@
-/**
- * `sidebar.*` / `tasks.*` rows: plain {@link RoveBinding} data spread into
- * `keybindings-table.ts`, which owns the contract (spread order = display
- * order; ids are what `bindByIds` and user overrides key off). A row's file is
- * decided by its `scope`, nothing else.
- */
-
 import type { RoveBinding } from "./keybindings-table.ts"
 
 export const SIDEBAR_BINDINGS: readonly RoveBinding[] = [
-  // ─── Sidebar ──────────────────────────────────────────────────────────
   {
-    // POSITIONAL: alternating [down, up] pairs — slot dispatch
-    // (SLOT_CONTRACTS in lib/keymap-overrides.ts). Overrides may supply
-    // any even chord count, e.g. `sidebar.nav: [w, s]`.
     id: "sidebar.nav",
     scope: "sidebar",
     keys: ["j", "k", "down", "up"],
@@ -29,7 +18,6 @@ export const SIDEBAR_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "enter" },
   },
   {
-    // `l` means "go in": open the row. Folding a parent is the row menu's `toggleFold` or a click on its glyph.
     id: "sidebar.tree.open",
     scope: "sidebar",
     keys: ["l", "space"],
@@ -38,8 +26,6 @@ export const SIDEBAR_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "l" },
   },
   {
-    // Slot pair [top, bottom]: slot 0 (g) arms/completes the gg
-    // double-tap, slot 1 (shift+g) jumps to the bottom.
     id: "sidebar.goto",
     scope: "sidebar",
     keys: ["g", "shift+g"],
@@ -55,8 +41,6 @@ export const SIDEBAR_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "r" },
   },
   {
-    // Explicit shift+m chord: an evt.shift gate in the handler would make the
-    // id un-rebindable.
     id: "sidebar.localMerge",
     scope: "sidebar",
     keys: ["shift+m"],
@@ -65,8 +49,6 @@ export const SIDEBAR_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "M" },
   },
   {
-    // Explicit shift+p (see sidebar.localMerge); a stray lowercase `p` matches
-    // nothing, so it can't churn the flag. Pinned tasks float to the top.
     id: "sidebar.pin",
     scope: "sidebar",
     keys: ["shift+p"],
@@ -91,9 +73,6 @@ export const SIDEBAR_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "d" },
   },
   {
-    // Inline search at the top of the sidebar: fuzzy on title + repo basename.
-    // While active the single-letter chords (j/k/g/G/d/r/P/m) de-register so
-    // they type into the input.
     id: "sidebar.search.enter",
     scope: "sidebar",
     keys: ["/"],
@@ -102,8 +81,6 @@ export const SIDEBAR_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "/" },
   },
   {
-    // Only while searching; j/k deliberately unbound so they reach the input.
-    // POSITIONAL: [down, up] pairs (slot dispatch).
     id: "sidebar.search.nav",
     scope: "sidebar",
     keys: ["down", "up"],
@@ -118,7 +95,6 @@ export const SIDEBAR_BINDINGS: readonly RoveBinding[] = [
     description: "Select search match and exit search",
   },
   {
-    // Only registered while searching; otherwise the sidebar has no esc handler.
     id: "sidebar.search.cancel",
     scope: "sidebar",
     keys: ["escape"],
@@ -126,10 +102,6 @@ export const SIDEBAR_BINDINGS: readonly RoveBinding[] = [
     description: "Cancel search (restore prior selection)",
   },
 
-  // ─── Tasks pane ───────────────────────────────────────────────────────
-  // The standalone Tasks pane (`rove tasks`, src/tui/tasks-pane/host.tsx)
-  // binds these via `bindByIds`, so user overrides apply. n/s/r/d/M/t come
-  // from the Sidebar/Global rows above.
   {
     id: "tasks.openWorktree",
     scope: "sidebar",
@@ -163,9 +135,6 @@ export const SIDEBAR_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "u" },
   },
   {
-    // Right arrow = "go right into the conversation", inverse of ctrl+h.
-    // Sidebar-scoped; the host gates it off during dialogs and `/`-search so
-    // Right still moves the input cursor there.
     id: "tasks.focusEngine",
     scope: "sidebar",
     keys: ["right"],

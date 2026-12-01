@@ -1,15 +1,3 @@
-/**
- * The machine hub: one `RemoteOrchestrator` per machine, their tasks stamped
- * with a {@link TaskOrigin}; there is no "current machine". It runs in the
- * daemon (`daemon-hub.ts`), which publishes what it holds on `machines`;
- * clients read that (`feed.ts`), so a machine added or removed from any shell
- * reaches every client.
- *
- * Writes to a remote task go through the verb forwarding in `forward.ts`
- * (`rove api`, `api.invoke`, the TUI's remote tabs); terminals attach that
- * machine's PTY host directly over the forwarded socket.
- */
-
 import type { ReadableState } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { type DiscoverFailure, discoverMachine, learnedFrom } from "@sma1lboy/rove-core/machines/discover.ts"
@@ -34,27 +22,17 @@ import type { RowTokenMap } from "../client/remote-orchestrator-row-tokens.ts"
 import type { WorktreeChangesMap } from "../client/remote-orchestrator-worktree-changes.ts"
 import { RemoteOrchestrator } from "../client/remote-orchestrator.ts"
 
-/** What a machine row in the sidebar renders from. */
 export interface MachineStatus {
   readonly alias: string
-  /** On-screen name — always the alias, never the hostname: a real hostname
-   *  (`Nahuels-Mac-mini.local`) fills the sidebar rail. */
   readonly hostLabel: string
-  /** The machine's own hostname, once a handshake reported it. */
   readonly hostname?: string
   readonly state: "connecting" | "online" | "offline" | "unsupported" | "mismatch"
-  /** Remote build version, once a handshake succeeded. */
   readonly version?: string
-  /** Set when this alias turned out to be a machine already registered under
-   *  another name — the row is suppressed and `machine list` reports it. */
   readonly duplicateOf?: string
-  /** Why the machine is not usable, for the row's tooltip / `machine list`. Raw: may name hosts and paths. */
   readonly error?: string
-  /** `error` as a class, safe to show anywhere (the web app is reachable from the internet); unset while online. */
   readonly reason?: MachineReason
 }
 
-/** Why a machine is not online: ssh's own cause, then what the probe found on the far side, then the link itself. */
 export type MachineReason =
   | Exclude<SshFailureKind, "unknown">
   | "ssh-failed"
@@ -78,11 +56,6 @@ export function discoverReason(failure: DiscoverFailure): MachineReason {
   }
 }
 
-/**
- * What the other machines' daemons push about their own tasks, merged: engine state by task id,
- * worktree changes by (that machine's) worktree path, token chips by task id. Task ids are unique
- * across machines, and a worktree path only matches the rows of the machine that reported it.
- */
 export interface RemoteLive {
   readonly activity: ReadonlyMap<string, TaskEngineState>
   readonly changes: WorktreeChangesMap
@@ -99,7 +72,6 @@ interface MachineSlot {
   tasks: readonly Task[]
 }
 
-/** What the hub reads from each machine's daemon. Never `machines`: a peer whose hub reads ours must not wake ours. */
 const PEER_CHANNELS: readonly ChannelName[] = ["task.snapshot", "engine-state", "worktree.changes", "task.tokens"]
 
 export class MachineHub {
@@ -109,34 +81,24 @@ export class MachineHub {
   private readonly liveAcc = createStateCell<RemoteLive>(NO_LIVE, "machines.live")
   private disposed = false
 
-  /** Registered machines and their live connection state. */
   machinesSignal(): ReadableState<readonly MachineStatus[]> {
     return this.machinesAcc
   }
 
-  /** The other machines' tasks, stamped with their origin, in registration order. */
   tasksSignal(): ReadableState<Task[]> {
     return this.tasksAcc
   }
 
-  /** The other machines' live readings (engine state, changes, tokens), re-published on every push. */
   liveSignal(): ReadableState<RemoteLive> {
     return this.liveAcc
   }
 
-  /** Task ids that live on a machine other than this one. */
   remoteTaskIds(): ReadonlySet<string> {
     const ids = new Set<string>()
     for (const slot of this.slots.values()) for (const task of slot.tasks) ids.add(String(task.id))
     return ids
   }
 
-  /**
-   * Match the registry: connect machines added since the last call, drop removed
-   * ones, reconnect one whose address changed. Call again on every registry
-   * change. Connections are not awaited — an asleep machine must never delay
-   * the awake ones.
-   */
   sync(entries: readonly MachineEntry[] = dedupeMachines(listMachines())): void {
     if (this.disposed) return
     const wanted = new Map(entries.map((entry) => [entry.alias, entry]))
@@ -182,15 +144,12 @@ export class MachineHub {
     if (!slot || this.disposed) return
     const found = await discoverMachine(entry.alias, entry)
     if (this.disposed || this.slots.get(entry.alias) !== slot) return
-    // A failed probe falls back to the known socket paths (they don't move),
-    // so the tunnel's backoff waits out a machine that is merely asleep.
     const sockets = found.ok ? { daemon: found.status.socketPath, pty: found.status.ptySocketPath } : entry.sockets
     const failed = found.ok ? {} : { error: found.message, reason: discoverReason(found) }
     if (!sockets) {
       this.setStatus(entry.alias, { state: "offline", ...failed })
       return
     }
-    // Kept while the tunnel retries on the old sockets, so its `offline` still says why.
     if (!found.ok) this.setStatus(entry.alias, failed)
     const learned = found.ok ? learnedFrom(found) : {}
     if (found.ok) updateMachine(entry.alias, learned)
@@ -212,9 +171,7 @@ export class MachineHub {
     tunnel.onState((state) => {
       if (this.slots.get(entry.alias) !== slot) return
       if (state === "online") void this.openOrchestrator(entry, tunnel)
-      // A dropped tunnel keeps the last snapshot on screen, greyed. See `docs/MACHINES.md`.
       else if (state === "offline") {
-        // A probe that failed before the tunnel started already said why; otherwise the link dropped.
         const known = this.machinesAcc.get().find((row) => row.alias === entry.alias)?.reason
         this.setStatus(entry.alias, { state: "offline", reason: known ?? "lost" })
         this.republishTasks()
@@ -228,9 +185,6 @@ export class MachineHub {
     if (!slot || this.disposed || slot.orchestrator) return
     const client = new RoveDaemonClient(tunnel.daemonSocketPath)
     const orchestrator = new RemoteOrchestrator(client, {
-      // `gui`, not `pane`: holds the remote daemon's refcount while its rows are
-      // on screen; a pane watcher doesn't, and the remote daemon idle-stops ~3s
-      // after its own last window closes, flapping the row.
       role: "gui",
       channels: PEER_CHANNELS,
       expectForeignHome: true,
@@ -250,8 +204,6 @@ export class MachineHub {
       slot.tasks = orchestrator.tasksSignal().get()
       this.republishTasks()
     })
-    // The daemon's connection state, not the tunnel's: a forwarded socket keeps
-    // ACCEPTING after the far daemon dies (ssh answers locally).
     const stopConnection = orchestrator.connectionStateSignal().subscribe(() => {
       const connected = orchestrator.connectionStateSignal().get() === "online"
       if (this.slots.get(entry.alias) !== slot) return
@@ -336,16 +288,10 @@ export class MachineHub {
   }
 }
 
-/**
- * A protocol mismatch is that ONE machine's problem, shown on its row. Both
- * sides of `performInit` phrase it with "protocol vN", which nothing else in
- * the handshake path does. Everything else is `offline`.
- */
 export function classifyHandshakeFailure(message: string): MachineStatus["state"] {
   return /protocol v\d/i.test(message) ? "mismatch" : "offline"
 }
 
-/** What a connection is made from; identity, cached sockets and `roveBin` are learned, not addressed. */
 function sameAddress(a: MachineEntry, b: MachineEntry): boolean {
   return (
     a.host === b.host && a.user === b.user && a.port === b.port && JSON.stringify(a.auth) === JSON.stringify(b.auth)

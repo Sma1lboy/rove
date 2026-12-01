@@ -1,11 +1,3 @@
-/**
- * Framework-free policy for shortcut badges shown while the prefix is armed.
- *
- * The keymap remains the only shortcut source of truth. Clickable controls
- * name the binding they already represent; this module resolves that id to
- * the canonical live chord only when the current binding stack can run it.
- */
-
 import { formatChord } from "./chord-glyphs"
 import { RoveKeymap, findBinding } from "./keybindings"
 import type { BindingReachability } from "./keymap-reachability"
@@ -25,11 +17,6 @@ export type ShortcutCaptionInput = Readonly<{
   prefixKey: string | null
 }>
 
-/**
- * Resolve the control's real current chord. Cosmetic `hint.keys` values are
- * intentionally ignored: they may be summaries such as `j/k`, while this
- * badge promises the actual first registered direct or prefix chord.
- */
 export function shortcutCaption(input: ShortcutCaptionInput): string | null {
   const binding = findBinding(input.bindingId)
   if (!binding) return null
@@ -47,11 +34,9 @@ export function shortcutCaption(input: ShortcutCaptionInput): string | null {
   return null
 }
 
-/** Ctrl follow-up keys runnable in the current Binding Stack, in live keymap order. */
 export function directGuideOptions(reachability: BindingReachability, prefixKey: string | null): PrefixHudOption[] {
   const options = RoveKeymap.filter((binding) => reachability.direct.has(binding.id)).flatMap((binding) => {
     const strokes = binding.keys.flatMap((chord) => ctrlFollowUpKey(chord) ?? [])
-    // A numbered run (`chat.tab.goto`) is one row, `1-9`, not nine.
     if (strokes.length > 2) return [{ stroke: `${strokes[0]}-${strokes.at(-1)}`, action: binding.id }]
     return strokes.map((stroke) => ({ stroke, action: binding.id }))
   })
