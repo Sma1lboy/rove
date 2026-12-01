@@ -50,6 +50,7 @@ export const CLEAN = [
 ]
 
 const SOURCE = /\.(tsx?|mts|jsx?|mjs)$/
+const checked = (f) => SOURCE.test(f) && !/\.d\.[cm]?ts$|\.(generated|gen)\./.test(f)
 const DIRECTIVE =
   /^(\/\/\/\s*<|\/(?:\/|\*+)\s*(biome-ignore|@ts-|eslint-|prettier-ignore|v8 ignore|c8 ignore|istanbul ignore|@vitest-environment|@jsx|@public|[@#]__|silent-catch-ok:|ui-ok:))/
 
@@ -100,7 +101,7 @@ if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const files = (under) =>
     execFileSync("git", ["ls-files", "--", ...under], { encoding: "utf8", maxBuffer: 64 << 20 })
       .split("\n")
-      .filter((f) => SOURCE.test(f) && !f.endsWith(".d.ts") && !f.includes(".generated."))
+      .filter(checked)
   const read = (f) => readFileSync(f, "utf8")
 
   if (mode === "--list") {
@@ -136,9 +137,9 @@ if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
         .outputText.replace(/\s+/g, "")
         .replace(/,(?=[\])}])/g, "")
     const changed = git(["diff", "--name-only", "--diff-filter=M", base]).split("\n")
-    const differs = changed.filter((f) => SOURCE.test(f) && js(git(["show", `${base}:${f}`]), f) !== js(read(f), f))
+    const differs = changed.filter((f) => checked(f) && js(git(["show", `${base}:${f}`]), f) !== js(read(f), f))
     for (const f of differs) console.error(`${f}: compiles to different JavaScript than at ${base.slice(0, 10)}`)
-    console.log(`${changed.filter((f) => SOURCE.test(f)).length} changed source files, ${differs.length} differ`)
+    console.log(`${changed.filter(checked).length} changed source files, ${differs.length} differ`)
     process.exit(differs.length ? 1 : 0)
   } else if (mode === "--count") {
     const per = {}
