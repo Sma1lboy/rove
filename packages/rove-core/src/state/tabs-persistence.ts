@@ -1,10 +1,3 @@
-/**
- * Where the daemon's tab store keeps terminal tabs: one `terminalTabs.<taskId>`
- * key per task in state.json, the shape every reader (CLI `get-task`, the
- * bridge's tab feed, `inspect`, a TUI's first paint) already parses. The
- * daemon is the only writer; everything else changes tabs through `tabs.apply`.
- */
-
 import { loadStateFile, patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { SharedTabs } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
 import type { TabsPersistence } from "@sma1lboy/rove-daemon/daemon/tabs-store"

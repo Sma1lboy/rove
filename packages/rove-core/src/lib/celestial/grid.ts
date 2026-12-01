@@ -5,7 +5,6 @@ export const SUBTLE = 1
 export const MUTED = 2
 export const INK = 3
 export const ACCENT = 4
-/** 8×8 Bayer thresholds in (0, 1): a cell is lit when its brightness clears its threshold. */
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 const BAYER = Array.from({ length: 64 }, (_, i) => {
   const x = i % 8
@@ -14,7 +13,6 @@ const BAYER = Array.from({ length: 64 }, (_, i) => {
 })
 export const threshold = (col: number, row: number) => BAYER[(row & 7) * 8 + (col & 7)] ?? 1
 
-/** Stars as (col, row, twinkle phase). */
 const STARS = [
   [6, 9, 0.3],
   [22, 68, 2.1],

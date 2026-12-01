@@ -1,22 +1,11 @@
-/**
- * Launch-path reader of the field-note store (docs/design/dispatcher.md); the
- * daemon is the only writer. Sync because `buildEngineSessionLaunch` is. A
- * missing/corrupt store is "no notes": this must never block a session start.
- * Matches on `repoRoot` (the daemon writes the main worktree there, same as a
- * task's `repo`) rather than re-deriving the git-common-dir key.
- */
-
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
 import { realPathOrSelf } from "../lib/real-path.ts"
 
-/** How many of the newest notes a fresh session is seeded with. */
 export const NOTE_INJECTION_CAP = 15
 
 export interface StoredFieldNote {
-  /** Optional: the raw file may predate ids (`note.list` backfills them), and
-   *  injection must not drop those notes. */
   readonly id?: number
   readonly at: string
   readonly text: string
@@ -28,12 +17,6 @@ function fieldNotesPath(): string {
   return join(roveStateDir(), "notes.json")
 }
 
-/** Resolve symlinks so `/var` vs `/private/var` can't split one repo in two. */
-
-/**
- * Newest-first notes for `repoRoot`, capped at {@link NOTE_INJECTION_CAP}.
- * Empty for an unknown repo, an absent store, or anything unreadable.
- */
 export function readFieldNotes(repoRoot: string, path = fieldNotesPath()): readonly StoredFieldNote[] {
   if (!repoRoot) return []
   let parsed: unknown

@@ -1,6 +1,5 @@
 import { ACCENT, COLS, INK, MUTED, NONE, ROWS, SUBTLE, starField, threshold } from "./grid.ts"
 
-/** Tilted ring plane: positive depth crosses in front of the globe. */
 const TILT = -0.38
 const COS = Math.cos(TILT)
 const SIN = Math.sin(TILT)
@@ -32,7 +31,6 @@ export function ringsFrame(cells: Uint8Array, t: number): void {
       }
       const radius = Math.hypot(u, v / OPEN)
       if (radius >= 28 && radius < 53 && (disk >= 1 || v > 0)) {
-        // Cassini's division stays dark even where it crosses the lit globe.
         const bands = 0.61 + 0.29 * Math.cos(radius * 1.4) + 0.1 * Math.sin(radius * 3 - phase)
         const shade = u > 10 && v < 0 && Math.abs(v) < 7 ? 0.32 : 1
         const gap = radius > 41.5 && radius < 44.5

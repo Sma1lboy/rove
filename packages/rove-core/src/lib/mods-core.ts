@@ -1,13 +1,5 @@
-/**
- * Keyboard focus on the Mods page (TUI and web): every control — button or
- * input — across every open pane, in reading order. The cursor is a control
- * REF, not an index, because a mod redraws whenever it likes — an index would
- * jump to another control when one is added above it.
- */
-
 import type { ModNode, ModPaneView } from "@sma1lboy/rove-daemon/plugins/mod-tree"
 
-// The web reaches the tree contract through this file, as it does the TUI's other cores.
 export { type ModNode, type ModPaneView, type ModTone, parseModUiPayload } from "@sma1lboy/rove-daemon/plugins/mod-tree"
 
 export interface ModControlRef {
@@ -31,7 +23,6 @@ export function sameModControl(a: ModControlRef | null, b: ModControlRef | null)
   return a !== null && b !== null && a.plugin === b.plugin && a.pane === b.pane && a.key === b.key
 }
 
-/** The focused control after a redraw: still there, else the first one. */
 export function resolveModCursor(
   controls: readonly ModControlRef[],
   cursor: ModControlRef | null,
@@ -39,7 +30,6 @@ export function resolveModCursor(
   return controls.find((c) => sameModControl(c, cursor)) ?? controls[0] ?? null
 }
 
-/** Step the cursor, wrapping at both ends. */
 export function moveModCursor(
   controls: readonly ModControlRef[],
   cursor: ModControlRef | null,

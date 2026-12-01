@@ -1,6 +1,5 @@
 import { preRenameConfigDir, preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
 import { retirePreRenameLayout } from "./retire-layout.ts"
-/** Safe, additive migration from the legacy rove data layout to Rove. */
 
 import { randomUUID } from "node:crypto"
 import type { Stats } from "node:fs"
@@ -29,17 +28,10 @@ import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env"
 
 const CLIENT_MIGRATION_MARKER = ".layout-client-migration-v1"
 const PLUGIN_MIGRATION_MARKER = ".layout-plugins-migration-v1"
-/**
- * Written under `.rove/` once daemon-owned state is copied; its presence makes
- * the legacy `.rove` copies STALE rather than a fallback. Exported so other
- * readers never re-spell the filename.
- */
 export const DAEMON_MIGRATION_MARKER = ".layout-daemon-migration-v1"
 
-/** Client-owned data can move while a pre-upgrade daemon is still alive. */
 const CLIENT_STATE_ENTRIES = ["attachments", "settings", "themes"] as const
 
-/** Single-writer data must be copied only while the new daemon starts. */
 const DAEMON_STATE_ENTRIES = [
   "attention-inbox.json",
   "automations.json",
@@ -78,12 +70,6 @@ function removeTemp(path: string): void {
   }
 }
 
-/**
- * Flush a temp file to disk. The handle must be WRITABLE: Windows fsync
- * (FlushFileBuffers) returns EPERM on a read-only handle. `copyFileSync` copies
- * the source mode, so a no-write-bit legacy file yields an unopenable temp; the
- * temp is ours alone (pid + uuid), so widen it for the flush and restore after.
- */
 function syncFile(path: string): void {
   const mode = statSync(path).mode
   const writable = (mode & 0o200) !== 0
@@ -110,7 +96,6 @@ function publishTemp(temp: string, destination: string): boolean {
   }
 }
 
-/** Publish a complete regular file atomically, without replacing a winner. */
 function copyRegularFile(source: string, destination: string): number {
   const temp = `${destination}.migration-${process.pid}-${randomUUID()}.tmp`
   try {
@@ -122,7 +107,6 @@ function copyRegularFile(source: string, destination: string): number {
   }
 }
 
-/** Write the completion marker with the same crash-safe publication rule. */
 function writeMarker(destination: string): void {
   const temp = `${destination}.migration-${process.pid}-${randomUUID()}.tmp`
   try {
@@ -134,7 +118,6 @@ function writeMarker(destination: string): void {
   }
 }
 
-/** Copy one tree without following symlinks or replacing any destination node. */
 function copyMissing(source: string, destination: string): number {
   const sourceStat = lstatIfExists(source)
   if (!sourceStat) return 0
@@ -164,11 +147,6 @@ function copyMissing(source: string, destination: string): number {
   return copyRegularFile(source, destination)
 }
 
-/**
- * Copy legacy data into the canonical layout exactly once. Non-destructive:
- * sources stay, existing Rove files win, worktrees/plugins/runtime files are
- * not copied. A failed item leaves the marker absent so the next launch retries.
- */
 function migrateStateEntries(
   entries: readonly string[],
   markerName: string,
@@ -221,12 +199,6 @@ function migrateStateEntries(
   return { attempted: true, copied, warnings }
 }
 
-/**
- * Plugin trees are MOVED, not copied: checkouts are hundreds of MB, and exactly
- * one writer must own `plugins.json`. Runs at daemon start (single-writer) and
- * only while the canonical registry is absent, so it never races an install.
- * On failure the legacy tree stays and the plugin path resolver still finds it.
- */
 const PLUGIN_ENTRIES = ["plugins.json", "plugins", "plugins-outdated.json"] as const
 
 function migrateLegacyPluginTree(env: NodeJS.ProcessEnv): StateLayoutMigrationResult {
@@ -268,12 +240,10 @@ function migrateLegacyPluginTree(env: NodeJS.ProcessEnv): StateLayoutMigrationRe
   return { attempted: true, copied: moved, warnings }
 }
 
-/** Copy UI/client-owned state before any command reads its canonical path. */
 export function migrateRoveClientStateLayout(env: NodeJS.ProcessEnv = process.env): StateLayoutMigrationResult {
   return migrateStateEntries(CLIENT_STATE_ENTRIES, CLIENT_MIGRATION_MARKER, true, env)
 }
 
-/** Copy daemon-owned state immediately before a new daemon opens its stores. */
 export function migrateRoveDaemonStateLayout(env: NodeJS.ProcessEnv = process.env): StateLayoutMigrationResult {
   const state = migrateStateEntries(DAEMON_STATE_ENTRIES, DAEMON_MIGRATION_MARKER, false, env)
   const plugins = migrateLegacyPluginTree(env)
@@ -288,7 +258,6 @@ export function migrateRoveDaemonStateLayout(env: NodeJS.ProcessEnv = process.en
   }
 }
 
-/** Aggregate helper for tests and one-shot migration tools. */
 export function migrateRoveStateLayout(env: NodeJS.ProcessEnv = process.env): StateLayoutMigrationResult {
   const client = migrateRoveClientStateLayout(env)
   const daemon = migrateRoveDaemonStateLayout(env)

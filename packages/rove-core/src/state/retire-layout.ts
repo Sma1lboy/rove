@@ -34,7 +34,6 @@ function hasLiveOwner(pidPath: string): boolean {
 const PTY_ENTRIES = new Set(["pty.sock", "pty.pid", "pty.log", "pty-exits.json", "pty-sessions"])
 const ADDRESSES = new Set(["daemon.sock", "daemon.pid", "daemon.log", "pty.sock", "pty.pid", "pty.log"])
 
-/** Retire imported sources without overwriting canonical data or relocating occupied Git worktrees. */
 export function retirePreRenameLayout(home: string): RetirementResult {
   const state = preRenameStateDir(home)
   const config = preRenameConfigDir(home)

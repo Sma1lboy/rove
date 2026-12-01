@@ -4,23 +4,19 @@ import { DEFAULT_TASK_VENDOR } from "../types/task.ts"
 import { CURRENT_VERSION, owningNpmPrefix, repoSlug } from "../version.ts"
 import { type RunResult, runAsync } from "./run-async.ts"
 
-/** What the reporter is filing; each maps to one repo label. */
 export const FEEDBACK_KINDS = ["bug", "idea", "question"] as const
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number]
 export const DEFAULT_FEEDBACK_KIND: FeedbackKind = "bug"
 
 const KIND_LABEL: Record<FeedbackKind, string> = { bug: "bug", idea: "enhancement", question: "question" }
 
-/** GitHub rejects very long prefilled-issue URLs; the body is cut to stay well under that. */
 const MAX_PREFILL_BODY = 4000
 
-/** `gh` gets this long to file before the report falls back to the prefilled link. */
 const GH_TIMEOUT_MS = 60_000
 
 type FeedbackDeps = {
   run: (cmd: string, args: readonly string[], opts: { input: string; timeoutMs: number }) => Promise<RunResult>
   repoSlug: () => string | null
-  /** The environment block appended to the body. */
   env: () => string
 }
 
@@ -32,7 +28,6 @@ export type SubmitFeedbackInput = {
 
 export type SubmitFeedbackResult =
   | { filed: true; url: string; number: number }
-  /** `url` is a prefilled new-issue page to open in a browser; `hint` says why `gh` could not file it. */
   | { filed: false; url: string; hint: string }
 
 export function isFeedbackKind(value: string): value is FeedbackKind {
@@ -52,7 +47,6 @@ function defaultEngineId(): string {
   }
 }
 
-/** The footer every report carries, so the team can reproduce without a follow-up question. */
 export function environmentBlock(): string {
   return [
     "---",
@@ -70,7 +64,6 @@ function normalizeText(value: string, label: string): string {
   return trimmed
 }
 
-/** The exact `gh` argv; the body goes over stdin (`--body-file -`) so size and quoting never matter. */
 export function issueCreateArgv(slug: string, title: string, kind: FeedbackKind): string[] {
   return ["issue", "create", "-R", slug, "--title", title, "--label", KIND_LABEL[kind], "--body-file", "-"]
 }
@@ -83,12 +76,6 @@ export function newIssueUrl(slug: string, title: string, body: string, kind: Fee
 
 const ISSUE_URL = /https:\/\/\S+\/issues\/(\d+)/
 
-/**
- * File a GitHub issue through the user's `gh`. Any `gh` failure (not installed, not signed in, no
- * access, offline) returns the prefilled new-issue link instead of throwing: the report is never lost.
- * Async because the daemon, the web bridge and the TUI call it in-process: a sync spawn there
- * stalls every other request (or the whole screen) for the network round trip.
- */
 export async function submitFeedback(
   input: SubmitFeedbackInput,
   deps: Partial<FeedbackDeps> = {},
