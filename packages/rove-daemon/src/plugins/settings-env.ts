@@ -1,10 +1,3 @@
-/**
- * Plugin settings storage — plain `KEY=value` lines in the plugin's config
- * `.env` (the file plugin commands already source). The `[[settings]]`
- * manifest section is the SCHEMA; this module is the store: read current
- * values, merge edits in place, and resolve the Files-pane file handlers.
- */
-
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { OWNER_ONLY_DIR_MODE, OWNER_ONLY_FILE_MODE } from "../daemon/owner-only.ts"
@@ -17,7 +10,6 @@ function envPath(pluginId: string, homeDir?: string): string {
   return join(pluginConfigDir(pluginId, homeDir), ".env")
 }
 
-/** Current `KEY=value` pairs from the plugin's config .env (missing → {}). */
 export function readPluginSettings(pluginId: string, homeDir?: string): Record<string, string> {
   let text: string
   try {
@@ -33,28 +25,16 @@ export function readPluginSettings(pluginId: string, homeDir?: string): Record<s
   return out
 }
 
-/**
- * A value is one `KEY=value` line: an embedded newline would let the rest
- * parse as a second variable in a file plugin commands source. Strip rather
- * than reject — the caller is a dialog with no error channel, and no
- * legitimate value wants a newline.
- */
 function oneLine(value: string): string {
   return value.replace(/[\r\n]/g, "")
 }
 
-/**
- * Merge `values` into the .env, preserving unrelated lines/comments. An
- * empty-string value REMOVES the key (booleans store "1" or absent).
- */
 export function writePluginSettings(pluginId: string, values: Record<string, string>, homeDir?: string): void {
   const path = envPath(pluginId, homeDir)
   let lines: string[] = []
   try {
     lines = readFileSync(path, "utf8").split("\n")
-  } catch {
-    /* fresh file */
-  }
+  } catch {}
   const remaining = { ...values }
   const next: string[] = []
   for (const line of lines) {
@@ -64,7 +44,7 @@ export function writePluginSettings(pluginId: string, values: Record<string, str
       const value = oneLine(remaining[key] as string)
       delete remaining[key]
       if (value !== "") next.push(`${key}=${value}`)
-      continue // empty → drop the line
+      continue
     }
     next.push(line)
   }
@@ -73,18 +53,11 @@ export function writePluginSettings(pluginId: string, values: Record<string, str
     if (value !== "") next.push(`${key}=${value}`)
   }
   while (next.length > 0 && next[next.length - 1] === "") next.pop()
-  // 0700/0600: authors keep API keys here (PLUGIN-AUTHORING). `mode` only
-  // applies to a FRESH path, so the repair afterwards closes an existing 0644.
   mkdirSync(pluginConfigDir(pluginId, homeDir), { recursive: true, mode: OWNER_ONLY_DIR_MODE })
   writeFileSync(path, next.length > 0 ? `${next.join("\n")}\n` : "", { mode: OWNER_ONLY_FILE_MODE })
   tightenPluginPermissions(pluginId, homeDir)
 }
 
-/**
- * The Files-pane routing question: does an enabled plugin claim this file?
- * First enabled plugin (registry order) with a matching `[[file_handlers]]`
- * pattern wins; returns the qualified action to invoke with the file path.
- */
 export function findFileHandler(fileName: string, homeDir?: string): { qualifiedAction: string } | null {
   for (const entry of loadPluginRegistry(homeDir).plugins) {
     if (!entry.enabled) continue
@@ -99,9 +72,7 @@ export function findFileHandler(fileName: string, homeDir?: string): { qualified
         if (new RegExp(handler.pattern, "i").test(fileName)) {
           return { qualifiedAction: qualifiedActionId(entry.id, handler.action) }
         }
-      } catch {
-        /* bad pattern → skip */
-      }
+      } catch {}
     }
   }
   return null

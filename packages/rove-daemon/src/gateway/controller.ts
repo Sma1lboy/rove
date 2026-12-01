@@ -1,12 +1,3 @@
-/**
- * Daemon-owned lifecycle controller for the optional local provider gateway.
- *
- * Keeps `server.ts` slim: reads config via the injected loader, starts the
- * loopback HTTP server only when `enabled: true`, supports live reload without
- * restarting the daemon, and always answers `status()` / `sessionEnv()` safely
- * (even when disabled).
- */
-
 import { DEFAULT_PROVIDER_GATEWAY_CONFIG, parseProviderGatewayConfig } from "./config.ts"
 import { type GatewayCredentialDeps, isGatewayKeychainSupported } from "./keychain.ts"
 import { ProviderGatewayRouter } from "./router.ts"
@@ -46,7 +37,6 @@ export class ProviderGatewayController {
     await this.reload()
   }
 
-  /** Re-read config and start, stop, or rebind the loopback server as needed. */
   async reload(): Promise<ProviderGatewayStatus> {
     if (this.closed) return this.status()
     let raw: unknown

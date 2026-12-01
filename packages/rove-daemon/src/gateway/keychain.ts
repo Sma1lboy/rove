@@ -1,13 +1,3 @@
-/**
- * Credential store for the local provider gateway.
- *
- * macOS: stores and reads upstream API keys in the macOS Keychain via the
- * `security` CLI (never written to plain files).
- * Other OSes (Linux/Windows): reports keychain unsupported and resolves keys
- * strictly from the daemon's environment (`provider.apiKeyEnv` or the
- * `ROVE_GATEWAY_KEY_<ID>` convention), never writing secrets to plain files.
- */
-
 import { spawnSync } from "node:child_process"
 import { platform } from "node:os"
 import type { GatewayKeySource, GatewayProviderConfig } from "./types.ts"
@@ -19,7 +9,6 @@ export interface GatewayKeychainRef {
   readonly account: string
 }
 
-/** Injectable so unit tests never touch the host's real Keychain or process.env. */
 export interface GatewayCredentialDeps {
   run(argv: readonly string[]): { stdout: string; exitCode: number }
   platform(): string
@@ -36,7 +25,6 @@ const defaultDeps: GatewayCredentialDeps = {
   env: () => process.env,
 }
 
-/** Default Keychain reference for a gateway provider id. */
 export function gatewayKeychainRef(providerId: string, accountOverride?: string): GatewayKeychainRef {
   return {
     service: GATEWAY_KEYCHAIN_SERVICE,
@@ -44,7 +32,6 @@ export function gatewayKeychainRef(providerId: string, accountOverride?: string)
   }
 }
 
-/** Default fallback env var name for a provider (e.g. `openrouter` -> `ROVE_GATEWAY_KEY_OPENROUTER`). */
 export function defaultProviderKeyEnv(providerId: string): string {
   const normalized = providerId
     .toUpperCase()
@@ -66,7 +53,6 @@ export function unsupportedKeychainMessage(providerId: string, envVar?: string):
   return `OS Keychain storage is only wired for macOS (via the \`security\` CLI). On this OS, export ${name} in the daemon environment instead — Rove will never write API keys to plain files.`
 }
 
-/** Store or update a provider's API key in macOS Keychain. Returns false on non-macOS or failure. */
 export function setGatewayProviderKey(
   providerId: string,
   secret: string,
@@ -91,7 +77,6 @@ export function setGatewayProviderKey(
   return exitCode === 0
 }
 
-/** Read a provider's API key directly from macOS Keychain; null if absent or unsupported. */
 export function getGatewayKeychainKey(
   providerId: string,
   opts?: { readonly account?: string; readonly deps?: GatewayCredentialDeps },
@@ -113,7 +98,6 @@ export function getGatewayKeychainKey(
   return value.length > 0 ? value : null
 }
 
-/** Delete a provider's API key from macOS Keychain. */
 export function deleteGatewayProviderKey(
   providerId: string,
   opts?: { readonly account?: string; readonly deps?: GatewayCredentialDeps },
@@ -125,12 +109,6 @@ export function deleteGatewayProviderKey(
   return exitCode === 0
 }
 
-/**
- * Resolve the upstream API key just-in-time for a request.
- * Resolution order:
- *   1. macOS Keychain (when supported and present).
- *   2. Configured `apiKeyEnv` (or `ROVE_GATEWAY_KEY_<ID>`) in the daemon's env.
- */
 export function resolveProviderApiKey(
   provider: Pick<GatewayProviderConfig, "id" | "keychainAccount" | "apiKeyEnv">,
   deps: GatewayCredentialDeps = defaultDeps,
@@ -143,7 +121,6 @@ export function resolveProviderApiKey(
   return null
 }
 
-/** Safe status summary — reports WHERE the key comes from, never the key itself. */
 export function describeProviderKeySource(
   provider: Pick<GatewayProviderConfig, "id" | "keychainAccount" | "apiKeyEnv">,
   deps: GatewayCredentialDeps = defaultDeps,

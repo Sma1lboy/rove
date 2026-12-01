@@ -1,8 +1,3 @@
-/**
- * Priority routing, model matching, cooldown tracking, and structured logging
- * for the local provider gateway.
- */
-
 import { type GatewayCredentialDeps, describeProviderKeySource, effectiveProviderKeyEnv } from "./keychain.ts"
 import type {
   GatewayLogEvent,
@@ -21,20 +16,12 @@ interface ProviderStats {
   failovers: number
 }
 
-/**
- * Redact anything shaped like a bearer token or API key before writing error
- * text into structured logs or runtime status.
- */
 export function scrubSecretText(text: string): string {
   return text
     .replace(/(bearer\s+)[A-Za-z0-9._\-+/=]{8,}/gi, "$1[REDACTED]")
     .replace(/\b(sk-[A-Za-z0-9_-]{8,}|rove-gw-[A-Za-z0-9_-]{8,})\b/g, "[REDACTED]")
 }
 
-/**
- * Match a requested model against a provider pattern: exact, trailing `*`
- * prefix glob (e.g. `foo-*`), or bare `*`.
- */
 export function matchModelPattern(pattern: string, model: string): boolean {
   if (pattern === "*") return true
   if (pattern.endsWith("*")) return model.startsWith(pattern.slice(0, -1))
@@ -49,12 +36,10 @@ export function resolveUpstreamModel(provider: GatewayProviderConfig, requestedM
   return provider.modelMap?.[requestedModel] ?? requestedModel
 }
 
-/** True for HTTP statuses that warrant cooling down the provider and failing over. */
 export function isFailoverStatus(status: number): boolean {
   return status === 429 || (status >= 500 && status <= 599)
 }
 
-/** Parse HTTP `Retry-After` (delta seconds or HTTP-date) into ms, or null if absent/invalid. */
 export function parseRetryAfterMs(headerValue: string | null | undefined, nowMs: number): number | null {
   if (!headerValue) return null
   const trimmed = headerValue.trim()
@@ -127,11 +112,6 @@ export class ProviderGatewayRouter {
     return existing
   }
 
-  /**
-   * Ordered candidate providers for `model`: enabled, offering `model`, sorted
-   * by ascending `priority` (config order breaks ties). Splits into ready
-   * candidates vs those currently in cooldown.
-   */
   selectCandidates(model: string): {
     readonly ready: readonly GatewayProviderConfig[]
     readonly cooling: readonly { readonly provider: GatewayProviderConfig; readonly retryAfterMs: number }[]
@@ -166,14 +146,12 @@ export class ProviderGatewayRouter {
     s.lastSuccessAt = new Date(this.now()).toISOString()
   }
 
-  /** Record a non-failover client error (e.g. HTTP 400) without cooling down the provider. */
   recordPassthroughError(providerId: string, status: number): void {
     const s = this.statsFor(providerId)
     s.requests++
     s.lastStatus = status
   }
 
-  /** Put a provider into cooldown after a 429 / 5xx / transport failure. Returns applied cooldown ms. */
   recordFailoverFailure(
     providerId: string,
     opts: { readonly status: number | null; readonly reason: string; readonly retryAfterHeader?: string | null },
@@ -197,7 +175,6 @@ export class ProviderGatewayRouter {
     return cooldownMs
   }
 
-  /** Clear cooldown state for one provider, or all providers when omitted. Returns count reset. */
   resetCooldown(providerId?: string): number {
     if (providerId !== undefined) {
       const s = this.stats.get(providerId)

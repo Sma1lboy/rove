@@ -1,7 +1,3 @@
-/**
- * The mod element-tree contract, re-exported so clients reach it through the
- * daemon package like every other wire type. One source: the SDK's `./contract`.
- */
 export {
   MOD_INPUT_MAX,
   MOD_KEY_PATTERN,

@@ -1,18 +1,3 @@
-/**
- * Guided machine setup: probe, and on failure offer the fix instead of
- * exiting. Same safety contract as `rove doctor --fix` (`cli/doctor-fix.ts`):
- *
- * - `run` — local and reversible (a dedicated key under `~/.rove/ssh/`, one
- *   `authorized_keys` line on the machine). Shown, confirmed per fix.
- * - `install` — installs software on the machine. Shown and confirmed like
- *   `run`, but only ever offered inside a setup the user started, never by
- *   `doctor --fix`.
- * - `manual` — printed, never executed.
- *
- * Every fix states the exact argv it runs; nothing edits `~/.ssh/config` or a
- * shell rc file.
- */
-
 import { existsSync, mkdirSync, readFileSync } from "node:fs"
 import { hostname } from "node:os"
 import { join } from "node:path"
@@ -32,19 +17,15 @@ export type SetupFix =
       readonly kind: "run" | "install"
       readonly id: string
       readonly label: string
-      /** What the user is shown: the argv, readable. */
       readonly shown: string
       readonly why: string
-      /** Built when the fix runs: it may read a key an earlier fix created. */
       argv(): readonly string[]
-      /** The config the next probe uses once this fix succeeded. */
       readonly apply?: (config: MachineConfig) => MachineConfig
     }
   | { readonly kind: "manual"; readonly id: string; readonly label: string; readonly action: string }
 
 export const INSTALL_SCRIPT = "curl -fsSL https://rove.run/install.sh | sh"
 
-/** What a failed probe can be fixed with, most direct first. */
 export function fixesFor(
   failure: DiscoverFailure,
   alias: string,
@@ -54,7 +35,6 @@ export function fixesFor(
   const target = sshTargetOf(config)
   const ssh = (cmd: string, batch = true): string[] => [...machineSshArgs(alias, config, { batch }), cmd]
   if (failure.code === "SSH_FAILED" && failure.ssh === "auth-denied" && config.auth.kind === "key" && failure.windows) {
-    // The sh one-liner below cannot run there, and an administrator's key file is writable only elevated.
     if (!existsSync(`${keyPath}.pub`)) return [hubKeyFix(keyPath)]
     const steps = windowsAuthorizeKeySteps(readFileSync(`${keyPath}.pub`, "utf8"))
     return [
@@ -83,7 +63,6 @@ export function fixesFor(
     })
     return fixes
   }
-  // The failure's own message already names the cause and the remedy.
   if (failure.code === "SSH_FAILED") return []
   if (failure.code === "NO_ROVE" && failure.windows) {
     return [
@@ -147,7 +126,6 @@ function hubKeyComment(): string {
   return `rove-hub@${hostname()}`
 }
 
-/** Idempotent append with owner-only modes; `grep -qxF` keeps a re-run from duplicating the line. */
 export function authorizeKeyScript(publicKey: string): string {
   const line = shQuote(publicKey)
   return [
@@ -162,9 +140,7 @@ export interface SetupRuntime {
   readonly confirm: (question: string) => Promise<boolean>
   readonly exec: (argv: readonly string[]) => Promise<number>
   readonly out: (line: string) => void
-  /** Ask before each fix. False with `--yes`. */
   readonly ask: boolean
-  /** No terminal and no `--yes`: print the plan, run nothing. */
   readonly planOnly: boolean
   readonly discover?: typeof discoverMachine
 }
@@ -173,11 +149,6 @@ export type SetupOutcome =
   | { readonly ok: true; readonly found: DiscoverResult; readonly config: MachineConfig }
   | { readonly ok: false; readonly failure: DiscoverFailure }
 
-/**
- * Probe, fix, probe again — until the machine answers, a fix is declined or
- * fails, or only manual steps remain. A failure that survives its own fix
- * stops the loop instead of offering the same fix forever.
- */
 export async function establishMachine(alias: string, initial: MachineConfig, rt: SetupRuntime): Promise<SetupOutcome> {
   const discover = rt.discover ?? discoverMachine
   let config = initial

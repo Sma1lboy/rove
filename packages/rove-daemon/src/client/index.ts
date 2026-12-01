@@ -18,11 +18,6 @@ import type { DaemonRpcClient } from "./rpc.ts"
 
 export type DaemonEventHandler = (frame: Extract<DaemonFrame, { type: "event" }>) => void
 
-/**
- * No response frame before the per-request deadline: the WEDGED-daemon signal
- * on a live connection. The client force-disconnects on it so the wedge joins
- * the ordinary disconnected→reconnect lifecycle instead of hanging a promise.
- */
 export class RpcTimeoutError extends Error {
   constructor(name: string, timeoutMs: number) {
     super(`daemon rpc "${name}" timed out after ${timeoutMs}ms (daemon wedged?)`)
@@ -30,11 +25,6 @@ export class RpcTimeoutError extends Error {
   }
 }
 
-/**
- * Per-request deadline; a healthy daemon answers in well under a second.
- * Minutes-long requests are exempted by name (`BLOCKING_RPCS`).
- * `ROVE_RPC_TIMEOUT_MS` overrides it (0/negative disables); also the test seam.
- */
 function rpcTimeoutMs(): number {
   const raw = readRoveEnv("RPC_TIMEOUT_MS")?.trim()
   if (raw) {
@@ -44,12 +34,6 @@ function rpcTimeoutMs(): number {
   return 20_000
 }
 
-/**
- * The socket never accepted the connection — unlike {@link RpcTimeoutError},
- * nothing was ever established. Without a deadline this is a HANG: on Windows
- * the address is a named pipe, libuv waits for a free instance instead of
- * failing, and `net.connect` exposes no connect timeout.
- */
 export class ConnectTimeoutError extends Error {
   constructor(socketPath: string, timeoutMs: number) {
     super(
@@ -59,11 +43,6 @@ export class ConnectTimeoutError extends Error {
   }
 }
 
-/**
- * Connect deadline; a local connect answers in microseconds, so 5s only fires
- * on the hang above. `ROVE_CONNECT_TIMEOUT_MS` overrides it (0/negative
- * disables); also the test seam.
- */
 function connectTimeoutMs(): number {
   const raw = readRoveEnv("CONNECT_TIMEOUT_MS")?.trim()
   if (raw) {
@@ -73,19 +52,8 @@ function connectTimeoutMs(): number {
   return 5_000
 }
 
-/**
- * Fires when the socket goes open→closed for ANY reason (daemon died, kernel
- * drop, `forceDisconnect`). The client never auto-retries: the daemon only
- * self-stops once the LAST subscriber is gone, so a drop under a live client
- * is rare and never transient; callers decide how to reconnect.
- */
 export type LifecycleEvent = "close"
 
-/**
- * JSON-line client over the daemon's unix socket. Emits `close` once on any
- * teardown; callers recover by calling {@link connect} again, except after
- * {@link close}, which blocks further connects.
- */
 export class RoveDaemonClient implements DaemonRpcClient {
   private socket: Socket | null = null
   private buffer = ""
@@ -96,11 +64,8 @@ export class RoveDaemonClient implements DaemonRpcClient {
   >()
   private readonly handlers = new Map<DaemonEventName | "*", Set<DaemonEventHandler>>()
   private readonly lifecycleHandlers = new Map<LifecycleEvent, Set<() => void>>()
-  /** Shared so racing `connect()` callers open one socket. */
   private connecting: Promise<void> | null = null
-  /** Set by `close()`; a stray request must not revive a torn-down client. */
   private disposed = false
-  /** The unanswered `task.list`, shared by callers until any other request is sent. */
   private taskListInflight: Promise<unknown> | null = null
 
   constructor(readonly socketPath: string) {}
@@ -111,8 +76,6 @@ export class RoveDaemonClient implements DaemonRpcClient {
     if (this.connecting) return this.connecting
     const p = this.openSocketWithFallback()
     this.connecting = p
-    // Not `.finally`: its derived promise rejects with `p` and has no
-    // handler, so Bun reports an unhandled rejection.
     const cleanup = (): void => {
       if (this.connecting === p) this.connecting = null
     }
@@ -120,7 +83,6 @@ export class RoveDaemonClient implements DaemonRpcClient {
     return p
   }
 
-  /** True after {@link close}; the pane reconnect loop stops retrying on it. */
   get isDisposed(): boolean {
     return this.disposed
   }
@@ -129,22 +91,17 @@ export class RoveDaemonClient implements DaemonRpcClient {
     this.disposed = true
     this.socket?.end()
     this.socket = null
-    // `onSocketClose`'s stale guard skips the sweep now that socket is null,
-    // so without this `pending` would leak every unanswered request.
     this.failPending()
   }
 
-  /** Tear down the live socket without disposing, so {@link connect} can re-open cleanly. */
   forceDisconnect(): void {
     const socket = this.socket
     if (!socket) return
     this.socket = null
     socket.destroy()
-    // As in `close()`: the guard skips the sweep, and leaks would pile up per reconnect.
     this.failPending()
   }
 
-  /** Reject + clear every in-flight request (connection is gone for good). */
   private failPending(): void {
     if (this.pending.size === 0) return
     const err = new Error("daemon connection closed")
@@ -168,17 +125,10 @@ export class RoveDaemonClient implements DaemonRpcClient {
     }
   }
 
-  /** {@link on} for a push channel, with the payload typed from {@link ChannelPayloads}. */
   onChannel<C extends ChannelName>(channel: C, handler: (payload: ChannelPayloads[C]) => void): () => void {
     return this.on(channel, (frame) => handler(frame.payload as ChannelPayloads[C]))
   }
 
-  /**
-   * Subscribe to push channels; the daemon replays each current value. The
-   * `channels` filter is forward-compat only: the daemon sends everything.
-   * `role`: `"gui"` holds the daemon alive; `"pane"` (default) receives
-   * channels without keeping it running. See {@link SubscribeRole}.
-   */
   subscribe(
     opts: { channels?: readonly ChannelName[]; role?: SubscribeRole; cellPixelSize?: CellPixelSize | null } = {},
   ): Promise<unknown> {
@@ -190,8 +140,6 @@ export class RoveDaemonClient implements DaemonRpcClient {
     } = {}
     if (opts.channels) payload.channels = opts.channels
     if (opts.role) payload.role = opts.role
-    // Flat optional fields: an unmeasured client sends nothing, and an older
-    // daemon ignores what it does not know.
     if (opts.cellPixelSize) {
       payload.cellPixelWidth = opts.cellPixelSize.width
       payload.cellPixelHeight = opts.cellPixelSize.height
@@ -213,8 +161,6 @@ export class RoveDaemonClient implements DaemonRpcClient {
   }
 
   request<T = unknown>(name: DaemonRequestName, payload?: unknown): Promise<T> {
-    // The daemon answers a pipelined burst in one tick, before the socket can drain: enough queued
-    // copies of the task list overflow its write cap and it drops the connection.
     if (name !== "task.list") {
       this.taskListInflight = null
       return this.send<T>(name, payload)
@@ -241,8 +187,6 @@ export class RoveDaemonClient implements DaemonRpcClient {
         reject: (err: Error) => void
         timer?: ReturnType<typeof setTimeout>
       } = { resolve: (value) => resolve(value as T), reject }
-      // Without a deadline a WEDGED daemon leaves this pending forever while
-      // connectionState reads "online"; expiry takes the crashed-daemon path.
       const timeoutMs = rpcTimeoutMs()
       if (timeoutMs > 0 && !BLOCKING_RPCS.has(name)) {
         entry.timer = setTimeout(() => this.onRequestTimeout(id, name, timeoutMs), timeoutMs)
@@ -258,8 +202,6 @@ export class RoveDaemonClient implements DaemonRpcClient {
     if (!pending) return
     this.pending.delete(id)
     pending.reject(new RpcTimeoutError(name, timeoutMs))
-    // forceDisconnect() trips onSocketClose's stale guard, so no "close" is
-    // emitted; emit it here or connectionState stays "online".
     this.forceDisconnect()
     this.emitLifecycle("close")
   }
@@ -276,9 +218,7 @@ export class RoveDaemonClient implements DaemonRpcClient {
         try {
           await this.openSocket(path)
           return
-        } catch {
-          // Preserve the canonical error if no pre-rename host answers.
-        }
+        } catch {}
       }
       throw err
     }
@@ -288,8 +228,6 @@ export class RoveDaemonClient implements DaemonRpcClient {
     return new Promise((resolve, reject) => {
       const socket = connect(path)
       this.socket = socket
-      // Both handlers clear the deadline; on expiry the half-open socket is
-      // destroyed so it does not outlive the promise.
       const timeoutMs = connectTimeoutMs()
       let timer: ReturnType<typeof setTimeout> | undefined
       if (timeoutMs > 0) {
@@ -304,8 +242,6 @@ export class RoveDaemonClient implements DaemonRpcClient {
       const onConnect = () => {
         if (timer) clearTimeout(timer)
         socket.off("error", onError)
-        // An un-listened 'error' (EPIPE, ECONNRESET) crashes the process;
-        // destroy routes it through 'close', which rejects pending requests.
         socket.on("error", () => socket.destroy())
         resolve()
       }
@@ -317,9 +253,6 @@ export class RoveDaemonClient implements DaemonRpcClient {
       }
       socket.once("connect", onConnect)
       socket.once("error", onError)
-      // Per socket: `StringDecoder` keeps a split multibyte char intact across
-      // chunks (no U+FFFD), and a dropped socket's partial line must not
-      // bleed into the next one's first frame.
       const decoder = new StringDecoder("utf8")
       this.buffer = ""
       socket.on("data", (chunk) => this.onData(decoder.write(chunk)))
@@ -328,7 +261,6 @@ export class RoveDaemonClient implements DaemonRpcClient {
   }
 
   private onSocketClose(which: Socket): void {
-    // A prior socket's late close event must not tear down the current one.
     if (this.socket !== which) return
     this.socket = null
     this.failPending()
@@ -340,7 +272,6 @@ export class RoveDaemonClient implements DaemonRpcClient {
       try {
         handler()
       } catch (err) {
-        // One bad listener mustn't take the rest down.
         // eslint-disable-next-line no-console
         console.error(`[rove] lifecycle handler for "${name}" threw:`, err)
       }
@@ -363,8 +294,6 @@ export class RoveDaemonClient implements DaemonRpcClient {
     try {
       frame = JSON.parse(line) as DaemonFrame
     } catch (err) {
-      // A throw out of the 'data' callback stops all further delivery with
-      // no 'close' (the pane goes deaf). Skip the line; the rest still drain.
       logClientError("client-frame", err)
       return
     }
@@ -378,7 +307,6 @@ export class RoveDaemonClient implements DaemonRpcClient {
     this.pending.delete(frame.id)
     if (pending.timer) clearTimeout(pending.timer)
     if (frame.error) {
-      // Keep the wire error NAME so callers can branch on e.g. IllegalTransitionError.
       const err: Error & { data?: unknown } = new Error(frame.error.message)
       if (frame.error.name) err.name = frame.error.name
       if (frame.error.data !== undefined) err.data = frame.error.data
@@ -387,9 +315,6 @@ export class RoveDaemonClient implements DaemonRpcClient {
   }
 
   private emit(frame: Extract<DaemonFrame, { type: "event" }>): void {
-    // Per-handler try/catch: one throwing subscriber would skip the rest
-    // (including "*") and escape the 'data' callback, freezing the pane with
-    // the socket still open.
     for (const handler of this.handlers.get(frame.name) ?? []) {
       try {
         handler(frame)

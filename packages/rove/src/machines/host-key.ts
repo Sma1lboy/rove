@@ -1,14 +1,3 @@
-/**
- * Confirm a machine's host key before the first connect, instead of letting
- * `StrictHostKeyChecking=accept-new` take it silently. Same trust-on-first-use,
- * but the user sees the fingerprint they are trusting.
- *
- * Resolution goes through `ssh -G`, so an ssh_config `Host` alias, `HostName`,
- * `Port` and `HostKeyAlias` name the same known_hosts entry ssh will look up.
- * A destination reached through a proxy is not scanned: `ssh-keyscan` ignores
- * `ProxyJump`/`ProxyCommand` and would fingerprint the wrong host.
- */
-
 import { spawn } from "node:child_process"
 import { appendFileSync, chmodSync, existsSync, mkdirSync } from "node:fs"
 import { homedir } from "node:os"
@@ -16,7 +5,6 @@ import { dirname } from "node:path"
 import { type MachineConfig, sshTargetOf } from "@sma1lboy/rove-core/machines/registry.ts"
 
 export interface SshDestination {
-  /** The known_hosts lookup name: `host`, `[host]:port`, or the HostKeyAlias. */
   readonly knownHostsName: string
   readonly hostname: string
   readonly port: number
@@ -25,7 +13,6 @@ export interface SshDestination {
   readonly proxied: boolean
 }
 
-/** `ssh -G` output (`key value…` per line) → where ssh will connect and look keys up. */
 export function parseSshG(stdout: string, home = homedir()): SshDestination {
   const values = new Map<string, string>()
   for (const line of stdout.split("\n")) {
@@ -56,14 +43,11 @@ export function parseSshG(stdout: string, home = homedir()): SshDestination {
 
 export type HostKeyCheck =
   | { readonly state: "known" }
-  /** Not checked: a proxied destination, or ssh tools missing. ssh's own TOFU applies. */
   | { readonly state: "skipped"; readonly reason: string }
   | {
       readonly state: "unknown"
       readonly destination: SshDestination
-      /** `ssh-keygen -l` lines, one per key type the host offered. */
       readonly fingerprints: readonly string[]
-      /** Append the scanned keys to the user's known_hosts. */
       trust(): void
     }
 
@@ -80,7 +64,6 @@ export async function checkHostKey(config: MachineConfig): Promise<HostKeyCheck>
   }
   const scan = await run(["ssh-keyscan", "-T", "5", "-p", String(destination.port), destination.hostname])
   const keys = scan.stdout.split("\n").filter((line) => line.trim() && !line.startsWith("#"))
-  // An unreachable host scans empty; the connect that follows reports why.
   if (keys.length === 0) return { state: "skipped", reason: "the host offered no key" }
   const named = keys.map((line) => line.replace(/^\S+/, destination.knownHostsName))
   const printed = await run(["ssh-keygen", "-l", "-f", "-"], `${named.join("\n")}\n`)
@@ -95,9 +78,7 @@ export async function checkHostKey(config: MachineConfig): Promise<HostKeyCheck>
       appendFileSync(file, `${named.join("\n")}\n`, { mode: 0o600 })
       try {
         chmodSync(file, 0o600)
-      } catch {
-        /* not ours to tighten */
-      }
+      } catch {}
     },
   }
 }

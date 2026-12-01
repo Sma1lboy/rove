@@ -1,10 +1,3 @@
-/**
- * The daemon's machine hub: connects the registered machines, follows the
- * registry on the `state` channel (`rove machine add|remove` from any shell),
- * and publishes everything clients render about other machines on `machines`.
- * Clients hold no connection of their own (`feed.ts`).
- */
-
 import { MachineHub } from "@sma1lboy/rove-client/machines/hub.ts"
 import type { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import type { MachinesPayload } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -54,7 +47,6 @@ export function startDaemonMachineHub(bus: Pick<DaemonEventBus, "publish" | "onP
     for (const stop of stops) stop()
     if (timer) clearTimeout(timer)
     hub.dispose()
-    // A late subscriber must not replay machines nobody connects any more.
     bus.publish("machines", { machines: [], tasks: [], live: { activity: {}, changes: {}, tokens: {} } })
   }
 }

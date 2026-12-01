@@ -1,10 +1,3 @@
-/**
- * Config parsing & validation for `state.json["providerGateway"]`.
- *
- * Opt-in and disabled by default. Rejects non-loopback bind hosts, non-HTTPS
- * remote upstream URLs, and plaintext credentials inside `state.json`.
- */
-
 import type {
   GatewayBindHost,
   GatewayInjectMode,
@@ -49,13 +42,11 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value)
 }
 
-/** Loopback hosts allowed for plain `http://` upstreams (matches auto-routing classifier policy). */
 export function isLoopbackHostname(hostname: string): boolean {
   const bare = hostname.toLowerCase().replace(/^\[|\]$/g, "")
   return bare === "127.0.0.1" || bare === "::1" || bare === "localhost"
 }
 
-/** Validate an upstream provider baseUrl: https anywhere, http only on loopback. */
 export function validateProviderBaseUrl(raw: string): { ok: true; url: string } | { ok: false; error: string } {
   const trimmed = raw.trim()
   if (!trimmed) return { ok: false, error: "baseUrl is required" }
@@ -83,7 +74,6 @@ export function validateProviderBaseUrl(raw: string): { ok: true; url: string } 
   return { ok: false, error: `baseUrl must use https:// (or http:// on loopback), got "${parsed.protocol}"` }
 }
 
-/** Strictly literal loopback IP for binding the local HTTP server. */
 export function validateBindHost(raw: unknown): GatewayBindHost | null {
   if (raw === "127.0.0.1" || raw === "::1") return raw
   return null
@@ -109,7 +99,6 @@ function parseProviderEntry(
     warnings.push(`providerGateway.providers[${index}] must be an object`)
     return null
   }
-  // Refuse plaintext secrets in state.json so keys never sit on disk unencrypted.
   for (const key of Object.keys(raw)) {
     if (FORBIDDEN_CONFIG_KEY_NAMES.has(key.toLowerCase())) {
       warnings.push(
@@ -200,10 +189,6 @@ function parseProviderEntry(
   }
 }
 
-/**
- * Tolerant parser for runtime boot: bad fields warn and fall back to safe
- * defaults (matching `docs/CONFIGURATION.md` hand-editing safety).
- */
 export function parseProviderGatewayConfig(raw: unknown): ParsedGatewayConfig {
   if (raw === undefined || raw === null) {
     return { config: DEFAULT_PROVIDER_GATEWAY_CONFIG, warnings: [] }
@@ -279,10 +264,6 @@ export function parseProviderGatewayConfig(raw: unknown): ParsedGatewayConfig {
   }
 }
 
-/**
- * Strict validation for CLI writes (`rove gateway add` / `enable`): returns
- * errors instead of silently ignoring typos.
- */
 export function validateProviderInput(input: {
   readonly id: string
   readonly protocol: string

@@ -1,33 +1,10 @@
-/**
- * How the daemon / PTY host outlive their spawner on Windows. POSIX needs only
- * `detached: true`; under Bun on Windows two things kill the child regardless
- * of spawn options:
- *
- *  1. **Bun puts every child in a KILL_ON_JOB_CLOSE job object**, terminated
- *     when the spawner exits (`unref()`, `detached`, `windowsHide` don't help).
- *     The job allows breakaway, so `CREATE_BREAKAWAY_FROM_JOB` spares it.
- *  2. **`windowsHide` is dropped when stdio carries file handles**, so the
- *     child joins the PARENT'S console, and closing it / Ctrl+C in the TUI
- *     terminal kills the PTY host and every engine tab with it.
- *
- * Neither flag is reachable through `child_process`, so a PowerShell launcher
- * calls `CreateProcess` directly: `CREATE_BREAKAWAY_FROM_JOB |
- * CREATE_NEW_CONSOLE`, window hidden, stdout/stderr on an inheritable append
- * handle to the log (the "append fd" contract daemon-cmd.ts / pty-host-cmd.ts
- * log rotation relies on). Launcher parameters travel in env vars (nothing to
- * quote twice) and are removed before the child is created.
- */
-
 import { type ChildProcess, spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 
-/** The launcher reads these; it strips them before the child is created. */
 export const LAUNCH_CMD_ENV = "ROVE_LAUNCH_CMD"
 export const LAUNCH_LOG_ENV = "ROVE_LAUNCH_LOG"
 
-/** Windows PowerShell 5.1 (always present). Exits 1, error on stderr, when the
- *  child could not be created, so the caller can fall back. */
 export const WIN_DETACHED_LAUNCHER_PS = `
 $ErrorActionPreference = 'Stop'
 $cmd = $env:${LAUNCH_CMD_ENV}
@@ -82,11 +59,6 @@ public static class RoveDetachedLaunch {
 [RoveDetachedLaunch]::Launch($cmd, $log) | Out-Null
 `
 
-/**
- * argv → `CreateProcess` command line, quoted for MSVCRT's parser: backslashes
- * are doubled ONLY before a quote (including the closing one), so a plain
- * backslash path passes verbatim.
- */
 export function windowsCommandLine(argv: readonly string[]): string {
   return argv.map(quoteWindowsArg).join(" ")
 }
@@ -111,8 +83,6 @@ function quoteWindowsArg(arg: string): string {
   return `${out}${"\\".repeat(backslashes * 2)}"`
 }
 
-/** `powershell.exe` by absolute path — PATH is not guaranteed under a PTY.
- *  `exists` is injectable so tests can run the Windows branch off Windows. */
 export function windowsPowershellPath(
   env: Readonly<Record<string, string | undefined>> = process.env,
   exists: (path: string) => boolean = existsSync,
@@ -122,7 +92,6 @@ export function windowsPowershellPath(
   return exists(absolute) ? absolute : "powershell.exe"
 }
 
-/** PowerShell's `-EncodedCommand` wants the script as base64 UTF-16LE. */
 export function encodePowershellCommand(script: string): string {
   return Buffer.from(script, "utf16le").toString("base64")
 }
@@ -138,12 +107,6 @@ export function windowsDetachedLauncherArgs(): string[] {
   ]
 }
 
-/**
- * Spawn so the child outlives this process and its console, output appended
- * to `logPath`. Returns the LAUNCHER, which exits 0 once the real child exists,
- * non-zero otherwise. The launcher gets `windowsHide` + `stdio: "ignore"`, the
- * one combination Bun honours.
- */
 export function spawnWindowsDetached(
   command: string,
   args: readonly string[],

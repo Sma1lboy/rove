@@ -1,19 +1,5 @@
-/**
- * Task-snapshot diff → plugin events. Every mutation republishes
- * `task.snapshot`, so diffing snapshots is the ONE place that sees every
- * change (RPC handlers miss e.g. `land --then-archive` and adopt).
- *
- *   - `task.changed`     — a watched field changed (`detail.fields/from/to`)
- *   - `task.pr-changed`  — prStatus changed (not in `fields`)
- *   - `worktree.created` — a `task`-kind row gained a worktree path (dir
- *     tasks reuse user-owned directories and never fire it)
- */
-
 import type { SerializedTask } from "../daemon/protocol.ts"
 
-/** Fields worth an event. Excluded on purpose: `updatedAt`/`createdAt` (they
- *  ride every change), `quotaResume` (the quota.* events cover it),
- *  `deletion` (task.deleted covers it). */
 const WATCHED_FIELDS = [
   "title",
   "branch",
@@ -46,10 +32,6 @@ function same(a: unknown, b: unknown): boolean {
   return false
 }
 
-/**
- * Mirrors rove's `samePrStatus` (not importable here): per-poll bookkeeping
- * must not read as change, or `task.pr-changed` fires every tick.
- */
 function samePr(a: unknown, b: unknown): boolean {
   const strip = (v: unknown): unknown => {
     if (v == null || typeof v !== "object" || Array.isArray(v)) return v
@@ -59,7 +41,6 @@ function samePr(a: unknown, b: unknown): boolean {
   return same(strip(a), strip(b))
 }
 
-/** Diff one task across two snapshots; null when nothing watched changed. */
 export function diffTask(prev: SerializedTask, next: SerializedTask): TaskFieldDiff | null {
   const fields: WatchedTaskField[] = []
   const from: Record<string, unknown> = {}
@@ -83,7 +64,6 @@ export function diffTask(prev: SerializedTask, next: SerializedTask): TaskFieldD
   }
 }
 
-/** `worktree.created` for a task BORN with a worktree (adopt paths). */
 export function bornWithWorktree(task: SerializedTask): boolean {
   return task.kind === "task" && !!task.worktreePath
 }

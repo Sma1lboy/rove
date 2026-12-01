@@ -1,9 +1,3 @@
-/**
- * Low-level HTTP helpers for the local loopback provider gateway:
- * token minting + constant-time verification, bounded body reading, upstream
- * URL/header construction, protocol error shaping, and SSE stream piping.
- */
-
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { scrubSecretText } from "./router.ts"

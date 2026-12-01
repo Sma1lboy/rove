@@ -1,13 +1,3 @@
-/**
- * Local loopback HTTP provider gateway server for `rove-daemon`.
- *
- * Security invariants:
- * - Binds ONLY to a validated literal loopback IP (`127.0.0.1` or `::1`).
- * - Requires a per-daemon-lifetime random token on EVERY HTTP route.
- * - Token lives strictly in memory (never written to disk); real upstream API
- *   keys are resolved just-in-time from Keychain / env and never logged.
- */
-
 import { randomBytes } from "node:crypto"
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http"
 import type { AddressInfo } from "node:net"
@@ -52,7 +42,6 @@ export interface ProviderGatewayServerOptions {
   readonly fetchImpl?: GatewayFetch
   readonly onLog?: (event: GatewayLogEvent) => void
   readonly now?: () => number
-  /** Injectable for deterministic tests; defaults to a fresh 192-bit random token. */
   readonly token?: string
 }
 

@@ -1,21 +1,3 @@
-/**
- * Mods: one long-lived process per enabled plugin that declares `[mod]`. The
- * process speaks JSON lines on stdio — it sends element trees, the host sends
- * presses — so a mod can be written in any language; the SDK's `runMod` is
- * sugar. Every tree is validated against the shared contract before it is
- * published on `mod.ui`, which the TUI and (through rove-bridge) the web both
- * render. The mod owns its state; clients only draw the last published tree.
- *
- * Wire, one JSON object per line:
- *   mod → host  {"type":"pane","id","title","tree"} | {"type":"close","id"}
- *               | {"type":"subscribe","events":[…]}
- *   host → mod  {"type":"press","pane","key"} | {"type":"submit","pane","key","value"}
- *               | {"type":"event","event":<plugin event envelope>}
- *
- * Out of process on purpose: a mod that spins or crashes must cost its own
- * panes, not the daemon every task depends on.
- */
-
 import { type ChildProcess, execFile, spawn } from "node:child_process"
 import { mkdirSync } from "node:fs"
 import {
@@ -33,20 +15,16 @@ import { appendPluginLogRecord } from "./hook-run.ts"
 import type { PluginCommandSpec } from "./manifest.ts"
 import { pluginConfigDir, pluginStateDir } from "./plugin-paths.ts"
 
-/** Panes one mod may hold open; past this a `pane` message is refused. */
 export const MOD_MAX_PANES = 8
-/** Longest stdout line read; a longer one is dropped, not buffered forever. */
 const MAX_LINE_BYTES = 512 * 1024
 const RESTART_MIN_MS = 1_000
 const RESTART_MAX_MS = 30_000
-/** A run this long resets the restart backoff. */
 const HEALTHY_RUN_MS = 60_000
 
 export interface ModSpec {
   readonly pluginId: string
   readonly root: string
   readonly mod: PluginCommandSpec
-  /** Changes when the mod's source does; a different one restarts the mod. Absent = never restarted for it. */
   readonly stamp?: string
 }
 
@@ -67,9 +45,7 @@ interface Running {
   startedAt: number
   backoffMs: number
   restartTimer: ReturnType<typeof setTimeout> | undefined
-  /** pane id → its last valid view, in open order. */
   readonly panes: Map<string, ModPaneView>
-  /** Plugin events this run asked for; reset when the process restarts. */
   events: ReadonlySet<string>
 }
 
@@ -88,7 +64,6 @@ export class ModHost {
     this.opts = opts
   }
 
-  /** Reconcile with the enabled plugins: start new mods, stop gone or changed ones. */
   sync(specs: readonly ModSpec[]): void {
     if (this.stopped) return
     const next = new Map(specs.map((s) => [s.pluginId, s]))
@@ -107,18 +82,15 @@ export class ModHost {
     this.publish()
   }
 
-  /** Forward a press to the mod that drew button `key`. */
   press(pluginId: string, paneId: string, key: string): ModPressOutcome {
     return this.forward(pluginId, paneId, "button", key, { type: "press", pane: paneId, key })
   }
 
-  /** Forward an input's submitted text to the mod that drew input `key`. */
   submit(pluginId: string, paneId: string, key: string, value: string): ModPressOutcome {
     if (value.length > MOD_INPUT_MAX) return "too-long"
     return this.forward(pluginId, paneId, "input", key, { type: "submit", pane: paneId, key, value })
   }
 
-  /** Hand a plugin event to every running mod of `pluginIds` that subscribed to it. */
   deliver(pluginIds: ReadonlySet<string>, event: { readonly event: string }): void {
     for (const running of this.mods.values()) {
       if (!pluginIds.has(running.spec.pluginId) || !running.events.has(event.event)) continue
@@ -137,7 +109,6 @@ export class ModHost {
     if (!running?.child?.stdin?.writable) return "no-mod"
     const pane = running.panes.get(paneId)
     if (!pane) return "no-pane"
-    // A stale client can use a control the mod has since removed.
     if (!treeHasControl(pane.tree, type, key)) return "no-key"
     running.child.stdin.write(`${JSON.stringify(msg)}\n`)
     return "sent"
@@ -202,7 +173,6 @@ export class ModHost {
           extra: { ROVE_PLUGIN_EVENT: "mod" },
         }),
         stdio: ["pipe", "pipe", "pipe"],
-        // Windows must keep pipes attached; POSIX owns a process group.
         ...detachOptions(this.opts.platform),
       })
     } catch (err) {
@@ -211,11 +181,9 @@ export class ModHost {
       return
     }
     running.child = child
-    // A new process asks for its events again.
     running.events = new Set()
     running.startedAt = Date.now()
     this.record(running, { phase: "started", command: mod.command })
-    // A mod that exits while we write must not raise EPIPE in the daemon.
     child.stdin?.on("error", () => {})
     readLines(child, "stdout", (line) => this.onLine(running, child, line))
     readLines(child, "stderr", (line) => this.record(running, { stderr: line.slice(0, 2048) }))
@@ -256,11 +224,9 @@ export class ModHost {
       return
     }
     const refused = this.apply(running, msg)
-    // The last good tree stays on screen; the author reads why in the log.
     if (refused) this.record(running, { refused })
   }
 
-  /** Apply one mod message; the refusal reason, or null when it applied. */
   private apply(running: Running, msg: Record<string, unknown>): string | null {
     if (msg.type === "subscribe") {
       if (!Array.isArray(msg.events) || !msg.events.every((e) => typeof e === "string")) {

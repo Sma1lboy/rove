@@ -1,10 +1,3 @@
-/**
- * Client-side lifecycle for the PTY HOST (`rove pty-host`,
- * `daemon/pty-server.ts`), which keeps terminal children alive across TUI
- * exits and `rove daemon restart`. Same spawn-and-poll shape as
- * `daemon-process.ts`.
- */
-
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import { readdir, rename, rm, stat } from "node:fs/promises"
@@ -29,37 +22,24 @@ import { windowsPowershellPath } from "./win-detached-launch.ts"
 
 const PTY_HOST_START_ARGS = ["pty-host"] as const
 
-/** Where `bun run build` puts the node PTY host, relative to the cli bundle. */
 const PTY_HOST_NODE_BUNDLE = "pty-host-node.mjs"
-/** Dev-only build cache. Must sit INSIDE the daemon package so the bundle's
- *  external `node-pty` import resolves against its node_modules. */
 const PTY_HOST_NODE_DEV_CACHE = "../../.cache/pty-host-node.mjs"
 const PTY_HOST_NODE_ENTRY = "../daemon/pty-host-node-entry.ts"
 
 export interface NodePtyHostResolution {
   readonly platform?: NodeJS.Platform
-  /** Directory this module resolves its siblings against. */
   readonly moduleDir?: string
   readonly exists?: (path: string) => boolean
   readonly env?: Readonly<Record<string, string | undefined>>
-  /** Lands a node bundle of `entry` at `outFile`; must land it atomically. */
   readonly bundle?: (entry: string, outFile: string) => Promise<{ success: boolean; logs: readonly unknown[] }>
 }
 
-/**
- * Absolute path of `node` on PATH. The Windows PTY host needs node, which
- * `bun install -g` never brings; unchecked, the spawn fails silently into the
- * host log and surfaces only as a 5s timeout. Absolute also frees the detached
- * child from PATH at start time.
- */
 export function resolveNodeBinary(
   env: Readonly<Record<string, string | undefined>> = process.env,
   exists: (path: string) => boolean = existsSync,
   platform: NodeJS.Platform = process.platform,
 ): string | null {
   const dirs = (env.PATH ?? env.Path ?? "").split(delimiter).filter((dir) => dir.length > 0)
-  // PATHEXT is what makes a bare `node` runnable on Windows; node.exe is the
-  // real one, but a Volta/fnm shim may only put node.cmd on PATH.
   const suffixes =
     platform === "win32" ? (env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";").filter((ext) => ext.length > 0) : [""]
   for (const dir of dirs) {
@@ -84,21 +64,16 @@ export interface BundleIo {
   discard: (path: string) => Promise<void>
 }
 
-/** Injected so the staging→rename dance is assertable without a bundler. */
 export async function bundleWithBun(entry: string, outFile: string, io?: BundleIo) {
   const {
     build,
     rename: move,
     discard,
   } = io ?? {
-    // Lazy: `Bun` is not a global under the test runner.
     build: (config: Parameters<BundleIo["build"]>[0]) => Bun.build(config as Parameters<typeof Bun.build>[0]),
     rename,
     discard: (path: string) => rm(path, { force: true }),
   }
-  // Two instances can rebuild the same path at once; node must never load a
-  // half-written module. rename is atomic on one volume, and on Windows node's
-  // rename replaces the destination rather than failing.
   const staging = `${outFile}.${process.pid}.tmp`
   const built = await build({
     entrypoints: [entry],
@@ -109,7 +84,6 @@ export async function bundleWithBun(entry: string, outFile: string, io?: BundleI
     external: ["node-pty"],
   })
   if (!built.success) {
-    // A leftover partial would get renamed into the spawn path next run.
     await discard(staging).catch(() => {})
     return built
   }
@@ -117,15 +91,6 @@ export async function bundleWithBun(entry: string, outFile: string, io?: BundleI
   return built
 }
 
-/**
- * Windows runs the PTY host under node: Bun rejects its `terminal` spawn option
- * there, and a Bun-hosted node-pty session can be read but never written.
- * Returns `[node, script]`, or null off Windows.
- *
- * Layouts, as in {@link resolveRoveSpawn}:
- *  - installed: `dist/cli/pty-host-node.mjs`, emitted by scripts/build.ts.
- *  - dev: bundle the entry on demand into the daemon package's `.cache/`.
- */
 export async function resolveNodePtyHostSpawn(deps: NodePtyHostResolution = {}): Promise<string[] | null> {
   const platform = deps.platform ?? process.platform
   if (platform !== "win32") return null
@@ -156,34 +121,18 @@ export async function resolveNodePtyHostSpawn(deps: NodePtyHostResolution = {}):
   return [node, cache]
 }
 
-/**
- * Grace for a live host to answer `hello` before it counts as wedged (twin of
- * `BUSY_DAEMON_GRACE_MS`): one 3s probe must not license a kill that takes
- * every hosted engine with it.
- */
 const BUSY_PTY_HOST_GRACE_MS = 15_000
 
-/** Child-count probe budget (`ps` ~20ms, PowerShell + CIM ~0.8s); bounded
- *  because a hung probe would hang the recovery path it guards. */
 const CHILD_PROBE_TIMEOUT_MS = 5_000
 
-/** Injectable so the Windows half is testable on a POSIX CI host. */
 export interface ChildProbeDeps {
   readonly platform?: NodeJS.Platform
   readonly env?: Readonly<Record<string, string | undefined>>
   readonly timeoutMs?: number
-  /** Filesystem probe, like {@link NodePtyHostResolution.exists}. */
   readonly exists?: (path: string) => boolean
-  /** Runs one command to completion, returning stdout. Throws on failure. */
   readonly run?: (command: readonly string[], timeoutMs: number) => Promise<string>
 }
 
-/**
- * The process-table read, per platform. Windows' `ps` on PATH is Git for
- * Windows' Cygwin build, which rejects `-A` (see `engine/win-process-snapshot.ts`),
- * so it reads `Win32_Process` instead, output pinned to UTF-8 like the other
- * PowerShell read. Exported for tests.
- */
 export function childProbeCommand(deps: ChildProbeDeps = {}): readonly string[] {
   const env = deps.env ?? process.env
   if ((deps.platform ?? process.platform) !== "win32") return ["ps", "-A", "-o", "ppid="]
@@ -192,28 +141,21 @@ export function childProbeCommand(deps: ChildProbeDeps = {}): readonly string[] 
     "-NoProfile",
     "-NonInteractive",
     "-Command",
-    // One ParentProcessId per line, the same shape as `ps -o ppid=`, so one parser reads both.
     "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; " +
       "Get-CimInstance -ClassName Win32_Process -Property ParentProcessId | " +
       "Select-Object -ExpandProperty ParentProcessId",
   ]
 }
 
-/** Run a child to completion by deadline, or throw — including on a nonzero
- *  exit or a signal, whose partial stdout may omit the host's children.
- *  Exported for tests. */
 export function runChildProbe(command: readonly string[], timeoutMs: number): Promise<string> {
   return new Promise((done, fail) => {
     const proc = spawn(command[0] ?? "", command.slice(1), { stdio: ["ignore", "pipe", "ignore"] })
     let out = ""
     const finish = (err: Error | null): void => {
       clearTimeout(timer)
-      // An abandoned probe holding an unread pipe leaks in a long-lived daemon.
       try {
         proc.kill()
-      } catch {
-        /* already gone */
-      }
+      } catch {}
       if (err) fail(err)
       else done(out)
     }
@@ -228,13 +170,6 @@ export function runChildProbe(command: readonly string[], timeoutMs: number): Pr
   })
 }
 
-/**
- * Live children of `pid` (each a session's shell leader). `null` means the
- * process table could not be read — never fold it into zero, or the refusal
- * below becomes a silent reap. A healthy `ps -A` has hundreds of rows, so an
- * empty table is a failed probe too, and so is any row that is not a pid.
- * Exported for tests.
- */
 export async function liveChildCount(pid: number, deps: ChildProbeDeps = {}): Promise<number | null> {
   const timeoutMs = deps.timeoutMs ?? CHILD_PROBE_TIMEOUT_MS
   const command = childProbeCommand(deps)
@@ -253,16 +188,6 @@ export async function liveChildCount(pid: number, deps: ChildProbeDeps = {}): Pr
   return rows.filter((row) => Number(row) === pid).length
 }
 
-/**
- * Return the socket path once the pty host answers `hello`, spawning a
- * detached `rove pty-host` if needed. Only an EXITED host may be replaced
- * freely; killing a live one kills every hosted engine. A live host gets the
- * grace window, and one still holding sessions after it is refused loudly,
- * never reaped: N running engines must not be spent to deliver one message.
- * A socket that connects but stays silent counts as a live host even when no
- * pidfile names it: a busy host reads a `daemon.stop` queued on it whenever it
- * next runs, long after this client has given up.
- */
 export async function ensurePtyHostReachable(): Promise<string> {
   const socketPath = defaultPtyHostSocketPath()
   const firstProbe = await probeDaemonSocket(socketPath)
@@ -278,7 +203,6 @@ export async function ensurePtyHostReachable(): Promise<string> {
       await new Promise((resolveTimer) => setTimeout(resolveTimer, 250))
       state = await probeDaemonSocket(socketPath)
       if (state === "alive") return socketPath
-      // Gone while we waited: the stop+spawn below is now free.
       if (hostPid === null ? state === "absent" : !isProcessAlive(hostPid)) break
     }
     if (hostPid === null && state === "wedged") {
@@ -321,11 +245,6 @@ export async function ensurePtyHostReachable(): Promise<string> {
   )
 }
 
-/**
- * Observe sessions before consulting current tasks; never send a captured negative task list.
- * `aliasedKeys` = PTYs a migrated child still lives in: owned by that child even when the task
- * their key names is gone.
- */
 export async function sweepPtyHostSessions(
   liveTaskIds: () => readonly string[] | null,
   homeDir?: string,
@@ -339,7 +258,7 @@ export async function sweepPtyHostSessions(
     for (const session of sessions) {
       if (!current) {
         const ids = liveTaskIds()
-        if (ids === null) return // daemon shutdown supersedes pending observations
+        if (ids === null) return
         current = { tasks: new Set(ids), aliased: aliasedKeys() }
       }
       if (current.tasks.has(session.key.split("::")[0] ?? session.key)) continue
@@ -352,19 +271,14 @@ export async function sweepPtyHostSessions(
         continue
       }
       await client.request("pty.kill", { key: session.key, expectedGeneration: session.generation })
-      current = undefined // refresh only after yielding to another task mutation
+      current = undefined
     }
   } catch {
-    // An unavailable host is not permission to retry a destructive request.
   } finally {
     client.close()
   }
 }
 
-/**
- * The host's sessions. `[]` = no host is running (nothing can be alive); null = a host exists but
- * could not be read, which is not evidence of anything. Never spawns.
- */
 export async function listPtyHostSessions(homeDir?: string): Promise<PtySessionInfo[] | null> {
   const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
   try {
@@ -382,11 +296,6 @@ export async function listPtyHostSessions(homeDir?: string): Promise<PtySessionI
   }
 }
 
-/**
- * Whether a restart left conversations frozen on disk that the next host will
- * thaw. With no host running, `listPtyHostSessions` answers `[]` for those too,
- * which is "not yet known", not "nothing was running".
- */
 export async function hasFrozenPtySessions(homeDir?: string): Promise<boolean> {
   const dir = defaultPtyFreezeDir(homeDir)
   try {
@@ -397,13 +306,10 @@ export async function hasFrozenPtySessions(homeDir?: string): Promise<boolean> {
         .catch(() => 0)
       if (Date.now() - mtimeMs <= FREEZE_TTL_MS) return true
     }
-  } catch {
-    // No directory: nothing frozen.
-  }
+  } catch {}
   return false
 }
 
-/** true/false are observed session state; null means the host could not be read. Never spawns. */
 export async function ptyHostHasLiveSessions(homeDir?: string): Promise<boolean | null> {
   const sessions = await listPtyHostSessions(homeDir)
   if (!sessions || sessions.some((s) => typeof s.alive !== "boolean")) return null

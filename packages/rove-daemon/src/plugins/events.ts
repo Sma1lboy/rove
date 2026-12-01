@@ -1,17 +1,3 @@
-/**
- * Turns the daemon's STATE channels into the edges plugin hooks want:
- *
- *   task.snapshot diff       → task.created / task.deleted / task.changed /
- *                              task.pr-changed / worktree.created
- *   engine-state transitions → agent.* (per task+tab, deduped), plus
- *                              agent.rate-limit-recovered on the first
- *                              completed turn after a rate limit
- *
- * `worktree.created` is snapshot-derived so EVERY materialization path fires
- * it. The first snapshot after daemon start is baseline — replay must not
- * re-fire hooks for existing tasks.
- */
-
 import type { ChannelEvent } from "../daemon/event-bus.ts"
 import type { ChannelPayloads } from "../daemon/protocol.ts"
 import type { SerializedTask } from "../daemon/protocol.ts"
@@ -21,24 +7,14 @@ import { bornWithWorktree, diffTask } from "./task-diff.ts"
 export interface PluginEvent {
   readonly event: PluginEventName
   readonly taskId?: string
-  /** Task context at emit time, when the task is still known. */
   readonly task?: Pick<SerializedTask, "id" | "title" | "repo" | "branch" | "worktreePath" | "vendor" | "status">
-  /** Which engine produced it (agent-lifecycle events, when tagged). */
   readonly vendor?: string
-  /** Rove terminal tab, when the session is rove-spawned. */
   readonly tabId?: string
-  /** The engine's own session id, when its hook payload named one. */
   readonly sessionId?: string
-  /** Normalized family-specific fields (failure/waiting/tool/compact/subagent). */
   readonly detail?: Record<string, unknown>
   readonly at: number
 }
 
-/**
- * Normalized engine verb → agent-lifecycle plugin event
- * (docs/design/plugin-events.md). `awaiting-input` splits on WHY the engine
- * is blocked; unknown/future kinds map to nothing.
- */
 export function lifecycleEventFor(kind: string, detail?: { waiting?: string }): PluginEventName | undefined {
   switch (kind) {
     case "session-start":
@@ -94,9 +70,7 @@ function taskContext(task: SerializedTask | undefined): PluginEvent["task"] {
 export class PluginEventReducer {
   private tasks: Map<string, SerializedTask> | undefined
   private readonly agentState = new Map<string, EngineState["state"]>()
-  /** When each task+tab entered `rate_limited`, until a turn completes. */
   private readonly limitedSince = new Map<string, number>()
-  /** Tasks that report per tab; their tab-less rollup must not open a second episode. */
   private readonly tabbed = new Set<string>()
   private readonly now: () => number
 
@@ -104,7 +78,6 @@ export class PluginEventReducer {
     this.now = now
   }
 
-  /** Task context for lifecycle events (PluginHost.handleEngineReport). */
   contextFor(taskId: string): PluginEvent["task"] {
     return taskContext(this.tasks?.get(taskId))
   }
@@ -124,7 +97,6 @@ export class PluginEventReducer {
     const next = new Map(tasks.map((t) => [t.id, t]))
     const prev = this.tasks
     this.tasks = next
-    // First snapshot after daemon start is baseline, not a burst of creates.
     if (!prev) return []
     const at = this.now()
     const out: PluginEvent[] = []
@@ -132,7 +104,6 @@ export class PluginEventReducer {
       const before = prev.get(id)
       if (!before) {
         out.push({ event: "task.created", taskId: id, task: taskContext(task), at })
-        // Adopt paths create the row WITH its worktree — same moment.
         if (bornWithWorktree(task)) out.push({ event: "worktree.created", taskId: id, task: taskContext(task), at })
         continue
       }
@@ -194,10 +165,6 @@ export class PluginEventReducer {
     return out
   }
 
-  /**
-   * Recovery is a completed turn, not a `turn-start`: a re-prompt can hit the
-   * same limit again. Returns when the episode began once it ends.
-   */
   private trackRateLimit(key: string, payload: EngineState, at: number): number | undefined {
     if (payload.tabId) this.tabbed.add(payload.taskId)
     else if (this.tabbed.has(payload.taskId)) return undefined

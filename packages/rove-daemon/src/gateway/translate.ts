@@ -1,8 +1,3 @@
-/**
- * Non-streaming protocol translation between Anthropic Messages (`/v1/messages`)
- * and OpenAI Chat Completions (`/v1/chat/completions`), plus SSE re-exports.
- */
-
 import { randomBytes } from "node:crypto"
 import { mapAnthropicStopReason, mapOpenAiFinishReason } from "./translate-stream.ts"
 
@@ -26,14 +21,12 @@ function randomId(prefix: string): string {
   return `${prefix}_${randomBytes(12).toString("hex")}`
 }
 
-/** Extract the `model` string from a parsed request JSON object, if present. */
 export function extractRequestedModel(body: unknown): string | null {
   if (!isRecord(body) || typeof body.model !== "string") return null
   const model = body.model.trim()
   return model.length > 0 ? model : null
 }
 
-/** Return a shallow copy of the request JSON with `model` replaced when mapped. */
 export function rewriteBodyModel(body: JsonRecord, upstreamModel: string): JsonRecord {
   if (body.model === upstreamModel) return body
   return { ...body, model: upstreamModel }
@@ -62,7 +55,6 @@ function anthropicImageToOpenAiPart(block: JsonRecord): JsonRecord | null {
   return null
 }
 
-/** Translate an Anthropic Messages request body into an OpenAI Chat Completions request body. */
 export function anthropicToOpenAiRequest(body: JsonRecord, upstreamModel: string): JsonRecord {
   const messages: JsonRecord[] = []
   const systemText = flattenAnthropicText(body.system)
@@ -97,7 +89,6 @@ export function anthropicToOpenAiRequest(body: JsonRecord, upstreamModel: string
           if (img) userParts.push(img)
         }
       }
-      // OpenAI expects tool messages immediately after the assistant tool_calls message.
       for (const tr of toolResults) messages.push(tr)
       if (userParts.length === 1 && userParts[0]?.type === "text") {
         messages.push({ role: "user", content: userParts[0].text })
@@ -158,7 +149,6 @@ export function anthropicToOpenAiRequest(body: JsonRecord, upstreamModel: string
   return out
 }
 
-/** Translate a non-streaming OpenAI Chat Completions response into an Anthropic Messages response. */
 export function openAiToAnthropicResponse(body: JsonRecord, requestedModel: string): JsonRecord {
   const choices = Array.isArray(body.choices) ? body.choices : []
   const first = isRecord(choices[0]) ? choices[0] : {}
@@ -198,7 +188,6 @@ export function openAiToAnthropicResponse(body: JsonRecord, requestedModel: stri
   }
 }
 
-/** Translate an OpenAI Chat Completions request into an Anthropic Messages request. */
 export function openAiToAnthropicRequest(body: JsonRecord, upstreamModel: string): JsonRecord {
   const systemParts: string[] = []
   const messages: JsonRecord[] = []
@@ -304,7 +293,6 @@ export function openAiToAnthropicRequest(body: JsonRecord, upstreamModel: string
   return out
 }
 
-/** Translate a non-streaming Anthropic Messages response into an OpenAI Chat Completions response. */
 export function anthropicToOpenAiResponse(body: JsonRecord, requestedModel: string): JsonRecord {
   const blocks = Array.isArray(body.content) ? body.content : []
   const textParts: string[] = []
