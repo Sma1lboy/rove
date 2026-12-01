@@ -1,14 +1,3 @@
-/**
- * Tencent iLink Bot API — the transport behind a personal WeChat (微信) bot.
- * Plain JSON over HTTPS: QR login, a `getupdates` long poll for inbound, and
- * `sendmessage` for outbound. Every reply echoes the peer's latest
- * `context_token`; without one iLink only accepts a degraded tokenless send.
- *
- * Pictures, files and videos ride an AES-encrypted CDN; `media.ts` moves
- * them both ways. `fetch` is injected so tests replay recorded responses
- * without a network.
- */
-
 import { randomBytes, randomUUID } from "node:crypto"
 import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
 
@@ -17,7 +6,6 @@ export const ILINK_BASE_URL = "https://ilinkai.weixin.qq.com"
 const APP_ID = "bot"
 const CHANNEL_VERSION = "2.2.0"
 const APP_CLIENT_VERSION = String((2 << 16) | (2 << 8) | 0)
-/** `bot_type` of the QR that binds a personal-account bot. */
 const BOT_TYPE = "3"
 
 export const LONG_POLL_TIMEOUT_MS = 35_000
@@ -27,7 +15,6 @@ const ITEM_TEXT = 1
 const ITEM_VOICE = 3
 const MSG_TYPE_BOT = 2
 const MSG_STATE_FINISH = 2
-/** `ilink/bot/sendtyping` status: 1 shows the indicator, 2 clears it. */
 const TYPING_ON = 1
 const TYPING_OFF = 2
 
@@ -36,16 +23,13 @@ const RATE_LIMITED = -2
 
 export type FetchFn = (input: string, init: RequestInit) => Promise<Response>
 
-/** `ROVE_WEIXIN_BASE_URL` points QR login at another endpoint (a fake server in tests and sandbox demos). */
 export function resolveIlinkBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   return (readRoveEnv("WEIXIN_BASE_URL", env) ?? ILINK_BASE_URL).replace(/\/+$/, "")
 }
 
-/** Where a media item's bytes sit on WeChat's CDN and the key that opens them. */
 export interface IlinkCdnMedia {
   readonly encrypt_query_param?: string
   readonly full_url?: string
-  /** base64 of the raw 16-byte key, or of its 32-char hex form. */
   readonly aes_key?: string
 }
 
@@ -53,11 +37,9 @@ export interface IlinkItem {
   readonly type?: number
   readonly text_item?: { readonly text?: string }
   readonly voice_item?: { readonly text?: string }
-  /** `aeskey` (hex), when present, wins over `media.aes_key`. */
   readonly image_item?: { readonly media?: IlinkCdnMedia; readonly aeskey?: string }
   readonly file_item?: { readonly media?: IlinkCdnMedia; readonly file_name?: string }
   readonly video_item?: { readonly media?: IlinkCdnMedia }
-  /** The message this one quotes. */
   readonly ref_msg?: { readonly message_item?: IlinkItem }
 }
 
@@ -65,7 +47,6 @@ export interface IlinkMessage {
   readonly message_id?: string | number
   readonly from_user_id?: string
   readonly to_user_id?: string
-  /** 1 = from a person, 2 = from a bot. */
   readonly message_type?: number
   readonly context_token?: string
   readonly item_list?: readonly IlinkItem[]
@@ -86,12 +67,6 @@ export interface UpdatesResponse extends IlinkStatus {
   readonly longpolling_timeout_ms?: number
 }
 
-/**
- * How iLink answered. `session-expired` (-14, or -2 with iLink's
- * "unknown error"/"prepare failed" text) means the context token is stale or
- * iLink will not open a bot-initiated send until the peer messages the bot
- * again; a real -2 is a rate limit.
- */
 export type IlinkOutcome = "ok" | "session-expired" | "rate-limited" | "error"
 
 export function classifyIlink(resp: IlinkStatus): IlinkOutcome {
@@ -106,12 +81,10 @@ export function classifyIlink(resp: IlinkStatus): IlinkOutcome {
   return "error"
 }
 
-/** One-line error description — codes and iLink's message only, never the body. */
 export function describeIlink(resp: IlinkStatus): string {
   return `ret=${resp.ret ?? 0} errcode=${resp.errcode ?? 0}${resp.errmsg || resp.msg ? ` (${resp.errmsg ?? resp.msg})` : ""}`
 }
 
-/** The text a person typed; voice notes fall back to WeChat's transcript. */
 export function messageText(message: IlinkMessage): string {
   const items = message.item_list ?? []
   for (const item of items) if (item.type === ITEM_TEXT) return (item.text_item?.text ?? "").trim()
@@ -119,11 +92,6 @@ export function messageText(message: IlinkMessage): string {
   return ""
 }
 
-/**
- * A person's direct message to the bot. Group events are out of scope (a
- * QR-bound bot identity rarely receives them), and a bot-typed message is an
- * echo of our own send, never something to answer.
- */
 export function isDirectUserMessage(message: IlinkMessage): boolean {
   return !message.room_id && !message.chat_room_id && message.message_type !== MSG_TYPE_BOT
 }
@@ -131,7 +99,6 @@ export function isDirectUserMessage(message: IlinkMessage): boolean {
 async function requestJson<T>(fetchFn: FetchFn, url: string, init: RequestInit, timeoutMs: number): Promise<T> {
   const res = await fetchFn(url, { ...init, signal: AbortSignal.timeout(timeoutMs) })
   const raw = await res.text()
-  // The body may echo the bot token; only the status leaves this function.
   if (!res.ok) throw new Error(`iLink HTTP ${res.status}`)
   return JSON.parse(raw) as T
 }
@@ -141,9 +108,7 @@ function isTimeout(err: unknown): boolean {
 }
 
 export interface LoginQr {
-  /** Opaque id the status poll takes. */
   readonly qrcode: string
-  /** The URL WeChat must scan (not the bare id). */
   readonly url: string
 }
 
@@ -155,7 +120,6 @@ export type LoginStatus =
       readonly accountId: string
       readonly token: string
       readonly baseUrl: string
-      /** The WeChat user who scanned — the owner the bot answers by default. */
       readonly userId: string
     }
 
@@ -216,12 +180,10 @@ export async function pollLoginStatus(baseUrl: string, qrcode: string, fetchFn: 
   }
 }
 
-/** An authenticated bot session: inbound long poll plus text replies. */
 export class IlinkClient {
   constructor(
     private readonly baseUrl: string,
     private readonly token: string,
-    /** Also carries CDN uploads, so tests reach one fake for both. */
     readonly fetchFn: FetchFn = fetch,
   ) {}
 
@@ -236,7 +198,6 @@ export class IlinkClient {
           "Content-Type": "application/json",
           AuthorizationType: "ilink_bot_token",
           Authorization: `Bearer ${this.token}`,
-          // A random uin per request, as the official client sends.
           "X-WECHAT-UIN": Buffer.from(String(randomBytes(4).readUInt32BE(0))).toString("base64"),
           ...loginHeaders(),
         },
@@ -246,8 +207,6 @@ export class IlinkClient {
     )
   }
 
-  /** One long poll. The server holds it until messages arrive; a client-side
-   *  timeout is the normal empty answer, not an error. */
   async getUpdates(syncBuf: string, timeoutMs: number = LONG_POLL_TIMEOUT_MS): Promise<UpdatesResponse> {
     try {
       return await this.post<UpdatesResponse>("ilink/bot/getupdates", { get_updates_buf: syncBuf }, timeoutMs)
@@ -257,12 +216,10 @@ export class IlinkClient {
     }
   }
 
-  /** Send one text bubble. Returns iLink's status object; callers classify it. */
   sendText(to: string, text: string, contextToken: string | null): Promise<IlinkStatus> {
     return this.sendItem(to, { type: ITEM_TEXT, text_item: { text } }, contextToken)
   }
 
-  /** Send one message item (text, or a picture/file/video already on the CDN). */
   sendItem(to: string, item: Record<string, unknown>, contextToken: string | null): Promise<IlinkStatus> {
     return this.post<IlinkStatus>(
       "ilink/bot/sendmessage",
@@ -281,7 +238,6 @@ export class IlinkClient {
     )
   }
 
-  /** Where to POST one encrypted upload; `aeskey` is the hex key the CDN will hold the bytes under. */
   uploadUrl(request: {
     readonly filekey: string
     readonly media_type: number
@@ -294,7 +250,6 @@ export class IlinkClient {
     return this.post("ilink/bot/getuploadurl", { ...request, no_need_thumb: true }, API_TIMEOUT_MS)
   }
 
-  /** The per-user ticket the typing indicator needs ("" when iLink gives none). */
   async typingTicket(to: string, contextToken: string | null): Promise<string> {
     const resp = await this.post<IlinkStatus & { typing_ticket?: string }>(
       "ilink/bot/getconfig",
@@ -304,7 +259,6 @@ export class IlinkClient {
     return classifyIlink(resp) === "ok" ? (resp.typing_ticket ?? "") : ""
   }
 
-  /** Show ("对方正在输入") or clear the typing indicator in `to`'s chat with the bot. */
   sendTyping(to: string, ticket: string, typing: boolean): Promise<IlinkStatus> {
     return this.post<IlinkStatus>(
       "ilink/bot/sendtyping",

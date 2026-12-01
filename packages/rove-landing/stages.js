@@ -1,9 +1,4 @@
-// Animated stage visuals for the three narrative primitives. Loaded after
-// index.js, which owns ROVE_I18N — every string here comes from that dictionary.
 
-// stage-1 fan-out graph: type the ask, draw the edges, walk each lane from
-// starting → running → reported. Replays on engine change, on the replay
-// chip, and once when the graph first scrolls into view.
 (function () {
   var root = document.getElementById('fanout');
   var askEl = document.getElementById('foAsk');
@@ -49,7 +44,7 @@
   function play() {
     clearTimers();
     root.classList.remove('run', 'done');
-    void root.offsetWidth; // restart the CSS timelines
+    void root.offsetWidth;
     paintLanes();
     cmdEl.innerHTML = '<b>' + ROVE_I18N.t('fan.cmdLead') + '</b> rove api add --agents ' +
       slug() + ':3 --prompt …';
@@ -91,7 +86,6 @@
   var langBtn = document.getElementById('langToggle');
   if (langBtn) langBtn.addEventListener('click', function () { setTimeout(play, 0); });
 
-  // one ticker drives every braille spinner on the page, the way the TUI does it
   if (!still) {
     var FRAMES = '\u280b\u2819\u2839\u2838\u283c\u2834\u2826\u2827\u2807\u280f';
     var f = 0;
@@ -110,13 +104,9 @@
     entries.forEach(function (e) { if (e.isIntersecting) start(); });
   }, { threshold: 0.2 });
   io.observe(root);
-  // never leave the graph frozen on its empty first frame
   setTimeout(start, 6000);
 })();
 
-// stage-3 peer wire: a packet crosses, then the message it carried lands in
-// the thread. Alternating direction is the whole point — there is no
-// coordinator, just two agents with one verb between them.
 (function () {
   var root = document.getElementById('peers');
   var dot = document.getElementById('pxDot');
@@ -126,7 +116,6 @@
   var replay = document.getElementById('pxReplay');
   if (!root || !dot || !log || !a || !b) return;
 
-  // up = worker reporting home, down = orchestrator answering back
   var THREAD = [
     { dir: 'up', key: 'px.m1' },
     { dir: 'down', key: 'px.m2' },
@@ -167,7 +156,6 @@
       var at = 500 + i * 1500;
       timers.push(setTimeout(function () {
         root.classList.add('live');
-        // the sender lights first, the wire carries, then the receiver lights
         (step.dir === 'up' ? b : a).classList.add('hot');
         dot.className = 'px-dot';
         void dot.offsetWidth;
@@ -202,9 +190,6 @@
   setTimeout(start, 9000);
 })();
 
-// stage-2 detach/reattach: you type exit, the frame dims, and the elapsed
-// clocks keep climbing — fast, because that is the only way to show 40 minutes
-// of unattended work in four seconds. Then you ssh back and it lights up.
 (function () {
   var root = document.getElementById('sshbox');
   var cmdEl = document.getElementById('shCmd');
@@ -277,7 +262,6 @@
           root.classList.add('gone');
           stateEl.textContent = ROVE_I18N.t('sh.gone');
           noteEl.innerHTML = ROVE_I18N.t('sh.noteGone');
-          // 29 unattended minutes, compressed into three seconds
           clock = setInterval(function () {
             if (mins >= END) { clearInterval(clock); clock = null; return; }
             mins++; paintClock();
@@ -314,8 +298,6 @@
   setTimeout(start, 8000);
 })();
 
-// scroll reveal for the narrative stages. The class is added by JS so the page
-// still renders fully when scripts are blocked (nothing carries .reveal in HTML).
 (function () {
   var halves = document.querySelectorAll('.stage > .stage-txt, .stage > .stage-vis');
   if (!halves.length) return;
@@ -329,8 +311,6 @@
     });
   }, { threshold: 0.18, rootMargin: '0px 0px -8% 0px' });
   halves.forEach(function (el) { io.observe(el); });
-  // Safety net: nothing on this page may stay invisible because an observer
-  // never fired (deep link, find-in-page, print, a browser that throttles it).
   setTimeout(function () {
     io.disconnect();
     halves.forEach(function (el) { el.classList.add('seen'); });

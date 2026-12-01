@@ -1,5 +1,3 @@
-/** The few `lark-cli` calls Rove makes. lark-cli holds the app's credentials and does all the talking to Lark. */
-
 import { execFile } from "node:child_process"
 
 export const LARK_CLI = "lark-cli"
@@ -27,7 +25,6 @@ function json(stdout: string): Record<string, unknown> | null {
   }
 }
 
-/** The bot this lark-cli app speaks as; null when the app or its bot identity is not ready. */
 export async function botInfo(): Promise<{ openId: string; name: string } | null> {
   const res = await larkCli(["api", "GET", "/open-apis/bot/v3/info", "--as", "bot"])
   const data = (json(res.stdout)?.data ?? json(res.stdout)?.bot) as
@@ -38,7 +35,6 @@ export async function botInfo(): Promise<{ openId: string; name: string } | null
     : null
 }
 
-/** The app lark-cli is configured with, and the signed-in user's open_id (the owner), when there is one. */
 export async function authStatus(): Promise<{ appId?: string; userOpenId?: string; userName?: string }> {
   const raw = json((await larkCli(["auth", "status"])).stdout)
   const user = (raw?.identities as { user?: { openId?: unknown; userName?: unknown } } | undefined)?.user
@@ -49,7 +45,6 @@ export async function authStatus(): Promise<{ appId?: string; userOpenId?: strin
   }
 }
 
-/** Put an emoji reaction (`OnIt`, `DONE`, `ERROR`) on a message as the bot. */
 export async function react(messageId: string, emoji: string): Promise<CliResult> {
   return await larkCli([
     "im",

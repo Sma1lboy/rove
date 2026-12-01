@@ -1,9 +1,6 @@
 import { AbsoluteFill } from "remotion"
 import { InsetFrame, KeyLabel, MONO, T } from "./docs-theme"
 
-// Docs still — the Task unit: worktree + engine session + branch as three
-// hairline panels threaded together inside a `task` fieldset, joined by a
-// terracotta thread. Rendered to docs/assets/task-model.png (CONCEPTS.md).
 
 const BOX = { x: 130, y: 280, w: 1340, h: 340 }
 const PANEL_W = 380
@@ -87,7 +84,6 @@ const PanelCard: React.FC<{ panel: Panel; left: number }> = ({ panel, left }) =>
 export const DocsTaskModel: React.FC = () => {
   return (
     <AbsoluteFill style={{ backgroundColor: T.paper, fontFamily: MONO }}>
-      {/* fieldset box */}
       <div
         style={{
           position: "absolute",
@@ -99,7 +95,6 @@ export const DocsTaskModel: React.FC = () => {
           borderRadius: 18,
         }}
       />
-      {/* legend chip cutting the top border */}
       <div
         style={{
           position: "absolute",
@@ -115,7 +110,6 @@ export const DocsTaskModel: React.FC = () => {
         <div style={{ fontSize: 22, letterSpacing: 2, color: T.muted }}>task</div>
       </div>
 
-      {/* terracotta thread behind the panels */}
       <svg width={1600} height={900} style={{ position: "absolute", inset: 0 }}>
         <line
           x1={PANEL_XS[0]}
@@ -131,7 +125,6 @@ export const DocsTaskModel: React.FC = () => {
         <PanelCard key={panel.label} panel={panel} left={PANEL_XS[i]} />
       ))}
 
-      {/* plus signs in the gaps, on the thread */}
       {[0, 1].map((gap) => {
         const cx = (PANEL_XS[gap] + PANEL_W + PANEL_XS[gap + 1]) / 2
         return (

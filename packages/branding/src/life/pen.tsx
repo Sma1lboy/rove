@@ -1,14 +1,11 @@
 import { Easing, interpolate, random, useCurrentFrame } from "remotion"
 
-// A plotter pen. Every mark in the life sheet is a polyline this file builds
-// and then draws by arc length, so the pen tip is always a known point.
 
 export type Pt = readonly [number, number]
 export type Stroke = Pt[]
 
 let seedCounter = 0
 
-/** Resample a polyline into short steps and push each point off the line a little: ink, not vector. */
 function wobble(pts: Pt[], amp = 0.3, step = 9): Stroke {
   const seed = seedCounter++
   const out: Pt[] = []
@@ -43,7 +40,6 @@ export const rect = (x: number, y: number, w: number, h: number): Stroke[] => [
   ]),
 ]
 
-/** Closes with a small overshoot, the way a hand-inked circle does. */
 export const circle = (cx: number, cy: number, r: number): Stroke[] => {
   const pts: Pt[] = []
   const n = Math.max(24, Math.round(r * 1.2))
@@ -71,14 +67,12 @@ export const dashed = (a: Pt, b: Pt, dash = 14, gap = 9): Stroke[] => {
   return out
 }
 
-/** Vertical hatching inside a rect — the section fill of a drafted part. */
 export const hatch = (x: number, y: number, w: number, h: number, pitch = 7): Stroke[] => {
   const out: Stroke[] = []
   for (let hx = x + pitch / 2; hx < x + w; hx += pitch) out.push(...line([hx, y + h], [hx, y]))
   return out
 }
 
-/** Revision triangle, apex up. */
 export const triangle = (cx: number, cy: number, s: number): Stroke[] => [
   wobble(
     [
@@ -98,10 +92,6 @@ const segLen = (s: Stroke) => {
   return l
 }
 
-/**
- * Draw `strokes` in order over [from, from + dur], pen tip visible while it moves.
- * Inside a zoomed viewport pass its `zoom`: lineweights stay plotted, as in CAD.
- */
 export const Ink: React.FC<{
   strokes: Stroke[]
   from: number
@@ -174,7 +164,6 @@ const PenTip: React.FC<{ at: Pt; color: string; zoom: number }> = ({ at: [x, y],
   )
 }
 
-/** Lettering, set one character at a time like a lettering guide. */
 export const Letter: React.FC<{
   x: number
   y: number

@@ -1,11 +1,3 @@
-/**
- * Pictures, files and videos to and from WeChat. iLink moves only CDN
- * references: the bytes are AES-128-ECB ciphertext on WeChat's CDN and the
- * message item carries the key. Inbound media is saved to disk so the agent
- * can open it by path; outbound media is encrypted and uploaded before its
- * item is sent. Wire format as in Tencent's MIT-licensed `@tencent-weixin/openclaw-weixin`.
- */
-
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { basename, extname, join } from "node:path"
@@ -31,7 +23,6 @@ const ITEM_VIDEO = 5
 
 export type MediaKind = "image" | "file" | "video"
 
-/** `getuploadurl`'s media_type: a different numbering from the message item types. */
 const UPLOAD_TYPE: Record<MediaKind, number> = { image: 1, video: 2, file: 3 }
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"])
 const VIDEO_EXTENSIONS = new Set([".mp4", ".mov", ".m4v"])
@@ -39,7 +30,6 @@ const VIDEO_EXTENSIONS = new Set([".mp4", ".mov", ".m4v"])
 export interface MediaRef {
   readonly kind: MediaKind
   readonly media: IlinkCdnMedia
-  /** base64; absent = the bytes are stored in the clear. */
   readonly aesKey?: string
   readonly fileName?: string
 }
@@ -69,7 +59,6 @@ function mediaRef(item: IlinkItem): MediaRef | null {
   }
 }
 
-/** Every picture, file and video in the message; with none, the media of the message it quotes. */
 export function messageMedia(message: IlinkMessage): MediaRef[] {
   const items = message.item_list ?? []
   const own = items.map(mediaRef).filter((ref) => ref !== null)
@@ -81,7 +70,6 @@ export function messageMedia(message: IlinkMessage): MediaRef[] {
   return []
 }
 
-/** Images send base64(16 raw bytes); files and videos base64(32 hex chars). */
 function aesKeyBytes(aesKey: string): Buffer {
   const decoded = Buffer.from(aesKey, "base64")
   if (decoded.length === 16) return decoded
@@ -112,7 +100,6 @@ function imageExtension(bytes: Buffer): string {
   return "jpg"
 }
 
-/** `stem` keeps names unique; a sent file keeps its own name after it, minus anything path-like. */
 function fileNameFor(ref: MediaRef, bytes: Buffer, stem: string): string {
   if (ref.kind === "image") return `${stem}.${imageExtension(bytes)}`
   if (ref.kind === "video") return `${stem}.mp4`
@@ -120,10 +107,6 @@ function fileNameFor(ref: MediaRef, bytes: Buffer, stem: string): string {
   return own ? `${stem}-${own}` : `${stem}.bin`
 }
 
-/**
- * Download every media item of `message` into `dir`. A failed item is
- * reported, never thrown: the message's text still goes through.
- */
 export async function saveInboundMedia(
   message: IlinkMessage,
   dir: string,
@@ -148,13 +131,11 @@ export async function saveInboundMedia(
   return { saved, failed }
 }
 
-/** Pictures and videos by extension; anything else (a .md, a .pdf, a zip) goes as a file. */
 export function attachmentKind(path: string): MediaKind {
   const ext = extname(path).toLowerCase()
   return IMAGE_EXTENSIONS.has(ext) ? "image" : VIDEO_EXTENSIONS.has(ext) ? "video" : "file"
 }
 
-/** POST ciphertext to the CDN; its `x-encrypted-param` header is the download reference. A 4xx is final. */
 async function postToCdn(fetchFn: FetchFn, url: string, body: Buffer): Promise<string> {
   let last: unknown
   for (let attempt = 1; attempt <= UPLOAD_ATTEMPTS; attempt++) {
@@ -180,7 +161,6 @@ async function postToCdn(fetchFn: FetchFn, url: string, body: Buffer): Promise<s
   throw last instanceof Error ? last : new Error(String(last))
 }
 
-/** Encrypt and upload the file at `path` for `to`; the message item that shows it. */
 export async function uploadAttachment(
   client: Pick<IlinkClient, "uploadUrl" | "fetchFn">,
   to: string,
@@ -212,7 +192,6 @@ export async function uploadAttachment(
   if (!url) throw new Error("iLink gave no upload address")
   const media = {
     encrypt_query_param: await postToCdn(client.fetchFn, url, encrypted),
-    // Outbound keys go as base64 of the hex string, as WeChat's own client sends them.
     aes_key: Buffer.from(key.toString("hex")).toString("base64"),
     encrypt_type: 1,
   }

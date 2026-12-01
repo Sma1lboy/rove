@@ -1,12 +1,3 @@
-/**
- * Decision gates over WeChat: list the open ones with their option keys, and answer one.
- *
- *   gates                        → every open decision (`rove api gates`)
- *   answer g-12 b [note]         → option b, optional note (`gate-answer --option b --text …`)
- *   answer g-12 - <text>         → free text on a gate that has options
- *   answer g-12 <text>           → free text on a gate with no options
- */
-
 import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
 import { head, shortId } from "./format.ts"
 
@@ -30,7 +21,6 @@ function gateLines(gate: Gate, titles: ReadonlyMap<string, string>): string[] {
   return lines
 }
 
-/** The `gates` reply. */
 export function renderGates(gates: readonly Gate[], titles: ReadonlyMap<string, string>): string {
   if (gates.length === 0) return "No open decisions."
   const lines = [`${gates.length} open decision${gates.length === 1 ? "" : "s"}:`]
@@ -39,13 +29,11 @@ export function renderGates(gates: readonly Gate[], titles: ReadonlyMap<string, 
   return lines.join("\n")
 }
 
-/** `g-12`, `G-12` or bare `12` → `g-12`; anything else is not a gate reference. */
 function gateId(ref: string): string | null {
   const m = /^(?:g-?)?(\d{1,9})$/i.exec(ref)
   return m ? `g-${Number(m[1])}` : null
 }
 
-/** Parse `answer <gate> …` against the open gates; the option key is checked here so a typo never reaches the daemon. */
 export function parseAnswer(rest: string, open: readonly Gate[]): Parsed {
   const [ref, afterRef] = head(rest)
   if (!ref || !afterRef.trim()) return { ok: false, reply: GATES_USAGE }
@@ -76,7 +64,6 @@ export function parseAnswer(rest: string, open: readonly Gate[]): Parsed {
   return { ok: true, answer: { gate, option: option.key, ...(note.trim() ? { text: note.trim() } : {}) } }
 }
 
-/** The reply after the daemon took the answer. */
 export function answeredReply(answer: GateAnswer, delivered: boolean): string {
   const picked = answer.gate.options.find((o) => o.key === answer.option)
   const what = picked ? `${picked.key} (${picked.label})` : "your text"

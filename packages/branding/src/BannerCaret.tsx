@@ -15,14 +15,8 @@ import {
 } from "./banner/primitives"
 import { P } from "./promo/promo-theme"
 
-// Option 2 — "Caret step".
-// The row is static and mono; a terracotta caret steps under it one engine at a
-// time, lifting that mark to full ink. Motion is discrete and horizontal — the
-// `[Tab] label` grammar the TUI already uses — instead of the old vortex.
 
-/** Frames each engine holds before the caret moves on. */
 const STEP = 14
-/** Frames the caret spends travelling between two engines. */
 const SLIDE = 7
 const FIRST_STEP_FRAME = 16
 
@@ -37,8 +31,6 @@ export const BannerCaret: React.FC = () => {
   )
   const slideProgress = interpolate((frame - FIRST_STEP_FRAME - stepIndex * STEP) / SLIDE, [0, 1], [0, 1], clamp)
   const caretSlot = Math.max(0, stepIndex - (1 - slideProgress))
-  // The lit mark is whichever slot the caret is nearest, so the handoff happens
-  // mid-slide instead of the target lighting up before the caret arrives.
   const activeIndex = Math.round(caretSlot)
   const caretOpacity = interpolate(frame, [FIRST_STEP_FRAME - 4, FIRST_STEP_FRAME + 2], [0, 1], clamp)
 

@@ -1,9 +1,3 @@
-/**
- * Electron's npm package is a stub whose own postinstall downloads the app; Bun does not run it, even
- * with the package on `trustedDependencies`. Run it here so `bun install` leaves a usable runtime.
- * CI skips it unless the job asks (`ROVE_DESKTOP_ELECTRON=1`, desktop.yml): only that job runs Electron,
- * and a GitHub download hiccup must not fail every other job's install.
- */
 import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { createRequire } from "node:module"

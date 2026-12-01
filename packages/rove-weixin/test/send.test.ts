@@ -23,7 +23,6 @@ afterEach(async () => {
   await fake.stop()
 })
 
-/** What the owner's phone gets back from the CDN for a sent item. */
 async function received(item: Record<string, unknown>): Promise<Buffer> {
   const [ref] = messageMedia({ item_list: [item] })
   if (!ref) throw new Error("the sent item carries no CDN reference")
@@ -42,7 +41,6 @@ it("a picture goes up encrypted and the sent image item opens to the same bytes"
     to_user_id: FAKE_OWNER,
     rawsize: png.length,
     rawfilemd5: createHash("md5").update(png).digest("hex"),
-    // AES-128 with PKCS7 always pads to the next 16-byte block.
     filesize: Math.ceil((png.length + 1) / 16) * 16,
   })
   expect(fake.sends[0]?.contextToken).toBe("ctx-1")

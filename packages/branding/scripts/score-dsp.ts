@@ -1,12 +1,8 @@
-// Synth and drum parts for scripts/life-score.ts. Everything is computed, nothing is
-// sampled: tonal voices are functions of time since onset, drums are one-shot
-// buffers rendered once and placed per hit.
 
 export const SR = 48000
 export const TAU = Math.PI * 2
 export const hz = (m: number) => 440 * 2 ** ((m - 69) / 12)
 
-/** A voice: its signal `t` seconds after onset. Called once per sample, in order. */
 export type Voice = (t: number) => number
 
 let seed = 7
@@ -15,7 +11,6 @@ export const rand = () => {
   return seed / 2 ** 32
 }
 
-/** RBJ biquad, in place. A function `f` sweeps the cutoff (re-read every 32 samples). */
 export function biquad(x: Float32Array, type: "lp" | "hp" | "bp", f: number | ((t: number) => number), q = 0.707) {
   let [b0, b1, b2, a1, a2] = [0, 0, 0, 0, 0]
   const set = (fc: number) => {
@@ -53,9 +48,7 @@ const noise = (len: number) => shot(len, () => rand() * 2 - 1)
 const drive = (x: number, k: number) => Math.tanh(k * x) / Math.tanh(k)
 const smooth = (x: number) => (x >= 1 ? 1 : x * x * (3 - 2 * x))
 
-// Tonal voices ---------------------------------------------------------------
 
-/** Additive pad; `bright` 0..1 tilts it from a sine towards a saw. */
 export const pad = (m: number, cents: number, bright: number, hold: number, gain = 1): Voice => {
   const f = hz(m) * 2 ** (cents / 1200)
   const amps: number[] = []
@@ -68,7 +61,6 @@ export const pad = (m: number, cents: number, bright: number, hold: number, gain
   }
 }
 
-/** Plucked saw; `bright` opens the upper partials, like a filter sweep. */
 export const pluck = (m: number, vel: number, bright: number): Voice => {
   const f = hz(m)
   const parts: [number, number, number][] = []
@@ -80,7 +72,6 @@ export const pluck = (m: number, vel: number, bright: number): Voice => {
   }
 }
 
-/** Celesta-like bell on slightly inharmonic partials: the revision stamp. */
 export const bell = (m: number, vel: number): Voice => {
   const f = hz(m)
   return (t) =>
@@ -92,7 +83,6 @@ export const bell = (m: number, vel: number): Voice => {
       0.09 * Math.exp(-t * 5) * Math.sin(TAU * 5.43 * f * t))
 }
 
-/** Saw lead with a pluck on the attack and vibrato that blooms on held notes. */
 export const lead = (m: number, dur: number, vel: number, cents: number): Voice => {
   const f = hz(m) * 2 ** (cents / 1200)
   const partials: number[] = []
@@ -109,7 +99,6 @@ export const lead = (m: number, dur: number, vel: number, cents: number): Voice 
   }
 }
 
-/** Sub bass, driven so its harmonics survive a phone speaker. */
 export const bass = (m: number, dur: number): Voice => {
   const f = hz(m)
   return (t) =>
@@ -118,7 +107,6 @@ export const bass = (m: number, dur: number): Voice => {
     drive(Math.sin(TAU * f * t) + 0.5 * Math.exp(-t / 0.3) * Math.sin(TAU * 2 * f * t), 1.8)
 }
 
-// Drums and effects (one-shot buffers) ----------------------------------------
 
 export function kickShot() {
   const click = biquad(noise(0.01), "hp", 1500)
@@ -159,7 +147,6 @@ export function crashShot() {
   })
 }
 
-/** Cinematic hit: a 70 → 32 Hz boom under low rumble. */
 export function impactShot() {
   const rumble = biquad(noise(1.6), "lp", 180)
   return shot(1.6, (t, i) => {
@@ -168,7 +155,6 @@ export function impactShot() {
   })
 }
 
-/** Uplifter ending exactly at `len`: band-passed noise and a tone sweeping up. */
 export function riserShot(len: number) {
   const [f0, f1] = [180, 1400]
   const hiss = biquad(noise(len), "bp", (t) => 300 * (7000 / 300) ** (t / len), 1.2)
@@ -179,13 +165,11 @@ export function riserShot(len: number) {
   })
 }
 
-/** Reverse-cymbal swell into a downbeat. */
 export function swellShot(len: number) {
   const hiss = biquad(noise(len), "hp", 3000)
   return shot(len, (t, i) => (hiss[i] * (Math.exp((4 * t) / len) - 1)) / (Math.E ** 4 - 1))
 }
 
-/** Freeverb: eight damped combs into four allpasses; `spread` offsets the right channel. */
 export function reverb(input: Float32Array, spread: number, room = 0.84, damp = 0.25) {
   const scale = SR / 44100
   const combs = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617].map((d) => ({

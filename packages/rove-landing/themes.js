@@ -1,5 +1,3 @@
-// EN / 中文: same mechanism as the home page (data-i18n + localStorage).
-// Terminal-mock content (task names, diff lines) deliberately stays English.
 var ROVE_I18N = (function () {
   var zh = {
     'meta.title': 'Rove — 主题',
@@ -227,7 +225,6 @@ var ROVE_I18N = (function () {
   return { t: t };
 })();
 
-// Per-card install commands (downloadable themes).
 function bindInstallCopy(b) {
   var label = b.querySelector('.tc-hint');
   var timer;
@@ -246,8 +243,6 @@ function bindInstallCopy(b) {
 }
 document.querySelectorAll('.tc-cmd').forEach(bindInstallCopy);
 
-// Theme packages: drawn from the list the deploy builds out of docs/examples/themes/. No list (a local
-// checkout that has not run scripts/build-theme-packages.mjs), no section.
 (function () {
   var section = document.getElementById('packages');
   var grid = document.getElementById('pkgGrid');
@@ -311,8 +306,6 @@ document.querySelectorAll('.tc-cmd').forEach(bindInstallCopy);
   });
 })();
 
-// live GitHub star count: same shape and same `rove_stars` cache key as the
-// home and plugins pages, so the count paints instantly once any page has run
 (function () {
   var el = document.getElementById('starCount');
   if (!el) return;

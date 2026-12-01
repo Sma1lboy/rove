@@ -1,11 +1,3 @@
-/**
- * Outbound messages: text as WeChat bubbles, files as uploaded attachments.
- * Shared by the daemon's bridge and `rove weixin send`, so both obey the same
- * retry rules: a stale context token gets one tokenless retry (iLink's
- * degraded path), a rate limit one delayed retry, anything else stops and
- * hands back what was not sent.
- */
-
 import { toBubbles } from "./format.ts"
 import { type IlinkClient, type IlinkStatus, classifyIlink, describeIlink } from "./ilink.ts"
 import { uploadAttachment } from "./media.ts"
@@ -13,14 +5,10 @@ import { uploadAttachment } from "./media.ts"
 const RETRY_MS = 2_000
 const BUBBLE_GAP_MS = 300
 
-export type SendResult =
-  | { readonly ok: true }
-  // `rest`: the bubbles that never went out.
-  | { readonly ok: false; readonly reason: string; readonly rest: string }
+export type SendResult = { readonly ok: true } | { readonly ok: false; readonly reason: string; readonly rest: string }
 
 type Sleep = (ms: number) => Promise<unknown>
 
-/** One message under the retry rules; the failure reason, or null once sent. */
 async function sendOnce(
   send: (token: string | null) => Promise<IlinkStatus>,
   contextToken: string | null,
@@ -69,7 +57,6 @@ export async function sendBubbles(
   return { ok: true }
 }
 
-/** The file at `path` as its own message: a picture, a video, or a file attachment. Null once sent. */
 export async function sendAttachment(
   client: Pick<IlinkClient, "sendItem" | "uploadUrl" | "fetchFn">,
   to: string,

@@ -177,10 +177,6 @@ describe("replay spec", () => {
   test("the shipped quicklook spec resolves and its readiness wait can match one styled run", () => {
     const fullTake = { ...capture, frames: [{ t: 0, lines: [] }, { t: 120, lines: [] }] }
     expect(() => resolveReplaySpec(quicklookSpec, fullTake)).not.toThrow()
-    // The replay drives the REAL engine, so readiness keys on Claude Code's
-    // own persistent input footer ("⏵⏵ accept edits on"). Claude Code styles
-    // EVERY WORD as its own run, and a wait pattern cannot span two runs, so
-    // this must stay a single token — "accept edits on" never matches.
     expect(quicklookSpec.waits.engineReady.pattern.trim().split(/\s+/)).toHaveLength(1)
     expect(Object.values(quicklookSpec.text).join("\n")).not.toContain("accept edits on")
   })

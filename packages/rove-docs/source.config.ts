@@ -14,10 +14,8 @@ export const docs = defineDocs({
 
 export default defineConfig({
   mdxOptions: {
-    // Turn ```mermaid fences into <Mermaid chart="…" /> MDX components.
     remarkPlugins: [remarkMdxMermaid],
     rehypeCodeOptions: {
-      // docs/ uses fences Shiki doesn't bundle (e.g. ```tmux)
       fallbackLanguage: 'text',
       themes: {
         light: 'vitesse-light',

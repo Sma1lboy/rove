@@ -1,11 +1,6 @@
-// One paused GSAP timeline for the whole film. Every time comes from
-// window.FILM, which scripts/build.mjs derives from clips/clips.json — nothing
-// here knows how long a clip is. Motion is seek-safe: springs are ease
-// functions, never onUpdate callbacks.
 const { fps, scenes, total } = window.FILM
 const F = 1 / fps
 
-/** Remotion's spring(): unit step response from rest, closed form at `frame`. */
 function springAt(frame, { damping, stiffness = 100, mass = 1 }) {
   const t = Math.max(0, frame) / fps
   const zeta = damping / (2 * Math.sqrt(stiffness * mass))
@@ -19,7 +14,6 @@ function springAt(frame, { damping, stiffness = 100, mass = 1 }) {
   return 1 - Math.exp(-zeta * w0 * t) * (Math.cosh(w2 * t) + ((zeta * w0) / w2) * Math.sinh(w2 * t))
 }
 
-/** Frames until the spring stays within 0.5% of 1 (Remotion's measureSpring). */
 function settleFrames(config) {
   let frame = 0
   while (Math.abs(springAt(frame, config) - 1) >= 0.005) frame += 1
@@ -34,7 +28,6 @@ function settleFrames(config) {
   return settled
 }
 
-/** The spring stretched to `frames` frames, as a GSAP ease (may overshoot 1). */
 function springEase(config, frames) {
   const natural = settleFrames(config)
   return (p) => (p <= 0 ? 0 : p >= 1 ? 1 : springAt(p * natural, config))
@@ -43,19 +36,12 @@ function springEase(config, frames) {
 const SOFT = { damping: 200 }
 const tl = gsap.timeline({ paused: true })
 
-/**
- * Camera moves a scene can name (`scenes.json` `zoom`), in window pixels: the
- * 1120x630 capture at 1.2857x. Sidebar: the three project groups (capture
- * rows 5..18). Inbox: the dialog's centre. Files: the right edge beside the
- * changed-file list, so the diff and its +/- counts fill the frame.
- */
 const ZOOMS = {
   sidebar: { origin: "0px 247px", scale: 1.32, ring: "#ring-sidebar" },
   inbox: { origin: "711px 370px", scale: 1.3 },
   files: { origin: "1440px 330px", scale: 1.2 },
 }
 
-/** fromTo with explicit start values, so seeking anywhere lands on the right pose. */
 function seg(target, from, to, start, duration, ease = "none", first = false) {
   tl.fromTo(target, from, { ...to, duration, ease, immediateRender: first }, start)
 }
@@ -129,7 +115,6 @@ for (const [i, scene] of scenes.entries()) {
   if (scene.kind === "end") endCard(scene)
   if (scene.kind === "take") {
     take(scene)
-    // A scene that does not hand over to another take cuts the window away.
     if (scenes[i + 1]?.kind !== "take") tl.set("#win", { opacity: 0 }, scene.end)
   }
 }

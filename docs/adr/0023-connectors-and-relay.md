@@ -1,0 +1,52 @@
+# ADR 0023 — Chat connectors and hosted relay rules
+
+- Status: accepted
+- Date: 2026-12-01
+
+## Context
+
+`packages/rove-weixin/`, `packages/rove-lark/`, and `packages/rove-relay/` implement the WeChat connector, the Lark connector, and the Cloudflare Worker relay (`relay.sma1lboy.me`). These rules were comments in that code until ADR 0004 moved them here. User setup, commands, and file layouts live in [`docs/WEIXIN.md`](../WEIXIN.md), [`docs/LARK.md`](../LARK.md), [`docs/WEB.md`](../WEB.md), [`docs/ROUTINES.md`](../ROUTINES.md), and [`packages/rove-relay/README.md`](../../packages/rove-relay/README.md).
+
+## Decision
+
+### WeChat connector (`packages/rove-weixin/src/`)
+
+1. `resolveTask` (`agent.ts`) marks the agent task with `ops.markConnector` once per process and swallows errors. Existing tasks bound before `task.connector` existed still sort into the connector slot, while an older daemon without `task.connector` keeps answering instead of failing.
+2. `startWeixinBridge` (`bridge.ts`) keeps `SEEN_CAP` (256) inbound message ids for deduplication because iLink redelivers on hiccups, and persists `syncBuf` only after handling a batch so a crash mid-batch replays instead of dropping messages.
+3. `sleep` (`bridge.ts`) passes `{ ref: false }` to `delay` so a pending retry timer never holds the daemon open on exit; `pause` sleeps in short slices so stopping or changing the binding wakes it early. `refreshAccount` reloads the binding each cycle and replaces `IlinkClient` and runtime state on a token change so `login`/`logout` take effect without a daemon restart.
+4. `typing` (`bridge.ts`) holds one `TypingHandle` per peer so messages arriving while an indicator is active share it; `typing.ts` refreshes every `keepaliveMs` (iLink drops the indicator without refreshes), stops after `warmupMs` if the turn never starts, and clears when the turn ends because the agent sends replies from a separate `rove weixin send` process the bridge cannot see.
+5. `cli.ts` gates verbs against `SUBCOMMAND_VERBS.weixin` so a verb omitted from shell completions fails loud at invocation. `rove weixin send` talks to iLink directly so scripts and agents can notify the owner without a running daemon.
+6. `commands.ts` requires at least `MIN_ID_CHARS` (4) for a task-id suffix so short strings do not match across the fleet, skips a duplicate `send` in `handleInbound` when `agent.current` reports `created: true` (creating the conversation already delivered the prompt), and catches every failure in `handleCommand` so errors return as chat replies instead of crashing the poll loop.
+7. `connector.ts` runs Rove verbs through a plain, never-subscribed daemon client on the daemon socket so the connector neither holds daemon lifetime nor bypasses verb guards. `ops.ts` calls `ensurePluginEnginesLoaded()` so plugin-backed repos do not launch as `generic`, passes `--plain` on `send` because the text is a human's words, and caps `status` at `STATUS_TASK_LIMIT` (500) so counts cover the fleet.
+8. `format.ts` sets `BUBBLE_CHARS` (1800) under iLink's ~2048-character split point so each bubble stays one message, caps replies at `MAX_BUBBLES` (3) with a cut marker, and hard-wraps single overlong lines in `toBubbles` rather than dropping them.
+9. `ilink.ts` uses `BOT_TYPE = "3"` for personal-account QR binding, `TYPING_ON = 1` / `TYPING_OFF = 2` for `sendtyping`, and a random 32-bit base64 `X-WECHAT-UIN` header per request to match the official client. `IlinkClient.getUpdates` treats a client-side timeout as a normal empty poll.
+10. `classifyIlink` (`ilink.ts`) maps `ret === -14`, and `ret === -2` carrying `"unknown error"` or `"prepare failed"`, to `"session-expired"` rather than `"rate-limited"` because iLink returns `-2` with those strings for stale context tokens and refused bot-initiated sends. `isDirectUserMessage` ignores bot-typed echoes (`message_type === 2`) and non-direct messages.
+11. HTTP failures in `ilink.ts` throw only `iLink HTTP <status>` and `describeIlink` formats only codes and `errmsg` (never the response body) because error bodies may echo the bot token; `redact` (`bridge.ts`) logs only the leading characters of user ids.
+12. `login.ts` turns a failed `pollLoginStatus` request into `{ status: "wait" }` instead of aborting because the phone may still be mid-scan, and preserves `previous.allow` when re-binding the same `accountId`.
+13. `media.ts` maps `UPLOAD_TYPE` (`{ image: 1, video: 2, file: 3 }`) separately from message item types because `getuploadurl` uses a different numbering. `aesKeyBytes` accepts both base64 of 16 raw bytes (inbound images) and base64 of 32 hex chars (files/videos), `image_item.aeskey` wins over `media.aes_key`, and `uploadAttachment` encodes outbound `aes_key` as base64 of the hex string to match WeChat's client.
+14. `postToCdn` (`media.ts`) reads the download reference from the `x-encrypted-param` response header and treats 4xx responses as final without retry. `saveInboundMedia` reports per-item download errors instead of throwing so the accompanying text still reaches the agent, and `fileNameFor` strips path characters from sender filenames behind a unique `stem`.
+15. `RoutineTracker` (`routines.ts`) holds engine runs matching `awaitingReport` until the report arrives or delivery gives up, and prunes run ids dropped by retention from `this.handled` so the set stays bounded to live history.
+16. `sendOnce`, `sendBubbles`, and `sendAttachment` (`send.ts`) share retry rules between the daemon bridge and `rove weixin send`: one tokenless retry on `session-expired`, one delayed retry on `rate-limited`, and any other refusal stops immediately and returns unsent `rest` for `undelivered.jsonl`.
+17. `WeixinStore` (`store.ts`) keeps `account.json` (CLI writes) and `state.json` (daemon writes) on separate writers so tmp+rename is race-free, returns `null` from `readAccount` when unreadable so a broken file never acts as a binding, resets state in `readState` when `accountId` changes so a re-bind never resumes an old cursor, tolerates a torn final JSONL line from a crash, and caps refused senders at `REJECTED_CAP` (10).
+
+### Lark connector (`packages/rove-lark/src/`)
+
+18. `createLarkBridge` (`bridge.ts`) serializes inbound lines through a single `queue` promise chain so two messages arriving together cannot both spawn the agent task; `watchDone` polls until the turn ends (or times out under `DONE_TIMINGS`) and stamps `"DONE"` on every pending message id.
+19. `createLarkConnector` (`connector.ts`) spawns `lark-cli event consume im.message.receive_v1 --as bot` with an open `stdin` pipe because an unbounded consume exits on stdin EOF, stops the child with `SIGTERM` and never `SIGKILL` because `SIGKILL` leaks `lark-cli`'s event subscription, and rechecks the binding or restarts on `RECHECK_MS` (5000 ms).
+20. `connectLark` (`connect.ts`) skips interactive setup and login when `interactive` is false (Settings) because Settings has no terminal for `lark-cli`'s prompts. `ops.ts` passes `--plain` on `send` because the text is a person's words and lets `task.openDir` pick the preferred engine.
+21. `LarkStore` (`store.ts`) splits `config.json` (CLI writes, daemon re-reads per message) from `state.json` (daemon writes only), caps deduplication at `SEEN_CAP` (500) for Lark redeliveries, and stores the last announced `tone` in `state.json` so a tone edit is sent to the agent on the next message.
+
+### Hosted relay (`packages/rove-relay/src/`)
+
+22. `index.ts` is vendored from `relay-kit` (`workers/relay/src/index.ts`, commit `8159a643b3e9fc57c5768e9477c3f14a98700776`, MIT) with hosted-relay limits added: `CONNECTS` per-IP rate limiting on `/agent`, `/inbox-agent`, and `/c/*` (leaving `/in/` to `InboxGuard`), `MAX_PHONES` (8) per room, and `DAILY_BYTES` (2 GiB) per UTC day flushed every `PERSIST_EVERY` (8 MiB) so an evicted isolate forgets at most 8 MiB and breaching the cap closes every room socket.
+23. `RelayRoom` (`index.ts`) uses the WebSocket Hibernation API so idle agent sockets do not pin Durable Objects in memory (plain `ws.accept()` billed ~21.6k GB-s/day against the 13k free tier); all per-socket state lives in socket attachments (`AgentAtt`, `PhoneAtt`, ≤ ~100 B, well under the 2 KiB cap) and DO storage, never in closures, and `#phones` is a rebuildable cache of phone attachments.
+24. `/agent` and `/c/<token>/__alma_e2e__` (`index.ts`) forward the original `Request` verbatim to `stub.fetch()` so the `Upgrade` header survives into the Durable Object.
+25. Phone connect in `RelayRoom` (`index.ts`) writes the socket attachment synchronously with no preceding `await` so the first frame cannot race it, and sends `wopen` before any `wmsg` or replayed early frames because the agent drops frames for unopened tunnels (a failed `wopen` closes the tunnel immediately).
+26. Pending phones buffer early frames in DO storage under `EARLY(pid)` with a frame and byte cap (64× headroom for the <1 KB 3-message E2E handshake) so isolate eviction cannot lose the initiator's hello and deadlock the handshake, while stopping a hostile client from pinning ~256 MB of DO storage per room. `#armPendingAlarm` always schedules the minimum deadline across pending phones because `setAlarm` overwrites any prior alarm.
+27. When a second agent registers in `RelayRoom` (`index.ts`), the old agent is demoted (`reg: false`) before closing with `4000` so its close handler is a no-op and does not kill the newcomer's tunnels; agent-side `wclose` clears the phone's `id` before closing so the phone close handler does not echo `wclose` back; when a registered agent disconnects, open tunnels close while pending phones remain queued for the next agent.
+28. `inboxFetch` and `InboxRoom` (`inbox.ts`) derive the inbox id from the bridge's `key` parameter so only the holder of that key can serve the inbox, let a newer bridge close the old one, cap per-inbox UTC-day posts at `DAILY_MESSAGES` (2000), accept only `ACK_STATUSES` (`202, 401, 409, 413, 429, 503`) from the bridge, and resolve `#pending` acks in memory while the waiting HTTP POST keeps the isolate alive.
+29. `NOT_FOUND` (`inbox.ts`) returns a byte-identical `404` for unknown ids and offline inboxes so scanners learn nothing; `InboxGuard` enforces server-side IP bans (`FAIL_LIMIT` 404/401s in `FAIL_WINDOW` → `429` for `BAN_MS` across all inboxes) because the client is open source and cannot attest sender identity.
+
+## Consequences
+
+None beyond the documented limits in `docs/WEIXIN.md`, `docs/LARK.md`, and `packages/rove-relay/README.md`.

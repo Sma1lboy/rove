@@ -5,7 +5,6 @@ import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../install.js', import.meta.url), 'utf8');
 
-// A DOM/clipboard fixture: these tests do not claim rendered-browser coverage.
 function fixture({ userAgent = 'Linux', lang = 'en', write } = {}) {
   class Element {
     constructor() {

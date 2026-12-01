@@ -44,7 +44,6 @@ export function App() {
   useEffect(() => {
     reload()
   }, [reload])
-  // Braces matter: newer Chrome's scrollTo returns a Promise, which React would call as the cleanup and crash.
   useEffect(() => {
     scrollTo(0, 0)
   }, [route])
@@ -66,7 +65,6 @@ export function App() {
     )
   else body = <Home items={shown} />
 
-  // Below md one pane at a time: the sidebar is the home screen, a detail gets a back link.
   const home = route === ""
   return (
     <div className="md:grid md:min-h-dvh md:grid-cols-[minmax(220px,280px)_minmax(0,1fr)]">
@@ -91,7 +89,6 @@ export function App() {
   )
 }
 
-// Two characters so the left column stays one width.
 const shortKind = (k?: string) => (k ? k.slice(0, 2) : "—")
 
 const select = "min-w-0 cursor-pointer rounded-xs bg-transparent py-0.5 font-mono text-meta text-subtle hover:text-ink"
@@ -203,7 +200,6 @@ function Sidebar({
   )
 }
 
-/** The card picture: the cover, else the first image; a video-only item shows a frame of the video. */
 const thumbOf = (it: Item) => it.cover ?? mediaOf(it).find((m) => m.kind === "image")?.key
 
 function Home({ items }: { items: Item[] }) {

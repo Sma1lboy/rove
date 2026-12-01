@@ -1,12 +1,10 @@
 import { AbsoluteFill } from "remotion"
 import { Keycap, Marked, P, SANS, Wordmark, statement } from "./promo-theme"
 
-// Persistent sessions over the film's deep-clay terminal cells.
 
 const CLAY = ["#5c2a1b", "#6a311f", "#773823", "#54261a", "#7f3d27"]
 const CELL = 50
 
-// mulberry32, seeded: every render lays the same cells.
 const CELLS = (() => {
   let s = 11
   const rnd = () => {

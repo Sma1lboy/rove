@@ -1,15 +1,6 @@
-/**
- * The window shown when no `rove` is on this machine: one button runs the official installer and
- * shows what it prints; once `rove` is found the app carries on by itself.
- *
- * Like the main window it has no preload and no IPC: the page asks for something by following a
- * `rove-setup:` link, and the main process answers by calling the page's `show()`.
- */
-
 import { spawn } from "node:child_process"
 import { BrowserWindow } from "electron"
 
-/** `ROVE_DESKTOP_INSTALL_CMD` swaps the installer for a test's own. */
 const installCommand = (): string =>
   process.env.ROVE_DESKTOP_INSTALL_CMD?.trim() ||
   (process.platform === "win32" ? "npm install -g bun @sma1lboy/rove" : "curl -fsSL https://rove.run/install.sh | sh")
@@ -53,16 +44,13 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>Rove</title>
   }
 </script>`
 
-/** Colours and cursor moves an installer prints for a terminal; a carriage-return redraw becomes a new line. */
 function plain(chunk: string): string {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping terminal escapes is the point
   return chunk.replace(/\u001b\[[0-9;?]*[A-Za-z]/g, "").replace(/\r\n?/g, "\n")
 }
 
 export interface Setup {
-  /** The `rove` to start, or null when the window was closed without one. */
   readonly bin: Promise<string | null>
-  /** Shut the window once the main one is up (closing the last window quits the app). */
   close(): void
 }
 

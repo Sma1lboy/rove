@@ -1,8 +1,3 @@
-/**
- * Origin-checked Electron `ipcMain` handlers connecting the main Rove window's sandboxed preload
- * (`preload.ts`) to `BrowserManager`. Never reachable from embedded `WebContentsView` origins.
- */
-
 import { type IpcMainInvokeEvent, ipcMain } from "electron"
 import type { BrowserManager } from "./browser-manager"
 import type { BrowserBounds, BrowserOwner } from "./browser-protocol"

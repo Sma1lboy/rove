@@ -1,5 +1,3 @@
-/** Bundle the main process and sandboxed preload for Electron: CJS files, `electron` left to the runtime. */
-
 const result = await Bun.build({
   entrypoints: ["src/main.ts", "src/preload.ts"],
   outdir: "dist",

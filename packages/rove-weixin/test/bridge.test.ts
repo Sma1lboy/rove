@@ -166,7 +166,6 @@ describe("inbound", () => {
     agentRunning = false
     await waitFor(() => expect(fake.typing.at(-1)?.on).toBe(false))
     const settled = fake.typing.length
-    // Cleared typing stays cleared, and commands answer at once without it.
     fake.deliver({ from: FAKE_OWNER, text: "/status" })
     await fake.waitForSends(1)
     expect(fake.typing).toHaveLength(settled)
@@ -190,7 +189,6 @@ describe("inbound", () => {
       "Nothing needs you. 1 running",
     ])
     expect(openAgentTask).toHaveBeenCalledTimes(1)
-    // The sidebar sorts the connector's project last; one mark per process is enough.
     expect(markConnector.mock.calls).toEqual([[TASK]])
     expect(store.readState(FAKE_BOT_ID).agent).toMatchObject({
       taskId: TASK,
@@ -217,7 +215,6 @@ describe("inbound", () => {
     fake.cdn.set("file-1", encrypt(pdf, fileKey))
     start()
 
-    // Images carry the key as hex in `aeskey`; files as base64 of the hex string.
     fake.deliver({
       from: FAKE_OWNER,
       id: "m1",
@@ -314,7 +311,6 @@ describe("unprompted messages", () => {
         ],
       },
     ]
-    // No agent yet: the first report opens its conversation, the next goes to it.
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
     expect(newConversation).toHaveBeenCalledWith(
       TASK,

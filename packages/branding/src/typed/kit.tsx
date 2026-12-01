@@ -1,5 +1,3 @@
-// Shared pieces of the typed film: easing and typing helpers, and the screen-space
-// chrome (chapter card, chapter label, key hints) that sits over the stage.
 
 import { AbsoluteFill, Easing } from "remotion"
 import { P } from "../promo/promo-theme"
@@ -13,10 +11,8 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 export const prog = (f: number, start: number, dur: number) => clamp01((f - start) / dur)
 export const eio = Easing.inOut(Easing.cubic)
 export const eout = Easing.out(Easing.cubic)
-/** 0 → 1 from `start`, eased out. */
 export const rise = (f: number, start: number, dur = 14) => eout(prog(f, start, dur))
 
-/** The part of `s` typed by frame f, when typing runs from `start` to `end`. */
 export const typed = (s: string, f: number, start: number, end: number) => {
   const chars = Array.from(s)
   return chars.slice(0, Math.round(prog(f, start, end - start) * chars.length)).join("")
@@ -38,7 +34,6 @@ export const Caret: React.FC<{ frame: number; solid?: boolean }> = ({ frame, sol
 
 export type GlyphKind = "run" | "done" | "ask" | "routine"
 
-/** A task's status mark. A running one breathes; the rest sit still. */
 export const Glyph: React.FC<{ kind: GlyphKind; frame: number; phase?: number }> = ({ kind, frame, phase = 0 }) => {
   if (kind === "done") return <span style={{ color: P.greenText }}>✓</span>
   if (kind === "ask") return <span style={{ color: AMBER }}>?</span>
@@ -46,7 +41,6 @@ export const Glyph: React.FC<{ kind: GlyphKind; frame: number; phase?: number }>
   return <span style={{ color: P.accent, opacity: 0.78 + 0.22 * Math.sin((frame + phase) / 7) }}>●</span>
 }
 
-/** The picked option, the way a candidate bar marks its first candidate. */
 export const Sel: React.FC<{ on: boolean; children: React.ReactNode }> = ({ on, children }) => (
   <span
     style={{
@@ -61,7 +55,6 @@ export const Sel: React.FC<{ on: boolean; children: React.ReactNode }> = ({ on, 
   </span>
 )
 
-/** A card that drops in under the line being typed. `show` runs 0 → 1. */
 export const Popup: React.FC<{ x: number; y: number; show: number; children: React.ReactNode; width?: number }> = ({
   x,
   y,
@@ -94,7 +87,6 @@ export const Popup: React.FC<{ x: number; y: number; show: number; children: Rea
     </div>
   )
 
-/** The full-screen colour card that opens a chapter: in from the right, out through the top. */
 export const ChapterCard: React.FC<{ frame: number; i: number; total: number; title: string; sub: string }> = ({
   frame,
   i,
@@ -131,7 +123,6 @@ export const ChapterCard: React.FC<{ frame: number; i: number; total: number; ti
   )
 }
 
-/** The chapter's name, parked top-left while its demo plays. */
 export const ChapterLabel: React.FC<{ show: number; i: number; title: string; sub: string }> = ({ show, i, title, sub }) => (
   <div
     style={{
@@ -140,7 +131,6 @@ export const ChapterLabel: React.FC<{ show: number; i: number; title: string; su
       top: 30,
       padding: "18px 28px 20px 24px",
       borderRadius: 20,
-      // Rows pan underneath in the close shots; the plate keeps the label readable.
       background: P.canvas,
       boxShadow: `0 0 24px 14px ${P.canvas}`,
       opacity: show,
@@ -172,7 +162,6 @@ export type KeyEvent = { f: number; keys: string[] }
 
 const KEY_HOLD = 50
 
-/** The key just pressed, bottom centre: it lights for a beat, then fades. */
 export const KeyHints: React.FC<{ frame: number; events: KeyEvent[] }> = ({ frame, events }) => {
   const ev = events.filter((e) => frame >= e.f && frame < e.f + KEY_HOLD).pop()
   if (!ev) return null

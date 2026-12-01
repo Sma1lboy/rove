@@ -1,7 +1,3 @@
-// Builds the local copy of the Rove design system (synced from the claude.ai Design System artifact).
-//   tokens.css               — every token as a CSS variable; dark on :root, light under [data-theme="light"]
-//   rove-design-system.html  — one self-contained page: brand book, tokens, logos and live component previews
-// Run: node packages/branding/design-system/build.mjs
 import { readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +8,6 @@ const read = (p) => readFileSync(join(project, p), "utf8");
 const tokens = JSON.parse(read("tokens.json"));
 const index = JSON.parse(read("design-system.json"));
 
-// ---- tokens.css ----
 const cssValue = (v) => (typeof v === "string" ? v.replace(/^\{(.+)\}$/, "var(--$1)") : String(v));
 const themes = tokens.color.themes.map((t) => t.id);
 const [primary] = themes;
@@ -20,7 +15,6 @@ const colorFor = (tok, theme) => {
   const v = typeof tok.value === "string" ? { [primary]: tok.value } : tok.value;
   return cssValue(v[theme] ?? v[primary]);
 };
-// A dot is not legal in a custom property name unescaped: `space-0.5` → `--space-0\.5`.
 const ident = (name) => name.replace(/\./g, "\\.");
 const block = (sel, lines) => `${sel} {\n${lines.map((l) => `  ${l}`).join("\n")}\n}\n`;
 
@@ -42,7 +36,6 @@ for (const theme of themes.slice(1)) {
 }
 writeFileSync(join(here, "tokens.css"), tokensCss);
 
-// ---- page ----
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const inline = (s) =>
   esc(s)
@@ -50,7 +43,6 @@ const inline = (s) =>
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
 
-// Enough markdown for these READMEs: headings, lists, tables, fenced code, paragraphs.
 function md(src) {
   const out = [];
   const lines = src.replace(/\r/g, "").split("\n");

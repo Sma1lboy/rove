@@ -1,7 +1,6 @@
 import { AbsoluteFill } from "remotion"
 import { MONO, Marked, P, SANS, Wordmark, statement } from "./promo-theme"
 
-// `rove plugin search` output copied verbatim, minus its trailing row for the repo itself.
 const SEARCH: readonly [string, string][] = [
   ["Sma1lboy/rove-plugins/notify", "Desktop/ntfy notifications when an agent finishes or needs input"],
   ["Sma1lboy/rove-plugins/github-start", "Start a Rove task from a GitHub issue or PR"],
@@ -57,7 +56,6 @@ const Button: React.FC<{ label: string; tone: string }> = ({ label, tone }) => (
   </span>
 )
 
-/** One mod pane, as both clients draw it from the same element tree. */
 const ModPane: React.FC = () => (
   <div style={{ fontFamily: MONO, fontSize: 15, lineHeight: "28px", color: P.ink }}>
     <div style={{ fontWeight: 700 }}>

@@ -1,20 +1,9 @@
-/**
- * Routine runs worth handing to the WeChat agent: for every routine created
- * with `--notify`, a run's response once it exists (a script's stdout, or an
- * agent's report), and a run that needs a human (`script_failed`,
- * `dispatch_failed`, …). The agent decides what reaches the owner.
- *
- * The first observation only seeds: a daemon restart must not replay a
- * routine's history into the agent.
- */
-
 import type { AutomationRun } from "@sma1lboy/rove-daemon/daemon/contracts"
 import { automationRunNeedsAttention } from "@sma1lboy/rove-daemon/daemon/contracts"
 
 export interface NotifyingRoutine {
   readonly id: string
   readonly name: string
-  /** Newest first, responses projected (`automation.runs`). */
   readonly runs: readonly AutomationRun[]
 }
 
@@ -23,7 +12,6 @@ export interface RoutinePush {
   readonly run: AutomationRun
 }
 
-/** An engine run still owes its report: hold it until the response lands or the delivery gives up. */
 function awaitingReport(run: AutomationRun): boolean {
   return (run.status === "dispatched" || run.status === "revived") && run.deliveryStatus === "awaiting"
 }
@@ -52,13 +40,11 @@ export class RoutineTracker {
       }
     }
     this.seeded = true
-    // Forget runs retention dropped, so the set stays the size of the history.
     for (const id of this.handled) if (!current.has(id)) this.handled.delete(id)
     return pushes.reverse()
   }
 }
 
-/** One agent message per run, oldest first: `[Routine <name> #<run>]`, then what it said. */
 export function renderRoutineRuns(pushes: readonly RoutinePush[]): string[] {
   return pushes.map(({ name, run }) => {
     const failed = automationRunNeedsAttention(run.status)

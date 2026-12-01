@@ -1,10 +1,3 @@
-/**
- * The WeChat bridge as a Rove chat connector. Rove verbs run through a plain
- * (never-subscribed) client on the daemon's own socket — the same path a
- * `rove api` call takes, so it neither holds the daemon's lifetime nor
- * bypasses any verb's checks.
- */
-
 import type { ChatConnector, ChatConnectorContext } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { type WeixinBridge, startWeixinBridge } from "./bridge.ts"

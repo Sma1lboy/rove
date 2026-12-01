@@ -1,9 +1,6 @@
 import { AbsoluteFill } from "remotion"
 import { InsetFrame, KeyLabel, MONO, T } from "./docs-theme"
 
-// Docs still — detach survives: a dashed (detached) TUI window floats away
-// while the daemon / PTY-host row below stays lit: engine process, scrollback
-// ring, task list. Rendered to docs/assets/detach-survives.png (SESSIONS.md).
 
 const WIN = { x: 400, y: 130, w: 800, h: 270 }
 const PANEL = { x: 220, y: 550, w: 1160, h: 250 }
@@ -20,7 +17,6 @@ const dashed = `2px dashed ${T.dim}`
 export const DocsDetachSurvives: React.FC = () => {
   return (
     <AbsoluteFill style={{ backgroundColor: T.paper, fontFamily: MONO }}>
-      {/* detach trajectory + drop connector */}
       <svg width={1600} height={900} style={{ position: "absolute", inset: 0 }}>
         <defs>
           <marker id="detach-arrow" viewBox="0 0 10 10" refX={8} refY={5} markerWidth={7} markerHeight={7} orient="auto-start-reverse">
@@ -46,7 +42,6 @@ export const DocsDetachSurvives: React.FC = () => {
         />
       </svg>
 
-      {/* detached TUI window */}
       <div
         style={{
           position: "absolute",
@@ -101,7 +96,6 @@ export const DocsDetachSurvives: React.FC = () => {
         </div>
       </div>
 
-      {/* survivor panel, stays lit */}
       <div
         style={{
           position: "absolute",

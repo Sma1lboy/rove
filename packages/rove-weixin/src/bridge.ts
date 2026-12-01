@@ -1,14 +1,3 @@
-/**
- * The daemon-side WeChat connector: long-polls iLink for messages from allowed
- * senders and answers them through {@link handleCommand} or the WeChat agent.
- * The bridge itself never messages anyone unprompted: what appears in WeChat
- * is a reply to the owner or something the agent chose to send. A `--notify`
- * routine's report goes to the agent, which decides whether to pass it on.
- *
- * The binding is re-read from disk every cycle, so `rove weixin login` /
- * `logout` take effect without a daemon restart.
- */
-
 import { randomUUID } from "node:crypto"
 import { join } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
@@ -32,7 +21,6 @@ import { sendBubbles } from "./send.ts"
 import { type WeixinAccount, type WeixinRuntimeState, type WeixinStore, isAllowedSender } from "./store.ts"
 import { type TypingHandle, type TypingTimings, startTyping } from "./typing.ts"
 
-/** Bot-initiated messages are only accepted within a day of the peer's last message. */
 export const REPLY_WINDOW_MS = 24 * 60 * 60 * 1000
 const ACCOUNT_RECHECK_MS = 5_000
 const RETRY_MS = 2_000
@@ -40,7 +28,6 @@ const BACKOFF_MS = 30_000
 const MAX_CONSECUTIVE_FAILURES = 3
 const EXPIRED_PAUSE_MS = 10 * 60 * 1000
 const DEFAULT_NOTIFY_TICK_MS = 20_000
-/** Inbound message ids remembered for dedup (iLink redelivers on hiccups). */
 const SEEN_CAP = 256
 
 export interface WeixinBridgeDeps {
@@ -48,7 +35,6 @@ export interface WeixinBridgeDeps {
   readonly ops: RoveOps
   readonly log: (event: string, message: string) => void
   readonly fetch?: FetchFn
-  /** The binding just went away — the daemon may now idle-stop. */
   readonly onUnbound?: () => void
   readonly notifyTickMs?: number
   readonly pollTimeoutMs?: number
@@ -57,12 +43,10 @@ export interface WeixinBridgeDeps {
 }
 
 export interface WeixinBridge {
-  /** A binding exists on disk — the daemon should stay up for it. */
   isBound(): boolean
   stop(): void
 }
 
-/** First characters of an id: enough to recognise in a log, never the whole thing. */
 function redact(id: string): string {
   return id.length > 8 ? `${id.slice(0, 8)}…` : id
 }
@@ -87,10 +71,8 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
     now,
   })
 
-  // Unref'd: a pending retry must never hold the daemon process open.
   const sleep = (ms: number) => delay(ms, undefined, { ref: false })
 
-  /** Sleep in slices, waking early when stopped or the binding changes. */
   async function pause(ms: number): Promise<void> {
     const before = account?.token
     const until = now() + ms
@@ -105,7 +87,6 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
     deps.store.writeState(next)
   }
 
-  /** (Re)load the binding; a changed token means a fresh client and state. */
   function refreshAccount(): boolean {
     const next = deps.store.readAccount()
     if (!next) {
@@ -133,7 +114,6 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
     deps.log("weixin", `push to ${redact(to)} not delivered: ${reason}`)
   }
 
-  /** One indicator per peer; a message while one is live just rides it. */
   const typing = new Map<string, TypingHandle>()
   function showTyping(to: string, taskId: string): void {
     if (!client || !state || typing.has(to)) return
@@ -160,7 +140,6 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
     })
   }
 
-  /** Send `text` as bubbles ({@link sendBubbles}); what fails lands in the undelivered log. */
   async function deliver(to: string, text: string): Promise<boolean> {
     if (!client || !state) return false
     const result = await sendBubbles(client, to, text, state.peers[to]?.contextToken ?? null, sleep)
@@ -198,7 +177,6 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
     const stem = `${new Date(now()).toISOString().slice(0, 10)}-${(id || randomUUID()).replace(/[^\w-]/g, "_")}`
     const media = await saveInboundMedia(message, join(deps.store.dir, "inbox"), stem, deps.fetch ?? fetch)
     for (const miss of media.failed) deps.log("weixin", `${miss.kind} from ${redact(from)} not saved: ${miss.reason}`)
-    // The agent opens attachments by path, so they ride the text as `[image: <path>]` lines.
     const body = [text, ...media.saved.map((m) => `[${m.kind}: ${m.path}]`)].filter(Boolean).join("\n")
     const missed = media.failed.map((miss) => `Could not download your ${miss.kind} (${miss.reason}); send it again.`)
     const result = body
@@ -250,13 +228,11 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
           deps.log("weixin", `inbound failed: ${err instanceof Error ? err.message : String(err)}`)
         }
       }
-      // After handling: a crash mid-batch re-reads the batch rather than losing it.
       if (state && resp.get_updates_buf && resp.get_updates_buf !== state.syncBuf)
         saveState({ ...state, syncBuf: resp.get_updates_buf })
     }
   }
 
-  /** A routine's report goes to the WeChat agent, never straight to WeChat. */
   async function handToAgent(text: string): Promise<void> {
     const { agent: live, created } = await agent.current(text)
     if (!created) await deps.ops.send(live.taskId, live.tab, text)

@@ -45,7 +45,6 @@ beforeEach(() => {
     openAgentTask: mock(async () => ({ taskId: "01AGENT" })),
     newConversation: mock(async () => ({ tab: "tab-1" })),
     send: mock(async () => {}),
-    // Each poll reads the next scripted state; past the script the turn has ended.
     taskRunning: mock(async () => running.shift() ?? false),
   }
 })

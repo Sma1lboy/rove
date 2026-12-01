@@ -1,12 +1,4 @@
 #!/usr/bin/env bun
-// Uploader CLI for kit.sma1lboy.me. Reads PROMO_KIT_TOKEN (minted on the site's 上传令牌 page;
-// CF_ACCESS_CLIENT_ID/SECRET are optional) from ~/.env.
-//   bun run kit push <file> [file…] --title "..." --copy copy.md [--kind 功能发布] [--lang zh|en] [--cover cover.jpg] [--id slug]
-//     files: .mp4 videos and .png/.jpg/.webp/.gif images, in the order X should show them (X takes up to 4 per post)
-//   bun run kit copy <id> [--copy copy.md] [--title "..."] [--kind ...] [--lang zh|en]
-//   bun run kit rm <id>
-//   bun run kit ls
-// copy.md: one post per block, blocks separated by a line containing only ---
 import { homedir } from "node:os"
 import { basename, extname } from "node:path"
 import { parseArgs } from "node:util"
@@ -50,7 +42,6 @@ async function upload(file: string, key: string, type: string) {
   console.log(`\r  ${key} 100%`)
 }
 
-// Minimal MP4 probe: duration from moov/mvhd, codec = first sample-entry fourcc inside moov.
 export function probe(buf: Uint8Array) {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength)
   const box = (start: number, end: number, type: string): [number, number] | undefined => {
@@ -82,7 +73,6 @@ const IMAGE: Record<string, string> = {
   ".webp": "image/webp",
   ".gif": "image/gif",
 }
-/** What a file is by its extension, or null for one the kit does not take. */
 export function classify(path: string): { kind: "video" | "image"; mime: string } | null {
   const ext = extname(path).toLowerCase()
   if (ext === ".mp4") return { kind: "video", mime: "video/mp4" }
@@ -132,7 +122,6 @@ if (import.meta.main) {
       if (!what) throw new Error(`${file}: not a video (.mp4) or an image (.png .jpg .webp .gif)`)
       const f = Bun.file(file)
       const ext = extname(file).toLowerCase()
-      // A lone video keeps the key older pages and links already use.
       const key = args.length === 1 && what.kind === "video" ? `${id}/video.mp4` : `${id}/${n + 1}${ext}`
       if (what.kind === "video") {
         const meta = probe(new Uint8Array(await f.arrayBuffer()))
@@ -151,7 +140,6 @@ if (import.meta.main) {
       }
       await upload(file, key, what.mime)
     }
-    // Kept beside media[] so a page that predates images still plays the video.
     const video = media.find((m) => m.kind === "video")
     let cover
     if (o.cover) {

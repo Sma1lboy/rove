@@ -1,12 +1,6 @@
-/* demo-scenes.js: what the hero's app window plays. Each scene is an async function over the
- * helpers demo.js passes in as `k`; it only says what happens and when, never how it is drawn.
- * `order` is the order the scenes play in, and the names match #scenes button[data-scene].
- */
 window.RoveDemoScenes = {
   order: ['dispatch', 'preview', 'swap', 'machines', 'routine', 'split'],
   scenes: {
-      /* One agent splits a feature into a backend and a frontend part, two others build them,
-         and the two children run side by side before the reports come back. */
       dispatch: async function (k) {
         k.usage('Claude', 42); k.usage('Codex', 8);
         k.group('storefront');
@@ -35,7 +29,6 @@ window.RoveDemoScenes = {
         k.row({ id: 'c', title: 'wishlist-ui', tag: 'codex', status: 'work', child: true, after: 'b' });
         await k.think('a', 1100, 'Waiting for two reports…');
 
-        // Both children on screen at once, each in its own agent's terminal, lines landing in turn.
         k.pane({ id: 'b', label: 'claude', where: 'wishlist-api' });
         k.pane({ id: 'c', label: 'codex', where: 'wishlist-ui' });
         k.show(['b', 'c']);
@@ -92,7 +85,6 @@ window.RoveDemoScenes = {
         await k.w(2400);
       },
 
-      /* The agent hits its usage limit; the task moves to another agent, which reads what was done. */
       swap: async function (k) {
         k.usage('Claude', 93); k.usage('Codex', 8);
         k.group('storefront');
@@ -136,7 +128,6 @@ window.RoveDemoScenes = {
         await k.w(2400);
       },
 
-      /* A task whose files and commands live on another computer, started from this one. */
       machines: async function (k) {
         var MACHINES = [['This Mac', 'here'], ['mac-mini', 'online'], ['gpu-box', 'online'], ['E2B sandbox', 'new sandbox']];
         k.usage('Claude', 42); k.usage('Codex', 8);
@@ -169,7 +160,6 @@ window.RoveDemoScenes = {
         k.status('a', 'done'); k.inbox(2);
         await k.w(1400);
 
-        // A second task, this time in a sandbox that exists only for the run.
         k.pane({ id: 'b', label: 'claude', where: 'new task', machine: 'This Mac' });
         k.show(['b']);
         await k.w(500);
@@ -194,7 +184,6 @@ window.RoveDemoScenes = {
         await k.w(2400);
       },
 
-      /* A prompt on a schedule: the clock reaches it, Rove starts the task, and the result lands in the inbox. */
       routine: async function (k) {
         k.usage('Claude', 42); k.usage('Codex', 8);
         k.group('storefront');
@@ -232,7 +221,6 @@ window.RoveDemoScenes = {
         await k.w(2400);
       },
 
-      /* An agent builds a page while the Browser panel beside it shows the page growing. */
       preview: async function (k) {
         k.usage('Claude', 42); k.usage('Codex', 8);
         k.group('storefront');
@@ -278,7 +266,6 @@ window.RoveDemoScenes = {
         await k.w(2600);
       },
 
-      /* One task, two panes: one agent writes the change, another reviews it. */
       split: async function (k) {
         k.usage('Claude', 42); k.usage('Codex', 8);
         k.group('storefront');

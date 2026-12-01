@@ -1,9 +1,3 @@
-/* copy.js: copy-on-click for every [data-cmd] button except the install
- * button, which install.js owns.
- *
- *   [data-cmd]   the text to copy
- *   [data-hint]  inside the button; its text becomes "Copied" for 2.2 s
- */
 (function () {
   'use strict';
 
@@ -40,8 +34,6 @@
     var originals = new WeakMap();
     document.querySelectorAll('[data-cmd]:not([data-install-copy])').forEach(function (btn) {
       var hint = btn.querySelector('[data-hint]');
-      /* The hint is re-translated on a language switch, so the text to restore
-         is whatever it said when the click happened, not at load. */
       function flash(text, cls) {
         if (!hint) return;
         if (!timers.has(btn)) originals.set(btn, hint.textContent);

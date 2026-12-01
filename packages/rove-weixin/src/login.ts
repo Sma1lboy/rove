@@ -1,19 +1,11 @@
-/**
- * QR binding: fetch a bot QR, show it, poll until the phone confirms, store
- * the credentials. Output and timing are injected so the flow is tested
- * against recorded iLink answers.
- */
-
 import { type FetchFn, type LoginStatus, fetchLoginQr, pollLoginStatus } from "./ilink.ts"
 import type { WeixinAccount, WeixinStore } from "./store.ts"
 
-/** A QR lives for a few minutes; iLink answers `expired` and we fetch another. */
 const MAX_QR_REFRESHES = 3
 const DEFAULT_TIMEOUT_MS = 8 * 60 * 1000
 const POLL_GAP_MS = 1_000
 
 export interface LoginIo {
-  /** Show the QR (terminal render + URL) for `url`. */
   showQr(url: string): void
   say(line: string): void
   sleep(ms: number): Promise<void>
@@ -39,7 +31,6 @@ export async function runQrLogin(
   let announcedScan = false
   const deadline = io.now() + timeoutMs
   while (io.now() < deadline) {
-    // A dropped poll is retried, not fatal — the phone may still be mid-scan.
     const status = await pollLoginStatus(pollBase, qr.qrcode, fetchFn).catch((): LoginStatus => ({ status: "wait" }))
     switch (status.status) {
       case "scaned":
@@ -65,7 +56,6 @@ export async function runQrLogin(
           token: status.token,
           baseUrl: status.baseUrl,
           ownerUserId: status.userId,
-          // Re-binding the same bot keeps the people you already allowed.
           allow: previous?.accountId === status.accountId ? previous.allow : [],
           savedAt: new Date(io.now()).toISOString(),
         }

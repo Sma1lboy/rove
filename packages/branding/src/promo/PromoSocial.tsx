@@ -1,7 +1,6 @@
 import { AbsoluteFill } from "remotion"
 import { ENGINES, MONO, P, SANS, Wordmark, statement } from "./promo-theme"
 
-// GitHub social preview (repo Settings → Social preview): the one-liner, the reason, engine ids as texture.
 
 const ids = (list: readonly (readonly [string, string])[]) => list.map(([, id]) => id).join(" · ")
 

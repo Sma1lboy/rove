@@ -1,4 +1,3 @@
-// Keep shell choice, prerequisites and copied command in one state.
 (function () {
   var select = document.getElementById('installOs');
   var button = document.getElementById('copyBtn');
@@ -60,7 +59,6 @@
       button.classList.remove('is-copied');
     }, 2200);
   });
-  // Detection is only an initial suggestion; explicit selection always wins.
   if (/Windows/i.test(navigator.userAgent || '')) select.value = 'windows';
   render();
 })();

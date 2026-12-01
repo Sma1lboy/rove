@@ -1,5 +1,4 @@
 export type Video = { key: string; size: number; duration?: number; codec?: string }
-/** One attachment of an item: what X calls media. A post takes up to four. */
 export type Media = Video & { kind: "video" | "image" }
 export type Action = "send" | "download" | "copy"
 export type Event = { action: Action; post: number; by: string; at: string }
@@ -7,7 +6,6 @@ export type Version = { posts: string[]; by: string; at?: string }
 export type Item = {
   id: string
   title: string
-  /** Items pushed before images were allowed carry only this. */
   video?: Video
   media?: Media[]
   cover?: string
@@ -19,7 +17,6 @@ export type Item = {
   updated?: string
 }
 
-// The list's order and filters. Kept per browser; newest-created first by default.
 export type Sort = "created-desc" | "created-asc" | "updated-desc" | "updated-asc"
 export const SORTS: Record<Sort, string> = {
   "created-desc": "最新创建",
@@ -37,7 +34,6 @@ export function loadView(): View {
 export function applyView(items: Item[], v: View): Item[] {
   const field = v.sort.startsWith("created") ? "created" : "updated"
   const dir = v.sort.endsWith("desc") ? -1 : 1
-  // ISO strings sort as dates; a missing stamp sorts as oldest.
   return items
     .filter((it) => (!v.kind || it.kind === v.kind) && (!v.lang || it.lang === v.lang))
     .sort((a, b) => dir * (a[field] ?? "").localeCompare(b[field] ?? ""))
@@ -76,7 +72,6 @@ const MIME: Record<string, string> = {
 export const extOf = (key: string) => key.split(".").pop()?.toLowerCase() ?? ""
 export const mimeOf = (key: string) => MIME[extOf(key)] ?? "application/octet-stream"
 
-/** "0:42" for one video, "3 张图" for images, "视频 + 2 张图" for a mix. */
 export function mediaLabel(list: Media[]) {
   const videos = list.filter((m) => m.kind === "video")
   const images = list.length - videos.length
@@ -104,7 +99,6 @@ export async function copy(text: string) {
 
 export const toast = (msg: string, ms = 4000) => dispatchEvent(new CustomEvent("kit-toast", { detail: { msg, ms } }))
 
-// Phone = touch screen whose share sheet takes video files (iOS Safari, Android Chrome).
 export const MOBILE =
   matchMedia("(pointer: coarse)").matches &&
   !!navigator.canShare?.({ files: [new File([""], "a.mp4", { type: "video/mp4" })] })
@@ -120,7 +114,6 @@ export function videoWarnings(v: Video, dims?: { w: number; h: number }) {
   return w
 }
 
-/** Everything X might refuse about an item's attachments. `dims` is the first video's frame, once loaded. */
 export function mediaWarnings(list: Media[], dims?: { w: number; h: number }) {
   const w: string[] = []
   if (list.length > 4) w.push(`一共 ${list.length} 个附件，X 一条最多带 4 个`)

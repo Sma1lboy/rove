@@ -1,10 +1,3 @@
-/**
- * A local stand-in for Tencent's iLink Bot API, over real HTTP. Response
- * shapes mirror the official client's wire format; every id and token here is
- * invented. Used by the bridge tests and the sandbox end-to-end demo
- * (`bun test/weixin/fake-ilink.ts`).
- */
-
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 
@@ -22,7 +15,6 @@ export interface RecordedSend {
 export interface InboundSpec {
   readonly from: string
   readonly text?: string
-  /** The raw `item_list`, for pictures and files; default one text item. */
   readonly items?: readonly Answer[]
   readonly id?: string
   readonly contextToken?: string
@@ -30,10 +22,6 @@ export interface InboundSpec {
 
 type Answer = Record<string, unknown>
 
-/**
- * Retry `check` until it stops throwing — the bridge runs on its own loops, so
- * tests wait on the observable outcome, not a guessed delay.
- */
 export async function waitFor(check: () => void, timeoutMs = 4_000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   for (;;) {
@@ -49,23 +37,14 @@ export async function waitFor(check: () => void, timeoutMs = 4_000): Promise<voi
 
 export class FakeIlink {
   readonly sends: RecordedSend[] = []
-  /** Bytes served at `/c2c/download?encrypted_query_param=<key>`, standing in for WeChat's media CDN. */
   readonly cdn = new Map<string, Buffer>()
-  /** The `item_list[0]` of each `sendmessage`, parallel to `sends`. */
   readonly sentItems: Answer[] = []
-  /** `getuploadurl` request bodies, in order. */
   readonly uploadRequests: Answer[] = []
-  /** Set to make the CDN refuse uploads with this status. */
   uploadRefusal: number | null = null
-  /** `sendtyping` calls, in order. */
   readonly typing: Array<{ readonly to: string; readonly ticket: string; readonly on: boolean }> = []
-  /** `getupdates` request bodies, in order. */
   readonly polls: Array<{ readonly buf: string; readonly authorization?: string }> = []
-  /** Answers for the next `sendmessage` calls; default `{ret: 0}`. */
   readonly sendAnswers: Answer[] = []
-  /** Status answers for `get_qrcode_status`; the last one repeats. */
   readonly qrStatuses: Answer[] = [{ status: "wait" }]
-  /** How long an empty long poll is held, like the real server. */
   holdMs = 150
   private inbox: Answer[] = []
   private cursor = 0
@@ -88,7 +67,6 @@ export class FakeIlink {
     await new Promise<void>((resolve) => this.server?.close(() => resolve()))
   }
 
-  /** Queue a message from a WeChat user; the next long poll returns it. */
   deliver(spec: InboundSpec): void {
     this.inbox.push({
       message_id: spec.id ?? `m${this.cursor + this.inbox.length + 1}`,
@@ -101,7 +79,6 @@ export class FakeIlink {
     for (const wake of this.waiters.splice(0)) wake()
   }
 
-  /** Resolves once `count` sends have been recorded. */
   async waitForSends(count: number): Promise<RecordedSend[]> {
     await waitFor(() => {
       if (this.sends.length < count) throw new Error(`expected ${count} sends, saw ${this.sends.length}`)
@@ -119,7 +96,6 @@ export class FakeIlink {
         res.end()
         return
       }
-      // An upload becomes downloadable, as on the real CDN.
       const param = `dl-${url.searchParams.get("filekey") ?? ""}`
       this.cdn.set(param, Buffer.concat(chunks))
       res.writeHead(200, { "x-encrypted-param": param })
@@ -187,7 +163,6 @@ export class FakeIlink {
           on: body.status === 1,
         })
         return reply({ ret: 0 })
-      // Demo controls, not iLink endpoints.
       case "/_inject":
         this.deliver({ from: String(body.from ?? FAKE_OWNER), text: String(body.text ?? "") })
         return reply({ ok: true })
@@ -199,7 +174,6 @@ export class FakeIlink {
   }
 }
 
-// Standalone: a fake that confirms any login as FAKE_OWNER, for sandbox demos.
 if (import.meta.main) {
   const fake = await new FakeIlink().start(Number(process.env.PORT ?? 0))
   fake.qrStatuses.splice(

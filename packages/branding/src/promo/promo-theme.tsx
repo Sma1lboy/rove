@@ -1,5 +1,3 @@
-// Promo stills theme: the launch film's palette and its two voices, Instrument Sans for
-// what you'd say and JetBrains Mono for what you'd type. Rendered into ../../docs/assets/brand/promo-*.
 
 import { loadFont as loadSans } from "@remotion/google-fonts/InstrumentSans"
 import { loadFont as loadMono } from "@remotion/google-fonts/JetBrainsMono"
@@ -14,7 +12,7 @@ export const P = {
   ink2: "#5F574F",
   hair: "#E6DFD5",
   accent: "#C46B48",
-  accentText: "#A4532F", // the accent darkened to pass AA as text on the canvas
+  accentText: "#A4532F",
   accentOnNight: "#E58F6B",
   greenText: "#2F7448",
   night: "#141413",
@@ -25,7 +23,6 @@ export const P = {
 export const SANS = '"Instrument Sans", system-ui, sans-serif'
 export const MONO = '"JetBrains Mono", ui-monospace, monospace'
 
-// Mirrors BUILTIN_VENDORS and CONTRIB_ENGINES in packages/rove: re-render with `bun run still:promo` when either changes.
 export const ENGINES = {
   builtIn: [
     ["Claude Code", "claude"],
@@ -87,7 +84,6 @@ export const Wordmark: React.FC<{ size: number; ink: string; bracket: string; st
   </div>
 )
 
-/** The film's highlight: a terracotta block behind one word. */
 export const Marked: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <span style={{ position: "relative", padding: "0 0.1em" }}>
     <span style={{ position: "absolute", inset: "0.1em 0 0.02em 0", background: P.accent, borderRadius: "0.06em" }} />
@@ -95,7 +91,6 @@ export const Marked: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   </span>
 )
 
-/** The film's graphite keycap. */
 export const Keycap: React.FC<{ children: React.ReactNode; mono?: boolean }> = ({ children, mono }) => (
   <span
     style={{

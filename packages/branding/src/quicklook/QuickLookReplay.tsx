@@ -2,17 +2,12 @@ import { loadFont } from "@remotion/google-fonts/JetBrainsMono"
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion"
 import { monoStack } from "../colors"
 
-// Bundle the real font: the fallback mono has a different advance width, so
-// the 160-col grid wouldn't fill 1280px and the frame shows bg "black bars".
 loadFont("normal", { weights: ["400", "700"] })
 import { DEFAULT_TERMINAL_THEME, normalizeTerminalLine, renderTextPresentation, terminalThemeFrom, type TerminalLine } from "./ansi"
 import capture from "./frames.json"
 import replaySpecJson from "./quicklook.replay.json"
 import { assertRenderableCapture, resolveReplaySpec, type Region } from "./replay-spec"
 
-// Replays a captured rove TUI session (scripts/capture-tui.ts output) as the
-// landing-page quicklook video. UI iterates -> re-run capture -> re-render;
-// no manual screen recording.
 
 assertRenderableCapture(capture)
 const replaySpec = resolveReplaySpec(replaySpecJson, capture)
@@ -45,9 +40,6 @@ function positionedLine(line: CaptureLine | undefined): TerminalLine {
 
 const rawLine = (line: CaptureLine | undefined): string => (typeof line === "string" ? line : line?.rawAnsi ?? "")
 
-// Render positioned runs resolved from raw ANSI and the editable capture theme.
-// V2 JSON keeps cached runs for inspection, but rawAnsi is the source of truth
-// so changing meta.theme/defaultFg does not require recapturing frames.
 const Line: React.FC<{ line: TerminalLine }> = ({ line }) => {
   return (
     <div style={{ height: LINE_H, position: "relative" }}>
@@ -89,10 +81,6 @@ const Line: React.FC<{ line: TerminalLine }> = ({ line }) => {
   )
 }
 
-// Stage camera. The demo is a scripted storyboard (scripts/capture-tui.ts
-// beats), so the camera is too: one fixed shot per stage, framed on the
-// region that actually changed during that stage, eased between stages.
-// No per-frame tracking — nothing to twitch.
 
 const stripLine = (l: string) =>
   l.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)?/g, "").replace(/\x1b\[[0-9;]*m/g, "")
@@ -100,13 +88,9 @@ const stripLine = (l: string) =>
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const STAGES = replaySpec.stages
 
-// A shot is a scale + the content point (px) to center in the viewport.
 type Shot = { scale: number; cx: number; cy: number }
 const WIDE: Shot = { scale: 1, cx: VIEW_W / 2, cy: VIEW_H / 2 }
 
-// Frame a stage: mark every cell inside the stage's region that changed at
-// least once (binary — a spinner redrawing 50 times counts once), cluster
-// changed rows into bands (gap > 3 splits), and frame the biggest band.
 function frameStage(from: number, to: number, region: Region): Shot {
   const heat: number[][] = Array.from({ length: capture.rows }, () => new Array(capture.cols).fill(0))
   let total = 0
@@ -128,7 +112,6 @@ function frameStage(from: number, to: number, region: Region): Shot {
   }
   if (total < replaySpec.camera.minChangedCells) return WIDE
   const rowW = heat.map((row) => row.reduce((a, b) => a + b, 0))
-  // Biggest row band.
   type Band = { w: number; r0: number; r1: number }
   let best: Band | null = null
   let band: Band | null = null
@@ -143,7 +126,6 @@ function frameStage(from: number, to: number, region: Region): Shot {
     if (!best || band.w > best.w) best = band
   }
   if (!best) return WIDE
-  // Column span: configured weight quantiles within the winning band.
   const colW = new Array(capture.cols).fill(0)
   for (let r = best.r0; r <= best.r1; r++) for (let c = region.c0; c <= region.c1; c++) colW[c] += heat[r][c]
   const sum = colW.reduce((a: number, b: number) => a + b, 0)
@@ -159,7 +141,6 @@ function frameStage(from: number, to: number, region: Region): Shot {
   c1 = Math.max(c0, c1)
   const w = (c1 - c0 + 1) * CELL_W
   const h = (best.r1 - best.r0 + 1) * LINE_H
-  // Fit the band into the configured portion of the viewport, capped so text stays crisp.
   const scale = clamp(
     Math.min((VIEW_W * replaySpec.camera.fit) / w, (VIEW_H * replaySpec.camera.fit) / h),
     replaySpec.camera.minScale,
@@ -171,12 +152,8 @@ function frameStage(from: number, to: number, region: Region): Shot {
 const SHOTS: Shot[] = STAGES.map((s) => (s.region ? frameStage(s.from, s.to, s.region) : WIDE))
 
 const easeInOut = (p: number) => p * p * (3 - 2 * p)
-const TRANSITION = replaySpec.camera.transitionSeconds // seconds of OUTPUT time to move between stage shots
+const TRANSITION = replaySpec.camera.transitionSeconds
 
-// `t` is capture time; `speed` is the content playback rate. Camera easing
-// runs in OUTPUT time — a sped-up render must not speed up the zooms too —
-// and each move is clamped to half the stage's on-screen duration so short
-// (sped-up) stages still settle instead of drifting the whole time.
 function cameraAt(t: number, speed: number): Shot {
   let i = STAGES.length - 1
   for (let s = 0; s < STAGES.length; s++) {
@@ -206,14 +183,9 @@ export const QuickLookReplay: React.FC<{ speed?: number }> = ({ speed = 1 }) => 
   const t = (frame / fps) * speed
 
   const snapshot = frameAt(t)
-  // Each capture-pane line is self-contained (leading unstyled cells mean
-  // DEFAULT bg). V2 captures already carry positioned runs; legacy string
-  // captures are normalized once through the same run builder.
   const lines = Array.from({ length: capture.rows }, (_, i) => positionedLine(snapshot.lines[i] as CaptureLine | undefined))
 
   const cam = cameraAt(t, speed)
-  // Center the shot's target point, clamped so the viewport never leaves the
-  // content — a target near an edge sticks to that edge instead of cropping.
   const tx = clamp(VIEW_W / 2 - cam.cx * cam.scale, VIEW_W * (1 - cam.scale), 0)
   const ty = clamp(VIEW_H / 2 - cam.cy * cam.scale, VIEW_H * (1 - cam.scale), 0)
 

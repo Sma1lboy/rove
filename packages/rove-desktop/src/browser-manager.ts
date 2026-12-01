@@ -1,13 +1,3 @@
-/**
- * Native Electron `WebContentsView` manager for the side-panel Browser and `rove api web`.
- *
- * Each browser tab owns an isolated `WebContentsView` backed by the shared persistent partition
- * (`persist:rove-browser`) so cookies and logins survive restarts and stay separate from Rove's
- * own bridge origin session. Views are attached to the main `BrowserWindow.contentView` only
- * while visible, with real Chromium back/forward navigation (`navigationHistory`), CDP automation,
- * and live human↔agent handoff.
- */
-
 import { type BrowserWindow, WebContentsView, session } from "electron"
 import { type AutomationTab, batchTab, evalTab, navigateContents, snapTab } from "./browser-automation"
 import { fetchFromTab } from "./browser-fetch"
@@ -104,9 +94,7 @@ export class BrowserManager {
   private detachView(win: BrowserWindow, tab: ManagedTab): void {
     try {
       win.contentView.removeChildView(tab.view)
-    } catch {
-      /* view was not attached to this window */
-    }
+    } catch {}
     tab.visible = false
   }
 
@@ -128,7 +116,6 @@ export class BrowserManager {
       },
     })
     view.setBackgroundColor("#141413")
-    // Give background agent tabs a real desktop viewport before they are attached to the side panel.
     view.setBounds({ x: 0, y: 0, width: 1280, height: 800 })
     const tab: ManagedTab = {
       id,
@@ -151,9 +138,7 @@ export class BrowserManager {
       try {
         const valid = validateBrowserUrl(url, this.bridgeOrigin)
         void wc.loadURL(valid.href)
-      } catch {
-        /* ignore unsupported or self-origin popup URLs */
-      }
+      } catch {}
       return { action: "deny" }
     })
     wc.on("will-navigate", (event, url) => {
@@ -215,7 +200,6 @@ export class BrowserManager {
     throw new Error("TAB_NOT_FOUND: no browser tab is open — open one with `rove api web tab new --url <url>`")
   }
 
-  /** Called by the renderer when a side-panel Browser tab mounts or navigates. */
   async attachPanelTab(opts: {
     readonly panelKey: string
     readonly taskId?: string
@@ -238,9 +222,7 @@ export class BrowserManager {
       tab = this.createTab({ panelKey: opts.panelKey, taskId: opts.taskId, owner: "human" })
       if (opts.url) {
         const valid = validateBrowserUrl(opts.url, this.bridgeOrigin)
-        void tab.view.webContents.loadURL(valid.href).catch(() => {
-          /* load errors report through did-fail-load */
-        })
+        void tab.view.webContents.loadURL(valid.href).catch(() => {})
       }
     }
     return this.infoOf(tab)
@@ -256,7 +238,6 @@ export class BrowserManager {
       return
     }
     if (!tab.visible) {
-      // Only one tab displays per stage slot at a time; ensure this view is on top.
       this.window.contentView.addChildView(tab.view)
       tab.view.setVisible(true)
       tab.visible = true
@@ -367,7 +348,6 @@ export class BrowserManager {
     return info
   }
 
-  /** Hand a live logged-in tab between human and agent without reloading or losing cookies/DOM. */
   handoffTab(opts: {
     readonly id?: string
     readonly taskId?: string

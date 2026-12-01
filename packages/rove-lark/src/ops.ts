@@ -1,5 +1,3 @@
-/** {@link LarkOps} over the real `rove api` verbs, run in-process against a daemon client (as the WeChat connector does). */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { loadContext } from "@sma1lboy/rove-api/cli/api/handlers-context.ts"
 import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime.ts"
@@ -21,7 +19,6 @@ export function createLarkOps(client: DaemonRpc): LarkOps {
       return tasks.some((t) => t.id === taskId && t.deletion?.phase !== "queued" && t.deletion?.phase !== "running")
     },
     openAgentTask: async (dir, title) => {
-      // The preferred engine is resolved by `task.openDir`, as for `rove .`.
       const { taskId } = await client.request<{ taskId: string }>("task.openDir", { dir })
       await client.request("task.rename", { taskId, title })
       await client.request("task.pin", { taskId, pinned: true })
@@ -35,7 +32,6 @@ export function createLarkOps(client: DaemonRpc): LarkOps {
       return { tab }
     },
     send: async (taskId, tab, prompt) => {
-      // `--plain`: the text is a person's own words, not a peer agent's.
       await invokeVerb("send", ["--task-id", taskId, "--tab", tab, "--plain", "--prompt", prompt], { client })
     },
     taskRunning: async (taskId) => {
