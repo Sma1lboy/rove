@@ -1,9 +1,3 @@
-/**
- * `should-run`: ask the daemon whether a tick sent to a task would be used
- * (docs/design/long-run-controls.md § 2). The verdict is the daemon's one
- * answer; `send --if-runnable`, the routine runner and `get-task` read the same.
- */
-
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import {
   type RunnabilityVerdict,
@@ -14,7 +8,6 @@ import { F } from "./flags.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 
-/** A task's verdict for `get-task` / `collect`; undefined when the daemon is too old to answer. */
 export async function readRunnability(daemon: DaemonRpc, taskId: string): Promise<RunnabilityVerdict | undefined> {
   try {
     return await daemon.request<RunnabilityVerdict>("task.runnability", { taskId })
@@ -32,7 +25,6 @@ async function shouldRun(ctx: VerbContext): Promise<unknown> {
     taskId: ctx.args.require("task-id"),
     ...(tab ? { tabId: tab } : {}),
   })
-  // Exit 3 with the verdict on stdout, like a partial fan-out: "non-zero" means skip, and the reason is not lost.
   if (!verdict.run) throw new ApiError(`skip: ${verdict.reason}`, "SKIPPED", { ...verdict })
   return verdict
 }

@@ -1,9 +1,3 @@
-/**
- * `sync` — merge the base branch INTO a task's worktree (`task.syncBase`), the
- * inverse of `land`. A task that spans several repos syncs each against its own
- * base; one repo's conflict leaves its merge in place and does not stop the rest.
- */
-
 import type { SyncReposResult } from "@sma1lboy/rove-daemon/daemon/contracts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, splitDaemonCode } from "./types.ts"

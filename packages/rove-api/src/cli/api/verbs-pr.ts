@@ -1,9 +1,3 @@
-/**
- * `pr-attach`: record a pull request on a task's row. The branch-based PR poller
- * only sees a task's own branch; this is the one input for PRs its session opened
- * from any other directory (a coordinator's hand-made worktrees).
- */
-
 import { runAsync } from "@sma1lboy/rove-core/lib/run-async.ts"
 import { canonicalPrUrl } from "@sma1lboy/rove-daemon/daemon/session-prs"
 import { simpleRpc } from "./handler-helpers.ts"
@@ -12,13 +6,11 @@ import { resolveTarget } from "./verbs-edit.ts"
 
 const ACCEPTED = "a PR URL (https://github.com/OWNER/REPO/pull/N) or a PR number of the repo in the current directory"
 
-/** A bare number is looked up with `gh` in the caller's cwd, so it names that directory's repo. */
 async function urlForNumber(n: string): Promise<string | undefined> {
   const res = await runAsync("gh", ["pr", "view", n, "--json", "url", "-q", ".url"], { timeoutMs: 30_000 })
   return res.ok ? canonicalPrUrl(res.stdout.trim()) : undefined
 }
 
-/** Attach `url` to `taskId` through the daemon; the reply carries the canonical URL. */
 export async function attachSessionPr(
   ctx: VerbContext,
   taskId: string,

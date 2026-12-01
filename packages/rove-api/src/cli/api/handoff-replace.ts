@@ -1,13 +1,3 @@
-/**
- * `send --tab tab-N --replace`: the handoff lands in the DEAD tab's own
- * slot instead of a shared child. The task keeps one conversation per tab, so a
- * conversation whose engine is gone is replaced, not accompanied: same task, same
- * tab id, same worktree, a fresh session of the new engine. The row is repointed
- * (new engine, no old session), then `reviveTab` kills the leftover keepAlive
- * shell and launches the new engine in the same key; the brief is delivered to the
- * tab by the caller, as to any exact tab.
- */
-
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { withDeliveryLock } from "@sma1lboy/rove-core/engine/delivery-lock.ts"
 import { resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
@@ -20,7 +10,6 @@ import { ptyScopeOf } from "./pty-scope.ts"
 import { ensureHostFor } from "./session-failed.ts"
 import { ApiError, type ApiRuntime, type PromptTarget, helpStep } from "./types.ts"
 
-/** Fields of the old conversation a replaced engine tab must not inherit. */
 const OLD_CONVERSATION = [
   "sessionId",
   "spawned",
@@ -31,12 +20,6 @@ const OLD_CONVERSATION = [
   "autoTitle",
 ] as const
 
-/**
- * Positive evidence only: the tab is an engine tab of THIS task whose session is gone
- * (`alive: false`) or whose engine left a bare shell behind (`engineAlive: false`).
- * Anything else — a running engine, an unknown liveness, a viewport onto another
- * task's session — is refused rather than guessed at.
- */
 async function assertDeadEngineTab(
   runtime: ApiRuntime,
   daemon: DaemonRpc,
@@ -68,10 +51,8 @@ async function assertDeadEngineTab(
   )
 }
 
-/** Fields a replacement rewrites on the row: the old conversation's identity, plus the engine pick. */
 const REWRITTEN = [...OLD_CONVERSATION, "vendor", "engineCommand"] as const
 
-/** Put the tab back as it was and end whatever the replacement started, so the tab reads dead again and the same handoff can be retried. */
 async function undoReplace(
   daemon: DaemonRpc,
   taskId: string,
@@ -93,12 +74,6 @@ async function undoReplace(
   }
 }
 
-/**
- * Repoint the dead tab at `command`'s engine with no conversation of its own, then
- * start it. Returns once the new engine's session is up, with the way to take it back:
- * the caller delivers the brief, and a delivery that fails calls it, so a failed handoff
- * costs the dead tab nothing (its conversation stays the one a retry briefs from).
- */
 export function replaceDeadTab(
   ctx: { readonly runtime: ApiRuntime; readonly daemon: DaemonRpc },
   task: SerializedTask,
@@ -115,8 +90,6 @@ export function replaceDeadTab(
       unknown
     >
     const protocol = command ? resolveCommandProtocol(command) : undefined
-    // A wrapper preset launches its own command under its protocol; a plain engine id needs no override,
-    // and the old tab's override must not survive onto a different engine.
     const set = protocol ? { vendor: protocol, ...(command !== protocol ? { engineCommand: command } : {}) } : undefined
     const unset = protocol && command === protocol ? [...OLD_CONVERSATION, "engineCommand"] : OLD_CONVERSATION
     const undo = () => undoReplace(daemon, task.id, tabId, before)
@@ -132,7 +105,6 @@ export function replaceDeadTab(
       repo: task.repo,
     }
     try {
-      // The brief is pasted next; a paste before the engine is a process of its own lands in the leftover shell.
       await runtime.reviveTab(daemon, target, tabId, worktree, { replaceExited: true, awaitEngine: true })
     } catch (error) {
       await undo().catch(() => {})

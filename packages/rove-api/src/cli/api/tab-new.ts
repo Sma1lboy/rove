@@ -1,13 +1,3 @@
-/**
- * Headless "new tab, no first message" (`rove api tab-new`): the plain shell
- * and the empty engine tab the TUI opens from its sidebar and picker.
- *
- * The row is opened BEFORE the spawn, by the daemon that mints its id
- * (`allocateTab` → `tabs.apply`), so the pty key `<taskId>::<tabId>` is
- * reserved the moment anything can see it. A refused or failed spawn takes the
- * row back.
- */
-
 import { engineLaunchArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/hosted-session.ts"
 import { launchReposOf, repoEnv, trustExtraRepos } from "@sma1lboy/rove-core/engine/multi-repo-launch.ts"
@@ -35,16 +25,10 @@ import { ApiError, type PromptTarget } from "./types.ts"
 export type NewTabKind = "shell" | "engine"
 
 export interface OpenedTab {
-  /** The persisted row, as an attached TUI should hold it. */
   readonly tab: TerminalTab
-  /** The pty-host key, `<taskId>::<tabId>`. */
   readonly session: string
 }
 
-/**
- * `open` attached to a session this call did not create (a live orphan held
- * the id the daemon minted). The row stays: the key's owner may be a real tab.
- */
 export function collision(taskId: string, key: string, retryArgs: readonly string[]): ApiError {
   return new ApiError(`session ${key} already existed; no new tab was created`, "TAB_COLLISION", {
     taskId,
@@ -65,7 +49,6 @@ async function openShell(
   type?: string,
 ) {
   const shell = resolveSessionShell()
-  // A shell task's first tab IS its shell: seeded as `tab-1`, never behind an engine tab-1 nobody asked for.
   const tab = home
     ? await seedShellHome(client, taskId, shell)
     : await allocateTab(client, taskId, { kind: "command", title: null, command: [shell] })
@@ -86,7 +69,6 @@ async function openShell(
     if (!createdFresh(open)) {
       throw collision(taskId, key, ["api", "tab-new", "--task-id", taskId, "--kind", "shell"])
     }
-    // The TUI types this once, on the spawn it creates; a mounted tab attaching later sees `created: false`.
     const repos = multiRepo ? await launchReposOf(client, taskId) : undefined
     await rpc.request("pty.write", { key, data: shellTabInput(taskId, tab.id, cwd, repos && repoEnv(repos)) })
     if (type !== undefined) await rpc.request("pty.write", { key, data: `${type}\r` })
@@ -96,15 +78,12 @@ async function openShell(
   return { tab, key }
 }
 
-/** Start the task's own engine in `tab-1`: a second conversation is a child task, never a second engine tab. */
 async function openEngine(client: TabsRpc, rpc: HostedSessionRpc, target: PromptTarget, cwd: string) {
   const taskId = target.id
   let tab: TerminalTab = await seedCanonicalTab(client, taskId)
   const key = `${taskId}::${tab.id}`
   const retryArgs = ["api", "tab-new", "--task-id", taskId, "--kind", "engine"]
   try {
-    // Pin the conversation id up front (same contract as the TUI) so a
-    // reattach after a pty-host restart resumes THIS conversation.
     const pinned = withPinnedSessionId(
       engineLaunchArgv({
         command: target.command,
@@ -114,7 +93,6 @@ async function openEngine(client: TabsRpc, rpc: HostedSessionRpc, target: Prompt
       }),
       target.vendor,
     )
-    // A hosted session can't answer a trust dialog; no-op for generic protocols.
     trustEngineWorktree(target.vendor, cwd)
     const repos = target.multiRepo ? await launchReposOf(client, taskId) : undefined
     trustExtraRepos(target.vendor, repos)
@@ -142,7 +120,6 @@ async function openEngine(client: TabsRpc, rpc: HostedSessionRpc, target: Prompt
         { session: key },
       )
     }
-    // The row as the daemon holds it now: with the session id the TUI needs.
     const marked = await markCliTabSession(client, taskId, tab.id, pinned.sessionId)
     tab = marked?.tabs.find((t) => t.id === tab.id) ?? tab
   } finally {
@@ -151,7 +128,6 @@ async function openEngine(client: TabsRpc, rpc: HostedSessionRpc, target: Prompt
   return { tab, key }
 }
 
-/** Allocate, spawn and persist one tab with no first message; the caller broadcasts it. */
 export async function openNewTab(
   client: TabsRpc,
   target: PromptTarget,

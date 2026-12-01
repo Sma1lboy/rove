@@ -1,8 +1,3 @@
-/**
- * Declarative verb registry; per-domain specs live in `verbs-*.ts`. The
- * `schema` verb lives here because it references VERBS/findVerb at load time.
- */
-
 import { DELIVERIES_VERB, REPORT_VERB } from "./handlers-delivery.ts"
 import { ENGINE_LIST_VERB } from "./handlers-engines.ts"
 import { ATTENTION_DISMISS_VERB, SHOULD_RUN_VERB } from "./handlers-runnability.ts"
@@ -28,23 +23,10 @@ import { REVIEW_VERBS } from "./verbs-review.ts"
 import { WORK_ITEM_VERBS } from "./verbs-work-items.ts"
 import { WORKTREE_VERBS } from "./verbs-worktree.ts"
 
-/**
- * The `schema` verb's handler — LEVELED so it never dumps everything by
- * default:
- *   - no flags  → compact index (groups + verb names + summaries, NO flags)
- *   - --verb N  → one verb's full flag detail
- *   - --group G → the verbs in one group (compact)
- *   - --all     → the complete spec (every verb AND every flag)
- *
- * Lives here, not in `./schema.ts`: {@link VERBS} is built at module load, and
- * a handler imported from a module that imports `VERBS` back would still be
- * `undefined` then.
- */
 async function handleSchema(ctx: VerbContext): Promise<unknown> {
   const verbName = ctx.args.str("verb")
   if (verbName) {
     const v = findVerb(verbName)
-    // Same rejection as `api <verb>`, including the RETIRED_VERBS recovery argv.
     if (!v) throw unknownVerbError(verbName)
     return verbSchema(v)
   }
@@ -54,14 +36,8 @@ async function handleSchema(ctx: VerbContext): Promise<unknown> {
   return schemaIndex()
 }
 
-/** Output the alias → canonical map so callers (and the schema) stay in sync. */
 export const VERB_ALIASES: Readonly<Record<string, string>> = { "spawn-task": "add" }
 
-/**
- * Removed verbs → the argv that replaces them. Not aliases: the successors
- * changed their flag contract, so an alias would silently accept superseded
- * flags. Fails loud with `UNKNOWN_VERB` + runnable `nextCommandArgs`.
- */
 const RETIRED_VERBS: Readonly<Record<string, { hint: string; nextCommandArgs: readonly string[] }>> = {
   "fan-out": {
     hint: "fan-out was folded into `add`: pass --count N (or --agents claude:2,codex:1) to spawn N parallel tasks of one prompt",
@@ -109,11 +85,6 @@ const SCHEMA_STEP = {
   nextCommandArgs: ["api", "schema"],
 } as const
 
-/**
- * Rejection for an unresolved verb; a {@link RETIRED_VERBS} name points at its
- * replacement instead of the schema index. Here, not in `api-cmd.ts`, so
- * `schema --verb` can reach it without a load-order cycle.
- */
 export function unknownVerbError(verbName: string): ApiError {
   const retired = RETIRED_VERBS[verbName]
   if (retired) {
@@ -122,11 +93,9 @@ export function unknownVerbError(verbName: string): ApiError {
       nextCommandArgs: [...retired.nextCommandArgs],
     })
   }
-  // BAD_VERB is the documented code for a name that never existed.
   return new ApiError(`unknown verb: ${verbName}`, "BAD_VERB", SCHEMA_STEP)
 }
 
-/** The `schema` verb spec — kept here because its handler references VERBS. */
 const SCHEMA_VERB: VerbSpec = {
   name: "schema",
   group: "discover",
@@ -145,8 +114,6 @@ const SCHEMA_VERB: VerbSpec = {
   handler: handleSchema,
 }
 
-// VERBS — ordered for help readability: discovery, reads, create, drive,
-// feedback, issues/routine/workitems, edit, lifecycle, worktree.
 export const VERBS: readonly VerbSpec[] = [
   SCHEMA_VERB,
   ENGINE_LIST_VERB,
@@ -176,14 +143,8 @@ export const VERBS: readonly VerbSpec[] = [
   MACHINE_UPDATE_VERB,
 ]
 
-/** Verb names in canonical order (schema/help/tests). */
 export const API_VERBS = VERBS.map((v) => v.name)
 
-/**
- * Verb groups for leveled exploration, DERIVED from `VerbSpec.group` (a closed
- * union, so an ungrouped verb is a type error). Group order follows
- * {@link VERB_GROUP_IDS}; verbs within a group follow {@link VERBS}.
- */
 export const VERB_GROUPS: Readonly<Record<VerbGroup, readonly string[]>> = (() => {
   const byGroup = Object.fromEntries(VERB_GROUP_IDS.map((g) => [g, [] as string[]])) as Record<VerbGroup, string[]>
   for (const v of VERBS) byGroup[v.group].push(v.name)

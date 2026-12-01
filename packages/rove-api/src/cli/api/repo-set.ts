@@ -1,10 +1,3 @@
-/**
- * `add --repo A --repo B [--base-for REPO=REF]`: the repos a task spans. The
- * first `--repo` is the primary; the rest become the task's `extraRepos`. The
- * daemon enforces the same rules (`planExtraRepos`) — checking here first names
- * the offending flag instead of surfacing a bare RPC refusal.
- */
-
 import { errorMessage, isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { cloneDirFor, cloneRepo, parseRepoRef } from "@sma1lboy/rove-core/machines/repo-ref.ts"
 import { addSavedRepo, isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
@@ -13,23 +6,16 @@ import { MULTI_REPO_CAP, repoNameOf, uniqueRepoName } from "@sma1lboy/rove-daemo
 import { ApiError, type VerbContext, helpStep } from "./types.ts"
 import { resolveLocalRepo } from "./verbs-repo-match.ts"
 
-/** One extra repo as `task.create` takes it. */
 export interface ExtraRepoWire {
   readonly repo: string
   readonly baseRef?: string
 }
 
-/** What the repo flags add to a create beyond the primary repo. */
 export interface RepoSetFields {
   readonly extraRepos: readonly ExtraRepoWire[]
-  /** The primary's base from `--base-for`, when it named the primary. */
   readonly primaryBaseRef?: string
 }
 
-/**
- * One `--repo` value as a checkout path: a path as given, a repo id (`owner/name`, a URL) as this
- * machine's checkout of it — cloned first with `--clone`, else a NO_LOCAL_CHECKOUT naming the fix.
- */
 export async function resolveRepoFlag(ctx: VerbContext, raw: string): Promise<string> {
   const ref = parseRepoRef(raw, ctx.caller.cwd ?? process.cwd())
   if (ref.kind === "path") return ctx.args.repoPath("repo", raw)
@@ -53,7 +39,6 @@ export async function resolveRepoFlag(ctx: VerbContext, raw: string): Promise<st
   }
 }
 
-/** The task's other repos (every `--repo` after the first), validated and with their `--base-for` refs. */
 export async function resolveRepoSet(
   ctx: VerbContext,
   primary: string,
@@ -122,7 +107,6 @@ export async function resolveRepoSet(
     const ref = spec.slice(eq + 1)
     if (eq <= 0 || !ref)
       throw new ApiError(`--base-for ${JSON.stringify(spec)} must be REPO=REF`, "BAD_FLAG", helpStep("add"))
-    // A path key is compared by git root: `/tmp/x` and the `/private/tmp/x` the repo is stored under are one repo.
     const keyRoot = key.includes("/") ? await runtime.resolveRepoRoot(args.repoPath("base-for", key)) : undefined
     let target: (typeof repos)[number] | undefined
     for (const r of repos) {

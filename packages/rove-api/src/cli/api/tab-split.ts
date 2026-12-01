@@ -1,15 +1,3 @@
-/**
- * Headless split-pane edits (`rove api tab-split`): the TUI's ctrl+\ / ctrl+= /
- * ctrl+w / F2 / F5 on a tab's split tree, for clients with no TUI of their own.
- *
- * Same model as `TerminalSplit`: the layout is the tab's persisted `splitTree`
- * (stored through the daemon's `tabs.apply`), every leaf beyond `leaf-1` is its own
- * hosted login shell under `<taskId>::<tabId>::leaf-N`, and a closed tab's
- * teardown already sweeps those keys. The shell is always the login shell: no
- * caller supplies a command line. An attached TUI hears the new row over
- * `tab.add` (`absorbTab` merges the tree).
- */
-
 import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/hosted-session.ts"
 import { initialSplit, leaves, removeLeaf, renameLeaf, splitActive } from "@sma1lboy/rove-core/tabs/split-core.ts"
 import { type TabsRpc, patchTabSplit, readDaemonTabs } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
@@ -30,26 +18,20 @@ import { ensureHostFor, sessionFailed } from "./session-failed.ts"
 import { ApiError } from "./types.ts"
 
 export type SplitEdit =
-  /** Split `from` (the leaf with focus) toward `orientation`; `size` is that leaf's cells, for the min-pane gate. */
   | {
       kind: "open"
       orientation: "row" | "column"
       from: string
       size?: { cols: number; rows: number }
-      /** A plugin pane's argv and label; omitted = a login shell. */
       command?: { argv: readonly string[]; title: string }
     }
   | { kind: "close"; leaf: string }
   | { kind: "rename"; leaf: string; title: string }
-  /** F5: kill the leaf's shell and spawn a fresh login shell in the same worktree. */
   | { kind: "reset"; leaf: string; size?: { cols: number; rows: number } }
 
 export interface SplitOutcome {
-  /** The tab row as persisted after the edit. */
   readonly tab: TerminalTab
-  /** The leaf the edit created or acted on. */
   readonly leaf: string
-  /** False = the tree is unchanged (too small to split, or the leaf was already gone). */
   readonly changed: boolean
 }
 
@@ -69,11 +51,6 @@ function locate(taskId: string, tabId: string, state: TabsState | undefined): { 
   return { state, tab }
 }
 
-/**
- * Edit the tab's tree as the daemon holds it and store the result as one
- * `patch` of `splitTree` (`tabs.apply`); `edit` returns the next tree, or the
- * same one for a no-op (nothing is sent).
- */
 async function editTree(
   client: TabsRpc,
   taskId: string,
@@ -85,7 +62,6 @@ async function editTree(
   const after = edit(before)
   if (after === before) return { tab, before, after }
   const saved = await patchTabSplit(client, taskId, tabId, collapseSplit(after))
-  // Gone in between (another client closed it): the same miss as before the read.
   if (!saved) throw tabNotFound(taskId, tabId)
   return { tab: saved, before, after }
 }
@@ -103,7 +79,6 @@ async function openLeafShell(
     defaultColors: readPersistedTerminalDefaultColors(),
     ...(opts.size ? { cols: opts.size.cols, rows: opts.size.rows } : {}),
   })
-  // A shell TAB exports its ids once, on the spawn it creates (as `tab-new`).
   if (opts.identity) await rpc.request("pty.write", { key, data: opts.identity })
   await rpc.request("pty.detach", { key }).catch(() => {})
 }
@@ -172,7 +147,6 @@ export async function splitTab(
           })
         }
         const key = splitLeafPtyKey(tabPtyKeyFor(taskId, tab), edit.leaf)
-        // Wait: the key must be gone before the open, or the dying session pins it.
         await killTaskSessions(host.rpc, [key], { wait: true })
         await openLeafShell(host.rpc, key, worktree, {
           size: edit.size,

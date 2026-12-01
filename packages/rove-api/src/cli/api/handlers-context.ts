@@ -1,13 +1,3 @@
-/**
- * `context` — the ONE read a coordinating agent runs at the start of every
- * turn. Composition only: five existing daemon reads folded into one payload;
- * no new state or writer.
- *
- * Paid in tokens on EVERY coordinator turn, so a task row carries five facts
- * and a group (`context-view.ts`), and liveness is ONE fleet-wide `pty.list`
- * rather than `collect`'s per-task `taskTabs` hop.
- */
-
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import type { AttentionInboxItem, Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -23,7 +13,6 @@ import { F } from "./flags.ts"
 import { daemonOf, repoFilter } from "./handler-helpers.ts"
 import type { ApiRuntime, VerbContext, VerbSpec } from "./types.ts"
 
-/** A daemon read whose absence must stay distinguishable from "empty". */
 async function tryRead<T>(read: () => Promise<T>): Promise<T | null> {
   try {
     return await read()
@@ -32,8 +21,6 @@ async function tryRead<T>(read: () => Promise<T>): Promise<T | null> {
   }
 }
 
-/** What `context` reads, minus argv: `repo: null` is the whole fleet (every
- *  repo's tasks, no field notes — notes are per-repo). */
 export interface LoadContextOptions {
   readonly repo: string | null
   readonly limit: number
@@ -45,7 +32,6 @@ export async function loadContext(
   opts: LoadContextOptions,
 ): Promise<{ payload: ContextPayload; unresolvableRepos: readonly string[]; gatesUnreadable: boolean }> {
   const { tasks: allTasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
-  // Throws on an unresolvable `--repo`; unresolvable task repos are named.
   const filter =
     opts.repo === null
       ? null
@@ -56,15 +42,12 @@ export async function loadContext(
         )
   const inScope = (repo: string): boolean => filter === null || filter.matches(repo)
 
-  // Before the unit-of-work filter: inbox items about `dir` sessions still count.
   const repoTaskIds = new Set(allTasks.filter((task) => inScope(task.repo)).map((task) => task.id))
 
   const tasks = allTasks.filter(
     (task) =>
-      // Only worktree tasks are units of work (not `dir`).
       (task.kind ?? "task") === "task" &&
       inScope(task.repo) &&
-      // Being removed = spent; a FAILED deletion is waiting on a person.
       task.deletion?.phase !== "queued" &&
       task.deletion?.phase !== "running",
   )
@@ -81,11 +64,7 @@ export async function loadContext(
     repo: filter?.target ?? "*",
     tasks,
     activity: inspect?.activity?.tasks ?? null,
-    // `null` = host unreachable; an empty set DOES refute a stale `running`.
     liveTaskIds: liveTaskIds ?? null,
-    // Routine episodes (`taskId: null`) have no repo and are never filtered
-    // out — a routine misfiring forever must not hide. Gates get their own
-    // list below; their Inbox rows would repeat them.
     attention: (inbox?.items ?? []).filter(
       (item) => item.state !== "decision_needed" && (item.taskId === null || repoTaskIds.has(item.taskId)),
     ),

@@ -1,9 +1,3 @@
-/**
- * `review-comments` — the unresolved review threads on a task's PR, each with
- * its file and line, so an agent can work through review feedback from the
- * shell. The daemon runs `gh`; this verb only validates and passes through.
- */
-
 import type { PrReviewCommentsResult } from "@sma1lboy/rove-daemon/daemon/pr-review-comments"
 import { F } from "./flags.ts"
 import { daemonOf } from "./handler-helpers.ts"
@@ -12,7 +6,6 @@ import type { VerbContext, VerbSpec } from "./types.ts"
 async function handleReviewComments(ctx: VerbContext): Promise<unknown> {
   const daemon = daemonOf(ctx)
   const taskId = ctx.args.require("task-id")
-  // An unknown task fails here with TASK_NOT_FOUND rather than reading as "no PR".
   await daemon.request("task.get", { taskId })
   const res = await daemon.request<PrReviewCommentsResult & { prNumber: number | null }>("pr.reviewComments", {
     taskId,

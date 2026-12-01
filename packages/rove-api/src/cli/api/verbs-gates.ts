@@ -1,8 +1,3 @@
-/**
- * Decision-gate verbs: a task asks its owner a question, the owner's answer
- * routes back into the engine tab. Specs spread into {@link VERBS}.
- */
-
 import { F } from "./flags.ts"
 import { gateAnswer, gateRaise, gateWithdraw, gates } from "./handlers-gates.ts"
 import type { VerbSpec } from "./types.ts"

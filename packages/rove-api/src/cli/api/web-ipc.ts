@@ -1,9 +1,3 @@
-/**
- * Local IPC client from `rove api web` to `rove-desktop`'s browser socket
- * (`defaultDesktopBrowserSocketPath`). Speaks newline-delimited JSON and raises a typed
- * `DESKTOP_UNAVAILABLE` error when the desktop shell is not running.
- */
-
 import { createConnection } from "node:net"
 import { defaultDesktopBrowserSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
 import { ApiError } from "./types.ts"

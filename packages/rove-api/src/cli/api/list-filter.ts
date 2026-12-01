@@ -1,8 +1,3 @@
-/**
- * `list --repo/--status/--activity`: narrow the task list to what a caller is
- * looking for. Filters AND together; values inside one csv flag OR together.
- */
-
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { TASK_ACTIVITY_STATES } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -36,7 +31,6 @@ export function csvOf(
   return new Set(values)
 }
 
-/** `null` when no filter flag was passed, so the unfiltered response stays byte-identical. */
 export function listFilters(ctx: VerbContext): ListFilters | null {
   const repo = ctx.args.path("repo")
   const statuses = csvOf(ctx, "status", TASK_STATUSES)
@@ -54,7 +48,6 @@ export async function filterTaskList(
   tasks: Array<SerializedTask & { activity?: ActivityView }>
   unresolvableRepos?: readonly string[]
 }> {
-  // A path is only meaningful on this machine, so another machine's task never matches --repo.
   const isLocal = (t: SerializedTask) => !t.origin || t.origin.machineId === "local"
   const repo = filters.repo
     ? await repoFilter(
@@ -69,7 +62,6 @@ export async function filterTaskList(
   let out: Array<SerializedTask & { activity?: ActivityView }> = kept
   if (filters.activities) {
     const wanted = filters.activities
-    // A state Rove cannot read (no engine yet, a remote machine's task) never matches.
     const registry = await readActivityRegistry(daemon)
     const local = kept.filter(isLocal)
     const views = await Promise.all(local.map((t) => activityView(registry, t)))
@@ -84,7 +76,6 @@ export async function filterTaskList(
   }
 }
 
-// `satisfies` makes tsc fail when SerializedTask gains or loses a key, so `--fields` never drifts from the wire.
 const TASK_FIELDS = {
   id: true,
   title: true,
@@ -136,16 +127,13 @@ const TASK_FIELDS = {
   updatedAt: true,
 } satisfies Record<keyof SerializedTask, true>
 
-/** Every name `list --fields` accepts: the task's own keys plus the ones `list` adds. */
 export const LIST_FIELDS: readonly string[] = [...Object.keys(TASK_FIELDS), "repoCount", "activity"]
 
-/** `--fields a,b`: the keys each task row keeps, or `undefined` for the full row. */
 export function listFields(ctx: VerbContext): readonly string[] | undefined {
   const fields = csvOf(ctx, "fields", LIST_FIELDS)
   return fields ? [...fields] : undefined
 }
 
-/** Keeps only `fields` on each row; a key a task does not carry stays absent rather than `null`. */
 export function projectTasks<T extends object>(tasks: readonly T[], fields: readonly string[]): Partial<T>[] {
   return tasks.map((task) => {
     const row: Record<string, unknown> = {}

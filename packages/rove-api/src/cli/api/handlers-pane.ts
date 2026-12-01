@@ -1,9 +1,3 @@
-/**
- * `rove api pane-open` — open a terminal pane in a task's workspace over the
- * daemon's `tab.open` channel (same wire as `rove plugin pane open`). The
- * attached TUI performs the split/tab; the daemon only validates + broadcasts.
- */
-
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { SHELL_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/title.ts"
@@ -66,17 +60,11 @@ export const PANE_VERB: VerbSpec = {
   ],
   handler: async (ctx) => {
     const client = daemonOf(ctx)
-    // `startup.ts` mirrors ROVE_* onto ROVE_* at the CLI boundary, so
-    // this also honours $ROVE_TASK_ID.
     const taskId = ctx.args.str("task-id") ?? process.env.ROVE_TASK_ID ?? (await resolveActiveTaskId(client))
     if (!taskId) {
-      // MISSING_TARGET, not TASK_NOT_FOUND: no id was GIVEN (same as
-      // read-output / send / collect).
       throw new ApiError("no target task: pass --task-id (no $ROVE_TASK_ID, no active task)", "MISSING_TARGET")
     }
     const command = ctx.args.str("command")
-    // Interactive login shell, as the engine tab (session-launch.ts), so the
-    // pane sees the same PATH/exports.
     const shell = resolveSessionShell()
     const argv = command ? [shell, "-ilc", command] : [shell, "-il"]
     const title = ctx.args.str("title") ?? (command ? (command.trim().split(/\s+/)[0] ?? "shell") : "shell")
@@ -89,7 +77,6 @@ export const PANE_VERB: VerbSpec = {
       placement: ctx.args.str("placement") ?? "split",
       direction: ctx.args.str("direction") ?? "right",
     })) as Record<string, unknown> | undefined
-    // Echo the resolved title: `pane-close --title` must match it.
     return { ...reply, title }
   },
 }
@@ -119,7 +106,6 @@ export const PANE_CLOSE_VERB: VerbSpec = {
     const client = daemonOf(ctx)
     const taskId = ctx.args.str("task-id") ?? process.env.ROVE_TASK_ID ?? (await resolveActiveTaskId(client))
     if (!taskId) {
-      // MISSING_TARGET, not TASK_NOT_FOUND: no id was GIVEN.
       throw new ApiError("no target task: pass --task-id (no $ROVE_TASK_ID, no active task)", "MISSING_TARGET")
     }
     const tabId = ctx.args.str("tab")
@@ -150,7 +136,6 @@ export const TAB_CLOSE_VERB: VerbSpec = {
     const taskId = ctx.args.require("task-id")
     const tabId = ctx.args.require("tab")
     const daemon = daemonOf(ctx)
-    // Still asked first: a mounted TUI kills the PTY and runs its own close flow.
     const reply = await daemon.request<{ handled?: boolean }>("terminalTab.close", { taskId, tabId })
     if (reply.handled) return { ok: true, taskId, tabId, handledBy: "tui" }
     const result = await ctx.runtime.closeTerminalTab(daemon, taskId, tabId)
@@ -160,7 +145,6 @@ export const TAB_CLOSE_VERB: VerbSpec = {
 
 type TabNewKind = NewTabKind | LaunchSpec["kind"]
 
-/** `editor` / `pane` / `viewport`: tabs whose command Rove resolves itself (see `tab-launch.ts`). */
 async function launchKind(ctx: VerbContext, daemon: DaemonRpc, task: SerializedTask, kind: LaunchSpec["kind"]) {
   const taskId = task.id
   const worktree = taskCwd(task)
@@ -182,10 +166,8 @@ async function launchKind(ctx: VerbContext, daemon: DaemonRpc, task: SerializedT
     spec = { kind, taskId, view: { id: viewId, worktree: shown.worktreePath } }
   }
   const launched = await ctx.runtime.launchTab(daemon, spec)
-  // The daemon already holds the row (and published it on `tabs.changed`); this announces it on `tab.add`.
   const reply = await daemon.request<{ clients?: number }>("terminalTab.add", { taskId, tab: launched.tab })
   if (launched.replaces) {
-    // The TUI's close path when one is attached, else the headless one (as `tab-close`).
     const closed = await daemon.request<{ handled?: boolean }>("terminalTab.close", {
       taskId,
       tabId: launched.replaces,
@@ -204,11 +186,6 @@ async function launchKind(ctx: VerbContext, daemon: DaemonRpc, task: SerializedT
   }
 }
 
-/**
- * A new shell is its own row: a shared child of `task` (same directory) whose `tab-1` is the login
- * shell. A task with no tab yet is the exception when it is a fresh Ungrouped one or the caller asks
- * (`asOwn`): its shell then IS the task.
- */
 async function openShellTab(ctx: VerbContext, daemon: DaemonRpc, task: SerializedTask, type?: string, asOwn = false) {
   const taskId = task.id
   const own = (isUngrouped(task) || asOwn) && ((await readDaemonTabs(daemon, taskId))?.tabs.length ?? 0) === 0
@@ -337,11 +314,9 @@ export const TAB_NEW_VERB: VerbSpec = {
       )
     }
     const task = await taskToActOn(daemon, taskId)
-    // The last engine picked; the task's own when it is the same, so its model and effort carry over.
     const preferred = latest ? resolvePreferredVendor() : undefined
     const command = ctx.args.str("command") || (preferred && preferred !== task.vendor ? preferred : undefined)
     if (kind === "editor" || kind === "pane" || kind === "viewport") return launchKind(ctx, daemon, task, kind)
-    // The first conversation lives in the task's own `tab-1`; a later one is a shared child.
     if (kind === "engine") {
       return withFirstConversationLock(taskId, async () => {
         const home = await conversationHome(daemon, ctx.runtime, task, command)
@@ -354,7 +329,6 @@ export const TAB_NEW_VERB: VerbSpec = {
           modelEffort: home.task.modelEffort,
           model: home.task.model,
           repo: home.task.repo,
-          // A shared child runs in the task's workspace, extra repos included.
           ...(task.extraRepos?.length ? { multiRepo: true } : {}),
         }
         if (!home.child) {
@@ -458,7 +432,6 @@ export const TAB_SPLIT_VERB: VerbSpec = {
             ? { kind: "reset", leaf, size }
             : { kind: "close", leaf }
     const out = await ctx.runtime.splitTab(daemon, taskId, tabId, taskCwd(task), edit)
-    // The daemon already holds the tree (and published it on `tabs.changed`); this announces it on `tab.add`.
     const reply = out.changed
       ? await daemon.request<{ clients?: number }>("terminalTab.add", { taskId, tab: out.tab })
       : {}

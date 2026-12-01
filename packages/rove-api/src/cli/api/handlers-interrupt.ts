@@ -1,17 +1,3 @@
-/**
- * `interrupt` — stop the turn an engine is in the middle of, keeping the
- * conversation and worktree (unlike `tab-close`/`delete`; `send` can't reach
- * a busy composer).
- *
- * A plain `pty.write` of the engine's own declared bytes
- * (`EngineCapabilities.interruptSequence`). Undeclared engines are refused,
- * never guessed at: Esc and ctrl-C mean opposite things across engines and
- * one of them quits.
- *
- * `--group`/`--all` interrupt only tabs whose own activity is `running`: the
- * same bytes on an idle composer are not a no-op (a second Esc rewinds).
- */
-
 import { openHostedSessionHost } from "@sma1lboy/rove-core/engine/hosted-session.ts"
 import { findHostedEngineKey, listHostedSessions } from "@sma1lboy/rove-core/engine/hosted-session.ts"
 import { getCapabilities } from "@sma1lboy/rove-core/engine/registry.ts"
@@ -32,10 +18,6 @@ interface InterruptTask {
   readonly ptyAlias?: AliasRef
 }
 
-/**
- * The bytes for this task's engine, or a typed refusal — `UNSUPPORTED` for a
- * `generic` protocol engine, whose spelling of "cancel" nothing knows.
- */
 function interruptSequenceFor(task: InterruptTask): string {
   const vendor = task.vendor as VendorId | undefined
   const sequence = vendor ? getCapabilities(vendor)?.interruptSequence : undefined
@@ -61,7 +43,6 @@ async function interruptTask(ctx: VerbContext): Promise<unknown> {
   return interruptMany(ctx, groupId)
 }
 
-/** Every running member of a round (or of the machine); a member's refusal is recorded, not thrown. */
 async function interruptMany(ctx: VerbContext, groupId: string | undefined): Promise<unknown> {
   const daemon = daemonOf(ctx)
   const { tasks } = await daemon.request<{ tasks: { id: string; groupId?: string; ptyAlias?: AliasRef }[] }>(
@@ -117,8 +98,6 @@ async function interruptMany(ctx: VerbContext, groupId: string | undefined): Pro
 
 async function interruptOne(ctx: VerbContext, taskId: string, tabFlag: string | undefined) {
   const { task } = await daemonOf(ctx).request<{ task: InterruptTask }>("task.get", { taskId })
-  // Before opening the pty host, so UNSUPPORTED doesn't depend on whether a
-  // host happens to be up.
   const sequence = interruptSequenceFor({ ...task, id: taskId })
 
   const host = await openHostedSessionHost()
@@ -131,7 +110,6 @@ async function interruptOne(ctx: VerbContext, taskId: string, tabFlag: string | 
   }
   try {
     const sessions = await listHostedSessions(host.rpc)
-    // A migrated child's tab is the parent-keyed PTY; a PTY another task's alias claims is not this task's to stop.
     const scope = await ptyScopeOf(daemonOf(ctx), task)
     const key = tabFlag
       ? hostedKeyFor(taskId, tabFlag, scope)
@@ -149,8 +127,6 @@ async function interruptOne(ctx: VerbContext, taskId: string, tabFlag: string | 
       )
     }
     await host.rpc.request("pty.write", { key, data: sequence })
-    // `interrupted` is the WRITE, not the effect; the effect shows in
-    // `collect`'s `.activity.state`.
     return {
       ok: true,
       taskId,

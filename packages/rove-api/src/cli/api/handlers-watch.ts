@@ -1,19 +1,7 @@
-/**
- * `watch` — block until a task's engine or its PR reaches a state, instead of
- * polling `collect`. A subscription to `engine-state` (which includes `dead`,
- * written from the pty exit record since a killed engine fires no hook) and,
- * for PR states, `task.snapshot` (which carries the daemon-polled `prStatus`),
- * with a filter and an exit condition — deliberately not a general event bus.
- *
- * Output is a STREAM: one NDJSON line per transition, then the usual single
- * result object when the watch ends.
- */
-
 import type { ChannelName } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 
-/** Mirrors rove-daemon's `TaskActivityState`, so an `--until` typo is refused instead of waiting forever. */
 const WATCHABLE_STATES = [
   "idle",
   "running",
@@ -24,7 +12,6 @@ const WATCHABLE_STATES = [
   "dead",
 ] as const
 
-/** States read from the task's polled PR, not its engine; a task can be in several at once. */
 const PR_STATES = ["ci_pending", "ci_passing", "ci_failing", "pr_conflicting", "pr_merged", "pr_closed"] as const
 
 const VALID_STATES: readonly string[] = [...WATCHABLE_STATES, ...PR_STATES]
@@ -37,7 +24,6 @@ interface PrStatusView {
   readonly lastCheckedAt?: string
 }
 
-/** The PR states a task's last polled status puts it in. */
 function prStatesOf(pr: PrStatusView | undefined): string[] {
   if (!pr) return []
   const states: string[] = []
@@ -50,7 +36,6 @@ function prStatesOf(pr: PrStatusView | undefined): string[] {
   return states
 }
 
-/** How often the watch proves the daemon is still there. */
 const HEARTBEAT_MS = 5_000
 const DEFAULT_TIMEOUT_MS = 300_000
 
@@ -112,15 +97,9 @@ async function watch(ctx: VerbContext): Promise<unknown> {
   return await new Promise((resolve, reject) => {
     let settled = false
     let events = 0
-    /**
-     * Dedupes (task, tab, state, at). A SET, not a last-seen key: tab-level
-     * and task-rollup publishes interleave (`tab-1 running` / `running` /
-     * `tab-1 running`). Capped far above any plausible burst.
-     */
     const seen = new Set<string>()
     const SEEN_CAP = 512
 
-    // Closes over `off`/`deadline`/`heartbeat` declared below; every caller fires after setup.
     const finish = (fn: () => void): void => {
       if (settled) return
       settled = true
@@ -169,8 +148,6 @@ async function watch(ctx: VerbContext): Promise<unknown> {
       record(event)
     })
 
-    // A snapshot repeats every task on any change, so only a PR state a task
-    // newly entered is a transition; the replayed first snapshot enters them all.
     const prSeen = new Map<string, ReadonlySet<string>>()
     const offPr = watchesPr
       ? daemon.onChannel("task.snapshot", (payload) => {
@@ -207,8 +184,6 @@ async function watch(ctx: VerbContext): Promise<unknown> {
       )
     }, timeoutMs)
 
-    // A dead daemon is silence, indistinguishable from "still working". The
-    // heartbeat names it — including an open-but-wedged socket no close event reports.
     const heartbeat = setInterval(() => {
       daemon.request("daemon.status").catch(() => {
         finish(() =>

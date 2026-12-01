@@ -1,11 +1,3 @@
-/**
- * `publish`: hand a task's work back through the remote rather than merging it
- * here. Pushes the task's branch from its worktree and opens (or finds) its PR
- * with `gh`. It is what `land` means for a task that lives on another machine:
- * the hub never sees that worktree, so the branch travels through the remote
- * (`machines/forward.ts` turns a forwarded `land` into this).
- */
-
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { runAsync } from "@sma1lboy/rove-core/lib/run-async.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -14,7 +6,6 @@ import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 import { attachSessionPr } from "./verbs-pr.ts"
 
-/** The PR is the deliverable: record it on the task's row, but a failed attach must not hide a PR that exists. */
 async function published(ctx: VerbContext, taskId: string, branch: string, url: string): Promise<unknown> {
   const attached = await attachSessionPr(ctx, taskId, url).then(
     () => ({}),

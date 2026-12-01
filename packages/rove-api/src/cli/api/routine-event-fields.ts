@@ -1,9 +1,3 @@
-/**
- * Shared `--event` / `--event-*` flag definitions and payload builders for
- * `routine-create` and `routine-update`. Mirrors `routine-engine-fields.ts` so
- * `verbs-automations.ts` stays focused on verb wiring.
- */
-
 import {
   AUTOMATION_EVENT_KINDS,
   type AutomationEventFilter,
@@ -72,11 +66,6 @@ function readEventFilter(ctx: VerbContext): AutomationEventFilter | undefined {
   }
 }
 
-/**
- * Build `{ eventTriggers }` from `--event` and `--event-*`.
- * On update, `--event ''` sends `{ eventTriggers: null }` to clear.
- * Passing `--event-branch`/`--event-name`/`--event-action` without `--event` is refused so filters are never dropped.
- */
 export function eventTriggersPayload(ctx: VerbContext): { eventTriggers?: AutomationEventTrigger[] | null } {
   const hasFilter =
     ctx.args.present("event-branch") || ctx.args.present("event-name") || ctx.args.present("event-action")

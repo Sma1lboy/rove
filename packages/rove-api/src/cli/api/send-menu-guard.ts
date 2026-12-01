@@ -1,13 +1,3 @@
-/**
- * `send` refuses a tab whose engine is showing an approval or question menu. A send is a paste plus
- * Enter: the menu ignores the paste and Enter confirms its highlighted option (an approval), while
- * the pasted text waits in the engine's input and rides along with the next message. Answering
- * "No" this way approved the command. The daemon judges it (`send.check`) with the rule the prompt
- * queue pastes under: the tab's `needs-input` row status (so a question a client just answered with
- * keys no longer refuses), or a rest that came straight from a menu (a stray Stop). A tab that only
- * just came to rest is read again once a menu event trailing the Stop could have landed.
- */
-
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/row-status-store"
 import type { ActivityView } from "./activity-view.ts"
@@ -30,14 +20,11 @@ async function checkMenu(
       ...(tab ? { tabId: tab } : {}),
     })
     return { waiting: reply.awaiting.length > 0 ? reply.awaiting : null, settleMs: reply.settleMs }
-  } catch {
-    // An older daemon: its row status is all there is.
-  }
+  } catch {}
   let tabs: RowStatusPayload["tasks"][string]["tabs"] | undefined
   try {
     tabs = (await daemon.request<RowStatusPayload>("status.list")).tasks[taskId]?.tabs
   } catch {
-    // No row status either: the ledger is all there is.
     return { waiting: fallback?.state === "permission_needed" ? (tab ? [tab] : []) : null, settleMs: 0 }
   }
   const waiting = Object.entries(tabs ?? {})
@@ -46,10 +33,6 @@ async function checkMenu(
   return { waiting: waiting.length > 0 ? waiting : null, settleMs: 0 }
 }
 
-/**
- * Tabs of `taskId` showing a menu: `tab` alone when named, else any of the task's tabs. A tab that just
- * came to rest waits out the daemon's settle window and is read again, right before the caller pastes.
- */
 export async function tabsAwaitingChoice(
   daemon: DaemonRpc,
   taskId: string,

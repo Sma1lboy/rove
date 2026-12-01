@@ -1,10 +1,3 @@
-/**
- * The `edit` verb group: `update`, the one verb that changes a task's
- * METADATA — title, branch, engine command/model/effort, pin, status + worker
- * report, progress line — or with `--tab` one Terminal Tab's name. Each spec's own `group`
- * field, not this file, decides where it lists; specs spread into {@link VERBS}.
- */
-
 import path from "node:path"
 import { GENERIC_PROTOCOL, resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
@@ -40,12 +33,6 @@ const TASK_FIELDS = [
 const REPORT_FLAGS = ["report-branch", "report-pr", "report-summary"] as const
 const PROGRESS_MAX = 300
 
-/**
- * `--tab` renames through the daemon's tab store (`tabs.apply`), which every
- * attached TUI follows on `tabs.changed`; the `terminalTab.rename` broadcast
- * after it is kept for older listeners. `setTabTitle` is idempotent, so no
- * request/reply broker is needed (unlike `tab-close`).
- */
 async function renameTab(ctx: VerbContext, taskId: string, tabId: string): Promise<unknown> {
   const title = ctx.args.str("title")
   const others = [...TASK_FIELDS, ...REPORT_FLAGS].filter((f) => f !== "title" && ctx.args.str(f) !== undefined)
@@ -65,7 +52,6 @@ async function renameTab(ctx: VerbContext, taskId: string, tabId: string): Promi
   return { ok: true, taskId, tabId, title, renamed: true, clients: reply.clients ?? 0 }
 }
 
-/** `--task-id`, else the caller's own verified session (so an agent can act on the task it runs in). */
 export async function resolveTarget(ctx: VerbContext, verb = "update"): Promise<string> {
   const explicit = ctx.args.str("task-id")
   if (explicit) return explicit
@@ -80,7 +66,6 @@ export async function resolveTarget(ctx: VerbContext, verb = "update"): Promise<
   return self.taskId
 }
 
-/** `--project`'s repo: the main checkout of the git repo PATH sits in, checked before anything is written. */
 async function projectRoot(ctx: VerbContext): Promise<string | undefined> {
   const raw = ctx.args.str("project")?.trim()
   if (raw === undefined) return undefined
@@ -94,13 +79,8 @@ async function projectRoot(ctx: VerbContext): Promise<string | undefined> {
   return root
 }
 
-/** `--parent none`: promote to top level. */
 const NO_PARENT = "none"
 
-/**
- * `--group G --parent Y`: every task of one fan-out round moves under Y. A member's refusal is RECORDED, not
- * thrown (as `delete --group`): aborting would hide which of N already moved.
- */
 async function reparentGroup(ctx: VerbContext, groupId: string): Promise<unknown> {
   const parent = ctx.args.str("parent")
   const stray = ["task-id", "tab", ...TASK_FIELDS.filter((f) => f !== "parent"), ...REPORT_FLAGS].filter(
@@ -158,16 +138,10 @@ async function reparentGroup(ctx: VerbContext, groupId: string): Promise<unknown
   return { ok: failures === 0, groupId, count: members.length, failures, results }
 }
 
-/**
- * Validate every field, then apply them one RPC at a time: the parent move first (the daemon's tree rules
- * refuse before anything is written), then the git-side branch rename, the engine, and plain metadata.
- * Not atomic — a refusal mid-way names what already applied.
- */
 async function updateTask(ctx: VerbContext): Promise<unknown> {
   const group = ctx.args.str("group")
   if (group !== undefined) return reparentGroup(ctx, group)
   const tabId = ctx.args.str("tab")
-  // A tab lives in the snapshot of the task that owns its PTY, which a migrated child's own id does not name.
   const taskId = tabId !== undefined ? ctx.args.require("task-id") : await resolveTarget(ctx)
   if (tabId !== undefined) return renameTab(ctx, taskId, tabId)
 
@@ -183,7 +157,6 @@ async function updateTask(ctx: VerbContext): Promise<unknown> {
   const requireReport = ctx.args.enumOf<"on" | "off">("require-report")
   const autoFixCi = ctx.args.enumOf<"on" | "off">("auto-fix-ci")
   const status = ctx.args.enumOf<TaskStatus>("status")
-  // `--progress ''` clears, so it counts as present even though `str` folds it to absent.
   const progress = ctx.args.present("progress") ? (ctx.args.str("progress") ?? "") : undefined
   const report = {
     reportBranch: ctx.args.str("report-branch"),
@@ -225,7 +198,6 @@ async function updateTask(ctx: VerbContext): Promise<unknown> {
   let engine: VendorId | undefined
   if (model !== undefined || effort !== undefined) {
     task = (await daemon.request<{ task: SerializedTask }>("task.get", { taskId })).task
-    // Judged against the engine the task WILL run, so `--command codex --effort high` works in one call.
     engine = taskEngine(command ? { ...task, command } : task)
     const recover = ["api", "get-task", "--task-id", taskId]
     if (model !== undefined) assertEngineAcceptsModel(engine, model, recover)
@@ -251,7 +223,6 @@ async function updateTask(ctx: VerbContext): Promise<unknown> {
   }
 
   let reparented: ReparentResult | undefined
-  // The git rename can't be undone, so a tree refusal (cycle, missing parent) must come before it.
   if (parent !== undefined) {
     const parentTaskId = parent === NO_PARENT ? null : parent
     const replyTab = parentTaskId === null ? undefined : await replyTabOf(ctx.runtime, daemon, parentTaskId)
@@ -260,7 +231,6 @@ async function updateTask(ctx: VerbContext): Promise<unknown> {
       ...(replyTab ? { replyTab } : {}),
     })
   }
-  // A project move only regroups (its refusals come before it writes), so it too precedes the git rename.
   let regrouped: { repo: string | null; moved: readonly string[] } | undefined
   if (project !== undefined) {
     regrouped = await step([noProject ? "no-project" : "project"], "task.moveToProject", { repo: project })
@@ -269,7 +239,6 @@ async function updateTask(ctx: VerbContext): Promise<unknown> {
 
   if (command) await step(["command"], "task.setCommand", { command, vendor: protocol })
   if (task && engine) {
-    // A command change just recorded `protocol` as the vendor; build on that.
     const recorded = vendorToRecord(protocol ? { ...task, vendor: protocol } : task, engine)
     const fields = [...(model !== undefined ? ["model"] : []), ...(effort !== undefined ? ["effort"] : [])]
     await step(fields, "task.setVendor", { vendor: recorded, model, effort })
@@ -373,7 +342,6 @@ export const EDIT_VERBS: readonly VerbSpec[] = [
         description:
           "Pin a model, passed to the engine VERBATIM in its own spelling (claude alias or id, codex slug, pi/omp pattern); `engine-list` .models are suggestions, not a closed list. BAD_MODEL when the engine declares no model flag.",
       },
-      // Not an enum: levels are declared PER ENGINE (incl. plugin engines).
       {
         name: "effort",
         type: "string",

@@ -1,5 +1,3 @@
-/** `rove api tab-revive` — reopen a Terminal Tab whose session is gone. The open itself is `tab-revive.ts`. */
-
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -75,7 +73,6 @@ export const TAB_REVIVE_VERB: VerbSpec = {
     }
     const worktree = taskCwd(task)
     if (!worktree) throw new ApiError(`task ${taskId} has no worktree yet`, "NO_WORKTREE")
-    // Positive evidence only: the session is up and a process walk finds no engine in it.
     const exited =
       ctx.args.bool("restart-exited") === true &&
       (await ctx.runtime.taskTabs(taskId, taskEngineArgv(task), scope)).tabs.some(

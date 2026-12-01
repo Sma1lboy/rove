@@ -1,9 +1,3 @@
-/**
- * Schema + `--help` rendering from the {@link VERBS} table. The `schema`
- * handler lives in `verbs.ts` (load-order cycle); these renderers are only
- * called from function bodies, so importing `VERBS` here is safe.
- */
-
 import { registeredEngineIds } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
@@ -20,7 +14,6 @@ import {
 } from "./types.ts"
 import { VERBS, VERB_ALIASES, VERB_GROUPS } from "./verbs.ts"
 
-/** The one verb-contract version: this schema, every envelope, and both `hello`s. Agents can gate on it. */
 export const API_SCHEMA_VERSION = ROVE_API_VERSION
 
 const GLOBAL_FLAGS = [
@@ -41,11 +34,6 @@ const GLOBAL_FLAGS = [
   },
 ]
 
-/**
- * Values a flag's schema/help should SHOW. `--vendor` is an open enum: spec
- * `values` lists built-ins, but registered engines (presets, plugins) are
- * valid at runtime too. Read at render time so new engines show immediately.
- */
 function displayValues(f: FlagSpec): readonly string[] | undefined {
   if (!f.values) return undefined
   if (f.name !== "vendor") return f.values
@@ -67,7 +55,6 @@ function flagJson(f: FlagSpec): unknown {
   }
 }
 
-/** Every verb but those of a first-party mod that is not installed. */
 function installedVerbs(): readonly VerbSpec[] {
   return VERBS.filter(verbInstalled)
 }
@@ -81,21 +68,17 @@ function installedGroups(): Partial<Record<string, readonly string[]>> {
   )
 }
 
-/** ONE verb, full detail (flags + types). The drill-in level. */
 export function verbSchema(v: VerbSpec): unknown {
   return {
     name: v.name,
     group: v.group,
     summary: v.summary,
     offline: v.offline ?? false,
-    // Refused by `api.invoke` (daemon socket, bridge) with CLI_ONLY_VERB.
     cliOnly: v.cliOnly ?? false,
     flags: v.flags.map(flagJson),
   }
 }
 
-/** The COMPACT index: groups + verb names + summaries, but NO flags — so an
- *  agent can survey the surface cheaply, then drill in with --verb. */
 export function schemaIndex(): unknown {
   const cliName = ROVE_PRODUCT_NAME
   return {
@@ -109,7 +92,6 @@ export function schemaIndex(): unknown {
   }
 }
 
-/** The verbs in ONE group (compact), from the same `VerbSpec.group` as the index. */
 export function groupSchema(group: string): unknown {
   const verbs = VERBS.filter((v) => v.group === group)
   if (verbs[0]) requireVerbInstalled(verbs[0])
@@ -125,7 +107,6 @@ export function groupSchema(group: string): unknown {
   }
 }
 
-/** The COMPLETE spec — every verb AND every flag. Opt-in via --all. */
 export function fullSchema(): unknown {
   return {
     apiVersion: API_SCHEMA_VERSION,
@@ -149,7 +130,6 @@ export function fullSchema(): unknown {
   }
 }
 
-/** Render one verb's flag signature, e.g. `--repo PATH [--title T] ...`. */
 function flagSignature(verb: VerbSpec): string {
   return verb.flags
     .map((f) => {
@@ -161,7 +141,6 @@ function flagSignature(verb: VerbSpec): string {
     .join(" ")
 }
 
-/** Full `<active CLI> api <verb> --help` text. */
 export function verbHelp(verb: VerbSpec): string {
   const lines = [`${ROVE_PRODUCT_NAME} api ${verb.name} ${flagSignature(verb)}`.trimEnd(), "", verb.summary, ""]
   const alias = Object.entries(VERB_ALIASES).find(([, canon]) => canon === verb.name)?.[0]
@@ -180,7 +159,6 @@ export function verbHelp(verb: VerbSpec): string {
   return lines.join("\n")
 }
 
-/** One-line-per-verb usage banner for `<active CLI> api` with no/bad verb. */
 export function apiUsage(): string {
   const cliName = ROVE_PRODUCT_NAME
   const rows = installedVerbs().map((v) => `  ${v.name.padEnd(18)} ${v.summary}`)

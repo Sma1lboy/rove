@@ -1,13 +1,3 @@
-/**
- * The `lifecycle` verb group — land, delete: the verbs that end a task's
- * life, which is why they are worth naming apart from the metadata edits
- * (`update`) next door. One file per `VerbGroup`, mirroring the
- * taxonomy `rove api schema --group lifecycle` prints — though it is each
- * spec's own `group` field, not this file, that decides where a verb lists.
- * Specs spread back into the
- * {@link VERBS} table, so schema/help/validation see one canonical list.
- */
-
 import { F } from "./flags.ts"
 import { archiveTask, deleteTask, land, unarchiveTask } from "./handlers-lifecycle.ts"
 import { sync } from "./handlers-sync.ts"

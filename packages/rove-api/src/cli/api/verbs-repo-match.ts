@@ -1,11 +1,3 @@
-/**
- * `repo-match`: which of THIS machine's checkouts is a given repo. A hub that
- * forwards `add --repo <its own path or a repo id>` asks the target this first and
- * swaps in the answer (`machines/forward.ts`), so a dispatch names the repo, not a path.
- * `repo-list`: every repo this machine has, by id — what `--machine auto` and
- * `rove api repo-list --machine <alias>` read.
- */
-
 import { normalizeRemoteUrl, repoIdentity } from "@sma1lboy/rove-core/machines/repo-identity.ts"
 import {
   type Checkout,
@@ -20,7 +12,6 @@ import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 
-/** This machine's checkouts: the saved repos and every task's repo. */
 export async function localCheckouts(ctx: VerbContext): Promise<Checkout[]> {
   const { tasks } = await daemonOf(ctx).request<{ tasks: SerializedTask[] }>("task.list")
   const paths = [...new Set([...getSavedRepos(), ...tasks.map((t) => t.repo)])]
@@ -30,7 +21,6 @@ export async function localCheckouts(ctx: VerbContext): Promise<Checkout[]> {
   })
 }
 
-/** The checkout of `want` here, by the same rules a dispatch uses. */
 export async function resolveLocalRepo(
   ctx: VerbContext,
   want: { readonly origin?: string; readonly root?: string },

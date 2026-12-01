@@ -1,10 +1,3 @@
-/**
- * Where `add` hangs a new task in the tree: under the calling rove session,
- * under `--parent`, or at top level. The placement also picks the create RPC:
- * a child cut from its parent's branch tip or sharing its directory is
- * `task.spawn`; everything else is `task.create`.
- */
-
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
 import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/cwd-task"
@@ -14,24 +7,18 @@ import { lineageRootId } from "@sma1lboy/rove-daemon/task-tree"
 import { verifiedSelfSession } from "./dispatcher.ts"
 import { ApiError, type VerbContext, helpStep } from "./types.ts"
 
-/** The parent-related flags of one `add` call, checked for contradictions before anything is created. */
 export interface ParentFlags {
   readonly parent?: string
   readonly noParent: boolean
   readonly noWorktree: boolean
   readonly isolateIn?: string
-  /** A shared-directory or linked-repo child takes its repo from the parent, so `--repo` and friends do not apply. */
   readonly takesParentRepo: boolean
 }
 
-/** How a new task relates to its parent; `top` = no parent. */
 export type Placement =
   | { readonly kind: "top" }
-  /** `task.create` with a parent: the repo's default base, or the caller's explicit one. */
   | { readonly kind: "nested"; readonly parentId: string }
-  /** `task.spawn` with a worktree cut from the parent's current tip. */
   | { readonly kind: "cut"; readonly parentId: string; readonly isolateIn?: string }
-  /** `task.spawn` sharing the parent's directory. */
   | { readonly kind: "shared"; readonly parentId: string }
 
 export function parentFlags(ctx: VerbContext): ParentFlags {
@@ -52,7 +39,6 @@ export function parentFlags(ctx: VerbContext): ParentFlags {
   ] as const) {
     if (!on) continue
     if (noParent) conflict(flag, "no-parent")
-    // The child runs in the parent's directory or its linked repo: a repo of its own, a fork point or a fleet cannot apply.
     for (const other of ["repo", "fork", "base-for", "workspace"]) if (has(other)) conflict(flag, other)
   }
   if (noWorktree) {
@@ -63,19 +49,6 @@ export function parentFlags(ctx: VerbContext): ParentFlags {
   return { parent, noParent, noWorktree, isolateIn, takesParentRepo: noWorktree || isolateIn !== undefined }
 }
 
-/**
- * The task to hang the new one under, or null for top level.
- *
- * `--parent ID` always wins. Otherwise a verified rove session nests the task
- * under itself — but only where the sidebar would show it in the repo the
- * caller asked for: a task in another repo, or under a routine session, stays
- * top level rather than vanishing into someone else's tree. The CLI process
- * itself is the only caller that has a session; a transport (another machine's
- * hub, the bridge) never nests.
- *
- * A child that takes its parent's repo (`--no-worktree`, `--isolate-in`) has
- * no top-level fallback: no parent is an error.
- */
 export async function resolveAddParent(
   ctx: VerbContext,
   daemon: DaemonRpc,
@@ -87,7 +60,6 @@ export async function resolveAddParent(
   if (!ctx.caller.cli || ctx.caller.forwarded) return requireOrNull(flags)
   const self = await verifiedSelfSession()
   if (!self) return requireOrNull(flags)
-  // The tree is advisory, like in `ownSession`: unreadable, the task stays top level.
   const { tasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list", {}).catch(() => ({ tasks: [] }))
   const caller = tasks.find((task) => task.id === resolvePtyOwner(tasks, self.taskId, self.tabId))
   if (!caller) return requireOrNull(flags)
@@ -118,11 +90,6 @@ async function getParent(daemon: DaemonRpc, taskId: string): Promise<SerializedT
   }
 }
 
-/**
- * What the create looks like once the parent is known. A child cuts from its
- * parent's tip only when nothing else names the fork point: not `--base-branch`,
- * not `--fork` or `--workspace`, not a multi-repo task, and the repo is the parent's own.
- */
 export async function placeAdd(
   ctx: VerbContext,
   parent: SerializedTask | null,
@@ -135,7 +102,6 @@ export async function placeAdd(
   if (flags.isolateIn) return { kind: "cut", parentId, isolateIn: flags.isolateIn }
   const tip =
     !create.fork &&
-    // `task.spawn` cuts a git worktree: a backend of the caller's choosing nests through `task.create` instead.
     !create.ownWorkspace &&
     !create.baseRef &&
     !create.multiRepo &&
@@ -144,7 +110,6 @@ export async function placeAdd(
   return tip ? { kind: "cut", parentId } : { kind: "nested", parentId }
 }
 
-/** The create RPC for a placement, with the `task.create` payload reshaped for it. */
 export function placedRequest(
   placement: Placement,
   create: Record<string, unknown>,
@@ -153,7 +118,6 @@ export function placedRequest(
   if (placement.kind === "nested") {
     return { method: "task.create", payload: { ...create, parentTaskId: placement.parentId } }
   }
-  // `task.spawn` takes the repo from the parent, and has no fork or extra repos.
   const { repo: _repo, extraRepos: _extra, forkFrom: _fork, ...rest } = create
   const payload = { ...rest, parentTaskId: placement.parentId }
   if (placement.kind === "shared") return { method: "task.spawn", payload: { ...payload, worktree: false } }
@@ -162,7 +126,6 @@ export function placedRequest(
     payload: {
       ...payload,
       worktree: true,
-      // The checkout waits for the first prompt, like every `add`.
       lazy: true,
       ...(placement.isolateIn ? { isolateIn: placement.isolateIn } : {}),
     },

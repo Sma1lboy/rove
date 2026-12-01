@@ -1,10 +1,3 @@
-/**
- * Verb handlers for task reads, prompt delivery and issue-update — the
- * `read` / `drive` / `edit` verbs that aren't a one-line `simpleRpc` in the
- * {@link VERBS} table. Task-ending verbs (with their teardown recovery) live
- * in `handlers-lifecycle.ts`.
- */
-
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
@@ -50,36 +43,21 @@ export async function issueUpdate(ctx: VerbContext): Promise<unknown> {
   const id = ctx.args.int("id")
   let state: unknown
   if (title !== undefined || body !== undefined || task !== undefined) {
-    // ONE mutate, so `--title X --task <bogus>` can't half-run: the store
-    // applies all three fields under one lock, and the daemon's task-existence
-    // check runs before it, so a rejected link writes nothing.
-    //
-    // `--task none` unlinks (carried as `taskId: null`); anything else links.
-    // Linking IS the kanban move to In progress — the board column derives from
-    // the link, not a stored column.
     const link = task === undefined ? {} : { taskId: task === "none" ? null : task }
     state = await simpleRpc(ctx, "issue.mutate", { repoRoot, op: { type: "update", id, title, body, ...link } })
   }
-  // Its own `setStatus` op, after the update proved the issue exists: plugins'
-  // `issue.changed` events key status changes on that op type.
   if (status !== undefined) {
     state = await simpleRpc(ctx, "issue.mutate", { repoRoot, op: { type: "setStatus", id, status } })
   }
   return state
 }
 
-/** `--prompt` or `--prompt-file`, and one of them must be there. */
 export function requirePromptText(ctx: VerbContext, verb: string): string {
   const text = ctx.args.promptText()
   if (text === undefined) throw new ApiError("--prompt (or --prompt-file) is required", "MISSING_FLAG", helpStep(verb))
   return text
 }
 
-/**
- * The task a send goes to: `--task-id`, else — inside a rove session — its DISPATCHER (task + tab), else the
- * global active task. An explicit `--tab` stays exact (on the dispatcher task); the dispatcher's own tab
- * is only the default. A rove session with no dispatcher is refused rather than sent to the active task.
- */
 async function resolveSendTask(
   ctx: VerbContext,
   daemon: DaemonRpc,
@@ -100,7 +78,6 @@ async function resolveSendTask(
   return { taskId: active, tab }
 }
 
-/** Taking back a dead-tab replacement whose handoff did not complete (`handoff-replace.ts`). */
 interface ReplaceRollback {
   undo?: () => Promise<void>
 }
@@ -145,8 +122,6 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   if (replace && !tab) {
     throw new ApiError("--replace takes over one dead tab; pass --tab tab-N", "BAD_FLAG", helpStep("send"))
   }
-  // A pinned engine only applies to the tab `--replace` takes over; refuse rather than
-  // hand a caller who asked for codex a claude conversation and a success exit.
   const tabCommand = ctx.args.str("command")
   if (tabCommand && !replace) {
     throw new ApiError(
@@ -155,11 +130,9 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
       helpStep("send"),
     )
   }
-  // With --replace the prompt is optional: the brief already asks the engine to say where the work stood.
   let prompt = replace ? (ctx.args.promptText() ?? "") : requirePromptText(ctx, "send")
   const respawn = ctx.args.bool("respawn")
   assertQueueFlags(ctx)
-  // Exact-tab only: the canonical path already respawns a restored tab-1, so the flag would be a silent no-op.
   if (respawn && tab === undefined) {
     throw new ApiError(
       "--respawn addresses one frozen tab; pass --tab tab-N (got --tab <canonical>)",
@@ -167,7 +140,6 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
       helpStep("send"),
     )
   }
-  // `--repo`: a project has no standing conversation, so the prompt opens a session of its own in that checkout.
   const rawRepo = ctx.args.str("repo")
   const viaProject = rawRepo === undefined ? undefined : ctx.args.repoPath("repo", rawRepo)
   if (viaProject && (ctx.args.str("task-id") || tab || replace)) {
@@ -180,7 +152,6 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   let taskId: string
   let res: { task: SerializedTask }
   if (viaProject) {
-    // Only after every refusal: a refused send must not leave a new session row behind.
     await assertNotEmptySuccess(daemon, ctx, prompt)
     const saved = await daemon.request<{ repo: string }>("project.ensure", { repo: viaProject })
     res = await daemon.request<{ task: SerializedTask }>("task.openDir", {
@@ -192,24 +163,17 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
     const sendTo = await resolveSendTask(ctx, daemon, tab)
     taskId = sendTo.taskId
     tab = sendTo.tab
-    // Before --replace or any delivery.
     res = { task: await taskToActOn(daemon, taskId) }
     if (replace && tab) prompt = [await handoffBrief(ctx, res.task, tab, "send"), prompt].filter(Boolean).join("\n\n")
-    // Before ANY delivery path (--plain included: a verbatim false claim is the
-    // same false claim) — a refused report must never reach the coordinator.
     await assertNotEmptySuccess(daemon, ctx, prompt)
   }
   let replacedTab: string | undefined
   if (replace && tab) {
-    // A dead tab's slot is the new engine's: same task and tab, no child (docs/SESSIONS.md).
     rollback.undo = await replaceDeadTab({ runtime: ctx.runtime, daemon }, res.task, tab, tabCommand)
     replacedTab = tab
   }
-  // A migrated child's conversation is a hosted PTY keyed under its parent: its default tab IS that one,
-  // delivered to exactly (a dead one is TAB_NOT_FOUND, never a second engine beside the live one).
   const alias = res.task.ptyAlias
   if (alias && tab === undefined) tab = alias.tabId
-  // The same tab id under the parent names the child's conversation: not this task's to write into.
   if (tab && hostedKeyFor(taskId, tab, await ptyScopeOf(daemon, res.task)) === null) {
     throw new ApiError(`tab ${tab} on task ${taskId} belongs to a child task's conversation`, "TAB_NOT_FOUND", {
       taskId,
@@ -219,23 +183,15 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
     })
   }
   const plain = ctx.args.bool("plain") ? prompt : await withPeerProvenance(daemon, taskId, prompt)
-  // `--queue` on a busy tab: the daemon holds it until the turn ends, so owed gate answers stay owed too.
   const held = await queueIfBusy(ctx, daemon, res.task, tab, plain)
   if (held) return held
-  // Read BEFORE delivery: a paste into a failed session still "lands", and the
-  // caller has to be told what it landed in.
   const target = await activityView(await readActivityRegistry(daemon), res.task, tab)
   const waiting = await tabsAwaitingChoice(daemon, taskId, tab, target)
   if (waiting) throw awaitingChoiceError(taskId, waiting)
-  // Decision-gate answers the owner gave while this tab's engine was away (design § 3).
   const owed = await takeOwedGateAnswers(daemon, taskId, tab)
   const withAnswers = owed ? `${owed.text}\n\n${plain}` : plain
-  // Armed BEFORE the paste: a failed turn can fire its hook within
-  // milliseconds of it, and an unarmed delivery can't be flagged missing.
   const expectReport = ctx.args.bool("expect-report") === true
   const pinnedTab = tab ? { tabId: tab } : {}
-  // `--if-runnable`: the daemon decides, claims the tab and arms in one tick, so
-  // two ticks arriving together cannot both pass. The claim is freed in `settle`.
   const admit = ctx.args.bool("if-runnable")
     ? await daemon.request<AdmitReply>("send.admit", {
         taskId,
@@ -263,7 +219,6 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   const text = deliveryId ? `${withAnswers}\n\n${deliveryFooter(deliveryId, roveApiInvocation())}` : withAnswers
   const settle = async (delivered: boolean, session?: string): Promise<void> => {
     if (claimId) await daemon.request("send.release", { claimId, delivered }).catch(() => {})
-    // The hosted session key is `<taskId>::<tabId>`.
     const landedTab = session?.split("::")[1] ?? tab
     await recordSend(daemon, { taskId, tabId: landedTab, prompt, delivered, deliveryId })
     if (!deliveryId) return
@@ -294,43 +249,29 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
     await settle(false)
     throw err
   }
-  // A prompt that never landed is a delivery FAILURE the script must see —
-  // non-zero exit, not a phantom `ok:true`.
   if (!delivered.delivered) {
-    // Cancel only when nothing was written: an unobserved launch may still start with the prompt.
     const mayLand = promptMayHaveLanded(delivered)
-    // A paste that may have landed is the new engine's now; only a clean miss gives the tab back.
     if (mayLand) rollback.undo = undefined
     await settle(mayLand, mayLand ? delivered.session : undefined)
     throw new ApiError(`prompt was not confirmed in ${taskId}'s engine (paste did not land)`, "NOT_DELIVERED")
   }
   await settle(true, delivered.session)
-  // The answers rode this paste; only now are they the engine's.
   if (owed) await markGateAnswersDelivered(daemon, owed.gateIds)
   return {
     ok: true,
     taskId,
-    // `--repo`: this prompt started its own session.
     ...(viaProject ? { newSession: true } : {}),
     ...(replacedTab ? { replacedTab } : {}),
     session: delivered.session,
     ...(deliveryId ? { deliveryId } : {}),
     started: delivered.started,
     engineReady: delivered.engineReady,
-    // Measured delivery facts, spelled as `add` spells them.
     delivered: delivered.delivered,
     ...(delivered.bytes === undefined ? {} : { bytes: delivered.bytes }),
     ...(delivered.promptEcho ? { promptEcho: delivered.promptEcho } : {}),
-    ...(delivered.reason ? { reason: delivered.reason } : {}), // see `DeliveredPrompt.reason`
-    // This call reopened a frozen tab rather than delivering into a session
-    // that was already running (`send --tab tab-N --respawn`).
+    ...(delivered.reason ? { reason: delivered.reason } : {}),
     ...(delivered.respawned ? { respawned: true } : {}),
-    // Conversations this call did NOT reach; only when a NEW session started,
-    // where `delivered: true` would otherwise hide the frozen real ones. See
-    // `DeliveredPrompt.frozenTabs`.
     ...(delivered.frozenTabs?.length ? { frozenTabs: delivered.frozenTabs } : {}),
-    // The session was in `error`/`dead` when this prompt went in: `delivered`
-    // only says the bytes landed, not that anything is there to act on them.
     ...(target && TARGET_FAILED.has(target.state)
       ? { targetState: target.state, ...(target.detail ? { targetDetail: target.detail } : {}) }
       : {}),
@@ -339,7 +280,6 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
 
 const TARGET_FAILED = new Set(["error", "dead"])
 
-/** `send.admit`: either the daemon refused the tick, or it claimed the tab (and armed a delivery when one is owed). */
 interface AdmitReply {
   readonly skipped?: SkipVerdict
   readonly claimId?: string
@@ -351,7 +291,6 @@ async function dispatch(ctx: VerbContext): Promise<unknown> {
   const taskId = ctx.args.require("task-id")
   const text = requirePromptText(ctx, "dispatch")
   const tabId = ctx.args.str("tab")
-  // The sender, for the daemon's dispatch ledger.
   const self = await ownSession(daemon).catch(() => null)
   const reply = (await daemon.request("session.deliver", {
     taskId,
@@ -360,10 +299,6 @@ async function dispatch(ctx: VerbContext): Promise<unknown> {
     source: "dispatcher",
     ...(self ? { fromTaskId: self.taskId, fromTabId: self.tabId } : {}),
   })) as { clients?: number; delivered?: boolean; reason?: string; layer?: string; tabId?: string } | undefined
-  // `delivered: true` is OBSERVED (a paste landed in a live engine). `false`
-  // means refused (busy composer) or broadcast, where `clients` is a raw
-  // connection count including this CLI — only its zero proves nobody got it.
-  // An older daemon omits `delivered`; absent stays absent.
   return {
     ok: true,
     taskId,
@@ -376,7 +311,6 @@ async function dispatch(ctx: VerbContext): Promise<unknown> {
   }
 }
 
-/** Spec beside its handler: the flags and the code reading them change together. */
 export const DISPATCH_VERB: VerbSpec = {
   name: "dispatch",
   group: "drive",
@@ -408,14 +342,11 @@ export async function getTask(ctx: VerbContext): Promise<unknown> {
   const daemon = daemonOf(ctx)
   const taskId = ctx.args.require("task-id")
   const res = await daemon.request<{ task: SerializedTask }>("task.get", { taskId })
-  // One liveness read serves both: `.running` (any live engine tab) and the
-  // per-tab `.alive` an agent needs to pick a `send --tab tab-N` target.
   const { tabs, running } = await ctx.runtime.taskTabs(
     taskId,
     taskEngineArgv(res.task),
     await ptyScopeOf(daemon, res.task),
   )
-  // The verdict a scheduler would act on, so a dashboard shows the same answer.
   const runnability = await readRunnability(daemon, taskId)
   return { task: res.task, running, tabs, ...(runnability ? { runnability } : {}) }
 }
@@ -423,19 +354,14 @@ export async function getTask(ctx: VerbContext): Promise<unknown> {
 export async function list(ctx: VerbContext): Promise<unknown> {
   const daemon = daemonOf(ctx)
   const local = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
-  // With no machine registered, returns the daemon's response untouched. A
-  // transport caller gets this daemon's own tasks: a hub that forwarded the
-  // call already merges, and fanning out again could loop back to it.
   const { mergeTaskList } = await import("@sma1lboy/rove-core/machines/api-merge.ts")
   const all = ctx.caller.cli ? await mergeTaskList(local) : local
-  // Archived tasks are hidden unless `--archived` asks for exactly them.
   const wantArchived = ctx.args.bool("archived") ?? false
   const merged = { ...all, tasks: (all.tasks ?? []).filter((task) => (task.archived === true) === wantArchived) }
   const filters = listFilters(ctx)
   const fields = listFields(ctx)
   const result = filters ? { ...merged, ...(await filterTaskList(ctx, daemon, merged.tasks ?? [], filters)) } : merged
   if (!result.tasks) return result
-  // `.repoCount` (primary included) marks a multi-repo task; one-repo rows stay as they were.
   const tasks = result.tasks.map((t) => (t.extraRepos?.length ? { ...t, repoCount: t.extraRepos.length + 1 } : t))
   return { ...result, tasks: fields ? projectTasks(tasks, fields) : tasks }
 }

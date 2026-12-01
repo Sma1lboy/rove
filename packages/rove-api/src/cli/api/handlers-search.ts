@@ -1,9 +1,3 @@
-/**
- * `search` — find text across every task's engine conversations (`engine/session-search.ts`), newest
- * session first. Only user and assistant prose is searched: tool calls and their output would match
- * nearly everything.
- */
-
 import { PER_SESSION, type SearchResult, searchTasks } from "@sma1lboy/rove-core/engine/session-search.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { daemonOf, repoFilter } from "./handler-helpers.ts"

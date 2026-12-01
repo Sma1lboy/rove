@@ -1,12 +1,3 @@
-/**
- * The `routine` verb group — daemon-owned schedules. Each spec's own `group`
- * field decides where it lists; specs spread into {@link VERBS}.
- *
- * Every firing creates a FRESH task with the prompt as its first message;
- * `--persistent-session` instead re-delivers into ONE standing task. See
- * `docs/design/automations.md`.
- */
-
 import { AUTOMATION_EVENT_KINDS, ROUTINE_RESPONSE_MAX_CHARS } from "@sma1lboy/rove-daemon/daemon/contracts"
 import { F } from "./flags.ts"
 import { simpleRpc } from "./handler-helpers.ts"
@@ -64,7 +55,6 @@ const NOTIFY_FLAG = {
     "Hand every run's response, and runs that need a human, to the bound chat channel's agent (`rove weixin login`), which decides what to tell you. Off by default.",
 } as const
 
-/** `--script` → payload, same empty-clears and timeout-alone rules as {@link precheckPayload}. */
 function scriptPayload(ctx: Parameters<VerbSpec["handler"]>[0]): Record<string, unknown> {
   if (!ctx.args.present("script")) {
     if (ctx.args.present("script-timeout"))
@@ -153,14 +143,6 @@ function targetPayload(ctx: Parameters<VerbSpec["handler"]>[0]): Record<string, 
   return { target: { kind: "existing-tab", taskId, tabId } }
 }
 
-/**
- * Shared `--precheck` → payload. `--precheck ''` sends `null` ("clear" on
- * update); read via {@link VerbArgs.present}, since `str` folds empty into
- * absent and would silently keep the old precheck.
- *
- * `--precheck-timeout` alone is REFUSED, not dropped: the precheck is one
- * record, and dropping it would report success while keeping the OLD timeout.
- */
 function precheckPayload(ctx: Parameters<VerbSpec["handler"]>[0]): Record<string, unknown> {
   if (!ctx.args.present("precheck")) {
     if (ctx.args.present("precheck-timeout")) {
@@ -241,7 +223,6 @@ export const ROUTINE_VERBS: readonly VerbSpec[] = [
       { name: "disabled", type: "bool", description: "Create it paused instead of active." },
     ],
     handler: async (ctx) => {
-      // Exactly one: a forgotten --repo must not quietly become a projectless routine.
       const noRepo = ctx.args.bool("no-repo") === true
       const hasRepo = ctx.args.str("repo") !== undefined
       if (noRepo && hasRepo) throw new ApiError("--repo and --no-repo conflict — pass one", "CONFLICTING_FLAGS")
@@ -317,8 +298,6 @@ export const ROUTINE_VERBS: readonly VerbSpec[] = [
         ...(ctx.args.present("schedule") ? { schedule: ctx.args.str("schedule") ?? null } : {}),
         ...eventTriggersPayload(ctx),
         ...(await updateEngineFields(ctx, id)),
-        // `--base-branch ''` clears the base ref (sends null); `present` keeps
-        // that empty value visible where `str` would fold it into "absent".
         ...(ctx.args.present("base-branch") ? { baseRef: ctx.args.str("base-branch") ?? null } : {}),
         ...precheckPayload(ctx),
         ...scriptPayload(ctx),
@@ -328,8 +307,6 @@ export const ROUTINE_VERBS: readonly VerbSpec[] = [
         ...(ctx.args.nonNegativeInt("grace") !== undefined
           ? { missedRunGraceMinutes: ctx.args.nonNegativeInt("grace") }
           : {}),
-        // `present` + `bool`: an explicit `--persistent-session false` must be
-        // sent, or there's no way back to fresh-worktree-per-run.
         ...(ctx.args.present("persistent-session")
           ? { persistentSession: ctx.args.bool("persistent-session") ?? true }
           : {}),
