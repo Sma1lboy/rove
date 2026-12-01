@@ -1,9 +1,3 @@
-/**
- * `send --queue` and the queue verbs: a follow-up for a busy tab is held by the daemon and pasted when that
- * tab's turn ends (`prompt-queue.ts`), instead of landing mid-turn. Codex drops the work in flight when a
- * prompt is pasted into a running turn; Claude Code folds it into the running turn.
- */
-
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
@@ -18,7 +12,6 @@ interface QueueAddReply {
   readonly position?: number
 }
 
-/** `--queue` with a flag that names another lane is a mistake, not a preference. */
 export function assertQueueFlags(ctx: VerbContext): void {
   if (!ctx.args.bool("queue")) return
   const clash = ctx.args.bool("replace")
@@ -36,10 +29,6 @@ export function assertQueueFlags(ctx: VerbContext): void {
     )
 }
 
-/**
- * With `--queue`: hold `text` for the tab when it is busy and answer for the send; null when the tab can
- * take it now, so the ordinary send path pastes it.
- */
 export async function queueIfBusy(
   ctx: VerbContext,
   daemon: DaemonRpc,
@@ -49,7 +38,6 @@ export async function queueIfBusy(
 ): Promise<object | null> {
   if (!ctx.args.bool("queue")) return null
   const tabId = tab ?? canonicalEngineTab(readTabsSnapshot(task.id)?.tabs ?? [])?.id
-  // No engine tab yet: nothing is running, so the send starts one now.
   if (!tabId) return null
   const reply = await daemon.request<QueueAddReply>("queue.add", {
     taskId: task.id,

@@ -1,33 +1,3 @@
-/**
- * `rove api read-output` — cursor-paged read of a task's engine output, so a
- * coordinator agent needn't scrape its terminal.
- *
- *   auto      → engine transcript history, else a bounded terminal tail with
- *               a typed `fallbackReason`.
- *   history   → require history; typed error instead of falling back.
- *   terminal  → bounded terminal tail (never probes history).
- *
- * Contract:
- *   - The first page is the NEWEST: the last `limit` messages, or the last
- *     `limit` terminal lines. `cursor` pages forward and, once caught up, is
- *     the poll point for new output; `olderCursor` pages back through history.
- *   - The envelope ALWAYS names the source used.
- *   - Pages are bounded (message/line count, byte budget, per-string clip) and
- *     deterministic.
- *   - The cursor pins ONE source + session/incarnation (+ tab); a change
- *     underneath is SOURCE_CHANGED, never a silent switch.
- *   - No absolute transcript paths in envelope or cursor.
- *   - Strictly read-only: never spawns, attaches, resizes, or mutates
- *     lifecycle (terminal reads use `pty.peek`).
- *
- * Without `--tab` the read is the task's engine: the worktree's newest
- * session, else the canonical engine tab's terminal. A task that shares its
- * directory with others reads its own pinned conversation instead — the
- * newest session in a shared directory may belong to a sibling.
- * `--tab tab-N` reads that tab: its pinned conversation when it has one, else
- * its terminal.
- */
-
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { protocolEntry, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { type EngineHistoryReader, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
@@ -59,7 +29,6 @@ import {
 import { resolveActiveTaskId } from "./runtime.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 
-// Re-exported so `@/cli/api/read-output` stays the one import site.
 export {
   boundedTail,
   clipStrings,
@@ -75,38 +44,25 @@ export type {
   TerminalPeekPage,
 } from "./read-output-page.ts"
 
-// ── The read itself (deps-injected, unit-testable) ───────────────────────────
-
-/** One conversation to page: an engine's transcript reader + the session in it. */
 export interface PinnedHistory {
   readonly reader: EngineHistoryReader
   readonly sessionId: string
 }
 
 export interface ReadOutputDeps {
-  /** The engine adapter's transcript reader; null = engine ships none. */
   readonly history: EngineHistoryReader | null
-  /** `--tab`'s conversation: null = not an engine tab (a terminal is all it
-   *  has); a FallbackReason = an engine tab whose history can't be read. */
   tabHistory(tab: string): PinnedHistory | FallbackReason | null
-  /** The task's OWN conversation (its pinned canonical or aliased engine tab) for a task that shares its directory. */
   ownHistory?(): PinnedHistory | FallbackReason | null
-  /** `tab` undefined = canonical engine tab. `null` = host answered, no such
-   *  session; `"host-unreachable"` = couldn't ask — must not render as empty. */
   peekTerminal(tab: string | undefined, sinceOffset?: number): Promise<TerminalPeekPage | null | "host-unreachable">
 }
 
 export interface ReadOutputInput {
   readonly taskId: string
-  /** Task worktree (null when not materialized — history is then missing). */
   readonly worktree: string | null
   readonly source: ReadSourceArg
-  /** Exact tab to read (`tab-N`) instead of the task's engine. */
   readonly tab?: string
-  /** Another task runs in this task's directory, or its conversation is a PTY keyed under a parent. */
   readonly sharesWorkspace?: boolean
   readonly cursor?: string
-  /** Messages (history) or lines (terminal) per page. */
   readonly limit?: number
 }
 
@@ -141,7 +97,6 @@ export async function readTaskOutput(input: ReadOutputInput, deps: ReadOutputDep
 
   const pinned = await resolveHistory(input, deps)
   if (pinned === null) {
-    // A non-engine tab: its terminal is the whole story, not a fallback.
     if (input.source === "history") {
       throw new ApiError(`${input.tab} is not an engine tab — it has no structured history`, "HISTORY_REQUIRED")
     }
@@ -162,25 +117,17 @@ export async function readTaskOutput(input: ReadOutputInput, deps: ReadOutputDep
     }
     return firstTerminalPage(input, deps, "history_unreadable", lineLimit)
   }
-  // A pinned session before its first message (a fresh tab sitting on a trust
-  // or login prompt) has nothing to page; its screen is the only evidence.
   if (messages.length === 0 && input.source === "auto") {
     return firstTerminalPage(input, deps, "history_missing", lineLimit)
   }
   return historyEnvelope(input, pinned.sessionId, messages, { before: messages.length }, messageLimit)
 }
 
-/** The conversation the read targets: the tab's pinned session; else, in a
- *  shared directory, the task's own pinned one; else the worktree's newest
- *  (an exclusive worktree's newest session is this task's). */
 async function resolveHistory(
   input: ReadOutputInput,
   deps: ReadOutputDeps,
 ): Promise<PinnedHistory | FallbackReason | null> {
   if (input.tab) return deps.tabHistory(input.tab)
-  // Several tasks can run in one directory (a parent and its spawned
-  // children), so "the newest session in it" may be someone else's
-  // conversation: read the task's own pinned one, or none.
   if (input.sharesWorkspace) return deps.ownHistory?.() ?? "history_missing"
   if (!deps.history) return "engine_unsupported"
   if (!input.worktree) return "history_missing"
@@ -207,7 +154,6 @@ async function continueHistory(
   if (pinned === "history_unreadable") {
     throw new ApiError("history became unreadable — retry, or restart without the cursor", "HISTORY_UNREADABLE")
   }
-  // New session (resume/compaction): never silently merge or switch.
   const sid = typeof pinned === "string" ? null : pinned.sessionId
   if (typeof pinned === "string" || sid !== cursor.sid) {
     throw sourceChanged(`the engine session changed (was ${cursor.sid}, now ${sid ?? "none"})`)
@@ -218,7 +164,6 @@ async function continueHistory(
   } catch {
     throw new ApiError("history became unreadable — retry, or restart without the cursor", "HISTORY_UNREADABLE")
   }
-  // Transcripts are append-only; a shrink means the pinned session was rewritten.
   if (cursor.idx > messages.length) throw sourceChanged("the pinned transcript shrank")
   return historyEnvelope(
     input,
@@ -249,7 +194,6 @@ function historyEnvelope(
       firstIndex: start,
       limited,
     },
-    // Always a forward cursor: the session may still append — a poll point, not an end.
     cursor: encodeCursor({ ...base, idx: end }),
     olderCursor: start > 0 ? encodeCursor({ ...base, idx: start, older: true }) : null,
     fallbackReason: null,
@@ -265,8 +209,6 @@ async function firstTerminalPage(
 ): Promise<ReadOutputEnvelope> {
   const t = await deps.peekTerminal(input.tab)
   if (!t || t === "host-unreachable") {
-    // An unreachable host is not an empty task: its state wins the
-    // fallbackReason and the warning says nothing was checked.
     const unreachable = t === "host-unreachable"
     return {
       taskId: input.taskId,
@@ -326,29 +268,15 @@ async function continueTerminal(
   }
 }
 
-// ── Real deps + the verb ─────────────────────────────────────────────────────
-
-/**
- * A tab's pinned conversation, from the task's own persisted tab snapshot. A
- * migrated child's aliased tab is in it too (it carries the session id), so
- * the child's tab ids are the only namespace a `--tab` is read in.
- */
 function snapshotTabHistory(task: SerializedTask, tabId: string | undefined): PinnedHistory | FallbackReason | null {
   const tabs = readTabsSnapshot(task.id)?.tabs ?? []
-  // No tab named = the canonical engine tab.
   const tab = tabId ? tabs.find((t) => t.id === tabId) : canonicalEngineTab(tabs)
   if (!tab || tab.kind !== "engine") return null
   const vendor = tab.vendor ?? (task.vendor as VendorId | undefined)
   if (!vendor || !supportsStructuredHistory(sessionProtocol(vendor))) return "engine_unsupported"
-  // Vendors that can't take a caller-set id (codex/custom) pin none.
   return tab.sessionId ? { reader: protocolEntry(vendor).history, sessionId: tab.sessionId } : "history_missing"
 }
 
-/**
- * Whether another task runs in this task's directory (it owns the directory
- * that others share, or shares another's). The task list is advisory: an
- * unreadable one leaves only the sharer's own marker to go by.
- */
 async function sharesDirectory(daemon: DaemonRpc, task: SerializedTask): Promise<boolean> {
   if (task.sharesWorkspaceOf) return true
   if (!task.worktreePath) return false
@@ -371,28 +299,21 @@ async function handleReadOutput(ctx: VerbContext): Promise<unknown> {
     taskId = active
   }
   const { task } = await daemon.request<{ task: SerializedTask }>("task.get", { taskId })
-  // A migrated child's conversation is still a PTY keyed under its parent.
   const alias = task.ptyAlias
   const sharesWorkspace = alias !== undefined || (await sharesDirectory(daemon, task))
   const vendor = task.vendor as VendorId | undefined
-  // The task's OWN launch binary: `findEngineKey` matches spawn argv, and a
-  // wrapper command (`claudecpa`, custom presets) never carries the vendor's word.
   const engineBin = vendor || task.command ? taskEngineArgv(task)[0] : undefined
   const tab = ctx.args.str("tab")
   const deps: ReadOutputDeps = {
     history: vendor && supportsStructuredHistory(sessionProtocol(vendor)) ? protocolEntry(vendor).history : null,
     tabHistory: (tabId) => snapshotTabHistory(task, tabId),
-    // The task's own conversation: its aliased tab, else its canonical engine tab.
     ownHistory: () => snapshotTabHistory(task, alias?.tabId),
-    // Computed lazily: only a terminal read needs the task list.
     peekTerminal: async (tabId, sinceOffset) => {
       const scope = await ptyScopeOf(daemon, task)
-      // The aliased tab is the parent-keyed PTY; any other tab the child names keys under the child.
       const owner = alias && (tabId === undefined || tabId === alias.tabId) ? alias.taskId : taskId
       try {
         return await peekTaskTerminal(owner, engineBin, tabId ?? alias?.tabId, sinceOffset, scope)
       } catch (err) {
-        // An aliased child's default tab is a fact, not a flag: a dead one reads as "no session".
         if (!tabId && alias && err instanceof ApiError && err.code === "TAB_NOT_FOUND") return null
         throw err
       }
@@ -411,8 +332,6 @@ async function handleReadOutput(ctx: VerbContext): Promise<unknown> {
     deps,
   )
   const running = await ctx.runtime.isTaskRunning(taskId, taskEngineArgv(task), await ptyScopeOf(daemon, task))
-  // A history page can't show a turn that failed before the engine wrote
-  // anything; the engine's own error row on screen can.
   const engineError = envelope.source === "history" && !tab ? await engineScreenError(task) : undefined
   return { vendor: vendor ?? null, running, ...envelope, ...(engineError ? { engineError } : {}) }
 }

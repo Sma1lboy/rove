@@ -1,12 +1,9 @@
-/** Decision gates on `rove api`: raise, answer, withdraw, list — plus the answers `send` carries. */
-
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
 import { ownSession } from "./dispatcher.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, helpStep } from "./types.ts"
 
-/** `key=label`, split at the FIRST `=` so a label may contain one. */
 function parseOption(raw: string): { key: string; label: string } {
   const eq = raw.indexOf("=")
   if (eq <= 0 || eq === raw.length - 1) {
@@ -19,8 +16,6 @@ export async function gateRaise(ctx: VerbContext): Promise<unknown> {
   const { args } = ctx
   const daemon = daemonOf(ctx)
   const taskId = args.require("task-id")
-  // The tab the agent is typing in is where the answer belongs; trust the
-  // env only for the task it verifiably runs in.
   let tabId = args.str("tab")
   if (!tabId) {
     const self = await ownSession(daemon)
@@ -69,7 +64,6 @@ export async function gates(ctx: VerbContext): Promise<unknown> {
   return { gates: res.gates }
 }
 
-/** Answers still owed to this delivery's tab; `null` when none or the daemon predates gates. */
 export async function takeOwedGateAnswers(
   daemon: DaemonRpc,
   taskId: string,
@@ -82,11 +76,10 @@ export async function takeOwedGateAnswers(
     })
     return owed.text ? { text: owed.text, gateIds: owed.gateIds } : null
   } catch {
-    return null // never block a send on the gate ledger
+    return null
   }
 }
 
-/** The prompt landed: the answers are the engine's now. Best-effort, like the read. */
 export async function markGateAnswersDelivered(daemon: DaemonRpc, gateIds: readonly string[]): Promise<void> {
   await daemon.request("gate.markDelivered", { gateIds }).catch(() => {})
 }

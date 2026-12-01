@@ -1,12 +1,3 @@
-/**
- * The `feedback` verb group — GitHub issue filing, the one group that reaches
- * an EXTERNAL service rather than the daemon. One file per `VerbGroup`,
- * mirroring the taxonomy `rove api schema --group feedback` prints — though it
- * is each spec's own `group` field, not this file, that decides where a verb
- * lists. Specs spread back into the {@link VERBS} table, so schema/help/validation
- * see one canonical list.
- */
-
 import { DEFAULT_FEEDBACK_KIND, FEEDBACK_KINDS } from "@sma1lboy/rove-core/lib/feedback.ts"
 import { feedback } from "./handlers-fanout.ts"
 import type { VerbSpec } from "./types.ts"

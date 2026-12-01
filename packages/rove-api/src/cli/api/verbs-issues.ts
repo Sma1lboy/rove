@@ -1,12 +1,3 @@
-/**
- * The `issues` verb group — daemon-owned issue-store CRUD. Operates on the
- * issue store, not on tasks, which is the whole reason it is its own group.
- * One file per `VerbGroup`, mirroring the taxonomy
- * `rove api schema --group issues` prints — though it is each spec's own
- * `group` field, not this file, that decides where a verb lists. Specs spread back into the {@link VERBS} table, so
- * schema/help/validation see one canonical list.
- */
-
 import { ISSUE_STATUSES, type RepoIssues } from "@sma1lboy/rove-daemon/daemon/issues-store"
 import { F } from "./flags.ts"
 import { daemonOf, simpleRpc } from "./handler-helpers.ts"
@@ -14,7 +5,6 @@ import { issueUpdate } from "./handlers-tasks.ts"
 import { csvOf } from "./list-filter.ts"
 import type { VerbContext, VerbSpec } from "./types.ts"
 
-/** Filters AND together; with none passed the daemon's response is returned untouched. */
 async function issueList(ctx: VerbContext): Promise<unknown> {
   const repoRoot = ctx.args.requireRepo("repo")
   const statuses = csvOf(ctx, "status", ISSUE_STATUSES, "issue-list")

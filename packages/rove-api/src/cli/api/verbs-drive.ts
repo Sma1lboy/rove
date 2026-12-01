@@ -1,9 +1,3 @@
-/**
- * `drive` verbs — prompts, notes, panes, UI notices: acting on a RUNNING task
- * without changing what it is (`edit`) or whether it exists (`lifecycle`).
- * Each spec's own `group` field decides where it lists in {@link VERBS}.
- */
-
 import { ENGINE_ACTIVITY_KINDS } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { F } from "./flags.ts"
 import { simpleRpc } from "./handler-helpers.ts"
@@ -239,8 +233,6 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
       F.taskId(false),
       {
         name: "kind",
-        // Enum: the daemon's own rejection arrives as an untyped `RPC_ERROR`;
-        // here it's a local flag error and `schema` lists the legal kinds.
         type: "enum",
         values: ENGINE_ACTIVITY_KINDS,
         required: true,
@@ -290,8 +282,6 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
       })
     },
   },
-  // Plugin-written row label, TTL-bounded. Spec + handler in
-  // ./handlers-row-token.ts.
   ROW_TOKEN_VERB,
   {
     name: "set-active",

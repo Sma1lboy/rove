@@ -1,10 +1,3 @@
-/**
- * The brief that carries one tab's conversation into another engine's first
- * prompt (`add --handoff-from tab-N`, `send --tab tab-N --replace`). The same
- * planner the TUI and web dialogs run (`planWorktreeHandoff`), so every entry
- * point sends the same text.
- */
-
 import { liveSourceProtocol, planWorktreeHandoff } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { readDaemonTabs, readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"

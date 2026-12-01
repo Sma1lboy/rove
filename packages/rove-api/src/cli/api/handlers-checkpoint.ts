@@ -1,8 +1,3 @@
-/**
- * `checkpoint-list` / `checkpoint` / `rewind` — file-only undo points of a
- * managed task's worktree (`task.checkpointList` / `task.checkpoint` / `task.rewind`).
- */
-
 import type {
   CheckpointRecord,
   RewindResult,
@@ -11,7 +6,6 @@ import type {
 import { daemonOf } from "./handler-helpers.ts"
 import type { VerbContext } from "./types.ts"
 
-/** Replies name the task whose history was used: a shared child acts on its workspace owner's. */
 interface Owned {
   readonly workspaceTaskId: string
 }

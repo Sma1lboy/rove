@@ -1,9 +1,3 @@
-/**
- * `resume-quota` — continue rate-limited tasks now instead of at their quota
- * reset. The daemon does the work (`task.resumeQuota`) with the same paste
- * and should-run check as the reset timer.
- */
-
 import { F } from "./flags.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"

@@ -1,9 +1,3 @@
-/**
- * `ports` — the TCP ports a task's processes listen on, so an agent or script
- * finds the dev server a task started without scanning by hand. A listener
- * belongs to the task whose checkout holds its process's cwd.
- */
-
 import { sep } from "node:path"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { F } from "./flags.ts"
@@ -13,11 +7,9 @@ import { ApiError, type VerbContext, type VerbSpec, helpStep } from "./types.ts"
 
 export interface PortRow extends ListeningSocket {
   readonly url: string
-  /** Owning task, on `--all` rows only; null when no task's checkout holds the cwd. */
   readonly taskId?: string | null
 }
 
-/** Every checkout a task's processes can run in: the primary and each materialised extra repo. */
 function taskRoots(task: SerializedTask): string[] {
   const extras = (task.extraRepos ?? []).map((r) => r.worktreePath)
   return [task.worktreePath, ...extras].filter((p): p is string => typeof p === "string" && p.length > 0)
@@ -28,17 +20,12 @@ function under(cwd: string, root: string): boolean {
   return cwd === trimmed || cwd.startsWith(trimmed + sep)
 }
 
-/** A wildcard or loopback bind is reached as localhost. */
 function urlOf(host: string, port: number): string {
   const local = ["*", "0.0.0.0", "::", "127.0.0.1", "::1", "::ffff:127.0.0.1", "localhost"].includes(host)
   if (local) return `http://localhost:${port}`
   return host.includes(":") ? `http://[${host}]:${port}` : `http://${host}:${port}`
 }
 
-/**
- * The task whose checkout holds `cwd`; the deepest root wins, so a worktree
- * nested inside a project's own checkout claims its own processes.
- */
 export function owningTaskId(tasks: readonly SerializedTask[], cwd: string | null): string | null {
   if (!cwd) return null
   let best: { id: string; depth: number } | null = null
@@ -61,7 +48,6 @@ async function handlePorts(ctx: VerbContext): Promise<unknown> {
   if (!all) await daemon.request("task.get", { taskId })
   const tasks = (await daemon.request<{ tasks?: SerializedTask[] }>("task.list")).tasks ?? []
   const sockets = await ctx.runtime.listeningPorts()
-  // Null = the scan itself failed: "couldn't look", never "nothing listening".
   if (!sockets) return all ? { ports: null } : { taskId, ports: null }
   const rows: PortRow[] = []
   for (const s of sockets) {

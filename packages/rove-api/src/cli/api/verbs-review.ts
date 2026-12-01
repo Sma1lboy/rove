@@ -1,11 +1,3 @@
-/**
- * Reading a task's worktree for review: its files, its changes, one file's
- * diff. Non-mutating, so they list under `read`. They run in the daemon that
- * owns the worktree, which is what lets a hub (`rove --web`, the bridge) show
- * the Files pane of a task on another machine: the call is forwarded there by
- * task id like any verb, and the git reads happen next to the files.
- */
-
 import { readPreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
 import {
   worktreeDiff,
@@ -34,10 +26,6 @@ async function taskWorktree(ctx: VerbContext): Promise<{ path: string; prBaseRef
 
 type Worktree = Awaited<ReturnType<typeof taskWorktree>>
 
-/**
- * Run a read where the files are. A workspace on another machine (`add --workspace-on`) is a link
- * directory here, so the same verb runs on its worktree task there, with the `pass` flags as given.
- */
 async function readWorktree<T>(
   ctx: VerbContext,
   verb: string,

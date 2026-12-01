@@ -1,10 +1,3 @@
-/**
- * The `read` verb group. Non-mutating is an invariant: agents are told this
- * group is safe for orientation, so any verb that writes belongs in
- * `drive`/`edit`/`lifecycle`. Each spec's own `group` field (not this file)
- * decides its schema group.
- */
-
 import { TASK_ACTIVITY_STATES } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { ACTIVITY_STATES_DOC } from "./activity-view.ts"
 import { F } from "./flags.ts"

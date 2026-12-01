@@ -1,11 +1,3 @@
-/**
- * The `workitem` verb group — a READ-ONLY view of a repo's GitHub issues,
- * plus the one action that makes it worth having: start a task on one.
- *
- * Deliberately not an import into the local issue store: the tracker stays the
- * owner. Mechanics: `docs/design/work-items.md`.
- */
-
 import { F } from "./flags.ts"
 import { simpleRpc } from "./handler-helpers.ts"
 import type { VerbSpec } from "./types.ts"

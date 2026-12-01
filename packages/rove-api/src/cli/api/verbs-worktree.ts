@@ -1,12 +1,3 @@
-/**
- * The `worktree` verb group — materializing and adopting worktrees: the verbs
- * that touch git rather than the task index. One file per `VerbGroup`,
- * mirroring the taxonomy `rove api schema --group worktree` prints — though it
- * is each spec's own `group` field, not this file, that decides where a verb
- * lists. Specs spread back into the {@link VERBS} table, so
- * schema/help/validation see one canonical list.
- */
-
 import { F } from "./flags.ts"
 import { simpleRpc } from "./handler-helpers.ts"
 import { checkpoint, checkpointList, rewind } from "./handlers-checkpoint.ts"

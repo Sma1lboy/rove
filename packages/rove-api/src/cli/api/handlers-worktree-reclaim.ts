@@ -1,10 +1,3 @@
-/**
- * `worktree-reclaim` — remove the worktrees of every cleanup candidate
- * (`--merged`, `--idle-days`) in one go, keeping each task and its branch.
- * Never forced: a checkout holding work, a busy engine or the caller's own
- * directory is reported as skipped, and the rest are still removed.
- */
-
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { tasksAtWorktreePath } from "@sma1lboy/rove-daemon/daemon/cwd-task"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -16,7 +9,6 @@ import { ApiError, type VerbContext, type VerbSpec, splitDaemonCode } from "./ty
 
 const CONCURRENCY = 4
 
-/** Engine states that mean someone is mid-work in the checkout. */
 const ENGINE_BUSY = new Set(["running", "permission_needed"])
 
 interface Candidate {
@@ -24,7 +16,6 @@ interface Candidate {
   readonly title: string
   readonly branch: string
   readonly worktreePath: string
-  /** The checkout's size before removal; null when it could not be measured. */
   readonly bytes: number | null
 }
 
@@ -69,7 +60,6 @@ async function handleWorktreeReclaim(ctx: VerbContext): Promise<unknown> {
   const removed: (Candidate & { residue?: WorktreeRemoval["residue"] })[] = []
   const skipped: Skipped[] = []
   for (const { task, worktreePath, exists, bytes } of measured) {
-    // Already gone: nothing to reclaim, nothing worth reporting.
     if (!worktreePath || exists === false) continue
     const row: Candidate = { taskId: task.id, title: task.title, branch: task.branch, worktreePath, bytes }
     const skip = (code: string, message: string) => skipped.push({ ...row, code, message })

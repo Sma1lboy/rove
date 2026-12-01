@@ -1,9 +1,3 @@
-/**
- * `rove api panel-show` and `rove api viewers`: drive the web side panel (Files / Diff / Browser)
- * and learn what UI the human is in. The daemon validates, broadcasts on its `panel.show` channel
- * and answers from its `ui.viewing` registry; nothing here touches a browser.
- */
-
 import { F } from "./flags.ts"
 import { daemonOf, simpleRpc } from "./handler-helpers.ts"
 import { resolveActiveTaskId } from "./runtime.ts"

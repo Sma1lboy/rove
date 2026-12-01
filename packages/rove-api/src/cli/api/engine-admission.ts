@@ -12,7 +12,6 @@ import type { PtyCheckedOpenResult, PtyOpenResult } from "@sma1lboy/rove-daemon/
 import type { PtySessionInfo, PtySpawnSpec } from "@sma1lboy/rove-daemon/daemon/pty-host"
 import { ApiError } from "./types.ts"
 
-/** A pending launch still owns its slot; keepAlive's bare shell does not. */
 export async function countLiveEngineSessions(
   sessions: readonly PtySessionInfo[],
   snapshot: PsSnapshot = psSnapshot,
@@ -24,7 +23,6 @@ export async function countLiveEngineSessions(
     rows = parsePsSnapshot(await snapshot(tabs.flatMap((s) => (s.pid ? [s.pid] : []))))
     if (!rows.length) return tabs.length
   } catch {
-    // An unavailable probe must never make room for another launch.
     return tabs.length
   }
   return tabs.filter((s) => {
@@ -39,7 +37,6 @@ export async function countLiveEngineSessions(
       .toLowerCase()
       .replace(/^-/, "")
       .replace(/\.exe$/, "")
-    // The launch shell retains -c through init and engine startup, then execs a bare shell on exit.
     if (["sh", "bash", "zsh", "fish", "dash", "ash", "ksh", "mksh"].includes(executable)) {
       return /^\S+\s+-[a-zA-Z]*c\b/.test(root.args)
     }
@@ -71,7 +68,6 @@ export async function openAdmittedEngine(
       )
     }
     const live = await countLiveEngineSessions(sessions, opts.snapshot)
-    // Attaching to a winner of the same-key race does not consume a slot.
     if (!sessions.some((s) => s.key === spec.key && s.alive) && live >= limit) {
       throw new ApiError(
         `${live} engine sessions are already running (engine.maxLiveSessions is ${limit})`,

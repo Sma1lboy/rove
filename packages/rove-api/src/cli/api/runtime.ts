@@ -1,9 +1,3 @@
-/**
- * Real side effects behind `api` verbs: hosted prompt delivery and the
- * default {@link ApiRuntime}. Handlers depend only on the `ApiRuntime` TYPE,
- * so unit tests never open a PTY host or git.
- */
-
 import { engineLaunchArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/cwd-task"
 import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
@@ -31,7 +25,6 @@ import {
 } from "@sma1lboy/rove-core/state/repos.ts"
 import { type TerminalTab, tabPtyKeyFor } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 
-// New callers: import from daemon-session.ts directly.
 export { resolveActiveTaskId }
 import {
   type TaskSessionRow,
@@ -62,7 +55,6 @@ import { splitTab } from "./tab-split.ts"
 import { hasLiveEngineTab } from "./task-running.ts"
 import { ApiError, type ApiRuntime, type DeliveredPrompt, type PromptDeliveryOps, type PromptTarget } from "./types.ts"
 
-/** The task's worktree path, cutting the worktree on first use. */
 async function ensureWorktree(client: DaemonRpc, target: PromptTarget): Promise<string> {
   if (target.worktreePath) return target.worktreePath
   const res = await client.request<{ worktreePath: string }>("task.ensureWorktree", { taskId: target.id })
@@ -70,8 +62,6 @@ async function ensureWorktree(client: DaemonRpc, target: PromptTarget): Promise<
   return res.worktreePath
 }
 
-/** Ensure and address the task's hosted engine session (`target.tab` routes:
- *  undefined = canonical, "tab-N" = that exact alive tab only). */
 async function deliverHosted(
   client: DaemonRpc,
   target: PromptTarget,
@@ -83,9 +73,6 @@ async function deliverHosted(
     "no PTY host to run the engine in — nothing was started; check `rove daemon status`, then retry the same send",
   )
   try {
-    // Exact tab: deliver-only, never spawn — a dead/absent tab is
-    // TAB_NOT_FOUND. engineBin covers a CUSTOM engine; builtins the foreground
-    // gate recognizes on its own (cross-vendor send stays open).
     if (target.tab) {
       const engineBin = engineLaunchArgv({
         command: target.command,
@@ -94,14 +81,11 @@ async function deliverHosted(
         model: target.model,
       })[0]
       const tabId = target.tab
-      // Only a consented respawn rebuilds a launch, so only it needs the repos.
       const respawnRepos = target.respawn && target.multiRepo ? await launchReposOf(client, target.id) : undefined
       const respawnGateway = target.respawn ? await fetchHeadlessGatewayEnv(client) : undefined
       return await deliverToExactTab(host.rpc, target.id, tabId, worktree, prompt, {
         engineBin,
         maxLiveEngines: persistedMaxLiveEngines(),
-        // Only with explicit `send --respawn`; lazy so the snapshot is read
-        // only when reviving a tab a pty-host restart froze.
         ...(target.respawn
           ? {
               respawn: () =>
@@ -116,9 +100,6 @@ async function deliverHosted(
           : {}),
       })
     }
-    // Pin the session id up front (same contract as the TUI) so a reattach
-    // after a pty-host restart resumes THIS conversation. Engines that mint
-    // their own id (kimi/codex) return null and are discovered post-spawn.
     const { argv, sessionId } = withPinnedSessionId(
       engineLaunchArgv({
         command: target.command,
@@ -128,7 +109,6 @@ async function deliverHosted(
       }),
       target.vendor,
     )
-    // A hosted session can't answer a trust dialog; no-op for generic protocols.
     trustEngineWorktree(target.vendor, worktree)
     const repos = target.multiRepo ? await launchReposOf(client, target.id) : undefined
     trustExtraRepos(target.vendor, repos)
@@ -143,7 +123,6 @@ async function deliverHosted(
     })
     const result = await deliverHostedPrompt(
       host.rpc,
-      // Another task's alias may claim a PTY under this task's key: never fall back to it.
       {
         id: target.id,
         engineBin: argv[0],
@@ -155,21 +134,9 @@ async function deliverHosted(
       launch,
       {
         maxLiveEngines: persistedMaxLiveEngines(),
-        retryArgs: [
-          "api",
-          "send",
-          "--task-id",
-          target.id,
-          // `prompt` already carries any peer header; a re-wrap would stack a second one.
-          "--plain",
-          "--prompt",
-          prompt,
-        ],
+        retryArgs: ["api", "send", "--task-id", target.id, "--plain", "--prompt", prompt],
       },
     )
-    // `started && !delivered` is the real failure. `engineReady` is NOT a
-    // stand-in: an engine that never announced bracketed paste can still have
-    // been written to. `reason` is the session's own last line.
     if (result.started && !result.delivered) {
       throw sessionFailed(
         target.id,
@@ -182,13 +149,8 @@ async function deliverHosted(
         },
       )
     }
-    // Make the session visible in the sidebar. Write-once; see `tab-snapshot.ts`.
     await publishCliTabSnapshot(client, target.id, result.started ? sessionId : undefined)
     if (result.started && sessionId) {
-      // publishCliTabSnapshot no-ops on an existing snapshot, which would
-      // leave the PREVIOUS conversation's id after a host-restart respawn of
-      // tab-1, and `--resume` would reopen the wrong one. Recording the id of
-      // a session this process just started doesn't fight the TUI.
       const startedTab = result.session.split("::")[1]
       if (startedTab) await markCliTabSession(client, target.id, startedTab, sessionId)
     }
@@ -207,8 +169,6 @@ async function deliverHosted(
 
 const realPromptDeliveryOps: PromptDeliveryOps = { deliverHosted }
 
-/** Headless half of ctrl+w: remove the persisted tab, then end every hosted
- * PTY the tab owns. Attached TUIs run their existing close path instead. */
 async function closeHeadlessTerminalTab(
   client: DaemonRpc,
   taskId: string,
@@ -237,12 +197,7 @@ async function closeHeadlessTerminalTab(
     }
 
     const baseKey = closing ? tabPtyKeyFor(taskId, closing) : directKey
-    // A migrated child's tab (`ptyTask.tabId` named) is the conversation itself, not a view onto someone else's.
     const ownsBase = !(closing?.kind === "engine" && closing.ptyTask && closing.ptyTask.tabId === undefined)
-    // `ownsBase` gates the SPLIT LEAVES too. For a viewport tab `baseKey` is
-    // the REFERENCED task's key (`tabPtyKeyFor` resolves through `ptyTask`), so
-    // `<referenced>::tab-1::leaf-N` are that task's own splits — closing the
-    // borrowing tab must not kill them any more than it kills the base.
     const keys = ownsBase
       ? sessions
           .filter((session) => session.key === baseKey || session.key.startsWith(`${baseKey}::`))
@@ -264,9 +219,6 @@ export async function deliverPrompt(
 ): Promise<DeliveredPrompt> {
   const worktree = await ensureWorktree(client, target)
 
-  // Learn the user's language from a NEW task's first prompt, for text Rove
-  // injects later with no user message in hand (e.g. a timed quota resume).
-  // Follow-up sends are out of scope. Best-effort: never blocks the prompt.
   if (target.newTask) {
     await client.request("task.observeLanguage", { taskId: target.id, text: prompt }).catch(() => {})
   }
@@ -281,11 +233,6 @@ export async function deliverPrompt(
   return hosted
 }
 
-/**
- * Task ids owning a live session, from one fleet-wide `pty.list` (keys are
- * `<taskId>::<tabId>`; a migrated child's aliased key counts for the child, not
- * the parent it is keyed under). `null` when there is no host to ask.
- */
 async function readLiveTaskIds(tasks: readonly AliasTask[]): Promise<ReadonlySet<string> | null> {
   const listed = (await handlePtyList()) as { sessions?: readonly { key?: string; alive?: boolean }[] | null }
   if (!listed?.sessions) return null
@@ -303,28 +250,18 @@ export const defaultApiRuntime: ApiRuntime = {
   isTaskRunning: async (taskId, engineArgv, scope) =>
     (await defaultApiRuntime.taskTabs(taskId, engineArgv, scope)).running,
   taskTabs: async (taskId, engineArgv, scope) => {
-    // No host = "couldn't ask" (`null`), NOT "nothing alive": reporting
-    // `false` would let a cleanup loop delete worktrees holding live work.
-    // Persisted tabs still return so the layout stays inspectable.
     let listed: readonly (TaskSessionRow & { pid?: number | null })[] | null = null
     const host = await openPtyHost()
     if (host) {
       try {
-        // Tri-state listing: connecting to a stopped host succeeds and only
-        // the request fails, so `host !== null` proves nothing.
         listed = await listSessionsOrNull(host.rpc)
       } finally {
         host.close()
       }
     }
-    // A session another task's alias claims is that child's conversation, not this task's.
     const visible = listed ? unclaimedSessions(listed, scope) : null
     const sessions = visible ?? []
     const hostReachable = listed !== null
-    // ONE ps snapshot answers: which vendor is in the foreground
-    // (`liveVendor`) and whether ANY engine is in the tree (`engineAlive`,
-    // what delivery gates on — `alive` can't tell an engine from keepAlive's
-    // login shell). A failed ps leaves `engineAlive` unknown, not false.
     let liveVendors: Map<string, string | null> | undefined
     let engineAlive: Map<string, boolean> | undefined
     try {
@@ -335,25 +272,16 @@ export const defaultApiRuntime: ApiRuntime = {
       if (walkable.length > 0) {
         const rows = parsePsSnapshot(await psSnapshot(walkable.map((s) => s.pid as number)))
         liveVendors = new Map(walkable.map((s) => [s.key, foregroundEngineIn(rows, s.pid as number)?.vendor ?? null]))
-        // Without `engineArgv` a custom engine walks as "no engine".
         engineAlive = new Map(walkable.map((s) => [s.key, engineProcessIn(rows, s.pid as number, engineArgv)]))
       } else {
         engineAlive = new Map()
       }
-    } catch {
-      /* recorded liveVendor stays; engineAlive stays unknown */
-    }
-    // Durable death records outlive the host's idle-exit — a crashed tab
-    // still reports its cause here. Best-effort: unreadable = none.
+    } catch {}
     let exits: Readonly<Record<string, PtySessionExit>> = {}
     try {
       exits = (await import("@sma1lboy/rove-daemon/daemon/pty-exit-store")).readPtyExitRecords()
-    } catch {
-      /* keep tabs readable without the records */
-    }
+    } catch {}
     const snapshot = readTabsSnapshot(taskId)
-    // Pinned conversation id per tab: the recovery for a dead engine tab
-    // (`claude --resume <id>`), which `send --respawn`'s refusal names.
     const sessionIds = new Map(
       (snapshot?.tabs ?? []).map((t) => [t.id, (t as { sessionId?: string | null }).sessionId ?? undefined]),
     )
@@ -365,7 +293,6 @@ export const defaultApiRuntime: ApiRuntime = {
       running: hostReachable
         ? hasLiveEngineTab(
             snapshot,
-            // A migrated child is running when the PTY its conversation lives in is.
             scope?.alias?.taskId ?? taskId,
             scope?.alias ? sessions.filter((s) => isUnderKey(s.key, aliasKey(scope.alias as AliasRef))) : sessions,
             engineAlive,
@@ -407,7 +334,6 @@ export const defaultApiRuntime: ApiRuntime = {
       try {
         await killTaskSessions(host.rpc, taskKeys(await listSessions(host.rpc), taskId, scope))
       } catch {
-        /* pty-host hiccup must not fail the already-committed RPC */
       } finally {
         host.close()
       }

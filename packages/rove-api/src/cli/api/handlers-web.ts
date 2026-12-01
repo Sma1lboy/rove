@@ -1,12 +1,3 @@
-/**
- * `rove api web <tab|nav|snap|batch|eval|fetch|handoff>`: drive `rove-desktop`'s native
- * `WebContentsView` side-panel browser over its local owner-only IPC socket.
- *
- * Accepts both positional subcommands (`rove api web snap --interactive --root @e1`,
- * `rove api web tab handoff b-1`) and canonical `--action` flags so `schema`, `--help`,
- * `api-flags.md` generation, and `api.invoke` all share one spec.
- */
-
 import { readFileSync } from "node:fs"
 import { F } from "./flags.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "./types.ts"
@@ -21,11 +12,6 @@ type TabAction = (typeof TAB_ACTIONS)[number]
 const NAV_GO = ["back", "forward", "reload"] as const
 const WEB_BOOL_FLAGS = new Set(["interactive", "await", "pretty", "help", "envelope"])
 
-/**
- * Rewrite positional subcommand shorthand (`web snap --interactive`, `web tab handoff b-1`,
- * `web eval --id b-1 "document.title"`) into canonical `--flag` tokens before `parseFlags`.
- * Flags may appear before or after positional arguments.
- */
 export function normalizeWebArgv(argv: readonly string[]): readonly string[] {
   const first = argv[0]
   if (!first || first.startsWith("-")) return argv

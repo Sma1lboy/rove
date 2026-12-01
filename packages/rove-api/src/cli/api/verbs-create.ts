@@ -1,11 +1,3 @@
-/**
- * The `create` verb group — spawning new Rove tasks. One file per
- * `VerbGroup`, mirroring the taxonomy `rove api schema --group create` prints
- * — though it is each spec's own `group` field, not this file, that decides
- * where a verb lists. Specs spread back into the
- * {@link VERBS} table, so schema/help/validation see one canonical list.
- */
-
 import { F, FANOUT_CAP } from "./flags.ts"
 import { add } from "./handlers-add.ts"
 import { TASK_STATUSES } from "./task-statuses.ts"

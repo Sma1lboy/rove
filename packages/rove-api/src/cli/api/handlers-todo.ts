@@ -1,10 +1,3 @@
-/**
- * `todo` — a task's notes and checklist, the owner's review list that sits beside the work.
- *
- * The same copy the TUI, the web Files panel and a phone read: one `task.notes` RPC, whose ops the daemon
- * applies together. No flag at all just reads.
- */
-
 import { type TaskTodo, type TodoOp, todoCount } from "@sma1lboy/rove-daemon/task-notes"
 import { F } from "./flags.ts"
 import { simpleRpc } from "./handler-helpers.ts"

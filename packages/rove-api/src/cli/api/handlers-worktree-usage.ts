@@ -1,11 +1,3 @@
-/**
- * `worktree-usage` — the disk each task's own worktrees take, largest first,
- * so a user running many tasks sees what `remove-worktree` would reclaim.
- * Only checkouts a task owns count: a project's own checkout, a directory
- * task's folder and a shared child's parent directory are never listed.
- * `--idle-days` / `--merged` narrow it to cleanup candidates before measuring.
- */
-
 import type { CheckoutUsage } from "@sma1lboy/rove-core/orchestrator/worktree/disk-usage.ts"
 import { canonicalize } from "@sma1lboy/rove-core/orchestrator/worktree/paths.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -15,7 +7,6 @@ import { F } from "./flags.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 
-/** du runs per checkout; a few at once keeps a big index from serialising on one tree. */
 const CONCURRENCY = 4
 
 export interface WorktreeUsageRow {
@@ -25,15 +16,12 @@ export interface WorktreeUsageRow {
   readonly archived: boolean
   readonly status: SerializedTask["status"]
   readonly updatedAt: string
-  /** The task's PR as Rove last saw it on the forge; null when it has none. */
   readonly prLifecycle: string | null
-  /** Sum over the checkouts on disk; null when one of them could not be measured. */
   readonly bytes: number | null
   readonly ignoredBytes: number | null
   readonly checkouts: readonly ({ readonly path: string } & CheckoutUsage)[]
 }
 
-/** The checkouts this task alone owns: its worktree and each materialised extra repo. */
 export function ownedCheckouts(task: SerializedTask): string[] {
   if ((task.kind ?? "task") !== "task" || task.sharesWorkspaceOf) return []
   const primary = (task.worktreePath ?? "").trim()
@@ -68,7 +56,6 @@ async function usageRow(ctx: VerbContext, task: SerializedTask): Promise<Worktre
   const paths = ownedCheckouts(task)
   const checkouts: ({ path: string } & CheckoutUsage)[] = []
   for (const path of paths) checkouts.push({ path, ...(await ctx.runtime.measureCheckout(path)) })
-  // A checkout that isn't on disk takes no space; it counts as zero, not unknown.
   const present = checkouts.filter((c) => c.exists !== false)
   return {
     taskId: task.id,
@@ -84,7 +71,6 @@ async function usageRow(ctx: VerbContext, task: SerializedTask): Promise<Worktre
   }
 }
 
-/** Largest first; an unmeasured row sorts last so it never hides behind a guess. */
 function bySize(a: WorktreeUsageRow, b: WorktreeUsageRow): number {
   if (a.bytes === null || b.bytes === null) return a.bytes === null ? (b.bytes === null ? 0 : 1) : -1
   return b.bytes - a.bytes
@@ -92,7 +78,6 @@ function bySize(a: WorktreeUsageRow, b: WorktreeUsageRow): number {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** Cleanup filters; null when neither flag was passed. They AND together. */
 export function candidateFilter(ctx: VerbContext): ((task: SerializedTask) => boolean) | null {
   const idleDays = ctx.args.nonNegativeInt("idle-days")
   const merged = ctx.args.bool("merged")
@@ -102,7 +87,6 @@ export function candidateFilter(ctx: VerbContext): ((task: SerializedTask) => bo
     if (merged && task.prStatus?.lifecycle !== "merged") return false
     if (cutoff === null) return true
     const touched = Date.parse(task.updatedAt)
-    // An unreadable timestamp is never proof of idleness.
     return Number.isFinite(touched) && touched <= cutoff
   }
 }

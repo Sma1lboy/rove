@@ -1,12 +1,3 @@
-/**
- * `agent-turns` — the read end of per-turn agent telemetry.
- *
- * The records are produced by each engine's own adapter (the turn's model,
- * timings, and token usage come from that vendor's transcript) and joined to
- * task/tab identity by the daemon at ingest. This verb only reads them back,
- * plus a totals roll-up so a caller doesn't have to sum the page itself.
- */
-
 import { vendorsWithTurnReader } from "@sma1lboy/rove-core/engine/registry.ts"
 import type { AgentTurnRecord } from "@sma1lboy/rove-daemon/daemon/contracts"
 import { daemonOf } from "./handler-helpers.ts"
@@ -21,13 +12,10 @@ export interface AgentTurnTotals {
   readonly outputTokens: number
   readonly cacheReadTokens: number
   readonly cacheCreationTokens: number
-  /** Summed wall-clock of the turns in the page, milliseconds. */
   readonly durationMs: number
-  /** Turn counts per model, so "which model did the work" needs no second pass. */
   readonly byModel: Record<string, number>
 }
 
-/** Roll a page of turns into totals. Pure — the unit-tested half. */
 export function summarizeTurns(turns: readonly AgentTurnRecord[]): AgentTurnTotals {
   const byModel: Record<string, number> = {}
   let inputTokens = 0
@@ -75,9 +63,6 @@ async function agentTurns(ctx: VerbContext): Promise<unknown> {
 export const AGENT_TURNS_VERB: VerbSpec = {
   name: "agent-turns",
   group: "read",
-  // The reporting engines are READ OFF THE REGISTRY, never written here: a
-  // literal pair would put vendor strings in a neutral layer and would go stale
-  // the moment a third adapter lands.
   summary: `Per-turn agent telemetry: one record per completed engine turn (task/tab/vendor/model/timings/tokens), newest first, plus totals. Engine-produced, daemon-stored; read-only. Engines that report turns: ${vendorsWithTurnReader().join(", ")} — a task on any other engine yields an empty page because that engine has no turn reader, not because it did no work.`,
   flags: [
     { name: "task-id", type: "string", placeholder: "ID", description: "Only this task's turns." },

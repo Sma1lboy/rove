@@ -1,9 +1,3 @@
-/**
- * `add` into a directory session: one conversation in a directory as it is, with no worktree or branch.
- * Shared by a workspace on another machine (`add --workspace-on`, the link directory) and a plain folder
- * git knows nothing about (`add --repo <folder>`).
- */
-
 import { statSync } from "node:fs"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
@@ -16,7 +10,6 @@ import { withPeerProvenance } from "./dispatcher.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, helpStep } from "./types.ts"
 
-/** Flags that need a repo: a branch, a worktree, a round of them, or a parent task's checkout. */
 const NEEDS_GIT = [
   "branch",
   "base-branch",
@@ -43,7 +36,6 @@ export function isDirectory(path: string): boolean {
   }
 }
 
-/** The `dir` row with the engine the flags name. `remote` marks the link directory of a workspace elsewhere. */
 export async function openDirSession(
   ctx: VerbContext,
   daemon: DaemonRpc,
@@ -67,7 +59,6 @@ export async function openDirSession(
   return opened.task
 }
 
-/** Start the engine in `dir` for a row {@link openDirSession} made: the first prompt, or idle with `--start`. */
 export async function startDirSession(
   ctx: VerbContext,
   daemon: DaemonRpc,
@@ -113,10 +104,6 @@ export async function startDirSession(
   }
 }
 
-/**
- * `add --repo <folder>` where the folder is not a git repository: the session runs in the folder itself.
- * Read at each `add`, so the same folder gets worktree tasks once it is a repository.
- */
 export async function addInPlainFolder(ctx: VerbContext, dir: string): Promise<unknown> {
   const { args } = ctx
   const clash = NEEDS_GIT.find((flag) => args.str(flag) !== undefined)

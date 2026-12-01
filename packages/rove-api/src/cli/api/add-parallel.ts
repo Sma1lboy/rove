@@ -1,8 +1,3 @@
-/**
- * `add --count N` / `--agents`: the parallel round. Unlike `send`, a round can
- * half-succeed, and that per-sibling bookkeeping lives here.
- */
-
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
 import { ulid } from "@sma1lboy/rove-core/orchestrator/index/ulid.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
@@ -27,13 +22,6 @@ import { daemonOf } from "./handler-helpers.ts"
 import type { RepoSetFields } from "./repo-set.ts"
 import { ApiError, type VerbContext, helpStep } from "./types.ts"
 
-/**
- * `--count N` / `--agents e:2,f:1`: N sibling tasks of ONE prompt, each in
- * its own worktree + branch, sharing one persisted groupId. Titles get an
- * `#i/N` ordinal here (siblings share a prompt, so bare titles collide);
- * placeholder-titled siblings get theirs from the daemon's auto-title pass
- * (keyed on groupId).
- */
 export async function addParallel(
   ctx: VerbContext,
   repo: string,
@@ -44,8 +32,6 @@ export async function addParallel(
 ): Promise<unknown> {
   const daemon = daemonOf(ctx)
   const { args } = ctx
-  // A parallel round with nothing to deliver would spawn N idle worktrees —
-  // the prompt IS the round.
   const prompt = args.promptText()
   if (!prompt) {
     throw new ApiError(
@@ -61,8 +47,6 @@ export async function addParallel(
       helpStep("add"),
     )
   }
-  // Same reason, one directory instead of one branch: the second sibling
-  // would collide on the name and the round would half-spawn.
   if (args.str("worktree-name")) {
     throw new ApiError(
       "--worktree-name names ONE directory and cannot be shared by parallel siblings — drop it (each sibling gets its own generated name) or spawn them one at a time",
@@ -70,9 +54,6 @@ export async function addParallel(
       helpStep("add"),
     )
   }
-  // `--agents` already names each sibling's engine and count; refuse
-  // `--command` / `--count` beside it rather than silently ignore — a fleet
-  // is expensive to spawn wrong. `--status` / `--pin` apply per sibling.
   if (agentsSpec) {
     const conflict = count !== undefined ? "--count" : args.str("command") ? "--command" : null
     if (conflict) {
@@ -83,14 +64,9 @@ export async function addParallel(
       )
     }
   }
-  // No --title: seed from the prompt, else N rows all read `(new task)`. The
-  // auto-title pass only renames placeholders, so this is final — fine, it
-  // derives from the same first message that pass would read.
   const title = args.str("title") || deriveTitleFromPrompt(prompt)
   const baseRef = args.str("base-branch") ?? repoSet.primaryBaseRef
 
-  // `--count` repeats ONE engine — `--command`'s (full command line) or a
-  // tier's; the plan carries only its protocol.
   const picked = await tierFields(ctx, prompt)
   const tier = picked.fields
   const choice = tier?.choice ?? (await engineChoice(ctx))
@@ -108,15 +84,10 @@ export async function addParallel(
   const warnings = foreignModelWarnings(plan, model)
   const groupId = ulid()
 
-  // Create serially (a pure store write; worktrees are lazy) so `#i/N`
-  // ordinals match tasks.json order. Deliver concurrently: N cold boots
-  // overlap (5 tasks: ~6s, not ~30s). A mid-loop create failure carries the
-  // already-created tasks into PARTIAL_FANOUT so a script doesn't double-spawn.
   const created: Array<{ taskId: string; vendor: VendorId; task: SerializedTask }> = []
   let createFailure: { vendor: VendorId; error: { message: string; code: string } } | null = null
   const dispatcher = args.bool("no-dispatcher") === true ? {} : await dispatcherEnvPayload(daemon)
   for (const [i, vendor] of plan.entries()) {
-    // `--agents` picks engines BY ID (command = id); `--count` reuses `--command` verbatim.
     const engine: EngineChoice = agentsSpec ? { command: vendor, vendor } : { ...choice, vendor }
     const payload: Record<string, unknown> = {
       repo,
@@ -139,7 +110,6 @@ export async function addParallel(
     }
   }
 
-  // Before delivery, so the row already reads right when the engine boots.
   for (const { taskId } of created) await applyPostCreateFlags(daemon, taskId, args)
 
   const settled = await Promise.allSettled(
@@ -167,14 +137,10 @@ export async function addParallel(
 
   const tasks: unknown[] = []
   const failures: unknown[] = []
-  // Best-effort, same contract as addOne: a persist failure must NOT flip a
-  // delivered sibling into a failure row.
   const persistedPrompts: Promise<unknown>[] = []
   settled.forEach((r, i) => {
     const { taskId, vendor, task } = created[i]
     if (r.status === "fulfilled" && r.value.delivered) {
-      // `title` and `branch` are what the sidebar shows — the only handles a
-      // spawner can name a sibling by (the worktree dir name appears nowhere).
       const row: Record<string, unknown> = {
         ok: true,
         taskId,
@@ -188,7 +154,6 @@ export async function addParallel(
         ...(r.value.reason ? { reason: r.value.reason } : {}),
       }
       tasks.push(row)
-      // Patched on the pushed row: the persist resolves after it is in `tasks`.
       persistedPrompts.push(
         persistPrompt(daemon, taskId, prompt).then((ok) => {
           if (!ok) row.promptPersisted = false
@@ -196,8 +161,6 @@ export async function addParallel(
       )
       return
     }
-    // Threw or never landed; the task IS created (engine burning tokens), so
-    // always carry its taskId.
     const err =
       r.status === "rejected"
         ? r.reason
@@ -207,7 +170,6 @@ export async function addParallel(
     failures.push({ ok: false, taskId, vendor, engine: launchedEngine(task), error: { message, code } })
   })
 
-  // A create-stage failure row has no taskId (nothing was created for it).
   if (createFailure) failures.push({ ok: false, vendor: createFailure.vendor, error: createFailure.error })
   await Promise.all(persistedPrompts)
 
@@ -221,8 +183,6 @@ export async function addParallel(
     ...(picked.note ? { tierAuto: picked.note } : {}),
     ...(warnings.length > 0 ? { warnings } : {}),
   }
-  // Any failure must not exit 0: the dispatcher emits the whole result
-  // (created taskIds included) to stdout and exits 3.
   if (failures.length > 0) {
     throw new ApiError(`add delivered ${tasks.length}/${plan.length}`, "PARTIAL_FANOUT", result)
   }

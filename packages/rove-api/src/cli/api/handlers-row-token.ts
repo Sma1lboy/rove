@@ -1,23 +1,10 @@
-/**
- * `row-token` — put one label on a task row, with a deadline unless `--keep`.
- *
- * The CLI half of `row-tokens.ts`: a label FADES at its TTL rather than
- * outliving its writer, and one written with `--keep` stays. See docs/PLUGIN-AUTHORING.md § Task-row
- * tokens for what stays host-owned.
- */
-
 import { ROW_TOKEN_MAX_TEXT, ROW_TOKEN_TONES } from "@sma1lboy/rove-daemon/daemon/row-tokens"
 import { F } from "./flags.ts"
 import { simpleRpc } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 
-/** Default TTL in seconds, mirroring the store's own default. */
 const DEFAULT_TTL_SECONDS = 60
 
-/**
- * Who is writing: the host-injected `ROVE_PLUGIN_ID` (attribution + quota),
- * else `cli`.
- */
 function sourceOf(env: NodeJS.ProcessEnv = process.env): string {
   return env.ROVE_PLUGIN_ID ?? "cli"
 }

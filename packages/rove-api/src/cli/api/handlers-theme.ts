@@ -1,9 +1,3 @@
-/**
- * `rove api theme-import`: detect local terminal emulator configs (Ghostty, Kitty, Alacritty,
- * WezTerm) and import one into `<roveStateDir()>/themes/` as a Rove theme, switching `activeTheme`
- * by default so attached TUIs and web clients pick it up immediately.
- */
-
 import { ThemeInstallError } from "@sma1lboy/rove-core/theme/install.ts"
 import {
   TERMINAL_IDS,

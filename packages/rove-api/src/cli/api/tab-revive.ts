@@ -1,11 +1,3 @@
-/**
- * Headless "bring this tab's session back" (`rove api tab-revive`): the open a
- * TUI attach does for a tab whose PTY is gone (dead, freeze-restored, or wiped
- * with the host's freeze records). Never implicit and never replays a prompt:
- * an engine resumes its persisted conversation, else starts fresh with no
- * first message.
- */
-
 import { engineResumeArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { awaitEngineProcess } from "@sma1lboy/rove-core/engine/hosted-session-readiness.ts"
 import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/hosted-session.ts"
@@ -33,24 +25,18 @@ import { tabEngineBase } from "./tab-respawn.ts"
 import { ApiError, type PromptTarget } from "./types.ts"
 
 export interface RevivedTab {
-  /** A session was opened (or respawned) by this call. */
   readonly revived: boolean
-  /** The tab's PTY was already running; nothing was touched. */
   readonly alive?: true
-  /** The persisted conversation was reopened, not a fresh one started. */
   readonly resumed: boolean
-  /** The conversation the tab runs now, when the engine takes or reports one. */
   readonly sessionId?: string
 }
 
 const NO_OP: RevivedTab = { revived: false, alive: true, resumed: false }
 
-/** An engine row's launch: resume its conversation, else a fresh one pinned where the engine accepts a caller-set id. */
 function engineRelaunch(target: PromptTarget, row: EngineTab, worktree: string, gateway?: GatewayEndpointEnv) {
   const base = tabEngineBase(target, row)
   const vendor = row.vendor ?? target.vendor
   const resumeArgv = row.sessionId && row.spawned ? engineResumeArgv(base, vendor, row.sessionId) : null
-  // A recorded id never started is re-pinned as is; engines that mint their own ids get none.
   const pinned = resumeArgv
     ? null
     : withPinnedSessionId(base, vendor, row.sessionId ? () => row.sessionId as string : undefined)
@@ -85,7 +71,6 @@ async function openEngineTab(
       retryArgs: ["api", "tab-revive", "--task-id", target.id, "--tab", row.id],
     },
   )
-  // Someone else's open won the race: their session is the tab's now.
   if (!createdFresh(open) && open.respawned !== true) return NO_OP
   if (!open.alive) {
     throw sessionFailed(
@@ -118,24 +103,17 @@ async function openCommandTab(
       session: key,
     })
   }
-  // A bare login shell gets its task and tab ids exported again, as `tab-new` does on its own spawn.
   if (row.command.length === 1 && !row.purpose) {
     await rpc.request("pty.write", { key, data: shellIdentityInput(target.id, row.id) })
   }
   return { revived: true, resumed: false }
 }
 
-/**
- * Reopen one tab's own session (`<taskId>::<tabId>`) when no PTY is running in
- * it. The row is the tab's identity: no row (or a split leaf, a viewport, a
- * content tab) is refused rather than guessed at.
- */
 export async function reviveTab(
   client: TabsRpc,
   target: PromptTarget,
   tabId: string,
   worktree: string,
-  /** `replaceExited`: the caller saw the engine gone from a running session (keepAlive's fallback shell); close it and relaunch. `awaitEngine`: return only once the relaunched engine is running. */
   opts: { readonly replaceExited?: boolean; readonly awaitEngine?: boolean } = {},
 ): Promise<RevivedTab> {
   const host = await ensureHostFor(
@@ -148,7 +126,6 @@ export async function reviveTab(
     const listed = sessions.find((s) => s.key === key)
     if (listed?.alive && !opts.replaceExited) return NO_OP
     let row = (await readDaemonTabs(client, target.id))?.tabs.find((t) => t.id === tabId)
-    // A session the daemon never listed (its first start failed before the tab was recorded) is the task's own tab-1.
     if (!row && listed && tabId === "tab-1") row = await seedCanonicalTab(client, target.id)
     if (!row) {
       throw new ApiError(`tab ${tabId} is not a tab of task ${target.id}`, "TAB_NOT_FOUND", {
@@ -167,7 +144,6 @@ export async function reviveTab(
         nextCommandArgs: ["api", "get-task", "--task-id", target.id],
       })
     }
-    // A freeze-restored corpse is respawned in place by `pty.open`; an ordinary dead one is view-only there, so clear it first.
     if (listed && listed.restored !== true) await host.rpc.request("pty.kill", { key, wait: true })
     if (row.kind !== "engine") return await openCommandTab(host.rpc, target, row, worktree)
     const revived = await openEngineTab(client, host.rpc, target, row, worktree)

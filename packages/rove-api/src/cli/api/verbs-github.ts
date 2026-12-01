@@ -1,9 +1,3 @@
-/**
- * GitHub credentials per machine. Rove keeps no token: a machine's sign-in is its own `gh` login, and
- * Rove's account is the hub's. State that outlives a call (the device-flow child) lives in the daemon,
- * so a caller that is not the daemon re-sends the verb there.
- */
-
 import {
   applyToken,
   deviceLogin,

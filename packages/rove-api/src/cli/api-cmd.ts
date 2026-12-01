@@ -1,27 +1,3 @@
-/**
- * `rove api <verb>` — the scriptable control surface for agents. Each
- * invocation connects to (or auto-starts) the daemon, prints one JSON object,
- * and exits; read-only verbs like `schema` skip the daemon entirely.
- *
- * {@link VERBS} is the single source of truth: each entry's spec drives the
- * `schema` verb, per-verb `--help`, and flag validation. Handlers receive a
- * {@link VerbContext}: spec-typed flags ({@link VerbArgs} — no re-validation
- * inside handlers), the narrow {@link DaemonRpc} (faked in tests), and the
- * {@link ApiRuntime} side-effect seam.
- *
- * ## Output contract
- *   - success → one JSON object to stdout, `\n` terminated, exit 0
- *   - error   → `{ "error": { "message", "code", ...data } }` to stderr, exit ≠ 0.
- *     High-traffic rejections additionally carry `hint` (what to do) and
- *     `nextCommandArgs` (argv for the same `rove` executable, runnable
- *     verbatim) so an agent caller can self-heal without parsing prose.
- *   - `--pretty` → indent stdout JSON (humans only)
- *   - `--help`   → render that verb's usage to stdout, exit 0
- *   - `--envelope` → both outcomes as one `{ apiVersion, ok, result | error }`
- *     on stdout, the shape the daemon's and bridge's `api.invoke` return
- *     (exit codes unchanged). The executor is shared: `api/invoke.ts`.
- */
-
 import { type DaemonSession, openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { ensurePluginEnginesLoaded } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
@@ -60,7 +36,6 @@ import { ApiError, requireVerbInstalled, verbInstalled } from "./api/types.ts"
 import type { ApiRuntime, DeliveredPrompt, ParsedArgs, PromptDeliveryOps, PromptTarget, VerbSpec } from "./api/types.ts"
 import { API_VERBS, VERBS, VERB_GROUPS, findVerb, unknownVerbError } from "./api/verbs.ts"
 
-/** `--envelope`: every outcome is one {@link ApiEnvelope} on stdout, as over the socket and bridge. */
 let envelopeMode = false
 
 function writeJson(value: unknown, pretty: boolean, stream: NodeJS.WriteStream = process.stdout): void {
@@ -68,30 +43,19 @@ function writeJson(value: unknown, pretty: boolean, stream: NodeJS.WriteStream =
 }
 
 function emit(value: unknown, pretty: boolean): void {
-  // An UNVERIFIED $ROVE_TASK_ID still succeeds, minus the dispatcher; the
-  // notice rides the result because stderr is reserved for the one JSON
-  // error envelope (docs/API.md).
   const warning = takeIdentityWarning()
-  // Objects only — spreading an array would flatten it into numeric keys.
   const mergeable = warning && value && typeof value === "object" && !Array.isArray(value)
   const payload = mergeable ? { ...value, identityWarning: warning } : value
   writeJson(envelopeMode ? successEnvelope(payload) : payload, pretty)
 }
 
 function fail(message: string, code: string, exitCode = 1, data?: Record<string, unknown>): never {
-  // Merge any error `data` (e.g. a taskId from a create-then-deliver failure)
-  // into the error object so a script never loses an already-created task.
   const error = errorBody(new ApiError(message, code, data))
   if (envelopeMode) writeJson({ apiVersion: ROVE_API_VERSION, ok: false, error }, false)
   else writeJson({ error }, false, process.stderr)
   process.exit(exitCode)
 }
 
-/**
- * Codes the exit-code contract (docs/API.md) calls a USAGE error (exit 2):
- * argv is wrong, nothing was attempted. A HANDLER rejecting its own arguments
- * (`schema --verb nope`) must exit 2 like the pre-dispatch validators do.
- */
 const USAGE_ERROR_CODES: ReadonlySet<string> = new Set([
   "BAD_VERB",
   "UNKNOWN_VERB",
@@ -102,11 +66,6 @@ const USAGE_ERROR_CODES: ReadonlySet<string> = new Set([
   "UNKNOWN_MACHINE",
 ])
 
-/**
- * Parse + validate + run ONE verb against an injected client/runtime — the
- * unit-test (and embedding) entry. Throws {@link ApiError} instead of
- * exiting; `runApiSubcommand` keeps the process-exit/JSON-emit wrapper.
- */
 export async function invokeVerb(
   verbName: string,
   argv: readonly string[],
@@ -124,9 +83,6 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
     process.stdout.write(`${apiUsage()}\n`)
     return
   }
-  // Before any verb runs: `--command fake-coder` must resolve to the plugin's
-  // engine, not `generic`, or the created task loses the identity and screen
-  // rules `engine-list` just promised for that id.
   ensurePluginEnginesLoaded()
   const verb = findVerb(verbName)
   if (!verb) {
@@ -162,8 +118,6 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
     fail(errorMessage(err), "BAD_FLAG", 2)
   }
 
-  // An explicit other machine needs nothing from this machine's daemon.
-  // `--machine auto` places the work: the least-loaded machine, this one unless another is clearly idler.
   if (machine === AUTO_MACHINE) {
     const picked = await pickMachine(undefined, undefined, repoHosts(forwardParams(verb, parsed.flags)))
     const skipped = picked.skipped?.length ? `; not candidates: ${picked.skipped.join(", ")}` : ""
@@ -203,9 +157,6 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
     }
   }
 
-  // A `--task-id` on ANOTHER machine runs there: the local daemon would
-  // answer TASK_NOT_FOUND for a task the user can see in the sidebar.
-  // Opens no other socket when no machine is registered.
   const taskId = machine === LOCAL_MACHINE ? undefined : parsed.flags.get("task-id")
   const client = session?.client ?? null
   const target = taskId && client ? await machineHolding(taskId, client) : null
@@ -219,11 +170,6 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
     const result = await callVerb(verb, parsed.flags, { client: session?.client ?? null })
     emit(result, parsed.pretty)
   } catch (err) {
-    // PARTIAL_FANOUT carries a full result payload (created tasks + failures)
-    // that MUST reach the script — emit it to stdout, then exit 3 so the
-    // "non-zero = something failed" contract holds without losing the data.
-    // SKIPPED (`should-run`, `send --if-runnable`) is the same shape: the
-    // verdict is the answer, and exit 3 says "don't".
     if (err instanceof ApiError && (err.code === "PARTIAL_FANOUT" || err.code === "SKIPPED")) {
       if (envelopeMode) writeJson(errorEnvelope(err), parsed.pretty)
       else emit(err.data, parsed.pretty)
@@ -237,10 +183,6 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
   }
 }
 
-/**
- * `add --machine X` runs the agent here with its work on X (`forward.ts` `addStaysHere`): the flags gain
- * `--workspace-on X` and the verb runs in this daemon. Otherwise `--engine-there` is dropped, being this side's word.
- */
 function keepAddHere(verb: VerbSpec, parsed: ParsedArgs, entry: MachineEntry): boolean {
   const stays = addStaysHere(verb.name, forwardParams(verb, parsed.flags))
   if (stays) parsed.flags.set("workspace-on", entry.alias)
@@ -267,7 +209,6 @@ async function machineHolding(taskId: string, client: DaemonRpc): Promise<Machin
   }
 }
 
-/** Run the verb in another machine's daemon and print its outcome as if it ran here. */
 async function runForwarded(verb: VerbSpec, parsed: ParsedArgs, resolve: () => Promise<MachineEntry>): Promise<void> {
   let envelope: ApiEnvelope
   try {
@@ -283,7 +224,6 @@ async function runForwarded(verb: VerbSpec, parsed: ParsedArgs, resolve: () => P
   }
   const { message, code, ...data } = envelope.error
   if (code === "PARTIAL_FANOUT" || code === "SKIPPED") {
-    // Same contract as a local fan-out or skip: the payload on stdout, exit 3.
     if (envelopeMode) writeJson(envelope, parsed.pretty)
     else emit(data, parsed.pretty)
     process.exit(3)
@@ -291,7 +231,6 @@ async function runForwarded(verb: VerbSpec, parsed: ParsedArgs, resolve: () => P
   fail(message, code, USAGE_ERROR_CODES.has(code) ? 2 : 1, data)
 }
 
-// `./api-cmd.ts` is the stable import path for tests + embedders.
 export {
   API_SCHEMA_VERSION,
   API_VERBS,

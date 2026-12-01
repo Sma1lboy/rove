@@ -1,10 +1,3 @@
-/**
- * `add --workspace-on <machine>`: the agent runs here, its files and commands live on that machine.
- * That machine cuts the worktree (`add --worktree-only` there, so it needs Rove but no engine), or with
- * `--no-worktree` holds an engineless row on the checkout itself; this one links to it
- * (`machines/remote-workspace.ts`) and starts the engine in the link directory.
- */
-
 import { remoteNotesFiles } from "@sma1lboy/rove-core/engine/registry.ts"
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
@@ -26,9 +19,7 @@ import { openDirSession, startDirSession } from "./add-dir-session.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, helpStep } from "./types.ts"
 
-/** Flags that shape a local worktree or a round of them: none of that exists for a workspace elsewhere. */
 const LOCAL_ONLY = ["count", "agents", "fork", "workspace", "isolate-in", "worktree-only", "tier"]
-/** What only a new worktree takes. */
 const NEW_WORKTREE_FLAGS = ["branch", "base-branch", "clone", "allow-fork"]
 
 export async function addOnMachine(ctx: VerbContext, alias: string): Promise<unknown> {
@@ -58,7 +49,6 @@ export async function addOnMachine(ctx: VerbContext, alias: string): Promise<unk
     const value = args.str(flag)
     return value === undefined ? {} : { [flag]: value }
   }
-  // A checkout already linked keeps its one row there: every session on it shares the link directory.
   const linked = inPlace ? await linkedCheckout(entry, repos[0] ?? "") : undefined
   const there =
     linked ??
@@ -70,7 +60,6 @@ export async function addOnMachine(ctx: VerbContext, alias: string): Promise<unk
           ...(title ? { title } : {}),
           ...NEW_WORKTREE_FLAGS.reduce<ApiParams>((acc, flag) => Object.assign(acc, pass(flag)), {}),
         }))
-  // Past this point a failure takes back down what this call made (a checkout's own files are never touched).
   const undo = async () => {
     if (!linked) await forwardVerb(entry, "delete", { "task-id": there.taskId, wait: true, force: true })
   }
@@ -120,10 +109,6 @@ async function cutWorktreeThere(entry: MachineEntry, params: ApiParams): Promise
   return cut.result as There
 }
 
-/**
- * `--no-worktree`: the checkout itself, held there by an engineless `dir` row that no client lists (as a
- * `--worktree-only` one is not), so the Files pane and diff have a task there to read through.
- */
 async function openCheckoutThere(entry: MachineEntry, repo: string, title: string): Promise<There> {
   if (!isWindowsPath(repo) && !repo.startsWith("/")) {
     throw new ApiError(
@@ -141,7 +126,6 @@ async function openCheckoutThere(entry: MachineEntry, repo: string, title: strin
   return { taskId: task.id, task: { ...task, ...(repoId ? { repoId } : {}) }, worktreePath: task.worktreePath || repo }
 }
 
-/** The row there behind an existing link to this checkout, while that machine still has it. */
 async function linkedCheckout(entry: MachineEntry, repo: string): Promise<There | undefined> {
   const ws = readRemoteWorkspace(remoteWorkspaceDir(entry.alias, repo, repo))
   if (!ws || ws.machine !== entry.alias || remotePathKey(ws.path) !== remotePathKey(repo)) return undefined
@@ -154,7 +138,6 @@ async function linkedCheckout(entry: MachineEntry, repo: string): Promise<There 
   return { taskId: ws.taskId, task: { ...task, ...(ws.repoId ? { repoId: ws.repoId } : {}) }, worktreePath: ws.path }
 }
 
-/** The checkout's repo id as that machine's `repo-list` names it: a daemon there may hold a stale "none". */
 async function repoIdThere(entry: MachineEntry, path: string): Promise<string | undefined> {
   const listed = await forwardVerb(entry, "repo-list", {})
   if (!listed.ok) return undefined

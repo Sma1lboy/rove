@@ -1,8 +1,3 @@
-/**
- * Verb handlers for `collect` and `feedback`. The parallel create path lives
- * in `handlers-add.ts` (`add --count`).
- */
-
 import {
   DEFAULT_FEEDBACK_KIND,
   FEEDBACK_KINDS,
@@ -34,8 +29,6 @@ export async function collect(ctx: VerbContext): Promise<unknown> {
       .filter(Boolean)
   } else if (repoFlag || groupFlag) {
     const { tasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
-    // Throws when `--repo` doesn't resolve; empty `tasks` beside non-empty
-    // `unresolvableRepos` is NOT "nothing is running".
     const filter = repoFlag
       ? await repoFilter(
           runtime,
@@ -54,22 +47,12 @@ export async function collect(ctx: VerbContext): Promise<unknown> {
     throw new ApiError("collect needs --task-ids id1,id2, --group GROUPID, or --repo PATH", "MISSING_TARGET")
   }
 
-  // Per-task engine state, one debug.inspect per round. `null` = couldn't ask
-  // / no entry — an honest unknown, never a fabricated "idle". Diverging from
-  // `running` (pty-host truth) IS the signal.
   const registry = await readActivityRegistry(daemon)
 
   const out: unknown[] = []
   for (const taskId of taskIds) {
     const { task } = await daemon.request<{ task: SerializedTask }>("task.get", { taskId })
-    // Tabs included so a coordinator can pick a `send --tab` target without
-    // a get-task hop.
     const { tabs, running } = await runtime.taskTabs(taskId, taskEngineArgv(task), await ptyScopeOf(daemon, task))
-    // `changes` is UNCOMMITTED; `base` is committed (ahead/behind + diffstat
-    // vs merge-base). An attempt that commits reads +0/−0 in `changes`.
-    // `null` when there's no worktree or the read failed — never `{0,0}`,
-    // since callers treat non-zero as "cannot land" and act on a zero.
-    // The top-level pair is the primary repo's; a multi-repo task adds one per repo below.
     const repos = taskRepos(task)
     const signals = await Promise.all(
       repos.map(async (r) => ({
@@ -90,8 +73,6 @@ export async function collect(ctx: VerbContext): Promise<unknown> {
       vendor: task.vendor,
       status: task.status,
       ...(task.groupId ? { groupId: task.groupId } : {}),
-      // The worker's own claim (`update --report-*`), beside what the repo
-      // actually shows.
       ...(task.report ? { report: task.report } : {}),
       ...(task.dispatcher ? { dispatcher: task.dispatcher } : {}),
       running,

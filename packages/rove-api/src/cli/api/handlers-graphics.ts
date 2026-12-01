@@ -1,18 +1,8 @@
-/**
- * `rove api pane-graphics` — hand opaque graphics bytes to every attached TUI
- * to write to its own terminal, and learn the two numbers a pane cannot
- * measure for itself: the image id and the cell pixel size.
- *
- * Product-neutral like the daemon verb beneath it: reads stdin and forwards
- * it, and must never learn what the bytes draw.
- */
-
 import { F } from "./flags.ts"
 import { daemonOf, simpleRpc } from "./handler-helpers.ts"
 import { resolveActiveTaskId } from "./runtime.ts"
 import { ApiError, type VerbSpec } from "./types.ts"
 
-/** Read all of stdin as bytes. `< image.png` is the whole intended calling convention. */
 async function readStdin(): Promise<Buffer> {
   const chunks: Buffer[] = []
   for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk))
@@ -43,14 +33,11 @@ export const PANE_GRAPHICS_VERB: VerbSpec = {
     },
   ],
   handler: async (ctx) => {
-    // Same resolution order and MISSING_TARGET as the other pane verbs.
     const client = daemonOf(ctx)
     const taskId = ctx.args.str("task-id") ?? process.env.ROVE_TASK_ID ?? (await resolveActiveTaskId(client))
     if (!taskId) {
       throw new ApiError("no target task: pass --task-id (no $ROVE_TASK_ID, no active task)", "MISSING_TARGET")
     }
-    // Nothing piped = allocate-and-measure, always the FIRST call: a virtual
-    // placement carries its image id inside the payload.
     const data = process.stdin.isTTY ? Buffer.alloc(0) : await readStdin()
     const imageId = ctx.args.int("image-id")
     return simpleRpc(ctx, "graphics.write", {

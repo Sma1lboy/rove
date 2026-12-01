@@ -1,9 +1,3 @@
-/**
- * `report` and `deliveries`: the agent's side of the delivery contract
- * (docs/design/long-run-controls.md). `send --expect-report` and routine
- * dispatch arm a delivery; the prompt names it; the agent closes it here.
- */
-
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
@@ -25,7 +19,6 @@ interface ReportBody {
   readonly next?: string
 }
 
-/** `--json PATH|-`: the whole body in one document, for text the shell would mangle. */
 function readJsonBody(source: string): ReportBody {
   const raw = readFileSync(source === "-" ? 0 : resolve(process.cwd(), expandTilde(source)), "utf8")
   let parsed: unknown
