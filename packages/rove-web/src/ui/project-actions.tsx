@@ -2,7 +2,7 @@ import { t } from "../i18n/index.ts"
 import { openSessions } from "../layout.ts"
 import { openViewMenu } from "../rail-sort.ts"
 import { Chevron } from "./chevron.tsx"
-import { PROJECT_ADD, PROJECT_NAME, PROJECT_TOOLS, PROJECT_TOGGLE, projectChevron } from "./rail.ts"
+import { PROJECT_ADD, PROJECT_NAME, PROJECT_TOGGLE, PROJECT_TOOLS, projectChevron } from "./rail.ts"
 
 export function GroupActions(props: {
   label: string
@@ -41,7 +41,13 @@ export function GroupActions(props: {
           onClick={openViewMenu}
         >
           <svg className="size-3" viewBox="0 0 12 12" aria-hidden="true">
-            <path d="M2 3.5h8M3.5 6h5M5 8.5h2" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+            <path
+              d="M2 3.5h8M3.5 6h5M5 8.5h2"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.2"
+              strokeLinecap="round"
+            />
           </svg>
         </button>
         {props.onNewTask && (
