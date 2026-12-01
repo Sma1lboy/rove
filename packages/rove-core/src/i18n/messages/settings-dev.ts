@@ -1,9 +1,3 @@
-/**
- * `settings.dev.*` — copy for the Settings Dev section (reset, restart,
- * reload, experiments). Spread into `./settings.ts`'s `en` / `zh`, so keys
- * stay `settings.dev.…`. `zh: typeof en` mirrors the English shape exactly.
- */
-
 export const en = {
   dev: {
     reset: "Reset UI state",

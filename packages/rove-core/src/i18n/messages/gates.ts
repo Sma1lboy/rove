@@ -1,22 +1,12 @@
-/**
- * `gates.*` messages: the decision dialog a task's question opens from the
- * Inbox. English is the source of truth; `zh: typeof en` keeps the shapes
- * locked together.
- */
-
 export const en = {
   decision: {
     title: "Decision needed",
-    /** Section label over the option list. */
     optionsLabel: "choose",
-    /** Marks the option the asking task recommended. */
     recommended: "recommended",
-    /** Section label over the free-text field. */
     noteLabel: "note",
     noteOptionalHint: "optional, sent with your choice",
     noteRequiredHint: "required, this question has no options",
     notePlaceholder: "type your answer",
-    /** Shown when a question without options is submitted empty. */
     needsText: "Type an answer first.",
     footerOptions: "↑/↓ choose · tab note · enter send · esc cancel",
     footerNote: "enter send · esc cancel",

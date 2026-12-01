@@ -1,19 +1,10 @@
-/**
- * `common.*` messages. English is the source of truth; `zh: typeof en` keeps
- * the shapes locked together. Filled during the TUI i18n migration.
- */
-
 export const en = {
   cancel: "Cancel",
   failureHint: "Run `{command}` for diagnosis and next steps.",
   toastFailureHint: "Next: run rove doctor",
-  /** Placeholder text a page shows while its data is still null. */
   loading: "Loading…",
-  /** Footer verb for a step that leads to another prompt. */
   create: "create",
   confirm: "Confirm",
-  /** Fallback shown when a render tree throws, instead of dropping the
-   *  process to a raw shell. `region*` rows are one Workspace Host region. */
   paneCrash: {
     title: "This pane crashed",
     hint: "The error was logged to client.log. Retry, or restart Rove if it keeps happening.",
@@ -31,12 +22,9 @@ export const en = {
   rename: {
     defaultTitle: "Rename task",
     defaultFieldLabel: "TITLE",
-    /** Footer hint shown at the bottom of the rename dialog.
-     *  `{submitLabel}` is interpolated with the verb (e.g. "rename"). */
     footerHint: "enter {submitLabel} · esc cancel",
     defaultSubmitLabel: "rename",
   },
-  /** Host-provided plugin input dialog (`ui.prompt` → the rename dialog reused). */
   prompt: {
     fieldLabel: "input",
     submitLabel: "submit",

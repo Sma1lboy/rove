@@ -1,23 +1,15 @@
-/**
- * Run `git` / `gh` / `ssh` and report what happened as a value. A missing tool and a timeout are
- * results, not throws: the GitHub verbs describe a machine that may have none of them.
- */
-
 import { spawn } from "node:child_process"
 
 export interface ToolResult {
-  /** Exit code; null when the process was killed (timeout) or never started. */
   readonly code: number | null
   readonly stdout: string
   readonly stderr: string
-  /** The executable is not installed (or not on PATH). */
   readonly missing: boolean
   readonly timedOut: boolean
 }
 
 export interface RunToolOptions {
   readonly timeoutMs: number
-  /** Written to the child's stdin, then closed. Secrets travel here, never in argv. */
   readonly input?: string
   readonly env?: NodeJS.ProcessEnv
 }
@@ -26,7 +18,6 @@ export type RunTool = (cmd: string, args: readonly string[], opts: RunToolOption
 
 export const GITHUB_HOST = "github.com"
 
-/** `gh` never prompts and never nags about updates. */
 export const GH_ENV: NodeJS.ProcessEnv = { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }
 
 const OUTPUT_CAP = 1_000_000

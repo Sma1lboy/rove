@@ -1,12 +1,3 @@
-/**
- * Composes the per-namespace `./messages/` files (one per surface, so
- * translation work parallelizes) into `en` / `zh` trees. English is the SOURCE
- * OF TRUTH; `zh` must carry the exact key set, enforced by `bun run check-i18n`
- * and `test/i18n/catalog.test.ts`, including `{placeholder}`s. Pure data,
- * vitest-safe (the `t()` runtime is `./index.ts`). Prose is translated;
- * literal config syntax (YAML keys, shell commands) stays in the calling code.
- */
-
 import { en as automations, zh as automationsZh } from "./messages/automations"
 import { en as common, zh as commonZh } from "./messages/common"
 import { en as doctor, zh as doctorZh } from "./messages/doctor"
@@ -55,7 +46,6 @@ export const en = {
   search,
 }
 
-/** Each namespace `zh` is typed `typeof en`, so this annotation just documents the contract. */
 export type Messages = typeof en
 
 const zh: Messages = {
@@ -83,11 +73,6 @@ const zh: Messages = {
   search: searchZh,
 }
 
-/**
- * Display order. `intl` is the BCP-47 tag for `Intl`/`toLocale*`; a catalog
- * id isn't one. A bare `toLocaleDateString()` uses the OS locale, wrong both
- * ways (zh UI on `en-US` printed `8/3/2026`, en UI on `zh-CN` `2026/8/3`).
- */
 export const LOCALES = [
   { id: "en", label: "English", intl: "en-US" },
   { id: "zh", label: "中文", intl: "zh-CN" },

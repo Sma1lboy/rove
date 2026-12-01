@@ -1,20 +1,3 @@
-/**
- * `settings.autoRouting.*` — copy for Settings → Auto routing: the table that
- * says which engine, model and reasoning effort each depth runs on, and under
- * it the classifier that chooses a depth for a task.
- *
- * Split out of `./settings.ts`, which owns the rest of the dialog, because
- * this section carries a vocabulary nothing else in that file shares — depths,
- * routing, a third-party classifier, a confidence floor, a stored API key —
- * and because the data-flow sentence in here is a decision record
- * (`docs/design/auto-routing-classifier.md`, hard requirement 4) rather than
- * ordinary copy: it must stay beside the switch it describes.
- *
- * English is the source of truth; `zh: typeof en` mirrors its shape exactly.
- * `./settings.ts` spreads both into its own `en` / `zh`, so the message keys
- * stay `settings.autoRouting.…` — this split is invisible to callers.
- */
-
 export const en = {
   autoRouting: {
     title: "Auto routing",

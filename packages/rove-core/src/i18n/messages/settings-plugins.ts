@@ -1,17 +1,3 @@
-/**
- * `settings.plugins.*` + `settings.marketplace.*` — copy for the two Settings
- * surfaces that are about plugins: managing what is registered, and browsing
- * the marketplace to add more. Split out of `./settings.ts`, which owns the
- * rest of the dialog, because these two sections share a subject (and the
- * vocabulary that goes with it: manifests, hooks, declared surfaces, installs)
- * with each other and with nothing else in that file.
- *
- * English is the source of truth; `zh: typeof en` mirrors its shape exactly.
- * `./settings.ts` spreads both into its own `en` / `zh`, so the message keys
- * stay `settings.plugins.…` / `settings.marketplace.…` — this split is
- * invisible to callers.
- */
-
 export const en = {
   plugins: {
     title: "Plugins",

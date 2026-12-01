@@ -1,54 +1,30 @@
-/**
- * `workspace.*` messages — the PureTUI Workspace Host:
- * the quit-confirm dialog and the "no task selected" empty state. English is
- * the source of truth; `zh: typeof en` keeps the shapes locked together.
- */
-
 export const en = {
   quit: {
     confirmTitle: "Quit Rove?",
     confirmBody: "The daemon and task sessions keep running. This closes only the native workspace.",
     confirmLabel: "Quit",
   },
-  /** Narrow layout's back row: returns to the task list. */
   narrowBack: "Tasks",
-  /** Toast for "back to the previous task" when there is nothing to go back to. */
   noPreviousTask: "No previous task to go back to",
   empty: {
     selectTask: "Select a task with a worktree",
-    /** Every tab of this task was closed — the task and its worktree remain.
-     *  Both chords are bound by `EmptyWorkspacePane`, which renders this. */
     noSessions: "No sessions here — press ⏎ to start {engine}, or ctrl+e to pick another",
-    /** The same, for a task whose last tab was a shell (a "New shell" row): ⏎ opens a fresh shell, not an engine. */
     noSessionsShell: "No sessions here — press ⏎ to start a shell, or ctrl+e to pick another",
-    /** Under an external message nothing ran on (`ExternalMessagePane`, which binds the chord). */
     externalToAgent: "Nothing ran on this message — press ⏎ to give it to an agent",
-    /** Experimental remote (`ssh://`) project: the worktree is on the other
-     *  machine, and the PTY host only spawns locally. Said here rather than
-     *  letting the launch guard throw through the render path. */
     remoteUnsupported: "Hosted engine launch over SSH is not implemented — this task's worktree is on {host}",
-    /** An archived task: its sessions were stopped and opening it starts none. The second line is a click target. */
     archived: "Archived — no live terminal",
     unarchive: "[ Unarchive ]",
   },
-  /** Zero-tasks welcome panel (first launch) */
   welcome: {
     title: "Welcome to Rove",
     tagline:
       "All your coding agents in one place: when one runs out of quota, switch the task to another, and agents talk to each other directly.",
-    /** The task kind determines the isolation boundary. */
     worktreeExplain:
       "Managed tasks create isolated worktrees and branches. Directory and project tasks reuse existing files; tabs within a task share its directory.",
-    /** {key} is the live new-task chord */
     stepNew: "creates your first task — pick a repo, a base branch, an engine",
-    /** {key} is the live help chord */
     stepHelp: "shows every shortcut reachable from the current focus",
-    /** {key} is the live prefix chord */
     stepPrefix: "opens the command menu",
-    /** {list} is the engine CLIs that are installed AND signed in */
     enginesFound: "✓ engines: {list}",
-    /** {list} is the installed-but-logged-out engine CLIs. The common cold state:
-     *  the CLI is there, so "install one" would be wrong advice. */
     enginesSignedOut: "✗ installed but not signed in: {list} — run one of them in a shell and log in",
     enginesMissing: "✗ no engine CLI found — install claude, codex, copilot, or kimi, then restart Rove",
     gitMissing: "✗ git not found on PATH — Rove needs git to create worktrees",
@@ -65,7 +41,6 @@ export const en = {
     openHint: "enter open",
     clearHint: "d ack",
     clearAllHint: "D ack all",
-    /** Cards clipped past the visible window. `{count}` = hidden card count. */
     more: "+{count} more",
     section: {
       attention: "ATTENTION",
@@ -77,21 +52,13 @@ export const en = {
       error: "error",
       rateLimited: "rate limited",
       running: "running",
-      /** A dead engine PROCESS (pty exit record), not a failed turn. */
       dead: "engine exited",
-      /** The PTY host restarted; opening the tab relaunches its command. */
       restored: "restored after restart",
-      /** A routine whose latest firing needs a human. */
       routineFailed: "routine needs you",
-      /** An armed prompt's turn ended without `rove api report`. */
       reportMissing: "report missing",
-      /** An open decision gate: a task asked its owner a question. */
       decisionNeeded: "decision needed",
-      /** The gate is answered but the engine is not running to receive it. */
       gateAnswered: "answered · engine not running",
     },
-    /** Rate-limited card's context line: when the armed auto-resume fires.
-     *  `{time}` is a locale-formatted clock time. */
     resumesAt: "resumes {time}",
   },
 }

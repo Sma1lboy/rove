@@ -1,8 +1,3 @@
-/**
- * `mods.*` messages — the rail's Mods page, where every open mod pane draws.
- * English is the source of truth; `zh: typeof en` keeps the shapes locked.
- */
-
 export const en = {
   title: "Mods",
   empty: "No mod is drawing anything.",

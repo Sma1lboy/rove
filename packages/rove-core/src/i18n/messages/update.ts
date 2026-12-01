@@ -1,27 +1,12 @@
-/**
- * `update.*` messages. English is the source of truth; `zh: typeof en` keeps
- * the shapes locked together.
- */
-
 export const en = {
   pageTitle: "ROVE UPDATE",
-  /** Page-header close affordance, opposite the title. Keys stay literal;
-   *  only the verb is translated — same shape as `versions.footerHint`. */
   closeHint: "q / esc close",
-  /** Brand-row chip — must stay tiny, the rail is the narrowest panel. */
   chip: "↑ {version}",
   current: "current",
-  /** Settings › Updates result line when the registry has a newer release. */
   available: "v{version} available",
   latest: "latest",
-  /** The registry check failed (offline, npm down, timeout). Must stay
-   *  distinct from "you are up to date". */
   latestUnknown: "unknown — could not reach the registry",
   registryRetry: "Check your connection, then close and reopen Update to retry.",
-  /** The registry answered and nothing is newer. Distinct from
-   *  `latestUnknown`: this one is a checked fact, not a failed lookup. Worded
-   *  for BOTH cases it covers — the installed build can equal the published
-   *  release or be ahead of it (a local build, a lagging dist-tag). */
   upToDate: "No newer release — nothing to install.",
   releaseUrlUnavailable: "release URL unavailable; visit github.com/Sma1lboy/rove/releases",
   statusReleaseOpened: "Opened release page in your browser.",
@@ -30,9 +15,7 @@ export const en = {
   loadingNotes: "Loading release notes...",
   notesUnavailable: "Release notes are unavailable. Use Open release to view the GitHub release page.",
   changesSectionHeader: "── changes from v{from} to v{to} ──",
-  /** Folded line under a release's own entries; expands to the changes tagged for other clients. */
   otherClients: "Also in this release: {count} for other clients",
-  /** Section headings for scope-grouped release notes (keyed by NoteScope). */
   scopes: {
     ios: "Phone & iPhone app",
     web: "Web",
@@ -45,7 +28,6 @@ export const en = {
   updateComplete: "Rove update complete. Relaunch Rove to use the new version.",
   updateFailed: "Rove update failed with exit code {code}. Check the output above, then run `rove update` to retry.",
   pressAnyKey: "Press any key to close this update window.",
-  /** Web Update now: the installer runs on the computer serving the page, its output shown below. */
   webRunning: "Running {command} …",
   webInstalled: "Installed. Restart Rove to run v{latest}; this page reloads itself when it is back.",
   webRestart: "Restart Rove",
@@ -57,36 +39,21 @@ export const en = {
     close: "Close",
     closeDetail: "return to the workspace",
   },
-  /**
-   * The once-per-upgrade first screen (`cli/whats-new.ts`). Only the chrome
-   * is translated — the note bodies come from the GitHub release and are
-   * published in English.
-   */
   whatsNew: {
-    /** Dialog header. CAPS like every other dialog title. */
     title: "WHAT'S NEW 🎉",
-    /** Corner affordance: the keys that dismiss it. `escape` and `ctrl+c`
-     *  come from the dialog provider, `q` from the dialog itself. */
     closeHint: "q / esc continue",
     upgraded: "You're now on Rove v{to}, up from v{from}. Here's what changed.",
-    /** Offline, rate-limited, or a release with no published notes. */
     notesUnavailable: "Could not load the release notes — check your connection, or read them on GitHub.",
     sourceHint: "release notes: {url}",
   },
   skew: {
     title: "⚠ DAEMON OUT OF DATE",
     olderBuild: "an older build",
-    /** The banner is now an ACTION, not a chore list: the chord does the
-     *  daemon restart and the relaunch that the old copy asked the user to
-     *  type out by hand. `{keys}` is the live chord, so a rebind is honoured. */
     hint: "daemon is {daemon} — you launched v{clientVersion}. Press {keys} to refresh Rove onto the installed build",
-    /** Fallback wording for a build where the refresh chord is unbound. */
     hintNoKey: "daemon is {daemon} — you launched v{clientVersion}. Run `rove daemon restart`, then relaunch Rove",
   },
-  /** The self-refresh: restart whichever halves are behind, then come back. */
   refresh: {
     confirmTitle: "Refresh Rove?",
-    /** Names the one thing a user actually worries about losing. */
     confirmBody:
       "Rove restarts the daemon and relaunches itself on the installed build. Running engine sessions live in the PTY host and keep going; open tabs come back.",
     confirmLabel: "Refresh",
@@ -95,7 +62,6 @@ export const en = {
     installGone:
       "This Rove was installed from a directory that no longer exists, so it cannot relaunch itself. Reinstall with `npm install -g @sma1lboy/rove`.",
   },
-  /** This process's own install was deleted — it can never start a daemon again. */
   staleInstall: {
     title: "✕ ROVE INSTALL IS GONE",
     hint: "this Rove is running from an install that no longer exists on disk, so it cannot start a daemon. Reinstall (`npm install -g @sma1lboy/rove`) and relaunch Rove",
@@ -107,9 +73,6 @@ export const en = {
     tagCurrent: "current",
     tagLatest: "latest",
     tagBreaking: "breaking",
-    /** Shown before the user commits to a version. `enforceResetGate()` calls
-        `process.exit(1)` at every app entrance until the reset runs, so the
-        reset is mandatory, not advisory — and it costs live sessions. */
     breakingWarning:
       "⚠ installing this crosses breaking version(s) {versions}. Rove will refuse to start until you run `rove reset`, which stops the daemon, the PTY host, and every live session. Tasks and worktrees are kept.",
     footerHint: "j/k select · enter install · q close",

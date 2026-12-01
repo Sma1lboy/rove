@@ -1,15 +1,8 @@
-/**
- * The `gh auth login --web` device flow as a child this process owns. The code and URL it prints
- * are what the owner types into github.com; the child keeps polling until they do, then `gh`
- * stores the token in its own credential store. One flow per machine at a time.
- */
-
 import { type ChildProcess, spawn } from "node:child_process"
 import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
 import { GH_ENV, GITHUB_HOST } from "./run-tool.ts"
 
 export interface LoginState {
-  /** `pending`: waiting for the code to be entered. `syncing`: signed in, finishing up (git setup, other machines). */
   readonly state: "pending" | "syncing" | "failed"
   readonly code?: string
   readonly url?: string
@@ -27,7 +20,6 @@ export function parseDeviceOutput(text: string): { code?: string; url?: string }
   return { ...(code ? { code } : {}), ...(url ? { url } : {}) }
 }
 
-/** gh's last word on why the flow ended, minus the instructions it printed first. */
 function failureText(output: string): string {
   const lines = output
     .split("\n")
@@ -43,7 +35,6 @@ export function spawnGhLogin(): LoginProcess {
   })
 }
 
-/** Flows with a live `gh` child, so the daemon's graceful stop can end them: a child keeps its event loop alive. */
 const running = new Set<DeviceLogin>()
 
 export function cancelAllLogins(): void {
@@ -55,7 +46,6 @@ export class DeviceLogin {
   private current: LoginState | null = null
   private pending: Promise<LoginState> | null = null
   private syncOthers = false
-  /** The daemon exiting must not leave `gh` polling for a code nobody can read any more. */
   private readonly killChild = (): void => {
     this.child?.kill()
   }
@@ -73,7 +63,6 @@ export class DeviceLogin {
   constructor(
     private readonly deps: {
       readonly spawn: () => LoginProcess
-      /** After `gh` stored the token: git setup and whatever else follows a sign-in. Failures stay inside it. */
       readonly finish: (syncOthers: boolean) => Promise<void>
       readonly codeWaitMs?: number
     },
@@ -83,10 +72,6 @@ export class DeviceLogin {
     return this.current
   }
 
-  /**
-   * Start the flow, or return the one already running. Resolves once the code and URL are known.
-   * `syncOthers`: once signed in, also bring the other machines that are signed out along.
-   */
   start(syncOthers: boolean): Promise<LoginState> {
     const live = this.current
     if (live && (live.state === "syncing" || (live.state === "pending" && live.code))) return Promise.resolve(live)
@@ -99,7 +84,6 @@ export class DeviceLogin {
     return this.pending
   }
 
-  /** Stop a running flow or dismiss a failed one; false when there was nothing to stop. */
   cancel(): boolean {
     const had = this.child !== null || this.current !== null
     const child = this.child

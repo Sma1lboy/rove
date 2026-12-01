@@ -1,63 +1,41 @@
-/** The task list's menu entries: a row's, a project's and the Scratch section's. */
-
 export const en = {
   open: "Open",
-  /** A task with children: fold or unfold them. Menu-only (no chord yet). */
   collapseChildren: "Collapse children",
   expandChildren: "Expand children",
   newChat: "New conversation",
   newShell: "New shell",
   continueEngine: "Continue in another engine…",
-  /** Scratch section header: a new Scratch task in $HOME on the preferred engine. */
   newScratchChat: "New conversation (no folder)",
   newTask: "New task",
   newTaskFromBranch: "New task from this branch",
-  /** Project row: un-save the repo + drop its row. Mirrors `d` on that row. */
   forgetProject: "Remove project",
-  /** Project row: read the repo's durable field notes (`rove api note`). */
   fieldNotes: "Field notes",
   rename: "Rename",
   pin: "Pin",
   unpin: "Unpin",
   reorder: "Reorder row",
-  /** Project row: jump the project above every other. Menu-only. */
   moveToTop: "Move to top",
-  /** Project header: move the project one place up / down. Menu-only. */
   moveProjectUp: "Move up",
   moveProjectDown: "Move down",
-  /** Re-fire the task's stored brief as a new task. Menu-only. */
   runAgain: "Run again",
-  /** Menu-only, like `runAgain`, `land`, `fieldNotes` and the two copies —
-   *  status has no key yet, so the menu is its only route. */
   setStatus: "Set status",
-  /** Regroup the task under another project; nothing on disk moves. Menu-only. */
   moveToProject: "Move session to…",
-  /** Also chord-less: put the row's task id / branch / worktree path on the clipboard. */
   copy: "Copy",
   more: "More",
   copyId: "Copy task ID",
   copyBranch: "Copy branch name",
   copyPath: "Copy path",
-  /** The `o` / `b` / `v` chords' menu routes. */
   openEditor: "Open in editor",
   renameBranch: "Rename branch",
   changeEngine: "Change engine",
-  /** Only while the row's PR checks are red: paste the failing job's log
-   *  into this task's engine. */
   fixChecks: "Fix failing checks",
-  /** Also only while red: restart the failed CI jobs, for a flaky failure. */
   rerunChecks: "Re-run failed checks",
-  /** Merge the base INTO this worktree — the `↓N` drift chip's action. */
   syncBase: "Sync with base",
-  /** Only while a merge/rebase/cherry-pick/revert is paused in the worktree. */
   resolveConflicts: "Resolve conflicts",
-  /** Same gate: `git <op> --abort`, behind a confirm. */
   abortOperation: "Abort paused merge or rebase",
   land: "Land into base branch",
-  /** Menu-only: the task keeps its unread dot; toasts and chime stop (errors still toast). */
   muteNotifications: "Mute notifications",
   unmuteNotifications: "Unmute notifications",
-  /** Hide the task and its children from the sidebar; nothing is stopped or removed. Menu-only. */
   archive: "Archive",
   unarchive: "Unarchive",
   delete: "Remove session",

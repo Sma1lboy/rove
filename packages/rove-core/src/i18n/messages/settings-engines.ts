@@ -1,31 +1,13 @@
-/**
- * `settings.engines.*` and `settings.accounts.*` — the copy for ONE surface:
- * the engine card in Settings → Engines.
- *
- * Its own file rather than a slice of `./settings.ts` because the card is
- * three lines owned by three different things — what the user configured, what
- * detection found about the engine, and what Rove installed INTO the engine —
- * and it grows every time one of those learns something new. Kept in the
- * `settings` namespace all the same: `./settings.ts` spreads these two keys
- * back in, so every call site still spells its key `settings.engines.*` and the
- * `zh: typeof en` shape lock holds per file.
- *
- * English is the source of truth.
- */
-
 export const en = {
   engines: {
     title: "Engines",
     hint: "Engines Rove can start on this machine. New tasks start with the default engine; switch an engine off to stop offering it.",
-    /** Section footer: the engine keys (the dialog's own nav line covers j/k/h/l/esc). */
     keys: "space available · d default · enter launch command · r rename · x reset/remove",
     customTag: "custom",
-    /** Row marks. */
     available: "available",
     off: "off",
     defaultMark: "default",
     makeDefault: "Make default",
-    /** One status per engine (`engine/engine-health.ts` picks it). */
     status: {
       checking: "Checking…",
       unknown: "Status unknown",
@@ -37,7 +19,6 @@ export const en = {
       integrationOutdated: "Integration outdated",
       integrationBlocked: "Integration blocked",
     },
-    /** The detail area of one engine: a label and a sentence or two each. */
     detail: {
       program: "Program",
       command: "Command",

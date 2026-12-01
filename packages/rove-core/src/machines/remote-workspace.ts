@@ -1,11 +1,3 @@
-/**
- * A workspace on another machine, worked in by an agent that runs HERE: the task's files and every
- * command live in a worktree on that machine (a `--worktree-only` task of its Rove), and this machine
- * holds only a link directory, the engine's cwd. The link carries `rx`, which runs one command in the
- * worktree over the machine's shared ssh connection, and the instruction files an engine reads from
- * its cwd. That machine needs Rove and git, never an engine or its login.
- */
-
 import { createHash } from "node:crypto"
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
@@ -25,46 +17,31 @@ import {
 export { REMOTE_WORKSPACE_FILE }
 
 export interface RemoteWorkspace {
-  /** The registered machine's alias. */
   readonly machine: string
-  /** The `--worktree-only` task on that machine that owns the worktree. */
   readonly taskId: string
-  /** The worktree's path there. */
   readonly path: string
   readonly branch?: string
-  /** The repo across machines, as that machine named it: what groups the task under its project here. */
   readonly repoId?: string
 }
 
-/** What an instruction file is written from. */
 export interface RemoteWorkspaceNote extends RemoteWorkspace {
-  /** `uname -sm` there; "" when it did not say. */
   readonly system: string
-  /** That machine's MCP servers forwarded into the session (`remote-mcp.ts`), by their session name. */
   readonly mcp?: readonly string[]
 }
 
-/** An engine's own instruction file for a link directory (the registry's `remoteWorkspace.notes`). */
 export interface RemoteNotesFile {
   readonly file: string
   readonly text: (ws: RemoteWorkspaceNote) => string
 }
 
-/** Every link directory lives under here, so removing one can never reach a directory Rove did not make. */
 export function remoteWorkspacesRoot(home = homeDir()): string {
   return join(home, ".rove", "remote-workspaces")
 }
 
-/** A path there as that machine compares it: Windows paths without case or slash style. */
 export function remotePathKey(path: string): string {
   return (isWindowsPath(path) ? path.replaceAll("\\", "/").toLowerCase() : path).replace(/(?<=.)\/+$/, "")
 }
 
-/**
- * The link directory: one per machine and path there, so every session on that path shares a cwd and an
- * engine that keys its history by cwd lists them all. It ends in `<machine>/<repo folder>`: a sidebar
- * names a directory by its folder, and by its last two segments when another project shares that folder name.
- */
 export function remoteWorkspaceDir(machine: string, path: string, name: string, home = homeDir()): string {
   const id = createHash("sha256")
     .update(`${machine}\0${remotePathKey(path)}`)
@@ -91,19 +68,12 @@ export function readRemoteWorkspace(dir: string): RemoteWorkspace | null {
 
 export const isRemoteWorkspace = (dir: string): boolean => existsSync(join(dir, REMOTE_WORKSPACE_FILE))
 
-/** `<dir>/bin`, put first on a session's PATH so `rx` resolves. */
 export const remoteBinDir = (dir: string): string => join(dir, "bin")
 
 export const rxPath = (dir: string): string => join(remoteBinDir(dir), "rx")
 
-/** In a generated sh script: makes a value safe inside the single quotes of the command line sent over ssh. */
 const SED_QUOTE = `sed "s/'/'\\\\\\\\''/g"`
 
-/**
- * `rx '<command>'`: the command runs in the worktree through that machine's login shell (its PATH), with
- * stdin, output and the exit code passed through.
- * ponytail: a PATH set only in an interactive rc is not seen. A Windows machine has its own (`windowsRxScript`).
- */
 export function rxScript(sshArgv: readonly string[], path: string): string {
   return [
     "#!/bin/sh",
@@ -116,7 +86,6 @@ export function rxScript(sshArgv: readonly string[], path: string): string {
   ].join("\n")
 }
 
-/** `rsh`: an interactive login shell in the worktree, for a shell tab. */
 export function rshScript(sshArgv: readonly string[], path: string): string {
   const [ssh = "ssh", ...rest] = sshArgv
   return [
@@ -131,18 +100,15 @@ export function rshScript(sshArgv: readonly string[], path: string): string {
 
 export const rshPath = (dir: string): string => join(remoteBinDir(dir), "rsh")
 
-/** Typed into a fresh shell tab of a link directory: the tab becomes a shell in the worktree. "" elsewhere. */
 export function remoteShellInput(dir: string): string {
   return existsSync(rshPath(dir)) ? ` exec ${quoteShellArg(rshPath(dir))}\r` : ""
 }
 
-/** The worktree task a link directory stands for, as the file readers address a task on another machine. */
 export function linkedWorktree(dir: string | undefined): { machine: string; taskId: string } | undefined {
   const ws = dir ? readRemoteWorkspace(dir) : null
   return ws ? { machine: ws.machine, taskId: ws.taskId } : undefined
 }
 
-/** AGENTS.md: the way every engine can work there, with no wiring of its own. */
 export function remoteNotes(ws: RemoteWorkspaceNote): string {
   const where = `the machine "${ws.machine}"${ws.system ? ` (${ws.system})` : ""}`
   return [
@@ -162,7 +128,6 @@ export function remoteNotes(ws: RemoteWorkspaceNote): string {
   ].join("\n")
 }
 
-/** What runs on which machine beyond the project's commands and files; `roveLine` is how that engine runs `rove` here. */
 export function whereThingsRun(ws: RemoteWorkspaceNote, roveLine: string): string[] {
   const forwarded = ws.mcp ?? []
   return [
@@ -178,27 +143,20 @@ export function whereThingsRun(ws: RemoteWorkspaceNote, roveLine: string): strin
   ]
 }
 
-/** The project's own instructions there, so they load as they would from its checkout. */
 function projectInstructions(text: string): string {
   return text.trim() ? `\n# The project's own instructions\n\n${text.trim()}\n` : ""
 }
 
 export interface LinkInput {
   readonly ws: RemoteWorkspace
-  /** `machineSshArgs` for the machine. */
   readonly sshArgv: readonly string[]
-  /** Each wired engine's instruction file. */
   readonly engineNotes: readonly RemoteNotesFile[]
-  /** The repo's folder on that machine: the link directory is named after it. */
   readonly repo: string
-  /** Session names of that machine's forwarded MCP servers, for the notes. */
   readonly mcp?: readonly string[]
 }
 
-/** Splits the probe's output: the system line, then the project's instructions. */
 const MARK = "@@rove-workspace@@"
 
-/** Replaced whole, never truncated in place: another session may be running from the same link directory. */
 function writeAtomic(file: string, text: string, mode?: number): void {
   const tmp = `${file}.${process.pid}.tmp`
   writeFileSync(tmp, text)
@@ -206,10 +164,6 @@ function writeAtomic(file: string, text: string, mode?: number): void {
   renameSync(tmp, file)
 }
 
-/**
- * Make (or refresh) the link directory and probe the worktree through it. Throws when that machine does
- * not answer, removing the directory only when this call made it.
- */
 export async function createRemoteLink(input: LinkInput, home = homeDir()): Promise<string> {
   const { ws } = input
   const dir = remoteWorkspaceDir(ws.machine, ws.path, input.repo, home)
@@ -243,11 +197,9 @@ export async function createRemoteLink(input: LinkInput, home = homeDir()): Prom
   return dir
 }
 
-/** Remove a link directory; anything outside the links root is left alone. */
 export function removeRemoteLink(dir: string, home = homeDir()): void {
   if (!pathWithin(remoteWorkspacesRoot(home), dir) || !isRemoteWorkspace(dir)) return
   rmSync(dir, { recursive: true, force: true })
-  // The directories that held it; each left alone when anything else is in it.
   for (const parent of [dirname(dir), dirname(dirname(dir))]) {
     try {
       rmdirSync(parent)

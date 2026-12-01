@@ -1,9 +1,3 @@
-/**
- * What went wrong, read from ssh's own stderr. ssh exits 255 for every one of
- * these, and each has a different remedy: "ssh to narwhal failed" sends the
- * user to search for the cause Rove already had in hand.
- */
-
 import { WINDOWS_SSHD_STEPS } from "@sma1lboy/rove-core/machines/windows-remote.ts"
 
 export type SshFailureKind =
@@ -15,7 +9,6 @@ export type SshFailureKind =
   | "auth-denied"
   | "unknown"
 
-/** Ordered: a changed host key also prints `Host key verification failed`. */
 const PATTERNS: readonly (readonly [SshFailureKind, RegExp])[] = [
   ["host-key-changed", /REMOTE HOST IDENTIFICATION HAS CHANGED|Host key for .* has changed/i],
   ["host-key-unverified", /Host key verification failed|No .*host key is known for/i],
@@ -30,10 +23,6 @@ export function classifySshFailure(stderr: string): SshFailureKind {
   return "unknown"
 }
 
-/**
- * One line naming the cause and the next step. `target` is what the user typed;
- * `windows` = the machine is known to run Windows, whose sshd is set up differently.
- */
 export function sshFailureRemedy(kind: SshFailureKind, target: string, windows = false): string {
   if (windows && (kind === "refused" || kind === "timeout")) {
     return [

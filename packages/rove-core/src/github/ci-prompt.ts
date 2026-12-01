@@ -1,13 +1,5 @@
-/**
- * The "fix my CI" engine prompt from a PR's failing checks: `{{token}}`
- * template, per-repo override, pure renderer. Logs come pre-fetched from the
- * daemon's `pr.failingChecks` (the daemon is the only thing that spawns `gh`).
- * Log tails are pasted verbatim in a fence — evidence, not instructions.
- */
-
 import { readFirstNonEmptyRepoFile } from "../lib/repo-config-file.ts"
 
-/** One failing check as the daemon's `pr.failingChecks` returns it. */
 export interface CIFailingCheck {
   readonly jobName: string
   readonly conclusion: string
@@ -15,8 +7,6 @@ export interface CIFailingCheck {
   readonly tail: string
 }
 
-/** A `pr.failingChecks` result. `unavailable` distinguishes "nothing could be
- *  asked" from "no check is red" — both arrive as `checks: []`. */
 export interface CIFailingChecksRead {
   readonly checks: readonly CIFailingCheck[]
   readonly totalFailing: number
@@ -27,7 +17,6 @@ export interface CIPromptState {
   readonly branch: string
   readonly prNumber?: number
   readonly checks: readonly CIFailingCheck[]
-  /** Failing checks before the daemon's report cap, when more than were sent. */
   readonly totalFailing?: number
 }
 
@@ -61,8 +50,6 @@ function jobsSentence(state: CIPromptState): string {
   return `${head}${extra}`
 }
 
-/** Per-job log sections. An unreadable tail still gets a section saying so —
- *  silence would read as "this job logged nothing". */
 function logs(checks: readonly CIFailingCheck[]): string {
   if (checks.length === 0) return ""
   return checks
@@ -89,19 +76,16 @@ export function renderCIPrompt(template: string, state: CIPromptState): string {
   )
 }
 
-/** Per-repo override, `.rove/` then `.rove/`; first readable non-empty wins. */
 const CI_INSTRUCTION_FILENAME = "ci-instructions.md"
 
 function loadTemplate(worktree: string): string {
   return readFirstNonEmptyRepoFile(worktree, CI_INSTRUCTION_FILENAME) ?? DEFAULT_CI_PROMPT_TEMPLATE
 }
 
-/** Pure entry point (the unit-tested one): default template + state. */
 export function buildCIPrompt(state: CIPromptState): string {
   return renderCIPrompt(DEFAULT_CI_PROMPT_TEMPLATE, state)
 }
 
-/** The repo-aware build the action uses — same shape as `buildPRPrompt`. */
 export async function buildCIPromptForWorktree(worktree: string, state: CIPromptState): Promise<string> {
   return renderCIPrompt(loadTemplate(worktree), state)
 }

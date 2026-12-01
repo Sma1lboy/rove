@@ -2,30 +2,20 @@ import { en as confirmEn, zh as confirmZh } from "./tasks-confirm"
 import { en as menuEn, zh as menuZh } from "./tasks-menu"
 import { en as toastEn, zh as toastZh } from "./tasks-toast"
 
-/**
- * `tasks.*` messages. English is the source of truth; `zh: typeof en` keeps
- * the shapes locked together.
- */
-
 export const en = {
-  /** Top-level navigation rail — one row per destination */
   nav: {
     kanban: "Kanban",
     automations: "Routines",
     issues: "Issues",
     mods: "Mods",
   },
-  /** Section headers */
   header: {
     scratch: "Ungrouped",
-    /** A chat connector's project, named by its app (a plugin's own connector keeps its folder name). */
     connector: { weixin: "WeChat", lark: "Lark", inbox: "External messages" },
   },
-  /** Search bar */
   search: {
     placeholder: "fuzzy filter",
   },
-  /** Sort mode line; `{mode}` is one of `sort.modes`. The web rail reads the same copy. */
   sort: {
     label: "sort: {mode}",
     hint: "Change the order (manual → newest → attention → name)",
@@ -37,13 +27,7 @@ export const en = {
       name: "name",
     },
   },
-  /** Tree sidebar right-click menu. Each entry mirrors a chord the row
-   *  already answers to, so the menu is a second route rather than a second
-   *  set of rules. */
   menu: menuEn,
-  /** The six `TaskStatus` values, for the set-status picker and its row chip.
-   *  A LABEL on the board — nothing here stops a session or removes a
-   *  worktree, so the words must not read like teardown verbs. */
   status: {
     backlog: "Backlog",
     inProgress: "In progress",
@@ -52,23 +36,17 @@ export const en = {
     canceled: "Canceled",
     error: "Error",
   },
-  /** Set-status picker dialog. */
   setStatus: {
     title: "Set status",
-    /** Marks the task's current value in the list. */
     current: "current",
     footer: "↑↓ choose · enter set · esc cancel",
   },
   moveToProject: {
     title: "Move session to",
-    /** Shown when there is no other project to move to. */
     empty: "No other project yet — add one first, or run `rove api update --project PATH`",
-    /** The picker's first entry: back to the sidebar's Ungrouped group. */
     ungrouped: "Ungrouped",
     footer: "↑↓ choose · enter move · esc cancel",
   },
-  /** "Sync with base" outcomes. The conflict and dirty cases are attention,
-   *  not error: nothing broke, a human is needed next. */
   sync: {
     done: "Merged {base} into this worktree",
     alreadyCurrent: "Already up to date with {base}",
@@ -76,7 +54,6 @@ export const en = {
     dirty: "Commit the worktree's changes first, then sync: {files}",
     failed: "Sync failed: {error}",
   },
-  /** Row menu "Abort paused merge or rebase". {op} is merge, rebase, cherry-pick or revert. */
   abortOp: {
     title: "Abort the {op}?",
     body: "Git puts {branch} back where it was before the {op} started. Conflict resolutions made since then are lost.",
@@ -84,7 +61,6 @@ export const en = {
     done: "Aborted the {op} on {branch}",
     failed: "Couldn't abort the {op}: {error}",
   },
-  /** Row menu "Archive" / "Unarchive". Archive ends the sessions and keeps the files. */
   archive: {
     done: "Archived {title}",
     restored: "Restored {title}",
@@ -94,22 +70,17 @@ export const en = {
     failed: "Couldn't archive: {error}",
     restoreFailed: "Couldn't restore: {error}",
   },
-  /** Row menu "Re-run failed checks" outcomes. */
   rerun: {
     started: "Re-running failed checks",
     none: "No failed checks to re-run",
     external: "These checks didn't run on GitHub Actions; re-run them where they ran",
     refused: "Re-run refused: {detail}",
   },
-  /** Change-engine picker dialog (the menu route of `v`). */
   changeEngine: {
     title: "Change engine",
     current: "current",
-    /** Leading label of the reasoning-level row (engines that declare levels). */
     effortLabel: "EFFORT",
-    /** The level choice meaning "don't pin one — use the engine's own default". */
     noEffort: "engine default",
-    /** Footer segments, joined with " · " — only the rows on screen add theirs. */
     footer: {
       engine: "↑↓ engine",
       effort: "←→ effort",
@@ -118,128 +89,83 @@ export const en = {
       cancel: "esc cancel",
     },
   },
-  /** The model row shared by every engine-choosing dialog (`model-field.tsx`). */
   engineModel: {
     label: "MODEL",
-    /** Empty input = don't pin one — the engine's own default. */
     placeholder: "engine default",
     loading: "listing models…",
   },
-  /** Auto-routing tier names — the user-facing vocabulary; never an engine. */
   tier: {
     swift: "swift",
     standard: "standard",
     deep: "deep",
     manual: "manual",
   },
-  /** What each depth is FOR. Names no vendor, model or flag — the mapping
-   *  table (Settings → Auto routing) is the only place those appear. */
   tierDesc: {
     swift: "small, well-specified edits — the fastest, cheapest setting",
     standard: "everyday feature work and bug fixes",
     deep: "hard problems: unclear root causes, large refactors, design decisions",
   },
-  /** Run-again confirm dialog: the stored brief, verbatim and scrollable,
-   *  before it is re-fired into a fresh task. */
   runAgain: {
     title: "Run again",
     source: "Brief from \u201C{title}\u201D",
-    /** Says what confirming actually does — a new worktree, not a restart. */
     hint: "Runs this brief again in a new task, on its own branch and worktree.",
     confirm: "Run again",
     footer: "\u2191\u2193 scroll \u00B7 \u2190\u2192 choose \u00B7 enter run \u00B7 esc cancel",
   },
-  /** Field-notes reader dialog (project row menu). */
   fieldNotes: {
     title: "Field notes",
     empty: "No field notes for this repo yet — agents file one with `rove api note`.",
     loading: "Loading…",
     footer: "↑↓ scroll · esc close",
-    /** Footer when the reader can also retire a note (`d`). */
     footerDeletable: "↑↓ select · d delete · esc close",
-    /** `d` on a note. The body quotes the note so the confirm names the fact
-     *  being retired, not just "a note". `{text}` = the note's own line. */
     confirmDelete: {
       title: "Delete this field note?",
       body: "“{text}” stops being injected into new sessions on this repo. Nothing else changes.",
     },
   },
-  /** The destructive confirms on a task row (`d` on the tasks pane). Every
-   *  body says what SURVIVES, because that is the fact that decides whether
-   *  a user should press enter. */
   confirm: confirmEn,
-  /** Bare text prompt behind `b` on hosts without the branch picker. */
   renameBranch: {
     title: "Rename branch",
     fieldLabel: "branch",
   },
-  /** Inline chip while move/reorder mode is active */
   moveChip: " move",
-  /** Narrow mode's top-of-sidebar jump row back into the last-entered task */
   recentJump: "Recent: {title}",
-  /** The fold row at the end of the sidebar holding archived tasks */
-  /** An archived task among the palette's task matches; picking it unarchives it */
   archivedHit: "{title} · archived, enter unarchives",
-  /** Machine section headers — another computer running its own Rove daemon */
   machine: {
     connecting: "connecting…",
     offline: "offline",
     unsupported: "unsupported",
     mismatch: "protocol mismatch",
-    /** Files/diff placeholder for a task whose worktree is on another machine */
     filesElsewhere: "on {host}",
     filesHint: "{host} is unreachable right now; its files show here again when it reconnects.",
-    /** Workspace placeholder for a task on another machine, until its terminals can be opened here */
     terminalElsewhere: "This task runs on {host}, which is unreachable right now.",
     runsOn: "on {host}",
     noTabs: "No tabs on {host} yet — prefix t opens one there.",
   },
-  /** Empty-state messages */
   empty: {
     noMatchSearch: "No matching tasks — esc to clear.",
     noActiveProject: "No active tasks for this project.",
     noActive: "No active tasks — create one above.",
   },
-  /** Row-view engine activity labels (shown in subtitle, override branch) */
   activity: {
-    /** A turn is in flight — the engine is producing output right now. */
     working: "working",
     rateLimited: "rate limited",
     permissionNeeded: "needs permission",
     error: "error",
-    /** The engine PROCESS is gone (pty exit record), not a failed turn. */
     dead: "engine exited",
   },
-  /**
-   * The DERIVED task group — whose turn it is, computed from the worker's
-   * report, the PR observation, engine activity and tab liveness
-   * (`lib/task-group.ts`). Distinct from `activity` above, which names what
-   * ONE engine is doing: these name what the TASK needs from a person, which
-   * is what the board badge and the row ordering are about. `idle` and
-   * `unknown` are deliberately unlabelled — a row with nothing to do says so
-   * by drawing nothing.
-   */
   group: {
-    /** Blocked on a human: permission, a quota wall, a settled error, a dead
-     *  tab that delivered nothing, a failed deletion. */
     waitingOnYou: "needs you",
-    /** PR open and approved — the merge is yours to do. */
     landing: "ready to land",
-    /** A report landed (or a turn finished) and nobody has acted on it. */
     readyForReview: "needs review",
-    /** An engine is producing output, or the daemon will resume it on a
-     *  timer. Nothing here for a person. */
     working: "working",
   },
-  /** Row-view special subtitle words */
   subtitle: {
     noTracking: "no activity tracking",
     materializing: "materializing",
     deleting: "deleting",
     deleteFailed: "delete failed",
   },
-  /** Set-branch (re-branch) dialog — lists the repo's local branches with
-      filter-as-you-type; typing a new name renames the task's branch. */
   reBranch: {
     title: "Set branch",
     fieldLabel: "branch",
@@ -247,7 +173,6 @@ export const en = {
     hintNoMatch: "(no match — enter renames to this branch)",
     footer: "↑↓ pick · enter set · esc cancel",
   },
-  /** Toast / error messages */
   toast: toastEn,
 }
 

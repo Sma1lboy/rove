@@ -1,5 +1,3 @@
-/** Soft-failing Worktree reads (git output, file text); local vs SSH stays behind ExecHost. */
-
 import { readHeadSha, resolveGitDirs } from "@sma1lboy/rove-daemon/daemon/worktree-probe"
 import type { ExecResult } from "../exec/exec-host.ts"
 import { execHostForWorktreePath } from "../exec/resolve.ts"
@@ -19,11 +17,9 @@ export interface WorktreeContentDeps {
 
 export interface RunWorktreeGitOptions extends WorktreeContentDeps {
   readonly timeoutMs?: number
-  /** Combined with the timeout; aborting kills the subprocess (panes cancel stale reads). */
   readonly signal?: AbortSignal
 }
 
-/** `git <args>` via the Worktree's ExecHost. Never throws; spawn/SSH failure is `status: -1`. */
 export async function runWorktreeGit(
   worktreePath: string,
   args: readonly string[],
@@ -72,7 +68,6 @@ export async function runWorktreeGit(
   }
 }
 
-/** HEAD sha read from the git dir files, no spawn; `null` for a remote Worktree or an unreadable/unborn HEAD. */
 export function readLocalWorktreeHead(worktreePath: string, deps: WorktreeContentDeps = {}): string | null {
   if (!worktreePath || (deps.execForPath ?? execHostForWorktreePath)(worktreePath).isRemote) return null
   try {
@@ -83,21 +78,6 @@ export function readLocalWorktreeHead(worktreePath: string, deps: WorktreeConten
   }
 }
 
-/**
- * Absolute path of `relPath` inside the Worktree, or `null` for invalid
- * relative paths (absolute / `..`-escaping). Exported for callers that hand
- * the file to something outside the read seam (e.g. the system viewer).
- *
- * The guard is separator-aware because the returned path feeds a filesystem
- * read (`readWorktreeFile`, `worktreeFileSize`), and a LOCAL host on Windows
- * treats `\` as a path separator just like `/`. So a leading `\` (a Windows
- * root), a `drive:\`/`drive:/` prefix (a Windows absolute path), and a `..\`
- * segment each escape the worktree there exactly as their `/` forms do on
- * POSIX — and each has to be rejected, or the "relative, inside the worktree"
- * contract only holds on one OS. The `..` check splits on BOTH separators;
- * the result is still assembled from `/`-segments, so a POSIX filename that
- * legitimately contains a `\` is passed through unchanged rather than split.
- */
 export function worktreeFilePath(worktreePath: string, relPath: string): string | null {
   if (!worktreePath || !relPath) return null
   if (/^[/\\]/.test(relPath) || /^[a-zA-Z]:[/\\]/.test(relPath)) return null
@@ -106,11 +86,6 @@ export function worktreeFilePath(worktreePath: string, relPath: string): string 
   return `${worktreePath.replace(/\/+$/, "")}/${parts.filter(Boolean).join("/")}`
 }
 
-/**
- * Byte size via ExecHost `wc -c` (local and remote alike); `null` when unreadable.
- * ponytail: `wc` is absent on native Windows — size degrades to null there;
- * switch to an ExecHost `stat` member if Windows support ever matters.
- */
 export async function worktreeFileSize(
   worktreePath: string,
   relPath: string,
@@ -129,7 +104,6 @@ export async function worktreeFileSize(
   }
 }
 
-/** utf8 file text; `null` for invalid paths or unreadable files. */
 export async function readWorktreeFile(
   worktreePath: string,
   relPath: string,

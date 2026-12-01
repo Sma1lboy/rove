@@ -1,14 +1,3 @@
-/**
- * The stdio transport: this machine serves the machine's two local sockets
- * itself, and pipes each connection through its own `ssh <target> rove daemon
- * relay [--pty]`. Nothing on either side needs SSH unix-socket forwarding, so
- * it works from a native Windows hub (OpenSSH for Windows has none) and to a
- * host whose sshd refuses `streamlocal`.
- *
- * Every client connection is one ssh session; the shared ControlMaster in
- * `machineSshArgs` makes the second and later ones cheap.
- */
-
 import { type ChildProcess, spawn } from "node:child_process"
 import { mkdirSync, rmSync } from "node:fs"
 import { type Server, createServer } from "node:net"
@@ -25,10 +14,6 @@ import { logClientError } from "@sma1lboy/rove-daemon/client/client-log"
 import { remoteRove } from "./discover.ts"
 import { PreambleStripper } from "./relay-preamble.ts"
 
-/**
- * Hubs that cannot use `ssh -L sock:sock`, machines whose sockets ssh cannot
- * forward (a Windows daemon socket, a named-pipe PTY host), or anyone who asks.
- */
 export function useStdioTransport(
   platform: NodeJS.Platform = process.platform,
   machine: Pick<MachineConfig, "sockets" | "roveBin"> = {},
@@ -36,7 +21,6 @@ export function useStdioTransport(
   return platform === "win32" || process.env.ROVE_MACHINE_TRANSPORT === "stdio" || isWindowsMachine(machine)
 }
 
-/** The remote command one relay runs, with the machine's own Rove when discovery found one off PATH. */
 export function relayCommand(machine: Pick<MachineConfig, "roveBin" | "relayPreamble">, pty: boolean): string {
   const flags = [...(pty ? ["--pty"] : []), ...(machine.relayPreamble ? ["--preamble"] : [])]
   return remoteRove(machine.roveBin, ["daemon", "relay", ...flags])
@@ -78,19 +62,12 @@ function serve(path: string, argv: readonly string[], preamble: boolean): Promis
       servers.delete(path)
       reject(err)
     })
-    // A previous run's socket file would make listen fail with EADDRINUSE.
     rmSync(path, { force: true })
-    // Open connections keep a process alive; an idle relay must not keep a one-shot CLI from exiting.
     server.unref()
     server.listen(path, () => resolve())
   })
 }
 
-/**
- * Whether the machine's daemon answers through the relay. The local socket
- * always accepts (this process serves it), so only a `hello` that crosses ssh
- * says the far end is there.
- */
 export async function relayAnswers(alias: string, home?: string): Promise<boolean> {
   const client = new RoveDaemonClient(localDaemonSocketPath(alias, home))
   try {
@@ -103,7 +80,6 @@ export async function relayAnswers(alias: string, home?: string): Promise<boolea
   }
 }
 
-/** Serve `alias`'s daemon and PTY sockets here, relayed over ssh. Idempotent; resolves once listening. */
 export async function ensureStdioForwards(args: {
   readonly alias: string
   readonly config: MachineConfig
@@ -116,7 +92,6 @@ export async function ensureStdioForwards(args: {
   await serve(localPtySocketPath(args.alias, args.home), [...ssh, relayCommand(args.config, true)], preamble)
 }
 
-/** Stop serving `alias`'s relayed sockets (tunnel stop / machine remove). */
 export function stopStdioForwards(alias: string, home?: string): void {
   for (const path of [localDaemonSocketPath(alias, home), localPtySocketPath(alias, home)]) {
     servers.get(path)?.close()

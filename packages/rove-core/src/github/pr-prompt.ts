@@ -31,8 +31,6 @@ Follow these steps to create a PR:
 
 If any of these steps fail, ask the user for help.`
 
-// Async: `git status` is O(repo size) and a spawnSync would block the Ops
-// pane's render process until the timeout. Aborted via AbortSignal.
 async function git(cwd: string, args: readonly string[]): Promise<string | null> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), GIT_TIMEOUT_MS)
@@ -40,8 +38,6 @@ async function git(cwd: string, args: readonly string[]): Promise<string | null>
     recordSpawn("tui.prPrompt", ["git", ...args], cwd)
     const out = await spawnCapture("git", args, {
       cwd,
-      // `git status` would otherwise take `.git/index.lock` to refresh the stat
-      // cache, racing the engine's commits. `GIT_OPTIONAL_LOCKS=0` avoids it.
       env: readOnlyGitProcessEnv(),
       signal: controller.signal,
     })
@@ -111,10 +107,6 @@ export function renderPRPrompt(template: string, state: PRPromptState): string {
   )
 }
 
-/**
- * Per-repo PR prompt override: `.rove/`, then `.rove/` fallback. First
- * NON-EMPTY file wins; an empty file is a placeholder, not a blank prompt.
- */
 const PR_INSTRUCTION_FILENAME = "pr-instructions.md"
 
 function loadTemplate(worktree: string): string {

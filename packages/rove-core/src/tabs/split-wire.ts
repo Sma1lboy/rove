@@ -1,18 +1,7 @@
-/**
- * A tab's split layout as `get-task` and `tab-split` report it. The persisted
- * tree carries each split shell's argv; clients get the shape and the names
- * only, so no client ever holds (or hands back) a command line.
- */
-
 import type { SplitNode } from "./split-core.ts"
 import type { PersistedSplit } from "./terminal-tab-split.ts"
 
 export type WireSplitNode =
-  /**
-   * `own`: the tab's own process (`leaf-1`: its engine or shell), not a split shell. `liveVendor`
-   * (split shells, `get-task` only): the engine a process walk found running in that pane now,
-   * null = walked and none; absent = not walked.
-   */
   | {
       readonly kind: "leaf"
       readonly id: string

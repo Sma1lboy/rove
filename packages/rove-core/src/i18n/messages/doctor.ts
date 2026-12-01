@@ -1,112 +1,57 @@
-/**
- * `doctor.*` messages — the `rove doctor --fix` remediation flow
- * (`src/cli/doctor-fix.ts`). English is the source of truth; `zh: typeof en`
- * keeps the shapes locked together. Shell commands themselves stay literal in
- * the calling code — only the prose around them is translated.
- */
-
 export const en = {
   fix: {
-    /** Appended to a plain `doctor` run when at least one fix applies; {command} is `rove doctor --fix` */
     hint: "{count} finding(s) above have a known fix — run `{command}` to review them one by one",
-    /** `--fix` found nothing to do */
     none: "fix: nothing to fix — no known remediation applies to this report",
-    /** Header over the runnable (confirm-then-execute) fixes */
     header: "fixes — each one asks before running:",
-    /** {command} is the exact command line about to be executed */
     willRun: "will run: {command}",
-    /** Per-fix y/N prompt (default is No) */
     confirmPrompt: "apply this fix? [y/N] ",
-    /** Fix command exited 0 */
     done: "✓ done",
-    /** Fix command failed; {code} is its exit code */
     failed: "✗ exited with code {code}; inspect the command output above, then rerun rove doctor",
-    /** User answered no */
     skipped: "· skipped",
-    /** `--fix` without a TTY: nothing is ever executed */
     nonInteractive: "no interactive terminal — nothing was executed; run the commands above yourself",
-    /** Header over the print-only fixes */
     manualHeader: "manual steps — doctor prints these but never runs them:",
 
-    /** Shared rationale for every daemon-restart fix */
     daemonRestartWhy: "safe to run: engine sessions live in the separate PTY host and survive a daemon restart",
-    /** Daemon reachable but running an older build than this CLI */
     daemonStale: "restart the daemon — it is running an older build than this CLI",
-    /** Daemon not running at all */
     daemonDown: "start the daemon — it is not running",
-    /** Engine hook channel down: no hook-sourced activity on any tab */
     hooksDown: "restart the daemon to re-establish the engine hook channel",
-    /** Daemon too old to answer `debug.inspect` */
     inspectStale: "restart the daemon — it predates the hook-channel check",
 
-    /** Shared rationale for the skill install/update fix */
     skillInstallWhy: "safe to run: installs skill files only; re-running is idempotent",
-    /** Agent skill absent */
     skillMissing: "install the Rove agent skill",
-    /** Agent skill older than this build expects */
     skillStale: "update the Rove agent skill to the version this build expects",
 
-    /** macOS: node-pty's spawn-helper prebuild lacks the exec bit */
     spawnHelper: "restore the exec bit on node-pty's spawn-helper — every node-pty PTY spawn fails without it",
-    /** Why the chmod fix is safe */
     spawnHelperWhy: "safe to run: chmod on two prebuilt binaries; idempotent, and `bun install` does the same",
 
-    /** Why every `reset` fix is print-only */
     resetWhy: "stops the daemon, the PTY host, and every live session — not undoable, so doctor only prints it",
-    /** Daemon process alive but its socket unreachable */
     resetDaemonWedged: "the daemon process is alive but unreachable (wedged)",
-    /** PTY host process alive but its socket unreachable. A host that is
-        merely down is NOT a finding — it starts on demand. */
     resetPty: "the PTY host process is alive but its socket is unreachable (wedged)",
-    /** PTY host serving an older build than the CLI. It survives daemon
-        restarts by design, so only a reset replaces its code. */
     resetPtyStale: "the PTY host is still running an older build than the one you launched",
-    /** Pre-v0.8 tmux sessions still resident */
     resetLegacy: "pre-v0.8 tmux sessions are still holding processes and memory",
 
-    /** Processes left behind by a PTY session something outside Rove killed; {count} of them */
     orphans: "{count} process(es) outlived the PTY session that spawned them and are still running",
-    /** Why the orphan sweep is print-only */
     orphansWhy:
       "kills processes, which is not undoable — and a task you backgrounded on purpose looks the same; read the list, then run it yourself",
 
-    /** Hook channel down: the other half of the remedy, owned by the user */
     engineTabs: "engine tabs may hold a stale daemon socket path",
-    /** The in-TUI action for {@link engineTabs} */
     engineTabsAction: "close and reopen the affected engine tabs in the TUI",
-    /** Why engine-tab restarts are print-only */
     engineTabsWhy: "kills that tab's live engine session — your call, not doctor's",
 
-    /** This process's entry point was deleted out from under it */
     staleInstall: "the install this Rove runs from no longer exists on disk",
-    /** The manual action for {@link staleInstall} */
     staleInstallAction: "npm install -g @sma1lboy/rove, then relaunch Rove",
-    /** Why {@link staleInstall} is print-only */
     staleInstallWhy: "doctor cannot reinstall Rove over the running process — a human has to, then relaunch",
 
-    /** Why installs/logins are print-only */
     humanOnlyWhy: "doctor does not install software or log in to accounts for you",
-    /** git missing from PATH */
     git: "git is not on PATH",
-    /** The manual action for {@link git} */
     gitAction: "install git with your OS package manager",
-    /** No engine has both a CLI binary and an account */
     noEngine: "no usable engine — no engine CLI is both installed and logged in",
-    /** The manual action for {@link noEngine}: nothing is installed at all */
     noEngineAction: "install an engine CLI (claude, codex, copilot, or kimi) and log in",
-    /** An engine CLI IS installed — only the login is missing */
     noEngineLogin: "no usable engine — an engine CLI is installed but not signed in",
-    /** The manual action for {@link noEngineLogin}. `{list}` is the installed
-     *  engine CLIs; telling this user to install one would point at a binary
-     *  whose absolute path doctor printed two lines above. */
     noEngineLoginAction: "run one of the installed engine CLIs ({list}) in a shell and complete its login",
-    /** Windows only: no node, so the PTY host cannot start */
     windowsNode: "Node.js is missing — the Windows PTY host cannot start",
-    /** The manual action for {@link windowsNode} */
     windowsNodeAction: "install Node.js from https://nodejs.org",
-    /** Running under a Bun older than package.json#engines.bun */
     staleBun: "the Bun running Rove is older than this build supports — terminals will not paint",
-    /** The manual action for {@link staleBun} */
     staleBunAction:
       "upgrade Bun (`bun upgrade`, `brew upgrade bun`, or `npm install -g bun@latest`), then relaunch Rove",
   },

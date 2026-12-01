@@ -1,18 +1,3 @@
-/**
- * `settings.*` messages — the Settings dialog (sidebar, footer, every
- * section). English is the source of truth; `zh` mirrors its shape exactly
- * (`zh: typeof en`). One namespace per surface keeps parallel translation
- * work conflict-free — see `../catalog.ts` for how the namespaces compose.
- *
- * The namespace is still one surface; it is assembled from two files. The
- * engine card's copy lives in `./settings-engines.ts` and is spread back in
- * below, so every call site still spells its key `settings.engines.*` and never has to
- * know which file a key came from. That card is the part of this dialog that
- * grows — it gained a whole line per engine when Rove learned to say which
- * reporting layers an engine uses — and growing it should not push the other
- * five sections' copy around.
- */
-
 import { en as appearanceEn, zh as appearanceZh } from "./settings-appearance"
 import { en as autoRoutingEn, zh as autoRoutingZh } from "./settings-auto-routing"
 import { en as devEn, zh as devZh } from "./settings-dev"
@@ -66,21 +51,13 @@ export const en = {
     accentPrimary: "Primary (brand accent)",
     accentSuccess: "Success (legacy green)",
     accentInfo: "Info (cool blue)",
-    /** Heading of the group that holds theme, transparency, accent, split
-     *  style and rail fold — everything the sample above them shows. */
     appearance: "Appearance",
     appearanceHint: "How split panes draw.",
-    /** The split-style rows inside that group. */
     splitStyle: "Split panes",
-    /** The workspace pane border while the selected task is working. */
     workingBorder: "Working border",
-    /** Each task's own hue on the working border and its sidebar rows. */
     taskColors: "Task colors",
-    /** The preset the rail, tab strip and Inbox draw state marks with. */
     glyphSet: "State glyphs",
-    /** Added/removed shown as blue/red instead of green/red. */
     colorblind: "Colorblind diff colours",
-    /** A running tab's title in the sidebar. */
     runningTitle: "Running title",
     splitBox: "Box frames",
     splitLine: "Divider line",
@@ -98,10 +75,8 @@ export const en = {
     crossTaskHint: "also for a task you switched away from",
     finishedAlerts: "Finished turns",
     finishedAlertsHint: "off: only approvals and errors alert; the unread dot stays",
-    /** SubSection title for the keyboard-hints toggle */
     keyHints: "Keyboard hints",
     keyHintsHint: "The status-bar reminder of the command and help keys.",
-    /** Checkbox row label */
     keyHintsShow: "Show keyboard hints",
     updates: "Updates",
     updatesHint:
@@ -145,7 +120,6 @@ export const en = {
     worktreeBaseField: "PATH",
     editorCustomTitle: "Custom editor command (use {file} for the path)",
     worktreeBaseInvalidTitle: "Can't use that worktree location",
-    /** `{token}` is the literal `$project_dir`, not a translatable word. */
     worktreeBaseTokenBody:
       "{token} only expands as the leading path segment (e.g. {token}/../rove-worktrees). Keeping the previous setting.",
     worktreeBaseUnusableBody:
@@ -158,7 +132,6 @@ export const en = {
     scrollbackField: "ROWS",
     scrollbackInvalidTitle: "Not a number",
     scrollbackInvalidBody: "Scrollback must be a number of rows (e.g. 1000). Keeping the previous setting.",
-    /** `{mode}` = one of tabStripMode.* below. */
     tabStripRow: "tab strip: {mode}",
     tabStripMode: {
       never: "off — the sidebar tree lists tabs",
@@ -167,19 +140,12 @@ export const en = {
     },
     usageShowTitle: "Usage",
     usageShowHint: "How plan quota and context percentages read, in the footer and here.",
-    /** `{mode}` = one of usageShowMode.* below. */
     usageShowRow: "percentages: {mode}",
     usageShowMode: {
       used: "used",
       left: "left",
     },
   },
-  /**
-   * Copy for the modals the Settings screen opens — `DialogConfirm` bodies
-   * and the field labels / submit captions of the `RenameTaskDialog` it
-   * reuses per field. These sit INSIDE a translated dialog, so leaving them
-   * as literals produced a Chinese screen with an English modal on top.
-   */
   field: {
     command: "COMMAND",
     name: "NAME",
@@ -193,8 +159,6 @@ export const en = {
   reset: {
     title: "Reset UI state?",
     body: "Wipes ~/.config/rove/state.json and ~/.rove/tasks.json, then quits Rove — relaunch for a fresh start with an empty working session list. Worktrees on disk and engine session history are NOT touched.",
-    /** Printed to stderr AFTER the TUI is torn down — the user reads it in
-     *  their shell, so it is UI copy despite not going through a pane. */
     done: "Rove: UI state reset. Relaunch Rove to start fresh.",
     failedTitle: "UI state was not reset",
     failedBody: "Could not write the settings file. Your settings and tasks have been kept. Try resetting again.",
@@ -204,9 +168,6 @@ export const en = {
     body: "Stops the daemon and relaunches this Rove on the installed build, so daemon / orchestrator / engine edits take effect. Running engine sessions live in the PTY host and keep going; open tabs come back. Any other attached windows reconnect on their own.",
     done: "Rove: restarting the backend...",
   },
-  /** Error toast when the debounced `state.json` write throws. Nothing awaits
-   *  that write, so without the toast a settings change looks saved for the
-   *  whole session and reverts at the next launch. */
   stateWrite: {
     failedTitle: "Settings were not saved",
     failedBody:
@@ -220,24 +181,17 @@ export const en = {
     hint: "Press enter on a binding, then the key you want. To put it behind the prefix, press the prefix key first. Changes are saved to the file below and apply at once.",
     configFile: "Config file",
     notCreated: "  (not created yet)",
-    /** Heading for the prefix/grammar block; {prefix} is the live first stroke */
     prefixTitle: "Command layer ({prefix})",
-    /** One-paragraph grammar summary; {prefix} live first stroke, {timeout} live second-stroke window in ms */
     prefixHint:
       "Bare keys act in the focused pane; a small one-press set covers frequent Rove actions; {prefix} opens the command layer ({timeout}ms second-stroke window). Prefix bindings keep their pane scope and modal rules.",
     tapPresentation: "Prefix tap",
     tapPresentationHint: "Choose whether the complete guide also marks controls already on screen.",
     tapPresentationLocal: "On-screen entries + complete guide (default)",
     tapPresentationGuide: "Complete guide only",
-    /** Shown as the {prefix} value when the user disabled the prefix in YAML */
     prefixDisabled: "disabled",
-    /** Label of the row that rebinds the first stroke of the command layer */
     prefixKey: "Prefix key",
-    /** Shown in place of a binding's chords while it waits for the new key */
     recording: "press the new key… (esc cancels)",
-    /** After the prefix key was pressed while recording; {prefix} is that key */
     recordingPrefix: "{prefix}, then… (esc cancels)",
-    /** Recording one chord of a paired binding; {slot} names it, e.g. down */
     recordingSlot: "press the key for {slot}… (esc cancels)",
     unbound: "(unbound)",
     defaultKeys: "default: {keys}",
@@ -419,7 +373,6 @@ export const zh: typeof en = {
     body: "会停掉 daemon，并以已安装的版本重新启动当前 Rove 窗口，从而让 daemon / orchestrator / 引擎的改动生效。正在运行的引擎会话由 PTY host 托管，不会中断；已打开的标签页会恢复。其他已连接的窗口会自行重连。",
     done: "Rove：正在重启后端……",
   },
-  /** 防抖写入 `state.json` 抛错时的错误 toast。 */
   stateWrite: {
     failedTitle: "设置未能保存",
     failedBody: "{file} 写入失败（{keys}）。请检查目录权限和磁盘空间，再次保存。",

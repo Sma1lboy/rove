@@ -1,26 +1,14 @@
-/**
- * `newTask.*` messages. English is the source of truth; `zh: typeof en` keeps
- * the shapes locked together.
- */
-
 export const en = {
   retryHint: "Correct the field above, then choose Create again.",
   title: "New task",
-  /** `{enter}` is whichever caption below applies at the focused stop —
-   *  enter creates on Create, toggles rows on a pick list, and walks the form elsewhere. */
   legend: "{enter} · tab complete/fields · ctrl+[ ] mode · ctrl+e engine · esc cancel",
-  /** Enter's caption while the Create button holds focus */
   enterCreate: "enter create",
   hero: "Pick a project and an engine, then describe the task. It starts with your first message.",
   chipWorktree: "Worktree",
   chipProject: "Project",
-  /** The repo picker's first row: a session in no project, listed under Ungrouped. */
   noFolder: "No folder",
-  /** The composer's repo chip label while no folder is selected. */
   chooseFolder: "Choose folder",
-  /** Enter's caption at every other stop, where it advances the form */
   enterNext: "enter next field",
-  /** Enter's caption on a pick list (ALSO INCLUDE, the Adopt filter), where it toggles the highlighted row */
   enterSelect: "enter select",
 
   tabs: {
@@ -31,27 +19,22 @@ export const en = {
 
   field: {
     mode: "MODE",
-    /** Auto-routing depth — only while the table is configured. */
     tier: "DEPTH",
     engine: "ENGINE",
-    /** Reasoning-level row — only for engines that declare levels. */
     effort: "EFFORT",
     repo: "REPO",
     openFolder: "OPEN FOLDER",
     fromBranch: "FROM BRANCH",
     prompt: "FIRST MESSAGE",
-    /** Existing tab: more repos the task spans, besides the primary above. */
     extras: "ALSO INCLUDE",
     gitUrl: "GIT URL",
     parentDir: "PARENT DIR",
     folderName: "FOLDER NAME",
     baseBranch: "BASE BRANCH",
     adoptFilter: "FILTER (PATH GLOB)",
-    /** Existing tab: task vs project — only for a saved project. */
     opens: "OPENS",
   },
 
-  /** Existing-tab intent labels. */
   intent: {
     task: "a new task worktree",
     project: "the project itself",
@@ -95,7 +78,6 @@ export const en = {
     moreBelow: "↓ {count} more rows",
   },
 
-  /** "Open the project" failures. {error} is the daemon's message. */
   open: {
     failed: "Couldn't open the project: {error}",
   },
@@ -133,9 +115,7 @@ export const en = {
     targetExists: "target already exists: {path}",
     cloneFailed: "git clone failed: {error}",
     noAdoptable: "no adoptable worktrees to import",
-    /** Two saved repos share this basename — the name alone can't pick one. */
     repoAmbiguous: "more than one saved repo is named {name} — pick the one you mean from the list",
-    /** The tier's engine is not offered on this machine (off, or not installed). */
     tierUnavailable:
       "{tier} points at engine {engine}, which is not available here — retarget it in Settings → Auto routing",
   },
@@ -175,11 +155,9 @@ export const zh: typeof en = {
     folderName: "文件夹名",
     baseBranch: "基准分支",
     adoptFilter: "过滤（路径 glob）",
-    /** Existing tab: task vs project — only for a saved project. */
     opens: "打开",
   },
 
-  /** Existing-tab intent labels. */
   intent: {
     task: "新建任务 worktree",
     project: "项目本身",
@@ -223,7 +201,6 @@ export const zh: typeof en = {
     moreBelow: "↓ 下方还有 {count} 行",
   },
 
-  /** "Open the project" failures. {error} is the daemon's message. */
   open: {
     failed: "无法打开项目：{error}",
   },
@@ -261,7 +238,6 @@ export const zh: typeof en = {
     targetExists: "目标路径已存在：{path}",
     cloneFailed: "git clone 失败：{error}",
     noAdoptable: "没有可接管的 worktree",
-    /** Two saved repos share this basename — the name alone can't pick one. */
     repoAmbiguous: "有多个已保存仓库都叫 {name} — 请从列表中选择你要的那个",
     tierUnavailable: "{tier} 指向的引擎 {engine} 在这台机器上不可用——去 设置 → 自动路由 重新指定",
   },

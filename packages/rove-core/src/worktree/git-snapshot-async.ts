@@ -1,9 +1,3 @@
-/**
- * `git-snapshot.ts`'s three questions without blocking the caller: for a long-lived server (the
- * web bridge), where a synchronous git held every browser's terminal frames and pushes for its
- * 30 ms a call. The answers are read by the same functions, so both say the same thing.
- */
-
 import { execFile } from "node:child_process"
 import { recordSpawn } from "../lib/spawn-profile"
 import { type GitAnswer, branchOf, branchesOf, isUnborn, pathProblem, repoProblem } from "./git-snapshot"

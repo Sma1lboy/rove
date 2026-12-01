@@ -1,11 +1,3 @@
-/**
- * `onboarding.*` messages — the first-run welcome dialog
- * (`src/tui-react/onboarding/host.tsx`) and the installs it defers to
- * `src/cli/onboarding.ts`. English is the source of truth; `zh: typeof en`
- * keeps the shapes locked together.
- *
- */
-
 export const en = {
   engineTitle: "Engine and account",
   engineChecking: "Checking installed engines and accounts…",
@@ -22,53 +14,32 @@ export const en = {
   tabShared: "New conversations share this task’s files",
   tabIsolated: "{key}: new task, isolated worktree",
 
-  /** Dialog header */
   title: "Welcome to Rove",
-  /** One-liner under the header: what Rove actually does, before any question. */
   subtitle: "Managed tasks get isolated worktrees and branches. Directory and project tasks reuse existing files.",
-  /** Step 1 question; {shell} is the detected shell name (zsh/bash/fish) */
   completionsLabel: "Shell completions for {shell}",
-  /** Step 1 explanation */
   completionsExplain: "Tab-completes rove subcommands. One line is added to your shell config.",
-  /** Step 2 question */
   skillLabel: "Rove agent skill",
-  /** Step 2 explanation */
   skillExplain:
     "Lets the coding agents on this machine drive Rove themselves: start tasks, read other sessions, message them.",
-  /** Recommended option */
   optionYes: "Install",
-  /** Muted tag beside the skill step's Install option */
   recommended: "recommended",
-  /** Step position beside the active question's title */
   stepCounter: "{n} / {total}",
-  /** Decline option */
   optionNo: "Not now",
   queued: "Queued — installs when you quit Rove",
-  /** Answered skill step, installed on the spot: {engines} lists where */
   skillInstalled: "Installed for {engines}",
   skillFailed: "Install failed: {reason}",
   skillNoEngines: "No coding agent here takes the skill",
   skipped: "Skipped",
   installFailed: "! {item} failed: {reason}. Retry: {command} (or quit Rove again).",
-  /** Key legend at the bottom of the dialog */
   legend: "↑↓ select · enter confirm · esc close",
-  /** Final informational page: heading. Every {placeholder} below is filled from the LIVE keymap. */
   keysTitle: "Keyboard basics",
-  /** {nav} sidebar move keys, {open} select key */
   keysBare: "Bare keys act in the focused pane — {nav} moves, {open} opens.",
-  /** {newTab} new-tab chord, {focusNext} pane-cycle chord */
   keysOnePress: "A few one-press chords are Rove's own — {newTab} new tab, {focusNext} next pane.",
-  /** {prefix} the prefix first stroke */
   keysPrefix: "{prefix} opens the command map — hold it a beat and a guide appears.",
-  /** {help} the help chord */
   keysHelp: "{help} shows the full live reference anytime.",
-  /** Last line of the dialog: where the engine-integration panel lives afterwards. */
   keysNext: "Next: Settings → Engines lists every engine and installs its activity hooks.",
-  /** Legend on the keys page */
   keysLegend: "enter finish",
-  /** Deferred install: completions line was written; {path} is the rc/completions file */
   appliedCompletions: "✓ completions hooked into {path} (takes effect in new shells)",
-  /** Deferred install / `completions --install`: {path} already had a completions block — nothing written */
   keptCompletions: "· {path} already has a completions block — left untouched",
 }
 
