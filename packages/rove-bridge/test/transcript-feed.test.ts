@@ -14,6 +14,38 @@ async function waitUntil(check: () => boolean, limit = 50): Promise<void> {
 }
 
 describe("TranscriptFeed", () => {
+  test("messages written in one burst between its two reads are all delivered, not only the last", async () => {
+    const say = (text: string) => ({
+      role: "assistant",
+      timestamp: "2026-12-01T00:00:01Z",
+      blocks: [{ type: "text", text }],
+    })
+    const cursors: (string | undefined)[] = []
+    const feed = new TranscriptFeed({
+      debounceMs: 0,
+      readOutput: async ({ cursor, limit }) => {
+        cursors.push(cursor)
+        const history = { sessionId: "s1", totalMessages: 4 }
+        if (cursor && cursors.length === 1)
+          return { source: "history", history: { ...history, messages: [], firstIndex: 1 }, cursor }
+        if (!cursor && limit === 1)
+          return { source: "history", history: { ...history, messages: [say("call")], firstIndex: 3 }, cursor: "end" }
+        return {
+          source: "history",
+          history: { ...history, messages: [say("thought"), say("reply"), say("call")], firstIndex: 1 },
+          cursor: "end",
+        }
+      },
+    })
+    const received: TranscriptUpdatePush[] = []
+    const unsub = feed.subscribe({ taskId: "T1", cursor: "c1" }, (u) => received.push(u))
+    feed.poke("T1")
+    await waitUntil(() => received.some((push) => push.history?.messages?.length === 3))
+    expect(cursors[2]).toBe("c1")
+    expect(received.at(-1)?.history?.firstIndex).toBe(1)
+    unsub()
+  })
+
   test("pushes incremental messages on poke and skips no-op polls", async () => {
     let seq = 0
     const firstDone = Promise.withResolvers<void>()
