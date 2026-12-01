@@ -1,10 +1,3 @@
-/**
- * Engine-owned turn completion detection for hosted PTY sessions. The live
- * response stream is invisible inside a PTY, so each vendor adapter names the
- * persisted transcript record that means "a turn completed"; UI code combines
- * that with pane quiescence.
- */
-
 import { stat } from "node:fs/promises"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -13,13 +6,6 @@ import * as codexHistory from "./codex-local/history"
 import { isJsonlLineWithinBound, readTextFileIfRegular } from "./file-bounds"
 import { engineEntry } from "./registry.ts"
 
-/** `needs_input` comes from hooks (`turn-state-merge.ts`) or, for marker-less
- *  engines with a screen manifest, the screen classifier (`engine/screen-state.ts`).
- *
- *  `rate_limited` and `dead` are hook/registry-only and deliberately NOT folded
- *  into `error`: a rate limit clears on its own, an error wants you to look, a
- *  dead engine needs restarting — and the sidebar draws them apart, so the tab
- *  strip must too. */
 export type ChatTabTurnState =
   | "idle"
   | "running"
@@ -31,22 +17,11 @@ export type ChatTabTurnState =
   | "unknown"
 
 export interface TurnCompletionMarker {
-  /**
-   * Opaque identity for "this exact completion", stored long-lived across polls.
-   *
-   * MEMORY INVARIANT: never (or contain) a substring of the transcript contents.
-   * In JSC a `.slice`/`.match` shares the parent's buffer, so such an id would
-   * pin the whole multi-MB transcript between polls. Build ids from numbers +
-   * the file PATH, or force-copy with `Buffer.from(s).toString()`.
-   */
   readonly id: string
   readonly timestampMs: number
-  /** Which engine's transcript produced the marker (built-ins only today). */
   readonly source: VendorId
 }
 
-/** Newest completion marker AND newest transcript mtime from one dir scan.
- *  `mtimeMs` is `0` when there is no transcript (or no store to read). */
 export interface TranscriptScan {
   readonly marker: TurnCompletionMarker | null
   readonly mtimeMs: number
@@ -55,35 +30,21 @@ export interface TranscriptScan {
 export abstract class EngineTurnDetector {
   abstract readonly vendor: VendorId
 
-  /** Whether this detector can emit completion markers for its vendor. */
   supportsCompletionMarkers(): boolean {
     return true
   }
 
   abstract latestActivity(worktree: string): Promise<TranscriptScan>
 
-  /** Newest persisted completion marker for `worktree`, or null when absent. */
   async latestCompletion(worktree: string): Promise<TurnCompletionMarker | null> {
     return (await this.latestActivity(worktree)).marker
   }
 
-  /**
-   * {@link latestActivity} scoped to ONE session transcript: when sessions share
-   * a worktree (one task's tabs), a sibling's Stop must not idle a mid-turn
-   * engine. `null` = no trustworthy scan (unsupported, missing, unreadable,
-   * non-regular, oversized); an empty readable file gives a null marker. A
-   * known path must never fall back to a sibling.
-   */
   async latestActivityInFile(_transcriptPath: string): Promise<TranscriptScan | null> {
     return null
   }
 }
 
-/**
- * Delegates to the engine registry. Intentional import cycle with
- * `registry.ts`: safe only because both sides dereference each other's
- * bindings inside function bodies, never at module top level.
- */
 export function createEngineTurnDetector(vendor: VendorId): EngineTurnDetector {
   return engineEntry(vendor).createTurnDetector()
 }
@@ -201,7 +162,6 @@ export class CodexTurnDetector extends EngineTurnDetector {
   }
 }
 
-/** Detector for vendors without transcript completion markers (copilot, custom). */
 export class UnknownTurnDetector extends EngineTurnDetector {
   constructor(readonly vendor: VendorId) {
     super()
@@ -211,25 +171,11 @@ export class UnknownTurnDetector extends EngineTurnDetector {
     return false
   }
 
-  // The daemon collector falls back to the vendor's own `latestTranscriptMtime`.
   async latestActivity(): Promise<TranscriptScan> {
     return { marker: null, mtimeMs: 0 }
   }
 }
 
-/**
- * Assistant `stop_reason` values that END the turn. Claude Code writes one
- * assistant record per STEP, mostly `tool_use` (mid-turn; 1965 of 2036 records
- * over 8 real transcripts); counting those as completions makes the lapse
- * watchdog (`activity-registry.ts` → `stillWorking`) idle a working engine.
- *
- * Allowlist, not a `!== "tool_use"` denylist: `pause_turn` is also mid-turn,
- * and a future mid-turn value must default to "still working".
- *
- * A missing/null `stop_reason` is NOT a completion (0 of the 2036 lacked one):
- * a wrong "running" just re-arms the watchdog, a wrong completion idles a
- * live engine for good.
- */
 const CLAUDE_TURN_END_STOP_REASONS = new Set(["end_turn", "stop_sequence", "max_tokens", "refusal"])
 
 export function latestClaudeCompletionMarkerFromJsonl(
@@ -258,16 +204,8 @@ export function latestClaudeCompletionMarkerFromJsonl(
   return latest
 }
 
-/**
- * Rollout `event_msg` payload types that mean "turn done". The on-disk rollout
- * never writes top-level `turn.completed` (that is the `codex exec --json`
- * STREAM shape); it wraps events as `{ type: "event_msg", payload: { type } }`
- * with the codex `EventMsg` snake_case tag: `task_complete` (v1),
- * `turn_complete` (v2 alias), `turn_aborted` (interrupted).
- */
 const CODEX_ROLLOUT_DONE_EVENTS = new Set(["task_complete", "turn_complete", "turn_aborted"])
 
-/** Also accepts top-level `turn.completed` from a `codex exec --json` stream dump. */
 function isCodexCompletionRecord(record: Record<string, unknown>): boolean {
   if (record.type === "turn.completed") return true
   if (record.type !== "event_msg") return false

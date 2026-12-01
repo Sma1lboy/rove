@@ -3,7 +3,6 @@ import { Terminal } from "@xterm/headless"
 import type { HostedSessionRpc } from "./hosted-session.ts"
 import { type EngineScreenManifest, classifyScreen } from "./screen-state.ts"
 
-/** Replay the current screen so erased dialogs in the PTY ring cannot block delivery. */
 export async function awaitUnblockedScreen(
   rpc: HostedSessionRpc,
   key: string,

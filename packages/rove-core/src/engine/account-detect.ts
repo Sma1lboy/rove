@@ -1,22 +1,3 @@
-/**
- * Read-only binary + account detection for the Settings "Accounts" section
- * and the new-task engine selector. Never writes.
- *
- *   - **claude-code**: `$CLAUDE_CONFIG_DIR/.claude.json` (default
- *     `~/.claude.json`); `oauthAccount` carries `emailAddress`,
- *     `organizationName`, `displayName`, `billingType` (producer:
- *     `refs/claude-code/src/services/oauth/client.ts`).
- *   - **codex**: `$CODEX_HOME/auth.json`, two exclusive shapes:
- *       - ChatGPT login → `tokens.id_token` JWT with `email` and
- *         `https://api.openai.com/auth.chatgpt_plan_type`.
- *       - API-key login → `OPENAI_API_KEY` is a non-empty string.
- *
- * No subprocess (`claude /status`, `codex auth status` are slow and print
- * the same on-disk state). Anything other than logged-in / not-logged-in
- * (unreadable file, bad JSON, malformed JWT) is `accountError`, never
- * reported as "not logged in".
- */
-
 import { homedir } from "node:os"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
@@ -56,18 +37,8 @@ export type CopilotAccount =
   | { kind: "oauth" }
   | { kind: "none" }
 
-/**
- * Kimi Code's OAuth bundle at `~/.kimi-code/credentials/kimi-code.json`.
- * Its JWT has no email claim (opaque ids only), so none is reported.
- */
 export type KimiAccount = { kind: "oauth" } | { kind: "none" }
 
-/**
- * Bob reports PRESENCE only. Its store holds a bearer token keyed
- * `bob.auth.tokens-<api host>` and nothing in plain text — the email the TUI
- * shows would have to be decoded out of the token, which Rove does not do to
- * credential material.
- */
 export type BobAccount = { kind: "oauth" } | { kind: "none" }
 
 export type BinaryStatus = { found: true; path: string } | { found: false; error: string }
@@ -75,12 +46,10 @@ export type BinaryStatus = { found: true; path: string } | { found: false; error
 export interface EngineAccountStatus<A> {
   binary: BinaryStatus
   account: A
-  /** Non-fatal error reading account state (file corrupt, JWT malformed, etc.). */
   accountError?: string
 }
 
 export interface DetectDeps {
-  /** Returns the file contents, or null if the file doesn't exist. Throws on other I/O errors. */
   readFile(path: string): string | null
   env(name: string): string | undefined
   home(): string
@@ -95,8 +64,6 @@ export interface DetectDeps {
 
 const defaultDeps: DetectDeps = {
   readFile(p: string): string | null {
-    // Size-capped: an oversize/corrupt credential file reads as `null` like a
-    // missing one — no OOM, no throw into the UI, no logged secret.
     return readTextFileSyncBounded(p)
   },
   env(name) {
@@ -128,16 +95,11 @@ const defaultDeps: DetectDeps = {
   },
 }
 
-/**
- * Decode a JWT payload WITHOUT verifying the signature: this only reads what
- * `codex login` wrote to disk; it authenticates nothing.
- */
 function decodeJwtPayload(jwt: string): Record<string, unknown> | null {
   const parts = jwt.split(".")
   if (parts.length !== 3) return null
   const payload = parts[1]
   if (!payload) return null
-  // base64url → base64. Add `=` padding to a multiple of 4 length.
   const b64 = payload.replace(/-/g, "+").replace(/_/g, "/")
   const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4)
   try {
@@ -154,17 +116,11 @@ async function probeBinary(probe: () => Promise<string>): Promise<BinaryStatus> 
     const p = await probe()
     return { found: true, path: p }
   } catch (err) {
-    // Every vendor's not-found error derives from this one.
     if (err instanceof BinaryNotFoundError) return { found: false, error: "not found on PATH" }
     return { found: false, error: errorMessage(err) }
   }
 }
 
-/**
- * Per-process memo of the production (default-deps) discovery. Installed CLIs
- * don't change mid-session, and the blocking `which` probes cost ~10-15ms of
- * render thread on every engine-cycle keypress, dialog open, and Ctrl+T.
- */
 let cachedDefaultVendors: Promise<readonly VendorId[]> | null = null
 
 async function probeAvailableVendors(deps: DetectDeps): Promise<readonly VendorId[]> {
@@ -182,20 +138,9 @@ async function probeAvailableVendors(deps: DetectDeps): Promise<readonly VendorI
   return detected.filter((v): v is VendorId => v !== null)
 }
 
-/**
- * Built-in vendors whose CLI binary is found, in `BUILTIN_VENDORS` order.
- * Binary only — account state is NOT a gate. Probes run concurrently; a miss
- * excludes the vendor. Callers treat `[]` as "show all" so an empty selector
- * never blocks task creation.
- */
-// NOT `async`: returns the cached promise VERBATIM (an async wrapper would
-// mint a fresh one per call).
 export function detectAvailableVendors(deps: DetectDeps = defaultDeps): Promise<readonly VendorId[]> {
-  // Custom deps (tests, explicit re-checks) always re-probe.
   if (deps !== defaultDeps) return probeAvailableVendors(deps)
   if (cachedDefaultVendors) return cachedDefaultVendors
-  // Cache the PROMISE so concurrent first calls share one probe; clear on
-  // rejection so a later call can retry.
   const pending = probeAvailableVendors(deps).catch((err) => {
     cachedDefaultVendors = null
     throw err
@@ -204,46 +149,27 @@ export function detectAvailableVendors(deps: DetectDeps = defaultDeps): Promise<
   return pending
 }
 
-/** Drop both discovery memos so the next {@link detectAvailableVendors} /
- *  {@link availableEngineIds} re-probes (a UI "rescan"). */
 export function resetAvailableVendorsCache(): void {
   cachedDefaultVendors = null
   cachedContribEngines = null
 }
 
-/**
- * Detected built-ins + custom engines + detected contrib/plugin engines.
- * Custom engines are never probed ("the user added it" = available; a
- * missing binary fails at launch). Custom ids are re-read from state.json on
- * EVERY call since Settings → Engines can change them; only probes are cached.
- */
 export async function installedEngineIds(deps: DetectDeps = defaultDeps): Promise<readonly VendorId[]> {
   const builtins = await detectAvailableVendors(deps)
   const contrib = await detectContribEngines()
-  // Custom ids win over a same-named contrib entry (dedup keeps the first).
   return [...new Set([...builtins, ...getCustomEngineIds(), ...contrib])]
 }
 
-/**
- * {@link installedEngineIds} minus engines switched OFF — the list to OFFER.
- * Settings reads the installed list so a disabled engine keeps its row.
- */
 export async function availableEngineIds(deps: DetectDeps = defaultDeps): Promise<readonly VendorId[]> {
   const disabled = new Set(getDisabledEngineIds())
   return (await installedEngineIds(deps)).filter((id) => !disabled.has(id))
 }
 
-/**
- * Per-process memo of contrib-engine discovery: offered when
- * `defaultCommand[0]` (the binary launch would run) is on PATH.
- */
 let cachedContribEngines: Promise<readonly VendorId[]> | null = null
 
 function detectContribEngines(): Promise<readonly VendorId[]> {
   if (cachedContribEngines) return cachedContribEngines
-  // `Bun.which` is absent under vitest (node) — reads as "none detected".
   const which: ((bin: string) => string | null) | undefined = globalThis.Bun?.which
-  // Plugin engines are offered unconditionally, like custom engines.
   cachedContribEngines = Promise.resolve([
     ...(which
       ? CONTRIB_ENGINE_IDS.filter((id) => {
@@ -334,12 +260,10 @@ export async function detectCodexAccount(deps: DetectDeps = defaultDeps): Promis
       }
     }
     const email = typeof payload.email === "string" ? payload.email : undefined
-    // Plan info lives under the namespaced claim `https://api.openai.com/auth`.
     const authClaimRaw = payload["https://api.openai.com/auth"]
     const authClaim = isObject(authClaimRaw) ? authClaimRaw : undefined
     const plan = typeof authClaim?.chatgpt_plan_type === "string" ? authClaim.chatgpt_plan_type : undefined
     if (email) return { binary, account: { kind: "chatgpt", email, plan } }
-    // Token but no email: an error, not a silent "not logged in".
     return { binary, account: { kind: "none" }, accountError: "codex id_token: no email claim" }
   }
   const apiKey = obj.OPENAI_API_KEY
@@ -398,11 +322,6 @@ export async function detectCopilotAccount(
   return { binary, account: { kind: "none" } }
 }
 
-/**
- * Logged in or not, never who. The token key's PREFIX is matched because it
- * carries the API host (`bob.auth.tokens-https://api.us-east.bob.ibm.com`),
- * which differs per region.
- */
 export async function detectBobAccount(deps: DetectDeps = defaultDeps): Promise<EngineAccountStatus<BobAccount>> {
   const binary = await probeBinary(() => deps.findBobBinary())
   const secretsPath = bobAuthSecretsPath(deps.home())

@@ -1,10 +1,3 @@
-/**
- * Brand marks for the engines that have one, as path data. A path with no `fill` is the part the
- * brand draws in black or white: a client fills it with its own ink.
- * Sources: packages/branding/public/agent-logos/; OMP redrawn from can1357/oh-my-pi assets/icon.svg (MIT);
- * Antigravity wears Google's four-pointed spark, from lobehub/lobe-icons (MIT).
- */
-
 import type { EngineIcon } from "./registry.ts"
 
 export const CLAUDE_ICON: EngineIcon = {

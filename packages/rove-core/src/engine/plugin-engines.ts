@@ -1,11 +1,3 @@
-/**
- * Load `[[engines]]` from enabled plugin manifests into the contrib-engine
- * table, as `ContribEngineSpec` (the shipped catalog's shape, so everything
- * downstream is already wired). Read-only over the plugin registry and
- * manifests. Best-effort: a broken manifest contributes no engine, never
- * blocks a launch.
- */
-
 import { bypassFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos.ts"
 import { type PluginEngine, readPluginManifest } from "@sma1lboy/rove-daemon/plugins/manifest"
@@ -20,7 +12,6 @@ import {
 } from "./contrib-engines.ts"
 import { listModelLines } from "./model-lists.ts"
 
-/** TOML carries no functions: the declarative model keys become the base contract's methods. */
 function pluginModelCapabilities(engine: PluginEngine): Pick<ContribEngineSpec, "modelArgv" | "listModels"> {
   const flag = engine.modelFlag
   const [bin, ...args] = engine.modelsCommand ?? []
@@ -30,7 +21,6 @@ function pluginModelCapabilities(engine: PluginEngine): Pick<ContribEngineSpec, 
   }
 }
 
-/** Load engines from every enabled plugin; returns the registered ids. */
 export function loadPluginEngines(homeDir?: string): readonly string[] {
   const registered: string[] = []
   try {
@@ -68,27 +58,17 @@ export function loadPluginEngines(homeDir?: string): readonly string[] {
           if (ok) {
             registered.push(engine.id)
           } else {
-            // Otherwise the shipped engine of the same name masks the plugin silently.
             console.warn(
               `[rove] plugin ${entry.id}: engine id \`${engine.id}\` shadows a built-in or shipped engine — skipped`,
             )
           }
         }
-      } catch {
-        /* unreadable manifest → contributes no engines */
-      }
+      } catch {}
     }
-  } catch {
-    /* registry unreadable → no plugin engines */
-  }
+  } catch {}
   return registered
 }
 
-/**
- * Re-read plugin engines after the registry changed under a running TUI
- * (Settings → Plugins). The contrib table and the binary-discovery memo are
- * per-process, so stale entries would otherwise survive until restart.
- */
 export function reloadPluginEngines(homeDir?: string): readonly string[] {
   clearPluginEngines()
   const registered = loadPluginEngines(homeDir)
@@ -97,33 +77,13 @@ export function reloadPluginEngines(homeDir?: string): readonly string[] {
   return registered
 }
 
-/** Memo for {@link ensurePluginEnginesLoaded}; {@link reloadPluginEngines} refreshes it. */
 let loadedOnce: readonly string[] | undefined
 
-/**
- * Load plugin engines once per process. The CLI has no boot step like the
- * TUI's, so every `api` surface that must agree with `engine-list` (flag
- * gates, `schema`, `--command` protocol resolution) goes through this.
- */
 export function ensurePluginEnginesLoaded(): readonly string[] {
   loadedOnce ??= loadPluginEngines()
   return loadedOnce
 }
 
-/**
- * Every engine id a user may name that is not a BUILT-IN: the shipped contrib
- * catalog, the custom presets in state.json, and the engines enabled plugins
- * contribute.
- *
- * The `api` flag gates consult this so `--vendor` / `--agents` / `schema`
- * accept exactly what `engine-list` advertises.
- *
- * No PATH probe (unlike `engine-list`): `--vendor` names the adapter, not an
- * installed binary, and a missing CLI fails at spawn with a better error.
- *
- * Loading plugin engines is a deliberate side effect: registering makes the
- * protocol resolver name the engine, so a task records it instead of `generic`.
- */
 export function registeredEngineIds(): readonly string[] {
   return [...new Set([...CONTRIB_ENGINE_IDS, ...getCustomEngineIds(), ...ensurePluginEnginesLoaded()])]
 }

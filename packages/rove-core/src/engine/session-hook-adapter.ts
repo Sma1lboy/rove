@@ -1,25 +1,3 @@
-/**
- * The shape three catalog engines share: a Claude-shaped `settings.json`, one
- * `SessionStart` observer, and nothing else.
- *
- * Droid, qodercli and devin read the same nested hook document as Claude and
- * Codex, so {@link JsonHookAdapter} owns their merge. This class adds:
- *
- *  - **The missing-directory guard.** These ride the default-on launch
- *    installer, so without it every machine would grow `~/.factory`,
- *    `~/.qoder` and `~/.config/devin` for CLIs it doesn't have.
- *  - **`session_id` / `transcript_path`.** `session_id` only when a non-empty
- *    string (else give up, don't guess); the transcript field is unverified
- *    for all three, so read only when present, never invented.
- *
- * One event each: their lifecycle events aren't a verified authority for turn
- * state, so each screen manifest owns working/blocked/idle and the hook only
- * adds session identity (the split cursor uses).
- *
- * Subclasses supply an id, a table and a path; merge logic stays in
- * `./json-hooks.ts` behind {@link JsonHookAdapter}.
- */
-
 import { existsSync } from "node:fs"
 import { dirname } from "node:path"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -27,9 +5,6 @@ import type { EngineSessionRef } from "./hook-adapter.ts"
 import { JsonHookAdapter } from "./json-hook-adapter.ts"
 import type { HookEditOutcome, HookEventSpec } from "./json-hooks.ts"
 
-/** The one-entry table each of these engines declares. `matcher` is the
- *  vendor's own convention — qodercli's settings mirror Claude's closely
- *  enough to take the `"*"` wildcard, and droid/devin take none. */
 export function sessionStartOnly(matcher?: string): readonly HookEventSpec[] {
   return [{ event: "SessionStart", verb: "session-start", ...(matcher ? { matcher } : {}) }]
 }
@@ -37,8 +12,6 @@ export function sessionStartOnly(matcher?: string): readonly HookEventSpec[] {
 export abstract class SessionStartHookAdapter extends JsonHookAdapter {
   abstract override readonly vendor: VendorId
 
-  /** Skip absent CLI homes. Override when the settings file lives in a
-   * subdirectory that the installer itself creates. */
   protected installGuardDir(settingsFilePath: string): string {
     return dirname(settingsFilePath)
   }

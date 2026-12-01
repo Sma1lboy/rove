@@ -1,16 +1,3 @@
-/**
- * Cross-engine session handoff: continue a conversation in a DIFFERENT
- * engine (claude ⇄ codex), e.g. after hitting a usage limit.
- *
- * Structure from Orca's `agent-session-continuation`
- * (`refs/orca/src/renderer/src/lib/agent-session-continuation.ts`): don't
- * convert transcripts between vendor formats — pass the transcript PATH and
- * let the next engine read the JSONL; a converter would rot with every
- * format change. The brief also carries a bounded plain-text excerpt of the
- * latest turns (from the neutral history reader, never the vendor file), so
- * the first prompt already holds the context.
- */
-
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 
 export interface HandoffTurn {
@@ -19,33 +6,18 @@ export interface HandoffTurn {
 }
 
 export interface SessionHandoff {
-  /** Engine the conversation is coming FROM (display name). */
   readonly fromEngine: string
-  /** Absolute path of that engine's transcript for the session. */
   readonly transcriptPath: string
-  /** The worktree both sessions run in. */
   readonly worktree: string
-  /** The task's title, when it has one. */
   readonly taskTitle?: string
-  /** The newest thing the user asked for in the source conversation. */
   readonly lastUserRequest?: string
-  /** The conversation's latest turns, oldest-first, already bounded by {@link handoffContext}. */
   readonly excerpt?: readonly HandoffTurn[]
-  /** Older turns were cut from {@link excerpt}. */
   readonly omitted?: boolean
-  /**
-   * "full": read the whole transcript first. "focused" (default): read only
-   * what's needed, starting from the workspace — cheaper, and the working
-   * tree is the more reliable record.
-   */
   readonly mode?: "focused" | "full"
 }
 
-/** Characters of excerpt in the brief; the oldest turns go first. */
 export const HANDOFF_EXCERPT_CHARS = 8_000
-/** One excerpt turn's cap. */
 const TURN_CHARS = 1_500
-/** The last request is the part most worth keeping whole. */
 const REQUEST_CHARS = 4_000
 
 function clip(text: string, max: number): string {
@@ -59,12 +31,6 @@ function textOf(message: Message): string {
     .trim()
 }
 
-/**
- * The bounded context out of a neutral history: text blocks of user/assistant
- * turns only (tool calls and their output are the working tree's business).
- * Keeps the newest turns that fit {@link HANDOFF_EXCERPT_CHARS}, always at
- * least the newest one; oldest are dropped first.
- */
 export function handoffContext(messages: readonly Message[]): {
   readonly lastUserRequest?: string
   readonly excerpt: readonly HandoffTurn[]
@@ -93,14 +59,12 @@ export function handoffContext(messages: readonly Message[]): {
   }
 }
 
-/** First prompt for the receiving engine. Ends by asking where the previous session stopped, so the user can verify the handoff landed. */
 export function buildHandoffPrompt(handoff: SessionHandoff): string {
   const readInstruction =
     handoff.mode === "full"
       ? "Read the complete transcript before continuing."
       : "Read only the parts of it you need — start from the current workspace state."
   const lines = [
-    // The first line names the child task in the sidebar, so it carries the task title.
     handoff.taskTitle
       ? `Continue "${handoff.taskTitle}" from a previous ${handoff.fromEngine} session in this worktree.`
       : `Continue the work from a previous ${handoff.fromEngine} session in this worktree.`,

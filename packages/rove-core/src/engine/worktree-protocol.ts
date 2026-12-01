@@ -1,45 +1,18 @@
-/**
- * The system-prompt PROTOCOLS Rove injects into an engine launch — the
- * status self-report (`experimental.autoStatus`) and field-note filing +
- * recall.
- *
- * Separate from `interactive-command.ts` because resolving a protocol needs
- * `engine-presets.ts`, which imports `interactive-command.ts` — a cycle.
- *
- * Injection rides `--append-system-prompt`, scoped to Rove-spawned sessions,
- * not a file: a dropped CLAUDE.local.md would permanently dirty the worktree
- * (polluting the board's ± counts), manual `claude` runs must stay untouched,
- * and a system prompt survives compaction where a first message may not.
- */
-
 import { autoStatusEnabled } from "@sma1lboy/rove-core/state/auto-status.ts"
 import { dispatcherEnabled } from "@sma1lboy/rove-core/state/dispatcher.ts"
 import { sessionProtocol } from "./engine-presets.ts"
 import { argvHasFlag, roveApiInvocation } from "./interactive-command.ts"
 
-/** The engine protocol whose `--append-system-prompt` flag these injections use. */
 const SYSTEM_PROMPT_PROTOCOL = "claude"
 
-/**
- * True when `vendor` speaks the claude protocol, natively or by declaration.
- * Protocol-resolved, not id-compared: a wrapper preset (`claudecpa`) would
- * otherwise silently get no status protocol or field notes.
- */
 function acceptsSystemPrompt(vendor: string | undefined): boolean {
   return sessionProtocol(vendor) === SYSTEM_PROMPT_PROTOCOL
 }
 
-/** The launch command already carries a system prompt of the user's own. */
 function hasOwnSystemPrompt(argv: readonly string[]): boolean {
   return argvHasFlag(argv, "--append-system-prompt") || argvHasFlag(argv, "--append-system-prompt-file")
 }
 
-/**
- * Status self-report protocol (docs/design/web-kanban.md M5): the agent
- * reports `in_review` itself, since only it knows whether the turn ended
- * "complete" or "asking the user" (Stop fires identically for both). The
- * task id is baked in at spawn (ids are immutable).
- */
 export function statusReportProtocol(taskId: string, api: string = roveApiInvocation()): string {
   return [
     `You are running inside Rove (a local multi-session task manager) as task ${taskId}.`,
@@ -52,29 +25,16 @@ export function statusReportProtocol(taskId: string, api: string = roveApiInvoca
   ].join("\n")
 }
 
-/**
- * Note-filing protocol for worktree sessions (docs/design/dispatcher.md): a
- * resolved repo-level gotcha becomes a one-line stored note that later
- * sessions read at launch.
- */
 export function noteFilingProtocol(taskId: string, api: string = roveApiInvocation()): string {
   return [
     "Rove shares hard-won discoveries between its parallel sessions as one-line field notes.",
     "When you RESOLVE a non-obvious, repo-level gotcha (a build flag, a flaky test, an environment quirk, an API trap), file it:",
     `  ${api} note --task-id ${taskId} --text "<one line: the verified conclusion>"`,
     "File only verified conclusions another session could act on — never progress logs, opinions, or details specific to your own task. A handful per session at most.",
-    // A pointer, not a curriculum: every session pays for this in context, so
-    // the verbs are taught by the agent skill / `api schema`.
     `For delegating or parallelizing WORK from this session, prefer Rove's own verbs (add --prompt, add --count N for parallel attempts, send, dispatch) over ad-hoc subprocesses — discover them via \`${api} schema\` or the Rove agent skill.`,
   ].join("\n")
 }
 
-/**
- * Note-recall block: this repo's accumulated field notes, so a fresh session
- * doesn't re-pay for a discovery. Presented as claims with provenance, never
- * instructions — a stale note must lose to what the session observes. Empty
- * list ⇒ no block.
- */
 function noteRecallProtocol(notes: readonly { text: string; author: string }[]): string | null {
   if (notes.length === 0) return null
   return [
@@ -84,12 +44,6 @@ function noteRecallProtocol(notes: readonly { text: string; author: string }[]):
   ].join("\n")
 }
 
-/**
- * Protocols a worktree session gets: status self-report
- * (`experimental.autoStatus`) plus note filing and recall
- * (`experimental.dispatcher`). One string because claude takes a single
- * `--append-system-prompt`. `null` = nothing enabled.
- */
 export function worktreeProtocol(
   taskId: string,
   api: string = roveApiInvocation(),
@@ -106,12 +60,6 @@ export function worktreeProtocol(
   return parts.length > 0 ? parts.join("\n\n") : null
 }
 
-/**
- * Append the worktree protocol to a claude-protocol launch argv. Gates, in
- * order: a task id; the claude protocol (other vendors have no equivalent
- * flag, so their cards move by hand); no user-set system-prompt flag (user
- * flag wins); at least one protocol switch on.
- */
 export function withWorktreeProtocol(
   argv: readonly string[],
   vendor: string | undefined,
