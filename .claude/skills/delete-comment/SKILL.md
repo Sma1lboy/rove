@@ -47,7 +47,7 @@ bunx biome format --write <path>      # only this path, never the repo root
 
 Then show that the code is the same: `node scripts/comment-gate.mjs --verify` transpiles each changed file at the merge base and in the working tree with comments removed and compares them. Zero files may differ. Then the package's own typecheck and tests, and `packages/rove` `test/architecture` (some of those tests read source text).
 
-Tool directives are kept by the script (`biome-ignore`, `@ts-expect-error`, `silent-catch-ok:`, `ui-ok:`, `/// <reference`, coverage ignores). A comment a tool reads that the script does not know belongs in `DIRECTIVE`, not in an exemption.
+Tool directives are kept by the script (`biome-ignore`, `@ts-expect-error`, `@jsxImportSource`, knip's `@public`, `silent-catch-ok:`, `ui-ok:`, `/// <reference`, coverage ignores), and `*.generated.*` files are skipped because their generator writes the header back. A comment a tool reads that the script does not know belongs in `DIRECTIVE`, not in an exemption.
 
 ## 4. Add the path to the list
 
@@ -61,6 +61,7 @@ Six sessions did six paths in one afternoon (2026-12-01) without a merge conflic
 - Sessions do not edit `scripts/comment-gate.mjs`, `AGENTS.md` or this skill. They open a PR and report; one integrating session checks each PR, merges it, and adds all the paths to `CLEAN` in a single PR afterwards.
 - A session whose `--verify` or a gate fails for a reason it cannot explain stops and reports. Three sessions hit the same false alarm within minutes; one fix on main released all of them.
 - The integrator re-runs on every PR: files outside the slice (must be none), `--verify`, `--list` (empty), and a grep of every identifier the ADR names. Then it looks for tool directives the strip took by mistake: `git diff <base> origin/main -- packages | grep -E '^-\s*/\*\*?\s*@'`.
+- A flat directory too big for one session splits by file name with glob pathspecs (`':(glob)packages/rove-daemon/src/daemon/[a-c]*'`); four sessions shared `daemon/` that way. Each formats only its own files: `git ls-files -- '<pathspec>' | xargs bunx biome format --write`.
 - Leave out paths other sessions are editing. A strip touches every file, so it conflicts with any open branch there.
 
 ## Do not

@@ -1,3 +1,29 @@
+/**
+ * GENERATED — do not edit. Run `bun run build:rubric` instead.
+ *
+ * The judgement the tier classifier applies, assembled from
+ * `docs/design/auto-routing/` by `scripts/build-tier-rubric.ts`:
+ *
+ *   - the three `what` bodies come from `rubric-annotator-v5.md`;
+ *   - the `role`, `criterion` and per-tier `边界` come from `jev-head.py`;
+ *   - the examples come from `jev-shots.json`.
+ *
+ * That is the configuration the design's numbers were measured on: 73.0% on
+ * a 94-row human-labelled set whose floor (always answer `standard`) is
+ * 48.9%, with deep recall 17/20. The two shapes that are easy to drop and
+ * cost the most: each option carries its OWN boundary rule rather than one
+ * shared paragraph in the instructions (+3.2 points), and the examples ride
+ * along in `state` (swift recall 32% → 62%). See
+ * `docs/design/auto-routing-classifier-interface.md`.
+ *
+ * It is DATA rather than a file read at request time, which is the one place
+ * this deliberately differs from upstream. Upstream re-reads the handbook per
+ * request so that editing it changes behaviour immediately; shipped in a
+ * product, that would mean two runs of the same Rove version could judge the
+ * same sentence differently. Here the judgement is pinned to a release, and
+ * changing it is a diff someone reviews.
+ */
+
 import type { TierRubric } from "./tier-rubric-types.ts"
 
 export const DEFAULT_TIER_RUBRIC: TierRubric = {
