@@ -1,4 +1,3 @@
-/** Every TUI entry releases the renderer before applying accepted setup. */
 let welcomeWrite: Promise<unknown> = Promise.resolve()
 
 export function trackWelcomeWrite(write: Promise<unknown>): void {

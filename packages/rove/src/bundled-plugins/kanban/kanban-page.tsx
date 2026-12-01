@@ -1,17 +1,3 @@
-/** @jsxImportSource @opentui/react */
-/**
- * The daemon-owned issue store as a Backlog / In progress / Parked / Done
- * board, one PROJECT at a time. Full-page swap: esc/ctrl+c closes, `r`
- * refetches, and a light poll shows agent moves (`rove api issue-*`) live.
- *
- * Human surface: cursor + {@link IssueDetailDialog} (Start hands an
- * {@link IssueChatStart} to the host). Column math lives in
- * `state/issue-board.ts`: done > parked > linked-task > backlog.
- *
- * Owns data and actions (`enter` / `n` / `d`); lane layout is
- * {@link KanbanBoard}'s, and only the measured width crosses that seam.
- */
-
 import { type BoxRenderable, TextAttributes } from "@opentui/core"
 import type { RemoteOrchestrator, TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { TaskGroup } from "@sma1lboy/rove-core/lib/task-group.ts"
@@ -45,43 +31,30 @@ const ContextMenu = hostFn((h) => h.ui.ContextMenu)
 const useDialog = hostFn((h) => h.dialog.useDialog)
 const quickForkDefaultVendor = hostFn((h) => h.engines.quickForkDefaultVendor)
 
-/** paddingLeft + paddingRight on the page root, whose width is what we measure. */
 const PAGE_PADDING_CELLS = 4
 
 export function KanbanPage(props: {
   orchestrator: RemoteOrchestrator | null
   onClose: () => void
-  /** False while another pane holds focus (the board is a content-pane page). */
   focused?: boolean
-  /** Detail drawer's Start — the host owns task creation + prompt handoff. */
   onStartChat: (request: IssueChatStart) => Promise<void>
-  /** Open a linked story's existing session (closes the kanban page). */
   onOpenTask: (taskId: string) => void
-  /** Per-task engine activity (host's `engineStateSignal`) for card badges. */
   engineStates?: ReadonlyMap<string, TaskEngineState>
-  /** Opened from a task (`c` on the sidebar row): land on its project with
-   *  the cursor on its linked story. */
   focusTask?: { readonly id: string; readonly repo: string }
 }): ReactNode {
   const { theme } = useTheme()
   const t = useT()
   const dialog = useDialog()
-  // Toast mutation failures: console.error is invisible under the alternate
-  // screen. Empty taskId/tabId — the page isn't scoped to a chat tab.
   const notif = useNotifications()
   function notifyError(message: string): void {
     notif.notify({ kind: "error", taskId: "", tabId: "", title: message })
   }
-  // Full screen, not the page box: the card menu is clamped against it.
   const dims = useTerminalSize()
   const narrow = isNarrowWidth(dims.width)
-  // The sidebar takes width first, so measure the page root — mounted in both
-  // layouts; measuring the four-lane box would unmount it and oscillate.
   const pageRef = useRef<BoxRenderable | null>(null)
   const [pageCells, setPageCells] = useState<number | null>(null)
   const singleLane = needsSingleLane(pageCells === null ? null : pageCells - PAGE_PADDING_CELLS) ?? narrow
 
-  // Engines for the drawer's picker: one account-file probe per page open.
   const [engines, setEngines] = useState<readonly VendorId[]>([])
   useEffect(() => {
     let disposed = false
@@ -104,8 +77,6 @@ export function KanbanPage(props: {
   )
   const activeBoard: KanbanBoardEntry | undefined = boardList[activeIndex]
   const repoRoots = boardList.map((board) => board.repoRoot)
-  // Toast once per DISTINCT error set: the poll must not re-toast a
-  // still-broken repo, but a new repo or new error fires again.
   const readErrorKey = boardList
     .filter((board) => board.readError)
     .map((board) => `${board.repoRoot}\u0000${board.readError}`)
@@ -122,15 +93,8 @@ export function KanbanPage(props: {
       )
     }
   }, [readErrorKey])
-  // Rendering-only attention float: blocked-on-you cards lead In progress.
-  // The task index, not the link alone, decides In progress: an old store can
-  // link a task that no longer exists. Unresolvable = Backlog (Start again).
-  // An EMPTY index means "not loaded yet": no predicate, the link decides —
-  // else every In-progress card flashes into Backlog for a frame.
   const knownTasks = props.orchestrator?.listTasks() ?? []
   const knownTaskIds = new Set<string>(knownTasks.map((task) => task.id))
-  // One derivation for badge, attention float and "N need you", so they can't
-  // disagree; the sidebar's `attention` sort uses the same one.
   const taskGroupOf = (taskId: string): TaskGroup | undefined => {
     const task = knownTasks.find((candidate) => candidate.id === taskId)
     return task ? taskGroupIn(task, props.engineStates?.get(taskId)) : undefined
@@ -142,11 +106,8 @@ export function KanbanPage(props: {
     (taskId) => taskGroupOf(taskId) === "waiting-on-you",
   )
 
-  // One instance covers all lanes: `scrollChildIntoView` no-ops on lanes that
-  // don't hold the card.
   const follow = useCursorFollow(selectedId)
 
-  // Same `setStatus` op as the drawer's status chips.
   const cardMenu = useKanbanCardMenu({
     onSelect: setSelectedId,
     setStatus: (issue: Issue, status: IssueStatus) => {
@@ -174,14 +135,11 @@ export function KanbanPage(props: {
     if (next != null) setSelectedId(next)
   }
 
-  // ←/→ (or h/l) move cards; on an empty board they cycle projects like tab.
   function moveOrCycle(dir: "left" | "right"): void {
     if (columns.some((column) => column.issues.length > 0)) moveCursor(dir)
     else cycleProject(dir === "left" ? -1 : 1)
   }
 
-  /** Enter / click on the selected card. A dirty title/body persists
-   *  best-effort — it must not block the start/open. undefined = discarded. */
   function openDetail(issue: Issue): void {
     const board = activeBoard
     if (!board) return
@@ -194,9 +152,6 @@ export function KanbanPage(props: {
       orchestrator: props.orchestrator,
     }).then(async (outcome) => {
       if (!outcome) return
-      // ONLY fields changed vs the open-time snapshot: writing an untouched
-      // field back would silently revert an agent's edit made meanwhile. The
-      // store leaves absent fields alone.
       const patch: { title?: string; body?: string } = {}
       if (outcome.title !== issue.title) patch.title = outcome.title
       if (outcome.body !== issue.body) patch.body = outcome.body
@@ -204,14 +159,11 @@ export function KanbanPage(props: {
         await props.orchestrator
           ?.mutateIssue(board.repoRoot, { type: "update", id: issue.id, ...patch })
           .catch((err: unknown) => {
-            // The reload repaints the OLD title; without a toast a failure is invisible.
             console.error("[rove kanban] issue update failed:", err)
             notifyError(t("kanban.updateFailed", { id: String(issue.id), error: errorMessage(err) }))
           })
         reload()
       }
-      // Status needs `setStatus` (`update` carries title/body/taskId only);
-      // same open-time comparison. The `create` narrow is for the type only.
       if (outcome.kind !== "create" && outcome.status !== issue.status) {
         await props.orchestrator
           ?.mutateIssue(board.repoRoot, { type: "setStatus", id: issue.id, status: outcome.status })
@@ -235,7 +187,6 @@ export function KanbanPage(props: {
         reload()
         return
       }
-      // "close" saved above; "create" never comes from detail mode.
       if (outcome.kind !== "start") return
       void props.onStartChat({
         repoRoot: board.repoRoot,
@@ -247,8 +198,6 @@ export function KanbanPage(props: {
     })
   }
 
-  /** `n`: drawer in create mode. ctrl+s files; enter/ctrl+enter files AND
-   *  starts at the chosen engine/placement. */
   function openIntake(): void {
     const board = activeBoard
     if (!board) return
@@ -277,8 +226,6 @@ export function KanbanPage(props: {
         })
         reload()
         if (!outcome.start) return
-        // The daemon allocates the id from nextId; fall back to the newest
-        // record if another writer raced the counter between open and save.
         const created =
           state.issues.find((entry) => entry.id === board.nextId) ??
           state.issues.reduce<Issue | null>((max, entry) => (max && max.id > entry.id ? max : entry), null)
@@ -297,8 +244,6 @@ export function KanbanPage(props: {
     })
   }
 
-  /** `d`: delete after confirm — ONLY the issue record; a linked
-   *  task/branch/worktree is untouched. */
   function requestDelete(): void {
     const board = activeBoard
     const issue = board?.issues.find((entry) => entry.id === selectedId)
@@ -328,8 +273,6 @@ export function KanbanPage(props: {
   }
 
   useBindings(() => ({
-    // Dormant while a dialog or the card menu owns the keyboard, and while
-    // another pane (the sidebar) has focus — bare letters must not leak.
     enabled: dialog.stack.length === 0 && props.focused !== false && !cardMenu.open,
     bindings: [
       ...pageCloseBindings(props.onClose),
@@ -353,8 +296,6 @@ export function KanbanPage(props: {
     ],
   }))
 
-  /** One-line rolling project selector (click cycles); the full path is
-   *  dropped in single-lane layout. */
   function projectSelector(active: KanbanBoardEntry): ReactNode {
     return (
       <box flexDirection="row" justifyContent="space-between" paddingTop={1}>
@@ -386,7 +327,6 @@ export function KanbanPage(props: {
 
   const loading = boards === null
 
-  // x=2 root inset shared with the other rail pages; no per-child inset.
   return (
     <box
       ref={(r: BoxRenderable | null) => {
@@ -404,8 +344,6 @@ export function KanbanPage(props: {
         <text attributes={TextAttributes.BOLD} fg={theme.text} wrapMode="none" flexShrink={0}>
           {t("kanban.title")}
         </text>
-        {/* Shrinkable so a tight terminal clips the legend, not the title —
-            un-shrunk the two texts overlapped into one glued string. */}
         <text fg={theme.textMuted} wrapMode="none" flexShrink={1}>
           {t("kanban.hint")}
         </text>
@@ -418,8 +356,6 @@ export function KanbanPage(props: {
         <>
           {projectSelector(activeBoard)}
           {activeBoard.readError ? (
-            // In place of the four columns, NOT in place of the project: empty
-            // lanes here would read as "this project has no stories".
             <text fg={theme.error} wrapMode="none">
               {t("kanban.readFailed", { error: activeBoard.readError })}
             </text>

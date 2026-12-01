@@ -35,16 +35,11 @@ async function getTask(link: DaemonRpcClient, taskId: string): Promise<Serialize
   return task
 }
 
-/**
- * `worktreePath` is where the engine runs: the worktree root plus the task's `cwdSubpath`.
- * `repos` is set only for a multi-repo task (or a sharer of one), once all its worktrees exist.
- */
 async function ensureTaskWorktree(link: DaemonRpcClient, taskId: string) {
   const task = await getTask(link, taskId)
   if (task.deletion) throw new TaskDeletingError(taskId)
   const hasExtras = Boolean(task.extraRepos?.length)
   if (task.worktreePath && !hasExtras) {
-    // A sharer follows its owner's worktrees, extras included.
     const repos = task.sharesWorkspaceOf ? await launchReposOf(link, taskId) : undefined
     return { task, worktreePath: taskCwd(task), repos }
   }
@@ -65,8 +60,6 @@ export async function ensureTaskSessionAdapter(link: DaemonRpcClient, taskId: st
   try {
     const opened = await ensureHostedEngine(host.rpc, worktreePath, launch)
     if (!opened.alive) throw new Error(`failed to start hosted engine session for ${taskId}`)
-    // Paste-delivery vendor (kimi): best-effort — the engine IS up, so a
-    // missed paste leaves an idle prompt, not a failed session.
     if (launch.firstMessage) {
       const engineBin = engineLaunchArgv({
         command: task.command,
@@ -85,16 +78,6 @@ export async function ensureTaskSessionAdapter(link: DaemonRpcClient, taskId: st
   return { session: launch.key, worktreePath }
 }
 
-/**
- * {@link ensureTaskSessionAdapter} with an explicit first message instead of
- * the repo init-prompt. `new-task` intent puts the prompt in the engine's own
- * argv, not a paste racing a cold TUI with nobody watching.
- *
- * `started` = the ENGINE process was observed, not just the shell:
- * `ensureHostedEngine` says alive even for a missing binary (keepAlive keeps
- * the `command not found` shell), which would record `dispatched` for a dead
- * task. Failures carry the session's last line.
- */
 export async function startTaskSessionWithPromptAdapter(
   link: DaemonRpcClient,
   taskId: string,
@@ -102,8 +85,6 @@ export async function startTaskSessionWithPromptAdapter(
   options: { readonly newConversation?: boolean; readonly resumedPrompt?: string } = {},
 ): Promise<{ started: boolean; error?: string; resumed?: boolean }> {
   const { task, worktreePath, repos } = await ensureTaskWorktree(link, taskId)
-  // So later Rove-injected text (e.g. timer-fired quota resume) matches the
-  // user's language. Best-effort: must never block the session.
   await link.request("task.observeLanguage", { taskId, text: prompt }).catch(() => {})
   const base = engineLaunchArgv({
     command: task.command,
@@ -111,7 +92,6 @@ export async function startTaskSessionWithPromptAdapter(
     effort: task.modelEffort,
     model: task.model,
   })
-  // A task whose engine was stopped holds its conversation on the tab row: reopen that one.
   const row = (await readDaemonTabs(link, taskId).catch(() => undefined))?.tabs.find((tab) => tab.id === "tab-1")
   const held = row?.kind === "engine" && row.spawned && row.sessionId ? row.sessionId : null
   const resumeArgv = held && !options.newConversation ? engineResumeArgv(base, task.vendor, held) : null
@@ -122,20 +102,15 @@ export async function startTaskSessionWithPromptAdapter(
       argv: readonly string[],
       text: string,
     ): Promise<{ started: boolean; error?: string; key: string }> => {
-      // "new-task", not "explicit": callers just created the task, so the prompt
-      // gets the branch-rename coda like other new-worktree entry points.
       const launch = taskEngineLaunch(task, worktreePath, { kind: "new-task", prompt: text }, repos, argv, gateway)
       const opened = await ensureHostedEngine(host.rpc, worktreePath, launch)
       if (!opened.alive) return { started: false, error: "hosted session did not open", key: launch.key }
       const wait = { initMarkerPath: launch.initMarkerPath, initTimeoutMs: launch.initTimeoutMs }
-      // A reattach to a live tab ran none of this launch, so a prompt on its argv never reached the engine there.
       const reattached = opened.created === false && opened.respawned !== true
-      // Paste-delivery vendor (kimi), or a reattach: a paste that never lands is not started.
       const paste = launch.firstMessage ?? (reattached ? text : undefined)
       const up = paste
         ? await pastePromptWhenEngineUp(host.rpc, launch.key, base[0], paste, wait)
-        : // Argv-delivery vendor: prompt is on the command line, but confirm the engine runs.
-          await awaitEngineProcess(host.rpc, launch.key, base[0], wait)
+        : await awaitEngineProcess(host.rpc, launch.key, base[0], wait)
       if (up !== null) return { started: true, key: launch.key }
       if (reattached) {
         const error = "NOT_DELIVERED: tab-1 was already open and the prompt could not be pasted into its engine"
@@ -146,14 +121,11 @@ export async function startTaskSessionWithPromptAdapter(
     if (resumeArgv) {
       const resumed = await start(resumeArgv, options.resumedPrompt ?? prompt)
       if (resumed.started) return { started: true, resumed: true }
-      // A conversation the engine no longer has must not wedge the task: clear the
-      // failed launch's shell (an open would reattach to it) and start a new one.
       await killHostedSessions(host.rpc, [resumed.key], { wait: true })
     }
     const pinned = withPinnedSessionId(base, task.vendor)
     const { key: _key, ...fresh } = await start(pinned.argv, prompt)
     if (fresh.started) {
-      // The row the next start resumes from; an engine that mints its own id reports it through its hook.
       await publishCliTabSnapshot(link, taskId, pinned.sessionId)
       await markCliTabSession(link, taskId, "tab-1", pinned.sessionId)
     }
@@ -163,7 +135,6 @@ export async function startTaskSessionWithPromptAdapter(
   }
 }
 
-/** Why a spawn did not produce an engine, in the session's own words. */
 async function startFailureReason(rpc: Parameters<typeof hostedSessionFailureLine>[0], key: string): Promise<string> {
   const tail = await hostedSessionFailureLine(rpc, key)
   const base = "engine process never started"
@@ -183,7 +154,6 @@ function taskEngineLaunch(
   }),
   gateway?: GatewayEndpointEnv,
 ) {
-  // Pre-trust the worktree in the vendor's first-run store.
   trustEngineWorktree(task.vendor, worktreePath)
   trustExtraRepos(task.vendor, repos)
   return buildEngineSessionLaunch({
@@ -202,15 +172,6 @@ function taskEngineLaunch(
   })
 }
 
-/**
- * Deliver into a LIVE engine only — never spawns (quota-resume: a fresh
- * context-less session would burn quota), so returns false instead.
- *
- * "Alive" is a PROCESS fact: the spawn-argv key keeps matching after the
- * engine exits and keepAlive `exec`s a shell, where a paste would be EXECUTED
- * in the worktree. `enginePresence` is the same gate `send` applies; every
- * writing path needs it.
- */
 export async function deliverPromptToLiveEngineAdapter(
   task: {
     readonly id: string
@@ -241,16 +202,10 @@ export async function deliverPromptToLiveEngineAdapter(
   }
 }
 
-/** The tab a hosted session key names (`<taskId>::<tabId>`), default tab-1. */
 function tabIdFromHostedKey(key: string): string {
   return key.split("::")[1] ?? "tab-1"
 }
 
-/**
- * {@link deliverPromptToLiveEngineAdapter} reporting which tab and why not.
- * `no-engine` stays distinct from `no-session`: a routine finding its engine
- * dead must respawn and record `revived`, not paste at a zsh prompt.
- */
 export async function deliverPromptToLiveEngineDetailedAdapter(
   task: {
     readonly id: string
@@ -280,14 +235,12 @@ export async function deliverPromptToLiveEngineDetailedAdapter(
     const delivered = await deliverToHostedKey(host.rpc, key, prompt, { vendor: presence.vendor })
     return delivered === null ? { outcome: "no-session" } : { outcome: "delivered", tabId: tabIdFromHostedKey(key) }
   } catch {
-    // A host lost mid-delivery also means "revive it".
     return { outcome: "no-session" }
   } finally {
     host.close()
   }
 }
 
-/** Exact-tab variant (a routine bound to one tab). Never reroutes or spawns. */
 export async function deliverPromptToLiveEngineTabDetailedAdapter(
   target: {
     readonly id: string
@@ -331,18 +284,14 @@ export async function tearDownTaskSessionAdapter(taskId: string, scope?: Teardow
   const host = await openHostedSessionHost()
   if (!host) return
   try {
-    // `wait`: every caller removes the worktree next, and on Windows a child
-    // still exiting with its cwd inside makes it undeletable.
     const keys = hostedTaskKeys(await listHostedSessions(host.rpc), taskId, scope)
     await killHostedSessions(host.rpc, keys, { wait: true })
   } catch {
-    // Task mutation already committed; teardown remains best-effort.
   } finally {
     host.close()
   }
 }
 
-/** Stop one tab's engine and forget its PTY; the tab row keeps the conversation a later start resumes. */
 export async function stopTaskEngineTabAdapter(taskId: string, tabId: string, scope?: PtyScope): Promise<void> {
   const host = await openHostedSessionHost()
   if (!host) return

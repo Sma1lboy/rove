@@ -1,14 +1,3 @@
-/** @jsxImportSource @opentui/react */
-/**
- * WorkItemsPage — a repo's GitHub issues, read-only; `r` forces past the
- * daemon's 60s cache.
- *
- * Enter creates a task whose branch derives from the issue title and whose
- * engine opens with the issue in hand. An issue that already has a task
- * (`task.linkedWorkItem`) shows it on its detail line, and enter opens it
- * instead of minting a duplicate.
- */
-
 import { TextAttributes } from "@opentui/core"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
@@ -30,7 +19,6 @@ const useCursorFollow = hostFn((h) => h.layout.useCursorFollow)
 const resolveRowSelectionChrome = hostFn((h) => h.ui.resolveRowSelectionChrome)
 const FailureHint = hostFn((h) => h.ui.FailureHint)
 
-/** Repos the user has open, newest-activity first — the source picker. */
 function reposOf(orch: RemoteOrchestrator | null): string[] {
   if (!orch) return []
   const seen: string[] = []
@@ -40,7 +28,6 @@ function reposOf(orch: RemoteOrchestrator | null): string[] {
   return seen
 }
 
-/** The task already started from `number` on `repo`, if any. */
 function linkedTaskFor(orch: RemoteOrchestrator | null, repo: string, number: number): Task | undefined {
   return orch?.listTasks().find((task) => samePath(task.repo, repo) && task.linkedWorkItem?.number === number)
 }
@@ -60,7 +47,6 @@ function errorHint(error: string, t: ReturnType<typeof useT>): string {
   }
 }
 
-/** ISO shell over the shared relative clock, so ages floor like every other pane. */
 function relativeAge(iso: string, now: number): string {
   const at = Date.parse(iso)
   if (!Number.isFinite(at)) return ""
@@ -70,16 +56,12 @@ function relativeAge(iso: string, now: number): string {
 export function WorkItemsPage(props: {
   orchestrator: RemoteOrchestrator | null
   onClose: () => void
-  /** False while another pane holds focus, so bare j/k/d don't fire there. */
   focused?: boolean
-  /** Land on the started task's workspace. */
   onOpenTask?: (taskId: string) => void
-  /** Repo to open on; falls back to the first repo with tasks. */
   focusRepo?: string
 }): ReactNode {
   const { theme } = useTheme()
   const t = useT()
-  // Failures toast rather than use the muted inline notice (see AutomationsPage).
   const notif = useNotifications()
   function notifyError(message: string): void {
     notif.notify({ kind: "error", taskId: "", tabId: "", title: message })
@@ -112,7 +94,6 @@ export function WorkItemsPage(props: {
         repo,
         limit: 30,
         ...(assignedToMe ? { assignee: "@me" } : {}),
-        // Only `r` bypasses the cache; repo switches and filters stay instant.
         ...(reloadTick > 0 ? { refresh: true } : {}),
       })
       .then((result) => {
@@ -120,7 +101,6 @@ export function WorkItemsPage(props: {
       })
       .catch((err: unknown) => {
         if (disposed) return
-        // `gh` errors name the fix (not installed / not logged in / no remote).
         setError(err instanceof Error ? err.message : String(err))
         setItems([])
       })
@@ -134,11 +114,8 @@ export function WorkItemsPage(props: {
   useEffect(() => {
     setCursor((c) => clampCursor(c, rows.length))
   }, [rows.length])
-  // Two lines per issue against a `limit: 30` fetch — the back half of the
-  // list is off-frame from the first keypress.
   const follow = useCursorFollow(cursor)
 
-  // A repo switch or filter toggle stales the notice; nothing else clears it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: repo/filter are TRIGGERS — the body clears state rather than reading them.
   useEffect(() => {
     setNotice(null)
@@ -148,7 +125,6 @@ export function WorkItemsPage(props: {
     const orch = props.orchestrator
     const item = rows[cursor]
     if (!orch || !item || !repo || starting) return
-    // Dedup lives here: the daemon creates unconditionally by contract.
     const linked = linkedTaskFor(orch, repo, item.number)
     if (linked) {
       setNotice(t("workItems.openingLinked", { title: linked.title }))
@@ -160,7 +136,6 @@ export function WorkItemsPage(props: {
     try {
       const result = await orch.startWorkItem({ repo, number: item.number })
       if (result.started) props.onOpenTask?.(result.taskId)
-      // The task exists even when its engine did not come up; say so.
       else setNotice(t("workItems.startedNoEngine", { title: result.title }))
     } catch (err) {
       console.error("[rove work-items] start failed:", err)
@@ -223,7 +198,6 @@ export function WorkItemsPage(props: {
           verticalScrollbarOptions={{ trackOptions: { foregroundColor: "transparent" } }}
         >
           {rows.map((item, index) => {
-            // The number leads the title so it survives truncation.
             const chrome = resolveRowSelectionChrome(theme, { cursor: index === cursor, selected: false })
             const linked = linkedTaskFor(props.orchestrator, repo, item.number)
             return (

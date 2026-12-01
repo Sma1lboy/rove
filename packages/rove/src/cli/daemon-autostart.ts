@@ -1,12 +1,3 @@
-/**
- * `rove daemon autostart [on|off]`: bring the daemon up, resident, when its user logs in, so a
- * machine that rebooted is reachable again without anyone opening Rove on it.
- *
- * Linux and macOS register the foreground `daemon start --resident` with the user's service manager.
- * Windows has none a user can write to without elevation, so a per-user Run entry starts the daemon
- * through the detached launcher instead (`autostart run`).
- */
-
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
@@ -25,19 +16,15 @@ const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 const RUN_VALUE = "Rove"
 
 export interface AutostartContext {
-  /** What runs this Rove install, without a subcommand. */
   readonly cli: readonly string[]
-  /** The installing shell's PATH (a service manager's own is too short to find git, gh or an engine) and its Rove home when one is set. */
   readonly env: Readonly<Record<string, string>>
   readonly logPath: string
 }
 
-/** A login service: what it runs, its name, and whether the service manager restarts it when it dies. */
 export interface LoginService {
   readonly description: string
   readonly launchdLabel: string
   readonly args: readonly string[]
-  /** The daemon is not: `rove daemon restart` replaces it itself. The web bridge is: nothing else would. */
   readonly keepAlive: boolean
 }
 
@@ -109,10 +96,8 @@ ${env}
 
 export const systemdDaemonUnit = (ctx: AutostartContext): string => systemdUnit(ctx, DAEMON_SERVICE)
 
-/** Started once at login and not kept alive: `rove daemon restart` replaces the daemon itself. */
 export const launchdDaemonPlist = (ctx: AutostartContext): string => launchdPlist(ctx, DAEMON_SERVICE)
 
-/** `conhost --headless` gives the short-lived launcher a console nobody sees. */
 export function windowsRunCommand(ctx: AutostartContext): string {
   const quote = (arg: string) => (/[\s"]/.test(arg) ? `"${arg}"` : arg)
   return ["conhost.exe", "--headless", ...[...ctx.cli, "daemon", "autostart", "run"].map(quote)].join(" ")
@@ -138,7 +123,6 @@ function context(): AutostartContext {
   }
 }
 
-/** The command registered to run at login; null when autostart is off. */
 export function autostartEntry(platform: NodeJS.Platform = process.platform): string | null {
   if (platform === "win32") {
     const query = run("reg.exe", ["query", RUN_KEY, "/v", RUN_VALUE])
@@ -148,7 +132,6 @@ export function autostartEntry(platform: NodeJS.Platform = process.platform): st
   return path && existsSync(path) ? path : null
 }
 
-/** Register the login entry. Returns one line saying where it went, plus what still needs the user. */
 export function enableAutostart(platform: NodeJS.Platform = process.platform): string {
   const ctx = context()
   if (platform === "win32") {
@@ -159,7 +142,6 @@ export function enableAutostart(platform: NodeJS.Platform = process.platform): s
   const path = servicePath(platform)
   if (!path) throw new Error(`no login service ${CLI_NAME} can write on ${platform}`)
   const body = platform === "linux" ? systemdDaemonUnit(ctx) : launchdDaemonPlist(ctx)
-  // A unit written by hand is the owner's: say so and leave it.
   if (existsSync(path) && !readFileSync(path, "utf8").includes("daemon start")) {
     throw new Error(`${path} exists and does not start the ${CLI_NAME} daemon; move it away first`)
   }
@@ -172,7 +154,6 @@ export function enableAutostart(platform: NodeJS.Platform = process.platform): s
   return `the daemon starts when you log in (${path}). To start it at boot, before any login: loginctl enable-linger $USER`
 }
 
-/** Remove the login entry; false when there was none. The running daemon is left alone. */
 export function disableAutostart(platform: NodeJS.Platform = process.platform): boolean {
   if (autostartEntry(platform) === null) return false
   if (platform === "win32") return run("reg.exe", ["delete", RUN_KEY, "/v", RUN_VALUE, "/f"]).ok
@@ -183,7 +164,6 @@ export function disableAutostart(platform: NodeJS.Platform = process.platform): 
   return true
 }
 
-/** What the Windows Run entry calls: start the daemon detached and resident unless one already answers. */
 export async function runAutostart(): Promise<void> {
   await ensureDaemonReachable((subcommand) => [...resolveRoveSpawn(subcommand), "--resident"])
 }

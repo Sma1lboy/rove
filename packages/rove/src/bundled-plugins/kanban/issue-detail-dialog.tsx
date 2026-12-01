@@ -1,25 +1,3 @@
-/** @jsxImportSource @opentui/react */
-/**
- * Issue-detail dialog — the kanban page's Enter surface onto one story.
- * Title is a controlled <input>; description an UNCONTROLLED <textarea> so
- * pasted newlines survive. `tab` cycles title → description → status →
- * engine → workspace; arrows steer only selector fields, never the inputs'
- * cursors. `esc` SAVES dirty edits and closes (ctrl+c discards).
- *
- * STATUS is a field here because this drawer is the only place a human can
- * move a card out of Backlog/In progress (board keys only steer and delete);
- * a field reuses the existing cycle where a board chord would be new.
- *
- * Pasted image/PDF paths and ctrl+v screenshots (`captureClipboardAttachment`)
- * append an `images[N]: /path` line to the description, which persists in the
- * body and rides the first prompt — no separate attachments rail.
- *
- * Resolves via `showDialog` with the edited draft on every outcome
- * (see `issue-detail-contract.ts`); `mode: "create"` is the board's `n` intake
- * (ctrl+s = save only, enter = save & start, esc = cancel). The kanban page
- * owns the store writes.
- */
-
 import { TextAttributes, type TextareaRenderable } from "@opentui/core"
 import { usePaste } from "@opentui/react"
 import type { IssueChatPlacement } from "@sma1lboy/rove-core/state/issue-chat.ts"
@@ -48,13 +26,10 @@ const DialogFooter = hostFn((h) => h.dialog.DialogFooter)
 const DialogHeader = hostFn((h) => h.dialog.DialogHeader)
 const DialogSection = hostFn((h) => h.dialog.DialogSection)
 
-// Re-exported so the page and render tests keep one import site.
 export type { IssueDetailOptions, IssueDetailOutcome } from "./issue-detail-contract"
 
 type Field = "title" | "description" | "status" | "engine" | "workspace" | "jump" | "open" | "unlink"
 
-/** Description editor height — tall enough to read a story, short enough
- *  to keep the start config on screen. */
 const DESCRIPTION_ROWS = 8
 
 export function IssueDetailDialogView(
@@ -75,24 +50,16 @@ export function IssueDetailDialogView(
 
   const [vendor, setVendor] = useState<VendorId>(props.defaultVendor)
   const [placement, setPlacement] = useState<IssueChatPlacement>(ISSUE_CHAT_PLACEMENTS[0] ?? "worktree")
-  // Follow-or-stay, orthogonal to placement. Default STAY: the board is
-  // the tracking surface; jumping into the session is the explicit ask.
   const [jump, setJump] = useState(false)
   const [draftTitle, setDraftTitle] = useState(issue.title)
   const [draftBody, setDraftBody] = useState(issue.body)
   const [draftStatus, setDraftStatus] = useState<IssueStatus>(issue.status)
-  // Startable stories open ready to fire (enter = start from the workspace
-  // field); a new story starts typing its title; linked ones open ready to
-  // JUMP (enter = open the session); done-unlinked ones open on the title.
   const [field, setField] = useState<Field>(
     create ? "title" : startable ? "workspace" : linkedTaskId ? "open" : "title",
   )
 
-  // Placeholder inserts write through the ref; edits mirror into draftBody.
   const bodyEl = useRef<TextareaRenderable | null>(null)
 
-  // No `status` in create (a new story is `open` by construction); in detail
-  // it follows the text fields so closing a card is two tabs away.
   const fields: readonly Field[] = create
     ? ["title", "description", "engine", "workspace", "jump"]
     : startable
@@ -108,8 +75,6 @@ export function IssueDetailDialogView(
     setDraftBody(next)
   }
 
-  // Pasted text that is entirely image/PDF path(s) becomes placeholder
-  // lines — the quick-task composer's paste contract, aimed at the body.
   usePaste((event: { bytes: Uint8Array; preventDefault: () => void }) => {
     const paths = asAttachmentPaths(new TextDecoder().decode(event.bytes))
     if (!paths) return
@@ -161,7 +126,6 @@ export function IssueDetailDialogView(
     })
   }
 
-  /** Create mode needs a real title — bounce focus back when it's blank. */
   function requireTitle(): boolean {
     if (draftTitle.trim().length > 0) return true
     setField("title")
@@ -183,7 +147,6 @@ export function IssueDetailDialogView(
     dialog.clear()
   }
 
-  /** ctrl+s in create mode — file the story without starting anything. */
   function saveOnly(): void {
     if (!create || !requireTitle()) return
     const { title, body } = draft()
@@ -191,14 +154,12 @@ export function IssueDetailDialogView(
     dialog.clear()
   }
 
-  /** Unlink and close — a stranded card's way back to Backlog. */
   function unlink(): void {
     props.onSubmit({ kind: "unlink", ...draft() })
     dialog.clear()
   }
 
   function close(): void {
-    // Detail esc saves; create esc cancels (no esc-created empty stories).
     if (create) props.onCancel()
     else props.onSubmit({ kind: "close", ...draft() })
     dialog.clear()
@@ -206,17 +167,12 @@ export function IssueDetailDialogView(
 
   useBindings(() => ({
     bindings: [
-      // Save-and-close esc: a modal MEMBER outranks the barrier's own
-      // escape, so dirty edits persist. ctrl+c (the barrier) still discards.
       { key: "escape", cmd: () => close() },
       { key: "tab", cmd: () => cycleField(1) },
       { key: "shift+tab", cmd: () => cycleField(-1) },
       { key: "ctrl+return", cmd: () => commit() },
       ...(create ? [{ key: "ctrl+s", cmd: () => saveOnly() }] : []),
       { key: "ctrl+v", cmd: () => pasteClipboardImage() },
-      // Arrows are unregistered on text fields so they reach the cursor.
-      // Status binds no `return`: routing enter on a done/parked story to
-      // `commit()` would start a session.
       ...(field === "status"
         ? [
             { key: "left", cmd: () => stepStatus(-1) },
@@ -250,14 +206,11 @@ export function IssueDetailDialogView(
             { key: "return", cmd: () => commit() },
           ]
         : []),
-      // The linked story's two actions — enter fires whichever is focused.
       ...(field === "open" ? [{ key: "return", cmd: () => commit() }] : []),
       ...(field === "unlink" ? [{ key: "return", cmd: () => unlink() }] : []),
     ],
   }))
 
-  // Keyed on the DRAFT, not the open-time snapshot: the header badge is the
-  // confirmation that the status field's ←/→ landed.
   const statusFg =
     draftStatus === "done"
       ? theme.success
@@ -292,7 +245,6 @@ export function IssueDetailDialogView(
         </DialogHeader>
       )}
 
-      {/* TITLE — controlled input, single line. Enter walks to the body. */}
       <DialogSection
         label={t("kanban.detail.titleLabel")}
         focused={field === "title"}
@@ -309,8 +261,6 @@ export function IssueDetailDialogView(
         </DialogField>
       </DialogSection>
 
-      {/* DESCRIPTION — uncontrolled multiline editor; pasted image paths and
-          ctrl+v screenshots append `images[N]: /path` placeholder lines. */}
       <DialogSection
         label={t("kanban.detail.description")}
         focused={field === "description"}
@@ -333,9 +283,6 @@ export function IssueDetailDialogView(
         </DialogField>
       </DialogSection>
 
-      {/* STATUS — the card's column, as a chip row. Detail mode only: this is
-          the human's only route out of Backlog / In progress, since the board
-          itself is read-only and `d` deletes rather than closes. */}
       {create ? null : (
         <DialogSection
           label={t("kanban.detail.statusLabel")}
@@ -358,7 +305,6 @@ export function IssueDetailDialogView(
 
       {startable ? (
         <box gap={0}>
-          {/* ENGINE — chip buttons; selected = active border + primary bold. */}
           <DialogSection label={t("kanban.detail.engine")} focused={field === "engine"} hint="←/→">
             <ChipRow
               choices={props.engines}
@@ -372,7 +318,6 @@ export function IssueDetailDialogView(
             />
           </DialogSection>
 
-          {/* WORKSPACE — the three placements as one grouped, bordered list. */}
           <DialogSection
             label={t("kanban.detail.workspace")}
             focused={field === "workspace"}
@@ -400,8 +345,6 @@ export function IssueDetailDialogView(
             </DialogField>
           </DialogSection>
 
-          {/* AFTER START — follow the session or stay on the board;
-              orthogonal to placement (all three support both). */}
           <DialogSection label={t("kanban.detail.jumpLabel")} focused={field === "jump"} hint="←/→" paddingBottom={1}>
             <ChipRow
               choices={["stay", "follow"] as const}
@@ -418,11 +361,6 @@ export function IssueDetailDialogView(
         </box>
       ) : linkedTaskId ? (
         <box gap={1}>
-          {/* SESSION — jump to the story's running workspace (mouse or
-              enter; the board closes and the task activates), and the way
-              back out: Unlink returns the card to Backlog. Unlink is the
-              only recovery when the linked task no longer exists — the
-              Open action would then jump at nothing. */}
           <DialogSection label={t("kanban.detail.sessionLabel")} focused={field === "open"}>
             <box flexDirection="row" gap={1}>
               <ChipButton
@@ -444,7 +382,6 @@ export function IssueDetailDialogView(
               />
             </box>
           </DialogSection>
-          {/* EVENTS — what the linked session's engine has been doing. */}
           <IssueEventsSection taskId={linkedTaskId} orchestrator={props.orchestrator ?? null} />
           <DialogFooter>{t("kanban.detail.openLegend")}</DialogFooter>
         </box>

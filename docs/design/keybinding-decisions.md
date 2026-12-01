@@ -1062,3 +1062,9 @@ These sat as comments beside the rows in `packages/rove-client/src/keys/` until 
 - **`w` and `e` stay free in the sidebar.** `keymap-slot-parity.test.ts` uses them to test `sidebar.nav` overrides.
 - **`app.quit` has two slots:** slot 0 is the sidebar's quit confirm, slot 1 the second `ctrl+q` of the two-stage detach. An override with one chord keeps the confirm and loses the two-stage exit.
 - **Rows that do not exist on purpose.** No composer rows (send, newline, interrupt): the workspace is the engine's own CLI, and its keys are the engine's. No Dialog rows: each dialog prints its own chords, and F1 cannot open over one. No row for the terminal's bare-key passthrough: it forwards what is typed and is not a shortcut.
+
+## Kanban status moves have no board chord (2026-12-01)
+
+Moved out of comments in `packages/rove/src/bundled-plugins/kanban/` under [ADR 0004](../adr/0004-comment-free-paths.md).
+
+- **Status changes live in `IssueDetailDialog` and the right-click card menu (`useKanbanCardMenu`), with no board chord on purpose.** Board keys only steer (`h`/`j`/`k`/`l`, arrows), open (`enter`), create (`n`), refresh (`r`), and delete (`d`). Putting status in the drawer reuses its existing `tab` + `←`/`→` cycle and keeps the right-click menu verb chord-free instead of introducing a new board chord.

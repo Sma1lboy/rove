@@ -1,22 +1,9 @@
-/**
- * Breaking-version reset gate: when the binary and `app.lastRunVersion` straddle
- * a {@link BREAKING_VERSIONS} entry, the TUI refuses to start until `rove reset`
- * (tears down daemon/PTY host/sessions and re-stamps).
- *
- * NOT enforced for non-app subcommands (`update`, `doctor`, `reset`, `api`, …):
- * a gated install must stay inspectable and recoverable.
- */
-
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { loadStateFile, patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { BREAKING_VERSIONS, CURRENT_VERSION, compareSemver } from "@sma1lboy/rove-core/version.ts"
 
 export const LAST_RUN_VERSION_KEY = "app.lastRunVersion"
 
-/**
- * Breaking versions blocking a start. A missing stamp is a fresh (or pre-gate)
- * install: nothing blocks. Direction-agnostic, like {@link breakingVersionsCrossed}.
- */
 export function resetGateBlockers(
   lastRun: unknown,
   current: string = CURRENT_VERSION,
@@ -27,7 +14,6 @@ export function resetGateBlockers(
   return breaking.filter((b) => compareSemver(b, lo) > 0 && compareSemver(b, hi) <= 0)
 }
 
-/** exit(1) with instructions if blocked, else re-stamp (best-effort). */
 export function enforceResetGate(): void {
   const cliName = ROVE_PRODUCT_NAME
   const lastRun = loadStateFile()[LAST_RUN_VERSION_KEY]
@@ -51,12 +37,8 @@ export function enforceResetGate(): void {
   if (lastRun !== CURRENT_VERSION) stampResetGate()
 }
 
-/** Stamp the running version (also how `rove reset` clears a block).
- *  Best-effort: a read-only FS must not crash startup. */
 export function stampResetGate(): void {
   try {
     patchStateFile({ [LAST_RUN_VERSION_KEY]: CURRENT_VERSION })
-  } catch {
-    // Never block startup on a failed stamp — the gate just re-evaluates next run.
-  }
+  } catch {}
 }

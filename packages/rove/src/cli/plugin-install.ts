@@ -1,16 +1,3 @@
-/**
- * `rove plugin install` / `rove plugin link` — getting a plugin registered.
- *
- * Install takes GitHub shorthand (`owner/repo[/subdir...]`) in two phases:
- * `preparePluginInstall` clones and previews every command it WOULD run;
- * `commit()` runs them, moves the checkout to `~/.rove/plugins/<id>/` and
- * registers it. No caller may skip the approval between — `[[build]]` is
- * arbitrary code.
- *
- * Link registers a local directory as-is, no build. Neither needs the daemon;
- * it file-watches the registry.
- */
-
 import { spawn } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs"
 import { mkdtempSync } from "node:fs"
@@ -65,33 +52,24 @@ function checkVersionGate(parsed: ParsedPluginManifest): void {
   }
 }
 
-/** Everything the install would do, for a human to approve before it happens. */
 export interface PluginInstallPreview {
   readonly id: string
   readonly name: string
   readonly version: string
   readonly description: string | null
-  /** `github.com/owner/repo[/subdir]` — where the checkout came from. */
   readonly source: string
-  /** Every command this install would run, labelled (`build: npm ci`). */
   readonly commands: readonly string[]
   readonly warnings: readonly string[]
 }
 
-/** A staged checkout awaiting approval. Exactly one of commit/discard. */
 export interface PreparedPluginInstall {
   readonly preview: PluginInstallPreview
-  /** Run the build commands, then move + register. Resolves the plugin id. */
   commit(): Promise<string>
-  /** Throw the staged checkout away without running anything. */
   discard(): void
 }
 
 export interface PluginInstallOptions {
-  /** Branch/tag/sha to check out instead of the default branch's tip. */
   readonly ref?: string
-  /** Stream git/build output to our stdio. CLI only — in the TUI it would
-   *  shred the frame, so output is captured instead. */
   readonly inherit?: boolean
 }
 
@@ -106,10 +84,8 @@ function commandLines(parsed: ParsedPluginManifest): string[] {
   return lines
 }
 
-/** Tail of a failed command's output — enough to diagnose, bounded. */
 const CAPTURE_TAIL_BYTES = 4096
 
-/** Async on purpose: `spawnSync` would block the TUI render loop for a whole clone/install. */
 function run(
   cmd: string,
   args: readonly string[],
@@ -131,7 +107,6 @@ function run(
   })
 }
 
-/** Message tail for a failed step: captured output, or nothing when inherited. */
 function outputTail(output: string): string {
   const trimmed = output.trim()
   return trimmed ? `: ${trimmed.split("\n").slice(-3).join(" / ")}` : ""
@@ -155,15 +130,12 @@ async function runBuildCommands(parsed: ParsedPluginManifest, root: string, opts
   }
 }
 
-/** Stage inside the plugins root, not `/tmp`: that's often tmpfs (always under
- *  WSL2), and cross-device `rename(2)` fails with EXDEV. */
 function makeStagingDir(): string {
   const root = pluginsRootDir()
   mkdirSync(root, { recursive: true })
   return mkdtempSync(join(root, ".staging-"))
 }
 
-/** Rename, falling back to copy+delete if the two paths still span devices. */
 function movePluginTree(from: string, to: string): void {
   try {
     renameSync(from, to)
@@ -176,15 +148,10 @@ function movePluginTree(from: string, to: string): void {
 
 function register(entry: PluginRegistryEntry): void {
   savePluginRegistry(upsertPluginEntry(loadPluginRegistry(), entry))
-  // 0700 like the daemon: config holds the `.env` with API keys. The first
-  // creator sets the mode (`mkdirSync` never chmods), so 0755 here would stick.
   mkdirSync(pluginConfigDir(entry.id), { recursive: true, mode: 0o700 })
   mkdirSync(pluginStateDir(entry.id), { recursive: true, mode: 0o700 })
 }
 
-/** Clone + inspect, running nothing plugin-authored. Every refusal (bad spec,
- *  manifest, version gate, platform, existing link) happens HERE, so an
- *  approved preview can actually be carried out. */
 export async function preparePluginInstall(
   spec: string,
   opts: PluginInstallOptions = {},
@@ -232,7 +199,6 @@ export async function preparePluginInstall(
         try {
           await runBuildCommands(parsed, rootInClone, { inherit })
 
-          // A build that rewrites the manifest voids the approved preview.
           const manifestPath = pluginManifestPath(rootInClone)
           if (!manifestPath) fail("manifest disappeared during build; aborting")
           if (manifestPath !== parsed.manifestPath) fail("manifest changed during build; aborting")
@@ -283,7 +249,6 @@ async function confirmOrBail(yes: boolean): Promise<void> {
   if (answer !== "y" && answer !== "yes") fail("aborted")
 }
 
-/** Installs and returns the plugin id the manifest declared. */
 export async function installPlugin(spec: string, opts: { yes: boolean; ref?: string }): Promise<string> {
   const prepared = await preparePluginInstall(spec, { ref: opts.ref, inherit: true })
   printPreview(prepared.preview)
@@ -309,7 +274,6 @@ export function linkPlugin(dir: string): void {
     fail(`\`${id}\` is installed from GitHub; uninstall it before linking a local copy`)
   }
   for (const w of parsed.warnings) console.log(`warning: ${w}`)
-  // Warn, don't refuse: developing a Windows-only plugin on a Mac is legitimate.
   if (!supportsPlatform({}, parsed.manifest, currentPluginPlatform())) {
     console.log(
       `warning: declares platforms [${parsed.manifest.platforms?.join(", ")}]; nothing will run on this machine`,

@@ -1,5 +1,3 @@
-/** Production Adapter for the daemon package's consumer-owned runtime seam. */
-
 import { parsePorcelain } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
 import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { engineProtocolKey, protocolEntry, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
@@ -62,12 +60,6 @@ import {
   removeWorktreeAdapter,
 } from "./daemon-worktree-adapter.ts"
 
-/**
- * Tier-(b) protocol sniff: returns THIS task's record upgrade (the daemon
- * writes it via `setCommand`) and persists the custom PRESET's protocol so
- * the next task on it starts named. Rules live in `protocol-sniff.ts`. The
- * preset write is idempotent: the key it writes makes the next call refuse.
- */
 function resolveProtocolUpgradeAndLearnPreset(
   task: { readonly vendor?: string; readonly command?: string },
   evidence: { readonly walkVendor: VendorId | null; readonly title: string },
@@ -81,7 +73,6 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   currentVersion: CURRENT_VERSION,
   tabsPersistence: stateFileTabsPersistence,
   startAttachmentSweep,
-  // Lazy, like `invokeApi`: a daemon nobody reads `machines` from never loads the machine code.
   startMachineHub(bus) {
     let stop: (() => void) | null = null
     let stopped = false
@@ -93,17 +84,12 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
       stop?.()
     }
   },
-  // Lazy: the verb table pulls in most of the CLI, which a daemon that never
-  // serves `api.invoke` should not load.
   async invokeApi(verb, params, socketPath, route) {
     const [{ executeVerb, errorEnvelope }, { daemonCaller }, { RoveDaemonClient }] = await Promise.all([
       import("@sma1lboy/rove-api/cli/api/invoke.ts"),
       import("@sma1lboy/rove-api/cli/api/types.ts"),
       import("@sma1lboy/rove-daemon/client"),
     ])
-    // Its own connection back to this daemon: verbs subscribe and wait on
-    // channels the way they do from the CLI.
-    // A call another machine's hub forwarded runs only if THIS machine's inbound policy allows its class.
     if (route?.forwarded) {
       const { inboundRefusal } = await import("../cli/api/inbound.ts")
       const denied = inboundRefusal(verb)
@@ -145,7 +131,6 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   isTaskStatus,
   isEngineActivityKind,
   affectsActivityState,
-  // ONE `ps` snapshot, then the same shallowest-engine walk `api inspect` uses.
   async foregroundEngines(pids) {
     const rows = parsePsSnapshot(await psSnapshot([...pids]))
     const out = new Map<number, { vendor: VendorId; pid: number } | null>()
@@ -155,15 +140,10 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     }
     return out
   },
-  // Protocol-keyed: a `claudecpa` task's OSC title is claude's, and
-  // state-free `registry.ts` can't resolve presets. The raw id finds an empty
-  // custom entry, so working→rest would never be seen on a wrapped tab.
   titleTurnHint: (vendor, title) => engineTitleTurnHint(sessionProtocol(vendor), title),
   sessionProtocol,
   resolveProtocolUpgrade: resolveProtocolUpgradeAndLearnPreset,
-  // An engine without a turn reader reports none.
   readEngineTurns: async (vendor, transcriptPath) => (await protocolEntry(vendor).readTurns?.(transcriptPath)) ?? [],
-  // Read per check, so a channel picked in Settings or the CLI applies without a restart.
   checkLatestVersion: () => {
     const state = loadStateFile()
     return checkLatestVersion({ channel: preferredReleaseChannel(state), minAgeHours: updateDelayHours(state) })
@@ -171,7 +151,6 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   latestTranscriptMtime,
   deriveTitleFromSession,
   deriveTitleFromSessionId,
-  // Tab rows are opaque to the daemon; they are the TUI's TerminalTab shape.
   conversationTitle: (tab, vendor, rawTitle) => conversationTitle(tab as unknown as TerminalTab, vendor, rawTitle),
   createEngineTurnDetector: (vendor) => createEngineTurnDetector(sessionProtocol(vendor)),
   async runWorktreeStatus(worktreePath, signal, baseRef) {
@@ -182,13 +161,8 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     })
     if (result.status !== 0) throw new Error("git status failed")
     const counts = parsePorcelain(result.stdout)
-    // Base drift on the SAME guarded run as the status walk (inherits its
-    // dedupe, timeout, backoff). One `--left-right --count` yields both
-    // sides: two counts could straddle a commit. The ladder lives here
-    // because rove-daemon does not import rove sources.
     const base = await resolveBaseRefCached(worktreePath, baseRef, signal)
     if (!base) return counts
-    // Memoised on HEAD/base shas from ref files (was half the collector's spawns).
     const drift = await driftCached(worktreePath, base, async () => {
       const out = await spawnCapture("git", ["rev-list", "--left-right", "--count", `${base}...HEAD`], {
         cwd: worktreePath,
@@ -222,8 +196,6 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   startTaskSessionWithPrompt: startTaskSessionWithPromptAdapter,
   tearDownTaskSession: tearDownTaskSessionAdapter,
   stopTaskEngineTab: stopTaskEngineTabAdapter,
-  // Vendor history does the token arithmetic; neutral layers only carry it.
-  // No `context_tokens` = no entry. A missing count stays missing, never `0`.
   async readEngineContextUsage(vendor, sessionId) {
     const read = protocolEntry(vendor).history.readUsageSnapshot
     if (!read) return null

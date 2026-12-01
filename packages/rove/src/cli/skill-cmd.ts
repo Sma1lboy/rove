@@ -1,8 +1,3 @@
-/**
- * `rove skill install | status | print` — presentation over
- * `lib/skill-install.ts`, which owns detection and the copy.
- */
-
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"

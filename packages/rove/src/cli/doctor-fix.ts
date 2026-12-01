@@ -1,25 +1,11 @@
-/**
- * `rove doctor --fix`. The fix kind IS the safety contract:
- *
- * - `run` — executed after a per-fix y/N; reversible, never destroys state
- *   (daemon restart — engine PTYs survive in the host; idempotent installs).
- * - `manual` — printed, never executed: killing live sessions, installing
- *   software, logging in. {@link applyFixes} has no path that runs one.
- *
- * Criterion: if it went wrong, could the user undo it? No → `manual`.
- * Fixes mirror `docs/TROUBLESHOOTING.md`; unrunnable remedies print a pointer.
- */
-
 import { createInterface } from "node:readline"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 
 export type DoctorFix =
   | {
       readonly kind: "run"
-      /** Stable identity — the same remedy proposed by two checks runs once. */
       readonly id: string
       readonly label: string
-      /** The exact argv executed on confirmation; also what the user is shown. */
       readonly command: readonly string[]
       readonly why: string
     }
@@ -27,14 +13,12 @@ export type DoctorFix =
       readonly kind: "manual"
       readonly id: string
       readonly label: string
-      /** The step the user performs — a command or an in-app action. Never executed. */
       readonly action: string
       readonly why: string
     }
 
 type DaemonRestartReason = "daemonStale" | "daemonDown" | "hooksDown" | "inspectStale"
 
-/** All daemon-shaped problems share one remedy — one id, so it runs once. */
 export function daemonRestartFix(cliName: string, reason: DaemonRestartReason): DoctorFix {
   return {
     kind: "run",
@@ -45,7 +29,6 @@ export function daemonRestartFix(cliName: string, reason: DaemonRestartReason): 
   }
 }
 
-/** `installCommand` is the space-joined wrapper command doctor already prints. */
 export function skillInstallFix(installCommand: string, stale: boolean): DoctorFix {
   return {
     kind: "run",
@@ -58,7 +41,6 @@ export function skillInstallFix(installCommand: string, stale: boolean): DoctorF
 
 type ResetReason = "resetDaemonWedged" | "resetPty" | "resetPtyStale" | "resetLegacy"
 
-/** `rove reset` kills live sessions — always print-only, one entry per reason. */
 export function resetManualFix(cliName: string, reason: ResetReason): DoctorFix {
   return {
     kind: "manual",
@@ -69,8 +51,6 @@ export function resetManualFix(cliName: string, reason: ResetReason): DoctorFix 
   }
 }
 
-/** Print-only: the list may hold a deliberately backgrounded process, and only
- *  the user can tell it from a leak. */
 export function killOrphansManualFix(cliName: string, count: number): DoctorFix {
   return {
     kind: "manual",
@@ -81,7 +61,6 @@ export function killOrphansManualFix(cliName: string, count: number): DoctorFix 
   }
 }
 
-/** The user-owned half of a dead hook channel: restarting the engine tabs. */
 export function engineTabsManualFix(): DoctorFix {
   return {
     kind: "manual",
@@ -92,7 +71,6 @@ export function engineTabsManualFix(): DoctorFix {
   }
 }
 
-/** Install deleted. Print-only: can't reinstall over the running process. */
 export function reinstallManualFix(): DoctorFix {
   return {
     kind: "manual",
@@ -103,7 +81,6 @@ export function reinstallManualFix(): DoctorFix {
   }
 }
 
-/** node-pty's spawn-helper lost its exec bit: chmod is idempotent and undoable. */
 export function spawnHelperFix(paths: readonly string[]): DoctorFix {
   return {
     kind: "run",
@@ -116,7 +93,6 @@ export function spawnHelperFix(paths: readonly string[]): DoctorFix {
 
 type HumanOnlyReason = "git" | "noEngine" | "noEngineLogin" | "windowsNode" | "staleBun"
 
-/** Installs and logins: doctor can only point, a human has to act. */
 export function humanOnlyFix(reason: HumanOnlyReason, vars?: Record<string, string>): DoctorFix {
   return {
     kind: "manual",
@@ -127,20 +103,16 @@ export function humanOnlyFix(reason: HumanOnlyReason, vars?: Record<string, stri
   }
 }
 
-/** Nothing installed → install; CLI present but signed out → log in, naming them. */
 export function noEngineFix(signedOut: readonly string[]): DoctorFix {
   return signedOut.length > 0 ? humanOnlyFix("noEngineLogin", { list: signedOut.join(", ") }) : humanOnlyFix("noEngine")
 }
 
-/** Just the remedy line, for surfaces that print prose rather than a fix list
- *  (the wizard's closing banner). Same branch, so the two cannot drift. */
 export function noEngineAction(signedOut: readonly string[]): string {
   return signedOut.length > 0
     ? t("doctor.fix.noEngineLoginAction", { list: signedOut.join(", ") })
     : t("doctor.fix.noEngineAction")
 }
 
-/** Drop repeat proposals of the same remedy (first occurrence wins). */
 export function dedupeFixes(fixes: readonly DoctorFix[]): DoctorFix[] {
   const seen = new Set<string>()
   return fixes.filter((fix) => {
@@ -150,18 +122,13 @@ export function dedupeFixes(fixes: readonly DoctorFix[]): DoctorFix[] {
   })
 }
 
-/** Injected effects, so tests can prove what was (not) executed. */
 export interface FixRuntime {
-  /** Per-fix y/N gate. Only consulted for `run` fixes on an interactive terminal. */
   readonly confirm: (question: string) => Promise<boolean>
-  /** Execute a confirmed `run` fix; resolves to its exit code. */
   readonly exec: (command: readonly string[]) => Promise<number>
   readonly out: (line: string) => void
-  /** Without a TTY nothing is ever executed — the plan is printed instead. */
   readonly interactive: boolean
 }
 
-/** Runnable fixes are shown and individually confirmed; manual ones only printed. */
 export async function applyFixes(collected: readonly DoctorFix[], rt: FixRuntime): Promise<void> {
   const fixes = dedupeFixes(collected)
   if (fixes.length === 0) {
@@ -218,7 +185,6 @@ async function execInherited(command: readonly string[]): Promise<number> {
   }
 }
 
-/** The real runtime: readline y/N, inherited-stdio spawn, console output. */
 export function defaultFixRuntime(): FixRuntime {
   return {
     confirm: confirmTty,

@@ -1,33 +1,10 @@
-/**
- * `<cli> completions` — generate shell completion scripts, or point at the
- * pre-generated copy shipped in the package.
- *
- * Usage:
- *   source <(rove completions zsh)                 # zsh, generate now
- *   rove completions zsh --path                    # print the shipped file's path
- *   rove completions zsh --install                 # hook that path into your rc
- *   rove completions zsh  > ~/.zsh/completions/_rove   # zsh, fpath install
- *   rove completions bash > ~/.bash_completion.d/rove
- *   rove completions fish > ~/.config/fish/completions/rove.fish
- *
- * `--path`: generating costs a process start (~0.3s per shell, node → bun) for
- * static text, so the build bakes `dist/completions/<cli>.<shell>` for
- * `installCompletions` to source. A checkout has no dist: generation runs on
- * the fly and `--path` fails loudly.
- *
- * The zsh script works from `$fpath` (`#compdef`) or sourced (self-`compdef`;
- * a funcstack guard tells them apart). Two levels complete — subcommand and
- * its verb; flags are omitted since subcommands define their own.
- */
 import { existsSync, readFileSync } from "node:fs"
 import type { ProductCliName } from "@sma1lboy/rove-core/product.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { generateCompletions, isShellKind, mergeSubVerbs, shippedCompletionsPath } from "./completion-scripts.ts"
 
-/** `--help` is spelled as a flag or as a bare word, as it always was here. */
 const HELP_WORDS = ["--help", "-h", "help"]
 
-/** Seams for the tests: the real shipped directory, and the real home. */
 export interface CompletionsCommandDeps {
   readonly shippedDir?: string
   readonly home?: string
@@ -96,8 +73,6 @@ export async function runCompletionsSubcommand(
   }
 
   if (flags[0] === "--install") {
-    // Lazy: a static import would make every `completions <shell>` load i18n
-    // and the onboarding graph.
     const [{ installCompletions, settleWelcomeInstall }, { t }] = await Promise.all([
       import("./onboarding.ts"),
       import("@sma1lboy/rove-core/i18n/index.ts"),
@@ -109,7 +84,6 @@ export async function runCompletionsSubcommand(
     return
   }
 
-  // Serve the shipped file so `--path` and stdout can never disagree.
   if (shipped) {
     process.stdout.write(readFileSync(shipped, "utf8"))
     return

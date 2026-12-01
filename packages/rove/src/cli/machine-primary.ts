@@ -1,9 +1,3 @@
-/**
- * `rove machine primary [<path>] [--clear]`: which of this machine's checkouts a repo id
- * resolves to when it has several (`repo-match`, `add --repo owner/name`, a hub's dispatch).
- * With no path, lists the marks.
- */
-
 import { resolve } from "node:path"
 import { argvHasFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { repoIdentity } from "@sma1lboy/rove-core/machines/repo-identity.ts"

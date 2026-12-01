@@ -1,13 +1,3 @@
-/**
- * `rove theme list | add <source> | import [terminal] | remove <name>` — user themes and theme packages under
- * `~/.rove/themes/<name>.json`. `add` also converts terminal color scheme files (Ghostty, Kitty,
- * Alacritty TOML, WezTerm Lua/TOML, Xresources); `import` auto-detects local terminal configs.
- * `add`/`import` refuse to overwrite without `--force`; `remove` refuses bundled (read-only) names.
- *
- * Late-imported from `cli/index.ts` so the TUI startup graph doesn't load.
- * Errors are one line on stderr + exit 1, no stack: they're user errors.
- */
-
 import { existsSync, readFileSync, rmSync, statSync, unlinkSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
@@ -39,13 +29,8 @@ import {
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
-/** Short spellings accepted on the command line but not offered by completions. */
 const THEME_VERB_ALIASES: Readonly<Record<string, string>> = { ls: "list", rm: "remove" }
 
-/**
- * `bundled.ts` is only JSON imports plus a type import, so this pulls in no
- * opentui. No disk read: a published binary compiles those JSONs into the JS.
- */
 const BUNDLED_NAMES: readonly string[] = Object.keys(BUNDLED_THEME_JSONS)
 
 function fail(message: string): never {
@@ -53,15 +38,12 @@ function fail(message: string): never {
   process.exit(1)
 }
 
-/** Malformed invocation: error + full usage, exit 2 (vs {@link fail}'s exit 1),
- *  so an agent that guessed the shape wrong sees the usage. */
 function failUsage(message: string): never {
   process.stderr.write(`${CLI_NAME} theme: ${message}\n\n`)
   printUsage()
   process.exit(2)
 }
 
-/** Sorted within each group so the output is deterministic. */
 function listThemes(): void {
   const lines: string[] = []
   lines.push("bundled:")
@@ -82,7 +64,6 @@ function listThemes(): void {
   process.stdout.write(`${lines.join("\n")}\n`)
 }
 
-/** `<source>` is an http(s) URL or a path resolved against cwd. */
 async function readSource(source: string): Promise<{ text: string; defaultName: string }> {
   if (/^https?:\/\//i.test(source)) {
     let res: Response
@@ -95,7 +76,6 @@ async function readSource(source: string): Promise<{ text: string; defaultName: 
       fail(`failed to fetch ${source}: HTTP ${res.status} ${res.statusText}`)
     }
     const text = await res.text()
-    // Strip query/hash so `…/foo.json?token=…` names `foo`.
     const cleanPath = source.split(/[?#]/)[0] ?? source
     const file = basename(cleanPath) || "theme.json"
     const defaultName = file.endsWith(".json") ? file.slice(0, -".json".length) : file
@@ -182,7 +162,6 @@ async function addTheme(args: string[]): Promise<void> {
       return
     }
     const { theme, fromScheme } = parseThemeSource(text)
-    // A scheme file's extension (`.conf`, `.toml`, `.lua`, `.theme`) is not part of its name.
     const name = opts.name ?? (fromScheme ? defaultName.replace(/(.)\.[^.]+$/, "$1") : defaultName)
     const dest = writeUserTheme(name, theme, opts.force)
     if (opts.use) activateUserTheme(name)
@@ -289,7 +268,6 @@ function importTheme(args: string[]): void {
   }
 }
 
-/** A name safe to join under the themes dir, or exit. Shared by both verbs so they can't drift. */
 function requireThemeName(name: string | undefined): string {
   if (!isThemeName(name)) fail(`invalid theme name "${name}" (use letters, digits, '.', '_', '-')`)
   return name
@@ -304,7 +282,6 @@ function removeTheme(args: string[]): void {
   }
   const packageDir = join(userThemesDir(), name)
   const dest = join(userThemesDir(), `${name}.json`)
-  // A package wins over a plain file of the same name, so it is the one removed.
   if (existsSync(join(packageDir, THEME_PACKAGE_FILE))) {
     rmSync(packageDir, { recursive: true })
     process.stdout.write(`removed theme package "${name}" (${packageDir})\n`)
@@ -341,7 +318,6 @@ function printUsage(out: NodeJS.WriteStream = process.stderr): void {
   )
 }
 
-/** `args` is whatever followed `rove theme`. */
 export async function runThemeSubcommand(args: string[]): Promise<void> {
   const [action, ...rest] = args
   if (!action || action === "--help" || action === "-h" || action === "help") {
@@ -349,7 +325,6 @@ export async function runThemeSubcommand(args: string[]): Promise<void> {
     if (!action) process.exit(2)
     return
   }
-  // Canonical verbs are the completion list; aliases stay local (completing both is noise).
   const verb = THEME_VERB_ALIASES[action] ?? action
   if (!SUBCOMMAND_VERBS.theme.includes(verb)) {
     failUsage(`unknown action "${action}" (try ${SUBCOMMAND_VERBS.theme.map((v) => `"${v}"`).join(", ")})`)
@@ -371,6 +346,5 @@ export async function runThemeSubcommand(args: string[]): Promise<void> {
     removeTheme(rest)
     return
   }
-  // Unreachable today; a verb added to SUBCOMMAND_VERBS without a branch fails loud.
   failUsage(`unknown action "${action}"`)
 }

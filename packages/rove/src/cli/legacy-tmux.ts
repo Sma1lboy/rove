@@ -1,5 +1,3 @@
-/** Read-only diagnosis and reset-time cleanup for pre-v0.8 tmux sessions. */
-
 const LEGACY_TMUX_SOCKET = "rove"
 
 export interface CommandResult {
@@ -60,20 +58,6 @@ function commandFailure(label: string, result: CommandResult): string {
   return `${label} failed: ${result.stderr.trim() || `exit ${result.code}`}`
 }
 
-/**
- * Whether a failed `tmux list-sessions` means "no legacy server" (healthy)
- * rather than a broken inspection (doctor's red ✗). tmux exits 1 for both, so
- * match its message:
- *
- *   no server running on <path>            server never started (socket present)
- *   error connecting to <path> (…)         socket absent (ENOENT) or stale
- *                                          (ECONNREFUSED) — tmux 3.5, fresh machine
- *   failed to connect to server            older tmux
- *   no sessions                            server up, nothing in it
- *
- * Don't stat a derived socket path instead: a wrong guess would report "no
- * sessions" while real ones run.
- */
 export function isMissingServer(result: CommandResult): boolean {
   return /no server running|error connecting to|failed to connect to server|no sessions/i.test(
     `${result.stdout}\n${result.stderr}`,

@@ -1,14 +1,3 @@
-/**
- * `export [--json|--csv|--format=<json|csv|table>]` — dump the task list.
- * Read-only and DAEMON-FREE (reads tasks.json via {@link TaskIndexStore}),
- * unlike `api list`.
- *
- *   - `--json` (default) → JSON array of task rows.
- *   - `--csv`            → RFC-4180-style CSV with a header row.
- *   - `--format=table`   → aligned columns.
- * Exit 2 on a bad flag/format.
- */
-
 import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
@@ -32,11 +21,9 @@ const EXPORT_USAGE = [
   "",
 ].join("\n")
 
-/** Columns per task, in order — every format's field set and header labels. */
 const COLUMNS = ["id", "title", "status", "vendor", "branch", "repo", "worktreePath"] as const
 type Column = (typeof COLUMNS)[number]
 
-/** Flatten one task to the exported row (vendor normalized to the default). */
 function toRow(task: Task): Record<Column, string> {
   return {
     id: task.id,
@@ -54,7 +41,6 @@ function usageError(message: string): never {
   process.exit(2)
 }
 
-/** Parse `rove export` argv into a single output format (later flag wins). */
 function parseFormat(args: readonly string[]): ExportFormat {
   let format: ExportFormat = "json"
   for (let i = 0; i < args.length; i++) {
@@ -79,7 +65,6 @@ function coerceFormat(value: string): ExportFormat {
   usageError(`unknown format "${value}" (expected json, csv, or table)`)
 }
 
-/** Quote a CSV field per RFC 4180 when it contains a delimiter, quote, or newline. */
 function csvCell(value: string): string {
   if (/[",\r\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`
   return value
@@ -93,13 +78,10 @@ function renderCsv(rows: readonly Record<Column, string>[]): string {
   return lines.join("\n")
 }
 
-/** Pad `cell` with trailing spaces to reach `width` terminal cells. */
 function padCell(cell: string, width: number): string {
   return cell + " ".repeat(Math.max(0, width - displayWidth(cell)))
 }
 
-/** Render aligned columns; widths fit the header and every cell by terminal
- *  display width, so a CJK / wide cell doesn't shove later columns out of line. */
 function renderTable(rows: readonly Record<Column, string>[]): string {
   const widths = {} as Record<Column, number>
   for (const c of COLUMNS) widths[c] = Math.max(displayWidth(c), ...rows.map((r) => displayWidth(r[c])))
@@ -112,7 +94,6 @@ function renderTable(rows: readonly Record<Column, string>[]): string {
   return [line(header), ...rows.map(line)].join("\n")
 }
 
-/** Build the export text for a given format (exported for unit tests). */
 export function renderExport(tasks: readonly Task[], format: ExportFormat): string {
   const rows = tasks.map(toRow)
   if (format === "json") {
@@ -129,13 +110,11 @@ export async function runExportSubcommand(args: readonly string[]): Promise<void
   }
   const format = parseFormat(args)
 
-  // Read tasks.json directly through its owner — no daemon, no socket.
   const { TaskIndexStore } = await import("@sma1lboy/rove-core/orchestrator/index/store.ts")
   const store = new TaskIndexStore()
   await store.load()
   const tasks = store.list()
 
-  // A table with no rows would print only a header; keep that explicit for humans.
   if (tasks.length === 0 && format === "table") {
     process.stdout.write("no tasks\n")
     return

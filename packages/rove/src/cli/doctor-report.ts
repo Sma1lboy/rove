@@ -1,22 +1,7 @@
-/**
- * `rove doctor --report`: diagnosis + recent logs + relevant env in one
- * attachable text file.
- *
- * Env discipline: this gets pasted into public bug reports, so a value prints
- * ONLY for a key on {@link REPORT_ENV_KEYS}; other ROVE_/ROVE_ vars show as
- * `KEY=(set)` (a `ROVE_GH_PAT=ghp_…` never leaves the machine). Allowlisting
- * values, not filtering by name or entropy, fails closed on unknown keys.
- */
-
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { defaultDaemonLogPath, defaultPtyHostLogPath } from "@sma1lboy/rove-daemon/daemon/paths"
 
-/**
- * Rove's own knobs by SUFFIX, expanded to both prefixes so neither spelling of
- * a knob gets redacted. (`WEB_HOST` is read only by the harness PTY sidecar,
- * as `ROVE_WEB_HOST` — the LAN escape hatch, so its value matters.)
- */
 const REPORT_ENV_SUFFIXES = [
   "HOME_DIR",
   "DAEMON_SOCKET_PATH",
@@ -32,8 +17,6 @@ const REPORT_ENV_SUFFIXES = [
   "TAB_ID",
 ] as const
 
-/** Keys whose VALUE prints verbatim (paths, ports, mode flags). Never add one
- *  that could hold a credential. */
 const REPORT_ENV_KEYS: readonly string[] = [
   "SHELL",
   "TERM",
@@ -43,12 +26,9 @@ const REPORT_ENV_KEYS: readonly string[] = [
   "VISUAL",
   "EDITOR",
   ...REPORT_ENV_SUFFIXES.flatMap((suffix) => [`ROVE_${suffix}`, `ROVE_${suffix}`]),
-  // No ROVE_ twin on purpose: `installRoveEnvCompatibility` deliberately skips
-  // this one, so a `ROVE_INVOKED_AS` line would always read `(unset)`.
   "ROVE_INVOKED_AS",
 ]
 
-/** How many trailing log lines each log section carries (also named in its header). */
 const LOG_TAIL_LINES = 200
 
 function logTail(path: string, count: number): string {
@@ -63,7 +43,6 @@ function logTail(path: string, count: number): string {
   }
 }
 
-/** Env section lines; non-allowlisted ROVE_/ROVE_ vars are redacted. */
 export function reportEnvLines(env: NodeJS.ProcessEnv): string[] {
   const shown = new Set<string>(REPORT_ENV_KEYS)
   const keys = new Set<string>(shown)
@@ -75,7 +54,6 @@ export function reportEnvLines(env: NodeJS.ProcessEnv): string[] {
   })
 }
 
-/** Pure: assemble the bundle text from the diagnosis lines + injected logs/env. */
 export function buildReportBundle(
   doctorLines: readonly string[],
   parts: { generatedAt: string; env: NodeJS.ProcessEnv; daemonLog: string; ptyLog: string },
@@ -93,19 +71,12 @@ export function buildReportBundle(
     `## daemon.log (last ${LOG_TAIL_LINES} lines)`,
     parts.daemonLog || "(empty or absent)",
     "",
-    // Section header must match the real file name (<home>/.rove/pty.log) so a
-    // bug-report reader can find the log the tail came from.
     `## pty.log (last ${LOG_TAIL_LINES} lines)`,
     parts.ptyLog || "(empty or absent)",
     "",
   ].join("\n")
 }
 
-/**
- * Write the bundle to `<home>/.rove/`, next to the logs it tails (honours
- * `ROVE_HOME_DIR`). Returns its path. Never cwd: users run it inside their
- * repo, where logs + env would sit one `git add -A` from a commit.
- */
 export function writeReportBundle(doctorLines: readonly string[]): string {
   const dir = dirname(defaultDaemonLogPath())
   mkdirSync(dir, { recursive: true })

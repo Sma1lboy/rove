@@ -1,5 +1,3 @@
-/** Reset daemon and Hosted PTY state without touching git worktrees. */
-
 import { readFileSync } from "node:fs"
 import { unlink } from "node:fs/promises"
 import { join } from "node:path"
@@ -50,14 +48,6 @@ function taskCount(path: string): number | null {
   }
 }
 
-/**
- * What `--hard` destroys: `removeStateFile` unlinks the WHOLE
- * `~/.config/rove/state.json` — saved projects, custom engines
- * (`customEngineIds` + `engineCommand.*`/`engineName.*`, their only record),
- * theme, default engine, language, onboarding flag. The `core/index.ts`
- * backfill can't restore projects since tasks.json goes too. So the preview
- * names them with counts.
- */
 function stateSummary(path: string): string[] {
   let parsed: Record<string, unknown>
   try {
@@ -143,8 +133,6 @@ export async function runResetSubcommand(argv: readonly string[]): Promise<void>
 
   if (!yes) {
     if (!process.stdin.isTTY) {
-      // Exit 2, not 0: a status-code-only caller must not read "did nothing"
-      // as "reset done". Unlike a no-op `daemon stop`, no goal state was reached.
       console.log("\nre-run with --yes to proceed (no interactive terminal for a y/N prompt) — nothing was changed")
       process.exitCode = 2
       return
@@ -173,8 +161,6 @@ export async function runResetSubcommand(argv: readonly string[]): Promise<void>
       : `  pty host: stopped via ${ptyHost.method}${ptyHost.pid ? ` (pid ${ptyHost.pid})` : ""}`,
   )
 
-  // Reset is the only thing that wipes frozen rings, and it does so here, once the host is gone:
-  // the host itself keeps them on every stop so a stray `daemon.stop` cannot cost anyone a scene.
   clearFrozenSessions(defaultPtyFreezeDir())
   console.log("  frozen sessions: cleared")
 
