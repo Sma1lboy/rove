@@ -98,6 +98,10 @@ export const words = (locale: string | undefined): Words => (locale === "zh" ? W
 export const STATES = ["needs", "working", "ready", "idle"] as const
 export type State = (typeof STATES)[number]
 
+/** A Rove from before the states hands a session no `state`: read it off what the engine is doing. */
+export const stateOf = (state: State | undefined, statusKind: string): State =>
+  state ?? (statusKind === "running" || statusKind === "busy" ? "working" : statusKind === "idle" ? "idle" : "needs")
+
 /** One ink per state, the same in the filters, the rows and the header. */
 export const STATE_INK: Record<State, string> = {
   needs: "var(--z-wait)",

@@ -1,6 +1,6 @@
 import type React from "react"
 import { type CSSProperties, useEffect, useRef, useState } from "react"
-import { Css, Dot, type State, look, verb, words } from "./shared.tsx"
+import { Css, Dot, type State, look, stateOf, verb, words } from "./shared.tsx"
 
 interface Props {
   readonly locale?: string
@@ -11,7 +11,7 @@ interface Props {
     readonly worktree?: string
     readonly engineColor?: string
     readonly statusKind: string
-    readonly state: State
+    readonly state?: State
     readonly selected: boolean
     readonly depth: number
     readonly pr?: { readonly number: number; readonly state: string }
@@ -26,7 +26,8 @@ interface Props {
 /** A session as one line of type. The tag names its state, the one the top bar counts it in; selected, a sub-line. */
 export default function Row({ data, locale, slot }: Props & { readonly slot?: string }) {
   const w = words(locale)
-  const status = look(data.state, data.statusKind)
+  const state = stateOf(data.state, data.statusKind)
+  const status = look(state, data.statusKind)
   const mine = (data.activity ?? []).filter((e) => e.sessionId === data.id && e.kind !== "thinking")
   const lastTool = [...mine].reverse().find((e) => e.kind === "tool" || e.kind === "tool-failed")
   const lastAt = mine.length ? mine[mine.length - 1].at : 0
@@ -46,13 +47,13 @@ export default function Row({ data, locale, slot }: Props & { readonly slot?: st
   const tag =
     data.statusKind === "attention"
       ? w.error
-      : data.state === "working"
+      : state === "working"
         ? verb(lastTool?.detail ?? "") || w.working
-        : data.state === "idle"
+        : state === "idle"
           ? data.pr?.state === "merged"
             ? w.merged
             : ""
-          : w[data.state]
+          : w[state]
   const color = status === "error" ? "var(--z-err)" : (data.engineColor ?? "var(--z-ink3)")
   return (
     <button

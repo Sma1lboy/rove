@@ -43,7 +43,9 @@ const log = (line: string) => console.log(line)
 const sh = (cmd: string, args: string[], cwd: string) => execFileSync(cmd, args, { cwd, stdio: "pipe", encoding: "utf8" }).trim()
 const started = Date.now()
 const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")
-const theme = flags.theme && (existsSync(resolve(flags.theme)) ? resolve(flags.theme) : join(REPO, "docs/examples/themes", flags.theme))
+const named = Boolean(flags.theme) && !existsSync(resolve(flags.theme!))
+const themeIn = (checkout: string) => (named ? join(checkout, "docs/examples/themes", flags.theme!) : resolve(flags.theme!))
+const theme = flags.theme ? themeIn(REPO) : undefined
 if (theme && !existsSync(join(theme, "theme.json"))) throw new Error(`--theme: no theme.json in ${theme}`)
 const out = resolve(flags.out ?? join(REPO, ".scratch", theme ? `theme-${basename(theme)}` : "tour", stamp))
 const runRoot = await mkdtemp(join(tmpdir(), "rove-tour-"))
@@ -63,7 +65,7 @@ async function pass(checkout: string, dir: string): Promise<{ shots: Shot[]; fai
   try {
     const homes = join(runRoot, "homes")
     await rm(homes, { recursive: true, force: true })
-    const result = await shoot({ checkout, out: dir, runRoot: homes, viewports, variants, filter, window, theme }, log)
+    const result = await shoot({ checkout, out: dir, runRoot: homes, viewports, variants, filter, window, theme: theme && themeIn(checkout) }, log)
     const sha = head(checkout)
     const note = `${result.shots.length} shots of ${sha}${flags.electron ? " in the Electron window" : ""}, ${new Date().toLocaleString()}.${result.failures.length ? ` ${result.failures.length} failed: ${result.failures.join("; ")}` : ""}`
     await writeIndex(dir, `Rove screenshot tour · ${sha}`, note, result.shots)
