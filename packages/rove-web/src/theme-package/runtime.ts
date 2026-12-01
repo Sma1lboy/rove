@@ -356,7 +356,6 @@ export function useThemePackages(): ThemePackageState {
 
 export function useActiveThemePackage(): ThemePackageSummary | null {
   const state = useStore(themePackageStore)
-  // Desktop only for now: on a phone the page is Rove's own, in the package's colours.
   const narrow = useNarrow()
   return state.disabledByCrash || narrow ? null : state.activePack
 }
