@@ -1,13 +1,7 @@
 import { approxCellWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
 
-// Cell measurement lives in the shared width module; re-exported here so
-// importers (tests, panes) reach it from one place.
 export { approxCellWidth }
 
-// There is no hover TOOLTIP: nothing feeds a SidebarHover and no renderer
-// consumes one. This module owns only the placement math, reused by the
-// right-click ContextMenu — same "a box of text lines pinned near the
-// pointer" problem.
 export const SIDEBAR_HOVER_TOOLTIP_Z_INDEX = 2750
 export const SIDEBAR_HOVER_TOOLTIP_MAX_WIDTH = 72
 

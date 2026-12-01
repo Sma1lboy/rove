@@ -1,4 +1,3 @@
-/** Per-PTY turn polling. Completion evidence must name this session's file. */
 import { createHash } from "node:crypto"
 import { type EngineScreenManifest, classifyScreen } from "@sma1lboy/rove-core/engine/screen-state.ts"
 import type { ChatTabTurnState, EngineTurnDetector } from "@sma1lboy/rove-core/engine/turn-detector.ts"
@@ -18,7 +17,6 @@ export interface TurnStatusIo {
 
 export interface TurnStatusOpts {
   readonly detector: Pick<EngineTurnDetector, "supportsCompletionMarkers" | "latestActivityInFile">
-  /** Current hook-confirmed identity. Missing identity never permits a directory scan. */
   readonly session: () => TurnSession | null
   readonly screenManifest?: EngineScreenManifest
 }
@@ -27,7 +25,6 @@ function sameSession(a: TurnSession | null, b: TurnSession | null): boolean {
   return a?.id === b?.id && a?.transcriptPath === b?.transcriptPath
 }
 
-/** Each loop owns one PTY. Session changes invalidate pending reads and completion baselines. */
 export function startTurnStatusPoll(opts: TurnStatusOpts, io: TurnStatusIo): () => void {
   let disposed = false
   let primed = false
@@ -110,7 +107,6 @@ export function startTurnStatusPoll(opts: TurnStatusOpts, io: TurnStatusIo): () 
       delay = nextTurnStatusPollDelay(delay, mtime > lastMtime, published)
       lastMtime = mtime
     } catch {
-      // A failed scoped read is unknown evidence, never a sibling's completion.
       delay = TURN_STATUS_POLL_MS
     } finally {
       if (!disposed) timer = setTimeout(() => void poll(), delay)

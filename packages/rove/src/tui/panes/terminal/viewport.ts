@@ -1,5 +1,3 @@
-/** Pure viewport math: the pane holds the full snapshot and renders only this window. */
-
 export interface ViewportRange {
   readonly start: number
   readonly end: number
@@ -14,7 +12,6 @@ export type ViewportWindow = { readonly epoch: number; readonly startLine: numbe
 
 export const FOLLOW_VIEWPORT: ViewportScrollState = { fallbackOffset: 0, anchor: null }
 
-/** `offset` lines back from the bottom (0 = follow); clamps at the top. */
 export function computeViewport(total: number, height: number, offset: number): ViewportRange {
   const h = Math.max(1, height)
   const end = Math.max(0, total - Math.max(0, offset))
@@ -22,7 +19,6 @@ export function computeViewport(total: number, height: number, offset: number): 
   return { start, end }
 }
 
-/** Resolve a historical viewport against a bounded snapshot that may slide while output streams. */
 export function resolveViewportScrollOffset(
   total: number,
   height: number,
@@ -37,7 +33,6 @@ export function resolveViewportScrollOffset(
   return Math.min(max, Math.max(0, total - (top + Math.max(1, height))))
 }
 
-/** Apply a user scroll and pin the resulting top row when the backend exposes stable line ids. */
 export function moveViewportScroll(
   state: ViewportScrollState,
   total: number,
@@ -54,7 +49,6 @@ export function moveViewportScroll(
   return { fallbackOffset: next, anchor }
 }
 
-/** Viewport-relative cursor; null outside the window or when scrolled back (no live cursor). */
 export function viewportCursor(
   cursor: { x: number; y: number } | null,
   offset: number,

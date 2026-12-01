@@ -1,5 +1,3 @@
-/** Snapshot refresh for {@link XtermTaskPty}: scrollback cache, anchor marker, snapshot metadata. */
-
 import type { TerminalStyleRewrite } from "@sma1lboy/rove-core/types/terminal-presentation.ts"
 import type { IMarker, Terminal as XtermHeadless } from "@xterm/headless"
 import type { CursorPos, TerminalRow, TerminalSnapshotWindow } from "./pty-types"
@@ -20,13 +18,11 @@ export type XtermSnapshotRefreshResult = {
   snapshot: readonly TerminalRow[]
   cursor: CursorPos | null
   snapshotWindow: TerminalSnapshotWindow | null
-  /** Parallel to `snapshot`: row i is a soft-wrap continuation of row i-1. */
   wrapped: RowWrapFlags
   changed: boolean
   cursorPending: boolean
 }
 
-/** Retain the previous flags array when the wrap layout did not move. */
 function sameFlags(previous: RowWrapFlags, next: readonly boolean[]): boolean {
   if (previous.length !== next.length) return false
   for (let i = 0; i < next.length; i++) if (previous[i] !== next[i]) return false
@@ -34,12 +30,8 @@ function sameFlags(previous: RowWrapFlags, next: readonly boolean[]): boolean {
 }
 
 export class XtermSnapshotEngine {
-  /** Frozen-scrollback conversion cache: absolute line id → converted row. */
   private readonly scrollbackCache = new Map<number, TerminalRow>()
-  /** Frozen rows' `isWrapped`, so the fast path never allocates a `getLine` wrapper. */
   private readonly wrappedCache = new Map<number, boolean>()
-  /** Last published flags — returned by reference when nothing changed, so a
-   *  consumer memoizing on them does not re-scan the ring every frame. */
   private wrapped: RowWrapFlags = []
   private anchor: IMarker | undefined
   private anchorId = 0
@@ -55,7 +47,6 @@ export class XtermSnapshotEngine {
     this.cursorSettlement = new TerminalCursorSettlement(platform)
   }
 
-  /** Drop the cache and anchor; called on resize/reflow or teardown. */
   invalidate(): void {
     this.scrollbackCache.clear()
     this.wrappedCache.clear()
@@ -67,8 +58,6 @@ export class XtermSnapshotEngine {
     this.cursorSettlement.reset()
   }
 
-  /** Rebuild the terminal snapshot, or return null when a synchronized-update
-   *  DCS sequence is mid-frame and the caller should re-queue. */
   refresh(
     term: XtermHeadless,
     rows: number,
@@ -152,15 +141,12 @@ export class XtermSnapshotEngine {
       const line = active.getLine(y)
       const minLast = !cursorHidden && y === cursorY ? active.cursorX - 1 : -1
       const previousRow = previousSnapshot[rowsOut.length]
-      // Verify cells before allocating chunks. This also handles scrolling
-      // when a saturated buffer keeps the same length and baseY.
       const row: TerminalRow =
         previousRow && xtermLineMatchesChunks(line, previousRow, minLast, styleRewrites)
           ? previousRow
           : line
             ? xtermLineToChunks(line, minLast, styleRewrites)
             : []
-      // The window's first row may continue a dropped row; treat it as a line start.
       const wraps = y > start && line?.isWrapped === true
       const stableRow = frozen ? reconcileTerminalRow(previousSnapshot[rowsOut.length], row) : row
       rowsOut.push(stableRow)

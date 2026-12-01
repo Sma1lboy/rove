@@ -23,7 +23,6 @@ export function reconcileTerminalRow(previous: TerminalRow | undefined, next: Te
   return previous && sameRow(previous, next) ? previous : next
 }
 
-/** Preserve row and snapshot identity when xterm parsed input but the rendered cells did not change. */
 export function reconcileTerminalRows(previous: readonly TerminalRow[], next: TerminalRow[]): readonly TerminalRow[] {
   if (previous.length !== next.length) return next
   let changed = false
@@ -35,7 +34,6 @@ export function reconcileTerminalRows(previous: readonly TerminalRow[], next: Te
   return changed ? next : previous
 }
 
-/** Cursor objects are recreated on every probe; retain the existing reference when their visible value is unchanged. */
 export function reconcileTerminalCursor(previous: CursorPos | null, next: CursorPos | null): CursorPos | null {
   if (previous === next) return previous
   if (previous && next && previous.x === next.x && previous.y === next.y) return previous

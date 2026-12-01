@@ -1,15 +1,3 @@
-/**
- * Terminal pane backends (`ROVE_TERMINAL_BACKEND`):
- *   - `hosted` (default, `pty-hosted.ts`): PTY lives in the standalone pty-host,
- *     so a session survives TUI exits AND daemon restarts, with scrollback.
- *   - `bun-pty`: Bun's native PTY in the TUI process.
- *   - `pipe`: for old Bun builds / unsupported platforms; no emulator, parsed via `sgr.ts`.
- *
- * The PTY backends feed headless xterm (`pty-xterm-base.ts`), whose cell grid
- * renders DIRECTLY to `Chunk[]` rows. Never re-serialize cells to ANSI and
- * re-parse: that round-trip is where render bugs lived.
- */
-
 import { embeddedTerminalEnv } from "@sma1lboy/rove-daemon/daemon/pty-env"
 import { HostedTaskPty } from "./pty-hosted"
 import { MockTaskPty } from "./pty-mock"
@@ -25,8 +13,6 @@ export type {
   TerminalRow,
   TerminalSnapshotWindow,
 } from "./pty-types"
-
-/* Bun PTY backend: a local child that dies with the TUI process. */
 
 export class BunTerminalTaskPty extends XtermTaskPty {
   private readonly proc: ReturnType<typeof Bun.spawn>
@@ -73,14 +59,10 @@ export class BunTerminalTaskPty extends XtermTaskPty {
   protected transportKill(): void {
     try {
       this.proc.terminal?.close()
-    } catch {
-      /* best effort */
-    }
+    } catch {}
     try {
       this.proc.kill("SIGTERM")
-    } catch {
-      /* best effort */
-    }
+    } catch {}
   }
 }
 

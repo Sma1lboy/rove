@@ -1,11 +1,3 @@
-/**
- * The sidebar's ~2s poll clock — one process-wide interval that runs only
- * while something subscribes. Rows fire their git polls from it without
- * rendering; a row whose output depends on the time (an age label, an
- * expiring token) subscribes through `useSyncExternalStore` and re-renders
- * alone. Same shape as `spinner-frame-store.ts`.
- */
-
 import { MAIN_BRANCH_POLL_MS } from "../panes/sidebar/view-core"
 
 type Listener = () => void
@@ -19,9 +11,7 @@ function tick(): void {
   for (const listener of listeners) {
     try {
       listener()
-    } catch {
-      /* one subscriber must not break the others */
-    }
+    } catch {}
   }
 }
 

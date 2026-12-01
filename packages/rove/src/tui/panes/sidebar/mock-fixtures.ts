@@ -1,16 +1,8 @@
-/**
- * Shared mock task fixtures for the sidebar smoke host.
- * Framework-free, so `src/tui-react/mock/host.tsx` (`dev:mock`) can render a
- * synthetic task list without a daemon, tasks.json, or real worktrees.
- * Paths point under /mock so the git pollers fail closed (chips hidden).
- */
-
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 
 const MOCK_SIDEBAR_REPO = "/mock/repos/rove"
 
-/** A representative task list: checkout session, running/pinned/backlog. */
 export function seedSidebarTasks(): readonly Task[] {
   const ts = "2026-07-01T00:00:00.000Z"
   const base = {
@@ -18,8 +10,6 @@ export function seedSidebarTasks(): readonly Task[] {
     createdAt: ts,
     updatedAt: ts,
   }
-  // Enough sibling projects to overflow the PROJECTS scrollbox — the mock
-  // host is the visual bench for project-list tunes (scrollbar, budgets).
   const extraProjects: Task[] = [
     "brand-studio",
     "foxscreen",

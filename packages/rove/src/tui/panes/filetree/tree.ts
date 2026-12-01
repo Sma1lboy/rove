@@ -1,19 +1,12 @@
-/** Directory tree for the file-tree pane; git-independent. */
-
 import { compareFileEntries } from "@sma1lboy/rove-core/lib/file-order.ts"
 
 export type TreeNode = {
-  /** Path segment (last component). Empty for the root. */
   name: string
-  /** Full path relative to worktree root. Empty for the root. */
   path: string
-  /** `buildTree` never yields empty dirs (paths end at files); filtering may. */
   isDir: boolean
   children: TreeNode[]
 }
 
-/** Nested tree from flat paths; root has empty name/path. Dirs first, then
- *  files, alphabetical within each (VS Code / Finder order). */
 export function buildTree(paths: readonly string[]): TreeNode {
   const root: TreeNode = { name: "", path: "", isDir: true, children: [] }
   const indexes = new Map<TreeNode, Map<string, TreeNode>>()
@@ -55,7 +48,6 @@ function sortTree(node: TreeNode): void {
   for (const c of node.children) sortTree(c)
 }
 
-/** Paths with no dot-named segment (`.github/x`, `src/.env` drop out). */
 export function withoutDotEntries(paths: readonly string[]): string[] {
   return paths.filter((p) => !p.split("/").some((seg) => seg.startsWith(".")))
 }

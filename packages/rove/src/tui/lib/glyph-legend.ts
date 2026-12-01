@@ -1,16 +1,9 @@
-/**
- * The help dialog's mark legend: which surface draws each `GlyphSet` mark,
- * in reading order. Keyed by every `GlyphSet` field, so a new mark fails
- * `tsc` until it is placed here or deliberately left out with `null`.
- */
-
 import type { GlyphSet } from "@sma1lboy/rove-core/lib/glyphs.ts"
 
 export type GlyphLegendGroup = "rows" | "inbox"
 
 export type GlyphLegendMark = keyof GlyphSet
 
-/** Theme color the surface draws the mark in. */
 export type GlyphLegendTone = "primary" | "warning" | "error" | "success" | "textMuted"
 
 type Placement = readonly [GlyphLegendGroup, GlyphLegendTone]
@@ -27,7 +20,6 @@ const PLACEMENT: Readonly<Record<GlyphLegendMark, Placement | null>> = {
   rateLimited: ["inbox", "warning"],
   dead: ["inbox", "error"],
   routineFailed: ["inbox", "error"],
-  // Only ever drawn beside a word that names it.
   running: null,
 }
 
@@ -44,7 +36,6 @@ export interface GlyphLegendSection {
   readonly rows: readonly GlyphLegendRow[]
 }
 
-/** The legend in `glyphs`' own marks; a spinner shows its first frame. */
 export function glyphLegendSections(glyphs: GlyphSet): GlyphLegendSection[] {
   const marks = Object.keys(PLACEMENT) as GlyphLegendMark[]
   return GROUP_ORDER.map((group) => ({

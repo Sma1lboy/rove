@@ -1,8 +1,3 @@
-/**
- * `./sgr.ts` `Chunk` → opentui `TextChunk`. Separate so `sgr.ts` stays
- * opentui-free: vitest chokes on opentui's tree-sitter `.scm` assets.
- */
-
 import { RGBA } from "@opentui/core"
 import type { TextChunk } from "@opentui/core"
 import type { Chunk, RGB } from "./sgr"
@@ -22,11 +17,6 @@ function toTextChunk(c: Chunk): TextChunk {
   }
 }
 
-/**
- * Flatten per-row chunks into one `StyledText` joined by `\n`. ONE `<text>`
- * keeps cursor math (`screenY + cursor.y`) on the right row; per-row
- * `<text>` breaks it, since flex children needn't be exactly one row each.
- */
 export function rowsToStyledText(rows: readonly (readonly Chunk[])[]): TextChunk[] {
   const chunks: TextChunk[] = []
   for (let i = 0; i < rows.length; i++) {

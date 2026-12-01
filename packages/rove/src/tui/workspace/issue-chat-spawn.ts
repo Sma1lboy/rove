@@ -1,14 +1,3 @@
-/**
- * Kanban "Start" spawns: fed to `PtyRegistry.acquire` so the engine LAUNCHES
- * now, not on first visit (placement grammar: `state/issue-chat.ts`).
- *
- * Mirrors `TerminalTabs`' first-tab spawn exactly (`initialTabs()` + pinned
- * session id + `engineTabSpawnFor`) so a later visit ATTACHES to the same
- * `tabPtyKey`. `tabsSnapshot` (spawned=true), written to
- * `terminalTabs.<taskId>`, makes the visit rehydrate onto this session and
- * `--resume` it after a host restart.
- */
-
 import { withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { interactiveEngineCommand } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 
@@ -27,30 +16,22 @@ import { terminalDrawsKitty } from "../lib/terminal-graphics"
 import { defaultShell } from "../panes/terminal/pty-types"
 
 export interface IssueChatBackgroundSpawn {
-  /** Registry key for the task's first engine tab (`taskId::tab-1`). */
   readonly ptyKey: string
   readonly command: readonly string[]
   readonly initialInput?: string
-  /** Paste-delivery vendor (kimi): the prompt is pasted post-spawn, not in argv. */
   readonly firstMessage?: string
-  /** Engine binary name for the first-message engine-up probe. */
   readonly engineBin?: string
-  /** Persist to `terminalTabsKey(taskId)` so a visit attaches, not respawns. */
   readonly tabsSnapshot: TabsState
 }
 
-/** Compose the headless first-tab engine launch for a story's new task. */
 export function buildIssueChatBackgroundSpawn(input: {
   issue: Issue
   taskId: string
   repoRoot: string
   worktreePath: string
   vendor: VendorId
-  /** Shell-ready `rove api` prefix for the prompt's status protocol. */
   api: string
-  /** The task's kind (default `task`); a child sharing a `dir` task's checkout is `dir`. */
   kind?: "task" | "dir"
-  /** Replaces the worktree story prompt (the `project` placement's variant). */
   prompt?: string
   shell?: string
 }): IssueChatBackgroundSpawn {
@@ -77,14 +58,7 @@ export function buildIssueChatBackgroundSpawn(input: {
   }
 }
 
-/**
- * `project` placement: a story tab APPENDED to an existing task. `tab` is
- * persisted spawned=true (`appendBackgroundEngineTab`), so compose from its
- * unspawned view (fresh `--session-id`, prompt) in a SYNTHETIC one-tab state
- * that passes the first-tab prompt policy (the real tab-1 already spawned).
- */
 export function buildIssueTabSpawn(input: {
-  /** The task hosting the tab + its checkout. */
   taskId: string
   repoRoot: string
   worktreePath: string

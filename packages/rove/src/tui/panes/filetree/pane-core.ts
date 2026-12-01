@@ -1,10 +1,7 @@
-/** Framework-free file tree logic: pure functions over `Row`, plus one fs.watch helper. */
-
 import { watch } from "node:fs"
 import type { FileStatus } from "@sma1lboy/rove-core/worktree/git-status.ts"
 import type { Row } from "./rows"
 
-/** Colour role, not a color, so a theme switch recolours existing rows; `added`/`removed` are the diff pair. */
 export function statusToken(s: FileStatus): "warning" | "added" | "removed" | "textMuted" | "info" {
   switch (s) {
     case "M":
@@ -23,14 +20,9 @@ export function statusToken(s: FileStatus): "warning" | "added" | "removed" | "t
   }
 }
 
-/**
- * One sentence from a `git.ts` error (`git ls-files ... (cwd=/foo) exited with
- * code 128: fatal: …`). `t` is the caller's reactive translate fn.
- */
 export function summarizeGitError(raw: string, t: (key: string) => string): string {
   const kind = classifyGitError(raw)
   if (kind) return t(`files.error.${kind}`)
-  // Fallback: strip the leading `git <args> (cwd=...)` boilerplate.
   const colon = raw.indexOf(": ")
   if (colon >= 0 && raw.startsWith("git ")) return raw.slice(colon + 2).trim() || t("files.error.gitFailed")
   return raw.trim() || t("files.error.gitFailed")
@@ -38,7 +30,6 @@ export function summarizeGitError(raw: string, t: (key: string) => string): stri
 
 type GitErrorKind = "notGitRepo" | "pathMissing" | "permissionDenied" | "gitNotInstalled"
 
-/** The recognised shape of `raw`, or null when only the generic fallback fits. */
 function classifyGitError(raw: string): GitErrorKind | null {
   const m = raw.toLowerCase()
   if (m.includes("not a git repository")) return "notGitRepo"
@@ -48,13 +39,11 @@ function classifyGitError(raw: string): GitErrorKind | null {
   return null
 }
 
-/** Offer `r` only where a retry can change the answer; not for no-repo or no-git. */
 export function gitErrorIsRetryable(raw: string): boolean {
   const kind = classifyGitError(raw)
   return kind !== "notGitRepo" && kind !== "gitNotInstalled"
 }
 
-/** `+N` / `-N` column widths (sign included) across visible rows, so `-` columns align. */
 export type StatWidths = { added: number; deleted: number }
 
 export function computeStatWidths(rows: readonly Row[]): StatWidths {
@@ -68,16 +57,12 @@ export function computeStatWidths(rows: readonly Row[]): StatWidths {
   return { added, deleted }
 }
 
-/** Cells left for a Changes-tab path; tail-truncated so only leading dirs elide. */
 export function computePathBudget(paneWidth: number, w: StatWidths): number {
   const stats = (w.added > 0 ? w.added + 1 : 0) + (w.deleted > 0 ? w.deleted + 1 : 0)
-  // row padding (2) + status glyph (1) + gap (1) + stats + scrollbar (1) + slack (1).
   return Math.max(8, paneWidth - 6 - stats)
 }
 
-/** A missing count renders as blanks so columns stay aligned. */
 export function statCell(value: number | null | undefined, width: number, sign: "+" | "-"): string {
-  // U+2212 minus, as the sidebar's −N; same 1-cell width as "-".
   const glyph = sign === "-" ? "−" : sign
   return value == null ? " ".repeat(width) : `${glyph}${value}`.padStart(width)
 }
@@ -89,12 +74,8 @@ export function toggleDir(expanded: ReadonlySet<string>, path: string): Readonly
   return next
 }
 
-/** Hierarchy keypress result; callers treat `null` as no-op. */
 export type NavAction = { type: "expand" | "collapse"; path: string } | { type: "cursor"; index: number }
 
-/** `l`: expand a closed dir, step into an open one, no-op on files — purely
- * structural so roaming never pulls a file into preview (`enter` opens).
- * Changes-tab untracked dirs (status rows with `fileCount`) behave the same. */
 export function expandOrDescendAction(rows: readonly Row[], cursorIndex: number): NavAction | null {
   const row = rows[cursorIndex]
   if (!row) return null
@@ -109,8 +90,6 @@ export function expandOrDescendAction(rows: readonly Row[], cursorIndex: number)
   return null
 }
 
-/** `h`: collapse an open dir, else jump to the parent dir. Changes-tab
- * untracked dirs collapse too; flat-list status rows have no parent and no-op. */
 export function collapseOrParentAction(rows: readonly Row[], cursorIndex: number): NavAction | null {
   const row = rows[cursorIndex]
   if (!row) return null
@@ -129,7 +108,6 @@ export function collapseOrParentAction(rows: readonly Row[], cursorIndex: number
   return null
 }
 
-/** scrollTop keeping the cursor visible (rows are height 1, so y = index); null = don't scroll. */
 export function followScrollTop(scrollTop: number, viewportHeight: number, cursorIndex: number): number | null {
   if (viewportHeight <= 0) return null
   if (cursorIndex < scrollTop) return cursorIndex
@@ -137,7 +115,6 @@ export function followScrollTop(scrollTop: number, viewportHeight: number, curso
   return null
 }
 
-/** `.git` internals and node_modules churn are noise. */
 export function watchEventRelevant(filename: string): boolean {
   if (filename === ".git" || filename.startsWith(".git/") || filename.startsWith(".git\\")) return false
   if (filename.startsWith("node_modules/") || filename.startsWith("node_modules\\")) return false
@@ -146,16 +123,6 @@ export function watchEventRelevant(filename: string): boolean {
 
 type EventedWatcher = ReturnType<typeof watch> & { on(event: "error", listener: (err: Error) => void): void }
 
-/**
- * Recursive worktree watch, trailing debounce; returns a disposer. Errors
- * degrade to manual `r`. Callers honor `ROVE_FILETREE_WATCH=0` for repos too
- * big to watch.
- *
- * Known window, deliberately open: macOS FSEvents arms asynchronously, so a
- * write right after this call may be missed. Stat-polling a whole worktree
- * (as the daemon's single-file watchers do) is disproportionate for a
- * best-effort pane; a miss is stale until the next event or `r`.
- */
 export function watchWorktree(path: string, onChange: () => void, debounceMs = 500): () => void {
   let debounceTimer: ReturnType<typeof setTimeout> | null = null
   let watcher: EventedWatcher | null = null
@@ -169,12 +136,8 @@ export function watchWorktree(path: string, onChange: () => void, debounceMs = 5
         onChange()
       }, debounceMs)
     }) as EventedWatcher
-    watcher.on("error", () => {
-      // Swallowed: `r` is the escape hatch.
-    })
-  } catch {
-    // Unwatchable path: manual refresh only.
-  }
+    watcher.on("error", () => {})
+  } catch {}
   return () => {
     if (debounceTimer != null) clearTimeout(debounceTimer)
     if (watcher != null) watcher.close()

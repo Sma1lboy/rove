@@ -10,11 +10,6 @@ import type { CellPixelSize } from "../../lib/cell-pixel-size"
 import type { CursorPos, TerminalRow } from "./pty-types"
 import { type XtermLineLike, xtermLineMatchesChunks } from "./xterm-chunks"
 
-/**
- * Wire xterm's outbound channels: query replies (`onData` — DA, CPR, DSR
- * answers MUST reach the child's stdin, or engines probing at startup take
- * broken redraw paths) and OSC 0/2 titles for the tab strip.
- */
 export function wireXtermChannels(
   term: XtermHeadless,
   hooks: { onReply(data: string): void; onTitle(title: string): void },
@@ -23,8 +18,6 @@ export function wireXtermChannels(
   term.onTitleChange(hooks.onTitle)
 }
 
-/** Answer OSC 10/11 in local xterm-backed terminals. Hosted PTYs disable
- * this because their process-owning host answers even with no TUI attached. */
 export function wireXtermDefaultColorQueries(
   term: XtermHeadless,
   colors: TerminalDefaultColors | undefined,
@@ -40,7 +33,6 @@ export function wireXtermDefaultColorQueries(
   }
 }
 
-/** Answer `CSI 16 t` (cell size in pixels) with the GUI's measured size; unanswered when unknown, never guessed. */
 export function wireXtermCellSizeQuery(
   term: XtermHeadless,
   cellPixelSize: () => CellPixelSize | null,
@@ -74,7 +66,6 @@ type ActiveBufferLike = {
   getLine(index: number): XtermLineLike | undefined
 }
 
-/** Narrow adapter around xterm's internal dirty-row event; unsupported versions safely fall back to full checks. */
 export class XtermRefreshTracker {
   private dirty: DirtyRows | null = null
   private readonly subscription: Disposable | null
@@ -153,24 +144,12 @@ function sameMeta(a: SnapshotMeta, b: SnapshotMeta): boolean {
   return a.type === b.type && a.baseY === b.baseY && a.length === b.length && a.start === b.start
 }
 
-/**
- * The rebuild path's absolute-id view of frozen scrollback, letting verify
- * skip rows that provably can't have changed. Synchronized-output engines
- * (DECSET 2026: claude, codex) end every frame with a rangeless refresh
- * (`{kind:"all"}`), so without this verify walks the whole window each
- * refresh — measured 0.63ms at 1000-row scrollback (3.9% of a core at the
- * 62.5Hz cap), paid before reaching the rows that actually differ.
- */
 export interface FrozenScrollback {
-  /** Rows below this index have scrolled out of the viewport. */
   readonly baseY: number
-  /** Offset turning a buffer index into the anchor-relative absolute line id. */
   readonly absBase: number
-  /** The rebuild path's absolute-id -> row cache. */
   readonly cache: ReadonlyMap<number, TerminalRow>
 }
 
-/** Exact, allocation-light proof that xterm's dirty rows still render to the published snapshot. */
 export function dirtyRowsMatchSnapshot(
   active: ActiveBufferLike,
   snapshot: readonly TerminalRow[],
@@ -189,15 +168,9 @@ export function dirtyRowsMatchSnapshot(
     last = Math.min(last, active.baseY + dirty.end)
   }
   const cursorY = active.baseY + active.cursorY
-  // Bottom-up: output changes near the cursor, so a frame that did change fails on its first rows instead of its last.
   for (let y = last; y >= first; y--) {
     const row = snapshot[y - currentMeta.start]
     if (!row) return false
-    // xterm never edits a scrolled-out line (only trims top / appends), so a
-    // frozen row cached under its ABSOLUTE id can't have changed. The
-    // identity compare keeps this sound across a shift `sameMeta` can't see
-    // (saturated buffer: meta constant while content scrolls): the id →
-    // index mapping moves, the compare fails, and we fall to full rebuild.
     if (frozen && y < frozen.baseY && frozen.cache.get(frozen.absBase + y) === row) continue
     const minLast = !cursorHidden && y === cursorY ? active.cursorX - 1 : -1
     if (!xtermLineMatchesChunks(active.getLine(y), row, minLast, styleRewrites)) return false

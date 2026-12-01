@@ -1,6 +1,3 @@
-/** Shared xterm-headless emulation for local and daemon-hosted PTYs.
- * Subclasses supply {@link feed}; VT behavior and snapshots live here once. */
-
 import { profileSpan, profileTick } from "@sma1lboy/rove-core/lib/render-profile.ts"
 import { persistedScrollbackRows } from "@sma1lboy/rove-core/state/scrollback.ts"
 import { Unicode11Addon } from "@xterm/addon-unicode11"
@@ -31,7 +28,6 @@ import {
   wireXtermDefaultColorQueries,
 } from "./xterm-refresh"
 
-/** Coalesce non-visual consumers that have no renderer to schedule work. */
 export const SNAPSHOT_COALESCE_MS = Math.round(1000 / hostTargetFps())
 
 export abstract class XtermTaskPty implements TaskPtyLike {
@@ -43,28 +39,18 @@ export abstract class XtermTaskPty implements TaskPtyLike {
   private cursor: CursorPos | null = null
   private snapshotWindow: TerminalSnapshotWindow | null = null
   private snapshotWrapped: RowWrapFlags = []
-  /** Output arrived unsubscribed: rebuild lazily on capture()/subscribe, so
-   * background sessions don't re-convert grid+scrollback at output cadence
-   * for the 1.5s turn poll. */
   private snapshotDirty = false
   private readonly snapshotEngine: XtermSnapshotEngine
   private _title: string | null = null
-  /** Epoch ms since zero data subscribers; null while watched. Starts
-   * "unwatched now" so a never-subscribed handle ages toward the park sweep.
-   * See `TaskPtyLike.unwatchedSinceMs`. */
   private _unwatchedSince: number | null = Date.now()
   private _killed = false
-  /** True while a replay parses; cleared in that write's callback, which
-   * xterm fires after its parse and before any later chunk's. */
   private muteReplies = false
   protected cols: number
   protected rows: number
   private cancelRefresh: (() => void) | null = null
   private readonly scheduleRefresh: TerminalRefreshScheduler | undefined
-  /** Last refresh ATTEMPT (coalesce leading edge); 0 = never, so the first output draws immediately. */
   private lastRefreshAt = 0
   private readonly refreshTracker: XtermRefreshTracker
-  /** From Settings → General → Terminal at construction; fixed for this PTY's lifetime. */
   private readonly scrollbackRows: number
   private readonly graphicsFilter = new KittyGraphicsFilter()
 
@@ -74,8 +60,6 @@ export abstract class XtermTaskPty implements TaskPtyLike {
     this.scheduleRefresh = opts.scheduleRefresh
     this.cols = opts.cols ?? DEFAULT_COLS
     this.rows = opts.rows ?? DEFAULT_ROWS
-    // Restored (parked) screens bring their title — serialize streams don't
-    // carry OSC titles; the tab strip must not flash "shell" on wake.
     if (opts.restore?.title) this._title = opts.restore.title
     this.scrollbackRows = opts.scrollback ?? persistedScrollbackRows()
     this.term = new XtermHeadless({
@@ -83,13 +67,9 @@ export abstract class XtermTaskPty implements TaskPtyLike {
       cols: this.cols,
       rows: this.rows,
       scrollback: this.scrollbackRows,
-      // xterm only runs a custom `CSI t` handler for ops enabled here; ours is the sole responder.
       windowOptions: { getCellSizePixels: true },
     })
     this.snapshotEngine = new XtermSnapshotEngine(opts.alternateScreenStyleRewrites)
-    // Unicode 11 width tables: the default (Unicode 6) measures emoji as ONE
-    // cell while modern apps — and rove's cursor-overlay math in
-    // lib/display-width.ts — measure TWO; emoji desynced cursor/wrap.
     this.term.loadAddon(new Unicode11Addon())
     this.term.unicode.activeVersion = "11"
     this.refreshTracker = new XtermRefreshTracker(this.term)
@@ -98,14 +78,9 @@ export abstract class XtermTaskPty implements TaskPtyLike {
       if (this._killed || this.muteReplies) return
       try {
         this.transportWrite(data)
-      } catch {
-        /* best effort — child may have exited */
-      }
+      } catch {}
     }
     wireXtermChannels(this.term, {
-      // Replay-triggered replies answer past (already-answered) queries;
-      // re-sending injects stray CPR/DA into stdin (scrambles claude).
-      // `muteReplies` drops them; live replies flow.
       onReply: reply,
       onTitle: (title) => {
         if (!title || title === this._title) return
@@ -119,11 +94,8 @@ export abstract class XtermTaskPty implements TaskPtyLike {
     wireXtermCellSizeQuery(this.term, () => terminalGraphics()?.cellPixelSize ?? null, reply)
   }
 
-  /** Send input bytes to the child over this backend's transport. */
   protected abstract transportWrite(data: string): void
-  /** Propagate a resize to the child's PTY. */
   protected abstract transportResize(cols: number, rows: number): void
-  /** End the child (kill()-path only — never called on observed exits). */
   protected abstract transportKill(): void
 
   get killed(): boolean {
@@ -156,9 +128,7 @@ export abstract class XtermTaskPty implements TaskPtyLike {
     if (this._title) {
       try {
         cb(this._title)
-      } catch {
-        /* one listener must not break the others */
-      }
+      } catch {}
     }
     return off
   }
@@ -168,16 +138,10 @@ export abstract class XtermTaskPty implements TaskPtyLike {
     let bracketed = false
     try {
       bracketed = this.term.modes.bracketedPasteMode === true
-    } catch {
-      /* mode probe is best-effort */
-    }
+    } catch {}
     this.write(bracketed ? `\x1b[200~${text}\x1b[201~` : text)
   }
 
-  /** Mouse gestures are DELIVERED here but DECIDED in `xterm-input-modes.ts`:
-   *  whether the program wants this event at all is a question about its
-   *  mode state, and a null answer means Rove keeps the gesture for itself
-   *  (scrollback, selection). */
   wheel(direction: "up" | "down", col: number, row: number, shift = false): boolean {
     return this.emit(this._killed ? null : wheelSequence(this.term, direction, col, row, shift))
   }
@@ -192,8 +156,6 @@ export abstract class XtermTaskPty implements TaskPtyLike {
     return this.emit(this._killed ? null : mouseButtonSequence(this.term, kind, button, col, row, modifiers))
   }
 
-  /** Write `seq` to the child when there is one; the boolean is "the program
-   *  took this gesture", which is what the pane branches on. */
   private emit(seq: string | null): boolean {
     if (seq === null) return false
     this.write(seq)
@@ -205,16 +167,13 @@ export abstract class XtermTaskPty implements TaskPtyLike {
   }
 
   onData(cb: DataListener): () => void {
-    // Refresh before registering so the lazy rebuild cannot double-notify.
     this.ensureFreshSnapshot()
     const off = this.listeners.addData(cb)
     this._unwatchedSince = null
     if (this.snapshot.length > 0) {
       try {
         cb(this.snapshot, this.cursor, this.snapshotWindow, this.snapshotWrapped)
-      } catch {
-        /* one listener must not break the others */
-      }
+      } catch {}
     }
     return () => {
       off()
@@ -230,7 +189,6 @@ export abstract class XtermTaskPty implements TaskPtyLike {
     return this._unwatchedSince
   }
 
-  /** Park-capture accessors for persistent backends (see `HostedTaskPty.capturePark`). */
   protected get windowTitle(): string | null {
     return this._title
   }
@@ -239,9 +197,6 @@ export abstract class XtermTaskPty implements TaskPtyLike {
     return this.scrollbackRows
   }
 
-  /** Emulator-only resize for the wake feed: the serialized stream must be
-   *  parsed at its capture geometry; the child is NOT resized (the host
-   *  already runs it at the pane's current size). */
   protected resizeEmulator(cols: number, rows: number): void {
     this.cols = cols
     this.rows = rows
@@ -260,7 +215,6 @@ export abstract class XtermTaskPty implements TaskPtyLike {
     this.rows = rows
     try {
       this.term.resize(cols, rows)
-      // Reflow rewraps history — every cached scrollback row is stale.
       this.invalidateScrollbackCache()
       this.transportResize(cols, rows)
       this.refreshTracker.markAll()
@@ -294,7 +248,6 @@ export abstract class XtermTaskPty implements TaskPtyLike {
     return this.snapshotWrapped
   }
 
-  /** Rebuild a lazily-deferred snapshot unless synchronized output is mid-frame. */
   private ensureFreshSnapshot(): void {
     if (!this.snapshotDirty || this._killed) return
     this.refreshSnapshot()
@@ -305,14 +258,10 @@ export abstract class XtermTaskPty implements TaskPtyLike {
     this.markDead(true)
   }
 
-  /** Pass bytes, not decoded strings: xterm's streaming UTF-8 decoder
-   * reassembles a glyph split across chunks; per-chunk decoding corrupts it. */
   protected feed(data: string | Uint8Array): void {
     this.feedInternal(data, false)
   }
 
-  /** Replay chunk: auto-replies muted for exactly its parse (FIFO order puts
-   * the un-mute between it and any later live chunk). */
   protected feedReplay(data: string | Uint8Array): void {
     this.feedInternal(data, true)
   }
@@ -328,15 +277,12 @@ export abstract class XtermTaskPty implements TaskPtyLike {
     })
   }
 
-  /** Graphics APCs go to the GUI's terminal (live and replay alike, so a reattach redraws); xterm gets the rest. */
   private liftGraphics(data: string | Uint8Array): string | Uint8Array {
     const write = terminalGraphics()?.writeKitty
     return write ? this.graphicsFilter.push(data, write) : data
   }
 
   private queueRefresh(): void {
-    // No subscriber → don't pay the full grid+scrollback conversion at
-    // output cadence; mark stale and rebuild on capture()/subscribe.
     if (this.listeners.dataCount === 0) {
       this.snapshotDirty = true
       return
@@ -350,7 +296,6 @@ export abstract class XtermTaskPty implements TaskPtyLike {
       })
       return
     }
-    // Non-visual subscribers still get immediate idle echoes and bounded bursts.
     const since = Date.now() - this.lastRefreshAt
     if (since >= SNAPSHOT_COALESCE_MS) {
       this.refreshSnapshot()
@@ -371,10 +316,6 @@ export abstract class XtermTaskPty implements TaskPtyLike {
   private refreshSnapshot(): void {
     if (this._killed) return
     this.cancelQueuedRefresh()
-    // Stamped on the ATTEMPT, not on success: the `result === null`
-    // half-painted path below re-queues, and a leading edge that only moved
-    // on success would find the period still elapsed and re-enter
-    // synchronously, forever.
     this.lastRefreshAt = Date.now()
     const result = profileSpan("refresh", () =>
       this.snapshotEngine.refresh(
@@ -388,9 +329,6 @@ export abstract class XtermTaskPty implements TaskPtyLike {
       ),
     )
     if (result === null) {
-      // Don't snapshot a half-painted frame. Self-reschedule rather than
-      // relying solely on the closing write's callback — under rapid redraws
-      // a new sync block can open before that write lands, bouncing forever.
       this.queueRefresh()
       return
     }
@@ -408,15 +346,10 @@ export abstract class XtermTaskPty implements TaskPtyLike {
     this.listeners.publishData(this.snapshot, this.cursor, this.snapshotWindow, this.snapshotWrapped)
   }
 
-  /** Free cell buffers now (the point of parking). capture() still serves the
-   *  cached snapshot — term paths guard on `_killed` — so the dead-shell
-   *  banner shows the final screen. */
   private disposeEmulator(): void {
     try {
       this.term.dispose()
-    } catch {
-      /* already disposed */
-    }
+    } catch {}
   }
 
   protected markDead(killProcess: boolean): void {
@@ -428,27 +361,17 @@ export abstract class XtermTaskPty implements TaskPtyLike {
     if (killProcess) {
       try {
         this.transportKill()
-      } catch {
-        /* best effort */
-      }
+      } catch {}
     }
     const exitCbs = this.listeners.drainExits()
     this.listeners.clearData()
     for (const cb of exitCbs) {
       try {
         cb()
-      } catch {
-        /* one listener must not break the others */
-      }
+      } catch {}
     }
   }
 
-  /**
-   * Mark this handle dead WITHOUT firing exit listeners or touching the
-   * child — the detach path (app teardown wants the daemon-hosted child
-   * to keep running, and must not trigger dead-shell UI reactions
-   * mid-teardown). Local-only backends fall back to kill().
-   */
   protected silentDispose(): void {
     this._killed = true
     this.cancelQueuedRefresh()

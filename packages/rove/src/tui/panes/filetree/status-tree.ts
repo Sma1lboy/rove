@@ -1,5 +1,3 @@
-/** Changes tab as a folder tree: status entries grouped under their directories. */
-
 import { compareFileEntries } from "@sma1lboy/rove-core/lib/file-order.ts"
 import type { StatusEntry } from "@sma1lboy/rove-core/worktree/git-status.ts"
 import type { Row } from "./rows"
@@ -7,7 +5,6 @@ import type { Row } from "./rows"
 type DirNode = {
   path: string
   dirs: Map<string, DirNode>
-  /** Leaves: changed files, and untracked dirs (path ends `/`). */
   leaves: StatusEntry[]
 }
 
@@ -38,12 +35,6 @@ function buildDirTree(entries: readonly StatusEntry[]): DirNode {
   return root
 }
 
-/**
- * Tree rows for the Changes tab. A folder is a `dir` row, open unless its path
- * is in `folded` (new folders show their changes). A folder whose only content
- * is one folder joins it on one row (`src/tui/panes`), so deep repos stay short.
- * Untracked-dir rows open from `expandedUntracked`, as in the flat list.
- */
 export function statusTreeRows(
   entries: readonly StatusEntry[],
   folded: ReadonlySet<string>,
