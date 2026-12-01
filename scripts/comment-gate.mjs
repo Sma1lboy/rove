@@ -92,8 +92,12 @@ if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const base = git(["merge-base", paths[0] ?? "origin/main", "HEAD"]).trim()
     const js = (text, f) =>
       ts
-        .transpileModule(text, { fileName: f, compilerOptions: { removeComments: true, target: 99, module: 99, jsx: 1 } })
+        .transpileModule(text, {
+          fileName: f,
+          compilerOptions: { removeComments: true, target: 99, module: 99, jsx: 1 },
+        })
         .outputText.replace(/\s+/g, "")
+        .replace(/,(?=[\])}])/g, "")
     const changed = git(["diff", "--name-only", "--diff-filter=M", base]).split("\n")
     const differs = changed.filter((f) => SOURCE.test(f) && js(git(["show", `${base}:${f}`]), f) !== js(read(f), f))
     for (const f of differs) console.error(`${f}: compiles to different JavaScript than at ${base.slice(0, 10)}`)
@@ -114,7 +118,8 @@ if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
         console.error(`${f}:${c.line}: comment in a comment-free path: ${c.text.split("\n")[0].slice(0, 80)}`)
         bad++
       }
-    if (bad) console.error("Say it in the code, or record the decision in docs/adr. .claude/skills/delete-comment/SKILL.md")
+    if (bad)
+      console.error("Say it in the code, or record the decision in docs/adr. .claude/skills/delete-comment/SKILL.md")
     process.exit(bad ? 1 : 0)
   }
 }
