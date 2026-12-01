@@ -1,6 +1,3 @@
-// AudioWorklet for dictation capture, loaded by URL (`dictation.ts`): the bridge page's CSP allows
-// `script-src 'self'` and no blob:, while through the relay it arrives as a blob: (`bridgeScriptUrl`).
-
 class RoveCapture extends AudioWorkletProcessor {
   constructor() {
     super()
@@ -18,7 +15,6 @@ class RoveCapture extends AudioWorkletProcessor {
       }
       this.buf.set(channel, this.n)
       this.n += channel.length
-      // One message per 2048 frames: chatty enough for a level meter, quiet enough to stay cheap.
       if (this.n >= 2048) {
         this.port.postMessage(this.buf.slice(0, this.n))
         this.n = 0

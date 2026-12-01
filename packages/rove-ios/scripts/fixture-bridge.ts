@@ -1,22 +1,3 @@
-// A canned-answer bridge on :7896 (token "fixture") that serves the SAME file the app's in-app demo
-// bridge answers from: Sources/RoveMobile/Demo/demo-fixture.json. It exists to look at states the
-// sandbox cannot produce (stale daemon, warn/ok quota meters, plugins, GitHub issues, every routine
-// run tone, a need-you card floating on the board) and to run PagesFixtureTests and KeyboardStateTests.
-//   bun packages/rove-ios/scripts/fixture-bridge.ts
-//   TEST_RUNNER_ROVE_FIXTURE_URL=ws://127.0.0.1:7896/?token=fixture
-//
-// Every request it receives is recorded; `GET /log` (same bearer token) returns them as
-// [{op, args}] oldest first, `DELETE /log` clears it. KeyboardStateTests reads `term.resize` and
-// `term.input` from there.
-//
-// Fixture format (resolved identically by Demo/DemoFixture.swift):
-//   top level      { "<op>": <result> }; an op that is missing answers {}.
-//   $by            { "$by": "taskId" | ["taskId","tabId"], "T-1": <result>, "T-1:tab-1": …, "*": <fallback> }
-//                  picks the result by the request's args (composite keys join with ":").
-//   $same_as       { "$same_as": "<op>" } answers like another op.
-//   $ago_min / $in_min   { "$ago_min": 5 } is an ISO-8601 time 5 minutes before now; with
-//                  "$as": "ms" it is epoch milliseconds instead.
-//   $b64           { "$b64": "text" } is the base64 of the UTF-8 text (terminal replays).
 import fixture from "../Sources/RoveMobile/Demo/demo-fixture.json"
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
@@ -36,7 +17,6 @@ function resolve(value: Json, now: number): Json {
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v, now)]))
 }
 
-/** The answer for one request: look the op up, follow `$same_as`, pick by `$by`, resolve times. */
 export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   let entry: Json = ops[op] ?? {}
   if (entry !== null && typeof entry === "object" && !Array.isArray(entry) && typeof entry.$same_as === "string") {
@@ -53,29 +33,60 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     : result
 }
 
-/** Served only here: the in-app demo's rows also draw Android's golden images. */
 function failingChecksRow(now: number): Obj {
   const pr = { number: 240, lifecycle: "open", checkState: "failing", url: "https://example.test/pull/240" }
   const at = resolve({ $ago_min: 30 }, now)
   return {
-    id: "T-FAIL", kind: "task", status: "in_review", repo: "/work/marketing-site", deleting: false, pinned: false,
-    pr, report: null, title: "Compress hero images", branch: "chore/hero-images", group: "other", rank: 9, order: 9,
-    activity: null, engine: { id: "claude", name: "Claude" }, changes: { added: 3, deleted: 3, ahead: 1, behind: 0 },
-    createdAt: at, updatedAt: at,
+    id: "T-FAIL",
+    kind: "task",
+    status: "in_review",
+    repo: "/work/marketing-site",
+    deleting: false,
+    pinned: false,
+    pr,
+    report: null,
+    title: "Compress hero images",
+    branch: "chore/hero-images",
+    group: "other",
+    rank: 9,
+    order: 9,
+    activity: null,
+    engine: { id: "claude", name: "Claude" },
+    changes: { added: 3, deleted: 3, ahead: 1, behind: 0 },
+    createdAt: at,
+    updatedAt: at,
   }
 }
 
-/** Held for a later start, with two PRs its session opened elsewhere. */
 function laterRow(now: number): Obj {
   const at = resolve({ $ago_min: 50 }, now)
   const pr = (number: number, checkState: string, title: string) => ({
-    number, title, lifecycle: "open", checkState, url: `https://example.test/docs/pull/${number}`,
+    number,
+    title,
+    lifecycle: "open",
+    checkState,
+    url: `https://example.test/docs/pull/${number}`,
   })
   return {
-    id: "T-LATER", kind: "task", status: "todo", repo: "/work/marketing-site", deleting: false, pinned: false,
-    pr: null, report: null, title: "Refresh pricing copy", branch: "copy/pricing", group: "idle", rank: 10, order: 10,
-    activity: null, engine: { id: "claude", name: "Claude" }, startsAt: resolve({ $in_min: 90 }, now),
-    sessionPrs: [pr(31, "passing", "Pricing table"), pr(32, "pending", "FAQ wording")], createdAt: at, updatedAt: at,
+    id: "T-LATER",
+    kind: "task",
+    status: "todo",
+    repo: "/work/marketing-site",
+    deleting: false,
+    pinned: false,
+    pr: null,
+    report: null,
+    title: "Refresh pricing copy",
+    branch: "copy/pricing",
+    group: "idle",
+    rank: 10,
+    order: 10,
+    activity: null,
+    engine: { id: "claude", name: "Claude" },
+    startsAt: resolve({ $in_min: 90 }, now),
+    sessionPrs: [pr(31, "passing", "Pricing table"), pr(32, "pending", "FAQ wording")],
+    createdAt: at,
+    updatedAt: at,
   }
 }
 

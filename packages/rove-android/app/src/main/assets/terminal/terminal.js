@@ -1,5 +1,4 @@
 'use strict';
-// iOS Theme.Terminal: espresso background on the dark tokens, the claude-theme ANSI 0-15 palette, Maple Mono NF at 13.
 const ansi = ['#141413', '#ec6f74', '#9aca86', '#e8c96b', '#61aaf2', '#9b87f5', '#d4967e', '#a9a39a',
   '#6b665f', '#ec6f74', '#9aca86', '#e8c96b', '#61aaf2', '#9b87f5', '#e0ab96', '#eae7df'];
 const names = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'];
@@ -18,8 +17,5 @@ window.roveReset = () => terminal.reset();
 window.roveAppCursor = () => terminal.modes.applicationCursorKeysMode;
 const host = document.getElementById('terminal');
 new ResizeObserver(() => fit.fit()).observe(host);
-// When the IME shrinks the viewport, Chromium scrolls the focused helper textarea into view by scrolling this
-// overflow:hidden host; the refit never resets it, leaving the canvas above the top edge.
 host.addEventListener('scroll', () => { host.scrollTop = 0; host.scrollLeft = 0; });
-// Measure cells only after the bundled face has loaded, or the first fit uses the fallback's advance.
 document.fonts.load("13px 'Maple Mono NF'").finally(() => { terminal.options.fontFamily = "'Maple Mono NF', monospace"; fit.fit(); Rove.ready(); });
