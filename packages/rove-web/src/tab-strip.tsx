@@ -5,11 +5,12 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { PanelLauncher } from "./panel-launcher.tsx"
 import { type NarrowView, narrowView } from "./panel-layout.ts"
-import type { PanelKind } from "./panel-model.ts"
+import { PANEL_KINDS, type PanelKind } from "./panel-model.ts"
 import { showPanel } from "./panel-state.ts"
 import type { Mode } from "./prefs-theme.ts"
 import { usePrefs } from "./prefs.ts"
 import { VIEWS, showNarrowView } from "./rail-chrome.tsx"
+import { stateOf } from "./rail-states.ts"
 import { openMenu } from "./rail-view.tsx"
 import { tabLabel } from "./rail.ts"
 import { taskMenu } from "./row-actions.tsx"
@@ -89,6 +90,8 @@ export function sessionSlotData(
     engineFamily: task.engine?.protocol,
     engineColor: engineColorForPack(manifest, task.engine, mode),
     statusKind: task.rowStatus?.kind ?? "idle",
+    state: stateOf(task),
+    views: PANEL_KINDS.map((kind) => ({ kind, title: t(`panel.${kind}`) })),
     tabs: tabs.map((tab) => ({ id: tab.id, label: tabLabel(tab), active: tab.id === tabId })),
     activeTab: activeTab ? tabLabel(activeTab) : undefined,
     tabCount: tabs.length,

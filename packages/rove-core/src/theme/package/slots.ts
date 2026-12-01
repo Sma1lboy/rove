@@ -3,7 +3,14 @@
  * rove-web draws them; the TUI reads the same manifest and draws only the palette.
  */
 
-import type { SlotCommit, SlotDiffStats, SlotPrInfo, SlotSession, SlotUsageReading } from "./slot-data.ts"
+import type {
+  SlotCommit,
+  SlotDiffStats,
+  SlotPrInfo,
+  SlotSession,
+  SlotSessionState,
+  SlotUsageReading,
+} from "./slot-data.ts"
 
 /**
  * Canonical chrome slots a theme package may customize.
@@ -94,9 +101,11 @@ export const SLOT_FIELDS: Readonly<Record<ThemeSlotId, readonly string[]>> = {
 /** A status filter over the session list: one bucket, or null for all. */
 export interface SlotStatusFilter {
   /**
-   * Sessions per bucket. Each session is in one of the list's groups (`working`, `waiting-on-you`,
-   * `ready-for-review`, `landing`, `idle`, `unknown`); `attention` (stopped on an error) and `merged`
-   * (its PR is merged) count sessions across those groups.
+   * Sessions per bucket. Each session is in exactly one state, the one its row's mark reads and its `state` names:
+   * `needs` (a prompt, a failure, or a finished turn nobody opened), `working`, `ready` (handed back, or a PR open)
+   * and `idle`; the four add up to the list. `attention` (stopped on an error) and `merged` (its PR is merged)
+   * count sessions across the states. `waiting-on-you`, `ready-for-review`, `landing` and `unknown` are the
+   * daemon's list groups, which read a session another way and agree with no row: for older packages only.
    */
   readonly counts: Readonly<Record<string, number>>
   readonly filter: string | null
@@ -227,6 +236,8 @@ export interface RailRowSlotData {
   readonly model?: string
   readonly statusKind: string
   readonly statusLabel: string
+  /** The bucket of the status filter the session counts in. */
+  readonly state: SlotSessionState
   readonly selected: boolean
   readonly cursor: boolean
   readonly stale: boolean
@@ -267,6 +278,10 @@ export interface SessionHeaderSlotData {
   readonly engineFamily?: string
   readonly model?: string
   readonly statusKind: string
+  /** The bucket of the status filter the session counts in. */
+  readonly state: SlotSessionState
+  /** Rove's own views of the session (Files, Diff, Context, ...), titled in the reader's language; `onShowView` opens one. */
+  readonly views: readonly { readonly kind: string; readonly title: string }[]
   readonly tabs: readonly { readonly id: string; readonly label: string; readonly active: boolean }[]
   readonly activeTab?: string
   readonly tabCount: number

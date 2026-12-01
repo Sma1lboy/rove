@@ -228,10 +228,15 @@ beyond a plain row carry:
   archive or delete its session. `model` is the model the session was started with.
 - **`shell.topBar`** and **`shell.frame`** get the same data (`shell.frame`
   also has `panelOpen` and `narrow`): `counts`, `filter` and `onFilter(bucket | null)`, which
-  narrows the session list to one bucket. Every session is in one of the
-  list's groups (`working`, `waiting-on-you`, `ready-for-review`, `landing`,
-  `idle`, `unknown`); `attention` (stopped on an error) and `merged` (its pull
-  request is merged) count sessions across those groups;
+  narrows the session list to one bucket. Every session is in exactly one of
+  four states: `needs` (a prompt, a failure, or a finished turn nobody opened),
+  `working`, `ready` (handed back, or a pull request open) and `idle`. The four
+  add up to the list, and a row's and a session's `state` names the one it is
+  in, so a filter's count and the rows under it agree. `attention` (stopped on
+  an error) and `merged` (its pull request is merged) count sessions across
+  the states. `counts` also carries `waiting-on-you`, `ready-for-review`,
+  `landing` and `unknown` for packages written before the states: those read a
+  session another way and match no row;
   `mode` and `onSetMode("dark" | "light")`; `onNewSession`, `onOpenSettings`,
   `onOpenInbox`, `unreadCount`, and `pages` (the links Rove draws in the rail:
   Routines and so on, each `{ id, label, active, onOpen }`). A package with a
@@ -245,7 +250,9 @@ beyond a plain row carry:
 - **`session.header`, `session.body`, `session.footer`**: the open session
   (`title`, `branch`, `repo`, `worktree`, `engineName`, `engineFamily`,
   `engineColor`, `model`,
-  `statusKind`) and its tabs (`tabs`, `onSelectTab`). `session.body` and
+  `statusKind`, `state`), its tabs (`tabs`, `onSelectTab`) and Rove's own
+  views of it (`views`: `{ kind, title }` for Files, Diff, Context and the
+  rest, titled in the reader's language). `session.body` and
   `session.footer` also have `onSend(text)`, which types into the session's
   engine and submits. All three have `onShowView(kind)`, which shows one of
   Rove's own views of the session (`files`, `diff`, `chat`, ...): the side
@@ -278,7 +285,7 @@ cover every session; the rest describe the selected one.
 
 | Kind | What the component gets |
 |---|---|
-| `sessions` | Every session: `{ id, title, repo, branch, worktree, engineId, engineName, engineFamily, engineColor, model, statusKind, since, ahead, diffStats, pr, baseRef, parentId, createdAt, selected, onSelect }`. `since` is when it entered `statusKind`, in epoch milliseconds (`0` when unknown). `parentId` is the session it was started from. `worktree` is the last segment of the session's own directory, absent for one that runs in the repo's checkout. |
+| `sessions` | Every session: `{ id, title, repo, branch, worktree, engineId, engineName, engineFamily, engineColor, model, statusKind, state, since, ahead, diffStats, pr, baseRef, parentId, createdAt, selected, onSelect }`. `since` is when it entered `statusKind`, in epoch milliseconds (`0` when unknown). `parentId` is the session it was started from. `worktree` is the last segment of the session's own directory, absent for one that runs in the repo's checkout. |
 | `commits` | The branch's commits ahead of its base, newest first: `{ sha, subject, at }`. |
 | `files` | Files changed against the base: `{ path, status, added, removed }`. |
 | `transcript` | The conversation, oldest first, updated live: `{ index, role, at, text, thinking, tools }`; `thinking` is the engine's reasoning before that message, when it wrote any down. Each tool call is `{ id, name, summary, failed, input, output, endedAt }`: `summary` is its one telling argument (a command, a path), `input` is what the engine wrote, in that engine's own shape, `output` is what the call returned as text, cut at 4000 characters, and `endedAt` is when that result was written (the call began at its entry's `at`). Calls an engine made together get their results together, so a quick call made beside a slow one shows the slow one's time. |
@@ -419,14 +426,14 @@ Six packages to copy are in the repository. Each has a light and a dark palette.
 
 | Package | What it draws |
 |---|---|
-| [`zen`](./examples/themes/zen/) | The plainest one, meant as a base to start from. A hairline top bar with status filters, sessions as single lines of type whose weight and breathing dot carry the status, the conversation as plain type with the terminal one switch away, and a right panel that draws every session as a stone in a dry garden, with the selected session's elapsed time, context and tool calls under it. |
+| [`zen`](./examples/themes/zen/) | The plainest one, meant as a base to start from. A hairline top bar with the four session states as filters, sessions as single lines of type tagged with the state they count in, and the conversation as plain type with the terminal one switch away. The side panel is Rove's own. |
 | [`receipt`](./examples/themes/receipt/) | A paper desk with three card columns. Sessions are tickets with a status stamp, the conversation is a structured log with tool output boxes, and the right panel prints the selected session as a receipt: one line per tool call with its time and duration, totals, a stamp, a barcode from the session id and a tear-off stub. |
 | [`subway`](./examples/themes/subway/) | A transit control room. Sessions are line tickets with a station dot per commit, and the right panel draws the selected branch as a subway line: a station per commit, a dashed stretch for uncommitted work, the pull request as the interchange back to the base, with the repo's other sessions as sibling lines, the changed files and the pull request's checks under the map. |
 | [`swimlane`](./examples/themes/swimlane/) | The right panel is a wide timeline with one lane per session and a block for each tool call, placed by its start and end and coloured by kind, with arcs from a session to the ones it started, a concurrency wave and the newest event under the lanes. Sessions are cards showing their latest tool call. |
 | [`ticket-cards`](./examples/themes/ticket-cards/) | Floating card panes, an engine-tinted session row and a status strip. |
 | [`status-inspector`](./examples/themes/status-inspector/) | Extends `claude`, lays out two-line rail rows from fields alone, and adds a status header above the right panel. |
 
-![zen: a hairline top bar, sessions as single lines of type, the conversation as plain type and a dry garden of sessions on the right](assets/themes/zen.png)
+![zen: a hairline top bar with four state filters, sessions as single lines of type and the conversation as plain type](assets/themes/zen.png)
 
 ![receipt: sessions as tickets, a structured log in the centre and the selected session printed as a receipt](assets/themes/receipt.png)
 

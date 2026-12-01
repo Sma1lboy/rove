@@ -1,6 +1,6 @@
 import type React from "react"
 import { type CSSProperties, useEffect, useRef, useState } from "react"
-import { Css, Dot, verb, words, zenStatus } from "./shared.tsx"
+import { Css, Dot, type State, look, verb, words } from "./shared.tsx"
 
 interface Props {
   readonly locale?: string
@@ -11,6 +11,7 @@ interface Props {
     readonly worktree?: string
     readonly engineColor?: string
     readonly statusKind: string
+    readonly state: State
     readonly selected: boolean
     readonly depth: number
     readonly pr?: { readonly number: number; readonly state: string }
@@ -22,10 +23,10 @@ interface Props {
   }
 }
 
-/** A session as one line of type: weight and the breathing dot carry the status; selected, an engine hairline and a sub-line. */
+/** A session as one line of type. The tag names its state, the one the top bar counts it in; selected, a sub-line. */
 export default function Row({ data, locale, slot }: Props & { readonly slot?: string }) {
   const w = words(locale)
-  const status = zenStatus(data.statusKind, data.pr?.state)
+  const status = look(data.state, data.statusKind)
   const mine = (data.activity ?? []).filter((e) => e.sessionId === data.id && e.kind !== "thinking")
   const lastTool = [...mine].reverse().find((e) => e.kind === "tool" || e.kind === "tool-failed")
   const lastAt = mine.length ? mine[mine.length - 1].at : 0
@@ -41,20 +42,17 @@ export default function Row({ data, locale, slot }: Props & { readonly slot?: st
     return () => clearTimeout(t)
   }, [lastAt])
 
+  // A running session says what it is doing; a quiet one whose PR is in says that, and otherwise nothing.
   const tag =
-    status === "waiting"
-      ? w.tag_waiting
-      : status === "error"
-        ? w.tag_error
-        : status === "done"
-          ? w.tag_done
-          : status === "busy"
-            ? w.tag_busy
-            : status === "running"
-              ? verb(lastTool?.detail ?? "")
-              : data.pr
-                ? `#${data.pr.number}`
-                : (data.age ?? "")
+    data.statusKind === "attention"
+      ? w.error
+      : data.state === "working"
+        ? verb(lastTool?.detail ?? "") || w.working
+        : data.state === "idle"
+          ? data.pr?.state === "merged"
+            ? w.merged
+            : ""
+          : w[data.state]
   const color = status === "error" ? "var(--z-err)" : (data.engineColor ?? "var(--z-ink3)")
   return (
     <button
@@ -72,7 +70,10 @@ export default function Row({ data, locale, slot }: Props & { readonly slot?: st
           <Dot status={status} color={data.engineColor} />
         </span>
         <span className="zen-title">{data.title}</span>
-        <span className="zen-stag">{tag}</span>
+        <span className="zen-stag">
+          {tag}
+          {data.selected && tag && data.age ? ` · ${data.age}` : ""}
+        </span>
       </span>
       <span className="zen-sline" data-on={data.selected} />
       {data.selected && (
@@ -85,7 +86,6 @@ export default function Row({ data, locale, slot }: Props & { readonly slot?: st
               <span className="zen-rem">−{data.diffStats.removed}</span>
             </>
           )}
-          {data.age && <span style={{ marginLeft: "auto" }}>{data.age}</span>}
         </span>
       )}
     </button>

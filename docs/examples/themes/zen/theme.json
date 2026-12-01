@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json",
-  "description": "Washi and sumi: a hairline top bar, sessions as single lines of type, a plain-type transcript and a dry garden of every session.",
+  "description": "Washi and sumi: a hairline top bar with the four session states, sessions as single lines of type, and a plain-type transcript.",
   "author": "Rove",
   "defs": {
     "darkBg": "#0e0e0d",
@@ -283,8 +283,7 @@
     "radius": 2,
     "radiusSm": 2,
     "radiusXs": 0,
-    "railWidth": 340,
-    "panelWidth": 420
+    "railWidth": 340
   },
   "slots": {
     "shell.topBar": {
@@ -302,12 +301,10 @@
       "data": ["activity"]
     },
     "rail.footer": {
-      "component": "components/RailFooter.tsx",
-      "data": ["sessions"]
+      "component": "components/RailFooter.tsx"
     },
     "session.header": {
-      "component": "components/SessionHeader.tsx",
-      "data": ["sessions"]
+      "component": "components/SessionHeader.tsx"
     },
     "session.body": {
       "component": "components/SessionBody.tsx",
@@ -316,10 +313,6 @@
     "session.footer": {
       "component": "components/SessionFooter.tsx",
       "data": ["usage", "files"]
-    },
-    "panel.frame": {
-      "component": "components/Panel.tsx",
-      "data": ["sessions", "activity", "transcript", "context"]
     },
     "phone.topBar": {
       "component": "components/Phone.tsx",
@@ -341,12 +334,7 @@
     },
     "phone.tabs": {
       "component": "components/Phone.tsx",
-      "export": "PhoneTabs",
-      "data": ["sessions"]
-    },
-    "package.view": {
-      "component": "components/GardenView.tsx",
-      "data": ["sessions", "activity", "context", "transcript"]
+      "export": "PhoneTabs"
     }
   }
 }

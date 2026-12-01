@@ -15,25 +15,22 @@ interface Bar {
   readonly views: readonly { readonly kind: string; readonly title: string }[]
   readonly view: string
   readonly onShowView: (kind: string) => void
-  readonly packageView: string | null
-  readonly onPackageView: (view: string | null) => void
-  readonly sessions?: readonly { engineId?: string; engineName?: string; engineColor?: string }[]
 }
 interface Props {
   readonly locale?: string
   readonly data: Bar
 }
 
-/** The phone's hairline bar, then the mockup's switcher: the list, the session, the garden, and Rove's other views. */
+/** The phone's hairline bar, then the switcher: the list, the open session, and Rove's other views. */
 export function PhoneTopBar({ data, locale }: Props) {
   const w = words(locale)
   const [more, setMore] = useState(false)
   const has = !!data.selectedId
   const onSession = data.pane === "session"
-  const garden = data.packageView === "zen"
-  const term = onSession && !garden && data.view === "terminal"
+  // Rove's "terminal" view is the session pane: zen draws the conversation or the terminal there, by the header's switch.
+  const session = onSession && data.view === "terminal"
   const others = data.views.filter((v) => v.kind !== "terminal")
-  const other = onSession && !garden && !term ? others.find((v) => v.kind === data.view) : undefined
+  const other = onSession && !session ? others.find((v) => v.kind === data.view) : undefined
   return (
     <div className="zen-root zen-ptop">
       <Css />
@@ -46,10 +43,14 @@ export function PhoneTopBar({ data, locale }: Props) {
         <div className="zen-pbar-right">
           <button type="button" className="zen-toggle" data-zen="inbox" onClick={data.onOpenInbox}>
             {w.inbox}
-            {data.unreadCount > 0 && <span className="zen-cnt"> {data.unreadCount}</span>}
+            {data.unreadCount > 0 && (
+              <span className="zen-cnt" style={{ marginLeft: 5 }}>
+                {data.unreadCount}
+              </span>
+            )}
           </button>
           <button type="button" className="zen-toggle" data-zen="settings" onClick={data.onOpenSettings}>
-            {w.settingsShort}
+            {w.settings}
           </button>
           <button
             type="button"
@@ -63,29 +64,17 @@ export function PhoneTopBar({ data, locale }: Props) {
         </div>
       </header>
       <nav className="zen-pnav">
-        <button type="button" data-zen="list" aria-pressed={data.pane === "list" && !garden} onClick={data.onShowList}>
+        <button type="button" data-zen="list" aria-pressed={data.pane === "list"} onClick={data.onShowList}>
           {w.sessionsTab} <span className="zen-cnt">{data.taskCount}</span>
         </button>
         <button
           type="button"
-          data-zen="term"
+          data-zen="session"
           disabled={!has}
-          aria-pressed={term}
-          onClick={() => {
-            data.onShowView("terminal")
-          }}
+          aria-pressed={session}
+          onClick={() => data.onShowView("terminal")}
         >
-          {w.terminal}
-        </button>
-        <button
-          type="button"
-          data-zen="garden"
-          aria-pressed={garden}
-          onClick={() => {
-            data.onPackageView("zen")
-          }}
-        >
-          {w.gardenTab}
+          {w.sessionTab}
         </button>
         {others.length > 0 && (
           <span className="zen-pmore">
@@ -125,38 +114,12 @@ export function PhoneTopBar({ data, locale }: Props) {
   )
 }
 
-/** Under the list, the mockup's rail foot: sessions per engine in their pigment. The session pane has its own foot. */
-export function PhoneTabs({ data, locale }: Props) {
-  const w = words(locale)
-  if (data.pane !== "list") return null
-  const tally = new Map<string, { name: string; color?: string; n: number }>()
-  for (const s of data.sessions ?? []) {
-    const key = s.engineId ?? "?"
-    const t = tally.get(key) ?? { name: s.engineName ?? key, color: s.engineColor, n: 0 }
-    t.n += 1
-    tally.set(key, t)
-  }
-  return (
-    <footer className="zen-root zen-foot zen-rail-foot zen-pfoot">
-      <Css />
-      <div className="zen-tally">
-        {[...tally.values()]
-          .sort((a, b) => b.n - a.n)
-          .map((t) => (
-            <span key={t.name}>
-              <i style={{ background: t.color ?? "var(--z-ink3)" }} />
-              {t.name} <b>{t.n}</b>
-            </span>
-          ))}
-      </div>
-      <button type="button" className="zen-foot-link" onClick={data.onOpenSettings}>
-        {w.settings}
-      </button>
-    </footer>
-  )
+/** Nothing under the panes: the switcher above already leads everywhere, and Settings is in the bar. */
+export function PhoneTabs() {
+  return null
 }
 
-/** Over a page (Routines, New session) its name; over a session or the garden nothing: the switcher leads back. */
+/** Over a page (Routines, New session) its name; over a session nothing: the switcher leads back. */
 export function PhoneSessionHeader({ data }: Props) {
   if (data.pane !== "page" || !data.title) return null
   return (

@@ -7,7 +7,7 @@ export type Target =
   | { readonly t: string }
   | { readonly css: string }
   | { readonly label: string }
-  | { readonly has: string }
+  | { readonly has: string | { readonly t: string } }
 export type Step =
   | { readonly click: Target }
   | { readonly right: Target }
@@ -52,13 +52,14 @@ const extension = (name: string): Step[] => [{ click: { t: "rail.extensions" } }
 const railKey = (...keys: string[]): Step[] => keys.map((press) => ({ press, on: ".rail" }))
 const shellFor = (title: string): Step[] => [...open(title), { click: { css: ".xterm" } }]
 
-const themed = (id: string, caption: string, title?: string): Entry => ({
+const themed = (id: string, caption: string, title?: string, more: Partial<Entry> = {}): Entry => ({
   id: `theme-${id}`,
   caption,
   theme: true,
   on: ["desktop", "phone"],
   variants: true,
   steps: title ? [{ click: { has: title } }] : [],
+  ...more,
 })
 
 export const MANIFEST: readonly Entry[] = [
@@ -67,6 +68,10 @@ export const MANIFEST: readonly Entry[] = [
   themed("running", "Theme package: a session mid-turn, one tool call failed", "Page the audit log"),
   themed("waiting", "Theme package: a session waiting on you, no conversation", "Add rate limiting to /auth"),
   themed("failed", "Theme package: a session whose turn failed", "Upgrade React to 19"),
+  themed("diff", "Theme package: the side panel on Diff", "Page the audit log", {
+    on: ["desktop"],
+    steps: [{ click: { has: "Page the audit log" } }, { click: { has: { t: "panel.diff" } } }, { wait: { has: "audit.ts" } }],
+  }),
 
   { id: "setup-rove-missing", caption: "Install window: Rove not found", electron: "only", installCmd: "true" },
   {

@@ -21,7 +21,7 @@ async function locate(page: Page, target: Target, locale: Locale): Promise<[numb
         : "css" in target
           ? { css: target.css }
           : "has" in target
-            ? { text: target.has, has: true }
+            ? { text: typeof target.has === "string" ? target.has : lookup(locale, target.has.t), has: true }
             : { text: target.label, byLabel: true }
   return page.evaluate((spec) => {
     const visible = (e: Element) => {
