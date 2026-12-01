@@ -120,6 +120,11 @@ describe("daemon handler registry", () => {
       const lifecycle = rec.published.filter((p) => p.channel === "engine.lifecycle")
       expect(lifecycle).toHaveLength(1)
       expect(lifecycle[0]?.payload).toMatchObject({ taskId: "t1", kind: "pre-compact" })
+      // Every kind goes out on engine.event, for the one client that asks for them all: a page drawing them live.
+      expect(rec.published.filter((p) => p.channel === "engine.event").map((p) => p.payload)).toMatchObject([
+        { taskId: "t1", kind: "pre-compact" },
+        { taskId: "t1", kind: "tool-post", detail: "Bash" },
+      ])
       // Both kinds landed in the recent-events buffer, readable over RPC.
       const res = (await dispatch("task.recentEvents", { taskId: "t1" }, ctx)) as { events: { kind: string }[] }
       expect(res.events.map((e) => e.kind)).toEqual(["pre-compact", "tool-post"])
@@ -383,10 +388,12 @@ describe("daemon handler registry", () => {
         expect(tabs.get("t1").state?.tabs[0]).toMatchObject({ sessionId: "s-1", spawned: true })
 
         const rev = tabs.get("t1").rev
-        const published = rec.published.length
+        // The report itself always goes out on engine.event; an unchanged id announces no tab change on top.
+        const announced = () => rec.published.filter((p) => p.channel !== "engine.event").length
+        const before = announced()
         await report(ctx, { taskId: "t1", tabId: "tab-1", sessionId: "s-1", engine: "claude" })
         expect(tabs.get("t1").rev).toBe(rev)
-        expect(rec.published.length).toBe(published)
+        expect(announced()).toBe(before)
 
         await report(ctx, { taskId: "t1", tabId: "tab-1", sessionId: "s-2", engine: "claude" })
         expect(tabs.get("t1").state?.tabs[0]).toMatchObject({ sessionId: "s-2", spawned: true })

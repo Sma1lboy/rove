@@ -30,6 +30,14 @@ export interface EngineLifecyclePayload {
   readonly at: number
 }
 
+export interface EngineEventPayload {
+  readonly taskId: string
+  readonly kind: string
+  readonly at: number
+  readonly tabId?: string
+  readonly detail?: string
+}
+
 export interface TabOpenPayload {
   readonly taskId: string
   readonly argv: readonly string[]

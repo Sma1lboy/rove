@@ -1,29 +1,26 @@
 import type React from "react"
 import { useEffect, useRef } from "react"
-import { type State, look, stateOf } from "./shared.tsx"
+import {
+  type Cell,
+  type GardenSession,
+  HOUR,
+  PAD_BOT,
+  PAD_X,
+  RIPPLES,
+  type Stone,
+  drift,
+  layout,
+} from "./garden-layout.ts"
 
-export interface GardenSession {
-  readonly id: string
-  readonly title: string
-  readonly repo?: string
-  readonly engineColor?: string
-  readonly statusKind: string
-  readonly state?: State
-  readonly selected: boolean
-  readonly onSelect: () => void
-}
+export type { GardenSession }
+
 interface Props {
   readonly sessions: readonly GardenSession[]
   readonly activity: readonly { sessionId: string; kind: string; at: number }[]
-  readonly onHover: (s: GardenSession | null) => void
+  /** The hovered stone and when its session last did anything (ms epoch; 0 when unknown). */
+  readonly onHover: (s: GardenSession | null, lastAt: number) => void
   /** Sessions left out of the garden, merged into one "+N" mark. */
   readonly rest: number
-}
-interface Stone {
-  s: GardenSession
-  status: string
-  x: number
-  y: number
 }
 interface Ripple {
   /** The stone it spreads from; a stone has at most one live ripple. */
@@ -47,57 +44,18 @@ function addRipple(list: Ripple[], r: Ripple) {
   list.push(r)
 }
 
-const PAD_X = 34
-const PAD_TOP = 52
-const PAD_BOT = 36
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
-const hash = (id: string) => {
-  let h = 2166136261
-  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619)
-  return (h >>> 0) / 4294967296
-}
-
-/** Each repo gets a cell of the field; its sessions sit in a golden-angle spiral around the cell's centre. */
-function layout(sessions: readonly GardenSession[], w: number, h: number) {
-  const byRepo = new Map<string, GardenSession[]>()
-  for (const s of sessions) {
-    const k = s.repo ?? "—"
-    byRepo.set(k, [...(byRepo.get(k) ?? []), s])
-  }
-  let repos = [...byRepo.entries()].sort((a, b) => b[1].length - a[1].length)
-  if (repos.length > 6) repos = [...repos.slice(0, 5), ["…", repos.slice(5).flatMap((r) => r[1])]]
-  const k = Math.max(1, repos.length)
-  const cols = k <= 2 ? k : k <= 4 ? 2 : 3
-  const rows = Math.ceil(k / cols)
-  const cw = (w - PAD_X * 2) / cols
-  const ch = (h - PAD_TOP - PAD_BOT) / rows
-  const stones: Stone[] = []
-  const labels: { name: string; x: number; y: number }[] = []
-  repos.forEach(([name, list], ci) => {
-    const cx = PAD_X + (ci % cols) * cw + cw / 2
-    const cy = PAD_TOP + Math.floor(ci / cols) * ch + ch / 2
-    labels.push({ name: name.toUpperCase(), x: cx, y: PAD_TOP + Math.floor(ci / cols) * ch - 4 })
-    const c = (Math.min(cw, ch) * 0.44) / Math.sqrt(list.length + 0.5)
-    list.forEach((s, i) => {
-      const r = i === 0 && list.length === 1 ? 0 : c * Math.sqrt(i + 0.5)
-      const a = i * 2.39996 + hash(name) * 6.283
-      stones.push({
-        s,
-        status: look(stateOf(s.state, s.statusKind), s.statusKind),
-        x: Math.max(PAD_X - 14, Math.min(w - PAD_X + 14, cx + Math.cos(a) * r * (cw / ch > 1 ? 1.25 : 1))),
-        y: Math.max(PAD_TOP - 8, Math.min(h - PAD_BOT + 4, cy + Math.sin(a) * r * 0.82)),
-      })
-    })
-  })
-  return { stones, labels }
-}
-
-/** The dry garden: raked sand lines bend around every session's stone; real activity sends ripples through it. */
+/**
+ * The dry garden: a stone per session, as far from its repo's centre as it has been quiet. Raked sand bends around
+ * the stones, each engine event sends its own ripple from the stone that made it, and a subagent out is a pebble beside it.
+ */
 export default function Garden({ sessions, activity, onHover, rest }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const live = useRef({
     sessions,
+    activity,
+    cells: [] as Cell[],
     w: 420,
     h: 324,
     stones: [] as Stone[],
@@ -111,26 +69,35 @@ export default function Garden({ sessions, activity, onHover, rest }: Props) {
   const draw = useRef<(t: number) => void>(() => {})
 
   const relayout = () => {
-    const l = layout(live.current.sessions, live.current.w, live.current.h)
+    const l = layout(live.current.sessions, live.current.activity, live.current.w, live.current.h, Date.now())
     live.current.stones = l.stones
     live.current.labels = l.labels
+    live.current.cells = l.cells
   }
   live.current.sessions = sessions
+  live.current.activity = activity
   live.current.rest = rest
   const selectedId = sessions.find((s) => s.selected)?.id
 
-  const rippleAt = (id: string, strength: number) => {
+  const rippleAt = (id: string, kind: string) => {
     const st = live.current.stones.find((p) => p.s.id === id)
-    if (!st) return
-    const color = st.status === "error" ? "ERR" : (st.s.engineColor ?? "INK2")
-    addRipple(ripples.current, { id, x: st.x, y: st.y, r: 5, max: 145 * strength, color, strength, alpha: 0.78 })
+    const as = RIPPLES[kind]
+    if (!st || !as) return
+    const color = as.color ?? st.s.engineColor ?? "INK2"
+    addRipple(ripples.current, { id, x: st.x, y: st.y, r: 5, max: as.max, color, strength: as.strength, alpha: 0.78 })
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new session list is the trigger; relayout reads it through `live`.
   useEffect(() => {
     relayout()
     draw.current(performance.now())
-  }, [sessions])
+    // Stones drift outward as their sessions stay quiet.
+    const drifting = setInterval(() => {
+      relayout()
+      if (still()) draw.current(performance.now())
+    }, 30_000)
+    return () => clearInterval(drifting)
+  }, [sessions, activity])
 
   // New events since the garden opened ripple from the stone of the session that made them.
   // biome-ignore lint/correctness/useExhaustiveDependencies: new activity is the trigger; rippleAt only reads refs.
@@ -140,15 +107,9 @@ export default function Garden({ sessions, activity, onHover, rest }: Props) {
     const newest = Math.max(...activity.map((e) => e.at))
     const now = Date.now()
     if (seen.current !== null)
-      for (const e of activity)
-        if (e.kind !== "thinking" && e.at > seen.current && now - e.at < FRESH_MS) rippleAt(e.sessionId, 1.1)
+      for (const e of activity) if (e.at > seen.current && now - e.at < FRESH_MS) rippleAt(e.sessionId, e.kind)
     seen.current = Math.max(seen.current ?? 0, newest)
   }, [activity])
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a change of selection is the trigger; rippleAt only reads refs.
-  useEffect(() => {
-    if (selectedId) rippleAt(selectedId, 1.25)
-  }, [selectedId])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the canvas loop is set up once; it reads current data through refs.
   useEffect(() => {
@@ -174,14 +135,15 @@ export default function Garden({ sessions, activity, onHover, rest }: Props) {
     ro.observe(cv)
 
     draw.current = (ts: number) => {
-      const { w, h, stones, labels } = live.current
+      const { w, h, stones, labels, cells } = live.current
       const t = ts * 0.001
       const css = getComputedStyle(document.documentElement)
       const ink = css.getPropertyValue("--ink").trim() || "#888"
       const ink2 = css.getPropertyValue("--muted").trim() || "#888"
       const paper = css.getPropertyValue("--paper").trim() || "#000"
       const err = css.getPropertyValue("--error").trim() || "#e66"
-      const pigment = (c: string) => (c === "ERR" ? err : c === "INK2" ? ink2 : c)
+      const wait = css.getPropertyValue("--warning").trim() || "#ec6"
+      const pigment = (c: string) => (c === "ERR" ? err : c === "WAIT" ? wait : c === "INK2" ? ink2 : c)
       ctx.clearRect(0, 0, w, h)
 
       const rs = ripples.current
@@ -255,21 +217,26 @@ export default function Garden({ sessions, activity, onHover, rest }: Props) {
       for (const l of labels) ctx.fillText(l.name.slice(0, 18), l.x, l.y)
 
       const sel = stones.find((p) => p.s.selected)
-      // 3. dashed threads to the selected session's siblings
-      if (sel) {
-        ctx.globalAlpha = 0.08
-        ctx.strokeStyle = ink
-        ctx.lineWidth = 0.8
-        ctx.setLineDash([2, 4])
-        for (const p of stones) {
-          if (p === sel || p.s.repo !== sel.s.repo) continue
+      // 3. each cell's scale: a dotted ring an hour of quiet out, another a day out
+      ctx.strokeStyle = ink
+      ctx.lineWidth = 0.7
+      ctx.setLineDash([1.5, 4])
+      ctx.font = '500 7.5px "SF Mono", Menlo, monospace'
+      ctx.textAlign = "left"
+      for (const cell of cells) {
+        for (const [share, mark] of [
+          [drift(HOUR), "1h"],
+          [1, "1d"],
+        ] as const) {
+          ctx.globalAlpha = 0.2
           ctx.beginPath()
-          ctx.moveTo(sel.x, sel.y)
-          ctx.lineTo(p.x, p.y)
+          ctx.ellipse(cell.cx, cell.cy, cell.rx * share, cell.ry * share, 0, 0, Math.PI * 2)
           ctx.stroke()
+          ctx.globalAlpha = 0.34
+          ctx.fillText(mark, cell.cx + cell.rx * share * 0.72 + 3, cell.cy + cell.ry * share * 0.7 + 7)
         }
-        ctx.setLineDash([])
       }
+      ctx.setLineDash([])
       // 4. ripples, a double hairline
       for (const rp of rs) {
         ctx.strokeStyle = pigment(rp.color)
@@ -371,6 +338,15 @@ export default function Garden({ sessions, activity, onHover, rest }: Props) {
           ctx.stroke()
         }
         ctx.restore()
+        // One pebble beside the stone per subagent still out.
+        for (let n = 0; n < Math.min(p.subagents, 6); n++) {
+          const a = -Math.PI / 2 + n * 0.62 + (still() ? 0 : t * 0.5)
+          ctx.fillStyle = col
+          ctx.globalAlpha = 0.85
+          ctx.beginPath()
+          ctx.arc(x + Math.cos(a) * 14, y + Math.sin(a) * 14, 1.7, 0, Math.PI * 2)
+          ctx.fill()
+        }
         if (isSel || isHov) {
           const label = p.s.title.length > 14 ? `${p.s.title.slice(0, 14)}…` : p.s.title
           const right = x > w * 0.6
@@ -447,7 +423,7 @@ export default function Garden({ sessions, activity, onHover, rest }: Props) {
         mouse.current = { x, y, on: true }
         if ((best?.s.id ?? null) !== hover.current) {
           hover.current = best?.s.id ?? null
-          onHover(best?.s ?? null)
+          onHover(best?.s ?? null, best?.lastAt ?? 0)
         }
         e.currentTarget.style.cursor = best ? "pointer" : "crosshair"
         if (still()) draw.current(performance.now())
@@ -455,12 +431,11 @@ export default function Garden({ sessions, activity, onHover, rest }: Props) {
       onMouseLeave={() => {
         mouse.current.on = false
         hover.current = null
-        onHover(null)
+        onHover(null, 0)
       }}
       onClick={(e) => {
-        const { x, y, best } = hit(e)
+        const { best } = hit(e)
         if (best) best.s.onSelect()
-        else addRipple(ripples.current, { x, y, r: 5, max: 145, color: "INK2", strength: 1.2, alpha: 0.78 })
       }}
     />
   )

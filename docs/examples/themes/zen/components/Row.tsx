@@ -29,7 +29,7 @@ export default function Row({ data, locale, slot }: Props & { readonly slot?: st
   const state = stateOf(data.state, data.statusKind)
   const status = look(state, data.statusKind)
   const mine = (data.activity ?? []).filter((e) => e.sessionId === data.id && e.kind !== "thinking")
-  const lastTool = [...mine].reverse().find((e) => e.kind === "tool" || e.kind === "tool-failed")
+  const lastTool = [...mine].reverse().find((e) => e.kind.startsWith("tool"))
   const lastAt = mine.length ? mine[mine.length - 1].at : 0
 
   // A real new event from this session makes its dot's halo burst once.
