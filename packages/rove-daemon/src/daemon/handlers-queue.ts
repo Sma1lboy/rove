@@ -1,9 +1,3 @@
-/**
- * `queue.add` / `queue.list` / `queue.edit` / `queue.cancel` over {@link PromptQueue}, and the hand-over itself: the
- * daemon pastes a held prompt into its tab the way it pastes an answered gate, arming a report only then
- * (a delivery armed at enqueue time would be settled by the turn already running).
- */
-
 import { logDaemonError } from "./crash-log.ts"
 import { deliveryFooter } from "./delivery-contracts.ts"
 import { optionalBoolean, optionalString, requireString } from "./handler-validators.ts"
@@ -16,11 +10,6 @@ function queueOf(ctx: DaemonHandlerContext): PromptQueue {
   return ctx.promptQueue
 }
 
-/**
- * A paste into this tab could land in a menu: the row status every client shows says it needs input, or the
- * tab came to rest straight from a menu (a stray Stop; the menu may still be drawn) and no client has since
- * answered it with keys. Enter into a menu would confirm its highlighted option.
- */
 export function awaitingMenu(
   ctx: Pick<DaemonHandlerContext, "rowStatus" | "promptQueue">,
   taskId: string,
@@ -30,7 +19,6 @@ export function awaitingMenu(
   return ctx.promptQueue?.restUnconfirmed(taskId, tabId, ctx.rowStatus?.answeredAt(taskId, tabId)) === true
 }
 
-/** Why the tab cannot take a queued paste right now, read at paste time. Null when it can. */
 export function heldBack(
   ctx: Pick<DaemonHandlerContext, "activity" | "rowStatus" | "promptQueue">,
   item: QueuedPrompt,
@@ -41,7 +29,6 @@ export function heldBack(
   return null
 }
 
-/** Paste one held prompt; null when it landed, else why not. */
 export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt): Promise<string | null> {
   const task = ctx.orch.getTask(item.taskId)
   if (!task || task.deletion || !task.worktreePath) return "task is gone"
@@ -104,7 +91,6 @@ export const QUEUE_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "queue.list",
     handle(payload, ctx) {
       const queue = queueOf(ctx)
-      // A deleted task takes its held prompts with it; nothing could ever paste them.
       for (const item of queue.list()) if (!ctx.orch.getTask(item.taskId)) queue.cancel(item.id)
       return { items: queue.list(optionalString(payload, "taskId")) }
     },
@@ -124,8 +110,6 @@ export const QUEUE_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   {
-    // A plain `send` pastes at once, even into a running turn (`--queue` is the after-this-turn lane); it
-    // only refuses a tab at a menu. `settleMs` is how long a menu event trailing a fresh turn end may still land.
     name: "send.check",
     handle(payload, ctx) {
       const taskId = requireString(payload, "taskId")

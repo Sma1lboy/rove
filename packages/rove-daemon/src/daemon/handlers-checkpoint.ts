@@ -1,18 +1,6 @@
-/**
- * `task.checkpointList` / `task.checkpoint` / `task.rewind`: file-only undo
- * points of a managed task's worktree. The automatic snapshot at turn-complete
- * lives in `handlers-engine-report.ts`.
- *
- * Checkpoints belong to the WORKSPACE OWNER: a shared child acts on its
- * owner's, and every reply names that task as `workspaceTaskId`. Jobs are
- * queued per owner, so a rewind never interleaves with a snapshot of the tree
- * it is rewriting, whichever sharer asked for it.
- */
-
 import { optionalBoolean, optionalNumber, optionalString, requireString } from "./handler-validators.ts"
 import type { DaemonRequestHandler } from "./handlers.ts"
 
-/** Engine states that mean a turn is in flight: rewriting files under it would corrupt the agent's view. */
 const ENGINE_BUSY: Readonly<Record<string, true>> = { running: true, permission_needed: true }
 
 export const CHECKPOINT_HANDLERS: readonly DaemonRequestHandler[] = [
@@ -46,7 +34,6 @@ export const CHECKPOINT_HANDLERS: readonly DaemonRequestHandler[] = [
       const to = optionalNumber(payload, "to")
       if (to === undefined || !Number.isInteger(to) || to < 1) throw new Error("to must be a checkpoint number (>= 1)")
       const { ownerId, sharerIds } = ctx.orch.checkpointScope(taskId)
-      // Every task in the workspace edits these files, not just the one asked about.
       const busy = sharerIds.filter((id) => ENGINE_BUSY[ctx.activity.stateOf(id, null) ?? "idle"] === true)
       if (busy.length > 0 && optionalBoolean(payload, "force") !== true) {
         throw new Error(

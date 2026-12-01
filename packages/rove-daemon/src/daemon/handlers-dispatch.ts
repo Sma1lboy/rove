@@ -1,5 +1,3 @@
-/** Dispatch-ledger RPCs (`dispatch-ledger.ts`): the snapshot, and the one dispatch the daemon cannot see itself. */
-
 import { DISPATCH_PROMPT_HEAD_CHARS, type DispatchEnd, type DispatchLedger } from "./dispatch-ledger.ts"
 import { optionalString, requireString } from "./handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
@@ -9,7 +7,6 @@ function ledgerOf(ctx: DaemonHandlerContext): DispatchLedger {
   return ctx.dispatches
 }
 
-/** The sender a CLI verb names with its verified `$ROVE_TASK_ID`/`$ROVE_TAB_ID`; null = the owner. */
 export function senderOf(payload: Record<string, unknown>): DispatchEnd | null {
   const taskId = optionalString(payload, "fromTaskId")
   return taskId ? { taskId, tabId: optionalString(payload, "fromTabId") ?? null } : null
@@ -23,7 +20,6 @@ export const DISPATCH_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   {
-    // `api send` pastes through the PTY host's own socket, past the daemon, so the CLI reports it.
     name: "dispatch.record",
     handle(payload, ctx) {
       const taskId = requireString(payload, "taskId")

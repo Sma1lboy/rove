@@ -1,19 +1,11 @@
-/**
- * `pendingStart.*`: a start that creates its task when due ("Later"). `task.scheduleStart` /
- * `task.cancelScheduledStart` / `task.startScheduledNow`: the delayed start of a task that already exists.
- * `scheduled-start.ts` owns the clock for both; scheduling never starts anything.
- */
-
 import type { ApiParams } from "@sma1lboy/rove-plugin-sdk/contract"
 import { optionalBoolean, optionalString, requireString } from "./handler-validators.ts"
 import type { DaemonRequestHandler } from "./handlers.ts"
 import type { PendingStartCreate, PendingStartsStore } from "./pending-starts-store.ts"
 import { startScheduledNow } from "./scheduled-start.ts"
 
-/** Longest first message accepted, in characters. */
 const PROMPT_MAX = 20_000
 
-/** `{at, prompt}` checked and normalized, for `task.scheduleStart` and a `task.create` that carries its schedule. */
 export function parseScheduledStart(raw: unknown): { at: string; prompt: string } {
   const payload = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {}
   const at = requireString(payload, "at")
@@ -24,7 +16,6 @@ export function parseScheduledStart(raw: unknown): { at: string; prompt: string 
   return { at: new Date(when).toISOString(), prompt }
 }
 
-/** What a pending start creates: `add` flags (never a prompt, which the start carries) or a directory session. */
 function parseCreate(raw: unknown): PendingStartCreate {
   const create = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {}
   if (create.via === "dir") {
@@ -48,7 +39,6 @@ function parseCreate(raw: unknown): PendingStartCreate {
     if (!scalar && !(Array.isArray(value) && value.every((v) => typeof v === "string")))
       throw new Error(`create.params.${flag} must be a string, number, boolean or string list`)
   }
-  // The start delivers its own prompt; anything that would run something else now is not a pending start.
   const runsNow = ["prompt", "prompt-file", "start", "worktree-only", "count", "agents"].find((f) => f in flags)
   if (runsNow) throw new Error(`create.params.${runsNow} does not belong in a pending start`)
   return { via: "add", params: flags as ApiParams }

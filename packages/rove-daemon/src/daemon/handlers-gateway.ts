@@ -1,13 +1,3 @@
-/**
- * Daemon RPC handlers for the local provider gateway.
- *
- * - `gateway.status` returns public status + provider cooldown/stats (NO token, NO API keys).
- * - `gateway.sessionEnv` returns the loopback URL and ephemeral placeholder token
- *   strictly over the owner-only daemon Unix socket for session launches.
- * - `gateway.resetCooldown` clears one or all provider cooldowns.
- * - `gateway.reload` re-reads `providerGateway` config live without restarting the daemon.
- */
-
 import { DEFAULT_PROVIDER_GATEWAY_CONFIG } from "../gateway/config.ts"
 import { isGatewayKeychainSupported } from "../gateway/keychain.ts"
 import type { ProviderGatewaySessionEnv, ProviderGatewayStatus } from "../gateway/types.ts"

@@ -1,10 +1,3 @@
-/**
- * Durable decision gates (`<ROVE_HOME>/.rove/gates.json`): a question a task
- * puts to its owner. The daemon is the only writer. Open gates, and answered
- * ones the engine has not received yet, are never pruned; closed ones keep
- * the newest {@link MAX_CLOSED_GATES}.
- */
-
 import { readFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
@@ -22,7 +15,6 @@ import {
 } from "./gate-contracts.ts"
 import { serialized, writeJsonAtomic } from "./json-file.ts"
 
-/** Closed (withdrawn, or answered and received) gates kept after pruning. */
 export const MAX_CLOSED_GATES = 200
 
 const GATE_ANSWER_TEXT_MAX = 4000
@@ -57,11 +49,9 @@ function isClosed(gate: Gate): boolean {
   return gate.status === "withdrawn" || (gate.status === "answered" && gate.handoff !== "undelivered")
 }
 
-/** Still live: waiting on the owner, or answered but not yet in the engine's hands. */
 const isWithdrawable = (gate: Gate): boolean =>
   gate.status === "open" || (gate.status === "answered" && gate.handoff === "undelivered")
 
-/** A canonical tab stands in for "no tab named": the task's first engine tab. */
 const norm = (tabId: string | null | undefined): string => tabId ?? "tab-1"
 
 function normalizeGate(value: unknown): Gate | null {
@@ -111,7 +101,6 @@ function validateRaise(input: RaiseGateInput): { options: GateOption[]; question
 export class GatesStore {
   private gates: Gate[] = []
   private nextId = 1
-  /** False until one read SUCCEEDED; writes refuse before that. */
   private loaded = false
   private onChange: () => void = () => {}
 
@@ -120,7 +109,6 @@ export class GatesStore {
     private readonly now = () => new Date(),
   ) {}
 
-  /** Called after every committed change (the daemon republishes channel + Inbox). */
   setOnChange(fn: () => void): void {
     this.onChange = fn
   }
@@ -147,16 +135,10 @@ export class GatesStore {
     )
   }
 
-  /** What still needs the owner or the engine: the `gates` channel payload. */
   active(): Gate[] {
     return this.gates.filter((g) => !isClosed(g))
   }
 
-  /**
-   * One `decision_needed` row per active gate. A projection: recomputed on
-   * every snapshot, never stored in attention-inbox.json, so no episode
-   * cleanup can touch it.
-   */
   inboxItems(): AttentionInboxItem[] {
     return this.active().map((g) => {
       const detail: GateInboxDetail = {
@@ -198,7 +180,6 @@ export class GatesStore {
     })
   }
 
-  /** Persist the answer as `undelivered`; the caller delivers, then {@link markDelivered}. */
   async answer(id: string, input: { option?: string; text?: string; by: GateAnswerSurface }): Promise<Gate> {
     const text = input.text?.trim() || undefined
     if (input.option === undefined && text === undefined) throw new Error("answer needs an option or text")
@@ -229,7 +210,6 @@ export class GatesStore {
     })
   }
 
-  /** Record the delivery a raised gate reported blocked. */
   async attachDelivery(id: string, deliveryId: string): Promise<Gate> {
     return await this.mutate((gates) => {
       const gate = gates.find((g) => g.id === id)
@@ -239,10 +219,6 @@ export class GatesStore {
     })
   }
 
-  /**
-   * The owner's explicit close: an open gate, or an answered one the engine
-   * never received. Either ends `withdrawn`; a delivered one is already done.
-   */
   async withdraw(id: string): Promise<Gate> {
     return await this.mutate((gates) => {
       const gate = gates.find((g) => g.id === id)
@@ -254,7 +230,6 @@ export class GatesStore {
     })
   }
 
-  /** Task deletion: nothing can answer into, or deliver to, a deleted task. */
   async withdrawTask(taskId: string): Promise<void> {
     await this.mutate((gates) => {
       const hit = (g: Gate) => g.taskId === taskId && isWithdrawable(g)
@@ -263,7 +238,6 @@ export class GatesStore {
     })
   }
 
-  /** Answered gates the engine has not received that ride a delivery to `tabId`. */
   undeliveredFor(taskId: string, tabId: string | null | undefined): Gate[] {
     return this.gates.filter(
       (g) =>
@@ -286,10 +260,8 @@ export class GatesStore {
     return serialized(this.path, operation)
   }
 
-  /** Run `fn` on the current gates; when it returns new ones, prune, write, then announce. */
   private async mutate<T>(fn: (gates: readonly Gate[]) => { gates?: Gate[]; result: T }): Promise<T> {
     const outcome = await this.enqueue(async () => {
-      // Never write a file we could not read: it would erase every pending decision.
       if (!this.loaded) throw new Error(`gates store never loaded (${this.path}) — refusing to overwrite it`)
       const { gates, result } = fn(this.gates)
       if (!gates) return { result, changed: false }

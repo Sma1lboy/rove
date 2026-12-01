@@ -1,11 +1,3 @@
-/**
- * Durable, daemon-owned deliveries store: prompts handed to an engine tab with
- * an expectation of `rove api report`. Same shape as {@link AttentionInboxStore}
- * (in-memory list over one JSON document, mutations serialized per file,
- * tmp+rename writes, the daemon the only writer). A malformed file starts
- * empty; an I/O failure refuses to write rather than rewrite the file empty.
- */
-
 import { readFile } from "node:fs/promises"
 import { logDaemonError } from "./crash-log.ts"
 import {
@@ -117,26 +109,22 @@ async function readStore(path: string): Promise<{ deliveries: Delivery[]; nextId
     const deliveries = Array.isArray(parsed.deliveries)
       ? parsed.deliveries.map(normalizeDelivery).filter((d): d is Delivery => d !== null)
       : []
-    // Ids stay monotonic even after the newest rows were pruned.
     const floor = deliveries.reduce((n, d) => Math.max(n, idNumber(d.id) + 1), 1)
     const stored = typeof parsed.nextId === "number" && Number.isFinite(parsed.nextId) ? parsed.nextId : 1
     return { deliveries, nextId: Math.max(floor, stored) }
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code
     if (code === "ENOENT" || code === "ENOTDIR") return { deliveries: [], nextId: 1 }
-    // An I/O failure is not an empty store: the next write would destroy it.
     if (code !== undefined) throw err
     logDaemonError("deliveries-load", err)
     return { deliveries: [], nextId: 1 }
   }
 }
 
-/** Newest first: `at`, ties by id number. */
 function compareNewestFirst(a: Delivery, b: Delivery): number {
   return Date.parse(b.at) - Date.parse(a.at) || idNumber(b.id) - idNumber(a.id)
 }
 
-/** Keep the newest {@link MAX_DELIVERIES_PER_TASK} per task. */
 function prune(deliveries: readonly Delivery[]): Delivery[] {
   const seen = new Map<string, number>()
   const keep = new Set<string>()
@@ -148,7 +136,6 @@ function prune(deliveries: readonly Delivery[]): Delivery[] {
   return deliveries.filter((d) => keep.has(d.id))
 }
 
-/** Does `d` belong to an event on (taskId, tabId)? A null side matches any tab. */
 function onTab(d: Delivery, taskId: string, tabId: string | null): boolean {
   return d.taskId === taskId && (tabId === null || d.tabId === null || d.tabId === tabId)
 }
@@ -156,9 +143,7 @@ function onTab(d: Delivery, taskId: string, tabId: string | null): boolean {
 export class DeliveriesStore {
   private deliveries: Delivery[] = []
   private nextId = 1
-  /** False until one read SUCCEEDED; {@link commit} refuses to write before that. */
   private loaded = false
-  /** Admitted-but-unpasted `send --if-runnable` prompts; in memory, read by should-run as busy. */
   readonly claims = new InflightClaims(() => this.now())
 
   constructor(
@@ -179,7 +164,6 @@ export class DeliveriesStore {
     return this.deliveries.find((d) => d.id === id)
   }
 
-  /** Newest first. */
   listForTask(taskId: string, limit = MAX_DELIVERIES_PER_TASK): Delivery[] {
     return this.deliveries
       .filter((d) => d.taskId === taskId)
@@ -187,21 +171,12 @@ export class DeliveriesStore {
       .slice(0, limit)
   }
 
-  /**
-   * Awaiting deliveries an event on (taskId, tabId) could be ending, OLDEST
-   * first: a tab's prompts run in arming order, so the oldest is the one the
-   * engine is (or was last) working on. A delivery whose tab is not pinned yet
-   * (a first prompt whose tab is being spawned, paste in flight) answers to any tab's event unless
-   * `exact` — a death record names ONE tab and must not end a paste headed
-   * elsewhere.
-   */
   awaitingOn(taskId: string, tabId: string | null, exact = false): Delivery[] {
     return this.deliveries
       .filter((d) => d.status === "awaiting" && onTab(d, taskId, tabId) && (!exact || d.tabId === tabId))
       .sort((a, b) => -compareNewestFirst(a, b))
   }
 
-  /** The newest awaiting delivery on the tab: what a report with no id answers. */
   awaitingFor(taskId: string, tabId: string | null): Delivery | undefined {
     return this.awaitingOn(taskId, tabId).at(-1)
   }
@@ -210,8 +185,6 @@ export class DeliveriesStore {
     return this.deliveries.filter((d) => d.status === "awaiting")
   }
 
-  /** Persist a new `awaiting` delivery BEFORE the prompt is delivered: a
-   *  failed turn can fire its hook within milliseconds of the paste. */
   async arm(input: ArmDeliveryInput): Promise<Delivery> {
     return await this.mutate((list, nextId) => {
       const delivery: Delivery = {
@@ -229,7 +202,6 @@ export class DeliveriesStore {
     })
   }
 
-  /** Drop a delivery that never landed. Only an untouched `awaiting` row goes. */
   async cancel(id: string): Promise<boolean> {
     return await this.mutate((list) => {
       const found = list.find((d) => d.id === id && d.status === "awaiting")
@@ -237,16 +209,10 @@ export class DeliveriesStore {
     })
   }
 
-  /** The tab the prompt actually landed in. */
   async setTab(id: string, tabId: string): Promise<Delivery | undefined> {
     return await this.patch(id, (d) => (d.tabId === tabId ? d : { ...d, tabId }))
   }
 
-  /**
-   * Record a tick should-run refused. A repeat of the task's newest skip (same
-   * tab, same reason) bumps that row instead of adding one, so a ticker that
-   * keeps getting refused cannot push the real reports out of retention.
-   */
   async recordSkipped(input: {
     readonly taskId: string
     readonly tabId: string | null
@@ -275,7 +241,6 @@ export class DeliveriesStore {
     })
   }
 
-  /** The owner dismissed a `missing` delivery's Inbox row: it stops blocking should-run. Idempotent. */
   async dismiss(id: string): Promise<Delivery | undefined> {
     const current = this.get(id)
     if (current?.status !== "missing" || current.dismissedAt) return current
@@ -283,14 +248,12 @@ export class DeliveriesStore {
     return await this.patch(id, (d) => ({ ...d, dismissedAt }))
   }
 
-  /** A `turn-start` on the tab begins the oldest delivery whose turn has not started. */
   async noteTurnStart(taskId: string, tabId: string | null): Promise<void> {
     const target = this.awaitingOn(taskId, tabId).find((d) => !d.turnStartedAt)
     if (!target) return
     await this.patch(target.id, (d) => ({ ...d, turnStartedAt: new Date(this.now()).toISOString() }))
   }
 
-  /** `awaiting` → `missing`. Undefined when the delivery is gone or already settled. */
   async markMissing(id: string, cause: DeliveryMissingCause, note?: string): Promise<Delivery | undefined> {
     const current = this.get(id)
     if (current?.status !== "awaiting") return undefined
@@ -303,14 +266,12 @@ export class DeliveriesStore {
     }))
   }
 
-  /** `awaiting` → `quiet`: a routine turn ended with nothing to report. Undefined when already settled. */
   async markQuiet(id: string): Promise<Delivery | undefined> {
     if (this.get(id)?.status !== "awaiting") return undefined
     const at = new Date(this.now()).toISOString()
     return await this.patch(id, (d) => ({ ...d, status: "quiet", turnEndedAt: at }))
   }
 
-  /** A turn on the tab ended: stamp the reported deliveries whose turn had started and not yet ended. */
   async endReportedTurns(taskId: string, tabId: string | null): Promise<Delivery[]> {
     return await this.mutate((list) => {
       const at = new Date(this.now()).toISOString()
@@ -325,7 +286,6 @@ export class DeliveriesStore {
     })
   }
 
-  /** Record (or replace) the report. A `missing` delivery flips back to `reported`. */
   async setReport(
     id: string,
     report: Omit<DeliveryReport, "at">,
@@ -348,7 +308,6 @@ export class DeliveriesStore {
     })
   }
 
-  /** Task deletion must continue even when persistence is unavailable. */
   async deleteTaskBestEffort(taskId: string): Promise<void> {
     await this.deleteTask(taskId).catch((err) => logDaemonError("deliveries-task-delete", err))
   }
@@ -366,7 +325,6 @@ export class DeliveriesStore {
     fn: (list: readonly Delivery[], nextId: number) => { list: readonly Delivery[]; result: T; nextId?: number },
   ): Promise<T> {
     return await this.enqueue(async () => {
-      // Never write a file we could not read: that would erase it.
       if (!this.loaded) throw new Error(`deliveries never loaded (${this.path}) — refusing to overwrite it`)
       const out = fn(this.deliveries, this.nextId)
       if (out.list === this.deliveries && out.nextId === undefined) return out.result

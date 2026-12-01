@@ -125,7 +125,6 @@ export function clearTransientStatuses(signals: OscSignals): void {
   }
 }
 
-/** Stream framing keeps incomplete sequences only, including a split ST. */
 export function scanOscSignals(
   signals: OscSignals,
   bytes: Buffer,

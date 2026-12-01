@@ -1,5 +1,3 @@
-/** Delivery RPCs: arm → (CLI pastes) → settle, then the agent's report and the list read. */
-
 import { type Delivery, MAX_DELIVERIES_PER_TASK } from "./delivery-contracts.ts"
 import { type DeliveryDeps, type DeliveryReportInput, reportDelivery } from "./delivery-ops.ts"
 import { pasteToDispatcher, workerLabel } from "./dispatcher-notify.ts"
@@ -8,7 +6,6 @@ import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
 import { ptyScopeFor } from "./pty-alias.ts"
 import { taskRetirer } from "./retire-task.ts"
 
-/** The handler context's slice the delivery operations need. */
 export function deliveryDepsOf(ctx: DaemonHandlerContext): DeliveryDeps {
   return {
     deliveries: ctx.deliveries,
@@ -41,12 +38,6 @@ export function reportInputOf(payload: Record<string, unknown>): DeliveryReportI
   }
 }
 
-/**
- * One line to the reported task's dispatcher tab, so the sender learns the
- * outcome without polling. `deliveries` still has the report when it is skipped.
- */
-// ponytail: addresses `task.dispatcher`, not the sender (deliveries do not store one), so a
-// `send --expect-report` from a third session tells the child's dispatcher; store the sender on arm if that matters.
 async function tellDispatcher(ctx: DaemonHandlerContext, delivery: Delivery): Promise<void> {
   if (delivery.source !== "send" || !delivery.report) return
   const worker = ctx.orch.getTask(delivery.taskId)
@@ -86,7 +77,6 @@ export const DELIVERY_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "delivery.report",
     async handle(payload, ctx) {
       const deliveryId = requireString(payload, "deliveryId")
-      // An unknown id is `{delivery:null}` (the CLI names it); a malformed report throws.
       const delivery = await reportDelivery(deliveryDepsOf(ctx), deliveryId, reportInputOf(payload))
       if (delivery) await tellDispatcher(ctx, delivery)
       return { delivery }

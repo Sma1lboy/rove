@@ -1,8 +1,3 @@
-/**
- * Terminal-tab RPCs (`tabs-store.ts`). Every client changes a task's tabs only
- * through `tabs.apply`; the store publishes the result on `tabs.changed`.
- */
-
 import { optionalNumber, requireString } from "./handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
 import type { TabOp } from "./tabs-ops.ts"
@@ -40,7 +35,6 @@ export const TAB_HANDLERS: readonly DaemonRequestHandler[] = [
     handle(payload, ctx) {
       const taskId = requireString(payload, "taskId")
       const ops = opsOf(payload)
-      // `forget` is the delete flow's; anything else needs a live task.
       if (!ctx.orch.getTask(taskId) && !ops.every((op) => op.op === "forget")) {
         throw new Error(`task not found: ${taskId}`)
       }

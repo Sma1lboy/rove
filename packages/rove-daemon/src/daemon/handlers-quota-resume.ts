@@ -1,9 +1,3 @@
-/**
- * `task.resumeQuota`: continue rate-limited tasks now instead of at their
- * quota reset — for when the owner raised the limit or switched accounts.
- * Same delivery and should-run check as the timer (`quota-resume.ts`).
- */
-
 import { optionalString } from "./handler-validators.ts"
 import { runnabilityDepsOf } from "./handlers-runnability.ts"
 import type { DaemonRequestHandler } from "./handlers.ts"
@@ -14,7 +8,6 @@ import { evaluateRunnability } from "./runnability.ts"
 export const QUOTA_RESUME_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "task.resumeQuota",
-    // One paste per waiting task, serially.
     blocking: true,
     async handle(payload, ctx) {
       const taskId = optionalString(payload, "taskId")

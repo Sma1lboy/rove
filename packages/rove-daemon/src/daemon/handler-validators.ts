@@ -1,12 +1,5 @@
-/**
- * Payload validators shared by every daemon RPC handler. The error wording
- * (`"${key} is required"`, `"${key} must be a string"`, …) is wire contract:
- * don't reword it. Separate from `handlers.ts` to avoid a circular import.
- */
-
 import type { EngineActivityDetail, VendorId } from "./contracts.ts"
 
-/** Coerce an unknown request payload into a plain object (`{}` for anything else). */
 export function objectPayload(payload: unknown): Record<string, unknown> {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return {}
   return payload as Record<string, unknown>
@@ -46,15 +39,10 @@ export function optionalNumber(payload: Record<string, unknown>, key: string): n
 }
 
 export function optionalVendor(payload: Record<string, unknown>, key: string): VendorId | undefined {
-  // Any non-empty string: custom engines live in rove's customEngineIds
-  // registry, invisible here; a bogus id just fails to launch in the pane.
-  // Empty/absent stays undefined (→ claude).
   const value = optionalString(payload, key)
   return value && value.trim().length > 0 ? (value as VendorId) : undefined
 }
 
-/** Coerce the optional `detail` of an `engine.reportEvent` payload, dropping
- *  anything malformed (the field is best-effort UI hint, never load-bearing). */
 export function optionalActivityDetail(payload: Record<string, unknown>): EngineActivityDetail | undefined {
   const raw = payload.detail
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined

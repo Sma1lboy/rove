@@ -1,13 +1,3 @@
-/**
- * Can a page be shown in the web side panel's iframe? One HEAD request answers it from the two
- * headers that forbid framing (`X-Frame-Options`, CSP `frame-ancestors`). Shared by
- * `panel.show` (the daemon) and the bridge's `browser.probe` op.
- *
- * The probe is an outbound fetch an agent or a browser can aim, so it stays narrow: HTTPS only,
- * HEAD only, the address it connects to is resolved first and refused when private, no redirect
- * is followed, and 3 seconds cover DNS and the whole exchange.
- */
-
 import { lookup } from "node:dns/promises"
 import { isIP } from "node:net"
 import { connect } from "node:tls"
@@ -16,22 +6,17 @@ export const PROBE_TIMEOUT_MS = 3_000
 const MAX_HEAD_BYTES = 64 * 1024
 
 export interface FrameProbe {
-  /** False when the host did not answer, or the probe refused to ask it. */
   readonly reachable: boolean
-  /** False when the page forbids framing, or could not be asked. */
   readonly frameable: boolean
   readonly reason?: string
-  /** The first response's status; absent when no response came. */
   readonly status?: number
 }
 
 export interface FrameHeaders {
   readonly xFrameOptions?: readonly string[]
-  /** Every enforcing `Content-Security-Policy` header value (never `-Report-Only`). */
   readonly csp?: readonly string[]
 }
 
-/** `localhost`, `*.localhost`, 127/8 and `::1`: names that mean the viewer's own machine. */
 export function isLoopbackHost(host: string): boolean {
   const h = host.toLowerCase().replace(/^\[|\]$/g, "")
   if (h === "localhost" || h.endsWith(".localhost")) return true
@@ -47,7 +32,6 @@ function parseV4(ip: string): number[] | null {
   return octets.every((o) => o >= 0 && o <= 255) ? octets : null
 }
 
-/** Eight 16-bit groups, or null when `ip` is not IPv6. Takes `::` and a trailing dotted quad. */
 function parseV6(raw: string): number[] | null {
   const ip = raw.split("%")[0] ?? ""
   if (isIP(ip) !== 6) return null
@@ -83,7 +67,6 @@ function refusedV4(o: readonly number[]): string | null {
   return null
 }
 
-/** Why the probe will not connect to this address, or null when it is public. Never throws. */
 export function refusedAddress(ip: string): string | null {
   const addr = ip.replace(/^\[|\]$/g, "")
   const v4 = parseV4(addr)
@@ -92,7 +75,6 @@ export function refusedAddress(ip: string): string | null {
   if (!g) return "not an IP address"
   const embedded = (hi: number, lo: number) => refusedV4([hi >> 8, hi & 255, lo >> 8, lo & 255])
   if (g.slice(0, 5).every((x) => x === 0) && (g[5] === 0xffff || g[5] === 0)) {
-    // ::, ::1, ::ffff:a.b.c.d (mapped) and ::a.b.c.d (compatible): the IPv4 inside decides.
     if (g.slice(5).every((x) => x === 0)) return "unspecified address"
     if (g[5] === 0 && g[6] === 0 && g[7] === 1) return "loopback address"
     return embedded(g[6] ?? 0, g[7] ?? 0) ?? null
@@ -101,13 +83,12 @@ export function refusedAddress(ip: string): string | null {
   if ((first & 0xfe00) === 0xfc00) return "unique-local address"
   if ((first & 0xffc0) === 0xfe80) return "link-local address"
   if ((first & 0xff00) === 0xff00) return "multicast address"
-  if (first === 0x2002) return embedded(g[1] ?? 0, g[2] ?? 0) // 6to4
-  if (first === 0x64 && g[1] === 0xff9b) return embedded(g[6] ?? 0, g[7] ?? 0) // NAT64
+  if (first === 0x2002) return embedded(g[1] ?? 0, g[2] ?? 0)
+  if (first === 0x64 && g[1] === 0xff9b) return embedded(g[6] ?? 0, g[7] ?? 0)
   if (first === 0x2001 && g[1] === 0x0db8) return "documentation address"
   return null
 }
 
-/** Does one `frame-ancestors` source list let `origin` (or, unknown, anybody) embed? */
 function ancestorsAllow(sources: readonly string[], origin: string | undefined): boolean {
   let page: URL | null = null
   try {
@@ -143,10 +124,6 @@ function ancestorsAllow(sources: readonly string[], origin: string | undefined):
 
 const defaultPort = (protocol: string) => (protocol === "https:" ? "443" : protocol === "http:" ? "80" : "")
 
-/**
- * What the two framing headers say. `origin` is the embedding page's own origin; without it only
- * `frame-ancestors *` counts as permission. `ALLOW-FROM` is ignored: no current browser honours it.
- */
 export function parseFrameHeaders(headers: FrameHeaders, origin?: string): { frameable: boolean; reason?: string } {
   for (const value of headers.xFrameOptions ?? []) {
     for (const part of value.split(",")) {
@@ -170,14 +147,11 @@ export function parseFrameHeaders(headers: FrameHeaders, origin?: string): { fra
 
 export interface HeadResponse {
   readonly status: number
-  /** Lower-cased header name → every value received. */
   readonly headers: ReadonlyMap<string, readonly string[]>
 }
 
 export interface ProbeDeps {
-  /** Every address `host` resolves to. */
   readonly resolve: (host: string) => Promise<readonly string[]>
-  /** One HEAD over TLS to `ip`, with SNI and Host `host`. */
   readonly head: (
     target: { ip: string; host: string; port: number; path: string },
     signal: AbortSignal,
@@ -199,7 +173,6 @@ function parseHead(text: string): HeadResponse | null {
   return { status, headers }
 }
 
-/** One HEAD to a vetted IP. Only the status line and the three headers the probe reads are kept. */
 const headOverTls: ProbeDeps["head"] = (target, signal) => {
   const { promise, resolve, reject } = Promise.withResolvers<HeadResponse>()
   const socket = connect({ host: target.ip, port: target.port, servername: target.host })
@@ -237,7 +210,6 @@ const unframeable = (reason: string, reachable: boolean, status?: number): Frame
   ...(status !== undefined ? { status } : {}),
 })
 
-/** The probe. Never throws: every failure is an answer with a `reason`. */
 export async function probeFrame(
   rawUrl: string,
   opts: { origin?: string; deps?: Partial<ProbeDeps> } = {},
@@ -260,7 +232,6 @@ export async function probeFrame(
   try {
     const addresses = isIP(host) ? [host] : await Promise.race([deps.resolve(host), timedOut])
     if (addresses.length === 0) return unframeable(`${host} did not resolve`, false)
-    // One private answer refuses the lot: a rebinding name mixes public and private records.
     for (const ip of addresses) {
       const why = refusedAddress(ip)
       if (why) return unframeable(`refused: ${isIP(host) ? host : `${host} resolves to ${ip}`} is a ${why}`, false)
@@ -304,11 +275,6 @@ export async function probeFrame(
   }
 }
 
-/**
- * What to tell a caller about any URL: `localhost` pages are not probed (the viewer's own
- * machine decides whether it can reach them), plain `http` is framed for localhost only (the page
- * may itself be https), and an `https` page is asked.
- */
 export async function checkFrame(
   rawUrl: string,
   opts: { origin?: string; deps?: Partial<ProbeDeps> } = {},

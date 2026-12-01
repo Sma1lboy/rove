@@ -1,9 +1,3 @@
-/**
- * Row-status RPCs (`row-status-store.ts`): the snapshot, and the two things only
- * a client can know: which tab its user is looking at, and that its user just
- * answered a question. Everything else the daemon sees itself.
- */
-
 import { objectPayload, optionalString, requireString } from "./handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
 import type { RowStatusStore } from "./row-status-store.ts"
@@ -22,8 +16,6 @@ export const ROW_STATUS_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   {
-    // `taskId` null = this viewer shows no task. `viewer` names one of several screens behind one
-    // connection (the bridge's browsers); a TUI omits it. Cleared when the connection closes.
     name: "ui.viewing",
     handle(payload, ctx) {
       const taskId = payload.taskId === null ? null : requireString(payload, "taskId")
@@ -34,7 +26,6 @@ export const ROW_STATUS_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   {
-    // Every screen showing a task, optionally one task's: `rove api viewers`.
     name: "ui.viewers",
     handle(payload, ctx) {
       return { viewers: storeOf(ctx).viewers(optionalString(objectPayload(payload), "taskId")) }
