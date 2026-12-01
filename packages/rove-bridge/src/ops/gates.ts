@@ -1,18 +1,10 @@
-/**
- * Decision-gate op: the phone's answer to a question a task put to its owner. One RPC
- * (`gate.answer`), always attributed to the bridge; the daemon persists the answer, then
- * hands it to the engine tab (or leaves it owed when no engine is live).
- */
-
 import { BridgeError } from "../protocol.ts"
 import { optText } from "./args.ts"
 import type { Args, OpContext, OpSpec, OpTable } from "./types.ts"
 
 const GATE_ID = /^g-\d{1,9}$/
 const OPTION_KEY = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/
-/** The daemon's own cap on an answer note (`gates-store.ts`). */
 const TEXT_MAX = 4000
-/** The daemon's refusals lead with a stable code; keep it on the wire for the phone to branch on. */
 const DAEMON_CODE = /^(GATE_NOT_FOUND|GATE_NOT_OPEN|BAD_OPTION): /
 
 function gateId(args: Args): string {

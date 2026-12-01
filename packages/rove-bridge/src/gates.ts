@@ -1,10 +1,7 @@
-/** Decision gates as the phone sees them: the daemon's `gates` channel joined to task titles. */
-
 import type { ActiveGate } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { AttentionRow, GateRow } from "./protocol.ts"
 
-/** Open gates, plus answered ones the engine has not received; oldest first. */
 export function gateRows(gates: readonly ActiveGate[], tasks: readonly SerializedTask[]): GateRow[] {
   const titles = new Map(tasks.map((t) => [t.id, t.title]))
   return gates
@@ -25,11 +22,6 @@ export function gateRows(gates: readonly ActiveGate[], tasks: readonly Serialize
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id, undefined, { numeric: true }))
 }
 
-/**
- * Would a legacy `attention.dismiss {taskId, tabId}` (no delivery id) have only decision rows
- * to hit? Then it is a tap on a gate row by a client that predates `gateId`; the daemon's
- * stored episodes are not what it meant, so the bridge refuses instead of guessing.
- */
 export function dismissHitsOnlyGates(
   attention: readonly AttentionRow[],
   taskId: string,

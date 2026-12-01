@@ -1,9 +1,3 @@
-/**
- * The browser client's optional password (`rove --web --set-password`) and the lockout that
- * guards it. Only a scrypt hash is stored; failures are counted per client IP and in total, and
- * both counters live on disk so a restart does not reset them. Everything is owner-only.
- */
-
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto"
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -28,7 +22,6 @@ export function webPasswordPaths(bridgeDir: string): { password: string; lockout
 
 function derive(password: string, salt: Buffer, cost: { N: number; r: number; p: number }): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    // Node's default maxmem (32 MiB) is exactly 128·N·r at N=2^15 and refuses it.
     scrypt(password, salt, KEY_LENGTH, { ...cost, maxmem: 256 * cost.N * cost.r }, (err, key) =>
       err ? reject(err) : resolve(key),
     )
@@ -47,18 +40,15 @@ export async function verifyPassword(record: PasswordRecord, password: string): 
   return key.length === expected.length && timingSafeEqual(key, expected)
 }
 
-/** 0700 directory, 0600 file, written then renamed: the bridge's secrets on disk. */
 export function writeOwnerOnly(path: string, body: string): void {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
   chmodSync(dirname(path), 0o700)
-  // Write-then-rename: a crash mid-write must not leave a half file that reads as "no lock".
   const tmp = `${path}.${process.pid}.tmp`
   writeFileSync(tmp, body, { mode: 0o600 })
   chmodSync(tmp, 0o600)
   renameSync(tmp, path)
 }
 
-/** The stored hash, or null when no password is set (or the file is not one we wrote). */
 export function readPassword(path: string): PasswordRecord | null {
   if (!existsSync(path)) return null
   try {
@@ -77,14 +67,11 @@ export function writePassword(path: string, record: PasswordRecord): void {
   writeOwnerOnly(path, `${JSON.stringify(record, null, 2)}\n`)
 }
 
-/** True when there was a password to remove. */
 export function clearPassword(path: string): boolean {
   if (!existsSync(path)) return false
   rmSync(path, { force: true })
   return true
 }
-
-// ── lockout ──────────────────────────────────────────────────────────────────
 
 export const IP_FAILURE_LIMIT = 5
 export const IP_LOCK_MS = 15 * 60_000
@@ -99,9 +86,7 @@ interface IpRecord {
 
 export interface LockoutState {
   readonly ips: Readonly<Record<string, IpRecord>>
-  /** Timestamps of failures from any client within the window. */
   readonly failures: readonly number[]
-  /** Sticky: only `--unlock` or `--set-password` clears it. */
   readonly globalLocked: boolean
 }
 
@@ -115,7 +100,6 @@ export function lockOf(state: LockoutState, ip: string, now: number): Lock | nul
   return until && until > now ? { kind: "ip", retryAfterMs: until - now } : null
 }
 
-/** Drop failures outside the window and IP records with nothing left to remember. */
 function prune(state: LockoutState, now: number): LockoutState {
   const ips: Record<string, IpRecord> = {}
   for (const [ip, rec] of Object.entries(state.ips)) {
@@ -132,7 +116,6 @@ export function recordFailure(
 ): { readonly state: LockoutState; readonly lock: Lock | null } {
   const state = prune(prev, now)
   const old = state.ips[ip]
-  // An expired lock starts the count over.
   const base = old && old.lockedUntil !== null && old.lockedUntil <= now ? 0 : (old?.failures ?? 0)
   const failures = base + 1
   const lockedUntil = failures >= IP_FAILURE_LIMIT ? now + IP_LOCK_MS : null
@@ -145,7 +128,6 @@ export function recordFailure(
   return { state: next, lock: lockOf(next, ip, now) }
 }
 
-/** A right password clears that IP's count; the global count stands. */
 export function recordSuccess(state: LockoutState, ip: string): LockoutState {
   const { [ip]: _, ...rest } = state.ips
   return { ...state, ips: rest }
@@ -164,7 +146,6 @@ export function readLockout(path: string): LockoutState {
     const failures = Array.isArray(raw.failures) ? raw.failures.filter((t) => typeof t === "number") : []
     return { ips, failures, globalLocked: raw.globalLocked === true }
   } catch {
-    // An unreadable counter file fails closed: the owner clears it with --unlock.
     return { ...EMPTY_LOCKOUT, globalLocked: true }
   }
 }

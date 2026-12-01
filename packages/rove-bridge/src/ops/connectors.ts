@@ -1,5 +1,3 @@
-/** Settings → Connectors: the apps Rove can be messaged from, read and changed on this machine. */
-
 import {
   chatConnectorStatuses,
   connectChatConnector,
@@ -22,12 +20,10 @@ const inboxRpc = (name: string, wraps: string, destructive = false): OpTable[str
   kind: name === "inbox.status" || name === "inbox.message" ? "read" : "write",
   destructive,
   wraps,
-  // The daemon validates every field; the args pass through as they are.
   run: (args, ctx) => ctx.api.rpc(name as Parameters<typeof ctx.api.rpc>[0], args),
 })
 
 export const connectorOps: OpTable = {
-  // Settings → Connectors → Inbox (Relay Inbox, `rove inbox`).
   "inbox.status": inboxRpc("inbox.status", "`rove inbox token list`: the address, tokens and recent deliveries"),
   "inbox.tokenAdd": inboxRpc("inbox.tokenAdd", "`rove inbox token add`: a new token, shown once"),
   "inbox.tokenRevoke": inboxRpc("inbox.tokenRevoke", "`rove inbox token revoke <id>`", true),

@@ -1,17 +1,3 @@
-/**
- * The allowlist behind `prefs.get` / `prefs.set`: the base set of Settings knobs kept in
- * state.json as a flag, an enum or a bounded number, each read by its own normalizer and bounded
- * by its own constant list. Every client reads the whole set and lists only what it can draw:
- * `transparent`, `glyphSet` and `editorKind` (the file tree's editor tab) are the
- * terminal app's alone, `statusMark`, its notice flag and the rail's sort and grouping the
- * web's alone, and neither client shows the other's.
- *
- * Deliberately absent, because the value would be authored by the client and then run or
- * stored by the Mac: the custom editor command (`editor.customCommand`), the custom worktree
- * base path (`worktree.basePath.custom` is only ever the path the TUI remembered), engine
- * commands, classifier endpoints and secrets.
- */
-
 import {
   DEFAULT_PREFIX_TAP_PRESENTATION,
   PREFIX_TAP_PRESENTATIONS,
@@ -98,9 +84,7 @@ import { BridgeError } from "../protocol.ts"
 
 export type Scalar = string | number | boolean
 
-/** Not exported by the TUI's state module (its own picker restates them too). */
 const KEY_HINTS_ENABLED_KEY = "hints.keyboard.enabled"
-/** The web rail's sort and grouping: one answer for every browser on this daemon. The TUI keeps its own sort. */
 const RAIL_SORTS = ["default", "recent", "attention", "name"] as const
 const RAIL_GROUPS = ["project", "state"] as const
 const oneOf =
@@ -111,7 +95,6 @@ const RAIL_FOLD_STYLES = appearanceChoices("railFold", []).map((c) => c.value as
 
 interface Shared {
   readonly read: (state: StateSnapshot) => Scalar
-  /** The state.json patch for an already-validated `value`. */
   readonly write: (value: never, state: StateSnapshot) => StateSnapshot
 }
 export type PrefDef =
@@ -146,7 +129,6 @@ function worktreeKind(state: StateSnapshot): WorktreeBaseKind {
   return worktreeBaseKindOf(text(state[WORKTREE_BASE_KEY]))
 }
 
-/** What the TUI's "custom" row shows: the remembered path, else a legacy custom base. */
 export function worktreeCustomPath(state: StateSnapshot): string {
   return (
     text(state[WORKTREE_BASE_CUSTOM_KEY]) || (worktreeKind(state) === "custom" ? text(state[WORKTREE_BASE_KEY]) : "")
@@ -155,7 +137,6 @@ export function worktreeCustomPath(state: StateSnapshot): string {
 
 const WORKTREE_KINDS: readonly WorktreeBaseKind[] = ["default", "nextToProject", "custom"]
 
-/** Wire name → definition. The wire name is the contract; state.json keys stay the TUI's. */
 export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   locale: choice(
     "locale",
@@ -190,7 +171,6 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   runningTitle: choice(RUNNING_TITLE_KEY, appearance("runningTitle"), (raw) =>
     normalizeRunningTitle(raw ?? DEFAULT_RUNNING_TITLE),
   ),
-  // Web only: the TUI's sidebar rows carry no engine mark.
   statusMark: choice(STATUS_MARK_KEY, STATUS_MARKS, normalizeStatusMark),
   statusMarkNoticeSeen: bool(STATUS_MARK_NOTICE_KEY, false),
   railSort: choice("web.rail.sort", RAIL_SORTS, oneOf(RAIL_SORTS, "recent")),
@@ -208,7 +188,6 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
     read: (s) => worktreeKind(s),
     write: ((kind: WorktreeBaseKind, s: StateSnapshot) => {
       const current = text(s[WORKTREE_BASE_KEY])
-      // Leaving a custom base keeps it, so the cycle can come back to it.
       const remember = worktreeKind(s) === "custom" && kind !== "custom" ? { [WORKTREE_BASE_CUSTOM_KEY]: current } : {}
       if (kind === "default") return { ...remember, [WORKTREE_BASE_KEY]: "" }
       if (kind === "nextToProject") return { ...remember, [WORKTREE_BASE_KEY]: PROJECT_SIBLING_BASE }
@@ -242,12 +221,10 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   permissionBypass: bool(PERMISSION_BYPASS_KEY, true),
 }
 
-/** Read-only facts the rows show next to a knob; never an editable value. */
 export function prefInfo(state: StateSnapshot): { editorCustomSet: boolean; worktreeCustomPath: string } {
   return { editorCustomSet: text(state[EDITOR_CUSTOM_KEY]).length > 0, worktreeCustomPath: worktreeCustomPath(state) }
 }
 
-/** A `value` that fits the definition, or BAD_ARGS. Numbers on enum keys must be listed (e.g. 0.4). */
 export function checkPrefValue(name: string, def: PrefDef, value: unknown, themes: readonly string[]): Scalar {
   const bad = (why: string): never => {
     throw new BridgeError("BAD_ARGS", `${name} ${why}`)

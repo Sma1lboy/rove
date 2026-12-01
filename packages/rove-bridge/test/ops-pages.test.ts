@@ -4,7 +4,6 @@ import type { Args, BridgeApi } from "../src/ops/types.ts"
 
 type Call = { kind: "verb" | "rpc"; name: string; payload: unknown }
 
-/** A fake daemon: records exactly what each op sent and answers from `replies`. */
 function fakeApi(replies: Record<string, unknown> = {}): { api: BridgeApi; calls: Call[] } {
   const calls: Call[] = []
   const api: BridgeApi = {
@@ -22,7 +21,6 @@ function fakeApi(replies: Record<string, unknown> = {}): { api: BridgeApi; calls
   return { api, calls }
 }
 
-/** `T` is the shape the test asserts on; the op's result is plain JSON by construction. */
 async function run<T = unknown>(op: string, args: Args, replies: Record<string, unknown> = {}) {
   const spec = pagesOps[op]
   if (!spec) throw new Error(`no op ${op}`)
@@ -112,7 +110,6 @@ describe("starting a session from a story", () => {
     expect(w.title).toBe("#3 Verify webhooks")
     expect(w.prompt).toContain("check the signature")
     expect(p.prompt).toContain("check the signature")
-    // The two placements carry different instructions.
     expect(w.prompt).not.toBe(p.prompt)
     expect(worktree.calls).toEqual([{ kind: "verb", name: "issue-list", payload: [`--repo=${REPO}`] }])
   })
@@ -265,7 +262,6 @@ describe("routine ops", () => {
       engines,
     )
     expect(update(pinned.calls)).toEqual(["--id=r-1", "--vendor=claude", "--model=sonnet", "--effort=high"])
-    // Switching engines must not carry the old engine's pins along.
     const bare = await run("routine.setEngine", { id: "r-1", engine: "codex", model: "" }, engines)
     expect(update(bare.calls)).toEqual(["--id=r-1", "--vendor=codex", "--model=", "--effort="])
     await expect(run("routine.setEngine", { id: "r-1", engine: "nope" }, engines)).rejects.toThrow("not a known engine")
@@ -376,7 +372,6 @@ describe("bad arguments never reach the daemon", () => {
 
   test.each(bad)("%s refuses %j with BAD_ARGS before any verb or RPC", async (op, args) => {
     const { api, calls } = fakeApi()
-    // The server calls `run` inside an async handler, so a synchronous throw is a rejection there too.
     await expect((async () => pagesOps[op]?.run(args, { api }))()).rejects.toMatchObject({ code: "BAD_ARGS" })
     expect(calls).toEqual([])
   })

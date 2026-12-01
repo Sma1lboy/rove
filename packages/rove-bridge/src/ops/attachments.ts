@@ -1,8 +1,3 @@
-/**
- * Stored attachments (`attachment.*`): files a client uploads for an agent to read, kept in `~/.rove/attachments`,
- * and the one read back, an image for the Chat tab's preview.
- */
-
 import {
   appendFileSync,
   closeSync,
@@ -23,17 +18,14 @@ import { BridgeError, optInt, optStr, str } from "../protocol.ts"
 import { absPath } from "./args.ts"
 import type { Args, OpTable } from "./types.ts"
 
-/** Everything with side effects, injectable for tests. */
 export interface AttachmentDeps {
   attachmentsDir(): string
   now(): Date
   nonce(): string
   writeFile(path: string, bytes: Uint8Array): void
-  /** Copies a stored file to a registered machine; resolves to its path there. */
   sendToMachine(alias: string, path: string): Promise<string>
 }
 
-/** The types an engine reads as an image or a PDF: stored only when the bytes start like one. Any other file is stored as it is. */
 const ATTACHMENT_TYPES = {
   "image/png": { ext: "png", kind: "image", magic: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
   "image/jpeg": { ext: "jpg", kind: "image", magic: [0xff, 0xd8, 0xff] },
@@ -44,21 +36,16 @@ const ATTACHMENT_TYPES = {
 
 type AttachmentMime = keyof typeof ATTACHMENT_TYPES
 
-/** Raw bytes of one frame; base64 plus the frame stays well under the socket's 8 MiB cap. */
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
 
-/** A whole file sent in parts (`attachment.part`). */
 export const MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 
-/** An upload nobody finished: its part file goes when the next upload starts. */
 const STALE_PART_MS = 24 * 60 * 60 * 1000
 
-/** The extension a file keeps on disk: its own when it is a plain one, never a path. */
 function plainExt(name: string | undefined): string {
   return /\.([A-Za-z0-9]{1,10})$/.exec(name ?? "")?.[1]?.toLowerCase() ?? "bin"
 }
 
-/** The file's own name without its extension, cut down to what is safe in a path and needs no quoting in a shell. */
 function plainStem(name: string | undefined): string {
   return (name ?? "")
     .replace(/^.*[\\/]/, "")
@@ -68,22 +55,18 @@ function plainStem(name: string | undefined): string {
     .slice(0, 60)
 }
 
-/** The image/PDF type a file claims, by its mime or else its extension. */
 function claimedType(mime: string | undefined, ext: string): AttachmentMime | undefined {
   if (mime !== undefined && Object.hasOwn(ATTACHMENT_TYPES, mime)) return mime as AttachmentMime
   const wanted = ext === "jpeg" ? "jpg" : ext
   return (Object.keys(ATTACHMENT_TYPES) as AttachmentMime[]).find((m) => ATTACHMENT_TYPES[m].ext === wanted)
 }
 
-/** Does `bytes` start like the declared type? A phone's label is not evidence. */
 export function matchesMagic(mime: AttachmentMime, bytes: Uint8Array): boolean {
   const { magic } = ATTACHMENT_TYPES[mime]
   if (bytes.length < magic.length || !magic.every((b, i) => bytes[i] === b)) return false
-  // RIFF is also WAV/AVI; WebP names itself at byte 8.
   return mime !== "image/webp" || Buffer.from(bytes.subarray(8, 12)).toString("ascii") === "WEBP"
 }
 
-/** Where a file is stored and what it claims to be, from its `name` and `mime`. */
 function attachmentTarget(a: Args, deps: AttachmentDeps) {
   const name = optStr(a, "name")
   const ext = plainExt(name)
@@ -95,10 +78,6 @@ function attachmentTarget(a: Args, deps: AttachmentDeps) {
   return { claimed, type, path }
 }
 
-/**
- * The path the agent reads the stored file at: on the machine `task` lives on or `machine` names
- * when that is another one, where the file is copied first.
- */
 async function pathForAgent(
   a: Args,
   api: { machineOf?(taskId: string): string | undefined },
@@ -115,10 +94,8 @@ async function pathForAgent(
   }
 }
 
-/** The bytes of one frame's `data`. */
 function attachmentBytes(a: Args): Buffer {
   const encoded = str(a, "data")
-  // Bound the work before decoding: base64 is 4 bytes per 3.
   if (encoded.length > Math.ceil((MAX_ATTACHMENT_BYTES * 4) / 3) + 4) {
     throw new BridgeError("TOO_LARGE", `attachment is larger than ${MAX_ATTACHMENT_BYTES} bytes`)
   }
@@ -130,7 +107,6 @@ function attachmentBytes(a: Args): Buffer {
   return bytes
 }
 
-/** Enough of a file's start to read its magic number. */
 function headOf(path: string): Uint8Array {
   const head = Buffer.alloc(16)
   const fd = openSync(path, "r")
@@ -216,7 +192,6 @@ export function attachmentOps(deps: AttachmentDeps): OpTable {
         }
         const have = statSync(part, { throwIfNoEntry: false })?.size
         if (have === undefined) throw new BridgeError("BAD_ARGS", "no such upload")
-        // A part sent twice, or out of turn, must not land in the file.
         if (have !== offset) throw new BridgeError("BAD_ARGS", `the upload stands at ${have}, not ${offset}`)
         const total = have + bytes.length
         if (total > MAX_UPLOAD_BYTES) {

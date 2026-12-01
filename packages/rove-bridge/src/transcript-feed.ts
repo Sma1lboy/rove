@@ -1,17 +1,3 @@
-/**
- * Live incremental transcript stream for `TranscriptView` (`transcript.subscribe` /
- * `transcript.unsubscribe` → `transcript.update` pushes).
- *
- * Combines two triggers for every subscribed `(taskId, tab)`:
- *   1. Daemon hook & lifecycle events (`engine-state`, `engine.lifecycle`) via `poke(taskId)`.
- *   2. Direct transcript file watching (`startFileWatchTrigger`) for local tasks with a
- *      resolvable transcript path, started on first subscriber and torn down on last unsubscribe.
- *
- * Each subscriber tracks its own forward cursor so `read-output` fetches only newly appended
- * messages; `SOURCE_CHANGED` transparently re-reads a fresh page (`reset: true`) and re-resolves
- * the watched transcript file.
- */
-
 import { protocolEntry, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
@@ -52,9 +38,7 @@ export interface TranscriptReadResult {
 
 export interface TranscriptFeedDeps {
   readonly readOutput: (args: TranscriptReadArgs) => Promise<TranscriptReadResult>
-  /** Resolve the local transcript file path to watch for `(taskId, tab)`, or null when unavailable/remote. */
   readonly resolveWatchPath?: (taskId: string, tab?: string) => Promise<string | null>
-  /** Injectable file watcher; defaults to `startFileWatchTrigger`. */
   readonly watchFile?: (filePath: string, onChange: () => void) => () => void
   readonly debounceMs?: number
 }
@@ -108,12 +92,10 @@ export class TranscriptFeed {
         }))
   }
 
-  /** Number of actively watched `(taskId, tab)` keys (for diagnostics & tests). */
   get watchedCount(): number {
     return this.targets.size
   }
 
-  /** Subscribe one client connection to incremental updates for `(taskId, tab)` starting after `cursor`. */
   subscribe(
     opts: { readonly taskId: string; readonly tab?: string; readonly cursor?: string | null },
     emit: (push: TranscriptUpdatePush) => void,
@@ -160,14 +142,12 @@ export class TranscriptFeed {
     }
   }
 
-  /** External signal (daemon hook event, `tab.send`, status transition) that `taskId` may have new output. */
   poke(taskId: string): void {
     for (const target of this.targets.values()) {
       if (target.taskId === taskId) this.schedule(target)
     }
   }
 
-  /** Stop all active timers and file watchers (used on shutdown/tests). */
   close(): void {
     for (const target of this.targets.values()) {
       if (target.timer) clearTimeout(target.timer)
@@ -204,7 +184,6 @@ export class TranscriptFeed {
       target.watchedPath = nextPath
       target.stopWatch = this.watchFile(nextPath, () => this.schedule(target))
     } catch {
-      // Best-effort: daemon events and fallback polling still deliver updates.
     } finally {
       target.resolvingWatch = false
     }
@@ -264,8 +243,6 @@ export class TranscriptFeed {
           })
           return
         }
-        // An in-flight message (e.g. streamed ACP chunks/tool results) grows in place without
-        // advancing message count; re-read the newest entry and emit an in-place replacement.
         const tailRes = await this.deps.readOutput({ ...base, source: "history", limit: 1 })
         if (!sub.active || tailRes.source !== "history" || !tailRes.history) return
         const tailMsgs = tailRes.history.messages ?? []
@@ -289,12 +266,10 @@ export class TranscriptFeed {
         return
       } catch (err) {
         if (!isSourceChanged(err)) return
-        // Session rotated or shrank: re-watch the new file and send a clean reset page.
         void this.ensureWatch(target, true)
       }
     }
 
-    // Fresh page (initial terminal-mode subscription or post-SOURCE_CHANGED reset).
     let fresh: TranscriptReadResult
     try {
       fresh = await this.deps.readOutput(base)
@@ -339,7 +314,6 @@ export class TranscriptFeed {
   }
 }
 
-/** Build the production `TranscriptFeed` backed by `read-output` and local transcript-file resolution. */
 export function createBridgeTranscriptFeed(deps: {
   readonly api: BridgeApi
   readonly machineOf: (taskId: string) => string | undefined

@@ -1,10 +1,3 @@
-/**
- * Everything the bridge asks Rove, through Rove's own code paths: `rove api`
- * verbs via `invokeVerb`, the `context` grouping via `buildContext`, the
- * daemon's row status (`row.status`), and the TUI's changes-pane git helpers.
- * The bridge derives nothing itself.
- */
-
 import { isAbsolute, normalize } from "node:path"
 import type { ActivityEntry } from "@sma1lboy/rove-api/cli/api/context-view.ts"
 import type { ActiveGate, RowTokenMap, WorktreeChangesMap } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -59,31 +52,19 @@ export interface EngineRow {
   readonly command: string
   readonly protocol: string
   readonly builtin: boolean
-  /**
-   * Not switched off in Settings → Engines (`disabledEngineIds`). A disabled engine stays in the list, because
-   * existing tasks on it are still named from it; a client must not OFFER it for a new session or task.
-   */
   readonly enabled: boolean
-  /** engine-list `models`: suggestions in the engine's own spelling; `null` = unknown. */
   readonly models?: ReadonlyArray<{ readonly id: string; readonly label?: string }> | null
-  /** Reasoning levels the engine declares; `[]` = takes none. */
   readonly effortLevels?: readonly string[]
-  /** The engine has a model flag, so a model can be pinned for it (`modelArgv` in the engine registry). */
   readonly acceptsModel?: boolean
-  /** Binary present and, where Rove can read the login, signed in (`engine-status.ts`). Absent = could not probe. */
   readonly ready?: boolean
-  /** The engine's brand mark from the registry; absent = it declares none. */
   readonly icon?: EngineIcon
 }
 
-/** The bridge's whole view of Rove. Faked in tests. */
 export interface RoveOps {
   tasks(): Promise<TasksPayload>
   engines(): Promise<readonly EngineRow[]>
-  /** Saved projects, as the TUI picker lists them. Not task repos: a No folder session's or routine's cwd is no project. */
   repos(): Promise<readonly string[]>
   createTask(input: { repo: string; engine?: string; prompt?: string; title?: string }): Promise<{ taskId: string }>
-  /** `cascade` also removes every descendant; absent, the task's children are promoted. */
   deleteTask(taskId: string, force: boolean, cascade?: boolean): Promise<{ status: string }>
   landTask(
     taskId: string,
@@ -91,18 +72,14 @@ export interface RoveOps {
   ): Promise<{
     landedOn: string
     commit: string
-    /** Set when the task lives on another machine: its branch was pushed and a PR opened there. */
     published?: { branch: string; prUrl: string | null; prError: string | null }
   }>
   tabs(taskId: string): Promise<readonly TabRow[]>
   newTab(taskId: string, tab: NewTabRequest): Promise<{ tabId: string; taskId?: string }>
   closeTab(taskId: string, tabId: string): Promise<void>
-  /** `tab-revive`: reopen the tab's own session when no PTY runs in it; `restartExited` also relaunches one whose engine exited inside a running session. */
   reviveTab(taskId: string, tabId: string, restartExited?: boolean): Promise<{ revived: boolean; resumed: boolean }>
   worktreeOf(taskId: string): Promise<string>
-  /** A viewport tab shows another task's first engine session: where to attach instead; null for any other tab. */
   viewedSession(taskId: string, tabId: string): { taskId: string; tabId: string; cwd: string } | null
-  /** The registered machine a task lives on; undefined = this machine. */
   machineOf?(taskId: string): string | undefined
   diffFiles(taskId: string): Promise<{ base: string | null; files: readonly DiffFileRow[] }>
   diffFile(
@@ -111,18 +88,12 @@ export interface RoveOps {
     scope: PreviewScope,
     ignoreWhitespace?: boolean,
     base?: string,
-    /** The file itself, never its diff (`scope` working only; another machine's task still answers with the diff). */
     content?: boolean,
   ): Promise<unknown>
   diffRefs(taskId: string): Promise<DiffRefs>
   dismissAttention(taskId: string, tabId?: string, deliveryId?: string): Promise<void>
 }
 
-/** `rove api` refusals carry a stable `code`; keep it on the wire. */
-/**
- * `get-task` tab rows as the bridge reports them, each with the daemon's status of that tab when it
- * has one. Names only: the full engine list probes every binary, seconds on a cold bridge.
- */
 export function tabRows(rows: readonly TaskTabRow[], statuses?: RowStatuses[string]["tabs"]): TabRow[] {
   const nameOf = (vendor: string | null): string | null => (vendor ? engineDisplayName(vendor as VendorId) : null)
   return rows.map((t) => ({
@@ -140,7 +111,6 @@ export function tabRows(rows: readonly TaskTabRow[], statuses?: RowStatuses[stri
               liveVendor: (t.liveVendor ?? undefined) as VendorId | undefined,
             } as unknown as TerminalTab,
             (t.liveVendor ?? t.vendor ?? DEFAULT_TASK_VENDOR) as VendorId,
-            // The session's own title: `lastTitle` is only recorded while a TUI has the tab open.
             t.liveTitle,
           )
         : null,
@@ -153,7 +123,6 @@ export function tabRows(rows: readonly TaskTabRow[], statuses?: RowStatuses[stri
   }))
 }
 
-/** The wire tree with each walked leaf's vendor turned into its engine's name. */
 function splitView(node: WireSplitNode, nameOf: (vendor: string | null) => string | null): SplitNodeView {
   if (node.kind === "group") return { ...node, children: node.children.map((c) => splitView(c, nameOf)) }
   const { liveVendor, ...leaf } = node
@@ -169,20 +138,14 @@ async function tryRead<T>(read: () => Promise<T>): Promise<T | null> {
   }
 }
 
-/** Engine-list is a PATH scan; a minute of staleness is fine for a picker. */
 const ENGINE_CACHE_MS = 60_000
 
-/** Optional live signals the feed joins into rows (the orchestrator's `worktree.changes` and `task.tokens` pushes). */
 export interface LiveRowSignals {
   changes(): WorktreeChangesMap | null
   tokens(): RowTokenMap
-  /** The daemon's `gates` channel: open decisions and answered ones still owed to the engine. */
   gates(): readonly ActiveGate[]
-  /** The daemon's `row.status` (`RowStatusFeed`): every row's status and its tabs'; null before the first answer. */
   rowStatus?(): RowStatuses | null
-  /** Tasks of the other registered machines (`MachineFeed`, from the daemon's hub), each stamped with its `origin`. */
   remote?(): readonly SerializedTask[]
-  /** What those machines' daemons push about their tasks (`MachineFeed.liveSignal`). */
   remoteLive?(): {
     readonly activity: ReadonlyMap<string, ActivityEntry>
     readonly changes: WorktreeChangesMap | null
@@ -190,20 +153,14 @@ export interface LiveRowSignals {
   }
 }
 
-/**
- * `api` runs the verbs; give it the hub's {@link RemoteVerbs} (`createBridgeApi(client, remote)`) and
- * every verb-backed op — tabs, tab-new/close, get-task — serves a task on another machine as well.
- */
 export function createRoveOps(
   client: RoveDaemonClient,
   signals?: LiveRowSignals,
   api: BridgeApi = createBridgeApi(client),
 ): RoveOps {
   let engineCache: { at: number; engines: readonly Omit<EngineRow, "enabled">[] } | null = null
-  // One cold load at a time: every `task.tabs` needs the list, and a client fans those out per task.
   let engineLoad: Promise<readonly Omit<EngineRow, "enabled">[]> | null = null
 
-  // `enabled` is read per call, not cached with the PATH scan: a switch flipped in the TUI shows at once.
   const engines = async (): Promise<readonly EngineRow[]> => {
     let rows: readonly Omit<EngineRow, "enabled">[]
     if (engineCache && Date.now() - engineCache.at < ENGINE_CACHE_MS) rows = engineCache.engines
@@ -221,7 +178,6 @@ export function createRoveOps(
     const res = await api.verb<{ engines: ReadonlyArray<Omit<EngineRow, "enabled">> }>("engine-list", [])
     const rows = await Promise.all(
       res.engines.map(async ({ id, name, command, protocol, builtin, models }) => {
-        // `engine-status.ts`: binary found AND (where Rove can read the login) an account exists.
         const status = await tryRead(() => detectEngineStatus(id as VendorId))
         return {
           id,
@@ -265,12 +221,9 @@ export function createRoveOps(
       const remoteTasks = signals?.remote?.() ?? []
       const labels = rowLabels([...tasks, ...remoteTasks])
       const localExtras = signals ? { changes: signals.changes(), tokens: signals.tokens(), labels } : undefined
-      // Other machines' rows: engine state, changes and tokens as their daemons push them through the hub.
-      // Liveness (which tabs run) lives in their pty hosts, so that stays unknown here.
       const pushed = signals?.remoteLive?.()
       const remoteStatus = pushed ? remoteRowStatus(pushed.activity) : null
       const remoteExtras = pushed ? { changes: pushed.changes, tokens: pushed.tokens, labels } : undefined
-      // Archived rows are grouped on their own, so a hidden task never ranks or folds the visible ones.
       const rowsOf = (archived: boolean): TaskRow[] => {
         const pick = (list: readonly SerializedTask[]) =>
           list.filter((t) => (t.archived === true) === archived && !isUnlistedCheckout(t))
@@ -314,7 +267,6 @@ export function createRoveOps(
     },
 
     async landTask(taskId, strategy) {
-      // Another machine's task is published there (push + PR) rather than merged: see `publish`.
       const res = await api.verb<{
         landedOn?: string
         commit?: string
@@ -343,9 +295,7 @@ export function createRoveOps(
       )
       const tabId = res.tabId ?? res.session?.split("::")[1]
       if (!tabId) throw new BridgeError("SESSION_FAILED", "the new tab did not report its session")
-      // `add` names the child as its own `taskId`; the task itself answering means the tab went into it.
       const child = call.verb === "add" ? (res.taskId !== taskId ? res.taskId : undefined) : res.childTaskId
-      // A picked engine becomes the project's next "New conversation" default, as a TUI pick does.
       if (tab.engine && api.machineOf?.(taskId) === undefined) {
         const task = await tryRead(() => getTask(taskId))
         if (task) taskOpDeps.rememberEngine(tab.engine)
@@ -379,9 +329,7 @@ export function createRoveOps(
     machineOf: (taskId) => api.machineOf?.(taskId),
 
     async diffFiles(taskId) {
-      // Another machine's worktree is read there: its git, its files.
       if (api.machineOf?.(taskId)) {
-        // A task that has not started has no worktree on either machine: no changes, as below.
         return api.verb<WorktreeDiff>("worktree-diff", [flag("task-id", taskId)]).catch((err: unknown) => {
           if (err instanceof BridgeError && err.code === "NO_WORKTREE") return { base: null, files: [] }
           throw err
@@ -389,7 +337,6 @@ export function createRoveOps(
       }
       const task = await getTask(taskId)
       if (!task.worktreePath) return { base: null, files: [] }
-      // A workspace on another machine: the verb reads it there.
       if (isRemoteWorkspace(task.worktreePath))
         return api.verb<WorktreeDiff>("worktree-diff", [flag("task-id", taskId)])
       return worktreeDiff(task.worktreePath, task.prStatus?.baseRef)
@@ -403,8 +350,6 @@ export function createRoveOps(
       return worktreeRefs(task.worktreePath)
     },
     async diffFile(taskId, path, scope, ignoreWhitespace, ref, content) {
-      // git scopes the diff to the worktree, but a `code` preview reads the
-      // file itself: refuse anything that could name a file outside it.
       if (isAbsolute(path) || normalize(path).split(/[\\/]/).includes("..")) {
         throw new BridgeError("BAD_ARGS", "path must be relative to the worktree")
       }

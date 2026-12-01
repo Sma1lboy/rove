@@ -28,7 +28,6 @@ const ENGINES: EngineRow[] = [
 ]
 
 function task(over: Partial<SerializedTask> & { id: string }): SerializedTask {
-  // Fixture: only the fields the grouping and row join read.
   const base = {
     title: over.id,
     repo: "/r",
@@ -44,7 +43,6 @@ function tab(over: Partial<TabStatus> & Pick<TabStatus, "kind" | "since">): TabS
   return { alive: true, restored: false, tracked: true, ...over }
 }
 
-/** A task whose one tab is the rollup. */
 function daemonStatus(rollup: RowStatus): TaskStatus {
   return { task: rollup, tabs: { "tab-1": tab(rollup) } }
 }
@@ -70,7 +68,6 @@ describe("task rows", () => {
       ["blocked", "waiting-on-you"],
       ["busy", "working"],
       ["idle", "idle"],
-      // No activity reading is "could not look", never idle.
       ["dark", "unknown"],
     ])
   })
@@ -89,7 +86,6 @@ describe("task rows", () => {
     )
     expect(row?.rowStatus).toEqual(rollup)
     expect(row?.tabStatus).toEqual(tabs)
-    // The engine state clients still read is the rollup's, not a separate reading.
     expect(row?.activity).toEqual({ state: "rate_limited", forMs: 5, since: now - 5 })
     expect(dark).not.toHaveProperty("rowStatus")
     expect(dark).not.toHaveProperty("tabStatus")
@@ -112,7 +108,6 @@ describe("task rows", () => {
       now,
     )
     expect(row?.group).toBe("waiting-on-you")
-    // Another machine's statuses say nothing about liveness, so the same reading is only finished work.
     const [far] = taskRows(
       [task({ id: "a" })],
       remoteRowStatus(new Map([["a", { state: "turn_complete", at }]])),
@@ -187,7 +182,6 @@ describe("task row extras", () => {
     const a = rows.find((r) => r.id === "a")
     expect([a?.order, b?.order]).toEqual([0, 1])
     expect(b).toMatchObject({ pinned: true, createdAt: "c2", updatedAt: "u2" })
-    // No live signals: nothing is invented.
     expect(a).not.toHaveProperty("changes")
     expect(a).not.toHaveProperty("rowTokens")
   })
@@ -215,11 +209,9 @@ describe("task row extras", () => {
     )
     const by = (id: string) => rows.find((r) => r.id === id)
     expect(by("ok")?.changes).toEqual({ added: 3, deleted: 1, ahead: 2, behind: 0 })
-    // A real clean worktree reads zero; an untracked one reads nothing.
     expect(by("bare")?.changes).toEqual({ added: 0, deleted: 0 })
     expect(by("bad")?.changes).toEqual({ unreadable: true })
     expect(by("new")).not.toHaveProperty("changes")
-    // The daemon has not supplied the channel at all.
     const none = taskRows([task({ id: "ok", worktreePath: "/w/ok" })], null, ENGINES, now, {
       changes: null,
       tokens: new Map(),
@@ -332,7 +324,6 @@ describe("diff file path", () => {
   test.each(["/etc/passwd", "../outside", "a/../../b"])(
     "%p could escape the worktree, so it is refused before git or the filesystem is touched",
     async (path) => {
-      // Fixture: the guard must fire before any daemon request.
       const client = { request: () => Promise.reject(new Error("daemon touched")) } as unknown as RoveDaemonClient
       await expect(createRoveOps(client).diffFile("T1", path, "working")).rejects.toMatchObject({ code: "BAD_ARGS" })
     },
@@ -420,7 +411,6 @@ describe("repos.list", () => {
     const home = mkdtempSync(join(tmpdir(), "rove-bridge-repos-"))
     process.env.ROVE_HOME_DIR = home
     try {
-      // A real directory: a saved project whose directory is gone is not listed.
       const app = join(home, "app")
       mkdirSync(app)
       addSavedRepo(app, { skipGate: true })

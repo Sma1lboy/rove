@@ -1,10 +1,3 @@
-/**
- * `theme.terminals` / `theme.importTerminal`: auto-detected local terminal emulator configs
- * (Ghostty, Kitty, Alacritty, WezTerm), resolved to palettes so the web gallery can preview
- * them before importing, and installed by terminal id into `<state dir>/themes/`. Only the
- * allowlisted terminal ids are accepted: the browser never passes a filesystem path.
- */
-
 import { ThemeInstallError, writeUserTheme } from "@sma1lboy/rove-core/theme/install.ts"
 import { loadUserThemes } from "@sma1lboy/rove-core/theme/loader.ts"
 import {

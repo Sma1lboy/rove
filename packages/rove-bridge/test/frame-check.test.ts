@@ -1,9 +1,3 @@
-/**
- * The frame probe (`rove-daemon/src/daemon/frame-check.ts`) behind `panel-show` and `browser.probe`:
- * which addresses it refuses to connect to, how it reads the two framing headers, and that a
- * refusal happens before any socket is opened.
- */
-
 import { describe, expect, jest, test } from "bun:test"
 import {
   type HeadResponse,
@@ -113,7 +107,6 @@ describe("framing headers", () => {
   })
 })
 
-/** A probe whose network is a fake: counts connections, answers one fixed response. */
 function fake(addresses: string[], response?: Partial<HeadResponse>) {
   const heads: Array<{ ip: string; host: string; port: number; path: string }> = []
   const deps: ProbeDeps = {
@@ -131,7 +124,6 @@ describe("probeFrame", () => {
     ["https://10.0.0.1/", []],
     ["https://[::1]/", []],
     ["https://intranet.example/", ["192.168.0.5"]],
-    // A rebinding name answers with a public and a private record: one private answer refuses all.
     ["https://rebind.example/", ["93.184.216.34", "127.0.0.1"]],
     ["https://mapped.example/", ["::ffff:10.0.0.1"]],
   ] as [string, string[]][])("refuses %s (resolving to %j) without connecting", async (url, addresses) => {

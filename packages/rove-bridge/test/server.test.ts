@@ -25,7 +25,6 @@ describe("auth", () => {
     expect(await upgradeStatus(h.url)).toBe(401)
     expect(await upgradeStatus(h.url, { Authorization: "Bearer nope" })).toBe(401)
     expect(await upgradeStatus(h.url, { Authorization: `Bearer ${"x".repeat(43)}` })).toBe(401)
-    // Tunnels and proxies log URLs; only the pairing QR may carry the token.
     expect(await upgradeStatus(`${h.url}?token=${TOKEN}`)).toBe(401)
   })
 
@@ -120,7 +119,6 @@ describe("tab.new", () => {
 
     expect((await c.call("tab.new", { taskId: "T1", kind: "shell" })).result).toEqual({ tabId: "tab-3" })
     expect((await c.call("tab.new", { taskId: "T1" })).result).toEqual({ tabId: "tab-3" })
-    // An old client: prompt + engine, no kind.
     await c.call("tab.new", { taskId: "T1", prompt: "go", engine: "codex" })
     expect(seen).toEqual([
       ["T1", { kind: "shell", prompt: undefined, engine: undefined }],
@@ -175,10 +173,8 @@ describe("task feed", () => {
       gates: [],
     })
     await h.feed.refresh()
-    // Same state, but the next turn: the phone must rebase its timer.
     h.setRows({ tasks: [{ ...row, activity: { state: "running", forMs: 2, since: 60000 } }], attention: [], gates: [] })
     await h.feed.refresh()
-    // The socket is FIFO: a reply after the refreshes trails any push they sent.
     await c.call("hello")
     expect(c.pushes.filter((p) => p.event === "tasks")).toHaveLength(2)
   })
@@ -245,7 +241,6 @@ describe("terminal forwarding", () => {
       cols: 80,
       rows: 24,
     })
-    // Size-less attach must not resize the session the TUI is also drawing; it follows its size instead.
     const open = h.pty.calls.find(([n]) => n === "pty.open")?.[1] as Record<string, unknown>
     expect(open.cols).toBeUndefined()
     h.pty.emit("pty.size", { key: "T1::tab-1", cols: 200, rows: 50 })
@@ -346,7 +341,6 @@ describe("terminal forwarding", () => {
       alive: true,
     })
     expect((await c.call("term.attach", { taskId: "T1", tabId: "tab-2" })).result).toMatchObject({ alive: true })
-    // A live tab is never revived; a split pane attaches as it is.
     await c.call("term.attach", { taskId: "T1", tabId: "tab-1" })
     expect((await c.call("term.attach", { taskId: "T1", tabId: "tab-7", leafId: "leaf-2" })).error?.code).toBe(
       "TAB_NOT_LIVE",
@@ -452,7 +446,6 @@ describe("gate.answer", () => {
   test("the default allowlist knows it", async () => {
     const h = start({ areaOps: undefined })
     const c = await connect(h.url, AUTH)
-    // Not UNKNOWN_OP: the id check, not the allowlist, refuses this one.
     expect((await c.call("gate.answer", { gateId: "nope" })).error?.code).toBe("BAD_ARGS")
   })
 })

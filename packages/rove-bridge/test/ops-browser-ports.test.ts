@@ -15,7 +15,6 @@ test("only the listeners that serve a page are offered, each port once, and each
   const asked: number[] = []
   const probe = async (l: { port: number }) => {
     asked.push(l.port)
-    // 51157: an engine's own port (answers, not HTML). 9000: a server still starting (no answer).
     return l.port === 9000 ? undefined : l.port !== 51157
   }
   const seen = new Map<string, boolean>()

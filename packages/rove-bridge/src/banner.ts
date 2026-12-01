@@ -1,5 +1,3 @@
-/** What a bridge start prints: where it listens, and the links to open or pair with. */
-
 import { join } from "node:path"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { renderUnicodeCompact } from "uqr"
@@ -9,16 +7,13 @@ import type { SignInMode } from "./sign-in.ts"
 
 export function printBanner(o: {
   readonly name: string
-  /** `rove --web`: the browser client is served too. */
   readonly web: boolean
   readonly home: string
   readonly bridgeDir: string
   readonly args: BridgeArgs
   readonly token: string
   readonly servers: readonly { readonly hostname?: string; readonly port?: number }[]
-  /** The sign-in mode (`sign-in.ts`); null when no browser client is served. */
   readonly signIn: SignInMode | null
-  /** The relay this run dials: `--preset relay`, or one a phone paired from Settings saved. */
   readonly relay: { readonly code: string; readonly server: string } | null
 }): void {
   console.log(`${o.name} ${CURRENT_VERSION} — Rove home ${o.home}`)
@@ -42,7 +37,6 @@ export function printBanner(o: {
     if (o.relay !== null) continue
     const url = pairingUrl({ host: publicHost, port, token: o.token, tls: o.args.tls, preset: o.args.preset })
     console.log(`${o.web ? "" : "\n"}pair: ${url}`)
-    // With --web the QR carries the page link: a phone camera opens it in the browser, and the iPhone app pairs from it.
     if (o.args.qr) console.log(renderUnicodeCompact(o.web ? (o.signIn === "open" ? bare : link) : url))
   }
   if (o.relay !== null) {

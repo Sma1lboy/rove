@@ -5,7 +5,6 @@ import type { BridgeApi } from "../src/ops/types.ts"
 
 export type Call = { verb: string; argv: readonly string[]; machine?: string } | { rpc: string; payload: unknown }
 
-/** Records every verb/RPC and answers from canned replies keyed by name. */
 export function fakeApi(replies: Record<string, unknown> = {}): { api: BridgeApi; calls: Call[] } {
   const calls: Call[] = []
   const reply = (name: string): unknown => {
@@ -41,7 +40,6 @@ export async function run(op: string, args: Record<string, unknown>, replies: Re
 export async function refused(op: string, args: Record<string, unknown>, replies: Record<string, unknown> = {}) {
   const { api, calls } = fakeApi({ "engine-list": ENGINES, "task.list": TASKS, ...replies })
   await expect(TASK_OPS[op]?.run(args, { api })).rejects.toMatchObject({ name: "BridgeError" })
-  // Nothing that changes state ran.
   expect(
     calls.filter(
       (c) =>
@@ -54,7 +52,6 @@ export async function refused(op: string, args: Record<string, unknown>, replies
   ).toEqual([])
 }
 
-/** Each test starts with no saved repos and no engine memory (the real one is the user's state.json), and gets the real deps back afterwards. */
 export function isolateTaskOpDeps(): void {
   const saved = { ...taskOpDeps }
   beforeEach(() => {

@@ -57,7 +57,6 @@ describe("per-device tokens", () => {
       expect(rotated.revoked).toBe(2)
       expect(deviceOf(devicesPath, phone)).toBeNull()
       expect(deviceOf(devicesPath, browser)).toBeNull()
-      // The device named on the same start is minted after the purge, so it is the one left.
       expect(deviceOf(devicesPath, rotated.token)).toBe("tablet")
       expect(listDevices(devicesPath).map((d) => d.name)).toEqual(["tablet"])
     } finally {
@@ -94,7 +93,6 @@ describe("per-device tokens", () => {
       await phone.call("hello", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)" })
       const admin = await connect(h.url, { Authorization: `Bearer ${TOKEN}` })
       const listed = (await admin.call("phone.list")).result as { phones: Array<Record<string, unknown>> }
-      // The second code was never scanned: not a paired phone.
       expect(listed.phones.map((p) => [p.device, p.connected, typeof p.lastSeenAt, p.userAgent])).toEqual([
         ["phone-20261128-010000", true, "string", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)"],
       ])

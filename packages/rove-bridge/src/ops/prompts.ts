@@ -1,9 +1,3 @@
-/**
- * A plugin's input dialog (`rove api prompt`), answered from a client. The question arrives as the
- * `prompt` push (server.ts). Inside the boundary in `ops/settings.ts`: the answer is text handed to
- * code the user installed, as the TUI's own dialog hands it.
- */
-
 import { BridgeError } from "../protocol.ts"
 import type { OpTable } from "./types.ts"
 
@@ -28,7 +22,6 @@ export const promptOps: OpTable = {
         promptId,
         ...(value !== undefined ? { value } : {}),
       })
-      // Another client answered first, or the plugin stopped waiting.
       if (!res.ok) throw new BridgeError("PROMPT_GONE", "this question was already answered or timed out")
       return {}
     },

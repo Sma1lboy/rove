@@ -23,7 +23,6 @@ describe("encryptPayload", () => {
       },
     )
     expect(b64url(body)).toBe(
-      // The request body of RFC 8291 §5, whose intermediates Appendix A lists.
       "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPT" +
         "pK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN",
     )

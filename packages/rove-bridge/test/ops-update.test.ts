@@ -78,7 +78,6 @@ describe("update ops", () => {
       output: "added 1 package\n",
     })
     runs[0]?.exit(1)
-    // `error` then `close`: the first code stands.
     runs[0]?.exit(0)
     expect((await status()).status).toMatchObject({ running: false, code: 1 })
     await table["update.run"]?.run({}, {} as never)

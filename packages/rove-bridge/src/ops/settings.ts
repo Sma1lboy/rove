@@ -1,13 +1,3 @@
-/**
- * Area ops behind the Settings home: usage meters, the daemon build notice, plugins on/off and
- * feedback. Engines live in `settings-engines.ts`.
- *
- * Deliberately absent, because each would let the phone make the Mac run something it authored:
- *  - plugin install / marketplace: installing runs the repo's own build commands (a first-party
- *    mod's install runs nothing, so `builtinMod.setInstalled` is here);
- *  - plugin manifest settings: stored values become env vars of plugin-authored commands.
- */
-
 import { type PluginRowView, readPluginRows, setPluginEnabled } from "@sma1lboy/rove-client/lib/plugins-core.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { FEEDBACK_KINDS, isFeedbackKind } from "@sma1lboy/rove-core/lib/feedback.ts"
@@ -30,9 +20,7 @@ const PLUGIN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 
 export interface SettingsDeps {
   readonly usage: UsageStore
-  /** The Rove build this bridge runs; the daemon is "out of date" when it differs. */
   readonly bridgeVersion: string
-  /** Display name for an engine id in the usage meters. */
   readonly engineName: (id: string) => string
   readonly listPlugins: () => readonly PluginRowView[]
   readonly pluginIds: () => readonly string[]
@@ -70,10 +58,8 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
         "the orchestrator's usageSnapshotSignal (daemon usage.snapshot) and, given taskId+tabId, its contextUsageSignal for that session; both held by the bridge",
       async run(args) {
         const rows = deps.usage.get()
-        // `null` = the daemon has not reported yet; the app says so instead of showing zero meters.
         const usage = rows === null ? null : rows.map((row) => ({ ...row, name: deps.engineName(row.vendor) }))
         if (args.taskId === undefined) return { usage }
-        // The footer's ctx% and Σ for one session; null = no reading (never a 0).
         return { usage, context: deps.usage.context(`${taskId(args)}::${tabId(args)}`) }
       },
     },
@@ -149,7 +135,6 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
     },
     "builtinMod.setInstalled": {
       kind: "write",
-      // Uninstalling only hides the feature; its data stays and a reinstall picks it up.
       destructive: false,
       wraps: "builtin-mods.json (the TUI, the daemon and `rove api` read the same file)",
       async run(args) {
@@ -162,7 +147,6 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
     },
     "feedback.send": {
       kind: "write",
-      // A GitHub issue is public and cannot be unsent.
       destructive: true,
       wraps: "rove api feedback (GitHub issue on the Rove repo via gh; a prefilled new-issue link when gh cannot file)",
       run(args, { api }) {

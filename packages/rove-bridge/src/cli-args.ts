@@ -1,39 +1,23 @@
-/**
- * Bridge argv → where to listen and how the phone reaches it. Pure: the
- * Tailscale address lookup and the saved config are injected, so every rule
- * here is testable without a tailnet.
- */
-
 export type Preset = "none" | "tailscale" | "cf" | "relay"
 
 export interface CloudflareAccess {
-  /** `https://<team>.cloudflareaccess.com` — the JWT issuer and certs host. */
   readonly teamDomain: string
-  /** The Access application's AUD tag. */
   readonly aud: string
 }
 
 export interface BridgeArgs {
   readonly preset: Preset
-  /** Interfaces to listen on. */
   readonly hosts: readonly string[]
   readonly port: number
-  /** Where the phone dials, when that is not the listen address (MagicDNS, a tunnel hostname). */
   readonly publicHost: string | null
-  /** `wss://` when TLS terminates in front of the bridge (Cloudflare, `tailscale serve`). */
   readonly tls: boolean
   readonly cloudflare: CloudflareAccess | null
-  /** `--preset relay`: the relay-kit Worker's origin (`https://relay.example.com`). */
   readonly relayServer: string | null
   readonly rotateToken: boolean
-  /** Mint a new relay pairing code, unpairing every browser paired through the relay. */
   readonly rotateRelay: boolean
-  /** `--relay-shell <dir>`: where to write the page the relay Worker serves. */
   readonly relayShellDir: string | null
   readonly qr: boolean
-  /** Print a link carrying this device's own token (minted on first use) instead of the shared one. */
   readonly device: string | null
-  /** One-shot actions that print and exit instead of serving. */
   readonly action:
     | "serve"
     | "list-devices"
@@ -45,7 +29,6 @@ export interface BridgeArgs {
     | "relay-shell"
 }
 
-/** `<ROVE_HOME>/.rove/bridge/config.json`; flags override it. `publicHost` applies to `--preset cf` only. */
 export interface BridgeConfig {
   readonly cfTeam?: string
   readonly cfAud?: string
@@ -60,7 +43,6 @@ export interface TailscaleInfo {
 
 export const DEFAULT_BRIDGE_PORT = 7878
 
-/** Rove's hosted relay (`packages/rove-relay`): `--preset relay` and Settings' phone pairing use it unless told otherwise. */
 export const DEFAULT_RELAY_SERVER = "https://relay.sma1lboy.me"
 
 export const BRIDGE_USAGE = `usage: rove-bridge [--preset tailscale|cf|relay] [--host <addr>]... [--port <n>]
@@ -110,7 +92,6 @@ export const BRIDGE_USAGE = `usage: rove-bridge [--preset tailscale|cf|relay] [-
   computer's own browser needs nothing; a plain local run's default), "password"
   (the default once --set-password ran) or "token" (the printed link only).`
 
-/** `myteam`, `myteam.cloudflareaccess.com` or its https URL → the issuer origin. */
 export function teamDomainOf(team: string): string {
   const bare = team
     .trim()
@@ -122,7 +103,6 @@ export function teamDomainOf(team: string): string {
   return `https://${bare.endsWith(".cloudflareaccess.com") ? bare : `${bare}.cloudflareaccess.com`}`
 }
 
-/** The relay Worker's origin; plain http only for a loopback relay (tests, `wrangler dev`). */
 export function relayOriginOf(raw: string): string {
   let url: URL
   try {
@@ -190,7 +170,6 @@ export function parseBridgeArgs(
       action = "revoke-device"
     } else if (arg === "--setup") action = "setup"
     else if (arg === "--set-password") {
-      // Refuse without echoing it: a password typed here is already in shell history.
       if (argv[i + 1] !== undefined && !argv[i + 1]?.startsWith("--"))
         throw new Error("--set-password takes no value; it prompts on the terminal")
       action = "set-password"
@@ -198,7 +177,6 @@ export function parseBridgeArgs(
     else if (arg === "--unlock") action = "unlock"
     else throw new Error(`unknown argument ${arg}\n${BRIDGE_USAGE}`)
   }
-  // The saved tunnel hostname is a Cloudflare setting; Tailscale never inherits it.
   if (preset === "cf") publicHost ??= config.publicHost ?? null
   if (publicHost !== null && !/^[A-Za-z0-9.-]+$/.test(publicHost)) {
     throw new Error(`--public-host must be a bare hostname (no scheme, port or path), got ${publicHost}`)
@@ -209,7 +187,6 @@ export function parseBridgeArgs(
 
   if (preset === "tailscale") {
     const ts = deps.tailscale?.() ?? { ipv4: null, dnsName: null }
-    // Never fall back to a wider bind: a missing tailnet must not become 0.0.0.0.
     if (!ts.ipv4)
       throw new Error("--preset tailscale: `tailscale ip -4` returned no address — is Tailscale installed and up?")
     return {
@@ -253,7 +230,6 @@ export function parseBridgeArgs(
     ...base,
     preset,
     hosts: hosts.length > 0 ? [...new Set(hosts)] : ["127.0.0.1"],
-    // A plain tunnel to 127.0.0.1 (cloudflared without Access) terminates TLS at <publicHost>.
     publicHost,
     tls: publicHost !== null,
     cloudflare: null,

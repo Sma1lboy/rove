@@ -1,24 +1,11 @@
-/**
- * The browser client's files, served next to the WebSocket by `rove --web`.
- * They carry no secrets, so they sit outside the token check (the page cannot
- * hold a token before it loads); Cloudflare Access, when on, still gates them.
- */
-
 import { stat } from "node:fs/promises"
 import { extname, resolve, sep } from "node:path"
 import { gzipSync } from "node:zlib"
 
 export interface WebRoot {
-  /** Directory holding the built client (`index.html` + `assets/`). */
   readonly root: string
 }
 
-/**
- * The page keeps the bridge token in localStorage, so script and connection
- * sources are pinned to this origin; nothing may frame it. It may frame others
- * (the side panel's Browser view): https pages, and a dev server on this
- * machine. The client decides which of the two it tries.
- */
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "Content-Security-Policy":
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src https: http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -26,10 +13,8 @@ const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "Referrer-Policy": "no-referrer",
 }
 
-/** Text types worth compressing; fonts, images and audio are compressed already. */
 const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".map", ".txt"])
 
-/** Gzipped bodies by path, valid while the file's mtime and size hold. */
 const gzipped = new Map<string, { mtimeMs: number; size: number; body: Uint8Array }>()
 
 async function gzipFile(path: string): Promise<Uint8Array> {
@@ -41,7 +26,6 @@ async function gzipFile(path: string): Promise<Uint8Array> {
   return body
 }
 
-/** A static response, or null when `req` is not a static GET/HEAD. */
 export async function serveWebFile(web: WebRoot, req: Request): Promise<Response | null> {
   if (req.method !== "GET" && req.method !== "HEAD") return null
   const root = resolve(web.root)
@@ -57,7 +41,6 @@ export async function serveWebFile(web: WebRoot, req: Request): Promise<Response
     (s) => s.isFile(),
     () => false,
   )
-  // Client-side routes (and `/`) fall back to the app shell; a missing asset is a real 404.
   let path = target
   if (!isFile) {
     if (pathname.startsWith("/assets/")) return new Response("not found\n", { status: 404 })
@@ -65,9 +48,7 @@ export async function serveWebFile(web: WebRoot, req: Request): Promise<Response
     if (!(await Bun.file(path).exists())) return new Response("web client not built\n", { status: 503 })
   }
   const file = Bun.file(path)
-  // Hashed asset names never change content; the shell must be re-read so a rebuild is picked up.
   const cache = target.startsWith(resolve(root, "assets") + sep) ? "public, max-age=31536000, immutable" : "no-cache"
-  // The relay shell carries its own CSP (hash-pinned script, relay connections); this one would block it.
   const { "Content-Security-Policy": _, ...withoutCsp } = SECURITY_HEADERS
   const security = isFile && pathname.startsWith("/relay/") ? withoutCsp : SECURITY_HEADERS
   const headers: Record<string, string> = { ...security, "Content-Type": file.type, "Cache-Control": cache }
@@ -80,7 +61,6 @@ export async function serveWebFile(web: WebRoot, req: Request): Promise<Response
   return new Response(req.method === "HEAD" ? null : await gzipFile(path), { headers })
 }
 
-/** `gzip` listed without `q=0`. */
 function acceptsGzip(header: string): boolean {
   return header.split(",").some((part) => {
     const [name, ...params] = part.trim().toLowerCase().split(";")

@@ -77,7 +77,6 @@ describe("task.spawn", () => {
     ).rejects.toThrow(/noWorktree/)
   })
 
-  // A path there is passed as written, a Windows one too: it is that machine's to read.
   test.each(["/Users/me/app", "C:\\Users\\me\\site"])(
     "with the engine there: add runs on that machine at %p, and the engine is that machine's to check",
     async (repo) => {
@@ -86,7 +85,6 @@ describe("task.spawn", () => {
         { repo, machine: "mac", engineThere: true, engine: "only-on-mac", baseBranch: "main" },
         { add: { taskId: "N1", task: {} } },
       )
-      // No engine-list read here: this machine's engines say nothing about the Mac's.
       expect(calls).toEqual([
         { verb: "add", argv: [`--repo=${repo}`, "--base-branch=main", "--command=only-on-mac"], machine: "mac" },
       ])
@@ -338,7 +336,6 @@ describe("task.archive", () => {
     expect(archived.result).toEqual({ ids: ["c", T] })
     const forced = await run("task.archive", { taskId: T, archived: true, force: true }, { archive: { ids: [T] } })
     expect(forced.calls.at(-1)).toEqual({ verb: "archive", argv: [`--task-id=${T}`, "--force=true"] })
-    // Restoring never needs force, so it never sends it.
     const restored = await run("task.archive", { taskId: T, archived: false, force: true }, { unarchive: { ids: [T] } })
     expect(restored.calls.at(-1)).toEqual({ verb: "unarchive", argv: [`--task-id=${T}`] })
   })

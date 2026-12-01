@@ -1,9 +1,3 @@
-/**
- * Prompt snippets: a name and some text, typed back as `@name` in a web composer. They live in
- * state.json so every client of this Mac sees one list. The text is only ever inserted into a
- * prompt the user is writing; nothing here runs it or hands it to the Mac as a command.
- */
-
 import { type StateSnapshot, loadStateFile, updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { BridgeError } from "../protocol.ts"
 import { text } from "./args.ts"
@@ -19,7 +13,6 @@ export interface Snippet {
   readonly text: string
 }
 
-/** Entries that don't fit the shape are dropped, so a hand-edited state.json can't break the list. */
 export function readSnippets(state: StateSnapshot): Snippet[] {
   const raw = state[SNIPPETS_KEY]
   if (!Array.isArray(raw)) return []
@@ -38,7 +31,6 @@ const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCas
 
 export interface SnippetsDeps {
   readonly load: () => StateSnapshot
-  /** Locked read-modify-write: `compute` sees the file as it is now. */
   readonly update: (compute: (fresh: StateSnapshot) => StateSnapshot) => void
 }
 

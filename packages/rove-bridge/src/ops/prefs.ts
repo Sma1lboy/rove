@@ -1,13 +1,3 @@
-/**
- * `prefs.get` / `prefs.set`: the Settings knobs the TUI keeps in state.json (appearance, General,
- * notifications, Dev flags), read through the TUI's normalizers and written to the same keys, so
- * every surface (TUI, web, phones) shows one setting. The allowlist and per-key validation live
- * in `prefs-defs.ts`; nothing here accepts a free-form string that the Mac later runs or stores.
- * `theme.taskColors` is the read half for the per-task colour setting.
- *
- * A running TUI picks every key up live from the daemon's `state` push.
- */
-
 import { GLYPH_SETS } from "@sma1lboy/rove-core/lib/glyphs.ts"
 import { type StateSnapshot, loadStateFile, updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { BUNDLED_THEME_JSONS } from "@sma1lboy/rove-core/theme/bundled.ts"
@@ -20,9 +10,7 @@ import type { OpTable } from "./types.ts"
 
 export interface PrefsDeps {
   readonly load: () => StateSnapshot
-  /** Locked read-modify-write: `compute` sees the file as it is now, so a patch never rests on a stale read. */
   readonly update: (compute: (fresh: StateSnapshot) => StateSnapshot) => void
-  /** Bundled themes, then the user's (`<state dir>/themes/*.json`, which win on a name clash). */
   readonly themes: () => readonly { name: string; bundled: boolean; theme: ThemeJson }[]
 }
 
@@ -101,7 +89,6 @@ export function createPrefsOps(deps: PrefsDeps): OpTable {
         const names = deps.themes().map((t) => t.name)
         const value = checkPrefValue(name, def, args.value, names)
         deps.update((fresh) => def.write(value as never, fresh))
-        // Read back through the normalizer: what the TUI will now see, not what was sent.
         const { prefs } = readAll(deps, deps.load())
         return { key: name, value: prefs[name], prefs }
       },

@@ -28,7 +28,6 @@ describe("SessionTitles", () => {
     })
     feed.subscribe((payload) => pushes.push(payload))
     expect(feed.active).toBe(true)
-    // What `watch` does on each interval while a client listens: poll, and refresh the feed when a title moved.
     const tick = async () => (await titles.tick()) && (await feed.refresh())
     await feed.refresh()
     await tick()

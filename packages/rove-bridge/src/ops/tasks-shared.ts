@@ -1,9 +1,3 @@
-/**
- * Shared pieces of the task-area ops (`tasks.ts`, `tasks-write.ts`): the overridable
- * dependency object, and the validators every phone-supplied value goes through before it can
- * reach a `rove api` argv, a daemon RPC or a git process.
- */
-
 import { execFile } from "node:child_process"
 import { mkdirSync, statSync } from "node:fs"
 import { dirname } from "node:path"
@@ -33,21 +27,13 @@ import { BridgeError } from "../protocol.ts"
 import { absPath, isAbsPath } from "./args.ts"
 import type { Args, OpContext } from "./types.ts"
 
-/**
- * Everything the task ops touch outside `ctx.api`: sync git helpers, the saved-repo list and
- * the clone spawn. One object so tests replace them without a real git remote.
- */
 export const taskOpDeps = {
   savedRepos: (): readonly string[] => getSavedRepos(),
-  /** The engine last started on, as the TUI's picks record it: "New conversation" there follows it. */
   rememberEngine: (engine: string): void => setLastActiveVendor(engine as VendorId),
-  /** What a picker preselects: the last engine picked, else Settings' default, else the first enabled one. */
   preferredEngine: (): string => resolvePreferredVendor(),
-  // Async: a synchronous git here held every browser's frames for as long as it ran. A test may stub a plain value.
   listLocalBranches: listLocalBranches as (repo: string) => string[] | Promise<string[]>,
   getCurrentBranch: getCurrentBranch as (repo: string) => string | null | Promise<string | null>,
   validateRepoPath: validateRepoPath as (repo: string) => string | null | Promise<string | null>,
-  /** A folder that is no usable git repo still opens: as a directory session, with no worktree or branch. */
   isDirectory: (path: string): boolean => {
     try {
       return statSync(path).isDirectory()
@@ -55,11 +41,9 @@ export const taskOpDeps = {
       return false
     }
   },
-  /** Where `machine: "auto"` places a task in the checkout at `repo`: a registered machine's alias, or undefined for this one. */
   autoMachine: (repo: string, baseBranch?: string): Promise<string | undefined> =>
     autoMachineFor({ repo, ...(baseBranch ? { "base-branch": baseBranch } : {}) }).catch(() => undefined),
   cloneRepo,
-  /** Rove's own home for a clone of `url`, the one `add --clone` uses; `ready` when a checkout is already there. */
   managedClone: (url: string): { dir: string; ready: boolean } | null => {
     const ref = parseRepoRef(url)
     if (ref.kind !== "id") return null
@@ -74,16 +58,12 @@ export const taskOpDeps = {
   findAvailableFolderName,
   deriveFolderName,
   gh: runGh,
-  /** `github.com/owner/name` for a checkout, from its `origin`; undefined when it has none. */
   repoId: (path: string): string | undefined => repoIdOf(path),
-  /** Fetches one pull request's head into `refs/rove/pr/<number>` of `repo`: the commit a review worktree starts from. */
   fetchPullHead,
   attachmentsDir: promptAttachmentsDir,
-  /** Copies a stored attachment to a registered machine; resolves to its path there. */
   sendToMachine: (alias: string, path: string): Promise<string> => sendFileToMachine(requireMachine(alias), path),
 }
 
-/** `prompt` for an agent on `alias`: each stored attachment its `images[N]: /path` lines name is copied there and named by its path there. */
 export async function promptOn(alias: string, prompt: string): Promise<string> {
   const dir = taskOpDeps.attachmentsDir()
   const refs = [...prompt.matchAll(/^(?:images|pdf|files)\[\d+\]: (.+)$/gm)].filter(
@@ -102,7 +82,6 @@ const EFFORT_LEVEL = /^[a-z0-9][a-z0-9-]{0,19}$/
 const ENGINE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 const FOLDER = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$/
 
-/** A branch / base ref: git-ref characters only, nothing that can read as a flag or a revision range. */
 export function gitRef(args: Args, name: string): string {
   const v = args[name]
   if (
@@ -143,7 +122,6 @@ export function effortLevel(args: Args, name = "level"): string {
   return v
 }
 
-/** Every engine id `engine-list` reports: the only values an engine arg may take. */
 async function knownEngineIds(ctx: OpContext): Promise<ReadonlySet<string>> {
   const res = await ctx.api.verb<{ engines?: ReadonlyArray<{ id: string }> }>("engine-list", [])
   return new Set((res.engines ?? []).map((e) => e.id))
@@ -154,7 +132,6 @@ function checkEngineShape(id: unknown, name: string): string {
   return id
 }
 
-/** An engine id, checked for shape first (so nothing odd reaches `engine-list`) and then for membership. */
 export async function engineId(args: Args, name: string, ctx: OpContext): Promise<string> {
   const id = checkEngineShape(args[name], name)
   if (!(await knownEngineIds(ctx)).has(id))
@@ -164,7 +141,6 @@ export async function engineId(args: Args, name: string, ctx: OpContext): Promis
 
 export const FANOUT_CAP = 10
 
-/** `claude:2,codex:1` → the same plan, normalized, after shape + count + uniqueness checks. Engine membership is {@link checkAgentEngines}. */
 export function parseAgents(args: Args, name = "agents"): Array<{ id: string; n: number }> {
   const raw = args[name]
   if (typeof raw !== "string" || raw.length === 0 || raw.length > 300)
@@ -192,7 +168,6 @@ export async function checkAgentEngines(plan: ReadonlyArray<{ id: string }>, ctx
   }
 }
 
-/** Absolute repo path that Rove already knows: a saved project or one with tasks. */
 export async function knownRepo(args: Args, ctx: OpContext, name = "repo"): Promise<string> {
   const repo = absPath(args, name)
   if (taskOpDeps.savedRepos().includes(repo)) return repo
@@ -201,10 +176,8 @@ export async function knownRepo(args: Args, ctx: OpContext, name = "repo"): Prom
   return repo
 }
 
-/** What a `gh` run gave back; `reason` is a short code the app words itself: `missing`, `unauthenticated` or `failed`. */
 export type GhResult = { ok: true; stdout: string } | { ok: false; reason: "missing" | "unauthenticated" | "failed" }
 
-/** The machine's own `gh`, with its own login; never prompts. A timeout or any failure is a result, not a throw. */
 function runGh(args: readonly string[], timeoutMs: number): Promise<GhResult> {
   const { promise, resolve } = Promise.withResolvers<GhResult>()
   execFile(
@@ -221,10 +194,6 @@ function runGh(args: readonly string[], timeoutMs: number): Promise<GhResult> {
   return promise
 }
 
-/**
- * `git fetch` of GitHub's `refs/pull/<n>/head` (the same for a branch of this repo and for a fork) into a ref of ours.
- * Fixed argv, a validated integer, never a shell. Resolves to the ref, or the git error text.
- */
 function fetchPullHead(
   repo: string,
   number: number,
@@ -241,10 +210,8 @@ function fetchPullHead(
   return promise
 }
 
-/** `owner/repo`: GitHub's own name rules, one slash, never a path (`.`/`~`/`/` lead, extra segments). */
 const SHORTHAND = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/
 
-/** The clone URL for `owner/repo`: ssh when `gh` is set to use it, https otherwise (or when `gh` is absent). */
 export async function githubCloneUrl(shorthand: string): Promise<string> {
   const name = shorthand.replace(/\.git$/i, "")
   const protocol = await taskOpDeps.gh(["config", "get", "git_protocol"], 3000)
@@ -253,24 +220,17 @@ export async function githubCloneUrl(shorthand: string): Promise<string> {
     : `https://github.com/${name}.git`
 }
 
-/** `args.url` as a checked clone URL; a bare `owner/repo` is resolved through {@link githubCloneUrl} first. */
 export async function cloneSource(args: Args): Promise<string> {
   const raw = typeof args.url === "string" ? args.url.trim() : ""
   if (SHORTHAND.test(raw) && !/\/\.+(git)?$/i.test(raw)) return cloneUrl({ url: await githubCloneUrl(raw) })
   return cloneUrl(args)
 }
 
-/** `owner/repo` or `host/owner/name` (the host has a dot; GitLab subgroups add segments): a repo id the target machine's `add` resolves. */
 const REPO_ID =
   /^(?:[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z0-9.-]+(?:\/[A-Za-z0-9._-]+){2,}|[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100})$/
 
-/**
- * `--repo` of a task on another machine: a path there (absolute), or a repo id its own `add` resolves to its
- * checkout — `owner/name`, `host/owner/name` or a clone URL (under the same allowlist as {@link cloneUrl}).
- */
 export function remoteRepoRef(args: Args, name = "repo"): string {
   const v = args[name]
-  // Read as the other machine would: it may be a Windows one, whatever this one is.
   if (typeof v === "string" && isAbsPath(v, "win32") && !v.includes("\0")) return v
   if (typeof v === "string" && REPO_ID.test(v)) return v
   try {
@@ -283,7 +243,6 @@ export function remoteRepoRef(args: Args, name = "repo"): string {
   }
 }
 
-/** Clone URL allowlist: https/http/ssh/git, or scp-form `user@host:path`. Never a leading `-`, `ext::`, `fd::` or `file:`. */
 const URL_SCHEME = /^(https?|ssh|git):\/\/[A-Za-z0-9[]\S*$/i
 const URL_SCP = /^[A-Za-z0-9._-]+@[A-Za-z0-9][A-Za-z0-9.-]*:\S+$/
 
@@ -308,7 +267,6 @@ export function cloneUrl(args: Args, name = "url"): string {
   return url
 }
 
-/** A clone folder name: one path segment. */
 export function cloneFolder(folder: string): string {
   if (!FOLDER.test(folder) || folder === "." || folder === "..") {
     throw new BridgeError("BAD_ARGS", "folder must be one plain directory name")

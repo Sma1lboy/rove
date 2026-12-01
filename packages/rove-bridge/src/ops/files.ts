@@ -1,9 +1,3 @@
-/**
- * Files area: the worktree file list (F1), diff review notes (F5) and the Worktrees page (P10).
- * Each op wraps ONE Rove helper, verb or RPC. Review notes live where the TUI keeps them
- * (`state.json` key `diffComments.<taskId>`), read and written through the TUI's own helpers.
- */
-
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import {
@@ -17,7 +11,6 @@ import { BridgeError, optInt } from "../protocol.ts"
 import { absPath, bool, flag, optText, sendReason, tabId, taskId, text } from "./args.ts"
 import type { Args, BridgeApi, OpSpec, OpTable } from "./types.ts"
 
-/** Beyond this the phone gets the first slice and `truncated: true`. */
 export const MAX_FILES = 50_000
 const MAX_NOTES = 200
 const NOTE_MAX = 4_000
@@ -25,17 +18,14 @@ const PATH_MAX = 1_024
 const MAX_LINE = 10_000_000
 const CODE_MAX = 8_000
 
-/** Where review notes are kept. Defaults to `state.json`; tests inject a fake. */
 export interface NoteStore {
   read(taskId: string): readonly DiffComment[]
-  /** Locked read-modify-write of one task's notes. */
   update(taskId: string, mutate: (notes: readonly DiffComment[]) => readonly DiffComment[]): void
 }
 
 export const stateNoteStore: NoteStore = {
   read(id) {
     let notes: readonly DiffComment[] = []
-    // A read is a no-write update: same lock, same fresh read the TUI's writers use.
     updateStateFile((state) => {
       const v = state[diffCommentsKey(id)]
       notes = Array.isArray(v) ? (v as DiffComment[]) : []
@@ -77,7 +67,6 @@ async function worktreeOf(api: BridgeApi, id: string): Promise<string> {
   return path
 }
 
-/** A worktree-relative path: never absolute, never climbing out. */
 function relPath(args: Args, name: string): string {
   const v = text(args, name, PATH_MAX)
   if (v.startsWith("/") || v.includes("\0") || v.split(/[\\/]/).includes("..")) {
@@ -116,12 +105,10 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
       wraps: "listFiles(worktree) — tracked + untracked-not-ignored files",
       async run(args, { api }) {
         const id = taskId(args)
-        // Another machine's worktree is listed there, and so is a workspace on one (a link directory here).
         const viaVerb = async () => (await api.verb<{ files: string[] }>("worktree-files", [flag("task-id", id)])).files
         const local = api.machineOf?.(id) ? undefined : await worktreeOf(api, id)
         const all = !local || isRemoteWorkspace(local) ? await viaVerb() : await deps.listFiles(local)
         const truncated = all.length > MAX_FILES
-        // `root`: the worktree's absolute path on this machine, for copying a file's full path.
         const root = local && !isRemoteWorkspace(local) ? { root: local } : {}
         return { files: truncated ? all.slice(0, MAX_FILES) : all, truncated, ...root }
       },
@@ -132,7 +119,6 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
       destructive: false,
       wraps:
         "rove api worktree-file — one markdown/HTML/SVG/image/PDF file of the task's worktree (real path confined to it, 5 MB cap), base64",
-      // The verb runs where the worktree lives and confines the read there; `verb` routes a remote task by its id.
       async run(args, { api }) {
         return api.verb("worktree-file", [flag("task-id", taskId(args)), flag("path", relPath(args, "path"))])
       },
@@ -221,7 +207,6 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
       async run(args, { api }) {
         const id = taskId(args)
         const tab = args.tabId === undefined || args.tabId === null || args.tabId === "" ? undefined : tabId(args)
-        // A confirmed send takes seconds; a second one meanwhile would paste the same notes again.
         if (sending.has(id)) throw new BridgeError("SEND_IN_FLIGHT", "this task's notes are already being sent")
         const unsent = unsentComments(deps.notes.read(id) as DiffComment[])
         if (unsent.length === 0) return { sent: 0, delivered: true }
@@ -235,7 +220,6 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
             targetDetail?: string
             reason?: unknown
           }>("send", [flag("task-id", id), "--plain", flag("prompt", prompt), ...(tab ? [flag("tab", tab)] : [])])
-          // A refused or unconfirmed send leaves every note unsent; the verb throws on a refusal.
           if (res.delivered !== true || res.targetState) {
             return {
               sent: 0,
@@ -289,7 +273,6 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
       async run(args, { api }) {
         const path = absPath(args, "path")
         const force = bool(args, "force")
-        // Only a path the audit itself lists can be removed: the phone never names an arbitrary directory.
         const known = await api.rpc<{ projects: readonly WorktreeProjectRow[] }>("worktree.list", { network: false })
         if (!known.projects.some((p) => p.worktrees.some((w) => w.path === path))) {
           throw new BridgeError("UNKNOWN_WORKTREE", "that path is not a listed worktree")
@@ -301,7 +284,6 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
           )
           return { removed: res.removed, ...(res.residue ? { residue: res.residue } : {}) }
         } catch (err) {
-          // The page discriminates a dirty refusal on this prefix; give the app a stable code.
           if (err instanceof BridgeError && err.message.startsWith("DIRTY_WORKTREE: ")) {
             throw new BridgeError("DIRTY_WORKTREE", err.message.slice("DIRTY_WORKTREE: ".length))
           }

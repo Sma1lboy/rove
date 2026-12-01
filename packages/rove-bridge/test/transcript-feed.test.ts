@@ -5,7 +5,6 @@ import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 
 afterEach(stopServers)
 
-/** Wait until a condition becomes true via microtask/event-loop turns (no fixed sleeps). */
 async function waitUntil(check: () => boolean, limit = 50): Promise<void> {
   for (let i = 0; i < limit; i++) {
     if (check()) return
@@ -56,7 +55,6 @@ describe("TranscriptFeed", () => {
     expect(received[0]?.cursor).toBe("c2")
     expect(received[0]?.history?.firstIndex).toBe(1)
 
-    // Second poke with no new messages and unchanged cursor emits nothing.
     feed.poke("T1")
     await secondDone.promise
     await new Promise((resolve) => setImmediate(resolve))
@@ -166,7 +164,6 @@ describe("TranscriptFeed", () => {
     expect(received[0]?.reset).toBeUndefined()
     expect(received[0]?.history?.firstIndex).toBe(1)
 
-    // Unchanged tail emits nothing; grown tail emits an in-place update.
     feed.poke("T1")
     await new Promise((resolve) => setImmediate(resolve))
     expect(received).toHaveLength(1)
@@ -214,7 +211,6 @@ describe("bridge transcript.subscribe / unsubscribe over WebSocket", () => {
     expect(sub.result).toEqual({ streaming: true })
     expect(transcripts.watchedCount).toBe(1)
 
-    // Calling tab.send pokes the transcript feed and pushes an update over the socket.
     const sent = await client.call("tab.send", { taskId: "T1", prompt: "hello" })
     expect(sent.ok).toBe(true)
     await waitUntil(() => client.pushes.some((p) => p.event === "transcript.update"))
@@ -225,7 +221,6 @@ describe("bridge transcript.subscribe / unsubscribe over WebSocket", () => {
     expect(unsub.ok).toBe(true)
     expect(transcripts.watchedCount).toBe(0)
 
-    // Re-subscribe and verify socket close also tears down watchers.
     await client.call("transcript.subscribe", { taskId: "T1", cursor: "c2" })
     expect(transcripts.watchedCount).toBe(1)
     client.ws.close()

@@ -1,10 +1,3 @@
-/**
- * The Browser panel's reads. `browser.probe`: can this page be framed? One HTTPS HEAD, through the
- * same narrow probe `rove api panel-show` uses (`rove-daemon/src/daemon/frame-check.ts`): private
- * addresses refused, no redirect followed, 3 seconds. `browser.ports`: which of a task's listening
- * ports serve a page.
- */
-
 import { checkFrame } from "@sma1lboy/rove-daemon/daemon/frame-check"
 import { BridgeError } from "../protocol.ts"
 import { flag, taskId } from "./args.ts"
@@ -24,13 +17,10 @@ interface Listener {
 export interface PagePort {
   readonly port: number
   readonly url: string
-  /** The serving process's name. */
   readonly command: string
 }
 
-/** Does GET / on this listener answer with HTML? Undefined = no answer yet (still starting, or not HTTP). */
 async function servesPage(l: Listener): Promise<boolean | undefined> {
-  // A wildcard or loopback bind is probed on loopback itself: `localhost` may resolve to the other family.
   const local = l.url.startsWith("http://localhost:")
   const target = local ? `http://${l.host.includes(":") ? "[::1]" : "127.0.0.1"}:${l.port}/` : l.url
   try {
@@ -42,15 +32,9 @@ async function servesPage(l: Listener): Promise<boolean | undefined> {
   }
 }
 
-// A listener's answer does not change while its process lives, so each is asked once.
 const answered = new Map<string, boolean>()
 
-/**
- * The ports of a task that a browser can show: its processes' listeners that serve HTML, one row per
- * port. An engine's own listeners, debuggers and databases answer no page and are left out.
- */
 export async function pagePorts(api: BridgeApi, id: string, probe = servesPage, seen = answered): Promise<PagePort[]> {
-  // The probe runs on this machine; another machine's listeners are not reachable from here.
   if (api.machineOf?.(id) !== undefined) return []
   const res = await api.verb<{ ports?: readonly Listener[] | null }>("ports", [flag("task-id", id)])
   const pages = new Map<number, PagePort>()

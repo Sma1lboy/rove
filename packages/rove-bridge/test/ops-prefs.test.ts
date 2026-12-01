@@ -26,7 +26,6 @@ const api: BridgeApi = { verb: async () => ({}) as never, rpc: async () => ({}) 
 const call = (table: OpTable, op: string, args: Args = {}) =>
   (table[op] as NonNullable<OpTable[string]>).run(args, { api })
 
-/** `beforeWrite` runs inside the locked update, as another client's write landing after the op's first read. */
 function prefs(initial: State = {}, beforeWrite: (state: State) => void = () => {}) {
   const s = store(initial)
   const deps: PrefsDeps = {
@@ -76,7 +75,6 @@ describe("prefs.get", () => {
     expect(r.options.glyphSet).toEqual(["braille", "starburst", "ascii"])
     expect(r.options.scrollbackRows).toEqual({ min: 100, max: 100000 })
     expect(r.themes[0]?.dark.text).toBe("#eae7df")
-    // The colorblind pair comes from the TUI's diffInks, so it is not the plain added colour.
     expect(r.themes[0]?.dark.diffAddedColorblind).not.toBe(r.themes[0]?.dark.diffAdded)
   })
 
@@ -135,7 +133,6 @@ describe("prefs.set", () => {
     s.state["worktree.basePath.custom"] = "/srv/trees"
     await call(ops, "prefs.set", { key: "worktreeBase", value: "custom" })
     expect(s.state["worktree.basePath"]).toBe("/srv/trees")
-    // Leaving custom remembers it for the next pass.
     await call(ops, "prefs.set", { key: "worktreeBase", value: "default" })
     expect(s.state).toMatchObject({ "worktree.basePath": "", "worktree.basePath.custom": "/srv/trees" })
     const r = (await call(ops, "prefs.get")) as { info: { worktreeCustomPath: string } }
@@ -143,7 +140,6 @@ describe("prefs.set", () => {
   })
 
   test("leaving a custom worktree base remembers the path on disk now, not the one read before another client changed it", async () => {
-    // Another client changes the base after this op's first read of state, before its write.
     const { ops, s } = prefs({ "worktree.basePath": "/srv/old", "worktree.basePath.custom": "/srv/old" }, (state) => {
       state["worktree.basePath"] = "/srv/new"
       state["worktree.basePath.custom"] = "/srv/new"
@@ -182,7 +178,6 @@ describe("theme.taskColors", () => {
   })
 })
 
-/** `beforeWrite` runs inside the locked update, as another client's write landing after the op's first read. */
 function routing(initial: State = {}, beforeWrite: (state: State) => void = () => {}) {
   const s = store(initial)
   const deps = {
@@ -248,7 +243,6 @@ describe("autoRouting", () => {
     s.state["autoRouting.classifierEndpoint"] = "https://tiers.internal/pick"
     await call(ops, "autoRouting.setClassifier", { mode: "custom" })
     expect(s.state["autoRouting.classifier"]).toBe("https://tiers.internal/pick")
-    // Leaving custom keeps the address for the next pass.
     s.state["autoRouting.classifierEndpoint"] = ""
     await call(ops, "autoRouting.setClassifier", { mode: "off" })
     expect(s.state).toMatchObject({
@@ -288,7 +282,6 @@ describe("dev ops", () => {
     await call(ops, "engines.hooks.uninstall")
     await call(ops, "dev.reset")
     await call(ops, "daemon.restart")
-    // Both restart through the lock-holding restart, not a bare stop another client's build could answer.
     expect(seen).toEqual(["install", "uninstall", "reset", "restart", "restart"])
   })
 })

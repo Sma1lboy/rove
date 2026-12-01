@@ -1,16 +1,9 @@
-/**
- * The review queue: pull requests that ask for the signed-in user's review, in the projects Rove knows, read
- * through the machine's own `gh` (one fixed GraphQL query; nothing here writes to GitHub). `review.prepare`
- * fetches one PR's head into a local ref so a task can start from it.
- */
-
 import { BridgeError, optInt } from "../protocol.ts"
 import { optBool } from "../protocol.ts"
 import { knownRepo, taskOpDeps } from "./tasks-shared.ts"
 import type { OpTable } from "./types.ts"
 
 const GH_TIMEOUT_MS = 20_000
-/** A browse surface: short enough to follow a re-request, long enough that flipping pages doesn't re-ask GitHub. */
 const TTL_MS = 60_000
 const LIMIT = 50
 
@@ -32,7 +25,6 @@ const QUERY = `query($q: String!, $n: Int!) {
 export type Checks = "passing" | "failing" | "pending"
 
 export interface ReviewPr {
-  /** The project's checkout on this Mac. */
   readonly repo: string
   readonly nameWithOwner: string
   readonly number: number
@@ -46,7 +38,6 @@ export interface ReviewPr {
   readonly deletions: number
   readonly headRef: string
   readonly baseRef: string
-  /** The head lives in someone's fork. */
   readonly fork: boolean
   readonly checks?: Checks
 }
@@ -79,7 +70,6 @@ function checksOf(raw: RawPr): Checks | undefined {
   return undefined
 }
 
-/** Defensive about `gh`'s JSON; a row without a number, a title or a repository is dropped. */
 export function parseQueue(stdout: string): RawPr[] | null {
   let parsed: unknown
   try {
@@ -91,7 +81,6 @@ export function parseQueue(stdout: string): RawPr[] | null {
   return Array.isArray(nodes) ? (nodes as RawPr[]) : null
 }
 
-/** Projects Rove knows, by their GitHub id (`github.com/owner/name`, lowercased). */
 async function knownProjects(ctx: Parameters<NonNullable<OpTable[string]>["run"]>[1]): Promise<Map<string, string>> {
   const paths = new Set(taskOpDeps.savedRepos())
   const { tasks } = await ctx.api.rpc<{ tasks: ReadonlyArray<{ repo: string }> }>("task.list")

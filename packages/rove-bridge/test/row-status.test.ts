@@ -5,7 +5,6 @@ import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 
 afterEach(stopServers)
 
-/** A daemon double: answers `status.list`, records the reports, pushes `row.status` on demand. */
 class FakeDaemon implements StatusClient {
   readonly calls: Array<[string, unknown]> = []
   list: unknown = { tasks: {}, rev: 0 }
@@ -51,7 +50,6 @@ describe("the bridge's copy of row.status", () => {
     expect(feed.current()?.T1?.task.kind).toBe("running")
     daemon.push({ tasks: { T1: status("needs-input") }, rev: 5 })
     expect(feed.current()?.T1?.task.kind).toBe("needs-input")
-    // A restarted daemon counts from zero again: its snapshot is taken as is.
     daemon.list = { tasks: { T1: status("idle") }, rev: 1 }
     await feed.resync()
     expect(feed.current()?.T1?.task.kind).toBe("idle")
@@ -101,18 +99,15 @@ describe("ui.viewing over the bridge", () => {
     expect(second).toMatchObject({ taskId: "T2" })
     expect(first?.viewer).toBeString()
     expect(first?.viewer).not.toBe(second?.viewer)
-    // The page went hidden: nothing shown.
     expect((await b.call("ui.viewing", { taskId: null })).ok).toBe(true)
     expect(daemon.reports("ui.viewing")[2]).toEqual({ viewer: second?.viewer, taskId: null })
     a.ws.close()
     await until(() => daemon.reports("ui.viewing").length === 4)
     expect(daemon.reports("ui.viewing")[3]).toEqual({ viewer: first?.viewer, taskId: null })
     b.ws.close()
-    // The server's close handler ran for b too.
     await until(() => setViewing.mock.calls.length === 5)
     expect(setViewing).toHaveBeenCalledTimes(5)
     expect(setViewing.mock.calls.at(-1)).toEqual([second?.viewer, null, null])
-    // b already showed nothing: no second clear.
     expect(daemon.reports("ui.viewing")).toHaveLength(4)
   })
 

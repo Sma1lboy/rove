@@ -1,8 +1,3 @@
-/**
- * Every destructive action a page or phone sends is written down with when, which device and from where,
- * so "who deleted this task" can be answered and the device revoked; never with the token or other args.
- */
-
 import { afterEach, describe, expect, test } from "bun:test"
 import { ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { OpTable } from "../src/ops/types.ts"
@@ -73,12 +68,11 @@ describe("area ops", () => {
     })
     expect(await upgradeStatus(h.url)).toBe(401)
     const c = await connect(h.url, { Authorization: `Bearer ${DEVICE_TOKEN}` })
-    lines.length = 0 // drop the refused-upgrade and device-connected lines above
+    lines.length = 0
     expect((await c.call("demo.read")).result).toEqual({ ok: 1 })
     expect(lines).toHaveLength(0)
     await c.call("demo.remove", { taskId: "T7", secret: "s3cret" })
     expect(calls).toEqual(["T7"])
-    // When and which paired device: what "who deleted this task" needs, and what a revoke names.
     expect(lines).toHaveLength(1)
     expect(lines[0]).toMatch(
       /^\[rove-bridge\] \d{4}-\d\d-\d\dT[\d:.]+Z demo\.remove taskId=T7 device=phone-1 from=\S+$/,

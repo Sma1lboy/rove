@@ -1,10 +1,7 @@
-/** A size-less attach (the phone) follows the PTY's size on a host that pushes `pty.size` and on one that doesn't. */
-
 import { describe, expect, test } from "bun:test"
 import { TerminalForwarder } from "../src/terminal.ts"
 import { FakePty } from "./server-harness.ts"
 
-/** A host predating `cols`/`rows` on open and the `pty.size` push: only a peek tells the size. */
 class LegacyPty extends FakePty {
   size = { cols: 200, rows: 50 }
   override async request<T>(name: string, payload?: unknown): Promise<T> {
@@ -37,7 +34,6 @@ describe("a size-less attach follows the PTY's size", () => {
     await until(() => sizes().length > 0)
     expect(sizes()).toEqual([{ stream: "T1::tab-1", cols: 120, rows: 40 }])
 
-    // The host turns out to push after all: polling stops.
     pty.emit("pty.size", { key: "T1::tab-1", cols: 90, rows: 30 })
     const peeks = () => pty.calls.filter(([n]) => n === "pty.peek").length
     const before = peeks()

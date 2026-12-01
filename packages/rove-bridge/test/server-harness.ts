@@ -1,5 +1,3 @@
-/** The bridge server test harness: a real server on port 0, a fake PTY Host and op table, and a minimal client. */
-
 import { TaskFeed } from "../src/feed.ts"
 import type { TasksPayload } from "../src/protocol.ts"
 import type { RoveOps } from "../src/rove-ops.ts"
@@ -9,12 +7,9 @@ import type { PtyHostClient } from "../src/terminal.ts"
 export const TOKEN = "t".repeat(43)
 export const AUTH = { Authorization: `Bearer ${TOKEN}` }
 
-/** A PTY Host double: one live session, one freeze-restored corpse. */
 export class FakePty implements PtyHostClient {
   readonly calls: Array<[string, unknown]> = []
-  /** No PTY host process: every request fails the way a connect to a missing socket does. */
   hostDown = false
-  /** What `pty.list` answers; a test swaps in a live session to play a revive. */
   sessions: Array<{ key: string; alive: boolean; restored?: boolean }> = [
     { key: "T1::tab-1", alive: true },
     { key: "T1::tab-2", alive: false, restored: true },
@@ -77,7 +72,6 @@ export interface Harness {
 }
 
 const servers: Array<{ stop: (force?: boolean) => void }> = []
-/** Each test file calls this from its own `afterEach`. */
 export function stopServers(): void {
   for (const s of servers.splice(0)) s.stop(true)
 }
@@ -116,9 +110,7 @@ export function start(extra: Partial<BridgeDeps> = {}): Harness {
   }
 }
 
-/** Minimal client: request/response by id, pushes collected. */
 export async function connect(url: string, headers?: Record<string, string>) {
-  // Bun's WebSocket takes `{ headers }`; the DOM typing only knows protocols.
   const options = (headers ? { headers } : undefined) as unknown as string[] | undefined
   const ws = new WebSocket(url, options)
   const pushes: Array<{ event: string; data: unknown }> = []

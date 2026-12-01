@@ -1,10 +1,3 @@
-/**
- * The feed's row builders: a daemon task becomes the phone's `TaskRow` (engine, the daemon's row
- * status, change and token chips, PR chip, machine tag), and inbox items become `AttentionRow`s.
- * Pure functions over what `RoveOps.tasks()` gathered; split from rove-ops.ts so it stays within
- * the size cap.
- */
-
 import { type ActivityEntry, buildContext } from "@sma1lboy/rove-api/cli/api/context-view.ts"
 import {
   type RowTokenMap,
@@ -20,16 +13,11 @@ import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
 import type { AttentionRow, MachineTag, PrChipKind, RowChanges, RowTokenChip, TaskRow, TaskRowPr } from "./protocol.ts"
 import type { EngineRow } from "./rove-ops.ts"
 
-/**
- * Name a task's engine from the registry: its exact preset, else its protocol's builtin. `live` is the engine
- * running in its tab now; one of another protocol (codex started by hand in a Claude session's shell) names the row.
- */
 export function engineFor(task: SerializedTask, engines: readonly EngineRow[], live?: string): TaskRow["engine"] {
   const command = task.command?.trim()
   const preset =
     (command ? engines.find((e) => e.id === command || e.command === command) : undefined) ??
     engines.find((e) => e.builtin && e.protocol === task.vendor) ??
-    // A catalog (non-builtin) engine launched with extra flags is still that engine.
     engines.find((e) => e.id === task.vendor)
   if (live && live !== (preset?.protocol ?? task.vendor)) {
     const running = engines.find((e) => e.id === live)
@@ -39,20 +27,16 @@ export function engineFor(task: SerializedTask, engines: readonly EngineRow[], l
   return task.vendor ? { id: null, name: task.vendor } : null
 }
 
-/** The engine in the task's own tab, else in the first tab that has one. */
 function liveEngine(tabs: TaskStatus["tabs"] | undefined): string | undefined {
   return tabs?.["tab-1"]?.engine ?? Object.values(tabs ?? {}).find((tab) => tab.engine)?.engine
 }
 
-/** Live feeds the rows join beyond `task.list`: both come from the daemon pushes the orchestrator already holds. */
 export interface RowExtras {
   readonly changes: WorktreeChangesMap | null
   readonly tokens: RowTokenMap
-  /** taskId → row name (`rowLabels`); a task not in it reads its stored title. */
   readonly labels?: ReadonlyMap<string, string>
 }
 
-/** `worktree.changes` for one row: absent when not collected (never zeros), `unreadable` for a tracked path git could not read. */
 function rowChanges(map: WorktreeChangesMap | null, worktreePath: string): RowChanges | undefined {
   if (!map || !map.has(worktreePath)) return undefined
   const c = map.get(worktreePath)
@@ -74,13 +58,11 @@ function rowTokenChips(map: RowTokenMap | undefined, taskId: string, now: number
   }))
 }
 
-/** The sidebar's one PR chip, straight from `row-chips.ts` (conflict > failing > passing), named instead of drawn. */
 function prChipKind(task: SerializedTask): PrChipKind | null {
   const chip = prChip(task as unknown as Parameters<typeof prChip>[0])
   return chip?.kind ?? null
 }
 
-/** A polled PR status as the wire carries it. */
 function rowPr(pr: TaskPRStatus): TaskRowPr {
   return {
     ...(pr.number !== undefined ? { number: pr.number } : {}),
@@ -95,7 +77,6 @@ function rowPr(pr: TaskPRStatus): TaskRowPr {
   }
 }
 
-/** The PRs a task's session attached: polled ones as `pr` is built, the rest `unknown` until the first poll. */
 function sessionPrRows(task: SerializedTask): TaskRowPr[] {
   return (task.sessionPrs ?? []).map((entry) => {
     if (entry.status) return rowPr({ ...entry.status, url: entry.status.url ?? entry.url })
@@ -109,13 +90,6 @@ function sessionPrRows(task: SerializedTask): TaskRowPr[] {
   })
 }
 
-/**
- * The inbox as the phone sees it. Optional, additive fields: `resumeAt` (a rate-limited task's
- * scheduled auto-resume, from its `quotaResume`), `label` (a routine episode's name, since its
- * subject is the routine, not a task), `automationId` (that routine's id), `deliveryId` (a
- * `report_missing` episode's key) and `gateId` (a `decision_needed` row's key into
- * `TasksPayload.gates`).
- */
 export function attentionRows(items: readonly AttentionInboxItem[], tasks: readonly SerializedTask[]): AttentionRow[] {
   const byId = new Map(tasks.map((t) => [t.id, t]))
   return items.map((i) => {
@@ -139,24 +113,17 @@ export function attentionRows(items: readonly AttentionInboxItem[], tasks: reado
   })
 }
 
-/** `machine` for a row another daemon served (`machines/hub.ts` stamps `origin`); a local row has none. */
 function machineOf(task: SerializedTask): { machine?: MachineTag } {
   const origin: (SerializedTask["origin"] & { stale?: boolean }) | undefined = task.origin
   if (!origin || origin.machineId === "local") return {}
   return { machine: { id: origin.machineId, label: origin.hostLabel, ...(origin.stale ? { stale: true } : {}) } }
 }
 
-/** The daemon's row status (`row.status`) the rows are built on. */
 export interface RowStatusInput {
   readonly tasks: Readonly<Record<string, TaskStatus>>
-  /** The tabs' `alive` is a PTY host's word. False for statuses built from another machine's pushes, which carry no liveness. */
   readonly liveness: boolean
 }
 
-/**
- * Another machine's rows: the hub relays its daemon's `engine-state` (one reading per task), not its
- * `row.status`, so the row status is the daemon's own rule applied to that reading.
- */
 export function remoteRowStatus(activity: ReadonlyMap<string, ActivityEntry>): RowStatusInput {
   const tasks: Record<string, TaskStatus> = {}
   for (const [taskId, entry] of activity) {
@@ -166,10 +133,6 @@ export function remoteRowStatus(activity: ReadonlyMap<string, ActivityEntry>): R
   return { tasks, liveness: false }
 }
 
-/**
- * The grouping's inputs, read off the daemon's status instead of derived here: the rollup's engine
- * state and when it began, and which tasks have a live tab.
- */
 function groupingInputs(status: RowStatusInput | null): {
   activity: Record<string, ActivityEntry> | null
   liveTaskIds: ReadonlySet<string> | null
@@ -184,7 +147,6 @@ function groupingInputs(status: RowStatusInput | null): {
   return { activity, liveTaskIds: status.liveness ? live : null }
 }
 
-/** Fold `context`'s grouping over EVERY task (dir included) and join display fields. */
 export function taskRows(
   tasks: readonly SerializedTask[],
   status: RowStatusInput | null,

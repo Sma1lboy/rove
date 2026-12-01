@@ -1,13 +1,3 @@
-/**
- * Settings → Auto routing: what each depth tier launches (`autoRouting.<tier>.engine|model|effort`)
- * and who picks a tier (`autoRouting.classifier`).
- *
- * Deliberately absent: the classifier endpoint, threshold and API key. An endpoint is a
- * destination the Mac would POST prompts to and the key is a secret the Mac would store, both
- * authored by the client. `autoRouting.setClassifier` only moves between `off`, `jev` and the
- * endpoint the TUI already remembered; the get op shows that endpoint's host, never its URL.
- */
-
 import { displayEndpoint } from "@sma1lboy/rove-client/settings/model.ts"
 import { readClassifierConfig } from "@sma1lboy/rove-core/engine/auto-routing-classifier.ts"
 import {
@@ -26,7 +16,6 @@ import { optModel } from "./tasks-shared.ts"
 import type { OpTable } from "./types.ts"
 
 const MODE_KEY = "autoRouting.classifier"
-/** The last endpoint typed in the TUI, kept while the mode points elsewhere. */
 const ENDPOINT_KEY = "autoRouting.classifierEndpoint"
 const CLASSIFIER_MODES = ["off", "jev", "custom"] as const
 
@@ -36,7 +25,6 @@ const real: RoutingDeps = { ...realDeps, secret: (name) => secretStatus(name).so
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "")
 
-/** The engines the tier picker offers, with what each one accepts. */
 async function pickable(deps: RoutingDeps, ids: readonly string[]) {
   return ids.map((id) => {
     const entry = protocolEntry(id)
@@ -62,7 +50,6 @@ function classifierView(deps: RoutingDeps, state: Record<string, unknown>) {
   }
   return {
     mode,
-    // Host only: a URL can carry a token in its userinfo or query.
     endpointHost: host,
     canCustom:
       str(state[ENDPOINT_KEY]).length > 0 &&
@@ -127,7 +114,6 @@ export function createRoutingOps(deps: RoutingDeps): OpTable {
         if (effort && !engine.effortLevels.includes(effort)) {
           throw new BridgeError("BAD_ARGS", `effort must be one of ${engine.effortLevels.join("|") || "(none)"}`)
         }
-        // `""` clears a field, so a shipped default cannot leak back under an engine that never declared it.
         deps.update(() => ({
           [autoRoutingKey(tier, "engine")]: engine.id,
           [autoRoutingKey(tier, "model")]: model,
@@ -142,7 +128,6 @@ export function createRoutingOps(deps: RoutingDeps): OpTable {
       wraps: "state.json autoRouting.classifier: off | jev | the endpoint the TUI remembered (never a client-sent URL)",
       async run(args) {
         const mode = oneOf(args, "mode", CLASSIFIER_MODES)
-        // Decided from the locked read: a mode or endpoint another client just wrote is what gets kept.
         deps.update((fresh) => {
           if (mode === "custom") {
             if (!classifierView(deps, fresh).canCustom) {
@@ -150,7 +135,6 @@ export function createRoutingOps(deps: RoutingDeps): OpTable {
             }
             return { [MODE_KEY]: str(fresh[ENDPOINT_KEY]) }
           }
-          // Leaving custom keeps its URL for the next pass through, as the TUI's cycle does.
           const live = str(fresh[MODE_KEY])
           const remember = classifierView(deps, fresh).mode === "custom" && live ? { [ENDPOINT_KEY]: live } : {}
           return { ...remember, [MODE_KEY]: mode }

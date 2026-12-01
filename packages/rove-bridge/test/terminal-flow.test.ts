@@ -3,7 +3,6 @@ import { FLOW_HIGH, TermFlow } from "../src/terminal-flow.ts"
 
 const S = "task::tab-1"
 
-/** A page-side double: what reached the page, in order, and a peek the test resolves by hand. */
 function harness(stallMs?: number) {
   const page: string[] = []
   let answer: ((ring: { offset: number; data: string }) => void) | null = null
@@ -33,7 +32,6 @@ function harness(stallMs?: number) {
   }
 }
 
-/** One frame just over the watermark. */
 const BIG = "x".repeat(FLOW_HIGH + 1)
 
 describe("TermFlow", () => {
@@ -49,7 +47,6 @@ describe("TermFlow", () => {
     h.flow.ack(S, 1)
     expect(h.peeks()).toBe(1)
 
-    // In flight with the peek: 120 is inside the ring's cut, 140 is past it.
     h.flow.data(S, "in-ring", 120)
     h.flow.data(S, "after-cut", 140)
     await h.resolvePeek({ offset: 130, data: "RING" })
@@ -89,7 +86,6 @@ describe("TermFlow", () => {
       const h = harness(3000)
       h.flow.watch(S)
       h.flow.data(S, BIG, 100)
-      // The page never acks (a dropped frame would leave chars it can never ack).
       vi.advanceTimersByTime(2999)
       expect(h.peeks()).toBe(0)
       vi.advanceTimersByTime(1)

@@ -1,12 +1,5 @@
-/**
- * The bridge's end of the Relay Inbox: while the daemon has an inbox with tokens, keep one socket
- * open to the relay's `/inbox-agent`, hand each ciphertext to the daemon (`inbox.deliver`, which
- * decrypts and checks it) and send the relay its HTTP status. Sits beside the phone relay agent.
- */
-
 import type { BridgeApi } from "./ops/types.ts"
 
-/** How often the daemon is asked whether the inbox appeared, rotated or went away. */
 const CHECK_MS = 30_000
 const MAX_BACKOFF_MS = 60_000
 
@@ -59,7 +52,6 @@ export function startInboxAgent(api: Pick<BridgeApi, "rpc">, log: (line: string)
     ws.onclose = (ev) => {
       if (socket !== ws || stopped || !target) return
       socket = null
-      // 4000: another bridge took the inbox over; let it keep it a while instead of a takeover fight.
       retry = setTimeout(connect, ev.code === 4000 ? MAX_BACKOFF_MS : backoff)
       backoff = Math.min(backoff * 2, MAX_BACKOFF_MS)
     }
@@ -71,7 +63,7 @@ export function startInboxAgent(api: Pick<BridgeApi, "rpc">, log: (line: string)
       const res = await api.rpc<{ server: string | null; agentKey?: string }>("inbox.agent")
       next = res.server && res.agentKey ? { server: res.server, agentKey: res.agentKey } : null
     } catch {
-      return // daemon restarting: keep what we have
+      return
     }
     if (next?.server === target?.server && next?.agentKey === target?.agentKey) return
     target = next
