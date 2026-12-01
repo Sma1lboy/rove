@@ -1,11 +1,8 @@
 import { type ReactNode, useRef, useState } from "react"
 import { haptic } from "./haptic.ts"
 
-/** The screen's left edge belongs to the system's back swipe: a touch starting this close to it never moves a row. */
 const EDGE_PX = 24
-/** A swipe starts only past this, and only when the finger moved twice as far across as down. */
 const SLOP_PX = 16
-/** Let go this far out (counted from where the swipe started) and the action runs. */
 const COMMIT_PX = 120
 
 const TONE = {
@@ -22,15 +19,9 @@ export interface SwipeAction {
   readonly run: () => void
 }
 
-/**
- * A list row a finger slides sideways, iOS's swipe actions: dragged left it uncovers `left` at its right end, dragged
- * right `right` at its left end; let go past the mark and the action runs, else the row springs back. A vertical drag
- * stays a scroll, and the tap that ends a swipe is swallowed so it does not open the row.
- */
 export function SwipeRow(props: {
   left?: SwipeAction
   right?: SwipeAction
-  /** What the row sits on, so the moving row hides the action under it. */
   ground?: keyof typeof GROUND
   children: ReactNode
 }) {
@@ -63,7 +54,6 @@ export function SwipeRow(props: {
             return
           }
           start.on = true
-          // The row follows from here, so it does not jump by the slop.
           start.x = touch.clientX
         }
         setDx(clamp(Math.round(touch.clientX - start.x)))
@@ -99,7 +89,6 @@ export function SwipeRow(props: {
         </div>
       )}
       <div
-        // Its own layer while it moves: repainted in place, WebKit leaves slivers of the row's ground over the action.
         className={`relative ${dx === 0 ? "transition-transform duration-200 ease-snap motion-reduce:transition-none" : `${GROUND[props.ground ?? "surface"]} will-change-transform`}`}
         style={dx ? { transform: `translateX(${dx}px)` } : undefined}
       >

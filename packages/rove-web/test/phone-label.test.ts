@@ -2,7 +2,6 @@ import { expect, test } from "bun:test"
 import { phoneLabel } from "../src/settings-phone-connector.tsx"
 
 test("a paired phone is named from the user agent its page reported, and only as far as it says", () => {
-  // The iPhone app's WKWebView and Safari report the same platform part.
   expect(phoneLabel("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15")).toBe(
     "iPhone · iOS 18.1",
   )

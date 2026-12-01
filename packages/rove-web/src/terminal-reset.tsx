@@ -14,7 +14,6 @@ export function confirmTerminalReset(
   size: { cols: number; rows: number },
   restore: () => Promise<void>,
 ) {
-  // Capture the stream and size before opening the dialog: focus can move before confirmation.
   const stream = streamKey(taskId, tabId, leafId)
   dialog.set(
     <ConfirmDialog

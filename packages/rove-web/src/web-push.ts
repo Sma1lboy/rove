@@ -1,9 +1,3 @@
-/**
- * "Notify when this page is closed": the service worker (`public/sw.js`) plus a Web Push subscription
- * the bridge keeps under this page's token (`push.*` ops). Push needs a secure page (https, or
- * localhost); on iPhone and iPad it also needs the page installed to the home screen.
- */
-
 import type { BridgeClient } from "./bridge.ts"
 import type { AppModel } from "./model.ts"
 
@@ -25,7 +19,6 @@ export async function pushState(client: BridgeClient): Promise<PushState> {
   return subscribed ? "on" : "off"
 }
 
-/** Call from a click: browsers only ask for permission inside a user gesture. */
 export async function enablePush(client: BridgeClient): Promise<PushState> {
   if (!pushSupported()) return "unsupported"
   if ((await Notification.requestPermission()) !== "granted") return "blocked"
@@ -33,7 +26,6 @@ export async function enablePush(client: BridgeClient): Promise<PushState> {
   await navigator.serviceWorker.ready
   const { publicKey } = await client.request<{ publicKey: string }>("push.key")
   let sub = await reg.pushManager.getSubscription()
-  // A subscription made for another key (the bridge's push.json was reset) cannot be reused.
   if (sub?.options.applicationServerKey && keyOf(sub.options.applicationServerKey) !== publicKey) {
     await sub.unsubscribe()
     sub = null
@@ -52,15 +44,10 @@ export async function disablePush(client: BridgeClient): Promise<PushState> {
   return "off"
 }
 
-/**
- * The page's own desktop notice, through the service worker when there is one so it shares the push's
- * tag: whichever arrives second replaces the first.
- */
 export async function showTaskNotice(taskId: string, kind: string, title: string, body: string): Promise<void> {
   const options = { body, tag: `task:${taskId}:${kind}`, icon: "icon-192.png", data: { taskId } }
   const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : undefined
   if (reg) return reg.showNotification(`Rove — ${title}`, options)
-  // No worker to route the click (the desktop app, a page that never enabled push): the page takes it.
   const notice = new Notification(`Rove — ${title}`, options)
   notice.onclick = () => {
     window.focus()
@@ -71,7 +58,6 @@ export async function showTaskNotice(taskId: string, kind: string, title: string
 
 let openTask: ((taskId: string) => void) | null = null
 
-/** A notification click selects its task: from the worker on an open page, or `?task=` on a fresh one. */
 export function followTaskLinks(model: AppModel): () => void {
   openTask = (taskId) => model.selectWhenListed(taskId)
   const params = new URLSearchParams(window.location.search)

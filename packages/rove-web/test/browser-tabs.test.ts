@@ -16,10 +16,8 @@ import {
 } from "../src/browser-tabs.ts"
 
 const urls = (col: BrowserColumn) => col.tabs.map(browserUrl)
-/** A column that opened `n` addresses in turn. */
 const many = (n: number) =>
   Array.from({ length: n }, (_, i) => `https://${i}.test/`).reduce((col, url) => openUrl(col, url), blankBrowser())
-/** The frames left mounted after showing each tab in turn. */
 const showEach = (col: BrowserColumn) =>
   col.tabs.reduce<string[]>((mounted, tab) => mountedTabs(mounted, tab.id, col.tabs), [])
 

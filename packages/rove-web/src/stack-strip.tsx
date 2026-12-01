@@ -1,9 +1,3 @@
-/**
- * A stacked task's page starts with its chain on one line: `main ← [ #1 ✓ ] ← { #2 | #2b }`. Siblings stacked on
- * the same link sit in one `{ … }` group (they run in parallel, not one after another); the open task's own
- * children follow it as `#2 ← { #3 | #3b }`. Click to switch, land the bottom link.
- */
-
 import { type ReactNode, useEffect, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "./i18n/index.ts"
@@ -46,7 +40,6 @@ export function StackStrip({ model, taskId }: { model: AppModel; taskId: string 
       {bracket && "]"}
     </Button>
   )
-  // The open task's children hang right after it, inside its sibling group, so they read as its own.
   const node = (n: TaskRow, bracket: boolean) =>
     n.id === taskId && stack.kids.length > 0 ? (
       <span key={n.id} className="flex flex-none items-center gap-x-3.5">
@@ -81,7 +74,6 @@ export function StackStrip({ model, taskId }: { model: AppModel; taskId: string 
   )
 }
 
-/** One link of the chain: a lone task as `[ x ]`, parallel ones as `{ a | b | c }`. */
 function Group({ nodes, render }: { nodes: Stack["level"]; render: (n: TaskRow, bracket: boolean) => ReactNode }) {
   if (nodes.length === 1) return render(nodes[0] as TaskRow, true)
   return (
@@ -98,7 +90,6 @@ function Group({ nodes, render }: { nodes: Stack["level"]; render: (n: TaskRow, 
   )
 }
 
-/** Scrolls the one-line strip so the open task stays visible when it changes. */
 function useKeepCurrentInView(taskId: string, shown: boolean) {
   const ref = useRef<HTMLDivElement>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-run when the open task changes or the strip appears

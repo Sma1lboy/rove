@@ -1,8 +1,3 @@
-/**
- * Prompt snippets: a name and some text, typed as `@name` in a composer. The list is kept by the Mac
- * (`snippets.*`), so every browser and phone shows the same one.
- */
-
 import type { BridgeClient } from "./bridge.ts"
 import { createStore, useStore } from "./store.ts"
 
@@ -31,17 +26,14 @@ export async function removeSnippet(client: BridgeClient, name: string): Promise
   store.set((await client.request<Reply>("snippets.remove", { name })).snippets)
 }
 
-/** A snippet name as the Mac accepts it. */
 export const SNIPPET_NAME = /^[A-Za-z0-9][\w-]{0,31}$/
 
-/** `start`..`end` spans the whole `@word`; `query` is the part before the caret. */
 export interface SnippetToken {
   readonly start: number
   readonly end: number
   readonly query: string
 }
 
-/** The `@word` the caret is in the middle of or right after: it starts a word and holds only name characters. */
 export function snippetToken(text: string, caret: number): SnippetToken | null {
   let i = caret
   while (i > 0 && /[\w-]/.test(text[i - 1] ?? "")) i--
@@ -53,14 +45,12 @@ export function snippetToken(text: string, caret: number): SnippetToken | null {
   return { start: i - 1, end, query: text.slice(i, caret) }
 }
 
-/** Snippets whose name starts with what was typed, the exact name first. */
 export function matchSnippets(all: readonly Snippet[], query: string): Snippet[] {
   const q = query.toLowerCase()
   const hits = all.filter((s) => s.name.toLowerCase().startsWith(q))
   return [...hits.filter((s) => s.name.toLowerCase() === q), ...hits.filter((s) => s.name.toLowerCase() !== q)]
 }
 
-/** `text` with the `@query` at `start` replaced by the snippet, and where the caret goes. */
 export function expandSnippet(text: string, token: SnippetToken, snippet: Snippet): { text: string; caret: number } {
   return {
     text: text.slice(0, token.start) + snippet.text + text.slice(token.end),

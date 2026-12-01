@@ -1,6 +1,5 @@
 import type { Terminal } from "@xterm/xterm"
 
-/** Custom key input bypasses xterm's onKey; run the same typing effects before either path sends data. */
 export function createTyping(term: Terminal) {
   const listeners = new Set<() => void>()
   const notify = () => {

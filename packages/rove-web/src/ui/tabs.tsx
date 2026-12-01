@@ -1,9 +1,5 @@
 import { cn } from "./cn.ts"
 
-/**
- * A segmented tab row (All / Changes). The active tab turns accent while its pane holds focus: the pane carries
- * `group/pane`, the convention for any view that owns its keys.
- */
 export function Tabs<Id extends string>({
   tabs,
   value,

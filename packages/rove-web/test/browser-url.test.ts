@@ -60,7 +60,6 @@ describe("canFrame", () => {
   })
 
   test("the bridge's word on where the page is beats the page's own address", () => {
-    // Behind a tunnel on this machine the page address is public, yet `hello` says it is local.
     expect(canFrame("http://localhost:3000/", remote, true)).toBe("yes")
     expect(canFrame("http://localhost:3000/", local, false)).toBe("remote")
   })

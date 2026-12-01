@@ -21,7 +21,6 @@ const rail = (tasks: TaskRow[], extra: { sort?: "name" | "default"; query?: stri
   )
 
 describe("a row is named by the bridge's label", () => {
-  // The stored title is the prompt's first words; the label is the engine's conversation name.
   const rows = [
     task("a", { title: "zzz first words", label: "Alpha chat" }),
     task("b", { title: "aaa first words", label: "Zulu chat" }),

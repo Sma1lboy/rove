@@ -1,13 +1,7 @@
-/** The rail's rows as nested blocks: drag steps, where a drop lands, and the child rows' tree guides. */
-
 import { type TreeGuide, treeGuides as sharedTreeGuides } from "@sma1lboy/rove-core/lib/tree-guides.ts"
 import type { TaskRow } from "rove-bridge/protocol"
 import type { NavRow } from "./rail.ts"
 
-/**
- * How many `task.move` steps take `from` to `to`'s place, in the daemon's move partition
- * (`movePartition`): one repo's tasks with the same pin. Null across partitions.
- */
 export function dragSteps(tasks: readonly TaskRow[], from: TaskRow, to: TaskRow): number | null {
   const same = (task: TaskRow) => task.repo === from.repo && !task.pinned === !from.pinned
   if (from.id === to.id || !same(to)) return null
@@ -20,7 +14,6 @@ export function dragSteps(tasks: readonly TaskRow[], from: TaskRow, to: TaskRow)
 
 export type DropSide = "above" | "below"
 
-/** {@link dragSteps} for a drop that lands right above or right below `to`. */
 export function dropSteps(tasks: readonly TaskRow[], from: TaskRow, to: TaskRow, side: DropSide): number | null {
   const steps = dragSteps(tasks, from, to)
   if (steps === null) return null
@@ -29,13 +22,11 @@ export function dropSteps(tasks: readonly TaskRow[], from: TaskRow, to: TaskRow,
   return steps
 }
 
-/** `to` is a row `from` may land beside: a task among its project's tasks with its pin. */
 export function dropsOn(from: TaskRow, to: TaskRow): boolean {
   if (from.id === to.id) return false
   return to.repo === from.repo && !to.pinned === !from.pinned
 }
 
-/** A row's nesting level: a project 0, its tasks 1, a child task, round header or pane one deeper than its parent. */
 const depthOf = (row: NavRow | undefined): number =>
   row === undefined || row.kind === "project" || row.kind === "state"
     ? 0
@@ -43,7 +34,6 @@ const depthOf = (row: NavRow | undefined): number =>
       ? row.depth
       : 1
 
-/** Where the block starting at `i` (the row and every row nested under it) ends. */
 export function blockEnd(rows: readonly NavRow[], i: number): number {
   const depth = depthOf(rows[i])
   let end = i + 1
@@ -53,12 +43,10 @@ export function blockEnd(rows: readonly NavRow[], i: number): number {
 
 export type { TreeGuide }
 
-/** The indent columns of the child row at `i`, outermost first (empty for a top-level row). */
 export function treeGuides(rows: readonly NavRow[], i: number): TreeGuide[] {
   return sharedTreeGuides(rows.length, (index) => depthOf(rows[index]), i)
 }
 
-/** `rows` with the dragged row's block moved right above or below the target's block, as it would land. */
 export function previewDrop(rows: readonly NavRow[], fromId: string, toId: string, side: DropSide): readonly NavRow[] {
   const from = rows.findIndex((row) => row.id === fromId)
   if (from < 0 || fromId === toId) return rows

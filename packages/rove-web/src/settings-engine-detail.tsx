@@ -1,5 +1,3 @@
-/** One engine's detail, shared by the desktop's open row and the phone's sheet: the row's shape, its health, the detection facts and the rename form. */
-
 import { type EngineHealthTone, engineHealth } from "@sma1lboy/rove-core/engine/engine-health.ts"
 import { useState } from "react"
 import { t } from "./i18n/index.ts"
@@ -8,7 +6,6 @@ import { Button } from "./ui/button.tsx"
 import { ENG_ACTIONS, ENG_FACTS, ENG_FACT_TERM, ENG_RENAME_INPUT, type EngTone, engFactClass } from "./ui/settings.ts"
 import { INPUT_FRAME } from "./ui/text.ts"
 
-/** `engines.settings` row, trimmed to what the page shows. */
 export interface EngineSetting {
   readonly id: string
   readonly name: string
@@ -18,7 +15,6 @@ export interface EngineSetting {
   readonly canBeDefault: boolean
   readonly binary: string
   readonly customized: boolean
-  /** The registry's name when the user renamed the engine. */
   readonly renamedFrom?: string | null
   readonly protocol?: string | null
   readonly binaryFound: boolean | null
@@ -28,7 +24,6 @@ export interface EngineSetting {
   readonly markers: boolean
   readonly screen: boolean
   readonly configIssue?: string
-  /** The Rove agent skill copy; "unsupported" when the engine isn't set up here or takes none. */
   readonly skill: "installed" | "outdated" | "not-installed" | "unsupported"
 }
 
@@ -66,7 +61,6 @@ function hooksSentence(e: EngineSetting): string {
   }
 }
 
-/** What Rove found for an engine: its program, sign-in, reporting, skill and adapter. */
 export function EngineFacts({ engine: e }: { engine: EngineSetting }) {
   const program =
     e.binaryFound === true
@@ -133,7 +127,6 @@ export function EngineFacts({ engine: e }: { engine: EngineSetting }) {
   )
 }
 
-/** The rename field with Save and Cancel; Esc cancels it alone. */
 export function EngineRename(props: { name: string; onSave: (name: string) => void; onCancel: () => void }) {
   const [name, setName] = useState(props.name)
   return (

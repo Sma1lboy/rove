@@ -8,7 +8,6 @@ test("a raw transcript replaced by its enhanced version erases the raw text and 
   const raw = "呃那个帮我把这个函数改一下"
   const enhanced = "请重构这个函数。"
 
-  // The PTY ends with the enhanced sentence alone: 13 raw characters erased, then the new text.
   expect(inputFix("insertText", enhanced, raw, enhanced)).toBe(`${DEL.repeat(13)}${enhanced}`)
 })
 
@@ -37,13 +36,9 @@ test("plain typing is left to xterm", () => {
 })
 
 test("a composition that only extends the text needs nothing, one that rewrote it is fixed", () => {
-  // xterm sent the text past where the composition began.
   expect(compositionFix("你好", 2, "你好吗")).toBe("")
-  // It began at 14 over "raw transcript": xterm sent "cript", so the PTY holds "raw transcriptcript".
   expect(compositionFix("raw transcript", 14, "Enhanced transcript")).toBe(`${DEL.repeat(19)}Enhanced transcript`)
-  // A second composition that swaps a character is a replacement too.
   expect(compositionFix("你好", 2, "你们")).toBe(`${DEL}们`)
-  // The textarea held a copied selection the PTY never got (nothing to erase), and xterm sent nothing for "你".
   expect(compositionFix("", 3, "你")).toBe("你")
 })
 
@@ -56,14 +51,12 @@ test("a line that was already submitted is never erased", () => {
 test("a pasted phrase can be replaced by a later paste; a long or multi-line paste is left alone", () => {
   const raw = "呃那个帮我把这个函数改一下"
   expect(pasteStaysEditable(raw)).toBe(true)
-  // The tool selects the phrase and pastes over it: the selection is erased first, then xterm sends the paste.
   expect(editBytes(raw, "")).toBe(DEL.repeat(13))
   expect(pasteStaysEditable("line one\nline two")).toBe(false)
   expect(pasteStaysEditable("x".repeat(501))).toBe(false)
 })
 
 test("a third-party keyboard's text that xterm read too early still reaches the PTY, once", async () => {
-  // iOS fires the keyboard's keydown (keyCode 229), runs xterm's 0 ms read of the textarea, and only then inserts.
   const area = Object.assign(new EventTarget(), { value: "" })
   const xterm = { emit: (_data: string) => {} }
   const term = {
@@ -91,7 +84,6 @@ test("a third-party keyboard's text that xterm read too early still reaches the 
   await tick()
   expect(sent).toEqual(["中文"])
 
-  // When xterm's read does see it, nothing is sent twice.
   type("你好")
   xterm.emit("你好")
   await tick()

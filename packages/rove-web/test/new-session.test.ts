@@ -46,7 +46,6 @@ describe("engines a picker offers", () => {
     const offered = offeredEngines(list)
     expect(defaultEngineId(offered, "bob")).toBe("bob")
     expect(defaultEngineId(offered, "codex")).toBe("claude")
-    // The probe can miss an engine the login shell launches fine (a shell function, an rc-only PATH).
     expect(defaultEngineId(offered, "pi")).toBe("pi")
   })
 })
@@ -180,7 +179,6 @@ describe("New session composer", () => {
       prompt: "fix it",
       agents: "alpha:1,beta:1,gamma:1",
     })
-    // One engine in the list is a plain start.
     expect(spawnArgs({ ...compare, repos: [{ repo: "/w/app", baseRef: "" }], engines: ["alpha"] })).toEqual({
       repo: "/w/app",
       prompt: "fix it",
@@ -209,7 +207,6 @@ describe("New session composer", () => {
 })
 
 describe("Start with Worktree off", () => {
-  /** A bridge that answers `task.openCheckout` with a new row. */
   function bridge() {
     const calls: Array<[string, Record<string, unknown> | undefined]> = []
     const request = async <T>(op: string, args?: Record<string, unknown>): Promise<T> => {

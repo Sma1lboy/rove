@@ -1,9 +1,3 @@
-/**
- * The rail's keyboard layer: the TUI sidebar's own chords (`keybindings-sidebar.ts`,
- * `task.new`), active while the rail has focus. Row verbs run the same entries as
- * the right-click menu (`MenuItem.key`), so a key and its menu entry cannot differ.
- */
-
 import type { KeyboardEvent, PointerEvent } from "react"
 import { useEffect, useRef, useState } from "react"
 import { chordCandidates } from "./chord.ts"
@@ -27,7 +21,6 @@ import { talksFirst } from "./voice/dictation-button.tsx"
 const COLLAPSED_KEY = "rove.collapsedProjects"
 const FOLDED_TASKS_KEY = "rove.foldedTasks"
 const OPENED_TASKS_KEY = "rove.openedTasks"
-/** Second `g` of `gg` must land within this. */
 const GG_MS = 600
 
 function loadSet(key: string): ReadonlySet<string> {
@@ -42,9 +35,7 @@ function loadSet(key: string): ReadonlySet<string> {
 function saveSet(key: string, ids: ReadonlySet<string>): void {
   try {
     localStorage.setItem(key, JSON.stringify([...ids]))
-  } catch {
-    // Storage off: the fold lasts this page only.
-  }
+  } catch {}
 }
 
 const toggled = (now: ReadonlySet<string>, id: string): ReadonlySet<string> => {
@@ -53,11 +44,9 @@ const toggled = (now: ReadonlySet<string>, id: string): ReadonlySet<string> => {
   return next
 }
 
-/** Sort + `/` query: owned by the rail, which builds the rows from them before the keys see them. */
 export function useRailFilters() {
   const sort = useStore(railSort)
   const [search, setSearch] = useState({ active: false, query: "" })
-  // Collapsed project headers (row ids); kept per browser, as Claude's sidebar sections.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => loadSet(COLLAPSED_KEY))
   const toggleProject = (id: string) =>
     setCollapsed((now) => {
@@ -65,7 +54,6 @@ export function useRailFilters() {
       saveSet(COLLAPSED_KEY, next)
       return next
     })
-  // Parents folded or opened by hand (ids); per browser too. Past that, a crowded parent folds on its own.
   const [hand, setHand] = useState(() => ({
     folded: loadSet(FOLDED_TASKS_KEY),
     opened: loadSet(OPENED_TASKS_KEY),
@@ -101,7 +89,6 @@ export type RailFilters = ReturnType<typeof useRailFilters>
 
 type Stop = Exclude<NavRow, { kind: "project" | "state" }>
 
-/** The TUI binding ids the rail answers to (`keybindings-sidebar.ts`, `task.new`, Settings, Worktrees). */
 const RAIL_IDS = [
   "sidebar.nav",
   "sidebar.goto",
@@ -125,7 +112,6 @@ const RAIL_IDS = [
 
 type RailId = (typeof RAIL_IDS)[number]
 
-/** The rail binding a key press is, by the live keymap (the user's chords included); `slot` is the chord's place in the row's `keys`. */
 function railAction(candidates: readonly string[]): { id: RailId; slot: number } | null {
   for (const candidate of candidates) {
     for (const id of RAIL_IDS) {
@@ -136,7 +122,6 @@ function railAction(candidates: readonly string[]): { id: RailId; slot: number }
   return null
 }
 
-/** A click on a task row. Another task's terminal takes the keyboard as it mounts; the open one is already mounted and the click left focus on the row, where Esc reaches no engine. */
 export function openTaskRow(model: AppModel, taskId: string): void {
   const open = model.selection.get().taskId === taskId
   model.select(taskId)
@@ -153,26 +138,21 @@ export function useRailKeys(
   cursor: string | null
   setCursor: (id: string) => void
   onKeyDown: (e: KeyboardEvent) => void
-  /** A press on a row takes the cursor, as a click does: a drag never clicks, and would leave the ring on another row. */
   onPress: (e: PointerEvent) => void
 } {
   const { search, setSearch } = filters
   const [cursor, setCursor] = useState<string | null>(null)
   const gAt = useRef(0)
-  // Project and machine headers are not stops, as the TUI's `treeFlatIds`.
   const rows = allRows.filter((row): row is Stop => row.kind !== "project" && row.kind !== "state")
 
-  // The cursor rests on the selection until the keys move it, and is re-homed when its row vanishes.
   const at = rows.findIndex((row) => row.id === cursor)
   useEffect(() => {
     if (at < 0)
       setCursor(opts.selectedId && rows.some((r) => r.id === opts.selectedId) ? opts.selectedId : (rows[0]?.id ?? null))
   }, [at, rows, opts.selectedId])
   const cursorRow = rows[at]
-  // A pane row aims its prefix verbs at its task.
   const cursorTaskId = cursorRow?.kind === "task" || cursorRow?.kind === "pane" ? cursorRow.task.id : null
   useEffect(() => railCursorTask.set(cursorTaskId), [cursorTaskId])
-  // Top match on every search keystroke, as the TUI.
   const firstId = rows[0]?.id ?? null
   useEffect(() => {
     void search.query
@@ -191,7 +171,6 @@ export function useRailKeys(
   }
   const verb = (row: Stop | undefined, id: RailId) => {
     if (row?.kind !== "task") return
-    // A remote task's menu holds only what runs on its machine, so a key with no entry there does nothing.
     findBinding(taskMenu(model, row.task, null), id)?.run?.()
   }
   const cycleEngine = async (row: Stop | undefined) => {
@@ -213,7 +192,6 @@ export function useRailKeys(
 
   const onKeyDown = (e: KeyboardEvent) => {
     const row = rows[at]
-    // The chip's own field takes the characters; the arrows, Enter and Esc stay here.
     const typing = e.target instanceof HTMLInputElement
     if (search.active) {
       if (e.metaKey || e.ctrlKey || e.altKey) return
@@ -231,7 +209,6 @@ export function useRailKeys(
     }
     const hit = railAction(chordCandidates(e))
     if (moveMode.get()) {
-      // Only the move keys answer; `sidebar.*` verbs are off while a row is being dragged.
       const movable = row?.kind === "task" && row.machine === undefined
       if (hit?.id === "sidebar.nav") {
         if (movable) void moveRow(model, row, hit.slot % 2 === 0 ? 1 : -1)
@@ -273,14 +250,12 @@ export function useRailKeys(
         break
       case "sidebar.sort":
         filters.cycleSort()
-        // The rail shows no sort label: the key says where it landed.
         toast(tc("tasks", "sort.label", { mode: tc("tasks", `sort.modes.${railSort.get()}`) }))
         break
       case "sidebar.search.enter":
         setSearch({ active: true, query: "" })
         break
       case "task.new":
-        // On another machine's row the dialog opens on that machine, with that row's repo.
         opts.onNewTask(row?.kind === "task" || row?.kind === "pane" ? row.task.repo : undefined, row?.machine)
         break
       case "settings.open.sidebar":

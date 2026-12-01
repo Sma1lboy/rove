@@ -17,7 +17,6 @@ describe("rail multi-pick", () => {
     expect(pickClick(click(), "b", rows, null)).toBe(false)
     expect(pickClick(click({ shiftKey: true }), "d", rows, null)).toBe(true)
     expect(picked()).toEqual(["b", "c", "d"])
-    // A second Shift+click re-ranges from the same anchor.
     pickClick(click({ shiftKey: true }), "a", rows, null)
     expect(picked()).toEqual(["a", "b"])
   })

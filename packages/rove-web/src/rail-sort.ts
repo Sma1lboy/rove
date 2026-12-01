@@ -1,8 +1,3 @@
-/**
- * The rail's sort mode, shared by the rail and by Reorder (which needs manual order). One answer for every
- * browser on the daemon (the `railSort` pref); localStorage only draws the first frame in it.
- */
-
 import { t } from "./i18n/index.ts"
 import { prefsStore, savePref } from "./prefs.ts"
 import { RAIL_GROUPS, railGroup, setRailGroup } from "./rail-group.ts"
@@ -14,7 +9,6 @@ const SORT_KEY = "rove.activeSortMode"
 
 export function loadSort(): SortMode {
   const saved = localStorage.getItem(SORT_KEY)
-  // Recency by default; "default" (manual order) is one `t` away and what drag and Reorder need.
   return SORT_MODES.find((mode) => mode === saved) ?? "recent"
 }
 
@@ -26,7 +20,6 @@ function show(next: SortMode): void {
   localStorage.setItem(SORT_KEY, next)
 }
 
-// Another browser changed it, or this one just did.
 prefsStore.subscribe(() => {
   const { loaded, prefs } = prefsStore.get()
   if (loaded && SORT_MODES.includes(prefs.railSort)) show(prefs.railSort)
@@ -62,7 +55,6 @@ function viewMenu(): MenuItem[] {
   ]
 }
 
-/** The group header's view button: the menu opens under it. */
 export function openViewMenu(e: { currentTarget: Element }): void {
   const box = e.currentTarget.getBoundingClientRect()
   menu.set({ x: box.left, y: box.bottom + 4, items: viewMenu(), target: e.currentTarget })

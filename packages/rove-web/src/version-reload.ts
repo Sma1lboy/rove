@@ -1,19 +1,9 @@
-/**
- * After an upgrade the open page reconnects to the new bridge but keeps
- * running the old bundle. The first `hello` of this page load names the rove
- * that served it; a later `hello` naming another version means the bridge was
- * replaced, so the page reloads itself to pick up the matching client. At most
- * one reload per version (remembered for the tab's session), so a bridge that
- * keeps reporting a version the page cannot reach never loops.
- */
-
 import type { BridgeClient } from "./bridge.ts"
 
 const RELOADED_FOR = "rove-web.reloadedFor"
 
 export type VersionAction = "adopt" | "stay" | "reload"
 
-/** `served`: the version the page started with (null = no hello yet). `reloadedFor`: the version the page last reloaded for. */
 export function versionAction(served: string | null, reported: string, reloadedFor: string | null): VersionAction {
   if (served === null) return "adopt"
   if (reported === served || reported === reloadedFor) return "stay"
@@ -29,9 +19,7 @@ function browserDeps(): VersionWatchDeps {
   let storage: Storage | null = null
   try {
     storage = window.sessionStorage
-  } catch {
-    // Storage blocked: the page still reloads, once per version for this load.
-  }
+  } catch {}
   return { storage, reload: () => window.location.reload() }
 }
 
@@ -54,9 +42,7 @@ export function watchBridgeVersion(client: BridgeClient, deps: VersionWatchDeps 
     reloadedFor = hello.roveVersion
     try {
       deps.storage?.setItem(RELOADED_FOR, hello.roveVersion)
-    } catch {
-      // Remembered in memory instead; this load will not reload for it twice.
-    }
+    } catch {}
     deps.reload()
   })
 }

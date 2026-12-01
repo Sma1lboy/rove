@@ -1,15 +1,7 @@
-/**
- * `dist/relay/index.html`: the relay shell (`src/relay-shell.ts`) as one self-contained file, so
- * `rove --web --relay-shell <dir>` can drop it into a Worker's static assets. Its CSP pins the one
- * inline script by hash; the client it then loads from the bridge (`dist/relay-client`, one unsplit script) runs as a
- * `blob:` script.
- */
-
 import { createHash } from "node:crypto"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { build } from "vite"
 
-// The client the shell loads, as one script: it runs from a `blob:` URL, where a chunk's `./x.js` import cannot resolve.
 await build({
   base: "/relay-client/",
   logLevel: "warn",
@@ -28,13 +20,10 @@ const csp = [
   "font-src blob: data:",
   "img-src data: blob:",
   "media-src data: blob:",
-  // The relay is this origin, or another one the link names (`#relay=`).
   "connect-src 'self' ws: wss:",
   "base-uri 'none'",
   "form-action 'none'",
 ].join("; ")
-// Tokens mirror rove-web's default `claude` theme (`packages/rove-core/src/theme/claude.json` + `prefs-theme.ts` quietInks)
-// and are prefixed `--rs-*` so they never collide with `tailwind.css` once the app stylesheet mounts.
 const css = [
   ":root{--rs-paper:#141413;--rs-surface:#1a1917;--rs-line:#3a3835;--rs-ink:#eae7df;--rs-muted:#a9a39a;--rs-subtle:#9d9a95;--rs-accent:#cc785c;--rs-error:#ec6f74;--rs-hover:rgba(234,231,223,.07);color-scheme:dark}",
   "@media (prefers-color-scheme:light){:root{--rs-paper:#faf9f5;--rs-surface:#f0eee6;--rs-line:#d9d5cc;--rs-ink:#1a1917;--rs-muted:#5e5953;--rs-subtle:#66615a;--rs-accent:#b5532f;--rs-error:#ad2f36;--rs-hover:rgba(26,25,23,.07);color-scheme:light}}",
@@ -44,7 +33,6 @@ const css = [
   "#relay-splash{box-sizing:border-box;min-height:100%;display:grid;grid-template-rows:calc(50dvh - 11px - 24px - env(safe-area-inset-top)) auto 1fr;justify-items:center;padding:24px;text-align:center}",
   '#relay-logo{grid-row:2;font:700 22px/1 "JetBrains Mono","IBM Plex Mono","SF Mono",Menlo,Consolas,ui-monospace,monospace;letter-spacing:.02em;white-space:nowrap;user-select:none;-webkit-user-select:none}',
   "#relay-logo .b{color:var(--rs-accent)}",
-  // While it loads the letters hop in a wave; `data-still` (the hand-off) and reduced motion keep them put.
   "#relay-logo .w i{display:inline-block;font-style:normal;animation:rs-hop 1.4s cubic-bezier(.3,0,.3,1) infinite}",
   "#relay-logo .w i:nth-child(2){animation-delay:.09s}#relay-logo .w i:nth-child(3){animation-delay:.18s}#relay-logo .w i:nth-child(4){animation-delay:.27s}",
   "#relay-logo[data-still] .w i{animation:none}",

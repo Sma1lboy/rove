@@ -4,7 +4,6 @@ import type { ScreenBlock, ScreenRow, ScreenRun } from "@sma1lboy/rove-core/type
 import { liveTail } from "../src/screen-chat.ts"
 import type { Entry } from "../src/transcript-data.ts"
 
-// The colours Claude Code's dark theme paints with, as a real session's cells carry them.
 const WHITE = "#ffffff"
 const GREY = "#999999"
 const CODE = "#b1b9f9"

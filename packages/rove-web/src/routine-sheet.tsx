@@ -1,5 +1,3 @@
-/** A routine's detail on a phone: a sheet of grouped cards, its runs as two-line rows, and its actions along the foot. */
-
 import {
   type AutomationRun,
   automationTriggerMode,
@@ -22,7 +20,6 @@ import { Segmented } from "./ui/segmented.tsx"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "./ui/sheet.tsx"
 import { LookDots } from "./ui/status-dots.tsx"
 
-/** Runs the sheet lists before it says how many more there are. */
 const SHOWN = 20
 const CARD_TEXT = "m-0 px-3 py-2.5 text-body whitespace-pre-wrap wrap-anywhere text-ink"
 
@@ -207,7 +204,6 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
   )
 }
 
-/** One run: what it came to over what fired it (and why it failed), its dots over when it ran. A run with a session opens it. */
 function RunRow(props: {
   run: AutomationRun
   status: string

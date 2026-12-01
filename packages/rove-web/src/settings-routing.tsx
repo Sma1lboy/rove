@@ -1,10 +1,3 @@
-/**
- * Settings → Auto routing: what each depth tier launches (engine · model · effort, with the
- * gate's verdict) and who picks a tier. The tier editor is the TUI's change-engine picker as an
- * inline form. The classifier endpoint, threshold and key are shown, never edited here: they are
- * a destination and a secret the Mac would use.
- */
-
 import { useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
@@ -143,7 +136,6 @@ export function RoutingSection({ client }: { client: BridgeClient }) {
   const modes: { value: Classifier["mode"]; label: string }[] = [
     { value: "off", label: ts("autoRouting.classifierOff") },
     { value: "jev", label: "jev" },
-    // `custom` is offered once an endpoint is remembered, as the TUI's cycle skips it until then.
     ...(c.canCustom || c.mode === "custom"
       ? [{ value: "custom" as const, label: ts("autoRouting.classifierCustomLabel") }]
       : []),
@@ -189,7 +181,6 @@ export function RoutingSection({ client }: { client: BridgeClient }) {
               data-setting-id={`autoRouting.tier.${row.tier}`}
             >
               {narrow ? (
-                // A phone's tier is one target: it unfolds its editor, `›` turning down while it is open.
                 <Button
                   variant="row"
                   className={SETTINGS_OPEN_ROW}

@@ -1,9 +1,3 @@
-/**
- * The Issues page's "PRs waiting on me": open PRs that ask for your review in the projects Rove knows, read-only
- * through `gh`. j/k or arrows move, Enter (or `[ review ]`) opens New session on the PR's head with a review prompt,
- * `r` rereads past the 60 s cache, q/Esc close. Nothing here writes to GitHub.
- */
-
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"

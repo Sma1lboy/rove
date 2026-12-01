@@ -1,12 +1,5 @@
-/**
- * http(s) links in a terminal, read across rows as the eye reads them. xterm's web-links addon joins only rows the
- * terminal wrapped itself; Claude Code breaks a long line on its own (CR, then down and an indent), so a link it broke
- * opened cut at the break. Here a link that runs to the row's last column also goes on after the next row's indent.
- */
-
 import type { IBufferRange, ILinkProvider, Terminal } from "@xterm/xterm"
 
-/** The slice of xterm's buffer this reads (`term.buffer.active`). */
 export interface Rows {
   readonly length: number
   getLine(
@@ -16,12 +9,9 @@ export interface Rows {
     | undefined
 }
 
-// @xterm/addon-web-links' pattern, which also stops at CJK punctuation: Chinese prose ends a link with 。or ，.
 const URL_RE =
   /https?:\/\/[^\s"'!*(){}|\\^<>`\u3000-\u303f\uff00-\uffef]*[^\s"':,.!?{}|\\^~[\]`()<>\u3000-\u303f\uff00-\uffef]/gi
-/** How the next row of a broken link starts, after its indent. */
 const GOES_ON = /^[\w\-./?=&#%~+:@]/
-/** How far up and down a link is looked for. */
 const SPAN = 8
 
 interface Glyph {
@@ -48,11 +38,6 @@ const trimEnd = (row: Glyph[]): Glyph[] => {
   return row.slice(0, n)
 }
 
-/**
- * The next row carries on this one's link: the link fills the row to its last column and the next row, after its
- * indent, starts with link characters. ponytail: a link that ends exactly at the last column above an indented line
- * of plain words is joined to them; an OSC 8 link (most of Claude Code's) is not read here at all.
- */
 function carriesOn(text: string, row: Glyph[], next: Glyph[], cols: number): boolean {
   const last = trimEnd(row).at(-1)
   if (!last || last.x + last.w !== cols || !/https?:\/\/\S*$/i.test(text)) return false
@@ -60,7 +45,6 @@ function carriesOn(text: string, row: Glyph[], next: Glyph[], cols: number): boo
   return first !== undefined && first.x < cols / 2 && GOES_ON.test(first.ch)
 }
 
-/** The links on row `y` (0-based), each with the cells it covers, possibly on rows above and below. */
 export function linksAt(rows: Rows, cols: number, y: number): { text: string; range: IBufferRange }[] {
   const from = Math.max(0, y - SPAN)
   const to = Math.min(rows.length - 1, y + SPAN)
@@ -81,7 +65,6 @@ export function linksAt(rows: Rows, cols: number, y: number): { text: string; ra
     else if (r >= y) break
     else line = row
   }
-  // String index → glyph: a glyph can be two UTF-16 units (an emoji).
   const at: number[] = []
   let text = ""
   for (const g of line) {

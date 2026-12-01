@@ -3,7 +3,6 @@ import { type Tunnel, relayTransport } from "../src/relay-adapters.ts"
 
 const TOKEN = "k".repeat(43)
 
-/** A tunnel double: records what the page asks of it; `ready` starts false, like one that dropped. */
 function fakeTunnel() {
   const seen = { paths: [] as string[], connects: 0, sent: [] as string[], fetches: [] as unknown[] }
   const sock = {

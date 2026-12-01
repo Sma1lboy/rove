@@ -1,20 +1,10 @@
-/**
- * Kitty graphics for the web terminal, Unicode-placeholder form only (what omp emits under
- * `PI_KITTY_PLACEHOLDERS`). xterm.js swallows every APC, so the stream is tapped before
- * `term.write`, never rewritten: transmits fill an image store, virtual placements give an
- * image its cell box, and the placeholder cells xterm keeps are painted by `term-images.ts`.
- */
-
 export interface KittyImage {
-  /** Cell box from the placement (`c`, `r`); null until one arrives. */
   cols: number | null
   rows: number | null
   bitmap: ImageBitmap | null
 }
 
-/** Newest images kept; an id seen again moves to the back. */
 const MAX_IMAGES = 64
-/** An APC past this is abandoned (its tail still reaches xterm, which drops it). */
 const MAX_APC_BYTES = 32 * 1024 * 1024
 
 const ESC = 0x1b
@@ -62,27 +52,23 @@ async function decodeImage(keys: ReadonlyMap<string, string>, b64: string): Prom
 
 export class KittyImages {
   readonly images = new Map<number, KittyImage>()
-  /** Inside `ESC _`: the body so far; null outside one. */
   private apc: Uint8Array[] | null = null
   private apcBytes = 0
-  /** The previous chunk ended on ESC (an opener or the terminator, split). */
   private escPending = false
-  /** A chunked transmit (`m=1`) still receiving: its first chunk's keys and the base64 so far. */
   private upload: { keys: Map<string, string>; parts: string[] } | null = null
 
   constructor(private readonly changed: () => void) {}
 
-  /** Observe output headed for `term.write`; the bytes themselves are left alone. */
   push(bytes: Uint8Array): void {
     let i = 0
     if (this.escPending && bytes.length > 0) {
       this.escPending = false
-      if (this.apc && bytes[0] === 0x5c /* \ */) {
+      if (this.apc && bytes[0] === 0x5c) {
         this.finish()
         i = 1
       } else {
         this.apc = null
-        if (bytes[0] === 0x5f /* _ */) {
+        if (bytes[0] === 0x5f) {
           this.apc = []
           this.apcBytes = 0
           i = 1
@@ -101,7 +87,6 @@ export class KittyImages {
           this.escPending = true
           return
         }
-        // Any other escape aborts the string, as in xterm's parser.
         if (bytes[esc + 1] === 0x5c) this.finish()
         else this.apc = null
         i = esc + 2
@@ -124,7 +109,6 @@ export class KittyImages {
     if (!this.apc || part.length === 0) return
     this.apcBytes += part.length
     if (this.apcBytes > MAX_APC_BYTES) this.apc = null
-    // A copy: the caller's buffer is handed to xterm and may be reused.
     else this.apc.push(part.slice())
   }
 
@@ -140,7 +124,6 @@ export class KittyImages {
   }
 
   private command(keys: Map<string, string>, payload: string): void {
-    // A follow-up chunk carries only `m` (and `q`).
     if (this.upload && [...keys.keys()].every((k) => k === "m" || k === "q")) {
       this.upload.parts.push(payload)
       if (keys.get("m") !== "1") {
@@ -213,10 +196,8 @@ export class KittyImages {
   }
 }
 
-/** The placeholder character a Kitty-placeholder cell holds. */
 export const PLACEHOLDER = 0x10eeee
 
-/** Kitty's `rowcolumn-diacritics.txt`, as inclusive ranges: the n-th codepoint encodes the number n. */
 const DIACRITIC_RANGES = `305-305 30d-30e 310-310 312-312 33d-33f 346-346 34a-34c 350-352 357-357 35b-35b 363-36f 483-487
 592-595 597-599 59c-5a1 5a8-5a9 5ab-5ac 5af-5af 5c4-5c4 610-617 657-65b 65d-65e 6d6-6dc 6df-6e2
 6e4-6e4 6e7-6e8 6eb-6ec 730-730 732-733 735-736 73a-73a 73d-73d 73f-741 743-743 745-745 747-747
@@ -235,7 +216,6 @@ const DIACRITIC_INDEX = (() => {
   return index
 })()
 
-/** One placeholder cell's own encoding: the numbers its diacritics carry (row, column, id's top byte), in order. */
 export function placeholderDiacritics(chars: string): number[] | null {
   if (chars.codePointAt(0) !== PLACEHOLDER) return null
   const numbers: number[] = []
@@ -253,10 +233,6 @@ export interface PlaceholderCell {
   readonly col: number
 }
 
-/**
- * A cell's position in its image, completing missing diacritics from the cell to its left the
- * way Kitty does: no column means the next column, no row means the same row.
- */
 export function resolvePlaceholder(
   fgId: number,
   numbers: readonly number[],

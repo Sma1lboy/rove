@@ -1,12 +1,3 @@
-/**
- * The Routines page (TUI `automations-page.tsx`): the daemon's scheduled routines grouped as needs
- * you / active / paused, beside the selected one's schedule, prompt, recent runs and responses (stacked
- * on a narrow page). j/k or arrows move, `n` composes a routine, and on the cursor row `e` pauses or
- * resumes, `s` (or the Run now button) runs it now, `d` deletes after a confirm, Enter opens the latest
- * run's task, `r` refetches, q/Esc close. Prechecks, grace windows and standing-session mode stay
- * CLI-only (`rove api routine-update`).
- */
-
 import {
   buildEventTriggerFromDraft,
   draftTriggerMode,
@@ -69,7 +60,6 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const focusRepo = useSelectedRepo(model)
   const [reply, setReply] = useState<RoutinesReply | null>(() => lastReply<RoutinesReply>(c, "routine.list") ?? null)
   const [modeFilter, setModeFilter] = useState<"all" | "schedule" | "event">("all")
-  // The cursor follows the routine, not its row: pausing one moves it to another group.
   const [cursorId, setCursorId] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -82,18 +72,15 @@ export function RoutinesView({ model }: { model: AppModel }) {
     let live = true
     requestRemembered<RoutinesReply>(c, "routine.list")
       .then((res) => live && setReply(res))
-      // Stale rows beat none until the next poll succeeds.
       .catch(() => live && setReply((prev) => prev ?? { automations: [], keepsDaemonAlive: false }))
     return () => {
       live = false
     }
   }, [c, tick])
 
-  // Engine ids are the daemon's; their names come from the engine list, as every picker's do.
   const [engineNames, setEngineNames] = useState<readonly EngineName[]>(
     () => lastReply<{ engines: EngineName[] }>(c, "engines.list")?.engines ?? [],
   )
-  // On every (re)connect: a page restored with the tab mounts before the socket is up.
   useEffect(
     () =>
       c.onOpen(() => {
@@ -123,7 +110,6 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const setCursor = (index: number) => setCursorId(rows[index]?.id ?? null)
   const needAttention = sections[0]?.rows.length ?? 0
 
-  // An Inbox row for a failed routine lands the cursor on that routine, once.
   const wanted = useStore(routineFocus)
   useEffect(() => {
     if (wanted === null || !reply) return
@@ -131,23 +117,19 @@ export function RoutinesView({ model }: { model: AppModel }) {
     routineFocus.set(null)
   }, [wanted, reply])
 
-  // The selected routine's runs feed its Enter key, precheck and responses; the log reads its own.
   const selectedRuns = useRoutineRuns(c, selected ? [selected.id] : [], tick)
   const [sheet, setSheet] = useState(false)
   const runs = selected ? (selectedRuns[selected.id] ?? []) : []
 
-  // A notice names ONE routine: clear it when the selection moves.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the id is the trigger
   useEffect(() => setNotice(null), [selected?.id])
   const list = useRef<HTMLDivElement>(null)
-  // A tap asks for the detail; keys keep the cursor row in view. One effect, so neither scroll cancels the other.
   const [reveal, setReveal] = useState(0)
   const revealed = useRef(0)
   useEffect(() => {
     const panel = detail.current
     const tapped = reveal !== revealed.current
     revealed.current = reveal
-    // Stacked (narrow) only: the detail sits under the list instead of beside it.
     if (tapped && panel && list.current && panel.offsetTop > list.current.offsetTop) {
       panel.scrollIntoView({ block: "start", behavior: "smooth" })
       return
@@ -173,7 +155,6 @@ export function RoutinesView({ model }: { model: AppModel }) {
       await c.request("routine.setEnabled", { id: selected.id, enabled: !selected.enabled })
       reload()
     } catch (err) {
-      // An unchanged routine: name the state it had BEFORE, not the one requested.
       fail(selected.enabled ? auto.disableFailed : auto.enableFailed, selected.name, err)
     } finally {
       setBusy(null)
@@ -197,7 +178,6 @@ export function RoutinesView({ model }: { model: AppModel }) {
 
   const createRoutine = async () => {
     if (busy) return
-    // Saved projects union task repos, the New-task dialog's set.
     const saved = await c
       .request<{ repos: string[] }>("repos.list")
       .then((res) => res.repos)
@@ -233,7 +213,6 @@ export function RoutinesView({ model }: { model: AppModel }) {
               })
               reload()
             } catch (err) {
-              // The daemon's cron error names the fix; carry it verbatim.
               toast(fill(auto.createFailed, { error: errorMessage(err) }), "error")
             } finally {
               setBusy(null)
@@ -302,8 +281,6 @@ export function RoutinesView({ model }: { model: AppModel }) {
         requestDelete()
         return true
       case "Enter": {
-        // Newest first. Never fall through to an older run's task when the latest made none:
-        // that would open a different run than the one shown first.
         const taskId = runs[0]?.taskId
         if (taskId) openRun(taskId)
         else if (runs.length > 0) setNotice(auto.latestRunNoTask)
@@ -324,7 +301,6 @@ export function RoutinesView({ model }: { model: AppModel }) {
         model={model}
         current={async () => ({ engine: routine.vendor, effort: routine.modelEffort, model: routine.model })}
         onSet={async (pick) => {
-          // All three every time: a pin the new engine does not take is cleared, not carried over.
           const res = await c.request<{ releasedSessionTaskId?: string }>("routine.setEngine", {
             id: routine.id,
             engine: pick.engine.id,
@@ -427,7 +403,6 @@ export function RoutinesView({ model }: { model: AppModel }) {
             }}
           />
 
-          {/* Always mounted, even with nothing selected: a panel that comes and goes makes the page jump. */}
           <div className={RT_DETAIL} ref={detail}>
             {detailNode ?? <p className="text-muted">{auto.noSelection}</p>}
           </div>
@@ -460,7 +435,6 @@ export function RoutinesView({ model }: { model: AppModel }) {
             </span>
           )}
           <span className="text-muted">{reply?.keepsDaemonAlive ? auto.holdingDaemon : auto.notHolding}</span>
-          {/* Every page key has a click target too: a phone has no n/e/d. */}
           <button type="button" className={`${LINK} ${PG_ACTION_LINK.header}`} onClick={() => void createRoutine()}>
             {t("pages.new")}
           </button>

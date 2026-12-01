@@ -10,9 +10,7 @@ test("the first hello names the version the page was served with", () => {
 test("a reconnect to the same version stays; a new version reloads once", () => {
   expect(versionAction("0.9.264", "0.9.264", null)).toBe("stay")
   expect(versionAction("0.9.264", "0.9.265", null)).toBe("reload")
-  // Already reloaded for 0.9.265 and still served the old bundle: no loop.
   expect(versionAction("0.9.264", "0.9.265", "0.9.265")).toBe("stay")
-  // A later upgrade reloads again.
   expect(versionAction("0.9.264", "0.9.266", "0.9.265")).toBe("reload")
 })
 
@@ -41,7 +39,6 @@ test("the page reloads once when the bridge it reconnects to reports another ver
   drop()
   hello("0.9.265")
   expect(reloads).toBe(1)
-  // The reload did not happen (or landed on the old bundle again): never twice for one version.
   drop()
   hello("0.9.265")
   expect(reloads).toBe(1)

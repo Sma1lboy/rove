@@ -1,4 +1,3 @@
-/** A pasted `rove --web` link or bare token → the token; null when it is neither. */
 export function tokenFromInput(input: string): string | null {
   const text = input.trim()
   const hash = text.indexOf("#")

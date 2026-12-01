@@ -1,8 +1,3 @@
-/**
- * React hook driving an Electron `WebContentsView` inside `BrowserView`'s stage rect.
- * Returns `null` in browser-only `rove --web` mode so `BrowserView` falls back to `<iframe>`.
- */
-
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import {
   type DesktopBrowserTabInfo,
@@ -44,13 +39,11 @@ export function useNativeBrowser(opts: {
   const onUrlSyncRef = useRef(opts.onUrlSync)
   onUrlSyncRef.current = opts.onUrlSync
 
-  // Hide the native WebContentsView whenever a modal dialog or menu is open above the page.
   useEffect(() => {
     if (!bridge) return
     return watchOverlayOcclusion(setOccluded)
   }, [bridge])
 
-  // Attach (or adopt a handed-off live view) once a web URL is loaded in this tab.
   useEffect(() => {
     if (!bridge || !opts.enabled || !opts.url) return
     let live = true
@@ -61,14 +54,11 @@ export function useNativeBrowser(opts: {
         if (!live) return
         idRef.current = info.id
         setState(info)
-        // If already attached on a different URL (e.g. panel-show pushed a new address), navigate it.
         if (info.url && info.url !== opts.url && !adoptTabId) {
           void bridge.navigate(info.id, opts.url)
         }
       })
-      .catch(() => {
-        /* desktop window closing or bridge unavailable */
-      })
+      .catch(() => {})
     return () => {
       live = false
       const id = idRef.current
@@ -76,7 +66,6 @@ export function useNativeBrowser(opts: {
     }
   }, [bridge, opts.enabled, opts.taskId, panelKey, opts.url])
 
-  // Subscribe to main-process navigation, title, loading, and handoff state updates for this tab.
   useEffect(() => {
     if (!bridge || !opts.enabled) return
     return bridge.onState((info) => {
@@ -89,7 +78,6 @@ export function useNativeBrowser(opts: {
     })
   }, [bridge, opts.enabled, panelKey])
 
-  // Keep the native WebContentsView aligned with the stage box whenever visible and unobstructed.
   const tabId = state?.id ?? null
   const shouldShow = Boolean(bridge && opts.enabled && opts.shown && !opts.paused && !occluded && tabId)
   useEffect(() => {

@@ -1,10 +1,3 @@
-/**
- * Run errors and responses as people read them. A script run's error is often
- * `script exited 1: {"error":{"message":…,"code":…}}`: the row shows the message and the
- * expanded view the JSON indented; anything else passes through unchanged.
- */
-
-/** The first `{…}` that parses as JSON, with the text before it; null when there is none. */
 function embeddedJson(text: string): { prefix: string; value: unknown } | null {
   const start = text.indexOf("{")
   const end = text.lastIndexOf("}")
@@ -33,7 +26,6 @@ export function runErrorText(error: string): { summary: string; full: string } {
   }
 }
 
-/** A response that is one JSON value reads indented; prose stays as the agent wrote it. */
 export function responseText(text: string): string {
   const trimmed = text.trim()
   if (!/^[[{]/.test(trimmed)) return text

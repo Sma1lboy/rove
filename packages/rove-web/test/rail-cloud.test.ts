@@ -6,13 +6,11 @@ import type { TaskRow } from "rove-bridge/protocol"
 import type { MachineRow } from "../src/machines-view.tsx"
 import { railRows } from "../src/rail.ts"
 
-// machines-view pulls in the i18n module, which reads browser globals at load.
 const g = globalThis as Record<string, unknown>
 Object.defineProperty(globalThis, "navigator", {
   configurable: true,
   value: { language: "en-US", languages: ["en-US"], platform: "Linux", userAgent: "bun" },
 })
-// Put back whatever window was there: a leftover location-less one breaks auth.ts for later files.
 const hadWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 afterAll(() => {
   if (hadWindow) Object.defineProperty(globalThis, "window", hadWindow)
@@ -86,7 +84,6 @@ describe("the rail names no machine; a remote task carries a cloud", () => {
       "on mac (studio.local) · ⚠ v0.9.100 (protocol mismatch)",
     )
     expect(rowCloud(there, [mac("connecting")], words)).toBe("on mac (studio.local) · connecting…")
-    // Before the machine list loads, the row's own machine label stands in.
     expect(rowCloud(there, [], words)).toBe("on mac")
     expect(remoteLabel("mac", mac("offline"), tasksZh.machine)).toBe("在 mac (studio.local) 上 · 离线")
   })

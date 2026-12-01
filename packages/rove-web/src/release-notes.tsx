@@ -1,10 +1,3 @@
-/**
- * Release notes as the web shows them: the changelog markdown (Changesets output) grouped by
- * scope via `groupReleaseNotes`, rendered as headings, bullets and clickable links. Only the
- * subset the changelog uses — `#` headings, `-` bullets with wrapped continuation lines,
- * `[text](url)`, `` `code` `` and `**bold**` — built as React elements, never as HTML.
- */
-
 import { en as upEn, zh as upZh } from "@sma1lboy/rove-core/i18n/messages/update.ts"
 import {
   type BumpGroup,
@@ -29,7 +22,6 @@ import {
 
 type Block = { kind: "heading" | "item" | "para"; text: string; id: number }
 
-/** Changesets prefixes each entry with the commit's short-sha link and ends it with the author; the PR link stays. */
 function trimEntry(text: string): string {
   return text
     .replace(/\[`[0-9a-f]{7,40}`\]\([^)]*\)\s*/g, "")
@@ -54,7 +46,6 @@ export function parseReleaseNotes(body: string): Block[] {
       continue
     }
     const last = blocks.at(-1)
-    // A wrapped line continues the bullet or paragraph above it.
     if (last && last.kind !== "heading") last.text = `${last.text} ${line.trim()}`
     else push("para", line.trim())
   }
@@ -84,7 +75,6 @@ export function inlineMarkdown(text: string): ReactNode[] {
   return out
 }
 
-/** The web's own scopes (Phone & iPhone app, Web, Background service, untagged) first; the rest fold under one line. */
 export function ReleaseNotes({ body }: { body: string }) {
   const u = useLocale() === "zh" ? upZh : upEn
   const notes = groupReleaseNotes(body, WEB_NOTE_CLIENTS)

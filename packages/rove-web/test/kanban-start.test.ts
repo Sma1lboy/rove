@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { BridgeClient } from "../src/bridge.ts"
 
-// The i18n module reads the browser's language at import time.
 Object.defineProperty(globalThis, "navigator", { value: { language: "en" }, configurable: true })
 const { startStory } = await import("../src/kanban-start.ts")
 

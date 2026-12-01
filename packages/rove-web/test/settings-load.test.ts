@@ -2,7 +2,6 @@ import { afterAll, expect, test } from "bun:test"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 
-// The i18n module reads browser globals at load.
 const g = globalThis as Record<string, unknown>
 Object.defineProperty(globalThis, "navigator", {
   configurable: true,

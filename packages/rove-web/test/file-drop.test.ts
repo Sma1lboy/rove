@@ -28,7 +28,6 @@ test("a photo dropped on the composer reaches the attach path; a text drag does 
 
   const hover = drag(["Files"], [photo])
   drop.onDragOver(hover.event)
-  // Without preventDefault on dragover the browser never fires drop on the box.
   expect(hover.prevented()).toBe(true)
   const release = drag(["Files"], [photo])
   drop.onDrop(release.event)

@@ -1,5 +1,3 @@
-/** A parallel round's header row in the rail: its title and attempt count; a click opens the Compare page. */
-
 import { t } from "./i18n/index.ts"
 import { openCompare } from "./layout.ts"
 import type { TreeGuide } from "./rail-blocks.ts"
@@ -15,7 +13,6 @@ export type RoundRow = Extract<NavRow, { kind: "round" }>
 export function RoundRowView(props: {
   row: RoundRow
   guides?: readonly TreeGuide[] | undefined
-  /** The round's project, named when the rail has no project headers. */
   repo?: string | undefined
   cursor: boolean
   place: RowPlace

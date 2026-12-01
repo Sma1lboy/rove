@@ -1,9 +1,3 @@
-/**
- * The Routines page's run log: the selected routine's recent runs, newest first, each with what fired it,
- * how long it took and how it ended (blocked, waiting on a person, is not failed). Chips filter by
- * outcome; a run that made a session opens it.
- */
-
 import { type AutomationRun, routineRunResponseState } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { useEffect, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
@@ -17,12 +11,10 @@ import { Button } from "./ui/button.tsx"
 import { RT_GROW, RT_RUN, RT_RUN_ERROR, RT_RUN_LINE, RT_RUN_OPEN } from "./ui/routines.ts"
 import { KICKER } from "./ui/text.ts"
 
-/** How many runs the log lists before it says how many more there are. */
 const SHOWN = 30
 
 type RunsByRoutine = Readonly<Record<string, readonly AutomationRun[]>>
 
-/** Every routine's run history, re-read on `tick`; a routine whose read fails keeps what it last showed. */
 export function useRoutineRuns(c: BridgeClient, ids: readonly string[], tick: number): RunsByRoutine {
   const key = ids.join("\0")
   const [runs, setRuns] = useState<RunsByRoutine>(() =>
@@ -45,7 +37,6 @@ export function useRoutineRuns(c: BridgeClient, ids: readonly string[], tick: nu
   return runs
 }
 
-/** A run's status in the page's words; a blocked run names what blocked it. */
 export function useRunStatusText(): (run: AutomationRun) => string {
   useLocale()
   const { auto } = useCopy()
@@ -61,7 +52,6 @@ export function useRunStatusText(): (run: AutomationRun) => string {
 }
 
 export function RunLog(props: {
-  /** The selected routine's runs: the page has one selection, and the log shows it. */
   runs: readonly AutomationRun[]
   now: number
   when: (iso: string | undefined) => string

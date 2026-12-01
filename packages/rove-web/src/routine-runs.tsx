@@ -1,20 +1,13 @@
-/**
- * The selected routine's latest precheck and responses (the Routines page's detail, below its schedule
- * and prompt; the run log is `routine-run-log.tsx`). Run tones and glyphs are shared with the page's list rows.
- */
-
 import type { AutomationRun } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { fill, useCopy } from "./pages-kit.ts"
 import { responseText } from "./routine-run-text.ts"
 import { RT_RESPONSE, RT_RUN_HEAD, rtResponseClass } from "./ui/routines.ts"
 import { KICKER } from "./ui/text.ts"
 
-/** Run-status → glance tone. `skipped_precheck` is healthy, `dispatch_failed` wants a human. */
 const RUN_TONE: Record<string, "success" | "muted" | "warning" | "error"> = {
   dispatched: "success",
   revived: "success",
   skipped_precheck: "muted",
-  // Waiting on a person or a limit whose cause is already in the Inbox: noticeable, not an alarm.
   skipped_blocked: "warning",
   skipped_cancelled: "muted",
   skipped_missed: "warning",
@@ -62,7 +55,6 @@ export function RoutineRuns(props: {
   )
 }
 
-/** Why the latest run did not run: the precheck's exit, duration and captured output (read-only). */
 function PrecheckDetail({ run }: { run: AutomationRun }) {
   const { auto } = useCopy()
   const result = run.precheckResult

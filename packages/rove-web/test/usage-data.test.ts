@@ -60,14 +60,11 @@ describe("quota runway", () => {
   })
 
   test("fills before the reset at the pace so far, else lasts", () => {
-    // 3h into a 5h window at 60%: 40% left at 20%/h → full in 2h, which is the reset itself: lasts.
     expect(runway(window(60, 2), NOW)).toEqual({ kind: "lasts" })
-    // 2h in at 80%: 20% left at 40%/h → full in 0.5h, before the reset.
     expect(runway(window(80, 3), NOW)).toEqual({ kind: "full", at: NOW + 0.5 * HOUR })
   })
 
   test("says nothing early in a window, when the pace is noise", () => {
-    // 6 minutes into a 5h window (2%): no projection.
     expect(runway(window(3, 4.9), NOW)).toBeNull()
     expect(runway(window(30, 4), NOW)).not.toBeNull()
   })

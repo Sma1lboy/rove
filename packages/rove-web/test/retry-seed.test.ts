@@ -53,12 +53,10 @@ describe("the open composer", () => {
     const plain = { repo: "/w/app" }
     const fromA = { repo: "/w/app", baseBranch: "feat-a", worktree: true }
     const fromB = { repo: "/w/app", baseBranch: "feat-b", worktree: true }
-    // A new key remounts the composer, which reads the seed only as it mounts.
     expect(composerKey(fromB)).not.toBe(composerKey(fromA))
     expect(composerKey(fromB)).not.toBe(composerKey(plain))
     expect(composerKey({ ...fromB, worktree: false })).not.toBe(composerKey(fromB))
     expect(seededBases("/w/app", fromB)).toEqual({ "/w/app": "feat-b" })
-    // The same seed again (a reload restores it) keeps the composer and what was typed into it.
     expect(composerKey({ ...fromB })).toBe(composerKey(fromB))
   })
 })

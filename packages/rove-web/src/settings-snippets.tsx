@@ -1,5 +1,3 @@
-/** Settings → Snippets: the saved `@name` prompts, one row each, with a small form to add or edit one. */
-
 import { useCallback, useEffect, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
@@ -29,10 +27,8 @@ const firstLine = (text: string): string => text.split("\n", 1)[0] ?? ""
 
 function SnippetForm(props: {
   client: BridgeClient
-  /** The name being edited; absent = a new snippet. */
   editing?: { name: string; text: string }
   onDone: () => void
-  /** A phone's form also deletes the snippet it edits: its row has no room for a second action. */
   onRemove?: () => void
 }) {
   const narrow = useNarrow()
@@ -113,9 +109,7 @@ function SnippetForm(props: {
 export function SnippetsSection({ model }: { model: AppModel }) {
   const { client } = model
   const snippets = useSnippets()
-  // `null` = no form; "new" = a new snippet; otherwise the snippet being edited.
   const [form, setForm] = useState<{ name: string; text: string } | "new" | null>(null)
-  // Not "no snippets" until a read says so: one that failed shows why.
   const [read, setRead] = useState<{ done: boolean; failed: string | null }>({ done: false, failed: null })
   const reload = useCallback(
     () =>

@@ -61,7 +61,6 @@ describe("New session composer on another machine", () => {
     ])
     expect(out.rows.map((e) => e.name)).toEqual(["Claude", "Codex", "Pi"])
     expect([...out.missing]).toEqual(["codex"])
-    // A machine that cannot say gates nothing.
     expect(enginesThere(here, [])).toEqual({ rows: here, missing: new Set() })
   })
 

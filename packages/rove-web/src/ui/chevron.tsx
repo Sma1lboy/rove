@@ -1,4 +1,3 @@
-/** The one disclosure glyph (a folder's fold, a project head, a submenu, an engine row): a thin chevron that points down and is turned a quarter by `right`. */
 export function Chevron(props: { readonly className?: string; readonly right?: boolean }) {
   return (
     <svg

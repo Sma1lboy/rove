@@ -1,8 +1,3 @@
-/**
- * Settings → Dev: the three experimental flags, then restart the backend and reset UI state. Reset
- * and restart ask first, in the section itself, with the TUI's wording.
- */
-
 import { useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
@@ -33,7 +28,6 @@ export function DevSection({ client }: { client: BridgeClient }) {
     try {
       if (pending === "reset") {
         await client.request("dev.reset")
-        // The page's cached prefs go with it; the reload reads the emptied state.json.
         localStorage.removeItem("rove.prefs")
         window.location.reload()
         return

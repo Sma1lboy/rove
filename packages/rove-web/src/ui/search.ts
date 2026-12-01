@@ -1,5 +1,3 @@
-/** The command palette's task and conversation sections. */
-
 export const SEARCH_HEAD = "mx-1.5 mt-2 mb-0.5 font-mono text-meta font-semibold normal-nums text-subtle first:mt-0"
 export const SEARCH_NOTE = "mx-1.5 my-1 text-meta text-muted [overflow-wrap:anywhere]"
 export const searchRowClass = (selected: boolean): string =>

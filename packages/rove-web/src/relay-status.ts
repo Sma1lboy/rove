@@ -1,9 +1,3 @@
-/**
- * Status-line controller for the relay loader splash: keeps the splash quiet during a fast load,
- * fades in the current loading phase once waiting crosses `SLOW_DELAY_MS`, and surfaces unpaired
- * instructions or connection errors right away.
- */
-
 export const SLOW_DELAY_MS = 1500
 
 export interface RelayStatusView {

@@ -1,4 +1,3 @@
-// A page clock the capture script owns: timers, frames and CSS animations move only when __advance says so.
 ;(() => {
   let now = 0
   const start = Date.now()
@@ -8,7 +7,6 @@
   let rafs = []
   const seen = new WeakSet()
   let fresh = new WeakSet()
-  // Freeze every animation the moment it exists, also before the first advance.
   const hold = () => {
     for (const a of document.getAnimations())
       if (!seen.has(a)) {

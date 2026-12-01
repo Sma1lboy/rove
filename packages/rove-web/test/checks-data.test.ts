@@ -45,7 +45,6 @@ describe("checks section", () => {
       key: "files.checks.runningFor",
       vars: { elapsed: "4m00s" },
     })
-    // An older bridge sends the duration alone; a legacy status sends no times at all.
     expect(checkTiming(check({ durationMs: 42_000, completedAt: undefined }), now)).toEqual({
       key: "files.checks.took",
       vars: { duration: "42s" },

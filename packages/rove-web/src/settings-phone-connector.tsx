@@ -1,9 +1,3 @@
-/**
- * Settings → Connectors → Phone: a QR code that pairs a phone, so nobody has to read it off the terminal `rove --web`
- * started in. Each code carries its own device token, through Rove's end-to-end encrypted relay (`phone.pair`).
- * The phones paired that way are listed under it (`phone.list`), each with a Forget (`phone.forget`).
- */
-
 import { useCallback, useEffect, useRef, useState } from "react"
 import { type PairedPhone, roveAppOf } from "rove-bridge/protocol"
 import { renderSVG } from "uqr"
@@ -34,10 +28,8 @@ interface Pairing {
   readonly device: string
 }
 
-// ponytail: polled while Settings is open, so a phone that just scanned shows up; a push event if this grows.
 const PHONES_POLL_MS = 5000
 
-// ponytail: recent iPhones only; any other model id is shown as is.
 const IPHONE_MODELS: Record<string, string> = {
   "iPhone14,4": "iPhone 13 mini",
   "iPhone14,5": "iPhone 13",
@@ -63,10 +55,6 @@ const IPHONE_MODELS: Record<string, string> = {
   "iPhone18,4": "iPhone Air",
 }
 
-/**
- * "iPhone 16 · iOS 26.5 · Rove app" from the user agent the phone's page reported. The Rove app adds its model id
- * (`roveAppOf`); a browser says only "iPhone · iOS 26.5". The phone's own name is in neither.
- */
 export function phoneLabel(userAgent: string | undefined): string | null {
   if (!userAgent) return null
   const app = roveAppOf(userAgent)
@@ -85,9 +73,7 @@ function usePairedPhones(model: AppModel) {
   const load = useCallback(async () => {
     try {
       setPhones((await model.client.request<{ phones: PairedPhone[] }>("phone.list")).phones)
-    } catch {
-      // An older bridge has no `phone.list`: no list, as before.
-    }
+    } catch {}
   }, [model])
   useEffect(() => {
     const id = window.setInterval(() => void load(), PHONES_POLL_MS)
@@ -192,13 +178,11 @@ export function PhoneConnector({ model }: { model: AppModel }) {
               </Button>
             )}
           </div>
-          {/* Opens on the click and closes before the code is dropped, so the card grows and shrinks instead of jumping. */}
           <div
             className={foldClass(open)}
             inert={!open}
             onTransitionEnd={(e) => {
               if (e.target !== e.currentTarget) return
-              // The card sits at the bottom of Settings: once grown, bring all of it into view.
               if (open) card.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })
               else setPairing(null)
             }}
@@ -206,7 +190,6 @@ export function PhoneConnector({ model }: { model: AppModel }) {
             <div className="min-h-0 overflow-hidden">
               <div className="flex flex-wrap items-start gap-4 pt-1">
                 {pairing ? (
-                  // Black on white whatever the theme: a camera reads a dark-on-light code best.
                   <img
                     className="size-48 flex-none rounded-sm bg-white p-2 motion-safe:animate-qr-in"
                     alt={c("phoneQrAlt")}

@@ -2,9 +2,7 @@ import { describe, expect, test } from "bun:test"
 import type { TaskRow } from "rove-bridge/protocol"
 import type { AppModel } from "../src/model.ts"
 
-// row-actions pulls in the i18n and prefs modules, which read browser globals at load.
 const g = globalThis as Record<string, unknown>
-// Bun has its own `navigator` without `language`, so replace it rather than default it.
 Object.defineProperty(globalThis, "navigator", {
   configurable: true,
   value: { language: "en-US", languages: ["en-US"], platform: "Linux", userAgent: "bun" },
@@ -42,7 +40,6 @@ describe("a task on another machine keeps its menu", () => {
     const there = labels(task({ machine: { id: "mac", label: "mac" } }))
     const dropped = here.filter((label) => !there.includes(label))
     expect(dropped).toHaveLength(6)
-    // Everything else — new chat/shell, rename, pin, status, branch, land, copy, delete — stays.
     expect(there.length).toBe(here.length - 6)
     expect(there).toEqual(here.filter((label) => !dropped.includes(label)))
   })

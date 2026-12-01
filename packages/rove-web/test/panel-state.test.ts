@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from "bun:test"
 
-// The panel modules read localStorage and the narrow media query at import.
 const before = (["localStorage", "window"] as const).map(
   (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
 )
@@ -30,12 +29,10 @@ const { closePanelColumn, launchPanel, openFile, panelShown } = await import("..
 test("a task's panel is its own: another task opening or closing one changes nothing for it", () => {
   openFile("A", "README.md")
   expect(panelShown("A")).toBe(true)
-  // The reported bug: switching to a task that never opened a panel showed Files there.
   expect(panelShown("B")).toBe(false)
 
   launchPanel("B", "files")
   expect(panelShown("B")).toBe(true)
-  // Closing B's only column shuts B's panel, by its launcher or by the column's own close.
   launchPanel("B", "files")
   expect(panelShown("B")).toBe(false)
   expect(panelShown("A")).toBe(true)

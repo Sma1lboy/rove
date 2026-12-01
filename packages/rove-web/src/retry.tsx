@@ -1,9 +1,3 @@
-/**
- * Retry with an edited prompt: the task's own first prompt, project, engine and worktree choice reopen in New
- * session, and Start makes a fresh sibling (not a child). Once that has started the composer offers to archive
- * the original, which hides it and stops nothing.
- */
-
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "./bridge.ts"
 import { ConfirmDialog, errorText } from "./dialogs.tsx"
@@ -26,7 +20,6 @@ export async function openRetry(model: AppModel, task: TaskRow): Promise<void> {
   }
 }
 
-/** After the retry started: archive the original, escalating once when its engine is still working. */
 export function offerArchiveOriginal(model: AppModel, original: { id: string; label: string }): void {
   const run = async (force: boolean) => {
     await model.act("task.archive", { taskId: original.id, archived: true, ...(force ? { force } : {}) })

@@ -1,5 +1,3 @@
-/** The unsent message of each task tab's composer. It outlives the composer (switching tabs unmounts it), and a quote lands in it from outside. */
-
 const drafts = new Map<string, string>()
 const listeners = new Set<() => void>()
 
@@ -18,7 +16,6 @@ export function subscribeDrafts(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-/** `quote` after whatever is already typed, a blank line apart. */
 export function appendQuote(key: string, quote: string): void {
   const typed = getDraft(key).trimEnd()
   setDraft(key, typed === "" ? quote : `${typed}\n\n${quote}`)

@@ -1,5 +1,3 @@
-/** The Issues page's two sources, as bracket text: the one showing is plain, the other is the way to it. */
-
 import { t, useLocale } from "./i18n/index.ts"
 import { type IssuesSource, issuesSource } from "./review-queue.ts"
 import { useStore } from "./store.ts"

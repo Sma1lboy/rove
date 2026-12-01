@@ -1,8 +1,3 @@
-/**
- * Settings → Connectors → Inbox: the Relay Inbox (`rove inbox`). An end-to-end encrypted address outside agents post
- * to; a token's messages are only shown, or may start an agent or one routine. The new-token dialog shows the token once, with the prompt to hand the agent.
- */
-
 import { useEffect, useState } from "react"
 import { DialogShell, errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
@@ -85,7 +80,6 @@ function copy(text: string): void {
 
 const backToSettings = (model: AppModel) => () => dialog.set(<SettingsDialog model={model} section="connectors" />)
 
-/** A secret shown once: the value, selectable, with a copy button beside it. */
 function Secret({ label, value }: { label: string; value: string }) {
   return (
     <div className={FIELD}>
@@ -106,7 +100,6 @@ function NewTokenDialog({ model }: { model: AppModel }) {
   )
   const [name, setName] = useState("")
   const [id, setId] = useState("")
-  // "": notify only; "agent": the default engine; else a routine id.
   const [starts, setStarts] = useState("")
   const [rate, setRate] = useState<string>("2/s")
   const [burst, setBurst] = useState("5")

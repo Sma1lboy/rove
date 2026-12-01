@@ -1,8 +1,3 @@
-/**
- * Which engines set up on the Mac have no Rove agent skill (the TUI's `skill-status.ts`). The rail's Settings
- * entry shows a dot while any is listed, and Settings › Engines installs; nothing here draws a strip.
- */
-
 import { useEffect } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
@@ -11,7 +6,6 @@ import { ts } from "./settings-copy.ts"
 import { createStore } from "./store.ts"
 import { toast } from "./ui.ts"
 
-/** Display names of engines lacking the skill. */
 export const skillMissing = createStore<readonly string[]>([])
 
 const POLL_MS = 30_000
@@ -23,7 +17,6 @@ export function checkSkill(client: BridgeClient): Promise<void> {
   )
 }
 
-/** Checked on every (re)connect and every 30 s, so an install anywhere clears it. */
 export function useSkillStatus(client: BridgeClient): void {
   useEffect(() => {
     const off = client.onOpen(() => void checkSkill(client))

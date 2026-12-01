@@ -1,23 +1,19 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test"
 
-// move-mode pulls in i18n and the sort store, which read browser globals at load.
 const g = globalThis as Record<string, unknown>
 Object.defineProperty(globalThis, "navigator", {
   configurable: true,
   value: { language: "en-US", languages: ["en-US"], platform: "Linux", userAgent: "bun" },
 })
-// Put back whatever window was there: a leftover location-less one breaks auth.ts for later files.
 const hadWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 afterAll(() => {
   if (hadWindow) Object.defineProperty(globalThis, "window", hadWindow)
   else Reflect.deleteProperty(globalThis, "window")
 })
 g.window ??= globalThis
-// Another test file may have installed a bare `window`; the toast timer needs its setTimeout.
 const win = g.window as { setTimeout?: typeof setTimeout }
 win.setTimeout ??= setTimeout
 const memory = new Map<string, string>()
-// Its own store, always: an earlier file may have left a stub that drops writes, and these tests read theirs back.
 g.localStorage = {
   getItem: (k: string) => memory.get(k) ?? null,
   setItem: (k: string, v: string) => void memory.set(k, v),

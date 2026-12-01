@@ -1,12 +1,3 @@
-/**
- * Slot dispatcher (`ThemeSlot`) and declarative renderers:
- *  - Custom component (`slots.<id>.component`) loaded from the bridge bundle
- *  - Declarative `ModNode` tree (`slots.<id>.tree`) with `{{field}}` plain-text interpolation
- *  - Declarative field-list / surface / variant rendering (`fields`, `secondaryFields`, `surface`, `variant`)
- * Every customized slot runs inside its own `SlotErrorBoundary` so a failure
- * falls back only that slot to `fallback`.
- */
-
 import type { ModNode } from "@sma1lboy/rove-core/lib/mods-core.ts"
 import {
   type SlotDataKind,
@@ -43,11 +34,9 @@ import { slotDataKinds, useSlotExtras } from "./slot-extras.ts"
 
 const SPACE_PX = [0, 4, 8, 14] as const
 
-/** The phone's row and group header carry the same data as the rail's. */
 const isRow = (slot: ThemeSlotId): boolean => slot === "rail.row" || slot === "phone.row"
 const isGroup = (slot: ThemeSlotId): boolean => slot === "rail.groupHeader" || slot === "phone.groupHeader"
 
-/** What `SlotExtrasProvider` read for the active package's slots. */
 export const SlotExtrasContext = createContext<SlotExtras>({})
 
 function flattenFields<K extends ThemeSlotId>(
@@ -288,11 +277,6 @@ function renderDeclarativeSlot<K extends ThemeSlotId>(
   return defaultNode
 }
 
-/**
- * Renders a theme-package slot if the active pack customizes it (via custom
- * component, declarative tree, or field list), wrapped in a per-slot
- * `SlotErrorBoundary` that falls back to `fallback` on any throw.
- */
 export function ThemeSlot<K extends ThemeSlotId>({
   slot,
   data,
@@ -318,7 +302,6 @@ export function ThemeSlot<K extends ThemeSlotId>({
 
   if (CustomComp) {
     const props = { slot, data, defaultNode: fallback, spec, tokens, mode, locale }
-    // `ui.Terminal` inside a session.body component is that slot's terminal.
     const inBody = (node: ReactNode) =>
       slot === "session.body" ? <SessionTerminal value={fallback}>{node}</SessionTerminal> : node
     const kinds = slotDataKinds(pack.manifest, slot)
@@ -346,7 +329,6 @@ export function ThemeSlot<K extends ThemeSlotId>({
   return fallback
 }
 
-/** The component with its spec's `data` kinds picked out of what the provider read. Mounted only for a slot that lists some. */
 function WithExtras<K extends ThemeSlotId>({
   Comp,
   props,
@@ -365,17 +347,12 @@ function WithExtras<K extends ThemeSlotId>({
   )
 }
 
-/**
- * Reads, once for the page, every data kind the active package's slots list, and hands it to those slots.
- * With no package, or one that lists none, it reads nothing.
- */
 export function SlotExtrasProvider({ model, children }: { readonly model: AppModel; readonly children: ReactNode }) {
   const pack = useActiveThemePackage()
   const mode = useMode()
   const slots = Object.keys(pack?.manifest.slots ?? {})
   const kinds = [...new Set(slots.flatMap((slot) => slotDataKinds(pack?.manifest, slot)))]
   const extras = useSlotExtras(model, kinds, pack?.manifest, mode)
-  // The host controls a package draws (`ui.Composer`, `ui.Transcript`) read sessions and send through the model.
   useEffect(() => {
     hostModel.set(model)
     return () => hostModel.set(null)

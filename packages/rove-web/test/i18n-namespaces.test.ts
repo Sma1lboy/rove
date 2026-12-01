@@ -13,8 +13,6 @@ import * as transcript from "../src/i18n/transcript.ts"
 import * as usage from "../src/i18n/usage.ts"
 import * as workspace from "../src/i18n/workspace.ts"
 
-// The catalogs merge with a shallow Object.assign: a namespace two files both declare is silently replaced by the
-// later one, and every key of the earlier one then renders as its raw id (the Diff toolbar once showed `review.scopeMenu`).
 const parts = {
   rail,
   workspace,

@@ -1,10 +1,3 @@
-/**
- * Paints Kitty placeholder images over an xterm.js terminal. xterm keeps the placeholder cells
- * as text (they would draw as boxes); a canvas over its screen covers each run of them with its
- * slice of the image, fitted into the placement's cell box like Kitty does. A run whose image
- * this page never received (sent before the ring's start) is drawn as a plain frame, not text.
- */
-
 import type { IBufferCell, Terminal } from "@xterm/xterm"
 import { KittyImages, type PlaceholderCell, placeholderDiacritics, resolvePlaceholder } from "./term-kitty.ts"
 import { TERM_IMAGES } from "./ui/shell.ts"
@@ -21,7 +14,6 @@ function fgId(cell: IBufferCell): number {
   return cell.isFgRGB() || cell.isFgPalette() ? cell.getFgColor() : 0
 }
 
-/** Runs of placeholder cells on the visible screen, each one image row's consecutive columns. */
 function visibleRuns(term: Terminal): Run[] {
   const buf = term.buffer.active
   const cell = buf.getNullCell()
@@ -52,7 +44,6 @@ function visibleRuns(term: Terminal): Run[] {
 }
 
 export interface TermImages {
-  /** Output headed for `term.write`, observed for image commands. */
   push(bytes: Uint8Array): void
   dispose(): void
 }
@@ -108,7 +99,6 @@ export function attachKittyImages(term: Terminal): TermImages {
       const scale = Math.min((cols * cw) / bitmap.width, (rows * ch) / bitmap.height)
       const dw = bitmap.width * scale
       const dh = bitmap.height * scale
-      // The whole placement box, positioned from this run's place in it; the clip keeps only the run.
       const bx = rx - run.col * cw + (cols * cw - dw) / 2
       const by = ry - run.row * ch + (rows * ch - dh) / 2
       ctx.save()

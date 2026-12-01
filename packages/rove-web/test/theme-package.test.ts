@@ -80,7 +80,6 @@ describe("theme package layout & runtime", () => {
     expect(dataset).toEqual({ tpFrame: "cards", tpDensity: "spacious", tpPack: "card-pack" })
     expect(engineColorForPack(manifest, "claude", "dark")).toBe("#cc785c")
     expect(engineColorForPack(manifest, "other", "dark")).toBe("#778899")
-    // A preset of a built-in engine takes that engine's tint.
     expect(engineColorForPack(manifest, { id: "claude-work", protocol: "claude" }, "dark")).toBe("#cc785c")
 
     applyThemePackage(el, null, vars)
@@ -115,7 +114,6 @@ describe("theme package layout & runtime", () => {
     expect(state.runtimeErrors[0]?.phase).toBe("manifest")
     expect(state.runtimeErrors[0]?.message).toContain('unknown key "bogus"')
 
-    // Picking a plain theme leaves the broken one behind; it stays listed as not loading.
     active = "claude"
     await loadThemePackages(client)
     expect(themePackageStore.get().runtimeErrors).toEqual([])
@@ -173,7 +171,6 @@ describe("theme package layout & runtime", () => {
       },
     })
 
-    // Per-slot boundary catches render throw and falls back only that slot
     expect(SlotErrorBoundary.getDerivedStateFromError()).toEqual({ crashed: true })
     reportSlotCrash("ticket-cards", "rail.row", "components/Row.tsx", new Error("boom in row"))
     reportSlotCrash("ticket-cards", "rail.row", "components/Row.tsx", new Error("boom in row"))
@@ -186,7 +183,6 @@ describe("theme package layout & runtime", () => {
       message: "boom in row",
     })
 
-    // Outer boundary disables pack on shell-level crash so default UI recovers
     expect(ThemePackageBoundary.getDerivedStateFromError(new Error("shell boom"))).toEqual({ tripped: true })
     disableThemePackageAfterCrash(new Error("shell boom"))
     expect(themePackageStore.get().disabledByCrash).toBe(true)

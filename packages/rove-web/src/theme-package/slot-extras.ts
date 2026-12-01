@@ -1,9 +1,3 @@
-/**
- * What a slot's `"data"` list adds to its data (`SlotExtras`): the session list, and the selected session's
- * commits, changed files, conversation, context, PR checks; plus every engine's usage and every session's
- * recent engine events. Each reader does nothing until a slot of the active package asks for its kind.
- */
-
 import { narrowUsageChip } from "@sma1lboy/rove-core/lib/usage-core.ts"
 import type {
   SlotActivityEvent,
@@ -33,9 +27,7 @@ import { engineColorForPack } from "./apply.ts"
 
 const POLL_MS = 15_000
 const ACTIVITY_SESSIONS = 24
-/** After an engine event, how long a session stays quiet before its activity is read again. */
 const LIVE_REREAD_MS = 1_200
-/** `output.read` hands out 50 messages a page. */
 const ACTIVITY_PAGES = 3
 
 const aheadOf = (task: TaskRow): number | undefined =>
@@ -43,7 +35,6 @@ const aheadOf = (task: TaskRow): number | undefined =>
 
 const repoName = (task: TaskRow): string | undefined => (task.repo ? task.repo.split("/").pop() : undefined)
 
-/** The session's directory by its last segment; nothing for one that runs in the repo's own checkout. */
 export const ownWorktree = (task: TaskRow): string | undefined =>
   task.workspace && task.workspace !== task.repo ? task.workspace.split("/").pop() : undefined
 
@@ -84,7 +75,6 @@ export function slotSession(
   }
 }
 
-/** One remembered read, repeated when `stamp` moves and every `pollMs` while the page shows. */
 function useRead<T>(
   model: AppModel,
   op: string,
@@ -146,7 +136,6 @@ interface EventRow {
   readonly detail?: string
 }
 
-/** One session's tool calls (from its conversation) and engine lifecycle events (from the daemon's recent ring). */
 async function readActivity(model: AppModel, taskId: string): Promise<SlotActivityEvent[]> {
   const history = async () => {
     let page = EMPTY
@@ -190,10 +179,6 @@ async function readActivity(model: AppModel, taskId: string): Promise<SlotActivi
   return [...tools, ...thoughts, ...lifecycle].filter((e) => e.at > 0)
 }
 
-/**
- * Recent activity of the sessions that moved last. A session is reread when its row changes, and a running one on a timer.
- * ponytail: up to four requests per session, capped at ACTIVITY_SESSIONS; one batched op if lists outgrow it.
- */
 function useActivity(model: AppModel, rows: readonly TaskRow[] | null): readonly SlotActivityEvent[] | undefined {
   const [bySession, setBySession] = useState<ReadonlyMap<string, readonly SlotActivityEvent[]>>(new Map())
   const read = useRef(new Map<string, string>())
@@ -219,8 +204,6 @@ function useActivity(model: AppModel, rows: readonly TaskRow[] | null): readonly
     })
     load(stale.map((stamp) => stamp.split("@")[0] ?? ""))
     const stop = running ? everyVisible(POLL_MS, () => load(running.split(","))) : undefined
-    // An engine event as it happens: the package sees it at once, then the session's reread brings the call's
-    // arguments and replaces it.
     const rereads = new Map<string, ReturnType<typeof setTimeout>>()
     const off = model.client.on("engine.event", (data) => {
       const event = data as { taskId?: unknown; kind?: unknown; at?: unknown; detail?: unknown }
@@ -253,14 +236,12 @@ function useActivity(model: AppModel, rows: readonly TaskRow[] | null): readonly
   )
 }
 
-/** The kinds the active package's slots ask for. A `panel.section` component always got the first two. */
 export function slotDataKinds(manifest: ThemePackageManifest | undefined, slot: string): readonly SlotDataKind[] {
   const spec = manifest?.slots?.[slot as keyof NonNullable<ThemePackageManifest["slots"]>]
   if (!spec?.component) return []
   return spec.data ?? (slot === "panel.section" ? ["commits", "sessions"] : [])
 }
 
-/** `kinds` read for the selected session. Every reader idles on a kind that is not listed. */
 export function useSlotExtras(
   model: AppModel,
   kinds: readonly SlotDataKind[],
@@ -306,7 +287,6 @@ export function useSlotExtras(
     if (loaded.state.kind !== "ready") return undefined
     const { entries, failed, outputs, ended, thoughts } = loaded.state.transcript
     const drawn = new Set(entries.map((entry) => entry.index))
-    // A message that was only reasoning has no entry of its own: it becomes one with no text.
     const alone = [...thoughts].flatMap(([index, thought]) =>
       drawn.has(index) ? [] : [{ index, role: "assistant" as const, at: thought.at, text: "", tools: [] }],
     )

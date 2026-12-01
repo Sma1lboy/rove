@@ -53,7 +53,6 @@ mock.module("@xterm/xterm", () => ({ Terminal: Renderer }))
 mock.module("@xterm/addon-fit", () => ({ FitAddon: Addon }))
 mock.module("@xterm/addon-unicode11", () => ({ Unicode11Addon: Addon }))
 mock.module("@xterm/addon-webgl", () => ({ WebglAddon: Addon }))
-// Bun's module mocks outlive this file, so keep the real catalogs for files that load i18n after it.
 const realI18n = { ...i18n }
 mock.module("../src/i18n/index.ts", () => ({
   ...realI18n,
@@ -62,7 +61,6 @@ mock.module("../src/i18n/index.ts", () => ({
   useLocale() {},
   locale: createStore("en"),
 }))
-// `ui.ts` reads localStorage at import; each test still installs its own.
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
   writable: true,
@@ -223,7 +221,6 @@ test("switching away while a worktree is materializing keeps the newer selection
   calls.find((call) => call.op === "task.ensureWorktree")?.resolve({ worktreePath: "/wt/B" })
   await flush()
   expect(model.selection.get().taskId).toBe("A")
-  // Provisioned anyway: the next click selects B at once, without a second request.
   model.select("B")
   expect(model.selection.get().taskId).toBe("B")
   expect(calls.filter((call) => call.op === "task.ensureWorktree")).toHaveLength(1)
@@ -277,7 +274,6 @@ test("the page reports what it shows to the daemon, and nothing once hidden", as
   calls.find((call) => call.op === "task.tabs")?.resolve({ tabs: [{ id: "tab-1", alive: true }] })
   await flush()
   const viewing = () => calls.filter((call) => call.op === "ui.viewing").map((call) => call.args)
-  // Nothing selected on a fresh socket: nothing to report.
   expect(viewing()).toEqual([])
   model.select("A")
   model.select("A", "tab-1")
@@ -420,7 +416,6 @@ test("a tasks push re-reads tabs only for a task whose set of tabs changed", asy
   await flush()
   timers.shift()?.()
   const before = calls.length
-  // What an engine at work sends several times a second: the same tabs, new token counts.
   push("tasks", rows({ "tab-1": {} }))
   expect(timers).toHaveLength(0)
   push("tasks", rows({ "tab-1": {}, "tab-2": {} }))

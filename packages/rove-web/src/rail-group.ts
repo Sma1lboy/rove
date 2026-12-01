@@ -1,7 +1,3 @@
-/**
- * How the rail lists tasks: under their projects, or across projects under state headers (`rail-states.ts`).
- * Shared by every browser on the daemon, as the sort (`rail-sort.ts`).
- */
 import { prefsStore, savePref } from "./prefs.ts"
 import { createStore } from "./store.ts"
 

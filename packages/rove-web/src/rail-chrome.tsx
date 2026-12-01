@@ -1,9 +1,3 @@
-/**
- * What frames the Tasks rail and the workspace: the rail's drag edge, the top-left fold / back /
- * forward bar, the narrow layout's `‹ Tasks` bar and `↩ Recent` row
- * (TUI `sidebar-resize-grip`, `collapse-button`, `narrow-back-bar`).
- */
-
 import { type PointerEvent, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -28,10 +22,8 @@ import { GLYPH, ROW_TITLE, rowClass } from "./ui/row.ts"
 import { PickSheet } from "./ui/sheet.tsx"
 import { NARROW_VIEW_ICON } from "./ui/shell.ts"
 
-/** Two releases closer together than this are one double-click. */
 const DOUBLE_CLICK_MS = 400
 
-/** The rail's right edge: drag to pin a width, click to fold the rail, double-click to go back to the automatic width. */
 export function RailGrip({ rail }: { rail: React.RefObject<HTMLElement | null> }) {
   useLocale()
   const drag = useRef<{ x: number; width: number; moved: boolean } | null>(null)
@@ -52,7 +44,6 @@ export function RailGrip({ rail }: { rail: React.RefObject<HTMLElement | null> }
     const from = drag.current
     drag.current = null
     if (!from) return
-    // A drag is never half of a double-click.
     if (from.moved) {
       lastUp.current = 0
       return
@@ -65,7 +56,6 @@ export function RailGrip({ rail }: { rail: React.RefObject<HTMLElement | null> }
       railWidth.set(null)
     } else {
       lastUp.current = now
-      // A lone click folds once it can no longer be the first half of a double-click.
       fold.current = window.setTimeout(() => railFolded.set(true), DOUBLE_CLICK_MS)
     }
   }
@@ -81,7 +71,6 @@ export function RailGrip({ rail }: { rail: React.RefObject<HTMLElement | null> }
   )
 }
 
-/** The rail's and the side panel's toggle icon: a window with the pane's side divided off. */
 export function PaneIcon({ side }: { side: "left" | "right" }) {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -91,11 +80,6 @@ export function PaneIcon({ side }: { side: "left" | "right" }) {
   )
 }
 
-/**
- * Top left of the page, folded or not, as Claude Desktop's title bar: fold the rail, then back and
- * forward. It never moves, so the rail slides away from under it; folded, a dot on the fold says a
- * hidden task needs you. Mouse only, as the TUI's (a chord is the owner's call).
- */
 export function RailBar({ model, hidden = false }: { model: AppModel; hidden?: boolean }) {
   useLocale()
   const nav = useStore(navState)
@@ -114,7 +98,6 @@ export function RailBar({ model, hidden = false }: { model: AppModel; hidden?: b
   )
   if (macHost || hidden) return null
   return (
-    // The bar sits over a peeking rail's top: crossing it keeps the peek open rather than opening one.
     <div
       className={RAIL_BAR}
       onMouseEnter={() => folded && railPeek.get() && peekRail(true)}
@@ -162,21 +145,14 @@ const TERMINAL_ICON = (
   <path d="M3 3.5h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM4.5 6.5 6.5 8l-2 1.5M8 10h3" />
 )
 
-// Chat leads the panel kinds here: the desktop opens it from the side panel's + menu, the phone only from this sheet.
-/** What a session shows on a phone: the terminal, then the side panel's kinds. */
 export const VIEWS = ["terminal", ...LAUNCHED_KINDS] as const
 export const viewName = (id: NarrowView): string => (id === "terminal" ? t("layout.narrowTerminal") : t(`panel.${id}`))
 
-/** Puts `view` of the session on the phone's screen, opening its panel column when it has none. */
 export function showNarrowView(taskId: string, tabId: string | null, view: NarrowView): void {
   if (view !== "terminal") showPanel(taskId, view)
   pickNarrowView(taskId, tabId, view)
 }
 
-/**
- * Narrow layout, content panel: the way back to the list the viewport has no room to show beside it.
- * In a task it names the task; one button shows the view on screen and opens a sheet of the others (the terminal and the desktop's right-column panels).
- */
 export function NarrowBackBar({
   client,
   taskId,
@@ -214,7 +190,6 @@ export function NarrowBackBar({
   )
 }
 
-/** Narrow layout, list panel: one click back into the task the content panel was showing (TUI `RecentJumpRow`). */
 export function RecentRow({ title }: { title: string }) {
   useLocale()
   return (

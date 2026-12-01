@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test"
 
-// `ui.ts` reads localStorage at import; toasts time out through window.setTimeout.
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
   writable: true,

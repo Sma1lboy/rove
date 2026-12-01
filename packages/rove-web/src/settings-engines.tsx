@@ -1,11 +1,3 @@
-/**
- * Settings → Engines: one row per engine (name, a plain-language status, whether it is the
- * default, whether it is offered), the detection facts and rename/reset in a detail area that
- * opens under its row, one section for Rove's engine integrations (the activity hooks) and one
- * for the Rove agent skill. A phone shows the engines as a grouped card instead (`settings-engines-phone.tsx`).
- * Launch commands stay a Mac-side edit.
- */
-
 import { useId, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
@@ -93,7 +85,6 @@ function EngineItem(props: { engine: EngineSetting; open: boolean; onToggleOpen:
   const { engine: e, run } = props
   const detailId = useId()
   const status = health(e)
-  // An engine Rove cannot start has nothing to switch on or make the default.
   const missing = e.binaryFound === false
   return (
     <div className={`${ENG_ITEM} ${SETTINGS_FLASH}`} data-setting-id={`engines.item:${e.id}`}>
@@ -180,7 +171,6 @@ function EngineDetail(props: { id: string; engine: EngineSetting; run: Run }) {
 
 function Integrations({ engines, run }: { engines: readonly EngineSetting[]; run: Run }) {
   const hooked = engines.filter((e) => e.hooks !== "unsupported")
-  // An engine whose CLI is not on this machine has nothing to install into.
   const hookable = hooked.filter((e) => e.binaryFound !== false)
   const current = hookable.filter((e) => e.hooks === "installed").length
   const needInstall = hookable.length - current
@@ -216,7 +206,6 @@ function SkillSection(props: { engines: readonly EngineSetting[]; client: Bridge
   const skillable = props.engines.filter((e) => e.skill !== "unsupported")
   const current = skillable.filter((e) => e.skill === "installed").length
   const needInstall = skillable.length - current
-  // Shared with the banner, so installing here clears it too.
   const install = () => void installSkill(props.client).then(props.reload)
   return (
     <Group settingId="engines.skill" title={ts("engines.skill.title")} hint={ts("engines.skill.hint")}>

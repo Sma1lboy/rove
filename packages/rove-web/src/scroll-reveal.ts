@@ -1,12 +1,6 @@
-/**
- * Scrollbars show only while their element scrolls (tailwind.css): the element that moved wears
- * `data-scrolling` until it has rested for a moment.
- */
-
 const REST_MS = 900
 const timers = new WeakMap<Element, number>()
 
-/** Show `el`'s scrollbar now and hide it once it rests. */
 export function markScrolling(el: Element): void {
   el.setAttribute("data-scrolling", "")
   window.clearTimeout(timers.get(el))
@@ -16,7 +10,6 @@ export function markScrolling(el: Element): void {
   )
 }
 
-/** Every native scroll, captured at the document, marks the element that moved. */
 export function revealScrollbarsOnScroll(): void {
   document.addEventListener(
     "scroll",

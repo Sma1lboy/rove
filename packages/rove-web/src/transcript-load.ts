@@ -1,9 +1,3 @@
-/**
- * Reads a task's conversation for the Chat tab: the newest page first, older pages on demand,
- * live incremental updates pushed via `transcript.subscribe` (`transcript.update`), and the
- * forward cursor as the fallback poll point for older bridges or remote tasks.
- */
-
 import { useCallback, useEffect, useRef, useState } from "react"
 import { errorText } from "./dialogs.tsx"
 import type { AppModel } from "./model.ts"
@@ -26,27 +20,20 @@ export type TranscriptState =
   | {
       readonly kind: "ready"
       readonly transcript: Transcript
-      /** Poll point: what the session wrote after the newest page. */
       readonly cursor: string | null
-      /** The page before the oldest loaded one; null at the start of the conversation. */
       readonly older: string | null
     }
 
 export interface TranscriptLoader {
   readonly state: TranscriptState
-  /** True while an older page is on its way. */
   readonly paging: boolean
-  /** True when the bridge accepted `transcript.subscribe` for push-driven live updates. */
   readonly streaming: boolean
   readonly loadOlder: () => Promise<void>
-  /** Every older page, for an export; the whole conversation as loaded, or null when there is none to read. */
   readonly loadAll: () => Promise<Transcript | null>
-  /** Read whatever was written since (or start over when the conversation moved). */
   readonly refresh: () => Promise<void>
   readonly reload: () => void
 }
 
-/** Pure reducer folding a bridge `transcript.update` push into the current loader state. */
 export function applyTranscriptUpdate(cur: TranscriptState, ev: TranscriptUpdateEvent): TranscriptState {
   if (ev.reset) {
     if (ev.source === "terminal" || !ev.history) {
@@ -89,7 +76,6 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
   const [streaming, setStreaming] = useState(false)
   const latest = useRef(state)
   latest.current = state
-  // One read at a time, and a read for a task or reload that has moved on is dropped.
   const busy = useRef(false)
   const turn = useRef(0)
 
@@ -120,7 +106,6 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
   useEffect(() => {
     setState({ kind: "loading" })
     setStreaming(false)
-    // No task: a caller that is not reading one yet.
     if (!taskId) return
     void load()
     return () => {
@@ -129,7 +114,6 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
     }
   }, [load, taskId])
 
-  // Subscribe to bridge `transcript.update` pushes once initial load settles (`ready` or `terminal`).
   const loadedKind = state.kind === "ready" || state.kind === "terminal" ? state.kind : null
   useEffect(() => {
     if (!active || !loadedKind) {
@@ -198,7 +182,6 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
             },
       )
     } catch {
-      // The conversation moved (a new session id) or the daemon blinked: read it afresh.
       if (mine === turn.current) {
         busy.current = false
         await load()

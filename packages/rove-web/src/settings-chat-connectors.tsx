@@ -1,9 +1,3 @@
-/**
- * Settings → Connectors → Chat: the apps Rove can be messaged from. Each card says what the app talks as, opens
- * its agent's session, edits who may message it (and the Lark agent's tone), and connects or disconnects it.
- * The details are a quiet term/value table with text links, as an engine's details are; a field shows only while edited.
- */
-
 import { useEffect, useState } from "react"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -40,7 +34,6 @@ interface ChatStatus {
   readonly tone?: string
 }
 
-/** A chat connector is drawn only when this build has words for it; the command connects it from a terminal. */
 const CHAT: Readonly<Record<string, { readonly copy: string; readonly command: string }>> = {
   weixin: { copy: "weixin", command: "rove weixin login" },
   lark: { copy: "lark", command: "rove lark connect" },
@@ -64,7 +57,6 @@ function ChatMark({ id }: { id: string }) {
   )
 }
 
-/** A one-line field that replaces a value while it is edited: Enter commits, Esc or leaving it drops the edit. */
 function InlineEdit(props: {
   initial: string
   placeholder?: string
@@ -246,7 +238,6 @@ export function ChatConnectors({ model }: { model: AppModel }) {
   const reload = () =>
     requestRemembered<{ connectors: ChatStatus[] }>(client, "connectors.chat").then(
       (reply) => setRows(reply.connectors),
-      // A bridge without the op has no chat connectors to list.
       () => setRows((now) => now ?? []),
     )
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once per client

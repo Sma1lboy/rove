@@ -1,10 +1,3 @@
-/**
- * The Worktrees page (TUI `worktrees-page.tsx`): every git worktree of every saved project
- * with the TUI's badges, over the workspace. `j`/`k` move, `d` deletes (a dirty refusal offers
- * the force confirm with the daemon's reason), `l` lands the row's task, `q`/Esc close. Copy
- * is the TUI's own `worktrees.*` catalog.
- */
-
 import { en as wtEn, zh as wtZh } from "@sma1lboy/rove-core/i18n/messages/worktrees.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ConfirmDialog, errorText } from "./dialogs.tsx"
@@ -46,7 +39,6 @@ export function WorktreesView({ model }: { model: AppModel }) {
   const lang = useLocale()
   const w = lang === "zh" ? wtZh : wtEn
   const c = model.client
-  // The list as last read shows at once (the full pass if one landed), and both passes reread it.
   const [projects, setProjects] = useState<readonly Project[] | null>(() => {
     const last =
       lastReply<{ projects: Project[] }>(c, "worktrees.list", { network: true }) ??
@@ -59,8 +51,6 @@ export function WorktreesView({ model }: { model: AppModel }) {
   const [tick, setTick] = useState(0)
   const host = useRef<HTMLDivElement>(null)
 
-  // Two passes as the TUI: local signals first, then the slow remote/PR lookups. On every (re)connect: a page
-  // restored with the tab mounts before the socket is up.
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is a trigger the body doesn't read
   useEffect(() => {
     let live = true
@@ -150,7 +140,6 @@ export function WorktreesView({ model }: { model: AppModel }) {
   }
 
   const onKey = (e: React.KeyboardEvent) => {
-    // Ctrl+C closes, as the TUI's page bindings; a text selection keeps the browser's copy.
     if (e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "c" && !window.getSelection()?.toString()) {
       e.preventDefault()
       return page.set(null)

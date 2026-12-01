@@ -1,5 +1,3 @@
-/** The rail's multi-pick: Shift+click picks a range of task rows, Cmd/Ctrl+click one more; right click on a pick acts on all of it. */
-
 import type { KeyboardEvent, MouseEvent } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "./bridge.ts"
@@ -12,7 +10,6 @@ import { createStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
 import { type MenuItem, dialog, toast } from "./ui.ts"
 
-/** Picked task ids, and the row a Shift+click ranges from. */
 export const railPick = createStore<{ readonly ids: ReadonlySet<string>; readonly anchor: string | null }>({
   ids: new Set(),
   anchor: null,
@@ -22,10 +19,6 @@ export function clearPick(): void {
   if (railPick.get().ids.size > 0) railPick.set({ ids: new Set(), anchor: railPick.get().anchor })
 }
 
-/**
- * A click on a task row. Shift ranges from the anchor (else `cursorId`), Cmd/Ctrl toggles; both return true and the
- * row does not open. A plain click clears the pick and becomes the next anchor.
- */
 export function pickClick(e: MouseEvent, rowId: string, rows: readonly NavRow[], cursorId: string | null): boolean {
   const { ids, anchor } = railPick.get()
   if (e.shiftKey) {
@@ -38,7 +31,6 @@ export function pickClick(e: MouseEvent, rowId: string, rows: readonly NavRow[],
   }
   if (e.metaKey || e.ctrlKey) {
     const next = new Set(ids)
-    // The first Cmd+click picks the row the cursor is on too, as Finder keeps its selection.
     if (next.size === 0 && cursorId && rows.some((row) => row.kind === "task" && row.id === cursorId))
       next.add(cursorId)
     if (next.has(rowId)) next.delete(rowId)
@@ -50,7 +42,6 @@ export function pickClick(e: MouseEvent, rowId: string, rows: readonly NavRow[],
   return false
 }
 
-/** Esc drops the pick before the rail's own keys see it. */
 export function pickEscape(e: KeyboardEvent): boolean {
   if (e.key !== "Escape" || railPick.get().ids.size === 0) return false
   clearPick()
@@ -58,7 +49,6 @@ export function pickEscape(e: KeyboardEvent): boolean {
   return true
 }
 
-/** A right click on a row that is part of a pick of two or more: the menu for all of them. Elsewhere the pick goes. */
 export function pickRowMenu(model: AppModel, rowId: string, rows: readonly NavRow[]): MenuItem[] | null {
   const { ids } = railPick.get()
   const tasks = rows.flatMap((row) => (row.kind === "task" && ids.has(row.id) ? [row.task] : []))
@@ -67,7 +57,6 @@ export function pickRowMenu(model: AppModel, rowId: string, rows: readonly NavRo
   return null
 }
 
-/** The right-click menu for two or more picked tasks. */
 function pickMenu(model: AppModel, tasks: readonly TaskRow[]): MenuItem[] {
   const count = tasks.length
   return [
@@ -89,7 +78,6 @@ function pickMenu(model: AppModel, tasks: readonly TaskRow[]): MenuItem[] {
   ]
 }
 
-/** A picked task under a picked parent goes with it, so only the topmost picks are sent. */
 function topmost(tasks: readonly TaskRow[]): TaskRow[] {
   const picked = new Set(tasks.map((task) => task.id))
   const parentOf = new Map(tasks.map((task) => [task.id, task.parentTaskId]))
@@ -99,10 +87,6 @@ function topmost(tasks: readonly TaskRow[]): TaskRow[] {
   })
 }
 
-/**
- * Sends `op` for every task at once: each row leaves the list on the click, not when its turn comes. Requests to one
- * machine go one after another (a picked parent and child would race in its daemon; each remote one is an ssh trip).
- */
 function sendAll(
   model: AppModel,
   tasks: readonly TaskRow[],
@@ -125,7 +109,6 @@ function sendAll(
   )
 }
 
-/** Runs `op` on every task; the ones refused with `code` come back, are asked about once, together, and retried with force. */
 async function eachThenForce(
   model: AppModel,
   tasks: readonly TaskRow[],

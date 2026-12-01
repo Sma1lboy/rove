@@ -1,5 +1,3 @@
-/** The Routines list on a phone: the session list's two-line rows on grouped cards, one card per section; a row leads with its engine's mark and ends with its last run's dots. */
-
 import type { Automation, AutomationRunStatus } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { t } from "./i18n/index.ts"
 import { routineLook } from "./routines-data.ts"
@@ -12,7 +10,6 @@ export function RoutinesPhoneList(props: {
   sections: readonly { readonly key: string; readonly rows: readonly Automation[] }[]
   lastRunStatus: Readonly<Record<string, AutomationRunStatus>>
   icons: ReadonlyMap<string, EngineIconData>
-  /** The schedule in words, then when it runs next (or that it is paused). */
   line2: (routine: Automation) => string
   engine: (routine: Automation) => string | undefined
   onPick: (routine: Automation) => void

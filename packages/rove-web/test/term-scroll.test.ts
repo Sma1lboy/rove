@@ -18,7 +18,6 @@ test("the wheel scrolls the normal screen's scrollback even when the app tracks 
   const owner = (alternateScreen: boolean, mouseTracking: boolean, shift = false) =>
     wheelOwner({ alternateScreen, mouseTracking, shift })
   expect(owner(false, false)).toBe("local")
-  // An inline app with 1003 on (omp) cannot scroll the scrollback itself.
   expect(owner(false, true)).toBe("local")
   expect(owner(false, true, true)).toBe("app")
   expect(owner(false, false, true)).toBe("local")
@@ -26,7 +25,6 @@ test("the wheel scrolls the normal screen's scrollback even when the app tracks 
   expect(owner(true, true)).toBe("app")
 })
 
-/** Feeds `deltas` through a carry-keeping step, totalling the lines and the largest offset left on the way. */
 const addUp = (step: typeof scrollStep, deltas: readonly number[]) =>
   deltas.reduce(
     (sum, delta) => {
@@ -43,7 +41,6 @@ const addUp = (step: typeof scrollStep, deltas: readonly number[]) =>
 test("sub-line touchpad deltas add up and leave at most half a line as the screen offset", () => {
   const sum = addUp(scrollStep, new Array(100).fill(wheelDelta({ deltaY: -3, deltaMode: 0 }, 15, 40)))
   expect(sum.widest).toBeLessThanOrEqual(0.5)
-  // 100 × 3px over 15px rows = twenty rows up, nothing dropped.
   expect(sum.lines).toBe(-20)
   expect(sum.carry).toBeCloseTo(0)
 })
@@ -51,11 +48,9 @@ test("sub-line touchpad deltas add up and leave at most half a line as the scree
 test("a change of direction carries the offset instead of snapping the view", () => {
   const up = scrollStep(0, -0.4)
   expect(up).toEqual({ lines: 0, carry: -0.4 })
-  // Back down by 0.3: the view is 0.1 line above where it started, not 0.3 below it.
   const down = scrollStep(up.carry, 0.3)
   expect(down.lines).toBe(0)
   expect(down.carry).toBeCloseTo(-0.1)
-  // Past the half line the row changes and the offset flips sign, the picture unchanged.
   const over = scrollStep(0.4, 0.2)
   expect(over.lines).toBe(1)
   expect(over.carry).toBeCloseTo(-0.4)
@@ -78,15 +73,12 @@ test("line and page delta modes scroll lines and screens, a pixel delta rows of 
 
 test("a mouse notch glides while a touchpad stream is followed as it comes", () => {
   expect(isWheelNotch({ deltaY: 3, deltaMode: 1 })).toBe(true)
-  // Chromium on Windows and Linux: 100px, wheelDeltaY 120.
   expect(isWheelNotch({ deltaY: 100, deltaMode: 0, wheelDeltaY: -120 })).toBe(true)
-  // Chromium on a Mac reports three times the pixels, so 40px is 120 there without being a notch.
   expect(isWheelNotch({ deltaY: 40, deltaMode: 0, wheelDeltaY: -120 })).toBe(false)
   expect(isWheelNotch({ deltaY: 6, deltaMode: 0, wheelDeltaY: -18 })).toBe(false)
   expect(isWheelNotch({ deltaY: 6, deltaMode: 0 })).toBe(false)
 })
 
-/** Runs a glide of `total` frame by frame (capped at 600), counting frames that went backwards or overshot. */
 const glide = (total: number) => {
   let pending = total
   let moved = 0
@@ -107,7 +99,6 @@ test.each([3, -3, 0.5, -40])(
     const run = glide(total)
     expect(run.bad).toBe(0)
     expect(run.moved).toBeCloseTo(total, 9)
-    // A notch is home well inside half a second at 60 fps.
     expect(run.frames).toBeLessThan(40)
   },
 )
@@ -125,15 +116,11 @@ test("a view at the bottom, or one nothing wiped under, is left to xterm", () =>
 })
 
 test("after a scrollback wipe a scrolled view keeps its distance from the bottom", () => {
-  // Scrolled 40 lines back, the app cleared and repainted: xterm left the view at the top.
   expect(viewportAfterWrite(40, { baseY: 300, viewportY: 0 })).toBe(260)
-  // Already there: nothing to do.
   expect(viewportAfterWrite(40, { baseY: 300, viewportY: 260 })).toBeNull()
-  // The repaint is shorter than the old distance: as far back as it goes.
   expect(viewportAfterWrite(40, { baseY: 25, viewportY: 25 })).toBe(0)
 })
 
-/** Which deltas of a stream, 16ms apart unless given as `[delta, gapMs]`, are the momentum's tail. */
 const coasted = (stream: readonly (number | readonly [number, number])[]): number[] => {
   let state: CoastState | null = null
   let at = 0
@@ -173,13 +160,11 @@ test("an app-owned wheel sends one event per row of travel, in the protocol the 
   const tracked = { mouseTracking: true, applicationCursorKeys: false }
   expect(appWheel(tracked, -2, 5, 9)).toBe("\x1b[<64;5;9M\x1b[<64;5;9M")
   expect(appWheel(tracked, 1, 0, 0)).toBe("\x1b[<65;1;1M")
-  // No mouse reporting: arrow keys, as the TUI pane sends them.
   expect(appWheel({ mouseTracking: false, applicationCursorKeys: false }, 1, 1, 1)).toBe("\x1b[B\x1b[B\x1b[B")
   expect(appWheel({ mouseTracking: false, applicationCursorKeys: true }, -1, 1, 1)).toBe("\x1bOA\x1bOA\x1bOA")
 })
 
 test("a trackpad's small deltas add up to whole rows, and a turn the other way starts over", () => {
-  // Sixty 8px events over 19px rows: about 25 rows, where one report per event after damping gave 7.
   expect(addUp(takeWholeLines, new Array(60).fill(8 / 19)).lines).toBe(25)
   expect(takeWholeLines(0.9, -0.3)).toEqual({ lines: 0, carry: -0.3 })
 })

@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 
-/** Marks the bar `data-tight` while its first group overflows with every other chip showing its word. */
 function fit(bar: HTMLElement | null): void {
   const left = bar?.firstElementChild
   if (!bar || !left) return
@@ -8,7 +7,6 @@ function fit(bar: HTMLElement | null): void {
   if (left.scrollWidth > left.clientWidth) bar.dataset.tight = ""
 }
 
-/** Refits on every render (a label changed), on resize and once fonts land; toggling never resizes the bar itself. */
 export function useTightBar() {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => fit(ref.current))

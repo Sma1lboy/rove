@@ -1,9 +1,3 @@
-/**
- * Settings → Appearance: the appearance settings this page can draw. Each pick is written to its state.json key
- * and shows on this page at once; the theme tiles also preview on hover. A setting only the terminal app can draw
- * (transparent background, the state glyph set) is not listed: it is set in the TUI.
- */
-
 import type { ReactNode } from "react"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -17,7 +11,6 @@ import { STATUS_MARKS, type StatusMarkStyle, setStatusMarkStyle, useStatusMarkSt
 import { useStore } from "./store.ts"
 import { useMode } from "./task-colors.ts"
 
-/** The TUI's wording for one choice of an enum setting (`appearance-labels.ts`). */
 const CHOICE_LABEL: Partial<Record<PrefKey, Record<string, string>>> = {
   themeMode: { dark: "appearance.modeDark", light: "appearance.modeLight", auto: "appearance.modeAuto" },
   focusAccent: {
@@ -74,7 +67,6 @@ export function AppearanceSection({ model }: { model: AppModel }) {
       onPick={(next) => pick(key, next as never)}
     />
   )
-  // The on/off prefs the TUI stores as "on" / "off" are switches here.
   const flag = (key: FlagKey, label: string, hint?: string) => (
     <Toggle
       settingId={`appearance.${key}`}

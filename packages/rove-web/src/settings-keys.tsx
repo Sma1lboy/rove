@@ -1,11 +1,3 @@
-/**
- * Settings → Keybindings (TUI `KeybindingsSettingsSection`): the prefix-tap guide mode, the
- * config file, every load warning, a
- * Scratch session whose agent edits the file, and every rebindable binding as a row to record,
- * restore or unbind (`settings-keys-editor.tsx`). The file is read and written on the Mac and
- * reread each time this opens.
- */
-
 import { PREFIX_KEY_ID } from "@sma1lboy/rove-client/keys/chord-recorder.ts"
 import { useEffect, useState } from "react"
 import { askAgent } from "./ask-agent.ts"
@@ -24,7 +16,6 @@ export function KeysSection({ model }: { model: AppModel }) {
   const { prefs } = usePrefs()
   const keys = useStore(userKeys)
   const [askFailed, setAskFailed] = useState(false)
-  // The file may have changed since the page loaded (an agent's edit, a hand edit); reading it is cheap.
   useEffect(() => void loadUserKeys(client), [client])
   const prefix = keys.prefix.key ?? ts("keybindings.prefixDisabled")
   const editor = useBindingEditor(client)
@@ -83,7 +74,6 @@ export function KeysSection({ model }: { model: AppModel }) {
           ))}
         </Group>
       )}
-      {/* Last: where the keys are stored and the agent that edits them, after the keys themselves. */}
       <Group settingId="keys.configFile" title={ts("keybindings.configFile")} hint={t("prefs.keysYaml")}>
         <Row
           label={

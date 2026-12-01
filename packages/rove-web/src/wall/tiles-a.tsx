@@ -1,5 +1,3 @@
-/** Wall tiles: the rail, the composer, the status marks, settings controls and keys. */
-
 import type { RowStatus } from "rove-bridge/protocol"
 import { NERD } from "../rail-glyphs.ts"
 import { AttachThumbs, type Thumb } from "../ui/attach-thumbs.tsx"
@@ -271,7 +269,6 @@ export function StartTile() {
   )
 }
 
-/** One engine's mark, breathing as it does on a working row. */
 export function MarkTile() {
   return (
     <div className="grid h-full place-items-center">

@@ -1,5 +1,3 @@
-/** A wall of the web client's own components, each running a short loop: the source of the promo film. */
-
 import type { ReactNode } from "react"
 import {
   ComposerTile,
@@ -25,7 +23,6 @@ import {
   UsageTile,
 } from "./tiles-b.tsx"
 
-/** `grid-area`: row start / column start / row end / column end, on a 12 × 10 grid. */
 const TILES: readonly (readonly [string, ReactNode])[] = [
   ["1 / 1 / 5 / 4", <RailTile key="rail" />],
   ["1 / 4 / 4 / 9", <ComposerTile key="composer" />],

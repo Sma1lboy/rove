@@ -1,10 +1,3 @@
-/**
- * The Usage page: the last 14 days of agent turns printed as a statement. The total, a bar per day (coloured by
- * engine), a line item per engine and model and per top task, and where an engine reports quota, how its window is
- * pacing. Turns come from `turns.list` (engine-owned readers): an engine with no reader is named as such, never drawn
- * as zero work. Tokens and time only.
- */
-
 import { narrowUsageChip } from "@sma1lboy/rove-core/lib/usage-core.ts"
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
@@ -61,14 +54,12 @@ import {
 } from "./usage-data.ts"
 
 const DAYS = 14
-/** The daemon's page cap on `turns.list`. */
 const LIMIT = 500
 const POLL_MS = 30_000
 const TOP_TASKS = 8
 
 interface TurnsReply {
   readonly turns: readonly TurnRecord[]
-  /** Engines that record turns at all. */
   readonly readers?: readonly string[]
 }
 
@@ -93,7 +84,6 @@ type Load<T> =
   | { readonly kind: "ready"; readonly value: T }
   | { readonly kind: "failed"; readonly error: string }
 
-/** One read, repeated every `tick`; what was last read shows while the next one is on its way. */
 function useRead<T>(model: AppModel, op: string, params: Record<string, unknown>, tick: number): Load<T> {
   const cached = lastReply<T>(model, op, params)
   const [state, setState] = useState<Load<T>>(cached ? { kind: "ready", value: cached } : { kind: "loading" })
@@ -118,7 +108,6 @@ function useRead<T>(model: AppModel, op: string, params: Record<string, unknown>
 
 const Rule = () => <div className={USG_RULE} />
 
-/** A line item: the name, a dotted leader, the tokens; turns and time in the small print under it. */
 function Item({
   name,
   title,
@@ -149,7 +138,6 @@ function Item({
   )
 }
 
-/** The total as a barcode: each digit is a stripe and the gap after it. */
 function Barcode({ sum }: { sum: Sum }) {
   const digits = `${sum.tokens}${sum.turns}${sum.ms}`.repeat(4).slice(0, 36)
   return (
@@ -188,7 +176,6 @@ function Quota({ usage, nameOf }: { usage: NonNullable<UsageReply["usage"]>; nam
         key: `${row.vendor}:${window.kind}`,
         name: `${row.name || nameOf(row.vendor)} ${window.label}`,
         percent: Math.round(window.percent),
-        // The rail's own thresholds, so a window is "nearly full" in both places at once.
         tone: narrowUsageChip({ capturedAt: row.capturedAt, windows: [window] }, now)?.tone ?? "ok",
         note,
       }
@@ -237,7 +224,6 @@ export function UsageView({ model }: { model: AppModel }) {
     const records = turns.value.turns
     const readers = new Set(turns.value.readers ?? [])
     const window = lastDays(records, Date.now(), DAYS, LIMIT)
-    // The engines on the page, the busiest first: each gets a colour in the day bars.
     const totals = new Map<string, number>()
     for (const day of window.days)
       for (const [engine, tokens] of Object.entries(day.byEngine))
@@ -246,7 +232,6 @@ export function UsageView({ model }: { model: AppModel }) {
     const toneOf = (engine: string) =>
       USG_ENGINE_TONES[Math.max(0, shown.indexOf(engine)) % USG_ENGINE_TONES.length] ?? USG_ENGINE_TONES[0]
     const peak = Math.max(0, ...window.days.map((day) => day.tokens))
-    // The chart starts at the first day with turns: a run of empty rows before it says nothing.
     const days = window.days.slice(
       Math.max(
         0,
@@ -257,7 +242,6 @@ export function UsageView({ model }: { model: AppModel }) {
       (sum, day) => ({ turns: sum.turns + day.turns, tokens: sum.tokens + day.tokens, ms: sum.ms + day.ms }),
       { turns: 0, tokens: 0, ms: 0 },
     )
-    // Engines with tasks but no way to read their turns: not "no work", just not counted.
     const uncounted = [
       ...new Set(
         (payload?.tasks ?? []).flatMap((task) =>

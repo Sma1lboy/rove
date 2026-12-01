@@ -1,10 +1,3 @@
-/**
- * The Sessions page: one project's sessions, or every project's, as Active and Archived lists. It is where an
- * archived session is seen again, since the rail lists none; a row opens its session and carries the rail's row menu
- * (Unarchive, Remove). Opens from a project header. j/k move, Tab cycles projects, `a` flips the list,
- * Enter opens, q/Esc close.
- */
-
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
 import { useEffect, useRef, useState } from "react"
 import { t } from "./i18n/index.ts"

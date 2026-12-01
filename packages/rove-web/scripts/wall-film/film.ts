@@ -1,8 +1,3 @@
-// Films src/wall frame by frame: the page clock moves one frame, then a screenshot, so the result is exactly 60 fps.
-//   bunx vite dev --port 5197 --strictPort            (in packages/rove-web)
-//   bun scripts/wall-film/film.ts http://localhost:5197/wall.html <outDir> 17.4 60
-//   ffmpeg -framerate 60 -i <outDir>/f%05d.jpg -c:v libx264 -crf 16 -preset slow -pix_fmt yuv420p -movflags +faststart wall.mp4
-// A fifth argument "1400,5000" writes PNG stills at those milliseconds instead. CHROME overrides the browser binary.
 import { spawn } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 const [url, out, secs, fpsArg, only] = process.argv.slice(2)

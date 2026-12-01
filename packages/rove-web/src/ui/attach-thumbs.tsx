@@ -6,9 +6,7 @@ export interface Thumb {
   readonly id: string
   readonly name: string
   readonly size: number
-  /** A picture of an image; without one the block shows the extension. */
   readonly thumb?: string
-  /** Still uploading. */
   readonly pending: boolean
 }
 
@@ -25,7 +23,6 @@ function Face({ name, thumb }: Thumb) {
 }
 
 function Item({ item, onRemove }: { item: Thumb; onRemove: (id: string) => void }) {
-  // Only a file added just now rises in; one restored with the draft is simply there.
   const [added] = useState(item.pending)
   return (
     <li
@@ -49,7 +46,6 @@ function Item({ item, onRemove }: { item: Thumb; onRemove: (id: string) => void 
   )
 }
 
-/** What is attached, as small previews above the prompt: no click needed to see an image; × drops one. */
 export function AttachThumbs({ items, onRemove }: { items: readonly Thumb[]; onRemove: (id: string) => void }) {
   if (items.length === 0) return null
   return (

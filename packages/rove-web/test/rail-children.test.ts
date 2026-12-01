@@ -92,9 +92,7 @@ describe("child tasks in the rail", () => {
       ["p", true, 2],
       ["other", undefined, undefined],
     ])
-    // Folding the middle generation keeps the parent open and hides only the grandchild.
     expect(view(["c"]).map(([id]) => id)).toEqual(["p", "c", "other"])
-    // A search shows everything, so a folded parent stays open under it.
     expect(view(["p"], "g").map(([id]) => id)).toEqual(["p", "c", "g"])
   })
 
@@ -104,7 +102,6 @@ describe("child tasks in the rail", () => {
     expect(mostUrgentStatus(kids("idle", "running", "needs-input"))?.kind).toBe("needs-input")
     expect(mostUrgentStatus(kids("running", "unseen", "attention", "needs-input"))?.kind).toBe("attention")
     expect(mostUrgentStatus(kids("idle", "unseen"))?.kind).toBe("unseen")
-    // A tie goes to the most recent; children with no reading yet say nothing.
     const running = (id: string, since: number) => task(id, { rowStatus: status("running", since) })
     expect(mostUrgentStatus([running("a", 1), running("b", 9)])?.since).toBe(9)
     expect(mostUrgentStatus([task("a")])).toBeUndefined()

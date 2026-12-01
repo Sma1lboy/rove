@@ -1,37 +1,22 @@
-/**
- * Terminals outlive the view that shows them. A view that goes away (a switch to another task or
- * tab) parks its xterm in a hidden box, still attached and still taking output, so coming back
- * moves it into place: no attach, no ring replay, no repaint nudge. Past `PARKED_MAX` the least
- * recently shown one is disposed and leaves an HTML snapshot, which its next mount shows until
- * the reattach has repainted the screen.
- */
-
 import type { BridgeClient } from "./bridge.ts"
 import { type Notice, type TermHandle, streamKey } from "./term-contract.ts"
 import type { MountOpts } from "./term-mount.ts"
 import { TERM_BOX } from "./ui/shell.ts"
 
-/** Parked terminals per connection. Each holds a WebGL context, and a browser keeps only ~16 live. */
 const PARKED_MAX = 8
-/** Snapshots kept for evicted terminals. */
 const SNAPSHOTS_MAX = 32
-/** The longest a leaving terminal stays over the host while the next one has nothing on screen: a backstop, the next one's first content ends it. */
 const LEAVING_MAX_MS = 3000
-/** A cold mount this soon after a terminal was parked is the view switching to another task. */
 const ADOPT_WITHIN_MS = 100
 
-/** What a view supplies; a parked terminal reaches nobody until the next view binds. */
 export type TermBinding = Pick<
   MountOpts,
   "setNotice" | "onScrolled" | "onFocusChange" | "onExit" | "copyText" | "pasteImage"
 >
 
-/** What changes over a terminal's life in the pool; the forwarders mountTerminal holds read it. */
 interface Slot {
   binding: TermBinding | null
   notice: Notice
   scrolled: number
-  /** Parked since (ms); null while a view shows it. */
   parkedAt: number | null
 }
 
@@ -40,14 +25,12 @@ interface Entry {
   readonly handle: TermHandle
   readonly box: HTMLElement
   readonly slot: Slot
-  /** Timer of a parked box shown over the host (`is-leaving`) until its successor has painted; null otherwise. */
   leaving: number | null
 }
 
 interface Pool {
   readonly entries: Map<string, Entry>
   readonly snapshots: Map<string, string>
-  /** The terminal parked most recently, which the next cold mount may show over itself. */
   left: Entry | null
 }
 
@@ -63,7 +46,6 @@ function poolOf(client: BridgeClient): Pool {
   return pool
 }
 
-/** Out of layout: a 0×0 box never fits, so a parked terminal never shrinks its PTY. */
 function parkingLot(): HTMLElement {
   if (!parking) {
     parking = document.createElement("div")
@@ -98,18 +80,15 @@ function evict(pool: Pool): void {
   for (const entry of parked.slice(0, Math.max(0, parked.length - PARKED_MAX))) drop(pool, entry, true)
 }
 
-/** The terminal of a stream that is mounted or parked, for a view beside it to type into. */
 export function liveHandle(client: BridgeClient, stream: string): TermHandle | null {
   return poolOf(client).entries.get(stream)?.handle ?? null
 }
 
 export interface Leased {
   readonly handle: TermHandle
-  /** The view is going away: park the terminal (or dispose it, for a second view of one stream). */
   release(): void
 }
 
-/** A parked terminal for this stream can be shown at once, before fonts or anything else load. */
 export function hasParked(client: BridgeClient, taskId: string, tabId: string, leafId?: string): boolean {
   return poolOf(client).entries.get(streamKey(taskId, tabId, leafId))?.slot.parkedAt != null
 }
@@ -125,7 +104,6 @@ export async function leaseTerminal(
     const { slot, handle, box } = parked
     slot.parkedAt = null
     slot.binding = binding
-    // It was leaving a moment ago and is the one on screen again: keep it, let the rest go.
     if (parked.leaving !== null) {
       window.clearTimeout(parked.leaving)
       parked.leaving = null
@@ -145,13 +123,11 @@ export async function leaseTerminal(
   box.className = TERM_BOX
   o.host.append(box)
   adoptLeft(pool, o.host)
-  // A stream already on screen elsewhere gets its own, unpooled terminal.
   const pooled = !parked
   const slot: Slot = { binding, notice: { kind: "none" }, scrolled: 0, parkedAt: null }
   let entry: Entry | null = null
   const snapshot = pooled ? pool.snapshots.get(key) : undefined
   if (snapshot) pool.snapshots.delete(key)
-  // xterm and its addons are ~470 KB: they load with the first terminal, not with the page.
   const { mountTerminal } = await import("./term-mount.ts")
   const handle = mountTerminal({
     ...o,
@@ -167,7 +143,6 @@ export async function leaseTerminal(
       slot.binding?.onScrolled(lines)
     },
     onFocusChange: (focused) => slot.binding?.onFocusChange(focused),
-    // Parked, the exit has no view to close its pane; it goes, and the next view attaches afresh.
     onExit: (code) => {
       if (slot.binding) slot.binding.onExit(code)
       else if (entry && pool.entries.get(key) === entry) drop(pool, entry, false)
@@ -202,7 +177,6 @@ function park(pool: Pool, entry: Entry): void {
   evict(pool)
 }
 
-/** The terminal that left is shown over the cold one that replaces it, so the pane keeps its last frame until the replay paints. */
 function adoptLeft(pool: Pool, host: HTMLElement): void {
   const left = pool.left
   pool.left = null
@@ -213,7 +187,6 @@ function adoptLeft(pool: Pool, host: HTMLElement): void {
   left.leaving = window.setTimeout(() => settle(pool, left), LEAVING_MAX_MS)
 }
 
-/** A leaving terminal goes back to the parking lot: the new one has painted, took the screen, or waited long enough. */
 function settle(pool: Pool, entry: Entry): void {
   if (entry.leaving === null) return
   window.clearTimeout(entry.leaving)

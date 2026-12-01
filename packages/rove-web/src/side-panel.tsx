@@ -1,10 +1,3 @@
-/**
- * The panel beside the task terminal: the task's open views (Files, a diff, a Browser, Context, Chat)
- * as side-by-side columns, each with its own slim header, sharing the panel's width between dividers.
- * Only the Browser has tabs. In narrow mode the bar's Terminal/Files/Diff/Browser switch picks the kind
- * and this renders that one column.
- */
-
 import { type PointerEvent, type RefObject, useEffect, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "./i18n/index.ts"
@@ -27,13 +20,11 @@ import { SIDE_BODY, SIDE_COLUMN, sidePanelClass } from "./ui/panel.ts"
 import { ResizeGrip } from "./ui/resize-grip.tsx"
 import { tpPaneCardClass } from "./ui/theme-package.ts"
 
-/** The panel's left edge: drag to pin a width, double-click to go back to the automatic one. */
 function PanelGrip({ panel }: { panel: RefObject<HTMLElement | null> }) {
   useLocale()
   const drag = useRef<{ x: number; width: number } | null>(null)
   const down = (e: PointerEvent<HTMLDivElement>) => {
     drag.current = { x: e.clientX, width: panel.current?.getBoundingClientRect().width ?? 0 }
-    // A frame under the pointer would swallow the drag.
     panel.current?.classList.add("is-resizing")
     e.currentTarget.setPointerCapture(e.pointerId)
     dragLayout(true)
@@ -60,7 +51,6 @@ function PanelGrip({ panel }: { panel: RefObject<HTMLElement | null> }) {
   )
 }
 
-/** What identifies a column's content: a retargeted diff is a different view, not the one restored. */
 const viewKey = (col: Column): string => (col.kind === "diff" ? `diff:${col.path}:${col.scope}` : col.kind)
 
 function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; narrow: boolean }) {
@@ -71,7 +61,6 @@ function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; na
   const aside = useRef<HTMLElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const kind: PanelKind = narrowKind === "terminal" ? "files" : narrowKind
-  // The phone's panel shows one column: the chosen kind, opened when it is not.
   const chosen = narrow ? columnOf(panel, kind) : undefined
   useEffect(() => {
     if (narrow && !chosen) editPanel(task.id, (p) => showKind(p, kind))
@@ -81,13 +70,11 @@ function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; na
   const kinds = visible.map((col) => col.kind)
   const shares = narrow ? [1] : columnWeights(panel)
   const tracks = shares.map((share, i) => `${i > 0 ? "var(--divider) " : ""}minmax(0, ${share}fr)`).join(" ")
-  // Columns on screen when the panel first drew were restored, not opened: they leave the keyboard alone.
   const restored = useRef(visible.map(viewKey))
 
   const pack = useActiveThemePackage()
   const card = !narrow ? tpPaneCardClass(pack?.manifest.layout?.frame) : ""
   const mode = useMode()
-  // A package that draws the frame owns its edges.
   const framed = !narrow && pack?.manifest.slots?.["panel.frame"]?.component !== undefined
   const changes = task.changes && !("unreadable" in task.changes) ? task.changes : undefined
 
@@ -157,7 +144,6 @@ function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; na
               : undefined,
             views: PANEL_KINDS.map((k) => ({ kind: k, title: t(`panel.${k}`), open: kinds.includes(k) })),
             activeView: kinds.length === 1 ? kinds[0] : undefined,
-            // That view alone: the package's tab bar shows one of Rove's views at a time.
             onShowView: (k) =>
               editPanel(task.id, (p) =>
                 showKind({ ...p, columns: p.columns.filter((col) => col.kind === k) }, k as PanelKind),
@@ -170,11 +156,6 @@ function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; na
   )
 }
 
-/**
- * Desktop: the grid's right column, hidden by closing its last column. A task on another
- * machine has no files or page here, so its panel says where it lives. Narrow: the task's chosen view,
- * in the pane.
- */
 export function SidePanel({
   model,
   task,
@@ -187,7 +168,6 @@ export function SidePanel({
   narrow?: boolean
 }) {
   const shown = usePanelShown(task?.id ?? null)
-  // A package that draws the panel's frame keeps the column up: its own tabs live there.
   const framed = useActiveThemePackage()?.manifest.slots?.["panel.frame"]?.component !== undefined
   const open = shown || (framed && !!task)
   if (!narrow && !open) return null

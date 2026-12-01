@@ -13,7 +13,6 @@ import { ICON_BUTTON_DOT } from "./ui/panel.ts"
 import { usePhoneBar } from "./ui/phone.tsx"
 import { UsageChips } from "./usage-view.tsx"
 
-/** Lucide `settings` (ISC). */
 function Gear({ className }: { className: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
@@ -23,12 +22,6 @@ function Gear({ className }: { className: string }) {
   )
 }
 
-/**
- * The rail's foot, ruled off from the task list: the usage readings, then Settings, one left edge and one
- * quiet voice, so the readings never read as a line of the last task. On a phone it is the list's bottom bar
- * (`PhoneBarHost`): Settings and Inbox in one glass capsule bottom left, a New task bar filling the rest, naming the mode it starts in; the readings sit at the top of Settings. A missing Rove skill is named in words beside
- * Settings (the engines on hover); installing it is in Settings › Engines.
- */
 export function RailFoot({
   model,
   narrow,
@@ -71,7 +64,6 @@ export function RailFoot({
       {!narrow && <UsageChips client={model.client} />}
       <div className={RAIL_FOOT_ROW}>
         <button type="button" className={`rail-nav-row ${railNavRowClass(false)}`} onClick={onSettings}>
-          {/* Lucide `settings` (ISC). */}
           <Gear className={RAIL_NAV_ICON} />
           <span>{t("rail.settings")}</span>
           {gap.length > 0 && (

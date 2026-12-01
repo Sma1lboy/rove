@@ -1,5 +1,3 @@
-/** Status marks a rail row draws: the dot look, the tone palette, and the rollups over a folded group. */
-
 import { type DotLook, dotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
 import type { RowStatus, TabRow, TaskRow, TaskRowPr } from "rove-bridge/protocol"
 
@@ -7,7 +5,6 @@ export type Tone = "accent" | "muted" | "attention" | "warning" | "success" | "i
 
 export type { DotLook }
 
-/** The colour of each look, as ELYTerminal's session row picks it (`src/sessions.rs`). */
 export const LOOK_TONE: Readonly<Record<DotLook, Tone>> = {
   working: "info",
   waiting: "warning",
@@ -16,9 +13,7 @@ export const LOOK_TONE: Readonly<Record<DotLook, Tone>> = {
   idle: "muted",
 }
 
-/** Nerd Font icons the rail draws (the font ships with the page, `tailwind.css`). */
 export const NERD = {
-  /** nf-oct-git_pull_request / git_merge / git_pull_request_closed: a task's PR, by where it stands. */
   prOpen: "\u{f407}",
   prMerged: "\u{f419}",
   prClosed: "\u{f4dc}",
@@ -29,28 +24,21 @@ export interface StatusMark {
   readonly tone: Tone
 }
 
-/** A daemon status as a rail draws it; no status (no reading yet) is a quiet row. A rate limit clears itself, so it waits rather than fails. */
 export function statusMark(status: RowStatus | undefined): StatusMark {
   const look = dotLook(status)
   return { look, tone: LOOK_TONE[look] }
 }
 
-/**
- * No coding agent behind the session: a command rove has no engine for (a bare shell), or only shell tabs and no
- * engine found running in one. Its row draws no engine mark.
- */
 export function agentless(task: TaskRow, tabs: readonly TabRow[] | undefined): boolean {
   if (Object.values(task.tabStatus ?? {}).some((tab) => tab.engine)) return false
   if (!task.engine?.id) return true
   return !!tabs?.length && !tabs.some((tab) => tab.kind === "engine")
 }
 
-/** A folded group's rows that need a person: something to answer or something broken. */
 export function needsPerson(task: TaskRow): boolean {
   return task.rowStatus?.kind === "needs-input" || task.rowStatus?.kind === "attention"
 }
 
-// `rove-daemon/daemon/row-status.ts` RANK (not importable here): what a task row ranks its tabs by.
 const URGENCY: Readonly<Record<RowStatus["kind"], number>> = {
   busy: 0,
   attention: 1,
@@ -60,7 +48,6 @@ const URGENCY: Readonly<Record<RowStatus["kind"], number>> = {
   idle: 5,
 }
 
-/** The most urgent rollup among `tasks` (a folded parent's hidden children), or undefined when none has a status yet. */
 export function mostUrgentStatus(tasks: readonly TaskRow[]): RowStatus | undefined {
   let best: RowStatus | undefined
   for (const { rowStatus: status } of tasks) {
@@ -73,21 +60,13 @@ export function mostUrgentStatus(tasks: readonly TaskRow[]): RowStatus | undefin
 
 export interface PrMark {
   readonly glyph: string
-  /** A text-colour utility. */
   readonly tone: "text-success" | "text-warning" | "text-error" | "text-merged" | "text-muted"
-  /** `rail.pr.state.*` and, for an open PR, `rail.pr.checks.*`: the hover's words. */
   readonly state: "open" | "merged" | "closed"
   readonly checks?: "conflict" | "failing" | "passing" | "pending"
 }
 
-/**
- * A PR as the rail draws it, after GitHub and Claude's list: the PR's own icon in its
- * lifecycle's colour, red while it can't land. An open PR is never grey: green unless it can't land,
- * whether its checks passed, still run, or were never read (an unpolled `unknown` one, a failed poll).
- */
 export function prMarkOf(pr: TaskRowPr | null | undefined, chip: TaskRow["prChip"] | undefined): PrMark | null {
   if (!pr) return null
-  // Merged is final, so a poll that failed since cannot have made it untrue.
   if (pr.lifecycle === "merged") return { glyph: NERD.prMerged, tone: "text-merged", state: "merged" }
   if (pr.lifecycle === "closed") return { glyph: NERD.prClosed, tone: "text-muted", state: "closed" }
   if (pr.lifecycle !== "open" && pr.lifecycle !== "ready_to_merge" && pr.lifecycle !== "unknown") return null
@@ -105,12 +84,10 @@ export function prMarkOf(pr: TaskRowPr | null | undefined, chip: TaskRow["prChip
   return { glyph: NERD.prOpen, tone, state: "open", ...(checks ? { checks } : {}) }
 }
 
-/** A task's own branch PR as the rail draws it. */
 export function prMark(task: Pick<TaskRow, "pr" | "prChip">): PrMark | null {
   return prMarkOf(task.pr, task.prChip)
 }
 
-/** A session PR carries no row chip: the same conflict > failing > passing rule, read off its own status. */
 export function sessionPrMark(pr: TaskRowPr): PrMark | null {
   const chip =
     (pr.mergeable ?? "").toUpperCase() === "CONFLICTING"
@@ -123,7 +100,6 @@ export function sessionPrMark(pr: TaskRowPr): PrMark | null {
   return prMarkOf(pr, chip)
 }
 
-/** The mark a row with several PRs leads with: an open one that can't land, any other open one, merged, closed. */
 export function leadPrMark(marks: readonly PrMark[]): PrMark | undefined {
   const rank = (mark: PrMark) =>
     mark.state === "open"

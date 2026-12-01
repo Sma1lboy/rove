@@ -1,5 +1,3 @@
-/** Desktop grouped list column of the Routines page, split out of `routines-view.tsx`. */
-
 import type { Automation, AutomationRunStatus } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import type { ReactNode, RefObject } from "react"
 import { t } from "./i18n/index.ts"

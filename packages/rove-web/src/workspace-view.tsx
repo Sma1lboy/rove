@@ -47,7 +47,6 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const task = selectedRow(payload, selection.taskId) ?? reachable ?? null
   const remoteTask = reachable ? undefined : remote.find((row) => row.id === selection.taskId)
   const tabs = task ? (allTabs[task.id] ?? []) : []
-  // Before the first `task.tabs` reply the task's tabs are unknown, not empty: no "no sessions" flash.
   const tabsKnown = task ? task.id in allTabs : false
   const pageOn = useStore(page)
   const taskInk = useTaskColor(task?.id)
@@ -62,8 +61,6 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const drawsView = usePackageDraws("package.view")
   const panelOn = view !== "terminal" && narrow && !!task
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
-  // Picking a task or tab leaves the composer and a page, and opens the phone on that tab's own view; a tab
-  // sweep that rewrites the same selection does not.
   useEffect(() => {
     let last = model.selection.get()
     openNarrowView(last.taskId, last.tabId)
@@ -71,7 +68,6 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       page.set(null)
       newSession.set(null)
       const next = model.selection.get()
-      // A package's full view gives way to the session picked.
       if (next.taskId !== last.taskId && themePackageStore.get().activePack?.manifest.slots?.["package.view"])
         packageView.set(null)
       if (next.taskId !== last.taskId || next.tabId !== last.tabId) openNarrowView(next.taskId, next.tabId)
@@ -121,13 +117,11 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <div className={PANE}>
-          {/* A different seed remounts the composer so its chips follow; the prompt draft survives. */}
           <NewSessionView key={composerKey(composing)} model={model} seed={composing} />
         </div>
       </main>
     )
   }
-  // Archiving stopped its sessions: no tab strip, terminal or composer that would attach or start one.
   if (task?.archived) {
     return (
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
@@ -143,7 +137,6 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const noTabs = (task: TaskRow) => (
     <div className={PLACEHOLDER_BOX}>
       <p>{t("workspace.noTabs")}</p>
-      {/* The task's own conversation, relaunched in its tab-1 on its stored command; the others make a different child. */}
       <Button
         variant="filled"
         onClick={() => void openTab(model, task.id, { kind: "engine" }).catch((e) => toast(String(e), "error"))}
@@ -158,7 +151,6 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       </Button>
     </div>
   )
-  // What a package's `session.body` and `session.footer` read; the body's `defaultNode` is the pane below.
   const session = task
     ? {
         ...sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, narrow, ownView),
@@ -168,7 +160,6 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
             .catch((e) => toast(String(e), "error")),
       }
     : null
-  // A phone showing one of Rove's own views (Files, Diff, ...) in the pane draws that, not the package's body.
   const withBody = (pane: ReactNode) =>
     session && !panelOn ? <ThemeSlot slot="session.body" data={session} fallback={pane} /> : pane
   return (
@@ -207,7 +198,6 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
           {task && panelOn && (
             <div className="flex min-w-0 flex-1 flex-col">
               <SidePanel model={model} task={task} narrow />
-              {/* Chat reads the engine's conversation; the composer and the key row come along so the phone can still answer and interrupt it. */}
               {view === "chat" && selectedTab?.kind === "engine" && (
                 <>
                   <TermComposer model={model} taskId={task.id} tabId={selectedTab.id} />

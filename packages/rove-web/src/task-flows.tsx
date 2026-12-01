@@ -1,10 +1,3 @@
-/**
- * Row-menu task verbs that are more than one request: land (preflight, then a confirm that
- * names the destination and the commit count), sync with base, fix failing checks, archive,
- * forget a project. Outcomes and copy are the TUI's (`land-task-action.ts`, `sync-base-action.ts`,
- * `use-fix-ci.ts`), read from its own catalogs.
- */
-
 import { isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { landRefusalText } from "@sma1lboy/rove-core/lib/land-refusal.ts"
 import type { TaskRow } from "rove-bridge/protocol"
@@ -30,7 +23,6 @@ const MAIN_DIRTY = /MAIN_CHECKOUT_DIRTY/
 const SYNC_CONFLICT = /SYNC_CONFLICT(?:: )?(.*)/
 const SYNC_DIRTY = /SYNC_WORKTREE_DIRTY(?:: )?(.*)/
 
-/** The TUI's wording for each land failure that has actionable copy. */
 export function landErrorText(err: unknown): string {
   const msg = errorText(err)
   if (LAND_CONFLICT.test(msg)) return tc("worktrees", "land.conflict", { files: msg })
@@ -38,10 +30,6 @@ export function landErrorText(err: unknown): string {
   return tc("worktrees", "land.failed", { error: msg })
 }
 
-/**
- * Preflight first, so a refusal (dirty base, empty branch) replaces the dialog instead of following a confirm.
- * `onLanded` runs after a successful land (the Worktrees page refetches its list).
- */
 export async function landFlow(
   model: AppModel,
   task: Pick<TaskRow, "id" | "title" | "branch" | "machine">,
@@ -63,7 +51,6 @@ export async function landFlow(
       probe.refusal === "MAIN_CHECKOUT_DIRTY"
         ? tc("worktrees", "land.dirtyBase")
         : landRefusalText(
-            // The TUI's `t` answers a missing key with the key itself, as the helper expects.
             (key, params) => {
               const text = tc("worktrees", key.replace(/^worktrees\./, ""), params)
               return text === key.replace(/^worktrees\./, "") ? key : text
@@ -76,7 +63,6 @@ export async function landFlow(
     return
   }
   const branch = task.branch || task.title
-  // A warning, not a gate: the owner's checklist is theirs to override.
   const unchecked = openTodos(model.tasks.get()?.tasks.find((row) => row.id === task.id) ?? {}).length
   dialog.set(
     <ConfirmDialog
@@ -85,7 +71,6 @@ export async function landFlow(
         tc("worktrees", probe.ahead === 1 ? "land.confirmBodyOne" : "land.confirmBody", {
           branch,
           landedOn: probe.landedOn,
-          // Never invent a count: `?` only when git printed a non-number.
           commits: probe.ahead ?? "?",
         }),
         ...(unchecked > 0 ? [t("files.landTodos", { count: unchecked })] : []),
@@ -106,10 +91,6 @@ export async function landFlow(
   )
 }
 
-/**
- * Landing a task that lives on another machine: there is no base checkout of it here to merge
- * into, so its branch is pushed from that machine and a PR opened (`publish`).
- */
 function publishFlow(
   model: AppModel,
   task: Pick<TaskRow, "id" | "title" | "branch">,
@@ -135,7 +116,6 @@ function publishFlow(
   )
 }
 
-/** No confirm: a merge from base is additive and `git merge --abort` undoes it. */
 export async function syncBaseFlow(model: AppModel, taskId: string): Promise<void> {
   try {
     const res = await model.client.request<{ baseRef: string; alreadyCurrent: boolean }>("task.syncBase", { taskId })
@@ -150,7 +130,6 @@ export async function syncBaseFlow(model: AppModel, taskId: string): Promise<voi
   }
 }
 
-/** `gh`'s stderr is multi-line (an error plus hints); a toast gets one line. */
 function firstLine(detail: string): string {
   return (
     detail
@@ -160,7 +139,6 @@ function firstLine(detail: string): string {
   )
 }
 
-/** Feed the failing CI logs to the task's engine; the prompt rides the bridge, never the page. */
 export async function fixChecksFlow(model: AppModel, taskId: string, sent: string): Promise<void> {
   try {
     const res = await model.client.request<{ outcome: "sent" | "none" | "unavailable"; detail?: string }>(
@@ -176,7 +154,6 @@ export async function fixChecksFlow(model: AppModel, taskId: string, sent: strin
   }
 }
 
-/** `o`: the task's worktree in the Mac's editor. Silent on success, like the TUI; its two toasts for the rest. */
 export async function openEditorFlow(model: AppModel, taskId: string): Promise<void> {
   try {
     const res = await model.client.request<{ outcome: "opened" | "noEditor" | "failed"; label?: string }>(
@@ -196,30 +173,18 @@ export async function openEditorFlow(model: AppModel, taskId: string): Promise<v
   }
 }
 
-/** Direct children of a task, archived ones included: a cascade deletes those too. */
 function childrenOf(model: AppModel, id: string): readonly TaskRow[] {
   const payload = model.tasks.get()
   return [...(payload?.tasks ?? []), ...(payload?.archived ?? [])].filter((task) => task.parentTaskId === id)
 }
 
-/**
- * Delete a task entry (and its worktree). The row leaves and the dialog closes on the click. The
- * first attempt is not forced: a worktree with uncommitted work is refused with DIRTY_WORKTREE, the
- * row comes back, and a second dialog asks for an explicit force, naming the refusal, as the TUI's
- * `deleteTaskFlow`. A `dir` task pins the
- * user's own directory, so only the entry goes. A task with child tasks offers both ends of the
- * daemon's choice: promote them (its default) or delete the whole subtree (`cascade`); a force
- * retry keeps whichever was picked.
- */
 export function deleteTaskDialog(model: AppModel, task: Pick<TaskRow, "id" | "title" | "label" | "branch" | "kind">) {
   const children = childrenOf(model, task.id)
   const hasChildren = children.length > 0
   const remove = (opts: { readonly force?: true; readonly cascade?: true }) =>
     model.act("task.delete", { taskId: task.id, ...opts }).then(() => {})
   const forceBody = (err: unknown) =>
-    // The title already names the task; its raw id is noise in the refusal.
     `${tc("worktrees", "delete.forceBody", { branch: task.branch || task.title })}\n\n${tc("worktrees", "delete.forceReason", { reason: errorText(err).replace(`task ${task.id} `, "") })}`
-  // The dialog closes on the click: the row is already gone, and a refusal comes back as its own question.
   const start = async (opts: { readonly force?: true; readonly cascade?: true }) => {
     remove(opts).catch((err) => {
       if (opts.force || !(err instanceof BridgeRequestError) || err.code !== "DIRTY_WORKTREE") {
@@ -257,12 +222,6 @@ export function deleteTaskDialog(model: AppModel, task: Pick<TaskRow, "id" | "ti
   )
 }
 
-/**
- * Row menu Archive / Unarchive (`archive-task-action.ts`): hide or restore the task. Nothing is
- * deleted, so the only questions are what happens to its listed children (move up, the focused
- * choice, or go with it) and the daemon's TASK_BUSY refusal (an engine still working or waiting on
- * you), where "Archive anyway" retries with force and keeps the choice.
- */
 export async function archiveFlow(model: AppModel, task: Pick<TaskRow, "id" | "label" | "archived">): Promise<void> {
   const archived = task.archived !== true
   const title = task.label
@@ -290,7 +249,6 @@ export async function archiveFlow(model: AppModel, task: Pick<TaskRow, "id" | "l
   }
   const children = archived ? (model.tasks.get()?.tasks ?? []).filter((row) => row.parentTaskId === task.id) : []
   if (children.length === 0) return attempt({})
-  // The dialog closes on the click; a busy refusal comes back as its own question.
   dialog.set(
     <ConfirmDialog
       title={tc("tasks", "confirm.childrenTitle", { title, count: String(children.length) })}
@@ -302,7 +260,6 @@ export async function archiveFlow(model: AppModel, task: Pick<TaskRow, "id" | "l
   )
 }
 
-/** The project header's Remove project: the repo and its tasks stay on disk, only the list entry goes. */
 export function forgetProjectDialog(model: AppModel, repo: string, title: string) {
   return (
     <ConfirmDialog

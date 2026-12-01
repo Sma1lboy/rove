@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test"
 
-// The i18n module reads browser globals at load.
 const g = globalThis as Record<string, unknown>
 Object.defineProperty(globalThis, "navigator", {
   configurable: true,
@@ -12,7 +11,6 @@ g.localStorage ??= {
   setItem: (k: string, v: string) => void memory.set(k, v),
   removeItem: (k: string) => void memory.delete(k),
 }
-// Another file may have swapped `t` for its key (Bun's module mocks outlive a file): compare through `t`.
 const { t } = await import("../src/i18n/index.ts")
 const { engineExitText, noticeText } = await import("../src/term-notice.tsx")
 

@@ -1,9 +1,3 @@
-/**
- * The by-state rail (Settings → Appearance → Task list): one list across every project, under the headers
- * needs you / working / ready / idle. A top-level task takes the most urgent state anywhere in its subtree,
- * so a parent whose child waits on a person surfaces with it, and its children stay nested under it. The
- * attempts of one compare round share the most urgent state of the round, so the round stays one block.
- */
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "./i18n/index.ts"
 import { repoLabel } from "./rail-labels.ts"
@@ -18,17 +12,11 @@ import {
   orderTasks,
 } from "./rail.ts"
 
-/** Most urgent first. */
 export const RAIL_STATES = ["needs", "working", "ready", "idle"] as const
 export type RailState = (typeof RAIL_STATES)[number]
 
 const KEY_PREFIX = "~state:"
 
-/**
- * What a task needs from a person, read as its row's mark reads: a prompt, a failure or an unread finished
- * turn is `needs`; a running engine is `working`. A task with no live signal falls to the daemon's own
- * group (`task.group`) and then its PR: one open, or work marked done, is `ready`.
- */
 export function stateOf(task: TaskRow): RailState {
   switch (task.rowStatus?.kind) {
     case "attention":
@@ -51,11 +39,9 @@ export function stateOf(task: TaskRow): RailState {
   return task.pr?.lifecycle === "open" || task.status === "done" ? "ready" : "idle"
 }
 
-/** The project a top-level row of the by-state list names, since it has no project header. */
 export const rowRepo = (task: TaskRow | undefined): string | undefined =>
   task && !isNoProject(task) ? repoLabel(task.repo) : undefined
 
-/** `tasks` split into one group per non-empty state, each task with its whole top-level block (see the file head). */
 function stateGroups(tasks: readonly TaskRow[], input: RailInput): ProjectGroup[] {
   const ordered = orderTasks(tasks, input.sort)
   const { children, nested } = indexChildren([{ repo: "", label: "", tasks: ordered }])
@@ -92,7 +78,6 @@ function stateGroups(tasks: readonly TaskRow[], input: RailInput): ProjectGroup[
   })
 }
 
-/** {@link railRows} for the by-state list: every project's rows (this machine's and each registered machine's) under state headers. */
 export function railStateRows(input: RailInput): { rows: NavRow[]; groups: ProjectGroup[] } {
   const known = new Set(input.machines.map((machine) => machine.alias))
   const tasks = [

@@ -1,4 +1,3 @@
-/** Files pane → checks section: the summary line, one row per check and a failed job's log. */
 export const CK = "flex flex-col gap-0.5 px-2 pb-2 font-mono text-meta"
 export const CK_HEAD = "flex items-start gap-2"
 export const CK_TOGGLE = "flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-left text-ink"
