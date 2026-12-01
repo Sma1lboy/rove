@@ -17,7 +17,6 @@ afterEach(() => {
   stopServers()
 })
 
-/** Relay + ingress (the listener `--preset relay` adds) + the bridge's agent, connected. */
 async function relayed() {
   const relay = startRelay()
   const root = mkdtempSync(join(tmpdir(), "rove-relay-web-"))
@@ -44,7 +43,6 @@ function tunnel(server: string, code = CODE): RelayTunnelClient {
   return client
 }
 
-/** One `{id, op}` request over a tunneled socket. */
 function call(sock: Awaited<ReturnType<RelayTunnelClient["openSocket"]>>, op: string) {
   const reply = Promise.withResolvers<{ ok: boolean; result?: { protocol?: number } }>()
   sock.onmessage = (data) => {
@@ -75,7 +73,6 @@ describe("--preset relay", () => {
 
   test("in the open sign-in mode a relayed socket still needs the token, though it dials from loopback", async () => {
     const open = { opens: () => true } as unknown as SignIn
-    // Control: the main listener lets this computer in with no token.
     expect(await upgradeStatus(`${start({ signIn: open }).url}ws`)).not.toBe(401)
     const ingress = start(relayIngressDeps({ signIn: open } as BridgeDeps))
     expect(await upgradeStatus(`${ingress.url}ws`)).toBe(401)
@@ -90,7 +87,6 @@ describe("--preset relay", () => {
 test("one relay agent per home: a live holder keeps it, a dead one's claim is taken over", () => {
   const dir = mkdtempSync(join(tmpdir(), "rove-relay-claim-"))
   expect(claimRelay(dir, process.pid)).toBe(true)
-  // A second bridge in the same home while the first lives.
   expect(claimRelay(dir, process.pid + 1)).toBe(false)
   expect(claimRelay(dir, process.pid)).toBe(true)
   const dead = Bun.spawnSync(["true"]).pid

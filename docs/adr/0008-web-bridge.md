@@ -1,0 +1,60 @@
+# ADR 0008 — Web bridge transport, auth and feeds
+
+- Status: accepted
+- Date: 2026-12-01
+
+## Context
+
+`packages/rove-bridge/src/` is the WebSocket and HTTP gateway between the Rove daemon, the PTY Host and browser or phone clients. User-facing protocol and security rules live in [`docs/WEB.md`](../WEB.md) and [`docs/IOS.md`](../IOS.md). These implementation rules were comments in that code until ADR 0004 moved them here; area ops are in ADR 0008b.
+
+## Decision
+
+### Auth, lockout and relay (`auth.ts`, `cf-access.ts`, `cli-args.ts`, `credential-sockets.ts`, `sign-in.ts`, `web-login.ts`, `web-password.ts`, `relay.ts`, `inbox-agent.ts`)
+
+1. `writeDevices` (`auth.ts`) and `writeOwnerOnly` (`web-password.ts`) write to a temp file and rename it with mode `0600`. `devices.json` rewrites on every connect and lockout counters rewrite on every failed login, so a torn write would otherwise sign every device out or clear an active lock.
+2. `readLockout` (`web-password.ts`) returns `globalLocked: true` when the counter file cannot be parsed. Failing open would let a corrupted file bypass password lockout.
+3. `startupCredentials` (`auth.ts`) calls `revokeAllDevices` before `addDevice`. Starting with `--rotate-token --device <name>` therefore leaves that new device valid while every older token stops working.
+4. `CredentialSockets` (`credential-sockets.ts`) tracks live sockets per credential and closes them with `SIGNED_OUT_CLOSE_CODE` (4401) on sign-out or revoke. Tokens are checked only at the WebSocket upgrade, so an open socket would otherwise stay subscribed after revocation; 4401 tells the browser not to reconnect.
+5. `hashPassword` and `verifyPassword` (`web-password.ts`) pass `maxmem: 256 * cost.N * cost.r` to `scrypt`. Node's default 32 MiB cap equals `128 * N * r` at `N = 2^15` and refuses the call.
+6. Login attempts in `web-login.ts` run through one serial `queue`, because each attempt reads, checks and rewrites the lockout counter file. `CF-Connecting-IP` is trusted for IP lockout only when `trustForwardedIp` is true and the socket peer is loopback; otherwise any caller could forge the header to split its failure count.
+7. `recordSuccess` (`web-password.ts`) clears only that IP's failure count while keeping the 24-hour global count. `logout` (`web-login.ts`) revokes only the presented device token and never the shared token.
+8. `createAccessVerifier` (`cf-access.ts`) rate-limits unknown-`kid` key refetches to `REFETCH_MIN_MS` (60 s) and allows `LEEWAY_S` (30 s) clock skew on `exp`/`nbf`/`iat`. Without the refetch floor, junk tokens could hammer Cloudflare's certs endpoint.
+9. `parseBridgeArgs` (`cli-args.ts`) refuses a value passed after `--set-password` without echoing it because an argv password is already in shell history, applies saved `BridgeConfig.publicHost` only to `--preset cf` so Tailscale never inherits a Cloudflare hostname, and rejects plain `http` in `relayOriginOf` outside loopback.
+10. `createSignIn` (`sign-in.ts`) refuses `open` when `config.json` fails to parse or carries legacy `requireToken`. Its `set` reads `wasOpen` before writing a new password because a password on disk immediately resolves as `password`; leaving `open` waits 1 s (`run.ts`) before closing `LOCAL_CREDENTIAL` sockets so the reply carrying the asking browser's new token flushes first.
+11. `relayIngressDeps` (`relay.ts`) overrides `signIn.opens` to return `false` on the relay's loopback ingress. The relay agent connects from `127.0.0.1` with no forwarding headers, so every relayed browser would otherwise pass `open` mode without a token.
+12. `runBridge` (`run.ts`) starts the relay only after the main server binds its port, and `claimRelay` (`relay.ts`) guards one relay and inbox agent per home via `relay-agent.pid` (treating `EPERM` from `process.kill(pid, 0)` as alive). Two agents on the same pairing code steal the room from each other and drop paired phones, and a duplicate bridge exiting on a busy port must not steal it first.
+13. `startInboxAgent` (`inbox-agent.ts`) backs off straight to `MAX_BACKOFF_MS` on WebSocket close code `4000` (another bridge took over the inbox) instead of fast-retrying, avoiding a takeover fight.
+
+### HTTP server, static files, push and theme bundles (`server.ts`, `web-static.ts`, `web-push.ts`, `push.ts`, `theme-bundle.ts`)
+
+14. `startBridgeServer` (`server.ts`) sets `maxRequestBodySize` to 2 MiB and `maxPayloadLength` to 8 MiB. The body cap bounds chunked POSTs (1 MiB routine webhook, 4 KiB login) before route checks run, and the frame cap leaves headroom above 512 KiB raw (~700 KiB base64) terminal replays and 5 MiB attachments.
+15. `startBridgeServer` echoes `Sec-WebSocket-Protocol: rove.v1` (`WEB_SUBPROTOCOL`) when `offersWebSubprotocol` matches, because browsers drop a WebSocket if the server does not select one of its offered subprotocols.
+16. `serveWebFile` (`web-static.ts`) sends `immutable` caching for hashed files under `assets/` and `no-cache` for the app shell so rebuilds take effect, and strips `SECURITY_HEADERS`'s CSP from the relay shell because that page carries its own hash-pinned CSP.
+17. `PUSH_HOSTS` (`web-push.ts`) allowlists browser push service domains because the client supplies the endpoint URL the bridge POSTs to; without it a client could probe LAN or loopback ports. `VAPID_SUBJECT` uses `https://rove.run` (never the owner's email) because Apple requires a `sub` claim, and `encryptPayload` appends `0x02` as the RFC 8291 single-record delimiter.
+18. `PushHub` (`push.ts`) subscribes to `deps.feed` only while at least one subscription exists so idle bridges pay no feed work, seeds state on the first snapshot without sending so restarts never replay old alerts, drops endpoints on HTTP 404/410, and lets only the subscribing credential remove an endpoint. If `push.json` is unreadable it regenerates keys so browsers resubscribe.
+19. `bundleThemePackage` (`theme-bundle.ts`) resolves `pack.dir` with `realpathSync` so symlinked theme directories stay inside `packRoot` when `Bun.build` returns real paths, confines relative imports to `packRoot`, and maps `^react$` to virtual path `"host-react"` rather than `"react"` because Bun's bundler wraps a module named `"react"` as CommonJS and drops the shim's exports.
+
+### Daemon connections and feeds (`run.ts`, `ops/api.ts`, `feed.ts`, `tasks-patch.ts`, `row-status.ts`, `dispatch-feed.ts`, `notices.ts`, `panels.ts`, `prompts.ts`, `tab-feed.ts`, `session-titles.ts`, `rove-ops.ts`, `task-rows.ts`, `transcript-feed.ts`)
+
+20. `runBridge` (`run.ts`) deletes `ROVE_TASK_ID` and `ROVE_TAB_ID` from `process.env` at startup. The bridge acts for remote clients, not the Rove tab that launched it; inherited ids would stamp that tab as every new task's dispatcher.
+21. `runBridge` opens three separate daemon sockets: `RemoteOrchestrator` connects as `gui` to keep the daemon alive, `verbClient` runs `rove api` verbs so a verb subscribing as `pane` cannot demote the `gui` role, and `statusClient` stays long-lived for `RowStatusFeed` and `DispatchFeed` because the daemon keys `ui.viewing` by socket and clears reports on close.
+22. `acrossDaemonRestart` (`ops/api.ts`) retries connection-refused errors during a restart window because a refused connect means the request never left. `createBridgeApi` inspects `--task-id` in argv and forwards remote tasks via `forwardVerb` so verb-backed ops work across machines unchanged.
+23. `TaskFeed` (`feed.ts`) paces reads by read cost (`READ_SHARE = 0.2`, capped at `MAX_WAIT_MS = 250`) instead of a fixed debounce; an idle feed reads at once, while a 2 ms read waits 8 ms instead of delaying updates by 250 ms. `TaskFeed.current` ages `activity.forMs` by time elapsed since the cached read so clients stay immune to host/phone clock skew.
+24. `rowKey` (`tasks-patch.ts`) zeroes `activity.forMs` before calling native `JSON.stringify` instead of using a replacer function, which slows serialization fivefold. `activity.since` stays in the key so a new episode in the same state still pushes; at 10,000 tasks the full list is 5.9 MB, so patch clients receive only changed rows keyed by `rev`.
+25. `RowStatusFeed` (`row-status.ts`) and `DispatchFeed` (`dispatch-feed.ts`) take the highest `rev` on live pushes, but `resync` accepts the daemon's snapshot unconditionally because a restarted daemon counts `rev` from zero. `RowStatusFeed.resync` then re-sends every viewer's `ui.viewing` state.
+26. `NoticeFeed` (`STALE_NOTICE_MS = 10_000`), `PanelFeed` (`panels.ts`) and `PromptFeed` (`STALE_PROMPT_MS = 600_000`, above the daemon's 600 s timeout) drop seen or stale events because the daemon replays its latest event on reconnect. `PanelFeed` keys dedupe on `[at, taskId, view, url, path]` because two requests can share a millisecond.
+27. `TabFeed` (`tab-feed.ts`) diffs `terminalTabs.<taskId>` snapshots (debounced by `TABS_DEBOUNCE_MS = 200` in `run.ts` for TUI write bursts) alongside `tabs.changed`, because tab changes do not move task rows in `TaskFeed`. `SessionTitles` (`session-titles.ts`) polls `pty.list` on one shared PTY Host socket every `SESSION_TITLES_POLL_MS` (2 s) only while clients listen, because the host pushes output only to attached sockets.
+28. `createRoveOps` (`rove-ops.ts`) caches the PATH-scanning `engine-list` for `ENGINE_CACHE_MS` (60 s) with single-flight `engineLoad` while reading `enabled` fresh on every call so Settings toggles apply at once. Disabled engines stay in `engines.list` (`enabled: false`) so existing tasks keep their name, and `tabRows` resolves names without running the slow cold binary probe.
+29. `taskRows` (`task-rows.ts`) groups archived tasks apart from active ones so hidden tasks never fold or rank visible rows, and `remoteRowStatus` marks remote rows `liveness: false` because the hub relays task `engine-state` without remote PTY host liveness.
+30. `TranscriptFeed` (`transcript-feed.ts`) starts local file watchers on first subscriber and tears them down on last unsubscribe. When a poke finds no new messages, it re-reads the newest history entry (`limit: 1`) because streamed in-flight chunks grow the tail message in place without advancing the count; `SOURCE_CHANGED` re-resolves the watched file and sends a `reset: true` page.
+
+### Terminal forwarding and flow control (`terminal.ts`, `terminal-flow.ts`, `server.ts`)
+
+31. `TerminalForwarder` (`terminal.ts`) owns one PTY Host socket per client connection so `close()` detaches every watched session at once, refuses keys missing from `pty.list` because `pty.open` on a missing key spawns an unwanted bare shell, and uses `pty.peek` for freeze-restored (`restored: true`) sessions because `pty.open` would respawn them.
+32. In `server.ts`, `term.attach` auto-revives a dead non-split tab and detaches any restored corpse first so its exit cannot race onto the page as the new session's exit; `TASK_ARCHIVED` is never revived. `terminalFor` removes a rejected `openMachinePty` promise from `conn.machineTerminals` so transient machine failures retry on the next attach.
+33. A size-less attach never resizes the shared PTY. On older hosts without `cols`/`rows` on open or `pty.size` pushes, `TerminalForwarder` polls `pty.peek` every `SIZE_POLL_MS` (1 s) with `sinceOffset` to avoid transferring the whole ring, and stops polling as soon as a `pty.size` push arrives.
+34. `TermFlow` (`terminal-flow.ts`) pauses live `term.data` past `FLOW_HIGH` (1,000,000 unacked base64 chars, ~730 KiB raw, ~130 ms browser parse) so floods do not queue tens of megabytes or hit Bun's silent backpressure drops. Once `unacked` reaches 0, or after `STALL_MS` (3 s) in case a frame was dropped and can never be acked, it resyncs via `pty.peek` (`term.reset`), holding mid-peek frames and forwarding only those with `offset` past the peek's cut; older hosts without `offset` skip flow control.
+
+## Consequences
+
+`claimRelay` checks only `process.kill(pid, 0)` on `relay-agent.pid`: if a bridge crashes and the OS reuses that pid for an unrelated process, a new bridge leaves the claim alone until that process exits.

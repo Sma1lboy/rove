@@ -29,7 +29,6 @@ describe("a task on another machine", () => {
     expect(opened).toEqual(["mac"])
     expect(far.calls.map(([name]) => name)).toEqual(["pty.list", "pty.open", "pty.write", "pty.resize", "pty.detach"])
     expect(far.calls[1]?.[1]).toMatchObject({ key: "T1::tab-1", cwd: "/Users/me/wt" })
-    // This machine's PTY host never saw it.
     expect(h.pty.calls).toEqual([])
   })
 

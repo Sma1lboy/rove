@@ -1,10 +1,3 @@
-/**
- * Ops that open a tab running something the Mac resolves itself: a file in the user's configured
- * editor, a plugin pane, a viewport onto another task's session. Each is one `rove api tab-new`;
- * the client names a worktree-relative file, an installed pane or a task, never a command or an
- * executable. The editor comes from the Mac's own Settings, the pane's argv from its plugin manifest.
- */
-
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
 import { listPaneLaunches } from "@sma1lboy/rove-daemon/plugins/pane-command"
@@ -22,7 +15,6 @@ interface PaneRow {
 }
 
 export const launchDeps = {
-  /** Panes of enabled plugins, without their argv (that never leaves the Mac). */
   panes(): readonly PaneRow[] {
     return listPaneLaunches({ socketPath: defaultDaemonSocketPath(), binPath: ROVE_PRODUCT_NAME }).map((p) => ({
       id: `${p.pluginId}.${p.paneId}`,

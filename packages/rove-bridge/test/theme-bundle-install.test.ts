@@ -19,7 +19,6 @@ let built = ""
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), "rove-bundle-"))
   process.env.ROVE_HOME_DIR = home
-  // What rove.run serves, built the way the deploy builds it.
   built = join(home, "site")
   execFileSync("node", [join(REPO, "packages/rove-landing/scripts/build-theme-packages.mjs"), "--out", built])
 })

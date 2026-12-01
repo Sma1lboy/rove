@@ -43,7 +43,6 @@ async function setup(withPassword = true, extra: Partial<WebLoginOptions> = {}) 
   return { h, http, post, lines, devicesPath, dir }
 }
 
-/** Sends each request only after the last one answered: the lockout counts them in order. */
 async function inTurn(requests: Array<() => Promise<Response>>): Promise<Array<{ status: number; body: unknown }>> {
   const replies: Array<{ status: number; body: unknown }> = []
   for (const send of requests) {
@@ -63,7 +62,6 @@ describe("POST /login", () => {
     expect(listDevices(s.devicesPath).map((d) => d.name)).toEqual([device])
     const ws = await connect(s.h.url, { Authorization: `Bearer ${token}` })
     expect((await ws.call("hello")).ok).toBe(true)
-    // A second login gets its own token, not the first one's.
     const again = (await (await s.post("/login", { password: PASSWORD })).json()) as { device: string }
     expect(again.device).not.toBe(device)
     expect(s.lines.join("\n")).not.toContain(PASSWORD)
@@ -78,7 +76,6 @@ describe("POST /login", () => {
     const fifth = await s.post("/login", { password: "wrong-4" })
     expect(fifth.status).toBe(429)
     expect(((await fifth.json()) as { retryAfterSeconds: number }).retryAfterSeconds).toBe(900)
-    // Locked: even the right password is refused now.
     expect((await s.post("/login", { password: PASSWORD })).status).toBe(429)
     expect(listDevices(s.devicesPath)).toEqual([])
     const log = s.lines.join("\n")
@@ -119,7 +116,6 @@ describe("POST /login", () => {
       body: JSON.stringify({ password: PASSWORD }),
     })
     expect(noOrigin.status).toBe(403)
-    // The configured tunnel name is this page.
     expect((await s.post("/login", { password: PASSWORD }, { Origin: "https://rove.example.com" })).status).toBe(200)
     expect(listDevices(s.devicesPath)).toHaveLength(1)
   })
@@ -132,7 +128,6 @@ describe("POST /login", () => {
         (_, i) => () => plain.post("/login", { password: "x-wrong-x" }, { "CF-Connecting-IP": `203.0.113.${i}` }),
       ),
     )
-    // Forged headers do not split the count: the socket address got locked.
     expect((await plain.post("/login", { password: PASSWORD }, { "CF-Connecting-IP": "203.0.113.99" })).status).toBe(
       429,
     )
@@ -166,7 +161,6 @@ describe("POST /logout", () => {
     const s = await setup()
     const { token } = (await (await s.post("/login", { password: PASSWORD })).json()) as { token: string }
     const other = (await (await s.post("/login", { password: PASSWORD })).json()) as { token: string }
-    // A socket the device already holds is closed by the sign-out, not left live.
     const live = await connect(s.h.url, { Authorization: `Bearer ${token}` })
     expect((await live.call("hello")).ok).toBe(true)
     const closed = new Promise<number>((resolve) => live.ws.addEventListener("close", (ev) => resolve(ev.code)))

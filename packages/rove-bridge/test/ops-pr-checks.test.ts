@@ -73,7 +73,6 @@ describe("pr.checks", () => {
       ["build", "pending", null, "13"],
       ["lint", "pass", 42_000, "11"],
     ])
-    // GitHub's zero date on a running check means "not finished", not a finish time.
     const at = (iso: string) => Date.parse(iso)
     expect(res.checks.map((c) => [c.name, c.startedAt, c.completedAt])).toEqual([
       ["test", at("2026-01-01T00:00:00Z"), at("2026-01-01T00:03:12Z")],

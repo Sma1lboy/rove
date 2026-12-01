@@ -6,7 +6,6 @@ import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/protoc
 import { BridgeError } from "../protocol.ts"
 import type { BridgeApi } from "./types.ts"
 
-/** Rethrow with the refusal's stable `code` and its recovery data kept on the wire. */
 function asBridgeError(err: unknown, fallback: string): BridgeError {
   const code = err && typeof err === "object" && "code" in err ? err.code : undefined
   const data = err instanceof ApiError ? err.data : undefined
@@ -19,10 +18,6 @@ function asBridgeError(err: unknown, fallback: string): BridgeError {
 
 const DAEMON_WAIT_MS = 10_000
 
-/**
- * A refused connect means the request never left, so any verb is safe to resend: a daemon restart
- * is a few seconds with no socket. Past the wait the caller is told the daemon is away.
- */
 async function acrossDaemonRestart<T>(run: () => Promise<T>, waitMs: number): Promise<T> {
   const deadline = Date.now() + waitMs
   for (;;) {
@@ -36,13 +31,11 @@ async function acrossDaemonRestart<T>(run: () => Promise<T>, waitMs: number): Pr
   }
 }
 
-/** Tasks of the other registered machines, and how to run a verb inside one of them (`forwardVerb`). */
 export interface RemoteVerbs {
   machineOf(taskId: string): string | undefined
   forward(alias: string, verb: string, params: ApiParams): Promise<ApiEnvelope>
 }
 
-/** The `--task-id` an argv names, in either `--task-id X` or `--task-id=X` form. */
 function taskIdOf(argv: readonly string[]): string | undefined {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
@@ -52,11 +45,6 @@ function taskIdOf(argv: readonly string[]): string | undefined {
   return undefined
 }
 
-/**
- * `rove api` verbs and daemon RPCs through one daemon client. A verb whose
- * `--task-id` lives on another machine runs inside THAT machine's daemon, so
- * every op built on verbs (tabs, review, send) serves a remote task unchanged.
- */
 export function createBridgeApi(
   client: RoveDaemonClient,
   remote?: RemoteVerbs,
@@ -87,7 +75,6 @@ export function createBridgeApi(
         throw new BridgeError(code, message, data)
       }
       try {
-        // In-process result of a `rove api` verb whose shape docs/API.md pins.
         return (await invokeVerb(name, argv, { client })) as T
       } catch (err) {
         throw asBridgeError(err, "RPC_ERROR")

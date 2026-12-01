@@ -1,5 +1,3 @@
-/** The extended op allowlist: area tables, merged. An op not named here (or in core `OPS`) is UNKNOWN_OP. */
-
 import { BridgeError } from "../protocol.ts"
 import { connectorOps } from "./connectors.ts"
 import { contextOps } from "./context.ts"
@@ -37,7 +35,6 @@ import { voiceOps } from "./voice.ts"
 import { welcomeOps } from "./welcome.ts"
 import { WORKSPACE_OPS } from "./workspace.ts"
 
-/** Merge area tables; a name registered twice is a programming error, caught at startup and in tests. */
 export function mergeOpTables(...tables: readonly OpTable[]): OpTable {
   const merged: Record<string, OpTable[string]> = {}
   for (const table of tables) {

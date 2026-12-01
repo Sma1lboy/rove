@@ -1,14 +1,3 @@
-/**
- * Web Push for pages that are closed: the bridge keeps each browser's subscription in
- * `bridge/push.json` (owner-only, with the VAPID keypair it signs with) and, when a task crosses into
- * done / needs you / error, sends the subscribed browsers a push. The edge is the page's own
- * (`attentionEdges` + `attentionKindFor`, as notify.ts) and so is the switch (`crossTask`).
- *  - A subscription is tied to the credential its page connected with (a device token, or the shared
- *    token's hash): revoke the device or rotate the token and its pushes stop.
- *  - While any page is on screen, nothing is pushed: that page notifies itself.
- *  - The first task list after start only seeds, so a restart does not replay old episodes.
- */
-
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync } from "node:fs"
 import { type NotificationKind, attentionEdges, attentionKindFor } from "@sma1lboy/rove-core/lib/notify-state.ts"
@@ -17,7 +6,6 @@ import type { TasksPayload } from "./protocol.ts"
 import { writeOwnerOnly } from "./web-password.ts"
 import { type PushTarget, type VapidKeys, fromB64url, generateVapidKeys, isPushEndpoint, sendPush } from "./web-push.ts"
 
-/** What a page subscribed as: a device's name, or `token:<hash>` for the shared link. */
 export type Credential = string
 
 interface StoredSubscription extends PushTarget {
@@ -30,7 +18,6 @@ interface PushFile {
   readonly subscriptions: readonly StoredSubscription[]
 }
 
-/** The payload a service worker shows: no message text beyond the task's own title. */
 export interface PushMessage {
   readonly taskId: string
   readonly kind: NotificationKind
@@ -45,9 +32,7 @@ export const sharedCredential = (token: string): Credential =>
 export interface PushHubDeps {
   readonly path: string
   readonly feed: { subscribe(listener: (payload: TasksPayload) => void): () => void }
-  /** The cross-task notification switch, read at send time. */
   readonly crossTask: () => boolean
-  /** Whether a stored credential still opens a socket today. */
   readonly credentialValid: (credential: Credential) => boolean
   readonly send?: (target: PushTarget, message: PushMessage, vapid: VapidKeys) => Promise<number>
   readonly now?: () => Date
@@ -79,7 +64,6 @@ export class PushHub {
     this.save([...others, { ...target, credential, createdAt: now }])
   }
 
-  /** Only the credential that subscribed an endpoint (or a revoked one, at send time) removes it. */
   unsubscribe(endpoint: unknown, credential: Credential): boolean {
     const before = this.file.subscriptions
     const after = before.filter((s) => !(s.endpoint === endpoint && s.credential === credential))
@@ -92,13 +76,11 @@ export class PushHub {
     return this.file.subscriptions.some((s) => s.endpoint === endpoint && s.credential === credential)
   }
 
-  /** A connection's `ui.viewing`: on screen while it reports a task. */
   setVisible(viewer: string, visible: boolean): void {
     if (visible) this.visible.add(viewer)
     else this.visible.delete(viewer)
   }
 
-  /** Read the task list only while someone is subscribed: the feed recomputes for every listener. */
   private follow(): void {
     const want = this.file.subscriptions.length > 0
     if (want && !this.unsubscribeFeed) {
@@ -126,7 +108,6 @@ export class PushHub {
         live.map(async (s) => {
           try {
             const status = await send(s, message, this.file.vapid)
-            // The browser dropped the subscription (uninstalled, permission revoked).
             if (status === 404 || status === 410) gone.add(s.endpoint)
             else if (status >= 400) this.deps.log?.(`[rove-bridge] push ${new URL(s.endpoint).host}: HTTP ${status}`)
           } catch (err) {
@@ -144,9 +125,7 @@ export class PushHub {
         const raw = JSON.parse(readFileSync(this.deps.path, "utf8")) as PushFile
         if (raw?.vapid?.publicKey && raw.vapid.privateKey && Array.isArray(raw.subscriptions)) return raw
       }
-    } catch {
-      // Unreadable: start over with fresh keys; every browser subscribes again.
-    }
+    } catch {}
     const fresh: PushFile = { vapid: generateVapidKeys(), subscriptions: [] }
     writeOwnerOnly(this.deps.path, `${JSON.stringify(fresh, null, 2)}\n`)
     return fresh
@@ -159,7 +138,6 @@ export class PushHub {
   }
 }
 
-/** A browser's `PushSubscription.toJSON()`, checked: a known push service, a P-256 key, a 16-byte secret. */
 function parseSubscription(raw: unknown): PushTarget {
   const sub = raw as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null
   const endpoint = sub?.endpoint

@@ -1,14 +1,7 @@
-/**
- * `task.spawn`'s `commandFrom`: start the new task on the launch command another task already carries
- * (Retry keeps a task's custom `--command`). The string is read from that task on this Mac and never
- * comes from the client, so it stays inside the rule that a phone authors no command the Mac runs.
- */
-
 import { BridgeError } from "../protocol.ts"
 import { flag, taskId } from "./args.ts"
 import type { Args, OpContext } from "./types.ts"
 
-/** The source task's raw launch command, or null when `commandFrom` is absent. Refuses every shape it can't honour. */
 export async function commandFromTask(
   args: Args,
   ctx: OpContext,

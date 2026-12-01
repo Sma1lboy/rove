@@ -39,7 +39,6 @@ async function run(table: OpTable, op: string, args: Record<string, unknown> = {
 
 const get = async (doc: unknown) => (await run(ops(doc), "keybindings.get")) as Got
 
-/** A dep that records what it was handed and says it worked. */
 function recorder() {
   const seen: string[] = []
   return {

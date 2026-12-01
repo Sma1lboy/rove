@@ -1,9 +1,3 @@
-/**
- * Workspace ops: split panes inside one terminal tab (the TUI's ctrl+\ / ctrl+= /
- * ctrl+w / F2 / F5 on a split). One op, one `rove api tab-split` call; the shell a
- * new pane runs is always the login shell, so nothing here carries a command line.
- */
-
 import { BridgeError, optInt } from "../protocol.ts"
 import { flag, oneOf, optOneOf, tabId, taskId } from "./args.ts"
 import type { OpTable } from "./types.ts"
@@ -18,7 +12,6 @@ function leafId(a: Readonly<Record<string, unknown>>): string | undefined {
   return v
 }
 
-/** One line, may be empty (an empty name clears back to the default). */
 function paneTitle(a: Readonly<Record<string, unknown>>): string {
   const v = a.title
   if (v === undefined || v === null) return ""

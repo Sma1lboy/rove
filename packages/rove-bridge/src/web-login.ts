@@ -1,10 +1,3 @@
-/**
- * `POST /login` and `POST /logout` for the browser client. Login is a door in front of the token,
- * not a second kind of credential: a right password mints a fresh device token (`auth.ts`
- * devices), which the page then uses exactly like a `#token=` link. Without a stored password
- * `/login` does not exist and the page behaves as before.
- */
-
 import { addDevice, browserOriginAllowed, deviceOf, listDevices, presentedToken, revokeDevice } from "./auth.ts"
 import {
   type Lock,
@@ -22,22 +15,16 @@ import {
 export interface WebLoginOptions {
   readonly bridgeDir: string
   readonly devicesPath: string
-  /** The tunnel hostname the page is served under, if any (`--public-host`). */
   readonly publicHost: string | null
-  /** True when a configured tunnel (cf preset or `--public-host`) puts `CF-Connecting-IP` in front. */
   readonly trustForwardedIp: boolean
-  /** Password sign-in is the mode in force (`sign-in.ts`); absent = whenever a password is set. */
   readonly enabled?: () => boolean
   readonly log: (line: string) => void
   readonly now?: () => number
-  /** Wait added to every failed attempt; tests pass 0. */
   readonly failureDelayMs?: () => number
-  /** A device's token was just revoked: end the sockets it still holds. */
   readonly onRevoked?: (device: string) => void
 }
 
 export interface WebLogin {
-  /** A response for `/login` or `/logout`, or null when `req` is neither (or no password is set). */
   handle(req: Request, peer: string): Promise<Response | null>
 }
 
@@ -50,7 +37,6 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers },
   })
 
-/** `web-login-20261022-141503` in UTC; a second login in the same second gets a suffix. */
 export function loginDeviceName(devicesPath: string, now: Date, prefix = "web-login"): string {
   const stamp = now.toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15)
   const taken = new Set(listDevices(devicesPath).map((d) => d.name))
@@ -65,7 +51,6 @@ export function createWebLogin(opts: WebLoginOptions): WebLogin {
   const paths = webPasswordPaths(opts.bridgeDir)
   const now = opts.now ?? Date.now
   const delay = opts.failureDelayMs ?? (() => 300 + Math.floor(Math.random() * 200))
-  // Attempts run one at a time: each reads, checks and rewrites the counter file.
   let queue: Promise<unknown> = Promise.resolve()
   const serial = <T>(fn: () => Promise<T>): Promise<T> => {
     const run = queue.then(fn, fn)
@@ -75,14 +60,12 @@ export function createWebLogin(opts: WebLoginOptions): WebLogin {
 
   const clientIp = (req: Request, peer: string): string => {
     const forwarded = req.headers.get("cf-connecting-ip")?.trim()
-    // Only a loopback peer can be cloudflared; anyone else could forge the header.
     if (opts.trustForwardedIp && forwarded && LOOPBACK.test(peer) && /^[0-9A-Fa-f:.]{2,45}$/.test(forwarded)) {
       return forwarded
     }
     return peer
   }
 
-  /** Same-origin only: no CORS, and a browser on another site is refused even with the right password. */
   const sameOrigin = (req: Request): boolean => {
     const origin = req.headers.get("origin")
     if (origin === null || !browserOriginAllowed(origin, req.headers.get("host"), opts.publicHost)) return false
@@ -158,7 +141,6 @@ export function createWebLogin(opts: WebLoginOptions): WebLogin {
     }
   }
 
-  /** Revokes the device token the request presents; the shared token is never revoked here. */
   function logout(req: Request, peer: string): Response {
     if (!sameOrigin(req)) return json(403, { error: "forbidden" })
     const device = deviceOf(opts.devicesPath, presentedToken(req))
@@ -176,7 +158,6 @@ export function createWebLogin(opts: WebLoginOptions): WebLogin {
       if (path !== "/login") return null
       if (opts.enabled?.() === false) return null
       if (!readPassword(paths.password)) return null
-      // The page asks this before it has a token, to pick the login screen over the link prompt.
       if (req.method === "GET") return json(200, { password: true })
       if (req.method === "POST") return login(req, peer)
       return json(405, { error: "method not allowed" }, { Allow: "GET, POST" })

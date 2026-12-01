@@ -1,11 +1,3 @@
-/**
- * `theme.hosted` / `theme.install`: the themes and theme packages served from rove.run (not bundled),
- * resolved to palettes so a page can preview one before it is installed, and installed by name into
- * `<state dir>/themes/` through the same parse and write as `rove theme add`. Only the hosted names
- * are accepted: a page never makes the Mac fetch or write a URL of its choosing. `theme.hosted` also
- * names that directory, which the page hands to an agent asked to write a theme.
- */
-
 import { BUNDLED_THEME_JSONS } from "@sma1lboy/rove-core/theme/bundled.ts"
 import {
   HOSTED_THEMES,
@@ -28,7 +20,6 @@ import type { OpTable } from "./types.ts"
 
 export interface HostedThemeDeps {
   readonly fetchText: (url: string) => Promise<string>
-  /** Names in `<state dir>/themes/`. */
   readonly installed: () => readonly string[]
   readonly write: (name: string, theme: ThemeJson) => void
   readonly writePackage: (name: string, bundle: ThemePackageBundle) => void
@@ -51,7 +42,6 @@ const realDeps: HostedThemeDeps = {
   },
 }
 
-/** One catalogue entry: a plain theme, or a package with the bundle its install writes. */
 interface Entry {
   readonly theme: ThemeJson
   readonly bundle?: ThemePackageBundle
@@ -63,7 +53,6 @@ const CATALOGUE: readonly { readonly name: string; readonly url: string; readonl
   ...HOSTED_THEME_PACKAGES.map((name) => ({ name, url: hostedThemePackageUrl(name), isPackage: true })),
 ]
 
-/** A fetched bundle as an entry; its manifest is checked here so a broken one is never offered. */
 function packageEntry(text: string): Entry {
   const bundle = parseThemePackageBundle(text)
   const checked = validateThemePackage(bundle.theme, (base) => BUNDLED_THEME_JSONS[base])
@@ -72,7 +61,6 @@ function packageEntry(text: string): Entry {
 }
 
 export function createHostedThemeOps(deps: HostedThemeDeps): OpTable {
-  // A theme's file does not change between releases of the site; one fetch per bridge is enough.
   const cache = new Map<string, Entry>()
   const load = async (item: (typeof CATALOGUE)[number]): Promise<Entry> => {
     const known = cache.get(item.name)

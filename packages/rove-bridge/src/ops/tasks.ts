@@ -1,8 +1,3 @@
-/**
- * The tasks-area op table: reads here, writes in `tasks-write.ts`. Each op wraps one verb,
- * RPC or helper (see `wraps`); nothing forwards a caller-chosen verb or argv.
- */
-
 import type { TaskExtraRepo, TaskPRStatus } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { rollupPr } from "@sma1lboy/rove-daemon/task-tree"
@@ -14,7 +9,6 @@ import { knownRepo, taskOpDeps } from "./tasks-shared.ts"
 import { TASK_WRITE_OPS } from "./tasks-write.ts"
 import type { Args, OpContext, OpSpec, OpTable } from "./types.ts"
 
-/** A dead tab's captured output, newest end kept, capped for the phone. */
 const TAIL_MAX = 2000
 
 function read(wraps: string, run: OpSpec["run"]): OpSpec {
@@ -47,10 +41,6 @@ interface GetTaskResult {
   }
 }
 
-/**
- * The engine id the task launches as, which Retry, Run again and Change engine re-pick. `vendor` is only the
- * protocol: a preset like `claudecpa` stores `vendor: claude`, and re-picking that runs plain `claude`.
- */
 async function engineIdOf(t: GetTaskResult["task"], ctx: OpContext): Promise<string | undefined> {
   if (!t.command || t.command === t.vendor) return t.vendor
   const res = await ctx.api.verb<{ engines?: EngineRow[] }>("engine-list", []).catch(() => undefined)
@@ -80,7 +70,6 @@ async function taskGet(args: Args, ctx: OpContext): Promise<unknown> {
       ...(t.prompt ? { prompt: t.prompt } : {}),
       ...(t.baseRef ? { baseRef: t.baseRef } : {}),
       ...(t.groupId ? { groupId: t.groupId } : {}),
-      // The other repos of a multi-repo task, in pick order, each with the ref it was cut from.
       ...(t.extraRepos?.length
         ? { extraRepos: t.extraRepos.map((r) => ({ repo: r.repo, ...(r.baseRef ? { baseRef: r.baseRef } : {}) })) }
         : {}),
@@ -129,7 +118,6 @@ interface CollectRow {
   readonly tabs: readonly CollectTab[]
 }
 
-/** `collect`'s first row, trimmed to what a phone's info screen draws. */
 async function taskInfo(args: Args, ctx: OpContext): Promise<unknown> {
   const id = taskId(args)
   const res = await ctx.api.verb<{ tasks?: readonly CollectRow[] }>("collect", [flag("task-ids", id)])
@@ -178,7 +166,6 @@ async function worktreeAdoptable(args: Args, ctx: OpContext): Promise<unknown> {
   return { worktrees: res.worktrees ?? [], unreadable: res.unreadable ?? [] }
 }
 
-/** Rows an older Rove added by itself for worktrees made outside it. */
 async function worktreeLegacyAdopted(_args: Args, ctx: OpContext): Promise<unknown> {
   const res = await ctx.api.rpc<{
     tasks?: ReadonlyArray<{ id: string; title: string; repo: string; worktreePath: string }>

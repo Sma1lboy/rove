@@ -1,11 +1,3 @@
-/**
- * The bridge's only network surface: one WebSocket endpoint, plus (under
- * `rove --web`) the browser client's static files. The token is checked at the
- * HTTP upgrade, before a socket exists; every frame afterwards rides that
- * authenticated socket and may only name a core op from `OPS` or an area op
- * registered in `ops/index.ts`. There is no other path to an op.
- */
-
 import { hostname as osHostname } from "node:os"
 import { TASK_ARCHIVED } from "@sma1lboy/rove-core/lib/api-error.ts"
 import { type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -53,7 +45,6 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
     conn.terminal ??= new TerminalForwarder(deps.openPty(), (frame) => ws.send(frame))
     return conn.terminal
   }
-  /** The forwarder for the machine a task lives on: this one's, or that machine's PTY host. */
   const terminalFor = async (taskId: string): Promise<TerminalForwarder> => {
     const alias = ops.machineOf?.(taskId)
     if (alias === undefined) return terminal()
@@ -62,7 +53,6 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
     let pending = conn.machineTerminals.get(alias)
     if (!pending) {
       pending = open(alias).then((pty) => new TerminalForwarder(pty, (frame) => ws.send(frame)))
-      // A failed open is not cached: the next attach retries once the machine is back.
       pending.catch(() => conn.machineTerminals.delete(alias))
       conn.machineTerminals.set(alias, pending)
     }
@@ -75,13 +65,10 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
       deps.phones?.seen(conn.credential, optStr(a, "userAgent"))
       return {
         protocol: BRIDGE_PROTOCOL_VERSION,
-        // The verb contract `api.invoke` speaks; the same number as `rove api schema`.
         apiVersion: ROVE_API_VERSION,
         roveVersion: deps.roveVersion,
         host: osHostname(),
-        // What the owner calls this computer (the phone's computer switch); `host` stays the network name.
         name: computerName(),
-        // Where this page is, as the bridge saw the upgrade: a remote page cannot load the agent's localhost.
         peer: conn.peer,
       }
     case "api.invoke": {
@@ -99,8 +86,6 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
       throw new BridgeError(envelope.error.code, envelope.error.message, envelope.error)
     }
     case "tasks.subscribe": {
-      // Snapshot first: subscribing before the read would also push it. Cached (only the
-      // first subscriber pays a read), with `forMs` aged to now — see `TaskFeed.current`.
       const snapshot = await deps.feed.current()
       conn.unsubscribeTasks ??= deps.feed.subscribe(taskPusher((frame) => ws.send(frame), a.patches === true))
       conn.unsubscribeTabs ??= deps.tabs?.subscribe((taskIds) => ws.send(pushEvent("tabs", { taskIds }))) ?? null
@@ -142,8 +127,6 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
       const cols = optInt(a, "cols", 10, 1000)
       const rows = optInt(a, "rows", 4, 500)
       if ((cols === undefined) !== (rows === undefined)) throw new BridgeError("BAD_ARGS", "cols and rows go together")
-      // A viewport tab attaches the session it shows, not one under its own id. Another
-      // machine's tab state lives there, so its tabs attach as they are.
       const remote = ops.machineOf?.(taskId) !== undefined
       const shown = remote ? null : ops.viewedSession(taskId, tabId)
       const target = shown?.taskId ?? taskId
@@ -153,9 +136,6 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
       const size = cols !== undefined && rows !== undefined ? { cols, rows } : undefined
       const acks = optBool(a, "acks")
       const attach = () => forwarder.attach(target, shownTab, cwd, size, leafId, acks)
-      // A tab with no running session reopens as it is opened, the way a TUI attach
-      // resumes it (`tab-revive`). When that fails the page still gets the dead tab and
-      // its Reopen button. Another machine's tab reopens there. Split panes attach as they are.
       const autoRevive = leafId === undefined
       let attached: AttachResult | null = null
       let gone: unknown = null
@@ -166,12 +146,10 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
         gone = err
       }
       if (autoRevive && (gone !== null || attached?.alive === false)) {
-        // Let go of the corpse first, so its exit never reaches the page as this tab's.
         if (attached) await forwarder.detach(attached.stream)
         const revived = await ops.reviveTab(target, shownTab).then(
           () => true,
           (err: unknown) => {
-            // An archived task stays stopped: the page shows its read-only view, not a dead terminal.
             if (err instanceof BridgeError && err.code === TASK_ARCHIVED) throw err
             return false
           },
@@ -211,7 +189,6 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
     case "term.revive": {
       const taskId = str(a, "taskId")
       const tabId = str(a, "tabId")
-      // The session `term.attach` would open: a viewport tab revives the one it shows.
       const shown = ops.machineOf?.(taskId) !== undefined ? null : ops.viewedSession(taskId, tabId)
       return ops.reviveTab(shown?.taskId ?? taskId, shown?.tabId ?? tabId, optBool(a, "restartExited"))
     }
@@ -228,8 +205,6 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
       const taskId = str(a, "taskId")
       const tabId = optStr(a, "tabId")
       const deliveryId = optStr(a, "deliveryId")
-      // A decision is answered (`gate.answer`), never dismissed. A client that names the gate says
-      // so; one that predates `gateId` is caught when the tab holds nothing but decision rows.
       if (
         optStr(a, "gateId") ||
         (!deliveryId && dismissHitsOnlyGates((await deps.feed.current()).attention, taskId, tabId))
@@ -259,7 +234,6 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
     case "push.unsubscribe":
       return { removed: requirePush(deps).unsubscribe(a.endpoint, conn.credential) }
     case "ui.viewing": {
-      // `taskId: null` = this screen shows no task (the page went hidden).
       const taskId = a.taskId === null ? null : str(a, "taskId")
       const tabId = taskId === null ? null : (optStr(a, "tabId") ?? null)
       deps.push?.setVisible(conn.viewer, taskId !== null)
@@ -289,7 +263,6 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
     }
     default: {
       const spec = (deps.areaOps ?? AREA_OPS)[req.op]
-      // Unreachable for unregistered names: parseRequest already refused them.
       if (!spec) throw new BridgeError("UNKNOWN_OP", `unknown op: ${req.op}`)
       if (spec.destructive) logDestructive({ log: deps.log, who: conn.who }, req)
       const result = await spec.run(a, {
@@ -331,20 +304,15 @@ async function onMessage(deps: BridgeDeps, ws: ServerWebSocket<Conn>, raw: strin
   }
 }
 
-/** Names each connection's screen for `ui.viewing`; unique across every server this process runs. */
 let nextViewer = 0
 
 export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; port: number }): Server<Conn> {
   return Bun.serve<Conn, never>({
     hostname: listen.hostname,
     port: listen.port,
-    // The only HTTP bodies are the routine webhook (1 MiB cap) and password
-    // login (4 KiB): reject anything larger before it is buffered, so a
-    // chunked POST cannot grow the bridge's RSS past the caps it checks later.
     maxRequestBodySize: 2 * 1024 * 1024,
     async fetch(req, server) {
       const log = deps.log ?? ((line: string) => console.error(line))
-      // Behind cloudflared every peer is 127.0.0.1; Cloudflare names the real client.
       const from = req.headers.get("cf-connecting-ip") ?? server.requestIP(req)?.address ?? "?"
       if (deps.access) {
         try {
@@ -365,7 +333,6 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
       }
       const peer = server.requestIP(req)?.address
       const local = deps.signIn?.opens(req, peer) === true
-      // The page asks before it has a token whether to connect without one.
       if (!upgrade && req.method === "GET" && new URL(req.url).pathname === "/auth") {
         return Response.json({ open: local }, { headers: { "Cache-Control": "no-store" } })
       }
@@ -396,7 +363,6 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
         unsubscribePanels: null,
         transcriptSubs: new Map(),
       }
-      // A browser drops a socket whose server did not pick one of its offered protocols.
       const headers = offersWebSubprotocol(req) ? { "Sec-WebSocket-Protocol": WEB_SUBPROTOCOL } : undefined
       if (server.upgrade(req, { data, headers })) return undefined
       return new Response("rove-bridge speaks WebSocket only\n", { status: 426 })
@@ -419,7 +385,6 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
           )
         }
       },
-      // Terminal replays reach 512 KiB raw (~700 KiB base64); leave headroom for paste.
       maxPayloadLength: 8 * 1024 * 1024,
       message(ws, message) {
         void onMessage(deps, ws, typeof message === "string" ? message : message.toString("utf8"))
@@ -427,7 +392,6 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
       close(ws) {
         deps.sockets?.remove(ws)
         deps.phones?.seen(ws.data.credential)
-        // What this screen showed is no longer looked at.
         deps.rowStatus?.setViewing(ws.data.viewer, null, null)
         deps.push?.setVisible(ws.data.viewer, false)
         ws.data.unsubscribeTasks?.()

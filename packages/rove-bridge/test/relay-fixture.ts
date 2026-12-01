@@ -3,10 +3,6 @@ import type { ServerWebSocket } from "bun"
 
 type Peer = { role: "agent"; th: string } | { role: "phone"; th: string; id: string }
 
-/**
- * A blind relay speaking relay-e2e/v1's wire (PROTOCOL.md §3-§5), minus pending phones: the agent
- * registers first. With `shell` it also serves that file at `/`, as the Worker's static assets do.
- */
 export function startRelay(opts: { port?: number; shell?: string } = {}) {
   const agents = new Map<string, ServerWebSocket<Peer>>()
   const phones = new Map<string, ServerWebSocket<Peer>>()

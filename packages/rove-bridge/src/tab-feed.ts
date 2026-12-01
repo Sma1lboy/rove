@@ -1,13 +1,5 @@
 const TABS_PREFIX = "terminalTabs."
 
-/**
- * Which tasks' Terminal Tabs changed. Tabs live in the persisted
- * `terminalTabs.<taskId>` snapshots (the daemon's tab store writes them for
- * every client's `tabs.apply`: TUIs, `rove api tab-new` / `update --tab`, the
- * bridge's own `tab.move`), and none of that moves a task row, so the task
- * feed never pushes for it. Diffing the snapshots covers every change; the
- * daemon's `tabs.changed` channel says the same, a debounce sooner.
- */
 export class TabFeed {
   private latest: Map<string, string>
   private readonly listeners = new Set<(taskIds: readonly string[]) => void>()
@@ -16,7 +8,6 @@ export class TabFeed {
     this.latest = this.snapshots()
   }
 
-  /** The state file changed; push the tasks whose snapshot moved. */
   check(): void {
     const next = this.snapshots()
     const changed = new Set<string>()

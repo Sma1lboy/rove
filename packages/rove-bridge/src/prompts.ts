@@ -1,21 +1,13 @@
-/** Longer than the daemon's longest prompt timeout (600s): past this a replay is no longer a question. */
 export const STALE_PROMPT_MS = 600_000
 
-/** A plugin's `rove api prompt` question, as the daemon's `ui.prompt` channel carries it. */
 export interface Prompt {
   readonly promptId: string
   readonly title: string
   readonly placeholder?: string
   readonly initial?: string
-  /** Publish time, ms epoch. */
   readonly at: number
 }
 
-/**
- * Fans each new `ui.prompt` out to every connected client once. The daemon replays its last event
- * on every reconnect, so a prompt id already sent, or one too old to still be waiting, is dropped.
- * A client that connects later never sees an earlier prompt: the first answer wins anyway.
- */
 export class PromptFeed {
   private readonly listeners = new Set<(prompt: Prompt) => void>()
   private readonly seen = new Set<string>()

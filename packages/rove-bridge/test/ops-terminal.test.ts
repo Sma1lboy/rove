@@ -16,7 +16,6 @@ isolateTaskOpDeps()
 
 type Call = { kind: "verb" | "rpc"; name: string; argv?: readonly string[]; payload?: unknown }
 
-/** A BridgeApi double that records every call and answers from `replies`. */
 function fakeApi(replies: Record<string, unknown> = {}): { api: BridgeApi; calls: Call[] } {
   const calls: Call[] = []
   return {
@@ -179,7 +178,6 @@ describe("tab.forkTask", () => {
   })
 
   describe("with the source task", () => {
-    /** An api whose `add --fork` is refused the way the daemon refuses a clone it cannot make. */
     function refusingFork() {
       const calls: Call[] = []
       const api: BridgeApi = {
@@ -344,7 +342,6 @@ describe("attachment.put", () => {
     ).rejects.toThrow("not a png")
     await expect(put("application/pdf", PNG)).rejects.toThrow("not a pdf")
     await expect(put("image/png", Buffer.from("not an image"))).rejects.toThrow("not a png")
-    // RIFF alone is not WebP.
     const riff = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WAVE")])
     await expect(put("image/webp", riff)).rejects.toThrow("not a webp")
     expect(written).toHaveLength(0)

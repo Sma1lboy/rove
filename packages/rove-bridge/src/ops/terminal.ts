@@ -1,10 +1,3 @@
-/**
- * Terminal-tab ops: per-tab state, rename, interrupt, handoff/fork, "ask the engine for a PR",
- * and file attachments. Each op wraps one `rove api` verb, one daemon RPC or one pure
- * Rove helper; the helpers that touch the filesystem or the engine transcripts are injected
- * so tests can fake them.
- */
-
 import { randomBytes } from "node:crypto"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -30,14 +23,11 @@ import { type AttachmentDeps, attachmentOps } from "./attachments.ts"
 import { taskOpDeps } from "./tasks-shared.ts"
 import type { Args, OpTable } from "./types.ts"
 
-/** Same cap the TUI's attempts chip uses. */
 const MAX_ATTEMPTS = 5
 
 const PROMPT_MAX = 100_000
 
-/** Everything with side effects outside the daemon, injectable for tests. */
 export interface TerminalOpDeps extends AttachmentDeps {
-  /** The persisted tab (carries `sessionId`), if the snapshot has it. */
   readTab(taskId: string, tabId: string): TerminalTab | undefined
   planHandoff(active: TerminalTab, source: VendorId, worktree: string, taskTitle?: string): Promise<ChatForkPlan>
   prPrompt(worktree: string): Promise<string>
@@ -60,7 +50,6 @@ const realDeps: TerminalOpDeps = {
   prPrompt: buildPRPrompt,
 }
 
-/** A branch name git would accept and no flag parser could read as an option. */
 function gitRef(args: Args, name: string): string {
   const v = args[name]
   const ok =
@@ -77,7 +66,6 @@ function gitRef(args: Args, name: string): string {
   return v
 }
 
-/** An engine id as `engine-list` reports it; never a command line. */
 function engineId(args: Args, name = "engine"): string | undefined {
   const v = optStr(args, name)
   if (v === undefined) return undefined
@@ -85,7 +73,6 @@ function engineId(args: Args, name = "engine"): string | undefined {
   return v
 }
 
-/** One line only: a tab name cannot carry a newline into the strip. */
 function tabTitle(args: Args): string {
   const title = text(args, "title", 80).trim()
   // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
@@ -155,7 +142,6 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
         const title = optText(a, "title", 200)
         type Added = { taskId?: string; groupId?: string; tasks?: ReadonlyArray<{ taskId: string }> }
         const tail = [flag("prompt", prompt), ...(engine ? [flag("command", engine)] : [])]
-        // A clone of the source task carries its uncommitted work; a fan-out of attempts cannot share one clone.
         const forkFrom =
           count === 1 && a.forkFrom !== undefined && a.forkFrom !== null ? taskId(a, "forkFrom") : undefined
         let forkRefused: string | undefined
@@ -182,7 +168,6 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
         const taskIds = res.tasks ? res.tasks.map((t) => t.taskId) : res.taskId ? [res.taskId] : []
         if (taskIds.length === 0) throw new BridgeError("ADD_FAILED", "no task was created")
         if (engine) taskOpDeps.rememberEngine(engine)
-        // Attempts share the round's id, so the page can open its Compare view.
         return {
           taskIds,
           ...(count > 1 && res.groupId ? { groupId: res.groupId } : {}),
@@ -199,7 +184,6 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
         const id = taskId(a)
         const tab = tabId(a)
         const { task, worktree } = await worktreeOf(api, id)
-        // A snapshot-less tab still has a conversation: the planner falls back to the engine's newest session here.
         const active = deps.readTab(id, tab) ?? (initialTabs().tabs[0] as TerminalTab)
         const tabVendor = ((active.kind === "engine" ? active.vendor : undefined) ?? task.vendor) as VendorId
         const plan = await deps.planHandoff(active, liveSourceProtocol(active, tabVendor), worktree, task.title)

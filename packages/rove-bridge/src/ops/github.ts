@@ -1,5 +1,3 @@
-/** The GitHub repositories the signed-in user can reach (their own, collaborations, their organizations'), read through the machine's own `gh` login. */
-
 import { taskOpDeps } from "./tasks-shared.ts"
 import type { OpTable } from "./types.ts"
 
@@ -13,7 +11,6 @@ interface GithubRepo {
 
 const QUERY =
   "query($after:String){viewer{repositories(first:100,after:$after,affiliations:[OWNER,COLLABORATOR,ORGANIZATION_MEMBER],ownerAffiliations:[OWNER,COLLABORATOR,ORGANIZATION_MEMBER],orderBy:{field:PUSHED_AT,direction:DESC}){nodes{nameWithOwner description isPrivate} pageInfo{hasNextPage endCursor}}}}"
-/** Newest-pushed first, so the cap drops the stalest repos. */
 const MAX_PAGES = 5
 
 function parsePage(stdout: string): { repos: GithubRepo[]; next: string | null } | null {
@@ -54,7 +51,6 @@ export const githubOps: OpTable = {
           LIST_TIMEOUT_MS,
         )
         const page = res.ok ? parsePage(res.stdout) : null
-        // A later page failing keeps the pages already read.
         if (!page) return repos.length > 0 ? { repos } : { repos: [], reason: res.ok ? "failed" : res.reason }
         repos.push(...page.repos)
         if (!page.next) break

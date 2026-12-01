@@ -1,16 +1,8 @@
-/**
- * The PTY host's live session titles (OSC 0/2), polled the way the TUI's sidebar polls them
- * (`use-host-sessions.ts`): the host publishes bytes only to attached connections, and `pty.list`
- * is a cheap in-memory read. One shared connection, one request per poll, however many tasks.
- */
-
-/** The slice of a PTY host connection this poller uses (faked in tests). */
 export interface PtyListClient {
   request<T = unknown>(name: "pty.list", payload?: unknown): Promise<T>
   close(): void
 }
 
-/** Same cadence as the TUI's `use-host-sessions.ts`. */
 export const SESSION_TITLES_POLL_MS = 2_000
 
 export class SessionTitles {
@@ -26,16 +18,11 @@ export class SessionTitles {
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** Titles no older than one poll interval; a read older than that asks the host again. */
   async current(): Promise<ReadonlyMap<string, string>> {
     if (this.now() - this.readAt < SESSION_TITLES_POLL_MS) return this.titles
     return this.poll()
   }
 
-  /**
-   * Poll while `active()` and call `onChange` when any session's title moved. Idle bridges (no
-   * client listening) cost no host traffic.
-   */
   watch(active: () => boolean, onChange: () => void, intervalMs = SESSION_TITLES_POLL_MS): void {
     if (this.timer) return
     this.timer = setInterval(() => {
@@ -43,7 +30,6 @@ export class SessionTitles {
     }, intervalMs)
   }
 
-  /** Ask the host now; true when some session's title moved since the last read. */
   async tick(): Promise<boolean> {
     const before = this.signature
     await this.poll()
@@ -76,7 +62,6 @@ export class SessionTitles {
         if (session.alive !== false && typeof session.key === "string" && title) titles.set(session.key, title)
       }
     } catch {
-      // No host, or its socket died: no titles now; reconnect on the next poll.
       this.client?.close()
       this.client = null
     }

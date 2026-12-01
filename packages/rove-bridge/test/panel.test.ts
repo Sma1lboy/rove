@@ -1,8 +1,3 @@
-/**
- * What the bridge adds for the side panel: which kind of screen a connection is (decided from the
- * upgrade request, never the page), the `ui.viewing` fields it forwards, and the `panel` push.
- */
-
 import { afterEach, describe, expect, test } from "bun:test"
 import { STALE_NOTICE_MS } from "../src/notices.ts"
 import { PanelFeed } from "../src/panels.ts"
@@ -138,7 +133,6 @@ describe("ui.viewing over the socket", () => {
       surface: "tui",
       local: false,
     })
-    // No web subprotocol: this is the phone app, which has no side panel.
     expect(calls[0]).toMatchObject({ taskId: "T1", surface: "phone", local: true, panelOpen: true, narrow: false })
     expect(calls[0]).not.toHaveProperty("panel")
   })
@@ -199,7 +193,6 @@ describe("PanelFeed", () => {
     const feed = new PanelFeed()
     const h = start({ panels: feed })
     const pages = [await connect(h.url, AUTH), await connect(h.url, AUTH)]
-    // A round trip proves the server finished opening each socket (and so subscribed it).
     await Promise.all(pages.map((page) => page.call("ui.viewing", { taskId: null })))
     const arrived = pages.map((page) => {
       const got = Promise.withResolvers<void>()

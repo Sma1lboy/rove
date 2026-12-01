@@ -29,7 +29,6 @@ async function run<T = unknown>(table: OpTable, op: string, args: Args, replies:
   const spec = table[op]
   if (!spec) throw new Error(`no op ${op}`)
   const { api, calls } = fakeApi(replies)
-  // `T` is the plain-JSON shape the test asserts on.
   const result = (await spec.run(args, { api })) as T
   return { result, calls }
 }
@@ -202,7 +201,6 @@ describe("plugins and feedback", () => {
   })
 })
 
-/** In-memory state.json + a fixed engine roster. */
 function engineHarness(initial: Record<string, unknown> = {}, installed: string[] = ["gemini"]) {
   const state: Record<string, unknown> = { ...initial }
   const deps: EngineDeps = {
@@ -256,7 +254,6 @@ describe("engines.settings", () => {
       custom: true,
       protocol: "claude",
     })
-    // Logged in is readable for claude; engines with no detector are unknown, not signed out.
     expect(result.engines.find((e) => e.id === "claude")?.login).toBe("yes")
     expect(result.engines.find((e) => e.id === "codex")?.login).toBe("unknown")
   })
@@ -304,7 +301,6 @@ describe("engine switches keep the section's invariants", () => {
     await run(ops, "engine.setEnabled", { id: "gemini", enabled: false })
     expect(state.disabledEngineIds).toEqual(["gemini"])
     const lone = engineHarness({ disabledEngineIds: ALL.filter((id) => id !== "pi"), defaultVendor: "pi" })
-    // gemini is still on, but it cannot take over as the default, so pi must stay.
     await expect(run(lone.ops, "engine.setEnabled", { id: "pi", enabled: false })).rejects.toThrow("default")
   })
 
@@ -413,7 +409,6 @@ describe("insight ops", () => {
     expect(digest.calls[0]).toEqual({ kind: "verb", name: "digest", payload: ["--repo=/r", "--since-days=14"] })
     const turns = await run(insightOps, "turns.list", { repo: "/r", limit: 50 })
     expect(turns.calls[0]).toEqual({ kind: "verb", name: "agent-turns", payload: ["--repo=/r", "--limit=50"] })
-    // The reply names the engines that have a turn reader, so a client can tell "no reader" from "no work".
     expect(turns.result).toMatchObject({ readers: expect.arrayContaining(["claude"]) })
     const all = await run(insightOps, "turns.list", {})
     expect(all.calls[0]?.payload).toEqual([])

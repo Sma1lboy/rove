@@ -1,11 +1,5 @@
-/** `--setup`: the ways a phone can reach this bridge, checked against this machine. */
-
 import { spawnSync } from "node:child_process"
 
-/**
- * `--setup`: what reaching this bridge from a phone takes, checked against this machine. It only
- * reads (`tailscale status`, `cloudflared --version`) and prints commands; it exposes nothing.
- */
 export function printSetup(port: number): void {
   const has = (cmd: string, args: readonly string[]) => {
     const res = spawnSync(cmd, args, { encoding: "utf8" })

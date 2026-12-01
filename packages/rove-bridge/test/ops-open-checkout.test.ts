@@ -20,7 +20,6 @@ describe("task.openCheckout", () => {
     })
   })
 
-  // A friend's folder with no git refused New session outright; it has no worktrees to offer, nothing else is missing.
   test("a folder git cannot use opens as a directory session, without saving a project", async () => {
     taskOpDeps.validateRepoPath = () => "not a git repo"
     taskOpDeps.isDirectory = (p) => p === "/home/me/notes"

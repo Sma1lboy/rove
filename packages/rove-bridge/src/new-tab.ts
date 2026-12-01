@@ -1,30 +1,17 @@
-/** `tab.new`: what the client may ask for, and the one verb each request becomes. */
-
 import { flag, optShellLine } from "./ops/args.ts"
 import type { Args } from "./ops/types.ts"
 import { BridgeError, optBool, optStr } from "./protocol.ts"
 
-/** What `tab.new` asks for: no `prompt` opens the tab empty (a shell, or an engine awaiting its first message). An engine starts in the task's own `tab-1` while the task has no conversation, else in a new child task sharing its directory; only then does the reply's `taskId` name the child. */
 export interface NewTabRequest {
   readonly kind: "shell" | "engine"
   readonly prompt?: string
-  /** A shell tab's first command line, typed with Enter. */
   readonly type?: string
-  /** A shell tab that is the task's own first tab (New session's Shell), not a child row. */
   readonly own?: boolean
-  /** Engine id for an engine tab; omitted = the task's own. */
   readonly engine?: string
-  /** No engine named: the one this project used last (the TUI's ctrl+t), not the task's own. */
   readonly latest?: boolean
-  /**
-   * A DEAD engine tab whose slot the new engine takes (`send --tab <tab> --replace`): same task,
-   * same tab id, the handoff brief built from that tab's conversation. `prompt` is then only the user's
-   * own message (may be empty); the brief is not sent from the page.
-   */
   readonly replaceTab?: string
 }
 
-/** A prompt starts the engine on it (`add --parent`, or `send --replace` for `replaceTab`); without one there is nothing to send, so `tab-new` opens the tab empty. */
 export function newTabInvocation(
   taskId: string,
   tab: NewTabRequest,
@@ -55,7 +42,6 @@ export function newTabInvocation(
   return { verb: "tab-new", argv: [flag("task-id", taskId), flag("kind", tab.kind), ...command, ...shell] }
 }
 
-/** The request as checked off the wire: a shell tab takes no prompt or engine, an engine tab no shell line. */
 export function newTabRequest(a: Args): NewTabRequest {
   const prompt = optStr(a, "prompt")
   const kind = optStr(a, "kind") ?? "engine"

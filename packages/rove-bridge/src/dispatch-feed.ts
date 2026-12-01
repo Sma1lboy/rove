@@ -1,12 +1,5 @@
-/**
- * The daemon's dispatch ledger (`rove-daemon/src/daemon/dispatch-ledger.ts`) as the bridge holds
- * it: the whole `dispatch.snapshot`, highest `rev` wins, `dispatch.list` on every (re)connect.
- * Pushed to every browser as a `dispatch` event; the bridge derives nothing itself.
- */
-
 import type { DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/dispatch-ledger"
 
-/** The slice of `RoveDaemonClient` this feed uses (faked in tests). */
 export interface DispatchClient {
   request(name: "dispatch.list"): Promise<unknown>
   on(name: "dispatch.snapshot", handler: (frame: { payload: unknown }) => void): () => void
@@ -35,7 +28,6 @@ export class DispatchFeed {
     return this.snapshot
   }
 
-  /** (Re)connected: take the daemon's snapshot as is (a restarted daemon counts `rev` from zero). An older daemon has no ledger. */
   async resync(): Promise<void> {
     this.accept(await this.client.request("dispatch.list").catch(() => null), true)
   }

@@ -1,9 +1,3 @@
-/**
- * Bundles a theme package's custom `components/*.tsx|ts|jsx|js` files on demand
- * with `Bun.build` so rove-web can `import()` them from the bridge's own origin
- * under strict `script-src 'self'` CSP, sharing the host's single React instance.
- */
-
 import { realpathSync } from "node:fs"
 import { dirname, resolve, sep } from "node:path"
 import { scanUserThemes } from "@sma1lboy/rove-core/theme/loader.ts"
@@ -85,7 +79,6 @@ function buildEntrySource(pack: LoadedThemePackage): string {
 }
 
 function hostPlugin(pack: LoadedThemePackage, entrySource: string): BunPlugin {
-  // The bundler hands back real paths, so a themes dir behind a symlink must be compared as one.
   const packRoot = realpathSync(resolve(pack.dir))
   return {
     name: "rove-theme-host",
@@ -98,7 +91,6 @@ function hostPlugin(pack: LoadedThemePackage, entrySource: string): BunPlugin {
         contents: entrySource,
         loader: "ts",
       }))
-      // Not named "react": the bundler wraps a module of that name as CommonJS and drops the shim's exports.
       build.onResolve({ filter: /^react$/ }, () => ({ path: "host-react", namespace: "rove-ap-shim" }))
       build.onResolve({ filter: /^react\/jsx-(?:dev-)?runtime$/ }, () => ({
         path: "host-jsx-runtime",
@@ -113,7 +105,6 @@ function hostPlugin(pack: LoadedThemePackage, entrySource: string): BunPlugin {
         if (args.path === "host-jsx-runtime") return { contents: JSX_RUNTIME_SHIM, loader: "js" }
         return { contents: HOST_SHIM, loader: "js" }
       })
-      // Keep relative imports strictly inside the pack directory.
       build.onResolve({ filter: /^\./ }, (args) => {
         if (!args.importer || args.namespace === "rove-ap-shim") return undefined
         const resolved = resolve(dirname(args.importer), args.path)
@@ -126,7 +117,6 @@ function hostPlugin(pack: LoadedThemePackage, entrySource: string): BunPlugin {
   }
 }
 
-/** A thrown build carries its reasons in `errors`; its own message is only "Bundle failed". */
 function buildErrorMessage(err: unknown): string {
   const nested =
     err instanceof AggregateError ? err.errors.map((e) => (e instanceof Error ? e.message : String(e))) : []
@@ -134,7 +124,6 @@ function buildErrorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-/** Compile all custom components of a pack into one browser ESM module, cached by fingerprint. */
 export async function bundleThemePackage(pack: LoadedThemePackage): Promise<ThemeBundleResult> {
   const cached = bundleCache.get(pack.id)
   if (cached && cached.fingerprint === pack.fingerprint) return cached
@@ -208,10 +197,6 @@ export function clearThemeBundleCache(): void {
   bundleCache.clear()
 }
 
-/**
- * Serve `GET /themes/<id>/bundle.js` for same-origin dynamic `import()` in rove-web.
- * Returns null for any other path so static serving continues normally.
- */
 export async function serveThemeBundle(req: Request, rootDir?: string): Promise<Response | null> {
   if (req.method !== "GET" && req.method !== "HEAD") return null
   let pathname: string

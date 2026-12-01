@@ -3,7 +3,6 @@ import { TaskFeed } from "../src/feed.ts"
 import type { TasksPayload } from "../src/protocol.ts"
 
 const rows = (id: string) => ({ tasks: [{ id }], attention: [], gates: [] }) as unknown as TasksPayload
-/** Let a fired timer's read and its push run. */
 const settle = () => Promise.resolve().then().then().then()
 
 beforeEach(() => jest.useFakeTimers())
@@ -14,7 +13,6 @@ async function advance(ms: number) {
   await settle()
 }
 
-/** A feed whose read takes `cost` ms on a clock the test moves. */
 function feedCosting(cost: number) {
   const clock = { now: 1_000 }
   const state = { payload: rows("A") }
@@ -31,7 +29,6 @@ function feedCosting(cost: number) {
 }
 
 test("a change waits in proportion to what a read costs, not a fixed time", async () => {
-  // A 2 ms read: the next change is on screen 8 ms later, where a fixed window held it 250 ms.
   const cheap = feedCosting(2)
   cheap.feed.poke()
   await advance(0)
@@ -43,7 +40,6 @@ test("a change waits in proportion to what a read costs, not a fixed time", asyn
   await advance(1)
   expect(cheap.pushed).toEqual(["A", "B"])
 
-  // A 100 ms read earns a 400 ms rest, capped at 250: the bridge is not spent on reading.
   const slow = feedCosting(100)
   slow.feed.poke()
   await advance(0)

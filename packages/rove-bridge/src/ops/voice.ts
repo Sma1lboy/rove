@@ -1,10 +1,3 @@
-/**
- * Dictation from the web client. The browser records 16 kHz mono PCM; this op hands those bytes to
- * the ASR sidecar (`scripts/voice/asr_server.py`) together with the text of the conversation being
- * dictated into, whose identifiers and file names become the recognizer's vocabulary. The sidecar
- * binds loopback only — these ops are the one public path to it.
- */
-
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
@@ -13,16 +6,12 @@ import { BridgeError } from "../protocol.ts"
 import { flag, sendReason, tabId, taskId } from "./args.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "./types.ts"
 
-/** 16-bit 16 kHz mono: one second is 32 KB, ~64 KB as hex. A minute is under the socket's cap. */
 const MAX_WAV_HEX = 5 * 1024 * 1024
 const TIMEOUT_MS = 120_000
 const HEX = /^[0-9a-f]+$/
-/** The newest part of the conversation is the part being talked about; the sidecar caps it too. */
 const CONVERSATION_CHARS = 20_000
-/** Reading the transcript must not hold the dictation up: past this, recognize without it. */
 const CONVERSATION_MS = 1500
 
-/** Where the sidecar keeps its secret and dictionary: `<ROVE_HOME>/voice`, same as `asr_server.py`. */
 export function voiceDir(): string {
   return process.env.ROVE_VOICE_HOME || join(roveStateDir(), "voice")
 }
@@ -32,7 +21,6 @@ export function voicePort(): number {
   return Number.isInteger(raw) && raw > 0 && raw < 65_536 ? raw : 8791
 }
 
-/** `<ROVE_HOME>/voice/token`, written on the sidecar's first start; absent means it never ran. */
 function voiceToken(): string | null {
   try {
     return readFileSync(join(voiceDir(), "token"), "utf8").trim() || null
@@ -42,12 +30,10 @@ function voiceToken(): string | null {
 }
 
 export interface VoiceHealth {
-  /** Something answers on the port, warming or not. */
   readonly up: boolean
   readonly ready: boolean
   readonly model: string | null
   readonly warmMs: number | null
-  /** Why the recognizer could not start (a missing package, a cloud key), from the sidecar itself. */
   readonly error: string | null
 }
 
@@ -57,11 +43,9 @@ export interface VoiceTranscript {
   readonly language: string | null
   readonly seconds: number
   readonly ms: number
-  /** `silent` / `too_short` when nothing was said; the UI shows the reason instead of text. */
   readonly reason?: string
 }
 
-/** One fix `voice.learn` kept: the term, the form the recognizer wrote, and what undoing it must restore. */
 export interface LearnedTerm {
   readonly term: string
   readonly spoken: string
@@ -70,7 +54,6 @@ export interface LearnedTerm {
   readonly renamed?: string
 }
 
-/** A message, not a document: past this an edit is not a dictation fix. */
 const MAX_LEARN_CHARS = 8000
 const MAX_SPANS = 16
 
@@ -98,7 +81,6 @@ const isLearned = (value: unknown): value is LearnedTerm =>
 
 const DOWN: VoiceHealth = { up: false, ready: false, model: null, warmMs: null, error: null }
 
-/** One probe: a sidecar that is up but still warming reports `ready: false`, not an error. */
 export async function voiceHealth(): Promise<VoiceHealth> {
   try {
     const res = await fetch(`http://127.0.0.1:${voicePort()}/health`, { signal: AbortSignal.timeout(2000) })
@@ -142,7 +124,6 @@ interface OutputReply {
   readonly terminal?: { readonly tail?: readonly string[] }
 }
 
-/** An `output.read` reply as plain text: message text and tool inputs (commands, paths), or the terminal tail. */
 export function conversationText(reply: OutputReply): string {
   const lines: string[] = []
   for (const message of reply.history?.messages ?? []) {
@@ -159,7 +140,6 @@ async function conversation(a: Args, api: BridgeApi): Promise<string | undefined
   if (a.taskId === undefined) return undefined
   const argv = [flag("task-id", taskId(a)), flag("limit", 30)]
   if (a.tabId !== undefined) argv.push(flag("tab", tabId(a)))
-  // An abortable timer: the race's loser must not hold the event loop for the full wait.
   const stop = new AbortController()
   const late = sleep(CONVERSATION_MS, null, { signal: stop.signal }).catch(() => null)
   try {
@@ -216,18 +196,14 @@ function chunkArgs(a: Args): { session: string; seq: number; pcm: string } {
 
 const language = (a: Args) => (a.language === "zh" || a.language === "en" ? a.language : undefined)
 
-/** Takes `voice.send` already took: a phone that lost the reply asks again, and the words must go out once. */
 const taken = new Set<string>()
 const TAKEN_MAX = 500
-/** Same cap as `tab.send`'s prompt. */
 const PREFIX_MAX = 100_000
 
-/** The rest of `voice.send`, after its reply: transcribe, then send the words as Send would (`tab.send`). */
 async function sendTake(a: Args, { api, notify }: OpContext, prefix: string): Promise<void> {
   let said = ""
   try {
     const whole = a.wav !== undefined
-    // A live take gave its vocabulary with its first chunk; only a take that short gives it here.
     const vocabulary =
       whole || a.seq === 0
         ? { context: draftText(a.context), conversation: await conversation(a, api), language: language(a) }
@@ -236,13 +212,11 @@ async function sendTake(a: Args, { api, notify }: OpContext, prefix: string): Pr
       ? await post("/transcribe", { wav: a.wav, ...vocabulary })
       : await post("/stream", { ...chunkArgs(a), final: true, ...vocabulary })
     said = transcript(body).text.trim()
-    // Nothing heard is not a failure, but a prefix the phone already cleared has to go back to it.
     if (!said) {
       notify?.("voice.sendFailed", { ...target(a), text: "", prefix, reason: "nothing was heard" })
       return
     }
     const argv = [flag("task-id", taskId(a)), "--plain", flag("prompt", prefix ? `${prefix} ${said}` : said)]
-    // No `--queue`: a busy engine takes it into its own input queue, shown in its terminal, as typed text is.
     if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
     const res = await api.verb<{ delivered?: boolean; queued?: boolean; reason?: unknown; targetDetail?: unknown }>(
       "send",
@@ -251,7 +225,6 @@ async function sendTake(a: Args, { api, notify }: OpContext, prefix: string): Pr
     if (res.delivered !== true && res.queued !== true) {
       throw new Error(sendReason(res.targetDetail ?? res.reason) ?? "not confirmed")
     }
-    // The phone shows the take as on its way until this (or `voice.sendFailed`) arrives.
     notify?.("voice.sent", target(a))
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err)

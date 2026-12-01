@@ -1,10 +1,3 @@
-/**
- * `bun run dev` — the bridge against the dev:sandbox Rove home, never the
- * real ~/.rove. Same home resolution as `bun dev:sandbox` (shared across
- * worktrees; `--name <x>` for a named instance; `ROVE_SANDBOX_HOME_DIR` wins).
- * Remaining argv goes to the bridge.
- */
-
 import { spawn, spawnSync } from "node:child_process"
 import { mkdirSync } from "node:fs"
 import { dirname, join } from "node:path"

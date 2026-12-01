@@ -1,10 +1,3 @@
-/**
- * `theme.packages`: the theme packages in `~/.rove/themes/<name>/` (layout, slot layouts, component
- * bundle status), every theme that failed to load and why, and the raw `activeTheme`, so the web
- * client can say so when the selected one is broken. Selecting is `prefs.set theme`, like any theme.
- * Every call re-reads the directory, so a hard refresh picks up edits.
- */
-
 import { type StateSnapshot, loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { type ScannedThemes, scanUserThemes } from "@sma1lboy/rove-core/theme/loader.ts"
 import type { ThemeLoadFailure } from "@sma1lboy/rove-core/theme/package/loader.ts"
@@ -23,7 +16,6 @@ export interface ThemePackageSummary {
 
 export interface ThemePackagesReply {
   readonly dir: string
-  /** `activeTheme` as stored, even when it names a theme that no longer loads. */
   readonly active: string | null
   readonly packs: readonly ThemePackageSummary[]
   readonly errors: readonly ThemeLoadFailure[]

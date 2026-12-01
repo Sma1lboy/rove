@@ -1,5 +1,3 @@
-/** Mod panes (`mods` push, `mod.press`, `mod.submit`) and plugin input dialogs (`prompt` push, `ui.promptReply`). */
-
 import { afterEach, describe, expect, test } from "bun:test"
 import { modsOps } from "../src/ops/mods.ts"
 import { promptOps } from "../src/ops/prompts.ts"

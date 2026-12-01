@@ -1,10 +1,3 @@
-/**
- * How a browser gets in, one of three: `open` (this computer's own browser needs nothing), `password`
- * (a page without a token signs in), `token` (only the printed link or a device token). `auth` in
- * `bridge/config.json` picks it and is read per connection, so a change needs no restart. Tokens work in
- * every mode; phones always pair with one.
- */
-
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { LOCAL_CREDENTIAL, directFromThisComputer } from "./local-access.ts"
@@ -25,12 +18,9 @@ export type SignInMode = (typeof SIGN_IN_MODES)[number]
 
 export interface SignIn {
   mode(): SignInMode
-  /** This request gets in with no token: the mode is `open` and it came straight from this computer. */
   opens(req: Request, peer: string | undefined): boolean
-  /** The modes this run can be in: `open` only where nothing but this computer reaches the bridge. */
   modes(): readonly SignInMode[]
   hasPassword(): boolean
-  /** `password` sets or replaces the password. Leaving `open` returns a device token for the browser that asked. */
   set(mode: SignInMode, password?: string): Promise<string | null>
 }
 
@@ -44,7 +34,6 @@ function readRaw(path: string): Record<string, unknown> | null {
   }
 }
 
-/** Writes `auth`, keeping the file's other keys. */
 export function writeSignInMode(configPath: string, mode: SignInMode): void {
   const { requireToken: _legacy, ...rest } = readRaw(configPath) ?? {}
   mkdirSync(dirname(configPath), { recursive: true, mode: 0o700 })
@@ -54,9 +43,7 @@ export function writeSignInMode(configPath: string, mode: SignInMode): void {
 export function createSignIn(opts: {
   readonly bridgeDir: string
   readonly configPath: string
-  /** Nothing but this computer reaches the bridge as started (`plainLocalRun`). */
   readonly plain: boolean
-  /** Called when the mode leaves `open`: ends the tokenless sessions and mints the asking browser's token. */
   readonly leaveOpen: () => string
 }): SignIn {
   const paths = webPasswordPaths(opts.bridgeDir)
@@ -66,7 +53,6 @@ export function createSignIn(opts: {
     const picked = raw?.auth
     if (picked === "token") return "token"
     if (picked === "password" && hasPassword()) return "password"
-    // A config that no longer parses, or the older `requireToken`, must not leave the door open.
     if (picked === "open" && opts.plain) return "open"
     if (hasPassword()) return "password"
     return opts.plain && raw !== null && raw.requireToken !== true ? "open" : "token"
@@ -82,7 +68,6 @@ export function createSignIn(opts: {
       if (next === "password" && password === undefined && !hasPassword()) {
         throw new BridgeError("BAD_ARGS", "a password is needed first")
       }
-      // Read before a new password is written: one on disk already reads as `password`.
       const wasOpen = mode() === "open"
       if (next === "password" && password !== undefined) {
         if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
@@ -100,7 +85,6 @@ export function createSignIn(opts: {
   }
 }
 
-/** `auth.status` and `auth.setMode {mode, password?}`. Only a browser that got in without a token is handed one to stay in. */
 export async function authOp(
   signIn: SignIn | undefined,
   op: "auth.status" | "auth.setMode",

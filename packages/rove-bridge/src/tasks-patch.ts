@@ -1,15 +1,8 @@
-/**
- * The task list as changes: a client that asks for patches is sent the rows that changed, not the
- * whole list again. At 10,000 tasks the list is 5.9 MB and one token count changes one row.
- * A patch names the revision it starts from (`from`); a client holding another asks for the list again.
- */
-
 import type { TaskRow, TasksPayload } from "./protocol.ts"
 
 export interface RowsPatch {
   readonly upsert: readonly TaskRow[]
   readonly remove: readonly string[]
-  /** Every id in order, sent only when a row was added, removed or moved. */
   readonly order?: readonly string[]
 }
 
@@ -18,12 +11,10 @@ export interface TasksPatch {
   readonly rev: number
   readonly tasks?: RowsPatch
   readonly archived?: RowsPatch
-  /** Small lists: sent whole when they changed. */
   readonly attention?: TasksPayload["attention"]
   readonly gates?: TasksPayload["gates"]
 }
 
-/** `forMs` ticks on its own; a client ages rows from `since`. */
 const keyOf = (value: unknown): string => JSON.stringify(value, (k, v) => (k === "forMs" ? undefined : v))
 
 interface Section {
@@ -31,7 +22,6 @@ interface Section {
   readonly order: string
 }
 
-/** What a list looked like at one revision, kept to tell the next one's changes. */
 export interface PayloadIndex {
   readonly tasks: Section
   readonly archived: Section
@@ -39,7 +29,6 @@ export interface PayloadIndex {
   readonly gates: string
 }
 
-/** A row's only ticking field is `activity.forMs`: zero it and let the native stringify run, which a replacer slows fivefold. */
 const rowKey = (row: TaskRow): string =>
   JSON.stringify(row.activity ? { ...row, activity: { ...row.activity, forMs: 0 } } : row)
 
@@ -65,7 +54,6 @@ function diffRows(before: Section, after: Section, rows: readonly TaskRow[]): Ro
   return { upsert, remove, ...(moved ? { order: rows.map((row) => row.id) } : {}) }
 }
 
-/** The patch from `before` to `payload`, or null when nothing a client draws changed. */
 export function diffPayload(
   before: PayloadIndex,
   after: PayloadIndex,
@@ -93,7 +81,6 @@ function applyRows(rows: readonly TaskRow[], patch: RowsPatch | undefined): read
   for (const id of patch.remove) byId.delete(id)
   for (const row of patch.upsert) byId.set(row.id, row)
   if (patch.order) return patch.order.flatMap((id) => byId.get(id) ?? [])
-  // No order: nothing was added, removed or moved, so each row keeps its place.
   return rows.map((row) => byId.get(row.id) ?? row)
 }
 

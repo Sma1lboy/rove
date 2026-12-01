@@ -31,7 +31,6 @@ test("only a loopback run with no preset, tunnel hostname or relay can be open",
 test("open: this computer's browser gets a socket without a token; anything forwarded does not", async () => {
   const h = start({ signIn: signIn().signIn })
   expect(await upgradeStatus(h.url)).toBe(101)
-  // What cloudflared, `tailscale serve` and a reverse proxy add or rewrite on the way in.
   expect(await upgradeStatus(h.url, { "Cf-Connecting-Ip": "203.0.113.9" })).toBe(401)
   expect(await upgradeStatus(h.url, { "X-Forwarded-For": "203.0.113.9" })).toBe(401)
   expect(await upgradeStatus(h.url, { Host: "rove.example.com" })).toBe(401)
@@ -67,7 +66,6 @@ test("picking password needs one, then signs browsers in; picking token turns th
   await expect(made.signIn.set("password", "short")).rejects.toThrow("8-1024")
   expect(made.signIn.mode()).toBe("open")
 
-  // Leaving open hands the asking browser a token.
   expect(await made.signIn.set("password", "correct horse")).toBe("minted")
   expect(made.signIn.mode()).toBe("password")
   expect(await asks()).toBe(true)
@@ -78,7 +76,6 @@ test("picking password needs one, then signs browsers in; picking token turns th
 
   expect(await made.signIn.set("token")).toBeNull()
   expect(await asks()).toBe(false)
-  // The password is still there: going back needs no new one.
   expect(await made.signIn.set("password")).toBeNull()
   expect(await asks()).toBe(true)
 })

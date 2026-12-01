@@ -70,7 +70,6 @@ export default function Row() {
         jsxRuntime: { Fragment, jsx, jsxs: jsx, jsxDEV: jsx },
       }
       try {
-        // A fresh directory: the runtime remembers the listing of one it has already read.
         const file = join(mkdtempSync(join(real, "out-")), "bundle.mjs")
         writeFileSync(file, built.code)
         const mod = (await import(file)) as { slots: Record<string, () => unknown> }
@@ -145,7 +144,6 @@ export default function Row(props: { data: { title: string } }) {
       })
 
       const listed = (await call(ops, "theme.packages")) as ThemePackagesReply
-      // The stored name comes back even though that theme did not load, so the client can say why.
       expect(listed.active).toBe("bad-manifest")
       expect(listed.packs).toHaveLength(1)
       expect(listed.packs[0]?.id).toBe("broken-tsx")
@@ -155,7 +153,6 @@ export default function Row(props: { data: { title: string } }) {
       expect(listed.errors[0]?.id).toBe("bad-manifest")
       expect(listed.errors[0]?.message).toContain('unknown key "unknownKey"')
 
-      // HTTP endpoint returns 422 on bundle failure and 404 on unknown pack
       const badRes = await serveThemeBundle(new Request("http://127.0.0.1/themes/broken-tsx/bundle.js"), root)
       expect(badRes?.status).toBe(422)
       const missingRes = await serveThemeBundle(new Request("http://127.0.0.1/themes/no-such-pack/bundle.js"), root)
@@ -175,12 +172,10 @@ export default function Row(props: { data: { title: string } }) {
       writeFileSync(join(themes, "broken", "theme.json"), JSON.stringify({ ...palette, layout: { frame: "round" } }))
       writeFileSync(join(themes, "plain.json"), JSON.stringify({ theme: { background: "#222222" } }))
 
-      // What the TUI registers at boot.
       const tui = Object.fromEntries(loadUserThemes().map((t) => [t.name, t.theme]))
       expect(Object.keys(tui).sort()).toEqual(["cards", "plain"])
       expect(resolveThemeSlotHex(tui.cards as never, "background", "light")).toBe("#fafafa")
 
-      // What the web client paints from.
       const reply = (await call(prefsOps, "prefs.get")) as {
         themes: { name: string; dark: Record<string, string> }[]
       }

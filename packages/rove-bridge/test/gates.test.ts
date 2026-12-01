@@ -91,8 +91,6 @@ describe("gate rows", () => {
 })
 
 describe("the tasks payload", () => {
-  // `tasks()` also reads the machine: live tabs from its PTY host and an engine scan that probes every
-  // installed CLI. Neither is what these tests pin, and both hang or throw depending on the host.
   beforeEach(() => {
     spyOn(defaultApiRuntime, "liveTaskIds").mockResolvedValue(null)
     spyOn(bridgeApi, "createBridgeApi").mockReturnValue({

@@ -1,11 +1,3 @@
-/**
- * Cloudflare Access in front of the bridge: the edge authenticates the phone
- * (service token or SSO) and forwards a signed `Cf-Access-Jwt-Assertion`.
- * The bridge re-checks it — signature against the team's published keys,
- * issuer, audience, expiry — so a request that reached the tunnel origin some
- * other way (or a forged header) is refused. The token check still runs after.
- */
-
 import { type KeyObject, createPublicKey, verify } from "node:crypto"
 import type { CloudflareAccess } from "./cli-args.ts"
 
@@ -32,23 +24,18 @@ const fetchJwksOverHttps: FetchJwks = async (url) => {
   return { keys: body.keys }
 }
 
-/** Unknown-kid refetches are rate limited so junk tokens cannot hammer Cloudflare. */
 const REFETCH_MIN_MS = 60_000
-/** Clock skew tolerated on `exp`/`nbf`/`iat`. */
 const LEEWAY_S = 30
 
 function decodeSegment(segment: string, what: string): Record<string, unknown> {
   try {
     const value: unknown = JSON.parse(Buffer.from(segment, "base64url").toString("utf8"))
     if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>
-  } catch {
-    // fall through to the typed refusal
-  }
+  } catch {}
   throw new AccessDenied(`malformed JWT ${what}`)
 }
 
 export interface AccessVerifier {
-  /** Resolves on a valid assertion; rejects with {@link AccessDenied} otherwise. */
   verify(assertion: string | null | undefined): Promise<void>
 }
 

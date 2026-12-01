@@ -66,8 +66,6 @@ describe("routineHook", () => {
 })
 
 test("a body past the server's cap is refused before it is buffered", async () => {
-  // The hook route has no bearer token, so the bound is the server's own
-  // maxRequestBodySize — a chunked POST declares no length the route could check.
   const h = start()
   try {
     const http = h.url.replace("ws://", "http://").replace(/\/$/, "")

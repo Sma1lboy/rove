@@ -6,7 +6,6 @@ import type { Server } from "bun"
 import type { BridgeApi } from "../src/ops/types.ts"
 import { voiceOps } from "../src/ops/voice.ts"
 
-/** A stand-in sidecar: answers every transcription and keeps the body the op sent. */
 let sent: Record<string, unknown> | null = null
 let server: Server<undefined>
 const saved = { home: process.env.ROVE_VOICE_HOME, port: process.env.ROVE_VOICE_PORT }
@@ -87,7 +86,6 @@ test("voice.send answers before the sidecar does, then sends the transcript into
     }) as BridgeApi["verb"]
     const args = { taskId: "t1", tabId: "tab-1", session: "take-1", wav: "00", prefix: "@a.png" }
     expect(await voiceOps["voice.send"]?.run(args, { api: api(verb) })).toEqual({ accepted: true })
-    // A phone that lost that reply asks again: the take still goes out once.
     expect(await voiceOps["voice.send"]?.run(args, { api: api(verb) })).toEqual({ accepted: true })
     hold.resolve()
     const argv = await sent.promise

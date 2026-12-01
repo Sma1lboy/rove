@@ -1,13 +1,3 @@
-/**
- * Area ops behind the Board, Routines and GitHub Issues pages. Each op wraps one `rove api`
- * verb, daemon RPC or pure Rove helper; sessions started from a story are sequenced by the app
- * from these atoms (`task.create` → `issue.update` → `issue.setStatus`), the same steps the
- * TUI's kanban drawer runs.
- *
- * Deliberately absent: a routine's `--precheck`. It is a shell string the daemon runs before
- * the engine starts; the phone shows it read-only and never authors one.
- */
-
 import type { RecentTaskEvent } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { detailFragment } from "@sma1lboy/rove-client/lib/issue-events-core.ts"
 import { roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
@@ -26,7 +16,6 @@ const TITLE_MAX = 300
 const BODY_MAX = 20_000
 const NAME_MAX = 120
 const PROMPT_MAX = 20_000
-/** The drawer shows the tail of the ring, not all 100. */
 const EVENT_LIMIT = 12
 
 function issueId(args: Args): number {
@@ -35,7 +24,6 @@ function issueId(args: Args): number {
   return id
 }
 
-/** Five whitespace-separated cron fields of the characters cron uses; the daemon validates meaning. */
 function cron(args: Args, name: string): string {
   const v = text(args, name, 120).trim()
   if (!/^[0-9A-Za-z*/,\-?#LW]+(?: [0-9A-Za-z*/,\-?#LW]+){4}$/.test(v)) {
@@ -44,7 +32,6 @@ function cron(args: Args, name: string): string {
   return v
 }
 
-/** Validate comma-separated event trigger kinds; empty clears on update. */
 function eventKinds(args: Args, name: string, allowEmpty = false): string {
   const raw = args[name]
   if (typeof raw !== "string") throw new BridgeError("BAD_ARGS", `${name} must be a string`)
@@ -63,7 +50,6 @@ function eventKinds(args: Args, name: string, allowEmpty = false): string {
   return parts.join(",")
 }
 
-/** Short single-line event filter token (branch, event name, or action). */
 function optEventFilter(args: Args, name: string): string | undefined {
   const v = optText(args, name, 120)?.trim()
   if (!v) return undefined
@@ -71,7 +57,6 @@ function optEventFilter(args: Args, name: string): string | undefined {
   return v
 }
 
-/** A string that must differ from absent when sent: reject nothing but pass it through `flag`. */
 function setIfPresent(argv: string[], name: string, value: string | undefined): void {
   if (value !== undefined) argv.push(flag(name, value))
 }
@@ -85,7 +70,6 @@ interface TaskListed {
 }
 
 export const pagesOps: OpTable = {
-  // ── issue store (Board) ──────────────────────────────────────────────────────
   "issue.repos": {
     kind: "read",
     destructive: false,
@@ -181,19 +165,16 @@ export const pagesOps: OpTable = {
             kind: event.kind,
             at: event.at,
             detail: detailFragment(event),
-            // Detail + vendor joined, as the TUI renders the tail of a row.
             tail: [detailFragment(event), event.vendor ?? ""].filter((part) => part.length > 0).join(" · "),
           }))
         return { events: rows }
       } catch (err) {
-        // The TUI reads a task the daemon forgot as "no events", not as a failure to act on.
         if (err instanceof Error && /task not found/i.test(err.message)) return { events: [] }
         throw err
       }
     },
   },
 
-  // ── routines ────────────────────────────────────────────────────────────────
   "routine.list": {
     kind: "read",
     destructive: false,
@@ -206,7 +187,6 @@ export const pagesOps: OpTable = {
     wraps:
       "rove api routine-create (name, optional repo — absent = no project, prompt, schedule and/or event trigger, optional existing conversation targetTask+targetTab; never a precheck)",
     run: (args, { api }) => {
-      // No repo = a routine with no project; the CLI wants that said, not implied.
       const repo = optStr(args, "repo") === undefined ? "--no-repo" : flag("repo", absPath(args, "repo"))
       const schedule = optStr(args, "schedule") === undefined ? undefined : cron(args, "schedule")
       const event = optStr(args, "event") === undefined ? undefined : eventKinds(args, "event")
@@ -228,7 +208,6 @@ export const pagesOps: OpTable = {
       if (eventName) argv.push(flag("event-name", eventName))
       if (eventAction) argv.push(flag("event-action", eventAction))
       if (webhook === true) argv.push("--webhook")
-      // Delivers into one existing engine tab instead of a fresh task per run: ids only, both or neither.
       const hasTask = optStr(args, "targetTask") !== undefined
       const hasTab = optStr(args, "targetTab") !== undefined
       if (hasTask !== hasTab) throw new BridgeError("BAD_ARGS", "targetTask and targetTab go together")
@@ -315,11 +294,9 @@ export const pagesOps: OpTable = {
     run: (args, { api }) => api.rpc("attention.dismissRoutine", { automationId: taskId(args, "automationId") }),
   },
 
-  // ── GitHub issues (read-only through `gh`, plus start a task on one) ────────────
   "workitem.list": {
     kind: "read",
     destructive: false,
-    // The RPC, not the verb: only the RPC can bypass the daemon's 60s cache (`refresh`).
     wraps: "daemon RPC workitem.list (same call as rove api workitem-list, plus refresh)",
     run: (args, { api }) => {
       const state = optOneOf(args, "state", ["open", "closed", "all"] as const)

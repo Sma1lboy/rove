@@ -1,9 +1,3 @@
-/**
- * Task-area write ops: spawn, edit metadata, pin/move, project/notes cleanup, worktree
- * lifecycle and clone. Each op wraps exactly one verb / RPC / helper; every value is shape
- * checked here and verb values are built only with `flag()`.
- */
-
 import { basename, dirname } from "node:path"
 import { argvToParams } from "@sma1lboy/rove-api/cli/api/invoke.ts"
 import { AUTO_MACHINE } from "@sma1lboy/rove-core/machines/forward.ts"
@@ -35,7 +29,6 @@ const DIRECTIONS = ["up", "down", "top"] as const
 const SIDES = ["before", "after"] as const
 const PROMPT_MAX = 100_000
 
-/** `extraRepos`: the task's other repos in pick order (the first `repo` is the primary), each with an optional base ref. */
 function extraRepos(args: Args): Array<{ repo: string; baseRef?: string }> {
   const raw = args.extraRepos
   if (raw === undefined || raw === null) return []
@@ -50,7 +43,6 @@ function extraRepos(args: Args): Array<{ repo: string; baseRef?: string }> {
   })
 }
 
-/** `scheduleAt` + `schedulePrompt`: "Later", checked here so a bad time is refused before anything is recorded. */
 function scheduledStart(args: Args): { at: string; prompt: string } | undefined {
   if (args.scheduleAt === undefined || args.scheduleAt === null || args.scheduleAt === "") return undefined
   const at = text(args, "scheduleAt", 40)
@@ -59,19 +51,15 @@ function scheduledStart(args: Args): { at: string; prompt: string } | undefined 
 }
 
 function write(wraps: string, run: OpSpec["run"], destructive = false): OpSpec {
-  // `async` so a refused argument is always a rejection, never a synchronous throw.
   return { kind: "write", destructive, wraps, run: async (args, ctx) => run(args, ctx) }
 }
 
-/** The `{}` result of an op whose verb's own reply carries nothing the phone needs. */
 async function done(call: Promise<unknown>): Promise<Record<string, never>> {
   await call
   return {}
 }
 
 async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
-  // Another registered machine: its repo, its worktree. The agent is this machine's unless `engineThere`
-  // (or a round of attempts, which only that machine's `add` serves) puts the engine there too.
   const asked = optText(args, "machine", 64)
   const auto = asked === AUTO_MACHINE
   const repo = asked && !auto ? remoteRepoRef(args, "repo") : absPath(args, "repo")
@@ -88,10 +76,7 @@ async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
   const pin = optBool(args, "pin")
   const engineGiven = args.engine !== undefined && args.engine !== null && args.engine !== ""
   const extras = extraRepos(args)
-  // `--clone` has the machine fetch a repo id it has no checkout of; a path there is already a checkout.
   const clone = optBool(args, "clone")
-  // `auto`: the least-loaded machine that has this repo, named by this machine's checkout of it. Never a
-  // failure: no pick is this machine, and so is any start only this machine serves.
   const hereOnly =
     extras.length > 0 || count !== undefined || agentsGiven || args.commandFrom || args.scheduleAt || args.start
   const machine = !auto ? asked : hereOnly ? undefined : await taskOpDeps.autoMachine(repo, baseBranch)
@@ -103,7 +88,6 @@ async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
   const parallel = count !== undefined || agentsGiven
   const there = machine !== undefined && (optBool(args, "engineThere") === true || parallel) ? machine : undefined
   if (count !== undefined && agentsGiven) throw new BridgeError("BAD_ARGS", "count and agents are exclusive")
-  // Another machine's checkout itself, the agent here: no worktree, so nothing to branch from.
   const noWorktree = optBool(args, "noWorktree") === true
   if (noWorktree && (!machine || there || clone || branch || baseBranch)) {
     throw new BridgeError(
@@ -112,9 +96,7 @@ async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
     )
   }
   if (parallel && !prompt) throw new BridgeError("BAD_ARGS", "count/agents need a prompt")
-  // "Later": the daemon records what to create and creates it, engine and prompt, when the time comes.
   const later = scheduledStart(args)
-  // An idle engine for a person to type into (a freshly cloned repo); never a row with no agent.
   const start = optBool(args, "start")
   if ((later || start) && (parallel || prompt || machine || (later && start))) {
     throw new BridgeError(
@@ -122,7 +104,6 @@ async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
       "start and a scheduled start each take no prompt, count, agents, machine or each other",
     )
   }
-  // A terminal in a new worktree, no engine: the checkout is cut as `--worktree-only`, then made a session by its shell tab.
   const shell = optBool(args, "shell")
   const shellLine = shell ? optShellLine(args, "type") : undefined
   if (shell && (parallel || prompt || machine || later || start || engineGiven || mdl || effort)) {
@@ -132,16 +113,13 @@ async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
   if (agentsGiven && engineGiven) throw new BridgeError("BAD_ARGS", "engine conflicts with agents")
   const plan = agentsGiven ? parseAgents(args) : undefined
   if (plan && !machine) await checkAgentEngines(plan, ctx)
-  // This machine's engine list says nothing about another's; that machine's `add` validates it.
   const engine = !engineGiven ? undefined : there ? text(args, "engine", 64) : await engineId(args, "engine", ctx)
 
-  // Retry: the source task's own launch command in place of the bare engine id.
   const carried = await commandFromTask(args, ctx, { engine, machine, parallel })
 
   const argv = [flag("repo", repo)]
   if (machine && !there) argv.push(flag("workspace-on", machine))
   if (clone) argv.push(flag("clone", "true"))
-  // Further `--repo`s are the extras; `--base-for REPO=REF` (REPO as a path) is each one's base.
   for (const extra of extras) argv.push(flag("repo", extra.repo))
   for (const extra of extras) if (extra.baseRef) argv.push(flag("base-for", `${extra.repo}=${extra.baseRef}`))
   if (title) argv.push(flag("title", title))
@@ -155,13 +133,11 @@ async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
   if (plan) argv.push(flag("agents", plan.map((p) => `${p.id}:${p.n}`).join(",")))
   if (status) argv.push(flag("status", status))
   if (pin) argv.push(flag("pin", "true"))
-  // An engine on that machine reads the attached files there.
   if (prompt) argv.push(flag("prompt", there ? await promptOn(there, prompt) : prompt))
   if (start) argv.push(flag("start", "true"))
   if (shell) {
     const cut = await ctx.api.verb<{ taskId?: string }>("add", [...argv, flag("worktree-only", "true")])
     if (typeof cut.taskId !== "string") throw new BridgeError("BAD_RESULT", "add returned no task id")
-    // Listed before the tab opens: a failed open leaves a row to retry in, not a hidden checkout.
     await ctx.api.rpc("task.worktreeOnly", { taskId: cut.taskId, on: false })
     const line = shellLine ? [flag("type", shellLine)] : []
     await ctx.api.verb("tab-new", [flag("task-id", cut.taskId), flag("kind", "shell"), "--own", ...line])
@@ -183,7 +159,6 @@ async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
     groupId?: string
     tasks?: ReadonlyArray<{ taskId?: string }>
   }>("add", argv, there)
-  // The project's next "New conversation" follows the engine this one was started on.
   if (engine && !machine) taskOpDeps.rememberEngine(engine)
   if (Array.isArray(res.tasks)) {
     const taskIds = res.tasks.flatMap((t) => (typeof t.taskId === "string" ? [t.taskId] : []))
@@ -193,14 +168,12 @@ async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
   return { taskIds: [res.taskId], ...(auto && machine ? { machine } : {}) }
 }
 
-/** Minimum gap between streamed clone lines; git redraws its counters many times a second. */
 const PROGRESS_GAP_MS = 150
 
 async function clone(args: Args, ctx: OpContext): Promise<unknown> {
   const url = await cloneSource(args)
   const urlProblem = taskOpDeps.validateGitUrl(url)
   if (urlProblem) throw new BridgeError("BAD_ARGS", urlProblem)
-  // No parentDir: the caller leaves the place to Rove, and a repo cloned there before is that clone.
   const managed = args.parentDir === undefined ? taskOpDeps.managedClone(url) : null
   if (managed?.ready) return { path: managed.dir }
   const parentDir = managed ? dirname(managed.dir) : absPath(args, "parentDir")
@@ -228,7 +201,6 @@ async function adopt(args: Args, ctx: OpContext): Promise<unknown> {
     args.engine === undefined || args.engine === null || args.engine === ""
       ? undefined
       : await engineId(args, "engine", ctx)
-  // Only a worktree git lists for this repo and Rove has not adopted yet.
   const found = await ctx.api.rpc<{ worktrees?: ReadonlyArray<{ path: string }> }>("worktree.discoverAdoptable", {
     repo,
   })
@@ -245,14 +217,12 @@ async function adopt(args: Args, ctx: OpContext): Promise<unknown> {
   return { taskId: res.task.id }
 }
 
-/** A session in the first leftover row's project checkout, told the whole list; it deletes only what the user confirms. */
 async function legacyCleanup(args: Args, ctx: OpContext): Promise<unknown> {
   const title = text(args, "title", 200)
   const prompt = text(args, "prompt", PROMPT_MAX)
   const found = await ctx.api.rpc<{ tasks?: ReadonlyArray<{ repo: string }> }>("worktree.legacyAdopted", {})
   const first = found.tasks?.[0]
   if (!first) throw new BridgeError("NOTHING_TO_CLEAN", "no leftover sessions to clean up")
-  // A repo the daemon will not save as a project (a scratch dir) still gets the session, in its own worktree.
   const saved = await ctx.api.rpc<{ repo: string }>("project.ensure", { repo: first.repo }).catch(() => null)
   if (!saved) {
     const res = await ctx.api.verb<{ taskId?: string }>("add", [
@@ -268,7 +238,6 @@ async function legacyCleanup(args: Args, ctx: OpContext): Promise<unknown> {
   return { taskId }
 }
 
-/** A busy refusal arrives as `BridgeError` code `TASK_BUSY` (lifted by `createBridgeApi`), so the page can offer "archive anyway". */
 async function archive(args: Args, ctx: OpContext): Promise<unknown> {
   const id = taskId(args)
   const archived = bool(args, "archived")
@@ -290,7 +259,6 @@ export const TASK_WRITE_OPS: OpTable = {
   "task.setBranch": write("verb update --task-id --branch", (a, c) =>
     done(c.api.verb("update", [flag("task-id", taskId(a)), flag("branch", gitRef(a, "branch"))])),
   ),
-  // `repo: null` = back to Ungrouped.
   "task.moveToProject": write("verb update --task-id --project|--no-project", (a, c) =>
     done(
       c.api.verb("update", [
@@ -320,7 +288,6 @@ export const TASK_WRITE_OPS: OpTable = {
   "task.keep": write("verb update --task-id --kept", (a, c) =>
     done(c.api.verb("update", [flag("task-id", taskId(a)), flag("kept", String(bool(a, "kept")))])),
   ),
-  // The checklist's ops are the daemon's to validate (ids, caps, empty text): it refuses the whole call.
   "task.notes": write("rpc task.notes (notes replace + todo ops, applied together)", (a, c) => {
     const notes = optText(a, "notes", 20_000)
     const ops = a.ops
@@ -338,7 +305,6 @@ export const TASK_WRITE_OPS: OpTable = {
     if (!Number.isFinite(Date.parse(at))) throw new BridgeError("BAD_ARGS", "at must be an ISO-8601 time")
     return c.api.rpc("task.scheduleStart", { taskId: taskId(a), at, prompt: text(a, "prompt", PROMPT_MAX) })
   }),
-  // "Later" starts the daemon holds, soonest first; a failed one stays listed with its error until cancelled.
   "pendingStart.list": {
     kind: "read",
     destructive: false,
@@ -382,7 +348,6 @@ export const TASK_WRITE_OPS: OpTable = {
     "verb note-delete --repo --id",
     async (a, c) => {
       const repo = await knownRepo(a, c)
-      // The verb parses `--id` as a positive integer, so 0 never names a note.
       const id = optInt(a, "id", 1, Number.MAX_SAFE_INTEGER)
       if (id === undefined) throw new BridgeError("BAD_ARGS", "id must be an integer in 1..")
       const res = await c.api.verb<{ deleted?: boolean }>("note-delete", [flag("repo", repo), flag("id", id)])
@@ -390,14 +355,12 @@ export const TASK_WRITE_OPS: OpTable = {
     },
     true,
   ),
-  // How a fresh clone becomes a known project, so this takes any real git repo rather than only a known one.
   "project.ensure": write("rpc project.ensure", async (a, c) => {
     const repo = absPath(a, "repo")
     const problem = await taskOpDeps.validateRepoPath(repo)
     if (problem) throw new BridgeError("BAD_ARGS", problem)
     return await c.api.rpc<{ repo: string }>("project.ensure", { repo })
   }),
-  // "Open the project": a new session in its own checkout. Clients that predate `task.openCheckout` send this.
   "task.openMain": write("rpc project.ensure + task.openDir {dir: the project root}", async (a, c) => {
     const repo = absPath(a, "repo")
     const problem = await taskOpDeps.validateRepoPath(repo)
@@ -409,11 +372,9 @@ export const TASK_WRITE_OPS: OpTable = {
     })
     return { taskId: res.taskId }
   }),
-  // A session in the project's own checkout (New session, Worktree off): its own top-level row.
   "task.openCheckout": write("rpc project.ensure + task.openDir {dir: the project root}", async (a, c) => {
     const repo = absPath(a, "repo")
     const problem = await taskOpDeps.validateRepoPath(repo)
-    // A folder git cannot use is a standalone directory session (`rove <path>`'s shape): not saved as a project.
     if (problem && !taskOpDeps.isDirectory(repo)) throw new BridgeError("BAD_ARGS", problem)
     const title = optText(a, "title", 200)
     const engineGiven = a.engine !== undefined && a.engine !== null && a.engine !== ""
@@ -421,7 +382,6 @@ export const TASK_WRITE_OPS: OpTable = {
     const mdl = optModel(a)
     const later = scheduledStart(a)
     if (later) {
-      // Nothing is created now: the daemon opens the session when the start is due.
       const vendor = engine ?? taskOpDeps.preferredEngine()
       const pending = await c.api.rpc<{ id: string }>("pendingStart.add", {
         ...later,

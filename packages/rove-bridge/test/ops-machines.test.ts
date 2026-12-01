@@ -107,7 +107,6 @@ test("machines.engines says which engines a machine has installed, and nothing w
   expect(out?.result).toEqual({
     engines: [{ id: "claude", name: "Claude", installed: false }, { id: "codex", installed: true }, { id: "pi" }],
   })
-  // An older Rove there rejects --status.
   const old = await run({
     "engine-list": () => {
       throw new BridgeError("BAD_FLAG", 'unknown flag --status for "engine-list"')

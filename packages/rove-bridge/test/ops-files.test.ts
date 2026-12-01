@@ -186,7 +186,6 @@ describe("review notes", () => {
       "--tab=tab-2",
     ])
     expect(notes.data.get("t1")?.every((c) => c.sentAt === 1000)).toBe(true)
-    // Nothing left: a second send is a no-op that never touches the engine.
     const before = calls.length
     expect(await run("review.send", { taskId: "t1" }, api)).toEqual({ sent: 0, delivered: true })
     expect(calls).toHaveLength(before)

@@ -1,22 +1,14 @@
-/** Replays older than this are reconnect echoes of the daemon's last notice, not news. */
 export const STALE_NOTICE_MS = 10_000
 
-/** A `rove api notify` toast, as the daemon's `notice.event` channel carries it. */
 export interface Notice {
   readonly title: string
   readonly body?: string
   readonly kind: string
   readonly taskId?: string
   readonly source?: string
-  /** Publish time, ms epoch; also the dedupe key. */
   readonly at: number
 }
 
-/**
- * Fans each fresh `notice.event` out to every connected phone once. The daemon replays its
- * latest notice to a new subscriber and re-delivers on reconnect, so a notice is dropped when
- * its `at` was already seen or is older than {@link STALE_NOTICE_MS}.
- */
 export class NoticeFeed {
   private readonly listeners = new Set<(notice: Notice) => void>()
   private lastAt = 0

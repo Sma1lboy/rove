@@ -5,7 +5,6 @@ const cloud = { backend: "cloud", baseURL: "https://api.example.com/v1", model: 
 
 test("turning dictation off or local keeps the cloud endpoint, and picking cloud again needs nothing retyped", () => {
   const off = configuredAs(cloud, { backend: "off" })
-  // `model` at the top level is the local model's name once cloud is not in use.
   expect(off).toEqual({
     backend: "off",
     apiKey: "sk-1",

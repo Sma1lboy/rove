@@ -80,7 +80,6 @@ describe("lockout", () => {
     expect(five.lock).toEqual({ kind: "ip", retryAfterMs: IP_LOCK_MS })
     expect(lockOf(five.state, "2.2.2.2", t0 + 11)).toBeNull()
     expect(lockOf(five.state, "1.1.1.1", t0 + 10 + IP_LOCK_MS)).toBeNull()
-    // After expiry the count starts over: one more failure does not re-lock.
     expect(recordFailure(five.state, "1.1.1.1", t0 + 10 + IP_LOCK_MS).lock).toBeNull()
   })
 
@@ -97,11 +96,9 @@ describe("lockout", () => {
       EMPTY_LOCKOUT,
     )
     expect(lockOf(state, "9.9.9.9", 100)).toBeNull()
-    // The 20th a day later: the first 19 have aged out.
     expect(recordFailure(state, "9.9.9.9", GLOBAL_WINDOW_MS + 100).lock).toBeNull()
     const locked = recordFailure(state, "9.9.9.9", 200)
     expect(locked.lock).toEqual({ kind: "global" })
-    // Sticky: a week later it is still locked.
     expect(lockOf(locked.state, "8.8.8.8", 7 * GLOBAL_WINDOW_MS)).toEqual({ kind: "global" })
   })
 

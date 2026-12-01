@@ -1,8 +1,3 @@
-/**
- * `--set-password`, `--clear-password`, `--unlock`: one-shot actions on the browser login
- * password. The password is read from the terminal with echo off, never from argv or env.
- */
-
 import { join } from "node:path"
 import { writeSignInMode } from "./sign-in.ts"
 import {
@@ -16,7 +11,6 @@ import {
   writePassword,
 } from "./web-password.ts"
 
-/** One line from the TTY with echo off. Rejects when stdin is not a terminal or on Ctrl-C. */
 export function promptHidden(question: string): Promise<string> {
   const stdin = process.stdin
   if (!stdin.isTTY) return Promise.reject(new Error("--set-password needs an interactive terminal"))
@@ -79,7 +73,6 @@ export async function runPasswordAction(
   }
   writePassword(paths.password, await hashPassword(first))
   writeLockout(paths.lockout, EMPTY_LOCKOUT)
-  // Setting a password is asking for password sign-in, whatever mode was picked before.
   writeSignInMode(join(bridgeDir, "config.json"), "password")
   console.log(
     `browser password set (${paths.password}). A page without a token now shows a password field;\neach login gets its own device token (see --list-devices).`,

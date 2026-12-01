@@ -1,14 +1,8 @@
-/**
- * A pasted link's page title and icon, for the composer's link badge. The bridge fetches the page because the
- * browser can't read another origin's HTML; only the title and icon go back, never the body.
- */
-
 import { BridgeError } from "../protocol.ts"
 import type { OpTable } from "./types.ts"
 
 const READ_MAX = 512 * 1024
 const TITLE_MAX = 200
-// ponytail: a hostname check, not resolved IPs; a name that resolves to a private address still gets fetched.
 const PRIVATE = /^(localhost|.*\.local|.*\.internal|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[)/i
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " }
@@ -21,7 +15,6 @@ export function decodeEntities(text: string): string {
   })
 }
 
-/** The page's `<title>` (else `og:title`) and its icon link (else `/favicon.ico`), resolved against `base`. */
 export function readHead(html: string, base: URL): { title: string; icon: string } {
   const raw =
     /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1] ??
@@ -29,7 +22,6 @@ export function readHead(html: string, base: URL): { title: string; icon: string
     ""
   const title = decodeEntities(raw).replace(/\s+/g, " ").trim().slice(0, TITLE_MAX)
   const links = html.match(/<link[^>]+rel=["'][^"']*\bicon["'][^>]*>/gi) ?? []
-  // A raster icon first: an SVG one may recolor itself for the viewer's color scheme and vanish on the badge.
   const link = links.find((tag) => !/\.svg|svg\+xml|mask-icon|fluid-icon|apple-touch/i.test(tag)) ?? links[0]
   const href = link && /href=["']([^"']+)["']/i.exec(link)?.[1]
   return { title, icon: new URL(href ? decodeEntities(href) : "/favicon.ico", base).href }
@@ -52,7 +44,6 @@ async function readCapped(res: Response): Promise<string> {
 
 const ICON_MAX = 64 * 1024
 
-/** The icon as a `data:` URL: the web app's CSP loads no other origin's images, and the phone never asks that site. */
 async function iconData(href: string): Promise<string> {
   try {
     const res = await fetch(href, { signal: AbortSignal.timeout(4000) })
@@ -61,7 +52,6 @@ async function iconData(href: string): Promise<string> {
     const bytes = Buffer.from(await res.arrayBuffer())
     return bytes.length > ICON_MAX ? "" : `data:${type.split(";")[0]};base64,${bytes.toString("base64")}`
   } catch {
-    // No icon: the badge shows its title alone.
     return ""
   }
 }
@@ -90,7 +80,6 @@ export const linkOps: OpTable = {
       })
       const html = (res.headers.get("content-type") ?? "").includes("html") ? await readCapped(res) : ""
       const head = readHead(html, new URL(res.url || url.href))
-      // An error page's title ("Page not found") would label the badge wrongly: it keeps the host.
       return { title: res.ok ? head.title : "", icon: await iconData(head.icon) }
     },
   },

@@ -73,7 +73,6 @@ describe("review.queue", () => {
         checks: "failing",
       },
     ])
-    // Only a search query: no mutation, a fixed argv.
     expect(args.slice(0, 2)).toEqual(["api", "graphql"])
     expect(args.join(" ")).toContain("review-requested:@me")
     expect(args.join(" ")).not.toContain("mutation")

@@ -38,7 +38,6 @@ describe("NoticeFeed", () => {
 const TOKEN = "t".repeat(43)
 type Frame = { id?: number; event?: string; data?: { title?: string } }
 
-/** The feed's subscriptions, counted: `drained` resolves once only one phone is left subscribed. */
 function countedNotices(feed: NoticeFeed) {
   let subscribers = 0
   const drained = Promise.withResolvers<void>()
@@ -55,7 +54,6 @@ function countedNotices(feed: NoticeFeed) {
   return { notices, drained: drained.promise }
 }
 
-/** A phone connected to the bridge on `port`, past the server's `open` (which is what subscribes). */
 async function openPhone(port: number | undefined) {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/`, {
     headers: { Authorization: `Bearer ${TOKEN}` },
@@ -73,7 +71,6 @@ async function openPhone(port: number | undefined) {
   const until = async (done: () => boolean): Promise<void> => {
     while (!done()) await new Promise<void>((resolve) => waiters.push(resolve))
   }
-  // A round trip orders us after the server's `open`.
   ws.send(JSON.stringify({ id: 1, op: "hello", args: {} }))
   await until(() => frames.some((f) => f.id === 1))
   const notices = () => frames.filter((f) => f.event === "notice").map((f) => f.data?.title)

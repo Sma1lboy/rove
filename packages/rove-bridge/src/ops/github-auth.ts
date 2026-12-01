@@ -1,9 +1,3 @@
-/**
- * GitHub sign-in per machine, for Settings → Connectors. Each op wraps one `github-*` verb; with a
- * `machine` the verb runs in that registered machine's daemon, next to its `gh`. A machine that cannot
- * answer is a value (`reason`), never a throw: the page shows it in that machine's row.
- */
-
 import { BridgeError, optBool } from "../protocol.ts"
 import { flag } from "./args.ts"
 import { attempt, machineOf } from "./machine-outcome.ts"

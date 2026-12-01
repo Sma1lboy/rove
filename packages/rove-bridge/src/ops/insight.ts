@@ -1,18 +1,10 @@
-/**
- * Read-only views of what agents did: a task's engine history (`read-output`), a repo's recent
- * work (`digest`) and per-turn telemetry (`agent-turns`). Each op is one verb with its flags
- * built from validated values.
- */
-
 import { vendorsWithTurnReader } from "@sma1lboy/rove-core/engine/registry.ts"
 import { BridgeError, optInt } from "../protocol.ts"
 import { absPath, flag, optOneOf, optText, tabId, taskId } from "./args.ts"
 import type { Args, OpTable } from "./types.ts"
 
-/** Cursors are opaque base64url-ish tokens the verb minted; anything else is not one of ours. */
 const CURSOR = /^[A-Za-z0-9._~=-]{1,1024}$/
 
-/** An optional filter the phone sent: absent, null and "" all mean "not given". */
 function given(args: Args, name: string): boolean {
   const v = args[name]
   return v !== undefined && v !== null && v !== ""
@@ -65,8 +57,6 @@ export const insightOps: OpTable = {
       if (days !== undefined) argv.push(flag("since-days", days))
       const limit = optInt(args, "limit", 1, 500)
       if (limit !== undefined) argv.push(flag("limit", limit))
-      // `readers` names the engines that record turns at all: an engine outside it has no turns because it has no
-      // reader, not because it did no work, and a page must be able to say so.
       const res = await api.verb<Record<string, unknown>>("agent-turns", argv)
       return { ...res, readers: vendorsWithTurnReader() }
     },

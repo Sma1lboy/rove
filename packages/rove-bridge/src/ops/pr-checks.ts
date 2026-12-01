@@ -1,9 +1,3 @@
-/**
- * Read-only merge-readiness ops for the Files pane: one PR's checks (state, duration) with its merge /
- * review state, and the tail of one failed job's log. Both go through the machine's own `gh` in the
- * task's worktree, and both are on demand: the log download is the costly one, so only the tails stay cached.
- */
-
 import { ghText, parseFailedRunLog, runIdFromDetailsUrl } from "@sma1lboy/rove-daemon/daemon/pr-failing-checks"
 import { BridgeError } from "../protocol.ts"
 import { flag, optText, taskId } from "./args.ts"
@@ -14,13 +8,10 @@ export type CheckState = "fail" | "pending" | "pass" | "skipped"
 export interface CheckRow {
   readonly name: string
   readonly state: CheckState
-  /** Run time in ms; null while running or when the check reports no times. */
   readonly durationMs: number | null
-  /** Epoch ms the check started / finished; null when not yet (or never) reported. */
   readonly startedAt: number | null
   readonly completedAt: number | null
   readonly url: string
-  /** The Actions run a log can be read from; null for a check from another provider. */
   readonly runId: string | null
 }
 
@@ -47,7 +38,6 @@ function field(entry: unknown, key: string): string {
   return typeof v === "string" ? v : ""
 }
 
-/** The rollup's own vocabulary (a check run, or a legacy commit status) as one of four states. */
 export function checkState(entry: unknown): CheckState {
   const status = field(entry, "status").toUpperCase()
   const conclusion = field(entry, "conclusion").toUpperCase()
@@ -64,7 +54,6 @@ export function checkState(entry: unknown): CheckState {
   return "pending"
 }
 
-/** A rollup timestamp as epoch ms; GitHub sends the zero date for a time it has not set. */
 function timeOf(entry: unknown, key: string): number | null {
   const at = Date.parse(field(entry, key))
   return Number.isFinite(at) && at > 0 ? at : null
@@ -90,7 +79,6 @@ export function checkRows(rollup: readonly unknown[]): CheckRow[] {
   return rows.sort((a, b) => RANK[a.state] - RANK[b.state] || a.i - b.i).map(({ i: _, ...row }) => row)
 }
 
-/** Insertion-ordered cache with a TTL and a size cap. */
 function cache<T>(ttl: number) {
   const map = new Map<string, { at: number; value: T }>()
   return {

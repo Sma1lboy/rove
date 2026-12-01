@@ -1,13 +1,3 @@
-/**
- * Setting dictation up from the page: what this host can run, installing the local recognizer, saving a cloud
- * endpoint, and keeping the sidecar running once either is set up. Node APIs only: the published CLI runs
- * the bridge under node.
- *
- * Install is a detached job, not a long request: a phone that sleeps mid-download must not kill it. It writes
- * `<voice>/install.json` (its pid) and `<voice>/install.log`, whose last line is `__exit <code>` when it ends;
- * `voice.status` reads both, so any page, before or after a reconnect, sees the same progress.
- */
-
 import { spawn } from "node:child_process"
 import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs"
 import { arch, homedir, platform } from "node:os"
@@ -18,23 +8,16 @@ import { BridgeError } from "../protocol.ts"
 import type { Args, OpTable } from "./types.ts"
 import { type VoiceHealth, voiceDir, voiceHealth, voicePort } from "./voice.ts"
 
-/** large-v3 is ~3.1 GB on disk; the environment adds ~0.4 GB. */
 const LOCAL_BYTES = 3.5 * 1024 ** 3
-/** One spawn per this long: two bridges or a polling page must not start a sidecar each. */
 const SPAWN_GAP_MS = 30_000
 const TEXT_MAX = 300
 
-/** `scripts/voice` in a checkout, else the copy the release ships in `dist/voice`. */
 export function voiceCodeDir(): string | null {
   const here = fileURLToPath(import.meta.url)
-  const candidates = [
-    resolve(here, "../../../../../scripts/voice"), // dev: packages/rove-bridge/src/ops → repo root
-    resolve(here, "../../voice"), // packaged: dist/cli/<chunk> → dist/voice
-  ]
+  const candidates = [resolve(here, "../../../../../scripts/voice"), resolve(here, "../../voice")]
   return candidates.find((dir) => existsSync(join(dir, "asr_server.py"))) ?? null
 }
 
-/** `uv` on PATH or where its installers put it: a bridge started by launchd has a short PATH. */
 export function findUv(): string | null {
   const dirs = [
     ...(process.env.PATH ?? "").split(delimiter),
@@ -70,7 +53,6 @@ export type VoiceBackend = "off" | "local" | "cloud"
 
 export interface VoiceConfig {
   readonly backend?: VoiceBackend
-  /** The cloud endpoint while another backend is in use: `model` at the top level is then the local model's. */
   readonly cloudSaved?: { readonly baseURL?: string; readonly model?: string }
   readonly model?: string
   readonly baseURL?: string
@@ -79,7 +61,6 @@ export interface VoiceConfig {
   readonly [key: string]: unknown
 }
 
-/** The cloud endpoint a config holds, whichever backend is in use. */
 function cloudEndpoint(config: VoiceConfig): { baseURL: string; model: string } {
   const from = config.backend === "cloud" ? config : (config.cloudSaved ?? {})
   return { baseURL: String(from.baseURL ?? ""), model: String(from.model ?? "") }
@@ -88,7 +69,6 @@ function cloudEndpoint(config: VoiceConfig): { baseURL: string; model: string } 
 const configPath = () => join(voiceDir(), "config.json")
 export const readConfig = (): VoiceConfig => readJson<VoiceConfig>(configPath()) ?? {}
 
-/** 0600: it may hold an API key. */
 export function writeConfig(config: VoiceConfig): void {
   mkdirSync(voiceDir(), { recursive: true })
   writeFileSync(configPath(), `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 })
@@ -99,11 +79,9 @@ export type InstallPhase = "idle" | "running" | "done" | "failed"
 
 export interface InstallState {
   readonly phase: InstallPhase
-  /** The job's latest output line: what it is fetching, or why it failed. */
   readonly line: string | null
 }
 
-/** The install job as its files tell it: a log ending in `__exit N` finished; a live pid is still running. */
 export function installState(): InstallState {
   const job = readJson<{ pid?: number }>(join(voiceDir(), "install.json"))
   if (!job) return { phase: "idle", line: null }
@@ -111,7 +89,6 @@ export function installState(): InstallState {
   try {
     log = readFileSync(join(voiceDir(), "install.log"), "utf8")
   } catch {}
-  // Download bars redraw with \r: the last segment is the current one.
   const lines = log
     .split(/[\r\n]+/)
     .map((l) => l.trim())
@@ -124,18 +101,13 @@ export function installState(): InstallState {
 }
 
 export interface VoiceSetup {
-  /** Apple Silicon: the only place the local recognizer runs. */
   readonly localSupported: boolean
   readonly uv: boolean
   readonly freeBytes: number | null
-  /** The local model is downloaded (`installed.json`, written by `fetch_model.py`). */
   readonly localInstalled: boolean
   readonly install: InstallState
-  /** `off`: nothing chosen, so no sidecar runs and the page shows no mic. */
   readonly backend: VoiceBackend
-  /** The saved endpoint, in use or not. Never the key itself: only whether one is set. */
   readonly cloud: { readonly baseURL: string; readonly model: string; readonly hasKey: boolean } | null
-  /** Why no install button: missing uv, wrong machine, too little disk. */
   readonly blocked: string | null
 }
 
@@ -155,7 +127,6 @@ export function voiceSetup(): VoiceSetup {
   const free = freeBytes()
   const localInstalled = existsSync(join(voiceDir(), "installed.json"))
   const hasKey = Boolean(config.apiKey || (config.apiKeyEnv && process.env[config.apiKeyEnv]))
-  // A config from before `off` existed names no backend: it meant local, which is off until installed.
   const backend: VoiceBackend =
     config.backend === "cloud" || config.backend === "off"
       ? config.backend
@@ -184,7 +155,6 @@ export function voiceSetup(): VoiceSetup {
   }
 }
 
-/** Set up enough that the sidecar should be running: the chosen backend has what it needs. */
 export const configured = (setup: VoiceSetup): boolean =>
   setup.backend === "cloud" ? setup.cloud?.hasKey === true : setup.backend === "local" && setup.localInstalled
 
@@ -193,7 +163,6 @@ function uvEnv(): NodeJS.ProcessEnv {
     ...process.env,
     ROVE_VOICE_HOME: voiceDir(),
     ROVE_VOICE_PORT: String(voicePort()),
-    // The environment lives with the user's state, not in the (maybe read-only) install directory.
     UV_PROJECT_ENVIRONMENT: venvDir(),
   }
 }
@@ -208,7 +177,6 @@ function detached(command: string, args: readonly string[], log: string): number
 
 let lastSpawn = 0
 
-/** Start the sidecar when it is set up and nothing answers; a second bridge's start simply exits on the port. */
 export function startSidecar(force = false): boolean {
   const code = voiceCodeDir()
   const uv = findUv()
@@ -223,26 +191,18 @@ export function startSidecar(force = false): boolean {
   return true
 }
 
-/** Stop the sidecar this machine runs, by its pidfile. */
 async function stopSidecar(): Promise<void> {
   const pid = Number(readJson<number>(join(voiceDir(), "sidecar.pid")) ?? 0)
-  // Nothing of ours to stop: a sidecar another Rove home runs on this port is not waited on.
   if (!alive(pid)) return
   process.kill(pid, "SIGTERM")
   for (let i = 0; i < 25 && (await voiceHealth()).up; i++) await sleep(200)
 }
 
-/** Stop the sidecar and start it again on the current config; one that is not set up stays stopped. */
 async function restartSidecar(): Promise<void> {
   await stopSidecar()
   if (configured(voiceSetup())) startSidecar(true)
 }
 
-/**
- * The Hugging Face repo directory the local model was downloaded into, from the snapshot path `fetch_model.py`
- * recorded (`…/hub/models--<org>--<name>/snapshots/<rev>`). Null for anything that is not that shape: the
- * uninstall removes this directory and must never be pointed anywhere else.
- */
 export function modelRepoDir(snapshot: unknown): string | null {
   if (typeof snapshot !== "string") return null
   const repo = resolve(snapshot, "../..")
@@ -270,7 +230,6 @@ function startInstall(local: boolean): void {
 
 export interface VoiceStatus extends VoiceHealth {
   readonly port: number
-  /** The mic belongs on the page: the sidecar answers, or it is set up and being started. */
   readonly available: boolean
   readonly setup: VoiceSetup
 }
@@ -279,7 +238,6 @@ async function status(): Promise<VoiceStatus> {
   const health = await voiceHealth()
   const setup = voiceSetup()
   if (!health.up && configured(setup)) startSidecar()
-  // Off hides the mic even while a sidecar from before the change is still shutting down.
   const available = setup.backend !== "off" && (health.up || configured(setup))
   return { ...health, port: voicePort(), available, setup }
 }
@@ -299,7 +257,6 @@ const text = (a: Args, name: string): string | undefined => {
   return value.trim()
 }
 
-/** The config `voice.configure` writes for `a` ({backend, baseURL?, model?, apiKey?}) over `now`. */
 export function configuredAs(now: VoiceConfig, a: Args): VoiceConfig {
   const backend = (["off", "local", "cloud"] as const).find((name) => name === a.backend)
   if (!backend) throw new BridgeError("BAD_ARGS", "backend must be off, local or cloud")
@@ -307,11 +264,9 @@ export function configuredAs(now: VoiceConfig, a: Args): VoiceConfig {
   const { baseURL: _b, model: _m, cloudSaved: _c, ...rest } = now
   let next: VoiceConfig
   if (backend === "cloud") {
-    // Nothing typed: back to the endpoint saved before another backend took over.
     const baseURL = httpUrl(text(a, "baseURL") ?? saved.baseURL)
     const model = text(a, "model") ?? saved.model
     if (!model) throw new BridgeError("BAD_ARGS", "model is required")
-    // An empty key field keeps the saved one: the page never sees it to send it back.
     const apiKey = text(a, "apiKey") ?? now.apiKey
     if (!apiKey && !now.apiKeyEnv) throw new BridgeError("BAD_ARGS", "apiKey is required")
     next = { ...rest, backend, baseURL, model, ...(apiKey ? { apiKey } : {}) }
@@ -321,7 +276,6 @@ export function configuredAs(now: VoiceConfig, a: Args): VoiceConfig {
   return next
 }
 
-/** `now` without its cloud endpoint or key; a cloud backend in use goes off. */
 export function withoutCloud(now: VoiceConfig): VoiceConfig {
   const { apiKey: _k, cloudSaved: _c, ...rest } = now
   if (rest.backend !== "cloud") return rest
@@ -356,7 +310,6 @@ export const voiceSetupOps: OpTable = {
       const next = configuredAs(now, a)
       const backend = next.backend
       writeConfig(next)
-      // A cloud setup still needs the environment, without the local recognizer.
       if (backend === "cloud" && !existsSync(venvDir())) startInstall(false)
       else await restartSidecar()
       return status()
@@ -370,7 +323,6 @@ export const voiceSetupOps: OpTable = {
       if (installState().phase === "running") throw new BridgeError("VOICE_SETUP", "an install is still running")
       const now = readConfig()
       const cloud = voiceSetup().backend === "cloud"
-      // The cloud backend runs in the same environment: only the model goes.
       if (!cloud) {
         writeConfig({ ...now, backend: "off" })
         await stopSidecar()

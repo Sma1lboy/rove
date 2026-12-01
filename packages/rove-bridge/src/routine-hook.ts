@@ -1,14 +1,7 @@
-/**
- * `POST /hooks/routines/<id>`: a routine's webhook trigger (`routine-update --webhook`). The body
- * and GitHub's signature header go to the daemon unread; it holds the secret, checks the HMAC and
- * fires the run. No bearer token: the signature is the credential, so GitHub can call it.
- */
-
 import type { BridgeApi } from "./ops/types.ts"
 
 const PATH = /^\/hooks\/routines\/([A-Za-z0-9-]+)$/
 
-/** GitHub caps a delivery at 25 MB; an issue or PR event is a few KB. */
 const MAX_BODY_BYTES = 1024 * 1024
 
 const STATUS: Readonly<Record<string, number>> = {
@@ -20,7 +13,6 @@ const STATUS: Readonly<Record<string, number>> = {
   disabled: 409,
 }
 
-/** The answer for a hook request, or null when `req` is not one. */
 export async function routineHook(api: BridgeApi, req: Request, log: (line: string) => void): Promise<Response | null> {
   const match = PATH.exec(new URL(req.url).pathname)
   if (!match) return null
