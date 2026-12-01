@@ -1,21 +1,3 @@
-/**
- * The daemon's row-status store: what every client's rail shows for each task
- * and tab, computed once from what the daemon already owns, and published on
- * `row.status`. Inputs, all daemon-side:
- *
- * - the activity ledger (`engine-state`, per tab and per task);
- * - the attention inbox (`attention.inbox`): an episode is a result nobody
- *   opened, so "unseen" is the inbox's to say, not a client's local memory;
- * - the PTY host's session list, polled here: alive, freeze-restored;
- * - task jobs (`task.jobs`) and deletion (`task.snapshot`);
- * - who is looking at which tab (`ui.viewing`, per connection): a tab being
- *   watched never shows unseen, and opening it clears its inbox episode;
- * - what the user handled: a question answered (`activity.answered`) or an
- *   Inbox episode gone (acked, opened) stops showing until the engine reports again.
- *
- * Clients send those two reports and render; none decides a status itself.
- */
-
 import type { RestoredSession } from "./attention-inbox.ts"
 import type { AttentionInboxItem, TaskActivityState } from "./contracts.ts"
 import { logDaemonError } from "./crash-log.ts"
@@ -27,7 +9,6 @@ import { type Viewer, type ViewerInfo, parseViewerInfo } from "./viewers.ts"
 
 export interface RowStatusPayload {
   readonly tasks: Readonly<Record<string, TaskStatus>>
-  /** Rises on every change; a client keeps the newest. */
   readonly rev: number
 }
 
@@ -35,23 +16,16 @@ export interface StatusSession {
   readonly key: string
   readonly alive: boolean
   readonly restored?: boolean
-  /** New on every thaw: which restore a `restored` session is. */
   readonly generation?: string
 }
 
 export interface RowStatusDeps {
   readonly bus: Pick<DaemonEventBus, "publish" | "onPublish" | "snapshot">
-  /** The PTY host's sessions; null when it did not answer (keep the last list). */
   readonly listSessions: () => Promise<readonly StatusSession[] | null>
-  /** Clear an inbox episode a client is looking at. */
   readonly readEpisode: (taskId: string, tabId: string | null, at: number) => Promise<unknown>
-  /** True while some full client (a TUI, the bridge) is attached: poll the host faster. */
   readonly anyGui: () => boolean
-  /** The task's tab ids as the tab store holds them; null when it has no record. A closed tab drops out. */
   readonly tabIdsOf?: (taskId: string) => readonly string[] | null
-  /** Every successful session listing, for owners that follow PTY lifetimes (migrated children's aliases). */
   readonly onSessions?: (sessions: readonly StatusSession[]) => void
-  /** Every successful listing's freeze-restored sessions, all of them: the Inbox raises the new ones. */
   readonly onRestored?: (sessions: readonly RestoredSession[]) => void
   readonly now?: () => number
 }
@@ -61,7 +35,6 @@ const POLL_IDLE_MS = 10_000
 const PUBLISH_DEBOUNCE_MS = 40
 
 const tabKey = (taskId: string, tabId: string) => `${taskId}::${tabId}`
-/** The listed sessions that are freeze-restored, as `taskId::tabId` keys name them. */
 function restoredOf(list: readonly StatusSession[]): RestoredSession[] {
   return list.flatMap((s) => {
     const match = /^(.+?)::(.+)$/.exec(s.key)
@@ -71,7 +44,6 @@ function restoredOf(list: readonly StatusSession[]): RestoredSession[] {
   })
 }
 
-/** A task-level episode (no tab) keys as `<task>::`, the tab-less activity's slot. */
 const episodeKey = (item: AttentionInboxItem) => tabKey(item.taskId ?? "", item.tabId ?? "")
 
 export class RowStatusStore {
@@ -81,13 +53,11 @@ export class RowStatusStore {
   private tasks: readonly SerializedTask[] = []
   private readonly jobs = new Map<string, number>()
   private sessions = new Map<string, { alive: boolean; restored: boolean }>()
-  /** `${clientId}:${viewer}` → the tab that viewer has open, and what kind of screen it is. */
   private readonly viewing = new Map<
     string,
     { viewer: string; taskId: string; tabId: string | null; info: ViewerInfo }
   >()
   private readonly answered = new Map<string, number>()
-  /** When each tab's (or `<task>::`'s) Inbox episode left the Inbox. */
   private readonly handled = new Map<string, number>()
   private readonly engines = new Map<string, string>()
   private status: Record<string, TaskStatus> = {}
@@ -112,10 +82,6 @@ export class RowStatusStore {
     return { tasks: this.status, rev: this.rev }
   }
 
-  /**
-   * A client (or one viewer behind it, e.g. a browser behind the bridge) now shows this tab; null =
-   * none. `info` says what kind of screen it is (`viewers`); a change of it alone is not a status.
-   */
   setViewing(
     clientId: number,
     viewer: string,
@@ -130,14 +96,12 @@ export class RowStatusStore {
     this.schedule()
   }
 
-  /** Every screen showing a task (optionally just `taskId`'s), oldest report first. */
   viewers(taskId?: string): Viewer[] {
     return [...this.viewing.values()]
       .filter((v) => taskId === undefined || v.taskId === taskId)
       .map((v) => ({ viewer: v.viewer, taskId: v.taskId, ...(v.tabId ? { tabId: v.tabId } : {}), ...v.info }))
   }
 
-  /** A connection left: whatever it was looking at is no longer looked at. */
   dropClient(clientId: number): void {
     let changed = false
     for (const key of [...this.viewing.keys()]) {
@@ -146,13 +110,11 @@ export class RowStatusStore {
     if (changed) this.schedule()
   }
 
-  /** The user answered this tab's question; its `?` clears until the engine reports again. */
   setAnswered(taskId: string, tabId: string): void {
     this.answered.set(tabKey(taskId, tabId), this.now())
     this.schedule()
   }
 
-  /** The engine the observer's walk found in this tab's foreground; null = none. */
   setEngine(taskId: string, tabId: string, vendor: string | null): void {
     const key = tabKey(taskId, tabId)
     if ((this.engines.get(key) ?? null) === vendor) return
@@ -161,12 +123,10 @@ export class RowStatusStore {
     this.schedule()
   }
 
-  /** When the user last answered this tab's question, if ever. */
   answeredAt(taskId: string, tabId: string): number | undefined {
     return this.answered.get(tabKey(taskId, tabId))
   }
 
-  /** The later of an answer and the episode leaving the Inbox. */
   private handledAt(key: string): number | undefined {
     const at = Math.max(this.answered.get(key) ?? -1, this.handled.get(key) ?? -1)
     return at < 0 ? undefined : at
@@ -179,7 +139,6 @@ export class RowStatusStore {
     if (this.pollTimer) clearTimeout(this.pollTimer)
   }
 
-  /** Fold one bus event in; true when it can change a status. */
   private take(channel: string, payload: unknown): boolean {
     if (channel === "engine-state") {
       const p = payload as { taskId?: string; tabId?: string; state?: TaskActivityState; at?: number }
@@ -191,7 +150,6 @@ export class RowStatusStore {
     }
     if (channel === "attention.inbox") {
       const next = (payload as { items?: AttentionInboxItem[] }).items ?? []
-      // An episode that left the Inbox was handled: the rail follows, whatever removed it.
       const kept = new Set(next.map(episodeKey))
       for (const key of this.inbox.map(episodeKey)) if (!kept.has(key)) this.handled.set(key, this.now())
       this.inbox = next
@@ -202,7 +160,6 @@ export class RowStatusStore {
       this.tasks = (payload as { tasks?: SerializedTask[] }).tasks ?? []
       return true
     }
-    // A closed tab leaves the tab store: its row goes with it (`tabIdsOf`).
     if (channel === "tabs.changed") return true
     if (channel === "task.jobs") {
       const p = payload as { taskId?: string; phase?: string }
@@ -214,7 +171,6 @@ export class RowStatusStore {
     return false
   }
 
-  /** Opening a tab reads its result: the inbox episode goes, for every client. */
   private readViewedEpisodes(): void {
     for (const item of this.inbox) {
       if (item.taskId === null || !this.isViewed(item.taskId, item.tabId)) continue
@@ -276,10 +232,8 @@ export class RowStatusStore {
           if (tabId) tabIds.add(tabId)
         }
       }
-      // A migrated child's PTY is keyed under its parent, so its own tab finds the session there.
       const aliasSession = alias ? this.sessions.get(aliasKey(alias)) : undefined
       if (alias && aliasSession) tabIds.add(alias.tabId)
-      // A tab the tab store no longer lists is closed: its ledger and inbox leftovers are not a row.
       const listed = this.deps.tabIdsOf?.(task.id)
       if (listed) for (const tabId of [...tabIds]) if (!listed.includes(tabId)) tabIds.delete(tabId)
       const tabs: Record<string, TabStatus> = {}

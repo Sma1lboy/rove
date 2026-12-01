@@ -1,0 +1,41 @@
+# ADR 0017b — Daemon quota resume, scheduling, runnability, inbox, and work items
+
+- Status: accepted
+- Date: 2026-12-01
+
+## Context
+
+`packages/rove-daemon/src/daemon/` (`quota-usage-cache.ts`, `quota-resume.ts`, `scheduled-start.ts`, `runnability*.ts`, `routine-dir.ts`, `routine-prompt.ts`, `relay-inbox.ts`, `session-pr*.ts`, `work-items.ts`, `work-item-start.ts`) owns vendor quota polling, rate-limit auto-resume, delayed starts, should-run evaluation, routine prompts, the encrypted relay inbox, session PR polling, and GitHub work items. These rules were comments in that code until ADR 0004 moved them here. Runnability rules live in [`docs/design/long-run-controls.md`](../design/long-run-controls.md), relay inbox and delayed-start behavior live in [`docs/ROUTINES.md`](../ROUTINES.md), and work-item design lives in [`docs/design/work-items.md`](../design/work-items.md).
+
+## Decision
+
+### Quota usage cache and rate-limit auto-resume (`quota-usage-cache.ts`, `quota-resume.ts`)
+
+1. `QuotaUsageCache` (`quota-usage-cache.ts`) is the only caller of `runtime.quotaUsage(vendor)` and enforces a per-vendor hard floor of `MIN_FETCH_INTERVAL_MS` (60 s) plus in-flight deduplication regardless of `maxAgeMs`. Vendor usage endpoints are rate-limited, so a burst of rate-limit hooks must collapse into one fetch instead of tripping upstream limits.
+2. `QuotaUsageCache.refreshIfDue` refreshes existing snapshots every `FRESH_POLL_MS` (15 min) and backs off empty or failed fetches exponentially from `RETRY_BASE_MS` (60 s) up to `FRESH_POLL_MS`. `startQuotaUsagePoller` gates on `hasSubscribers` because only the dashboard polls, and walks `runtime.vendorsWithQuotaProbe()` rather than open tasks because quota is account-level.
+3. `exhaustedResetAtMs` (`quota-resume.ts`) takes the earliest future `resetsAt` only from windows with `percent >= 100`. Reading `resetsAt` from an allowed window would resume before the exhausted limit actually clears.
+4. `scheduleQuotaResume` calls `cache.get(..., 0)` so a fresh limit hit bypasses snapshot age while still honoring `MIN_FETCH_INTERVAL_MS`, persists `Task.quotaResume`, and arms nothing when no usable reset exists. `quotaWaitingTasks` excludes `detail.failure === "billing"` because billing shares the `rate_limited` state but needs a human.
+5. `resumeQuotaTask` acquires `InflightClaims` before clearing `Task.quotaResume` so concurrent callers cannot double-type, delivers only into a live engine via `deliverPromptToLiveEngine` (a respawned engine has no context and burns quota redoing work), and renders the continue prompt through `quotaResumeContinuePrompt` in `task.observedLanguage` because the daemon outlives any single task's language.
+6. `startQuotaResumeRunner` runs ungated on `startTicker` because resuming unwatched tasks is the point, and relies on `startTicker` treating `tickMs <= 0` as disabled so `collectors.ts` passing `0` does not spin a 1 kHz sweep.
+
+### Delayed starts, runnability, and routine prompts (`scheduled-start.ts`, `runnability.ts`, `routine-dir.ts`, `routine-prompt.ts`)
+
+7. `dueScheduledStarts` (`scheduled-start.ts`) treats an unparseable `scheduledStart.at` timestamp as due so a malformed schedule is cleared instead of staying stuck forever. `startScheduledStartRunner` runs ungated with `immediate: true` so overnight or missed-during-downtime starts fire without an attached client.
+8. `startScheduledNow` clears `scheduledStart` and `firePendingStart` removes the `PendingStart` entry before launching the engine, so an overlapping tick or manual trigger cannot launch twice. `startScheduledNow` drops the schedule untouched if `task.prompt` is already set or `task.deletion` is active, and `firePendingStart` records the failure via `pending.fail` instead of retrying in a loop.
+9. `evaluateRunnability` (`runnability.ts`) treats `isEngineMiss` deliveries (`rate-limited` or `"transient"` failure notes) as engine misses rather than unreported ticks, and treats an unknown quota reset as runnable rather than blocked so a sticky badge cannot lock out a task after `quota-resume` clears `Task.quotaResume`.
+10. `routineDir` (`routine-dir.ts`) keys a projectless routine's directory by automation `id`, so renaming or rescheduling the routine never moves its working directory.
+11. `sessionHoldsPrompt` (`routine-prompt.ts`) re-sends the full prompt at least every `FULL_PROMPT_EVERY_RUNS` (20) runs to cover engines that do not report compaction, and treats a pruned run history as "not held". `withRoutineRunHeader` puts the prompt text last because models follow the language of the tokens nearest their turn.
+12. `fenced` (`routine-prompt.ts`) wraps untrusted external text in a random 12-hex-character tag (`randomBytes(6)`) so the sender cannot guess or forge the closing `<<<END EXTERNAL MESSAGE ...>>>` delimiter.
+
+### Relay inbox, session PRs, and work items (`relay-inbox.ts`, `session-pr-poll.ts`, `session-prs.ts`, `work-items.ts`, `work-item-start.ts`)
+
+13. `RelayInboxStore` (`relay-inbox.ts`) stores the inbox address and sha256 token hashes in one `0600` JSON file, derives the inbox `id` from `agentKey` so only the key holder can serve it, and defaults envelopes without `kind` to `"agent"` only for legacy `routineId` tokens (otherwise `"notify"`). `defaultInboxDir` isolates external-message sessions in an empty directory so untrusted input starts beside no project files.
+14. `sessionPrKey` (`session-pr-poll.ts`) formats schedule keys as `${taskId}::pr::${url}` so attached PRs cannot collide with branch-pass task ids or `id::extra` keys, and `pollableSessionPrs` skips `ssh://` tasks because local `gh` cannot inspect remote repos. `pollSessionPr` re-reads the task after `await ctx.run(url)` in case the task or attachment disappeared mid-poll, and writes whenever `attached.status?.lastError !== undefined` because `sameStatus` ignores `lastError`.
+15. `SESSION_PR_CAP` (`session-prs.ts`) bounds attached PRs at 20 per task, dropping the oldest beyond the cap.
+16. `decodeChunks` (`work-items.ts`) concatenates raw byte buffers before UTF-8 decoding because a multi-byte character split across pipe chunks otherwise decodes to replacement characters, and `runGh` resolves spawn errors into `GhResult` instead of rejecting so `classifyGhFailure` handles missing `gh` alongside non-zero exits.
+17. `workItemTaskTitle` (`work-item-start.ts`) slices on Unicode code points (`[...title]`) rather than UTF-16 code units because `sanitizeTaskTitle` only strips C0 controls and a split surrogate pair would persist into `tasks.json` as `U+FFFD`.
+
+## Consequences
+
+- `RelayInboxStore.#nonces` (`relay-inbox.ts`) lives in memory only, so a daemon restart forgets seen nonces; the 5-minute `MAX_SKEW_MS` timestamp window bounds replay exposure.
+- `RelayInboxStore.#load` (`relay-inbox.ts`) currently treats an unreadable `inbox.json` as an empty store and overwrites it on the next write instead of calling `salvageUnreadable`.

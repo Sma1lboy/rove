@@ -9,23 +9,16 @@ export interface TaskDeletionScheduler {
   enqueue(taskId: string): void
 }
 
-/** Deduplicated daemon owner for durable background task deletion. */
 export class TaskDeletionRunner implements TaskDeletionScheduler {
   private readonly inFlight = new Map<string, Promise<void>>()
 
   constructor(
-    // `getTask` only snapshots the task for the audit line.
     private readonly orch: Pick<
       DaemonOrchestrator,
       "beginTaskDeletion" | "finishTaskDeletion" | "getTask" | "listTasks"
     >,
     private readonly runtime: Pick<DaemonRuntimeAdapter, "tearDownTaskSession">,
     private readonly clearTaskState: (taskId: string) => void | Promise<void>,
-    /**
-     * Announces a FAILED deletion. UIs drop the row at `queued`, so without a
-     * toast a reappearing `error` row reads as a glitch. Optional: a missing
-     * bus costs the toast, never the deletion.
-     */
     private readonly bus?: Pick<DaemonEventBus, "publish">,
   ) {}
 
@@ -44,16 +37,13 @@ export class TaskDeletionRunner implements TaskDeletionScheduler {
     }
   }
 
-  /** Test seam: resolves when all jobs known at call time have settled. */
   async drain(): Promise<void> {
     await Promise.allSettled([...this.inFlight.values()])
   }
 
   private async run(taskId: string): Promise<void> {
     if (!(await this.orch.beginTaskDeletion(taskId))) return
-    // Snapshot BEFORE `finishTaskDeletion` drops it from the index.
     const task = this.orch.getTask(taskId)
-    // Rows still in the index and not on their way out keep their aliased conversations alive.
     const scope = teardownScope(this.orch.listTasks(), taskId, new Set([taskId]))
     await this.clearTaskState(taskId)
     await this.runtime
@@ -69,7 +59,6 @@ export class TaskDeletionRunner implements TaskDeletionScheduler {
     auditDeletionRemoved(taskId, task)
   }
 
-  /** One toast per failed deletion, naming the task and git's own reason. */
   private announceFailure(taskId: string, task: DaemonTask | undefined, err: unknown): void {
     const reason = err instanceof Error ? err.message : String(err)
     this.bus?.publish("notice.event", {

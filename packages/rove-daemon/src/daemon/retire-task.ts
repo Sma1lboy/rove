@@ -1,14 +1,8 @@
-/** Deleting a task the daemon itself is done with (a finished routine run), on the path `task.delete` takes. */
-
 import { deletionTargets } from "../task-tree.ts"
 import type { DaemonOrchestrator } from "./contracts.ts"
 import { auditDeletionRequested } from "./task-deletion-audit.ts"
 import type { TaskDeletionScheduler } from "./task-deletion-runner.ts"
 
-/**
- * Forced, because nobody is there to answer a dirty-worktree refusal: uncommitted work goes to a
- * salvage ref first, and the branch is never deleted.
- */
 export function taskRetirer(
   orch: Pick<DaemonOrchestrator, "getTask" | "listTasks" | "prepareTaskDeletion">,
   deletions: TaskDeletionScheduler,

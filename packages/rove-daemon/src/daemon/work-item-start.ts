@@ -1,38 +1,15 @@
-/**
- * Start work on an external issue: one task, one engine session, one prompt
- * that already knows what the issue says.
- * The ONLY action the read-only work-item surface offers.
- *
- * Reuses the automation runner's `startTaskSessionWithPrompt`: the prompt
- * rides the engine's argv rather than being typed into a cold PTY.
- */
-
 import type { DaemonRpcClient } from "../client/rpc.ts"
 import type { DaemonOrchestrator, DaemonTask, TaskLinkedWorkItem, VendorId } from "./contracts.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
 import type { WorkItem } from "./work-items.ts"
 
-/** Issue bodies can be enormous (logs, stack traces); the engine can read the
- *  full item from the URL if it needs more than this. */
 const MAX_BODY_CHARS = 8000
 
-/** Task titles land in branch names — keep them short and recognizable. */
 const MAX_TITLE_CHARS = 60
 
-/**
- * Seed a task title from an issue: `#123 short title`, number first so a
- * truncated sidebar row still shows it.
- */
 export function workItemTaskTitle(item: WorkItem): string {
   const title = item.title.trim()
   const room = MAX_TITLE_CHARS - `#${item.number} `.length
-  // Clip on code-POINT boundaries, not UTF-16 code units: a bare
-  // `title.slice(0, room - 1)` can bisect a surrogate pair (an emoji or a
-  // CJK-supplementary char straddling the cut) and strand a lone half that
-  // renders as U+FFFD (�) in the stored task title and its sidebar row.
-  // `orchestrator/title.ts` and `cli/api/read-output-page.ts` guard the same
-  // hazard the same way. `sanitizeTaskTitle` does not save us here — it only
-  // collapses C0 controls, so a stray surrogate would survive into `tasks.json`.
   const points = [...title]
   if (points.length <= room) return `#${item.number} ${title}`
   const clipped = points
@@ -42,19 +19,12 @@ export function workItemTaskTitle(item: WorkItem): string {
   return `#${item.number} ${clipped}…`
 }
 
-/** Pick a fence that cannot be closed early by backticks inside the body. */
 function fenceFor(text: string): string {
   const runs = text.match(/`+/g)
   const longest = runs?.reduce((n, run) => Math.max(n, run.length), 0) ?? 0
   return "`".repeat(Math.max(3, longest + 1))
 }
 
-/**
- * The first message the engine session receives.
- *
- * The issue body is UNTRUSTED (anyone can file one) and the prompt says so,
- * as `agent-session-continuation` marks a prior transcript as reference data.
- */
 export function buildWorkItemPrompt(item: WorkItem): string {
   const body = (item.body ?? "").trim()
   const clipped =
@@ -94,12 +64,6 @@ export interface StartWorkItemResult {
   readonly started: boolean
 }
 
-/**
- * Create a task for `item` and start its engine on it.
- *
- * `started: false`: the task exists but its engine did not come up; the task
- * is still returned so the caller can retry it rather than orphan it.
- */
 export async function startWorkItem(
   deps: StartWorkItemDeps,
   args: { item: WorkItem; repo: string; vendor?: VendorId; baseRef?: string },
@@ -118,7 +82,6 @@ export async function startWorkItem(
     title: args.item.title,
     url: args.item.url,
   }
-  // Best-effort: display metadata must not strand the task.
   await deps.orch.setLinkedWorkItem(task.id, linked).catch(() => {})
 
   const outcome = await deps.runtime.startTaskSessionWithPrompt(deps.link, task.id, buildWorkItemPrompt(args.item))

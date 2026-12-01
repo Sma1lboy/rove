@@ -1,6 +1,5 @@
 import type { TaskActivityState } from "./contracts.ts"
 
-/** Shared task urgency; both in-flight states outrank attention for task-level busy protection. */
 export const STATUS_PRIORITY = {
   busy: 0,
   running: 1,

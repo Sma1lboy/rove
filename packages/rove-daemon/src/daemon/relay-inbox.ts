@@ -1,14 +1,3 @@
-/**
- * Relay Inbox: an end-to-end encrypted drop box an outside agent posts to through the hosted relay
- * (docs/ROUTINES.md § Inbox). This machine holds the age X25519 key and the tokens; the relay
- * forwards ciphertext it cannot read. Each delivery is an age-encrypted JSON envelope
- * `{token, ts, nonce, text, kind}`. `kind: "notify"` is only shown to the owner (inbox-messages.ts);
- * `kind: "agent"` starts a session on `text`, and only for a token that allows it.
- *
- * One JSON file, 0600, beside the bridge config. Tokens are stored as sha256 hashes; the
- * plaintext is shown once, at `tokenAdd`.
- */
-
 import { createHash, randomBytes } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -18,16 +7,13 @@ import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../compat-env.ts"
 import { serialized, writeJsonAtomic } from "./json-file.ts"
 
 export const DEFAULT_INBOX_SERVER = "https://relay.sma1lboy.me"
-/** The relay refuses bodies over 64 KB; the text inside gets a little less. */
 export const INBOX_TEXT_MAX_CHARS = 48_000
 const MAX_SKEW_MS = 5 * 60_000
 const RECENT_KEPT = 20
 
 export interface InboxAddress {
   readonly server: string
-  /** 128-bit base64url; derived from `agentKey`, so only the holder of the key can serve it. */
   readonly id: string
-  /** What the bridge presents to the relay to serve this inbox. Never leaves this machine otherwise. */
   readonly agentKey: string
   readonly identity: string
   readonly recipient: string
@@ -40,16 +26,11 @@ export interface InboxDeliveryRecord {
 }
 
 export interface InboxToken {
-  /** The handle: unique, ASCII, what `revoke` takes. */
   readonly id: string
-  /** What people read: any text, rows and the untrusted fence name the sender by it. */
   readonly name: string
   readonly hash: string
-  /** May start an agent. Absent: every message is a notify, whatever its envelope asks for. */
   readonly agent?: true
-  /** An agent message fires this routine instead of a new session; implies `agent`. */
   readonly routineId?: string
-  /** Sustained deliveries per second, and how many may come at once. */
   readonly rate: number
   readonly burst: number
   readonly daily?: number
@@ -58,7 +39,6 @@ export interface InboxToken {
   lastUsedAt?: string
   bucket: { tokens: number; at: number }
   day: { date: string; count: number }
-  /** Accepted / rejected counts per hour bucket (epoch hour → [ok, refused]); the last 24 are kept. */
   hours: Record<string, [number, number]>
   recent: InboxDeliveryRecord[]
 }
@@ -69,7 +49,6 @@ interface InboxFile {
   tokens: InboxToken[]
 }
 
-/** Why a delivery was refused, and the HTTP status the relay answers the sender with. */
 export type InboxVerdict =
   | { ok: true; token: InboxToken; text: string; agent: boolean }
   | { ok: false; status: 401 | 409 | 413 | 429; reason: string; token?: InboxToken }
@@ -82,7 +61,6 @@ export function defaultInboxMessagesPath(homeDir = readRoveHomeDirEnv() ?? homed
   return join(homeDir, ROVE_STATE_DIR_BASENAME, "bridge", "inbox-messages.json")
 }
 
-/** Where every external-message session runs: an empty directory, so an agent on outside text starts beside nothing. */
 export function defaultInboxDir(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
   return join(homeDir, ROVE_STATE_DIR_BASENAME, "inbox")
 }
@@ -95,7 +73,6 @@ export function tokenHash(token: string): string {
   return createHash("sha256").update(token).digest("hex")
 }
 
-/** `2/s`, `30/m`, `100/h` → per second. */
 export function parseRate(text: string): number | null {
   const m = /^(\d+(?:\.\d+)?)\/(s|m|h)$/.exec(text.trim())
   if (!m) return null
@@ -103,7 +80,6 @@ export function parseRate(text: string): number | null {
   return n > 0 ? n : null
 }
 
-/** `30d`, `12h` → ms. */
 export function parseDuration(text: string): number | null {
   const m = /^(\d+)(d|h)$/.exec(text.trim())
   return m ? Number(m[1]) * (m[2] === "d" ? 86_400_000 : 3_600_000) : null
@@ -119,7 +95,6 @@ export function inboxUrl(address: Pick<InboxAddress, "server" | "id">): string {
   return `${address.server.replace(/\/+$/, "")}/in/${address.id}`
 }
 
-/** What a sender runs: `age` encrypts the envelope to the inbox's key, curl posts it. */
 export function encryptEnvelope(recipient: string, envelope: unknown): Promise<Uint8Array> {
   const e = new Encrypter()
   e.addRecipient(recipient)
@@ -173,7 +148,6 @@ function readEnvelope(
   return { token: v.token, ts: v.ts, nonce: v.nonce, text: v.text, ...kind }
 }
 
-/** Tokens from before ids existed: the name was the handle, so it becomes the id. */
 function withId(t: InboxToken): InboxToken {
   return t.id ? t : { ...t, id: t.name }
 }
@@ -181,7 +155,6 @@ function withId(t: InboxToken): InboxToken {
 export class RelayInboxStore {
   #file: InboxFile = { version: 1, address: null, tokens: [] }
   #loaded = false
-  // ponytail: replay set is in memory; a daemon restart forgets it, the 5-minute ts window bounds the gap.
   #nonces = new Map<string, number>()
 
   constructor(readonly path: string) {}
@@ -195,9 +168,7 @@ export class RelayInboxStore {
         address: raw.address ?? null,
         tokens: Array.isArray(raw.tokens) ? raw.tokens.map(withId) : [],
       }
-    } catch {
-      // Absent or unreadable: an empty inbox; a broken file is overwritten on the next write.
-    }
+    } catch {}
     this.#loaded = true
     return this.#file
   }
@@ -210,7 +181,6 @@ export class RelayInboxStore {
     return await this.#load()
   }
 
-  /** The address, made on first use. */
   ensureAddress(server = DEFAULT_INBOX_SERVER): Promise<InboxAddress> {
     return serialized(this.path, async () => {
       const file = await this.#load()
@@ -222,7 +192,6 @@ export class RelayInboxStore {
     })
   }
 
-  /** New id and key: every old address stops working. Tokens stay. */
   rotate(server?: string): Promise<InboxAddress> {
     return serialized(this.path, async () => {
       const file = await this.#load()
@@ -273,7 +242,6 @@ export class RelayInboxStore {
     })
   }
 
-  /** Decrypts and checks one delivery; records it on its token when the token is known. */
   deliver(body: Uint8Array, routineReady: (id: string) => boolean, now = Date.now()): Promise<InboxVerdict> {
     return serialized(this.path, async () => {
       const file = await this.#load()
@@ -288,7 +256,6 @@ export class RelayInboxStore {
       const hash = tokenHash(envelope.token)
       const token = file.tokens.find((t) => t.hash === hash)
       if (!token) return { ok: false as const, status: 401 as const, reason: "unknown_token" }
-      // An envelope from before `kind` existed came from a routine token, and meant its routine.
       const asked = envelope.kind ?? (token.routineId ? "agent" : "notify")
       const agent = asked === "agent" && (token.agent === true || token.routineId !== undefined)
       const verdict =
@@ -319,7 +286,6 @@ export class RelayInboxStore {
     const nonceKey = `${token.hash}:${env.nonce}`
     if (this.#nonces.has(nonceKey)) return refuse(401, "replayed_nonce")
     if (env.text.length > INBOX_TEXT_MAX_CHARS) return refuse(413, "too_large")
-    // Token bucket: refill at `rate`, hold at most `burst`.
     const refill = ((now - token.bucket.at) / 1000) * token.rate
     const tokens = Math.min(token.burst, token.bucket.tokens + refill)
     if (tokens < 1) {
@@ -336,17 +302,12 @@ export class RelayInboxStore {
   }
 }
 
-/**
- * The self-contained brief an outside agent follows to post here. The web dialog and
- * `rove inbox token add` print this same text.
- */
 export function agentPrompt(input: {
   url: string
   recipient: string
   token: string
   rate: number
   burst: number
-  /** The token may start an agent; false: every message is only shown. */
   agent: boolean
 }): string {
   const perMinute = Math.round(input.rate * 60 * 100) / 100

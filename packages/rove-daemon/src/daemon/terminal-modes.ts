@@ -1,21 +1,3 @@
-/**
- * The terminal modes a PTY child has set, tracked by the host from its raw
- * output. Two uses:
- *
- *   - Replay: a reattaching emulator only sees the ring's tail, so a mode set
- *     before the ring's first byte (an engine's startup `?1000h`) is lost and
- *     the wheel scrolls Rove's local buffer instead of reaching the app.
- *     {@link terminalModePreamble} re-sets the ring-start state before the
- *     replay.
- *   - Queries: with no emulator attached, nobody answers DA1/DECRQM, and the
- *     app decides the terminal lacks the feature. The host answers them as
- *     the TUI's emulator would ({@link scanTerminalModes}).
- *
- * Semantics follow @xterm/headless 6 (`InputHandler` set/resetModePrivate,
- * requestMode, softReset, sendDeviceAttributesPrimary): the host must answer
- * exactly what the TUI's emulator answers once it attaches.
- */
-
 export type MouseProtocol = "none" | "x10" | "vt200" | "drag" | "any"
 export type MouseEncoding = "default" | "sgr" | "sgr-pixels"
 
@@ -36,14 +18,11 @@ export interface TerminalModes {
   mouseEncoding: MouseEncoding
 }
 
-/** An APC/DCS/PM/SOS body ends at ST; an OSC body also at BEL. */
 export type StringKind = "st" | "osc"
 
-/** Modes plus the unterminated escape a chunk boundary split. */
 export interface TerminalModeTrack {
   modes: TerminalModes
   carry: string
-  /** Inside a string escape whose end has not arrived (a Kitty image's base64 spans many reads). */
   inString: StringKind | null
 }
 
@@ -67,17 +46,14 @@ const DEFAULT_MODES: Readonly<TerminalModes> = {
 const MOUSE_PROTOCOLS: Readonly<Record<number, MouseProtocol>> = { 9: "x10", 1000: "vt200", 1002: "drag", 1003: "any" }
 const MOUSE_ENCODINGS: Readonly<Record<number, MouseEncoding>> = { 1006: "sgr", 1016: "sgr-pixels" }
 
-/** A garbage-filled stream must not grow the carry without bound. */
 const MAX_CARRY = 64
 
-/** xterm.js's primary DA reply (`termName` "xterm"). */
 const DA1_REPLY = "\x1b[?1;2c"
 
 export function freshModeTrack(modes: TerminalModes = { ...DEFAULT_MODES }): TerminalModeTrack {
   return { modes, carry: "", inString: null }
 }
 
-/** A persisted mode record → full modes; anything missing or malformed reads as the default. */
 export function normalizeTerminalModes(raw: unknown): TerminalModes {
   const modes = { ...DEFAULT_MODES }
   if (typeof raw !== "object" || raw === null) return modes
@@ -92,12 +68,6 @@ export function normalizeTerminalModes(raw: unknown): TerminalModes {
   return modes
 }
 
-/**
- * Fold one chunk of child output (latin1-decoded, so bytes map 1:1) into
- * `track`. Returns the replies an xterm.js emulator would send for the DA1 /
- * DECRQM queries in it, in stream order; each reflects the modes at the point
- * the query appeared.
- */
 export function scanTerminalModes(track: TerminalModeTrack, chunk: string): string[] {
   const text = track.carry + chunk
   track.carry = ""
@@ -119,7 +89,7 @@ export function scanTerminalModes(track: TerminalModeTrack, chunk: string): stri
       break
     }
     const next = text.charCodeAt(i + 1)
-    if (next === 0x5b /* [ */) {
+    if (next === 0x5b) {
       const end = csiEnd(text, i + 2)
       if (end === -1) {
         if (text.length - i <= MAX_CARRY) track.carry = text.slice(i)
@@ -140,19 +110,14 @@ export function scanTerminalModes(track: TerminalModeTrack, chunk: string): stri
       i = text.indexOf("\x1b", end)
       continue
     }
-    if (next === 0x3d /* = */) track.modes.applicationKeypad = true
-    else if (next === 0x3e /* > */) track.modes.applicationKeypad = false
-    else if (next === 0x63 /* c, RIS */) track.modes = { ...DEFAULT_MODES }
+    if (next === 0x3d) track.modes.applicationKeypad = true
+    else if (next === 0x3e) track.modes.applicationKeypad = false
+    else if (next === 0x63) track.modes = { ...DEFAULT_MODES }
     i = text.indexOf("\x1b", i + 1)
   }
   return replies
 }
 
-/**
- * Escapes that re-create `modes` on a default-state emulator, prepended to a
- * full ring replay. Synchronized output is left out: at a ring cut it is the
- * middle of one frame, and the ring itself carries that frame's end.
- */
 export function terminalModePreamble(modes: TerminalModes): string {
   const set: number[] = []
   const reset: number[] = []
@@ -174,11 +139,6 @@ export function terminalModePreamble(modes: TerminalModes): string {
   return out
 }
 
-/**
- * Where a full replay may start: past the body of a string escape the ring's
- * first byte sits inside, which an emulator would otherwise print as text.
- * 0 when the ring starts outside one; the whole ring when it never ends.
- */
 export function replayStart(track: TerminalModeTrack, ring: Buffer): number {
   if (!track.inString) return 0
   const text = track.carry + ring.toString("latin1")
@@ -188,7 +148,6 @@ export function replayStart(track: TerminalModeTrack, ring: Buffer): number {
 
 const STRING_INTRODUCERS: Readonly<Record<string, StringKind>> = { _: "st", P: "st", "^": "st", X: "st", "]": "osc" }
 
-/** Index just past a string escape's end, or of the escape that aborts it; -1 when the text ends first. */
 function stringEnd(text: string, from: number, kind: StringKind): number {
   const esc = text.indexOf("\x1b", from)
   const bel = kind === "osc" ? text.indexOf("\x07", from) : -1
@@ -197,8 +156,6 @@ function stringEnd(text: string, from: number, kind: StringKind): number {
   return text[esc + 1] === "\\" ? esc + 2 : esc
 }
 
-/** Index of the CSI final byte; -1 when the text ends first, -2 when a
- *  non-CSI byte aborts it. */
 function csiEnd(text: string, from: number): number {
   for (let j = from; j < text.length; j++) {
     const c = text.charCodeAt(j)
@@ -286,7 +243,6 @@ function setPrivateMode(modes: TerminalModes, mode: number, on: boolean): void {
   }
 }
 
-/** DECSTR: xterm.js resets its core modes and shows the cursor; mouse and the active buffer stay. */
 function softReset(modes: TerminalModes): void {
   Object.assign(modes, {
     applicationCursorKeys: false,
@@ -302,7 +258,6 @@ function softReset(modes: TerminalModes): void {
   } satisfies Partial<TerminalModes>)
 }
 
-// DECRPM values.
 const NOT_RECOGNIZED = 0
 const SET = 1
 const RESET = 2
