@@ -1,21 +1,41 @@
 import type { Column } from "./panel-model.ts"
-import { createStore } from "./store.ts"
+import { createStore, useStore } from "./store.ts"
 
 const SIDEBAR_KEY = "rove.web.chatSidebar"
-const MODE_KEY = "rove.web.chatMode"
+const MODE_KEY = "rove.web.chatModeTasks"
+const MODE_KEPT = 200
 
 export const chatSidebar = createStore(localStorage.getItem(SIDEBAR_KEY) === "1")
-export const chatMode = createStore(localStorage.getItem(MODE_KEY) === "1")
+function readModes(): readonly string[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(MODE_KEY) ?? "[]")
+    return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string") : []
+  } catch {
+    return []
+  }
+}
+
+const chatModes = createStore<readonly string[]>(readModes())
 
 export function setChatSidebar(on: boolean): void {
   chatSidebar.set(on)
   localStorage.setItem(SIDEBAR_KEY, on ? "1" : "0")
-  if (on) setChatMode(false)
+  if (on) saveModes([])
 }
 
-export function setChatMode(on: boolean): void {
-  chatMode.set(on)
-  localStorage.setItem(MODE_KEY, on ? "1" : "0")
+function saveModes(ids: readonly string[]): void {
+  chatModes.set(ids)
+  localStorage.setItem(MODE_KEY, JSON.stringify(ids))
+}
+
+export function setChatMode(taskId: string, on: boolean): void {
+  const rest = chatModes.get().filter((id) => id !== taskId)
+  saveModes(on ? [...rest, taskId].slice(-MODE_KEPT) : rest)
+}
+
+export function useChatMode(taskId: string | undefined): boolean {
+  const ids = useStore(chatModes)
+  return taskId !== undefined && ids.includes(taskId)
 }
 
 export const sideColumns = (columns: readonly Column[], narrow: boolean): readonly Column[] =>
