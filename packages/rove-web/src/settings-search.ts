@@ -1,9 +1,3 @@
-/**
- * Search index for the web Settings dialog. Every item maps to a `data-setting-id` anchor
- * rendered inside its section, so picking a result opens that section, scrolls the item
- * into view, and briefly highlights it.
- */
-
 import { editableBindings } from "@sma1lboy/rove-client/keys/editable-bindings.ts"
 import { type SettingsSearchEntry, filterSettingsEntries } from "@sma1lboy/rove-client/settings/search.ts"
 import { t } from "./i18n/index.ts"
@@ -13,7 +7,6 @@ import type { SettingsSection } from "./settings-sections.ts"
 
 export type WebSettingHit = SettingsSearchEntry<SettingsSection>
 
-/** Same exclusions as `settings-keys-editor.tsx`: bindings a browser page can never run. */
 const TERMINAL_ONLY: ReadonlySet<string> = new Set(["app.quit", "view.redraw"])
 
 const TUI_SECTION_NAME: Partial<Record<SettingsSection, string>> = {
@@ -36,7 +29,6 @@ export interface SearchEngineItem {
   readonly name: string
 }
 
-/** Build the localized catalog of every searchable setting item on the web Settings surface. */
 export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = []): WebSettingHit[] {
   const item = (
     section: SettingsSection,
@@ -84,7 +76,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
   )
 
   return [
-    // General
     item("general", "general.language", ts("general.language"), {
       groupLabel: gGeneralIface,
       hint: t("prefs.languageHint"),
@@ -110,7 +101,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       keywords: ["scrollback", "terminal", "buffer", "history", "rows", "lines", "回滚"],
     }),
 
-    // Appearance
     item("appearance", "appearance.theme", ts("general.theme"), {
       hint: t("prefs.themePreviewHint"),
       keywords: ["theme", "palette", "color", "package", "ghostty", "kitty", "alacritty", "wezterm", "主题", "配色"],
@@ -160,7 +150,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       keywords: ["task status", "icon", "dots", "status mark", "engine icon", "任务状态"],
     }),
 
-    // Notifications
     item("notifications", "notifications.toast", ts("general.toast"), {
       hint: t("settings.notifications.toastNote"),
       keywords: ["toast", "popup", "notification", "alert", "弹窗"],
@@ -186,13 +175,11 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       keywords: ["push", "web push", "closed", "notification", "推送"],
     }),
 
-    // Snippets
     item("snippets", "snippets.list", t("settings.sections.snippets"), {
       hint: t("settings.pages.snippets"),
       keywords: ["snippets", "prompt", "template", "@name", "reusable", "片段"],
     }),
 
-    // Keybindings
     item("keys", "keys.tapPresentation", ts("keybindings.tapPresentation"), {
       hint: ts("keybindings.tapPresentationHint"),
       keywords: ["prefix tap", "guide", "badges", "command layer", "keybindings", "点按"],
@@ -207,7 +194,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
     }),
     ...bindings,
 
-    // Engines
     item("engines", "engines.list", ts("sections.engines"), {
       hint: ts("engines.hint"),
       keywords: ["engines", "agent", "default engine", "cli", "coding agent", "引擎"],
@@ -227,7 +213,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       keywords: ["permission", "bypass", "auto approve", "yolo", "权限"],
     }),
 
-    // Auto routing
     ...(["swift", "standard", "deep"] as const).map((tier) =>
       item("autoRouting", `autoRouting.tier.${tier}`, tt(`tier.${tier}`), {
         groupLabel: ts("sections.autoRouting"),
@@ -253,13 +238,11 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       keywords: ["api key", "secret", "classifier", "密钥"],
     }),
 
-    // Voice
     item("voice", "voice.dictation", t("voice.setup.dictation"), {
       hint: t("settings.pages.voice"),
       keywords: ["voice", "dictation", "speech", "microphone", "whisper", "transcribe", "asr", "语音", "口述"],
     }),
 
-    // Connectors
     item("connectors", "connectors.github", "GitHub", {
       hint: t("settings.connectors.githubDescription"),
       keywords: ["github", "gh", "git", "pr", "ssh", "machines", "account", "账号"],
@@ -277,7 +260,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       keywords: ["inbox", "encrypted", "token", "external", "age", "relay", "收件箱"],
     }),
 
-    // Plugins
     item("plugins", "plugins.builtIn", t("settings.plugins.builtIn"), {
       hint: t("settings.plugins.builtInHint"),
       keywords: ["mods", "built-in", "kanban", "issues", "plugins", "内置", "插件"],
@@ -287,7 +269,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       keywords: ["plugins", "registered", "extensions", "插件"],
     }),
 
-    // About
     item("about", "about.daemon", t("settings.about.daemon"), {
       groupLabel: gAboutRove,
       hint: t("settings.pages.about"),
@@ -318,13 +299,11 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       keywords: ["sign out", "logout", "token", "browser", "退出登录"],
     }),
 
-    // Feedback
     item("feedback", "feedback.form", ts("sections.feedback"), {
       hint: t("settings.pages.feedback"),
       keywords: ["feedback", "bug", "idea", "question", "issue", "github", "report", "反馈"],
     }),
 
-    // Dev
     item("dev", "dev.remoteProjects", ts("dev.remote"), {
       groupLabel: gDevExp,
       hint: ts("dev.remoteHint"),

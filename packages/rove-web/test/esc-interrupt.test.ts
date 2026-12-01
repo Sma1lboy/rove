@@ -7,7 +7,6 @@ import {
   focusOwner,
 } from "../src/esc-interrupt.ts"
 
-/** An element `tagName` that sits inside the regions named by these selector fragments. */
 function element(tagName: string, inside: readonly string[] = [], isContentEditable = false): FocusProbe {
   return {
     tagName,

@@ -1,9 +1,3 @@
-/**
- * Each engine's quota, one line apiece: its own name, a thin fill line and the window's figure
- * (`Claude ━━━━━━━ 7d 100%`). Figures and tones come from the TUI's own `usage-core.ts`; a missing
- * reading draws nothing, never 0. The session's context lives in the side panel's Context tab.
- */
-
 import { narrowUsageChip } from "@sma1lboy/rove-core/lib/usage-core.ts"
 import { type CSSProperties, useEffect, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
@@ -15,7 +9,6 @@ import { closeDialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { USAGE_LINE, USAGE_LINES, USAGE_TONE, usageBar } from "./ui/shell.ts"
 
-/** The daemon publishes as engines report; the TUI reads a pushed signal, the page polls. */
 const POLL_MS = 10_000
 
 interface UsageRow {
@@ -30,7 +23,6 @@ export function UsageChips({
   inset = true,
 }: {
   client: BridgeClient
-  /** In the rail's foot: the Settings row's own side padding, so both share a left edge. Settings' sheet passes false. */
   inset?: boolean
 }) {
   const conn = useStore(client.conn)
@@ -54,7 +46,6 @@ export function UsageChips({
   }, [client, conn.state])
 
   const now = Date.now()
-  // The engine's own name, as the daemon sends it; the session window's reading, else its first.
   const quota = (usage ?? []).flatMap((row) => {
     const chip = narrowUsageChip({ capturedAt: row.capturedAt, windows: row.windows }, now)
     return chip ? [{ vendor: row.vendor, name: row.name, chip }] : []
@@ -65,7 +56,6 @@ export function UsageChips({
       {quota.map(({ vendor, name, chip }) => {
         const fill = Math.min(100, Math.max(0, Number.parseInt(chip.percentText, 10) || 0))
         return (
-          // A click opens the Usage page, whatever surface the line sits on (Settings' sheet closes first).
           <Button
             variant="row"
             key={vendor}
@@ -79,7 +69,6 @@ export function UsageChips({
           >
             <span className="truncate">{name}</span>
             <span className={usageBar(chip.tone)} style={{ "--fill": `${fill}%` } as CSSProperties} />
-            {/* Which window the figure is (`7d`, `5h`): a bare `100%` does not say. */}
             <span>
               {chip.label} <span className={USAGE_TONE[chip.tone]}>{chip.percentText}</span>
             </span>

@@ -1,8 +1,3 @@
-/**
- * Under Settings → Appearance → Theme: what a theme package adds, the active theme's last load or
- * render error (with the way back to the default), and every theme in the folder that did not load.
- */
-
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { Button } from "../ui/button.tsx"

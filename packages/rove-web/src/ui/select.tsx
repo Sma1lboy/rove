@@ -4,11 +4,6 @@ import { menu } from "../ui.ts"
 import { Chevron } from "./chevron.tsx"
 import { PickSheet } from "./sheet.tsx"
 
-/**
- * A one-of-N choice in a drop-down: a button on the segmented control's ground (so the two read as one family) that opens the app's own menu under it, at least as wide
- * as the button, with the current pick checked and highlighted. On a phone it is a bare value at the row's right end
- * that opens a bottom sheet (sheet.tsx) instead. Names itself with `label`.
- */
 export function Select<T extends string | number>({
   label,
   value,
@@ -20,7 +15,6 @@ export function Select<T extends string | number>({
   picks: readonly { readonly value: T; readonly label: string }[]
   onPick: (next: T) => void
 }) {
-  // The press that closes an open menu must not reopen it on its click.
   const wasOpen = useRef(false)
   const [sheet, setSheet] = useState(false)
   const open = (button: HTMLButtonElement) => {
@@ -40,7 +34,6 @@ export function Select<T extends string | number>({
         label: pick.label,
         checked: pick.value === value,
         run: () => {
-          // A pointer pick leaves focus on the closed menu's row: hand it back.
           button.focus()
           if (pick.value !== value) onPick(pick.value)
         },

@@ -1,13 +1,3 @@
-/**
- * The TUI's direct chords (`keybindings-chat.ts` and friends): Ctrl+1..9 jump to a tab,
- * Ctrl+] / Ctrl+[ cycle, Ctrl+E opens the new-conversation picker, F2 renames the tab, F1
- * help, F4 next pane, and every other non-prefix command a module registered (splits,
- * terminal scroll, F5) and (global) F7, the next Inbox episode. One capture-phase listener runs the registry, so xterm can't take
- * a chord first and the palette runs exactly what the key would. Inactive while a dialog
- * is open or a text field has focus. A browser that reserves a chord (Ctrl+1..9 off macOS,
- * Ctrl+W/T/N) never delivers it, which is the browser's call, not the page's.
- */
-
 import { useEffect } from "react"
 import { chordCandidates } from "./chord.ts"
 import { type WebCommand, allCommands, appliesOn, currentSurface, registerCommands, specificity } from "./commands.ts"
@@ -25,12 +15,10 @@ import { dialog, page, toast } from "./ui.ts"
 
 export function typingInField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
-  // xterm's own textarea is the terminal, not a field.
   if (target.closest(".xterm")) return false
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
 }
 
-/** Enter in the rail opens a row; in an empty pane it starts a conversation. */
 function inRail(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && !!target.closest(".rail, button, a")
 }
@@ -128,7 +116,6 @@ export function useWorkspaceKeys(model: AppModel): void {
     const onKey = (e: KeyboardEvent) => {
       if (dialog.get() || typingInField(e.target)) return
       const open = page.get()
-      // A full-window page covers the sidebar and the workspace; the rail pages only the workspace.
       if (open === "worktrees") return
       const surface = currentSurface() ?? (inTask(model) ? "workspace" : "sidebar")
       const { taskId: taskNow } = model.selection.get()
@@ -173,7 +160,6 @@ export function useWorkspaceKeys(model: AppModel): void {
   }, [model])
 }
 
-/** F7: open the next pending episode and clear it, as visiting it does in the TUI. */
 export function jumpToNextAttention(model: AppModel): void {
   const payload = model.tasks.get()
   if (!payload) return

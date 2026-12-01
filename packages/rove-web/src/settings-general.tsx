@@ -1,9 +1,3 @@
-/**
- * Settings → General: language and the interface, where files and worktrees go, the terminal. Every row
- * reads and writes the TUI's own state.json key through `prefs.set`. Notifications, appearance, updates and
- * the browser's sign-out have their own sections.
- */
-
 import { useEffect, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
@@ -29,7 +23,6 @@ export function GeneralSection({ model }: { model: AppModel }) {
   const state = usePrefs()
   const { prefs, info } = state
   const set = <K extends PrefKey>(key: K, value: Prefs[K]) => void setPref(client, key, value)
-  // `custom` is offered once a custom base is remembered, as the TUI's cycle skips it until then.
   const kinds: Prefs["worktreeBase"][] = ["default", "nextToProject"]
   if (info.worktreeCustomPath || prefs.worktreeBase === "custom") kinds.push("custom")
   const worktreeKinds = kinds.map((value) => ({ value, label: ts(WORKTREE_LABEL[value]) }))
@@ -79,7 +72,6 @@ export function GeneralSection({ model }: { model: AppModel }) {
   )
 }
 
-/** The scrollback field: a whole number of rows within the TUI's bounds, saved on Enter or blur. */
 function ScrollbackRow({ client }: { client: BridgeClient }) {
   const state = usePrefs()
   const range = state.options.scrollbackRows
@@ -92,7 +84,6 @@ function ScrollbackRow({ client }: { client: BridgeClient }) {
       setDraft(String(state.prefs.scrollbackRows))
       return
     }
-    // The TUI clamps a number outside its bounds rather than refusing it.
     const clamped = Math.min(bounds.max, Math.max(bounds.min, rows))
     if (clamped !== state.prefs.scrollbackRows) void setPref(client, "scrollbackRows", clamped)
     else setDraft(String(clamped))

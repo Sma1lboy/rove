@@ -13,7 +13,6 @@ const input = (tasks: TaskRow[], query = "") => ({
   sort: "default" as const,
   query,
 })
-/** Each header, then the ids of the task rows under it. */
 const outline = (tasks: TaskRow[]) =>
   railStateRows(input(tasks)).rows.map((row) =>
     row.kind === "state" ? row.state : row.kind === "task" ? row.id : row.kind,

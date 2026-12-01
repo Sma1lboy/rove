@@ -1,19 +1,8 @@
-/**
- * The one-shot delayed start (New session's "later"): reading the time a person types, showing it back, and
- * asking the daemon to hold the first message until then (`task.scheduleStart`).
- */
-
 const MINUTE = 60_000
 
-/** `H:MM`, `HH:MM`, or `9pm` / `9:30 am`, after an optional `today` / `tomorrow` (`今天` / `明天`). */
 const CLOCK = /^(?:(today|tomorrow|今天|明天)\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i
 const AFTER = /^\+\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?$/i
 
-/**
- * The moment `text` names, in `now`'s local time, or null when it names none or one that has passed.
- * `+30m` / `+2h` / `+1h30m` count from now; a bare clock time is its next occurrence (tomorrow when today's has
- * gone); `today` insists on today and `tomorrow` on tomorrow.
- */
 export function parseStartAt(text: string, now: Date): Date | null {
   const input = text.trim()
   const after = AFTER.exec(input)
@@ -42,7 +31,6 @@ export function parseStartAt(text: string, now: Date): Date | null {
   return at.getTime() > now.getTime() ? at : null
 }
 
-/** `22:30` for today, `Sat 09:00` for another day, in the browser's own locale and clock. */
 export function formatStartsAt(at: Date, now: Date = new Date()): string {
   const time = at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
   if (at.toDateString() === now.toDateString()) return time

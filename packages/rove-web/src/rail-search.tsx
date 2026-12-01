@@ -1,12 +1,9 @@
-/** The rail's `/` filter line: a real field, so a phone can type; the arrows, Enter and Esc stay with the rail's keys. */
-
 import { useEffect, useRef } from "react"
 import { t } from "./i18n/index.ts"
 import { RAIL_SEARCH, RAIL_SEARCH_FIELD } from "./ui/rail.ts"
 
 export function SearchChip(props: { query: string; count: string; onChange: (query: string) => void }) {
   const field = useRef<HTMLInputElement>(null)
-  // Closing removes the field; the rail takes the focus back so its keys keep answering.
   useEffect(() => {
     const input = field.current
     return () => {

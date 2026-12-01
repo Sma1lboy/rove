@@ -1,16 +1,7 @@
-/**
- * The row that the pixel-smooth scroll's offset uncovers. xterm paints exactly `rows` rows, so while the screen
- * layer sits up to half a row away from the grid, a band at the pane's edge has nothing to show. This draws the
- * neighbouring row of the buffer (the one above the viewport, or the one below it) onto a canvas that rides
- * inside `.xterm-screen`, so it moves with the screen, and clips it to exactly that band: at rest, and anywhere
- * outside the band, the pane is what xterm painted.
- */
-
 import type { IBufferCell, ITheme, Terminal } from "@xterm/xterm"
 
 type Rgb = string
 
-/** The 256-colour palette: the theme's sixteen, then xterm's 6x6x6 cube and 24 greys. */
 export function paletteColor(index: number, theme: ITheme): Rgb {
   const ansi = [
     theme.black,
@@ -45,7 +36,6 @@ type CellLike = Pick<
   "isBold" | "isDim" | "isInverse" | "isFgDefault" | "isBgDefault" | "isFgRGB" | "isBgRGB" | "getFgColor" | "getBgColor"
 >
 
-/** A cell's text and background colours as xterm draws them (inverse swaps, bold brightens the first eight). */
 export function cellColors(cell: CellLike, theme: ITheme): { readonly fg: Rgb; readonly bg: Rgb } {
   const defaultFg = theme.foreground ?? "#ffffff"
   const defaultBg = theme.background ?? "#000000"
@@ -65,13 +55,9 @@ export function cellColors(cell: CellLike, theme: ITheme): { readonly fg: Rgb; r
 }
 
 export interface EdgeStrips {
-  /** Show the band of `offsetPx` (positive: the screen moved down, the band is at the top) with the neighbouring row. */
   show(offsetPx: number, rowPx: number): void
-  /** Draw the rows again, for output that landed while a band is on screen. */
   refresh(): void
-  /** Hide both strips. */
   hide(): void
-  /** Let the strips ease with the screen layer's `transition`. */
   transition(css: string): void
   dispose(): void
 }
@@ -79,7 +65,6 @@ export interface EdgeStrips {
 interface Strip {
   readonly side: "top" | "bottom"
   canvas: HTMLCanvasElement | null
-  /** What the canvas shows now. */
   key: string
 }
 
@@ -89,8 +74,6 @@ export function createEdgeStrips(term: Terminal): EdgeStrips {
   let active: Strip | null = null
   let rowHeight = 0
 
-  // The strips ride inside `.xterm-screen`, so the screen layer's own transform carries them. A strip's canvas is
-  // made the first time its band is needed.
   function draw(strip: Strip, rowPx: number) {
     const host = term.element?.querySelector<HTMLElement>(".xterm-screen")
     if (!host || term.cols <= 0) return
@@ -116,7 +99,6 @@ export function createEdgeStrips(term: Terminal): EdgeStrips {
     const buffer = term.buffer.active
     const line = buffer.getLine(strip.side === "top" ? buffer.viewportY - 1 : buffer.viewportY + term.rows)
     const theme = term.options.theme ?? {}
-    // A row already on the canvas is not drawn again: most frames of a gesture only move the offset.
     const key = `${line?.translateToString(false) ?? ""}|${width}|${rowPx}|${dpr}|${theme.background}|${theme.foreground}`
     if (key === strip.key) return
     strip.key = key
@@ -142,7 +124,6 @@ export function createEdgeStrips(term: Terminal): EdgeStrips {
       const chars = cell.getChars()
       if (chars === "" || chars === " " || cell.isInvisible()) continue
       const face = `${cell.isItalic() ? "italic " : ""}${cell.isBold() ? "bold " : ""}${size}px ${family}`
-      // Assigning a font parses it: only when a cell's face differs from the last one drawn.
       if (face !== font) ctx.font = font = face
       ctx.globalAlpha = cell.isDim() ? 0.5 : 1
       ctx.fillStyle = fg
@@ -152,7 +133,6 @@ export function createEdgeStrips(term: Terminal): EdgeStrips {
   }
 
   const clip = (strip: Strip, canvas: HTMLCanvasElement, revealedPx: number, rowPx: number) => {
-    // Only the revealed band shows: the rest of the row would sit in the pane's padding, which at rest is empty.
     const hidden = Math.max(0, rowPx - revealedPx)
     canvas.style.clipPath = strip.side === "top" ? `inset(${hidden}px 0 0 0)` : `inset(0 0 ${hidden}px 0)`
     canvas.style.display = ""
@@ -160,7 +140,6 @@ export function createEdgeStrips(term: Terminal): EdgeStrips {
 
   return {
     show(offsetPx, rowPx) {
-      // An offset of zero is the screen easing home: the strip that showed keeps showing while its band closes.
       if (offsetPx !== 0) active = offsetPx > 0 ? top : bottom
       if (!active) return
       const idle = active === top ? bottom : top

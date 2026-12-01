@@ -1,9 +1,3 @@
-/**
- * Copy the TUI already ships, read from its own catalogs so a flow here says what the
- * same flow there says (confirm bodies, toasts, field labels). Pure data modules; the
- * language is the page's (`locale`), not the TUI's.
- */
-
 import { en as commonEn, zh as commonZh } from "@sma1lboy/rove-core/i18n/messages/common.ts"
 import { en as doctorEn, zh as doctorZh } from "@sma1lboy/rove-core/i18n/messages/doctor.ts"
 import { en as filesEn, zh as filesZh } from "@sma1lboy/rove-core/i18n/messages/files.ts"
@@ -42,7 +36,6 @@ function lookup(tree: unknown, key: string): string | undefined {
   return typeof node === "string" ? node : undefined
 }
 
-/** `tc("tasks", "sync.done", { base })`: the TUI's `t()` for one catalog. Call inside render or a handler. */
 export function tc(ns: CopyNamespace, key: string, params?: Record<string, string | number>): string {
   const catalog = CATALOGS[ns]
   const text = lookup(catalog[locale.get()], key) ?? lookup(catalog.en, key) ?? key

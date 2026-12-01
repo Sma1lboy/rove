@@ -10,7 +10,6 @@ test("the frame's box is cut out in the picture's own pixels, and never past its
     width: 1440,
     height: 1600,
   })
-  // A panel dragged partly off the page keeps only what the picture holds.
   expect(cropRect({ left: 1000, top: -20, width: 720, height: 800 }, viewport, retina)).toEqual({
     x: 2000,
     y: 0,
@@ -33,6 +32,5 @@ test("a shared window or screen is still cut down to the frame", () => {
   expect(pageIn("browser", frame, w)).toEqual({ left: 0, top: 0, width: 1440, height: 800 })
   expect(pageIn("window", frame, w)).toEqual({ left: 0, top: 100, width: 1440, height: 900 })
   expect(pageIn("monitor", frame, w)).toEqual({ left: 100, top: 150, width: 1920, height: 1080 })
-  // No surface named: the screen-shaped picture is taken for the screen.
   expect(pageIn(undefined, frame, w)).toEqual(pageIn("monitor", frame, w))
 })

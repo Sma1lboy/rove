@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { parseStartAt } from "../src/schedule-start.ts"
 
-// Built from local fields, so the results don't depend on the machine's time zone.
 const NOW = new Date(2026, 10, 6, 21, 0, 0)
 const at = (day: number, h: number, m = 0) => new Date(2026, 10, day, h, m).getTime()
 

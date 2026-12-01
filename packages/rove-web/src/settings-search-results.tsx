@@ -1,5 +1,3 @@
-/** Search field and right-pane / phone results list for the web Settings dialog. */
-
 import { type KeyboardEvent, type RefObject, useEffect, useRef } from "react"
 import { ts } from "./settings-copy.ts"
 import type { WebSettingHit } from "./settings-search.ts"
@@ -89,7 +87,6 @@ function resultCountText(count: number): string {
   return count === 1 ? ts("search.countOne") : ts("search.count", { count })
 }
 
-/** Desktop right-pane search results view. */
 export function DesktopSearchResults(props: {
   query: string
   results: readonly WebSettingHit[]
@@ -99,7 +96,6 @@ export function DesktopSearchResults(props: {
   onClear: () => void
 }) {
   const listRef = useRef<HTMLDivElement>(null)
-  // Keep the keyboard-highlighted result in view.
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when selection moves
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>('[data-selected="true"]')?.scrollIntoView({ block: "nearest" })
@@ -150,7 +146,6 @@ export function DesktopSearchResults(props: {
   )
 }
 
-/** Phone search results card, rendered in place of section groups under the search box. */
 export function PhoneSearchResults(props: {
   query: string
   results: readonly WebSettingHit[]

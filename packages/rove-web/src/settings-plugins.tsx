@@ -1,8 +1,3 @@
-/**
- * Settings → Plugins: the first-party mods (Kanban, Issues) with an install switch each, then the
- * registry with an on/off switch each. Manifest settings and the marketplace stay Mac-side.
- */
-
 import { useEffect } from "react"
 import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
@@ -27,7 +22,6 @@ interface ModRow {
   readonly description: string
 }
 
-/** The page each first-party mod owns, closed when the mod is uninstalled under it. */
 const MOD_PAGE: Readonly<Record<string, PageId>> = { kanban: "kanban", issues: "issues" }
 
 function BuiltinMods({ model }: { model: AppModel }) {

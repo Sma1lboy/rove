@@ -1,6 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test"
 
-// `ui.ts` reads localStorage at import.
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
   writable: true,
@@ -19,7 +18,6 @@ const flush = async () => {
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
-/** A model on a client whose requests the test answers and whose pushes it sends. */
 function modelHarness() {
   const timers: Array<() => void> = []
   Object.defineProperty(globalThis, "window", {
@@ -74,7 +72,6 @@ test("an archived row leaves when clicked, stays gone through a push read before
   settle.resolve()
   await done
   expect(ids()).toEqual(["C"])
-  // The daemon's own list takes over from the next push on.
   push("tasks", { tasks: [{ id: "C" }, { id: "D" }], attention: [] })
   expect(ids()).toEqual(["C", "D"])
 
@@ -98,7 +95,6 @@ test("a done archive stays hidden through pushes that still list the row, as ano
   push("tasks", stale)
   expect(shown()).toEqual(["C"])
   push("tasks", { tasks: [{ id: "C" }], attention: [] })
-  // Back on the daemon's own list: a row listed again later is drawn.
   push("tasks", stale)
   expect(shown()).toEqual(["C", "far"])
 })
@@ -155,7 +151,6 @@ test("a patch changes the rows it names; one that starts from another revision a
     { id: "B", title: "renamed" },
   ] as never)
 
-  // Revision 6 never arrived.
   push("tasks.patch", { from: 6, rev: 7, tasks: { upsert: [], remove: ["A"] } })
   expect(model.tasks.get()?.tasks.map((task) => task.id)).toEqual(["A", "B"])
   const again = calls.filter((call) => call.op === "tasks.subscribe")

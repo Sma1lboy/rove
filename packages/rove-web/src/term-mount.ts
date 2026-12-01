@@ -1,10 +1,3 @@
-/**
- * One hosted PTY session in xterm.js: `term.attach` replays the host ring, then
- * `term.data` pushes stream live; keystrokes and resizes go back as `term.input`
- * / `term.resize`. Plain TypeScript around the xterm instance so the React view
- * only owns what it draws (notice, scroll chips).
- */
-
 import { SerializeAddon } from "@xterm/addon-serialize"
 import { Unicode11Addon } from "@xterm/addon-unicode11"
 import { Terminal } from "@xterm/xterm"
@@ -29,7 +22,6 @@ import { attachTouchScroll } from "./term-touch.ts"
 import { createTyping } from "./term-typing.ts"
 import { loadTerminalRenderer } from "./term-webgl.ts"
 
-/** Width of xterm's overlay scrollbar (its default is 14); it floats over the last column (`term-fit.ts`). */
 const SCROLLBAR_WIDTH = 8
 import { createAcks, decode, resetPayload, streamPayload } from "./term-wire.ts"
 import { activeStream, layoutMoving } from "./ui.ts"
@@ -39,32 +31,22 @@ export interface MountOpts {
   readonly el: HTMLElement
   readonly taskId: string
   readonly tabId: string
-  /** A split pane (`leaf-N`); omitted or `leaf-1` = the tab's own session. */
   readonly leafId?: string
   readonly setNotice: (notice: Notice) => void
-  /** Lines above the live screen the viewport sits (0 = following). */
   readonly onScrolled: (lines: number) => void
-  /** The terminal took or lost keyboard focus. */
   readonly onFocusChange: (focused: boolean) => void
-  /** The pane's process ended. */
   readonly onExit: (code: number | null) => void
-  /** Copy-on-release and the copy chords; true = it reached the clipboard. */
   readonly copyText: (text: string) => Promise<boolean>
-  /** Mac Ctrl+V: attaches the image on the browser's clipboard, or says why it can't. */
   readonly pasteImage: () => Promise<void>
   readonly focusOnMount: boolean
-  /** The screen as it last looked (`TermHandle.snapshot`), shown over the terminal until the reattach repaints it. */
   readonly snapshot?: string
-  /** The first replay is on screen (or the attach failed): what the view showed before can go. */
   readonly onPainted?: () => void
 }
 
-// Attachments are shared by stream within a connection, including pending replies.
 const attachments = new WeakMap<BridgeClient, Map<string, { owners: number; attached: boolean }>>()
 
 const RIS = new Uint8Array([0x1b, 0x63])
 
-/** `bytes` behind a full reset, as one write: xterm parses it in a single pass, so no frame paints the cleared screen. */
 function withReset(bytes: Uint8Array): Uint8Array {
   const out = new Uint8Array(RIS.length + bytes.length)
   out.set(RIS)
@@ -82,9 +64,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
     cursorBlink: true,
     scrollback: prefsStore.get().prefs.scrollbackRows,
     allowProposedApi: true,
-    // xterm sizes its scrollbar from the overview ruler's width; the ruler itself is hidden in CSS.
     overviewRuler: { width: SCROLLBAR_WIDTH },
-    // xterm would also jump to the bottom on mouse reports sent to the app; typing is handled below.
     scrollOnUserInput: false,
   })
   const fit = new OverlayFitAddon(term)
@@ -93,8 +73,6 @@ export function mountTerminal(o: MountOpts): TermHandle {
   term.loadAddon(serialize)
   term.loadAddon(new Unicode11Addon())
   term.unicode.activeVersion = "11"
-  // Straight to a new tab with the URL: the defaults open a blank window first (and OSC 8 asks `confirm()`), which the
-  // iPhone app's web view refuses, so a tapped link did nothing there. OSC 8 links stay http(s) only.
   const openLink = (uri: string) => void window.open(uri, "_blank", "noopener")
   term.options.linkHandler = { activate: (_e, uri) => openLink(uri) }
   term.registerLinkProvider(linkProvider(term, openLink))
@@ -102,7 +80,6 @@ export function mountTerminal(o: MountOpts): TermHandle {
   const renderer = loadTerminalRenderer(term, () => refit())
   const images = attachKittyImages(term)
   fit.fit()
-  // A reattach replays a ring that starts mid-repaint, so the screen is blank until the engine redraws.
   const cover = createCover(term, el, serialize)
   let replayed = false
   if (o.snapshot) cover.raise(o.snapshot)
@@ -143,8 +120,6 @@ export function mountTerminal(o: MountOpts): TermHandle {
     if (held) held.push({ bytes, chars: p.data.length })
     else if (stream) writeAcked(bytes, p.data.length)
   })
-  // A ring replay starts mid-repaint (even mid-sequence), so at an unchanged size it draws a mostly blank screen.
-  // A one-row size nudge makes the engine repaint in full (the host only SIGWINCHes on a size change).
   const nudgeRepaint = (owner: string): Promise<unknown> => {
     if (term.rows <= 2) return Promise.resolve()
     const { cols, rows } = term
@@ -153,7 +128,6 @@ export function mountTerminal(o: MountOpts): TermHandle {
       .then(() => new Promise((ok) => window.setTimeout(ok, 60)))
       .then(() => (stream === owner ? client.request("term.resize", { stream: owner, cols, rows }) : undefined))
   }
-  // RIS and the replay are one chunk: a frame never paints between the wipe and the redraw.
   const offReset = client.on("term.reset", (raw) => {
     const p = resetPayload(raw)
     if (!p || p.stream !== expected || !stream || held) return
@@ -169,8 +143,6 @@ export function mountTerminal(o: MountOpts): TermHandle {
     o.onExit(p.code ?? null)
   })
 
-  // Once the screen shows something (or the attach failed) the view can let go of what it showed before. A replay
-  // that starts mid-repaint parses to an empty screen: that is not it yet, the engine's redraw is.
   let paintedOnce = false
   let awaitingInk: { dispose(): void } | null = null
   const hasInk = () => {
@@ -220,13 +192,10 @@ export function mountTerminal(o: MountOpts): TermHandle {
       else detach()
       if (disposed) return
       smooth.reset()
-      // A screen already showing this session stays up as a snapshot until the engine has repainted over the replay.
       if (replayed && !cover.raised) cover.raise(cover.snapshot())
       replayed = true
       heldBack = null
       ignoreWipe = true
-      // Reset and replay go in as one chunk, so they parse in one pass and no frame paints between them: a
-      // synchronous `term.reset()` with the replay queued behind it painted the empty terminal for a frame.
       replies.replay((parsed) => {
         const bytes = decode(res.replay)
         images.push(bytes)
@@ -260,7 +229,6 @@ export function mountTerminal(o: MountOpts): TermHandle {
       }
     }
   }
-  // An unlaid-out box (phone workspace still display:none) would attach at xterm's 80×24 default.
   const sized = () => el.clientWidth > 0 && el.clientHeight > 0
   let attachWhenSized = false
   const offOpen = client.onOpen(() => {
@@ -279,9 +247,6 @@ export function mountTerminal(o: MountOpts): TermHandle {
   })
   const typing = createTyping(term)
   const detachDictation = attachDictationGuard(term, (data) => replies.forward(data), typing.onKey)
-  // Every viewer of a PTY shares one size and the last to send wins; an inline TUI drawn for another
-  // viewer's width leaves ghost frames here. The viewer the person is using claims it back: on focus,
-  // and on a keystroke (throttled; the host ignores a size it already has).
   let claimedAt = 0
   const claimSize = () => {
     if (!stream || !alive) return
@@ -298,8 +263,6 @@ export function mountTerminal(o: MountOpts): TermHandle {
       if (stream && alive) void client.request("term.resize", { stream, cols, rows }).catch(() => {})
     }, 80)
   })
-  // Hidden behind a preview the box is 0×0; fitting to it would shrink the shared PTY. While a column slides
-  // or is dragged the canvas keeps its size: fit once it settles.
   function refit(): void {
     if (layoutMoving.get() !== null || !sized()) return
     fit.fit()
@@ -311,15 +274,12 @@ export function mountTerminal(o: MountOpts): TermHandle {
   const offNarrow = followFontSize(term, refit)
   const observer = new ResizeObserver(refit)
   observer.observe(el)
-  // A new device pixel ratio changes the cell size with the host's box unchanged: the screen then no longer fits.
   const screen = term.element?.querySelector(".xterm-screen")
   if (screen) observer.observe(screen)
   const offMoving = layoutMoving.subscribe(refit)
-  // The theme and the scrollback depth follow Settings: a terminal restored before the page's first prefs reply catches up.
   const offScroll = prefsStore.subscribe(() => {
     term.options.scrollback = prefsStore.get().prefs.scrollbackRows
   })
-  // The host shows through below the last whole row: paint it the terminal's own background.
   const paintHost = () => {
     el.style.backgroundColor = (terminalTheme.get() ?? XTERM_THEME).background ?? ""
   }
@@ -331,16 +291,8 @@ export function mountTerminal(o: MountOpts): TermHandle {
 
   const detachCopy = attachCopy(term, el, typing, o.copyText, o.pasteImage)
 
-  // Scrolling as the TUI pane does it. A wheel the app does not take moves the scrollback by whole
-  // lines here, not through xterm's scrollable, which drops a sub-line touchpad delta whenever new
-  // output lands before it adds up to a row; the fraction of a line left over shifts the screen by
-  // CSS (`term-smooth.ts`) so the text follows the fingers every frame. A view at the bottom follows
-  // output; a scrolled one stays put, and if the app wipes the scrollback under it (ESC[3J, ESC c: a
-  // full repaint) it keeps its distance from the bottom while the wipes go on. Typing returns to the
-  // bottom.
   const textarea = term.textarea
   let heldBack: number | null = null
-  // The wipe a reattach's own reset makes is not the app's: the view goes to the bottom, as it always did.
   let ignoreWipe = false
   let lastWipe = 0
   const smooth = createSmoothScroll(term, () => {
@@ -354,7 +306,6 @@ export function mountTerminal(o: MountOpts): TermHandle {
     smooth.reset()
   }
   el.addEventListener("mousedown", onScrollbarDown, { capture: true })
-  // The slider shows only while the user scrolls, not on hover or when output moves the view.
   const revealSlider = () => markScrolling(el)
   el.addEventListener("wheel", revealSlider, { capture: true, passive: true })
   el.addEventListener("touchmove", revealSlider, { capture: true, passive: true })
@@ -382,7 +333,6 @@ export function mountTerminal(o: MountOpts): TermHandle {
   const reportScroll = () => o.onScrolled(linesFromBottom(term.buffer.active))
   const scroll = term.onScroll(reportScroll)
   const written = term.onWriteParsed(() => {
-    // A second without a wipe: plain output again, which xterm already holds against.
     if (heldBack !== null && performance.now() - lastWipe > 1000) heldBack = null
     const target = viewportAfterWrite(heldBack, term.buffer.active)
     if (target !== null) term.scrollToLine(target)

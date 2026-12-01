@@ -1,7 +1,6 @@
 import type { ReactNode } from "react"
 import { RAIL_NAV_PLUS, railNavRowClass } from "./page.ts"
 
-/** A row in the rail's page list: New task, a page, or the World map. */
 export function RailNavRow({
   active = false,
   onSelect,

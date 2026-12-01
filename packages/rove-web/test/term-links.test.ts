@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test"
 import { type Rows, linksAt } from "../src/term-links.ts"
 
-/** Rows as the screen shows them; a `~` prefix marks a row the terminal itself wrapped onto. */
 const screen = (...lines: string[]): Rows => ({
   length: lines.length,
   getLine: (y) => {

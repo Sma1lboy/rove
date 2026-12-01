@@ -1,8 +1,3 @@
-/**
- * What was said in any task's conversations (`sessions.search` → `rove api search`), as the rail
- * shows it under the title matches. Framework-free so the ordering rules can be tested alone.
- */
-
 export interface Hit {
   readonly taskId: string
   readonly title: string
@@ -28,9 +23,7 @@ export const MIN_CHARS = 2
 export const DEBOUNCE_MS = 300
 
 export interface HitSearch {
-  /** Search for `text`; an earlier search still waiting or in flight is dropped. */
   readonly run: (text: string) => void
-  /** Drop whatever is pending and stop reporting. */
   readonly stop: () => void
 }
 

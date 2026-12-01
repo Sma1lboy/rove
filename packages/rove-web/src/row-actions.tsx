@@ -1,10 +1,3 @@
-/**
- * Right-click menus for rail rows, in the TUI's order (`tui/panes/sidebar/
- * tree-menu.ts`): tab rows add Close tab, task rows carry the task verbs,
- * project headers carry the project verbs. A verb with a rail key names its TUI binding id,
- * so the key that runs it and the chord shown beside it are the user's (`keybindings.yaml`).
- */
-
 import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { ChoiceDialog, ConfirmDialog, TextDialog } from "./dialogs.tsx"
@@ -44,7 +37,6 @@ const STATUS_KEYS: Record<(typeof STATUSES)[number], string> = {
   error: "status.error",
 }
 
-/** A menu entry that mirrors a rail key: the binding it runs by, and the chord it shows. */
 const bound = (binding: string): Pick<MenuItem, "binding" | "key"> => ({
   binding,
   key: legendCap(binding) ?? undefined,
@@ -63,12 +55,9 @@ export async function copy(text: string | null | undefined, what: string): Promi
   }
 }
 
-/** What a project header knows about its place in the rail: the projects a move would land it beside. */
 export interface ProjectInfo {
   readonly label: string
-  /** A project of this machine: another machine's header is read-only here. */
   readonly local: boolean
-  /** The topmost movable project, the one right above and the one right below; null where a move that way is dead. */
   readonly top: string | null
   readonly above: string | null
   readonly below: string | null
@@ -107,7 +96,6 @@ export function projectMenu(model: AppModel, repo: string, info: ProjectInfo): M
   return items
 }
 
-/** The Ungrouped header's verbs: a conversation or a shell that lives in no project. */
 export function ungroupedMenu(model: AppModel): MenuItem[] {
   return [
     { label: t("menu.newChatNoFolder"), section: "open", run: () => startNewUngrouped() },
@@ -119,13 +107,11 @@ export function ungroupedMenu(model: AppModel): MenuItem[] {
   ]
 }
 
-/** Shift+M / "Reorder": j/k then move the cursor row at its level; the rail owns the keys, so hand it focus. */
 function enterMoveMode(): void {
   setMoveMode(!moveMode.get())
   document.querySelector<HTMLElement>(".rail")?.focus()
 }
 
-/** Where a task can regroup: Ungrouped first (a directory session in a project), then this machine's other saved projects. Moving only regroups; the checkout stays. */
 function moveToProjectDialog(model: AppModel, task: TaskRow, saved: readonly string[]) {
   const ungrouped = isNoProject(task)
   const repos = saved.filter((repo) => !repo.startsWith("ssh://") && (ungrouped || repo !== task.repo))
@@ -133,7 +119,6 @@ function moveToProjectDialog(model: AppModel, task: TaskRow, saved: readonly str
     const name = repo.slice(repo.lastIndexOf("/") + 1)
     return { value: repo, label: repos.filter((other) => other.endsWith(`/${name}`)).length > 1 ? repo : name }
   })
-  // `""` is no repo path: it stands for Ungrouped, which holds directory sessions only.
   if (task.kind === "dir" && !ungrouped) choices.unshift({ value: "", label: tc("tasks", "moveToProject.ungrouped") })
   if (choices.length === 0) {
     toast(tc("tasks", "moveToProject.empty"), "error")
@@ -151,7 +136,6 @@ function moveToProjectDialog(model: AppModel, task: TaskRow, saved: readonly str
   )
 }
 
-/** A phone's swipes on a session row, the long-press menu's two most-used entries: left archives, right pins. */
 export function rowSwipe(model: AppModel, task: TaskRow): { left: SwipeAction; right: SwipeAction } {
   return {
     left: { label: tc("tasks", "menu.archive"), tone: "neutral", run: () => void archiveFlow(model, task) },
@@ -186,8 +170,6 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
     items.push(...splitMenu(model, task.id, tab))
   }
 
-  // Open: what starts work in this task.
-  // A click starts a child task sharing this directory on the engine this project used last (the TUI's ctrl+t); the picker is its own item.
   items.push({
     label: t("menu.newChat"),
     section: "open",
@@ -199,7 +181,6 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
     rare: true,
     run: () => dialog.set(<NewChatDialog model={model} taskId={task.id} />),
   })
-  // Moves the conversation (tab-scoped from a tab's menu) to another engine in this directory.
   items.push({
     label: t("menu.continueEngine"),
     section: "open",
@@ -212,7 +193,6 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
     section: "open",
     run: () => void openTab(model, task.id, { kind: "shell" }).catch((e) => toast(String(e), "error")),
   })
-  // Stacks a new task on this one's branch; only a single-repo managed branch on this machine resolves as a base here.
   if (
     task.kind === "task" &&
     task.ownsBranch === true &&
@@ -259,8 +239,6 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
       run: () => void openRetry(model, task),
     })
   }
-  // A task on another machine runs its verbs there; what only this machine can do stays off its menu:
-  // an editor on its files, the local rail order, and this machine's engine list.
   const local = !task.machine
   if (local) {
     items.push({
@@ -271,13 +249,11 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
     })
   }
 
-  // A parallel round's attempts side by side, from any one of them.
   if (task.groupId) {
     const groupId = task.groupId
     items.push({ label: t("compare.menu"), section: "open", run: () => openCompare(groupId) })
   }
 
-  // Edit: the task's own fields and place in the rail.
   items.push({
     label: t("menu.rename"),
     section: "edit",
@@ -299,7 +275,6 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
     run: () =>
       void model.act("task.pin", { taskId: task.id, pinned: !task.pinned }).catch((e) => toast(String(e), "error")),
   })
-  // An archived task has no rail row to move.
   if (local && !task.archived) {
     items.push({
       label: tc("tasks", "menu.reorder"),
@@ -321,7 +296,6 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
       }),
     ),
   })
-  // Top-level, local, single-repo rows only; the daemon refuses the rest (`update --project`).
   if (local && !task.routine && !task.parentTaskId && !task.extraRepoCount) {
     items.push({
       label: tc("tasks", "menu.moveToProject"),
@@ -342,7 +316,6 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
       label: t("menu.changeEngine"),
       section: "edit",
       rare: true,
-      // The menu picks; the key cycles (TUI: `tasks.cycleEngine` hint on the picker entry).
       ...bound("tasks.cycleEngine"),
       run: () =>
         dialog.set(
@@ -365,7 +338,6 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
     })
   }
 
-  // Git: the branch and its PR.
   if (task.pr?.checkState === "failing") {
     items.push({
       label: tc("tasks", "menu.fixChecks"),
@@ -374,7 +346,6 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
       run: () => void fixChecksFlow(model, task.id, t("taskops.fixSent")),
     })
   }
-  // Sync with base runs this daemon's merge; another machine's worktree is not here.
   if (task.kind === "task" && task.branch && local) {
     items.push({
       label: tc("tasks", "menu.syncBase"),
@@ -405,7 +376,6 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
     items.push({ label: t("menu.land"), section: "git", run: () => void landFlow(model, task) })
   }
 
-  // Copy: one entry, its choices a level down.
   const copies: MenuItem[] = [{ label: t("menu.copyWhat.id"), run: () => void copy(task.id, t("menu.what.id")) }]
   if (task.branch)
     copies.push({ label: t("menu.copyWhat.branch"), run: () => void copy(task.branch, t("menu.what.branch")) })
@@ -419,14 +389,12 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
   })
   items.push({ label: t("menu.copy"), section: "copy", children: copies })
 
-  // Hides the row and its children; opening the project again brings an archived main back.
   items.push({
     label: tc("tasks", task.archived ? "menu.unarchive" : "menu.archive"),
     section: "danger",
     run: () => void archiveFlow(model, task),
   })
   items.push({
-    // Say what goes: a conversation in a folder (a project's checkout included) or a task with its worktree.
     label: t("menu.removeSession"),
     section: "danger",
     ...bound("sidebar.delete"),

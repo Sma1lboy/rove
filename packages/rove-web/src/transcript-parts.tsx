@@ -1,25 +1,14 @@
-/**
- * The pieces of a Chat entry a theme package can ask the transcript to show: a call's output, how long it ran,
- * the two sides of an edit, and the engine's reasoning. Each carries a `data-tp-part` a package styles by.
- */
-
 import type { ReactNode } from "react"
 import { t } from "./i18n/index.ts"
 import { markText } from "./markdown-view.tsx"
 import type { ToolLine } from "./transcript-data.ts"
 import * as s from "./ui/transcript.ts"
 
-/** What the transcript draws beyond the Chat tab's own lines. All off there. */
 export interface TranscriptShow {
-  /** The engine's written reasoning, above the message it led to. */
   readonly thinking?: boolean
-  /** The last lines of what a call returned, under its line. */
   readonly output?: boolean
-  /** How long a call ran, at the end of its line. */
   readonly duration?: boolean
-  /** The removed and added lines of a call that edits text. */
   readonly edits?: boolean
-  /** Calls with something under them start open. */
   readonly open?: boolean
 }
 
@@ -32,7 +21,6 @@ export function duration(ms: number): string {
   return `${Math.floor(ms / 60_000)}m ${String(Math.round((ms % 60_000) / 1000)).padStart(2, "0")}s`
 }
 
-/** The two texts of an edit, whatever the engine calls them; null for a call that is not one. */
 function editSides(input: unknown): { before: string; after: string } | null {
   if (!input || typeof input !== "object") return null
   const fields = Object.fromEntries(Object.entries(input).map(([key, value]) => [key.toLowerCase(), value]))
@@ -62,13 +50,11 @@ function EditBlock({ before, after }: { before: string; after: string }) {
   )
 }
 
-/** One tool call: its short line, opening to the whole argument and whatever `show` asks for. */
 export function ToolRow(props: {
   tool: ToolLine
   failed: boolean
   needle: string
   output?: string
-  /** How long it ran, in ms; absent until its result is in. */
   ran?: number
   show: TranscriptShow
 }) {
@@ -137,7 +123,6 @@ export function ToolRow(props: {
   )
 }
 
-/** The reasoning that led to a message, as one quiet clamped paragraph. */
 export function Thinking({ text }: { text: string }) {
   return (
     <p className={s.CHAT_THINKING} data-tp-part="thinking" title={text.slice(0, 600)}>

@@ -1,6 +1,5 @@
 import { cn } from "./cn.ts"
 
-/** A short one-of-N choice drawn as joined options, the picked one raised. Names its group with `label`. */
 export function Segmented<T extends string | number>({
   label,
   value,

@@ -1,5 +1,3 @@
-/** The live blocks under the Chat tab's history: the engine's screen, drawn as messages. */
-
 import type {
   ScreenBlock,
   ScreenChat,
@@ -38,7 +36,6 @@ function Part({ part }: { part: ScreenPart }) {
         <Inline inline={part.inline} />
       </blockquote>
     )
-  // A line that is bold from end to end is the engine's heading.
   if (part.kind === "para" && part.inline.length === 1 && part.inline[0]?.bold)
     return <p className={s.MD_H}>{part.inline[0].text}</p>
   if (part.kind === "para")
@@ -140,7 +137,6 @@ function Block({ block }: { block: ScreenBlock }) {
   )
 }
 
-/** A choice the engine is waiting on: what it is about, then one row per option, each answering or ticking it. */
 function Menu({ menu, onAnswer }: { menu: ScreenMenu; onAnswer: (keys: string) => void }) {
   return (
     <section className={s.LIVE_MENU} data-tp-part="live-menu">

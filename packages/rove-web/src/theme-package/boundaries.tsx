@@ -1,13 +1,3 @@
-/**
- * Fault isolation for theme packages:
- *  - `ThemePackageBoundary` wraps the shell so a pack-induced crash disables
- *    the pack and re-renders the default UI instead of leaving a blank screen.
- *  - `SlotErrorBoundary` wraps each individual slot so a broken slot falls back
- *    to that slot's default Rove UI while the rest of the pack stays active.
- *  - `ThemePackageErrorBanner` surfaces the exact pack, file/slot, and error with
- *    a one-click "Switch to default" action and Settings link.
- */
-
 import type { ThemeSlotId } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { Component, type ErrorInfo, type ReactNode } from "react"
 import type { BridgeClient } from "../bridge.ts"
@@ -30,7 +20,6 @@ interface OuterState {
   readonly tripped: boolean
 }
 
-/** Top-level theme-package safety net: if a render error occurs while a pack is active, drop the pack and recover. */
 export class ThemePackageBoundary extends Component<OuterProps, OuterState> {
   state: OuterState = { tripped: false }
 
@@ -68,7 +57,6 @@ interface SlotBoundaryState {
   readonly crashed: boolean
 }
 
-/** Per-slot error boundary: a throw inside one slot falls back only that slot to default UI. */
 export class SlotErrorBoundary extends Component<SlotBoundaryProps, SlotBoundaryState> {
   state: SlotBoundaryState = { crashed: false }
 
@@ -86,7 +74,6 @@ export class SlotErrorBoundary extends Component<SlotBoundaryProps, SlotBoundary
   }
 }
 
-/** Compact debug banner shown when the active theme package failed to load or crashed a slot. */
 export function ThemePackageErrorBanner({
   client,
   onOpenSettings,

@@ -1,10 +1,3 @@
-/**
- * The Update page (TUI `update-page.tsx`) and What's New (`whats-new-dialog.tsx`), over the
- * bridge's `update.check` / `release.notes`, and Update now over `update.run` / `update.status`:
- * the installer runs on the computer serving the page, which polls it, then Restart (`update.restart`)
- * puts the daemon and the bridge on what it installed. Copy is the TUI's `update.*` catalog.
- */
-
 import { en as upEn, zh as upZh } from "@sma1lboy/rove-core/i18n/messages/update.ts"
 import type { ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
 import type { ReleaseNotesRangeItem, UpdateInfo } from "@sma1lboy/rove-core/version.ts"
@@ -42,10 +35,8 @@ interface CheckReply {
   readonly notes: readonly ReleaseNotesRangeItem[]
 }
 
-/** The last answer, shared by the rail chip and the page. `null` = not asked yet. */
 export const updateState = createStore<CheckReply | null>(null)
 
-/** Set by the update prompt's Update: the page starts the install as it opens, with nothing more to click. */
 export const updateAutoRun = createStore(false)
 
 const fill = (text: string, p: Record<string, string>) => text.replace(/\{(\w+)\}/g, (m, k: string) => p[k] ?? m)
@@ -55,10 +46,6 @@ export function useCatalog() {
   return useLocale() === "zh" ? upZh : upEn
 }
 
-/**
- * Asks the registry (bypassing the bridge cache). `channel` names the dist-tag; without it the bridge
- * follows the stored `update.channel`. `false` = the request itself failed.
- */
 export function checkForUpdate(client: BridgeClient, channel?: ReleaseChannel): Promise<boolean> {
   return client.request<CheckReply>("update.check", { force: true, locale: locale.get(), channel }).then(
     (reply) => {
@@ -93,7 +80,6 @@ export function UpdateChip() {
 
 type ActionId = "update" | "restart" | "release" | "close"
 
-/** Each release in the range under its version, newest first as the bridge sends them. */
 export function NotesRange({ notes }: { notes: readonly ReleaseNotesRangeItem[] }) {
   return notes.map((n) => (
     <section key={n.version} className={RELEASE_NOTES}>
@@ -103,7 +89,6 @@ export function NotesRange({ notes }: { notes: readonly ReleaseNotesRangeItem[] 
   ))
 }
 
-/** The bridge's last `update.run`; `null` = none since it started. */
 interface RunStatus {
   readonly running: boolean
   readonly command: string
@@ -113,7 +98,6 @@ interface RunStatus {
 
 const POLL_MS = 1000
 
-/** Reads `update.status` once now, then every second while the installer runs. */
 function useUpdateRun(client: BridgeClient) {
   const [run, setRun] = useState<RunStatus | null>(null)
   const [polling, setPolling] = useState(true)
@@ -162,7 +146,6 @@ export function UpdateView({ client }: { client: BridgeClient }) {
   const upToDate = checked && info !== null && !hasUpdate
   const notes = state?.notes ?? []
   const url = notes[0]?.url ?? (latest ? releaseUrl(latest) : null)
-  // Installed but not yet running: the old bridge still reports an update, and installing twice does nothing.
   const installed = run?.code === 0
   const [restarting, setRestarting] = useState(false)
   const canUpdate = hasUpdate && !run?.running && !installed
@@ -171,7 +154,6 @@ export function UpdateView({ client }: { client: BridgeClient }) {
     if (id === "restart") {
       if (!installed || restarting) return
       setRestarting(true)
-      // A refusal re-arms the button; a dropped socket is the restart itself, and the reconnect reloads the page.
       return void client
         .request("update.restart", {})
         .catch((err) => err instanceof BridgeRequestError && setRestarting(false))
@@ -185,7 +167,6 @@ export function UpdateView({ client }: { client: BridgeClient }) {
           poll()
         },
         (err: unknown) => {
-          // BUSY: another page already started it; follow that run.
           if (err instanceof BridgeRequestError && err.code === "BUSY") return poll()
           setStatus(fill(u.webStartFailed, { error: err instanceof Error ? err.message : String(err) }))
         },
@@ -200,13 +181,11 @@ export function UpdateView({ client }: { client: BridgeClient }) {
     if (hasUpdate) activate("update")
   }, [checked, hasUpdate, autoRun])
   const onKey = (e: React.KeyboardEvent) => {
-    // Ctrl+C closes, as the TUI's page bindings; a text selection keeps the browser's copy.
     if (e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "c" && !window.getSelection()?.toString()) {
       e.preventDefault()
       return activate("close")
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    // Enter on a focused button or link is that control's own.
     if (e.key === "Enter" && e.target === host.current)
       activate(installed ? "restart" : canUpdate ? "update" : "release")
     else if (e.key === "Enter") return
@@ -313,7 +292,6 @@ export function UpdateView({ client }: { client: BridgeClient }) {
         }
       >
         {notesBody}
-        {/* Up to date: what the running version brought, the web's and the iPhone's entries first. */}
         {own && <NotesRange notes={[own]} />}
       </PhonePage>
     )
@@ -322,7 +300,6 @@ export function UpdateView({ client }: { client: BridgeClient }) {
     <div className={UPDATE_PAGE} tabIndex={0} ref={host} onKeyDown={onKey}>
       <h1 className={PAGE_TITLE}>{t("rail.update")}</h1>
       <div className={UPDATE_SCROLL}>{notesBody}</div>
-      {/* Bottom right, primary last, as the update prompt's. */}
       {actions}
     </div>
   )
@@ -336,10 +313,6 @@ const newer = (a: string, b: string) => {
   return false
 }
 
-/**
- * Once per upgrade, as `cli/whats-new.ts`, stamped per browser: a first visit only stamps; a
- * bridge on a newer build than the stamp opens the notes for it.
- */
 export function maybeShowWhatsNew(client: BridgeClient, version: string): void {
   const seen = localStorage.getItem(SEEN_KEY)
   localStorage.setItem(SEEN_KEY, version)
@@ -360,7 +333,6 @@ function WhatsNewDialog(props: { from: string; to: string; notes: ReleaseNotesRa
   const phone = useNarrow()
   const title = t("whatsNew.title")
   const releaseHref = props.notes?.url ?? releaseUrl(props.to)
-  // Enter takes the primary button on desktop; q / esc still close it.
   const ok = useRef<HTMLButtonElement>(null)
   const dismiss = useRef<() => void>(closeDialog)
   useEffect(() => {

@@ -1,8 +1,3 @@
-/**
- * The shape of a change before reading it: which group each file belongs to, a rule-based review effort (1-5),
- * and the order the diff lists files in. A heuristic, not a verdict: the formula lives here and nowhere else.
- */
-
 import { t } from "./i18n/index.ts"
 
 export type FileGroup = "source" | "tests" | "config" | "docs" | "generated"
@@ -28,7 +23,6 @@ export function groupOf(path: string): FileGroup {
   return "source"
 }
 
-/** Groups a reviewer rarely reads line by line: folded when the diff first opens. */
 export const foldedByDefault = (path: string): boolean => groupOf(path) === "generated"
 
 export interface FileSize {
@@ -36,7 +30,6 @@ export interface FileSize {
   readonly lines: number
 }
 
-/** 1 (a glance) to 5 (set time aside), from the files and lines a person must read; generated files and docs don't count. */
 export function effort(files: readonly FileSize[]): number {
   const read = files.filter((f) => groupOf(f.path) !== "generated")
   const lines = read.reduce((sum, f) => sum + f.lines, 0)
@@ -45,7 +38,6 @@ export function effort(files: readonly FileSize[]): number {
   return read.length === 0 ? 1 : tier(read.length, lines)
 }
 
-/** `2 tests · 1 lockfile`-style counts per group, source first, only groups that occur. */
 export function groupCounts(paths: readonly string[]): { group: FileGroup | "lockfile"; count: number }[] {
   const out: { group: FileGroup | "lockfile"; count: number }[] = []
   const tally = (group: FileGroup | "lockfile", count: number) => count > 0 && out.push({ group, count })
@@ -58,7 +50,6 @@ export function groupCounts(paths: readonly string[]): { group: FileGroup | "loc
   return out
 }
 
-/** A combined diff's rows with whole files moved into group order (source first, generated last); each file stays intact and keeps its own order within a group. */
 export function orderByGroup<R extends { kind: string; path: string | null }>(rows: readonly R[]): R[] {
   const files: R[][] = []
   for (const row of rows) {
@@ -72,7 +63,6 @@ export function orderByGroup<R extends { kind: string; path: string | null }>(ro
     .flatMap(({ file }) => file)
 }
 
-/** `effort 3/5 · 2 tests · 1 lockfile` parts for a toolbar line, as i18n keys with counts. */
 export function shapeParts(files: readonly FileSize[]): { key: string; count: number }[] {
   return groupCounts(files.map((f) => f.path)).map(({ group, count }) => ({
     key: group === "lockfile" ? (count === 1 ? "lockfile" : "lockfiles") : group,
@@ -80,7 +70,6 @@ export function shapeParts(files: readonly FileSize[]): { key: string; count: nu
   }))
 }
 
-/** The toolbar's line for a combined diff: `effort 3/5 · 2 tests · 1 lockfile`; empty for fewer than two files. */
 export function shapeLine(
   stats: ReadonlyMap<number, { added: number; removed: number }>,
   rows: readonly { path: string | null }[],

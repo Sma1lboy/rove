@@ -1,10 +1,3 @@
-/**
- * Settings as a dialog: a grouped section list on the left, one section on the right. Every write is a bridge
- * op on the same state.json keys the TUI writes, so both surfaces read the same settings. The marketplace section is left out: installing a plugin runs the repo's own build commands
- * on the Mac. First-party mods install here: that runs nothing. On a phone the list and the section take
- * turns: the list opens a section, and back returns to the list.
- */
-
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 import { backPanel, backSwiping } from "./back-swipe.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -89,7 +82,6 @@ function SectionList(props: {
   searchField: ReactNode
   phoneResults?: ReactNode
   onPick: (id: SettingsSection) => void
-  /** Under the last group (a phone's usage readings). */
   foot?: ReactNode
 }) {
   if (props.narrow)
@@ -155,7 +147,6 @@ function SectionList(props: {
   )
 }
 
-/** `section` is a deep link (the engine notice opens on Engines). Esc closes; on a phone it first returns from a section to the list. */
 export function SettingsDialog({ model, section: opening }: { model: AppModel; section?: SettingsSection }) {
   const locale = useLocale()
   const [view, setView] = useState(() => initialView(opening))
@@ -208,7 +199,6 @@ export function SettingsDialog({ model, section: opening }: { model: AppModel; s
   }
 
   useEffect(() => {
-    // Opened from the terminal, focus would stay in xterm, which stops keys (Esc too) at itself.
     const dialog = document.querySelector<HTMLElement>(".dialog")
     if (dialog && !dialog.contains(document.activeElement)) dialog.focus()
   }, [])
@@ -221,7 +211,6 @@ export function SettingsDialog({ model, section: opening }: { model: AppModel; s
         back()
         return
       }
-      // `/` focuses settings search unless the user is typing in a field.
       if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const target = e.target
         if (
@@ -238,12 +227,10 @@ export function SettingsDialog({ model, section: opening }: { model: AppModel; s
     return () => window.removeEventListener("keydown", onKey)
   })
 
-  // Mid back swipe the list is already under the section the finger drags.
   const swiping = useStore(backSwiping) === "panel" && narrow && view.drilled
   const showList = !narrow || !view.drilled || swiping
   const showSection = !narrow || view.drilled
 
-  // Scroll to and briefly highlight the target setting after jumping from search.
   useEffect(() => {
     if (!highlight || !showSection || searching || highlight.section !== view.section) return
     const root = scrollRef.current
@@ -272,7 +259,6 @@ export function SettingsDialog({ model, section: opening }: { model: AppModel; s
       }
     }
 
-    // Async sections (Engines, Auto routing, Voice, Plugins, Snippets) mount their rows after the reply lands.
     const observer = new MutationObserver(() => {
       const found = root.querySelector<HTMLElement>(selector)
       if (!found) return
@@ -330,7 +316,6 @@ export function SettingsDialog({ model, section: opening }: { model: AppModel; s
         className={SETTINGS_DIALOG}
         aria-label={t("settings.title")}
         onKeyDown={(e) => {
-          // Esc in a field leaves the field; the next Esc leaves the section or the dialog.
           const field = e.target
           if (e.key === "Escape" && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) {
             field.blur()
@@ -339,7 +324,6 @@ export function SettingsDialog({ model, section: opening }: { model: AppModel; s
           }
         }}
       >
-        {/* A phone's way out is the top-left back, as on every other page. */}
         {narrow ? (
           showList && (
             <PhoneBar
@@ -376,7 +360,6 @@ export function SettingsDialog({ model, section: opening }: { model: AppModel; s
               clearSearch()
               setView({ section: id, drilled: true })
             }}
-            // The rail's foot has no room for them on a phone: the quota readings are the list's last card, and open Usage.
             foot={
               narrow && (
                 <div className={SETTINGS_USAGE_CARD}>

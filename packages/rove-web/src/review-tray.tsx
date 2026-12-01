@@ -1,8 +1,3 @@
-/**
- * The review notes waiting to go to the engine, under a diff: a count that folds the list open, one row
- * per note (where it sits, its text, edit and drop) and one send for all of them as a single prompt.
- */
-
 import { useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import { type Note, type NoteState, noteLabel } from "./review-notes.ts"

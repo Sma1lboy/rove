@@ -1,10 +1,3 @@
-/**
- * Typing to an engine on a phone: a message is composed in a native field (the soft keyboard's autocorrect,
- * dictation and paste work there, unlike in xterm) and sent whole with `tab.send`, which pastes and submits it
- * through the engine's own composer, the way `rove api send` does. A busy engine queues or steers it with its
- * own input queue; Rove holds nothing. A draft survives switching tabs; it is cleared once the engine took it.
- */
-
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "./attachments.tsx"
@@ -36,9 +29,7 @@ interface SendReply {
 }
 
 const restoring = new WeakSet<BridgeClient>()
-/** Held takes the computer has but has not sent yet, by draft key: the hold control says so until they land. */
 const onTheirWay = createStore<Readonly<Record<string, number>>>({})
-/** Past this a take the bridge never reported on stops showing as on its way (a bridge restart drops its events). */
 const ON_THEIR_WAY_MS = 60_000
 const settle = (key: string): void => {
   const now = onTheirWay.get()
@@ -47,7 +38,6 @@ const settle = (key: string): void => {
   onTheirWay.set(count > 1 ? { ...rest, [key]: count - 1 } : rest)
 }
 
-/** A held take the computer could not send goes back into its tab's draft, whichever tab is on screen. */
 function restoreUnsentTakes(client: BridgeClient): void {
   if (restoring.has(client)) return
   restoring.add(client)
@@ -74,10 +64,8 @@ export function TermComposer({
   model: AppModel
   taskId: string
   tabId: string
-  /** Drawn by a theme package (`ui.Composer`): shown on a desktop too, with its own placeholder and a Send button. */
   inPackage?: { readonly placeholder?: string; readonly sendLabel?: string }
 }) {
-  // Another machine's rows are read-only here, as in the TUI: nothing is sent to them.
   const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
   const local = task !== undefined
   const key = draftKey(taskId, tabId)
@@ -90,7 +78,6 @@ export function TermComposer({
     taskId,
   )
   const field = useRef<HTMLTextAreaElement>(null)
-  // Talking comes first on a phone: the field shows only for a draft or a tap on the hold control.
   const hosted = useVoiceHosted(model.client)
   const [typing, setTyping] = useState(false)
   const snippets = useSnippetSuggest({
@@ -98,12 +85,9 @@ export function TermComposer({
     onChange: (next) => setDraft(key, next),
     area: field,
     listClassName: "m-0",
-    // The return key sends; there is no Send button.
     onEnter: () => void send(),
   })
-  // What dictation put in the draft, so the send can tell the sidecar which words the user fixed.
   const heard = useRef<Heard | null>(null)
-  // Lands at the caret of the draft. A tap or a plain hold stops there, to be read before it goes to the engine.
   const insertDictated = (spoken: string): void => {
     const el = field.current
     const at = el?.selectionStart ?? text.length
@@ -115,15 +99,12 @@ export function TermComposer({
     heard.current = afterTake(heard.current, text, next, at, end, [at + glue.length, caret])
     requestAnimationFrame(() => el?.setSelectionRange(caret, caret))
   }
-  // A hold slid up goes straight to the engine: the bar never flips to the field on the way. Only a send
-  // that fails leaves the words in the field, so nothing said is lost.
   const sendSpoken = async (spoken: string) => {
     const draft = text.trim() ? `${text.trimEnd()} ${spoken}` : spoken
     if (!(await send(draft))) setDraft(key, draft)
   }
   const sendDictated = (spoken: string) => void sendSpoken(spoken)
   useEffect(() => restoreUnsentTakes(model.client), [model.client])
-  // A hold let go in place is the computer's from there: it transcribes and sends, and the phone is free.
   const handoff = async () => ({ taskId, tabId, prefix: withRefs(text.trim(), await ready()).trim() })
   const sending = (useStore(onTheirWay)[key] ?? 0) > 0
   const handedOff = () => {
@@ -133,7 +114,6 @@ export function TermComposer({
     clear()
     heard.current = null
   }
-  /** True once the engine has it. */
   const send = async (draft = text): Promise<boolean> => {
     setBusy(true)
     try {
@@ -146,15 +126,12 @@ export function TermComposer({
       }
       setDraft(key, "")
       clear()
-      // The emptied field shrinks back to one line first, then gives way to the hold control.
       window.setTimeout(() => setTyping(false), GROW_MS)
       if (heard.current) void learnFromSend(model.client, heard.current, draft)
       heard.current = null
       return true
     } catch (err) {
-      // A bridge older than this page has no `tab.send`: say so rather than print `unknown op`.
       const code = err instanceof BridgeRequestError ? err.code : undefined
-      // The engine waits at a menu: a send would paste into it and Enter would take its highlighted option.
       const message =
         code === "UNKNOWN_OP"
           ? t("layout.composerOldBridge")
@@ -178,10 +155,8 @@ export function TermComposer({
     onText: (spoken: string) => void insertDictated(spoken),
     disabled: busy,
   }
-  // Attaching keeps the voice row: what is said next goes with the files.
   const voiceFirst = hosted === true && isTouch() && !typing && text === ""
   const toKeys = () => {
-    // Synchronously, inside the tap: iOS raises the keyboard only for a focus the gesture itself made.
     flushSync(() => setTyping(true))
     field.current?.focus()
   }
@@ -242,7 +217,6 @@ export function TermComposer({
       onPaste={fileDrop.onPaste}
       drop={fileDrop.drop}
       dropHint={fileDrop.over ? t("layout.composerDrop") : undefined}
-      // An empty field left alone is the hold control again.
       onBlur={() => text === "" && setTyping(false)}
       onSend={() => void send()}
     />

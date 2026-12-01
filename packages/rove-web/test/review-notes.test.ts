@@ -54,7 +54,6 @@ describe("review notes against the rows on screen", () => {
     expect(noteState(note({ line: 3 }), edited, true)).toBe("moved")
     const onlyB = parseUnifiedDiff(diff("src/b.ts", "src/c.ts"))
     expect(noteState(note(), onlyB, false)).toBe("unknown")
-    // The whole worktree no longer changes the file at all.
     expect(noteState(note(), onlyB, true)).toBe("moved")
   })
 

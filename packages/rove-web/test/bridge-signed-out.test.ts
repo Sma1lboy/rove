@@ -1,10 +1,3 @@
-/**
- * A revoked token closes the socket with 4401 (rove-bridge
- * `credential-sockets.ts`). The page must not treat that as a dropped
- * connection: retrying cannot work, so it forgets the token and lands on the
- * sign-in screen instead of backing off forever.
- */
-
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { BridgeClient } from "../src/bridge.ts"
 
@@ -88,7 +81,6 @@ test("a 4401 close forgets the token and stops retrying", async () => {
   expect(client.conn.get().hello).toBeNull()
   expect(client.conn.get().failures).toBe(2)
   expect(store.has("rove.bridge.token")).toBe(false)
-  // No backoff armed: a reconnect needs a new token from the sign-in screen.
   expect(timers).toBe(0)
   expect(FakeSocket.all).toHaveLength(1)
 })

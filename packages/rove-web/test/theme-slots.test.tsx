@@ -43,7 +43,6 @@ function model(): AppModel {
   } as unknown as AppModel
 }
 
-/** Draws the keys it was handed, so a test reads what reached the component. */
 const Keys: AnyComponent = ({ slot, data }) => (
   <i>
     {slot}:{Object.keys(data).sort().join(",")}
@@ -98,7 +97,6 @@ describe("theme package slots", () => {
     expect(bar("phone.tabs")).toBe("<i>session/feed</i>")
     expect(bar("phone.topBar")).toBe("<i>session/feed</i>")
     expect(bar("phone.sessionHeader")).toBe("<b>built-in</b>")
-    // On a desktop there is no bar data: the phone slots draw nothing of the package's.
     expect(renderToStaticMarkup(<PhoneSlot slot="phone.tabs" fallback={<b>built-in</b>} />)).toBe("<b>built-in</b>")
   })
 

@@ -1,9 +1,3 @@
-/**
- * `@name` in a prompt field: a list of the saved snippets whose name starts with what was typed, in the
- * suggest list's look. Up/Down move the highlight, Tab or Enter (or a tap) swaps the `@word` for the snippet's
- * text, Esc closes. With the list closed every key reaches the field as before, so Enter still sends.
- */
-
 import { type ChangeEvent, type KeyboardEvent, type RefObject, useLayoutEffect, useRef, useState } from "react"
 import { type Snippet, expandSnippet, matchSnippets, snippetToken, useSnippets } from "./snippets.ts"
 import { Button } from "./ui/button.tsx"
@@ -44,9 +38,7 @@ export function useSnippetSuggest(o: {
   value: string
   onChange: (value: string) => void
   area: RefObject<HTMLTextAreaElement | null>
-  /** Classes placing the list: under the field by default, or floated over a fixed-height bar. */
   listClassName?: string
-  /** A bare Enter with no suggestion open. */
   onEnter?: () => void
 }) {
   const all = useSnippets()
@@ -59,7 +51,6 @@ export function useSnippetSuggest(o: {
   const shown = token !== null && items.length > 0 && closed !== token.start
   const at = Math.min(cursor, Math.max(0, items.length - 1))
 
-  // The text is replaced by React first; the caret can only follow once the field holds the new value.
   useLayoutEffect(() => {
     const to = landing.current
     const field = o.area.current
@@ -94,14 +85,12 @@ export function useSnippetSuggest(o: {
 
   return {
     list: shown ? <SnippetList items={items} at={at} className={o.listClassName ?? ""} onPick={pick} /> : null,
-    /** Spread onto the textarea. A key the list doesn't take falls to `onEnter` (a bare Enter) or the field. */
     field: {
       onChange: (e: ChangeEvent<HTMLTextAreaElement>) => {
         setCaret(e.target.selectionStart)
         setCursor(0)
         o.onChange(e.target.value)
       },
-      // The caret moved without the text changing.
       onSelect: (e: { currentTarget: HTMLTextAreaElement }) => setCaret(e.currentTarget.selectionStart),
       onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => {
         if (key(e) || !o.onEnter || e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return

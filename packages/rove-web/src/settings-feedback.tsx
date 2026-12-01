@@ -1,8 +1,3 @@
-/**
- * Settings → Feedback: one box. Its text goes to an agent that drafts the issue and files it once the user says OK,
- * or straight to a public GitHub issue through `feedback.send`, titled by its first line.
- */
-
 import { useState } from "react"
 import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
@@ -25,7 +20,6 @@ const KIND_LABEL = {
   question: "settings.feedback.kindQuestion",
 } as const
 
-/** The issue's title: the first line that has text, cut to what reads in a GitHub list. */
 export function issueTitle(text: string): string {
   const line =
     text
@@ -56,7 +50,6 @@ export function FeedbackSection({ model }: { model: AppModel }) {
           .finally(() => setBusy(false))
       }}
     >
-      {/* On a phone the page's line is its one intro; this becomes the footnote under the buttons. */}
       <p className={`m-0 ${SETTINGS_NOTE} ${FEEDBACK_FOOTNOTE}`}>{t("settings.feedback.hint")}</p>
       <textarea
         ref={grow}
@@ -100,7 +93,6 @@ export function FeedbackSection({ model }: { model: AppModel }) {
                 .request<Reply>("feedback.send", { title: issueTitle(text), body: text.trim(), kind })
                 .then((r) => {
                   setReply(r)
-                  // Not filed keeps the draft: the prefilled link carries it, and a retry after `gh auth login` needs it.
                   if (r.filed) setText("")
                 })
                 .catch((err) => toast(errorText(err), "error"))

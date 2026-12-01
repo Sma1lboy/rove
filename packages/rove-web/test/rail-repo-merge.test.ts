@@ -36,7 +36,6 @@ describe("one project per repo across machines", () => {
       ["mine", "task", undefined],
       ["far", "task", "narwhal"],
     ])
-    // Project actions use this machine's checkout; the header names no machine (the remote row's cloud does).
     expect(heads(rows)).toEqual([{ id: "project:github.com/me/rove", kind: "project", repo: "/w/rove", label: "rove" }])
     expect(groups.map((group) => [group.repo, group.label])).toEqual([["/w/rove", "rove"]])
   })

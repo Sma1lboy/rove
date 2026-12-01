@@ -1,5 +1,3 @@
-/** What every Settings section is built from: a group of rows, each a name and note beside its control. */
-
 import { type ReactNode, useCallback, useEffect, useId, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
@@ -43,14 +41,9 @@ export function Group(props: { title?: string; hint?: string; settingId?: string
   )
 }
 
-/**
- * One setting. `inline` keeps a small control (a switch) beside the text on a phone; `stack` puts a wide one
- * (a picker, a form) under it. `labelId` ties the text to its control for assistive tech.
- */
 export function Row(props: {
   label: ReactNode
   hint?: ReactNode
-  /** What the current value looks like, under the note. */
   sample?: ReactNode
   children?: ReactNode
   inline?: boolean
@@ -110,23 +103,18 @@ export interface Pick<T extends string | number> {
   readonly label: string
 }
 
-/** Up to this many Latin-width characters of option labels fit joined in a row beside the setting's name. */
 const SEGMENT_CHARS = 36
 
-/** A CJK or full-width character takes two Latin widths. */
 const WIDE = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/
 
-/** A phone joins only a pair, and only one this short: the row's name keeps the rest of the line. */
 const PHONE_SEGMENT_CHARS = 20
 
-/** Whether the options are few and short enough to show joined instead of in a drop-down (a phone: a bottom sheet). */
 export function fitsJoined(picks: readonly { readonly label: string }[], phone = false): boolean {
   let width = 0
   for (const pick of picks) for (const ch of pick.label) width += WIDE.test(ch) ? 2 : 1
   return phone ? picks.length === 2 && width <= PHONE_SEGMENT_CHARS : picks.length <= 4 && width <= SEGMENT_CHARS
 }
 
-/** One of several: joined options when they are few and short, a drop-down (a phone: a bottom sheet) otherwise. */
 export function Choice<T extends string | number>(props: {
   label: string
   hint?: string
@@ -144,7 +132,6 @@ export function Choice<T extends string | number>(props: {
   )
 }
 
-/** Something this page shows but only the Mac may change (a command or path it would run or store). */
 export function ReadOnlyRow(props: { label: string; value: string; note?: string; settingId?: string }) {
   return (
     <Row label={props.label} hint={props.note} settingId={props.settingId}>
@@ -153,7 +140,6 @@ export function ReadOnlyRow(props: { label: string; value: string; note?: string
   )
 }
 
-/** A section's data: the last reply at once, read again on every (re)connect. `failed` says why the latest read failed. */
 export function useSectionReply<T>(client: BridgeClient, op: string) {
   const [value, setValue] = useState<T | undefined>(() => lastReply<T>(client, op))
   const [failed, setFailed] = useState<string | null>(null)
@@ -172,7 +158,6 @@ export function useSectionReply<T>(client: BridgeClient, op: string) {
   return { value, failed, reload }
 }
 
-/** Where a section's content goes before its first reply: loading, or why it could not load. */
 export function SectionPending(props: { failed: string | null; onRetry: () => void }) {
   if (props.failed === null) return <p className={SETTINGS_STATUS}>{t("preview.loading")}</p>
   return (

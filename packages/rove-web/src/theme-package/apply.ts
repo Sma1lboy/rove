@@ -1,15 +1,9 @@
-/**
- * Applies the active theme package's layout tokens onto `document.documentElement` and clears them
- * when the theme changes. Colours are not set here: they come from the theme's palette, like any theme.
- */
-
 import { type ThemePackageManifest, resolveEngineColors } from "@sma1lboy/rove-core/theme/package/index.ts"
 import type { Mode } from "../prefs-theme.ts"
 import { themeTokensStore } from "./runtime.ts"
 
 const LAYOUT_VARS = ["--radius", "--radius-sm", "--radius-xs", "--hairline", "--tp-pane-gap", "--tp-shell-pad"] as const
 
-/** Apply the package's layout vars and data attributes; pass `null` for a plain theme. */
 export function applyThemePackage(
   root: HTMLElement,
   pack: { readonly id: string; readonly manifest: ThemePackageManifest } | null,
@@ -37,7 +31,6 @@ export function applyThemePackage(
   root.dataset.tpPack = pack.id
 }
 
-/** An engine's tint from the active package's `engineColors`: by its id, else by the built-in engine it runs. */
 export function engineColorForPack(
   manifest: ThemePackageManifest | null | undefined,
   engine: string | { readonly id: string | null; readonly protocol?: string } | null | undefined,

@@ -1,9 +1,3 @@
-/**
- * The side panel's Chat tab: the engine's own conversation (`output.read` history + live `transcript.update`
- * pushes) as readable messages, newest at the bottom. Read only: typing goes to the terminal. A message's tool calls
- * fold behind a count; Copy takes one message.
- */
-
 import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { useBlobUrl } from "./artifact-view.tsx"
@@ -34,11 +28,8 @@ import { Button } from "./ui/button.tsx"
 import { INPUT } from "./ui/text.ts"
 import * as s from "./ui/transcript.ts"
 
-/** Polling cadence when the bridge does not support push streaming. */
 const LIVE_MS = 3000
-/** Safety fallback poll while push streaming (`transcript.subscribe`) is active. */
 const FALLBACK_POLL_MS = 15_000
-/** Scrolled this close to the top, the next older page loads; this close to the bottom, new messages keep it pinned. */
 const EDGE_PX = 80
 const FLASH_MS = 2500
 const NO_TEXT: ReadonlyMap<string, string> = new Map()
@@ -57,7 +48,6 @@ const timeOf = (at: string): string => {
   return Number.isNaN(when.getTime()) ? "" : when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
 }
 
-/** The full picture over the page: Esc or a click outside it closes. */
 function ImageDialog({ url, name }: { url: string; name: string }) {
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -77,7 +67,6 @@ function ImageDialog({ url, name }: { url: string; name: string }) {
   )
 }
 
-/** One attached image: a small preview that opens the full picture; its path when the bridge cannot read it. */
 function ImageRef({ model, path }: { model: AppModel; path: string }) {
   const [base64, setBase64] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
@@ -231,9 +220,7 @@ export function TranscriptView({
   model: AppModel
   task: TaskRow
   active: boolean
-  /** What a theme package's transcript adds to each entry; the Chat tab adds nothing. */
   show?: TranscriptShow
-  /** The find box and Export above the thread; a theme package asks for them, the Chat tab has neither. */
   bar?: boolean
 }) {
   useLocale()
@@ -243,9 +230,7 @@ export function TranscriptView({
   const [step, setStep] = useState(0)
   const [flash, setFlash] = useState<number | null>(null)
   const thread = useRef<HTMLDivElement>(null)
-  // Pinned to the bottom until the reader scrolls up; what keeps the newest message in view as it arrives.
   const pinned = useRef(true)
-  // The thread's height and offset before an older page lands, so the reader keeps their place.
   const anchor = useRef<{ height: number; top: number } | null>(null)
   const target = useStore(transcriptTarget)
 
@@ -254,7 +239,6 @@ export function TranscriptView({
   const failed = ready?.transcript.failed ?? new Set<string>()
   const outputs = ready?.transcript.outputs ?? NO_TEXT
   const ended = ready?.transcript.ended ?? NO_TEXT
-  // Reasoning sits above the message it led to: the first one drawn at or after it.
   const thinking = useMemo(() => {
     const by = new Map<number, string>()
     if (!show.thinking || !ready) return by
@@ -268,7 +252,6 @@ export function TranscriptView({
   const at = matches.length === 0 ? 0 : Math.min(step, matches.length - 1)
   const currentIndex = matches[at] ?? null
 
-  // While a turn runs, the engine's screen is the newest end of the thread: history up to the first message on screen, then the screen.
   const kind = task.rowStatus?.kind
   const live = kind === "running" || kind === "needs-input"
   const engineTab = useEngineTab(model, task.id)
@@ -282,7 +265,6 @@ export function TranscriptView({
     thread.current?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: "center" })
   }
 
-  // Live: while the engine works, read what it wrote since; the moment it stops, once more.
   const { refresh } = loader
   // biome-ignore lint/correctness/useExhaustiveDependencies: a status change is the cue to read again
   useEffect(() => {
@@ -294,7 +276,6 @@ export function TranscriptView({
     return () => clearInterval(timer)
   }, [active, live, refresh, streaming])
 
-  // New messages keep a pinned reader at the bottom; an older page keeps the reader's place.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the loaded messages change
   useLayoutEffect(() => {
     const el = thread.current
@@ -311,7 +292,6 @@ export function TranscriptView({
     await loader.loadOlder()
   }
 
-  // A palette hit: find its message, paging back through older ones until it turns up.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `older` and `scrollTo` are fresh closures each render; the request and what has loaded are the cues
   useEffect(() => {
     if (!target || target.taskId !== task.id || !ready || !active) return
@@ -331,7 +311,6 @@ export function TranscriptView({
     return () => clearTimeout(timer)
   }, [flash])
 
-  // Typing in the find box jumps to its first match.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new query moves the view
   useEffect(() => {
     setStep(0)

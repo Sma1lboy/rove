@@ -10,24 +10,15 @@ const TONE = {
   active: "border-accent text-accent",
 } as const
 
-/** The `×` badge on the cap's corner: out of sight until the cap is hovered or focused; touch has no hover, so it stays. */
 const REMOVE =
   "absolute -top-1.5 -right-1.5 flex size-4 cursor-pointer items-center justify-center rounded-full border-hairline border-line bg-paper p-0 leading-none text-subtle hover:border-line-active hover:text-error focus-visible:opacity-100 group-hover/cap:opacity-100 touch:size-5 touch:opacity-100 touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
 
-/**
- * A binding's chord as a keycap. Pressing the cap starts recording a new chord; the `×` on its
- * corner removes the binding. `tone`: `changed` once it differs from the default, `empty` with nothing
- * bound, `active` while it waits for the key.
- */
 export function Keycap(props: {
   tone?: keyof typeof TONE
-  /** Names the cap's action for assistive tech, e.g. "Record a key for New task". */
   label: string
   onPress: () => void
-  /** Omit to draw no `×` (nothing to remove). */
   onRemove?: () => void
   removeLabel?: string
-  /** Keep the `×` in sight without a hover: the cap was just recorded. */
   removeShown?: boolean
   children: ReactNode
 }) {

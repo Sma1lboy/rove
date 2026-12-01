@@ -1,5 +1,3 @@
-/** A phone's Settings list: each section's glyph, muted, in one column. */
-
 import type { SettingsSection } from "./settings-sections.ts"
 import { SETTINGS_NAV_ICON } from "./ui/settings.ts"
 

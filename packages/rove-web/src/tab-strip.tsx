@@ -24,7 +24,6 @@ import { ownWorktree } from "./theme-package/slot-extras.ts"
 import { tuckRare } from "./ui.ts"
 import { TAB_STRIP } from "./ui/panel.ts"
 
-/** The open task's tabs as a tablist; on a wide screen the buttons that open the side panel sit at its end. */
 export function TabStrip({
   model,
   task,
@@ -36,7 +35,6 @@ export function TabStrip({
   const ownView = useStore(packageView)
   const pack = useActiveThemePackage()
   const mode = useMode()
-  // `chat.tabStrip.mode` hides the session tabs (the rail tree lists them); the panel launcher stays.
   const hidden = !tabStripVisible(prefs.tabStrip, tabs.length)
   const defaultStrip = (
     <div className={TAB_STRIP} role="tablist">
@@ -66,7 +64,6 @@ export function TabStrip({
   )
 }
 
-/** The open session as `session.header`, `session.body` and `session.footer` get it. */
 export function sessionSlotData(
   model: AppModel,
   task: TaskRow,

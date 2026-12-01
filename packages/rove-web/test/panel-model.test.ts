@@ -26,7 +26,6 @@ describe("opening columns", () => {
   test("a task never opened has Files alone", () => {
     expect(kinds(newPanel())).toEqual(["files"])
   })
-  // A file had a column of its own: one file at a time, in a third column between Files and the Browser.
   test("a file opens as a Browser tab on its path; the next file takes that tab, a page keeps its own", () => {
     let panel = showFile(newPanel(), "src/a.ts")
     expect(kinds(panel)).toEqual(["files", "browser"])
@@ -43,7 +42,6 @@ describe("opening columns", () => {
     expect(parsePanel(stored)).toEqual(showFile(newPanel(), "src/a.ts"))
   })
 
-  // A file opened from Files landed right of the Browser, far from the tree it came from.
   test("columns sit in one fixed order whatever order they were opened in: Context first, Browser last", () => {
     let panel = showKind(newPanel(), "browser")
     panel = showDiff(panel, "a.ts", "working")
@@ -111,13 +109,11 @@ describe("the launcher buttons", () => {
   })
 
   test("with the panel shut a button opens its own column alone, not the ones the task remembered", () => {
-    // A new task remembers Files: Browser must not bring it along.
     expect(kinds(launch(newPanel(), false, "browser").panel)).toEqual(["browser"])
     const remembered = showKind(showKind(newPanel(), "diff"), "browser")
     const diff = launch(remembered, false, "diff")
     expect(kinds(diff.panel)).toEqual(["diff"])
     expect(diff.open).toBe(true)
-    // Its own column keeps what it showed.
     expect(diff.panel.columns[0]).toBe(remembered.columns[1])
   })
 })
@@ -190,7 +186,6 @@ describe("rove api panel-show", () => {
     expect(columnOf(next, "diff")).toMatchObject({ path: "src/b.ts" })
   })
 
-  // A second push of the same path left the agent's first version of the file on screen.
   test.each([
     ["files", "browser"],
     ["diff", "diff"],

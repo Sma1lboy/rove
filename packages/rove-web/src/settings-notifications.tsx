@@ -1,5 +1,3 @@
-/** Settings → Notifications: what announces a task, in this page, by sound, and by push when no page is open. */
-
 import { useEffect, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
@@ -10,7 +8,6 @@ import { ts } from "./settings-copy.ts"
 import { Choice, Group, Toggle } from "./settings-rows.tsx"
 import { type PushState, disablePush, enablePush, pushState } from "./web-push.ts"
 
-/** Web Push for when every page is closed; the browser decides whether it can, the bridge keeps the subscription. */
 function PushToggle({ client }: { client: BridgeClient }) {
   const [state, setState] = useState<PushState | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
@@ -76,7 +73,6 @@ export function NotificationsSection({ model }: { model: AppModel }) {
           label: `${Math.round(value * 100)}%`,
         }))}
         onPick={(next) => {
-          // Hearing the new level is how you pick it, as in the TUI.
           if (prefsStore.get().prefs.sound) chime(next)
           set("soundVolume", next)
         }}

@@ -1,6 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test"
 
-// `ui.ts` reads localStorage at import.
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
   writable: true,
@@ -15,7 +14,6 @@ afterEach(() => {
   newSession.set(null)
 })
 
-/** A model on a client that answers the first list with `tasks` and takes pushes from the test. */
 async function opened(tasks: readonly Record<string, unknown>[], archived: readonly Record<string, unknown>[] = []) {
   Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: { setTimeout: () => 0 } })
   const client = new BridgeClient("ws://test", "test")
@@ -38,10 +36,7 @@ async function opened(tasks: readonly Record<string, unknown>[], archived: reado
 }
 
 test("archiving, deleting or losing the open task opens New task on No folder", async () => {
-  for (const after of [
-    [{ id: "b" }], // archived here, or deleted from another client or the CLI
-    [{ id: "a", deleting: true }, { id: "b" }], // a delete in flight
-  ]) {
+  for (const after of [[{ id: "b" }], [{ id: "a", deleting: true }, { id: "b" }]]) {
     const { model, push } = await opened([{ id: "a" }, { id: "b" }])
     model.select("b")
     model.select("a")

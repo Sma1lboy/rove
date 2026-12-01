@@ -8,7 +8,6 @@ test("the reply cache keeps the newest 200 and drops the oldest", () => {
   expect(lastReply<number>(client, "diff.file", { path: "p0" })).toBeUndefined()
   expect(lastReply<number>(client, "diff.file", { path: "p1" })).toBe(1)
   expect(lastReply<number>(client, "diff.file", { path: "p200" })).toBe(200)
-  // A re-read refreshes an entry instead of letting it age out.
   remember(client, "diff.file", { path: "p1" }, 1)
   remember(client, "diff.file", { path: "p201" }, 201)
   expect(lastReply<number>(client, "diff.file", { path: "p1" })).toBe(1)

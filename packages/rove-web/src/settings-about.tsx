@@ -1,10 +1,3 @@
-/**
- * Settings → About: the daemon's build, the release channel and update notice, a check for updates, and this
- * browser's sign-out. "Check for updates" asks the Mac's Rove build (`update.check`, forced) what the npm
- * registry holds for the chosen channel's dist-tag and shows it beside the running version. Installing is the
- * Update page's (release notes, Update now) or the `rove update` command.
- */
-
 import { RELEASE_CHANNELS } from "@sma1lboy/rove-core/release-channels.ts"
 import { useEffect, useState } from "react"
 import { saveToken } from "./auth.ts"
@@ -35,7 +28,6 @@ function UpdateRows({ client }: { client: BridgeClient }) {
     setPhase("checking")
     void checkForUpdate(client, prefs.updateChannel).then((ok) => setPhase(ok ? "done" : "failed"))
   }
-  // A result belongs to the channel it was asked of: picking another one clears it.
   const pick = (next: Prefs["updateChannel"]) => {
     setPhase("idle")
     void setPref(client, "updateChannel", next)
@@ -108,10 +100,8 @@ interface SignInStatus {
   readonly minPassword: number
 }
 
-/** How a browser gets in: nothing asked on this computer, a password, or only the token link. */
 function SignInRows({ client }: { client: BridgeClient }) {
   const [status, setStatus] = useState<SignInStatus | null>(null)
-  // Password picked with none set yet: the mode changes once one is typed.
   const [asking, setAsking] = useState(false)
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
@@ -124,7 +114,6 @@ function SignInRows({ client }: { client: BridgeClient }) {
     try {
       const args = withPassword === undefined ? { mode } : { mode, password: withPassword }
       const { token } = await client.request<{ token?: string }>("auth.setMode", args)
-      // Leaving "no sign-in" ends tokenless sessions: keep this browser in, then reconnect with its token.
       if (token) {
         saveToken(token)
         window.location.reload()

@@ -1,17 +1,9 @@
-/**
- * A finger swipe is a wheel: xterm takes no touch scrolling, so a phone could not leave the bottom
- * of the scrollback. The content follows the finger pixel by pixel (`term-smooth.ts`); on the
- * alternate screen the swipe goes to the app as a wheel event, as a mouse wheel does. A tap (no
- * move past the slop) stays a tap, so focusing the terminal still opens the keyboard.
- */
-
 import type { Terminal } from "@xterm/xterm"
 import { wheelOwner } from "./term-scroll.ts"
 import type { SmoothScroll } from "./term-smooth.ts"
 
 const TAP_SLOP_PX = 6
 
-/** Listens on `el`, moving the local scrollback through `scroll`. Returns the detach. */
 export function attachTouchScroll(el: HTMLElement, term: Terminal, scroll: SmoothScroll): () => void {
   let touchY: number | null = null
   let swiping = false

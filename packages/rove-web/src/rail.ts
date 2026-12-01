@@ -1,9 +1,3 @@
-/**
- * The Tasks rail's shape: project → task → child tasks, with the TUI's sort modes
- * (`project-groups.ts`) and `/` filter (`tree-search.ts`). The status marks
- * rows draw live in `rail-glyphs.ts`.
- */
-
 import { fuzzyMatch } from "@sma1lboy/rove-core/lib/fuzzy.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
@@ -13,37 +7,28 @@ import { attemptLabels, roundKey, roundTitle, roundsAmong } from "./rail-rounds.
 import type { RailState } from "./rail-states.ts"
 
 export type SortMode = "default" | "recent" | "attention" | "name"
-/** `t` cycles in this order, like `use-sidebar-host-state.ts`. */
 export const SORT_MODES: readonly SortMode[] = ["default", "recent", "attention", "name"]
 
 export interface ProjectGroup {
-  /** The checkout project-level actions use: this machine's when it has one, else the first machine's. */
   readonly repo: string
   readonly label: string
   readonly tasks: readonly TaskRow[]
-  /** The repo across machines (bridge `TaskRow.repoId`); absent outside a repo. */
   readonly repoId?: string
-  /** Row ids and fold keys: the repo id, else the (machine-scoped) path. Defaults to `repo`. */
   readonly key?: string
-  /** The machine `repo` lives on; absent = this one. */
   readonly machine?: string
-  /** The "Ungrouped" group: Scratch shells and projectless routine runs, never a repo. */
   readonly noProject?: true
 }
 
-/** A row from another machine carries its alias, so its menu and keys run there. */
 interface Remote {
   readonly machine?: string
 }
 
-/** What a task row says about its children: every descendant (not just direct ones), and their ids so a folded row can rank them. */
 export interface RowFold {
   readonly count: number
   readonly collapsed: boolean
   readonly descendantIds: readonly string[]
 }
 
-/** One keyboard-navigable rail row, top to bottom. */
 export type NavRow =
   | (Remote & {
       readonly id: string
@@ -56,33 +41,25 @@ export type NavRow =
       readonly id: string
       readonly kind: "task"
       readonly task: TaskRow
-      /** Indent level: 1 for a top-level task, +1 per generation, held at {@link MAX_ROW_DEPTH}. */
       readonly depth: number
-      /** The real generation of a row deeper than the indent cap; absent while the indent still tells. */
       readonly level?: number
-      /** Set on a task with children: how many descendants, and whether they are folded away. */
       readonly fold?: RowFold
-      /** An attempt under a round header: the engine it ran on stands in for its title. */
       readonly attempt?: string
     })
-  /** The header of a parallel round: its attempts (rows with one `groupId`) nest one level under it (`rail-rounds.ts`). */
   | (Remote & {
       readonly id: string
       readonly kind: "round"
       readonly groupId: string
       readonly title: string
-      /** The attempts shown under it, for the count and the status rolled up into the header. */
       readonly tasks: readonly TaskRow[]
       readonly depth: number
     })
-  /** A section header of the by-state list: its rows (every top-level task in that state, with its subtree) follow (`rail-states.ts`). */
   | (Remote & {
       readonly id: string
       readonly kind: "state"
       readonly state: RailState
       readonly label: string
     })
-  /** One pane of a split tab, a quiet row one level under its task (`rail-panes.ts`). */
   | (Remote & {
       readonly id: string
       readonly kind: "pane"
@@ -93,16 +70,11 @@ export type NavRow =
       readonly depth: number
     })
 
-/** A parent with more children than this starts folded (the TUI's `AUTO_FOLD_CHILDREN`). */
 export const AUTO_FOLD_CHILDREN = 5
 
-/** Which parents are folded: the user's choices over the automatic rule. */
 export interface FoldState {
-  /** Folded by hand. */
   readonly folded: ReadonlySet<string>
-  /** Opened by hand: stays open however many children it has. */
   readonly opened: ReadonlySet<string>
-  /** The selected task: an automatic fold never hides it. */
   readonly selectedId?: string
 }
 
@@ -113,18 +85,12 @@ const stamp = (iso: string | undefined): number => {
   return Number.isFinite(parsed) ? parsed : 0
 }
 const taskTime = (task: TaskRow): number => stamp(task.updatedAt ?? task.createdAt)
-/**
- * The `recent` sort: newest-created first. Not `updatedAt`, which also moves on bookkeeping
- * (a first open, a PR poll) and would reorder rows under a click.
- */
 const createdTime = (task: TaskRow): number => stamp(task.createdAt)
 const compareNewest = (a: TaskRow, b: TaskRow): number => createdTime(b) - createdTime(a) || b.id.localeCompare(a.id)
-// `groups.ts` compareRecent / compareName (not importable here: `@/` paths).
 const compareRecent = (a: TaskRow, b: TaskRow): number => taskTime(b) - taskTime(a) || b.id.localeCompare(a.id)
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" })
 const compareName = (a: TaskRow, b: TaskRow): number =>
   collator.compare(a.label.trim(), b.label.trim()) || a.id.localeCompare(b.id)
-/** `rank` is the bridge's task-group rank (needs a person next first), as `compareTaskGroup`. */
 const compareAttention = (a: TaskRow, b: TaskRow): number => a.rank - b.rank || compareRecent(a, b)
 
 const COMPARE: Record<SortMode, ((a: TaskRow, b: TaskRow) => number) | null> = {
@@ -134,13 +100,10 @@ const COMPARE: Record<SortMode, ((a: TaskRow, b: TaskRow) => number) | null> = {
   name: compareName,
 }
 
-/** The one "Ungrouped" group's key and row id suffix: the TUI's `~scratch`, stable across clients. */
 export const NO_PROJECT_KEY = "~scratch"
 
-/** A directory task with no project of its own: a Scratch shell or a projectless routine's run. */
 export const isNoProject = (task: TaskRow): boolean => isUngrouped(task)
 
-/** `tasks` in the rail's order for `sort`: manual order, then a project's main and pinned rows first, then the sort. */
 export function orderTasks(tasks: readonly TaskRow[], sort: SortMode): TaskRow[] {
   return [...tasks].sort((a, b) => (a.order ?? a.rank) - (b.order ?? b.rank)).sort(headFirst(COMPARE[sort]))
 }
@@ -148,7 +111,6 @@ export function groupByProject(tasks: readonly TaskRow[], sort: SortMode = "defa
   const ordered = [...tasks].sort((a, b) => (a.order ?? a.rank) - (b.order ?? b.rank))
   const groups = new Map<string, TaskRow[]>()
   for (const task of ordered) {
-    // Never keyed by directory: every no-project task is one group.
     const bucket = isNoProject(task) ? NO_PROJECT_KEY : task.repo
     const list = groups.get(bucket)
     if (list) list.push(task)
@@ -168,23 +130,18 @@ export function groupByProject(tasks: readonly TaskRow[], sort: SortMode = "defa
       ...(repoId ? { repoId } : {}),
     }
   })
-  // Ungrouped sits above every project.
   return [...built.filter((group) => group.noProject), ...built.filter((group) => !group.noProject)]
 }
 
-/** Pinned tasks head their group, whatever the sort. */
 const tier = (task: TaskRow): number => (task.pinned ? 0 : 1)
 
-/** Stable, so manual order holds within each tier. */
 const headFirst =
   (compare: ((a: TaskRow, b: TaskRow) => number) | null) =>
   (a: TaskRow, b: TaskRow): number =>
     tier(a) - tier(b) || (compare ? compare(a, b) : 0)
 
-/** Indent stops growing here; a deeper row keeps this depth and shows its real level (TUI `MAX_TREE_DEPTH`). */
 export const MAX_ROW_DEPTH = 3
 
-/** True when `task`'s parent chain comes back to `task`. */
 function loopsBack(task: TaskRow, byId: ReadonlyMap<string, TaskRow>): boolean {
   const seen = new Set<string>([task.id])
   for (let at = task.parentTaskId; at !== undefined; at = byId.get(at)?.parentTaskId) {
@@ -194,11 +151,6 @@ function loopsBack(task: TaskRow, byId: ReadonlyMap<string, TaskRow>): boolean {
   return false
 }
 
-/**
- * Children nest under their parent wherever it sits, another project's included. One whose parent is
- * not on screen (or whose lineage loops) stays top level.
- * Children keep list order (`tree-core.ts` `indexChildren`).
- */
 export function indexChildren(groups: readonly ProjectGroup[]): {
   children: ReadonlyMap<string, readonly TaskRow[]>
   nested: ReadonlySet<string>
@@ -226,19 +178,12 @@ function descendantIds(children: ReadonlyMap<string, readonly TaskRow[]>, id: st
   return out
 }
 
-/** The user's choice wins; otherwise a crowded parent folds, unless the selected task sits under it. */
 function isFolded(id: string, childCount: number, descendants: readonly string[], fold: FoldState): boolean {
   if (fold.folded.has(id)) return true
   if (fold.opened.has(id) || childCount <= AUTO_FOLD_CHILDREN) return false
   return fold.selectedId === undefined || !descendants.includes(fold.selectedId)
 }
 
-/**
- * Flatten to navigable rows, pruned to `query` like `filterTreeRows`: each field
- * matched on its own; a project hit keeps its whole subtree, a task hit its
- * children, a child hit its parents and project. A folded task (`fold`) hides its children.
- * `base` is how many generations the group's top-level tasks already sit under.
- */
 export function navRows(
   groups: readonly ProjectGroup[],
   query = "",
@@ -255,15 +200,12 @@ export function navRows(
     const head: Remote = group.machine === undefined ? {} : { machine: group.machine }
     const key = group.key ?? group.repo
     const selfHit = (task: TaskRow) => projectHit || hit(task.label, task.title, task.branch, repoLabel(task.repo))
-    // A task survives the filter on its own hit or a descendant's.
     const hasHit = (task: TaskRow): boolean => selfHit(task) || (children.get(task.id) ?? []).some(hasHit)
-    // A task, then its children one level deeper each.
     const push = (out: NavRow[], task: TaskRow, generation: number, inherited = false, attempt?: string): void => {
       const level = generation + 1
       const remote: Remote = task.machine ? { machine: task.machine.id } : {}
       const kids = children.get(task.id)
       const ids = kids ? descendantIds(children, task.id) : []
-      // A search shows everything, so a folded parent stays open under it (the TUI's rule).
       const folded = kids !== undefined && q === "" && isFolded(task.id, kids.length, ids, fold)
       out.push({
         id: task.id,
@@ -284,7 +226,6 @@ export function navRows(
         open,
       )
     }
-    // Sibling rows in order; the attempts of a round gather under one header at the first one's place.
     const pushAll = (out: NavRow[], siblings: readonly TaskRow[], generation: number, inherited: boolean): void => {
       const byRound = rounds ? roundsAmong(siblings) : new Map<string, TaskRow[]>()
       const placed = new Set<string>()
@@ -337,19 +278,14 @@ export function navRows(
 }
 
 export interface RailInput {
-  /** This machine's rows. */
   readonly tasks: readonly TaskRow[]
-  /** Other machines' rows, each with `machine` set. */
   readonly remote: readonly TaskRow[]
-  /** Registered machines in registration order; a remote row whose machine is not here is dropped. */
   readonly machines: readonly { readonly alias: string; readonly hostLabel: string }[]
   readonly sort: SortMode
   readonly query: string
-  /** Parents the user folded or opened over the automatic rule; absent = automatic only. */
   readonly fold?: FoldState
 }
 
-/** A built-in connector's project is named by what it is (an app, External messages); a plugin's own connector keeps its folder name. */
 function connectorLabel(project: ProjectGroup): string | null {
   const id = project.tasks.find((task) => task.connector)?.connector
   return id === "weixin" || id === "lark" || id === "inbox" ? t(`rail.connector.${id}`) : null
@@ -357,7 +293,6 @@ function connectorLabel(project: ProjectGroup): string | null {
 
 const newest = (group: ProjectGroup): number => Math.max(0, ...group.tasks.map(createdTime))
 
-/** One machine's checkout of a project: a per-path group plus the machine it lives on (absent = this one). */
 interface Part {
   readonly group: ProjectGroup
   readonly machine?: string
@@ -365,18 +300,7 @@ interface Part {
 
 type Project = ProjectGroup
 
-/**
- * The whole rail as ONE list of projects from every machine, the way Claude Desktop lists sessions
- * from every environment together. A repo is one project wherever it is checked out: groups with the
- * same `repoId` merge into one header (keyed by that id), its tasks from every machine underneath,
- * each row keeping its own `machine`; groups without one stay per machine and path. The header acts
- * on this machine's checkout when there is one, else the first machine's, and names no machine:
- * a task row from elsewhere carries a cloud mark instead (`rail-view.tsx`). `default` keeps this
- * machine's project order first, then each machine's in registration order; `recent` and `name` interleave all of them. `groups` is this machine's
- * per-path projects, labelled as their headers.
- */
 export function railRows(input: RailInput): { rows: NavRow[]; groups: ProjectGroup[] } {
-  // Routine runs live on the Routines page, not in the rail.
   const tasks = input.tasks.filter((task) => !task.routine)
   const remote = input.remote.filter((task) => !task.routine)
   const parts: Part[] = [
@@ -412,7 +336,6 @@ export function railRows(input: RailInput): { rows: NavRow[]; groups: ProjectGro
       key,
       tasks: bucket.length === 1 ? head.group.tasks : all.sort(headFirst(compare)),
       ...(head.group.repoId ? { repoId: head.group.repoId } : {}),
-      // The group acts on no machine: its header has no menu or +.
       ...(head.machine === undefined || noProject ? {} : { machine: head.machine }),
       ...(noProject ? { noProject: true as const } : {}),
     }
@@ -428,7 +351,6 @@ export function railRows(input: RailInput): { rows: NavRow[]; groups: ProjectGro
   const labelled = projects.map((project) => ({ ...project, label: labels.get(project) ?? project.label }))
   if (input.sort === "recent") labelled.sort((a, b) => newest(b) - newest(a))
   if (input.sort === "name") labelled.sort((a, b) => collator.compare(a.label, b.label))
-  // A chat connector's session (WeChat, Lark) sinks below every project, whatever the sort; Ungrouped stays above them all.
   const connector = (project: Project): number => Number(project.tasks.some((task) => task.connector !== undefined))
   labelled.sort((a, b) => connector(a) - connector(b))
   labelled.sort((a, b) => Number(b.noProject === true) - Number(a.noProject === true))
@@ -446,7 +368,6 @@ export function tabLabel(tab: TabRow): string {
   return tab.title ?? tab.engineName ?? (tab.kind === "engine" ? t("tab.engine") : t("tab.shell"))
 }
 
-/** The rows under a collapsed project header drop out until the next header. */
 export function foldProjects(rows: readonly NavRow[], collapsed: ReadonlySet<string>): readonly NavRow[] {
   if (collapsed.size === 0) return rows
   let hiding = false

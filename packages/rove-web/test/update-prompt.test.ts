@@ -6,12 +6,9 @@ test("a new version asks at most once every five hours; a skipped one stays quie
   const base = { notify: true, skipped: null, askedAt: null, now }
   expect(versionToAsk({ ...base, latest: "0.9.283" })).toBe("0.9.283")
   expect(versionToAsk({ ...base, latest: null })).toBeNull()
-  // Asked a moment ago: quiet, even about a newer release and across a reload.
   expect(versionToAsk({ ...base, latest: "0.9.284", askedAt: now - 60_000 })).toBeNull()
   expect(versionToAsk({ ...base, latest: "0.9.284", askedAt: now - ASK_GAP_MS })).toBe("0.9.284")
-  // Skip this version, then the next release.
   expect(versionToAsk({ ...base, latest: "0.9.283", skipped: "0.9.283" })).toBeNull()
   expect(versionToAsk({ ...base, latest: "0.9.284", skipped: "0.9.283" })).toBe("0.9.284")
-  // Settings' update.notify off.
   expect(versionToAsk({ ...base, latest: "0.9.283", notify: false })).toBeNull()
 })

@@ -1,11 +1,6 @@
 import type { HTMLAttributes } from "react"
 import { cn } from "./cn.ts"
 
-/**
- * A column's resize handle: a 6px hit strip inside the column on the given edge, its hairline on the edge itself,
- * so every grip sits the same distance from its neighbour and nothing reaches past a column that clips.
- * The hairline shows after a beat of hover (passing over doesn't flash it) and at once while dragging.
- */
 export function ResizeGrip({ edge, className, ...rest }: { edge: "left" | "right" } & HTMLAttributes<HTMLDivElement>) {
   return (
     <div

@@ -1,10 +1,3 @@
-/**
- * Browser runtime for theme packages: registers the shared host React/UI bridge on
- * `globalThis.__ROVE_THEME_HOST__`, reads the packages in `~/.rove/themes/` via `theme.packages`,
- * imports the active theme's component bundle from the bridge, and tracks every load or render
- * error so a broken package falls back to the built-in UI instead of blanking the screen.
- */
-
 import type {
   SlotDataMap,
   ThemePackageManifest,
@@ -80,7 +73,6 @@ export interface ThemeSlotComponentProps<K extends ThemeSlotId = ThemeSlotId> {
   readonly spec: ThemeSlotSpec
   readonly tokens: Readonly<Record<string, string>>
   readonly mode: "dark" | "light"
-  /** The interface language, for a package's own words. */
   readonly locale: "en" | "zh"
 }
 
@@ -89,7 +81,6 @@ export type SlotComponentMap = Readonly<Partial<{ [K in ThemeSlotId]: ComponentT
 export interface ThemePackageState {
   readonly loaded: boolean
   readonly dir: string
-  /** The stored `activeTheme`: a plain theme, a package, or a name that no longer loads. */
   readonly activeId: string | null
   readonly activePack: ThemePackageSummary | null
   readonly packs: readonly ThemePackageSummary[]
@@ -113,7 +104,6 @@ const INITIAL_STATE: ThemePackageState = {
 
 export const themePackageStore = createStore<ThemePackageState>(INITIAL_STATE)
 
-/** Current resolved CSS tokens for custom components (`@rove/theme`). */
 export const themeTokensStore = createStore<Readonly<Record<string, string>>>({})
 
 const PAGE_BOOT_NONCE = String(Date.now())
@@ -126,7 +116,6 @@ function useHostTokens(): Readonly<Record<string, string>> {
   return useStore(themeTokensStore)
 }
 
-/** Expose one frozen React + UI host bridge so bundled pack components share our React instance. */
 export function ensureThemeHostGlobal(): void {
   const g = globalThis as Record<string, unknown>
   if (g.__ROVE_THEME_HOST__) return
@@ -211,7 +200,6 @@ async function applyListReply(reply: ThemePackagesReply): Promise<void> {
   const failure = reply.errors.find((e) => e.id === activeId)
   const pack = reply.packs.find((p) => p.id === activeId) ?? null
   if (!activeId || !pack) {
-    // A plain theme, or one that did not load: the built-in UI either way.
     loadedBundleKey = ""
     cachedSlots = {}
     themePackageStore.set({
@@ -301,18 +289,15 @@ async function applyListReply(reply: ThemePackagesReply): Promise<void> {
   })
 }
 
-/** Read `~/.rove/themes/` packages from the bridge and load the active theme's components. */
 export async function loadThemePackages(client: BridgeClient): Promise<void> {
   await applyListReply(await client.request<ThemePackagesReply>("theme.packages"))
 }
 
-/** Out of a broken theme: select the bundled default, like picking it in Settings. */
 export async function switchToDefaultTheme(client: BridgeClient): Promise<void> {
   await setPref(client, "theme", DEFAULT_THEME)
   await loadThemePackages(client)
 }
 
-/** Record a per-slot render failure so only that slot falls back and Settings shows the stack. */
 export function reportSlotCrash(
   packId: string,
   slot: ThemeSlotId,
@@ -343,7 +328,6 @@ export function reportSlotCrash(
   })
 }
 
-/** Disable the active pack after an uncaught shell-level crash so the app re-renders cleanly in default UI. */
 export function disableThemePackageAfterCrash(error: Error, componentStack?: string): void {
   const cur = themePackageStore.get()
   const stack = [error.stack, componentStack].filter(Boolean).join("\n")

@@ -1,5 +1,3 @@
-/** A split tab's pane in the rail: click focuses it, right click renames or closes it. */
-
 import type { MouseEvent } from "react"
 import type { AppModel } from "./model.ts"
 import type { TreeGuide } from "./rail-blocks.ts"
@@ -13,7 +11,6 @@ import { ROW_TITLE, rowClass } from "./ui/row.ts"
 
 export type PaneRow = Extract<NavRow, { kind: "pane" }>
 
-/** Select the pane's task and tab, then put the keyboard in the pane. */
 export function openPane(model: AppModel, { task, tab, leaf }: PaneRow): void {
   if (tab.split) focusLeaf(task.id, tab, tab.split, leaf)
   model.select(task.id, tab.id)
@@ -29,7 +26,7 @@ export function PaneRowView(props: {
   place: RowPlace
 }) {
   const { row } = props
-  useStore(activeLeaves) // a focus change re-renders; `activeLeafOf` reads it
+  useStore(activeLeaves)
   const active =
     props.selectedTabId === row.tab.id &&
     !!row.tab.split &&

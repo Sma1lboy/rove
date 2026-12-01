@@ -1,8 +1,3 @@
-/**
- * Settings → Engines on a phone: one grouped card, a row per engine (logo, name, status, its switch, `›`). A row opens
- * the engine's sheet: what Rove found, then Make default, Rename and Reset/Remove.
- */
-
 import { useState } from "react"
 import { t } from "./i18n/index.ts"
 import { ts } from "./settings-copy.ts"
@@ -67,7 +62,6 @@ function EngineRow(props: { engine: EngineSetting; icon: EngineIconData | undefi
           </span>
         </span>
       </Button>
-      {/* An engine Rove cannot start has nothing to switch on. */}
       {e.binaryFound !== false && (
         <span className={ENG_PHONE_TRAIL}>
           <Switch

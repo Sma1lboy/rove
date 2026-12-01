@@ -1,7 +1,3 @@
-/**
- * Tailwind class recipes for theme-package framing, declarative slots and error banners.
- */
-
 import type {
   ThemeDensity,
   ThemeFrame,

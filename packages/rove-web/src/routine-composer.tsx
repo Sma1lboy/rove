@@ -1,11 +1,3 @@
-/**
- * The new-routine card (TUI `automation-composer-dialog.tsx`): name, project, where it delivers,
- * prompt and a five-cell schedule with a live "when does it fire" line. Tab walks the fields,
- * ↑/↓ drive the project and delivery lists, ←/→ (or h/l) pick a schedule cell and ↑/↓ change it,
- * Enter creates from the Create button, Esc cancels. Fields, validation and the schedule ladder
- * are the TUI's own (`automation-composer-core.ts`, `cron-core.ts`).
- */
-
 import {
   AUTOMATION_EVENT_KINDS,
   type AutomationEventKind,
@@ -73,7 +65,6 @@ export function RoutineComposer(props: {
     setDraft((prev) => ({ ...prev, ...next }))
     setError(null)
   }
-  // Capture + stopImmediatePropagation, like the story drawer: the shared dialog Esc is not wanted twice.
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== "Escape") return
@@ -108,7 +99,6 @@ export function RoutineComposer(props: {
       })
       return
     }
-    // Don't refuse silently: jump to the missing field.
     const gap = firstIncompleteField(draft)
     if (gap) {
       refs.current[gap]?.focus()
@@ -285,7 +275,6 @@ export function RoutineComposer(props: {
                   </button>
                 ))}
               </SelectorField>
-              {/* A soft keyboard has no arrows: on touch the picked field steps with these instead. */}
               <div className={RT_CRON_STEP}>
                 {([-1, 1] as const).map((delta) => {
                   const field = auto.cronField[CRON_SEGMENTS[cell] ?? "minute"] ?? ""

@@ -1,4 +1,3 @@
-/** The engines' brand marks, read through Vite so the type checker does not walk the engine package. */
 import type { EngineIconData } from "../ui/engine-icon.tsx"
 
 const mod = Object.values(

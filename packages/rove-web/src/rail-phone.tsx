@@ -1,5 +1,3 @@
-/** The session list as a phone draws it: two-line rows with a status mark, group headers with a + (a long press opens their actions), and the line under the wordmark. */
-
 import { useEffect, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import { listReturns, openPage } from "./layout.ts"
@@ -86,7 +84,6 @@ export function PhoneRailRow(props: RailRowProps) {
       {...props.place}
     />
   )
-  // A package's row keeps the swipe actions: they wrap whatever is drawn.
   const button = <ThemeSlot slot="phone.row" data={rowSlotData(props, pack?.manifest, mode)} fallback={native} />
   return props.swipe ? (
     <SwipeRow left={props.swipe.left} right={props.swipe.right} ground="paper">
@@ -97,10 +94,6 @@ export function PhoneRailRow(props: RailRowProps) {
   )
 }
 
-/**
- * Under the wordmark once the page has been unable to reach the computer for a while; the computer's name is in
- * Settings → About. It floats over the list's top rather than pushing it down.
- */
 export function PhoneRailNote({ model }: { model: AppModel }) {
   useLocale()
   const conn = useStore(model.client.conn)
@@ -117,10 +110,8 @@ export function PhoneRailNote({ model }: { model: AppModel }) {
   )
 }
 
-/** A routine's last run can change with no task changing, so the count is read again this often. */
 const ROUTINES_POLL_MS = 30_000
 
-/** Top right of the list, left of Extensions: Routines, with how many need you. */
 export function PhoneRoutines({ model }: { model: AppModel }) {
   const { nav } = useCopy()
   const c = model.client
@@ -133,7 +124,6 @@ export function PhoneRoutines({ model }: { model: AppModel }) {
       requestRemembered<RoutinesReply>(c, "routine.list")
         .then((res) => live && setReply(res))
         .catch(() => {})
-    // Runs now when the socket is up, and on every (re)connect: the list mounts before it is.
     const off = c.onOpen(read)
     return () => {
       live = false
@@ -144,10 +134,6 @@ export function PhoneRoutines({ model }: { model: AppModel }) {
   return <RoutinesButton label={nav.automations} count={count} onClick={() => openPage("routines")} />
 }
 
-/**
- * Top right of the list: a sheet of the pages extensions add, the one opened last first, then the way to add one.
- * Shown with none installed too: the sheet is then that one row.
- */
 export function PhoneExtensions({ model }: { model: AppModel }) {
   const { nav } = useCopy()
   const [open, setOpen] = useState(false)
@@ -197,16 +183,13 @@ export function PhoneExtensions({ model }: { model: AppModel }) {
   )
 }
 
-/** The iPhone app's shell channel (`WebShellView.swift`): `computers` opens its list, `host:<name>` names this one. */
 function iosShell(): { postMessage(body: string): void } | undefined {
   return Reflect.get(globalThis, "webkit")?.messageHandlers?.shell
 }
 
-/** Beside the wordmark, in the iPhone app only: which computer this is, and the way to another. */
 export function PhoneComputer({ model }: { model: AppModel }) {
   useLocale()
   const hello = useStore(model.client.conn).hello
-  // An older bridge sends only the network name: `Mac.lan` reads as `Mac`.
   const host = hello ? (hello.name ?? hello.host.replace(/\.(local|lan|home|localdomain)$/i, "")) : undefined
   const shell = iosShell()
   useEffect(() => {

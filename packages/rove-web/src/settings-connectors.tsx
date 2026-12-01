@@ -1,9 +1,3 @@
-/**
- * Settings → Connectors. GitHub is an account Rove uses: this machine's own `gh` login, with the
- * machines below it showing whether theirs matches; Rove stores no token. Chat connectors are apps
- * Rove can be messaged from, each connected from its own CLI.
- */
-
 import { useState } from "react"
 import {
   type GithubStatus,
@@ -96,7 +90,6 @@ function copyCode(code: string): void {
   )
 }
 
-/** The device flow of one machine: the code to type at GitHub, its link, and a way out. */
 function DeviceFlow({ login, onCancel }: { login: LoginState; onCancel: () => void }) {
   if (login.state === "failed") {
     return (
@@ -253,7 +246,6 @@ function GithubCard({ model }: { model: AppModel }) {
               </Button>
             </>
           ) : !local?.status ? (
-            // Not known (still asking, or the ask failed): say so, rather than offer Connect to someone who may be signed in.
             <span className="text-meta text-muted" title={local?.message}>
               {local ? markText(markOf(local, null, null), null) : c("loading")}
             </span>
@@ -278,7 +270,6 @@ function GithubCard({ model }: { model: AppModel }) {
         )}
         {!rove && local?.status?.login && <DeviceFlow login={local.status.login} onCancel={() => void cancel(LOCAL)} />}
       </div>
-      {/* Listed from the start, each card "checking…", so nothing jumps in when the answers land; gone only once this machine is known to be signed out. */}
       {(rove || !local?.status) && (
         <section className="col-span-2 flex flex-col pt-4 w-narrow:col-span-1">
           <div className={BENTO_TITLE}>

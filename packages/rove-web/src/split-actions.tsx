@@ -1,8 +1,3 @@
-/**
- * Edits to a tab's split panes, on any tab and any pane: the chords (`split-view.tsx`), the right-click
- * menus and the rail's pane rows all go through here. The tree belongs to the server (`tab.split`).
- */
-
 import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import type { SplitView, TabRow } from "rove-bridge/protocol"
 import { ConfirmDialog, TextDialog } from "./dialogs.tsx"
@@ -17,7 +12,6 @@ import { termFor } from "./term-control.ts"
 import { type MenuItem, dialog, toast } from "./ui.ts"
 import { prefixHint } from "./user-keys.ts"
 
-/** Local focus per tab, tied to the pane set it was chosen in (the server's `activeLeafId` seeds a new one). */
 export const activeLeaves = createStore<Readonly<Record<string, { readonly sig: string; readonly leaf: string }>>>({})
 
 export function activeLeafOf(taskId: string, tab: TabRow, split: SplitView): string {
@@ -31,7 +25,6 @@ export function setActiveLeaf(taskId: string, tabId: string, split: SplitView, l
   activeLeaves.set({ ...activeLeaves.get(), [`${taskId}::${tabId}`]: { sig: leafSignature(split), leaf } })
 }
 
-/** Make `leaf` the tab's active pane and put the keyboard in it (once its terminal is mounted it takes focus by itself). */
 export function focusLeaf(taskId: string, tab: TabRow, split: SplitView, leaf: string): void {
   setActiveLeaf(taskId, tab.id, split, leaf)
   termFor(streamKey(taskId, tab.id, leaf))?.focus()
@@ -49,7 +42,6 @@ interface SplitReply {
   readonly split: SplitView | null
 }
 
-/** One server edit, then the new layout in hand: `after` runs with the reply once the tab list has caught up. */
 export async function editSplit(
   model: AppModel,
   args: Record<string, unknown>,
@@ -64,7 +56,6 @@ export async function editSplit(
   }
 }
 
-/** Split `leaf` (default: the tab's active pane); the new pane takes focus. */
 export function splitLeaf(
   model: AppModel,
   taskId: string,
@@ -73,7 +64,6 @@ export function splitLeaf(
   leaf?: string,
 ): void {
   const from = leaf ?? (tab.split ? activeLeafOf(taskId, tab, tab.split) : "leaf-1")
-  // A tab menu may split a tab that is not on screen: bring it up so the new pane shows.
   const shown = model.selection.get()
   if (shown.taskId !== taskId || shown.tabId !== tab.id) model.select(taskId, tab.id)
   const size = termFor(streamKey(taskId, tab.id, from))?.size()
@@ -83,7 +73,6 @@ export function splitLeaf(
   })
 }
 
-/** Close one pane; the focus stays where it was unless that was the pane that went. Ending the tab's engine asks first. */
 export function closeLeaf(model: AppModel, taskId: string, tab: TabRow, leaf: string): void {
   const split = tab.split
   const before = split ? activeLeafOf(taskId, tab, split) : leaf
@@ -122,7 +111,6 @@ export function renameLeaf(model: AppModel, taskId: string, tab: TabRow, leaf: s
   )
 }
 
-/** Rename and close for one pane, once the tab is split. */
 export function paneEdits(model: AppModel, taskId: string, tab: TabRow, leaf: string): MenuItem[] {
   return [
     {
@@ -134,14 +122,12 @@ export function paneEdits(model: AppModel, taskId: string, tab: TabRow, leaf: st
     {
       label: t("menu.closePane"),
       section: "split",
-      // Ctrl+W is the browser's; the prefix route is the one that works here.
       key: prefixHint("workspace.split.close") || undefined,
       run: () => closeLeaf(model, taskId, tab, leaf),
     },
   ]
 }
 
-/** Split right and down for `target`. */
 function splitItems(model: AppModel, taskId: string, tab: TabRow, target: string): MenuItem[] {
   return [
     {
@@ -159,14 +145,12 @@ function splitItems(model: AppModel, taskId: string, tab: TabRow, target: string
   ]
 }
 
-/** The pane menu: split it, and once split rename or close it. `leaf` defaults to the tab's active pane. */
 export function splitMenu(model: AppModel, taskId: string, tab: TabRow, leaf?: string): MenuItem[] {
   const split = tab.split
   const target = leaf ?? (split ? activeLeafOf(taskId, tab, split) : "leaf-1")
   return [...splitItems(model, taskId, tab, target), ...(isSplit(split) ? paneEdits(model, taskId, tab, target) : [])]
 }
 
-/** A task row's split entries, for the tab a click on the row shows; none while that tab has no live session. */
 export function taskSplitItems(model: AppModel, taskId: string): MenuItem[] {
   const tabs = model.tabs.get()[taskId] ?? []
   const shown = model.selection.get()

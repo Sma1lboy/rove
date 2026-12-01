@@ -1,12 +1,9 @@
-/** A split tab's panes as rail rows: one quiet row per pane under its task, none for a tab that is not split. */
-
 import type { TabRow } from "rove-bridge/protocol"
 import { type NavRow, tabLabel } from "./rail.ts"
 import { isSplit, leafNames, leavesOf } from "./split-model.ts"
 
 export const paneRowId = (taskId: string, tabId: string, leaf: string): string => `~pane:${taskId}:${tabId}:${leaf}`
 
-/** `rows` with each task's panes right under it, ahead of its children; tabs in tab order, panes in reading order. */
 export function withPanes(
   rows: readonly NavRow[],
   tabs: Readonly<Record<string, readonly TabRow[]>>,

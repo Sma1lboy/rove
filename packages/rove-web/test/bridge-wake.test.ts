@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { BridgeClient } from "../src/bridge.ts"
 
-/** A socket the test drives by hand: it opens, answers or stays silent, like a peer that slept. */
 class FakeSocket {
   static readonly OPEN = 1
   static all: FakeSocket[] = []
@@ -43,7 +42,6 @@ function advance(ms: number) {
   }
 }
 
-/** Drops the newest socket and runs the backoff out until its replacement opens. */
 function dropAndWaitForRetry() {
   const n = FakeSocket.all.length
   FakeSocket.all.at(-1)?.onclose?.()

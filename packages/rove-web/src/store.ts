@@ -1,5 +1,3 @@
-/** One observable value; React reads it through `useStore`. Framework-free like the TUI's cells. */
-
 import { useSyncExternalStore } from "react"
 
 export interface Store<T> {

@@ -3,12 +3,6 @@ import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { EDITED_OPS } from "../src/optimistic.ts"
 
-/**
- * An op the page can draw before the daemon answers is sent through `AppModel` (`act`, `closeTab`,
- * `renameTab`), which draws it. A raw `request("task.archive")` elsewhere works and waits a round
- * trip plus the next push to show: the lag this guards against. A line that must send one raw
- * says why on the line above: `// act-ok: <reason>`.
- */
 function unexcusedRawSends(): string[] {
   const src = join(import.meta.dir, "../src")
   const ops = [...EDITED_OPS, "tab.close", "tab.rename"].map((op) => op.replace(".", "\\."))

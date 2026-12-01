@@ -6,10 +6,6 @@ import { DIALOG_CLOSE } from "./overlay.ts"
 
 const ICON = "fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round]"
 
-/**
- * The phone's rounded-square glass button, after iOS's, beside a title. `label` names it for a screen reader; the
- * caller passes the glyph.
- */
 export function GlassButton(props: {
   size: "nav"
   label: string
@@ -31,13 +27,8 @@ export function GlassButton(props: {
   )
 }
 
-/** One segment of the bar's glass capsule: no glass of its own, the capsule carries it. Its hover fills its end of the capsule, up to the hairline. */
 const SEGMENT = `pointer-events-auto relative grid h-full w-13 flex-none cursor-pointer place-items-center text-ink first:rounded-l-[13px] last:rounded-r-[13px] ${GLASS_HOVER} ${PRESS}`
 
-/**
- * Settings and Inbox share one glass capsule bottom left, as related controls do on iOS; a hairline parts the two.
- * The badge sits on the inbox segment's shoulder, the capsule's top right.
- */
 export function BarCapsule(props: {
   settings: { label: string; onClick: () => void; glyph: ReactNode }
   inbox: { label: string; onClick: () => void; count: number }
@@ -77,7 +68,6 @@ export function BarCapsule(props: {
 
 const PATH = { back: "M10 3 5 8l5 5", close: "M4 4l8 8M12 4 4 12" } as const
 
-/** The phone layout's way back or out, top left of a page: a bare chevron (or ×), named by `label`. */
 export function NavButton(props: { kind: keyof typeof PATH; label: string; onClick: () => void }) {
   return (
     <GlassButton size="nav" kind={props.kind} label={props.label} onClick={props.onClick}>
@@ -88,7 +78,6 @@ export function NavButton(props: { kind: keyof typeof PATH; label: string; onCli
   )
 }
 
-/** A count on a glass button's shoulder (unread items); the caller hides it at zero. */
 export function CountBadge({ count }: { count: number }) {
   return (
     <span
@@ -100,7 +89,6 @@ export function CountBadge({ count }: { count: number }) {
   )
 }
 
-/** Lucide `inbox` (ISC). */
 function TrayGlyph() {
   return (
     <svg viewBox="0 0 24 24" className={`size-5.5 ${ICON} [stroke-width:1.6]`} aria-hidden="true">
@@ -110,7 +98,6 @@ function TrayGlyph() {
   )
 }
 
-/** A screen's action bar's +. */
 export function PlusGlyph() {
   return (
     <svg viewBox="0 0 16 16" className={`size-5.5 ${ICON} [stroke-width:1.5]`} aria-hidden="true">
@@ -119,7 +106,6 @@ export function PlusGlyph() {
   )
 }
 
-/** A dialog's ×: the glass square on a phone, the quiet glyph elsewhere. */
 export function DialogClose({ onClick }: { onClick: () => void }) {
   const narrow = useNarrow()
   const label = t("dialog.close")

@@ -1,9 +1,3 @@
-/**
- * The live end of the Chat tab: what the engine is drawing in its terminal right now, read off the xterm
- * buffer and parsed by the engine's own screen reader. History says what was said; this says what is being
- * said, before the engine has written it down.
- */
-
 import { screenChatParser } from "@sma1lboy/rove-core/engine/screen-chat.ts"
 import type { ScreenBlock, ScreenChat, ScreenRow, ScreenRun } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import type { Terminal } from "@xterm/xterm"
@@ -14,18 +8,13 @@ import { streamKey } from "./term-contract.ts"
 import { liveHandle } from "./term-pool.ts"
 import type { Entry } from "./transcript-data.ts"
 
-/** The slowest the screen is read while it changes. */
 const READ_MS = 80
-/** How often a terminal that is not mounted yet is looked for. */
 const FIND_MS = 500
-/** Letters of a block that must match a message for the two to be the same. */
 const KEY_CHARS = 40
 const KEY_MIN = 8
-/** How far back a message is looked for; a short one, matched whole, only among the last few. */
 const LOOK_BACK = 40
 const SHORT_BACK = 8
 
-/** The visible screen as styled rows. */
 export function screenRows(term: Terminal): ScreenRow[] {
   const buffer = term.buffer.active
   const cell = buffer.getNullCell()
@@ -68,7 +57,6 @@ function blockKey(block: ScreenBlock): string {
   return first && "inline" in first ? letters(first.inline.map((piece) => piece.text).join("")).slice(0, KEY_CHARS) : ""
 }
 
-/** The message a block already is: its opening words inside a recent one, or all of a short one said in the last few. */
 function entryOf(entries: readonly Entry[], block: ScreenBlock): Entry | undefined {
   const key = blockKey(block)
   if (key === "") return undefined
@@ -80,11 +68,6 @@ function entryOf(entries: readonly Entry[], block: ScreenBlock): Entry | undefin
     .find((entry) => entry.role === role && (long ? letters(entry.text).includes(key) : letters(entry.text) === key))
 }
 
-/**
- * Where the screen takes over from history: the blocks from the first whole one history already has, and that
- * message's index (`from`), so the two are not drawn twice. With none in history yet, the whole blocks follow
- * it; with no whole block (a long run of tool calls), the call still running.
- */
 export function liveTail(
   entries: readonly Entry[],
   blocks: readonly ScreenBlock[],
@@ -100,7 +83,6 @@ export function liveTail(
   return { from: null, blocks: last?.kind === "tool" && last.state === "running" ? [last] : [] }
 }
 
-/** The engine tab a task's Chat reads and writes: the one picked, else its first. */
 export function useEngineTab(model: AppModel, taskId: string): string | undefined {
   const tabs = useStore(model.tabs)[taskId]
   const picked = useStore(model.selection).tabId
@@ -108,7 +90,6 @@ export function useEngineTab(model: AppModel, taskId: string): string | undefine
     ?.id
 }
 
-/** The engine's screen as a conversation, re-read as it changes; null when off, unreadable or not mounted. */
 export function useScreenChat(
   model: AppModel,
   taskId: string,

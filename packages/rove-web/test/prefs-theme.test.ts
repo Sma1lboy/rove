@@ -3,7 +3,6 @@ import { contrast, cssVars, fontFamilyFor, monoFontStack, terminalFontStack, xte
 
 const prefs = { focusAccent: "primary", colorblind: "off" } as const
 
-// claude's muted and line-number greys, as the bridge resolves them.
 const claudeDark = {
   textMuted: "#a9a39a",
   background: "#141413",
@@ -46,7 +45,6 @@ test("--subtle keeps a grey that already reads", () => {
 })
 
 test("--muted stays a step stronger than --subtle when raising subtle to AA would overtake it", () => {
-  // A light theme whose muted grey sits just past AA: subtle, raised to AA, lands darker than it.
   const inverted = { ...claudeLight, textMuted: "#6b665f" }
   const vars = cssVars(inverted, prefs)
   const muted = surfaces(inverted).map((s) => contrast(vars["--muted"] as string, s))

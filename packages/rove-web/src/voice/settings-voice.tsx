@@ -1,11 +1,3 @@
-/**
- * Settings → Voice: one choice of where dictation is recognized (off, on this Mac, a cloud endpoint), then only
- * what that choice needs: the local model to install or remove, or the endpoint to save or forget. The bridge
- * does the work (`voice.configure`, `voice.install`, `voice.uninstall`, `voice.forgetCloud`) and reports it
- * through `voice.status`, which this polls while an install runs or a sidecar warms up. The page never holds
- * the API key: a saved one shows as "saved", and an empty field keeps it.
- */
-
 import { useCallback, useEffect, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { errorText } from "../dialogs.tsx"
@@ -50,7 +42,6 @@ function useVoiceStatus(client: BridgeClient) {
     [client, accept],
   )
   useEffect(() => void refresh(), [refresh])
-  // Watch while something is moving: a download, or a sidecar that is set up but not ready yet.
   const moving = status?.setup?.install.phase === "running" || (status?.available === true && !status.ready)
   useEffect(() => {
     if (!moving) return
@@ -60,7 +51,6 @@ function useVoiceStatus(client: BridgeClient) {
   return { status, error, setError, accept }
 }
 
-/** A button that asks once more in place before it removes something. */
 function RemoveButton(props: { label: string; ask: string; disabled: boolean; onConfirm: () => void }) {
   const [asking, setAsking] = useState(false)
   if (!asking) {
@@ -94,12 +84,10 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
   const { status, error, setError, accept } = useVoiceStatus(client)
   const [busy, setBusy] = useState(false)
   const setup = status?.setup
-  // Cloud picked with no endpoint saved yet: the choice takes effect once one is.
   const [fillingCloud, setFillingCloud] = useState(false)
   const [baseURL, setBaseURL] = useState("")
   const [model, setModel] = useState("")
   const [apiKey, setApiKey] = useState("")
-  // The saved endpoint fills the form once it is known; typing after that is the user's.
   useEffect(() => {
     if (!setup?.cloud) return
     setBaseURL((now) => now || setup.cloud?.baseURL || "")
@@ -126,7 +114,6 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
     setFillingCloud(false)
     void act("voice.configure", { backend: next })
   }
-  // What the choice amounts to right now, in the words under it.
   const state =
     shown === "off"
       ? t("voice.setup.offHint")

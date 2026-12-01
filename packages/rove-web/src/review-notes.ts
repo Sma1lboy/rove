@@ -1,9 +1,3 @@
-/**
- * Review notes against the rows on screen: the code a note quotes, and where (or whether) that code still
- * sits. A note stores the rows it covered as the reviewer saw them (`code`); a later diff that no longer
- * shows the same rows at that place marks the note `moved`.
- */
-
 import { type DiffRow, displayLine } from "./diff.ts"
 
 export interface Note {
@@ -24,13 +18,11 @@ const MAX_QUOTE_WIDTH = 160
 
 const encode = (row: DiffRow): string => `${SIGN[row.kind] ?? " "}${row.text.slice(0, MAX_QUOTE_WIDTH)}`
 
-/** `path:12` or `path:12-14`. */
 export const noteLabel = (n: Pick<Note, "filePath" | "startLine" | "line">): string =>
   n.startLine !== undefined && n.startLine !== n.line
     ? `${n.filePath}:${n.startLine}-${n.line}`
     : `${n.filePath}:${n.line}`
 
-/** The rows from `first` to `last` that a note can sit on, as the quoted code: sign then text, one per line. */
 export function quoteRows(rows: readonly DiffRow[], first: number, last: number): string {
   const lines: string[] = []
   for (let i = first; i <= last && lines.length < MAX_QUOTE_ROWS; i++) {
@@ -40,7 +32,6 @@ export function quoteRows(rows: readonly DiffRow[], first: number, last: number)
   return lines.join("\n")
 }
 
-/** The row indexes a note covers in `rows` (first..last), or null when its code is not there. */
 export function locate(note: Note, rows: readonly DiffRow[]): { first: number; last: number } | null {
   const start = note.startLine ?? note.line
   const sits = rows.flatMap((row, i) => (row.path === note.filePath && displayLine(row) !== null ? [i] : []))
@@ -65,10 +56,6 @@ export function locate(note: Note, rows: readonly DiffRow[]): { first: number; l
   return null
 }
 
-/**
- * Whether a note still sits where it was written. `whole`: `rows` are every changed file, loaded, so a file
- * absent from them has no change left; a single-file view says nothing about other files' notes.
- */
 export function noteState(note: Note, rows: readonly DiffRow[], whole: boolean): NoteState {
   if (locate(note, rows)) return "ok"
   const hasFile = rows.some((row) => row.path === note.filePath)

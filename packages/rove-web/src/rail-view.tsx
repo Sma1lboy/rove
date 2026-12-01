@@ -1,5 +1,3 @@
-/** The Tasks rail: wordmark + inbox count, then project → task → child task rows (TUI `tree-panel`). */
-
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import type { MouseEvent } from "react"
 import { useContext, useRef } from "react"
@@ -52,10 +50,8 @@ import { tpPaneCardClass } from "./ui/theme-package.ts"
 import { UpdateChip } from "./update-view.tsx"
 import { WelcomePane } from "./welcome-view.tsx"
 
-/** Right click opens the row's menu where the pointer is (TUI tree menu). */
 export function openMenu(e: MouseEvent, items: readonly MenuItem[]): void {
   e.preventDefault()
-  // A keyboard contextmenu (Shift+F10) reports button 0; a right click reports 2.
   menu.set({ x: e.clientX, y: e.clientY, items, target: e.currentTarget as Element, fromKeyboard: e.button !== 2 })
 }
 
@@ -70,7 +66,6 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
   const selection = useStore(model.selection)
   const allTasks = payload?.tasks ?? []
   const statusFilter = useStatusFilter(allTasks)
-  // A package's status chips narrow the list; nothing sets the filter without one.
   const tasks = statusFilter.filter
     ? allTasks.filter((task) => inStatusBucket(task, statusFilter.filter ?? ""))
     : allTasks
@@ -94,10 +89,7 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
     })
   const built = build(filters.search.active ? filters.search.query : "")
   const { groups } = built
-  // A collapsed project keeps its header and hides what is under it; search shows everything.
-  // Archived tasks are not listed: the palette finds them by title and brings one back.
   const rows = filters.search.active ? built.rows : foldProjects(withPanes(built.rows, tabs), filters.collapsed)
-  // Sessions under each group header, counted before a collapsed group hides them.
   const groupCounts = new Map<string, number>()
   let groupId = ""
   for (const row of built.rows) {
@@ -108,7 +100,6 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
     all.filter((row) => row.kind !== "project" && row.kind !== "state" && row.kind !== "round")
   const words = (locale === "zh" ? tasksZh : tasksEn).machine
   const offline = new Set(machines.filter((m) => m.state !== "online").map((m) => m.alias))
-  // This machine's projects in rail order: the ones a header menu can move among.
   const movable = groups.filter((group) => !group.noProject && group.machine === undefined).map((group) => group.repo)
   const projectInfo = (repo: string): ProjectInfo => {
     const at = movable.indexOf(repo)
@@ -127,8 +118,6 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
   const keys = useRailKeys(model, rows, filters, { selectedId, onNewTask: startNewTask, onSettings: openSettings })
   const total = stops(build("").rows).length
   const rail = useRef<HTMLElement>(null)
-  // Folded, the rail stays mounted and slides off to the left; inert so nothing in it takes focus or clicks,
-  // until a hover at the page's left edge floats it back over the workspace.
   const folded = useStore(railFolded) && !narrow
   const peek = useStore(railPeek) && folded
   const recent = narrow ? (tasks.find((task) => task.id === selection.taskId && !task.deleting) ?? null) : null
@@ -137,13 +126,11 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
   const paneCard = !narrow && !folded ? tpPaneCardClass(pack?.manifest.layout?.frame) : ""
   const pages = usePageNav(model)
   const phoneBars = useContext(PhoneBarData)
-  // A package's rail header stands in for the wordmark line and the page links; its top bar for the bar above them.
   const ownHead = !narrow && !!pack?.manifest.slots?.["rail.header"]
   const ownTop = !narrow && !!pack?.manifest.slots?.["shell.topBar"]?.component
 
   const head = (
     <header className={RAIL_HEAD}>
-      {/* `data-wordmark`: where the relay loader's logo lands (`relay-shell.ts`). */}
       <span className={`${WORDMARK} ${narrow ? "" : "mr-auto"}`} data-wordmark>
         <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
       </span>
@@ -181,7 +168,6 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
       tabIndex={0}
       onKeyDown={(e) => pickEscape(e) || keys.onKeyDown(e)}
     >
-      {/* A phone keeps its own header: its page buttons live there. */}
       {narrow ? (
         phoneBars ? (
           <ThemeSlot
@@ -213,7 +199,6 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
           fallback={head}
         />
       )}
-      {/* A phone's header has no room beside its buttons: the update notices get a line of their own. */}
       {narrow && (
         <div className="-mt-1 flex items-center gap-2 px-4 pb-2 empty:hidden">
           <UpdateChip />
@@ -236,7 +221,6 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
           onChange={(query) => filters.setSearch((s) => ({ ...s, query }))}
         />
       )}
-      {/* A phone reaches pages from the buttons beside the wordmark and its bottom bar. */}
       {!narrow && !ownHead && <PageNav model={model} />}
       <div data-rail-body className={railBody(dragging !== null)} {...drag.body} onPointerDownCapture={keys.onPress}>
         {payload && tasks.length === 0 && remoteTasks.length === 0 && narrow && <WelcomePane model={model} />}
@@ -307,7 +291,6 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
                 (moving && row.machine === undefined && row.kind !== "project" && row.id === keys.cursor)
               }
               prTasks={
-                // An unfolded child draws its own PR; rolling it up too shows one PR on two rows.
                 row.kind === "task" && row.fold?.collapsed
                   ? [row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])]
                   : undefined
@@ -327,10 +310,7 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
                 if (row.kind === "task") openTaskRow(model, row.task.id)
               }}
               onMenu={(e) => {
-                // Another machine's project has no checkout here, so its header has no menu; its
-                // tasks do (their verbs run on that machine, `taskMenu` drops the local-only ones).
                 if (row.kind === "project" && row.machine !== undefined) return
-                // Ungrouped is no repo: it offers only its two starts.
                 if (row.kind === "project" && row.noProject) {
                   openMenu(e, ungroupedMenu(model))
                   return
@@ -382,7 +362,6 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
 
 export type RailRowProps = Parameters<typeof RailRow>[0]
 
-/** The fold entry sits with what opens the task, ahead of the edit and danger sections. */
 function withFoldEntry(items: MenuItem[], fold: RowFold | undefined, toggle: () => void): MenuItem[] {
   if (!fold) return items
   const entry: MenuItem = {
@@ -395,7 +374,6 @@ function withFoldEntry(items: MenuItem[], fold: RowFold | undefined, toggle: () 
   return [...items.slice(0, at + 1), entry, ...items.slice(at + 1)]
 }
 
-/** Split right / down on the task's tab sit right after what opens the task: the tab strip is hidden by default, so this is the mouse route. */
 function withSplitEntries(items: MenuItem[], entries: readonly MenuItem[]): MenuItem[] {
   const at = items.map((item) => item.section).lastIndexOf("open")
   return [...items.slice(0, at + 1), ...entries.map((entry) => ({ ...entry, rare: true })), ...items.slice(at + 1)]

@@ -1,10 +1,3 @@
-/**
- * The workspace's empty state while no task exists (TUI `welcome-pane.tsx`): the ringed planet,
- * a line on running agents side by side, and the one action, the New session flow.
- * What a first task needs (an engine installed, signed in, a project) is a checklist below the action,
- * each unmet line with the button that fixes it; the action itself never waits for that reply.
- */
-
 import { useEffect, useState } from "react"
 import { CelestialPlate } from "./celestial/plate.tsx"
 import { t, useLocale } from "./i18n/index.ts"
@@ -25,18 +18,14 @@ import { prefixHint, userKeys } from "./user-keys.ts"
 interface EngineChip {
   readonly id: string
   readonly name: string
-  /** "unknown": it runs, but Rove cannot read whether it is signed in. */
   readonly login?: "unknown"
 }
 
 interface WelcomeEnv {
   readonly engines: readonly EngineChip[]
-  /** `signIn`: the shell line that reaches that engine's own login; absent from an older bridge. */
   readonly signedOut: readonly (EngineChip & { readonly signIn?: string })[]
   readonly git: boolean
-  /** The repo `rove --web` was started in, offered as the composer's first project; null outside one. */
   readonly start: { readonly repo: string } | null
-  /** The cwd's repo or a saved project; null = none picked yet, undefined = an older bridge that does not say. */
   readonly project?: string | null
 }
 
@@ -46,14 +35,11 @@ interface Check {
   readonly label: string
   readonly fix: string
   readonly run: () => void
-  /** Said instead of the fix button where that button cannot work. */
   readonly instead?: string
 }
 
-/** The program a sign-in line runs, by name: a person types `claude`, not the path Rove found it at. */
 const programName = (line: string): string => line.replace(/^'|'$/g, "").split("/").pop() || line
 
-/** What a first task needs, in the order to set it up; each unmet one carries the action that fixes it here. */
 function checksFor(env: WelcomeEnv, model: AppModel): Check[] {
   const names = (list: readonly EngineChip[]) => list.map((e) => e.name).join(", ")
   const installed = env.engines.length + env.signedOut.length > 0
@@ -79,11 +65,9 @@ function checksFor(env: WelcomeEnv, model: AppModel): Check[] {
             ? t("firstRun.loginUnknown", { list: names(env.engines) })
             : t(login ? "firstRun.loginMissing" : "firstRun.loginWaiting", { list: names(env.signedOut) }),
       fix: t("firstRun.loginFix", { name: login?.name ?? "" }),
-      // A phone has no use for a shell session: the login happens on the computer Rove runs on.
       ...(isTouch() && login
         ? { instead: t("firstRun.loginFixTouch", { command: programName(login.signIn ?? login.id) }) }
         : {}),
-      // The engine's own CLI asks for the login; a shell in a No folder session runs it.
       run: () =>
         void startShell((op, args) => model.client.request(op, args), null, login?.signIn ?? login?.id ?? "")
           .then((id) => id && model.selectWhenListed(id))
@@ -108,7 +92,6 @@ export function WelcomePane({ model }: { model: AppModel }) {
   useLocale()
   useStore(userKeys)
   const [env, setEnv] = useState<WelcomeEnv | null>(() => lastReply<WelcomeEnv>(model, "welcome.env") ?? null)
-  // Reread when a fix's dialog shuts and when the window comes back from a login done elsewhere.
   const dialogOpen = useStore(dialog) !== null
   useEffect(() => {
     if (dialogOpen) return
@@ -126,7 +109,6 @@ export function WelcomePane({ model }: { model: AppModel }) {
   }, [model, dialogOpen])
 
   const checks = env === null ? [] : checksFor(env, model)
-  // Only the first unmet check offers its fix: signing in waits on an engine being there.
   const next = checks.find((c) => !c.ok)
 
   return (
@@ -148,7 +130,6 @@ export function WelcomePane({ model }: { model: AppModel }) {
           </button>
           <span className="keys-only mono text-meta text-subtle">{prefixHint("task.new.global")}</span>
         </div>
-        {/* The environment's reply lands here, under the action: a late answer cannot move it. */}
         {env !== null && (
           <div className="flex w-full flex-col gap-2 font-sans text-meta" data-field="first-run-checks">
             <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-left">

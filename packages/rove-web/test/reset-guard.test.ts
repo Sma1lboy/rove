@@ -7,7 +7,6 @@ test("an exit while a reset is in flight is the reset, and a real exit after the
   vi.useFakeTimers()
   expect(exitIsReset("t::tab-1")).toBe(false)
   beginReset("t::tab-1")
-  // The old shell ends mid-reset, and again just after the reply: neither closes the tab.
   expect(exitIsReset("t::tab-1")).toBe(true)
   endReset("t::tab-1", 20)
   expect(exitIsReset("t::tab-1")).toBe(true)

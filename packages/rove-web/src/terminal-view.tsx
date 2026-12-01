@@ -1,11 +1,3 @@
-/**
- * One hosted PTY session in xterm.js: `term.attach` replays the host ring,
- * `term.data` streams after it, keystrokes go back as `term.input`. Live bytes
- * can overtake the attach reply on the socket, so they are held until the
- * replay is painted (the phone clients do the same). Reattaches on reconnect.
- * The xterm wiring is `term-mount.ts`; this file draws what sits over it.
- */
-
 import { useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -36,26 +28,17 @@ export interface TerminalViewProps {
   readonly model: AppModel
   readonly taskId: string
   readonly tabId: string
-  /** A split pane (`leaf-N`); omitted = the tab's own session. */
   readonly leafId?: string
-  /** The tab's engine ended inside a still-running shell: the strip offers the way forward. */
   readonly engineExit?: EngineExit | null
-  /** The tab's engine reports a usage limit (its activity is `rate_limited`, since this stamp): the strip offers the way forward. */
   readonly usageLimit?: { readonly since: number } | null
-  /** Take keyboard focus now (a new split, F3); the first mount of a tab takes it too. */
   readonly focused?: boolean
-  /** The terminal took focus: the owner of the split marks this pane active. */
   readonly onActivate?: () => void
-  /** The pane's process ended. */
   readonly onExit?: () => void
-  /** An engine's own session: a touch screen gets a message composer under it. */
   readonly composer?: boolean
 }
 
-/** A dropped file is stored where the terminal's task runs (`attachment.put`) and its path typed into the terminal, as a terminal emulator pastes a dropped file's path. */
 export async function dropFiles(client: BridgeClient, handle: TermHandle, files: File[]): Promise<void> {
   for (const file of files) {
-    // A file sent in parts takes a while, and the terminal shows nothing until its path lands.
     if (file.size > PART_BYTES) toast(t("layout.dropUploading", { name: file.name }))
     try {
       handle.term.paste(`${await putAttachment(client, file, handle.stream.split("::")[0])} `)
@@ -66,7 +49,6 @@ export async function dropFiles(client: BridgeClient, handle: TermHandle, files:
   handle.term.focus()
 }
 
-/** The images and PDFs on the browser's clipboard; throws when the page may not read it (plain http, permission refused). */
 async function clipboardFiles(): Promise<File[]> {
   if (!navigator.clipboard?.read) throw new Error(t("layout.pasteNeedsHttps"))
   const files: File[] = []
@@ -80,10 +62,6 @@ async function clipboardFiles(): Promise<File[]> {
   return files
 }
 
-/**
- * Never the engine's own clipboard read: it reads the rove machine's clipboard, which is not this browser's
- * from anywhere else (a tunnel to localhost included), and is the same clipboard on that machine.
- */
 async function pasteClipboardImage(client: BridgeClient, handle: TermHandle): Promise<void> {
   let files: File[]
   try {
@@ -112,7 +90,6 @@ export function TerminalView(props: TerminalViewProps) {
 
 function WebTerminal(props: TerminalViewProps) {
   const { client, taskId, tabId, leafId } = props
-  // The daemon's own `?` for this tab: its engine waits at a menu the key row answers.
   const atMenu =
     useStore(props.model.tasks)?.tasks.find((t) => t.id === taskId)?.tabStatus?.[tabId]?.kind === "needs-input"
   useLocale()
@@ -121,10 +98,8 @@ function WebTerminal(props: TerminalViewProps) {
   const [handle, setHandle] = useState<TermHandle | null>(null)
   const [scrolled, setScrolled] = useState(0)
   const [revive, setRevive] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
-  // Callbacks change every render; the mount (which runs once per session) reads the latest.
   const latest = useRef(props)
   latest.current = props
-  // The composer's mic is the way in there, so the pane leaves the keyboard down as it opens.
   useVoiceHosted(client)
   const quiet = props.composer === true && talksFirst(client)
   const quietNow = useRef(quiet)
@@ -135,10 +110,7 @@ function WebTerminal(props: TerminalViewProps) {
     if (!el) return
     let leased: Leased | null = null
     let cancelled = false
-    // The WebGL glyph atlas is cut from the font resolved when the renderer loads: before JetBrains
-    // Mono arrives it paints nothing. The 1.2 MB symbols face is not awaited; term-mount redraws when it lands.
     const fonts = [document.fonts.load('13px "JetBrains Mono"'), document.fonts.load('bold 13px "JetBrains Mono"')]
-    // Canvas text never asks for a unicode-range face, so start it here: a powerline glyph, not a space.
     void document.fonts.load(`13px "${NERD_SYMBOLS_FAMILY}"`, String.fromCodePoint(0xe0a0)).catch(() => {})
     const mount = () => {
       if (cancelled) return
@@ -171,7 +143,6 @@ function WebTerminal(props: TerminalViewProps) {
           },
         },
       ).then((taken) => {
-        // A tab switch while xterm loaded: the lease is not this view's to keep.
         if (cancelled) taken.release()
         else {
           leased = taken
@@ -179,7 +150,6 @@ function WebTerminal(props: TerminalViewProps) {
         }
       })
     }
-    // A parked terminal already has its fonts and atlas: show it in this frame.
     if (hasParked(client, taskId, tabId, leafId)) mount()
     else void Promise.allSettled(fonts).then(mount)
     return () => {
@@ -189,7 +159,6 @@ function WebTerminal(props: TerminalViewProps) {
     }
   }, [client, taskId, tabId, leafId])
 
-  // The quote action shows while something is selected.
   const [selected, setSelected] = useState(false)
   useEffect(() => {
     if (!handle) return
@@ -201,7 +170,6 @@ function WebTerminal(props: TerminalViewProps) {
     }
   }, [handle])
 
-  // The control other parts of the page drive: palette, F1 keys, split commands.
   useEffect(() => {
     if (!handle) return
     const { term, stream } = handle
@@ -233,22 +201,17 @@ function WebTerminal(props: TerminalViewProps) {
     }
   }, [handle, client, taskId, tabId, leafId])
 
-  // An owner that moves focus to this pane (F3, a new split) lands the keyboard here.
   useEffect(() => {
     if (props.focused && !quiet && handle && document.activeElement !== handle.term.textarea) handle.term.focus()
   }, [props.focused, quiet, handle])
 
-  // Only the tab's own session reopens: a split pane has no row of its own to relaunch from.
   const ownSession = !leafId || leafId === "leaf-1"
-  // The exit a successful retry answered stays hidden until the daemon marks a new one.
   const [answered, setAnswered] = useState<number | null>(null)
   const answeredExit = props.engineExit?.since === answered
-  // A dismissed limit stays hidden until the engine reports a new one.
   const [dismissedLimit, setDismissedLimit] = useState<number | null>(null)
   const usageLimit = props.usageLimit && props.usageLimit.since !== dismissedLimit ? props.usageLimit : null
   const reopening = useRef(false)
   const reopen = async (mounted: TermHandle, restartExited: boolean): Promise<void> => {
-    // A second click before the first settles would run two reattaches over one stream.
     if (reopening.current) return
     reopening.current = true
     setRevive({ busy: true, error: null })
@@ -275,11 +238,7 @@ function WebTerminal(props: TerminalViewProps) {
         e.preventDefault()
         void dropFiles(client, handle, Array.from(e.dataTransfer.files))
       }}
-      // A pasted file goes the way of a dropped one; xterm only pastes text, so it never sees it.
-      // An empty text paste would reach the engine as an empty bracketed paste, which makes it read the
-      // rove machine's clipboard: read the browser's instead.
       onPasteCapture={(e) => {
-        // The composer under the terminal attaches what is pasted into it.
         if (!handle || (e.target as Element).closest("form[data-composer]")) return
         const files = Array.from(e.clipboardData.files)
         if (files.length === 0 && e.clipboardData.getData("text/plain") !== "") return

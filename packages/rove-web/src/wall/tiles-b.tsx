@@ -1,5 +1,3 @@
-/** Wall tiles: the diff, the agent menu, checks, the board, search, the inbox, usage and toasts. */
-
 import type { CSSProperties } from "react"
 import { NERD } from "../rail-glyphs.ts"
 import { Button } from "../ui/button.tsx"

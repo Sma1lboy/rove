@@ -1,5 +1,3 @@
-/** The Routines page's detail column: the selected routine's actions, schedule, engine, prompt and runs. */
-
 import {
   type Automation,
   type AutomationRun,
@@ -22,9 +20,7 @@ export function RoutineDetail(props: {
   runs: readonly AutomationRun[]
   busy: boolean
   project: string
-  /** What its runs launch on; null for a script or a routine bound to an existing tab. */
   engine: string | null
-  /** The bound conversation's task title, when the routine has one. */
   targetTitle: string | undefined
   now: number
   when: (iso: string | undefined) => string
@@ -100,7 +96,6 @@ export function RoutineDetail(props: {
         )}
         <dt className="text-muted">{t("pages.routineProject")}</dt>
         <dd>{props.project}</dd>
-        {/* A script routine runs a command, not an engine: nothing is delivered anywhere. */}
         {!routine.script && (
           <>
             <dt className="text-muted">{t("pages.routineDelivers")}</dt>

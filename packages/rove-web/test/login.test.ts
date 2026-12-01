@@ -1,6 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test"
 
-// `auth.ts` reads the address bar at import; give it a page with no `#token=`.
 const items = new Map<string, string>()
 beforeAll(() => {
   Object.assign(globalThis, {
@@ -48,7 +47,6 @@ describe("login screen state", () => {
   test("the login screen shows only when the bridge answers /login with JSON", async () => {
     const { passwordLoginOn } = await load()
     expect(await passwordLoginOn(reply(200, { password: true }))).toBe(true)
-    // No password set: /login is the app shell.
     expect(await passwordLoginOn(reply(200, "<!doctype html>", "text/html"))).toBe(false)
     expect(await passwordLoginOn(async () => Promise.reject(new Error("offline")))).toBe(false)
   })

@@ -1,8 +1,3 @@
-/**
- * The phone layout's building blocks. A phone screen composes these; the desktop never renders them, so they carry
- * no `narrow:` variants. Glass and the rounded-square buttons are `glass.ts` and `nav-button.tsx`; sheets `sheet.tsx`.
- */
-
 import { type MouseEvent, type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react"
 import { createStore, useStore } from "../store.ts"
 import { GLASS_HOVER, GLASS_HOVER_IN, PRESS, SQUARE_BAR, glass } from "./glass.ts"
@@ -11,19 +6,14 @@ import { NavButton, PlusGlyph } from "./nav-button.tsx"
 import { termKey } from "./shell.ts"
 
 const BAR = {
-  /** Under a pane's own padding (a task, a page). */
   pane: "flex items-center gap-2.5 px-1",
-  /** A screen of its own (Settings). */
   screen: "flex flex-none items-center gap-3 px-3 py-2",
 } as const
 const BAR_TITLE = {
-  /** What is open, in body type: a task's name. */
   name: "min-w-0 flex-1 truncate font-sans text-body font-normal text-ink",
-  /** A screen's heading beside its back (a Settings section). */
   heading: "m-0 font-sans text-display font-semibold normal-nums text-ink",
 } as const
 
-/** Top left the way back (or out), then what is open, then the screen's own controls at the right. */
 export function PhoneBar(props: {
   back: { label: string; onClick: () => void; kind?: "back" | "close" }
   frame?: keyof typeof BAR
@@ -46,17 +36,14 @@ export function PhoneBar(props: {
   )
 }
 
-/** A screen's scrolling body under its bar: the large title, then groups 16px apart, clear of the bottom bar. */
 export const PHONE_LIST = "flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto scrollbar-none px-3 pt-0 pb-8"
 
-/** A screen's large title at the top of its list (iOS's), under the bar. */
 export function PhoneTitle({ children }: { children: ReactNode }) {
   return (
     <h1 className="m-0 px-0 pb-0.5 font-sans text-[28px] leading-[1.2] font-bold normal-nums text-ink">{children}</h1>
   )
 }
 
-/** iOS's grouped list: an optional caption, then the group's rows on one rounded card, a hairline between them. `inset` is the card's ground on a sheet, which is already the surface. */
 export function PhoneGroup({ label, inset, children }: { label?: string; inset?: boolean; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -70,28 +57,18 @@ export function PhoneGroup({ label, inset, children }: { label?: string; inset?:
   )
 }
 
-/** A row of a `PhoneGroup`: 52px, a leading glyph, the label, an optional trailing part. */
 export const PHONE_ROW =
   "flex min-h-13 items-center gap-3 rounded-none px-3 py-1.25 text-left font-sans text-title text-ink hover:bg-hover"
 
-/**
- * The screen's floating foot, after iOS's: what the screen does sits where the thumb is. `children` are the secondary
- * controls bottom left (one glass capsule); `wide` is the screen's one action, a bar filling the rest of the row.
- * The content scrolls under it.
- */
 export interface PhoneAction {
   readonly label: string
-  /** The screen's main action is the accent; the rest are glass. */
   readonly tone?: "accent"
-  /** A square that shows this instead of its label (⋯). */
   readonly glyph?: ReactNode
   readonly disabled?: boolean
-  /** External link rendered with the same button geometry so adjacent link/button actions match. */
   readonly href?: string
   readonly onClick?: () => void
 }
 
-/** A foot's named actions, each the bar's height and shape, the label centred: the accent one last. */
 export function PhoneActions({ actions }: { actions: readonly PhoneAction[] }) {
   return (
     <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2.5" data-phone-actions>
@@ -135,7 +112,6 @@ export function PhoneActions({ actions }: { actions: readonly PhoneAction[] }) {
   )
 }
 
-/** A fact in a `PhoneGroup`: its name, then its value at the right edge (two lines at most). */
 export function PhoneFact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-h-13 items-center gap-4 px-3 py-2 font-sans text-body">
@@ -145,36 +121,28 @@ export function PhoneFact({ label, children }: { label: string; children: ReactN
   )
 }
 
-/** What a screen puts in the phone's one bottom bar: a capsule bottom left (the list's), then its wide + bar or one named action. */
 export interface PhoneBarSpec {
   readonly capsule?: ReactNode
-  /** The screen's one action: a glass bar filling the row, its name after an accent +, `note` at its end. */
   readonly wide?: { label: string; note?: string; onClick: () => void }
-  /** A named action in place of the + bar (Update). */
   readonly action?: PhoneAction
 }
 
 type BarSlot = "list" | "page"
 const barSlots = createStore<Readonly<Record<BarSlot, PhoneBarSpec | null>>>({ list: null, page: null })
 
-/** Declares this screen's bottom bar (`null`: none); `PhoneBarHost` draws it. The list and the open page each own a slot. */
 export function usePhoneBar(slot: BarSlot, spec: PhoneBarSpec | null): void {
   useLayoutEffect(() => barSlots.set({ ...barSlots.get(), [slot]: spec }))
   useLayoutEffect(() => () => barSlots.set({ ...barSlots.get(), [slot]: null }), [slot])
 }
 
 const SINK = "duration-220 ease-snap motion-reduce:transition-none"
-/** #root already clears the home indicator, so the bar sits 8px above it; with no indicator, 12px off the edge. */
 const BAR_LIFT = "pb-[max(8px,calc(12px_-_env(safe-area-inset-bottom)))]"
 const BLOB_LIFT = "bottom-[max(8px,calc(12px_-_env(safe-area-inset-bottom)))]"
 const FADE_OUT_MS = 80
 const MELT_MS = 300
 const FADE_IN_MS = 120
-/** The bar's corner radius: two blobs lapped this far hide their corners in each other. */
 const LAP_PX = 14
-/** Under this blur two blobs bridge once they are closer than ~8px: apart at the bar's 10px gap, a neck just inside it. */
 const GOO_BLUR = 6
-/** The goo rounds a corner further: a blob this square comes out at the bar's own radius. */
 const BLOB = "rounded-[10px]"
 const contentKey = (spec: PhoneBarSpec): string =>
   `${spec.capsule ? "c" : ""}${spec.wide ? `w${spec.wide.label}\0${spec.wide.note ?? ""}` : `a${spec.action?.label}\0${spec.action?.tone ?? ""}`}`
@@ -190,7 +158,6 @@ interface BarFrame {
 const gapCentre = (f: BarFrame): number | null =>
   f.capsule ? (f.capsule.left + f.capsule.width + f.main.left) / 2 : null
 
-/** The bar's outline as two blobs: the capsule and the bar, or the one bar cut at `seam` with the halves lapped. */
 export const barBlobs = (f: BarFrame, seam: number): [Span, Span] =>
   f.capsule
     ? [f.capsule, f.main]
@@ -204,7 +171,6 @@ const frameOf = (capsule: HTMLElement | null, main: HTMLElement): BarFrame => ({
   capsule: capsule && span(capsule),
   main: span(main),
 })
-/** What fades: the labels and the capsule's buttons, not the glass under them. */
 const contentsOf = (capsule: HTMLElement | null, content: HTMLElement | null): Element[] =>
   [content, ...(capsule?.firstElementChild?.children ?? [])].filter((el) => !!el)
 
@@ -231,12 +197,6 @@ function BarContent({ spec }: { spec: PhoneBarSpec }) {
   )
 }
 
-/**
- * The phone's one floating foot, after iOS's: what the screen does sits where the thumb is, and it stays put while
- * pages push and pop under it. `show` picks whose bar is up; the bar follows only once the page has landed. A change
- * runs in turn, never two labels at once: the old contents fade, the glass melts to its new outline (two pieces
- * flow into one through a neck, one splits in two), the new contents fade in. With none, the bar sinks away.
- */
 export function PhoneBarHost({ show }: { show: BarSlot | null }) {
   const slots = useStore(barSlots)
   const bar = useRef<HTMLDivElement>(null)
@@ -244,7 +204,6 @@ export function PhoneBarHost({ show }: { show: BarSlot | null }) {
   useLayoutEffect(() => {
     if (show === slot) return
     let live = true
-    // A page with no bar lets it sink as the page comes in: left up, it would lie over the page's own foot.
     const panel = show && barSlots.get()[show] ? bar.current?.parentElement?.querySelector(":scope > main") : null
     const landed = (panel?.getAnimations() ?? []).map((a) => a.finished)
     Promise.allSettled(landed).then(() => live && setSlot(show))
@@ -255,7 +214,6 @@ export function PhoneBarHost({ show }: { show: BarSlot | null }) {
 
   const want = slot ? slots[slot] : null
   const wantKey = want ? contentKey(want) : null
-  // What the bar draws: the wanted bar once the melt reaches it, and its last one while sunk away.
   const [key, setKey] = useState(wantKey)
   const keep = useRef<PhoneBarSpec | null>(null)
   const next = useRef<PhoneBarSpec | null>(null)
@@ -268,7 +226,6 @@ export function PhoneBarHost({ show }: { show: BarSlot | null }) {
   const goo = useRef<HTMLSpanElement>(null)
   const blur = useRef<HTMLSpanElement>(null)
   const busy = useRef(false)
-  /** The outline the melt starts from, while it runs. */
   const [from, setFrom] = useState<BarFrame | null>(null)
   const melted = useRef(false)
 
@@ -278,7 +235,6 @@ export function PhoneBarHost({ show }: { show: BarSlot | null }) {
       keep.current = next.current
       setKey(next.current ? contentKey(next.current) : null)
     }
-    // A bar coming back from sunk away just rises with its new contents.
     const up = bar.current && Number(getComputedStyle(bar.current).opacity) > 0.5
     if (!up || matchMedia("(prefers-reduced-motion: reduce)").matches) return swap()
     busy.current = true
@@ -333,16 +289,12 @@ export function PhoneBarHost({ show }: { show: BarSlot | null }) {
   const piece = from ? "invisible" : ""
   return (
     <div
-      // Alone on a page, the bar meets the cards' edges.
       className={`pointer-events-none absolute inset-x-0 bottom-0 z-2 col-1 row-1 flex items-end gap-2.5 ${BAR_LIFT} transition-[translate,opacity] ${SINK} ${drawn.capsule ? "px-4" : "px-3"} ${want ? "" : "translate-y-4 opacity-0"}`}
       ref={bar}
       inert={!want}
       data-bottom-bar
     >
       {from && (
-        // The melt: the outline as solid blobs under a goo filter (blur, then an alpha threshold), which bridges
-        // blobs that come close. A filter cannot carry the glass's backdrop blur, so that sits behind, and only
-        // for the melt: at rest the bar is the crisp glass.
         <span aria-hidden="true" className="absolute inset-0" data-bar-melt>
           <span
             ref={blur}
@@ -359,12 +311,10 @@ export function PhoneBarHost({ show }: { show: BarSlot | null }) {
             <filter id="phone-bar-goo" x="-10%" y="-50%" width="120%" height="200%" colorInterpolationFilters="sRGB">
               <feGaussianBlur in="SourceGraphic" stdDeviation={GOO_BLUR} />
               <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9.5" result="shape" />
-              {/* The glass's hairline edge, around the melted outline. */}
               <feMorphology in="shape" operator="erode" radius="1" result="inner" />
               <feFlood floodColor="var(--ink)" floodOpacity="0.12" />
               <feComposite in2="shape" operator="in" />
               <feComposite in2="inner" operator="out" result="rim" />
-              {/* Its soft shadow, outside the outline only: the fill is see-through. */}
               <feGaussianBlur in="shape" stdDeviation="4" />
               <feOffset dy="2" />
               <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.4 0" />
@@ -405,10 +355,6 @@ export function PhoneBarHost({ show }: { show: BarSlot | null }) {
   )
 }
 
-/**
- * A phone list's two-line row, at least 52px: the title and a short trailing part (a status, an age) on the first
- * line, a muted line under them. The whole row is one target; a long press opens its menu (`onContextMenu`).
- */
 export function PhoneListRow(props: {
   title: string
   trailing?: ReactNode
@@ -432,15 +378,10 @@ export function PhoneListRow(props: {
   )
 }
 
-/**
- * A page on a phone (Routines, Kanban, Issues, Update): the large title, a muted line of status under it, the page's
- * content scrolling under the bottom bar, and its one action as that bar. The way back is the session bar's.
- */
 export function PhonePage(props: {
   title: string
   note?: ReactNode
   primary?: { label: string; onClick: () => void }
-  /** A named action at the foot instead of a +: Update's button. */
   action?: PhoneAction
   rootRef?: Ref<HTMLDivElement>
   children: ReactNode
@@ -459,10 +400,6 @@ export function PhonePage(props: {
   )
 }
 
-/**
- * The terminal key row's last key while the keyboard is up (`html[data-keyboard]`): it blurs the focused field. WebKit's
- * own ✓ bar is hidden in the iPhone app (WebShellView.swift), so this is the way to put the keyboard away there.
- */
 export function HideKeyboardKey({ label }: { label: string }) {
   return (
     <button

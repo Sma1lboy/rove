@@ -1,11 +1,3 @@
-/**
- * The page a relay Worker serves (`rove --web --preset relay`, built to `dist/relay/index.html`).
- * It opens the end-to-end encrypted tunnel, then loads the client from the bridge through it, so
- * the Worker only ever holds this loader and the client always matches the bridge. The link's
- * `#code=` (and `#relay=` when the relay is another origin) are kept in storage; `#token=` is left
- * for the client's own `auth.ts`.
- */
-
 import { RelayTunnelClient, type TunnelDiagEvent } from "@hsinsekai-nanami/client"
 import { t } from "./i18n/index.ts"
 import { relayTransport } from "./relay-adapters.ts"
@@ -13,10 +5,8 @@ import { createRelayStatus } from "./relay-status.ts"
 import type { RelayTransport } from "./relay-transport.ts"
 
 const STORAGE_KEY = "rove.relay"
-/** When this device last loaded rove through the relay: the Details a failure shows. */
 const LAST_OK_KEY = "rove.relay.lastOk"
 const ASSET_URL = /url\(((?:\/relay-client)?\/assets\/[^)]+)\)/g
-// Match claude theme paper tokens (`packages/rove-core/src/theme/claude.json`) before rove-web mounts.
 const PAPER_DARK = "#141413"
 const PAPER_LIGHT = "#faf9f5"
 
@@ -58,7 +48,6 @@ function mountSplashStatus() {
     show(text, tone, retryLabel) {
       if (statusEl) {
         statusEl.textContent = tone === "loading" ? text.replace(/…$/, "") : text
-        // A wait reads as its words and three hopping dots in place of the ellipsis.
         if (tone === "loading") statusEl.append(loadingDots())
         statusEl.setAttribute("role", tone === "error" ? "alert" : "status")
         if (tone === "loading") statusEl.removeAttribute("data-tone")
@@ -77,12 +66,10 @@ function mountSplashStatus() {
   })
 }
 
-/** The iPhone app's shell (`WebShellView.swift`): it opens its computers sheet on `computers`. */
 function iosShell(): { postMessage(body: string): void } | undefined {
   return Reflect.get(globalThis, "webkit")?.messageHandlers?.shell
 }
 
-/** What a failed connect knows, for the Details under the error: copyable, so it can be pasted into a report. */
 function failureDetails(found: Pairing, err: unknown, diag: TunnelDiagEvent | null): string {
   const close = diag?.type === "disconnect" ? [diag.code, diag.reason].filter((v) => v !== null).join(" ") : ""
   const lines: [string, string][] = [
@@ -99,7 +86,6 @@ function failureDetails(found: Pairing, err: unknown, diag: TunnelDiagEvent | nu
   return lines.map(([k, v]) => `${k}: ${v}`).join("\n")
 }
 
-/** Under the error: a way to another computer (in the iPhone app) and the Details, with Copy. */
 function showFailureActions(details: string): void {
   const shell = iosShell()
   const switchEl = document.getElementById("relay-switch")
@@ -121,7 +107,6 @@ function showFailureActions(details: string): void {
       copy.textContent = t("relay.copied")
     })
   })
-  // Opened, the details run past the fold: the page scrolls to show them.
   detailsEl.addEventListener("toggle", () => {
     if ((detailsEl as HTMLDetailsElement).open) copy.scrollIntoView({ block: "end", behavior: "smooth" })
   })
@@ -145,22 +130,18 @@ function pairing(): Pairing | null {
         return { server: saved.server, code: saved.code }
       }
     }
-  } catch {
-    // Unreadable storage reads as never paired: the page asks for a fresh link.
-  }
+  } catch {}
   return null
 }
 
 function failure(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err)
-  // A rotated code derives another room, so it looks exactly like the computer being offline.
   if (/\b(4404|1011)\b|timed out|auth/i.test(message)) return t("relay.offline")
   return t("relay.failed", { error: message })
 }
 
 const GLIDE_MS = 450
 const EASE = "cubic-bezier(0.2, 0, 0, 1)"
-/** How long the loader waits for the list's wordmark before it just fades (a link straight into a session has none). */
 const WORDMARK_WAIT_MS = 3000
 
 function shownWordmark(): HTMLElement | null {
@@ -169,15 +150,9 @@ function shownWordmark(): HTMLElement | null {
   return el && box && box.width > 0 && box.height > 0 ? el : null
 }
 
-/**
- * The loader's centred wordmark glides to the list's once rove-web has drawn it, then hands off to it, with the page
- * fading in underneath (a FLIP between the two rects). rove-web renders over `#root`, so the logo is lifted into an
- * overlay first. No wordmark in time, or reduced motion: the overlay only fades.
- */
 function handOff(): void {
   const logo = document.getElementById("relay-logo")
   if (!logo) return
-  // The glide carries the word at rest, not mid-hop.
   logo.dataset.still = ""
   const from = logo.getBoundingClientRect()
   const overlay = document.createElement("div")
@@ -189,7 +164,6 @@ function handOff(): void {
   document.body.append(overlay)
   const started = performance.now()
   const settle = () => {
-    // Measured once the app's fonts are in: a fallback face lands the glide at the wrong size.
     const target = document.fonts.status === "loaded" ? shownWordmark() : null
     if (!target && performance.now() - started < WORDMARK_WAIT_MS) {
       requestAnimationFrame(settle)
@@ -199,7 +173,6 @@ function handOff(): void {
     const timing = { duration: GLIDE_MS, easing: EASE, fill: "forwards" as const }
     if (target && !still) {
       const to = target.getBoundingClientRect()
-      // By width and centre: the two boxes' line heights differ, their text does not.
       const scale = to.width / from.width
       const dx = to.left + to.width / 2 - from.left - (from.width * scale) / 2
       const dy = to.top + to.height / 2 - from.top - (from.height * scale) / 2
@@ -222,10 +195,6 @@ async function blobUrl(transport: RelayTransport, path: string, type: string): P
   return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type }))
 }
 
-/**
- * The bridge's relay build of the client (its `index.html`, script and stylesheets) fetched through the tunnel. A
- * bridge without one answers with its own app shell, whose split script loads only on bridges that predate splitting.
- */
 async function loadClient(transport: RelayTransport): Promise<void> {
   const shell = await transport.fetch("/relay-client/index.html")
   const doc = new DOMParser().parseFromString(await shell.text(), "text/html")
@@ -234,7 +203,6 @@ async function loadClient(transport: RelayTransport): Promise<void> {
   for (const link of doc.querySelectorAll('link[rel="stylesheet"][href]')) {
     const res = await transport.fetch(link.getAttribute("href") ?? "")
     let css = await res.text()
-    // Fonts are `/assets/…` paths on the bridge, not on this origin.
     const assets = [...new Set([...css.matchAll(ASSET_URL)].map((m) => m[1] ?? ""))]
     const blobs = await Promise.all(assets.map(async (path) => [path, await blobUrl(transport, path, "")] as const))
     for (const [path, blob] of blobs) css = css.replaceAll(`url(${path})`, `url(${blob})`)
@@ -246,7 +214,6 @@ async function loadClient(transport: RelayTransport): Promise<void> {
   const el = document.createElement("script")
   el.type = "module"
   el.src = await blobUrl(transport, script, "text/javascript")
-  // Before the script runs: rove-web's first render replaces the splash.
   handOff()
   document.head.append(el)
 }

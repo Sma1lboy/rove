@@ -15,7 +15,6 @@ afterAll(() => {
   globalThis.createImageBitmap = realBitmap
 })
 
-/** Feed `text` to a fresh store `step` bytes at a time, so every sequence splits somewhere; resolves once `ready` holds. */
 async function feed(
   text: string,
   step: number,
@@ -54,12 +53,10 @@ test("a delete by id forgets the image; an escape other than ST abandons the com
 })
 
 test("placeholder cells take their row and column from diacritics, else continue the cell to their left", () => {
-  // U+0305 = 0, U+030D = 1, U+030E = 2 in Kitty's table.
   const first = resolvePlaceholder(0x123456, placeholderDiacritics("\u{10EEEE}\u030D\u0305") ?? [], null)
   expect(first).toEqual({ id: 0x123456, row: 1, col: 0 })
   const bare = resolvePlaceholder(0x123456, placeholderDiacritics("\u{10EEEE}") ?? [], first)
   expect(bare).toEqual({ id: 0x123456, row: 1, col: 1 })
-  // A third diacritic is the id's top byte.
   expect(resolvePlaceholder(5, placeholderDiacritics("\u{10EEEE}\u0305\u0305\u030E") ?? [], null).id).toBe(0x02000005)
   expect(placeholderDiacritics("x\u0305")).toBeNull()
 })

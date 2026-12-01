@@ -1,10 +1,3 @@
-/**
- * Settings → Keybindings' editing (TUI `KeybindingsSettingsSection`). A binding's chords are
- * keycaps: pressing one records the next key press as the new chord (the prefix key first makes
- * it a prefix stroke; a paired binding asks for each key), and its `×` (shown on hover, or right after recording) removes them. The Mac
- * writes the YAML (`keybindings.set`) and refuses a chord its loader would drop.
- */
-
 import { PREFIX_KEY_ID, type Recording, recordStroke } from "@sma1lboy/rove-client/keys/chord-recorder.ts"
 import { editableBindings } from "@sma1lboy/rove-client/keys/editable-bindings.ts"
 import { groupBindings } from "@sma1lboy/rove-client/keys/help-groups.ts"
@@ -22,7 +15,6 @@ import { Button } from "./ui/button.tsx"
 import { Keycap } from "./ui/keycap.tsx"
 import { type UserKeys, loadUserKeys, userKeys } from "./user-keys.ts"
 
-/** Keys a page can never run (PARITY 11, 13: quitting the app, redrawing a corrupted terminal): rebound in the TUI. */
 const TERMINAL_ONLY: ReadonlySet<string> = new Set(["app.quit", "view.redraw"])
 const GROUPS = groupBindings(editableBindings().filter((binding) => !TERMINAL_ONLY.has(binding.id)))
 
@@ -30,9 +22,7 @@ type Keys = readonly string[] | "default"
 type Change = { direct?: Keys; prefix?: Keys }
 
 export interface BindingEditor {
-  /** The binding waiting for a key, if any. */
   readonly recording: Recording | null
-  /** What the last save of a binding came to: the loader's reasons or warnings. */
   readonly notice: { id: string; lines: readonly string[] } | null
   record(id: string): void
   save(id: string, change: Change): void
@@ -59,13 +49,11 @@ export function useBindingEditor(client: BridgeClient): BindingEditor {
   const active = recording !== null
   useEffect(() => {
     if (!active) return
-    // Capture phase, and nothing after it: the key being recorded must not also close Settings or run a command.
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault()
       e.stopImmediatePropagation()
       const now = live.current
       if (!now || ["Control", "Shift", "Alt", "Meta"].includes(e.key)) return
-      // The prefix key's own cap records a first stroke: the current one must not arm the recorder.
       const prefixStrokes = now.id === PREFIX_KEY_ID ? [] : userKeys.get().prefix.firstStrokes
       const step = recordStroke(now, chordCandidates(e), prefixStrokes)
       if (step.kind === "more") return setRecording(step.recording)
@@ -87,17 +75,12 @@ export function useBindingEditor(client: BridgeClient): BindingEditor {
   }
 }
 
-/** What the cap says while it waits: which key it wants next. */
 function prompt(now: Recording, prefixName: string): string {
   if (now.prefixArmed) return ts("keybindings.recordingPrefix", { prefix: prefixName })
   const slot = recordSlotLabels(now.id)[now.got.length]
   return slot ? ts("keybindings.recordingSlot", { slot }) : ts("keybindings.recording")
 }
 
-/**
- * The keycaps of one binding: its direct chords in one cap, its prefix stroke in another, or one
- * empty cap when nothing is bound. `changed` paints them as the user's own.
- */
 export function BindingCaps(props: {
   editor: BindingEditor
   id: string
@@ -157,7 +140,6 @@ export function BindingCaps(props: {
   )
 }
 
-/** Under a binding's name: the loader's word on the last save, else the default with a way back to it. */
 export function bindingHint(editor: BindingEditor, id: string, defaults: string | null, fallback?: string): ReactNode {
   const lines = editor.notice?.id === id ? editor.notice.lines : []
   if (lines.length > 0) return <span className="text-warning">{lines.join(" ")}</span>
@@ -172,7 +154,6 @@ export function bindingHint(editor: BindingEditor, id: string, defaults: string 
   )
 }
 
-/** Every rebindable binding, grouped as F1 groups them. */
 export function BindingRows({ editor, keys }: { editor: BindingEditor; keys: UserKeys }) {
   const prefixName = keys.prefix.key ?? ts("keybindings.prefixDisabled")
   const spelled = (direct: readonly string[], prefix: readonly string[] = []) =>

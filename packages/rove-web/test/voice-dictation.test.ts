@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, jest, test } from "bun:test"
 import { type BridgeClient, BridgeRequestError } from "../src/bridge.ts"
 import { Dictation, Downsampler } from "../src/voice/dictation.ts"
 
-/** A microphone whose permission prompt resolves only when the test says so. */
 let grant: (() => void) | null = null
 let liveTracks = 0
 let openContexts = 0
@@ -102,7 +101,6 @@ test("a cancel while the microphone prompt is open leaves no microphone running 
   expect(dictation.view.get().phase).toBe("idle")
   expect(liveTracks).toBe(0)
   expect(openContexts).toBe(0)
-  // The next press starts a fresh recording rather than finding a stale one.
   void dictation.start()
   expect(dictation.view.get().phase).toBe("recording")
 })
@@ -186,7 +184,6 @@ test("a live take resampled chunk by chunk is the same audio as the whole take r
   const input = Float32Array.from({ length: 4801 }, (_, i) => Math.sin(i / 7) * 0.5)
   const whole = new Downsampler(44_100 / 16_000).push([input])
   const live = new Downsampler(44_100 / 16_000)
-  // Uneven cuts, as worklet blocks land between ticks.
   const cuts = [
     [0, 128],
     [128, 129],
@@ -269,7 +266,6 @@ test("a bridge without voice.send still gets the take transcribed for the phone 
   expect(result?.sent).toBeUndefined()
 })
 
-/** The phone's recognizer: the test says what it heard. */
 class FakeRecognition {
   static made: FakeRecognition[] = []
   lang = ""
@@ -368,7 +364,6 @@ test("a microphone that never answers leaves the button usable again", async () 
   jest.advanceTimersByTime(5000)
 
   expect(dictation.view.get().phase).toBe("error")
-  // The grant that comes late is closed, not left recording.
   grant?.()
   await Promise.resolve()
   expect(liveTracks).toBe(0)

@@ -1,15 +1,3 @@
-/**
- * Settings → Appearance → Theme as small tiles: each one a miniature window in that theme's own colours.
- * Plain themes and theme packages share the grid; a package is tagged, and its errors show under it.
- * Pointing at a tile (or focusing it) paints the whole page in that theme; leaving the grid puts the
- * saved one back, and a click saves it. Detected local terminal configs (Ghostty, Kitty, Alacritty,
- * WezTerm) appear for one-click import/sync with the same live preview. Behind a disclosure, the
- * rove.run themes not yet installed: the same preview, and a click installs one (`theme.install`, as
- * `rove theme add`) and switches to it. Last, a Scratch session whose agent is asked to write a new
- * theme into the themes directory; it shows here on reopening.
- * Inline colours are the point here: every card shows a different theme.
- */
-
 import { type ReactNode, useEffect, useState } from "react"
 import { askAgent } from "./ask-agent.ts"
 import { t } from "./i18n/index.ts"
@@ -41,7 +29,6 @@ import {
 
 interface HostedTheme extends PreviewTheme {
   readonly installed: boolean
-  /** A theme package: its layout and components come with it. */
   readonly package?: boolean
   readonly description?: string
 }
@@ -54,13 +41,11 @@ interface TerminalTheme extends PreviewTheme {
   readonly installed: boolean
 }
 
-/** `theme.hosted`: the catalogue and the themes directory (`null` from a bridge that predates it). */
 interface Hosted {
   readonly themes: readonly HostedTheme[]
   readonly dir: string | null
 }
 
-/** Kept for the page's life so reopening Settings draws the catalogue at once; `null` until asked. */
 const hostedStore = createStore<Hosted | null>(null)
 
 function Swatch({ theme, mode }: { theme: PreviewTheme; mode: Mode }) {
@@ -116,7 +101,6 @@ function Card(props: {
   )
 }
 
-/** Leaving the grid (pointer or keyboard focus) drops the preview. */
 function Grid({ children }: { children: ReactNode }) {
   return (
     <div
@@ -150,9 +134,7 @@ export function ThemeGallery(props: {
   const [browsing, setBrowsing] = useState(false)
   const narrow = useNarrow()
   const packages = new Map(useThemePackages().packs.map((p) => [p.id, p]))
-  // A preview must not outlive the page: leaving Settings mid-hover would keep painting it.
   useEffect(() => () => themePreview.set(null), [])
-  // A theme written under themes/ while the page kept focus (an agent's, a hand edit) shows on reopening.
   useEffect(() => void loadPrefs(client).catch(() => undefined), [client])
   useEffect(() => {
     let active = true

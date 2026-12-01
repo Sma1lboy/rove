@@ -1,5 +1,3 @@
-/** What the new-task and new-chat dialogs share: the engine list (names come from the engine registry) and the tab opener. */
-
 import { useEffect, useState } from "react"
 import { ChipRow } from "./chip-row.tsx"
 import { t } from "./i18n/index.ts"
@@ -10,7 +8,6 @@ import { streamKey } from "./term-contract.ts"
 import { termFor } from "./term-control.ts"
 import { toast } from "./ui.ts"
 
-/** `engines.list` row; the bridge's `EngineRow`, trimmed to what the pages read (models and effort levels are the registry's). */
 export interface EngineRow extends ComposerEngine {
   readonly name: string
 }
@@ -23,7 +20,6 @@ export interface EngineChoice {
 
 const ENGINES_KEY = "rove.web.engines"
 
-/** The engine list of the last visit, so a reloaded page draws its engine and model chips before the bridge answers. */
 function savedEngines(): { engines: EngineRow[]; preferred?: string } | undefined {
   try {
     const engines: unknown = JSON.parse(localStorage.getItem(ENGINES_KEY) ?? "null")
@@ -39,11 +35,9 @@ function saveEngines(engines: readonly EngineRow[]): void {
   } catch {}
 }
 
-/** The engines Settings → Engines has on, preselecting the one last started on anywhere (the TUI's picker default). */
 export function useEngineChoice(model: AppModel, wanted?: string): EngineChoice {
   type Reply = { engines: EngineRow[]; preferred?: string }
   const [seed] = useState(() => {
-    // The rail read it at connect.
     const last = lastReply<Reply>(model, "engines.list") ?? savedEngines()
     const offered = last ? offeredEngines(last.engines) : []
     return { offered, engine: last ? defaultEngineId(offered, wanted ?? last.preferred) : "" }
@@ -52,7 +46,6 @@ export function useEngineChoice(model: AppModel, wanted?: string): EngineChoice 
   const [engine, setEngine] = useState(seed.engine)
   // biome-ignore lint/correctness/useExhaustiveDependencies: preselected once per dialog
   useEffect(() => {
-    // On every (re)connect: a view restored with the page mounts before the socket is up. A failed read keeps the list shown.
     return model.client.onOpen(() => {
       void requestRemembered<Reply>(model, "engines.list")
         .then((res) => {
@@ -67,22 +60,18 @@ export function useEngineChoice(model: AppModel, wanted?: string): EngineChoice 
   return { engines, engine, setEngine }
 }
 
-/** The picker's own "shell" choice (TUI ctrl+e picker), not an engine id. */
 export const SHELL = "shell"
 
-/** A plugin pane choice is `pane:<plugin>.<pane>`, the TUI picker's `pane:` key. */
 const PANE_PREFIX = "pane:"
 
 export const isPane = (pick: string): boolean => pick.startsWith(PANE_PREFIX)
 export const paneIdOf = (pick: string): string => pick.slice(PANE_PREFIX.length)
 
-/** `plugin.panes` row: a pane an enabled plugin registered. */
 export interface PaneRow {
   readonly id: string
   readonly title: string
 }
 
-/** The registered plugin panes, offered beside the engines as the TUI picker does. */
 export function usePanes(model: AppModel): readonly PaneRow[] {
   const [panes, setPanes] = useState<readonly PaneRow[]>(
     () => lastReply<{ panes: PaneRow[] }>(model, "plugin.panes")?.panes ?? [],
@@ -123,17 +112,10 @@ export function EnginePicker(props: {
   )
 }
 
-/** "New conversation": a child task sharing this directory, on the engine this project used last, no picker (the TUI's ctrl+t). */
 export function newChatHere(model: AppModel, taskId: string): Promise<void> {
   return openTab(model, taskId, { kind: "engine", latest: true }).catch((e) => toast(String(e), "error"))
 }
 
-/**
- * Open a tab and select it. No prompt = an empty engine or a shell, as the TUI picker. An engine
- * is a child task of `taskId` (the bridge replies with its id), so that is what gets selected.
- * `replaceTab` names a dead engine tab whose slot the engine takes instead: same task, same tab,
- * no child, with the handoff brief built from that tab's conversation.
- */
 export async function openTab(
   model: AppModel,
   taskId: string,
@@ -152,12 +134,10 @@ export async function openTab(
     return
   }
   await model.refreshTabsNow(taskId)
-  // A replaced tab keeps its id, so its pane still shows the killed session: attach to the new one.
   if (args.replaceTab) await termFor(streamKey(taskId, tabId))?.reattach()
   model.select(taskId, tabId)
 }
 
-/** "New shell" under Ungrouped: a Scratch shell task, which is its own row, then selected. */
 export async function openScratchShell(model: AppModel): Promise<void> {
   const made = await model.client.request<{ taskId: string }>("task.openScratch", {})
   await openTab(model, made.taskId, { kind: "shell" })

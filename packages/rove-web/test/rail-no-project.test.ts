@@ -11,7 +11,6 @@ describe("the Ungrouped group", () => {
     task("shell", { kind: "dir", repo: "/Users/me", noProject: true }),
     task("fresh-run", { kind: "dir", repo: "/home/.rove/routines/a", noProject: true }),
     task("standing", { kind: "dir", repo: "/home/.rove/routines/b", noProject: true, routine: true }),
-    // A plain dir task is still its own project.
     task("plain-dir", { kind: "dir", repo: "/r/plain" }),
   ]
 

@@ -1,26 +1,14 @@
-/**
- * What the rest of the page can ask a terminal to do: scroll a page, search, reset.
- * Each mounted xterm registers a control under its stream (`<task>::<tab>[::leaf-N]`);
- * the one holding focus is `focusedTerm`. The terminal-scope commands (TUI
- * `terminal.*`) live here so the palette, F1 and the keys all run the same functions.
- */
-
 import { registerCommands } from "./commands.ts"
 import { createStore } from "./store.ts"
 
 export interface TermControl {
   readonly stream: string
   focus(): void
-  /** Bytes typed into the engine as if from the keyboard (the page's own Escape for it). */
   input(data: string): void
-  /** `ctrl+pgup` / `ctrl+pgdown`: a page of scrollback (the TUI's ten lines). */
   scrollPages(direction: 1 | -1): void
   hasSelection(): boolean
-  /** Copy the selection and drop it; false = there was none. */
   copySelection(): boolean
-  /** F5: confirm, then kill the shell and spawn a fresh one. */
   reset(): void
-  /** Attach again to whatever now runs under this stream (a replaced engine). */
   reattach(): Promise<void>
   size(): { cols: number; rows: number }
 }

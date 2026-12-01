@@ -1,9 +1,3 @@
-/**
- * The controls a theme package gets from Rove instead of building: the session composer, the search field,
- * the terminal, the transcript and a decision's answers. A package lays them out and restyles them through
- * their `data-tp-part` marks; what they do (paste and attach, IME, history, sending, answering) stays Rove's.
- */
-
 import type { SlotDecision } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type KeyboardEvent, type ReactNode, createContext, useContext, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
@@ -15,16 +9,10 @@ import { TranscriptView } from "../transcript-view.tsx"
 import { Button } from "../ui/button.tsx"
 import { INPUT } from "../ui/text.ts"
 
-/** The app's model, set once the page has one: the controls read sessions and send through it. */
 export const hostModel = createStore<AppModel | null>(null)
 
-/** The terminal of the session a `session.body` component is drawn for. */
 export const SessionTerminal = createContext<ReactNode>(null)
 
-/**
- * Rove's own message box for a session: paste or drop a picture to attach it, snippets, dictation, IME-safe
- * Enter, a draft kept per tab. `sendLabel` adds a Send button.
- */
 function Composer(props: { taskId: string; placeholder?: string; sendLabel?: string }) {
   const model = useStore(hostModel)
   const tabs = useStore(model?.tabs ?? NO_TABS)
@@ -42,7 +30,6 @@ function Composer(props: { taskId: string; placeholder?: string; sendLabel?: str
 }
 const NO_TABS = createStore<Readonly<Record<string, never>>>({})
 
-/** A one-line search field. Escape clears it; Enter while an IME composes is left to the IME. */
 function SearchField(props: {
   value: string
   onChange: (value: string) => void
@@ -74,16 +61,10 @@ function SearchField(props: {
   )
 }
 
-/** The session's terminal. Only inside a `session.body` component, where it is that slot's `defaultNode`. */
 function Terminal() {
   return useContext(SessionTerminal)
 }
 
-/**
- * A session's conversation as Rove draws it: messages, tool calls that open to their whole argument, harness
- * notices as one line, older pages on scroll, live updates. `show` adds reasoning, output, durations and edits;
- * `bar` adds the find box and Export.
- */
 function Transcript(props: { taskId: string; show?: TranscriptShow; bar?: boolean }) {
   const model = useStore(hostModel)
   const payload = useStore(model?.tasks ?? NO_TASKS)
@@ -93,7 +74,6 @@ function Transcript(props: { taskId: string; show?: TranscriptShow; bar?: boolea
 }
 const NO_TASKS = createStore(null)
 
-/** A decision's answers: one button per option, or a text field when it has none. Answering once disables it. */
 function Decision({ decision, sendLabel }: { decision: SlotDecision; sendLabel?: string }) {
   useLocale()
   const [answered, setAnswered] = useState(false)

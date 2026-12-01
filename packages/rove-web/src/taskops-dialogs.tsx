@@ -1,9 +1,3 @@
-/**
- * Two row-menu dialogs: Run again (TUI `run-again-dialog.tsx`: the stored brief, verbatim,
- * before it is fired into a fresh task) and the project's Field notes (`field-notes-dialog.tsx`:
- * read, and retire with `d`).
- */
-
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { DialogActions, DialogShell, errorText, useSubmit } from "./dialogs.tsx"
@@ -24,9 +18,7 @@ interface BriefTask {
   readonly baseRef?: string
 }
 
-/** Re-fire `task.prompt` as a NEW task from the same repo, engine and fork point; only the worktree differs. */
 export function RunAgainDialog({ model, task }: { model: AppModel; task: Pick<TaskRow, "id" | "label"> }) {
-  // A task's prompt never changes, so the last read stands in at once.
   const [brief, setBrief] = useState<BriefTask | null>(
     () => lastReply<{ task: BriefTask }>(model, "task.get", { taskId: task.id })?.task ?? null,
   )
@@ -77,7 +69,6 @@ interface FieldNote {
   readonly text: string
 }
 
-/** ISO `at` → local time to the minute; unparseable → the raw string, not "Invalid Date". */
 function formatAt(at: string): string {
   const d = new Date(at)
   if (Number.isNaN(d.getTime())) return at
@@ -184,7 +175,6 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
           <>
             <p className={`keys-only ${HINT}`}>{tc("tasks", "fieldNotes.footerDeletable")}</p>
             <div className={ACTIONS}>
-              {/* `d`'s tap target, for the note under the cursor (a phone has no `d`). */}
               <button
                 type="button"
                 className={LINK}

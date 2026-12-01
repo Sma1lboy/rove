@@ -16,7 +16,6 @@ describe("pasted link", () => {
   test("takes the token from a full link, a bare token, or neither", () => {
     expect(tokenFromInput(` http://127.0.0.1:7878/#token=${TOKEN} `)).toBe(TOKEN)
     expect(tokenFromInput(TOKEN)).toBe(TOKEN)
-    // The phone pairing URL carries the token in the query, which the page never reads.
     expect(tokenFromInput(`ws://127.0.0.1:7878/?token=${TOKEN}`)).toBeNull()
     expect(tokenFromInput("http://127.0.0.1:7878/#token=short")).toBeNull()
   })
@@ -105,13 +104,11 @@ describe("row status marks (the daemon's, through row-status-glyph)", () => {
     expect(statusMark(st("running"))).toEqual({ look: "working", tone: "info" })
     expect(statusMark({ kind: "busy", reason: "deleting", since: 1 })).toEqual({ look: "working", tone: "info" })
     expect(statusMark(st("needs-input"))).toEqual({ look: "waiting", tone: "warning" })
-    // A rate limit clears itself: an amber wait. An error stays until you act: a red X.
     expect(statusMark(st("attention", "rate_limited"))).toEqual({ look: "waiting", tone: "warning" })
     expect(statusMark(st("attention", "error"))).toEqual({ look: "error", tone: "attention" })
     expect(statusMark(st("attention", "dead"))).toEqual({ look: "error", tone: "attention" })
     expect(statusMark(st("unseen"))).toEqual({ look: "done", tone: "success" })
     expect(statusMark(st("idle"))).toEqual({ look: "idle", tone: "muted" })
-    // No reading yet is a quiet row.
     expect(statusMark(undefined)).toEqual({ look: "idle", tone: "muted" })
   })
 
