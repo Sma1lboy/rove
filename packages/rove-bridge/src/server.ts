@@ -13,6 +13,7 @@ import type { Server, ServerWebSocket } from "bun"
 import { admit } from "./admit.ts"
 import { DESTRUCTIVE_CORE, DESTRUCTIVE_VERBS, logDestructive, logDestructiveVerb } from "./audit.ts"
 import { WEB_SUBPROTOCOL, offersWebSubprotocol } from "./auth.ts"
+import { computerName } from "./computer-name.ts"
 import { taskPusher } from "./feed.ts"
 import { dismissHitsOnlyGates } from "./gates.ts"
 import { newTabRequest } from "./new-tab.ts"
@@ -78,6 +79,8 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
         apiVersion: ROVE_API_VERSION,
         roveVersion: deps.roveVersion,
         host: osHostname(),
+        // What the owner calls this computer (the phone's computer switch); `host` stays the network name.
+        name: computerName(),
         // Where this page is, as the bridge saw the upgrade: a remote page cannot load the agent's localhost.
         peer: conn.peer,
       }

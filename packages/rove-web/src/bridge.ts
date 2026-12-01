@@ -16,6 +16,8 @@ export interface Hello {
   readonly protocol: number
   readonly roveVersion: string
   readonly host: string
+  /** What the owner calls the computer ("Jackson's MacBook Pro"); absent from a bridge that predates it. */
+  readonly name?: string
   /** Where this page is, as the bridge saw the upgrade; absent from a bridge that predates it. */
   readonly peer?: { readonly surface: "web" | "phone"; readonly local: boolean }
 }
