@@ -3,7 +3,8 @@ import type { useT } from "../../i18n"
 
 export function appearanceChoiceLabel(choice: AppearanceChoice, t: ReturnType<typeof useT>): string {
   switch (choice.kind) {
-    case "theme":
+    case "themeLight":
+    case "themeDark":
       return choice.value
     case "themeMode":
       return t(

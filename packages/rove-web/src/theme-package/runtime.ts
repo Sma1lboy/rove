@@ -51,6 +51,8 @@ export interface ThemePackageSummary {
 export interface ThemePackagesReply {
   readonly dir: string
   readonly active: string | null
+  readonly light: string
+  readonly dark: string
   readonly packs: readonly ThemePackageSummary[]
   readonly errors: readonly ThemeLoadFailure[]
 }
@@ -196,8 +198,18 @@ async function importPackComponents(pack: ThemePackageSummary): Promise<{
   }
 }
 
+let shownMode: "dark" | "light" = "dark"
+let lastReply: ThemePackagesReply | null = null
+
+export function setThemePackageMode(mode: "dark" | "light"): void {
+  if (mode === shownMode) return
+  shownMode = mode
+  if (lastReply) void applyListReply(lastReply)
+}
+
 async function applyListReply(reply: ThemePackagesReply): Promise<void> {
-  const activeId = reply.active
+  lastReply = reply
+  const activeId = reply[shownMode] ?? reply.active
   const failure = reply.errors.find((e) => e.id === activeId)
   const pack = reply.packs.find((p) => p.id === activeId) ?? null
   if (!activeId || !pack) {
@@ -295,7 +307,7 @@ export async function loadThemePackages(client: BridgeClient): Promise<void> {
 }
 
 export async function switchToDefaultTheme(client: BridgeClient): Promise<void> {
-  await setPref(client, "theme", DEFAULT_THEME)
+  await setPref(client, shownMode === "light" ? "themeLight" : "themeDark", DEFAULT_THEME)
   await loadThemePackages(client)
 }
 

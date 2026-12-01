@@ -301,7 +301,9 @@ User themes land in `~/.rove/themes/` and can shadow a bundled name. `add` takes
 a theme JSON, a terminal color scheme, a theme package directory, or a package
 bundle such as `https://rove.run/themes/zen.package.json`. `import`
 auto-detects local Ghostty, Kitty, Alacritty, and WezTerm configs and switches
-to the imported theme unless `--no-use` is passed. Bundled themes can't be
+to the imported theme unless `--no-use` is passed. Switching (`add --use`, or
+`import`) makes the theme the light and dark pick, or only the pick for the
+mode it declares with `"mode"`. Bundled themes can't be
 removed. See [Themes](./themes.md).
 
 ## repo

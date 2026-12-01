@@ -49,7 +49,8 @@ describe("readPersistedUiPrefs", () => {
       }),
     )
     expect(readPersistedUiPrefs("claude")).toEqual({
-      theme: "tokyonight",
+      themeLight: "tokyonight",
+      themeDark: "tokyonight",
       themeMode: "auto",
       transparent: true,
       focusAccent: "success",
@@ -59,14 +60,14 @@ describe("readPersistedUiPrefs", () => {
 
   test("a stale/unknown theme name falls back to the caller's fallback", () => {
     writeState(JSON.stringify({ activeTheme: "deleted-user-theme" }))
-    expect(readPersistedUiPrefs("claude").theme).toBe("claude")
+    expect(readPersistedUiPrefs("claude").themeDark).toBe("claude")
   })
 
   test("a caller-supplied registry check keeps a user-installed theme", () => {
     writeState(JSON.stringify({ activeTheme: "gruvbox" }))
-    expect(readPersistedUiPrefs("claude").theme).toBe("claude")
+    expect(readPersistedUiPrefs("claude").themeDark).toBe("claude")
     const knows = (name: string) => ["claude", "tokyonight", "gruvbox"].includes(name)
-    expect(readPersistedUiPrefs("claude", knows).theme).toBe("gruvbox")
+    expect(readPersistedUiPrefs("claude", knows).themeDark).toBe("gruvbox")
   })
 
   test("each field validates independently — garbage in one doesn't poison the others", () => {
@@ -80,7 +81,7 @@ describe("readPersistedUiPrefs", () => {
       }),
     )
     const prefs = readPersistedUiPrefs("claude")
-    expect(prefs.theme).toBe("claude")
+    expect(prefs.themeDark).toBe("claude")
     expect(prefs.themeMode).toBe("dark")
     expect(prefs.transparent).toBe(UNSET_TRANSPARENT)
     expect(prefs.focusAccent).toBeNull()
@@ -89,7 +90,8 @@ describe("readPersistedUiPrefs", () => {
 
   test("missing or corrupt state.json yields full defaults, never throws", () => {
     expect(readPersistedUiPrefs("claude")).toEqual({
-      theme: "claude",
+      themeLight: "claude",
+      themeDark: "claude",
       themeMode: "dark",
       transparent: UNSET_TRANSPARENT,
       focusAccent: null,
@@ -100,7 +102,7 @@ describe("readPersistedUiPrefs", () => {
     writeState(JSON.stringify({ transparentBackground: true }))
     expect(readPersistedUiPrefs("claude").transparent).toBe(true)
     writeState("{corrupt")
-    expect(readPersistedUiPrefs("claude").theme).toBe("claude")
+    expect(readPersistedUiPrefs("claude").themeDark).toBe("claude")
     expect(readPersistedUiPrefs("claude").transparent).toBe(UNSET_TRANSPARENT)
   })
 })

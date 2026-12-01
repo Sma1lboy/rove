@@ -7,6 +7,7 @@ import {
   appearanceChoices,
   applyAppearanceChoice,
   currentAppearanceChoice,
+  themeSettingMode,
 } from "@sma1lboy/rove-client/settings/appearance.ts"
 import type { DetectedTerminalTheme } from "@sma1lboy/rove-core/theme/terminal-detect.ts"
 import { useState } from "react"
@@ -35,11 +36,12 @@ export function AppearancePicker(props: {
   const dialog = useDialog()
   const { theme } = useTheme()
   const t = useT()
+  const themeMode = themeSettingMode(props.setting)
   const options = appearanceChoices(props.setting, props.themes)
   const saved = currentAppearanceChoice(props.current, props.setting)
   const items: PickerItem[] = [
     ...options.map((choice) => ({ kind: "choice" as const, key: `choice:${String(choice.value)}`, choice })),
-    ...(props.setting === "theme" && props.terminalImports
+    ...(themeMode && props.terminalImports
       ? props.terminalImports.map((detected) => ({
           kind: "import" as const,
           key: `import:${detected.id}`,
@@ -73,12 +75,13 @@ export function AppearancePicker(props: {
       { key: "return", cmd: () => activate(selected) },
     ],
   }))
-  const previewCurrent =
+  const picked =
     selected?.kind === "choice"
       ? applyAppearanceChoice(props.current, selected.choice)
-      : selected?.kind === "import"
-        ? { ...props.current, themeName: selected.detected.label }
+      : selected?.kind === "import" && themeMode
+        ? { ...props.current, [themeMode === "light" ? "themeLight" : "themeDark"]: selected.detected.label }
         : props.current
+  const previewCurrent = themeMode ? { ...picked, themeMode } : picked
   const previewOverride = selected?.kind === "import" ? selected.detected.theme : undefined
   return (
     <box paddingLeft={useDialogPaddingX()} paddingRight={useDialogPaddingX()} paddingBottom={1} gap={1} flexShrink={1}>
@@ -108,7 +111,7 @@ export function AppearancePicker(props: {
                 bold={option.value === saved.value}
               >
                 {`${option.value === saved.value ? "(●)" : "( )"} ${appearanceChoiceLabel(option, t)}${
-                  props.setting === "theme" && props.themePackages?.includes(String(option.value))
+                  themeMode && props.themePackages?.includes(String(option.value))
                     ? `  ${t("settings.appearance.themePackage")}`
                     : ""
                 }`}

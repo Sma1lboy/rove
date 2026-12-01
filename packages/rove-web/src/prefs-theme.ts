@@ -8,6 +8,14 @@ export function resolveMode(preference: Prefs["themeMode"], systemDark: boolean)
   return preference === "auto" ? (systemDark ? "dark" : "light") : preference
 }
 
+export function themeFor(prefs: Pick<Prefs, "themeLight" | "themeDark">, mode: Mode): string {
+  return mode === "light" ? prefs.themeLight : prefs.themeDark
+}
+
+export function themesFor<T extends { readonly mode?: Mode }>(themes: readonly T[], mode: Mode): T[] {
+  return themes.filter((theme) => !theme.mode || theme.mode === mode)
+}
+
 export function paletteFor(themes: readonly ThemeEntry[], name: string, mode: Mode): Palette | null {
   const entry = themes.find((t) => t.name === name) ?? themes.find((t) => t.name === "claude")
   return entry ? entry[mode] : null
@@ -175,6 +183,6 @@ export const terminalTheme = createStore<Record<string, string> | null>(null)
 
 export const terminalFontFamily = createStore<string | null>(null)
 
-export type PreviewTheme = Pick<ThemeEntry, "name" | "dark" | "light" | "fontFamily">
+export type PreviewTheme = Pick<ThemeEntry, "name" | "dark" | "light" | "fontFamily" | "mode">
 
-export const themePreview = createStore<PreviewTheme | null>(null)
+export const themePreview = createStore<(PreviewTheme & { readonly shownIn: Mode }) | null>(null)

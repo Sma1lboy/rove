@@ -37,7 +37,8 @@ export const en = {
   },
   general: {
     usage: "USAGE",
-    theme: "Theme",
+    themeLight: "Light theme",
+    themeDark: "Dark theme",
     themeMode: "Mode",
     themeHint: "l to enter list · j/k to highlight · enter to apply",
     language: "Language",
@@ -246,7 +247,8 @@ export const zh: typeof en = {
   },
   general: {
     usage: "用量",
-    theme: "主题",
+    themeLight: "浅色主题",
+    themeDark: "深色主题",
     themeMode: "明暗",
     themeHint: "l 进入列表 · j/k 高亮 · enter 应用",
     language: "语言",

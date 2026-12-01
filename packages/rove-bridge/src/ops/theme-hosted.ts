@@ -93,6 +93,7 @@ export function createHostedThemeOps(deps: HostedThemeDeps): OpTable {
             installed: installed.has(item.name),
             dark: palette(got.value.theme, "dark"),
             light: palette(got.value.theme, "light"),
+            ...(got.value.theme.mode ? { mode: got.value.theme.mode } : {}),
             ...(item.isPackage ? { package: true, description: got.value.description } : {}),
           })
         }

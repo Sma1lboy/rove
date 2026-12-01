@@ -43,7 +43,8 @@ async function setup(width = 120, height = 48) {
   mkdirSync(dir, { recursive: true })
   const path = join(dir, "state.json")
   writeFileSync(path, JSON.stringify(initial))
-  setTheme("claude")
+  setTheme("light", "claude")
+  setTheme("dark", "claude")
   setThemeMode("dark")
   setFocusAccent("primary")
   setTransparentBackground(false)
@@ -65,10 +66,10 @@ async function setup(width = 120, height = 48) {
 
 describe("appearance choices", () => {
   const cases = [
-    { row: 2, key: "activeTheme", next: "conductor", label: "Theme" },
-    { row: 4, key: "transparentBackground", next: true, label: "Transparent background" },
-    { row: 7, key: "sidebar.foldStyle", next: "initials", label: "Folded task rail" },
-    { row: 9, key: "appearance.taskColors", next: "off", label: "Task colors" },
+    { row: 3, key: "theme.dark", next: "conductor", label: "Dark theme" },
+    { row: 5, key: "transparentBackground", next: true, label: "Transparent background" },
+    { row: 8, key: "sidebar.foldStyle", next: "initials", label: "Folded task rail" },
+    { row: 10, key: "appearance.taskColors", next: "off", label: "Task colors" },
   ]
   it.each(cases)("$label: preview and cancel do not persist; Enter applies exactly one field", async (example) => {
     const h = await setup()
@@ -91,7 +92,7 @@ describe("appearance choices", () => {
     await h.press("j")
     expect(await previewSpans()).not.toEqual(before)
     expect(h.persisted()).toEqual(original)
-    expect(selectedTheme()).toBe("claude")
+    expect(selectedTheme("dark")).toBe("claude")
     expect(themeMode()).toBe("dark")
     expect(focusAccent()).toBe("primary")
     expect(transparentBackground()).toBe(false)
@@ -125,8 +126,9 @@ describe("appearance choices", () => {
       expect(await h.frame()).toContain("Alacritty")
       await h.press("return")
       act(() => kv?.flush())
-      expect(h.persisted().activeTheme).toBe("alacritty")
-      expect(selectedTheme()).toBe("alacritty")
+      expect(h.persisted()).toMatchObject({ "theme.light": "alacritty", "theme.dark": "alacritty" })
+      expect(h.persisted().activeTheme).toBe("claude")
+      expect(selectedTheme("light")).toBe("alacritty")
     } finally {
       if (origXdg === undefined) Reflect.deleteProperty(process.env, "XDG_CONFIG_HOME")
       else process.env.XDG_CONFIG_HOME = origXdg

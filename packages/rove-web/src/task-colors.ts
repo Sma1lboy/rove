@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react"
 import type { AppModel } from "./model.ts"
-import { type Mode, resolveMode } from "./prefs-theme.ts"
+import { type Mode, resolveMode, themeFor } from "./prefs-theme.ts"
 import { usePrefs } from "./prefs.ts"
 import { createStore, useStore } from "./store.ts"
 
@@ -31,9 +31,10 @@ export function useMode(): Mode {
 export function useTaskColorFeed(model: AppModel): void {
   const mode = useMode()
   const state = usePrefs()
+  const theme = themeFor(state.prefs, mode)
   useEffect(() => {
     if (!state.loaded || state.prefs.taskColors !== "on") return
-    const scope = `${state.prefs.theme}/${mode}`
+    const scope = `${theme}/${mode}`
     if (scope !== computedFor) {
       computedFor = scope
       colors.set({})
@@ -46,7 +47,7 @@ export function useTaskColorFeed(model: AppModel): void {
       if (ids.length === 0) return
       void model.client
         .request<{ colors: Record<string, string> }>("theme.taskColors", {
-          theme: state.prefs.theme,
+          theme,
           mode,
           taskIds: ids,
         })
@@ -57,7 +58,7 @@ export function useTaskColorFeed(model: AppModel): void {
     }
     fetchMissing()
     return model.tasks.subscribe(fetchMissing)
-  }, [model, mode, state.loaded, state.prefs.taskColors, state.prefs.theme])
+  }, [model, mode, state.loaded, state.prefs.taskColors, theme])
 }
 
 export function useTaskColor(taskId: string | null | undefined): string | undefined {

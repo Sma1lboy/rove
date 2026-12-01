@@ -74,10 +74,15 @@ import {
   worktreeBaseKindOf,
 } from "@sma1lboy/rove-core/state/worktree-base.ts"
 import {
-  DEFAULT_THEME,
   DEFAULT_THEME_MODE,
   FOCUS_ACCENT_SLOTS,
+  THEME_MODES,
   THEME_MODE_PREFERENCES,
+  THEME_PICK_KEYS,
+  type ThemeJson,
+  type ThemeMode,
+  themePick,
+  themeSupportsMode,
 } from "@sma1lboy/rove-core/theme/theme-data.ts"
 import { channelOf } from "@sma1lboy/rove-core/version.ts"
 import { BridgeError } from "../protocol.ts"
@@ -97,10 +102,14 @@ interface Shared {
   readonly read: (state: StateSnapshot) => Scalar
   readonly write: (value: never, state: StateSnapshot) => StateSnapshot
 }
+export interface InstalledTheme {
+  readonly name: string
+  readonly theme: ThemeJson
+}
 export type PrefDef =
   | (Shared & { readonly kind: "bool" })
   | (Shared & { readonly kind: "int"; readonly min: number; readonly max: number })
-  | (Shared & { readonly kind: "enum"; readonly choices: (themes: readonly string[]) => readonly Scalar[] })
+  | (Shared & { readonly kind: "enum"; readonly choices: (themes: readonly InstalledTheme[]) => readonly Scalar[] })
 
 const bool = (key: string, fallback: boolean): PrefDef => ({
   kind: "bool",
@@ -122,6 +131,13 @@ const choice = (
 
 const appearance = (setting: Parameters<typeof appearanceChoices>[0]) =>
   appearanceChoices(setting, []).map((c) => c.value as Scalar)
+
+const themePref = (mode: ThemeMode): PrefDef => ({
+  kind: "enum",
+  choices: (themes) => themes.filter((t) => themeSupportsMode(t.theme, mode)).map((t) => t.name),
+  read: (s) => themePick(s, mode),
+  write: ((v: string) => ({ [THEME_PICK_KEYS[mode]]: v })) as Shared["write"],
+})
 
 const text = (raw: unknown): string => (typeof raw === "string" ? raw.trim() : "")
 
@@ -145,10 +161,12 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   ),
   theme: {
     kind: "enum",
-    choices: (themes) => themes,
-    read: (s) => (typeof s.activeTheme === "string" && s.activeTheme ? s.activeTheme : DEFAULT_THEME),
-    write: ((v: string) => ({ activeTheme: v })) as Shared["write"],
+    choices: (themes) => themes.map((t) => t.name),
+    read: (s) => themePick(s, "dark"),
+    write: ((v: string) => Object.fromEntries(THEME_MODES.map((m) => [THEME_PICK_KEYS[m], v]))) as Shared["write"],
   },
+  themeLight: themePref("light"),
+  themeDark: themePref("dark"),
   themeMode: choice("themeMode", THEME_MODE_PREFERENCES, (raw) =>
     (THEME_MODE_PREFERENCES as readonly unknown[]).includes(raw) ? (raw as string) : DEFAULT_THEME_MODE,
   ),
@@ -225,7 +243,7 @@ export function prefInfo(state: StateSnapshot): { editorCustomSet: boolean; work
   return { editorCustomSet: text(state[EDITOR_CUSTOM_KEY]).length > 0, worktreeCustomPath: worktreeCustomPath(state) }
 }
 
-export function checkPrefValue(name: string, def: PrefDef, value: unknown, themes: readonly string[]): Scalar {
+export function checkPrefValue(name: string, def: PrefDef, value: unknown, themes: readonly InstalledTheme[]): Scalar {
   const bad = (why: string): never => {
     throw new BridgeError("BAD_ARGS", `${name} ${why}`)
   }

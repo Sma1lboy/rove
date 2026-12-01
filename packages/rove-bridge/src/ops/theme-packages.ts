@@ -2,6 +2,7 @@ import { type StateSnapshot, loadStateFile } from "@sma1lboy/rove-core/state/sto
 import { type ScannedThemes, scanUserThemes } from "@sma1lboy/rove-core/theme/loader.ts"
 import type { ThemeLoadFailure } from "@sma1lboy/rove-core/theme/package/loader.ts"
 import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/manifest.ts"
+import { themePick } from "@sma1lboy/rove-core/theme/theme-data.ts"
 import { type ThemeBundleError, bundleThemePackage } from "../theme-bundle.ts"
 import type { OpTable } from "./types.ts"
 
@@ -17,6 +18,8 @@ export interface ThemePackageSummary {
 export interface ThemePackagesReply {
   readonly dir: string
   readonly active: string | null
+  readonly light: string
+  readonly dark: string
   readonly packs: readonly ThemePackageSummary[]
   readonly errors: readonly ThemeLoadFailure[]
 }
@@ -27,7 +30,8 @@ export interface ThemePackageOpsDeps {
 }
 
 async function listThemePackages(deps: ThemePackageOpsDeps): Promise<ThemePackagesReply> {
-  const active = deps.loadState().activeTheme
+  const state = deps.loadState()
+  const active = state.activeTheme
   const scanned = deps.scan()
   const packs: ThemePackageSummary[] = []
   for (const { package: pack } of scanned.themes) {
@@ -47,7 +51,14 @@ async function listThemePackages(deps: ThemePackageOpsDeps): Promise<ThemePackag
       ...(bundleError ? { bundleError } : {}),
     })
   }
-  return { dir: scanned.dir, active: typeof active === "string" ? active : null, packs, errors: scanned.errors }
+  return {
+    dir: scanned.dir,
+    active: typeof active === "string" ? active : null,
+    light: themePick(state, "light"),
+    dark: themePick(state, "dark"),
+    packs,
+    errors: scanned.errors,
+  }
 }
 
 export function createThemePackageOps(deps: ThemePackageOpsDeps): OpTable {
@@ -55,7 +66,8 @@ export function createThemePackageOps(deps: ThemePackageOpsDeps): OpTable {
     "theme.packages": {
       kind: "read",
       destructive: false,
-      wraps: "read ~/.rove/themes/ packages, load errors, component bundle status, and the stored activeTheme",
+      wraps:
+        "read ~/.rove/themes/ packages, load errors, component bundle status, and the stored light and dark theme picks",
       async run() {
         return listThemePackages(deps)
       },

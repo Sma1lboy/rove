@@ -52,6 +52,8 @@ describe("readUiPrefsFromStateFile", () => {
     fs.writeFileSync(statePath, "{not json", "utf8")
     expect(readUiPrefsFromStateFile(statePath)).toEqual({
       theme: null,
+      themeLight: null,
+      themeDark: null,
       themeMode: null,
       transparentBackground: true,
       focusAccent: null,
@@ -90,6 +92,8 @@ describe("startUiPrefsWatcher", () => {
     expect(events).toEqual([
       {
         theme: "dracula",
+        themeLight: null,
+        themeDark: null,
         themeMode: null,
         transparentBackground: true,
         focusAccent: "info",
@@ -111,6 +115,8 @@ describe("startUiPrefsWatcher", () => {
     expect(events).toHaveLength(2)
     expect(events[1]).toEqual({
       theme: "tokyonight",
+      themeLight: null,
+      themeDark: null,
       themeMode: null,
       transparentBackground: true,
       focusAccent: null,
@@ -130,6 +136,8 @@ describe("startUiPrefsWatcher", () => {
     expect(events).toHaveLength(3)
     expect(events[2]).toEqual({
       theme: "tokyonight",
+      themeLight: null,
+      themeDark: null,
       themeMode: null,
       transparentBackground: true,
       focusAccent: "success",

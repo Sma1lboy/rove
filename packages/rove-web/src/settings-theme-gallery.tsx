@@ -3,12 +3,11 @@ import { askAgent } from "./ask-agent.ts"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
-import { type Mode, type PreviewTheme, themePreview } from "./prefs-theme.ts"
+import { type Mode, type PreviewTheme, themePreview, themesFor } from "./prefs-theme.ts"
 import { type ThemeEntry, loadPrefs, setPref } from "./prefs.ts"
 import { Row } from "./settings-rows.tsx"
 import { createStore, useStore } from "./store.ts"
 import { useThemePackages } from "./theme-package/runtime.ts"
-import { ThemePackageNotes } from "./theme-package/settings-errors.tsx"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import {
@@ -88,8 +87,8 @@ function Card(props: {
       title={props.title}
       aria-pressed={props.active}
       className={themeCardClass(props.active)}
-      onMouseEnter={() => themePreview.set(props.theme)}
-      onFocus={() => themePreview.set(props.theme)}
+      onMouseEnter={() => themePreview.set({ ...props.theme, shownIn: props.mode })}
+      onFocus={() => themePreview.set({ ...props.theme, shownIn: props.mode })}
       onClick={props.onClick}
     >
       <Swatch theme={props.theme} mode={props.mode} />
@@ -118,6 +117,7 @@ function Grid({ children }: { children: ReactNode }) {
 export function ThemeGallery(props: {
   model: AppModel
   label: string
+  prefKey: "themeLight" | "themeDark"
   themes: readonly ThemeEntry[]
   value: string
   mode: Mode
@@ -171,7 +171,7 @@ export function ThemeGallery(props: {
     try {
       await client.request("theme.install", { name })
       await loadPrefs(client)
-      await setPref(client, "theme", name)
+      await setPref(client, props.prefKey, name)
     } catch {
       setFailed(name)
     } finally {
@@ -185,7 +185,7 @@ export function ThemeGallery(props: {
     try {
       const reply = await client.request<{ name: string }>("theme.importTerminal", { terminal: term.id })
       await loadPrefs(client)
-      await setPref(client, "theme", reply.name)
+      await setPref(client, props.prefKey, reply.name)
       setTerminals((prev) => prev.map((item) => (item.id === term.id ? { ...item, installed: true } : item)))
     } catch {
       setImportFailed(term.id)
@@ -195,9 +195,9 @@ export function ThemeGallery(props: {
   }
 
   const installedNames = new Set(props.themes.map((th) => th.name))
-  const more = (hosted?.themes ?? []).filter((th) => !installedNames.has(th.name))
+  const more = themesFor(hosted?.themes ?? [], props.mode).filter((th) => !installedNames.has(th.name))
   return (
-    <Row settingId="appearance.theme" label={props.label} hint={t("prefs.themePreviewHint")} stack>
+    <Row settingId={`appearance.${props.prefKey}`} label={props.label} hint={t("prefs.themePreviewHint")} stack>
       <div>
         <p className={THEME_GROUP_LABEL}>{t("prefs.themeInstalled")}</p>
         <Grid>
@@ -211,12 +211,11 @@ export function ThemeGallery(props: {
               tag={
                 packages.has(theme.name) ? t("prefs.themePackage") : theme.bundled ? undefined : t("prefs.themeUser")
               }
-              onClick={() => theme.name !== props.value && void setPref(client, "theme", theme.name)}
+              onClick={() => theme.name !== props.value && void setPref(client, props.prefKey, theme.name)}
             />
           ))}
         </Grid>
       </div>
-      <ThemePackageNotes model={model} />
       {terminals.length > 0 && (
         <div>
           <p className={THEME_GROUP_LABEL}>{t("prefs.themeTerminals")}</p>

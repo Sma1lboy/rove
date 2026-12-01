@@ -20,7 +20,13 @@ export function readUiPrefsFromStateFile(statePath: string): UiPrefsPayload {
     const raw = JSON.parse(readFileSync(statePath, "utf8")) as unknown
     if (raw && typeof raw === "object" && !Array.isArray(raw)) parsed = raw as Record<string, unknown>
   } catch {}
-  const theme = typeof parsed.activeTheme === "string" && parsed.activeTheme.length > 0 ? parsed.activeTheme : null
+  const name = (key: string) => {
+    const value = parsed[key]
+    return typeof value === "string" && value.length > 0 ? value : null
+  }
+  const theme = name("activeTheme")
+  const themeLight = name("theme.light")
+  const themeDark = name("theme.dark")
   const themeMode =
     typeof parsed.themeMode === "string" && (THEME_MODE_NAMES as readonly string[]).includes(parsed.themeMode)
       ? parsed.themeMode
@@ -41,12 +47,25 @@ export function readUiPrefsFromStateFile(statePath: string): UiPrefsPayload {
       ? parsed["tasksPane.projectFilter"]
       : null
   const locale = typeof parsed.locale === "string" && parsed.locale.length > 0 ? parsed.locale : "en"
-  return { theme, themeMode, transparentBackground, focusAccent, locale, sortMode, keysCollapsed, projectFilter }
+  return {
+    theme,
+    themeLight,
+    themeDark,
+    themeMode,
+    transparentBackground,
+    focusAccent,
+    locale,
+    sortMode,
+    keysCollapsed,
+    projectFilter,
+  }
 }
 
 function samePrefs(a: UiPrefsPayload, b: UiPrefsPayload): boolean {
   return (
     a.theme === b.theme &&
+    a.themeLight === b.themeLight &&
+    a.themeDark === b.themeDark &&
     a.themeMode === b.themeMode &&
     a.transparentBackground === b.transparentBackground &&
     a.focusAccent === b.focusAccent &&

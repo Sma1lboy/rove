@@ -1,7 +1,7 @@
 import { type ModNode, validateModTree } from "@sma1lboy/rove-daemon/plugins/mod-tree"
 import { isObject } from "../../lib/is-object.ts"
 import { validateTheme } from "../schema.ts"
-import type { ThemeJson } from "../theme-data.ts"
+import { THEME_MODES, type ThemeJson } from "../theme-data.ts"
 import { rejectUnknownKeys, typeLabel, validateEngineColors } from "./engine-colors.ts"
 import { SLOT_DATA_KINDS, type SlotDataKind } from "./slot-data.ts"
 import { SLOT_FIELDS, THEME_SLOTS, type ThemeSlotId } from "./slots.ts"
@@ -33,6 +33,7 @@ const TOP_KEYS = new Set([
   "author",
   "extends",
   "fontFamily",
+  "mode",
   "defs",
   "theme",
   "engineColors",
@@ -312,6 +313,7 @@ export function validateThemePackage(
     else issues.push({ path: "theme", message: checked.reason })
   }
 
+  const mode = checkEnum(raw.mode, THEME_MODES, "mode", issues) ?? palette.mode
   const engineColors = validateEngineColors(raw.engineColors, palette.defs ?? {}, issues)
   const layout = validateLayout(raw.layout, issues)
 
@@ -348,6 +350,7 @@ export function validateThemePackage(
       ...(author !== undefined ? { author } : {}),
       ...(typeof raw.extends === "string" ? { extends: raw.extends } : {}),
       ...(palette.fontFamily ? { fontFamily: palette.fontFamily } : {}),
+      ...(mode ? { mode } : {}),
       ...(palette.defs ? { defs: palette.defs } : {}),
       theme: palette.theme,
       ...(engineColors !== undefined ? { engineColors } : {}),

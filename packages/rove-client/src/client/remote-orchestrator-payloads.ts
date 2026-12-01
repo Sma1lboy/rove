@@ -62,6 +62,8 @@ export function decodeUiPrefsPayload(payload: unknown): UiPrefsPayload | null {
   if (p.theme !== null && typeof p.theme !== "string") return null
   return {
     theme: typeof p.theme === "string" && p.theme.length > 0 ? p.theme : null,
+    themeLight: typeof p.themeLight === "string" && p.themeLight.length > 0 ? p.themeLight : null,
+    themeDark: typeof p.themeDark === "string" && p.themeDark.length > 0 ? p.themeDark : null,
     ...("themeMode" in p ? { themeMode: typeof p.themeMode === "string" ? p.themeMode : null } : {}),
     transparentBackground: p.transparentBackground !== false,
     focusAccent: typeof p.focusAccent === "string" ? p.focusAccent : null,

@@ -9,6 +9,7 @@ import {
   terminalFontFamily,
   terminalFontStack,
   terminalTheme,
+  themeFor,
   themePreview,
   xtermTheme,
 } from "./prefs-theme.ts"
@@ -17,7 +18,7 @@ import { loadSnippets } from "./snippets.ts"
 import { useStore } from "./store.ts"
 import { useMode, useTaskColorFeed } from "./task-colors.ts"
 import { applyThemePackage } from "./theme-package/apply.ts"
-import { loadThemePackages, useActiveThemePackage } from "./theme-package/runtime.ts"
+import { loadThemePackages, setThemePackageMode, useActiveThemePackage } from "./theme-package/runtime.ts"
 
 const ATTRS = ["workingBorder", "runningTitle", "taskColors", "colorblind"] as const
 
@@ -51,17 +52,20 @@ export function usePrefsApply(model: AppModel): void {
     void loadThemePackages(client).catch(() => undefined)
   }, [client, state])
 
+  useEffect(() => setThemePackageMode(mode), [mode])
+
   useEffect(() => {
     const root = document.documentElement
-    const themeName = state.prefs.theme
-    const palette = preview ? preview[mode] : paletteFor(state.themes, themeName, mode)
+    const themeName = themeFor(state.prefs, mode)
+    const shown = preview?.shownIn ?? mode
+    const palette = preview ? preview[shown] : paletteFor(state.themes, themeName, mode)
     const fontFamily = preview ? (preview.fontFamily ?? null) : fontFamilyFor(state.themes, themeName)
     const vars = palette ? cssVars(palette, state.prefs) : {}
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value)
     if (fontFamily) root.style.setProperty("--mono", monoFontStack(fontFamily))
     else root.style.removeProperty("--mono")
     applyThemePackage(root, preview && preview.name !== themeName ? null : pack, vars)
-    root.style.colorScheme = mode
+    root.style.colorScheme = shown
     for (const key of ATTRS) root.dataset[key] = String(state.prefs[key])
     terminalTheme.set(palette ? xtermTheme(palette) : null)
     terminalFontFamily.set(fontFamily ? terminalFontStack(fontFamily) : null)

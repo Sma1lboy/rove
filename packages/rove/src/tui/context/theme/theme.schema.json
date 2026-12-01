@@ -11,6 +11,10 @@
       "type": "string",
       "description": "Optional pointer back to this schema for editor autocomplete."
     },
+    "mode": {
+      "enum": ["dark", "light"],
+      "description": "Optional: the one mode this theme is made for. Settings offers it only as that mode's theme. Leave it out when the theme works in both."
+    },
     "description": {
       "type": "string",
       "maxLength": 240,

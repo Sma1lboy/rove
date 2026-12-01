@@ -66,6 +66,8 @@ export interface ChannelPayloads {
   gates: GatesPayload
   "ui-prefs": {
     theme: string | null
+    themeLight?: string | null
+    themeDark?: string | null
     themeMode?: string | null
     transparentBackground: boolean
     focusAccent: string | null

@@ -10,7 +10,7 @@ import { isComponentPath } from "./package/manifest"
 import { THEME_PACKAGE_FILE } from "./package/types"
 import { validateTheme } from "./schema"
 import { parseTerminalScheme, themeFromTerminalScheme } from "./terminal-scheme"
-import type { ThemeJson } from "./theme-data"
+import { type ThemeJson, themePicksFor } from "./theme-data"
 
 export const HOSTED_THEMES = [
   "catppuccin",
@@ -163,12 +163,12 @@ export function installThemePackageBundle(bundle: ThemePackageBundle, name: stri
   }
 }
 
-export function activateUserTheme(name: string): void {
+export function activateUserTheme(name: string, theme: ThemeJson): void {
   if (!isThemeName(name)) {
     throw new ThemeInstallError(`invalid theme name "${name}" (use letters, digits, '.', '_', '-')`)
   }
   updateStateFile((state) => {
-    state.activeTheme = name
+    Object.assign(state, themePicksFor(name, theme))
     return undefined
   })
 }

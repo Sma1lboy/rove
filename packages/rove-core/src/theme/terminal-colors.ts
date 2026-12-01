@@ -21,8 +21,7 @@ export function readPersistedTerminalDefaultColors(): TerminalDefaultColors {
   const themes: Record<string, ThemeJson> = { ...BUNDLED_THEMES }
   for (const { name, theme } of loadUserThemes()) themes[name] = theme
   const prefs = readPersistedUiPrefs(DEFAULT_THEME, (name) => Boolean(themes[name]))
-  const selected = themes[prefs.theme] ?? themes[DEFAULT_THEME]
-  return selected
-    ? terminalDefaultColorsForTheme(selected, prefs.themeMode === "light" ? "light" : "dark")
-    : DEFAULT_TERMINAL_COLORS
+  const mode = prefs.themeMode === "light" ? "light" : "dark"
+  const selected = themes[mode === "light" ? prefs.themeLight : prefs.themeDark] ?? themes[DEFAULT_THEME]
+  return selected ? terminalDefaultColorsForTheme(selected, mode) : DEFAULT_TERMINAL_COLORS
 }

@@ -67,6 +67,10 @@ export function validateTheme(value: unknown): ValidateResult {
     }
   }
 
+  if ("mode" in obj && obj.mode !== undefined && obj.mode !== "dark" && obj.mode !== "light") {
+    return { ok: false, reason: '`mode` must be "dark" or "light" when present' }
+  }
+
   if ("$schema" in obj && obj.$schema !== undefined && typeof obj.$schema !== "string") {
     return { ok: false, reason: "`$schema` must be a string when present" }
   }

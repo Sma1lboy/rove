@@ -28,7 +28,20 @@ export type TuiSearchCatalogInput = SettingsRowsInput & {
 }
 
 const APPEARANCE_KEYWORDS: Record<AppearanceSetting, readonly string[]> = {
-  theme: ["theme", "palette", "color", "ghostty", "kitty", "alacritty", "wezterm", "主题", "配色"],
+  themeLight: [
+    "theme",
+    "light",
+    "palette",
+    "color",
+    "ghostty",
+    "kitty",
+    "alacritty",
+    "wezterm",
+    "主题",
+    "浅色",
+    "配色",
+  ],
+  themeDark: ["theme", "dark", "palette", "color", "ghostty", "kitty", "alacritty", "wezterm", "主题", "深色", "配色"],
   themeMode: ["dark", "light", "auto", "mode", "深色", "浅色", "明暗"],
   transparent: ["transparent", "background", "opacity", "透明"],
   focusAccent: ["focus", "accent", "color", "primary", "强调色"],
