@@ -25,6 +25,12 @@ export const en = {
     noMatches: "(no file name or text matches)",
   },
   dotHidden: "dot files hidden · . to show",
+  paused: {
+    merge: "merge paused · finish it, or abort from the task menu",
+    rebase: "rebase paused · finish it, or abort from the task menu",
+    "cherry-pick": "cherry-pick paused · finish it, or abort from the task menu",
+    revert: "revert paused · finish it, or abort from the task menu",
+  },
   search: {
     placeholder: "file names and text",
     searchingText: "searching text…",
@@ -74,6 +80,12 @@ export const zh: typeof en = {
     noMatches: "（没有匹配的文件名或内容）",
   },
   dotHidden: "已隐藏以点开头的文件 · 按 . 显示",
+  paused: {
+    merge: "合并已暂停 · 完成它，或在任务菜单中中止",
+    rebase: "变基已暂停 · 完成它，或在任务菜单中中止",
+    "cherry-pick": "拣选已暂停 · 完成它，或在任务菜单中中止",
+    revert: "还原已暂停 · 完成它，或在任务菜单中中止",
+  },
   search: {
     placeholder: "文件名和内容",
     searchingText: "正在搜索内容…",

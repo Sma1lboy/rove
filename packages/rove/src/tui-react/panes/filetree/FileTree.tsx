@@ -43,6 +43,7 @@ import { FileTreeBodyView } from "./body-view"
 import { FileTreeHeaderView } from "./header-view"
 import { changesRows, useChangesView } from "./use-changes-view"
 import { useFileSearch } from "./use-file-search"
+import { usePausedOperation } from "./use-paused-operation"
 
 export type FileTreeProps = {
   /** Active task's worktree path; `null` renders the "No worktree" placeholder. */
@@ -111,6 +112,7 @@ export function FileTree(props: FileTreeProps) {
     files: allFiles,
   })
   const searchExitRef = useLatest(search.exit)
+  const pausedOperation = usePausedOperation(props.worktreePath, props.remote != null, `${refreshTick}:${tab}`)
 
   /** Fetch a tab's data. The other tab's cache is wiped only on worktree
    *  change, so tab switches are cache-first. */
@@ -448,6 +450,7 @@ export function FileTree(props: FileTreeProps) {
         resultCount={rows.length}
         onSelectTab={setTab}
         dotHidden={!showDot}
+        pausedOperation={pausedOperation}
         changesTree={changesTree}
         onToggleChangesView={toggleChangesView}
         onDiffAll={

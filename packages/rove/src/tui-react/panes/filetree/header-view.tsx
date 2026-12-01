@@ -3,6 +3,7 @@
 
 import { TextAttributes } from "@opentui/core"
 import type { GitScope } from "@sma1lboy/rove-core/worktree/git-status.ts"
+import type { PausedGitOperation } from "../../../tui/ops/conflict-prompt"
 import { type FileTreeTab, TAB_ORDER, tabLabelKey } from "../../../tui/panes/filetree/keys-core"
 import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
@@ -26,6 +27,8 @@ export type FileTreeHeaderProps = {
   onDiffAll?: () => void
   /** All tab: `.` is hiding dot entries, so say so (the tree alone can't). */
   dotHidden?: boolean
+  /** A merge, rebase, cherry-pick or revert stopped mid-way in this worktree. */
+  pausedOperation?: PausedGitOperation | null
   /** Changes tab: drawn as a folder tree (else a flat list). */
   changesTree: boolean
   onToggleChangesView: () => void
@@ -83,6 +86,11 @@ export function FileTreeHeaderView(props: FileTreeHeaderProps) {
           />
         ))}
       </box>
+      {props.pausedOperation ? (
+        <text fg={theme.warning} wrapMode="word">
+          {t(`files.paused.${props.pausedOperation}`)}
+        </text>
+      ) : null}
       {/* Status legend + scope line — only on the Changes tab. The scope
          line names the active view (working tree vs branch-vs-base) and,
          when a base resolved, the `b` toggle affordance. */}
