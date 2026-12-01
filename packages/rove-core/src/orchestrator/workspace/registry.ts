@@ -6,7 +6,6 @@ import { LayerfsBackend } from "./layerfs.ts"
 import { RemoteBackend } from "./remote.ts"
 import type { WorkspaceBackend, WorkspaceBackendId } from "./types.ts"
 
-/** Backends by id. A task whose backend is not registered here (a newer daemon's) is an error, not a guess. */
 export class WorkspaceRegistry {
   private readonly backends = new Map<WorkspaceBackendId, WorkspaceBackend>()
 

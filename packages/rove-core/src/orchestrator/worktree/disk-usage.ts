@@ -1,9 +1,3 @@
-/**
- * How much disk one checkout takes, and how much of that is gitignored
- * (dependencies, build output) — what `worktree-usage` reports so a user with
- * many parallel tasks sees which worktrees are worth reclaiming. Read-only.
- */
-
 import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/git-env.ts"
@@ -11,9 +5,7 @@ import { duKb, parseIgnoredPaths } from "@sma1lboy/rove-core/orchestrator/worktr
 
 export interface CheckoutUsage {
   readonly exists: boolean | null
-  /** Null when `du` could not measure the directory. */
   readonly bytes: number | null
-  /** The `.gitignore`d part of {@link bytes}; null when listing or measurement failed. */
   readonly ignoredBytes: number | null
 }
 
@@ -29,7 +21,6 @@ export async function measureCheckout(exec: ExecHost, worktreePath: string): Pro
 
 async function checkoutExists(exec: ExecHost, worktreePath: string): Promise<boolean | null> {
   try {
-    // A negative test is conclusive only when its parent directory is accessible.
     const probe = await exec.run([
       "sh",
       "-c",
@@ -57,12 +48,10 @@ async function totalBytes(exec: ExecHost, worktreePath: string): Promise<number 
 
 async function ignoredBytes(exec: ExecHost, worktreePath: string): Promise<number | null> {
   try {
-    // Lock-free, so it never competes with an engine's commit for the index lock.
     const status = await exec.run(["git", "status", "--porcelain", "-z", "--ignored", "--untracked-files=normal"], {
       cwd: worktreePath,
       env: READ_ONLY_GIT_ENV,
     })
-    // Git can exit successfully after warning that it skipped an unreadable directory.
     if (status.exitCode !== 0 || status.stderr.trim() !== "") return null
     const paths = parseIgnoredPaths(status.stdout)
     if (paths.length === 0) return 0

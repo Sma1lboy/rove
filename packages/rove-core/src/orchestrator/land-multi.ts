@@ -1,16 +1,3 @@
-/**
- * Landing a task that spans several repos: git cannot land atomically across
- * repos, so this probes every repo first (nothing is touched if one refuses),
- * merges in picked order (primary first), and stops at the first conflict. The
- * run is resumable: a repo already merged shows zero commits ahead, reports
- * `skipped`, and the re-run carries on with the rest.
- *
- * Worktrees are removed only once every selected repo is landed. The primary's
- * is the engine's cwd, so removing it after the first merge would pull the
- * directory from under a live session that still has a conflict to resolve in
- * a later repo.
- */
-
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { pickRepos } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
@@ -27,9 +14,7 @@ import { type LandDeps, type LandTaskOpts, finishLanded, landTask } from "./land
 import { type WorktreeExecDeps, defaultExecDeps } from "./worktree/exec-deps.ts"
 
 export interface LandAllDeps extends Omit<LandDeps, "clearWorktreePath" | "sharesWorktree"> {
-  /** Forget one repo's worktree path on the row after its directory was removed. */
   readonly clearRepoWorktreePath: (id: TaskId | string, repoName: string) => Promise<void>
-  /** True when another task runs in this repo's directory; a land then keeps it. */
   readonly sharesRepoWorktree: (task: Task, repo: TaskRepoView) => boolean
 }
 
@@ -39,7 +24,6 @@ interface Probed {
   readonly row: LandRepoPreflight
 }
 
-/** The single-repo land functions read `repo/branch/worktreePath/baseRef` off a Task: project one repo onto it. */
 function viewOf(task: Task, repo: TaskRepoView): Task {
   const { baseRef: _primaryBase, ...rest } = task
   return {
@@ -55,12 +39,6 @@ function codeOf(message: string): string | undefined {
   return /^([A-Z][A-Z0-9_]{2,}): /.exec(message)?.[1]
 }
 
-/**
- * True when merging `branch` would leave `landedOn`'s tree unchanged: its work is
- * already there. A squash land writes a new commit, so the branch still counts
- * commits ahead after it landed. False when git can't tell (a conflict, or a git
- * without `merge-tree --write-tree`), so the merge itself decides.
- */
 async function contentLanded(view: Task, landedOn: string, branch: string, deps: WorktreeExecDeps): Promise<boolean> {
   const { exec, dir } = baseRepoCtx(view.repo, deps)
   const merged = await landGit(exec, dir, ["merge-tree", "--write-tree", landedOn, branch], { readOnly: true })
@@ -84,7 +62,6 @@ async function probeOne(task: Task, repo: TaskRepoView, deps: WorktreeExecDeps):
     return { repo, view, row }
   }
   const pf = await landPreflight(view, deps)
-  // A branch Rove landed and deleted (`--repo X --delete-branch`) no longer resolves; its worktree is gone too.
   if (pf.refusal === "MISSING_REF" && !repo.worktreePath.trim()) {
     const row: LandRepoPreflight = {
       ...pf,
@@ -104,7 +81,6 @@ async function probeOne(task: Task, repo: TaskRepoView, deps: WorktreeExecDeps):
     }
     return { repo, view, row }
   }
-  // Zero commits ahead on a clean worktree is "already landed" (or untouched), not a refusal.
   const status = !pf.refusal ? "ready" : pf.refusal === "EMPTY_BRANCH" ? "skipped" : "refused"
   return { repo, view, row: { ...pf, name: repo.name, status } }
 }
@@ -115,11 +91,6 @@ async function probeAll(task: Task, only: string | undefined, deps: WorktreeExec
   return probed
 }
 
-/**
- * Read-only: every repo's probe, in picked order. The top-level fields are the
- * head repo's — the first refusal, else the first repo with commits to land — so
- * a caller that only reads the one-repo shape still gets the right answer.
- */
 export async function landPreflightAll(
   task: Task,
   only?: string,
@@ -136,7 +107,6 @@ export async function landPreflightAll(
 function pendingRow(p: Probed): LandRepoResult {
   const { row } = p
   if (row.status === "skipped") {
-    // Not the one-repo "worker delivered nothing" copy: on a resume this repo is usually already landed.
     const reason =
       row.refusal === "EMPTY_BRANCH" && row.ahead === 0
         ? `nothing ahead of ${row.landedOn} — already landed or untouched`
@@ -177,12 +147,6 @@ function summarise(
   }
 }
 
-/**
- * Land every selected repo (all, or just `only`). A refusal in the probe or a
- * conflict in a merge does not throw: the result carries each repo's status and
- * `stopped`, so the caller sees what already landed. Throws only when there is
- * nothing to land anywhere, the same refusal a one-repo land gives.
- */
 export async function landTaskAll(
   task: Task,
   opts: LandTaskOpts,
@@ -237,14 +201,11 @@ export async function landTaskAll(
   }
   if (stopped) return summarise(strategy, results, stopped)
 
-  // Every selected repo is landed: now the worktrees and (opt-in) branches can go.
-  // Landing one named repo must not pull the primary (the engine's cwd) while other repos still have worktrees.
   const selected = new Set(probed.map((p) => p.repo.name))
   const othersOpen = only !== undefined && pickRepos(task).some((r) => !selected.has(r.name) && r.worktreePath.trim())
   for (const [i, p] of probed.entries()) {
     const row = results[i] as LandRepoResult
     if (!p.repo.branch.trim() || (row.status !== "landed" && row.status !== "skipped")) continue
-    // Landed and removed earlier (branch deleted, worktree gone): nothing left to clean.
     if (row.status === "skipped" && p.row.refusal === "MISSING_REF") continue
     if (p.repo.primary && othersOpen) {
       const reason = "kept until every repo has landed: other repos of this task still have worktrees"
@@ -257,7 +218,6 @@ export async function landTaskAll(
     }
     const repoDeps: LandDeps = {
       worktrees: deps.worktrees,
-      // Only the primary is the engine's cwd; an extra's removal leaves the session running.
       tearDownSession: p.repo.primary ? deps.tearDownSession : undefined,
       clearWorktreePath: (id) => deps.clearRepoWorktreePath(id, p.repo.name),
       sharesWorktree: () => deps.sharesRepoWorktree(task, p.repo),

@@ -1,9 +1,4 @@
 import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
-/**
- * The {@link TaskIndex} at `<homeDir>/.rove/tasks.json`. Cross-process safety
- * is `lockfile.ts`; atomicity is here (write-tmp + fsync + rename). Listeners
- * fire after every mutation.
- */
 
 import { mkdir, open, rename, unlink } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -24,20 +19,13 @@ import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { ulid } from "./ulid.ts"
 
 export interface TaskIndexStoreOptions {
-  /**
-   * Omitted ≠ OS home: falls back to `ROVE_HOME_DIR`/`ROVE_HOME_DIR` first.
-   * Load-bearing — every isolation recipe uses those variables, and
-   * `openLocalOrchestrator` constructs this store with no options.
-   */
   readonly homeDir?: string
 }
 
-/** `id`, `createdAt`, `updatedAt` are auto-assigned. */
 export type TaskCreateInput = Omit<Task, "id" | "createdAt" | "updatedAt">
 
 const CURRENT_VERSION = 3 as const
 
-/** The home directory is never a project: a directory session there is always Ungrouped. */
 function ungroupHomeDir(task: Task): Task {
   if (task.kind !== "dir" || task.noProject || isRemoteRepoKey(task.repo) || !isHomeDir(task.worktreePath)) return task
   return { ...task, repo: task.worktreePath, noProject: true }
@@ -46,7 +34,6 @@ function ungroupHomeDir(task: Task): Task {
 export type TaskIndexListener = (snapshot: readonly Task[]) => void
 export type TaskIndexUnsubscribe = () => void
 
-/** Load once, then read synchronously from memory; each mutator persists immediately. */
 export class TaskIndexStore {
   private readonly homeDir: string
   private readonly roveDir: string
@@ -57,9 +44,7 @@ export class TaskIndexStore {
   private loaded = false
   private listeners = new Set<TaskIndexListener>()
   private saveChain: Promise<void> = Promise.resolve()
-  /** Pending changed/removed ids used by the read-merge-write in {@link doSave}. */
   private readonly dirtyIds = new Set<string>()
-  /** Pending removals, id → deletion ISO time (becomes the tombstone's `at`). */
   private readonly removedIds = new Map<string, string>()
 
   constructor(options: TaskIndexStoreOptions = {}) {
@@ -88,18 +73,15 @@ export class TaskIndexStore {
     return this.path
   }
 
-  /** Also holds the lockfile. */
   get stateDir(): string {
     return this.roveDir
   }
 
   async load(): Promise<TaskIndex> {
-    // Memory now matches disk: no pending changes to protect.
     this.dirtyIds.clear()
     this.removedIds.clear()
     this.cache = await recoverIndexFromDisk(this.path, this.legacyPath)
     this.loaded = true
-    // Rows written before the home rule: moved to Ungrouped once, then they already comply.
     const before = this.cache.tasks
     this.cache.tasks = before.map(ungroupHomeDir)
     const homed = this.cache.tasks.filter((t, i) => t !== before[i])
@@ -112,10 +94,6 @@ export class TaskIndexStore {
     return this.snapshot()
   }
 
-  /**
-   * Serialized behind any in-flight save. Contract: **a rejection means
-   * nothing was written** — {@link doSave} never lets a post-rename failure escape.
-   */
   async save(): Promise<void> {
     this.assertLoaded()
     const next = this.saveChain.then(() => this.doSave())
@@ -123,17 +101,6 @@ export class TaskIndexStore {
     return next
   }
 
-  /**
-   * Persist an already-applied cache mutation; undo it if the write fails.
-   * Otherwise the entry stays cached and dirty, and the next unrelated save
-   * flushes it — e.g. a `create --prompt` task materialising after the caller
-   * gave up, with no worktree, branch or engine.
-   *
-   * `undo` reverts by OBJECT IDENTITY and reports whether it did: a newer
-   * mutation that replaced/removed our entry owns the id (and its own save),
-   * so it and the dirty flag are left alone. Re-notify after a real undo: a
-   * concurrent save may already have pushed the optimistic value.
-   */
   private async saveOrRollback(id: string, undo: () => boolean): Promise<void> {
     try {
       await this.save()
@@ -149,15 +116,10 @@ export class TaskIndexStore {
   private async doSave(): Promise<void> {
     await mkdir(dirname(this.path), { recursive: true })
 
-    // Snapshot BEFORE awaiting: in-process mutations queued behind us on
-    // `saveChain` keep accumulating into the live sets for their own save.
     const dirty = new Set(this.dirtyIds)
     const removed = new Map(this.removedIds)
 
-    // Serialize read-merge-write across processes (TUI + daemon + CLI); held
-    // only for this critical section.
     const lockToken = await acquireWithRetry(this.lockPath)
-    // Notify only after release so a slow listener never sits in the lock.
     let cacheChanged = false
     try {
       const disk = await readDiskIndex(this.path, this.legacyPath)
@@ -167,15 +129,10 @@ export class TaskIndexStore {
         tasks: merged.tasks,
         ...(merged.removed.length > 0 ? { removed: merged.removed } : {}),
       }
-      // Compact: every mutation rewrites the whole machine-read file, and
-      // pretty-printing tripled the bytes.
       const json = `${JSON.stringify(payload)}\n`
 
-      // Unique per save: a shared `<path>.tmp` lets a second writer clobber the
-      // first's staging file if exclusion breaks, failing its rename with ENOENT.
       const tmpPath = `${this.path}.${process.pid}.${ulid()}.tmp`
       try {
-        // 0600: titles are user prose and records name repo paths.
         const handle = await open(tmpPath, "w", 0o600)
         try {
           await handle.writeFile(json, "utf8")
@@ -189,13 +146,9 @@ export class TaskIndexStore {
         throw err
       }
 
-      // Durable now. Clear only the snapshotted ids so changes queued during the
-      // write keep their own save; removals live on as on-disk tombstones.
       for (const id of dirty) this.dirtyIds.delete(id)
       for (const id of removed.keys()) this.removedIds.delete(id)
 
-      // Fold in peer creates. Only ADD — never overwrite a cache entry a
-      // mutation touched while we were writing.
       const present = new Set(this.cache.tasks.map((t) => t.id))
       for (const task of merged.tasks) {
         if (present.has(task.id)) continue
@@ -203,9 +156,6 @@ export class TaskIndexStore {
         cacheChanged = true
       }
 
-      // Evict peer-tombstoned ids, or this process lists a row that no longer
-      // exists forever. Only TOMBSTONED ids: an entry the merge never saw (a
-      // create during the write) must survive.
       const tombstoned = new Set(merged.removed.map((t) => t.id))
       if (tombstoned.size > 0) {
         for (let i = this.cache.tasks.length - 1; i >= 0; i--) {
@@ -216,10 +166,6 @@ export class TaskIndexStore {
         }
       }
     } finally {
-      // Release is the only post-rename failure point; swallowing it keeps
-      // save()'s "rejection = nothing written" contract (a rethrow would make
-      // mutators undo a change already on disk). A stale lock is the lesser
-      // harm; the next acquirer's staleness check clears it.
       await release(this.lockPath, lockToken).catch((err) => {
         console.error("[rove TaskIndexStore] index lock release failed:", err)
       })
@@ -259,7 +205,6 @@ export class TaskIndexStore {
     return task
   }
 
-  /** Ignores `id`/`createdAt` in the patch; bumps `updatedAt`. */
   async update(id: TaskId | string, patch: Partial<Task>): Promise<Task> {
     this.assertLoaded()
     const idx = this.cache.tasks.findIndex((t) => t.id === id)
@@ -290,7 +235,6 @@ export class TaskIndexStore {
     return next
   }
 
-  /** Move within `withinIds` so UI partitions (pinned vs regular) stay intact. */
   async move(id: TaskId | string, delta: -1 | 1, withinIds?: readonly string[]): Promise<Task> {
     this.assertLoaded()
     const task = this.cache.tasks.find((t) => t.id === id)
@@ -315,8 +259,6 @@ export class TaskIndexStore {
     await this.saveOrRollback(String(id), () => {
       const at = this.cache.tasks.indexOf(next)
       if (at < 0) return false
-      // Restore the ORIGINAL object (and `updatedAt`). Clamp: a concurrent
-      // create may have shifted the tail; position is best-effort, value isn't.
       this.cache.tasks.splice(at, 1)
       this.cache.tasks.splice(Math.min(fromIdx, this.cache.tasks.length), 0, moved)
       return true
@@ -325,10 +267,6 @@ export class TaskIndexStore {
     return next
   }
 
-  /**
-   * {@link move} all the way up: lands just before the first of `withinIds`.
-   * `withinIds` is in store order (like `move`'s), so that head sits ahead of `id`.
-   */
   async moveToFront(id: TaskId | string, withinIds: readonly string[]): Promise<Task> {
     this.assertLoaded()
     const task = this.cache.tasks.find((t) => t.id === id)
@@ -353,11 +291,6 @@ export class TaskIndexStore {
     return next
   }
 
-  /**
-   * Lifts `ids` out as one block, keeping their store order, and sets it down right before or after
-   * `anchorId`. A project is ordered by its first task in the store, so this moves a whole project.
-   * Only the order changes, which the cache order persists; no record is marked dirty.
-   */
   async moveBlock(ids: readonly string[], anchorId: string, side: "before" | "after"): Promise<void> {
     this.assertLoaded()
     const lifted = new Set(ids)
@@ -374,7 +307,6 @@ export class TaskIndexStore {
     try {
       await this.save()
     } catch (err) {
-      // Put the old order back unless another mutation already changed the list meanwhile.
       if (this.cache.tasks.length === next.length && this.cache.tasks.every((t, i) => t === next[i])) {
         this.cache.tasks.splice(0, this.cache.tasks.length, ...prior)
         this.notifyListeners()
@@ -384,33 +316,17 @@ export class TaskIndexStore {
     this.notifyListeners()
   }
 
-  /**
-   * Returns whether there was a task to delete. Unlike `update`/`move`, an
-   * unknown id doesn't throw: a daemon replaying a queued deletion after
-   * restart finding nothing is success. The boolean lets a caller whose cache
-   * never saw the task tell that apart from a deletion.
-   *
-   * Rolls back on a failed write; otherwise the row leaves the sidebar, the
-   * task stays on disk with `deletion.phase` `running` (restored next launch
-   * though its worktree is gone), and the tombstone lingers for the next
-   * unrelated save to complete the deletion silently.
-   */
   async remove(id: TaskId | string): Promise<boolean> {
     this.assertLoaded()
     const idx = this.cache.tasks.findIndex((t) => t.id === id)
     const removed = this.cache.tasks[idx]
     if (idx < 0 || !removed) return false
     this.cache.tasks.splice(idx, 1)
-    // Persisted as a tombstone so neither our merge nor a peer holding the
-    // task dirty writes it back.
     this.dirtyIds.delete(String(id))
     this.removedIds.set(String(id), new Date().toISOString())
     await this.saveOrRollback(String(id), () => {
-      // If anything put this id back meanwhile, that mutation owns it.
       if (this.cache.tasks.some((t) => t.id === removed.id)) return false
-      // A lingering tombstone would let a later save finish the rejected delete.
       this.removedIds.delete(String(id))
-      // Clamp: position is best-effort, the restored entry is not.
       this.cache.tasks.splice(Math.min(idx, this.cache.tasks.length), 0, removed)
       return true
     })
@@ -418,7 +334,6 @@ export class TaskIndexStore {
     return true
   }
 
-  /** Tolerates an already-missing file. */
   async _unlinkForTests(): Promise<void> {
     try {
       await unlink(this.path)
@@ -430,8 +345,6 @@ export class TaskIndexStore {
     this.dirtyIds.clear()
     this.removedIds.clear()
   }
-
-  // --- internals ---
 
   private assertLoaded(): void {
     if (!this.loaded) {

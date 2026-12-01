@@ -1,12 +1,3 @@
-/**
- * A repo's `.rove/teardown.sh`: the counterpart of `init.sh`, run in a task
- * worktree right before Rove removes it (stop its containers, drop its
- * database, free what `init.sh` claimed).
- *
- * Best-effort by contract: a missing, failing or hung script never blocks the
- * removal the user already confirmed — the outcome is reported, not thrown.
- */
-
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { REPO_CONFIG_DIRS } from "@sma1lboy/rove-core/lib/repo-config-file.ts"
 
@@ -18,7 +9,6 @@ export type TeardownOutcome =
   | { readonly kind: "ok" }
   | { readonly kind: "failed"; readonly reason: string }
 
-/** Run the worktree's own teardown script, if it ships one. Never throws. */
 export async function runRepoTeardown(
   exec: ExecHost,
   worktreePath: string,

@@ -1,13 +1,3 @@
-/**
- * Row codec: ONE persisted JSON entry → a v3 {@link Task}, or `null`. Never
- * sees the file; manifest-level concerns (lock retry, corrupt-version
- * recovery, read-merge-write) live in `store-codec.ts`, whose
- * `normalizeIndex` is the only caller.
- *
- * Every optional field must be listed below: a field absent from
- * {@link coerceTask} writes fine and vanishes on the next daemon restart.
- */
-
 import type {
   Task,
   TaskDeletionState,
@@ -33,10 +23,6 @@ import { MAX_NOTES, coerceTodos } from "@sma1lboy/rove-daemon/task-notes"
 import { MULTI_REPO_CAP, REPO_NAME_RE } from "@sma1lboy/rove-daemon/task-tree"
 import { isWorkspaceBackendId } from "@sma1lboy/rove-daemon/workspace"
 
-/**
- * Coerce one persisted task entry into a v3 {@link Task}. Tolerant of
- * v1 / v2 shapes — silently drops the dropped fields.
- */
 export function coerceTask(value: unknown): Task | null {
   if (!value || typeof value !== "object") return null
   const v = value as Record<string, unknown>
@@ -54,10 +40,8 @@ export function coerceTask(value: unknown): Task | null {
   }
   if (!isTaskStatus(v.status)) return null
 
-  // A stored `main` row (a project's own checkout) is a session in that directory like any other.
   const fromProjectRow = v.kind === "main" || v.fromProjectRow === true
   const kind: Task["kind"] = v.kind === "main" || v.kind === "dir" ? "dir" : "task"
-  // Only a dir task can be Ungrouped; a legacy `scratch` row is one too, and is never written back as `scratch`.
   const noProject = kind === "dir" && (v.noProject === true || v.scratch === true)
   const deletion = coerceDeletion(v.deletion)
   const quotaResume = coerceQuotaResume(v.quotaResume)
@@ -83,10 +67,8 @@ export function coerceTask(value: unknown): Task | null {
     status: v.status,
     pinned: typeof v.pinned === "boolean" ? v.pinned : false,
     ...(v.kept === true ? { kept: true } : {}),
-    // The owner's own words and checklist: nothing else holds them.
     ...(typeof v.notes === "string" && v.notes.length > 0 ? { notes: v.notes.slice(0, MAX_NOTES) } : {}),
     ...(todos ? { todos } : {}),
-    // On/off and the attempt count: lost, a loop that was told to stop would start over.
     ...(autoFixCi ? { autoFixCi } : {}),
     kind,
     ...(fromProjectRow ? { fromProjectRow: true } : {}),
@@ -94,59 +76,38 @@ export function coerceTask(value: unknown): Task | null {
     ...(typeof v.connector === "string" && v.connector.length > 0 ? { connector: v.connector } : {}),
     ...(routine ? { routine } : {}),
     vendor: coerceVendorId(typeof v.vendor === "string" ? v.vendor : undefined),
-    // Raw launch command; lost, the task falls back to its protocol's preset.
     ...(typeof v.command === "string" && v.command.trim().length > 0 ? { command: v.command } : {}),
     prStatus: coercePRStatus(v.prStatus),
     ...(typeof v.modelEffort === "string" && v.modelEffort.length > 0 ? { modelEffort: v.modelEffort } : {}),
     ...(typeof v.model === "string" && v.model.length > 0 ? { model: v.model } : {}),
     ...(typeof v.tier === "string" && v.tier.length > 0 ? { tier: v.tier } : {}),
-    // Fan-out round marker: siblings' grouping.
     ...(typeof v.groupId === "string" && v.groupId.length > 0 ? { groupId: v.groupId } : {}),
-    // Lost, injected prompts revert to English for a user who never writes it.
     ...(v.observedLanguage === "zh" || v.observedLanguage === "en" ? { observedLanguage: v.observedLanguage } : {}),
     ...(deletion ? { deletion } : {}),
-    // A pending quota resume's durability rests on this timestamp being on disk.
     ...(quotaResume ? { quotaResume } : {}),
     ...(scheduledStart ? { scheduledStart } : {}),
     ...(linkedWorkItem ? { linkedWorkItem } : {}),
-    // Sub-task's route home in the collaboration loop; older records → undefined.
     ...(dispatcher ? { dispatcher } : {}),
     ...lineage,
     ...(v.deleteBranchPending === true ? { deleteBranchPending: true } : {}),
-    // The only durable copy of the brief; the engine transcript dies with the engine.
     ...(typeof v.prompt === "string" && v.prompt.length > 0 ? { prompt: v.prompt } : {}),
-    // Fork point: lost before the lazy worktree materialises, the branch is
-    // cut from a guessed base and `collect` compares against the wrong ref.
     ...(typeof v.baseRef === "string" && v.baseRef.trim().length > 0 ? { baseRef: v.baseRef } : {}),
-    // Caller-chosen worktree dir; allocation is lazy, so losing it would hand
-    // out a random name after the caller was told the path.
     ...(typeof v.worktreeName === "string" && v.worktreeName.trim().length > 0 ? { worktreeName: v.worktreeName } : {}),
-    // Lost, a moved row's delete/land would run against the project it was moved to, not the repo that owns its worktree.
     ...(typeof v.gitRepo === "string" && v.gitRepo.trim().length > 0 ? { gitRepo: v.gitRepo } : {}),
-    // A secondary repo's worktree is only findable through this list: lost, it is an orphan nobody deletes.
     ...(extraRepos ? { extraRepos } : {}),
-    // Lost, a cloned workspace reads as a plain worktree and loses its capabilities.
     ...(workspace ? { workspace } : {}),
-    // PRs the session opened from other directories: the API is their only source, so a dropped list is unrecoverable.
     ...(sessionPrs ? { sessionPrs } : {}),
-    // Worker's outcome claim, read by `collect` long after the fact.
     ...(report ? { report } : {}),
-    // The worker's latest progress line; lost, `context` reads the task as silent until the next note.
     ...(progress ? { progress } : {}),
-    // Every send to this task owes a `rove api report`; lost, a loop quietly stops being held to it.
     ...(v.requireReport === true ? { requireReport: true } : {}),
-    // Lost, a restart re-applies the engine's old title over a later rename.
     ...(typeof v.engineTitle === "string" && v.engineTitle ? { engineTitle: v.engineTitle } : {}),
-    // Unlisted under its parent; dropped, every checkout an agent cut for itself would show as a child session.
     ...(v.worktreeOnly === true ? { worktreeOnly: true } : {}),
-    // Hidden from the sidebar; dropped, the row would reappear on its own.
     ...(v.archived === true ? { archived: true } : {}),
     createdAt: v.createdAt,
     updatedAt: v.updatedAt,
   }
 }
 
-/** An unknown backend id (a newer daemon's) is dropped: the row falls back to the backend its `kind` implies. */
 function coerceWorkspace(value: unknown): TaskWorkspace | undefined {
   if (!value || typeof value !== "object") return undefined
   const w = value as Record<string, unknown>
@@ -154,11 +115,6 @@ function coerceWorkspace(value: unknown): TaskWorkspace | undefined {
   return { backend: w.backend, ...(typeof w.ref === "string" && w.ref.length > 0 ? { ref: w.ref } : {}) }
 }
 
-/**
- * Secondary repos of a multi-repo task. A bad entry (unnamed, relative path,
- * duplicate name or root, the primary again, past the cap) is dropped, never
- * the row; none left → undefined.
- */
 function coerceExtraRepos(value: unknown, primary: string): TaskExtraRepo[] | undefined {
   if (!Array.isArray(value)) return undefined
   const out: TaskExtraRepo[] = []
@@ -182,7 +138,6 @@ function coerceExtraRepos(value: unknown, primary: string): TaskExtraRepo[] | un
   return out.length > 0 ? out : undefined
 }
 
-/** Attached session PRs; an entry without a GitHub PR url or an `addedAt` is dropped, never the row. */
 function coerceSessionPrs(value: unknown): TaskSessionPr[] | undefined {
   if (!Array.isArray(value)) return undefined
   const out: TaskSessionPr[] = []
@@ -197,7 +152,6 @@ function coerceSessionPrs(value: unknown): TaskSessionPr[] | undefined {
   return out.length > 0 ? out.slice(-SESSION_PR_CAP) : undefined
 }
 
-/** A `update --report-*` claim; only its timestamp is required, so none → malformed. */
 function coerceWorkerReport(value: unknown): TaskWorkerReport | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined
   const v = value as Record<string, unknown>
@@ -226,27 +180,21 @@ function coerceDispatcher(value: unknown): TaskDispatcher | undefined {
   return { taskId: v.taskId, tabId: v.tabId }
 }
 
-/** A task id pointing at the row itself is lineage corruption (a self-parent hides the row from every tree walk). */
 function coerceTaskRef(value: unknown, selfId: string): string | undefined {
   return typeof value === "string" && value.length > 0 && value !== selfId ? value : undefined
 }
 
-/** Engine cwd below the worktree root: relative, no `..` segment, never escaping. */
 function coerceCwdSubpath(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length === 0) return undefined
   if (/^[/\\]|^[a-z]:/i.test(value)) return undefined
   return value.split(/[/\\]/).includes("..") ? undefined : value
 }
 
-/**
- * Tree lineage fields. A row that was a project's own checkout never shared another row's directory.
- */
 function coerceLineage(v: Record<string, unknown>): Partial<Task> {
   const selfId = v.id as string
   const parentTaskId = coerceTaskRef(v.parentTaskId, selfId)
   const sharesWorkspaceOf = v.kind === "main" ? undefined : coerceTaskRef(v.sharesWorkspaceOf, selfId)
   const cwdSubpath = coerceCwdSubpath(v.cwdSubpath)
-  // Same {taskId, tabId} session-pointer shape as the dispatcher.
   const ptyAlias = coerceDispatcher(v.ptyAlias)
   return {
     ...(parentTaskId ? { parentTaskId: toTaskId(parentTaskId) } : {}),
@@ -256,8 +204,6 @@ function coerceLineage(v: Record<string, unknown>): Partial<Task> {
   }
 }
 
-/** Routine back-pointer. No automation id → dropped, so the task reads as
- *  ordinary instead of folding behind an unresolvable routine section. */
 function coerceRoutine(value: unknown): TaskRoutineLink | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined
   const v = value as Record<string, unknown>
@@ -306,7 +252,6 @@ function coerceDeletion(value: unknown): TaskDeletionState | undefined {
   return {
     phase: v.phase,
     force: v.force,
-    // Lost, a restart downgrades "delete branch too" to keep.
     ...(typeof v.deleteBranch === "boolean" ? { deleteBranch: v.deleteBranch } : {}),
     requestedAt: v.requestedAt,
     ...(typeof v.error === "string" ? { error: v.error } : {}),

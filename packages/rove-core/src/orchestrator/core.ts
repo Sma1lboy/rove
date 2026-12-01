@@ -1,9 +1,3 @@
-/**
- * Framework-free Task and Worktree orchestrator. It owns lifecycle metadata,
- * lazy Worktree allocation, and the reactive snapshot clients subscribe to.
- * Interactive engine processes and Terminal Tab state have separate owners.
- */
-
 import { type ReadableState, type StateCell, createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { gitRepoOf, pickRepos } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { PLACEHOLDER_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/title.ts"
@@ -46,7 +40,6 @@ import {
 import { WorktreeCoordinator } from "./worktree-coordinator.ts"
 import type { GitWorktreeManager } from "./worktree/manager.ts"
 
-// Lives in its own module so it can be imported without this class.
 export type { CreateTaskInput } from "./create-task-input.ts"
 
 export type Unsubscribe = () => void
@@ -55,56 +48,31 @@ export type TaskListListener = (snapshot: readonly Task[]) => void
 export interface OrchestratorDeps {
   readonly store: TaskIndexStore
   readonly worktrees: GitWorktreeManager
-  /** Workspace backends; defaults to the real ones. A test injects a clone probe through it. */
   readonly workspaces?: WorkspaceRegistry
-  /** Called when a forced task deletion snapshotted uncommitted work before
-   *  destroying it. The daemon binds this to its deletion audit log; a TUI-
-   *  local orchestrator leaves it unset and the snapshot is still findable
-   *  via `git for-each-ref refs/rove/salvage`. */
   readonly onSalvage?: (
     taskId: TaskId,
     salvage: { readonly ref: string; readonly commit: string; readonly uncaptured: readonly string[] },
-    /** The repo whose `refs/rove/salvage` holds the ref: an extra's, for a multi-repo task. */
     repo: string,
   ) => void
-  /** Called when a deletion's `git worktree remove` deregistered the worktree
-   *  but could not delete its directory. The deletion still completes; this is
-   *  the only record of the leftover, so the daemon binds it to the same audit
-   *  log the rest of the deletion trail goes to. */
   readonly onWorktreeResidue?: (taskId: TaskId, residue: { readonly path: string; readonly reason: string }) => void
-  /** Called when a deletion asked for `--delete-branch` and git refused (an
-   *  unmerged branch, one another worktree has checked out). The deletion still
-   *  succeeds; this is what keeps the audit line from claiming otherwise. */
   readonly onBranchKept?: (taskId: TaskId, kept: { readonly branch: string; readonly reason: string }) => void
-  /** Kill a task's engine session (unset in a TUI-local orchestrator). `landTask`
-   *  calls it before removing a landed worktree — an engine still writing into
-   *  a directory about to be unlinked loses everything it writes next. */
   readonly tearDownSession?: (taskId: TaskId | string) => Promise<void>
 }
 
 export { PLACEHOLDER_TASK_TITLE }
 
-/**
- * Owner of the task lifecycle: which tasks exist, which worktree each lives
- * in, its status / pinned flag. Subscribe via {@link tasksSignal} or
- * {@link subscribeTasks}.
- */
 export class Orchestrator {
   private readonly store: TaskIndexStore
   private readonly worktrees: GitWorktreeManager
   private readonly workspaces: WorkspaceRegistry
   private readonly checkpoints: WorkspaceCheckpoints
-  /** Owns git-worktree side-effects (allocate / materialise / adopt) + their locks. */
   private readonly worktreeCoordinator: WorktreeCoordinator
-  /** Owns in-place task-field edits (title / branch / vendor / status / …). */
   private readonly editor: TaskEditor
   private readonly deletions: TaskDeletionCoordinator
   private readonly tasksAcc: StateCell<Task[]>
   private readonly activeTaskAcc: StateCell<string | null>
   private readonly unsubscribeStore: TaskIndexUnsubscribe
-  /** Which repos are projects (save / forget). */
   private readonly projects = new ProjectCoordinator()
-  /** Injected engine-session teardown — see {@link OrchestratorDeps.tearDownSession}. */
   private readonly tearDownSession?: (taskId: TaskId | string) => Promise<void>
 
   constructor(deps: OrchestratorDeps) {
@@ -115,8 +83,6 @@ export class Orchestrator {
       this.requireTask(id),
     )
     this.tearDownSession = deps.tearDownSession
-    // `ensureIfEligible`, not `ensure`: adopting a worktree of a throwaway
-    // repo must still adopt, it just must not save a path that cannot be someone's project.
     this.worktreeCoordinator = new WorktreeCoordinator(
       this.store,
       this.worktrees,
@@ -135,8 +101,6 @@ export class Orchestrator {
       deps.onBranchKept,
     )
     this.tasksAcc = createStateCell<Task[]>(this.store.list())
-    // Restarts reopen on the last-focused task; a since-deleted id is dropped
-    // silently and the UI's fallback picks a survivor.
     const persistedFocus = readLastActiveTaskId()
     this.activeTaskAcc = createStateCell<string | null>(
       persistedFocus && this.store.get(persistedFocus) ? persistedFocus : null,
@@ -146,39 +110,25 @@ export class Orchestrator {
     })
   }
 
-  /** Awaited before the first render; the in-process orchestrator has nothing to load. */
   async init(): Promise<void> {}
 
-  /** In-process active-task focus; mirrors {@link RemoteOrchestrator}'s
-   *  daemon-backed `active-task` channel so the `RoveOrchestrator` union has one API. */
   activeTaskSignal(): ReadableState<string | null> {
     return this.activeTaskAcc
   }
 
-  /** Set the active-task focus and touch recency for task-list sorting. */
   async setActiveTask(id: TaskId | string | null): Promise<void> {
     const next = id === null ? null : String(id)
     if (next && this.store.get(next)?.deletion) throw new TaskDeletingError(next)
     this.activeTaskAcc.set(next)
     if (next && this.store.get(next)) {
-      // Global last-writer-wins, persisted eagerly so a restart reopens on it.
-      // Focus never touches `updatedAt`: the `recent` sort must not move a row under a click.
       writeLastActiveTaskId(next)
     }
   }
 
-  /** Observable state of the current task list. */
   tasksSignal(): ReadableState<Task[]> {
     return this.tasksAcc
   }
 
-  /**
-   * Fires once with the current snapshot when available (eagerly if the store
-   * is loaded, else from its `load()`), then after every mutation.
-   *
-   * Must NOT also fire the listener directly: that double-publishes
-   * `task.snapshot` on daemon boot, and throws before load (`list()` asserts loaded).
-   */
   subscribeTasks(listener: TaskListListener): Unsubscribe {
     return this.store.subscribe(listener)
   }
@@ -186,8 +136,6 @@ export class Orchestrator {
   dispose(): void {
     this.unsubscribeStore()
   }
-
-  // --- read ---
 
   listTasks(): Task[] {
     return this.store.list()
@@ -197,9 +145,6 @@ export class Orchestrator {
     return this.store.get(id)
   }
 
-  // --- write ---
-
-  /** Create a new task row, or a fork of one — routing in `fork-task.ts`, rows in `core-create.ts`. */
   createTask = (input: CreateTaskInput): Promise<Task> =>
     createOrForkTask(
       {
@@ -213,17 +158,12 @@ export class Orchestrator {
       input,
     )
 
-  /** Open an existing directory as a standalone `kind:"dir"` task (`rove .`). */
   openDirectoryTask = (input: OpenDirectoryTaskInput): Promise<Task> =>
     openDirectoryTaskRow({ store: this.store }, input)
 
-  /** Migrate a scratch task into a repo (adoption) — see `core-create.ts`. */
-
-  /** Regroup a top-level task (and its children) under another project; nothing on disk moves — see `move-project.ts`. */
   moveTaskToProject = (id: TaskId | string, repo: string | null): Promise<MoveProjectResult> =>
     moveTaskToProjectRow({ store: this.store, ensureProject: (target) => this.ensureProject(target) }, id, repo)
 
-  /** Spawn a child task of `input.parentTaskId` — rules and body in `spawn-child.ts`. */
   spawnChildTask = (input: SpawnChildInput): Promise<SpawnChildResult> =>
     spawnChildTaskRow(
       {
@@ -235,40 +175,28 @@ export class Orchestrator {
       input,
     )
 
-  /** Lift a migrated engine tab into a shared child — see `migrated-child.ts`. */
   createMigratedChild = (input: MigratedChildInput): Promise<Task> =>
     createMigratedChildRow({ store: this.store }, input)
 
   setPtyAlias = (id: TaskId | string, alias: TaskPtyAlias | null): Promise<void> =>
     setPtyAliasRow({ store: this.store }, String(id), alias)
 
-  /** Save `repo` as a project; returns its normalized key — see {@link ProjectCoordinator.ensure}. */
   async ensureProject(repo: string): Promise<string> {
     return this.projects.ensure(repo)
   }
 
-  /**
-   * Materialise the task's worktree; returns its path. Idempotent. If the
-   * recorded dir vanished (a delete that didn't clear the index, a manual `rm`,
-   * a crash mid-`deleteTask`), prune git's stale registration and re-materialise
-   * onto the task's OWN branch, so committed work is recovered.
-   * `onProgress`: the checkout's percents, only when this call runs the add.
-   */
   async ensureWorktree(id: TaskId | string, opts?: { onProgress?: (percent: number) => void }): Promise<string> {
     const task = this.requireTask(id)
     if (task.deletion) throw new TaskDeletingError(String(task.id))
-    // A borrowed workspace is a user-owned directory — never prune/re-materialise it.
     if (!workspaceCapabilities(task).ownsDirectory) {
       const borrowed = await this.workspaces.get(workspaceBackendId(task)).materialize({
         repo: task.repo,
         slug: "",
         branch: task.branch,
-        // A dir task pins its own path.
         ...(task.kind === "dir" ? { path: task.worktreePath } : {}),
       })
       return borrowed.path
     }
-    // A sharer has no worktree of its own: it follows its owner's, and picks up a re-materialised path.
     const owner = task.sharesWorkspaceOf ? this.store.get(task.sharesWorkspaceOf) : undefined
     if (owner) {
       const path = await this.ensureWorktree(owner.id, opts)
@@ -279,10 +207,8 @@ export class Orchestrator {
     }
     if (task.worktreePath) {
       if (await this.worktrees.pathExists(task.worktreePath)) {
-        // A multi-repo task re-materialises only the extras whose directory vanished.
         return task.extraRepos?.length ? this.worktreeCoordinator.ensure(task, opts?.onProgress) : task.worktreePath
       }
-      // Prune first, else `worktree add` on the same path errors.
       await this.worktrees.pruneWorktrees(gitRepoOf(task))
       await this.store.update(task.id, { worktreePath: "" })
       return this.worktreeCoordinator.ensure({ ...task, worktreePath: "" }, opts?.onProgress)
@@ -290,7 +216,6 @@ export class Orchestrator {
     return this.worktreeCoordinator.ensure(task, opts?.onProgress)
   }
 
-  // Checkpoints belong to the workspace owner; the rules live in `checkpoints.ts`.
   canCheckpoint = (id: TaskId | string): boolean => this.checkpoints.canCheckpoint(id)
   checkpointScope = (id: TaskId | string) => this.checkpoints.checkpointScope(id)
   takeCheckpoint = (id: TaskId | string, opts?: { tabId?: string }) => this.checkpoints.takeCheckpoint(id, opts)
@@ -298,18 +223,10 @@ export class Orchestrator {
   rewindToCheckpoint = (id: TaskId | string, n: number) => this.checkpoints.rewindToCheckpoint(id, n)
   exportBranch = (id: TaskId | string) => this.checkpoints.exportBranch(id)
 
-  /**
-   * Clear a task's `worktreePath` (keeping its branch) after an out-of-band
-   * worktree removal — the next enter re-materialises onto the retained branch
-   * instead of spawning into a dead dir. No-op if already unlinked.
-   */
   async clearWorktreePath(id: TaskId | string): Promise<void> {
     const task = this.store.get(id)
     if (!task || !task.worktreePath) return
-    // Only a Rove-created worktree is ours to forget: a `dir` task's path IS the
-    // user's directory (blanking it makes `ensureWorktree` return "" for good).
     if (!workspaceCapabilities(task).ownsDirectory) return
-    // The directory went for every row in it, not just the one asked about.
     const gone = canonPath(task.worktreePath)
     for (const holder of this.store.list()) {
       if (holder.kind !== "task" || !holder.worktreePath || canonPath(holder.worktreePath) !== gone) continue
@@ -318,11 +235,8 @@ export class Orchestrator {
     }
   }
 
-  // Pure forwarding to TaskEditor; the rules are documented on its methods.
-
   setTitle = (...args: Parameters<TaskEditor["setTitle"]>): Promise<void> => this.editor.setTitle(...args)
   setBranch = (id: TaskId | string, branch: string): Promise<void> => this.editor.setBranch(id, branch)
-  /** Record the language a task's user writes in, from their own prompt text. */
   observeLanguage = (id: TaskId | string, text: string): Promise<void> => this.editor.observeLanguage(id, text)
   setVendor = (id: TaskId | string, vendor: VendorId, effort?: string, model?: string): Promise<void> =>
     this.editor.setVendor(id, vendor, effort, model)
@@ -347,7 +261,6 @@ export class Orchestrator {
     this.editor.moveProject(repo, target, side)
   setStatus = (id: TaskId | string, status: TaskStatus): Promise<void> => this.editor.setStatus(id, status)
 
-  /** Record the worker's own account of what it delivered — see {@link TaskEditor.setWorkerReport}. */
   setWorkerReport = (id: TaskId | string, report: Omit<TaskWorkerReport, "at">): Promise<void> =>
     this.editor.setWorkerReport(id, report)
   setProgress = (id: TaskId | string, note: string | null): Promise<void> => this.editor.setProgress(id, note)
@@ -364,43 +277,24 @@ export class Orchestrator {
     this.editor.setScheduledStart(id, state)
   setAutoFixCi = (id: TaskId | string, state: Parameters<TaskEditor["setAutoFixCi"]>[1]): Promise<void> =>
     this.editor.setAutoFixCi(id, state)
-  /** Record the task brief (the delivered `add --prompt` text) on the task. */
   setPrompt = (id: TaskId | string, prompt: string): Promise<void> => this.editor.setPrompt(id, prompt)
 
-  /**
-   * Permanently remove a task.
-   *
-   * Worktree safety: without `opts.force` a worktree with uncommitted /
-   * untracked changes is NOT destroyed — throws {@link DirtyWorktreeError} so
-   * the UI can re-prompt for force. If `git worktree remove` fails (locked /
-   * permission / corrupt git-dir) throws {@link WorktreeRemoveFailedError} and
-   * KEEPS the index entry, so the orphan stays visible and re-deletable. The
-   * index entry is dropped only after the worktree is genuinely gone.
-   */
   async deleteTask(id: TaskId | string, opts?: TaskDeletionOpts): Promise<void> {
     await this.deletions.deleteNow(id, opts)
   }
 
-  /** Persist a deletion request after the normal safety checks. */
   async prepareTaskDeletion(id: TaskId | string, opts?: TaskDeletionOpts): Promise<boolean> {
     return this.deletions.prepare(id, opts)
   }
 
-  /** Transition a queued/resumed deletion to running. */
   async beginTaskDeletion(id: TaskId | string): Promise<boolean> {
     return this.deletions.begin(id)
   }
 
-  /** Execute physical cleanup and retain a visible error on failure. */
   async finishTaskDeletion(id: TaskId | string): Promise<void> {
     return this.deletions.finish(id)
   }
 
-  /**
-   * Read-only "may this land, and into what": `landTask`'s pre-merge probes,
-   * nothing written. A multi-repo task answers per repo (`repos`), or for just
-   * the one named by `repo`.
-   */
   async landPreflight(id: TaskId | string, repo?: string): Promise<LandPreflightResult> {
     const task = this.requireTask(id)
     assertOwnsBranch(task)
@@ -409,10 +303,8 @@ export class Orchestrator {
     return task.extraRepos?.length ? landPreflightAll(task, repo) : landPreflight(task)
   }
 
-  /** Land a task's branch back into its base repo — executor + cleanup in `land.ts`, several repos in `land-multi.ts`. */
   async landTask(id: TaskId | string, opts?: LandTaskOpts): Promise<LandResult> {
     const task = this.requireTask(id)
-    // Without it a land races the deletion runner.
     if (task.deletion) throw new TaskDeletingError(String(task.id))
     return landRouted(task, opts ?? {}, {
       list: () => this.store.list(),
@@ -423,7 +315,6 @@ export class Orchestrator {
     })
   }
 
-  /** {@link clearWorktreePath} for one repo of a multi-repo task (its name from `extraRepos[].name`; else the primary). */
   async clearRepoWorktreePath(id: TaskId | string, repoName: string): Promise<void> {
     const task = this.store.get(id)
     if (!task?.extraRepos?.some((x) => x.name === repoName)) return this.clearWorktreePath(id)
@@ -432,10 +323,6 @@ export class Orchestrator {
     })
   }
 
-  /**
-   * Rows loaded from a stored `main` row. One holding nothing (no tab, no child, not archived) was never a
-   * session and goes; the rest are ordinary sessions from here on. Their repo stays a project either way.
-   */
   async settleProjectRows(hasTabs: (taskId: string) => boolean): Promise<void> {
     const flagged = this.store.list().filter((task) => task.fromProjectRow)
     if (flagged.length === 0) return
@@ -451,7 +338,6 @@ export class Orchestrator {
         this.worktreeCoordinator.forget(task.id)
       }
     }
-    // Those rows carried the project order: each project's tasks become one block, in that order.
     const left = this.store.list()
     const repos = flagged.map((task) => task.repo).filter((repo) => left.some((t) => samePath(t.repo, repo)))
     for (let i = repos.length - 2; i >= 0; i--) {
@@ -459,42 +345,27 @@ export class Orchestrator {
     }
   }
 
-  /** Drop a saved project; its sessions stay — see {@link ProjectCoordinator.forget}. */
   async forgetProject(repo: string): Promise<void> {
     this.projects.forget(repo)
   }
 
-  /**
-   * Worktrees of `repo` on disk not yet linked to any task, including ones
-   * outside the convention root. De-duped by canonical path so an adopted
-   * worktree never reappears.
-   */
   async discoverAdoptableWorktrees(repo: string): Promise<readonly AdoptableWorktree[]> {
     if (!repo) throw new Error("discoverAdoptableWorktrees: repo is required")
     return this.worktreeCoordinator.discoverAdoptable(repo)
   }
 
-  /**
-   * Adopt an existing git worktree as a new task, recording its real path +
-   * branch so `ensureWorktree` never touches the filesystem. Validates it is a
-   * real worktree of `repo` and not already a task.
-   */
   async adoptWorktree(input: {
     readonly repo: string
     readonly worktreePath: string
     readonly branch?: string
     readonly vendor?: VendorId
     readonly title?: string
-    /** When a task already tracks this worktree: `"error"` (default, `api adopt`)
-     *  throws; `"return"` (WorktreeCreate hook) returns it, so a re-fired hook is a no-op. */
     readonly ifExists?: "error" | "return"
   }): Promise<Task> {
     if (!input.repo) throw new Error("adoptWorktree: repo is required")
     if (!input.worktreePath) throw new Error("adoptWorktree: worktreePath is required")
     return this.worktreeCoordinator.adopt(input)
   }
-
-  // --- internals ---
 
   private requireTask(id: TaskId | string): Task {
     const task = this.store.get(id)

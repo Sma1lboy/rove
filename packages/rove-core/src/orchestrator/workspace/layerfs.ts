@@ -1,10 +1,3 @@
-/**
- * Experimental `layerfs` backend (Linux Runners): a task's files are a LayerFS Workspace, FUSE-mounted inside a
- * per-task Sandbox container and bind-mounted there at the task's own host path, so the engine's cwd equals
- * `worktreePath`. The host directory holds only this backend's state file and the PTY launch prefix
- * (`docker exec` into that path). Setup and limits: docs/design/workspace-runner.md, "LayerFS backend".
- */
-
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
 import { promises as fs, readFileSync } from "node:fs"
@@ -26,14 +19,11 @@ import type {
 
 export const LAYERFS_CONFIG_KEY = "experimental.layerfs"
 const STATE_FILE = ".rove-layerfs.json"
-/** The LayerFS daemon runs every Workspace command as this user (`api/binding/src/sandbox.rs`). */
 const SANDBOX_USER = "501:20"
 const SANDBOX_HOME = "/tmp/rove-home"
-/** `sh -c` bodies run as the sandbox user (container root cannot read another uid's /proc without CAP_SYS_PTRACE): kill every process whose env carries `$1` / whose cwd is under `$1`. */
 const KILL_TAGGED = `for p in /proc/[0-9]*; do tr '\\0' '\\n' < $p/environ 2>/dev/null | grep -qx "$1" && kill -KILL \${p#/proc/}; done; true`
 const KILL_UNDER = `for p in /proc/[0-9]*; do case $(readlink $p/cwd) in "$1"|"$1"/*) kill -KILL \${p#/proc/};; esac; done; sleep 0.2`
 
-/** Runs one command; rejects with its stderr/stdout on a non-zero exit. Injected by tests. */
 export type Run = (file: string, args: readonly string[]) => Promise<string>
 
 const execRun: Run = async (file, args) => {
@@ -46,7 +36,6 @@ const execRun: Run = async (file, args) => {
   }
 }
 
-/** `KEY=VALUE` lines (optional `export `, `#` comments); LAYERFS_CLI and LAYERFS_NODE name the CLI and its node. */
 export function parseLayerfsEnv(text: string): Record<string, string> {
   const env: Record<string, string> = {}
   for (const line of text.split("\n")) {
@@ -59,19 +48,15 @@ export function parseLayerfsEnv(text: string): Record<string, string> {
 interface LayerfsState {
   project: string
   sandbox: string
-  /** `<sandbox>:/workspaces/N`, the mounted Workspace. */
   ws: string
   container: string
-  /** LayerFS Branch the mount is on; a rewind moves it to a fork. */
   branch: string
-  /** Commit the task's git branch was cut from; the export bundle starts after it. */
   gitBase: string
   checkpoints: CheckpointRecord[]
 }
 
 export interface LayerfsDeps {
   readonly run?: Run
-  /** The env file path; default `experimental.layerfs` in state.json. */
   readonly configPath?: () => string | undefined
   readonly platform?: NodeJS.Platform
 }
@@ -95,7 +80,6 @@ export class LayerfsBackend implements WorkspaceBackend {
     await this.requireRoot()
   }
 
-  /** The configured LayerFS settings, or a `LAYERFS_UNAVAILABLE:` refusal. */
   private env(): Record<string, string> {
     if (this.platform !== "linux") throw unavailable(`it runs on Linux Runners only, not ${this.platform}`)
     const file = this.configPath()
@@ -112,7 +96,6 @@ export class LayerfsBackend implements WorkspaceBackend {
     return env
   }
 
-  /** The Store sits under root-only `/var/lib/docker`: every LayerFS call goes through `sudo -n`, never a prompt. */
   private async requireRoot(): Promise<void> {
     if (this.rootChecked) return
     try {
@@ -125,7 +108,6 @@ export class LayerfsBackend implements WorkspaceBackend {
     this.rootChecked = true
   }
 
-  /** One LayerFS CLI call as root, its JSON reply parsed. The only privileged step this backend takes. */
   private async lfs(project: string, ...args: string[]): Promise<Record<string, unknown>> {
     const env = this.env()
     await this.requireRoot()
@@ -152,13 +134,11 @@ export class LayerfsBackend implements WorkspaceBackend {
     return this.docker("exec", "-u", SANDBOX_USER, "-w", dir, "-e", `HOME=${SANDBOX_HOME}`, s.container, ...argv)
   }
 
-  /** One project per repo, imported once from the repo's checkout (`.git` included, like everything else). */
   private async ensureProject(repo: string): Promise<string> {
     const project = `rove-${createHash("sha1").update(repo).digest("hex").slice(0, 12)}`
     try {
       await this.lfs(project, "project", "list_branches", "--page-size", "1")
     } catch {
-      // ponytail: the import is the repo as it is now; a task whose baseRef is newer than it fails at checkout.
       await this.lfs(project, "init", project, repo, "--timeout", "1800000")
     }
     return project
@@ -169,7 +149,6 @@ export class LayerfsBackend implements WorkspaceBackend {
     this.env()
     const dir = worktreePathFor(spec.repo, spec.slug)
     const project = await this.ensureProject(spec.repo)
-    // LayerFS Branches outlive their task (no delete call), so a reused slug needs a fresh name.
     const branch = `${spec.slug}-${Date.now().toString(36)}`
     await this.lfs(project, "branch", "fork", branch)
     const { sandbox } = (await this.lfs(project, "sandbox", "create")) as { sandbox: string }
@@ -204,7 +183,6 @@ export class LayerfsBackend implements WorkspaceBackend {
   }
 
   private launchPrefix(s: LayerfsState, dir: string): string[] {
-    // Bare `-e NAME` forwards the PTY host's value: the size and TERM it set for this child.
     const env = [
       "-e",
       `HOME=${SANDBOX_HOME}`,
@@ -235,7 +213,6 @@ export class LayerfsBackend implements WorkspaceBackend {
     return id
   }
 
-  /** Mount `s.branch` and bind it at `dir` inside the container, where the engine runs. */
   private async mount(s: LayerfsState, dir: string): Promise<void> {
     s.ws = ((await this.lfs(s.project, "workspace", "mount", s.sandbox, s.branch)) as { ws: string }).ws
     await fs.mkdir(dir, { recursive: true })
@@ -248,7 +225,6 @@ export class LayerfsBackend implements WorkspaceBackend {
     await this.docker("exec", "-u", "0", s.container, "sh", "-c", script, "sh", dir, mountPath)
   }
 
-  /** A terminal or engine still in the directory pins the bind; nothing has changed when this throws. */
   private async unbind(s: LayerfsState, dir: string): Promise<void> {
     try {
       await this.docker("exec", "-u", "0", s.container, "umount", dir)
@@ -260,11 +236,6 @@ export class LayerfsBackend implements WorkspaceBackend {
     }
   }
 
-  /**
-   * The bind goes BEFORE `workspace unmount`: unmounting under a live bind leaves the Sandbox stuck for good
-   * (`Retained(TeardownCustody … Join)`), and only removing its container clears it. A refused unmount
-   * (`Dirty`) re-binds, so the task's terminals keep working.
-   */
   private async unmount(s: LayerfsState, dir: string, discard: boolean): Promise<void> {
     await this.unbind(s, dir)
     try {
@@ -278,7 +249,6 @@ export class LayerfsBackend implements WorkspaceBackend {
 
   private async teardown(s: LayerfsState, dir: string, discard: boolean): Promise<void> {
     if (s.ws) {
-      // The task is going: whatever still runs in its directory goes with it, or the bind stays pinned.
       if (s.container) await this.docker("exec", "-u", SANDBOX_USER, s.container, "sh", "-c", KILL_UNDER, "sh", dir)
       await this.unmount(s, dir, discard)
     }
@@ -288,7 +258,6 @@ export class LayerfsBackend implements WorkspaceBackend {
     await fs.rmdir(dir).catch(() => {})
   }
 
-  /** Uncommitted work refuses (`Dirty` from LayerFS) unless `force`; the LayerFS Branch stays in the Store. */
   async dispose(target: DisposeTarget, opts: Parameters<WorkspaceBackend["dispose"]>[1]): Promise<void> {
     const s = await this.load(target.path).catch(() => undefined)
     if (!s) {
@@ -299,7 +268,6 @@ export class LayerfsBackend implements WorkspaceBackend {
     await this.teardown(s, target.path, opts.force === true)
   }
 
-  /** LayerFS tracks changes since the Workspace's last Commit, not paths: one entry stands for all of them. */
   async dirtyPaths(dir: string): Promise<readonly string[]> {
     const s = await this.load(dir).catch(() => undefined)
     if (!s?.ws) return []
@@ -321,7 +289,6 @@ export class LayerfsBackend implements WorkspaceBackend {
       const after = await this.load(dir)
       const fork = `${after.branch.replace(/-r[0-9a-z]+$/, "")}-r${Date.now().toString(36)}`
       await this.lfs(after.project, "branch", "fork", fork, target.commit)
-      // Committed just above, so the discard drops nothing. A refusal leaves the fork behind, unused.
       await this.unmount(after, dir, true)
       after.branch = fork
       await this.mount(after, dir)
@@ -330,11 +297,9 @@ export class LayerfsBackend implements WorkspaceBackend {
     },
   }
 
-  /** `workspace commit`: the whole tree, `.git` and ignored files included. */
   private async take(dir: string, tabId?: string): Promise<TakeCheckpointResult> {
     const s = await this.load(dir)
     const latest = s.checkpoints.at(-1)
-    // The first checkpoint forces a Commit so a clean tree still gets an id to rewind to.
     const reply = (await this.lfs(
       s.project,
       "workspace",
@@ -363,7 +328,6 @@ export class LayerfsBackend implements WorkspaceBackend {
     return { created: true, checkpoint, uncaptured: [] }
   }
 
-  /** `git bundle` of the task branch past its base, fetched into the host repo as the same branch. */
   async exportBranch(
     target: DisposeTarget & { repo: string; branch: string },
   ): Promise<{ branch: string; commit: string }> {
