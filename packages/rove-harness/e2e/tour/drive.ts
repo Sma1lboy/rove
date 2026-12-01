@@ -16,14 +16,16 @@ function lookup(locale: Locale, key: string): string {
 
 /** The centre of the topmost visible element the target names, or null. */
 async function locate(page: Page, target: Target, locale: Locale): Promise<[number, number] | null> {
-  const spec: { css?: string; text?: string; byLabel?: true } =
+  const spec: { css?: string; text?: string; byLabel?: true; has?: true } =
     typeof target === "string"
       ? { text: target }
       : "t" in target
         ? { text: lookup(locale, target.t) }
         : "css" in target
           ? { css: target.css }
-          : { text: target.label, byLabel: true }
+          : "has" in target
+            ? { text: target.has, has: true }
+            : { text: target.label, byLabel: true }
   return page.evaluate((spec) => {
     const visible = (e: Element) => {
       const r = e.getBoundingClientRect()
@@ -54,8 +56,9 @@ async function locate(page: Page, target: Target, locale: Locale): Promise<[numb
         const prefix = !spec.byLabel && (name(e).startsWith(text) || aria(e).startsWith(text))
         return exact || prefix ? (floating(e) ? 2 : 0) + (exact ? 1 : 0) + 1 : 0
       }
+      if (spec.has) found = pool.filter((e) => name(e).includes(text)).sort((a, b) => name(a).length - name(b).length)[0]
       let best = 0
-      for (const e of pool) {
+      for (const e of spec.has ? [] : pool) {
         const s = score(e)
         if (s >= best && s > 0) [best, found] = [s, e]
       }

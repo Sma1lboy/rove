@@ -138,6 +138,15 @@ const FIXTURE_SCRUBBED_SUFFIXES: readonly string[] = [
   "PTY_PORT",
 ]
 
+/** The env names in `vendor-home.ts` that move an engine's config directory off `$HOME`. */
+const ENGINE_HOME_OVERRIDES: readonly string[] = [
+  "CLAUDE_CONFIG_DIR",
+  "CODEX_HOME",
+  "COPILOT_HOME",
+  "KIMI_CODE_HOME",
+  "PI_CODING_AGENT_DIR",
+]
+
 /** Remove inherited markers and path/session overrides from a parent env. */
 function scrubFixtureEnv(parent: NodeJS.ProcessEnv): Record<string, string> {
   const out: Record<string, string> = {}
@@ -203,6 +212,8 @@ export function buildFixtureEnv(config: FixtureEnvConfig): Record<string, string
     env.XDG_STATE_HOME = join(config.home, ".local", "state")
     env.XDG_CACHE_HOME = join(config.home, ".cache")
     env.XDG_RUNTIME_DIR = join(config.home, ".runtime")
+    // An engine's config-home override outranks HOME: left in, the fixture reads and writes the operator's conversations.
+    for (const name of ENGINE_HOME_OVERRIDES) delete env[name]
   }
 
   const runtime = join(config.home, ".rove")
