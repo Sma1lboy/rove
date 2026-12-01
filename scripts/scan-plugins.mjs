@@ -1,23 +1,4 @@
 #!/usr/bin/env node
-/**
- * Regenerate docs/PLUGIN-DIRECTORY.md from the public GitHub topic
- * `rove-plugin` — the same topic the marketplace reads (rove.run/plugins,
- * `rove plugin search`, Settings → Marketplace).
- *
- * Determinism is the contract. The same topic listing and the same manifests
- * must render byte-identical output, so a re-run writes nothing and a routine
- * built on it opens no PR on a quiet day. That rules out every field that
- * drifts on its own — stars, push dates, a scan timestamp — and leaves only
- * what changes when a plugin actually changes.
- *
- *   node scripts/scan-plugins.mjs           # write the page
- *   node scripts/scan-plugins.mjs --check    # exit 0 iff the page would change
- *
- * `--check` is the scheduled routine's precheck: exit 0 means "there is work",
- * non-zero skips the firing without spawning an agent. A network failure
- * throws in both modes, so a flaky GitHub can never be mistaken for "no new
- * plugins" and silently rewrite the page from half a listing.
- */
 
 import { readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
@@ -39,7 +20,6 @@ function apiHeaders() {
   return headers
 }
 
-/** Repos tagged with the topic, sorted by full name. Throws when the search fails. */
 export async function fetchTopicRepos(fetchImpl = fetch) {
   const url = `https://api.github.com/search/repositories?q=topic:${TOPIC}&per_page=${SEARCH_LIMIT}`
   const res = await fetchImpl(url, { headers: apiHeaders() })
@@ -66,15 +46,6 @@ export async function fetchTopicRepos(fetchImpl = fetch) {
     .sort((a, b) => a.fullName.toLowerCase().localeCompare(b.fullName.toLowerCase()))
 }
 
-/**
- * The manifest's top-level scalar strings, or null when the repo has no
- * manifest at its root. Parse the whole document to handle multiline strings;
- * nested plugin tables are excluded from the directory metadata.
- *
- * A 404 is "this repo has no manifest"; any other failure throws, because
- * rendering a manifest-less row for a repo that has one is exactly the
- * phantom diff the determinism contract forbids.
- */
 export async function fetchManifest(fullName, fetchImpl = fetch) {
   const url = `https://raw.githubusercontent.com/${fullName}/HEAD/${MANIFEST_NAME}`
   const res = await fetchImpl(url, { headers: { "user-agent": "rove-plugin-directory" } })
@@ -83,17 +54,10 @@ export async function fetchManifest(fullName, fetchImpl = fetch) {
   return readManifestHeader(await res.text())
 }
 
-/** Top-level scalar strings, parsed with the plugin loader's TOML parser. */
 export function readManifestHeader(text) {
   return Object.fromEntries(Object.entries(parse(text)).filter(([, value]) => typeof value === "string"))
 }
 
-/**
- * One table cell. The page is MDX, so a description is not inert text: a
- * stray `|` breaks the table, `<name>` parses as a JSX tag, `{` starts an
- * expression, and a backtick opens inline code. Escape all four, `&` first so
- * the entities this adds are not themselves escaped.
- */
 function cell(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -114,10 +78,6 @@ function pluginLabel(entry) {
   return cell(name || id || entry.fullName.split("/").pop())
 }
 
-/**
- * The page. Pure: no clock, no network, no ambient state — the whole reason
- * the scan can be re-run for free.
- */
 export function renderPage(plugins) {
   const rows = plugins.map((entry) => {
     const manifest = entry.manifest
@@ -156,7 +116,6 @@ function readCurrentPage(outPath) {
   }
 }
 
-/** Resolve every topic repo to a page row input. */
 export async function collectPlugins(fetchImpl = fetch) {
   const repos = await fetchTopicRepos(fetchImpl)
   const plugins = []
@@ -166,11 +125,6 @@ export async function collectPlugins(fetchImpl = fetch) {
   return plugins
 }
 
-/**
- * Scan, render, and write only when the page actually changed. Returns what
- * happened so the caller owns the exit code and a test can assert the no-op
- * without reaching into the filesystem.
- */
 export async function run({ check = false, fetchImpl = fetch, outPath = OUT_PATH, log = console.log } = {}) {
   const plugins = await collectPlugins(fetchImpl)
   const next = renderPage(plugins)
@@ -192,8 +146,6 @@ export async function run({ check = false, fetchImpl = fetch, outPath = OUT_PATH
 
 async function main(argv) {
   const check = argv.includes("--check")
-  // `--check` is a precheck: exit 0 means "there is work", anything else skips
-  // the firing. So a current page must NOT exit 0 here.
   const { changed } = await run({ check })
   if (check && !changed) process.exitCode = 1
 }

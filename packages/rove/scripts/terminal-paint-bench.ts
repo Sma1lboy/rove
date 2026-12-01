@@ -1,5 +1,3 @@
-/** bun scripts/terminal-paint-bench.ts — compare full-content replacement
- * with retained rows through the real OpenTUI renderer. Not a visual gate. */
 import { BoxRenderable, StyledText, TextRenderable } from "@opentui/core"
 import { createTestRenderer } from "@opentui/core/testing"
 import { TerminalRowPainter } from "../src/tui-react/panes/terminal/terminal-row-painter"

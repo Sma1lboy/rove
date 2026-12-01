@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * Translate one release's markdown notes into Simplified Chinese with the Claude Code CLI
- * (`claude -p`, no tools), for the `release-notes.zh.md` asset `release.yml` attaches to the
- * GitHub release. Clients in Chinese read that asset and fall back to the English body.
- *
- *   node scripts/translate-release-notes.mjs <notes.md> <out.md>
- *
- * Auth is whatever `claude` uses (CI: CLAUDE_CODE_OAUTH_TOKEN). `ROVE_NOTES_MODEL` overrides the model.
- * Exits non-zero and writes nothing when the output drops a PR reference or a code span:
- * a missing translation falls back to English, a mangled one would not.
- */
 
 import { spawnSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
@@ -56,7 +45,6 @@ const zh = run.stdout.trim()
 
 const C = "(?:web|tui|ios|android|cli|daemon)"
 const CLIENT_TAG = new RegExp(`\\*\\*${C}(?: · ${C})*\\*\\*`, "g")
-/** Every `#123` reference, client tag (`**web · ios**`) and backtick span must survive the translation verbatim. */
 const kept = (pattern) => [...notes.matchAll(pattern)].map((m) => m[0]).filter((s) => !zh.includes(s))
 const lost = [...kept(/#\d+\b/g), ...kept(/`[^`\n]+`/g), ...kept(CLIENT_TAG)]
 if (!zh || lost.length > 0) {

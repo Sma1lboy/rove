@@ -1,20 +1,3 @@
-/**
- * perf-golden — rove's golden performance testcases (issue #28 follow-up).
- *
- * A release-ritual doctor: end-to-end metrics measured against REAL
- * sandbox infrastructure (throwaway ROVE_HOME_DIR pty-host + daemon
- * server on a temp socket — never touches ~/.rove), each with a golden
- * ceiling committed in the ONE `GOLDEN` table below. A new version that
- * regresses past a ceiling fails loudly (exit 1). Ceilings sit 2-3× the
- * reference-machine numbers (2026-07-09, Apple Silicon) so machine
- * variance doesn't flake — this gate catches STRUCTURAL regressions
- * (something got slower/fatter), not jitter.
- *
- * Run from packages/rove: `bun run perf:golden` (full, ~90s — includes
- * the standalone-binary compile) · `--fast` skips the compile (~30s) ·
- * `--json` for machine-readable output.
- */
-
 import { mkdtempSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -24,21 +7,17 @@ const JSON_MODE = process.argv.includes("--json")
 const FAST = process.argv.includes("--fast")
 const PKG_ROOT = join(import.meta.dir, "..")
 
-/**
- * THE metrics table — every golden testcase's ceiling (or floor for
- * `-min` metrics) lives here and only here.
- */
 const GOLDEN = {
-  "cli-startup-ms": 2500, // bun cold-starts the CLI import graph (--version)
-  "pty-spawn-ms": 1500, // registry acquire → first output chunk (host warm)
-  "pty-wake-ms": 200, // parked tab: re-acquire → full ring replay visible
-  "vt-1mb-parse-ms": 3000, // 1MB of raw VT output → parsed snapshot visible
-  "daemon-connect-replay-ms": 500, // socket connect + subscribe → snapshot replayed
-  "daemon-rpc-p50-ms": 20, // daemon.status round-trip, median of 20
-  "mem-per-tab-mb": 18, // hot-tab RSS cost, 10 visited tabs
-  "park-heap-reclaim-pct-min": 40, // % of the tabs' own heap growth that parking reclaims
-  "binary-size-mb": 150, // standalone `bun build --compile` output (skipped by --fast)
-  "binary-compile-ms": 240_000, // scripts/compile.ts wall time (skipped by --fast)
+  "cli-startup-ms": 2500,
+  "pty-spawn-ms": 1500,
+  "pty-wake-ms": 200,
+  "vt-1mb-parse-ms": 3000,
+  "daemon-connect-replay-ms": 500,
+  "daemon-rpc-p50-ms": 20,
+  "mem-per-tab-mb": 18,
+  "park-heap-reclaim-pct-min": 40,
+  "binary-size-mb": 150,
+  "binary-compile-ms": 240_000,
 }
 
 setRoveEnv("HOME_DIR", mkdtempSync(join(tmpdir(), "rove-perf-golden-")))
@@ -67,7 +46,6 @@ function record(metric: keyof typeof GOLDEN, value: number, unit: string): void 
   results.push({ metric, value: Math.round(value * 10) / 10, ceiling, ok, unit })
 }
 
-/* 1 — CLI cold start (import graph weight). */
 {
   const runs: number[] = []
   for (let i = 0; i < 3; i++) {
@@ -78,9 +56,6 @@ function record(metric: keyof typeof GOLDEN, value: number, unit: string): void 
   record("cli-startup-ms", median(runs), "ms")
 }
 
-/* 2 — VT parse throughput: 1MB of output through the shared xterm base
- * with a live subscriber (the streaming-engine hot path). No host —
- * this isolates the emulator+snapshot pipeline. */
 {
   class FakeTransportPty extends XtermTaskPty {
     protected transportWrite(_data: string): void {}
@@ -92,8 +67,8 @@ function record(metric: keyof typeof GOLDEN, value: number, unit: string): void 
   }
   const pty = new FakeTransportPty({ taskId: "vt", cwd: "/", cols: 180, rows: 50 })
   const off = pty.onData(() => {})
-  const line = `${"x".repeat(96)}\r\n` // ~100B/line
-  const chunk = line.repeat(107) // ~10KB chunks, 100 chunks ≈ 1MB
+  const line = `${"x".repeat(96)}\r\n`
+  const chunk = line.repeat(107)
   const t0 = performance.now()
   for (let i = 0; i < 100; i++) pty.pump(chunk)
   pty.pump("VT_DONE_MARK\r\n")
@@ -106,8 +81,6 @@ function record(metric: keyof typeof GOLDEN, value: number, unit: string): void 
   pty.kill()
 }
 
-/* 3 — daemon socket: connect+replay, then RPC round-trips. Real server
- * on a temp socket, minimal orchestrator (the daemon test double). */
 {
   const { startDaemonServer } = await import("@sma1lboy/rove-daemon/daemon/server")
   const { daemonRuntime } = await import("../src/core/daemon-runtime.ts")
@@ -159,7 +132,6 @@ function record(metric: keyof typeof GOLDEN, value: number, unit: string): void 
 
 const reg = new PtyRegistry()
 
-/* 4 — PTY spawn → first output (host warm after a throwaway warmup). */
 {
   const warm = reg.acquire("perf::warmup", "/tmp", BASH)
   await new Promise<void>((resolve) => {
@@ -179,7 +151,6 @@ const reg = new PtyRegistry()
   record("pty-spawn-ms", performance.now() - t0, "ms")
 }
 
-/* 5 — park → wake with a full ring (the tab-switch-back experience). */
 {
   const pty = reg.acquire("perf::wake", "/tmp", BASH)
   const off = pty.onData(() => {})
@@ -205,14 +176,9 @@ const reg = new PtyRegistry()
   record("pty-wake-ms", median(runs), "ms")
 }
 
-/* 6+7 — per-tab memory and park reclaim (10 visited tabs). */
 {
   const rss1 = rssMb()
   Bun.gc(true)
-  // Heap baseline before the tabs exist. The reclaim metric below is a
-  // SELF-NORMALIZING ratio — freed / the growth these 10 tabs caused —
-  // because %-of-total-heap made the denominator ambient (daemon server,
-  // earlier probes, load-driven allocation) and bimodal across machines.
   const heapBase = heapMb()
   let unsubs: (undefined | (() => void))[] = []
   for (let i = 0; i < 10; i++) {
@@ -234,16 +200,7 @@ const reg = new PtyRegistry()
   await sleep(300)
   Bun.gc(true)
   const heapHot = heapMb()
-  // Fast-forward the sweep clock past the quiet gate: the fill finished
-  // seconds ago (the shells really are idle), but parkIdle refuses to park
-  // anything with output inside PARK_QUIET_MS — passing a future `now` is
-  // the test-only clock injection the sweep API already exposes. Without
-  // it NOTHING parks here and the metric degenerates into measuring GC
-  // laziness — the bimodal 2%-vs-52% flake this probe had.
   reg.parkIdle(0, Date.now() + PARK_QUIET_MS + 1000)
-  // Multi-sample after repeated GC cycles; parked shells release their
-  // rings asynchronously, so take the median of settled readings instead
-  // of one point sample.
   const parked: number[] = []
   for (let i = 0; i < 3; i++) {
     Bun.gc(true)
@@ -257,7 +214,6 @@ const reg = new PtyRegistry()
   record("park-heap-reclaim-pct-min", ((heapHot - heapParked) / grown) * 100, "%")
 }
 
-/* Teardown pty sandbox before the (long) compile. */
 for (const key of [
   "perf::warmup",
   "perf::spawn",
@@ -266,14 +222,10 @@ for (const key of [
 ]) {
   try {
     reg.acquire(key, "/tmp", { command: ["/bin/bash"] }).kill()
-  } catch {
-    /* already gone */
-  }
+  } catch {}
 }
 await sleep(300)
 
-/* 8+9 — standalone binary: compile time + size (the release artifact and
- * the native-addon red line — a dep that breaks `--compile` fails here). */
 if (!FAST) {
   const t0 = performance.now()
   const proc = Bun.spawnSync(["bun", "run", "scripts/compile.ts"], { cwd: PKG_ROOT, stdout: "ignore", stderr: "pipe" })
@@ -281,8 +233,6 @@ if (!FAST) {
   record("binary-compile-ms", performance.now() - t0, "ms")
   const bin = join(PKG_ROOT, "release-bin/rove")
   record("binary-size-mb", statSync(bin).size / 1048576, "MB")
-  // The native-addon red line trips at RUNTIME import, not at bundling —
-  // the compiled artifact must actually start.
   const smoke = Bun.spawnSync([bin, "--version"], { stdout: "ignore", stderr: "pipe" })
   if (smoke.exitCode !== 0) throw new Error(`compiled binary won't start:\n${smoke.stderr.toString().slice(-800)}`)
 }

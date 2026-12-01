@@ -1,9 +1,3 @@
-/**
- * PR evidence is additive: calling a UI change a bug fix never waives it.
- * The one waiver is explicit and must carry a reason the reviewer can judge —
- * `ui-evidence: none — <reason>` — for UI-source changes that cannot change
- * a frame (a dropped import, a type moved to another module).
- */
 export function validateUiEvidence(files, body) {
   const ui = files.some((file) => /^(packages\/rove\/src\/(tui|tui-react)\/|packages\/rove-harness\/src\/)/.test(file))
   if (!ui) return []
@@ -28,7 +22,6 @@ export function validateUiEvidence(files, body) {
 
 export async function checkPullRequest({ github, context, core }) {
   const request = { ...context.repo, pull_number: context.payload.pull_request.number }
-  // Read the current body, including on reruns after a description edit.
   const { data: pr } = await github.rest.pulls.get(request)
   const files = await github.paginate(github.rest.pulls.listFiles, { ...request, per_page: 100 })
   const paths = files.flatMap((file) => [file.filename, ...(file.previous_filename ? [file.previous_filename] : [])])

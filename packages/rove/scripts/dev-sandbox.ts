@@ -1,27 +1,3 @@
-/**
- * Dev sandbox -- run rove against a throwaway home instead of production.
- *
- *   bun dev:sandbox                          # TUI, shared default sandbox home
- *   bun dev:sandbox run api list             # any rove argv in the sandbox env
- *   bun dev:sandbox run plugin link <dir>    # plugins register into THIS home's registry
- *   bun dev:sandbox --name ex-a run …        # named instance: own home/daemon/port
- *   bun dev:sandbox --name ex-a smoketest    # plugin-event end-to-end self-check
- *   bun dev:sandbox [--name x] seed          # a few tasks, each with a chat tab
- *   bun dev:sandbox [--name x] home|reset
- *   bun dev:sandbox sweep                    # stop every sandbox idle past the TTL
- *
- * A named instance (`--name`) lives under `.dev-sandbox/named/<name>/home`
- * with its own daemon, PTY host, plugin registry, and a stable per-name web
- * port -- so parallel tasks each sandbox their own plugins without colliding
- * with each other or the shared default home. Plugin configuration needs no
- * special verbs: `run plugin link/install/…` is the ordinary plugin CLI
- * running with the sandbox HOME_DIR, and the sandbox daemon file-watches its
- * registry, so links apply live.
- *
- * Daemons and PTY hosts outlive this script, so every invocation refreshes its
- * own lease and stops the sandboxes whose lease has lapsed (dev-sandbox-lease.ts).
- */
-
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { mkdir } from "node:fs/promises"
@@ -53,10 +29,6 @@ async function gitCommonDir(): Promise<string> {
 }
 
 async function sandboxBase(): Promise<string> {
-  // Share one dev sandbox across git worktrees. `git-common-dir` points at
-  // the primary checkout's `.git`, even when this script runs from a Rove
-  // task worktree, so every sandbox run sees the same task store. Named
-  // instances nest under the same root, one home per name.
   return join(dirname(await gitCommonDir()), "packages", "rove", ".dev-sandbox")
 }
 
@@ -110,8 +82,6 @@ await mkdir(home, { recursive: true })
 const label = name ? `dev:sandbox ${name}` : "dev:sandbox"
 console.error(`[rove ${label}] home: ${home}`)
 
-// Isolate the sandbox daemon's home and sockets from production. Both env
-// namespaces are stamped so a child wrapper cannot revive an ambient value.
 const env = sandboxChildEnv(home, process.env)
 
 if (mode === "reset") {
@@ -137,22 +107,6 @@ function runRove(argv: readonly string[], stdio: "inherit" | "pipe" = "inherit")
   return { code: r.status ?? 1, stdout: (r.stdout as string | null) ?? "" }
 }
 
-/**
- * Fill an empty sandbox with tasks that look like a sandbox someone has been
- * USING: a couple of repos' worth of work, each task carrying a chat tab.
- *
- * A bare `add` creates a task with no tabs, which is a shape the product never
- * produces on its own -- a task comes into existence by starting a session. A
- * sandbox seeded that way shows childless rows and reads as a mock-up, so each
- * task here opens a real engine tab. The prompt is deliberately trivial: it
- * exists to make the engine boot and register the tab, not to produce work.
- */
-/**
- * The repo a seed cuts its tasks from. Seeding from the developer's own
- * checkout registered worktrees and branches in the REAL repository, and
- * `reset` could not undo that (it stops processes, not git). A throwaway repo
- * inside the sandbox keeps every worktree, branch and commit sandbox-owned.
- */
 function fixtureRepo(home: string): string {
   const dir = join(home, "fixture-repo")
   if (existsSync(join(dir, ".git"))) return dir
@@ -170,7 +124,6 @@ function fixtureRepo(home: string): string {
   return dir
 }
 
-/** Reset: the fixture repo (and the worktrees the sandbox cut from it) goes. */
 function dropFixtureRepo(home: string): void {
   rmSync(join(home, "fixture-repo"), { recursive: true, force: true })
 }
@@ -207,13 +160,6 @@ async function seed(): Promise<never> {
 
 if (mode === "seed") await seed()
 
-/**
- * End-to-end plugin-event self-check: link the SDK's hello-events example
- * into this sandbox's registry, boot a fresh daemon, fire `task.created`
- * (via `api add`) then `issue.changed` (via `issue-create`), and assert the
- * hook recorded both. Proves the whole chain -- registry, PluginHost, event
- * dispatch, env contract -- before a task builds anything on top.
- */
 async function smoketest(): Promise<never> {
   const repoRoot = dirname(await gitCommonDir())
   const exampleDir = join(repoRoot, "packages", "rove-plugin-sdk", "examples", "hello-events")
@@ -224,7 +170,6 @@ async function smoketest(): Promise<never> {
   }
   const eventsFile = join(pluginStateDir("examples.hello-events", home), "events.jsonl")
 
-  // A scratch git repo -- the issue store keys by git common dir.
   const repo = join(home, "smoke-repo")
   if (!existsSync(join(repo, ".git"))) {
     await mkdir(repo, { recursive: true })
@@ -238,16 +183,13 @@ async function smoketest(): Promise<never> {
     }
   }
 
-  // The hook is an async spawned process; poll its output file.
   const seen = async (event: string): Promise<boolean> => {
     const deadline = Date.now() + 15_000
     while (Date.now() < deadline) {
       try {
         const lines = readFileSync(eventsFile, "utf8").trim().split("\n")
         if (lines.map((l) => JSON.parse(l) as { event: string }).some((e) => e.event === event)) return true
-      } catch {
-        /* not written yet */
-      }
+      } catch {}
       await new Promise((r) => setTimeout(r, 250))
     }
     return false
@@ -258,19 +200,10 @@ async function smoketest(): Promise<never> {
     process.exit(1)
   }
 
-  // Fresh daemon so the just-linked registry loads at startup. Truncate the
-  // hook's output first: the file is append-only and the sandbox home
-  // survives `reset`, so a previous run's lines would satisfy every poll
-  // below and the check would pass without the daemon emitting anything.
   await stopSandbox(home)
   mkdirSync(dirname(eventsFile), { recursive: true })
   writeFileSync(eventsFile, "")
 
-  // `task.created` FIRST and deliberately: it is snapshot-derived, so it is
-  // the one the plugin host can lose to the reducer's baseline rule if the
-  // daemon's bus cache is not replayed into it at host start. `issue.changed`
-  // is direct-reported and would pass either way -- it cannot stand in.
-  // A shell, not the sandbox's default engine: the check is the event, not an agent.
   const added = runRove(
     [
       "api",
@@ -288,7 +221,6 @@ async function smoketest(): Promise<never> {
   if (added.code !== 0) fail(`api add exited ${added.code}`)
   if (!(await seen("task.created"))) fail(`no task.created in ${eventsFile} after 15s`)
 
-  // The issue store belongs to the Kanban mod, which a fresh home does not have.
   setBuiltinModInstalled("kanban", true, home)
   const created = runRove(["api", "issue-create", "--repo", repo, "--title", `smoke ${Date.now()}`], "pipe")
   if (created.code !== 0) fail(`issue-create exited ${created.code}`)
@@ -303,10 +235,7 @@ async function smoketest(): Promise<never> {
 
 if (mode === "smoketest") await smoketest()
 
-// Alive means in use: a TUI or `--web` bridge can sit here for longer than the TTL.
 if (leased) setInterval(() => touchLease(leases, home), LEASE_HEARTBEAT_MS)
-// `run` with argv execs that rove command in the sandbox env; bare `run`
-// starts the TUI, exactly as before.
 const child = Bun.spawn([process.execPath, "--conditions=browser", "./src/cli/rove.ts", ...roveArgs], {
   cwd: process.cwd(),
   env,

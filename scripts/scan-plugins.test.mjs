@@ -17,7 +17,6 @@ id = "claude-code"
 title = "Claude Code (demo)"
 `
 
-/** Raw GitHub search shapes — what fetchTopicRepos maps, not what it returns. */
 const demoRepo = {
   full_name: "zeta-labs/rove-plugin-demo-engine",
   html_url: "https://github.com/zeta-labs/rove-plugin-demo-engine",
@@ -31,7 +30,6 @@ const collectionRepo = {
 const DEMO = demoRepo.full_name
 const COLLECTION = collectionRepo.full_name
 
-/** The row input renderPage takes, the way fetchTopicRepos+fetchManifest build it. */
 const resolved = (repo, manifest) => ({
   fullName: repo.full_name,
   url: repo.html_url,
@@ -39,7 +37,6 @@ const resolved = (repo, manifest) => ({
   manifest,
 })
 
-/** A fetch stub serving the search endpoint and raw manifests, like GitHub. */
 function stubFetch({ items, manifests = {}, incomplete_results = false, total_count = items.length }) {
   return async (url) => {
     if (url.startsWith("https://api.github.com/search/repositories")) {

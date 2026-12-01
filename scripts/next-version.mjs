@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-// Version for the `next` channel: `<next stable version>-next.<N>`.
-//
-// "Next stable version" is what `changeset version` would produce for
-// @sma1lboy/rove from the pending .changeset/*.md (highest bump wins), or
-// current+patch when none name it. A prerelease ranks BELOW its release, so
-// when that version really ships every `next` build of it is older.
-//
-//   node scripts/next-version.mjs <N> [--changeset-dir <dir>] [--base <x.y.z>]
-//   node scripts/next-version.mjs --notes <version> [--changeset-dir <dir>]
-//
-// Prints the version, or with --notes the Releases-page entry for that build:
-// the changesets in --changeset-dir, which next.yml fills with the ones the build
-// adds. Pure: touches nothing, so it dry-runs locally.
 
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
@@ -19,7 +6,6 @@ import { join } from "node:path"
 const PACKAGE = "@sma1lboy/rove"
 const RANK = { patch: 1, minor: 2, major: 3 }
 
-/** Highest bump type the changesets in `files` ({name, text}) ask of `pkg`; null when none do. */
 export function pendingBump(files, pkg = PACKAGE) {
   let best = null
   for (const { text } of files) {
@@ -44,7 +30,6 @@ export function nextVersion(base, files, n) {
   return `${bumpVersion(base, pendingBump(files) ?? "patch")}-next.${n}`
 }
 
-/** The Releases-page body for a `next` build: what it is, how to get it, and the changes in `files`. */
 export function nextNotes(version, files, pkg = PACKAGE) {
   const stable = version.split("-")[0]
   const changes = files

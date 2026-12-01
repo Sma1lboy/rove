@@ -1,19 +1,4 @@
 #!/usr/bin/env bun
-/**
- * Regenerate `src/engine/tier-rubric.generated.ts` from
- * `docs/design/auto-routing/`.
- *
- *   bun run build:rubric
- *
- * Run it after editing the handbook, the shots, or `jev-head.py`'s literals,
- * and commit the result. The generated module is checked in because the
- * published CLI ships `src/` and not `docs/` — a runtime read would be a file
- * that is not in the package.
- *
- * `test/engine/tier-rubric-generated.test.ts` re-runs the same assembly over
- * the same sources in CI and fails when the committed file has drifted, so
- * forgetting this step is a red test rather than a prompt nobody reviewed.
- */
 
 import { readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -70,10 +55,6 @@ function emit(): string {
 
 if (import.meta.main) {
   writeFileSync(OUT, emit(), "utf8")
-  // Hand the result to the repo's own formatter rather than teaching this
-  // script biome's rules: the generated file is linted like every other file
-  // in `src/`, so the two must agree, and only one of them can be the
-  // authority on what "formatted" means.
   const format = Bun.spawnSync(
     [join(repoRoot, "node_modules", ".bin", "biome"), "check", "--write", "--config-path", repoRoot, OUT],
     { cwd: repoRoot, stdout: "pipe", stderr: "pipe" },

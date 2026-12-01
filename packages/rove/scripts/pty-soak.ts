@@ -1,14 +1,3 @@
-/**
- * Endurance probe for Hosted PTY parking and wake restoration.
- *
- * This deliberately runs outside CI: it creates 1–100 real hosted shell
- * sessions in a throwaway home, drives long output through each, then repeats
- * the "hide → serialize → output while hidden → wake" path. It fails only on
- * lost screen markers or a missing exact-delta wake, never wall-clock time.
- *
- *   bun run pty:soak -- --tabs=50 --cycles=5 --lines=1200
- */
-
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"

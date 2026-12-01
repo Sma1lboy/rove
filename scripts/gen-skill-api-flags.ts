@@ -1,25 +1,4 @@
 #!/usr/bin/env bun
-/**
- * Render the flag tables in the agent skill's `references/api-flags.md` from
- * the verb specs the binary itself serves through `rove api schema`.
- *
- * The second layer of the skill (SKILL.md → this reference → `schema`) used to
- * be a hand-written table, and it drifted: `routine-create --persistent-session`
- * and `routine-runs`' `revived`/`deferred` statuses shipped for weeks with the
- * reference listing none of them, so an agent reading the skill concluded
- * routines can only spawn a task per run. Layering does not fix that; deriving
- * does.
- *
- * Only the fenced blocks between `<!-- generated:begin <groups> -->` and
- * `<!-- generated:end -->` are owned here — the prose around them stays
- * authored, because "what `--precheck` is FOR" is not in any spec. Each
- * marker names the {@link VerbGroup} ids that section covers, so the
- * section↔group mapping lives in the document instead of in a second table
- * here that could disagree with it.
- *
- *   bun scripts/gen-skill-api-flags.ts            # rewrite both skill copies
- *   bun scripts/gen-skill-api-flags.ts --check    # exit 1 if stale (CI/test)
- */
 
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -30,38 +9,20 @@ import { VERBS } from "../packages/rove-api/src/cli/api/verbs.ts"
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url))
 
-/** Canonical skill first; every other path is a byte copy of it. */
 export const REFERENCE_PATHS = [
   join(ROOT, ".agents/skills/rove/references/api-flags.md"),
   join(ROOT, "claude-plugin/skills/rove/references/api-flags.md"),
 ]
 
-/** The command a stale check tells the reader to run. */
 const FIX_COMMAND = "bun scripts/gen-skill-api-flags.ts"
 
 const BEGIN = /^<!-- generated:begin (.+?) -->$/
 const END = "<!-- generated:end -->"
 
-/** Where a wrapped flag list resumes, and the column budget it wraps at. */
 const WRAP_COLS = 90
 
-/**
- * Flag pairs that are ONE choice, not two flags. `--prompt` is marked required
- * on the spec but `--prompt-file` satisfies it, so rendering them as separate
- * tokens would tell an agent to pass both. This is the only such pair on the
- * surface; a second one belongs here rather than in a general rule, because
- * nothing in `FlagSpec` distinguishes "alternate" from "also allowed".
- */
 const ALTERNATES: ReadonlyArray<readonly [string, string]> = [["prompt", "prompt-file"]]
 
-/**
- * `--name{a|b}(REQ)` / `--name(default)` / `--name <a,b,c>` — the reference's
- * notation. Metavar placeholders (PATH, ID, TEXT…) are dropped: the flag name
- * already says what they say, and printing them on all ~90 flags is the noise
- * the hand-written table was avoiding. A placeholder that carries SYNTAX
- * rather than a type — it contains a separator, e.g. `claude:2,codex:1` —
- * survives, because that shape is not guessable from the name.
- */
 function renderFlag(f: FlagSpec): string {
   const values = f.type === "enum" && f.values ? `{${f.values.join("|")}}` : ""
   const marker = f.required ? "(REQ)" : f.default !== undefined ? `(${f.default})` : ""
@@ -82,8 +43,6 @@ function renderFlags(verb: VerbSpec): string[] {
   return verb.flags.filter((f) => !dropped.has(f.name)).map((f) => fused.get(f.name) ?? renderFlag(f))
 }
 
-/** One `verb  flags…` line, wrapped at {@link WRAP_COLS} with continuations
- *  indented to the flag column so a long verb still reads as one row. */
 function renderVerb(verb: VerbSpec, column: number): string[] {
   const tokens = renderFlags(verb)
   if (tokens.length === 0) return [verb.name.padEnd(column) + "(none)"]
@@ -104,8 +63,6 @@ function renderVerb(verb: VerbSpec, column: number): string[] {
   return lines
 }
 
-/** The fenced block for one section — every verb in the named groups, in the
- *  canonical {@link VERBS} order so this listing agrees with `schema`'s. */
 export function renderGroups(groups: readonly VerbGroup[]): string {
   const verbs = VERBS.filter((v) => groups.includes(v.group))
   if (verbs.length === 0) throw new Error(`no verbs in group(s): ${groups.join(", ")}`)
@@ -124,13 +81,6 @@ function parseGroups(raw: string): VerbGroup[] {
   })
 }
 
-/**
- * group id → the section that documents it, named the way SKILL.md's signpost
- * table cites it: the `## ` heading with any parenthetical stripped, so
- * `## issues (daemon-owned)` is cited as `issues`. Derived from the same
- * markers the blocks are, which is what lets a test assert that every group
- * the binary serves has a row an agent can find it by.
- */
 export function sectionsByGroup(source: string): Map<VerbGroup, string> {
   const map = new Map<VerbGroup, string>()
   let heading = ""
@@ -146,17 +96,12 @@ export function sectionsByGroup(source: string): Map<VerbGroup, string> {
   return map
 }
 
-/** One drifted region, described the way a reader needs to act on it. */
 export interface StaleRegion {
-  /** The marker's group list, e.g. `create,edit,lifecycle`. */
   readonly groups: string
-  /** Lines the file has that the specs do not — usually a renamed verb. */
   readonly stray: string[]
-  /** Lines the specs have that the file does not — the missing flags. */
   readonly missing: string[]
 }
 
-/** Human-readable: names the group AND the verb lines that moved. */
 export function describeStale(regions: readonly StaleRegion[]): string {
   return regions
     .map((r) => [`[${r.groups}]`, ...r.stray.map((l) => `  - ${l}`), ...r.missing.map((l) => `  + ${l}`)].join("\n"))
@@ -165,13 +110,10 @@ export function describeStale(regions: readonly StaleRegion[]): string {
 
 export interface RegenResult {
   readonly text: string
-  /** Regions whose block changed, for the stale message. */
   readonly stale: StaleRegion[]
-  /** Every group id claimed by a marker, so callers can assert coverage. */
   readonly covered: VerbGroup[]
 }
 
-/** Replace each generated region in place; everything else survives byte-for-byte. */
 export function regenerate(source: string): RegenResult {
   const lines = source.split("\n")
   const out: string[] = []
