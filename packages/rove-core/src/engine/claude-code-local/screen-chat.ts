@@ -1,9 +1,3 @@
-/**
- * Claude Code's screen as conversation blocks. Its layout: `❯` on a tinted band is what the user sent, `⏺` starts
- * a reply or a tool call (the dot's colour says running, done or failed), `⎿` hangs a call's result under it, a
- * grey unmarked line summarises folded calls, and the prompt sits between two rules above the footer. Pure.
- */
-
 import type {
   ScreenBlock,
   ScreenChat,
@@ -19,10 +13,8 @@ const STATUS = /^[✻✢✳✶✽✺✹·*∗] \S/
 const TOOL = /^⏺ ([A-Za-z][\w.:\- ]*?)\((.*)$/
 const ITEM = /^(\s*)([-•]|\d+[.)]) /
 const DIFF = /^\s*(\d+) ([+-])(.*)$/
-/** A key hint the engine hangs on a line: "(ctrl+o to expand)". */
 const HINT = /\s*\((?:ctrl|shift|alt|esc)\b[^)]*\)\s*$/i
 const CJK = /[⺀-鿿　-〿＀-￯]/
-/** Columns before a block's words: the marker and its space, or the indent of a continued row. */
 const LEAD = 2
 
 const textOf = (row: ScreenRow): string => row.map((run) => run.text).join("")
@@ -33,7 +25,6 @@ function rgb(color: string | undefined): readonly [number, number, number] | nul
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
-/** A colour with a hue, as against the theme's blacks, whites and greys. */
 function hued(color: string | undefined): boolean {
   if (!color) return false
   const v = rgb(color)
@@ -41,7 +32,6 @@ function hued(color: string | undefined): boolean {
   return Math.max(...v) - Math.min(...v) >= 24
 }
 
-// ponytail: "grey" is a brightness band, right for Claude's dark and light themes; read the theme's own subtle colour if a theme breaks it.
 function grey(run: { fg?: string; dim?: true }): boolean {
   if (run.dim) return true
   const v = rgb(run.fg)
@@ -52,22 +42,18 @@ function grey(run: { fg?: string; dim?: true }): boolean {
 
 const inked = (row: ScreenRow) => row.filter((run) => run.text.trim() !== "")
 const allGrey = (row: ScreenRow): boolean => inked(row).length > 0 && inked(row).every(grey)
-/** A folded-calls line starts in the grey ink; a count in it may carry its own colour ("1 failed"). */
 const greyLed = (row: ScreenRow): boolean => {
   const first = inked(row)[0]
   return first?.fg !== undefined && grey(first)
 }
-/** A pill the engine floats over a row ("Jump to bottom"): a grey-backed run on a row that is not the user's band. */
 const unpilled = (row: ScreenRow): ScreenRow =>
   row[0]?.bg === undefined ? row.filter((run) => run.bg === undefined || hued(run.bg)) : row
-/** A file line the engine numbers in dim ink: its number, and the line after it. */
 function numbered(row: ScreenRow): { no: string; text: string } | null {
   const lead = row.findIndex((run) => run.text.trim() !== "")
   const first = row[lead]
   if (!first?.dim || !/^\s*\d+\s*$/.test(first.text)) return null
   return { no: first.text.trim(), text: textOf(row.slice(lead + 1)).trimEnd() }
 }
-/** A summary line between blocks: grey, unmarked, at the reply's own indent, after a blank row. */
 const NOTE_INDENT = /^ {2}\S/
 const banded = (row: ScreenRow): boolean => row[0]?.bg !== undefined
 const diffTint = (row: ScreenRow): "add" | "del" | null => {
@@ -82,7 +68,6 @@ function append(into: ScreenInline[], piece: ScreenInline): void {
   else if (piece.text !== "") into.push(piece)
 }
 
-/** The styled words of a row between two character offsets, trimmed. */
 function inlineOf(row: ScreenRow, from: number, to = Number.POSITIVE_INFINITY): ScreenInline[] {
   const out: ScreenInline[] = []
   let at = 0
@@ -102,7 +87,6 @@ function inlineOf(row: ScreenRow, from: number, to = Number.POSITIVE_INFINITY): 
   return out
 }
 
-/** A wrapped row joined to the words before it: a space between, none inside CJK text. */
 function join(into: ScreenInline[], more: readonly ScreenInline[]): void {
   const before = into.at(-1)?.text.at(-1) ?? ""
   const after = more[0]?.text[0] ?? ""
@@ -137,7 +121,6 @@ function tableOf(rows: readonly ScreenRow[]): ScreenPart {
   return { kind: "table", rows: out }
 }
 
-/** A reply's rows as paragraphs, list items, code and tables. */
 function partsOf(rows: readonly ScreenRow[]): ScreenPart[] {
   const parts: ScreenPart[] = []
   let open: ScreenInline[] | null = null
@@ -147,7 +130,6 @@ function partsOf(rows: readonly ScreenRow[]): ScreenPart[] {
     const last = parts.at(-1)
     if (text === "") {
       open = null
-      // A blank line inside code stays in it when more code follows.
       if (last?.kind === "code" && rows.slice(i + 1).some((r) => textOf(r).trim() !== ""))
         parts.push({ kind: "code", lines: [] })
       continue
@@ -160,7 +142,6 @@ function partsOf(rows: readonly ScreenRow[]): ScreenPart[] {
       i = stop
       continue
     }
-    // ponytail: code is a row with a syntax-palette colour, plus the rows right under one; unhighlighted code reads as a paragraph.
     const code = row.some((run) => /^p\d+$/.test(run.fg ?? "")) || (last?.kind === "code" && !open)
     if (code) {
       if (last?.kind === "code") parts[parts.length - 1] = { kind: "code", lines: [...last.lines, text] }
@@ -215,13 +196,8 @@ const newTool = (name: string, arg: string, state: Tool["state"]): Draft => ({
   hung: false,
 })
 
-/** How many of the engine's own rows are looked through above the prompt for its status line. */
 const OWN_ROWS = 4
 
-/**
- * Where the conversation ends. Between it and the prompt's two rules the engine draws rows of its own: its
- * status line at the left edge, a tip hung under that, and notices set against the right edge.
- */
 function frame(rows: readonly ScreenRow[]): { end: number; status: ScreenChat["status"] } {
   const rules = rows.flatMap((row, i) => (RULE.test(textOf(row)) ? [i] : []))
   if (rules.length < 2) return { end: rows.length, status: null }
@@ -235,7 +211,6 @@ function frame(rows: readonly ScreenRow[]): { end: number; status: ScreenChat["s
     if (text.trim() === "") continue
     seen++
     if (STATUS.test(text)) return { end: i, status: { text: text.slice(2).trim(), working: text.includes("…") } }
-    // ponytail: a row of the conversation that is indented and runs to the last column reads as a notice; none has been seen.
     const notice = /^\s{4,}/.test(text) && text.length >= width - 2
     if (!notice && !/^\s*⎿/.test(text)) break
     if (notice) end = i
@@ -280,7 +255,6 @@ export function parseClaudeScreen(rows: readonly ScreenRow[]): ScreenChat {
     if (hang) {
       let tool = cur?.kind === "tool" ? cur : null
       if (!tool) {
-        // A grey line with a result under it is a call shown by what it is doing.
         const made = newTool("", cur?.kind === "note" ? cur.text : "", "running")
         if (cur?.kind === "note") drafts.pop()
         drafts.push(made)
@@ -320,9 +294,7 @@ export function parseClaudeScreen(rows: readonly ScreenRow[]): ScreenChat {
   const blocks = drafts.flatMap((draft): ScreenBlock[] => {
     if (draft.kind === "note") return [draft]
     if (draft.kind === "tool") {
-      // A result with no call above it started off screen.
       if (draft.tool.name === "" && draft.tool.arg === "") return []
-      // In a diff, a context line sits one column in, under the signs.
       const signed = draft.diff.some((line) => line.kind !== "ctx")
       const diff = signed
         ? draft.diff.map((line) => (line.kind === "ctx" ? { ...line, text: line.text.replace(/^ /, "") } : line))
