@@ -28,6 +28,7 @@ export const HOSTED_THEMES = [
 export const hostedThemeUrl = (name: string): string => `https://rove.run/themes/${name}.json`
 
 export const HOSTED_THEME_PACKAGES = [
+  "mahjong",
   "receipt",
   "status-inspector",
   "subway",
