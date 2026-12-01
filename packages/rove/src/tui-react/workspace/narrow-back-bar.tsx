@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The narrow layout's way back to the task list: the sidebar is off screen
- * there, so the content pane carries a clickable `‹ Tasks` row that names the
- * live `focus.sidebar` chord (rebound shows its cap, unbound drops).
- */
 
 import { TextAttributes } from "@opentui/core"
 import { formatChord } from "@sma1lboy/rove-client/keys/chord-glyphs.ts"
@@ -21,7 +16,6 @@ export function NarrowBackBar(props: { readonly onBack: () => void }) {
       flexShrink={0}
       gap={2}
       paddingLeft={1}
-      // The content pane's own mouse-up focuses the workspace; it must not win.
       onMouseUp={(evt) => {
         evt.stopPropagation()
         props.onBack()

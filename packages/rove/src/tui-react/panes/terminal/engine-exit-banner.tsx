@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * "Engine exited" strip over the terminal: the engine is gone and only its
- * keepAlive shell is left, so the pane names the three ways out. Each action
- * is a click target, and advertises the chord the keymap currently binds to it.
- */
 
 import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import { shortcutCaption } from "@sma1lboy/rove-client/keys/shortcut-reveal.ts"
@@ -13,20 +8,15 @@ import { useT } from "../../i18n"
 import { currentBindingReachability, useBindingStackVersion } from "../../lib/keymap"
 
 export interface EngineExit {
-  /** The engine's exit code, when the daemon recorded one. */
   readonly code: number | null
-  /** Relaunch the engine in this tab (resuming its conversation where the engine can). */
   readonly onRetry: () => void
-  /** Absent = the host cannot open Settings from here; the action is not offered. */
   readonly onSettings?: () => void
   readonly onAnotherEngine: () => void
-  /** Move this conversation to another engine, carrying its context. */
   readonly onContinueInEngine: () => void
 }
 
 function Action(props: { label: string; bindingId?: string; onPress: () => void; onRequestFocus?: () => void }) {
   const { theme } = useTheme()
-  // Reachability changes with focus and rebinds, not with props.
   useKeymapVersion()
   useBindingStackVersion()
   const caption = props.bindingId
@@ -70,7 +60,6 @@ export function EngineExitBanner(props: EngineExit & { onRequestFocus?: () => vo
       columnGap={2}
       paddingLeft={1}
       paddingRight={1}
-      // The pane's selection handlers must not start a drag under a click on the strip.
       onMouseDown={(event) => event.stopPropagation()}
       onMouseUp={(event) => event.stopPropagation()}
     >
@@ -102,11 +91,8 @@ export function EngineExitBanner(props: EngineExit & { onRequestFocus?: () => vo
   )
 }
 
-/** The tab's engine hit a usage limit: a one-line strip offering the move to another engine. Hidden by the host once the state leaves `rate_limited`. */
 export interface UsageLimit {
-  /** Move this conversation to another engine, carrying its context. */
   readonly onContinueInEngine: () => void
-  /** Hide the strip for this limit episode. */
   readonly onDismiss: () => void
 }
 

@@ -19,7 +19,6 @@ export function firstTaskRepo(cwd: string): string | null {
 
 export function FirstTaskStart(props: {
   env: WelcomeEnv
-  /** The welcome pane's focus-aware new-task cap. */
   newTaskKey: string
   onCreate: (repo: string, result: QuickTaskResult) => void
 }) {

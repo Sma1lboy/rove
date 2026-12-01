@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The file tree's scrolling body: four states (no worktree / git error /
- * empty / rows) and viewport windowing. The pane decides the cursor row; this
- * only follows it with the viewport.
- */
 
 import type { ScrollBoxRenderable } from "@opentui/core"
 import { useEffect, useState } from "react"
@@ -21,29 +16,19 @@ export function FileTreeBodyView(props: {
   readonly statWidths: StatWidths
   readonly pathBudget: number
   readonly onActivate: (row: Row, index: number) => void
-  /** `null` renders the "no task" placeholder instead of a list. */
   readonly worktreePath: string | null
   readonly error: string | null
-  /** The active tab's git read has landed — tells an empty list from a pending one. */
   readonly loaded: boolean
   readonly tab: "all" | "changes"
-  /** The `/` query has text: the rows are its results. */
   readonly searching?: boolean
 }) {
   const { theme } = useTheme()
   const t = useT()
   const { rows, cursorIndex } = props
 
-  // The scrollbox is held as STATE, not a ref: `useRowWindow` subscribes to
-  // its scrollbar, so it has to re-run when the element itself changes.
   const [scrollEl, setScrollEl] = useState<ScrollBoxRenderable | null>(null)
-  // Only visible rows mount; two spacer boxes hold the height (see `use-row-window.ts`).
   const rowWindow = useRowWindow({ scrollEl, rowCount: rows.length })
 
-  // Follow the cursor, then re-sample at once: a jump longer than one viewport
-  // would otherwise leave the off-screen window mounted and the pane blank.
-  // Keyed on `rows.length`, NOT `rows`: a fresh array every render + setState
-  // would be a render loop.
   const rowCount = rows.length
   const sample = rowWindow.sample
   useEffect(() => {
@@ -54,9 +39,7 @@ export function FileTreeBodyView(props: {
   }, [cursorIndex, rowCount, scrollEl, sample])
 
   return (
-    // Track + thumb both transparent → invisible by default but still scrollable.
     <scrollbox
-      // Stable setter: an inline ref callback detaches/reattaches every render.
       ref={setScrollEl}
       flexGrow={1}
       verticalScrollbarOptions={{ trackOptions: { foregroundColor: "transparent" } }}

@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The tree sidebar: project → Task → child Tasks. Everything starts
- * expanded; the collapse sets hold only what you folded by hand. The cursor
- * indexes one flat id list of tasks.
- */
 
 import type { BoxRenderable, ScrollBoxRenderable } from "@opentui/core"
 import { subscribeBackgroundPolls } from "@sma1lboy/rove-core/lib/background-poll.ts"
@@ -38,27 +33,18 @@ import { useTreeState } from "./use-tree-state"
 const RAIL_GUTTER = 1
 
 export type SidebarTreeProps = SidebarProps & {
-  /** Open a new conversation ("chat" — the ctrl+e picker) or a bare shell tab
-   *  in any worktree — offered by the worktree row's menu. */
   onNewTab?: (taskId: string, kind: "chat" | "shell" | "continue") => void
-  /** Narrow mode's "↩ recent" row: first navigable row; ⏎ re-enters that task. */
   recentTask?: Task | null
-  /** Filled with a reader of the task under the cursor, so the host's
-   *  sidebar-scope chords (`b`/`v`/`o`) can target the highlighted row. */
   cursorTaskIdRef?: MutableRefObject<() => string | null>
-  /** Fold the rail away. Absent = the rail renders without the control. */
   onToggleCollapsed?: () => void
 }
 
 export function SidebarTree(props: SidebarTreeProps) {
   const { theme } = useTheme()
-  // Optional: kv only adds tasks not mounted since restart; without it the tree is restart-blind.
   const kv = useOptionalKV()
   const focused = props.focused ?? true
   const dims = useTerminalSize()
 
-  // Bumps only when a git poll lands a changed value: rows poll on the shared
-  // poll clock, so an unchanged poll renders nothing.
   const [branchTick, setBranchTick] = useState(0)
   useEffect(() => subscribeBackgroundPolls(() => setBranchTick((n) => n + 1)), [])
 
@@ -81,16 +67,12 @@ export function SidebarTree(props: SidebarTreeProps) {
     return map
   }, [tree.flatIds])
 
-  // Cursor: state + ref written together so key handlers between renders read
-  // the just-set index (React commits state later).
   const [cursorIndex, setCursorIndexState] = useState(-1)
   const cursorRef = useRef(cursorIndex)
   const setCursorIndex = useCallback((next: number): void => {
     cursorRef.current = next
     setCursorIndexState(next)
   }, [])
-  // Follow an active-row change during render, so a row click lands the cursor
-  // in the selection commit instead of a nested one from the effect below.
   const [followedActive, setFollowedActive] = useState(tree.activeRowId)
   if (props.moveMode !== true && tree.activeRowId !== followedActive) {
     setFollowedActive(tree.activeRowId)
@@ -101,19 +83,13 @@ export function SidebarTree(props: SidebarTreeProps) {
     }
   }
   const flatIdsRef = useLatest(tree.flatIds)
-  // A reader, not a value: a chord in the same tick as the `j` sees the new row.
   const cursorTaskIdRef = props.cursorTaskIdRef
   useEffect(() => {
     if (!cursorTaskIdRef) return
     cursorTaskIdRef.current = () => cursorTaskIdOf(flatIdsRef.current[cursorRef.current])
   }, [cursorTaskIdRef])
 
-  // Follow the active row when selection moves from elsewhere (F7, inbox).
-  // EDGE-triggered on the active row CHANGING: flatIds rebuilds every 2s tick
-  // and engine push, and re-anchoring then would yank a j/k-walking cursor.
-  // Clamps run on every list change so a shrunken list can't strand it.
   const prevActiveRef = useRef<string | null>(null)
-  // The row under the cursor LAST render; reorders follow its identity.
   const cursorRowIdRef = useRef<string | null>(null)
   const wasSearching = useRef(false)
   const moveMode = props.moveMode === true
@@ -121,7 +97,6 @@ export function SidebarTree(props: SidebarTreeProps) {
     const leavingSearch = wasSearching.current && !search.active
     wasSearching.current = search.active
     const ids = tree.flatIds
-    // An external selection wins outside move mode; otherwise retain the cursor's row.
     if (moveMode || tree.activeRowId === prevActiveRef.current) {
       const wanted = cursorRowIdRef.current
       const at = wanted === null ? -1 : ids.indexOf(wanted)
@@ -145,25 +120,19 @@ export function SidebarTree(props: SidebarTreeProps) {
     if (cursorRef.current >= ids.length) setCursorIndex(Math.max(0, ids.length - 1))
     else if (cursorRef.current < 0 && ids.length > 0) setCursorIndex(at >= 0 ? at : 0)
   }, [tree.flatIds, tree.activeRowId, moveMode, search.active, setCursorIndex])
-  // Deps-less on purpose: runs after every commit, so when the follow effect
-  // fires on a flatIds change it reads the PREVIOUS render's row id.
   useEffect(() => {
     cursorRowIdRef.current = tree.flatIds[cursorRef.current] ?? null
   })
 
-  // Top match on every search keystroke. Declared AFTER the follow effect so
-  // it wins while a query is open.
   useEffect(() => {
     void search.query
     if (!search.active) return
     setCursorIndex(0)
   }, [search.active, search.query, setCursorIndex])
 
-  /** A task row switches to its task; the host enters it on ⏎. */
   const recentTaskRef = useLatest(props.recentTask ?? null)
   const activateRow = useCallback(
     (rowId: string): void => {
-      // The "↩ recent" jump row IS its task — ⏎ re-enters that workspace.
       const recent = rowId === RECENT_ROW_ID ? recentTaskRef.current : null
       const taskId = recent ? recent.id : rowId
       props.onSelect(taskId)
@@ -184,7 +153,6 @@ export function SidebarTree(props: SidebarTreeProps) {
   }
   const ctrl = controllerRef.current
 
-  /** Move mode: a task row moves within its repo group; it edge-stops, no wrap. */
   const moveCursorRow = useCallback(
     (delta: -1 | 1): void => {
       const taskId = flatIdsRef.current[cursorRef.current]
@@ -212,7 +180,6 @@ export function SidebarTree(props: SidebarTreeProps) {
     actions: props,
   })
 
-  // Mode priority (menu > search > move > main) lives in the hook's `enabled` guards.
   useTreeBindings({
     focused,
     search,
@@ -229,7 +196,6 @@ export function SidebarTree(props: SidebarTreeProps) {
     onLocalMergeRequest: props.onLocalMergeRequest,
   })
 
-  // Viewport follow; rowEls is keyed by flat index.
   const scrollRef = useRef<ScrollBoxRenderable | null>(null)
   const rowElsRef = useRef<Map<number, BoxRenderable> | null>(null)
   if (rowElsRef.current === null) rowElsRef.current = new Map()
@@ -243,12 +209,10 @@ export function SidebarTree(props: SidebarTreeProps) {
 
   const outerRef = useRef<BoxRenderable | null>(null)
   const effectiveWidth = props.width ?? SIDEBAR_WIDTH
-  // One cell of air on each side, as the web's rail has: rows and their selection sit inside it.
   const innerWidth = effectiveWidth - 2 * RAIL_GUTTER
   useEffect(() => {
     const el = outerRef.current
     if (!el) return
-    // opentui's width setter force-zeroes flexShrink — restore it here.
     el.width = effectiveWidth
     el.flexShrink = 1
     el.minHeight = 0
@@ -283,8 +247,6 @@ export function SidebarTree(props: SidebarTreeProps) {
       minHeight={0}
       flexDirection="column"
       backgroundColor={theme.backgroundPanel}
-      // 1, not 0: the neighbouring panes' top FRAME border eats their row 0,
-      // so the borderless rail needs one padding row to align with them.
       paddingTop={1}
       paddingBottom={1}
       paddingLeft={RAIL_GUTTER}
@@ -301,8 +263,6 @@ export function SidebarTree(props: SidebarTreeProps) {
       {search.active ? (
         <SidebarSearchInput query={search.query} matchCount={tree.flatIds.length} totalCount={tree.totalCount} />
       ) : null}
-      {/* Rail below the search row (owner 2026-08-02) — Kanban/Routines live
-          within the workspace you're in, so they read as children of it. */}
       <SidebarNavRail nav={props.nav ?? "terminal"} setNav={(next) => props.onNavChange?.(next)} />
       <SidebarTreeBody
         rows={tree.rows}
@@ -318,8 +278,6 @@ export function SidebarTree(props: SidebarTreeProps) {
           scrollRef.current = r
         }}
       />
-      {/* The foot, as the web's rail: each engine's quota, then one row holding
-          Settings and the fold chevron. */}
       {props.usage ? (
         <box flexShrink={0} paddingTop={1}>
           <SidebarUsageLines usage={props.usage} width={innerWidth} />
@@ -347,14 +305,12 @@ export function SidebarTree(props: SidebarTreeProps) {
           cursor={menu.cursor}
           x={menu.x}
           y={menu.y}
-          // Clamped to the screen, so it opens down and right of the pointer; the rail paints over the workspace.
           dims={dims}
           onPick={menu.pick}
           onHover={menu.hover}
           sub={menu.sub}
         />
       ) : null}
-      {/* Terminal dimensions are read so the body re-measures on resize. */}
       {dims.height < 0 ? <text>{""}</text> : null}
     </box>
   )

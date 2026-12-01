@@ -1,19 +1,7 @@
-/**
- * Pure-TUI task selection + activation. Kept outside WorkspaceRoot so the
- * create-before-snapshot path is testable without mounting the full PTY host.
- */
-
 import { errorMessage, isDiskFull, userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { TASK_DELETING_CODE, TaskDeletingError } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 
-/**
- * Toast wording by failure shape: mid-delete ("wait"), no git repo
- * (`git init` fixes it), a full disk (free space, try again), or the reason minus the worktree layer's
- * `create(): …` throw-site prefix. `TaskDeletingError` is matched by MESSAGE:
- * the daemon-side copy arrives over RPC as a plain `Error` (see
- * TASK_DELETING_CODE).
- */
 export function activationErrorMessage(
   error: unknown,
   translate: (key: string, vars?: Record<string, string>) => string,
@@ -32,7 +20,6 @@ type ActivateWorkspaceTaskOptions = {
   selectTask: (id: string) => void
   focusWorkspace: () => void
   reportError: (error: unknown) => void
-  /** `false` after the await = a newer activation superseded this one. */
   isCurrent?: () => boolean
 }
 
@@ -42,16 +29,11 @@ export async function activateWorkspaceTask(opts: ActivateWorkspaceTaskOptions, 
     opts.reportError(new TaskDeletingError(id))
     return false
   }
-  // A task on ANOTHER machine: materializing would hit the local daemon, which
-  // doesn't know the id ("task not found"). Select it and stop.
   if (task?.origin && task.origin.machineId !== "local") {
     opts.selectTask(id)
     opts.focusWorkspace()
     return true
   }
-  // A create RPC can resolve before the snapshot renders it, so an unknown task
-  // isn't proof of a bad id: materialize by the RPC id and let the daemon
-  // reject a truly missing one. `ensureWorktree` is idempotent.
   if (!task?.worktreePath) {
     try {
       await opts.ensureWorktree(id)
@@ -66,16 +48,6 @@ export async function activateWorkspaceTask(opts: ActivateWorkspaceTaskOptions, 
   return true
 }
 
-/**
- * Trust order: daemon's active task → persisted `lastActive` (a stale or
- * respawned daemon can replay a null/ancient focus) → most recently UPDATED
- * live task. Never raw array order: tasks.json leads with the oldest saved
- * repo, which lands every SSH reconnect on an untouched project.
- *
- * The recency fallback SKIPS routine sessions: a 03:00 firing makes one the
- * newest task, yet its row is folded away, so booting onto it leaves the
- * cursor on an invisible row. An explicit active/lastActive id still wins.
- */
 export function firstSelectableTask(
   tasks: readonly Task[],
   activeId: string | null,
@@ -93,7 +65,6 @@ export function firstSelectableTask(
   )
 }
 
-/** The task "back" returns to: the one open before this, while it is still listed, not archived, and not deleting. */
 export function previousTaskTarget(
   tasks: readonly Task[],
   previousId: string | null,

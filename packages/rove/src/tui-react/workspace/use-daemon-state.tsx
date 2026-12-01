@@ -1,11 +1,3 @@
-/** React subscriptions to the workspace host's daemon signals.
- *
- * Its own hook because this block is pure plumbing with no decisions in it:
- * one `useAccessor` per signal. Grouping them keeps the orchestration layer
- * from being buried under ten signal reads before it wires any behavior. The
- * rows' status glyphs read the daemon's row status (`row-status-sync.ts`),
- * not these. */
-
 import type {
   AttentionInboxItem,
   EngineLifecycleMap,
@@ -32,8 +24,6 @@ export interface UseDaemonStateResult {
 }
 
 export function useDaemonState(orchestrator: RemoteOrchestrator): UseDaemonStateResult {
-  // Machines-aware: the merged list when any machine is registered, the
-  // orchestrator's own cell otherwise (`hub-singleton.ts`).
   const tasks = useMergedTasks(orchestrator)
   const engineState = useAccessor(orchestrator.engineStateSignal())
   const engineLifecycle = useAccessor(orchestrator.engineLifecycleSignal())

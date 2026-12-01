@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The host's left rail: which sidebar renders, and its wiring. A new sidebar
- * concern lands here, not on the host. Task-lifecycle callbacks come from
- * {@link SidebarTaskCallbacks}, all REQUIRED except `onLandRequest` and `onForgetProjectRequest`.
- */
 
 import type { RowTokenMap, TaskEngineState, TaskJobState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { TaskSortMode } from "@sma1lboy/rove-client/sidebar/groups.ts"
@@ -24,9 +19,7 @@ export interface HostSidebarProps
     Readonly<Pick<SidebarTaskCallbacks, "onLandRequest" | "onForgetProjectRequest" | "onOpenScratch">> {
   readonly width: number
   readonly collapsed?: boolean
-  /** Fold / unfold. Absent = the rail renders without the control. */
   readonly onToggleCollapsed?: () => void
-  /** Which fold the strip renders; defaults to status glyphs. */
   readonly collapsedStyle?: CollapsedRailStyle
   readonly nav: SidebarNav
   readonly onNavChange: (nav: SidebarNav) => void
@@ -36,7 +29,6 @@ export interface HostSidebarProps
   readonly onActivate: (taskId: string) => void
   readonly focused: boolean
   readonly engineState?: ReadonlyMap<string, TaskEngineState>
-  /** Per-tab activity, keyed taskId → tabId: a row's landing pulse. */
   readonly engineTabState?: ReadonlyMap<string, ReadonlyMap<string, TaskEngineState>>
   readonly engineLifecycle?: ReadonlyMap<string, { readonly subagents: number }>
   readonly taskJobs?: ReadonlyMap<string, TaskJobState>
@@ -46,25 +38,19 @@ export interface HostSidebarProps
   readonly onSearchActiveChange: (active: boolean) => void
   readonly headerStatus: { label: string; emphasize: boolean }
   readonly onHeaderStatusClick: () => void
-  /** "newer version on npm" chip beside the brand text; null hides it. */
   readonly updateChip?: { label: string } | null
   readonly onUpdateChipClick?: () => void
   readonly usage?: SidebarProps["usage"]
   readonly onOpenSettings?: () => void
   readonly onFocusRequest: () => void
-  /** Narrow mode's "↩ recent" jump row target. */
   readonly recentTask?: Task | null
-  /** Global task sort mode driven by the `t` chord. */
   readonly sortMode?: TaskSortMode
-  /** Reader of the task under the tree cursor — see `SidebarTreeProps`. */
   readonly cursorTaskIdRef?: MutableRefObject<() => string | null>
 }
 
 export function HostSidebar(props: HostSidebarProps) {
   const { onFocusRequest: _rail, recentTask: _recent, ...treeProps } = props
   const { theme } = useTheme()
-  // No background path: the picker is a dialog and a shell tab needs its PTY
-  // where tabs render, so ENTER the task; its workspace claims the request.
   const newTab = useCallback(
     (taskId: string, kind: "chat" | "shell" | "continue"): void => {
       props.onActivate(taskId)
@@ -91,20 +77,14 @@ export function HostSidebar(props: HostSidebarProps) {
       flexShrink={0}
       flexDirection="column"
       backgroundColor={theme.backgroundPanel}
-      // Above the workspace: a row's menu opens at the pointer and may reach past the rail's edge.
       zIndex={1}
       onMouseUp={props.onFocusRequest}
     >
-      {/* HostSidebarProps is SidebarTreeProps plus the rail's own two props,
-          so the tree takes the rest wholesale rather than a re-listing of
-          thirty names that can silently fall out of date. */}
       <SidebarTree {...treeProps} onNewTab={newTab} recentTask={props.recentTask ?? null} />
     </box>
   )
 }
 
-/** The folded rail. Its own component so the `useSidebarGroups` hook runs
- *  only on this side of the fold's early return. */
 function CollapsedSidebar(props: {
   readonly style: CollapsedRailStyle
   readonly tasks: readonly Task[]
@@ -114,7 +94,6 @@ function CollapsedSidebar(props: {
   readonly onSelect: (taskId: string) => void
   readonly onExpand: () => void
 }) {
-  // No KV provider: tabs unknown, which the hide rules read as "never mounted".
   const kv = useOptionalKV()
   const { groups } = useSidebarGroups({
     tasks: props.tasks,

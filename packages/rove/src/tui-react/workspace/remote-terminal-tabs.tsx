@@ -1,11 +1,3 @@
-/**
- * The workspace for a task on another registered machine. Its tabs, their KV and its engines live
- * over there, so nothing here goes through `TerminalTabs` (local KV, local spawn, local turn
- * polls). The tab list is that machine's `get-task`, polled; each tab's terminal attaches that
- * machine's PTY host over the forwarded socket (`Terminal machine=…`, attach only); new and
- * closed tabs are that machine's `tab-new` / `tab-close`.
- */
-
 import { prefixAction } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import { forwardVerb, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
@@ -16,7 +8,6 @@ import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
 import { Terminal } from "../panes/terminal/Terminal"
 
-/** Tabs change on the other machine's clock; a couple of seconds is what the sidebar's host poll uses. */
 const POLL_MS = 2000
 
 async function verbOn<T>(machine: string, verb: string, params: Record<string, string>): Promise<T> {
@@ -25,7 +16,6 @@ async function verbOn<T>(machine: string, verb: string, params: Record<string, s
   return envelope.result as T
 }
 
-/** The PTY session key a tab row attaches: a viewport tab shows another task's first engine. */
 function sessionKey(taskId: string, tab: TaskTabRow & { viewOf?: string }): string {
   return tab.viewOf ? `${tab.viewOf}::tab-1` : `${taskId}::${tab.id}`
 }

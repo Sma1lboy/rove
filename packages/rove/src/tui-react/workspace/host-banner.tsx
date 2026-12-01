@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Which banner the workspace host shows, and the daemon signals that decide
- * it. Rendered in three places. The WIRING is the fragile part, so
- * `host-version-skew-banner.test.tsx` drives it through the real `WorkspaceRoot`.
- */
 
 import type { ColorInput } from "@opentui/core"
 import { type SelfRefreshInputs, planSelfRefresh } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
@@ -20,33 +15,18 @@ import { useAccessor } from "../lib/use-accessor"
 import { installSkillNow, skillMissing } from "./skill-status"
 
 export interface HostBanner {
-  /** The banner element — rendered by every one of the host's return paths. */
   readonly element: ReactNode
-  /** What `app.refresh` should do, and whether to register it. */
   readonly refresh: {
-    /** False → unregistered, so the command guide never advertises a no-op. */
     readonly available: boolean
-    /** The facts `selfRefreshAction` needs, snapshotted this render. */
     readonly inputs: SelfRefreshInputs
   }
-  /** Daemon-polled npm check for the passive update chip (`u` / click opens the page); null while `update.notify` is off. */
   readonly update: { readonly hasUpdate: boolean; readonly latest: string } | null
 }
 
-/**
- * Version skew ("new binary, stale daemon") is the ordinary result of
- * updating, since the daemon outlives `npm i -g`, and persists until a
- * restart, hence a banner. Do NOT add a disconnect banner: reconnect recovers
- * most drops in under a second, leaving nothing to act on.
- *
- * Outranking skew: this install was deleted, so no daemon can start. Latched,
- * never cleared; only a reinstall fixes it.
- */
 export function useHostBanner(orch: RemoteOrchestrator): HostBanner {
   const daemonStale = useAccessor(orch.daemonStaleSignal())
   const daemonVersion = useAccessor(orch.daemonVersionSignal())
   const update = useAccessor(orch.updateSignal())
-  // `update.notify` off hides the passive chip only; Settings' explicit check still reports.
   const notify = updateNotifyEnabled(useKV().get(UPDATE_NOTIFY_KEY))
   const staleInstall = useAccessor(orch.staleInstallSignal())
   const daemonRestarting = useAccessor(orch.daemonRestartingSignal())
@@ -75,15 +55,12 @@ export function useHostBanner(orch: RemoteOrchestrator): HostBanner {
   return { element, update: notify ? update : null, refresh: { available, inputs } }
 }
 
-/** The live `app.refresh` chord, resolved every render so rebinds show.
- *  Null when unbound → fallback copy (`update.skew.hintNoKey`). */
 function refreshChord(): string | null {
   const prefixKey = currentPrefixConfiguration().key
   const stroke = findBinding("app.refresh")?.prefixKeys?.[0]
   return prefixKey && stroke ? `${formatChord(prefixKey)} ${stroke}` : null
 }
 
-/** A whole-window page bypasses `WorkspaceFrame`, so it re-wraps the banner here. */
 export function FullWindowPage(props: {
   banner: ReactNode
   background: ColorInput

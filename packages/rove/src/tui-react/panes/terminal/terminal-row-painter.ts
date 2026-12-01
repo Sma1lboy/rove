@@ -13,7 +13,6 @@ import {
 type PaintedRow = { source: TerminalRow; cells: FrameBufferRenderable }
 
 const CLEAR = RGBA.fromValues(0, 0, 0, 0)
-/** A truecolor gradient names thousands of colors; past this the cache starts over. */
 const COLOR_CACHE_MAX = 4096
 const colorCache = new Map<number, RGBA>()
 
@@ -28,13 +27,7 @@ function rgba(color: RGB): RGBA {
   return value
 }
 
-/**
- * Retain one cell buffer per terminal row and redraw only the rows that changed. A row is drawn
- * chunk by chunk straight into its cells, at the column xterm gave it; cells no chunk covers stay
- * transparent, so the pane's own background shows through.
- */
 export class TerminalRowPainter {
-  /** Sparse: a row that has only ever been blank owns no buffer. */
   private rows: (PaintedRow | undefined)[] = []
   private cols = 0
   private colors: TerminalRenderColors | null = null
@@ -46,7 +39,6 @@ export class TerminalRowPainter {
 
   paint(source: readonly TerminalRow[], cols: number, colors: TerminalRenderColors): void {
     if (this.parent.isDestroyed) return
-    // A row buffer is exactly `cols` wide, so a new width starts over.
     if (this.cols !== cols) this.dispose()
     const invalidate = this.colors !== colors
     this.cols = cols
@@ -57,7 +49,6 @@ export class TerminalRowPainter {
       if (!row) continue
       let painted = this.rows[y]
       if (painted && painted.source === row && !invalidate) continue
-      // An empty row paints nothing (no glyphs, no bg), so a fresh slot needs no buffer.
       if (!painted && row.length === 0) continue
       if (!painted) {
         const cells = new FrameBufferRenderable(this.context, {
@@ -66,7 +57,6 @@ export class TerminalRowPainter {
           top: y,
           left: 0,
           width: cols,
-          // A terminal row occupies exactly one cell in height.
           height: 1,
           respectAlpha: true,
         })

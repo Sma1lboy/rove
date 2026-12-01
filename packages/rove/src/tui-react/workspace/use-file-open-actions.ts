@@ -1,12 +1,3 @@
-/**
- * The two FileTree "open this file" actions the workspace host hands down:
- * Enter (editor / plugin / OS opener) and `d` (read-only diff tab).
- *
- * Both reach the live TerminalTabs mount through imperative refs the host
- * owns, so they take those refs rather than closing over host state — the
- * mount is re-handed on every task/worktree switch.
- */
-
 import { join } from "node:path"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { resolveEditorLaunch } from "@sma1lboy/rove-core/lib/editor-launch.ts"
@@ -17,9 +8,7 @@ import type { FocusContextValue } from "../context/focus"
 import { tryPluginFileOpen } from "./plugin-file-open"
 
 export type FileOpenActions = {
-  /** FileTree's Enter: plugin handlers, else the editor tab, else the OS. */
   openFileInEditor: (relPath: string) => Promise<void>
-  /** FileTree's `d`: a read-only diff in the workspace content tab. */
   openDiff: (relPath: string, base?: string) => void
 }
 
@@ -40,7 +29,6 @@ export function useFileOpenActions(deps: {
     const abs = join(wt, relPath)
     orch.reportUiEvent("file.will-open", selectedId ?? undefined, { path: abs })
     const opened = (via: string) => orch.reportUiEvent("file.opened", selectedId ?? undefined, { path: abs, via })
-    // Plugin file handlers outrank the editor (docs/design/plugins.md).
     if (tryPluginFileOpen(abs)) return opened("plugin")
     const openEditorTab = openEditorTabFn.current
     const launch = openEditorTab ? await resolveEditorLaunch(wt, abs) : null
@@ -48,20 +36,13 @@ export function useFileOpenActions(deps: {
       openExternally(abs)
       return opened("external")
     }
-    // Stale continuation: the user switched tasks while the editor resolved —
-    // the file belongs to the worktree it was resolved against, not whatever
-    // tab mount is live now.
     if (selectedWorktreeRef.current !== wt || openEditorTabFn.current !== openEditorTab) return
     openEditorTab?.(["sh", "-c", launch.command], launch.label)
     opened("editor")
     focus.setFocused("workspace")
   }
 
-  // Deliberately NO `focus.setFocused` — a read-only open is a content swap,
-  // not a navigation, so the FileTree keeps keyboard focus.
   function openDiff(relPath: string, base?: string): void {
-    // `.` (whole worktree) and `src/` (a directory) are pathspecs, not files:
-    // `pathLeaf` would label them "." and "" respectively.
     const label = relPath === "." ? "all" : relPath.endsWith("/") ? relPath : pathLeaf(relPath)
     openDiffTabFn.current?.(relPath, label, base)
   }

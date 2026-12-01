@@ -1,9 +1,3 @@
-/**
- * One modal at launch when the sidebar still holds rows an older Rove added by
- * itself. "Ask an agent" starts a session in the project's own checkout with
- * the list; the agent deletes only what the user confirms there.
- */
-
 import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
@@ -34,14 +28,12 @@ function repoName(repo: string): string {
   )
 }
 
-/** The dialog's short list: `repo/name`, capped. */
 export function legacyAdoptSummary(tasks: readonly Task[]): string {
   const lines = tasks.slice(0, LISTED).map((task) => `  ${repoName(task.repo)}/${task.title}`)
   if (tasks.length > LISTED) lines.push(`  ${t("tasks.confirm.legacyAdoptMore", { count: tasks.length - LISTED })}`)
   return lines.join("\n")
 }
 
-/** What the agent is told: every row, with the id and path it needs. */
 export function legacyAdoptPrompt(tasks: readonly Task[]): string {
   const list = tasks.map((task) => `- ${task.id} · ${task.title} · ${task.worktreePath}`).join("\n")
   return t("tasks.confirm.legacyAdoptPrompt", { list })
@@ -50,7 +42,6 @@ export function legacyAdoptPrompt(tasks: readonly Task[]): string {
 async function startCleanupSession(orch: LegacyAdoptOrchestrator, tasks: readonly Task[]): Promise<string> {
   const first = tasks[0]
   if (!first) throw new Error("nothing to clean up")
-  // A repo that may not be a project still gets the session, in its own worktree.
   const root = await orch.ensureProject(first.repo).catch(() => null)
   const session = root
     ? await orch.openDirectoryTask({ dir: root, title: t("tasks.confirm.legacyAdoptSessionTitle") })
@@ -80,7 +71,6 @@ export function useLegacyAdoptPrompt(
   deps: {
     dialog: DialogContext
     kv: KVContext
-    /** Another launch modal owns the dialog stack this time. */
     blocked: boolean
     enterTask: (taskId: string) => Promise<void> | void
   },
@@ -96,7 +86,6 @@ export function useLegacyAdoptPrompt(
     asked.current = true
     if (deps.kv.get(LEGACY_ADOPT_DISMISSED_KEY, false)) return
     void (async () => {
-      // An old daemon has no such request; the modal is simply not owed.
       const tasks = await Promise.resolve()
         .then(() => orch.legacyAdoptedTasks())
         .catch(() => [])

@@ -1,9 +1,3 @@
-/**
- * The active tab's "engine exited" strip, from the daemon's row status
- * (`row-status-sync.ts`). A Retry hides the strip until the daemon records a
- * newer status for the tab, so the death it already answered can't re-draw it.
- */
-
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
 import { type TerminalTab, tabPtyKeyFor } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { useEffect, useState } from "react"
@@ -38,7 +32,6 @@ export function useEngineExit(io: {
   return {
     code: view.code,
     onRetry: () => {
-      // The strip can outlive the death it names (a stale status): an engine seen running wins.
       if (getDefaultLiveEngines().resolve(key)) {
         redraw((n) => n + 1)
         return

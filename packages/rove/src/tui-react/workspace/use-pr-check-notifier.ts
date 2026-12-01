@@ -1,11 +1,3 @@
-/**
- * Toasts for PR check resolution (`task.prStatus.checkState` from
- * `pr-status-collector.ts`); otherwise the only signal is a sidebar chip you
- * must be looking at. `checkResolutionNotify` (monitor/pr-status.ts) owns the
- * edge rule (pending → passing/failing only), so "CI started" stays quiet.
- * The SELECTED task toasts too: check state has no middle-column indicator.
- */
-
 import { checkResolutionNotify } from "@sma1lboy/rove-core/monitor/pr-status.ts"
 import { rollupPr } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { PRCheckState, Task } from "@sma1lboy/rove-core/types/task.ts"
@@ -18,12 +10,8 @@ export function usePrCheckNotifier(args: {
   readonly tasks: readonly Task[]
   readonly notif: NotificationsContext
 }): void {
-  // By REF: the context is rebuilt on every toast, so as a dep this effect would
-  // re-enter after each notification it raises and rewrite `prev`.
   const notif = useLatest(args.notif)
   const t = useLatest(useT())
-  // No seed guard needed: an edge requires `prev === "pending"`, so a restart
-  // replaying settled state can't fire.
   const prev = useRef<ReadonlyMap<string, PRCheckState>>(new Map())
   useEffect(() => {
     const next = new Map<string, PRCheckState>()

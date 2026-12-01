@@ -1,18 +1,3 @@
-/**
- * Kanban drawer → engine session. `placement` says WHERE it runs, `jump`
- * whether the user follows or stays on the board; every combination LAUNCHES
- * the engine immediately in the hosted PTY (`tui/workspace/issue-chat-spawn.ts`),
- * so a jump only attaches to an already-running session.
- *
- *   - `worktree`: create the story's task and link the issue (stamps
- *     issue.taskId, flips it `doing`, arms the daemon's done-mirror), spawn its
- *     tab-1 headlessly, persist the snapshot. Jump = enter the task.
- *   - `project`: no worktree; a session of its own in the project's checkout,
- *     the prompt riding its spawn. Jump = enter that session.
- *
- * Images need no side channel: `images[N]: /path` lines live in the issue BODY.
- */
-
 import { roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
@@ -32,7 +17,6 @@ import { setTaskTabs } from "./terminal-tabs-shared"
 
 export interface IssueChatStart {
   readonly repoRoot: string
-  /** Edited title/body already saved. */
   readonly issue: Issue
   readonly vendor: VendorId
   readonly placement: IssueChatPlacement
@@ -48,7 +32,6 @@ export interface IssueChatOrchestrator {
 }
 
 export interface UseIssueChatResult {
-  /** Kanban detail drawer's start action. Errors surface via `notifyError`. */
   readonly start: (request: IssueChatStart) => Promise<void>
 }
 
@@ -57,7 +40,6 @@ export function useIssueChat(
   hooks: {
     selectTask: (id: string) => void
     enterTask: (id: string) => Promise<void>
-    /** Close the kanban page before landing on the session's workspace. */
     closeKanban: () => void
     notifyError: (message: string) => void
     notifyInfo: (message: string) => void
@@ -76,12 +58,9 @@ export function useIssueChat(
     else hooks.notifyInfo(t("kanban.detail.startedBackground", { title: issueChatTaskTitle(request.issue) }))
   }
 
-  /** `project` placement: a story session of its own in the project's checkout. */
   async function startProjectTab(request: IssueChatStart, api: string): Promise<void> {
     const { repoRoot, issue, vendor } = request
     await orch.mutateIssue(repoRoot, { type: "setStatus", id: issue.id, status: "doing" }).catch((err: unknown) => {
-      // Best-effort (must not strand the chat), but said: otherwise the card
-      // silently stays in Backlog while its session runs.
       console.error("[rove kanban] issue setStatus failed:", err)
       hooks.notifyError(t("kanban.statusFailed", { id: String(issue.id), error: userFacingErrorMessage(err) }))
     })
@@ -112,8 +91,6 @@ export function useIssueChat(
     addSavedRepo(repoRoot)
     const task = await orch.createTask({ repo: repoRoot, title: issueChatTaskTitle(issue), vendor })
     await orch.mutateIssue(repoRoot, { type: "link", id: issue.id, taskId: task.id }).catch((err: unknown) => {
-      // Best-effort too, but said: otherwise no `linked to a session` badge
-      // and no "open the linked session" in the drawer.
       console.error("[rove kanban] issue link failed:", err)
       hooks.notifyError(t("kanban.linkFailed", { id: String(issue.id), error: userFacingErrorMessage(err) }))
     })

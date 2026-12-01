@@ -1,10 +1,3 @@
-/**
- * Mount-once, forever-lived parent handoffs (sibling of `use-tab-lifecycle.ts`):
- * the imperative editor-tab / diff-tab / engine-send handles. Reads go through
- * the caller's `stateRef`/`propsRef` mirrors, writes through `update` (which
- * refreshes `stateRef` synchronously). See TerminalTabs' header for why refs.
- */
-
 import {
   type EngineTab,
   type TabSpawn,
@@ -31,16 +24,12 @@ export interface TabHandoffIO {
     }
   }
   readonly update: (next: TabsState) => void
-  /** The per-tab spawn-opts builder. */
   readonly engineTabSpawnRef: { readonly current: (tab: EngineTab) => TabSpawn }
   readonly bumpResetToken: () => void
 }
 
 type EnginePtyIO = Pick<TabHandoffIO, "stateRef" | "propsRef" | "engineTabSpawnRef">
 
-/** The active engine tab, else the first engine tab; a parked background tab is
- *  re-acquired (reattach + replay, then the paste lands). One closure stays
- *  valid for the mount's life because every read is through refs. */
 function resolveEnginePty(io: EnginePtyIO): ReturnType<ReturnType<typeof getDefaultPtyRegistry>["get"]> | null {
   const { stateRef, propsRef, engineTabSpawnRef } = io
   const activeTab = stateRef.current.tabs.find((tab) => tab.id === stateRef.current.activeId)
@@ -50,7 +39,6 @@ function resolveEnginePty(io: EnginePtyIO): ReturnType<ReturnType<typeof getDefa
   const key = tabPtyKey(propsRef.current.taskId, target.id)
   let pty = reg.get(key)
   if (!pty && target.kind === "engine") {
-    // Default geometry until next mount; the engine rewraps on the real resize.
     try {
       pty = reg.acquire(key, propsRef.current.worktree, { ...engineTabSpawnRef.current(target) })
     } catch {
@@ -61,12 +49,6 @@ function resolveEnginePty(io: EnginePtyIO): ReturnType<ReturnType<typeof getDefa
   return pty
 }
 
-/**
- * Paste + submit into the engine tab. FALSE when there's nowhere to deliver
- * (no engine tab, e.g. after ctrl+w on the last one, or a dead PTY that won't
- * respawn); every caller must surface `false`, or the diff review marks notes
- * sent and the mention reports nothing. Exported for the send-vs-paste test.
- */
 export function buildEngineSend(io: EnginePtyIO): (text: string) => boolean {
   return (text) => {
     const pty = resolveEnginePty(io)
@@ -77,8 +59,6 @@ export function buildEngineSend(io: EnginePtyIO): (text: string) => boolean {
   }
 }
 
-/** No submit: the FileTree `a` mention leaves `@path` for the user to type
- *  around (docs/TUI.md). */
 export function buildEnginePaste(io: EnginePtyIO): (text: string) => boolean {
   return (text) => {
     const pty = resolveEnginePty(io)
@@ -88,10 +68,6 @@ export function buildEnginePaste(io: EnginePtyIO): (text: string) => boolean {
   }
 }
 
-/**
- * Once per mount (a task/worktree switch remounts). Also returns the closures
- * for direct use (the diff review's send-notes).
- */
 export function useTabHandoffs(io: TabHandoffIO): {
   sendToEngine: (text: string) => boolean
   pasteToEngine: (text: string) => boolean
@@ -115,8 +91,6 @@ export function useTabHandoffs(io: TabHandoffIO): {
     })
   }, [])
 
-  // FileTree `d`: a content swap, NOT a focus grab; the host never calls
-  // `focus.setFocused` here, so focus stays on the FileTree.
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-once handoff; the callback reads propsRef/stateRef for freshness.
   useEffect(() => {
     propsRef.current.onDiffTabReady?.((relPath, label, base) => {

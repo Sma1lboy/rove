@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The tab strip's right-click menu. What it OFFERS is `tab-strip-menu.ts`;
- * rename and close are the tab's own F2 / ctrl+w paths, run on the clicked
- * tab while it remains selected and present.
- */
 
 import type { BoxRenderable } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
@@ -28,15 +23,12 @@ import { closeOtherTaskTabs } from "./terminal-tabs-close"
 
 export interface TabStripMenuDeps {
   readonly taskId: string
-  /** Task's engine and directory: an unpinned tab's session is the engine's newest here. */
   readonly vendor: VendorId
   readonly worktree: string
   readonly tabs: readonly TerminalTab[]
   readonly activeId: string
-  /** Make the clicked tab active, so highlight and menu agree. */
   readonly select: (tabId: string) => void
   readonly rename: () => void
-  /** "Continue in another engine…" on the (selected) clicked tab. */
   readonly continueEngine: () => void
   readonly closeActive: () => void
 }
@@ -49,7 +41,6 @@ interface OpenMenu {
 }
 
 export interface TabStripMenu {
-  /** Ref for the box the menu is drawn in; click coordinates are made relative to it. */
   readonly anchorRef: (box: BoxRenderable | null) => void
   readonly openForTab: (tabId: string, x: number, y: number) => void
   readonly overlay: ReactNode
@@ -64,7 +55,6 @@ export function useTabStripMenu(deps: TabStripMenuDeps): TabStripMenu {
   const anchor = useRef<BoxRenderable | null>(null)
   const [openMenu, setMenu] = useState<OpenMenu | null>(null)
   const menu = openMenu?.tabId === deps.activeId && deps.tabs.some((tab) => tab.id === openMenu.tabId) ? openMenu : null
-  // Clear during render so neither mouse nor key dispatch can use a stale target.
   if (openMenu && !menu) setMenu(null)
   const [cursor, setCursor] = useState(0)
   const close = (): void => setMenu(null)
@@ -74,18 +64,15 @@ export function useTabStripMenu(deps: TabStripMenuDeps): TabStripMenu {
     if (!tab) return
     deps.select(tabId)
     const box = anchor.current
-    // An absolute child is placed relative to its parent; mouse events report screen cells.
     setMenu({ tabId, items: tabStripMenuItems(tab, deps.tabs.length), x: x - (box?.x ?? 0), y: y - (box?.y ?? 0) })
     setCursor(0)
   }
 
-  // A press elsewhere dismisses; presses inside are swallowed by `ContextMenu`.
   useGlobalMouseDown(menu !== null, close)
 
   const closeOthers = async (tabId: string): Promise<void> => {
     const count = deps.tabs.length - 1
     if (count < 1) return
-    // Ends sessions the user isn't looking at, so it asks first.
     const ok = await DialogConfirm.show(
       dialog,
       t("terminal.tab.closeOthersTitle"),
@@ -126,7 +113,6 @@ export function useTabStripMenu(deps: TabStripMenuDeps): TabStripMenu {
 
   const fire = (action: TabStripMenuAction | undefined): void => {
     if (!menu || action === undefined) return
-    // Close BEFORE dispatching: rename and close-others open a dialog.
     const tabId = menu.tabId
     setMenu(null)
     if (action === "rename") deps.rename()
@@ -137,13 +123,11 @@ export function useTabStripMenu(deps: TabStripMenuDeps): TabStripMenu {
     else void copy(tabId, tabAddress(deps.taskId, tabId), "tasks.toast.copiedTab")
   }
 
-  // Wraps, like the sidebar's menu.
   const move = (delta: 1 | -1): void => {
     const count = menu?.items.length ?? 0
     if (count > 0) setCursor((prev) => (prev + delta + count) % count)
   }
 
-  // Ancestor of the terminal, so these sit above it and the engine never sees them while open.
   useBindings(() => ({
     enabled: menu !== null,
     bindings: [
@@ -170,7 +154,6 @@ export function useTabStripMenu(deps: TabStripMenuDeps): TabStripMenu {
       cursor={cursor}
       x={menu.x}
       y={menu.y}
-      // Clamp to the workspace: the menu is a child of it.
       dims={{ width: anchor.current?.width ?? 0, height: anchor.current?.height ?? 0 }}
       onPick={(id) => fire(menu.items.find((item) => item.action === id)?.action)}
       onHover={setCursor}

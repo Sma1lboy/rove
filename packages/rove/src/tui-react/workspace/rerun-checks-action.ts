@@ -1,21 +1,13 @@
-/**
- * Row menu "Re-run failed checks". No confirm: `--failed` restarts only the
- * red jobs, and the chip turns pending on the next PR poll. React-free for
- * unit tests.
- */
-
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 
 export interface RerunChecksDeps {
   readonly orchestrator: Pick<RemoteOrchestrator, "rerunFailedChecks">
   readonly notifyInfo: (message: string) => void
-  /** Attention tone: nothing broke, but the restart has to happen elsewhere. */
   readonly notifyNeedsInput: (message: string) => void
   readonly notifyError: (message: string) => void
   readonly t: (key: string, params?: Record<string, string | number>) => string
 }
 
-/** `gh`'s stderr is multi-line (an error plus hints); a toast gets one line. */
 function firstLine(detail: string): string {
   return (
     detail
@@ -43,7 +35,6 @@ export async function rerunChecksAction(deps: RerunChecksDeps, taskId: string): 
       deps.notifyNeedsInput(t("tasks.rerun.external"))
     }
     if (res.rerunRuns === 0 && !res.refused && res.external === 0) {
-      // Went green (or the run expired) while the menu was open.
       deps.notifyInfo(t("tasks.rerun.none"))
     }
   } catch (err) {

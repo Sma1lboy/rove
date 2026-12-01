@@ -1,11 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * One file tree row. The cursor row uses the Sidebar's neutral marker +
- * `backgroundElement` tint, not a solid fill, so semantic colours survive.
- *
- * Memoized: every prop is identity-stable across a j/k move, so a keystroke
- * re-renders only the two rows whose `cursor` flag flipped.
- */
 
 import { TextAttributes } from "@opentui/core"
 import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
@@ -19,14 +12,10 @@ import { useHoverFill } from "../../ui/use-hover-fill"
 
 export type FileTreeRowProps = {
   row: Row
-  /** Row index in the flattened list — echoed back through `onActivate`. */
   index: number
   cursor: boolean
-  /** Shared stat column widths (Changes tab). */
   statWidths: StatWidths
-  /** Path cell budget (Changes tab). */
   pathBudget: number
-  /** ONE stable callback shared by all rows (memo-friendly). */
   onActivate: (row: Row, index: number) => void
 }
 
@@ -40,11 +29,9 @@ export const FileTreeRowView = memo(function FileTreeRowView(props: FileTreeRowP
     </text>
   )
   const hover = useHoverFill()
-  // The cursor row keeps its own tint; any other row takes the pointer's wash.
   const rowBg = !props.cursor && hover.fill ? hover.fill : selection.backgroundColor
   const row = props.row
   if (row.kind === "dir") {
-    // Indent: 2 cells per depth level. Marker: ▾ open, ▸ closed.
     const indent = "  ".repeat(row.depth)
     return (
       <box
@@ -65,9 +52,7 @@ export const FileTreeRowView = memo(function FileTreeRowView(props: FileTreeRowP
   }
   if (row.kind === "file") {
     const indent = "  ".repeat(row.depth)
-    // A search result names its whole path, so it keeps the filename end.
     const label = row.name === row.path ? truncatePathTail(row.name, props.pathBudget - 2) : row.name
-    // Two-cell gutter where the dir marker would sit; `≡` marks a text-only search hit.
     return (
       <box
         flexDirection="row"
@@ -88,16 +73,11 @@ export const FileTreeRowView = memo(function FileTreeRowView(props: FileTreeRowP
       </box>
     )
   }
-  // Changes row. An untracked dir (fileCount set) is muted so an asset dump
-  // doesn't shout over tracked changes.
   const isUntrackedDir = row.fileCount !== undefined
   const marker = isUntrackedDir ? (row.expanded ? "▾ " : "▸ ") : ""
   const countSuffix = isUntrackedDir ? ` (${row.fileCount})` : ""
-  // Tree view rows carry their own depth and short name; flat rows show the path.
   const indent = row.depth != null ? "  ".repeat(row.depth) : row.child ? "  " : ""
   const label = row.name ?? row.path
-  // Everything on the line spends the path's CELL budget: `.length` would
-  // under-charge a wide glyph and reopen the overflow `truncatePathTail` closes.
   const pathBudget = props.pathBudget - displayWidth(marker) - displayWidth(countSuffix) - displayWidth(indent)
   const tone = statusToken(row.status)
   const statusColor =

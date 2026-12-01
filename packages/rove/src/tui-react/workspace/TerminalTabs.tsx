@@ -1,19 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Workspace terminal tabs. Every tab runs the user's SHELL in its own PTY
- * (key `${taskId}::${tabId}`) with the engine command TYPED into it
- * (`shellSpawn`). ctrl+t opens the preferred engine; ctrl+e prompts for one,
- * pins it via `TerminalTab.vendor`, and records it as the project default.
- * Chords: ctrl+t new · ctrl+e new-with-engine · ctrl+w close · F2 rename ·
- * ctrl+]/[ cycle. Tab state lives in `terminal-tabs-shared.ts` (shared with
- * non-mounted writers), so task switches preserve tabs.
- *
- * Freshness rule: `update()` refreshes `stateRef` SYNCHRONOUSLY, because the
- * hydration `Promise.all` and the naming-poll loop issue several updates in
- * one tick; a destructured `state` would clobber earlier ones. `propsRef`
- * does the same for the two mount-only effects (naming poll, hydration
- * verification). `on*Ready` hand their callback to the parent once per mount.
- */
 
 import { engineLaunchArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { remoteTaskOf } from "./hub-singleton.ts"
@@ -84,47 +69,28 @@ export interface TerminalTabsProps {
   taskId: string
   worktree: string
   repo?: string
-  /** Every repo of a multi-repo task (`taskRepos`), exposed to its engine and shell tabs. */
   repos?: readonly TaskRepoView[]
   taskKind?: "task" | "dir"
-  /** ctrl+e's "scratch" destination; the only entry point, no chord. */
   onOpenScratch?: (vendor: VendorId | undefined) => void
-  /** Open Settings on a section: a dead engine's "Settings → Engines". Absent = the action is not offered. */
   onOpenSettings?: (section: SectionId) => void
   command: readonly string[]
-  /** Task's engine; builds a per-tab command when a tab pins its own vendor. */
   vendor: VendorId
   modelEffort?: string
-  /** Best-effort: persist the picked vendor as the task's new default. */
   onChooseEngine?: (vendor: VendorId) => void
-  /** Parent gets an "open this file in the editor tab" function. */
   onEditorTabReady?: (open: (command: readonly string[], label: string) => void) => void
-  /** Parent gets a "paste into the active engine tab and submit" function. */
   onEngineSendReady?: (send: (text: string) => boolean) => void
-  /** Paste-only sibling of `onEngineSendReady` (no submit) — the FileTree `a` @path mention. */
   onEnginePasteReady?: (paste: (text: string) => boolean) => void
-  /** Parent gets an "open read-only diff tab" function (FileTree `d`); a
-   *  content swap, not a focus grab. */
   onDiffTabReady?: (open: (relPath: string, label: string, base?: string) => void) => void
-  /** A second conversation here (ctrl+t, the picker, the sidebar): the host spawns a child sharing this directory. */
   onSpawnChild?: (request: ChildSpawnRequest) => void
-  /** Quick-fork submitted: parent creates the child in `repo` (the source's main repo root). */
   onQuickFork?: (repo: string, result: QuickTaskResult, source?: QuickForkSource) => void
-  /** Prompt for the first engine tab, riding its FIRST spawn's argv only. */
   initialPrompt?: string
-  /** Daemon per-tab `engine-state`; wins over the quiescence poll. */
   hookTabStates?: ReadonlyMap<string, HookTabState>
-  /** Task title — background-toast context line (under the tab label). */
   taskTitle?: string
-  /** Dispatched by another Rove session: its tabs toast but never ring. */
   taskDispatched?: boolean
-  /** User landed on a tab; the host resolves Inbox episodes targeting it. */
   onTabVisited?: (tabId: string) => void
-  /** Confirmed ESC interrupt; the host reports `turn-interrupted`. */
   onEngineInterrupt?: (tabId: string) => void
   onScreenInput?: (tabId: string, blocked: boolean) => Promise<void>
   focused: boolean
-  /** Ask the host to focus the workspace pane (terminal click). */
   onRequestFocus?: () => void
 }
 
@@ -138,21 +104,16 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
 
   const propsRef = useLatest(props)
 
-  /** Pin a fresh engine-session id on the just-created active engine tab. */
   const pinSession = (s: TabsState, vendor: VendorId | undefined): TabsState => {
     const base = vendor ? engineLaunchArgv({ vendor, effort: props.modelEffort }) : props.command
     const { sessionId } = withPinnedSessionId(base, vendor ?? props.vendor)
     return setTabSessionId(s, s.activeId, sessionId)
   }
 
-  // True when rehydrated from disk: `spawned` flags are up to 5s stale and
-  // must be re-verified before anything spawns.
   const rehydratedRef = useRef(false)
-  // The daemon owns the tabs (`tabs-sync.ts`): render its state, write through it.
   const initState = (): TabsState => {
     const existing = tabsByTask.get(props.taskId) ?? taskTabsView(props.taskId)
     const saved = existing ?? (tabsLoaded() ? null : (kv.get(persistKey, null) as TabsState | null))
-    // `spawned` flags from another process or a restart are re-verified before anything spawns.
     const fromDaemon = saved && Array.isArray(saved.tabs) ? rehydrateTabs(saved, [defaultShell()]) : null
     rehydratedRef.current = fromDaemon !== null
     if (fromDaemon) return fromDaemon
@@ -171,8 +132,6 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     setState(shown)
   }
 
-  // Seed a task the daemon has no tabs for, reserve ordinals to mint from, and follow every
-  // other client's changes (`tabs.changed`) for as long as this task is on screen.
   useEffect(() => {
     const taskId = props.taskId
     if (!tabsByTask.has(taskId)) {
@@ -198,9 +157,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
   const activeLeafSize = () => activeLeafCells(stateRef.current, propsRef.current.taskId)
   const activeLeafSizeRef = useLatest(activeLeafSize)
 
-  /** Supplies IO reads to the pure `engineTabSpawnFor`. */
   const engineTabSpawn = (tab: EngineTab): TabSpawn => {
-    // A tab's pinned command wins over the task's launch argv.
     const base =
       tab.engineCommand || tab.vendor
         ? engineLaunchArgv({ command: tab.engineCommand, vendor: tab.vendor, effort: props.modelEffort })
@@ -223,14 +180,10 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
   }
   const engineTabSpawnRef = useLatest(engineTabSpawn)
 
-  /** Re-acquire under the visible tab's key (see `resetToken` on `Terminal.tsx`). */
   const [resetToken, setResetToken] = useState(0)
 
-  /* --------- restart resume verification — mount-only ------------------- */
   const hydrating = useTabHydration(rehydratedRef.current, { stateRef, propsRef, update })
 
-  // Once-per-mount parent handoffs. The quick-fork prompt needs no delivery
-  // effect: it rides the first spawn.
   const { sendToEngine } = useTabHandoffs({
     stateRef,
     propsRef,
@@ -239,17 +192,14 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     bumpResetToken: () => setResetToken((n) => n + 1),
   })
 
-  // Warm a spare shell so the next tab skips shell startup. Best-effort.
   useEffect(() => {
     warmHostedShell(props.worktree)
   }, [props.worktree])
 
   const active = state.tabs.find((tab) => tab.id === state.activeId) ?? state.tabs[0]
 
-  /* --------- auto-naming + existence tracking, mount-only --------------- */
   useTabNaming({ stateRef, propsRef, update })
 
-  /* --------- per-tab titles, engine identity, background toasts --------- */
   const { liveTitles, turnVendors } = useTabTurnState({
     taskId: props.taskId,
     worktree: props.worktree,
@@ -264,7 +214,6 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     onScreenInput: props.onScreenInput,
   })
 
-  // Visiting clears the unread mark and reports upstream (visited = handled).
   // biome-ignore lint/correctness/useExhaustiveDependencies: fires only on a real activeId transition; `notif`/`taskId` are stable for this component's lifetime.
   useEffect(() => {
     notif.markRead(props.taskId, state.activeId)
@@ -275,9 +224,6 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     active.kind === "command"
       ? {
           command: active.command,
-          // A BARE shell tab gets the identity export typed in, so a
-          // user-typed engine's hooks report tab-precise events. Editor and
-          // one-off command tabs skip it.
           ...(active.purpose !== "editor" && active.command.length === 1 && active.command[0] === defaultShell()
             ? {
                 initialInput: shellTabInput(
@@ -290,16 +236,11 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
             : {}),
         }
       : active.kind === "content"
-        ? // Content tabs have no PTY (a read-only preview); the render below
-          // never mounts a Terminal for them, so this spawn is never used.
-          { command: [] }
+        ? { command: [] }
         : engineTabSpawn(active)
 
-  /** Tabs whose dead-on-attach resume was tried: one shot, so a dying
-   *  `--resume` closes instead of looping. Here so it survives re-renders. */
   const resumeTriedRef = useRef(new Set<string>())
 
-  // All tab teardown paths share one rule in use-tab-close.ts.
   const tabClose = useTabClose({
     stateRef,
     propsRef,
@@ -311,10 +252,8 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     notifyCannotCloseLast: (tabId) =>
       notif.notify({ kind: "error", taskId: props.taskId, tabId, title: t("terminal.tab.cannotCloseLast") }),
   })
-  // The mount-only pending-close listener reads the CURRENT hook via ref.
   const tabCloseRef = useLatest(tabClose)
 
-  // The dead-engine strip is derived after the dialogs it opens; a handoff reads whether it shows through this ref.
   const engineDeadRef = useRef(false)
   const { requestRename, requestNewChat, newConversation, newShell } = useTabDialogs({
     dialog,
@@ -330,7 +269,6 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     pinSession,
     activeLeafSize,
     onChooseEngine: props.onChooseEngine,
-    // A remote task has no local directory to share, so its conversations stay tabs.
     onSpawnChild: remoteTaskOf(props.taskId) ? undefined : props.onSpawnChild,
     onQuickFork: props.onQuickFork,
     onOpenScratch: props.onOpenScratch,
@@ -349,8 +287,6 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
   })
   engineDeadRef.current = engineExit !== undefined
 
-  /** What ctrl+t and the sidebar's "New conversation" run. Always CONCRETE: an
-   *  "inherit" mode would let a later task-vendor switch re-target every earlier conversation. */
   const openNewConversation = (): boolean => {
     return newConversation(resolvePreferredVendor())
   }
@@ -358,8 +294,6 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
   const openNewShellRef = useLatest(newShell)
   const continueInEngineRef = useLatest(() => requestNewChat({ context: "continue" }))
 
-  // Cross-component tab requests. Declared AFTER the dialogs hook so the
-  // conversation opener exists to hand over.
   useTabRequests({
     stateRef,
     propsRef,
@@ -375,7 +309,6 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     enabled: props.focused,
     bindings: bindByIds({
       "chat.tab.new": prefixAction(() => {
-        // The hint is about children: a pick that only retargeted a tab here shares nothing.
         if (!openNewConversation()) return
         showSharedFilesHint(
           kv,
@@ -384,7 +317,6 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
           t,
         )
       }),
-      // One dialog: prefix c/f open it with continue/fork pre-flipped.
       "chat.tab.chooseEngine": prefixAction(() => requestNewChat()),
       "chat.tab.fork": prefixAction(() => requestNewChat({ context: "continue" })),
       "chat.tab.cycle-next": prefixAction(() => update(cycleTab(state, 1))),
@@ -394,15 +326,11 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     }),
   }))
 
-  // ctrl+w / F2 are shared with TerminalSplit's leaf bindings, and ANCESTORS
-  // sit on top of the keymap stack (effects run children-first). Gated off
-  // while split so the chords reach the leaf.
   const activeIsSplit = isTabSplit(active.splitTree)
   const spawn = activeSpawn()
   useBindings(() => ({
     enabled: props.focused && !activeIsSplit,
     bindings: bindByIds({
-      // The HUD's mouse path needs `action`, not just `cmd`.
       "chat.tab.close": prefixAction(() => tabClose.closeActive()),
       "chat.tab.rename": prefixAction(requestRename),
     }),
@@ -422,8 +350,6 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
 
   return (
     <box ref={tabMenu.anchorRef} flexDirection="column" flexGrow={1}>
-      {/* Tab strip — flush to the pane edge, dense; hides itself for a lone
-          tab only when the Settings → Terminal toggle asks it to. */}
       <TabStrip
         taskId={props.taskId}
         tabs={state.tabs}
@@ -441,14 +367,11 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
           hookSessionId={props.hookTabStates?.get(active.id)?.sessionId}
         />
       ) : null}
-      {/* Spawn gate: while restart verification runs (millisecond-scale
-          transcript reads), nothing may spawn. */}
       {hydrating ? (
         <box flexGrow={1} paddingLeft={1} paddingTop={1}>
           <text fg={theme.textMuted}>{t("terminal.restoring")}</text>
         </box>
       ) : active.kind === "content" ? (
-        // No PTY; `onClose` closes THIS tab rather than exiting.
         <PreviewScreen
           worktree={props.worktree}
           relPath={active.relPath}
@@ -456,7 +379,6 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
           remote={remoteTaskOf(props.taskId) ?? linkedWorktree(props.worktree)}
           focused={props.focused}
           onClose={() => tabClose.closeExited(active.id)}
-          // Per-task, kv-persisted notes, sent over the PTY paste path.
           review={buildDiffReview(kv, props.taskId, sendToEngine)}
         />
       ) : (
@@ -479,7 +401,6 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
           resetToken={resetToken}
           focused={props.focused}
           onRequestFocus={props.onRequestFocus}
-          // Not the "group N" fallback.
           engineTitle={active.title ?? active.autoTitle ?? null}
         />
       )}

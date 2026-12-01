@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Default PureTUI workspace: Sidebar | engine Terminal |
- * Files. `useAccessor` subscribes React to framework-free daemon state; imperative
- * terminal handoffs use refs, and worktree-scoped TerminalTabs mount by key.
- * Settings, worktrees, and update surfaces swap in-process instead of exiting.
- */
 
 import { useRenderer } from "@opentui/react"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -67,7 +61,6 @@ import { useSidebarCollapsed, useSidebarWidth } from "./use-sidebar-layout"
 import { useWorkspaceSelection } from "./use-workspace-selection"
 import { WorkspacePaneFrame } from "./workspace-frame"
 
-/** Exported for the render track: banner wiring is only provable on the REAL host. */
 export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & BootDialogs) {
   const { theme } = useTheme()
   const inactiveBorder = theme.borderActive
@@ -83,21 +76,16 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
     onRelease: sidebarWidth.pin,
     onReset: sidebarWidth.reset,
   })
-  // The self-refresh must hand the terminal back before its successor inherits it.
   const renderer = useRenderer()
   const notif = useNotifications()
   const orch = props.orchestrator
-  // Daemon-broadcast toasts (`rove api notify` → notice.event).
   useDaemonNotices(orch, notif.notify, dialog)
 
   const { tasks, engineState, engineLifecycle, engineTabState, inboxItems, taskJobs, rowTokens, worktreeChanges } =
     useDaemonState(orch)
 
-  // Mutes the host's letter chords while typing in sidebar search.
   const [searchActive, setSearchActive] = useState(false)
 
-  // Selection, adopt-first-focus and the deleting-task PTY sweep share one hook:
-  // all answer "which task is the user on".
   const t = useT()
 
   const { notifyError, notifyInfo, notifyNeedsInput, notifyWorktreeGone } = useHostNotifiers({ notif, t })
@@ -135,13 +123,11 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
     dialog,
     selectedId,
     selectTask,
-    // `pages` is built below; this only runs on a later user action.
     openAutomations: () => pages.openPage("automations"),
     focusWorkspace: () => focus.setFocused("workspace"),
     notifyError,
   })
 
-  // Rising-edge notify for non-selected tasks + the F7 jump handler.
   const { jumpToNextAttention } = useAttention({
     tasks,
     engineState,
@@ -154,10 +140,8 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
     noTasksMessage: t("workspace.attention.none"),
   })
 
-  // PR checks landing (pending → passing/failing) is the other cross-task toast edge.
   usePrCheckNotifier({ tasks, notif })
 
-  // ONE bundle, not destructured: the sidebar mount takes it whole.
   const taskActions = useWorkspaceTaskActions({
     orchestrator: orch,
     tasks: () => tasks,
@@ -171,17 +155,13 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
     selectedTask: () => selectedTask,
     activateTask,
     forgetTaskTabs: (id) => forgetTaskTabs(kv, id),
-    // `quickFork` is declared below; the dialog only calls this after the first render.
     startWithPrompt: (repo, start) => quickFork.onQuickFork(repo, { ...start, attachments: [], attempts: 1 }),
     openScratch: (vendor, prompt, pick) => scratch.openScratchShell(vendor, prompt, pick),
-    // `newTaskPage` is built below; this only runs on a later user action.
     promptNewTask: (repo, repos, opts) => newTaskPage.prompt(repo, repos, opts),
   })
 
-  // Imperative tab handles: refs handed by TerminalTabs + FileTree/PR actions.
   const editor = useEditorHandles({ orchestrator: orch, worktree, selectedId, focus, notifyError, activateTask })
 
-  // Quick-fork (ctrl+f): one implementation shared with TerminalTabs (`quick-fork.ts`).
   const quickFork = useQuickFork(orch, {
     selectTask: setSelectedId,
     enterTask: activateTask,
@@ -204,23 +184,18 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
     onMention: editor.onMention,
   })
 
-  // Tab open/close edges report as plugin events; once per host.
   useEffect(() => {
     setUiEventReporter((kind, taskId, detail) => orch.reportUiEvent(kind, taskId, detail))
     return () => setUiEventReporter(null)
   }, [orch])
-  // Every tab comes from the daemon's tab store (`tabs-sync.ts`), every row status from its row-status store.
   useTabsSync(orch.tabs, orch.connectionStateSignal())
   useRowStatusSync(orch.rowStatus, orch.connectionStateSignal())
 
   const pages = useHostPagesState(focus, props)
   const newTaskPage = useNewTaskPage(pages, () => focus.setFocused("workspace"))
-  // Modals, opened here because the dialog stack lives here.
   useWhatsNewDialog(pages.whatsNewFrom, pages.closeWhatsNew)
   useWelcomeDialog(pages.welcome, pages.closeWelcome)
-  // From the module map: the only source covering unmounted TerminalTabs.
   const selectedTabId = selectedId === null ? null : activeTabIdFor(selectedId)
-  // Kanban drawer → engine session, via quick-fork's pending-prompt pattern.
   const issueChat = useIssueChat(orch, {
     selectTask: setSelectedId,
     enterTask: activateTask,
@@ -244,14 +219,11 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
     activateTask,
   })
 
-  // `o` and the row menu share this; both pass the cursor row.
   const openTaskWorktree = (id: string): void =>
     openTaskWorktreeFor(id, { tasks, ensureWorktree: orch.ensureWorktree.bind(orch), notifyError })
 
-  // Filled by SidebarTree; every reader is gated on sidebar focus.
   const cursorTaskIdRef = useRef<() => string | null>(() => null)
 
-  // Above the keybindings: it also gates whether the refresh chord registers.
   const banner = useHostBanner(orch)
   const refreshRove = (): void => {
     void selfRefreshAction(
@@ -294,16 +266,12 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
     reportProblem: scratch.reportProblem,
     paletteSearch: { orchestrator: orch, tasks, openTask: openTaskOnTab(pages.closePage, activateTask) },
     createPR: () => void editor.onCreatePR(),
-    // Park, then enter the row so its workspace mounts and claims the request.
     createPRFor: (id) => {
       requestCreatePR(id)
       activateTask(id)
     },
-    // PROPOSED prefix+k: same aim as the row menu, so the same handler.
     fixChecksFor: editor.onFixChecks,
-    // PROPOSED prefix+u: same aim, and the merge runs daemon-side.
     syncBaseFor: (id) => void taskActions.syncBase(id),
-    // prefix+m: focus the sidebar on the selection (else first task), enter move mode.
     enterMoveMode: () => {
       const target = selectedId ?? tasks[0]?.id
       if (!target) return
@@ -315,9 +283,6 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
     refresh: { available: banner.refresh.available, run: refreshRove },
   })
 
-  // Null under a dialog: pane focus doesn't change when one opens, and a
-  // matched pane binding's preventDefault would starve the dialog's <input>.
-  // Borders keep `focus.focused` so the frame stays lit under the backdrop.
   const activePane = dialog.stack.length > 0 ? null : focus.focused
 
   const fullWindow = pageRender.settingsPage ?? pageRender.fullWindowPage
@@ -343,10 +308,6 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
       onPaneDrag={sidebarResize.onPaneDrag}
       onPaneRelease={sidebarResize.onPaneRelease}
     >
-      {/* Borderless rail (owner call 2026-07-27): no frame, no divider —
-          opentui coerces a full frame if borderColor is ever set, so the box
-          carries no border prop at all. The workspace frame's left edge is
-          the only boundary; sidebar focus shows on the ROVE brand text. */}
       {pageRender.showSidebar ? (
         <RenderProfiler id="sidebar">
           <PaneErrorBoundary region="sidebar" width={pageRender.showContent ? sidebarWidth.width : dims.width}>
@@ -403,12 +364,7 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
           }
           onActivate={() => focus.setFocused("workspace")}
         >
-          {/* Narrow hides the sidebar; a null slot keeps the boundary's index stable across the breakpoint. */}
           {isNarrowWidth(dims.width) ? <NarrowBackBar onBack={() => focus.setFocused("sidebar")} /> : null}
-          {/* The rail swaps THIS pane, not the whole window — the task list on
-            the left stays live, so selecting a task is how you get back to
-            its terminal. */}
-          {/* Keyed so picking another task, or opening/closing a page, clears a caught error. */}
           <PaneErrorBoundary region="workspace" resetKeys={[selectedId, contentPageType]}>
             {pageRender.contentPage ? (
               <PageServicesProvider value={{ startIssueChat: issueChat.start }}>
@@ -440,10 +396,6 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
         </WorkspacePaneFrame>
       ) : null}
 
-      {/* The FileTree lists a WORKTREE's files. A rail page is not about a
-          worktree — it reads daemon state that spans projects — so the pane
-          would be showing an unrelated tree beside it. Hidden there
-          (and always in narrow — three panes don't fit 46 cols). */}
       {filesPane.open && pageRender.contentPage == null && pageRender.showSidebar && pageRender.showContent ? (
         <HostFilesPane
           sidebarWidth={sidebarWidth.width}
@@ -464,22 +416,8 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
         />
       ) : null}
 
-      {/* Cross-task attention toasts. `useAttention` above fires
-          `notif.notify()` on unfocused-task state changes; without this
-          overlay mounted, nothing renders them and the bottom-right toast
-          silently never appears. Absolute-positioned, under the host's
-          NotificationsProvider. */}
       <ToastOverlay onOpenTask={inbox.openTask} />
-      {/* Prefix sequence HUD — bottom-left over the Tasks sidebar (the
-          terminal column is off-limits: it collided with the engine's own
-          status line). Width-capped to the rail so lines never spill into
-          the terminal. */}
       <PrefixHud left={1} width={sidebarWidth.width - 2} />
-      {/* Drag the rail's right edge. At the FRAME because the gesture has to
-          outlive the rail — see sidebar-resize-grip.tsx. Only where there is
-          an edge to drag: a fold has a fixed width that is the point of
-          folding, and the narrow layout gives the rail the whole terminal,
-          with no workspace on the other side to trade cells with. */}
       {pageRender.showSidebar && pageRender.showContent && !sidebarCollapsed ? (
         <SidebarResizeGrip width={sidebarWidth.width} onGripDown={sidebarResize.onGripDown} />
       ) : null}

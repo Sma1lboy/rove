@@ -10,15 +10,12 @@ export function attentionInboxCounts(items: readonly AttentionInboxItem[]): { to
   return { total: items.length }
 }
 
-/** Episodes RESOLVED by visiting their target. Tab-scoped episodes match the
- *  exact (task, tab); task-level ones (tabId null) match any visit to the task. */
 export function visitResolvedEpisodes(
   items: readonly AttentionInboxItem[],
   visit: { taskId: string; tabId: string | null },
 ): AttentionInboxItem[] {
   return items.filter(
     (item) =>
-      // Looking at the tab does not answer its question.
       item.state !== "decision_needed" &&
       item.state !== "report_missing" &&
       item.taskId === visit.taskId &&
@@ -26,24 +23,13 @@ export function visitResolvedEpisodes(
   )
 }
 
-/**
- * Whether an episode's target still exists. `hasTab` is TRI-STATE: `false` =
- * tab gone; `undefined` = tab list unreadable (never mounted). Callers DELETE
- * unavailable episodes from the daemon, so unknown must keep the episode.
- */
 export function isAttentionInboxItemAvailable(
   item: AttentionInboxItem,
   task: Pick<Task, "deletion"> | undefined,
   hasTab: (tabId: string) => boolean | undefined,
 ): boolean {
-  // A routine episode targets the SCHEDULE, which exists even when the firing
-  // produced no task; the task lookup would mark it garbage and delete it.
   if (isRoutineInboxState(item.state)) return true
-  // A decision belongs to the question, not to a tab: the daemon withdraws it
-  // with its task, and nothing here may delete it as "stale".
   if (item.state === "decision_needed") return true
-  // Likewise an unreported tick: the tab may be gone, the block is not (the task's
-  // deliveries die with the task), and only an explicit dismiss may clear it.
   if (item.state === "report_missing") return item.taskId !== null && task !== undefined && !task.deletion
   if (item.taskId === null || task === undefined || task.deletion) return false
   if (item.tabId === null) return true
@@ -71,17 +57,10 @@ export function partitionAttentionInboxAvailability(
   return { availableItems, unavailableItems }
 }
 
-/**
- * Band 0 BLOCKS on a human; `turn_complete` alone trails. Named as the
- * exception so a new `ATTENTION_INBOX_STATES` entry defaults to blocking,
- * the safe mis-sort (one extra F7 press vs buried behind finished turns).
- */
 function inboxBand(item: AttentionInboxItem): 0 | 1 {
   return item.state === "turn_complete" ? 1 : 0
 }
 
-/** Blocked episodes first, then oldest-first within each band (task order
- *  breaks same-instant ties), so a stuck agent never waits behind finished turns. */
 export function sortAttentionInbox(
   items: readonly AttentionInboxItem[],
   taskOrder: readonly string[],
@@ -100,7 +79,6 @@ export function sortAttentionInbox(
   })
 }
 
-/** How many RECENT tasks trail the attention queue. */
 const INBOX_RECENT_LIMIT = 5
 
 export type InboxRow =
@@ -110,33 +88,18 @@ export type InboxRow =
       readonly kind: "recent"
       readonly id: string
       readonly task: Task
-      /** The tab you were last on in this task, when one was recorded. */
       readonly tabId: string | null
-      /** Last visit time, or the task's own mtime when never visited. */
       readonly at: number
     }
 
-/**
- * ONE list, two sections: pending episodes on top, then the TABS you most
- * recently VISITED, per (task, tab). A target with a pending episode is not
- * repeated below (a task-level episode covers all its tabs); nor is the tab
- * you're on.
- *
- * Visit order comes from the log (`inbox-visits.ts`), not `updatedAt`:
- * "where was I" is not "what changed". Never-visited tasks trail as one
- * task-level row each, by mtime, so a fresh install has a RECENT section.
- */
 export function inboxRows(
   items: readonly AttentionInboxItem[],
   tasks: readonly Task[],
   options: {
     selectedId?: string | null
-    /** The tab you're looking at right now, when the selected task has one. */
     selectedTabId?: string | null
     recentLimit?: number
     visits?: readonly InboxVisit[]
-    /** TRI-STATE tab existence (see `taskTabExists`). The visit log is never
-     *  pruned on close, so a confirmed-gone tab drops its row; `undefined` keeps it. */
     tabExists?: (taskId: string, tabId: string) => boolean | undefined
   } = {},
 ): InboxRow[] {
@@ -145,13 +108,10 @@ export function inboxRows(
     tasks.map((task) => task.id),
   )
   const tasksById = new Map(tasks.map((task) => [String(task.id), task]))
-  // A visited row is duplicated only by an episode on THAT tab or a task-level
-  // one; an unvisited (task-level) row by any episode on its task.
   const pendingTasks = new Set(items.map((item) => item.taskId))
   const coveredTab = (taskId: string, tabId: string | null): boolean =>
     items.some((item) => item.taskId === taskId && (item.tabId === null || item.tabId === tabId))
   const visited = [...inboxVisitIndex(options.visits ?? []).values()]
-  // No known active tab → hide the whole selected task.
   const isSelected = (taskId: string, tabId: string | null): boolean =>
     taskId === options.selectedId && (options.selectedTabId == null || tabId === options.selectedTabId)
   const tabAlive = (visit: InboxVisit): boolean =>
@@ -173,13 +133,6 @@ export function inboxRows(
       tabId: visit.tabId,
       at: visit.at,
     }))
-  // Built from the SURVIVING visited rows, not the raw visit log: a task whose
-  // every visited tab has since closed produces no visited row (all dropped by
-  // `tabAlive`), so it must fall back to a task-level RECENT row like a
-  // never-visited task. Keying off the raw log instead marked it "seen" and
-  // excluded it from `unvisitedRows` too, so the live task vanished from the
-  // Inbox entirely. A task with any surviving visited row is still in the set,
-  // so it never doubles as both a tab row and a task-level row.
   const seenTasks = new Set(visitedRows.map((row) => row.task.id))
   const unvisitedRows = tasks
     .filter(
@@ -206,7 +159,6 @@ function taskMtime(task: Task): number {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
-/** Cursor movement that steps over section headers, wrapping both ways. */
 export function nextSelectableRow(rows: readonly InboxRow[], from: number, delta: 1 | -1): number {
   const total = rows.length
   let index = from
@@ -217,7 +169,6 @@ export function nextSelectableRow(rows: readonly InboxRow[], from: number, delta
   return from
 }
 
-/** Clamp a stale cursor back onto a selectable row after the list changes. */
 export function clampSelectableRow(rows: readonly InboxRow[], cursor: number): number {
   if (rows.length === 0) return 0
   const bounded = Math.min(Math.max(cursor, 0), rows.length - 1)
@@ -226,16 +177,10 @@ export function clampSelectableRow(rows: readonly InboxRow[], cursor: number): n
 
 export type InboxWindow = {
   readonly visible: InboxRow[]
-  /** CARDS clipped above/below the window (headers are never counted). */
   readonly hiddenAbove: number
   readonly hiddenBelow: number
 }
 
-/**
- * Rows the pane can show. `budget` counts CARDS only (a header is one line to
- * a card's three). The window keeps the cursor's card inside; clipped counts
- * feed the pane's "+N more" lines.
- */
 export function windowInboxRows(rows: readonly InboxRow[], cursor: number, budget: number): InboxWindow {
   const cardIndexes = rows.reduce<number[]>((acc, row, index) => {
     if (row.kind !== "header") acc.push(index)
@@ -245,7 +190,6 @@ export function windowInboxRows(rows: readonly InboxRow[], cursor: number, budge
   const cursorCard = Math.max(0, cardIndexes.indexOf(clampSelectableRow(rows, cursor)))
   const firstCard = Math.max(0, Math.min(cursorCard - budget + 1, cardIndexes.length - budget))
   const lastCard = firstCard + budget - 1
-  // A window starting at a section's first card keeps that section's header.
   const start = firstCard === 0 ? 0 : (cardIndexes[firstCard] ?? 0)
   const startWithHeader = start > 0 && rows[start - 1]?.kind === "header" ? start - 1 : start
   const end = (cardIndexes[lastCard] ?? rows.length - 1) + 1
@@ -256,10 +200,6 @@ export function windowInboxRows(rows: readonly InboxRow[], cursor: number, budge
   }
 }
 
-/**
- * Pick the next pending episode (oldest first). Unavailable episodes are
- * excluded while the Inbox pane's silent cleanup drains them.
- */
 export function nextAttentionInboxTarget(
   items: readonly AttentionInboxItem[],
   taskOrder: readonly string[],
@@ -268,8 +208,6 @@ export function nextAttentionInboxTarget(
 ): AttentionInboxItem | null {
   const liveTasks = new Set(taskOrder)
   const ordered = sortAttentionInbox(items, taskOrder).filter(
-    // A routine episode targets the SCHEDULE (opens the Routines page), so a
-    // live task must not gate it, or F7 skips a listed episode forever.
     (item) =>
       (isRoutineInboxState(item.state) || item.taskId === null || liveTasks.has(item.taskId)) && isAvailable(item),
   )
@@ -278,7 +216,6 @@ export function nextAttentionInboxTarget(
   const currentIndex =
     currentKey === null ? -1 : ordered.findIndex((item) => attentionInboxItemKey(item) === currentKey)
   if (currentIndex < 0) return ordered[0] ?? null
-  // The sole episode may be the current tab; returning it lets F7 resolve it.
   if (ordered.length === 1) return ordered[0] ?? null
   return ordered[(currentIndex + 1) % ordered.length] ?? null
 }

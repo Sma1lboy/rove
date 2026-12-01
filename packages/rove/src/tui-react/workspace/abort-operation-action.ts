@@ -1,9 +1,3 @@
-/**
- * Row menu "Abort paused merge or rebase": `git <op> --abort` in the row's
- * worktree, behind a confirm because it throws away any resolution made since
- * the operation stopped. React-free for unit tests.
- */
-
 import { abortPausedOperation, pausedGitOperation } from "../../tui/ops/conflict-prompt"
 
 export interface AbortOperationDeps {
@@ -24,7 +18,6 @@ export async function abortOperationAction(deps: AbortOperationDeps, worktree: s
     t("tasks.abortOp.confirm", params),
   )
   if (!ok) return
-  // Re-read after the dialog: the engine may have finished or aborted it meanwhile.
   const current = pausedGitOperation(worktree)
   if (current !== operation) {
     if (current === null) deps.notifyError(t("files.toast.noPausedOperation"))

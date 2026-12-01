@@ -1,11 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Center-column empty state when NO task exists. Passive, never modal: teaches
- * the three QUICKSTART.md keys (new task / help / command menu) from the LIVE
- * keymap (rebound shows its cap, unbound drops), and reports the environment
- * (engines via the new-task dialog's probe, git on PATH) with `rove doctor` as
- * the escalation. The first task makes it disappear; no dismissed flag.
- */
 
 import { TextAttributes } from "@opentui/core"
 import { formatChord } from "@sma1lboy/rove-client/keys/chord-glyphs.ts"
@@ -27,36 +20,22 @@ import { useT } from "../i18n"
 import { FirstTaskStart } from "./first-task-start"
 
 export type WelcomeEnv = {
-  /** Engines that can actually run a task: installed AND signed in. */
   readonly engines: readonly VendorId[]
-  /** Installed, but the login Rove can read says there is no account. */
   readonly signedOut: readonly VendorId[]
   readonly git: boolean
 }
 
-/**
- * Engine binary AND account (same `probeEngines` as `rove doctor`), plus git.
- * Binary-only would show `✓` on the likeliest new-user machine (CLIs installed,
- * none logged in) right after the wizard said `✗ No usable engine yet`.
- */
 export async function probeWelcomeEnv(): Promise<WelcomeEnv> {
   const { usable, signedOut } = await probeableEngineIds()
     .then(detectEngineStatuses)
     .then(summarizeEngines)
     .catch(() => ({ usable: [], signedOut: [] }))
-  // ponytail: Bun.which is absent under vitest's node runtime; there we
-  // assume git exists rather than shell out — a false "missing" warning on a
-  // dev box is worse than skipping the check outside production.
   const git = globalThis.Bun?.which ? globalThis.Bun.which("git") !== null : true
   return { engines: usable, signedOut, git }
 }
 
 type StepLine = { cap: string; msg: "stepNew" | "stepHelp" | "stepPrefix" }
 
-/**
- * `task.new` is sidebar-scoped: off the sidebar, teach the prefix chord that
- * actually fires there. Unbound rows drop.
- */
 function newTaskCap(sidebarFocused: boolean, prefix: string | null): string | null {
   if (sidebarFocused) {
     const cap = legendCap("task.new")
@@ -66,7 +45,6 @@ function newTaskCap(sidebarFocused: boolean, prefix: string | null): string | nu
   return prefix !== null && stroke ? `${formatChord(prefix)} ${formatChord(stroke)}` : null
 }
 
-/** The three teachable keys, resolved live; unbound rows drop. */
 function stepLines(sidebarFocused: boolean): StepLine[] {
   const lines: StepLine[] = []
   const prefix = currentPrefixConfiguration().key
@@ -98,14 +76,10 @@ export function WelcomePane(props: {
     }
   }, [])
 
-  // No provider (bare render tests) reads as the FocusProvider default, sidebar.
   const focused = useOptionalFocus()?.focused ?? "sidebar"
   const steps = stepLines(focused === "sidebar")
-  // Cell width, not .length: ⌘/⌃ caps are one UTF-16 unit but wider in cells
-  // (CJK caps are 2), so .length misaligns every row.
   const capWidth = Math.max(...steps.map((s) => displayWidth(s.cap)), 0)
   const broken = env !== null && (env.engines.length === 0 || !env.git)
-  // Three states: "installed but not signed in" is the common cold state.
   const engineLine =
     env === null
       ? null
@@ -121,8 +95,6 @@ export function WelcomePane(props: {
 
   return (
     <scrollbox flexGrow={1} contentOptions={{ alignItems: "center" }}>
-      {/* maxWidth caps line length for readability on wide terminals; the
-          block still shrinks with the pane (flex handles narrow). */}
       <box flexDirection="column" flexShrink={0} maxWidth={72} paddingLeft={2} paddingRight={2}>
         <text fg={theme.primary} attributes={TextAttributes.BOLD} wrapMode="none">
           {t("workspace.welcome.title")}
@@ -131,8 +103,6 @@ export function WelcomePane(props: {
           {t("workspace.welcome.tagline")}
         </text>
         <box flexDirection="column" paddingTop={1}>
-          {/* width: a content-sized row measures its wrapped text as one line
-              and squeezes the rows below it out of the column. */}
           {steps.map((step) => (
             <box key={step.msg} flexDirection="row" width="100%" gap={2}>
               <text fg={theme.primary} wrapMode="none">

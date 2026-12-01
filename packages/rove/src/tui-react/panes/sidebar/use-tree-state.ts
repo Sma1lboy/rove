@@ -1,16 +1,3 @@
-/**
- * Sidebar tree state: the flat row list and the row id (a task id).
- *
- * Two folds: a project's routine count row (session-scoped on purpose;
- * schedule-created sessions only, and a folded routine stays findable by search
- * and openable from the Inbox and Routines page), and a task's children, open
- * unless the parent is crowded (`AUTO_FOLD_CHILDREN`); folds and opens the
- * user made are remembered across a restart in `COLLAPSED_TASKS_KEY` / `OPENED_TASKS_KEY`.
- *
- * Which tasks show, under which project, comes from `use-sidebar-groups.ts`
- * (shared with the folded rail); this turns that into rows.
- */
-
 import type { TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { TaskSortMode } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import type { TabsSnapshotKv } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
@@ -31,29 +18,17 @@ import { useSidebarGroups } from "./use-sidebar-groups"
 
 export interface TreeStateOpts {
   readonly tasks: readonly Task[]
-  /** Null when no KV provider is mounted — see `knownTaskTabs`. */
   readonly kv: FoldKv | null
-  /** The task whose session the right pane is showing. */
   readonly selectedTaskId: string | null
-  /** Live `/` query. Non-empty prunes the tree to matches + their ancestors. */
   readonly query?: string
-  /** Narrow mode's "↩ recent" row, prepended; hidden while a query is open. */
   readonly recentTask?: Task | null
-  /** Global task sort applied before shaping the tree. */
   readonly sortMode?: TaskSortMode
-  /** Per-task activity `attention` sort ranks by; the same map the glyphs
-   *  read, so order and glyphs can't disagree. */
   readonly engineState?: ReadonlyMap<string, TaskEngineState>
-  /** Bumps when a git poll lands a changed value; re-runs search over fresh HEADs. */
   readonly branchTick?: number
-  /** Registered machines: stamps each remote row with its machine's state.
-   *  Absent/empty: rows come back untouched. */
   readonly machines?: readonly MachineLayerEntry[]
 }
 
-/** KV key holding the ids of tasks whose children are folded away. */
 export const COLLAPSED_TASKS_KEY = "sidebar.collapsedTasks"
-/** KV key holding the ids of crowded parents the user opened past the automatic fold. */
 export const OPENED_TASKS_KEY = "sidebar.openedTasks"
 
 const COLLAPSED_PROJECTS_KEY = "sidebar.collapsedProjects"
@@ -73,7 +48,6 @@ function readIds(kv: FoldKv | null, key: string): ReadonlySet<string> {
   return idsOf(kv?.store[key])
 }
 
-/** Adds or drops one id against the list on disk, not this window's copy: another window's folds survive. */
 function persistId(kv: FoldKv | null, key: string, id: string, present: boolean): void {
   kv?.update(key, (current) => {
     const ids = idsOf(current)
@@ -83,19 +57,14 @@ function persistId(kv: FoldKv | null, key: string, id: string, present: boolean)
   })
 }
 
-/** Shared, so no machines never invalidates the memo with a fresh literal. */
 const EMPTY_MACHINES: readonly MachineLayerEntry[] = []
 
 export interface TreeState {
   readonly rows: readonly TreeRow[]
   readonly flatIds: readonly string[]
-  /** Navigable rows before the query pruned anything — the `N/total` suffix. */
   readonly totalCount: number
-  /** The row id the right pane is currently showing. */
   readonly activeRowId: string | null
-  /** Search is open, including while its field is empty. */
   readonly searching: boolean
-  /** Fold or unfold a task's children. */
   readonly collapsedProjects: ReadonlySet<string>
   readonly toggleProject: (id: string) => void
   readonly toggleTaskFold: (taskId: string) => void
@@ -114,12 +83,10 @@ export function useTreeState(opts: TreeStateOpts): TreeState {
     persistId(kv, COLLAPSED_PROJECTS_KEY, id, folding)
   }
 
-  // The folds the user set by hand over the automatic rule.
   const [folds, setFolds] = useState<Folds>(() => ({
     collapsed: readIds(kv, COLLAPSED_TASKS_KEY),
     opened: readIds(kv, OPENED_TASKS_KEY),
   }))
-  // The latest folds and rows, so a toggle persists what it just built and flips what is on screen.
   const foldsRef = useRef(folds)
   const rowsRef = useRef<readonly TreeRow[]>([])
   const toggleTaskFold = useCallback(
@@ -154,7 +121,6 @@ export function useTreeState(opts: TreeStateOpts): TreeState {
   const recentTask = opts.recentTask ?? null
   const machines = opts.machines ?? EMPTY_MACHINES
   const { rows, totalCount } = useMemo(() => {
-    // Search builds with no task folds so folded rows stay findable.
     const all = buildRowsFromGroups({
       groups,
       collapsedProjects: searching ? undefined : collapsedProjects,
@@ -163,16 +129,12 @@ export function useTreeState(opts: TreeStateOpts): TreeState {
       selectedTaskId: selectedTaskId ?? undefined,
     })
     const total = treeFlatIds(all).length
-    // Re-run when a poll lands: the HEAD read below is a cache lookup that never re-triggers.
     void opts.branchTick
-    // Search matches the label a row RENDERS; branchless rows use the same
-    // cached HEAD read `WorktreeTreeRow` renders through.
     const liveBranch = (task: Task): string => {
       const path = rowLiveBranchPath(task)
       return path ? currentBranch(path) : ""
     }
     return {
-      // Machine layer runs LAST; it adds no rows, and with no machines it returns its input unchanged.
       rows: applyMachineLayer(
         searching ? filterTreeRows(all, query, liveBranch) : withRecentRow(all, recentTask),
         machines,
@@ -183,7 +145,6 @@ export function useTreeState(opts: TreeStateOpts): TreeState {
   rowsRef.current = rows
   const flatIds = useMemo(() => treeFlatIds(rows), [rows])
 
-  // One task = one conversation, so the row naming what the right pane shows is the task's.
   const activeRowId = selectedTaskId
 
   return {
