@@ -12,7 +12,7 @@ import type {
 const RULE = /^─{10,}/
 const LOGO = /^\s*[▐▛▜▝▘▗▖█▀▄]/
 const STATUS = /^[✻✢✳✶✽✺✹·*∗] \S/
-const TOOL = /^⏺ ([A-Za-z][\w.:\- ]*?)\((.*)$/
+const TOOL = /^[⏺●] ([A-Za-z][\w.:\- ]*?)\((.*)$/
 const ITEM = /^(\s*)([-•]|\d+[.)]) /
 const DIFF = /^\s*(\d+) ([+-])(.*)$/
 const HINT = /\s*\((?:ctrl|shift|alt|esc)\b[^)]*\)\s*$/i
@@ -35,7 +35,7 @@ function hued(color: string | undefined): boolean {
 }
 
 function grey(run: { fg?: string; dim?: true }): boolean {
-  if (run.dim) return true
+  if (run.dim || run.fg === "p7" || run.fg === "p8") return true
   const v = rgb(run.fg)
   if (!v || hued(run.fg)) return false
   const light = (v[0] + v[1] + v[2]) / 3
@@ -58,9 +58,16 @@ function numbered(row: ScreenRow): { no: string; text: string } | null {
 }
 const NOTE_INDENT = /^ {2}\S/
 const banded = (row: ScreenRow): boolean => row[0]?.bg !== undefined
+function tone(color: string | undefined): "green" | "red" | null {
+  if (color === "p2" || color === "p10") return "green"
+  if (color === "p1" || color === "p9") return "red"
+  const v = rgb(color)
+  if (!v || !hued(color)) return null
+  return v[1] > v[0] ? "green" : "red"
+}
 const diffTint = (row: ScreenRow): "add" | "del" | null => {
-  const v = rgb(row.find((run) => hued(run.bg))?.bg)
-  return v ? (v[1] > v[0] ? "add" : "del") : null
+  const side = tone(row.find((run) => tone(run.bg))?.bg)
+  return side === "green" ? "add" : side === "red" ? "del" : null
 }
 
 function append(into: ScreenInline[], piece: ScreenInline): void {
@@ -123,7 +130,7 @@ function tableOf(rows: readonly ScreenRow[]): ScreenPart {
   return { kind: "table", rows: out }
 }
 
-function partsOf(rows: readonly ScreenRow[]): ScreenPart[] {
+function partsOf(rows: readonly ScreenRow[], truecolor: boolean): ScreenPart[] {
   const parts: ScreenPart[] = []
   let open: ScreenInline[] | null = null
   for (let i = 0; i < rows.length; i++) {
@@ -144,7 +151,7 @@ function partsOf(rows: readonly ScreenRow[]): ScreenPart[] {
       i = stop
       continue
     }
-    const code = row.some((run) => /^p\d+$/.test(run.fg ?? "")) || (last?.kind === "code" && !open)
+    const code = (truecolor && row.some((run) => /^p\d+$/.test(run.fg ?? ""))) || (last?.kind === "code" && !open)
     if (code) {
       if (last?.kind === "code") parts[parts.length - 1] = { kind: "code", lines: [...last.lines, text] }
       else parts.push({ kind: "code", lines: [text] })
@@ -220,8 +227,28 @@ function frame(rows: readonly ScreenRow[]): { end: number; status: ScreenChat["s
   return { end, status: null }
 }
 
-const MENU_LOOK_UP = 20
+const MENU_LOOK_UP = 40
 const OWN_RESULT = /^Allowed by auto mode$/
+const OWN_HANG = /^\d+ skills? available$/
+const DASHES = /^╌{10,}/
+const CHECKBOX = /^\[([ ✔✓x])\] /
+const OWN_MENU_ROW = /^(?:Tip: |←)/
+
+function optionWords(row: ScreenRow, from: number): { label: string; aside: string } {
+  const last = inked(row).at(-1)
+  const text = textOf(row)
+  const cut = last && grey(last) && /^\s*·\s/.test(last.text) ? text.lastIndexOf(last.text) : text.length
+  return {
+    label: text
+      .slice(from, cut)
+      .trim()
+      .replace(/^\d+\.\s+/, ""),
+    aside: text
+      .slice(cut)
+      .replace(/^\s*·\s*/, "")
+      .trim(),
+  }
+}
 
 function menuOf(rows: readonly ScreenRow[]): { start: number; menu: ScreenMenu } | null {
   const line = (i: number): string => textOf(rows[i] as ScreenRow).trimEnd()
@@ -229,27 +256,39 @@ function menuOf(rows: readonly ScreenRow[]): { start: number; menu: ScreenMenu }
     const first = inked(row)[0]
     return first?.text.trim() === "❯" && hued(first.fg)
   }
-  let cursorRow = rows.length - 1
-  while (cursorRow >= 0 && !isCursor(rows[cursorRow] as ScreenRow)) cursorRow--
-  if (cursorRow === -1) return null
-  const labelCol = line(cursorRow).indexOf("❯") + 2
+  const anchor = rows.findIndex(isCursor)
+  if (anchor === -1) return null
+  const numbered = rows.findIndex(
+    (_, i) => i !== anchor && /^\s*\d+\. /.test(line(i)) && Math.abs(i - anchor) < MENU_LOOK_UP,
+  )
+  const sample = /^\s*❯?\s*\d+\. /.test(line(anchor)) || numbered === -1 ? anchor : numbered
+  const labelCol = line(sample).search(/[^\s❯]/)
   const lead = (text: string): string => text.slice(0, labelCol).replace("❯", " ")
-  const isOption = (text: string): boolean =>
-    text.length > labelCol && lead(text).trim() === "" && text[labelCol] !== " "
-  const inside = (text: string): boolean => text.trim() !== "" && (RULE.test(text.trim()) || lead(text).trim() === "")
-  let top = cursorRow
-  while (top > 0 && inside(line(top - 1))) top--
-  while (top < cursorRow && !isOption(line(top))) top++
+  const within = (text: string): boolean => text.trim() !== "" && (RULE.test(text.trim()) || lead(text).trim() === "")
+  let top = anchor
+  while (top > 0 && within(line(top - 1))) top--
+  while (top < anchor && (line(top).search(/[^\s❯]/) !== labelCol || RULE.test(line(top).trim()))) top++
   const options: { -readonly [K in keyof ScreenMenuOption]: ScreenMenuOption[K] }[] = []
   let current = 0
-  for (let i = top; i < rows.length && inside(line(i)); i++) {
+  for (let i = top; i < rows.length && within(line(i)); i++) {
     const text = line(i)
     if (RULE.test(text.trim())) continue
+    const row = rows[i] as ScreenRow
+    const at = text.search(/[^\s❯]/)
     const last = options.at(-1)
-    if (isOption(text)) {
-      if (i === cursorRow) current = options.length
-      options.push({ label: text.slice(labelCol).replace(/^\d+\.\s+/, ""), keys: "" })
-    } else if (last) last.detail = `${last.detail ? `${last.detail} ` : ""}${text.trim()}`
+    if (at > labelCol && last && allGrey(row)) {
+      last.detail = `${last.detail ? `${last.detail} ` : ""}${text.trim()}`
+      continue
+    }
+    if (isCursor(row)) current = options.length
+    const { label, aside } = optionWords(row, at)
+    const box = label.match(CHECKBOX)
+    options.push({
+      label: box ? label.slice(box[0].length) : label,
+      keys: "",
+      ...(aside ? { detail: aside } : {}),
+      ...(box ? { checked: box[1] !== " " } : {}),
+    })
   }
   if (options.length < 2) return null
   for (const [i, option] of options.entries()) {
@@ -257,23 +296,34 @@ function menuOf(rows: readonly ScreenRow[]): { start: number; menu: ScreenMenu }
     if (i === current) option.current = true
   }
   let start = top
-  let title = ""
   for (let i = top - 1; i >= 0 && i >= top - MENU_LOOK_UP; i--) {
-    const text = line(i)
-    if (RULE.test(text.trim())) {
+    if (RULE.test(line(i).trim())) {
       start = i
       break
     }
-    if (text.trim() === "") continue
-    const ink = inked(rows[i] as ScreenRow)
-    const bold = ink.every((run) => run.bold)
-    if (title === "" || bold) {
-      title = text.trim()
-      start = i
-    }
-    if (bold) continue
   }
-  return { start, menu: { title, options } }
+  const above = (start === top ? [top - 1, top - 2] : Array.from({ length: top - start - 1 }, (_, k) => start + 1 + k))
+    .filter((i) => i >= 0)
+    .sort((a, b) => a - b)
+    .filter((i) => {
+      const text = line(i).trim()
+      return (
+        text !== "" &&
+        !DASHES.test(text) &&
+        !OWN_MENU_ROW.test(text) &&
+        !(rows[i] as ScreenRow).some((run) => hued(run.bg))
+      )
+    })
+  const titleRow = above.find((i) => inked(rows[i] as ScreenRow).every((run) => run.bold)) ?? above.at(-1)
+  if (start === top && titleRow !== undefined) start = Math.min(...above)
+  return {
+    start,
+    menu: {
+      title: titleRow === undefined ? "" : line(titleRow).trim(),
+      body: above.filter((i) => i !== titleRow).map((i) => line(i).trim()),
+      options,
+    },
+  }
 }
 
 export function parseClaudeScreen(screen: readonly ScreenRow[]): ScreenChat {
@@ -281,6 +331,7 @@ export function parseClaudeScreen(screen: readonly ScreenRow[]): ScreenChat {
   const rows = found ? screen.slice(0, found.start) : screen
   const menu = found?.menu ?? null
   const { end, status } = frame(rows)
+  const truecolor = screen.some((row) => row.some((run) => run.fg?.startsWith("#")))
   const drafts: Draft[] = []
   let blankBefore = true
   for (const raw of rows.slice(0, end)) {
@@ -295,25 +346,30 @@ export function parseClaudeScreen(screen: readonly ScreenRow[]): ScreenChat {
     const wasBlank = blankBefore
     blankBefore = false
     if (LOGO.test(text)) continue
-    if (text.startsWith("❯ ") && banded(row)) {
+    if (/^[❯!] /.test(text) && banded(row)) {
       drafts.push({ kind: "user", rows: [row] })
       continue
     }
-    if (!/^\s*⎿/.test(text) && /^[⏺ ] \S/.test(text) && row[0]?.text.length === 1 && row[0].fg && grey(row[0])) {
+    if (!/^\s*⎿/.test(text) && /^[⏺● ] \S/.test(text) && row[0]?.text.length === 1 && row[0].fg && grey(row[0])) {
       drafts.push(newTool("", text.slice(LEAD), "running"))
       continue
     }
-    if (text.startsWith("⏺ ")) {
-      const dot = rgb(row[0]?.fg)
+    if (/^[⏺●] /.test(text)) {
+      const lit = tone(row[0]?.fg)
       const call = text.match(TOOL)
       const named = call && row.some((run) => run.bold && run.text.trim() === call[1])
-      const state = dot && hued(row[0]?.fg) ? (dot[1] > dot[0] ? "ok" : "failed") : "running"
+      const state = lit === "green" ? "ok" : lit === "red" ? "failed" : "running"
       if (call && named) drafts.push(newTool(call[1] as string, (call[2] as string).replace(/\)$/, ""), state))
       else drafts.push({ kind: "text", rows: [row] })
       continue
     }
     const hang = text.match(/^\s*⎿\s*(.*)$/)
     if (hang) {
+      const hung = (hang[1] as string).replace(HINT, "")
+      if (cur?.kind === "user" || cur?.kind === "text") {
+        if (hung && !OWN_HANG.test(hung)) drafts.push({ kind: "note", text: hung })
+        continue
+      }
       let tool = cur?.kind === "tool" ? cur : null
       if (!tool) {
         const made = newTool("", cur?.kind === "note" ? cur.text : "", "running")
@@ -362,7 +418,7 @@ export function parseClaudeScreen(screen: readonly ScreenRow[]): ScreenChat {
         : draft.diff
       return [{ ...draft.tool, result: draft.result, diff }]
     }
-    const parts = partsOf(draft.rows)
+    const parts = partsOf(draft.rows, truecolor)
     if (parts.length === 0) return []
     return [{ kind: draft.kind, parts, ...(draft.partial ? { partial: true as const } : {}) }]
   })

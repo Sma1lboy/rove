@@ -138,15 +138,26 @@ function Block({ block }: { block: ScreenBlock }) {
   )
 }
 
-/** A choice the engine is waiting on: each option answers it. */
+/** A choice the engine is waiting on: what it is about, then one row per option, each answering or ticking it. */
 function Menu({ menu, onAnswer }: { menu: ScreenMenu; onAnswer: (keys: string) => void }) {
   return (
     <section className={s.LIVE_MENU} data-tp-part="live-menu">
       {menu.title && <p className={s.LIVE_MENU_TITLE}>{menu.title}</p>}
+      {menu.body.length > 0 && <p className={s.LIVE_MENU_BODY}>{menu.body.join("\n")}</p>}
       {menu.options.map((option, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: a menu's options keep their order
-        <Button key={i} variant="row" className={s.LIVE_MENU_OPTION} onClick={() => onAnswer(option.keys)}>
-          <span>{option.label}</span>
+        <Button
+          // biome-ignore lint/suspicious/noArrayIndexKey: a menu's options keep their order
+          key={i}
+          variant="row"
+          className={s.LIVE_MENU_OPTION}
+          role={option.checked === undefined ? undefined : "checkbox"}
+          aria-checked={option.checked}
+          onClick={() => onAnswer(option.keys)}
+        >
+          <span className={s.LIVE_MENU_LABEL}>
+            {option.checked !== undefined && <span className={s.liveCheck(option.checked)} />}
+            {option.label}
+          </span>
           {option.detail && <span className={s.LIVE_MENU_DETAIL}>{option.detail}</span>}
         </Button>
       ))}
