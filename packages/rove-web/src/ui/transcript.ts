@@ -119,3 +119,6 @@ export const LIVE_MENU_LABEL = "flex min-w-0 items-center gap-2"
 /** A multi-choice option's box: filled once ticked. */
 export const liveCheck = (on: boolean): string =>
   `inline-block size-3 flex-none rounded-xs border-hairline ${on ? "border-accent bg-accent" : "border-line-active"}`
+/** A message sent while the turn runs: the engine holds it until the turn ends. */
+export const LIVE_QUEUED = "mb-0.5 font-mono text-meta text-subtle"
+export const chatBubble = (queued: boolean): string => (queued ? `${CHAT_BUBBLE} opacity-60` : CHAT_BUBBLE)

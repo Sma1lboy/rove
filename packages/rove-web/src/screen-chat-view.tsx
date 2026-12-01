@@ -7,6 +7,7 @@ import type {
   ScreenMenu,
   ScreenPart,
 } from "@sma1lboy/rove-core/types/screen-chat.ts"
+import { t } from "./i18n/index.ts"
 import { Button } from "./ui/button.tsx"
 import * as s from "./ui/transcript.ts"
 
@@ -126,7 +127,8 @@ function Block({ block }: { block: ScreenBlock }) {
   const role = block.kind === "user" ? "user" : "assistant"
   return (
     <article className={s.chatTurnClass({ flash: false, current: false, role })} data-tp-part="entry" data-role={role}>
-      <div className={role === "user" ? s.CHAT_BUBBLE : "min-w-0"}>
+      {block.kind === "user" && block.queued && <span className={s.LIVE_QUEUED}>{t("transcript.queued")}</span>}
+      <div className={role === "user" ? s.chatBubble(block.kind === "user" && block.queued === true) : "min-w-0"}>
         <div className={s.MD}>
           {block.parts.map((part, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: a message's parts keep their order as it grows

@@ -298,6 +298,25 @@ describe("the choices the engine's source defines, as recorded from 2.1.333", ()
   })
 })
 
+describe("a message sent while the turn runs", () => {
+  test("is marked as queued, and the engine's send-now hint is not part of it", () => {
+    const chat = parseClaudeScreen([
+      row({ text: "⏺", fg: WHITE }, " Working on it."),
+      row(),
+      row({ text: "❯ ", fg: GREY, bg: BAND }, { text: "one more thing", fg: WHITE, bg: BAND }),
+      row("  ", { text: "ctrl+x ctrl+s to send now", fg: GREY }),
+      row(),
+      row({ text: "✻", fg: "#d77757" }, " Forging… (13m 2s)"),
+      row(),
+      ...PROMPT,
+    ])
+    expect(chat.blocks).toEqual([
+      { kind: "text", parts: [{ kind: "para", inline: [{ text: "Working on it." }] }] },
+      { kind: "user", queued: true, parts: [{ kind: "para", inline: [{ text: "one more thing" }] }] },
+    ])
+  })
+})
+
 describe("Claude Code on other systems and themes", () => {
   test("the dot is ● outside macOS, and an ANSI theme's quiet ink is a palette colour", () => {
     const chat = parseClaudeScreen([
