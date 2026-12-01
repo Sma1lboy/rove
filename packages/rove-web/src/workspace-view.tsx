@@ -3,6 +3,7 @@ import { useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { ArchivedPane } from "./archived-pane.tsx"
 import { AttemptsStrip } from "./attempts-strip.tsx"
+import { chatMode, chatSidebar } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
 import { ExternalMessage } from "./inbox-messages.tsx"
 import { openMachines } from "./machines-dialog.tsx"
@@ -31,9 +32,19 @@ import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { packageView } from "./theme-package/package-view.ts"
 import { PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { themePackageStore, useActiveThemePackage } from "./theme-package/runtime.ts"
+import { TranscriptView } from "./transcript-view.tsx"
 import { dialog, newSession, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
-import { PANE, PANE_WORKING, PLACEHOLDER, PLACEHOLDER_BOX, WORKSPACE, WORKSPACE_FRAME } from "./ui/shell.ts"
+import {
+  CHAT_MAIN,
+  CHAT_MAIN_COLUMN,
+  PANE,
+  PANE_WORKING,
+  PLACEHOLDER,
+  PLACEHOLDER_BOX,
+  WORKSPACE,
+  WORKSPACE_FRAME,
+} from "./ui/shell.ts"
 import { tpPaneCardClass } from "./ui/theme-package.ts"
 import { WelcomePane } from "./welcome-view.tsx"
 import { WorktreesView } from "./worktrees-view.tsx"
@@ -60,6 +71,9 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const shell = useContext(ShellData)
   const drawsView = usePackageDraws("package.view")
   const panelOn = view !== "terminal" && narrow && !!task
+  const chatPicked = useStore(chatMode)
+  const chatSide = useStore(chatSidebar)
+  const chatOn = chatPicked && !chatSide && !narrow && !!task
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   useEffect(() => {
     let last = model.selection.get()
@@ -213,8 +227,18 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
               )}
             </div>
           )}
+          {task && chatOn && (
+            <div className={CHAT_MAIN}>
+              <div className={CHAT_MAIN_COLUMN}>
+                <TranscriptView model={model} task={task} active />
+                {selectedTab?.kind === "engine" && (
+                  <TermComposer model={model} taskId={task.id} tabId={selectedTab.id} inPackage={{}} />
+                )}
+              </div>
+            </div>
+          )}
           {task && selection.tabId && tabs.some((tab) => tab.id === selection.tabId) && (
-            <div className={`min-w-0 flex-1 ${panelOn ? "hidden" : "flex"}`}>
+            <div className={`min-w-0 flex-1 ${panelOn || chatOn ? "hidden" : "flex"}`}>
               <SplitPane
                 key={`${task.id}::${selection.tabId}`}
                 model={model}

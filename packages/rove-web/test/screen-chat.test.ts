@@ -299,6 +299,20 @@ describe("the choices the engine's source defines, as recorded from 2.1.333", ()
   })
 })
 
+describe("the engine's own notices", () => {
+  test("a notice set against the right edge between reply rows is not part of the reply", () => {
+    const chat = parseClaudeScreen([
+      row({ text: "⏺", fg: WHITE }, " Owls hunt at night."),
+      row("✔ Update installed".padStart(40)),
+      row(),
+      ...PROMPT,
+    ])
+    expect(chat.blocks).toEqual([
+      { kind: "text", parts: [{ kind: "para", inline: [{ text: "Owls hunt at night." }] }] },
+    ])
+  })
+})
+
 describe("a message sent while the turn runs", () => {
   test("is marked as queued, and the engine's send-now hint is not part of it", () => {
     const chat = parseClaudeScreen([

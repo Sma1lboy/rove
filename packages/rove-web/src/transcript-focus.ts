@@ -1,3 +1,5 @@
+import { chatSidebar, setChatMode } from "./chat-mode.ts"
+import { isNarrow } from "./layout.ts"
 import { showPanel } from "./panel-state.ts"
 import { createStore } from "./store.ts"
 import type { HitRef } from "./transcript-data.ts"
@@ -14,5 +16,6 @@ let nonce = 0
 
 export function openTranscriptAt(taskId: string, hit: HitRef): void {
   transcriptTarget.set({ taskId, hit, nonce: ++nonce })
-  showPanel(taskId, "chat")
+  if (!isNarrow() && !chatSidebar.get()) setChatMode(true)
+  else showPanel(taskId, "chat")
 }

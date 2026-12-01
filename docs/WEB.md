@@ -96,7 +96,9 @@ the two share one token.
   nothing starts until you press Start, so you pick the engine and the agent
   never begins on someone else's code from a click in a list. Nothing is written
   to GitHub.
-- The Chat tab (first of the panel's buttons) reads the task's conversation from
+- Chat (the first of the top bar's buttons) switches a session between its
+  terminal and its conversation; with **Settings → Appearance → Chat as a side
+  column** on, it opens beside the terminal instead, as a panel column. Chat reads the task's conversation from
   the engine's own history (`output.read`, claude, codex, ACP, and other
   history-capable engines alike): user and
   assistant turns as Markdown, a message's tool calls folded behind their count
