@@ -16,6 +16,7 @@ import { liveHandle } from "./term-pool.ts"
 import type { Entry } from "./transcript-data.ts"
 
 const READ_MS = 80
+const BUSY_MS = 1500
 const FIND_MS = 500
 const KEY_CHARS = 40
 const KEY_MIN = 8
@@ -275,10 +276,21 @@ export function useScreenChat(
     let written: { dispose(): void } | null = null
     let timer: number | null = null
     let shown = ""
+    let said: string | null = null
+    let busyUntil = 0
+    let settle: number | null = null
     const read = () => {
       timer = null
       if (!term) return
-      const next = parse(screenRows(term))
+      const parsed = parse(screenRows(term))
+      const words = JSON.stringify(parsed.blocks)
+      if (said !== null && words !== said) {
+        busyUntil = performance.now() + BUSY_MS
+        if (settle !== null) window.clearTimeout(settle)
+        settle = window.setTimeout(read, BUSY_MS + READ_MS)
+      }
+      said = words
+      const next = parsed.working || performance.now() >= busyUntil ? parsed : { ...parsed, working: true }
       const json = JSON.stringify(next)
       if (json === shown) return
       shown = json
@@ -300,6 +312,7 @@ export function useScreenChat(
     return () => {
       window.clearInterval(finder)
       if (timer !== null) window.clearTimeout(timer)
+      if (settle !== null) window.clearTimeout(settle)
       written?.dispose()
     }
   }, [model, taskId, tabId, protocol, on])

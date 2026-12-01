@@ -205,7 +205,7 @@ const newTool = (name: string, arg: string, state: Tool["state"]): Draft => ({
   hung: false,
 })
 
-const INTERRUPTIBLE = /\b(?:esc|ctrl\+c) to inter/
+const INTERRUPTIBLE = /·\s*(?:esc|ctrl\+c)(?:\s|…|$)|\b(?:esc|ctrl\+c) to inter/
 const OWN_ROWS = 8
 const BOXED = /^\s*[╭│╰]/
 
