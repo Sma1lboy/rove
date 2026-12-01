@@ -1,8 +1,3 @@
-/**
- * Pure prefix-specific settings for the Workspace Host Binding Stack.
- * Kept apart from direct-chord overrides so each parser has one grammar.
- */
-
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import { type AppliedOverride, type KeymapOverrideEntry, normalizeChord } from "./keymap-overrides"
 
@@ -59,9 +54,6 @@ function collectEntries(source: unknown, warnings: string[]): Map<string, string
       if (!keys.includes(normalized.chord)) keys.push(normalized.chord)
       if (normalized.warning) warnings.push(`prefix.bindings.${id}: ${normalized.warning}`)
     }
-    // Partial-keep, mirroring extractKeybindingOverrides' direct-chord path:
-    // one bad chord in a list must not discard the siblings that parsed. Only
-    // fall back to the default when NONE survived, and say so explicitly.
     if (keys.length === 0 && anyError) {
       warnings.push(`prefix.bindings.${id}: no valid chords — keeping the default`)
       continue
@@ -71,7 +63,6 @@ function collectEntries(source: unknown, warnings: string[]): Map<string, string
   return out
 }
 
-/** One prefix chord, or null with a warning when it can't be a first stroke. */
 function prefixChord(raw: string, warnings: string[]): string | null {
   const normalized = normalizeChord(raw)
   if ("error" in normalized) warnings.push(`prefix.key: ${normalized.error}`)
@@ -80,10 +71,6 @@ function prefixChord(raw: string, warnings: string[]): string | null {
   return null
 }
 
-/**
- * `prefix.key` is one chord, a list (every entry opens the same command layer;
- * the first is the one hints print), or null / [] to disable.
- */
 function mergePrefixKey(raw: unknown, configuration: PrefixConfigurationOverride, warnings: string[]): void {
   if (raw === null || (Array.isArray(raw) && raw.length === 0)) {
     configuration.key = null
@@ -132,7 +119,6 @@ function mergePrefixBlock(
   for (const [id, keys] of collectEntries(raw.bindings, warnings)) entries.set(id, keys)
 }
 
-/** Extract base prefix settings then apply one platform overlay. */
 export function extractPrefixKeybindings(doc: unknown, platform: NodeJS.Platform): PrefixExtraction {
   const configuration: PrefixConfigurationOverride = {}
   const warnings: string[] = []
@@ -149,7 +135,6 @@ export function extractPrefixKeybindings(doc: unknown, platform: NodeJS.Platform
   return { configuration, entries: [...entries].map(([id, keys]) => ({ id, keys })), warnings }
 }
 
-/** Apply prefix second-stroke overrides alongside any direct chords. */
 export function applyPrefixKeymapOverrides(
   keymap: readonly PrefixOverridableBinding[],
   entries: readonly KeymapOverrideEntry[],

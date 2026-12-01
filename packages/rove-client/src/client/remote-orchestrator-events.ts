@@ -1,9 +1,3 @@
-/**
- * Inbound daemon push events for `RemoteOrchestrator`: keeps the local cache
- * true. Takes an {@link OrchestratorSignals} deps bag so tests drive payloads
- * with no daemon and no class.
- */
-
 import type { EngineActivityDetail, TaskActivityState } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { isAddedTab } from "@sma1lboy/rove-core/tabs/tabs-adopt.ts"
 import type { UpdateInfo } from "@sma1lboy/rove-core/version.ts"
@@ -36,25 +30,11 @@ import {
   deserializeTask,
 } from "./remote-orchestrator-payloads.ts"
 
-/**
- * Default `graphics.write` sink: fd 1, verbatim, unparsed. Every attached
- * GUI writes it to its own terminal (each keeps its own image store). Not
- * queued for a frame boundary: the renderer emits each frame in one `write`,
- * so the payload lands between frames (measured against a real terminal).
- */
 export function writeGraphicsToStdout(data: Buffer): void {
-  // Binary into a redirected stdout corrupts the capture and draws nothing.
   if (!process.stdout.isTTY) return
   process.stdout.write(data)
 }
 
-/**
- * Leak guard: entries are only removed on an explicit `idle`, which a task
- * deleted while non-idle never sends, so reconcile against each
- * `task.snapshot`. Benign race: an event before its task's first snapshot is
- * dropped until the next one (the daemon publishes the create snapshot before
- * the engine starts). No signal write when nothing is stale.
- */
 function pruneEngineState(tasks: readonly SerializedTask[], signals: OrchestratorSignals): void {
   const live = new Set(tasks.map((t) => t.id))
   const current = signals.engineStateAcc()
@@ -89,10 +69,6 @@ function pruneEngineState(tasks: readonly SerializedTask[], signals: Orchestrato
   }
 }
 
-/**
- * Same leak guard as {@link pruneEngineState}: a task deleted mid-job, or a
- * `done` frame lost across a reconnect, would pin "materializing" forever.
- */
 function pruneTaskJobs(tasks: readonly SerializedTask[], signals: OrchestratorSignals): void {
   const current = signals.taskJobsAcc()
   if (current.size === 0) return
@@ -114,14 +90,10 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
       pruneEngineState(value, signals)
       pruneTaskJobs(value, signals)
     } else {
-      // Logged so a frozen task list is diagnosable.
       logClientError("orch", `dropped task.snapshot event: tasks is not an array (got ${describePayload(value)})`)
     }
     return
   }
-  // Lifecycle frame (v5), never replayed. Only `restart` is acted on (this
-  // process is about to be a build behind); other reasons paint nothing —
-  // see the no-disconnect-banner rule in `host-banner.tsx`.
   if (name === "daemon.stopping") {
     const p = payload as { reason?: unknown; roveVersion?: unknown } | undefined
     if (typeof p?.roveVersion === "string") signals.setDaemonVersionSig(p.roveVersion)
@@ -164,20 +136,13 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
       ...(tabId ? { tabId } : {}),
       at: typeof p.at === "number" ? p.at : 0,
     }
-    // The task rollup comes only from TASK-level events (no `tabId`); the
-    // daemon owns the rollup rule (activity-rollup.ts) — don't re-derive it.
     const prevTaskState = signals.engineStateAcc().get(p.taskId)?.state
-    // An idle event for a task with no rollup entry changes nothing; publishing anyway wakes every subscriber.
     if (!tabId && (p.state !== "idle" || signals.engineStateAcc().has(p.taskId))) {
       const next = new Map(signals.engineStateAcc())
       if (p.state === "idle") next.delete(p.taskId)
       else next.set(p.taskId, entry)
       signals.setEngineStateSig(next)
     }
-    // Lifecycle marks must not outlive the evidence: cleared on turn end AND
-    // on a fresh running edge, since an esc-interrupted turn may send no
-    // idle/stop. An auto-compact at turn start may briefly lose its label —
-    // self-heals, unlike a stuck one.
     const endsMarks =
       p.state === "idle" ||
       p.state === "turn_complete" ||
@@ -189,8 +154,6 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
       signals.setEngineLifecycleSig(lifecycle)
     }
     if (tabId) {
-      // Idle is KEPT as a tombstone: absence renders as UNKNOWN (◌), which
-      // must differ from "said idle". Bounded by tabs-per-task.
       const nextTabs = new Map(signals.engineTabStateAcc())
       const tabs = new Map(nextTabs.get(p.taskId) ?? [])
       tabs.set(tabId, entry)
@@ -205,13 +168,9 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
       logClientError("orch", `dropped attention.inbox event: items is not an array (${describePayload(items)})`)
       return
     }
-    // Per ITEM, not `every`: one unrecognized row (newer daemon, corrupt
-    // line) must cost only its own row, not blank the whole Inbox.
     const kept = items.filter((item) => {
       if (!item || typeof item !== "object" || Array.isArray(item)) return false
       const p = item as Partial<AttentionInboxItem>
-      // Matches the daemon's `normalizeItem`: `null` only for a routine
-      // episode, which may also name a task (see `AttentionInboxItem.taskId`).
       const taskIdOk = typeof p.taskId === "string" || (p.taskId === null && isRoutineInboxState(p.state))
       return (
         taskIdOk &&
@@ -227,8 +186,6 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
         `dropped ${items.length - kept.length} malformed attention.inbox item(s) of ${items.length} (${describePayload(items)})`,
       )
     }
-    // Nothing readable isn't evidence of empty: keep the previous snapshot.
-    // A real empty Inbox arrives as `items: []`.
     if (kept.length === 0 && items.length > 0) return
     signals.setAttentionInboxSig(
       kept.map((item) => ({
@@ -244,7 +201,6 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
       logClientError("orch", `dropped gates event: gates is not an array (${describePayload(gates)})`)
       return
     }
-    // Per entry, like the Inbox: one unreadable gate must not hide the others.
     const kept = gates.filter((g): g is ActiveGate => {
       if (!g || typeof g !== "object" || Array.isArray(g)) return false
       const p = g as Partial<ActiveGate>
@@ -265,7 +221,6 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
     }
     const current = signals.taskJobsAcc()
     if (p.phase === "running") {
-      // A bare `running` (a second caller joining the same add) keeps the percent already shown.
       const progress =
         typeof p.progress === "number" && Number.isFinite(p.progress) ? p.progress : current.get(p.taskId)?.progress
       const next = new Map(current)
@@ -273,7 +228,6 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
       signals.setTaskJobsSig(next)
       return
     }
-    // A replayed terminal payload must be a true no-op, not identity churn.
     if ((p.phase === "done" || p.phase === "error") && current.has(p.taskId)) {
       const next = new Map(current)
       next.delete(p.taskId)
@@ -314,7 +268,6 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
   }
   if (name === "tab.rename") {
     const p = payload as Partial<TabRenamePayload> | undefined
-    // `title` may be "" (reset to default): gate on type, not truthiness.
     if (
       typeof p?.taskId !== "string" ||
       typeof p.tabId !== "string" ||
@@ -374,8 +327,6 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
       logClientError("orch", `dropped engine.lifecycle event: malformed payload (${describePayload(payload)})`)
       return
     }
-    // Compaction kinds ignored: esc cancels post-compact, so a flag would
-    // outlive its evidence.
     const prev = signals.engineLifecycleAcc()
     const cur = prev.get(p.taskId) ?? { subagents: 0 }
     const entry =
@@ -397,7 +348,6 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
       logClientError("orch", `dropped graphics.write event: malformed payload (${describePayload(payload)})`)
       return
     }
-    // Base64 is our own transport encoding, not the caller's content.
     signals.writeGraphics(Buffer.from(p.data, "base64"))
     return
   }

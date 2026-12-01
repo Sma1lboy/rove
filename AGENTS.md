@@ -66,8 +66,8 @@ The engine adapter owns agent/product identity, capabilities, history, and telem
 Test a boundary users hit or a contract code needs, once, at the highest level that sees it; a fix earns a test only if nothing else sees it. No change detectors (copied consts, re-exports, `tsc` shapes, mock-called), libraries or trivial code. Isolated; no fixed sleeps or if/for in tests.
 
 ### Comments and PR text: short
-- A comment says what the code can't: an invariant, an ordering constraint, a non-obvious why. One line by default.
-- Never in code: history (`used to`, `pre-fix`), PR/issue numbers, dates, tours of sibling files, the code restated.
+- A comment says what the code can't: an invariant, an ordering constraint, a non-obvious why. One line.
+- Never: history, PR/issue numbers, dates, code restated. `scripts/comment-gate.mjs` paths take none (`delete-comment` skill).
 - PR body: what changed + the evidence, ≤150 words outside screenshots and code blocks.
 
 ## Agent skills

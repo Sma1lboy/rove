@@ -1,9 +1,6 @@
-/** Runtime binding expansion for the canonical RoveKeymap catalogue. */
-
 import { findBinding } from "./keybindings"
 import type { Binding, PrefixAction } from "./keymap-dispatch"
 
-/** Expand binding ids into direct and prefix-marked dispatcher entries. */
 export function bindByIds(handlers: Record<string, Binding["cmd"] | PrefixAction>): Binding[] {
   const out: Binding[] = []
   for (const id in handlers) {

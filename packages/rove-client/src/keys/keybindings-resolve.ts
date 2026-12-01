@@ -1,12 +1,3 @@
-/**
- * The whole of `~/.rove/settings/keybindings.yaml` resolved against a keymap
- * as one pure step: direct and prefix overrides, the prefix key, plugin chords
- * and every warning. The TUI runs it on `RoveKeymap` at boot and on live
- * reload (`context/keybindings-user.ts`); the web bridge runs it on a copy so
- * both clients read the same parser's result. Mutates only the rows it is
- * given; no module state, no console output.
- */
-
 import type { KeybindingsFile } from "@sma1lboy/rove-core/state/keybindings-file.ts"
 import { DEFAULT_PREFIX_CONFIGURATION, type PrefixConfiguration, prefixFirstStrokes } from "./keymap-dispatch"
 import {
@@ -19,21 +10,15 @@ import { type PluginKeyBinding, extractPluginKeybindings } from "./keymap-plugin
 import { applyPrefixKeymapOverrides, extractPrefixKeybindings } from "./keymap-prefix-overrides"
 
 export type UserKeybindingsReport = {
-  /** Canonical config path (the `.yaml` spelling, even when `.yml` was read). */
   path: string
-  /** Whether a config file was found at all. */
   exists: boolean
-  /** Overrides that landed in the workspace keymap. */
   applied: AppliedOverride[]
-  /** User chords bound to plugin panes/actions (`plugins:` section). */
   plugins: PluginKeyBinding[]
-  /** Everything that didn't parse / validate / apply, human-readable. */
   warnings: string[]
 }
 
 export type ResolvedKeybindings = {
   report: UserKeybindingsReport
-  /** The prefix configuration the file asks for (the default when it says nothing). */
   prefix: PrefixConfiguration
 }
 
@@ -68,8 +53,6 @@ export function resolveUserKeybindings(
   warnings.push(...prefixResult.warnings)
   applied.push(...prefixResult.applied)
 
-  // Collisions with catalogue chords are the user's call: warn but apply
-  // (host-level plugin bindings sit above pane bindings in the stack).
   const plugins = extractPluginKeybindings(file.doc, platform)
   warnings.push(...plugins.warnings)
   for (const p of plugins.entries) {

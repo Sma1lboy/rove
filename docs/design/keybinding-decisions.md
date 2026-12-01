@@ -1043,3 +1043,22 @@ The owner asked for the New session project picker to stay single-pick by
 default and take a second repo with Shift held. Shift-click and Shift+Enter
 now add a repo for a multi-repo task; ⌘/Ctrl-click and ⌘/Ctrl+Enter keep
 working, and the hint under the list names Shift only.
+
+## Placement notes moved out of the keymap table (2026-12-01)
+
+These sat as comments beside the rows in `packages/rove-client/src/keys/` until [ADR 0004](../adr/0004-comment-free-paths.md) made that package comment-free. Each is the reason a row has the chord it has, where no section above already says it.
+
+- **Modifiers on macOS.** `ctrl+X` always works and is the primary chord. `alt+X` is never the only path: Raycast, Karabiner and Alfred often take Option+digit first. `cmd+X` reaches Rove only from a terminal that forwards it (Kitty, iTerm2 "Send Modifier Keys", a Ghostty `keybind`), so it is registered beside a `ctrl+X` twin.
+- **`focus.next` is `f4`, not `tab` or `shift+tab`.** The cycle lands on the terminal, which needs `tab` for completion; `shift+tab` is Claude's plan-mode chord. `f4` is in `RESERVED_GLOBAL_CHORDS`, so it fires from inside the terminal.
+- **`attention.next` is `f7`, not `ctrl+g`.** `ctrl+g` is the engine's edit-abort; reserving it took it away from Claude.
+- **`task.new` is sidebar-only `n` plus a prefix stroke, not `ctrl+n`.** `ctrl+n` is readline's next-history in the embedded terminals.
+- **`chat.tab.rename` is `f2`**, the rename key across operating systems and IDEs; `ctrl+r` is the engine's history search. While split, `f2` renames the active leaf.
+- **`chat.tab.chooseEngine` is `ctrl+e`** ("engine"). `ctrl+shift+t` is not available: terminals drop shift on letters, so it equals `ctrl+t`.
+- **Tab cycling is `ctrl+]` / `ctrl+[`**, like the `[`/`]` pairs in the sidebar and Files. `ctrl+tab` stays unbound; too many programs take it.
+- **`workspace.split.focus-next` is `f3`.** Every useful `ctrl+letter` is passed to the engine or taken, and the F-row already carries tab actions.
+- **`ctrl+\` and `ctrl+=` need the kitty protocol.** A legacy terminal cannot encode `ctrl+=`, and `ctrl+\` is SIGQUIT there. `ctrl+1` and `ctrl+9` need it too: legacy encodes only `ctrl+2` to `ctrl+8`.
+- **Shifted letters are written `shift+m`, never checked in the handler.** An `evt.shift` test inside a handler makes the id impossible to rebind, and a bare `"D"` never matches because `matchKey` produces `shift+d`.
+- **`files.createPR` is prefix-only (`p`, `shift+p`).** A Files-scoped `ctrl+p` cannot be reached from the sidebar (project filter) or the terminal. The workspace host registers it so it fires from any pane.
+- **`w` and `e` stay free in the sidebar.** `keymap-slot-parity.test.ts` uses them to test `sidebar.nav` overrides.
+- **`app.quit` has two slots:** slot 0 is the sidebar's quit confirm, slot 1 the second `ctrl+q` of the two-stage detach. An override with one chord keeps the confirm and loses the two-stage exit.
+- **Rows that do not exist on purpose.** No composer rows (send, newline, interrupt): the workspace is the engine's own CLI, and its keys are the engine's. No Dialog rows: each dialog prints its own chords, and F1 cannot open over one. No row for the terminal's bare-key passthrough: it forwards what is typed and is not a shortcut.

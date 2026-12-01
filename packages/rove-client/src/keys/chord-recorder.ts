@@ -1,14 +1,9 @@
-/** One binding being recorded in Settings → Keybindings: the strokes so far and what the next one means. */
-
-/** The `id` of the row that rebinds the prefix key itself (`prefix.key`), not a keymap binding. */
 export const PREFIX_KEY_ID = "prefix.key"
 
 export type Recording = {
   id: string
-  /** Direct chords to collect before the recording is done. */
   slots: number
   got: readonly string[]
-  /** The prefix key was pressed first: the next stroke is this binding's prefix stroke. */
   prefixArmed: boolean
 }
 
@@ -17,10 +12,6 @@ export type RecordStep =
   | { kind: "cancel" }
   | { kind: "done"; mode: "direct" | "prefix"; keys: string[] }
 
-/**
- * Feed one keypress (its `matchKey` candidates). You press what you will press later: the prefix
- * key and then a stroke records a prefix binding, anything else a direct chord. Escape cancels.
- */
 export function recordStroke(
   recording: Recording,
   candidates: readonly string[],

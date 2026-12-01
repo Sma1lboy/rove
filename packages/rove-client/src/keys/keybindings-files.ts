@@ -1,13 +1,7 @@
-/**
- * `scope: "files"` rows, spread into `keybindings-table.ts`, which owns the
- * contract (stable `id`, spread order = display order, `hint` vs `keys`).
- */
-
 import type { RoveBinding } from "./keybindings-table.ts"
 
 export const FILES_BINDINGS: readonly RoveBinding[] = [
   {
-    // POSITIONAL: alternating [down, up] pairs (slot dispatch).
     id: "files.nav",
     scope: "files",
     keys: ["j", "k", "down", "up"],
@@ -16,9 +10,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "j/k" },
   },
   {
-    // l → expand / descend into first child / open file; h → collapse / jump
-    // to parent. Plain letters are fine: files-scoped (docs/KEYBINDINGS.md).
-    // POSITIONAL: alternating [collapse, expand] pairs (slot dispatch).
     id: "files.hierarchy",
     scope: "files",
     keys: ["h", "l", "left", "right"],
@@ -27,8 +18,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "h/l" },
   },
   {
-    // Opens the configured TTY editor (nvim/vim: side-by-side diff vs HEAD when
-    // changed). Resolution failure falls back to the read-only preview.
     id: "files.open",
     scope: "files",
     keys: ["return"],
@@ -37,8 +26,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "enter" },
   },
   {
-    // Brackets mean "adjacent tab" everywhere (cf. ctrl+[ / ctrl+]).
-    // POSITIONAL: [previous tab, next tab] pairs (slot dispatch).
     id: "files.tab",
     scope: "files",
     keys: ["[", "]"],
@@ -55,7 +42,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "r" },
   },
   {
-    // Changes tab scope: working tree (uncommitted) ⇄ Branch (vs base).
     id: "files.scope",
     scope: "files",
     keys: ["b"],
@@ -64,8 +50,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "b" },
   },
   {
-    // Read-only diff in a workspace content tab, without stealing focus
-    // (enter opens the editable editor instead).
     id: "files.diff",
     scope: "files",
     keys: ["d"],
@@ -74,10 +58,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "d" },
   },
   {
-    // PROPOSED, awaiting owner sign-off (docs/design/keybinding-decisions.md).
-    // The whole worktree's diff in one tab. Shadows nothing here, and the
-    // header chip does the same job chord-free. `shift+d`, not `"D"`: matchKey
-    // mints `shift+d`, so a bare uppercase key never matches.
     id: "files.diffAll",
     scope: "files",
     keys: ["shift+d"],
@@ -94,8 +74,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "o" },
   },
   {
-    // Pastes `@<path>` into the engine composer WITHOUT submitting, so the
-    // user keeps typing around it.
     id: "files.mention",
     scope: "files",
     keys: ["a"],
@@ -104,9 +82,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "a" },
   },
   {
-    // PROPOSED, awaiting owner sign-off (docs/design/keybinding-decisions.md).
-    // One query over file names and file text. While active the bare-letter
-    // files chords de-register so they type into the query (same as sidebar `/`).
     id: "files.search.enter",
     scope: "files",
     keys: ["/"],
@@ -115,8 +90,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "/" },
   },
   {
-    // PROPOSED, awaiting owner sign-off (docs/design/keybinding-decisions.md).
-    // All tab only: `.` names what it hides. Free in the Files scope.
     id: "files.hidden",
     scope: "files",
     keys: ["."],
@@ -125,8 +98,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "." },
   },
   {
-    // PROPOSED, awaiting owner sign-off (docs/design/keybinding-decisions.md).
-    // Changes tab only: flat list ⇄ folder tree; the header chip does the same chord-free.
     id: "files.changesView",
     scope: "files",
     keys: ["t"],
@@ -135,7 +106,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "t" },
   },
   {
-    // Only while searching; j/k reach the query. POSITIONAL: [down, up] pairs.
     id: "files.search.nav",
     scope: "files",
     keys: ["down", "up"],
@@ -157,10 +127,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     description: "Close file search",
   },
   {
-    // Sends the PR prompt into the engine pane. Prefix-only: a files-scoped
-    // ctrl+p is unreachable from the sidebar (project filter) and the terminal
-    // (passthrough). shift+p because "PR" reads uppercase. Registered by the
-    // workspace host (host-keybindings.ts), so it fires from any pane.
     id: "files.createPR",
     scope: "global",
     keys: [],
@@ -169,9 +135,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     description: "Ask the agent to create a PR from the current task",
   },
   {
-    // PROPOSED, awaiting owner sign-off (docs/design/keybinding-decisions.md).
-    // Keyboard mirror of the row menu's "Fix failing checks". `k` is free
-    // behind the prefix and sits beside `p`/`P`: same shape of action.
     id: "files.fixChecks",
     scope: "global",
     keys: [],
@@ -180,8 +143,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     description: "Ask the agent to fix the failing PR checks",
   },
   {
-    // PROPOSED, awaiting owner sign-off (docs/design/keybinding-decisions.md).
-    // Keyboard mirror of the row menu's "Sync with base"; `u` = "update from base".
     id: "files.syncBase",
     scope: "global",
     keys: [],
@@ -189,9 +150,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     category: "Files",
     description: "Merge the base branch into this task's worktree",
   },
-  // ─── Diff review (read-only diff content tab) ─────────────────────────
-  // Registered by preview-review.tsx, live only in the focused diff tab, where
-  // nothing is typed: bare letters are safe there despite the workspace scope.
   {
     id: "diff.review.cursor",
     scope: "workspace",
@@ -238,8 +196,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "x" },
   },
   {
-    // Registered by the preview itself, so it's live on image/binary previews
-    // too, hence "file", not "diff".
     id: "diff.review.reload",
     scope: "workspace",
     keys: ["r"],

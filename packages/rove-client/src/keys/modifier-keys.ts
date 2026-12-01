@@ -1,6 +1,5 @@
 import type { KeyEvent } from "./key-event"
 
-/** Names OpenTUI assigns to kitty keyboard protocol modifier keycodes 57441-57454. */
 const KITTY_MODIFIER_KEY_NAMES = [
   "leftshift",
   "leftctrl",

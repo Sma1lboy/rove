@@ -404,6 +404,7 @@ async function main() {
     return false
   })
   step("no silent catch", () => run("node", ["scripts/no-silent-catch.mjs"]))
+  step("comment-free paths", () => run("node", ["scripts/comment-gate.mjs"]))
   step("web ui rules", () => run("node", ["scripts/web-ui-gate.mjs", range]))
 
   if (!opts.quick) {
@@ -432,6 +433,7 @@ async function main() {
         "scripts/ui-evidence.test.mjs",
         "scripts/pre-pr.test.mjs",
         "scripts/web-ui-gate.test.mjs",
+        "scripts/comment-gate.test.mjs",
         "scripts/next-version.test.mjs",
       ]),
     )

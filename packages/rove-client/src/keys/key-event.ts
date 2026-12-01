@@ -1,4 +1,3 @@
-/** Structural subset of OpenTUI's `KeyEvent`, so the keymap stays free of `@opentui/core`. */
 export type KeyEvent = {
   name: string
   ctrl: boolean

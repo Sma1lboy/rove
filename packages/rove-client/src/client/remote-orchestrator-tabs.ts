@@ -1,9 +1,3 @@
-/**
- * The TUI's line to the daemon's tab store (`tabs-store.ts`): its RPCs, and
- * `tabs.changed` delivered to listeners one event at a time (never coalesced
- * like the `*Sig` cells, so two quick changes both land).
- */
-
 import type { Unsubscribe } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import type { SharedTabs, TabOp } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
@@ -15,7 +9,6 @@ export interface TabsApplyReply {
   readonly opened: readonly (string | null)[]
 }
 
-/** What `tabs-sync.ts` needs from a daemon: the RPCs and the change feed. */
 export interface TabsTransport {
   apply(taskId: string, ops: readonly TabOp[]): Promise<TabsApplyReply>
   list(): Promise<{ tasks: Record<string, SharedTabs>; rev: number }>
@@ -29,7 +22,6 @@ export class TabsChannel implements TabsTransport {
 
   constructor(private readonly client: RoveDaemonClient) {}
 
-  /** Fed by the event decoder. */
   readonly emit = (event: TabsChangedPayload): void => {
     for (const listener of this.listeners) listener(event)
   }

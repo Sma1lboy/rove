@@ -1,21 +1,3 @@
-/**
- * Pure data + helpers for settings-dialog (v0.6).
- *
- * v0.5 had a Codex (app-server / exec backend) section that depended on
- * engine modules v0.6 deleted, so it's gone. Accounts came back
- * (read-only claude/codex/copilot login detection) alongside
- * the Engines launch-command section.
- *
- * Row registry: each section declares an ORDERED list of row descriptors
- * built from the same reactive inputs the dialog already holds (theme
- * names, focus-accent slots, the engine list, hasDaemon). A row's body
- * index IS its position in that list — no offset arithmetic — so adding
- * or reordering a row is a one-line change here, and activation in
- * settings-dialog.tsx becomes a lookup on `row.kind` instead of an
- * index if-chain. This module stays pure (types + data only) so vitest
- * can import it without @opentui.
- */
-
 import { PREFIX_KEY_ID } from "@sma1lboy/rove-client/keys/chord-recorder.ts"
 import { editableBindings } from "@sma1lboy/rove-client/keys/editable-bindings.ts"
 import {
@@ -24,8 +6,6 @@ import {
 } from "@sma1lboy/rove-client/keys/prefix-tap-presentation.ts"
 import { APPEARANCE_SETTINGS, type AppearanceSetting } from "@sma1lboy/rove-client/settings/appearance.ts"
 import { AUTO_ROUTING_TIERS, type AutoRoutingTier } from "@sma1lboy/rove-core/engine/auto-routing.ts"
-// theme-core (not ../../context/theme): this module is shared with the
-// React port, which must not reference the Solid .tsx even type-only.
 import { LOCALES, type LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 
@@ -33,10 +13,8 @@ export type NavLevel = "sidebar" | "body"
 
 export type SectionId = "general" | "engines" | "autoRouting" | "plugins" | "marketplace" | "keys" | "feedback" | "dev"
 
-/** The web's three groups: everyday preferences, agents and what they use, then the quiet rest. */
 export type SectionGroup = "preferences" | "agents" | "more"
 
-/** In nav order, a group's sections together. */
 export const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; group: SectionGroup }> = [
   { id: "general", label: "General", group: "preferences" },
   { id: "keys", label: "Keybindings", group: "preferences" },
@@ -48,13 +26,6 @@ export const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; group: Sect
   { id: "dev", label: "Dev", group: "more" },
 ]
 
-/**
- * One navigable body row. `id` is unique within its section and stable
- * across renders (used by the section views to find a row's index);
- * `kind` is what the dialog's activation lookup dispatches on. Rows
- * with a payload (theme name, accent slot, engine vendor) carry it so
- * activation never has to reverse-engineer it from an index.
- */
 export type SettingsRow =
   | { id: string; kind: "appearance"; setting: AppearanceSetting }
   | { id: string; kind: "language"; locale: LocaleId }
@@ -100,8 +71,6 @@ export type SettingsRow =
   | { id: "auto-status"; kind: "devAutoStatus" }
   | { id: "dispatcher"; kind: "devDispatcher" }
 
-/** Stable row ids for payload-bearing rows (shared by builders + views). */
-
 export function languageRowId(locale: LocaleId): string {
   return `language:${locale}`
 }
@@ -130,26 +99,18 @@ function marketplaceRowId(ref: string): string {
   return `market:${ref}`
 }
 
-/** Everything the registry needs to lay out every section's rows. */
 export type SettingsRowsInput = {
-  /** Built-ins + user-registered custom engines, in display order. */
   engineList: readonly VendorId[]
-  /** Registered plugins (`~/.rove/plugins.json`), in registry order. */
   plugins: readonly PluginRowsEntry[]
-  /** Marketplace `owner/repo[/subdir]` refs, in the order they are listed; [] while loading. */
   marketplace: readonly string[]
   hasDaemon: boolean
-  /** False while `keybindings.yaml` is absent — the section then offers to write it. */
 }
 
-/** A plugin's toggle row plus the `[[settings]]` keys nested under it. */
 export type PluginRowsEntry = {
   id: string
-  /** Manifest-declared setting keys, in declaration order; [] when none. */
   settingKeys: readonly string[]
 }
 
-/** Summary rows stay in display order regardless of the number of available themes. */
 export function generalRows(): SettingsRow[] {
   return [
     ...LOCALES.map((l): SettingsRow => ({ id: languageRowId(l.id), kind: "language", locale: l.id })),
@@ -175,36 +136,17 @@ export function generalRows(): SettingsRow[] {
   ]
 }
 
-/**
- * Engines section: one row per engine (built-ins + custom), then the
- * trailing "+ Add engine" and "install integrations" rows. Engine row index
- * === position in `engineList`, matching the section view's order.
- */
 export function engineRows(engineList: readonly VendorId[]): SettingsRow[] {
   return [
     ...engineList.map((vendor): SettingsRow => ({ id: engineRowId(vendor), kind: "engine", vendor })),
     { id: "add-engine", kind: "engineAdd" },
-    // One action for every engine that needs one, like the rest of the
-    // install surface: per-engine checkboxes would be a second switch next to
-    // the one the card already carries, answering a question ("should Rove
-    // watch this engine") the user never asked differently per engine.
     { id: "install-hooks", kind: "engineHooksInstall" },
-    // Its mirror, and a cursor stop of its own: the two render as one row of
-    // buttons, so j/k walks between them and enter fires the one under the
-    // cursor — no chord to learn for an action taken once a year.
     { id: "uninstall-hooks", kind: "engineHooksUninstall" },
-    // The Rove agent skill: install only. Removing it is deleting a folder the
-    // user can see in Details, not a Rove integration to tear down.
     { id: "install-skill", kind: "engineSkillInstall" },
     { id: "permission-bypass", kind: "enginePermissionBypass" },
   ]
 }
 
-/**
- * Plugins section: one enable/disable row per registered plugin, each
- * followed by its declared settings as child rows, in registry order.
- * Empty registry → zero rows (the view shows the install hint instead).
- */
 export function pluginRows(plugins: readonly PluginRowsEntry[]): SettingsRow[] {
   return plugins.flatMap(({ id, settingKeys }): SettingsRow[] => [
     { id: pluginRowId(id), kind: "pluginToggle", pluginId: id },
@@ -214,21 +156,10 @@ export function pluginRows(plugins: readonly PluginRowsEntry[]): SettingsRow[] {
   ])
 }
 
-/**
- * Marketplace section: one navigable row per listed plugin. Empty while the
- * GitHub query is in flight (the view shows a loading line instead), so the
- * cursor never lands on a row that is about to be replaced.
- */
 function marketplaceRows(refs: readonly string[]): SettingsRow[] {
   return refs.map((ref): SettingsRow => ({ id: marketplaceRowId(ref), kind: "pluginInstall", ref }))
 }
 
-/**
- * Auto routing section: one row per tier in depth order, then the classifier —
- * who PICKS a tier, as opposed to what a tier runs. The endpoint row is listed
- * unconditionally (like `editor-custom`): a row that appears and disappears as
- * the mode cycles moves every row under it, and the cursor with them.
- */
 export function autoRoutingRows(): SettingsRow[] {
   return [
     ...AUTO_ROUTING_TIERS.map((tier): SettingsRow => ({ id: autoRoutingRowId(tier), kind: "autoRoutingTier", tier })),
@@ -239,16 +170,6 @@ export function autoRoutingRows(): SettingsRow[] {
   ]
 }
 
-/**
- * What the endpoint row shows.
- *
- * Three sources, and picking the wrong one is visible on screen: in `custom`
- * the live URL, in `refused` the address the classifier will NOT post to
- * (stored under the mode key, so showing it is how the user finds the typo),
- * and otherwise the remembered one. It must never fall back to the raw mode
- * VALUE — that is the string `jev` in jev mode, and the row then reads
- * `Endpoint  jev`, which is not an address and not something anyone typed.
- */
 export function displayEndpoint(
   kind: "off" | "jev" | "url" | "refused",
   storedMode: string,
@@ -269,7 +190,6 @@ export function feedbackRows(): SettingsRow[] {
 
 export const keybindingRowId = (bindingId: string): string => `key:${bindingId}`
 
-/** The prefix-tap choices, the prefix key, then every rebindable binding. */
 export function keybindingRows(): SettingsRow[] {
   return [
     ...PREFIX_TAP_PRESENTATIONS.map(
@@ -285,11 +205,6 @@ export function keybindingRows(): SettingsRow[] {
   ]
 }
 
-/**
- * Dev section: Reset (always), Restart (daemon only), then the Experimental
- * toggles — kept last so their presence never shifts the rows above them, and
- * appended in order so an added switch never renumbers an existing one.
- */
 export function devRows(hasDaemon: boolean): SettingsRow[] {
   return [
     { id: "dev-reset", kind: "devReset" },
@@ -301,7 +216,6 @@ export function devRows(hasDaemon: boolean): SettingsRow[] {
   ]
 }
 
-/** Keybindings shows only the prefix-tap rows (+ keys-create while the file is absent). */
 export function sectionRows(section: SectionId, input: SettingsRowsInput): SettingsRow[] {
   switch (section) {
     case "general":
@@ -327,53 +241,21 @@ export function bodyRowCount(section: SectionId, input: SettingsRowsInput): numb
   return sectionRows(section, input).length
 }
 
-/** Index of a row id within a row list, or -1 when absent. */
 export function rowIndex(rows: readonly SettingsRow[], id: string): number {
   return rows.findIndex((row) => row.id === id)
 }
 
-/** The row at a body index, or undefined when out of range. */
 export function rowAt(rows: readonly SettingsRow[], index: number): SettingsRow | undefined {
   return rows[index]
 }
 
-/** Cells the section sidebar reserves, and the gap between it and the body. */
 export const SECTIONS_SIDEBAR_WIDTH = 14
 const SECTIONS_COLUMN_GAP = 2
-/** `Row` adds `paddingLeft={1} paddingRight={1}` around its own content. */
 const ROW_PADDING_X = 2
-/** Widest the label column is ever worth — it lines the inline hints up into
- *  a column on a desktop terminal. */
 export const LABEL_COLUMN_MAX = 30
-/** The longest General label actually renders in ~24 cells (`[x] Show
- *  keyboard hints`), so a column narrower than this stops being a column and
- *  starts being a clip. */
 const LABEL_NATURAL_MAX = 24
-/** The shortest hint (`bottom-right popup`) needs 18 cells; below that a hint
- *  is a fragment, and a fragment beside a clipped label reads as corruption. */
 const HINT_MIN_CELLS = 18
 
-/**
- * How many cells a General row may spend padding its label, and whether the
- * inline hint fits at all, for a terminal `width` cells wide.
- *
- * A settings row is not free-floating text: it sits right of the fixed
- * 14-cell section sidebar, inside the dialog's own horizontal padding, and
- * its `Row` is `overflow="hidden"` + `wrapMode="none"` — so anything wider
- * than the real budget is cut, without an ellipsis to say it happened.
- * Padding every label to a flat 30 therefore did the most damage exactly
- * where there was least room: at 46 columns the row owns 26 cells, so the
- * padding alone overran the row and took the label with it, and at 50 it
- * consumed the budget exactly, leaving the hint structurally unreachable.
- *
- * Three outcomes, in order of how much room there is:
- *  - room for the full column plus a readable hint → both, aligned;
- *  - room for the longest label plus a readable hint → hint keeps its 18
- *    cells and the label column takes what is left;
- *  - anything less → drop the hint and stop padding entirely. The label then
- *    renders at its natural width and nothing is cut; the SubSection
- *    paragraph above the rows still explains what the group does.
- */
 export function generalLabelLayout(width: number, dialogPadX: number): { labelColumn: number; showHint: boolean } {
   const rowCells = width - dialogPadX * 2 - SECTIONS_SIDEBAR_WIDTH - SECTIONS_COLUMN_GAP - ROW_PADDING_X
   if (rowCells >= LABEL_COLUMN_MAX + HINT_MIN_CELLS) return { labelColumn: LABEL_COLUMN_MAX, showHint: true }

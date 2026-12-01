@@ -1,20 +1,10 @@
-/**
- * The TUI's line to the daemon's row-status store (`row-status-store.ts`):
- * the `row.status` snapshots, `status.list` to catch up, and the two reports
- * only a client can make — what its user is looking at, and that its user
- * answered a question. The daemon decides every status; this only carries it.
- */
-
 import type { Unsubscribe } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/row-status-store"
 
-/** What `row-status-sync.ts` needs from a daemon. */
 export interface RowStatusTransport {
   list(): Promise<RowStatusPayload>
-  /** This TUI now shows `tabId` of `taskId`; `taskId: null` = no workspace on screen. */
   viewing(taskId: string | null, tabId?: string | null): Promise<unknown>
-  /** The user answered the question this tab was waiting on. */
   answered(taskId: string, tabId: string): Promise<unknown>
   onChanged(listener: (payload: RowStatusPayload) => void): Unsubscribe
 }
@@ -24,7 +14,6 @@ export class RowStatusChannel implements RowStatusTransport {
 
   constructor(private readonly client: RoveDaemonClient) {}
 
-  /** Fed by the event decoder. */
   readonly emit = (payload: RowStatusPayload): void => {
     for (const listener of this.listeners) listener(payload)
   }
