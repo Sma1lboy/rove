@@ -1,16 +1,3 @@
-/**
- * TaskIndexStore edges not covered by the concurrency / heal / reorder suites:
- * load() recovery (missing file, corrupt JSON, unsupported version, non-object
- * root, malformed rows), prStatus load coercion, the loaded-guard, update/move
- * error paths, the subscribe contract (eager fire, unsubscribe, throwing
- * listener isolation), and the remove convenience.
- *
- * Why they matter: load() recovery is the difference between "Rove boots with
- * an empty sidebar and a warning" and "Rove crashes on a half-written
- * tasks.json" — the file is written by multiple processes, so every corrupt
- * shape here is one a real crash can produce.
- */
-
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -27,7 +14,6 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  // load() logs fire-and-forget into <home>/.rove/client.log; an append landing mid-rm leaves ENOTEMPTY.
   await flushClientLog()
   await rm(home, { recursive: true, force: true })
 })
@@ -38,7 +24,6 @@ async function writeManifest(content: string): Promise<void> {
 }
 
 async function primeDir(): Promise<void> {
-  // Create <home>/.rove by letting the store write once.
   await store.load()
   await store.create({
     repo: "/r",
@@ -59,9 +44,6 @@ describe("load() recovery", () => {
   })
 
   it("corrupt JSON recovers empty with a warning, backing the original bytes up first", async () => {
-    // Why the backup matters: the next save read-merge-writes from the empty
-    // recovery base and REPLACES the corrupt file — without the copy, the
-    // tasks its bytes still held are gone for good.
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     await primeDir()
     await writeManifest("{ not json !!!")
@@ -73,8 +55,6 @@ describe("load() recovery", () => {
     expect(backups.length).toBeGreaterThanOrEqual(1)
     expect(await readFile(join(home, ".rove", backups[0] ?? ""), "utf8")).toBe("{ not json !!!")
 
-    // The save that would have destroyed the bytes leaves the backup intact
-    // (the save path may add its own backup — count only grows, bytes stay).
     await store.create({
       repo: "/r",
       title: "after-recovery",
@@ -89,10 +69,6 @@ describe("load() recovery", () => {
   })
 
   it("an unsupported version backs the original bytes up before recovering empty", async () => {
-    // A user who ran a build that stamped v4 and then went back to this one
-    // loses EVERY task: the empty recovery base is what the next save
-    // read-merge-writes from, so the file is replaced. Identical consequence
-    // to the corrupt-JSON branch above, so it needs the identical backup.
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     await primeDir()
     const future = JSON.stringify({
@@ -108,7 +84,6 @@ describe("load() recovery", () => {
     expect(await readFile(join(home, ".rove", backups[0] ?? ""), "utf8")).toBe(future)
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("backed up to"))
 
-    // The save that replaces the manifest leaves the copy intact.
     await store.create({
       repo: "/r",
       title: "after-recovery",
@@ -123,9 +98,6 @@ describe("load() recovery", () => {
   })
 
   it("routes the recovery warning to client.log, not only the painted-over stdout", async () => {
-    // Every pane runs under an opentui alternate screen, so a console.warn
-    // about an emptied task index is written where no human will ever see
-    // it — the entire reason client-log.ts exists.
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     await primeDir()
     await writeManifest(JSON.stringify({ version: 4, tasks: [] }))
@@ -223,10 +195,6 @@ describe("load() recovery", () => {
     expect(malformed?.groupId).toBeUndefined()
   })
 
-  // These were written to disk but dropped on load, so each survived only
-  // until the next daemon restart: a pending quota resume was forgotten by
-  // the runner whose whole durability story is an on-disk timestamp, and a
-  // task lost the tracker item it was started from.
   it("persists a pending quota resume and a linked work item across reload", async () => {
     await primeDir()
     const base = {
@@ -367,7 +335,7 @@ describe("subscribe contract", () => {
     const unsub = store.subscribe((snapshot) => {
       seen.push(snapshot.length)
     })
-    expect(seen).toEqual([0]) // eager fire on subscribe
+    expect(seen).toEqual([0])
     await store.create({
       repo: "/r",
       title: "a",

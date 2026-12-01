@@ -2,16 +2,6 @@ import type { HistoryDeps } from "@sma1lboy/rove-core/engine/claude-code-local/h
 import { readUsageSnapshot } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
 import { describe, expect, it } from "vitest"
 
-/**
- * `readUsageSnapshot` is where Claude's vendor-specific usage math lives:
- * session totals are the sums of the per-turn usage Claude persists inline,
- * and "context" is the LAST turn's full prompt (fresh input + cache read +
- * cache creation). Neutral layers (the web transcript header) render this
- * snapshot verbatim — they must never re-derive the arithmetic from
- * per-message fields, and they must be able to tell "no usage reported"
- * (undefined) apart from a reported zero.
- */
-
 function record(ts: string, usage: Record<string, number> | undefined, id?: string): string {
   const message: Record<string, unknown> = { role: "assistant", content: "turn" }
   if (id) message.id = id
@@ -48,17 +38,12 @@ describe("readUsageSnapshot", () => {
       output_tokens: 60,
       cache_read_input_tokens: 1005,
       cache_creation_input_tokens: 50,
-      // context = LAST turn only: 200 + 1000 + 50
       context_tokens: 1250,
       context_tokens_approximate: true,
     })
   })
 
   it("counts a message once even when Claude splits it across block records", async () => {
-    // One assistant message (id m1) persisted as three block records — thinking,
-    // tool_use, text — each carrying the IDENTICAL message.usage. A second
-    // message (id m2) is the final turn. Summing per record would triple m1;
-    // folding by message id counts each once, and context is m2's prompt alone.
     const usage1 = { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 5000 }
     const usage2 = {
       input_tokens: 200,
@@ -74,11 +59,10 @@ describe("readUsageSnapshot", () => {
       record("2026-01-01T00:00:02.100Z", usage2, "m2"),
     ].join("\n")
     expect(await readUsageSnapshot("s1", fakeDeps("blocks", "s1", raw))).toEqual({
-      input_tokens: 300, // 100 + 200, not 3×100 + 2×200
+      input_tokens: 300,
       output_tokens: 60,
       cache_read_input_tokens: 11000,
       cache_creation_input_tokens: 50,
-      // context = LAST message (m2) only: 200 + 6000 + 50
       context_tokens: 6250,
       context_tokens_approximate: true,
     })

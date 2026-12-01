@@ -1,20 +1,3 @@
-/**
- * Tier-(b) protocol sniff CONSUMER — the observer→record chain
- * that upgrades a `generic` task from its live session. Two layers under
- * test with the real naming rule (`protocolUpgradeFromLiveSession`) plugged
- * in end-to-end:
- *
- *   - the reporter (`createProtocolUpgradeReporter`): only `tab-1` speaks
- *     for the record — a claude the user starts BY HAND in another tab must
- *     never rename the task's protocol.
- *   - the observer relay: a walked live session's evidence reaches the
- *     reporter and lands as ONE `setCommand` whose command is unchanged —
- *     the upgrade is metadata (protocol), never a different launch.
- *
- * The refusal matrix itself (wrong-upgrade conservatism) lives in
- * `protocol-sniff.test.ts`; here the stake is the wiring.
- */
-
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -49,7 +32,6 @@ afterEach(() => {
 
 const cleanups: Array<() => void> = []
 
-/** Minimal in-memory task store shaped like the reporter's orch slice. */
 function fakeOrch(initial: { vendor?: string; command?: string }) {
   const tasks = new Map<string, { vendor?: string; command?: string }>([["task-1", { ...initial }]])
   const setCommandCalls: Array<{ id: string; command: string; vendor?: string }> = []
@@ -75,17 +57,12 @@ describe("createProtocolUpgradeReporter", () => {
     report("task-1", "tab-1", { walkVendor: "claude", title: "⠂ working" })
     await Promise.resolve()
     expect(orch.setCommandCalls).toEqual([{ id: "task-1", command: "my-wrapper.sh", vendor: "claude" }])
-    // Idempotent: the upgraded record is not generic any more, so the next
-    // tick's identical evidence resolves to no write at all.
     report("task-1", "tab-1", { walkVendor: "claude", title: "⠂ working" })
     await Promise.resolve()
     expect(orch.setCommandCalls).toHaveLength(1)
   })
 
   it("ignores an engine running in any tab but tab-1", async () => {
-    // A claude the user launched by hand in a secondary tab (or a
-    // cross-vendor `send --tab tab-2`) says nothing about the task's own
-    // command — the record must stay generic.
     const orch = fakeOrch({ vendor: "generic", command: "my-wrapper.sh" })
     const report = createProtocolUpgradeReporter(orch as never, runtime as never)
     report("task-1", "tab-3", { walkVendor: "claude", title: "✳ hand-started" })
@@ -148,8 +125,6 @@ describe("observer → reporter relay", () => {
   })
 
   it("a renamed binary that only its title vocabulary identifies still upgrades", async () => {
-    // The walk answers null ("no engine word in the tree"); the OSC title's
-    // claude-unique glyph is the remaining fingerprint.
     const orch = fakeOrch({ vendor: "generic", command: "cc-switch" })
     observe(orch, [{ key: "task-1::tab-1", pid: 42, title: "✳ waiting for input" }], new Map([[42, null]]))
     await waitFor(() => orch.tasks.get("task-1")?.vendor === "claude")
@@ -159,7 +134,6 @@ describe("observer → reporter relay", () => {
   it("an undecorated generic session stays generic — no upgrade, ever", async () => {
     const orch = fakeOrch({ vendor: "generic", command: "my-repl" })
     observe(orch, [{ key: "task-1::tab-1", pid: 42, title: "my-repl" }], new Map([[42, null]]))
-    // Let several observe ticks (and a walk) pass, then assert nothing wrote.
     await vi.advanceTimersByTimeAsync(120)
     expect(orch.setCommandCalls).toEqual([])
     expect(orch.tasks.get("task-1")?.vendor).toBe("generic")

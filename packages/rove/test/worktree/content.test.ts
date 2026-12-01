@@ -127,8 +127,6 @@ describe("worktreeFilePath", () => {
   })
 
   it("rejects Windows-separator escapes the way it rejects their POSIX forms", () => {
-    // A local host on Windows treats `\` as a separator, so these traverse
-    // out of the worktree exactly as `../` and `/foo` do on POSIX.
     expect(worktreeFilePath("/srv/wt", "..\\secret")).toBeNull()
     expect(worktreeFilePath("/srv/wt", "a\\..\\..\\secret")).toBeNull()
     expect(worktreeFilePath("/srv/wt", "\\etc\\hosts")).toBeNull()
@@ -137,8 +135,6 @@ describe("worktreeFilePath", () => {
   })
 
   it("does not mangle a POSIX filename that legitimately contains a backslash", () => {
-    // `\` is an ordinary filename byte on POSIX, so a name that merely
-    // contains one (with no `..` segment) is kept, not split into directories.
     expect(worktreeFilePath("/srv/wt", "weird\\name.txt")).toBe("/srv/wt/weird\\name.txt")
   })
 })

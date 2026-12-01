@@ -11,25 +11,6 @@ import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import type { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-/**
- * Per-test budget for this file, replacing vitest's 5000ms default.
- *
- * Nothing here waits on an event — every case is a straight line of
- * `TaskIndexStore.save()` calls, and each save is a full durable write:
- * lockfile acquire (mkdir + write sidecar + link + unlink), read-merge, then
- * open + write + **fsync** + close + rename, then release (read + unlink).
- * Roughly eleven filesystem syscalls and one fsync apiece. The two cases that
- * timed out on the Windows runner are exactly the two heaviest — 10 saves and
- * 8 saves; every case at 3-5 saves stayed green in the same run. That is a
- * volume-vs-budget ratio, not a race, and 5000ms is a vitest default nobody
- * sized against ten fsyncs on a filesystem with on-access virus scanning.
- *
- * The default is also actively misleading here: the store's own lock wait is
- * `LOCK_MAX_WAIT_MS = 5_000` (index/store-codec.ts), the same number, so a
- * genuinely contended index could never report itself — vitest would kill the
- * test first and the `LockfileError` naming the holding pid would never throw.
- * Any budget for this file has to clear that deadline to stay diagnosable.
- */
 const DURABLE_WRITE_TIMEOUT_MS = 30_000
 
 let home: string
@@ -78,8 +59,6 @@ describe("durable background task deletion", { timeout: DURABLE_WRITE_TIMEOUT_MS
     expect(orch.getTask(task.id)?.deletion?.phase).toBe("running")
 
     await orch.finishTaskDeletion(task.id)
-    // Design guarantee: delete keeps the branch by default —
-    // git is the durable record, the task row is not.
     expect(worktrees.remove).toHaveBeenCalledWith(
       "/wt/task",
       expect.objectContaining({ force: false, deleteBranch: false }),
@@ -115,11 +94,6 @@ describe("durable background task deletion", { timeout: DURABLE_WRITE_TIMEOUT_MS
   })
 
   it("a forced delete reports the salvage ref so the loss is recoverable", async () => {
-    // The queued deletion's `force` was frozen at prepare() time and the
-    // removal runs on a later tick (possibly a later daemon process), so the
-    // worktree can go dirty in between. The gate is deliberately NOT
-    // re-evaluated — instead the manager snapshots, and that ref must reach
-    // the orchestrator's sink or the user has no way to find it.
     const salvages: { taskId: string; ref: string }[] = []
     const localStore = new TaskIndexStore({ homeDir: home })
     await localStore.load()
@@ -166,11 +140,6 @@ describe("durable background task deletion", { timeout: DURABLE_WRITE_TIMEOUT_MS
   })
 
   it("a half-completed removal COMPLETES the deletion and reports the leftover directory", async () => {
-    // git deregistered the worktree but could not delete its directory.
-    // Parking the task in `error` would be unfixable: git has forgotten this
-    // worktree, so every retry is `fatal: is not a working tree`.
-    // The task must go, and the leftover path must reach the sink — it is the
-    // only place that directory is ever named again.
     const residues: { taskId: string; path: string; reason: string }[] = []
     const localStore = new TaskIndexStore({ homeDir: home })
     await localStore.load()
@@ -191,8 +160,6 @@ describe("durable background task deletion", { timeout: DURABLE_WRITE_TIMEOUT_MS
     await localOrch.beginTaskDeletion(task.id)
     await expect(localOrch.finishTaskDeletion(task.id)).resolves.toBeUndefined()
 
-    // Red if the residue is ever treated as a failure: the task would survive
-    // in `deletion.phase = "error"` with no way forward.
     expect(localOrch.getTask(task.id)).toBeUndefined()
     expect(residues).toEqual([{ taskId: String(task.id), path: "/wt/stuck", reason: "Permission denied" }])
     localOrch.dispose()
@@ -216,12 +183,6 @@ describe("durable background task deletion", { timeout: DURABLE_WRITE_TIMEOUT_MS
     expect(residues).toEqual([])
   })
 
-  // A scratch-shell teardown passing `force: true` reasons that a scratch
-  // row owns no worktree. That is true only while the row is `kind: "dir"`,
-  // and an unconditional flag stands ready to authorise a real destructive
-  // removal if the row's kind ever changes.
-  // Both gates already special-case `dir`, which is what makes the flag
-  // redundant; this pins that, so dropping it stays safe.
   it.each([false, true])("deleting a dirty dir task never touches its directory (force=%s)", async (force) => {
     const task = await orch.createTask({ repo: "/repo", title: "dir", vendor: "claude" })
     await store.update(task.id, { worktreePath: "/home/me/project", kind: "dir" })
@@ -274,10 +235,6 @@ describe("durable background task deletion", { timeout: DURABLE_WRITE_TIMEOUT_MS
 
     await expect(orch.prepareTaskDeletion(task.id)).rejects.toThrow(DirtyWorktreeError)
     expect(orch.getTask(task.id)?.deletion).toBeUndefined()
-    // The refusal is a true preflight: nothing destructive has run — no
-    // worktree removal was even attempted, and (since the daemon runner only
-    // tears down sessions AFTER a deletion is queued) no session teardown
-    // could have happened either.
     expect(worktrees.remove).not.toHaveBeenCalled()
     await expect(orch.prepareTaskDeletion(task.id, { force: true })).resolves.toBe(true)
     expect(worktrees.dirtyPaths).toHaveBeenCalledTimes(1)
@@ -285,10 +242,6 @@ describe("durable background task deletion", { timeout: DURABLE_WRITE_TIMEOUT_MS
   })
 
   it("orphaned worktree (dirty probe fails) still queues and completes cleanup", async () => {
-    // An orphan — the dir vanished out-of-band — makes `dirtyPaths` throw
-    // (ENOENT / "not a git repository"). That must NOT block deletion: the
-    // probe failure is swallowed, the deletion queues, and `remove()`
-    // resolves the missing path itself (best-effort metadata prune).
     const task = await makeTask("/wt/gone")
     worktrees.dirtyPaths.mockRejectedValue(new Error("ENOENT: no such file or directory"))
 
@@ -313,30 +266,17 @@ describe("durable background task deletion", { timeout: DURABLE_WRITE_TIMEOUT_MS
 
 describe("dir tasks on the daemon's prepare→begin→finish path", { timeout: DURABLE_WRITE_TIMEOUT_MS }, () => {
   it("NEVER removes the user's own directory, and never probes it for dirt", async () => {
-    // This is the path `rove api delete` takes. `finish()` has its OWN
-    // `kind !== "dir"` guard, separate from the one `deleteNow()` reaches
-    // through `prepare()` — dir-task.test.ts covers only the latter, so
-    // deleting the guard at task-deletion.ts:78 goes unnoticed there.
-    //
-    // What the guard protects: a dir task's `worktreePath` IS the user's own
-    // directory (`rove .` — their project root, possibly their $HOME). A
-    // `git worktree remove --force` on it deletes their files.
     const dir = await mkdtemp(join(tmpdir(), "rove-user-dir-"))
     try {
       const task = await orch.openDirectoryTask({ dir })
-      // Dirty on purpose: a dir task must skip the gate rather than pass it.
       worktrees.dirtyPaths.mockResolvedValue(["notes.md"])
 
       await expect(orch.prepareTaskDeletion(task.id)).resolves.toBe(true)
       await expect(orch.beginTaskDeletion(task.id)).resolves.toBe(true)
       await orch.finishTaskDeletion(task.id)
 
-      // Delete the `&& task.kind !== "dir"` in finish() and this goes red.
       expect(worktrees.remove).not.toHaveBeenCalled()
-      // Delete it in prepare() and this goes red (a dirty dir would also
-      // have thrown DirtyWorktreeError above, blocking a legitimate delete).
       expect(worktrees.dirtyPaths).not.toHaveBeenCalled()
-      // The row is gone — dropping the index entry is the whole job.
       expect(orch.getTask(task.id)).toBeUndefined()
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -344,8 +284,6 @@ describe("dir tasks on the daemon's prepare→begin→finish path", { timeout: D
   })
 
   it("force + deleteBranch on a dir task still removes nothing on disk", async () => {
-    // The escalating flags (`rove api delete --force --delete-branch`) must
-    // not talk the coordinator past the kind check.
     const dir = await mkdtemp(join(tmpdir(), "rove-user-dir-"))
     try {
       const task = await orch.openDirectoryTask({ dir })

@@ -168,7 +168,6 @@ describe("shared config IO rejection", () => {
     await expect(asyncWrite(directory)).rejects.toThrow()
   })
 
-  // root reads through mode 0, so the permission error never happens there.
   it.skipIf(process.getuid?.() === 0)("rejects permission errors without converting them to missing", async () => {
     const file = config("unreadable.json", "{}")
     fs.chmodSync(file, 0)

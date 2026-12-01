@@ -1,15 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The on-screen half of a failed `state.json` write.
- *
- * `kv.set` returns after updating the snapshot and scheduling a flush nobody
- * awaits, so a rejected write left only a `console.error` the alternate screen
- * swallows: a theme change or a toggle looked saved for the session and
- * reverted at the next launch. This drives the REAL provider stack — the same
- * KV-above-notifications nesting `lib/host-boot.tsx` builds — because the
- * point of the wiring is that the KV provider sits ABOVE the toast context and
- * structurally cannot raise one; the sink has to be a subscriber below it.
- */
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
@@ -27,9 +16,6 @@ beforeAll(() => {
   savedHome = process.env.ROVE_HOME_DIR
   home = mkdtempSync(join(tmpdir(), "rove-kv-toast-"))
   process.env.ROVE_HOME_DIR = home
-  // Break the write deterministically: a DIRECTORY where the lockfile goes
-  // makes `acquireSync`'s link fail EEXIST, and reading the holder then fails
-  // EISDIR — not a contention error, so it propagates immediately.
   mkdirSync(join(home, ".config", "rove", "state.json.lock"), { recursive: true })
 })
 
@@ -68,8 +54,6 @@ test("a flush that cannot reach state.json surfaces as an error toast naming the
 
   const text = await frame()
   expect(text).toContain("error|Settings were not saved")
-  // The path leads the body: a toast is one truncated line, and the home
-  // prefix is the part of it that carries no information.
   expect(text).toContain("state.json")
   expect(text).toContain("activeTheme")
 })

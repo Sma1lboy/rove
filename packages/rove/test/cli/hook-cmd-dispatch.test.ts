@@ -1,13 +1,3 @@
-/**
- * `rove hook <verb>` dispatcher (`runHookSubcommand` + `ensureGlobalRoveHooks`)
- * — sibling of hook-cmd.test.ts (which covers the pure parsers). The daemon
- * client is mocked (hooks are non-spawning by contract) and the engine hook
- * adapters are faked so no real ~/.claude/settings.json is ever written.
- * Because every failure path in the dispatcher is deliberately swallowed,
- * each test asserts the positive effect (the exact RPC + args), never just
- * "didn't throw".
- */
-
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -17,9 +7,6 @@ const mocks = vi.hoisted(() => ({
   connectIfRunning: vi.fn(),
   request: vi.fn(),
   close: vi.fn(),
-  // Plugin takeover flag — mocked so the gate never reads the
-  // developer's real ~/.claude/settings.json (which may genuinely have the
-  // Rove plugin enabled).
   rovePluginEnabled: vi.fn(() => false),
   adapter: {
     supportsHooks: vi.fn(() => true),
@@ -41,17 +28,11 @@ vi.mock("@sma1lboy/rove-daemon/client/daemon-process", () => ({
 }))
 
 vi.mock("@sma1lboy/rove-core/engine/hook-adapter.ts", () => ({
-  // Same shared method mocks for every vendor; `vendor` is stamped per call so
-  // the plugin-mode gate can tell claude apart from the rest.
   createEngineHookAdapter: vi.fn((vendor: string) => ({ ...mocks.adapter, vendor })),
-  // The hook-capable set is no longer the BUILT-IN vendor list: `cursor` is a
-  // contrib catalog entry that declares an adapter, and it has to reach the
-  // installer exactly like a built-in does.
   activityHookAdapters: vi.fn(() =>
     HOOK_VENDORS.map((vendor) => ({
       ...mocks.adapter,
       vendor,
-      // Only claude has a plugin that carries its hooks.
       ...(vendor === "claude"
         ? { externallyManagedHooks: async () => (mocks.rovePluginEnabled() ? {} : undefined) }
         : {}),
@@ -76,12 +57,6 @@ beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), "rove-hook-"))
   process.env.ROVE_HOME_DIR = home
 
-  // Engine tabs launch as `env ROVE_TASK_ID=… ROVE_TAB_ID=… <engine>`, so a
-  // test run started from inside a rove engine tab inherits both and the
-  // dispatcher reports THAT tab's identity instead of resolving the payload
-  // cwd. Pin them off: these assertions describe the no-ambient-identity
-  // path, and without this they fail only on a developer's machine — CI,
-  // which has no rove session, never sees it.
   vi.stubEnv("ROVE_TASK_ID", undefined)
   vi.stubEnv("ROVE_TAB_ID", undefined)
 
@@ -93,7 +68,6 @@ beforeEach(() => {
   mocks.adapter.supportsWorktreeSync.mockClear().mockReturnValue(true)
   mocks.adapter.activityDetailFromPayload.mockClear().mockReturnValue(undefined)
   mocks.adapter.sessionFromPayload.mockClear().mockReturnValue(undefined)
-  // Reassigned, not cleared: one test deletes the optional method outright.
   mocks.adapter.isUnattendedSession = vi.fn(() => false)
   mocks.adapter.globalSettingsPath.mockClear().mockReturnValue("/fake/.claude/settings.json")
   mocks.adapter.installActivityHooks.mockClear()
@@ -128,9 +102,6 @@ describe("runHookSubcommand — activity verbs", () => {
     expect(mocks.close).toHaveBeenCalledTimes(1)
   })
 
-  // Why: tab precision for the F7 attention jump. Engine tabs launch as
-  // `env ROVE_TASK_ID=… ROVE_TAB_ID=… <engine>` and hooks inherit that env —
-  // the ONLY way to tell a task's tabs apart (they share one worktree cwd).
   it("reports the inherited ROVE_TASK_ID/ROVE_TAB_ID env as exact identity", async () => {
     vi.stubEnv("ROVE_TASK_ID", "t7")
     vi.stubEnv("ROVE_TAB_ID", "tab-2")
@@ -157,11 +128,6 @@ describe("runHookSubcommand — activity verbs", () => {
     vi.unstubAllEnvs()
   })
 
-  // Why: a tab's identity reaches the hook by ENV INHERITANCE, so a nested
-  // headless engine — a script inside a tab shelling out to one — inherits
-  // the tab and reports its own turns as that tab's. A batch of them re-mints
-  // the tab's completion episode once per subprocess, so the attention prompt
-  // fires continuously while the user's real turn ended long ago.
   it("drops an unattended session's event instead of billing it to the inherited tab", async () => {
     mocks.adapter.isUnattendedSession.mockReturnValue(true)
     vi.stubEnv("ROVE_TASK_ID", "t7")
@@ -171,9 +137,6 @@ describe("runHookSubcommand — activity verbs", () => {
     expect(mocks.connectIfRunning).not.toHaveBeenCalled()
   })
 
-  // The cwd is no escape hatch: a nested engine runs in the SAME worktree as
-  // the tab that launched it, so falling through to the cwd map would land the
-  // event on the very task the env identity was dropped to protect.
   it("drops it on the cwd path too, not just the inherited env identity", async () => {
     mocks.adapter.isUnattendedSession.mockReturnValue(true)
     stubStdin({ cwd: "/some/task/worktree" })
@@ -181,8 +144,6 @@ describe("runHookSubcommand — activity verbs", () => {
     expect(mocks.connectIfRunning).not.toHaveBeenCalled()
   })
 
-  // An explicit --task-id is deliberate wiring rather than inheritance — a
-  // wrapper that asked to be counted still is, attended or not.
   it("still reports an unattended session that was explicitly wired with --task-id", async () => {
     mocks.adapter.isUnattendedSession.mockReturnValue(true)
     stubStdin({ cwd: "/ignored" })
@@ -190,8 +151,6 @@ describe("runHookSubcommand — activity verbs", () => {
     expect(mocks.request).toHaveBeenCalledWith("engine.reportEvent", { taskId: "wired", kind: "turn-complete" })
   })
 
-  // An engine that exposes no attendance signal at all (the optional method is
-  // absent) must keep reporting — the guard may never silence a whole vendor.
   it("keeps reporting for an engine whose adapter has no attendance signal", async () => {
     Reflect.deleteProperty(mocks.adapter, "isUnattendedSession")
     stubStdin({ cwd: "/some/task/worktree" })
@@ -211,9 +170,6 @@ describe("runHookSubcommand — activity verbs", () => {
     )
   })
 
-  // Why: sessionId is how rove pins "which engine session is live here" —
-  // including user-typed engines. The adapter extracts it from the payload;
-  // the dispatcher must forward it (and transcriptPath) on the RPC.
   it("forwards the adapter's session identity on the RPC", async () => {
     mocks.adapter.sessionFromPayload.mockReturnValue({ sessionId: "sess-9", transcriptPath: "/tmp/sess-9.jsonl" })
     stubStdin({ cwd: "/some/task/worktree", session_id: "sess-9" })
@@ -224,10 +180,6 @@ describe("runHookSubcommand — activity verbs", () => {
     )
   })
 
-  // Why: the pi family's `pi.exec` cannot pipe stdin (stdio is fixed to
-  // ["ignore","pipe","pipe"]), so its extension hands the payload over argv.
-  // Merged OVER stdin, not instead of it, and it must reach the adapter —
-  // that is where session identity and the failure class are decoded.
   it("merges --payload over the stdin payload and feeds it to the adapter", async () => {
     stubStdin({ cwd: "/from/stdin", keep: "me" })
     await runHookSubcommand([
@@ -248,11 +200,6 @@ describe("runHookSubcommand — activity verbs", () => {
     )
   })
 
-  // Cursor spawns its hooks from ~/.cursor and names the workspace
-  // `workspace_roots`, so neither `payload.cwd` nor `process.cwd()` is the
-  // directory the event is about. The adapter owns that field name; without
-  // this rung every cursor hook reported cursor's own config dir, mapped to no
-  // task, and was dropped while the install looked perfect.
   it("asks the adapter for the cwd when the payload does not spell one", async () => {
     mocks.adapter.cwdFromPayload.mockReturnValue("/repo/worktrees/lion")
     stubStdin({ session_id: "s1", workspace_roots: ["/repo/worktrees/lion"] })
@@ -263,8 +210,6 @@ describe("runHookSubcommand — activity verbs", () => {
     )
   })
 
-  // ...but a payload that DOES carry a cwd outranks it: that is the engine
-  // telling us directly, and the adapter rung exists only to fill the gap.
   it("prefers the payload's own cwd over the adapter's answer", async () => {
     mocks.adapter.cwdFromPayload.mockReturnValue("/from/adapter")
     stubStdin({ cwd: "/from/payload" })
@@ -305,7 +250,6 @@ describe("rove hook setup (deprecated cleanup)", () => {
     setPersistedString("externalWorktreeSync", "repo:/proj/app")
     await runHookSubcommand(["setup"])
     expect(mocks.adapter.removeWorktreeSyncHook).toHaveBeenCalledWith(resolve("/proj/app", ".claude", "settings.json"))
-    // The global settings are always swept too.
     expect(mocks.adapter.removeWorktreeSyncHook).toHaveBeenCalledWith("/fake/.claude/settings.json")
     expect(getPersistedString("externalWorktreeSync")).toBe("off")
     outSpy.mockRestore()
@@ -315,31 +259,19 @@ describe("rove hook setup (deprecated cleanup)", () => {
 describe("ensureGlobalRoveHooks (default-ON global install)", () => {
   it("installs activity hooks into each engine's own settings file, then cleans the removed WorktreeCreate hook", async () => {
     await ensureGlobalRoveHooks()
-    // toolEvents:false — no enabled plugin declares a tool.* hook in this
-    // test home, so the gated tool family stays out of the engine config.
     expect(mocks.adapter.installActivityHooks).toHaveBeenCalledWith("/fake/.claude/settings.json", {
       toolEvents: false,
     })
-    // The PostToolUse(Bash) watch hook is UNINSTALLED on every launch — that
-    // is how an already-registered user stops paying its per-Bash-call spawn.
-    // Nothing installs it.
     expect(mocks.adapter.removeWorktreeWatchHook).toHaveBeenCalledWith("/fake/.claude/settings.json")
-    // The WorktreeCreate provider-hook cleanup runs on every launch.
     expect(mocks.adapter.removeWorktreeSyncHook).toHaveBeenCalledWith("/fake/.claude/settings.json")
     expect(getPersistedString("externalWorktreeSync")).toBe("off")
   })
 
-  // A fresh install has no watch hook to remove. The uninstall still runs
-  // (it cannot know in advance) and must be harmless — a failure there would
-  // block the launch of a user who never had the hook at all.
   it("never throws when the watch-hook uninstall fails on a fresh install", async () => {
     mocks.adapter.removeWorktreeWatchHook.mockRejectedValue(new Error("ENOENT"))
     await expect(ensureGlobalRoveHooks()).resolves.toBeUndefined()
   })
 
-  // Issue #37 plugin takeover: the Claude Code plugin's hooks.json carries
-  // the claude hooks, so the settings-managed install must skip claude —
-  // otherwise every event fires twice. Other engines keep their install.
   it("plugin mode skips the claude settings install but keeps other engines", async () => {
     mocks.rovePluginEnabled.mockReturnValue(true)
     await ensureGlobalRoveHooks()
@@ -347,7 +279,7 @@ describe("ensureGlobalRoveHooks (default-ON global install)", () => {
       (ctx) => (ctx as { vendor: string }).vendor,
     )
     expect(installedVendors).not.toContain("claude")
-    expect(installedVendors.length).toBeGreaterThan(0) // codex/… still installed
+    expect(installedVendors.length).toBeGreaterThan(0)
   })
 })
 
@@ -357,7 +289,6 @@ describe("runHookSubcommand cleanup (plugin migration path)", () => {
     await runHookSubcommand(["cleanup"])
     expect(mocks.adapter.removeActivityHooks).toHaveBeenCalledWith("/fake/.claude/settings.json")
     expect(mocks.adapter.removeWorktreeWatchHook).toHaveBeenCalledWith("/fake/.claude/settings.json")
-    // Exactly one adapter (claude) swept — codex's hooks.json is untouched.
     expect(mocks.adapter.removeActivityHooks).toHaveBeenCalledTimes(1)
     const cleanedVendors = mocks.adapter.removeActivityHooks.mock.contexts.map(
       (ctx) => (ctx as { vendor: string }).vendor,

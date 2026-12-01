@@ -1,9 +1,3 @@
-/**
- * A TUI's tabs come from the daemon's tab store (`tabs-sync.ts`). Wired to a
- * real store through an in-process transport, these replay what a second
- * client does to the same task and check what this TUI then shows.
- */
-
 import type { TabsTransport } from "@sma1lboy/rove-client/client/remote-orchestrator-tabs.ts"
 import { type TabsState, addTab, closeTab, selectTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { SharedTabs, TabRow } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
@@ -42,7 +36,6 @@ function transport(): TabsTransport {
   }
 }
 
-/** Another client (a second TUI, the web, the CLI) changing the task's tabs. */
 function other(taskId: string, reducer: (s: SharedTabs) => SharedTabs): void {
   const copy = store.get(taskId).state as SharedTabs
   store.apply(taskId, diffTabs(copy, reducer(copy)))
@@ -87,7 +80,6 @@ describe("tabs-sync", () => {
 
   it("never resurrects a tab another client closed while this TUI's own write was in flight", async () => {
     const view = tabsByTask.get("t") as TabsState
-    // This TUI renames tab-3 while the other client closes it.
     commitTaskTabs("t", { ...view, tabs: view.tabs.map((tab) => (tab.id === "tab-3" ? { ...tab, title: "x" } : tab)) })
     other("t", (s) => ({ ...s, tabs: s.tabs.filter((tab) => tab.id !== "tab-3") }))
     await flush()
@@ -100,7 +92,6 @@ describe("tabs-sync", () => {
     await flush()
     const base = tabsByTask.get("t") as TabsState
     const mine = addTab(base)
-    // The other client opens through the daemon's counter in the same instant.
     store.apply("t", [{ op: "open", row: { kind: "engine", title: null } }])
     commitTaskTabs("t", mine, base)
     await flush()

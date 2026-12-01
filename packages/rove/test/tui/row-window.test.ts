@@ -1,12 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { rowWindowRange } from "../../src/tui-react/panes/filetree/row-window-range"
 
-/**
- * The one property that makes windowing safe: the mounted range covers every
- * row the viewport can show. A window that is simply too small still makes
- * the timing probe faster — this is the check that tells that apart from a
- * real speedup, so it is exhaustive rather than a few sampled cases.
- */
 describe("rowWindowRange covers the viewport", () => {
   const cases = [0, 1, 2, 45, 100, 2000, 5000].flatMap((rowCount) =>
     [0, 1, 7, 45, 120].flatMap((height) =>
@@ -25,7 +19,6 @@ describe("rowWindowRange covers the viewport", () => {
     "top=$top height=$height rowCount=$rowCount mounts every visible row",
     ({ top, height, rowCount }) => {
       const { start, end } = rowWindowRange(top, height, rowCount)
-      // Rows the viewport actually paints, clamped to the list.
       const firstVisible = Math.max(0, Math.min(Math.floor(top), rowCount - 1))
       const lastVisible = Math.max(0, Math.min(Math.ceil(top + height) - 1, rowCount - 1))
       expect(start).toBeLessThanOrEqual(firstVisible)
@@ -41,7 +34,6 @@ describe("rowWindowRange covers the viewport", () => {
   })
 
   test("windows a big list down to near the viewport, not to the whole list", () => {
-    // The speedup itself: 5000 rows must not mount 5000 renderables.
     const { start, end } = rowWindowRange(2500, 45, 5000)
     expect(end - start).toBeLessThan(120)
   })

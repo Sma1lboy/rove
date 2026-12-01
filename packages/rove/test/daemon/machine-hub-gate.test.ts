@@ -1,9 +1,3 @@
-/**
- * The daemon runs its machine hub only while some client reads `machines`.
- * A peer's hub subscribes without that channel, so two machines registered to
- * each other must not keep each other's hubs (and daemons) up forever.
- */
-
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -27,7 +21,6 @@ afterEach(async () => {
 
 it("starts for a client that reads machines, not for a peer hub's filtered subscription", async () => {
   dir = mkdtempSync(join(tmpdir(), "rove-hub-gate-"))
-  // The gate re-checks on a 1s interval; fake only intervals so the socket stays real.
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] })
   let starts = 0
   server = await startDaemonServer(() => fakeOrchestrator(), {

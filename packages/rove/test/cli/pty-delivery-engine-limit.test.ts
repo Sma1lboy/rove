@@ -1,8 +1,3 @@
-/**
- * `engine.maxLiveSessions` at the spawn point of `pty-delivery.ts`: a new
- * engine session is refused at the cap, delivery into a running one never is.
- */
-
 import { deliverHostedPrompt } from "@sma1lboy/rove-api/cli/api/pty-delivery.ts"
 import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
@@ -16,7 +11,6 @@ function psWith(child: string): () => Promise<string> {
   return async () => `123 1 -zsh\n456 123 ${child}\n789 1 /bin/zsh\n`
 }
 
-/** An engine in raw mode (bracketed paste on) that echoes what it is written. */
 function echoingPeek(): { onWrite: (data: string) => void; peek: () => unknown } {
   let buffer = ""
   return {
@@ -33,8 +27,6 @@ function echoingPeek(): { onWrite: (data: string) => void; peek: () => unknown }
 }
 
 describe("deliverHostedPrompt engine.maxLiveSessions", () => {
-  // Two live engines: a canonical tab and a shell-wrapped extra tab. A split
-  // leaf, a plain shell tab and a dead session never count against the cap.
   const fleet = [
     session("a::tab-1", ["/bin/zsh", "-ilc", "codex"]),
     session("b::tab-3", ["/bin/zsh", "-ilc", "claude"]),

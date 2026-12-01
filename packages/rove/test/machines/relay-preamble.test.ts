@@ -9,7 +9,6 @@ describe("the relay preamble", () => {
       stripper.push(stream.subarray(i * 5, i * 5 + 5)),
     ).filter((piece): piece is Buffer => piece !== null)
     expect(Buffer.concat(out).toString()).toBe('{"id":1}')
-    // After the marker, bytes pass untouched — including another marker.
     expect(stripper.push(Buffer.from(RELAY_PREAMBLE))?.toString()).toBe(RELAY_PREAMBLE)
   })
 

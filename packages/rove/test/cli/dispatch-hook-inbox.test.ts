@@ -28,7 +28,6 @@ vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", async (original) => ({
   openHostedSessionHost: async () => ({ rpc: { request: bridge.pty }, close() {} }),
   ensureHostedSessionHost: async () => ({ rpc: { request: bridge.pty }, close() {} }),
 }))
-// A simulated provider has no OS process tree. All delivery and hook code remains real.
 vi.mock("@sma1lboy/rove-core/engine/session-engine-presence.ts", () => ({
   enginePresence: async () => ({ kind: "engine", vendor: "codex" }),
 }))
@@ -95,7 +94,7 @@ it("routes repository tasks through real dispatch, hosted paste, hook normalizat
       return child
     },
   })
-  const clientState = {} as PtyClientState // No socket field is read by the in-process verb handler.
+  const clientState = {} as PtyClientState
   const ctx = { ...fakeCtx().ctx, orch, bus, activity, inbox }
   const registry = createDaemonHandlerRegistry()
   bridge.daemon = async (name, payload) => {
@@ -111,7 +110,6 @@ it("routes repository tasks through real dispatch, hosted paste, hook normalizat
     onChannel: () => () => {},
   }
   try {
-    // `add --start` opens tab-1: its worktree is cut and the simulated engine comes up behind bracketed paste.
     const runtime = stubRuntime({
       openTab: async (_client, target) => {
         const { worktreePath } = (await invokeVerb("ensure-worktree", ["--task-id", target.id], { client })) as {

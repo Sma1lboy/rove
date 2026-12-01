@@ -1,12 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * DialogConfirm danger contract. A destructive confirm that opens with focus
- * on the confirm button loses uncommitted work to one stray Enter, so
- * `danger` must (1) land initial focus
- * on Cancel, (2) draw the confirm button in the error color — the same
- * `danger` → `theme.error` convention ContextMenuEntry uses — while plain
- * confirms keep confirm-first focus for one-keystroke dismissal.
- */
 import { describe, expect, it } from "bun:test"
 import type { CapturedFrame } from "@opentui/core"
 import { useEffect } from "react"
@@ -15,15 +7,12 @@ import { DialogConfirm, type DialogConfirmResult } from "../../src/tui-react/ui/
 import { BUNDLED_THEMES, DEFAULT_THEME, applyDisplayOverlay, resolveTheme } from "../../src/tui/context/theme-core"
 import { act, renderComponent, settle } from "./harness"
 
-// Mirror the harness's ThemeProvider defaults: claude theme, dark mode,
-// transparent background, primary focus accent.
 const theme = applyDisplayOverlay(resolveTheme(BUNDLED_THEMES[DEFAULT_THEME], "dark"), "primary", true)
 
 function findSpan(frame: CapturedFrame, label: string) {
   return frame.lines.flatMap((line) => line.spans).find((span) => span.text.trim() === label)
 }
 
-/** Mount a real DialogConfirm inside the dialog provider, counting commits. */
 async function mountConfirm(props: { danger?: boolean; initialActive?: "confirm" | "cancel" }) {
   const commits = { confirm: 0, cancel: 0 }
   const handle = await renderComponent(
@@ -40,7 +29,6 @@ async function mountConfirm(props: { danger?: boolean; initialActive?: "confirm"
   return { ...handle, commits }
 }
 
-/** Drive the imperative surface real callers use, capturing the resolution. */
 let reshow: (() => void) | undefined
 function ShowDriver(props: { onResult: (result: DialogConfirmResult) => void }) {
   const dialog = useDialog()
@@ -65,15 +53,11 @@ describe("DialogConfirm danger", () => {
   it("opens with focus on Cancel — a stray Enter deletes nothing", async () => {
     const { mockInput, spans, commits } = await mountConfirm({ danger: true })
 
-    // Enter on a freshly opened destructive confirm must NOT commit the
-    // destructive action.
     act(() => mockInput.pressEnter())
     await settle()
     expect(commits.confirm).toBe(0)
     expect(commits.cancel).toBe(1)
 
-    // Focus sat on Cancel (primary fill); the idle confirm button carries the
-    // danger color, matching the context-menu `danger` convention.
     const frame = await spans()
     expect(findSpan(frame, "Cancel")?.bg.equals(theme.primary)).toBe(true)
     expect(findSpan(frame, "Confirm")?.fg.equals(theme.error)).toBe(true)
@@ -84,7 +68,6 @@ describe("DialogConfirm danger", () => {
 
     act(() => mockInput.pressArrow("right"))
     await settle()
-    // The focused danger button is drawn in the error color, not primary.
     const focused = await spans()
     expect(findSpan(focused, "Confirm")?.bg.equals(theme.error)).toBe(true)
     expect(findSpan(focused, "Confirm")?.fg.equals(theme.selectedListItemText)).toBe(true)
@@ -115,12 +98,10 @@ describe("DialogConfirm danger", () => {
     )
     expect(await frame()).toContain("PERMANENTLY LOST")
 
-    // Stray Enter: resolves false (cancelled), not true (confirmed).
     act(() => mockInput.pressEnter())
     await settle()
     expect(results).toEqual([false])
 
-    // Reopen and commit deliberately: right to focus the danger button, Enter.
     act(() => reshow?.())
     await settle()
     act(() => mockInput.pressArrow("right"))

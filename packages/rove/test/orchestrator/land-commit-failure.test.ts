@@ -1,21 +1,3 @@
-/**
- * A git command that fails during a land must say WHY.
- *
- * Both strategies used to read a non-zero exit from the committing command as
- * the one benign cause they knew about, and neither ever looked at git's
- * stderr: squash reported "already merged or empty" about a branch that had
- * just staged cleanly (and then `reset --hard` discarded the squash), while
- * merge threw a phantom `LAND_CONFLICT` with an empty file list. A repo-local
- * `pre-commit` hook, a broken `commit.gpgsign` key, or an unset `user.email`
- * all reach both paths.
- *
- * Real git in a temp repo for the three realistic shapes — the whole point is
- * what git actually does when it refuses to commit, which a mock would only
- * restate. One injected-ExecHost case covers the genuinely-empty squash, which
- * real git cannot reach here because `assertBranchHasWork` refuses a
- * zero-commit branch before the merge.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -28,26 +10,6 @@ import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
-/**
- * Per-test budget for this file, replacing vitest's 5000ms default.
- *
- * Each case here runs twenty real `git` processes — counted with a PATH shim:
- * fourteen through the fixture's synchronous helpers (repo setup, the diverged
- * branch, the broken signing config, the closing `status`) and six through
- * `landTask`'s own async `ExecHost`. There is nothing to wait on and no race;
- * the cost is entirely process spawn, which on windows-latest (Git-for-Windows'
- * fork emulation plus on-access scanning of every child) runs an order of
- * magnitude above the ~25ms it costs here.
- *
- * The default is worse than just small — it measures the wrong subset. The
- * fixture's `git()`/`gitOk()` are `spawnSync`, which pins the event loop, so
- * vitest's timer cannot fire while they run. Measured with a shim that adds a
- * fixed delay per spawn: at 600ms/spawn this file burns 43 SECONDS of wall
- * clock and still reports green; at 900ms/spawn it fails `Test timed out in
- * 5000ms`. Only the six async spawns are ever on a clock, so the threshold is
- * really "an async git spawn costs more than ~830ms", which a loaded Windows
- * runner sits right on. Budget the whole thing instead.
- */
 const GIT_SPAWN_HEAVY_TIMEOUT_MS = 30_000
 
 let tmpRoot: string
@@ -78,7 +40,6 @@ function task(branch: string): Task {
   }
 }
 
-/** A branch one commit ahead of main, with main also moved on (so squash stages). */
 function branchAheadOfMovedMain(): void {
   gitOk(["checkout", "-b", "feat"])
   fs.writeFileSync(path.join(repo, "g.txt"), "feature\n")
@@ -90,7 +51,6 @@ function branchAheadOfMovedMain(): void {
   gitOk(["commit", "-m", "main2"])
 }
 
-/** Make every `git commit` in the repo fail, the way a real signing key does. */
 function breakCommitting(): void {
   gitOk(["config", "commit.gpgsign", "true"])
   gitOk(["config", "user.signingkey", "DEADBEEFNOTAKEY"])
@@ -111,9 +71,7 @@ beforeEach(() => {
 afterEach(() => {
   try {
     fs.rmSync(tmpRoot, { recursive: true, force: true })
-  } catch {
-    // ignored
-  }
+  } catch {}
 })
 
 describe("a git commit that fails mid-land", { timeout: GIT_SPAWN_HEAVY_TIMEOUT_MS }, () => {
@@ -127,11 +85,8 @@ describe("a git commit that fails mid-land", { timeout: GIT_SPAWN_HEAVY_TIMEOUT_
     )
 
     expect(err?.message).toContain(GIT_COMMAND_FAILED_CODE)
-    // git's real reason, not Rove's guess.
     expect(err?.message).toContain("DEADBEEFNOTAKEY")
     expect(err?.message).not.toContain("already merged or empty")
-    // The staged squash survives — a `reset --hard` here throws away a merge
-    // that succeeded, over a problem one `git config` fixes.
     expect(git(["status", "--porcelain"]).stdout).toContain("g.txt")
     expect(fs.existsSync(path.join(repo, "g.txt"))).toBe(true)
   })
@@ -148,7 +103,6 @@ describe("a git commit that fails mid-land", { timeout: GIT_SPAWN_HEAVY_TIMEOUT_
     expect(err).not.toBeInstanceOf(LandConflictError)
     expect(err?.message).toContain(GIT_COMMAND_FAILED_CODE)
     expect(err?.message).toContain("DEADBEEFNOTAKEY")
-    // The merge is still aborted, so the base checkout is left clean.
     expect(git(["status", "--porcelain"]).stdout.trim()).toBe("")
     expect(fs.existsSync(path.join(repo, ".git", "MERGE_HEAD"))).toBe(false)
   })
@@ -172,9 +126,6 @@ describe("a git commit that fails mid-land", { timeout: GIT_SPAWN_HEAVY_TIMEOUT_
     expect(err?.message).toContain("f.txt")
   })
 
-  // Reachable only with an injected host: `assertBranchHasWork` refuses a
-  // zero-commit branch before the squash, so real git cannot produce "the
-  // squash staged nothing" here. The behaviour still has to survive.
   test("a squash that genuinely staged nothing keeps the old message and the reset", async () => {
     const calls: string[][] = []
     const exec = {
@@ -185,10 +136,10 @@ describe("a git commit that fails mid-land", { timeout: GIT_SPAWN_HEAVY_TIMEOUT_
         const joined = args.join(" ")
         if (joined.startsWith("symbolic-ref --short")) return ok("main")
         if (joined.startsWith("status --porcelain")) return ok("")
-        if (joined.startsWith("rev-list --count")) return ok("1") // "has work"
+        if (joined.startsWith("rev-list --count")) return ok("1")
         if (joined.startsWith("merge --squash")) return ok("")
         if (joined.startsWith("commit ")) return fail("nothing to commit, working tree clean")
-        if (joined === "diff --cached --quiet") return ok("") // exit 0 = nothing staged
+        if (joined === "diff --cached --quiet") return ok("")
         return ok("")
       },
     } as unknown as ExecHost

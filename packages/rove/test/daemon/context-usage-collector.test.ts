@@ -1,13 +1,7 @@
-/**
- * The context-usage collector: which live sessions it reads, and the publish
- * gate. The reader is injected, so no transcripts are involved.
- */
-
 import { ContextUsageCollector, contextUsageTargets } from "@sma1lboy/rove-daemon/daemon/context-usage-collector"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
-// durationFactor 0: these tests tick again at once, and a run that took 1 ms must not decline that tick.
 const FAST = { timeoutMs: 1_000, slowRetryMs: 1_000, minIntervalMs: 0, durationFactor: 0 }
 const settle = async (): Promise<void> => {
   await vi.advanceTimersByTimeAsync(0)
@@ -17,8 +11,6 @@ describe("contextUsageTargets", () => {
   const vendorOf = (id: string) => (id === "gone" ? undefined : ("claude" as const))
 
   test("keeps only per-TAB entries that name a session", () => {
-    // A task-level entry cannot say which of its tabs the number belongs to,
-    // and the footer meter is about the tab you are looking at.
     expect(
       contextUsageTargets(
         [
@@ -114,8 +106,6 @@ describe("ContextUsageCollector", () => {
   })
 
   test("a NEW session in the same tab drops the old reading rather than showing it", async () => {
-    // Otherwise a fresh conversation reports the previous one's occupancy
-    // until the next read lands — the worst moment to be wrong about it.
     const h = harness([{ taskId: "t1", tabId: "tab-1", sessionId: "s1" }])
     h.collector.tick()
     await settle()

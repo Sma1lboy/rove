@@ -1,13 +1,3 @@
-/**
- * Socket-takeover guard. An unconditional `unlink(socketPath)` in
- * `startDaemonServer` lets an autospawned daemon steal the path out from
- * under a healthy incumbent — the incumbent keeps serving its already-attached
- * TUI while every NEW connection (engine hooks, `rove api`) lands on the
- * usurper. Split-brain activity state; sidebar badges vanish for engines that
- * are genuinely mid-turn. The guard probes the socket before binding: a live
- * (hello-answering) owner refuses the boot, a stale leftover file is cleared.
- */
-
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { unlink } from "node:fs/promises"
 import { type Server, createServer } from "node:net"
@@ -30,8 +20,6 @@ const ZERO_POLLS = {
   transcriptActivityTickMs: 0,
 } as const
 
-/** Temp home + isolated socket/pid paths + ROVE_HOME_DIR pinned for the test's
- *  duration, with base server options ready to spread. */
 function tempDaemonDir(prefix: string): {
   dir: string
   socketPath: string
@@ -84,7 +72,6 @@ describe("daemon socket takeover guard", () => {
           ...ZERO_POLLS,
         }),
       ).rejects.toThrow(/exclusive ownership/)
-      // The incumbent's socket file was NOT unlinked — it still answers.
       const status = await h.client().request<Record<string, unknown>>("daemon.status")
       expect(status).toBeTruthy()
     } finally {
@@ -93,10 +80,6 @@ describe("daemon socket takeover guard", () => {
   })
 
   it("a daemon whose socket path was clobbered and rebound self-stops so clients can migrate", async () => {
-    // The client-side clobber the boot guard can't see: the path is unlinked
-    // FIRST (stopDaemonProcess cleanup), so the usurper's boot probe reads
-    // "absent" and binds. The incumbent must notice and stop itself — its
-    // attached clients' reconnect loops then land on the new owner.
     const { socketPath, pidPath, base, cleanup } = tempDaemonDir("rove-sock-tko-")
     try {
       let stopped = false
@@ -110,7 +93,6 @@ describe("daemon socket takeover guard", () => {
       await unlink(socketPath)
       const usurper = await bindForeignSocket(socketPath, pidPath)
       expect(await waitFor(() => stopped, 3000)).toBe(true)
-      // The superseded daemon's shutdown left the new owner fully intact.
       expect(await waitFor(() => existsSync(socketPath), 3000)).toBe(true)
       expect(existsSync(pidPath)).toBe(true)
       const probe = new RoveDaemonClient(socketPath)
@@ -131,14 +113,12 @@ describe("daemon socket takeover guard", () => {
       await unlink(socketPath)
       const owner = await bindForeignSocket(socketPath, pidPath)
       await superseded.close()
-      // The late close of the superseded daemon deleted NOTHING of the owner's.
       expect(existsSync(socketPath)).toBe(true)
       expect(existsSync(pidPath)).toBe(true)
       const probe = new RoveDaemonClient(socketPath)
       await probe.connect()
       expect(await probe.request<Record<string, unknown>>("daemon.status")).toBeTruthy()
       probe.close()
-      // A daemon that still owns its socket cleans up like always.
       await owner.close()
       const next = await startDaemonServer(fakeOrchestrator, base)
       await next.close()
@@ -150,14 +130,6 @@ describe("daemon socket takeover guard", () => {
   })
 
   it("a guard that never armed unlinks NOTHING on release — the self-feeding-cascade regression", async () => {
-    // `arm()` returns without stamping when the initial stat sees ENOENT —
-    // the path was already clobbered between bind and arm. A release() that
-    // treats "never armed" as "still mine" unlinks socket + pidfile BY PATH
-    // (both node and Bun do that inside server.close() too), deleting the
-    // LIVE owner's files. Deleting the pidfile is the half that makes it
-    // self-feeding: `ensureDaemonReachable`'s busy-daemon grace keys on
-    // readPidFile, so with it gone every client skips the grace and goes
-    // straight to stop+spawn.
     const dir = mkdtempSync(join(tmpdir(), "rove-sock-unarmed-"))
     try {
       const socketPath = join(dir, "daemon.sock")
@@ -172,12 +144,7 @@ describe("daemon socket takeover guard", () => {
           lost = true
         },
       })
-      // Arm while the path is ABSENT — the incumbent's socket was already
-      // clobbered in its bind→arm window, so no stamp is recorded.
       await guard.arm()
-      // ...and only THEN does the new owner bind the path and write its pid.
-      // Both files belong to a live daemon now. Plain files, so a stray
-      // unlink is unambiguous.
       writeFileSync(socketPath, "live-owner-socket")
       writeFileSync(pidPath, "4242\n")
 
@@ -196,7 +163,6 @@ describe("daemon socket takeover guard", () => {
 
       expect(readFileSync(socketPath, "utf8")).toBe("live-owner-socket")
       expect(readFileSync(pidPath, "utf8")).toBe("4242\n")
-      // Unref, never close: close() itself unlinks the path by name.
       expect(unrefs).toBe(1)
       expect(closes).toBe(0)
       expect(lost).toBe(false)
@@ -210,7 +176,7 @@ describe("daemon socket takeover guard", () => {
     const saved = process.env.ROVE_HOME_DIR
     process.env.ROVE_HOME_DIR = dir
     const socketPath = join(dir, "daemon.sock")
-    writeFileSync(socketPath, "") // dead leftover: connect() fails, not a live owner
+    writeFileSync(socketPath, "")
     try {
       const server = await startDaemonServer(() => fakeOrchestrator(), {
         runtime: daemonRuntime,

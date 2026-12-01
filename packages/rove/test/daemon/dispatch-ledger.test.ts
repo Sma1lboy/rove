@@ -1,5 +1,3 @@
-/** The dispatch ledger keeps each handed-over prompt's progress, moved by the target's own engine reports. */
-
 import { DispatchLedger, type DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/dispatch-ledger"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -20,7 +18,6 @@ describe("dispatch ledger", () => {
   it("walks delivered → working → asking → working → done on the target tab, and publishes each step", () => {
     const { ledger, engine, published } = setup()
     ledger.record({ ...send, to: { taskId: "w", tabId: "tab-1" }, delivered: true })
-    // A turn that ended before ours started belongs to the prompt the engine was still on.
     engine("w", "tab-1", "turn_complete", 1_001)
     expect(published().rows[0]?.status).toBe("delivered")
     engine("w", "tab-2", "running", 1_002)
@@ -64,12 +61,10 @@ describe("dispatch ledger", () => {
     const relay = (activity: Record<string, { state: string; at: number }>) =>
       bus.publish("machines", { machines: [], tasks: [], live: { activity } } as never)
     ledger.record({ ...send, to: { taskId: "far", tabId: "tab-1" }, delivered: true })
-    // The relay republishes the last reading on every push; one from before the send moves nothing.
     relay({ far: { state: "turn_complete", at: 999 } })
     expect(ledger.list().rows[0]?.status).toBe("delivered")
     relay({ far: { state: "running", at: 1_001 } })
     expect(ledger.list().rows[0]?.status).toBe("working")
-    // An idle task is dropped from the relay rather than reported idle.
     relay({})
     expect(ledger.list().rows[0]?.status).toBe("done")
   })

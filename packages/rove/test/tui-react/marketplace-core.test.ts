@@ -1,10 +1,3 @@
-/**
- * Settings → Marketplace joins a GitHub listing with the local registry. The
- * join is what stops the section offering a second copy of something already
- * installed — and it must not confuse a linked plugin (whose `source` is a
- * local path) with a marketplace ref.
- */
-
 import type { PluginRowView } from "@sma1lboy/rove-client/lib/plugins-core.ts"
 import { describe, expect, it } from "vitest"
 import type { MarketEntry } from "../../src/cli/plugin-search.ts"
@@ -60,9 +53,6 @@ describe("marketplace row views", () => {
   })
 
   it("ignores linked plugins, whose source is a directory and never a ref", () => {
-    // A linked plugin's `source` is an absolute path. Feeding it to the join
-    // would compare a path against `owner/repo` — never equal, but it would
-    // also mean a linked copy silently permits a second managed install.
     const linked = plugin({ id: "local.dev", linked: true, source: "/home/me/plugins/rove-thing" })
 
     expect(installedSpecIds([linked]).size).toBe(0)

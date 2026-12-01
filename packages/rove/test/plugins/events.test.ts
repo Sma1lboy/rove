@@ -29,8 +29,6 @@ describe("PluginEventReducer", () => {
     const reducer = new PluginEventReducer(() => 42)
     expect(snapshot(reducer, ["a", "b"])).toEqual([])
     const created = snapshot(reducer, ["a", "b", "c"])
-    // The helper's tasks are born WITH a worktree path, so adopt semantics
-    // fire worktree.created in the same snapshot as task.created.
     expect(created.map((e) => [e.event, e.taskId])).toEqual([
       ["task.created", "c"],
       ["worktree.created", "c"],
@@ -49,7 +47,6 @@ describe("PluginEventReducer", () => {
     feed([task("a", { worktreePath: "" })])
     const events = feed([task("a", { worktreePath: "/wt/a" })])
     expect(events.map((e) => e.event)).toEqual(["task.changed", "worktree.created"])
-    // task.jobs does not feed the reducer at all.
     expect(
       reducer.reduce({
         channel: "task.jobs",
@@ -70,11 +67,9 @@ describe("PluginEventReducer", () => {
       from: { title: "t-a", pinned: false },
       to: { title: "renamed", pinned: true },
     })
-    // PR status has its own event and is not a `fields` entry.
     const pr = feed([task("a", { title: "renamed", pinned: true, prStatus: { state: "open" } })])
     expect(pr.map((e) => e.event)).toEqual(["task.pr-changed"])
     expect(pr[0]?.detail).toEqual({ to: { state: "open" } })
-    // Identical snapshot → silence.
     expect(feed([task("a", { title: "renamed", pinned: true, prStatus: { state: "open" } })])).toEqual([])
   })
 
@@ -84,10 +79,8 @@ describe("PluginEventReducer", () => {
       reducer.reduce({ channel: "engine-state", payload: { taskId, tabId, state, at: 0 } } as never)
 
     expect(feed("a", "running")).toEqual([expect.objectContaining({ event: "agent.running", taskId: "a" })])
-    // Same state again → deduped.
     expect(feed("a", "running")).toEqual([])
     expect(feed("a", "turn_complete")).toEqual([expect.objectContaining({ event: "agent.turn-complete" })])
-    // A different tab of the same task tracks its own state.
     expect(feed("a", "running", "tab2")).toEqual([
       expect.objectContaining({ event: "agent.running", taskId: "a", tabId: "tab2" }),
     ])
@@ -105,11 +98,9 @@ describe("PluginEventReducer", () => {
         .reduce({ channel: "engine-state", payload: { taskId: "a", tabId, state, at: 0 } } as never)
         .filter((e) => e.event === "agent.rate-limit-recovered")
 
-    // Per-tab report, then the registry's tab-less rollup, as published.
     feed("rate_limited", "tab-1")
     feed("rate_limited")
     now = 61_000
-    // The resume prompt starting a turn is not recovery: it can hit the limit again.
     expect(feed("running", "tab-1")).toEqual([])
     feed("running")
     now = 90_000
@@ -121,7 +112,6 @@ describe("PluginEventReducer", () => {
       }),
     ])
     expect(feed("turn_complete")).toEqual([])
-    // The episode is closed; later turns are ordinary.
     feed("running", "tab-1")
     expect(feed("turn_complete", "tab-1")).toEqual([])
   })

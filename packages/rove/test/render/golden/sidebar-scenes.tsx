@@ -1,11 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The sidebar scene catalog — every state of the rail worth locking a frame of.
- *
- * A scene is a fully-specified `SidebarTree` mount plus, optionally, the keys
- * to press before capturing. Keeping the catalog separate from the runner means
- * adding a state is a data edit, and the runner's compare logic never grows.
- */
 
 import { SidebarTree } from "@/tui-react/panes/sidebar/SidebarTree"
 import { resetRowStatusForTests } from "@/tui-react/workspace/row-status-sync"
@@ -17,16 +10,6 @@ import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
 import type { ReactNode } from "react"
 
-/**
- * Every activity `at`, as a fixed AGE rather than a fixed instant: a working
- * or blocked task row prints how long it has been that way, so a hard-coded
- * epoch would render a number that grows by one every day and re-break these
- * goldens on a schedule.
- *
- * 22½ minutes renders `22m` and sits half a minute from either bucket edge,
- * so the whole scene sweep can straddle a wall-clock minute without flipping
- * the string. Read once at module load, so every scene shares one instant.
- */
 const AT = Date.now() - (22 * 60 + 30) * 1000
 
 export const SCENE_WIDTH = 30
@@ -52,7 +35,6 @@ function task(id: string, over: Partial<Task> = {}): Task {
 const ALPHA = task("alpha")
 const BRAVO = task("bravo")
 
-/** A clean slate: the module-level tab map and daemon status outlive a scene. */
 function resetScene(): void {
   tabsByTask.clear()
   resetRowStatusForTests()
@@ -62,7 +44,6 @@ function taskState(state: TaskActivityState): ReadonlyMap<string, ReadonlyMap<st
   return new Map([["alpha", new Map([["tab-1", { state, at: AT }]])]])
 }
 
-/** The standard tree, with the daemon reporting `status` for alpha and bravo at rest. */
 function standardWith(status: RowStatus): () => void {
   return () => {
     resetScene()
@@ -74,24 +55,13 @@ function standardWith(status: RowStatus): () => void {
 }
 
 export interface Scene {
-  /** Golden file basename (`<name>.frame.txt`). */
   readonly name: string
-  /** Why this frame is worth locking — printed into the golden's header. */
   readonly about: string
-  /** Runs before mounting: seeds the module-level tab map and row status. */
   readonly setup: () => void
   readonly element: ReactNode
-  /** Keys to type after mount, before capture. */
   readonly keys?: readonly string[]
-  /**
-   * The frame animates, so the spinner cell must be masked before comparing.
-   * Only set on scenes whose other rows never wear a plain `·`, since the
-   * mask would otherwise swallow it too.
-   */
   readonly animated?: boolean
-  /** Cell the mouse rests on before capture. */
   readonly hover?: readonly [x: number, y: number]
-  /** Registered machines the sidebar reads during this scene; absent = none. */
   readonly machines?: readonly MachineLayerEntry[]
 }
 
@@ -101,9 +71,6 @@ function tree(over: Partial<Parameters<typeof SidebarTree>[0]> = {}) {
       tasks={[ALPHA, BRAVO]}
       selectedId="alpha"
       onSelect={() => {}}
-      // Present so the labelled create row renders — its absence is a
-      // different (host-less) chrome, and the rail's first affordance is
-      // exactly the kind of thing a layout change quietly drops.
       onAddTask={() => {}}
       focused={true}
       width={SCENE_WIDTH}
@@ -112,10 +79,6 @@ function tree(over: Partial<Parameters<typeof SidebarTree>[0]> = {}) {
   )
 }
 
-/**
- * One repo checked out here, on a mac and on an offline vps (same `repoId`):
- * ONE project, every machine's task under it, the remote ones unmarked while their machine is online.
- */
 const REPO_ID = "github.com/sma1lboy/rove"
 const MACHINES: readonly MachineLayerEntry[] = [
   { alias: "mac", hostLabel: "mac-mini", state: "online", version: "0.9.259" },
@@ -132,7 +95,6 @@ const MERGED_TASKS = [
   task("echo", { repo: "/repos/api" }),
 ]
 
-/** A lineage five generations deep, to show the indent stopping and the level number taking over. */
 const CHILD_TASKS = [
   ALPHA,
   task("c-shared", {
@@ -241,9 +203,6 @@ export const SCENES: readonly Scene[] = [
     setup: resetScene,
     element: tree({
       tasks: [
-        // in_review beside a passing PR: the pair the agent protocol produces
-        // (the engine sets in_review, CI reports the branch) and the one place
-        // the two chips must stay readable side by side.
         task("review", { status: "in_review", prStatus: { checkState: "passing" } as Task["prStatus"] }),
         task("stuck", { prStatus: { checkState: "passing", mergeable: "CONFLICTING" } as Task["prStatus"] }),
         task("shipped", { status: "done" }),

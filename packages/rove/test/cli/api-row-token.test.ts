@@ -1,19 +1,9 @@
-/**
- * `row-token` — the CLI half. What matters here is the argv → RPC mapping:
- * the TTL is expressed in SECONDS on the command line and MILLIS on the wire,
- * and the writing plugin's id comes from the environment rather than a flag,
- * so one plugin cannot claim another's slot by passing a string.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { FakeClient, stubRuntime } from "./api-handler-fixtures.ts"
 
 const runtime = stubRuntime()
 
-// `stubEnv` is what makes the `cli` default testable: assigning
-// `process.env.X = undefined` stores the STRING "undefined", so a hand-rolled
-// save/restore leaves the next test reading a source nobody set.
 afterEach(() => {
   vi.unstubAllEnvs()
 })

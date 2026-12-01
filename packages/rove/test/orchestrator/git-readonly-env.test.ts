@@ -1,13 +1,3 @@
-/**
- * READ_ONLY_GIT_ENV wiring (orchestrator probes must not steal the engine's
- * `.git/index.lock`): every read-only git probe the worktree manager and
- * lander run carries GIT_OPTIONAL_LOCKS=0; every write runs without it.
- *
- * A fake ExecHost records the env each git argv was spawned with — the exact
- * seam where the policy either reaches the child or doesn't. Deterministic:
- * no real git, no timing.
- */
-
 import type { ExecHost, ExecResult } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/git-env.ts"
 import { landTask } from "@sma1lboy/rove-core/orchestrator/land.ts"
@@ -22,7 +12,6 @@ interface RecordedRun {
   readonly env: Readonly<Record<string, string>> | undefined
 }
 
-/** Fake ExecHost: script git responses, record argv + env for every run. */
 function fakeExec(script: (argv: readonly string[]) => ExecResult) {
   const runs: RecordedRun[] = []
   const exec: ExecHost = {
@@ -91,7 +80,6 @@ describe("GitWorktreeManager — READ_ONLY_GIT_ENV on probes", () => {
     )
     expect(writes.length).toBeGreaterThan(0)
     expect(writes.every((r) => !flagged(r))).toBe(true)
-    // The probes around those writes stayed lock-free.
     expect(byToken(runs, "show-ref").every(flagged)).toBe(true)
     expect(byToken(runs, "--porcelain").every(flagged)).toBe(true)
     expect(byToken(runs, "--git-common-dir").every(flagged)).toBe(true)
@@ -102,9 +90,6 @@ describe("landTask — READ_ONLY_GIT_ENV on probes", () => {
   it("pre-merge probes run lock-free; the merge itself does not", async () => {
     let headReads = 0
     const { exec, runs } = fakeExec((argv) => {
-      // The base checkout's branch — `symbolic-ref`, which is what the
-      // preflight asks now that `rev-parse --abbrev-ref` was found to answer
-      // `HEAD` (exit 128) on a base checkout with no commits.
       if (argv.includes("symbolic-ref")) return { stdout: "main\n", stderr: "", exitCode: 0 }
       if (argv.includes("status")) return ok
       if (argv.includes("rev-list")) return { stdout: "1\n", stderr: "", exitCode: 0 }

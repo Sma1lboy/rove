@@ -1,11 +1,3 @@
-/**
- * The file tree's row-building pures that filetree-rows.test.ts leaves out
- * (`flattenTree` / `statusRows` / `truncatePathTail`) plus the sidebar's
- * `readWorktreeChanges` — the 2s-poll git status reader — against a real
- * temp repo (its contract is exit-code + porcelain parsing; a mocked git
- * would test nothing).
- */
-
 import { execSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -85,7 +77,6 @@ describe("statusRows / truncatePathTail", () => {
 describe("readWorktreeChanges", () => {
   let repo: string
 
-  // Per-test repo: the porcelain test dirties it, and the clean test must not depend on running first.
   beforeEach(() => {
     repo = mkdtempSync(join(tmpdir(), "rove-wt-changes-"))
     execSync("git init -q -b main && git commit -q --allow-empty -m init", {
@@ -104,19 +95,14 @@ describe("readWorktreeChanges", () => {
     rmSync(repo, { recursive: true, force: true })
   })
 
-  // The three failure branches must be UNKNOWN, never `{0,0}`: `{0,0}` is the
-  // real answer for a clean worktree, and `collect` documents non-zero as
-  // "cannot land", so a fabricated zero reads as safe to land / safe to delete.
   test("returns null — not zeros — when the counts cannot be read", () => {
     expect(readWorktreeChanges("")).toBeNull()
     const notRepo = mkdtempSync(join(tmpdir(), "rove-not-repo-"))
     try {
-      // git exits non-zero outside a repo.
       expect(readWorktreeChanges(notRepo)).toBeNull()
     } finally {
       rmSync(notRepo, { recursive: true, force: true })
     }
-    // A directory that does not exist at all makes the spawn itself throw.
     expect(readWorktreeChanges(join(tmpdir(), "rove-definitely-not-here-xyz"))).toBeNull()
   })
 

@@ -1,24 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Tab in the Existing tab's repo field COMPLETES before it advances.
- *
- * The bug this pins: every key that could finish a suggestion also left the
- * field. Enter picked-and-advanced, Tab advanced, and the dropdown's whole
- * reason for existing — "keep going, one level at a time" — had no key. You
- * saw `academic…` under your `a`, pressed the key that finishes things in
- * every shell you own, and landed on `from branch` with `a` still in the
- * repo box.
- *
- * So the contract has two halves and they only mean something together:
- *   - complete-only → a Tab that finishes the name but never advances traps
- *     focus, and the field costs an extra keystroke forever.
- *   - advance-only → the old bug.
- * Each test below therefore presses Tab twice and asserts what BOTH presses
- * did, not just the first.
- *
- * Real `git init` temp dirs, same as the sibling repo-name-field tests: the
- * tab validates the path and reads its branches synchronously.
- */
 
 import { expect, test } from "bun:test"
 import { execSync } from "node:child_process"
@@ -61,12 +41,7 @@ async function pressTab(handle: { mockInput: { pressTab: () => void } }, times =
   }
 }
 
-/** Stops from the form's opening field to `target` on `tab`. */
-/** Counted from the focus chain, not hard-coded: this was 4 until the
- *  depth/model/effort rows left the dialog in 2026-09, after which it pointed
- *  at the wrong field and every test here failed about repo completion. */
 function stopsTo(target: Field, tab: DialogTab = "existing"): number {
-  // Switching mode lands on that tab's first field.
   let field: Field = tab === "clone" ? "cloneUrl" : "prompt"
   for (let i = 1; i <= 24; i++) {
     field = nextField(field, tab, {
@@ -79,7 +54,6 @@ function stopsTo(target: Field, tab: DialogTab = "existing"): number {
   }
   throw new Error(`the focus chain never reaches ${target}`)
 }
-/** Enter on the branch field moves to the first-message field; Enter there creates. */
 async function commit(h: { mockInput: { pressEnter: () => void } }) {
   for (let i = 0; i < 2; i++) {
     act(() => h.mockInput.pressEnter())
@@ -88,8 +62,6 @@ async function commit(h: { mockInput: { pressEnter: () => void } }) {
 }
 const TO_REPO = stopsTo("repo")
 
-/** Focus the repo field and empty it — ctrl+u, because 80 backspaces is 80
- *  renders and overruns the per-test budget. */
 async function focusEmptyRepo(h: Awaited<ReturnType<typeof mount>>) {
   await pressTab(h, TO_REPO)
   await act(async () => h.mockInput.typeText("\x15"))
@@ -102,22 +74,15 @@ test("browse mode: each Tab walks one directory deeper, in place", async () => {
   mkdirSync(join(parent, "level1", "level2"))
   const h = await mount(repo("origin"))
 
-  // A path with a trailing slash puts the picker in browse mode, listing the
-  // one subdirectory under it.
   await focusEmptyRepo(h)
   await act(async () => h.mockInput.typeText(`${parent}/`))
   await settle()
   expect(await h.frame()).toContain("level1/")
 
-  // First Tab: the suggestion lands IN the field, with the trailing slash
-  // that re-points the picker at what's inside it.
   await pressTab(h)
   expect(await h.frame()).toContain("/level1/")
-  // …and the dropdown is now showing that directory's children, which is the
-  // half that proves focus never left.
   expect(await h.frame()).toContain("level2/")
 
-  // Second Tab: another step, not a repeat.
   await pressTab(h)
   expect(await h.frame()).toContain("/level1/level2/")
   act(() => h.destroy())
@@ -128,8 +93,6 @@ test("saved mode: Tab finishes the name, the NEXT Tab leaves the field", async (
   const other = repo("mongoose")
   const h = await mount(repo("origin"), [zephyr, other])
 
-  // A prefix that is not a repo on its own. Under the old behavior this
-  // stayed `zeph` and the dialog carried an unresolvable value forward.
   await focusEmptyRepo(h)
   await act(async () => h.mockInput.typeText("zeph"))
   await settle()
@@ -137,12 +100,7 @@ test("saved mode: Tab finishes the name, the NEXT Tab leaves the field", async (
   await pressTab(h)
   expect(await h.frame()).toContain("zephyr")
 
-  // Nothing left to complete, so the second Tab means what it always meant.
-  // Enter on `from branch` is the tab's create — if the FIRST Tab had
-  // advanced instead of completing, focus would sit on Create with `zeph` in
-  // the repo box and this would fail validation rather than submit.
   await pressTab(h)
-  // The other saved repo is offered as an extra: a stop between the repo and the branch.
   await pressTab(h)
   await commit(h)
   expect(h.submitted).toHaveLength(1)
@@ -151,8 +109,6 @@ test("saved mode: Tab finishes the name, the NEXT Tab leaves the field", async (
 })
 
 test("Tab still advances when a search matches no saved folder without corrupting the selection", async () => {
-  // The search box only filters the list; an unmatched query never overwrites
-  // the currently selected folder and never traps Tab.
   const dir = repo("solo")
   const h = await mount(dir)
 
@@ -168,16 +124,11 @@ test("Tab still advances when a search matches no saved folder without corruptin
 })
 
 test("the Clone tab's parent dir walks the same way — one key, both path fields", async () => {
-  // Same drill-down picker, two tabs apart. A Tab that walked the repo field
-  // but not this one would be worse than a Tab that walked neither: the key
-  // would mean two things inside one dialog.
   const parent = mkdtempSync(join(tmpdir(), "rove-tabwalk-clone-"))
   mkdirSync(join(parent, "level1"))
   mkdirSync(join(parent, "level1", "level2"))
   const h = await mount(repo("origin"))
 
-  // ctrl+] switches to "For New Repo". Overshooting is not
-  // safe: a Tab on a parent dir that lists `$HOME` completes instead of moving.
   act(() => h.mockInput.pressKey("]", { ctrl: true }))
   await settle()
   await pressTab(h, stopsTo("cloneParent", "clone"))

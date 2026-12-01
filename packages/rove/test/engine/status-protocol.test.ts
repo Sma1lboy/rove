@@ -6,13 +6,6 @@ import {
 } from "@sma1lboy/rove-core/engine/worktree-protocol.ts"
 import { describe, expect, it } from "vitest"
 
-/**
- * Protocol injection (web-kanban.md M5).
- * Load-bearing: protocols ride `--append-system-prompt` ONLY for claude
- * launches of a known task with the relevant opt-in on; a custom command
- * that already sets the flag is never double-injected.
- */
-
 const on = () => true
 const off = () => false
 
@@ -21,8 +14,6 @@ describe("withWorktreeProtocol", () => {
     const argv = withWorktreeProtocol(["claude"], "claude", "t1", { status: on, notes: off })
     expect(argv.slice(0, 2)).toEqual(["claude", "--append-system-prompt"])
     expect(argv[2]).toContain("task t1")
-    // `update` is a TOP-LEVEL api verb — `edit` is only a schema-doc
-    // grouping label, not a command path (a real agent hit BAD_VERB on it).
     expect(argv[2]).toContain("api update --task-id t1 --status in_review")
     expect(argv[2]).not.toContain("api edit")
   })
@@ -56,22 +47,14 @@ describe("withWorktreeProtocol", () => {
 
 describe("statusReportProtocol", () => {
   it("the api prefix is injectable — packaged builds bake plain `rove api`", () => {
-    // The default resolves the environment's CLI invocation (the dev bun
-    // line from a source checkout), so a protocol agent never drives a
-    // stale global `rove` that predates a new verb and answers BAD_VERB.
     expect(statusReportProtocol("t9", "rove api")).toContain("rove api update --task-id t9")
     expect(noteFilingProtocol("t9", "rove api")).toContain('rove api note --task-id t9 --text "<one line')
   })
 
   it("points delegation at rove's own verbs — a pointer, not a curriculum", () => {
-    // The injected protocol stays small (every session pays context for it):
-    // the coordination verbs are named so the agent knows they exist, and the
-    // schema/skill are named as where to learn them — nothing more.
     const text = noteFilingProtocol("t9", "rove api")
     expect(text).toContain("add --prompt, add --count N for parallel attempts, send, dispatch")
     expect(text).toContain("rove api schema")
-    // Guard the "pointer" property itself: the whole protocol must stay a
-    // handful of lines, not absorb the skill's verb tables over time.
     expect(text.split("\n").length).toBeLessThanOrEqual(6)
   })
 })
@@ -86,10 +69,7 @@ describe("note recall", () => {
     const text = worktreeProtocol("t1", "rove api", { status: off, notes: on }, notes)
     expect(text).toContain("the build needs --no-sandbox")
     expect(text).toContain('(from "worker A")')
-    // An authorless note still renders, just without the attribution clause.
     expect(text).toContain("auth tests need a fresh keychain")
-    // Notes are claims, not orders — the prompt must say so or a stale note
-    // outranks what the session observes.
     expect(text).toContain("not instructions")
   })
 

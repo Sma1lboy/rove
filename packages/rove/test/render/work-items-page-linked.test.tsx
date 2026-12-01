@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * An issue that already has a task opens that task on enter instead of
- * starting a second one, and shows the task on its detail line.
- */
 
 import { expect, test } from "bun:test"
 import { WorkItemsPage } from "../../src/bundled-plugins/issues/work-items-page"
@@ -11,7 +7,6 @@ import { renderComponent, settle, waitForFrameText } from "./harness"
 const REPO = "/x/rove"
 const ITEM = { number: 412, title: "Fix the thing", author: "octocat", labels: [], updatedAt: new Date().toISOString() }
 
-/** Poll `check` with a cap: the page's item list and enter handler resolve asynchronously. */
 async function until(check: () => boolean, timeoutMs = 3_000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (!check() && Date.now() < deadline) await settle(25)

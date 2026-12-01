@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-// The registry's React hook is not under test; keep @opentui/react's Bun-only entry out of vitest.
 vi.mock("../../src/tui-react/lib/use-accessor", () => ({ useAccessor: () => undefined }))
 
 const { pageEntries, replacePageSources, setPageSource } = await import("../../src/tui-react/pages/registry")

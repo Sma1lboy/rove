@@ -1,14 +1,3 @@
-/**
- * Behavior of the CI silent-catch gate (scripts/no-silent-catch.mjs, run by
- * the quality job): a bare `console.error` catch handler fails, the same
- * handler paired with an on-screen notify passes, and the
- * `silent-catch-ok` marker exempts a deliberate case.
- *
- * The gate exists because this defect class has been fixed instance-by-
- * instance several times; without it, the next `.catch(console.error)` lands
- * unchallenged.
- */
-
 import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -20,7 +9,6 @@ const SCRIPT = fileURLToPath(new URL("../../../../scripts/no-silent-catch.mjs", 
 const dir = mkdtempSync(join(tmpdir(), "no-silent-catch-"))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
-/** Write `source` as the only file in a fresh scan root and run the gate. */
 function run(source: string): { code: number; stdout: string } {
   const root = mkdtempSync(join(dir, "root-"))
   mkdirSync(root, { recursive: true })
@@ -56,9 +44,6 @@ test("a block-form catch whose only statement is the log fails the gate", () => 
 })
 
 test("a promise .catch with a block body whose only statement is the log fails the gate", () => {
-  // The try/catch-keyword pattern misses this: `.catch((err) => {` is a
-  // method call, not the `catch` keyword. Opening a brace to hold one log
-  // line is the most natural way to write the defect.
   const result = run(`export function go(p: { run: () => Promise<void> }) {
   void p.run().catch((err) => {
     console.error("[rove] run failed:", err)
@@ -90,9 +75,6 @@ test("a block-body .catch that also notifies passes", () => {
 })
 
 test("a silent-catch-ok marker on the line ABOVE exempts a block-body catch", () => {
-  // The repo's live exemptions (use-workspace-selection.ts) are written in
-  // this position, so the block-body shape has to honour it too — otherwise
-  // adding the shape turns legitimate code red.
   const result = run(`export function go(p: { run: () => Promise<void> }) {
   // silent-catch-ok: focus bookkeeping, nothing for the user to act on.
   void p.run().catch((err) => {

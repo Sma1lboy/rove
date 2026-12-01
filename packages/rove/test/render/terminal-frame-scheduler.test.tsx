@@ -70,7 +70,6 @@ test("PTY data reaches the actual frame that requested its snapshot", async () =
       root.render(<Screen />)
     })
     await t.renderOnce()
-    // Automatic draws stay suspended; one explicit pass is the assertion.
     t.renderer.pause()
     await pty.pump("first")
     await pty.pump(" latest")
@@ -93,7 +92,6 @@ test("one PTY write draws one frame, not a second one for the rows it committed"
   function Screen() {
     const [rows, setRows] = useState<readonly TerminalRow[]>([])
     useEffect(() => pty?.onData(setRows), [])
-    // Fixed size, like the pane's rows: a growing text re-lays out and earns its own frame.
     return (
       <text width={40} height={4}>
         {rowsText(rows)}
@@ -117,7 +115,6 @@ test("one PTY write draws one frame, not a second one for the rows it committed"
     frames = 0
     await pty.pump("x")
     await t.renderer.idle()
-    // A negative: no event marks "no second frame came", so leave room for one to arrive.
     await new Promise((r) => setTimeout(r, 100))
     expect(t.captureCharFrame()).toContain("x")
     expect(frames).toBe(1)

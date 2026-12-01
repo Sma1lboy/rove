@@ -4,8 +4,6 @@ import { XtermSnapshotEngine, type XtermSnapshotRefreshResult } from "../../src/
 import { XtermRefreshTracker } from "../../src/tui/panes/terminal/xterm-refresh"
 import { FakeTransportPty } from "./pty-fake"
 
-// Sanitized from the reporter's ConPTY stream: frame end and cursor repair
-// arrived in different reads. The frame itself is complete, not truncated.
 const WORKING_FRAME = "\x1b[?2026h\x1b[?25l\x1b[34;1HWorking\x1b[33;1H\x1b[?25h\x1b[0 q\x1b[?2026l"
 const CURSOR_REPAIR = "\x1b[?25l \x1b[37;3H\x1b[?25h"
 

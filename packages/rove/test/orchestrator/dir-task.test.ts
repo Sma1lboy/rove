@@ -1,14 +1,3 @@
-/**
- * Standalone `kind:"dir"` tasks (`rove .`).
- *
- * Why these matter: a dir task pins the USER'S OWN directory as its
- * worktreePath. Every guarantee here is a data-loss guard — deletion must
- * only ever drop the index entry (never `git worktree remove` the user's
- * directory), no other row may be minted as a side effect, and
- * every open is a NEW task (parallel sessions in one directory) with a
- * randomly-suffixed title so the rows stay distinguishable.
- */
-
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -71,8 +60,6 @@ describe("openDirectoryTask", () => {
 
   it("delete drops the index entry and NEVER removes the directory", async () => {
     const task = await orch.openDirectoryTask({ dir })
-    // dirtyPaths reports changes — a dir task must skip the dirty gate entirely
-    // (nothing on disk is at risk) and must never call worktrees.remove.
     await orch.deleteTask(task.id)
     expect(orch.getTask(task.id)).toBeUndefined()
     expect(worktrees.dirtyPaths).not.toHaveBeenCalled()

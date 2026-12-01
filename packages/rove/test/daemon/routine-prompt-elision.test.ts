@@ -1,5 +1,3 @@
-/** A standing session already holds the routine's prompt: later runs send only the header, until it could have lost or outdated it. */
-
 import { runAutomationOnce } from "@sma1lboy/rove-daemon/daemon/automation-runner"
 import type { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations-store"
 import { FULL_PROMPT_EVERY_RUNS } from "@sma1lboy/rove-daemon/daemon/routine-prompt"

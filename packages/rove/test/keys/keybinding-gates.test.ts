@@ -1,8 +1,3 @@
-/**
- * Pins the workspace-host gating contract (keys/keybinding-gates.ts):
- * an open dialog or full-page swap disables every workspace chord group.
- */
-
 import {
   type WorkspacePageState,
   nextFocusedPane,
@@ -45,21 +40,16 @@ describe("nextFocusedPane", () => {
   })
 
   test("clamps at both ends rather than wrapping", () => {
-    // Cursor semantics: "previous" from the sidebar must never jump to files.
     expect(nextFocusedPane("sidebar", -1, withFiles)).toBeNull()
     expect(nextFocusedPane("files", 1, withFiles)).toBeNull()
   })
 
   test("skips the files pane when it is not mounted", () => {
-    // Hidden, or any rail page — focusing an unmounted pane would strand the
-    // cursor on nothing.
     expect(nextFocusedPane("workspace", 1, noFiles)).toBeNull()
     expect(nextFocusedPane("sidebar", 1, noFiles)).toBe("workspace")
   })
 
   test("rescues focus that was left on a pane which just vanished", () => {
-    // Opening a rail page while focus sat on files: there is no index to step
-    // from, so land on the nearest end instead of doing nothing forever.
     expect(nextFocusedPane("files", -1, noFiles)).toBe("sidebar")
     expect(nextFocusedPane("files", 1, noFiles)).toBe("workspace")
   })

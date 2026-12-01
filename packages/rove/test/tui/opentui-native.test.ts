@@ -36,7 +36,6 @@ describe("roveNativeLibPath", () => {
     expect(roveNativeLibPath(probe({}))).toBe("/nm/@sma1lboy/opentui-rove-darwin-arm64/libopentui.dylib")
   })
 
-  // OpenTUI throws at load on a library built for another version, which would stop the TUI from starting.
   it("keeps the stock library when the build is for another OpenTUI version", () => {
     expect(roveNativeLibPath(probe({ built: "0.8.4", core: "0.9.0" }))).toBeNull()
   })

@@ -1,11 +1,3 @@
-/**
- * Data half of the ops preview window (`worktree/preview-core.ts`).
- * `loadPreviewData` decides which renderable the preview mounts — a dirty
- * file MUST render as a `<diff>` vs HEAD and a clean/untracked one as its
- * `<code>` content — and `filetypeOf` picks the tree-sitter grammar. Both
- * live here rather than inside the untestable host.tsx.
- */
-
 import { execFileSync } from "node:child_process"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -23,7 +15,6 @@ import {
 } from "@sma1lboy/rove-core/worktree/preview-core.ts"
 import { describe, expect, test } from "vitest"
 
-/** Asserts the preview's kind and narrows to it. */
 function expectKind<K extends PreviewData["kind"]>(data: PreviewData, kind: K): Extract<PreviewData, { kind: K }> {
   expect(data.kind).toBe(kind)
   return data as Extract<PreviewData, { kind: K }>
@@ -62,9 +53,7 @@ describe("filetypeOf", () => {
     expect(filetypeOf("scripts/dev", "#!/usr/local/bin/deno run -A")).toBe("typescript")
     expect(filetypeOf("bin/cli", "#!/bin/sh")).toBeUndefined()
     expect(filetypeOf("bin/cli", "// node")).toBeUndefined()
-    // A bare name that happens to be an extension is not one.
     expect(filetypeOf("bin/ts")).toBeUndefined()
-    // An extension wins over the shebang.
     expect(filetypeOf("notes.md", "#!/usr/bin/env node")).toBe("markdown")
   })
 })
@@ -124,8 +113,6 @@ describe("loadPreviewData", () => {
     expect(data).toEqual({ kind: "code", text: "export const a = 1\n" })
   })
 
-  // Why: a PNG decoded as utf8 renders as mojibake — image extensions and
-  // null-byte content must route to the binary card, never <code>/<diff>.
   test("an image file previews as a binary card with its byte size", async () => {
     const repo = makeRepo()
     const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01])
@@ -141,15 +128,12 @@ describe("loadPreviewData", () => {
     expect(data).toMatchObject({ kind: "binary", image: false })
   })
 
-  // The file path falls back to the file's own content; a directory has none,
-  // and falling through would render a blank pane instead of saying so.
   test("a combined pathspec with no changes reports empty, never a blank code view", async () => {
     const repo = makeRepo()
     expect(await loadPreviewData(repo, "src/")).toEqual({ kind: "empty" })
     expect(await loadPreviewData(repo, ".")).toEqual({ kind: "empty" })
   })
 
-  // The Changes list shows `? NOTES.md`; "diff everything" said "no changes" for the same task.
   test("a combined diff of uncommitted work includes untracked files, not ignored ones", async () => {
     const repo = makeRepo()
     writeFileSync(join(repo, ".gitignore"), "build.log\n")
@@ -163,7 +147,6 @@ describe("loadPreviewData", () => {
     expect(await loadPreviewData(repo, "src/")).toEqual({ kind: "empty" })
   })
 
-  // A 21 MB recorded JSON made the whole-worktree reply 30 MB; the web panel never left "loading…".
   test("a combined diff lists a huge untracked file without its contents, and every file past the budget too", async () => {
     const repo = makeRepo()
     writeFileSync(join(repo, "huge.json"), `${"x".repeat(1024)}\n`.repeat(1024))
@@ -186,9 +169,6 @@ describe("isCombinedPathspec", () => {
   })
 })
 
-// opentui's DiffRenderable keeps only `patches[0]`, so a combined diff handed
-// over whole renders its first file and drops the rest. The view stacks one
-// `<diff>` per entry instead, and each needs an explicit row count.
 describe("unifiedDiffFiles", () => {
   const TWO_FILES = [
     "diff --git a/src/auth.ts b/src/auth.ts",
@@ -215,7 +195,6 @@ describe("unifiedDiffFiles", () => {
     expect(files.map((f) => f.path)).toEqual(["src/auth.ts", "src/session.ts"])
     expect(files[0]?.text).toContain("@@ -1,3 +1,3 @@")
     expect(files[0]?.text.startsWith("diff --git a/src/auth.ts")).toBe(true)
-    // The second file's patch must NOT carry the first one's hunks.
     expect(files[1]?.text).not.toContain("login")
   })
 
@@ -241,19 +220,11 @@ describe("binary detection helpers", () => {
   })
 })
 
-/**
- * A patch git expressed entirely in its preamble. `<diff>` draws hunk rows
- * and nothing else, so these used to render as a blank pane — an answer that
- * cannot be told apart from "nothing changed", which is the one thing the
- * patch proves false.
- */
 describe("hunklessPatchNote", () => {
   test("a patch with hunks is not a note — it renders as a diff", () => {
     expect(hunklessPatchNote(TWO_FILE_SAMPLE)).toBeNull()
   })
 
-  // A file can change its mode AND its content in one commit. Reading the
-  // preamble alone would hide the hunks behind a `mode changed` card.
   test("a mode change that also has hunks stays a diff", () => {
     const patch = [
       "diff --git a/src/run.sh b/src/run.sh",
@@ -283,8 +254,6 @@ const TWO_FILE_SAMPLE = [
 ].join("\n")
 
 describe("unifiedDiffFiles labels and hunk-less sections", () => {
-  // git C-quotes any non-ASCII path, so the header has no ` b/` to split on
-  // and the label used to show raw octal escapes and BOTH sides at once.
   test("a C-quoted non-ASCII path is decoded to the b-side alone", () => {
     const patch = [
       'diff --git "a/src/notes \\344\\270\\255\\346\\226\\207.md" "b/src/notes \\344\\270\\255\\346\\226\\207.md"',
@@ -299,8 +268,6 @@ describe("unifiedDiffFiles labels and hunk-less sections", () => {
     expect(unifiedDiffFiles(patch).map((f) => f.path)).toEqual(["src/notes 中文.md"])
   })
 
-  // git does NOT quote spaces, so the header alone is ambiguous; the `+++`
-  // line is one field to end-of-line and settles it.
   test("a path containing a space keeps its space", () => {
     const patch = [
       "diff --git a/src/a b.txt b/src/a b.txt",
@@ -344,8 +311,6 @@ describe("unifiedDiffFiles labels and hunk-less sections", () => {
     expect(unifiedDiffFiles(patch).map((f) => f.path)).toEqual(["src/renamed-core.txt"])
   })
 
-  // A section whose patch has no hunks got `height={0}` — a bare filename
-  // over empty space. It must carry what changed instead.
   test("hunk-less sections carry a note so no section renders over zero rows", () => {
     const patch = [
       "diff --git a/assets/bundle.zip b/assets/bundle.zip",
@@ -364,16 +329,12 @@ describe("unifiedDiffFiles labels and hunk-less sections", () => {
   })
 })
 
-/** Real repos, because every one of these is a claim about what git emits. */
 describe("loadPreviewData — failures and hunk-less patches are never 'no changes'", () => {
   function commit(repo: string, message: string): void {
     execFileSync("git", ["add", "-A"], { cwd: repo })
     execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", message], { cwd: repo })
   }
 
-  // Restricting the pathspec to the new path alone unpairs the rename, so git
-  // reports every line as added: 60 green lines where the list row beside it
-  // says `+1 −1` and the combined diff shows one changed line.
   test("a renamed file's diff shows the rename, not the whole file as added", async () => {
     const repo = makeRepo()
     const sixty = (edited: boolean): string =>
@@ -388,7 +349,6 @@ describe("loadPreviewData — failures and hunk-less patches are never 'no chang
     expect(data.text).toContain("rename from legacy.txt")
     expect(data.text).toContain("rename to renamed.txt")
     expect(data.origPath).toBe("legacy.txt")
-    // The patch's own counts now match the list row: one line each way.
     const added = data.text.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).length
     const removed = data.text.split("\n").filter((l) => l.startsWith("-") && !l.startsWith("---")).length
     expect([added, removed]).toEqual([1, 1])
@@ -424,14 +384,10 @@ describe("loadPreviewData — failures and hunk-less patches are never 'no chang
     expect(data.note).toEqual({ kind: "mode", from: "100644", to: "100755" })
   })
 
-  // `status === 0 ? stdout : ""` collapsed "git refused" into "the diff was
-  // empty", and the fallbacks then presented that as a fact: a single file
-  // came back as its own CURRENT CONTENT, a directory as `no changes in src/`.
   test("an unresolvable base is an error carrying git's own stderr — for a file", async () => {
     const repo = makeRepo()
     const data = expectKind(await loadPreviewData(repo, "a.ts", { base: "origin/gone" }), "error")
     expect(data.message).toMatch(/origin\/gone/)
-    // The old behaviour: the file's own content rendered as a plain `file`.
     expect(data.message).not.toContain("export const a = 1")
   })
 
@@ -450,16 +406,11 @@ describe("loadPreviewData — failures and hunk-less patches are never 'no chang
 
     const task = expectKind(await loadPreviewData(repo, ".", { base: "HEAD~1", working: true }), "diff")
     expect(unifiedDiffFiles(task.text).map((f) => f.path)).toEqual(["a.ts", "committed.ts", "untracked.ts"])
-    // The committed-only range stays what it was: nothing uncommitted or untracked in it.
     const branch = expectKind(await loadPreviewData(repo, ".", { base: "HEAD~1" }), "diff")
     expect(unifiedDiffFiles(branch.text).map((f) => f.path)).toEqual(["committed.ts"])
   })
 })
 
-// The counterpart to the two bad-base cases above: with NO base asked for,
-// git declining means there is nothing to diff against, and the file's own
-// content is the honest answer — the standalone `rove ops --preview <file>`
-// is pointed at directories that are not repos at all.
 test("a preview outside any git repo still shows the file, not a git error", async () => {
   const dir = mkdtempSync(join(tmpdir(), "rove-preview-norepo-"))
   writeFileSync(join(dir, "note.txt"), "FIRST CONTENT\n")

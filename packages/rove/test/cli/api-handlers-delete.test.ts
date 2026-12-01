@@ -1,13 +1,3 @@
-/**
- * Request-traffic tests for `api delete`.
- *
- * Split out of `api-handlers-lifecycle.test.ts` (file-size cap). These cover
- * one question the rest of the lifecycle suite does not: a delete has THREE
- * outcomes — queued, refused, and queued-then-failed — and each must reach
- * the caller as a different reply, not one indistinguishable empty object
- * with the failed worktree removal recorded only in `daemon.log`.
- */
-
 import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, recordingTearDown, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
@@ -60,18 +50,9 @@ describe("task delete handler", () => {
     const { tearDownSession } = recordingTearDown()
     await invokeVerb("delete", ["--task-id", "t1"], { client, runtime: stubRuntime({ tearDownSession }) })
     expect(client.requests[0].payload).toEqual({ taskId: "t1", force: false, deleteBranch: false })
-    // No branch flag, no branch work: the plain delete does not read the task
-    // and does not wait, exactly as before.
     expect(client.requests.map((r) => r.name)).toEqual(["task.delete"])
   })
 
-  /**
-   * A branch flag turns the delete into a REPORTED one. The task has to be
-   * read BEFORE the removal (its repo and branch are the only way back to git
-   * afterwards — the row is gone by the time the removal resolves), and the
-   * call has to wait, because git refuses to delete a branch a live worktree
-   * still holds and a verdict read before then would describe the worktree.
-   */
   it("--delete-branch reads the task first, then waits for the removal", async () => {
     const client = new FakeClient({
       "task.get": () => ({ task: taskFixture({ id: "t1", repo: "/nonexistent-repo", branch: "fix/x" }) }),
@@ -86,10 +67,6 @@ describe("task delete handler", () => {
 
     expect(client.requests.map((r) => r.name)).toEqual(["task.get", "task.delete", "task.list", "task.list"])
     expect(client.requests[1].payload).toEqual({ taskId: "t1", force: false, deleteBranch: true })
-    // The second `task.list` asks whether another task still holds the branch.
-    // The task is gone from `task.list`, so the removal resolved; the branch
-    // half is then read off git — which cannot see this fixture repo, so it
-    // reports the branch as absent rather than inventing a refusal.
     expect(result.status).toBe("removed")
     expect(result.branch).toMatchObject({ branch: "fix/x", deleted: true })
   })
@@ -111,10 +88,6 @@ describe("task delete handler", () => {
     expect(result.branch?.remote).toMatchObject({ deleted: false, error: expect.stringContaining("skipped") })
   })
 
-  // The three outcomes of a delete must be three
-  // different replies. Queued-then-FAILED is the easiest one to lose:
-  // `finish()` writes the git error to the task record and `daemon.log`, so
-  // without this the caller gets the same `{}` a success returns.
   it("--wait reports a background removal that failed, with the git error", async () => {
     const client = new FakeClient({
       "task.delete": () => ({ taskId: "t1", queued: true }),
@@ -153,8 +126,6 @@ describe("task delete handler", () => {
     expect(result).toMatchObject({ queued: true, status: "removed" })
   })
 
-  // Without --wait the caller gets the fast path, and it must still say which
-  // of the two synchronous outcomes happened rather than a bare `{}`.
   it("without --wait, a refused delete does not look like an accepted one", async () => {
     const { tearDownSession } = recordingTearDown()
     const accepted = await invokeVerb("delete", ["--task-id", "t1", "--force"], {
@@ -171,10 +142,6 @@ describe("task delete handler", () => {
   })
 
   it("does not stop hosted sessions when the delete RPC is refused (dirty worktree)", async () => {
-    // Non-force delete of a dirty worktree: the daemon's preflight rejects
-    // the RPC, so the CLI-side session teardown (which runs AFTER the RPC)
-    // must never fire — the session stays alive alongside the surviving
-    // worktree instead of the worst-of-both dead-session/live-worktree state.
     const client = new FakeClient({
       "task.delete": () => {
         throw new Error("refused: DIRTY_WORKTREE")
@@ -188,10 +155,6 @@ describe("task delete handler", () => {
   })
 
   it("types the dirty-worktree refusal and points at committing, not at --force", async () => {
-    // The daemon's own wording (orchestrator/errors.ts DirtyWorktreeError) —
-    // matched verbatim so a reworded refusal cannot silently fall back to a
-    // bare RPC_ERROR, which is how an unattended cleanup loop lost the ability
-    // to tell "there is unlanded work here" from "the daemon fell over".
     const client = new FakeClient({
       "task.delete": () => {
         throw new Error("DIRTY_WORKTREE: task t1 worktree has uncommitted or untracked changes")
@@ -205,9 +168,6 @@ describe("task delete handler", () => {
       const err = error as ApiError
       expect(err.code).toBe("DIRTY_WORKTREE")
       expect(err.data?.taskId).toBe("t1")
-      // The runnable recovery is deliberately NOT `--force`: those files are
-      // somebody's unlanded work, so the first move sends the worker back to
-      // commit them. Discarding stays a decision a caller makes in words.
       expect(err.data?.nextCommandArgs).toEqual([
         "api",
         "send",

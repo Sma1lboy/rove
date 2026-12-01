@@ -1,20 +1,3 @@
-/**
- * The daemon's socket may not accept a request it cannot answer.
- *
- * `createServer`'s connection callback starts dispatching frames the instant
- * the bind resolves, and `dispatch` reads the handler registry through a
- * `const` — so reaching it early throws `ReferenceError: Cannot access
- * 'handlers' before initialization`, not `undefined`. While the registry was
- * built AFTER the bind, a client whose hello landed during the four awaits in
- * between got that ReferenceError back as its response and `rove` printed it
- * and exited 1. The window widened with machine load, which is why it read as
- * a random ~1-in-5 TUI startup flake and never reproduced on CI.
- *
- * The gate below holds the bind open forever, which turns that window from a
- * race into the whole test: any state the dispatch path needs must already
- * exist when `listenOnUnixSocket` resolves.
- */
-
 import { mkdtempSync, rmSync } from "node:fs"
 import { type Socket, connect } from "node:net"
 import { tmpdir } from "node:os"
@@ -33,8 +16,6 @@ vi.mock("@sma1lboy/rove-daemon/daemon/socket-guard", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@sma1lboy/rove-daemon/daemon/socket-guard")>()
   return {
     ...actual,
-    // Bind for real, then stop the boot dead. Everything after this point in
-    // `startDaemonServer` is unreachable for as long as the test wants.
     listenOnUnixSocket: async (server: Parameters<typeof actual.listenOnUnixSocket>[0], path: string) => {
       await actual.listenOnUnixSocket(server, path)
       await gate.held
@@ -55,7 +36,6 @@ afterEach(async () => {
   cleanup = null
 })
 
-/** Connect as soon as the bind lands — the boot is parked right after it. */
 async function connectWhenBound(socketPath: string, timeoutMs = 5000): Promise<Socket> {
   const deadline = Date.now() + timeoutMs
   for (;;) {
@@ -74,7 +54,6 @@ async function connectWhenBound(socketPath: string, timeoutMs = 5000): Promise<S
   }
 }
 
-/** One request frame over a raw socket; resolves with the response frame. */
 async function askOverSocket(socketPath: string, name: string, payload: unknown): Promise<Record<string, unknown>> {
   const socket = await connectWhenBound(socketPath)
   try {

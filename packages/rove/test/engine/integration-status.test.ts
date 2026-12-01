@@ -1,16 +1,3 @@
-/**
- * The read side of engine integration status: is what is on disk the shape
- * THIS Rove writes, an older one, or nothing at all.
- *
- * The three-way verdict is the whole point — before the version stamp the
- * only readable states were "there" and "not there", so a settings file
- * written by an older Rove reported as healthy forever. The live half (write
- * an old entry → outdated → install → installed) runs the REAL Claude
- * adapter against a temp settings file, because an outdated→installed
- * transition that a hand-written fixture "proves" is exactly the write-path
- * bug a fixture cannot see.
- */
-
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -38,15 +25,11 @@ describe("readHookInstallState", () => {
   })
 
   it("calls an UNSTAMPED entry outdated, not installed", () => {
-    // Every install written before the stamp existed looks like this. Reading
-    // it as `installed` is the blind spot the stamp was added to close.
     expect(readHookInstallState(`"command": "rove hook turn-complete --engine claude"`)).toBe("outdated")
-    // Older still: no --engine tag either.
     expect(readHookInstallState(`"command": "rove hook turn-complete"`)).toBe("outdated")
   })
 
   it("calls a file with one stale entry among current ones outdated", () => {
-    // The installer rewrites its whole group, so a mixed file is mid-upgrade.
     const text = [
       `rove hook turn-complete --engine claude --hook-version ${ROVE_HOOK_VERSION}`,
       "rove hook turn-start --engine claude",
@@ -60,8 +43,6 @@ describe("readHookInstallState", () => {
   })
 
   it("reads the pi-family extension's own stamp, and its unstamped ancestor", () => {
-    // That module builds its argv at runtime, so a header line is the only
-    // thing in the bytes that can carry a version.
     expect(readHookInstallState(`/**\n * ROVE_HOOK_VERSION=${ROVE_HOOK_VERSION}\n */`)).toBe("installed")
     expect(readHookInstallState(`/**\n * ROVE_HOOK_VERSION=${ROVE_HOOK_VERSION - 1}\n */`)).toBe("outdated")
     expect(readHookInstallState("/**\n * Rove activity hook — GENERATED\n */")).toBe("outdated")
@@ -84,8 +65,6 @@ describe("the installed shape carries the stamp", () => {
   })
 
   it("replaces an UNSTAMPED entry rather than installing a second one", () => {
-    // Ownership has to survive the flag change, or an upgrade would leave the
-    // legacy command in place and fire every hook twice.
     const legacy = {
       hooks: { Stop: [{ hooks: [{ type: "command", command: "rove hook turn-complete --engine claude" }] }] },
     }
@@ -98,10 +77,6 @@ describe("the installed shape carries the stamp", () => {
   })
 
   it("a SECOND install replaces its own stamped entry instead of stacking a duplicate", () => {
-    // The installer runs on every launch, so ownership has to survive the
-    // flags it just wrote. A predicate that recognizes only the legacy
-    // `--engine <id>` tail passes the upgrade test above and then appends a
-    // fresh copy on every subsequent launch — every hook firing twice.
     const opts = { extraArgs: roveHookArgs("claude") }
     const once = mergeActivityHooks({}, true, CLAUDE_HOOK_EVENT_MAP, ["rove"], opts)
     const twice = mergeActivityHooks(once, true, CLAUDE_HOOK_EVENT_MAP, ["rove"], opts)
@@ -114,14 +89,10 @@ describe("the installed shape carries the stamp", () => {
 
 describe("a contrib engine that declares a hook adapter", () => {
   it("reports hooks on cursor's row, not the screen-only shape of the rest of the catalog", () => {
-    // The shared acceptance point of the hook-version work and the
-    // contrib-adapter work: the panel derives its rows from the engine list,
-    // so cursor gaining an adapter has to light up here with no edit to the
-    // panel. `amp` is the control — same catalog, no adapter.
     const [cursor, amp] = engineIntegrations(["cursor", "amp"])
     expect(cursor?.hooksSupported).toBe(true)
     expect(cursor?.hookFile).toContain("hooks.json")
-    expect(cursor?.screen).toBe(true) // the adapter does NOT replace its manifest
+    expect(cursor?.screen).toBe(true)
     expect(amp?.hooksSupported).toBe(false)
     expect(amp?.screen).toBe(true)
   })
@@ -165,15 +136,10 @@ describe("outdated → install → installed, through the real adapter", () => {
 
     const after = await readFile(file, "utf8")
     expect(readHookInstallState(after)).toBe("installed")
-    // The unrelated key survives the rewrite — this writes a SHARED file.
     expect(JSON.parse(after).model).toBe("opus")
   })
 
   it("a refused install prints to stderr at launch, and not a byte when quiet", async () => {
-    // The Settings row runs this installer under a live OpenTUI render, where
-    // a raw stderr write paints over the frame — a real one showed up in the
-    // harness still. The launch path must keep printing: that line is where
-    // `rove doctor` sends a reader whose hook channel is dead.
     await writeFile(file, `${JSON.stringify({ hooks: [] })}\n`)
     const written: string[] = []
     const real = process.stderr.write.bind(process.stderr)

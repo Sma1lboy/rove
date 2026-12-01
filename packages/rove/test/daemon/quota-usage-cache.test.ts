@@ -34,11 +34,11 @@ describe("QuotaUsageCache.get", () => {
     const h = harness([usageAt(1_000_000), usageAt(2_000_000)])
     await h.cache.get("claude", 0)
     h.advance(MIN_FETCH_INTERVAL_MS - 1)
-    const second = await h.cache.get("claude", 0) // still floored → cached value
+    const second = await h.cache.get("claude", 0)
     expect(h.quotaUsage).toHaveBeenCalledTimes(1)
     expect(second?.capturedAt).toBe(1_000_000)
     h.advance(2)
-    await h.cache.get("claude", 0) // floor passed → refetch
+    await h.cache.get("claude", 0)
     expect(h.quotaUsage).toHaveBeenCalledTimes(2)
   })
 
@@ -69,27 +69,27 @@ describe("QuotaUsageCache.refreshIfDue", () => {
     await h.cache.refreshIfDue("claude")
     expect(h.quotaUsage).toHaveBeenCalledTimes(1)
     h.advance(FRESH_POLL_MS - 1000)
-    await h.cache.refreshIfDue("claude") // not due yet
+    await h.cache.refreshIfDue("claude")
     expect(h.quotaUsage).toHaveBeenCalledTimes(1)
     h.advance(2000)
-    await h.cache.refreshIfDue("claude") // slow interval passed
+    await h.cache.refreshIfDue("claude")
     expect(h.quotaUsage).toHaveBeenCalledTimes(2)
   })
 
   it("backs off exponentially while fetches fail, capped at the slow interval", async () => {
     const h = harness([null, null, null])
-    await h.cache.refreshIfDue("claude") // failure #1
+    await h.cache.refreshIfDue("claude")
     h.advance(RETRY_BASE_MS - 1000)
-    await h.cache.refreshIfDue("claude") // 1× base not yet elapsed
+    await h.cache.refreshIfDue("claude")
     expect(h.quotaUsage).toHaveBeenCalledTimes(1)
     h.advance(2000)
-    await h.cache.refreshIfDue("claude") // failure #2
+    await h.cache.refreshIfDue("claude")
     expect(h.quotaUsage).toHaveBeenCalledTimes(2)
     h.advance(RETRY_BASE_MS + 1000)
-    await h.cache.refreshIfDue("claude") // 2× base not yet elapsed (backoff doubled)
+    await h.cache.refreshIfDue("claude")
     expect(h.quotaUsage).toHaveBeenCalledTimes(2)
     h.advance(RETRY_BASE_MS)
-    await h.cache.refreshIfDue("claude") // failure #3 after full 2× base
+    await h.cache.refreshIfDue("claude")
     expect(h.quotaUsage).toHaveBeenCalledTimes(3)
   })
 
@@ -102,10 +102,10 @@ describe("QuotaUsageCache.refreshIfDue", () => {
     await h.cache.refreshIfDue("claude")
     expect(h.published).toEqual([{ usage: { claude: usageAt(1_000_000) } }])
     h.advance(FRESH_POLL_MS + 1)
-    await h.cache.refreshIfDue("claude") // same windows, only capturedAt moved → no publish
+    await h.cache.refreshIfDue("claude")
     expect(h.published).toHaveLength(1)
     h.advance(FRESH_POLL_MS + 1)
-    await h.cache.refreshIfDue("claude") // windows changed → publish
+    await h.cache.refreshIfDue("claude")
     expect(h.published).toHaveLength(2)
     expect(h.published[1]).toEqual({ usage: { claude: changed } })
   })

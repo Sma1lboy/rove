@@ -1,24 +1,8 @@
-/**
- * The CHIP half of the sidebar-row golden: one pure map from `task.prStatus`
- * to a glyph + tone.
- *
- * Split out of `sidebar-state-matrix.ts` because it is a different KIND of
- * enumeration: everything left there builds a whole `SidebarRowView` and
- * crosses activity against a dozen axes, while this takes one field and a
- * staleness bit and produces one cell. They share only the `task()` fixture.
- */
-
 import { prChip } from "@sma1lboy/rove-client/sidebar/row-chips.ts"
 import { TASK_STATUSES, type Task } from "@sma1lboy/rove-core/types/task.ts"
 import { pad } from "./golden-file"
 import { task } from "./sidebar-state-matrix"
 
-/**
- * `checkState` × `mergeable` × `lastError`. Pins the priority (a conflict
- * outranks any check result), the deliberate silences (`pending`, `none`,
- * `unknown`, `MERGEABLE`, GitHub's post-push `UNKNOWN`), and the stale rule: a
- * poll that could not reach the provider keeps its glyph and loses its colour.
- */
 export function prChipBlock(): string[] {
   const checks = [undefined, "none", "unknown", "passing", "failing", "pending"] as const
   const mergeables = [undefined, "MERGEABLE", "CONFLICTING", "UNKNOWN", "conflicting"] as const
@@ -46,11 +30,6 @@ export function prChipBlock(): string[] {
   return lines
 }
 
-/**
- * The human-set board status never reaches the rail: whoever set it already
- * knows it. Enumerated over the whole union so a seventh status shows up here
- * the day it lands.
- */
 export function statusChipBlock(): string[] {
   return TASK_STATUSES.map((status) => {
     const chip = prChip(task({ status, prStatus: { checkState: "passing" } as Task["prStatus"] }))

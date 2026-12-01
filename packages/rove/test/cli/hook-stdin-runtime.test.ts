@@ -1,23 +1,7 @@
-/**
- * The hook's stdin payload has to survive the runtime the PUBLISHED CLI
- * actually runs under.
- *
- * `Bun.stdin.text()` was the only reader, and the npm bin is
- * `#!/usr/bin/env node` over a plain bundle — so in every released build the
- * bare `Bun` reference threw, the caller's catch swallowed it, and each hook
- * fired with an empty payload: no session id, no failure class, no cwd.
- * Nothing looked broken, because a hook inside a Rove tab still had
- * `ROVE_TASK_ID` in its environment to fall back on.
- *
- * Vitest runs under node, so "there is no Bun global here" is the real
- * condition rather than a simulated one.
- */
-
 import { PassThrough } from "node:stream"
 import { readStdinText } from "@sma1lboy/rove-api/cli/hook-cmd.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-/** Stand in for `process.stdin`: a pipe (isTTY undefined) carrying `text`. */
 function pipedStdin(text: string): PassThrough {
   const stream = new PassThrough()
   stream.end(text)
@@ -47,25 +31,15 @@ describe("readStdinText", () => {
     expect(await readStdinText()).toBe("")
   })
 
-  // A hook is always spawned with a pipe. A person typing `rove hook` by hand
-  // gets "" immediately instead of a terminal that looks frozen.
   it("does not wait on a TTY", async () => {
     const tty = new PassThrough() as PassThrough & { isTTY?: boolean }
-    tty.isTTY = true // never ended: a read would hang if it were attempted
+    tty.isTTY = true
     useStdin(tty)
     expect(await readStdinText()).toBe("")
   })
 })
 
-/**
- * Some engines write their one JSON object and then WAIT for the hook to exit
- * without closing the pipe. Reading to EOF never returns for those, the
- * caller's 500 ms race wins, and the payload that was already in the buffer is
- * discarded — the hook fires carrying no session id and no cwd, which looks
- * exactly like no hook at all.
- */
 describe("readStdinText with a completeness predicate", () => {
-  /** A pipe that delivers `text` and is never closed by its writer. */
   function unclosedStdin(text: string): PassThrough {
     const stream = new PassThrough()
     stream.write(text)
@@ -81,8 +55,6 @@ describe("readStdinText with a completeness predicate", () => {
     }
   }
 
-  /** `completeJson` that writes the next piece each time the reader checks, so
-   *  every piece arrives only after the reader has consumed the one before. */
   function feeding(stream: PassThrough, pieces: string[]): (text: string) => boolean {
     return (text) => {
       const next = pieces.shift()
@@ -103,8 +75,6 @@ describe("readStdinText with a completeness predicate", () => {
     expect(await readStdinText(feeding(stream, ['"s1"}']))).toBe('{"sessionId":"s1"}')
   })
 
-  // Without the predicate the same stream is what it always was: a read that
-  // only ends at EOF. This is the behaviour every closing writer still gets.
   it("still reads a closing writer to EOF, predicate or not", async () => {
     useStdin(pipedStdin('{"session_id":"s1"}'))
     expect(await readStdinText(completeJson)).toBe('{"session_id":"s1"}')
@@ -117,8 +87,6 @@ describe("readStdinText with a completeness predicate", () => {
     expect(await readStdinText(completeJson)).toBe("not json at all")
   })
 
-  // An empty buffer is not a document either — a writer that has sent nothing
-  // yet must not end the read on its first empty chunk.
   it("does not treat an empty or blank buffer as complete", async () => {
     const stream = new PassThrough()
     stream.write("")

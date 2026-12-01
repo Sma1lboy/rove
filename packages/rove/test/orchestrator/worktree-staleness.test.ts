@@ -6,15 +6,6 @@ import {
 } from "@sma1lboy/rove-core/orchestrator/worktree/staleness.ts"
 import { describe, expect, it } from "vitest"
 
-/**
- * The staleness rubric drives the worktrees page's "safe to clean?"
- * badges. The cascade ORDER is the contract: strong signals (dirty, PR
- * state) must always beat weak fallbacks (ahead-count, age) — rove's
- * default squash-merge makes the PR-merged signal the only one that can
- * identify a merged branch, and a dirty tree must never be called stale
- * no matter how old or how merged its branch looks.
- */
-
 const NOW = 1_750_000_000_000
 const DAY = 24 * 60 * 60 * 1000
 
@@ -37,7 +28,6 @@ describe("judgeWorktree cascade", () => {
   })
 
   it("a merged PR marks the branch merged even when squash left it ahead of main", () => {
-    // Squash-merge: branch commits never become ancestors, ahead stays > 0.
     const j = judgeWorktree(signals({ prState: "merged", aheadOfDefault: 3 }), NOW)
     expect(j).toEqual({ verdict: "merged", reason: "prMerged" })
   })
@@ -72,9 +62,9 @@ describe("parseGhPrList", () => {
     const map = parseGhPrList(
       JSON.stringify([
         { headRefName: "feat/a", state: "CLOSED" },
-        { headRefName: "feat/a", state: "OPEN" }, // reopened — open must win
+        { headRefName: "feat/a", state: "OPEN" },
         { headRefName: "fix/b", state: "MERGED" },
-        { headRefName: "fix/b", state: "CLOSED" }, // stray closed duplicate loses
+        { headRefName: "fix/b", state: "CLOSED" },
       ]),
     )
     expect(map?.get("feat/a")).toBe("open")

@@ -1,9 +1,3 @@
-/**
- * CLI contract for event-driven routines: `routine-create` without `--schedule`,
- * `--event` + `--event-*` filter validation, `routine-update` clearing `--schedule ''`
- * or `--event ''`, `routine-list --mode`, and `routine-emit`.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, stubRuntime } from "./api-handler-fixtures.ts"

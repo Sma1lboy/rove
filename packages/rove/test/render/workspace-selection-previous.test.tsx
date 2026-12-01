@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * "Back to the previous task" returns to the task the user left, swaps on a
- * second press, and refuses once that task is archived.
- */
 
 import { afterEach, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"

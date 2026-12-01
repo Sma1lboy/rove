@@ -1,14 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Set-status picker (`component/status-picker-dialog.tsx`) — REAL keypresses
- * against the mounted view.
- *
- * The load-bearing part is the CURSOR-to-VALUE mapping, and it is the kind
- * that fails silently: the list is rendered from `TASK_STATUSES` while the
- * commit indexes back into it, so an off-by-one produces a dialog that looks
- * completely correct and writes the neighbouring status. Every test here
- * therefore asserts the value that came OUT, not the frame that went in.
- */
 
 import { describe, expect, test } from "bun:test"
 import type { TaskStatus } from "@sma1lboy/rove-core/types/task.ts"

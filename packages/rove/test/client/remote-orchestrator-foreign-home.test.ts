@@ -6,20 +6,6 @@ import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { flushClientLog } from "@sma1lboy/rove-daemon/client/client-log"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-/**
- * Home-ownership guard.
- *
- * A `dev:sandbox` daemon inherits `ROVE_DAEMON_SOCKET_PATH` from the task
- * terminal it was launched in. Because an explicit socket override outranks
- * `*_HOME_DIR`, it binds the PRODUCTION socket while serving its own — empty —
- * task index. Attached TUIs reconnect onto it, `hello` succeeds, and the
- * sidebar goes blank ("No active tasks") with every task intact on disk.
- *
- * Every other handshake check passes, because nothing is wrong with the
- * wire. What these lock is that a client refuses a daemon belonging to a
- * DIFFERENT home before adopting a single task from it.
- */
-
 const FOREIGN_TASK = {
   id: "01KZZZZZZZZZZZZZZZZZZZZZZZ",
   title: "a sandbox task that is not ours",
@@ -52,7 +38,6 @@ describe("RemoteOrchestrator home-ownership guard", () => {
   const prev = process.env.ROVE_HOME_DIR
 
   beforeEach(async () => {
-    // init() logs to client.log — keep that off the real ~/.rove.
     home = await mkdtemp(join(tmpdir(), "rove-orch-home-"))
     process.env.ROVE_HOME_DIR = home
   })
@@ -75,8 +60,6 @@ describe("RemoteOrchestrator home-ownership guard", () => {
   })
 
   it("never lets a foreign daemon's task list reach the sidebar", async () => {
-    // The blast radius that mattered: an EMPTY list read as truth. Assert the
-    // inverse too — a foreign daemon's tasks are equally untrusted.
     const orch = new RemoteOrchestrator(fakeClient({ homeDir: "/elsewhere", tasks: [FOREIGN_TASK] }), { role: "gui" })
 
     await expect(orch.init()).rejects.toThrow(/A sandbox or dev daemon has taken the production socket/)
@@ -92,8 +75,6 @@ describe("RemoteOrchestrator home-ownership guard", () => {
   })
 
   it("accepts a daemon that predates the homeDir field (rolling upgrade)", async () => {
-    // Same tolerance as the roveVersion handshake: an old daemon omits the
-    // field and must not be rejected on evidence it cannot supply.
     const orch = new RemoteOrchestrator(fakeClient({ tasks: [FOREIGN_TASK] }), { role: "gui" })
 
     await orch.init()

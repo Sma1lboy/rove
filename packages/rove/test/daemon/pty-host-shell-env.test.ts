@@ -1,9 +1,3 @@
-/**
- * The fallback shell `keepAlive` execs after an engine exits is `${SHELL:-/bin/sh}`. A PTY host started
- * without $SHELL (a detached daemon, a harness) must still hand its children one, or a shell-function
- * engine preset such as `claudecpa` is undefined in that shell.
- */
-
 import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
 import type { PtyChild, PtyDriver } from "@sma1lboy/rove-daemon/daemon/pty-driver"
 import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"

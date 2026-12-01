@@ -22,8 +22,6 @@ vi.mock("../../src/tui-react/ui/dialog-confirm", () => ({
   DialogConfirm: { show: mocks.confirm },
 }))
 
-// The real one replaces the process image. Mocked, so the assertions below can
-// be about WHAT a restart does rather than about surviving it.
 vi.mock("@sma1lboy/rove-api/cli/self-relaunch.ts", () => ({
   relaunchSelf: mocks.relaunch,
 }))
@@ -90,10 +88,6 @@ describe("React settings actions", () => {
     )
   })
 
-  // "Restart backend" has to do BOTH halves or it is not a restart: the old
-  // version destroyed the renderer and exited, leaving the user to type `rove`
-  // again — which never reloaded the client's own code, the half this row's dev
-  // loop (edit daemon code, see it run) actually needs reloaded.
   it("stops the daemon and relaunches this process after confirmation", async () => {
     mocks.confirm.mockResolvedValue(true)
     const renderer = { destroy: vi.fn() }
@@ -103,10 +97,7 @@ describe("React settings actions", () => {
 
     expect(orchestrator.restartDaemon).toHaveBeenCalledTimes(1)
     expect(mocks.relaunch).toHaveBeenCalledWith({ renderer, notice: expect.any(String) })
-    // The relaunch owns the teardown now — a second destroy here would race it.
     expect(mocks.restore).not.toHaveBeenCalled()
-    // And it must not exit on its own: exiting before the successor is spawned
-    // is exactly the old bug, minus the explanation.
     expect(exitSpy).not.toHaveBeenCalled()
   })
 
@@ -118,8 +109,6 @@ describe("React settings actions", () => {
     expect(mocks.relaunch).not.toHaveBeenCalled()
   })
 
-  // Declining is the only way back out, so it has to leave BOTH halves alone —
-  // a stopped daemon with no relaunch behind it is worse than doing nothing.
   it("leaves the daemon running when the restart is cancelled", async () => {
     mocks.confirm.mockResolvedValue(false)
     const orchestrator = { restartDaemon: vi.fn() }

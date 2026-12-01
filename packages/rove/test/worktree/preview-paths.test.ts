@@ -5,7 +5,6 @@ import { join } from "node:path"
 import { type PreviewData, loadPreviewData, unifiedDiffFiles } from "@sma1lboy/rove-core/worktree/preview-core.ts"
 import { describe, expect, test } from "vitest"
 
-/** Asserts the preview's kind and narrows to it. */
 function expectKind<K extends PreviewData["kind"]>(data: PreviewData, kind: K): Extract<PreviewData, { kind: K }> {
   expect(data.kind).toBe(kind)
   return data as Extract<PreviewData, { kind: K }>

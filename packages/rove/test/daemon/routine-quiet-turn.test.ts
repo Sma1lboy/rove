@@ -1,9 +1,3 @@
-/**
- * A routine turn reports only when something happened: one that ends unreported is `quiet` (no
- * Inbox row, no hold on the next run), and a routine turn that did report raises no `turn_complete`
- * row. Non-routine deliveries keep `report_missing`. Through the real `engine.reportEvent` handler.
- */
-
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"

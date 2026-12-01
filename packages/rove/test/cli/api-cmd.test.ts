@@ -46,7 +46,6 @@ describe("parseFlags", () => {
 
   it("rejects a flag missing its value", () => {
     expect(() => parseFlags(["--repo"])).toThrow(/--repo requires a value/)
-    // A following flag does not count as the value.
     expect(() => parseFlags(["--repo", "--prompt", "x"])).toThrow(/--repo requires a value/)
   })
 })
@@ -72,15 +71,12 @@ describe("parseAgentsSpec", () => {
   it("rejects a non-positive or malformed count", () => {
     expect(() => parseAgentsSpec("claude:0")).toThrow(/positive integer/)
     expect(() => parseAgentsSpec("claude")).toThrow(/engine:count/)
-    // Trailing garbage must NOT be silently coerced (`parseInt("2x") === 2`).
     expect(() => parseAgentsSpec("claude:2x")).toThrow(/positive integer/)
     expect(() => parseAgentsSpec("claude:1e3")).toThrow(/positive integer/)
     expect(() => parseAgentsSpec("claude:2.5")).toThrow(/positive integer/)
   })
 
   it("rejects an over-cap count before allocating (no OOM on a huge count)", () => {
-    // Guards against `--agents claude:1000000000` building a billion-element
-    // array before the post-build cap check rejects it.
     expect(() => parseAgentsSpec("claude:1000000000")).toThrow(/exceeds the cap/)
     expect(() => parseAgentsSpec("claude:6,codex:6")).toThrow(/exceeds the cap/)
   })
@@ -88,9 +84,6 @@ describe("parseAgentsSpec", () => {
 
 describe("buildCountPlan", () => {
   it("rejects an over-cap count BEFORE allocating (no OOM on a huge --count)", () => {
-    // Mirrors the parseAgentsSpec guard: `--count 1000000000` must fail fast
-    // instead of building a billion-element array only to hit the post-build
-    // cap check.
     expect(() => buildCountPlan(1_000_000_000, "claude")).toThrow(/exceeds the parallel cap/)
     expect(() => buildCountPlan(11, "claude")).toThrow(/exceeds the parallel cap/)
   })
@@ -108,7 +101,6 @@ describe("API surface (full CRUD)", () => {
   it("the compact index lists every verb + summary but NO flags (context economy)", () => {
     const idx = schemaIndex() as { verbs: { name: string; group: string; summary: string; flags?: unknown }[] }
     expect(idx.verbs.map((v) => v.name)).toEqual([...API_VERBS])
-    // Crucially, the index does NOT carry per-verb flags — that's the drill-in level.
     expect(idx.verbs.some((v) => "flags" in v)).toBe(false)
     expect(idx.verbs.find((v) => v.name === "add")?.group).toBe("create")
   })
@@ -151,8 +143,6 @@ describe("validateAgainstSpec", () => {
     }
   })
 
-  // `parseInt` stops at the first non-digit: without a shape guard `--count 2x`
-  // passed as 2 and `--count 1e3` as 1 — a typo becoming a wrong action.
   it.each(["2x", "1e3", "2.5", "0x10", "  ", "-1", "0", "abc"])(
     "rejects int flag value %j instead of coercing it",
     (bad) => {

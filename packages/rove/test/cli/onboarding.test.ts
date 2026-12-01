@@ -1,16 +1,3 @@
-/**
- * First-run welcome — the disk-touching half, plus the gate that decides
- * whether the dialog is owed at all.
- *
- * Two things matter here. It edits the user's REAL shell rc, so the append
- * must be idempotent (a re-run, or a `rove completions` marker the user wrote
- * themselves, must never stack duplicate source lines) and fish must get an
- * autoload file rather than an rc edit. And the record/apply split must hold:
- * `recordWelcomeChoices` runs while the TUI owns the screen and may not write
- * a byte to stdout or spawn anything,
- * while `runPendingWelcomeInstalls` runs after the renderer is gone.
- */
-
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -23,16 +10,10 @@ const mocks = vi.hoisted(() => ({
   setPersistedBool: vi.fn(),
   loadStateFile: vi.fn(() => ({}) as Record<string, unknown>),
   patchStateFile: vi.fn(),
-  /** The home `os.homedir()` reports; undefined = the real one. */
   home: undefined as string | undefined,
 }))
 
 vi.mock("node:child_process", () => ({ spawnSync: mocks.spawnSync }))
-// The install path writes the completions hook into `os.homedir()`. Redirect it
-// at the source rather than through $HOME, which Windows ignores — otherwise
-// these tests write into the developer's (or CI runner's) real rc file, and one
-// test's leftover hook decides the next test's answer. `tmpdir()` stays real so
-// `freshHome()` still makes a temp directory.
 vi.mock("node:os", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:os")>()
   return { ...actual, homedir: () => mocks.home ?? actual.homedir() }
@@ -88,7 +69,6 @@ describe("installCompletions", () => {
     const rc = join(home, ".bashrc")
     writeFileSync(rc, "# mine\nsource ~/.bash_completion.d/rove # rove completions via fpath\n")
     const { installed } = installCompletions("bash", home, "rove")
-    // The marker was already present → nothing appended, and it says so.
     expect(installed).toBe(false)
     const content = readFileSync(rc, "utf8")
     expect(content).toContain("# mine")
@@ -113,10 +93,8 @@ describe("installCompletions", () => {
     expect(second.installed).toBe(false)
     const content = readFileSync(second.path, "utf8")
     expect(content).toContain(`[ -f "${shipped}" ] && source "${shipped}"`)
-    // The whole point: nothing on this line spawns a process.
     expect(content).not.toContain("source <(")
     expect(content).not.toContain("command -v")
-    // …and the second run is a no-op, not a stacked duplicate.
     expect(content.match(/source "/g)).toHaveLength(1)
   })
 
@@ -144,12 +122,6 @@ describe("recordWelcomeChoices", () => {
   })
   afterEach(() => stdoutSpy.mockRestore())
 
-  /**
-   * The load-bearing invariant of the record/apply split: this runs while the
-   * TUI still owns the screen. One stray line here repaints over the
-   * renderer's cells, and the corruption reads as an opentui bug rather than
-   * as a greeting that spoke out of turn.
-   */
   it("never writes to stdout or spawns — the TUI still owns the screen", async () => {
     const { recordWelcomeChoices } = await import("../../src/cli/onboarding.ts")
     recordWelcomeChoices({ completions: true }, "zsh")
@@ -186,7 +158,6 @@ describe("runPendingWelcomeInstalls", () => {
     mocks.home = undefined
   })
 
-  /** Every launch but the one right after the dialog takes this path. */
   it("is a no-op with nothing pending — no spawn, no output, no state write", async () => {
     mocks.loadStateFile.mockReturnValue({})
     const { runPendingWelcomeInstalls } = await import("../../src/cli/onboarding.ts")
@@ -227,12 +198,6 @@ describe("shouldWelcome", () => {
     expect(shouldWelcome({})).toBe(true)
   })
 
-  /**
-   * The upgrade regression this guards: `welcomed` only started being written
-   * in this build, so its absence is ambiguous. `app.lastRunVersion` is
-   * written on every successful start, so anyone who has ever reached the TUI
-   * is by definition not a first-run user and must not be greeted.
-   */
   it("never greets an existing user who onboarded before the key existed", async () => {
     const { shouldWelcome } = await import("../../src/cli/welcome.ts")
     expect(shouldWelcome({ "app.lastRunVersion": "0.9.200" })).toBe(false)

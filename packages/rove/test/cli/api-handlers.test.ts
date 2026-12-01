@@ -1,7 +1,3 @@
-/** Request-traffic tests for single-task `add`. The `send` handler lives in
- *  `./api-handlers-send.test.ts`; the parallel `add --count` round lives in
- *  `./api-add-parallel.test.ts`. */
-
 import { tmpdir } from "node:os"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
@@ -15,10 +11,6 @@ import {
   taskFixture,
 } from "./api-handler-fixtures.ts"
 
-// Peer provenance AND dispatcher provenance both key off the caller's own
-// $ROVE_TASK_ID/$ROVE_TAB_ID — unset them file-wide so exact-payload
-// assertions stay deterministic when the runner itself lives inside a rove
-// task. Tests that WANT provenance set them in their own beforeEach.
 const savedEnv = { taskId: process.env.ROVE_TASK_ID, tabId: process.env.ROVE_TAB_ID }
 beforeEach(() => {
   // biome-ignore lint/performance/noDelete: env must fully unset (assigning undefined leaves the string "undefined").
@@ -83,7 +75,6 @@ describe("add handler", () => {
     expect(client.requests).toEqual([{ name: "task.openDir", payload: { dir } }])
     expect(result).toMatchObject({ taskId: "t1", started: true, tabId: "tab-1", worktree: false })
 
-    // What only a repository can give is refused, naming the flag.
     await expectApiError(
       () => invokeVerb("add", ["--repo", dir, "--branch", "feat/x", "--start"], { client, runtime }),
       "NOT_A_REPO",
@@ -91,10 +82,6 @@ describe("add handler", () => {
     expect(client.requestNames).toEqual(["task.openDir"])
   })
 
-  // `--branch` was only type-checked, so `add --branch "a b"` exited 0 with
-  // the row in the backlog and the failure deferred to `ensure-worktree`,
-  // where it surfaced as a raw `git worktree add` transcript under
-  // `RPC_ERROR` — no code, no hint, and a row that can never materialize.
   it.each(["a b", "-rf", "feat/x..y"])(
     "refuses --branch %j git will not accept, before anything is created",
     async (bad) => {
@@ -112,9 +99,6 @@ describe("add handler", () => {
   )
 
   it("leaves a parallel round's --branch refusal to the parallel path", async () => {
-    // `--count` rejects `--branch` outright (siblings cannot share one
-    // branch), and that is the more useful answer than "this name is
-    // malformed" — so the name check must not get there first and shadow it.
     const client = new FakeClient({ "task.create": () => ({ taskId: "t1", task: taskFixture() }) })
     await expectApiError(
       () =>
@@ -127,9 +111,6 @@ describe("add handler", () => {
   })
 
   it("says so when --repo resolved UP out of a subdirectory", async () => {
-    // `--repo my-repo/packages/app` came back as `"repo": "…/my-repo"` with
-    // no trace of the levels it climbed, so a typo'd path and an intended one
-    // produced identical output.
     const client = new FakeClient({ "task.create": () => ({ taskId: "t1", task: taskFixture() }) })
     const result = (await invokeVerb("add", ["--repo", "/repo/x/packages/app", "--start"], {
       client,
@@ -140,9 +121,6 @@ describe("add handler", () => {
   })
 
   it("stays quiet when --repo already named the root, or git only realpath'd it", async () => {
-    // The field must not fire on a CORRECT path. `resolveRepoRoot` shells
-    // git, which reports the realpath, so `/tmp/x` comes back as
-    // `/private/tmp/x` on macOS — a rewrite, not a climb, and not a prefix.
     const client = new FakeClient({ "task.create": () => ({ taskId: "t1", task: taskFixture() }) })
     const exact = (await invokeVerb("add", ["--repo", "/repo/x", "--start"], {
       client,
@@ -168,8 +146,6 @@ describe("add handler", () => {
         defaultVendor: async () => "codex",
       }),
     })
-    // The default engine is a preset id, so it lands in BOTH fields: the raw
-    // command to launch and the protocol it speaks.
     expect(client.requests[0].payload).toEqual({ repo: "/repo/x", command: "codex", vendor: "codex" })
   })
 
@@ -230,28 +206,14 @@ describe("add handler", () => {
       client,
       runtime: stubRuntime({ deliverPrompt: deliver }),
     })) as Record<string, unknown>
-    // newTask marks this as a fresh worktree task's FIRST prompt — the
-    // delivery layer appends the branch-rename coda for it.
     expect(calls[0]).toMatchObject({
       target: { id: "t1", vendor: "codex", modelEffort: "high", newTask: true },
       prompt: "do it",
     })
     expect(result).toMatchObject({ started: true, engineReady: true, delivered: true, session: "t1::tab-1" })
-    // The brief is written to the task record AFTER delivery confirms — the
-    // engine transcript is not durable, and this field is the copy that
-    // survives a dead engine. Never recorded when the paste never landed.
     expect(client.requests).toContainEqual({ name: "task.setPrompt", payload: { taskId: "t1", prompt: "do it" } })
   })
 
-  /**
-   * The persist is best-effort on purpose — the engine already HAS the prompt,
-   * so a store fault must not fail a delivered task. What it must not do is
-   * report unqualified success: without `.task.prompt` the sidebar menu drops
-   * **Run again** (`tree-menu.ts` gates the verb on it), so the action is gone
-   * with nothing anywhere saying why. This is the one trigger with no
-   * filesystem shape — an RPC/store fault — so it is stubbed rather than
-   * injected.
-   */
   it("says so when the brief was delivered but never persisted", async () => {
     const task = taskFixture({ kind: "task", vendor: "claude" })
     const client = new FakeClient({
@@ -265,7 +227,6 @@ describe("add handler", () => {
       client,
       runtime: stubRuntime({ deliverPrompt: recordingDelivery().deliver }),
     })) as Record<string, unknown>
-    // Still a success: the task exists and the engine is burning tokens on it.
     expect(result).toMatchObject({ taskId: "t1", delivered: true, promptPersisted: false })
   })
 
@@ -284,8 +245,6 @@ describe("add handler", () => {
         }),
       "NOT_DELIVERED",
     )
-    // A prompt that never reached the engine is never persisted: `get-task`'s
-    // `.task.prompt` must always mean "the engine was given exactly this".
     expect(client.requestNames).not.toContain("task.setPrompt")
   })
 

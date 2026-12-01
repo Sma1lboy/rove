@@ -1,8 +1,3 @@
-/**
- * `task.resumeQuota`: continuing rate-limited tasks before their quota reset.
- * Real gates/deliveries stores; orchestrator, activity and runtime are fakes.
- */
-
 import { mkdtempSync } from "node:fs"
 import { rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -109,7 +104,6 @@ describe("task.resumeQuota", () => {
       { taskId: "unknown-reset", status: "resumed" },
     ])
     expect(h.typedInto).toEqual(["armed", "unknown-reset"])
-    // The reset timer must not type the continue prompt a second time.
     expect(h.task("armed")?.quotaResume).toBeUndefined()
   })
 

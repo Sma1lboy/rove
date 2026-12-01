@@ -1,23 +1,3 @@
-/**
- * What's left here after the golden took over.
- *
- * `test/golden/sidebar-row-state.golden.txt` now enumerates
- * `buildSidebarRowView` over its whole input space — every daemon row status ×
- * deletion phase × vendor, plus the spinner sets, subagent marks and subtitle
- * truncation. Every
- * per-state assertion belongs in that table rather than here, as a second,
- * less complete copy that could disagree with it.
- *
- * What stayed is what a table of outputs cannot say:
- *
- *  - a COLLAPSE across an axis the golden deliberately excludes (persisted
- *    lifecycle status must have no effect on runtime chrome at all — the
- *    assertion is "all six statuses produce ONE projection", which is a
- *    property, not a row);
- *  - agreement BETWEEN two functions (`rowIsLoading` vs the view's own
- *    `loading`), which no single snapshot can express.
- */
-
 import type { Task, TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it } from "vitest"
@@ -50,13 +30,6 @@ function view(overrides: Parameters<typeof task>[0], status?: Parameters<typeof 
   })
 }
 
-/**
- * The row is a RUNTIME projection. `TaskStatus` is the user-driven board
- * lifecycle, and letting it leak in here is how a `done` task once rendered as
- * finished while its engine was mid-turn. Stated as a collapse — all six
- * statuses must yield ONE projection — so a new status added to the union is
- * covered the day it lands, without anyone remembering to extend a table.
- */
 describe("persisted lifecycle status never reaches the runtime row", () => {
   const lifecycleStatuses: readonly TaskStatus[] = ["backlog", "in_progress", "in_review", "done", "canceled", "error"]
 
@@ -84,10 +57,6 @@ describe("persisted lifecycle status never reaches the runtime row", () => {
   })
 })
 
-// O11: `rowIsLoading` must stay exactly what `buildSidebarRowView` decides,
-// or a row's spinner disagrees with the row. This is an agreement between
-// functions, which is why it survived the move to the golden — the table
-// records outputs, not that they match.
 describe("rowIsLoading (spinner gate)", () => {
   const base = { spinnerFrame: 0, subtitleBudget: 80, truncateBranch: (b: string) => b } as const
 
@@ -100,9 +69,6 @@ describe("rowIsLoading (spinner gate)", () => {
       { task: task({}), status: { kind: "running" as const, since: 1, state: "running" as const } },
       { task: task({}), status: { kind: "needs-input" as const, since: 1, state: "permission_needed" as const } },
       { task: task({}), status: { kind: "unseen" as const, since: 1 } },
-      // A custom engine has no transcript store to watch, so its rest state is
-      // "untracked" rather than idle — the one input where the two functions
-      // could plausibly have been written to disagree.
       { task: task({ vendor: "my-custom-engine" }) },
       {
         task: task({ deletion: { phase: "running" as const, force: true, requestedAt: "2026-07-15T00:00:00.000Z" } }),

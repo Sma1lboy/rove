@@ -1,9 +1,3 @@
-/**
- * The daemon's hub follows the registry: `rove machine add|remove` from any
- * shell connects or drops a machine, and what the hub itself writes back
- * (identity, sockets) must not tear the connection down.
- */
-
 import { describe, expect, it, vi } from "vitest"
 
 const discover = vi.hoisted(() => vi.fn(async () => ({ ok: false as const, code: "SSH_FAILED", message: "down" })))

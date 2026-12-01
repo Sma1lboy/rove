@@ -1,5 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/** Files `t`: the Changes tab switches between the flat path list and a folder tree. */
 
 import { expect, test } from "bun:test"
 import { execSync } from "node:child_process"
@@ -39,7 +38,6 @@ test("t groups Changes under folders, a folder folds, and t again returns to the
   expect(tree).toContain("engine.ts")
   expect(tree).not.toContain("src/core/engine.ts")
 
-  // Folders sort first, so the cursor reaches the folder row from the top.
   await act(async () => h.mockInput.typeText("kk"))
   await act(async () => h.mockInput.typeText("h"))
   const folded = await waitForFrameText(h.frame, "▸ src/core/")

@@ -1,9 +1,3 @@
-/**
- * `rove api tab-new --kind editor|pane|viewport` through the default runtime, against a faked PTY host.
- * What they pin: the caller never supplies a command, a file can't leave the worktree, and a launch
- * writes one row whose shape an attached TUI folds in (`purpose`, `ptyTask`, split leaf).
- */
-
 import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -12,7 +6,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const host = vi.hoisted(() => ({
   calls: [] as Array<{ name: string; payload: Record<string, unknown> }>,
-  /** What the user's editor setting resolves to; null = none installed. The resolution itself is the TUI's (`editor-launch.test.ts`). */
   editor: true,
 }))
 vi.mock("@sma1lboy/rove-core/lib/editor-launch.ts", () => ({
@@ -48,7 +41,6 @@ let home: string
 let wt: string
 const statePath = (): string => join(home, ".config/rove/state.json")
 const ENGINE = { kind: "engine", id: "tab-1", title: null, ordinal: 1 }
-/** The daemon's tab store, seeded with the task's one engine tab; the tabs never go through state.json. */
 let daemon: TabsDaemon
 const saved = (taskId = "t"): TabsState => daemon.tabs(taskId) as TabsState
 const opened = (): Array<Record<string, unknown>> =>
@@ -67,7 +59,6 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.unstubAllEnvs()
-  // Every row went through the daemon; state.json still holds no tabs.
   expect(readFileSync(statePath(), "utf8")).toBe("{}")
 })
 

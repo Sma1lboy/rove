@@ -62,16 +62,12 @@ describe("buildTreeRows", () => {
   })
 
   test("tabs never become rows — a task is one conversation", () => {
-    // Engine, shell and content tabs live in the tab strip; the sidebar lists tasks only.
     const tabs = new Map([["a", [tab("tab-1"), tab("tab-2")]]])
     const result = rows({ tasks: [task("a")], tabsByTask: tabs })
     expect(result.map((r) => r.id)).toEqual(["/repos/rove", "a"])
   })
 
   test("a dir task groups under its directory as the project header", () => {
-    // `rove .` on an arbitrary directory: loose rows
-    // after the last project read as THAT project's rows, so the directory
-    // itself is the header — same grouping rule as every other task.
     const result = rows({ tasks: [task("d", { kind: "dir", repo: "/tmp/scratch" })] })
     expect(result.map((r) => [r.kind, r.id])).toEqual([
       ["project", "/tmp/scratch"],
@@ -138,8 +134,6 @@ describe("buildTreeRows", () => {
   })
 
   test("attention sort floats blocked worktrees, then unread completions", () => {
-    // All three touched at the SAME instant, so only the derived group can
-    // order them — an age-only sort would leave the input order.
     const at = "2026-08-01T00:00:00.000Z"
     const result = rows({
       sortMode: "attention",
@@ -155,8 +149,6 @@ describe("buildTreeRows", () => {
   })
 
   test("attention sort with no activity reader degrades to recency, not to a crash", () => {
-    // A host that never passes `activityOf` (render tests, a pane mounted
-    // before the daemon answers) must still produce a stable order.
     const result = rows({
       sortMode: "attention",
       tasks: [
@@ -168,8 +160,6 @@ describe("buildTreeRows", () => {
   })
 
   test("a scratch task never mints a project header for its directory", () => {
-    // Same dir, one scratch + one ordinary dir task: only the ordinary one
-    // groups under the directory; the scratch row lives in Scratch.
     const result = rows({
       tasks: [task("s", { kind: "dir", noProject: true, repo: "/tmp/x" }), task("d", { kind: "dir", repo: "/tmp/x" })],
     })
@@ -202,20 +192,12 @@ describe("projectKeysOf", () => {
   })
 })
 
-// `tabRowActivity` is covered by the golden matrix
-// (`test/golden/sidebar-row-state.golden.txt`, "which entry a TAB row may
-// read"), which enumerates its whole truth table — tabActivity present/absent
-// x reportedTabCount 0/1/2 x active — rather than a sample of it here.
-
 describe("withRecentRow", () => {
   test("prepends a navigable recent row whose id no task can own", () => {
     const recent = task("b")
     const all = withRecentRow(rows({ tasks: [task("a"), recent], tabsByTask: new Map() }), recent)
     expect(all[0]).toMatchObject({ kind: "recent", id: RECENT_ROW_ID, task: recent })
-    // The cursor can land on it: flatIds include it, first.
     expect(treeFlatIds(all)[0]).toBe(RECENT_ROW_ID)
-    // parseRowId on the synthetic id yields a task id no ULID can be —
-    // cursor chords that miss the special case fall through to a lookup miss.
     expect(parseRowId(RECENT_ROW_ID)).toEqual({ taskId: RECENT_ROW_ID, tabId: null })
   })
 
@@ -230,18 +212,11 @@ describe("a project closed down to nothing", () => {
     task(id, { kind: "dir", repo, branch: "", worktreePath: repo, title: repo.split("/").pop() ?? repo })
 
   test("hides a closed-down `dir` row too — the same gesture on the same kind of row", () => {
-    // A directory opened with `rove .` folds away like a project does. It has
-    // no new-task-picker entry to come back through, and does not need one:
-    // the way back is the same `rove .` that opened it. Leaving it on screen
-    // made "close the last tab" mean two different things depending on a row
-    // kind the user never chose.
     const dir = task("d", { kind: "dir", repo: "/Users/me/i/notes", branch: "", worktreePath: "/Users/me/i/notes" })
     expect(rows({ tasks: [dir], tabsByTask: new Map([["d", []]]) })).toEqual([])
   })
 
   test("still shows a `dir` row whose tabs are unknown", () => {
-    // Absent from the map = never mounted since restart, which is every row on
-    // a cold boot. Hiding on that would make the sidebar start empty.
     const dir = task("d", { kind: "dir", repo: "/Users/me/i/notes", branch: "", worktreePath: "/Users/me/i/notes" })
     expect(rows({ tasks: [dir], tabsByTask: new Map() }).map((r) => r.kind)).toEqual(["project", "worktree"])
   })
@@ -266,7 +241,6 @@ describe("a project closed down to nothing", () => {
   })
 
   test("keeps a project whose ONLY row is a worktree task with no tabs", () => {
-    // Hiding it would strand the task: nothing else re-opens it.
     const out = rows({
       tasks: [task("a", { repo: "/repos/orphan" })],
       tabsByTask: new Map([["a", []]]),
@@ -275,8 +249,6 @@ describe("a project closed down to nothing", () => {
   })
 
   test("a hidden project is not navigable", () => {
-    // The cursor indexes flatIds; leaving a hidden project's row in there
-    // would let j/k land on something the user cannot see.
     const out = rows({ tasks: [dirOf("/repos/codefox")], tabsByTask: new Map([["m", []]]) })
     expect(treeFlatIds(out)).toEqual([])
   })
@@ -288,18 +260,9 @@ describe("a project closed down to nothing", () => {
 
     const back = rows({ tasks, tabsByTask: new Map([["m", [tab("t1")]]]) })
     expect(back.map((r) => r.kind)).toEqual(["project", "worktree"])
-    // And it is reachable — a row you can see but not move the cursor to
-    // would be the same dead end in a different costume.
     expect(treeFlatIds(back).length).toBeGreaterThan(0)
   })
 
-  /**
-   * The optimistic half of `rove api delete`: the daemon accepts the request,
-   * writes `deletion.phase = "queued"` and publishes that snapshot BEFORE it
-   * enqueues the worktree teardown, so the row has to be gone from the tree by
-   * the time the destroying starts. `error` is the correction — the worktree
-   * survived, so the row has to come back to say so.
-   */
   describe("in-flight deletions", () => {
     const deleting = (phase: "queued" | "running" | "error") => ({
       deletion: { phase, force: false, requestedAt: "2026-08-01T00:00:00.000Z" } as const,

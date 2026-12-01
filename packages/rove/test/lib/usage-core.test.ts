@@ -92,15 +92,11 @@ describe("usageRows", () => {
       },
       NOW,
     )
-    // Capped to 8 cells with a trailing ellipsis, so the cut reads as truncation
-    // rather than a real (and misleading) label like "Extremel".
     expect(rows[0]?.label).toBe("Extreme…")
     expect(displayWidth(rows[0]?.label ?? "")).toBe(8)
   })
 
   it("aligns a wide-glyph label by display cells, not UTF-16 length", () => {
-    // A CJK model display name is half its cell width in code units, so a
-    // code-unit padEnd would under-pad it and drag the meters out of line.
     const rows = usageRows(
       {
         windows: [
@@ -111,10 +107,8 @@ describe("usageRows", () => {
       },
       NOW,
     )
-    // Both windows must occupy the same label column width in cells.
     const widths = rows.map((r) => displayWidth(r.label))
     expect(widths).toEqual([8, 8])
-    // The wide label is preserved verbatim (it fits the 8-cell cap exactly).
     expect(rows[1]?.label).toBe("模型名称")
   })
 
@@ -138,7 +132,6 @@ describe("usageRows", () => {
       },
       NOW,
     )
-    // 3 glyphs (6 cells) + ellipsis + one pad cell = 8 cells; no half glyph.
     expect(rows[0]?.label).toBe("超长中… ")
     expect(displayWidth(rows[0]?.label ?? "")).toBe(8)
   })
@@ -172,12 +165,6 @@ describe("narrowUsageChip", () => {
   })
 })
 
-/**
- * Footer-row layout contract: the chips and the key-hint bar share ONE
- * 1-cell row, so the chip view must never exceed its budget — on an 80-col
- * terminal the full label/reset form (≈45 cells for two vendors) does not
- * fit beside the hint bar and must degrade, not collide.
- */
 describe("footer chips layout", () => {
   const usageOf = (percent: number) => ({
     windows: [
@@ -193,7 +180,6 @@ describe("footer chips layout", () => {
   const build = (budget: number, usage: ReadonlyMap<string, ReturnType<typeof usageOf>> = twoVendors) =>
     buildFooterChips({ usage, budget, nowMs: NOW, vendorLabel: (v) => v })
 
-  /** Cell width of the rendered row, mirroring the component's gaps. */
   const viewCells = (view: FooterChipsView): number => {
     const perVendor =
       view.form === "full"
@@ -238,7 +224,6 @@ describe("footer chips layout", () => {
   it("truncates the overflowing vendor's name and drops vendors past it", () => {
     const view = build(12)
     expect(view?.form).toBe("compact")
-    // CLAUDE 42% (10 cells) fits; CODEX would not — it is dropped, not overlapped.
     expect(view?.form === "compact" ? view.vendors.map((v) => v.vendor) : []).toEqual(["CLAUDE"])
     expect(view && viewCells(view)).toBeLessThanOrEqual(12)
 

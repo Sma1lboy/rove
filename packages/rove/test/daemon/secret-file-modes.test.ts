@@ -1,15 +1,3 @@
-/**
- * Every store that persists what an agent printed, or what a user typed as a
- * credential, must land owner-only on disk. The freeze store is the sharp one:
- * `ringB64` is the session's entire scrollback, so a world-readable record is a
- * full transcript of `env` output, `cat`ed key files, and PAT-bearing remotes
- * for any local user to read.
- *
- * These assert the REAL mode via `statSync`, not the arguments a write was
- * called with — a wrapper that drops the option, or an umask interaction, has
- * to fail here.
- */
-
 import { mkdtempSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -30,7 +18,6 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-/** Permission bits only — `statSync().mode` carries the file type too. */
 function mode(path: string): number {
   return statSync(path).mode & 0o777
 }
@@ -48,7 +35,6 @@ describe("stores that hold agent output or credentials are owner-only", () => {
         title: "t",
         totalBytes: 5,
         exit: null,
-        // The thing we are protecting: scrollback the agent produced.
         chunks: [Buffer.from("AWS_SECRET_ACCESS_KEY=wJalr")],
         bytes: 26,
       }),

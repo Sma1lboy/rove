@@ -1,14 +1,3 @@
-/**
- * The sidebar's shared answer: which tasks are on screen, under which project,
- * in what order.
- *
- * This is the module both sidebar surfaces read, so every rule asserted here
- * is a rule the folded rail obeys as much as the expanded tree — that is the
- * whole reason it exists as a separate function. The parity between the two
- * RENDERERS is pinned on frames in `test/render/sidebar-fold-parity.test.tsx`;
- * what is pinned here is the answer they share.
- */
-
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, test } from "vitest"
@@ -30,11 +19,8 @@ function task(id: string, over: Partial<Task> = {}): Task {
   }
 }
 
-/** A session in the project's own checkout. */
 const checkout = (id: string, repo: string) => task(id, { kind: "dir", repo, branch: "", worktreePath: repo })
 
-/** No entry for a task means "never mounted since restart" — the tri-state the
- *  hide rule turns on, and the resting state of a fresh TUI. */
 const NO_TABS = new Map<string, { length: number }>()
 const tabs = (entries: Record<string, number>) => new Map(Object.entries(entries).map(([id, n]) => [id, { length: n }]))
 
@@ -43,9 +29,6 @@ const groups = (tasks: readonly Task[], tabsByTask = NO_TABS, over = {}) =>
 
 describe("grouping", () => {
   test("a project's tasks are one contiguous group even when the store interleaves them", () => {
-    // tasks.json orders by creation, so two repos worked on in turn arrive
-    // interleaved. Walking that order and starting a section whenever the key
-    // changes would give one project two headers.
     const result = groups([
       task("a1", { repo: "/work/api" }),
       task("b1", { repo: "/work/web" }),
@@ -137,8 +120,6 @@ describe("a project closed down to nothing", () => {
   })
 
   test("a hidden project does not disambiguate the visible ones", () => {
-    // `/oss/api` is hidden, so `/work/api` is the only `api` left and should
-    // render as the bare basename rather than defending against a ghost.
     const result = groups([checkout("w", "/work/api"), checkout("o", "/oss/api")], tabs({ o: 0 }))
     expect(result.map((g) => g.label)).toEqual(["api"])
   })

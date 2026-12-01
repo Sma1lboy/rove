@@ -24,11 +24,6 @@ const REMOTE_TASK: Task = {
   updatedAt: 0,
 } as unknown as Task
 
-/**
- * A hub daemon dispatching to a machine. The machine's daemon listens where
- * the ssh forward would put its socket, so this is the hub's whole path minus
- * ssh itself.
- */
 describe("api.invoke across machines", () => {
   let hub: DaemonHarness
   let machine: DaemonServer | null = null
@@ -91,7 +86,6 @@ describe("api.invoke across machines", () => {
   it("routes --machine explicitly, and refuses an alias nobody registered", async () => {
     await bootHubAndMachine()
     const client = hub.client()
-    // The machine answers list with ITS tasks only: a forwarded list never fans out again.
     await expect(client.request("api.invoke", { verb: "list", params: {}, machine: "narwhal" })).resolves.toMatchObject(
       { ok: true, result: { tasks: [{ id: REMOTE_TASK.id }] } },
     )

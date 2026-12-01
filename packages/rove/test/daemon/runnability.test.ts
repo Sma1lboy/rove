@@ -1,10 +1,3 @@
-/**
- * Should-run (docs/design/long-run-controls.md § 2): the verdict and its
- * precedence, skipped deliveries, and `send.admit`'s check-and-claim. The
- * schedulers that consult it are in `runnability-schedulers.test.ts`.
- * Real deliveries/gates stores; the activity ledger and orchestrator are fakes.
- */
-
 import { mkdtempSync } from "node:fs"
 import { rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -58,7 +51,6 @@ describe("should-run", () => {
     const state = {
       task: task() as DaemonTask | undefined,
       activity: new Map<string, { state: TaskActivityState; detail?: EngineActivityDetail }>(),
-      /** The usage cache's exhausted-window reset, when it knows one. */
       resetAt: null as number | null,
     }
     const deps: RunnabilityDeps = {
@@ -73,7 +65,6 @@ describe("should-run", () => {
       evaluateRunnability(deps, TASK_ID, tab, ignore)
     const setActivity = (s: TaskActivityState, detail?: EngineActivityDetail, tab = TAB) =>
       state.activity.set(tab, { state: s, ...(detail ? { detail } : {}) })
-    /** An armed delivery whose turn ended with no report. */
     const missingDelivery = async (cause: "turn-complete" | "rate-limited" = "turn-complete") => {
       const d = await deliveries.arm({ taskId: TASK_ID, tabId: TAB, source: "send", promptHead: "tick" })
       return (await deliveries.markMissing(d.id, cause))!
@@ -223,7 +214,6 @@ describe("should-run", () => {
         h.state.task = task({ quotaResume: { resumeAt: UNTIL, requestedAt: new Date(NOW).toISOString() } })
         h.setActivity("rate_limited", { failure: "rate_limit" })
         await h.missingDelivery("rate-limited")
-        // The engine's quota is the real block, and it names the reset.
         expect(h.verdict()).toEqual({ run: false, reason: "quota", until: UNTIL })
         h.advance(3_600_000)
         h.setActivity("idle")
@@ -448,7 +438,6 @@ describe("should-run", () => {
       const h = await rpcSetup()
       h.state.task = task({ requireReport: true })
       const armed = await h.rpc("send.admit", { taskId: TASK_ID, tabId: "new", promptHead: "tick" })
-      // Until the paste lands the delivery has no tab, and a tab-less delivery matches every tab.
       expect(await h.rpc("send.admit", { taskId: TASK_ID, tabId: TAB, promptHead: "tick" })).toHaveProperty("skipped")
       await h.deliveries.setTab(armed.deliveryId as string, "tab-2")
       expect(await h.rpc("send.admit", { taskId: TASK_ID, tabId: TAB, promptHead: "tick" })).toHaveProperty("claimId")

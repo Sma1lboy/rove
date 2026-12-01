@@ -1,10 +1,3 @@
-/**
- * The footer's context-window chip (`contextChip`) — the pure half of the
- * `ctx 62%` meter. What matters here is the three REFUSALS: the chip must not
- * invent a denominator it was not given, because a percentage of a guessed
- * window is a made-up number wearing a tone colour.
- */
-
 import { contextChip } from "@sma1lboy/rove-core/lib/usage-core.ts"
 import { describe, expect, test } from "vitest"
 
@@ -12,8 +5,6 @@ describe("contextChip", () => {
   test("absent data renders nothing — three ways", () => {
     expect(contextChip(undefined)).toBeNull()
     expect(contextChip(null)).toBeNull()
-    // Claude reports context_tokens but no window. A percentage would need a
-    // denominator the neutral layer is not allowed to guess.
     expect(contextChip({ contextTokens: 120_000 })).toBeNull()
     expect(contextChip({ contextTokens: 1, contextWindowTokens: 0 })).toBeNull()
   })
@@ -39,8 +30,6 @@ describe("contextChip", () => {
   })
 
   test("a prompt over the advertised window reads as full, not 103%", () => {
-    // Tool definitions and the system prompt can push the reported figure past
-    // the vendor's own advertised number.
     expect(contextChip({ contextTokens: 210_000, contextWindowTokens: 200_000 })?.percentText).toBe("100%")
     expect(contextChip({ contextTokens: -5, contextWindowTokens: 200_000 })?.percentText).toBe("0%")
   })

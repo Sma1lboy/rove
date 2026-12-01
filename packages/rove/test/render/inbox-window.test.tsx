@@ -1,15 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The Inbox window and its cell budgets, read off real frames:
- *
- *  - clipped cards are SAID ("+N more"), not silently cut — charging section
- *    headers a full card slot leaves a trailing RECENT header dangling with
- *    every row under it hidden and nothing saying so;
- *  - clipped labels end in `…` (the sidebar's round-one truncation rule) —
- *    Yoga's bare hard cut reads as the full name;
- *  - when the identity line gets too tight, the state badge drops its label
- *    and keeps the glyph, instead of the label clipping mid-word.
- */
 
 import { expect, test } from "bun:test"
 import { TextAttributes } from "@opentui/core"
@@ -94,7 +83,6 @@ test("clipped cards surface as +N more instead of vanishing", async () => {
   const tasks = Array.from({ length: 9 }, (_, index) => task(`t${index}`))
   const items = tasks.map((entry) => item(entry.id, "turn_complete"))
   const text = await pane(items, tasks, { width: 80, height: 30 })
-  // Budget caps at 6 cards; 9 episodes leave 3 unseen below the fold.
   expect(text).toContain("+3 more")
 })
 
@@ -122,10 +110,7 @@ test("the clear hint dims on a RECENT row — only attention rows are dismissibl
     return hint?.attributes ?? 0
   }
 
-  // Cursor starts on the ATTENTION row: the hint is live.
   expect((await clearHintAttrs()) & TextAttributes.DIM).toBe(0)
-  // `j` moves onto the RECENT row: a recent task has nothing to drop, so
-  // the hint must read as unavailable instead of advertising a dead chord.
   mockInput.pressKey("j")
   await settle()
   expect((await clearHintAttrs()) & TextAttributes.DIM).not.toBe(0)

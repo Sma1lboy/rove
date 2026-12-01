@@ -1,12 +1,3 @@
-/**
- * `update --parent` — move an existing task under another without touching what runs in it.
- *
- * The caller relies on three things: afterwards the moved task's bare `send` reaches the new parent's
- * live engine tab (the tree link AND the reply address moved together); the task's engine, tab and
- * checkout fields are byte-identical; and every move that would corrupt the tree is refused with a
- * typed code and leaves every row as it was. Runs the real orchestrator + store behind the verb.
- */
-
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -34,7 +25,6 @@ let client: FakeClient
 const savedTaskId = process.env.ROVE_TASK_ID
 const savedTabId = process.env.ROVE_TAB_ID
 
-/** The caller is a verified session inside `taskId`'s `tabId` (no real pty/ps IO). */
 async function asSession(taskId: string, tabId: string): Promise<void> {
   const probe: SelfSessionProbe = {
     pid: 500,
@@ -63,7 +53,6 @@ const row = (id: string): Task => {
   return task
 }
 
-/** A row without the fields a re-parent is allowed to change. */
 function untouched(task: Task): Record<string, unknown> {
   const { parentTaskId: _p, dispatcher: _d, updatedAt: _u, ...rest } = task
   return rest
@@ -144,14 +133,11 @@ describe("update --parent", () => {
 
       expect(row(worker.id).parentTaskId).toBe(newParent.id)
       expect(row(worker.id).dispatcher).toEqual({ taskId: newParent.id, tabId: "tab-2" })
-      // Engine, checkout and branch are exactly what they were; only the daemon rows named below were touched.
       expect(untouched(row(worker.id))).toEqual(before)
-      // Reads aside, the move is the only write the verb made.
       expect(client.requestNames.filter((name) => name !== "task.get" && name !== "task.list")).toEqual([
         "task.setParent",
       ])
 
-      // The worker, speaking from inside its own tab, now replies to the NEW parent's engine tab.
       resetVerifiedSelfSession()
       await asSession(worker.id, "tab-9")
       const { calls, deliver } = recordingDelivery()
@@ -224,7 +210,6 @@ describe("update --parent", () => {
         runtime: stubRuntime(),
       })) as { parent: { parentTaskId: string; moved: string[] } }
 
-      // Children never nest: the stored parent is the root, the reply address is the sibling that was asked for.
       expect(row(moving.id).parentTaskId).toBe(root.id)
       expect(row(moving.id).dispatcher?.taskId).toBe(sibling.id)
       expect(row(kid.id).parentTaskId).toBe(root.id)
@@ -261,7 +246,6 @@ describe("update --parent", () => {
       await refused(["--task-id", routine.id, "--parent", top.id], "TASK_NOT_MOVABLE")
       await refused(["--task-id", child.id, "--parent", remote.id], "REMOTE_PARENT_UNSUPPORTED")
       await refused(["--task-id", remote.id, "--parent", top.id], "REMOTE_PARENT_UNSUPPORTED")
-      // A refused move comes first: the (unrevertable) branch rename beside it is never attempted.
       await refused(["--task-id", top.id, "--parent", child.id, "--branch", "feat/x"], "PARENT_CYCLE")
       expect(client.requestNames).not.toContain("task.setBranch")
 

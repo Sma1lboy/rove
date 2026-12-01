@@ -1,5 +1,3 @@
-/** Changes tab tree view: rows built from git status entries, and `h` inside it. */
-
 import type { StatusEntry } from "@sma1lboy/rove-core/worktree/git-status.ts"
 import { describe, expect, test } from "vitest"
 import { collapseOrParentAction } from "../../src/tui/panes/filetree/pane-core.ts"

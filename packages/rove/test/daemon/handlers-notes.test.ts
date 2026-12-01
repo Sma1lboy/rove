@@ -1,12 +1,3 @@
-/**
- * Field-note handler tests (`note.file` / `note.list`, docs/design/
- * dispatcher.md).
- *
- * A note is stored and nothing else: it reaches sessions through the next
- * launch's system prompt, never as a turn on a running one. A store failure
- * must not error the agent that filed the note.
- */
-
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it } from "vitest"
 import { TASK, dispatch, fakeCtx } from "./handler-test-context.ts"

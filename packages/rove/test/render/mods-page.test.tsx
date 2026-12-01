@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The TUI half of a mod: the element tree the daemon published draws as real
- * OpenTUI boxes, and Enter on the focused button sends that button's key back.
- */
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
@@ -97,11 +93,9 @@ test("typing in a mod field stays in the field, and Enter submits it to the mod"
   expect(await frame()).toContain("Add a note")
   act(() => mockInput.pressArrow("down"))
   act(() => mockInput.pressArrow("down"))
-  // `q` closes the page everywhere else on it; in a field it is a letter.
   await act(() => mockInput.typeText("quit early"))
   act(() => mockInput.pressEnter())
   expect(closed()).toBe(false)
   expect(sent).toEqual(["submit examples.counter-mod/main/note=quit early"])
-  // Submitted: the field empties, as the web's does.
   expect(await frame()).not.toContain("quit early")
 })

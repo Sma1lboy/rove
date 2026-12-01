@@ -189,7 +189,6 @@ it("lists tasks by title and conversation hits, and Enter on a hit opens its tas
   expect(frame).toContain("In conversations")
   expect(frame).toContain("Audit the daemon")
   expect(frame).toContain("restart path audit")
-  // Down past the task row onto the conversation hit.
   await act(async () => {
     r.mockInput.pressArrow("down")
     r.mockInput.pressArrow("down")

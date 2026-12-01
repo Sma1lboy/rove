@@ -1,10 +1,3 @@
-/**
- * The session-job work is Windows-only. Pinned here: on macOS and Linux a
- * detached launch is exactly the old one — `detached: true`, the caller's env,
- * no PTY host round trip — even when the env carries a job claim, and the
- * PTY host refuses `spawn.detached`.
- */
-
 import type { ChildProcess } from "node:child_process"
 import { EventEmitter } from "node:events"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -53,7 +46,6 @@ afterEach(() => {
 
 describe.each(["darwin", "linux"] as const)("on %s", (platform) => {
   it("launches with setsid and the caller's env, never through the PTY host — even inside a job claim", () => {
-    // An env that WOULD be an escape on Windows: this instance's own socket.
     const env = {
       PATH: "/usr/bin",
       [PTY_JOB_ENV]: "Local\\rove-pty-x",

@@ -1,13 +1,4 @@
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-/**
- * Inbox card presentation — the glyph/word/resume-note mapping.
- *
- * The `resumesAt` case is the one that matters: `Task.quotaResume.resumeAt`
- * was persisted by the daemon and read by NOTHING, so "rate limited" could
- * not be told apart from "stuck forever". Deleting the `quotaResumeNote` call
- * in `AttentionInboxPane` is caught by the pane test; deleting the function's
- * body is caught here.
- */
 import { describe, expect, it } from "vitest"
 import { itemGlyph, itemStateKey, quotaResumeNote } from "../../src/tui-react/workspace/inbox-item-view"
 
@@ -19,7 +10,6 @@ describe("quotaResumeNote", () => {
     const note = quotaResumeNote("rate_limited", armed("2026-08-30T15:14:00.000Z"), t)
     expect(note).not.toBeNull()
     expect(note).toContain("workspace.inbox.resumesAt")
-    // The formatted clock, not the raw ISO stamp.
     expect(note).not.toContain("2026-08-30T15:14")
     expect(note).toMatch(/\d{1,2}:\d{2}/)
   })

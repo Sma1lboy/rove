@@ -1,17 +1,3 @@
-/**
- * Notification sound (`tui/lib/sound.ts`): player discovery on PATH, the
- * per-player argv table, and the never-throws contract. `pulse()` is
- * best-effort by design — the tests pin that a missing player is a silent
- * no-op (terminal BEL is the fallback), that the argv names the player found
- * on PATH, and that VOLUME reaches the file rather than the argv (four
- * players, Windows' among them, take no volume flag at all).
- *
- * The module caches the picked player + copied asset at module scope, so each
- * test re-imports a fresh module (vi.resetModules). Bun's runtime globals
- * (Bun.file / Bun.write / Bun.spawn) are absent under vitest's node env and
- * are faked per test.
- */
-
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -28,7 +14,6 @@ type FakeBun = {
 
 function fakeBun(overrides: Partial<FakeBun> = {}): FakeBun {
   const bun: FakeBun = {
-    // ensureAsset: pretend the cached copy already exists so no real copy runs.
     file: vi.fn((p: string) => ({ exists: async () => true, path: p })),
     write: vi.fn(async () => {}),
     spawn: vi.fn(() => ({ unref: vi.fn() })),
@@ -44,7 +29,6 @@ async function freshPulse(): Promise<(volume?: number) => void> {
   return mod.pulse
 }
 
-/** Drain the ensureAsset().then(...) microtask chain pulse() fires into. */
 const settle = () => new Promise((r) => setTimeout(r, 0))
 
 beforeEach(() => {
@@ -62,8 +46,6 @@ describe("pathDirs", () => {
   test("splits a Windows PATH on ';' without shattering drive-letter colons", async () => {
     vi.resetModules()
     const { pathDirs } = await import("../../src/tui/lib/sound")
-    // The old hard-coded ':' split turned "C:\\Windows\\System32" into
-    // ["C", "\\Windows\\System32"], so powershell.exe was never found.
     expect(pathDirs("C:\\Windows\\System32;C:\\Program Files\\PowerShell", ";")).toEqual([
       "C:\\Windows\\System32",
       "C:\\Program Files\\PowerShell",
@@ -95,10 +77,6 @@ describe("pulse", () => {
   })
 
   test("carries volume in the FILE, not the argv — no player gets a volume flag", async () => {
-    // Windows only ever reaches the powershell.exe fallback, whose
-    // Media.SoundPlayer has no volume API, so an argv volume was discarded
-    // there: the chime rang at full system level and no setting could lower
-    // it. Every player now receives an already-scaled file instead.
     writeFileSync(join(pathDir, "ffplay"), "#!/bin/sh\n")
     process.env.PATH = pathDir
     const bun = fakeBun()
@@ -140,7 +118,6 @@ describe("pulse", () => {
   })
 
   test("prefers the first PLAYERS entry present when several are installed", async () => {
-    // ffplay precedes afplay in the PLAYERS priority list.
     writeFileSync(join(pathDir, "afplay"), "")
     writeFileSync(join(pathDir, "ffplay"), "")
     process.env.PATH = pathDir
@@ -154,7 +131,7 @@ describe("pulse", () => {
   })
 
   test("no player on PATH → silent no-op (terminal BEL is the fallback)", async () => {
-    process.env.PATH = pathDir // empty dir
+    process.env.PATH = pathDir
     const bun = fakeBun()
     const pulse = await freshPulse()
 
@@ -175,7 +152,7 @@ describe("pulse", () => {
     const pulse = await freshPulse()
 
     expect(() => pulse(0.4)).not.toThrow()
-    await settle() // the rejection path must also stay contained
+    await settle()
   })
 
   test("detaches the player so its lifetime never pins rove at shutdown", async () => {

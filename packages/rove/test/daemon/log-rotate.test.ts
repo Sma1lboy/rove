@@ -1,10 +1,3 @@
-/**
- * Tests for the append-log rotation logic. Uncapped, `~/.rove/client.log`
- * and `~/.rove/daemon.log` grow into the hundreds of MB. These lock the pure
- * size-threshold decision plus the real rename-based rotation against a temp
- * dir (never the real ~/.rove).
- */
-
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -56,6 +49,6 @@ describe("rotateLogIfNeeded", () => {
     await writeFile(logPath, "a".repeat(150))
     rotateLogIfNeeded(logPath, 100)
     const { size } = await stat(`${logPath}.old`)
-    expect(size).toBe(150) // the fresh rotation, not the stale content
+    expect(size).toBe(150)
   })
 })

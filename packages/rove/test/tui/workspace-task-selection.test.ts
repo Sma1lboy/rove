@@ -1,9 +1,3 @@
-/**
- * Regression pin: `n` receives the created task id from the RPC before the
- * daemon snapshot necessarily causes a React render. Activation must not wait
- * for a second Enter just because the task is absent from the current snapshot.
- */
-
 import { TaskDeletingError } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
@@ -32,9 +26,6 @@ function task(id: string, worktreePath: string): Task {
 
 describe("pure-TUI workspace task activation", () => {
   test("selects a task on another machine without trying to materialize it here", async () => {
-    // The only daemon this process can reach is the local one, which has never
-    // heard of that id — so materializing answered "task not found" for a task
-    // the user was looking at.
     const ensureWorktree = vi.fn(async () => "/should-not-happen")
     const selectTask = vi.fn()
     const reportError = vi.fn()
@@ -204,11 +195,6 @@ describe("pure-TUI workspace task activation", () => {
     expect(focusWorkspace).toHaveBeenCalledTimes(1)
   })
 
-  // Why: the SSH-reconnect "reopens on the oldest project" bug — a stale or
-  // freshly-respawned daemon replays a null/ancient focus, and a
-  // fallback on tasks.json ARRAY order leads with the oldest saved
-  // repo's main task (wakey). Restore order must be: daemon focus →
-  // persisted lastActive → newest updatedAt; never raw array position.
   test("selection restore prefers active → persisted lastActive → most recently updated", () => {
     const active = task("active", "/worktrees/active")
     const deleting = {
@@ -219,12 +205,9 @@ describe("pure-TUI workspace task activation", () => {
     const recent = { ...task("recent", "/worktrees/recent"), updatedAt: "2026-07-01T00:00:00.000Z" }
 
     expect(firstSelectableTask([deleting, active, recent], "active")).toBe(active)
-    // Daemon focus missing → the persisted lastActive record wins.
     expect(firstSelectableTask([stale, active, recent], null, "active")).toBe(active)
     expect(firstSelectableTask([stale, active, recent], "missing", "active")).toBe(active)
-    // A deleting lastActive is dead — fall through, never resurrect it.
     expect(firstSelectableTask([deleting, stale, recent], null, "deleting")).toBe(recent)
-    // No focus records at all → newest live task, NOT array-first.
     expect(firstSelectableTask([stale, recent], null)).toBe(recent)
     expect(firstSelectableTask([deleting], null)).toBeUndefined()
     expect(firstSelectableTask([], null)).toBeUndefined()
@@ -232,10 +215,6 @@ describe("pure-TUI workspace task activation", () => {
 
   test("a routine's standing session never wins the recency fallback", () => {
     const mine = { ...task("mine", "/worktrees/mine"), updatedAt: "2026-07-01T00:00:00.000Z" }
-    // Fired at 03:00, so it is genuinely the most recently updated task in the
-    // install — and the least likely thing the user meant to open. Its sidebar
-    // row is folded away too, so booting onto it would put the cursor on a
-    // session with no visible row.
     const routine = {
       ...task("nightly", "/worktrees/nightly"),
       updatedAt: "2026-07-02T03:00:00.000Z",
@@ -243,27 +222,13 @@ describe("pure-TUI workspace task activation", () => {
     }
 
     expect(firstSelectableTask([mine, routine], null)).toBe(mine)
-    // Naming it explicitly still selects it — that was a real choice.
     expect(firstSelectableTask([mine, routine], "nightly")).toBe(routine)
     expect(firstSelectableTask([mine, routine], null, "nightly")).toBe(routine)
-    // And it is still better than nothing when it is all there is.
     expect(firstSelectableTask([routine], null)).toBe(routine)
   })
 })
 
-/**
- * The activation refusals the user actually SEES. `activateWorkspaceTask`
- * returning false is only half the contract — the earlier bug was that the
- * refusal reached `console.error` and nothing else, so Enter on an
- * unmaterializable row was an infinite silent no-op.
- *
- * These assert the STRING handed to the toast, keyed by catalog id, so a
- * regression that drops the mapping (or points every case at the generic
- * copy) fails rather than passing on "reportError was called".
- */
 describe("activation failures map onto user-visible copy", () => {
-  // Stand-in for the real `t`: returns the key plus its interpolations, so a
-  // wrong key or a dropped {message} is visible in the assertion.
   const translate = (key: string, vars?: Record<string, string>) => (vars ? `${key}|${JSON.stringify(vars)}` : key)
 
   test("a mid-delete task says so instead of reporting a worktree failure", () => {
@@ -271,8 +236,6 @@ describe("activation failures map onto user-visible copy", () => {
   })
 
   test("the daemon's plain-Error rebuild of the same refusal still maps to the deleting copy", () => {
-    // The RPC layer reconstructs thrown errors as `new Error(message)`, so the
-    // class is gone by the time this runs — matching must be on the message.
     const overWire = new Error("TASK_DELETING: task t1 is being deleted")
     expect(activationErrorMessage(overWire, translate)).toBe("tasks.toast.worktreeErrorDeleting")
   })
@@ -294,9 +257,6 @@ describe("activation failures map onto user-visible copy", () => {
   })
 
   test("the worktree manager's throw-site prefix never reaches the toast", () => {
-    // Verbatim from `orchestrator/worktree/manager.ts` — the toast already
-    // says "Couldn't create the worktree", so a leading `create():` reads as
-    // the verb stuttering, and names a symbol the user cannot act on.
     const raw = "create(): /w/slug exists but is not a registered git worktree"
     const message = activationErrorMessage(new Error(raw), translate)
     expect(message).toContain("tasks.toast.worktreeErrorGeneric")

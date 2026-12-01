@@ -1,12 +1,3 @@
-/**
- * Droid's `~/.factory/settings.json` merge + install. Droid reads the NESTED
- * group shape Claude and Codex read, so the merge itself is the shared one
- * (`engine/json-hooks.ts`) and these tests pin what droid adds on top: the
- * one-event table, the guard that leaves a machine without droid alone, and
- * the three properties every launch-time installer owes the user's file —
- * idempotent, merge-safe, ownership-based.
- */
-
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -24,7 +15,6 @@ const OPTS = { extraArgs: roveHookArgs("droid") }
 const INSTALLED = {
   hooks: [{ type: "command", command: `rove hook session-start --engine droid --hook-version ${ROVE_HOOK_VERSION}` }],
 }
-/** A third party's entry in the same file. */
 const FOREIGN = {
   hooks: [{ type: "command", command: "'/Users/x/.factory/hooks/peer-agent-state.sh' session", timeout: 10 }],
 }
@@ -59,8 +49,6 @@ describe("droid hook merge", () => {
 })
 
 describe("droidSettingsPath", () => {
-  // `join`, not a literal: the separator is the platform's, and a
-  // "/home/x/.factory/settings.json" spelling passes everywhere but Windows CI.
   it("is ~/.factory/settings.json, with no env override", () => {
     expect(droidSettingsPath("/home/x")).toBe(join("/home/x", ".factory", "settings.json"))
   })
@@ -72,9 +60,6 @@ describe("DroidHookAdapter install", () => {
 
   beforeEach(() => {
     home = mkdtempSync(join(tmpdir(), "rove-droid-hooks-"))
-    // The merge's lock file belongs in a throwaway state dir, not the
-    // developer's real ~/.rove; and `roveHookInvocation` probes PATH through a
-    // bare `Bun.which`, which does not exist under vitest's node.
     vi.stubEnv("ROVE_HOME_DIR", join(home, "rove"))
     vi.stubGlobal("Bun", { which: () => "/usr/local/bin/rove" })
   })

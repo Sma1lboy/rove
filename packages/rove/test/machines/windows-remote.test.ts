@@ -10,13 +10,11 @@ import {
 import { PRE_RENAME_VERSION_KEY } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
 import { describe, expect, test } from "vitest"
 
-/** What `powershell -EncodedCommand` will run. */
 function decoded(command: string): string {
   const b64 = command.split(" ").at(-1) ?? ""
   return Buffer.from(b64, "base64").toString("utf16le")
 }
 
-// Verbatim from a native Windows Rove's `rove daemon status --json`.
 const WINDOWS_STATUS = JSON.stringify({
   daemonPid: 38716,
   roveVersion: "0.9.266",
@@ -54,7 +52,6 @@ describe("a native Windows machine", () => {
   test("runs a located rove through PowerShell, whatever shell sshd starts", () => {
     const bin = "C:\\Users\\O'Neil Smith\\AppData\\Roaming\\npm\\rove.cmd"
     const command = relayCommand({ roveBin: bin, relayPreamble: true }, true)
-    // Base64 carries nothing cmd, pwsh or sh would quote or expand.
     expect(command).toMatch(
       /^powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand [A-Za-z0-9+/=]+$/,
     )
@@ -75,7 +72,6 @@ describe("a native Windows machine", () => {
 })
 
 describe("rove missing from a Windows ssh session", () => {
-  // Each verbatim from that shell.
   const CMD = "'rove' is not recognized as an internal or external command,\r\noperable program or batch file."
   const PWSH =
     "rove: The term 'rove' is not recognized as a name of a cmdlet, function, script file, or executable program."

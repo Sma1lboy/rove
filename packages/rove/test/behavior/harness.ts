@@ -1,9 +1,3 @@
-/**
- * Behavior-suite harness for the built CLI. Every run gets a disposable
- * HOME/XDG tree, PATH-first Rove (plus the Rove compatibility alias) and
- * engine shims, and isolated daemon/PTY host paths derived from that home.
- */
-
 import { execFileSync, spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
@@ -21,7 +15,6 @@ import {
 const PKG_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 export const DIST_ROVE_CLI = join(PKG_ROOT, "dist/cli/rove.js")
 
-/** Longer than the host's own exit ceiling, so SIGKILL means a real hang. */
 const CLOSE_TUI_TIMEOUT_MS = 8_000
 
 type OnExit = (listener: () => void) => { dispose(): void }
@@ -53,9 +46,6 @@ function teardownIsolationError(env: NodeJS.ProcessEnv, home: string): string | 
 
 export async function makeBehaviorEnv(): Promise<BehaviorEnv> {
   requireDistBuild()
-  // Resolved, because on macOS `tmpdir()` is the `/var` symlink to
-  // `/private/var`. Rove reports the real path, so an unresolved home makes
-  // every path a test compares against Rove's output differ by that prefix.
   const home = await realpath(await mkdtemp(join(tmpdir(), "rove-behavior-")))
   const bin = join(home, "bin")
   const xdgConfig = join(home, ".config")
@@ -71,11 +61,6 @@ export async function makeBehaviorEnv(): Promise<BehaviorEnv> {
   await chmod(join(bin, "rove"), 0o755)
   await writeFile(join(bin, "rove"), `#!/bin/sh\nexec bun ${DIST_ROVE_CLI} "$@"\n`)
   await chmod(join(bin, "rove"), 0o755)
-  // The idle loop must keep the shim's OWN name in `ps`. `exec sleep 600`
-  // replaced the process image, so the tab's tree read as `sleep` with no
-  // `claude` anywhere — and the delivery foreground gate (engineProcessIn)
-  // correctly called that "engine exited into a shell". A real engine never
-  // renames itself; `read` blocks in-process, so argv[0] stays `claude`.
   await writeFile(
     join(bin, "claude"),
     `#!/bin/sh\necho "fake-claude ready $*"\nwhile :; do\n  printf '\\342\\235\\257\\n'\n  read -r _ignored || sleep 600\ndone\n`,
@@ -157,23 +142,6 @@ export async function makeScratchRepo(env: BehaviorEnv): Promise<string> {
   return repo
 }
 
-/**
- * Terminate a TUI child and resolve only once the process is GONE.
- *
- * `child.kill()` is fire-and-forget, and a Rove host does not die on the
- * signal: `installPaneExitBackstop` schedules the real exit once its
- * exit-critical work drains. On the way out the KV provider's
- * `process.on("exit")` flush dirty-key-merges that launch's own
- * `terminalTabs` snapshot onto `state.json` — so a test that killed a launch
- * and immediately rewrote that file had its write reverted by the corpse.
- * (Same root cause as the orphaned-pane leak: opentui's own SIGHUP/SIGTERM
- * handler destroys the renderer without ever exiting.)
- *
- * `onExit` is the process's own statement that it is gone and its exit
- * handlers have run — not a sleep, and not a retry. SIGKILL is the last
- * resort only: it skips those exit handlers, which is exactly the loss this
- * helper exists to prevent, so it is reported rather than swallowed.
- */
 export function closeTui(child: { pid: number; kill(signal?: string): void; onExit: OnExit }): Promise<void> {
   return new Promise((resolve) => {
     let settled = false
@@ -191,32 +159,17 @@ export function closeTui(child: { pid: number; kill(signal?: string): void; onEx
       )
       try {
         child.kill("SIGKILL")
-      } catch {
-        // already reaped between the timeout and here
-      }
+      } catch {}
       setTimeout(finish, 250)
     }, CLOSE_TUI_TIMEOUT_MS)
     try {
       child.kill("SIGTERM")
     } catch {
-      finish() // already gone; nothing to wait for
+      finish()
     }
   })
 }
 
-/**
- * The PTY-driving suites' shared gate: `node-pty` loaded AND able to spawn
- * here.
- *
- * Presence alone is not capability. A sandboxed runner can have the module
- * installed while every `posix_spawnp` is denied — the suite then failed with
- * an environment error that looks exactly like a product regression, and
- * (since `release.sh` runs the behavior suite) blocked releases on a machine
- * where the test can never run. CI has a real PTY, so coverage there is
- * unchanged; a machine that cannot spawn skips instead of failing.
- *
- * The probe spawns `/bin/sh -c :` once per process and caches the verdict.
- */
 export async function loadNodePty(): Promise<typeof import("node-pty") | null> {
   const mod = await import("node-pty").then(
     (m) => m,
@@ -233,11 +186,6 @@ export async function loadNodePty(): Promise<typeof import("node-pty") | null> {
   }
 }
 
-/**
- * Change a task's tabs the way every client must: through the daemon's tab store, which outlives
- * the TUI and is the only writer of `terminalTabs.*` (an edit of state.json behind its back is
- * overwritten). Ops as `tabs.apply` takes them (`rove-daemon/src/daemon/tabs-ops.ts`).
- */
 export async function applyTabOps(
   env: BehaviorEnv,
   taskId: string,

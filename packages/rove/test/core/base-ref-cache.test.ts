@@ -1,17 +1,3 @@
-/**
- * Base-ref ladder — the sidebar's drift chip is only honest if the branch it
- * measures against actually touched this work. A ref that RESOLVES is not
- * yet a base: an abandoned orphan `main` beside a live `develop` both exist,
- * and taking the first that resolves counts drift against history the task
- * never forked from.
- *
- * What has to hold: every candidate survives `git merge-base <ref> HEAD`, the
- * base checkout's own branch is the last resort, and the correctness costs
- * NOTHING on an idle tick — a verdict is re-taken only when HEAD or one of
- * the candidate refs has moved. The spawn count is measured through a `git`
- * shim on PATH, so it counts PROCESSES rather than trusting a stubbed spawn.
- */
-
 import { execFileSync } from "node:child_process"
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -26,24 +12,16 @@ let counterFile: string
 let realPath: string
 const signal = new AbortController().signal
 
-/** Runs the REAL git, bypassing the counting shim. */
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", [...AUTHOR, ...args], { cwd, encoding: "utf8", env: { ...process.env, PATH: realPath } })
     .toString()
     .trim()
 }
 
-/** `git` processes the code under test has spawned so far. */
 function gitProcesses(): number {
   return readFileSync(counterFile, "utf8").split("\n").filter(Boolean).length
 }
 
-/**
- * Origin with `develop` as the real base and `main` as an ABANDONED ORPHAN
- * sharing no commit with it; a clone checked out on `develop`; one linked
- * worktree with a commit of its own. `origin/HEAD` is deliberately absent —
- * that is the shape in which the ladder falls through to its guesses.
- */
 beforeEach(() => {
   realPath = process.env.PATH ?? ""
   root = mkdtempSync(join(tmpdir(), "rove-baseref-"))
@@ -91,8 +69,6 @@ afterEach(() => {
 
 describe("resolveBaseRefCached", () => {
   test("skips a resolvable ref that shares no history and lands on the real base", async () => {
-    // `origin/main` and `main` both resolve and both come earlier in the
-    // ladder; neither has a merge-base with this branch.
     expect(git(worktree, "rev-parse", "--verify", "--quiet", "origin/main")).toBeTruthy()
     expect(await resolveBaseRefCached(worktree, undefined, signal)).toBe("develop")
   })
@@ -104,8 +80,6 @@ describe("resolveBaseRefCached", () => {
   test("renewing an unchanged worktree past the TTL spawns no git", async () => {
     const t0 = Date.now()
     expect(await resolveBaseRefCached(worktree, undefined, signal, t0)).toBe("develop")
-    // Past the TTL with no ref moved: the fingerprint proves the verdict
-    // still holds, so the answer comes back without a `merge-base`.
     const before = gitProcesses()
     expect(await resolveBaseRefCached(worktree, undefined, signal, t0 + BASE_REF_TTL_MS + 1)).toBe("develop")
     expect(gitProcesses()).toBe(before)

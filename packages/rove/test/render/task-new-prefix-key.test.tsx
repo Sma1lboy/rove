@@ -1,5 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/** Real-render coverage for the prefix+n New task chord and the ctrl+n terminal boundary. */
 
 import { afterEach, describe, expect, it } from "bun:test"
 import { resetPrefixState } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
@@ -15,12 +14,10 @@ import { useWorkspaceKeybindings } from "../../src/tui-react/workspace/host-keyb
 import type { HostPagesState } from "../../src/tui-react/workspace/host-pages"
 import { act, renderComponent, waitForFrameText } from "./harness"
 
-// The HUD feed is process-global: these chords would print `→ New task` into a later file's frames.
 afterEach(() => act(() => resetPrefixHud()))
 
 const NOOP = (): void => {}
 
-/** A full-window page flag, or a rail page id. */
 type OpenPage = "worktreesOpen" | "updateOpen" | "kanban.board" | "automations" | "issues.github"
 
 function pages(open?: OpenPage): HostPagesState {

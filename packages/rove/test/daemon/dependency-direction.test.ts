@@ -1,5 +1,3 @@
-/** Pins the daemon package as a consumer-owned seam, never a rove source alias client. */
-
 import { readFileSync, readdirSync } from "node:fs"
 import { join, relative } from "node:path"
 import { describe, expect, test } from "vitest"

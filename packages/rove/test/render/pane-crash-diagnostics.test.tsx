@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * A pane crash must leave enough evidence to identify the React owner and
- * the state edge that preceded it. Production bundles minify function names,
- * so Error.stack alone reduces React #185 to renderer internals.
- */
 
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { mkdtempSync, readFileSync } from "node:fs"
@@ -39,8 +34,6 @@ test("pane-crash logs the component stack and recent named state changes", async
   const tasks = createStateCell<readonly string[]>([], "orchestrator.tasks")
   tasks.set(["task-a", "task-b"])
 
-  // React deliberately reports caught render failures to console.error.
-  // Keep this probe's expected crash from polluting the render-suite output.
   const consoleError = spyOn(console, "error").mockImplementation(() => {})
   try {
     const { frame } = await renderComponent(

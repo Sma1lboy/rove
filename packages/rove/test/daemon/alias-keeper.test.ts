@@ -65,7 +65,6 @@ describe("a migrated child outliving its PTY", () => {
 
   it("becomes an ordinary child that resumes its session in its own tab-1", async () => {
     const r = rig()
-    // Gone from the host, and a freeze-restored corpse, both end the alias.
     await r.keeper.reconcile([{ key: "parent::tab-2", alive: true, restored: true }])
 
     expect(r.tasks[0]?.ptyAlias).toBeUndefined()
@@ -99,7 +98,6 @@ describe("who a report about an aliased PTY speaks for", () => {
     await r.keeper.reconcile([])
 
     expect(r.keeper.ownerOf("parent", "tab-2", before)).toBe("child")
-    // No event time, a later tab that reuses the key, or another tab: the parent's own.
     expect(r.keeper.ownerOf("parent", "tab-2")).toBe("parent")
     expect(r.keeper.ownerOf("parent", "tab-2", Date.now() + 60_000)).toBe("parent")
     expect(r.keeper.ownerOf("parent", "tab-1", before)).toBe("parent")
@@ -132,7 +130,6 @@ describe("who a report about an aliased PTY speaks for", () => {
       ownerOf: (taskId, tabId, at) => r.keeper.ownerOf(taskId, tabId, at),
     })
     try {
-      // The poll sees the PTY gone first; the debounced record arrives after.
       await r.keeper.reconcile([])
       const exitedAt = new Date(Date.now() - 5_000).toISOString()
       recordPtyExit(
@@ -141,7 +138,6 @@ describe("who a report about an aliased PTY speaks for", () => {
       )
 
       await vi.waitFor(() => expect(dead.some((e) => e.state === "dead")).toBe(true), { timeout: 5_000 })
-      // The parent is never badged for the child's death.
       expect(dead.filter((e) => e.state === "dead").every((e) => e.taskId === "child")).toBe(true)
     } finally {
       stop()

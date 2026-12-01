@@ -1,11 +1,3 @@
-/**
- * Adoption routes through the same claim protocol as tab-close: a mounted
- * `TerminalTabs` owns its task's state, so the background writer must stay
- * out of its way. Both halves writing would clobber the component's React
- * state with a write it never agreed to. Unclaimed, the adoption is a write to
- * the daemon's tab store (`tabs-sync.ts`); the kv is never written.
- */
-
 import type { TabsSnapshotKv } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { resetTabsSyncForTests } from "../../src/tui-react/workspace/tabs-sync"
@@ -48,7 +40,6 @@ describe("adoptTaskTabs", () => {
     expect(adoptTaskTabs(kv, TASK, ["tab-4"])).toBe(true)
     expect(ids(tabsByTask.get(TASK))).toEqual(["tab-4"])
     await flushTabs()
-    // Adopted under its own id, already running.
     expect(daemon.tabs(TASK)?.tabs).toEqual([{ kind: "engine", id: "tab-4", title: null, ordinal: 4, spawned: true }])
     expect(ids(tabsByTask.get(TASK))).toEqual(["tab-4"])
     expect(kv.writes).toEqual([])

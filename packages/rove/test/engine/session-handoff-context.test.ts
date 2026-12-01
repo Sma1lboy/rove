@@ -1,8 +1,3 @@
-/**
- * What a handed-over engine's FIRST prompt carries from the old conversation:
- * the user's last request and the newest turns, bounded so a long chat never
- * floods the new composer.
- */
 import {
   HANDOFF_EXCERPT_CHARS,
   buildHandoffPrompt,

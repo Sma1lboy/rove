@@ -69,7 +69,6 @@ describe("event-only routines (no cron schedule)", () => {
       /needs a schedule, an event trigger, or a webhook/,
     )
 
-    // Converting schedule → hybrid → pure event works cleanly.
     const hybrid = await store.update(scheduled.id, { eventTriggers: [{ kind: "local", filter: { event: "build" } }] })
     expect(hybrid && automationTriggerMode(hybrid)).toBe("hybrid")
 
@@ -107,12 +106,10 @@ describe("PR poller event watcher (ci_failed and pr_review_requested)", () => {
     const bus = new DaemonEventBus()
     const stop = startAutomationEventWatcher({ listTasks: () => snapshot }, bus, deps)
 
-    // Unchanged failing PR must not fire.
     bus.publish("task.snapshot", { tasks: snapshot as never })
     await Promise.resolve()
     expect(prompts).toEqual([])
 
-    // Same PR fails on a NEW commit sha → fires.
     snapshot = [
       taskWithPr("t1", {
         prStatus: {
@@ -132,7 +129,6 @@ describe("PR poller event watcher (ci_failed and pr_review_requested)", () => {
     expect(prompts[0]).toContain("PR #10 on feat/demo (bbb2222)")
     expect(store.runsFor(routine.id)[0]).toMatchObject({ trigger: "event", status: "dispatched" })
 
-    // A PR on a non-matching branch or another repo does NOT fire.
     snapshot = [
       ...snapshot,
       taskWithPr("t2", {
@@ -176,7 +172,6 @@ describe("PR poller event watcher (ci_failed and pr_review_requested)", () => {
       branch: "feat/demo",
       repo: REPO,
     })
-    // Re-emitting the same unchanged snapshot produces no duplicate event.
     expect(extractPrTriggerEvents(observed, [reviewReq], false)).toEqual([])
   })
 })
@@ -248,13 +243,11 @@ describe("webhook filtering and local event hooks", () => {
     const listSched = (await listHandler.handle({ mode: "schedule" }, ctx)) as { automations: Automation[] }
     expect(listSched.automations.map((a) => a.id)).toEqual([sched.id])
 
-    // Non-matching branch does not fire.
     const miss = (await emitHandler.handle({ event: "deploy.finished", repo: REPO, branch: "dev" }, ctx)) as {
       matched: number
     }
     expect(miss.matched).toBe(0)
 
-    // Matching local event fires with precheck env + prompt header.
     const hit = (await emitHandler.handle(
       { event: "deploy.finished", repo: REPO, branch: "main", detail: "v2.0" },
       ctx,
@@ -263,7 +256,6 @@ describe("webhook filtering and local event hooks", () => {
     expect(hit.fired[0]).toMatchObject({ automationId: local.id, status: "dispatched" })
     expect(prompts[0]).toContain("Fired by event (local): deploy.finished on main v2.0")
 
-    // Direct dispatch helper respects precheck env vars (`ROVE_EVENT_BRANCH`).
     const prechecked = await store.create({
       name: "env check",
       repo: REPO,

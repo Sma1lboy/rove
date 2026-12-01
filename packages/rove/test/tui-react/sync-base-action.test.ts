@@ -1,10 +1,3 @@
-/**
- * The React-free core of "Sync with base" (`syncBaseAction`): which of the
- * daemon's outcomes becomes a plain toast, which becomes the attention tone,
- * and which is a real error. The daemon is injected, so these pin the
- * classification — the git itself is `orchestrator/sync-base.ts`.
- */
-
 import { describe, expect, test } from "vitest"
 import { SYNC_CONFLICT, SYNC_DIRTY, parseConflictedPaths } from "../../src/orchestrator/sync-base"
 import { syncBaseAction } from "../../src/tui-react/workspace/sync-base-action"
@@ -56,8 +49,6 @@ describe("syncBaseAction", () => {
       throw new Error(`${SYNC_DIRTY}: new.txt, src/a.ts`)
     })
     expect(await syncBaseAction(h.deps, "t1")).toBe(false)
-    // The files ride along the same way the conflict marker's do: "commit or
-    // stash the worktree's changes" is not actionable without them.
     expect(h.attention).toEqual(['tasks.sync.dirty {"files":"new.txt, src/a.ts"}'])
     expect(h.errors).toEqual([])
   })
@@ -87,8 +78,6 @@ describe("parseConflictedPaths", () => {
   })
 
   test("empty output is an empty list — the merge failed for some other reason", () => {
-    // The caller depends on this: an empty list must NOT be reported as a
-    // conflict, or every merge failure would claim conflicted files.
     expect(parseConflictedPaths("")).toEqual([])
     expect(parseConflictedPaths("\n \n")).toEqual([])
   })

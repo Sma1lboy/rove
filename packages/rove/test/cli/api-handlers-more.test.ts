@@ -1,17 +1,7 @@
-/**
- * `rove api` verb handlers not covered by api-handlers.test.ts: the leveled
- * schema drill-ins (--verb / --group), the issue verbs, and the
- * dispatch / note delivery verbs — plus the VerbArgs coercion errors that
- * only a handler (not spec validation) can raise. Same technique as the
- * sibling file: `invokeVerb` against a fake daemon client that records
- * request traffic; these pin RPC names + payloads scripts depend on.
- */
-
 import { ApiError, type ApiRuntime, VerbArgs, findVerb, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { describe, expect, it } from "vitest"
 
-/** Records every request; answers from a per-RPC responder table. */
 class FakeClient implements DaemonRpc {
   readonly requests: Array<{ name: string; payload: unknown }> = []
   constructor(private readonly responders: Record<string, (payload: unknown) => unknown> = {}) {}
@@ -97,13 +87,7 @@ describe("schema drill-ins", () => {
     expect(result.name).toBe("add")
   })
 
-  // `fan-out` and `set-vendor` were removed with NO aliases, because both
-  // changed their flag contract in the process — an alias would accept the
-  // superseded flags and do something subtly different. What replaces the
-  // alias is a distinct code (`UNKNOWN_VERB`, not the typo code) plus argv an
-  // agent that learned the name from a stale skill can run verbatim.
   describe("removed verbs point at their replacement", () => {
-    /** The thrown ApiError itself — this suite asserts on its `data`. */
     async function rejectionOf(verb: string): Promise<ApiError> {
       try {
         await invokeVerb(verb, [], offline)
@@ -146,8 +130,6 @@ describe("schema drill-ins", () => {
   })
 
   it("--group with an unknown group is a bad NAME, naming the valid groups", async () => {
-    // BAD_VERB, not BAD_FLAG: `--group` is a perfectly good flag, the value is
-    // the typo. BAD_FLAG here sent a caller off to re-read the flag contract.
     await expectApiError(() => invokeVerb("schema", ["--group", "nope"], offline), "BAD_VERB", /unknown group: nope/)
   })
 })
@@ -186,9 +168,6 @@ describe("issue verbs", () => {
     expect(client.requests[0].payload).toMatchObject({ op: { type: "update", id: 7, taskId: null } })
   })
 
-  // The half-apply: title/body and the link used to be two RPCs, so a rejected
-  // link left the rename committed behind a total-failure error. One RPC is
-  // what makes the store's single lock cover the whole command.
   it("issue-update with title AND task sends ONE mutate carrying both", async () => {
     const client = new FakeClient({ "issue.mutate": () => ({ issues: [] }) })
     await invokeVerb("issue-update", ["--repo", "/repo/x", "--id", "7", "--title", "Renamed", "--task", "01TASK"], {
@@ -208,12 +187,6 @@ describe("issue verbs", () => {
 })
 
 describe("dispatch / note delivery verbs", () => {
-  // A dispatch that reached nobody must SAY so. session.deliver is
-  // broadcast-only (an attached client performs the paste), so a bare
-  // `ok: true` reads identically whether the engine saw the text or it went
-  // into the void — which is how an answer dispatched at a permission prompt
-  // goes missing and strands the badge. An older daemon omits `clients`;
-  // absent must stay absent rather than being guessed as delivered.
   it("dispatch reports the daemon's reach, and omits it when the daemon is old", async () => {
     const reached = new FakeClient({ "session.deliver": () => ({ clients: 0 }) })
     expect(

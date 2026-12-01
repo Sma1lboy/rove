@@ -1,15 +1,3 @@
-/**
- * PtyHost freeze/restore semantics, driven through a fake `PtyDriver` so
- * spawn/respawn/exit are fully deterministic (no real PTY under vitest).
- * The pinned contract:
- *   - live output freezes THROTTLED; exit and flushFrozen freeze NOW;
- *   - a thawed session is a dead "restored" corpse whose first `open`
- *     respawns the child IN PLACE (old ring kept, caller's spec wins);
- *   - a failed respawn degrades to an ordinary view-only corpse;
- *   - explicit kill drops the record (a close is not a restart casualty);
- *   - the warm spare ("::spare") never freezes.
- */
-
 import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
 import type { FrozenPtySession, PtyFreezeSink } from "@sma1lboy/rove-daemon/daemon/pty-freeze-store"
 import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
@@ -28,7 +16,7 @@ class FakeChild {
   constructor(private readonly onData: (data: string | Uint8Array) => void) {}
   write(data: string): void {
     this.written.push(data)
-    this.onData(data) // echo, like /bin/cat
+    this.onData(data)
   }
   resize(cols: number, rows: number): void {
     this.resized = { cols, rows }
@@ -38,7 +26,6 @@ class FakeChild {
     this.killed.push(signal)
     this.settle({ code: null, signal })
   }
-  /** Test-only: make the child exit on its own. */
   exit(code: number): void {
     this.settle({ code, signal: null })
   }
@@ -48,8 +35,6 @@ interface Harness {
   host: PtyHost
   children: FakeChild[]
   saved: Map<string, FrozenPtySession>
-  /** Every save the host asked for, in order — `saved` only keeps the last
-   *  per key, and the freeze gate is about HOW OFTEN a write happens. */
   writes: FrozenPtySession[]
   requests: Array<{ argv: readonly string[]; cwd: string }>
   failNextSpawn: () => void
@@ -107,7 +92,6 @@ describe("PtyHost freeze/restore", () => {
     const first = h.saved.get("t1::tab-1")
     expect(replayText(first?.ringB64 ?? "")).toContain("one")
 
-    // Inside the throttle window a second chunk marks drift but does not write.
     h.children[0].write("two")
     expect(replayText(h.saved.get("t1::tab-1")?.ringB64 ?? "")).not.toContain("two")
 
@@ -116,10 +100,6 @@ describe("PtyHost freeze/restore", () => {
   })
 
   it("periodic freezes follow appended bytes, not the 5s floor alone", () => {
-    // Each freeze rewrites the WHOLE ring (~683KB of base64 at the 512KB
-    // cap), so writing on the 5s floor alone cost 683KB per ~4KB an engine
-    // actually printed. Measured before this gate: 2.3 MB/s across 18
-    // working sessions, 0.17 TB a day.
     vi.useFakeTimers()
     try {
       vi.setSystemTime(new Date("2026-01-01T00:00:00Z"))
@@ -128,31 +108,20 @@ describe("PtyHost freeze/restore", () => {
       h.children[0].write("boot")
       expect(h.writes.length).toBe(1)
 
-      // Six 10s rounds of a 1KB trickle — a real engine repainting its
-      // status line. Every round clears the 5s floor; none reaches 64KB, so
-      // only the 60s staleness cap writes, once.
       for (let i = 0; i < 6; i++) {
         vi.setSystemTime(Date.now() + 10_000)
         h.children[0].write("x".repeat(1024))
       }
       expect(h.writes.length).toBe(2)
 
-      // A session that really does produce 64KB is not throttled by the
-      // gate: it writes on the next chunk past the floor, as before.
       vi.setSystemTime(Date.now() + 10_000)
       h.children[0].write("y".repeat(64 * 1024))
       expect(h.writes.length).toBe(3)
 
-      // The counter resets on every write, so a trickle AFTER a burst is
-      // throttled again — without that reset one big chunk would put the
-      // session back on the 5s floor for the rest of its life.
       vi.setSystemTime(Date.now() + 10_000)
       h.children[0].write("z".repeat(1024))
       expect(h.writes.length).toBe(3)
 
-      // Nothing appended since — a forced flush still writes (an exit
-      // record is a change the byte counter cannot see), a periodic one
-      // does not.
       vi.setSystemTime(Date.now() + 120_000)
       h.host.flushFrozen()
       expect(h.writes.length).toBe(4)
@@ -172,7 +141,6 @@ describe("PtyHost freeze/restore", () => {
     const row = h2.host.list().find((s) => s.key === "t1::tab-1")
     expect(row).toMatchObject({ alive: false, restored: true })
 
-    // The TUI's dead-reattach passes its resume launch as the open spec.
     const resumeSpec = { cwd: "/wt/t1", command: ["/bin/zsh", "-ilc", "claude --resume abc"] }
     const res = h2.host.open("t1::tab-1", resumeSpec, {}, () => {})
     expect(res).toMatchObject({ alive: true, created: false, respawned: true })
@@ -180,7 +148,6 @@ describe("PtyHost freeze/restore", () => {
     expect(h2.requests[0].argv).toEqual(resumeSpec.command)
     expect(h2.host.list()[0]).toMatchObject({ alive: true, restored: undefined })
 
-    // The respawned child is a working session, and totalBytes continues.
     h2.children[0].write("after")
     expect(h2.host.peek("t1::tab-1").offset).toBeGreaterThan(res.offset)
   })
@@ -218,7 +185,7 @@ describe("PtyHost freeze/restore", () => {
     await vi.waitFor(() => expect(h.host.list()[0]).toMatchObject({ alive: false }))
     const res = h.host.open("t1::tab-1", SPEC, {}, () => {})
     expect(res).toMatchObject({ alive: false, respawned: false })
-    expect(h.children.length).toBe(1) // no new child
+    expect(h.children.length).toBe(1)
   })
 
   it("a child that exited on its own thaws as an ordinary corpse: never restored, never respawned", async () => {
@@ -277,7 +244,6 @@ describe("PtyHost freeze/restore", () => {
   })
 })
 
-/** Re-read helper kept separate so the respawn test reads linearly. */
 function freezeOf(saved: Map<string, FrozenPtySession>, key: string): FrozenPtySession {
   const record = saved.get(key)
   if (!record) throw new Error(`no frozen record for ${key}`)

@@ -1,18 +1,3 @@
-/**
- * Framework-free KV core (src/tui-react/context/kv-core.ts) — the
- * KVProvider's persistence half. These tests pin its semantics:
- *
- *   - DIRTY-KEY MERGE on flush: only keys THIS core `set()` reach disk; a
- *     key another process wrote after hydration passes through untouched
- *     (the multi-process lost-update bug).
- *   - `seed()` (the signal-default path) is in-memory only — reading a
- *     default must never persist it.
- *   - `set(key, undefined)` serializes as a DELETION.
- *   - `terminalTabs.*` keys are refused: the daemon owns terminal tabs.
- *   - `clear()` is the one whole-file write: it wipes even foreign keys.
- *   - Writes are debounced (250ms) — no disk write before the window.
- */
-
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -26,8 +11,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  // Reflect.deleteProperty (not `= undefined`): assigning undefined to a
-  // process.env key stores the string "undefined" under node.
   if (savedHome === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
   else process.env.ROVE_HOME_DIR = savedHome
   vi.useRealTimers()
@@ -72,7 +55,6 @@ describe("createKvCore", () => {
     const home = isolatedHome({ shared: "old", mine: "old" })
     const kv = createKvCore()
     kv.set("mine", "new")
-    // Another rove process writes a DIFFERENT key after our hydration.
     writeState(home, { shared: "theirs", mine: "old" })
     expect(kv.flush()).toBe(true)
     expect(readState(home)).toEqual({ shared: "theirs", mine: "new" })
@@ -87,17 +69,10 @@ describe("createKvCore", () => {
   })
 
   it("set(key, undefined) removes the key from the in-memory snapshot", () => {
-    // A spread `{ ...s, [key]: undefined }` would keep the deleted key
-    // ENUMERABLE in the snapshot, so a sweep that walks Object.keys and
-    // re-deletes re-sets it on every change — each set a new snapshot
-    // identity, each identity a re-run of the sweep effect: an infinite
-    // setState loop (React #185). Deletion must actually shrink Object.keys.
     isolatedHome({ "draft.dead": { text: "" }, kept: 1 })
     const kv = createKvCore()
     kv.set("draft.dead", undefined)
     expect(Object.keys(kv.snapshot())).toEqual(["kept"])
-    // Idempotent: deleting an absent key must not mint a new snapshot
-    // identity (that identity churn is what re-armed the sweep effect).
     const before = kv.snapshot()
     kv.set("draft.dead", undefined)
     expect(kv.snapshot()).toBe(before)
@@ -112,9 +87,6 @@ describe("createKvCore", () => {
     })
     const unsubscribe = kv.subscribe(runSweep)
 
-    // Models a subscribed effect: the first sweep changes the KV identity and
-    // triggers one follow-up sweep. The follow-up sees no orphan, performs no
-    // write, and the subscription chain settles.
     runSweep()
 
     expect(runSweep).toHaveBeenCalledTimes(2)
@@ -135,7 +107,6 @@ describe("createKvCore", () => {
     expect(kv.get("terminalTabs.x")).toBeUndefined()
     expect(changed).not.toHaveBeenCalled()
     unsubscribe()
-    // Nothing dirty: another process's later write survives our flush.
     writeState(home, { "terminalTabs.t": { tabs: [], nextOrdinal: 1 }, theirs: 1 })
     expect(kv.flush()).toBe(true)
     expect(readState(home)).toEqual({ "terminalTabs.t": { tabs: [], nextOrdinal: 1 }, theirs: 1 })
@@ -145,10 +116,10 @@ describe("createKvCore", () => {
     const home = isolatedHome({ existing: "x" })
     const kv = createKvCore()
     kv.seed("someDefault", true)
-    kv.seed("existing", "would-clobber") // no-op: key already set
+    kv.seed("existing", "would-clobber")
     expect(kv.get("someDefault")).toBe(true)
     expect(kv.get("existing")).toBe("x")
-    expect(kv.flush()).toBe(true) // nothing dirty → no write needed
+    expect(kv.flush()).toBe(true)
     expect(readState(home)).toEqual({ existing: "x" })
   })
 
@@ -162,16 +133,12 @@ describe("createKvCore", () => {
     expect(readState(home)).toEqual({ k: "v" })
   })
 
-  // The debounce is a real data-loss window — a state change made inside it
-  // is gone if the process exits before the timer fires. The
-  // KVProvider's "exit" hook calls flush() for exactly this; these pin that
-  // flush actually beats the pending timer rather than racing it.
   it("flush() persists a write still inside the debounce window", () => {
     vi.useFakeTimers()
     const home = isolatedHome({})
     const kv = createKvCore()
     kv.set("completionSeen", { "task-a\u0000tab-1": 500 })
-    expect(readState(home)).toEqual({}) // nothing yet — still debounced
+    expect(readState(home)).toEqual({})
     expect(kv.flush()).toBe(true)
     expect(readState(home)).toEqual({ completionSeen: { "task-a\u0000tab-1": 500 } })
   })
@@ -182,9 +149,6 @@ describe("createKvCore", () => {
     const kv = createKvCore()
     kv.set("mine", "flushed")
     expect(kv.flush()).toBe(true)
-    // Another process writes AFTER our flush. A surviving debounce timer
-    // would fire here and merge our (already-written, no-longer-dirty) key
-    // back over it.
     writeState(home, { mine: "flushed", theirs: "later" })
     vi.advanceTimersByTime(300)
     expect(readState(home)).toEqual({ mine: "flushed", theirs: "later" })
@@ -198,7 +162,6 @@ describe("createKvCore", () => {
     expect(kv.clear()).toBe(true)
     expect(kv.snapshot()).toEqual({})
     expect(readState(home)).toEqual({})
-    // Pending dirty keys must not survive the wipe via a later flush.
     expect(kv.flush()).toBe(true)
     expect(readState(home)).toEqual({})
   })
@@ -242,18 +205,12 @@ describe("createKvCore", () => {
     const kv = createKvCore()
     kv.set("nested", { a: 1, b: [1, 2] })
     expect(kv.flush()).toBe(true)
-    // The file is rewritten whole on EVERY flush and read only by machines,
-    // so it is serialized compactly (`null, 2` would triple its bytes).
-    // Round-tripping through parse must reproduce the exact bytes.
     const raw = readFileSync(statePath(home), "utf8")
     expect(raw).toBe(JSON.stringify(JSON.parse(raw)))
   })
 
   it("reports a failed flush to onWriteError subscribers, once per key", () => {
     const home = isolatedHome({})
-    // Break the write deterministically: a DIRECTORY where the lockfile goes
-    // makes `acquireSync`'s link fail EEXIST, then reading the holder fails
-    // EISDIR — which is not contention, so it propagates immediately.
     mkdirSync(`${statePath(home)}.lock`, { recursive: true })
     const kv = createKvCore()
     const failures: KvWriteFailure[] = []
@@ -265,13 +222,10 @@ describe("createKvCore", () => {
     expect(failures[0]?.keys).toEqual(["activeTheme"])
     expect(failures[0]?.file).toBe(statePath(home))
 
-    // A read-only state dir fails EVERY 250ms flush and dirty keys survive a
-    // failure, so the same key must not raise a toast per keystroke.
     kv.set("activeTheme", "gruvbox")
     expect(kv.flush()).toBe(false)
     expect(failures).toHaveLength(1)
 
-    // A NEW key is still worth saying out loud.
     kv.set("sidebar.width", 40)
     expect(kv.flush()).toBe(false)
     expect(failures).toHaveLength(2)
@@ -314,7 +268,6 @@ describe("createKvCore", () => {
     expect(seen).toEqual([1, 2])
   })
 
-  // The inbox visit log is written on every task switch; a snapshot change there re-renders every useKV consumer.
   it("setQuiet() persists and reads back without notifying subscribers; a later set() wins", () => {
     const home = isolatedHome({ visits: ["old"] })
     const kv = createKvCore()
@@ -367,7 +320,6 @@ describe("createKvCore", () => {
       savedRepos: ["/b"],
       "diffComments.t1": ["mine"],
       "terminalTabs.t1": { tabs: [] },
-      // Another window's rail fold stays its own.
       "sidebar.collapsed": false,
     })
   })
@@ -436,7 +388,6 @@ describe("createKvCore", () => {
     }
   })
 
-  // Reload runs while the user is editing; a typo must not move their file aside.
   it("reload() on invalid JSON changes nothing and leaves the file in place", () => {
     const home = isolatedHome({ activeTheme: "tokyonight" })
     const kv = createKvCore()

@@ -1,12 +1,3 @@
-/**
- * Branch-follows-title (KOB). When a task's branch is still the
- * placeholder-derived default (`new-task`, or a legacy `rove/`/`rove/` spelling), renaming the title
- * — including the auto-name from the first prompt — renames the real git
- * branch in lockstep. A manually-set branch, or a branch derived from a
- * non-placeholder title, is never clobbered. Real git + real store on
- * disk; mirrors the harness in `adopt.test.ts` / `worktree.test.ts`.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -40,9 +31,7 @@ afterEach(() => {
   else process.env.ROVE_HOME_DIR = prevHome
   try {
     fs.rmSync(tmpRoot, { recursive: true, force: true })
-  } catch {
-    // ignored
-  }
+  } catch {}
 })
 
 function gitOk(...args: string[]): void {
@@ -50,7 +39,6 @@ function gitOk(...args: string[]): void {
   if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${r.stderr}`)
 }
 
-/** Local branch names in the fixture repo. */
 function gitBranches(): string[] {
   const r = spawnSync("git", ["branch", "--format=%(refname:short)"], { cwd: repo, encoding: "utf8" })
   return r.stdout
@@ -72,7 +60,6 @@ describe("branch follows title", () => {
 
     const expected = "fix-login-flow"
     expect(orch.getTask(task.id)?.branch).toBe(expected)
-    // The real git branch moved, not just the recorded name.
     expect(gitBranches()).toContain(expected)
     expect(gitBranches()).not.toContain(placeholderBranch)
   })
@@ -100,8 +87,6 @@ describe("branch follows title", () => {
     expect(orch.getTask(task.id)?.branch).toBe(afterFirst)
 
     await orch.setTitle(task.id, "Second name")
-    // Branch is not the placeholder default any more, so the second rename
-    // does not move it — it tracks the first non-placeholder title.
     expect(orch.getTask(task.id)?.branch).toBe(afterFirst)
     expect(gitBranches()).toContain(afterFirst)
   })
@@ -111,7 +96,6 @@ describe("branch follows title", () => {
     await orch.ensureWorktree(task.id)
     const placeholderBranch = "new-task"
 
-    // Publish the placeholder branch: bare remote + push -u.
     const remote = path.join(tmpRoot, "remote.git")
     gitOk("init", "--quiet", "--bare", remote)
     gitOk("-C", repo, "remote", "add", "origin", remote)
@@ -119,7 +103,6 @@ describe("branch follows title", () => {
 
     await orch.setTitle(task.id, "Pushed already")
 
-    // Title lands, branch is left alone — renaming would orphan the remote.
     expect(orch.getTask(task.id)?.title).toBe("Pushed already")
     expect(orch.getTask(task.id)?.branch).toBe(placeholderBranch)
     expect(gitBranches()).toContain(placeholderBranch)
@@ -130,14 +113,12 @@ describe("branch follows title", () => {
     await orch.ensureWorktree(task.id)
     const wanted = "fix-login-flow"
 
-    // Occupy the exact name the follow would pick.
     gitOk("-C", repo, "branch", wanted)
 
     await orch.setTitle(task.id, "Fix login flow")
 
     expect(orch.getTask(task.id)?.branch).toBe(`${wanted}-2`)
     expect(gitBranches()).toContain(`${wanted}-2`)
-    // The pre-existing branch was never touched.
     expect(gitBranches()).toContain(wanted)
   })
 
@@ -146,9 +127,6 @@ describe("branch follows title", () => {
     await orch.ensureWorktree(task.id)
     const placeholderBranch = "new-task"
 
-    // Force the probe to throw: an unreadable probe must not be read as
-    // "no upstream". Reaching into the orchestrator's manager is deliberate —
-    // there is no git state that makes for-each-ref fail deterministically.
     const worktrees = (orch as unknown as { worktrees: { branchHasUpstream: () => Promise<boolean> } }).worktrees
     worktrees.branchHasUpstream = () => Promise.reject(new Error("probe boom"))
 
@@ -161,7 +139,6 @@ describe("branch follows title", () => {
 
   test("a not-yet-materialised task derives its branch from the new title on ensureWorktree", async () => {
     const task = await orch.createTask({ repo })
-    // No worktree yet: setTitle records the title, the branch stays empty.
     await orch.setTitle(task.id, "Pre-materialise name")
     expect(orch.getTask(task.id)?.branch).toBe("")
 

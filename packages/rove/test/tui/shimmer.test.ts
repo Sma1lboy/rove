@@ -1,9 +1,3 @@
-/**
- * Running-title shimmer: the band crosses every label at one speed in cells,
- * lights nothing outside itself, loops seamlessly, and leaves palette inks
- * unblended.
- */
-
 import { RGBA } from "@opentui/core"
 import { normalizeRunningTitle } from "@sma1lboy/rove-core/state/running-title.ts"
 import { describe, expect, it } from "vitest"
@@ -16,7 +10,6 @@ import {
 } from "../../src/tui/lib/shimmer"
 import { SPINNER_TICK_CYCLE } from "../../src/tui/panes/sidebar/row-view"
 
-/** Tick at which the band's crest sits on cell `index`, within the first sweep. */
 function crestTick(index: number, cells: number): number {
   let best = 0
   for (let tick = 0; tick < shimmerLoop(cells) / SHIMMER_CELLS_PER_TICK; tick += 0.01) {
@@ -45,7 +38,6 @@ describe("shimmer", () => {
       const lit = (tick: number) => Array.from({ length: cells }, (_, i) => shimmerIntensity(i, cells, tick))
       const loopTicks = shimmerLoop(cells) / SHIMMER_CELLS_PER_TICK
       expect(lit(loopTicks - 0.01).every((v) => v === 0)).toBe(true)
-      // Mid-sweep: the shared counter wrapping to 0 lands exactly where it would have gone.
       const mid = crestTick(Math.floor(cells / 2), cells)
       const round = (vs: number[]) => vs.map((v) => v.toFixed(6))
       expect(round(lit(mid + SPINNER_TICK_CYCLE))).toEqual(round(lit(mid)))

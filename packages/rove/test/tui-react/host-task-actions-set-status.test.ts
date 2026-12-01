@@ -1,18 +1,3 @@
-/**
- * The workspace host's `setStatus` wiring (host-task-actions.ts).
- *
- * The flow itself is covered in `test/tui/task-actions-rename.test.ts`; what
- * is only testable HERE is the seam between them — the host supplies the
- * picker as the `pickStatus` adapter, and a flow whose adapter never arrives
- * is a menu entry that opens nothing. That failure is silent in both
- * directions: the flow returns cleanly with no picker, and the dialog renders
- * correctly with nothing wired to it.
- *
- * Same harness shape as the rename-branch sibling: the hook has no React
- * hooks in its body, so it runs directly under vitest with the dialog modules
- * mocked (the real ones drag in `@opentui/react`).
- */
-
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -21,8 +6,6 @@ const mocks = vi.hoisted(() => ({
   copyToClipboardOSC52: vi.fn(),
 }))
 
-// The host's only React hook: the renderer whose OSC52 writer the copy flow
-// needs. Stubbed to the one method the adapter calls.
 vi.mock("@opentui/react", () => ({
   useRenderer: () => ({ copyToClipboardOSC52: mocks.copyToClipboardOSC52 }),
 }))
@@ -36,9 +19,6 @@ vi.mock("../../src/tui-react/component/status-picker-dialog", () => ({
 vi.mock("../../src/tui-react/component/branch-picker-dialog", () => ({
   BranchPickerDialog: { show: vi.fn() },
 }))
-// Echo back the fields the shared flows read, rather than `{}`: `setStatusFlow`
-// resolves its task through `ctx.tasks()` and writes through `ctx.orch`, so a
-// hollow base would make every assertion below pass vacuously.
 vi.mock("../../src/tui-react/ui/task-dialog-adapters", () => ({
   buildBaseCreateTaskContext: vi.fn((opts: Record<string, unknown>) => ({
     orch: opts.orch,
@@ -108,13 +88,6 @@ describe("setStatus (workspace host)", () => {
   })
 })
 
-/**
- * The copy seam is the same shape as set-status: the flow is covered in
- * `test/tui/task-actions-rename.test.ts`; what only exists HERE is the host
- * handing the flow a clipboard writer that reaches BOTH channels (local pipe
- * + the renderer's OSC52), and a flow with no writer is a menu row that
- * silently copies nothing.
- */
 describe("copyTaskField (workspace host)", () => {
   beforeEach(() => {
     vi.clearAllMocks()

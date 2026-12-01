@@ -19,8 +19,6 @@ describe("updatePlan", () => {
   })
 
   it("a channel rides into the script through the same slot a version does", () => {
-    // npm makes no distinction between a version and a dist-tag in
-    // `pkg@<arg>`, so the channel needs no separate flag downstream.
     expect(updatePlan("nightly")).toEqual({
       command: updaterShell(),
       args: ["-c", `${UPDATE_COMMAND} -s -- nightly`],
@@ -61,7 +59,6 @@ describe("parseUpdateArgs", () => {
     expect(parseUpdateArgs(["next"]).channel).toBe("next")
     expect(parseUpdateArgs(["--stable"]).channel).toBe("latest")
     expect(parseUpdateArgs(["stable"]).channel).toBe("latest")
-    // No channel named = stay on whichever one this build came from.
     expect(parseUpdateArgs([]).channel).toBeUndefined()
     expect(parseUpdateArgs(["0.7.90"]).channel).toBeUndefined()
   })
@@ -75,7 +72,6 @@ describe("parseUpdateArgs", () => {
       expect(() => parseUpdateArgs(["--channel", "bleeding"])).toThrow("exit 2")
       const err = errSpy.mock.calls.map((c) => String(c[0])).join("")
       expect(err).toContain('--channel expects one of latest, next, nightly (got "bleeding")')
-      // A trailing --channel with no value is the same refusal, not a crash.
       errSpy.mockClear()
       expect(() => parseUpdateArgs(["--channel"])).toThrow("exit 2")
       expect(errSpy.mock.calls.map((c) => String(c[0])).join("")).toContain("--channel expects one of")
@@ -93,7 +89,6 @@ describe("parseUpdateArgs", () => {
     try {
       expect(() => parseUpdateArgs(["--fast"])).toThrow("exit 2")
       const err = errSpy.mock.calls.map((c) => String(c[0])).join("")
-      // The instruction surface, not a bare one-liner: usage + script URL + fallback.
       expect(err).toContain('rove update: unknown argument "--fast"')
       expect(err).toContain("Usage: rove update [version|channel|list|dry-run]")
       expect(err).toContain(UPDATE_SCRIPT_URL)
@@ -137,9 +132,6 @@ describe("runUpdateSubcommand", () => {
   })
 
   it("says the daemon and pty host are still on the old build after a successful install", async () => {
-    // Installing files does not replace running processes. Both keep serving
-    // the old build, and the pty host survives `daemon restart` by design —
-    // the success path used to print nothing about either.
     const out: string[] = []
     await runUpdateSubcommand([], {
       spawn: (() => ({ status: 0 })) as never,
@@ -225,7 +217,6 @@ describe("runUpdateSubcommand channel preference", () => {
   it("a bare update installs the channel the user follows, not stable", async () => {
     const { spawned, remembered } = await run([], { stored: "nightly", status: 0 })
     expect(spawned).toEqual([`${UPDATE_COMMAND} -s -- nightly`])
-    // Following a channel is not picking one: nothing is rewritten.
     expect(remembered).toEqual([])
   })
 

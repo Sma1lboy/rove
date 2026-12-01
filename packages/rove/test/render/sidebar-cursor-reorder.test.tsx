@@ -34,7 +34,6 @@ async function mount() {
     )
   }
   const handle = await renderComponent(<Host />, { width: 40, height: 24 })
-  /** One input per act, then a render pass, so the next key sees the committed cursor. */
   const input = async (fire: () => unknown): Promise<void> => {
     act(() => {
       fire()
@@ -53,8 +52,6 @@ async function mount() {
 test("j/k walking survives a poll rebuild, while an external selection still follows", async () => {
   const { mockInput, input, chosen, select } = await mount()
   await input(() => mockInput.typeText("j"))
-  // Real time on purpose: the poll is a module-level setInterval with no test hook, and bun's fake
-  // timers break opentui's render flush, so the only way to get a tick is to wait one out.
   await new Promise((resolve) => setTimeout(resolve, MAIN_BRANCH_POLL_MS + 100))
   await input(() => mockInput.pressEnter())
   await input(() => mockInput.typeText("k"))

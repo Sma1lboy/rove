@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Story-drawer chip geometry. Some terminal fonts paint below the label's
- * cell, so the engine choices keep one empty interior row before the lower
- * border. Without that breathing room, the label appears to fall through the
- * chip even though the character grid itself is valid.
- */
 
 import { expect, test } from "bun:test"
 import { IssueDetailDialogView } from "../../src/bundled-plugins/kanban/issue-detail-dialog"
@@ -29,9 +23,6 @@ test("engine choices keep a breathing row between their labels and lower borders
   const rows = (await frame()).split("\n")
   const labelRow = rows.findIndex((row) => row.includes("Claude") && row.includes("Codex") && row.includes("Copilot"))
   expect(labelRow).toBeGreaterThan(0)
-  // Rounded corners — the chips spread the shared FRAME (ui/frame.ts) like
-  // every other framed surface. The geometry this test guards is unchanged:
-  // the corner glyph moved, the breathing row did not.
   expect(rows[labelRow - 1]).toContain("╭")
   expect(rows[labelRow + 1]).toContain("│")
   expect(rows[labelRow + 1]).not.toContain("╰")

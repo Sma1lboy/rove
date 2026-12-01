@@ -1,9 +1,3 @@
-/**
- * `rove api tab-split` through the default runtime, against a faked PTY host
- * and the daemon's real tab store: the layout is stored as one `patch` of the
- * tab's `splitTree` (`tabs.apply`), never written into state.json.
- */
-
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"

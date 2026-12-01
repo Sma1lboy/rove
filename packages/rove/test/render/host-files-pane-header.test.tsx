@@ -1,5 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/** The Files pane spends its rows on files: the header is the tabs, with no action chips above them. */
 
 import { expect, test } from "bun:test"
 import { execSync } from "node:child_process"
@@ -35,8 +34,6 @@ async function headerLines(): Promise<string[]> {
     </FocusProvider>,
     { width: 160, height: 40 },
   )
-  // The tree arrives through an async git read — poll for it rather than
-  // sleeping, so the header is measured on a settled frame.
   return (await waitForFrameText(frame, "alpha.ts")).split("\n")
 }
 

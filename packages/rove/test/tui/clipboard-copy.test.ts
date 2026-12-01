@@ -1,11 +1,3 @@
-/**
- * The local clipboard pipe against REAL processes: the point of the change is
- * that a command which is missing or fails is reported as a failure, and
- * `Bun.spawn` signals both only through the exit status. Nothing here touches
- * the operator's clipboard — `cat > file` stands in for `pbcopy` on the
- * identical spawn path.
- */
-
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -19,8 +11,6 @@ describe("pipeToClipboardCommand", () => {
   test("a command that accepts the text reports success, and gets all of it", async () => {
     const out = join(dir, "sink.txt")
     const text = "feat/some-branch\nwith a second line"
-    // Single-quoted and forward-slashed: unquoted, `sh` eats the backslashes
-    // of a Windows path and `cat` lands `C:Users…sink.txt` in the cwd.
     const shellPath = out.replaceAll("\\", "/")
     expect(await pipeToClipboardCommand(text, ["sh", "-c", `cat > '${shellPath}'`])).toBe(true)
     expect(readFileSync(out, "utf8")).toBe(text)

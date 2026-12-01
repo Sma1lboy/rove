@@ -1,9 +1,3 @@
-/**
- * `rove feedback` (`parseFeedbackArgs` + `runFeedbackSubcommand`) and the
- * the output for a filed and an unfiled report. `submitFeedback` itself is
- * covered in `test/lib/feedback.test.ts`; no real `gh` runs here.
- */
-
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"

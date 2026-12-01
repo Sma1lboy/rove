@@ -1,17 +1,3 @@
-/**
- * Orchestrator mutation methods not exercised by the flow-specific suites
- * (adopt / ensure-worktree / branch-follow / active-task):
- * setVendor, setPinned, setStatus (incl. the done↔error refusal),
- * setPRStatus (incl. the no-op diff guard), moveTask, and
- * deleteTask's safety ladder (dirty-worktree guard, force
- * override, remove-failure keeping the index entry).
- *
- * Uses the house pattern: a REAL TaskIndexStore on a temp ROVE home (these
- * methods are store round-trips — mocking the store would test the mock) and
- * a stubbed worktree manager only where git would be touched (deleteTask),
- * since fabricating real dirty worktrees per case belongs to worktree.test.ts.
- */
-
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -73,13 +59,10 @@ describe("setVendor", () => {
     expect(orch.getTask(t.id)?.vendor).toBe("codex")
 
     const before = orch.getTask(t.id)?.updatedAt
-    await orch.setVendor(t.id, "codex") // same → no write
+    await orch.setVendor(t.id, "codex")
     expect(orch.getTask(t.id)?.updatedAt).toBe(before)
   })
 
-  // `effort` is tri-state on purpose — absent, a level, and "" (clear) are
-  // three different asks, and collapsing any two of them strands a codex task
-  // on whatever level it launched with.
   it("leaves the recorded level alone when no effort is passed", async () => {
     const t = await makeTask()
     await orch.setVendor(t.id, "codex", "xhigh")
@@ -89,8 +72,6 @@ describe("setVendor", () => {
   })
 
   it("persists an effort-only change even though the vendor is unchanged", async () => {
-    // A same-vendor early return swallows this: a user moving codex from
-    // medium to high changes nothing the store ever sees.
     const t = await makeTask()
     await orch.setVendor(t.id, "codex", "medium")
     await orch.setVendor(t.id, "codex", "high")
@@ -119,7 +100,6 @@ describe("setVendor", () => {
   })
 
   it("drops the old engine's model and effort on a switch that doesn't re-pick them", async () => {
-    // Kept, `gpt-5-codex` would launch as `claude --model gpt-5-codex` and fail.
     const t = await makeTask()
     await orch.setVendor(t.id, "codex", "xhigh", "gpt-5-codex")
     await orch.setVendor(t.id, "claude")
@@ -182,7 +162,7 @@ describe("setPRStatus", () => {
     expect(orch.getTask(t.id)?.prStatus).toMatchObject({ provider: "github", number: 7 })
 
     const before = orch.getTask(t.id)?.updatedAt
-    await orch.setPRStatus(t.id, { ...pr }) // structurally equal → guarded no-op
+    await orch.setPRStatus(t.id, { ...pr })
     expect(orch.getTask(t.id)?.updatedAt).toBe(before)
 
     await orch.setPRStatus(t.id, null)
@@ -240,12 +220,12 @@ describe("setQuotaResume", () => {
     expect(orch.getTask(t.id)?.quotaResume).toEqual(schedule)
 
     const before = orch.getTask(t.id)?.updatedAt
-    await orch.setQuotaResume(t.id, { ...schedule, requestedAt: "2026-07-27T12:30:00.000Z" }) // same resumeAt → no-op
+    await orch.setQuotaResume(t.id, { ...schedule, requestedAt: "2026-07-27T12:30:00.000Z" })
     expect(orch.getTask(t.id)?.updatedAt).toBe(before)
 
     await orch.setQuotaResume(t.id, null)
     expect(orch.getTask(t.id)?.quotaResume).toBeUndefined()
-    await orch.setQuotaResume(t.id, null) // already clear → guarded no-op
+    await orch.setQuotaResume(t.id, null)
   })
 })
 
@@ -262,9 +242,9 @@ describe("moveTask", () => {
     await makeTask({ title: "a" })
     const b = await makeTask({ title: "b" })
     const c = await makeTask({ title: "c" })
-    await orch.setPinned(b.id, true) // b leaves a+c's partition
+    await orch.setPinned(b.id, true)
 
-    await orch.moveTask(c.id, -1) // c above a (b not in the way)
+    await orch.moveTask(c.id, -1)
     const order = orch
       .listTasks()
       .filter((t) => !t.pinned)
@@ -272,26 +252,18 @@ describe("moveTask", () => {
     expect(order).toEqual(["c", "a"])
   })
 
-  // Issue #43: the sidebar tree groups tasks under their repo, so a regular
-  // task's move partition is its REPO — a swap must never cross into another
-  // repo's group (invisible there) or reorder it as a side effect.
   it("keeps a regular task inside its repo group, skipping other repos' tasks", async () => {
     await makeTask({ title: "a" })
     const other = await makeTask({ title: "other", repo: "/repo-b" })
     const b = await makeTask({ title: "b" })
 
-    // b up: its repo neighbour is a — `other` (between them in the store) is
-    // not in the partition and must be skipped, not swapped with.
     await orch.moveTask(b.id, -1)
     const titles = orch.listTasks().map((t) => t.title)
     expect(titles).toEqual(["b", "a", "other"])
 
-    // Edge-stop within the repo group: b is now the group's first row, so a
-    // further up is a no-op — no wrap to the bottom, no cross-repo jump.
     const before = orch.listTasks().map((t) => t.id)
     await orch.moveTask(b.id, -1)
     expect(orch.listTasks().map((t) => t.id)).toEqual(before)
-    // The lone task of another repo has no neighbour — both directions no-op.
     await orch.moveTask(other.id, -1)
     await orch.moveTask(other.id, 1)
     expect(orch.listTasks().map((t) => t.id)).toEqual(before)
@@ -308,7 +280,6 @@ describe("moveTaskToTop", () => {
 
     await orch.moveTaskToTop(c.id)
     const titles = orch.listTasks().map((t) => t.title)
-    // Lands just above `a`, its partition's head: `other` and `pinned` aren't passed over.
     expect(titles).toEqual(["c", "a", "other", "pinned"])
   })
 })
@@ -370,7 +341,6 @@ describe("deleteTask — safety ladder", () => {
     fakeWorktrees.remove.mockRejectedValue(new Error("locked"))
 
     await expect(orch.deleteTask(t.id)).rejects.toThrow(WorktreeRemoveFailedError)
-    // The entry survives so the orphan stays visible + re-deletable.
     expect(orch.getTask(t.id)).toBeDefined()
   })
 
@@ -394,7 +364,7 @@ describe("signals + subscription surface", () => {
     expect(orch.tasksSignal()()).toHaveLength(1)
     unsub()
     await makeTask({ title: "second" })
-    expect(seen.at(-1)).toBe(1) // unsubscribed — no further notifications
+    expect(seen.at(-1)).toBe(1)
   })
 
   it("createTask blanks a whitespace-only title to the placeholder and requires a repo", async () => {

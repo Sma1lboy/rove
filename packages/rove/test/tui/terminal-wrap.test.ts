@@ -1,18 +1,9 @@
-/**
- * Soft-wrapped lines in copy.
- *
- * The snapshot is a grid, so one logical line the emulator broke across
- * columns arrives as several rows. Without xterm's `isWrapped` the copy reads
- * that break as a real newline and a copied path comes back in pieces.
- */
-
 import { describe, expect, it } from "vitest"
 import type { Chunk } from "../../src/tui/panes/terminal/sgr"
 import { extractSelection } from "../../src/tui/panes/terminal/terminal-selection"
 
 const row = (text: string): readonly Chunk[] => [{ text }]
 
-// One 40-column line: `ERROR in /Users/me/src/panes/terminal/search.ts:41:9`
 const WRAPPED = [row("ERROR in /Users/me/src/panes/terminal/se"), row("arch.ts:41:9")]
 const WRAP_FLAGS = [false, true]
 const WHOLE = { anchor: { row: 0, col: 0 }, head: { row: 1, col: 11 } }
@@ -29,8 +20,6 @@ describe("copying a soft-wrapped line", () => {
   })
 
   it("trailing padding is trimmed per LOGICAL line, so a wrap point keeps its spaces", () => {
-    // "a b" wrapped mid-way: the break falls between "a " and "b", and the
-    // space the user selected is inside the line, not padding at its end.
     const rows = [row("hello world "), row("again    ")]
     const range = { anchor: { row: 0, col: 0 }, head: { row: 1, col: 8 } }
     expect(extractSelection(rows, range, [false, true])).toBe("hello world again")

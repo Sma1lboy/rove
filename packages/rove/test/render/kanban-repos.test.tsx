@@ -56,7 +56,6 @@ for (const fixture of [
         activeTaskSignal: () => createStateCell<string | null>(focused ? "T0" : "T1"),
         listIssues: async (repo: string) => {
           reads.push(repo)
-          // These directories exist on no machine, so the saved spellings are not offered and the tasks' win.
           const index = fixture.local.indexOf(repo)
           const repoRoot = fixture.roots[index] ?? repo
           return {

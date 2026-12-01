@@ -1,12 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The sidebar's `b` / `v` / `o` chords target the CURSOR row, not the active
- * task. `j`/`k` move the cursor without selecting (only enter selects), so
- * after one `j` the two differ, and a chord bound to the active task would
- * rename a git branch while the highlight sits on another row. Same shape
- * as sidebar-sort-key.test.tsx: the real host binding hook mounted next to
- * the real tree, keys pressed through the mock input.
- */
 import { expect, test } from "bun:test"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
@@ -61,7 +53,6 @@ function closedPages(): HostPagesState {
 
 type Spies = { renameBranch: string[]; cycleVendor: string[]; openTaskWorktree: string[] }
 
-/** The real host wiring: the tree fills the cursor reader, the hook reads it. */
 function ChordHost({ spies }: { spies: Spies }) {
   const focus = useFocus()
   const dialog = useDialog()
@@ -114,12 +105,9 @@ test("b / v / o act on the row under the cursor after a j without enter", async 
     await frame()
   }
 
-  // Cursor starts on the active row, so with no movement both agree.
   await type("b")
   expect(spies.renameBranch).toEqual([A.id])
 
-  // `j` moves the cursor to `b` WITHOUT selecting it — the active task is
-  // still `a`. Every sidebar-scope row verb must now name `b`.
   await type("j")
   await type("b")
   expect(spies.renameBranch).toEqual([A.id, B.id])

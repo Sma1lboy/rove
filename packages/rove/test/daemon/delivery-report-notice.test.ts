@@ -1,8 +1,3 @@
-/**
- * A report on a dispatched worker's delivery reaches the dispatcher as one
- * plain line, so the worker sends no separate `succeeded:` message.
- */
-
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"

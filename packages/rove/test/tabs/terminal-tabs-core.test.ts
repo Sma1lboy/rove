@@ -33,9 +33,9 @@ import { describe, expect, it } from "vitest"
 
 describe("terminal tabs state", () => {
   it("addTab inserts after the active tab, focuses it, never reuses ids", () => {
-    let s = addTab(initialTabs()) // [1, 2*]
-    s = cycleTab(s, -1) // [1*, 2]
-    s = addTab(s) // [1, 3*, 2]
+    let s = addTab(initialTabs())
+    s = cycleTab(s, -1)
+    s = addTab(s)
     expect(s.tabs.map((t) => t.ordinal)).toEqual([1, 3, 2])
     expect(s.activeId).toBe("tab-3")
     const { state: closed } = closeActiveTab(s)
@@ -45,7 +45,7 @@ describe("terminal tabs state", () => {
   })
 
   it("closeActiveTab focuses the left neighbor and refuses on the last tab", () => {
-    const s = addTab(addTab(initialTabs())) // [1, 2, 3*]
+    const s = addTab(addTab(initialTabs()))
     const first = closeActiveTab(s)
     expect(first.closedId).toBe("tab-3")
     expect(first.state.activeId).toBe("tab-2")
@@ -58,25 +58,23 @@ describe("terminal tabs state", () => {
 
   it("closing the FIRST tab focuses the right neighbor", () => {
     let s = addTab(initialTabs())
-    s = cycleTab(s, 1) // wraps to tab-1 ([1*, 2])
+    s = cycleTab(s, 1)
     expect(s.activeId).toBe("tab-1")
     const { state } = closeActiveTab(s)
     expect(state.activeId).toBe("tab-2")
   })
 
   it("cycleTab wraps both directions and is a no-op with one tab", () => {
-    const s = addTab(initialTabs()) // [1, 2*]
+    const s = addTab(initialTabs())
     expect(cycleTab(s, 1).activeId).toBe("tab-1")
     expect(cycleTab(s, -1).activeId).toBe("tab-1")
     expect(cycleTab(initialTabs(), 1).activeId).toBe("tab-1")
   })
 
   it("selectTab jumps straight to a clicked tab, ignores unknown/already-active (no-op churn guard)", () => {
-    const s = addTab(addTab(initialTabs())) // [1, 2, 3*]
+    const s = addTab(addTab(initialTabs()))
     expect(selectTab(s, "tab-1").activeId).toBe("tab-1")
     expect(selectTab(s, "tab-99")).toBe(s)
-    // Clicking the already-active tab returns the SAME reference — no new
-    // object → the component skips the state.json write + re-render.
     expect(selectTab(s, s.activeId)).toBe(s)
   })
 
@@ -87,18 +85,12 @@ describe("terminal tabs state", () => {
     expect(withEngine.tabs[1]).toMatchObject({ kind: "engine", vendor: "codex" })
   })
 
-  // Why: the ctrl+e "shell" pick opens a plain command tab with a NULL
-  // label — the tab must stay unnamed so the
-  // live foreground-process title (tabTitle's liveName path) names it.
   it("openCommandTab with a null label leaves the tab unnamed (live title names it)", () => {
     const s = openCommandTab(initialTabs(), ["/bin/zsh"], null)
     expect(s.tabs[1]).toMatchObject({ kind: "command", title: null, command: ["/bin/zsh"] })
     expect(s.activeId).toBe("tab-2")
   })
 
-  // Regression: FileTree opens share one File tab. Opening a
-  // second file replaces and focuses that slot instead of growing one editor
-  // tab per file forever.
   it("openEditorTab reuses the single editor slot", () => {
     let s = openEditorTab(initialTabs(), ["nvim", "a.ts"], "a.ts")
     const editorId = s.activeId
@@ -133,18 +125,12 @@ describe("terminal tabs state", () => {
     const contentId = s.activeId
     expect(s.tabs).toHaveLength(2)
     expect(s.tabs[1]).toMatchObject({ kind: "content", id: contentId, relPath: "src/a.ts", base: "origin/main" })
-    // A second `d` retargets the SAME tab in place (no pile-up), and drops
-    // the base when opened in working scope.
     s = openContentTab(s, "src/b.ts", "b.ts")
     expect(s.tabs).toHaveLength(2)
     expect(s.activeId).toBe(contentId)
     expect(findContentTab(s)).toMatchObject({ relPath: "src/b.ts", base: undefined })
   })
 
-  // Why: sessionId is the naming/resume anchor (tmux @rove_session_id) —
-  // it must land on engine tabs only and survive shell degradation is NOT
-  // required (the conversation ended), but autoTitle must survive so a
-  // degraded tab keeps the name of the conversation it hosted.
   it("setTabSessionId records the pinned id on engine tabs and ignores command tabs", () => {
     let s = setTabSessionId(initialTabs(), "tab-1", "uuid-1")
     expect(s.tabs[0]).toMatchObject({ kind: "engine", sessionId: "uuid-1" })
@@ -153,24 +139,15 @@ describe("terminal tabs state", () => {
     expect(after.tabs[1]).not.toHaveProperty("sessionId", "uuid-2")
   })
 
-  // Why: the frozen split layout must survive the
-  // persist → rehydrate round-trip so a `claude | shell` group reopens
-  // after restart. setTabSplit stores/clears the tree; rehydrateTabs keeps
-  // it on the surviving engine tab. leaf-1 (null content = the tab's
-  // engine) resumes via the tab's sessionId; the shell leaf respawns.
   it("setTabSplit persists a tab's split tree across rehydrate; null clears it", () => {
-    const tree = splitActive(initialSplit(null), "row", ["/bin/zsh"]) // leaf-1 engine | leaf-2 shell
+    const tree = splitActive(initialSplit(null), "row", ["/bin/zsh"])
     let s = setTabSessionId(initialTabs(), "tab-1", "uuid-1")
     s = setTabSplit(s, "tab-1", tree)
     expect(s.tabs[0].splitTree).toEqual(tree)
-    // Round-trip through JSON (state.json) then rehydrate — the layout
-    // comes back intact on the resumable engine tab.
     const back = rehydrateTabs(JSON.parse(JSON.stringify(s)), ["/bin/zsh"])
     expect(back.tabs[0]).toMatchObject({ kind: "engine", sessionId: "uuid-1" })
     expect(back.tabs[0].splitTree).toEqual(tree)
-    // Clearing (collapse to a single leaf) drops the tree → unsplit tab.
     expect(setTabSplit(s, "tab-1", null).tabs[0].splitTree).toBeNull()
-    // Unknown id is a no-op (keeps state identity — write-churn guard).
     expect(setTabSplit(s, "tab-99", null)).toBe(s)
   })
 
@@ -181,23 +158,17 @@ describe("terminal tabs state", () => {
     expect(again.tabs[0]).toBe(s.tabs[0])
   })
 
-  // Why: the false direction is the restart-verification correction — a
-  // persisted spawned=true whose session never conversed must be cleared
-  // or the next start `--resume`s a nonexistent conversation (claude
-  // errors "no conversation found" and the tab degrades to a shell).
   it("setTabSpawned corrects a stale spawned flag in both directions", () => {
     const up = setTabSpawned(initialTabs(), "tab-1", true)
     expect(up.tabs[0]).toMatchObject({ spawned: true })
     const down = setTabSpawned(up, "tab-1", false)
     expect(down.tabs[0]).toMatchObject({ spawned: false })
-    // No-op keeps tab identity (persistence write-churn guard).
     expect(setTabSpawned(down, "tab-1", false).tabs[0]).toBe(down.tabs[0])
   })
 
   it("autoTitle fills the display gap under a manual title", () => {
     let s = setTabAutoTitle(initialTabs(), "tab-1", "fix the resize race")
     expect(s.tabs[0].autoTitle).toBe("fix the resize race")
-    // Manual rename still wins at display time (title stays independent).
     s = renameActiveTab(s, "my name")
     expect(s.tabs[0].title).toBe("my name")
     expect(s.tabs[0].autoTitle).toBe("fix the resize race")
@@ -212,25 +183,16 @@ describe("terminal tabs state", () => {
     expect(meaningfulAutoTitle(" fix the race ")).toBe("fix the race")
   })
 
-  // Why: closing the engine leaf (`leaf-1`) inside a split keeps `kind:
-  // "engine"` (57e3a20a — a surviving shell must not respawn the engine),
-  // but its PTY is gone. Turn polling and the tab-strip chip must stop
-  // treating this tab as a live engine, or the chip flaps against a dead
-  // PTY — this predicate is the shared guard for both call sites.
   it("hasEngineLeaf tracks whether leaf-1 survives a split", () => {
     expect(hasEngineLeaf(null)).toBe(true)
     expect(hasEngineLeaf(undefined)).toBe(true)
     const split = splitActive(initialSplit(null), "row", ["/bin/zsh"])
-    expect(hasEngineLeaf(split)).toBe(true) // leaf-1 (engine) + leaf-2 (shell)
+    expect(hasEngineLeaf(split)).toBe(true)
     const engineClosed = removeLeaf(split, "leaf-1")
     expect(engineClosed).not.toBeNull()
-    expect(hasEngineLeaf(engineClosed)).toBe(false) // only the shell survives
+    expect(hasEngineLeaf(engineClosed)).toBe(false)
   })
 
-  // Why: this argv decision IS the restart-survival contract —
-  // `--resume` must fire ONLY for a tab that already conversed and has no
-  // live PTY; a live PTY (re-render churn) or a never-spawned tab must
-  // keep pinning the fresh id, or claude errors "no conversation found".
   it("engineTabArgv: pin fresh, resume dead spawned sessions, bare when unpinnable", () => {
     const tab = (over: Partial<EngineTab>): EngineTab => ({
       kind: "engine",
@@ -240,22 +202,14 @@ describe("terminal tabs state", () => {
       ...over,
     })
     const base = ["claude"] as const
-    // No session id (codex/custom vendors) → the bare command, always.
     expect(engineTabArgv(tab({ sessionId: null }), base, false)).toEqual(["claude"])
-    // Fresh tab (never spawned) → pin the id.
     expect(engineTabArgv(tab({ sessionId: "u1" }), base, false)).toEqual(["claude", "--session-id", "u1"])
-    // Spawned + PTY still live (ordinary re-render) → keep pinning.
     expect(engineTabArgv(tab({ sessionId: "u1", spawned: true }), base, true)).toEqual(["claude", "--session-id", "u1"])
-    // Spawned + PTY gone (host restart / degrade re-acquire) → resume.
     expect(engineTabArgv(tab({ sessionId: "u1", spawned: true }), base, false)).toEqual(["claude", "--resume", "u1"])
   })
 
-  // Why: the quick-fork initial prompt rides the argv as a positional arg
-  // ONLY on the first engine
-  // tab's FIRST spawn — any wider and the prompt re-delivers on re-render
-  // churn / restart / every new tab, replaying the fork message forever.
   it("engineTabSpawnFor: the initial prompt rides only the first engine tab's first spawn", () => {
-    const s = addTab(initialTabs()) // [tab-1, tab-2*] — both engine
+    const s = addTab(initialTabs())
     const first = s.tabs[0] as EngineTab
     const second = s.tabs[1] as EngineTab
     const base = ["claude"] as const
@@ -270,21 +224,12 @@ describe("terminal tabs state", () => {
     const firstSpawn = engineTabSpawnFor(s, first, base, opts)
     expect(firstSpawn.command.slice(0, 2)).toEqual(["/bin/zsh", "-ilc"])
     expect(firstSpawn.command[2]).toContain("claude 'fix the bug")
-    // A quick-fork prompt is a fresh worktree task's FIRST prompt. It carries
-    // no branch-rename coda — that standing instruction lives in the
-    // Rove agent skill, so the prompt reaches the engine as the user wrote it.
     expect(firstSpawn.command[2]).not.toContain("set-branch")
-    // Second engine tab: never gets the prompt.
     expect(engineTabSpawnFor(s, second, base, opts).command[2]).not.toContain("fix the bug")
-    // Already spawned: the conversation has begun — never re-deliver.
     const spawned = markTabSpawned(s, "tab-1")
     expect(engineTabSpawnFor(spawned, spawned.tabs[0] as EngineTab, base, opts).command[2]).not.toContain("fix the bug")
-    // PTY still live (re-render churn): the running session keeps its input.
     expect(engineTabSpawnFor(s, first, base, { ...opts, live: true }).command[2]).not.toContain("fix the bug")
-    // No prompt at all: the plain spawn.
     expect(engineTabSpawnFor(s, first, base, { ...opts, prompt: undefined }).command[2]).not.toContain("fix the bug")
-    // "First" means first ENGINE tab, not tabs[0] — a leading command tab
-    // (rehydrated shell) must not steal or block the delivery.
     const mixed: TabsState = {
       tabs: [
         { kind: "command", id: "tab-1", title: null, ordinal: 1, command: ["/bin/zsh"] },
@@ -294,36 +239,24 @@ describe("terminal tabs state", () => {
       nextOrdinal: 3,
     }
     expect(engineTabSpawnFor(mixed, mixed.tabs[1] as EngineTab, base, opts).command[2]).toContain("claude 'fix the bug")
-    // The prompt composes WITH the session pin: flags stay before the
-    // positional first message so the vendor CLI parses both correctly.
     const pinned = setTabSessionId(s, "tab-1", "u1")
     expect(engineTabSpawnFor(pinned, pinned.tabs[0] as EngineTab, base, opts).command[2]).toContain(
       "claude --session-id u1 'fix the bug",
     )
   })
 
-  // Why: the exit policy decides between two irreversible side-effect
-  // paths (close tab / one-shot resume). Engines run INSIDE the user's
-  // shell (shellSpawn), so a live PTY exit means the shell ended → close;
-  // the one-shot guard is load-bearing: without it a `--resume` that
-  // itself dies respawns forever.
   it("tabExitAction: dead-on-attach resumes once; every other exit closes the tab", () => {
     const engine: EngineTab = { kind: "engine", id: "tab-1", title: null, ordinal: 1, sessionId: "u1", spawned: true }
     expect(
       tabExitAction({ kind: "command", id: "tab-2", title: null, ordinal: 2, command: ["zsh"] }, true, false),
     ).toBe("close")
     expect(tabExitAction(engine, true, false)).toBe("resume")
-    expect(tabExitAction(engine, true, true)).toBe("close") // resume already tried once
-    expect(tabExitAction(engine, false, false)).toBe("close") // live exit (user quit the shell)
-    expect(tabExitAction({ ...engine, sessionId: null }, true, false)).toBe("close") // nothing to resume
-    expect(tabExitAction({ ...engine, spawned: undefined }, true, false)).toBe("close") // never conversed
+    expect(tabExitAction(engine, true, true)).toBe("close")
+    expect(tabExitAction(engine, false, false)).toBe("close")
+    expect(tabExitAction({ ...engine, sessionId: null }, true, false)).toBe("close")
+    expect(tabExitAction({ ...engine, spawned: undefined }, true, false)).toBe("close")
   })
 
-  // Why: shellSpawn is the vendor-launch contract: the PTY
-  // runs the user's SHELL and the engine command is TYPED into it, so the
-  // session keeps rc-file context and exiting the vendor lands on a
-  // prompt. Quoting must keep an argv with spaces/quotes ONE argument at
-  // an interactive prompt.
   it("shellSpawn wraps an engine argv in the user's shell with the line typed in", () => {
     expect(shellSpawn(["claude", "--session-id", "u1"], "/bin/zsh")).toEqual({
       command: ["/bin/zsh"],
@@ -332,44 +265,24 @@ describe("terminal tabs state", () => {
     expect(shellCommandLine(["claude", "--append-system-prompt", "be terse"])).toBe(
       "claude --append-system-prompt 'be terse'",
     )
-    // Embedded single quotes survive POSIX-style ('\'' splice); empty args stay quoted.
     expect(shellCommandLine(["echo", "it's", ""])).toBe("echo 'it'\\''s' ''")
   })
 
-  // Why: tab identity reaches `rove hook` as inherited env — an `env K=V`
-  // PREFIX on the typed line (not the PTY environment), so it covers fresh
-  // spawns and adopted warm shells in every backend, and fish (which
-  // rejects the bare `K=V cmd` form). Without it, all tabs of a task are
-  // indistinguishable to the daemon (same worktree cwd).
   it("shellSpawn env rides the typed line as an `env K=V` prefix", () => {
     expect(shellSpawn(["claude"], "/bin/zsh", { ROVE_TASK_ID: "t1", ROVE_TAB_ID: "tab-2" })).toEqual({
       command: ["/bin/zsh"],
       initialInput: "env ROVE_TASK_ID=t1 ROVE_TAB_ID=tab-2 claude\r",
     })
-    // Empty env = the plain line, no `env` noise.
     expect(shellSpawn(["claude"], "/bin/zsh", {}).initialInput).toBe("claude\r")
   })
 
-  // Why: a BARE shell tab (ctrl+e "shell") must hand a user-typed engine
-  // the same identity env engine tabs get, or its hooks land task-level
-  // only (no tabId, no per-tab sessionId). The export line is typed input
-  // (leading space + clear), NOT the PTY environment — same inheritance
-  // path as shellSpawn's env prefix. It exports the CANONICAL ROVE_* names
-  // alongside the ROVE_* aliases, exactly like `engineTabSpawnFor` below: a
-  // bare shell never passes through the CLI's ROVE_* → ROVE_* mirror, so
-  // exporting only one namespace leaves the other unset in that shell.
   it("shellIdentityInput builds the typed export line for bare shell tabs", () => {
     expect(shellIdentityInput("t1", "tab-4")).toBe(" export ROVE_TASK_ID=t1 ROVE_TAB_ID=tab-4 && clear\r")
-    // Hostile ids stay one shell word each, in BOTH namespaces.
     expect(shellIdentityInput("t 1", "tab-4")).toBe(" export ROVE_TASK_ID='t 1' ROVE_TAB_ID=tab-4 && clear\r")
   })
 
-  // Why: the F7 attention jump's tab precision — the launch script exports
-  // ROVE_TASK_ID/ROVE_TAB_ID ahead of the engine, hooks inherit it, and the
-  // daemon can attribute activity to THIS tab (a task's tabs share one
-  // worktree cwd). The keepAlive fallback shell inherits it too.
   it("engineTabSpawnFor exports the task+tab identity in the launch script", () => {
-    const state = addTab(initialTabs()) // active: tab-2
+    const state = addTab(initialTabs())
     const tab = state.tabs[1] as EngineTab
     const spawn = engineTabSpawnFor(state, tab, ["claude"], {
       live: false,
@@ -380,23 +293,17 @@ describe("terminal tabs state", () => {
     expect(spawn.command[2]).toContain("export ROVE_TASK_ID='01TASK' ROVE_TAB_ID='tab-2'\n")
   })
 
-  // Why: collapse decides persistence (null = unsplit fast path) AND the
-  // render path. Folding a sole surviving SHELL leaf would respawn the
-  // engine over it — the tree must survive; only a pristine leaf-1 folds.
   it("collapseSplit folds only a sole-survivor leaf-1; isTabSplit gates the chord fall-through", () => {
     const unsplit = initialSplit<readonly string[] | null>(null)
     expect(collapseSplit(unsplit)).toBeNull()
     expect(isTabSplit(null)).toBe(false)
     expect(isTabSplit(unsplit)).toBe(false)
-    const split = splitActive(unsplit, "row", ["/bin/zsh"]) // leaf-1 | leaf-2
-    expect(collapseSplit(split)).toBe(split) // still split → keep the tree
+    const split = splitActive(unsplit, "row", ["/bin/zsh"])
+    expect(collapseSplit(split)).toBe(split)
     expect(isTabSplit(split)).toBe(true)
-    // Close the shell leaf → back to the pristine engine → fold to null.
     const shellClosed = removeLeaf(split, "leaf-2")
     expect(shellClosed).not.toBeNull()
     expect(collapseSplit(shellClosed!)).toBeNull()
-    // Close the ENGINE leaf → the sole shell survivor keeps the tree, and
-    // tab-level ctrl+w / F2 apply again (not split anymore).
     const engineClosed = removeLeaf(split, "leaf-1")
     expect(engineClosed).not.toBeNull()
     expect(collapseSplit(engineClosed!)).toBe(engineClosed)

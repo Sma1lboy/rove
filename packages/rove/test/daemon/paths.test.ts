@@ -1,13 +1,4 @@
 import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
-/**
- * Unit tests for daemon socket / pid path resolution.
- *
- * Load-bearing rule: an explicit `ROVE_HOME_DIR` (env var or argument)
- * MUST win over `XDG_RUNTIME_DIR`. Linux desktops set the runtime dir
- * unconditionally, so a resolver that places the socket there regardless
- * makes `dev:sandbox` / any isolated-state daemon share a socket with the
- * production daemon. Same socket = collisions + cross-contamination.
- */
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -95,9 +86,6 @@ describe("defaultDaemonSocketPath", () => {
   })
 
   test("a live daemon's recorded socket wins over this session's XDG_RUNTIME_DIR", () => {
-    // WSL: the shell that started the daemon had /mnt/wslg/runtime-dir, an ssh login has
-    // another runtime dir (or none). Both must reach the ONE daemon of this home, or the
-    // second session's "no daemon, start one" kills it.
     const home = mkdtempSync(join(tmpdir(), "rove-home-"))
     const runtime = mkdtempSync(join(tmpdir(), "rove-wslg-"))
     mkdirSync(join(home, ".rove"), { recursive: true })
@@ -117,7 +105,6 @@ describe("defaultDaemonSocketPath", () => {
   test("a recorded socket is ignored once its daemon is gone", () => {
     const home = mkdtempSync(join(tmpdir(), "rove-home-"))
     mkdirSync(join(home, ".rove"), { recursive: true })
-    // pid 1 never counts as a live owner (`pidIsLive`), so this reads as no daemon.
     writeFileSync(join(home, ".rove", "daemon.pid"), "1\n")
     writeFileSync(join(home, ".rove", "daemon.endpoint"), `${join(tmpdir(), "rove.sock")}\n`)
     withHome(home, () => {
@@ -127,7 +114,6 @@ describe("defaultDaemonSocketPath", () => {
   })
 })
 
-/** Run `body` with the ambient home (what `os.homedir()` reads) pointed at `home`. */
 function withHome(home: string, body: () => void): void {
   const prev = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE }
   process.env.HOME = home
@@ -151,18 +137,6 @@ describe("defaultDaemonPidPath", () => {
 })
 
 describe("ROVE_HOME_DIR compatibility state matrix", () => {
-  /**
-   * Every path a running install writes to, asserted as an exact string under
-   * an isolated home. This is the guard against a store that resolves its own
-   * path and lands outside the home — the failure mode that let `tasks.json`
-   * escape: a store whose path is not listed here is not covered by anything,
-   * because the escape is invisible until someone's sandbox run scribbles on
-   * their real `~/.rove`. ADD AN ENTRY when you add a persisted path.
-   *
-   * `taskIndex` reaches through the rove package's `roveStateDir()` rather
-   * than a rove-daemon `default*Path` — which is exactly why it was missing,
-   * and why it is spelled out here instead of left to the daemon-side group.
-   */
   test("every path is canonical once nothing legacy is live", () => {
     process.env.ROVE_HOME_DIR = "/tmp/legacy-home"
     process.env.ROVE_HOME_DIR = "/tmp/rove-home"
@@ -210,10 +184,6 @@ describe("ROVE_HOME_DIR compatibility state matrix", () => {
 })
 
 describe("fitSocketPath — sun_path length fallback", () => {
-  // The kernel's struct sockaddr_un.sun_path is 104 bytes on macOS,
-  // 108 on Linux. Worktree-based dev:sandbox paths can easily blow
-  // past that; without the fallback `listen()` fails silently.
-
   test("falls back to $TMPDIR/rove-<homeTag>-<role>.sock when natural path is too long", () => {
     const longHome = "/Users/me/i/rove/.claude/worktrees/01KRAHRS48X42YK9TRJ2VE5X1F/packages/rove/.dev-sandbox/home"
     const natural = `${longHome}/.rove/daemon.sock`
@@ -244,7 +214,6 @@ describe("live legacy runtime (the rename's one hazard)", () => {
   })
 
   test("a legacy socket whose process is ALIVE stays the address", () => {
-    // Switching a running host's address would orphan every engine tab it owns.
     writeFileSync(join(home, `${preRenameStateDir("")}`, "pty.sock"), "")
     writeFileSync(join(home, `${preRenameStateDir("")}`, "pty.pid"), `${process.pid}\n`)
     expect(defaultPtyHostSocketPath(home)).toBe(join(home, ".rove", "pty.sock"))
@@ -253,7 +222,7 @@ describe("live legacy runtime (the rename's one hazard)", () => {
 
   test("a legacy socket left by a dead process is stepped over", () => {
     writeFileSync(join(home, `${preRenameStateDir("")}`, "daemon.sock"), "")
-    writeFileSync(join(home, `${preRenameStateDir("")}`, "daemon.pid"), "2\n") // pid 2: never ours
+    writeFileSync(join(home, `${preRenameStateDir("")}`, "daemon.pid"), "2\n")
     expect(defaultDaemonSocketPath(home)).toBe(join(home, ".rove", "daemon.sock"))
   })
 
@@ -266,9 +235,6 @@ describe("live legacy runtime (the rename's one hazard)", () => {
   })
 
   test("host-owned data is canonical even while the legacy copy is still there", () => {
-    // The PTY host MOVES these at boot (`migrateLegacyPtyHostData`), so the
-    // resolver never points at `.rove` — the old "whichever layout holds it"
-    // rule made the legacy location permanent for any pre-rename home.
     writeFileSync(join(home, `${preRenameStateDir("")}`, "pty-exits.json"), "{}")
     expect(defaultPtyExitsPath(home)).toBe(join(home, ".rove", "pty-exits.json"))
   })
@@ -282,7 +248,6 @@ describe("live legacy runtime (the rename's one hazard)", () => {
     expect(readFileSync(join(home, ".rove", "pty-exits.json"), "utf8")).toBe('{"a":{}}')
     expect(readFileSync(join(home, ".rove", "pty-sessions", "a.json"), "utf8")).toBe('{"key":"a"}')
     expect(existsSync(join(preRenameStateDir(home), "pty-sessions"))).toBe(false)
-    // Idempotent: a second boot must not move the symlink it just left behind.
     expect(migrateLegacyPtyHostData(home)).toEqual([])
     expect(existsSync(join(preRenameStateDir(home), "pty-exits.json"))).toBe(false)
   })

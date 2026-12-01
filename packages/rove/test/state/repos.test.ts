@@ -1,30 +1,3 @@
-/**
- * Unit tests for `src/state/repos.ts`.
- *
- * The module reads/writes the same on-disk KV blob the TUI uses
- * (`~/.config/rove/state.json`), so the tests redirect HOME via
- * `ROVE_HOME_DIR` to a per-test tmpdir. Every state mutation is
- * scoped to that tmpdir; the real `~/.config/rove/` is untouched.
- *
- * What we pin:
- *   - `getSavedRepos()` returns `[]` when the file doesn't exist.
- *   - `getSavedRepos()` returns `[]` when the file is malformed.
- *   - `addSavedRepo()` creates the file + directory on first write.
- *   - `addSavedRepo()` is idempotent (re-add returns `added: false`).
- *   - `addSavedRepo()` preserves any sibling KV keys already in the
- *     file — this is the load-bearing reason `repos.ts` and `kv.tsx`
- *     read/write the SAME blob: a `rove add` from a shell mustn't
- *     wipe the user's `lastSelectedTaskId` / `activeTheme` / etc.
- *   - `addSavedRepo()` preserves order of existing entries.
- *   - The total in `AddResult` matches the post-write list size.
- *
- * The persistence tests pass `{ skipGate: true }` and synthetic paths
- * (`/repos/alpha`): what they pin is the WRITE — atomic rename, sibling-key
- * preservation, ordering — and the path is an arbitrary stand-in. Admission
- * itself is covered in `test/state/project-eligibility.test.ts`, plus the
- * gated cases at the bottom of this file.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -47,9 +20,6 @@ let tmpHome: string
 let originalHome: string | undefined
 
 beforeEach(() => {
-  // realpath: macOS `os.tmpdir()` is a symlink (`/var` → `/private/var`), and
-  // savedRepos stores the repository's RESOLVED primary checkout — so a fixture
-  // built under the un-resolved spelling would compare unequal to what was saved.
   tmpHome = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "rove-repos-")))
   originalHome = process.env.ROVE_HOME_DIR
   process.env.ROVE_HOME_DIR = tmpHome
@@ -184,7 +154,6 @@ describe("removeSavedRepo (KOB-15)", () => {
 })
 
 describe("addSavedRepo admission gate", () => {
-  /** A real git repo under the per-test tmpdir. */
   function initRepo(name: string): string {
     const dir = path.join(tmpHome, name)
     fs.mkdirSync(dir, { recursive: true })
@@ -202,9 +171,6 @@ describe("addSavedRepo admission gate", () => {
   })
 
   test("refuses a repo inside a .dev-sandbox, however real the checkout is", () => {
-    // The exact shape that leaked: a genuine git repo, at a path that cannot
-    // be anyone's project. Without the gate this is indistinguishable from a
-    // user's own checkout.
     const sandboxed = initRepo(path.join(".dev-sandbox", "named", "smoke-repo"))
     const r = addSavedRepo(sandboxed)
     expect(r.added).toBe(false)
@@ -213,8 +179,6 @@ describe("addSavedRepo admission gate", () => {
   })
 
   test("a rejection still reports the normalized path, so callers can name it", () => {
-    // `rove add` prints this path in its error, and `createTaskFlow` uses it
-    // as the task's repo — a rejection must not degrade it to the raw input.
     const plain = path.join(tmpHome, "not-a-repo")
     fs.mkdirSync(plain, { recursive: true })
     expect(addSavedRepo(plain).path).toBe(plain)
@@ -230,7 +194,6 @@ describe("backfillSavedReposFromProjects", () => {
   }
 
   test("adds project rows that never reached savedRepos", () => {
-    // The owner's machine: 8 sidebar projects, 2 saved repos.
     const a = initRepo("proj-a")
     const b = initRepo("proj-b")
     addSavedRepo(a)
@@ -241,7 +204,6 @@ describe("backfillSavedReposFromProjects", () => {
   })
 
   test("skips a row that fails the admission gate", () => {
-    // A leaked fixture row is not something to make MORE permanent.
     const leaked = initRepo(path.join(".dev-sandbox", "smoke-repo"))
     expect(backfillSavedReposFromProjects([leaked])).toEqual([])
     expect(storedRepos()).toEqual([])

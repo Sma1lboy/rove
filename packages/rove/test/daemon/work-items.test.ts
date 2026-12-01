@@ -31,12 +31,9 @@ describe("workItemTaskTitle", () => {
   })
 
   it("clips on a code-point boundary so an emoji at the cut is not split into a lone surrogate", () => {
-    // room = 60 - "#362 ".length = 55; the cut falls where the emoji sits, so a
-    // UTF-16 `.slice` would strand half of it and render as U+FFFD (�).
     const title = workItemTaskTitle(item({ title: `${"a".repeat(53)}😀${"b".repeat(20)}` }))
     expect(title.startsWith("#362 ")).toBe(true)
     expect(title.endsWith("…")).toBe(true)
-    // No lone surrogate survives (a stranded half round-trips to the replacement char).
     expect(title).not.toContain("�")
     expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(title)).toBe(false)
   })
@@ -56,8 +53,6 @@ describe("buildWorkItemPrompt", () => {
   })
 
   it("uses a fence long enough to survive backticks in the body", () => {
-    // A body containing ``` would otherwise close the block early and let the
-    // rest of the issue text escape into the prompt as instructions.
     const prompt = buildWorkItemPrompt(item({ body: "```\ncode\n```" }))
     expect(prompt).toContain("````markdown")
   })
@@ -113,8 +108,6 @@ describe("startWorkItem", () => {
   })
 
   it("still returns the task when the engine does not start", async () => {
-    // The task exists either way; hiding its id would leave an orphan the user
-    // cannot name.
     const { deps: d } = deps({ start: async () => false })
     const result = await startWorkItem(d, { item: item(), repo: "/repo" })
     expect(result.started).toBe(false)

@@ -1,9 +1,3 @@
-/**
- * Should-run (docs/design/long-run-controls.md § 2) from the schedulers' side:
- * the routine runner records `skipped_blocked` instead of dispatching, and
- * quota-resume declines a task the owner must look at.
- */
-
 import { mkdtempSync } from "node:fs"
 import { rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -115,7 +109,6 @@ describe("should-run in the schedulers", () => {
       )
       expect(outcome).toBe(status)
       expect(f.deliverTab).not.toHaveBeenCalled()
-      // The verdict stays on the run either way, so the row says why.
       expect(f.store.runsFor(f.routine.id)[0]).toMatchObject({ status, blocked: { reason }, error: reason })
       expect(f.episodes.size).toBe(alarms)
     })
@@ -217,7 +210,6 @@ describe("should-run in the schedulers", () => {
     it("does not resume a task awaiting the owner, and drops the schedule rather than holding it", async () => {
       const check = vi.fn(() => ({ run: false, reason: "awaiting-owner", gateIds: ["g-1"] }) as RunnabilityVerdict)
       const rig = resumeRig(check)
-      // The decline path clears the schedule and returns; nothing is ever delivered after it.
       await rig.run(() => expect(rig.setQuotaResume).toHaveBeenCalled())
       expect(check).toHaveBeenCalledWith(TASK_ID, null, ["quota"])
       expect(rig.setQuotaResume).toHaveBeenCalledWith(TASK_ID, null)
@@ -230,7 +222,6 @@ describe("should-run in the schedulers", () => {
       expect(rig.deliverPromptToLiveEngine).toHaveBeenCalled()
     })
 
-    /** Real deliveries and gates, so the verdict reads what the hooks actually wrote. */
     async function liveRig(peek: () => EngineQuotaUsage | null = () => null) {
       const dir = mkdtempSync(join(tmpdir(), "rove-runnability-quota-"))
       dirs.push(dir)
@@ -288,7 +279,6 @@ describe("should-run in the schedulers", () => {
       expect(rig.deliverPromptToLiveEngine).toHaveBeenCalled()
       rig.state.activity = { state: "idle" }
       expect(rig.runnability.check(TASK_ID, null)).toEqual({ run: true })
-      // The continued turn's late report still lands.
       await rig.deliveries.setReport(armed.id, { outcome: "done", summary: "finished", evidence: [] })
       expect(rig.deliveries.get(armed.id)?.status).toBe("reported")
     })

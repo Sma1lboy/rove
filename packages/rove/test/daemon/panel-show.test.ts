@@ -1,8 +1,3 @@
-/**
- * `rove api viewers` and `rove api panel-show` at the daemon: what the `ui.viewing` registry says
- * about each screen, what `panel.show` broadcasts, and who it reports as showing it.
- */
-
 import { RowStatusStore } from "@sma1lboy/rove-daemon/daemon/row-status-store"
 import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/server"
 import { afterEach, describe, expect, it } from "vitest"
@@ -33,7 +28,6 @@ function harness() {
   return { ctx: withStore, rec, store }
 }
 
-/** One browser behind the bridge: the named viewer, with what the bridge and the page reported. */
 const web = (
   store: RowStatusStore,
   clientId: number,

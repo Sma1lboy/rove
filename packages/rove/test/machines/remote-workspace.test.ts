@@ -26,14 +26,12 @@ import { computeRepoId } from "@sma1lboy/rove-daemon/repo-id"
 import { describe, expect, test } from "vitest"
 import { bashHookReply, callWorkspaceTool, fileHookReply, mcpReply } from "../../src/cli/remote-workspace-cmd.ts"
 
-/** `sh -c` stands in for ssh: the "remote" command line runs in a local shell, so the quoting is the real one. */
 const LOCAL_SSH = ["sh", "-c"]
 
 function scratch(): string {
   return mkdtempSync(join(tmpdir(), "rove-rw-"))
 }
 
-/** A remote shell over an in-memory file map: `cat > 'name'` writes stdin, anything else reads `name`. */
 function fakeRemoteFiles(files: Map<string, string>) {
   return (command: string, stdin?: string) => {
     const name = /'([^']+)'$/.exec(command)?.[1] ?? ""
@@ -60,7 +58,6 @@ describe("a workspace on another machine", () => {
   })
 
   test("rx to a Windows machine drops the ssh shell's banner and passes output byte for byte and the exit code through", () => {
-    // Stands in for ssh to a PowerShell DefaultShell: a profile banner, then the far side's marker and the command.
     const ssh = ["sh", "-c", `printf 'fastfetch banner\\n${RX_MARKER}\\r\\n'; cat; exit 7`]
     const rx = join(scratch(), "rx")
     writeFileSync(rx, windowsRxScript(ssh, "C:\\w", false))
@@ -86,7 +83,6 @@ describe("a workspace on another machine", () => {
     )
     expect(dir).toBe(remoteWorkspaceDir("deck", worktree, "/srv/code/app", home))
     expect(dir.endsWith(join("deck", "app"))).toBe(true)
-    // One link per machine and path there: Windows paths compare without case or slash style.
     const win = remoteWorkspaceDir("win", "C:\\Users\\me\\app", "C:\\Users\\me\\app", home)
     expect(win.endsWith(join("win", "app"))).toBe(true)
     expect(remoteWorkspaceDir("win", "c:/users/me/app/", "app", home)).toBe(win)
@@ -96,13 +92,11 @@ describe("a workspace on another machine", () => {
     expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toMatch(/rx '<command>'[\s\S]*Use tabs\./)
     expect(readFileSync(join(dir, "CLAUDE.md"), "utf8")).toMatch(/^wired on deck\n[\s\S]*Use tabs\./)
 
-    // The file readers address the worktree's task there; a fresh shell tab is told to open there.
     expect(linkedWorktree(dir)).toEqual({ machine: "deck", taskId: "T1" })
     expect(linkedWorktree(worktree)).toBeUndefined()
     expect(remoteShellInput(dir)).toBe(` exec '${join(dir, "bin", "rsh")}'\r`)
     expect(remoteShellInput(worktree)).toBe("")
 
-    // A directory that is not a link, or sits outside the links root, is never removed.
     removeRemoteLink(worktree, home)
     expect(existsSync(worktree)).toBe(true)
     removeRemoteLink(dir, home)
@@ -118,7 +112,6 @@ describe("a workspace on another machine", () => {
     const dir = remoteWorkspaceDir("gone", "/nowhere", "/x", home)
     expect(existsSync(join(dir, REMOTE_WORKSPACE_FILE))).toBe(false)
 
-    // Another session already works from this link: a failed refresh must not take it away.
     const worktree = scratch()
     const live = { ...ws, path: worktree }
     const shared = await createRemoteLink({ ws: live, repo: "/x", sshArgv: LOCAL_SSH, engineNotes: [] }, home)
@@ -214,7 +207,6 @@ describe("a workspace on another machine", () => {
     expect(forwards).toEqual([
       { server: "chrome-win", url: `http://127.0.0.1:${port}/mcp`, target: { host: "127.0.0.1", port: 12306 }, port },
     ])
-    // Every session on that machine shares the forward; another machine gets its own port.
     expect(forwardPort("deck", "127.0.0.1", 12306)).not.toBe(port)
 
     const argv = claudeRemoteWorkspaceArgv(
@@ -232,7 +224,6 @@ describe("a workspace on another machine", () => {
     expect(mcp.mcpServers["chrome-win"]).toEqual({ type: "http", url: `http://127.0.0.1:${port}/mcp` })
     expect(Object.keys(mcp.mcpServers)).toEqual(["rove-files", "chrome-win"])
 
-    // The notes say whose browser is whose.
     const note = { machine: "win", taskId: "T", path: "C:\\w", system: "", mcp: ["chrome-win"] }
     expect(claudeRemoteNotes(note)).toMatch(/`chrome-win`[^\n]*win's own `localhost`/)
     expect(claudeRemoteNotes({ ...note, mcp: [] })).toContain("rove machine mcp win <name> <url>")

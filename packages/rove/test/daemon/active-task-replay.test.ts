@@ -1,14 +1,3 @@
-/**
- * Connect-time replay of the restored focus (`active-task` channel).
- *
- * Why this matters: the orchestrator seeds its active-task signal from the
- * persisted `lastActive` record. If the channel were published only by the
- * `task.setActive` handler, a FRESH daemon would replay tasks with no focus
- * and every newly attached TUI would fall back to "first task in the list"
- * instead of the last focused one. The server warms the channel at startup;
- * this pins that behavior over the real Unix socket.
- */
-
 import { afterEach, describe, expect, it } from "vitest"
 import { type DaemonHarness, bootDaemonHarness, fakeOrchestrator, waitFor } from "./harness.ts"
 
@@ -20,7 +9,6 @@ describe("active-task connect-time replay", () => {
   })
 
   async function replayedActiveTask(taskId: string | null): Promise<string | null | undefined> {
-    // Minimal orchestrator whose restored focus is `taskId`.
     h = await bootDaemonHarness({
       orchestrator: fakeOrchestrator({ activeTaskSignal: () => () => taskId }),
     })

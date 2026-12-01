@@ -1,9 +1,3 @@
-/**
- * Paused-operation detection against real git: a conflicted merge in a linked
- * worktree (the shape a conflicted "Sync with base" leaves) and a conflicted
- * rebase, which also writes markers a naive check would read as a merge.
- */
-
 import { execFileSync } from "node:child_process"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -20,12 +14,9 @@ function git(cwd: string, ...args: string[]): void {
 function tryGit(cwd: string, ...args: string[]): void {
   try {
     git(cwd, ...args)
-  } catch {
-    // The conflict is the point.
-  }
+  } catch {}
 }
 
-/** A repo whose `main` and `feature` both rewrite `a.txt`; `feature` is checked out in a linked worktree. */
 function divergedRepo(): { repo: string; worktree: string } {
   const repo = mkdtempSync(join(tmpdir(), "rove-conflict-"))
   git(repo, "init", "-q", "-b", "main")

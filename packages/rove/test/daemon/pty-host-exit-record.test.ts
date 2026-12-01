@@ -1,16 +1,3 @@
-/**
- * PtyHost death records: which endings reach `onSessionExit`.
- *
- * The record is what `pty-exit-watch.ts` replays as an engine death — a `dead`
- * activity state, a durable Inbox episode, and a red toast. A session someone
- * CLOSED is not a death: its child still exits under a signal, so nothing
- * downstream can tell it from a crash. Deleting a task tears its sessions
- * down that way, so without the distinction every successful delete toasts
- * an error.
- *
- * Driven through a fake `PtyDriver`, like `pty-host-freeze.test.ts`.
- */
-
 import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
 import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
 import type { PtySessionEndInfo } from "@sma1lboy/rove-daemon/daemon/pty-observability"
@@ -32,7 +19,6 @@ class FakeChild {
   kill(signal: NodeJS.Signals): void {
     this.settle({ code: null, signal })
   }
-  /** Test-only: the child dies on its own (a crash, or an outside `kill -9`). */
   die(signal: NodeJS.Signals): void {
     this.settle({ code: null, signal })
   }
@@ -51,7 +37,6 @@ function harness(): { host: PtyHost; children: FakeChild[]; records: PtySessionE
 
 const SPEC = { cwd: "/wt/t1", command: ["/bin/cat"], cols: 80, rows: 24 }
 
-/** `exited` settles a microtask before the host's onExit bookkeeping runs. */
 async function settle(): Promise<void> {
   for (let i = 0; i < 5; i++) await Promise.resolve()
 }

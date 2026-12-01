@@ -1,8 +1,3 @@
-/**
- * Black-box proof that API automation creates and tears down the same hosted
- * engine session the PureTUI workspace uses, without a mounted TUI.
- */
-
 import { existsSync } from "node:fs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { type BehaviorEnv, makeBehaviorEnv, makeScratchRepo, runRove } from "./harness.ts"
@@ -57,20 +52,8 @@ describe("rove api hosted PTY lifecycle (behavior)", () => {
     expect(task.stderr).toContain("TASK_NOT_FOUND")
   }
 
-  // Deletion is asynchronous (the daemon owns a durable queued → running →
-  // finished pipeline), so the post-delete state is awaited, not raced.
   const converged = { timeout: 15_000, interval: 250 }
 
-  /**
-   * `sessions: []` used to be the answer for BOTH "a live host with nothing
-   * running" and "no host at all", so an agent reading `{"sessions":[]}`
-   * concluded the fleet was idle — and could respawn work that was actually
-   * running, or call a live task dead. `null` means "could not look", the same
-   * shape `inspect`'s sessions section has always returned for this failure.
-   *
-   * Each test gets a fresh home, so nothing has spawned a host yet. The
-   * live-host half (an actual array) is every other `pty-list` assertion here.
-   */
   it("pty-list answers null when there is no pty host to ask", () => {
     const cold = runRove(["api", "pty-list", "--pretty"], env)
     expect(cold.code, `pty-list failed: ${cold.stderr}`).toBe(0)
@@ -101,7 +84,6 @@ describe("rove api hosted PTY lifecycle (behavior)", () => {
     expect(opened.code, `new child failed: stdout=${JSON.stringify(opened.stdout)} stderr=${opened.stderr}`).toBe(0)
     const childSession = (JSON.parse(opened.stdout) as AddResult).session
     const childId = childSession.replace(/::tab-1$/, "")
-    // A second conversation is a child task, not a second tab on the parent.
     expect(childId).not.toBe(taskId)
     expect(childSession).toBe(`${childId}::tab-1`)
     const parent = JSON.parse(
@@ -118,7 +100,6 @@ describe("rove api hosted PTY lifecycle (behavior)", () => {
       expect(ptySessions()).not.toContainEqual(expect.objectContaining({ key: childSession, alive: true }))
     }, converged)
     expect(ptySessions()).toContainEqual(expect.objectContaining({ key: session, alive: true }))
-    // The shared child never owned the directory; the parent keeps it.
     expect(existsSync(task.worktreePath)).toBe(true)
   }, 60_000)
 
@@ -168,13 +149,11 @@ describe("rove api hosted PTY lifecycle (behavior)", () => {
       expectTaskGone(taskId)
       expect(ptySessions()).not.toContainEqual(expect.objectContaining({ key: session, alive: true }))
     }, converged)
-    // The child outlives the parent and still has its directory.
     const child = runRove(["api", "get-task", "--task-id", childId, "--pretty"], env)
     expect(child.code, `child lost: ${child.stderr}`).toBe(0)
     expect(ptySessions()).toContainEqual(expect.objectContaining({ key: childSession, alive: true }))
     expect(existsSync(task.worktreePath)).toBe(true)
 
-    // Removing the last task that uses the directory removes the worktree.
     const last = runRove(["api", "delete", "--task-id", childId, "--force"], env)
     expect(last.code, `delete child failed: stdout=${JSON.stringify(last.stdout)} stderr=${last.stderr}`).toBe(0)
     await vi.waitFor(() => {

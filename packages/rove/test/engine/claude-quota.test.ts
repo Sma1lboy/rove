@@ -73,16 +73,8 @@ describe("usageFromClaudePayload", () => {
 })
 
 describe("fetchClaudeQuotaUsage keychain lookup", () => {
-  // A machine can carry TWO items under this service name: a stale
-  // `acct=unknown` row and the current login. Looking the item up by service
-  // alone returns the stale one, leaving the dashboard empty through repeated
-  // re-logins. Pin the account flag the CLI itself passes.
-  // darwin-only: the lookup bails before spawning `security` elsewhere,
-  // so on Linux CI the spy records no call and the assertions have no
-  // subject.
   it.runIf(process.platform === "darwin")("queries the keychain by account as well as service", async () => {
     spawnCapture.mockResolvedValue({ status: 1, stdout: "", stderr: "" })
-    // A machine with ~/.claude/.credentials.json falls back to that login: keep it off the network.
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")))
     const { fetchClaudeQuotaUsage } = await import("@sma1lboy/rove-core/engine/claude-code-local/quota.ts")
 

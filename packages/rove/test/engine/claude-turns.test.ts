@@ -1,5 +1,3 @@
-/** Per-turn telemetry extraction from Claude's JSONL. */
-
 import { parseClaudeTurns } from "@sma1lboy/rove-core/engine/claude-code-local/turns.ts"
 import { describe, expect, test } from "vitest"
 
@@ -59,7 +57,6 @@ describe("parseClaudeTurns", () => {
   })
 
   test("usage is counted once per message id, not once per record", () => {
-    // Claude writes one record per content block, repeating the same usage.
     const usage = { input_tokens: 4, output_tokens: 500 }
     const raw = [
       user("2026-08-15T10:00:00.000Z"),
@@ -88,7 +85,7 @@ describe("parseClaudeTurns", () => {
 
     const turns = parseClaudeTurns(raw)
     expect(turns).toHaveLength(1)
-    expect(turns[0].id).toBe("msg_b") // last assistant message closes the turn
+    expect(turns[0].id).toBe("msg_b")
     expect(turns[0].usage?.output_tokens).toBe(30)
   })
 
@@ -114,7 +111,7 @@ describe("parseClaudeTurns", () => {
       }),
       "{not json",
       "",
-      user("2026-08-15T10:00:00.000Z"), // interrupted: never answered
+      user("2026-08-15T10:00:00.000Z"),
       user("2026-08-15T10:02:00.000Z", "second"),
       assistant("2026-08-15T10:02:01.000Z", "msg_b"),
     ].join("\n")

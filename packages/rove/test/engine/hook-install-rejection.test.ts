@@ -1,19 +1,3 @@
-/**
- * What happens when the hook installer will not touch a settings file.
- *
- * Refusing is right — a best-effort install must never clobber an engine
- * configuration it cannot parse. Refusing SILENTLY was not: a hand-edited
- * `~/.claude/settings.json` whose `hooks` fails the check means Rove stops
- * installing hooks for good, every badge falls back to the daemon's ~10s
- * activity poll, and nothing on the machine names the file. The install
- * abandoned the write through the same `undefined` the loader returns for
- * "nothing to do", so not even the outer catch ran.
- *
- * Pinned here: the reason survives to the caller, exactly ONE tagged line is
- * written, and a legal file still installs in silence (the negative control —
- * without it this only proves the code got louder).
- */
-
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -82,7 +66,6 @@ describe("installActivityHooks on a settings file it cannot parse", () => {
     expect(await adapter.installActivityHooks(file)).toEqual({ ok: true })
 
     expect(written()).toBe("")
-    // The user's own group survived and Rove's hooks landed beside it.
     const doc = JSON.parse(await readFile(file, "utf8")) as { hooks: Record<string, unknown[]> }
     expect(doc.hooks.PreToolUse).toContainEqual({ matcher: "Bash", hooks: [] })
     expect(JSON.stringify(doc)).toContain('"rove hook ')

@@ -1,29 +1,3 @@
-/**
- * Daemon transcript-activity collector (perf — deduplicate per-Ops-pane
- * polling) — the single filesystem collector that replaces every Ops pane
- * stat'ing + parsing the transcript store on its own timers. What matters:
- *
- *   - **Scope + vendor pick**: remote (`ssh://`) projects are never
- *     collected; tasks sharing a worktree path collapse to one slot and the
- *     FIRST task in list order picks the vendor (completion markers are
- *     vendor-specific).
- *   - **Publish-on-change only**: a probe round-tripping to the same facts
- *     publishes nothing — subscribed Ops panes must not re-run effects on
- *     unchanged ticks.
- *   - **Pruning**: a task deleted between ticks drops its entry
- *     (with a republish), and a probe completing AFTER its entry was pruned
- *     must not resurrect it.
- *   - **In-flight dedupe + subscriber gate**: ticks landing mid-probe start
- *     nothing; a gui-less daemon (no subscribers) does no work at all.
- *
- * The probe is injected (no real transcripts / fs); the cadence floor is
- * zeroed so successive ticks are immediately eligible. The pure timing math
- * is covered by the shared poll-scheduling tests — this file pins the
- * collector's pass logic. The per-window capture-pane → @rove_tab_state chip
- * stays MANUAL (it needs a real tmux pane and lives in `ops/host.tsx`, never
- * daemon-side).
- */
-
 import {
   type HistoryDeps as CodexHistoryDeps,
   findLatestRolloutForWorktree,
@@ -41,7 +15,6 @@ import {
 } from "@sma1lboy/rove-daemon/daemon/transcript-activity-collector"
 import { describe, expect, test } from "vitest"
 
-/** Minimal Task — only the fields the collector reads. */
 function task(over: Omit<Partial<Task>, "id"> & { id: string }): Task {
   const { id, ...rest } = over
   return {
@@ -58,11 +31,8 @@ function task(over: Omit<Partial<Task>, "id"> & { id: string }): Task {
   } as Task
 }
 
-/** Cadence with a zero floor so every tick is immediately eligible. */
-// durationFactor 0: these tests tick again at once, and a run that took 1 ms must not decline that tick.
 const FAST = { timeoutMs: 1_000, slowRetryMs: 1_000, minIntervalMs: 0, durationFactor: 0 }
 
-/** Let the collector's fire-and-forget probe completions settle. */
 async function settle(): Promise<void> {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))
 }
@@ -103,14 +73,12 @@ describe("trackedWorktrees", () => {
       task({ id: "a", vendor: "codex" }),
       task({ id: "remote", repo: "ssh://dev@build-box", worktreePath: "/remote/wt/remote" }),
       task({ id: "backlog", worktreePath: "" }),
-      // Two rows sharing a worktree path — the first in list order wins.
       task({ id: "main1", kind: "dir", repo: "/repo", worktreePath: "/repo", vendor: "claude" }),
       task({ id: "main2", kind: "dir", repo: "/repo", worktreePath: "/repo", vendor: "codex" }),
     ]
     const map = trackedWorktrees(tasks, "claude")
     expect([...map.keys()].sort()).toEqual(["/repo", "/wt/a"])
     expect(map.get("/wt/a")).toBe("codex")
-    // First task at the shared path (main1, vendor claude) picks the vendor.
     expect(map.get("/repo")).toBe("claude")
   })
 
@@ -138,12 +106,10 @@ describe("TranscriptActivityCollector", () => {
     await settle()
     expect(published.length).toBe(1)
 
-    // Same facts again → no publish (panes must not re-run effects on noise).
     collector.tick()
     await settle()
     expect(published.length).toBe(1)
 
-    // mtime advanced → publish.
     facts["/wt/a"] = entry(20, "c1", 18)
     collector.tick()
     await settle()
@@ -214,9 +180,9 @@ describe("TranscriptActivityCollector", () => {
           release = r
         }),
     })
-    collector.tick() // starts the probe
-    tasks.current = [] // task deleted while the probe runs
-    collector.tick() // prunes the (valueless) entry
+    collector.tick()
+    tasks.current = []
+    collector.tick()
     release?.(entry(50, "c", 50))
     await settle()
     expect(published).toEqual([])
@@ -251,31 +217,17 @@ describe("TranscriptActivityCollector", () => {
   })
 })
 
-/**
- * The perf property this suite guards: `runTranscriptActivity` must not make
- * TWO independent walks of the same codex `sessions` date-tree per probe —
- * `latestTranscriptMtime` (a full tree readdir) then `detector.latestCompletion`
- * (another full tree readdir + a stat). The detector already computes the
- * newest mtime while finding the completion, so one `detector.latestActivity`
- * call yields both — ONE tree walk, HALF the stats. This is a deterministic
- * call-count assertion (readdir/stat spies), not a wall-clock benchmark; a
- * regression that re-introduces the second walk fails the readdir count.
- */
 describe("runTranscriptActivity — single codex tree walk", () => {
   const WT = "/wt"
-  // One rollout under a single day dir, matching the worktree cwd, with a
-  // turn.completed marker so the returned entry carries a completionId.
   const ROLLOUT = "rollout-2026-05-29T02-00-00-bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb.jsonl"
   const RAW = JSON.stringify({ type: "turn.completed", timestamp: "2026-05-29T02:00:03.000Z", usage: {} })
 
-  /** Codex `HistoryDeps` that counts every readdir/readFile/stat. */
   function countingDeps() {
     const counts = { readdir: 0, readFile: 0, stat: 0, treeReaddir: 0 }
     const deps: CodexHistoryDeps = {
       sessionsDir: () => "/sessions",
       readdir: async (p) => {
         counts.readdir++
-        // A full tree walk touches exactly these four dirs, in order.
         if (p === "/sessions") return ["2026"]
         if (p === "/sessions/2026") return ["05"]
         if (p === "/sessions/2026/05") return ["29"]
@@ -294,9 +246,6 @@ describe("runTranscriptActivity — single codex tree walk", () => {
         return { mtimeMs: 2000 }
       },
     }
-    // The detector's deps (findLatestRollout / readFile) delegate into the
-    // SAME counting HistoryDeps, so a detector probe drives (and counts) a
-    // real codex date-tree walk exactly as production does.
     const detector = new CodexTurnDetector({
       findLatestRollout: (wt) => findLatestRolloutForWorktree(wt, deps),
       readFile: (p) => deps.readFile(p),
@@ -305,9 +254,6 @@ describe("runTranscriptActivity — single codex tree walk", () => {
   }
 
   test("probes the date-tree once and returns byte-identical facts to the old two-walk path", async () => {
-    // Correctness pin: recompute the two-walk result (mtime from the
-    // standalone reader + marker from the detector) over an INDEPENDENT deps
-    // instance, then assert the fused single-walk probe matches it exactly.
     const oldSide = countingDeps()
     const oldMtime = await latestTranscriptMtimeForWorktree(WT, oldSide.deps)
     const oldMarker = await oldSide.detector.latestCompletion(WT)
@@ -316,14 +262,12 @@ describe("runTranscriptActivity — single codex tree walk", () => {
       completionId: oldMarker?.id ?? null,
       completionAt: oldMarker?.timestampMs ?? 0,
     }
-    // The two-walk path reads the day dir TWICE (once per reader).
     expect(oldSide.counts.treeReaddir).toBe(2)
 
     const newSide = countingDeps()
     const got = await runTranscriptActivity(WT, "codex", newSide.detector, new AbortController().signal)
 
     expect(got).toEqual(expected)
-    // The fused probe: exactly ONE day-dir readdir, and half the stats.
     expect(newSide.counts.treeReaddir).toBe(1)
     expect(newSide.counts.stat).toBe(oldSide.counts.stat / 2)
   })

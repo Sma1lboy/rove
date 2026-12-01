@@ -1,16 +1,3 @@
-/**
- * `useFileOpenActions` is the React-free core behind the FileTree's two open
- * actions (sibling of `mentionAction` in use-editor-handles): its body calls
- * no hooks, so both closures are driven directly here instead of only through
- * a workspace mount.
- *
- * The `d` label branch is the load-bearing one. A directory and `.` are git
- * PATHSPECS, not files — `pathLeaf("src/")` is `""` and `pathLeaf(".")` is
- * `"."`, so the combined-diff tab would open blank or titled `.` without the
- * branch. FileTree normalises a directory row to a trailing slash exactly so
- * this label (and the loader below it) can tell a multi-file diff apart.
- */
-
 import { describe, expect, test } from "bun:test"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { FocusContextValue } from "../../src/tui-react/context/focus"

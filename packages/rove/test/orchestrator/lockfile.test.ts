@@ -9,11 +9,6 @@ describe("isProcessAlive", () => {
     expect(isProcessAlive(process.pid)).toBe(true)
   })
 
-  // The pid guard, not defensive typing. `kill(0, 0)` targets the CALLER'S
-  // OWN process group and SUCCEEDS, so without the guard a pidfile that
-  // parsed to `0` reports a long-dead daemon as alive — and every caller
-  // that waits for it to go away (restart, reset, the pty-host sweep) waits
-  // forever. Drop `pid <= 0` and this case flips to `true`.
   it("rejects non-positive / non-integer pids without throwing", () => {
     expect(isProcessAlive(0)).toBe(false)
     expect(isProcessAlive(-1)).toBe(false)
@@ -21,10 +16,6 @@ describe("isProcessAlive", () => {
     expect(isProcessAlive(1.5)).toBe(false)
   })
 
-  // ESRCH is the ONLY code that means gone. Everything else means the probe
-  // failed, not that the process did — and every caller uses this answer to
-  // decide whether to kill something or steal a lock, both unsafe on a guess.
-  // (EPERM has its own test below, with the real `process.kill` mocked.)
   it.each([
     ["ESRCH", false],
     ["EPERM", true],
@@ -59,40 +50,33 @@ describe("acquire / release", () => {
     expect(token.startsWith(`${process.pid}:`)).toBe(true)
     expect((await readFile(lock, "utf8")).trim()).toBe(token)
     await release(lock, token)
-    // A second release of an already-gone lock must not throw.
     await expect(release(lock, token)).resolves.toBeUndefined()
   })
 
   it("rejects when a SIBLING holder in this same process holds the lock", async () => {
-    // Same pid, different token — two stores in one
-    // process). The holder is alive, so the second acquirer must wait, not
-    // steal.
     await writeFile(lock, `${process.pid}:some-other-instance`)
     await expect(acquire(lock)).rejects.toBeInstanceOf(LockfileError)
     expect((await readFile(lock, "utf8")).trim()).toBe(`${process.pid}:some-other-instance`)
   })
 
   it("steals a stale lockfile whose holder is gone", async () => {
-    await writeFile(lock, "999999") // a pid that does not exist
+    await writeFile(lock, "999999")
     const token = await acquire(lock)
     expect((await readFile(lock, "utf8")).trim()).toBe(token)
   })
 
   it("still reads the holder pid from a legacy bare-pid lock", async () => {
-    await writeFile(lock, String(process.pid)) // pre-token format, alive holder
+    await writeFile(lock, String(process.pid))
     await expect(acquire(lock)).rejects.toBeInstanceOf(LockfileError)
   })
 
   it("forceTakeover steals from a live holder", async () => {
-    await acquire(lock) // held by us — alive
+    await acquire(lock)
     const token = await acquire(lock, { forceTakeover: true })
     expect((await readFile(lock, "utf8")).trim()).toBe(token)
   })
 
   it("release only removes a lock we still own", async () => {
-    // Victim acquires, thief takes over. The victim's release must NOT unlink
-    // the thief's lock — that would let a third writer into the critical
-    // section while the thief is still inside it.
     const victim = await acquire(lock)
     const thief = await acquire(lock, { forceTakeover: true })
     await release(lock, victim)

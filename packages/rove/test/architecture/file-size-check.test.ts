@@ -1,11 +1,3 @@
-/**
- * Behavior of the CI file-size gate (scripts/file-size-check.sh, run by the
- * file-size-cap job): over-cap files fail, near-cap files warn without
- * failing, files with headroom stay silent, PR-body exemptions still
- * downgrade an over-cap file to a notice, and a file that was already over
- * the cap only fails when the PR grows it.
- */
-
 import { execFileSync } from "node:child_process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -19,8 +11,6 @@ let repo: string
 const git = (...args: string[]) =>
   execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd: repo, stdio: "pipe" })
 
-// A repo whose origin/main baseline is empty, so every file added on the
-// branch counts as touched.
 beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), "file-size-check-"))
   git("init", "-q")
@@ -84,8 +74,8 @@ describe("file-size-check.sh", () => {
 
   test("an already-over-cap file the PR does not grow is a notice, not a failure", () => {
     tsFile("legacy.ts", 520)
-    git("update-ref", "refs/remotes/origin/main", "HEAD") // legacy.ts is on the base now
-    tsFile("legacy.ts", 519) // this PR only deletes a line
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    tsFile("legacy.ts", 519)
     const { code, stdout } = run()
     expect(code).toBe(0)
     expect(stdout).toContain("::notice file=legacy.ts::")

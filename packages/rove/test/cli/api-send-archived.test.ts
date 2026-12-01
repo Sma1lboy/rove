@@ -1,8 +1,3 @@
-/**
- * `send` to an archived task is refused with TASK_ARCHIVED on every targeting path: nothing is
- * delivered, queued or started. An archived `[ROVE PEER]` sender still reaches a live target.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { resetVerifiedSelfSession, verifiedSelfSession } from "@sma1lboy/rove-api/cli/api/dispatcher.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"

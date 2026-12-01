@@ -1,19 +1,7 @@
-/**
- * Request-traffic tests for a PARALLEL `add` round (`--count` / `--agents`).
- *
- * Split out of `api-handlers.test.ts` for the file-size cap. Pins the
- * parallel contract — shared groupId, `#i/N` titles, per-sibling failure rows
- * that never orphan a created task — plus the flag conflicts.
- */
-
 import { ApiError, type ApiRuntime, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
-// Dispatcher provenance keys off the caller's own $ROVE_TASK_ID/$ROVE_TAB_ID —
-// unset them file-wide so exact-payload assertions stay deterministic when the
-// runner itself lives inside a rove task (`api-dispatcher.test.ts` owns the
-// case where they ARE set).
 const savedEnv = { taskId: process.env.ROVE_TASK_ID, tabId: process.env.ROVE_TAB_ID }
 beforeEach(() => {
   // biome-ignore lint/performance/noDelete: env must fully unset (assigning undefined leaves the string "undefined").
@@ -54,7 +42,6 @@ describe("add --count (parallel round)", () => {
         }),
       "BAD_FLAG",
     )
-    // A fleet is expensive to spawn wrong — nothing may be created.
     expect(client.requests).toEqual([])
   })
 
@@ -73,7 +60,6 @@ describe("add --count (parallel round)", () => {
     expect(result.count).toBe(3)
     expect(result.tasks.map((task) => task.taskId)).toEqual(["t1", "t2", "t3"])
     expect(calls.map((call) => call.prompt)).toEqual(["go", "go", "go"])
-    // Every sibling is a fresh worktree task → first-prompt coda applies.
     expect(calls.every((call) => call.target.newTask === true)).toBe(true)
   })
 
@@ -83,8 +69,6 @@ describe("add --count (parallel round)", () => {
       client,
       runtime: stubRuntime({ deliverPrompt: recordingDelivery().deliver }),
     })) as { tasks: Array<Record<string, unknown>> }
-    // Without these the spawner has only opaque ids and reaches for the
-    // worktree directory name, which appears nowhere in the UI.
     expect(result.tasks.map((t) => [t.title, t.branch])).toEqual([
       ["T", "rove/t-t1"],
       ["T", "rove/t-t1"],
@@ -166,10 +150,6 @@ describe("add --count (parallel round)", () => {
       Record<string, string | undefined>
     >
     expect(creates[0].title).toBe("solo")
-    // No --title → seeded from the prompt at creation, and the existing #i/N
-    // suffix applies to it. Without this a fan-out lands N rows all reading
-    // `(new task)`, and QUICKSTART's very next step tells the reader to
-    // compare them.
     expect(creates[1].title).toBe("go #1/2")
     expect(creates[2].title).toBe("go #2/2")
   })
@@ -197,8 +177,6 @@ describe("add --count (parallel round)", () => {
         tasks: Array<{ taskId: string }>
         failures: Array<{ taskId?: string; error: { code: string } }>
       }
-      // The two tasks created before the failure are real and delivered —
-      // their ids MUST reach the caller so a retry doesn't double-spawn.
       expect(data.count).toBe(2)
       expect(data.requested).toBe(3)
       expect(data.tasks.map((t) => t.taskId)).toEqual(["t1", "t2"])

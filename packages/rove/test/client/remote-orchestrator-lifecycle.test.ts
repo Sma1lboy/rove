@@ -2,13 +2,6 @@ import { handleOrchestratorEvent } from "@sma1lboy/rove-client/client/remote-orc
 import type { OrchestratorSignals } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
 import { describe, expect, it } from "vitest"
 
-/**
- * Transient lifecycle marks must never outlive their evidence: a cancelled
- * compaction sends no
- * post-compact and an esc-interrupted turn may send no idle/stop, so the
- * fold clears marks on every turn edge — and keeps NO compaction state at
- * all, since that one has no reliable clearing event.
- */
 function fakeSignals(): { signals: OrchestratorSignals; lifecycle: () => ReadonlyMap<string, unknown> } {
   const cells = new Map<string, unknown>([
     ["engineState", new Map()],
@@ -32,7 +25,6 @@ describe("engine.lifecycle marks vs engine-state edges", () => {
     handleOrchestratorEvent("engine-state", { taskId: "t1", state: "running", at: 1 }, signals)
     handleOrchestratorEvent("engine.lifecycle", { taskId: "t1", kind: "pre-compact", at: 2 }, signals)
     expect(lifecycle().has("t1")).toBe(false)
-    // …so an esc that cancels the compaction has nothing to strand.
     handleOrchestratorEvent("engine.lifecycle", { taskId: "t1", kind: "post-compact", at: 3 }, signals)
     expect(lifecycle().has("t1")).toBe(false)
   })
@@ -42,7 +34,6 @@ describe("engine.lifecycle marks vs engine-state edges", () => {
     handleOrchestratorEvent("engine-state", { taskId: "t1", state: "running", at: 1 }, signals)
     handleOrchestratorEvent("engine.lifecycle", { taskId: "t1", kind: "subagent-start", at: 2 }, signals)
     expect(lifecycle().get("t1")).toMatchObject({ subagents: 1 })
-    // esc: no subagent-stop, no idle — the next turn's running edge clears it.
     handleOrchestratorEvent("engine-state", { taskId: "t1", state: "idle", at: 3 }, signals)
     handleOrchestratorEvent("engine-state", { taskId: "t1", state: "running", at: 4 }, signals)
     expect(lifecycle().has("t1")).toBe(false)

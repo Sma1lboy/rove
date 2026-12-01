@@ -1,13 +1,3 @@
-/**
- * Cursor's hooks.json merge — the pure half of the first contrib-engine hook
- * adapter. Cursor's file nests differently from Claude's/Codex's (flat
- * `{ command }` entries, no inner `hooks` array), so these pin the three
- * properties a best-effort installer that runs on EVERY launch has to hold:
- * it is idempotent, it never touches somebody else's entry, and it recognizes
- * its own entry by OWNERSHIP rather than by literal text — a dev checkout and
- * a released build spell the same hook differently and must not stack up.
- */
-
 import { join } from "node:path"
 import {
   CursorHookAdapter,
@@ -20,7 +10,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 const PROD = ["rove"]
 const DEV = ["bun", "/repo/packages/rove/src/cli/rove.ts"]
-/** A third party's entry in the same file. */
 const FOREIGN = { command: "bash '/Users/x/.cursor/peer-agent-state.sh' session" }
 
 function sessionStart(doc: Record<string, unknown>): unknown[] {
@@ -31,9 +20,6 @@ describe("mergeCursorHooks", () => {
   it("installs one sessionStart entry into an empty document, stamped with the version", () => {
     const doc = mergeCursorHooks({}, true, PROD)
     expect(doc.version).toBe(1)
-    // Two versions on this row, and they are different things: `doc.version`
-    // is cursor's own file-schema marker, `--hook-version` is which shape of
-    // Rove wrote the entry (`engine/integration-status.ts` reads it back).
     expect(sessionStart(doc)).toEqual([
       { command: `rove hook session-start --engine cursor --hook-version ${ROVE_HOOK_VERSION}` },
     ])
@@ -87,9 +73,6 @@ describe("parseCursorHooks", () => {
 })
 
 describe("cursorHooksPath", () => {
-  // `join`, not a literal — the separator is the platform's, and a
-  // "/home/x/.cursor/hooks.json" spelling passes everywhere except the
-  // Windows CI job.
   afterEach(() => vi.unstubAllEnvs())
 
   it("defaults under the home directory", () => {
@@ -103,13 +86,6 @@ describe("cursorHooksPath", () => {
   })
 })
 
-/**
- * A real `sessionStart` payload, traced out of cursor-agent 2026.09.15-d2fe57e
- * by registering a hook that dumps its stdin. Two things in it are why this
- * adapter needs its own readers: the hook process's cwd was `~/.cursor` and
- * there is NO `cwd` key, so the workspace only exists in `workspace_roots`;
- * and `transcript_path` is null even though the field is present.
- */
 const REAL_SESSION_START = {
   conversation_id: "98187bc5-36d5-405c-8374-a9dbcc08ca67",
   generation_id: "98187bc5-36d5-405c-8374-a9dbcc08ca67",

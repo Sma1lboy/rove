@@ -30,7 +30,6 @@ for (const action of ["switch", "close"] as const) {
     const dir = mkdtempSync(join(tmpdir(), "rove-preview-loading-"))
     writeFileSync(join(dir, "first.txt"), "FIRST FILE\n")
     writeFileSync(join(dir, "second.txt"), "SECOND FILE\n")
-    // FIFO holds the filesystem read open until the test supplies its bytes.
     execFileSync("mkfifo", [join(dir, "slow.txt")])
     const handle = await renderComponent(<SwitchingPreview worktree={dir} />, {
       width: 90,
@@ -41,7 +40,6 @@ for (const action of ["switch", "close"] as const) {
     handle.mockInput.typeText("n")
     await waitForFrameText(handle.frame, "slow.txt")
     const loading = await handle.frame()
-    // Release even on a failed assertion, so the old implementation cannot hang the runner.
     const release = writeFile(join(dir, "slow.txt"), "LATE CONTENT\n")
     expect(loading).not.toContain("FIRST FILE")
     expect(loading).toContain("loading")
@@ -49,7 +47,6 @@ for (const action of ["switch", "close"] as const) {
     const expected = action === "switch" ? "SECOND FILE" : "preview closed"
     await waitForFrameText(handle.frame, expected)
     await release
-    // Negative check: nothing signals "the late read was dropped", so give it a moment to (wrongly) land.
     await settle(120)
     expect(await handle.frame()).toContain(expected)
     expect(await handle.frame()).not.toContain("LATE CONTENT")

@@ -1,56 +1,14 @@
-/**
- * Schema round-trip guard for the tasks.json codec.
- *
- * `coerceTask` is a hand-written coercer: the WRITE path picks up a new Task
- * field automatically (object spread), but the READ path needs a hand-written
- * coerce line — and forgetting it is completely silent (optional fields make
- * the type system happy, and the field just vanishes on the next daemon
- * restart). That has happened seven times: command, modelEffort,
- * groupId, quotaResume, linkedWorkItem, dispatcher, `deletion.deleteBranch` —
- * and now `observedLanguage`.
- *
- * Two sibling guards close the same class one layer out each: the wire
- * (`test/daemon/serialize-task-fields.test.ts`) and the decode into the TUI
- * (`test/client/deserialize-task-fields.test.ts`). A field has to survive
- * all three hand-written lists to be visible in the product.
- *
- * This test closes the class, not the instance. `DeepRequired<Task>` forces
- * the fixture to carry EVERY field, nested optionals included, at compile
- * time — so adding an eighth optional field to Task (or its sub-records)
- * breaks the build here until the fixture names it, and the round-trip
- * assertion then goes red until `coerceTask` preserves it. No hand-maintained
- * field list to forget.
- */
-
 import { normalizeIndex } from "@sma1lboy/rove-core/orchestrator/index/store-codec.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import type { TaskWorkspace } from "@sma1lboy/rove-daemon/workspace"
 import { describe, expect, it } from "vitest"
 
-/**
- * Every property (recursively) present and non-optional. Primitives and
- * primitive unions pass through; records recurse so nested optionals like
- * `deletion.deleteBranch` are forced too.
- */
 type DeepRequired<T> = {
   [K in keyof T]-?: NonNullable<T[K]> extends string | number | boolean
     ? NonNullable<T[K]>
     : DeepRequired<NonNullable<T[K]>>
 }
 
-/**
- * One task with a value in every field. Values are chosen so `coerceTask`'s
- * healing is the identity: `kind: "dir"` keeps `scratch`, and `in_review`
- * is untouched by the status heals — the round-trip must be lossless, so a
- * deliberately-healed fixture would hide a dropped field behind the heal.
- */
-/**
- * `origin` is excluded on purpose. It is the ONE field on a task that no
- * daemon ever produces and no store ever keeps: the client stamps it while
- * merging several machines' task lists (`machines/hub.ts`), so a round-trip
- * guard demanding it survive would be asserting the opposite of the design.
- */
-/** `repoId` too, and where a remote workspace is: derived on the wire, never stored. */
 const FULL_TASK: DeepRequired<Omit<Task, "origin" | "repoId" | "workspace">> & {
   workspace: DeepRequired<TaskWorkspace>
 } = {

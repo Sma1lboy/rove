@@ -1,16 +1,3 @@
-/**
- * The engine-owned session contract: every engine answers "what pins my id"
- * and "how do I resume one" for itself, so no neutral layer has to name a
- * vendor. Two regressions this pins:
- *
- *   - claude's pin + resume shapes must not drift (they were the only ones
- *     that ever worked, and the whole feature is worthless if it breaks them);
- *   - `withPinnedSessionId` must answer for a CUSTOM engine by the protocol
- *     it declares, not by whether its id spells "claude" — a literal-name
- *     check is exactly how `claudecpa` and every kimi tab lose their
- *     conversation on restart.
- */
-
 import { engineResumeArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { controlsOwnSession } from "@sma1lboy/rove-core/engine/session-identity.ts"
@@ -46,9 +33,6 @@ describe("per-engine session declarations", () => {
     expect(engineResumeArgv(["opencode"], "opencode", "s")).toBeNull()
   })
 
-  // The bug the whole change exists for: a wrapper engine is a claude
-  // launch, so it must get claude's session verbs. The old literal
-  // `vendor === "claude"` gate excluded it by NAME.
   it("gives a custom preset the session verbs of the protocol it declares", () => {
     const { argv, sessionId } = withPinnedSessionId(["claudecpa"], "claudecpa")
     expect(sessionId).not.toBeNull()
@@ -72,7 +56,6 @@ describe("the user's own session flags always win", () => {
 
   it("recognizes the attached --flag=value form the command parser preserves", () => {
     expect(controlsOwnSession(claude, ["claude", "--resume=x"])).toBe(true)
-    // Prefix-safe: a longer flag that merely starts the same is not a match.
     expect(controlsOwnSession(claude, ["claude", "--resume-later"])).toBe(false)
   })
 

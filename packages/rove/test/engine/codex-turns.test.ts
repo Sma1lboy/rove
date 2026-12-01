@@ -1,11 +1,3 @@
-/**
- * Per-turn telemetry extraction from a Codex rollout.
- *
- * Record shapes are copied from a real `~/.codex/sessions/**.jsonl` written by
- * codex-cli 0.149.1 (prose payloads — base instructions, the assistant's reply,
- * rate limits — dropped; every field this reader touches is verbatim).
- */
-
 import { parseCodexTurns } from "@sma1lboy/rove-core/engine/codex-local/turns.ts"
 import { describe, expect, test } from "vitest"
 
@@ -31,8 +23,6 @@ function context(ts: string, turnId: string, model = "gpt-5.6-luna"): string {
   return line({ timestamp: ts, type: "turn_context", payload: { turn_id: turnId, model } })
 }
 
-/** One model request inside a turn. `total` is session-cumulative, `last` is
- *  this request's delta — the reader must use `last`. */
 function tokenCount(ts: string, last: [number, number, number], total: [number, number, number]): string {
   const usage = ([i, c, o]: [number, number, number]) => ({
     input_tokens: i,
@@ -57,7 +47,6 @@ function completed(ts: string, turnId: string): string {
   })
 }
 
-/** Two turns, the first holding a two-request tool loop. */
 const ROLLOUT = [
   meta,
   started("2026-09-02T06:38:09.182Z", T1),
@@ -82,8 +71,6 @@ describe("parseCodexTurns", () => {
       startedAt: Date.parse("2026-09-02T06:38:09.182Z"),
       endedAt: Date.parse("2026-09-02T06:39:02.616Z"),
       usage: {
-        // The turn's two requests: input 19292+28295 = 47587 total, of which
-        // 8960+9000 = 17960 was cached, so 29627 was billed as fresh input.
         input_tokens: 29627,
         output_tokens: 522,
         cache_read_input_tokens: 17960,
@@ -95,8 +82,6 @@ describe("parseCodexTurns", () => {
   })
 
   test("charges a turn only its own requests, not the session running total", () => {
-    // The regression this guards: `total_token_usage` sits in the same record
-    // and is cumulative, so reading it would bill turn 2 for turn 1 as well.
     const turns = parseCodexTurns(ROLLOUT)
     expect(turns[1]?.usage?.input_tokens).toBe(37995 - 10000)
     expect(turns[1]?.usage?.cache_read_input_tokens).toBe(10000)

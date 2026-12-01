@@ -1,14 +1,3 @@
-/**
- * Ring-buffer replay must not re-answer the child's PAST terminal queries.
- *
- * A reattach feeds the host's replay into a fresh xterm; the replayed
- * stream contains queries (DSR `ESC[6n`, DA `ESC[c`) the child asked long
- * ago. Answering them again injects unsolicited CPR/DA bytes into the
- * child's stdin — an interactive claude read them as input and scrambled
- * its renderer. Live queries after the replay must still be answered:
- * dropping those is the OTHER historical bug (half-erased input-box rule).
- */
-
 import { describe, expect, it } from "bun:test"
 import type { TaskPtyOpts } from "../../src/tui/panes/terminal/pty-types"
 import { XtermTaskPty } from "../../src/tui/panes/terminal/pty-xterm-base"

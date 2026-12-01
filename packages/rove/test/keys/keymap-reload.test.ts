@@ -1,18 +1,8 @@
-/**
- * `resetKeymapToDefaults` (KOB — live keybinding propagation). The
- * load-bearing half of the live-reload path: on a keybindings.yaml edit the
- * pane resets `RoveKeymap` to its boot-time defaults THEN re-applies the
- * re-read file, so a REMOVED override returns to its default instead of the
- * stale chord sticking around. `applyKeymapOverrides` mutates in place and
- * is additive — without a reset, "defaults + every override ever applied"
- * would pile up. These tests pin the reset (keys AND the cosmetic hint).
- */
-
 import { RoveKeymap, findBinding, resetKeymapToDefaults } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import { applyKeymapOverrides } from "@sma1lboy/rove-client/keys/keymap-overrides.ts"
 import { afterEach, describe, expect, test } from "vitest"
 
-const ID = "sidebar.rename" // overridable, default ["r"], carries a hint
+const ID = "sidebar.rename"
 
 describe("resetKeymapToDefaults", () => {
   afterEach(() => resetKeymapToDefaults())
@@ -38,11 +28,8 @@ describe("resetKeymapToDefaults", () => {
     applyKeymapOverrides(RoveKeymap, [{ id: ID, keys: ["ctrl+r"] }])
     resetKeymapToDefaults()
     applyKeymapOverrides(RoveKeymap, [{ id: ID, keys: ["ctrl+e"] }])
-    // Only the latest override survives — the first didn't accumulate.
     expect([...findBinding(ID)!.keys]).toEqual(["ctrl+e"])
 
-    // And resetting with NO re-apply returns to the pristine default —
-    // the "removed override" case the live reload depends on.
     resetKeymapToDefaults()
     expect([...findBinding(ID)!.keys]).toEqual(defaultKeys)
   })

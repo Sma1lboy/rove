@@ -1,9 +1,3 @@
-/**
- * Archived tasks in the sidebar: gone from every project (so a project left
- * with only a closed session in its checkout folds like any idle one) and listed nowhere else in the
- * tree, and the row menu that hides or restores them.
- */
-
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, test, vi } from "vitest"
@@ -54,7 +48,6 @@ describe("archived tasks leave the projects", () => {
   test("a project whose only other rows are archived folds like an idle project", () => {
     const tasks = [checkout("m", "/repos/api"), task("gone", { repo: "/repos/api", archived: true })]
     expect(buildSidebarGroups({ tasks, tabsByTask: tabs({ m: 0 }) })).toEqual([])
-    // Unknown tabs never hide, archived or not.
     expect(buildSidebarGroups({ tasks, tabsByTask: new Map() })).toHaveLength(1)
   })
 })

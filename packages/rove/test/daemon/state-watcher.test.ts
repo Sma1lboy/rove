@@ -1,9 +1,3 @@
-/**
- * The `state` channel is how a write from any process (a CLI verb, another
- * TUI, the bridge) reaches every client live. Writes go through the real
- * store (`patchStateFile`, tmp + rename), as in production.
- */
-
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -20,7 +14,6 @@ let pushes: Array<Record<string, unknown>>
 let bus: DaemonEventBus
 
 beforeEach(() => {
-  // The watcher is a stat-poll + debounce on plain timers; step them.
   vi.useFakeTimers()
   home = fs.mkdtempSync(path.join(os.tmpdir(), "rove-state-watch-"))
   savedHome = process.env.ROVE_HOME_DIR
@@ -50,7 +43,6 @@ test("another process's write reaches subscribers without the unpublished keys, 
   expect(pushes).toHaveLength(2)
   expect(pushes[1]).toEqual({ savedRepos: ["/a", "/b"], machines: { box: { host: "box" } } })
 
-  // A task switch writes these; no client reads them live.
   patchStateFile({ "terminalTabs.t1": { tabs: [{ id: "tab-1" }] }, "lastActive.taskId": "t2" })
   vi.advanceTimersByTime(1_000)
   expect(pushes).toHaveLength(2)

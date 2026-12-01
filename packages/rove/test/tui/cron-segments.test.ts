@@ -17,8 +17,6 @@ describe("splitCron / joinCron", () => {
   })
 
   test("pads a short expression with stars instead of losing segments", () => {
-    // The editor always shows five cells; a half-typed value must not make one
-    // disappear.
     expect(splitCron("0 9")).toEqual(["0", "9", "*", "*", "*"])
     expect(splitCron("")).toEqual(["*", "*", "*", "*", "*"])
   })
@@ -40,7 +38,6 @@ describe("stepSegment", () => {
   test("walks the ladder and wraps", () => {
     expect(stepSegment("minute", "*", 1)).toBe("*/5")
     expect(stepSegment("minute", "*/5", -1)).toBe("*")
-    // Wrapping backwards off the first rung reaches the last.
     expect(stepSegment("minute", "*", -1)).toBe("59")
   })
 
@@ -55,8 +52,6 @@ describe("stepSegment", () => {
   })
 
   test("a hand-typed value off the ladder lands on an end rather than being rewritten", () => {
-    // `17-23` is legal cron the ladder does not carry. Stepping should take
-    // the user somewhere predictable, and typing it again must stay possible.
     expect(stepSegment("hour", "17-23", 1)).toBe("*")
     expect(stepSegment("hour", "17-23", -1)).toBe("23")
   })
@@ -88,8 +83,6 @@ describe("describeCron", () => {
     expect(describeCron("30 6 * * *")).toBe("every day at 06:30")
   })
 
-  // MON/FRI/SUN read fine with naive `${code}days`; TUE/WED/THU/SAT don't
-  // ("Tuedays"). Sampling one lucky day is how the bug shipped green.
   test.each([
     ["MON", "Mondays"],
     ["TUE", "Tuesdays"],
@@ -103,7 +96,6 @@ describe("describeCron", () => {
   })
 
   test("adds 'every day' only to a specific time — an every-N phrase already recurs", () => {
-    // "every day every 15m" double-qualifies; the interval phrase stands alone.
     expect(describeCron("*/15 * * * *")).toBe("every 15m")
     expect(describeCron("0 */6 * * *")).toBe("every 6h")
     expect(describeCron("* * * * *")).toBe("every minute")
@@ -111,17 +103,12 @@ describe("describeCron", () => {
   })
 
   test("stays silent on an hourly list/range minute instead of naming a false time", () => {
-    // `15,45` is two fire times, not one — "hourly at :15,45" asserts a
-    // clock time the schedule never has.
     expect(describeCron("15,45 * * * *")).toBeNull()
     expect(describeCron("10-20 * * * *")).toBeNull()
-    // A plain hourly minute still names itself.
     expect(describeCron("15 * * * *")).toBe("every day hourly at :15")
   })
 
   test("stays silent rather than describing a shape it does not model", () => {
-    // A half-truth about when a schedule fires is worse than the raw cron —
-    // the next-run preview already carries the ground truth.
     expect(describeCron("0 9 1 * *")).toBeNull()
     expect(describeCron("0 9 * JAN *")).toBeNull()
     expect(describeCron("0 9-17 * * *")).toBeNull()

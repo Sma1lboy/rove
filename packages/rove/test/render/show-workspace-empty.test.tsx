@@ -1,17 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The center column's EMPTY states.
- *
- * Two are derived from the orchestrator's task list: zero tasks teaches (the
- * welcome panel), anything else keeps the terse "select a task" line, so an
- * existing user never gets the onboarding copy back.
- *
- * The third is per-task: a task whose tabs are KNOWN and empty (you closed the
- * last one) renders a placeholder INSTEAD of mounting TerminalTabs. That
- * component's `active` tab is non-null by construction, so mounting it for an
- * empty task would immediately mint a replacement and the close would never
- * appear to take.
- */
 
 import { describe, expect, it } from "bun:test"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -21,16 +8,7 @@ import { resetTabsSyncForTests } from "../../src/tui-react/workspace/tabs-sync"
 import { tabsByTask } from "../../src/tui-react/workspace/terminal-tabs-shared"
 import { act, renderComponent } from "./harness"
 
-// useAccessor drives useSyncExternalStore, which re-renders whenever the
-// snapshot's IDENTITY changes — a `get: () => ({})` stub returns a fresh
-// value every call and loops forever. Every snapshot here is a frozen constant.
 const EMPTY = Object.freeze({})
-// `engineTabStatesSignal` hands back a MAP, and show-workspace calls `.get()`
-// on it. Stubbing it with EMPTY ({}) threw `engineTabStates.get is not a
-// function` on every render here — swallowed by the error boundary, so the
-// text assertions below still passed while the branch that mounts the tabs
-// never rendered at all. Same frozen-identity rule as EMPTY: one constant,
-// so useSyncExternalStore sees a stable snapshot.
 const EMPTY_TAB_STATES: ReadonlyMap<string, never> = Object.freeze(new Map<string, never>())
 const NO_TASKS = Object.freeze([]) as readonly Task[]
 const ONE_TASK = Object.freeze([{ id: "t1" }]) as unknown as readonly Task[]
@@ -61,7 +39,6 @@ const props = (tasks: readonly Task[]) =>
 
 const frameFor = async (tasks: readonly Task[]): Promise<string> => {
   const { frame } = await renderComponent(<ShowWorkspace {...props(tasks)} />, { providers: { dialog: true } })
-  // Flush the welcome panel's mount-effect environment probe.
   await act(async () => {})
   return await frame()
 }
@@ -72,7 +49,6 @@ describe("ShowWorkspace empty states", () => {
   })
 })
 
-/** A selected task with a worktree — the shape that normally mounts tabs. */
 const SELECTED = { id: "t1", repo: "/repos/rove", kind: "task" } as unknown as Task
 
 const frameForTask = async (task: Task): Promise<string> => {
@@ -86,7 +62,6 @@ const frameForTask = async (task: Task): Promise<string> => {
 describe("a task whose last tab was closed", () => {
   it("renders the no-sessions placeholder instead of mounting tabs", async () => {
     resetTabsSyncForTests()
-    // KNOWN and empty: the user closed the last tab.
     tabsByTask.set("t1", { tabs: [], activeId: "tab-1", nextOrdinal: 2 })
     expect(await frameForTask(SELECTED)).toContain("No sessions here")
   })
@@ -98,19 +73,11 @@ describe("a task whose last tab was closed", () => {
   })
 
   it("mounts normally when the tabs are merely UNKNOWN", async () => {
-    // Absent from the map = never mounted since restart, which is every task
-    // on a cold boot. Treating that as empty would leave the workspace blank.
     resetTabsSyncForTests()
     expect(await frameForTask(SELECTED)).not.toContain("No sessions here")
   })
 })
 
-/**
- * An experimental remote (`ssh://`) project. The worktree is on the other
- * machine and the PTY host only spawns locally, so the launch builder refuses
- * — and a refusal thrown from inside TerminalTabs reaches the user as
- * "This pane crashed", which names nothing. Not mounting is the whole fix.
- */
 describe("a task on a remote ssh:// project", () => {
   const REMOTE = { id: "t1", repo: "ssh://me@buildbox", kind: "task" } as unknown as Task
 

@@ -1,13 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Settings → Plugins renders a `secret` row masked.
- *
- * The unit test pins `displaySettingValue` in isolation, which cannot catch
- * the failure that actually matters here: the row rendering `setting.value`
- * directly and never calling the masker. The stored key has to be absent from
- * a REAL rendered frame, next to a plain `string` row that still shows its
- * value — otherwise "masked" could just mean "this section renders nothing".
- */
 
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
@@ -22,15 +13,8 @@ import { act, renderComponent } from "./harness"
 
 const NOOP = (): void => {}
 
-// Every test here repoints ROVE_HOME_DIR at its own fixture. Left set, it
-// follows the process into every later file in the run (the render track is
-// one bun process), so restore it rather than leaking a plugin fixture into
-// suites that expect the real home.
 const REAL_HOME_DIR = process.env.ROVE_HOME_DIR
 
-// Walking up to Plugins passes THROUGH Marketplace, which queries GitHub the
-// moment it mounts. Stubbed so this file never reaches the network for a
-// section it only transits.
 const REAL_FETCH = globalThis.fetch
 beforeAll(() => {
   globalThis.fetch = (async () => ({ ok: true, json: async () => ({ items: [] }) })) as unknown as typeof fetch
@@ -43,9 +27,6 @@ afterEach(() => {
     process.env.ROVE_HOME_DIR = REAL_HOME_DIR
     return
   }
-  // Genuinely unset it. `readRoveEnv` uses `??`, so "" resolves to a RELATIVE
-  // `.rove`, and assigning undefined stores the STRING "undefined" — both are
-  // worse than the perf rule this suppresses.
   // biome-ignore lint/performance/noDelete: restoring an unset env var
   delete process.env.ROVE_HOME_DIR
 })
@@ -67,7 +48,6 @@ label = "API key"
 type = "secret"
 `
 
-/** A home with the plugin registered and both settings already stored. */
 function seedHome(id: string): string {
   const home = mkdtempSync(join(tmpdir(), "rove-secret-row-"))
   const root = mkdtempSync(join(tmpdir(), "rove-secret-root-"))
@@ -94,7 +74,6 @@ function seedHome(id: string): string {
   return home
 }
 
-/** Walk UP to Plugins (general → dev → feedback → keys → marketplace → plugins), then into its body. */
 async function openPlugins(mockInput: { pressKey: (k: string) => void }, frame: () => Promise<string>): Promise<void> {
   for (const key of ["k", "k", "k", "k", "l"]) {
     act(() => mockInput.pressKey(key))
@@ -114,29 +93,15 @@ test("the secret's value never reaches the frame, while a plain row still shows 
     height: 40,
     providers: { kv: true, dialog: true },
   })
-  // Up, not down: stepping DOWN crosses Engines, which renders real engine accounts.
   await openPlugins(mockInput, frame)
 
   const rendered = await frame()
   expect(rendered).toContain("API key")
   expect(rendered).toContain("••••")
-  // The whole point: not the token, and not any usable run of it (every longer prefix contains this one).
   expect(rendered).not.toContain(TOKEN.slice(0, 6))
-  // Proof the section really rendered values — otherwise the absence above
-  // would be satisfied by an empty pane.
   expect(rendered).toContain("Rover")
 })
 
-/**
- * Answer the next `RenameTaskDialog.show` with `answer`, recording what the
- * dialog was opened WITH — the value it pre-fills and the placeholder it
- * shows. For a secret those are the leak: a dialog seeded with the stored key
- * reprints in full the thing the masked row exists to hide.
- *
- * `settled` resolves once the stub has actually answered: `editSetting` is
- * async, so restoring `show` before it has run would hand the prompt to the
- * REAL dialog, which nobody is there to answer.
- */
 function captureDialog(answer: string | undefined) {
   const seen: { current: string; placeholder?: string }[] = []
   let markAnswered: () => void = () => {}
@@ -158,13 +123,6 @@ function captureDialog(answer: string | undefined) {
   }
 }
 
-/**
- * Open Settings → Plugins, then CLICK the "API key" row.
- *
- * The cursor is a background highlight, invisible in the text frame, so
- * counting `j` presses would be guessing. The row's y is read off the
- * rendered frame instead, which stays correct if the section grows a row.
- */
 async function activateSecretRow(
   mockInput: { pressKey: (k: string) => void },
   mockMouse: { click: (x: number, y: number) => Promise<void> },
@@ -175,9 +133,6 @@ async function activateSecretRow(
   const y = lines.findIndex((line) => line.includes("API key"))
   expect(y).toBeGreaterThan(-1)
   const x = (lines[y] as string).indexOf("API key") + 2
-  // `mockMouse.click` is ASYNC: firing it outside an awaited act() leaves the
-  // renderer mid-update, and every LATER test in the run then captures an
-  // empty frame. (The "act without await" warning is the tell.)
   await act(async () => {
     await mockMouse.click(x, y)
   })
@@ -185,7 +140,7 @@ async function activateSecretRow(
 
 test("editing a secret opens an EMPTY field, never pre-filled with the stored key", async () => {
   process.env.ROVE_HOME_DIR = seedHome("example.emptyedit")
-  const dialog = captureDialog(undefined) // cancel — no write
+  const dialog = captureDialog(undefined)
   try {
     const { frame, mockInput, mockMouse } = await renderComponent(<Driver />, {
       width: 110,
@@ -193,7 +148,6 @@ test("editing a secret opens an EMPTY field, never pre-filled with the stored ke
       providers: { kv: true, dialog: true },
     })
     await activateSecretRow(mockInput, mockMouse, frame)
-    // Wait for the edit flow to actually reach the dialog before restoring.
     await dialog.settled
     expect(dialog.seen).toHaveLength(1)
     expect(dialog.seen[0]?.current).toBe("")
@@ -203,13 +157,6 @@ test("editing a secret opens an EMPTY field, never pre-filled with the stored ke
   }
 })
 
-/**
- * The store side — a submitted secret reaches the plugin verbatim, because
- * masking is a RENDER decision and must not touch what is written. Driven
- * through the same edit path, but the write is asserted on disk rather than
- * from a third mount: the render harness does not survive three mounts of
- * this dialog in one file (the third reads a stale frame).
- */
 test("a submitted secret is stored verbatim — masking is display-only", () => {
   const home = seedHome("example.storeverbatim")
   setPluginSetting("example.storeverbatim", "EX_SECRET_TOKEN", "sk-live-REPLACEMENT", home)

@@ -1,11 +1,3 @@
-/**
- * Generic ACP (`agent-client-protocol`) engine adapter tests:
- *  - JSON-RPC 2.0 client handshake, session lifecycle, streaming updates, permission handling, cancellation
- *  - Neutral Message / ContentBlock and EngineActivityKind normalization
- *  - ACP JSONL transcript store (`EngineHistoryReader`) and `AcpTurnDetector`
- *  - Registry / preset / plugin wiring and `_acp-bridge` argv construction
- */
-
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -260,7 +252,6 @@ describe("AcpClient JSON-RPC transport", () => {
               },
             })}\n`,
           )
-          // Complete the prompt right after the permission response lands.
           const promptId = msg.id
           const waitPerm = (chunk2: Buffer): void => {
             if (!chunk2.toString("utf8").includes('"perm-1"')) return

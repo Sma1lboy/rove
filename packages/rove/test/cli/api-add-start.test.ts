@@ -1,5 +1,3 @@
-/** `add --start` without a `--prompt`: the task's engine boots idle in its own tab-1. A bare `add` creates nothing. */
-
 import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
@@ -71,7 +69,6 @@ describe("add --worktree-only", () => {
       }),
     })
 
-    // Marked in the create and again before the cut, so the row is never listed while git works.
     expect(client.requestNames).toEqual(["task.create", "task.worktreeOnly", "task.ensureWorktree", "task.get"])
     expect(client.requests[0]?.payload).toMatchObject({ worktreeOnly: true })
     expect(result).toMatchObject({ taskId: "t1", started: false, worktreePath: "/wt/made" })

@@ -1,9 +1,3 @@
-/**
- * Handing a conversation to another engine, in the same directory. `add --parent X --no-worktree
- * --handoff-from tab-N` opens the new conversation with the old one's brief; `send --tab tab-N --replace`
- * puts the new engine in a dead tab's own slot, the brief read from that same tab.
- */
-
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -117,7 +111,6 @@ describe("add --handoff-from", () => {
       () => run(["--no-worktree"], fixture({ kind: "command", id: "tab-1", command: ["zsh"] })),
       "BAD_FLAG",
     )
-    // An unpinned tab falls back to the newest session of ITS directory; this one has none.
     await expectApiError(
       () => run(["--no-worktree"], fixture({ kind: "engine", id: "tab-1", vendor: "claude" }, "/repo/no-sessions")),
       "NO_CONVERSATION",
@@ -152,13 +145,11 @@ describe("send --replace", () => {
     expect(result).toMatchObject({ ok: true, taskId: "abc", replacedTab: "tab-1", delivered: true })
     expect(result).not.toHaveProperty("childTaskId")
     expect(client.requestNames).not.toContain("task.spawn")
-    // The row is repointed at the new engine and loses the old conversation's identity.
     const patch = client.requests.find((r) => r.name === "tabs.apply")?.payload as {
       ops: Array<{ op: string; id: string; set?: Record<string, unknown>; unset?: string[] }>
     }
     expect(patch.ops[0]).toMatchObject({ op: "patch", id: "tab-1", set: { vendor: "codex" } })
     expect(patch.ops[0]?.unset).toEqual(expect.arrayContaining(["sessionId", "spawned", "engineCommand"]))
-    // The leftover shell is replaced, then the brief (read from that same tab) is pasted into THAT tab.
     expect(revived).toEqual(["tab-1:true:true"])
     expect(calls[0]?.target).toMatchObject({ id: "abc", tab: "tab-1" })
     expect(calls[0]?.prompt).toContain(transcript)

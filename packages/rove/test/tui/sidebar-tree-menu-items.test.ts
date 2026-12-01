@@ -1,13 +1,3 @@
-/**
- * What each tree row's right-click menu OFFERS (`tree-menu.ts` — pure, so the
- * list is a data assertion; the real right-click that produces it is covered
- * in the render track's `sidebar-tree-menu.test.tsx`).
- *
- * The rules worth locking: a project header offers its entries (move verbs only
- * when movable, minus the dead ones at either end), a task with children offers Collapse/Expand, and the
- * new-conversation pair rides every task row.
- */
-
 import { findBinding } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, test } from "vitest"
@@ -43,7 +33,6 @@ const actions = (row: TreeRow, ctx = {}) => treeMenuItems(row, ctx).map((item) =
 
 describe("treeMenuItems", () => {
   test("a project header offers New task, Field notes, then Remove project", () => {
-    // Remove project and Field notes are menu-only: the repo's durable note store had no in-product reader.
     expect(actions(projectRow)).toEqual(["newTask", "fieldNotes", "forgetProject"])
   })
 
@@ -108,7 +97,6 @@ describe("treeMenuItems", () => {
   })
 
   test("New task from this branch reaches only a local single-repo managed branch", () => {
-    // Any other row has no branch of its own in this repo to base the new worktree on.
     const offered = (over: Partial<Task>) => actions(worktreeRow(over)).includes("newTaskFromBranch")
     expect(offered({})).toBe(true)
     expect(offered({ kind: "dir", branch: "", worktreePath: "/home/me/notes" })).toBe(false)
@@ -121,17 +109,12 @@ describe("treeMenuItems", () => {
   })
 
   test("a row with no stored branch is offered Copy path but not Copy branch", () => {
-    // `dir` rows store `branch === ""` (their label is the live HEAD),
-    // so the entry would copy nothing — the entry-that-does-nothing rule.
     const dirRow = worktreeRow({ kind: "dir", branch: "" })
     expect(actions(dirRow)).toContain("copyPath")
     expect(actions(dirRow)).not.toContain("copyBranch")
   })
 
   test("a task never entered (both fields still empty) is offered neither copy", () => {
-    // `ensureWorktree` fills branch + worktreePath on first enter; before that
-    // there is nothing to copy, and the menu says so by omission. The id exists
-    // from creation, so `rove api` can already address it.
     const lazy = worktreeRow({ branch: "", worktreePath: "" })
     expect(actions(lazy)).not.toContain("copyBranch")
     expect(actions(lazy)).not.toContain("copyPath")
@@ -149,19 +132,12 @@ describe("treeMenuItems", () => {
     ["never-entered", worktreeRow({ branch: "" })],
   ] as const
 
-  // Same gate as Copy branch: `set-branch` has nothing to rename there (a
-  // dir row's branch is the live HEAD), so the entry could only end in the
-  // error toast. Open in editor and Change engine stay — both work on any
-  // task row.
   test.each(branchless)('Rename branch is withheld from a %s row, whose branch is ""', (_name, row) => {
     expect(actions(row)).not.toContain("renameBranch")
     expect(actions(row)).toContain("openEditor")
     expect(actions(row)).toContain("changeEngine")
   })
 
-  // `landTask` throws outright for a dir task (it owns no
-  // Rove-managed branch) and for a task that never materialised, so the
-  // entry could only end in the error toast.
   test.each(branchless)("Land never reaches a %s row", (_name, row) => {
     expect(actions(row)).not.toContain("land")
   })
@@ -181,9 +157,6 @@ describe("treeMenuItems", () => {
   })
 
   test("Run again is offered only to a task that stored a brief", () => {
-    // `prompt` is recorded on the delivery path, so a task created without one
-    // has nothing to re-fire — the entry-that-does-nothing rule. It sits right
-    // after Reorder, before the status/copy block.
     expect(actions(worktreeRow())).not.toContain("runAgain")
     const withBrief = actions(worktreeRow({ prompt: "print the third line\n\nthen stop" }))
     const at = withBrief.indexOf("reorder")
@@ -191,8 +164,6 @@ describe("treeMenuItems", () => {
   })
 
   test("an empty-string brief still counts — only an ABSENT one hides the entry", () => {
-    // `setPrompt` rejects whitespace-only text, so "" can never be stored; the
-    // gate is presence, and testing it as truthiness would hide that.
     expect(actions(worktreeRow({ prompt: "" }))).toContain("runAgain")
   })
 
@@ -211,8 +182,6 @@ describe("treeMenuItems", () => {
 })
 
 describe("the failing-checks entries", () => {
-  // Gated on the PR chip the row already shows: with anything but `failing`
-  // there is no log to fetch or job to restart, so either could only toast.
   test.each<[string, TreeRow]>([
     ["no PR", worktreeRow()],
     ...(["none", "passing", "pending", "unknown"] as const).map((checkState): [string, TreeRow] => [
@@ -227,7 +196,6 @@ describe("the failing-checks entries", () => {
   test("appears just before Land when the checks are red", () => {
     const failing = { provider: "github", lifecycle: "open", checkState: "failing" } as const
     const rowActions = actions(worktreeRow({ prStatus: failing }))
-    // Order: fixChecks → rerunChecks → syncBase → land — CI, then drift, then the exit.
     const ci = rowActions.indexOf("fixChecks")
     expect(ci).toBeGreaterThan(-1)
     expect(rowActions.slice(ci, ci + 3)).toEqual(["fixChecks", "rerunChecks", "syncBase"])
@@ -235,8 +203,6 @@ describe("the failing-checks entries", () => {
 })
 
 describe("the resolve-conflicts entry", () => {
-  // Gated on a paused merge/rebase in the worktree: otherwise the engine would
-  // get a prompt about conflicts that do not exist.
   test("appears between Sync with base and Land only while an operation is paused", () => {
     expect(actions(worktreeRow())).not.toContain("resolveConflicts")
     expect(actions(worktreeRow())).not.toContain("abortOperation")
@@ -253,9 +219,6 @@ describe("the chord an entry advertises", () => {
   ]
 
   test("every declared bindingId is a real keymap row", () => {
-    // A renamed or dropped id would not throw — `legendCap` returns null and
-    // the entry silently loses its cap forever, which looks exactly like a
-    // menu-only verb. The id is the only link between the two files.
     const dangling = everyItem
       .flatMap((item) => (item.bindingId ? [item.bindingId] : []))
       .filter((id) => findBinding(id) === undefined)
@@ -264,9 +227,6 @@ describe("the chord an entry advertises", () => {
   })
 
   test("the menu-only verbs stay menu-only", () => {
-    // These eight have no chord anywhere in the product; the menu is their one
-    // route. Claiming a bindingId here would print a cap for a key that does
-    // not reach them.
     const menuOnly = ["setStatus", "copyId", "copyTab", "copyBranch", "copyPath", "runAgain", "fieldNotes", "land"]
     const withId = everyItem.flatMap((item) => (item.bindingId ? [item.action] : []))
     expect(withId.filter((action) => menuOnly.includes(action))).toEqual([])

@@ -17,8 +17,6 @@ describe("parseEngineCommand", () => {
   })
 
   it('keeps a quote attached to a flag (--flag="value with spaces") as one element', () => {
-    // The common CLI idiom: a quote opens mid-token and concatenates with the
-    // `--flag=` prefix rather than starting a fresh, mis-split argv element.
     expect(parseEngineCommand('claude --append-system-prompt="be terse"')).toEqual([
       "claude",
       "--append-system-prompt=be terse",
@@ -37,8 +35,6 @@ describe("parseEngineCommand", () => {
 
 describe("defaultEngineCommand", () => {
   it("runs a custom engine id as a bare binary (not claude)", () => {
-    // A custom engine's real command lives in its engineCommand.<id> override;
-    // this fallback only fires if that's empty, and must NOT launch claude.
     expect(defaultEngineCommand("aider")).toEqual(["aider"])
   })
 })

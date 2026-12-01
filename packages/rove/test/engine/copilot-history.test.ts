@@ -7,7 +7,6 @@ import {
 import { copilotUsageToSnapshot } from "@sma1lboy/rove-core/engine/copilot-local/usage.ts"
 import { describe, expect, it } from "vitest"
 
-/** A fake readFile serving `files` by path suffix; anything else is missing. */
 const readFrom = (files: Record<string, string>) => async (p: string) => {
   const key = Object.keys(files).find((k) => p.endsWith(k))
   if (!key) throw new Error("missing")
@@ -16,9 +15,6 @@ const readFrom = (files: Record<string, string>) => async (p: string) => {
 
 describe("parseWorkspaceYaml", () => {
   it("strips a trailing CR so a CRLF workspace.yaml still matches the worktree", () => {
-    // The Copilot CLI writes CRLF line endings on Windows. Without stripping
-    // the CR, `cwd` keeps a trailing "\r" (breaking the worktree comparison)
-    // and a quoted value fails the endsWith('"') quote-strip.
     const meta = parseWorkspaceYaml('id: abc123\r\ncwd: "/work/tree"\r\nupdated_at: 2026-05-01T00:00:00Z\r\n')
     expect(meta.id).toBe("abc123")
     expect(meta.cwd).toBe("/work/tree")

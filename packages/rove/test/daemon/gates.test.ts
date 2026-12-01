@@ -49,7 +49,6 @@ describe("decision gates", () => {
     for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true })
   })
 
-  /** Real stores wired exactly as `initDaemonStores` wires them; fake engine delivery. */
   async function setup(opts: { engine?: "live" | "none"; requireReport?: boolean } = {}) {
     const dir = mkdtempSync(join(tmpdir(), "rove-gates-"))
     dirs.push(dir)
@@ -91,7 +90,6 @@ describe("decision gates", () => {
         deliverPromptToLiveEngineDetailed: (_task: unknown, text: string) => deliver({}, text),
       } as unknown as DaemonHandlerContext["runtime"],
     }
-    // The registry answers `unknown`; every gate verb returns this shape.
     const call: Call = (name, payload = {}) =>
       dispatchDaemonRequest(createDaemonHandlerRegistry(), name, payload, ctx) as Promise<GateRpc>
     const rows = async () => (await call("attention.list")).items
@@ -242,11 +240,9 @@ describe("decision gates", () => {
     const [row] = await s.rows()
     expect(row?.detail?.gate).toMatchObject({ id: "g-1", undelivered: true })
 
-    // Another tab's send does not take it; the gate's own tab does.
     expect((await s.call("gate.takeUndelivered", { taskId: TASK.id, tabId: "tab-3" })).text).toBeNull()
     const owed = await s.call("gate.takeUndelivered", { taskId: TASK.id, tabId: "tab-2" })
     expect(owed.text).toBe("[ROVE GATE g-1 answered] Ship the migration now?\nAnswer: a — ship now")
-    // Taking is read-only: a failed paste must not lose the answer.
     expect((await s.call("gate.takeUndelivered", { taskId: TASK.id, tabId: "tab-2" })).gateIds).toEqual(["g-1"])
 
     await s.call("gate.markDelivered", { gateIds: owed.gateIds })

@@ -1,9 +1,3 @@
-/**
- * The `task.tokens` wire contract. These rows are written by PLUGIN code —
- * the one publisher in the system Rove does not ship — so the parse must drop
- * a malformed token rather than let `undefined` reach a sidebar row.
- */
-
 import {
   liveRowTokens,
   parseRowTokensPayload,
@@ -30,9 +24,9 @@ describe("parseRowTokensPayload", () => {
       payload({
         t1: [
           { source: "p", key: "a", text: "ok", expiresAt: NOW },
-          { source: "p", key: "b" }, // no text, no deadline
-          { source: "p", key: "c", text: "", expiresAt: NOW }, // empty label
-          { source: "p", key: "d", text: "x", expiresAt: "soon" }, // deadline is not a number
+          { source: "p", key: "b" },
+          { source: "p", key: "c", text: "", expiresAt: NOW },
+          { source: "p", key: "d", text: "x", expiresAt: "soon" },
           null,
         ],
       }),

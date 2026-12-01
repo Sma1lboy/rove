@@ -1,13 +1,3 @@
-/**
- * Wire-mapping tests for RemoteOrchestrator's write methods: each thin
- * wrapper must call the daemon with the RIGHT method name and payload
- * shape (these strings are the daemon protocol — a typo here is a silent
- * no-op against a real daemon, exactly the class of bug a type system
- * can't catch across the socket). Fake client per the sibling
- * remote-orchestrator.test.ts convention, extended with a recording
- * `request`.
- */
-
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -58,7 +48,6 @@ describe("RemoteOrchestrator RPC wire mapping", () => {
       vendor: "claude",
       effort: "high",
     })
-    // modelEffort must NOT leak through under its task-field name.
     const payload = (request.mock.calls[0] as unknown[])?.[1] as Record<string, unknown>
     expect("modelEffort" in payload).toBe(false)
   })
@@ -90,8 +79,6 @@ describe("RemoteOrchestrator RPC wire mapping", () => {
     expect(request).toHaveBeenCalledWith("task.setBranch", { taskId: "t1", branch: "feat/x" })
     await orch.setVendor("t1", "codex")
     expect(request).toHaveBeenCalledWith("task.setVendor", { taskId: "t1", vendor: "codex" })
-    // `effort` rides the SAME rpc, and is omitted when the caller has no
-    // opinion so the daemon can tell "keep the level" from "" = clear it.
     await orch.setVendor("t1", "codex", "xhigh")
     expect(request).toHaveBeenCalledWith("task.setVendor", { taskId: "t1", vendor: "codex", effort: "xhigh" })
     await orch.setVendor("t1", "codex", "")
@@ -156,13 +143,6 @@ describe("RemoteOrchestrator RPC wire mapping", () => {
   })
 
   it("carries pr.failingChecks' `unavailable` through instead of dropping it", async () => {
-    // `checks: []` means three things on the daemon side — `gh` missing, `gh`
-    // unauthenticated, and the checks genuinely green — and only this field
-    // separates them. Dropping it here would put the collapse back one layer
-    // down, where the toast can no longer tell the user which one it was.
-    // Its own client rather than `fakeClient()`: this is the one reply shape
-    // that reply table does not model, and widening it there would let every
-    // other wire test accept a `pr.failingChecks` payload it never asserts.
     const client = {
       on: () => () => {},
       onLifecycle: () => () => {},

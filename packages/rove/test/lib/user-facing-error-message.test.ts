@@ -1,12 +1,6 @@
 import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { describe, expect, it } from "vitest"
 
-/**
- * The worktree/task layers stamp their throws with the function that raised
- * them. That prefix belongs in `client.log`, never in a toast — see the
- * helper's own doc. These cases are the real strings from
- * `orchestrator/worktree/manager.ts`, `task-editor.ts`, and git itself.
- */
 describe("userFacingErrorMessage", () => {
   it("drops a parenthesised throw-site prefix", () => {
     expect(userFacingErrorMessage(new Error("create(): /p exists but is not a registered git worktree"))).toBe(

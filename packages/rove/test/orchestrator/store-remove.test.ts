@@ -1,8 +1,3 @@
-/**
- * TaskIndexStore branches store-load-edge/store-concurrency leave out:
- * remove() from cache and disk, the no-op remove, and the compact file format.
- */
-
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -47,9 +42,6 @@ describe("TaskIndexStore.remove", () => {
       worktreePath: "/repo/wt",
       status: "backlog",
     })
-    // Every mutation rewrites the whole file; pretty-printing tripled the
-    // bytes for a file no human edits. Round-trip through parse must
-    // reproduce the bytes (plus the trailing newline).
     const raw = readFileSync(store.filePath, "utf8")
     expect(raw).toBe(`${JSON.stringify(JSON.parse(raw))}\n`)
   })

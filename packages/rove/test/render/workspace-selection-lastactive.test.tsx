@@ -1,11 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * selectTask must publish the active task even when the id is already the
- * local selection: a fresh home boots with a fallback-selected task but a
- * NULL active record, so an early return on "already selected" means the first
- * Enter never calls setActiveTask — lastActive stays unwritten and narrow
- * mode's "↩ recent" row never appears.
- */
 
 import { afterEach, describe, expect, it } from "bun:test"
 import { mkdtempSync } from "node:fs"
@@ -32,7 +25,6 @@ function task(id: string): Task {
   }
 }
 
-/** Minimal stand-in covering what useWorkspaceSelection touches. */
 function mockOrchestrator(activeCell: ReturnType<typeof createStateCell<string | null>>) {
   const published: string[] = []
   const orch = {
@@ -91,16 +83,12 @@ describe("selectTask on a fresh home", () => {
       { width: 46, height: 10 },
     )
     await act(async () => {})
-    // Fresh home: the fallback effect selected the first task, but nothing
-    // was PUBLISHED — the active record is still null.
     expect(selectedId).toBe("alpha")
     expect(published).toEqual([])
 
-    // Entering that pre-selected task must publish it.
     await act(async () => selectTask?.("alpha"))
     expect(published).toEqual(["alpha"])
 
-    // Idempotent: once the daemon agrees, re-entering does not re-publish.
     await act(async () => selectTask?.("alpha"))
     expect(published).toEqual(["alpha"])
   })

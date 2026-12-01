@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Archiving the task on screen leaves nothing selected (the host shows New task), and no
- * other task is picked in its place. An archived task the user opens from the Archived fold stays open.
- */
 
 import { afterEach, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"

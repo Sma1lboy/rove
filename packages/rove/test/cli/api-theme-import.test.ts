@@ -1,9 +1,3 @@
-/**
- * `rove api theme-import`: offline verb that probes local terminal configs and installs/switches
- * one into `<roveStateDir()>/themes/` + `state.json`. Uses a throwaway `ROVE_HOME_DIR` and
- * `XDG_CONFIG_HOME` so real user state and configs are never touched.
- */
-
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -88,12 +82,10 @@ describe("rove api theme-import", () => {
     const state = JSON.parse(readFileSync(kvStatePath(), "utf8")) as { activeTheme?: string }
     expect(state.activeTheme).toBe("my-alacritty")
 
-    // Second call without --force fails with THEME_EXISTS.
     await expect(
       invokeVerb("theme-import", ["--terminal", "alacritty", "--name", "my-alacritty"], { client: null }),
     ).rejects.toMatchObject({ code: "THEME_EXISTS" })
 
-    // With --force --no-switch, overwrites without changing activeTheme.
     const second = (await invokeVerb(
       "theme-import",
       ["--terminal", "alacritty", "--name", "other-alacritty", "--no-switch"],

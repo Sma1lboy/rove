@@ -1,10 +1,3 @@
-/**
- * Committed-work signals behind `collect` (branch-signals.ts): base-ref
- * resolution order, shortstat parsing, and the end-to-end read against a
- * real throwaway repo — the seam that makes "pick the fan-out winner"
- * possible once attempts start committing (uncommitted counts read 0/0).
- */
-
 import { execFileSync } from "node:child_process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -22,7 +15,6 @@ function git(cwd: string, ...args: string[]): void {
   execFileSync("git", ["-c", "user.email=t@example.com", "-c", "user.name=T", ...args], { cwd, stdio: "ignore" })
 }
 
-/** Repo with a `main` base and a task branch carrying one committed change. */
 function makeRepo(): string {
   const repo = mkdtempSync(join(tmpdir(), "rove-branch-signals-"))
   cleanups.push(repo)
@@ -64,14 +56,6 @@ describe("readBranchSignals", () => {
 })
 
 describe("a ladder hit that shares no history with the branch", () => {
-  /**
-   * The shape that made `collect` report `ahead: 5, behind: 1, diff: null` for
-   * a task holding ONE commit: an abandoned orphan `main` sitting beside the
-   * repo's real base, `develop`. Both branches resolve; they have no merge
-   * base at all, so every number measured against `main` is fabricated and the
-   * null diffstat is the only tell — the one field a fan-out coordinator
-   * reading `ahead` does not look at.
-   */
   function makeOrphanMainRepo(): { repo: string; worktree: string } {
     const repo = mkdtempSync(join(tmpdir(), "rove-branch-signals-orphan-"))
     cleanups.push(repo)
@@ -79,15 +63,12 @@ describe("a ladder hit that shares no history with the branch", () => {
     writeFileSync(join(repo, "a.txt"), "one\n")
     git(repo, "add", "a.txt")
     git(repo, "commit", "-q", "-m", "develop base")
-    // An orphan `main`: no shared history with `develop` by construction.
     git(repo, "checkout", "-q", "--orphan", "main")
     git(repo, "rm", "-rqf", ".")
     writeFileSync(join(repo, "OLD.md"), "old\n")
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "abandoned main")
     git(repo, "checkout", "-q", "develop")
-    // A linked worktree, so the base checkout stays on `develop` — the layout
-    // every managed task has, and the one `git worktree list` can answer for.
     const worktree = join(repo, "..", `${basename(repo)}-wt`)
     cleanups.push(worktree)
     git(repo, "worktree", "add", "-q", "-b", "task", worktree)
@@ -120,21 +101,12 @@ describe("a ladder hit that shares no history with the branch", () => {
     git(worktree, "add", "-A")
     git(worktree, "commit", "-q", "-m", "task work")
     const signals = readBranchSignals(worktree)
-    // Was all-null: `main`/`master` do not exist and there is no remote, so
-    // the ladder ran out — while `land --dry-run` on the same task answered
-    // `landedOn: "trunk", ahead: 1` from the base checkout all along.
     expect(signals.baseRef).toBe("trunk")
     expect(signals.ahead).toBe(1)
   })
 })
 
 describe("readBranchSignals with a recorded baseRef", () => {
-  /**
-   * main (A) → release/2.x (adds B) → rove/task cut FROM release/2.x (adds
-   * C). The base guess resolves local `main`; the recorded fork point is
-   * `release/2.x` — measuring against the guess over-counts ahead and
-   * folds the release work into the task's diffstat.
-   */
   function makeForkedRepo(): string {
     const repo = mkdtempSync(join(tmpdir(), "rove-branch-signals-forked-"))
     cleanups.push(repo)
@@ -159,8 +131,6 @@ describe("readBranchSignals with a recorded baseRef", () => {
     expect(signals.baseRef).toBe("release/2.x")
     expect(signals.ahead).toBe(1)
     expect(signals.diff).toEqual({ files: 1, insertions: 1, deletions: 0 })
-    // Sanity anchor: with NO record the guess resolves local main and
-    // over-counts (2 ahead, release work folded into the diffstat).
     const guessed = readBranchSignals(repo)
     expect(guessed.baseRef).toBe("main")
     expect(guessed.ahead).toBe(2)

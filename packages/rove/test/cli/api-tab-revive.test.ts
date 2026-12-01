@@ -1,9 +1,3 @@
-/**
- * `rove api tab-revive` through the default runtime, against a faked PTY host
- * and the daemon's real tab store: what the host is asked to open, and the row
- * the daemon holds afterwards.
- */
-
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -101,8 +95,6 @@ it("an engine tab with no recorded conversation starts fresh and records the id 
 
 it("without $SHELL the relaunch runs in the shell a TUI reattach uses, where a shell-function preset lives", async () => {
   vi.stubEnv("SHELL", "")
-  // Dynamic on purpose: the shell resolver caches per module instance, so the
-  // unset $SHELL only takes effect on modules evaluated after the stub.
   vi.resetModules()
   const { defaultApiRuntime: fresh } = await import("@sma1lboy/rove-api/cli/api/runtime.ts")
   const { defaultShell } = await import("../../src/tui/panes/terminal/pty-types.ts")

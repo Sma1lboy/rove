@@ -70,10 +70,6 @@ describe("applyFixes", () => {
     expect(rt.lines.join("\n")).toContain("nothing was executed")
   })
 
-  // The engine remedy branches on WHICH half failed. The installed-but-
-  // logged-out arm is the one a cold machine actually hits, and it used to
-  // print "install an engine CLI" directly under rows carrying those CLIs'
-  // absolute paths.
   it("tells an installed-but-logged-out machine to log in, naming the engines", () => {
     const fix = noEngineFix(["claude", "codex"])
     expect(fix.kind).toBe("manual")

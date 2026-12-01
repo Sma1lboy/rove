@@ -1,24 +1,7 @@
-/**
- * Per-channel collector gate — the collectors must be started by the
- * channels a client actually subscribed to, not by "someone is connected".
- *
- * `hasSubscribers()` ignored `client.channels`, so a pane subscribing to
- * `["ui-prefs", "keybindings"]` — exactly what the TUI's UiPrefsSync does —
- * opened every collector: measured at 194 `git` spawns in 8 seconds to
- * deliver the two frames it asked for, all of which were then dropped at
- * the socket by the publish-side filter. The gate is now
- * `hasSubscribersFor(channel)`, wired per collector in collectors.ts.
- *
- * Proven through the real socket with the worktree-changes collector, the
- * loudest of them: the runner is a counting double, so "the poller started"
- * is a number, not an inference.
- */
-
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 import { type DaemonHarness, bootDaemonHarness, fakeOrchestrator, waitFor } from "./harness.ts"
 
-/** One task with a local worktree — enough for the collector to have work. */
 const TASKS = [{ id: "t1", repo: "/repo", worktreePath: "/repo/wt" }]
 
 describe("collector gate honours the subscriber's channel filter", () => {
@@ -48,7 +31,6 @@ describe("collector gate honours the subscriber's channel filter", () => {
   }
 
   it("a pane subscribed to unrelated channels never starts the worktree-changes poller", async () => {
-    // The collector ticks on an interval; fake only intervals so the socket stays real.
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] })
     h = await boot()
 
@@ -56,7 +38,7 @@ describe("collector gate honours the subscriber's channel filter", () => {
     await pane.connect()
     await pane.subscribe({ role: "pane", channels: ["ui-prefs", "keybindings"] })
 
-    await vi.advanceTimersByTimeAsync(300) // 20 ticks at 15ms
+    await vi.advanceTimersByTimeAsync(300)
     expect(runs).toBe(0)
 
     pane.close()

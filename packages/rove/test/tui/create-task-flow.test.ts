@@ -1,17 +1,3 @@
-/**
- * `createTaskFlow` adopt-mode summary (stability fix C).
- *
- * Adopting several worktrees is a loop of independent `adoptWorktree` calls.
- * The old code wrapped the loop in one try/catch: if item 2 failed, item 1 was
- * already persisted but the user only saw a generic "couldn't create task" and
- * the flow returned before reloading — the succeeded task was invisible. These
- * tests pin the per-item accounting + the real N/M summary that replaced it.
- *
- * The module deliberately has no `@opentui` imports, so the flow runs under
- * plain vitest with mocks. We stub the saved-repo
- * state, engine detection) so the test is hermetic.
- */
-
 import { describe, expect, test, vi } from "vitest"
 
 vi.mock("@sma1lboy/rove-core/state/repos.ts", () => ({
@@ -20,14 +6,10 @@ vi.mock("@sma1lboy/rove-core/state/repos.ts", () => ({
   resolveMainRepoRoot: (p: string) => mockMainRoot(p),
 }))
 const mockMainRoot = vi.fn((path: string) => path)
-// addSavedRepo normalizes to the git toplevel and returns it. Default: the
-// identity case; the subdirectory test below makes it actually normalize.
 const mockAddSavedRepo = vi.fn((path: string) => ({ added: false, path, total: 1 }))
 vi.mock("@sma1lboy/rove-core/engine/account-detect.ts", () => ({
   availableEngineIds: () => mockAvailableEngineIds(),
 }))
-// Reassignable so the "no engine detected" test can flip it to []; every
-// other test resets it to the built-in default in the per-test setup below.
 const mockAvailableEngineIds = vi.fn(async () => ["claude"])
 
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -116,7 +98,6 @@ describe("createTaskFlow — adopt summary", () => {
     expect(notifyError).not.toHaveBeenCalled()
     const summary = notifyInfo.mock.calls.map((c) => String(c[0]))
     expect(summary.some((m) => /2/.test(m))).toBe(true)
-    // Reloaded + landed on the LAST success.
     expect(reload).toHaveBeenCalledTimes(1)
     expect(selectTask).toHaveBeenCalledWith("id-b")
     expect(enterTask).toHaveBeenCalledWith("id-b")
@@ -137,12 +118,9 @@ describe("createTaskFlow — adopt summary", () => {
 
     await createTaskFlow(ctx)
 
-    // No fatal error toast — a partial success is surfaced as info, not a
-    // dead-end "couldn't create".
     expect(notifyError).not.toHaveBeenCalled()
     const summary = notifyInfo.mock.calls.map((c) => String(c[0]))
     expect(summary.some((m) => /1\/2/.test(m))).toBe(true)
-    // The flow still reloaded + focused the task that DID persist.
     expect(reload).toHaveBeenCalledTimes(1)
     expect(selectTask).toHaveBeenCalledWith("id-ok")
     expect(enterTask).toHaveBeenCalledWith("id-ok")
@@ -188,7 +166,6 @@ describe("createTaskFlow — create mode + guards", () => {
         throw new Error("ENGINE_LIMIT: 4 engines are running")
       },
     })
-    // Same slot as "Creating task…", so the failure replaces the ✓ instead of sitting under it.
     expect(failed.notifyError).toHaveBeenCalledWith(expect.any(String), {
       key: "task-create",
       hint: expect.stringContaining("ENGINE_LIMIT"),
@@ -349,12 +326,6 @@ describe("createTaskFlow — create mode + guards", () => {
     expect(createTask).toHaveBeenCalled()
   })
 
-  // The dialog submits whatever the user typed. If they ran `rove` inside
-  // `my-monorepo/packages/app`, that subdirectory is the prefill and it passes
-  // validation. `addSavedRepo` already normalized to the git toplevel — but
-  // its RETURN was thrown away, so the saved repo list, the vendor preference
-  // key, and the task record all disagreed. This pins that the flow forwards
-  // the normalized path to every downstream consumer.
   test("forwards addSavedRepo's normalized root to createTask and rememberVendor", async () => {
     mockAddSavedRepo.mockImplementationOnce(() => ({ added: true, path: "/repo", total: 1 }))
     const promptNewTask = vi.fn(async () => ({
@@ -384,7 +355,6 @@ describe("createTaskFlow — create mode + guards", () => {
 
     expect(rememberVendor).toHaveBeenCalledWith("claude")
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("no daemon"))
-    // Never reaches the "Creating task…" toast — that's gated on `orch`.
     expect(notifyInfo).not.toHaveBeenCalledWith(expect.stringContaining("Creating task"))
     expect(reload).not.toHaveBeenCalled()
   })

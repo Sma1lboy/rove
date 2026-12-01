@@ -1,16 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Coverage for the workspace host's page-render decisions.
- *
- * `host-pages.tsx` was extracted from `host.tsx` to stay under the file-size
- * cap. Its exported render helpers are pure functions over `HostPageDeps`, so
- * they can be mounted in the render track with the same fake-orchestrator
- * pattern already used for the individual page components.
- *
- * This file intentionally exercises the routing layer (which page is rendered
- * for which open flag) rather than duplicating the per-page interaction tests
- * that live next to each page component.
- */
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -33,7 +21,6 @@ import { act, isolateHome, renderComponent, waitForFrameText } from "./harness"
 
 isolateHome()
 
-// UpdatePage reaches the npm registry on mount unless this hook is set.
 const ORIGINAL_FAKE_UPDATE = process.env.ROVE_FAKE_UPDATE
 beforeAll(() => {
   process.env.ROVE_FAKE_UPDATE = "99.0.0"
@@ -59,7 +46,6 @@ const WT_ROW = {
 
 const SELECTED_TASK = { id: "t1", repo: "/x/rove" } as unknown as Task
 
-/** Hoisted so `useSyncExternalStore` sees one stable store identity. */
 const ONLINE = createStateCell("online")
 
 function fakeOrchestrator(): RemoteOrchestrator {
@@ -250,7 +236,6 @@ test("useHostPagesRender computes narrow layout and recent task", async () => {
     },
   )
   const text = await waitForFrameText(frame, "recent:t1")
-  // Narrow mode with a content page open shows the sidebar rail only.
   expect(text).toContain("showSidebar")
   expect(text).toContain("hideContent")
   expect(text).toContain("recent:t1")

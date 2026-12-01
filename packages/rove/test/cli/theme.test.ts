@@ -1,10 +1,3 @@
-/**
- * `rove theme <list|add|remove>` (`runThemeSubcommand`). Real filesystem
- * under a per-test ROVE_HOME_DIR tempdir — `userThemesDir()` resolves off
- * that env var (roveStateDir() honours it), so list/add/remove exercise
- * real reads/writes. `fetch` is stubbed for the URL-source branch.
- */
-
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -89,12 +82,6 @@ describe("runThemeSubcommand list", () => {
     expect(existsSync(join(themesDir(), "cards"))).toBe(false)
   })
 
-  // `theme list` must name every bundled theme, not a copy of the list that
-  // happened to be true when it was written. Hand-mirroring the names leaves
-  // two files and a "keep in sync" comment as the only thing holding them
-  // together. This asserts against the map that owns the JSON imports, so
-  // adding a bundled
-  // theme without the CLI picking it up fails here.
   it("lists every bundled theme in the canonical map", async () => {
     await runThemeSubcommand(["list"])
     const text = out()
@@ -188,7 +175,6 @@ describe("runThemeSubcommand add (terminal color scheme)", () => {
     await runThemeSubcommand(["add", src])
     const slot = installed("paper")
     expect(slot("error")).toBe("#cc3e28")
-    // No blue in the file: primary is absent and the theme's fallback (text) applies.
     expect(slot("primary")).toBeNull()
     expect(slot("backgroundPanel")).not.toBe(slot("background"))
   })
@@ -299,14 +285,6 @@ describe("runThemeSubcommand remove", () => {
     expect(err()).toContain("is a built-in theme and cannot be removed")
   })
 
-  /**
-   * `join()` resolves `..`, so a theme name is a relative path unless
-   * something says otherwise. `add` validated its name from the start; `remove`
-   * went straight from the argument to `unlinkSync`, so
-   * `rove theme remove '../../precious/notes'` printed `removed theme` and
-   * deleted a file two directories outside the themes dir. The `BUNDLED_NAMES`
-   * check it did have only answers a different question.
-   */
   it("refuses a name that escapes the themes directory", async () => {
     mkdirSync(join(home, "precious"), { recursive: true })
     const outside = join(home, "precious", "notes.json")

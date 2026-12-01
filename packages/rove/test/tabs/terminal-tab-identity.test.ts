@@ -1,13 +1,3 @@
-/**
- * `demoteExitedEngine` — a tab is a SHELL; the engine is a process in it.
- *
- * The bug this pins: a tab you exited claude in
- * keeps `kind: "engine"`, so the sidebar row keeps its agent state dot and
- * every keystroke marks an optimistic turn — while the row's own label has
- * already fallen back to `shell N`. Resetting the state at the exit is what
- * makes label, glyph and activity agree without a per-consumer guard.
- */
-
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { describe, expect, it } from "vitest"
 import { createTabIdentityObserver, demoteExitedEngine } from "../../src/tabs/terminal-tab-identity"

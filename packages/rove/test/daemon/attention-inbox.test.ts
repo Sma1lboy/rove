@@ -26,19 +26,6 @@ describe("daemon attention inbox", () => {
     return { store, path, bus }
   }
 
-  /**
-   * Seed `count` already-persisted episodes (task-0 … task-N, ascending `at`)
-   * straight into the store file, then load them with one `init()`.
-   *
-   * Driving the seed through `record()` instead costs one whole-file rewrite
-   * per episode — 510 rewrites of a file growing to 66KB, ~17.7MB of I/O.
-   * That fits vitest's 5s budget on a dev Mac (~160ms) and blew it on a
-   * loaded CI runner (v0.9.72 attempt 2: 5018ms and 5248ms). The timeout then
-   * abandoned the loop still mid-write, so `afterEach`'s rm hit ENOTEMPTY on a
-   * directory the orphaned loop was still writing into — one defect, two
-   * symptoms. The prune under test lives in `commit()`, which only the
-   * records made AFTER the seed reach, so nothing is lost by seeding cheaply.
-   */
   async function seed(count: number, firstAt: number): Promise<string> {
     dir = await mkdtemp(join(tmpdir(), "rove-attention-inbox-"))
     const path = join(dir, "attention-inbox.json")
@@ -98,9 +85,6 @@ describe("daemon attention inbox", () => {
   })
 
   it("resolves an episode on open and ignores a stale open after a replacement", async () => {
-    // Queue-drain model: opening REMOVES the episode
-    // (markRead is a legacy alias for delete); a fresh event re-records at
-    // the latest position, and a stale open (old `at`) must not eat it.
     let now = 100
     const { store, path } = await create(() => now)
     await store.record("task-1", "turn-complete", undefined, "tab-1")
@@ -125,8 +109,6 @@ describe("daemon attention inbox", () => {
     now = 150
     await store.record("task-2", "turn-complete", undefined, "tab-1")
 
-    // A fresh event on task-1/tab-1 replaces the stale episode — dedupe keeps
-    // ONE pending entry per task+tab and re-stamps it to the queue tail.
     now = 200
     await store.record("task-1", "awaiting-input", { waiting: "permission" }, "tab-1")
     const snapshot = store.snapshot()
@@ -150,13 +132,6 @@ describe("daemon attention inbox", () => {
   })
 
   it("prunes the oldest episodes past the retention cap", async () => {
-    // MAX_EPISODES + 10 distinct episodes, oldest first — the ten oldest
-    // must fall off the tail-ward end and stay off after a reload. Without
-    // the cap these would all persist: episodes of forgotten tasks leave
-    // only on visit / turn-start / hard-delete, so the queue grows without
-    // bound (one whole-file rewrite per recorded episode).
-    // The first MAX_EPISODES are seeded (see `seed`); the ten that cross the
-    // cap are recorded for real, so each one runs the prune in `commit()`.
     const path = await seed(MAX_EPISODES, 1000)
     let now = 1000 + MAX_EPISODES
     const store = new AttentionInboxStore(path, new DaemonEventBus(), () => now)
@@ -204,12 +179,6 @@ describe("daemon attention inbox", () => {
   })
 
   it("refuses to overwrite a file it could not READ, instead of publishing an empty queue", async () => {
-    // A directory at the store path makes every `readFile` fail with EISDIR —
-    // deterministically, at any uid — standing in for the EACCES/EMFILE/EIO
-    // blip this guard exists for. Before: the load logged and returned `[]`,
-    // `init()` published that as an authoritative "nothing needs you", and the
-    // next hook event rewrote the whole file from the empty map — a transient
-    // read failure permanently destroyed every pending episode.
     dir = await mkdtemp(join(tmpdir(), "rove-attention-inbox-unreadable-"))
     const path = join(dir, "attention-inbox.json")
     await mkdir(path)
@@ -217,9 +186,7 @@ describe("daemon attention inbox", () => {
     const store = new AttentionInboxStore(path, bus)
 
     await expect(store.init()).rejects.toThrow(/EISDIR/)
-    // Nothing invented: the UI is told nothing rather than told it is empty.
     expect(bus.snapshot().find((event) => event.channel === "attention.inbox")).toBeUndefined()
-    // And the next episode refuses rather than writing over what it never read.
     await expect(store.record("task-1", "turn-complete", undefined, "tab-1")).rejects.toThrow(/never loaded/)
     expect((await stat(path)).isDirectory()).toBe(true)
   })

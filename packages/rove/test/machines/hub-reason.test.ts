@@ -1,8 +1,3 @@
-/**
- * A machine that is not online says why, as a class the web app may show: a probe that failed before
- * the tunnel fell back to the known sockets must not be lost when that tunnel then reports `offline`.
- */
-
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const discover = vi.hoisted(() => vi.fn())

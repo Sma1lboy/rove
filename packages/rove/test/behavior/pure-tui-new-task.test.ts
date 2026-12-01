@@ -1,9 +1,3 @@
-/**
- * Regression: PureTUI `n` creation must materialize the new worktree
- * without a second Enter. This composes the shared create flow with the
- * pure-TUI activation boundary while its React task snapshot is still empty.
- */
-
 import { describe, expect, test, vi } from "vitest"
 
 vi.mock("@sma1lboy/rove-core/state/repos.ts", () => ({
@@ -40,7 +34,6 @@ describe("pure-TUI new-task auto-materialization (behavior)", () => {
       enterTask: (id) =>
         activateWorkspaceTask(
           {
-            // The daemon snapshot has not triggered the next React render.
             getTask: () => undefined,
             ensureWorktree,
             selectTask,

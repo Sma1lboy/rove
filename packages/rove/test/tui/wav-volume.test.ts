@@ -1,26 +1,14 @@
-/**
- * WAV sample scaling — the mechanism that made the chime's volume settable
- * at all on Windows, where the only available player (`Media.SoundPlayer`
- * via powershell) has no volume API and discarded the argument.
- *
- * The bar is: scale the samples, leave every header byte alone, and refuse
- * (null, so the caller plays the asset untouched) anything that is not the
- * 16-bit PCM this understands. A quieter chime is worth having; a corrupted
- * one is not.
- */
-
 import { readFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { describe, expect, it } from "vitest"
 import { scaleWavVolume } from "../../src/tui/lib/wav-volume"
 
-/** A minimal 16-bit PCM WAV carrying `samples`, in the canonical chunk order. */
 function wav(samples: number[], opts: { bits?: number; format?: number; channels?: number } = {}): Buffer {
   const bits = opts.bits ?? 16
   const data = Buffer.alloc(samples.length * 2)
   samples.forEach((s, i) => data.writeInt16LE(s, i * 2))
   const fmt = Buffer.alloc(16)
-  fmt.writeUInt16LE(opts.format ?? 1, 0) // PCM
+  fmt.writeUInt16LE(opts.format ?? 1, 0)
   fmt.writeUInt16LE(opts.channels ?? 1, 2)
   fmt.writeUInt32LE(44100, 4)
   fmt.writeUInt32LE(88200, 8)
@@ -44,7 +32,6 @@ function len(n: number): Buffer {
   return b
 }
 
-/** The `data` chunk's samples, read back out of a rendered WAV. */
 function samplesOf(buf: Buffer): number[] {
   const start = buf.indexOf(Buffer.from("data")) + 8
   const out: number[] = []
@@ -72,8 +59,6 @@ describe("scaleWavVolume", () => {
   })
 
   it("clamps an out-of-range gain instead of overflowing int16", () => {
-    // A gain above 1 would wrap 32000 past the int16 ceiling into a negative
-    // sample — an audible click where the caller asked for "louder".
     expect(samplesOf(scaleWavVolume(wav([32000, -32000]), 4) as Buffer)).toEqual([32000, -32000])
     expect(samplesOf(scaleWavVolume(wav([1000]), -1) as Buffer)).toEqual([0])
   })
@@ -90,7 +75,7 @@ describe("scaleWavVolume", () => {
     expect(scaleWavVolume(Buffer.from("not a wav at all"), 0.5)).toBeNull()
     expect(scaleWavVolume(Buffer.alloc(4), 0.5)).toBeNull()
     expect(scaleWavVolume(wav([1], { bits: 24 }), 0.5)).toBeNull()
-    expect(scaleWavVolume(wav([1], { format: 3 }), 0.5)).toBeNull() // IEEE float
+    expect(scaleWavVolume(wav([1], { format: 3 }), 0.5)).toBeNull()
   })
 
   it("refuses a chunk whose declared length runs past the buffer", () => {
@@ -105,13 +90,6 @@ describe("scaleWavVolume", () => {
   })
 })
 
-/**
- * The bundled asset is the only real input `scaleWavVolume` ever gets, so
- * the whole volume feature rests on it staying the 16-bit PCM this parses.
- * It also has to leave headroom: the chime it replaced was mastered at full
- * scale with a zero-length attack, which is a click, and on Windows — where
- * the volume argument was discarded — that click was all you ever heard.
- */
 describe("the bundled chime", () => {
   const asset = readFileSync(createRequire(import.meta.url).resolve("@sma1lboy/rove-client/assets/pulse.wav"))
 
@@ -122,19 +100,16 @@ describe("the bundled chime", () => {
   it("leaves headroom instead of sitting at full scale", () => {
     const peak = Math.max(...samplesOf(asset).map(Math.abs))
     expect(peak).toBeLessThan(32767 * 0.8)
-    expect(peak).toBeGreaterThan(32767 * 0.2) // still audible before scaling
+    expect(peak).toBeGreaterThan(32767 * 0.2)
   })
 
   it("opens with a ramp rather than a click", () => {
-    // A notification that starts at full amplitude on sample one reads as a
-    // click no matter how quiet it is made afterwards.
     const first = samplesOf(asset).slice(0, 64).map(Math.abs)
     const peak = Math.max(...samplesOf(asset).map(Math.abs))
     expect(Math.max(...first)).toBeLessThan(peak * 0.5)
   })
 
   it("is short — a notification, not a ring", () => {
-    // 16-bit stereo at 44.1kHz: 4 bytes a frame.
     const frames = samplesOf(asset).length / 2
     expect(frames / 44100).toBeLessThan(0.6)
   })

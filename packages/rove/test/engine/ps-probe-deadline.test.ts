@@ -1,13 +1,3 @@
-/**
- * `psSnapshot` used to await `ps` with no deadline and no kill. Every caller
- * wraps the probe in try/catch, which catches a THROW and never a hang, so a
- * `ps` that did not exit froze whichever gate asked it until the process was
- * restarted — there was no other backstop anywhere on the path.
- *
- * The deadline exists so that failure becomes an ANSWER: "unknown", which
- * readers already publish as such and reporting gates must not restate as
- * "no engine".
- */
 import {
   PS_PROBE_TIMEOUT_MS,
   PsProbeUnavailableError,
@@ -18,7 +8,6 @@ import {
 import { enginePresence } from "@sma1lboy/rove-core/engine/session-engine-presence.ts"
 import { describe, expect, it } from "vitest"
 
-/** A `ps` that never exits — the failure the deadline exists for. */
 function neverExits(): { spawn: () => PsProcess; killed: () => number } {
   let kills = 0
   return {
@@ -39,9 +28,7 @@ describe("ps probe deadline", () => {
     const stub = neverExits()
     const started = Date.now()
     await expect(psSnapshotWith(stub.spawn, 150)).rejects.toBeInstanceOf(PsProbeUnavailableError)
-    // Bounded: the whole point is that this returns at all.
     expect(Date.now() - started).toBeLessThan(2_000)
-    // An abandoned `ps` holding a pipe nobody reads leaks in a long-lived daemon.
     expect(stub.killed()).toBe(1)
   })
 
@@ -53,8 +40,6 @@ describe("ps probe deadline", () => {
   })
 
   it("ships a deadline wide enough that a healthy ps never hits it", () => {
-    // `ps -A` measures ~20ms on a healthy machine; the constant is the
-    // stuck-process-table threshold, not a latency budget.
     expect(PS_PROBE_TIMEOUT_MS).toBeGreaterThanOrEqual(1_000)
     expect(PS_PROBE_TIMEOUT_MS).toBeLessThanOrEqual(30_000)
   })
@@ -71,23 +56,14 @@ describe("engine presence when the probe cannot answer", () => {
     const ok = async () => PS_LINE
     expect(await enginePresence(100, undefined, ok)).toEqual({ kind: "engine", vendor: "claude" })
     expect(await enginePresence(999, undefined, ok)).toEqual({ kind: "none" })
-    // No pid is an answer, not a failed look.
     expect(await enginePresence(null, undefined, ok)).toEqual({ kind: "none" })
   })
 
   it("keeps the write GATE closed on unknown — refusing is not the same as reporting", async () => {
-    // An unknown probe cannot authorize delivery: a prompt pasted into a bare shell is
-    // executed. The distinction is for what callers SAY, not what they allow.
     expect((await enginePresence(200, undefined, hang)).kind).not.toBe("engine")
   })
 })
 
-/**
- * The Windows failure that motivated the second half of the deadline's rule:
- * Git for Windows' Cygwin `ps` rejects `-A` and exits 1 with EMPTY stdout, so
- * the probe "succeeded" with zero rows — and every reader published that as a
- * confident "no engine anywhere" instead of "couldn't look".
- */
 describe("a snapshot with no rows in it is a failed probe, not an empty machine", () => {
   const empty = (text: string) => (): PsProcess => ({ text: Promise.resolve(text), kill: () => {} })
 

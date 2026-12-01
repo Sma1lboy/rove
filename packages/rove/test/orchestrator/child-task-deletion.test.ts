@@ -40,7 +40,6 @@ afterEach(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
-/** A managed worktree task row, optionally a child of / sharer of another. */
 async function row(
   title: string,
   extra: { parent?: Task; shares?: Task; path?: string; kind?: Task["kind"]; noProject?: true; checkoutOf?: Task } = {},
@@ -205,7 +204,6 @@ describe("deleting an owner whose shared child survives", { timeout: DURABLE_WRI
     expect(store.get(shared.id)).toMatchObject({ worktreePath: "/wt/owner", branch: "b/owner" })
     expect(store.get(shared.id)?.parentTaskId).toBeUndefined()
     expect(store.get(shared.id)?.sharesWorkspaceOf).toBeUndefined()
-    // Nothing of the owner's deletion leaks onto the survivor, or the sidebar would hide it.
     expect(store.get(shared.id)?.deletion).toBeUndefined()
     expect(store.get(forked.id)?.parentTaskId).toBeUndefined()
     expect(worktrees.remove).not.toHaveBeenCalled()

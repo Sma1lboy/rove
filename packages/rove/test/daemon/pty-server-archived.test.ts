@@ -1,5 +1,3 @@
-/** The PTY host refuses to spawn a session under a task the task index marks archived, whichever client asks. */
-
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"

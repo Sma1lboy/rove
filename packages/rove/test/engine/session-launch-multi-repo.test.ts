@@ -1,9 +1,3 @@
-/**
- * How a multi-repo task's extra worktrees reach an engine: argv through the
- * engine's own `addDirArgv` where it declares one, env and a first-prompt note
- * for every engine, nothing at all for a one-repo task.
- */
-
 import { repoEnv } from "@sma1lboy/rove-core/engine/multi-repo-launch.ts"
 import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
 import { shellIdentityInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
@@ -32,7 +26,6 @@ describe("multi-repo engine launch", () => {
   test("an engine with addDirArgv gets each extra as a spaceless --add-dir=, before the prompt", () => {
     const script = launch("claude", repos).command[2] ?? ""
 
-    // `--add-dir <dir>` is variadic in claude and would swallow the positional prompt.
     expect(script).toContain("--add-dir=/wt/api-1")
     expect(script).toContain(`'--add-dir=/wt/it'\\''s docs'`)
     expect(script).not.toContain("--add-dir=/wt/web-1")
@@ -75,7 +68,6 @@ describe("multi-repo engine launch", () => {
 
     expect(withPrompt).toContain("Primary (cwd): web. Also checked out: api-v2 -> /wt/api-1 (branch feat/x)")
     expect(resumed).not.toContain("This task spans repos")
-    // Env and argv still apply on a resume: the engine regains its extra directories.
     expect(resumed).toContain("--add-dir=/wt/api-1")
   })
 

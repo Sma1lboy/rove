@@ -10,7 +10,6 @@ describe("restartDaemon", () => {
     const lockPath = join(dir, "daemon.pid.spawn-lock")
     const seen: string[] = []
     let polls = 0
-    // Another client, as its reconnect would try at each step.
     const rival = () => (tryAcquireSpawnLock(lockPath) ? "rival took the respawn" : "rival waits")
     await restartDaemon({
       lockPath,
@@ -18,7 +17,6 @@ describe("restartDaemon", () => {
       resolveSpawn: () => ["bun", "daemon", "start"],
       stop: async () => void seen.push(`stop: ${rival()}`),
       spawn: (command, args) => void seen.push(`spawn ${command} ${args.join(" ")}: ${rival()}`),
-      // The new daemon answers on the third poll.
       responds: async () => {
         seen.push(`poll: ${rival()}`)
         return ++polls === 3
@@ -31,7 +29,6 @@ describe("restartDaemon", () => {
       "poll: rival waits",
       "poll: rival waits",
     ])
-    // The new daemon answered: the lock is free again.
     expect(tryAcquireSpawnLock(lockPath)).toBe(true)
   })
 

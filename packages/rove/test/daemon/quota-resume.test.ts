@@ -104,18 +104,8 @@ describe("scheduleQuotaResume", () => {
     })
   })
 
-  // Kimi's hook adapter classifies its 429s as `rate_limit` — that is what
-  // makes the sticky `rate_limited` badge light up, and it is the whole of what
-  // the classification buys. Arming a resume needs a RESET TIMESTAMP, and kimi
-  // publishes one nowhere: it ships no quota API, so no `quotaUsage` probe, and
-  // its `turn-failed` payload carries only `error_type`/`error_message`. The
-  // only way to arm one would be to guess a reset for a 5-hour ROLLING window
-  // whose start nobody recorded, and a resume that fires at the wrong time
-  // spends a turn to fail again. So this asserts the honest behavior rather
-  // than a wish: a kimi rate-limit arms nothing.
   it("arms nothing for an engine with no quota probe (kimi), badge only", async () => {
     const orch = fakeOrch([task("t1", { vendor: "kimi" })])
-    // The REAL adapter, not a stub — the point is what the registry answers.
     const runtime = { defaultTaskVendor: "claude" } as unknown as DaemonRuntimeAdapter
     const cache = {
       get: vi.fn(async (vendor: string) => (await daemonRuntime.quotaUsage(vendor as never)) ?? null),
@@ -125,8 +115,6 @@ describe("scheduleQuotaResume", () => {
 
     expect(cache.get).toHaveBeenCalledWith("kimi", 0)
     expect(orch.setQuotaResume).not.toHaveBeenCalled()
-    // The reason, stated where a future reader will look: kimi is absent from
-    // the probe list, so there is nothing to ask when the limit lands.
     expect(vendorsWithQuotaProbe()).toEqual(["claude", "codex"])
   })
 })
@@ -161,9 +149,6 @@ describe("startQuotaResumeRunner", () => {
   })
 
   it("resumes in the language the task's user writes in", async () => {
-    // The resume fires from a TIMER with no user message in hand, so the
-    // observation recorded at task creation is the only thing that can carry
-    // the language this far.
     const orch = fakeOrch([task("t1", { quotaResume: schedule(PAST), observedLanguage: "zh" })])
     const prompts: string[] = []
     const deliverPromptToLiveEngine = vi.fn(async (_target: unknown, prompt: string) => {

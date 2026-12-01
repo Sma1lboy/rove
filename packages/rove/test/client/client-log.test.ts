@@ -11,12 +11,6 @@ import {
 import { DEFAULT_LOG_ROTATE_CAP_BYTES } from "@sma1lboy/rove-daemon/daemon/log-rotate"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-/**
- * The client log is the observability that was MISSING when the Tasks-pane
- * sync drift went undiagnosed: a pane in an opentui alternate-screen has no
- * visible stdout, so its disconnect churn left no trace. These lock that a
- * real write lands on disk under the ROVE_HOME_DIR-isolated `.rove/client.log`.
- */
 describe("client-log", () => {
   describe("file write", () => {
     let home: string
@@ -38,7 +32,7 @@ describe("client-log", () => {
       setClientLogContext("ops")
       logClient("reconnect", "daemon socket closed")
       logClient("reconnect", "reconnected after 2 attempts")
-      await flushClientLog() // append is fire-and-forget async; wait for the chain
+      await flushClientLog()
       const contents = await readFile(join(home, ".rove", "client.log"), "utf8")
       const lines = contents.trim().split("\n")
       expect(lines).toHaveLength(2)
@@ -47,12 +41,6 @@ describe("client-log", () => {
       expect(lines[1]).toContain("reconnected after 2 attempts")
     })
 
-    /**
-     * Issue #26: client.log grew to 736MB with no cap — dozens of orphan
-     * panes appending reconnect-failure lines forever. `append()` checks
-     * size before every write and rotates to `.old` when over the 10MB
-     * cap, so no long-lived process can grow this file unboundedly.
-     */
     it("rotates client.log to .old once it's over the cap, then keeps appending fresh", async () => {
       const logPath = join(home, ".rove", "client.log")
       await mkdir(join(home, ".rove"), { recursive: true })
@@ -72,12 +60,6 @@ describe("client-log", () => {
     })
   })
 
-  /**
-   * The pane crash net: without it a `rove <pane>` process terminates on a
-   * single stray rejected fire-and-forget. These lock that the handlers are
-   * installed exactly once (idempotent) and remove cleanly, mirroring the
-   * daemon's `crash-log` contract.
-   */
   describe("crash handlers", () => {
     afterEach(() => resetClientCrashHandlersForTest())
 

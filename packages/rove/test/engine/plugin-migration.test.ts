@@ -1,11 +1,3 @@
-/**
- * Claude Code plugin takeover detection (`engine/claude-code-local/
- * plugin-migration.ts`) — the read-only side of the migration
- * hard-gate. Everything here operates on temp files passed in explicitly;
- * nothing may touch the real ~/.claude (the gate's whole contract is that
- * detection never writes).
- */
-
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -93,8 +85,6 @@ describe("migrationHint", () => {
     const hint = migrationHint({ legacyHooks: true, legacySkillDirs: ["/h/.claude/skills/rove"] }, "rove")
     expect(hint).toContain("rove hook cleanup")
     expect(hint).toContain("/h/.claude/skills/rove")
-    // Prompt-only contract: the hint TELLS the user, it never claims to have
-    // removed anything itself.
     expect(hint).not.toContain("removed")
   })
 })

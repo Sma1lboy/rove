@@ -30,17 +30,12 @@ function fakeKv(seed: unknown = undefined) {
   }
 }
 
-// RECENT answers "where was I", so the order comes from a visit log —
-// `task.updatedAt` moves on any mutation and would answer "what changed".
 describe("inbox visit log", () => {
   test("moves a revisited tab to the front", () => {
     const log = recordInboxVisit([visit("a", "tab-1", 1), visit("b", "tab-2", 2)], visit("b", "tab-2", 3))
     expect(log).toEqual([visit("b", "tab-2", 3), visit("a", "tab-1", 1)])
   })
 
-  // Entries are keyed by (task, TAB). A task-keyed log collapses a whole
-  // session of chat-tab switching into one row, so the tabs you just left
-  // never appear in RECENT.
   test("keeps a separate entry per tab of the same task", () => {
     const log = recordInboxVisit([visit("a", "tab-1", 1)], visit("a", "tab-2", 2))
     expect(log).toEqual([visit("a", "tab-2", 2), visit("a", "tab-1", 1)])
@@ -59,7 +54,6 @@ describe("inbox visit log", () => {
     writeInboxVisit(kv, visit("a", "tab-1", 1))
     writeInboxVisit(kv, visit("a", "tab-1", 2))
     expect(kv.writes()).toBe(1)
-    // The arrival time stands: `at` reads as "when you last came here".
     expect(readInboxVisits(kv)).toEqual([visit("a", "tab-1", 1)])
 
     writeInboxVisit(kv, visit("a", "tab-2", 3))
@@ -87,8 +81,6 @@ describe("inbox visit log across windows", () => {
     else process.env.ROVE_HOME_DIR = savedHome
   })
 
-  // Two windows both hydrated before either flushed: each window's copy of
-  // the log lacks the other's visit, so a whole-key write drops it.
   test("keeps both windows' visits when they switch tabs inside one flush window", () => {
     process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-inbox-visits-"))
     const left = createKvCore()

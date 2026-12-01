@@ -23,7 +23,6 @@ afterEach(() => {
 
 type Timing = "before mount" | "while mounted"
 
-/** Mount ShowWorkspace for a `dir` checkout and issue the sidebar's explicit start `timing` the mount. */
 async function startFromSidebar(action: "chat" | "shell", timing: Timing) {
   const id = toTaskId(`sidebar-start-${action}-${timing}`)
   const task: Task = {
@@ -39,7 +38,6 @@ async function startFromSidebar(action: "chat" | "shell", timing: Timing) {
     updatedAt: "2026-10-20T00:00:00Z",
   }
   const available = spyOn(engines, "availableEngineIds").mockResolvedValue(["claude", "codex"])
-  // Replace only PTY hosting; ShowWorkspace and the empty pane stay real.
   const host = spyOn(terminalTabs, "TerminalTabs").mockImplementation(() => <text>Tabs mounted</text>)
   restore.push(
     () => available.mockRestore(),
@@ -98,7 +96,6 @@ describe("dir sidebar New chat", () => {
 describe("dir sidebar New shell", () => {
   it.each(TIMINGS)("consumes an explicit start %s", async (timing) => {
     const { id, view, spawned } = await startFromSidebar("shell", timing)
-    // A shell is its own row: a child task whose tab-1 is the shell, not a tab of this task.
     await waitForFrameText(view.frame, "No sessions here", { timeoutMs: 1000 })
     expect(spawned).toHaveLength(1)
     expect(spawned[0]).toMatchObject({ parentTaskId: id, title: "shell" })

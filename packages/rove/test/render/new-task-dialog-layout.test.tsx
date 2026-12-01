@@ -48,14 +48,6 @@ async function mount(width: number, height: number) {
   return handle
 }
 
-/**
- * Tab until the caller's landmark shows up on screen, capped.
- *
- * These tests used to count Tab presses ("tabs → depth → engine → model →
- * git url"). Three of those stops were removed in 2026-09 and every count
- * silently pointed one field too far. Walking to a landmark survives the
- * field list changing again.
- */
 async function tabUntil(handle: RenderHandle, marker: string, max = 12): Promise<string> {
   let frame = await handle.frame()
   for (let i = 0; i < max && !frame.includes(marker); i++) {
@@ -65,8 +57,6 @@ async function tabUntil(handle: RenderHandle, marker: string, max = 12): Promise
   return frame
 }
 
-/** Tab until focus reaches the Create button — i.e. the end of the form,
- *  however many fields it has today. */
 async function tabToEnd(handle: RenderHandle, max = 12): Promise<string> {
   let frame = await handle.frame()
   for (let i = 0; i < max; i++) {
@@ -82,7 +72,6 @@ function descendants(root: Renderable): Renderable[] {
 }
 
 async function press(handle: RenderHandle, key: "right" | "tab" | "down") {
-  // "right" is the next mode: ctrl+], which works from the first message the form opens on.
   act(() => {
     if (key === "tab") handle.mockInput.pressTab()
     else if (key === "right") handle.mockInput.pressKey("]", { ctrl: true })
@@ -91,12 +80,10 @@ async function press(handle: RenderHandle, key: "right" | "tab" | "down") {
   await settle()
 }
 
-/** Press `keys` in order. */
 async function pressAll(handle: RenderHandle, keys: readonly ("right" | "tab" | "down")[]) {
   for (const key of keys) await press(handle, key)
 }
 
-/** Tab from the clone form's first stop to `target`, counted from the focus chain. */
 async function tabToCloneField(handle: RenderHandle, target: Field) {
   let field: Field = "cloneUrl"
   let stops = 0
@@ -122,18 +109,12 @@ function scrollBox(handle: RenderHandle): ScrollBoxRenderable | undefined {
 test("200x60: wrapped engines and inputs keep full borders above the footer", async () => {
   const h = await mount(200, 60)
   await press(h, "right")
-  // Walk to the clone form's first input rather than counting stops.
   await tabUntil(h, "FROM URL")
   await act(async () => h.mockInput.typeText("https://github.com/Sma1lboy/mc-rpg.git"))
   await h.frame()
   const boxes = borderedBoxes(h)
-  // Structural, not a count: what this guards is that EVERY bordered well is
-  // one row tall with its border intact, and that wrapping stacks rows
-  // instead of overlapping them.
   expect(boxes.length).toBeGreaterThan(6)
   expect(new Set(boxes.map((box) => box.height))).toEqual(new Set([3]))
-  // Chips wrap onto whole rows: every well sits on a row boundary shared
-  // with its neighbours, never half-overlapping one.
   const rows = [...new Set(boxes.map((box) => box.y))].sort((a, b) => a - b)
   const gaps = rows.slice(1).map((row, i) => row - rows[i]!)
   expect(Math.min(...gaps)).toBeGreaterThanOrEqual(3)
@@ -141,11 +122,6 @@ test("200x60: wrapped engines and inputs keep full borders above the footer", as
   const frame = await h.frame()
   const lines = frame.split("\n")
   const footer = lines.findIndex((line) => line.includes("enter next field"))
-  // Asserted on the FRAME, not on renderable coordinates. The scrollbox is
-  // `overflow: hidden`, so a well scrolled past the viewport keeps its y in
-  // the tree while drawing nothing — walking the tree counted those and
-  // reported collisions that are invisible on screen. What matters is that
-  // no box-drawing character lands on the footer's row or below it.
   expect(lines.slice(footer).join("\n"), "a well is drawn on or below the footer's row").not.toMatch(/[╭╮╰╯│─]/)
   expect(frame).toContain("[ Create ]")
   const first = lines.findIndex((line) => line.includes("New task"))
@@ -164,11 +140,8 @@ test.each([
     shown: "▸ [ ] feature/layout-14",
   },
 ] as const)("$mode: wrapped chips and picker rows stay inside the modal", async ({ toTab, landmark, inTab, shown }) => {
-  // 64 rows, not 40: the model and effort rows pushed FROM BRANCH below a
-  // 40-row fold at open, and this test is about wrapping, not scrolling.
   const h = await mount(120, 64)
   await pressAll(h, toTab)
-  // The tab's first input, reached by landmark rather than by count.
   await tabUntil(h, landmark)
   await pressAll(h, inTab)
   const frame = await h.frame()
@@ -186,7 +159,6 @@ test.each([
 test("a focused last field remains visible after narrowing and shortening the terminal", async () => {
   const h = await mount(200, 72)
   await press(h, "right")
-  // The clone form's LAST field (the fixture engine shows model and effort rows).
   await tabToCloneField(h, "cloneBaseRef")
   act(() => h.resize(64, 40))
   await settle()
@@ -205,7 +177,6 @@ test("a focused last field remains visible after narrowing and shortening the te
   act(() => h.destroy())
 })
 
-/** Open the clone form at `width`x`height` and type a URL into it. */
 async function compactForm(width: number, height: number) {
   const h = await mount(width, height)
   await press(h, "right")
@@ -213,7 +184,6 @@ async function compactForm(width: number, height: number) {
   const frame = await h.frame()
   const lines = frame.split("\n")
   const create = lines.findIndex((line) => line.includes("[ Create ]"))
-  // The legend wraps, and where it breaks is the renderer's call: its last line is the one that ends it.
   const legendEnd = lines.findLastIndex((line, index) => index < create && /\bcancel\b/.test(line))
   return { h, frame, scroll: scrollBox(h)!, create, legendEnd }
 }
@@ -221,14 +191,10 @@ async function compactForm(width: number, height: number) {
 test("153x34: footer spacing leaves the parent well intact and the scroll hints tell the truth", async () => {
   const { h, frame, scroll, create, legendEnd } = await compactForm(153, 34)
   expect(create).toBe(legendEnd + 1)
-  // The LAST well laid out inside the viewport, found rather than
-  // indexed: which ordinal it is depends on the field list.
   const visible = borderedBoxes(h).filter((w) => w.y + w.height <= scroll.viewport.y + scroll.viewport.height)
   const parent = visible.at(-1)!
   expect(parent.height).toBe(3)
   expect(parent.y + parent.height).toBeLessThanOrEqual(scroll.viewport.y + scroll.viewport.height)
-  // Scrolling exists while content is below the fold, and the hints tell the
-  // truth in both directions — an invariant, not a count of fields.
   expect(/↓ \d+ more rows/.test(frame)).toBe(scroll.scrollHeight > scroll.viewport.height)
   expect(await tabToEnd(h)).toMatch(/↑ \d+ more rows|\[ Create \]/)
   act(() => h.destroy())
@@ -237,27 +203,10 @@ test("153x34: footer spacing leaves the parent well intact and the scroll hints 
 test("200x33: the compact form keeps the footer glued above Create, with a scroll hint only on overflow", async () => {
   const { h, frame, scroll, create, legendEnd } = await compactForm(200, 33)
   expect(create).toBe(legendEnd + 1)
-  // Whether this form overflows depends on its field count; the hint must
-  // appear exactly when there is something below the fold.
   expect(/↓ \d+ more rows/.test(frame)).toBe(scroll.scrollHeight > scroll.viewport.height)
   act(() => h.destroy())
 })
 
-/**
- * Creating a task asks WHERE, WITH WHICH ENGINE (and model and effort, for engines that declare
- * them), and OPENING WHAT — not about depth, which stays auto-routing's (docs/DESIGN.md).
- *
- * Driven through the REAL view model's `advanceFrom`, not through `nextField`
- * with hand-written flags. Two earlier versions of this test could never
- * fail: one checked the frame for "EFFORT" (that block only renders when the
- * engine declares levels), and one passed its
- * own `effortVisible: true` into `nextField` — testing its own argument.
- * What matters is what the dialog PASSES, which is only observable here.
- *
- * Why it is a keyboard bug and not a cosmetic one: view-model.ts warns three
- * lines above that call that parking focus on an invisible input swallows
- * every keystroke after it.
- */
 function FocusWalk(props: { tab: DialogTab; onDone: (seen: readonly Field[]) => void }) {
   const vm = useNewTaskViewModel({
     defaultRepo: "/tmp/repo",
@@ -302,7 +251,6 @@ test.each(["existing", "clone", "adopt"] as const)(
     )
     await settle()
     expect([...seen], "Tab stops on the depth row, which this dialog does not render").not.toContain("tier")
-    // The fixture engine declares levels and a model flag, so both rows are stops.
     expect([...seen], "Tab no longer reaches the effort row").toContain("effort")
     expect([...seen], "Tab no longer reaches the model row").toContain("model")
     expect([...seen], "Tab no longer reaches the engine row").toContain("engine")

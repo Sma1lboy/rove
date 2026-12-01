@@ -1,12 +1,3 @@
-/**
- * MastraCode's `~/.mastracode/hooks.json` merge + install. The file uses the
- * FLAT entry shape cursor and Copilot use, so the merge itself is the shared
- * one (`engine/flat-hooks.ts`) and these pin what MastraCode adds on top: the
- * full-lifecycle table (it is the only engine here whose hooks own the badge
- * outright), the guard that leaves a machine without the CLI alone, and the
- * three properties every launch-time installer owes the user's file.
- */
-
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -22,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const PROD = ["rove"]
 const DEV = ["bun", "/repo/packages/rove/src/cli/rove.ts"]
-/** A user's own entry in the same file. */
 const FOREIGN = { type: "command", command: "bash '/Users/x/.mastracode/hooks/audit.sh' working", timeout: 10000 }
 
 function entries(doc: Record<string, unknown>, event: string): unknown[] {
@@ -69,8 +59,6 @@ describe("mergeMastracodeHooks", () => {
     }
     const after = mergeMastracodeHooks(before, true, PROD)
     expect(entries(after, "SessionStart")).toEqual([FOREIGN, installed("session-start")])
-    // PreToolUse is deliberately unhooked, so the user's entry there is left
-    // completely alone rather than merged into.
     expect(entries(after, "PreToolUse")).toEqual([{ type: "command", command: "audit.sh" }])
     expect(after.model).toBe("gpt-5")
   })
@@ -84,9 +72,6 @@ describe("mergeMastracodeHooks", () => {
     expect((removed.hooks as Record<string, unknown>).Stop).toBeUndefined()
   })
 
-  // PreToolUse and the subagent pair are the CLI's high-frequency events: each
-  // fire is a process spawn, and all three would only re-assert "running",
-  // which AgentStart already said.
   it("wires the state-changing events and skips the per-tool-call ones", () => {
     const events = MASTRACODE_HOOK_EVENT_MAP.map((spec) => spec.event)
     expect(events).toEqual([
@@ -123,7 +108,6 @@ describe("parseMastracodeHooks", () => {
 })
 
 describe("mastracodeHooksPath", () => {
-  // `join`, not a literal — the separator is the platform's.
   it("is ~/.mastracode/hooks.json, with no env override", () => {
     expect(mastracodeHooksPath("/home/x")).toBe(join("/home/x", ".mastracode", "hooks.json"))
   })

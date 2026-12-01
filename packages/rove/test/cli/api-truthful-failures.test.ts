@@ -1,7 +1,3 @@
-/** A failed engine must not read as a successful one through `rove api`:
- *  what `add` resolved, what `collect` reports for a turn that died on screen,
- *  and what `send` says when it pastes into a failed session. */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { protocolEntry } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { screenErrorLine } from "@sma1lboy/rove-core/engine/screen-state.ts"
@@ -18,7 +14,6 @@ beforeEach(() => {
   screen.error = undefined
 })
 
-/** A daemon whose activity dump holds one task in `state`. */
 function daemonWith(state: string, detail?: Record<string, unknown>) {
   const task = taskFixture({ vendor: "codex", command: "codex" })
   return new FakeClient({
@@ -109,7 +104,6 @@ describe("send says what it pasted into", () => {
 
 describe("codex's screen error row", () => {
   const errorLine = protocolEntry("codex").errorLine as RegExp
-  // codex separates the history from the composer with a blank row.
   const footer = ["", "› Ask Codex to do anything", "", "  ? for shortcuts            100% context left"]
 
   it("is found at the bottom of the screen", () => {
@@ -118,7 +112,6 @@ describe("codex's screen error row", () => {
   })
 
   it("joins the rows a long error wrapped onto", () => {
-    // Measured: codex given a claude model under a ChatGPT login draws this.
     const rows = [
       "• Working",
       '■ {"type":"error","status":400,"error":',

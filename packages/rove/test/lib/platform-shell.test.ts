@@ -3,13 +3,6 @@ import { describe, expect, test } from "vitest"
 
 const GIT_BASH = "C:\\Program Files\\Git\\bin\\bash.exe"
 
-/**
- * Every `platform: "win32"` case injects its own disk. Without this the suite
- * reads the HOST filesystem: on Linux CI `/usr/bin/bash` genuinely exists, so
- * an MSYS $SHELL looked spawnable, and the Git-bash cases only passed because
- * every probe returned false and the answer collapsed onto the same fallback
- * string it was asserting.
- */
 const diskWith = (...present: string[]) => {
   const set = new Set(present)
   return (path: string) => set.has(path)
@@ -34,15 +27,12 @@ describe("resolveLoginShell", () => {
   })
 
   test("POSIX without $SHELL skips a fallback that is not installed", () => {
-    // A bare container or systemd unit: no $SHELL, no zsh. The task spawn used
-    // to die with ENOENT on '/bin/zsh' and the tab stayed empty.
     expect(
       resolveLoginShell({ platform: "linux", env: {}, fallback: "/bin/zsh", exists: diskWith("/bin/bash", "/bin/sh") }),
     ).toBe("/bin/bash")
     expect(resolveLoginShell({ platform: "linux", env: {}, fallback: "/bin/zsh", exists: diskWith("/bin/sh") })).toBe(
       "/bin/sh",
     )
-    // An explicit $SHELL is still taken at its word.
     expect(resolveLoginShell({ platform: "linux", env: { SHELL: "/bin/zsh" }, exists: EMPTY_DISK })).toBe("/bin/zsh")
   })
 
@@ -57,9 +47,6 @@ describe("resolveLoginShell", () => {
   })
 
   test("Windows ignores an MSYS $SHELL the Windows process API cannot spawn", () => {
-    // Inherited from a Git Bash parent. CreateProcess cannot resolve
-    // `/usr/bin/bash`, so it must be rejected on its SHAPE — a disk that
-    // claims it exists (every POSIX CI host) must not change the answer.
     const shell = resolveLoginShell({
       platform: "win32",
       env: { SHELL: "/usr/bin/bash", ProgramFiles: "C:\\Program Files" },
@@ -79,9 +66,6 @@ describe("resolveLoginShell", () => {
   })
 
   test("Windows ignores a native $SHELL that cannot run the POSIX launch script", () => {
-    // PowerShell passes the spawnable-and-present test, then reads the launch
-    // script as its own syntax: `trap ':' INT` wants a body, `[ ! -f … ]` is a
-    // type literal, and the tab fills with parse errors instead of an engine.
     const pwsh = "C:\\Program Files\\PowerShell\\7\\pwsh.exe"
     const shell = resolveLoginShell({
       platform: "win32",
@@ -92,8 +76,6 @@ describe("resolveLoginShell", () => {
   })
 
   test("Windows names the expected Git bash path when nothing is installed", () => {
-    // Not bare `bash.exe` — that resolves to System32's WSL launcher, which
-    // would open a Linux filesystem with no view of the Windows worktree.
     expect(resolveLoginShell({ platform: "win32", env: {}, exists: EMPTY_DISK })).toBe(GIT_BASH)
   })
 })

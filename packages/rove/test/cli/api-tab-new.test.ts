@@ -1,9 +1,3 @@
-/**
- * `rove api tab-new` through the default runtime, against a faked PTY host and
- * the daemon's real tab store: the row is the tab's identity, so its
- * allocation (the daemon's, never state.json's) is what these pin.
- */
-
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -81,10 +75,8 @@ it("a shell tab is a command row with the login shell and no title, opened throu
   expect(saved?.tabs.map((t) => t.id)).toEqual(["tab-1", "tab-2", "tab-3"])
   expect(saved?.tabs[1]).toEqual({ kind: "command", id: "tab-2", title: null, ordinal: 2, command: ["/bin/sh"] })
   expect(saved?.nextOrdinal).toBe(4)
-  // The daemon minted both ids; nothing wrote the tabs into state.json.
   expect(daemon.applied.flatMap((a) => a.ops.filter((op) => op.op === "open"))).toHaveLength(2)
   expect(JSON.parse(readFileSync(statePath(), "utf8"))).toEqual({})
-  // The identity export is typed into the session this call created, once per tab.
   const typed = host.calls.filter((c) => c.name === "pty.write").map((c) => c.payload.key)
   expect(typed).toEqual(["t::tab-2", "t::tab-3"])
 })
@@ -111,7 +103,6 @@ it("a home shell on a fresh task is its tab-1, never an engine tab-1 with a shel
   expect(daemon.tabs("t")?.tabs).toEqual([
     { kind: "command", id: "tab-1", title: null, ordinal: 1, command: ["/bin/sh"] },
   ])
-  // A task that already has tabs keeps them: its tab-1 is not a shell to spawn into.
   await expect(
     defaultApiRuntime.openTab(tabsDaemon({ seed: { t: oneEngineTab() } }).client, target(), "shell", { home: true }),
   ).rejects.toMatchObject({ code: "SESSION_FAILED" })

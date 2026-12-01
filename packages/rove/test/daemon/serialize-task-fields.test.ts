@@ -1,27 +1,3 @@
-/**
- * Wire-codec field guard for `serializeTask` — the SECOND hand-written
- * allowlist a Task field has to survive.
- *
- * `store-codec-roundtrip.test.ts` closes the disk side (a field writes fine
- * and vanishes on load). This closes the wire side, which is a separate list
- * in `daemon/protocol.ts` with the same failure mode: a field can round-trip
- * through tasks.json perfectly and still be invisible to every RPC consumer —
- * the TUI, the web board, and `rove api get-task`.
- *
- * That is not hypothetical: `observedLanguage` passes the disk round-trip and
- * is still droppable here, where only a live write → daemon restart →
- * read-back would catch it. This test makes that fail in CI instead.
- *
- * The third list is the decode back into a Task
- * (`test/client/deserialize-task-fields.test.ts`), the same failure mode on
- * the way to the TUI.
- *
- * Same technique as the disk guard: `DeepRequired` forces the fixture to
- * name every field at compile time, so a new optional breaks the build here
- * until it is listed, and the assertion then goes red until `serializeTask`
- * carries it.
- */
-
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { serializeTask } from "@sma1lboy/rove-daemon/daemon/serialize-task"
@@ -33,14 +9,6 @@ type DeepRequired<T> = {
     : DeepRequired<NonNullable<T[K]>>
 }
 
-/** Every field the wire shape can carry, each with a distinguishable value. */
-/**
- * `origin` is excluded on purpose. It is the ONE field on a task that no
- * daemon ever produces and no store ever keeps: the client stamps it while
- * merging several machines' task lists (`machines/hub.ts`), so a round-trip
- * guard demanding it survive would be asserting the opposite of the design.
- */
-/** `repoId` too: the daemon derives it from the repo on disk (`repo-id.ts`), not from a task field. */
 const FULL: DeepRequired<Omit<SerializedTask, "origin" | "repoId">> = {
   id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
   title: "wire fixture",
@@ -180,8 +148,6 @@ describe("serializeTask", () => {
   })
 
   it("carries the observed language, which a daemon restart would otherwise erase", () => {
-    // The failure this file exists for: persisted fine, invisible to every
-    // RPC reader, so injected prompts silently revert to English.
     expect(serializeTask({ ...FULL, observedLanguage: "zh" } as unknown as Task).observedLanguage).toBe("zh")
     expect(serializeTask({ ...FULL, observedLanguage: undefined } as unknown as Task).observedLanguage).toBeUndefined()
   })

@@ -7,14 +7,7 @@ import {
 } from "@sma1lboy/rove-core/engine/claude-code-local/hook-adapter.ts"
 import { describe, expect, it } from "vitest"
 
-/**
- * The ONLY place Claude Code hook event names live. These lock the
- * vendor→neutral mapping shape + the non-clobbering merge. Activity hooks are
- * now GLOBAL + cwd-based (no `--task-id`): one block in ~/.claude makes every
- * Claude session report, and the daemon maps each hook's cwd to a task.
- */
 describe("buildClaudeHooks", () => {
-  // Inject a fixed invocation so the test doesn't depend on the dev/prod CLI resolver.
   const hooks = buildClaudeHooks(["rove"]) as Record<string, Array<{ matcher?: string; hooks: { command: string }[] }>>
 
   it("points each hook at `rove hook <verb>` with NO task id (bare argv — one command in sh, cmd and PowerShell)", () => {
@@ -26,10 +19,6 @@ describe("buildClaudeHooks", () => {
   })
 
   it("scopes the Notification hook to permission prompts + question dialogs", () => {
-    // Two matcher-scoped groups on ONE event — permission prompts and
-    // elicitation (question) dialogs both report awaiting-input; NOT
-    // idle_prompt, which fires for any resting prompt and would escalate
-    // every idle session (turn_complete already covers "done, look at me").
     expect(hooks.Notification.map((g) => g.matcher)).toEqual(["permission_prompt", "elicitation_dialog"])
     expect(hooks.Notification.map((g) => g.hooks[0].command)).toEqual([
       expect.stringContaining("hook awaiting-input"),
@@ -51,13 +40,6 @@ describe("activityDetailFromPayload", () => {
   })
 })
 
-/**
- * Session identity extraction — Claude pipes `session_id`/`transcript_path`
- * on every hook payload; this is what lets rove pin a live sessionId per
- * task/tab, including user-typed `claude` sessions it never spawned. Type
- * guards matter: a malformed payload must yield undefined, never throw
- * (hooks run on every turn boundary machine-wide).
- */
 describe("sessionFromPayload", () => {
   const adapter = new ClaudeHookAdapter()
 
@@ -91,13 +73,9 @@ describe("mergeActivityHooks (global, cwd-based)", () => {
       model: "opus",
     }
     const out = mergeActivityHooks(userSettings, true, ["rove"]) as SettingsShape
-    expect(out.model).toBe("opus") // untouched
-    // The user's PostToolUse group is preserved; rove's tool-post group is
-    // appended beside it (the pure merge installs the full map — the tool
-    // family gate lives in JsonHookAdapter.installActivityHooks).
+    expect(out.model).toBe("opus")
     expect((out.hooks?.PostToolUse as unknown[])[0]).toEqual(userSettings.hooks.PostToolUse[0])
     expect(JSON.stringify(out.hooks?.PostToolUse)).toContain("tool-post")
-    // rove's Stop coexists with the user's Stop hook (both kept).
     expect(JSON.stringify(out.hooks?.Stop)).toContain("turn-complete")
     expect(JSON.stringify(out.hooks?.Stop)).toContain("user-old-stop")
     expect(out.hooks?.Stop).toHaveLength(2)
@@ -110,9 +88,6 @@ describe("mergeActivityHooks (global, cwd-based)", () => {
   })
 
   it("replaces LEGACY unquoted `rove hook <verb>` entries too, keeping user hooks", () => {
-    // Early rove wrote hook commands unquoted (`rove hook turn-complete`); the
-    // quoted-marker-only recognizer left them behind on every upgrade, so each
-    // Claude event fired rove's hook twice. They must be treated as rove's own.
     const legacy = {
       hooks: {
         Stop: [
@@ -125,11 +100,9 @@ describe("mergeActivityHooks (global, cwd-based)", () => {
       },
     }
     const out = mergeActivityHooks(legacy, true, ["rove"]) as SettingsShape
-    expect(out.hooks?.Stop).toHaveLength(2) // fresh rove entry + the user's, legacy dropped
+    expect(out.hooks?.Stop).toHaveLength(2)
     expect(JSON.stringify(out.hooks?.Stop)).toContain("user-old-stop")
     expect(JSON.stringify(out.hooks?.Stop)).toContain('"rove hook turn-complete"')
-    // The legacy permission_prompt entry is REPLACED, not duplicated: exactly
-    // the two fresh matcher-scoped groups carry the command afterwards.
     const notification = (out.hooks as Record<string, { matcher?: string }[] | undefined>).Notification
     expect(notification?.map((g) => g.matcher)).toEqual(["permission_prompt", "elicitation_dialog"])
     expect((JSON.stringify(out.hooks).match(/"rove hook awaiting-input"/g) ?? []).length).toBe(2)
@@ -160,8 +133,8 @@ describe("mergeWorktreeSyncHook (external worktree sync)", () => {
       model: "opus",
     }
     const out = mergeWorktreeSyncHook(userSettings, "rove hook worktree-created") as SettingsShape
-    expect(out.model).toBe("opus") // untouched
-    expect(out.hooks?.PostToolUse).toEqual(userSettings.hooks.PostToolUse) // untouched
+    expect(out.model).toBe("opus")
+    expect(out.hooks?.PostToolUse).toEqual(userSettings.hooks.PostToolUse)
     expect(JSON.stringify(out.hooks?.WorktreeCreate)).toContain("worktree-created")
   })
 
@@ -187,23 +160,13 @@ describe("mergeWorktreeSyncHook (external worktree sync)", () => {
     const both = mergeWorktreeSyncHook(withActivity, "rove hook worktree-created") as SettingsShape
     expect(both.hooks?.Stop).toHaveLength(1)
     expect(both.hooks?.WorktreeCreate).toHaveLength(1)
-    // Removing one leaves the other intact.
     const noSync = mergeWorktreeSyncHook(both, null) as SettingsShape
     expect(noSync.hooks?.Stop).toHaveLength(1)
     expect(noSync.hooks?.WorktreeCreate).toBeUndefined()
   })
 })
 
-/**
- * The PostToolUse(Bash) watch observer, which a registered
- * `~/.claude/settings.json` can still carry: it does nothing but spawn a
- * ~170ms `rove hook` process on EVERY Bash call of every session
- * machine-wide. Nothing installs it, so these tests cover the only direction
- * that matters: getting it back OUT of files that have it, without disturbing
- * anything the user or another tool put there.
- */
 describe("removeWorktreeWatchHook (PostToolUse observer)", () => {
-  /** What a registered user's settings.json actually holds, verbatim. */
   const REGISTERED = {
     matcher: "Bash",
     hooks: [{ type: "command", command: "'rove' 'hook' 'worktree-created'" }],
@@ -211,7 +174,7 @@ describe("removeWorktreeWatchHook (PostToolUse observer)", () => {
 
   it("removes the hook from an already-registered user's settings", () => {
     const out = removeWorktreeWatchHook({ hooks: { PostToolUse: [REGISTERED] } }) as SettingsShape
-    expect(out.hooks).toBeUndefined() // sole entry gone → empty key dropped
+    expect(out.hooks).toBeUndefined()
   })
 
   it("is a no-op on a fresh install (no hooks at all)", () => {
@@ -220,8 +183,6 @@ describe("removeWorktreeWatchHook (PostToolUse observer)", () => {
   })
 
   it("leaves OTHER tools' PostToolUse hooks and unrelated keys alone", () => {
-    // A hand-edited settings.json: other tools register Bash PostToolUse hooks
-    // in the same array. Removing ours must not touch theirs.
     const handEdited = {
       hooks: {
         PostToolUse: [
@@ -262,13 +223,6 @@ describe("removeWorktreeWatchHook (PostToolUse observer)", () => {
   })
 })
 
-/**
- * A hook is a subprocess of the session that fired it, so it inherits that
- * session's `CLAUDE_CODE_SESSION_ATTENDED` stamp. That flag is the only signal
- * anywhere that separates a nested headless engine from the tab it was
- * launched inside: both run in the same worktree, and both inherit the tab's
- * `ROVE_TAB_ID`.
- */
 describe("ClaudeHookAdapter.isUnattendedSession", () => {
   const adapter = new ClaudeHookAdapter()
 
@@ -276,15 +230,10 @@ describe("ClaudeHookAdapter.isUnattendedSession", () => {
     expect(adapter.isUnattendedSession({ CLAUDE_CODE_SESSION_ATTENDED: "0" })).toBe(true)
   })
 
-  // An older Claude sets nothing. Reading that as "unattended" would take
-  // every badge dark on a version gap, so only an explicit "0" counts.
   it("keeps reporting when the engine stamps nothing", () => {
     expect(adapter.isUnattendedSession({})).toBe(false)
   })
 
-  // CLAUDE_CODE_CHILD_SESSION reads like the discriminator and is not one:
-  // Claude sets it on EVERY subprocess, so an attended session's own Bash tool
-  // calls carry it. Gating on it would silence the tab the user is sitting in.
   it("does not mistake a child-process marker for an unattended session", () => {
     expect(adapter.isUnattendedSession({ CLAUDE_CODE_CHILD_SESSION: "1", CLAUDE_CODE_SESSION_ATTENDED: "1" })).toBe(
       false,

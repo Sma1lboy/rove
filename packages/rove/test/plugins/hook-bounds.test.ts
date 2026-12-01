@@ -1,10 +1,3 @@
-/**
- * What the host does with a hook that misbehaves, and what it watches to
- * notice an author's edit. Every case here was a measured production failure
- * against a real daemon before the fix, so each one asserts the observable a
- * plugin author would have checked and found empty.
- */
-
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -31,7 +24,6 @@ async function waitFor(predicate: () => boolean, ms = 10_000): Promise<void> {
   }
 }
 
-/** A registry with one linked, enabled plugin at `root`. */
 function register(home: string, id: string, root: string): void {
   mkdirSync(join(home, ".rove"), { recursive: true })
   savePluginRegistry(
@@ -78,9 +70,6 @@ function alive(pid: number): boolean {
 }
 
 describe("hook deadline", () => {
-  // The hook backgrounds a sleep and waits on it, so the shell does NOT exec:
-  // signalling the child alone would leave the sleep behind, which is exactly
-  // how four fires of a hanging hook left eight live processes.
   const HANGING = `
 id = "example.hang"
 name = "Hang"
@@ -108,19 +97,15 @@ command = ["sh", "-c", "sleep 60 </dev/null & printf %s \\"$!\\" > grandchild.pi
     })
     host.start()
     try {
-      host.handleChannel(snapshotEvent(["a"])) // baseline
+      host.handleChannel(snapshotEvent(["a"]))
       host.handleChannel(snapshotEvent(["a", "b"]))
 
-      // The record an author checks. It used to arrive only on close, so a
-      // hook that never closed produced "(no runs logged yet)" forever.
       await waitFor(() => logRecords("example.hang", home).some((r) => r.phase === "running"))
 
       const pid = Number(readFileSync(join(root, "grandchild.pid"), "utf8"))
       expect(alive(pid)).toBe(true)
 
       await waitFor(() => logRecords("example.hang", home).some((r) => r.timedOut === true))
-      // SIGKILL went to the group, so the grandchild the shell left behind is
-      // gone too — not merely the shell the host spawned.
       await waitFor(() => !alive(pid))
       expect(lines.some((l) => l.includes("killed after 900ms"))).toBe(true)
     } finally {
@@ -150,9 +135,6 @@ command = ["sh", "-c", "sleep 60 </dev/null & printf %s \\"$!\\" > grandchild.pi
     })
     const pid = Number(readFileSync(join(root, "grandchild.pid"), "utf8"))
 
-    // A two-minute deadline must not become a two-minute `rove daemon stop`:
-    // the leaked children hold the daemon's stdout/stderr pipes, so a daemon
-    // that leaves them running cannot exit at all.
     const startedAt = Date.now()
     await host.stop()
     expect(Date.now() - startedAt).toBeLessThan(5_000)
@@ -195,9 +177,6 @@ command = ["sh", "-c", "printf teardown > teardown.txt"]
     })
     host.start()
     try {
-      // The documented dev loop is "edit the manifest, watch the hook fire".
-      // Only the registry used to be watched, so this hook never fired and
-      // `rove plugin log` stayed empty with no warning anywhere.
       writeFileSync(
         join(root, "rove-plugin.toml"),
         `${BASE}\n[[events]]\non = "task.created"\ncommand = ["sh", "-c", "printf hot > hot.txt"]\n`,
@@ -226,12 +205,8 @@ command = ["sh", "-c", "printf teardown > teardown.txt"]
     })
     host.start()
     try {
-      // A TOML typo is a health problem, not a lifecycle transition: teardown
-      // must not run — a plugin that unregisters a webhook on plugin.disabled
-      // would do it because the author fat-fingered a bracket.
       writeFileSync(join(root, "rove-plugin.toml"), `${BASE}\n[[events\n`)
       await waitFor(() => lines.some((l) => l.includes("manifest unreadable")))
-      // A hook that must NOT run emits nothing to await; give a wrongly spawned teardown time to write.
       await new Promise((r) => setTimeout(r, 400))
       expect(read(root, "teardown.txt")).toBe("")
     } finally {

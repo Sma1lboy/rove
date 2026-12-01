@@ -1,9 +1,3 @@
-/**
- * The experimental `layerfs` backend through the Orchestrator. Only the outside world (sudo, the LayerFS CLI,
- * docker) is a fake, and it holds LayerFS's real invariants: unmounting under a live bind leaves the Sandbox stuck,
- * a bind with a process in it refuses umount, and a dirty Workspace refuses unmount without discard.
- */
-
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -21,11 +15,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const CLI = "/opt/layerfs/cli.js"
 
-/** LayerFS + docker as one process-free model, keyed the way the real CLI answers. */
 class FakeRunner {
   sudo = true
   stuck = false
-  readonly binds = new Map<string, string>() // host path inside the container -> /workspaces/N
+  readonly binds = new Map<string, string>()
   readonly busy = new Set<string>()
   readonly mounts = new Map<string, { branch: string; dirty: boolean; head?: string }>()
   readonly log: string[] = []
@@ -202,7 +195,7 @@ describe("layerfs workspace backend", () => {
     await expect(orch.deleteTask(id)).rejects.toThrow(/uncommitted|untracked/)
     expect(store.get(id)?.deletion).toBeUndefined()
     await orch.takeCheckpoint(id)
-    fake.busy.add(dir) // a leftover process in the directory is killed, not left pinning the bind
+    fake.busy.add(dir)
     await orch.deleteTask(id)
     expect(fake.stuck).toBe(false)
     expect(fake.log.indexOf("umount")).toBeLessThan(fake.log.lastIndexOf("lfs workspace unmount"))

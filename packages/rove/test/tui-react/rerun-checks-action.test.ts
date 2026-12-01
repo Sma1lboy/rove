@@ -1,8 +1,3 @@
-/**
- * "Re-run failed checks" outcome → toast tone. The daemon is injected; the
- * `gh` side is `test/daemon/pr-rerun-checks.test.ts`.
- */
-
 import type { RerunFailedChecksResult } from "@sma1lboy/rove-client/client/remote-orchestrator-writes.ts"
 import { describe, expect, test } from "vitest"
 import { rerunChecksAction } from "../../src/tui-react/workspace/rerun-checks-action"

@@ -1,5 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/** No folder heads the New task repo picker and submits a session in no project. */
 
 import { expect, test } from "bun:test"
 import { execSync } from "node:child_process"
@@ -61,10 +60,8 @@ async function press(h: Awaited<ReturnType<typeof mount>>, key: "down" | "enter"
 test("opened without a project, the picker leads with No folder and a project is picked by keyboard", async () => {
   const otter = repo("otter")
   const h = await mount("", [otter])
-  // No branch applies to No folder, so its chip is absent until a project is picked.
   expect(await h.frame()).not.toContain(" main ")
 
-  // Chip invites picking a folder while the picker itself still leads with `No folder`.
   await click(h, "Choose folder")
   const rows = (await h.frame()).split("\n")
   expect(rows.findIndex((line) => line.includes("▸ No folder"))).toBeLessThan(
@@ -74,7 +71,6 @@ test("opened without a project, the picker leads with No folder and a project is
   await press(h, "down")
   await press(h, "enter")
   expect(await h.frame()).toContain(" main ")
-  // A project goes on to its branch, then Create.
   await press(h, "enter", 2)
   expect(h.submitted).toEqual([expect.objectContaining({ repo: otter, baseRef: "main" })])
   act(() => h.destroy())

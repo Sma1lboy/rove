@@ -1,15 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Moving a card WITHOUT the drawer: right-click → pick a status → the store
- * write.
- *
- * `kanban-status-write.test.tsx` covers the drawer's route to the same
- * `setStatus` op. This covers the one the board grew so a five-session day
- * doesn't cost four keystrokes per card, and it drives a REAL right-click
- * through the renderer for the reason the sidebar's menu test does: the risky
- * part is not the menu, it is whether button 2 survives the mouse pipeline
- * onto a card that also owns a left-click select/open handler.
- */
 
 import { expect, test } from "bun:test"
 import { KanbanPage } from "../../src/bundled-plugins/kanban/kanban-page"
@@ -18,8 +7,6 @@ import { act, isolateHome, renderComponent, settle, waitForFrameText } from "./h
 isolateHome()
 
 const REPO = "/repos/rove"
-// Short enough to stay on ONE line inside the card: the title wraps at the
-// lane width, and a needle split across two rows has no single click target.
 const STORY = { id: 1, title: "Retry loop", status: "open", created: "2026-08-01", body: "" }
 const RIGHT = 2
 
@@ -54,14 +41,12 @@ async function mount() {
   return { ...handle, mutations }
 }
 
-/** Screen row of the first line containing `needle`. */
 function lineOf(text: string, needle: string): number {
   const at = text.split("\n").findIndex((line) => line.includes(needle))
   expect(at).toBeGreaterThan(-1)
   return at
 }
 
-/** Screen column of `needle` on its own line. */
 function columnOf(text: string, needle: string): number {
   const line = text.split("\n").find((entry) => entry.includes(needle)) ?? ""
   return line.indexOf(needle)
@@ -69,7 +54,6 @@ function columnOf(text: string, needle: string): number {
 
 async function openMenu() {
   const handle = await mount()
-  // The board loads its cards asynchronously; one settle is not enough on a loaded runner.
   const before = await waitForFrameText(handle.frame, STORY.title, { timeoutMs: 2_000 })
   const row = lineOf(before, STORY.title)
   await act(async () => {
@@ -82,8 +66,6 @@ async function openMenu() {
 test("right-clicking a card offers every status except the one it is already in", async () => {
   const { frame } = await openMenu()
   const shown = await waitForFrameText(frame, "status → doing", { timeoutMs: 2_000 })
-  // `open` is the card's CURRENT status, so picking it would write nothing —
-  // its absence is also what tells you which one you are on.
   expect(shown).toContain("status → doing")
   expect(shown).toContain("status → hold")
   expect(shown).toContain("status → done")
@@ -92,19 +74,13 @@ test("right-clicking a card offers every status except the one it is already in"
 
 test("picking a status writes it as a setStatus op", async () => {
   const { frame, mockInput, mutations } = await openMenu()
-  // The menu opens on its first entry (`doing`); enter fires it. No new
-  // chord — up/down/enter/escape are what every popup already answers to.
   act(() => mockInput.pressEnter())
   await settle()
   expect(mutations).toEqual([{ type: "setStatus", id: 1, status: "doing" }])
-  // And the menu is gone: it closes BEFORE dispatching, so it can't hang over
-  // a board the reload has re-shuffled underneath it.
   expect(await frame()).not.toContain("status → doing")
 })
 
 test("a right-click never falls through to the card's open handler", async () => {
-  // The right-click branch lives inside the card's existing onMouseUp, so a
-  // missing early return would ALSO open the detail drawer underneath.
   const { frame } = await openMenu()
   expect(await frame()).not.toContain("STATUS")
 })

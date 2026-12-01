@@ -1,9 +1,3 @@
-/**
- * Plain `send` against a real daemon: a paste is text plus Enter, and Enter into a menu approves its
- * highlighted option. A stray turn-complete reported while the menu is still drawn must not make the tab
- * look sendable (the queue refuses the same edge).
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { afterEach, describe, expect, it } from "vitest"
 import { recordingDelivery, stubRuntime, taskFixture } from "../cli/api-handler-fixtures.ts"
@@ -45,7 +39,6 @@ describe("plain send at an approval menu", () => {
     await expect(stray.run).rejects.toMatchObject({ code: "AWAITING_PERMISSION" })
     expect(stray.delivery.calls).toHaveLength(0)
 
-    // The menu was answered: the engine works and finishes, so the rest is confirmed.
     await report("turn-start")
     await report("turn-complete")
     const settled = await send()

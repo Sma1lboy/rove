@@ -1,19 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * `s` must not mark review notes sent when nothing was delivered.
- *
- * This is the failure that photographs as success: the send closure returned
- * `undefined` whether it pasted or not, so a task with no engine session had
- * its whole batch marked sent — footer `0 unsent`, warning paint cleared, notes
- * unrecoverable. A frame that looks right is exactly the symptom, so the
- * assertion is the footer count after the keypress, plus the toast that now
- * says why.
- *
- * The overlay is mounted directly rather than through `PreviewScreen`: the
- * screen's data comes from `loadPreviewData` against a real worktree, which
- * would make this a filesystem test of something that is purely a delivery
- * contract.
- */
 
 import { afterAll, expect, test } from "bun:test"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
@@ -48,8 +33,6 @@ function memoryKv(): DiffCommentsKv & { read: () => readonly DiffComment[] } {
   }
 }
 
-/** The overlay over a real `<diff>`, with the same kv-backed review the
- *  workspace builds. `tick` stands in for the KV context's re-render. */
 function ReviewHarness(props: { kv: DiffCommentsKv; deliver: boolean; focused?: boolean; relPath?: string }) {
   const diffRef = useRef<DiffRenderable | null>(null)
   const [, setTick] = useState(0)
@@ -92,14 +75,11 @@ function ReviewHarness(props: { kv: DiffCommentsKv; deliver: boolean; focused?: 
         />
       </box>
       {footer}
-      {/* The provider only queues; the overlay is what paints — and "did the
-          user see it" is the assertion this file exists for. */}
       <ToastOverlay />
     </box>
   )
 }
 
-/** `c` → the shared note dialog → text → enter. */
 async function writeNote(
   handle: Awaited<ReturnType<typeof renderComponent>>,
   body: string,
@@ -112,11 +92,6 @@ async function writeNote(
   await act(async () => {
     await handle.mockInput.typeText(body)
   })
-  // The dialog commits its submit through a state update outside React's event
-  // system, so the old `settle(150)` was a bet on when that landed. When it lost,
-  // the next frame still showed the OPEN note dialog and a `notes: 0` footer —
-  // the CI failure. `act` flushes the commit; the closed prompt is then the
-  // observable proof it happened, not the clock.
   await act(async () => {
     handle.mockInput.pressEnter()
   })
@@ -137,11 +112,7 @@ test("s keeps the notes unsent and says why when there is no engine session", as
   await act(async () => {
     await handle.mockInput.typeText("s")
   })
-  // Wait for the refusal to paint, THEN assert the count. Asserting the
-  // unchanged count first would pass on a frame where `s` had not been
-  // handled at all — the same clock bet, silently inverted into a false green.
   expect(await waitForFrameText(handle.frame, "No engine session")).toContain("No engine session")
-  // The note survived and is still pending — the count is the whole assertion.
   expect(await handle.frame()).toContain("notes: 1 · 1 unsent")
   expect(unsentComments(kv.read())).toHaveLength(1)
 })
@@ -180,16 +151,12 @@ test("x drops the note under the cursor", async () => {
   expect(kv.read()).toHaveLength(0)
 })
 
-/* --------- `r` reloads the tab that is meant to stay open --------- */
-
 const scratch = mkdtempSync(join(tmpdir(), "rove-preview-reload-"))
 afterAll(() => {
   rmSync(scratch, { recursive: true, force: true })
 })
 
 test("r re-reads the file the diff tab is showing", async () => {
-  // The workspace diff tab is documented as something you keep open while the
-  // engine works, so its contents go stale under you. The load was one-shot.
   writeFileSync(join(scratch, "note.txt"), "FIRST CONTENT\n")
   const { frame, mockInput } = await renderComponent(
     <PreviewScreen worktree={scratch} relPath="note.txt" focused={true} onClose={() => {}} />,
@@ -198,7 +165,6 @@ test("r re-reads the file the diff tab is showing", async () => {
   await waitForFrameText(frame, "FIRST CONTENT")
 
   writeFileSync(join(scratch, "note.txt"), "SECOND CONTENT\n")
-  // Without the reload tick the frame keeps the first read forever.
   expect(await frame()).not.toContain("SECOND CONTENT")
 
   mockInput.typeText("r")
@@ -206,8 +172,6 @@ test("r re-reads the file the diff tab is showing", async () => {
 })
 
 test("the footer offers the focus chord instead of chords that cannot fire", async () => {
-  // `d` opens the diff without stealing focus (deliberate), but the review
-  // bindings need this pane focused — so every key the hint listed was inert.
   const kv = memoryKv()
   const unfocused = await renderComponent(<ReviewHarness kv={kv} deliver={false} focused={false} />, {
     width: 80,

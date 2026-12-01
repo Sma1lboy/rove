@@ -1,5 +1,3 @@
-/** Tests for `rove api web <tab|nav|snap|batch|eval|fetch|handoff>`: argv normalization and local IPC round-trips. */
-
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { type Server, createServer } from "node:net"
 import { tmpdir } from "node:os"

@@ -1,14 +1,6 @@
 import { readTextWithTimeout } from "@sma1lboy/rove-api/cli/hook-cmd.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-/**
- * `readTextWithTimeout` is the stdin-race helper behind `readStdinPayload`. The
- * regression it pins (perf): the fallback timer was never cleared, so even when
- * stdin resolved instantly the process couldn't exit until the 500ms timer
- * fired — and `rove hook` runs on every Bash tool call + turn boundary of every
- * Claude session machine-wide. The contract: when the reader wins the race, the
- * timer is cleared, so no pending timer is left to keep the event loop alive.
- */
 describe("readTextWithTimeout timer hygiene", () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
@@ -16,8 +8,6 @@ describe("readTextWithTimeout timer hygiene", () => {
   it("clears the fallback timer once the reader wins, leaving no pending timers", async () => {
     const result = await readTextWithTimeout(async () => "payload", 500)
     expect(result).toBe("payload")
-    // The crux: if the 500ms timer were still pending, the count would be 1 and
-    // the real process would idle-wait ~500ms after the work is done.
     expect(vi.getTimerCount()).toBe(0)
   })
 

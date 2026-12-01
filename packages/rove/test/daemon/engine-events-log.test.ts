@@ -22,7 +22,6 @@ describe("EngineEventLog", () => {
     for (let i = 0; i < PER_TASK_CAP + 5; i++) log.append("t1", event(`e${i}`))
     const kinds = log.recent("t1").map((e) => e.kind)
     expect(kinds).toHaveLength(PER_TASK_CAP)
-    // The five oldest fell off the front; the newest is last.
     expect(kinds[0]).toBe("e5")
     expect(kinds.at(-1)).toBe(`e${PER_TASK_CAP + 4}`)
   })
@@ -35,21 +34,14 @@ describe("EngineEventLog", () => {
 
   it("evicts the least-recently-appended task, never an actively-appended one", () => {
     const log = new EngineEventLog()
-    // Fill exactly to the ceiling: task-0 .. task-(CAP-1), oldest first.
     for (let i = 0; i < TASK_CAP; i++) log.append(`task-${i}`, event("seed"))
 
-    // Re-touch task-0 — the one whose FIRST append was oldest. A FIFO-by-first
-    // -seen buffer (the bug) would still evict it next; a recency LRU must not.
     log.append("task-0", event("active"))
 
-    // A brand-new task pushes the map one over the ceiling, forcing one eviction.
     log.append("fresh", event("hello"))
 
-    // task-0 survived because it was just touched; its feed is intact.
     expect(log.recent("task-0").map((e) => e.kind)).toEqual(["seed", "active"])
-    // task-1 — now the least-recently-appended — is the one dropped.
     expect(log.recent("task-1")).toEqual([])
-    // The newcomer is retained.
     expect(log.recent("fresh").map((e) => e.kind)).toEqual(["hello"])
   })
 

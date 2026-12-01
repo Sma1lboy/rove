@@ -75,7 +75,6 @@ describe("PureTUI prefix settings", () => {
       "linux",
     )
 
-    // The valid "n" survives; only the impossible ctrl+shift+z is dropped.
     expect(extracted.entries).toEqual([{ id: "chat.tab.new", keys: ["n"] }])
     expect(extracted.warnings.join("\n")).toContain("ctrl+shift+z")
     expect(extracted.warnings.join("\n")).not.toContain("keeping the default")
@@ -89,7 +88,6 @@ describe("PureTUI prefix settings", () => {
       "linux",
     )
 
-    // No valid chord survived, so the id is not overridden and the default holds.
     expect(extracted.entries).toEqual([])
     expect(extracted.warnings.join("\n")).toContain("no valid chords — keeping the default")
   })

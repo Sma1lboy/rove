@@ -1,20 +1,3 @@
-/**
- * Quiet backoff — the collector's fourth guard, on a different axis from
- * the three that defend against a SLOW repo (in-flight dedupe, timeout +
- * hard backoff, adaptive cadence). This one defends against an UNCHANGED
- * one: 19 idle tasks were costing 1280 `git` processes per 62 seconds to
- * publish 19 frames.
- *
- * The rule under test: skip the spawns ONLY when the change probe read
- * cleanly, read the same thing as at the last run's start, no engine is
- * working in that worktree, and the safety poll is not yet due. The probe
- * cannot see a content edit (see worktree-probe.ts), so every other case has
- * to fall through and poll — that is what makes the optimisation safe.
- *
- * Only `Date` is faked: the collector's run completions are real promises,
- * so faking `setTimeout` would stall `settle()`.
- */
-
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import { WorktreeChangesCollector } from "@sma1lboy/rove-daemon/daemon/worktree-changes-collector"
@@ -33,8 +16,6 @@ function task(id: string): Task {
   } as Task
 }
 
-/** Cadence with a zero floor, so only the quiet backoff can hold a tick off. */
-// durationFactor 0: these tests tick again at once, and a run that took 1 ms must not decline that tick.
 const FAST = { timeoutMs: 1_000, slowRetryMs: 1_000, minIntervalMs: 0, durationFactor: 0 }
 const QUIET_MS = 10_000
 
@@ -49,7 +30,6 @@ interface HarnessOptions {
 }
 
 function harness(opts: HarnessOptions) {
-  /** Runs per worktree path — "did it spawn?" as a number. */
   const runs = new Map<string, number>()
   const collector = new WorktreeChangesCollector({ listTasks: () => opts.tasks ?? [task("a")] }, new DaemonEventBus(), {
     cadence: FAST,
@@ -62,7 +42,6 @@ function harness(opts: HarnessOptions) {
       return { added: 1, deleted: 0 }
     },
   })
-  /** Tick at an absolute fake time and let the run settle. */
   const tickAt = async (at: number): Promise<void> => {
     vi.setSystemTime(at)
     collector.tick()
@@ -89,8 +68,6 @@ describe("worktree-changes quiet backoff", () => {
     for (let t = 1_000; t <= 9_000; t += 1_000) await h.tickAt(t)
     expect(h.runs()).toBe(1)
 
-    // Past the safety interval it polls anyway: the probe cannot see a
-    // content edit, so the relaxed poll is what keeps the counts honest.
     await h.tickAt(QUIET_MS + 1)
     expect(h.runs()).toBe(2)
   })

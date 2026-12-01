@@ -29,7 +29,6 @@ export interface RecordedHandlerEffects {
   readonly issueCalls: Array<{ method: string; repo: unknown; op?: unknown }>
   readonly noteCalls: Array<{ method: string; repo: unknown; note?: unknown }>
   readonly cleared: string[]
-  /** `(taskId, tabId)` pairs the `tab.closed` sweep cleared. */
   readonly clearedTabs: Array<{ taskId: string; tabId: string }>
   readonly inboxRecords: Array<{ taskId: string; kind: string; detail?: unknown; tabId?: string }>
   readonly inboxDeleted: Array<{ taskId: string; tabId: string | null; at?: number }>
@@ -37,17 +36,10 @@ export interface RecordedHandlerEffects {
   readonly inboxTaskDeleted: string[]
   readonly deletions: string[]
   stopped: number
-  /** Reasons `daemon.stop` passed to `stopSoon`, in order (protocol v5). */
   stopReasons: string[]
   idleReevaluations: number
 }
 
-/**
- * Build a handler context around a partial fake Orchestrator — no socket.
- * Two non-orchestrator keys are read off the same bag for the field-note
- * store fake: `notes` (what `note.list` returns) and `noteAppendThrows`
- * (drive the persist-failure path).
- */
 export function fakeCtx(orch: Record<string, unknown> = {}): {
   ctx: DaemonHandlerContext
   rec: RecordedHandlerEffects
@@ -70,21 +62,14 @@ export function fakeCtx(orch: Record<string, unknown> = {}): {
   }
   const ctx: DaemonHandlerContext = {
     runtime: daemonRuntime,
-    // `getTask` is on the real DaemonOrchestrator contract; defaulted here so
-    // every handler test inherits it (the deletion audit reads the task before
-    // the index drops it). A test that cares supplies its own.
     orch: {
       listTasks: () => [],
       getTask: () => undefined,
-      // Checkpoint behavior has its own suite (daemon-checkpoint.test.ts); other tests never snapshot.
       canCheckpoint: () => false,
       ...orch,
     } as unknown as Orchestrator,
     bus: {
       publish: (channel: string, payload: unknown) => rec.published.push({ channel, payload }),
-      // `debug.inspect` reads the bus's last-value cache; the fake keeps the
-      // same shape so a handler that asks for it gets an empty replay rather
-      // than a TypeError.
       snapshot: () => rec.published.map(({ channel, payload }) => ({ channel, payload })),
     } as unknown as DaemonEventBus,
     activity: {
@@ -116,7 +101,6 @@ export function fakeCtx(orch: Record<string, unknown> = {}): {
         return Promise.resolve()
       },
     } as unknown as AttentionInboxStore,
-    // No armed deliveries: engine events find nothing awaiting.
     deliveries: {
       awaitingFor: () => undefined,
       awaitingOn: () => [],
@@ -124,14 +108,11 @@ export function fakeCtx(orch: Record<string, unknown> = {}): {
       noteTurnStart: () => Promise.resolve(),
       dismiss: () => Promise.resolve(undefined),
     } as unknown as DeliveriesStore,
-    // Gate behavior has its own suite (gates.test.ts, real store); this keeps task.delete's withdraw call alive.
     gates: { withdrawTask: () => Promise.resolve() } as unknown as GatesStore,
     deletions: {
       enqueue: (taskId: string) => rec.deletions.push(taskId),
     },
     checkpoints: new CheckpointQueue(),
-    // A cache that never fetches: handler tests exercise the RPC surface,
-    // not the probe cadence (quota-usage-cache has its own suite).
     quotaUsage: {
       peek: () => null,
       get: () => Promise.resolve(null),
@@ -146,17 +127,11 @@ export function fakeCtx(orch: Record<string, unknown> = {}): {
         rec.issueCalls.push({ method: "mutate", repo, op })
         return { repoRoot: String(repo), exists: true, nextId: 2, issues: [] }
       },
-      // `task.delete` clears the deleted task's issue link. Returning a state
-      // (not null) keeps the snapshot-publish path covered by default; a test
-      // that wants the "nothing linked" branch supplies its own fake.
       unlinkTask: async (repo: unknown, taskId: unknown) => {
         rec.issueCalls.push({ method: "unlinkTask", repo, op: { taskId } })
         return { repoRoot: String(repo), exists: true, nextId: 2, issues: [] }
       },
     } as unknown as IssuesStore,
-    // Field-note store fake. `appendThrows` lets a test drive the
-    // persist-failure path — filing must degrade to routing-only, never
-    // error the agent that filed the note.
     notes: {
       list: async (repo: unknown) => {
         rec.noteCalls.push({ method: "list", repo })
@@ -167,9 +142,6 @@ export function fakeCtx(orch: Record<string, unknown> = {}): {
         if (orch.noteAppendThrows) throw new Error("disk on fire")
       },
     } as unknown as NotesStore,
-    // Empty schedule store: automation behavior has its own suites
-    // (automations-store / automation-runner), so handler tests only need the
-    // surface to exist.
     automations: {
       list: () => [],
       get: () => undefined,
@@ -182,14 +154,10 @@ export function fakeCtx(orch: Record<string, unknown> = {}): {
       advanceNextRun: async () => null,
       markSessionCompacted: async () => {},
     } as unknown as AutomationsStore,
-    // Never hits `gh`: work-item behavior has its own suite.
     workItems: { list: async () => [], clear: () => {} } as unknown as WorkItemCache,
     selfLink: { request: async () => ({}) } as unknown as DaemonRpcClient,
     tabCloses: new TabCloseBroker(),
     graphics: new GraphicsImageIds(),
-    // The REAL store: it is in-memory and its only dependency is a bus with
-    // `publish`, which the fake above already is — a double would just be a
-    // second copy of the TTL arithmetic to keep in sync.
     rowTokens: new RowTokenStore({
       publish: (channel: string, payload: unknown) => rec.published.push({ channel, payload }),
       // biome-ignore lint/suspicious/noExplicitAny: one narrow test-double seam.
@@ -199,9 +167,6 @@ export function fakeCtx(orch: Record<string, unknown> = {}): {
       socketPath: "/tmp/fake/daemon.sock",
       pid: 4242,
       guiCount: () => 1,
-      // One attached GUI in a terminal that reports 16x34 cells — the size
-      // Ghostty answered in the feasibility probes. A test that wants the
-      // no-capability or disagreement branch overrides `guiCellSizes`.
       guiCellSizes: () => (orch.guiCellSizes as CellPixelSize[] | undefined) ?? [{ width: 16, height: 34 }],
       clientCount: () => 1,
       stopSoon: async (reason?: string) => {
@@ -217,11 +182,6 @@ export function fakeCtx(orch: Record<string, unknown> = {}): {
   return { ctx, rec }
 }
 
-/**
- * Task fixture + wire snapshot + the dispatch shim, shared by the two
- * registry suites (`handlers.test.ts` and `handlers-task-crud.test.ts`).
- * They live here rather than in either suite so neither imports the other.
- */
 export const TASK: Task = {
   id: "t1",
   title: "demo task",
@@ -235,7 +195,6 @@ export const TASK: Task = {
   updatedAt: "2026-01-02T00:00:00.000Z",
 } as Task
 
-/** What `serializeTask(TASK)` puts on the wire (pinned literally on purpose). */
 export const SERIALIZED_TASK = {
   id: "t1",
   title: "demo task",

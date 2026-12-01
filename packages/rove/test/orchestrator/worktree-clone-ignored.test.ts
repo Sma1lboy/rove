@@ -1,8 +1,3 @@
-/**
- * Real git, real temp repo; only the filesystem-clone seam is injected, so the
- * suite runs on any platform while exercising discovery, gating and fallback.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -30,7 +25,6 @@ function write(file: string, content = "x"): void {
   fs.writeFileSync(file, content)
 }
 
-/** Tracked: README, packages/x/index.js, lib/target/keep.txt. Ignored: node_modules (root + nested), dist, lib/target/junk.bin. */
 function seedRepo(extraTracked: Record<string, string> = {}): void {
   fs.mkdirSync(repo, { recursive: true })
   git(repo, "init", "-q", "-b", "main")
@@ -84,9 +78,7 @@ describe("cloning ignored dirs into a new task worktree", () => {
 
     expect(fs.readFileSync(path.join(wt, "node_modules/dep/index.js"), "utf8")).toBe("root dep")
     expect(fs.readFileSync(path.join(wt, "packages/x/node_modules/nested/index.js"), "utf8")).toBe("nested dep")
-    // `dist` is ignored but not in the default list.
     expect(fs.existsSync(path.join(wt, "dist"))).toBe(false)
-    // A directory holding a tracked file is never poured into: junk.bin is ignored but lives in tracked lib/target.
     expect(fs.existsSync(path.join(wt, "lib/target/keep.txt"))).toBe(true)
     expect(fs.existsSync(path.join(wt, "lib/target/junk.bin"))).toBe(false)
   })

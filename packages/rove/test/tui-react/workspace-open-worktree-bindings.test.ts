@@ -9,9 +9,6 @@ const mocks = vi.hoisted(() => ({
   >,
 }))
 
-// This test exercises the framework-free binding builder exported beside the
-// hook. Mock the rendering shell so importing that module under Vitest does
-// not load @opentui/react's Bun-only reconciler entrypoint.
 vi.mock("@opentui/react", () => ({ useRenderer: vi.fn() }))
 vi.mock("../../src/tui-react/component/help-dialog", () => ({ HelpDialog: { show: vi.fn() } }))
 vi.mock("../../src/tui-react/i18n", () => ({ useT: () => (key: string) => key }))
@@ -39,9 +36,6 @@ describe("workspace open-worktree bindings", () => {
     useWorkspaceKeybindings(
       makeDeps({
         selectedId: "task-1",
-        // The cursor sits on a DIFFERENT row than the active task — the
-        // sidebar-scope chords must follow the cursor; the global prefix `o`
-        // follows the cursor too while the sidebar has focus.
         cursorTaskId: () => "task-2",
         openTaskWorktree,
         renameBranch,
@@ -81,10 +75,6 @@ describe("workspace open-worktree bindings", () => {
     expect(toggleSortMode).toHaveBeenCalledTimes(1)
   })
 
-  // Boot now lands focus in the content pane when a session is restorable,
-  // so the sidebar-scoped `o` is legitimately dead until ctrl+q comes back.
-  // Pinning the gate here keeps that contract visible to anyone driving the
-  // TUI from a test: press ctrl+q first, or use the global prefix chord.
   test("the sidebar open-worktree row is gated off while another pane holds focus", () => {
     useWorkspaceKeybindings(
       makeDeps({
@@ -100,7 +90,6 @@ describe("workspace open-worktree bindings", () => {
     )
     expect(sidebarRow?.bindings.find((binding) => binding.key === "o" && !binding.prefix)).toBeDefined()
     expect(sidebarRow?.enabled).toBe(false)
-    // The global prefix chord stays reachable from any pane.
     expect(registrations[0]?.enabled).not.toBe(false)
   })
 
@@ -165,10 +154,6 @@ describe("workspace open-worktree bindings", () => {
 
     const group = findSidebarPageGroup()
     expect(group?.enabled).toBe(false)
-    // `s` (settings), `x` (worktrees), `u` (update) and the bare `q` quit
-    // chord must all stand down — the raw search listener only sees keys
-    // the keymap left unclaimed, so a dispatched `s` never reaches the box.
-    // (`findSidebarPageGroup` only matches a group that registers all four.)
   })
 
   test("the same group is live when the search box is inactive", () => {
@@ -179,11 +164,6 @@ describe("workspace open-worktree bindings", () => {
   })
 
   test("`u` always opens the update page — the page IS the version check", () => {
-    // Gating this on the boot-time update signal would make `u` a silent
-    // no-op whenever that signal is null: dev mode and a failed/offline
-    // registry lookup both answer null, and this chord is the only route
-    // to the page. The page re-checks with `force: true` and always offers
-    // release notes, so it is never actionless.
     const openUpdate = vi.fn()
     const deps = makeDeps()
     deps.pages = { ...deps.pages, openUpdate }

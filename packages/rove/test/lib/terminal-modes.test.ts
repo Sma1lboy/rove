@@ -1,9 +1,3 @@
-/**
- * The PTY host stands in for the TUI's emulator while none is attached, so
- * its DA1/DECRQM answers and its replay preamble are judged against a real
- * @xterm/headless fed the same bytes.
- */
-
 import { freshModeTrack, scanTerminalModes, terminalModePreamble } from "@sma1lboy/rove-daemon/daemon/terminal-modes"
 import { Terminal } from "@xterm/headless"
 import { describe, expect, it } from "vitest"
@@ -42,7 +36,6 @@ describe.each(Object.entries(SETUPS))("terminal mode tracking after %s", (_name,
       ...ANSI_MODES.map((mode) => `\x1b[${mode}$p`),
     ].join("")
     const track = freshModeTrack()
-    // One byte at a time: every sequence straddles a chunk boundary.
     const hostReplies = [...(setup + queries)].flatMap((byte) => scanTerminalModes(track, byte)).join("")
     const { replies } = await xtermAfter(setup + queries)
     expect(hostReplies).toBe(replies)
@@ -53,7 +46,6 @@ describe.each(Object.entries(SETUPS))("terminal mode tracking after %s", (_name,
     scanTerminalModes(track, setup)
     const original = await xtermAfter(setup)
     const replayed = await xtermAfter(terminalModePreamble(track.modes))
-    // Synchronized output is mid-frame at a ring cut; the ring carries its end.
     expect({ ...replayed.term.modes, synchronizedOutputMode: false }).toEqual({
       ...original.term.modes,
       synchronizedOutputMode: false,

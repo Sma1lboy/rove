@@ -1,15 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * What the board actually RENDERS for its two routing rules, against the real
- * component rather than the pure column math that
- * `test/state/issue-board.test.ts` already covers:
- *
- *   - a `hold` story lands under Parked even though it is linked to a task
- *     (routing on the link alone puts shelved stories in In progress,
- *     pretending to be active work);
- *   - a card whose linked engine is blocked leads its column, and the header
- *     says how many need you.
- */
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -21,7 +10,6 @@ import { act, renderComponent, settle } from "./harness"
 
 const REPO = "/repos/rove"
 
-// The board lists the user's saved repos too; a fresh home keeps the real ones out.
 const previousHome = process.env.ROVE_HOME_DIR
 beforeEach(() => {
   process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-kanban-columns-"))
@@ -29,7 +17,6 @@ beforeEach(() => {
 afterEach(() => {
   if (previousHome === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
   else process.env.ROVE_HOME_DIR = previousHome
-  // The harness default; leaving it flipped would silently retheme every later test.
   setTransparentBackground(true)
 })
 
@@ -37,9 +24,6 @@ function issue(id: number, over: Record<string, unknown> = {}) {
   return { id, title: `story-${id}`, status: "open", created: "2026-08-01", body: "", ...over }
 }
 
-/** What KanbanPage touches on mount; everything else is unused here.
- *  `listTasks` carries real ids because the board resolves each card's link
- *  against it — a link naming a task the list doesn't have reads as unlinked. */
 function orchestrator(
   issues: readonly unknown[],
   tasks: readonly unknown[] = [
@@ -71,7 +55,6 @@ async function board(
     />,
     { width: 120, height: 30, providers: { dialog: true, kv: true, notifications: true } },
   )
-  // The issue fetch is async — let it land before reading the frame.
   await settle()
   return await frame()
 }
@@ -106,8 +89,6 @@ test("a linked hold story renders under Parked, not In progress", async () => {
   expect(text).toContain("Parked")
   const parkedCol = text.indexOf("Parked")
   const doneCol = text.indexOf("Done")
-  // Column order is Backlog · In progress · Parked · Done — Parked sits
-  // between the active lane and the finished one, so it reads as a stage.
   expect(parkedCol).toBeGreaterThan(text.indexOf("In progress"))
   expect(doneCol).toBeGreaterThan(parkedCol)
 })
@@ -116,27 +97,16 @@ test("a blocked card's column header reports how many need you", async () => {
   const states = new Map<string, TaskEngineState>([["T2", { state: "permission_needed", at: 1 }]])
   const text = await board([issue(1, { taskId: "T1" }), issue(2, { taskId: "T2" })], states)
   expect(text).toContain("need you")
-  // A board with nothing blocked must not spend a single cell on the count.
   const quiet = await board([issue(1, { taskId: "T1" })], new Map([["T1", { state: "running", at: 1 }]]))
   expect(quiet).not.toContain("need you")
 })
 
-/**
- * A link the task index cannot resolve reads as unlinked. The daemon unlinks
- * an issue when its task is deleted, so this is the belt to that braces: a
- * store carried over from a build without the cascade still holds dead links,
- * and In progress would be a one-way door for them — the drawer swaps Start
- * for "open the linked session", which jumps at nothing. In Backlog the card
- * is startable again.
- */
 test("a card linked to a task the index does not have renders in Backlog", async () => {
   const text = await board([issue(1, { taskId: "T1" }), issue(2, { taskId: "GONE" })], undefined, [
     { id: "T1", repo: REPO },
   ])
   const backlog = text.indexOf("Backlog")
   const inProgress = text.indexOf("In progress")
-  // Columns render side by side, so a card's COLUMN is the header its text
-  // sits under — compare the cards' horizontal offsets on their own rows.
   const columnOf = (title: string) => {
     const row = text.split("\n").find((line) => line.includes(title)) ?? ""
     return row.indexOf(title) < inProgress - backlog + 4 ? "backlog" : "in_progress"
@@ -145,18 +115,6 @@ test("a card linked to a task the index does not have renders in Backlog", async
   expect(columnOf("story-1")).toBe("in_progress")
 })
 
-/**
- * Transparent mode reaches the cards too.
- *
- * The card was the one surface on the board that kept a solid fill when the
- * user asked for transparency — on the theory that a card is content rather
- * than chrome. But a solid tile is precisely the thing you cannot see through,
- * so the exception read as the board ignoring the setting.
- *
- * Asserted on the rendered SPAN, not the prop: a `backgroundColor` the
- * renderer resolves differently than the source suggests is invisible in a
- * prop check and obvious here.
- */
 test("a card is see-through in transparent mode and solid outside it", async () => {
   const cardBackgrounds = async (): Promise<string[]> => {
     const { spans } = await renderComponent(
@@ -181,22 +139,14 @@ test("a card is see-through in transparent mode and solid outside it", async () 
   setTransparentBackground(true)
   const transparent = await cardBackgrounds()
   expect(transparent).toHaveLength(1)
-  // Alpha 0 — the host terminal shows through.
   expect(transparent[0]).toContain("0.00)")
 
   setTransparentBackground(false)
   const opaque = await cardBackgrounds()
   expect(opaque).toHaveLength(1)
-  // Opaque mode is untouched: the card keeps its tinted surface.
   expect(opaque[0]).toContain("1.00)")
 })
 
-/**
- * The board's keys are live, not decoration: `r` refetches. A page whose
- * bindings silently do nothing renders identically to a working one — a
- * `Binding[]` passed as an object literal is enough to kill every key on a
- * page and change nothing on screen.
- */
 test("r refetches the board", async () => {
   let fetches = 0
   const orch = {
@@ -225,12 +175,6 @@ test("r refetches the board", async () => {
   expect(fetches).toBeGreaterThan(before)
 })
 
-/**
- * Below the narrow breakpoint the board renders ONE full-width lane under a
- * strip of every lane's count — four side-by-side columns at phone width
- * were one-word-per-line strips. The off-lane cards must NOT render — their
- * presence is the whole failure mode.
- */
 test("narrow board shows a lane strip and only the selected lane's cards", async () => {
   const { frame } = await renderComponent(
     <KanbanPage
@@ -244,12 +188,9 @@ test("narrow board shows a lane strip and only the selected lane's cards", async
   )
   await settle()
   const text = await frame()
-  // The strip names every lane with its count…
   expect(text).toContain("Backlog (1)")
   expect(text).toContain("In progress (1)")
   expect(text).toContain("Done (0)")
-  // …and the board shows the selection's lane only (selection defaults to
-  // the first non-empty column — Backlog's story-1).
   expect(text).toContain("story-1")
   expect(text).not.toContain("story-2")
 })

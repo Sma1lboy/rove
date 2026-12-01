@@ -1,10 +1,3 @@
-/**
- * Startup hygiene for the task-index directory. What matters here is as much
- * what the sweep REFUSES to remove: it runs at daemon boot while other Rove
- * processes may be mid-save, so a fresh staging file or a live holder's lock
- * must survive it. Removing either would corrupt a write in flight.
- */
-
 import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -14,7 +7,6 @@ import { sweepIndexLeftovers } from "../../src/orchestrator/index/sweep.ts"
 let dir: string
 const at = (name: string) => join(dir, name)
 
-/** Backdate a file so the sweep sees it as a corpse rather than a live save. */
 function age(path: string, minutes: number): void {
   const when = new Date(Date.now() - minutes * 60_000)
   utimesSync(path, when, when)

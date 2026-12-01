@@ -16,11 +16,6 @@ function evt(partial: Partial<KeyEvent> & { name: string }): KeyEvent {
 }
 
 describe("keyEventToShellBytes", () => {
-  // macOS Command is the kitty `super` modifier (bit 8), NOT `meta` (bit 32).
-  // It produces no terminal byte on any platform, so it must be DROPPED —
-  // returning the bare letter is what typed a literal "c" on Cmd+C. The
-  // binding layer only claims `cmd+c`, so every other cmd chord (Cmd+V,
-  // Cmd+A) reaches this encoder and relies on it alone.
   it.each(["c", "v", "a", "k"])("drops cmd+%s instead of typing the bare letter", (name) => {
     const kitty = { name, sequence: name, raw: `\x1b[${name.codePointAt(0)};9u`, super: true, source: "kitty" }
     expect(keyEventToShellBytes(evt(kitty as never))).toBeNull()
@@ -78,12 +73,6 @@ describe("keyEventToShellBytes", () => {
   })
 
   it("re-encodes kitty CSI-u keystrokes instead of trusting sequence", () => {
-    // The host renderer runs with useKittyKeyboard, so on kitty-capable
-    // terminals modifier chords arrive CSI-u encoded. Field shapes below
-    // were measured on the real wire (Bun PTY probe): for
-    // ctrl+c opentui puts the LOGICAL key ("c") in `sequence` — forwarding
-    // it verbatim types a literal "c" instead of interrupting — while for
-    // esc `sequence` carries the raw CSI-u bytes.
     expect(keyEventToShellBytes(evt({ name: "c", ctrl: true, sequence: "c", raw: "\x1b[99;5u" } as never))).toBe("\x03")
     expect(keyEventToShellBytes(evt({ name: "escape", sequence: "\x1b[27u", raw: "\x1b[27u" } as never))).toBe("\x1b")
     expect(keyEventToShellBytes(evt({ name: "space", ctrl: true, sequence: " ", raw: "\x1b[32;5u" } as never))).toBe(
@@ -95,10 +84,7 @@ describe("keyEventToShellBytes", () => {
     expect(keyEventToShellBytes(evt({ name: "pageup", ctrl: true, sequence: "\x1b[57354;5u" } as never))).toBe(
       "\x1b[5;5~",
     )
-    // A ctrl chord the synthesizer can't map is dropped — typing a stray
-    // literal into the shell would be worse.
     expect(keyEventToShellBytes(evt({ name: "pause", ctrl: true, sequence: "\x1b[57362;5u" } as never))).toBeNull()
-    // Legacy bytes keep forwarding verbatim (raw == sequence, not CSI-u).
     expect(keyEventToShellBytes(evt({ name: "delete", sequence: "\x1b[3~", raw: "\x1b[3~" } as never))).toBe("\x1b[3~")
     expect(keyEventToShellBytes(evt({ name: "c", ctrl: true, sequence: "\x03", raw: "\x03" } as never))).toBe("\x03")
   })
@@ -120,9 +106,6 @@ describe("keyEventToShellBytes", () => {
   })
 
   it("forwards a kitty IME text event (CSI 0 u with reportText) as the committed characters", () => {
-    // allKeysAsEscapes makes a terminal encode an input-method commit as
-    // codepoint 0 with the text in the third field. Without reportText that
-    // field is absent and the event carries nothing to type.
     const committed = {
       name: "中文",
       sequence: "中文",
@@ -208,19 +191,11 @@ describe("keyEventToShellBytes", () => {
   })
 
   it("keeps the typed uppercase for shift+letter keystrokes on both wire formats", () => {
-    // Regression: shift+letter is a bindable chord, and
-    // Shift+Z on kitty terminals types lowercase "z" if the CSI-u path
-    // synthesizes from `name` ("z"), dropping the shift. The parser puts
-    // the typed TEXT in `sequence` ("Z"); with no ctrl/alt that is the
-    // byte to forward.
     expect(keyEventToShellBytes(evt({ name: "z", shift: true, sequence: "Z", raw: "\x1b[122:90;2u" } as never))).toBe(
       "Z",
     )
-    // Legacy wire (raw == sequence == "Z") already forwarded verbatim.
     expect(keyEventToShellBytes(evt({ name: "z", shift: true, sequence: "Z", raw: "Z" } as never))).toBe("Z")
-    // Synthetic events (no sequence): uppercase is synthesized from shift.
     expect(keyEventToShellBytes(evt({ name: "z", shift: true }))).toBe("Z")
-    // shift+tab must still emit the back-tab CSI, not a literal tab.
     expect(keyEventToShellBytes(evt({ name: "tab", shift: true, sequence: "\t", raw: "\x1b[9;2u" } as never))).toBe(
       "\x1b[Z",
     )
@@ -235,20 +210,10 @@ describe("keyEventToShellBytes", () => {
 describe("key routing tables", () => {
   it("reserves ONLY the minimal rove chords; the engine owns the rest", () => {
     expect(TRAPPED_KEYS).toEqual(["ctrl+pageup", "ctrl+pagedown"])
-    // The reserved set: ctrl+q escape hatch + tab management +
-    // splits + reset, plus f4 (focus.next pane cycle — the one cross-pane
-    // chord besides ctrl+q reachable from inside the terminal). Anything
-    // beyond this list steals a chord from the engine CLI. f6 is NOT here —
-    // the Files toggle is prefix-only (prefix+z), so f6 belongs to the shell;
-    // f7 (attention.next — jump to the next waiting
-    // task) same rationale as f4.
-    // NOT ctrl+g for attention.next: that's the engine's readline abort, so
-    // attention.next takes f7 and ctrl+g passes through to the engine.
     expect([...RESERVED_GLOBAL_CHORDS].sort()).toEqual(
       [
         "ctrl+[",
         "ctrl+]",
-        // chat.tab.goto: tab N of the task, the rail's printed digit.
         ..."123456789".split("").map((digit) => `ctrl+${digit}`),
         "ctrl+e",
         "ctrl+f",
@@ -257,8 +222,6 @@ describe("key routing tables", () => {
         "ctrl+w",
         "ctrl+\\",
         "ctrl+=",
-        // f1: "F1 anywhere" is the docs' promise and the status-bar hint
-        // advertises it inside the terminal — no engine binds F1.
         "f1",
         "f2",
         "f3",
@@ -267,14 +230,11 @@ describe("key routing tables", () => {
         "f7",
       ].sort(),
     )
-    // Plain typing keys must stay forwardable.
     expect(PASSTHROUGH_NAMES).toEqual(expect.arrayContaining(["a", "Z", "0", " ", "return", "escape", "tab"]))
   })
 
   it("passes every engine chord through and filters every reserved one", () => {
     expect(PASSTHROUGH_CHORDS.filter((chord) => RESERVED_GLOBAL_CHORDS.includes(chord))).toEqual([])
-    // Chords the engine depends on (shift+tab is claude's plan-mode cycle;
-    // ctrl+g is readline abort-editing; the rest are its own UI shortcuts).
     expect(PASSTHROUGH_CHORDS).toEqual(
       expect.arrayContaining([
         "a",
@@ -293,12 +253,6 @@ describe("key routing tables", () => {
   })
 
   it("derives the reservation from RoveKeymap DEFAULTS, immune to live overrides", () => {
-    // RESERVED_GLOBAL_CHORDS is generated from RESERVED_SPEC (keys-pure.ts):
-    // ids resolve via defaultChordsOf, prefix-moved chords stay literals —
-    // the exact-list pin above is what fails if a keymap-table edit
-    // silently changes terminal passthrough. This case pins the other
-    // half: user overrides must NOT change the reservation, matching the
-    // old literal behavior.
     const row = findBinding("focus.next") as unknown as { keys: readonly string[] }
     expect(row.keys).toEqual(["f4"])
     row.keys = ["ctrl+x"]
@@ -355,7 +309,6 @@ describe("encodeWheel", () => {
   })
 
   it("keeps the normal screen's wheel local under mouse tracking; shift forwards it", () => {
-    // An inline app with 1003 on (omp) cannot scroll the scrollback itself.
     expect(encodeWheel(modes(false, true), "up", 3, 4)).toBeNull()
     expect(encodeWheel(modes(false, true), "up", 3, 4, true)).toBe("\x1b[<64;3;4M")
     expect(encodeWheel(modes(false, false), "up", 3, 4, true)).toBeNull()

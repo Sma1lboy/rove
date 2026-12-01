@@ -1,15 +1,3 @@
-/**
- * The tab strip and the sidebar rail must describe one tab the same way.
- *
- * Both draw the daemon's row status through `rowStatusGlyph`; what is left to
- * pin on this side is the strip's TOAST vocabulary, read off the same status
- * (`notifyTurns`): the three attention reasons still raise an attention toast,
- * a finished turn nobody has seen raises `done`, and a restored session —
- * which the daemon reports on every host restart — announces nothing.
- *
- * Lives on the render track because `use-tab-turn-state.ts` pulls in opentui,
- * which needs bun's runner.
- */
 import { describe, expect, it } from "bun:test"
 import { DEFAULT_GLYPHS } from "@sma1lboy/rove-core/lib/glyphs.ts"
 import { chipAttentionKind } from "@sma1lboy/rove-core/lib/notify-state.ts"

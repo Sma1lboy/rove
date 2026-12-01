@@ -1,14 +1,8 @@
-/**
- * The /proc walk must read the same subtree `ps` does, or the live-engine
- * probe would light or drop a tab's engine differently on Linux.
- */
-
 import { execFileSync, spawn } from "node:child_process"
 import { parsePsSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
 import { describe, expect, it, vi } from "vitest"
 import { procDescendantRows } from "../../src/engine/proc-descendants"
 
-/** `ppid args` of every process under `root`, from `ps` (parents list before children). */
 function psSubtree(root: number): string[] {
   const subtree = new Set([root])
   const out: string[] = []
@@ -30,7 +24,6 @@ describe.skipIf(process.platform !== "linux")("procDescendantRows", () => {
     try {
       const settled = ["sh -c sleep 31 & wait", "sleep 31", "sleep 32"]
       const argsOf = (rows: { args: string }[]) => rows.map((row) => row.args).sort()
-      // A child read between fork and exec still shows bash's argv: poll until the tree settles.
       let rows: Awaited<ReturnType<typeof procDescendantRows>> = []
       await vi.waitFor(
         async () => {

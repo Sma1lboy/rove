@@ -1,16 +1,3 @@
-/**
- * Client side of the `transcript.activity` channel (perf — deduplicate
- * per-Ops-pane polling). Mirrors the `worktree.changes` coverage:
- *
- *   - The equality helper `sameTranscriptActivityMap` gates re-renders.
- *   - The `RemoteOrchestrator` parses a push into the map. The shared map-channel
- *     rule (wholesale replace, same ref on replay, log+drop garbage) is pinned
- *     once on `worktree.changes` in remote-orchestrator.test.ts.
- *   - Capability gating in `init()`: a capable daemon seeds an EMPTY map
- *     (trust pushes → the Ops pane stops local polling), an old daemon leaves
- *     the signal null (the pane's local mtime/completion probes engage).
- */
-
 import { sameTranscriptActivityMap } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"

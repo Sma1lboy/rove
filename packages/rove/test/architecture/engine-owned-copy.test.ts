@@ -1,17 +1,3 @@
-/**
- * Architecture guard: engine-owned UI data (AGENTS.md).
- *
- * Neutral layers (TUI, web SPA, orchestrator, client, daemon) must not
- * embed vendor display names — name/label/placeholder copy comes from the
- * engine registry (`AIEngine.identity` → `engineDisplayName()`), so a new
- * "Ask Claude…" literal in a pane is a regression, not a style choice.
- *
- * The scan strips comments first (vendor names in prose are fine) and then
- * flags any remaining capitalized vendor word — string literals and bare
- * JSX text alike. Lowercase vendor IDs (`"claude"`) are data keys, not
- * display copy, and stay legal.
- */
-
 import { readFileSync, readdirSync } from "node:fs"
 import { join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -19,7 +5,6 @@ import { describe, expect, test } from "vitest"
 
 const REPO_ROOT = fileURLToPath(new URL("../../../../", import.meta.url))
 
-/** The neutral layers AGENTS.md names. `src/engine` and `src/cli` are vendor-aware by design. */
 const NEUTRAL_ROOTS = [
   "packages/rove/src/tui",
   "packages/rove/src/tui-react",
@@ -43,7 +28,6 @@ function sourceFiles(dir: string, files: string[] = []): string[] {
   return files
 }
 
-/** Drop block comments, then each line's `//` tail. Good enough for a word scan. */
 function stripComments(source: string): string {
   return source
     .replace(/\/\*[\s\S]*?\*\//g, "")

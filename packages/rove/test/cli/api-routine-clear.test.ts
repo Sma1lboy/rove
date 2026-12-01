@@ -1,11 +1,3 @@
-/**
- * `routine-update`'s clear-by-empty convention: `--precheck ''` and
- * `--base-branch ''` must reach the daemon as an explicit `null`, which its
- * `automation.update` handler reads as "clear this field". Folding the empty
- * value into "absent" (VerbArgs.str drops `""`) drops the clear silently on
- * the wire and leaves the existing value in place.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, stubRuntime } from "./api-handler-fixtures.ts"

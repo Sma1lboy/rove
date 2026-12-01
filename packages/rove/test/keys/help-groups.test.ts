@@ -1,10 +1,3 @@
-/**
- * Invariants for the shared help-dialog grouping. Declaration order is the
- * visible contract: the F1 help lists categories in the order the keymap declares
- * them, and every binding must land in exactly one group (a dropped row is
- * an invisible keybinding).
- */
-
 import { grammarHelpSections, groupBindings } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import type { RoveBinding } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import { describe, expect, it } from "vitest"
@@ -21,7 +14,6 @@ describe("groupBindings", () => {
     expect(grouped.map((g) => g.category)).toEqual(["Global", "Tasks"])
     expect(grouped[0]?.rows.map((r) => r.id)).toEqual(["a", "c"])
     expect(grouped[1]?.rows.map((r) => r.id)).toEqual(["b", "d"])
-    // No binding lost or duplicated across groups.
     expect(grouped.flatMap((g) => g.rows)).toHaveLength(rows.length)
   })
 
@@ -44,16 +36,12 @@ describe("grammarHelpSections", () => {
     { id: "modified-local", scope: "sidebar", keys: ["ctrl+p"], category: "Sidebar", description: "Filter" },
     { id: "more", scope: "global", keys: [], prefixKeys: ["f"], category: "Global", description: "Fork" },
     { id: "file", scope: "files", keys: ["o"], category: "Files", description: "Open" },
-    // Doc-only: no `keys`, no `prefixKeys`, advertised through `hint` alone.
-    // The owning component registers the raw chord and tags it with this id.
     { id: "doc-only", scope: "sidebar", keys: [], category: "Sidebar", description: "Review", hint: { keys: "v" } },
   ]
 
   it("teaches focused, one-press, and prefix gestures before other panes", () => {
     const sections = grammarHelpSections(rows, "sidebar", "ctrl+a")
     expect(sections.map((section) => section.kind)).toEqual(["here", "direct", "prefix", "other"])
-    // No reachability snapshot (the standalone help page): every row that
-    // statically matches the surface is listed, doc-only rows included.
     expect(sections[0]?.rows.map((row) => row.binding.id)).toEqual(["local", "modified-local", "doc-only"])
     expect(sections[1]?.rows.map((row) => row.binding.id)).toEqual(["help"])
     expect(sections[2]?.rows[0]?.primary).toBe("ctrl+a + f")
@@ -78,12 +66,6 @@ describe("grammarHelpSections", () => {
     expect(sections.some((section) => section.kind === "other" && section.scope === "sidebar")).toBe(false)
   })
 
-  /**
-   * A doc-only row used to bypass the reachability test entirely (`||
-   * docOnlyHere`), so a matching `scope` alone put it in HERE. That advertised
-   * four diff-review keys in every workspace and terminal pane with no diff on
-   * screen — pressing `j` typed a `j` into the engine instead.
-   */
   it("keeps an unreachable doc-only row out of HERE and lists it once its owner registers", () => {
     const hidden = grammarHelpSections(rows, "sidebar", "ctrl+a", {
       direct: new Set(["help", "local"]),

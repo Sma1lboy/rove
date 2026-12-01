@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * "New task from this branch" opens the New task page with `initialBaseRef`.
- * The flow test sees the option leave the flow; only a mounted page sees whether the branch field shows it instead of the repo's
- * checked-out branch, which the field otherwise auto-syncs to.
- */
 
 import { expect, test } from "bun:test"
 import { execSync } from "node:child_process"
@@ -43,7 +38,6 @@ async function baseRow(dir: string, initialBaseRef?: string): Promise<string> {
     providers: { kv: true, dialog: true },
   })
   await settle()
-  // The branch chip's row: the one that also carries the repo and engine chips.
   return (await frame()).split("\n").find((line) => line.includes("claude")) ?? ""
 }
 

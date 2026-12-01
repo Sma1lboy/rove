@@ -1,5 +1,3 @@
-/** "Later": a pending start creates nothing until its time, survives a restart, and a missed one runs at startup. */
-
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -42,7 +40,6 @@ function harness(store: PendingStartsStore, invoke: (verb: string, params: ApiPa
   return { deps, calls }
 }
 
-/** One immediate tick at `now`, the way the daemon's first tick after a start runs. */
 async function tickAt(deps: ScheduledStartDeps, now: number): Promise<void> {
   const stop = startScheduledStartRunner(deps, 60_000, () => now)
   await stop()
@@ -57,7 +54,6 @@ describe("pending starts", () => {
     await before.init()
     await before.add({ ...later, create: { via: "add", params: { repo: "/w/app", command: "claude" } } })
 
-    // A new daemon process reads the record back; the add carries the prompt only now.
     const after = new PendingStartsStore(path)
     await after.init()
     const { deps, calls } = harness(after, () => ({ ok: true, result: {} }))

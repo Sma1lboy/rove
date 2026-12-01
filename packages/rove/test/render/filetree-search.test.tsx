@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Files `/` search: one query lists files matched by name and by text, enter
- * opens the highlighted result, and escape puts the tree back.
- */
 
 import { expect, test } from "bun:test"
 import { execSync } from "node:child_process"
@@ -20,7 +16,6 @@ function repo(): string {
   writeFileSync(join(dir, "src", "app.ts"), "// renders the Widget list\n")
   writeFileSync(join(dir, "readme.md"), "nothing here\n")
   execSync("git add -A && git -c user.email=t@t -c user.name=t commit -q -m init", { cwd: dir })
-  // Untracked but not ignored: still searchable, like the All tab lists it.
   writeFileSync(join(dir, "notes.txt"), "widget ideas\n")
   return dir
 }
@@ -38,7 +33,6 @@ test("/ finds files by name and by text, and enter opens the highlighted one", a
   expect(frame).toContain("src/widget.ts")
   expect(frame).toContain("≡ notes.txt")
   expect(frame).not.toContain("readme.md")
-  // The name match ranks first, so it holds the cursor.
   expect(frame.indexOf("src/widget.ts")).toBeLessThan(frame.indexOf("src/app.ts"))
 
   act(() => h.mockInput.pressEnter())

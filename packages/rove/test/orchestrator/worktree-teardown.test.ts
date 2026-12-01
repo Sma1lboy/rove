@@ -1,8 +1,3 @@
-/**
- * A repo's `.rove/teardown.sh` runs in the worktree right before Rove removes
- * it — and only once the removal is going ahead. Real git, real `sh`.
- */
-
 import { execSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -28,7 +23,6 @@ function git(cmd: string, cwd = repo): void {
   execSync(`git ${cmd}`, { cwd, env: gitEnv, stdio: "ignore" })
 }
 
-/** A worktree on a branch whose committed `.rove/teardown.sh` is `body`. */
 function worktreeWithTeardown(name: string, body: string): string {
   git(`checkout -q -b base-${name} main`)
   mkdirSync(join(repo, ".rove"), { recursive: true })

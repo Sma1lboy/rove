@@ -1,10 +1,3 @@
-/**
- * Where `add` hangs a new task: under the verified calling session, under
- * `--parent`, or nowhere. The daemon turns the requested parent into its
- * top-level ancestor (test/orchestrator/spawn-child.test.ts); what the CLI
- * owns is WHICH task it asks for and through which create RPC.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import {
   type SelfSessionProbe,
@@ -20,7 +13,6 @@ const root = taskFixture({ id: "root", repo: "/work/web" })
 const kid = taskFixture({ id: "kid", repo: "/work/web", parentTaskId: "root", sharesWorkspaceOf: "root" })
 const elsewhere = taskFixture({ id: "api-task", repo: "/work/api" })
 
-/** This process (pid 500) descends from `kid`'s tab shell, as a real `rove api` call inside the tab does. */
 const kidProbe: SelfSessionProbe = {
   pid: 500,
   sessions: async () => [{ key: "kid::tab-1", pid: 100, alive: true }],
@@ -35,7 +27,6 @@ function createClient(tasks: Record<string, unknown>[] = [root, kid], spawnTask?
       const taskId = payload && typeof payload === "object" && "taskId" in payload ? payload.taskId : undefined
       return { task: tasks.find((t) => t.id === taskId) }
     },
-    // Every parent here has had its own conversation, so a shared-directory add is a child.
     "tabs.get": () => ({
       state: { tabs: [{ kind: "engine", id: "tab-1", spawned: true }], activeId: "tab-1" },
       rev: 1,
@@ -53,7 +44,6 @@ function createClient(tasks: Record<string, unknown>[] = [root, kid], spawnTask?
 }
 
 const run = (client: FakeClient, argv: string[], deliver = recordingDelivery().deliver) =>
-  // From a session `add` must have something to run; these cases are about where the task lands.
   invokeVerb("add", RUNS.some((flag) => argv.includes(flag)) ? argv : [...argv, "--start"], {
     client,
     runtime: stubRuntime({

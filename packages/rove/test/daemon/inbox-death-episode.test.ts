@@ -6,15 +6,6 @@ import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbo
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import { describe, expect, it } from "vitest"
 
-/**
- * A killed engine must leave a durable Inbox episode.
- *
- * Every OTHER episode is something the engine reported about ITSELF, so a
- * killed engine (no Stop, no SessionEnd, no hook at all) produces none, and
- * the one surface whose job is "what needs me" stays silent through every
- * simultaneous death. The badge is transient; this is the half that is still
- * there after the tab scrolls away.
- */
 describe("inbox death episode", () => {
   it("persists a dead episode carrying the exit detail", async () => {
     const path = join(mkdtempSync(join(tmpdir(), "inbox-")), "attention-inbox.json")

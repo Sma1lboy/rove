@@ -1,13 +1,3 @@
-/**
- * Invariants for the shared notification state — the pure transforms behind
- * the NotificationsProvider. The escalation rule (needs_input/error outrank
- * done) and the "error toasts
- * always show" gate are behavior users notice the moment they regress
- * (a red unread dot silently downgraded to green, or a failure toast
- * suppressed by the completion-toast preference), so they're pinned here
- * framework-free.
- */
-
 import {
   addUnread,
   attentionEdges,
@@ -34,10 +24,8 @@ describe("addUnread", () => {
     let map = addUnread(new Map(), input("done"))
     map = addUnread(map, input("needs_input"))
     expect(map.get("task-1:tab-1")).toBe("needs_input")
-    // done must NOT downgrade an attention-demanding mark…
     const after = addUnread(map, input("done"))
-    expect(after).toBe(map) // same reference — untouched
-    // …and error is equally sticky.
+    expect(after).toBe(map)
     let errMap = addUnread(new Map(), input("error"))
     errMap = addUnread(errMap, input("needs_input"))
     expect(errMap.get("task-1:tab-1")).toBe("error")
@@ -67,8 +55,6 @@ describe("shouldShowToast", () => {
     expect(shouldShowToast("done", true)).toBe(true)
     expect(shouldShowToast("done", false)).toBe(false)
     expect(shouldShowToast("needs_input", false)).toBe(false)
-    // Error toasts are failure feedback — disabling the completion-toast
-    // preference must never silence them (silent-failure regression).
     expect(shouldShowToast("error", false)).toBe(true)
   })
 })
@@ -79,8 +65,6 @@ describe("shouldPlaySound", () => {
     expect(shouldPlaySound({}, false)).toBe(false)
   })
 
-  // The point of the rule: a task Rove dispatched announces itself in the
-  // Inbox, so the chime is noise even with sound on.
   it("never rings for a silent source", () => {
     expect(shouldPlaySound({ silent: true }, true)).toBe(false)
     expect(shouldPlaySound({ silent: true }, false)).toBe(false)
@@ -93,10 +77,6 @@ describe("attentionKindFor", () => {
     expect(attentionKindFor("permission_needed")).toBe("needs_input")
     expect(attentionKindFor("error")).toBe("error")
     expect(attentionKindFor("turn_complete")).toBe("done")
-    // rate_limited is an ATTENTION_INBOX_STATE — a non-selected task that hits
-    // it becomes a pending Inbox episode, so it MUST announce itself. It maps
-    // to "error" (red) like the per-tab chip notifier (activityTurnState),
-    // keeping the two notifiers symmetric instead of silently dropping it.
     expect(attentionKindFor("rate_limited")).toBe("error")
     expect(attentionKindFor("running")).toBeNull()
     expect(attentionKindFor("idle")).toBeNull()
@@ -104,9 +84,6 @@ describe("attentionKindFor", () => {
 })
 
 describe("attentionEdges", () => {
-  // The seed rule is the replay-safety requirement: a fresh subscriber's
-  // replayed sticky turn_complete may paint the ✓ chip but must NEVER
-  // re-fire a toast — prev===null means "seed only, no notifications".
   it("returns nothing on the seed observation (prev === null)", () => {
     const next = new Map([["tab-1", "done"]])
     expect(attentionEdges(null, next, null, chipAttentionKind)).toEqual([])
@@ -116,7 +93,6 @@ describe("attentionEdges", () => {
     const prev = new Map([["tab-1", "running"]])
     const next = new Map([["tab-1", "done"]])
     expect(attentionEdges(prev, next, null, chipAttentionKind)).toEqual([{ key: "tab-1", kind: "done" }])
-    // Unchanged value — no edge, no repeat toast.
     expect(attentionEdges(next, next, null, chipAttentionKind)).toEqual([])
   })
 

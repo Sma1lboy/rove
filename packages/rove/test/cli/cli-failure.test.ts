@@ -10,8 +10,6 @@ describe("failureSubject", () => {
     expect(failureSubject("rove", ["bun", "/x/rove.js", "adopt"])).toBe("rove adopt")
   })
 
-  /** A bare launch really can fail at startup, and flags/paths route to the
-   *  TUI or open-directory paths — neither is a subcommand to blame. */
   it("falls back to the bare CLI name for a launch, a flag, or a path", () => {
     expect(failureSubject("rove", ["bun", "/x/rove.js"])).toBe("rove")
     expect(failureSubject("rove", ["bun", "/x/rove.js", "--help"])).toBe("rove")
@@ -33,7 +31,6 @@ describe("formatCliFailure", () => {
     const line = formatCliFailure(new Error(GIT_THROW), opts)
 
     expect(line).toBe("rove adopt: /private/tmp is not a git repository — run this inside one, or pass a repo path.")
-    // The three things the old "rove failed to start:" line got wrong.
     expect(line).not.toContain("failed to start")
     expect(line).not.toContain("(cwd=")
     expect(line).not.toContain("exited with code")

@@ -1,11 +1,3 @@
-/**
- * `rove repo <show|set|unset>` (`runRepoSubcommand`) — per-user repo init
- * override stored in state.json. No mocks: state.json lives under a
- * per-test ROVE_HOME_DIR tempdir and the repo path is a real scratch git
- * repo (resolveRepoRoot shells out to `git rev-parse`), so the tests pin
- * the actual read→merge→write behavior end to end.
- */
-
 import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"

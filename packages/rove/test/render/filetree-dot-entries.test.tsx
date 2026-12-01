@@ -1,5 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/** Files `.`: the All tab hides and shows dot-named files and folders, and says when they are hidden. */
 
 import { expect, test } from "bun:test"
 import { execSync } from "node:child_process"
@@ -35,7 +34,6 @@ test(". hides dot files and folders on the All tab, and . again brings them back
   expect(hidden).toContain("readme.md")
   expect(hidden).not.toContain(".prettierrc")
   expect(hidden).not.toContain(".github")
-  // The only row left holds the cursor, so enter opens it.
   act(() => h.mockInput.pressEnter())
   expect(opened).toEqual(["readme.md"])
 
@@ -43,7 +41,6 @@ test(". hides dot files and folders on the All tab, and . again brings them back
   const shown = await waitForFrameText(h.frame, ".prettierrc")
   expect(shown).toContain(".github")
   expect(shown).not.toContain("dot files hidden")
-  // The cursor stays on the file it was on, not the row index it had.
   act(() => h.mockInput.pressEnter())
   expect(opened).toEqual(["readme.md", "readme.md"])
 })

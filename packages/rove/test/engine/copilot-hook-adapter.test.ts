@@ -1,13 +1,3 @@
-/**
- * Copilot's settings.json merge + install. Copilot reads the FLAT entry shape
- * (`{ type, command }` directly under the event) that cursor reads, not the
- * nested groups Claude and Codex read, so these pin the four properties a
- * best-effort installer that runs on EVERY launch has to hold: it is
- * idempotent, it never touches somebody else's entry, it recognizes its own by
- * OWNERSHIP rather than literal text, and it leaves a machine without copilot
- * completely alone.
- */
-
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -25,8 +15,6 @@ const INSTALLED = {
   type: "command",
   command: `rove hook session-start --engine copilot --hook-version ${ROVE_HOOK_VERSION}`,
 }
-/** A third party's entry in the same file, whose command lives in `bash`
- *  rather than `command`. */
 const FOREIGN = { type: "command", bash: "'/Users/x/.copilot/hooks/peer-agent-state.sh'", timeoutSec: 10 }
 
 function sessionStart(doc: Record<string, unknown>): unknown[] {
@@ -36,9 +24,6 @@ function sessionStart(doc: Record<string, unknown>): unknown[] {
 describe("mergeCopilotHooks", () => {
   it("installs one SessionStart entry into an empty document, typed and stamped", () => {
     const doc = mergeCopilotHooks({}, true, PROD)
-    // Two versions on this row and they are different things: `doc.version` is
-    // copilot's file-schema marker, `--hook-version` is which shape of Rove
-    // wrote the entry (`engine/integration-status.ts` reads it back).
     expect(doc.version).toBe(1)
     expect(sessionStart(doc)).toEqual([INSTALLED])
   })
@@ -89,9 +74,6 @@ describe("CopilotHookAdapter install", () => {
 
   beforeEach(() => {
     home = mkdtempSync(join(tmpdir(), "rove-copilot-hooks-"))
-    // The merge's lock file belongs in a throwaway state dir, not the
-    // developer's real ~/.rove; and `roveHookInvocation` probes PATH through a
-    // bare `Bun.which`, which does not exist under vitest's node.
     vi.stubEnv("ROVE_HOME_DIR", join(home, "rove"))
     vi.stubGlobal("Bun", { which: () => "/usr/local/bin/rove" })
   })
@@ -126,10 +108,7 @@ describe("CopilotHookAdapter install", () => {
     const outcome = await adapter.installActivityHooks(file, { quiet: true })
     expect(outcome).toEqual({ ok: false, file, reason: '"hooks" is not an object' })
     expect(readFileSync(file, "utf8")).toBe('{"hooks": []}')
-    // doctor reads the same verdict off the same bytes.
     expect(adapter.hookConfigRefusal('{"hooks": []}')).toBe('"hooks" is not an object')
-    // …and copilot's own valid shape is NOT reported as broken (what running
-    // the Claude/Codex validator over every `.json` hook file used to do).
     expect(adapter.hookConfigRefusal(JSON.stringify(mergeCopilotHooks({}, true, PROD)))).toBeUndefined()
   })
 })

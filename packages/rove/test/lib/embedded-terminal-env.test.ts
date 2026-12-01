@@ -23,8 +23,6 @@ describe("embeddedTerminalEnv", () => {
   })
 
   it("removes fallback identity channels apps use once TERM_PROGRAM is gone", () => {
-    // claude-code's layered detection: with TERM_PROGRAM stripped it still
-    // resolved iTerm2 from these and kept redrawing in iTerm's dialect.
     const result = embeddedTerminalEnv({
       LC_TERMINAL: "iTerm2",
       LC_TERMINAL_VERSION: "3.5.11",

@@ -1,8 +1,3 @@
-/**
- * `ROVE_BIN_PATH` must name THIS Rove, not whichever install sits first on
- * PATH — a machine with two installs used to have hooks calling the other one.
- */
-
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -25,7 +20,6 @@ describe("resolvePluginBinPath", () => {
   })
 
   it("falls back to the invoked name when the entry needs a runtime in front", () => {
-    // A dev checkout: `bun src/cli/rove.ts`, no exec bit, no single token.
     const source = entry("rove.ts", 0o644)
     expect(resolvePluginBinPath(["bun", source, "daemon", "start"])).toBe("rove")
   })

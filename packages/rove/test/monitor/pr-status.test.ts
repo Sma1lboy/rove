@@ -72,9 +72,6 @@ describe("checkStateFromRollup", () => {
     )
   })
   test("a passing check mixed with an unreadable entry is unknown, not a false green", () => {
-    // A single entry we cannot classify must not be swept under a "passing"
-    // headline — that would tell the user CI is clear when one check's state
-    // is actually unknown. `passing` requires every remaining entry to pass.
     expect(checkStateFromRollup([{ __typename: "CheckRun", status: "COMPLETED", conclusion: "SUCCESS" }, {}])).toBe(
       "unknown",
     )
@@ -165,7 +162,6 @@ describe("classifyGhFailure", () => {
 })
 
 describe("nextPrPoll", () => {
-  // rand 0.5 cancels the jitter so the delays are exact + assertable.
   const noJitter = (): number => 0.5
   const cfg: PrBackoffConfig = {
     tickMs: 30_000,
@@ -202,10 +198,9 @@ describe("nextPrPoll", () => {
       failures: 2,
     })
     expect(nextPrPoll({ kind: "error", error: "missing-binary" }, 4, 0, cfg, noJitter)).toEqual({
-      nextAllowedAt: 480_000, // 30s · 2^4
+      nextAllowedAt: 480_000,
       failures: 5,
     })
-    // Deep into the streak the backoff is clamped to the cap.
     expect(nextPrPoll({ kind: "error", error: "missing-binary" }, 20, 0, cfg, noJitter).nextAllowedAt).toBe(900_000)
   })
 

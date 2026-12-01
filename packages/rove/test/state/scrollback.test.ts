@@ -1,10 +1,3 @@
-/**
- * Scrollback preference normalization (state/scrollback.ts) — the PTY layer
- * feeds whatever state.json holds straight into xterm's `scrollback` option,
- * so garbage MUST coerce to the default and out-of-range values MUST clamp;
- * a NaN or negative reaching xterm-headless is undefined behavior.
- */
-
 import {
   DEFAULT_SCROLLBACK_ROWS,
   SCROLLBACK_ROWS_MAX,

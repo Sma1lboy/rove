@@ -1,19 +1,3 @@
-/**
- * Server-level freeze/restore — the REAL restart story, over the wire:
- * host A serves a session, the host process ends (close(), the idle-exit /
- * SIGTERM shape), host B boots against the same freeze dir and must list
- * the session as a restored corpse with its scrollback, and the first
- * `pty.open` must respawn it in place. The other pins are `daemon.stop`: the
- * host refuses it while sessions are live unless forced, and even a forced
- * stop (rove reset) leaves the freeze store alone. Only the reset CLI wipes
- * it, so no stray stop can cost anyone their scene.
- *
- * A fake driver keeps this deterministic under vitest (no real PTY); the
- * socket, protocol, freeze-store files, and server lifecycle are all real.
- * ROVE_HOME_DIR is redirected so the exit-record side write lands in the
- * temp home, never the operator's.
- */
-
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -57,7 +41,7 @@ class FakeChild {
   })
   constructor(private readonly onData: (data: string | Uint8Array) => void) {}
   write(data: string): void {
-    this.onData(data) // echo
+    this.onData(data)
   }
   resize(): void {}
   close(): void {}
@@ -108,7 +92,6 @@ describe("pty-host server freeze/restore across a restart", () => {
     expect(opened.created).toBe(true)
     await a.request("pty.write", { key: "t1::tab-1", data: "scene-of-the-work\n" })
 
-    // Host process ends (idle-exit / SIGTERM shape): children die, records stay.
     await servers.splice(0)[0].close()
     a.close()
 
@@ -174,7 +157,6 @@ describe("pty-host server freeze/restore across a restart", () => {
     const a = await connect()
     await a.request("pty.open", { key: "t1::tab-1", cwd: "/wt/t1", command: ["/bin/cat"] })
 
-    // The name is the contract: `stopDaemonProcess` branches on it to leave the host alone.
     await expect(a.request("daemon.stop", {})).rejects.toMatchObject({
       name: PTY_STOP_REFUSED,
       message: expect.stringMatching(/1 live session/),

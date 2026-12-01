@@ -67,12 +67,6 @@ test("scrollback buttons jump across a thousand lines and resume following witho
 })
 
 test("scrolled-back hint keeps an opaque readable background in transparent mode", async () => {
-  // The hint is an overlay you must READ ("scrolled N lines — ctrl+pgdn to
-  // follow") sitting on top of live terminal output. `backgroundPanel` is
-  // forced alpha-0 by the transparent-mode policy, which left the warning
-  // text mashed directly onto the terminal's own characters. Only
-  // `backgroundElement` survives transparency — the split-leaf name tag
-  // already relies on that for the same reason.
   setTransparentBackground(true)
   try {
     const { handle, harness } = await mountTerminal()
@@ -90,8 +84,6 @@ test("scrolled-back hint keeps an opaque readable background in transparent mode
         .flatMap((line) => line.spans)
         .find((span) => /scrolled|已回滚/.test(span.text))
       expect(hint).toBeDefined()
-      // backgroundElement on the claude dark theme — fully opaque even
-      // while every panel surface around it is alpha-0.
       expect(hint?.bg?.toInts()).toEqual([43, 42, 39, 255])
     } finally {
       handle.destroy()

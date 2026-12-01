@@ -1,12 +1,3 @@
-/**
- * SGR parser — the attribute families terminal-sgr.test.ts leaves out:
- * the remaining toggles (dim/blink/inverse/hidden/strike), every per-attr
- * RESET code (22-29), the bright/standard bg rows, the grayscale ramp,
- * malformed extended-color recovery, and the 1-byte CSI introducer.
- * Same import discipline as the sibling file: nothing here may pull in
- * @opentui/core.
- */
-
 import { describe, expect, test } from "vitest"
 import { ATTR, ansi256ToRgb, parseAnsiLine } from "../../src/tui/panes/terminal/sgr"
 
@@ -43,7 +34,6 @@ describe("per-attribute resets (22-29)", () => {
     ["29 clears STRIKETHROUGH", 9, 29, ATTR.STRIKETHROUGH],
   ]
   test.each(resets)("%s", (_name, set, reset, attr) => {
-    // set attr + bold, then reset only the attr — bold must survive.
     const { chunks } = parseAnsiLine(`${ESC}1;${set}ma${ESC}${reset}mb`)
     expect(chunks[0]?.attributes).toBe(ATTR.BOLD | attr)
     expect(chunks[1]?.attributes).toBe(ATTR.BOLD)
@@ -91,11 +81,8 @@ describe("ansi256ToRgb ramps", () => {
 
 describe("malformed extended-color escapes recover", () => {
   test("a bare 38 with an unknown sub-mode is skipped, later params still apply", () => {
-    // 38;9 is not a valid introducer form; the parser must skip it and
-    // still apply the bold that follows.
     const { chunks } = parseAnsiLine(`${ESC}38;9;1mx${ESC}0m`)
     expect(chunks[0]?.text).toBe("x")
-    // fg untouched by the malformed introducer
     expect(chunks[0]?.fg).toBeUndefined()
   })
 
@@ -117,9 +104,6 @@ describe("1-byte CSI introducer (0x9b)", () => {
 describe("OSC 8 hyperlinks", () => {
   const URL = "https://example.com/s/quill-landing"
 
-  // @xterm/headless underlines linked cells, so the production cell→chunk path
-  // reports ATTR.UNDERLINE for a link. A fallback parser that DROPS the
-  // OSC entirely makes the mock pane render links unlike the real pane.
   test("underlines the linked run and stops at the close (BEL-terminated)", () => {
     const { chunks } = parseAnsiLine(`pre \x1b]8;;${URL}\x07${URL}\x1b]8;;\x07 (round 2)`)
     expect(chunks.map((c) => c.text)).toEqual(["pre ", URL, " (round 2)"])
@@ -136,7 +120,6 @@ describe("OSC 8 hyperlinks", () => {
   })
 
   test("keeps SGR colors set inside the link and clears only the underline", () => {
-    // claude-code emits the link as OSC8-open + chalk.blue + OSC8-close.
     const { chunks } = parseAnsiLine(`\x1b]8;;${URL}\x07\x1b[34m${URL}\x1b[39m\x1b]8;;\x07 tail`)
     const link = chunks.find((c) => c.text === URL)
     expect(link?.attributes).toBe(ATTR.UNDERLINE)

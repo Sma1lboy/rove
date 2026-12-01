@@ -58,6 +58,7 @@ export const CLEAN = [
   "packages/rove-weixin/",
   "packages/rove/scripts/",
   "scripts/",
+  "packages/rove/test/",
 ]
 
 const SOURCE = /\.(tsx?|mts|jsx?|mjs)$/

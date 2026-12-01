@@ -1,23 +1,3 @@
-/**
- * Unit tests for the user-keybinding override logic
- * (`src/keys/keymap-overrides.ts`) — the pure half of
- * `~/.rove/settings/keybindings.yaml` support.
- *
- * Why these matter: the override pipeline rewrites `RoveKeymap` in place
- * at boot, so a normalization bug here doesn't crash anything — it
- * silently produces chords `matchKey()` can never mint (binding dead) or
- * bare letters on global scope (binding steals composer typing). The
- * tests pin the two invariants that make overrides safe:
- *   1. normalized chords are EXACTLY the candidate strings
- *      `matchKey()` produces (modifier order ctrl,cmd,alt,shift; no
- *      shift on single characters);
- *   2. the boundary rule from docs/KEYBINDINGS.md (plain letters must be
- *      pane-scoped) is enforced on user input, not just on our defaults.
- *
- * The Bun-only loader (file read + Bun.YAML) is intentionally untested
- * here — vitest runs under node. These tests feed pre-parsed documents.
- */
-
 import {
   type OverridableBinding,
   applyKeymapOverrides,
@@ -36,7 +16,7 @@ describe("normalizeChord", () => {
   test("canonicalizes modifier aliases and order to match matchKey()", () => {
     expect(chordOf("ctrl+t")).toBe("ctrl+t")
     expect(chordOf("Control+T")).toBe("ctrl+t")
-    expect(chordOf("option+meta+x")).toBe("cmd+alt+x") // cmd before alt, like matchKey
+    expect(chordOf("option+meta+x")).toBe("cmd+alt+x")
     expect(chordOf("shift+tab")).toBe("shift+tab")
     expect(chordOf("alt+ctrl+pageup")).toBe("ctrl+alt+pageup")
   })
@@ -60,7 +40,7 @@ describe("normalizeChord", () => {
 
   test("accepts bare shift+<char>; rejects shift with other modifiers on a single char", () => {
     expect(chordOf("shift+p")).toBe("shift+p")
-    expect(chordOf("P")).toBe("shift+p") // bare uppercase letter is sugar
+    expect(chordOf("P")).toBe("shift+p")
     expect(chordOf("p")).toBe("p")
     const r = normalizeChord("ctrl+shift+t")
     expect("error" in r).toBe(true)
@@ -105,9 +85,6 @@ describe("extractKeybindingOverrides", () => {
     }
     const mac = extractKeybindingOverrides(doc, "darwin")
     expect(mac.entries).toEqual([{ id: "palette.open", keys: ["cmd+p"] }])
-    // The linux section's invalid chord (shift+p is fine — p is preceded
-    // by shift but "ctrl+shift+p" has a single-char key) → rejected, so
-    // linux keeps the base layer's ctrl+p.
     const linux = extractKeybindingOverrides(doc, "linux")
     expect(linux.entries).toEqual([{ id: "palette.open", keys: ["ctrl+p"] }])
     expect(linux.warnings.length).toBeGreaterThan(0)
@@ -147,9 +124,9 @@ describe("applyKeymapOverrides", () => {
       { id: "chat.tab.new", scope: "workspace", keys: ["ctrl+t"] },
       { id: "sidebar.nav", scope: "sidebar", keys: ["j", "k", "down", "up"], hint: { keys: "j/k" } },
       { id: "files.tab", scope: "files", keys: ["[", "]"] },
-      { id: "sidebar.goto", scope: "sidebar", keys: ["g", "shift+g"] }, // slot pair [top, bottom]
-      { id: "fixed.example", scope: "workspace", keys: ["j", "k"] }, // fixed via injected map below
-      { id: "chat.send", scope: "workspace", keys: [] }, // doc-only
+      { id: "sidebar.goto", scope: "sidebar", keys: ["g", "shift+g"] },
+      { id: "fixed.example", scope: "workspace", keys: ["j", "k"] },
+      { id: "chat.send", scope: "workspace", keys: [] },
       { id: "files.createPR", scope: "files", keys: ["p"], hint: { keys: "p" } },
     ]
   }
@@ -175,7 +152,7 @@ describe("applyKeymapOverrides", () => {
   test("unknown ids and doc-only rows warn without applying", () => {
     const { applied, warnings } = applyKeymapOverrides(makeKeymap(), [
       { id: "nope.nothing", keys: ["ctrl+x"] },
-      { id: "chat.send", keys: ["ctrl+m"] }, // doc-only
+      { id: "chat.send", keys: ["ctrl+m"] },
     ])
     expect(applied).toEqual([])
     expect(warnings).toHaveLength(2)
@@ -193,8 +170,8 @@ describe("applyKeymapOverrides", () => {
   test("boundary rule: bare characters are dropped on workspace/global scope, kept on sidebar/files", () => {
     const keymap = makeKeymap()
     const { applied, warnings } = applyKeymapOverrides(keymap, [
-      { id: "chat.fork.new", keys: ["f"] }, // workspace — must be rejected
-      { id: "app.quit", keys: ["x"] }, // sidebar — fine
+      { id: "chat.fork.new", keys: ["f"] },
+      { id: "app.quit", keys: ["x"] },
     ])
     expect(applied).toEqual([{ id: "app.quit", keys: ["x"], defaultKeys: ["q", "ctrl+q"] }])
     expect(warnings.some((w) => w.includes("steal typed input"))).toBe(true)
@@ -204,19 +181,10 @@ describe("applyKeymapOverrides", () => {
 
   test("conflict with another binding in an overlapping scope warns but still applies", () => {
     const keymap = makeKeymap()
-    const { applied, warnings } = applyKeymapOverrides(keymap, [
-      { id: "chat.fork.new", keys: ["ctrl+t"] }, // collides with chat.tab.new (same scope)
-    ])
+    const { applied, warnings } = applyKeymapOverrides(keymap, [{ id: "chat.fork.new", keys: ["ctrl+t"] }])
     expect(applied).toHaveLength(1)
     expect(warnings.some((w) => w.includes("also fires chat.tab.new"))).toBe(true)
   })
-
-  // ─── Slot contracts (direction-multiplexed ids) ──────────────────────
-  // sidebar.nav / files.nav / sidebar.search.nav / files.hierarchy /
-  // files.tab dispatches on the matched chord's SLOT
-  // (index in the keys array), layout = alternating pairs. Overrides
-  // must keep the count even so the slot%2 direction mapping holds —
-  // Directional slot groups must preserve their exact positional contract.
 
   test("slot ids: an even-count override applies (2-chord nav)", () => {
     const keymap = makeKeymap()
@@ -271,10 +239,6 @@ describe("applyKeymapOverrides", () => {
   })
 
   test("slot ids: a partial chord drop (boundary rule) keeps the default instead of shifting slots", () => {
-    // Synthetic: a slot-contract id on a workspace scope so the bare-letter
-    // rule drops one chord. The production slot ids live on sidebar/files
-    // scopes (bare letters fine); this pins the all-or-nothing guard for
-    // any future workspace-scope slot id.
     const keymap: OverridableBinding[] = [{ id: "files.nav", scope: "workspace", keys: ["j", "k", "down", "up"] }]
     const { applied, warnings } = applyKeymapOverrides(keymap, [{ id: "files.nav", keys: ["w", "s", "down", "up"] }])
     expect(applied).toEqual([])

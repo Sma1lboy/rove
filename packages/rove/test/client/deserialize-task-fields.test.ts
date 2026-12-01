@@ -1,27 +1,3 @@
-/**
- * Decode-codec field guard for `deserializeTask` — the THIRD hand-written
- * allowlist a Task field has to survive, and the last one before the TUI.
- *
- * The other two: `test/orchestrator/store-codec-roundtrip.test.ts` closes the
- * disk side (`coerceTask`), `test/daemon/serialize-task-fields.test.ts`
- * closes the wire side (`serializeTask`). This closes the decode side, which
- * had no coverage — and it is the single funnel every task the TUI renders
- * passes through, so a field dropped here is invisible in the product even
- * though it persisted correctly AND arrived on the wire correctly.
- *
- * Six fields were being dropped when this was written: `command`,
- * `observedLanguage`, `quotaResume`, `linkedWorkItem`, `prompt`, `baseRef`. `command` was the load-bearing one — a task launched with
- * `add --command 'claude --dangerously-skip-permissions'` reached
- * `engineLaunchArgv` (`src/engine/engine-presets.ts`) with `command`
- * undefined, fell through its `if (!command)` guard, and launched the vendor
- * default instead. `quotaResume` meant `quotaResumeNote` could never render.
- *
- * Same class-closing technique as the other two: `DeepRequired<SerializedTask>`
- * forces the fixture to name every wire field at compile time, so a new
- * optional breaks the build here until it is listed, and the assertion then
- * goes red until `deserializeTask` carries it.
- */
-
 import { deserializeTask } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { describe, expect, it } from "vitest"
@@ -32,13 +8,6 @@ type DeepRequired<T> = {
     : DeepRequired<NonNullable<T[K]>>
 }
 
-/** Every field the wire can carry, each with a distinguishable value. */
-/**
- * `origin` is excluded on purpose. It is the ONE field on a task that no
- * daemon ever produces and no store ever keeps: the client stamps it while
- * merging several machines' task lists (`machines/hub.ts`), so a round-trip
- * guard demanding it survive would be asserting the opposite of the design.
- */
 const FULL: DeepRequired<Omit<SerializedTask, "origin">> = {
   id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
   title: "decode fixture",

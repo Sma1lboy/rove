@@ -1,22 +1,3 @@
-/**
- * `graphics.write` — the daemon half of the graphics transport.
- *
- * What is worth pinning here is the two facts the verb exists to supply,
- * because a pane can supply neither for itself and both fail SILENTLY when
- * they are wrong.
- *
- * The IMAGE ID is namespaced per tab: two panes each picking their own would
- * both pick 1, and the second picture would replace the first in a terminal
- * store that neither pane can see. So a fresh id is never reused across tabs,
- * and a tab may only write to an id it was actually given.
- *
- * The CELL SIZE has no honest single value when two attached terminals
- * disagree — a task can be open in two GUIs at different font sizes — and
- * inventing one would place the picture wrong in at least one of them. The
- * verb refuses instead, and refuses BEFORE allocating, so a refusal does not
- * burn an id on a picture that will never be placed.
- */
-
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { handleSubscribe } from "@sma1lboy/rove-daemon/daemon/subscribe"
 import { describe, expect, it } from "vitest"
@@ -49,16 +30,12 @@ describe("graphics.write", () => {
     const published = rec.published.filter((p) => p.channel === "graphics.write")
     expect(published).toHaveLength(1)
     const payload = published[0]?.payload as Record<string, unknown>
-    // Byte-for-byte: the whole contract is that Rove forwards and never reads.
     expect(payload.data).toBe(PAYLOAD)
     expect(payload.tabId).toBe("tab-3")
     expect(payload.imageId).toBe(result.imageId)
   })
 
   it("allocates and measures with no payload — the call a caller has to make first", async () => {
-    // A virtual placement carries its image id inside the payload, so there is
-    // no first frame to send until an id exists. This call is that step, and
-    // it must broadcast nothing: there are no bytes to write yet.
     const { ctx, rec } = ctxWithTask()
     const result = (await dispatch("graphics.write", { taskId: TASK.id, tabId: "tab-3" }, ctx)) as Record<
       string,
@@ -68,7 +45,6 @@ describe("graphics.write", () => {
     expect(typeof result.imageId).toBe("number")
     expect(rec.published.filter((p) => p.channel === "graphics.write")).toHaveLength(0)
 
-    // And the id it handed out is usable straight away.
     const wrote = (await dispatch(
       "graphics.write",
       { taskId: TASK.id, tabId: "tab-3", data: PAYLOAD, imageId: result.imageId },
@@ -161,11 +137,6 @@ describe("graphics.write", () => {
 
 describe("cell pixel size, client to daemon", () => {
   it("survives the wire: what the client sends is what subscribe records", async () => {
-    // The two halves are written in different packages and agree only by
-    // field name — `cellPixelWidth`/`cellPixelHeight`. A rename on either side
-    // silently degrades every graphics call to `unsupported`, which reads as
-    // "this terminal has no graphics" rather than as a bug. So the real
-    // builder feeds the real reader here, with nothing hand-written between.
     const client = new RoveDaemonClient("/tmp/never-connected.sock")
     let sent: Record<string, unknown> = {}
     // biome-ignore lint/suspicious/noExplicitAny: stubbing one method on a real instance

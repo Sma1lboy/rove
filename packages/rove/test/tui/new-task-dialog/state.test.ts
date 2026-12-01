@@ -1,25 +1,3 @@
-/**
- * Unit tests for new-task-dialog pure helpers (`src/tui/component/
- * new-task-dialog/state.ts`).
- *
- * Why these matter: state.ts is the dialog's reducer layer — it must
- * stay pure (no Solid, no fs, no subprocess; the render-path sync guard
- * counts on that) so every behavior here is pinnable without standing
- * up opentui. Focus areas:
- *   - the picker mode logic the first-run flow leans on (KOB-250):
- *     with no saved repos the dialog defaults to the cwd — saved mode
- *     preselects it, and typing a `/` flips the picker into browse mode.
- *   - `computeRepoOptions` always surfaces the cwd even with no saved
- *     repos, so the first-run picker is never empty.
- *   - field cycling (`nextField` / `firstFieldFor`) per sub-tab — a
- *     wrong cycle strands keyboard users with no path to the Create
- *     button.
- *   - picker windowing/clamping (`windowAround` / `clampCursor`) — the
- *     80-branch-repo case must scroll, not push the dialog off-screen.
- *   - `resolveBaseRef` — highlighted branch wins over typed text;
- *     free text only kicks in when the filter matched nothing.
- */
-
 import {
   clampCursor,
   computeRepoOptions,
@@ -142,8 +120,6 @@ describe("splitRepoRow (repo rows lead with the basename)", () => {
   })
 
   it("leaves a trailing-slash path whole: it names no leaf, so a split would blank the row", () => {
-    // `base` empty + `dir` everything would render an EMPTY identifying half
-    // with the whole path muted behind it — the row would read as blank.
     expect(splitRepoRow("/Users/me/i/")).toEqual({ base: "/Users/me/i/", dir: "" })
   })
 
@@ -160,20 +136,14 @@ describe("offersProjectIntent", () => {
   it("offers only for a repo that already has a project checkout", () => {
     const mains = new Set(["/repos/codefox"])
     expect(offersProjectIntent("/repos/codefox", mains)).toBe(true)
-    // No main row means nothing to open — `createTask` is what mints one, and
-    // only for a repo the admission gate accepts.
     expect(offersProjectIntent("/repos/orphan", mains)).toBe(false)
   })
 
   it("normalizes the trailing slash the sidebar also trims", () => {
-    // The set is keyed the way `sidebarProjectKey` groups; a path typed with
-    // a slash must still find its own project.
     expect(offersProjectIntent("/repos/codefox/", new Set(["/repos/codefox"]))).toBe(true)
   })
 
   it("never offers for blank or whitespace input", () => {
-    // The repo field starts prefilled but can be cleared; an empty path has
-    // no project, and `""` must not match a set that happens to hold it.
     expect(offersProjectIntent("", new Set(["/repos/codefox"]))).toBe(false)
     expect(offersProjectIntent("   ", new Set([""]))).toBe(false)
   })
@@ -192,13 +162,8 @@ describe("nextField / firstFieldFor (per-tab field cycling)", () => {
     expect(nextField("prompt", "existing")).toBe("engine")
     expect(nextField("tabs", "clone")).toBe("engine")
     expect(nextField("engine", "existing")).toBe("repo")
-    // The tier stop sits between the first message and the engine row while the
-    // auto-routing table is configured.
     expect(nextField("prompt", "existing", { tierVisible: true })).toBe("tier")
     expect(nextField("tier", "existing")).toBe("engine")
-    // The model/effort stops exist only while their rows render, and the walk
-    // follows the rows top to bottom: model sits above effort (owner
-    // 2026-09-18), so tabbing off the engine reaches the model first.
     expect(nextField("engine", "existing", { effortVisible: true, modelVisible: true })).toBe("model")
     expect(nextField("engine", "existing", { effortVisible: true })).toBe("effort")
     expect(nextField("model", "existing", { effortVisible: true })).toBe("effort")
@@ -208,13 +173,8 @@ describe("nextField / firstFieldFor (per-tab field cycling)", () => {
   })
 
   it("inserts the intent stop only when that row renders", () => {
-    // The row exists only for a repo that already has a project checkout, so
-    // the walk is TOLD whether it is on screen. Offering the stop
-    // unconditionally parks focus on nothing; omitting it when the row IS
-    // there makes it keyboard-unreachable — which is how it first shipped.
     expect(nextField("repo", "existing", { intentVisible: true })).toBe("intent")
     expect(nextField("intent", "existing", { intentVisible: true })).toBe("baseRef")
-    // Default (and explicit false) keep the original chain untouched.
     expect(nextField("repo", "existing")).toBe("baseRef")
     expect(nextField("repo", "existing", { intentVisible: false })).toBe("baseRef")
   })
@@ -235,7 +195,6 @@ describe("nextField / firstFieldFor (per-tab field cycling)", () => {
   })
 
   it("recovers a stale cross-tab field by restarting the cycle", () => {
-    // e.g. field left on a clone field while existing tab is active.
     expect(nextField("cloneUrl", "existing")).toBe("repo")
     expect(nextField("repo", "clone")).toBe("cloneUrl")
   })
@@ -257,7 +216,7 @@ describe("windowAround / clampCursor (picker windowing)", () => {
 
   it("keeps the cursor in view by scrolling the window", () => {
     const w = windowAround(list, 10, 8)
-    expect(w.start).toBe(6) // cursor - floor(cap/2)
+    expect(w.start).toBe(6)
     expect(w.items).toHaveLength(8)
     expect(w.items[10 - w.start]).toBe("branch-10")
     expect(w.total).toBe(20)
@@ -312,11 +271,6 @@ describe("resolveBaseRef (picker highlight vs typed text)", () => {
   })
 })
 
-// The set-branch dialog (component/branch-picker-dialog.tsx) chains these
-// two helpers exactly as the new-task baseRef picker does: filter the repo's
-// local branches by the typed text, then resolve on Enter. These cases pin
-// the re-branch contract — a brand-new name renames verbatim; a typed exact
-// existing name keeps it; arrowing picks the highlighted row.
 describe("filterBranches → resolveBaseRef (set-branch dialog composition)", () => {
   const branches = ["main", "master", "feature/login"]
   const resolveTyped = (typed: string, cursor = 0): string => {
@@ -325,40 +279,34 @@ describe("filterBranches → resolveBaseRef (set-branch dialog composition)", ()
   }
 
   it("passes a brand-new name through verbatim (no branch matches it)", () => {
-    // "release-2" matches nothing → filtered is empty → typed text renames.
     expect(resolveTyped("release-2")).toBe("release-2")
   })
 
   it("keeps a typed exact existing name", () => {
-    // "main" filters to ["main"] and the exact-match rule returns it verbatim.
     expect(resolveTyped("main")).toBe("main")
   })
 
   it("resolves to the highlighted row when the typed text only substring-matches", () => {
-    const filtered = filterBranches(branches, "feat") // ["feature/login"]
+    const filtered = filterBranches(branches, "feat")
     expect(resolveBaseRef("feat", filtered, 0)).toBe("feature/login")
   })
 })
 
 describe("isBlankText (empty required-field guard)", () => {
   it("treats no-non-whitespace strings as blank, including CJK whitespace", () => {
-    // The bug this guards: a prompt/title of only a full-width space `　`
-    // (U+3000) — emitted constantly by Chinese IMEs — must NOT pass the
-    // submit guard. `.trim()` does not strip U+3000, so `!value.trim()`
-    // wrongly accepted it; `isBlankText` (via `\S`) correctly rejects it.
     expect(isBlankText("")).toBe(true)
     expect(isBlankText(" ")).toBe(true)
     expect(isBlankText("\t  \n")).toBe(true)
-    expect(isBlankText("　")).toBe(true) // U+3000 full-width / ideographic space
+    expect(isBlankText("　")).toBe(true)
     expect(isBlankText("　　")).toBe(true)
-    expect(isBlankText("　\t")).toBe(true) // full-width space + ASCII tab
-    expect(isBlankText(" ")).toBe(true) // no-break space
+    expect(isBlankText("　\t")).toBe(true)
+    expect(isBlankText(" ")).toBe(true)
   })
 
   it("treats any non-whitespace content as non-blank", () => {
     expect(isBlankText("hi")).toBe(false)
-    expect(isBlankText(" 中文 ")).toBe(false) // CJK content with ASCII padding
-    expect(isBlankText("　中文　")).toBe(false) // CJK content padded with full-width spaces
+    expect(isBlankText(" 中文 ")).toBe(false)
+    expect(isBlankText("　中文　")).toBe(false)
     expect(isBlankText(".")).toBe(false)
   })
 })

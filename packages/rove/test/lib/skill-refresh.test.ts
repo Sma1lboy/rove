@@ -1,8 +1,3 @@
-/**
- * The daemon-boot refresh: brings installed copies up to this build and never
- * creates one the user didn't ask for.
- */
-
 import { lstatSync, mkdirSync, readFileSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

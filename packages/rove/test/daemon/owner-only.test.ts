@@ -11,24 +11,6 @@ import {
 } from "@sma1lboy/rove-daemon/daemon/owner-only"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-/**
- * `<home>/.rove` is the daemon's ONLY access control. `server.ts` accepts
- * every connection on the socket with no peer-credential check, so reaching
- * that socket is `add` — launching an engine, which is arbitrary execution as
- * the owner. Nothing in the daemon may assume the mode without setting it, and
- * nothing was measuring that it did: a `chmod(path, 0o755)` in this module
- * left both vitest tracks fully green.
- *
- * The population these assertions have to build is the one the module exists
- * for. `mkdirSync`'s `mode` binds at `O_CREAT` and is a silent no-op for a
- * path that already exists, so a home created before the mode argument landed
- * keeps 0755 forever — the repair pass on every start is the only thing that
- * ever narrows it. So each case here PRE-CREATES the loose path and reads the
- * real mode back with `statSync`; a fresh-directory-only test would pass with
- * the repair deleted.
- *
- * Real filesystem, no mocks: the thing under test is a syscall's effect.
- */
 describe("owner-only state tree", () => {
   let root: string
 
@@ -40,7 +22,6 @@ describe("owner-only state tree", () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  /** Permission bits only — the file-type bits in `st_mode` are not ours. */
   function mode(path: string): number {
     return statSync(path).mode & 0o777
   }

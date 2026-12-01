@@ -1,14 +1,3 @@
-/**
- * Hermes: the `config.yaml` edit, the generated plugin package, and the
- * install that needs BOTH to land before a single report arrives.
- *
- * The config edit carries the weight. It is line-based because Rove has no
- * YAML library and a round-trip through one would reformat a config the user
- * hand-wrote, so these pin the two things that makes necessary: the shapes it
- * edits leave every other line — comments included — untouched, and the shapes
- * it does not understand are REFUSED rather than guessed at.
- */
-
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -28,7 +17,6 @@ function enable(content: string): string {
   return edit.content
 }
 
-/** Hermes reads the file with a real YAML parser; vitest runs under Node, so ask Bun. */
 function parseYaml(content: string): unknown {
   const script = "process.stdout.write(JSON.stringify(Bun.YAML.parse(await Bun.stdin.text())))"
   return JSON.parse(execFileSync("bun", ["-e", script], { input: content, encoding: "utf8" }))
@@ -107,8 +95,6 @@ describe("setHermesPluginEnabled — shapes it edits", () => {
 })
 
 describe("setHermesPluginEnabled — shapes it refuses", () => {
-  // Every one of these is editable in principle; none is editable without
-  // rewriting lines the user wrote. Naming the shape beats reformatting it.
   it("refuses a flow sequence on plugins", () => {
     expect(setHermesPluginEnabled("plugins: [a, b]\n", true)).toEqual({
       ok: false,
@@ -138,15 +124,12 @@ describe("generated hermes plugin", () => {
     expect(renderHermesPluginSource(opts)).toBe(source)
     expect(source).toContain('_INTERACTIVE_PLATFORMS = {"cli", "tui", "desktop", "acp"}')
     expect(source).toContain('"hook",\n        "session-start",')
-    // The per-model-request hook would re-report the same identity on every
-    // call; only the two session edges are registered.
     expect(source).toContain('ctx.register_hook("on_session_start", _report)')
     expect(source).not.toContain('pre_llm_call", _report')
   })
 })
 
 describe("hermes paths", () => {
-  // `join`, not a literal — the separator is the platform's.
   it("names config.yaml and the plugin package under ~/.hermes", () => {
     expect(hermesConfigPath("/home/x")).toBe(join("/home/x", ".hermes", "config.yaml"))
     expect(hermesPluginDir("/home/x")).toBe(join("/home/x", ".hermes", "plugins", HERMES_PLUGIN_NAME))
@@ -206,9 +189,6 @@ describe("HermesHookAdapter install", () => {
     expect(existsSync(hermesPluginDir(home))).toBe(false)
   })
 
-  // The plugin files are Rove's own directory and cost nothing while dormant,
-  // so they are still written; only the enable line is refused, and the user's
-  // config is returned byte-for-byte.
   it("refuses a config shape it cannot edit without rewriting the user's lines", async () => {
     mkdirSync(join(home, ".hermes"))
     const file = hermesConfigPath(home)
@@ -235,7 +215,6 @@ describe("HermesHookAdapter payload readers", () => {
     expect(adapter.sessionFromPayload({})).toBeUndefined()
   })
 
-  // The session hooks say nothing about state; the screen manifest owns that.
   it("attaches no activity detail", () => {
     expect(adapter.activityDetailFromPayload()).toBeUndefined()
   })

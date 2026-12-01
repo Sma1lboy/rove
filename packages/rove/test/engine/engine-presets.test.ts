@@ -1,13 +1,3 @@
-/**
- * `engineLaunchArgv` — what a task or tab actually spawns.
- *
- * The subtle rule is the preset-id indirection: `--command claude` must mean
- * "my claude" (the `engineCommand.claude` override I configured in Settings),
- * not a bare `claude` that ignores it. A real command line, by contrast, runs
- * verbatim — but still picks up its protocol's effort + terminal-title flags,
- * the same way a per-vendor override always has.
- */
-
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -26,7 +16,6 @@ let originalHome: string | undefined
 function writeState(state: Record<string, unknown>): void {
   const dir = join(home, ".config", "rove")
   mkdirSync(dir, { recursive: true })
-  // Bypass flags are pinned in interactive-command-overrides; off here keeps argv to what each test names.
   writeFileSync(join(dir, "state.json"), JSON.stringify({ "engines.permissionBypass": false, ...state }), "utf8")
 }
 
@@ -60,15 +49,11 @@ describe("engineLaunchArgv", () => {
   })
 
   it("routes a bare preset id through the user's own launch-command override", () => {
-    // The whole point of recording the ID rather than its expansion: editing
-    // the command in Settings must still reach every task pinned to it.
     writeState({ "engineCommand.claude": "claudecpa --model opus" })
     expect(engineLaunchArgv({ command: "claude" })).toEqual(["claudecpa", "--model", "opus"])
   })
 
   it("applies the protocol's effort flag to a raw command line too", () => {
-    // codex maps effort to `-c model_reasoning_effort=…`; a hand-written
-    // codex command line is still a codex launch.
     expect(engineLaunchArgv({ command: "codex --search", effort: "high" })).toEqual([
       "codex",
       "--search",
@@ -82,11 +67,6 @@ describe("engineLaunchArgv", () => {
   })
 
   it("decorates a custom preset from its DECLARED protocol, not its id", () => {
-    // The trap this closes: keying the vendor flags off the preset id finds
-    // the empty custom registry entry and silently drops every one of them —
-    // so declaring a protocol would buy nothing at launch time, which is the
-    // whole point of declaring it. The BASE argv still comes from the
-    // preset's own command.
     writeState({
       customEngineIds: ["mycodex"],
       "engineCommand.mycodex": "codex-wrapper",
@@ -112,12 +92,6 @@ describe("engineLaunchArgv", () => {
   })
 })
 
-// Why: `engine-presets.ts:22-26` promises a declared protocol makes the
-// built-in adapter's knowledge apply. Reading the RAW vendor id for fork
-// finds the empty custom entry and refuses; a `claudecpa` wrapper launches
-// the claude binary and forks exactly like claude, so resolving the protocol
-// first is what makes the promise true. Needs state, so it lives here rather
-// than beside the other fork tests.
 describe("fork through a declared protocol", () => {
   it("forks a custom preset that declares a built-in protocol", () => {
     writeState({
@@ -153,13 +127,6 @@ describe("fork through a declared protocol", () => {
   })
 })
 
-// Why: the six shipped contrib engines (`contrib-engines.ts`) each carry a
-// screen manifest, which is exactly the badge knowledge a protocol names —
-// but resolution only consulted the built-in and custom registries, so
-// `rove api add --command opencode` recorded `generic` and the task's
-// activity monitor read "unknown" forever. The TUI's own engine picker never
-// had this gap, so an agent-dispatched fleet was badge-blind while a
-// hand-picked one was not.
 describe("contrib engines resolve as their own protocol", () => {
   it("names a bare contrib id instead of falling through to generic", () => {
     expect(resolveCommandProtocol("opencode")).toBe("opencode")
@@ -168,8 +135,6 @@ describe("contrib engines resolve as their own protocol", () => {
   })
 
   it("launches a contrib id through its catalog command, honouring an override", () => {
-    // `cursor` launches `cursor-agent` — the id is not the binary, so a
-    // verbatim argv split would run a binary that does not exist.
     expect(engineLaunchArgv({ command: "cursor" })).toEqual(["cursor-agent"])
     writeState({ "engineCommand.opencode": "opencode --model sonnet" })
     expect(engineLaunchArgv({ command: "opencode" })).toEqual(["opencode", "--model", "sonnet"])

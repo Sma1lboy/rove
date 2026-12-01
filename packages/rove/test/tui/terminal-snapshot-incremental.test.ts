@@ -43,7 +43,6 @@ it("allocates chunks only for the changed row and agrees with a fresh snapshot a
     const changed = refresh()
     expect(convert).toHaveBeenCalledTimes(1)
     expect(changed.snapshot).toEqual(fresh()?.snapshot)
-    // Saturate scrollback: length/baseY stop changing while rows move.
     await write("\x1b[6;1H\r\nseven\r\neight\r\nnine\r\nten\r\neleven")
     expect(refresh().snapshot).toEqual(fresh()?.snapshot)
     term.resize(12, 4)

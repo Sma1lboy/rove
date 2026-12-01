@@ -36,8 +36,6 @@ describe("matchTaskByCwd", () => {
   })
 
   it("prefers the longest (most specific) worktree — sub-task over its repo root", () => {
-    // A sub-task's worktree lives UNDER the main task's repo root, so the cwd
-    // prefix-matches both; the longer path must win.
     expect(matchTaskByCwd(tasks, "/repo/.claude/worktrees/snipe")).toBe("sub")
     expect(matchTaskByCwd(tasks, "/repo/.claude/worktrees/snipe/pkg")).toBe("sub")
   })
@@ -63,20 +61,14 @@ describe("matchTaskByCwd", () => {
   })
 })
 
-// The engine hooks are global, so a cwd under a tracked worktree can belong to
-// a DIFFERENT repository — a vendored clone under `refs/`, a `.dev-sandbox`
-// checkout, any repo under a `$HOME` scratch shell's directory task. Real
-// directories, because the boundary is decided by a `.git` on disk.
 describe("matchTaskByCwd across a repository boundary", () => {
   let root: string
 
   beforeEach(() => {
     root = mkdtempSync(path.join(tmpdir(), "rove-cwd-task-"))
-    // A tracked project, its own plain subdir, and a nested UNRELATED repo.
     mkdirSync(path.join(root, "alpha", ".git"), { recursive: true })
     mkdirSync(path.join(root, "alpha", "src", "deep"), { recursive: true })
     mkdirSync(path.join(root, "alpha", "refs", "vendorlib", ".git"), { recursive: true })
-    // A repo and a plain directory under a `$HOME`-style directory task.
     mkdirSync(path.join(root, "gamma", ".git"), { recursive: true })
     mkdirSync(path.join(root, "notes"), { recursive: true })
   })
@@ -95,13 +87,10 @@ describe("matchTaskByCwd across a repository boundary", () => {
     const tasks = [{ id: "scratch", worktreePath: root }]
     expect(matchTaskByCwd(tasks, path.join(root, "gamma"))).toBeUndefined()
     expect(matchTaskByCwd(tasks, path.join(root, "alpha", "src", "deep"))).toBeUndefined()
-    // A plain directory under it crosses nothing and still belongs to the task.
     expect(matchTaskByCwd(tasks, path.join(root, "notes"))).toBe("scratch")
   })
 
   it("matches a nested repo that is a task in its own right", () => {
-    // The nested repo IS tracked: the longer worktree wins and no boundary
-    // sits below it, so its own sessions keep landing on it.
     const tasks = [
       { id: "alpha", worktreePath: path.join(root, "alpha") },
       { id: "vendor", worktreePath: path.join(root, "alpha", "refs", "vendorlib") },
@@ -128,7 +117,6 @@ describe("tasksAtWorktreePath", () => {
   })
 
   it("does NOT match a parent on a path prefix (unlike matchTaskByCwd)", () => {
-    // Removing an untracked worktree under /repo must not affect the main task.
     expect(tasksAtWorktreePath(tasks, "/repo/.claude/worktrees/unknown")).toEqual([])
   })
 

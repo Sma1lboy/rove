@@ -1,12 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Regression probe: a terminal chunk's BACKGROUND color must survive to the
- * painted frame. Half-block renderers (carbonyl, the video plugin) draw two
- * pixels per cell as `▀` with fg = top pixel and bg = bottom pixel — if the
- * paint path drops chunk bg, every other scanline shows the theme background
- * instead ("zebra stripes" bug). Mirrors the Terminal pane's exact path:
- * rowsToStyledText → StyledText → TextRenderable.content.
- */
 
 import { expect, test } from "bun:test"
 import { StyledText, type TextRenderable } from "@opentui/core"
@@ -48,12 +40,10 @@ test("chunk fg AND bg reach the painted frame (half-block zebra regression)", as
   try {
     const spans = await handle.spans()
     const flat = JSON.stringify(spans)
-    // Span colors serialize as RGBA buffers: {"0":r,"1":g,"2":b,"3":a}.
     expect(flat).toContain("▀")
-    expect(flat).toContain('"0":255,"1":0,"2":0,"3":255') // fg red
-    expect(flat).toContain('"0":0,"1":0,"2":255,"3":255') // bg blue
-    // bg-only spaces are the carbonyl solid-fill case.
-    expect(flat).toContain('"0":0,"1":255,"2":0,"3":255') // bg green
+    expect(flat).toContain('"0":255,"1":0,"2":0,"3":255')
+    expect(flat).toContain('"0":0,"1":0,"2":255,"3":255')
+    expect(flat).toContain('"0":0,"1":255,"2":0,"3":255')
   } finally {
     handle.destroy()
   }
@@ -64,8 +54,8 @@ test("materialized cursor stays visible over a dim explicit-background placehold
   try {
     const flat = JSON.stringify(await handle.spans())
     expect(flat).toContain("A")
-    expect(flat).toContain('"0":48,"1":48,"2":47,"3":255') // cursor glyph fg
-    expect(flat).toContain('"0":234,"1":231,"2":223,"3":255') // cursor block bg
+    expect(flat).toContain('"0":48,"1":48,"2":47,"3":255')
+    expect(flat).toContain('"0":234,"1":231,"2":223,"3":255')
     expect(flat).toContain(`"attributes":${ATTR.DIM}`)
   } finally {
     handle.destroy()

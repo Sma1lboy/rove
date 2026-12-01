@@ -1,10 +1,3 @@
-/**
- * Multi-repo tasks end to end through the Orchestrator: real git, real store.
- * A task spans a primary repo plus extras; each repo gets its own worktree on
- * one shared branch name, creation is all-or-nothing, and delete covers every
- * repo or none.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -26,7 +19,6 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 const REPO_INIT = path.resolve(__dirname, "./fixtures/repo-init.sh")
 
-/** `update` can be made to fail once: the single write that records every checkout. */
 class FlakyStore extends TaskIndexStore {
   failNextUpdate = false
 
@@ -39,7 +31,6 @@ class FlakyStore extends TaskIndexStore {
   }
 }
 
-/** A manager whose `remove` fails once for one path, as a locked worktree does. */
 class FlakyRemoveManager extends GitWorktreeManager {
   failPath: string | undefined
 
@@ -75,7 +66,6 @@ function git(cwd: string, ...args: string[]): string {
   return r.stdout.trim()
 }
 
-/** Worktrees git knows in `repo`, main checkout included. */
 const worktreeCount = (repo: string) => git(repo, "worktree", "list", "--porcelain").split("\n\n").length
 
 const branches = (repo: string) => git(repo, "branch", "--format=%(refname:short)").split("\n").sort()
@@ -120,7 +110,6 @@ describe("creating a multi-repo task", () => {
     expect(task.extraRepos).toEqual([{ name: "api", repo: api, branch: task.branch, worktreePath: extraPath }])
     expect(cwd).not.toBe(extraPath)
     expect([cwd, extraPath].map((dir) => git(dir, "branch", "--show-current"))).toEqual([task.branch, task.branch])
-    // Idempotent: a second enter neither moves nor duplicates anything.
     expect(await orch.ensureWorktree(task.id)).toBe(cwd)
     expect(worktreeCount(web)).toBe(2)
     expect(worktreeCount(api)).toBe(2)
@@ -128,7 +117,6 @@ describe("creating a multi-repo task", () => {
 
   test("suffixes the shared branch only in the repo where the name is taken", async () => {
     const first = await twoRepoTask("same title")
-    // Make the name the next task will derive for `web` already exist in `api` only.
     git(api, "branch", `${first.task.branch}-2`)
 
     const second = await twoRepoTask("same title")
@@ -139,7 +127,6 @@ describe("creating a multi-repo task", () => {
   })
 
   test("a failing extra deletes a caller-named branch it cut in the primary, and keeps one that already existed", async () => {
-    // `api` already has `shared` checked out, so its `worktree add` of the same branch fails.
     git(api, "checkout", "-q", "-b", "shared")
     git(web, "branch", "kept")
     const fresh = await orch.createTask({ repo: web, branch: "shared", extraRepos: [{ repo: api }] })
@@ -188,7 +175,6 @@ describe("creating a multi-repo task", () => {
 
   test("a failing extra removes the primary and the extras already cut", async () => {
     const created = await orch.createTask({ repo: web, extraRepos: [{ repo: api }, { repo: docs }] })
-    // `docs` stops being a repo after the task was created: its `worktree add` fails last.
     fs.rmSync(path.join(docs, ".git"), { recursive: true, force: true })
 
     await expect(orch.ensureWorktree(created.id)).rejects.toThrow()
@@ -208,7 +194,6 @@ describe("creating a multi-repo task", () => {
 
     expect([web, api].map(worktreeCount)).toEqual([1, 1])
     expect([web, api].map(branches)).toEqual([["main"], ["main"]])
-    // The task is still usable: the next enter cuts everything.
     await orch.ensureWorktree(created.id)
     expect(worktreeCount(api)).toBe(2)
   })
@@ -242,7 +227,6 @@ describe("creating a multi-repo task", () => {
     await expect(orch.createTask({ repo: web, extraRepos: [{ repo: api }, { repo: api }] })).rejects.toThrow(
       RepoDuplicateError,
     )
-    // A subdirectory of the primary resolves to the primary's own root.
     await expect(orch.createTask({ repo: web, extraRepos: [{ repo: sub }] })).rejects.toThrow(RepoDuplicateError)
     await expect(orch.createTask({ repo: web, extraRepos: [{ repo: plain }] })).rejects.toThrow(ExtraRepoNotGitError)
     await expect(orch.createTask({ repo: web, extraRepos: [{ repo: "ssh://me@host/srv/api" }] })).rejects.toThrow(
@@ -378,11 +362,11 @@ describe("tasks.json codec for extraRepos", () => {
     const good = { name: "api", repo: "/work/api", branch: "b", worktreePath: "" }
     const [loaded] = load([
       good,
-      { ...good, repo: "/work/other" }, // duplicate name
-      { name: "x", repo: "/work/api" }, // duplicate root
+      { ...good, repo: "/work/other" },
+      { name: "x", repo: "/work/api" },
       { name: "rel", repo: "relative/path" },
       { name: "../escape", repo: "/work/esc" },
-      { name: "web", repo: "/work/web" }, // the primary again
+      { name: "web", repo: "/work/web" },
       "garbage",
     ])
     expect(loaded?.extraRepos).toEqual([good])

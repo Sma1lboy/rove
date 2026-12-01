@@ -1,14 +1,3 @@
-/**
- * Companion to `interactive-command.test.ts` for the halves that read the
- * shared state.json: the per-vendor launch-command / display-name overrides
- * (KOB-244) and the effort + session-id argv weaving.
- *
- * Why these matter: every launch site (Handover, Tasks-pane switch,
- * `new-chattab`) goes through `interactiveEngineCommand` — a bad override
- * fallback silently launches the wrong binary, and a mis-woven effort flag
- * makes codex refuse to start. State is isolated via `ROVE_HOME_DIR`.
- */
-
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -60,8 +49,6 @@ describe("interactiveEngineCommand", () => {
   })
 
   it("a whitespace-only override falls back to the built-in default", () => {
-    // The update-check flag keeps Codex's startup update menu (drops pending
-    // input; Enter installs and exits) from taking a hosted launch's first prompt.
     setPersistedString(engineCommandKey("codex"), "   ")
     expect(interactiveEngineCommand("codex")).toEqual([
       "codex",
@@ -124,9 +111,6 @@ describe("argvHasFlag", () => {
     expect(argvHasFlag(["claude", "--resume", "x"], "--resume")).toBe(true)
     expect(argvHasFlag(["claude", "--resume=x"], "--resume")).toBe(true)
     expect(argvHasFlag(["claude", "--resume-later"], "--resume")).toBe(false)
-    // A flag NAME appearing as another flag's value is a value, not a flag —
-    // known ceiling shared with every guard here; positional matching would
-    // need a full claude arg spec.
     expect(argvHasFlag(["claude"], "--resume")).toBe(false)
   })
 })

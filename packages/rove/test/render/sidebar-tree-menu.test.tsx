@@ -1,12 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The tree's right-click menu, driven by a REAL right-click through the
- * renderer.
- *
- * This file exists because the risky part of the feature is not the menu — it
- * is the assumption that button 2 survives the mouse pipeline at all. Asserting
- * on a menu rendered from directly-called state would prove nothing about that.
- */
 
 import { expect, test } from "bun:test"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
@@ -33,7 +25,6 @@ function task(id: string, over: Partial<Task> = {}): Task {
 
 const RIGHT = 2
 
-/** One input inside act, then a render pass. */
 async function step(frame: () => Promise<string>, fire: () => unknown): Promise<void> {
   await act(async () => {
     await fire()
@@ -54,9 +45,7 @@ function tree(over: Partial<Parameters<typeof SidebarTree>[0]> = {}) {
   )
 }
 
-/** Screen row of the first line containing `needle`. */
 function lineOf(text: string, needle: string): number {
-  // Not the wordmark: `[ rove ]` also contains a project named rove.
   const at = text.split("\n").findIndex((line) => line.includes(needle) && !line.includes("[ rove ]"))
   expect(at).toBeGreaterThan(-1)
   return at
@@ -73,11 +62,9 @@ test("escape closes the menu and hands j/k back to the tree", async () => {
   expect(await frame()).toContain("Rename")
 
   act(() => mockInput.pressEscape())
-  // A lone ESC resolves only after opentui's escape-sequence window (see `settle`).
   await settle()
   expect(await frame()).not.toContain("Rename")
 
-  // j/k are the TREE's again — while the menu was up they moved its highlight.
   await step(frame, () => mockInput.typeText("j"))
   await step(frame, () => mockInput.pressEnter())
   expect(chosen).toEqual(["b"])
@@ -90,11 +77,8 @@ test("right-click on a project header offers the project's own actions", async (
 
   const after = await frame()
   expect(after).toContain("New task")
-  // Menu-only: no chord forgets a project.
   expect(after).toContain("Remove project")
-  // This entry is the only in-product reader of the repo's durable notes.
   expect(after).toContain("Field notes")
-  // A project is not a checkout — no per-task verbs on its header.
   expect(after).not.toContain("Rename")
   expect(after).not.toContain("Delete")
 })
@@ -114,12 +98,10 @@ test("a project header's move verbs name the neighbour it lands beside", async (
   expect(await frame()).toContain("Move up")
   expect(await frame()).not.toContain("Move down")
 
-  // Nothing lit → New task → Move to top.
   await step(frame, () => mockInput.typeText("jj"))
   await step(frame, () => mockInput.pressEnter())
   expect(moves).toEqual([["/repos/foxy", "/repos/rove", "before"]])
 
-  // Already first: only Move down.
   await step(frame, async () => mockMouse.click(2, lineOf(await frame(), "rove"), RIGHT))
   expect(await frame()).not.toContain("Move to top")
   expect(await frame()).not.toContain("Move up")
@@ -141,8 +123,6 @@ test("another machine's project offers no move verbs — it isn't in this daemon
 })
 
 test("left-click still activates the row it lands on", async () => {
-  // The right-click branch lives inside the row's existing onMouseUp, so a
-  // regression here would silently kill click-to-switch.
   tabsByTask.clear()
   const chosen: string[] = []
   const { frame, mockMouse } = await renderComponent(tree({ onSelect: (id) => chosen.push(id) }), {
@@ -154,7 +134,6 @@ test("left-click still activates the row it lands on", async () => {
   expect(chosen).toEqual(["b"])
 })
 
-/** Left-click the menu row reading `label`. */
 async function clickEntry(
   frame: () => Promise<string>,
   mockMouse: { click(x: number, y: number, button?: number): Promise<void> },
@@ -171,7 +150,6 @@ test("a parent's menu folds its children away", async () => {
   const { frame, mockMouse } = await renderComponent(tree({ tasks }), { width: 40, height: 24 })
   expect(await frame()).toContain("kid")
   await step(frame, async () => mockMouse.click(2, lineOf(await frame(), "row-a"), RIGHT))
-  // Seldom used, so it sits in the list that opens beside `More`, as on the web.
   await clickEntry(frame, mockMouse, "More")
   await clickEntry(frame, mockMouse, "Collapse children")
 
@@ -179,8 +157,6 @@ test("a parent's menu folds its children away", async () => {
 })
 
 test("a worktree row's menu opens a new conversation in that task", async () => {
-  // The sidebar's route to ctrl+e: the entry names the task, the host enters
-  // it and hands the request to that task's workspace.
   tabsByTask.clear()
   const asked: Array<[string, string]> = []
   const { frame, mockMouse, mockInput } = await renderComponent(
@@ -190,14 +166,12 @@ test("a worktree row's menu opens a new conversation in that task", async () => 
   await step(frame, async () => mockMouse.click(2, lineOf(await frame(), "row-a"), RIGHT))
   expect(await frame()).toContain("New conversation")
 
-  // A pointer-opened menu lights nothing until a key or the pointer picks: j lands on the first entry.
   await step(frame, () => mockInput.typeText("j"))
   await step(frame, () => mockInput.pressEnter())
 
   expect(asked).toEqual([["a", "chat"]])
 })
 
-/** Screen position of the first occurrence of `needle`. */
 function posOf(text: string, needle: string): { x: number; y: number } {
   const y = lineOf(text, needle)
   const x = (text.split("\n")[y] ?? "").indexOf(needle)
@@ -205,22 +179,16 @@ function posOf(text: string, needle: string): { x: number; y: number } {
 }
 
 test("a press anywhere else dismisses the menu", async () => {
-  // The whole point of the feature: the menu is not a mode you have to shoot
-  // down by re-clicking the row it came from.
   tabsByTask.clear()
   const { frame, mockMouse } = await renderComponent(tree(), { width: 40, height: 34 })
   await step(frame, async () => mockMouse.click(2, lineOf(await frame(), "row-a"), RIGHT))
   expect(await frame()).toContain("Rename")
 
-  // Empty space above the menu — no row handler runs, so only the root-level
-  // dismiss can close it.
   await step(frame, () => mockMouse.click(30, 0, 0))
   expect(await frame()).not.toContain("Rename")
 })
 
 test("a press ON the menu still picks its entry", async () => {
-  // The dismiss listener must not eat the menu's own press: the pick lands on
-  // the mouse-UP, so a menu closed by the DOWN would never fire anything.
   tabsByTask.clear()
   const renamed: string[] = []
   const { frame, mockMouse } = await renderComponent(tree({ onRenameRequest: (id) => renamed.push(id) }), {
@@ -236,13 +204,6 @@ test("a press ON the menu still picks its entry", async () => {
   expect(await frame()).not.toContain("Delete")
 })
 
-/**
- * "Set status" is the one entry with no chord behind it, which makes this the
- * ONLY route a human has to the board status the injected agent protocol
- * already tells every engine to write. A menu row that renders but dispatches
- * nowhere looks identical to one that works, so the assertion is the callback
- * firing with the row's task id — not the label being on screen.
- */
 test("Set status fires the row's callback with that row's task", async () => {
   tabsByTask.clear()
   const asked: string[] = []
@@ -253,7 +214,6 @@ test("Set status fires the row's callback with that row's task", async () => {
   await step(frame, async () => mockMouse.click(2, lineOf(await frame(), "row-b"), RIGHT))
   expect(await frame()).toContain("Set status")
 
-  // newChat, newShell, openEditor, rename, pin, setStatus: the sixth step from nothing lit.
   await step(frame, () => mockInput.typeText("jjjjjj"))
   await step(frame, () => mockInput.pressEnter())
 
@@ -261,11 +221,6 @@ test("Set status fires the row's callback with that row's task", async () => {
 })
 
 test("the menu panel sits on `backgroundMenu`, a step above the inset it covers", async () => {
-  // Every bundled theme defines its own `backgroundMenu` (claude: #33312E vs
-  // element #2B2A27), and nothing read it — the popup shared the exact fill of
-  // the panel inset underneath, so only its border separated the two. The
-  // fallback in `theme-core` is for themes that DON'T define the token; these
-  // do.
   const theme = applyDisplayOverlay(resolveTheme(BUNDLED_THEMES[DEFAULT_THEME], "dark"), "primary", true)
   expect(theme.backgroundMenu.toInts()).not.toEqual(theme.backgroundElement.toInts())
   tabsByTask.clear()

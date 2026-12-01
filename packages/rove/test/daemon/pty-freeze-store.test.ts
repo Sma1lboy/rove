@@ -1,11 +1,3 @@
-/**
- * Freeze/restore store (`pty-freeze-store.ts`) — the persistence half of
- * "a pty-host restart must not take the work scene with it". One JSON file
- * per session; the pins here are the round-trip, the corruption/malformed
- * tolerance (a bad file must never block the OTHER sessions' restore), the
- * ring cap on thaw, and the reset semantics (clear = starts fresh).
- */
-
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -92,7 +84,6 @@ describe("pty freeze store", () => {
     expect(loadFrozenSessions(dir).map((r) => r.key)).toEqual(["t2::tab-1"])
     clearFrozenSessions(dir)
     expect(loadFrozenSessions(dir)).toEqual([])
-    // clear on an absent dir is fine, and drop never throws past the sink.
     clearFrozenSessions(dir)
     sink.drop("never-existed")
   })
@@ -102,18 +93,12 @@ describe("pty freeze store", () => {
     const record = freezeSession(fakeSession({ chunks: [big], bytes: 1024, totalBytes: 2048 }))
     const ring = thawRing(record, 256)
     expect(ring?.bytes).toBe(256)
-    // totalBytes stays monotonic from the record, not the trimmed window.
     const thawed = thawSession(record, 256)
     expect(thawed?.totalBytes).toBe(2048)
   })
 })
 
 describe("existing-permission remediation", () => {
-  // The whole point: `mode:` on mkdirSync/writeFileSync binds only at
-  // CREATION. A freeze directory created under a laxer umask keeps its 0755
-  // directory and 0644 records, so a mode argument alone fixes nobody who is
-  // already exposed. Asserting the call arguments would pass while the bug
-  // persists — these read the real filesystem bits back.
   function modeOf(path: string): string {
     return (statSync(path).mode & 0o777).toString(8)
   }
@@ -121,7 +106,7 @@ describe("existing-permission remediation", () => {
   it("tightens a pre-existing 0755 directory and its 0644 records", () => {
     const legacy = join(dir, "legacy")
     mkdirSync(legacy, { mode: 0o755 })
-    chmodSync(legacy, 0o755) // umask can shave the mkdir mode; pin it
+    chmodSync(legacy, 0o755)
     const record = join(legacy, "t1%3A%3Atab-1.json")
     writeFileSync(record, JSON.stringify(freezeSession(fakeSession())), { encoding: "utf8", mode: 0o644 })
     chmodSync(record, 0o644)
@@ -144,8 +129,6 @@ describe("existing-permission remediation", () => {
       chmodSync(join(legacy, name), 0o644)
     }
 
-    // Re-freeze only ONE session; the other two are the upgraded-but-never-
-    // touched-again case that a forward-only fix leaves world-readable.
     fileFreezeSink(legacy).save(freezeSession(fakeSession({ key: "a::tab-1" })))
 
     expect(names.map((name) => modeOf(join(legacy, name)))).toEqual(["600", "600", "600"])
@@ -158,26 +141,20 @@ describe("pruning stale + over-budget records", () => {
   function writeRecord(key: string, updatedAt: string, ringBytes = 0): void {
     const chunks = ringBytes > 0 ? [Buffer.alloc(ringBytes, 0x61)] : undefined
     fileFreezeSink(dir).save({ ...freezeSession(fakeSession({ key, ...(chunks ? { chunks } : {}) })), updatedAt })
-    // Ordering is decided by mtime (see `loadFrozenSessions`), so pin it
-    // rather than relying on write order resolving at ms granularity.
     const at = Date.parse(updatedAt) / 1000
     utimesSync(join(dir, `${encodeURIComponent(key)}.json`), at, at)
   }
 
-  /** Two of these overflow FREEZE_RESTORE_MAX_BYTES; one does not. */
   const HALF_BUDGET_RING = Math.ceil(((FREEZE_RESTORE_MAX_BYTES / 2 + 2 * 1024 * 1024) * 3) / 4)
 
   it("deletes records past the TTL instead of thawing them", () => {
     const now = Date.parse("2026-08-30T00:00:00.000Z")
     writeRecord("fresh::tab-1", new Date(now - DAY).toISOString())
-    // A task deleted while the host was down: the sweep only reaches a
-    // RUNNING host, so nothing ever removed this record.
     writeRecord("orphan::tab-1", new Date(now - 30 * DAY).toISOString())
 
     const loaded = loadFrozenSessions(dir, now)
 
     expect(loaded.map((r) => r.key)).toEqual(["fresh::tab-1"])
-    // Deleted, not merely skipped — otherwise every later boot re-reads it.
     expect(readdirSync(dir).filter((n) => n.endsWith(".json"))).toHaveLength(1)
   })
 
@@ -189,8 +166,6 @@ describe("pruning stale + over-budget records", () => {
     const loaded = loadFrozenSessions(dir, now)
 
     expect(loaded.map((r) => r.key)).toEqual(["newer::tab-1"])
-    // The point of the whole change: over-budget is DEFERRED, never deleted.
-    // A directory that outgrew a guess used to lose the overflow permanently.
     expect(readdirSync(dir).filter((n) => n.endsWith(".json"))).toHaveLength(2)
   })
 
@@ -204,9 +179,6 @@ describe("pruning stale + over-budget records", () => {
   it("expires a record the budget never reads, so the TTL still bounds the directory", () => {
     const now = Date.parse("2026-08-30T00:00:00.000Z")
     writeRecord("newer::tab-1", new Date(now - 60_000).toISOString(), HALF_BUDGET_RING)
-    // Past the budget AND past the TTL. Only a check that runs BEFORE the read
-    // can reach it — a budget that merely stopped reading would strand it
-    // forever, and the directory would grow without bound again.
     writeRecord("ancient::tab-1", new Date(now - 30 * DAY).toISOString(), HALF_BUDGET_RING)
 
     const loaded = loadFrozenSessions(dir, now)

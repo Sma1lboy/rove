@@ -26,7 +26,6 @@ describe("diffTask", () => {
   it("flags worktreeCreated for a task-kind empty→set transition only", () => {
     expect(diffTask(task({ worktreePath: "" }), task())?.worktreeCreated).toBe(true)
     expect(diffTask(task({ kind: "dir", worktreePath: "" }), task({ kind: "dir" }))?.worktreeCreated).toBe(false)
-    // Path CHANGE (move) is a task.changed field, not a new worktree.
     expect(diffTask(task(), task({ worktreePath: "/other" }))?.worktreeCreated).toBe(false)
   })
 })

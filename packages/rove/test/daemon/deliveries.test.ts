@@ -1,10 +1,3 @@
-/**
- * Delivery reports end to end through the real stores and the real RPC
- * handlers: an armed prompt that ends without `rove api report` is flagged
- * `report_missing`, and a report (early, late, or via routine-respond) closes
- * the one record every surface reads.
- */
-
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -101,14 +94,12 @@ describe("a turn that ends without a report", () => {
       report: { outcome: "done", summary: "shipped", evidence: ["abc123"] },
     })
     expect(h.rows()).toEqual([])
-    // The task card's own claim follows the report without a second call.
     expect(h.cardReports).toEqual([{ id: TASK, summary: "shipped" }])
   })
 
   it("ignores a Stop that belongs to the prompt this one queued behind", async () => {
     const h = await harness()
     const d = await h.arm()
-    // No turn-start yet: the engine is still finishing an earlier prompt.
     await trackDeliveryTurn(h.deps, TASK, TAB, "turn-complete", undefined)
     expect(h.deliveries.get(d.id)?.status).toBe("awaiting")
     expect(h.rows()).toEqual([])
@@ -131,7 +122,6 @@ describe("a turn that ends without a report", () => {
     const a = await h.arm()
     await trackDeliveryTurn(h.deps, TASK, TAB, "turn-start", undefined)
     h.advance(1000)
-    // B is pasted while A runs, so it queues behind A.
     const b = await h.arm()
 
     await trackDeliveryTurn(h.deps, TASK, TAB, "turn-complete", undefined)
@@ -207,7 +197,6 @@ describe("the report_missing row", () => {
     await trackDeliveryTurn(h.deps, TASK, TAB, "turn-start", undefined)
     await trackDeliveryTurn(h.deps, TASK, TAB, "turn-complete", undefined)
 
-    // The owner (or a scheduler) types into the tab: per-tab episodes reset.
     await h.inbox.record(TASK, "turn-start", undefined, TAB)
     expect(h.rows()).toHaveLength(1)
 
@@ -233,7 +222,6 @@ describe("the report_missing row", () => {
 
     expect(h.rows()).toEqual([])
     expect(h.inbox.snapshot().map((item) => item.state)).toEqual(["turn_complete"])
-    // Dismissing is "seen, carry on": the delivery stays missing.
     expect(h.deliveries.get(d.id)?.status).toBe("missing")
   })
 })

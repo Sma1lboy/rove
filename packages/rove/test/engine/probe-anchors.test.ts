@@ -1,14 +1,3 @@
-/**
- * Every snapshot caller has to hand the probe the shell pids it is about to
- * walk.
- *
- * On POSIX the anchors are ignored, so nothing here can fail on macOS/Linux
- * for the reason it exists — and that is exactly the risk: a caller that
- * silently stopped passing them would leave every POSIX test green while
- * Windows went back to reporting `running: false` for live agents, because
- * the ConPTY console repair has nothing to anchor on
- * (`win-process-snapshot.ts`). These lock the plumbing itself.
- */
 
 import { foregroundEngine } from "@sma1lboy/rove-core/engine/foreground.ts"
 import { enginePresence } from "@sma1lboy/rove-core/engine/session-engine-presence.ts"
@@ -18,7 +7,6 @@ import { createLiveEngines } from "../../src/tui/workspace/live-engine"
 
 const TREE = "100 1 -zsh\n101 100 claude --resume abc\n200 1 -zsh\n"
 
-/** A snapshot that records the anchors it was handed. */
 function recording(): { snapshot: (anchors?: readonly number[]) => Promise<string>; seen: number[][] } {
   const seen: number[][] = []
   return {
@@ -56,7 +44,6 @@ describe("walk anchors reach the snapshot", () => {
     })
     await store.probe()
     expect(store.get("a")).toBe("claude")
-    // ONE snapshot for the whole tick, carrying both shells.
     expect(rec.seen).toHaveLength(1)
     expect([...rec.seen[0]].sort((x, y) => x - y)).toEqual([100, 200])
     store.dispose()

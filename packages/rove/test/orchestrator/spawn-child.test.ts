@@ -1,9 +1,3 @@
-/**
- * `Orchestrator.spawnChildTask` against real git: where a child's directory
- * and base commit come from, per kind of parent. Only the pty/engine side is
- * absent; worktrees, branches and the task index are real.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -42,7 +36,6 @@ function commit(cwd: string, file: string): string {
   return git(cwd, "rev-parse", "HEAD")
 }
 
-/** A session in the repo's own checkout. */
 function checkoutRow(): Promise<Task> {
   return store.create({
     repo,
@@ -284,7 +277,6 @@ describe("symlinked repos in the parent workspace", () => {
     parent = await orch.createTask({ repo, title: "parent", vendor: "claude" })
     parentDir = await orch.ensureWorktree(parent.id)
     fs.symlinkSync(linked, path.join(parentDir, "linked"))
-    // A symlink to a plain directory is not a linked repo.
     fs.mkdirSync(path.join(tmpRoot, "plain"))
     fs.symlinkSync(path.join(tmpRoot, "plain"), path.join(parentDir, "plain-link"))
   })

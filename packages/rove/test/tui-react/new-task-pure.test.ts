@@ -1,16 +1,3 @@
-/**
- * Unit tests for the new-task dialog's extracted pure helpers
- * (`src/tui-react/component/new-task-dialog/pure.ts`): the vendor-set
- * fallback, initial-vendor clamping, and adopt multi-select semantics,
- * pinned without mounting the dialog (no @opentui import here — vitest never
- * loads the renderer).
- *
- * Why these matter: the vendor fallback is what guarantees the engine
- * selector is never empty (task creation must never be blocked by a
- * missing detection result), and the ctrl+a toggle semantics decide
- * whether an Adopt import silently targets the wrong worktree set.
- */
-
 import { ALL_VENDORS } from "@sma1lboy/rove-core/types/vendor.ts"
 import { describe, expect, it } from "vitest"
 import {
@@ -52,7 +39,7 @@ describe("toggleInSet", () => {
     expect([...added].sort()).toEqual(["/a", "/b"])
     const removed = toggleInSet(added, "/a")
     expect([...removed]).toEqual(["/b"])
-    expect([...start]).toEqual(["/a"]) // original untouched
+    expect([...start]).toEqual(["/a"])
   })
 })
 

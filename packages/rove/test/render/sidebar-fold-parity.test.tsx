@@ -1,20 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The fold and the full rail must show the SAME projects, in the same order.
- *
- * This is the invariant the two surfaces used to break. The expanded tree
- * derived its sections from `buildTreeRows`, which drops a project you have
- * closed down to nothing and files interleaved tasks under one header; the
- * folded rail walked the raw task list and started a new section whenever the
- * key changed. So a repo the tree had hidden was still a divider in the fold,
- * one project could appear as two, and a scratch session sat wherever the
- * store happened to put it.
- *
- * Both now read `buildSidebarGroups`, so the property below holds by
- * construction. It is asserted on FRAMES rather than on that function's return
- * value because a shared builder proves nothing if a renderer stops using it:
- * what has to stay true is what the reader sees.
- */
 
 import { expect, test } from "bun:test"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
@@ -41,11 +25,6 @@ function task(id: string, over: Partial<Task> = {}): Task {
 }
 const dir = (id: string, repo: string) => task(id, { kind: "dir", repo, branch: "", worktreePath: repo })
 
-/**
- * One fixture drives BOTH paths, so the comparison cannot drift: the rail
- * reads tabs through the module-level store (no KV provider in a render test),
- * and `buildTreeRows` is handed the same counts as a plain map.
- */
 function seed(tabSpec: Record<string, readonly string[]>): ReadonlyMap<string, readonly TreeTab[]> {
   tabStore.clear()
   const map = new Map<string, readonly TreeTab[]>()
@@ -63,7 +42,6 @@ function seed(tabSpec: Record<string, readonly string[]>): ReadonlyMap<string, r
   return map
 }
 
-/** The rail as it ships: groups from the shared hook, not a task list. */
 function FoldedRail(props: { tasks: readonly Task[] }) {
   const { groups } = useSidebarGroups({ tasks: props.tasks, kv: null })
   return (
@@ -73,8 +51,6 @@ function FoldedRail(props: { tasks: readonly Task[] }) {
   )
 }
 
-/** The section dividers the fold actually painted, top to bottom. A divider is
- *  the only rule character in the strip; the expand control is `›`. */
 function dividersOf(frame: string): string[] {
   return frame
     .split("\n")
@@ -82,8 +58,6 @@ function dividersOf(frame: string): string[] {
     .map((line) => line.trim().replace(/─+$/, ""))
 }
 
-/** What the expanded tree would head each section with — first character of
- *  the header it prints, which is all a narrow fold has room for. */
 function treeHeads(tasks: readonly Task[], tabs: ReadonlyMap<string, readonly TreeTab[]>): string[] {
   return buildTreeRows({ tasks, tabsByTask: tabs })
     .filter((row) => row.kind === "project")
@@ -102,8 +76,6 @@ const FIXTURES: ReadonlyArray<{
   tabs: Record<string, readonly string[]>
 }> = [
   {
-    // tasks.json interleaves by creation order, so this is the ordinary case,
-    // not an exotic one.
     name: "two projects interleaved in the store",
     tasks: [task("a1", { repo: "/work/api" }), task("b1", { repo: "/work/web" }), task("a2", { repo: "/work/api" })],
     tabs: { a1: ["tab-1"], b1: ["tab-1"], a2: ["tab-1"] },
@@ -144,7 +116,6 @@ test("the fold draws no cell for a routine session", async () => {
     height: 16,
   })
   const text = await frame()
-  // One project, one drawn row: the divider plus a single status glyph.
   expect(dividersOf(text)).toEqual(["a"])
   const rows = text.split("\n").filter((line) => line.trim().length > 0 && !line.includes("─") && !line.includes("›"))
   expect(rows).toHaveLength(1)

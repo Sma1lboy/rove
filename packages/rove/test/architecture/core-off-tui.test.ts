@@ -1,10 +1,3 @@
-/**
- * Core code (everything under src/ but the UI layers and the CLI's entry
- * files) must not import the TUI, so it can later stand as its own package.
- * Nor any UI framework (`@opentui/*`, `react`). Type imports count: a package
- * split needs them gone too.
- */
-
 import { readFileSync, readdirSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -68,7 +61,6 @@ describe("@sma1lboy/rove-core stands below the CLI package", () => {
   test("no rove-core file imports @sma1lboy/rove or a path inside packages/rove", () => {
     const offenders = walk(CORE_SRC).filter((file) =>
       [...readFileSync(file, "utf8").matchAll(SPEC)].some(([, spec = ""]) => {
-        // The CLI manifest is the one thing core reads from the CLI package: it carries the product version.
         if (spec === "@sma1lboy/rove/package.json") return false
         if (spec === "@sma1lboy/rove" || spec.startsWith("@sma1lboy/rove/") || UI_PACKAGE.test(spec)) return true
         return spec.startsWith(".") && resolve(dirname(file), spec).startsWith(`${ROVE_PKG}/`)

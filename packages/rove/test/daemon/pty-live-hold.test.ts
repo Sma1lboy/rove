@@ -1,14 +1,6 @@
 import { PtyLiveHold } from "@sma1lboy/rove-daemon/daemon/pty-live-hold"
 import { describe, expect, it, vi } from "vitest"
 
-/**
- * Unit coverage for the pty-host keep-alive cache in isolation — no socket,
- * no interval. `probeSoon()` is the same refresh the poll timer fires, so
- * driving it directly pins the transition rules: `isHeld()` mirrors the last
- * probe, and exactly the held→released edge fires `onRelease` (the
- * `reevaluateIdle` hook that lets a gui-less daemon finally idle-stop).
- */
-
 function make(probe: () => Promise<boolean | null>) {
   const onRelease = vi.fn()
   const hold = new PtyLiveHold({ probe, onRelease, log: () => {} })
@@ -28,10 +20,10 @@ describe("PtyLiveHold", () => {
     let live = true
     const { hold, onRelease } = make(async () => live)
     await hold.probeSoon()
-    await hold.probeSoon() // true → true: no release
+    await hold.probeSoon()
     live = false
-    await hold.probeSoon() // true → false: release
-    await hold.probeSoon() // false → false: no second release
+    await hold.probeSoon()
+    await hold.probeSoon()
     expect(hold.isHeld()).toBe(false)
     expect(onRelease).toHaveBeenCalledTimes(1)
   })

@@ -1,19 +1,3 @@
-/**
- * Naming ONE tab by id: the pure `setTabTitle` core and the
- * mounted-vs-background fork in `renameTaskTab`.
- *
- * This is the TUI half of `rove api rename --tab`. Tab lifecycle was already
- * symmetric across the CLI — open, close, read, write — with naming the one
- * gap, and f2 could only ever rename the ACTIVE tab of the task on screen.
- *
- * The idempotence in `setTabTitle` is load-bearing, not a micro-optimisation:
- * it is why the rename needs no request/reply broker the way the CLOSE path
- * does. The CLI renames through the daemon AND broadcasts, so both writers
- * run — and a second write that returns the same object costs no re-render
- * and no second daemon write. A background rename lands in the view
- * (`tabsByTask`) and the daemon's tab store; the kv is never written.
- */
-
 import type { TabsSnapshotKv } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import { type TabsState, rehydrateTabs, setTabTitle } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { SharedTabs } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
@@ -42,8 +26,6 @@ describe("setTabTitle (core)", () => {
     const s = state(["tab-1", "tab-2"])
     const next = setTabTitle(s, "tab-2", "e2e")
     expect(titleOf(next, "tab-2")).toBe("e2e")
-    // f2 renames the ACTIVE tab; a CLI naming a tab of a task nobody is
-    // looking at has no "active" to mean.
     expect(titleOf(next, "tab-1")).toBeNull()
     expect(next.activeId).toBe("tab-1")
   })
@@ -79,7 +61,6 @@ describe("renameTaskTab (background write)", () => {
     daemon = null
   })
 
-  /** A daemon holding these tasks' tabs, attached and loaded. */
   async function withDaemon(tasks: Record<string, TabsState>): Promise<TabsSyncDaemon> {
     daemon = await attachTabsDaemon(tasks as unknown as Record<string, SharedTabs>)
     return daemon
@@ -110,8 +91,6 @@ describe("renameTaskTab (background write)", () => {
   })
 
   it("returns false for a tab the task does not have, and for a task with no tabs", async () => {
-    // Checked BEFORE publishing, so an unknown id can never report success
-    // for a rename that made no transition.
     const kv = kvStub()
     const { store } = await withDaemon({ t1: state(["tab-1"]) })
     const before = store.get("t1")
@@ -124,8 +103,6 @@ describe("renameTaskTab (background write)", () => {
   })
 
   it("re-applying the same name writes NOTHING but still reports the state holds", async () => {
-    // The CLI renames through the daemon then broadcasts, so this path
-    // routinely runs against a tab that already carries the title.
     const kv = kvStub()
     const { store } = await withDaemon({ t1: setTabTitle(state(["tab-1"]), "tab-1", "logs") })
     const before = store.get("t1")
@@ -136,9 +113,6 @@ describe("renameTaskTab (background write)", () => {
   })
 
   it("a mounted claimant owns the write — background touches nothing", async () => {
-    // Same claim protocol as closeTaskTab/moveTaskTab: a listener that
-    // consumes the request stands in for the mounted TerminalTabs, which
-    // renames through its own state writer.
     const kv = kvStub()
     const { store } = await withDaemon({ t1: state(["tab-1", "tab-2"]) })
     const before = store.get("t1")

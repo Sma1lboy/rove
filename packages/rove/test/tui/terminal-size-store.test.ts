@@ -1,9 +1,3 @@
-/**
- * Shared terminal-size store: however many components read the size, the
- * renderer carries ONE `resize` listener — a dozen per-caller listeners is
- * what printed MaxListenersExceededWarning into the terminal.
- */
-
 import { EventEmitter } from "node:events"
 import { describe, expect, it } from "vitest"
 import { terminalSizeStore } from "../../src/tui/lib/terminal-size-store"

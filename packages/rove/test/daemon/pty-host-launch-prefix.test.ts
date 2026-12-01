@@ -1,9 +1,3 @@
-/**
- * A task directory holding `.rove-launch.json` (a workspace whose files live in a container) gets every child
- * the PTY host spawns there wrapped by its prefix, and its `reap` run once the child is gone, both carrying one
- * id per spawn.
- */
-
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"

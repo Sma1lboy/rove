@@ -18,7 +18,6 @@ describe("task wire title", () => {
       updatedAt: "2026-08-16T00:00:00.000Z",
     }
     expect(serializeTask(scratch).title).toBe("/Users/me")
-    // Pathless too: never an empty string on the wire.
     expect(serializeTask({ ...scratch, repo: "", worktreePath: "" }).title).toBe("scratch")
   })
 })

@@ -1,5 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/** Files header: a merge stopped on conflicts says so, and the note leaves once the merge is aborted. */
 
 import { expect, test } from "bun:test"
 import { execSync } from "node:child_process"

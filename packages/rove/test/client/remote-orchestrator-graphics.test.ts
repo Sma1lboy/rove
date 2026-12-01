@@ -1,16 +1,3 @@
-/**
- * Client side of the graphics transport: the cell size going OUT with
- * `subscribe`, and the payload coming back IN on `graphics.write`.
- *
- * The outbound half is what makes the whole thing work at all — the daemon
- * cannot measure a cell, and every consumer of the verb reads the size back
- * from the subscribe the GUI made at boot. The inbound half is the one place
- * in the client that performs an ACT rather than storing a value, so the two
- * things pinned here are that the bytes arrive at the sink unchanged (Rove
- * parses nothing) and that only a `gui` attach writes: a pane's tty is its
- * own, and writing pictures to it would corrupt whatever it is showing.
- */
-
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { describe, expect, it, vi } from "vitest"
@@ -55,8 +42,6 @@ describe("cell pixel size on subscribe", () => {
   })
 
   it("reports no size at all when the terminal declined to answer", async () => {
-    // The daemon then answers `unsupported` rather than placing a picture at a
-    // guessed size — so an absent measurement must stay absent, not become 0.
     const { client, subscribes } = fakeClient()
     const orch = new RemoteOrchestrator(client, { role: "gui" })
     await orch.init()
@@ -77,8 +62,6 @@ describe("graphics.write events", () => {
       at: Date.now(),
     })
     expect(written).toHaveLength(1)
-    // High bytes and control bytes survive the base64 round trip intact — a
-    // payload mangled here draws nothing, with no error anywhere to say so.
     expect(written[0]?.equals(PICTURE)).toBe(true)
   })
 
@@ -104,8 +87,6 @@ describe("graphics.write events", () => {
   })
 
   it("a pane attach writes nothing — its tty is not the terminal a picture belongs on", async () => {
-    // No `graphicsOut`, so the default sink applies: `gui` writes to its own
-    // fd 1, a `pane` writes nowhere at all.
     const { client, emit } = fakeClient()
     const spy = vi.spyOn(process.stdout, "write").mockReturnValue(true)
     try {

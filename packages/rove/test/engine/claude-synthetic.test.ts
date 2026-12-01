@@ -2,14 +2,6 @@ import { type HistoryDeps, parseJsonl, readHistory } from "@sma1lboy/rove-core/e
 import { isSyntheticClaudeRecord } from "@sma1lboy/rove-core/engine/claude-code-local/synthetic.ts"
 import { describe, expect, it } from "vitest"
 
-/**
- * Claude persists injected rows (the local-command caveat as `isMeta`, the
- * `<command-name>` slash-command breadcrumb as a plain user record) BEFORE the
- * real prompt. They must be dropped from the neutral Message[] so auto-title
- * names a task from the user's actual first prompt, not the boilerplate —
- * mirroring Claude Code's own human-turn filter.
- */
-
 describe("isSyntheticClaudeRecord", () => {
   it("flags isMeta and isCompactSummary records", () => {
     expect(isSyntheticClaudeRecord({ isMeta: true })).toBe(true)
@@ -68,8 +60,6 @@ describe("parseJsonl drops synthetic first rows", () => {
     expect(parseJsonl(raw, "s1")[0]?.blocks).toEqual([{ type: "text", text: "hello world" }])
   })
 
-  // 630 of an owner's user blocks were injected CLAUDE.md context: every search for a common word,
-  // and every read of "what did the user say", matched them.
   it("drops wholly injected <system-reminder> text, keeping what the user typed beside it", () => {
     const reminder = { type: "text", text: "<system-reminder>\nContents of CLAUDE.md …\n</system-reminder>" }
     const raw = [
@@ -89,8 +79,6 @@ describe("parseJsonl drops synthetic first rows", () => {
 })
 
 describe("readHistory drops Claude's prompt-suggestion side request", () => {
-  // Shape copied from a real Claude Code 2.1.321 sdk-cli transcript: the side
-  // request is an unflagged main-chain record; its reply chains off it.
   const rec = (o: Record<string, unknown>) =>
     JSON.stringify({ isSidechain: false, sessionId: "side", promptSource: "sdk", ...o })
   const prompt = rec({

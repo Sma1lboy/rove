@@ -1,5 +1,3 @@
-/** CLI entry routing: public commands, sole TUI launch, and removed surfaces. */
-
 import { type MockInstance, afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 const spies = vi.hoisted(() => ({
@@ -35,7 +33,6 @@ vi.mock("../../src/cli/skill-cmd.ts", () => ({ runSkillSubcommand: spies.skill }
 vi.mock("@sma1lboy/rove-api/cli/hook-cmd.ts", () => ({ runHookSubcommand: spies.hook }))
 vi.mock("../../src/cli/add-remote.ts", () => ({ runAddRemote: spies.addRemote }))
 vi.mock("../../src/cli/open-dir-cmd.ts", async (importOriginal) => ({
-  // Real isPathLikeArg (the routing predicate under test), spied executor.
   ...(await importOriginal<typeof import("../../src/cli/open-dir-cmd.ts")>()),
   runOpenDirectory: spies.openDirectory,
 }))
@@ -75,12 +72,6 @@ afterEach(() => {
 })
 
 describe("version, help, launch, and unknown commands", () => {
-  /**
-   * The regression this guards: a first run used to divert into a wizard that
-   * ran INSTEAD of the TUI and exited, so `rove` had to be typed twice to
-   * reach the product. The greeting is a dialog over the workspace now, so
-   * every bare launch starts Rove — there is no branch that skips it.
-   */
   test("a first run still launches the TUI, and deferred welcome installs run after it exits", async () => {
     await runCli()
     await vi.waitFor(() => expect(spies.pendingWelcomeInstalls).toHaveBeenCalled())

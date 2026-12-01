@@ -1,14 +1,3 @@
-/**
- * The `--flag false` space form, and the two things that used to make an
- * explicit `false` unreachable: the parser short-circuiting every declared
- * bool flag into a presence flag, and a payload builder folding `false` into
- * "absent" with a bare ternary.
- *
- * Also pins that `add` validates its prompt flags BEFORE it creates anything
- * — the failure mode there was a task left behind an error that carried no
- * taskId to find it with.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { parseFlags } from "@sma1lboy/rove-api/cli/api/flags.ts"
 import { describe, expect, it } from "vitest"
@@ -21,8 +10,6 @@ describe("a bool flag takes the space form", () => {
     expect([...parseFlags(["--force", raw], bools).flags]).toEqual([["force", raw]])
   })
 
-  // The presence form is what `--force` means on its own; a bool flag must not
-  // swallow an unrelated following flag or run off the end of argv.
   it("stays a presence flag when the next element is not a boolean literal", () => {
     expect([...parseFlags(["--force"], bools).flags]).toEqual([["force", "true"]])
     expect([...parseFlags(["--force", "--task-id", "T"], bools).flags]).toEqual([
@@ -33,10 +20,6 @@ describe("a bool flag takes the space form", () => {
 })
 
 describe("routine-update --persistent-session", () => {
-  // `bool()` returns `true | false | undefined`, so the old
-  // `bool(...) ? { persistentSession: true } : {}` dropped an explicit false
-  // and left the routine standing — no CLI path back to a fresh worktree per
-  // run. `present()` is what tells "set it false" from "leave it alone".
   it("sends false when explicitly disabled, and omits the key when absent", async () => {
     const client = new FakeClient({ "automation.update": () => ({ ok: true }) })
     await invokeVerb("routine-update", ["--id", "r1", "--persistent-session", "false"], {

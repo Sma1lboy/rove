@@ -2,14 +2,12 @@ import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestr
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-// Keep malformed-event drops diagnosable while preserving every other real export.
 const { logClientError } = vi.hoisted(() => ({ logClientError: vi.fn() }))
 vi.mock("@sma1lboy/rove-daemon/client/client-log", async (importActual) => ({
   ...(await importActual<typeof import("@sma1lboy/rove-daemon/client/client-log")>()),
   logClientError,
 }))
 
-/** Minimal client whose `emit` replays a daemon event through the captured `*` handler. */
 function fakeClient(): { client: RoveDaemonClient; emit: (name: string, payload: unknown) => void } {
   let star: ((frame: { name: string; payload: unknown }) => void) | undefined
   const client = {
@@ -32,8 +30,6 @@ describe("RemoteOrchestrator channel handling", () => {
     emit("update", { info })
     expect(orch.updateSignal()()).toEqual(info)
 
-    // A later null poll (dev/offline) clears the signal; the consuming pane
-    // is what keeps the last-known value sticky, not the orchestrator.
     emit("update", { info: null })
     expect(orch.updateSignal()()).toBeNull()
   })
@@ -67,10 +63,6 @@ describe("RemoteOrchestrator channel handling", () => {
     expect(orch.uiPrefsSignal()()?.projectFilter).toBeNull()
   })
 
-  // Leak guard: `engine-state` only deletes an entry on an explicit `idle`
-  // event, but a task deleted while non-idle (running / error — the common
-  // delete case) never emits one. Without snapshot reconciliation a
-  // long-lived pane accumulated one stale entry per deleted task, forever.
   it("prunes engine-state entries for tasks absent from a task.snapshot", () => {
     const { client, emit } = fakeClient()
     const orch = new RemoteOrchestrator(client)
@@ -94,25 +86,15 @@ describe("RemoteOrchestrator channel handling", () => {
     emit("engine-state", { taskId: "t2", state: "error", at: 11 })
     expect([...orch.engineStateSignal()().keys()].sort()).toEqual(["t1", "t2"])
 
-    // t2 deleted while in `error` — no idle event will ever arrive for it.
     emit("task.snapshot", { tasks: [task("t1")] })
     const after = orch.engineStateSignal()()
     expect([...after.keys()]).toEqual(["t1"])
-    // The surviving entry is untouched (same state, no spurious churn).
     expect(after.get("t1")?.state).toBe("running")
 
-    // A snapshot that changes nothing must not rebuild the map (no
-    // re-render storm on every push) — same reference back.
     emit("task.snapshot", { tasks: [task("t1")] })
     expect(orch.engineStateSignal()()).toBe(after)
   })
 
-  // sessionId/transcriptPath ride the engine-state payload (additive
-  // optional fields — an old daemon simply omits them). They land on both
-  // the task-level entry and the per-tab map so "which engine session is
-  // live here" resolves at either granularity. The daemon publishes the pair
-  // — tab event, then the rollup it derives — and the client no longer
-  // re-derives the task level from the tab event (activity-rollup.ts).
   it("accumulates sessionId/transcriptPath from engine-state into both levels", () => {
     const { client, emit } = fakeClient()
     const orch = new RemoteOrchestrator(client)
@@ -126,16 +108,10 @@ describe("RemoteOrchestrator channel handling", () => {
     const tabEntry = orch.engineTabStatesSignal()().get("t1")?.get("tab-1")
     expect(tabEntry?.sessionId).toBe("sess-1")
 
-    // Old-daemon payload (no session fields) still parses — fields absent.
     emit("engine-state", { taskId: "t2", state: "running", at: 11 })
     expect(orch.engineStateSignal()().get("t2")?.sessionId).toBeUndefined()
   })
 
-  // `task.jobs` — long daemon operations (worktree materialisation). The
-  // map holds only IN-FLIGHT jobs: `running` adds, the terminal phases
-  // remove, so every attached pane can show a "materializing" row while a
-  // minutes-long `git worktree add` runs and drop it the moment the
-  // blocking RPC settles.
   describe("task.jobs channel", () => {
     const snapshotTask = (id: string) => ({
       id,
@@ -164,8 +140,6 @@ describe("RemoteOrchestrator channel handling", () => {
       emit("task.jobs", { taskId: "t1", kind: "ensureWorktree", phase: "done" })
       expect([...orch.taskJobsSignal()().keys()]).toEqual(["t2"])
 
-      // The error terminal phase clears too — the RPC caller gets the real
-      // error; the map only answers "is a job in flight".
       emit("task.jobs", { taskId: "t2", kind: "ensureWorktree", phase: "error", error: "boom" })
       expect(orch.taskJobsSignal()().size).toBe(0)
     })
@@ -174,7 +148,6 @@ describe("RemoteOrchestrator channel handling", () => {
       const { client, emit } = fakeClient()
       const orch = new RemoteOrchestrator(client)
       emit("task.jobs", { taskId: "t1", kind: "ensureWorktree", phase: "running", progress: 37 })
-      // A second caller joining the same add publishes `running` with no percent.
       emit("task.jobs", { taskId: "t1", kind: "ensureWorktree", phase: "running" })
       expect(orch.taskJobsSignal()().get("t1")).toEqual({ kind: "ensureWorktree", progress: 37 })
     })
@@ -183,16 +156,10 @@ describe("RemoteOrchestrator channel handling", () => {
       const { client, emit } = fakeClient()
       const orch = new RemoteOrchestrator(client)
       const before = orch.taskJobsSignal()()
-      // The bus replays its last `task.jobs` value to a late subscriber; a
-      // terminal phase must not rebuild the (empty) map — same ref back.
       emit("task.jobs", { taskId: "t9", kind: "ensureWorktree", phase: "done" })
       expect(orch.taskJobsSignal()()).toBe(before)
     })
 
-    // Leak guard (same contract as engine-state pruning): a task DELETED
-    // while its job runs — or a dropped terminal frame across a reconnect —
-    // must not pin a phantom "materializing" entry forever. Each
-    // task.snapshot reconciles the map against the authoritative task list.
     it("prunes job entries for tasks absent from a task.snapshot", () => {
       const { client, emit } = fakeClient()
       const orch = new RemoteOrchestrator(client)
@@ -201,22 +168,15 @@ describe("RemoteOrchestrator channel handling", () => {
       emit("task.jobs", { taskId: "t1", kind: "ensureWorktree", phase: "running" })
       emit("task.jobs", { taskId: "t2", kind: "ensureWorktree", phase: "running" })
 
-      // t2 deleted mid-job — no terminal phase will ever arrive for it here.
       emit("task.snapshot", { tasks: [snapshotTask("t1")] })
       const after = orch.taskJobsSignal()()
       expect([...after.keys()]).toEqual(["t1"])
 
-      // A snapshot that changes nothing must not rebuild the map.
       emit("task.snapshot", { tasks: [snapshotTask("t1")] })
       expect(orch.taskJobsSignal()()).toBe(after)
     })
   })
 
-  // `worktree.changes` — the daemon-collected `+N −M` map. Each
-  // push REPLACES the whole map (the daemon publishes the full picture and
-  // prunes deleted tasks' entries itself), so unlike engine-state
-  // there's no snapshot reconciliation — but unchanged pushes must still be
-  // identity no-ops or every sidebar row re-renders on bus-replay noise.
   describe("worktree.changes channel", () => {
     it("reflects a pushed map and replaces it wholesale (absent keys drop)", () => {
       const { client, emit } = fakeClient()
@@ -229,8 +189,6 @@ describe("RemoteOrchestrator channel handling", () => {
       expect(first?.get("/wt/a")).toEqual({ added: 2, deleted: 1 })
       expect(first?.size).toBe(2)
 
-      // The daemon pruned /wt/b (task deleted) — the replacement
-      // map is authoritative; the stale key is gone without client logic.
       emit("worktree.changes", { changes: { "/wt/a": { added: 2, deleted: 1 } } })
       const second = orch.worktreeChangesSignal()()
       expect(second?.size).toBe(1)
@@ -242,16 +200,11 @@ describe("RemoteOrchestrator channel handling", () => {
       const orch = new RemoteOrchestrator(client)
       emit("worktree.changes", { changes: { "/wt/a": { added: 1, deleted: 0 } } })
       const before = orch.worktreeChangesSignal()()
-      // Bus replay across a reconnect resends the identical last value.
       emit("worktree.changes", { changes: { "/wt/a": { added: 1, deleted: 0 } } })
       expect(orch.worktreeChangesSignal()()).toBe(before)
     })
   })
 
-  // Stability fix H: a malformed daemon frame must still be DROPPED (never
-  // acted on), but the drop has to leave a diagnosable trail in client.log
-  // instead of freezing a signal at its last good value with nothing to show
-  // for it. Each guard-failure path logs exactly one tagged line.
   describe("malformed events are logged before being dropped", () => {
     beforeEach(() => logClientError.mockClear())
 
@@ -323,11 +276,6 @@ describe("RemoteOrchestrator channel handling", () => {
   })
 })
 
-// Rolling-upgrade fallback: the client trusts daemon pushes only when the
-// daemon ADVERTISES the channel in hello.capabilities. An old daemon (no
-// capability) leaves the signal null → the sidebar's local poller engages;
-// a capable daemon flips it non-null even before the first publish, so the
-// pane stops spawning git processes the moment it connects.
 describe("worktree.changes capability gating (init)", () => {
   function fakeRpcClient(hello: Record<string, unknown>) {
     let star: ((frame: { name: string; payload: unknown }) => void) | undefined
@@ -353,8 +301,6 @@ describe("worktree.changes capability gating (init)", () => {
   it("a capability-less (old) daemon resets the signal to null — fallback engages", async () => {
     const { client, emit } = fakeRpcClient({ protocolVersion: 3, capabilities: ["task.snapshot"] })
     const orch = new RemoteOrchestrator(client)
-    // A stale map from a previous connection must not survive a reconnect
-    // to a downgraded daemon.
     emit("worktree.changes", { changes: { "/wt/a": { added: 1, deleted: 0 } } })
     await orch.init()
     expect(orch.worktreeChangesSignal()()).toBeNull()
@@ -363,8 +309,6 @@ describe("worktree.changes capability gating (init)", () => {
   it("a replayed map delivered during subscribe is not clobbered by init", async () => {
     const { client, emit } = fakeRpcClient({ protocolVersion: 3, capabilities: ["worktree.changes"] })
     const orch = new RemoteOrchestrator(client)
-    // The daemon replays the channel's last value before the subscribe
-    // response resolves; the capability step must keep it.
     emit("worktree.changes", { changes: { "/wt/a": { added: 4, deleted: 2 } } })
     await orch.init()
     expect(orch.worktreeChangesSignal()()?.get("/wt/a")).toEqual({ added: 4, deleted: 2 })

@@ -1,8 +1,3 @@
-/**
- * The glyph presets (`lib/glyphs.ts`): every preset must fill every slot
- * at one cell, and a spinner frame must never read as a settled badge.
- */
-
 import { charWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
 import { GLYPH_SETS, type GlyphSet } from "@sma1lboy/rove-core/lib/glyphs.ts"
 import { GLYPH_SET_NAMES } from "@sma1lboy/rove-core/state/glyph-set.ts"
@@ -17,7 +12,6 @@ describe("glyph presets", () => {
     const set: GlyphSet = GLYPH_SETS[name]
     expect(Object.keys(set).sort()).toEqual(Object.keys(GLYPH_SETS.braille).sort())
     expect(set.spinner.length).toBeGreaterThan(1)
-    // The cloud is drawn across cells; its callers measure it (`clusterCells`).
     const { remote, ...oneCell } = set
     expect(cells(remote)).toBeGreaterThan(0)
     const glyphs = Object.values(oneCell).flat()

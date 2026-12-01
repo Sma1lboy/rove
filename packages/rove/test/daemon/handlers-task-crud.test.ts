@@ -1,21 +1,8 @@
-/**
- * Registry tests for the task-lifecycle half of the RPC surface: task CRUD,
- * the issue store delegation, and the two worktree verbs. Split out of
- * `handlers.test.ts` when that file crossed the 500-line cap; same contract,
- * same fakes — see that file's header for WHY these dispatch-seam tests
- * exist at all. Shared fixtures (`TASK`, `SERIALIZED_TASK`, `dispatch`) live
- * in `handler-test-context.ts` so neither suite imports the other.
- */
-
 import { describe, expect, it, vi } from "vitest"
 import { SERIALIZED_TASK, TASK, dispatch, fakeCtx } from "./handler-test-context.ts"
 
 describe("daemon handler registry — tasks, issues, worktrees", () => {
   describe("task.list", () => {
-    // `activeTaskId` is the only read of the shared focus that verbs using
-    // the implicit target (`send`/`pane-open`/`pane-close`/`read-output`
-    // without `--task-id`) actually landed on — without it a misdirected
-    // delivery is unauditable.
     it("returns the serialized tasks plus the active task id", async () => {
       const { ctx } = fakeCtx({
         listTasks: () => [TASK],
@@ -39,8 +26,6 @@ describe("daemon handler registry — tasks, issues, worktrees", () => {
       })
       const result = await dispatch("task.create", { repo: "/repo", title: "demo task" }, ctx)
       expect(result).toEqual({ taskId: "t1", task: SERIALIZED_TASK })
-      // Absent optionals must arrive as undefined (NOT empty strings) — the
-      // orchestrator treats them as "use default".
       expect(calls).toEqual([
         { repo: "/repo", title: "demo task", branch: undefined, baseRef: undefined, vendor: undefined },
       ])
@@ -80,10 +65,6 @@ describe("daemon handler registry — tasks, issues, worktrees", () => {
       expect(rec.deletions).toEqual(["t1"])
     })
 
-    // The issue owns the link (`Issue.taskId`), so nothing else would ever
-    // clear it: without this cascade a deleted task's card stays In progress
-    // forever, its "open the linked session" action pointing at a task the
-    // sidebar does not list.
     it("task.delete unlinks the deleted task's issue and republishes the board", async () => {
       const { ctx, rec } = fakeCtx({
         getTask: () => TASK,
@@ -96,9 +77,6 @@ describe("daemon handler registry — tasks, issues, worktrees", () => {
       ])
     })
 
-    // The deletion already committed by the time the unlink runs, so an issue
-    // store that throws (missing repo, raced write) must not turn a completed
-    // delete into a failed RPC.
     it("task.delete survives an issue store that throws on unlink", async () => {
       const { ctx, rec } = fakeCtx({ getTask: () => TASK, prepareTaskDeletion: async () => true })
       ;(ctx.issues as unknown as { unlinkTask: () => Promise<never> }).unlinkTask = () => {
@@ -109,11 +87,6 @@ describe("daemon handler registry — tasks, issues, worktrees", () => {
     })
 
     it("task.delete refuses a dirty worktree before any destructive step", async () => {
-      // The dirty-worktree preflight lives in prepareTaskDeletion; when it
-      // throws, the handler must abort BEFORE the destructive tail: no
-      // activity clear, no Inbox cascade, and — critically — no background
-      // deletion enqueued (the deletion runner is the only place session/PTY
-      // teardown happens, so no enqueue == no teardown).
       const { ctx, rec } = fakeCtx({
         prepareTaskDeletion: async () => {
           throw new Error("refused: DIRTY_WORKTREE")
@@ -125,11 +98,6 @@ describe("daemon handler registry — tasks, issues, worktrees", () => {
       expect(rec.deletions).toEqual([])
     })
 
-    // Without a record of WHO asked, an agent deleting somebody's live task
-    // is untraceable. The CLI sends its
-    // verified session; the handler must put it in the audit line — and must
-    // write that line even when the delete is REFUSED, since a refused
-    // destructive request is exactly as worth recording.
     it("task.delete audits the caller's verified session, refusal included", async () => {
       const lines: string[] = []
       const spy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
@@ -189,27 +157,15 @@ describe("daemon handler registry — tasks, issues, worktrees", () => {
       ])
     })
 
-    // The link op names a task and until this guard nothing checked it
-    // existed: `issue-update --task NOPE` returned exit 0 with taskId "NOPE"
-    // and the card sat In progress pointing at nothing, with no unlink
-    // gesture in the TUI to recover it. The guard is on the RPC (not in the
-    // store) so the CLI and the web link route are both covered; the prose
-    // matches every other handler's, which `toApiError` maps to a typed
-    // TASK_NOT_FOUND carrying the `api list` recovery command.
     it("issue.mutate refuses a link to a task that does not exist", async () => {
       const { ctx, rec } = fakeCtx({ getTask: () => undefined })
       await expect(
         dispatch("issue.mutate", { repoRoot: "/repo", op: { type: "link", id: 1, taskId: "NOPE" } }, ctx),
       ).rejects.toThrow("task not found: NOPE")
-      // Refused BEFORE the store: nothing was written, nothing published.
       expect(rec.issueCalls).toEqual([])
       expect(rec.published).toEqual([])
     })
 
-    // The half-apply guard: `issue-update --title X --task <bogus>` is ONE
-    // `update` op now, so the same task check has to see the `taskId` it
-    // carries. Miss it and the store commits the rename under a lock the
-    // caller is then told nothing happened inside.
     it("issue.mutate refuses an update whose taskId names no task, before writing the title", async () => {
       const { ctx, rec } = fakeCtx({ getTask: () => undefined })
       await expect(
@@ -232,12 +188,6 @@ describe("daemon handler registry — tasks, issues, worktrees", () => {
       })
     })
 
-    // Long-operation feedback: `git worktree add` is minute-class
-    // on a huge repo and the RPC stays blocking, so the handler must publish
-    // lifecycle progress on `task.jobs` around the call — running before,
-    // and ALWAYS a terminal phase after (done on success, error on throw).
-    // Without the guaranteed terminal publish, the bus's last-value replay
-    // would show late subscribers a stuck "running" forever.
     it("publishes task.jobs running → done around a successful materialisation", async () => {
       let publishedWhenWorkStarted = -1
       const { ctx, rec } = fakeCtx({
@@ -247,7 +197,6 @@ describe("daemon handler registry — tasks, issues, worktrees", () => {
         },
       })
       await dispatch("task.ensureWorktree", { taskId: "t1" }, ctx)
-      // `running` was already on the bus when the orchestrator call started.
       expect(publishedWhenWorkStarted).toBe(1)
       expect(rec.published).toEqual([
         { channel: "task.jobs", payload: { taskId: "t1", kind: "ensureWorktree", phase: "running" } },

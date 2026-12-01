@@ -1,10 +1,3 @@
-/**
- * `rove api routine-create` / `routine-update` prompt sourcing: the same
- * `--prompt` / `--prompt-file` contract `send` and `add` have, pinned here so
- * a scheduled prompt with backticks in it survives the shell. Same technique
- * as api-handlers.test.ts: `invokeVerb` against a recording fake daemon.
- */
-
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -13,10 +6,6 @@ import { describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, stubRuntime } from "./api-handler-fixtures.ts"
 
 describe("routine verbs take --prompt-file", () => {
-  // A scheduled prompt that names its own reply command (`rove api send …`)
-  // has the same shell problem as `send`: backticks in a double-quoted
-  // --prompt are command substitution. The file route is the one that fits
-  // both verbs, so routines take it too.
   it("routine-create ships the file's bytes verbatim", async () => {
     const dir = mkdtempSync(join(tmpdir(), "rove-routine-prompt-"))
     const file = join(dir, "prompt.md")

@@ -1,13 +1,3 @@
-/**
- * The published bins start under whichever runtime the installer chose
- * (Bun for `bun install -g`, node for `npm i -g` / `npx`), so the launcher's
- * Bun discovery is what keeps a Bun-less machine from getting
- * `env: bun: No such file or directory` — and its version floor is what keeps
- * a too-OLD Bun from installing cleanly and then running a Rove whose terminal
- * tabs silently never paint. Pure functions here; the launcher itself is a
- * 70-line shell around them.
- */
-
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   BUN_OVERRIDE_ENV,
@@ -93,10 +83,6 @@ describe("resolveUsableBun", () => {
     expect(probes).toEqual([])
   })
 
-  // A candidate that will not run is one the relaunch could not have run
-  // either — same spawnSync — so skipping it only ever helps. Before this,
-  // the launcher re-exec'd into a stray text file / a crasher / a hang and
-  // produced that binary's garbage, or wedged (env matrix cases 15-17).
   it("skips a Bun that cannot be run and uses the next candidate", () => {
     const found = resolveUsableBun({
       ...all,
@@ -107,8 +93,6 @@ describe("resolveUsableBun", () => {
     expect(found.unusable).toBe("/usr/bin/bun")
   })
 
-  // The opposite call: it RAN, we just did not recognise what it printed.
-  // Refusing that would brick everyone the day Bun changes its version string.
   it("uses a Bun that runs but prints an unrecognisable version", () => {
     const found = resolveUsableBun({ ...all, bunVersionOf: () => "bun-but-weird" })
 

@@ -1,11 +1,3 @@
-/**
- * The pure halves of the machine registry: how an ssh target is read, what a
- * usable alias is, and the rule that decides two aliases name one machine.
- *
- * No state file is touched — every function here takes its input explicitly,
- * which is why the identity rule can be tested at all.
- */
-
 import {
   type MachineConfig,
   type MachineEntry,
@@ -28,9 +20,6 @@ describe("parseSshTarget", () => {
   })
 
   it("keeps an unbracketed IPv6 literal whole, and reads a bracketed port", () => {
-    // `::1` split on the last colon would be host `:` on port 1 — a silently
-    // WRONG target. ssh's own rule: brackets are how an IPv6 address carries
-    // a port.
     expect(parseSshTarget("::1")).toEqual({ host: "::1" })
     expect(parseSshTarget("fe80::1:2222")).toEqual({ host: "fe80::1:2222" })
     expect(parseSshTarget("[fe80::1]:2222")).toEqual({ host: "fe80::1", port: 2222 })
@@ -83,8 +72,6 @@ describe("duplicateAliasOf", () => {
   })
 
   it("needs all three parts to agree — a shared hostname is not a machine", () => {
-    // Two VMs cloned from one image share a hostname; two macs share a homeDir
-    // shape; a pid recycles. Only the triple names one running daemon.
     expect(duplicateAliasOf(machines, "nar2", { ...identity, daemonPid: 43 })).toBeNull()
     expect(duplicateAliasOf(machines, "nar2", { ...identity, homeDir: "/Users/other" })).toBeNull()
   })
@@ -100,8 +87,6 @@ describe("dedupeMachines", () => {
   })
 
   it("keeps the first alias when two name one machine", () => {
-    // The sidebar and `rove api list` share this rule: the two disagreeing is
-    // exactly the bug — one row on screen, every remote task listed twice.
     const kept = dedupeMachines([
       entry("narwhal", { identity }),
       entry("nar2", { identity }),
@@ -118,9 +103,6 @@ describe("dedupeMachines", () => {
 
 describe("defaultMachineAlias", () => {
   it("keeps a bare host — the user already named that machine", () => {
-    // `rove machine add narwhal` should give you a machine called `narwhal`.
-    // They picked that short name in ssh_config; the hostname is one they
-    // never chose, and `Nahuels-Mac-mini.local` fills the sidebar rail.
     expect(defaultMachineAlias({ typedHost: "narwhal", remoteHostname: "Nahuels-Mac-mini.local" })).toBe("narwhal")
   })
 
@@ -135,7 +117,6 @@ describe("defaultMachineAlias", () => {
   })
 
   it("falls back to the typed host when the machine reported no hostname", () => {
-    // An IP with nothing to fall back to would otherwise become `192`.
     expect(defaultMachineAlias({ typedHost: "build-box", typedUser: "ci" })).toBe("build-box")
   })
 

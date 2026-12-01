@@ -2,17 +2,6 @@ import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { describe, expect, it } from "vitest"
 import { TASK, dispatch, fakeCtx } from "./handler-test-context.ts"
 
-/**
- * The daemon-PROCESS verbs — `daemon.status` and `daemon.stop`.
- *
- * Split out of `handlers.test.ts` (the 500-line cap) along a real seam: these
- * two report and control the daemon PROCESS, while everything left behind
- * moves task or UI state. They also have the one contract in the registry that
- * is about trust rather than shape — `daemon.stop` decides what an outgoing
- * daemon is allowed to tell every attached client about WHY it is going away,
- * and a client that believes "restart" tears its own UI down and starts over.
- */
-
 describe("daemon process surface", () => {
   it("daemon.status reports the PTY host's own socket, not one derived from the home", async () => {
     const { ctx } = fakeCtx({})

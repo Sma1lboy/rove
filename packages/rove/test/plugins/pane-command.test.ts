@@ -36,7 +36,6 @@ describe("buildPaneArgv", () => {
       "'ROVE_BIN_PATH=rove'",
       "'ROVE_PLUGIN_ENTRYPOINT_ID=b'",
       "'/plug/root/run.sh'",
-      // POSIX-quoted single quote survives.
       "'it'\\''s'",
     ]
     expect(fragments.filter((frag) => !script.includes(frag))).toEqual([])
@@ -46,8 +45,6 @@ describe("buildPaneArgv", () => {
     const pane = { id: "b", title: "B", placement: "split" as const, command: ["run"] }
     const script = buildPaneArgv("p.id", "/plug/root", pane, { ...OPTS, taskId: "01TASK" })[2] as string
     expect(script).toContain("'ROVE_PLUGIN_TASK_ID=01TASK'")
-    // No task resolved (an opener that never had one) → no empty var to
-    // read as "task id is the empty string".
     expect(buildPaneArgv("p.id", "/plug/root", pane, OPTS)[2] as string).not.toContain("PLUGIN_TASK_ID")
   })
 })

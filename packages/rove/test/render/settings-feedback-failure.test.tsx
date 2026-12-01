@@ -26,13 +26,11 @@ it("shows failed feedback submission and its recovery hint in warning colors", a
     act(fire)
     await r.frame()
   }
-  // Feedback is the last section: two up from the top wraps into it.
   await press(() => r.mockInput.pressKey("k"))
   await press(() => r.mockInput.pressKey("k"))
   await press(() => r.mockInput.pressKey("l"))
   await press(() => r.mockInput.pressTab())
   await press(() => r.mockInput.pressTab())
-  // An empty title fails validation before the GitHub submission path.
   act(() => r.mockInput.pressEnter())
   const frame = await r.frame()
   expect(frame).toContain("feedback title is required")

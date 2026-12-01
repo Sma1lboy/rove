@@ -1,13 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The sidebar's rail renders VERTICALLY — one destination per line — and the
- * task list stays put underneath it whatever the rail selects.
- *
- * Asserted against a real frame rather than the component tree because both
- * requirements are layout ones: a regression to `flexDirection="row"` would
- * still type-check, still render every label, and still pass a props-level
- * test — it would just silently truncate at 24 cells. Only the frame knows.
- */
 
 import { expect, test } from "bun:test"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
@@ -43,7 +34,6 @@ function tree(over: Partial<Parameters<typeof SidebarTree>[0]> = {}) {
   )
 }
 
-/** Which frame line each rail label landed on. */
 async function labelLines(frame: () => Promise<string>): Promise<Record<string, number>> {
   const lines = (await frame()).split("\n")
   const out: Record<string, number> = {}
@@ -62,12 +52,9 @@ test("every destination gets its own line, in declared order", async () => {
     .sort(([, a], [, b]) => a - b)
     .map(([label]) => label)
   expect(rendered).toEqual(["Kanban", "Routines", "Issues"])
-  // Distinct rows — a horizontal strip would share lines.
   expect(new Set(Object.values(lines)).size).toBe(3)
 })
 
-// The rail swaps the CONTENT pane on the right; the sidebar is unchanged, so
-// clicking a task while the Kanban is up can switch back to its terminal.
 test.each(["terminal", "kanban.board", "automations", "issues.github"] as const)(
   "the task list stays visible while the rail selects %s",
   async (nav) => {

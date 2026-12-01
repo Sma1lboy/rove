@@ -1,20 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The send/paste split behind the workspace's engine handoffs
- * (use-tab-handoffs.ts). `sendToEngine` pastes AND submits (Create PR, the
- * diff-review notes); `pasteToEngine` pastes only — the FileTree `a` @path
- * mention lands in the engine's composer so the user keeps typing around it
- * (docs/TUI.md). A mention that submitted would fire a turn the user never
- * asked for, so the missing `\r` IS the contract.
- *
- * Drives the builders against a fake PTY registered under the tab's key; the
- * real bracketed-paste behaviour lives in the pty backends.
- *
- * Both also ANSWER: false means the write went nowhere. They used to return
- * undefined either way, so the diff review marked its notes sent against a
- * task with no engine session and the FileTree mention reported nothing —
- * the callers cannot surface what the closure will not tell them.
- */
 
 import { afterEach, describe, expect, test } from "bun:test"
 import { initialShellTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
@@ -37,7 +21,6 @@ function harness() {
     propsRef: { current: { taskId: "T1", worktree: "/wt/a" } },
     engineTabSpawnRef: { current: () => ({}) },
   } as never
-  // The registry is the seam both builders resolve the PTY through.
   const reg = getDefaultPtyRegistry() as unknown as { get: (k: string) => unknown }
   const realGet = reg.get.bind(reg)
   reg.get = (key: string) => (key === "T1::tab-1" ? fakePty : realGet(key))
@@ -85,12 +68,6 @@ describe("engine send vs paste", () => {
   })
 })
 
-/**
- * The hook that hands those closures up. Its four effects are mount-once, so
- * "the parent got a live closure" is only observable by mounting it — and the
- * closure the parent stores is the one whose answer everything above now
- * depends on.
- */
 describe("useTabHandoffs", () => {
   test("hands the parent an engine send/paste pair that reports delivery", async () => {
     const { ops, io } = harness()

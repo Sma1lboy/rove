@@ -1,11 +1,3 @@
-/**
- * The new plugin-event emit sites, each asserted from its real entry point:
- * the RPC handlers (`note.filed`, `message.delivered`, `attention.handled`),
- * the automation runner (`automation.*`), and the quota-resume scheduler
- * (`quota.exhausted` / `quota.resumed`). Event NAME + detail shape are the
- * contract plugins subscribe against.
- */
-
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -150,7 +142,6 @@ describe("automation runner emit sites", () => {
 
   it("a missed occurrence fires automation.skipped", async () => {
     const { seen, deps: d } = await deps()
-    // now far past the grace window relative to the last cron occurrence
     await sweepAutomations({ ...(d as object), now: () => Date.parse("2026-01-10T12:00:00Z") } as never)
     expect(seen[0]).toMatchObject({ kind: "automation.skipped", detail: { status: "skipped_missed" } })
   })

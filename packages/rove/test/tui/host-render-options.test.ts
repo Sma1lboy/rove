@@ -15,7 +15,6 @@ function fakeTty(): NodeJS.WriteStream {
   } as unknown as NodeJS.WriteStream
 }
 
-/** A tty that records what was written to it. */
 function recordingTty(isTTY = true): { stream: NodeJS.WriteStream; written: string[] } {
   const written: string[] = []
   return {
@@ -56,11 +55,6 @@ describe("installPaneExitBackstop", () => {
     for (const { signal, fn } of added.splice(0)) process.removeListener(signal, fn)
   })
 
-  /**
-   * Install, then hand back a trigger that calls the registered listener
-   * DIRECTLY. `process.emit("SIGTERM")` would also run vitest's own handlers
-   * and take the runner down with it.
-   */
   function install(opts: { ceilingMs?: number; exit?: (code: number) => void }): () => void {
     installPaneExitBackstop(opts)
     const fn = process.listeners("SIGTERM").at(-1) as NodeJS.SignalsListener
@@ -76,7 +70,6 @@ describe("installPaneExitBackstop", () => {
 
   it("exits as soon as nothing is in flight, rather than waiting out the ceiling", async () => {
     const exits: number[] = []
-    // A ceiling this far out means only the readiness signal can end it.
     install({ ceilingMs: 60_000, exit: (code) => exits.push(code) })()
     await vi.waitFor(() => expect(exits).toEqual([0]))
   })
@@ -91,7 +84,6 @@ describe("installPaneExitBackstop", () => {
     const exits: number[] = []
     install({ ceilingMs: 60_000, exit: (code) => exits.push(code) })()
 
-    // Readiness is promise-driven: one macrotask turn drains every microtask an exit would need.
     await new Promise((resolve) => setImmediate(resolve))
     expect(exits, "exited while a kill-own-session flow was still orchestrating").toEqual([])
 
@@ -114,7 +106,7 @@ describe("installPaneExitBackstop", () => {
     expect(logged.mock.calls[0]?.[0]).toContain("still in flight after 20ms")
 
     logged.mockRestore()
-    abandon() // drain the module-level set for the next test
+    abandon()
     await whenExitReady()
   })
 })
@@ -132,8 +124,6 @@ describe("installBracketedPasteMode", () => {
     const { stream, written } = recordingTty()
     const restore = installBracketedPasteMode(stream)
     installed.push(restore)
-    // Without the enable the terminal sends a paste as plain keystrokes, and
-    // every newline in it submits.
     expect(written).toEqual(["\x1b[?2004h"])
 
     restore()

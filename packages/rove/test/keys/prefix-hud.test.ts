@@ -1,11 +1,3 @@
-/**
- * Prefix HUD feed contract (src/keys/prefix-hud.ts): the dispatch layer
- * must arm/disarm the HUD in lockstep with the real prefix state machine and
- * land one entry per resolved sequence — this is what the bottom-left
- * workspace overlay renders, so a drift here means the HUD lies about what
- * a keystroke did.
- */
-
 import {
   type RegisteredBinding,
   configurePrefix,
@@ -168,9 +160,6 @@ describe("prefix HUD feed", () => {
   })
 
   test("a shift+letter chord does not land an entry — it is just typing uppercase", () => {
-    // Regression: after shift+letter became bindable, the terminal
-    // passthrough's shift+p chord streamed `shift+p → shift+p` HUD noise
-    // on every uppercase character typed into the embedded engine.
     const stack: RegisteredBinding[] = [
       { id: 1, config: () => ({ enabled: true, bindings: [{ key: "shift+p", cmd: () => {}, id: "sidebar.pin" }] }) },
     ]

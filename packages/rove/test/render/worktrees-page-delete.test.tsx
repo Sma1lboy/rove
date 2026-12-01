@@ -1,13 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Deleting a worktree removes its row IMMEDIATELY, without waiting for the
- * daemon.
- *
- * `git worktree remove` on a worktree with a populated `node_modules` is
- * seconds of real filesystem work, so `await`ing it before refetching leaves
- * the row sitting there looking hung. These tests pin the optimistic
- * behavior: gone on confirm, back on failure.
- */
 
 import { expect, test } from "bun:test"
 import { WorktreesPage } from "../../src/tui-react/component/worktrees-page"
@@ -35,13 +26,11 @@ function orchestrator(removeWorktree: (path: string, force: boolean) => Promise<
   } as never
 }
 
-/** Poll `check` with a cap: the page reaches the orchestrator asynchronously. */
 async function until(check: () => boolean, timeoutMs = 3_000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (!check() && Date.now() < deadline) await settle(25)
 }
 
-/** Open the delete confirm on the only row and commit it. */
 async function confirmDelete(
   frame: () => Promise<string>,
   mockInput: { typeText: (text: string) => void; pressArrow: (dir: "right") => void; pressEnter: () => void },
@@ -49,8 +38,6 @@ async function confirmDelete(
   await waitForFrameText(frame, "feature-a")
   await act(async () => mockInput.typeText("d"))
   await waitForFrameText(frame, "Delete worktree?")
-  // Danger confirms open focused on Cancel (a stray Enter must not delete) —
-  // move right onto the confirm button before committing.
   await act(async () => mockInput.pressArrow("right"))
   await act(async () => mockInput.pressEnter())
 }
@@ -92,7 +79,6 @@ test("the row disappears before the daemon delete resolves", async () => {
   )
   await confirmDelete(frame, mockInput)
 
-  // Daemon call still in flight — the row must already be gone.
   expect(await frame()).not.toContain("feature-a")
   release()
 })
@@ -109,21 +95,10 @@ test("a failed delete puts the row back", async () => {
   )
   await confirmDelete(frame, mockInput)
   await until(() => removes > 0)
-  // Let the rejection settle before reading the row back.
   await act(async () => {})
   expect(await frame()).toContain("feature-a")
 })
 
-/**
- * `GitWorktreeManager.remove` refuses in three ways, and only ONE of them said
- * "refusing to remove dirty worktree" — the prose the page used to match. A
- * worktree whose only work is gitignored (a `HANDOFF.md`, a `.scratch/`) hits
- * the other refusal, so it never reached the force re-prompt: red toast, row
- * back, and no way to get to the two-stage flow `docs/WORKTREES.md` documents.
- *
- * The page now discriminates on `DIRTY_WORKTREE`, the same test the task-row
- * delete uses (`tui/lib/task-actions.ts`) for the other half of this one event.
- */
 test("a gitignored-work refusal opens the force re-prompt, naming the paths", async () => {
   const calls: boolean[] = []
   const remove = (_path: string, force: boolean): Promise<void> => {
@@ -140,12 +115,11 @@ test("a gitignored-work refusal opens the force re-prompt, naming the paths", as
   )
   await confirmDelete(frame, mockInput)
 
-  // The second, more severe confirm — and it names what `git status` cannot.
   const forcePrompt = await waitForFrameText(frame, "Force delete")
   expect(forcePrompt).toContain("HANDOFF.md")
 
   await act(async () => mockInput.pressArrow("right"))
-  await act(async () => mockInput.pressEnter()) // authorize the force
+  await act(async () => mockInput.pressEnter())
   await until(() => calls.length === 2)
   expect(calls).toEqual([false, true])
 })

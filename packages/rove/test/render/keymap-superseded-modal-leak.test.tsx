@@ -1,13 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * A modal barrier registered by an ABANDONED renderer's tree must never land
- * in the live stack. The harness destroys a renderer without unmounting React
- * (see `harness.tsx`), so a pending timer in a previous test's tree can open a
- * dialog long after the next test mounted — after `ensureInstalled` cleared the
- * stack. `modalActive()` then reads true forever and every raw `keyInput`
- * listener gated on it goes silent, including the terminal pane's paste
- * forwarder. That is the render-track paste flake, made deterministic here.
- */
 
 import { expect, test } from "bun:test"
 import { useEffect, useState } from "react"
@@ -30,10 +21,7 @@ function LateBarrier() {
 
 let openLateModal: () => void = () => {}
 
-/** Opens its barrier on demand, so the registration lands after the next renderer took over. */
 function LateModal() {
-  // Registering at mount is what makes this renderer the installed one, so the
-  // next `renderComponent` supersedes it — the shape every render test has.
   useBindings(() => ({ bindings: [] }))
   const [open, setOpen] = useState(false)
   useEffect(() => {
@@ -52,7 +40,6 @@ test("a superseded renderer's late modal barrier does not mute the live pane's p
   )
   await frame()
 
-  // The abandoned tree's barrier registers here, after the live renderer took over, if it can.
   act(() => openLateModal())
   expect(lateBarrierMounted).toBe(true)
 

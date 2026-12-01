@@ -8,12 +8,6 @@ import {
 } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { describe, expect, it } from "vitest"
 
-/**
- * The Inbox renders tabs it does not host, so it has no LIVE title stream —
- * before `lastTitle` it fell through to `autoTitle`, the first prompt's
- * summary, and a long-running conversation kept showing its opening
- * question forever.
- */
 function firstTab(state: TabsState): TerminalTab {
   const tab = state.tabs[0]
   if (!tab) throw new Error("initialTabs() produced no tabs")
@@ -25,7 +19,6 @@ describe("recorded live title (lastTitle)", () => {
     let state = initialTabs()
     const id = firstTab(state).id
     state = setTabAutoTitle(state, id, "add a login form")
-    // What the Inbox sees: tabTitle called with no liveName argument.
     expect(tabTitle(firstTab(state), "claude")).toBe("add a login form")
 
     state = setTabLastTitle(state, id, "fixing the flaky watcher test")
@@ -37,11 +30,6 @@ describe("recorded live title (lastTitle)", () => {
     expect(tabTitle(firstTab(state), "claude", "live name")).toContain("live name")
   })
 
-  // Regression: "the chattab shows the right title
-  // for a second, then goes back to claude 7." Seeding a
-  // freshly-attached PTY with "" (nothing reported YET) lets the host record
-  // that over the real name, dropping the tab to its vendor default — and
-  // persisting it, so it comes back wrong on the next start too.
   it("an empty title never erases the recorded one", () => {
     const state = setTabLastTitle(initialTabs(), firstTab(initialTabs()).id, "✳ 运行本地Codex处理图片")
     const blanked = setTabLastTitle(state, firstTab(state).id, "")
@@ -56,12 +44,6 @@ describe("recorded live title (lastTitle)", () => {
   })
 })
 
-/**
- * Codex's OSC title is its THREAD ID until the thread is named, so the live
- * stream hands the ladder `01a00ee9-…` — an identifier, not a name. It must
- * lose to the tab's own first-prompt title (otherwise the tab shows a uuid),
- * which is what the naming pass derives from that very id.
- */
 describe("placeholder live titles (codex thread ids)", () => {
   const THREAD_ID = "01a00ee9-f0e9-7503-a11c-83b4eface0f6"
 
@@ -70,8 +52,6 @@ describe("placeholder live titles (codex thread ids)", () => {
     const id = firstTab(state).id
     state = setTabAutoTitle(state, id, "add a login form")
     expect(tabTitle(firstTab(state), "codex", THREAD_ID)).toBe("add a login form")
-    // Recorded (the Inbox / sidebar path) heals the same way, with no
-    // migration of the snapshots that already hold one.
     state = setTabLastTitle(state, id, THREAD_ID)
     expect(tabTitle(firstTab(state), "codex")).toBe("add a login form")
   })
@@ -87,8 +67,6 @@ describe("placeholder live titles (codex thread ids)", () => {
     expect(tabTitle(firstTab(state), "codex", "rework the parser")).toContain("rework the parser")
   })
 
-  // The turn chip hides only while the engine's OWN status line is what the
-  // row renders. A placeholder isn't rendered, so Rove draws its own state.
   it("rove's turn chip comes back when the id is not shown", () => {
     const state = initialTabs()
     expect(visibleNativeStatus(firstTab(state), "codex", "codex", THREAD_ID)).toBe(false)

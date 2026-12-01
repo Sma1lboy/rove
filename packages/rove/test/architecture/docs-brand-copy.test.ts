@@ -6,11 +6,8 @@ import { expect, test } from "vitest"
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url))
 
-/** `git grep` hits that may name the retired product, each with why. */
 const ALLOWED_HITS: Array<(line: string) => boolean> = [
-  // Lockfile integrity hashes are base64 and can spell the name by chance.
   (line) => line.startsWith("bun.lock:"),
-  // Generated table rows quote publisher metadata, including external names and URLs.
   (line) => /^docs\/PLUGIN-DIRECTORY\.md:\d+:\| /.test(line),
   (line) => /^packages\/[^/]+\/CHANGELOG\.md:/.test(line),
   (line) => line.startsWith("docs/agents/dev-loop.md:") && line.includes("frozen at 0.9.64"),

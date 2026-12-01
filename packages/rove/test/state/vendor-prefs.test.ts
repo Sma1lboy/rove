@@ -1,11 +1,3 @@
-/**
- * Vendor-preference layering: per-repo last-active → global default →
- * legacy `lastSelectedVendor` → claude, with each layer validated
- * independently (a corrupt repo entry must fall through to the global
- * default, not straight to the built-in fallback). Isolated state.json
- * via `ROVE_HOME_DIR`.
- */
-
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -64,17 +56,7 @@ describe("vendor preference layers", () => {
   })
 })
 
-/**
- * Switching an engine off in Settings -> Engines is documented as "it stops
- * being offered when you pick an engine for a task". The disabled set was read
- * in one place — `availableEngineIds()`, which only feeds the TUI picker — so
- * every headless resolution (`rove api add`, quick-fork, main-task) went
- * through these layers instead and launched the engine anyway. A user who ran
- * codex once in a repo and then switched it off got codex back from
- * `rove api add --repo <that repo>`.
- */
 describe("a disabled engine is not offered by any layer", () => {
-  /** Settings -> Engines writes this key as a `string[]` through its own kv. */
   function setDisabled(ids: readonly string[]): void {
     patchStateFile({ disabledEngineIds: [...ids] })
   }
@@ -93,9 +75,6 @@ describe("a disabled engine is not offered by any layer", () => {
     setDisabled(["codex", "claude"])
 
     expect(getGlobalDefaultVendor()).toBeUndefined()
-    // claude is the built-in fallback and is itself off, so the resolution
-    // continues to the next enabled built-in rather than handing back a
-    // default nobody is allowed to pick.
     expect(resolvePreferredVendor()).toBe("copilot")
   })
 

@@ -1,10 +1,3 @@
-/**
- * A workspace package reaches another only through its package name, never a
- * relative path (`../other-package/…`): the name keeps the boundary real and
- * survives a directory move. Files listed in KNOWN predate the rule; the list
- * only shrinks.
- */
-
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"

@@ -1,19 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The Existing tab's "open the project" choice, through the real
- * page entry point.
- *
- * The flow-level tests (`test/tui/create-task-flow-open-project.test.ts`) pin
- * what `mode: "open"` DOES once submitted. What they cannot see is whether the
- * form ever produces it: `NewTaskPage` is what wires `mainRepos` from
- * the caller's options down to the view-model, and a dropped prop there would
- * leave every one of those tests green while the choice never appeared on
- * screen. So these drive the mounted page and read the frame.
- *
- * The repos are real `git init` temp dirs because the tab reads branches and
- * validates the path synchronously — a fake path renders the error state
- * instead of the fields.
- */
 
 import { expect, test } from "bun:test"
 import { execSync } from "node:child_process"
@@ -32,7 +17,6 @@ function repo(): string {
   return dir
 }
 
-/** Mount the page the way the host does: `NewTaskPage` is what wires `mainRepos` into the form. */
 function Harness(props: {
   repo: string
   saved?: readonly string[]
@@ -67,19 +51,11 @@ async function mount(dir: string, mainRepos?: ReadonlySet<string>, saved?: reado
 }
 
 test("a repo with no project checkout does not", async () => {
-  // The second option would resolve to nothing here, so the row is absent
-  // rather than present-and-inert.
   const dir = repo()
   const { frame } = await mount(dir, new Set())
   expect(await frame()).not.toContain("the project itself")
 })
 
-/**
- * Stops from the dialog's opening field (`tabs`) to `target`, counted from
- * the focus chain rather than written down. The literal counts here were
- * built for a field list that included depth, model and effort; when those
- * left in 2026-09 every count pointed one field past where it meant.
- */
 function stopsTo(target: Field, opts: { intentVisible?: boolean; extrasVisible?: boolean } = {}): number {
   let field: Field = "prompt"
   for (let i = 1; i <= 24; i++) {
@@ -95,7 +71,6 @@ function stopsTo(target: Field, opts: { intentVisible?: boolean; extrasVisible?:
   throw new Error(`the focus chain never reaches ${target}`)
 }
 
-/** Stops from `from` to `target`, wrapping around the cycle if need be. */
 function stopsFromTo(
   from: Field,
   target: Field,
@@ -111,19 +86,14 @@ function stopsFromTo(
   let field: Field = from
   for (let i = 1; i <= 24; i++) {
     field = step(field)
-    // `advanceField` skips the branch and first-message fields under the
-    // project intent, because neither is on screen there; mirror that or the
-    // count runs long.
     if (opts.skipBaseRef) while (field === "baseRef" || field === "prompt") field = step(field)
     if (field === target) return i
   }
   throw new Error(`the focus chain never reaches ${target} from ${from}`)
 }
 
-/** The branch field while it is not focused: a chip under the composer. */
 const BRANCH_CHIP = /│ +main +│/
 
-/** Press Tab `times` times. */
 async function pressTabs(mockInput: { pressTab: () => void }, times: number): Promise<void> {
   for (let i = 0; i < times; i++) {
     await act(async () => {
@@ -133,18 +103,11 @@ async function pressTabs(mockInput: { pressTab: () => void }, times: number): Pr
   }
 }
 
-/** Tab from the opening focus (`tabs`) to the intent row. */
 async function tabToIntent(mockInput: { pressTab: () => void }, extrasVisible = false): Promise<void> {
   await pressTabs(mockInput, stopsTo("intent", { intentVisible: true, extrasVisible }))
 }
 
 test("the intent row is reachable by keyboard, and choosing the project drops the branch field", async () => {
-  // Opening a checkout forks from nothing, so a base branch would be a field
-  // whose value is discarded — worse than absent.
-  //
-  // Driven through Tab + arrow rather than a click: the row was mouse-only at
-  // first (no `Field` stop, so Tab walked straight past it and `right` cycled
-  // the DIALOG tab instead), and a click-driven test passed against that.
   const dir = repo()
   const { frame, mockInput } = await mount(dir, new Set([dir]))
   expect(await frame()).toMatch(BRANCH_CHIP)
@@ -157,15 +120,10 @@ test("the intent row is reachable by keyboard, and choosing the project drops th
 
   const text = await frame()
   expect(text).not.toMatch(BRANCH_CHIP)
-  // Still on the Existing tab — `right` must not have cycled the tab strip.
   expect(text).toContain("the project itself")
 })
 
 test("tab from the project intent lands on Create, not the hidden branch field", async () => {
-  // The branch field is gone under this intent, so the walk has to skip its
-  // stop too. Without the skip, focus parks on an input that is not on screen
-  // and every following keystroke is typed into nothing — the same class of
-  // dead end as the intent row having no stop at all, one field further on.
   const dir = repo()
   const { frame, mockInput } = await mount(dir, new Set([dir]))
   await tabToIntent(mockInput)
@@ -178,36 +136,21 @@ test("tab from the project intent lands on Create, not the hidden branch field",
     mockInput.pressTab()
   })
   await settle()
-  // The focused Create button is the only field marker still on screen.
   expect(await frame()).toContain("▸ [ Create ]")
 })
 
 test("picking a different repo resets the intent back to a task worktree", async () => {
-  // The choice is per-repo, so it must not survive a repo change. Driven
-  // through the PICKER (Enter on the dropdown), which is the route that used
-  // to skip the reset: three call sites wrote `setRepo` directly, so typing
-  // reset the intent and picking did not. Everything goes through
-  // `changeRepo` now.
   const a = repo()
   const b = repo()
   const { frame, mockInput } = await mount(a, new Set([a, b]), [a, b])
 
-  // Two saved repos: the other one is offered as an extra, which is a stop before the intent row.
   await tabToIntent(mockInput, true)
   await act(async () => {
     mockInput.pressArrow("right")
   })
   await settle()
-  // The intent chips carry selection in their border colour, which a frame
-  // dump cannot see — so read the intent off its CONSEQUENCE instead: the
-  // project intent forks from nothing, so it hides the branch field.
   expect(await frame()).not.toMatch(BRANCH_CHIP)
 
-  // Back around the cycle to the repo field. Counted from the chain, with the
-  // project intent's skip applied: under that intent the branch field is
-  // hidden, and `advanceField` skips its stop, so a plain `nextField` walk
-  // counts one stop too many. The literal 6 this used to carry was written
-  // for a dialog that still had depth, model and effort.
   await pressTabs(mockInput, stopsFromTo("intent", "repo", { intentVisible: true, skipBaseRef: true }))
   await act(async () => {
     mockInput.pressArrow("down")
@@ -218,6 +161,5 @@ test("picking a different repo resets the intent back to a task worktree", async
   })
   await settle()
 
-  // Reset to the task worktree — the branch field is back.
   expect(await frame()).toMatch(BRANCH_CHIP)
 })

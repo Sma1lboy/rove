@@ -1,16 +1,3 @@
-/**
- * Qodercli's and devin's hook install. Both read the NESTED group shape Claude
- * and Codex read, so the merge is the shared one (`engine/json-hooks.ts`) and
- * these pin what each engine adds on top: its own config path (three different
- * derivations, two of them with a vendor env override), the one-event table,
- * the guard that leaves a machine without that CLI alone, and the three
- * properties every launch-time installer owes the user's file — idempotent,
- * merge-safe, ownership-based.
- *
- * Droid is the third engine on this base and has its own file
- * (`droid-hook-adapter.test.ts`), written before the base was extracted.
- */
-
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -36,12 +23,9 @@ interface EngineCase {
   readonly vendor: string
   readonly eventMap: readonly HookEventSpec[]
   readonly adapter: () => EngineHookAdapter
-  /** Config path relative to a fake home, as path segments. */
   readonly relPath: readonly string[]
   readonly pathFor: (home: string) => string
-  /** The engine's own config-dir override. */
   readonly envOverride: { readonly name: string; readonly dirFor: (dir: string) => string }
-  /** A third party's entry in the same file, which must survive. */
   readonly foreignCommand: string
 }
 
@@ -61,8 +45,6 @@ const CASES: readonly EngineCase[] = [
     adapter: () => new DevinHookAdapter(),
     relPath: [".config", "devin", "config.json"],
     pathFor: devinSettingsPath,
-    // XDG_CONFIG_HOME names the directory ABOVE `devin/`, unlike the vendor
-    // overrides that name the config dir itself.
     envOverride: { name: "XDG_CONFIG_HOME", dirFor: (dir) => join(dir, "devin") },
     foreignCommand: "'/Users/x/.config/devin/peer-agent-state.sh' session",
   },
@@ -79,8 +61,6 @@ describe.each(CASES)("$vendor hooks", (c) => {
   function sessionStart(doc: Record<string, unknown>): unknown[] {
     return ((doc.hooks as Record<string, unknown>)?.SessionStart ?? []) as unknown[]
   }
-  /** What the merge writes, matcher and all — qodercli takes the `"*"`
-   *  wildcard its schema expects, devin takes none. */
   function installed(): Record<string, unknown> {
     const matcher = c.eventMap[0]?.matcher
     return { ...(matcher ? { matcher } : {}), hooks: [{ type: "command", command: installedCommand }] }
@@ -101,8 +81,6 @@ describe.each(CASES)("$vendor hooks", (c) => {
   describe("config path", () => {
     afterEach(() => vi.unstubAllEnvs())
 
-    // `join`, not a literal: the separator is the platform's, and a
-    // "/home/x/.qoder/settings.json" spelling passes everywhere but Windows CI.
     it("defaults under the home directory", () => {
       vi.stubEnv(c.envOverride.name, "")
       expect(c.pathFor("/home/x")).toBe(join("/home/x", ...c.relPath))
@@ -121,9 +99,6 @@ describe.each(CASES)("$vendor hooks", (c) => {
 
     beforeEach(() => {
       home = mkdtempSync(join(tmpdir(), `rove-${c.vendor}-hooks-`))
-      // The merge's lock file belongs in a throwaway state dir, not the
-      // developer's real ~/.rove; and `roveHookInvocation` probes PATH through
-      // a bare `Bun.which`, which does not exist under vitest's node.
       vi.stubEnv("ROVE_HOME_DIR", join(home, "rove"))
       vi.stubGlobal("Bun", { which: () => "/usr/local/bin/rove" })
     })
@@ -176,8 +151,6 @@ describe.each(CASES)("$vendor hooks", (c) => {
         reason: '"hooks.SessionStart" is not an array',
       })
       expect(readFileSync(file, "utf8")).toBe(raw)
-      // doctor reads the same verdict off the same bytes, and this engine's
-      // own valid document is NOT reported as broken.
       expect(adapter.hookConfigRefusal?.(raw)).toBe('"hooks.SessionStart" is not an array')
       expect(adapter.hookConfigRefusal?.(JSON.stringify(merge({}, true)))).toBeUndefined()
     })

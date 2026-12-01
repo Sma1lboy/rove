@@ -1,16 +1,3 @@
-/**
- * `add --tier` — filling engine/model/effort from the auto-routing table, and
- * `--tier auto`, where a classifier names the row instead of the caller.
- *
- * Two things are mocked, both for the same reason — the answer must not
- * depend on the machine running the suite: the account probe (the gate's
- * login half) and the classifier (which would otherwise be a network call).
- * What the classifier itself does with a response is
- * `test/engine/auto-routing-classifier.test.ts`; what is tested HERE is the
- * wiring — that a pick fills the fields, and that every decline creates the
- * task anyway.
- */
-
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -133,9 +120,6 @@ describe("add --tier", () => {
 })
 
 describe("add --tier auto", () => {
-  // The auto path always carries a prompt, so the create is followed by a
-  // delivery, a `task.setPrompt` and a re-`get` — all of which the bare
-  // create-only fake has no answer for.
   const promptClient = () =>
     new FakeClient({
       "task.create": () => ({ taskId: "t1", task: taskFixture() }),
@@ -180,16 +164,12 @@ describe("add --tier auto", () => {
       client,
       runtime: stubRuntime({ deliverPrompt: deliver }),
     })) as { tierAuto?: string }
-    // The create happened, and it carries no tier — not a wrong one.
     expect(client.requests[0]?.name).toBe("task.create")
     expect(client.requests[0]?.payload).not.toHaveProperty("tier")
     expect(result.tierAuto).toContain(outcome.reason)
   })
 
   it("carries what it decided into a DELIVERY FAILURE too, not just a success", async () => {
-    // The task exists and is already carrying the tier. An error that drops
-    // that leaves a caller unable to tell "routed to deep, engine died" from
-    // "never routed at all" without a second round-trip.
     classifier.outcome = { kind: "picked", verdict: { tier: "deep", confidence: 0.9 } }
     const client = promptClient()
     const failing = async () => {
@@ -201,15 +181,12 @@ describe("add --tier auto", () => {
     } catch (error) {
       const err = error as { code: string; data?: Record<string, unknown> }
       expect(err.code).toBe("SESSION_FAILED")
-      // The original context survives alongside the addition.
       expect(err.data?.taskId).toBe("t1")
       expect(String(err.data?.tierAuto)).toMatch(/auto → deep/)
     }
   })
 
   it("creates the task when the classifier picks a tier this machine cannot start", async () => {
-    // A tier the CALLER named is a refusal (TIER_UNAVAILABLE, tested above);
-    // one the classifier guessed at is our problem, not theirs.
     classifier.outcome = { kind: "picked", verdict: { tier: "deep", confidence: 0.9 } }
     probe.kind = "none"
     const client = promptClient()
@@ -224,11 +201,6 @@ describe("add --tier auto", () => {
   })
 
   it("creates the task when auto routing is not configured, without sending anything", async () => {
-    // A tier the CALLER named is a refusal (TIER_UNAVAILABLE). `auto` is not:
-    // "never fails a create" has no exceptions, and an unconfigured table is
-    // the most ordinary reason of all for the classifier to have nothing to
-    // say. A blanked engine is how docs/CONFIGURATION.md says to switch auto
-    // routing off, so this is a state a real machine can be in.
     const home = mkdtempSync(join(tmpdir(), "rove-tier-"))
     mkdirSync(join(home, ".config", "rove"), { recursive: true })
     writeFileSync(join(home, ".config", "rove", "state.json"), JSON.stringify({ "autoRouting.standard.engine": "" }))
@@ -242,7 +214,6 @@ describe("add --tier auto", () => {
     expect(client.requests[0]?.name).toBe("task.create")
     expect(client.requests[0]?.payload).not.toHaveProperty("tier")
     expect(result.tierAuto).toContain("not configured")
-    // And it never reached the network to find that out.
     expect(classifier.calls).toEqual([])
   })
 

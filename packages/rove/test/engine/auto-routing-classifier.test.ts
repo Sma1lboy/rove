@@ -1,22 +1,3 @@
-/**
- * The tier PICKER (`engine/auto-routing-classifier.ts`).
- *
- * Two halves carry the weight here and neither is the happy path:
- *
- *   - **nothing declines into a throw.** Every way this can go wrong — off,
- *     no key, a 500, a timeout, an answer that is rubbish — has to come back
- *     as "no pick", because the caller is on the path that creates a task and
- *     a picker is not allowed to fail one.
- *   - **nothing is sent somewhere it should not go.** A credential named for
- *     one mode must not travel to the other, and a prompt must not leave over
- *     cleartext http to a host on the network.
- *
- * No network: `fetch` is injected. No ambient environment either — `env` AND
- * `readSecret` are passed in every case, so neither a real
- * `TYPESAFE_API_KEY` exported in the shell nor one stored in the operator's
- * `~/.rove/secrets.json` changes what these assert.
- */
-
 import http from "node:http"
 import type { AddressInfo } from "node:net"
 import {
@@ -43,17 +24,11 @@ const config = (over: Partial<ClassifierConfig> = {}): ClassifierConfig => ({
 
 const env = { TYPESAFE_API_KEY: "apikey_test" } as NodeJS.ProcessEnv
 
-/**
- * Secret lookup, injected in EVERY case. The real one falls back to
- * `~/.rove/secrets.json`, so a test asserting "no key" would otherwise pass
- * or fail depending on whether the machine running it has a key stored.
- */
 const secrets =
   (stored?: string) =>
   (name: string, e: NodeJS.ProcessEnv): string | undefined =>
     e[name]?.trim() || stored
 
-/** A `fetch` that answers once with `body`, and records what it was asked. */
 function stubFetch(body: unknown, init: { status?: number; headers?: Record<string, string> } = {}) {
   const calls: { url: string; init: RequestInit }[] = []
   const fn = (async (url: string | URL | Request, reqInit: RequestInit = {}) => {
@@ -103,8 +78,6 @@ describe("readClassifierConfig", () => {
     },
   )
 
-  // Loopback http is the escape hatch the custom option exists for: run the
-  // classifier yourself and the prompt never leaves the machine.
   it.each(["http://127.0.0.1:8000/tier", "http://localhost:8000/tier", "http://[::1]:8000/tier"])(
     "takes http:// for loopback host %s",
     (url) => {
@@ -113,9 +86,6 @@ describe("readClassifierConfig", () => {
   )
 
   it("refuses http:// for a non-loopback host", () => {
-    // Over a network the same URL carries the prompt, and the token, in
-    // cleartext. Refused rather than read as `off`, because someone who typed
-    // an address deserves to be told why nothing is happening.
     const refused = readClassifierConfig(from({ "autoRouting.classifier": "http://tiers.internal/pick" })).mode
     expect(refused.kind).toBe("refused")
     expect(refused.kind === "refused" && refused.why).toMatch(/https:\/\/ for tiers\.internal/)
@@ -126,8 +96,6 @@ describe("readClassifierConfig", () => {
     expect(
       readClassifierConfig(from({ "autoRouting.classifier": "jev", "autoRouting.classifierKeyEnv": "TS_PROD" })).keyEnv,
     ).toBe("TS_PROD")
-    // A custom endpoint does NOT inherit jev's name — that inheritance is
-    // exactly what would carry a credential across a switch.
     const custom = { "autoRouting.classifier": "https://t.internal/p", "autoRouting.classifierKeyEnv": "TS_PROD" }
     expect(readClassifierConfig(from(custom)).keyEnv).toBeUndefined()
     expect(readClassifierConfig(from({ ...custom, "autoRouting.classifierCustomKeyEnv": "MINE" })).keyEnv).toBe("MINE")
@@ -139,19 +107,12 @@ describe("readClassifierConfig", () => {
   })
 
   it("REFUSES an out-of-range threshold instead of clamping it", () => {
-    // `50` is someone writing a percentage. Clamping it to 1.0 leaves the
-    // classifier switched on, paying for a request per create, and never
-    // picking anything — silently. Falling back to the shipped default is the
-    // better guess at what they meant, and it still works.
     expect(readClassifierConfig(from({ "autoRouting.classifierThreshold": 50 })).threshold).toBe(0.5)
     expect(readClassifierConfig(from({ "autoRouting.classifierThreshold": -2 })).threshold).toBe(0.5)
     expect(readClassifierConfig(from({ "autoRouting.classifierTimeoutMs": 10 })).timeoutMs).toBe(4000)
     expect(readClassifierConfig(from({ "autoRouting.classifierTimeoutMs": 900_000 })).timeoutMs).toBe(4000)
   })
 
-  // `Number("")` is 0. A hand-edited empty value in the file the docs invite
-  // people to edit would otherwise accept every answer however unsure —
-  // the one rule this module exists to keep, undone by a stray keystroke.
   it.each(["", "   ", "soon"])("reads junk or BLANK threshold %j as unset, not as a floor of zero", (blank) => {
     expect(readClassifierConfig(from({ "autoRouting.classifierThreshold": blank })).threshold).toBe(0.5)
   })
@@ -196,9 +157,6 @@ describe("classifyTier — every failure is a decline", () => {
   })
 
   it("uses a key from the secrets file when the environment has none", async () => {
-    // The stored key's whole reason for existing: a long-lived TUI cannot be
-    // handed an env var after it started, so `~/.rove/secrets.json` is the
-    // only way that process ever gets one.
     const { fn, calls } = stubFetch(choiceAnswer())
     const out = await classifyTier("x", config(), { fetch: fn, env: {}, readSecret: secrets("apikey_stored") })
     expect(out).toMatchObject({ kind: "picked" })
@@ -225,14 +183,11 @@ describe("classifyTier — every failure is a decline", () => {
   })
 
   it("names a 429 as the shared pool rather than your quota, and reports retry-after without sleeping", async () => {
-    // The interface doc's own warning: a run of blank tiers after a 429 must
-    // not send someone off to buy credit they already have.
     const { fn } = stubFetch({}, { status: 429, headers: { "retry-after": "12" } })
     const started = Date.now()
     const out = await classifyTier("x", config(), { fetch: fn, env, readSecret: secrets() })
     expect(out).toMatchObject({ reason: "failed" })
     expect(out.kind === "declined" && out.detail).toMatch(/pool rate limit, not necessarily your quota, retry-after 12/)
-    // Reported, not honoured — a create is not held for twelve seconds.
     expect(Date.now() - started).toBeLessThan(1000)
   })
 
@@ -295,8 +250,6 @@ describe("classifyTier — the request", () => {
   })
 
   it("sends no Authorization header when this mode has no key variable", async () => {
-    // A custom endpoint is a host that never asked for a credential — and a
-    // key stored for the OTHER mode must not follow the user across.
     const { fn, calls } = stubFetch({ tier: "swift", confidence: 0.9 })
     await classifyTier("x", config({ mode: { kind: "url", url: "https://t.internal/p" }, keyEnv: undefined }), {
       fetch: fn,
@@ -317,8 +270,6 @@ describe("classifyTier — the request", () => {
   })
 
   it("refuses to follow a redirect — the prompt never reaches the Location host", async () => {
-    // Real sockets, real fetch: the gate on `http://` judges the configured
-    // address, and a 307 would otherwise re-send the body somewhere unchecked.
     let reachedTarget = false
     const target = http.createServer((_req, res) => {
       reachedTarget = true
@@ -360,13 +311,9 @@ describe("classifyTier — the request", () => {
 
   it("carries the measured question shape and nothing else", () => {
     const body = jevRequest("do the thing", "jev-latest", DEFAULT_TIER_RUBRIC)
-    // No repo or topic context: every configuration that added it lost 5–9
-    // points on the dev slice.
     expect(Object.keys(body.state as object).sort()).toEqual(["labelled_examples", "task_text"])
     const verdict = (body.questions as { verdict: Record<string, unknown> }).verdict
     expect(verdict.type).toBe("choice")
-    // The boundary rules ride inside each option (+3.2 points), spelled the
-    // way the measured request spelled them.
     expect(Object.keys((verdict.criteria as Record<string, object>).deep).sort()).toEqual(["what", "边界"])
   })
 })

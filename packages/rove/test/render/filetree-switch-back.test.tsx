@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Switching back to a worktree paints its last listing at once; the refetch
- * must still replace it, or a file added while the task was hidden never shows.
- */
 
 import { test } from "bun:test"
 import { execSync } from "node:child_process"

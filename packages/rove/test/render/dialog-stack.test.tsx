@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * DialogProvider / useDialog — the dialog stack itself
- * (src/tui-react/ui/dialog.tsx), independent of any concrete dialog.
- * push/replace/clear + the esc/ctrl+c dismiss-top binding every *Dialog
- * component relies on.
- */
 import { describe, expect, it } from "bun:test"
 import type { Renderable } from "@opentui/core"
 import { useEffect, useState } from "react"
@@ -14,8 +8,6 @@ import { act, renderComponent, settle } from "./harness"
 
 function Driver(props: { onMount: (dialog: ReturnType<typeof useDialog>) => void }) {
   const dialog = useDialog()
-  // Imperative stack mutations run once after mount — calling them during
-  // render would setState the provider mid-render (React render loop).
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-once setup.
   useEffect(() => props.onMount(dialog), [])
   return <text>base content</text>
@@ -44,10 +36,6 @@ describe("DialogProvider", () => {
     expect(centeredRow).toBeGreaterThan(Math.floor(height / 5))
   })
 
-  // A translucent full-screen backdrop erases wide glyphs from the pane
-  // behind a dialog while leaving adjacent ASCII visible. Keep mixed
-  // CJK/ASCII background text intact so
-  // opening a modal only dims it; it must not punch character-shaped holes.
   it("keeps wide glyphs in background text while a dialog is open", async () => {
     const background = "设置 split horizon 和 vertical 深度限制"
     const dialogRef: { current?: ReturnType<typeof useDialog> } = {}
@@ -104,10 +92,6 @@ describe("DialogProvider", () => {
     expect(dialogRef.current?.stack.length).toBe(0)
   })
 
-  // A stale text selection — the terminal keeps the highlight after a copy
-  // until the next click — must not DISABLE the esc/ctrl+c binding, which
-  // would leave esc dead while a dialog is up. Contract: first esc clears the
-  // selection (dialog stays), second esc closes.
   it("esc clears a stale selection first, then closes on the next press", async () => {
     const dialogRef: { current?: ReturnType<typeof useDialog> } = {}
     const { frame, mockInput, renderer } = await renderComponent(
@@ -131,20 +115,17 @@ describe("DialogProvider", () => {
       patched.getSelection = () => null
     }
 
-    mockInput.pressEscape() // clears the selection; the dialog must survive
+    mockInput.pressEscape()
     await settle()
     expect(await frame()).toContain("dialog A")
     expect(patched.getSelection()).toBeNull()
 
-    mockInput.pressEscape() // no selection left — now it closes
+    mockInput.pressEscape()
     await settle()
     expect(await frame()).not.toContain("dialog A")
     expect(dialogRef.current?.stack.length).toBe(0)
   })
 
-  // Structural modal guarantee: while ANY
-  // dialog is up, bindings registered by the UI behind it must be
-  // unreachable — no per-pane `dialog.stack.length === 0` gate required.
   it("blocks background bindings while a dialog is open, restores them after", async () => {
     let background = 0
     const dialogRef: { current?: ReturnType<typeof useDialog> } = {}
@@ -178,7 +159,7 @@ describe("DialogProvider", () => {
 
     act(() => dialogRef.current?.push(() => <text>dialog A</text>))
     expect(await frame()).toContain("dialog A")
-    act(() => mockInput.pressKey("j")) // must hit the modal barrier, not the pane
+    act(() => mockInput.pressKey("j"))
     await settle()
     expect(background).toBe(1)
 
@@ -190,11 +171,6 @@ describe("DialogProvider", () => {
     expect(background).toBe(2)
   })
 
-  // A workspace host that renders while a dialog is open caches
-  // dialogOpen=true into its pane-focus and shortcut gates. Escape removes the
-  // modal barrier, but an unchanged DialogContext value would not render
-  // consumers again, leaving clicking a pane as the only way to wake the
-  // shortcuts back up.
   it("rerenders dialog consumers after escape so pane gates recover without a click", async () => {
     let background = 0
     let rerenderWhileOpen: (() => void) | undefined
@@ -235,11 +211,6 @@ describe("DialogProvider", () => {
     expect(background).toBe(1)
   })
 
-  // The other half of the modal contract: bindings registered BY the dialog
-  // body must stay reachable above the barrier. Precedence is declared
-  // (ModalScopeContext membership + the barrier's modalOwner slot in
-  // insertRegistration), not an effect-commit-order accident — this pins the
-  // context stamping end-to-end through the real provider.
   it("dialog body bindings fire while the barrier blocks the background", async () => {
     let body = 0
     let background = 0
@@ -271,11 +242,6 @@ describe("DialogProvider", () => {
     expect(background).toBe(0)
   })
 
-  // Settings → Engines → "+ Add engine" chains three prompts, each closing
-  // (clear → deferred refocus of the pane behind) before the next opens. The
-  // pending timer lands ~1ms into the NEXT prompt and yanks native focus back
-  // to the pane, so every Enter reads as a lost focus. Opening a dialog must
-  // cancel it.
   it("a chained dialog keeps focus when the previous one's refocus is still pending", async () => {
     const dialogRef: { current?: ReturnType<typeof useDialog> } = {}
     let paneInput: Renderable | null = null
@@ -300,7 +266,6 @@ describe("DialogProvider", () => {
     expect(await frame()).toContain("prompt one")
     expect(paneInput).not.toBeNull()
 
-    // Close + immediately open the next prompt, exactly like addEngineFlow.
     act(() => {
       dialogRef.current?.clear()
       dialogRef.current?.replace(() => (

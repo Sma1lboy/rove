@@ -3,7 +3,6 @@ import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
 import type { PtySessionEndInfo } from "@sma1lboy/rove-daemon/daemon/pty-observability"
 import { describe, expect, test } from "vitest"
 
-/** Records what PtyHost asks a driver for, and lets a test drive the child. */
 function recordingDriver() {
   const requests: PtySpawnRequest[] = []
   const calls: string[] = []
@@ -39,7 +38,6 @@ describe("PtyHost driver seam", () => {
     expect(rec.requests[0]?.argv).toEqual(["bash", "-il"])
     expect(rec.requests[0]?.cwd).toBe("/wt")
     expect(rec.requests[0]?.cols).toBe(90)
-    // The child sees a terminal identity, not the outer emulator's.
     expect(rec.requests[0]?.env.TERM).toBe("xterm-256color")
     expect(rec.requests[0]?.env.ROVE_TERMINAL_PTY).toBe("1")
 
@@ -57,7 +55,6 @@ describe("PtyHost driver seam", () => {
     rec.requests[0]?.onData("hello")
     rec.requests[0]?.onData("!!")
 
-    // `offset` is the running byte total, the same number `pty.peek` reports as its cut.
     expect(frames).toContainEqual({
       type: "event",
       name: "pty.data",
@@ -75,7 +72,6 @@ describe("PtyHost driver seam", () => {
     const host = new PtyHost({ driver: rec.driver, scrollbackCap: 8 })
     host.open("t::tab-1", { cwd: "/wt", command: ["bash"], cols: 80, rows: 24 }, {}, () => {})
 
-    // Bracketed paste on, then enough output that the ring no longer holds the DECSET.
     rec.requests[0]?.onData("\x1b[?2004h")
     rec.requests[0]?.onData("0123456789")
 
@@ -100,11 +96,7 @@ describe("PtyHost driver seam", () => {
     await Promise.resolve()
 
     expect(host.liveCount()).toBe(0)
-    // close() is the driver's "release the handle" hook — skipping it leaks a
-    // ConPTY pseudoconsole per session on Windows.
     expect(rec.calls).toContain("close")
-    // The exit frame carries the death cause — key/pid plus
-    // code/signal/at so an attached client can render "engine died: 1".
     const exit = frames.find((f) => f.name === "pty.exit")
     expect(exit?.payload).toMatchObject({ key: "t::tab-1", pid: 4242, code: 0, signal: null })
     expect((exit?.payload as { at?: string }).at).toBeTruthy()
@@ -131,7 +123,6 @@ describe("PtyHost driver seam", () => {
     expect(deaths).toHaveLength(1)
     expect(deaths[0]).toMatchObject({ key: "t::tab-1", pid: 4242, exit: { code: 1, signal: null } })
     expect(deaths[0]?.tail).toContain("boom: config missing")
-    // peek keeps answering after death — scrollback plus the recorded cause.
     expect(host.peek("t::tab-1").exit).toMatchObject({ code: 1, signal: null })
   })
 
@@ -151,23 +142,17 @@ describe("PtyHost driver seam", () => {
     await Promise.resolve()
     await Promise.resolve()
 
-    // The record hook threw, but the session still tore down cleanly.
     expect(host.liveCount()).toBe(0)
     expect(logs.some((line) => line.includes("exited (signal SIGKILL)"))).toBe(true)
   })
 
   test("escalates to SIGKILL and still finishes when the child never reports exiting", async () => {
-    // The node-pty driver's `exited` settles only when ConPTY delivers onExit.
-    // An unbounded await here hangs killAll(), and with it the host's
-    // shutdown and `rove reset`.
     const rec = recordingDriver()
     const host = new PtyHost({ driver: rec.driver })
     host.open("t::tab-1", { cwd: "/wt", command: ["bash"], cols: 80, rows: 24 }, {}, () => {})
 
     await host.kill("t::tab-1")
 
-    // SIGTERM, then SIGKILL when the grace lapses — and the handle is still
-    // released, so a forced kill leaks no ConPTY pseudoconsole.
     expect(rec.calls).toEqual(["kill:SIGTERM", "kill:SIGKILL", "close"])
     expect(host.liveCount()).toBe(0)
   }, 5000)

@@ -1,8 +1,3 @@
-/**
- * A quick-fork from a managed task asks for a clone of its worktree (uncommitted work included). When the daemon
- * refuses (`FORK_UNSUPPORTED`) the user must still get a task, started the old way, and be told what stayed behind.
- */
-
 import { type QuickForkOrchestrator, runQuickFork } from "@/tui-react/workspace/quick-fork"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it, vi } from "vitest"

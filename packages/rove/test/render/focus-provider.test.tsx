@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * FocusProvider — pane focus context (src/tui-react/context/focus.tsx). Imports
- * @opentui/react (useRenderer) so it can't run under vitest at all; this is its
- * only coverage. Drives the real `focused`/`is`/`cycle`/`setFocused` surface
- * every pane wrapper reads.
- */
 import { describe, expect, it } from "bun:test"
 import { FocusProvider, type PaneId, useFocus } from "../../src/tui-react/context/focus"
 import { act, renderComponent } from "./harness"
@@ -29,10 +23,10 @@ describe("FocusProvider", () => {
     act(() => setFocusedFn?.("files"))
     expect(await frame()).toContain("focused:files")
 
-    act(() => cycleFn?.(1)) // files -> terminal
+    act(() => cycleFn?.(1))
     expect(await frame()).toContain("focused:terminal")
 
-    act(() => cycleFn?.(1)) // terminal wraps back to sidebar
+    act(() => cycleFn?.(1))
     expect(await frame()).toContain("focused:sidebar")
   })
 })

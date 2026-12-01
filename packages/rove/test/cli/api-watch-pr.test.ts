@@ -1,9 +1,3 @@
-/**
- * `watch --until` on PR states: a supervisor blocks on a task's PR (CI result,
- * merge, close, conflict) the way it blocks on engine states, fed by the
- * daemon's `task.snapshot` broadcasts of the polled `prStatus`.
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { FakeClient, expectApiError, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
@@ -45,7 +39,6 @@ describe("watch on PR states", () => {
       runtime: stubRuntime(),
     })
     await vi.waitFor(() => expect(client.subscribeCount).toBe(1))
-    // An unrelated change re-broadcasts t1 unchanged: no new line.
     client.emit("task.snapshot", snapshot(taskFixture({ id: "t1", title: "renamed", prStatus: pr({}) })))
     client.emit(
       "task.snapshot",

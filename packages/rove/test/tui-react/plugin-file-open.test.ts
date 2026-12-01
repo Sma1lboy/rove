@@ -1,12 +1,3 @@
-/**
- * Plugin file-handler dispatch (`src/tui-react/workspace/plugin-file-open.ts`).
- *
- * The consumer (`use-file-open-actions`) mocks this module, so this is the
- * only place the real implementation runs: it asks the daemon plugin registry
- * whether a file handler claims the basename, and if so fires the handler
- * action through a detached CLI spawn.
- */
-
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({

@@ -15,9 +15,6 @@ import {
 } from "@sma1lboy/rove-core/version.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-// The npm version check is suppressed in dev, and `bun run dev` exports
-// ROVE_DEV=1 — so a run started from inside a Rove session must clear it, or
-// every assertion below silently exercises the suppressed path.
 const ORIGINAL_DEV = process.env.ROVE_DEV
 
 function clearDevEnv(): void {
@@ -137,7 +134,6 @@ describe("checkLatestVersion — dev suppression and the ROVE_FAKE_UPDATE debug 
       hasUpdate: true,
       channel: channelOf(CURRENT_VERSION),
     })
-    // A LOWER fake version still reads as "no update", not a downgrade chip.
     process.env.ROVE_FAKE_UPDATE = "0.0.1"
     await expect(checkLatestVersion()).resolves.toMatchObject({ hasUpdate: false })
     expect(fetchMock).not.toHaveBeenCalled()
@@ -188,12 +184,8 @@ describe("semver helpers", () => {
     expect(compareSemver("abc", "1.0.0")).toBe(0)
   })
 
-  // Without this the nightly channel is inert: consecutive nightlies share
-  // an x.y.z core, so a core-only comparison reports "no update" forever and
-  // every nightly user silently stays on the build they first installed.
   it("orders two nightlies of the same core by their date tail", () => {
     expect(isNewerSemver("0.9.13-nightly.20260831", "0.9.13-nightly.20260830")).toBe(true)
-    // next.N is numeric: run 10 outranks run 9, and both sit below the release.
     expect(isNewerSemver("0.9.13-next.10", "0.9.13-next.9")).toBe(true)
     expect(isNewerSemver("0.9.13", "0.9.13-next.10")).toBe(true)
     expect(isNewerSemver("0.9.13-nightly.20260830", "0.9.13-nightly.20260831")).toBe(false)
@@ -204,10 +196,6 @@ describe("semver helpers", () => {
     expect(isNewerSemver("0.9.13-nightly.20260831", "0.9.13")).toBe(false)
   })
 
-  // compareSemver stays core-only ON PURPOSE — the reset gate needs a
-  // nightly cut from a breaking main to read as HAVING crossed it. Ordering
-  // the tail here would sort the nightly below the release and defer the
-  // `rove reset` demand by a release, running the breaking build ungated.
   it("keeps compareSemver core-only so the reset gate still fires on nightlies", () => {
     expect(compareSemver("1.2.3-rc.1", "1.2.3")).toBe(0)
     expect(compareSemver("0.9.13-nightly.20260831", "0.9.13")).toBe(0)
@@ -227,7 +215,6 @@ describe("release channels", () => {
     expect(channelOf("0.9.13")).toBe("latest")
     expect(channelOf("0.9.13-nightly.20260831")).toBe("nightly")
     expect(channelOf("0.9.13-next.7")).toBe("next")
-    // An unrelated prerelease line is not the nightly channel.
     expect(channelOf("0.9.13-experimental.0")).toBe("latest")
   })
 
@@ -246,15 +233,11 @@ describe("release channels", () => {
 
     await checkLatestVersion({ channel: "nightly" })
     await checkLatestVersion({ channel: "latest" })
-    // The dist-tag is the last path segment, so one endpoint serves both.
     expect(urls.map((u) => u.split("/").pop())).toEqual(["nightly", "latest"])
   })
 })
 
 describe("repo slug + static commands", () => {
-  // A bare `npm install -g` writes to the prefix of whichever node runs
-  // npm, which need not be the prefix holding the binary the user ran.
-  // When we know the owning prefix, the command has to pin it.
   it("pins the owning prefix when the build lives in an npm global dir", () => {
     expect(recommendedGlobalInstallCommand("/opt/homebrew")).toBe(
       `npm install -g --prefix /opt/homebrew ${PACKAGE_NAME}@latest`,
@@ -266,7 +249,6 @@ describe("repo slug + static commands", () => {
     expect(
       owningNpmPrefix(`/Users/x/.nvm/versions/node/v22.0.0/lib/node_modules/${PACKAGE_NAME}/dist/version.js`),
     ).toBe("/Users/x/.nvm/versions/node/v22.0.0")
-    // bun global installs and dev checkouts have no npm prefix to pin.
     expect(owningNpmPrefix("/Users/x/.bun/install/global/node_modules/pkg/dist/version.js")).toBeNull()
     expect(owningNpmPrefix("/Users/x/src/rove/packages/rove-core/src/version.ts")).toBeNull()
     expect(owningNpmPrefix("/lib/node_modules/pkg/dist/version.js")).toBeNull()

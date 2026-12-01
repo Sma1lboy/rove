@@ -1,8 +1,3 @@
-/**
- * Checkpoints belong to the workspace owner. Real git and a real
- * `GitWorktreeManager`; only the task index is a throwaway store.
- */
-
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -144,7 +139,6 @@ describe("workspace-owned checkpoints", { timeout: DURABLE_WRITE_TIMEOUT_MS }, (
       `refs/rove/checkpoints/${child.id}/1`,
       `refs/rove/checkpoints/${child.id}/2`,
     ])
-    // The directory stayed with the heir, who now owns the history it can rewind.
     expect(orch.checkpointScope(child.id).ownerId).toBe(String(child.id))
     await orch.rewindToCheckpoint(child.id, 1)
     expect(fs.readFileSync(path.join(wt, "a.txt"), "utf8")).toBe("a1\n")

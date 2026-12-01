@@ -1,16 +1,8 @@
-/**
- * `add --parent X --no-worktree --prompt P`: a new conversation in a task's own directory. An unstarted
- * parent takes it itself; a parent that already ran one gets a shared child. (`send` only delivers into
- * conversations that exist: `send --tab new` is refused in api-handlers-send.test.ts.)
- */
-
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { resetVerifiedSelfSession, verifiedSelfSession } from "@sma1lboy/rove-api/cli/api/dispatcher.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { FakeClient, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
-// Dispatcher provenance keys off the caller's own $ROVE_TASK_ID/$ROVE_TAB_ID: unset them so exact-payload
-// assertions stay deterministic when the runner itself lives inside a rove task.
 const saved = { taskId: process.env.ROVE_TASK_ID, tabId: process.env.ROVE_TAB_ID }
 beforeEach(() => {
   Reflect.deleteProperty(process.env, "ROVE_TASK_ID")
@@ -28,7 +20,6 @@ afterEach(() => {
   }
 })
 
-/** A parent that already ran its own conversation, so a new one becomes a shared child. */
 function startedParentClient(child = taskFixture({ id: "kid", parentTaskId: "abc", sharesWorkspaceOf: "abc" })) {
   return new FakeClient({
     "task.get": () => ({ task: taskFixture({ id: "abc", vendor: "claude" }) }),
@@ -41,7 +32,6 @@ function startedParentClient(child = taskFixture({ id: "kid", parentTaskId: "abc
   })
 }
 
-/** Make this process a verified descendant of sender-1's tab-1, as a real `rove api add` inside the tab is. */
 async function asSender() {
   await verifiedSelfSession(
     { ROVE_TASK_ID: "sender-1", ROVE_TAB_ID: "tab-1" },
@@ -78,7 +68,6 @@ describe("add --parent --no-worktree: a new conversation in the task's directory
       command: "codex",
       vendor: "codex",
     })
-    // The prompt goes to the child's canonical engine; the parent's conversation is untouched.
     expect(calls).toHaveLength(1)
     expect(calls[0].target).toMatchObject({ id: "kid", command: "codex" })
     expect(calls[0].target.tab).toBeUndefined()
@@ -130,7 +119,6 @@ describe("add --parent --no-worktree: a new conversation in the task's directory
     expect(calls[0].target).toMatchObject({ id: "abc", firstConversation: true })
   })
 
-  // Two concurrent calls on one parent would both claim its tab-1; the lock makes the second a child.
   it("two concurrent calls on an unstarted parent: the first takes the parent's conversation, the second becomes a child and keeps its prompt", async () => {
     let started = false
     const child = taskFixture({ id: "kid", parentTaskId: "abc", sharesWorkspaceOf: "abc" })
@@ -146,7 +134,6 @@ describe("add --parent --no-worktree: a new conversation in the task's directory
       "task.spawn": () => ({ taskId: "kid", task: child, parentDirty: false, sharedLinks: [] }),
     })
     const { calls, deliver } = recordingDelivery()
-    // The first delivery holds the parent's conversation until the second call is in flight behind the lock.
     const firstEntered = Promise.withResolvers<void>()
     const releaseFirst = Promise.withResolvers<void>()
     let deliveries = 0

@@ -1,22 +1,8 @@
-/**
- * `collect --repo` / `digest --repo` answered `{"tasks": []}` — the same
- * answer a project with nothing running gives — when a repo path stopped
- * resolving. `resolveRepoRoot` returns its INPUT unchanged on git failure, so
- * a repo that moved compares unequal against every spelling, including its
- * own recorded one, and every task was silently filtered out. A coordinator
- * reading `collect` as its fan-in signal concluded the round was empty.
- *
- * Two honest outcomes replace it, both pinned here: an error when the TARGET
- * cannot be resolved, and `unresolvableRepos` beside the answer when a task's
- * repo cannot be.
- */
-
 import { repoFilter } from "@sma1lboy/rove-api/cli/api/handler-helpers.ts"
 import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
 import { describe, expect, it } from "vitest"
 import { stubRuntime } from "./api-handler-fixtures.ts"
 
-/** Every listed path resolves to itself; anything else is unreadable. */
 function runtimeWhere(readable: readonly string[]) {
   return stubRuntime({
     resolveRepoRoot: async (path) => path,

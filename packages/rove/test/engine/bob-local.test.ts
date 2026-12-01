@@ -1,10 +1,3 @@
-/**
- * Bob Shell's adapter, against a fixture database built to the schema measured
- * on bob 2.0.5. The three cases that carry weight are the ones where Bob's
- * schema contradicts its own column names: an empty `tasks.directory`, a
- * `tool` row whose `id` is not the call it answers, and a `content` that is a
- * string rather than a block array.
- */
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -28,7 +21,6 @@ function seed(home: string): void {
   const task = (id: string, ws: string, created: number, updated: number, costs: string | null) =>
     db
       .prepare("INSERT INTO tasks VALUES (?,?,?,?,?,?)")
-      // `directory` is NULL exactly as bob 2.0.5 leaves it.
       .run(id, null, JSON.stringify({ workspace: ws }), costs, created, updated)
   task("t-old", WORKTREE, 100, 200, null)
   task(
@@ -50,7 +42,6 @@ function seed(home: string): void {
     content: "on it",
     toolCalls: [{ id: "tooluse_AAA", name: "Bash", arguments: { command: "ls" } }],
   })
-  // Its `id` is the MESSAGE id, not `tooluse_AAA` — pairing must be positional.
   msg("t-new", "tool", { role: "tool", id: "9f3c1d", content: "README.md", toolUsage: { signature: "Bash" } })
   msg("t-new", "assistant", { role: "assistant", content: "one file" })
   db.close()
@@ -61,7 +52,6 @@ describe("bob history reader", () => {
   beforeAll(() => seed(home))
   const reader = () => bobHistoryReaderFor(home)
 
-  // `tasks.directory` is empty on every real row; the path lives in env.workspace.
   it("finds a worktree's sessions through env.workspace, oldest first", async () => {
     expect(await reader().listSessionIdsForWorktree(WORKTREE)).toEqual(["t-old", "t-new"])
     expect(await reader().listSessionIdsForWorktree("/tmp/wt/nope")).toEqual([])
@@ -92,8 +82,6 @@ describe("bob history reader", () => {
     expect(await reader().readUsageSnapshot?.("t-old")).toBeUndefined()
   })
 
-  // One database, no per-session file: a null here is the honest answer, and
-  // it is what stops `readTurns` being handed a path that cannot exist.
   it("has no transcript path to hand another agent", async () => {
     expect(await reader().transcriptPath("t-new", WORKTREE)).toBeNull()
     expect(await reader().latestTranscriptMtimeForWorktree(WORKTREE)).toBe(400)
@@ -113,7 +101,7 @@ describe("bob worktree trust", () => {
     const path = bobTrustPath(home)
     trustBobWorktree("/tmp/wt-a", home)
     expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ version: 1, folders: { "/tmp/wt-a": "TRUST_FOLDER" } })
-    trustBobWorktree("/tmp/wt-a", home) // idempotent
+    trustBobWorktree("/tmp/wt-a", home)
     trustBobWorktree("/tmp/wt-b", home)
     expect(Object.keys(JSON.parse(readFileSync(path, "utf8")).folders)).toEqual(["/tmp/wt-a", "/tmp/wt-b"])
     writeFileSync(path, "{ not json")
@@ -137,7 +125,6 @@ describe("bob account detection", () => {
   })
   const secrets = "/home/u/.bob/settings/auth-secrets.json"
 
-  // The key carries the API host, which differs per region — hence the prefix.
   it("reads a regional token key as signed in", async () => {
     const raw = JSON.stringify({
       "bob.auth.tokens-https://api.eu-de.bob.ibm.com": "opaque",

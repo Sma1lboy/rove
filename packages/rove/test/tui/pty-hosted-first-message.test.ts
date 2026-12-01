@@ -1,16 +1,3 @@
-/**
- * Issue #25 wiring: a hosted engine tab whose spawn carries `firstMessage`
- * (paste-delivery vendor — kimi's positional argv slot is a subcommand, so
- * the prompt can't ride the launch line) must hand it to
- * `pastePromptWhenEngineUp` on a FRESH spawn only. A reattach to an
- * already-running session must NOT redeliver it — the same fresh-only rule
- * `initialInput` already follows.
- *
- * The pty-host socket is mocked (the engine/paste mechanics themselves are
- * pinned in test/engine/hosted-session.test.ts); `ROVE_HOME_DIR` isolates
- * the scrollback preference read.
- */
-
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -83,7 +70,6 @@ describe("HostedTaskPty first-message paste", () => {
       cols: 60,
       rows: 12,
     })
-    // `opened` flips in the same synchronous step that decides the paste.
     await vi.waitFor(() => expect((pty as unknown as { opened: boolean }).opened).toBe(true))
     expect(mocks.paste).not.toHaveBeenCalled()
     pty.detach()
@@ -119,9 +105,8 @@ describe("HostedTaskPty first-message paste", () => {
   it("a pid-matching exit frame for OUR child marks the handle dead", async () => {
     openWith({ alive: true, created: true, replay: "", pid: 42, offset: 0 })
     const pty = new HostedTaskPty({ taskId: "task-1::tab-1", cwd: "/repo/wt", command: ["kimi"], cols: 60, rows: 12 })
-    // Wait for the open RESPONSE to land (sessionPid assigned), not just the call.
     await vi.waitFor(() => expect(pty.shellPid).toBe(42))
-    pty.remoteExited(43) // a different incarnation's exit — ignored
+    pty.remoteExited(43)
     expect(pty.killed).toBe(false)
     pty.remoteExited(42)
     expect(pty.killed).toBe(true)

@@ -1,9 +1,3 @@
-/**
- * Effort fill glyph: a level's position in its engine's own list picks the
- * fill, so any level count reads empty → full, and a level the engine does
- * not declare gets no glyph at all.
- */
-
 import { describe, expect, it } from "vitest"
 import { effortLabel, effortMark } from "../../src/tui/lib/effort-glyph"
 

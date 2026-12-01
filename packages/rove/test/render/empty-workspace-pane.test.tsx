@@ -17,7 +17,6 @@ afterEach(() => {
   daemon = null
 })
 
-/** The daemon's tabs for `t1`: none (never opened), or KNOWN and empty with the reopen hint the close recorded. */
 async function seed(
   path: "emptied" | "never-opened",
   reopenAs?: { kind: "engine"; vendor?: string } | { kind: "command" },
@@ -61,9 +60,6 @@ describe("the no-sessions placeholder's keys", () => {
   })
 
   it("reopens the KIND that was closed, not always an engine", async () => {
-    // The close records what went (`reopenAs`); pressing the key here must
-    // route through that, or closing a shell and pressing enter drops the
-    // user into an engine they never asked for.
     await seedEmptied({ kind: "command" })
     const { mockInput } = await render()
     await act(async () => {
@@ -112,8 +108,6 @@ describe("the no-sessions placeholder's keys", () => {
   })
 
   it("ignores the keys while the pane is not focused", async () => {
-    // The workspace is one of several panes. An unfocused pane answering
-    // enter would steal it from whatever the user is actually typing into.
     const { tabs } = await seedEmptied()
     const { mockInput } = await render(false)
     await act(async () => {

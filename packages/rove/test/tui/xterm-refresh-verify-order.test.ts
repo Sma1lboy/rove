@@ -6,7 +6,6 @@ import { dirtyRowsMatchSnapshot, snapshotMeta } from "../../src/tui/panes/termin
 const write = (term: Terminal, data: string) => new Promise<void>((done) => term.write(data, done))
 
 describe("dirtyRowsMatchSnapshot", () => {
-  /** A streaming reply rewrites the last rows 60 times a second; comparing every row above them first cost more CPU than the repaint. */
   it("finds a change on the last row without reading the rows above it", async () => {
     const rows = 40
     const term = new Terminal({ cols: 80, rows, scrollback: 0, allowProposedApi: true })

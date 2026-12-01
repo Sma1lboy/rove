@@ -7,21 +7,11 @@ import { Terminal } from "../../src/tui-react/panes/terminal/Terminal"
 import { type ScriptedPtyRegistry, createScriptedPtyRegistry } from "../../src/tui/panes/terminal/pty-scripted"
 import { act, renderComponent, settle } from "./harness"
 
-/**
- * Wait until `<Terminal>` holds a pty and has attached to it.
- *
- * One `await frame()` flushes a render pass, which is not the same thing: the
- * acquire happens in a mount effect and the pane only holds the pty a render
- * later, so on a loaded machine keys sent right after the acquire hit a pane
- * with no pty and vanish. Attachment (the pane's data subscription) comes after
- * that render.
- */
 async function acquiredPty(harness: ScriptedPtyRegistry) {
   await until(() => harness.ptys.at(-1)?.attached === true, "no pty attached")
   return harness.last()
 }
 
-/** Poll `done` until it holds; throws `message` after `timeoutMs`. */
 async function until(done: () => boolean, message: string, timeoutMs = 2_000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (!done()) {

@@ -1,9 +1,3 @@
-/**
- * Clients reach Rove's code through its packages (`@sma1lboy/rove-core`,
- * `-client`, `-api`), never a deep `@sma1lboy/rove/src/…` path into the CLI
- * package. KNOWN only shrinks.
- */
-
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -13,10 +7,7 @@ const PACKAGES = fileURLToPath(new URL("../../../", import.meta.url))
 const CLIENTS = ["rove-web", "rove-bridge", "rove-lark", "rove-weixin", "rove-harness", "branding"]
 const DEEP = /["'`]@sma1lboy\/rove\/src\//
 
-const KNOWN = new Set<string>([
-  // The connector registry loads rove-weixin and rove-lark, which import core, so it can't live in core.
-  "rove-bridge/src/ops/connectors.ts",
-])
+const KNOWN = new Set<string>(["rove-bridge/src/ops/connectors.ts"])
 
 function sources(dir: string, acc: string[] = []): string[] {
   if (!existsSync(dir)) return acc

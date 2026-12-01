@@ -4,11 +4,6 @@ import { ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { afterEach, describe, expect, it } from "vitest"
 import { type DaemonHarness, bootDaemonHarness } from "./harness.ts"
 
-/**
- * `api.invoke` over the real socket: the verb runs inside the daemon process
- * and reaches back through its own socket, so a forwarded socket carries the
- * whole operation to the machine that answered.
- */
 describe("api.invoke", () => {
   let h: DaemonHarness
 
@@ -22,7 +17,6 @@ describe("api.invoke", () => {
     const hello = await client.request<{ apiVersion: number }>("hello")
     expect(hello.apiVersion).toBe(ROVE_API_VERSION)
 
-    // A daemon round trip from inside the daemon (note-list → note.list).
     const repo = join(h.dir, "repo")
     execFileSync("git", ["init", "-q", repo])
     await expect(client.request("api.invoke", { verb: "note-list", params: { repo } })).resolves.toEqual({

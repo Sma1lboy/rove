@@ -1,12 +1,3 @@
-/**
- * Settings → Plugins view model (settings-dialog/plugins-core.ts).
- *
- * The section renders whatever these pure builders say, so the parts that
- * can silently go wrong are pinned here: a run log whose last line is
- * half-written (the daemon appends while we read), a manifest that no
- * longer parses, and the counts/source label shown per row.
- */
-
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -100,8 +91,6 @@ describe("parseLastRun", () => {
     const text =
       runLine({ at: NOW - 1000, kind: "event", label: "tool.post", exitCode: 0, durationMs: 5 }) +
       runLine({ at: NOW - 100, kind: "event", label: "tool.post", phase: "running", timeoutMs: 30_000 })
-    // A hang used to log nothing at all; now it logs before it finishes, and
-    // the row must not read that in-flight record as `exit null`.
     expect(parseLastRun(text)).toMatchObject({ label: "tool.post", running: true, ok: false, exitCode: null })
   })
 
@@ -186,20 +175,17 @@ describe("pluginRowView", () => {
   })
 
   it("flags a manifest whose platforms exclude this machine", () => {
-    // Host-aware so the assertion holds on any dev/CI platform.
     const token = process.platform === "darwin" ? "macos" : process.platform === "win32" ? "windows" : "linux"
     const other = token === "macos" ? "linux" : "macos"
     const currentOnly = MANIFEST.replace('version = "0.1.0"', `version = "0.1.0"\nplatforms = ["${token}"]`)
     const otherOnly = MANIFEST.replace('version = "0.1.0"', `version = "0.1.0"\nplatforms = ["${other}"]`)
     expect(pluginRowView(NONE, githubEntry, currentOnly, null).platformOk).toBe(true)
     expect(pluginRowView(NONE, githubEntry, otherOnly, null).platformOk).toBe(false)
-    // No declaration → portable → fine; unreadable manifest → no pile-on.
     expect(pluginRowView(NONE, githubEntry, MANIFEST, null).platformOk).toBe(true)
     expect(pluginRowView(NONE, githubEntry, null, null).platformOk).toBe(true)
   })
 
   it("distinguishes 'hooks declared, never matched' from 'quiet by design'", () => {
-    // Actions/events/startup produce log records; panes/settings/engines don't.
     expect(pluginRowView(NONE, githubEntry, MANIFEST, null).hooksDeclared).toBe(true)
     expect(pluginRowView(NONE, githubEntry, ENGINE_ONLY_MANIFEST, null).hooksDeclared).toBe(false)
     expect(pluginRowView(NONE, githubEntry, PANE_ONLY_MANIFEST, null).hooksDeclared).toBe(false)
@@ -222,10 +208,8 @@ describe("setPluginEnabled", () => {
       },
       home,
     )
-    // Disabling drops the engine from the running process's table…
     setPluginEnabled("example.engine", false, home)
     expect(pluginEngineIds()).toEqual([])
-    // …and re-enabling brings it back — both without a restart.
     setPluginEnabled("example.engine", true, home)
     expect(pluginEngineIds()).toEqual(["aider"])
   })

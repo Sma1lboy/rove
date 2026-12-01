@@ -1,23 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The worktree-gone toast's WIRING, through the real host.
- *
- * `useWorkspaceSelection` takes `notifyWorktreeGone` as an OPTIONAL argument,
- * so dropping the host's wire is not a type error — it is a toast that
- * silently stops appearing, for an event the user did not cause and has
- * nothing else to look at. (Its siblings notifyError/notifyInfo/
- * notifyNeedsInput are required parameters on every consumer, so those wires
- * are held by the typechecker; this one is not.) A test against
- * `useHostNotifiers` alone would stay green with the wire deleted, which is
- * why this mounts `WorkspaceRoot` and drives the tasks signal the daemon
- * writes.
- *
- * The selected task deliberately has NO worktree: `ShowWorkspace` mounts
- * TerminalTabs (PTYs, fs watchers) as soon as one is selected with a
- * worktree path, and those outlive the test in this single-process track.
- * A second task losing its worktree while you sit on another is also the
- * shape the toast is written for — the event arrives from somewhere else.
- */
 
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
@@ -30,8 +11,6 @@ import { WorkspaceRoot } from "../../src/tui-react/workspace/host"
 import { setUiEventReporter } from "../../src/tui-react/workspace/terminal-tabs-shared"
 import { act, renderComponent, waitForFrameText } from "./harness"
 
-// Same per-FILE env capture as host-version-skew-banner: KVProvider persists
-// to `$ROVE_HOME_DIR`, which is the real ~/.rove without this.
 let previousHome: string | undefined
 
 beforeAll(() => {
@@ -44,14 +23,10 @@ afterAll(() => {
   else process.env.ROVE_HOME_DIR = previousHome
 })
 
-// The host installs a module-level reporter closed over ITS orchestrator,
-// and it outlives the unmount.
 afterEach(() => {
   setUiEventReporter(null)
 })
 
-// `useAccessor` re-renders on snapshot IDENTITY change, so a getter returning
-// a fresh value each call spins forever. Every constant below is hoisted.
 const NULL_CELL = createStateCell(null)
 const FALSE_CELL = createStateCell(false)
 const EMPTY_MAP = createStateCell(new Map())
@@ -72,7 +47,6 @@ function task(id: string, over: Partial<Task> = {}): Task {
   }
 }
 
-/** The task the user is sitting on. No worktree, so no TerminalTabs mount. */
 const HELD = task("held", { worktreePath: "" })
 
 function fakeOrchestrator(initial: readonly Task[]) {
@@ -80,16 +54,12 @@ function fakeOrchestrator(initial: readonly Task[]) {
   const orchestrator = {
     tasksSignal: () => tasks,
     listTasks: () => tasks(),
-    // Pin the selection: without a replayed focus the adopt effect picks by
-    // recency, and which task is selected decides whether TerminalTabs mounts.
     activeTaskSignal: () => createStateCell<string | null>(HELD.id),
     setActiveTask: async () => {},
     connectionStateSignal: () => createStateCell("online"),
     staleInstallSignal: () => NULL_CELL,
     daemonStaleSignal: () => createStateCell(false),
     daemonVersionSignal: () => NULL_CELL,
-    // The host's banner hook reads this to decide whether the refresh chord
-    // has anything to do; a plain false is "nothing is being replaced".
     daemonRestartingSignal: () => FALSE_CELL,
     engineStateSignal: () => EMPTY_MAP,
     engineLifecycleSignal: () => EMPTY_MAP,
@@ -124,17 +94,11 @@ test("a worktree vanishing under an unselected task raises the host's toast", as
     height: 24,
     providers: { kv: true, focus: true, dialog: true, notifications: true },
   })
-  // Negative control: the toast must be raised BY the transition, not by
-  // mounting a task that happens to have a worktree.
   expect(await frame()).not.toContain("is gone")
 
-  // What the daemon actually sends when another client removes the worktree:
-  // the task survives, its `worktreePath` empties.
   await act(async () => {
     tasks.set([HELD, task("beta", { worktreePath: "" })])
   })
   const text = await waitForFrameText(frame, 'Worktree for "beta" is gone')
-  // The remedy half of the message: the tabs are gone but the branch is not,
-  // which is the only reason this is a toast and not a confirm.
   expect(text).toContain("Closed 0 tab")
 })

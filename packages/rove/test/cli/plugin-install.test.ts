@@ -13,10 +13,6 @@ vi.mock("node:child_process", async (importOriginal) => {
   return { ...actual, spawn: mocks.spawn }
 })
 
-/**
- * Stand-in for a spawned child: install awaits the `close` event, so the fake
- * only has to emit one (with no pipes — these steps produce no output).
- */
 function fakeChild(status: number): EventEmitter {
   const child = new EventEmitter() as EventEmitter & { stdout: null; stderr: null }
   child.stdout = null
@@ -127,8 +123,6 @@ describe("plugin manifest diagnostics", () => {
   })
 
   it("stages the clone beside the destination so the move never crosses devices", async () => {
-    // Regression: staging in os.tmpdir() made the final rename() fail with
-    // EXDEV wherever /tmp is its own filesystem (tmpfs, WSL2).
     const home = pluginDir()
     vi.stubEnv("ROVE_HOME_DIR", home)
     vi.spyOn(console, "log").mockImplementation(() => {})
@@ -192,13 +186,6 @@ describe("plugin manifest diagnostics", () => {
   })
 })
 
-/**
- * The install is two-phased so the confirmation gate is a real one: a plugin's
- * `[[build]]` is arbitrary code, and `docs/PLUGIN-AUTHORING.md` promises every
- * command is previewed before any of it runs. The TUI's Marketplace section
- * shows `preview.commands` in a dialog and only then calls `commit()`, so the
- * property those two surfaces both depend on is tested here once.
- */
 describe("staged install", () => {
   const MANIFEST = [
     'id = "staged.plugin"',
@@ -213,7 +200,6 @@ describe("staged install", () => {
     'command = ["notify"]',
   ].join("\n")
 
-  /** git writes the manifest; anything else counts as a command that RAN. */
   function stageClone(ran: string[]): void {
     mocks.spawn.mockImplementation((command: string, args: string[]) => {
       if (command !== "git") {
@@ -241,7 +227,6 @@ describe("staged install", () => {
       source: "github.com/owner/repo",
     })
     expect(prepared.preview.commands).toEqual(["build: build-plugin --release", "on task.created: notify"])
-    // The gate: nothing but git has run, and nothing is registered yet.
     expect(ran).toEqual([])
     expect(loadPluginRegistry(home).plugins).toEqual([])
 

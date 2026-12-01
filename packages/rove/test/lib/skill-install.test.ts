@@ -1,9 +1,3 @@
-/**
- * Skill install against a throwaway home: which engines are targets, where the
- * copy lands, and per-engine staleness. `os.homedir()` is redirected at the
- * source so nothing reaches the developer's real agent dirs.
- */
-
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"

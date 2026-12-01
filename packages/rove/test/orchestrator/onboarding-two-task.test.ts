@@ -20,7 +20,6 @@ it("the two-task tutorial isolates mock-provider output and restores selection f
   try {
     const a = await orch.createTask({ repo, title: "A first result", vendor: "codex" })
     const pathA = await orch.ensureWorktree(a.id)
-    // The provider is mocked; worktree creation, files and persisted task state are real.
     writeFileSync(join(pathA, "rove-onboarding-a.txt"), "Task A works\n")
     const b = await orch.createTask({ repo, title: "B separate files", vendor: "codex" })
     const pathB = await orch.ensureWorktree(b.id)

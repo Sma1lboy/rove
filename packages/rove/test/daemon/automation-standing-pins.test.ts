@@ -75,7 +75,6 @@ describe("standing routine pin updates through daemon RPC", () => {
           ...initial,
         })
         expect(await c.request("automation.runNow", { id: a.id })).toEqual({ status: "dispatched" })
-        // Repeating the pins it already has is not a re-pin: the session stays.
         const { automation: renamed } = await c.request<{ automation: Automation }>("automation.update", {
           id: a.id,
           name: "renamed",
@@ -89,7 +88,6 @@ describe("standing routine pin updates through daemon RPC", () => {
         )
         expect(updated.releasedSessionTaskId).toBe("standing-1")
         expect(updated.automation.sessionTaskId).toBeUndefined()
-        // A live engine on the old task is left alone, not reused.
         expect(await c.request("automation.runNow", { id: a.id })).toEqual({ status: "dispatched" })
         expect(tasks).toHaveLength(2)
         const { vendor, model, modelEffort } = updated.automation

@@ -17,7 +17,6 @@ describe("subscribeGlobalMouseDown", () => {
     expect(seen).toEqual(["a", "b"])
 
     offA()
-    // Still one subscriber: the listener stays installed.
     expect(host.onMouseDown).toBeTypeOf("function")
     host.onMouseDown?.({})
     expect(seen).toEqual(["a", "b", "b"])

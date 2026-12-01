@@ -38,12 +38,6 @@ it("reports init as unconfirmed immediately when its marker is absent", async ()
   expect(request.mock.calls.map(([name]) => name)).toEqual(["pty.list", "pty.open", "pty.detach"])
 })
 
-// A long-lived home is full of markers left EMPTY by pre-0.9.101 launches
-// (`: > marker` on success), and the finite worktree-name pool hands one to a
-// fresh task routinely. The launch shell re-runs init on those; while this
-// gate only asked whether the file existed it concluded the opposite, spent
-// its 3s engine probe against a shell still running `bun install`, and
-// returned SESSION_FAILED quoting the installer's progress bar.
 it.each([
   ["empty", ""],
   ["whitespace-only", "\n"],

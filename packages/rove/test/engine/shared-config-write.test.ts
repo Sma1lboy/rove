@@ -1,23 +1,8 @@
-/**
- * Compare-and-swap on the config files Rove shares with the engine
- * (`~/.claude.json`, `~/.claude/settings.json`). The failure these guard is a
- * LOST UPDATE, not a corrupt file: someone else replaces the document between
- * our read and our write, and our stale merge silently drops their key.
- *
- * Both tests construct that interleaving for real by injecting a foreign write
- * at the exact moment our staging file lands — read → FOREIGN WRITE → rename,
- * which is what claude does when it saves while a Rove launch is mid-merge.
- * Delete the CAS re-read and both go red.
- */
-
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
 
-// The modules under test bind `writeFileSync`/`writeFile` as named imports at
-// load time, so a `vi.spyOn(fs, …)` after the fact never reaches them — the
-// interleave has to be injected into the module itself.
 const hook = vi.hoisted(() => ({ onStagingWrite: undefined as ((p: string) => void) | undefined }))
 
 vi.mock("node:fs", async (importActual) => {
@@ -47,8 +32,6 @@ vi.mock("node:fs/promises", async (importActual) => {
 const { trustClaudeWorktree } = await import("../../src/engine/claude-code-local/trust.ts")
 const { updateSharedJson, updateSharedJsonSync } = await import("@sma1lboy/rove-core/engine/shared-config-write.ts")
 
-// Locks live under the resolved ~/.rove/; point them at a temp root so the
-// suite never contends with a real Rove on this machine.
 const lockHome = fs.mkdtempSync(path.join(os.tmpdir(), "rove-cas-lockhome-"))
 process.env.ROVE_HOME_DIR = lockHome
 
@@ -69,8 +52,6 @@ function tempHome(): string {
   return home
 }
 
-/** Fire `foreign` exactly once, when the staging file for `file` is written —
- *  i.e. after the writer read the document and before it renames. */
 function interleaveOnStagingWrite(file: string, foreign: () => void): void {
   let fired = false
   hook.onStagingWrite = (p) => {
@@ -86,8 +67,6 @@ describe("trustClaudeWorktree under a concurrent writer", () => {
     const file = path.join(home, ".claude.json")
     fs.writeFileSync(file, JSON.stringify({ projects: { "/repo": { allowedTools: ["Read"] } } }))
 
-    // Claude itself saves while we're merging: it rewrites the whole document,
-    // adding a permission the user just approved in another session.
     interleaveOnStagingWrite(file, () => {
       fs.writeFileSync(file, JSON.stringify({ projects: { "/repo": { allowedTools: ["Read", "Bash(git *)"] } } }))
     })
@@ -97,7 +76,6 @@ describe("trustClaudeWorktree under a concurrent writer", () => {
     const doc = JSON.parse(fs.readFileSync(file, "utf8")) as {
       projects: Record<string, { allowedTools?: string[]; hasTrustDialogAccepted?: boolean }>
     }
-    // The retry re-read the winner's document, so BOTH survive.
     expect(doc.projects["/repo"].allowedTools).toEqual(["Read", "Bash(git *)"])
     expect(doc.projects["/wt/task-1"].hasTrustDialogAccepted).toBe(true)
   })
@@ -137,13 +115,6 @@ describe("updateSharedJson under a concurrent writer", () => {
 })
 
 describe("staging path", () => {
-  // Uniqueness is per CALL, not per process. The lock normally keeps two
-  // writers from overlapping, so this is unreachable in a healthy run — but the
-  // lock has takeover paths (stale steal, forceTakeover) where mutual exclusion
-  // breaks, and that is exactly when a shared `<file>.tmp` lets writer B clobber
-  // writer A's staging file and fail A's rename with ENOENT (the same reason
-  // orchestrator/index/store.ts stages per call). Asserted directly because a
-  // race test would pass on a pid-only path.
   it("differs between two calls in the same process", () => {
     const home = tempHome()
     const file = path.join(home, "settings.json")
@@ -176,10 +147,6 @@ describe("staging path", () => {
 })
 
 describe("cross-process lock", () => {
-  // The CAS covers the engine, which holds no lock. It does NOT cover two Rove
-  // processes: check-then-rename is a TOCTOU, and both can pass the re-read.
-  // A slow build() widens that window until it is deterministic — without the
-  // lock, one writer's key is silently dropped.
   it("serializes two Rove writers so neither loses the other's key", async () => {
     const home = tempHome()
     const file = path.join(home, "settings.json")
@@ -190,9 +157,7 @@ describe("cross-process lock", () => {
         (raw) => (raw === undefined ? {} : (JSON.parse(raw) as Record<string, unknown>)),
         (doc) => {
           const end = Date.now() + 20
-          while (Date.now() < end) {
-            /* hold the read open across the peer's whole critical section */
-          }
+          while (Date.now() < end) {}
           return JSON.stringify({ ...doc, [key]: true })
         },
       )

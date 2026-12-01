@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The Existing tab's "also include" list: the other saved repos, multi-selected with Enter, submitted in
- * pick order after the dialog's repo (the primary). Real `git init` dirs: the tab validates the path.
- */
 
 import { expect, test } from "bun:test"
 import { execSync } from "node:child_process"
@@ -39,7 +35,6 @@ async function mount(defaultRepo: string, savedRepos: readonly string[]) {
   return { ...handle, submitted }
 }
 
-/** Tab stops from the opening field to `target`, counted from the focus chain (claude: model and effort rows). */
 function stopsTo(target: Field): number {
   let field: Field = "prompt"
   for (let i = 1; i <= 24; i++) {
@@ -75,20 +70,16 @@ test("picks submit as extraRepos in pick order; the primary is never offered as 
   expect(frame).toContain("ALSO INCLUDE")
   expect(frame).toContain("alpha-api")
   expect(frame).toContain("beta-docs")
-  // The primary appears once, in the repo field, not as a candidate row.
   expect(frame.match(/primary-app/g)).toHaveLength(1)
-  // Enter toggles a row here, and the footer says so.
   expect(frame).toContain("enter select")
   expect(frame).not.toContain("enter next field")
 
-  // Pick docs first, then api: the order of picking is the order sent.
   await press(h, "down")
   await press(h, "enter")
   await press(h, "up")
   await press(h, "enter")
   expect(await h.frame()).toContain("beta-docs, alpha-api")
 
-  // Tab to the branch field, Enter walks to the message, Enter creates.
   await press(h, "tab")
   expect(await h.frame()).toContain("enter next field")
   await press(h, "enter", 2)

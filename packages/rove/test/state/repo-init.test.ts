@@ -1,13 +1,3 @@
-/**
- * Unit tests for the per-repo init resolution (state/repo-init.ts) and the
- * state.json override accessors (state/repos.ts).
- *
- * Priority is the load-bearing rule: in-repo `.rove/` files win, `.rove/`
- * files remain fallbacks, and both beat the per-user state.json override,
- * resolved PER FIELD. Paths used here are plain tmpdirs (not git repos), so
- * `resolveRepoRoot` returns them verbatim, except the one toplevel-lookup test.
- */
-
 import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -79,7 +69,6 @@ describe("resolveRepoInit (files win over override, per field)", () => {
     })
     setRepoInitOverride(wt, { initScript: "make setup", initPrompt: "ignored" })
     const r = resolveRepoInit(wt, wt)
-    // script runs the committed file by relative path (cwd is the worktree)
     expect(r.initScript).toBe("sh .rove/init.sh")
     expect(r.initPrompt).toBe("start by reading the docs")
   })
@@ -118,19 +107,7 @@ describe("resolveEngineLaunchInit", () => {
     expect(resolveEngineLaunchInit(wt, wt, { kind: "none" })).toEqual({ initScript: "sh .rove/init.sh" })
   })
 
-  // Why: standing instructions for a worker — name your branch, report your
-  // outcome home — live in the Rove agent skill, which the agent reads once.
-  // Appending them to EVERY new task's first prompt would trail a user
-  // writing Chinese with two English paragraphs, and duplicate what SKILL.md
-  // already says.
-  //
-  // What must survive: the user's prompt reaches the engine unchanged, and
-  // the per-worktree FACTS (the missing-dependency warning below) still ride
-  // along, because no skill can know them.
-
   test("no branch-rename or send-back instruction is injected any more", () => {
-    // Pins the deletion: these strings coming back means the coda returned,
-    // and the user's prompt is once again trailed by English boilerplate.
     const wt = makeWorktree()
     const msg = resolveEngineLaunchInit(wt, wt, { kind: "new-task", prompt: "修一下这个 bug" }).firstMessage
     expect(msg?.text).not.toContain("set-branch")
@@ -139,11 +116,6 @@ describe("resolveEngineLaunchInit", () => {
   })
 })
 
-// Why: a fresh worktree with a committed lockfile but no install
-// output makes every build/test fail for reasons unrelated to the task, and
-// agents have reported that breakage as a product regression. Advice only:
-// installing belongs to `.rove/init.sh`, so a repo that configures one is
-// silent, as is a worktree whose dependency dir is already there.
 describe("missing-dependency coda (new-task only)", () => {
   test("lockfile present, dependency dir missing, no init script → warns", () => {
     const wt = makeWorktree({ "bun.lock": "{}" })

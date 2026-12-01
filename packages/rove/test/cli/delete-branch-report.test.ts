@@ -1,13 +1,3 @@
-/**
- * What `delete --delete-branch` / `--delete-remote` report, against a REAL
- * repository.
- *
- * Nothing here can be faked usefully: the whole point of the reporter is that
- * it asks git what is left rather than trusting a callback, so a stubbed git
- * would only test the stub. Each case builds a throwaway repo with a bare
- * remote — the same shape a Rove task has — under the OS temp dir.
- */
-
 import { execFileSync } from "node:child_process"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -24,7 +14,6 @@ function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim()
 }
 
-/** A repo on `main` with one commit, plus a bare remote it tracks. */
 function fixture(): { repo: string; remote: string } {
   const root = mkdtempSync(join(tmpdir(), "rove-branch-report-"))
   roots.push(root)
@@ -40,7 +29,6 @@ function fixture(): { repo: string; remote: string } {
   return { repo, remote }
 }
 
-/** A branch one commit ahead of main, optionally pushed. */
 function branch(repo: string, name: string, opts: { push?: boolean; merge?: boolean } = {}): void {
   git(repo, "checkout", "-q", "-b", name)
   git(repo, "commit", "-q", "--allow-empty", "-m", `work on ${name}`)
@@ -57,14 +45,11 @@ const remoteExists = (repo: string, remote: string, name: string): boolean =>
 
 describe("reportBranchDeletion", () => {
   it("reports nothing at all when no branch flag was passed", async () => {
-    // The plain delete must stay exactly as fast and as quiet as it was: no
-    // git reads, no `branch` key in the reply.
     const { repo } = fixture()
     branch(repo, "fix/untouched")
     expect(
       await reportBranchDeletion(repo, "fix/untouched", { deleteBranch: false, force: false, deleteRemote: false }),
-    ) //
-      .toBeUndefined()
+    ).toBeUndefined()
     expect(localExists(repo, "fix/untouched")).toBe(true)
   })
 
@@ -78,8 +63,6 @@ describe("reportBranchDeletion", () => {
     })
     expect(report).toEqual({ branch: "fix/merged", deleted: true })
     expect(localExists(repo, "fix/merged")).toBe(false)
-    // The separate opt-in was not given, so the remote branch survives — the
-    // half that is recoverable by nobody is never taken implicitly.
     expect(remoteExists(repo, remote, "fix/merged")).toBe(true)
   })
 
@@ -125,9 +108,6 @@ describe("reportBranchDeletion", () => {
   })
 
   it("treats an already-absent remote branch as the end state that was asked for", async () => {
-    // git refuses the push with "remote ref does not exist" — which IS gone,
-    // so re-probing rather than trusting the exit code keeps a second delete
-    // from reporting a failure the caller cannot act on.
     const { repo } = fixture()
     branch(repo, "fix/never-pushed")
     const report = await reportBranchDeletion(repo, "fix/never-pushed", {
@@ -136,8 +116,6 @@ describe("reportBranchDeletion", () => {
       deleteRemote: true,
     })
     expect(report?.remote).toEqual({ name: "origin", deleted: true })
-    // No local delete was asked for, so the local branch stays and the report
-    // says so rather than claiming a deletion nobody requested.
     expect(report?.deleted).toBe(false)
     expect(localExists(repo, "fix/never-pushed")).toBe(true)
   })

@@ -35,7 +35,6 @@ const msg = (role: Message["role"], blocks: Message["blocks"], at = "2026-11-01T
 })
 
 describe("search matching", () => {
-  // Tool calls and their output mention nearly every word; a hit there is not something anyone said.
   it("finds prose in user and assistant turns only, case-insensitively, never tool traffic", () => {
     const messages: Message[] = [
       msg("user", [{ type: "text", text: "Please fix the Rotate-Token banner" }]),
@@ -63,8 +62,6 @@ describe("search matching", () => {
     expect(hits[0]?.snippet.length).toBeLessThan(140)
   })
 
-  // A transcript is JSONL: `say "hi"` is stored as `say \"hi\"`, so the file prefilter must look for
-  // a piece the file holds verbatim or it drops a session that matches.
   it("prefilters on the longest piece a JSONL file stores verbatim", () => {
     expect(prefilterToken('the "quoted" thing')).toBe("quoted")
     expect(prefilterToken("C:\\Users\\rove")).toBe("Users")
@@ -82,7 +79,6 @@ describe("searchTasks", () => {
   })
   const said = (text: string): readonly Message[] => [msg("user", [{ type: "text", text }])]
 
-  // The batch reads all three sessions, but the limit stops match processing after two.
   it("reports a partial page when the limit stops the scan inside its last batch", async () => {
     fake.tabs.set("t1", ["a", "b", "c"])
     fake.sessions.set("a", said("deploy the relay"))

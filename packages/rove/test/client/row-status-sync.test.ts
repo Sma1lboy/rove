@@ -1,10 +1,3 @@
-/**
- * The TUI's half of the daemon's row status: it keeps the newest snapshot,
- * and reports only what it alone knows — what it is viewing, and that the
- * user answered a question. Driven through a fake transport (no daemon) and
- * the real event decoder.
- */
-
 import { handleOrchestratorEvent } from "@sma1lboy/rove-client/client/remote-orchestrator-events.ts"
 import type { OrchestratorSignals } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
 import type { RowStatusTransport } from "@sma1lboy/rove-client/client/remote-orchestrator-row-status.ts"
@@ -77,7 +70,6 @@ describe("row status snapshots", () => {
     acceptRowStatus(payload(1, "running"))
     const before = rowStatusCell.get()
     acceptRowStatus(payload(2, "running"))
-    // `since` moved with the rev for alpha; bravo is identical.
     expect(rowStatusCell.get().bravo).toBe(before.bravo)
     expect(rowStatusCell.get().alpha).not.toBe(before.alpha)
   })
@@ -92,7 +84,6 @@ describe("row status snapshots", () => {
   it("follows `row.status` pushes once attached", async () => {
     const { transport, push } = fakeTransport()
     attachRowStatusTransport(transport)
-    // Let the initial list land first, so it cannot overwrite the push.
     await vi.waitFor(() => expect(taskRowStatus(rowStatusCell.get(), "alpha")?.kind).toBe("running"))
     push(payload(9, "needs-input"))
     expect(taskRowStatus(rowStatusCell.get(), "alpha")?.kind).toBe("needs-input")
@@ -130,7 +121,6 @@ describe("other machines' tasks (the hub's relayed engine-state)", () => {
     acceptRowStatus(payload(1, "idle"))
     acceptRemoteActivity(new Map([["alpha", { state: "running" as const, at: 5 }]]))
     expect(taskRowStatus(rowStatusCell.get(), "alpha")?.kind).toBe("idle")
-    // ...and a later snapshot does not drop the remote rows.
     acceptRemoteActivity(new Map([["far", { state: "running" as const, at: 5 }]]))
     acceptRowStatus(payload(2, "needs-input"))
     expect(taskRowStatus(rowStatusCell.get(), "far")?.kind).toBe("running")

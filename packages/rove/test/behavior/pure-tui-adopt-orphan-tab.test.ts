@@ -1,15 +1,3 @@
-/**
- * Regression pin: a live pty session the persisted tab snapshot doesn't list
- * must be ADOPTED into that snapshot, not only reported.
- *
- * Reporting without adopting leaves the sidebar drawing `⚠` rows, and a row
- * that is in no tab state can't be opened, focused or closed — an engine the
- * user can neither read nor end. The pin drives the real TUI against a
- * divergence built the way the field one arises (the session outlives its
- * snapshot entry) and asserts the
- * snapshot names the live tab again.
- */
-
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
@@ -41,13 +29,8 @@ describe.skipIf(!nodePty)("Pure TUI adopts unregistered live sessions (behavior)
     const stateDir = join(env.home, ".config", "rove")
     await mkdir(stateDir, { recursive: true })
     statePath = join(stateDir, "state.json")
-    // Both flags: `onboarded` alone means "the questions were asked" (it is
-    // set before the wizard renders), not "the wizard finished". Without the
-    // primer, this launch gets the wizard instead of the TUI.
     await writeFile(statePath, JSON.stringify({ onboarded: true, onboardedPrimer: true }))
 
-    // `--prompt` takes the headless launch path: worktree + hosted engine
-    // session under `<taskId>::tab-1`, plus the snapshot the CLI writes.
     const add = runRove(["api", "add", "--repo", repo, "--prompt", "hello"], env)
     expect(add.code, add.stderr).toBe(0)
     taskId = (JSON.parse(add.stdout) as { task: { id: string } }).task.id
@@ -70,13 +53,6 @@ describe.skipIf(!nodePty)("Pure TUI adopts unregistered live sessions (behavior)
       { timeout: 30_000, interval: 250 },
     )
 
-    // The divergence, in the shape the field one had: the snapshot names a
-    // DIFFERENT tab while the engine keeps running under tab-1 — what a tab
-    // closed while its task was unmounted (the kill never reached the host)
-    // leaves behind. The session is alive and no row names it.
-    // Set through the daemon, which owns the tabs: drop the record and seed it without tab-1. A
-    // `close` would tombstone tab-1, and a closed id is refused on purpose; this is the record
-    // simply not knowing the session, as one left over from before the daemon owned tabs.
     const state = await readState()
     expect(state[key]).toBeDefined()
     await applyTabOps(env, taskId, [
@@ -87,9 +63,6 @@ describe.skipIf(!nodePty)("Pure TUI adopts unregistered live sessions (behavior)
       },
     ])
 
-    // The host-session poll is off under a test RUNNER (`use-host-sessions`
-    // must not pin a shared client inside bun-test), and this child inherits
-    // vitest's markers. It is a real TUI in its own process, so clear them.
     const { VITEST, NODE_ENV, BUN_TEST, ...tuiEnv } = env.env as Record<string, string>
     const child = nodePty!.spawn("bun", [DIST_ROVE_CLI], {
       cols: 140,
@@ -98,8 +71,6 @@ describe.skipIf(!nodePty)("Pure TUI adopts unregistered live sessions (behavior)
       env: tuiEnv,
     })
     try {
-      // The sidebar polls the host every 2s; adoption lands on a poll it can
-      // reconcile, so wait on the STATE, not on a frame.
       await vi.waitFor(
         async () => {
           const adopted = (await readState())[key] as { tabs?: { id: string }[] } | undefined

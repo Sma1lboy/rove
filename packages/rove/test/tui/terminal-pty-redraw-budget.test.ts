@@ -12,7 +12,6 @@ function makePty(): FakeTransportPty {
   return new FakeTransportPty({ taskId: "t1", cwd: "/wt", cols: 40, rows: 10, scrollback: 20 })
 }
 
-/** Regression pin for the unconditional terminal refresh path introduced by 4562c600. */
 describe("XtermTaskPty redraw budget", () => {
   it("does not publish parsed control traffic when the rendered state is unchanged", async () => {
     const pty = makePty()
@@ -48,17 +47,8 @@ describe("XtermTaskPty redraw budget", () => {
     pty.kill()
   })
 
-  /**
-   * The frozen-scrollback fast path in `dirtyRowsMatchSnapshot` skips
-   * re-deriving rows below `baseY` that the rebuild path already cached under
-   * an absolute line id. Its one hazard: once the window saturates,
-   * `baseY`/`length`/`start` all stay CONSTANT while content scrolls, so
-   * `sameMeta` cannot see the move — only the absolute-id identity compare
-   * can. If that compare ever went away, a saturated buffer would publish a
-   * stale window forever.
-   */
   it("still detects a shift once the scrollback window is saturated", async () => {
-    const pty = makePty() // rows 10 + scrollback 20 -> saturates at 30 lines
+    const pty = makePty()
     const text = (rows: readonly TerminalRow[]) => rows.map((r) => r.map((c) => c.text).join("")).join("\n")
 
     for (let i = 0; i < 60; i++) await pty.pump(`line-${i}\r\n`)
@@ -67,8 +57,6 @@ describe("XtermTaskPty redraw budget", () => {
     expect(text(saturated)).toContain("line-59")
     const topBefore = text(saturated).split("\n")[0]
 
-    // A sync-marked frame, which is what forces dirty={kind:"all"} — exactly
-    // the case the fast path short-circuits.
     await pty.pump("\x1b[?2026hline-60\r\n\x1b[?2026l")
     await settleRefresh()
 

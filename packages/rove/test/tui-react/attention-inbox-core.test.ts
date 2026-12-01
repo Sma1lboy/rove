@@ -34,8 +34,6 @@ const task = (id: string, updatedAt: string, overrides: Partial<Task> = {}): Tas
   ...overrides,
 })
 
-// One box, two sections: pending attention (unread by definition) always
-// leads, recently-touched tasks trail it.
 describe("inbox rows", () => {
   test("puts every pending episode above the recent tasks", () => {
     const older = item("a", "tab-1", "error", 1)
@@ -70,9 +68,6 @@ describe("inbox rows", () => {
     expect(rows.filter((row) => row.kind === "recent").map((row) => row.id)).toEqual(["r:c"])
   })
 
-  // Owner report 2026-08-10: switching among ONE task's chat tabs left RECENT
-  // showing unrelated tasks. Rows are per (task, tab) — every tab you left is
-  // its own row, and only the tab you're on is dropped.
   test("lists each visited tab of the open task, minus the tab you're on", () => {
     const rows = inboxRows([], [task("a", "2026-07-04T00:00:00.000Z"), task("b", "2026-07-01T00:00:00.000Z")], {
       selectedId: "a",
@@ -86,8 +81,6 @@ describe("inbox rows", () => {
     expect(rows.map((row) => row.id)).toEqual(["header:recent", "r:a:tab-2", "r:a:tab-1", "r:b"])
   })
 
-  // Without a known active tab there is nothing tab-precise to say, so the
-  // whole selected task stays hidden (the pre-per-tab behavior).
   test("hides the whole selected task when its active tab is unknown", () => {
     const rows = inboxRows([], [task("a", "2026-07-04T00:00:00.000Z")], {
       selectedId: "a",
@@ -100,10 +93,6 @@ describe("inbox rows", () => {
     expect(rows).toEqual([])
   })
 
-  // Nothing prunes the visit log when a tab closes, and a row whose tab is
-  // gone renders with the TASK's label — so several of them read as duplicate
-  // rows that each eat a slot and open nothing. Same tri-state rule as
-  // episodes: confirmed-gone drops, unreadable keeps.
   test("drops visited rows whose tab has closed, keeps the unreadable ones", () => {
     const opts = {
       visits: [
@@ -116,19 +105,12 @@ describe("inbox rows", () => {
     const pruned = inboxRows([], tasks, { ...opts, tabExists: (_id, tabId) => tabId === "tab-2" })
     expect(pruned.filter((row) => row.kind === "recent").map((row) => row.id)).toEqual(["r:a:tab-2"])
 
-    // No probe at all, or one that can't read the list: every row survives.
     expect(inboxRows([], tasks, opts).filter((row) => row.kind === "recent")).toHaveLength(3)
     expect(
       inboxRows([], tasks, { ...opts, tabExists: () => undefined }).filter((row) => row.kind === "recent"),
     ).toHaveLength(3)
   })
 
-  // When EVERY visited tab of a live task has closed, its per-tab rows all drop,
-  // and the task must fall back to a single task-level RECENT row — exactly as a
-  // never-visited task does. Keying `seenTasks` off the raw visit log instead
-  // marked the task "seen" and excluded it from the task-level fallback too, so
-  // a live task you visited and then closed the tab on disappeared from the
-  // Inbox altogether.
   test("falls back to a task-level row when all of a task's visited tabs have closed", () => {
     const tasks = [task("a", "2026-07-04T00:00:00.000Z"), task("b", "2026-07-03T00:00:00.000Z")]
     const rows = inboxRows([], tasks, {
@@ -136,15 +118,11 @@ describe("inbox rows", () => {
         { taskId: "a", tabId: "tab-1", at: 300 },
         { taskId: "a", tabId: "tab-2", at: 200 },
       ],
-      // Both of task "a"'s visited tabs are confirmed gone; "b" was never visited.
       tabExists: () => false,
     })
-    // "a" appears once, as a task-level row — not as its closed tab rows, and
-    // not missing entirely.
     expect(rows.filter((row) => row.kind === "recent").map((row) => row.id)).toEqual(["r:a", "r:b"])
   })
 
-  // A tab-scoped episode only shadows ITS tab; a task-level one shadows all.
   test("drops only the tabs an episode already covers", () => {
     const tabScoped = inboxRows([item("a", "tab-1", "error", 1)], [task("a", "2026-07-04T00:00:00.000Z")], {
       visits: [
@@ -178,8 +156,6 @@ describe("inbox rows", () => {
     expect(rows.map((row) => row.id)).toEqual(["header:recent", "r:new"])
   })
 
-  // Visit order beats mtime: a task the user actually opened outranks one
-  // a background mutation (PR status, vendor change) merely touched.
   test("ranks visited tasks by visit order, never-visited ones after them", () => {
     const rows = inboxRows(
       [],
@@ -236,9 +212,6 @@ describe("inbox cursor", () => {
   })
 })
 
-// Availability decides whether the host DELETES an episode from the daemon
-// (use-inbox-host's background cleanup), so "don't know" must never read as
-// "gone" — the regression below cost real episodes.
 describe("attention inbox availability", () => {
   const live = { id: toTaskId("a"), deletion: undefined }
 
@@ -265,13 +238,6 @@ describe("attention inbox availability", () => {
     expect(isAttentionInboxItemAvailable(item("a", null, "turn_complete", 1), live, () => false)).toBe(true)
   })
 
-  // Regression (owner report 2026-08-10): "sometimes two tabs are unread but
-  // the Inbox only lists one." The tab lookup reads a per-task KV snapshot
-  // that only exists once THIS process has mounted that task's TerminalTabs;
-  // for any other task it answered "no such tab", the host judged the
-  // episode unavailable, and its background cleanup deleted it from the
-  // daemon for good — while the sidebar lamp, which reads a different
-  // source, stayed lit.
   test("an unreadable tab list (undefined) keeps the episode instead of deleting it", () => {
     expect(isAttentionInboxItemAvailable(item("a", "tab-1", "turn_complete", 1), live, () => undefined)).toBe(true)
     const { availableItems, unavailableItems } = partitionAttentionInboxAvailability(
@@ -284,9 +250,6 @@ describe("attention inbox availability", () => {
   })
 })
 
-// The pane's window budgets CARDS, not rows: a header is one line against a
-// card's three, and charging it a card slot both shrank the window and let a
-// trailing "RECENT" header dangle with every row under it clipped silently.
 describe("windowInboxRows", () => {
   const header = (section: "attention" | "recent"): InboxRow => ({ kind: "header", id: `header:${section}`, section })
   const card = (id: string): InboxRow => ({ kind: "attention", id, item: item(id, null, "error", 1) })
@@ -322,12 +285,6 @@ describe("windowInboxRows", () => {
 })
 
 describe("a routine episode that names a task", () => {
-  // `automation-dispatch.ts` keeps the taskId on a failed firing ("the task
-  // may exist while its engine did not start, and the run record is the only
-  // place that id survives for a human to open by hand"), so the daemon files
-  // `{ state: "routine_failed", taskId: "task-c" }`. Its SUBJECT is still the
-  // schedule — opening it lands on the Routines page, not on that task — so
-  // every reachability rule has to agree with `isAttentionInboxItemAvailable`.
   const routine: AttentionInboxItem = {
     taskId: "task-c",
     tabId: null,
@@ -338,18 +295,11 @@ describe("a routine episode that names a task", () => {
   }
 
   test("is reachable from F7 even though its task is gone", () => {
-    // `taskOrder` is the LIVE task list. A fresh-task routine mints a task per
-    // firing and the user deletes them, so the named task is routinely absent;
-    // gating on it left the episode listed in the pane and skipped by F7 —
-    // visible, unreachable, and never cleaned up.
     expect(nextAttentionInboxTarget([routine], [], { taskId: null, tabId: null })).toEqual(routine)
     expect(isAttentionInboxItemAvailable(routine, undefined, () => undefined)).toBe(true)
   })
 
   test("joins the ring next to live episodes instead of being stepped over", () => {
-    // F7 walks oldest-first and wraps. Standing on the live episode, the next
-    // stop is the routine — which is the whole point: before, the walk filtered
-    // it out on `liveTasks.has("task-c")` and announced "nothing needs you".
     const live = item("task-a", "tab-1", "permission_needed", 20)
     expect(nextAttentionInboxTarget([live, routine], ["task-a"], { taskId: "task-a", tabId: "tab-1" })).toEqual(routine)
   })

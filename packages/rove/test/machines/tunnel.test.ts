@@ -1,25 +1,11 @@
-/**
- * The tunnel's lifecycle: when a machine counts as up, what happens when its
- * forward dies, and that a stopped tunnel stops trying.
- *
- * Driven with an injected forward + health check + timer, so the retry policy
- * is tested without an ssh binary and without waiting out real backoff.
- */
-
 import type { MachineConfig } from "@sma1lboy/rove-core/machines/registry.ts"
 import { startTunnel } from "@sma1lboy/rove-core/machines/tunnel.ts"
 import { describe, expect, it } from "vitest"
 
 const config: MachineConfig = { host: "narwhal", auth: { kind: "key" } }
 
-/**
- * POSIX-only. Every assertion below is about unix-socket forwarding, which
- * OpenSSH on Windows does not have — `startTunnel` reports `unsupported`
- * there rather than pretending, and the path arithmetic uses `/`.
- */
 const POSIX = process.platform !== "win32"
 
-/** Drives the tunnel with queued answers and a manual clock. */
 function harness(answers: { ensure: boolean[]; check: boolean[] }) {
   const pending: Array<() => void> = []
   const ensureCalls: number[] = []
@@ -39,7 +25,6 @@ function harness(answers: { ensure: boolean[]; check: boolean[] }) {
       return 0
     },
   })
-  /** Run every scheduled callback once, then let their promises settle. */
   const tick = async (): Promise<void> => {
     const due = pending.splice(0, pending.length)
     for (const fn of due) fn()
@@ -55,7 +40,7 @@ describe.skipIf(!POSIX)("startTunnel", () => {
     const h = harness({ ensure: [false, false, true], check: [] })
     await h.tick()
     expect(h.handle.state()).toBe("offline")
-    expect(h.pending.length).toBe(1) // a retry is scheduled
+    expect(h.pending.length).toBe(1)
     await h.tick()
     expect(h.handle.state()).toBe("offline")
     await h.tick()
@@ -66,8 +51,8 @@ describe.skipIf(!POSIX)("startTunnel", () => {
     const h = harness({ ensure: [true, true], check: [false] })
     await h.tick()
     expect(h.handle.state()).toBe("online")
-    await h.tick() // the health check fires and finds the socket dead
-    expect(h.handle.state()).toBe("online") // re-ensured within the same turn
+    await h.tick()
+    expect(h.handle.state()).toBe("online")
     expect(h.ensureCalls.length).toBe(2)
   })
 

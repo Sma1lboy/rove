@@ -1,9 +1,3 @@
-/**
- * `update --progress`: a worker's passive progress line. It must survive a
- * daemon restart, replace (never append), and leave the status label and the
- * worker's report exactly as they were — a coordinator reads those as claims.
- */
-
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"

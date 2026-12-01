@@ -1,8 +1,3 @@
-/**
- * `parseStatusJson` — the one place a remote `rove daemon status --json` is
- * read. Everything else in `discover.ts` is an ssh subprocess.
- */
-
 import {
   looksLikeOldStatus,
   parseLocatedRove,
@@ -35,15 +30,10 @@ describe("parseStatusJson", () => {
   })
 
   it("skips a login banner printed before the JSON", () => {
-    // A non-interactive login that prints anything at all is common enough
-    // that being strict here would read as "Rove is broken on that host".
     expect(parseStatusJson(`Welcome to narwhal\n${FULL}`)?.hostname).toBe("Nahuels-Mac-mini.local")
   })
 
   it("skips an rc-file echo printed after the JSON", () => {
-    // A non-interactive shell prints on the way out as readily as on the way
-    // in ("you have mail", an rc-file echo). A trailing line must not make a
-    // healthy daemon read as "could not read a daemon status".
     expect(parseStatusJson(`${FULL}\nyou have mail`)?.hostname).toBe("Nahuels-Mac-mini.local")
   })
 
@@ -70,8 +60,6 @@ describe("parseStatusJson", () => {
 
 describe("looksLikeOldStatus", () => {
   it("recognizes a machine whose Rove predates the pty socket field", () => {
-    // This is the difference between "that machine needs upgrading" and "its
-    // daemon would not start" — two remedies, and only one of them works.
     expect(looksLikeOldStatus(JSON.stringify({ socketPath: "/s.sock", homeDir: "/h" }))).toBe(true)
     expect(looksLikeOldStatus(FULL)).toBe(false)
     expect(looksLikeOldStatus("rove daemon: no daemon running")).toBe(false)

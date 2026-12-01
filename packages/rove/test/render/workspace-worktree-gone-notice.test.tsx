@@ -1,15 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * A task whose worktree disappears out-of-band (another client, the worktrees
- * page, another agent's `rove api`) has ALL of its terminal tabs dropped — its
- * PTYs released and its tabs gone from this TUI's view (the daemon owns the
- * persisted record; this TUI never writes the kv tabs key). Silently, that reads as
- * "the tab I was working in just vanished" with nothing to look at. It must
- * announce itself.
- *
- * Deliberately NOT a confirm dialog: the worktree is already gone by the time
- * this runs, so there is nothing left to consent to.
- */
 
 import { afterEach, beforeEach, describe, expect, it, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
@@ -50,8 +39,6 @@ function mockOrchestrator() {
   } as unknown as RemoteOrchestrator
 }
 
-/** Drives the worktree-path change through state so one mount observes the
- *  non-empty → empty transition the hook keys off. */
 function Probe(props: {
   kv: { store: Record<string, unknown>; set: (key: string, value: unknown) => void }
   onGone: (event: WorktreeGoneEvent) => void
@@ -72,7 +59,6 @@ function Probe(props: {
   return null
 }
 
-/** Stable prop identities so the probe's ready-effect runs once. */
 function Harness(props: {
   kv: { store: Record<string, unknown>; set: (key: string, value: unknown) => void }
   onGone: (event: WorktreeGoneEvent) => void
@@ -87,7 +73,6 @@ let daemon: TabsSyncDaemon
 
 beforeEach(async () => {
   resetTabsSyncForTests()
-  // Two tabs the user was working in, as the daemon holds them.
   daemon = await attachTabsDaemon({
     alpha: {
       tabs: [
@@ -107,7 +92,6 @@ afterEach(() => {
   else process.env.ROVE_HOME_DIR = priorHome
 })
 
-/** Mount the probe, then remove alpha's worktree out-of-band. */
 async function vanish(): Promise<{ events: WorktreeGoneEvent[]; writes: string[] }> {
   process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-wt-gone-"))
   const store: Record<string, unknown> = {}
@@ -134,11 +118,9 @@ async function vanish(): Promise<{ events: WorktreeGoneEvent[]; writes: string[]
     { width: 46, height: 10 },
   )
   await act(async () => {})
-  // Baseline: nothing announced, tabs intact.
   expect(events).toEqual([])
   expect(tabsByTask.get("alpha")?.tabs).toHaveLength(2)
 
-  // The worktree is removed elsewhere: the task survives, its path is cleared.
   await act(async () => removeWorktree?.())
   return { events, writes }
 }
@@ -147,23 +129,17 @@ describe("a worktree vanishing under a live task", () => {
   it("reports the dropped tabs instead of closing them silently", async () => {
     const { events, writes } = await vanish()
 
-    // The tabs really are dropped from this TUI's view (the existing behavior) …
     expect(tabsByTask.has("alpha")).toBe(false)
-    // … and the user is told, with enough to know what they lost and that the
-    // branch survived.
     expect(events.length).toBe(1)
     expect(events[0].taskId).toBe("alpha")
     expect(events[0].title).toBe("work on alpha")
     expect(events[0].branch).toBe("feat/alpha")
     expect(events[0].closed).toBe(2)
-    // The kv tabs key is the daemon's.
     expect(writes.filter((key) => key.startsWith("terminalTabs."))).toEqual([])
   })
 
-  // The worktree is gone for every client: its tabs leave the daemon too, not just this view.
   test("the daemon drops the vanished worktree's tabs too", async () => {
     await vanish()
-    // The forget rides an async `tabs.apply` sent from the selection effect: wait for it, bounded.
     await untilDaemon(() => daemon.tabs("alpha") === undefined)
     expect(daemon.tabs("alpha")).toBeUndefined()
   })

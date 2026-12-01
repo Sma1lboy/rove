@@ -1,9 +1,3 @@
-/**
- * Opening files from the pure-TUI FileTree uses ONE reusable File tab.
- * Appending a command tab per file makes browsing a few files permanently
- * grow the tab strip.
- */
-
 import { initialTabs, openEditorTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { describe, expect, test } from "vitest"
 

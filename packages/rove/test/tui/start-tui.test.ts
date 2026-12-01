@@ -10,9 +10,6 @@ const spies = vi.hoisted(() => ({
 }))
 
 vi.mock("@sma1lboy/rove-api/cli/hook-cmd.ts", () => ({ ensureGlobalRoveHooks: spies.installHooks }))
-// Spread the real module rather than listing the one function stubbed here:
-// a factory that names only its stub turns every later export of the real
-// module into a hard "No X export is defined on the mock" at import time.
 vi.mock("../../src/cli/reset-gate.ts", async (importActual) => ({
   ...(await importActual<typeof import("../../src/cli/reset-gate.ts")>()),
   enforceResetGate: spies.enforceResetGate,
@@ -44,12 +41,6 @@ describe("startTui", () => {
     expect(order).toEqual(["hooks", "host"])
   })
 
-  /**
-   * The What's New decision is read HERE and handed down, because the reset
-   * gate rewrites the `app.lastRunVersion` stamp it falls back to. Reading it
-   * after the gate is a silent downgrade to "nothing to show" on exactly the
-   * upgrade that ships the key, so both the order and the handoff are pinned.
-   */
   it("reads the What's New stamp before the reset gate and hands it to the host", async () => {
     const order: string[] = []
     spies.takeWhatsNew.mockImplementationOnce(() => {
@@ -66,12 +57,6 @@ describe("startTui", () => {
     expect(spies.startWorkspaceHost).toHaveBeenCalledWith({ whatsNewFrom: "0.9.100", welcome: null })
   })
 
-  /**
-   * Same ordering constraint as What's New, for the same reason: the welcome
-   * gate reads `app.lastRunVersion` to tell a genuine first run from an
-   * existing user, and the reset gate overwrites that stamp. Reading it after
-   * the gate would greet every upgrading user exactly once.
-   */
   it("reads the welcome gate before the reset gate and hands it to the host", async () => {
     const order: string[] = []
     spies.takeWelcome.mockImplementationOnce(() => {

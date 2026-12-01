@@ -29,7 +29,6 @@ const OK: DiscoverResult = {
   },
 }
 
-/** A runtime whose `exec` records argv and creates the key a real ssh-keygen would. */
 function runtime(probes: (DiscoverResult | DiscoverFailure)[], over: Partial<SetupRuntime> = {}) {
   const ran: string[][] = []
   const seen: MachineConfig[] = []
@@ -65,7 +64,6 @@ describe("establishMachine", () => {
     const outcome = await establishMachine("otter", CONFIG, rt)
     expect(outcome).toMatchObject({ ok: true, config: { auth: { kind: "key", keyPath: hubKeyPath() } } })
     expect(ran.map((argv) => argv[0])).toEqual(["ssh-keygen", "ssh"])
-    // The authorizing login is the one interactive ssh: no BatchMode, the public key in its command.
     expect(ran[1]).not.toContain("BatchMode=yes")
     expect(ran[1]?.at(-1)).toContain("ssh-ed25519 AAAA rove-hub@test")
     expect(seen[1]?.auth).toEqual({ kind: "key", keyPath: hubKeyPath() })

@@ -1,5 +1,3 @@
-/** `moveProject`: a project moves as one block of the store order the rail reads. */
-
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -27,7 +25,6 @@ afterEach(async () => {
 describe("moveProject", () => {
   const row = (repo: string, title: string, extra: Record<string, unknown> = {}) =>
     store.create({ repo, title, branch: "", worktreePath: repo, status: "backlog", vendor: "claude", ...extra })
-  // The rail places a project at its first task in the store.
   const projectOrder = (tasks = orch.listTasks()) => [...new Set(tasks.filter((t) => !t.noProject).map((t) => t.repo))]
 
   it("moves a project as one block, its own order kept", async () => {
@@ -46,11 +43,9 @@ describe("moveProject", () => {
         .filter((t) => t.repo === "/dir" && !t.noProject)
         .map((t) => t.title),
     ).toEqual(["d1", "d2"])
-    // A Scratch row on the same path belongs to no project and stays where it was.
     expect(orch.listTasks().at(-1)?.id).toBe(scratch.id)
 
     await orch.moveProject("/dir", "/a", "after")
-    // /a's tasks are interleaved with /b's (a-task came after b); "after /a" still lands before /b.
     expect(projectOrder()).toEqual(["/a", "/dir", "/b"])
 
     await orch.moveProject("/dir", "/b", "after")

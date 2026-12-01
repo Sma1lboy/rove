@@ -1,19 +1,3 @@
-/**
- * Unit tests for `src/state/store.ts` — the single owner of
- * `~/.config/rove/state.json` I/O.
- *
- * The module exists to prevent a multi-process lost update: a KVProvider
- * that debounce-writes its ENTIRE in-memory snapshot silently reverts a
- * key another rove process (Tasks pane, quick-task, a CLI command) wrote
- * in the meantime, on its next flush. These tests
- * pin the read-merge-write contract that prevents that, plus the
- * atomicity and corrupt-file behaviors carried over from the two former
- * writers.
- *
- * Same isolation pattern as test/state/repos.test.ts: redirect HOME via
- * `ROVE_HOME_DIR` to a per-test tmpdir so the real `~/.config/rove/` is
- * never touched.
- */
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -59,24 +43,16 @@ afterEach(() => {
 })
 
 describe("loadStateFile", () => {
-  // Why: a fresh machine has no state.json; every reader treats that as
-  // "no persisted prefs", never as an error.
   test("returns {} when the file does not exist", () => {
     expect(loadStateFile()).toEqual({})
   })
 
-  // Why: a non-object root (array, string) would break every keyed reader
-  // downstream — treat it like corruption, not like data.
   test("returns {} for a non-object JSON root", () => {
     fs.mkdirSync(path.dirname(statePath()), { recursive: true })
     fs.writeFileSync(statePath(), JSON.stringify(["a", "b"]), "utf8")
     expect(loadStateFile()).toEqual({})
   })
 
-  // Why: a corrupt file must not be silently discarded — it's backed up
-  // (aligned with tasks.json's "stale file is left in place" policy) so the
-  // data is forensically recoverable, and the original path is freed for the
-  // next write to rebuild cleanly.
   test("backs up malformed JSON to a .corrupt-<ts> file instead of deleting it", () => {
     fs.mkdirSync(path.dirname(statePath()), { recursive: true })
     fs.writeFileSync(statePath(), "{not valid json", "utf8")
@@ -140,17 +116,11 @@ describe("patchStateFile — the lost-update fix", () => {
   test("interleaved writers do not lose each other's keys", () => {
     writeDisk({ activeTheme: "claude" })
 
-    // Process A boots and takes its in-memory snapshot.
     const processASnapshot = loadStateFile()
     expect(processASnapshot).toEqual({ activeTheme: "claude" })
 
-    // Process B (another rove process) persists a new key via the public
-    // repos.ts API — the real cross-process write path.
     setPersistedString("lastSelectedVendor", "codex")
 
-    // Process A flushes its one dirty key. Its snapshot never contained
-    // lastSelectedVendor — under whole-snapshot write-back this is the
-    // moment B's write would be erased.
     patchStateFile({ activeTheme: "tokyonight" })
 
     expect(readDisk()).toEqual({
@@ -159,36 +129,24 @@ describe("patchStateFile — the lost-update fix", () => {
     })
   })
 
-  // Why: the patch must apply ONLY the keys the caller changed — sibling
-  // keys it never touched pass through byte-for-byte. This is the
-  // single-key read-merge-write that setPersistedString relies on.
   test("merges only the patched keys, preserving siblings", () => {
     writeDisk({ a: 1, b: "two", nested: { keep: true } })
     patchStateFile({ b: "TWO" })
     expect(readDisk()).toEqual({ a: 1, b: "TWO", nested: { keep: true } })
   })
 
-  // Why: an explicit `undefined` deletes the key. KVProvider's old
-  // whole-snapshot write dropped undefined entries at stringify time;
-  // the dirty-key patch must serialize the same way or a `kv.set(k,
-  // undefined)` would silently stop deleting.
   test("a patch value of undefined deletes the key", () => {
     writeDisk({ doomed: "x", kept: "y" })
     patchStateFile({ doomed: undefined })
     expect(readDisk()).toEqual({ kept: "y" })
   })
 
-  // Why: first-ever write on a fresh machine — the .config/rove dir
-  // doesn't exist yet and the writer is responsible for creating it.
   test("creates the directory and file on first write", () => {
     expect(fs.existsSync(statePath())).toBe(false)
     patchStateFile({ savedRepos: ["/x"] })
     expect(readDisk()).toEqual({ savedRepos: ["/x"] })
   })
 
-  // Why: corrupt-file recovery on the WRITE side — merging onto a corrupt
-  // file bases the merge on {} (matching loadStateFile) and rebuilds a
-  // valid file rather than throwing or appending to garbage.
   test("rebuilds a valid file when merging onto corrupt JSON", () => {
     fs.mkdirSync(path.dirname(statePath()), { recursive: true })
     fs.writeFileSync(statePath(), "<<garbage>>", "utf8")
@@ -196,9 +154,6 @@ describe("patchStateFile — the lost-update fix", () => {
     expect(readDisk()).toEqual({ recovered: true })
   })
 
-  // Why: a fixed shared tmp path lets two processes' writeFileSync calls
-  // interleave on the same inode before either renames — the tmp name must
-  // be unique per write so concurrent flushes can never collide.
   test("tmp filename is unique per write (pid + nonce), no leftover after flush", () => {
     patchStateFile({ a: 1 })
     patchStateFile({ b: 2 })
@@ -209,9 +164,6 @@ describe("patchStateFile — the lost-update fix", () => {
 })
 
 describe("updateStateFile", () => {
-  // Why: read-modify-write transactions (addSavedRepo etc.) need the read
-  // and the write to share ONE fresh snapshot — the mutator sees what is
-  // on disk now, not what some earlier load() saw.
   test("mutator sees the current on-disk state and its result is written", () => {
     writeDisk({ savedRepos: ["/a"] })
     const result = updateStateFile((state) => {
@@ -223,9 +175,6 @@ describe("updateStateFile", () => {
     expect(readDisk()).toEqual({ savedRepos: ["/a", "/b"] })
   })
 
-  // Why: no-op guard. "Repo already saved" paths return false so an
-  // idempotent re-add doesn't churn the file (mtime, watchers, and one
-  // fewer pointless write racing other processes).
   test("mutator returning false skips the write entirely", () => {
     updateStateFile(() => false)
     expect(fs.existsSync(statePath())).toBe(false)
@@ -233,7 +182,7 @@ describe("updateStateFile", () => {
     writeDisk({ keep: 1 })
     const before = fs.statSync(statePath()).mtimeMs
     updateStateFile((state) => {
-      state.keep = 999 // mutation is discarded when we return false
+      state.keep = 999
       return false
     })
     expect(readDisk()).toEqual({ keep: 1 })
@@ -242,10 +191,6 @@ describe("updateStateFile", () => {
 })
 
 describe("replaceStateFile", () => {
-  // Why: clear()'s contract is the deliberate exception to merging —
-  // "reset UI state" must wipe keys other processes wrote too, including
-  // ones this process never loaded. Pin that it really is a whole-file
-  // replace, so nobody "fixes" it into a merge and breaks the reset.
   test("replaces the whole file, discarding unknown siblings", () => {
     writeDisk({ activeTheme: "claude", lastSelectedVendor: "codex" })
     replaceStateFile({})
@@ -255,9 +200,6 @@ describe("replaceStateFile", () => {
 })
 
 describe("getPersistedBool / setPersistedBool", () => {
-  // Why: the default is explicit and only a REAL stored boolean overrides it.
-  // This is the footgun the helper exists to kill — a missing key must not be
-  // read as false when the flag defaults true (zen.keepTasks), and vice versa.
   test("missing key falls back to the given default (either polarity)", () => {
     expect(getPersistedBool("nope", false)).toBe(false)
     expect(getPersistedBool("nope", true)).toBe(true)
@@ -269,8 +211,6 @@ describe("getPersistedBool / setPersistedBool", () => {
     expect(getPersistedBool("flagB", true)).toBe(false)
   })
 
-  // Why: a non-boolean value (legacy string, garbage) must NOT be coerced —
-  // it falls back to the default, not `Boolean(value)`.
   test("non-boolean values fall back to the default", () => {
     writeDisk({ s: "true", n: 1, z: 0, nul: null })
     expect(getPersistedBool("s", false)).toBe(false)

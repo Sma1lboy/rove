@@ -14,8 +14,6 @@ describe("truncateEnd — keep the prefix", () => {
   })
 
   test("never bisects a surrogate pair — emoji stay intact", () => {
-    // Each 🎉 is one code point but two UTF-16 code units; a `.slice` by
-    // .length would cut mid-emoji and emit a lone surrogate (→ �).
     expect(truncateEnd("🎉🎉🎉🎉-tail", 4)).toBe("🎉🎉🎉…")
   })
 
@@ -27,15 +25,12 @@ describe("truncateEnd — keep the prefix", () => {
 
 describe("truncateEndCells — keep the prefix within a CELL budget", () => {
   test("returns the string unchanged when its cells fit the budget", () => {
-    // 3 CJK glyphs = 6 cells under the approx measure.
     expect(truncateEndCells("新任务", 6, approxCharCells)).toBe("新任务")
     expect(truncateEndCells("open", 8, approxCharCells)).toBe("open")
   })
 
   test("reserves one cell for the ellipsis and never splits a wide glyph", () => {
-    // Budget 4 → 3 cells of content: the second 2-cell glyph won't fit.
     expect(truncateEndCells("新任务", 4, approxCharCells)).toBe("新…")
-    // Narrow-only strings clip like truncateEnd.
     expect(truncateEndCells("open worktree", 8, approxCharCells)).toBe("open wo…")
   })
 

@@ -92,7 +92,6 @@ describe("plugin command workflow", () => {
   it("installs first-party mods on demand, and uninstalling leaves their data on disk", async () => {
     const home = tempDir("rove-plugin-cmd-home-")
     vi.stubEnv("ROVE_HOME_DIR", home)
-    // The suite-wide override answers for every home; this test is about the file.
     vi.stubEnv("ROVE_TEST_BUILTIN_MODS", undefined)
     const output: string[] = []
     vi.spyOn(console, "log").mockImplementation((...args) => output.push(args.map(String).join(" ")))
@@ -117,7 +116,6 @@ describe("plugin command workflow", () => {
     const rootB = tempDir("rove-plugin-cmd-root-b-")
     vi.stubEnv("ROVE_HOME_DIR", home)
 
-    // Two plugins whose ids share a prefix: "example" and "example.workflow".
     writeManifest(rootA, "example", ["[[actions]]", 'id = "run"', 'title = "Wrong action"', 'command = ["false"]'])
     writeManifest(rootB, "example.workflow", [
       "[[actions]]",
@@ -170,13 +168,9 @@ describe("plugin command workflow", () => {
         placement: "split",
       }),
     )
-    // The resolved task rides the env contract into the pane, so the pane can
-    // name its own task instead of guessing from its cwd.
     const script = (client.request.mock.calls.find(([name]) => name === "tab.open")?.[1] as { argv: string[] })
       .argv[2] as string
     expect(script).toContain("'ROVE_PLUGIN_TASK_ID=task-42'")
-    // Machine-readable like `api pane-open`: `clients` 0 means the broadcast
-    // went out but no attached UI performed the split — exit 0 cannot say that.
     expect(JSON.parse(output.join("\n"))).toMatchObject({
       ok: true,
       clients: 0,

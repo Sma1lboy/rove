@@ -1,11 +1,3 @@
-/**
- * Opening a project's own checkout from the new-task picker.
- *
- * A submit path through `createTask` mints a `kind: "task"` with a worktree.
- * `mode: "open"` instead saves the project (`ensureProject`) and starts a new
- * session in the checkout itself (`openDirectoryTask`), then lands on it.
- */
-
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const saved = vi.hoisted(() => ({ repos: ["/repos/codefox"] }))
@@ -22,7 +14,6 @@ import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { NewTaskDialogOptions, NewTaskInput } from "../../src/tui/component/new-task-dialog/state"
 import { type CreateTaskContext, createTaskFlow } from "../../src/tui/lib/task-create-flow"
 
-/** `Task.id` is a branded string; tests name rows with plain literals. */
 const SESSION = { id: "session-codefox", kind: "dir", repo: "/repos/codefox" } as unknown as Task
 
 function makeCtx(opts: { submit: NewTaskInput | undefined; ensureProject?: (repo: string) => Promise<string> }) {
@@ -35,7 +26,6 @@ function makeCtx(opts: { submit: NewTaskInput | undefined; ensureProject?: (repo
   const enterTask = vi.fn(async () => {})
   const reload = vi.fn(async () => {})
   const logger = { error: vi.fn() }
-  /** What the dialog was handed — the assertion target for the gating half. */
   let seenOptions: NewTaskDialogOptions | undefined
   const ctx: CreateTaskContext = {
     orch: {
@@ -92,8 +82,6 @@ describe("createTaskFlow — opening a project instead of branching off it", () 
   })
 
   test("creates no task — that is the bug it exists to fix", async () => {
-    // Asserting the absence is the only thing that separates this path from
-    // the default one: both end with a task selected.
     const h = makeCtx({ submit: OPEN })
 
     await createTaskFlow(h.ctx)
@@ -141,9 +129,6 @@ describe("which repos the dialog may offer the project choice for", () => {
   })
 
   test("matches a repo path saved with a trailing slash", async () => {
-    // The sidebar groups on the slash-trimmed key, so the dialog must too —
-    // otherwise a project stored one way is unreachable from a path typed
-    // the other way.
     saved.repos = ["/repos/codefox/"]
     const h = makeCtx({ submit: undefined })
 

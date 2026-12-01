@@ -1,21 +1,3 @@
-/**
- * A daemon refusal reaches the caller with its OWN code.
- *
- * The failure shape: `rove api delete` on a task whose worktree has
- * uncommitted files came back as
- * `{"message":"DIRTY_WORKTREE: task … has uncommitted or untracked changes","code":"RPC_ERROR"}`.
- * The code was right there in the message and the envelope threw it away,
- * because `toApiError` mapped exactly two patterns by hand and this refusal —
- * the one an unattended cleanup loop hits most — was not one of them. An agent
- * could only tell "this worktree has unlanded work" from "the daemon fell
- * over" by parsing prose.
- *
- * So the boundary parses the prefix ONCE, for every daemon error, and the two
- * hand-mapped patterns keep their recovery steps. Both halves are asserted
- * here: a lift that broke `TASK_NOT_FOUND`'s `nextCommandArgs` would trade one
- * silent failure for another.
- */
-
 import { toApiError } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { describe, expect, it } from "vitest"
 
@@ -27,18 +9,11 @@ describe("daemon error codes at the CLI boundary", () => {
   })
 
   it("keeps TASK_NOT_FOUND's recovery — the lift must not shadow the hand-mapped patterns", () => {
-    // The daemon writes this one WITHOUT a code prefix, so it has to stay a
-    // special case. Its `nextCommandArgs` is the most-used recovery on the
-    // surface; losing it here would be a regression the code lift caused.
     const err = toApiError(new Error("task not found: t9"))
     expect(err.code).toBe("TASK_NOT_FOUND")
     expect(err.data?.nextCommandArgs).toEqual(["api", "list"])
   })
 
-  // RPC_ERROR has to keep meaning something: "the daemon failed and did not
-  // name a reason". A prefix rule loose enough to match prose would make it
-  // meaningless in the other direction — so `Error:` (not all-caps) and a
-  // two-letter head do not qualify.
   it.each([
     "disk is full",
     "Error: connection reset",
