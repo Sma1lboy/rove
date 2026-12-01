@@ -426,14 +426,14 @@ Six packages to copy are in the repository. Each has a light and a dark palette.
 
 | Package | What it draws |
 |---|---|
-| [`zen`](./examples/themes/zen/) | The plainest one, meant as a base to start from. A hairline top bar with the four session states as filters, sessions as single lines of type tagged with the state they count in, and the conversation as plain type with the terminal one switch away. The side panel is Rove's own. |
+| [`zen`](./examples/themes/zen/) | The plainest one, meant as a base to start from. A hairline top bar with the four session states as filters, sessions as single lines of type tagged with the state they count in, the conversation as plain type with the terminal one switch away, and a right panel that draws every session as a stone in a dry garden, counted by the same four states. |
 | [`receipt`](./examples/themes/receipt/) | A paper desk with three card columns. Sessions are tickets with a status stamp, the conversation is a structured log with tool output boxes, and the right panel prints the selected session as a receipt: one line per tool call with its time and duration, totals, a stamp, a barcode from the session id and a tear-off stub. |
 | [`subway`](./examples/themes/subway/) | A transit control room. Sessions are line tickets with a station dot per commit, and the right panel draws the selected branch as a subway line: a station per commit, a dashed stretch for uncommitted work, the pull request as the interchange back to the base, with the repo's other sessions as sibling lines, the changed files and the pull request's checks under the map. |
 | [`swimlane`](./examples/themes/swimlane/) | The right panel is a wide timeline with one lane per session and a block for each tool call, placed by its start and end and coloured by kind, with arcs from a session to the ones it started, a concurrency wave and the newest event under the lanes. Sessions are cards showing their latest tool call. |
 | [`ticket-cards`](./examples/themes/ticket-cards/) | Floating card panes, an engine-tinted session row and a status strip. |
 | [`status-inspector`](./examples/themes/status-inspector/) | Extends `claude`, lays out two-line rail rows from fields alone, and adds a status header above the right panel. |
 
-![zen: a hairline top bar with four state filters, sessions as single lines of type and the conversation as plain type](assets/themes/zen.png)
+![zen: a hairline top bar with four state filters, sessions as single lines of type, the conversation as plain type and a dry garden of sessions on the right](assets/themes/zen.png)
 
 ![receipt: sessions as tickets, a structured log in the centre and the selected session printed as a receipt](assets/themes/receipt.png)
 

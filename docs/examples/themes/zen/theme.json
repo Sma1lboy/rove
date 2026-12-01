@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json",
-  "description": "Washi and sumi: a hairline top bar with the four session states, sessions as single lines of type, and a plain-type transcript.",
+  "description": "Washi and sumi: a hairline top bar with the four session states, sessions as single lines of type, a plain-type transcript and a dry garden of every session.",
   "author": "Rove",
   "defs": {
     "darkBg": "#0e0e0d",
@@ -283,7 +283,8 @@
     "radius": 2,
     "radiusSm": 2,
     "radiusXs": 0,
-    "railWidth": 340
+    "railWidth": 340,
+    "panelWidth": 420
   },
   "slots": {
     "shell.topBar": {
@@ -335,6 +336,14 @@
     "phone.tabs": {
       "component": "components/Phone.tsx",
       "export": "PhoneTabs"
+    },
+    "panel.frame": {
+      "component": "components/Panel.tsx",
+      "data": ["sessions", "activity", "transcript", "context"]
+    },
+    "package.view": {
+      "component": "components/GardenView.tsx",
+      "data": ["sessions", "activity", "context", "transcript"]
     }
   }
 }

@@ -35,9 +35,11 @@ export const CSS_PHONE = `
 .zen-root.zen-ppage { height: 48px; display: flex; align-items: center; padding: 0 20px; border-bottom: 1px solid var(--z-hair); background: var(--z-sheet); color: var(--z-ink); }
 .zen-ppage .zen-h1 { font-size: 15px; }
 
+/* the garden pane */
 .zen-rtabs.zen-prtabs { height: 48px; padding: 0 20px; gap: 18px; background: var(--z-bg); color: var(--z-ink); font: 13px/1.5 var(--z-sans); }
 .zen-prtabs .zen-rtab { min-height: 40px; }
 .zen-root .zen-prtabs .zen-rtab:disabled { opacity: .45; cursor: default; }
 .zen-prtabs .zen-rtab[aria-selected="true"] { position: relative; }
 .zen-prtabs .zen-rtab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--z-ink); }
+.zen-root.zen-pgarden { flex: 1; min-height: 0; }
 `

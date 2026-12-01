@@ -3,13 +3,14 @@ import { useSyncExternalStore } from "react"
 import { CSS_CENTER } from "./css-center.ts"
 import { CSS_HOST } from "./css-host.ts"
 import { CSS_PHONE } from "./css-phone.ts"
+import { CSS_RIGHT } from "./css-right.ts"
 import { CSS_SHELL } from "./css-shell.ts"
 
 /** The package's one stylesheet; React keeps a single copy however many slots draw it. */
 export function Css() {
   return (
     <style href="rove-theme-zen" precedence="default">
-      {CSS_SHELL + CSS_CENTER + CSS_HOST + CSS_PHONE}
+      {CSS_SHELL + CSS_CENTER + CSS_HOST + CSS_RIGHT + CSS_PHONE}
     </style>
   )
 }
@@ -51,6 +52,15 @@ const WORDS = {
     st_idle: "空闲",
     filesChanged: "个文件有改动",
     usage: "引擎额度",
+    garden: "枯山水",
+    sessions: "个会话",
+    clickStone: "点一块石头打开它的会话",
+    ctx: "上下文",
+    uncommitted: "未提交",
+    trace: "工具调用",
+    current: "当前会话",
+    global: "所有会话",
+    noTrace: "还没有工具调用。",
   },
   en: {
     all: "All",
@@ -88,6 +98,15 @@ const WORDS = {
     st_idle: "idle",
     filesChanged: "files changed",
     usage: "Engine quota",
+    garden: "Garden",
+    sessions: "sessions",
+    clickStone: "Click a stone to open its session",
+    ctx: "Context",
+    uncommitted: "Uncommitted",
+    trace: "Tool calls",
+    current: "This session",
+    global: "Every session",
+    noTrace: "No tool calls yet.",
   },
 }
 
@@ -131,6 +150,24 @@ export function Dot({ status, color }: { status: string; color?: string }) {
 
 /** A tool's short name: an MCP tool's last segment (`mcp__server__Bash` → `Bash`). */
 export const verb = (name: string): string => name.split("__").pop() || name
+
+export const hm = (at: number): string => {
+  if (!at) return ""
+  const d = new Date(at)
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
+}
+
+/** A span in its largest unit: 14m, 3h, 2d. */
+export function span(ms: number): { n: string; u: string } {
+  const m = Math.max(0, Math.round(ms / 60000))
+  if (m < 60) return { n: String(m), u: "m" }
+  const h = Math.round(m / 60)
+  if (h < 48) return { n: String(h), u: "h" }
+  return { n: String(Math.round(h / 24)), u: "d" }
+}
+
+export const kilo = (n: number): { n: string; u: string } =>
+  n >= 1000 ? { n: (n / 1000).toFixed(n >= 100000 ? 0 : 1), u: "k" } : { n: String(n), u: "" }
 
 /** The centre's two views: the conversation as type, or Rove's terminal. Shared by the header and the body. */
 let view: "transcript" | "terminal" =

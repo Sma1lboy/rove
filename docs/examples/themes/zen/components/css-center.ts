@@ -22,9 +22,6 @@ export const CSS_CENTER = `
 .zen-meta .zen-views::before { font: 11px var(--z-mono); align-self: center; margin-right: -3px; }
 .zen-meta .zen-trunc { overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
 .zen-views { display: flex; gap: 12px; font: 11px var(--z-sans); }
-/* Rove's side views, after the switch: they open the panel, so they never read as pressed. */
-.zen-meta .zen-sideviews { margin-left: 4px; padding-left: 14px; border-left: 1px solid var(--z-hair); }
-.zen-meta .zen-sideviews::before { content: none; }
 .zen-head.zen-narrow .zen-state { display: none; }
 .zen-root .zen-vbtn { color: var(--z-ink4); position: relative; padding: 2px 0; transition: color .2s; }
 .zen-root .zen-vbtn:hover { color: var(--z-ink); }

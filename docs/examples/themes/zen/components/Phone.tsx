@@ -15,6 +15,8 @@ interface Bar {
   readonly views: readonly { readonly kind: string; readonly title: string }[]
   readonly view: string
   readonly onShowView: (kind: string) => void
+  readonly packageView: string | null
+  readonly onPackageView: (view: string | null) => void
 }
 interface Props {
   readonly locale?: string
@@ -28,9 +30,10 @@ export function PhoneTopBar({ data, locale }: Props) {
   const has = !!data.selectedId
   const onSession = data.pane === "session"
   // Rove's "terminal" view is the session pane: zen draws the conversation or the terminal there, by the header's switch.
-  const session = onSession && data.view === "terminal"
+  const garden = data.packageView === "zen"
+  const session = onSession && !garden && data.view === "terminal"
   const others = data.views.filter((v) => v.kind !== "terminal")
-  const other = onSession && !session ? others.find((v) => v.kind === data.view) : undefined
+  const other = onSession && !garden && !session ? others.find((v) => v.kind === data.view) : undefined
   return (
     <div className="zen-root zen-ptop">
       <Css />
@@ -64,7 +67,7 @@ export function PhoneTopBar({ data, locale }: Props) {
         </div>
       </header>
       <nav className="zen-pnav">
-        <button type="button" data-zen="list" aria-pressed={data.pane === "list"} onClick={data.onShowList}>
+        <button type="button" data-zen="list" aria-pressed={data.pane === "list" && !garden} onClick={data.onShowList}>
           {w.sessionsTab} <span className="zen-cnt">{data.taskCount}</span>
         </button>
         <button
@@ -75,6 +78,9 @@ export function PhoneTopBar({ data, locale }: Props) {
           onClick={() => data.onShowView("terminal")}
         >
           {w.sessionTab}
+        </button>
+        <button type="button" data-zen="garden" aria-pressed={garden} onClick={() => data.onPackageView("zen")}>
+          {w.garden}
         </button>
         {others.length > 0 && (
           <span className="zen-pmore">

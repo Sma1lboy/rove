@@ -12,7 +12,7 @@ interface Props {
     readonly model?: string
     readonly statusKind: string
     readonly state?: State
-    readonly views?: readonly { kind: string; title: string }[]
+    readonly packageView?: string | null
     readonly narrow?: boolean
     readonly onShowView?: (kind: string) => void
     readonly view?: string
@@ -21,19 +21,12 @@ interface Props {
   }
 }
 
-/** Rove's views by the names a Rove from before `views` knows them. */
-const OLD_VIEWS = [
-  { kind: "quota", title: "Context" },
-  { kind: "files", title: "Files" },
-  { kind: "diff", title: "Diff" },
-]
-
-/** The title, its state in words, repo · branch · model, the Transcript | Terminal switch, and the ways into Rove's side views. */
+/** The title, its state in words, repo · branch · model, and the Transcript | Terminal switch. */
 export default function SessionHeader({ data, locale }: Props) {
   const w = words(locale)
   const view = useView()
-  // On a phone, Rove's own views (Files, Diff…) can fill the pane: then neither switch is pressed.
-  const away = !!data.narrow && !!data.view && data.view !== "terminal"
+  // On a phone, Rove's own views (Files, Diff…) or the garden can fill the pane: then neither switch is pressed.
+  const away = !!data.packageView || (!!data.narrow && !!data.view && data.view !== "terminal")
   // On a phone 对话 or 终端 also leaves whatever Rove view fills the pane.
   const show = (next: "transcript" | "terminal") => {
     setView(next)
@@ -105,15 +98,6 @@ export default function SessionHeader({ data, locale }: Props) {
             </button>
           )}
         </span>
-        {!data.narrow && (
-          <span className="zen-views zen-sideviews">
-            {(data.views ?? OLD_VIEWS).map((v) => (
-              <button key={v.kind} type="button" className="zen-vbtn" onClick={() => data.onShowView?.(v.kind)}>
-                {v.title}
-              </button>
-            ))}
-          </span>
-        )}
       </div>
     </div>
   )
