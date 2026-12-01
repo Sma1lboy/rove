@@ -1,12 +1,3 @@
-/**
- * Loads one theme package directory (`<themes dir>/<name>/theme.json` + `components/`). Node/Bun
- * only; browser bundles import `./index.ts`.
- *
- * Never throws: every failure (unreadable file, bad JSON, manifest issues, a missing or escaping
- * component file) comes back as a `ThemeLoadFailure` so clients fall back to the default theme and
- * show exactly what to fix.
- */
-
 import { createHash } from "node:crypto"
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs"
 import { join, resolve, sep } from "node:path"
@@ -31,12 +22,10 @@ export interface LoadedThemePackage {
   readonly id: string
   readonly dir: string
   readonly manifest: ThemePackageManifest
-  /** Changes whenever `theme.json` or any file under `components/` changes on disk. */
   readonly fingerprint: string
   readonly components: readonly LoadedSlotComponent[]
 }
 
-/** A theme file or package that did not load. `file` is relative to the package (or the file name). */
 export interface ThemeLoadFailure {
   readonly id: string
   readonly dir: string
@@ -88,7 +77,6 @@ function computeFingerprint(packDir: string, manifestPath: string): string {
   return hash.digest("hex").slice(0, 12)
 }
 
-/** A slot component path resolved inside the package, or why it cannot be used. */
 function resolveComponent(absDir: string, realDir: string, relPath: string): { path: string } | { reason: string } {
   const candidate = resolve(absDir, relPath)
   if (!candidate.startsWith(absDir + sep)) return { reason: "escapes the package directory" }
@@ -110,10 +98,6 @@ const TEXT_ENTRY: readonly (readonly [RegExp, string])[] = [
   [/contentEditable|contenteditable/, "contenteditable element"],
 ]
 
-/**
- * The first place a package's component files build a text field of their own. A package restyles and lays
- * out; a field it builds itself has none of what Rove's has (image paste, attachments, IME handling, history).
- */
 function rawTextEntry(dir: string, rel = "components"): { file: string; line: number; what: string } | null {
   let names: string[]
   try {
@@ -129,7 +113,6 @@ function rawTextEntry(dir: string, rel = "components"): { file: string; line: nu
     } else if (SCRIPT_RE.test(name)) {
       const lines = readFileSync(full, "utf8").split("\n")
       for (const [at, text] of lines.entries()) {
-        // A comment may name the tag it tells authors not to draw.
         if (/^\s*(?:\/\/|\*|\/\*)/.test(text)) continue
         const hit = TEXT_ENTRY.find(([pattern]) => pattern.test(text))
         if (hit) return { file: `${rel}/${name}`, line: at + 1, what: hit[1] }
@@ -139,7 +122,6 @@ function rawTextEntry(dir: string, rel = "components"): { file: string; line: nu
   return null
 }
 
-/** Load and validate one package directory. `baseTheme` resolves the manifest's `extends`. Never throws. */
 export function loadThemePackage(
   packDir: string,
   id: string,

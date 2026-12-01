@@ -1,16 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Change-engine dialog (tree menu). Unlike the blind `v` cycle, it shows
- * where you land: a pick over exactly `availableEngineIds()`, no free text.
- *
- * Engines declaring `effortLevels` get a level row; engines declaring
- * `modelArgv` get the shared `model-field.tsx` input (`tab` moves focus).
- * This and `rove api update --effort` / `--model` change them after creation;
- * only `rove api add --effort/--model` reaches the FIRST session.
- *
- * Picking persists vendor, level and model only; like `v`, it takes effect on
- * the task's next enter.
- */
 
 import { TextAttributes } from "@opentui/core"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
@@ -29,25 +17,18 @@ import { ChipRow, DialogSection } from "../ui/dialog-parts"
 import { ModelSection, engineAcceptsModel, useModelField } from "./model-field"
 import { PickerList } from "./new-task-dialog/picker-list"
 
-/** What the dialog resolves to: the engine, plus the level when one applies. */
 export type EnginePickResult = {
   readonly vendor: VendorId
-  /** Absent = the engine declares no levels, so leave the task's alone.
-   *  `""` = the user chose the engine's own default, i.e. clear it. */
   readonly effort?: string
-  /** Same tri-state for the model: absent = the engine takes none. */
   readonly model?: string
 }
 
-/** The sentinel choice meaning "no level — use the engine's own default". */
 const NO_EFFORT = ""
 
 function effortLevelsOf(vendor: VendorId): readonly string[] {
   return engineEntry(vendor).effortLevels ?? []
 }
 
-/** The level to open on for `vendor`: the task's own when that engine still
- *  declares it, else the engine's default (no level pinned). */
 function seedEffort(vendor: VendorId, current: string | undefined): string {
   const trimmed = current?.trim()
   return trimmed && effortLevelsOf(vendor).includes(trimmed) ? trimmed : NO_EFFORT
@@ -55,11 +36,8 @@ function seedEffort(vendor: VendorId, current: string | undefined): string {
 
 export function EnginePickerDialogView(props: {
   engines: readonly VendorId[]
-  /** The task's current engine — the list opens on it and marks it. */
   current: VendorId
-  /** The task's current reasoning level, when it has one. */
   currentEffort?: string
-  /** The task's pinned model, when it has one. */
   currentModel?: string
   onSubmit: (value: EnginePickResult) => void
   onCancel: () => void
@@ -72,10 +50,8 @@ export function EnginePickerDialogView(props: {
 
   const [cursor, setCursor] = useState(() => Math.max(0, engines.indexOf(props.current)))
   const [effort, setEffort] = useState(() => seedEffort(props.current, props.currentEffort))
-  // Which control has the keys: the engine list, or the model input.
   const [field, setField] = useState<"engine" | "model">("engine")
 
-  // The available-engine list is a handful of rows; no window to slide.
   const window: PickerWindow = { items: [...engines], start: 0, total: engines.length }
 
   const cursorEngine = engines[cursor] ?? props.current
@@ -93,7 +69,6 @@ export function EnginePickerDialogView(props: {
   function move(delta: 1 | -1): void {
     setCursor((c) => {
       const next = clampCursor(c + delta, engines.length)
-      // Never submit a level the engine under the cursor didn't declare.
       setEffort((e) => seedEffort(engines[next] ?? props.current, e))
       return next
     })
@@ -126,8 +101,6 @@ export function EnginePickerDialogView(props: {
     bindings: [
       { key: "up", cmd: () => (modelFocused ? model.moveCursor(-1) : move(-1)) },
       { key: "down", cmd: () => (modelFocused ? model.moveCursor(1) : move(1)) },
-      // ←/→ (or h/l), Enter: the input owns them while it has focus (cursor
-      // moves; Enter reaches `commit` through the input's onSubmit instead).
       ...(modelFocused
         ? []
         : [
@@ -137,7 +110,6 @@ export function EnginePickerDialogView(props: {
             { key: "l", cmd: () => stepEffort(1) },
             { key: "return", cmd: () => commit(engines[cursor] ?? props.current) },
           ]),
-      // PROPOSED chord (owner sign-off pending): tab hops list ↔ model input.
       ...(modelRow ? [{ key: "tab", cmd: () => setField((f) => (f === "engine" ? "model" : "engine")) }] : []),
     ],
   }))
@@ -196,7 +168,6 @@ export function EnginePickerDialogView(props: {
   )
 }
 
-/** Open the picker and resolve with the chosen engine — `undefined` on cancel. */
 function show(
   dialog: DialogContext,
   opts: { engines: readonly VendorId[]; current: VendorId; currentEffort?: string; currentModel?: string },

@@ -1,14 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The automation composer — one card, Tab between fields, editable in any
- * order since the right cron depends on what the prompt does.
- *
- * The schedule shows a live preview (`previewSchedule`): a cron expression is
- * the one input a user cannot verify by re-reading it.
- *
- * Field order, validation and the preview live in the framework-free
- * `tui/component/automation-composer.ts`; this file is rendering + keys.
- */
 
 import { TextAttributes } from "@opentui/core"
 import { sidebarProjectLabel } from "@sma1lboy/rove-client/sidebar/groups.ts"
@@ -64,7 +54,6 @@ function AutomationComposerView(props: {
   const initialRepo = props.defaultRepo ?? props.repos[0] ?? null
   const [draft, setDraft] = useState<ComposerDraft>(() => ({ ...EMPTY_DRAFT, repo: initialRepo }))
   const [field, setField] = useState<ComposerField>("name")
-  // Picker rows: "Ungrouped" first, then the saved repos.
   const [repoCursor, setRepoCursor] = useState(() => {
     const at = props.repos.findIndex((repo) => samePath(repo, initialRepo ?? undefined))
     return at >= 0 ? at + 1 : 0
@@ -77,8 +66,6 @@ function AutomationComposerView(props: {
     setSegmentCursor(Math.min(Math.max(index, 0), CRON_SEGMENTS.length - 1))
   }
 
-  // Resolving the promise does not take the card off the dialog stack — a
-  // cancel path that only calls onCancel leaves the modal up with esc dead.
   const cancel = (): void => {
     props.onCancel()
     dialog.clear()
@@ -122,7 +109,6 @@ function AutomationComposerView(props: {
       dialog.clear()
       return
     }
-    // Don't refuse silently — jump to the missing field.
     const gap = firstIncompleteField(draft)
     if (gap) {
       setField(gap)
@@ -131,7 +117,6 @@ function AutomationComposerView(props: {
   }
 
   const preview = previewSchedule(draft.schedule, Date.now())
-  // "" stands for Ungrouped: saved repos are never empty (the page filters them).
   const repoWindow = windowAround(["", ...props.repos], repoCursor)
   const repoRows = repoWindow.items.map((repo, index) => ({
     key: repo || "~no-project",
@@ -153,8 +138,6 @@ function AutomationComposerView(props: {
 
   useBindings(() => ({
     bindings: [
-      // No escape binding: ModalBarrier's esc both resolves the promise and
-      // pops the card; a binding here would outrank it and only resolve.
       {
         key: "tab",
         cmd: () => setField((f) => nextComposerField(f, 1, Boolean(draft.target), projectless, triggerMode)),
@@ -180,8 +163,6 @@ function AutomationComposerView(props: {
             { key: "down", cmd: () => stepEventKind(1) },
           ]
         : []),
-      // Target and repo are lists: up/down drives them while focused. Input
-      // fields' arrows belong to opentui.
       ...(field === "target"
         ? [
             { key: "up", cmd: () => pickTarget(-1) },
@@ -194,7 +175,6 @@ function AutomationComposerView(props: {
             { key: "down", cmd: () => pickRepoAt(repoCursor + 1) },
           ]
         : []),
-      // ←/→ (or h/l) walks the cells, ↑/↓ changes the one under the cursor.
       ...(field === "schedule"
         ? [
             { key: "left", cmd: () => setSegmentCursor((c) => moveSegmentCursor(c, -1)) },

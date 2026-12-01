@@ -1,22 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * "What's new" — release notes for the version range just crossed, shown
- * once after an upgrade. Unlike `UpdatePage` it offers no installer action.
- *
- * A modal, not a page: a full-window page hid the task list the user was
- * returning to. Shape follows `docs/design/dialogs.md`:
- *   - SIZE — `medium`, content-sized under `maxHeight` (no fixed height: it
- *     would pad a short note and clip a long range).
- *   - FOOTER — a legend, no button: `DialogActions` is for dialogs with a
- *     focusable confirm, and this one commits nothing.
- *
- * No new chords: `escape`/`ctrl+c` come from the DialogProvider (don't
- * re-bind), so only `q` plus native navigation are ours. `end` matters — a
- * multi-version range is longer than any card.
- *
- * Chrome is translated; note bodies are whatever GitHub published (English).
- * See `docs/TUI.md` §"What's new after an upgrade".
- */
 
 import { TextAttributes } from "@opentui/core"
 import type { ScrollBoxRenderable } from "@opentui/core"
@@ -36,7 +18,6 @@ import { ReleaseNotesBody } from "./release-notes"
 export function WhatsNewDialogView(props: {
   from: string
   onClose: () => void
-  /** Seam for the render track, which must not reach api.github.com. */
   fetchNotes?: typeof fetchReleaseNotesRange
 }) {
   const { theme } = useTheme()
@@ -47,7 +28,6 @@ export function WhatsNewDialogView(props: {
 
   useEffect(() => {
     let live = true
-    // Total by contract: offline, rate-limited and 500 all answer [].
     const load = props.fetchNotes ?? fetchReleaseNotesRange
     void load({ current: props.from, latest: CURRENT_VERSION, locale: currentLang() }).then((fetched) => {
       if (!live) return
@@ -73,7 +53,6 @@ export function WhatsNewDialogView(props: {
 
   useBindings(() => ({
     bindings: [
-      // `escape` and `ctrl+c` are the DialogProvider's.
       { key: "q", cmd: props.onClose },
       { key: "up", cmd: () => scrollBy(-1) },
       { key: "down", cmd: () => scrollBy(1) },
@@ -93,9 +72,6 @@ export function WhatsNewDialogView(props: {
           <text attributes={TextAttributes.BOLD} fg={theme.text} wrapMode="none">
             {t("update.whatsNew.title")}
           </text>
-          {/* Corner, not a header line of its own: the scroll hint is about
-              exactly the fold another row would eat into. Always shown — the
-              keys work whether or not this particular range overflows. */}
           <box flexDirection="row" gap={2} flexShrink={0}>
             <text fg={theme.textMuted} attributes={TextAttributes.DIM} wrapMode="none">
               {t("help.scrollKeys")}
@@ -105,15 +81,10 @@ export function WhatsNewDialogView(props: {
             </text>
           </box>
         </box>
-        {/* Its own row under the title, not beside it: sharing the header row
-            with the corner hints left the subtitle ~50 cells and wrapped a
-            one-line sentence onto two. */}
         <text fg={theme.accent} wrapMode="word">
           {t("update.whatsNew.upgraded", { from: props.from, to: CURRENT_VERSION })}
         </text>
       </box>
-      {/* Long-content dialogs handle their own overflow: flexShrink={1} fits
-          the card's maxHeight, the scrollbox owns the scrolling. */}
       <scrollbox
         ref={(r: ScrollBoxRenderable | null) => {
           scrollRef.current = r
@@ -151,7 +122,6 @@ export function WhatsNewDialogView(props: {
   )
 }
 
-/** `replace`, not `push`: it arrives on boot with nothing underneath to return to. */
 function show(
   dialog: DialogContext,
   opts: { from: string; onClosed: () => void; fetchNotes?: typeof fetchReleaseNotesRange },
@@ -164,8 +134,6 @@ function show(
         {...(opts.fetchNotes ? { fetchNotes: opts.fetchNotes } : {})}
       />
     ),
-    // Fires on every route out (q, esc, ctrl+c, backdrop click), so the host
-    // clears its one-shot state exactly once.
     opts.onClosed,
   )
   dialog.setSize("medium")
@@ -173,11 +141,9 @@ function show(
 
 const WhatsNewDialog = { show }
 
-/** Hand the boot-time "you just upgraded" signal to the dialog stack, once. */
 export function useWhatsNewDialog(
   from: string | null,
   onClosed: () => void,
-  /** Seam for the render track, which must not reach api.github.com. */
   fetchNotes?: typeof fetchReleaseNotesRange,
 ): void {
   const dialog = useDialog()

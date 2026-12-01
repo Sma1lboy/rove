@@ -1,14 +1,8 @@
-/**
- * Theme-package manifest types: a theme (`defs` + `theme` palette, or `extends`) plus the parts only
- * some clients draw (`layout`, `slots`, `engineColors`). Validation lives in `./manifest.ts`.
- */
-
 import type { ModNode } from "@sma1lboy/rove-daemon/plugins/mod-tree"
 import type { ColorValue, ThemeJson } from "../theme-data.ts"
 import type { SlotDataKind } from "./slot-data.ts"
 import type { ThemeSlotId } from "./slots.ts"
 
-/** The manifest file inside `~/.rove/themes/<name>/`. */
 export const THEME_PACKAGE_FILE = "theme.json"
 
 export const THEME_FRAMES = ["flush", "cards"] as const
@@ -38,7 +32,6 @@ export interface ThemeLayout {
   readonly radiusXs?: number
   readonly density?: ThemeDensity
   readonly railWidth?: number
-  /** The right column's width while the package fills `panel.frame`. */
   readonly panelWidth?: number
   readonly borderStyle?: ThemeBorderStyle
   readonly statusBar?: ThemeStatusBarMode
@@ -53,17 +46,13 @@ export interface ThemeSlotSpec {
   readonly hidden?: boolean
   readonly surface?: ThemeSlotSurface
   readonly variant?: ThemeSlotVariant
-  /** Extra data the slot's component reads (`slot-data.ts`); each kind is fetched only while a slot names it. */
   readonly data?: readonly SlotDataKind[]
 }
 
-/** A theme JSON that also carries layout, slot layouts and components. `theme` is always the resolved palette. */
 export interface ThemePackageManifest extends ThemeJson {
   readonly description?: string
   readonly author?: string
-  /** Bundled or plain user theme whose palette this package uses instead of declaring its own. */
   readonly extends?: string
-  /** Per-engine tint keyed by engine id (or `"default"`); values use the palette's `defs`. */
   readonly engineColors?: Readonly<Record<string, ColorValue>>
   readonly layout?: ThemeLayout
   readonly slots?: Readonly<Partial<Record<ThemeSlotId, ThemeSlotSpec>>>
@@ -78,7 +67,6 @@ export type ThemePackageValidateResult =
   | { readonly ok: true; readonly manifest: ThemePackageManifest }
   | { readonly ok: false; readonly issues: readonly ThemeValidationIssue[]; readonly summary: string }
 
-/** True when a loaded theme brings parts beyond its palette. */
 export function isThemePackage(theme: ThemeJson): theme is ThemePackageManifest {
   return "layout" in theme || "slots" in theme || "engineColors" in theme
 }

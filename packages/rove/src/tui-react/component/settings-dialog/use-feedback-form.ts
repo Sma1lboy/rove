@@ -1,5 +1,3 @@
-/** The Feedback section's form: draft, status line, and filing it as an issue. */
-
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { submitFeedback } from "@sma1lboy/rove-core/lib/feedback.ts"
 import { useRef, useState } from "react"
@@ -11,7 +9,6 @@ export function useFeedbackForm(onSent: () => void) {
   const [title, setTitleRaw] = useState("")
   const [body, setBodyRaw] = useState("")
   const [status, setStatus] = useState({ text: "", warn: false })
-  // A second Enter while gh is filing would open a duplicate public issue.
   const sending = useRef(false)
   const show = (text: string, warn = false) => setStatus({ text, warn })
 
@@ -26,7 +23,6 @@ export function useFeedbackForm(onSent: () => void) {
     try {
       const result = await submitFeedback({ title, body })
       if (!result.filed) {
-        // The draft stays in the form; the prefilled link is the way out.
         show(t("settings.feedback.notFiled", { hint: result.hint, url: result.url }), true)
         return
       }
@@ -41,7 +37,6 @@ export function useFeedbackForm(onSent: () => void) {
     }
   }
 
-  // An edit clears the last status: it described the draft before this one.
   const setTitle = (v: string) => {
     setTitleRaw(v)
     show("")

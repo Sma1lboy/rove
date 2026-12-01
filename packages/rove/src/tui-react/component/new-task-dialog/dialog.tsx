@@ -1,12 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The new-task form's JSX shell (a page: `./index.tsx`). Three sibling sub-tabs share one frame
- * (Existing / New Repo / Adopt), a chip row switched with Ctrl+[ / Ctrl+] or
- * ←/→ while focused; the engine selector cycles with ctrl+e. All state, effects,
- * commit paths and key bindings live in `./view-model.ts` (pure helpers in
- * `state.ts`/`clone.ts`); the tab bodies live in `./tab-*.tsx`. Every
- * user-visible string resolves through `useT()`.
- */
 
 import { TextAttributes } from "@opentui/core"
 import { DEFAULT_BASE_REF } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
@@ -45,7 +37,6 @@ export function NewTaskDialogView(props: NewTaskDialogProps) {
   const t = useT()
   const padX = useDialogPaddingX()
   const vm = useNewTaskViewModel(props)
-  // The sky is decoration: it shows where the composer fits under it, and gives way to an open picker.
   const pickerOpen = vm.field !== "prompt" && vm.field !== "confirm"
   const plateFits = useTerminalSize().height >= PLATE_ROWS + (pickerOpen ? 26 : 18)
 
@@ -56,7 +47,6 @@ export function NewTaskDialogView(props: NewTaskDialogProps) {
   }
 
   const composer = vm.tab === "existing"
-  /** In the composer layout a field is a chip until it has focus. */
   const shown = (field: string) => !composer || vm.field === field
 
   const modeSection = shown("tabs") ? (
@@ -91,7 +81,6 @@ export function NewTaskDialogView(props: NewTaskDialogProps) {
       />
     </DialogSection>
   ) : null
-  // Model and effort come from the engine's registry entry and show only for engines that declare them.
   const modelSection =
     vm.modelVisible && shown("model") ? (
       <ModelSection
@@ -130,8 +119,6 @@ export function NewTaskDialogView(props: NewTaskDialogProps) {
       <FailureHint hint={t("newTask.retryHint")} />
     </box>
   ) : null
-  // Enter's caption follows the focused stop: it commits on the first message
-  // and on Create, toggles the row on a pick list, and walks the form elsewhere.
   const legend = (
     <DialogFooter paddingBottom={0}>
       {t("newTask.legend", {
@@ -162,8 +149,6 @@ export function NewTaskDialogView(props: NewTaskDialogProps) {
     )
     return (
       <box paddingLeft={padX} paddingRight={padX} paddingBottom={1} gap={0} flexGrow={1} overflow="hidden">
-        {/* The pane's empty space sits above the composer; a focused chip's
-            picker opens into it, so the composer never moves. */}
         <box flexGrow={1} flexShrink={1} minHeight={0} justifyContent="center" alignItems="center" overflow="hidden">
           {plateFits ? <CelestialPlate /> : null}
           <text fg={theme.primary} attributes={TextAttributes.BOLD} wrapMode="none">
@@ -190,12 +175,10 @@ export function NewTaskDialogView(props: NewTaskDialogProps) {
               onInput={(v: string) => vm.setPrompt(v)}
               onSubmit={() => vm.commitExisting()}
             />
-            {/* Create sits on the box's last row, under a two-row gap. */}
             <box height={2} flexShrink={0} />
             {create}
           </DialogField>
         )}
-        {/* Wraps by whole groups: a long repo name pushes the engine chips to a second row rather than off the edge. */}
         <box flexDirection="row" flexWrap="wrap" justifyContent="space-between" columnGap={1} flexShrink={0}>
           <box flexDirection="row" columnGap={1} flexShrink={0}>
             {chip("repo", vm.noFolder ? t("newTask.chooseFolder") : splitRepoRow(vm.repo.trim()).base)}

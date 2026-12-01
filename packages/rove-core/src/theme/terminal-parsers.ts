@@ -1,9 +1,3 @@
-/**
- * Zero-dependency parsers for local terminal emulator config formats:
- * Ghostty and Kitty line parsers plus shared partial-scheme helpers; Alacritty TOML
- * and WezTerm Lua/TOML live in `./terminal-toml-lua` and are re-exported here.
- */
-
 import { normalizeHex } from "./hex"
 
 export {
@@ -18,7 +12,6 @@ export interface PartialTerminalScheme {
   foreground?: string
   cursor?: string
   fontFamily?: string
-  /** ANSI 0–15; unset slots are `undefined`. */
   ansi: Array<string | undefined>
 }
 
@@ -44,7 +37,6 @@ export function mergePartialSchemes(
   }
 }
 
-/** `#rgb`, `#rrggbb`, `#rrggbbaa`, `0xrrggbb` or bare `rrggbb`, as `#rrggbb`. */
 export function parseSchemeColor(raw: string): string | null {
   const trimmed = raw.trim().replace(/^["']|["']$/g, "")
   const token = (trimmed.split(/\s+/)[0] ?? "").replace(/^["']|["']$/g, "")
@@ -55,11 +47,9 @@ export function parseSchemeColor(raw: string): string | null {
   return normalizeHex(token.startsWith("#") ? token : `#${token}`)
 }
 
-/** Clean a raw font-family value; returns `undefined` for empty, `auto`, or unsafe strings. */
 export function cleanFontFamily(raw: string): string | undefined {
   let value = raw.trim()
   if (!value) return undefined
-  // Kitty's newer syntax: `font_family family="JetBrains Mono" postscript_name=...`
   const kittyFamily = /(?:^|\s)family=(?:"([^"]+)"|'([^']+)'|([^\s]+))/.exec(value)
   if (kittyFamily) {
     value = (kittyFamily[1] ?? kittyFamily[2] ?? kittyFamily[3] ?? "").trim()
@@ -82,7 +72,6 @@ export interface GhosttyParseResult {
   readonly themeSpec?: string
 }
 
-/** Parse Ghostty `key = value` config, collecting colors, font-family, `config-file`, and `theme`. */
 export function parseGhosttyConfig(text: string): GhosttyParseResult {
   const scheme = emptyPartialScheme()
   const configFiles: string[] = []
@@ -95,7 +84,6 @@ export function parseGhosttyConfig(text: string): GhosttyParseResult {
     const key = line.slice(0, eq).trim().toLowerCase()
     const value = line.slice(eq + 1).trim()
     if (key === "config-file") {
-      // Optional includes start with `?` in Ghostty.
       const path = value
         .replace(/^["']|["']$/g, "")
         .replace(/^\?/, "")
@@ -111,7 +99,6 @@ export function parseGhosttyConfig(text: string): GhosttyParseResult {
     if (key === "font-family") {
       const family = cleanFontFamily(value)
       if (!value || value === '""' || value === "''") {
-        // Ghostty resets accumulated font-family entries with an empty assignment.
         scheme.fontFamily = undefined
       } else if (family && !scheme.fontFamily) {
         scheme.fontFamily = family
@@ -136,10 +123,6 @@ export function parseGhosttyConfig(text: string): GhosttyParseResult {
   return { scheme, configFiles, themeSpec }
 }
 
-/**
- * Ghostty's `theme` value can be a plain name (`Catppuccin Mocha`) or a split spec
- * (`dark:Catppuccin Mocha,light:Catppuccin Latte`). Returns the dark name first when split.
- */
 export function ghosttyThemeName(spec: string): { dark?: string; light?: string } {
   if (!spec.includes(":")) return { dark: spec.trim() || undefined }
   let dark: string | undefined
@@ -161,7 +144,6 @@ export interface KittyParseResult {
   readonly includes: readonly string[]
 }
 
-/** Parse Kitty `key value` config, collecting colors, font_family, and `include` directives. */
 export function parseKittyConfig(text: string): KittyParseResult {
   const scheme = emptyPartialScheme()
   const includes: string[] = []

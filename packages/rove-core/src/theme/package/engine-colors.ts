@@ -1,8 +1,3 @@
-/**
- * `engineColors` validation and resolution for theme packages, in the theme colour grammar
- * (hex, `rgb()`/`rgba()`, a `defs` ref, or a `{ dark, light }` pair).
- */
-
 import { isObject } from "../../lib/is-object.ts"
 import { isRgbLiteral, parseRgbLiteral } from "../color-literal.ts"
 import { isHex } from "../schema.ts"
@@ -105,7 +100,6 @@ export function validateEngineColors(
   return out
 }
 
-/** Resolve `engineColors` for a mode into engine id -> color string. */
 export function resolveEngineColors(
   manifest: {
     readonly defs?: Readonly<Record<string, string>>

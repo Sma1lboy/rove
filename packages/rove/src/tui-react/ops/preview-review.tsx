@@ -1,14 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Diff review overlay for the preview tab: line cursor over the unified
- * `<diff>`, range select, note dialog, send-all. Pure logic lives in
- * `src/tui/ops/diff-comments.ts`; this file owns React state, bindings, and
- * imperative paint/scroll on the DiffRenderable.
- *
- * PROPOSED chords (owner sign-off pending): j/k/down/up cursor · v range ·
- * c note · s send-all · x drop note. Active only while the diff tab has
- * workspace focus.
- */
 
 import type { DiffRenderable, RGBA } from "@opentui/core"
 import { CodeRenderable } from "@opentui/core"
@@ -34,7 +24,6 @@ import { useBindings } from "../lib/keymap"
 import { useLatest } from "../lib/use-latest"
 import { useDialog } from "../ui/dialog"
 
-/** The review chords as the footer names them: the live first chord of each (down/up for the cursor). */
 function reviewKeyCaps(): Record<string, string> {
   const first = (id: string, count = 1): string =>
     (findBinding(`diff.review.${id}`)?.keys ?? []).slice(0, count).join("/") || "—"
@@ -48,7 +37,6 @@ function reviewKeyCaps(): Record<string, string> {
   }
 }
 
-/** The DiffRenderable's scrollable code child, found via the child tree (the direct handle is TS-private). */
 function findCodeRenderable(diff: DiffRenderable): CodeRenderable | null {
   const stack = [...diff.getChildren()]
   while (stack.length > 0) {
@@ -60,13 +48,11 @@ function findCodeRenderable(diff: DiffRenderable): CodeRenderable | null {
 }
 
 function paintColor(kind: ReviewPaintKind, theme: Theme): { gutter: RGBA; content?: RGBA } {
-  // No `content` → opentui darkens the gutter color for the row bg.
   if (kind === "cursor") return { gutter: theme.focusAccent, content: theme.backgroundElement }
   if (kind === "range") return { gutter: theme.focusAccent }
   return { gutter: theme.warning }
 }
 
-/** Restore built-in diff coloring (as `buildUnifiedView` computes it); `clearLineColor` would strip it. */
 function restoreRowColor(diff: DiffRenderable, row: DiffRow | undefined, index: number): void {
   if (!row) {
     diff.clearLineColor(index)
@@ -81,11 +67,9 @@ function restoreRowColor(diff: DiffRenderable, row: DiffRow | undefined, index: 
   diff.setLineColor(index, config)
 }
 
-/** Inert when `review` is absent (standalone `rove ops --preview`) or no diff is showing. */
 export function useDiffReview(args: {
   review: DiffReviewApi | undefined
   relPath: string
-  /** Lets `send` mark a note whose path the branch no longer has. */
   worktree: string
   diffText: string | null
   focused: boolean
@@ -94,9 +78,7 @@ export function useDiffReview(args: {
   const dialog = useDialog()
   const { theme } = useTheme()
   const t = useT()
-  // The footer names the live chords: re-render when the keymap reloads.
   useKeymapVersion()
-  // A refused send must toast: the alternate screen hides the console.
   const notif = useNotifications()
 
   const rows = useMemo(() => (args.diffText ? unifiedDiffRows(args.diffText) : []), [args.diffText])
@@ -105,14 +87,12 @@ export function useDiffReview(args: {
 
   const [cursor, setCursor] = useState(0)
   const [anchor, setAnchor] = useState<number | null>(null)
-  // A different diff is a different row list — reset the cursor/range.
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally keyed on the diff identity (text + path), not on values the body reads.
   useEffect(() => {
     setCursor(0)
     setAnchor(null)
   }, [args.diffText, args.relPath])
 
-  /* --------- imperative paint + cursor-follow scroll --------- */
   const paintedRef = useRef<ReadonlyMap<number, ReviewPaintKind>>(new Map())
   function paint(): void {
     const diff = args.diffRef.current
@@ -132,13 +112,10 @@ export function useDiffReview(args: {
   useEffect(() => {
     if (!enabled) return
     paintRef.current()
-    // ponytail: the async syntax highlight rebuilds the view and wipes line
-    // colors; one delayed repaint covers it, later keystrokes repaint anyway.
     const timer = setTimeout(() => paintRef.current(), 250)
     return () => clearTimeout(timer)
   }, [enabled, rows, cursor, anchor, comments, args.relPath, theme])
 
-  /* --------- note dialog --------- */
   async function promptNote(): Promise<void> {
     const review = args.review
     const range = commentRange(rows, cursor, anchor)
@@ -156,7 +133,6 @@ export function useDiffReview(args: {
     setAnchor(null)
   }
 
-  /* --------- bindings (PROPOSED — see file header) --------- */
   const moveCursor = (delta: number): void => {
     if (rows.length === 0) return
     setCursor((c) => Math.max(0, Math.min(c + delta, rows.length - 1)))
@@ -168,7 +144,6 @@ export function useDiffReview(args: {
     notif.notify({ kind: "error", taskId: "", tabId: "", title: t("ops.preview.review.sendNoEngine") })
   }
 
-  /** Drop the note the cursor sits inside. */
   function dropNoteAtCursor(): void {
     const note = commentAtRow(rows, cursor, comments, args.relPath)
     if (note) args.review?.remove(note.id)
@@ -176,7 +151,6 @@ export function useDiffReview(args: {
 
   useBindings(() => ({
     enabled: enabled && args.focused,
-    // Even slots of the cursor chords move down, odd ones up (SLOT_CONTRACTS).
     bindings: bindByIds({
       "diff.review.cursor": (_evt, slot) => moveCursor((slot ?? 0) % 2 === 0 ? 1 : -1),
       "diff.review.range": () => setAnchor((a) => (a == null ? cursor : null)),
@@ -186,11 +160,8 @@ export function useDiffReview(args: {
     }),
   }))
 
-  /* --------- footer --------- */
   const unsent = unsentComments(comments).length
-  // Per-file, matching the per-file paint.
   const here = comments.filter((c) => c.filePath === args.relPath).length
-  // Opaque background: the diff behind showed through the row's spaces.
   const footer = enabled ? (
     <box
       flexDirection="row"
@@ -206,9 +177,6 @@ export function useDiffReview(args: {
           : t("ops.preview.review.countElsewhere", { here, total: comments.length, unsent })}
       </text>
       <text fg={theme.textMuted} wrapMode="none">
-        {/* The review chords need this pane focused; opening a diff
-            deliberately does not steal focus, so until it has focus the hint
-            says how to get there rather than listing keys that do nothing. */}
         {args.focused ? t("ops.preview.review.keysHint", reviewKeyCaps()) : t("ops.preview.review.focusHint")}
       </text>
     </box>

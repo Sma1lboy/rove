@@ -1,19 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * WorktreesPage — every git worktree across saved projects, rove-managed or
- * not, with managed/age/dirty/pushed badges.
- *
- * Delete defers to the daemon's gate (`GitWorktreeManager.remove`): a clean
- * worktree deletes on one confirm; a dirty one fails the first attempt and
- * surfaces a second, more severe confirm before retrying with `force: true`.
- * No client-side dirty check.
- *
- * Delete is optimistic: `git worktree remove` with a populated `node_modules`
- * takes seconds, so the row hides on confirm and any failure restores it.
- *
- * Loading follows the async canon (`src/tui-react/history/host.tsx`): a
- * `reloadTick`-keyed effect with an effect-local `disposed` flag.
- */
 
 import { TextAttributes } from "@opentui/core"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -37,7 +22,6 @@ function flattenRows(projects: readonly WorktreeProject[]): readonly WorktreeAud
   return projects.flatMap((p) => p.worktrees)
 }
 
-/** Match a worktree row's path to a tracked task id (loose realpath tolerance). */
 function taskIdForPath(orch: RemoteOrchestrator, wtPath: string): string | undefined {
   const norm = (p: string): string => p.replace(/^\/private\//, "/")
   return orch.listTasks().find((task) => task.worktreePath && samePath(norm(task.worktreePath), norm(wtPath)))?.id
@@ -49,10 +33,6 @@ export function WorktreesPage(props: { orchestrator: RemoteOrchestrator | null; 
   const t = useT()
   const notif = useNotifications()
 
-  /**
-   * Action outcomes as toasts: under the alternate screen `console.error` is
-   * invisible. Empty taskId/tabId — the page isn't scoped to a chat tab.
-   */
   function notifyError(message: string): void {
     notif.notify({ kind: "error", taskId: "", tabId: "", title: message })
   }
@@ -67,9 +47,6 @@ export function WorktreesPage(props: { orchestrator: RemoteOrchestrator | null; 
   const [reloadTick, setReloadTick] = useState(0)
   const refetch = (): void => setReloadTick((tick) => tick + 1)
 
-  // Two-phase load: local signals paint instantly; the full pass (ls-remote +
-  // gh PR states, seconds on a slow remote) swaps in later. `fullLanded` stops
-  // a late fast pass overwriting richer rows.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reloadTick is a TRIGGER — the effect body doesn't read it.
   useEffect(() => {
     let disposed = false
@@ -85,22 +62,17 @@ export function WorktreesPage(props: { orchestrator: RemoteOrchestrator | null; 
       .then((rows) => {
         if (!disposed && !fullLanded) setProjects(rows)
       })
-      .catch(() => {
-        /* fast pass is best-effort; the full pass below still runs */
-      })
+      .catch(() => {})
     void orch
       .listWorktrees()
       .then((rows) => {
         fullLanded = true
         if (disposed) return
         setProjects(rows)
-        // Unhide only confirmed-gone paths; a still-listed one is in flight or
-        // failed, and the catch path un-hides those.
         const live = new Set(flattenRows(rows).map((r) => r.path))
         setRemovingPaths((paths) => paths.filter((p) => live.has(p)))
       })
       .catch((err: unknown) => {
-        // With rows on screen, a failed read is invisible; with none, it IS the page.
         if (disposed || fullLanded) return
         setLoadError(err instanceof Error ? err.message : String(err))
       })
@@ -109,9 +81,7 @@ export function WorktreesPage(props: { orchestrator: RemoteOrchestrator | null; 
     }
   }, [props.orchestrator, reloadTick])
 
-  // Paths with a delete in flight: hidden, restored if the daemon call fails.
   const [removingPaths, setRemovingPaths] = useState<readonly string[]>([])
-  /** Both reads failing used to leave the page on its loading line forever. */
   const [loadError, setLoadError] = useState<string | null>(null)
   const visibleProjects = (projects ?? []).map((p) => ({
     ...p,
@@ -120,27 +90,20 @@ export function WorktreesPage(props: { orchestrator: RemoteOrchestrator | null; 
   const flatRows = flattenRows(visibleProjects)
 
   const [cursor, setCursor] = useState(0)
-  // Re-clamp whenever the row count changes.
   useEffect(() => {
     setCursor((c) => clampCursor(c, flatRows.length))
   }, [flatRows.length])
-  // Two-line rows in a scrolling page: keep the cursor in frame.
   const follow = useCursorFollow(cursor)
 
   const [busyPath, setBusyPath] = useState<string | null>(null)
 
-  /** Hide the row, run the daemon delete in the background, restore on failure. */
   async function deleteInBackground(row: WorktreeAuditRow, force: boolean): Promise<void> {
     const orch = props.orchestrator
     if (!orch) return
     setRemovingPaths((paths) => [...paths, row.path])
     try {
       const residue = await orch.removeWorktree(row.path, force)
-      // Deregistered but the directory stayed: not an error, but the only
-      // place the leftover path is ever named.
       if (residue) notifyNeedsInput(t("worktrees.delete.residue", { path: residue.path, reason: residue.reason }))
-      // Path stays in `removingPaths`: refetch is async, and dropping it here
-      // would flash the dead row back until the fresh list lands.
       refetch()
     } catch (err) {
       setRemovingPaths((paths) => paths.filter((p) => p !== row.path))
@@ -185,14 +148,11 @@ export function WorktreesPage(props: { orchestrator: RemoteOrchestrator | null; 
       console.error("[rove worktrees] land refused: no tracked task for", row.path)
       return
     }
-    // Landing is shared (`workspace/land-task-action.ts`); the page adds the
-    // busy row and a refetch, since landing removes the worktree.
     setBusyPath(row.path)
     try {
       await landTaskAction(
         {
           orchestrator: orch,
-          // Rendered by `landTaskAction` (destination + commit count).
           confirm: (body) =>
             DialogConfirm.show(
               dialog,
@@ -247,7 +207,6 @@ export function WorktreesPage(props: { orchestrator: RemoteOrchestrator | null; 
     return <text fg={theme.textMuted}> {t("worktrees.badge.remoteUnknown")}</text>
   }
 
-  /** Staleness badge (`orchestrator/worktree/staleness.ts`); `dirty` and `fresh` don't repeat here. */
   function verdictBadge(row: WorktreeAuditRow): ReactNode {
     if (row.verdictReason === "dirty" || row.verdictReason === "fresh") return null
     const fg = row.verdict === "merged" ? theme.success : row.verdict === "stale" ? theme.warning : theme.accent
@@ -297,7 +256,6 @@ export function WorktreesPage(props: { orchestrator: RemoteOrchestrator | null; 
                 project.worktrees.map((row, i) => {
                   const absoluteIndex = base + i
                   const isCursor = absoluteIndex === cursor
-                  // Shared cursor chrome; `▸` is reserved for "collapsed".
                   const chrome = resolveRowSelectionChrome(theme, { cursor: isCursor })
                   return (
                     <box
@@ -316,10 +274,6 @@ export function WorktreesPage(props: { orchestrator: RemoteOrchestrator | null; 
                         </text>
                         {row.roveManaged ? <text fg={theme.textMuted}> {t("worktrees.badge.roveManaged")}</text> : null}
                         {row.dirty === true ? <text fg={theme.warning}> {t("worktrees.badge.dirty")}</text> : null}
-                        {/* `null` = the status probe FAILED. It reads as its own
-                            badge, not as the absence of "dirty": a worktree whose
-                            git answers "Permission denied" still holds whatever it
-                            held, and this row is where a user decides to delete it. */}
                         {row.dirty === null ? (
                           <text fg={theme.textMuted}> {t("worktrees.badge.dirtyUnknown")}</text>
                         ) : null}

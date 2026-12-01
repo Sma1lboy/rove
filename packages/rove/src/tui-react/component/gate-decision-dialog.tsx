@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Answer a task's question (a decision gate): pick one of its options (the
- * recommended one is marked and preselected), optionally add a note, enter
- * sends. A question without options is a note-only dialog. Built from the
- * status picker's `PickerList` and the rename dialog's field, not a new control.
- */
 
 import type { GateInboxDetail } from "@sma1lboy/rove-daemon/daemon/contracts"
 import { useState } from "react"
@@ -18,7 +12,6 @@ import { DialogField, DialogFooter, DialogHeader, DialogSection } from "../ui/di
 import { INPUT_SCROLL } from "../ui/input-scroll"
 import { PickerList } from "./new-task-dialog/picker-list"
 
-/** Context is the asking task's own prose; clip it so the dialog stays one screen. */
 const CONTEXT_MAX_CHARS = 400
 
 export interface GateAnswerInput {
@@ -66,8 +59,6 @@ export function GateDecisionDialogView(props: {
     if (hasOptions) setField((f) => (f === "options" ? "note" : "options"))
   }
 
-  // The option list has no input cursor or onSubmit, so only while it is
-  // focused does it claim up/down and enter; the note field keeps its own.
   useBindings(() => ({
     bindings: [
       { key: "tab", cmd: toggleField },
@@ -82,7 +73,6 @@ export function GateDecisionDialogView(props: {
     ],
   }))
 
-  // Six options at most (the daemon's cap), so the list never needs a window.
   const window: PickerWindow = { items: options.map((o) => o.key), start: 0, total: options.length }
   const rows = options.map((option) => ({
     key: option.key,
@@ -154,7 +144,6 @@ export function GateDecisionDialogView(props: {
   )
 }
 
-/** Open the dialog and resolve with the answer — `undefined` on cancel. */
 function show(
   dialog: DialogContext,
   opts: { gate: GateInboxDetail; taskTitle: string },

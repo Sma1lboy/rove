@@ -1,11 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * ModsPage — every open mod pane, drawn natively from the element tree the
- * daemon validated (`plugins/mod-host.ts`). The web draws the same trees with
- * DOM elements; this file is the OpenTUI half of that one vocabulary. A press
- * or a submitted field goes back to the mod, which redraws; nothing here holds
- * mod state except what the user is typing into a field.
- */
 
 import { TextAttributes } from "@opentui/core"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -47,7 +40,6 @@ function toneColor(tone: ModTone | undefined, theme: Theme): Theme["text"] {
   }
 }
 
-/** Two panes may reuse a key; a draft belongs to one field. */
 function draftKey(ref: ModControlRef): string {
   return `${ref.plugin}/${ref.pane}/${ref.key}`
 }
@@ -56,19 +48,15 @@ interface TreeProps {
   readonly node: ModNode
   readonly pane: ModPaneView
   readonly cursor: ModControlRef | null
-  /** Page focus: only then does the cursor's field take the keyboard. */
   readonly focused: boolean
   readonly theme: Theme
   readonly onPress: (ref: ModControlRef) => void
   readonly onSubmit: (ref: ModControlRef, value: string) => void
   readonly onFocusControl: (ref: ModControlRef) => void
-  /** What the user has typed per field (see draftKey) since it was last drawn. */
   readonly drafts: Map<string, string>
-  /** Bumped by every submit. */
   readonly epoch: number
 }
 
-/** One element → OpenTUI. Spacing steps are cells; a box's flex is Yoga's. */
 function ModTree(props: TreeProps): ReactNode {
   const { node, theme } = props
   if (node.type === "text") {
@@ -85,8 +73,6 @@ function ModTree(props: TreeProps): ReactNode {
       <box flexShrink={0} flexGrow={1} minWidth={12} backgroundColor={theme.backgroundElement}>
         <input
           {...INPUT_SCROLL}
-          // Remounted on a submit (empties it) or a new `value` from the mod; typing in
-          // other fields survives because it is read back from `drafts`.
           key={`${node.value ?? ""}#${props.epoch}`}
           value={props.drafts.get(draftKey(ref)) ?? node.value ?? ""}
           placeholder={node.placeholder ?? ""}
@@ -106,7 +92,6 @@ function ModTree(props: TreeProps): ReactNode {
         flexShrink={0}
         wrapMode="none"
         fg={toneColor(node.tone ?? "info", theme)}
-        // The house focus mark (see the dialogs' selector fields).
         attributes={focused ? TextAttributes.BOLD | TextAttributes.UNDERLINE : TextAttributes.BOLD}
         onMouseUp={(e: { stopPropagation(): void }) => {
           e.stopPropagation()
@@ -126,7 +111,6 @@ function ModTree(props: TreeProps): ReactNode {
       {...(node.border ? { ...FRAME, borderColor: theme.border } : {})}
     >
       {node.children.map((child, i) => (
-        // Children carry no stable id; position is the identity a redraw keeps.
         // biome-ignore lint/suspicious/noArrayIndexKey: see above
         <ModTree key={i} {...props} node={child} />
       ))}
@@ -183,8 +167,6 @@ export function ModsPage(props: { orchestrator: RemoteOrchestrator; focused: boo
     report(ref, props.orchestrator.submitMod(ref.plugin, ref.pane, ref.key, value))
   }
 
-  // In a field, letters are typing: only movement and esc stay page keys, and
-  // enter belongs to the field's own submit.
   const inField = cursor?.kind === "input"
 
   useBindings(() => ({

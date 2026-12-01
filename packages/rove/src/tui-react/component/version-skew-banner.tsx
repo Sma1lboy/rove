@@ -1,30 +1,10 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The workspace's top-of-window daemon banners. A banner earns its place only
- * for a condition that persists until someone acts.
- *
- * {@link VersionSkewBanner} — amber; the daemon runs a different build than
- * this process. Auto-hides once that clears. The hint offers the one chord
- * that fixes it, falling back to the two commands only when the chord is
- * unbound.
- *
- * {@link StaleInstallBanner} — red; this process runs from a deleted install
- * and can never start a daemon again. The action is reinstalling.
- *
- * {@link SkillBanner} — accent; an engine set up here has no Rove agent skill.
- * Not dismissible: it stays until the skill is installed. Clicking it installs.
- *
- * Do NOT add a socket-disconnect banner: Rove works with the daemon down and
- * the reconnect loop recovers most drops in under a second, so there is
- * nothing to act on.
- */
 
 import { TextAttributes } from "@opentui/core"
 import type { RGBA } from "@opentui/core"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 
-/** One row: the label in the banner's tone, then what to do about it. */
 function BannerStrip(props: { tone: RGBA; title: string; hint: string; onPress?: () => void }) {
   const { theme } = useTheme()
   return (
@@ -43,13 +23,9 @@ function BannerStrip(props: { tone: RGBA; title: string; hint: string; onPress?:
 }
 
 export type VersionSkewBannerProps = {
-  /** True when the daemon is running a different build than this process. */
   stale: boolean
-  /** The daemon's reported build version (e.g. "0.7.3"), or null if unknown. */
   daemonVersion: string | null
-  /** This process's own build version (e.g. "0.7.4"). */
   clientVersion: string
-  /** Live `app.refresh` chord, or null when unavailable/unbound (hint names the commands). */
   refreshChord?: string | null
 }
 
@@ -66,7 +42,6 @@ export function VersionSkewBanner(props: VersionSkewBannerProps) {
 }
 
 export type StaleInstallBannerProps = {
-  /** The reconnect loop's terminal error message, or null while all is well. */
   message: string | null
 }
 
@@ -78,9 +53,7 @@ export function StaleInstallBanner(props: StaleInstallBannerProps) {
 }
 
 export type SkillBannerProps = {
-  /** Engines lacking the skill; empty hides the banner. */
   engines: readonly string[]
-  /** What the last install from the banner could not write. */
   error: string | null
   onInstall: () => void
 }

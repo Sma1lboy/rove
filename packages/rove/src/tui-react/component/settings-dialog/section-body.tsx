@@ -1,8 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Renders the active section component inside the TUI Settings body column.
- * Split out of `index.tsx` so the dialog shell stays focused on state, search, and key dispatch.
- */
 
 import type { UsageSnapshotMap } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"

@@ -1,9 +1,3 @@
-/**
- * The fill a clickable row wears under the pointer: halfway from the rail's surface to the cursor
- * row's tint, so a hovered row never reads as the cursor's. Transparent mode has no fills, so the
- * row says it with `hovered` instead (a quiet marker, a brighter label).
- */
-
 import type { RGBA } from "@opentui/core"
 import { useState } from "react"
 import { mixInk } from "../../tui/lib/breathe"

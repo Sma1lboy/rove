@@ -1,11 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * React/OpenTUI adapter for prefix-tap presentation.
- *
- * The dispatcher-owned prefix guide is the only interaction state for badges.
- * Settings changes only whether the complete guide is accompanied by local
- * control badges.
- */
 
 import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import { prefixHudState } from "@sma1lboy/rove-client/keys/prefix-hud.ts"
@@ -52,14 +45,12 @@ export function ShortcutRevealProvider(props: { readonly children: ReactNode }) 
   return <ShortcutRevealContext.Provider value={value}>{props.children}</ShortcutRevealContext.Provider>
 }
 
-/** Display-only keycap anchored by a `position="relative"` click target. */
 export function ShortcutRevealBadge(props: { readonly bindingId: string; readonly cover?: boolean }) {
   const { activeSurface } = useShortcutRevealPresentation()
   if (activeSurface !== "local") return null
   return <ActiveShortcutRevealBadge bindingId={props.bindingId} cover={props.cover} />
 }
 
-/** Subscribe to live keymap changes only during the short reveal window. */
 function ActiveShortcutRevealBadge(props: { readonly bindingId: string; readonly cover?: boolean }) {
   const { theme } = useTheme()
   useKeymapVersion()

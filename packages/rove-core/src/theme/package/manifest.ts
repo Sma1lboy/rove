@@ -1,11 +1,3 @@
-/**
- * Strict validator for a theme package's `theme.json`: the palette goes through the plain-theme
- * validator (`../schema.ts`), slot trees through the Mods element-tree validator.
- *
- * Unknown keys and invalid types reject the whole manifest with exact paths and reasons, so every
- * client falls back to the default theme and can show what to fix.
- */
-
 import { type ModNode, validateModTree } from "@sma1lboy/rove-daemon/plugins/mod-tree"
 import { isObject } from "../../lib/is-object.ts"
 import { validateTheme } from "../schema.ts"
@@ -30,7 +22,6 @@ export * from "./types.ts"
 
 const COMPONENT_PATH_RE = /^components\/[A-Za-z0-9._/-]+\.(?:tsx|ts|jsx|js)$/
 
-/** A file a package may carry: under `components/`, a script extension, no `..` segment. */
 export function isComponentPath(path: string): boolean {
   return COMPONENT_PATH_RE.test(path) && !path.split("/").includes("..")
 }
@@ -284,10 +275,6 @@ function optionalText(
   return undefined
 }
 
-/**
- * Validate a parsed package `theme.json`, returning every error with its exact path. `baseTheme`
- * resolves `extends` (a bundled or plain user theme); a package has one palette, its own or that one.
- */
 export function validateThemePackage(
   raw: unknown,
   baseTheme: (name: string) => ThemeJson | undefined = () => undefined,

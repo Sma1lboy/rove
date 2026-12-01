@@ -1,15 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * React half of `src/tui/lib/keyboard-hints.ts`:
- *
- *   - `StatusKeyHintBar` / `useStatusKeyHintItems`: the status-bar micro-hint
- *     (`⌃ A commands · F1 help · [settings]`). Every segment is clickable —
- *     clicks don't pass through to the PTY, so they work inside the terminal.
- *
- * No backgroundColor of their own, so they read over transparent themes too
- * (pinned by test/tui-react/keyboard-overlay-theme.test). Chords resolve
- * through the live keymap; `useKeymapVersion()` tracks YAML rebinds.
- */
 
 import { formatChord } from "@sma1lboy/rove-client/keys/chord-glyphs.ts"
 import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
@@ -41,24 +30,15 @@ const EMPTY_HINT_SNAPSHOT: HintSnapshot = { tokens: [], modal: false }
 export type StatusKeyHintItem = {
   text: string
   bindingId?: string
-  /** Mouse activation — the same action the advertised key would run. */
   onPress?: () => void
 }
 
-/**
- * Status-bar hint segments from the live binding stack; empty when nothing
- * truthful is left (hints off, prefix disabled AND help unbound, …).
- */
 export function useStatusKeyHintItems(opts?: { onOpenSettings?: () => void; compact?: boolean }): StatusKeyHintItem[] {
   const t = useT()
   const kv = useOptionalKV()
-  // Reachability depends on focus, keymap and registrations (made in mount
-  // effects, AFTER first render) — subscribe to all three.
   const focus = useOptionalFocus()
   const dialog = useOptionalDialog()
   const keymapVersion = useKeymapVersion()
-  // Read as a plain boolean: `kv` itself must not be an effect dependency
-  // (see the note below).
   const hintsEnabled = keyHintsEnabled(kv?.get(KEY_HINTS_ENABLED_KEY, true))
   const [snapshot, setSnapshot] = useState<HintSnapshot>(EMPTY_HINT_SNAPSHOT)
   const shownRef = useRef(snapshot)
@@ -66,22 +46,12 @@ export function useStatusKeyHintItems(opts?: { onOpenSettings?: () => void; comp
   const dialogDepthRef = useRef(dialog?.stack.length ?? 0)
   enabledRef.current = hintsEnabled
   dialogDepthRef.current = dialog?.stack.length ?? 0
-  // Snapshot AFTER commit, never during render: `enabled` gates read refs
-  // refreshed in CHILD renders, and this hook lives in a parent (the footer),
-  // so a render-time read sees the previous cycle. Effects run children-first.
-  // setState only on a real change: the footer wraps the pane tree, so even a
-  // no-op update costs a root commit, and a looping one is React #185.
   const refresh = useCallback(() => {
     const enabled = enabledRef.current
-    // Modal = barrier OR non-empty dialog stack. The stack fills a render
-    // EARLIER; checking only the barrier leaves one frame with empty
-    // reachability and no modal, and the footer blanks out for good.
     const nextModal = modalActive() || dialogDepthRef.current > 0
     const fresh =
       enabled && !nextModal ? statusHintTokens(currentBindingReachability(), currentPrefixConfiguration().key) : null
     const prev = shownRef.current
-    // Under a modal the reachability walk is empty, so freeze the last
-    // non-modal tokens; the segments go inert below.
     const nextTokens = fresh ?? (enabled ? prev.tokens : [])
     if (
       prev.modal === nextModal &&
@@ -93,8 +63,6 @@ export function useStatusKeyHintItems(opts?: { onOpenSettings?: () => void; comp
     shownRef.current = next
     setSnapshot(next)
   }, [])
-  // Registrations land in mount/unmount effects, a dozen per task switch.
-  // Re-read once after the effect flush instead of re-rendering per bump.
   useEffect(() => {
     let queued = false
     let live = true
@@ -111,14 +79,8 @@ export function useStatusKeyHintItems(opts?: { onOpenSettings?: () => void; comp
       unsubscribe()
     }
   }, [refresh])
-  // The keymap version covers rebinds; focus + dialog stack cover the rest of
-  // what reachability reads. NOT `kv`: KVProvider rebuilds its value on every
-  // `kv.set` anywhere. Depend on the boolean instead.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the deps are INVALIDATION KEYS for live module state `refresh` reads.
   useEffect(refresh, [keymapVersion, focus?.focused, dialog?.stack.length, hintsEnabled])
-  // Click = the advertised key's action; arming goes through the REAL
-  // dispatcher, so the which-key guide accepts a keyboard second stroke.
-  // Inert under a modal: no prefix / second dialog under the open one.
   const actions: Record<StatusHintToken["msg"], (() => void) | undefined> = snapshot.modal
     ? { commands: undefined, sidebar: undefined, help: undefined }
     : {
@@ -126,13 +88,10 @@ export function useStatusKeyHintItems(opts?: { onOpenSettings?: () => void; comp
         sidebar: focus ? () => focus.setFocused("sidebar") : undefined,
         help: dialog ? () => HelpDialog.show(dialog, focus?.focused ?? "sidebar") : undefined,
       }
-  // Compact: chord caps only (`⌃ A · F1`), no [settings] segment.
   const items: StatusKeyHintItem[] = snapshot.tokens.map((tok) => ({
     text: opts?.compact ? formatChord(tok.chord) : t(`hints.status.${tok.msg}`, { key: formatChord(tok.chord) }),
     onPress: actions[tok.msg],
   }))
-  // No glyph: U+2699 ⚙ is East-Asian-Ambiguous width and misaligns per
-  // OS/font. Inert under a modal — Settings must not open under a dialog.
   if (opts?.onOpenSettings && !opts.compact && hintsEnabled) {
     items.push({
       text: `[${t("hints.status.settings")}]`,
@@ -143,7 +102,6 @@ export function useStatusKeyHintItems(opts?: { onOpenSettings?: () => void; comp
   return items
 }
 
-/** The footer's hint row: muted key captions, each mouse-activatable. */
 export function StatusKeyHintBar(props: { onOpenSettings?: () => void; compact?: boolean }) {
   const { theme } = useTheme()
   const items = useStatusKeyHintItems({ onOpenSettings: props.onOpenSettings, compact: props.compact })

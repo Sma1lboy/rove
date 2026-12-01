@@ -1,7 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Search bar and right-column search results for the TUI Settings page.
- */
 
 import { type BoxRenderable, TextAttributes } from "@opentui/core"
 import { useTheme } from "../../context/theme"

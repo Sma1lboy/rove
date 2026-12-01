@@ -1,15 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The detail block under the engine list in Settings → Engines: the focused
- * engine's facts as labelled sentences — where its program is, its launch
- * command, whether it is signed in, how Rove learns its live status (the
- * hooks Rove installs, the completion markers it reads, the screen rules it
- * falls back to), and for a custom engine which adapter it borrows.
- *
- * A missing reporting layer is normal (claude's hooks report everything, so
- * screen rules would be dead code), so only a layer meant to be installed and
- * missing reads as a warning.
- */
 
 import { type RGBA, TextAttributes } from "@opentui/core"
 import type { EngineAccount, EngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
@@ -30,13 +19,10 @@ interface Fact {
 export function EngineDetails(props: {
   name: string
   status: EngineStatus | null
-  /** The detection probe has not landed yet. */
   probing: boolean
   integration: EngineIntegration | null
   commandText: string
-  /** The command is the user's own (an override, or a custom engine). */
   commandIsOwn: boolean
-  /** Custom engines only: the adapter they borrow (`null` = generic). */
   protocol?: { declared: string | null }
 }): ReactNode {
   const { theme } = useTheme()
@@ -158,7 +144,6 @@ function signInLine(
 
 function accountLine(account: EngineAccount, t: T, theme: Theme): { text: string; fg?: RGBA } {
   if (account.kind === "oauth") {
-    // Claude's oauth carries an identity; copilot's and kimi's don't.
     if (!("email" in account)) return { text: t("settings.engines.detail.signedIn") }
     const who = account.email + (account.billingType ? ` (${account.billingType})` : "")
     return { text: t("settings.engines.detail.signedInAs", { who }) }
@@ -192,7 +177,6 @@ function reportingLines(
   } else if (row.hookState === "outdated") {
     lines.push({ text: t("settings.engines.detail.hooksOutdated"), fg: theme.warning })
   } else if (props.status?.binary.found === false) {
-    // Nothing to fix while the engine itself is absent.
     lines.push({ text: t("settings.engines.detail.hooksAwaitEngine"), fg: theme.textMuted })
   } else {
     lines.push({ text: t("settings.engines.detail.hooksMissing"), fg: theme.warning })

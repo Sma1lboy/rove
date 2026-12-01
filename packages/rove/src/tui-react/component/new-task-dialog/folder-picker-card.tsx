@@ -1,13 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Folder picker section for the New task composer, rendered in the native
- * dialog grammar (`DialogSection` + full-width `DialogField` + `PickerList`):
- *   - Saved mode: `Search folders...` -> `No folder`, clean saved folder names
- *     (parent dir muted only when two share a basename), and pinned `+ Open folder…`.
- *   - Folder-browse mode (`+ Open folder…`): directory path in the section hint,
- *     filter input, `..` & subfolders (with `git` tag), and pinned `Use "<dir>"` / `← Back`.
- *   - Path-browse mode (typing `/`, `~/`, `C:\`): verbatim path + matching subfolders.
- */
 
 import { pathLeaf, stripTrailingSlash } from "@sma1lboy/rove-core/lib/path-helpers.ts"
 import { tildify } from "@sma1lboy/rove-core/lib/path-home.ts"
@@ -128,7 +119,6 @@ export function FolderPickerCard({ vm }: { vm: NewTaskVm }) {
     )
   }
 
-  // Saved mode: native DialogSection + DialogField + PickerList
   const openFolderIdx = vm.activeList.length - 1
   const pinnedTop: PinnedPickerRow[] = vm.showNoFolder
     ? [

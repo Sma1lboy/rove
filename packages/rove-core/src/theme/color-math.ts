@@ -1,13 +1,6 @@
-/**
- * Pure colour maths on 8-bit `[r, g, b, a]` tuples: OKLCH, WCAG contrast and
- * per-task ink. No opentui, so the TUI (`tui/lib/breathe.ts`, `task-color.ts`,
- * `tui/context/contrast-guard.ts`) wraps it in RGBA and the web bridge uses it as is.
- */
-
 export type Rgba = readonly [number, number, number, number]
 type Rgb = readonly [number, number, number, ...number[]]
 
-/** OKLCH; `h` in radians. */
 export type Oklch = { l: number; c: number; h: number }
 
 const toLinear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
@@ -43,7 +36,6 @@ function fromOklch(color: Oklch, alpha: number): Rgba {
   return [ch(r), ch(g), ch(b), alpha]
 }
 
-/** `accent` with its OKLCH hue turned by `deg`, lightness and chroma scaled. */
 export function turnHueInts(accent: Rgba, deg: number, lightness = 1, chroma = 1): Rgba {
   const base = toOklch(accent)
   return fromOklch({ l: base.l * lightness, c: base.c * chroma, h: base.h + (deg * Math.PI) / 180 }, accent[3])
@@ -51,7 +43,6 @@ export function turnHueInts(accent: Rgba, deg: number, lightness = 1, chroma = 1
 
 const inGamut = (color: Oklch) => linearRgb(color).every((v) => v >= -1e-4 && v <= 1 + 1e-4)
 
-/** An ink at OKLCH `lightness`, hue `deg`; chroma shrinks until it fits sRGB, so the hue survives. */
 export function inkAtHueInts(deg: number, lightness: number, chroma: number, alpha = 255): Rgba {
   const h = (deg * Math.PI) / 180
   let c = chroma
@@ -61,7 +52,6 @@ export function inkAtHueInts(deg: number, lightness: number, chroma: number, alp
 
 const cuspCache = new Map<number, { l: number; c: number }>()
 
-/** Where hue `deg` peaks in sRGB chroma: yellow near l 0.97, blue near 0.45. Memoized per whole degree. */
 export function oklchCusp(deg: number): { l: number; c: number } {
   const key = Math.round(deg) % 360
   const hit = cuspCache.get(key)
@@ -87,12 +77,10 @@ function srgbChannelToLinear(c: number): number {
   return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
 }
 
-/** WCAG relative luminance (0–1) of an 8-bit RGB triplet. */
 export function relativeLuminance([r, g, b]: Rgb): number {
   return 0.2126 * srgbChannelToLinear(r) + 0.7152 * srgbChannelToLinear(g) + 0.0722 * srgbChannelToLinear(b)
 }
 
-/** WCAG contrast ratio between two 8-bit RGB triplets (≥ 1). */
 export function contrastRatioTriplet(fg: Rgb, bg: Rgb): number {
   const l1 = relativeLuminance(fg)
   const l2 = relativeLuminance(bg)
@@ -137,22 +125,15 @@ function hslToRgb(h: number, s: number, l: number): Rgb {
 
 const MID_HOST_LUMINANCE = 0.5
 
-/**
- * `fg` moved to at least `minRatio` against `bg` (the same tuple if it already
- * clears): HSL lightness moves away from the host, hue and saturation kept.
- */
 export function ensureContrastInts(fg: Rgba, bg: Rgba, minRatio: number): Rgba {
   const fgTriplet: Rgb = [fg[0], fg[1], fg[2]]
   const bgTriplet: Rgb = [bg[0], bg[1], bg[2]]
   if (contrastRatioTriplet(fgTriplet, bgTriplet) >= minRatio) return fg
 
   const [h, s, l] = rgbToHsl(fgTriplet)
-  // A LIGHT host (luminance > 0.5) gets darker text, anything else lighter: darkening on a
-  // mid-tone host would sink the token below the still-opaque dark surfaces.
   const lighten = relativeLuminance(bgTriplet) <= MID_HOST_LUMINANCE
 
   const at = (lightness: number): number => contrastRatioTriplet(hslToRgb(h, s, lightness), bgTriplet)
-  // Binary search for the SMALLEST passing move.
   let lo = lighten ? l : 0
   let hi = lighten ? 1 : l
   for (let i = 0; i < 32; i++) {
@@ -171,31 +152,21 @@ export function ensureContrastInts(fg: Rgba, bg: Rgba, minRatio: number): Rgba {
 
 type HueArc = readonly [number, number]
 
-/** Dark themes: the wheel minus hues that only darken into mud (yellow-green ~94–138°) or glare (cyan ~158–200°). */
 const DARK_HUES: readonly HueArc[] = [
   [0, 93],
   [139, 157],
   [201, 359],
 ]
-/** Light themes: the cool band, which stays itself when darkened for contrast. */
 const LIGHT_HUES: readonly HueArc[] = [[195, 330]]
 
-/**
- * A task hue never sits this close to success/warning/error, so it can't read
- * as a state. At the same weight, 13° off claude's error red is the same red.
- */
 export const SEMANTIC_GUARD_DEG = 25
-/** 8-bit rounding moves the final hue by a degree or two; pick with slack so the guard still holds. */
 const GUARD_SLACK_DEG = 2
-/** Below this OKLCH chroma a colour has no meaningful hue. */
 const GREY_CHROMA = 0.03
-/** A grey accent carries no vividness; sit at this share of each hue's peak chroma instead. */
 const GREY_ACCENT_CHROMA_SHARE = 0.7
 const MIN_CHROMA = 0.05
 const MAX_CHROMA = 0.21
 const DARK_MIN_LIGHTNESS = 0.65
 const DARK_MAX_LIGHTNESS = 0.88
-/** WCAG large-text floor against the theme background. */
 const MIN_CONTRAST = 3
 
 export function hueDistance(a: number, b: number): number {
@@ -203,14 +174,12 @@ export function hueDistance(a: number, b: number): number {
   return Math.min(d, 360 - d)
 }
 
-/** OKLCH hue in degrees, or undefined for greys. */
 export function hueOfInts(color: Rgb): number | undefined {
   const { c, h } = toOklch(color)
   if (c < GREY_CHROMA) return undefined
   return ((((h * 180) / Math.PI) % 360) + 360) % 360
 }
 
-/** djb2 + murmur3's finalizer: stable across restarts, and ids differing in one character land far apart. */
 function hash(text: string): number {
   let h = 5381
   for (let i = 0; i < text.length; i++) h = (((h << 5) + h) ^ text.charCodeAt(i)) >>> 0
@@ -219,11 +188,6 @@ function hash(text: string): number {
   return (h ^ (h >>> 16)) >>> 0
 }
 
-/**
- * The id's hue, drawn uniformly from the arc's whole degrees minus the guard
- * bands (cutting before hashing spreads ids evenly; walking out of a band
- * would pile them on its edges).
- */
 function taskHue(taskId: string, arcs: readonly HueArc[], semantic: readonly number[]): number {
   const all = arcs.flatMap(([from, to]) => Array.from({ length: to - from + 1 }, (_, i) => from + i))
   const clear = all.filter((h) => semantic.every((s) => hueDistance(h, s) >= SEMANTIC_GUARD_DEG + GUARD_SLACK_DEG))
@@ -233,7 +197,6 @@ function taskHue(taskId: string, arcs: readonly HueArc[], semantic: readonly num
 
 export type TaskColorTheme = { accent: Rgba; background: Rgba; success: Rgba; warning: Rgba; error: Rgba }
 
-/** The task's ink: only the id picks a hue; lightness and chroma come from the accent. */
 export function taskColorInts(taskId: string, theme: TaskColorTheme): Rgba {
   const { accent, background } = theme
   const light = relativeLuminance(background) > 0.5
@@ -241,9 +204,6 @@ export function taskColorInts(taskId: string, theme: TaskColorTheme): Rgba {
     .map(hueOfInts)
     .filter((h): h is number => h !== undefined)
   const hue = taskHue(taskId, light ? LIGHT_HUES : DARK_HUES, semantic)
-  // The accent's place relative to its own hue's cusp, re-applied at the task
-  // hue's cusp: absolute lightness can't transfer (orange at 0.66 is vivid,
-  // amber at 0.66 is mud).
   const target = oklchCusp(hue)
   const accentHue = hueOfInts(accent)
   let lightness = target.l

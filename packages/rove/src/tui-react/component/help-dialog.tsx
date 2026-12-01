@@ -1,11 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Scope-aware keybinding reference and filter, grouped by `src/keys/help-groups.ts`.
- *
- * keybindings.yaml reloads mutate the keymap in place, invisible to React:
- * `useKeymapVersion()` invalidates the rows, and `useT()` re-runs the
- * non-reactive `tKeys` lookups on language change.
- */
 
 import { type ScrollBoxRenderable, TextAttributes } from "@opentui/core"
 import { formatChord } from "@sma1lboy/rove-client/keys/chord-glyphs.ts"
@@ -66,7 +59,6 @@ export function HelpDialog(props: {
       rows: section.rows.filter((row) => matchesHelpAction(query, tKeys("desc", row.binding.id), row.primary)),
     }))
     .filter((section) => section.rows.length > 0)
-  // The marks the sidebar draws, in the user's glyph preset; filtered like the actions.
   const glyphs = useGlyphs()
   const legendSections = glyphLegendSections(glyphs)
     .map((section) => ({
@@ -74,11 +66,8 @@ export function HelpDialog(props: {
       rows: section.rows.filter((row) => matchesHelpAction(query, t(`help.mark.${row.mark}`), row.glyph)),
     }))
     .filter((section) => section.rows.length > 0)
-  // Standalone full-window page (`rove help-page`) passes its own exit;
-  // the in-pane overlay closes by clearing the dialog stack.
   const close = () => (props.onClose ? props.onClose() : dialog.clear())
 
-  // Scrolling uses native navigation keys only — no new Rove-owned chords.
   const scrollRef = useRef<ScrollBoxRenderable | null>(null)
   const scrollBy = (lines: number): void => {
     const scroll = scrollRef.current
@@ -91,7 +80,6 @@ export function HelpDialog(props: {
     scroll.scrollTo({ x: 0, y: edge === "top" ? 0 : Number.MAX_SAFE_INTEGER })
   }
 
-  // `?` again dismisses; esc belongs to DialogProvider — don't re-bind.
   useBindings(() => ({
     bindings: [
       ...(!filtering
@@ -127,11 +115,6 @@ export function HelpDialog(props: {
             })}
           </text>
         </box>
-        {/* Corner, not a fourth header line: the fold this hint is about is
-            exactly what another header row would eat into. Always shown —
-            the keys work whether or not this particular list overflows, and
-            measuring the scrollbox needs post-layout state for a hint that
-            costs nothing when the content fits. */}
         <box flexDirection="row" gap={2} flexShrink={0}>
           <text fg={theme.textMuted} attributes={TextAttributes.DIM}>
             {t("help.scrollKeys")}
@@ -158,8 +141,6 @@ export function HelpDialog(props: {
       {filteredSections.length === 0 && legendSections.length === 0 ? (
         <text fg={theme.textMuted}>{t("help.noResults")}</text>
       ) : null}
-      {/* Long-content dialogs handle their own overflow: flexShrink={1}
-          fits the dialog's maxHeight, the scrollbox owns the scrolling. */}
       <scrollbox
         ref={(r: ScrollBoxRenderable | null) => {
           scrollRef.current = r
@@ -219,7 +200,6 @@ export function HelpDialog(props: {
   )
 }
 
-/** Push the help dialog (the global `?` binding). */
 HelpDialog.show = (dialog: DialogContext, currentScope?: HelpSurface): void => {
   const reachability = currentBindingReachability()
   const inputScope = reachability.inputPassthrough ? "terminal" : currentScope

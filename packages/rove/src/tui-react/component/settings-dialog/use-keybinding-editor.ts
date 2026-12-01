@@ -1,8 +1,3 @@
-/**
- * Settings → Keybindings editing: record a new chord for a binding, restore its default, or
- * unbind it. Every change goes through `saveKeybindingEdits`, which writes the YAML and reloads.
- */
-
 import { PREFIX_KEY_ID, type Recording, recordStroke } from "@sma1lboy/rove-client/keys/chord-recorder.ts"
 import type { KeybindingEdit } from "@sma1lboy/rove-client/keys/keybindings-write.ts"
 import { findBinding } from "@sma1lboy/rove-client/keys/keybindings.ts"
@@ -13,7 +8,6 @@ import { useEffect, useRef, useState } from "react"
 import { saveKeybindingEdits } from "../../../tui/context/keybindings-user"
 import { captureKeys } from "../../lib/keymap"
 
-/** What the last edit of a binding came to: why it was refused, or what the loader warns about it. */
 export type KeybindingNotice = { id: string; ok: boolean; lines: readonly string[] }
 
 export function useKeybindingEditor() {
@@ -35,11 +29,9 @@ export function useKeybindingEditor() {
   return {
     recording,
     notice,
-    /** The next keypress (or presses) becomes the binding; escape cancels. */
     record(id: string): void {
       stop()
       let current: Recording = { id, slots: Math.max(1, recordSlotLabels(id).length), got: [], prefixArmed: false }
-      // The prefix key's own row records a first stroke: the current one must not arm the recorder.
       const prefixStrokes = id === PREFIX_KEY_ID ? [] : prefixFirstStrokes()
       setRecording(current)
       setNotice(null)

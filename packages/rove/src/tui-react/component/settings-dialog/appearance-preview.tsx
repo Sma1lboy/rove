@@ -29,8 +29,6 @@ export function AppearancePreview(props: {
   const short = size.height < 30
   const fold = current.railFoldStyle
   const { spinner, done, idle } = GLYPH_SETS[current.glyphSet]
-  // "UI polish" is a working sample: it animates exactly as a live row would, on
-  // the shared tick, which runs only while this preview is mounted.
   const tick = useSpinnerFrame(true)
   const working = breathGlyph(spinner, tick)
   const workingInk = breathColor(theme.primary, theme.textMuted, tick)
@@ -39,12 +37,10 @@ export function AppearancePreview(props: {
     { id: "api", label: { glyphs: ` ${done}`, initials: ` ${done} API`, hairline: "▎" }[fold] },
     { id: "review", label: { glyphs: ` ${idle}`, initials: ` ${idle} QA`, hairline: "▎" }[fold] },
   ]
-  // The task's hue shows on the flowing border, as the real workspace does; sidebar rows carry no mark.
   const marked = current.taskColors === "on"
   const flowing = current.workingBorder === "flow"
   const workingTaskInk = marked ? taskColor("preview-ui", theme) : undefined
   const inks = diffInks(theme, current.colorblind === "on")
-  // The three columns stand in for split panes, each after its left sibling.
   const pane = (divider: "left" | undefined, edge: typeof theme.border, name: string, nameInk: typeof theme.border) =>
     paneBoxProps(paneChrome(current.splitStyle, divider), { edge, name, nameInk })
   const namesOnRule = paneChrome(current.splitStyle, undefined).nameOnRule
@@ -66,7 +62,6 @@ export function AppearancePreview(props: {
         </text>
       </box>
       <box flexDirection="row" flexGrow={1}>
-        {/* The collapsed rail uses the real style's cell-width convention. */}
         <box
           width={COLLAPSED_RAIL_WIDTH[fold]}
           flexShrink={0}

@@ -1,6 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/** Existing tab: first message, repo input with saved/browse dropdown, base-branch picker.
- *  JSX only; behavior lives in the view-model. */
 
 import { DEFAULT_BASE_REF } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import { type ExistingIntent, splitRepoRow } from "../../../tui/component/new-task-dialog/state"
@@ -12,7 +10,6 @@ import { FolderPickerCard } from "./folder-picker-card"
 import { PickerList } from "./picker-list"
 import type { NewTaskVm } from "./view-model"
 
-/** `only`: render just the focused field (the composer layout shows the rest as chips). */
 export function ExistingTab({ vm, only }: { vm: NewTaskVm; only?: boolean }) {
   const { theme } = useTheme()
   const t = useT()
@@ -32,8 +29,6 @@ export function ExistingTab({ vm, only }: { vm: NewTaskVm; only?: boolean }) {
   return (
     <>
       {only && vm.field !== "repo" ? null : <FolderPickerCard vm={vm} />}
-      {/* More repos the task spans: the repo above is the primary, these follow in pick order. Not for
-          "open the project", which enters one existing checkout. */}
       {vm.extraCandidates.length > 0 &&
       !(vm.intent === "project" && vm.canOpenProject) &&
       (!only || vm.field === "extras") ? (
@@ -71,9 +66,6 @@ export function ExistingTab({ vm, only }: { vm: NewTaskVm; only?: boolean }) {
           ) : null}
         </>
       ) : null}
-      {/* Only for a repo that HAS a project checkout. Everywhere
-          else this row would be a control whose second option does nothing,
-          so it stays absent rather than disabled. */}
       {vm.canOpenProject && (!only || vm.field === "intent") ? (
         <DialogSection
           label={t("newTask.field.opens")}
@@ -92,8 +84,6 @@ export function ExistingTab({ vm, only }: { vm: NewTaskVm; only?: boolean }) {
           />
         </DialogSection>
       ) : null}
-      {/* Opening the project has no branch to fork from — it enters the
-          repo's own checkout — so the field goes away with the verb. */}
       {(vm.intent === "project" && vm.canOpenProject) || vm.noFolder || (only && vm.field !== "baseRef") ? null : (
         <DialogSection
           label={t("newTask.field.fromBranch")}

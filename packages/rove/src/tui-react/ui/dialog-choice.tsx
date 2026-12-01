@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Choice dialog — a title, a message and a row of buttons. Left/right (or h/l)
- * move focus, enter commits, esc dismisses; `DialogChoice.show` resolves the
- * chosen option's `value`, `undefined` when dismissed. `DialogConfirm` is the
- * two-button case; this is for a third way out.
- */
 
 import { TextAttributes } from "@opentui/core"
 import { useState } from "react"
@@ -13,10 +7,8 @@ import { useBindings } from "../lib/keymap"
 import { type DialogContext, type DialogSize, showDialog, useDialog, useDialogPaddingX } from "./dialog"
 
 export interface DialogChoiceOption<V> {
-  /** Resolved by {@link DialogChoice.show}; `undefined` reads as a dismissal. */
   readonly value: V | undefined
   readonly label: string
-  /** Drawn in `theme.error`. */
   readonly danger?: boolean
 }
 
@@ -24,7 +16,6 @@ export function DialogChoice<V>(props: {
   title: string
   message: string
   options: readonly DialogChoiceOption<V>[]
-  /** Index focused first. */
   initial?: number
   onPick: (value: V | undefined) => void
 }) {
@@ -42,7 +33,6 @@ export function DialogChoice<V>(props: {
   useBindings(() => ({
     bindings: [
       { key: "return", cmd: () => commit(active) },
-      // h/l too: there is no text field for the letters to belong to.
       ...(["left", "h"] as const).map((key) => ({ key, cmd: () => setActive((a) => (a + count - 1) % count) })),
       ...(["right", "l"] as const).map((key) => ({ key, cmd: () => setActive((a) => (a + 1) % count) })),
     ],

@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Settings → Keybindings: every rebindable binding as a row. `enter` records a new chord,
- * `backspace` restores the default, `x` unbinds; each change is saved to
- * `~/.rove/settings/keybindings.yaml` and applies at once. Load warnings sit above the list, where
- * they show without scrolling past it.
- */
 
 import { TextAttributes } from "@opentui/core"
 import { PREFIX_KEY_ID } from "@sma1lboy/rove-client/keys/chord-recorder.ts"
@@ -46,7 +40,6 @@ export function KeybindingsSettingsSection(
 ) {
   const { theme } = useTheme()
   const t = useT()
-  // Re-read on live keymap reload so an open page stays truthful after a YAML edit.
   useKeymapVersion()
   const report = userKeybindingsReport()
   const rows = keybindingRows()
@@ -66,7 +59,6 @@ export function KeybindingsSettingsSection(
     return label ? t("settings.keybindings.recordingSlot", { slot: label }) : t("settings.keybindings.recording")
   }
 
-  /** One editable row: what it does, its live chords (or the recording prompt), and the default once changed. */
   const keyRow = (id: string, label: string, chords: readonly string[], changedFrom: readonly string[] | null) => {
     const row = rowIndex(rows, keybindingRowId(id))
     const isRecording = recording?.id === id
@@ -112,8 +104,6 @@ export function KeybindingsSettingsSection(
         <text fg={theme.text} attributes={TextAttributes.BOLD}>
           {t("settings.keybindings.configFile")}
         </text>
-        {/* Tildified: the raw path wrapped onto a second line, which read as
-            two facts instead of one. */}
         <text fg={theme.textMuted} wrapMode="word">
           {tildify(report.path) + (report.exists ? "" : t("settings.keybindings.notCreated"))}
         </text>

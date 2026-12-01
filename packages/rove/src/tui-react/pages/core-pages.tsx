@@ -1,5 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/** The pages the host itself ships, registered as the `core` source. */
 
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { AutomationsPage } from "../component/automations-page"

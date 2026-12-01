@@ -1,14 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * The first-run welcome — a modal over the real workspace, shown once, so
- * dismissing it leaves the user in the product rather than at a shell prompt.
- *
- * Engine readiness comes first; optional installs follow.
- *
- * The skill installs the moment it is accepted, and the result shows in the
- * dialog. Completions are queued until the TUI exits and releases the
- * terminal (`cli/welcome.ts`).
- */
 
 import { TextAttributes } from "@opentui/core"
 import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
@@ -26,7 +16,6 @@ import { type DialogContext, useDialog } from "../ui/dialog"
 import { type WelcomeEnv, probeWelcomeEnv } from "../workspace/welcome-pane"
 import { EngineWelcomePage } from "./engine-page"
 
-/** Confirmed choices survive dismissal; unanswered questions default to No. */
 export interface OnboardingChoices {
   readonly completions: boolean
 }
@@ -34,25 +23,20 @@ export interface OnboardingChoices {
 type StepId = "completions" | "skill"
 type WelcomePageKind = "engine" | "questions" | "keys"
 
-/** Horizontal padding, matching the What's New card. */
 const PAD_X = 2
 
-/** Exported for the render track; production opens it via {@link useWelcomeDialog}. */
 export function WelcomeDialogView(props: {
   shell: ShellKind | null
   probe?: () => Promise<WelcomeEnv>
   onDone: (choices: OnboardingChoices) => void
   onAnswers?: (choices: OnboardingChoices) => void
-  /** Installs the skill and returns the line to show; injected by the render track. */
   installSkill?: () => string
 }): ReactNode {
   const { theme } = useTheme()
   const t = useT()
   const [skillLine, setSkillLine] = useState<string | null>(null)
-  // No shell detected → no completions question.
   const steps: readonly StepId[] = props.shell === null ? ["skill"] : ["completions", "skill"]
   const [stepIndex, setStepIndex] = useState(0)
-  // Both questions default to Yes; the skill is what lets agents drive Rove.
   const [yes, setYes] = useState(true)
   const [answers, setAnswers] = useState<Partial<Record<StepId, boolean>>>({})
   const [page, setPage] = useState<WelcomePageKind>("engine")
@@ -75,8 +59,6 @@ export function WelcomeDialogView(props: {
     props.onDone({ completions: finalAnswers.completions ?? false })
   }
 
-  // `choice` defaults to the keyboard cursor; mouse passes its own option
-  // explicitly (setYes + read-back in one handler would see a stale render).
   function confirm(choice: boolean = yes): void {
     if (page === "engine") {
       if (env !== null) setPage("questions")
@@ -115,8 +97,6 @@ export function WelcomeDialogView(props: {
   }
   const explain = step === "completions" ? t("onboarding.completionsExplain") : t("onboarding.skillExplain")
 
-  // Transcript flow: answered questions stay as one muted line each, the
-  // active one below them.
   return (
     <box paddingLeft={PAD_X} paddingRight={PAD_X} gap={1} flexShrink={1}>
       <box flexDirection="column" gap={0} flexShrink={0}>
@@ -129,7 +109,6 @@ export function WelcomeDialogView(props: {
       </box>
       <box flexDirection="column" flexShrink={1}>
         {page !== "engine" && answeredSteps.length > 0 ? (
-          // One quiet line per answered step, a blank line before the active one.
           <box flexDirection="column" paddingBottom={1}>
             {answeredSteps.map((answered) => (
               <box key={answered} flexDirection="row" gap={1}>
@@ -158,10 +137,6 @@ export function WelcomeDialogView(props: {
                 {t(`onboarding.${line.msg}`, line.params)}
               </text>
             ))}
-            {/* The dialog's exit door. Every engine's activity hooks are
-                installed on launch, but nothing told the user WHERE that
-                lives — so a machine whose engine arrived later had no way
-                back to it short of reading the docs. */}
             <text fg={theme.textMuted} wrapMode="word">
               {t("onboarding.keysNext")}
             </text>
@@ -181,7 +156,6 @@ export function WelcomeDialogView(props: {
                 {explain}
               </text>
             </box>
-            {/* Options as list rows: the selected one is a filled row, as in Settings. */}
             {[true, false].map((option) => {
               const active = yes === option
               return (
@@ -223,7 +197,6 @@ export function WelcomeDialogView(props: {
   )
 }
 
-/** Copy the skill into every engine set up here; the line says where, or why not. */
 function installSkillLine(t: ReturnType<typeof useT>): string {
   const engines = skillTargets().map((target) => target.displayName)
   if (engines.length === 0) return t("onboarding.skillNoEngines")
@@ -233,10 +206,7 @@ function installSkillLine(t: ReturnType<typeof useT>): string {
     : t("onboarding.skillInstalled", { engines: engines.join(", ") })
 }
 
-/** `replace`, not `push`: it arrives on boot with nothing underneath to return to. */
 function show(dialog: DialogContext, opts: { shell: ShellKind | null; onDone: (c: OnboardingChoices) => void }): void {
-  // `dialog.clear()` runs this entry's onClose, so without the guard an
-  // accepted answer is followed by a "declined everything" one that wins.
   let settled = false
   let confirmed: OnboardingChoices = { completions: false }
   const once = (choices: OnboardingChoices): void => {
@@ -257,7 +227,6 @@ function show(dialog: DialogContext, opts: { shell: ShellKind | null; onDone: (c
         }}
       />
     ),
-    // Closing only skips questions the user has not answered.
     () => once(confirmed),
   )
   dialog.setSize("medium")
@@ -265,11 +234,6 @@ function show(dialog: DialogContext, opts: { shell: ShellKind | null; onDone: (c
 
 export const WelcomeDialog = { show }
 
-/**
- * Hand the boot-time first-run signal to the dialog stack, once. The CLI
- * recorder is a dynamic import so a render-track mount can't pull a
- * state-writing module into its graph.
- */
 export function useWelcomeDialog(request: WelcomeRequest | null, onClosed: () => void): void {
   const dialog = useDialog()
   const opened = useRef(false)

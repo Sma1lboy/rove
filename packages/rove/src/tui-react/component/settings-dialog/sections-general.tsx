@@ -1,10 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * Settings sidebar + General. Row indices come from the shared row registry
- * (`../../../settings/model`) so clicks and key handlers
- * agree. `prefs` getters are plain kv reads; KVProvider re-renders on every
- * kv/theme change.
- */
 
 import { TextAttributes } from "@opentui/core"
 import type { UsageSnapshotMap } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -77,11 +71,6 @@ export function SettingsSectionSidebar(props: {
   )
 }
 
-/**
- * Compact per-vendor quota meters (General, top-right). Data-driven: only
- * vendors the daemon's usage cache has a snapshot for appear (claude today).
- * Read-only chrome — no cursor row, so keyboard nav indices are untouched.
- */
 function UsageDashboard(props: { usage: UsageSnapshotMap; show: UsageShow }) {
   const { theme } = useTheme()
   const t = useT()
@@ -129,9 +118,7 @@ export function GeneralSettingsSection(
   const themeCtx = useTheme()
   const { theme } = themeCtx
   const t = useT()
-  // Keyboard-hints state lives in keyboard-hints.ts, not prefs, to stay vitest-testable.
   const kv = useKV()
-  // A row's body index is its position in the registry: look up by id, never compute.
   const rows = useMemo(() => generalRows(), [])
   const rowIdx = (id: string) => rowIndex(rows, id)
   const isBodyCursor = (row: number) => props.level === "body" && props.bodyRow === row
@@ -140,16 +127,10 @@ export function GeneralSettingsSection(
     props.setBodyRow(row)
     action()
   }
-  // Computed per render: opentui re-renders on resize.
   const { labelColumn, showHint } = generalLabelLayout(useTerminalSize().width, useDialogPaddingX())
-  /** Inline hint, dropped entirely when the row can't hold both: a clipped
-   *  half-sentence is worse than none; the SubSection paragraph still explains. */
   const hint = (key: string): string | undefined => (showHint ? t(key) : undefined)
-  /** The 30-cell label column is a MAXIMUM: over-padding pushes the hint out and
-   *  then clips the label with no ellipsis (a 46-column SSH session lost both). */
   const pad = (label: string) => label + " ".repeat(Math.max(0, labelColumn - displayWidth(label)))
   const check = (on: boolean) => (on ? "[x]" : "[ ]")
-  /** Exclusive pick — the same radio the Engines section uses for its default. */
   const radio = (on: boolean) => (on ? "(●)" : "( )")
 
   const toastRow = rowIdx("toast")
@@ -168,7 +149,6 @@ export function GeneralSettingsSection(
       : checked?.hasUpdate
         ? "settings.general.updateOpenPageRow"
         : "settings.general.updateCheck"
-  // `done` with no info = the registry could not be reached; never painted as up to date.
   const checkResult =
     checkState !== "done"
       ? null

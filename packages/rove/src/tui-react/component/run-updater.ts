@@ -1,11 +1,3 @@
-/**
- * Shared "leave the TUI and run the shell updater" tail used by the update
- * page (latest) and the versions page (pinned): destroy the renderer, run
- * the GitHub-hosted update script inheriting the terminal, report, wait
- * for a key, and exit the process. The self-replace exit is deliberate —
- * no in-process surface can survive its own binary being swapped.
- */
-
 import { spawnSync } from "node:child_process"
 import { type RestorableRenderer, restoreTerminal } from "@sma1lboy/rove-core/lib/restore-terminal.ts"
 import { updaterShell, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/updater-shell.ts"
@@ -32,17 +24,12 @@ function waitForKeypress(): Promise<void> {
 export async function runShellUpdater(opts: {
   renderer: RestorableRenderer | null
   t: UpdaterT
-  /** What the header shows after the arrow: "latest" or a pinned version. */
   targetLabel: string
-  /** Full shell command to run (UPDATE_COMMAND, optionally `-s -- <v>`). */
   command: string
 }): Promise<never> {
-  // spawnSync blocks the event loop, so the restore must finish first.
   await restoreTerminal(opts.renderer)
   process.stdout.write(`\nrove ${CURRENT_VERSION} -> ${opts.targetLabel}\n`)
   process.stdout.write(`running: ${opts.command}\n\n`)
-  // Bare `sh` exists on POSIX only; Windows resolves to Git Bash. The chip
-  // and `rove update` must agree — see lib/updater-shell.ts.
   const shell = updaterShell()
   const result = spawnSync(shell, ["-c", opts.command], { stdio: "inherit" })
   const code = result.status ?? (result.error ? 1 : 0)

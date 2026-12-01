@@ -1,9 +1,4 @@
 /** @jsxImportSource @opentui/react */
-/**
- * `rove update --list` (TTY) — the versions browser: recent releases, the
- * selected one's notes, Enter runs the shell updater pinned to it. Crossing a
- * BREAKING_VERSIONS entry shows the `rove reset` warning before committing.
- */
 
 import { TextAttributes } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
@@ -31,7 +26,6 @@ type NotesCache = Record<string, ReleaseNotes | "loading" | "missing">
 
 export function VersionsPage(props: {
   onClose: () => void
-  /** Seams for the render track, which must not reach api.github.com. */
   fetchSummaries?: typeof fetchReleaseSummaries
   fetchNotes?: typeof fetchReleaseNotes
 }) {
@@ -52,7 +46,6 @@ export function VersionsPage(props: {
     void loadSummaries(RELEASE_LIMIT).then((fetched) => setReleases(fetched))
   }, [loadSummaries])
 
-  // Notes load per selection, cached; the list fetch omits bodies to save API budget.
   const selectedVersion = selected?.version
   useEffect(() => {
     if (selectedVersion === undefined || notes[selectedVersion] !== undefined) return
@@ -95,7 +88,6 @@ export function VersionsPage(props: {
   const selectedNotes = selectedVersion === undefined ? undefined : notes[selectedVersion]
 
   return (
-    // No backgroundColor: inline pages sit on the shell's own background.
     <box flexDirection="column" flexGrow={1} paddingTop={1} paddingLeft={2} paddingRight={2}>
       <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
         <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none">
@@ -193,11 +185,9 @@ export function VersionsPage(props: {
   )
 }
 
-/** Footer rows for the inline browser: title + 20 releases + hints. */
 const INLINE_ROWS = 24
 
 export async function startVersionsHost(): Promise<void> {
-  // No daemon; closing exits the process. Inline so the shell scrollback stays visible.
   await bootPaneHost({
     inlineRows: INLINE_ROWS,
     setup: () => ({ root: () => <VersionsPage onClose={() => process.exit(0)} /> }),
