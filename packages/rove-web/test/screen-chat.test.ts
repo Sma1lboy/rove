@@ -200,6 +200,17 @@ describe("where the screen takes over from history", () => {
     expect(liveTail(history, blocks)).toEqual({ from: 5, blocks: blocks.slice(1) })
   })
 
+  test("a message of a few words is still matched, so a short prompt is not drawn twice", () => {
+    const sent: ScreenBlock = { kind: "user", parts: [{ kind: "para", inline: [{ text: "顺便做了呗" }] }] }
+    const blocks = [said("cut off above", true), sent, said("三件一起做:桌面 Chat 列加输入框。"), running]
+    const after = [
+      ...history,
+      entry(6, "user", "顺便做了呗"),
+      entry(7, "assistant", "三件一起做:桌面 Chat 列加输入框。"),
+    ]
+    expect(liveTail(after, blocks)).toEqual({ from: 6, blocks: blocks.slice(1) })
+  })
+
   test("a reply history has not got yet is added after it", () => {
     const blocks = [said("Now running the tests to check the change."), running]
     expect(liveTail(history, blocks)).toEqual({ from: null, blocks })
