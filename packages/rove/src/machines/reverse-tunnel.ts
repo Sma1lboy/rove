@@ -1,15 +1,3 @@
-/**
- * A reverse SSH tunnel that outlives the shell that opened it. When machine B
- * cannot reach this machine (a WSL distro behind Windows NAT, a laptop behind
- * a home router), this machine dials B and keeps `127.0.0.1:<remotePort>` on B
- * pointed at its own sshd; B then registers this machine as
- * `rove machine add <user>@127.0.0.1:<remotePort>`.
- *
- * `rove machine tunnel <alias> --install` writes it as a systemd user service
- * (Linux) or a launchd agent (macOS) so the OS restarts it on drop and starts
- * it at login — no `while ssh …; do sleep; done` in a forgotten terminal.
- */
-
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
@@ -18,13 +6,10 @@ import { type MachineConfig, sshTargetOf } from "@sma1lboy/rove-core/machines/re
 import { machineIdentityFile } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 
 export interface ReverseTunnelPorts {
-  /** Port on the OTHER machine's loopback that leads back here. */
   readonly remotePort: number
-  /** This machine's sshd port. */
   readonly localPort: number
 }
 
-/** `ssh -N -R …` that fails fast (so the supervisor restarts it) and notices a dead link in ~45s. */
 export function reverseTunnelArgv(config: MachineConfig, ports: ReverseTunnelPorts): string[] {
   const argv = [
     "ssh",
@@ -49,14 +34,12 @@ export function reverseTunnelArgv(config: MachineConfig, ports: ReverseTunnelPor
 
 const unitName = (alias: string) => `rove-tunnel-${alias}`
 
-/** Where the service file lives for this platform; null where Rove has no supervisor for it. */
 export function tunnelServicePath(alias: string, platform: NodeJS.Platform = process.platform): string | null {
   if (platform === "linux") return join(homedir(), ".config", "systemd", "user", `${unitName(alias)}.service`)
   if (platform === "darwin") return join(homedir(), "Library", "LaunchAgents", `run.rove.tunnel.${alias}.plist`)
   return null
 }
 
-/** Resolve `ssh` to an absolute path: supervisors run with a minimal PATH. */
 function absoluteSsh(argv: readonly string[]): string[] {
   const which = spawnSync("sh", ["-c", "command -v ssh"], { encoding: "utf8" })
   const ssh = which.status === 0 ? which.stdout.trim() : "/usr/bin/ssh"
@@ -117,7 +100,6 @@ function run(cmd: string, args: readonly string[]): { ok: boolean; out: string }
   return { ok: res.status === 0, out: `${res.stdout ?? ""}${res.stderr ?? ""}`.trim() }
 }
 
-/** Write the service file and start it now (and at every login). */
 export function installReverseTunnel(
   alias: string,
   config: MachineConfig,
@@ -143,7 +125,6 @@ export function installReverseTunnel(
   return { path, started: load.ok, detail: load.out }
 }
 
-/** Stop the service and remove its file. Absent is not an error. */
 export function uninstallReverseTunnel(alias: string): string | null {
   const path = tunnelServicePath(alias)
   if (!path || !existsSync(path)) return null

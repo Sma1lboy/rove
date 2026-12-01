@@ -1,9 +1,3 @@
-/**
- * Parser + validator for `rove-plugin.toml`, the Rove↔plugin contract: a
- * directory of argv commands whose API is the `rove` CLI and daemon socket.
- * Design doc: docs/design/plugins.md.
- */
-
 import { existsSync, readFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { PLUGIN_EVENT_NAMES, type PluginEventName } from "@sma1lboy/rove-plugin-sdk/contract"
@@ -26,23 +20,15 @@ import { settingKeyRejection } from "./setting-keys.ts"
 
 export { PLUGIN_PLATFORMS, type PluginPlatform }
 
-/** Event catalog: ONE source in the published SDK, shared with plugin authors. */
 export { PLUGIN_EVENT_NAMES, type PluginEventName }
 
 export interface PluginCommandSpec {
-  /** Argv array; never run through a shell, so no expansion. */
   readonly command: readonly string[]
-  /** Item-level platform override; absent → the manifest-level list. */
   readonly platforms?: readonly PluginPlatform[]
-  /**
-   * Startup/event/shutdown hook deadline (ms); then the process group is
-   * SIGKILLed. Absent → host default. Actions/panes have none (warning if set).
-   */
   readonly timeoutMs?: number
 }
 
 export interface PluginAction extends PluginCommandSpec {
-  /** Local id (no dots); globally qualified as `<plugin.id>.<action.id>`. */
   readonly id: string
   readonly title: string
 }
@@ -51,42 +37,25 @@ export interface PluginEventHook extends PluginCommandSpec {
   readonly on: PluginEventName
 }
 
-/** A user-tunable setting, stored as `KEY=value` in the plugin's config `.env`. */
 export interface PluginSetting {
-  /** Env var name written to the config .env (conventionally ROVE_<PLUGIN>_*). */
   readonly key: string
   readonly label: string
-  /** `secret` = string rendered masked (`••••`); storage is unchanged. */
   readonly type: "string" | "number" | "boolean" | "enum" | "secret"
-  /** Enum choices (required for type = "enum"). */
   readonly options?: readonly string[]
-  /** Default when unset. Always a string: TOML `true`/`false`/numbers store
-   *  as `"1"` / absent / decimal spelling. */
   readonly default?: string
 }
 
-/** Files-pane "open" → plugin action. First enabled match wins; the action
- *  gets the absolute path as its argument. */
 export interface PluginFileHandler {
-  /** JS regex source tested against the file's name/path. */
   readonly pattern: string
-  /** Local action id in this plugin. */
   readonly action: string
 }
 
 export interface PluginPane extends PluginCommandSpec {
-  /** Local id (no dots), like actions. */
   readonly id: string
   readonly title: string
-  /** `split` (default) joins the focused chattab's split group; `tab` opens
-   *  a separate self-closing command tab. */
   readonly placement: "split" | "tab"
 }
 
-/**
- * A plugin-contributed engine (contrib-catalog shape): launch + selector +
- * screen-rule badges only; account/history/hooks need a built-in adapter.
- */
 export interface PluginEngineRule {
   readonly state: "working" | "blocked" | "idle"
   readonly bottomLines?: number
@@ -96,33 +65,18 @@ export interface PluginEngineRule {
 }
 
 export interface PluginEngine {
-  /** Engine id (VendorId); may not shadow a built-in. Same alphabet as actions. */
   readonly id: string
   readonly name: string
-  /** Launch argv; argv[0] is also the binary probed for selector gating. */
   readonly command: readonly string[]
-  /** Extra `ps` basenames a live process may show as (post-launch renames). */
   readonly processNames?: readonly string[]
-  /** Screen-state rules, first match wins (declare blocked before working). */
   readonly rules: readonly PluginEngineRule[]
-  /** Product identity for UI labels. Absent `shortName` falls back to `name`.
-   *  Unknown keys in the table are ignored. */
   readonly identity?: {
     readonly shortName?: string
   }
-  /**
-   * How the FIRST message is delivered. `"argv"` (default) appends a
-   * positional — fatal for CLIs whose positional is a subcommand or project
-   * dir; those declare `"paste"` to type it into the running pane.
-   */
   readonly firstMessageDelivery?: "argv" | "paste"
-  /** Flag that pins a model: launch argv gets `<flag> <model>` appended. Absent = no model accepted. */
   readonly modelFlag?: string
-  /** Argv Rove runs to list models; stdout is one `id` or `id<TAB>label` per line. */
   readonly modelsCommand?: readonly string[]
-  /** Flag that skips the engine's permission prompts, appended while Rove's bypass setting is on. */
   readonly permissionBypassFlag?: string
-  /** Optional adapter protocol (`"acp"`): speaks Agent Client Protocol over stdio, no screen rules required. */
   readonly protocol?: "acp"
 }
 
@@ -137,7 +91,6 @@ export interface PluginManifest {
   readonly platforms?: readonly PluginPlatform[]
   readonly build: readonly PluginCommandSpec[]
   readonly startup: readonly PluginCommandSpec[]
-  /** Run at daemon stop; a hook outliving its grace window is killed. */
   readonly shutdown: readonly PluginCommandSpec[]
   readonly actions: readonly PluginAction[]
   readonly events: readonly PluginEventHook[]
@@ -146,24 +99,17 @@ export interface PluginManifest {
   readonly settings: readonly PluginSetting[]
   readonly fileHandlers: readonly PluginFileHandler[]
   readonly engines: readonly PluginEngine[]
-  /** `[mod]`: one long-lived process that draws element trees (`mod-host.ts`). */
   readonly mod?: PluginCommandSpec
 }
 
 export interface ParsedPluginManifest {
   readonly manifest: PluginManifest
-  /** Non-fatal issues (unknown event names, missing platforms declaration). */
   readonly warnings: readonly string[]
 }
 
 export const PLUGIN_MANIFEST_FILENAME = "rove-plugin.toml"
 export const PLUGIN_MANIFEST_FILENAMES = [PLUGIN_MANIFEST_FILENAME] as const
 
-/**
- * Engine ids `[[engines]]` may not claim: built-in adapters + shipped contrib
- * catalog. The daemon can't import rove's lists (rove depends on the daemon),
- * so this is the daemon-side copy; a rove-side test locks them together.
- */
 export const RESERVED_ENGINE_IDS: readonly string[] = [
   "claude",
   "codex",
@@ -189,7 +135,6 @@ export const RESERVED_ENGINE_IDS: readonly string[] = [
   "mastracode",
 ]
 
-/** Canonical Rove spelling wins; the Rove spelling is a permanent read fallback. */
 export function pluginManifestPath(root: string): string | null {
   for (const filename of PLUGIN_MANIFEST_FILENAMES) {
     const path = join(root, filename)
@@ -198,23 +143,19 @@ export function pluginManifestPath(root: string): string | null {
   return null
 }
 
-/** Read and parse either supported manifest spelling from a plugin root. */
 export function readPluginManifest(root: string): ParsedPluginManifest {
   const path = pluginManifestPath(root)
   if (!path) throw new ManifestError(`no ${PLUGIN_MANIFEST_FILENAMES.join(" or ")} found at ${root}`)
   return parsePluginManifest(readFileSync(path, "utf8"), basename(path))
 }
 
-/** ASCII letters, digits, dot, colon, underscore, hyphen. */
 const PLUGIN_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/
-/** Local ids (actions): same alphabet minus dots, so qualified names split cleanly. */
 const LOCAL_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_:-]*$/
 
 export function qualifiedActionId(pluginId: string, actionId: string): string {
   return `${pluginId}.${actionId}`
 }
 
-/** Map `process.platform` onto manifest platform tokens. */
 export function currentPluginPlatform(platform: NodeJS.Platform = process.platform): PluginPlatform | undefined {
   if (platform === "darwin") return "macos"
   if (platform === "linux") return "linux"
@@ -222,7 +163,6 @@ export function currentPluginPlatform(platform: NodeJS.Platform = process.platfo
   return undefined
 }
 
-/** Whether an item (or the whole plugin) is declared to run on `platform`. */
 export function supportsPlatform(
   item: { platforms?: readonly PluginPlatform[] },
   manifest: Pick<PluginManifest, "platforms">,
@@ -233,7 +173,6 @@ export function supportsPlatform(
   return platform !== undefined && declared.includes(platform)
 }
 
-/** Parse manifest text; diagnostics name `filename`. */
 export function parsePluginManifest(text: string, filename: string = PLUGIN_MANIFEST_FILENAME): ParsedPluginManifest {
   try {
     return parseCanonicalPluginManifest(text)
@@ -245,7 +184,6 @@ export function parsePluginManifest(text: string, filename: string = PLUGIN_MANI
   }
 }
 
-/** Throws a `rove-plugin.toml:`-prefixed error on fatal problems; else collects `warnings`. */
 function parseCanonicalPluginManifest(text: string): ParsedPluginManifest {
   let raw: Record<string, unknown>
   try {
@@ -301,7 +239,6 @@ function parseCanonicalPluginManifest(text: string): ParsedPluginManifest {
     seen.add(a.id)
   }
 
-  // Unknown placements (`overlay`/`popup`) warn and fall back to split.
   const panes = asTableArray(raw.panes, "panes").map((t, i) => {
     const paneId = asString(t.id, `panes[${i}].id`)
     if (!LOCAL_ID_RE.test(paneId)) fail(`pane id \`${paneId}\` may not contain dots`)
@@ -381,7 +318,6 @@ function parseCanonicalPluginManifest(text: string): ParsedPluginManifest {
   const engines = asTableArray(raw.engines, "engines").map((t, i) => {
     const engineId = asString(t.id, `engines[${i}].id`)
     if (!LOCAL_ID_RE.test(engineId)) fail(`engine id \`${engineId}\` may not contain dots`)
-    // Shadowing would silently reroute launches through plugin data: fatal.
     if (RESERVED_ENGINE_IDS.includes(engineId)) {
       fail(`engine id \`${engineId}\` shadows a built-in or shipped engine`)
     }
@@ -426,7 +362,6 @@ function parseCanonicalPluginManifest(text: string): ParsedPluginManifest {
     let firstMessageDelivery: PluginEngine["firstMessageDelivery"]
     if (t.first_message_delivery !== undefined) {
       const raw = asString(t.first_message_delivery, `engines[${i}].first_message_delivery`)
-      // Fatal: a typo falling back to "argv" is the failure this key prevents.
       if (raw !== "argv" && raw !== "paste") fail(`engines[${i}].first_message_delivery must be argv | paste`)
       firstMessageDelivery = raw
     }

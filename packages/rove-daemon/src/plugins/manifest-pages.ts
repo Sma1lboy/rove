@@ -1,22 +1,11 @@
-/**
- * `[[pages]]`: React pages the TUI renders in its content pane, listed on the
- * sidebar rail (docs/PLUGIN-AUTHORING.md § Pages). The TUI owns loading; this
- * only validates the table.
- */
-
 import { isAbsolute, normalize, sep } from "node:path"
 import { asString, asTableArray, fail } from "./manifest-coerce.ts"
 
 export interface PluginPage {
-  /** Local id (no dots); the page's rail id is `<plugin>.<id>`. */
   readonly id: string
-  /** Rail label. */
   readonly title: string
-  /** Module path inside the plugin; its default export is the page factory. */
   readonly entry: string
-  /** Rail position, ascending; the built-in pages sit at 10, 20 and 30. */
   readonly order: number
-  /** A page-open keymap action (`kanban.open`, …) whose chord opens this page. */
   readonly action?: string
 }
 

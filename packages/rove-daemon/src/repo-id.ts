@@ -1,24 +1,15 @@
-/**
- * A repo's id across machines: a path means nothing on another machine, so tasks carry
- * `host/owner/name` (the normalized `origin`), else `root:<root commit>`, and clients group by it.
- */
-
 import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
-/**
- * `git@github.com:Me/Rove.git`, `https://github.com/me/rove`, `ssh://git@github.com/me/rove/`
- * all become `github.com/me/rove`. Not a URL parser: just enough to compare two remotes.
- */
 export function normalizeRemoteUrl(url: string): string {
   let u = url.trim()
-  u = u.replace(/^[a-z+]+:\/\//i, "") // scheme
-  u = u.replace(/^[^@/]+@/, "") // user@
-  u = u.replace(/^([^/:]+):(?!\d+\/)/, "$1/") // scp-style host:path (not host:port/)
-  u = u.replace(/^([^/:]+):\d+\//, "$1/") // drop an explicit port
+  u = u.replace(/^[a-z+]+:\/\//i, "")
+  u = u.replace(/^[^@/]+@/, "")
+  u = u.replace(/^([^/:]+):(?!\d+\/)/, "$1/")
+  u = u.replace(/^([^/:]+):\d+\//, "$1/")
   u = u.replace(/\/+$/, "").replace(/\.git$/i, "")
-  u = u.replace(/^ssh\.github\.com\//i, "github.com/") // GitHub's ssh-over-443 host
+  u = u.replace(/^ssh\.github\.com\//i, "github.com/")
   return u.toLowerCase()
 }
 
@@ -27,7 +18,6 @@ function git(cwd: string, args: readonly string[]): string | null {
   return res.status === 0 ? res.stdout.trim() : null
 }
 
-/** In the link directory of a workspace on another machine (`add --workspace-on`): which worktree it stands for. */
 export const REMOTE_WORKSPACE_FILE = ".rove-remote.json"
 
 function readLink(path: string): Record<string, unknown> | undefined {
@@ -38,13 +28,11 @@ function readLink(path: string): Record<string, unknown> | undefined {
   }
 }
 
-/** The repo a link directory's worktree belongs to, as that machine named it; undefined for any other directory. */
 function linkedRepoId(path: string): string | undefined {
   const id = readLink(path)?.repoId
   return typeof id === "string" && id ? id : undefined
 }
 
-/** Where a link directory's worktree is: the machine's alias and the path there. */
 export function linkedWorkspace(path: string): { machine: string; path: string } | undefined {
   const link = readLink(path)
   return typeof link?.machine === "string" && typeof link.path === "string"
@@ -52,7 +40,6 @@ export function linkedWorkspace(path: string): { machine: string; path: string }
     : undefined
 }
 
-/** Uncached: a link directory's repo, else the normalized origin, else `root:<lowest root sha>`, else undefined (not a repo, or no commits). */
 export function computeRepoId(path: string): string | undefined {
   const linked = linkedRepoId(path)
   if (linked) return linked
@@ -63,14 +50,8 @@ export function computeRepoId(path: string): string | undefined {
 }
 
 const memo = new Map<string, { readonly id: string | undefined; readonly at: number }>()
-/** How long "no id" holds: a folder becomes a repo (`git init`, a first commit) without Rove hearing of it. */
 const NO_ID_TTL_MS = 30_000
 
-/**
- * {@link computeRepoId}, memoized per path for the process: git runs once per existing repo. A repo
- * that later gains an origin keeps its first id until restart; a path with no id is asked again after
- * {@link NO_ID_TTL_MS}. A missing path is not memoized.
- */
 export function repoIdOf(path: string, now = Date.now()): string | undefined {
   if (!path) return undefined
   const hit = memo.get(path)

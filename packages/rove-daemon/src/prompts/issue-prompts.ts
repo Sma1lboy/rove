@@ -1,9 +1,3 @@
-/**
- * First/follow-up prompts for a session started from a story in the
- * daemon-owned issue store. `product` is a parameter so the display name is
- * never hard-coded here.
- */
-
 import type { Issue } from "../daemon/issues-store.ts"
 
 function promptHeader(issue: Issue): string[] {
@@ -13,7 +7,6 @@ function promptHeader(issue: Issue): string[] {
   return lines
 }
 
-/** First message for a worktree-task session. */
 export function issueWorktreePrompt(issue: Issue, api: string, product: string): string {
   return [
     ...promptHeader(issue),
@@ -24,8 +17,6 @@ export function issueWorktreePrompt(issue: Issue, api: string, product: string):
   ].join("\n")
 }
 
-/** First message for a chat directly on the project checkout — no worktree,
- *  so the worktree/merge instructions are replaced with a stay-put note. */
 export function issueProjectPrompt(issue: Issue, api: string): string {
   return [
     ...promptHeader(issue),
@@ -35,11 +26,6 @@ export function issueProjectPrompt(issue: Issue, api: string): string {
   ].join("\n")
 }
 
-/**
- * Follow-up for a linked issue after implementation has run in its task
- * worktree. Delivered to the task session rather than merged in the UI: the
- * engine owns the final code/check/conflict work.
- */
 export function issueMergePrompt(issue: Issue, api: string): string {
   return [
     `Finish user story #${issue.id}: ${issue.title}`,

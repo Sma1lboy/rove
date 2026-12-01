@@ -1,10 +1,3 @@
-/**
- * The env contract a plugin command runs with — shared by the daemon's
- * PluginHost (startup/event hooks) and the CLI's `rove plugin action invoke`
- * so both surfaces inject identical ROVE_PLUGIN_* variables plus their
- * permanent ROVE_PLUGIN_* compatibility aliases.
- */
-
 import { pluginConfigDir, pluginStateDir } from "./plugin-paths.ts"
 
 export interface PluginEnvOptions {
@@ -33,8 +26,6 @@ export function buildPluginEnv(opts: PluginEnvOptions): NodeJS.ProcessEnv {
   }
 }
 
-/** Add the opposite namespace for entrypoint-specific variables. Callers
- * still pass their established ROVE_* keys; new ROVE_* keys work too. */
 function withPluginEnvAliases(values: Record<string, string>): Record<string, string> {
   const aliases: Record<string, string> = {}
   for (const [key, value] of Object.entries(values)) {

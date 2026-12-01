@@ -1,18 +1,8 @@
-/**
- * Auto-fix CI: an opt-in, per-task loop that hands a failing PR's checks back to the task's engine.
- * What the daemon keeps on the task is small (`attempts`, the head sha it last tried); this file is the
- * rule for when to act, kept pure so every guard is testable.
- */
-
-/** Attempts per task before the loop stops and asks for a person. */
 export const AUTO_FIX_MAX = 3
 
 export interface AutoFixState {
-  /** Prompts sent since the toggle came on or the checks last passed. */
   readonly attempts: number
-  /** The PR head sha the last prompt was for: a sha is tried once. */
   readonly lastSha?: string
-  /** The cap was hit and the Inbox was told; stays until the checks pass or the toggle is cycled. */
   readonly stopped?: true
 }
 
@@ -24,21 +14,13 @@ export interface AutoFixPr {
 
 export type AutoFixVerdict =
   | { readonly do: "skip" }
-  /** Checks are red on a sha not tried yet, but the engine is busy: hold, the next tick looks again. */
   | { readonly do: "wait" }
   | { readonly do: "fire" }
-  /** Red on a new sha with the cap spent: stop, and say so. */
   | { readonly do: "stop" }
-  /** Green again: the next failure starts a fresh count. */
   | { readonly do: "reset" }
 
-/** The engine states a prompt may be typed into: at rest, never mid-turn, in a menu, limited or dead. */
 const AT_REST: Readonly<Record<string, true>> = { idle: true, turn_complete: true }
 
-/**
- * What to do for one task on this tick. `engine` is the task-level activity (`undefined` = nothing has
- * reported, which is not known to be at rest).
- */
 export function autoFixDecision(input: {
   readonly state: AutoFixState | undefined
   readonly pr: AutoFixPr | undefined
@@ -57,7 +39,6 @@ export function autoFixDecision(input: {
   return AT_REST[engine ?? ""] ? { do: "fire" } : { do: "wait" }
 }
 
-/** A stored state read back; anything malformed is no state (the toggle is off). */
 export function coerceAutoFix(value: unknown): AutoFixState | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined
   const v = value as { attempts?: unknown; lastSha?: unknown; stopped?: unknown }

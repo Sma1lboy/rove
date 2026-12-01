@@ -1,11 +1,4 @@
-/**
- * A task's notes and checklist: what its owner keeps beside the work (`rove api todo`, the web Files
- * panel's Notes tab). Plain data on the task, so the TUI, the web and a phone all read the same copy.
- * Edits are ops applied by the daemon, so two clients adding at once both land.
- */
-
 export interface TaskTodo {
-  /** `t<N>`, never reused within a task while a later item exists. */
   readonly id: string
   readonly text: string
   readonly done: boolean
@@ -31,7 +24,6 @@ export class TodoRefusedError extends Error {
   }
 }
 
-/** One line, trimmed: a todo is a label, not a paragraph. */
 function cleanText(raw: string): string {
   const text = raw.replace(/\s+/g, " ").trim()
   if (text.length === 0) throw new TodoRefusedError("TODO_EMPTY", "a todo needs some text")
@@ -46,7 +38,6 @@ function nextId(todos: readonly TaskTodo[]): string {
   return `t${top + 1}`
 }
 
-/** `todos` after `ops`, in order; a refused op throws and the caller keeps its list. */
 export function applyTodoOps(todos: readonly TaskTodo[], ops: readonly TodoOp[]): TaskTodo[] {
   const list = [...todos]
   const find = (id: string): number => {
@@ -77,7 +68,6 @@ export function checkNotes(notes: string): string {
   return notes
 }
 
-/** A stored list read back: anything malformed is dropped, an empty result is `undefined`. */
 export function coerceTodos(value: unknown): TaskTodo[] | undefined {
   if (!Array.isArray(value)) return undefined
   const out: TaskTodo[] = []
@@ -90,13 +80,11 @@ export function coerceTodos(value: unknown): TaskTodo[] | undefined {
   return out.length > 0 ? out : undefined
 }
 
-/** The `2/5` a row shows: done over all, or null with no todos. */
 export function todoCount(todos: readonly TaskTodo[] | undefined): { done: number; total: number } | null {
   if (!todos || todos.length === 0) return null
   return { done: todos.filter((todo) => todo.done).length, total: todos.length }
 }
 
-/** Parse the wire form of `ops`; anything off is a refusal of the whole call. */
 export function parseTodoOps(value: unknown): TodoOp[] {
   if (!Array.isArray(value)) throw new TodoRefusedError("TODO_EMPTY", "ops must be a list")
   return value.map((raw) => {

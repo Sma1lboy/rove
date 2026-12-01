@@ -1,10 +1,3 @@
-/**
- * A task's worktree read on the machine that has it: the `worktree-files`,
- * `worktree-diff` and `worktree-diff-file` verbs, forwarded. The TUI's file
- * tree and preview use this for a task on another machine, where the worktree
- * path names nothing on this disk.
- */
-
 import type { DiffScope, WorktreeDiff } from "@sma1lboy/rove-client/worktree/review-read.ts"
 import { forwardVerb, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import type { StatusEntry } from "@sma1lboy/rove-core/worktree/git-status.ts"
@@ -21,7 +14,6 @@ export async function remoteFiles(alias: string, taskId: string): Promise<string
   return (await remoteVerb<{ files: string[] }>(alias, "worktree-files", { "task-id": taskId })).files
 }
 
-/** One scope of the changes, shaped as the file tree's status rows (flat: the remote already flattened them). */
 export async function remoteChanges(
   alias: string,
   taskId: string,

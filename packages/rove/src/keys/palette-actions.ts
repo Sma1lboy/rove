@@ -27,7 +27,6 @@ function availableActions(stack: readonly RegisteredBinding[]): { owner: number;
   return actions
 }
 
-/** Revalidate the originating registration after closing the palette's modal barrier. */
 export function capturePaletteActions(stack: readonly RegisteredBinding[]): PaletteAction[] {
   const seen = new Set<string>()
   return availableActions(stack).flatMap(({ owner, binding }) => {

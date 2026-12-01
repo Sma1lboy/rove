@@ -1,13 +1,3 @@
-/**
- * Types for the opt-in local loopback provider gateway (`rove-daemon`).
- *
- * Security invariants carried by these shapes:
- * - No type here ever holds a raw upstream API key in persisted config or
- *   status snapshots; keys live in the OS keychain (or an env var fallback on
- *   platforms without keychain wiring) and are resolved only at request time.
- * - Bind host is strictly loopback (`127.0.0.1` or `::1`).
- */
-
 export type GatewayProviderProtocol = "anthropic" | "openai"
 
 export type GatewayInjectMode = "headless" | "off"
@@ -20,27 +10,19 @@ export interface GatewayProviderConfig {
   readonly id: string
   readonly protocol: GatewayProviderProtocol
   readonly baseUrl: string
-  /** Lower number = higher priority; ties break by config order. */
   readonly priority: number
-  /** Exact model ids, `prefix*` globs, or `*`. */
   readonly models: readonly string[]
-  /** Optional requested-model -> upstream-model rewrite. */
   readonly modelMap?: Readonly<Record<string, string>>
-  /** Keychain account name; defaults to `provider:<id>`. */
   readonly keychainAccount?: string
-  /** Fallback environment variable name when keychain is unavailable or empty. */
   readonly apiKeyEnv?: string
   readonly enabled: boolean
-  /** Non-secret upstream headers (authorization / x-api-key are rejected). */
   readonly extraHeaders?: Readonly<Record<string, string>>
 }
 
 export interface ProviderGatewayConfig {
   readonly enabled: boolean
   readonly host: GatewayBindHost
-  /** `0` picks an ephemeral loopback port on startup. */
   readonly port: number
-  /** `headless` injects loopback env into API/routine sessions; `off` leaves all launches untouched. */
   readonly injectMode: GatewayInjectMode
   readonly cooldownMs: number
   readonly maxCooldownMs: number

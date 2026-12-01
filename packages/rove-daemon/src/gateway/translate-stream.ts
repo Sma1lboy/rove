@@ -1,8 +1,3 @@
-/**
- * Streaming SSE protocol translation between OpenAI Chat Completions and
- * Anthropic Messages. Re-exported from `translate.ts`.
- */
-
 import { randomBytes } from "node:crypto"
 
 type JsonRecord = Record<string, unknown>
@@ -63,10 +58,6 @@ function formatOpenAiSse(data: unknown): Uint8Array {
   return new TextEncoder().encode(`data: ${typeof data === "string" ? data : JSON.stringify(data)}\n\n`)
 }
 
-/**
- * Transform an OpenAI SSE stream into an Anthropic Messages SSE stream.
- * Handles text deltas, incremental tool_call argument deltas, and usage chunks.
- */
 export function openAiSseToAnthropicSse(
   upstream: ReadableStream<Uint8Array>,
   requestedModel: string,
@@ -241,7 +232,6 @@ export function openAiSseToAnthropicSse(
   })
 }
 
-/** Transform an Anthropic Messages SSE stream into an OpenAI Chat Completions SSE stream. */
 export function anthropicSseToOpenAiSse(
   upstream: ReadableStream<Uint8Array>,
   requestedModel: string,
