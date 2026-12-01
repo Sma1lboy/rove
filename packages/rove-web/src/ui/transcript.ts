@@ -1,8 +1,12 @@
-export const CHAT = "flex min-h-0 min-w-0 flex-1 flex-col font-sans text-body"
+export const CHAT = "relative flex min-h-0 min-w-0 flex-1 flex-col font-sans text-body"
 export const CHAT_BAR = "flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-1.5 font-mono text-meta"
 export const CHAT_FIND = "min-w-0 flex-1 basis-32 py-1 text-meta"
 export const CHAT_COUNT = "whitespace-nowrap text-muted"
 export const CHAT_THREAD = "min-h-0 flex-1 overflow-y-auto px-3 pb-3"
+export const CHAT_THREAD_WIDE =
+  "min-h-0 flex-1 overflow-y-auto px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))] pt-2 pb-36"
+export const CHAT_FLOAT =
+  "pointer-events-none absolute inset-x-0 bottom-0 z-5 mx-auto flex w-full max-w-3xl flex-col bg-[linear-gradient(transparent,var(--paper)_45%)] px-2 pt-6 pb-2 [&>*]:pointer-events-auto"
 export const CHAT_NOTE = "m-0 px-3 py-2 font-mono text-meta text-subtle"
 export const CHAT_TAIL = "m-0 whitespace-pre-wrap px-3 pb-3 font-mono text-meta leading-[1.45] text-muted wrap-anywhere"
 

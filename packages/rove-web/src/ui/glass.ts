@@ -3,6 +3,8 @@ const BLUR =
 const TONE = {
   neutral:
     "border-[color-mix(in_srgb,var(--ink)_12%,transparent)] bg-[color-mix(in_srgb,var(--inset)_60%,transparent)] opaque:bg-inset",
+  faint:
+    "border-[color-mix(in_srgb,var(--ink)_5%,transparent)] bg-[color-mix(in_srgb,var(--inset)_60%,transparent)] opaque:bg-inset",
   on: "border-accent bg-[color-mix(in_srgb,var(--inset)_60%,transparent)] opaque:bg-inset",
 } as const
 

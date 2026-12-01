@@ -60,11 +60,13 @@ export function TermComposer({
   taskId,
   tabId,
   inPackage,
+  faint,
 }: {
   model: AppModel
   taskId: string
   tabId: string
   inPackage?: { readonly placeholder?: string; readonly sendLabel?: string }
+  faint?: boolean
 }) {
   const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
   const local = task !== undefined
@@ -210,6 +212,7 @@ export function TermComposer({
           />
         ) : undefined
       }
+      faint={faint}
       composerKey={key}
       fieldRef={field}
       suggest={snippets.list}

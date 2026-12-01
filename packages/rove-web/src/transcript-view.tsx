@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { useBlobUrl } from "./artifact-view.tsx"
 import { blobType } from "./artifact.ts"
@@ -214,12 +214,14 @@ export function TranscriptView({
   active,
   show = PLAIN,
   bar = false,
+  footer,
 }: {
   model: AppModel
   task: TaskRow
   active: boolean
   show?: TranscriptShow
   bar?: boolean
+  footer?: ReactNode
 }) {
   useLocale()
   const loader = useTranscript(model, task.id, active)
@@ -425,7 +427,7 @@ export function TranscriptView({
       )}
       <div
         ref={thread}
-        className={s.CHAT_THREAD}
+        className={footer ? s.CHAT_THREAD_WIDE : s.CHAT_THREAD}
         data-tp-part="transcript-thread"
         onScroll={(e) => {
           const el = e.currentTarget
@@ -459,7 +461,14 @@ export function TranscriptView({
         ))}
         {liveThread}
       </div>
-      {liveStatus}
+      {footer ? (
+        <div className={s.CHAT_FLOAT}>
+          {liveStatus}
+          {footer}
+        </div>
+      ) : (
+        liveStatus
+      )}
     </div>
   )
 }

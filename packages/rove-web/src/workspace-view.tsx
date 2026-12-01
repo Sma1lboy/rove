@@ -35,16 +35,7 @@ import { themePackageStore, useActiveThemePackage } from "./theme-package/runtim
 import { TranscriptView } from "./transcript-view.tsx"
 import { dialog, newSession, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
-import {
-  CHAT_MAIN,
-  CHAT_MAIN_COLUMN,
-  PANE,
-  PANE_WORKING,
-  PLACEHOLDER,
-  PLACEHOLDER_BOX,
-  WORKSPACE,
-  WORKSPACE_FRAME,
-} from "./ui/shell.ts"
+import { CHAT_MAIN, PANE, PANE_WORKING, PLACEHOLDER, PLACEHOLDER_BOX, WORKSPACE, WORKSPACE_FRAME } from "./ui/shell.ts"
 import { tpPaneCardClass } from "./ui/theme-package.ts"
 import { WelcomePane } from "./welcome-view.tsx"
 import { WorktreesView } from "./worktrees-view.tsx"
@@ -229,12 +220,18 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
           )}
           {task && chatOn && (
             <div className={CHAT_MAIN}>
-              <div className={CHAT_MAIN_COLUMN}>
-                <TranscriptView model={model} task={task} active />
-                {selectedTab?.kind === "engine" && (
-                  <TermComposer model={model} taskId={task.id} tabId={selectedTab.id} inPackage={{}} />
-                )}
-              </div>
+              <TranscriptView
+                model={model}
+                task={task}
+                active
+                footer={
+                  selectedTab?.kind === "engine" ? (
+                    <TermComposer model={model} taskId={task.id} tabId={selectedTab.id} inPackage={{}} faint />
+                  ) : (
+                    <span />
+                  )
+                }
+              />
             </div>
           )}
           {task && selection.tabId && tabs.some((tab) => tab.id === selection.tabId) && (
