@@ -1,18 +1,3 @@
-/**
- * ChatTerminal — a live xterm.js attached (over the PTY WebSocket) to one
- * PTY-backed tab. Keyed by tab id in the parent so switching tabs swaps
- * terminals while the PTY persists server-side across reconnects.
- *
- * `mode` still selects engine vs shell on the wire, but `/harness` — the only
- * route that mounts this — hardcodes `mode="shell"`, so engine tabs are not
- * reachable from the product today. The prompt composer that used to sit
- * under an engine terminal went with the browser dashboard in #855.
- *
- * A dropped socket shows a Reattach affordance — the PTY survives
- * server-side and replays its scrollback ring on re-attach, so reattaching
- * is loss-free.
- */
-
 import { FitAddon } from "@xterm/addon-fit"
 import type { Terminal } from "@xterm/xterm"
 import { RotateCw } from "lucide-react"
@@ -24,10 +9,6 @@ import {
 import { type PtyMode, ptyUrl } from "../lib/terminal.ts"
 import type { TerminalRendererMode } from "../lib/terminal-renderer.ts"
 
-// One decoder reused across every WebSocket message — a fresh `new
-// TextDecoder()` per frame (hundreds/sec during engine streaming) was needless
-// allocation churn. Stateless here: each binary frame is a self-contained UTF-8
-// chunk, decoded in one `decode()` call with no streaming state carried over.
 const PTY_DECODER = new TextDecoder()
 
 export type WsStatus = "connecting" | "open" | "closed"
@@ -38,21 +19,6 @@ type ChatTerminalProps = {
   mode: PtyMode
   testId?: string
   renderer?: TerminalRendererMode
-  /**
-   * Let whatever is behind the terminal show through the cells the TUI does
-   * not paint. The product already renders with a transparent background by
-   * default (`transparentBackground` in persisted-ui-prefs) — but xterm paints
-   * its OWN opaque `background` underneath, so the host page's backdrop never
-   * appears. Screencasts turn this on to sit the terminal on a desktop
-   * instead of a flat rectangle; normal use leaves it off, where an opaque
-   * canvas is both correct and cheaper to composite.
-   *
-   * `hostBackground` (harness only) goes one step further for the
-   * contrast-guard capture: it sets xterm's `theme.background` to the SAME
-   * opaque color the page paints behind the terminal, so OSC 11 background
-   * queries report the color the user actually sees — the TUI's transparent-
-   * mode contrast guard adapts to it exactly as it would in a real terminal.
-   */
   transparent?: boolean
   hostBackground?: string
   onStatusChange?: (status: WsStatus) => void
@@ -84,8 +50,6 @@ export function ChatTerminal({
   const ref = useRef<HTMLDivElement>(null)
   const wsRef = useRef<WebSocket | null>(null)
   const [status, setStatus] = useState<WsStatus>("connecting")
-  // Bumping the epoch tears the terminal down and re-attaches to the
-  // SAME server-side PTY (keyed by tab id) — its scrollback ring replays.
   const [epoch, setEpoch] = useState(0)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `epoch` is a deliberate trigger — bumping it tears down + re-attaches to the same server-side PTY (Reattach). It isn't read in the body, so biome thinks it's extraneous, but removing it would break reattach.
@@ -123,9 +87,7 @@ export function ChatTerminal({
       term.loadAddon(fit)
       try {
         fit.fit()
-      } catch {
-        /* container not measured yet */
-      }
+      } catch {}
 
       ws = new WebSocket(ptyUrl(tabId, taskId, mode, term.cols, term.rows))
       wsRef.current = ws
@@ -137,9 +99,6 @@ export function ChatTerminal({
         }
       }
       ws.onmessage = (e) => {
-        // A WS close is async, so a frame already queued can fire after
-        // cleanup disposed the terminal — writing to a disposed xterm throws.
-        // onopen/onclose already guard on `disposed`; onmessage must too.
         if (disposed) return
         const data =
           typeof e.data === "string"

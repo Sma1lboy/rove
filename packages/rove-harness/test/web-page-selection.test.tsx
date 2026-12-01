@@ -21,7 +21,6 @@ vi.hoisted(() => {
       },
     })
   }
-  // jsdom has no matchMedia; the pages read the narrow breakpoint on mount.
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as never
 })
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -58,7 +57,6 @@ for (const destination of ["update", "worktrees", "mods"] as const) {
       expect(sessionStorage.getItem("rove.web.page")).toBeNull()
     }
     await pickLeavesPage()
-    // Picking the task that is already selected still leaves the page.
     await pickLeavesPage()
   })
 }

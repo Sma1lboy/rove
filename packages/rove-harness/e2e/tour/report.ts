@@ -1,4 +1,3 @@
-/** The tour's pages: a captioned grid, a before/after of what changed, and the share split for a 4 MB host. */
 
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -16,9 +15,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const label = (s: Shot) =>
   `<b>${esc(s.entry)}${s.page > 1 ? ` p${s.page}` : ""}</b>${esc(s.caption)}${s.viewport === "phone" ? " · phone" : ""}${s.variant === "default" ? "" : ` · ${s.variant}`}`
 
-/** `src` maps a shot's file to what the page embeds (a relative path, or a data URL when sharing). */
 export function gridPage(title: string, note: string, shots: readonly Shot[], src: (file: string) => string): string {
-  // A data URL is linked once, not twice: the shared page has to stay under the host's size limit.
   const figs = shots.map((s) => {
     const img = `<img src="${src(s.file)}" loading="lazy">`
     const body = src(s.file).startsWith("data:") ? img : `<a href="${src(s.file)}" target="_blank">${img}</a>`
@@ -43,11 +40,9 @@ export function comparePage(title: string, note: string, changes: readonly Chang
   return `<!doctype html><meta charset="utf-8"><title>${esc(title)}</title><style>${STYLE}</style><h1>${esc(title)}</h1><p>${esc(note)}</p><main class="pairs">${figs.join("\n")}</main>\n`
 }
 
-/** Per-channel difference a pixel needs to count, and pixels a shot needs to count as changed: antialiasing stays under both. */
 const CHANNEL = 24
 export const NOISE_PIXELS = 50
 
-/** Pixels that differ between two PNGs, outside the `skip` boxes; a size change counts as all of them. Decoded in the browser: no image library. */
 export async function diffPixels(bench: Page, a: Buffer, b: Buffer, skip: readonly (readonly number[])[] = []): Promise<number> {
   return bench.evaluate(
     async ([a, b, channel, skip]) => {
@@ -80,7 +75,6 @@ export async function diffPixels(bench: Page, a: Buffer, b: Buffer, skip: readon
   )
 }
 
-/** A PNG as a JPEG data URL at most `maxWidth` CSS-wide, for a page that has to carry its images inline. */
 export async function jpegDataUrl(bench: Page, png: Buffer, maxWidth: number): Promise<string> {
   return bench.evaluate(
     async ([b64, maxWidth]) => {
@@ -98,7 +92,6 @@ export async function jpegDataUrl(bench: Page, png: Buffer, maxWidth: number): P
   )
 }
 
-/** The share host caps a page at 4 MB; split the items so each page stays under it. */
 export const PAGE_BUDGET = 3_700_000
 
 export function splitBySize<T>(items: readonly T[], size: (item: T) => number): T[][] {

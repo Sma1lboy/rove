@@ -1,9 +1,3 @@
-/**
- * The TUI atlas map — every reachable surface as a list of flows.
- *
- * Split by domain to stay under the file-size cap; this file is the single
- * ordered list the shooter and the contact sheet read.
- */
 
 import type { Flow } from "./flows-shared.ts"
 import { FLOWS_NAV } from "./flows-nav.ts"

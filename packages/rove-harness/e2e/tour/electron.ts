@@ -1,8 +1,3 @@
-/**
- * `--electron`: the real desktop shell, captured as the OS draws it (frame and traffic lights) with
- * `screencapture -l`. Its windows show without taking focus (`electron-preload.cjs`), so the tour runs behind
- * whatever the owner is doing. macOS only.
- */
 
 import { type ChildProcess, execFileSync, spawn } from "node:child_process"
 import { mkdir, readFile, rm } from "node:fs/promises"
@@ -30,7 +25,6 @@ const poll = async <T>(what: string, ms: number, probe: () => Promise<T | null |
   }
 }
 
-/** Every process below `root`, from one `ps` snapshot. */
 function descendants(root: number): number[] {
   const rows = execFileSync("ps", ["-Ao", "pid=,ppid="], { encoding: "utf8" })
     .trim()
@@ -61,7 +55,6 @@ export async function electronWindow(root: string, repo: string): Promise<Window
     running = null
     await browser.close().catch(() => {})
     if (proc.exitCode === null) {
-      // The install window's installer outlives the app it ran in; it is ours too.
       const tree = descendants(proc.pid!)
       const gone = new Promise((r) => proc.once("exit", r))
       proc.kill("SIGTERM")
@@ -70,13 +63,11 @@ export async function electronWindow(root: string, repo: string): Promise<Window
         try {
           process.kill(pid, "SIGTERM")
         } catch {
-          // Already gone with its parent.
         }
       }
     }
   }
 
-  /** One app per bridge URL (the shell only navigates within its own origin), or per installer command for the install window. */
   async function launch(key: string, env: Record<string, string>): Promise<Running> {
     await stop()
     const port = await freePort()
@@ -107,12 +98,10 @@ export async function electronWindow(root: string, repo: string): Promise<Window
   return {
     async open(url: string, entry: Entry): Promise<Page> {
       if (entry.electron === "only") {
-        // No `rove` on this PATH or under this HOME: the shell opens its install window.
         const run = await launch(`setup:${entry.installCmd}`, { ...base(join(root, "setup-home")), ROVE_DESKTOP_INSTALL_CMD: entry.installCmd ?? "true" })
         await run.page.waitForLoadState("domcontentloaded")
         return run.page
       }
-      // The shell looks for a `rove` before it reads ROVE_DESKTOP_URL; any executable answers, none is run.
       if (running?.key !== url) await launch(url, { ...base(join(root, "app-home")), ROVE_DESKTOP_URL: url, ROVE_DESKTOP_BIN: "/usr/bin/true" })
       await running!.page.goto(url)
       return running!.page

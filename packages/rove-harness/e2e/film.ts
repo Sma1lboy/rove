@@ -1,13 +1,3 @@
-/**
- * Docs and README films.
- *
- *   bun e2e/film.ts setup <name>       rebuild a film's own fixture (films that have one)
- *   bun e2e/film.ts take <name>        record the take (live; `hero-serve.ts` must be running)
- *   bun e2e/film.ts render [name…]     render from the committed cast (every film that has one by default)
- *
- * A take is the only step that touches the product, the fixture or engine
- * quota; `render` is deterministic and can be re-run for any cut or encode change.
- */
 
 import { existsSync } from "node:fs"
 import { castPath, type Film } from "./film/film.ts"
@@ -35,8 +25,6 @@ const FILMS: Record<string, Film> = {
   multirepo,
 }
 
-/** Fixture work a film needs done BEFORE the TUI boots, because the TUI reads
- *  it once at start. Runs ahead of `take`, never ahead of `render`. */
 const PREPARE: Record<string, () => Promise<void>> = { "auto-routing": prepareAutoRouting }
 
 const [command, ...names] = process.argv.slice(2)
@@ -55,9 +43,6 @@ if (command === "setup" && names.length === 1) {
   await PREPARE[film.name]?.()
   console.log(await take(film))
 } else if (command === "render") {
-  // Explicit names must have a cast (render throws if one is missing). With no
-  // names, a film that was never taken is skipped and said so — a real take can
-  // cost engine quota, so not every film is expected to have one.
   for (const film of names.length > 0 ? names.map(pick) : Object.values(FILMS)) {
     if (names.length === 0 && !existsSync(castPath(film.name))) {
       console.log(`[film:${film.name}] skipped — no cast (bun e2e/film.ts take ${film.name})`)

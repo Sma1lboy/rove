@@ -1,9 +1,3 @@
-/**
- * Colour probes: seek the replay to each probe's time, screenshot it, and
- * count the pixels near the probe's colour inside its cell region. Decoding
- * happens in the page (a canvas over the screenshot), so no PNG library and
- * no ffmpeg build is involved.
- */
 
 import type { Page } from "@playwright/test"
 import type { CastMarker } from "../../src/lib/cast.ts"
@@ -11,7 +5,6 @@ import { type ColorProbe, type Film, pointTime } from "./film.ts"
 
 type Grid = { readonly cols: number; readonly rows: number }
 
-/** The cast's own cell grid, from its header line. */
 export function castGrid(cast: string): Grid {
   const header = JSON.parse(cast.slice(0, cast.indexOf("\n"))) as { width: number; height: number }
   return { cols: header.width, rows: header.height }
@@ -51,7 +44,6 @@ async function countNear(page: Page, probe: ColorProbe, grid: Grid): Promise<num
   )
 }
 
-/** Throws on the first probe the take fails. Leaves the replay seeked to the last probe. */
 export async function assertColorProbes(page: Page, film: Film, markers: readonly CastMarker[], grid: Grid): Promise<void> {
   for (const probe of film.colorProbes ?? []) {
     await page.evaluate((t) => window.__replay?.seek(t), pointTime(probe.at, markers))

@@ -1,8 +1,3 @@
-/**
- * Render a film from its committed cast: `/harness?replay` on a private Vite,
- * one seek + screenshot per output frame, then encode. No PTY, daemon, engine
- * or fixture is involved, so the same cast and cut always give the same frames.
- */
 
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { createServer } from "node:net"
@@ -27,10 +22,8 @@ async function freePort(): Promise<number> {
   return promise
 }
 
-/** A Vite serving `/harness` only for replay — nothing behind `/pty`. */
 async function startVite(): Promise<{ url: string; stop: () => void }> {
   const port = await freePort()
-  // The binary itself, not `bun run vite`: the wrapper reports our SIGTERM as a failure.
   const vite = Bun.spawn([join(HARNESS_DIR, "node_modules", ".bin", "vite"), "dev", "--port", String(port), "--strictPort"], {
     cwd: HARNESS_DIR,
     stdio: ["ignore", "ignore", "inherit"],
@@ -44,13 +37,6 @@ async function startVite(): Promise<{ url: string; stop: () => void }> {
   throw new Error("vite never came up for the replay page")
 }
 
-/**
- * A replay page with the take loaded. Always DPR 1: at a higher device scale
- * xterm lays cells out at device size, overflows the viewport, and the frame
- * shows a corner of the TUI (the same fault HARNESS.md records for stills).
- * `renderScale` sharpens through the font instead, on a viewport that grows
- * with it, so the cell grid stays the take's.
- */
 export async function openReplay(
   browser: Browser,
   baseUrl: string,
@@ -68,14 +54,11 @@ export async function openReplay(
   return { page, markers: loaded.markers }
 }
 
-/** One PNG per entry of `times` into `dir`. */
 async function shoot(page: Page, times: readonly number[], dir: string, label: string): Promise<void> {
   await mkdir(dir, { recursive: true })
   let frame: Buffer | null = null
   for (const [i, t] of times.entries()) {
     const changed = await page.evaluate((at) => window.__replay?.seek(at), t)
-    // An unchanged screen is the previous frame; skipping the screenshot is
-    // what makes idle stretches cheap.
     if (changed || !frame) frame = await page.screenshot({ type: "png" })
     await writeFile(join(dir, `${String(i).padStart(5, "0")}.png`), frame)
     if ((i + 1) % 240 === 0) console.error(`[film:${label}] ${i + 1}/${times.length} frames`)

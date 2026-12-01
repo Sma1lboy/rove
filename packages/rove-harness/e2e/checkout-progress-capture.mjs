@@ -1,4 +1,3 @@
-/** Run with Bun: checkout-progress-capture.mjs <source-root> <output-dir> <before|after> <port>. */
 import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -40,7 +39,6 @@ writeFileSync(join(repo, ".gitattributes"), "*.txt filter=slow\n")
 for (let i = 0; i < 300; i++) writeFileSync(join(repo, `file-${i}.txt`), `Fixture file ${i}\n`)
 git("add", ".")
 git("commit", "-qm", "Seed checkout fixture")
-// Delay actual blob checkout; Git still produces every progress frame itself.
 const filter = join(root, "slow-smudge.py")
 writeFileSync(filter, "import sys,time\ntime.sleep(0.06)\nsys.stdout.buffer.write(sys.stdin.buffer.read())\n")
 git("config", "filter.slow.smudge", `python3 ${filter}`)
@@ -73,7 +71,6 @@ try {
   if (mode === "after") {
     await page.waitForFunction(() => /[2-8]\d%/.test(document.querySelector('[data-testid="opentui-buffer"]')?.textContent ?? ""), null, { timeout: 45000 })
   } else {
-    // The base has no numeric meter. Wait until checkout is underway and prove it remains active.
     await Bun.sleep(6000)
   }
   if (checkout.exitCode !== null) throw new Error("checkout finished before screenshot")

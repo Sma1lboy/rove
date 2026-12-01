@@ -1,10 +1,3 @@
-/**
- * Atlas flows — WORK surfaces: the workspace itself, reviewing what an engine produced,
- * and the paths out of the product.
- *
- * One entry per journey, one step per screenshot. Types and focus helpers live
- * in `flows-shared.ts`; the traps are in `.scratch/atlas/README.md`.
- */
 
 import { type Flow, click, look, openSeededTab, press } from "./flows-shared.ts"
 
@@ -47,8 +40,6 @@ export const FLOWS_WORK: readonly Flow[] = [
         name: "files-toggle-back",
         subject: "and back, with focus where it was",
         drive: async (page) => {
-          // Toggle back INSIDE the flow: the pane's state persists, and a flow
-          // that hands the next one a toggled TUI is a bug in the flow.
           await press(page, "ctrl+a", "z")
           await page.waitForTimeout(1_200)
         },
@@ -65,12 +56,6 @@ export const FLOWS_WORK: readonly Flow[] = [
         drive: async (page) => {
           await openSeededTab(page)
           await look(page, "Worked for", 30_000)
-          // Focus must actually REACH the files pane before any pane-scoped
-          // key. `ctrl+u` clears a composer but does not reclaim focus from a
-          // split, and the seeded tab carries splits left by earlier takes —
-          // two runs filmed `d`/`b` typed as `db` into a stray shell. Click
-          // the files rail directly (a click cannot half-happen), then verify
-          // the pane's own footer hint is on screen before pressing anything.
           await press(page, "ctrl+u")
           await click(page, 1_140, 300)
           await look(page, "fold", 10_000)
@@ -81,10 +66,6 @@ export const FLOWS_WORK: readonly Flow[] = [
         name: "file-selected",
         subject: "cursor on a changed FILE — does the rail say what changed, or only that it did",
         drive: async (page) => {
-          // `d` is a no-op on a directory row (FileTree.tsx:389-390), and the
-          // tree opens with `src/` and `test/` at the top — one `down` lands on
-          // a folder and the diff step photographed nothing opening. Walk past
-          // the directories to a real file.
           await press(page, "down", "down", "down")
           await page.waitForTimeout(1_000)
         },

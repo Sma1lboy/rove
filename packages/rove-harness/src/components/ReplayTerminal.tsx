@@ -1,10 +1,3 @@
-/**
- * ReplayTerminal — the film renderer's view of a recorded take. Same xterm as
- * `ChatTerminal` (see `openHarnessTerminal`), fed from an asciicast instead of
- * a PTY socket, and driven entirely by `window.__replay` so every frame is a
- * function of the recording and the requested time, never of wall clock.
- */
-
 import type { Terminal } from "@xterm/xterm"
 import { useEffect, useRef } from "react"
 import {
@@ -23,8 +16,6 @@ import type { TerminalRendererMode } from "../lib/terminal-renderer.ts"
 
 export type ReplayControl = {
   load(text: string): Promise<{ duration: number; markers: CastMarker[] }>
-  /** Show the take at `t` seconds; resolves once painted. True when the
-   *  screen may differ from the previous seek. */
   seek(t: number): Promise<boolean>
 }
 
@@ -34,8 +25,6 @@ declare global {
   }
 }
 
-// Renderers paint on the animation frame after a write lands; two frames make
-// sure the one the screenshot sees is the painted one.
 function painted(): Promise<void> {
   const { promise, resolve } = Promise.withResolvers<void>()
   requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
@@ -51,8 +40,6 @@ export function ReplayTerminal({
   renderer: TerminalRendererMode
   transparent: boolean
   hostBackground?: string
-  /** Font multiple: the cell grid is the cast's, each cell `scale`× larger.
-   *  A device scale factor would instead reflow the grid (see `render.ts`). */
   scale?: number
 }) {
   const ref = useRef<HTMLDivElement>(null)

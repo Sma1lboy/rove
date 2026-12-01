@@ -1,10 +1,3 @@
-/**
- * Atlas flows — PLANNING surfaces: the story board, scheduled routines, and the
- * external-tracker page.
- *
- * One entry per journey, one step per screenshot. Types and focus helpers live
- * in `flows-shared.ts`; the traps are in `.scratch/atlas/README.md`.
- */
 
 import { type Flow, clickText, intoSidebar, look, press, typeText } from "./flows-shared.ts"
 

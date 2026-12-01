@@ -1,11 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { ptyUrl } from "../src/lib/terminal.ts"
 
-/**
- * ptyUrl builds the PTY WebSocket URL — a bug here breaks every terminal tab.
- * The load-bearing bits: same origin as the page (the proxy owns the port
- * layout), ws/wss by scheme, and the query params xterm sends.
- */
 
 function withLocation(loc: Partial<Location>): void {
   vi.stubGlobal("location", {
@@ -42,9 +37,6 @@ describe("ptyUrl", () => {
     expect(q.get("rows")).toBe("30")
   })
 
-  // The sidecar refuses an upgrade that carries no token, and a WebSocket
-  // cannot set a request header — so the query is the only channel this URL
-  // has. `web-token.ts` memoizes on first read, hence the fresh registry.
   it("carries the web token", async () => {
     vi.resetModules()
     vi.stubEnv("VITE_ROVE_WEB_TOKEN", "tok pty")

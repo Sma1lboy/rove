@@ -82,8 +82,6 @@ describe("redactCast", () => {
   })
 
   it("rejects a recording whose screen still shows an address", async () => {
-    // Painted in cursor-positioned fragments, as a diffing TUI may: no run of
-    // the stream contains it, the screen does.
     const raw = cast([
       [0.1, "o", "\x1b[1;4Hexample.com"],
       [0.2, "o", "\x1b[1;1Hme@"],

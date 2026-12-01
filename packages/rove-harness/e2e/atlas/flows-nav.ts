@@ -1,10 +1,3 @@
-/**
- * Atlas flows — NAVIGATION and configuration: creating tasks and tabs, moving around the
- * sidebar, settings, worktrees, help, inbox.
- *
- * One entry per journey, one step per screenshot. Types and focus helpers live
- * in `flows-shared.ts`; the traps are in `.scratch/atlas/README.md`.
- */
 
 import { intoSidebar, type Flow, press, typeText } from "./flows-shared.ts"
 
@@ -95,9 +88,6 @@ export const FLOWS_NAV: readonly Flow[] = [
         name: "branch-picker",
         subject: "`b` branch picker — how it lists branches and whether it can create one",
         drive: async (page) => {
-          // `esc` closes the dialog but leaves focus wherever the dialog left
-          // it, and the next bare key then lands in the engine pane — this step
-          // photographed a plain workspace twice. Re-assert the sidebar.
           await press(page, "esc")
           await intoSidebar(page)
           await press(page, "b")
@@ -166,9 +156,6 @@ export const FLOWS_NAV: readonly Flow[] = [
         name: "general-body",
         subject: "`right` enters General's rows — theme, language, transparency",
         drive: async (page) => {
-          // `right`/`l` enters the body, `left`/`h` returns to the section rail
-          // (settings-dialog/index.tsx:290-292). NOT `esc`, which closes the
-          // whole dialog — a first run photographed the workspace twice.
           await press(page, "right")
           await page.waitForTimeout(800)
           await press(page, "down")
@@ -179,10 +166,6 @@ export const FLOWS_NAV: readonly Flow[] = [
         name: "keys",
         subject: "the Keybindings section: the live keymap as a settings page",
         drive: async (page) => {
-          // Back to the rail, then walk UP from General — never DOWN, which
-          // crosses Engines and renders the operator's real accounts. The rail
-          // WRAPS, so `up` from General lands on Dev (last) and climbs from
-          // there: Dev → Feedback → Keybindings. Three presses, not two.
           await press(page, "left")
           await page.waitForTimeout(600)
           await press(page, "up", "up", "up")

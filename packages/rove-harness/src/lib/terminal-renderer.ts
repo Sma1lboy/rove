@@ -9,9 +9,7 @@ type TerminalAddonLoader = Pick<Terminal, "loadAddon">
 function loadCanvasRenderer(terminal: TerminalAddonLoader): void {
   try {
     terminal.loadAddon(new CanvasAddon())
-  } catch {
-    /* DOM renderer fallback */
-  }
+  } catch {}
 }
 
 export function loadTerminalRenderer(
@@ -29,9 +27,7 @@ export function loadTerminalRenderer(
   const fallbackToCanvas = (): void => {
     try {
       webgl?.dispose()
-    } catch {
-      /* renderer is already unusable */
-    }
+    } catch {}
     loadCanvasRenderer(terminal)
   }
 

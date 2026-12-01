@@ -1,19 +1,3 @@
-/**
- * The landing film: three repos, a task started in each from the TUI (Claude
- * Code, Codex, Claude Code), each agent seen at work, the terminal closed
- * while they run, then reopened on an Inbox of finished turns, one of which
- * is opened to its changed files and diff.
- *
- *   HERO_ROOT=/tmp/rove-hero-multi bun e2e/film.ts setup multirepo   # its own 3-repo fixture
- *   HERO_ROOT=/tmp/rove-hero-multi bun e2e/hero-serve.ts             # keep running
- *   HERO_ROOT=/tmp/rove-hero-multi bun e2e/film.ts take multirepo    # REAL turns: quota
- *   bun e2e/film.ts render multirepo                                 # clips for the composition
- *
- * The take is raw and long (real turns, first-run prompts). The edit lives in
- * `packages/branding/films/multirepo` (HyperFrames): its `cut.json` names the
- * stretches of this take it shows, by cue, and `render` writes them as clips.
- * Fixture paths are on camera, so `HERO_ROOT` must be neutral.
- */
 
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -36,7 +20,6 @@ const ATLAS: { files: File[]; commits: Commit[] } = {
       body: `{\n  "name": "atlas-web",\n  "private": true,\n  "type": "module",\n  "scripts": { "test": "bun test" }\n}\n`,
     },
     { path: "CLAUDE.md", body: "# atlas-web\n\nThe Atlas dashboard. `bun test` runs the suite. Commit with a short `type: summary` subject.\n" },
-    // Codex works this repo on camera, and it reads AGENTS.md, not CLAUDE.md.
     { path: "AGENTS.md", body: "# atlas-web\n\nThe Atlas dashboard. `bun test` runs the suite. Work only inside this repository.\n" },
     {
       path: "src/format.ts",
@@ -73,14 +56,6 @@ const LEDGER: { files: File[]; commits: Commit[] } = {
 
 const REPOS = { orbit: HERO_REPO, atlas: join(HERO_ROOT, "atlas-web"), ledger: join(HERO_ROOT, "ledger-api") } as const
 
-/**
- * One task per repo, in the order they are started on camera. None of them
- * commits: the Changes pane diffs the WORKING TREE, and a committed turn
- * would leave the closing diff beat with nothing to show. `branch` is the
- * sidebar row's label and `title` the Inbox card's: the dialog has no name
- * field, and the daemon's prompt-derived rename lands too late for the take,
- * so the storyboard sets both through `rove api update` as each task is created.
- */
 const TAKES = [
   {
     repo: "orbit-sdk",
@@ -108,37 +83,15 @@ const TAKES = [
   },
 ] as const
 
-/**
- * Unlike `hero-fixture.ts`, `auto` rather than `acceptEdits` + an allowlist:
- * these prompts are open-ended, and an allowlist cannot anticipate every
- * command an agent reaches for (a file listing, a test written through a
- * heredoc) — each miss is an approval nobody is there to answer. `auto` lets
- * Claude Code's own classifier clear routine actions in the throwaway repo
- * and still stops risky ones; it is not `bypassPermissions`. PowerShell stays
- * off so every command is Bash.
- */
 const CLAUDE_ARGS =
   '--effort high --permission-mode auto --allowedTools "Bash(git *)" "Bash(bun test*)" --disallowedTools PowerShell --setting-sources project --disable-slash-commands'
 
-/**
- * The engine binary the operator's own shell runs, as an absolute path. The
- * daemon's PATH can order installs differently (Homebrew ahead of nvm), and an
- * older engine than the operator's films an error instead of a turn.
- */
 function engineBin(name: string): string {
   const bin = Bun.which(name)
   if (!bin) throw new Error(`${name} is not on PATH — the take needs it`)
   return bin
 }
 
-/**
- * `HERO_ANTHROPIC_BASE_URL` + `HERO_ANTHROPIC_AUTH_TOKEN` at setup route the
- * Claude tasks through an Anthropic-compatible proxy (an account pool), for
- * when the operator's own login is out of quota. The values land only in the
- * fixture's state.json; `env` is exec'd, so the tab's process is still claude.
- * The claude.ai connectors are off so the banner does not warn that a proxy
- * token replaced the login.
- */
 function claudeCommand(): string {
   const command = `${engineBin("claude")} ${CLAUDE_ARGS}`
   const base = process.env.HERO_ANTHROPIC_BASE_URL
@@ -147,18 +100,6 @@ function claudeCommand(): string {
   return `env ANTHROPIC_BASE_URL=${base} ANTHROPIC_AUTH_TOKEN=${token} ENABLE_CLAUDEAI_MCP_SERVERS=false ${command}`
 }
 
-/**
- * The middle task runs Codex, so the take shows more than one engine.
- * `-a on-request -s workspace-write` (Codex's full-auto): commands run freely
- * inside the workspace-write sandbox and it still asks before stepping
- * outside it. If Codex stops on "Hooks need review" (the operator's
- * `~/.codex/hooks.json` changed since they last trusted it), the storyboard
- * picks "Continue without trusting" — trusting is the operator's call, not a
- * capture's. The model is pinned because the operator's configured default
- * need not be one their account can run from this Codex version, which fails
- * the turn with a 400. The update check is off so Codex's own "update
- * available" box stays out of the take.
- */
 const CODEX_ARGS = "-m gpt-6-astra -a on-request -s workspace-write -c check_for_update_on_startup=false"
 
 async function setup(): Promise<void> {
@@ -177,9 +118,7 @@ async function setup(): Promise<void> {
     defaultVendor: "claude",
     "engineCommand.claude": claudeCommand(),
     "engineCommand.codex": `${engineBin("codex")} ${CODEX_ARGS}`,
-    // Room for the branch labels; Kanban and Issues stay uninstalled, so only this film's pages show.
     "sidebar.width": SIDEBAR_WIDTH,
-    // The Files pane starts hidden, and the diff beat needs its Changes tab.
     "files.open": true,
     ...(skillVersion ? { [`skillHintSeen:v${skillVersion}`]: "1" } : {}),
   }
@@ -199,22 +138,14 @@ function tasks(...args: string[]): Task[] {
   return Array.isArray(list) ? list.filter((t): t is Task => typeof t?.repo === "string") : []
 }
 
-/** The take's worktree task in `repo` (each repo also has a main row). */
 function taskIn(repo: string): Task | undefined {
   return tasks().find((task) => task.repo.endsWith(repo) && task.kind !== "main")
 }
 
-/**
- * Wait, with no TUI attached, until no take task is still working. A turn
- * that ends unseen is what puts a `done` row in the Inbox the reopen films;
- * one that stops on a prompt instead puts a "needs input" row there, which
- * films just as well, so nothing here throws away a take that cost real turns.
- */
 async function turnsSettled(timeoutMs: number): Promise<void> {
   const deadline = Date.now() + timeoutMs
   let states: string[] = []
   while (Date.now() < deadline) {
-    // `--activity` is what makes `list` carry `.activity`; every state is named so none is filtered out.
     const live = tasks("--activity", "idle,turn_complete,running,permission_needed,rate_limited,error,dead")
     states = TAKES.map(
       (spec) => live.find((task) => task.repo.endsWith(spec.repo) && task.kind !== "main")?.activity?.state ?? "unknown",
@@ -225,38 +156,24 @@ async function turnsSettled(timeoutMs: number): Promise<void> {
   console.error(`[multirepo] reopening with turns ${states.join(", ")}`)
 }
 
-/**
- * The ENGINE row, in dialog order. It WRAPS and opens on the last engine
- * used, so the storyboard tracks where it left the selection and moves by
- * the difference — absolute moves ("left until claude") land wherever the
- * wrap puts them.
- */
 const ENGINES = ["claude", "codex"] as const
 let engineAt = 0
 
-/** What each engine draws once its composer takes input. */
 const READY: Record<(typeof ENGINES)[number], string> = { claude: "shift+tab to cycle", codex: "Ask Codex to do anything" }
 
-/** Each engine's first-run folder-trust prompt, and the keys that accept it. */
 const TRUST: Record<(typeof ENGINES)[number], { prompt: string; keys: string[] }> = {
   claude: { prompt: "trust this folder", keys: ["down", "enter"] },
-  // "1. Yes, continue" is preselected.
   codex: { prompt: "Do you trust the contents of this directory", keys: ["enter"] },
 }
 
-/** `n`, choose engine and repo, create, get past first-run prompts, hand the engine its prompt. */
 async function startTask(page: Page, cue: Cue, spec: (typeof TAKES)[number], index: number): Promise<void> {
   const before = tasks().length
-  // Focus the sidebar with a click on its empty lower half, then the real
-  // keystroke — the film says "press n", so the take presses n.
   const height = page.viewportSize()?.height ?? 810
   await page.getByTestId("opentui-terminal").click({ position: { x: 60, y: height - 140 } })
   await page.waitForTimeout(500)
   await press(page, "n")
   await cue(`dialog-${index}`)
   await page.waitForTimeout(600)
-  // Enter walks MODE → ENGINE → REPO; REPO opens prefilled with the last
-  // repo, so it is cleared before typing.
   await press(page, "enter")
   const target = ENGINES.indexOf(spec.engine)
   for (; engineAt < target; engineAt += 1) await press(page, "right")
@@ -268,10 +185,6 @@ async function startTask(page: Page, cue: Cue, spec: (typeof TAKES)[number], ind
   await press(page, "tab")
   await cue(`repo-${index}`)
   await page.waitForTimeout(700)
-  // Enter walks (OPENS →) FROM BRANCH → create; OPENS only exists once the
-  // repo has a main task, so Enter repeats until the task appears. The repo
-  // check can fail on a slow git spawn; the dialog then stays open with a
-  // reason, and Enter re-submits.
   for (let attempt = 0; attempt < 5 && tasks().length === before; attempt += 1) {
     await press(page, "enter")
     await page.waitForTimeout(600)
@@ -281,8 +194,6 @@ async function startTask(page: Page, cue: Cue, spec: (typeof TAKES)[number], ind
   const created = taskIn(spec.repo)
   if (!created) throw new Error(`no task appeared in ${spec.repo}`)
   runRoveApi(HERO_CLI, ["update", "--task-id", created.id, "--title", spec.title, "--branch", spec.branch], REPOS.orbit, env)
-  // Each engine asks, in its own words, before working in a directory it has
-  // never seen — the throwaway fixture repo is what gets trusted.
   const trust = TRUST[spec.engine]
   if (await look(page, trust.prompt, 10_000)) {
     await cue(`trust-${index}`)
@@ -292,19 +203,12 @@ async function startTask(page: Page, cue: Cue, spec: (typeof TAKES)[number], ind
   if (spec.engine === "codex" && (await look(page, "Hooks need review", 15_000))) {
     await cue(`hooks-${index}`)
     await page.waitForTimeout(400)
-    // 3. Continue without trusting (hooks won't run).
     await press(page, "down", "down", "enter")
   }
-  // The composer is ready once the engine draws its own footer.
   await look(page, READY[spec.engine], 45_000)
   await page.waitForTimeout(800)
   await cue(`ready-${index}`)
-  // Pasted, not typed: at a readable typing speed three prompts cost a minute
-  // and a half of take, and the agents finish before the reopen beat.
   await page.keyboard.insertText(spec.prompt)
-  // Verified with whitespace stripped: Codex wraps the composer, so the tail
-  // of a long prompt straddles a screen line and a plain substring check
-  // misses it, and the fallback below would type the prompt a second time.
   const squash = (text: string) => text.replace(/\s+/g, "")
   const tail = squash(spec.prompt).slice(-24)
   let landed = false
@@ -317,23 +221,17 @@ async function startTask(page: Page, cue: Cue, spec: (typeof TAKES)[number], ind
   await cue(`prompted-${index}`)
 }
 
-/** Pinned rail width (`sidebar.width`): fits `ledger-api` and every branch label. */
 const SIDEBAR_WIDTH = 30
-/** Columns right of this belong to the Files pane at 1120 wide (158 cells, pane clamped to 34). */
 const RIGHT_PANE_COL = 120
 
 export const multirepo: Film = {
   name: "multirepo",
   setup,
   ready: "Welcome to Rove",
-  // 16:9 at ~158×39 cells: few enough columns that a README-width gif can be
-  // read. The 2× render keeps the grid and sharpens the pixels.
   viewport: { width: 1120, height: 630 },
   renderScale: 2,
   colorProbes: [
     {
-      // Claude Code's banner, in the workspace only: Rove's own clay (204,120,92)
-      // sits in the sidebar and borders, ~12 RGB units away.
       label: "Claude orange in the first Claude session",
       at: "ready-0",
       region: { col0: SIDEBAR_WIDTH + 1, row0: 2, col1: RIGHT_PANE_COL - 2, row1: 37 },
@@ -350,16 +248,11 @@ export const multirepo: Film = {
       await startTask(page, cue, spec, index)
       await page.waitForTimeout(3_000)
     }
-    // The last agent started, at work, with all three live in the sidebar.
-    // The others are not revisited: a turn that ends while its tab is in view
-    // is consumed there and never reaches the Inbox.
     await cue("all-running")
     await page.waitForTimeout(10_000)
-    // Park on a main row so the last one's tab is out of view too.
     await clickText(page, "main", 0, { maxCol: SIDEBAR_WIDTH })
     await page.waitForTimeout(1_500)
 
-    // Close the terminal: the TUI process goes away, the daemon keeps the engines.
     await cue("close")
     await session.close()
     await page.waitForTimeout(3_000)
@@ -371,18 +264,14 @@ export const multirepo: Film = {
     await page.waitForTimeout(1_500)
     await cue("reopened")
     await page.waitForTimeout(2_000)
-    // The sidebar's INBOX label opens it.
     await clickText(page, "INBOX", 0, { maxCol: SIDEBAR_WIDTH })
     await look(page, " › ", 10_000)
     await cue("inbox")
     await page.waitForTimeout(4_000)
 
-    // Open orbit-sdk's finished turn from the Inbox (any card if it is not
-    // there), then its changes.
     const orbitCard = await look(page, "orbit-sdk ›", 1_000)
     await clickText(page, orbitCard ? "orbit-sdk ›" : " › ", SIDEBAR_WIDTH)
     await cue("task-open")
-    // Claude Code may follow a turn with a "Teach auto mode" prompt; Esc is its own "not now".
     if (await look(page, "Teach auto mode", 2_000)) await press(page, "esc")
     await page.waitForTimeout(4_000)
     await clickText(page, "Changes", RIGHT_PANE_COL)

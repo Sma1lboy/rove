@@ -1,9 +1,3 @@
-/**
- * `bun run tour --theme <dir>`: what the tour adds to the `full` home to shoot a theme package. Two sessions with a
- * real conversation behind them (a theme package draws tool calls, context and decisions, which a bare shell has
- * none of), then the package installed and switched to. No engine runs: `claude` is a stand-in shell here, and the
- * conversation is written where Claude Code keeps its own.
- */
 
 import { chmod, mkdir, realpath, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -11,12 +5,10 @@ import { type Home, api, rove, sh, worktree } from "./seed.ts"
 
 const MODEL = "claude-sonnet-5-5"
 type Block = Record<string, unknown>
-/** One record of the conversation, `at` seconds after it began. */
 interface Line {
   readonly at: number
   readonly role: "user" | "assistant"
   readonly content: string | Block[]
-  /** Context tokens after this reply. */
   readonly tokens?: number
 }
 
@@ -25,7 +17,6 @@ const result = (id: string, content: string, failed = false): Block => ({ type: 
 const say = (text: string): Block => ({ type: "text", text })
 const think = (thinking: string): Block => ({ type: "thinking", thinking })
 
-/** A finished turn: read, edit, commit, one sentence back. */
 const USAGE: readonly Line[] = [
   { at: 0, role: "user", content: "The README has no usage section. Add one with the three commands, then commit." },
   { at: 4, role: "assistant", tokens: 18_400, content: [think("The README is short. Read it first, then replace the intro line."), call("t1", "Read", { file_path: "README.md" })] },
@@ -48,7 +39,6 @@ const USAGE: readonly Line[] = [
   { at: 24, role: "assistant", tokens: 20_300, content: [say("The README now has a Usage section with the three commands, committed as `docs: usage section`.")] },
 ]
 
-/** A turn still going: a search, a failed test run, and a command with no result yet. */
 const PAGING: readonly Line[] = [
   { at: 0, role: "user", content: "GET /audit returns every row. Page it: 50 a page, cursor on the id." },
   { at: 5, role: "assistant", tokens: 31_200, content: [say("I'll find where the rows are read."), call("p1", "Grep", { pattern: "audit", path: "src" })] },
@@ -73,10 +63,8 @@ const PAGING: readonly Line[] = [
   { at: 48, role: "assistant", tokens: 39_800, content: [say("`rows` was never imported in this file. Checking where it lives."), call("p5", "Bash", { command: "grep -rn 'export const rows' src", description: "Find the rows export" })] },
 ]
 
-/** Claude Code's own project directory name for a cwd (`encodeCwd` in rove-core's Claude history reader). */
 const projectDir = (cwd: string) => cwd.replace(/[^a-zA-Z0-9]/g, "-")
 
-/** Writes `lines` as the Claude Code transcript of `sessionId`, ending `endedAgo` seconds before now. */
 async function writeConversation(h: Home, cwd: string, sessionId: string, lines: readonly Line[], endedAgo: number): Promise<void> {
   const dir = join(h.home, ".claude", "projects", projectDir(await realpath(cwd)))
   const start = Date.now() - (endedAgo + lines.at(-1)!.at) * 1000
@@ -96,10 +84,6 @@ async function writeConversation(h: Home, cwd: string, sessionId: string, lines:
   await writeFile(join(dir, `${sessionId}.jsonl`), `${records.map((r) => JSON.stringify(r)).join("\n")}\n`)
 }
 
-/**
- * The state.json entry that makes `claude` a script that waits in this home; it takes Claude's flags and ignores them.
- * Not a shell: Rove names a tab's engine by its foreground process, and a bash there is the `helper` engine.
- */
 export async function standInClaude(home: string): Promise<Record<string, string>> {
   const bin = join(home, "stand-in-claude")
   await writeFile(bin, "#!/bin/bash\necho 'A stand-in for Claude Code: this home runs no engine.'\nexec tail -f /dev/null\n")
@@ -112,7 +96,6 @@ export const THEME_READY = "Add a usage section"
 export async function seedTheme(h: Home, repos: { api: string; web: string }, packageDir: string): Promise<void> {
   const add = (repo: string, title: string, name: string) =>
     api(h, ["add", "--repo", repo, "--no-parent", "--title", title, "--worktree-name", name, "--command", "claude", "--model", MODEL, "--start"]) as { taskId: string }
-  /** The id Rove pinned for the tab's conversation (`--session-id`): the transcript's file name. */
   const pinned = (taskId: string): string => {
     const id = (api(h, ["get-task", "--task-id", taskId]) as { tabs: { sessionId?: string }[] }).tabs[0]?.sessionId
     if (!id) throw new Error(`task ${taskId} started with no pinned session id`)
@@ -122,7 +105,6 @@ export async function seedTheme(h: Home, repos: { api: string; web: string }, pa
   const paging = add(repos.api, "Page the audit log", "stilt")
   const usageDir = await worktree(h, usage.taskId)
   const pagingDir = await worktree(h, paging.taskId)
-  // The work the conversations describe, so Diff, Files and the commit list agree with them.
   sh(
     h.root,
     usageDir,

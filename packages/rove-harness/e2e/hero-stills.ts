@@ -1,17 +1,3 @@
-/**
- * `bun e2e/hero-stills.ts [name…]` — the docs STILLS, as a script rather than
- * as shell history.
- *
- * Only `workspace.png` was ever written down (in `HARNESS.md`); the rest lived
- * as ad-hoc `hero-shot.ts` invocations, so re-shooting them meant reverse-
- * engineering the keystrokes from the images. Each entry below is one asset:
- * where it navigates, what viewport it needs, and what it is OF.
- *
- * Requires `hero-serve.ts`, a fixture (`hero-fixture.ts`), the kanban board
- * (`hero-issues.ts`), and — for `workspace` — real engine sessions
- * (`hero-seed.ts`). Read-only: no still creates a record, so unlike the video
- * storyboards these are idempotent.
- */
 
 import { join, resolve } from "node:path"
 import { chromium } from "@playwright/test"
@@ -21,43 +7,19 @@ import { fixtureAuthHeaders, HERO_PTY_PORT, HERO_WEB_PORT } from "./hero-env.ts"
 const REPO_ROOT = resolve(import.meta.dirname, "../../..")
 const ASSETS = join(REPO_ROOT, "docs", "assets")
 
-/**
- * The seeded task whose CHAT TAB the workspace still opens. The tab row sits
- * directly under its task row and has no text of its own, so it is found by
- * the task's title and clicked one row down: clicking the task alone selects
- * it but leaves the pane on whatever tab was last focused, which is how this
- * still first came back showing an empty composer.
- */
 const SEEDED_TASK = "add-a-request-timeout"
 
 type Still = {
   readonly name: string
   readonly width?: number
   readonly height?: number
-  /** Device pixel ratio; see {@link STILL_SCALE} before raising this. */
   readonly scale?: number
-  /** What the reader is meant to see — kept next to the keystrokes. */
   readonly subject: string
   readonly drive: (page: Page) => Promise<void>
 }
 
 type Page = Awaited<ReturnType<Awaited<ReturnType<typeof chromium.launch>>["newPage"]>>
 
-/**
- * Device pixel ratio for every still — deliberately 1, not 2.
- *
- * `--scale` is supposed to raise only the raster density while the viewport,
- * and so the terminal's cell grid, stays fixed. It no longer does: at 2 the
- * TUI comes back one column wide, with a larger glyph and the right pane cut
- * off, while the same command produced a correct three-pane frame for the
- * images currently in `docs/assets`. Something in the DPR path now feeds the
- * fit calculation, so a 2× still photographs a DIFFERENT layout rather than a
- * sharper one.
- *
- * Until that is fixed these ship at 1×: lower density than the images they
- * replace, but showing the product as it actually lays out. Raise this back to
- * 2 in the same change that fixes the regression, never before.
- */
 const STILL_SCALE = 1
 
 const KEYS: Record<string, string> = {
@@ -98,12 +60,6 @@ const STILLS: readonly Still[] = [
     name: "workspace",
     subject: "the three panes: tasks, the live engine session, changed files",
     drive: async (page) => {
-      // Three panes IS the default layout — it just needs a task whose engine
-      // has something in it, so the middle pane holds a transcript rather than
-      // the empty-state line. `HARNESS.md` documented `ctrl+a l` for this,
-      // which now focuses a pane rather than arranging one: it photographs
-      // a SINGLE column, contradicting the caption.
-      // Clicking a seeded task is what the reader would do anyway.
       await clickText(page, SEEDED_TASK, 0, { below: 1 })
       await look(page, "Worked for")
       await page.waitForTimeout(3_000)
@@ -116,9 +72,6 @@ const STILLS: readonly Still[] = [
       await clickText(page, "Kanban")
       await look(page, "In progress")
       await page.waitForTimeout(1_200)
-      // The board opens with the cursor already on its In-progress column (a
-      // card moves there because an agent linked a session), which is the
-      // column the caption names — no keypress needed.
       await page.waitForTimeout(1_500)
     },
   },
@@ -129,10 +82,6 @@ const STILLS: readonly Still[] = [
       await clickText(page, "Kanban")
       await look(page, "In progress")
       await page.waitForTimeout(1_200)
-      // `enter` on an unselected board is a no-op. The cursor starts in In
-      // progress, whose cards are linked to a session: their drawer shows the
-      // SESSION actions, not the WORKSPACE choices this still is of. `left`
-      // then `down` lands on a Backlog story, the one that can still be started.
       await press(page, "left")
       await page.waitForTimeout(700)
       await press(page, "down")
@@ -163,17 +112,13 @@ const STILLS: readonly Still[] = [
       await press(page, "n")
       await look(page, "New routine")
       await page.waitForTimeout(800)
-      // Fill name and prompt: an all-placeholder card photographs as an empty
-      // form, and the caption describes a composed routine.
       await page.keyboard.type("Weekday dependency audit", { delay: 30 })
       await page.waitForTimeout(500)
-      await press(page, "tab") // → repo
-      await press(page, "tab") // → deliver to
-      await press(page, "tab") // → prompt
+      await press(page, "tab")
+      await press(page, "tab")
+      await press(page, "tab")
       await page.keyboard.type("Audit dependencies and summarize risky changes.", { delay: 30 })
       await page.waitForTimeout(500)
-      // → schedule, then the hour cell, which is what the caption describes;
-      // the preview underneath restates the whole cron in words.
       await press(page, "tab")
       await page.waitForTimeout(600)
       await press(page, "right")

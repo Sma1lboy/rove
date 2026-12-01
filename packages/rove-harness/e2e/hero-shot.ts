@@ -1,17 +1,3 @@
-/**
- * `bun e2e/hero-shot.ts [--out=path] [--scale=N] [--width=N] [--height=N]
- * [token…]` — one README/docs still of the real OpenTUI, through the same
- * sanctioned `/harness` path as `visual:shot`, but pointed at the richer hero
- * stack (`hero-serve.ts` must be running).
- *
- * Tokens are applied in order: `text:…` types literally, `wait:<ms>` pauses,
- * anything else is a key chord. `--scale` only raises the device pixel ratio —
- * the cell grid is decided by `--width`/`--height`, so a 2× docs still lays
- * out exactly like the 1× screen it was framed on.
- *
- *   bun e2e/hero-shot.ts --scale=2 --out=../../docs/assets/workspace.png
- *   bun e2e/hero-shot.ts --width=420 --out=../../docs/assets/narrow-sidebar.png
- */
 
 import { resolve } from "node:path"
 import { chromium } from "@playwright/test"
@@ -64,16 +50,12 @@ try {
     throw new Error(`no server on :${HERO_WEB_PORT} — start \`bun e2e/hero-serve.ts\` first`)
   })
   await page.getByTestId("opentui-harness").waitFor({ timeout: 15_000 })
-  // TUI takeover marker: the hero repo's own row in the sidebar tree.
   const buffer = page.getByTestId("opentui-buffer")
   await page.waitForFunction((el) => el?.textContent?.includes("orbit-sdk"), await buffer.elementHandle(), {
     timeout: 60_000,
   })
-  // Click low in the sidebar rail — (24, 24) would land on the project header.
   await page.getByTestId("opentui-terminal").click({ position: { x: 24, y: Math.min(400, height - 80) } })
   for (const token of tokens) {
-    // Typed per keystroke: a burst types faster than the TUI mounts a freshly
-    // opened input, and the leading characters land nowhere.
     if (token.startsWith("text:")) await page.keyboard.type(token.slice(5), { delay: 25 })
     else if (token.startsWith("wait:")) await page.waitForTimeout(Number(token.slice(5)))
     else await page.keyboard.press(chord(token))

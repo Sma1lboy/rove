@@ -1,33 +1,3 @@
-/**
- * `bun e2e/hero-seed.ts` — run the REAL engine sessions the README assets are
- * shot around: two tasks working at once on DISJOINT files, each on its own
- * worktree and branch. That is the product's claim, so it is photographed
- * rather than asserted.
- *
- * Costs real quota and is nondeterministic by construction — two live turns.
- * Budget a few minutes, and expect the transcript (and so the framing) to
- * differ between runs. Already-seeded tasks are left alone, so a re-shoot
- * reuses the sessions it has already paid for; `hero-fixture.ts --fresh`
- * starts over.
- *
- * Two things have to be arranged before the engine starts, or the turn stalls
- * where no operator is watching:
- *
- * - **Folder trust.** A Rove worktree is its own git root, so Claude Code
- *   treats it as a new project and opens "Is this a project you trust?" —
- *   trust on an ancestor does NOT carry into it. That dialog cannot simply be
- *   answered after the fact: the task's prompt rides in on argv, and
- *   accepting the dialog drops it, leaving a live session that never got
- *   asked anything. So the worktree is materialized first
- *   (`ensure-worktree`), recorded as trusted, and only then handed a prompt.
- *   The record is additive — an entry the operator already has is never
- *   rewritten, and nothing else in the file is touched.
- * - **Command approval.** `acceptEdits` covers file edits only. Both prompts
- *   end in a commit, and a bare Bash call would stop on an approval nobody is
- *   there to answer, so `hero-fixture.ts` pins `--allowedTools "Bash(git *)"`
- *   as the narrow fix — never `bypassPermissions`, which would hand an
- *   unattended agent the operator's real HOME.
- */
 
 import { existsSync } from "node:fs"
 import { readFile, rename, writeFile } from "node:fs/promises"
@@ -64,7 +34,6 @@ function committed(task: Task): boolean {
   }
 }
 
-/** Additive trust record for one worktree; leaves every other key alone. */
 async function trustFolder(path: string): Promise<void> {
   const config = join(homedir(), ".claude.json")
   if (!existsSync(config)) throw new Error(`no ${config} to record folder trust in`)
@@ -79,20 +48,11 @@ async function trustFolder(path: string): Promise<void> {
   await rename(staged, config)
 }
 
-/** The engine has a transcript of its own — i.e. the turn actually began. */
 function turnStarted(taskId: string): boolean {
   const output = heroApi(["read-output", "--task-id", taskId]) as { source?: string }
   return output.source === "history"
 }
 
-/**
- * A task RECORD and a live engine session are two different things, and they
- * drift apart: a capture run that kills panes, a daemon restart, an interrupted
- * take — any of them leaves the row in `tasks.json` with zero tabs. Reusing on
- * title alone then "succeeds" while photographing a task with no chat child
- * under it, which is exactly what a sidebar full of childless tasks turned out
- * to be. Ask the daemon what the task actually HAS.
- */
 function hasLiveEngineTab(taskId: string): boolean {
   const got = heroApi(["get-task", "--task-id", taskId]) as {
     tabs?: { kind?: string; alive?: boolean }[]
@@ -109,16 +69,11 @@ for (const seed of SEEDS) {
     continue
   }
   if (prior) {
-    // The record survived but its session did not. Restart the engine in the
-    // worktree that already exists rather than paying for a fresh fixture:
-    // `send` boots the canonical engine when a task has no live session.
     console.log(`[hero] re-opening session (task had no live engine tab): ${seed.title}`)
     heroApi(["send", "--task-id", prior.id, "--prompt", seed.prompt])
     pending.push({ id: prior.id, seed })
     continue
   }
-  // The folder must be trusted before Claude boots in it, so cut the checkout first; it is listed once `send`
-  // starts the engine's first turn.
   const created = heroApi(["add", "--repo", HERO_REPO, "--title", seed.title, "--command", "claude", "--worktree-only"]) as {
     taskId?: string
     worktreePath?: string
@@ -132,11 +87,6 @@ for (const seed of SEEDS) {
   pending.push({ id: created.taskId, seed })
 }
 
-// Starting a session hands the prompt to the engine on argv, and Claude Code
-// does not always act on it — a booted session then sits idle forever with
-// nothing asked of it, which reads as a hung capture. The engine's own
-// transcript is the honest signal that a turn began; if none exists once the
-// UI is up, deliver the prompt the way an operator would, as a paste.
 for (const { id, seed } of pending) {
   const deadline = Date.now() + 60_000
   while (Date.now() < deadline) {

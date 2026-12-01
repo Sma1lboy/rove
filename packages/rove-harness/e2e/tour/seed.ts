@@ -1,7 +1,3 @@
-/**
- * The tour's throwaway homes: `empty` (a first run) and `full` (two projects, five shell tasks, diffs, inbox rows,
- * routines, kanban cards and a Compare round). Every task runs a plain bash, never an engine.
- */
 
 import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync, realpathSync } from "node:fs"
@@ -16,12 +12,10 @@ export interface Home {
   readonly root: string
   readonly home: string
   readonly env: Record<string, string>
-  /** The checkout whose `packages/rove` runs here. */
   readonly roveDir: string
 }
 
 const SHELL = "bash --norc --noprofile -i"
-// A pinned date keeps commit hashes, and so every shot that prints one, the same run to run.
 const GIT_ID = {
   GIT_AUTHOR_NAME: "dev",
   GIT_AUTHOR_EMAIL: "dev@example.com",
@@ -52,7 +46,6 @@ async function writeState(h: Home, state: Record<string, unknown>): Promise<void
   await writeFile(join(dir, "state.json"), `${JSON.stringify(state, null, 2)}\n`)
 }
 
-/** Runs a seeding script, only ever inside the home's own root: a script that ran in the caller's checkout would commit there. */
 export function sh(root: string, cwd: string, script: string, env: Record<string, string>): void {
   const inside = relative(realpathSync(root), realpathSync(cwd))
   if (!cwd || inside.startsWith("..") || isAbsolute(inside)) throw new Error(`refusing to seed outside ${root}: ${cwd}`)
@@ -75,7 +68,6 @@ printf 'export const VERSION = "1.0.0"\\n' > src/version.ts && git add -A && git
   )
 }
 
-/** `theme` is a theme package directory: the home then also gets two sessions with conversations, and that package in use. */
 export async function seedHome(name: HomeName, root: string, roveDir: string, version: string, theme?: string): Promise<Home> {
   const h: Home = { name, root, home: join(root, "home"), env: homeEnv(root), roveDir }
   try {
@@ -87,7 +79,6 @@ export async function seedHome(name: HomeName, root: string, roveDir: string, ve
   return h
 }
 
-/** `add --start` answers before the task has a worktree: its path shows up in the list once it is on disk. */
 export async function worktree(h: Home, taskId: string): Promise<string> {
   for (let i = 0; ; i++) {
     const tasks = (api(h, ["list"]) as { tasks: { id: string; worktreePath?: string }[] }).tasks
@@ -103,16 +94,11 @@ async function seed(h: Home, version: string, theme?: string): Promise<void> {
   await mkdir(join(h.home, ".runtime"), { recursive: true })
   await chmod(join(h.home, ".runtime"), 0o700)
   await writeFixtureWebToken(h.home)
-  // A shell a task falls back to is the user's zsh: without this its prompt prints the user and host names.
   await writeFile(join(h.home, ".zshrc"), "PROMPT='%# '\n")
   if (name === "empty") {
-    // A first run: the welcome checklist and every empty state.
     await writeState(h, {})
     return
   }
-  // Someone who has used Rove: no welcome, no once-per-home notices over the shots.
-  // A custom engine that runs a plain shell: a session with an agent behind it, with no real engine started.
-  // Its command differs from SHELL, which names it: the bare-shell tasks must stay engineless.
   await writeState(h, {
     "app.lastRunVersion": version,
     welcomed: true,
@@ -127,7 +113,6 @@ async function seed(h: Home, version: string, theme?: string): Promise<void> {
   const web$ = join(root, "acme-web")
   await seedRepo(root, api$, env)
   await seedRepo(root, web$, env)
-  // Named worktrees: the allocator's pick is random, and the name shows in paths on several screens.
   const add = (repo: string, title: string, name: string, more: string[] = ["--no-parent"], command = SHELL) =>
     api(h, ["add", "--repo", repo, ...more, "--title", title, "--worktree-name", name, "--command", command, "--start"]) as { taskId: string }
   const login = add(api$, "Fix login redirect loop", "heron")
@@ -159,7 +144,6 @@ sed -i '' 's/Demo project./Demo project, now with safe redirects./' README.md`,
   api(h, ["engine-report", "--task-id", react.taskId, "--tab", "tab-1", "--kind", "turn-failed"])
 
   const routine = (repo: string, args: string[]) => api(h, ["routine-create", "--repo", repo, ...args])
-  // Weekly: a "next run in 27m" label would change between two runs minutes apart.
   routine(api$, ["--name", "Weekly dependency audit", "--schedule", "0 3 * * SUN", "--script", 'echo "0 vulnerabilities found in 42 packages"'])
   routine(web$, ["--name", "Lint on weekdays", "--schedule", "30 9 * * MON-FRI", "--script", 'echo "src/app.tsx:12 unused import"; exit 1'])
   routine(api$, ["--name", "Weekly changelog draft", "--schedule", "0 10 * * FRI", "--prompt", "Draft this week's changelog.", "--vendor", "claude", "--disabled"])
@@ -175,17 +159,13 @@ sed -i '' 's/Demo project./Demo project, now with safe redirects./' README.md`,
   api(h, ["issue-update", "--repo", api$, "--id", String(issue("Rate limiting on /auth")), "--task", limit.taskId])
   api(h, ["issue-update", "--repo", api$, "--id", String(issue("Remove legacy v1 endpoints")), "--status", "done"])
 
-  // A Compare round. `--count` needs `--prompt`, which a bash "engine" cannot take: the start reports a failure,
-  // and the round's two tasks stay, each with an exited shell.
   try {
     api(h, ["add", "--repo", web$, "--no-parent", "--count", "2", "--command", SHELL, "--prompt", "echo layout", "--title", "Try two navbar layouts"])
   } catch {
-    // Expected: see above.
   }
   if (theme) await seedTheme(h, { api: api$, web: web$ }, theme)
 }
 
-/** Both Compare attempts' shells exit at once; the inbox lists them once the PTY host has recorded it. */
 export async function settled(h: Home): Promise<void> {
   if (h.name !== "full") return
   for (let i = 0; exits(h) < 2; i++) {
@@ -202,11 +182,9 @@ function exits(h: Home): number {
   }
 }
 
-/** Stops the home's daemon and PTY host (the only processes it starts on its own). */
 export function stopHome(h: Pick<Home, "env" | "roveDir">): void {
   try {
     execFileSync("bun", ["run", "scripts/dev-sandbox.ts", "reset"], { cwd: h.roveDir, env: h.env, stdio: "ignore" })
   } catch {
-    // Nothing was running.
   }
 }
