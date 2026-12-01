@@ -1,5 +1,3 @@
-/** Default terminal colors and the OSC 10/11 query wire format. */
-
 export interface TerminalDefaultColors {
   readonly foreground: `#${string}`
   readonly background: `#${string}`
@@ -21,7 +19,6 @@ function normalizeColor(value: unknown): `#${string}` | null {
   return typeof value === "string" && HEX_COLOR_RE.test(value) ? (value.toLowerCase() as `#${string}`) : null
 }
 
-/** Validate colors crossing the `pty.open` wire boundary. */
 export function parseTerminalDefaultColors(value: unknown): TerminalDefaultColors | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null
   const raw = value as Record<string, unknown>
@@ -35,7 +32,6 @@ function oscRgb(color: `#${string}`): string {
   return [hex.slice(0, 2), hex.slice(2, 4), hex.slice(4, 6)].map((component) => component.repeat(2)).join("/")
 }
 
-/** One xterm-compatible OSC reply, terminated with ST. */
 export function formatDefaultColorReply(slot: DefaultColorSlot, colors: TerminalDefaultColors): string {
   const color = slot === 10 ? colors.foreground : colors.background
   return `\x1b]${slot};rgb:${oscRgb(color)}\x1b\\`
@@ -51,11 +47,6 @@ function trailingQueryPrefix(text: string): string {
   return ""
 }
 
-/**
- * Find complete OSC 10/11 queries while retaining a query split across PTY
- * read boundaries. The input is byte-preserving latin1 text; the protocol
- * itself is ASCII.
- */
 export function foldDefaultColorQueries(
   previousCarry: string,
   chunkText: string,

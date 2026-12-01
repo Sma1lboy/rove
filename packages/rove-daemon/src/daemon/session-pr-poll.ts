@@ -1,23 +1,13 @@
-/**
- * Status polling for session PRs (`task.sessionPrs`): PRs a task's session
- * opened from directories rove doesn't track, so there is no branch to
- * `gh pr list --head`. Each URL is polled on its own schedule key and run on
- * the same worker pool as the branch pass (`runPrStatusPass`). Cadence and
- * keep-last-on-error follow the branch pass; no stale marker is written.
- */
-
 import type { DaemonOrchestrator, DaemonTask as Task } from "./contracts.ts"
 import { logDaemonError } from "./crash-log.ts"
 import { logOncePerChange } from "./log-once.ts"
 import type { PrPollSchedule, PrUrlRunner } from "./pr-status-collector.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
 
-/** Schedule key of one attached PR; cannot collide with a task id or an `id::extra` key. */
 export function sessionPrKey(taskId: string, url: string): string {
   return `${taskId}::pr::${url}`
 }
 
-/** Remote (`ssh://`) projects have no local `gh` view of their PRs; every other task kind polls. */
 export function pollableSessionPrs(task: Task): NonNullable<Task["sessionPrs"]> {
   if (task.repo.startsWith("ssh://") || task.worktreePath?.startsWith("ssh://")) return []
   return task.sessionPrs ?? []
@@ -29,12 +19,10 @@ export interface SessionPrPassContext {
   readonly now: number
   readonly at: string
   readonly schedule: PrPollSchedule
-  /** The pass's backoff config, forwarded to `runtime.prStatus.nextPoll`. */
   readonly cfg: unknown
   readonly rand?: () => number
 }
 
-/** One job per due attached PR; each resolves to the task id when its stored status changed. */
 export function sessionPrJobs(
   orch: DaemonOrchestrator,
   tasks: readonly Task[],
@@ -77,13 +65,11 @@ async function pollSessionPr(
       schedule.set(key, runtime.prStatus.nextPoll({ kind: "empty" }, prevFailures, now, cfg, rand))
       return undefined
     }
-    // Re-read: the task or the attachment may have gone during the await.
     const attached = orch.getTask(taskId)?.sessionPrs?.find((p) => p.url === url)
     if (!attached) {
       schedule.delete(key)
       return undefined
     }
-    // `sameStatus` ignores `lastError`; `next` carries none, so writing clears one left behind.
     let changed: string | undefined
     if (attached.status?.lastError !== undefined || !runtime.prStatus.sameStatus(attached.status, next)) {
       await orch.setSessionPrStatus(taskId, url, next)

@@ -1,9 +1,3 @@
-/**
- * `task.syncBase` for a task that spans several repos: merge each repo's own
- * base into its own worktree. A conflict in one repo leaves that merge in place
- * (by design, as for one repo) and does not stop the others.
- */
-
 import { type RepoTask, pickRepos } from "../task-tree.ts"
 import type { SyncRepoResult, SyncReposResult } from "./contracts.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"

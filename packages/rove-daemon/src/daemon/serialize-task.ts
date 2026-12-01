@@ -1,15 +1,8 @@
-/** A task as it travels on the wire: the daemon's `DaemonTask` flattened into `SerializedTask`. */
-
 import { linkedWorkspace, repoIdOf } from "../repo-id.ts"
 import type { TaskWorkspace, WireWorkspace } from "../workspace.ts"
 import type { DaemonTask } from "./contracts.ts"
 import type { SerializedTask } from "./protocol.ts"
 
-/**
- * Empty-title fallback (an unnamed No folder session), filled on the wire
- * upstream of every consumer so none renders a blank row. The STORED title
- * stays empty. No truncation: consumers clip, agents want the full path.
- */
 export function displayTaskTitle(task: Pick<DaemonTask, "title" | "branch" | "worktreePath" | "repo">): string {
   return task.title || task.branch || task.worktreePath || task.repo || "scratch"
 }
@@ -67,7 +60,6 @@ export function serializeTask(task: DaemonTask): SerializedTask {
   }
 }
 
-/** A remote workspace says where it is: the link directory is the only record of that machine and path. */
 function wireWorkspace(ws: TaskWorkspace, dir: string): WireWorkspace {
   return ws.backend === "remote" ? { ...ws, ...linkedWorkspace(dir) } : ws
 }
