@@ -1,4 +1,4 @@
-import { TOP_LEVEL_SUBCOMMANDS } from "@sma1lboy/rove-api/cli/subcommands.ts"
+import { SUBCOMMAND_VERBS, TOP_LEVEL_SUBCOMMANDS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { describe, expect, it } from "vitest"
 import { topLevelUsage } from "../../src/cli/usage.ts"
 
@@ -23,5 +23,16 @@ describe("topLevelUsage", () => {
     const help = [...usageCommandNames(usage)].sort()
     const completions = [...TOP_LEVEL_SUBCOMMANDS].sort()
     expect(completions).toEqual(help)
+  })
+
+  it("names only verbs each command accepts", () => {
+    const listed = usage
+      .split("\n")
+      .map((line) => line.match(/^ {2}(\S+) <verb>.*\(([^)]+)\)$/))
+      .filter((m): m is RegExpMatchArray => m !== null && m[1] in SUBCOMMAND_VERBS)
+      .map(([, command, verbs]) => [command, verbs.split("|").filter((v) => v !== "…")] as const)
+    expect(listed.length).toBe(Object.keys(SUBCOMMAND_VERBS).length)
+    for (const [command, verbs] of listed)
+      expect(SUBCOMMAND_VERBS[command as keyof typeof SUBCOMMAND_VERBS]).toEqual(expect.arrayContaining(verbs))
   })
 })

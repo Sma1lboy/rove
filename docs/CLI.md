@@ -120,9 +120,9 @@ Commands:
   export [--csv|--json]   Print the task list (json/csv/table; daemon-free)
   repo <verb>             Per-repo init script + first prompt (show|set|unset)
   api <verb>              Scriptable RPC surface for agents (see `rove api --help`)
-  daemon <verb>           Manage the daemon (start|stop|status|restart|autostart)
-  gateway <verb>          Optional local loopback provider gateway (status|enable|add|set-key|…)
-  machine <verb>          Other computers running Rove (add|doctor|remove|list)
+  daemon <verb>           Manage the daemon (status|start|stop|restart|relay|autostart)
+  gateway <verb>          Optional local loopback provider gateway (status|enable|disable|list|…)
+  machine <verb>          Other computers running Rove (add|doctor|update|remove|…)
   weixin <verb>           Talk to Rove from WeChat (login|logout|status|allow|deny|send|agent)
   lark <verb>             Talk to Rove from Lark (connect|disconnect|status|allow|deny|tone)
   inbox <verb>            Encrypted inbox outside agents post to (token|rotate|send)
@@ -130,8 +130,8 @@ Commands:
   config [--path]         Open rove's config file (state.json) in your editor
   reset [--hard]          Stop runtimes; optionally wipe task/UI state
   theme <verb>            Manage user themes (list|add|import|remove)
-  skill <verb>            Install the rove agent skill (install|status|command|print)
-  plugin <verb>           Install and run plugins (install|link|list|action|…)
+  skill <verb>            Install the rove agent skill (install|status|print)
+  plugin <verb>           Install and run plugins (install|link|list|search|…)
   feedback                File a GitHub issue on the Rove repo
   update [version|channel|list]   Self-update rove, switch channel, or list versions
 
@@ -239,9 +239,10 @@ the rest take flags only, and get no second level rather than an invented one.
 Flags are never completed — each subcommand owns its own.
 
 Both levels are derived, not transcribed. The `api` verbs come from the same
-registry `rove api schema` enumerates, and the other seven from a table each
+registry `rove api schema` enumerates, and the others from a table each
 command validates its own argv against — so a verb the CLI accepts but the
-completion script omits is not a state the two can reach. Regenerate the
+completion script omits is not a state the two can reach. The verbs `rove
+--help` names come from that same table. Regenerate the
 script after upgrading Rove to pick up new verbs.
 
 ## export
