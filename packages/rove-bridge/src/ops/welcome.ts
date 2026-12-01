@@ -1,4 +1,5 @@
 import { basename } from "node:path"
+import { resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { engineLogin } from "@sma1lboy/rove-core/engine/engine-health.ts"
 import { detectEngineStatuses, probeableEngineIds, summarizeEngines } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
@@ -39,6 +40,7 @@ export const welcomeDeps = {
     programs?: Readonly<Record<string, string>>
     loginUnknown?: readonly VendorId[]
   }> {
+    resetAvailableVendorsCache()
     return probeableEngineIds()
       .then(detectEngineStatuses)
       .then((statuses) => ({

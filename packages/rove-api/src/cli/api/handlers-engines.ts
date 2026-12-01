@@ -1,4 +1,4 @@
-import { installedEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
+import { installedEngineIds, resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { CONTRIB_ENGINE_IDS } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
 import {
   GENERIC_PROTOCOL,
@@ -75,8 +75,10 @@ export const ENGINE_LIST_VERB: VerbSpec = {
   ],
   offline: true,
   handler: async (ctx) => {
+    const withProbe = ctx.args.bool("status")
+    if (withProbe) resetAvailableVendorsCache()
     const engines = await listAllEnginePresets()
-    return { engines: ctx.args.bool("status") ? await withStatus(engines) : engines }
+    return { engines: withProbe ? await withStatus(engines) : engines }
   },
 }
 

@@ -4,9 +4,10 @@ import {
   detectClaudeAccount,
   detectCodexAccount,
   detectCopilotAccount,
+  installedEngineIds,
   resetAvailableVendorsCache,
 } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 function deps(over: Partial<DetectDeps> = {}): DetectDeps {
   return {
@@ -134,6 +135,31 @@ describe("detectAvailableVendors caching", () => {
     const a = detectAvailableVendors(deps())
     const b = detectAvailableVendors(deps())
     expect(a).not.toBe(b)
+  })
+
+  it("expires the default-deps vendor cache after its TTL", () => {
+    vi.useFakeTimers()
+    try {
+      resetAvailableVendorsCache()
+      const a = detectAvailableVendors()
+      vi.advanceTimersByTime(6_000)
+      const b = detectAvailableVendors()
+      expect(a).not.toBe(b)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("sees a newly installed contrib CLI on PATH without restarting or resetting caches", async () => {
+    let installed = false
+    vi.stubGlobal("Bun", { which: (bin: string) => (installed && bin === "agy" ? "/opt/homebrew/bin/agy" : null) })
+    try {
+      expect(await installedEngineIds(deps())).not.toContain("antigravity")
+      installed = true
+      expect(await installedEngineIds(deps())).toContain("antigravity")
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 
