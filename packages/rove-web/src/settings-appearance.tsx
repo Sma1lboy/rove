@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { chatSidebar, setChatSidebar } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
+import { themeFor, themesFor } from "./prefs-theme.ts"
 import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
 import { RAIL_GROUPS, type RailGroup, railGroup, setRailGroup } from "./rail-group.ts"
 import { ts } from "./settings-copy.ts"
@@ -10,7 +11,7 @@ import { Choice, Group, Toggle } from "./settings-rows.tsx"
 import { ThemeGallery } from "./settings-theme-gallery.tsx"
 import { STATUS_MARKS, type StatusMarkStyle, setStatusMarkStyle, useStatusMarkStyle } from "./status-mark.ts"
 import { useStore } from "./store.ts"
-import { useMode } from "./task-colors.ts"
+import { ThemePackageNotes } from "./theme-package/settings-errors.tsx"
 
 const CHOICE_LABEL: Partial<Record<PrefKey, Record<string, string>>> = {
   themeMode: { dark: "appearance.modeDark", light: "appearance.modeLight", auto: "appearance.modeAuto" },
@@ -46,7 +47,6 @@ type FlagKey = "taskColors" | "colorblind"
 export function AppearanceSection({ model }: { model: AppModel }) {
   const { client } = model
   const state = usePrefs()
-  const mode = useMode()
   const grouping = useStore(railGroup)
   const sidebar = useStore(chatSidebar)
   const mark = useStatusMarkStyle()
@@ -82,13 +82,18 @@ export function AppearanceSection({ model }: { model: AppModel }) {
   return (
     <>
       <Group>
-        <ThemeGallery
-          model={model}
-          label={ts("general.theme")}
-          themes={state.themes}
-          value={state.prefs.theme}
-          mode={mode}
-        />
+        {(["light", "dark"] as const).map((shown) => (
+          <ThemeGallery
+            key={shown}
+            model={model}
+            label={ts(shown === "light" ? "general.themeLight" : "general.themeDark")}
+            prefKey={shown === "light" ? "themeLight" : "themeDark"}
+            themes={themesFor(state.themes, shown)}
+            value={themeFor(state.prefs, shown)}
+            mode={shown}
+          />
+        ))}
+        <ThemePackageNotes model={model} />
         {choice("themeMode", "general.themeMode")}
       </Group>
       <Group title={t("settings.appearance.groupColours")}>

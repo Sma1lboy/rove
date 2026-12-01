@@ -8,6 +8,7 @@ import {
   THEME_MODE_PREFERENCES,
   type ThemeModePreference,
   hasBundledTheme,
+  themePick,
 } from "../theme/theme-data"
 
 export const LOCALE_KEY = "locale"
@@ -17,7 +18,8 @@ export function defaultTransparentBackground(platform: NodeJS.Platform = process
 }
 
 export interface PersistedUiPrefs {
-  readonly theme: string
+  readonly themeLight: string
+  readonly themeDark: string
   readonly themeMode: ThemeModePreference
   readonly transparent: boolean
   readonly focusAccent: FocusAccentSlot | null
@@ -30,8 +32,9 @@ export function readPersistedUiPrefs(
 ): PersistedUiPrefs {
   try {
     const parsed = JSON.parse(readFileSync(kvStatePath(), "utf8")) as Record<string, unknown>
-    const theme =
-      typeof parsed.activeTheme === "string" && isKnownTheme(parsed.activeTheme) ? parsed.activeTheme : fallbackTheme
+    const known = (name: string) => (isKnownTheme(name) ? name : fallbackTheme)
+    const themeLight = known(themePick(parsed, "light"))
+    const themeDark = known(themePick(parsed, "dark"))
     const themeMode = (THEME_MODE_PREFERENCES as readonly unknown[]).includes(parsed.themeMode)
       ? (parsed.themeMode as ThemeModePreference)
       : DEFAULT_THEME_MODE
@@ -42,10 +45,11 @@ export function readPersistedUiPrefs(
         ? (parsed.focusAccent as FocusAccentSlot)
         : null
     const locale = isLocaleId(parsed[LOCALE_KEY]) ? parsed[LOCALE_KEY] : DEFAULT_LOCALE
-    return { theme, themeMode, transparent, focusAccent, locale }
+    return { themeLight, themeDark, themeMode, transparent, focusAccent, locale }
   } catch {
     return {
-      theme: fallbackTheme,
+      themeLight: fallbackTheme,
+      themeDark: fallbackTheme,
       themeMode: DEFAULT_THEME_MODE,
       transparent: defaultTransparentBackground(),
       focusAccent: null,

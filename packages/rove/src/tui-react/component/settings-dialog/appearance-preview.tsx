@@ -1,6 +1,10 @@
 /** @jsxImportSource @opentui/react */
 import { TextAttributes } from "@opentui/core"
-import type { AppearanceSetting, AppearanceSnapshot } from "@sma1lboy/rove-client/settings/appearance.ts"
+import {
+  type AppearanceSetting,
+  type AppearanceSnapshot,
+  themeOnScreen,
+} from "@sma1lboy/rove-client/settings/appearance.ts"
 import { GLYPH_SETS } from "@sma1lboy/rove-core/lib/glyphs.ts"
 import type { ThemeJson } from "@sma1lboy/rove-core/theme/theme-data.ts"
 import { diffInks } from "../../../tui/context/theme-core"
@@ -22,7 +26,9 @@ export function AppearancePreview(props: {
   themeOverride?: ThemeJson
 }) {
   const { current } = props
-  const theme = useTheme().preview({ ...current, themeOverride: props.themeOverride })
+  const ctx = useTheme()
+  const theme = ctx.preview({ ...current, themeOverride: props.themeOverride })
+  const themeName = themeOnScreen(current, current.themeMode === "auto" ? ctx.mode() : current.themeMode)
   const t = useT()
   const size = useTerminalSize()
   const narrow = size.width < 75
@@ -58,7 +64,7 @@ export function AppearancePreview(props: {
           {t("settings.appearance.preview")}
         </text>
         <text fg={theme.textMuted} wrapMode="none">
-          {current.themeName}
+          {themeName}
         </text>
       </box>
       <box flexDirection="row" flexGrow={1}>

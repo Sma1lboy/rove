@@ -1,3 +1,5 @@
+import { THEME_MODES, THEME_PICK_KEYS, type ThemeMode, themePick } from "@sma1lboy/rove-core/theme/theme-data.ts"
+
 export const UI_PREFS_FOCUS_ACCENT_SLOTS = ["primary", "success", "info"] as const
 export type UiPrefsFocusAccentSlot = (typeof UI_PREFS_FOCUS_ACCENT_SLOTS)[number]
 
@@ -9,15 +11,17 @@ export const DEFAULT_UI_PREFS_THEME_MODE: UiPrefsThemeMode = "dark"
 
 export interface UiPrefsSnapshot {
   readonly theme?: unknown
+  readonly themeLight?: unknown
+  readonly themeDark?: unknown
   readonly themeMode?: unknown
   readonly transparentBackground?: unknown
   readonly focusAccent?: unknown
 }
 
 export interface UiPrefsTarget {
-  selectedTheme(): string
+  selectedTheme(mode: ThemeMode): string
   hasTheme(name: string): boolean
-  setTheme(name: string): boolean
+  setTheme(mode: ThemeMode, name: string): boolean
   reloadUserThemes(): void
   themeMode(): string
   setThemeMode(mode: UiPrefsThemeMode): void
@@ -28,9 +32,16 @@ export interface UiPrefsTarget {
 }
 
 export function applyUiPrefs(target: UiPrefsTarget, prefs: UiPrefsSnapshot): void {
-  if (typeof prefs.theme === "string" && prefs.theme.length > 0 && prefs.theme !== target.selectedTheme()) {
-    if (!target.hasTheme(prefs.theme)) target.reloadUserThemes()
-    if (target.hasTheme(prefs.theme)) target.setTheme(prefs.theme)
+  const stored = {
+    activeTheme: prefs.theme,
+    [THEME_PICK_KEYS.light]: prefs.themeLight,
+    [THEME_PICK_KEYS.dark]: prefs.themeDark,
+  }
+  for (const mode of THEME_MODES) {
+    const name = themePick(stored, mode)
+    if (name === target.selectedTheme(mode)) continue
+    if (!target.hasTheme(name)) target.reloadUserThemes()
+    if (target.hasTheme(name)) target.setTheme(mode, name)
   }
 
   if (prefs.themeMode === null || typeof prefs.themeMode === "string") {

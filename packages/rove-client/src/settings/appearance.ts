@@ -7,13 +7,15 @@ import { WORKING_BORDERS, type WorkingBorder } from "@sma1lboy/rove-core/state/w
 import {
   type FocusAccentSlot,
   THEME_MODE_PREFERENCES,
+  type ThemeMode,
   type ThemeModePreference,
 } from "@sma1lboy/rove-core/theme/theme-data.ts"
 
 export type CollapsedRailStyle = "hairline" | "glyphs" | "initials"
 
 export const APPEARANCE_SETTINGS = [
-  "theme",
+  "themeLight",
+  "themeDark",
   "themeMode",
   "transparent",
   "focusAccent",
@@ -28,7 +30,8 @@ export const APPEARANCE_SETTINGS = [
 export type AppearanceSetting = (typeof APPEARANCE_SETTINGS)[number]
 
 export type AppearanceSnapshot = {
-  themeName: string
+  themeLight: string
+  themeDark: string
   themeMode: ThemeModePreference
   transparentBackground: boolean
   focusAccent: FocusAccentSlot
@@ -41,7 +44,8 @@ export type AppearanceSnapshot = {
   runningTitle: RunningTitle
 }
 export type AppearanceChoice =
-  | { kind: "theme"; value: string }
+  | { kind: "themeLight"; value: string }
+  | { kind: "themeDark"; value: string }
   | { kind: "themeMode"; value: ThemeModePreference }
   | { kind: "transparent"; value: boolean }
   | { kind: "focusAccent"; value: FocusAccentSlot }
@@ -55,7 +59,8 @@ export type AppearanceChoice =
 
 export function appearanceChoices(setting: AppearanceSetting, themes: readonly string[]): AppearanceChoice[] {
   switch (setting) {
-    case "theme":
+    case "themeLight":
+    case "themeDark":
       return themes.map((value) => ({ kind: setting, value }))
     case "themeMode":
       return THEME_MODE_PREFERENCES.map((value) => ({ kind: setting, value }))
@@ -82,8 +87,10 @@ export function appearanceChoices(setting: AppearanceSetting, themes: readonly s
 
 export function applyAppearanceChoice(current: AppearanceSnapshot, choice: AppearanceChoice): AppearanceSnapshot {
   switch (choice.kind) {
-    case "theme":
-      return { ...current, themeName: choice.value }
+    case "themeLight":
+      return { ...current, themeLight: choice.value }
+    case "themeDark":
+      return { ...current, themeDark: choice.value }
     case "themeMode":
       return { ...current, themeMode: choice.value }
     case "transparent":
@@ -109,8 +116,10 @@ export function applyAppearanceChoice(current: AppearanceSnapshot, choice: Appea
 
 export function currentAppearanceChoice(current: AppearanceSnapshot, setting: AppearanceSetting): AppearanceChoice {
   switch (setting) {
-    case "theme":
-      return { kind: setting, value: current.themeName }
+    case "themeLight":
+      return { kind: setting, value: current.themeLight }
+    case "themeDark":
+      return { kind: setting, value: current.themeDark }
     case "themeMode":
       return { kind: setting, value: current.themeMode }
     case "transparent":
@@ -132,4 +141,12 @@ export function currentAppearanceChoice(current: AppearanceSnapshot, setting: Ap
     case "runningTitle":
       return { kind: setting, value: current.runningTitle }
   }
+}
+
+export function themeSettingMode(setting: AppearanceSetting): ThemeMode | null {
+  return setting === "themeLight" ? "light" : setting === "themeDark" ? "dark" : null
+}
+
+export function themeOnScreen(current: Pick<AppearanceSnapshot, "themeLight" | "themeDark">, mode: ThemeMode): string {
+  return mode === "light" ? current.themeLight : current.themeDark
 }

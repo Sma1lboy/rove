@@ -65,7 +65,7 @@ describe("rove api theme-import", () => {
     })
   })
 
-  it("imports a named terminal, writes its JSON with fontFamily, switches activeTheme, and guards overwrite", async () => {
+  it("imports a named terminal, writes its JSON with fontFamily, switches the light and dark picks, and guards overwrite", async () => {
     writeAlacrittyFixture()
     const installed = (await invokeVerb("theme-import", ["--terminal", "alacritty", "--name", "my-alacritty"], {
       client: null,
@@ -79,8 +79,8 @@ describe("rove api theme-import", () => {
     })
     const themeJson = JSON.parse(readFileSync(installed.path, "utf8")) as { fontFamily?: string }
     expect(themeJson.fontFamily).toBe("Berkeley Mono")
-    const state = JSON.parse(readFileSync(kvStatePath(), "utf8")) as { activeTheme?: string }
-    expect(state.activeTheme).toBe("my-alacritty")
+    const state = JSON.parse(readFileSync(kvStatePath(), "utf8")) as Record<string, unknown>
+    expect(state).toMatchObject({ "theme.light": "my-alacritty", "theme.dark": "my-alacritty" })
 
     await expect(
       invokeVerb("theme-import", ["--terminal", "alacritty", "--name", "my-alacritty"], { client: null }),
@@ -92,8 +92,8 @@ describe("rove api theme-import", () => {
       { client: null },
     )) as { switched: boolean }
     expect(second.switched).toBe(false)
-    const stateAfter = JSON.parse(readFileSync(kvStatePath(), "utf8")) as { activeTheme?: string }
-    expect(stateAfter.activeTheme).toBe("my-alacritty")
+    const stateAfter = JSON.parse(readFileSync(kvStatePath(), "utf8")) as Record<string, unknown>
+    expect(stateAfter["theme.dark"]).toBe("my-alacritty")
   })
 
   it("fails with TERMINAL_NOT_FOUND when the requested terminal has no config", async () => {

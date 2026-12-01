@@ -1909,8 +1909,8 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
 - `theme-import [--list] [--terminal ghostty|kitty|alacritty|wezterm] [--name NAME] [--force] [--no-switch]`:
   offline verb that probes local Ghostty, Kitty, Alacritty, and WezTerm configs and imports one into
   `~/.rove/themes/<name>.json` (background, foreground, cursor, ANSI 16 colors, optional `fontFamily`).
-  With `--list`, returns `{ terminals }` without writing. Otherwise installs and switches `activeTheme`
-  in `state.json` (unless `--no-switch` is passed), returning
+  With `--list`, returns `{ terminals }` without writing. Otherwise installs it and makes it the
+  `theme.light` and `theme.dark` pick in `state.json` (unless `--no-switch` is passed), returning
   `{ terminal, label, name, path, configPath, switched, sourceTheme?, fontFamily? }`.
   Refusals: `TERMINAL_NOT_FOUND`, `THEME_EXISTS`, `BAD_THEME`. See [Themes](./themes.md).
 

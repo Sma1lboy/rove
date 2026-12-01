@@ -151,7 +151,8 @@ export async function bootPaneHost(opts: BootPaneHostOpts): Promise<void> {
 
   const prefs = readPersistedUiPrefs(FALLBACK_THEME, hasTheme)
   applyUiPrefs(themeTarget, {
-    theme: prefs.theme,
+    themeLight: prefs.themeLight,
+    themeDark: prefs.themeDark,
     themeMode: prefs.themeMode,
     transparentBackground: prefs.transparent,
     focusAccent: prefs.focusAccent,
@@ -204,7 +205,7 @@ export async function bootPaneHost(opts: BootPaneHostOpts): Promise<void> {
   const withDialog = <DialogProvider>{withNotifications}</DialogProvider>
   const withFocus = focus ? <FocusProvider initial="sidebar">{withDialog}</FocusProvider> : withDialog
   const withKv = kv ? <KVProvider>{withFocus}</KVProvider> : withFocus
-  createRoot(renderer).render(<ThemeProvider theme={prefs.theme}>{withKv}</ThemeProvider>)
+  createRoot(renderer).render(<ThemeProvider>{withKv}</ThemeProvider>)
   installExitRestoreBackstop(renderer)
   installBracketedPasteMode()
   installPaneExitBackstop()

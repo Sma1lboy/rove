@@ -4,6 +4,7 @@ import { RGBA } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { isThemePackage } from "@sma1lboy/rove-core/theme/package/types.ts"
+import { themeSupportsMode } from "@sma1lboy/rove-core/theme/theme-data.ts"
 import { type ReactNode, createContext, useContext, useEffect, useMemo, useState } from "react"
 import {
   BUNDLED_THEMES,
@@ -25,7 +26,7 @@ export type { FocusAccentSlot, Theme, ThemeJson } from "../../tui/context/theme-
 
 type State = {
   readonly themes: Record<string, ThemeJson>
-  readonly active: string
+  readonly picks: Readonly<Record<ThemeMode, string>>
   readonly mode: ThemeModePreference
   readonly transparentBackground: boolean
   readonly focusAccent: FocusAccentSlot
@@ -33,7 +34,7 @@ type State = {
 
 const store = createStateCell<State>({
   themes: { ...BUNDLED_THEMES },
-  active: DEFAULT_THEME,
+  picks: { light: DEFAULT_THEME, dark: DEFAULT_THEME },
   mode: DEFAULT_THEME_MODE,
   transparentBackground: true,
   focusAccent: "primary",
@@ -60,13 +61,19 @@ export function addTheme(name: string, theme: ThemeJson): boolean {
   return true
 }
 
-export function selectedTheme(): string {
-  return store.get().active
+export function themeSupporting(mode: ThemeMode): string[] {
+  return Object.entries(store.get().themes)
+    .filter(([, theme]) => themeSupportsMode(theme, mode))
+    .map(([name]) => name)
 }
 
-export function setTheme(name: string): boolean {
+export function selectedTheme(mode: ThemeMode): string {
+  return store.get().picks[mode]
+}
+
+export function setTheme(mode: ThemeMode, name: string): boolean {
   if (!hasTheme(name)) return false
-  store.update((s) => ({ ...s, active: name }))
+  store.update((s) => ({ ...s, picks: { ...s.picks, [mode]: name } }))
   return true
 }
 
@@ -97,16 +104,18 @@ export function setThemeMode(mode: ThemeModePreference): void {
 export type ThemeContextValue = {
   theme: Theme
   selected: string
+  picks: Readonly<Record<ThemeMode, string>>
   transparentBackground: boolean
   focusAccent: FocusAccentSlot
   modePreference: ThemeModePreference
   mode(): ThemeMode
-  set(name: string): boolean
+  set(mode: ThemeMode, name: string): boolean
   setMode(mode: ThemeModePreference): void
   setTransparentBackground(v: boolean): void
   setFocusAccent(v: FocusAccentSlot): void
   preview(options: {
-    themeName: string
+    themeLight: string
+    themeDark: string
     themeMode: ThemeModePreference
     focusAccent: FocusAccentSlot
     transparentBackground: boolean
@@ -121,7 +130,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null)
 const HOST_PALETTE_QUERY_TIMEOUT_MS = 2_000
 
 function resolveActive(state: State, mode: ThemeMode): Theme {
-  const active = state.themes[state.active]
+  const active = state.themes[state.picks[mode]]
   if (active) return resolveTheme(active, mode)
   const fallback = state.themes[DEFAULT_THEME] ?? Object.values(state.themes)[0]
   if (!fallback) {
@@ -150,7 +159,7 @@ export function ThemeProvider(props: { children?: ReactNode; mode?: ThemeModePre
     store.update((s) => ({
       ...s,
       mode: props.mode ?? s.mode,
-      active: props.theme && s.themes[props.theme] ? props.theme : s.active,
+      picks: props.theme && s.themes[props.theme] ? { light: props.theme, dark: props.theme } : s.picks,
     }))
   }, [])
 
@@ -196,16 +205,13 @@ export function ThemeProvider(props: { children?: ReactNode; mode?: ThemeModePre
   const value = useMemo<ThemeContextValue>(
     () => ({
       theme,
-      selected: state.active,
+      selected: state.picks[mode],
+      picks: state.picks,
       transparentBackground: state.transparentBackground,
       focusAccent: state.focusAccent,
       modePreference: state.mode,
       mode: () => mode,
-      set(name: string): boolean {
-        if (!hasTheme(name)) return false
-        store.update((s) => ({ ...s, active: name }))
-        return true
-      },
+      set: setTheme,
       setMode(next: ThemeModePreference): void {
         store.update((s) => ({ ...s, mode: next }))
       },
@@ -219,7 +225,7 @@ export function ThemeProvider(props: { children?: ReactNode; mode?: ThemeModePre
         const resolvedMode = resolveThemeMode(options.themeMode, hostMode)
         const base = options.themeOverride
           ? resolveTheme(options.themeOverride, resolvedMode)
-          : resolveActive({ ...state, active: options.themeName }, resolvedMode)
+          : resolveActive({ ...state, picks: { light: options.themeLight, dark: options.themeDark } }, resolvedMode)
         return applyDisplayOverlay(
           base,
           options.focusAccent,

@@ -5,7 +5,8 @@ import { toast } from "./ui.ts"
 
 export interface Prefs {
   readonly locale: "en" | "zh"
-  readonly theme: string
+  readonly themeLight: string
+  readonly themeDark: string
   readonly themeMode: "dark" | "light" | "auto"
   readonly transparent: boolean
   readonly focusAccent: "primary" | "success" | "info"
@@ -45,6 +46,7 @@ export interface ThemeEntry {
   readonly name: string
   readonly bundled: boolean
   readonly fontFamily?: string
+  readonly mode?: "dark" | "light"
   readonly dark: Readonly<Record<string, string>>
   readonly light: Readonly<Record<string, string>>
 }
@@ -89,7 +91,8 @@ const CACHE_KEY = "rove.prefs"
 
 const DEFAULTS: Prefs = {
   locale: "en",
-  theme: "claude",
+  themeLight: "claude",
+  themeDark: "claude",
   themeMode: "dark",
   transparent: true,
   focusAccent: "primary",

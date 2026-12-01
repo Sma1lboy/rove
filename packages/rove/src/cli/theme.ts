@@ -33,6 +33,8 @@ const THEME_VERB_ALIASES: Readonly<Record<string, string>> = { ls: "list", rm: "
 
 const BUNDLED_NAMES: readonly string[] = Object.keys(BUNDLED_THEME_JSONS)
 
+const installedTheme = (name: string) => scanUserThemes().themes.find((t) => t.name === name)?.theme ?? { theme: {} }
+
 function fail(message: string): never {
   process.stderr.write(`${CLI_NAME} theme: ${message}\nRun ${CLI_NAME} theme --help for valid names and options.\n`)
   process.exit(1)
@@ -143,7 +145,7 @@ async function addTheme(args: string[]): Promise<void> {
     try {
       const name = opts.name ?? basename(localDir)
       const dest = installThemePackage(localDir, name, opts.force)
-      if (opts.use) activateUserTheme(name)
+      if (opts.use) activateUserTheme(name, installedTheme(name))
       process.stdout.write(`installed theme package "${name}"${opts.use ? " (active)" : ""} -> ${dest}\n`)
     } catch (err) {
       if (err instanceof ThemeInstallError) fail(err.message)
@@ -157,14 +159,14 @@ async function addTheme(args: string[]): Promise<void> {
       const bundle = parseThemePackageBundle(text)
       const name = opts.name ?? bundle.name
       const dest = installThemePackageBundle(bundle, name, opts.force)
-      if (opts.use) activateUserTheme(name)
+      if (opts.use) activateUserTheme(name, installedTheme(name))
       process.stdout.write(`installed theme package "${name}"${opts.use ? " (active)" : ""} -> ${dest}\n`)
       return
     }
     const { theme, fromScheme } = parseThemeSource(text)
     const name = opts.name ?? (fromScheme ? defaultName.replace(/(.)\.[^.]+$/, "$1") : defaultName)
     const dest = writeUserTheme(name, theme, opts.force)
-    if (opts.use) activateUserTheme(name)
+    if (opts.use) activateUserTheme(name, theme)
     const suffix = `${fromScheme ? " from a terminal color scheme" : ""}${opts.use ? " (active)" : ""}`
     process.stdout.write(`installed theme "${name}"${suffix} -> ${dest}\n`)
   } catch (err) {

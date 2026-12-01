@@ -91,6 +91,8 @@ describe("theme package layout & runtime", () => {
     const reply: ThemePackagesReply = {
       dir: "/home/u/.rove/themes",
       active: "broken-pack",
+      light: "broken-pack",
+      dark: "broken-pack",
       packs: [],
       errors: [
         {
@@ -104,7 +106,7 @@ describe("theme package layout & runtime", () => {
       ],
     }
     let active = "broken-pack"
-    const client = fakeClient({ "theme.packages": () => ({ ...reply, active }) })
+    const client = fakeClient({ "theme.packages": () => ({ ...reply, active, dark: active }) })
 
     await loadThemePackages(client)
     const state = themePackageStore.get()
@@ -126,6 +128,8 @@ describe("theme package layout & runtime", () => {
         ({
           dir: "/home/u/.rove/themes",
           active: "bad-tsx",
+          light: "bad-tsx",
+          dark: "bad-tsx",
           packs: [
             {
               id: "bad-tsx",
@@ -193,6 +197,8 @@ describe("theme package layout & runtime", () => {
     const reply: ThemePackagesReply = {
       dir: "/home/u/.rove/themes",
       active: "throwing-slot",
+      light: "throwing-slot",
+      dark: "throwing-slot",
       packs: [
         {
           id: "throwing-slot",

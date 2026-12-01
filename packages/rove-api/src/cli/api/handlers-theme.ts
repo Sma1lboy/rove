@@ -99,7 +99,7 @@ export const THEME_IMPORT_VERB: VerbSpec = {
     {
       name: "no-switch",
       type: "bool",
-      description: "Install the theme without switching activeTheme in state.json.",
+      description: "Install the theme without switching the light/dark theme picks in state.json.",
     },
   ],
   offline: true,

@@ -42,12 +42,11 @@ const MODES = ["dark", "light"] as const
 
 function readAll(deps: PrefsDeps, state: StateSnapshot) {
   const themes = deps.themes()
-  const names = themes.map((t) => t.name)
   const prefs: Record<string, unknown> = {}
   const options: Record<string, unknown> = {}
   for (const [name, def] of Object.entries(PREF_DEFS)) {
     prefs[name] = def.read(state)
-    if (def.kind === "enum") options[name] = def.choices(names)
+    if (def.kind === "enum") options[name] = def.choices(themes)
     else if (def.kind === "int") options[name] = { min: def.min, max: def.max }
   }
   return { prefs, options, info: prefInfo(state), themes }
@@ -70,6 +69,7 @@ export function createPrefsOps(deps: PrefsDeps): OpTable {
             name: t.name,
             bundled: t.bundled,
             ...(t.theme.fontFamily ? { fontFamily: t.theme.fontFamily } : {}),
+            ...(t.theme.mode ? { mode: t.theme.mode } : {}),
             dark: palette(t.theme, "dark"),
             light: palette(t.theme, "light"),
           })),
@@ -86,8 +86,7 @@ export function createPrefsOps(deps: PrefsDeps): OpTable {
           throw new BridgeError("BAD_ARGS", `key must be one of ${Object.keys(PREF_DEFS).join("|")}`)
         }
         const def = PREF_DEFS[name] as PrefDef
-        const names = deps.themes().map((t) => t.name)
-        const value = checkPrefValue(name, def, args.value, names)
+        const value = checkPrefValue(name, def, args.value, deps.themes())
         deps.update((fresh) => def.write(value as never, fresh))
         const { prefs } = readAll(deps, deps.load())
         return { key: name, value: prefs[name], prefs }

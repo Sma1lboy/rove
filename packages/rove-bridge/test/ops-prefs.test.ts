@@ -49,7 +49,8 @@ describe("prefs.get", () => {
     }
     expect(r.prefs).toMatchObject({
       locale: "en",
-      theme: "claude",
+      themeLight: "claude",
+      themeDark: "claude",
       themeMode: "dark",
       focusAccent: "primary",
       glyphSet: "braille",
@@ -89,17 +90,54 @@ describe("prefs.get", () => {
   })
 })
 
+describe("light and dark theme picks", () => {
+  const night = { mode: "dark", theme: { background: "#000000", text: "#ffffff" } }
+  function picks(initial: State) {
+    const s = store(initial)
+    const ops = createPrefsOps({
+      load: s.load,
+      update: (compute) => s.patch(compute(s.state)),
+      themes: () => [
+        { name: "claude", bundled: true, theme: BUNDLED_THEME_JSONS.claude as never },
+        { name: "tokyonight", bundled: true, theme: BUNDLED_THEME_JSONS.tokyonight as never },
+        { name: "night", bundled: false, theme: night as never },
+      ],
+    })
+    const get = async () => (await call(ops, "prefs.get")) as { prefs: State; options: State }
+    return { s, ops, get }
+  }
+
+  test("each pick reads its own key, else the old activeTheme, else claude; picking leaves activeTheme alone", async () => {
+    expect((await picks({}).get()).prefs).toMatchObject({ themeLight: "claude", themeDark: "claude" })
+    const old = picks({ activeTheme: "tokyonight" })
+    expect((await old.get()).prefs).toMatchObject({ themeLight: "tokyonight", themeDark: "tokyonight" })
+    await call(old.ops, "prefs.set", { key: "themeDark", value: "night" })
+    expect(old.s.state).toEqual({ activeTheme: "tokyonight", "theme.dark": "night" })
+    expect((await old.get()).prefs).toMatchObject({ themeLight: "tokyonight", themeDark: "night" })
+  })
+
+  test("a dark-only theme is offered for dark and refused for light", async () => {
+    const { ops, get } = picks({})
+    const { options } = await get()
+    expect(options.themeDark).toEqual(["claude", "tokyonight", "night"])
+    expect(options.themeLight).toEqual(["claude", "tokyonight"])
+    await expect(call(ops, "prefs.set", { key: "themeLight", value: "night" })).rejects.toMatchObject({
+      code: "BAD_ARGS",
+    })
+  })
+})
+
 describe("prefs.set", () => {
   test("writes the TUI's own state.json key and answers with what the TUI will now read", async () => {
     const { ops, s } = prefs()
     const r = (await call(ops, "prefs.set", { key: "glyphSet", value: "ascii" })) as { value: unknown }
     expect(s.state["appearance.glyphSet"]).toBe("ascii")
     expect(r.value).toBe("ascii")
-    await call(ops, "prefs.set", { key: "theme", value: "claude" })
+    await call(ops, "prefs.set", { key: "themeDark", value: "claude" })
     await call(ops, "prefs.set", { key: "transparent", value: false })
     await call(ops, "prefs.set", { key: "tabStrip", value: "always" })
     expect(s.state).toMatchObject({
-      activeTheme: "claude",
+      "theme.dark": "claude",
       transparentBackground: false,
       "chat.tabStrip.mode": "always",
     })
@@ -110,7 +148,7 @@ describe("prefs.set", () => {
     { key: "editorCustom", value: "rm -rf ~" },
     { key: "__proto__", value: 1 },
     { key: "glyphSet", value: "emoji" },
-    { key: "theme", value: "no-such-theme" },
+    { key: "themeLight", value: "no-such-theme" },
     { key: "toast", value: "yes" },
     { key: "scrollbackRows", value: 50 },
     { key: "scrollbackRows", value: 1000.5 },

@@ -62,6 +62,8 @@ function stateSummary(path: string): string[] {
   ]
   const named: [string, string][] = [
     ["activeTheme", "theme"],
+    ["theme.light", "light theme"],
+    ["theme.dark", "dark theme"],
     ["defaultVendor", "default engine"],
     ["locale", "language"],
     ["onboarded", "onboarding (the wizard runs again)"],

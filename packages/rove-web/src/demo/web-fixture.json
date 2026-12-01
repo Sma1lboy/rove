@@ -43,6 +43,8 @@
     "prefs": {
       "locale": "en",
       "theme": "claude",
+      "themeLight": "claude",
+      "themeDark": "claude",
       "themeMode": "auto",
       "transparent": true,
       "focusAccent": "primary",
@@ -78,6 +80,8 @@
     "options": {
       "locale": ["en", "zh"],
       "theme": ["claude", "conductor", "skylight", "tokyonight"],
+      "themeLight": ["claude", "conductor", "skylight", "tokyonight"],
+      "themeDark": ["claude", "conductor", "skylight", "tokyonight"],
       "themeMode": ["dark", "light", "auto"],
       "focusAccent": ["primary", "success", "info"],
       "splitStyle": ["box", "line", "rail", "rule"],

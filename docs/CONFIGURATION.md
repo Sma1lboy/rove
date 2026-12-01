@@ -138,8 +138,10 @@ files; it does not show your sessions.
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `activeTheme` | theme name | `"claude"` | See [Themes](#themes) |
-| `themeMode` | `dark` \| `light` \| `auto` | `"dark"` | Which half of a theme's `{ dark, light }` colors Rove draws. `auto` asks the terminal for its background (OSC 11) and switches when the terminal reports an appearance change, so a terminal that follows the OS light/dark setting takes Rove with it. A terminal that never answers leaves `auto` on dark. A theme without light colors looks the same in both modes |
+| `theme.light` | theme name | `activeTheme`, else `"claude"` | The theme drawn in light mode. See [Themes](#themes) |
+| `theme.dark` | theme name | `activeTheme`, else `"claude"` | The theme drawn in dark mode |
+| `activeTheme` | theme name | none | The single theme of older Rove versions. Rove only reads it, as the default for a `theme.light` or `theme.dark` that is not set yet, and never writes it |
+| `themeMode` | `dark` \| `light` \| `auto` | `"dark"` | Whether `theme.light` or `theme.dark` is on screen, and which half of that theme's `{ dark, light }` colors Rove draws. `auto` asks the terminal for its background (OSC 11) and switches when the terminal reports an appearance change, so a terminal that follows the OS light/dark setting takes Rove with it. A terminal that never answers leaves `auto` on dark. A theme without light colors looks the same in both modes |
 | `transparentBackground` | boolean | `true`, `false` on Windows | Let the terminal background show through. In transparent mode Rove detects the terminal's actual background (OSC 11) and adjusts body, muted, and host-backed warning text to stay readable on it. Warning text on opaque dialogs and controls keeps the theme color. No setting is needed. Windows starts opaque because Windows Terminal ships acrylic and background images on by default, and a transparent Rove has no opaque surface to scrub stale glyphs against — set it to `true` to turn transparency on there, and a value you have already chosen is never overwritten |
 | `focusAccent` | `primary` \| `success` \| `info` | `primary` | Color of the focused-pane indicator |
 | `appearance.splitStyle` | `box` \| `line` \| `rail` \| `rule` | `line` | `line` draws one divider between splits (tmux-style), lit when the focused split touches it; `box` frames each split; `rail` marks each split with a left accent bar; `rule` draws a top rule over each split with its name at the right end. The focused split's edge takes the focus accent |
@@ -643,8 +645,10 @@ Off by default. These can change without notice.
 ## Themes
 
 Rove bundles four themes (`claude`, `conductor`, `skylight`, and `tokyonight`)
-and ten more are one command away. `skylight` is built around its light half:
-set `themeMode` to `light` or `auto` to see it.
+and ten more are one command away. You pick one theme for light mode and one
+for dark mode (Settings → Appearance → Light theme / Dark theme); `themeMode`
+decides which of the two is on screen. Both start as `claude`. `skylight` is
+built around its light half, so it makes a good light theme.
 
 ```sh
 rove theme list

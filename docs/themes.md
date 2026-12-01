@@ -22,8 +22,15 @@ import one from your local terminal emulator.
 
 Any `~/.rove/themes/<name>.json` file or `~/.rove/themes/<name>/theme.json`
 [package](#theme-packages) loads at boot and appears in the theme
-picker (Settings → General → Appearance → Theme in the TUI, or Settings →
-Appearance → Theme in the web client). A user theme with the same name as a
+pickers (Settings → General → Appearance → Light theme / Dark theme in the TUI,
+or Settings → Appearance → Light theme / Dark theme in the web client).
+
+You pick one theme for light mode and one for dark mode; Mode (`themeMode`)
+decides which of the two is on screen, and `auto` swaps them as the terminal
+or browser changes. Both start as `claude`. The picks are `theme.light` and
+`theme.dark` in `state.json`. A pick you have not made yet falls back to
+`activeTheme`, the single theme older Rove versions saved, so an upgrade keeps
+the theme you had in both modes. A user theme with the same name as a
 bundled one wins. The web client rereads the directory each time Settings opens,
 so a new or edited file shows there without a restart; its **Make one with an
 agent** link opens a Scratch session whose agent is asked to write a theme into
@@ -32,7 +39,7 @@ this directory (see
 
 ## JSON shape
 
-A theme is a JSON object with `theme` (required) and optional `defs`,
+A theme is a JSON object with `theme` (required) and optional `mode`, `defs`,
 `fontFamily`, and `$schema` fields:
 
 ```json
@@ -59,9 +66,14 @@ A theme is a JSON object with `theme` (required) and optional `defs`,
   string (`#abc`, `#aabbcc`, `#aabbccdd`), a bare string referencing a
   key in `defs`, or a `{ dark, light }` pair for theme-mode-aware
   colors. Both `dark` and `light` are required when you use the variant
-  form. Settings → General → Appearance → Mode (`themeMode` in
-  `state.json`) picks which half is drawn: `dark`, `light`, or `auto` to
-  follow the terminal's background.
+  form. The half drawn is the one for the mode the theme is picked for:
+  the light theme draws its `light` halves, the dark theme its `dark` halves.
+- **`mode`** (optional): `"dark"` or `"light"`, for a theme made for one
+  mode only. Settings offers it only as that mode's theme, and
+  `rove theme add --use` / `rove theme import` make it only that mode's pick.
+  It needs nothing else: write plain colors instead of `{ dark, light }`
+  pairs. Leave `mode` out and the theme is offered for both. A package takes
+  `mode` in its `theme.json` the same way, also next to `extends`.
 - **`fontFamily`** (optional): a monospace font family name (for example
   `"Berkeley Mono"` or `"Fira Code"`). See [Font support by client](#font-support-by-client).
 - **`$schema`** (optional): pointer back to Rove's JSON schema for
@@ -426,7 +438,11 @@ The banner and the Settings page both have **Switch to the default theme**.
 
 ### Examples
 
-Six packages to copy are in the repository. Each has a light and a dark palette.
+Six packages to copy are in the repository. Each has a light and a dark palette,
+so each is offered as both the light and the dark theme. The web client draws
+a package's layout and components while that package is the pick for the mode
+on screen; switching mode swaps to the other pick's package (or to none) at
+once.
 
 | Package | What it draws |
 |---|---|

@@ -382,7 +382,7 @@ export function installDetectedTerminalTheme(
   const name = opts.name ?? detected.themeName
   const path = writeUserTheme(name, detected.theme, opts.force ?? false)
   const activated = opts.activate ?? true
-  if (activated) activateUserTheme(name)
+  if (activated) activateUserTheme(name, detected.theme)
   return {
     terminal: detected.id,
     label: detected.label,
