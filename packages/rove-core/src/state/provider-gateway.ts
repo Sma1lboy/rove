@@ -1,12 +1,3 @@
-/**
- * Persistence helpers for `state.json["providerGateway"]` and headless session
- * gateway env lookup.
- *
- * Never stores credentials in `state.json`: `parseProviderGatewayConfig` /
- * `validateProviderInput` refuse plaintext secrets, and live tokens are fetched
- * only in-memory over the owner-only daemon Unix socket.
- */
-
 import { parseProviderGatewayConfig } from "@sma1lboy/rove-daemon/gateway/config"
 import type {
   GatewayBindHost,
@@ -24,17 +15,14 @@ export interface GatewayEndpointEnv {
   readonly token: string
 }
 
-/** Read raw `providerGateway` value from `state.json` (passed to daemon controller). */
 export function readRawProviderGatewayConfig(): unknown {
   return loadStateFile()[PROVIDER_GATEWAY_STATE_KEY]
 }
 
-/** Read and normalize `providerGateway` from `state.json` (off by default). */
 export function loadProviderGatewayConfig(): ProviderGatewayConfig {
   return parseProviderGatewayConfig(readRawProviderGatewayConfig()).config
 }
 
-/** Persist a mutated `providerGateway` object under the state-file lock. */
 export function updateProviderGatewayConfig(
   mutate: (current: ProviderGatewayConfig) => ProviderGatewayConfig,
 ): ProviderGatewayConfig {
@@ -82,19 +70,10 @@ export function removeGatewayProvider(id: string): {
   return { config, removed }
 }
 
-/** Minimal RPC interface shared by `DaemonRpc` and `TabsRpc`. */
 export interface GatewayEnvRpc {
   request<T = unknown>(name: string, payload?: unknown): Promise<T>
 }
 
-/**
- * Ask the running daemon for the loopback gateway URL and ephemeral placeholder
- * token when the gateway is enabled with `injectMode: "headless"`.
- *
- * Short-circuits before touching the socket whenever `providerGateway.enabled`
- * is false (the default), so disabled setups and interactive BYOS sessions pay
- * zero cost and see no env changes.
- */
 export async function fetchHeadlessGatewayEnv(client: GatewayEnvRpc): Promise<GatewayEndpointEnv | undefined> {
   const cfg = loadProviderGatewayConfig()
   if (!cfg.enabled || cfg.injectMode !== "headless") return undefined
@@ -103,7 +82,6 @@ export async function fetchHeadlessGatewayEnv(client: GatewayEnvRpc): Promise<Ga
     if (!res?.running || res.injectMode !== "headless" || !res.baseUrl || !res.token) return undefined
     return { baseUrl: res.baseUrl, token: res.token }
   } catch {
-    // Older daemon or unreachable RPC: leave the session's environment untouched.
     return undefined
   }
 }

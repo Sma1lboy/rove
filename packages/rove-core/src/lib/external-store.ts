@@ -1,28 +1,16 @@
-/**
- * Framework-free observable state shared by the Orchestrator, daemon client,
- * and React adapters. A state is callable (Accessor-style); `get`/`subscribe`
- * plug into `useSyncExternalStore`. One cell per semantic stream so unrelated
- * daemon channels don't invalidate each other.
- */
-
 import { profileTick } from "./render-profile"
 
 export interface ReadableState<T> {
   (): T
-  /** Stable snapshot reader. */
   get(): T
-  /** Subscribe to later changes; initial delivery is owned by the caller. */
   subscribe(listener: () => void): () => void
 }
 
 export interface StateCell<T> extends ReadableState<T> {
-  /** Replace the snapshot and notify when the reference actually changed. */
   set(next: T): void
-  /** Functional update over the current snapshot. */
   update(fn: (current: T) => T): void
 }
 
-/** Backward-compatible name for callers already using the store vocabulary. */
 export type ExternalStore<T> = StateCell<T>
 
 const STATE_CHANGE_LIMIT = 64
@@ -45,12 +33,10 @@ function recordStateChange(label: string, before: unknown, after: unknown): void
     recentStateChanges.splice(0, recentStateChanges.length - STATE_CHANGE_LIMIT)
 }
 
-/** Bounded, content-safe state trace appended to pane-crash diagnostics. */
 export function recentStateChangesForDiagnostics(): readonly string[] {
   return recentStateChanges
 }
 
-/** Test-only reset for the process-wide diagnostic ring. */
 export function clearRecentStateChangesForTest(): void {
   recentStateChanges.length = 0
 }
@@ -78,7 +64,6 @@ export function createStateCell<T>(initial: T, debugLabel?: string): StateCell<T
   return state
 }
 
-/** Read-only derived state with the source's notification granularity. */
 export function mapReadableState<T, U>(source: ReadableState<T>, map: (value: T) => U): ReadableState<U> {
   const get = () => map(source.get())
   const derived = get as ReadableState<U>

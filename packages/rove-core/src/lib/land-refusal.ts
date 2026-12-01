@@ -1,11 +1,5 @@
-/** Import-free on purpose: the web client imports it straight from here, so both clients word a refused land alike. */
-
 type Translate = (key: string, params?: Record<string, string | number>) => string
 
-/**
- * What a land preflight that refused says, in the reader's words (`worktrees.land.refusal.*`). `t` answers a
- * missing key with the key itself; then the raw refusal stays behind `land.failed`.
- */
 export function landRefusalText(
   t: Translate,
   pf: {

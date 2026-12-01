@@ -1,19 +1,11 @@
-/**
- * Framework-free view model for the Settings usage dashboard (General,
- * top-right corner): turns the daemon's `usage.snapshot` windows into
- * aligned meter rows. Pure — the React component only maps rows to <text>.
- */
-
 import { type UsageShow, shownPercent } from "../state/usage-show.ts"
 import type { EngineQuotaUsage } from "../types/engine.ts"
 import { approxCharCells, charWidth, displayWidth, padEndCells } from "./display-width.ts"
 import { ratioBar } from "./progress-bar.ts"
 import { truncateEndCells } from "./truncate.ts"
 
-/** Meter track width in cells. */
 export const USAGE_BAR_WIDTH = 10
 
-/** Severity tone → theme color pick happens in the component. */
 type UsageTone = "ok" | "warn" | "crit"
 
 export interface UsageRowView {
@@ -28,11 +20,6 @@ const toneOf = (percent: number): UsageTone => (percent >= 95 ? "crit" : percent
 
 const pad2 = (n: number): string => String(n).padStart(2, "0")
 
-/**
- * Compact local-time reset stamp: within 24h just the clock ("→ 14:00"),
- * beyond that day+clock ("→ 7/30 14:00"), empty when the vendor reported
- * no reset. Numeric-only on purpose — no locale words to translate.
- */
 export function formatReset(resetsAt: number | null, nowMs: number): string {
   if (resetsAt == null || resetsAt <= nowMs) return ""
   const d = new Date(resetsAt)
@@ -41,7 +28,6 @@ export function formatReset(resetsAt: number | null, nowMs: number): string {
   return `→ ${d.getMonth() + 1}/${d.getDate()} ${clock}`
 }
 
-/** One window as a footer chip; segmented so only the percent takes the tone color. */
 export interface UsageChipView {
   readonly label: string
   readonly percentText: string
@@ -49,10 +35,6 @@ export interface UsageChipView {
   readonly tone: UsageTone
 }
 
-/**
- * Bar-less footer form of {@link usageRows}: `5h 42% → 14:00`. Same tones, no
- * padding: several vendors share one row.
- */
 function usageChips(usage: EngineQuotaUsage, nowMs: number, show: UsageShow): UsageChipView[] {
   return usage.windows.map((w) => ({
     label: w.label,
@@ -62,10 +44,6 @@ function usageChips(usage: EngineQuotaUsage, nowMs: number, show: UsageShow): Us
   }))
 }
 
-/**
- * Narrow-footer form: ONE chip per vendor, the session ("5h", tightest)
- * window, else the first window. Callers drop the reset time at 46 cols.
- */
 export function narrowUsageChip(
   usage: EngineQuotaUsage,
   nowMs: number,
@@ -81,13 +59,11 @@ export function narrowUsageChip(
   }
 }
 
-/** One vendor's full chip block in the footer row (label + tone + reset). */
 interface FooterVendorFull {
   readonly vendor: string
   readonly chips: UsageChipView[]
 }
 
-/** Compact fallback: vendor name + tone percent only (the narrow form). */
 interface FooterVendorCompact {
   readonly vendor: string
   readonly percentText: string
@@ -98,7 +74,6 @@ export type FooterChipsView =
   | { form: "full"; vendors: FooterVendorFull[] }
   | { form: "compact"; vendors: FooterVendorCompact[] }
 
-/** Cell width of one full chip: `· 7d 12% → 8/4 06:00`-style parts + gaps. */
 function fullChipCells(chip: UsageChipView, index: number): number {
   const label = index === 0 ? chip.label : `· ${chip.label}`
   const parts = [displayWidth(label), displayWidth(chip.percentText)]
@@ -106,7 +81,6 @@ function fullChipCells(chip: UsageChipView, index: number): number {
   return parts.reduce((a, b) => a + b, 0) + (parts.length - 1)
 }
 
-/** Cell width of one vendor block: name + chips, gap 1 between children. */
 function fullVendorCells(vendor: FooterVendorFull): number {
   return (
     displayWidth(vendor.vendor) +
@@ -115,20 +89,10 @@ function fullVendorCells(vendor: FooterVendorFull): number {
   )
 }
 
-/**
- * The footer row's two halves share one line: padding (1+1), the inter-box
- * gap (2), and the hint bar all reserve cells before the chips get any.
- * `hintCells` is the bar's measured width (see host-footer.tsx).
- */
 export function usageChipsBudget(opts: { terminalWidth: number; hintCells: number }): number {
   return Math.max(0, opts.terminalWidth - 4 - opts.hintCells)
 }
 
-/**
- * Fit the quota chips into `budget` cells: full form if it fits, else compact
- * vendor+percent, truncating the last kept vendor's name and dropping the
- * rest. The percent always survives; the name yields.
- */
 export function buildFooterChips(opts: {
   usage: ReadonlyMap<string, EngineQuotaUsage>
   budget: number
@@ -163,8 +127,6 @@ export function buildFooterChips(opts: {
       remaining -= need + gap
       continue
     }
-    // Does not fit whole: truncate THIS vendor's name to the remainder
-    // (keeping at least `X…`) and drop everything after it.
     const nameBudget = remaining - gap - 1 - displayWidth(chip.percentText)
     if (nameBudget >= 3) {
       vendors.push({
@@ -178,14 +140,6 @@ export function buildFooterChips(opts: {
   return { form: "compact", vendors }
 }
 
-/**
- * Context-window chip: `ctx 62%`, or `ctx 62%~` when the engine estimated it.
- * Room left in THIS conversation, before it compacts.
- *
- * `null` with no snapshot, no `contextWindowTokens`, or a zero window. Never
- * guess the denominator from a model name: that is the ADAPTER's arithmetic
- * (AGENTS.md, "Engine-owned UI data"). Same tones as the quota chips.
- */
 export function contextChip(
   usage: { contextTokens: number; contextWindowTokens?: number; approximate?: boolean } | null | undefined,
   show: UsageShow = "used",
@@ -193,8 +147,6 @@ export function contextChip(
   if (!usage) return null
   const window = usage.contextWindowTokens
   if (window === undefined || window <= 0) return null
-  // Clamp: a vendor that reports a prompt slightly over its own advertised
-  // window (tool definitions, system prompt) must read as full, not 103%.
   const percent = Math.min(100, Math.max(0, Math.round((usage.contextTokens / window) * 100)))
   return {
     label: "ctx",
@@ -204,11 +156,6 @@ export function contextChip(
   }
 }
 
-/**
- * One aligned meter row per window, in the vendor's order. With `show: "left"`
- * the bar drains as the window fills. Label column tracks
- * the longest label, capped so one long model name can't push meters off.
- */
 export function usageRows(usage: EngineQuotaUsage, nowMs: number, show: UsageShow = "used"): UsageRowView[] {
   const labelWidth = Math.min(
     8,

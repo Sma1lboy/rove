@@ -1,10 +1,3 @@
-/**
- * Open a path in the OS default app (file tree `o`, for media a TUI can't
- * play). WSL: `wslview`, else `explorer.exe` on the `wslpath -w` path; Linux:
- * `xdg-open`; macOS: `open`; Windows: cmd `start`. Detached and unref'd so
- * exit leaves no orphans.
- */
-
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import { platform } from "node:os"
@@ -24,7 +17,6 @@ export function openExternally(absPath: string): void {
   const plat = platform()
   if (plat === "linux") {
     if (existsSync("/proc/sys/fs/binfmt_misc/WSLInterop") || process.env.WSL_DISTRO_NAME) {
-      // wslview ships in the wslu package, which may be absent.
       spawnDetachedWithFallback("wslview", [absPath], () => {
         const child = spawn("wslpath", ["-w", absPath], {
           stdio: ["ignore", "pipe", "ignore"],
@@ -52,7 +44,6 @@ export function openExternally(absPath: string): void {
   }
 }
 
-/** Show a path in the OS file manager without opening it: macOS selects it in Finder, elsewhere its folder opens. */
 export function revealInFileManager(absPath: string): void {
   if (!absPath) return
   if (platform() === "darwin") spawnDetachedWithFallback("open", ["-R", absPath])

@@ -1,30 +1,13 @@
-/**
- * Release-note client classification and scope grouping.
- *
- * A changeset body opens with `[web][ios] …`; `.changeset/changelog.mjs` writes that into the
- * changelog line as `**web · ios**` after the PR and commit links. Older entries without bold
- * client tags fall back to conventional-commit scopes (`feat(web):`, `fix(ios):`, …). Entries
- * without either are untagged (`other`) and appear in every client's own view.
- */
-
 export const NOTE_CLIENTS = ["web", "tui", "ios", "android", "cli", "daemon"] as const
 export type NoteClient = (typeof NOTE_CLIENTS)[number]
 
-/** Scope section IDs: each client plus `other` for untagged entries. */
 export type NoteScope = NoteClient | "other"
 
-/**
- * Own-client priority order. Specific scopes precede broader ones (`ios` before `web`), so
- * `[web][ios]` phone changes group under Phone & iPhone app while `[web]`-only changes group
- * under Web.
- */
 export const TUI_NOTE_CLIENTS: readonly NoteClient[] = ["tui", "cli", "daemon"]
 export const WEB_NOTE_CLIENTS: readonly NoteClient[] = ["ios", "web", "daemon"]
 
-/** Canonical order for folded "other clients" sections. */
 const ALL_SCOPES_ORDER: readonly NoteClient[] = ["ios", "web", "tui", "cli", "daemon", "android"]
 
-/** Leading bullet plus any leading `[label](url)`, `#123` or `` `sha` `` references. */
 const ENTRY_PREFIX = /^([-*]\s+(?:(?:\[[^\]]*\]\([^)]*\)|#\d+|`[0-9a-f]{7,40}`)\s+)*)/
 const BOLD_CLIENT_TAG = /^\*\*([a-z]+(?: · [a-z]+)*)\*\*([ \t]+|$)/
 const CONVENTIONAL_SCOPE =
@@ -56,10 +39,6 @@ const CONVENTIONAL_SCOPE_MAP: Record<string, NoteClient> = {
 
 const isClient = (name: string): name is NoteClient => (NOTE_CLIENTS as readonly string[]).includes(name)
 
-/**
- * The clients an entry line belongs to: explicit bold client tags (`**web · ios**`) first,
- * falling back to conventional commit scopes (`fix(web):`), or null when untagged.
- */
 export function entryClients(line: string): NoteClient[] | null {
   const prefix = ENTRY_PREFIX.exec(line)
   if (!prefix) return null
@@ -81,7 +60,6 @@ export function entryClients(line: string): NoteClient[] | null {
   return matched.length > 0 ? matched : null
 }
 
-/** Remove a leading valid inline client tag (`**web · ios**`) while preserving the bullet and PR link. */
 export function stripEntryClientTag(line: string): string {
   const prefix = ENTRY_PREFIX.exec(line)
   if (!prefix) return line
@@ -95,29 +73,22 @@ export function stripEntryClientTag(line: string): string {
 
 export interface ScopeSection {
   readonly scope: NoteScope
-  /** Markdown bullet entries in this section (leading inline client tag stripped). */
   readonly entries: readonly string[]
   readonly count: number
 }
 
 export interface BumpGroup {
-  /** Heading text (e.g. "Minor Changes", "Patch Changes"), or null when omitted for patch-only releases. */
   readonly heading: string | null
   readonly sections: readonly ScopeSection[]
 }
 
 export interface GroupedNotes {
-  /** Leading text before any heading or bullet (e.g. a release preface). */
   readonly preface: string
-  /** True when the release has a minor, major, or non-patch heading. */
   readonly hasSignificantBump: boolean
-  /** Current client's sections (plus untagged `other`), ordered by `shows` then `other`. */
   readonly own: readonly BumpGroup[]
-  /** Other clients' sections, folded under "Also in this release". */
   readonly other: readonly BumpGroup[]
   readonly ownCount: number
   readonly otherCount: number
-  /** True when at least one entry matched a known scope (false for legacy untagged-only releases). */
   readonly hasScopedEntries: boolean
 }
 
@@ -160,11 +131,6 @@ function buildScopeSections(entries: readonly ParsedEntry[], order: readonly Not
   return out
 }
 
-/**
- * Group a release body (Changesets markdown) into scope sections for this client (`own`)
- * and remaining clients (`other`). Patch-only bump headings are omitted unless the release
- * also includes a minor, major, or custom heading.
- */
 export function groupReleaseNotes(body: string, shows: readonly NoteClient[]): GroupedNotes {
   const rawSections: RawSection[] = [{ heading: null, kind: null, preface: [], entries: [] }]
   const ownOrder: readonly NoteScope[] = [...shows, "other"]

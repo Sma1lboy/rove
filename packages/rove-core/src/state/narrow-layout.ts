@@ -1,14 +1,8 @@
-/**
- * Width (in columns) below which the TUI shows one panel at a time.
- * `0` never switches; a width past any real terminal always does.
- */
-
 export const NARROW_BELOW_KEY = "layout.narrowBelow"
 
 export const DEFAULT_NARROW_BELOW = 70
 export const NARROW_BELOW_MAX = 1000
 
-/** Coerce a persisted value: garbage → default, out-of-range → clamped. */
 export function normalizeNarrowBelow(value: unknown): number {
   const n =
     typeof value === "number"
