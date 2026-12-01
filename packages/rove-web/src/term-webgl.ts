@@ -166,6 +166,30 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): { dispo
     term.refresh(0, term.rows - 1)
   }
   document.fonts.addEventListener("loadingdone", redraw)
+  // A GPU reset takes the 2D canvases too (the Canvas renderer's layers, the link layer). The browser hands a
+  // context back empty and xterm repaints nothing; one that never comes back draws as a broken-canvas mark.
+  const el = term.element
+  const ours = (e: Event) => e.target instanceof HTMLCanvasElement && e.target.className.startsWith("xterm-")
+  let stuck = 0
+  const swap = () => {
+    stuck = 0
+    ;(webgl ?? canvas)?.dispose()
+    webgl = null
+    canvas = null
+    void fallback()
+  }
+  const onLost2d = (e: Event) => {
+    if (ours(e)) stuck ||= window.setTimeout(swap, 3000)
+  }
+  const onRestored2d = (e: Event) => {
+    if (!ours(e)) return
+    window.clearTimeout(stuck)
+    stuck = 0
+    redraw()
+  }
+  // Neither event bubbles.
+  el?.addEventListener("contextlost", onLost2d, true)
+  el?.addEventListener("contextrestored", onRestored2d, true)
   // A hidden tab can lose its canvas or atlas texture to GPU memory pressure with the context still alive, and
   // xterm redraws nothing that did not change: rebuild both when the tab is shown again.
   const onShown = () => {
@@ -178,6 +202,9 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): { dispo
       document.fonts.removeEventListener("loadingdone", redraw)
       document.removeEventListener("visibilitychange", onShown)
       glCanvas?.removeEventListener("webglcontextrestored", onRestored)
+      el?.removeEventListener("contextlost", onLost2d, true)
+      el?.removeEventListener("contextrestored", onRestored2d, true)
+      if (stuck) window.clearTimeout(stuck)
       if (moving) cancelAnimationFrame(moving)
       for (const observer of observers) observer.disconnect()
       // A disposed renderer keeps its context until GC; past ~16 the browser kills the oldest, maybe a parked one's.
