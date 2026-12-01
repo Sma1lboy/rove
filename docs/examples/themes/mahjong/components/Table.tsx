@@ -84,6 +84,16 @@ function DiscardTray({
   )
 }
 
+type Seats = readonly [SeatPlayer, SeatPlayer, SeatPlayer, SeatPlayer]
+let locked: { hand: number; seats: Seats } | null = null
+
+/** Who sits where is fixed for a hand: engine data that arrives or changes mid-hand waits for the next deal. */
+function seatsForHand(hand: number, live: Seats): Seats {
+  const named = (s: Seats) => s.some((p) => p.engine)
+  if (!locked || locked.hand !== hand || (!named(locked.seats) && named(live))) locked = { hand, seats: live }
+  return locked.seats
+}
+
 export default function Table({
   seats,
   locale,
@@ -93,6 +103,7 @@ export default function Table({
 }) {
   const snap = useMahjongStore()
   const { game, selectedTileId, humanClaims } = snap
+  seats = seatsForHand(game.handNumber, seats)
   const w = words(locale)
 
   const nameOf = (seat: SeatIndex) => {
