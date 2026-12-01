@@ -284,8 +284,9 @@ this capability refuse capped launches rather than opening without admission.
   `pty-exits.json` abnormal-exit tails: derived independently from the same home
 - Engine conversation history: engine-owned locations such as
   `~/.claude/projects/**`
-- Plugins: registry `<ROVE_HOME>/.rove/plugins.json` (CLI-written,
-  daemon-watched); per-plugin checkout/config/state/log under
+- Plugins: registry `<ROVE_HOME>/.rove/plugins.json` (written under
+  a lock by the CLI, TUIs and the bridge; daemon-watched); per-plugin
+  checkout/config/state/log under
   `<ROVE_HOME>/.rove/plugins/<id>/`. Plugin paths resolve only there: the
   daemon's start MOVES a pre-rename install across
   (`state/layout-migration.ts`), and until that move succeeds the old tree is

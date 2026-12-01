@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 
 import { mkdtempSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
 import { createInterface } from "node:readline/promises"
+import { updatePluginRegistry } from "@sma1lboy/rove-core/state/plugin-registry.ts"
 import { CURRENT_VERSION, compareSemver } from "@sma1lboy/rove-core/version.ts"
 import {
   PLUGIN_MANIFEST_FILENAMES,
@@ -18,12 +19,7 @@ import {
   pluginStateDir,
   pluginsRootDir,
 } from "@sma1lboy/rove-daemon/plugins/plugin-paths"
-import {
-  type PluginRegistryEntry,
-  loadPluginRegistry,
-  savePluginRegistry,
-  upsertPluginEntry,
-} from "@sma1lboy/rove-daemon/plugins/registry"
+import { type PluginRegistryEntry, loadPluginRegistry, upsertPluginEntry } from "@sma1lboy/rove-daemon/plugins/registry"
 
 const GITHUB_SPEC_RE = /^([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)(\/.+)?$/
 
@@ -147,7 +143,7 @@ function movePluginTree(from: string, to: string): void {
 }
 
 function register(entry: PluginRegistryEntry): void {
-  savePluginRegistry(upsertPluginEntry(loadPluginRegistry(), entry))
+  updatePluginRegistry((registry) => upsertPluginEntry(registry, entry))
   mkdirSync(pluginConfigDir(entry.id), { recursive: true, mode: 0o700 })
   mkdirSync(pluginStateDir(entry.id), { recursive: true, mode: 0o700 })
 }

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, renameSync } from "node:fs"
 import { join } from "node:path"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
+import { updatePluginRegistry } from "@sma1lboy/rove-core/state/plugin-registry.ts"
 import { writeOutdatedCache } from "@sma1lboy/rove-daemon/plugins/outdated-cache"
 import {
   pluginCheckoutDir,
@@ -9,12 +10,7 @@ import {
   pluginDataDir,
   pluginStateDir,
 } from "@sma1lboy/rove-daemon/plugins/plugin-paths"
-import {
-  type PluginRegistryEntry,
-  loadPluginRegistry,
-  removePluginEntry,
-  savePluginRegistry,
-} from "@sma1lboy/rove-daemon/plugins/registry"
+import { type PluginRegistryEntry, loadPluginRegistry, removePluginEntry } from "@sma1lboy/rove-daemon/plugins/registry"
 import { PluginCliError, installPlugin } from "./plugin-install.ts"
 
 interface OutdatedRow {
@@ -88,7 +84,7 @@ function migrateRenamedPlugin(oldId: string, newId: string): void {
       renameSync(join(from, entry), join(to, entry))
     }
   }
-  savePluginRegistry(removePluginEntry(loadPluginRegistry(), oldId))
+  updatePluginRegistry((registry) => removePluginEntry(registry, oldId))
   console.log(`renamed ${oldId} → ${newId}: settings and state carried over, old entry unregistered`)
   console.log(`  leftover checkout (safe to remove): ${pluginDataDir(oldId)}`)
 }
