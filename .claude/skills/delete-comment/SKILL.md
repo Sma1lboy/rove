@@ -53,6 +53,16 @@ Tool directives are kept by the script (`biome-ignore`, `@ts-expect-error`, `sil
 
 Add it to `CLEAN` in `scripts/comment-gate.mjs` and run `node scripts/comment-gate.mjs`: exit 0. From then on `pre-pr` and CI fail any PR that adds a comment there.
 
+## Several paths at once
+
+Six sessions did six paths in one afternoon (2026-12-01) without a merge conflict. What made that work:
+
+- Give each session paths no other session has, and an ADR number chosen beforehand (`0008`, `0008b`, …). Two sessions picking "the next number" collide.
+- Sessions do not edit `scripts/comment-gate.mjs`, `AGENTS.md` or this skill. They open a PR and report; one integrating session checks each PR, merges it, and adds all the paths to `CLEAN` in a single PR afterwards.
+- A session whose `--verify` or a gate fails for a reason it cannot explain stops and reports. Three sessions hit the same false alarm within minutes; one fix on main released all of them.
+- The integrator re-runs on every PR: files outside the slice (must be none), `--verify`, `--list` (empty), and a grep of every identifier the ADR names. Then it looks for tool directives the strip took by mistake: `git diff <base> origin/main -- packages | grep -E '^-\s*/\*\*?\s*@'`.
+- Leave out paths other sessions are editing. A strip touches every file, so it conflicts with any open branch there.
+
 ## Do not
 
 - List `packages/rove-plugin-sdk` before its doc comments are in `docs/PLUGIN-SDK.md`: outside plugin authors read them in their editor.

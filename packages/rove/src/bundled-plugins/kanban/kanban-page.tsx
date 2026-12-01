@@ -1,3 +1,4 @@
+/** @jsxImportSource @opentui/react */
 import { type BoxRenderable, TextAttributes } from "@opentui/core"
 import type { RemoteOrchestrator, TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { TaskGroup } from "@sma1lboy/rove-core/lib/task-group.ts"

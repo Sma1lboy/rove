@@ -1,3 +1,4 @@
+/** @jsxImportSource @opentui/react */
 import { TextAttributes, type TextareaRenderable } from "@opentui/core"
 import { usePaste } from "@opentui/react"
 import type { IssueChatPlacement } from "@sma1lboy/rove-core/state/issue-chat.ts"

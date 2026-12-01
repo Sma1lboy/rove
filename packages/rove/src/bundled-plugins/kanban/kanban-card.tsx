@@ -1,3 +1,4 @@
+/** @jsxImportSource @opentui/react */
 import { type BoxRenderable, MouseButton, TextAttributes } from "@opentui/core"
 import type { TaskGroup } from "@sma1lboy/rove-core/lib/task-group.ts"
 import type { BoardColumnKey } from "@sma1lboy/rove-core/state/issue-board.ts"

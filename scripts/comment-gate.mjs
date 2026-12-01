@@ -11,11 +11,22 @@ const HELP = `Comment-free paths (.claude/skills/delete-comment/SKILL.md, docs/a
   node scripts/comment-gate.mjs --count [path]  comment lines per package
   node scripts/comment-gate.mjs --verify [base] fail unless every file changed since base (default origin/main) compiles to the same JavaScript`
 
-export const CLEAN = ["packages/rove-client/"]
+export const CLEAN = [
+  "packages/rove-client/",
+  "packages/rove-api/",
+  "packages/rove-bridge/",
+  "packages/rove-core/src/lib/",
+  "packages/rove-core/src/orchestrator/",
+  "packages/rove-core/src/state/",
+  "packages/rove/src/bundled-plugins/",
+  "packages/rove/src/cli/",
+  "packages/rove/src/core/",
+  "packages/rove/src/tui/",
+]
 
 const SOURCE = /\.(tsx?|mts|jsx?|mjs)$/
 const DIRECTIVE =
-  /^(\/\/\/\s*<|\/[/*]\s*(biome-ignore|@ts-|eslint-|prettier-ignore|v8 ignore|c8 ignore|istanbul ignore|@vitest-environment|@jsx|[@#]__|silent-catch-ok:|ui-ok:))/
+  /^(\/\/\/\s*<|\/(?:\/|\*+)\s*(biome-ignore|@ts-|eslint-|prettier-ignore|v8 ignore|c8 ignore|istanbul ignore|@vitest-environment|@jsx|[@#]__|silent-catch-ok:|ui-ok:))/
 
 const ts = createRequire(new URL("../packages/rove-client/package.json", import.meta.url))("typescript")
 
