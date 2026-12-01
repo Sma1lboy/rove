@@ -1,9 +1,3 @@
-/**
- * ACP session transcript store (`<ROVE_HOME>/.rove/acp-sessions/<encoded-cwd>/<sessionId>.jsonl`)
- * plus the `EngineHistoryReader` and `EngineTurnDetector` implementations that expose
- * ACP conversations to Rove's neutral history, search, handoff, and activity layers.
- */
-
 import { appendFileSync, mkdirSync, realpathSync } from "node:fs"
 import { readdir, realpath, stat } from "node:fs/promises"
 import { join } from "node:path"
@@ -15,12 +9,10 @@ import type { EngineTurnDetector, TranscriptScan, TurnCompletionMarker } from ".
 import { latestAcpCompletionMarkerFromJsonl, normalizeAcpRecords, parseAcpJsonl } from "./normalize.ts"
 import type { AcpTranscriptRecord } from "./protocol.ts"
 
-/** Root directory holding ACP session JSONL transcripts under Rove's home dir. */
 export function acpSessionsRoot(homeDir?: string): string {
   return join(homeDir ?? resolveProductHomeDir(), ".rove", "acp-sessions")
 }
 
-/** Resolve symlinks (e.g. macOS `/var` → `/private/var`) so writer and reader hash the same directory. */
 function canonicalWorktreeSync(worktree: string): string {
   try {
     return realpathSync(worktree)
@@ -29,12 +21,10 @@ function canonicalWorktreeSync(worktree: string): string {
   }
 }
 
-/** Deterministic, filesystem-safe directory slug for a worktree path. */
 export function encodeAcpWorktree(worktree: string): string {
   return canonicalWorktreeSync(worktree).replace(/[^A-Za-z0-9._-]/g, "_")
 }
 
-/** Reject path-traversal characters in a session id before touching the filesystem. */
 function safeSessionId(sessionId: string): string {
   return sessionId.replace(/[^A-Za-z0-9._-]/g, "_")
 }
@@ -43,7 +33,6 @@ export function acpSessionFilePath(worktree: string, sessionId: string, homeDir?
   return join(acpSessionsRoot(homeDir), encodeAcpWorktree(worktree), `${safeSessionId(sessionId)}.jsonl`)
 }
 
-/** Append one ACP transcript record to the session's JSONL file (owner-only permissions). */
 export function appendAcpTranscriptRecord(
   worktree: string,
   sessionId: string,
@@ -63,7 +52,6 @@ export interface AcpSessionFile {
   readonly mtimeMs: number
 }
 
-/** Session files in `worktree`, sorted OLDEST-FIRST per `EngineHistoryReader` contract. */
 export async function listAcpSessionFilesForWorktree(
   worktree: string,
   homeDir?: string,
@@ -92,7 +80,6 @@ export async function listAcpSessionFilesForWorktree(
   return files.sort((a, b) => a.mtimeMs - b.mtimeMs)
 }
 
-/** Locate a session file across all worktree buckets by its session id. */
 export async function findAcpSessionFile(sessionId: string, homeDir?: string): Promise<string | null> {
   if (!sessionId) return null
   const root = acpSessionsRoot(homeDir)
@@ -111,7 +98,6 @@ export async function findAcpSessionFile(sessionId: string, homeDir?: string): P
   return null
 }
 
-/** Read and normalize one ACP session's transcript into neutral `Message[]`. */
 export async function readAcpHistory(sessionId: string, homeDir?: string): Promise<readonly Message[]> {
   const file = await findAcpSessionFile(sessionId, homeDir)
   if (!file) return []
@@ -120,7 +106,6 @@ export async function readAcpHistory(sessionId: string, homeDir?: string): Promi
   return normalizeAcpRecords(parseAcpJsonl(raw), sessionId)
 }
 
-/** Build an `EngineHistoryReader` backed by the ACP session store (injectable `homeDir` for tests). */
 export function acpHistoryReaderFor(homeDir?: string): EngineHistoryReader {
   return {
     async listSessionIdsForWorktree(worktree) {
@@ -145,9 +130,6 @@ export function acpHistoryReaderFor(homeDir?: string): EngineHistoryReader {
 
 export const acpHistoryReader: EngineHistoryReader = acpHistoryReaderFor()
 
-/** Completion-marker detector for ACP sessions (`turn_end` records in ACP JSONL).
- *  Implements `EngineTurnDetector` without runtime inheritance to avoid a module cycle
- *  through `registry.ts` → `acp-local/adapter.ts` → `turn-detector.ts`. */
 export class AcpTurnDetector implements EngineTurnDetector {
   readonly vendor = "acp" as const
   private readonly cache = new Map<string, { key: string; scan: TranscriptScan }>()
@@ -193,7 +175,6 @@ export class AcpTurnDetector implements EngineTurnDetector {
     const files = await listAcpSessionFilesForWorktree(worktree, this.homeDir)
     const mtimeMs = files[files.length - 1]?.mtimeMs ?? 0
     let latest: TurnCompletionMarker | null = null
-    // Check the newest 4 sessions, matching ClaudeTurnDetector's bound.
     for (const file of files.slice(-4).reverse()) {
       const marker = (await this.scanFile(file.path))?.marker
       if (marker && (!latest || marker.timestampMs > latest.timestampMs)) latest = marker

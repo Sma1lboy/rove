@@ -1,9 +1,3 @@
-/**
- * Codex pre-trust appends a project table while preserving the user's TOML
- * bytes. The existing local lock serializes Rove writers. Codex management
- * commands do not take that lock, so their concurrent edits remain a race.
- */
-
 import { appendFileSync, closeSync, mkdirSync, openSync, unlinkSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
@@ -38,7 +32,6 @@ export function trustCodexWorktree(worktreePath: string, home?: string): void {
   })
 }
 
-/** Repair only an exact duplicate, standalone trust table identified by the parser. */
 function parseTrustConfig(original: string): { text: string; doc: TomlTable } {
   let text = original
   for (let repairs = 0; ; repairs++) {
@@ -92,8 +85,6 @@ function withConfigLock(lockPath: string, fn: () => void): void {
     closeSync(fd)
     try {
       unlinkSync(lockPath)
-    } catch {
-      /* Another process may have removed the lock. */
-    }
+    } catch {}
   }
 }

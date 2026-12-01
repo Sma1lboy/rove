@@ -1,45 +1,16 @@
-/**
- * The Rove activity plugin Rove WRITES into Hermes Agent's plugin directory,
- * as source text.
- *
- * Hermes loads plugins as PYTHON packages: a directory under
- * `<config dir>/plugins/<name>/` holding a `plugin.yaml` descriptor and an
- * `__init__.py` whose `register(ctx)` subscribes to named hooks. Both files
- * are generated here so a reinstall is a byte comparison.
- *
- * ONE verb, deliberately. The three hooks Hermes exposes to a plugin at this
- * level — `on_session_start`, `on_session_reset`, `pre_llm_call` — all answer
- * "which Hermes session is live here", not "what is it doing"; there is no
- * turn-complete or permission hook among them. So `../contrib-engines.ts`'s
- * screen manifest keeps owning working/blocked/idle and the plugin adds
- * session identity on top, the same split cursor and grok landed on.
- *
- * The platform gate matters: Hermes fires these hooks for non-interactive
- * entry points too (batch, API), and a session with no terminal behind it is
- * not the pane's session. Only the interactive platforms report.
- */
-
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { ROVE_HOOK_VERSION } from "../json-hooks.ts"
 
 export interface HermesPluginSourceOptions {
   readonly vendor: VendorId
-  /** argv prefix that reaches `rove hook <verb>` (see `rove-core/src/lib/invocation.ts`). */
   readonly invocation: readonly string[]
 }
 
-/** The descriptor Hermes reads to discover the plugin. Static — it names the
- *  plugin and nothing environment-specific, so it is a constant rather than a
- *  render. */
 export const HERMES_PLUGIN_MANIFEST = `name: rove-agent-state
 version: "1.0"
 description: Report Hermes Agent session identity to Rove
 `
 
-/**
- * Render the plugin package's `__init__.py`. Pure: the same options always
- * produce the same bytes, which is what lets the installer skip the write.
- */
 export function renderHermesPluginSource(opts: HermesPluginSourceOptions): string {
   const { vendor, invocation } = opts
   return `"""Rove activity hook — GENERATED, installed and rewritten by Rove on every

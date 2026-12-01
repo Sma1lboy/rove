@@ -1,23 +1,3 @@
-/**
- * Bob Shell's {@link EngineHistoryReader}, read out of its SQLite store.
- *
- * Three things about Bob's schema are not what the column names suggest, and
- * each was measured against bob 2.0.5:
- *
- *   - `tasks.directory` is EMPTY on every row (0/42 populated); the working
- *     directory a session actually ran in lives in `tasks.env` as
- *     `$.workspace`. Keying on `directory` silently finds nothing.
- *   - A `tool` message's `id` is its OWN message id, never the id of the
- *     `toolCalls` entry it answers (0/104 matched). Results are therefore
- *     paired with calls POSITIONALLY: the tool messages following an
- *     assistant turn answer its calls in order.
- *   - `messages.data.content` is a plain string for every role, not a block
- *     array — the structure lives beside it in `toolCalls` / `toolUsage`.
- *
- * `system` rows are Bob's own role definition (80 KB of prompt); they are not
- * conversation and are dropped rather than rendered.
- */
-
 import type { ContentBlock, EngineUsageSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { EngineHistoryReader } from "../registry.ts"
 import { bobQuery } from "./db.ts"
@@ -34,7 +14,6 @@ interface CostRow {
   costs: string | null
 }
 
-/** Bob stores epoch milliseconds; Message.timestamp is ISO-8601. */
 function iso(epochMs: number): string {
   const n = Number(epochMs)
   return Number.isFinite(n) && n > 0 ? new Date(n).toISOString() : new Date(0).toISOString()
@@ -45,7 +24,6 @@ function textBlock(content: unknown): ContentBlock[] {
   return text.trim() ? [{ type: "text", text }] : []
 }
 
-/** One Bob row → neutral blocks, plus the call ids an assistant turn opened. */
 function blocksFor(role: string, data: Record<string, unknown>, pendingCalls: string[]): readonly ContentBlock[] {
   if (role === "assistant") {
     const blocks: ContentBlock[] = [...textBlock(data.content)]
@@ -59,18 +37,16 @@ function blocksFor(role: string, data: Record<string, unknown>, pendingCalls: st
     return blocks
   }
   if (role === "tool") {
-    // Positional pairing — see the module doc.
     const callId = pendingCalls.shift() ?? ""
     return [{ type: "tool_result", callId, output: data.content, isError: false }]
   }
   return textBlock(data.content)
 }
 
-/** Bob's roles → the neutral three. A tool result is the user's turn, as in the Anthropic shape. */
 function neutralRole(role: string): Message["role"] | null {
   if (role === "assistant") return "assistant"
   if (role === "user" || role === "tool") return "user"
-  return null // `system` — Bob's role definition, not conversation.
+  return null
 }
 
 async function listSessionIdsForWorktree(worktree: string, home?: string): Promise<readonly string[]> {
@@ -106,10 +82,6 @@ async function readHistory(sessionId: string, home?: string): Promise<readonly M
   return out
 }
 
-/**
- * Bob keeps a session-level cost record, which is exactly this snapshot's
- * shape — so Rove reports its tokens without a per-turn transcript to parse.
- */
 async function readUsageSnapshot(sessionId: string, home?: string): Promise<EngineUsageSnapshot | undefined> {
   const [row] = await bobQuery<CostRow>("SELECT costs FROM tasks WHERE id = ?", [sessionId], home)
   if (!row?.costs) return undefined
@@ -137,7 +109,6 @@ export function bobHistoryReaderFor(home?: string): EngineHistoryReader {
     listSessionIdsForWorktree: (worktree) => listSessionIdsForWorktree(worktree, home),
     readHistory: (sessionId) => readHistory(sessionId, home),
     readUsageSnapshot: (sessionId) => readUsageSnapshot(sessionId, home),
-    // One database, no per-session file: there is nothing to hand another agent.
     transcriptPath: async () => null,
     async latestTranscriptMtimeForWorktree(worktree) {
       const rows = await bobQuery<{ last: number | null }>(

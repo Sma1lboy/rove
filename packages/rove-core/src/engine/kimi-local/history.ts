@@ -1,19 +1,3 @@
-/**
- * Kimi Code's transcript store — PATHS ONLY, no message parsing.
- *
- * The wire format (a protocol stream, not a message log) is unverified
- * against a real conversation, so `readHistory` stays empty and auto-title
- * keeps its placeholder. Only the layout is verified, which is all a
- * handoff needs: it passes the transcript's PATH (see `session-handoff.ts`).
- *
- *   ~/.kimi-code/session_index.jsonl   one line per session:
- *                                      {sessionId, sessionDir, workDir}
- *   <sessionDir>/agents/main/wire.jsonl   the main agent's stream
- *                                         (sub-agents get their own dirs)
- *
- * `workDir` (kimi's launch cwd) is matched against the task's worktree.
- */
-
 import { stat } from "node:fs/promises"
 import path from "node:path"
 import { isJsonlLineWithinBound, readTextFileBounded } from "../file-bounds"
@@ -31,7 +15,6 @@ const defaultDeps: KimiHistoryDeps = {
     return vendorConfigHome("kimi")
   },
   async readFile(p) {
-    // Size-bounded: a corrupt index degrades to "" instead of an unbounded read.
     return await readTextFileBounded(p)
   },
   stat,
@@ -43,7 +26,6 @@ export interface KimiSessionEntry {
   readonly workDir: string
 }
 
-/** Parse `session_index.jsonl`, skipping malformed or incomplete lines. */
 export function parseSessionIndex(raw: string): KimiSessionEntry[] {
   const out: KimiSessionEntry[] = []
   for (const line of raw.split("\n")) {
@@ -62,9 +44,7 @@ export function parseSessionIndex(raw: string): KimiSessionEntry[] {
         workDir
       )
         out.push({ sessionId, sessionDir, workDir })
-    } catch {
-      // partial line from a concurrent append — skip
-    }
+    } catch {}
   }
   return out
 }
@@ -74,18 +54,10 @@ async function sessionIndex(deps: KimiHistoryDeps): Promise<KimiSessionEntry[]> 
   return parseSessionIndex(raw)
 }
 
-/** The main agent's stream — the one a handoff points at. Sub-agent dirs
- *  (`agents/agent-N/`) are that session's internal fan-out, not its
- *  conversation. */
 function wirePath(sessionDir: string): string {
   return path.join(sessionDir, "agents", "main", "wire.jsonl")
 }
 
-/**
- * Session ids rooted at `worktree`, OLDEST-FIRST per the registry contract,
- * by `wire.jsonl` mtime rather than index order, so `.at(-1)` (the handoff's
- * fork point) is the most recently worked-in session. Missing streams drop.
- */
 async function worktreeSessionFiles(
   worktree: string,
   deps: KimiHistoryDeps,
@@ -115,9 +87,6 @@ export async function latestTranscriptMtimeForWorktree(
   return (await worktreeSessionFiles(worktree, deps)).at(-1)?.mtimeMs ?? 0
 }
 
-/** Absolute path of `sessionId`'s stream, or null when the index has no
- *  such id / the file isn't on disk (a handoff must not brief the next
- *  agent with a path that doesn't resolve). */
 export async function transcriptPath(sessionId: string, deps: KimiHistoryDeps = defaultDeps): Promise<string | null> {
   if (!sessionId) return null
   const entry = (await sessionIndex(deps)).find((e) => e.sessionId === sessionId)

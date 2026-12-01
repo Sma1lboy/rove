@@ -44,7 +44,6 @@ function transcriptRewrite(palette: TerminalPresentationPalette): TerminalStyleR
   }
 }
 
-/** Codex uses one adaptive style for both its composer and historical user messages. */
 export const codexTerminalPresentation: EngineTerminalPresentation = {
   alternateScreenStyleRewrites: (palette) => [transcriptRewrite(palette)],
 }

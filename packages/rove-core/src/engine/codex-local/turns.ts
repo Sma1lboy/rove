@@ -1,18 +1,3 @@
-/**
- * Codex's {@link EngineTurnReader}: per-turn telemetry from a rollout JSONL.
- *
- * Turn boundaries are explicit: `task_started`/`task_complete` share a
- * codex-assigned `turn_id` (the stable dedupe key {@link AgentTurn.id} needs),
- * and `turn_context` names the model. Turns without `task_complete` aren't
- * emitted: the verb promises COMPLETED turns.
- *
- * Usage sums `token_count.last_token_usage` (one request's delta; a tool loop
- * writes several). `total_token_usage` is session-cumulative — summing it
- * overcharges. Verified on codex-cli 0.149.1: turn 1's seven deltas sum to
- * 217178, the cumulative total at its `task_complete`. `token_count` has no
- * `turn_id`, so it goes to the open turn.
- */
-
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { AgentTurn } from "../agent-turn.ts"
 import { isJsonlLineWithinBound, readTextFileBounded } from "../file-bounds.ts"
@@ -27,17 +12,12 @@ interface Draft {
   startedAt: number
   model?: string
   contextWindow?: number
-  /** Running sum of this turn's per-request `last_token_usage` fields. */
   input: number
   cachedInput: number
   output: number
   sawUsage: boolean
 }
 
-/**
- * Completed turns, oldest-first. `fallbackSessionId` applies when the rollout
- * has no `session_meta` (opened mid-stream).
- */
 export function parseCodexTurns(raw: string, fallbackSessionId = ""): AgentTurn[] {
   const out: AgentTurn[] = []
   const drafts = new Map<string, Draft>()
@@ -64,8 +44,6 @@ export function parseCodexTurns(raw: string, fallbackSessionId = ""): AgentTurn[
       continue
     }
 
-    // `turn_context` is the only record naming the model, and it may land
-    // before or after its `task_started` — key it by turn_id, never by "open".
     if (record.type === "turn_context") {
       const turnId = typeof payload.turn_id === "string" ? payload.turn_id : ""
       const model = typeof payload.model === "string" ? payload.model : ""
@@ -81,9 +59,7 @@ export function parseCodexTurns(raw: string, fallbackSessionId = ""): AgentTurn[
     if (payload.type === "task_started") {
       const turnId = typeof payload.turn_id === "string" ? payload.turn_id : ""
       if (!turnId) continue
-      // Keep a model from an earlier `turn_context`.
       const model = drafts.get(turnId)?.model
-      // `started_at` is epoch SECONDS; prefer the ms ISO timestamp.
       const startedAt = Number.isFinite(at) ? at : num(payload.started_at) * 1000
       drafts.set(turnId, {
         ...emptyDraft(turnId, startedAt),
@@ -113,7 +89,6 @@ export function parseCodexTurns(raw: string, fallbackSessionId = ""): AgentTurn[
     if (payload.type !== "task_complete") continue
     const turnId = typeof payload.turn_id === "string" ? payload.turn_id : ""
     const draft = turnId ? drafts.get(turnId) : undefined
-    // No opener (read mid-turn): no start time, so skip rather than guess.
     if (!draft || !Number.isFinite(draft.startedAt)) continue
     drafts.delete(turnId)
     if (openTurnId === turnId) openTurnId = ""
@@ -140,7 +115,6 @@ function emptyDraft(turnId: string, startedAt: number): Draft {
   return { turnId, startedAt, input: 0, cachedInput: 0, output: 0, sawUsage: false }
 }
 
-/** Never throws — an unreadable rollout yields no turns. */
 export async function readCodexTurns(transcriptPath: string): Promise<readonly AgentTurn[]> {
   try {
     const raw = await readTextFileBounded(transcriptPath)

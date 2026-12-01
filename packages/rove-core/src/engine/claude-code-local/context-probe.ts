@@ -1,13 +1,3 @@
-/**
- * Claude's own breakdown of what fills a session's context window: the
- * `get_context_usage` control request that `/context` draws from, asked of a
- * throwaway `claude -p` resuming a FORK of the session that is never persisted.
- *
- * Each probe starts a process and the user's MCP servers, so it runs on
- * demand (someone opened the Context view), never from a poller. Hooks are
- * off for it: `SessionStart` would otherwise report the fork as the tab's
- * new session.
- */
 
 import { spawn } from "node:child_process"
 import { homedir } from "node:os"
@@ -16,20 +6,15 @@ import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import { findClaudeBinary } from "./binary.ts"
 
 export interface ProbedContext {
-  /** Everything in the window except the conversation, which the transcript tracks per turn; then what loads on demand. */
   readonly parts: readonly ContextPart[]
-  /** Absent when the probe ran on another model than the session's. */
   readonly windowTokens?: number
   readonly at: number
 }
 
 const PROBE_TIMEOUT_MS = 30_000
-/** The fixed parts move only when memory files, skills or MCP servers change. */
 const FRESH_MS = 5 * 60_000
-/** A probe that came back empty is not asked again sooner than this: callers poll. */
 const RETRY_MS = 60_000
 const MAX_ITEMS = 12
-/** How long a probe waits for the session's MCP servers before asking anyway: their tools are part of the answer. */
 const MCP_WAIT_MS = 6_000
 const MCP_POLL_MS = 500
 const request = (subtype: string): string =>
@@ -62,7 +47,6 @@ function items(list: unknown, name: (row: Record<string, unknown>) => unknown): 
   return { items: out.slice(0, MAX_ITEMS), ...(out.length > MAX_ITEMS ? { itemCount: out.length } : {}) }
 }
 
-/** What each category is made of, where the reply lists it. */
 function itemsFor(id: string, reply: Record<string, unknown>): Items {
   if (id === "memory_files") return items(reply.memoryFiles, (row) => row.path)
   if (id === "mcp_tools") return items(reply.mcpTools, (row) => (row.isLoaded === false ? undefined : row.name))
@@ -75,11 +59,6 @@ function itemsFor(id: string, reply: Record<string, unknown>): Items {
   return {}
 }
 
-/**
- * The probe's stream-json output → the fixed parts and the window. `sessionModel`
- * is the model the transcript last ran on; a probe that came up on another one
- * reports that model's window, so it is dropped.
- */
 export function parseContextProbe(stdout: string, sessionModel: string | undefined, at: number): ProbedContext | null {
   for (const line of stdout.split("\n")) {
     if (!line.includes('"control_response"')) continue
@@ -114,7 +93,6 @@ export function parseContextProbe(stdout: string, sessionModel: string | undefin
 
 const bareModel = (model: string): string => model.replace(/\[.*\]$/, "")
 
-/** Where the session runs and the model it last answered with, from its newest records. */
 export function sessionCwdAndModel(raw: string): { cwd?: string; model?: string } {
   let cwd: string | undefined
   let model: string | undefined
@@ -154,7 +132,6 @@ async function runClaude(sessionId: string, cwd: string, model?: string): Promis
         "--output-format",
         "stream-json",
         "--verbose",
-        // A bare `-p` comes up on the user's default model, whose window may not be this session's.
         ...(model ? ["--model", model] : []),
       ],
       { cwd, stdio: ["pipe", "pipe", "ignore"], timeout: PROBE_TIMEOUT_MS, killSignal: "SIGKILL" },
@@ -164,7 +141,6 @@ async function runClaude(sessionId: string, cwd: string, model?: string): Promis
     let seen = 0
     child.stdout.on("data", (chunk: Buffer) => {
       out += chunk.toString("utf8")
-      // Whole lines only: a reply can arrive split across chunks.
       for (let end = out.indexOf("\n", seen); end >= 0; end = out.indexOf("\n", seen)) {
         const line = out.slice(seen, end)
         seen = end + 1
@@ -182,11 +158,6 @@ async function runClaude(sessionId: string, cwd: string, model?: string): Promis
   })
 }
 
-/**
- * Probe `sessionId` unless a reading younger than {@link FRESH_MS} is held or
- * one was tried within {@link RETRY_MS}, so a caller may ask on every poll;
- * concurrent callers share one process. Never throws: no reading is the failure.
- */
 export function probeContext(
   sessionId: string,
   readRaw: () => Promise<string | undefined>,

@@ -1,14 +1,3 @@
-/**
- * Codex `response_item` content → rove neutral {@link ContentBlock}[].
- *
- * Codex's on-disk shape (rollout JSONL):
- *   - { type: "input_text",  text: "..." }  — user-side text
- *   - { type: "output_text", text: "..." }  — assistant-side text
- *   - Other types (image, tool_use, …) are surfaced as text placeholders
- *     so the renderer doesn't blank a row; specialised blocks can be
- *     mapped later as we observe them in real sessions.
- */
-
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { ContentBlock } from "@sma1lboy/rove-core/types/content.ts"
 
@@ -30,9 +19,6 @@ export function normalizeCodexContent(raw: unknown): ContentBlock[] {
       if (text.length > 0) blocks.push({ type: "text", text })
       continue
     }
-    // Future: map image / tool_use / etc. when we encounter them. For
-    // now, leave a placeholder so the chat row renders SOMETHING rather
-    // than silently dropping the record.
     if (t) blocks.push({ type: "text", text: `[codex: ${t}]` })
   }
   return blocks

@@ -37,7 +37,6 @@ function sameStamp(a: FileStamp, b: FileStamp): boolean {
   return a.mtimeMs === b.mtimeMs && a.size === b.size && a.ctimeMs === b.ctimeMs && a.ino === b.ino && a.dev === b.dev
 }
 
-/** Only the first nonblank line can be session_meta; malformed metadata is retried. */
 export function rolloutCwd(raw: string): string {
   for (const line of raw.split("\n")) {
     if (!isJsonlLineWithinBound(line)) return ""
@@ -62,7 +61,6 @@ interface SessionFile {
   stamp: FileStamp
 }
 
-/** Date-tree listings and cwd headers share one lifetime per reader and vendor home. */
 class RolloutCatalog {
   private directories = new Map<string, { stamp: FileStamp; names: string[] }>()
   private metadata = new Map<string, SessionFile>()
@@ -81,13 +79,11 @@ class RolloutCatalog {
       this.directories.delete(dir)
       return []
     }
-    // Minimal injected stats do not describe directory identity; list afresh.
     if (stamp?.ctimeMs !== undefined && hit && sameStamp(hit.stamp, stamp)) return hit.names
     let names: string[]
     try {
       names = (await this.deps.readdir(dir)).sort().reverse()
     } catch {
-      // Keep a previous successful listing, without blessing the failed stamp.
       return hit?.names ?? []
     }
     if (stamp) this.directories.set(dir, { stamp, names })
@@ -125,7 +121,6 @@ class RolloutCatalog {
     this.located.delete(id)
     for await (const file of this.files()) {
       if (path.basename(file).match(UUID_AT_END)?.[1]?.toLowerCase() !== id || !(await this.isFile(file))) continue
-      // Bound lookup memo size, never the results of a search.
       if (this.located.size >= 256) {
         const oldest = this.located.keys().next().value
         if (oldest !== undefined) this.located.delete(oldest)
@@ -173,7 +168,6 @@ class RolloutCatalog {
     }
     await Promise.all(Array.from({ length: Math.min(IO_CONCURRENCY, files.length) }, readNext))
     this.metadata = next
-    // Parallel reads must not change the creation ordering of the public list.
     return files.flatMap((file) => {
       const entry = next.get(file)
       return entry ? [entry] : []

@@ -1,43 +1,12 @@
-/**
- * The activity extension Rove WRITES into a pi-family agent directory — the
- * pi/omp half of the hook channel, as source text.
- *
- * Generated, not a settings merge: the pi family has no hook TABLE, only
- * TypeScript modules discovered from `<agentDir>/extensions/*.ts`. Verified
- * against pi 0.80.6 and omp 18.1.17: both call the default export and
- * dispatch through the SAME `pi.on(name, handler)`, and `pi.exec` inherits the
- * engine's env, so `rove hook` finds the daemon socket and tab env vars.
- *
- * `pi.exec` cannot pipe stdin (`stdio` fixed to `["ignore","pipe","pipe"]`),
- * so the payload rides argv (`rove hook --payload <json>`).
- *
- * Events are the INTERSECTION of both APIs (no pi-only `agent_settled`, no
- * omp-only `session_stop`), so neither logs an unknown-event warning:
- *
- *   session_start          → session-start
- *   turn_start             → turn-start              (running)
- *   agent_end              → turn-complete           (end of the user's turn)
- *   message_end (assistant) → turn-failed / turn-interrupted, from stopReason
- *   auto_retry_end         → turn-failed             (the retries are exhausted)
- *   tool_approval_requested→ awaiting-input          (blocked on a human)
- *   tool_approval_resolved → turn-start              (the engine resumed)
- *   session_shutdown       → session-end
- *   tool_call / tool_result → tool-pre / tool-post   (volume-gated)
- *   session_before_compact / session_compact → pre-compact / post-compact
- */
-
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { ROVE_HOOK_VERSION } from "../json-hooks.ts"
 
 export interface ExtensionSourceOptions {
   readonly vendor: VendorId
-  /** argv prefix that reaches `rove hook <verb>` (see `rove-core/src/lib/invocation.ts`). */
   readonly invocation: readonly string[]
-  /** Install the high-volume tool family too (plugin-gated by the caller). */
   readonly toolEvents?: boolean
 }
 
-/** Pure: same options → same bytes, so the installer can skip unchanged writes. */
 export function renderPiExtensionSource(opts: ExtensionSourceOptions): string {
   const { vendor, invocation, toolEvents = false } = opts
   const tool = toolEvents ? TOOL_SECTION : ""

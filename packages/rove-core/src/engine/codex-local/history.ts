@@ -1,25 +1,3 @@
-/**
- * Read historical messages from Codex's on-disk rollout JSONL.
- *
- * Where Codex keeps sessions:
- *
- *     ~/.codex/sessions/<YYYY>/<MM>/<DD>/rollout-<ISO-TS>-<UUID>.jsonl
- *
- * Each line has shape:
- *
- *     { "type": "session_meta", "payload": { "id": "<UUID>", "cwd": "...", ... } }
- *     { "type": "response_item", "payload": { "type": "message", "role": "user"|"assistant",
- *                                              "content": [{ "type": "input_text"|"output_text", ... }] } }
- *     { "type": "event_msg", ... }
- *     { "type": "turn_context", ... }
- *     (more)
- *
- * Messages and tool call/result `response_item`s become {@link Message}s
- * (`./history-parse.ts`); other records are dropped. Lookup by UUID scans the
- * date tree newest-first (the UUID carries no date); unreadable files are
- * skipped per entry so one corrupt rollout doesn't blank the result.
- */
-
 import { unlink } from "node:fs/promises"
 import type { EngineHistory, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { parseRolloutRaw } from "./history-parse"
@@ -36,7 +14,6 @@ export {
   rolloutCwd,
 } from "./session-files"
 
-/** Newest rollout mtime (epoch ms) for `worktree`, or 0; polled by the Ops pane. */
 export async function latestTranscriptMtimeForWorktree(
   worktree: string,
   deps: HistoryDeps = defaultHistoryDeps,

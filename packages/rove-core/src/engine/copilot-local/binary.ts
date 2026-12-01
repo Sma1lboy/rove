@@ -1,10 +1,3 @@
-/**
- * Where the GitHub Copilot CLI binary lives: `$PATH`, the system dirs, the
- * active nvm bin, then the per-user npm dirs — each probed under every
- * spelling the platform uses (`.exe`/`.cmd` on Windows). Probing itself
- * lives in `../binary-discovery.ts`.
- */
-
 import { BinaryNotFoundError, createBinaryFinder, npmStyleBinaryCandidates } from "../binary-discovery.ts"
 
 export type { BinaryDiscoveryDeps } from "../binary-discovery.ts"
