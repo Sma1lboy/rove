@@ -1,3 +1,4 @@
+/** @jsxImportSource @opentui/react */
 import { TextAttributes } from "@opentui/core"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"

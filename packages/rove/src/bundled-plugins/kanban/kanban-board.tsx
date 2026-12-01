@@ -1,3 +1,4 @@
+/** @jsxImportSource @opentui/react */
 import { TextAttributes } from "@opentui/core"
 import type { TaskGroup } from "@sma1lboy/rove-core/lib/task-group.ts"
 import type { BoardColumnKey, IssueBoardColumn } from "@sma1lboy/rove-core/state/issue-board.ts"

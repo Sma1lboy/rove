@@ -26,10 +26,14 @@ What a comment used to carry goes elsewhere:
 
 The list grows one package or directory at a time. A path joins it in the PR that empties it, following `.claude/skills/delete-comment/SKILL.md`. Paths not on the list keep the AGENTS.md rule (a one-line invariant or non-obvious why is allowed).
 
-`packages/rove-client` is the first entry. Its decision records are ADR 0005 (keymap dispatch), 0006 (the client's copy of daemon state), 0007 (sidebar, worktree and settings view models), and a section at the end of `docs/design/keybinding-decisions.md`.
+`packages/rove-client` was the first entry. Its decision records are ADR 0005 (keymap dispatch), 0006 (the client's copy of daemon state), 0007 (sidebar, worktree and settings view models), and a section at the end of `docs/design/keybinding-decisions.md`.
 
 ## Consequences
 
 - The stripped files compile to the same JavaScript as before (checked per file with `removeComments`); the package went from 8471 to about 6700 lines.
 - The whole repo holds about 64,500 comment lines (`node scripts/comment-gate.mjs --count`): `packages/rove` 28,700, `rove-core` 12,400, `rove-daemon` 8,100, `rove-web` 5,000. If the other packages match rove-client, about 70% of those lines are deleted outright and the rest become a few hundred lines of ADR.
 - Exported API loses its hover text. `rove-plugin-sdk` is published for outside authors, so its doc comments are its documentation: do not list it without moving them into `docs/PLUGIN-SDK.md` first.
+
+## Listed since
+
+- 2026-12-01: `packages/rove-api` (ADR 0009), `packages/rove-bridge` (0008), `packages/rove-core/src/orchestrator` (0010), `packages/rove-core/src/lib` and `src/state` (0011), `packages/rove/src/tui` (0012), `packages/rove/src/cli`, `src/core` and `src/bundled-plugins` (0013). Six sessions ran in parallel, one path each, with ADR numbers handed out beforehand and this list edited only by the session that merged them.

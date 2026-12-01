@@ -1,3 +1,4 @@
+/** @jsxImportSource @opentui/react */
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { EventRow } from "@sma1lboy/rove-client/lib/issue-events-core.ts"
 import { useEffect, useState } from "react"

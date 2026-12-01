@@ -1,3 +1,4 @@
+/** @jsxImportSource @opentui/react */
 import type { PageProps } from "../../tui-react/pages/registry"
 import type { BundledPlugin } from "../types"
 import { bindHost, host } from "./host"

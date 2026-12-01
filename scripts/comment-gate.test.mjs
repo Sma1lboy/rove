@@ -4,6 +4,7 @@ import { comments, strip } from "./comment-gate.mjs"
 
 test("finds comments and leaves strings, regexes, JSX text and directives alone", () => {
   const src = [
+    "/** @jsxImportSource @opentui/react */",
     "/** doc */",
     "// biome-ignore lint/x: reason",
     'const url = "http://a/b" // trailing',
