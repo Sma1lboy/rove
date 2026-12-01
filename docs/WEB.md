@@ -111,8 +111,10 @@ the two share one token.
   engine's own screen instead of its history: the reply being written, the call
   in progress and Claude's status line show as they are drawn, and history takes
   over again once the turn ends. A choice Claude is waiting on (a question
-  with options, a confirmation) shows as a card under the thread, and picking
-  an option there answers it. On a wide page the Chat column has a message box
+  with options, a permission prompt, a confirmation) shows as a card under the
+  thread with what it is about (the command a permission prompt would run), and
+  picking an option there answers it; a multi-choice question ticks options and
+  has its own Submit row. On a wide page the Chat column has a message box
   under the thread, beside the terminal. This needs the session's terminal open in the
   same page; Claude Code in fullscreen mode shows one screenful, so earlier
   messages still come from history. On a touch phone the

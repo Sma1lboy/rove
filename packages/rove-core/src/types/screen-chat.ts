@@ -44,11 +44,13 @@ export interface ScreenMenuOption {
   readonly label: string
   readonly detail?: string
   readonly current?: true
+  readonly checked?: boolean
   readonly keys: string
 }
 
 export interface ScreenMenu {
   readonly title: string
+  readonly body: readonly string[]
   readonly options: readonly ScreenMenuOption[]
 }
 

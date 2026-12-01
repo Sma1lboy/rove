@@ -206,6 +206,7 @@ describe("a choice Claude Code is waiting on", () => {
     expect(chat.blocks).toEqual([{ kind: "text", parts: [{ kind: "para", inline: [{ text: "One question." }] }] }])
     expect(chat.menu).toEqual({
       title: "Which colour?",
+      body: [],
       options: [
         { label: "Red", detail: "Warm.", keys: "\x1b[A\r" },
         { label: "Green", detail: "Calm and fresh.", keys: "\r", current: true },
@@ -226,12 +227,100 @@ describe("a choice Claude Code is waiting on", () => {
     ])
     expect(chat.menu).toEqual({
       title: "Trust this folder?",
+      body: [],
       options: [
         { label: "No, exit", keys: "\r", current: true },
         { label: "Yes, I trust this folder", keys: "\x1b[B\r" },
       ],
     })
     expect(parseClaudeScreen([row({ text: "⏺", fg: WHITE }, " Done."), row(), ...PROMPT]).menu).toBeNull()
+  })
+})
+
+describe("the choices the engine's source defines, as recorded from 2.1.333", () => {
+  const PICK = "#b1b9f9"
+  const DASH = row({ text: "╌".repeat(40), fg: "#505050" })
+
+  test("a permission prompt says what will run, and an option's grey aside is its detail", () => {
+    const { menu } = parseClaudeScreen([
+      row({ text: "─".repeat(40), fg: PICK }),
+      row(" ", { text: "Bash command", bold: true, fg: PICK }),
+      row(" ", { text: "Tip: auto mode handles these prompts", bold: true }),
+      row(" ", { text: "Remove notes.md", fg: GREY }),
+      DASH,
+      row(" rm notes.md"),
+      DASH,
+      row(" Do you want to proceed?"),
+      row(" ", { text: "❯", fg: PICK }, " ", { text: "1. ", fg: GREY }, { text: "Yes", fg: PICK }),
+      row("   ", { text: "2. ", fg: GREY }, "Yes, and switch to auto mode", {
+        text: " · handles these for you",
+        fg: GREY,
+      }),
+      row("   ", { text: "3. ", fg: GREY }, "No"),
+      row(),
+      row(" ", { text: "Esc to cancel · Tab to amend", fg: GREY }),
+    ])
+    expect(menu).toEqual({
+      title: "Bash command",
+      body: ["Remove notes.md", "rm notes.md", "Do you want to proceed?"],
+      options: [
+        { label: "Yes", keys: "\r", current: true },
+        { label: "Yes, and switch to auto mode", detail: "handles these for you", keys: "\x1b[B\r" },
+        { label: "No", keys: "\x1b[B\x1b[B\r" },
+      ],
+    })
+  })
+
+  test("a multi-choice question: each option's tick, and Submit as a row of its own even under the cursor", () => {
+    const { menu } = parseClaudeScreen([
+      RULE,
+      row({ text: "← ", fg: GREY }, { text: " ☒ Languages ", fg: "#000000", bg: PICK }, " ✔ Submit  →"),
+      row(),
+      row({ text: "Which languages?", bold: true, fg: WHITE }),
+      row(),
+      row("  ", { text: "1.", fg: GREY }, " ", { text: "[✔]", fg: "#4eba65" }, " TypeScript"),
+      row("         ", { text: "Typed JavaScript.", fg: GREY }),
+      row("  ", { text: "2.", fg: GREY }, " [ ] Go"),
+      row({ text: "❯", fg: PICK }, "    ", { text: "Submit", bold: true, fg: PICK }),
+      RULE,
+      row("  3. Chat about this"),
+    ])
+    expect(menu).toEqual({
+      title: "Which languages?",
+      body: [],
+      options: [
+        { label: "TypeScript", detail: "Typed JavaScript.", checked: true, keys: "\x1b[A\x1b[A\r" },
+        { label: "Go", checked: false, keys: "\x1b[A\r" },
+        { label: "Submit", keys: "\r", current: true },
+        { label: "Chat about this", keys: "\x1b[B\r" },
+      ],
+    })
+  })
+})
+
+describe("Claude Code on other systems and themes", () => {
+  test("the dot is ● outside macOS, and an ANSI theme's quiet ink is a palette colour", () => {
+    const chat = parseClaudeScreen([
+      row({ text: "❯ ", fg: "p7", bg: "p8" }, { text: "! ls", bg: "p8" }),
+      row(),
+      row("  ", { text: "Read 1 file", fg: "p7" }),
+      row(),
+      row({ text: "●", fg: "p15" }, " Done."),
+      row({ text: "  ⎿  API Error: 529 Overloaded", fg: "p9" }),
+      row(),
+      row({ text: "●", fg: "p10" }, " ", { text: "Bash", bold: true }, "(ls)"),
+      row(),
+      row({ text: "─".repeat(40), fg: "p7" }),
+      row({ text: "❯ ", fg: "p7" }),
+      row({ text: "─".repeat(40), fg: "p7" }),
+    ])
+    expect(chat.blocks).toEqual([
+      { kind: "user", parts: [{ kind: "para", inline: [{ text: "! ls" }] }] },
+      { kind: "note", text: "Read 1 file" },
+      { kind: "text", parts: [{ kind: "para", inline: [{ text: "Done." }] }] },
+      { kind: "note", text: "API Error: 529 Overloaded" },
+      { kind: "tool", name: "Bash", arg: "ls", state: "ok", result: [], diff: [] },
+    ])
   })
 })
 

@@ -113,3 +113,9 @@ export const LIVE_MENU_TITLE = "m-0 px-2 pt-1 pb-0.5 font-semibold"
 export const LIVE_MENU_OPTION =
   "flex min-w-0 cursor-pointer flex-col items-start gap-0.5 rounded-sm px-2 py-1.5 text-left hover:bg-hover active:scale-99 touch:min-h-11 touch:justify-center"
 export const LIVE_MENU_DETAIL = "text-meta text-muted"
+export const LIVE_MENU_BODY =
+  "m-0 max-h-40 overflow-y-auto px-2 pb-1 font-mono text-meta whitespace-pre-wrap text-muted wrap-anywhere"
+export const LIVE_MENU_LABEL = "flex min-w-0 items-center gap-2"
+/** A multi-choice option's box: filled once ticked. */
+export const liveCheck = (on: boolean): string =>
+  `inline-block size-3 flex-none rounded-xs border-hairline ${on ? "border-accent bg-accent" : "border-line-active"}`
