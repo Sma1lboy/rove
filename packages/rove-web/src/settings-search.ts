@@ -163,6 +163,10 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       groupLabel: gAppTasks,
       keywords: ["task status", "icon", "dots", "status mark", "engine icon", "任务状态"],
     }),
+    item("appearance", "appearance.statusGlyph", t("settings.appearance.statusGlyph"), {
+      groupLabel: gAppTasks,
+      keywords: ["status", "dots", "moon", "orb", "sphere", "状态样式", "月亮"],
+    }),
 
     item("notifications", "notifications.toast", ts("general.toast"), {
       hint: t("settings.notifications.toastNote"),
