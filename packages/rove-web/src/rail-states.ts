@@ -2,6 +2,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "./i18n/index.ts"
 import { repoLabel } from "./rail-labels.ts"
 import { roundKey, roundsAmong } from "./rail-rounds.ts"
+import type { WorkspaceViews } from "./rail-views.ts"
 import {
   type NavRow,
   type ProjectGroup,
@@ -11,7 +12,6 @@ import {
   navRows,
   orderTasks,
 } from "./rail.ts"
-import type { WorkspaceViews } from "./rail-views.ts"
 
 export const RAIL_STATES = ["needs", "working", "ready", "idle"] as const
 export type RailState = (typeof RAIL_STATES)[number]

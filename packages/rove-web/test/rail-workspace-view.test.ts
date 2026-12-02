@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import type { RowStatus, TaskRow } from "rove-bridge/protocol"
 import { splitWorkspacesByState } from "../src/rail-states.ts"
 import type { WorkspaceViews } from "../src/rail-views.ts"
-import { foldProjects, railRows } from "../src/rail.ts"
+import { type NavRow, foldProjects, railRows } from "../src/rail.ts"
 
 const status = (kind: RowStatus["kind"]): RowStatus => ({ kind, since: 0 })
 const task = (id: string, repo: string, extra: Partial<TaskRow> = {}): TaskRow =>
@@ -17,8 +17,8 @@ const rows = (views: WorkspaceViews) => {
   const built = railRows({ tasks, remote: [], machines: [], sort: "default", query: "", views })
   return splitWorkspacesByState(built.rows, views, new Map(tasks.map((t) => [t.id, t])))
 }
-const outline = (list: ReturnType<typeof rows>) =>
-  list.map((row) => (row.kind === "state" ? row.state : row.kind === "task" ? row.id : row.repo))
+const outline = (list: readonly NavRow[]) =>
+  list.map((row) => (row.kind === "state" ? row.state : row.kind === "project" ? row.repo : row.id))
 
 describe("a workspace's own group and sort", () => {
   test("sorting one workspace leaves the others in their order", () => {

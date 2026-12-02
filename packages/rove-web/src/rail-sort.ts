@@ -67,7 +67,6 @@ function viewMenu(workspace: string | undefined): MenuItem[] {
   ]
 }
 
-/** `workspace` is the header's row id; without one the menu edits the whole-rail default. */
 export function openViewMenu(e: { currentTarget: Element }, workspace?: string): void {
   const box = e.currentTarget.getBoundingClientRect()
   menu.set({ x: box.left, y: box.bottom + 4, items: viewMenu(workspace), target: e.currentTarget })
