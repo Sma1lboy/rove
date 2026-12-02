@@ -37,7 +37,6 @@ interface Pending {
 const BACKOFF_MS = [500, 1000, 2000, 4000, 8000, 15000]
 const WAKE_PROBE_MS = 4000
 const CONNECT_DEADLINE_MS = 10_000
-/** Ops that make a task: sent once the socket is back instead of failing while it is down. */
 const SEND_ON_RECONNECT = new Set(["task.spawn", "task.create", "task.openScratch"])
 
 export class BridgeClient {
