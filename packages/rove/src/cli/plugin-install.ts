@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 
 import { mkdtempSync } from "node:fs"
 import { basename, isAbsolute, join, relative, resolve } from "node:path"
 import { createInterface } from "node:readline/promises"
+import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
 import { updatePluginRegistry } from "@sma1lboy/rove-core/state/plugin-registry.ts"
 import { CURRENT_VERSION, compareSemver } from "@sma1lboy/rove-core/version.ts"
 import {
@@ -283,7 +284,7 @@ export async function installPlugin(spec: string, opts: { yes: boolean; ref?: st
 }
 
 export function linkPlugin(dir: string): void {
-  const root = resolve(dir)
+  const root = resolve(expandTilde(dir))
   if (!existsSync(root)) fail(`no such directory: ${root}`)
   const parsed = readManifestAt(root)
   checkVersionGate(parsed)

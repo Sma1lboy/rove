@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { resolve } from "node:path"
-import { switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import { hasHelpFlag, matchFlagValue, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -27,18 +27,28 @@ const ADD_USAGE = [
 ].join("\n")
 
 async function runAddSubcommand(rest: readonly string[]): Promise<void> {
-  const arg = rest[0]
-  if (arg === "--help" || arg === "-h" || arg === "help") {
-    process.stdout.write(ADD_USAGE)
+  const remoteFlag = switchFlag(rest, "--remote")
+  if (remoteFlag === undefined) {
+    process.stderr.write(`${CLI_NAME} add: --remote takes true or false\n\n${ADD_USAGE}`)
+    process.exit(2)
+  }
+  if (remoteFlag) {
+    const { runAddRemote } = await import("./add-remote.ts")
+    await runAddRemote(rest.filter((a) => a !== "--remote" && !a.startsWith("--remote=")))
     return
   }
-  if (arg === "--remote") {
-    const { runAddRemote } = await import("./add-remote.ts")
-    await runAddRemote(rest.slice(1))
+  const nonRemote = rest.filter((a) => a !== "--remote" && !a.startsWith("--remote="))
+  const arg = nonRemote[0]
+  if (arg === "help" || hasHelpFlag(nonRemote)) {
+    process.stdout.write(ADD_USAGE)
     return
   }
   if (arg?.startsWith("-")) {
     process.stderr.write(`${CLI_NAME} add: unknown flag "${arg}"\n\n${ADD_USAGE}`)
+    process.exit(2)
+  }
+  if (nonRemote.length > 1) {
+    process.stderr.write(`${CLI_NAME} add: unexpected argument "${nonRemote[1]}"\n\n${ADD_USAGE}`)
     process.exit(2)
   }
   const target = resolve(process.cwd(), expandTilde(arg && arg.length > 0 ? arg : "."))
@@ -78,19 +88,23 @@ const REMOVE_USAGE = [
 ].join("\n")
 
 async function runRemoveSubcommand(rest: readonly string[]): Promise<void> {
-  const purgeCredentials = switchFlag(rest, PURGE_FLAG)
-  const positional = rest.filter((a) => a !== PURGE_FLAG && !a.startsWith(`${PURGE_FLAG}=`))
-  const arg = positional[0]
-  if (arg === "--help" || arg === "-h" || arg === "help") {
+  if (rest[0] === "help" || hasHelpFlag(rest)) {
     process.stdout.write(REMOVE_USAGE)
     return
   }
+  const purgeCredentials = switchFlag(rest, PURGE_FLAG)
+  const positional = rest.filter((a) => a !== PURGE_FLAG && !a.startsWith(`${PURGE_FLAG}=`))
+  const arg = positional[0]
   if (purgeCredentials === undefined) {
     process.stderr.write(`${CLI_NAME} remove: ${PURGE_FLAG} takes true or false\n\n${REMOVE_USAGE}`)
     process.exit(2)
   }
   if (arg?.startsWith("-")) {
     process.stderr.write(`${CLI_NAME} remove: unknown flag "${arg}"\n\n${REMOVE_USAGE}`)
+    process.exit(2)
+  }
+  if (positional.length > 1) {
+    process.stderr.write(`${CLI_NAME} remove: unexpected argument "${positional[1]}"\n\n${REMOVE_USAGE}`)
     process.exit(2)
   }
   const { getRemoteRepoConfig, getSavedRepos, resolveRepoRoot } = await import("@sma1lboy/rove-core/state/repos.ts")
@@ -212,13 +226,21 @@ async function runAdoptSubcommand(args: readonly string[]): Promise<void> {
       process.stdout.write(`${ADOPT_USAGE}\n`)
       return
     }
-    if (a === "--repo") {
-      repoArg = args[++i]
-      if (repoArg === undefined) adoptUsageError("--repo requires a value")
-    } else if (a === "--vendor") {
-      vendorArg = args[++i]
-      if (vendorArg === undefined) adoptUsageError("--vendor requires a value")
-    } else if (a === "--yes" || a === "-y") {
+    const repoMatch = matchFlagValue(args, i, ["--repo"])
+    if (repoMatch.matched) {
+      if (repoMatch.value === undefined) adoptUsageError("--repo requires a value")
+      repoArg = repoMatch.value
+      i = repoMatch.nextIndex
+      continue
+    }
+    const vendorMatch = matchFlagValue(args, i, ["--vendor"])
+    if (vendorMatch.matched) {
+      if (vendorMatch.value === undefined) adoptUsageError("--vendor requires a value")
+      vendorArg = vendorMatch.value
+      i = vendorMatch.nextIndex
+      continue
+    }
+    if (a === "--yes" || a === "-y") {
       yes = true
     } else if (a && !a.startsWith("-") && glob === undefined) {
       glob = a
@@ -313,6 +335,15 @@ async function main(): Promise<void> {
   }
 
   if (subcommand !== undefined && isPathLikeArg(subcommand)) {
+    if (hasHelpFlag(rest)) {
+      printTopLevelUsage(process.stdout)
+      return
+    }
+    if (rest.length > 0) {
+      console.error(`${CLI_NAME}: unexpected argument "${rest[0]}" after "${subcommand}"`)
+      printTopLevelUsage(process.stderr)
+      process.exit(2)
+    }
     const { runOpenDirectory } = await import("./open-dir-cmd.ts")
     await runOpenDirectory(subcommand)
     return

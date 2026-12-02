@@ -1,5 +1,5 @@
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
-import { argvHasFlag, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import { argvHasFlag, hasHelpFlag, matchFlagValue, parseStrictInt, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { promptHidden } from "@sma1lboy/rove-core/lib/prompt-hidden.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import {
@@ -140,6 +140,10 @@ export async function runGatewaySubcommand(argv: readonly string[], deps: Gatewa
   if (!SUBCOMMAND_VERBS.gateway.includes(verb)) {
     return fail(`unknown command "${verb}"`)
   }
+  if (hasHelpFlag(rest)) {
+    out.write(usage())
+    return
+  }
 
   if (verb === "status") {
     const asJson = switchFlag(rest, "--json")
@@ -199,23 +203,33 @@ export async function runGatewaySubcommand(argv: readonly string[], deps: Gatewa
     let injectMode: GatewayInjectMode | undefined
     for (let i = 0; i < rest.length; i++) {
       const arg = rest[i]
-      if (arg === "--port") {
-        const raw = rest[++i]
-        const parsed = Number(raw)
-        if (!Number.isInteger(parsed) || parsed < 0 || parsed > 65535) return fail(`invalid --port "${raw ?? ""}"`)
+      const portMatch = matchFlagValue(rest, i, ["--port"])
+      if (portMatch.matched) {
+        const parsed = parseStrictInt(portMatch.value, { min: 0, max: 65535 })
+        if (parsed === undefined) return fail(`invalid --port "${portMatch.value ?? ""}"`)
         port = parsed
-      } else if (arg === "--host") {
-        const raw = rest[++i]
-        const valid = validateBindHost(raw)
-        if (!valid) return fail(`--host must be a literal loopback IP ("127.0.0.1" or "::1"), got "${raw ?? ""}"`)
-        host = valid
-      } else if (arg === "--inject") {
-        const raw = rest[++i]
-        if (raw !== "headless" && raw !== "off") return fail(`--inject must be "headless" or "off", got "${raw ?? ""}"`)
-        injectMode = raw
-      } else {
-        return fail(`unknown flag "${arg}"`)
+        i = portMatch.nextIndex
+        continue
       }
+      const hostMatch = matchFlagValue(rest, i, ["--host"])
+      if (hostMatch.matched) {
+        const valid = validateBindHost(hostMatch.value)
+        if (!valid)
+          return fail(`--host must be a literal loopback IP ("127.0.0.1" or "::1"), got "${hostMatch.value ?? ""}"`)
+        host = valid
+        i = hostMatch.nextIndex
+        continue
+      }
+      const injectMatch = matchFlagValue(rest, i, ["--inject"])
+      if (injectMatch.matched) {
+        if (injectMatch.value !== "headless" && injectMatch.value !== "off") {
+          return fail(`--inject must be "headless" or "off", got "${injectMatch.value ?? ""}"`)
+        }
+        injectMode = injectMatch.value
+        i = injectMatch.nextIndex
+        continue
+      }
+      return fail(`unknown flag "${arg}"`)
     }
     const saved = setProviderGatewayEnabled(true, { host, port, injectMode })
     const live = await reloadDaemonBestEffort(daemonRequest)
@@ -255,39 +269,71 @@ export async function runGatewaySubcommand(argv: readonly string[], deps: Gatewa
   }
 
   if (verb === "add") {
-    const id = rest[0]
-    if (!id || id.startsWith("-")) return fail("provider id is required")
+    let id = ""
     let protocol = ""
     let baseUrl = ""
     let models: string[] = []
     let priority: number | undefined
     let apiKeyEnv: string | undefined
     let modelMap: Record<string, string> | undefined
-    for (let i = 1; i < rest.length; i++) {
+    for (let i = 0; i < rest.length; i++) {
       const flag = rest[i]
-      if (flag === "--protocol") protocol = rest[++i] ?? ""
-      else if (flag === "--base-url") baseUrl = rest[++i] ?? ""
-      else if (flag === "--models")
-        models = (rest[++i] ?? "")
+      const protoMatch = matchFlagValue(rest, i, ["--protocol"])
+      if (protoMatch.matched) {
+        protocol = protoMatch.value ?? ""
+        i = protoMatch.nextIndex
+        continue
+      }
+      const urlMatch = matchFlagValue(rest, i, ["--base-url"])
+      if (urlMatch.matched) {
+        baseUrl = urlMatch.value ?? ""
+        i = urlMatch.nextIndex
+        continue
+      }
+      const modelsMatch = matchFlagValue(rest, i, ["--models"])
+      if (modelsMatch.matched) {
+        models = (modelsMatch.value ?? "")
           .split(",")
           .map((m) => m.trim())
           .filter(Boolean)
-      else if (flag === "--priority") {
-        const raw = rest[++i]
-        const n = Number(raw)
-        if (!Number.isInteger(n)) return fail(`invalid --priority "${raw ?? ""}"`)
+        i = modelsMatch.nextIndex
+        continue
+      }
+      const prioMatch = matchFlagValue(rest, i, ["--priority"])
+      if (prioMatch.matched) {
+        const n = parseStrictInt(prioMatch.value)
+        if (n === undefined) return fail(`invalid --priority "${prioMatch.value ?? ""}"`)
         priority = n
-      } else if (flag === "--api-key-env") apiKeyEnv = rest[++i] ?? ""
-      else if (flag === "--model-map") {
-        const parsed = parseModelMap(rest[++i] ?? "")
+        i = prioMatch.nextIndex
+        continue
+      }
+      const envMatch = matchFlagValue(rest, i, ["--api-key-env"])
+      if (envMatch.matched) {
+        apiKeyEnv = envMatch.value ?? ""
+        i = envMatch.nextIndex
+        continue
+      }
+      const mapMatch = matchFlagValue(rest, i, ["--model-map"])
+      if (mapMatch.matched) {
+        const parsed = parseModelMap(mapMatch.value ?? "")
         if (!parsed) return fail("--model-map must be comma-separated from=to pairs")
         modelMap = parsed
-      } else if (flag === "--api-key" || flag === "--key") {
+        i = mapMatch.nextIndex
+        continue
+      }
+      if (flag === "--api-key" || flag === "--key" || flag.startsWith("--api-key=") || flag.startsWith("--key=")) {
         return fail("never pass API keys on the command line — use `rove gateway set-key <id>` or `--api-key-env VAR`")
-      } else {
+      }
+      if (flag.startsWith("-")) {
         return fail(`unknown flag "${flag}"`)
       }
+      if (!id) {
+        id = flag
+        continue
+      }
+      return fail(`unexpected argument "${flag}"`)
     }
+    if (!id) return fail("provider id is required")
     const validated = validateProviderInput({ id, protocol, baseUrl, models, priority, apiKeyEnv, modelMap })
     if (!validated.ok) return fail(validated.error)
     upsertGatewayProvider(validated.provider)
@@ -299,13 +345,14 @@ export async function runGatewaySubcommand(argv: readonly string[], deps: Gatewa
   }
 
   if (verb === "remove") {
-    const id = rest[0]
-    if (!id || id.startsWith("-")) return fail("provider id is required")
-    const flags = rest.slice(1)
-    const purgeKey = switchFlag(flags, "--purge-key")
+    const purgeKey = switchFlag(rest, "--purge-key")
     if (purgeKey === undefined) return fail("--purge-key takes true or false")
-    const bad = flags.find((a) => !argvHasFlag([a], "--purge-key"))
+    const nonPurge = rest.filter((a) => !argvHasFlag([a], "--purge-key"))
+    const bad = nonPurge.find((a) => a.startsWith("-"))
     if (bad) return fail(`unknown flag "${bad}"`)
+    if (nonPurge.length !== 1)
+      return fail(nonPurge.length === 0 ? "provider id is required" : `unexpected argument "${nonPurge[1]}"`)
+    const id = nonPurge[0] as string
     const existing = loadProviderGatewayConfig().providers.find((p) => p.id === id)
     const { removed } = removeGatewayProvider(id)
     if (!removed) return fail(`provider "${id}" not found`, 1)
@@ -318,14 +365,15 @@ export async function runGatewaySubcommand(argv: readonly string[], deps: Gatewa
   }
 
   if (verb === "set-key") {
-    const id = rest[0]
-    if (!id || id.startsWith("-")) return fail("provider id is required")
-    if (!validateProviderId(id)) return fail(`invalid provider id "${id}"`)
-    const flags = rest.slice(1)
-    const fromStdin = switchFlag(flags, "--stdin")
+    const fromStdin = switchFlag(rest, "--stdin")
     if (fromStdin === undefined) return fail("--stdin takes true or false")
-    const bad = flags.find((a) => !argvHasFlag([a], "--stdin"))
+    const nonStdin = rest.filter((a) => !argvHasFlag([a], "--stdin"))
+    const bad = nonStdin.find((a) => a.startsWith("-"))
     if (bad) return fail(`unknown flag "${bad}" (keys are read from stdin or a hidden prompt, never argv)`)
+    if (nonStdin.length !== 1)
+      return fail(nonStdin.length === 0 ? "provider id is required" : `unexpected argument "${nonStdin[1]}"`)
+    const id = nonStdin[0] as string
+    if (!validateProviderId(id)) return fail(`invalid provider id "${id}"`)
     const existing = loadProviderGatewayConfig().providers.find((p) => p.id === id)
     if (!isGatewayKeychainSupported(credDeps)) {
       return fail(unsupportedKeychainMessage(id, existing?.apiKeyEnv), 1)

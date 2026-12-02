@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, rmSync, statSync, unlinkSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
+import { hasHelpFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -70,7 +71,7 @@ async function readSource(source: string): Promise<{ text: string; defaultName: 
   if (/^https?:\/\//i.test(source)) {
     let res: Response
     try {
-      res = await fetch(source)
+      res = await fetch(source, { signal: AbortSignal.timeout(15_000) })
     } catch (err) {
       fail(`failed to fetch ${source}: ${errorMessage(err)}`)
     }
@@ -127,7 +128,7 @@ function parseAddArgs(args: string[]): { source: string; opts: AddOpts } {
       name = a.slice("--name=".length)
       continue
     }
-    if (a.startsWith("--")) failUsage(`unknown flag: ${a}`)
+    if (a.startsWith("-")) failUsage(`unknown flag: ${a}`)
     if (source === null) {
       source = a
       continue
@@ -214,7 +215,7 @@ function parseImportArgs(args: string[]): ImportOpts {
       name = a.slice("--name=".length)
       continue
     }
-    if (a.startsWith("--")) failUsage(`unknown flag: ${a}`)
+    if (a.startsWith("-")) failUsage(`unknown flag: ${a}`)
     if (terminal === undefined) {
       const lowered = a.toLowerCase()
       if (!isTerminalId(lowered)) {
@@ -330,6 +331,10 @@ export async function runThemeSubcommand(args: string[]): Promise<void> {
   const verb = THEME_VERB_ALIASES[action] ?? action
   if (!SUBCOMMAND_VERBS.theme.includes(verb)) {
     failUsage(`unknown action "${action}" (try ${SUBCOMMAND_VERBS.theme.map((v) => `"${v}"`).join(", ")})`)
+  }
+  if (hasHelpFlag(rest)) {
+    printUsage(process.stdout)
+    return
   }
   if (verb === "list") {
     if (rest.length > 0) failUsage(`"${action}" takes no arguments`)

@@ -85,8 +85,14 @@ function err(): string {
 }
 
 describe("runAddRemote gating + validation", () => {
-  it("refuses when the experimental flag is off", async () => {
-    await expect(runAddRemote(["--host", "h", "--user", "u", "--path", "/srv", "--key"])).rejects.toThrow("exit 2")
+  it("prints help even when the experimental flag is off", async () => {
+    await runAddRemote(["--help"])
+    expect(outSpy.mock.calls.join("")).toContain("Usage: rove add --remote")
+    expect(exitSpy).not.toHaveBeenCalled()
+  })
+
+  it("refuses with exit 1 when the experimental flag is off", async () => {
+    await expect(runAddRemote(["--host", "h", "--user", "u", "--path", "/srv", "--key"])).rejects.toThrow("exit 1")
     expect(err()).toContain("remote projects are experimental and disabled")
   })
 
@@ -115,10 +121,10 @@ describe("runAddRemote gating + validation", () => {
     expect(err()).toContain("choose ONE of --key or --password")
   })
 
-  it("--password on a platform without keychain support fails", async () => {
+  it("--password on a platform without keychain support fails with exit 1", async () => {
     enableRemoteProjects()
     mocks.isKeychainSupported.mockReturnValue(false)
-    await expect(runAddRemote(["--host", "h", "--user", "u", "--path", "/srv", "--password"])).rejects.toThrow("exit 2")
+    await expect(runAddRemote(["--host", "h", "--user", "u", "--path", "/srv", "--password"])).rejects.toThrow("exit 1")
     expect(err()).toContain("--password needs the macOS keychain")
   })
 })
@@ -174,22 +180,22 @@ describe("runAddRemote password-auth registration", () => {
     expect(mocks.run).toHaveBeenCalledWith(["test", "-d", "/srv"])
   })
 
-  it("an empty password aborts with exit 2 before any keychain write", async () => {
+  it("an empty password aborts with exit 1 before any keychain write", async () => {
     enableRemoteProjects()
     mocks.passwordAnswer = ""
     await expect(runAddRemote(["--host", "box", "--user", "dev", "--path", "/srv", "--password"])).rejects.toThrow(
-      "exit 2",
+      "exit 1",
     )
     expect(err()).toContain("empty password")
     expect(mocks.setKeychainPassword).not.toHaveBeenCalled()
     expect(getRemoteRepos()["ssh://dev@box/srv"]).toBeUndefined()
   })
 
-  it("a keychain write failure aborts with exit 2 and registers nothing", async () => {
+  it("a keychain write failure aborts with exit 1 and registers nothing", async () => {
     enableRemoteProjects()
     mocks.setKeychainPassword.mockReturnValue(false)
     await expect(runAddRemote(["--host", "box", "--user", "dev", "--path", "/srv", "--password"])).rejects.toThrow(
-      "exit 2",
+      "exit 1",
     )
     expect(err()).toContain("failed to store the password in the keychain")
     expect(getRemoteRepos()["ssh://dev@box/srv"]).toBeUndefined()

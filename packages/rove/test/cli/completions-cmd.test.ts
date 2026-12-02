@@ -4,9 +4,14 @@ import { join } from "node:path"
 import { API_VERBS } from "@sma1lboy/rove-api/cli/api/verbs.ts"
 import { SUBCOMMAND_VERBS, TOP_LEVEL_SUBCOMMANDS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { type MockInstance, afterEach, beforeEach, describe, expect, test, vi } from "vitest"
+import { SHELLS } from "../../src/cli/completion-scripts.ts"
 import { runCompletionsSubcommand } from "../../src/cli/completions-cmd.ts"
 
-const EXPECTED_VERBS: Readonly<Record<string, readonly string[]>> = { ...SUBCOMMAND_VERBS, api: API_VERBS }
+const EXPECTED_VERBS: Readonly<Record<string, readonly string[]>> = {
+  ...SUBCOMMAND_VERBS,
+  api: API_VERBS,
+  completions: SHELLS,
+}
 
 function parseVerbs(script: string, pattern: RegExp): Record<string, string[]> {
   const found: Record<string, string[]> = {}
@@ -23,7 +28,7 @@ function parseVerbs(script: string, pattern: RegExp): Record<string, string[]> {
 const PARSERS: Readonly<Record<string, RegExp>> = {
   bash: /^\s+(\S+)\) COMPREPLY=\( \$\(compgen -W "([^"]*)"/gm,
   zsh: /^\s+(\S+)\) verbs=\(([^)]*)\)/gm,
-  fish: /^complete -c \w+ -f -n "__fish_seen_subcommand_from (\S+)" -a "([^"]*)"/gm,
+  fish: /^complete -c \w+ -f -n "__fish_seen_subcommand_from (\S+); and not __fish_seen_subcommand_from [^"]*" -a "([^"]*)"/gm,
 }
 
 let stdoutSpy: MockInstance
@@ -55,7 +60,7 @@ describe("runCompletionsSubcommand", () => {
   test("bash script registers the completion fn and lists every subcommand", async () => {
     await runCompletionsSubcommand(["bash"])
     const script = stdoutText()
-    expect(script).toContain("complete -F _rove rove")
+    expect(script).toContain("complete -o default -F _rove rove")
     expect(TOP_LEVEL_SUBCOMMANDS.filter((sub) => !script.includes(sub))).toEqual([])
   })
 

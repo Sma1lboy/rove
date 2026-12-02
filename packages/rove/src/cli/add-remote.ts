@@ -6,6 +6,7 @@ import {
   remoteKeychainRef,
   setKeychainPassword,
 } from "@sma1lboy/rove-core/exec/keychain.ts"
+import { hasHelpFlag, matchFlagValue, parseStrictInt } from "@sma1lboy/rove-core/lib/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { promptHidden } from "@sma1lboy/rove-core/lib/prompt-hidden.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -35,43 +36,56 @@ export function parseRemoteFlags(args: readonly string[]): ParsedFlags {
   const f: ParsedFlags = {}
   for (let i = 0; i < args.length; i++) {
     const a = args[i]
-    switch (a) {
-      case "--host":
-        f.host = args[++i]
-        break
-      case "--user":
-        f.user = args[++i]
-        break
-      case "--path":
-        f.path = args[++i]
-        break
-      case "--port": {
-        const n = Number(args[++i])
-        if (!Number.isInteger(n) || n <= 0) fail(`invalid --port "${args[i]}"`)
-        f.port = n
-        break
-      }
-      case "--key": {
-        const next = args[i + 1]
-        if (next && !next.startsWith("-")) {
-          f.key = { present: true, path: next }
-          i++
-        } else {
-          f.key = { present: true }
-        }
-        break
-      }
-      case "--password":
-        f.password = true
-        break
-      case "--help":
-      case "-h":
-        process.stdout.write(USAGE)
-        process.exit(0)
-        break
-      default:
-        fail(`unknown flag "${a}"`)
+    if (a === "--help" || a === "-h") {
+      process.stdout.write(USAGE)
+      process.exit(0)
     }
+    const hostMatch = matchFlagValue(args, i, ["--host"])
+    if (hostMatch.matched) {
+      f.host = hostMatch.value
+      i = hostMatch.nextIndex
+      continue
+    }
+    const userMatch = matchFlagValue(args, i, ["--user"])
+    if (userMatch.matched) {
+      f.user = userMatch.value
+      i = userMatch.nextIndex
+      continue
+    }
+    const pathMatch = matchFlagValue(args, i, ["--path"])
+    if (pathMatch.matched) {
+      f.path = pathMatch.value
+      i = pathMatch.nextIndex
+      continue
+    }
+    const portMatch = matchFlagValue(args, i, ["--port"])
+    if (portMatch.matched) {
+      const n = parseStrictInt(portMatch.value, { min: 1, max: 65535 })
+      if (n === undefined) fail(`invalid --port "${portMatch.value}"`)
+      f.port = n
+      i = portMatch.nextIndex
+      continue
+    }
+    if (a?.startsWith("--key=")) {
+      const val = a.slice("--key=".length)
+      f.key = val ? { present: true, path: val } : { present: true }
+      continue
+    }
+    if (a === "--key") {
+      const next = args[i + 1]
+      if (next && !next.startsWith("-")) {
+        f.key = { present: true, path: next }
+        i++
+      } else {
+        f.key = { present: true }
+      }
+      continue
+    }
+    if (a === "--password") {
+      f.password = true
+      continue
+    }
+    fail(`unknown flag "${a}"`)
   }
   return f
 }
@@ -81,9 +95,20 @@ function fail(msg: string): never {
   process.exit(2)
 }
 
+function failRuntime(msg: string): never {
+  process.stderr.write(`${CLI_NAME} add --remote: ${msg}\n`)
+  process.exit(1)
+}
+
 export async function runAddRemote(args: readonly string[]): Promise<void> {
+  if (hasHelpFlag(args)) {
+    process.stdout.write(USAGE)
+    return
+  }
   if (!isRemoteProjectsEnabled()) {
-    fail("remote projects are experimental and disabled — enable Settings → Dev → Experimental → Remote projects first")
+    failRuntime(
+      "remote projects are experimental and disabled — enable Settings → Dev → Experimental → Remote projects first",
+    )
   }
   const f = parseRemoteFlags(args)
   if (!f.host) fail("--host is required")
@@ -94,11 +119,11 @@ export async function runAddRemote(args: readonly string[]): Promise<void> {
 
   let auth: Parameters<typeof addRemoteRepo>[0]["auth"]
   if (f.password) {
-    if (!isKeychainSupported()) fail("--password needs the macOS keychain (unsupported on this platform)")
+    if (!isKeychainSupported()) failRuntime("--password needs the macOS keychain (unsupported on this platform)")
     const ref = remoteKeychainRef(f.host, f.user, f.port)
     const pw = await promptHidden(`Password for ${f.user}@${f.host}: `)
-    if (pw.length === 0) fail("empty password")
-    if (!setKeychainPassword(ref, pw)) fail("failed to store the password in the keychain")
+    if (pw.length === 0) failRuntime("empty password")
+    if (!setKeychainPassword(ref, pw)) failRuntime("failed to store the password in the keychain")
     auth = { kind: "password", keychainRef: ref }
   } else {
     auth = { kind: "key", keyPath: f.key?.path }

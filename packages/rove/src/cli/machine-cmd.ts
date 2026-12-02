@@ -1,5 +1,5 @@
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
-import { argvHasFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import { argvHasFlag, hasHelpFlag, parseStrictInt } from "@sma1lboy/rove-core/lib/argv.ts"
 import { type DiscoverResult, learnedFrom, sshServerIsWindows } from "@sma1lboy/rove-core/machines/discover.ts"
 import {
   type MachineConfig,
@@ -98,6 +98,25 @@ function flagValue(argv: readonly string[], name: string): string | undefined {
   return undefined
 }
 
+function rejectUnknownFlags(
+  argv: readonly string[],
+  valueFlags: ReadonlySet<string>,
+  boolFlags: ReadonlySet<string>,
+): void {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    if (arg === undefined || !arg.startsWith("-")) continue
+    if (boolFlags.has(arg)) continue
+    const eq = arg.indexOf("=")
+    const name = eq === -1 ? arg : arg.slice(0, eq)
+    if (valueFlags.has(name)) {
+      if (eq === -1) i++
+      continue
+    }
+    usageError(`unknown flag "${arg}"`)
+  }
+}
+
 export async function runMachineSubcommand(argv: readonly string[]): Promise<void> {
   const [verb, ...rest] = argv
   if (!verb || verb === "--help" || verb === "-h" || verb === "help") {
@@ -105,25 +124,34 @@ export async function runMachineSubcommand(argv: readonly string[]): Promise<voi
     return
   }
   if (!SUBCOMMAND_VERBS.machine.includes(verb)) usageError(`unknown verb "${verb}"`)
-  if (verb === "list") return list()
+  if (hasHelpFlag(rest)) {
+    process.stdout.write(`${MACHINE_USAGE}\n`)
+    return
+  }
+  if (verb === "list") {
+    if (rest.length > 0) usageError(`list takes no arguments (got "${rest[0]}")`)
+    return list()
+  }
   if (verb === "add") return await add(rest)
   if (verb === "doctor") return await doctor(rest)
   if (verb === "update") return await update(rest)
   if (verb === "remove") return remove(rest)
   if (verb === "tunnel") return tunnel(rest)
   if (verb === "inbound") return inbound(rest)
-  if (verb === "primary") return machinePrimary(rest, usageError)
-  if (verb === "mcp") return machineMcp(rest, fail)
+  if (verb === "primary") return machinePrimary(rest, usageError, fail)
+  if (verb === "mcp") return machineMcp(rest, usageError, fail)
   usageError(`unknown verb "${verb}"`)
 }
 
 async function add(argv: readonly string[]): Promise<void> {
+  rejectUnknownFlags(argv, new Set(["--alias", "--port", "--identity"]), new Set(["--yes", "-y"]))
   const target = positionalOf(argv)
   if (!target) usageError("add needs an ssh target, e.g. `machine add narwhal`")
   const parsed = parseSshTarget(target)
   if (!parsed) usageError(`"${target}" is not a valid ssh target ([user@]host[:port])`)
   const portFlag = flagValue(argv, "port")
-  const port = portFlag ? Number(portFlag) : parsed.port
+  const port = portFlag !== undefined ? parseStrictInt(portFlag, { min: 1, max: 65535 }) : parsed.port
+  if (portFlag !== undefined && port === undefined) usageError("--port must be 1-65535")
   if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) usageError("--port must be 1-65535")
   const identity = flagValue(argv, "identity")
 
@@ -197,7 +225,7 @@ async function add(argv: readonly string[]): Promise<void> {
 }
 
 function setupRuntime(argv: readonly string[]): SetupRuntime {
-  const yes = argv.includes("--yes")
+  const yes = argv.includes("--yes") || argv.includes("-y")
   const fixRuntime = defaultFixRuntime()
   return {
     confirm: fixRuntime.confirm,
@@ -209,6 +237,7 @@ function setupRuntime(argv: readonly string[]): SetupRuntime {
 }
 
 async function doctor(argv: readonly string[]): Promise<void> {
+  rejectUnknownFlags(argv, new Set(), new Set(["--yes", "-y"]))
   const alias = positionalOf(argv)
   const entries = listMachines().filter((m) => !alias || m.alias === alias)
   if (alias && entries.length === 0) fail(`no machine named "${alias}" (see \`${CLI_NAME} machine list\`)`)
@@ -250,6 +279,7 @@ async function doctor(argv: readonly string[]): Promise<void> {
 }
 
 async function update(argv: readonly string[]): Promise<void> {
+  rejectUnknownFlags(argv, new Set(), new Set())
   const alias = positionalOf(argv)
   const entries = dedupeMachines(listMachines()).filter((m) => !alias || m.alias === alias)
   if (alias && entries.length === 0) fail(`no machine named "${alias}" (see \`${CLI_NAME} machine list\`)`)
@@ -321,8 +351,10 @@ async function confirmHostKey(config: MachineConfig): Promise<void> {
 }
 
 function remove(argv: readonly string[]): void {
+  rejectUnknownFlags(argv, new Set(), new Set())
   const alias = argv[0]
   if (!alias) usageError("remove needs an alias, e.g. `machine remove narwhal`")
+  if (argv.length > 1) usageError(`unexpected argument "${argv[1]}"`)
   if (!getMachine(alias)) fail(`no machine named "${alias}" (see \`${CLI_NAME} machine list\`)`)
   removeMachine(alias)
   process.stdout.write(
@@ -332,6 +364,7 @@ function remove(argv: readonly string[]): void {
 }
 
 function tunnel(argv: readonly string[]): void {
+  rejectUnknownFlags(argv, new Set(["--remote-port", "--local-port"]), new Set(["--install", "--uninstall", "--print"]))
   const alias = positionalOf(argv)
   if (!alias) usageError("tunnel needs the alias of the machine to tunnel to, e.g. `machine tunnel mac --install`")
   const entry = getMachine(alias)
@@ -339,8 +372,8 @@ function tunnel(argv: readonly string[]): void {
   const port = (name: string, fallback: number) => {
     const raw = flagValue(argv, name)
     if (raw === undefined) return fallback
-    const n = Number.parseInt(raw, 10)
-    if (!Number.isInteger(n) || n < 1 || n > 65535) usageError(`--${name} must be a port number`)
+    const n = parseStrictInt(raw, { min: 1, max: 65535 })
+    if (n === undefined) usageError(`--${name} must be a port number`)
     return n
   }
   const ports = { remotePort: port("remote-port", 2222), localPort: port("local-port", 22) }
@@ -423,13 +456,13 @@ function list(): void {
   }
 }
 
-const SWITCHES = new Set(["--yes", "--install", "--uninstall", "--print"])
+const SWITCHES = new Set(["--yes", "-y", "--install", "--uninstall", "--print"])
 
 function positionalOf(argv: readonly string[]): string | undefined {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === undefined) continue
-    if (arg.startsWith("--")) {
+    if (arg.startsWith("-")) {
       if (!arg.includes("=") && !SWITCHES.has(arg)) i++
       continue
     }

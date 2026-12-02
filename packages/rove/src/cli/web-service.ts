@@ -123,9 +123,11 @@ function start(platform: NodeJS.Platform): string {
   return `rove --web is running. Log: ${context().logPath}`
 }
 
+export class WebServiceUsageError extends Error {}
+
 function parseLifecycleSwitch(args: readonly string[], flag: string): boolean {
   const value = switchFlag(args, flag)
-  if (value === undefined) throw new Error(`${flag} takes true or false`)
+  if (value === undefined) throw new WebServiceUsageError(`${flag} takes true or false`)
   return value
 }
 
@@ -141,7 +143,7 @@ export async function webServiceCommand(args: readonly string[], platform = proc
     doInstall && "--install",
   ].filter(Boolean) as string[]
   if (active.length > 1) {
-    throw new Error(`choose one of ${active.join(", ")}`)
+    throw new WebServiceUsageError(`choose one of ${active.join(", ")}`)
   }
   if (doUninstall) {
     console.log(uninstall(platform))

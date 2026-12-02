@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
+import { hasHelpFlag, matchFlagValue } from "@sma1lboy/rove-core/lib/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -51,16 +52,35 @@ function parseRepoArgs(args: readonly string[]): RepoFlags {
   const out: RepoFlags = {}
   for (let i = 0; i < args.length; i++) {
     const a = args[i]
-    const need = (): string => {
-      const v = args[++i]
-      if (v === undefined) usageError(`${a} requires a value`)
-      return v
+    const scriptMatch = matchFlagValue(args, i, ["--init-script"])
+    if (scriptMatch.matched) {
+      if (scriptMatch.value === undefined) usageError("--init-script requires a value")
+      out.initScript = scriptMatch.value
+      i = scriptMatch.nextIndex
+      continue
     }
-    if (a === "--init-script") out.initScript = need()
-    else if (a === "--init-script-file") out.initScript = readArgFile(need())
-    else if (a === "--init-prompt") out.initPrompt = need()
-    else if (a === "--init-prompt-file") out.initPrompt = readArgFile(need())
-    else if (a.startsWith("-")) usageError(`unknown flag "${a}"`)
+    const scriptFileMatch = matchFlagValue(args, i, ["--init-script-file"])
+    if (scriptFileMatch.matched) {
+      if (scriptFileMatch.value === undefined) usageError("--init-script-file requires a value")
+      out.initScript = readArgFile(scriptFileMatch.value)
+      i = scriptFileMatch.nextIndex
+      continue
+    }
+    const promptMatch = matchFlagValue(args, i, ["--init-prompt"])
+    if (promptMatch.matched) {
+      if (promptMatch.value === undefined) usageError("--init-prompt requires a value")
+      out.initPrompt = promptMatch.value
+      i = promptMatch.nextIndex
+      continue
+    }
+    const promptFileMatch = matchFlagValue(args, i, ["--init-prompt-file"])
+    if (promptFileMatch.matched) {
+      if (promptFileMatch.value === undefined) usageError("--init-prompt-file requires a value")
+      out.initPrompt = readArgFile(promptFileMatch.value)
+      i = promptFileMatch.nextIndex
+      continue
+    }
+    if (a.startsWith("-")) usageError(`unknown flag "${a}"`)
     else if (out.path === undefined) out.path = a
     else usageError(`unexpected argument "${a}"`)
   }
@@ -93,13 +113,22 @@ export async function runRepoSubcommand(args: readonly string[]): Promise<void> 
   }
 
   if (!SUBCOMMAND_VERBS.repo.includes(verb)) usageError(`unknown verb "${verb}"`)
+  if (hasHelpFlag(rest)) {
+    process.stdout.write(`${REPO_USAGE}\n`)
+    return
+  }
 
   const { getRepoInitOverride, setRepoInitOverride, resolveRepoRoot } = await import(
     "@sma1lboy/rove-core/state/repos.ts"
   )
 
   if (verb === "show") {
-    const [pathArg] = rest.filter((a) => !a.startsWith("-"))
+    let pathArg: string | undefined
+    for (const a of rest) {
+      if (a.startsWith("-")) usageError(`unknown flag "${a}"`)
+      else if (pathArg === undefined) pathArg = a
+      else usageError(`unexpected argument "${a}"`)
+    }
     const repo = resolveRepoRoot(resolve(process.cwd(), expandTilde(pathArg ?? ".")))
     const override = getRepoInitOverride(repo)
     const { describeRepoInitSources } = await import("@sma1lboy/rove-core/state/repo-init.ts")
