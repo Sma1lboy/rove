@@ -59,6 +59,7 @@ describe("prefs.get", () => {
       runningTitle: "shimmer",
       statusMark: "both",
       statusMarkNoticeSeen: false,
+      statusGlyph: "dots",
       railSort: "recent",
       railGroup: "project",
       workingBorder: "flow",

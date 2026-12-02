@@ -6,7 +6,7 @@ import { mostUrgentStatus } from "./rail-glyphs.ts"
 import type { NavRow } from "./rail.ts"
 import { CHILD_INDENT, RAIL_CURSOR, guideClass } from "./ui/rail.ts"
 import { CHIPS, ROW_TITLE, rowClass } from "./ui/row.ts"
-import { StatusOrb } from "./ui/status-orb.tsx"
+import { StatusGlyph } from "./ui/status-orb.tsx"
 
 export type RoundRow = Extract<NavRow, { kind: "round" }>
 
@@ -42,7 +42,7 @@ export function RoundRowView(props: {
       <span className={`${CHIPS} ml-auto items-center`}>
         {props.repo && <span className="max-w-24 truncate text-subtle">{props.repo}</span>}
         <span className="text-subtle">{row.tasks.length}</span>
-        <StatusOrb status={mostUrgentStatus(row.tasks)} />
+        <StatusGlyph status={mostUrgentStatus(row.tasks)} />
       </span>
     </button>
   )

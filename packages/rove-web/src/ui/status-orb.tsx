@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef } from "react"
 import type { RowStatus } from "rove-bridge/protocol"
 import { drawOrb, orbMoves } from "../celestial/orb.ts"
+import { usePrefs } from "../prefs.ts"
 import { type DotLook, type Tone, statusMark } from "../rail-glyphs.ts"
+import { StatusDots } from "./status-dots.tsx"
 import { TONE } from "./tone.ts"
 
 const STILL_T = 7
@@ -89,4 +91,8 @@ export function StatusOrb({ status }: { status: RowStatus | undefined }) {
       <canvas ref={ref} className="block size-full" />
     </span>
   )
+}
+
+export function StatusGlyph({ status }: { status: RowStatus | undefined }) {
+  return usePrefs().prefs.statusGlyph === "moon" ? <StatusOrb status={status} /> : <StatusDots status={status} />
 }
