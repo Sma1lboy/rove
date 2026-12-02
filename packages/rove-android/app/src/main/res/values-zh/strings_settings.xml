@@ -101,6 +101,14 @@
     <string name="settings_update_restart">重启 Rove</string>
     <string name="settings_update_restarting">正在重启 Rove… 恢复后 app 会自动重连。</string>
     <string name="settings_update_failed">更新失败，退出码为 %1$d。请查看上方输出后重试。</string>
+    <string name="settings_update_other_clients">本版本还有 %1$d 条其他客户端的更新</string>
+    <string name="settings_update_scope_ios">手机与 iPhone 应用</string>
+    <string name="settings_update_scope_web">网页端</string>
+    <string name="settings_update_scope_tui">终端 (TUI)</string>
+    <string name="settings_update_scope_cli">命令行</string>
+    <string name="settings_update_scope_daemon">后台服务</string>
+    <string name="settings_update_scope_android">Android 应用</string>
+    <string name="settings_update_scope_other">其他</string>
     <string name="settings_channel">发布渠道</string>
     <string name="settings_channel_latest">稳定版</string>
     <string name="settings_channel_next">next</string>

@@ -105,6 +105,14 @@
     <string name="settings_update_restart">Restart Rove</string>
     <string name="settings_update_restarting">Restarting Rove… the app reconnects when it is back.</string>
     <string name="settings_update_failed">Update failed with exit code %1$d. Read the output above, then retry.</string>
+    <string name="settings_update_other_clients">Also in this release: %1$d for other clients</string>
+    <string name="settings_update_scope_ios">Phone &amp; iPhone app</string>
+    <string name="settings_update_scope_web">Web</string>
+    <string name="settings_update_scope_tui">Terminal (TUI)</string>
+    <string name="settings_update_scope_cli">Command line</string>
+    <string name="settings_update_scope_daemon">Background service</string>
+    <string name="settings_update_scope_android">Android app</string>
+    <string name="settings_update_scope_other">Other</string>
     <string name="settings_channel">release channel</string>
     <string name="settings_channel_latest">stable</string>
     <string name="settings_channel_next">next</string>

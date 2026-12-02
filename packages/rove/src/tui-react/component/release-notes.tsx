@@ -64,8 +64,9 @@ function renderGroupsMarkdown(
 export function ReleaseNotesBody(props: { body: string }) {
   const { theme } = useTheme()
   const t = useT()
-  const [open, setOpen] = useState(false)
+  const [override, setOverride] = useState<{ body: string; open: boolean } | null>(null)
   const notes = useMemo(() => groupReleaseNotes(releaseNotesMarkdown(props.body), TUI_NOTE_CLIENTS), [props.body])
+  const open = override?.body === props.body ? override.open : notes.ownCount === 0
   const scopeLabel = (scope: NoteScope) => t(`update.scopes.${scope}`)
   const ownContent = [notes.preface, renderGroupsMarkdown(notes.own, scopeLabel, notes.hasScopedEntries)]
     .filter(Boolean)
@@ -75,7 +76,7 @@ export function ReleaseNotesBody(props: { body: string }) {
     <box flexDirection="column" gap={1}>
       {ownContent ? <MarkdownText content={ownContent} /> : null}
       {notes.otherCount > 0 ? (
-        <text fg={theme.textMuted} wrapMode="word" onMouseUp={() => setOpen((v) => !v)}>
+        <text fg={theme.textMuted} wrapMode="word" onMouseUp={() => setOverride({ body: props.body, open: !open })}>
           {open ? "▾" : "▸"} {t("update.otherClients", { count: String(notes.otherCount) })}
         </text>
       ) : null}

@@ -175,6 +175,9 @@ private const val PrivacyAsset = "docs/PRIVACY.md"
             latest == null -> Hint(stringResource(R.string.settings_update_unknown))
             else -> {
                 Text(stringResource(R.string.settings_update_available, latest.latest), color = Rove.c.accent, style = Rove.mono(13, FontWeight.Medium))
+                if (result.notes.isNotEmpty()) {
+                    ReleaseNotesRange(result.notes)
+                }
                 if (run?.running != true && !installed) {
                     Column(Modifier.fillMaxWidth().tile()) {
                         DocumentRow(stringResource(R.string.settings_update_now)) { confirming = true }
@@ -219,6 +222,79 @@ private const val PrivacyAsset = "docs/PRIVACY.md"
     }
     Text(line, Modifier.fillMaxWidth(), color = tint, style = Rove.mono(12))
 }
+
+@Composable private fun ReleaseNotesRange(notes: List<ReleaseNotes>) {
+    Column(Modifier.fillMaxWidth().tile().padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        notes.forEachIndexed { index, release ->
+            if (index > 0) SettingsDivider()
+            ReleaseNotesCard(release)
+        }
+    }
+}
+
+@Composable private fun ReleaseNotesCard(release: ReleaseNotes) {
+    val grouped = remember(release.body) { ReleaseNotesGrouping.group(release.body) }
+    var showOther by rememberSaveable(release.version, grouped.ownCount == 0) { mutableStateOf(grouped.ownCount == 0) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (release.version.isNotBlank()) {
+            Text("v${release.version}", color = Rove.c.ink, style = Rove.mono(13, FontWeight.SemiBold))
+        }
+        if (grouped.preface.isNotBlank()) {
+            Text(grouped.preface, color = Rove.c.muted, style = Rove.face(13))
+        }
+        ReleaseNotesGroups(grouped.own, grouped.hasScopedEntries)
+        if (grouped.otherCount > 0) {
+            Row(
+                Modifier.fillMaxWidth().pressable { showOther = !showOther }.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "${if (showOther) "▾" else "▸"} ${stringResource(R.string.settings_update_other_clients, grouped.otherCount)}",
+                    color = Rove.c.muted,
+                    style = Rove.mono(12),
+                )
+            }
+            if (showOther) {
+                ReleaseNotesGroups(grouped.other, grouped.hasScopedEntries)
+            }
+        }
+    }
+}
+
+@Composable private fun ReleaseNotesGroups(groups: List<BumpGroup>, showScopeHeading: Boolean) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        groups.forEach { group ->
+            if (!group.heading.isNullOrBlank()) {
+                Text(group.heading, color = Rove.c.accent, style = Rove.face(13, FontWeight.SemiBold))
+            }
+            group.sections.forEach { section ->
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (showScopeHeading) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(scopeLabel(section.scope), color = Rove.c.ink, style = Rove.mono(12, FontWeight.SemiBold))
+                            Text(section.count.toString(), color = Rove.c.muted, style = Rove.mono(11))
+                        }
+                    }
+                    section.entries.forEach { entry ->
+                        Text("• $entry", color = Rove.c.ink, style = Rove.face(13))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun scopeLabel(scope: NoteScope): String = stringResource(
+    when (scope) {
+        NoteScope.IOS -> R.string.settings_update_scope_ios
+        NoteScope.WEB -> R.string.settings_update_scope_web
+        NoteScope.TUI -> R.string.settings_update_scope_tui
+        NoteScope.CLI -> R.string.settings_update_scope_cli
+        NoteScope.DAEMON -> R.string.settings_update_scope_daemon
+        NoteScope.ANDROID -> R.string.settings_update_scope_android
+        NoteScope.OTHER -> R.string.settings_update_scope_other
+    },
+)
 
 @Composable private fun DocumentRow(label: String, open: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).pressable(onClick = open).padding(horizontal = 14.dp),
