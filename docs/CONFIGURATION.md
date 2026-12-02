@@ -93,7 +93,7 @@ of nvim, vim, emacs, nano.
 A saved hand edit applies without a restart: the daemon watches `state.json`
 and every running window adopts the new values within a moment, the same way
 it picks up a change made in another window, the web or a CLI verb. Per-window
-layout (rail fold and width, zen) stays as each window has it, and saved
+layout (rail fold and width, Files pane open) stays as each window has it, and saved
 terminal tabs (`terminalTabs.*`) and `lastActive.taskId` are not read back
 from a hand edit. While the file isn't valid JSON, windows keep their
 last values until you finish the edit. A few settings are read only at startup
