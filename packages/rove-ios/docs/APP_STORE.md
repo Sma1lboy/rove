@@ -159,8 +159,6 @@ Note: App Store Connect hides the "What's New in This Version" field on an initi
 | Privacy Policy URL | `https://rove.run/privacy` | `https://rove.run/privacy` |
 | Copyright | `© 2026 Jackson Chen` | `© 2026 Jackson Chen` |
 
-- `TODO(owner):` Confirm the Copyright line matches the legal individual or organization name on your Apple Developer Program account (`LICENSE` says `Jackson Chen`; `privacy.html` footer says `Sma1lboy`).
-- `TODO(owner):` Confirm whether you prefer `https://github.com/Sma1lboy/rove/issues` (linked under "Questions" on `privacy.html`) or `https://docs.rove.run` as the Support URL.
 
 ---
 
@@ -203,7 +201,7 @@ The app is a developer tool showing the user's own coding sessions with no bundl
 | Graphic sexual content and nudity | None | 无 |
 | Guns or other weapons | None | 无 |
 | Contests | None | 无 |
-| Unrestricted web access | `TODO(owner):` See note below (currently **No** in `REVIEW_NOTES.md`, which yields **4+**; **Yes** if arbitrary external iframes stay enabled on iPhone) | `TODO(owner):` 见下方说明（`REVIEW_NOTES.md` 目前填**否**，对应 **4+**；若 iPhone 端保留加载任意外部网页的 iframe，可能需要填**是**） |
+| Unrestricted web access | Yes — the Browser panel can open any frameable `https` site in an iframe | 是 — Browser 面板可以在 iframe 里打开任意可嵌入的 `https` 网站 |
 | User-generated content | No — shows only the user's own sessions; nothing is shared with other users | 否 — 仅显示用户自己的会话，不与其他用户共享内容 |
 | Messaging and chat | No — messages go to the user's own coding agents, not to other people | 否 — 消息只发给用户自己的编程助手，不与其他人聊天 |
 | Advertising | No | 否 |
@@ -217,9 +215,7 @@ The app is a developer tool showing the user's own coding sessions with no bundl
 | Made for Kids | No | 否 |
 | Age rating override | None — keep computed rating | 无 — 使用系统计算结果 |
 
-**Result:** **4+** if Unrestricted web access is **No**; **17+** (or Apple's 2026 unrestricted-web tier) if **Yes**.
-
-`TODO(owner):` **Verify Unrestricted web access before submitting.** `WebShellView.swift:82-88` sends main-frame navigations to other origins to Safari, **but** explicitly allows subframes (`!mainFrame`) so `rove-web`'s Browser preview panel (`browser-view.tsx:235`, reachable on iPhone via the top-right view switcher → **Browser**, `rail-chrome.tsx:165-198`, `workspace-view.tsx:123`) can load arbitrary frameable `https` sites in an `<iframe>`. Decide before submission whether to (a) disable arbitrary external `https` URLs in the iPhone Browser panel (keeping **No** / **4+** cleanly accurate), or (b) answer **Yes** to Unrestricted web access (and reconcile `REVIEW_NOTES.md:89` accordingly).
+**Result:** the rating Apple computes for Unrestricted web access = **Yes**. `WebShellView.swift` sends main-frame navigations to other origins to Safari but allows subframes, so rove-web's Browser panel (reachable on iPhone from the top-right view switcher) can load any frameable `https` site.
 
 ---
 
@@ -240,6 +236,8 @@ The app is a developer tool showing the user's own coding sessions with no bundl
 ---
 
 ## 6. Screenshot captions (5 shots, iPhone 6.9")
+
+Shoot them on an iPhone 17 Pro Max simulator: run `SHOT_DIR=<dir> SIM=<udid> scripts/shot-watcher.sh`, then `TEST_RUNNER_ROVE_SHOT_DIR=<dir> xcodebuild … -only-testing:RoveMobileUITests/AppStoreShotsTests test`. The 1.0 set was uploaded without captions.
 
 Capture note: in built-in demo mode (`try a demo` / `先看看`), the top bar renders `demo · not connected to a computer` (`演示 · 未连接电脑`). Either frame/crop around that strip in your screenshot templates, or capture the same fixture against a live local `rove --web` run so the strip is absent. Capture EN with locale `en` and ZH-Hans with locale `zh`.
 

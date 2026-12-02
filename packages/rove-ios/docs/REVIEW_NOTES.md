@@ -74,7 +74,7 @@ encryption using only WebKit's built-in WebCrypto (`crypto.subtle`). `ITSAppUses
 ## Age rating
 
 The 2026 questionnaire, answer by answer. The app is a developer tool: it shows the user's own coding
-sessions and has no content of its own, so every answer is None or No, which gives **4+**.
+sessions and has no content of its own. Every answer is None or No except Unrestricted web access.
 
 | Question | Answer |
 | --- | --- |
@@ -91,7 +91,7 @@ sessions and has no content of its own, so every answer is None or No, which giv
 | Graphic sexual content and nudity | None |
 | Guns or other weapons | None |
 | Contests | None |
-| Unrestricted web access | No: links to other sites open in Safari, outside the app |
+| Unrestricted web access | Yes: the Browser panel can open any frameable https site in an iframe; other links open in Safari |
 | User-generated content | No: the app shows only the user's own sessions; nothing is shared with other users |
 | Messaging and chat | No: messages go to the user's own coding agents, not to other people |
 | Advertising | No |
@@ -103,4 +103,4 @@ sessions and has no content of its own, so every answer is None or No, which giv
 | Parental controls | No |
 | Age assurance | No |
 | Made for Kids | No |
-| Age rating override | None: keep the computed rating, 4+ |
+| Age rating override | None: keep the computed rating |
