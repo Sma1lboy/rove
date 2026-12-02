@@ -35,6 +35,26 @@ interface Pool {
 }
 
 const pools = new WeakMap<BridgeClient, Pool>()
+const painted = new Set<string>()
+const paintWaiters = new Map<string, () => void>()
+
+export function whenPainted(taskId: string, fn: () => void): () => void {
+  if (painted.has(taskId)) {
+    fn()
+    return () => {}
+  }
+  paintWaiters.set(taskId, fn)
+  return () => {
+    if (paintWaiters.get(taskId) === fn) paintWaiters.delete(taskId)
+  }
+}
+
+function notePainted(taskId: string): void {
+  painted.add(taskId)
+  const fn = paintWaiters.get(taskId)
+  paintWaiters.delete(taskId)
+  fn?.()
+}
 let parking: HTMLElement | null = null
 
 function poolOf(client: BridgeClient): Pool {
@@ -133,7 +153,10 @@ export async function leaseTerminal(
     ...o,
     el: box,
     snapshot,
-    onPainted: () => settleLeaving(pool),
+    onPainted: () => {
+      notePainted(o.taskId)
+      settleLeaving(pool)
+    },
     setNotice: (notice) => {
       slot.notice = notice
       slot.binding?.setNotice(notice)
