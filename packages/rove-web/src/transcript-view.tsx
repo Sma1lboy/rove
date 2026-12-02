@@ -267,6 +267,15 @@ export function TranscriptView({
     if (el) anchor.current = { height: el.scrollHeight, top: el.scrollTop }
     await loader.loadOlder()
   }
+  const canOlder = !!ready?.older && !loader.paging
+  const touchY = useRef(0)
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `older` is a fresh closure each render
+  useEffect(() => {
+    const el = thread.current
+    if (!active || !canOlder || !el || el.clientHeight === 0) return
+    if (el.scrollHeight < el.clientHeight * 2) void older()
+  }, [active, canOlder, entries])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `older` and `scrollTo` are fresh closures each render; the request and what has loaded are the cues
   useEffect(() => {
@@ -330,7 +339,17 @@ export function TranscriptView({
         onScroll={(e) => {
           const el = e.currentTarget
           pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < EDGE_PX
-          if (el.scrollTop < EDGE_PX && ready?.older && !loader.paging) void older()
+          if (el.scrollTop < EDGE_PX && canOlder) void older()
+        }}
+        onWheel={(e) => {
+          if (e.deltaY < 0 && e.currentTarget.scrollTop === 0 && canOlder) void older()
+        }}
+        onTouchStart={(e) => {
+          touchY.current = e.touches[0]?.clientY ?? 0
+        }}
+        onTouchMove={(e) => {
+          const pull = (e.touches[0]?.clientY ?? 0) - touchY.current
+          if (pull > 24 && e.currentTarget.scrollTop === 0 && canOlder) void older()
         }}
       >
         {ready?.older && (
