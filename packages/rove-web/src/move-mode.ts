@@ -1,6 +1,7 @@
 import type { AppModel } from "./model.ts"
 import { railGroup, setRailGroup } from "./rail-group.ts"
 import { railSort, setRailSort } from "./rail-sort.ts"
+import { clearWorkspaceViews, railViews } from "./rail-views.ts"
 import type { NavRow } from "./rail.ts"
 import { createStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
@@ -9,9 +10,12 @@ import { toast } from "./ui.ts"
 export const moveMode = createStore(false)
 
 export function setMoveMode(on: boolean): void {
-  if (on && (railSort.get() !== "default" || railGroup.get() === "state")) {
+  const views = Object.values(railViews.get())
+  const custom = views.some((view) => (view.sort ?? "default") !== "default" || view.group === "state")
+  if (on && (railSort.get() !== "default" || railGroup.get() === "state" || custom)) {
     setRailSort("default")
     setRailGroup("project")
+    clearWorkspaceViews()
     toast(tc("tasks", "sort.reorderSwitched"))
   }
   moveMode.set(on)

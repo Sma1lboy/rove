@@ -5,6 +5,7 @@ import { t } from "./i18n/index.ts"
 import { mergedLabel, repoLabel } from "./rail-labels.ts"
 import { attemptLabels, roundKey, roundTitle, roundsAmong } from "./rail-rounds.ts"
 import type { RailState } from "./rail-states.ts"
+import type { WorkspaceViews } from "./rail-views.ts"
 
 export type SortMode = "default" | "recent" | "attention" | "name"
 export const SORT_MODES: readonly SortMode[] = ["default", "recent", "attention", "name"]
@@ -59,6 +60,7 @@ export type NavRow =
       readonly kind: "state"
       readonly state: RailState
       readonly label: string
+      readonly parent?: string
     })
   | (Remote & {
       readonly id: string
@@ -284,6 +286,7 @@ export interface RailInput {
   readonly sort: SortMode
   readonly query: string
   readonly fold?: FoldState
+  readonly views?: WorkspaceViews
 }
 
 function connectorLabel(project: ProjectGroup): string | null {
@@ -330,11 +333,17 @@ export function railRows(input: RailInput): { rows: NavRow[]; groups: ProjectGro
     if (!head) continue
     const all = bucket.flatMap((part) => part.group.tasks)
     const noProject = head.group.noProject === true
+    const own = input.views?.[`project:${key}`]?.sort
     const project: Project = {
       repo: head.group.repo,
       label: noProject ? head.group.label : "",
       key,
-      tasks: bucket.length === 1 ? head.group.tasks : all.sort(headFirst(compare)),
+      tasks:
+        own !== undefined
+          ? orderTasks(all, own)
+          : bucket.length === 1
+            ? head.group.tasks
+            : all.sort(headFirst(compare)),
       ...(head.group.repoId ? { repoId: head.group.repoId } : {}),
       ...(head.machine === undefined || noProject ? {} : { machine: head.machine }),
       ...(noProject ? { noProject: true as const } : {}),
@@ -371,11 +380,17 @@ export function tabLabel(tab: TabRow): string {
 export function foldProjects(rows: readonly NavRow[], collapsed: ReadonlySet<string>): readonly NavRow[] {
   if (collapsed.size === 0) return rows
   let hiding = false
+  let hidingSection = false
   return rows.filter((row) => {
+    if (row.kind === "state" && row.parent !== undefined) {
+      hidingSection = collapsed.has(row.id)
+      return !hiding
+    }
     if (row.kind === "project" || row.kind === "state") {
       hiding = collapsed.has(row.id)
+      hidingSection = false
       return true
     }
-    return !hiding
+    return !hiding && !hidingSection
   })
 }
