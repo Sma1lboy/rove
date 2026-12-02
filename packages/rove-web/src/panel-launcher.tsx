@@ -4,7 +4,7 @@ import type { AppModel } from "./model.ts"
 import { LAUNCHED_KINDS } from "./panel-layout.ts"
 import { columnOf } from "./panel-model.ts"
 import { launchPanel, usePanelShown, useTaskPanel } from "./panel-state.ts"
-import { ICONS, Icon } from "./panel-tabs.tsx"
+import { ICONS } from "./panel-tabs.tsx"
 import { useChatReadable } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { PANEL_LAUNCH, iconButton } from "./ui/panel.ts"
@@ -21,6 +21,7 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
       {LAUNCHED_KINDS.filter((kind) => kind !== "chat" || readable).map((kind) => {
         const inMain = kind === "chat" && !sidebar
         const on = inMain ? mode : shown && !!columnOf(panel, kind)
+        const KindIcon = ICONS[kind]
         return (
           <button
             type="button"
@@ -31,7 +32,7 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
             aria-pressed={on}
             onClick={() => (inMain ? setChatMode(taskId, !mode) : launchPanel(taskId, kind))}
           >
-            <Icon>{ICONS[kind]}</Icon>
+            <KindIcon aria-hidden="true" />
           </button>
         )
       })}

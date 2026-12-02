@@ -1,3 +1,4 @@
+import { IconLink } from "@tabler/icons-react"
 import {
   type ClipboardEvent,
   type KeyboardEvent,
@@ -231,17 +232,5 @@ function Favicon({ src }: { src?: string }) {
 }
 
 function LinkGlyph() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      className={L.GLYPH}
-    >
-      <path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 013.5 3.5l-1 1M9 11.5l-1 1a2.5 2.5 0 01-3.5-3.5l1-1" />
-    </svg>
-  )
+  return <IconLink aria-hidden="true" className={L.GLYPH} />
 }

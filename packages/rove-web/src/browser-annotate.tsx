@@ -1,3 +1,11 @@
+import {
+  IconArrowBackUp,
+  IconLetterT,
+  IconPencil,
+  IconSquare,
+  IconX,
+  type Icon as TablerIcon,
+} from "@tabler/icons-react"
 import { type MouseEvent, type PointerEvent, type RefObject, useRef, useState } from "react"
 import { captureBackdropWithMarks, captureElement } from "./browser-capture.ts"
 import { browserHost } from "./browser-tabs.ts"
@@ -15,10 +23,10 @@ type Mark =
   | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   | { readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string }
 
-const TOOLS: readonly { tool: Tool; d: string }[] = [
-  { tool: "pen", d: "M3 13l.6-2.6L10.9 3.1l2 2L5.6 12.4zM9.6 4.4l2 2" },
-  { tool: "box", d: "M3 4h10v8H3z" },
-  { tool: "text", d: "M4 4h8M8 4v8.5" },
+const TOOLS: readonly { tool: Tool; Icon: TablerIcon }[] = [
+  { tool: "pen", Icon: IconPencil },
+  { tool: "box", Icon: IconSquare },
+  { tool: "text", Icon: IconLetterT },
 ]
 
 function MarkShape({ mark }: { mark: Mark }) {
@@ -145,9 +153,7 @@ export function BrowserAnnotate({
               aria-pressed={tool === entry.tool}
               onClick={() => setTool(entry.tool)}
             >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d={entry.d} />
-              </svg>
+              <entry.Icon aria-hidden="true" />
             </Button>
           ))}
           <Button
@@ -157,9 +163,7 @@ export function BrowserAnnotate({
             aria-label={t("browser.undo")}
             onClick={() => setMarks(marks.slice(0, -1))}
           >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M5.5 3.5 3 6l2.5 2.5M3 6h6.5a3 3 0 0 1 0 6H7" />
-            </svg>
+            <IconArrowBackUp aria-hidden="true" />
           </Button>
           <Button variant="filled" onClick={() => void send()}>
             {t("browser.addToChat")}
@@ -170,9 +174,7 @@ export function BrowserAnnotate({
             aria-label={t("browser.annotateDone")}
             onClick={onClose}
           >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" />
-            </svg>
+            <IconX aria-hidden="true" />
           </Button>
         </div>
       )}

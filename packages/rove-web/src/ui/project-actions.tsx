@@ -1,3 +1,4 @@
+import { IconFilter2 } from "@tabler/icons-react"
 import { t } from "../i18n/index.ts"
 import { openSessions } from "../layout.ts"
 import { openViewMenu } from "../rail-sort.ts"
@@ -41,15 +42,7 @@ export function GroupActions(props: {
           aria-haspopup="menu"
           onClick={(e) => openViewMenu(e, props.view)}
         >
-          <svg className="size-3" viewBox="0 0 12 12" aria-hidden="true">
-            <path
-              d="M2 3.5h8M3.5 6h5M5 8.5h2"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.2"
-              strokeLinecap="round"
-            />
-          </svg>
+          <IconFilter2 className="size-3" stroke={2.5} aria-hidden="true" />
         </button>
         {props.onNewTask && (
           <button type="button" className={PROJECT_ADD} title={t("rail.newTask")} onClick={props.onNewTask}>

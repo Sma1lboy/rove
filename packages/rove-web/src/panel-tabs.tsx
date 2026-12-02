@@ -1,4 +1,13 @@
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import {
+  IconFileDiff,
+  IconFolder,
+  IconGauge,
+  IconMessageCircle,
+  IconPlus,
+  IconWorld,
+  type Icon as TablerIcon,
+} from "@tabler/icons-react"
+import { useEffect, useRef, useState } from "react"
 import {
   type BrowserColumn,
   type BrowserTab,
@@ -13,33 +22,14 @@ import type { PanelKind } from "./panel-model.ts"
 import { closeBrowserTab, editBrowserColumn } from "./panel-state.ts"
 import { openMenu } from "./rail-view.tsx"
 import type { MenuItem } from "./ui.ts"
-import {
-  PTABS,
-  PTABS_BOX,
-  PTAB_LABEL,
-  STROKE_ICON,
-  iconButton,
-  ptabClass,
-  ptabCloseClass,
-  ptabMainClass,
-} from "./ui/panel.ts"
+import { PTABS, PTABS_BOX, PTAB_LABEL, iconButton, ptabClass, ptabCloseClass, ptabMainClass } from "./ui/panel.ts"
 
-export function Icon({ children }: { children: ReactNode }) {
-  return (
-    <svg className={`size-3.5 ${STROKE_ICON}`} viewBox="0 0 16 16" aria-hidden="true">
-      {children}
-    </svg>
-  )
-}
-
-export const ICONS: Record<PanelKind, ReactNode> = {
-  chat: (
-    <path d="M8 2.5c3.3 0 6 2.2 6 5s-2.7 5-6 5c-.8 0-1.6-.1-2.3-.4L2.5 13.5l.9-2.7C2.5 9.9 2 8.8 2 7.5c0-2.8 2.7-5 6-5z" />
-  ),
-  files: <path d="M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />,
-  diff: <path d="M3.5 2.5h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM8 5v4M6 7h4M6 11h4" />,
-  browser: <path d="M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM2 8h12M8 2c2.2 2 2.2 10 0 12M8 2c-2.2 2-2.2 10 0 12" />,
-  quota: <path d="M2 10a6 6 0 1 1 12 0M8 10l2.5-3.5M4 13h8" />,
+export const ICONS: Record<PanelKind, TablerIcon> = {
+  chat: IconMessageCircle,
+  files: IconFolder,
+  diff: IconFileDiff,
+  browser: IconWorld,
+  quota: IconGauge,
 }
 
 function label(tab: BrowserTab): string {
@@ -143,9 +133,7 @@ export function BrowserTabStrip({ taskId, column }: { taskId: string; column: Br
         aria-label={t("panel.new")}
         onClick={() => editBrowserColumn(taskId, newTab)}
       >
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M8 3.5v9M3.5 8h9" />
-        </svg>
+        <IconPlus aria-hidden="true" />
       </button>
     </div>
   )

@@ -1,3 +1,4 @@
+import { IconKeyboardHide } from "@tabler/icons-react"
 import { type MouseEvent, type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react"
 import { createStore, useStore } from "../store.ts"
 import { GLASS_HOVER, GLASS_HOVER_IN, PRESS, SQUARE_BAR, glass } from "./glass.ts"
@@ -408,14 +409,7 @@ export function HideKeyboardKey({ label }: { label: string }) {
       aria-label={label}
       onClick={() => (document.activeElement as HTMLElement | null)?.blur()}
     >
-      <svg
-        viewBox="0 0 24 24"
-        className="mx-auto size-5 fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.6]"
-        aria-hidden="true"
-      >
-        <rect x="3" y="3" width="18" height="12" rx="2" />
-        <path d="M7 7h.01M11 7h.01M15 7h.01M8 11h8M9 19l3 3 3-3" />
-      </svg>
+      <IconKeyboardHide className="mx-auto size-5" aria-hidden="true" />
     </button>
   )
 }

@@ -1,3 +1,4 @@
+import { IconCheck } from "@tabler/icons-react"
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { reducedMotion } from "../ui.ts"
@@ -22,8 +23,7 @@ const ROW_TONE = {
 const STACK =
   "flex min-h-11 w-full flex-none flex-col justify-center gap-1 rounded-sm px-2 py-2 text-left font-sans text-ink hover:bg-hover active:bg-hover focus-visible:bg-hover focus-visible:outline-none disabled:opacity-60"
 export const SHEET_SEP = "mx-2 my-1 h-px flex-none border-none bg-line"
-const CHECK =
-  "ml-auto size-4 flex-none fill-none stroke-accent [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.75]"
+const CHECK = "ml-auto size-4 flex-none text-accent"
 const SWIPE_PX = 48
 
 export function Sheet(props: {
@@ -92,11 +92,7 @@ export function SheetRow(
 }
 
 export function SheetCheck() {
-  return (
-    <svg viewBox="0 0 16 16" className={CHECK} aria-hidden="true">
-      <path d="M3 8.5 6.5 12 13 4.5" />
-    </svg>
-  )
+  return <IconCheck className={CHECK} aria-hidden="true" />
 }
 
 export function PickSheet<T extends string | number>(props: {

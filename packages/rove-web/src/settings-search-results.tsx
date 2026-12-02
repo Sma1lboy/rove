@@ -1,3 +1,4 @@
+import { IconSearch } from "@tabler/icons-react"
 import { type KeyboardEvent, type RefObject, useEffect, useRef } from "react"
 import { ts } from "./settings-copy.ts"
 import type { WebSettingHit } from "./settings-search.ts"
@@ -28,12 +29,7 @@ import {
 } from "./ui/settings.ts"
 
 function SearchGlyph() {
-  return (
-    <svg className={SETTINGS_SEARCH_ICON} viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
-      <circle cx="7" cy="7" r="4.75" strokeWidth="1.4" />
-      <path d="M10.5 10.5 14 14" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  )
+  return <IconSearch className={SETTINGS_SEARCH_ICON} aria-hidden="true" />
 }
 
 export function SettingsSearchField(props: {

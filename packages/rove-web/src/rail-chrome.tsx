@@ -1,3 +1,4 @@
+import { IconChevronLeft, IconChevronRight, IconLayoutSidebar, IconTerminal2 } from "@tabler/icons-react"
 import { type PointerEvent, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -71,15 +72,6 @@ export function RailGrip({ rail }: { rail: React.RefObject<HTMLElement | null> }
   )
 }
 
-export function PaneIcon({ side }: { side: "left" | "right" }) {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <rect x="1.5" y="2.5" width="13" height="11" rx="2.5" />
-      <path d={side === "left" ? "M6 2.5v11" : "M10 2.5v11"} />
-    </svg>
-  )
-}
-
 export function RailBar({ model, hidden = false }: { model: AppModel; hidden?: boolean }) {
   useLocale()
   const nav = useStore(navState)
@@ -110,7 +102,7 @@ export function RailBar({ model, hidden = false }: { model: AppModel; hidden?: b
         aria-label={fold}
         onClick={() => railFolded.set(!folded)}
       >
-        <PaneIcon side="left" />
+        <IconLayoutSidebar aria-hidden="true" />
         {waiting && <span className={ICON_BUTTON_DOT} />}
       </button>
       <button
@@ -121,9 +113,7 @@ export function RailBar({ model, hidden = false }: { model: AppModel; hidden?: b
         disabled={step(nav, -1, live) < 0}
         onClick={() => go(model, -1)}
       >
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M10 3.5 5.5 8l4.5 4.5" />
-        </svg>
+        <IconChevronLeft aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -133,17 +123,11 @@ export function RailBar({ model, hidden = false }: { model: AppModel; hidden?: b
         disabled={step(nav, 1, live) < 0}
         onClick={() => go(model, 1)}
       >
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M6 3.5 10.5 8 6 12.5" />
-        </svg>
+        <IconChevronRight aria-hidden="true" />
       </button>
     </div>
   )
 }
-
-const TERMINAL_ICON = (
-  <path d="M3 3.5h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM4.5 6.5 6.5 8l-2 1.5M8 10h3" />
-)
 
 export const VIEWS = ["terminal", ...LAUNCHED_KINDS] as const
 export const viewName = (id: NarrowView): string => (id === "terminal" ? t("layout.narrowTerminal") : t(`panel.${id}`))
@@ -162,6 +146,7 @@ export function NarrowBackBar({
   useLocale()
   const view = useStore(narrowView)
   const [picking, setPicking] = useState(false)
+  const ViewIcon = view === "terminal" ? IconTerminal2 : ICONS[view]
   return (
     <PhoneBar back={{ label: workspaceText("narrowBack"), onClick: backToTasks }} title={title}>
       {taskId && (
@@ -171,9 +156,7 @@ export function NarrowBackBar({
           label={`${t("layout.narrowViews")}: ${viewName(view)}`}
           onClick={() => setPicking(true)}
         >
-          <svg className={NARROW_VIEW_ICON} viewBox="0 0 16 16" aria-hidden="true">
-            {view === "terminal" ? TERMINAL_ICON : ICONS[view]}
-          </svg>
+          <ViewIcon className={NARROW_VIEW_ICON} aria-hidden="true" />
         </GlassButton>
       )}
       {taskId && picking && (

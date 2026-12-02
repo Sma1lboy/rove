@@ -24,12 +24,10 @@ export const PG_GROW = "min-w-0 flex-1 truncate"
 export const RAIL_NAV = "flex flex-col px-1.5 pb-2 narrow:px-2"
 export const RAIL_FOOT = "flex flex-col border-t-hairline border-t-line px-1.5 py-1.5"
 export const RAIL_FOOT_ROW = "relative flex flex-col"
-export const RAIL_BAR_ICON =
-  "size-5.5 fill-none stroke-current stroke-[1.5] [stroke-linecap:round] [stroke-linejoin:round]"
+export const RAIL_BAR_ICON = "size-5.5"
 export const railNavRowClass = (active: boolean): string =>
   `flex items-center rounded-sm px-2 py-0.75 text-left touch:min-h-10 narrow:min-h-13 narrow:text-(length:--fs-title) ${active ? "bg-menu text-ink" : "text-muted hover:bg-hover"}`
 export const RAIL_NAV_PLUS =
   "ml-auto -mr-[4.5px] w-5 text-center font-sans text-display leading-none font-normal text-accent normal-nums"
-export const RAIL_NAV_ICON =
-  "mr-[7px] size-3.5 flex-none fill-none stroke-current stroke-[1.75] [stroke-linecap:round] [stroke-linejoin:round]"
+export const RAIL_NAV_ICON = "mr-[7px] size-3.5 flex-none"
 export const RAIL_NAV_CUE = "ml-2 min-w-0 truncate text-meta text-subtle"

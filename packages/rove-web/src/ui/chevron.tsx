@@ -1,18 +1,10 @@
+import { IconChevronDown } from "@tabler/icons-react"
 export function Chevron(props: { readonly className?: string; readonly right?: boolean }) {
   return (
-    <svg
+    <IconChevronDown
       className={`block size-2.5 flex-none transition-[rotate,opacity] duration-150 ease-[ease] motion-reduce:transition-none ${props.right ? "-rotate-90 is-right" : ""} ${props.className ?? ""}`}
-      viewBox="0 0 10 10"
+      stroke={3}
       aria-hidden="true"
-    >
-      <path
-        d="M2.5 3.75 5 6.25l2.5-2.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    />
   )
 }

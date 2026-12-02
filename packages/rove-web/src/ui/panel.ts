@@ -1,10 +1,7 @@
 import { PANE_HAIRLINE, SIDE_PANEL_FRAME } from "./shell.ts"
 
-export const STROKE_ICON =
-  "flex-none fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.25]"
-
 export const iconButton = (o: { tool?: boolean; small?: boolean; on?: boolean } = {}): string =>
-  `relative grid cursor-pointer place-items-center rounded-sm border-none p-0 disabled:cursor-default disabled:opacity-35 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:[stroke-linecap:round] [&_svg]:[stroke-linejoin:round] [&_svg]:[stroke-width:1.25] touch:after:absolute touch:after:-inset-x-px touch:after:-top-2 touch:after:-bottom-1.25 touch:after:content-[''] touch:first:after:-left-2 ${o.tool ? "size-5.5 flex-none" : "size-6.5"} ${o.tool || o.small ? "[&_svg]:size-3.5" : "[&_svg]:size-4"} ${o.on ? "bg-accent-soft text-accent" : "bg-transparent text-subtle enabled:hover:bg-hover enabled:hover:text-ink"}`
+  `relative grid cursor-pointer place-items-center rounded-sm border-none p-0 disabled:cursor-default disabled:opacity-35 touch:after:absolute touch:after:-inset-x-px touch:after:-top-2 touch:after:-bottom-1.25 touch:after:content-[''] touch:first:after:-left-2 ${o.tool ? "size-5.5 flex-none" : "size-6.5"} ${o.tool || o.small ? "[&_svg]:size-3.5" : "[&_svg]:size-4"} ${o.on ? "bg-accent-soft text-accent" : "bg-transparent text-subtle enabled:hover:bg-hover enabled:hover:text-ink"}`
 
 export const ICON_BUTTON_DOT = "absolute top-0.75 right-0.75 size-1.5 rounded-full bg-accent"
 

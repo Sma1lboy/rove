@@ -1,3 +1,4 @@
+import { IconArrowUp } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
 import { t, useLocale } from "./i18n/index.ts"
@@ -36,14 +37,6 @@ function useTail(model: AppModel, taskId: string, tabId: string | null): { lines
     }
   }, [model, taskId, tabId, tick])
   return { lines, refresh: () => setTick((n) => n + 1) }
-}
-
-export function Icon({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  )
 }
 
 export function InboxPeek(props: {
@@ -155,7 +148,7 @@ export function InboxPeek(props: {
             aria-label={t("inbox.send")}
             title={t("inbox.send")}
           >
-            <Icon d="M8 13V3.5M4 7.5l4-4 4 4" />
+            <IconArrowUp aria-hidden="true" />
           </Button>
         </form>
       )}

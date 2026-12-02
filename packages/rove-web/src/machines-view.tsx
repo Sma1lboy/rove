@@ -1,4 +1,5 @@
 import type { en as tasksEn } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
+import { IconCloud } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { everyVisible } from "./every-visible.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -73,9 +74,7 @@ export function CloudMark({ label, onOpen }: { label: string; onOpen?: () => voi
       }}
       onPointerLeave={hideTip}
     >
-      <svg className={CLOUD_ICON} viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M6.25 18.5A3.75 3.75 0 0 1 7.34 11.16A4.75 4.75 0 0 1 16.66 11.16A3.75 3.75 0 0 1 17.75 18.5Z" />
-      </svg>
+      <IconCloud className={CLOUD_ICON} aria-hidden="true" />
     </span>
   )
 }

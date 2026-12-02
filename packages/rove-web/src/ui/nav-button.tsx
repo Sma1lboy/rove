@@ -1,10 +1,9 @@
+import { IconChevronLeft, IconInbox, IconPlus, IconX } from "@tabler/icons-react"
 import type { ReactNode } from "react"
 import { t } from "../i18n/index.ts"
 import { useNarrow } from "../layout.ts"
 import { GLASS_HOVER, PRESS, SQUARE, SQUARE_BAR, glass } from "./glass.ts"
 import { DIALOG_CLOSE } from "./overlay.ts"
-
-const ICON = "fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round]"
 
 export function GlassButton(props: {
   size: "nav"
@@ -66,14 +65,13 @@ export function BarCapsule(props: {
   )
 }
 
-const PATH = { back: "M10 3 5 8l5 5", close: "M4 4l8 8M12 4 4 12" } as const
+const ICONS = { back: IconChevronLeft, close: IconX } as const
 
-export function NavButton(props: { kind: keyof typeof PATH; label: string; onClick: () => void }) {
+export function NavButton(props: { kind: keyof typeof ICONS; label: string; onClick: () => void }) {
+  const KindIcon = ICONS[props.kind]
   return (
     <GlassButton size="nav" kind={props.kind} label={props.label} onClick={props.onClick}>
-      <svg viewBox="0 0 16 16" className={`size-5.5 ${ICON} [stroke-width:1.5]`} aria-hidden="true">
-        <path d={PATH[props.kind]} />
-      </svg>
+      <KindIcon className="size-5.5" aria-hidden="true" />
     </GlassButton>
   )
 }
@@ -90,20 +88,11 @@ export function CountBadge({ count }: { count: number }) {
 }
 
 function TrayGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" className={`size-5.5 ${ICON} [stroke-width:1.6]`} aria-hidden="true">
-      <path d="M22 12h-6l-2 3h-4l-2-3H2" />
-      <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
-    </svg>
-  )
+  return <IconInbox className="size-5.5" aria-hidden="true" />
 }
 
 export function PlusGlyph() {
-  return (
-    <svg viewBox="0 0 16 16" className={`size-5.5 ${ICON} [stroke-width:1.5]`} aria-hidden="true">
-      <path d="M8 3v10M3 8h10" />
-    </svg>
-  )
+  return <IconPlus className="size-5.5" aria-hidden="true" />
 }
 
 export function DialogClose({ onClick }: { onClick: () => void }) {

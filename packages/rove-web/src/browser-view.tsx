@@ -1,3 +1,4 @@
+import { IconChevronLeft, IconChevronRight, IconExternalLink, IconPencil, IconRefresh } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import { BrowserAnnotate } from "./browser-annotate.tsx"
 import { canCapture } from "./browser-capture.ts"
@@ -33,14 +34,6 @@ import { ROW_TITLE, rowClass } from "./ui/row.ts"
 import { useFrameProbe } from "./use-frame-probe.ts"
 import { useNativeBrowser } from "./use-native-browser.ts"
 
-function Glyph({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  )
-}
-
 function BlankTab(props: { model: AppModel; taskId: string; onOpen: (url: string) => void }) {
   const ports = usePagePorts(props.model, props.taskId)
   return (
@@ -65,8 +58,6 @@ function BlankTab(props: { model: AppModel; taskId: string; onOpen: (url: string
     </div>
   )
 }
-
-const OPEN_TAB = "M6.5 3.5h-3v9h9v-3M9.5 3.5h3v3M12.5 3.5l-5 5"
 
 export function BrowserView({
   model,
@@ -198,7 +189,7 @@ export function BrowserView({
           aria-label={t("browser.back")}
           onClick={() => (native && path === null ? native.goBack() : onStep(tab.at - 1))}
         >
-          <Glyph d="M10 3.5 5.5 8l4.5 4.5" />
+          <IconChevronLeft aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -208,7 +199,7 @@ export function BrowserView({
           aria-label={t("browser.forward")}
           onClick={() => (native && path === null ? native.goForward() : onStep(tab.at + 1))}
         >
-          <Glyph d="M6 3.5 10.5 8 6 12.5" />
+          <IconChevronRight aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -218,7 +209,7 @@ export function BrowserView({
           aria-label={t("browser.reload")}
           onClick={() => (native && path === null ? native.reload() : setReloads(reloads + 1))}
         >
-          <Glyph d="M12.5 8a4.5 4.5 0 1 1-1.4-3.3M12.5 2.5v2.7H9.8" />
+          <IconRefresh aria-hidden="true" />
         </button>
         <input
           ref={bar}
@@ -257,7 +248,7 @@ export function BrowserView({
             aria-pressed={annotating && framed}
             onClick={toggleAnnotate}
           >
-            <Glyph d="M3 13l.6-2.6L10.9 3.1l2 2L5.6 12.4zM9.6 4.4l2 2" />
+            <IconPencil aria-hidden="true" />
           </Button>
         )}
         {url && path === null ? (
@@ -269,11 +260,11 @@ export function BrowserView({
             title={t("browser.openTab")}
             aria-label={t("browser.openTab")}
           >
-            <Glyph d={OPEN_TAB} />
+            <IconExternalLink aria-hidden="true" />
           </a>
         ) : (
           <button type="button" className={iconButton({ small: true })} disabled aria-label={t("browser.openTab")}>
-            <Glyph d={OPEN_TAB} />
+            <IconExternalLink aria-hidden="true" />
           </button>
         )}
       </form>
