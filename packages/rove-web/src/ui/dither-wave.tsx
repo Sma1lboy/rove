@@ -7,6 +7,12 @@ const CELL = 5
 const MS = 1600
 const FRESH_MS = 15_000
 const played = new Set<string>()
+let press: { x: number; y: number; at: number } | null = null
+if (typeof addEventListener === "function")
+  addEventListener("pointerdown", (e) => (press = { x: e.clientX, y: e.clientY, at: Date.now() }), {
+    capture: true,
+    passive: true,
+  })
 
 function fresh(id: string, createdAt: string | undefined): boolean {
   const age = Date.now() - Date.parse(createdAt ?? "")
@@ -30,7 +36,12 @@ export function DitherWave({ id, createdAt }: { id: string; createdAt?: string }
     ctx.scale(dpr, dpr)
     const cols = Math.ceil(w / CELL)
     const rows = Math.ceil(h / CELL)
-    const reach = Math.hypot(w / 2, h) + 120
+    const box = canvas.getBoundingClientRect()
+    const recent = press && Date.now() - press.at < FRESH_MS
+    const ox = recent && press ? press.x - box.left : w / 2
+    const oy = recent && press ? press.y - box.top : -40
+    const reach =
+      Math.max(Math.hypot(ox, oy), Math.hypot(w - ox, oy), Math.hypot(ox, h - oy), Math.hypot(w - ox, h - oy)) + 120
     const start = performance.now()
     let raf = 0
     const frame = (now: number) => {
@@ -42,7 +53,7 @@ export function DitherWave({ id, createdAt }: { id: string; createdAt?: string }
         for (let x = 0; x < cols; x++) {
           const px = x * CELL
           const py = y * CELL
-          const d = Math.hypot(px - w / 2, py + 40)
+          const d = Math.hypot(px - ox, py - oy)
           const band = Math.exp(-(((d - front) / 90) ** 2)) + (d < front ? 0.18 : 0)
           if (band * fade <= BAYER[(y & 3) * 4 + (x & 3)]) continue
           ctx.fillStyle = `hsl(${(d * 0.45 - p * 240) % 360} 95% 62%)`
