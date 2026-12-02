@@ -93,7 +93,7 @@
       "runningTitle": ["shimmer", "still"],
       "statusMark": ["both", "engine", "dots"],
       "railSort": ["default", "recent", "attention", "name"],
-      "railGroup": ["project", "state"],
+      "railGroup": ["project", "state", "latest"],
       "soundVolume": [0.1, 0.25, 0.4, 0.6, 0.8, 1],
       "editorKind": ["auto", "vim", "nvim", "nano", "emacs", "custom"],
       "worktreeBase": ["default", "nextToProject", "custom"],

@@ -20,7 +20,7 @@ export interface Prefs {
   readonly statusMark: "engine" | "both" | "dots"
   readonly statusMarkNoticeSeen: boolean
   readonly railSort: "default" | "recent" | "attention" | "name"
-  readonly railGroup: "project" | "state"
+  readonly railGroup: "project" | "state" | "latest"
   readonly toast: boolean
   readonly sound: boolean
   readonly soundVolume: number

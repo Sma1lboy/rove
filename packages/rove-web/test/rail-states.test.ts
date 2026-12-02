@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { RowStatus, TaskRow } from "rove-bridge/protocol"
-import { railStateRows, stateOf } from "../src/rail-states.ts"
+import { railLatestRows, railStateRows, stateOf } from "../src/rail-states.ts"
 import { foldProjects } from "../src/rail.ts"
 
 const status = (kind: RowStatus["kind"]): RowStatus => ({ kind, since: 0 })
@@ -70,5 +70,25 @@ describe("the by-state rail", () => {
       input([task("a", { rowStatus: status("running") }), task("b", { rowStatus: status("running") })]),
     ).rows
     expect(foldProjects(rows, new Set(["state:working"])).map((row) => row.id)).toEqual(["state:working"])
+  })
+})
+
+describe("the latest-activity rail", () => {
+  const at = (since: number, extra: Partial<TaskRow> = {}) =>
+    ({ activity: { state: "idle", forMs: 0, since }, ...extra }) as Partial<TaskRow>
+  const order = (tasks: TaskRow[]) =>
+    railLatestRows(input(tasks)).rows.map((row) => (row.kind === "task" ? row.id : row.kind))
+
+  test("one list across projects, newest status change first, a parent lifted by its child's change, pins on top", () => {
+    expect(
+      order([
+        task("old", { repo: "/r/one", ...at(10) }),
+        task("new", { repo: "/r/two", ...at(30) }),
+        task("p", { ...at(5) }),
+        task("c", { parentTaskId: "p", ...at(40) } as Partial<TaskRow>),
+        task("pin", { pinned: true, ...at(1) }),
+        task("never", { updatedAt: "1970-01-01T00:00:00.020Z" }),
+      ]),
+    ).toEqual(["pin", "p", "c", "new", "never", "old"])
   })
 })

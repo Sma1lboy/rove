@@ -91,7 +91,7 @@ export type Scalar = string | number | boolean
 
 const KEY_HINTS_ENABLED_KEY = "hints.keyboard.enabled"
 const RAIL_SORTS = ["default", "recent", "attention", "name"] as const
-const RAIL_GROUPS = ["project", "state"] as const
+const RAIL_GROUPS = ["project", "state", "latest"] as const
 const oneOf =
   (choices: readonly string[], fallback: string) =>
   (raw: unknown): string =>
