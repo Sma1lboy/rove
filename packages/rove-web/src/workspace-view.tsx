@@ -36,7 +36,15 @@ import { TranscriptView } from "./transcript-view.tsx"
 import { dialog, newSession, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { FlowRing } from "./ui/flow-ring.tsx"
-import { CHAT_MAIN, PANE, PLACEHOLDER, PLACEHOLDER_BOX, WORKSPACE, WORKSPACE_FRAME } from "./ui/shell.ts"
+import {
+  CHAT_HEAD_FLOAT,
+  CHAT_MAIN,
+  PANE,
+  PLACEHOLDER,
+  PLACEHOLDER_BOX,
+  WORKSPACE,
+  WORKSPACE_FRAME,
+} from "./ui/shell.ts"
 import { tpPaneCardClass } from "./ui/theme-package.ts"
 import { WelcomePane } from "./welcome-view.tsx"
 import { WorktreesView } from "./worktrees-view.tsx"
@@ -171,7 +179,10 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const withBody = (pane: ReactNode) =>
     session && !panelOn ? <ThemeSlot slot="session.body" data={session} fallback={pane} /> : pane
   return (
-    <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard}`}>
+    <main
+      data-tp-region="workspace"
+      className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard} ${chatOn ? "relative" : ""}`}
+    >
       {narrow && (
         <PhoneSlot
           slot="phone.sessionHeader"
@@ -180,12 +191,16 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
           }
         />
       )}
-      {task && <TabStrip model={model} task={task} tabs={tabs} narrow={narrow} />}
+      {task && (
+        <div className={chatOn ? CHAT_HEAD_FLOAT : "contents"}>
+          <TabStrip model={model} task={task} tabs={tabs} narrow={narrow} />
+        </div>
+      )}
       {task && !task.groupId && <StackStrip model={model} taskId={task.id} />}
       {task?.groupId && <AttemptsStrip model={model} taskId={task.id} groupId={task.groupId} />}
       {withBody(
         <div className={PANE} style={taskInk ? ({ "--task-ink": taskInk } as CSSProperties) : undefined}>
-          {working && <FlowRing />}
+          {working && !chatOn && <FlowRing />}
           {!narrow && !task && !remoteTask && payload && payload.tasks.length + remote.length === 0 && (
             <WelcomePane model={model} />
           )}
