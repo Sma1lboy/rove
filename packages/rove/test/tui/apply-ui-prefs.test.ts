@@ -7,7 +7,8 @@ import {
 } from "../../src/tui/lib/apply-ui-prefs.ts"
 
 interface FakeState {
-  theme: string
+  dark: string
+  light: string
   registry: Set<string>
   diskThemes: string[]
   mode: string
@@ -15,24 +16,25 @@ interface FakeState {
   accent: string
 }
 
-function makeTarget(initial?: Partial<FakeState>) {
+function makeTarget(initial?: Partial<FakeState & { theme: string }>) {
+  const fallback = initial?.theme ?? "claude"
   const state: FakeState = {
-    theme: "claude",
-    registry: new Set(["claude", "nord"]),
-    diskThemes: [],
-    mode: "dark",
-    transparent: false,
-    accent: "primary",
-    ...initial,
+    dark: initial?.dark ?? fallback,
+    light: initial?.light ?? fallback,
+    registry: initial?.registry ?? new Set(["claude", "nord"]),
+    diskThemes: initial?.diskThemes ?? [],
+    mode: initial?.mode ?? "dark",
+    transparent: initial?.transparent ?? false,
+    accent: initial?.accent ?? "primary",
   }
   const calls: string[] = []
   const target: UiPrefsTarget = {
-    selectedTheme: () => state.theme,
+    selectedTheme: (mode) => state[mode],
     hasTheme: (name) => state.registry.has(name),
-    setTheme: (name) => {
-      calls.push(`setTheme:${name}`)
+    setTheme: (mode, name) => {
+      calls.push(`setTheme:${mode}:${name}`)
       if (!state.registry.has(name)) return false
-      state.theme = name
+      state[mode] = name
       return true
     },
     reloadUserThemes: () => {
@@ -68,22 +70,34 @@ describe("applyUiPrefs", () => {
   test("applies all three prefs when they differ", () => {
     const { state, calls, target } = makeTarget()
     applyUiPrefs(target, { theme: "nord", transparentBackground: true, focusAccent: "success" })
-    expect(calls).toEqual(["setTheme:nord", "setTransparentBackground:true", "setFocusAccent:success"])
-    expect(state).toMatchObject({ theme: "nord", transparent: true, accent: "success" })
+    expect(calls).toEqual([
+      "setTheme:dark:nord",
+      "setTheme:light:nord",
+      "setTransparentBackground:true",
+      "setFocusAccent:success",
+    ])
+    expect(state).toMatchObject({ dark: "nord", light: "nord", transparent: true, accent: "success" })
+  })
+
+  test("per-mode themeDark and themeLight apply independently", () => {
+    const { state, calls, target } = makeTarget()
+    applyUiPrefs(target, { themeDark: "nord", themeLight: "claude" })
+    expect(calls).toEqual(["setTheme:dark:nord"])
+    expect(state).toMatchObject({ dark: "nord", light: "claude" })
   })
 
   test("unknown theme triggers ONE user-theme reload, then switches when it resolves", () => {
     const { state, calls, target } = makeTarget({ diskThemes: ["osaka-jade"] })
     applyUiPrefs(target, { theme: "osaka-jade" })
-    expect(calls).toEqual(["reloadUserThemes", "setTheme:osaka-jade"])
-    expect(state.theme).toBe("osaka-jade")
+    expect(calls).toEqual(["reloadUserThemes", "setTheme:dark:osaka-jade", "setTheme:light:osaka-jade"])
+    expect(state).toMatchObject({ dark: "osaka-jade", light: "osaka-jade" })
   })
 
   test("theme still unknown after the reload keeps the current theme (no fallback yank)", () => {
     const { state, calls, target } = makeTarget()
     applyUiPrefs(target, { theme: "does-not-exist" })
     expect(calls).toEqual(["reloadUserThemes"])
-    expect(state.theme).toBe("claude")
+    expect(state).toMatchObject({ dark: "claude", light: "claude" })
   })
 
   test("focusAccent null (persisted 'unset') converges on the default slot", () => {
