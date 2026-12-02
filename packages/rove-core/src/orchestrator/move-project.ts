@@ -40,12 +40,6 @@ function refuse(task: Task, targetRepo: string | null, tasks: readonly Task[]): 
   if (targetRepo !== null && isHomeDir(normalizeMainRepo(targetRepo).repo)) {
     throw new MoveRefusedError("HOME_NOT_A_PROJECT", `${targetRepo} is the home directory, which is never a project`)
   }
-  if (targetRepo !== null && task.kind === "dir" && isHomeDir(task.worktreePath)) {
-    throw new MoveRefusedError(
-      "HOME_NOT_A_PROJECT",
-      `${task.id} runs in the home directory; its sessions always stay in Ungrouped`,
-    )
-  }
   if (targetRepo === null && isUngrouped(task)) {
     throw new MoveRefusedError("SAME_PROJECT", `task ${task.id} is already Ungrouped`)
   }
