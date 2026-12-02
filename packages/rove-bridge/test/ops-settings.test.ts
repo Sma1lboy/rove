@@ -330,6 +330,18 @@ describe("engine switches keep the section's invariants", () => {
     await expect(run(ops, "engine.rename", { id: "codex", name: "x".repeat(61) })).rejects.toThrow("printable")
   })
 
+  test("setIcon keeps a PNG data URL, blank clears, anything else is refused", async () => {
+    const { ops, state } = engineHarness()
+    await run(ops, "engine.setIcon", { id: "codex", image: "data:image/png;base64,iVBORw0KGgo=" })
+    expect(state["engineIcon.codex"]).toBe("data:image/png;base64,iVBORw0KGgo=")
+    await run(ops, "engine.setIcon", { id: "codex", image: "" })
+    expect("engineIcon.codex" in state).toBe(false)
+    await expect(run(ops, "engine.setIcon", { id: "codex", image: "javascript:alert(1)" })).rejects.toThrow("PNG")
+    await expect(
+      run(ops, "engine.setIcon", { id: "codex", image: `data:image/png;base64,${"A".repeat(200_000)}` }),
+    ).rejects.toThrow("PNG")
+  })
+
   test("reset on a built-in drops its overrides only; on a custom engine it removes it everywhere", async () => {
     const { ops, state } = engineHarness({
       customEngineIds: ["mine"],

@@ -329,6 +329,7 @@ Area ops live in `packages/rove-bridge/src/ops/` (one table per area, merged in 
 | `engine.setEnabled` | `id`, `enabled` | state.json `disabledEngineIds` (+ `defaultVendor` hand-off) | yes |
 | `engine.setDefault` | `id` | state.json `defaultVendor` | yes |
 | `engine.rename` | `id`, `name` | state.json `engineName.<id>` | yes |
+| `engine.setIcon` | `id`, `image` (PNG data URL, blank clears) | state.json `engineIcon.<id>`; `engines.list` returns it as `icon.image` | yes |
 | `engine.reset` | `id` | state.json `engineCommand`/`engineName`/`engineProtocol`/`customEngineIds` | yes |
 | `skill.install` | — | `installSkillErrors`: copies the Rove agent skill into each engine set up on the Mac that lacks a current copy; `{error}` (null on success) | yes |
 | `skill.missing` | — | `missingSkillNames`: `{engines}` Rove can run on the Mac (CLI on PATH) with no skill copy (drives the persistent skill banner) | — |

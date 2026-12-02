@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
-import { readIconFile, setEngineIconOverride, useEngineIconOverrides, useEngineIcons } from "./engine-icons.ts"
+import { engineIconsChanged, readIconFile, useEngineIcons } from "./engine-icons.ts"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
@@ -14,7 +14,7 @@ import { installSkill } from "./skill-status.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
-import { EngineIcon } from "./ui/engine-icon.tsx"
+import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import {
   ENG_ACTIONS,
   ENG_DEFAULT,
@@ -47,7 +47,10 @@ export function EnginesSection({ model }: { model: AppModel }) {
   const run: Run = (op, args = {}) =>
     void client
       .request(op, args)
-      .then(load)
+      .then(() => {
+        load()
+        if (op === "engine.setIcon") engineIconsChanged()
+      })
       .catch((e) => toast(errorText(e), "error"))
   if (!engines) return <SectionPending failed={failed} onRetry={load} />
   return (
@@ -67,6 +70,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
               <EngineItem
                 key={e.id}
                 engine={e}
+                icon={icons.get(e.id)}
                 open={open === e.id}
                 onToggleOpen={() => setOpen(open === e.id ? null : e.id)}
                 run={run}
@@ -82,7 +86,13 @@ export function EnginesSection({ model }: { model: AppModel }) {
   )
 }
 
-function EngineItem(props: { engine: EngineSetting; open: boolean; onToggleOpen: () => void; run: Run }) {
+function EngineItem(props: {
+  engine: EngineSetting
+  icon: EngineIconData | undefined
+  open: boolean
+  onToggleOpen: () => void
+  run: Run
+}) {
   const { engine: e, run } = props
   const detailId = useId()
   const status = health(e)
@@ -134,12 +144,12 @@ function EngineItem(props: { engine: EngineSetting; open: boolean; onToggleOpen:
           />
         )}
       </div>
-      {props.open ? <EngineDetail id={detailId} engine={e} run={run} /> : null}
+      {props.open ? <EngineDetail id={detailId} engine={e} icon={props.icon} run={run} /> : null}
     </div>
   )
 }
 
-function EngineDetail(props: { id: string; engine: EngineSetting; run: Run }) {
+function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIconData | undefined; run: Run }) {
   const { engine: e, run } = props
   const [renaming, setRenaming] = useState(false)
   return (
@@ -164,30 +174,32 @@ function EngineDetail(props: { id: string; engine: EngineSetting; run: Run }) {
               {e.custom ? t("settings.engines.remove") : t("settings.engines.reset")}
             </Button>
           ) : null}
-          <IconPicker id={e.id} />
+          <IconPicker id={e.id} icon={props.icon} run={run} />
         </div>
       )}
     </div>
   )
 }
 
-function IconPicker({ id }: { id: string }) {
-  const image = useEngineIconOverrides()[id]
+function IconPicker(props: { id: string; icon: EngineIconData | undefined; run: Run }) {
   const input = useRef<HTMLInputElement>(null)
+  const save = (image: string) => {
+    props.run("engine.setIcon", { id: props.id, image })
+  }
   const pick = (file: File | undefined) =>
     file &&
     void readIconFile(file)
-      .then((url) => setEngineIconOverride(id, url))
+      .then(save)
       .catch((err) => toast(errorText(err), "error"))
   return (
     <>
-      {image ? <EngineIcon icon={{ viewBox: "0 0 14 14", paths: [], image }} /> : null}
+      {props.icon?.image ? <EngineIcon icon={props.icon} /> : null}
       <Button variant="action" onClick={() => input.current?.click()}>
         {t("settings.engines.icon")}
       </Button>
       <input ref={input} type="file" accept="image/*" hidden onChange={(ev) => pick(ev.target.files?.[0])} />
-      {image ? (
-        <Button variant="action" onClick={() => setEngineIconOverride(id, null)}>
+      {props.icon?.image ? (
+        <Button variant="action" onClick={() => save("")}>
           {t("settings.engines.iconReset")}
         </Button>
       ) : null}

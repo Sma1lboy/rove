@@ -15,6 +15,8 @@ import type { Args, OpTable } from "./types.ts"
 
 const NAME_MAX = 60
 
+const ICON_MAX = 200_000
+
 export interface EngineDeps {
   readonly load: () => StateSnapshot
   readonly update: (compute: (fresh: StateSnapshot) => StateSnapshot) => void
@@ -216,6 +218,21 @@ export function createEngineOps(deps: EngineDeps): OpTable {
         }
         deps.update(() => ({ [`engineName.${id}`]: raw.length > 0 ? raw : undefined }))
         return { id, name: raw.length > 0 ? raw : deps.engineName(id) }
+      },
+    },
+    "engine.setIcon": {
+      kind: "write",
+      destructive: true,
+      wraps:
+        "state.json engineIcon.<id>, a PNG data URL every client draws in place of the engine's icon (blank clears)",
+      async run(args) {
+        const id = listedId(args, await engineIds(deps, deps.load()))
+        const image = typeof args.image === "string" ? args.image : ""
+        if (image && (image.length > ICON_MAX || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image))) {
+          throw new BridgeError("BAD_ARGS", `image must be a PNG data URL under ${ICON_MAX} characters`)
+        }
+        deps.update(() => ({ [`engineIcon.${id}`]: image || undefined }))
+        return { id }
       },
     },
     "engine.reset": {

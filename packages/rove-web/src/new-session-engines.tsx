@@ -1,5 +1,4 @@
 import { type ReactNode, useState } from "react"
-import { useEngineIconOverrides, withIconOverride } from "./engine-icons.ts"
 import { t } from "./i18n/index.ts"
 import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
 import { type Choice, engineChipLabel, modelChipLabel, toggleEngine } from "./new-session.ts"
@@ -56,14 +55,11 @@ export function EngineChip(props: {
   missing: ReadonlySet<string> | undefined
 }) {
   const { picks, choice } = props
-  const custom = useEngineIconOverrides()
   const engines = choice.engines
   if (engines.length < 2) return null
   const rows = picks.ids.map((id) => engines.find((e) => e.id === id))
   const names = rows.map((e, i) => e?.name ?? picks.ids[i] ?? "")
-  const marks = rows.map((e, i) => (
-    <EngineIcon key={picks.ids[i]} icon={withIconOverride(custom, picks.ids[i] ?? "", e?.icon)} />
-  ))
+  const marks = rows.map((e, i) => <EngineIcon key={picks.ids[i]} icon={e?.icon} />)
   return (
     <ChipPopover
       field="engine"
