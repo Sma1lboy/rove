@@ -100,3 +100,6 @@ export const chatBubble = (queued: boolean): string => (queued ? `${CHAT_BUBBLE}
 export const LIVE_WORD = "motion-safe:animate-fade-in"
 export const LIVE_NOTE_FOLD = "group/fold mt-2.5"
 export const LIVE_THOUGHT = "m-0 mt-1 mb-1 whitespace-pre-wrap font-mono text-meta text-subtle italic wrap-anywhere"
+export const CHAT_LOADING =
+  "m-auto flex items-center text-subtle opacity-0 motion-safe:animate-[fade-in_200ms_ease-out_300ms_forwards] motion-reduce:opacity-100"
+export const CHAT_ARRIVED = "motion-safe:animate-fade-in"

@@ -13,6 +13,7 @@ import { useTranscript } from "./transcript-load.ts"
 import { Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
 import { closeDialog, dialog, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { Dots } from "./ui/dots.tsx"
 import * as s from "./ui/transcript.ts"
 
 const LIVE_MS = 3000
@@ -196,6 +197,9 @@ export function TranscriptView({
 }) {
   useLocale()
   const loader = useTranscript(model, task.id, active)
+  const loadedHere = useRef(loader.state.kind === "loading")
+  if (loader.state.kind === "loading") loadedHere.current = true
+  const arrived = loadedHere.current && loader.state.kind !== "loading"
   const { state, streaming } = loader
   const [flash, setFlash] = useState<number | null>(null)
   const thread = useRef<HTMLDivElement>(null)
@@ -293,8 +297,11 @@ export function TranscriptView({
 
   if (state.kind === "loading")
     return (
-      <div className={s.CHAT}>
-        <p className={s.CHAT_NOTE}>{t("transcript.loading")}</p>
+      <div className={s.CHAT} aria-busy="true">
+        <output className={s.CHAT_LOADING}>
+          <Dots />
+          <span className="sr-only">{t("transcript.loading")}</span>
+        </output>
       </div>
     )
   if (state.kind === "error") {
@@ -320,7 +327,7 @@ export function TranscriptView({
     <div className={s.CHAT} data-tp-part="transcript" data-live={live || undefined}>
       <div
         ref={thread}
-        className={footer ? s.CHAT_THREAD_WIDE : s.CHAT_THREAD}
+        className={`${footer ? s.CHAT_THREAD_WIDE : s.CHAT_THREAD} ${arrived ? s.CHAT_ARRIVED : ""}`}
         data-tp-part="transcript-thread"
         onScroll={(e) => {
           const el = e.currentTarget

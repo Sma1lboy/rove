@@ -70,8 +70,21 @@ export function applyTranscriptUpdate(cur: TranscriptState, ev: TranscriptUpdate
   return cur
 }
 
+const SEEN_KEPT = 30
+const seen = new Map<string, TranscriptState>()
+
+function remember(taskId: string, state: TranscriptState): void {
+  if (state.kind !== "ready" && state.kind !== "terminal") return
+  seen.delete(taskId)
+  seen.set(taskId, state)
+  if (seen.size > SEEN_KEPT) seen.delete(seen.keys().next().value as string)
+}
+
+const firstState = (taskId: string): TranscriptState => seen.get(taskId) ?? { kind: "loading" }
+
 export function useTranscript(model: AppModel, taskId: string, active = true): TranscriptLoader {
-  const [state, setState] = useState<TranscriptState>({ kind: "loading" })
+  const [state, setState] = useState<TranscriptState>(() => firstState(taskId))
+  useEffect(() => remember(taskId, state), [taskId, state])
   const [paging, setPaging] = useState(false)
   const [streaming, setStreaming] = useState(false)
   const latest = useRef(state)
@@ -104,7 +117,7 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
   }, [read])
 
   useEffect(() => {
-    setState({ kind: "loading" })
+    setState(firstState(taskId))
     setStreaming(false)
     if (!taskId) return
     void load()
