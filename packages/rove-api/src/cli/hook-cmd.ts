@@ -29,13 +29,34 @@ export async function readTextWithTimeout(
 }
 
 export async function readStdinText(isComplete?: (text: string) => boolean): Promise<string> {
-  const bun = (globalThis as { Bun?: { stdin: { text(): Promise<string> } } }).Bun
-  if (bun) return bun.stdin.text()
   if (process.stdin.isTTY) return ""
+  const bun = (
+    globalThis as { Bun?: { stdin: { text(): Promise<string>; stream?: () => ReadableStream<Uint8Array> } } }
+  ).Bun
+  if (bun) {
+    if (isComplete && typeof bun.stdin.stream === "function") {
+      const reader = bun.stdin.stream().getReader()
+      const decoder = new TextDecoder()
+      let text = ""
+      try {
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          text += decoder.decode(value, { stream: true })
+          if (isComplete(text)) break
+        }
+        text += decoder.decode()
+      } finally {
+        reader.cancel().catch(() => undefined)
+      }
+      return text
+    }
+    return bun.stdin.text()
+  }
   const chunks: Buffer[] = []
   try {
     for await (const chunk of process.stdin) {
-      chunks.push(chunk as Buffer)
+      chunks.push(typeof chunk === "string" ? Buffer.from(chunk, "utf8") : (chunk as Buffer))
       if (isComplete?.(Buffer.concat(chunks).toString("utf8"))) break
     }
   } finally {

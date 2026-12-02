@@ -1,6 +1,6 @@
-import { createInterface } from "node:readline"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { argvHasFlag, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import { promptHidden } from "@sma1lboy/rove-core/lib/prompt-hidden.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import {
   loadProviderGatewayConfig,
@@ -64,24 +64,7 @@ async function defaultReadSecret(promptText: string, fromStdin: boolean): Promis
     }
     return Buffer.concat(chunks).toString("utf8").trim()
   }
-  const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true })
-  const out = process.stdout as NodeJS.WriteStream & { _writeToOutput?: (s: string) => void }
-  let muted = false
-  const original = out._writeToOutput?.bind(out)
-  out._writeToOutput = (s: string) => {
-    if (!muted || !original) process.stdout.write(s)
-  }
-  process.stdout.write(promptText)
-  muted = true
-  return new Promise((resolve) => {
-    rl.question("", (answer) => {
-      muted = false
-      if (original) out._writeToOutput = original
-      process.stdout.write("\n")
-      rl.close()
-      resolve(answer.trim())
-    })
-  })
+  return (await promptHidden(promptText)).trim()
 }
 
 async function defaultDaemonRequest<T = unknown>(name: string, payload?: unknown): Promise<T> {

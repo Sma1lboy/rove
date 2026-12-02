@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs"
 import { mkdtempSync } from "node:fs"
-import { basename, join, resolve } from "node:path"
+import { basename, isAbsolute, join, relative, resolve } from "node:path"
 import { createInterface } from "node:readline/promises"
 import { updatePluginRegistry } from "@sma1lboy/rove-core/state/plugin-registry.ts"
 import { CURRENT_VERSION, compareSemver } from "@sma1lboy/rove-core/version.ts"
@@ -148,6 +148,20 @@ function register(entry: PluginRegistryEntry): void {
   mkdirSync(pluginStateDir(entry.id), { recursive: true, mode: 0o700 })
 }
 
+function validateSubdir(subdir: string, spec: string): string {
+  const segments = subdir.split("/")
+  if (segments.some((s) => s.length === 0 || s === "." || s === ".." || s.includes("\\"))) {
+    fail(`invalid plugin subdir in \`${spec}\` (must be a relative path without \`..\`)`)
+  }
+  return subdir
+}
+
+function validateRef(ref: string): string {
+  const trimmed = ref.trim()
+  if (!trimmed || trimmed.startsWith("-")) fail(`invalid --ref \`${ref}\``)
+  return trimmed
+}
+
 export async function preparePluginInstall(
   spec: string,
   opts: PluginInstallOptions = {},
@@ -155,20 +169,25 @@ export async function preparePluginInstall(
   const match = spec.match(GITHUB_SPEC_RE)
   if (!match) fail(`install takes GitHub shorthand (owner/repo[/subdir]), got \`${spec}\``)
   const [, owner, repo, subdirRaw] = match
-  const subdir = subdirRaw?.replace(/^\//, "")
+  const subdir = subdirRaw ? validateSubdir(subdirRaw.slice(1), spec) : undefined
+  const ref = opts.ref !== undefined ? validateRef(opts.ref) : undefined
   const inherit = opts.inherit ?? false
 
   const tmp = makeStagingDir()
   try {
     const url = `https://github.com/${owner}/${repo}.git`
-    if (inherit) console.log(`cloning ${url}${opts.ref ? ` @ ${opts.ref}` : ""}`)
-    if (opts.ref) {
+    if (inherit) console.log(`cloning ${url}${ref ? ` @ ${ref}` : ""}`)
+    if (ref) {
       await git(["clone", "--quiet", url, tmp], { inherit })
-      await git(["checkout", "--quiet", opts.ref], { cwd: tmp, inherit })
+      await git(["checkout", "--quiet", ref], { cwd: tmp, inherit })
     } else {
       await git(["clone", "--quiet", "--depth", "1", url, tmp], { inherit })
     }
     const rootInClone = subdir ? join(tmp, subdir) : tmp
+    const rel = relative(tmp, rootInClone)
+    if (rel.startsWith("..") || isAbsolute(rel)) {
+      fail(`invalid plugin subdir in \`${spec}\``)
+    }
     const parsed = readManifestAt(rootInClone)
     checkVersionGate(parsed)
     const id = parsed.manifest.id
@@ -240,8 +259,12 @@ async function confirmOrBail(yes: boolean): Promise<void> {
     fail("refusing to install without confirmation in a non-interactive terminal; pass --yes")
   }
   const rl = createInterface({ input: process.stdin, output: process.stdout })
-  const answer = (await rl.question("Install this plugin and run its build commands? [y/N] ")).trim().toLowerCase()
-  rl.close()
+  let answer: string
+  try {
+    answer = (await rl.question("Install this plugin and run its build commands? [y/N] ")).trim().toLowerCase()
+  } finally {
+    rl.close()
+  }
   if (answer !== "y" && answer !== "yes") fail("aborted")
 }
 

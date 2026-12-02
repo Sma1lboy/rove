@@ -1,4 +1,3 @@
-import { createInterface } from "node:readline"
 import { remoteControlSocketPath } from "@sma1lboy/rove-core/env.ts"
 import { RemoteExecHost, type RemoteSpec } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import {
@@ -8,6 +7,7 @@ import {
   setKeychainPassword,
 } from "@sma1lboy/rove-core/exec/keychain.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { promptHidden } from "@sma1lboy/rove-core/lib/prompt-hidden.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { addRemoteRepo, isRemoteProjectsEnabled } from "@sma1lboy/rove-core/state/repos.ts"
 
@@ -79,27 +79,6 @@ export function parseRemoteFlags(args: readonly string[]): ParsedFlags {
 function fail(msg: string): never {
   process.stderr.write(`${CLI_NAME} add --remote: ${msg}\n\n${USAGE}`)
   process.exit(2)
-}
-
-async function promptHidden(prompt: string): Promise<string> {
-  const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true })
-  const out = process.stdout as NodeJS.WriteStream & { _writeToOutput?: (s: string) => void }
-  let muted = false
-  const original = out._writeToOutput?.bind(out)
-  out._writeToOutput = (s: string) => {
-    if (!muted || !original) process.stdout.write(s)
-  }
-  process.stdout.write(prompt)
-  muted = true
-  return new Promise((res) => {
-    rl.question("", (answer) => {
-      muted = false
-      if (original) out._writeToOutput = original
-      process.stdout.write("\n")
-      rl.close()
-      res(answer)
-    })
-  })
 }
 
 export async function runAddRemote(args: readonly string[]): Promise<void> {

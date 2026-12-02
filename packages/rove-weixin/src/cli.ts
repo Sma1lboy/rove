@@ -52,28 +52,41 @@ function age(ms: number): string {
 }
 
 export async function runWeixinCli(argv: readonly string[]): Promise<void> {
-  const [verb, arg] = argv
+  const [verb, ...rest] = argv
   if (!verb || verb === "--help" || verb === "-h" || verb === "help") {
     process.stdout.write(`${WEIXIN_USAGE}\n`)
     return
   }
   if (!SUBCOMMAND_VERBS.weixin.includes(verb)) usageError(`unknown verb "${verb}"`)
+  if (rest.includes("--help") || rest.includes("-h")) {
+    const beforeDashDash = rest.indexOf("--")
+    const helpIdx = rest.findIndex((a) => a === "--help" || a === "-h")
+    if (beforeDashDash === -1 || helpIdx < beforeDashDash) {
+      process.stdout.write(`${WEIXIN_USAGE}\n`)
+      return
+    }
+  }
   const store = new WeixinStore()
   switch (verb) {
     case "login":
+      if (rest.length > 0) usageError(`login takes no arguments (got "${rest[0]}")`)
       return await login(store)
     case "logout":
+      if (rest.length > 0) usageError(`logout takes no arguments (got "${rest[0]}")`)
       process.stdout.write(store.clearAccount() ? "WeChat binding removed.\n" : "No WeChat binding to remove.\n")
       return
     case "status":
+      if (rest.length > 0) usageError(`status takes no arguments (got "${rest[0]}")`)
       return await status(store)
     case "allow":
     case "deny":
-      return editAllow(store, verb, arg)
+      if (rest.length > 1) usageError(`${verb} takes one user id`)
+      if (rest[0]?.startsWith("-")) usageError(`unknown flag "${rest[0]}"`)
+      return editAllow(store, verb, rest[0])
     case "send":
-      return await send(store, argv.slice(1))
+      return await send(store, rest)
     case "agent":
-      return await bindAgent(store, argv.slice(1))
+      return await bindAgent(store, rest)
     default:
       usageError(`"${verb}" has no handler`)
   }
@@ -154,18 +167,39 @@ async function send(store: WeixinStore, args: readonly string[]): Promise<void> 
   let file: string | undefined
   const attachments: string[] = []
   const words: string[] = []
+  let literal = false
   for (let i = 0; i < args.length; i++) {
     const a = args[i] ?? ""
-    if (a === "--subject" || a === "-s") subject = args[++i]
-    else if (a === "--file" || a === "-f") file = args[++i]
-    else if (a === "--attach" || a === "-a") {
+    if (!literal && a === "--") {
+      literal = true
+      continue
+    }
+    if (!literal && (a === "--subject" || a === "-s")) {
+      const value = args[++i]
+      if (value === undefined) usageError(`${a} needs a value`)
+      subject = value
+    } else if (!literal && a.startsWith("--subject=")) {
+      subject = a.slice("--subject=".length)
+    } else if (!literal && (a === "--file" || a === "-f")) {
+      const value = args[++i]
+      if (value === undefined) usageError(`${a} needs a value`)
+      file = value
+    } else if (!literal && a.startsWith("--file=")) {
+      file = a.slice("--file=".length)
+    } else if (!literal && (a === "--attach" || a === "-a")) {
       const path = args[++i]
       if (path === undefined) usageError("--attach needs a path")
       attachments.push(path)
-    } else words.push(a)
+    } else if (!literal && a.startsWith("--attach=")) {
+      const path = a.slice("--attach=".length)
+      if (!path) usageError("--attach needs a path")
+      attachments.push(path)
+    } else if (!literal && a.startsWith("-") && a !== "-") {
+      usageError(`unknown flag "${a}" (pass "--" before message text starting with "-")`)
+    } else {
+      words.push(a)
+    }
   }
-  if ((subject === undefined && args.includes("--subject")) || (file === undefined && args.includes("--file")))
-    usageError("--subject and --file need a value")
   if (file !== undefined && words.length > 0) usageError("pass the text or --file, not both")
   for (const path of attachments)
     if (!statSync(path, { throwIfNoEntry: false })?.isFile()) fail(`no such file: ${path}`)

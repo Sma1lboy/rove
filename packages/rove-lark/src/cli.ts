@@ -23,14 +23,32 @@ const LARK_USAGE = [
   "",
 ].join("\n")
 
+function usageError(message: string): never {
+  process.stderr.write(`${CLI_NAME} lark: ${message}\n\n${LARK_USAGE}\n`)
+  process.exit(2)
+}
+
 function fail(message: string): never {
   process.stderr.write(`${CLI_NAME} lark: ${message}\n`)
   process.exit(1)
 }
 
 async function connect(store: LarkStore, argv: readonly string[]): Promise<void> {
-  const at = argv.indexOf("--brand")
-  const brand = at >= 0 ? argv[at + 1] : undefined
+  let brand: string | undefined
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    if (a === "--brand") {
+      brand = argv[++i]
+      if (brand === undefined) usageError("--brand requires a value (feishu or lark)")
+    } else if (a.startsWith("--brand=")) {
+      brand = a.slice("--brand=".length)
+    } else {
+      usageError(`unknown argument "${a}"`)
+    }
+  }
+  if (brand !== undefined && brand !== "feishu" && brand !== "lark") {
+    usageError(`--brand must be feishu or lark (got "${brand}")`)
+  }
   const say = (line: string) => process.stdout.write(`${line}\n`)
   const out = await connectLark(store, { interactive: true, ...(brand ? { brand } : {}), say })
   if (!out.ok || !out.config) fail(out.ok ? "not connected" : `not connected. Next: ${out.message}`)
@@ -69,25 +87,39 @@ export async function runLarkCli(argv: readonly string[]): Promise<void> {
     return
   }
   if (!SUBCOMMAND_VERBS.lark.includes(verb)) {
-    process.stderr.write(`${CLI_NAME} lark: unknown verb "${verb}"\n\n${LARK_USAGE}\n`)
-    process.exit(2)
+    usageError(`unknown verb "${verb}"`)
+  }
+  const dashDash = rest.indexOf("--")
+  const helpIdx = rest.findIndex((a) => a === "--help" || a === "-h")
+  if (helpIdx !== -1 && (dashDash === -1 || helpIdx < dashDash)) {
+    process.stdout.write(`${LARK_USAGE}\n`)
+    return
   }
   const store = new LarkStore()
   if (verb === "connect") return await connect(store, rest)
-  if (verb === "status") return status(store)
+  if (verb === "status") {
+    if (rest.length > 0) usageError(`status takes no arguments (got "${rest[0]}")`)
+    return status(store)
+  }
   if (verb === "disconnect") {
+    if (rest.length > 0) usageError(`disconnect takes no arguments (got "${rest[0]}")`)
     process.stdout.write(store.clearConfig() ? "Lark disconnected.\n" : "Lark was not connected.\n")
     return
   }
-  const config = store.readConfig() ?? fail(`not connected. Run ${CLI_NAME} lark connect first.`)
   if (verb === "tone") {
-    const tone = rest.join(" ").trim() || DEFAULT_TONE
+    const words = dashDash === 0 ? rest.slice(1) : rest
+    if (dashDash !== 0 && words[0]?.startsWith("-")) usageError(`unknown flag "${words[0]}"`)
+    const config = store.readConfig() ?? fail(`not connected. Run ${CLI_NAME} lark connect first.`)
+    const tone = words.join(" ").trim() || DEFAULT_TONE
     store.writeConfig({ ...config, tone })
     process.stdout.write(`Tone: ${tone}\n`)
     return
   }
+  if (rest.length > 1) usageError(`${verb} takes one open_id`)
   const id = rest[0]?.trim()
-  if (!id) fail(`${verb} needs an open_id`)
+  if (!id) usageError(`${verb} needs an open_id`)
+  if (id.startsWith("-")) usageError(`unknown flag "${id}"`)
+  const config = store.readConfig() ?? fail(`not connected. Run ${CLI_NAME} lark connect first.`)
   const allow = verb === "allow" ? [...new Set([...config.allow, id])] : config.allow.filter((a) => a !== id)
   store.writeConfig({ ...config, allow })
   process.stdout.write(`Allowed: ${allow.join(", ") || "nobody"}\n`)

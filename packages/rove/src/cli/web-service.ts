@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
-import { argvHasFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import { switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { roveCliInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
 import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/paths"
@@ -65,7 +65,12 @@ async function install(platform: NodeJS.Platform, flags: readonly string[]): Pro
   const bridge = await import("rove-bridge")
   const configPath = join(dirname(defaultDaemonLogPath()), "bridge", "config.json")
   const saved: unknown = existsSync(configPath) ? JSON.parse(readFileSync(configPath, "utf8")) : {}
-  if (!(saved && typeof saved === "object" && "relayServer" in saved)) {
+  const savedConfig = saved && typeof saved === "object" ? (saved as Record<string, unknown>) : {}
+  bridge.parseBridgeArgs(flags, {
+    config: savedConfig,
+    tailscale: () => ({ ipv4: "100.64.0.1", dnsName: null }),
+  })
+  if (!("relayServer" in savedConfig)) {
     bridge.saveRelayServer(configPath, bridge.DEFAULT_RELAY_SERVER)
   }
   mkdirSync(dirname(path), { recursive: true })
@@ -118,24 +123,43 @@ function start(platform: NodeJS.Platform): string {
   return `rove --web is running. Log: ${context().logPath}`
 }
 
+function parseLifecycleSwitch(args: readonly string[], flag: string): boolean {
+  const value = switchFlag(args, flag)
+  if (value === undefined) throw new Error(`${flag} takes true or false`)
+  return value
+}
+
 export async function webServiceCommand(args: readonly string[], platform = process.platform): Promise<boolean> {
-  if (argvHasFlag(args, "--uninstall")) {
+  const doUninstall = parseLifecycleSwitch(args, "--uninstall")
+  const doStop = parseLifecycleSwitch(args, "--stop")
+  const doStart = parseLifecycleSwitch(args, "--start")
+  const doInstall = parseLifecycleSwitch(args, "--install")
+  const active = [
+    doUninstall && "--uninstall",
+    doStop && "--stop",
+    doStart && "--start",
+    doInstall && "--install",
+  ].filter(Boolean) as string[]
+  if (active.length > 1) {
+    throw new Error(`choose one of ${active.join(", ")}`)
+  }
+  if (doUninstall) {
     console.log(uninstall(platform))
     return true
   }
-  if (argvHasFlag(args, "--stop")) {
+  if (doStop) {
     console.log(stop(platform))
     return true
   }
-  if (argvHasFlag(args, "--start")) {
+  if (doStart) {
     console.log(start(platform))
     return true
   }
-  if (!argvHasFlag(args, "--install")) return false
+  if (!doInstall) return false
   console.log(
     await install(
       platform,
-      args.filter((arg) => arg !== "--install"),
+      args.filter((arg) => arg !== "--install" && !arg.startsWith("--install=")),
     ),
   )
   return true

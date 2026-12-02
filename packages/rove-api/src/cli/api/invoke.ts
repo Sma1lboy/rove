@@ -9,6 +9,7 @@ import {
   ROVE_API_VERSION,
 } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { REPEAT_SEP, VerbArgs, parseFlags, validateAgainstSpec } from "./flags.ts"
+import { flagsToApiParams } from "./forward-cli.ts"
 import { normalizeWebArgv } from "./handlers-web.ts"
 import { defaultApiRuntime } from "./runtime.ts"
 import {
@@ -119,6 +120,10 @@ export function repeatableFlagsOf(verb: VerbSpec): ReadonlySet<string> {
   return new Set(verb.flags.filter((f) => f.repeatable).map((f) => f.name))
 }
 
+export function knownFlagsOf(verb: VerbSpec): ReadonlySet<string> {
+  return new Set(verb.flags.map((f) => f.name))
+}
+
 export async function callVerb(verb: VerbSpec, flags: Flags, deps: VerbDeps): Promise<unknown> {
   requireVerbInstalled(verb)
   const caller = deps.caller ?? cliCaller()
@@ -149,6 +154,7 @@ export async function runVerb(verbName: string, input: VerbInput, deps: VerbDeps
           verb.name === "web" ? normalizeWebArgv(input.argv) : input.argv,
           booleanFlagsOf(verb),
           repeatableFlagsOf(verb),
+          knownFlagsOf(verb),
         ).flags
       : paramsToFlags(verb, input.params)
   validateAgainstSpec(verb, flags)
@@ -167,6 +173,6 @@ export function argvToParams(verbName: string, argv: readonly string[]): ApiPara
   const verb = findVerb(verbName)
   if (!verb) throw unknownVerbError(verbName)
   const normalized = verb.name === "web" ? normalizeWebArgv(argv) : argv
-  const { flags } = parseFlags(normalized, booleanFlagsOf(verb), repeatableFlagsOf(verb))
-  return Object.fromEntries(flags)
+  const { flags } = parseFlags(normalized, booleanFlagsOf(verb), repeatableFlagsOf(verb), knownFlagsOf(verb))
+  return flagsToApiParams(verb, flags)
 }

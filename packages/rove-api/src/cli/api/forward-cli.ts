@@ -1,7 +1,7 @@
 import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { readBatchSource } from "./batch-helpers.ts"
-import { VerbArgs } from "./flags.ts"
-import type { Flags, VerbSpec } from "./types.ts"
+import { REPEAT_SEP, VerbArgs } from "./flags.ts"
+import { ApiError, type Flags, type VerbSpec } from "./types.ts"
 
 export function takeMachineFlag(argv: readonly string[]): { machine?: string; rest: string[] } {
   const rest: string[] = []
@@ -9,25 +9,49 @@ export function takeMachineFlag(argv: readonly string[]): { machine?: string; re
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === "--machine") {
-      machine = argv[i + 1]
+      const next = argv[i + 1]
+      if (next === undefined || next.length === 0 || next.startsWith("--")) {
+        throw new ApiError("flag --machine requires a value", "BAD_FLAG")
+      }
+      machine = next
       i += 1
     } else if (arg.startsWith("--machine=")) {
-      machine = arg.slice("--machine=".length)
+      const value = arg.slice("--machine=".length)
+      if (value.length === 0) {
+        throw new ApiError("flag --machine requires a value", "BAD_FLAG")
+      }
+      machine = value
     } else {
       rest.push(arg)
     }
   }
-  return { machine: machine || undefined, rest }
+  return { machine, rest }
+}
+
+export function flagsToApiParams(verb: VerbSpec, flags: Flags, omit?: string): ApiParams {
+  const repeatable = new Set(verb.flags.filter((f) => f.repeatable).map((f) => f.name))
+  const out: Record<string, string | string[]> = {}
+  for (const [name, value] of flags) {
+    if (name === omit) continue
+    if (repeatable.has(name) && value.includes(REPEAT_SEP)) {
+      out[name] = value.split(REPEAT_SEP).filter((v) => v.length > 0)
+    } else {
+      out[name] = value
+    }
+  }
+  return out
 }
 
 export function forwardParams(verb: VerbSpec, flags: Flags): ApiParams {
   if (verb.name === "batch" && !flags.has("ops")) {
     const ops = readBatchSource(flags.get("file"), process.cwd(), true)
-    const params = Object.fromEntries([...flags].filter(([name]) => name !== "file"))
+    const params = flagsToApiParams(verb, flags, "file")
     return { ...params, ops }
   }
-  if (!flags.has("prompt-file") || !verb.flags.some((f) => f.name === "prompt")) return Object.fromEntries(flags)
+  if (!flags.has("prompt-file") || !verb.flags.some((f) => f.name === "prompt")) {
+    return flagsToApiParams(verb, flags)
+  }
   const text = new VerbArgs(verb, flags).promptText()
-  const params = Object.fromEntries([...flags].filter(([name]) => name !== "prompt-file"))
+  const params = flagsToApiParams(verb, flags, "prompt-file")
   return text === undefined ? params : { ...params, prompt: text }
 }
