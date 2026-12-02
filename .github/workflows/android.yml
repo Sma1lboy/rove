@@ -65,6 +65,18 @@ jobs:
             packages/rove-android/**/*.gradle.kts
             packages/rove-android/gradle/wrapper/gradle-wrapper.properties
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Build the web pages the app carries (offline demo, relay loader)
+        run: |
+          (cd ../.. && bun install --frozen-lockfile)
+          ./scripts/build-demo-web.sh
+          test -f app/src/main/assets/demo-web/relay-shell.html
+          test -f app/src/main/assets/demo-web/demo.html
+
       - name: Verify
         run: ./scripts/verify.sh
 
