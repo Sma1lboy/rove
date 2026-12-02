@@ -22,7 +22,7 @@ import { EngineIcon } from "./ui/engine-icon.tsx"
 import { ComputerSwitch, ExtensionsButton, PhoneGroupHead, PhoneStatusRow, RoutinesButton } from "./ui/phone-rows.tsx"
 import { CHILD_INDENT, guideClass, projectHead } from "./ui/rail.ts"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "./ui/sheet.tsx"
-import { StatusDots } from "./ui/status-dots.tsx"
+import { StatusOrb } from "./ui/status-orb.tsx"
 import { SwipeRow } from "./ui/swipe-row.tsx"
 
 export function PhoneRailRow(props: RailRowProps) {
@@ -78,7 +78,7 @@ export function PhoneRailRow(props: RailRowProps) {
         </>
       }
       trail={<PrChip tasks={props.prTasks ?? [task]} sheet />}
-      status={<StatusDots status={status} />}
+      status={<StatusOrb status={status} />}
       onClick={props.onClick}
       onContextMenu={props.onMenu}
       {...props.place}
