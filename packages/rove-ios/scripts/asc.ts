@@ -1,5 +1,5 @@
 import { createHash, createPrivateKey, sign } from "node:crypto"
-import { readdirSync, readFileSync } from "node:fs"
+import { readFileSync, readdirSync } from "node:fs"
 
 const APP = "6840226486"
 const BETA_GROUP = "Testers"
@@ -17,7 +17,10 @@ const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url")
 function token() {
   const now = Math.floor(Date.now() / 1000)
   const head = `${b64({ alg: "ES256", kid, typ: "JWT" })}.${b64({ iss, iat: now, exp: now + 1100, aud: "appstoreconnect-v1" })}`
-  const sig = sign("sha256", Buffer.from(head), { key: createPrivateKey(readFileSync(keyPath!)), dsaEncoding: "ieee-p1363" })
+  const sig = sign("sha256", Buffer.from(head), {
+    key: createPrivateKey(readFileSync(keyPath!)),
+    dsaEncoding: "ieee-p1363",
+  })
   return `${head}.${sig.toString("base64url")}`
 }
 
@@ -35,7 +38,8 @@ async function api(method: string, path: string, body?: J, quiet = false): Promi
     console.error(method, path, r.status)
     for (const e of j.errors ?? []) {
       console.error(" ", e.code, e.detail ?? e.title)
-      for (const x of Object.entries(e.meta?.associatedErrors ?? {})) console.error("   ", JSON.stringify(x).slice(0, 1500))
+      for (const x of Object.entries(e.meta?.associatedErrors ?? {}))
+        console.error("   ", JSON.stringify(x).slice(0, 1500))
     }
   }
   return { ...j, ok: r.ok }
@@ -98,7 +102,9 @@ async function shots(enDir: string, zhDir: string) {
     ).data
     for (const old of (await api("GET", `/v1/appScreenshotSets/${set.id}/appScreenshots`)).data)
       await api("DELETE", `/v1/appScreenshots/${old.id}`)
-    for (const f of readdirSync(dir).filter((f) => f.endsWith(".png")).sort()) {
+    for (const f of readdirSync(dir)
+      .filter((f) => f.endsWith(".png"))
+      .sort()) {
       const buf = readFileSync(`${dir}/${f}`)
       const shot = (
         await api("POST", "/v1/appScreenshots", {
@@ -111,7 +117,11 @@ async function shots(enDir: string, zhDir: string) {
       ).data
       for (const op of shot.attributes.uploadOperations) {
         const headers = Object.fromEntries(op.requestHeaders.map((h: J) => [h.name, h.value]))
-        const r = await fetch(op.url, { method: op.method, headers, body: buf.subarray(op.offset, op.offset + op.length) })
+        const r = await fetch(op.url, {
+          method: op.method,
+          headers,
+          body: buf.subarray(op.offset, op.offset + op.length),
+        })
         if (!r.ok) throw new Error(`upload ${f}: ${r.status}`)
       }
       const md5 = createHash("md5").update(buf).digest("hex")
@@ -121,7 +131,10 @@ async function shots(enDir: string, zhDir: string) {
     }
     await sleep(8000)
     const now = (await api("GET", `/v1/appScreenshotSets/${set.id}/appScreenshots`)).data
-    console.log(loc.attributes.locale, now.map((s: J) => `${s.attributes.fileName}:${s.attributes.assetDeliveryState?.state}`).join(" "))
+    console.log(
+      loc.attributes.locale,
+      now.map((s: J) => `${s.attributes.fileName}:${s.attributes.assetDeliveryState?.state}`).join(" "),
+    )
   }
 }
 
@@ -129,7 +142,10 @@ async function submit(version: string) {
   const v = await editableVersion()
   const b = await build(version, true)
   await api("PATCH", `/v1/appStoreVersions/${v.id}/relationships/build`, rel("builds", b.id))
-  const open = await api("GET", `/v1/reviewSubmissions?filter[app]=${APP}&filter[state]=READY_FOR_REVIEW&filter[platform]=IOS`)
+  const open = await api(
+    "GET",
+    `/v1/reviewSubmissions?filter[app]=${APP}&filter[state]=READY_FOR_REVIEW&filter[platform]=IOS`,
+  )
   const rs =
     open.data[0] ??
     (
@@ -140,7 +156,10 @@ async function submit(version: string) {
   const item = await api("POST", "/v1/reviewSubmissionItems", {
     data: {
       type: "reviewSubmissionItems",
-      relationships: { reviewSubmission: rel("reviewSubmissions", rs.id), appStoreVersion: rel("appStoreVersions", v.id) },
+      relationships: {
+        reviewSubmission: rel("reviewSubmissions", rs.id),
+        appStoreVersion: rel("appStoreVersions", v.id),
+      },
     },
   })
   if (!item.ok) return
