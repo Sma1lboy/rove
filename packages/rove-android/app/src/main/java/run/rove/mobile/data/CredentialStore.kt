@@ -23,20 +23,23 @@ class CredentialStore(context: Context) {
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
         }.generateKey()
     }
-    fun save(pairing: Pairing) {
+    fun saveSecret(prefKey: String, plaintext: String) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val encrypted = cipher.doFinal(wireJson.encodeToString(pairing).toByteArray(Charsets.UTF_8))
-        check(prefs.edit().putString("ciphertext", Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)).commit()) {
+        val encrypted = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
+        check(prefs.edit().putString(prefKey, Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)).commit()) {
             "Could not save pairing"
         }
     }
-    fun load(): Pairing? {
-        val encoded = prefs.getString("ciphertext", null) ?: return null
+    fun loadSecret(prefKey: String): String? {
+        val encoded = prefs.getString(prefKey, null) ?: return null
         val bytes = Base64.decode(encoded, Base64.NO_WRAP)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
             init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
         }
-        return wireJson.decodeFromString(String(cipher.doFinal(bytes.copyOfRange(12, bytes.size)), Charsets.UTF_8))
+        return String(cipher.doFinal(bytes.copyOfRange(12, bytes.size)), Charsets.UTF_8)
     }
+    fun removeSecret(prefKey: String) { check(prefs.edit().remove(prefKey).commit()) }
+    fun save(pairing: Pairing) = saveSecret("ciphertext", wireJson.encodeToString(pairing))
+    fun load(): Pairing? = loadSecret("ciphertext")?.let { wireJson.decodeFromString(it) }
     fun clear() { check(prefs.edit().clear().commit()) }
 }

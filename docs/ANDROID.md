@@ -1,12 +1,34 @@
 # Android client
 
-Rove for Android is a Kotlin and Jetpack Compose client in `packages/rove-android`. It speaks bridge protocol version 1, shared with [iOS](IOS.md), and makes no daemon, bridge, or iOS changes. The Mac owns tasks and PTYs; Android holds pairing credentials and transient screen state.
+Rove for Android (`packages/rove-android`) is a thin shell around the [web client](WEB.md), matching the [iOS client](IOS.md): pair it with a computer once, and it opens that computer's `rove --web` page full screen in an Android WebView. What you see and can do is the web client's phone layout (`narrow`), so task rows, terminals, diffs and settings match a browser with nothing native drawn on top. The computer stays the only place state lives.
 
-This draft implements pairing by paste, QR scan or deep link, task attention ordering, terminal tabs, a control-key row and line composer, image/PDF attachments, new engine tabs, branch and working-tree diffs, new tasks, two-step land/delete confirmations, local notifications, and the shared offline demo. The list header opens the same pages as iOS: inbox, settings (bridge, usage, engines, plugins, notifications, worktrees, activity, feedback, about), board, routines, GitHub issues, worktrees and conversation search. As on iOS, the board and GitHub issues show only while the Mac has the Kanban or Issues mod installed (`builtinMods.list`), and Settings → Plugins installs or removes them.
+Native in the app: the QR scanner, the list of paired computers (encrypted with Android Keystore), the microphone permission hold-to-talk needs (`RECORD_AUDIO`), file download sharing, Android back navigation, an offline demo bundle, and a retry screen for a computer that does not answer. Everything else is the page.
+
+## Pair and open
+
+1. On the computer run `rove --web` and open Settings → Connectors → Phone in its page: **Show QR code** pairs through Rove's hosted relay, with nothing else to set up ([WEB.md](WEB.md#through-an-encrypted-relay)). Other ways in: `--preset tailscale`, `--preset cf`, `--preset relay`, or `--host <LAN address>` ([WEB.md](WEB.md#security)).
+2. In the app, scan the QR code, paste a link, or open a `rove://pair?url=…` deep link. Any link the bridge prints works:
+
+   | Link | Opens |
+   | --- | --- |
+   | `http(s)://host[:port]/#token=…` (`open:`) | that page, as is; a bare address with no token signs in in the page (password, or `open` mode) |
+   | `https://<relay>/#code=…&token=…` (`--preset relay`) | the relay's loader page built into the app (`assets/demo-web/relay-shell.html`), shown at that address, so the relay only carries the encrypted tunnel; a retry after a failed connect fetches the relay's own copy |
+   | `ws(s)://host[:port]/?token=…[&preset=…]` (`pair:`) | `http(s)://host[:port]/#token=…` on the same host |
+   | `rove://pair?url=<percent-encoded link>` | the wrapped link; opens the app from another app |
+
+3. The app keeps the paired links encrypted in Android Keystore-backed preferences and loads the active one on every launch. The page keeps its own storage (`localStorage` and cookies) across launches as well.
+
+Pairing a second computer adds it to the list; pairing the same host and port again replaces its link. Computers paired through a relay share its address, so each one's pairing code keeps them apart. The list names each computer as its bridge does (the page sends `host:<name>` once connected). The session list shows the computer beside the `[ rove ]` wordmark: tap it (or hold two fingers on the page) for the list of computers, where you open another, forget one, or pair a new one. A computer that does not answer shows a native retry screen with copyable details and the same list. A phone paired with the earlier native Compose app keeps its computer automatically.
+
+Links to another site open in the system browser. Hold-to-talk asks for `RECORD_AUDIO` once and grants microphone capture only to the paired origin. File downloads from the page (`<a download>`, `blob:` exports, and HTTP downloads) open Android's share sheet via `FileProvider`. Android Back steps back in the page's history first and leaves the app at the root. Notifications are not wired up in the shell yet: the page's Web Push needs an installed PWA, which a WebView is not, and the shell does not open a second native socket.
+
+**try a demo** on the pairing screen opens a bundled offline `rove-web` build (`assets/demo-web/demo.html`, built by `./scripts/build-demo-web.sh`) served locally with network loads blocked, so Play review works without a computer. If those assets were not built before assembling, the button falls back to the bundled native Compose demo.
+
+The earlier native Compose task screens stay in the source, unused, behind a debug-only intent extra: `adb shell am start -n run.rove.mobile/.MainActivity --ez native_ui true`. Their unit tests and Paparazzi snapshots still run in `./scripts/verify.sh`. The protocol contract and legacy sections below describe those screens and the shared bridge protocol.
 
 ## Build
 
-Requirements: JDK 17, Node/npm, Android SDK platform 36, build-tools 35.0.0. Use the committed Gradle wrapper.
+Requirements: JDK 17, Node/npm, Bun (for `./scripts/build-demo-web.sh`), Android SDK platform 36, build-tools 35.0.0. Use the committed Gradle wrapper.
 
 ```sh
 cd packages/rove-android
@@ -17,7 +39,7 @@ export ANDROID_HOME=/path/to/android-sdk
 
 On macOS, `/usr/libexec/java_home -v 17` locates an installed JDK. On allen, use its installed JDK and SDK paths. Do not copy local signing keys or bridge credentials into the checkout.
 
-The build reads the iOS demo fixture from the sibling package and bundles the npm-locked terminal assets. Output: `app/build/outputs/apk/debug/app-debug.apk`.
+`./scripts/build-demo-web.sh` builds the offline `rove-web` demo and `relay-shell.html` into the gitignored `app/src/main/assets/demo-web/` directory (`verify.sh` runs it automatically when `bun` and `../rove-web/node_modules` are present). The build also reads the iOS demo fixture and bundles the npm-locked terminal assets for the legacy screens. Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Release build
 

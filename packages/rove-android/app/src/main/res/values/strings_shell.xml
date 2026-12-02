@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shell_pair_kicker">pair a computer</string>
+    <string name="shell_pair_title">open rove on your phone</string>
+    <string name="shell_pair_intro">Run rove --web on your computer, then scan the QR code it shows or paste the link it prints.</string>
+    <string name="shell_scan_qr">scan qr code</string>
+    <string name="shell_scan_prompt">Scan the rove --web QR code</string>
+    <string name="shell_or_paste">or paste the link</string>
+    <string name="shell_link_placeholder" translatable="false">http://host:7878/#token=…</string>
+    <string name="shell_paste">paste</string>
+    <string name="shell_connect">connect</string>
+    <string name="shell_try_demo">try a demo</string>
+    <string name="shell_privacy_policy">privacy policy</string>
+    <string name="shell_demo_status">demo · not connected to a computer</string>
+    <string name="shell_demo_connect">connect a computer</string>
+    <string name="shell_cant_reach">can\'t reach %1$s</string>
+    <string name="shell_cant_reach_hint">Is rove --web still running on that computer, and is this phone on the same network or tailnet?</string>
+    <string name="shell_retry">retry</string>
+    <string name="shell_computers">computers</string>
+    <string name="shell_computer_open">open</string>
+    <string name="shell_forget">forget</string>
+    <string name="shell_pair_another">+ pair another computer</string>
+    <string name="shell_two_finger_hint">Hold two fingers on the page to come back here.</string>
+    <string name="shell_details">details</string>
+    <string name="shell_hide_details">hide details</string>
+    <string name="shell_copy_details">copy details</string>
+    <string name="shell_copied">copied</string>
+    <string name="shell_detail_computer">computer</string>
+    <string name="shell_detail_error">error</string>
+    <string name="shell_detail_failed_at">failed at</string>
+    <string name="shell_detail_last_loaded">last loaded</string>
+    <string name="shell_detail_never">not since the app opened</string>
+    <string name="shell_err_empty">Paste or scan a pairing link first.</string>
+    <string name="shell_err_invalid_url">That doesn\'t look like a valid pairing link.</string>
+    <string name="shell_err_unsupported_scheme">Use an http://, https://, ws://, wss://, or rove:// link.</string>
+    <string name="shell_err_missing_token">The pairing link is missing its token.</string>
+    <string name="shell_err_unknown_preset">Unknown network preset in pairing link.</string>
+</resources>
