@@ -30,7 +30,7 @@ import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import { GroupActions } from "./ui/project-actions.tsx"
 import { CHILD_INDENT, FOLD_OPEN, FOLD_TOGGLE, RAIL_CURSOR, guideClass, projectHead } from "./ui/rail.ts"
 import { CHIPS, ROW_TITLE_RAIL, ROW_TITLE_RUNNING, rowClass } from "./ui/row.ts"
-import { StatusDots } from "./ui/status-dots.tsx"
+import { StatusOrb } from "./ui/status-orb.tsx"
 import { type SwipeAction, SwipeRow } from "./ui/swipe-row.tsx"
 
 export function RailRow(props: {
@@ -160,7 +160,7 @@ export function RailRow(props: {
         {task.startsAt && <StartsChip at={task.startsAt} />}
         <PrChip tasks={props.prTasks ?? [task]} onOpen={tip.hide} />
         {props.cloud && <CloudMark label={props.cloud} onOpen={tip.hide} />}
-        {!byEngine && <StatusDots status={status} />}
+        {!byEngine && <StatusOrb status={status} />}
       </span>
     </button>
   )

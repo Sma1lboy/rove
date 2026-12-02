@@ -1,4 +1,4 @@
-const scenes = ["orbit", "comet", "rings", "starlings"] as const
+const scenes = ["orbit", "moon", "comet", "ripple", "rings", "drape", "starlings"] as const
 export type SkyScene = (typeof scenes)[number]
 
 const KEY = "rove.web.lastSky"
