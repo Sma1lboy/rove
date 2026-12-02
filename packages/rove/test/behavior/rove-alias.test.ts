@@ -29,7 +29,7 @@ describe("rove CLI compatibility entry", () => {
   test("generates completions for rove rather than the legacy alias", () => {
     const result = runRove(["completions", "bash"], behavior)
     expect(result.code).toBe(0)
-    expect(result.stdout).toContain("complete -F _rove rove")
+    expect(result.stdout).toContain("complete -o default -F _rove rove")
   })
 
   test.each([
