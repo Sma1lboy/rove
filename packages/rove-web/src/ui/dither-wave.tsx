@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { reducedMotion } from "../ui.ts"
 import { DITHER_WAVE } from "./shell.ts"
 
@@ -15,8 +15,9 @@ function fresh(id: string, createdAt: string | undefined): boolean {
 
 export function DitherWave({ id, createdAt }: { id: string; createdAt?: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const [go] = useState(() => fresh(id, createdAt))
   useEffect(() => {
-    if (!fresh(id, createdAt)) return
+    if (!go) return
     played.add(id)
     const canvas = ref.current
     const ctx = canvas?.getContext("2d")
@@ -52,7 +53,10 @@ export function DitherWave({ id, createdAt }: { id: string; createdAt?: string }
       else ctx.clearRect(0, 0, w, h)
     }
     raf = requestAnimationFrame(frame)
-    return () => cancelAnimationFrame(raf)
-  }, [id, createdAt])
+    return () => {
+      cancelAnimationFrame(raf)
+      ctx.clearRect(0, 0, w, h)
+    }
+  }, [go, id])
   return <canvas ref={ref} className={DITHER_WAVE} />
 }

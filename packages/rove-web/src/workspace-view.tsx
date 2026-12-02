@@ -204,7 +204,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       {withBody(
         <div className={PANE} style={taskInk ? ({ "--task-ink": taskInk } as CSSProperties) : undefined}>
           {working && !chatOn && <FlowRing />}
-          {task && <DitherWave id={task.id} createdAt={task.createdAt} />}
+          {task && <DitherWave key={task.id} id={task.id} createdAt={task.createdAt} />}
           {!narrow && !task && !remoteTask && payload && payload.tasks.length + remote.length === 0 && (
             <WelcomePane model={model} />
           )}
