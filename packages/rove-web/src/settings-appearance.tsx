@@ -4,7 +4,7 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { type Mode, themeFor, themesFor } from "./prefs-theme.ts"
 import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
-import { RAIL_GROUPS, type RailGroup, railGroup, setRailGroup } from "./rail-group.ts"
+import { RAIL_GROUPS, RAIL_GROUP_LABEL, type RailGroup, railGroup, setRailGroup } from "./rail-group.ts"
 import { ts } from "./settings-copy.ts"
 import { RunningTitleSample, StatusMarkSample, WorkingBorderSample } from "./settings-preview.tsx"
 import { Choice, Group, Toggle } from "./settings-rows.tsx"
@@ -133,7 +133,7 @@ export function AppearanceSection({ model }: { model: AppModel }) {
           value={grouping}
           picks={RAIL_GROUPS.map((value) => ({
             value,
-            label: t(value === "state" ? "settings.appearance.railGroupState" : "settings.appearance.railGroupProject"),
+            label: t(RAIL_GROUP_LABEL[value]),
           }))}
           onPick={setRailGroup}
         />

@@ -1,6 +1,13 @@
 import { t } from "./i18n/index.ts"
 import { prefsStore, savePref } from "./prefs.ts"
-import { RAIL_GROUPS, type RailGroup, railGroup, setRailGroup } from "./rail-group.ts"
+import {
+  RAIL_GROUPS,
+  RAIL_GROUP_LABEL,
+  type RailGroup,
+  WORKSPACE_GROUPS,
+  railGroup,
+  setRailGroup,
+} from "./rail-group.ts"
 import { railViews, setWorkspaceView } from "./rail-views.ts"
 import { SORT_MODES, type SortMode } from "./rail.ts"
 import { createStore } from "./store.ts"
@@ -44,13 +51,11 @@ function viewMenu(workspace: string | undefined): MenuItem[] {
   const pickSort = (next: SortMode) =>
     workspace === undefined ? setRailSort(next) : setWorkspaceView(workspace, { sort: next })
   const groupLabel = (value: RailGroup) =>
-    own
-      ? t(value === "state" ? "rail.view.group.state" : "rail.view.group.none")
-      : t(value === "state" ? "settings.appearance.railGroupState" : "settings.appearance.railGroupProject")
+    own ? t(value === "state" ? "rail.view.group.state" : "rail.view.group.none") : t(RAIL_GROUP_LABEL[value])
   return [
     {
       label: t("rail.view.groupBy"),
-      children: RAIL_GROUPS.map((value) => ({
+      children: (own ? WORKSPACE_GROUPS : RAIL_GROUPS).map((value) => ({
         label: groupLabel(value),
         checked: group === value,
         run: () => pickGroup(value),

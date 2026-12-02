@@ -28,7 +28,7 @@ import { pickClick, pickEscape, pickRowMenu, railPick } from "./rail-pick.tsx"
 import { RoundRowView } from "./rail-round-row.tsx"
 import { RailRow } from "./rail-row.tsx"
 import { SearchChip } from "./rail-search.tsx"
-import { railStateRows, rowRepo, splitWorkspacesByState } from "./rail-states.ts"
+import { railLatestRows, railStateRows, rowRepo, splitWorkspacesByState } from "./rail-states.ts"
 import { inStatusBucket, useStatusFilter } from "./rail-status-filter.ts"
 import { railViews } from "./rail-views.ts"
 import { type NavRow, type RowFold, type SortMode, foldProjects, railRows } from "./rail.ts"
@@ -78,7 +78,8 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
   const filters = useRailFilters()
   const moving = useStore(moveMode)
   const picked = useStore(railPick).ids
-  const byState = useStore(railGroup) === "state"
+  const grouping = useStore(railGroup)
+  const byState = grouping !== "project"
   const views = useStore(railViews)
   const build = (query: string) => {
     const input = {
@@ -90,6 +91,7 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
       fold: { ...filters.hand, selectedId: selectedId ?? undefined },
       views,
     }
+    if (grouping === "latest") return railLatestRows(input)
     if (byState) return railStateRows(input)
     const built = railRows(input)
     return { ...built, rows: splitWorkspacesByState(built.rows, views, byId) }
@@ -369,7 +371,7 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
       data={{
         unreadCount: unread,
         taskCount: tasks.length + remoteTasks.length,
-        groupBy: byState ? "state" : "project",
+        groupBy: grouping === "state" ? "state" : "project",
         sortBy: filters.sort,
         folded,
         narrow,

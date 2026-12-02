@@ -12,7 +12,7 @@ export const moveMode = createStore(false)
 export function setMoveMode(on: boolean): void {
   const views = Object.values(railViews.get())
   const custom = views.some((view) => (view.sort ?? "default") !== "default" || view.group === "state")
-  if (on && (railSort.get() !== "default" || railGroup.get() === "state" || custom)) {
+  if (on && (railSort.get() !== "default" || railGroup.get() !== "project" || custom)) {
     setRailSort("default")
     setRailGroup("project")
     clearWorkspaceViews()

@@ -79,6 +79,39 @@ function stateGroups(tasks: readonly TaskRow[], input: RailInput): ProjectGroup[
   })
 }
 
+export function latestAt(task: TaskRow): number {
+  return task.activity?.since ?? (Date.parse(task.updatedAt ?? "") || 0)
+}
+
+function latestGroup(tasks: readonly TaskRow[]): ProjectGroup {
+  const { children, nested } = indexChildren([{ repo: "", label: "", tasks: [...tasks] }])
+  const newest = new Map<string, number>()
+  const walk = (task: TaskRow): number => {
+    const known = newest.get(task.id)
+    if (known !== undefined) return known
+    newest.set(task.id, latestAt(task))
+    const at = Math.max(latestAt(task), ...(children.get(task.id) ?? []).map(walk))
+    newest.set(task.id, at)
+    return at
+  }
+  for (const task of tasks) if (!nested.has(task.id)) walk(task)
+  const rank = (task: TaskRow) => newest.get(task.id) ?? latestAt(task)
+  const ordered = [...tasks].sort(
+    (a, b) => (a.pinned ? 0 : 1) - (b.pinned ? 0 : 1) || rank(b) - rank(a) || a.id.localeCompare(b.id),
+  )
+  return { repo: "", label: "", key: `${KEY_PREFIX}latest`, tasks: ordered }
+}
+
+export function railLatestRows(input: RailInput): { rows: NavRow[]; groups: ProjectGroup[] } {
+  const known = new Set(input.machines.map((machine) => machine.alias))
+  const tasks = [
+    ...input.tasks.filter((task) => !task.routine),
+    ...input.remote.filter((task) => !task.routine && task.machine !== undefined && known.has(task.machine.id)),
+  ]
+  const rows = navRows([latestGroup(tasks)], input.query, input.fold).filter((row) => row.kind !== "project")
+  return { rows, groups: [] }
+}
+
 export function railStateRows(input: RailInput): { rows: NavRow[]; groups: ProjectGroup[] } {
   const known = new Set(input.machines.map((machine) => machine.alias))
   const tasks = [
