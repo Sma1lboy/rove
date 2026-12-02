@@ -7,8 +7,8 @@ import { attemptLabels, roundKey, roundTitle, roundsAmong } from "./rail-rounds.
 import type { RailState } from "./rail-states.ts"
 import type { WorkspaceViews } from "./rail-views.ts"
 
-export type SortMode = "default" | "recent" | "attention" | "name"
-export const SORT_MODES: readonly SortMode[] = ["default", "recent", "attention", "name"]
+export type SortMode = "default" | "recent" | "activity" | "attention" | "name"
+export const SORT_MODES: readonly SortMode[] = ["default", "recent", "activity", "attention", "name"]
 
 export interface ProjectGroup {
   readonly repo: string
@@ -89,6 +89,9 @@ const stamp = (iso: string | undefined): number => {
 const taskTime = (task: TaskRow): number => stamp(task.updatedAt ?? task.createdAt)
 const createdTime = (task: TaskRow): number => stamp(task.createdAt)
 const compareNewest = (a: TaskRow, b: TaskRow): number => createdTime(b) - createdTime(a) || b.id.localeCompare(a.id)
+const activityTime = (task: TaskRow): number => task.activity?.since ?? taskTime(task)
+const compareActivity = (a: TaskRow, b: TaskRow): number =>
+  activityTime(b) - activityTime(a) || b.id.localeCompare(a.id)
 const compareRecent = (a: TaskRow, b: TaskRow): number => taskTime(b) - taskTime(a) || b.id.localeCompare(a.id)
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" })
 const compareName = (a: TaskRow, b: TaskRow): number =>
@@ -98,6 +101,7 @@ const compareAttention = (a: TaskRow, b: TaskRow): number => a.rank - b.rank || 
 const COMPARE: Record<SortMode, ((a: TaskRow, b: TaskRow) => number) | null> = {
   default: null,
   recent: compareNewest,
+  activity: compareActivity,
   attention: compareAttention,
   name: compareName,
 }
@@ -294,7 +298,7 @@ function connectorLabel(project: ProjectGroup): string | null {
   return id === "weixin" || id === "lark" || id === "inbox" ? t(`rail.connector.${id}`) : null
 }
 
-const newest = (group: ProjectGroup): number => Math.max(0, ...group.tasks.map(createdTime))
+const newest = (group: ProjectGroup, time = createdTime): number => Math.max(0, ...group.tasks.map(time))
 
 interface Part {
   readonly group: ProjectGroup
@@ -359,6 +363,7 @@ export function railRows(input: RailInput): { rows: NavRow[]; groups: ProjectGro
   )
   const labelled = projects.map((project) => ({ ...project, label: labels.get(project) ?? project.label }))
   if (input.sort === "recent") labelled.sort((a, b) => newest(b) - newest(a))
+  if (input.sort === "activity") labelled.sort((a, b) => newest(b, activityTime) - newest(a, activityTime))
   if (input.sort === "name") labelled.sort((a, b) => collator.compare(a.label, b.label))
   const connector = (project: Project): number => Number(project.tasks.some((task) => task.connector !== undefined))
   labelled.sort((a, b) => connector(a) - connector(b))

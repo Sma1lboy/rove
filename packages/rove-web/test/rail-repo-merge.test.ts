@@ -119,3 +119,17 @@ test("a Windows machine's project is headed by its folder name", async () => {
   const { projectLabel } = await import("../src/rail-labels.ts")
   expect(projectLabel("C:\\Users\\me\\Downloads\\FactoryWeb", [])).toBe("FactoryWeb")
 })
+
+test("Latest activity puts the session with the newest status change, and its project, first", () => {
+  const old = { createdAt: "2026-01-01T00:00:00Z" }
+  const fresh = { createdAt: "2026-03-01T00:00:00Z" }
+  const touched = { ...old, activity: { since: Date.parse("2026-04-01T00:00:00Z") } } as Partial<TaskRow>
+  const tasks = [task("b-new", "/w/b", fresh), task("a-new", "/w/a", fresh), task("a-old", "/w/a", touched)]
+  expect(railRows({ ...base, sort: "activity", tasks, remote: [], machines }).rows.map((row) => row.id)).toEqual([
+    "project:/w/a",
+    "a-old",
+    "a-new",
+    "project:/w/b",
+    "b-new",
+  ])
+})

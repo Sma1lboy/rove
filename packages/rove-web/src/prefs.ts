@@ -1,5 +1,6 @@
 import type { BridgeClient } from "./bridge.ts"
 import { locale } from "./i18n/index.ts"
+import type { SortMode } from "./rail.ts"
 import { createStore, useStore } from "./store.ts"
 import { toast } from "./ui.ts"
 
@@ -21,7 +22,7 @@ export interface Prefs {
   readonly statusMarkNoticeSeen: boolean
   readonly statusGlyph: "dots" | "moon"
   readonly sessionWave: boolean
-  readonly railSort: "default" | "recent" | "attention" | "name"
+  readonly railSort: SortMode
   readonly railGroup: "project" | "state" | "latest"
   readonly toast: boolean
   readonly sound: boolean
