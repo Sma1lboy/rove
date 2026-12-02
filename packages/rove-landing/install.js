@@ -62,3 +62,31 @@
   if (/Windows/i.test(navigator.userAgent || '')) select.value = 'windows';
   render();
 })();
+(function () {
+  var desk = document.getElementById('desk');
+  if (!desk) return;
+  var copy = {
+    en: { mac: 'Download the desktop app for macOS', windows: 'Download the desktop app for Windows', linux: 'Download the desktop app for Linux', android: 'Download the Android app', other: 'other platforms' },
+    zh: { mac: '下载 macOS 桌面版', windows: '下载 Windows 桌面版', linux: '下载 Linux 桌面版', android: '下载 Android app', other: '其他平台' },
+  };
+  var REL = 'https://github.com/Sma1lboy/rove/releases/download/';
+  var FILE = { mac: 'desktop/Rove-mac-arm64.dmg', windows: 'desktop/Rove-win-x64.exe', linux: 'desktop/Rove-linux-x86_64.AppImage', android: 'android/Rove-android.apk' };
+  var ua = navigator.userAgent || '';
+  var kind = /Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/i.test(ua) ? null
+    : /Windows/i.test(ua) ? 'windows' : /Linux|X11/i.test(ua) ? 'linux' : 'mac';
+  if (!kind) { desk.hidden = true; return; }
+  var link = document.getElementById('deskDl');
+  link.href = REL + FILE[kind];
+  if (kind === 'mac' && navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+    navigator.userAgentData.getHighEntropyValues(['architecture']).then(function (v) {
+      if (v.architecture === 'x86') link.href = REL + 'desktop/Rove-mac-x64.dmg';
+    }, function () {});
+  }
+  function render() {
+    var w = document.documentElement.lang === 'zh-CN' ? copy.zh : copy.en;
+    document.getElementById('deskLabel').textContent = w[kind];
+    document.getElementById('deskOther').textContent = w.other;
+  }
+  document.addEventListener('rove:language', render);
+  render();
+})();
