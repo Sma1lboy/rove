@@ -243,7 +243,7 @@ The app is a developer tool showing the user's own coding sessions with no bundl
 
 Shoot them on an iPhone 17 Pro Max simulator: run `SHOT_DIR=<dir> SIM=<udid> scripts/shot-watcher.sh`, then `TEST_RUNNER_ROVE_SHOT_DIR=<dir> xcodebuild … -only-testing:RoveMobileUITests/AppStoreShotsTests test`. The test shoots six pages (list, session, diff, inbox, routines, new task).
 
-Capture note: in built-in demo mode (`try a demo` / `先看看`), the top bar renders `demo · not connected to a computer` (`演示 · 未连接电脑`). Either frame/crop around that strip in your screenshot templates, or capture the same fixture against a live local `rove --web` run so the strip is absent. Capture EN with locale `en` and ZH-Hans with locale `zh`.
+The test launches with `-hideDemoStrip`, so the `demo · not connected to a computer` strip is not in the captures. Upload with `bun scripts/asc.ts shots <en dir> <zh dir>`; the whole release flow is the `app-release` skill.
 
 ### Shot 1 — Session list
 - **Demo screen to capture:** Tap **try a demo** (`先看看`) on the pairing screen; capture the initial session list showing `payments-api` (`Verify refund webhook signatures` waiting on you, `Retry failed charges` PR #231 passing, `Document idempotency keys` PR #229, `Add pagination to invoices` running) and `marketing-site` (`Fix layout shift on the pricing page`), plus the bottom bar (Settings/Inbox capsule + **New task**).
