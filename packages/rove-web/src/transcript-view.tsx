@@ -193,7 +193,7 @@ export function TranscriptView({
   show?: TranscriptShow
   footer?: ReactNode
 }) {
-  useLocale()
+  const locale = useLocale()
   const loader = useTranscript(model, task.id, active)
   const loadedHere = useRef(loader.state.kind === "loading")
   if (loader.state.kind === "loading") loadedHere.current = true
@@ -234,7 +234,10 @@ export function TranscriptView({
     entries,
     transcript: ready?.transcript ?? null,
   })
-  const settled = from === null ? entries : entries.filter((entry) => entry.index < from)
+  const settled = useMemo(
+    () => (from === null ? entries : entries.filter((entry) => entry.index < from)),
+    [entries, from],
+  )
 
   const scrollTo = (index: number) => {
     pinned.current = false
@@ -296,11 +299,28 @@ export function TranscriptView({
     return () => clearTimeout(timer)
   }, [flash])
 
-  const copy = (entry: Entry) =>
-    void navigator.clipboard.writeText(entryCopyText(entry, failed)).then(
-      () => toast(t("transcript.copied")),
-      () => toast(t("menu.copyFailed"), "error"),
-    )
+  // biome-ignore lint/correctness/useExhaustiveDependencies: EntryView reads the locale through t()
+  const historyOutlivesScreenRepaints = useMemo(() => {
+    const copy = (entry: Entry) =>
+      void navigator.clipboard.writeText(entryCopyText(entry, failed)).then(
+        () => toast(t("transcript.copied")),
+        () => toast(t("menu.copyFailed"), "error"),
+      )
+    return settled.map((entry) => (
+      <EntryView
+        key={entry.index}
+        model={model}
+        entry={entry}
+        failed={failed}
+        outputs={outputs}
+        ended={ended}
+        thinking={thinking.get(entry.index)}
+        show={show}
+        flash={flash === entry.index}
+        onCopy={() => copy(entry)}
+      />
+    ))
+  }, [settled, model, failed, outputs, ended, thinking, show, flash, locale])
 
   if (state.kind === "loading")
     return (
@@ -360,20 +380,7 @@ export function TranscriptView({
           </p>
         )}
         {entries.length === 0 && !screen && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>}
-        {settled.map((entry) => (
-          <EntryView
-            key={entry.index}
-            model={model}
-            entry={entry}
-            failed={failed}
-            outputs={outputs}
-            ended={ended}
-            thinking={thinking.get(entry.index)}
-            show={show}
-            flash={flash === entry.index}
-            onCopy={() => copy(entry)}
-          />
-        ))}
+        {historyOutlivesScreenRepaints}
         {liveThread}
       </div>
       {footer ? (
