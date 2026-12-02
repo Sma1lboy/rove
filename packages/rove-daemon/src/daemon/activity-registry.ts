@@ -126,7 +126,10 @@ export class DaemonActivityRegistry {
           hook,
           effective: {
             state,
-            at,
+            at:
+              prevTab?.effective.state === state && !(kind === "turn-start" && programAt === undefined)
+                ? prevTab.effective.at
+                : at,
             source: "hook",
             ...(detail ? { detail } : {}),
             ...(tabVendor ? { vendor: tabVendor } : {}),
