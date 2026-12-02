@@ -214,7 +214,7 @@ async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; o
     } else if (version) out.push(`         build: v${version}`)
     if (isForeignDaemonHome(typeof daemon.homeDir === "string" ? daemon.homeDir : undefined, homeDir())) {
       out.push(`         ⚠ foreign home: daemon serves ${String(daemon.homeDir)}, you are reading ${homeDir()}`)
-      out.push(`         → clear ROVE_HOME_DIR/ROVE_HOME_DIR, then \`${CLI_NAME} daemon restart\``)
+      out.push(`         → clear ROVE_HOME_DIR, then \`${CLI_NAME} daemon restart\``)
     }
     const snapshot = await requestIfReachable<InspectSnapshot>(daemonSocket, "debug.inspect")
     const tabs = snapshot?.activity?.tabs

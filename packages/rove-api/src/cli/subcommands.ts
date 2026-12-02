@@ -18,6 +18,7 @@ export const TOP_LEVEL_SUBCOMMANDS = [
   "theme",
   "skill",
   "plugin",
+  "web",
   "feedback",
   "update",
 ] as const

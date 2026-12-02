@@ -39,6 +39,7 @@ export function topLevelUsage(cliName: ProductCliName = ROVE_PRODUCT_NAME): stri
     `  theme <verb>            Manage user themes ${verbs("theme")}`,
     `  skill <verb>            Install the ${cliName} agent skill ${verbs("skill")}`,
     `  plugin <verb>           Install and run plugins ${verbs("plugin")}`,
+    "  web [bridge flags]      Serve the browser client on 127.0.0.1 and print its link",
     "  feedback                File a GitHub issue on the Rove repo",
     `  update [version|channel|list]   Self-update ${cliName}, switch channel, or list versions`,
     "",
@@ -46,6 +47,6 @@ export function topLevelUsage(cliName: ProductCliName = ROVE_PRODUCT_NAME): stri
     "  -v, --version           Print version",
     "  -h, --help              Print this help",
     "  --skill                 Print the agent skill file and exit",
-    "  --web [bridge flags]    Serve the browser client on 127.0.0.1 and print its link",
+    "  --web [bridge flags]    Alias for `web`",
   ].join("\n")
 }

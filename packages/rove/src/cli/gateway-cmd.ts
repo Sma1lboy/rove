@@ -356,11 +356,12 @@ export async function runGatewaySubcommand(argv: readonly string[], deps: Gatewa
     const existing = loadProviderGatewayConfig().providers.find((p) => p.id === id)
     const { removed } = removeGatewayProvider(id)
     if (!removed) return fail(`provider "${id}" not found`, 1)
-    if (purgeKey) {
-      deleteGatewayProviderKey(id, { account: existing?.keychainAccount, deps: credDeps })
-    }
+    const purged = purgeKey
+      ? deleteGatewayProviderKey(id, { account: existing?.keychainAccount, deps: credDeps })
+      : false
     await reloadDaemonBestEffort(daemonRequest)
-    out.write(`removed provider "${id}"${purgeKey ? " (purged keychain entry)" : ""}\n`)
+    const note = purgeKey ? (purged ? " (purged keychain entry)" : " (no keychain entry purged)") : ""
+    out.write(`removed provider "${id}"${note}\n`)
     return
   }
 

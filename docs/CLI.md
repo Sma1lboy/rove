@@ -89,10 +89,10 @@ them, and a finished `rove update` says so:
 ```bash
 rove            # the TUI (first run: onboarding wizard)
 rove .          # open a directory as a task, the `code .` gesture
-rove --web      # serve the browser client on 127.0.0.1 and print its link
+rove web        # serve the browser client on 127.0.0.1 and print its link (alias: rove --web)
 ```
 
-`rove --web` takes the bridge's flags (`--port`, `--preset`, `--rotate-token`);
+`rove web` (also spelled `rove --web`) takes the bridge's flags (`--port`, `--preset`, `--rotate-token`);
 see [WEB.md](WEB.md). `rove --web --install` keeps it running as a login
 service (launchd on macOS, systemd on Linux) so a paired phone reaches this
 computer with no terminal open; `--stop` / `--start` stop and start it,
@@ -132,6 +132,7 @@ Commands:
   theme <verb>            Manage user themes (list|add|import|remove)
   skill <verb>            Install the rove agent skill (install|status|print)
   plugin <verb>           Install and run plugins (install|link|list|search|…)
+  web [bridge flags]      Serve the browser client on 127.0.0.1 and print its link
   feedback                File a GitHub issue on the Rove repo
   update [version|channel|list]   Self-update rove, switch channel, or list versions
 
@@ -139,7 +140,7 @@ Options:
   -v, --version           Print version
   -h, --help              Print this help
   --skill                 Print the agent skill file and exit
-  --web [bridge flags]    Serve the browser client on 127.0.0.1 and print its link
+  --web [bridge flags]    Alias for `web`
 ```
 
 Bare `rove version` and `rove help` work too, as spelled-out forms of the

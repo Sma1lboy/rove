@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs"
+import { setTimeout as delay } from "node:timers/promises"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import type { ChatConnector } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
 import { cancelAllLogins } from "@sma1lboy/rove-core/github/login.ts"
@@ -100,14 +102,20 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
   }
 
   if (command === "status") {
+    const asJson = argvHasFlag(flags, "--json")
     const client = new RoveDaemonClient(socketPath)
     try {
       const status = await client.request<Record<string, unknown>>("daemon.status")
       console.log(JSON.stringify({ ...status, relayPreamble: true }, null, 2))
     } catch {
       const pid = await readPidFile(pidPath)
-      if (pid) console.log(`${CLI_NAME} daemon: no daemon socket at ${socketPath} (stale pidfile pid=${pid})`)
-      else console.log(`${CLI_NAME} daemon: no daemon running at ${socketPath}`)
+      if (asJson) {
+        console.log(JSON.stringify({ running: false, socketPath, stalePid: pid ?? null }, null, 2))
+      } else if (pid) {
+        console.log(`${CLI_NAME} daemon: no daemon socket at ${socketPath} (stale pidfile pid=${pid})`)
+      } else {
+        console.log(`${CLI_NAME} daemon: no daemon running at ${socketPath}`)
+      }
       process.exitCode = 1
     } finally {
       client.close()
@@ -117,13 +125,21 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
 
   if (command === "stop") {
     const client = new RoveDaemonClient(socketPath)
+    let requested = false
     try {
       await client.request("daemon.stop")
-      console.log(`${CLI_NAME} daemon: stop requested`)
+      requested = true
     } catch {
       console.log(`${CLI_NAME} daemon: no daemon running at ${socketPath}`)
     } finally {
       client.close()
+    }
+    if (requested) {
+      const deadline = Date.now() + 3_000
+      while (existsSync(socketPath) && Date.now() < deadline) {
+        await delay(25)
+      }
+      console.log(`${CLI_NAME} daemon: stop requested`)
     }
     return
   }

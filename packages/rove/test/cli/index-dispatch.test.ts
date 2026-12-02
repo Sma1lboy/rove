@@ -12,6 +12,7 @@ const spies = vi.hoisted(() => ({
   doctor: vi.fn(async () => {}),
   reset: vi.fn(async () => {}),
   skill: vi.fn(async () => {}),
+  web: vi.fn(async () => {}),
   hook: vi.fn(async () => {}),
   addRemote: vi.fn(async () => {}),
   openDirectory: vi.fn(async () => {}),
@@ -30,6 +31,7 @@ vi.mock("../../src/cli/daemon-cmd.ts", () => ({ runDaemonSubcommand: spies.daemo
 vi.mock("../../src/cli/doctor-cmd.ts", () => ({ runDoctorSubcommand: spies.doctor }))
 vi.mock("../../src/cli/reset-cmd.ts", () => ({ runResetSubcommand: spies.reset }))
 vi.mock("../../src/cli/skill-cmd.ts", () => ({ runSkillSubcommand: spies.skill }))
+vi.mock("../../src/cli/web-cmd.ts", () => ({ runWebSubcommand: spies.web }))
 vi.mock("@sma1lboy/rove-api/cli/hook-cmd.ts", () => ({ runHookSubcommand: spies.hook }))
 vi.mock("../../src/cli/add-remote.ts", () => ({ runAddRemote: spies.addRemote }))
 vi.mock("../../src/cli/open-dir-cmd.ts", async (importOriginal) => ({
@@ -96,6 +98,12 @@ describe("public subcommand routing", () => {
   test.each([".", "..", "./x", "/abs/path", "~/x"])("rove %s routes to open-directory", async (arg) => {
     await runCli(arg)
     expect(spies.openDirectory).toHaveBeenCalledWith(arg)
+    expect(exitSpy).not.toHaveBeenCalled()
+  })
+
+  test("rove web routes identically to rove --web", async () => {
+    await runCli("web", "--port", "8080")
+    expect(spies.web).toHaveBeenCalledWith(["--port", "8080"])
     expect(exitSpy).not.toHaveBeenCalled()
   })
 

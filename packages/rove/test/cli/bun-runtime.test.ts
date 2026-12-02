@@ -35,6 +35,15 @@ describe("bunCandidates", () => {
     expect(candidates).toContain("/lib/node_modules/@sma1lboy/bun/bin/bun")
   })
 
+  it("deduplicates identical paths across PATH, BUN_INSTALL, and ~/.bun", () => {
+    const candidates = bunCandidates({
+      platform: "linux",
+      home: "/home/dev",
+      env: { PATH: "/home/dev/.bun/bin:/usr/bin", BUN_INSTALL: "/home/dev/.bun" },
+    })
+    expect(candidates).toEqual(["/home/dev/.bun/bin/bun", "/usr/bin/bun"])
+  })
+
   it("looks for bun.exe on Windows and accepts USERPROFILE as the home", () => {
     const candidates = bunCandidates({ platform: "win32", env: { Path: "C:\\tools", USERPROFILE: "C:\\Users\\dev" } })
 

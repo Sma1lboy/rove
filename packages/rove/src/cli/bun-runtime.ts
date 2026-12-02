@@ -94,7 +94,7 @@ export function bunCandidates(lookup: BunLookup = {}): string[] {
     candidates.push(join(launcherDir, "..", "..", "node_modules", "bun", "bin", binary))
     candidates.push(join(launcherDir, "..", "..", "..", "bun", "bin", binary))
   }
-  return candidates
+  return [...new Set(candidates)]
 }
 
 export function resolveBunBinary(lookup: BunLookup = {}): string | null {
@@ -220,11 +220,17 @@ export function exitCodeOf(result: Pick<SpawnSyncReturns<Buffer>, "status" | "si
 
 const SIGNAL_NUMBERS: Record<string, number> = { SIGINT: 2, SIGQUIT: 3, SIGKILL: 9, SIGTERM: 15 }
 
-export function relaunchWithBun(bun: string, entry: string, argv: readonly string[], spawn: Spawn = spawnSync): number {
+export function relaunchWithBun(
+  bun: string,
+  entry: string,
+  argv: readonly string[],
+  spawn: Spawn = spawnSync,
+  cliName: string = ROVE_PRODUCT_NAME,
+): number {
   const result = spawn(bun, [entry, ...argv], { stdio: "inherit" })
   if (result.error) {
     process.stderr.write(
-      `rove: could not start Bun at ${bun}: ${result.error.message}. Check that this path is executable, or reinstall Bun from https://bun.sh.\n`,
+      `${cliName}: could not start Bun at ${bun}: ${result.error.message}. Check that this path is executable, or reinstall Bun from https://bun.sh.\n`,
     )
     return 1
   }

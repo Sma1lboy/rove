@@ -87,6 +87,19 @@ async function readStdinPayload(): Promise<Record<string, unknown>> {
 
 export async function runHookSubcommand(argv: readonly string[]): Promise<void> {
   const [verb, ...rest] = argv
+  if (verb === "--help" || verb === "-h" || verb === "help") {
+    process.stdout.write(
+      [
+        "Usage: rove hook <cleanup|setup>",
+        "",
+        "User-facing hook maintenance (activity verbs are invoked internally by engines):",
+        "  cleanup   Remove settings-managed activity hooks after an engine plugin takes over",
+        "  setup     Deprecated no-op that cleans up legacy WorktreeCreate sync hooks",
+        "",
+      ].join("\n"),
+    )
+    return
+  }
   if (verb === "setup") {
     await runHookSetup(rest)
     return
@@ -217,19 +230,24 @@ async function cleanupWorktreeSyncHook(): Promise<void> {
 }
 
 async function runHookCleanup(): Promise<void> {
-  const claude = activityHookAdapters().find((a) => a.vendor === "claude")
-  const path = claude?.globalSettingsPath()
-  if (!claude || !path) {
-    process.stdout.write("rove hook cleanup: no Claude hook adapter — nothing to do.\n")
+  const managed = activityHookAdapters().filter((a) => a.externallyManagedHooks !== undefined)
+  const cleanedPaths: string[] = []
+  for (const adapter of managed) {
+    const path = adapter.globalSettingsPath()
+    if (!path) continue
+    await adapter.removeActivityHooks(path)
+    await adapter.removeWorktreeWatchHook(path)
+    cleanedPaths.push(path)
+  }
+  if (cleanedPaths.length === 0) {
+    process.stdout.write("rove hook cleanup: no externally managed engine hook adapter — nothing to do.\n")
     return
   }
-  await claude.removeActivityHooks(path)
-  await claude.removeWorktreeWatchHook(path)
   process.stdout.write(
     [
-      `rove hook cleanup: removed Rove's settings-managed hooks from ${path}.`,
+      `rove hook cleanup: removed Rove's settings-managed hooks from ${cleanedPaths.join(", ")}.`,
       "Only Rove's own entries were touched; your other hooks are intact.",
-      "The Claude Code plugin's hooks.json now carries these events (if the plugin",
+      "The engine plugin's hooks now carry these events (if the plugin",
       "is not installed, the next Rove launch reinstalls the settings-managed set).",
       "",
     ].join("\n"),

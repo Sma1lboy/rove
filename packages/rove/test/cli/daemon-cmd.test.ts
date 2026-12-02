@@ -133,6 +133,14 @@ describe("rove daemon status", () => {
     expect(process.exitCode).toBeUndefined()
   })
 
+  it("prints JSON when --json is passed and the daemon is not running", async () => {
+    mocks.daemonRequest.mockRejectedValue(new Error("ECONNREFUSED"))
+    writeFileSync(join(home, ".rove", "daemon.pid"), "4242", "utf8")
+    await runDaemonSubcommand(["status", "--json"])
+    expect(JSON.parse(output())).toMatchObject({ running: false, stalePid: 4242 })
+    expect(process.exitCode).toBe(1)
+  })
+
   it("reports a stale pidfile and sets exitCode 1 when the socket doesn't answer", async () => {
     mocks.daemonRequest.mockRejectedValue(new Error("ECONNREFUSED"))
     writeFileSync(join(home, ".rove", "daemon.pid"), "4242", "utf8")
