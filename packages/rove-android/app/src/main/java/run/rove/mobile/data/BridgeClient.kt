@@ -15,6 +15,8 @@ sealed interface Connection {
     data class Failed(val reason: String) : Connection
 }
 
+private val SEND_ON_RECONNECT = setOf("task.spawn", "task.create", "task.openScratch")
+
 // All methods and callbacks are serialized on the owning Main scope.
 class BridgeClient(private val scope: CoroutineScope,
                    private val client: OkHttpClient = OkHttpClient.Builder()
@@ -132,6 +134,10 @@ class BridgeClient(private val scope: CoroutineScope,
 
     suspend fun request(op: String, args: JsonObject = JsonObject(emptyMap())): JsonObject {
         demo?.let { return it.answer(op, args) }
+        if (op in SEND_ON_RECONNECT && state.value !is Connection.Connected) {
+            val settled = state.first { it is Connection.Connected || it is Connection.Disconnected || it is Connection.Failed }
+            if (settled !is Connection.Connected) throw BridgeFailure("DISCONNECTED", "Not connected")
+        }
         val ws = socket ?: throw BridgeFailure("DISCONNECTED", "Not connected")
         val id = nextId++
         val reply = CompletableDeferred<JsonObject>()
