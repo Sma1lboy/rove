@@ -162,6 +162,10 @@ Note: App Store Connect hides the "What's New in This Version" field on an initi
 
 ---
 
+China mainland is left out of availability: it needs a generative-AI filing and an ICP number before an AI app can ship there (App Compliance lists both as missing).
+
+---
+
 ## 3. App Privacy ("Nutrition Label")
 
 **Expected App Store Connect result:** **Data Not Collected** (`不收集数据`).
