@@ -237,7 +237,7 @@ The app is a developer tool showing the user's own coding sessions with no bundl
 
 ## 6. Screenshot captions (5 shots, iPhone 6.9")
 
-Shoot them on an iPhone 17 Pro Max simulator: run `SHOT_DIR=<dir> SIM=<udid> scripts/shot-watcher.sh`, then `TEST_RUNNER_ROVE_SHOT_DIR=<dir> xcodebuild … -only-testing:RoveMobileUITests/AppStoreShotsTests test`. The 1.0 set was uploaded without captions.
+Shoot them on an iPhone 17 Pro Max simulator: run `SHOT_DIR=<dir> SIM=<udid> scripts/shot-watcher.sh`, then `TEST_RUNNER_ROVE_SHOT_DIR=<dir> xcodebuild … -only-testing:RoveMobileUITests/AppStoreShotsTests test`. The test shoots six pages (list, session, diff, inbox, routines, new task).
 
 Capture note: in built-in demo mode (`try a demo` / `先看看`), the top bar renders `demo · not connected to a computer` (`演示 · 未连接电脑`). Either frame/crop around that strip in your screenshot templates, or capture the same fixture against a live local `rove --web` run so the strip is absent. Capture EN with locale `en` and ZH-Hans with locale `zh`.
 

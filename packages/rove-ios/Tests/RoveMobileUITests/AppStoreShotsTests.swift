@@ -56,12 +56,22 @@ final class AppStoreShotsTests: XCTestCase {
         tap("Tasks")
         tap("inbox")
         shot("4-inbox")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+
+        relaunch()
+        tap("Routines")
+        shot("5-routines")
+
+        relaunch()
         tap("new task")
         let tip = app.buttons["Continue"]
         if tip.waitForExistence(timeout: 3) { tip.tap() }
         app.textViews.firstMatch.typeText("Add rate limiting to the refunds endpoint")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
-        shot("5-new-task")
+        shot("6-new-task")
+    }
+
+    private func relaunch() {
+        app.terminate()
+        launchDemo()
     }
 }
