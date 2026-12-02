@@ -56,8 +56,8 @@ These files live on one release, `desktop`, that is updated in place. A push to 
 that touches `packages/rove-desktop` replaces the Windows and Linux files from CI. The
 macOS files are replaced by the **Desktop macOS release** workflow, started by hand from the
 Actions tab (`gh workflow run desktop-mac.yml`). It runs from `main` in the `release-mac`
-environment, which holds the Developer ID certificate and App Store Connect key as secrets and
-waits for the owner's approval before it starts.
+environment, which holds the Developer ID certificate and App Store Connect key as secrets. Only
+`main` can deploy to it; starting the workflow is the approval, and it runs at once.
 
 On a Mac that holds the certificate, the same script runs locally:
 

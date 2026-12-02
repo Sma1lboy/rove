@@ -1,6 +1,6 @@
 # The macOS desktop dmgs: scripts/release-mac.sh on a hosted Mac, run by hand from the Actions tab.
-# The signing secrets live only on the `release-mac` environment, which runs from main and waits for
-# the owner's approval, so nobody else's run or branch can reach the Developer ID key.
+# The signing secrets live only on the `release-mac` environment, which only main can deploy to, so no
+# other branch can reach the Developer ID key. Starting the workflow is the approval; it runs at once.
 
 name: Desktop macOS release
 
