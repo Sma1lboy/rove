@@ -66,7 +66,7 @@ async function setup(width = 120, height = 48) {
 
 describe("appearance choices", () => {
   const cases = [
-    { row: 3, key: "theme.dark", next: "conductor", label: "Dark theme" },
+    { row: 4, key: "theme.dark", next: "conductor", label: "Dark theme" },
     { row: 5, key: "transparentBackground", next: true, label: "Transparent background" },
     { row: 8, key: "sidebar.foldStyle", next: "initials", label: "Folded task rail" },
     { row: 10, key: "appearance.taskColors", next: "off", label: "Task colors" },
@@ -118,7 +118,7 @@ describe("appearance choices", () => {
       process.env.XDG_CONFIG_HOME = xdg
 
       await h.press("l")
-      await h.pressTimes("j", 2)
+      await h.pressTimes("j", 3)
       const frame = await h.press("return")
       expect(frame).toContain("Import from Alacritty")
 
