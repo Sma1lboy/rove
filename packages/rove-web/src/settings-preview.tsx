@@ -5,9 +5,9 @@ import type { AppModel } from "./model.ts"
 import { statusMark } from "./rail-glyphs.ts"
 import { useStatusMarkStyle } from "./status-mark.ts"
 import { EngineIcon } from "./ui/engine-icon.tsx"
+import { FlowRing } from "./ui/flow-ring.tsx"
 import { ROW_TITLE_RAIL, ROW_TITLE_RUNNING } from "./ui/row.ts"
 import { SETTINGS_SAMPLE_PANE, SETTINGS_SAMPLE_ROW, SETTINGS_SAMPLE_ROWS } from "./ui/settings.ts"
-import { PANE_WORKING } from "./ui/shell.ts"
 import { StatusDots } from "./ui/status-dots.tsx"
 
 const SAMPLES: readonly { readonly label: string; readonly status: RowStatus }[] = [
@@ -43,5 +43,12 @@ export function RunningTitleSample() {
 }
 
 export function WorkingBorderSample() {
-  return <span className={`${SETTINGS_SAMPLE_PANE} ${PANE_WORKING}`} aria-hidden="true" />
+  return (
+    <span
+      className={`${SETTINGS_SAMPLE_PANE} relative overflow-hidden working-flow:border-transparent`}
+      aria-hidden="true"
+    >
+      <FlowRing />
+    </span>
+  )
 }
