@@ -1,29 +1,18 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { useBlobUrl } from "./artifact-view.tsx"
 import { blobType } from "./artifact.ts"
 import { t, useLocale } from "./i18n/index.ts"
-import { MarkdownView, markText } from "./markdown-view.tsx"
+import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
-import {
-  type Entry,
-  entryCopyText,
-  exportMarkdown,
-  findEntries,
-  foldToolRuns,
-  hitIsOlder,
-  locateHit,
-  splitImageRefs,
-  toolsMatch,
-} from "./transcript-data.ts"
+import { type Entry, entryCopyText, foldToolRuns, hitIsOlder, locateHit, splitImageRefs } from "./transcript-data.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
 import { useLiveChat } from "./transcript-live.tsx"
 import { useTranscript } from "./transcript-load.ts"
 import { Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
 import { closeDialog, dialog, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
-import { INPUT } from "./ui/text.ts"
 import * as s from "./ui/transcript.ts"
 
 const LIVE_MS = 3000
@@ -31,15 +20,6 @@ const FALLBACK_POLL_MS = 15_000
 const EDGE_PX = 80
 const FLASH_MS = 2500
 const NO_TEXT: ReadonlyMap<string, string> = new Map()
-
-function download(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }))
-  const link = document.createElement("a")
-  link.href = url
-  link.download = name
-  link.click()
-  URL.revokeObjectURL(url)
-}
 
 const timeOf = (at: string): string => {
   const when = new Date(at)
@@ -102,9 +82,7 @@ function EntryView(props: {
   ended: ReadonlyMap<string, string>
   thinking?: string
   show: TranscriptShow
-  needle: string
   flash: boolean
-  current: boolean
   onCopy: () => void
 }) {
   const { entry } = props
@@ -117,7 +95,6 @@ function EntryView(props: {
         key={i}
         tool={tool}
         failed={props.failed.has(tool.callId)}
-        needle={props.needle}
         output={props.outputs.get(tool.callId)}
         ran={ended >= began ? ended - began : undefined}
         show={props.show}
@@ -134,7 +111,7 @@ function EntryView(props: {
         <summary className={s.CHAT_NOTICE_HEAD}>
           <span className={s.CHAT_NOTICE_KIND}>{kind}</span>
           {status && <span className={s.chatNoticeStatus(status)}>{status}</span>}
-          <span className={s.CHAT_NOTICE_TEXT}>{markText(summary, props.needle)}</span>
+          <span className={s.CHAT_NOTICE_TEXT}>{summary}</span>
           <span className={s.CHAT_WHEN}>{timeOf(entry.at)}</span>
         </summary>
         <pre className={s.CHAT_TOOL_FULL}>{details}</pre>
@@ -158,7 +135,7 @@ function EntryView(props: {
         <div className={entry.role === "user" ? s.CHAT_BUBBLE : "min-w-0"}>
           {said.text !== "" && (
             <div data-tp-part="entry-text">
-              <MarkdownView source={said.text} needle={props.needle} />
+              <MarkdownView source={said.text} />
             </div>
           )}
           {images.length > 0 && (
@@ -171,11 +148,7 @@ function EntryView(props: {
         </div>
       )}
       {entry.tools.length > 1 ? (
-        <details
-          className={s.CHAT_FOLD}
-          open={props.show.open || toolsMatch(entry, props.needle)}
-          data-tp-part="tools-fold"
-        >
+        <details className={s.CHAT_FOLD} open={props.show.open} data-tp-part="tools-fold">
           <summary className={s.CHAT_FOLD_SUMMARY} data-tp-part="tools-summary">
             <span className={s.CHAT_FOLD_CHEVRON}>›</span>
             {t("transcript.tools", { count: entry.tools.length })}
@@ -213,21 +186,17 @@ export function TranscriptView({
   task,
   active,
   show = PLAIN,
-  bar = false,
   footer,
 }: {
   model: AppModel
   task: TaskRow
   active: boolean
   show?: TranscriptShow
-  bar?: boolean
   footer?: ReactNode
 }) {
   useLocale()
   const loader = useTranscript(model, task.id, active)
   const { state, streaming } = loader
-  const [query, setQuery] = useState("")
-  const [step, setStep] = useState(0)
   const [flash, setFlash] = useState<number | null>(null)
   const thread = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
@@ -248,9 +217,6 @@ export function TranscriptView({
     }
     return by
   }, [show.thinking, ready, entries])
-  const matches = useMemo(() => findEntries(entries, query), [entries, query])
-  const at = matches.length === 0 ? 0 : Math.min(step, matches.length - 1)
-  const currentIndex = matches[at] ?? null
 
   const kind = task.rowStatus?.kind
   const {
@@ -319,43 +285,11 @@ export function TranscriptView({
     return () => clearTimeout(timer)
   }, [flash])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new query moves the view
-  useEffect(() => {
-    setStep(0)
-    const first = findEntries(entries, query)[0]
-    if (first !== undefined) scrollTo(first)
-  }, [query])
-
-  const go = (delta: number) => {
-    if (matches.length === 0) return
-    const next = (at + delta + matches.length) % matches.length
-    setStep(next)
-    scrollTo(matches[next] as number)
-  }
-
-  const find = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-      e.preventDefault()
-      go(e.shiftKey ? -1 : 1)
-    } else if (e.key === "Escape" && query !== "") {
-      e.stopPropagation()
-      setQuery("")
-    }
-  }
-
   const copy = (entry: Entry) =>
     void navigator.clipboard.writeText(entryCopyText(entry, failed)).then(
       () => toast(t("transcript.copied")),
       () => toast(t("menu.copyFailed"), "error"),
     )
-
-  const exportAll = async () => {
-    const all = await loader.loadAll()
-    if (!all) return
-    const names = { user: t("transcript.you"), assistant: t("transcript.agent"), system: t("transcript.system") }
-    const slug = task.label.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "conversation"
-    download(`${slug}.md`, exportMarkdown(task.label, foldToolRuns(all.entries), all.failed, names))
-  }
 
   if (state.kind === "loading")
     return (
@@ -384,47 +318,6 @@ export function TranscriptView({
 
   return (
     <div className={s.CHAT} data-tp-part="transcript" data-live={live || undefined}>
-      {bar && (
-        <div className={s.CHAT_BAR} data-tp-part="transcript-bar">
-          <input
-            className={`${INPUT} ${s.CHAT_FIND}`}
-            value={query}
-            placeholder={t("transcript.findPlaceholder")}
-            aria-label={t("transcript.findPlaceholder")}
-            spellCheck={false}
-            autoComplete="off"
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={find}
-          />
-          {query.trim() !== "" && (
-            <>
-              <span className={s.CHAT_COUNT}>
-                {matches.length === 0
-                  ? t("transcript.findNone")
-                  : t("transcript.findCount", { at: at + 1, total: matches.length })}
-              </span>
-              <Button onClick={() => go(-1)} disabled={matches.length === 0}>
-                {t("transcript.prev")}
-              </Button>
-              <Button onClick={() => go(1)} disabled={matches.length === 0}>
-                {t("transcript.next")}
-              </Button>
-            </>
-          )}
-          <Button
-            variant="icon"
-            className={s.CHAT_EXPORT}
-            aria-label={t("transcript.export")}
-            title={t("transcript.export")}
-            onClick={() => void exportAll()}
-            disabled={entries.length === 0}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M8 2.5v8m0 0L5 7.5m3 3 3-3M3 13.5h10" />
-            </svg>
-          </Button>
-        </div>
-      )}
       <div
         ref={thread}
         className={footer ? s.CHAT_THREAD_WIDE : s.CHAT_THREAD}
@@ -453,9 +346,7 @@ export function TranscriptView({
             ended={ended}
             thinking={thinking.get(entry.index)}
             show={show}
-            needle={query}
             flash={flash === entry.index}
-            current={currentIndex === entry.index}
             onCopy={() => copy(entry)}
           />
         ))}

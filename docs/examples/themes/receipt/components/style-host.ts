@@ -10,7 +10,6 @@ export const HOST_CSS = `
 ${P} .rc-log { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 ${T}="transcript"] { flex: 1; min-height: 0; font: 12.5px/1.68 var(--rc-mono); color: var(--rc-term-ink); }
 ${T}="transcript-thread"] { padding: 6px 16px 16px; }
-${T}="transcript-bar"] { border-bottom: 1px dashed var(--line); font: 500 10.5px var(--rc-mono); }
 ${T}="entry"] { border-left: 0; padding: 0; margin-top: 10px; }
 ${T}="entry-head"] { font: 500 10px var(--rc-mono); letter-spacing: .04em; color: var(--rc-term-muted); margin-bottom: 2px; }
 ${T}="entry-who"] { text-transform: uppercase; color: var(--rc-subtle); }

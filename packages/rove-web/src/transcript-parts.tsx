@@ -1,6 +1,5 @@
 import type { ReactNode } from "react"
 import { t } from "./i18n/index.ts"
-import { markText } from "./markdown-view.tsx"
 import type { ToolLine } from "./transcript-data.ts"
 import * as s from "./ui/transcript.ts"
 
@@ -53,7 +52,6 @@ function EditBlock({ before, after }: { before: string; after: string }) {
 export function ToolRow(props: {
   tool: ToolLine
   failed: boolean
-  needle: string
   output?: string
   ran?: number
   show: TranscriptShow
@@ -65,10 +63,10 @@ export function ToolRow(props: {
     <>
       <span key="dot" className={s.toolDot(props.failed ? "failed" : "ok")} />
       <span key="name" className={s.CHAT_TOOL_NAME} data-tp-part="tool-name">
-        {markText(tool.name, props.needle)}
+        {tool.name}
       </span>
       <span key="text" className={s.CHAT_TOOL_TEXT} data-tp-part="tool-arg">
-        {markText(tool.summary, props.needle)}
+        {tool.summary}
       </span>
       {show.duration && props.ran !== undefined && (
         <span key="ran" className={s.CHAT_WHEN} data-tp-part="tool-time">
