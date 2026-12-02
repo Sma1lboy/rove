@@ -26,7 +26,7 @@ final class AppStoreShotsTests: XCTestCase {
 
     private func launchDemo() {
         app = XCUIApplication()
-        app.launchArguments = ["-resetPairing"]
+        app.launchArguments = ["-resetPairing", "-hideDemoStrip"]
         app.launch()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 3) { allow.tap() }
@@ -61,6 +61,7 @@ final class AppStoreShotsTests: XCTestCase {
         let tip = app.buttons["Continue"]
         if tip.waitForExistence(timeout: 3) { tip.tap() }
         app.textViews.firstMatch.typeText("Add rate limiting to the refunds endpoint")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
         shot("5-new-task")
     }
 }
