@@ -1,7 +1,7 @@
-import { useId, useState } from "react"
+import { useId, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
-import { useEngineIcons } from "./engine-icons.ts"
+import { readIconFile, setEngineIconOverride, useEngineIconOverrides, useEngineIcons } from "./engine-icons.ts"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
@@ -14,6 +14,7 @@ import { installSkill } from "./skill-status.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
+import { EngineIcon } from "./ui/engine-icon.tsx"
 import {
   ENG_ACTIONS,
   ENG_DEFAULT,
@@ -163,9 +164,34 @@ function EngineDetail(props: { id: string; engine: EngineSetting; run: Run }) {
               {e.custom ? t("settings.engines.remove") : t("settings.engines.reset")}
             </Button>
           ) : null}
+          <IconPicker id={e.id} />
         </div>
       )}
     </div>
+  )
+}
+
+function IconPicker({ id }: { id: string }) {
+  const image = useEngineIconOverrides()[id]
+  const input = useRef<HTMLInputElement>(null)
+  const pick = (file: File | undefined) =>
+    file &&
+    void readIconFile(file)
+      .then((url) => setEngineIconOverride(id, url))
+      .catch((err) => toast(errorText(err), "error"))
+  return (
+    <>
+      {image ? <EngineIcon icon={{ viewBox: "0 0 14 14", paths: [], image }} /> : null}
+      <Button variant="action" onClick={() => input.current?.click()}>
+        {t("settings.engines.icon")}
+      </Button>
+      <input ref={input} type="file" accept="image/*" hidden onChange={(ev) => pick(ev.target.files?.[0])} />
+      {image ? (
+        <Button variant="action" onClick={() => setEngineIconOverride(id, null)}>
+          {t("settings.engines.iconReset")}
+        </Button>
+      ) : null}
+    </>
   )
 }
 
