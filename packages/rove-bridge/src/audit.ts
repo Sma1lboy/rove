@@ -13,6 +13,7 @@ export const DESTRUCTIVE_CORE: Readonly<Record<string, true>> = {
 }
 
 export const DESTRUCTIVE_VERBS: Readonly<Record<string, true>> = {
+  batch: true,
   delete: true,
   land: true,
   "remove-worktree": true,
@@ -23,9 +24,9 @@ export const DESTRUCTIVE_VERBS: Readonly<Record<string, true>> = {
 }
 
 export function logDestructiveVerb(sink: AuditSink, verb: string, params: Record<string, unknown>): void {
-  const ids = ["task-id", "tab", "id"]
-    .filter((key) => typeof params[key] === "string" || typeof params[key] === "number")
-    .map((key) => `${key}=${String(params[key])}`)
+  const ids = ["task-id", "task-ids", "group", "tab", "id"]
+    .filter((key) => typeof params[key] === "string" || typeof params[key] === "number" || Array.isArray(params[key]))
+    .map((key) => `${key}=${Array.isArray(params[key]) ? params[key].join(",") : String(params[key])}`)
   audit(sink, `api.invoke ${verb}`, ids)
 }
 

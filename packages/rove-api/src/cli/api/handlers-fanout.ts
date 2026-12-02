@@ -8,6 +8,7 @@ import { taskRepos } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { activityView, readActivityRegistry } from "./activity-view.ts"
+import { DEFAULT_BATCH_CONCURRENCY, mapConcurrent, parseTaskIds } from "./batch-helpers.ts"
 import { daemonOf, repoFilter } from "./handler-helpers.ts"
 import { readRunnability } from "./handlers-runnability.ts"
 import { ptyScopeOf } from "./pty-scope.ts"
@@ -23,10 +24,7 @@ export async function collect(ctx: VerbContext): Promise<unknown> {
   let taskIds: string[]
   let unresolvableRepos: readonly string[] = []
   if (idsFlag) {
-    taskIds = idsFlag
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
+    taskIds = parseTaskIds(idsFlag)
   } else if (repoFlag || groupFlag) {
     const { tasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
     const filter = repoFlag
@@ -49,8 +47,7 @@ export async function collect(ctx: VerbContext): Promise<unknown> {
 
   const registry = await readActivityRegistry(daemon)
 
-  const out: unknown[] = []
-  for (const taskId of taskIds) {
+  const out = await mapConcurrent(taskIds, DEFAULT_BATCH_CONCURRENCY, async (taskId) => {
     const { task } = await daemon.request<{ task: SerializedTask }>("task.get", { taskId })
     const { tabs, running } = await runtime.taskTabs(taskId, taskEngineArgv(task), await ptyScopeOf(daemon, task))
     const repos = taskRepos(task)
@@ -65,7 +62,7 @@ export async function collect(ctx: VerbContext): Promise<unknown> {
     const { changes, base } = signals[0] ?? { changes: null, base: null }
     const activity = await activityView(registry, task)
     const runnability = await readRunnability(daemon, task.id)
-    out.push({
+    return {
       taskId: task.id,
       title: task.title,
       branch: task.branch,
@@ -92,8 +89,8 @@ export async function collect(ctx: VerbContext): Promise<unknown> {
             })),
           }
         : {}),
-    })
-  }
+    }
+  })
   return { tasks: out, ...(unresolvableRepos.length > 0 ? { unresolvableRepos } : {}) }
 }
 

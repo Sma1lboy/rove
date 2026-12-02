@@ -9,6 +9,7 @@ import type { TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty-alias"
 import { pathWithin, samePath } from "@sma1lboy/rove-daemon/path-identity"
 import { gitRepoOf } from "@sma1lboy/rove-daemon/task-tree"
 import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
+import { DEFAULT_BATCH_CONCURRENCY, batchFailureRow, mapConcurrent, parseTaskIds } from "./batch-helpers.ts"
 import { reportBranchDeletion } from "./delete-branch-report.ts"
 import { type Dispatcher, ownSession } from "./dispatcher.ts"
 import { daemonOf } from "./handler-helpers.ts"
@@ -17,15 +18,26 @@ import { ApiError, type VerbContext, splitDaemonCode } from "./types.ts"
 const DELETE_WAIT_TIMEOUT_MS = 60_000
 const DELETE_POLL_INTERVAL_MS = 250
 
-export async function deleteTask(ctx: VerbContext): Promise<unknown> {
-  const daemon = daemonOf(ctx)
-  const groupId = ctx.args.str("group")
-  const taskIdFlag = ctx.args.str("task-id")
-  if (groupId && taskIdFlag) throw new ApiError("pass --task-id or --group, not both", "BAD_FLAG")
-  if (!groupId && !taskIdFlag) throw new ApiError("delete needs --task-id ID or --group GROUPID", "MISSING_TARGET")
-  const self = await ownSession(daemon)
-  if (!groupId) return deleteOne(ctx, taskIdFlag as string, self)
+interface DeleteSubject {
+  readonly repo: string
+  readonly gitRepo?: string
+  readonly branch?: string
+  readonly worktreePath?: string
+}
 
+interface QueuedDelete {
+  readonly taskId: string
+  readonly res: {
+    readonly taskId: string
+    readonly queued: boolean
+    readonly deleted?: string[]
+    readonly teardown?: Record<string, TeardownScope>
+  }
+  readonly removing: readonly string[]
+  readonly subject?: DeleteSubject
+}
+
+async function resolveGroupMemberIds(daemon: DaemonRpc, groupId: string): Promise<string[]> {
   const { tasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
   const members = tasks.filter((t) => t.groupId === groupId)
   if (members.length === 0) {
@@ -34,26 +46,46 @@ export async function deleteTask(ctx: VerbContext): Promise<unknown> {
       nextCommandArgs: ["api", "list"],
     })
   }
-  const results: unknown[] = []
-  for (const task of members) {
-    try {
-      results.push(await deleteOne(ctx, task.id, self))
-    } catch (err) {
-      const message = errorMessage(err)
-      const code = err instanceof ApiError ? err.code : splitDaemonCode(message)?.code
-      results.push({
-        taskId: task.id,
-        status: "failed" as const,
-        error: message,
-        ...(code ? { code } : {}),
-      })
-    }
-  }
-  const failures = results.filter((r) => (r as { status?: string }).status === "failed").length
-  return { groupId, count: members.length, failures, results }
+  return members.map((t) => t.id)
 }
 
-async function deleteOne(ctx: VerbContext, taskId: string, self: Dispatcher | null): Promise<unknown> {
+export async function deleteTask(ctx: VerbContext): Promise<unknown> {
+  const daemon = daemonOf(ctx)
+  const groupId = ctx.args.str("group")
+  const taskIdFlag = ctx.args.str("task-id")
+  const taskIdsFlag = ctx.args.str("task-ids")
+  const selectors = [taskIdFlag !== undefined, taskIdsFlag !== undefined, groupId !== undefined].filter(Boolean).length
+  if (selectors > 1) throw new ApiError("pass one of --task-id, --task-ids or --group", "BAD_FLAG")
+  if (selectors === 0) {
+    throw new ApiError("delete needs --task-id ID, --task-ids id1,id2 or --group GROUPID", "MISSING_TARGET")
+  }
+  const self = await ownSession(daemon)
+  if (taskIdFlag !== undefined) {
+    const queued = await queueDeletion(ctx, taskIdFlag, self)
+    return finalizeDeletion(ctx, queued)
+  }
+
+  const ids = taskIdsFlag !== undefined ? parseTaskIds(taskIdsFlag) : await resolveGroupMemberIds(daemon, groupId!)
+  const queued = await mapConcurrent(ids, DEFAULT_BATCH_CONCURRENCY, async (id) => {
+    try {
+      return { ok: true as const, queued: await queueDeletion(ctx, id, self) }
+    } catch (err) {
+      return { ok: false as const, row: batchFailureRow(id, err) }
+    }
+  })
+  const results = await mapConcurrent(queued, DEFAULT_BATCH_CONCURRENCY, async (entry) => {
+    if (!entry.ok) return entry.row
+    try {
+      return await finalizeDeletion(ctx, entry.queued)
+    } catch (err) {
+      return batchFailureRow(entry.queued.taskId, err)
+    }
+  })
+  const failures = results.filter((r) => (r as { status?: string }).status === "failed").length
+  return { ...(groupId !== undefined ? { groupId } : {}), count: ids.length, failures, results }
+}
+
+async function queueDeletion(ctx: VerbContext, taskId: string, self: Dispatcher | null): Promise<QueuedDelete> {
   const daemon = daemonOf(ctx)
   const force = ctx.args.bool("force") ?? false
   const deleteBranch = ctx.args.bool("delete-branch") ?? false
@@ -61,16 +93,9 @@ async function deleteOne(ctx: VerbContext, taskId: string, self: Dispatcher | nu
   const cascade = ctx.args.bool("cascade") ?? false
   const subject =
     deleteBranch || deleteRemote
-      ? (
-          await daemon.request<{ task: { repo: string; gitRepo?: string; branch?: string; worktreePath?: string } }>(
-            "task.get",
-            {
-              taskId,
-            },
-          )
-        ).task
+      ? (await daemon.request<{ task: DeleteSubject }>("task.get", { taskId })).task
       : undefined
-  let res: { taskId: string; queued: boolean; deleted?: string[]; teardown?: Record<string, TeardownScope> }
+  let res: QueuedDelete["res"]
   try {
     res = (await daemon.request("task.delete", {
       taskId,
@@ -78,19 +103,27 @@ async function deleteOne(ctx: VerbContext, taskId: string, self: Dispatcher | nu
       deleteBranch,
       ...(cascade ? { cascade } : {}),
       ...(self ? { requestedByTaskId: self.taskId, requestedByTabId: self.tabId } : {}),
-    })) as typeof res
+    })) as QueuedDelete["res"]
   } catch (err) {
     throw deleteRecoveryError(err, taskId)
   }
   const removing = res.deleted ?? [taskId]
   for (const id of removing) await ctx.runtime.tearDownSession(id, res.teardown?.[id])
+  return { taskId, res, removing, subject }
+}
+
+async function finalizeDeletion(ctx: VerbContext, entry: QueuedDelete): Promise<unknown> {
+  const daemon = daemonOf(ctx)
+  const { res, removing, subject } = entry
   if (!res.queued) return { ...res, status: "not_found" as const }
   if (!ctx.args.bool("wait") && !subject) return { ...res, status: "queued" as const }
-  const outcomes = []
-  for (const id of removing) outcomes.push(await awaitDeletion(daemon, id))
+  const outcomes = await Promise.all(removing.map((id) => awaitDeletion(daemon, id)))
   const outcome =
     outcomes.find((o) => o.status === "failed") ?? outcomes.find((o) => o.status === "pending") ?? outcomes[0]
   if (!outcome) return { ...res, status: "removed" as const }
+  const force = ctx.args.bool("force") ?? false
+  const deleteBranch = ctx.args.bool("delete-branch") ?? false
+  const deleteRemote = ctx.args.bool("delete-remote") ?? false
   const branch =
     subject && outcome.status === "removed"
       ? await reportBranchDeletion(gitRepoOf(subject), subject.branch ?? "", {
@@ -139,8 +172,7 @@ async function awaitDeletion(
   }
 }
 
-async function setArchived(ctx: VerbContext, archived: boolean): Promise<unknown> {
-  const taskId = ctx.args.require("task-id")
+async function archiveOne(ctx: VerbContext, taskId: string, archived: boolean) {
   const res = await daemonOf(ctx).request<{ archived: string[] }>("task.archive", {
     taskId,
     archived,
@@ -148,6 +180,32 @@ async function setArchived(ctx: VerbContext, archived: boolean): Promise<unknown
     ...(archived && ctx.args.bool("promote-children") ? { promote: true } : {}),
   })
   return { taskId, archived, ids: res.archived }
+}
+
+async function setArchived(ctx: VerbContext, archived: boolean): Promise<unknown> {
+  const daemon = daemonOf(ctx)
+  const taskIdFlag = ctx.args.str("task-id")
+  const taskIdsFlag = ctx.args.str("task-ids")
+  const groupId = ctx.args.str("group")
+  const verb = archived ? "archive" : "unarchive"
+  const selectors = [taskIdFlag !== undefined, taskIdsFlag !== undefined, groupId !== undefined].filter(Boolean).length
+  if (selectors > 1) throw new ApiError("pass one of --task-id, --task-ids or --group", "BAD_FLAG")
+  if (selectors === 0) {
+    throw new ApiError(`${verb} needs --task-id ID, --task-ids id1,id2 or --group GROUPID`, "MISSING_TARGET")
+  }
+  if (taskIdFlag !== undefined) return archiveOne(ctx, taskIdFlag, archived)
+
+  const ids = taskIdsFlag !== undefined ? parseTaskIds(taskIdsFlag) : await resolveGroupMemberIds(daemon, groupId!)
+  const results = await mapConcurrent(ids, DEFAULT_BATCH_CONCURRENCY, async (id) => {
+    try {
+      const done = await archiveOne(ctx, id, archived)
+      return { ...done, status: archived ? ("archived" as const) : ("unarchived" as const) }
+    } catch (err) {
+      return batchFailureRow(id, err)
+    }
+  })
+  const failures = results.filter((r) => r.status === "failed").length
+  return { ...(groupId !== undefined ? { groupId } : {}), archived, count: ids.length, failures, results }
 }
 
 export const archiveTask = (ctx: VerbContext): Promise<unknown> => setArchived(ctx, true)

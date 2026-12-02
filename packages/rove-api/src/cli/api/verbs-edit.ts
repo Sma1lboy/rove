@@ -1,17 +1,17 @@
 import path from "node:path"
 import { GENERIC_PROTOCOL, resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { renameTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { ReparentResult } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { DEFAULT_BATCH_CONCURRENCY, batchFailureRow, mapConcurrent, parseTaskIds } from "./batch-helpers.ts"
 import { ownSession, replyTabOf } from "./dispatcher.ts"
 import { F } from "./flags.ts"
 import { daemonOf, simpleRpc } from "./handler-helpers.ts"
 import { assertEngineAcceptsEffort, assertEngineAcceptsModel, taskEngine, vendorToRecord } from "./handlers-engines.ts"
 import { TASK_STATUSES } from "./task-statuses.ts"
-import { ApiError, type VerbContext, type VerbSpec, helpStep, splitDaemonCode } from "./types.ts"
+import { ApiError, type VerbContext, type VerbSpec, helpStep } from "./types.ts"
 
 const TASK_FIELDS = [
   "title",
@@ -83,7 +83,7 @@ const NO_PARENT = "none"
 
 async function reparentGroup(ctx: VerbContext, groupId: string): Promise<unknown> {
   const parent = ctx.args.str("parent")
-  const stray = ["task-id", "tab", ...TASK_FIELDS.filter((f) => f !== "parent"), ...REPORT_FLAGS].filter(
+  const stray = ["task-id", "task-ids", "tab", ...TASK_FIELDS.filter((f) => f !== "parent"), ...REPORT_FLAGS].filter(
     (f) => ctx.args.str(f) !== undefined,
   )
   if (parent === undefined || parent === "" || stray.length > 0) {
@@ -113,38 +113,25 @@ async function reparentGroup(ctx: VerbContext, groupId: string): Promise<unknown
   }
   const parentTaskId = parent === NO_PARENT ? null : parent
   const replyTab = parentTaskId === null ? undefined : await replyTabOf(ctx.runtime, daemon, parentTaskId)
-  const results: unknown[] = []
-  let failures = 0
-  for (const task of members) {
+  const results = await mapConcurrent(members, DEFAULT_BATCH_CONCURRENCY, async (task) => {
     try {
       const moved = await simpleRpc<ReparentResult>(ctx, "task.setParent", {
         taskId: task.id,
         parentTaskId,
         ...(replyTab ? { replyTab } : {}),
       })
-      results.push({ taskId: task.id, status: "moved", ...moved })
+      return { taskId: task.id, status: "moved" as const, ...moved }
     } catch (err) {
-      failures++
-      const message = errorMessage(err)
-      const coded = err instanceof ApiError ? { code: err.code, rest: message } : splitDaemonCode(message)
-      results.push({
-        taskId: task.id,
-        status: "failed",
-        error: coded?.rest ?? message,
-        ...(coded ? { code: coded.code } : {}),
-      })
+      return batchFailureRow(task.id, err)
     }
-  }
+  })
+  const failures = results.filter((r) => r.status === "failed").length
   return { ok: failures === 0, groupId, count: members.length, failures, results }
 }
 
-async function updateTask(ctx: VerbContext): Promise<unknown> {
-  const group = ctx.args.str("group")
-  if (group !== undefined) return reparentGroup(ctx, group)
-  const tabId = ctx.args.str("tab")
-  const taskId = tabId !== undefined ? ctx.args.require("task-id") : await resolveTarget(ctx)
-  if (tabId !== undefined) return renameTab(ctx, taskId, tabId)
+type ParsedUpdate = Awaited<ReturnType<typeof parseUpdateFields>>
 
+async function parseUpdateFields(ctx: VerbContext) {
   const title = ctx.args.str("title")
   const branch = ctx.args.str("branch")
   const parent = ctx.args.str("parent")
@@ -187,13 +174,38 @@ async function updateTask(ctx: VerbContext): Promise<unknown> {
   if (parent === "")
     throw new ApiError("--parent cannot be empty — pass a task id, or `none` for top level", "BAD_FLAG")
 
-  const daemon = daemonOf(ctx)
-  const protocol = command ? resolveCommandProtocol(command) : undefined
   const noProject = ctx.args.bool("no-project") === true
   if (noProject && ctx.args.str("project") !== undefined) {
     throw new ApiError("--project and --no-project conflict — pass one", "CONFLICTING_FLAGS")
   }
   const project = noProject ? null : await projectRoot(ctx)
+  const protocol = command ? resolveCommandProtocol(command) : undefined
+  return {
+    title,
+    branch,
+    parent,
+    command,
+    protocol,
+    model,
+    effort,
+    pinned,
+    kept,
+    connector,
+    requireReport,
+    autoFixCi,
+    status,
+    progress,
+    report,
+    noProject,
+    project,
+  }
+}
+
+async function applyUpdate(ctx: VerbContext, taskId: string, fields: ParsedUpdate): Promise<Record<string, unknown>> {
+  const { title, branch, parent, command, protocol, model, effort, pinned, kept, connector, requireReport, autoFixCi } =
+    fields
+  const { status, progress, report, noProject, project } = fields
+  const daemon = daemonOf(ctx)
   let task: SerializedTask | undefined
   let engine: VendorId | undefined
   if (model !== undefined || effort !== undefined) {
@@ -205,7 +217,7 @@ async function updateTask(ctx: VerbContext): Promise<unknown> {
   }
 
   const applied: string[] = []
-  const step = async <T>(fields: readonly string[], method: string, payload: Record<string, unknown>): Promise<T> => {
+  const step = async <T>(names: readonly string[], method: string, payload: Record<string, unknown>): Promise<T> => {
     let reply: T
     try {
       reply = await simpleRpc<T>(ctx, method, { taskId, ...payload })
@@ -213,12 +225,12 @@ async function updateTask(ctx: VerbContext): Promise<unknown> {
       if (applied.length === 0) throw err
       const message = err instanceof Error ? err.message : String(err)
       const code = err instanceof ApiError ? err.code : "PARTIAL_UPDATE"
-      throw new ApiError(`--${fields.join("/--")} failed after ${applied.join(", ")} applied: ${message}`, code, {
+      throw new ApiError(`--${names.join("/--")} failed after ${applied.join(", ")} applied: ${message}`, code, {
         applied: [...applied],
-        failed: fields,
+        failed: names,
       })
     }
-    applied.push(...fields)
+    applied.push(...names)
     return reply
   }
 
@@ -240,8 +252,8 @@ async function updateTask(ctx: VerbContext): Promise<unknown> {
   if (command) await step(["command"], "task.setCommand", { command, vendor: protocol })
   if (task && engine) {
     const recorded = vendorToRecord(protocol ? { ...task, vendor: protocol } : task, engine)
-    const fields = [...(model !== undefined ? ["model"] : []), ...(effort !== undefined ? ["effort"] : [])]
-    await step(fields, "task.setVendor", { vendor: recorded, model, effort })
+    const names = [...(model !== undefined ? ["model"] : []), ...(effort !== undefined ? ["effort"] : [])]
+    await step(names, "task.setVendor", { vendor: recorded, model, effort })
   }
   if (title !== undefined) await step(["title"], "task.rename", { title })
   if (pinned !== undefined) await step(["pinned"], "task.pin", { pinned })
@@ -277,18 +289,57 @@ async function updateTask(ctx: VerbContext): Promise<unknown> {
   }
 }
 
+async function updateTask(ctx: VerbContext): Promise<unknown> {
+  const group = ctx.args.str("group")
+  if (group !== undefined) return reparentGroup(ctx, group)
+  const taskIdsFlag = ctx.args.str("task-ids")
+  if (taskIdsFlag !== undefined) {
+    if (ctx.args.str("task-id") !== undefined) {
+      throw new ApiError("pass --task-id or --task-ids, not both", "BAD_FLAG", helpStep("update"))
+    }
+    if (ctx.args.str("tab") !== undefined) {
+      throw new ApiError("--tab renames one task's tab; it only goes with --task-id", "BAD_FLAG", helpStep("update"))
+    }
+    if (ctx.args.str("branch") !== undefined) {
+      throw new ApiError(
+        "--branch names one branch and cannot be shared across --task-ids",
+        "BAD_FLAG",
+        helpStep("update"),
+      )
+    }
+    const ids = parseTaskIds(taskIdsFlag)
+    const fields = await parseUpdateFields(ctx)
+    const results = await mapConcurrent(ids, DEFAULT_BATCH_CONCURRENCY, async (id) => {
+      try {
+        return { ...(await applyUpdate(ctx, id, fields)), status: "updated" as const }
+      } catch (err) {
+        return batchFailureRow(id, err)
+      }
+    })
+    const failures = results.filter((r) => r.status === "failed").length
+    return { ok: failures === 0, count: ids.length, failures, results }
+  }
+  const tabId = ctx.args.str("tab")
+  const taskId = tabId !== undefined ? ctx.args.require("task-id") : await resolveTarget(ctx)
+  if (tabId !== undefined) return renameTab(ctx, taskId, tabId)
+  return applyUpdate(ctx, taskId, await parseUpdateFields(ctx))
+}
+
 export const EDIT_VERBS: readonly VerbSpec[] = [
   {
     name: "update",
     group: "edit",
     summary:
-      "Change a task's metadata — any combination of title, branch (git branch -m if materialized, else recorded), parent, engine --command / --model / --effort (take effect on the next session rebuild), pin, and status + worker report — in one call. The flags are checked before anything is written; then they apply in order parent → branch → engine → title/pin/status, and a refusal mid-way names what already applied (`applied`). --parent ID re-parents the task without touching its engine, tabs, worktree or branch: the stored parent is ID's top-level ancestor (children never nest, as with `add` from a child; the task's own children come along, listed in `.parent.moved`) and the task's reply address becomes ID itself, so its bare `send` reaches ID (the caller's own tab when run from inside ID, else ID's live engine tab, else tab-1). `--parent none` makes the task top level and drops a reply address that pointed into its old tree. A parent must live on the same machine as the task. Archiving the stored parent, or `delete --cascade` on it, takes the task along. --group G --parent ID moves a whole fan-out round instead and takes nothing else. With --tab, renames that Terminal Tab instead (the API twin of the TUI's f2) and takes only --title. The status is a cosmetic LABEL: `--status canceled` closes, stops and cleans up nothing — `delete` ends a task. The --report-* fields record what the WORKER CLAIMS it delivered (`.report` on `get-task` / `collect`), deliberately apart from `.prStatus`, which the daemon polled from the forge; they merge onto any previous report and need --status. --progress records what the worker is doing now as `.progress` ({ note, at }), shown by `context`: it is delivered to no tab, raises no Inbox row, and leaves the status and report alone, so it is the way to leave a progress line without interrupting the dispatcher. Returns { updated } — the fields written, in order.",
+      "Change a task's metadata — any combination of title, branch (git branch -m if materialized, else recorded), parent, engine --command / --model / --effort (take effect on the next session rebuild), pin, and status + worker report — in one call. The flags are checked before anything is written; then they apply in order parent → branch → engine → title/pin/status, and a refusal mid-way names what already applied (`applied`). --parent ID re-parents the task without touching its engine, tabs, worktree or branch: the stored parent is ID's top-level ancestor (children never nest, as with `add` from a child; the task's own children come along, listed in `.parent.moved`) and the task's reply address becomes ID itself, so its bare `send` reaches ID (the caller's own tab when run from inside ID, else ID's live engine tab, else tab-1). `--parent none` makes the task top level and drops a reply address that pointed into its old tree. A parent must live on the same machine as the task. Archiving the stored parent, or `delete --cascade` on it, takes the task along. Pass --task-ids a,b,c instead of --task-id to apply the same update concurrently to many tasks (excluding --tab and --branch; returns { ok, count, failures, results }). --group G --parent ID moves a whole fan-out round instead and takes nothing else. With --tab, renames that Terminal Tab instead (the API twin of the TUI's f2) and takes only --title. The status is a cosmetic LABEL: `--status canceled` closes, stops and cleans up nothing — `delete` ends a task. The --report-* fields record what the WORKER CLAIMS it delivered (`.report` on `get-task` / `collect`), deliberately apart from `.prStatus`, which the daemon polled from the forge; they merge onto any previous report and need --status. --progress records what the worker is doing now as `.progress` ({ note, at }), shown by `context`: it is delivered to no tab, raises no Inbox row, and leaves the status and report alone, so it is the way to leave a progress line without interrupting the dispatcher. Returns { updated } — the fields written, in order.",
     flags: [
       {
         ...F.taskId(false),
         description:
           "Target task id (from `list` / `add`). Default: the calling session's own task, from the verified $ROVE_TASK_ID (an unverifiable env is MISSING_TARGET, never a guess).",
       },
+      F.taskIds(
+        "Comma-separated task ids to update concurrently (excludes --tab and --branch). Mutually exclusive with --task-id and --group.",
+      ),
       {
         name: "title",
         type: "string",

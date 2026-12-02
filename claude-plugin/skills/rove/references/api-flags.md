@@ -138,7 +138,7 @@ needs numbers, not when you want to know what a task is doing.
 send               --task-id --repo --prompt|--prompt-file --tab --replace --command
                    --respawn --plain --allow-empty --expect-report --if-runnable --queue
 dispatch           --task-id(REQ) --prompt|--prompt-file(REQ) --tab
-interrupt          --task-id --group --all --tab
+interrupt          --task-id --task-ids <a,b,c> --group --all --tab
 resume-quota       --task-id --all
 queue-edit         --id(REQ) --prompt|--prompt-file(REQ)
 queue-cancel       --id(REQ)
@@ -170,6 +170,7 @@ engine-report      --task-id
 row-token          --task-id(REQ) --text --ttl(60) --keep --key(default)
                    --tone{info|success|warning|error|muted} --clear
 set-active         --task-id --none
+batch              --ops --file --concurrency(8) --sequential --stop-on-error
 report             --delivery --outcome{done|partial|blocked|failed} --summary --evidence
                    --next --allow-empty --json
 attention-dismiss  --delivery(REQ)
@@ -268,9 +269,9 @@ add             --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on
                 --status{backlog|in_progress|in_review|done|canceled|error}(backlog) --pin
                 --require-report --expect-report --activate(false) --worktree-only --start
                 --prompt|--prompt-file
-update          --task-id --title --tab --branch --parent --project --no-project --group
-                --command --model --effort --pinned --kept --connector
-                --require-report{on|off} --auto-fix-ci{on|off}
+update          --task-id --task-ids <a,b,c> --title --tab --branch --parent --project
+                --no-project --group --command --model --effort --pinned --kept
+                --connector --require-report{on|off} --auto-fix-ci{on|off}
                 --status{backlog|in_progress|in_review|done|canceled|error}
                 --report-branch --report-pr --report-summary --progress
 theme-import    --list --terminal{ghostty|kitty|alacritty|wezterm} --name --force
@@ -280,9 +281,10 @@ todo            --task-id --add --check --uncheck --edit --text --remove --notes
 land            --task-id(REQ) --dry-run --strategy{merge|squash}(merge) --delete-branch
                 --remove-worktree(true) --repo
 sync            --task-id(REQ) --repo
-delete          --task-id --group --cascade --force --delete-branch --delete-remote --wait
-archive         --task-id(REQ) --force --promote-children
-unarchive       --task-id(REQ)
+delete          --task-id --task-ids <a,b,c> --group --cascade --force --delete-branch
+                --delete-remote --wait
+archive         --task-id --task-ids <a,b,c> --group --force --promote-children
+unarchive       --task-id --task-ids <a,b,c> --group
 github-login    --cancel
 github-logout   (none)
 github-sync     --to(REQ)

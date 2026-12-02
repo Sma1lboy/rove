@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 145 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 146 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -589,8 +589,9 @@ A question only the owner can answer goes through a gate, not a MEMO line or the
 | `rewind --task-id ID --to N [--force]` | Restore the worktree files to checkpoint N (files only: branch and conversation stay). Checkpoints the current state first and returns it as `undo.n`, so `rewind --to <undo.n>` goes back. `TASK_BUSY` while any engine sharing the directory (owner or child) is running/awaiting unless `--force` |
 | `land --task-id ID [--repo NAME] [--strategy merge\|squash] [--delete-branch] [--remove-worktree=false]` | Merge the task's branch into the base repo's current branch; the Worktree is removed by default (`--remove-worktree=false` keeps it). The branch always stays; dirty/self/base removals are refused, outcome in the result's `worktree` field. A task that spans several repos (`add --repo A --repo B`) lands every repo in picked order, merges nothing if any refuses, stops at the first conflict (earlier repos stay landed; error carries `.repos[]`), and resumes when you run `land` again; Worktrees go only after the last repo lands |
 | `sync --task-id ID [--repo NAME]` | Merge the base branch INTO the task's Worktree (a multi-repo task: each repo against its own base, `.repos[]`) |
-| `delete --task-id ID [--force] [--delete-branch]` | Remove task + Worktree; the git branch stays unless `--delete-branch` (and `--force` never implies it) |
-| `archive --task-id ID [--force] [--promote-children]` / `unarchive --task-id ID` | Hide / restore a task and its children in the sidebar and default `list`; archiving ends its sessions, files and conversations stay. `--promote-children` archives the task alone and moves its children up a level, still running |
+| `delete (--task-id ID \| --task-ids a,b,c \| --group G) [--cascade] [--force] [--delete-branch] [--wait]` | Remove task(s) + Worktree asynchronously in the background (concurrent by default across `--task-ids` / `--group`, including `--wait`); the git branch stays unless `--delete-branch` (and `--force` never implies it) |
+| `archive (--task-id ID \| --task-ids a,b,c \| --group G) [--force] [--promote-children]` / `unarchive (--task-id ID \| --task-ids a,b,c \| --group G)` | Hide / restore task(s) and their children in the sidebar and default `list` (concurrent across `--task-ids` / `--group`); archiving ends sessions, files and conversations stay. `--promote-children` archives the task alone and moves its children up a level, still running |
+| `batch [--ops JSON \| --file PATH\|-] [--concurrency N] [--sequential] [--stop-on-error]` | Run many `rove api` ops (`{ verb, params?, argv?, id? }`, JSON array or NDJSON; stdin by default on CLI) over one daemon session, concurrent and async by default |
 | `discover-adoptable --repo PATH` | Find untracked Worktrees |
 | `adopt --repo PATH --worktree PATH` | Import a Worktree |
 
