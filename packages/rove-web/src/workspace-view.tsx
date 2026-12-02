@@ -36,6 +36,7 @@ import { themePackageStore, useActiveThemePackage } from "./theme-package/runtim
 import { TranscriptView } from "./transcript-view.tsx"
 import { dialog, newSession, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { DitherWave } from "./ui/dither-wave.tsx"
 import { FlowRing } from "./ui/flow-ring.tsx"
 import {
   CHAT_HEAD_FLOAT,
@@ -203,6 +204,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       {withBody(
         <div className={PANE} style={taskInk ? ({ "--task-ink": taskInk } as CSSProperties) : undefined}>
           {working && !chatOn && <FlowRing />}
+          {task && <DitherWave id={task.id} createdAt={task.createdAt} />}
           {!narrow && !task && !remoteTask && payload && payload.tasks.length + remote.length === 0 && (
             <WelcomePane model={model} />
           )}

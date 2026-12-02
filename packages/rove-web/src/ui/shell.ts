@@ -128,6 +128,7 @@ export const PANE =
   "relative flex min-h-0 flex-1 overflow-hidden rounded-md border-hairline border-transparent bg-paper narrow:rounded-none narrow:border-0"
 export const FLOW_RING =
   "pointer-events-none absolute inset-0 z-10 hidden overflow-hidden rounded-[inherit] p-(--hairline) [mask:linear-gradient(var(--ink)_0_0)_content-box_exclude,linear-gradient(var(--ink)_0_0)] working-flow:block"
+export const DITHER_WAVE = "pointer-events-none absolute inset-0 z-20 size-full rounded-[inherit] mix-blend-screen"
 export const FLOW_BAND =
   "absolute inset-y-0 left-0 w-[300%] bg-[linear-gradient(90deg,var(--line),var(--task-ink,var(--focus)),var(--line),var(--task-ink,var(--focus)),var(--line))] will-change-transform motion-safe:animate-flow-band"
 

@@ -1,0 +1,58 @@
+import { useEffect, useRef } from "react"
+import { reducedMotion } from "../ui.ts"
+import { DITHER_WAVE } from "./shell.ts"
+
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16)
+const CELL = 5
+const MS = 1600
+const FRESH_MS = 15_000
+const played = new Set<string>()
+
+function fresh(id: string, createdAt: string | undefined): boolean {
+  const age = Date.now() - Date.parse(createdAt ?? "")
+  return !played.has(id) && age >= 0 && age < FRESH_MS
+}
+
+export function DitherWave({ id, createdAt }: { id: string; createdAt?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    if (!fresh(id, createdAt)) return
+    played.add(id)
+    const canvas = ref.current
+    const ctx = canvas?.getContext("2d")
+    if (!canvas || !ctx || reducedMotion()) return
+    const dpr = devicePixelRatio || 1
+    const w = canvas.clientWidth
+    const h = canvas.clientHeight
+    canvas.width = w * dpr
+    canvas.height = h * dpr
+    ctx.scale(dpr, dpr)
+    const cols = Math.ceil(w / CELL)
+    const rows = Math.ceil(h / CELL)
+    const reach = Math.hypot(w / 2, h) + 120
+    const start = performance.now()
+    let raf = 0
+    const frame = (now: number) => {
+      const p = Math.min((now - start) / MS, 1)
+      const front = p * reach * 1.15
+      const fade = 1 - p * p
+      ctx.clearRect(0, 0, w, h)
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const px = x * CELL
+          const py = y * CELL
+          const d = Math.hypot(px - w / 2, py + 40)
+          const band = Math.exp(-(((d - front) / 90) ** 2)) + (d < front ? 0.18 : 0)
+          if (band * fade <= BAYER[(y & 3) * 4 + (x & 3)]) continue
+          ctx.fillStyle = `hsl(${(d * 0.45 - p * 240) % 360} 95% 62%)`
+          ctx.fillRect(px, py, CELL - 2, CELL - 2)
+        }
+      }
+      if (p < 1) raf = requestAnimationFrame(frame)
+      else ctx.clearRect(0, 0, w, h)
+    }
+    raf = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(raf)
+  }, [id, createdAt])
+  return <canvas ref={ref} className={DITHER_WAVE} />
+}
