@@ -20,8 +20,7 @@ export const BAR_GROUP_END = "group/end ml-auto flex min-w-0 flex-none items-cen
 export const GROW = "flex-1"
 export const cardIcon = (on = false): string =>
   `flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-sm px-1 narrow:first:-ml-1.25 has-[:disabled]:opacity-60 disabled:opacity-60 hover:bg-hover hover:text-ink ${on ? "text-accent" : "text-muted"}`
-export const ICON =
-  "size-3.25 flex-none fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.3]"
+export const ICON = "size-3.5 flex-none"
 
 export const CHIP_WORD = "narrow:sr-only"
 

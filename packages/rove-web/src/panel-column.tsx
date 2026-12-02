@@ -1,3 +1,4 @@
+import { IconArrowsDiagonal, IconArrowsDiagonalMinimize2, IconX } from "@tabler/icons-react"
 import { type PointerEvent, type RefObject, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { type BrowserColumn, browserUrl, mountedTabs, navigate, stepTab } from "./browser-tabs.ts"
@@ -57,15 +58,7 @@ function WindowButtons({ taskId, kind, expand }: { taskId: string; kind: PanelKi
           aria-pressed={expanded}
           onClick={() => panelExpanded.set(!expanded)}
         >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path
-              d={
-                expanded
-                  ? "M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5l4-4M6.5 9.5l-4 4"
-                  : "M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5l-4.5 4.5M2.5 13.5 7 9"
-              }
-            />
-          </svg>
+          {expanded ? <IconArrowsDiagonalMinimize2 aria-hidden="true" /> : <IconArrowsDiagonal aria-hidden="true" />}
         </button>
       )}
       <button
@@ -75,9 +68,7 @@ function WindowButtons({ taskId, kind, expand }: { taskId: string; kind: PanelKi
         aria-label={t("panel.close")}
         onClick={() => closePanelColumn(taskId, kind)}
       >
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M4 4l8 8M12 4l-8 8" />
-        </svg>
+        <IconX aria-hidden="true" />
       </button>
     </>
   )

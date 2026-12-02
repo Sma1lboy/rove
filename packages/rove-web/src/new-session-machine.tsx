@@ -1,5 +1,6 @@
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import { isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { IconDeviceDesktop } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { BridgeRequestError } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -200,15 +201,6 @@ export function remoteEmpty(machine: string, list: RemoteRepos): string {
   return list.loaded ? t("newSession.remoteNone", { machine }) : t("newSession.remoteLoading", { machine })
 }
 
-function MachineIcon() {
-  return (
-    <svg className={ICON} viewBox="0 0 16 16" aria-hidden="true">
-      <rect x="2" y="3" width="12" height="8" rx="1" />
-      <path d="M5.5 13.5h5M8 11v2.5" />
-    </svg>
-  )
-}
-
 export function MachineChip(props: {
   machines: readonly MachineRow[]
   value: string
@@ -228,7 +220,7 @@ export function MachineChip(props: {
       title={t("newSession.machine")}
       label={
         <>
-          <MachineIcon />
+          <IconDeviceDesktop className={ICON} aria-hidden="true" />
           <span className={CHIP_WORD}>{name}</span>
         </>
       }

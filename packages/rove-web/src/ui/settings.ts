@@ -37,8 +37,7 @@ export const SETTINGS_CARD = "flex flex-col gap-0.5"
 export const settingsNavItemClass = (active: boolean): string =>
   `flex items-center rounded-sm px-2 py-1.25 text-left font-sans text-body text-ink touch:min-h-10 ${active ? "bg-menu" : "hover:bg-hover"}`
 export const SETTINGS_NAV_CHEVRON = "ml-auto block text-subtle"
-export const SETTINGS_NAV_ICON =
-  "block size-5 flex-none fill-none stroke-current text-muted [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.4]"
+export const SETTINGS_NAV_ICON = "block size-5 flex-none text-muted"
 export const SETTINGS_USAGE_CARD = "rounded-[12px] bg-surface px-3 py-1"
 
 export const SETTINGS_SCROLL = "min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-none"

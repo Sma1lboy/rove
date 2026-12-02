@@ -1,3 +1,4 @@
+import { IconPaperclip } from "@tabler/icons-react"
 import type { RowStatus } from "rove-bridge/protocol"
 import { NERD } from "../rail-glyphs.ts"
 import { AttachThumbs, type Thumb } from "../ui/attach-thumbs.tsx"
@@ -151,9 +152,7 @@ export function ComposerTile() {
         </div>
         <div className={CARD_ACTIONS}>
           <span className={cardIcon(files.length > 0)}>
-            <svg className={ICON} viewBox="0 0 14 14" aria-hidden="true">
-              <path d="M9.5 3.5 5 8a1.4 1.4 0 0 0 2 2l4.6-4.6a2.6 2.6 0 0 0-3.7-3.7L3.2 6.4a3.8 3.8 0 0 0 5.4 5.4L11.5 9" />
-            </svg>
+            <IconPaperclip className={ICON} aria-hidden="true" />
           </span>
           <Button variant="filled" style={{ scale: t > 6400 && t < 6600 ? "0.94" : "1", transition: "scale 120ms" }}>
             Start

@@ -1,3 +1,4 @@
+import { IconArrowUp, IconMicrophone, IconPaperclip } from "@tabler/icons-react"
 import {
   type ChangeEvent,
   type ClipboardEvent,
@@ -35,8 +36,7 @@ export function DropHint({ label }: { label: string }) {
 const KEY = `flex size-11 shrink-0 cursor-pointer items-center justify-center ${SQUARE} touch-manipulation active:bg-[color-mix(in_srgb,var(--ink)_14%,transparent)] disabled:opacity-60 has-[:disabled]:opacity-60 ${PRESS}`
 const send = (ready: boolean): string =>
   `flex size-11 shrink-0 items-center justify-center ${SQUARE} touch-manipulation transition-[scale,background-color,color] duration-150 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none ${ready ? "bg-accent text-paper" : "bg-hover text-muted"}`
-const GLYPH =
-  "size-4.5 narrow:size-5.5 flex-none fill-none stroke-current stroke-[1.5] [stroke-linecap:round] [stroke-linejoin:round]"
+const GLYPH = "size-4.5 narrow:size-5.5 flex-none"
 
 export const composerAttach = (on = false): string => `${KEY} ${on ? "text-accent" : "text-muted"}`
 export const composerMic = (recording: boolean): string => `${KEY} ${recording ? "text-accent" : "text-muted"}`
@@ -49,26 +49,15 @@ export const composerHold = (recording: boolean, armed: boolean): string =>
 export const composerHoldInBar = (recording: boolean, armed: boolean): string =>
   `${HOLD} ${armed ? "text-paper" : recording ? "text-accent" : "text-muted"}`
 
-function Glyph({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 16 16" className={GLYPH} aria-hidden="true">
-      <path d={d} />
-    </svg>
-  )
-}
-
-const MIC = "M8 1.5a2.5 2.5 0 0 1 2.5 2.5v4.5a2.5 2.5 0 0 1-5 0V4A2.5 2.5 0 0 1 8 1.5zM3 8a5 5 0 0 0 10 0M8 13v1.5"
-const UP = "M8 13V3M3.5 7.5 8 3l4.5 4.5"
-
 export function ClipGlyph() {
-  return <Glyph d="M10.5 4.5 5.8 9.2a1.4 1.4 0 0 0 2 2l5-5a2.8 2.8 0 0 0-4-4l-5.2 5.2a4.2 4.2 0 0 0 6 6L13 9" />
+  return <IconPaperclip className={GLYPH} aria-hidden="true" />
 }
 
 export function SendButton(props: { label: string; disabled: boolean }) {
   return (
     <button type="submit" className={send(!props.disabled)} title={props.label} disabled={props.disabled}>
       <span className="sr-only">{props.label}</span>
-      <Glyph d={UP} />
+      <IconArrowUp className={GLYPH} aria-hidden="true" />
     </button>
   )
 }
@@ -203,7 +192,7 @@ export function HoldFace(props: {
         {bubble}
         <span key="idle" className={`${FACE} justify-center gap-2 text-body`}>
           <span className="flex text-muted">
-            <Glyph d={MIC} />
+            <IconMicrophone className={GLYPH} aria-hidden="true" />
           </span>
           {props.idle}
         </span>
@@ -224,13 +213,7 @@ export function HoldFace(props: {
             key={String(state.armed)}
             className={`ml-auto flex flex-none items-center gap-1 text-body motion-safe:animate-fade-in ${state.armed ? "font-semibold" : "opacity-80"}`}
           >
-            <svg
-              viewBox="0 0 16 16"
-              className="size-4 flex-none fill-none stroke-current stroke-[1.5]"
-              aria-hidden="true"
-            >
-              <path d={UP} />
-            </svg>
+            <IconArrowUp className="size-4 flex-none" aria-hidden="true" />
             {state.armed ? props.release : props.slide}
           </span>
         ) : state.partial ? (
@@ -248,7 +231,7 @@ export function HoldFace(props: {
 export function MicFace({ state }: { state: DictationFace }) {
   if (state.phase === "recording") return <span className="font-mono text-meta normal-nums">{state.time}</span>
   if (state.phase === "transcribing") return <span className="font-mono text-meta">…</span>
-  return <Glyph d={MIC} />
+  return <IconMicrophone className={GLYPH} aria-hidden="true" />
 }
 
 export function CardMicFace(props: { state: DictationFace; hold: boolean; idle: string; working: string }) {

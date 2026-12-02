@@ -1,17 +1,10 @@
+import { IconApps, IconClock, IconTerminal2 } from "@tabler/icons-react"
 import type { ComponentProps, ReactNode } from "react"
 import { Chevron } from "./chevron.tsx"
 import { CountBadge, GlassButton } from "./nav-button.tsx"
 
 export function ScriptMark() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      className="block size-4.5 flex-none translate-y-px fill-none stroke-current text-muted [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.3]"
-      aria-hidden="true"
-    >
-      <path d="M3 3.5h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM4.5 6.5 6.5 8l-2 1.5M8 10h3" />
-    </svg>
-  )
+  return <IconTerminal2 className="block size-4.5 flex-none translate-y-px text-muted" aria-hidden="true" />
 }
 
 const ROW =
@@ -85,19 +78,10 @@ export function PhoneGroupHead(props: {
   )
 }
 
-const BLOCKS = "M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"
-
 export function RoutinesButton(props: { label: string; count: number; onClick: () => void }) {
   return (
     <GlassButton size="nav" kind="routines" label={props.label} onClick={props.onClick}>
-      <svg
-        viewBox="0 0 24 24"
-        className="size-5.5 fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.6]"
-        aria-hidden="true"
-      >
-        <circle cx="12" cy="12" r="10" />
-        <path d="M12 6v6l4 2" />
-      </svg>
+      <IconClock className="size-5.5" aria-hidden="true" />
       {props.count > 0 && <CountBadge count={props.count} />}
     </GlassButton>
   )
@@ -106,14 +90,7 @@ export function RoutinesButton(props: { label: string; count: number; onClick: (
 export function ExtensionsButton(props: { label: string; onClick: () => void }) {
   return (
     <GlassButton size="nav" kind="extensions" label={props.label} onClick={props.onClick}>
-      <svg
-        viewBox="0 0 24 24"
-        className="size-5.5 fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.6]"
-        aria-hidden="true"
-      >
-        <path d={BLOCKS} />
-        <rect x="14" y="2" width="8" height="8" rx="1" />
-      </svg>
+      <IconApps className="size-5.5" aria-hidden="true" />
     </GlassButton>
   )
 }

@@ -1,8 +1,9 @@
+import { IconCheck, IconCornerUpLeft } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import { DialogShell } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { type Card, useInbox } from "./inbox-data.ts"
-import { Icon, InboxPeek } from "./inbox-peek.tsx"
+import { InboxPeek } from "./inbox-peek.tsx"
 import { InboxSheet } from "./inbox-sheet.tsx"
 import { compactAge, inboxBadge } from "./inbox.ts"
 import { useNarrow } from "./layout.ts"
@@ -116,7 +117,7 @@ function InboxDesk({ model }: { model: AppModel }) {
                   aria-expanded={peeking}
                   onClick={() => setPeeked(peeking ? null : peek.id)}
                 >
-                  <Icon d="M6.5 4 3 7.5 6.5 11M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1" />
+                  <IconCornerUpLeft aria-hidden="true" />
                 </Button>
               )}
               {card.attention && (
@@ -126,7 +127,7 @@ function InboxDesk({ model }: { model: AppModel }) {
                   title={t("inbox.phone.ack")}
                   onClick={() => ack(card)}
                 >
-                  <Icon d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                  <IconCheck aria-hidden="true" />
                 </Button>
               )}
             </span>

@@ -1,3 +1,4 @@
+import { IconSparkles } from "@tabler/icons-react"
 import { type ReactNode, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
@@ -114,7 +115,7 @@ export function ModelChip(props: {
       title={t("newSession.model")}
       label={
         <TightLabel
-          mark={<ModelGlyph />}
+          mark={<IconSparkles className={ICON} aria-hidden="true" />}
           word={modelChipLabel(props.models, props.model, t("newSession.modelDefault"))}
         />
       }
@@ -132,13 +133,5 @@ export function ModelChip(props: {
         />
       )}
     </ChipPopover>
-  )
-}
-
-function ModelGlyph() {
-  return (
-    <svg className={ICON} viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M8 2.5c.4 3 1.5 4.6 5.5 5.5-4 .9-5.1 2.5-5.5 5.5-.4-3-1.5-4.6-5.5-5.5 4-.9 5.1-2.5 5.5-5.5z" />
-    </svg>
   )
 }

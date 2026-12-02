@@ -15,6 +15,7 @@
     "@floating-ui/dom": "^1.8.0",
     "@fontsource/jetbrains-mono": "^5.2.8",
     "@sma1lboy/rove-client": "workspace:*",
+    "@tabler/icons-react": "^3.55.0",
     "@xterm/addon-canvas": "^0.7.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-serialize": "^0.14.0",
