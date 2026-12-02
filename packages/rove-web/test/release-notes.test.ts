@@ -53,3 +53,12 @@ test("groups the web's own scopes first with counts, strips inline tags and Patc
   expect(html.indexOf("Files search in the TUI.")).toBeGreaterThan(fold)
   expect(html).toContain("Also in this release: 1 for other clients")
 })
+
+test("opens the other-clients fold automatically when a release has no entries for this client", () => {
+  const tuiOnly =
+    "### Patch Changes\n\n- [#1](https://github.com/Sma1lboy/rove/pull/1) **tui** Files search in the TUI."
+  const html = renderToStaticMarkup(createElement(ReleaseNotes, { body: tuiOnly }))
+  expect(html).toContain("<details class=")
+  expect(html).toContain(" open=")
+  expect(html).toContain("Terminal (TUI)")
+})

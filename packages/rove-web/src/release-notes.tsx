@@ -84,7 +84,7 @@ export function ReleaseNotes({ body }: { body: string }) {
       {notes.preface && <NotesBlocks body={notes.preface} />}
       <GroupedSections groups={notes.own} scopeLabel={scopeLabel} showScopeHeading={notes.hasScopedEntries} />
       {notes.otherCount > 0 && (
-        <details className={RELEASE_OTHER}>
+        <details className={RELEASE_OTHER} open={notes.ownCount === 0}>
           <summary>{u.otherClients.replace("{count}", String(notes.otherCount))}</summary>
           <div className={RELEASE_OTHER_BODY}>
             <GroupedSections groups={notes.other} scopeLabel={scopeLabel} showScopeHeading={notes.hasScopedEntries} />
