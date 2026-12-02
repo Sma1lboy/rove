@@ -100,7 +100,7 @@ export const zh: typeof en = {
       groupBy: "分组",
       sortBy: "排序",
       group: { none: "不分组", state: "按状态" },
-      sort: { default: "手动", recent: "最新在前", activity: "最新动态在前", attention: "待处理在前", name: "名称" },
+      sort: { default: "手动", recent: "最新在前", activity: "最新动态", attention: "待处理在前", name: "名称" },
     },
     update: "更新",
     settings: "设置",

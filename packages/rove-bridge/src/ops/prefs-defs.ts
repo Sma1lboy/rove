@@ -90,7 +90,7 @@ import { BridgeError } from "../protocol.ts"
 export type Scalar = string | number | boolean
 
 const KEY_HINTS_ENABLED_KEY = "hints.keyboard.enabled"
-const RAIL_SORTS = ["default", "recent", "activity", "attention", "name"] as const
+const RAIL_SORTS = ["activity", "recent", "attention", "name", "default"] as const
 const RAIL_GROUPS = ["project", "state", "latest"] as const
 const STATUS_GLYPHS = ["dots", "moon"] as const
 const oneOf =

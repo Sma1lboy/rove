@@ -8,7 +8,7 @@ import type { RailState } from "./rail-states.ts"
 import type { WorkspaceViews } from "./rail-views.ts"
 
 export type SortMode = "default" | "recent" | "activity" | "attention" | "name"
-export const SORT_MODES: readonly SortMode[] = ["default", "recent", "activity", "attention", "name"]
+export const SORT_MODES: readonly SortMode[] = ["activity", "recent", "attention", "name", "default"]
 
 export interface ProjectGroup {
   readonly repo: string
