@@ -80,8 +80,10 @@ struct ShellRoot: View {
                     }
             } else if demo {
                 VStack(spacing: 0) {
-                    DemoStrip(status: String(localized: "demo · not connected to a computer"),
-                              action: String(localized: "connect a computer"), fill: pageColor) { demo = false; page = nil }
+                    if !ProcessInfo.processInfo.arguments.contains("-hideDemoStrip") {
+                        DemoStrip(status: String(localized: "demo · not connected to a computer"),
+                                  action: String(localized: "connect a computer"), fill: pageColor) { demo = false; page = nil }
+                    }
                     WebShellView(computer: DemoWeb.computer, reloadToken: 0, onFail: { _ in }, onSwitch: {},
                                  onPage: { page = $0 })
                         .ignoresSafeArea(edges: [.horizontal, .bottom])
