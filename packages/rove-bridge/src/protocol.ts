@@ -205,6 +205,7 @@ export interface TabRow {
   readonly kind: string
   readonly title: string | null
   readonly engineName: string | null
+  readonly engineProtocol?: string | null
   readonly conversation: string | null
   readonly alive: boolean | null
   readonly engineAlive: boolean | null

@@ -1,21 +1,24 @@
 import { chatSidebar, setChatMode, useChatMode } from "./chat-mode.ts"
 import { t, useLocale } from "./i18n/index.ts"
+import type { AppModel } from "./model.ts"
 import { LAUNCHED_KINDS } from "./panel-layout.ts"
 import { columnOf } from "./panel-model.ts"
 import { launchPanel, usePanelShown, useTaskPanel } from "./panel-state.ts"
 import { ICONS, Icon } from "./panel-tabs.tsx"
+import { useChatReadable } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { PANEL_LAUNCH, iconButton } from "./ui/panel.ts"
 
-export function PanelLauncher({ taskId }: { taskId: string }) {
+export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: string }) {
   useLocale()
   const panel = useTaskPanel(taskId)
   const shown = usePanelShown(taskId)
   const sidebar = useStore(chatSidebar)
   const mode = useChatMode(taskId)
+  const readable = useChatReadable(model, taskId)
   return (
     <div className={PANEL_LAUNCH}>
-      {LAUNCHED_KINDS.map((kind) => {
+      {LAUNCHED_KINDS.filter((kind) => kind !== "chat" || readable).map((kind) => {
         const inMain = kind === "chat" && !sidebar
         const on = inMain ? mode : shown && !!columnOf(panel, kind)
         return (

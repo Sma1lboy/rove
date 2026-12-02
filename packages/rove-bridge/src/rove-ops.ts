@@ -11,6 +11,7 @@ import {
   worktreeRefs,
 } from "@sma1lboy/rove-client/worktree/review-read.ts"
 import { resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/account-detect.ts"
+import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { type EngineIcon, engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
@@ -107,6 +108,10 @@ export function tabRows(rows: readonly TaskTabRow[], statuses?: RowStatuses[stri
     kind: t.kind,
     title: t.title ?? t.lastTitle ?? t.autoTitle,
     engineName: t.kind === "engine" ? nameOf(t.liveVendor ?? t.vendor) : null,
+    engineProtocol:
+      t.kind === "engine" && (t.liveVendor ?? t.vendor)
+        ? sessionProtocol((t.liveVendor ?? t.vendor) as VendorId)
+        : null,
     conversation:
       t.kind === "engine"
         ? conversationTitle(

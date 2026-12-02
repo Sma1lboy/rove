@@ -308,6 +308,14 @@ export function useTyped(blocks: readonly ScreenBlock[]): readonly ScreenBlock[]
   return freshBlocks(typedBlocks(blocks, hidden.current), fresh)
 }
 
+export function useChatReadable(model: AppModel, taskId: string | undefined): boolean {
+  const tabs = useStore(model.tabs)[taskId ?? ""]
+  const picked = useStore(model.selection).tabId
+  const tab =
+    tabs?.find((row) => row.id === picked && row.kind === "engine") ?? tabs?.find((row) => row.kind === "engine")
+  return tab !== undefined && tab.engineAlive !== false && screenChatParser(tab.engineProtocol ?? undefined) !== null
+}
+
 export function useEngineTab(model: AppModel, taskId: string): string | undefined {
   const tabs = useStore(model.tabs)[taskId]
   const picked = useStore(model.selection).tabId
