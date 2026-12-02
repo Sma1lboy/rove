@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.9.312
+
+### Patch Changes
+
+- [#2552](https://github.com/Sma1lboy/rove/pull/2552) [`fe4516d`](https://github.com/Sma1lboy/rove/commit/fe4516de6dc2bd6e8db718613f079b394f17c81a) **android** Starting a session in the Android app while it is reconnecting to your computer no longer fails with "Not connected": the session is created as soon as the connection is back. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2559](https://github.com/Sma1lboy/rove/pull/2559) [`855cc1f`](https://github.com/Sma1lboy/rove/commit/855cc1fafe88a19ebce293d5f0d02b9181dd46a1) **android** The Android app now opens your computer's Rove web page full screen, like the iPhone app: sessions, terminals, diffs and settings look and work the same as on the phone web page. Pair by QR code, pasted link, or relay link; several computers can be paired and switched from the session list. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2561](https://github.com/Sma1lboy/rove/pull/2561) [`32d5c76`](https://github.com/Sma1lboy/rove/commit/32d5c76f9704585f00cb96515654bf4ee4d837ef) **web** The message box in desktop Chat view is now at least as wide as the conversation text above it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2547](https://github.com/Sma1lboy/rove/pull/2547) [`36dfed6`](https://github.com/Sma1lboy/rove/commit/36dfed68ede0e38c4c8dcf1da08f9289cc085893) **web** Chat has a new icon: a plain round speech bubble. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2570](https://github.com/Sma1lboy/rove/pull/2570) [`4084704`](https://github.com/Sma1lboy/rove/commit/40847044462560b07244b222acc2d3f6c8c89848) **web** Chat no longer flashes "Reading the conversation…" when a session opens. A session you opened before shows its conversation at once, a slow first load shows a small spinner in the middle, and the conversation fades in when it arrives. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2562](https://github.com/Sma1lboy/rove/pull/2562) [`543533f`](https://github.com/Sma1lboy/rove/commit/543533fefaaf6b1a9b682e4c2e2163e87e0a6a2c) **web** Desktop Chat view drops the top bar: the conversation runs up to the top of the window with the session buttons floating in the corner, and the flowing border around a working session is gone there. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2558](https://github.com/Sma1lboy/rove/pull/2558) [`d984611`](https://github.com/Sma1lboy/rove/commit/d984611d7de969c9ae717b331b1ea30a29168903) **cli** Make `rove api` unknown/missing-verb JSON errors compact with typo suggestions, accept global flags before the verb, emit JSON for `rove daemon status --json` when offline, wait for socket teardown in `rove daemon stop`, add `rove web` as a subcommand alias for `rove --web`, and clean up legacy CLI rough edges. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2549](https://github.com/Sma1lboy/rove/pull/2549) [`5464ab2`](https://github.com/Sma1lboy/rove/commit/5464ab20f7fb9e1046cc5d1ed60077ff77c874b4) **cli** Add concurrent async batch support to `rove api`: `--task-ids` (and `--group` on `archive`/`unarchive`) for parallel multi-task `delete`, `archive`, `unarchive`, `interrupt`, `update`, and `collect`, plus a new `rove api batch` verb that runs JSON/NDJSON operations concurrently over a single daemon session by default. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2557](https://github.com/Sma1lboy/rove/pull/2557) [`018e362`](https://github.com/Sma1lboy/rove/commit/018e362a198add8dbba0d326e72c98d7c4b63d31) **cli** Standardize subcommand flag parsing (`--help` on verbs, `--flag=value`, strict integer and unknown-flag validation, tilde expansion, 0/1/2 exit codes), fix Fish/Bash shell completions and add `completions` shell tab-completion, and repair the misplaced `gateway` section in `docs/CLI.md`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2555](https://github.com/Sma1lboy/rove/pull/2555) [`2ca9532`](https://github.com/Sma1lboy/rove/commit/2ca9532779287827df868030deb9074a3387025c) **cli** Fix secret prompt masking, plugin install path/ref validation, `rove api` flag/forwarding edge cases, Bun hook stdin reads, Windows `rove config` shell resolution, and CLI flag guards across `weixin`, `lark`, `plugin`, `--web`, and `daemon autostart`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2566](https://github.com/Sma1lboy/rove/pull/2566) [`4b2283e`](https://github.com/Sma1lboy/rove/commit/4b2283ecf3b9e2d70b99c2349ea6c68eb09b019f) **web · ios · android** A custom engine icon picked in Settings → Engines is now kept by Rove on this computer instead of in one browser, so every browser, Rove Desktop and the phone apps show it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2546](https://github.com/Sma1lboy/rove/pull/2546) [`7b685e9`](https://github.com/Sma1lboy/rove/commit/7b685e9c2fe664b7f320f85da7f2aa1256a2a455) **web** The flowing border around a working session no longer repaints the whole pane on every frame. Chat view on a Mac dropped to a low frame rate while a turn ran, because every frame redrew all of the conversation's text. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2554](https://github.com/Sma1lboy/rove/pull/2554) [`c872aee`](https://github.com/Sma1lboy/rove/commit/c872aee175e0bb1b2d409c591dac4003bf2f3c0e) **daemon · cli** A directory session opened in the home directory can be moved into a real workspace again, and stays there after a daemon restart. Only sessions grouped under the home directory itself are sent back to Ungrouped. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2552](https://github.com/Sma1lboy/rove/pull/2552) [`fe4516d`](https://github.com/Sma1lboy/rove/commit/fe4516de6dc2bd6e8db718613f079b394f17c81a) **ios** Starting a session in the iPhone app while it is reconnecting to your computer no longer fails with "Not connected": the session is created as soon as the connection is back. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2544](https://github.com/Sma1lboy/rove/pull/2544) [`0d3c3b7`](https://github.com/Sma1lboy/rove/commit/0d3c3b7549094b8b44d408a5232a28d030399c4d) **web** On a phone the issue drawer's description no longer scrolls on its own, so a swipe that starts on a long description moves the drawer and reaches status, engine and Start. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2541](https://github.com/Sma1lboy/rove/pull/2541) [`a099b81`](https://github.com/Sma1lboy/rove/commit/a099b819f3cdd92c12623f31312073a06787d6ab) **web · ios** On a phone, the esc / ^C / arrow key row under Chat shows only while the agent is working or waiting on a menu, so an idle chat has one message box. Chat's unused find box and Markdown export are removed, along with the `bar` option theme packages could pass to `ui.Transcript`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2567](https://github.com/Sma1lboy/rove/pull/2567) [`024bbba`](https://github.com/Sma1lboy/rove/commit/024bbbaa5549e51e1f1e0096f3f94a638578bebd) **web** The task list has a third grouping, Latest activity: one list across projects where a session moves to the top, with a slide, whenever its status changes. Pick it in Settings → Appearance → Task list or the list's Group by menu. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2545](https://github.com/Sma1lboy/rove/pull/2545) [`d01272f`](https://github.com/Sma1lboy/rove/commit/d01272f61ce4d4fa771801bd41353f2e3e4c5971) **web · tui · android** Group release notes by client scope across every surface: the landing-page changelog now separates Web, TUI, Phone & iPhone app, Android app, Command line, Background service and Other into counted sections with instant EN/ZH switching; the Android About → Updates screen now displays grouped release notes inline; and Web/TUI auto-expand "Also in this release" when a release has no entries for the active client. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2540](https://github.com/Sma1lboy/rove/pull/2540) [`1bf71a5`](https://github.com/Sma1lboy/rove/commit/1bf71a53a33503b8e18dff6485ab48a600c31a9d) **web** Settings → Appearance shows Mode first and one Theme gallery for the mode on screen, instead of two full galleries each with its own "Browse more" and "Make one with an agent". In Auto, a Light / Dark switch above the gallery chooses which of the two picks you are changing, and names each pick. [tui] Mode comes first, and the theme row for the mode you are not in is dimmed. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2565](https://github.com/Sma1lboy/rove/pull/2565) [`cbfd392`](https://github.com/Sma1lboy/rove/commit/cbfd392fbd483aa87bbade915bf3d4529f881eb9) **web** Settings → Engines → an engine's details now has **Change icon**, which swaps that engine's icon for any picture you choose, everywhere the web shows it (rail, New session, Compare, Routines). The picture stays in this browser; **Default icon** puts the original back. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2571](https://github.com/Sma1lboy/rove/pull/2571) [`6222ef7`](https://github.com/Sma1lboy/rove/commit/6222ef75e8ded270336a47fb0c6fc86cb3d24714) **web** Each session row in the sidebar now shows its status as a small dotted moon instead of the 3×3 dots: it sweeps through its phases while the agent works, sways while waiting for you, and rests as a crescent, a full moon or a red moon when idle, done or failed. The New session page also shows three dotted spheres in its scene rotation: a moon, a rippling sphere and a draped one. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2548](https://github.com/Sma1lboy/rove/pull/2548) [`2b74de5`](https://github.com/Sma1lboy/rove/commit/2b74de5d13b6729a6a5c9d8b11181c46c14b88bd) **web** A session you start while the page has lost its connection to Rove is no longer dropped with "not connected": it is created as soon as the page reconnects. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2564](https://github.com/Sma1lboy/rove/pull/2564) [`883bf65`](https://github.com/Sma1lboy/rove/commit/883bf6560f016a690fbd26a1c9c63fe9ec17a14d) **web** The group and sort menu on a workspace header now changes only that workspace. Picking "By state" there splits that workspace's sessions into state sections and leaves the other workspaces as they were. Settings → Appearance → Task list still switches the whole list. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.311
 
 ### Patch Changes
