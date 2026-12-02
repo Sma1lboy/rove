@@ -73,4 +73,21 @@ class BridgeClientTest {
         assertEquals(Connection.Disconnected, client.state.value)
         assertEquals(1, server.requestCount)
     }
+    @Test fun taskCreationWhileRetryingIsSentOnceConnected() = onClient { client, server ->
+        server.enqueue(MockResponse().setResponseCode(503)); server.enqueue(socket())
+        client.connect(pairing(server))
+        client.state.first { it is Connection.Retrying }
+        try { client.request("tasks.list"); fail("a read should fail while disconnected") } catch (_: BridgeFailure) { }
+        assertNotNull(client.request("task.spawn")["tasks"])
+        assertEquals(2, server.requestCount)
+    }
+    @Test fun taskCreationWhileRetryingFailsOnManualDisconnect() = onClient { client, server ->
+        server.enqueue(MockResponse().setResponseCode(503))
+        client.connect(pairing(server))
+        client.state.first { it is Connection.Retrying }
+        val spawn = async { runCatching { client.request("task.spawn") } }
+        yield()
+        client.disconnect()
+        assertTrue(spawn.await().exceptionOrNull() is BridgeFailure)
+    }
 }

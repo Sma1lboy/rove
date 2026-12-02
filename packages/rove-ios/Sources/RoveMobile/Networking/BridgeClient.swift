@@ -33,6 +33,9 @@ final class BridgeClient {
     @ObservationIgnored private var nextId = 1
     @ObservationIgnored private var pending: [Int: CheckedContinuation<Data, Error>] = [:]
     @ObservationIgnored private var observers: [UUID: (BridgeEvent) -> Void] = [:]
+    @ObservationIgnored private var pairing: Pairing?
+    @ObservationIgnored private var awaitingConnect: [CheckedContinuation<Void, Error>] = []
+    private static let sendOnReconnect: Set<String> = ["task.spawn", "task.create", "task.openScratch"]
 
     // MARK: Observers
 
@@ -58,12 +61,16 @@ final class BridgeClient {
     // MARK: Lifecycle
 
     func connect(_ pairing: Pairing) {
+        if pairing != self.pairing { settleAwaitingConnect(BridgeError.notConnected) }
+        self.pairing = pairing
         stop()
         state = .connecting
         runner = Task { [weak self] in await self?.run(pairing) }
     }
 
     func disconnect() {
+        pairing = nil
+        settleAwaitingConnect(BridgeError.notConnected)
         stop()
         state = .disconnected
     }
@@ -71,11 +78,21 @@ final class BridgeClient {
     /// Demo mode: connected to the in-app fixture bridge. No socket, no URLSession; `request` answers from
     /// the fixture, `fire` (keystrokes, resize, detach) is dropped, and `connected` goes out as for a real hello.
     func connectDemo(_ fixture: DemoFixture) {
+        pairing = nil
+        settleAwaitingConnect(BridgeError.notConnected)
         stop()
         demo = fixture
         hello = try? IncomingFrame.decode(HelloResult.self, from: fixture.answer("hello"))
         state = .connected
         emit(.connected)
+    }
+
+    private func settleAwaitingConnect(_ error: Error?) {
+        let waiting = awaitingConnect
+        awaitingConnect = []
+        for c in waiting {
+            if let error { c.resume(throwing: error) } else { c.resume() }
+        }
     }
 
     private func stop() {
@@ -113,6 +130,7 @@ final class BridgeClient {
                     self.state = .connected
                     attempt = 0
                     self.emit(.connected)
+                    self.settleAwaitingConnect(nil)
                 }
             }
 
@@ -133,7 +151,11 @@ final class BridgeClient {
             }
             if Task.isCancelled { return }
             teardownSocket()
-            if let fatal { state = .failed(fatal); return }
+            if let fatal {
+                state = .failed(fatal)
+                settleAwaitingConnect(BridgeError.notConnected)
+                return
+            }
             attempt += 1
             state = .reconnecting(attempt: attempt)
             try? await Task.sleep(for: .seconds(Backoff.delay(attempt: attempt - 1)))
@@ -168,6 +190,14 @@ final class BridgeClient {
     /// `timeout` is seconds to wait for the answer; long ops (a repo clone) pass more than the default.
     func request<T: Decodable>(_ op: String, _ args: [String: Any] = [:], timeout: Double = 30, as type: T.Type = EmptyResult.self) async throws -> T {
         if let demo { return try IncomingFrame.decode(T.self, from: demo.answer(op, args)) }
+        if Self.sendOnReconnect.contains(op), state != .connected {
+            switch state {
+            case .connecting, .reconnecting:
+                try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in awaitingConnect.append(c) }
+            default:
+                throw BridgeError.notConnected
+            }
+        }
         guard let socket else { throw BridgeError.notConnected }
         let id = nextId; nextId += 1
         guard let text = frame(id: id, op: op, args: args) else { throw BridgeError.malformed }
