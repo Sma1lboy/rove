@@ -169,3 +169,8 @@ jobs:
             --prerelease \
             --latest=false \
             --notes-file "${RUNNER_TEMP}/release-notes.md"
+          cp "${RUNNER_TEMP}/${apk}" "${RUNNER_TEMP}/Rove-android.apk"
+          gh release view android --repo "${{ github.repository }}" >/dev/null 2>&1 ||
+            gh release create android --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false \
+              --title "Rove for Android" --notes "The newest Android build, updated in place. rove.run links here; each build also has its own android-v* prerelease."
+          gh release upload android "${RUNNER_TEMP}/Rove-android.apk" --repo "${{ github.repository }}" --clobber
