@@ -1,7 +1,7 @@
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import type { MouseEvent } from "react"
 import { useContext, useRef } from "react"
-import type { TasksPayload } from "rove-bridge/protocol"
+import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { InboxDialog } from "./inbox-view.tsx"
@@ -28,9 +28,10 @@ import { pickClick, pickEscape, pickRowMenu, railPick } from "./rail-pick.tsx"
 import { RoundRowView } from "./rail-round-row.tsx"
 import { RailRow } from "./rail-row.tsx"
 import { SearchChip } from "./rail-search.tsx"
-import { railStateRows, rowRepo } from "./rail-states.ts"
+import { railStateRows, rowRepo, splitWorkspacesByState } from "./rail-states.ts"
 import { inStatusBucket, useStatusFilter } from "./rail-status-filter.ts"
-import { type NavRow, type RowFold, foldProjects, railRows } from "./rail.ts"
+import { railViews } from "./rail-views.ts"
+import { type NavRow, type RowFold, type SortMode, foldProjects, railRows } from "./rail.ts"
 import { type ProjectInfo, projectMenu, rowSwipe, taskMenu, ungroupedMenu } from "./row-actions.tsx"
 import { SettingsDialog } from "./settings-view.tsx"
 import { paneEdits, taskSplitItems } from "./split-actions.tsx"
@@ -78,23 +79,41 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
   const moving = useStore(moveMode)
   const picked = useStore(railPick).ids
   const byState = useStore(railGroup) === "state"
-  const build = (query: string) =>
-    (byState ? railStateRows : railRows)({
+  const views = useStore(railViews)
+  const build = (query: string) => {
+    const input = {
       tasks,
       remote: remoteTasks,
       machines,
       sort: filters.sort,
       query,
       fold: { ...filters.hand, selectedId: selectedId ?? undefined },
-    })
+      views,
+    }
+    if (byState) return railStateRows(input)
+    const built = railRows(input)
+    return { ...built, rows: splitWorkspacesByState(built.rows, views, byId) }
+  }
   const built = build(filters.search.active ? filters.search.query : "")
   const { groups } = built
   const rows = filters.search.active ? built.rows : foldProjects(withPanes(built.rows, tabs), filters.collapsed)
   const groupCounts = new Map<string, number>()
+  const workspaceOf = new Map<string, string>()
   let groupId = ""
+  let sectionId = ""
   for (const row of built.rows) {
-    if (row.kind === "project" || row.kind === "state") groupId = row.id
-    else if (row.kind === "task") groupCounts.set(groupId, (groupCounts.get(groupId) ?? 0) + 1)
+    if (row.kind === "state" && row.parent !== undefined) sectionId = row.id
+    else if (row.kind === "project" || row.kind === "state") {
+      groupId = row.id
+      sectionId = ""
+    } else if (row.kind === "task") {
+      workspaceOf.set(row.task.id, groupId)
+      for (const id of sectionId ? [groupId, sectionId] : [groupId]) groupCounts.set(id, (groupCounts.get(id) ?? 0) + 1)
+    }
+  }
+  const sortOf = (task: TaskRow): SortMode | null => {
+    const view = views[workspaceOf.get(task.id) ?? ""]
+    return view?.group === "state" ? null : (view?.sort ?? filters.sort)
   }
   const stops = (all: readonly NavRow[]) =>
     all.filter((row) => row.kind !== "project" && row.kind !== "state" && row.kind !== "round")
@@ -111,7 +130,7 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
       below: at >= 0 ? (movable[at + 1] ?? null) : null,
     }
   }
-  const drag = useRowDrag(model, tasks, !filters.search.active && !byState, filters.sort === "default")
+  const drag = useRowDrag(model, tasks, !filters.search.active && !byState, filters.sort, sortOf, workspaceOf)
   const { place, dragging } = drag.places(rows)
   const openSettings = () => dialog.set(<SettingsDialog model={model} />)
   const openInbox = () => dialog.set(<InboxDialog model={model} />)

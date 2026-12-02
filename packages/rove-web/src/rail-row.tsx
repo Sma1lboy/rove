@@ -65,7 +65,12 @@ export function RailRow(props: {
   if (row.kind === "project" || row.kind === "state") {
     const head = (
       <h2
-        className={projectHead({ moving: props.moving, dragging: props.dragging, grab: props.drag !== undefined })}
+        className={projectHead({
+          moving: props.moving,
+          dragging: props.dragging,
+          grab: props.drag !== undefined,
+          section: row.kind === "state" && row.parent !== undefined,
+        })}
         onContextMenu={props.onMenu}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") e.stopPropagation()
@@ -76,6 +81,7 @@ export function RailRow(props: {
         <GroupActions
           label={row.label}
           repo={row.kind === "project" && !row.noProject ? row.repo : undefined}
+          view={row.kind === "project" ? row.id : row.parent}
           collapsed={!!props.collapsed}
           onToggle={props.onClick}
           onNewTask={props.onNewTask}

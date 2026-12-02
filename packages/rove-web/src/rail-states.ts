@@ -2,6 +2,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "./i18n/index.ts"
 import { repoLabel } from "./rail-labels.ts"
 import { roundKey, roundsAmong } from "./rail-rounds.ts"
+import type { WorkspaceViews } from "./rail-views.ts"
 import {
   type NavRow,
   type ProjectGroup,
@@ -91,4 +92,50 @@ export function railStateRows(input: RailInput): { rows: NavRow[]; groups: Proje
     return { id: `state:${state}`, kind: "state", state, label: row.label }
   })
   return { rows, groups: [] }
+}
+
+const worst = (states: readonly RailState[]): RailState =>
+  states.reduce((a, b) => (RAIL_STATES.indexOf(b) < RAIL_STATES.indexOf(a) ? b : a), "idle")
+
+export function splitWorkspacesByState(
+  rows: readonly NavRow[],
+  views: WorkspaceViews,
+  byId: ReadonlyMap<string, TaskRow>,
+): NavRow[] {
+  const out: NavRow[] = []
+  let at = 0
+  while (at < rows.length) {
+    const head = rows[at++]
+    if (!head) break
+    out.push(head)
+    if (head.kind !== "project" || views[head.id]?.group !== "state") continue
+    const units: { rows: NavRow[]; tasks: TaskRow[] }[] = []
+    for (; at < rows.length && rows[at]?.kind !== "project"; at++) {
+      const row = rows[at]
+      if (!row) continue
+      if (((row.kind === "task" || row.kind === "round") && row.depth === 1) || units.length === 0)
+        units.push({ rows: [], tasks: [] })
+      const unit = units[units.length - 1]
+      if (!unit) continue
+      unit.rows.push(row)
+      if (row.kind === "round") unit.tasks.push(...row.tasks)
+      if (row.kind === "task")
+        unit.tasks.push(row.task, ...(row.fold?.descendantIds ?? []).flatMap((id) => byId.get(id) ?? []))
+    }
+    const bucketed = units.map((unit) => ({ unit, state: worst(unit.tasks.map(stateOf)) }))
+    for (const state of RAIL_STATES) {
+      const these = bucketed.filter((b) => b.state === state)
+      if (these.length === 0) continue
+      out.push({
+        id: `state:${head.id}:${state}`,
+        kind: "state",
+        state,
+        label: t(`rail.state.${state}`),
+        parent: head.id,
+        ...(head.machine === undefined ? {} : { machine: head.machine }),
+      })
+      for (const { unit } of these) out.push(...unit.rows)
+    }
+  }
+  return out
 }

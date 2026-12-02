@@ -7,6 +7,7 @@ import { PROJECT_ADD, PROJECT_NAME, PROJECT_TOGGLE, PROJECT_TOOLS, projectChevro
 export function GroupActions(props: {
   label: string
   repo?: string | undefined
+  view?: string | undefined
   collapsed: boolean
   onToggle: () => void
   onNewTask?: (() => void) | undefined
@@ -38,7 +39,7 @@ export function GroupActions(props: {
           title={t("rail.view.title")}
           aria-label={t("rail.view.title")}
           aria-haspopup="menu"
-          onClick={openViewMenu}
+          onClick={(e) => openViewMenu(e, props.view)}
         >
           <svg className="size-3" viewBox="0 0 12 12" aria-hidden="true">
             <path

@@ -6,7 +6,8 @@ import { moveTaskBy } from "./move-mode.ts"
 import { type DropSide, blockEnd, dropSteps, dropsOn, previewDrop } from "./rail-blocks.ts"
 import { useRowSlide } from "./rail-slide.ts"
 import { setRailSort } from "./rail-sort.ts"
-import { type NavRow, isNoProject } from "./rail.ts"
+import { railViews, setWorkspaceView } from "./rail-views.ts"
+import { type NavRow, type SortMode, isNoProject } from "./rail.ts"
 import { tc } from "./tui-copy.ts"
 import { toast } from "./ui.ts"
 
@@ -36,7 +37,14 @@ const noGhost = (): HTMLImageElement => {
   return blank
 }
 
-export function useRowDrag(model: AppModel, tasks: readonly TaskRow[], enabled: boolean, manual: boolean) {
+export function useRowDrag(
+  model: AppModel,
+  tasks: readonly TaskRow[],
+  enabled: boolean,
+  railSortNow: SortMode,
+  sortOf: (task: TaskRow) => SortMode | null,
+  workspaceOf: ReadonlyMap<string, string>,
+) {
   const [drag, setDrag] = useState<Drag | null>(null)
   const latest = useRef(tasks)
   latest.current = tasks
@@ -90,7 +98,7 @@ export function useRowDrag(model: AppModel, tasks: readonly TaskRow[], enabled: 
     if (!enabled || row.machine !== undefined) return null
     if (row.kind === "project")
       return row.noProject ? null : (tasks.find((task) => task.repo === row.repo && !isNoProject(task)) ?? null)
-    return row.kind === "task" && row.depth === 1 ? row.task : null
+    return row.kind === "task" && row.depth === 1 && sortOf(row.task) !== null ? row.task : null
   }
   const props = (row: NavRow): DragProps | undefined => {
     const task = taskOf(row)
@@ -152,11 +160,14 @@ export function useRowDrag(model: AppModel, tasks: readonly TaskRow[], enabled: 
       if (!now) return
       e.preventDefault()
       live.current = null
-      if (!manual) {
+      const own = now.project ? undefined : workspaceOf.get(now.from.id)
+      const ownSort = own === undefined ? undefined : railViews.get()[own]?.sort
+      if ((ownSort ?? railSortNow) !== "default") {
         land.current = () => {
           flip.current = new Map(rowEls().map((el) => [el.dataset.row ?? "", el.getBoundingClientRect().top]))
           setDrag(null)
-          setRailSort("default")
+          if (own !== undefined && ownSort !== undefined) setWorkspaceView(own, { sort: "default" })
+          else setRailSort("default")
           toast(tc("tasks", "sort.label", { mode: tc("tasks", "sort.modes.default") }))
         }
       } else land.current = () => setDrag(null)
