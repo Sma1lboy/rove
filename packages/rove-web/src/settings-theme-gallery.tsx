@@ -121,6 +121,7 @@ export function ThemeGallery(props: {
   themes: readonly ThemeEntry[]
   value: string
   mode: Mode
+  head?: ReactNode
 }) {
   const { model } = props
   const { client } = model
@@ -197,7 +198,8 @@ export function ThemeGallery(props: {
   const installedNames = new Set(props.themes.map((th) => th.name))
   const more = themesFor(hosted?.themes ?? [], props.mode).filter((th) => !installedNames.has(th.name))
   return (
-    <Row settingId={`appearance.${props.prefKey}`} label={props.label} hint={t("prefs.themePreviewHint")} stack>
+    <Row settingId="appearance.theme" label={props.label} hint={t("prefs.themePreviewHint")} stack>
+      {props.head && <div>{props.head}</div>}
       <div>
         <p className={THEME_GROUP_LABEL}>{t("prefs.themeInstalled")}</p>
         <Grid>

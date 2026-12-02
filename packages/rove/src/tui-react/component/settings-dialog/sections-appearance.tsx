@@ -13,7 +13,9 @@ import type { AppearanceSettings } from "./use-appearance-settings"
 export function AppearanceSettingsSection(
   props: SectionCursorProps & { appearance: AppearanceSettings; rows: SettingsRow[] },
 ) {
-  const { theme } = useTheme()
+  const { theme, mode, modePreference } = useTheme()
+  const offScreen = (setting: string) =>
+    modePreference !== "auto" && setting === (mode() === "light" ? "themeDark" : "themeLight")
   const t = useT()
   return (
     <box flexDirection="column" gap={1}>
@@ -35,7 +37,7 @@ export function AppearanceSettingsSection(
                 props.setBodyRow(index)
                 props.appearance.open(setting)
               }}
-              fg={theme.text}
+              fg={offScreen(setting) ? theme.textMuted : theme.text}
             >
               {`${t(`settings.general.${setting}`)}: ${appearanceChoiceLabel(currentAppearanceChoice(props.appearance.current, setting), t)} ›`}
             </Row>

@@ -23,7 +23,8 @@ import one from your local terminal emulator.
 Any `~/.rove/themes/<name>.json` file or `~/.rove/themes/<name>/theme.json`
 [package](#theme-packages) loads at boot and appears in the theme
 pickers (Settings → General → Appearance → Light theme / Dark theme in the TUI,
-or Settings → Appearance → Light theme / Dark theme in the web client).
+or Settings → Appearance → Theme in the web client, which shows the pick for the
+mode on screen; in Auto a switch above it picks which of the two you are changing).
 
 You pick one theme for light mode and one for dark mode; Mode (`themeMode`)
 decides which of the two is on screen, and `auto` swaps them as the terminal
