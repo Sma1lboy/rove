@@ -59,7 +59,8 @@ describe("SettingsDialog", () => {
     })
 
     let text = await frame()
-    expect(text).toContain("Theme")
+    expect(text).toContain("Light theme")
+    expect(text).toContain("Dark theme")
     expect(text).toContain("Show keyboard hints")
 
     const press = async (key: string): Promise<string> => {
