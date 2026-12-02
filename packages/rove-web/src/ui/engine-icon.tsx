@@ -4,6 +4,7 @@ import { TONE_CLASS } from "./tone.ts"
 
 export interface EngineIconData {
   readonly viewBox: string
+  readonly image?: string
   readonly paths: readonly {
     readonly d: string
     readonly evenodd?: true
@@ -33,6 +34,16 @@ export function EngineIcon(props: {
       >
         {look === "waiting" ? "?" : "!"}
       </span>
+    )
+  }
+  if (props.icon?.image) {
+    return (
+      <img
+        className={`${CELL} object-contain ${look === "idle" ? "opacity-60" : ""} ${look === "working" ? BREATH : ""}`}
+        src={props.icon.image}
+        alt={props.name ?? ""}
+        aria-hidden={props.name ? undefined : true}
+      />
     )
   }
   const tone = props.status && (look === "idle" ? "text-muted" : TONE_CLASS[props.status.tone])
