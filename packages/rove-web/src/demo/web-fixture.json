@@ -58,6 +58,7 @@
       "statusMark": "both",
       "statusMarkNoticeSeen": true,
       "statusGlyph": "dots",
+      "sessionWave": true,
       "railSort": "recent",
       "railGroup": "project",
       "toast": true,

@@ -193,6 +193,7 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   statusMark: choice(STATUS_MARK_KEY, STATUS_MARKS, normalizeStatusMark),
   statusMarkNoticeSeen: bool(STATUS_MARK_NOTICE_KEY, false),
   statusGlyph: choice("appearance.statusGlyph", STATUS_GLYPHS, oneOf(STATUS_GLYPHS, "dots")),
+  sessionWave: bool("appearance.sessionWave", true),
   railSort: choice("web.rail.sort", RAIL_SORTS, oneOf(RAIL_SORTS, "recent")),
   railGroup: choice("web.rail.group", RAIL_GROUPS, oneOf(RAIL_GROUPS, "project")),
   toast: bool("notifications.toast.enabled", true),

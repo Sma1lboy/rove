@@ -20,6 +20,7 @@ export interface Prefs {
   readonly statusMark: "engine" | "both" | "dots"
   readonly statusMarkNoticeSeen: boolean
   readonly statusGlyph: "dots" | "moon"
+  readonly sessionWave: boolean
   readonly railSort: "default" | "recent" | "attention" | "name"
   readonly railGroup: "project" | "state" | "latest"
   readonly toast: boolean
@@ -107,6 +108,7 @@ const DEFAULTS: Prefs = {
   statusMark: "both",
   statusMarkNoticeSeen: true,
   statusGlyph: "dots",
+  sessionWave: true,
   railSort: "recent",
   railGroup: "project",
   toast: true,
