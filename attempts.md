@@ -629,3 +629,17 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 **Before retrying:** unregister bindings in a layout effect (or have `dispatchKeyEvent` skip owners that unmounted) first; that is a keymap-wide change (own PR, with a test that a key right after a task switch never reaches the old terminal). The race exists on main too, only narrower. Then the 4.5 above should hold.
 
 **Sandbox:** bun 1.3.14 from npm; Playwright wants chromium_headless_shell 1228 and 1243, the preinstalled one is at `/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/` (per-file symlinks into `/tmp/pwshim/chromium_headless_shell-{1228,1243}/chrome-headless-shell-linux64/`). `rove-desktop` postinstall fails the first `bun install` (Electron download); a second `bun install --frozen-lockfile` passes.
+
+## 2026-12-02 — switch.perOp.commit.workspace, keymap layout-phase unregister + mount-chain (main a099b81), discarded
+
+**No regression.** Run 1 exited 1 on boot.firstFrame 1175.9 and switch paintRow/styled 3 (feed 0.9, the live-bash swing); run 2 only on the idle boot burst (commit.root/workspace 5, sidebar 3, frame 4, stateNotify 4, stateListener 15, as 11-28 to 11-30). Neither run's ✗ repeated in the other. typing.echo 130 → 43 ✓ is the fast sandbox; baseline not moved. No open `perf:` issues. Tonight's history line is run 2.
+
+**Approach.** Did 12-01's "before retrying" step first: `useBindings` keeps its passive registration but adds a `useLayoutEffect` whose cleanup splices the registration from the stack during the unmount commit (the passive cleanup still bumps the stack version). Then re-applied 12-01's change: `useTerminalGeometry` publishes `bodyEl` from `measure` together with its first size; `useTerminalPaint` holds the painter in a ref created in the grid ref callback. Typecheck and lint passed.
+
+**Effect.** switch commit.workspace 5 → 4.5 ✓, commit.root 5.8 → 5.3–5.4 (two runs). But paintRow/styled 1.5 → 4 ✗ and feed 1.2–1.7 in both runs, so it does not count.
+
+**Why paintRow rose (new finding).** A temporary per-switch buffer dump in perf-measure: perf-measure's `openTask` is click **plus Enter**, and that Enter reaches a shell. On **unchanged main** it lands in the **previous** task's hidden shell on about 4 of 10 switches (perf-a gained prompts while perf-b was shown). With the keymap fix alone, the old shell no longer gets it (about 2 of 10 switches show an extra prompt; switch counts flat: workspace 5, root 5.6, paintRow 2). With both changes, the new terminal's binding is registered before the Enter arrives, so Enter goes to the **visible** shell on every switch: one extra bash prompt per switch, hence feed/paintRow/styled. That is the right shell, but it is bash work the metric then counts.
+
+**Before retrying:** this needs an owner call on perf-measure, not more code: drop the Enter from the switch phase's `openTask` (if a click alone switches) or switch by keyboard, so the switch window measures no shell input. Then the combined diff should read workspace 4.5 with paintRow at floor. Separately, the keymap layout-phase unregister fixes a real bug on main (a key just after a task switch can reach the previous task's terminal); worth its own PR with a test.
+
+**Sandbox:** bun 1.3.14 from npm; dir symlinks `/tmp/pwshim/chromium_headless_shell-{1228,1243}` → `/opt/pw-browsers/chromium_headless_shell-1243` were enough (the harness asks for 1228). `bun install --frozen-lockfile` passed first try.
