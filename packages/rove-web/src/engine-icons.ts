@@ -6,56 +6,25 @@ import type { EngineIconData } from "./ui/engine-icon.tsx"
 
 type Reply = { engines: readonly { readonly id: string; readonly icon?: EngineIconData }[] }
 
-const OVERRIDES_KEY = "rove.web.engineIcons"
+const changed = createStore(0)
 
-function loadOverrides(): Readonly<Record<string, string>> {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(OVERRIDES_KEY) ?? "{}")
-    return saved && typeof saved === "object" ? (saved as Record<string, string>) : {}
-  } catch {
-    return {}
-  }
-}
-
-const overrides = createStore(loadOverrides())
-
-export function setEngineIconOverride(id: string, image: string | null): void {
-  const { [id]: _, ...rest } = overrides.get()
-  const next = image ? { ...rest, [id]: image } : rest
-  localStorage.setItem(OVERRIDES_KEY, JSON.stringify(next))
-  overrides.set(next)
-}
-
-export function useEngineIconOverrides(): Readonly<Record<string, string>> {
-  return useStore(overrides)
-}
-
-export function withIconOverride(
-  map: Readonly<Record<string, string>>,
-  id: string,
-  icon: EngineIconData | undefined,
-): EngineIconData | undefined {
-  const image = map[id]
-  return image ? { viewBox: icon?.viewBox ?? "0 0 14 14", paths: [], image } : icon
-}
+export const engineIconsChanged = (): void => changed.set(changed.get() + 1)
 
 const byId = (reply: Reply | undefined): ReadonlyMap<string, EngineIconData> =>
   new Map((reply?.engines ?? []).flatMap((e) => (e.icon ? [[e.id, e.icon] as const] : [])))
 
 export function useEngineIcons(model: AppModel): ReadonlyMap<string, EngineIconData> {
   const [icons, setIcons] = useState(() => byId(lastReply<Reply>(model, "engines.list")))
-  const custom = useEngineIconOverrides()
   const connected = useStore(model.tasks) !== null
+  const version = useStore(changed)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version only signals a refetch
   useEffect(() => {
     if (!connected) return
     requestRemembered<Reply>(model, "engines.list")
       .then((reply) => setIcons(byId(reply)))
       .catch(() => {})
-  }, [model, connected])
-  if (Object.keys(custom).length === 0) return icons
-  const merged = new Map(icons)
-  for (const id of Object.keys(custom)) merged.set(id, withIconOverride(custom, id, icons.get(id)) as EngineIconData)
-  return merged
+  }, [model, connected, version])
+  return icons
 }
 
 export function readIconFile(file: File): Promise<string> {

@@ -58,7 +58,7 @@ export interface EngineRow {
   readonly effortLevels?: readonly string[]
   readonly acceptsModel?: boolean
   readonly ready?: boolean
-  readonly icon?: EngineIcon
+  readonly icon?: EngineIcon & { readonly image?: string }
 }
 
 export interface EngineQueryOptions {
@@ -187,7 +187,13 @@ export function createRoveOps(
       rows = await entry.promise
     }
     const off = getDisabledEngineIds()
-    return rows.map((row) => ({ ...row, enabled: !off.includes(row.id) }))
+    const state = loadStateFile()
+    return rows.map((row) => {
+      const image = state[`engineIcon.${row.id}`]
+      const icon =
+        typeof image === "string" ? { viewBox: row.icon?.viewBox ?? "0 0 14 14", paths: [], image } : row.icon
+      return { ...row, enabled: !off.includes(row.id), ...(icon ? { icon } : {}) }
+    })
   }
 
   const loadEngines = async (fresh: boolean): Promise<readonly Omit<EngineRow, "enabled">[]> => {
