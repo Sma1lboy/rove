@@ -5,14 +5,14 @@
 |                              |
 |  [ rove ]                    |
 |                              |
-|  New task                +   |
+|  New task                  + |
 |  Kanban                      |
 |  Routines                    |
 |  Issues                      |
 |                              |
 |  rove                        |
-| ▌alpha                   ~~  |
-|  bravo                   ~~  |
+| ▌alpha                    ~~ |
+|  bravo                    ~~ |
 |                              |
 |                              |
 |                              |

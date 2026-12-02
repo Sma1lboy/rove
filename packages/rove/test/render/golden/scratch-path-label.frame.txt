@@ -5,16 +5,16 @@
 |                              |
 |  [ rove ]                    |
 |                              |
-|  New task                +   |
+|  New task                  + |
 |  Kanban                      |
 |  Routines                    |
 |  Issues                      |
 |                              |
 |  Ungrouped                   |
-|  …deep/nested/project-d… ⠯⠇  |
+|  …deep/nested/project-dir ⠯⠇ |
 |                              |
 |  rove                        |
-| ▌alpha                   ⠯⠇  |
+| ▌alpha                    ⠯⠇ |
 |                              |
 |                              |
 |                              |

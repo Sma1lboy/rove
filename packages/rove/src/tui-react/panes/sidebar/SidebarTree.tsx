@@ -209,7 +209,7 @@ export function SidebarTree(props: SidebarTreeProps) {
 
   const outerRef = useRef<BoxRenderable | null>(null)
   const effectiveWidth = props.width ?? SIDEBAR_WIDTH
-  const innerWidth = effectiveWidth - 2 * RAIL_GUTTER
+  const innerWidth = effectiveWidth - RAIL_GUTTER
   useEffect(() => {
     const el = outerRef.current
     if (!el) return
@@ -250,10 +250,10 @@ export function SidebarTree(props: SidebarTreeProps) {
       paddingTop={1}
       paddingBottom={1}
       paddingLeft={RAIL_GUTTER}
-      paddingRight={RAIL_GUTTER}
     >
       <SidebarBrandHeader
         focused={focused}
+        width={innerWidth}
         status={props.headerStatus ?? null}
         onStatusClick={props.onHeaderStatusClick}
         update={props.updateChip ?? null}

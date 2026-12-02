@@ -57,6 +57,7 @@ export function SidebarTreeBody(props: {
                 }
                 topPad={i > 0}
                 depth={row.depth}
+                width={props.shared.width}
                 onContextMenu={
                   props.onProjectContextMenu ? (x, y) => props.onProjectContextMenu?.(row.id, x, y) : undefined
                 }
