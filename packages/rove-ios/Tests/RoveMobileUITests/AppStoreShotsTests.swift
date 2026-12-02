@@ -24,17 +24,29 @@ final class AppStoreShotsTests: XCTestCase {
         while Date() < deadline, !FileManager.default.fileExists(atPath: done) { Thread.sleep(forTimeInterval: 0.2) }
     }
 
-    func testAppStoreShots() throws {
-        try XCTSkipIf(dir.isEmpty, "set ROVE_SHOT_DIR")
-        continueAfterFailure = false
+    private func launchDemo() {
         app = XCUIApplication()
         app.launchArguments = ["-resetPairing"]
         app.launch()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 3) { allow.tap() }
         app.descendants(matching: .any)["demoButton"].firstMatch.tap()
-
         XCTAssertTrue(button("Codex Verify refund").waitForExistence(timeout: 15))
+    }
+
+    func testAppStoreShots() throws {
+        try XCTSkipIf(dir.isEmpty, "set ROVE_SHOT_DIR")
+        continueAfterFailure = false
+        launchDemo()
+        tap("Codex Verify refund")
+        if !button("Views: Terminal").exists {
+            tap("Views")
+            app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Terminal'")).firstMatch.tap()
+            Thread.sleep(forTimeInterval: 1)
+        }
+        app.terminate()
+
+        launchDemo()
         shot("1-list")
         tap("Codex Verify refund")
         shot("2-session")
