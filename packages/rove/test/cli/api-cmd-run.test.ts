@@ -222,6 +222,26 @@ describe("runApiSubcommand", () => {
     expect(stderrJson().error.code).toBe("MISSING_TARGET")
   })
 
+  test("--envelope=false leaves plain JSON output unwrapped and --envelope --pretty formats errors", async () => {
+    await runApiSubcommand(["schema", "--envelope=false"])
+    const plain = JSON.parse(stdoutText()) as Record<string, unknown>
+    expect(plain).toHaveProperty("groups")
+    expect(plain).not.toHaveProperty("ok")
+
+    stdoutSpy.mockClear()
+    await expect(runApiSubcommand(["get-task", "--envelope", "--pretty"])).rejects.toThrow("exit(2)")
+    const formatted = stdoutText()
+    expect(formatted).toContain("\n  ")
+    expect(JSON.parse(formatted)).toMatchObject({ ok: false, error: { code: "MISSING_FLAG" } })
+  })
+
+  test("unreadable --prompt-file fails with BAD_FLAG (exit 2) instead of RPC_ERROR", async () => {
+    await expect(
+      runApiSubcommand(["add", "--repo", process.cwd(), "--prompt-file", "/nonexistent-rove-prompt-file.md"]),
+    ).rejects.toThrow("exit(2)")
+    expect(stderrJson().error.code).toBe("BAD_FLAG")
+  })
+
   test("a one-task round that fails still exits 3 with count 0 — 'partial' can mean nothing created", async () => {
     fake.request.mockImplementation(async (name: string) => {
       if (name === "task.create") throw new Error("create exploded")

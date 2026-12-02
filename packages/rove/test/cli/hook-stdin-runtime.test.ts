@@ -94,4 +94,27 @@ describe("readStdinText with a completeness predicate", () => {
     useStdin(stream)
     expect(await readStdinText(feeding(stream, ['{"sessionId":"s1"}']))).toBe('   {"sessionId":"s1"}')
   })
+
+  it("does not wait on a TTY even when globalThis.Bun is present", async () => {
+    const tty = new PassThrough() as PassThrough & { isTTY?: boolean }
+    tty.isTTY = true
+    useStdin(tty)
+    const bunText = vi.fn(() => new Promise<string>(() => {}))
+    vi.stubGlobal("Bun", { stdin: { text: bunText } })
+    expect(await readStdinText()).toBe("")
+    expect(bunText).not.toHaveBeenCalled()
+  })
+
+  it("streams Bun.stdin.stream() for completeness predicates instead of blocking on Bun.stdin.text()", async () => {
+    const encoder = new TextEncoder()
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode('{"sessionId":"s1"}'))
+      },
+    })
+    const bunText = vi.fn(() => new Promise<string>(() => {}))
+    vi.stubGlobal("Bun", { stdin: { text: bunText, stream: () => stream } })
+    expect(await readStdinText((text) => text.endsWith("}"))).toBe('{"sessionId":"s1"}')
+    expect(bunText).not.toHaveBeenCalled()
+  })
 })

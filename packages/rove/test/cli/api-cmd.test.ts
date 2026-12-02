@@ -31,7 +31,21 @@ describe("parseFlags", () => {
     expect(parseFlags(["--pretty"]).pretty).toBe(true)
     expect(parseFlags(["--pretty=false"]).pretty).toBe(false)
     expect(parseFlags(["--pretty=0"]).pretty).toBe(false)
+    expect(parseFlags(["--pretty=no"]).pretty).toBe(false)
     expect(parseFlags(["--pretty=true"]).pretty).toBe(true)
+    expect(() => parseFlags(["--pretty=banana"])).toThrow(/boolean/)
+  })
+
+  it("accepts non-flag values starting with dashes (markdown rules, prose)", () => {
+    const known = new Set(["prompt", "title"])
+    const { flags } = parseFlags(
+      ["--prompt", "---\nfrontmatter\n---", "--title", "-- fix bug"],
+      new Set(),
+      new Set(),
+      known,
+    )
+    expect(flags.get("prompt")).toBe("---\nfrontmatter\n---")
+    expect(flags.get("title")).toBe("-- fix bug")
   })
 
   it("rejects a positional arg with BAD_FLAG", () => {
@@ -150,4 +164,10 @@ describe("validateAgainstSpec", () => {
       expect(() => validateAgainstSpec(add, flags)).toThrow(/must be a positive integer/)
     },
   )
+
+  it("rejects invalid boolean flag values in validateAgainstSpec", () => {
+    const update = findVerb("update")!
+    const { flags } = parseFlags(["--task-id", "t1", "--pinned=maybe"], new Set(["pinned"]))
+    expect(() => validateAgainstSpec(update, flags)).toThrow(/must be a boolean/)
+  })
 })

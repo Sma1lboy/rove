@@ -230,6 +230,94 @@ function tailLog(id: string, count: number): void {
   for (const line of lines.slice(-count)) console.log(line)
 }
 
+class PluginUsageError extends Error {}
+
+function parseInstallArgs(args: readonly string[]): { spec: string; yes: boolean; ref?: string } {
+  let spec: string | undefined
+  let yes = false
+  let ref: string | undefined
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if (a === "--yes" || a === "-y") {
+      yes = true
+    } else if (a === "--ref") {
+      const next = args[++i]
+      if (next === undefined) throw new PluginUsageError("--ref requires a value")
+      ref = next
+    } else if (a.startsWith("--ref=")) {
+      ref = a.slice("--ref=".length)
+      if (!ref) throw new PluginUsageError("--ref requires a value")
+    } else if (a.startsWith("-")) {
+      throw new PluginUsageError(`unknown flag "${a}"`)
+    } else if (spec === undefined) {
+      spec = a
+    } else {
+      throw new PluginUsageError(`unexpected argument "${a}"`)
+    }
+  }
+  if (!spec) throw new PluginUsageError("install needs <owner/repo[/subdir]>")
+  return { spec, yes, ref }
+}
+
+function parseLogArgs(args: readonly string[]): { id: string; count: number } {
+  let id: string | undefined
+  let count = 20
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if (a === "-n" || a === "--lines") {
+      const raw = args[++i]
+      if (raw === undefined || !/^\d+$/.test(raw) || Number.parseInt(raw, 10) <= 0) {
+        throw new PluginUsageError(`${a} requires a positive integer`)
+      }
+      count = Number.parseInt(raw, 10)
+    } else if (a.startsWith("--lines=") || a.startsWith("-n=")) {
+      const raw = a.slice(a.indexOf("=") + 1)
+      if (!/^\d+$/.test(raw) || Number.parseInt(raw, 10) <= 0) {
+        throw new PluginUsageError(`${a.slice(0, a.indexOf("="))} requires a positive integer`)
+      }
+      count = Number.parseInt(raw, 10)
+    } else if (a.startsWith("-")) {
+      throw new PluginUsageError(`unknown flag "${a}"`)
+    } else if (id === undefined) {
+      id = a
+    } else {
+      throw new PluginUsageError(`unexpected argument "${a}"`)
+    }
+  }
+  if (!id) throw new PluginUsageError("log needs a plugin id")
+  return { id, count }
+}
+
+function parsePaneOpenArgs(args: readonly string[]): {
+  positional?: string
+  pluginId?: string
+  entrypoint?: string
+  task?: string
+} {
+  let positional: string | undefined
+  let pluginId: string | undefined
+  let entrypoint: string | undefined
+  let task: string | undefined
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    const need = (): string => {
+      const v = args[++i]
+      if (v === undefined) throw new PluginUsageError(`${a} requires a value`)
+      return v
+    }
+    if (a === "--plugin") pluginId = need()
+    else if (a.startsWith("--plugin=")) pluginId = a.slice("--plugin=".length)
+    else if (a === "--entrypoint") entrypoint = need()
+    else if (a.startsWith("--entrypoint=")) entrypoint = a.slice("--entrypoint=".length)
+    else if (a === "--task") task = need()
+    else if (a.startsWith("--task=")) task = a.slice("--task=".length)
+    else if (a.startsWith("-")) throw new PluginUsageError(`unknown flag "${a}"`)
+    else if (positional === undefined) positional = a
+    else throw new PluginUsageError(`unexpected argument "${a}"`)
+  }
+  return { positional, pluginId, entrypoint, task }
+}
+
 export async function runPluginSubcommand(rest: string[]): Promise<void> {
   const [command, ...args] = rest
   if (command !== undefined && !SUBCOMMAND_VERBS.plugin.includes(command)) {
@@ -238,20 +326,23 @@ export async function runPluginSubcommand(rest: string[]): Promise<void> {
     if (!isHelp) process.exit(2)
     return
   }
+  if (command !== undefined && command !== "action" && (args.includes("--help") || args.includes("-h"))) {
+    printUsage(process.stdout)
+    return
+  }
   try {
     switch (command) {
       case "install": {
-        const spec = args.find((a) => !a.startsWith("-"))
-        if (!spec) throw new PluginCliError("install needs <owner/repo[/subdir]>")
-        if (isBuiltinModId(spec)) {
-          console.log(setBuiltinMod(spec, true))
+        const parsed = parseInstallArgs(args)
+        if (isBuiltinModId(parsed.spec)) {
+          console.log(setBuiltinMod(parsed.spec, true))
           return
         }
-        await installPlugin(spec, { yes: args.includes("--yes"), ref: flagValue(args, "--ref") })
+        await installPlugin(parsed.spec, { yes: parsed.yes, ref: parsed.ref })
         return
       }
       case "link": {
-        if (!args[0]) throw new PluginCliError("link needs a directory")
+        if (!args[0]) throw new PluginUsageError("link needs a directory")
         linkPlugin(args[0])
         return
       }
@@ -272,54 +363,54 @@ export async function runPluginSubcommand(rest: string[]): Promise<void> {
         const { updatePlugins } = await import("./plugin-update.ts")
         await updatePlugins(
           args.filter((a) => !a.startsWith("-")),
-          { all: args.includes("--all"), yes: args.includes("--yes") },
+          { all: args.includes("--all"), yes: args.includes("--yes") || args.includes("-y") },
         )
         return
       }
       case "enable":
       case "disable": {
-        if (!args[0]) throw new PluginCliError(`${command} needs a plugin id`)
+        if (!args[0]) throw new PluginUsageError(`${command} needs a plugin id`)
         if (isBuiltinModId(args[0])) console.log(setBuiltinMod(args[0], command === "enable"))
         else setEnabled(args[0], command === "enable")
         return
       }
       case "unlink": {
-        if (!args[0]) throw new PluginCliError("unlink needs a plugin id")
+        if (!args[0]) throw new PluginUsageError("unlink needs a plugin id")
         unlink(args[0])
         return
       }
       case "uninstall": {
-        if (!args[0]) throw new PluginCliError("uninstall needs a plugin id or owner/repo spec")
+        if (!args[0]) throw new PluginUsageError("uninstall needs a plugin id or owner/repo spec")
         if (isBuiltinModId(args[0])) console.log(setBuiltinMod(args[0], false))
         else uninstall(args[0])
         return
       }
       case "config-dir": {
-        if (!args[0]) throw new PluginCliError("config-dir needs a plugin id")
+        if (!args[0]) throw new PluginUsageError("config-dir needs a plugin id")
         requireEntry(args[0])
         console.log(pluginConfigDir(args[0]))
         return
       }
       case "log": {
-        if (!args[0]) throw new PluginCliError("log needs a plugin id")
-        tailLog(args[0], Number.parseInt(flagValue(args, "-n") ?? "20", 10) || 20)
+        const { id, count } = parseLogArgs(args)
+        tailLog(id, count)
         return
       }
       case "pane": {
         const [sub, ...paneArgs] = args
         if (sub === "open") {
-          const positional = paneArgs.find((a) => !a.startsWith("-") && a !== flagValue(paneArgs, "--task"))
-          let pluginId = flagValue(paneArgs, "--plugin")
-          let entrypoint = flagValue(paneArgs, "--entrypoint")
+          const parsed = parsePaneOpenArgs(paneArgs)
+          let pluginId = parsed.pluginId
+          let entrypoint = parsed.entrypoint
           if (!pluginId || !entrypoint) {
-            if (!positional) {
-              throw new PluginCliError(
+            if (!parsed.positional) {
+              throw new PluginUsageError(
                 "pane open needs <plugin-id.pane-id> (or --plugin <id> --entrypoint <pane-id>) [--task <task-id>]",
               )
             }
-            ;({ pluginId, entrypoint } = resolvePaneQualified(positional))
+            ;({ pluginId, entrypoint } = resolvePaneQualified(parsed.positional))
           }
-          await openPane(pluginId, entrypoint, flagValue(paneArgs, "--task"))
+          await openPane(pluginId, entrypoint, parsed.task)
           return
         }
         printUsage(process.stderr)
@@ -328,12 +419,27 @@ export async function runPluginSubcommand(rest: string[]): Promise<void> {
       }
       case "action": {
         const [sub, ...actionArgs] = args
+        if (!sub || sub === "--help" || sub === "-h" || sub === "help") {
+          printUsage(sub ? process.stdout : process.stderr)
+          if (!sub) process.exit(2)
+          return
+        }
         if (sub === "list") {
+          if (actionArgs.includes("--help") || actionArgs.includes("-h")) {
+            printUsage(process.stdout)
+            return
+          }
           listActions(flagValue(actionArgs, "--plugin"))
           return
         }
         if (sub === "invoke") {
-          if (!actionArgs[0]) throw new PluginCliError("action invoke needs <plugin-id.action-id>")
+          if (!actionArgs[0] || actionArgs[0] === "--help" || actionArgs[0] === "-h") {
+            if (actionArgs[0]) {
+              printUsage(process.stdout)
+              return
+            }
+            throw new PluginUsageError("action invoke needs <plugin-id.action-id>")
+          }
           invokeAction(actionArgs[0], actionArgs.slice(1))
           return
         }
@@ -349,6 +455,10 @@ export async function runPluginSubcommand(rest: string[]): Promise<void> {
       }
     }
   } catch (err) {
+    if (err instanceof PluginUsageError) {
+      console.error(`${CLI_NAME} plugin: ${err.message}\nRun ${CLI_NAME} plugin --help for usage.`)
+      process.exit(2)
+    }
     if (err instanceof PluginCliError) {
       console.error(`${CLI_NAME} plugin: ${err.message}\nRun ${CLI_NAME} plugin --help for usage.`)
       process.exit(1)

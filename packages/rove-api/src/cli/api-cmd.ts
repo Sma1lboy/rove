@@ -1,7 +1,7 @@
 import { type DaemonSession, openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { ensurePluginEnginesLoaded } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
-import { argvHasFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import { parseBoolLiteral, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import {
   AUTO_MACHINE,
@@ -25,6 +25,7 @@ import {
   errorBody,
   errorEnvelope,
   executeVerb,
+  knownFlagsOf,
   repeatableFlagsOf,
   runVerb,
   successEnvelope,
@@ -36,24 +37,49 @@ import { ApiError, requireVerbInstalled, verbInstalled } from "./api/types.ts"
 import type { ApiRuntime, DeliveredPrompt, ParsedArgs, PromptDeliveryOps, PromptTarget, VerbSpec } from "./api/types.ts"
 import { API_VERBS, VERBS, VERB_GROUPS, findVerb, unknownVerbError } from "./api/verbs.ts"
 
-let envelopeMode = false
+interface OutputOpts {
+  readonly envelope: boolean
+  readonly pretty: boolean
+}
 
 function writeJson(value: unknown, pretty: boolean, stream: NodeJS.WriteStream = process.stdout): void {
   stream.write(`${pretty ? JSON.stringify(value, null, 2) : JSON.stringify(value)}\n`)
 }
 
-function emit(value: unknown, pretty: boolean): void {
+function emit(value: unknown, opts: OutputOpts): void {
   const warning = takeIdentityWarning()
   const mergeable = warning && value && typeof value === "object" && !Array.isArray(value)
   const payload = mergeable ? { ...value, identityWarning: warning } : value
-  writeJson(envelopeMode ? successEnvelope(payload) : payload, pretty)
+  writeJson(opts.envelope ? successEnvelope(payload) : payload, opts.pretty)
 }
 
-function fail(message: string, code: string, exitCode = 1, data?: Record<string, unknown>): never {
+function fail(message: string, code: string, opts: OutputOpts, exitCode = 1, data?: Record<string, unknown>): never {
   const error = errorBody(new ApiError(message, code, data))
-  if (envelopeMode) writeJson({ apiVersion: ROVE_API_VERSION, ok: false, error }, false)
-  else writeJson({ error }, false, process.stderr)
+  if (opts.envelope) writeJson({ apiVersion: ROVE_API_VERSION, ok: false, error }, opts.pretty)
+  else writeJson({ error }, opts.pretty, process.stderr)
   process.exit(exitCode)
+}
+
+function parseEnvelopeFlag(argv: readonly string[]): boolean {
+  let enabled = false
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    if (arg === "--envelope") {
+      const next = argv[i + 1]
+      const literal = next !== undefined ? parseBoolLiteral(next) : undefined
+      if (literal !== undefined) {
+        enabled = literal
+        i += 1
+      } else {
+        enabled = true
+      }
+    } else if (arg.startsWith("--envelope=")) {
+      const literal = switchFlag([arg], "--envelope")
+      if (literal === undefined) throw new ApiError("--envelope must be a boolean (true/false)", "BAD_FLAG")
+      enabled = literal
+    }
+  }
+  return enabled
 }
 
 const USAGE_ERROR_CODES: ReadonlySet<string> = new Set([
@@ -76,10 +102,18 @@ export async function invokeVerb(
 
 export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
   const [verbName, ...withMachine] = argv
-  const { machine, rest } = takeMachineFlag(withMachine)
-  envelopeMode = argvHasFlag(rest, "--envelope")
+  let out: OutputOpts = { envelope: false, pretty: false }
+  let machine: string | undefined
+  let rest: string[]
+  try {
+    out = { envelope: parseEnvelopeFlag(withMachine), pretty: false }
+    ;({ machine, rest } = takeMachineFlag(withMachine))
+  } catch (err) {
+    if (err instanceof ApiError) fail(err.message, err.code, out, 2, err.data)
+    fail(errorMessage(err), "BAD_FLAG", out, 2)
+  }
   if (!verbName || verbName === "--help" || verbName === "-h" || verbName === "help") {
-    if (!verbName) fail(apiUsage(), "MISSING_VERB", 2)
+    if (!verbName) fail(apiUsage(), "MISSING_VERB", out, 2)
     process.stdout.write(`${apiUsage()}\n`)
     return
   }
@@ -87,24 +121,25 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
   const verb = findVerb(verbName)
   if (!verb) {
     const err = unknownVerbError(verbName)
-    fail(`${err.message}\n${apiUsage()}`, err.code, 2, err.data)
+    fail(`${err.message}\n${apiUsage()}`, err.code, out, 2, err.data)
   }
 
   let parsed: ParsedArgs
   try {
     const verbArgv = verb.name === "web" ? normalizeWebArgv(rest) : rest
-    parsed = parseFlags(verbArgv, booleanFlagsOf(verb), repeatableFlagsOf(verb))
+    parsed = parseFlags(verbArgv, booleanFlagsOf(verb), repeatableFlagsOf(verb), knownFlagsOf(verb))
   } catch (err) {
-    if (err instanceof ApiError) fail(err.message, err.code, 2, err.data)
-    fail(errorMessage(err), "BAD_FLAG", 2)
+    if (err instanceof ApiError) fail(err.message, err.code, out, 2, err.data)
+    fail(errorMessage(err), "BAD_FLAG", out, 2)
   }
+  out = { envelope: out.envelope, pretty: parsed.pretty }
 
   if (parsed.help) {
     if (!verbInstalled(verb)) {
       try {
         requireVerbInstalled(verb)
       } catch (err) {
-        if (err instanceof ApiError) fail(err.message, err.code, 2, err.data)
+        if (err instanceof ApiError) fail(err.message, err.code, out, 2, err.data)
       }
     }
     process.stdout.write(`${verbHelp(verb)}\n`)
@@ -114,8 +149,8 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
   try {
     validateAgainstSpec(verb, parsed.flags)
   } catch (err) {
-    if (err instanceof ApiError) fail(err.message, err.code, 2, err.data)
-    fail(errorMessage(err), "BAD_FLAG", 2)
+    if (err instanceof ApiError) fail(err.message, err.code, out, 2, err.data)
+    fail(errorMessage(err), "BAD_FLAG", out, 2)
   }
 
   if (machine === AUTO_MACHINE) {
@@ -128,7 +163,7 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
     )
     const entry = picked.entry
     if (entry && !keepAddHere(verb, parsed, entry)) {
-      await runForwarded(verb, parsed, async () => entry)
+      await runForwarded(verb, parsed, out, async () => entry)
       return
     }
   } else if (machine !== undefined && machine !== LOCAL_MACHINE) {
@@ -137,10 +172,10 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
       entry = requireMachine(machine)
     } catch (err) {
       const apiErr = toApiError(err)
-      fail(apiErr.message, apiErr.code, 2, apiErr.data)
+      fail(apiErr.message, apiErr.code, out, 2, apiErr.data)
     }
     if (!keepAddHere(verb, parsed, entry)) {
-      await runForwarded(verb, parsed, async () => entry)
+      await runForwarded(verb, parsed, out, async () => entry)
       return
     }
   }
@@ -150,7 +185,7 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
     try {
       session = await openDaemonSession()
     } catch (err) {
-      fail(`could not reach or start the Rove daemon: ${errorMessage(err)}`, "BAD_DAEMON", 2, {
+      fail(`could not reach or start the Rove daemon: ${errorMessage(err)}`, "BAD_DAEMON", out, 2, {
         hint: "check whether the daemon is up (and why it is not), then retry the same command",
         nextCommandArgs: ["daemon", "status"],
       })
@@ -159,25 +194,25 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
 
   const taskId = machine === LOCAL_MACHINE ? undefined : parsed.flags.get("task-id")
   const client = session?.client ?? null
-  const target = taskId && client ? await machineHolding(taskId, client) : null
+  const target = taskId && client ? await machineHolding(taskId, client, out) : null
   if (target) {
     session?.close()
-    await runForwarded(verb, parsed, async () => target)
+    await runForwarded(verb, parsed, out, async () => target)
     return
   }
 
   try {
     const result = await callVerb(verb, parsed.flags, { client: session?.client ?? null })
-    emit(result, parsed.pretty)
+    emit(result, out)
   } catch (err) {
     if (err instanceof ApiError && (err.code === "PARTIAL_FANOUT" || err.code === "SKIPPED")) {
-      if (envelopeMode) writeJson(errorEnvelope(err), parsed.pretty)
-      else emit(err.data, parsed.pretty)
+      if (out.envelope) writeJson(errorEnvelope(err), out.pretty)
+      else emit(err.data, out)
       session?.close()
       process.exit(3)
     }
     const apiErr = toApiError(err)
-    fail(apiErr.message, apiErr.code, USAGE_ERROR_CODES.has(apiErr.code) ? 2 : 1, apiErr.data)
+    fail(apiErr.message, apiErr.code, out, USAGE_ERROR_CODES.has(apiErr.code) ? 2 : 1, apiErr.data)
   } finally {
     session?.close()
   }
@@ -190,7 +225,7 @@ function keepAddHere(verb: VerbSpec, parsed: ParsedArgs, entry: MachineEntry): b
   return stays
 }
 
-async function machineHolding(taskId: string, client: DaemonRpc): Promise<MachineEntry | null> {
+async function machineHolding(taskId: string, client: DaemonRpc, out: OutputOpts): Promise<MachineEntry | null> {
   try {
     return await routeTarget({
       taskId,
@@ -205,30 +240,35 @@ async function machineHolding(taskId: string, client: DaemonRpc): Promise<Machin
     })
   } catch (err) {
     const apiErr = toApiError(err)
-    fail(apiErr.message, apiErr.code, 1, apiErr.data)
+    fail(apiErr.message, apiErr.code, out, 1, apiErr.data)
   }
 }
 
-async function runForwarded(verb: VerbSpec, parsed: ParsedArgs, resolve: () => Promise<MachineEntry>): Promise<void> {
+async function runForwarded(
+  verb: VerbSpec,
+  parsed: ParsedArgs,
+  out: OutputOpts,
+  resolve: () => Promise<MachineEntry>,
+): Promise<void> {
   let envelope: ApiEnvelope
   try {
     const entry = await resolve()
     envelope = await forwardVerb(entry, verb.name, forwardParams(verb, parsed.flags))
   } catch (err) {
     const apiErr = toApiError(err)
-    fail(apiErr.message, apiErr.code, USAGE_ERROR_CODES.has(apiErr.code) ? 2 : 1, apiErr.data)
+    fail(apiErr.message, apiErr.code, out, USAGE_ERROR_CODES.has(apiErr.code) ? 2 : 1, apiErr.data)
   }
   if (envelope.ok) {
-    emit(envelope.result, parsed.pretty)
+    emit(envelope.result, out)
     return
   }
   const { message, code, ...data } = envelope.error
   if (code === "PARTIAL_FANOUT" || code === "SKIPPED") {
-    if (envelopeMode) writeJson(envelope, parsed.pretty)
-    else emit(data, parsed.pretty)
+    if (out.envelope) writeJson(envelope, out.pretty)
+    else emit(data, out)
     process.exit(3)
   }
-  fail(message, code, USAGE_ERROR_CODES.has(code) ? 2 : 1, data)
+  fail(message, code, out, USAGE_ERROR_CODES.has(code) ? 2 : 1, data)
 }
 
 export {

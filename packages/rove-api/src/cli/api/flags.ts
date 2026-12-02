@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { isAbsolute, resolve } from "node:path"
 import { registeredEngineIds } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
 import { parseBoolLiteral } from "@sma1lboy/rove-core/lib/argv.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
 import { ALL_VENDORS, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -91,10 +92,31 @@ function setFlag(flags: Map<string, string>, key: string, value: string, repeata
   flags.set(key, repeatable.has(key) && prev !== undefined ? `${prev}${REPEAT_SEP}${value}` : value)
 }
 
+const GLOBAL_FLAG_NAMES = new Set(["pretty", "help", "envelope", "machine"])
+const FLAG_TOKEN_RE = /^--[a-z][a-z0-9-]*(?:=.*)?$/i
+
+function isMissingValueToken(next: string | undefined, knownFlags?: ReadonlySet<string>): boolean {
+  if (next === undefined) return true
+  if (!FLAG_TOKEN_RE.test(next)) return false
+  if (!knownFlags) return true
+  const eq = next.indexOf("=")
+  const name = eq === -1 ? next.slice(2) : next.slice(2, eq)
+  return knownFlags.has(name) || GLOBAL_FLAG_NAMES.has(name)
+}
+
+function parseGlobalBool(key: string, value: string): boolean {
+  const parsed = parseBoolLiteral(value)
+  if (parsed === undefined) {
+    throw new ApiError(`--${key} must be a boolean (true/false)`, "BAD_FLAG")
+  }
+  return parsed
+}
+
 export function parseFlags(
   argv: readonly string[],
   booleanFlags: ReadonlySet<string> = new Set(),
   repeatableFlags: ReadonlySet<string> = new Set(),
+  knownFlags?: ReadonlySet<string>,
 ): ParsedArgs {
   const flags = new Map<string, string>()
   let pretty = false
@@ -112,14 +134,21 @@ export function parseFlags(
     if (eq !== -1) {
       const key = arg.slice(2, eq)
       const value = arg.slice(eq + 1)
-      if (key === "envelope") continue
-      if (key === "pretty") pretty = value !== "false" && value !== "0"
-      else if (key === "help") help = value !== "false" && value !== "0"
+      if (key === "envelope") {
+        parseGlobalBool(key, value)
+        continue
+      }
+      if (key === "pretty") pretty = parseGlobalBool(key, value)
+      else if (key === "help") help = parseGlobalBool(key, value)
       else setFlag(flags, key, value, repeatableFlags)
       continue
     }
     const key = arg.slice(2)
-    if (key === "envelope") continue
+    if (key === "envelope") {
+      const next = argv[i + 1]
+      if (next !== undefined && parseBoolLiteral(next) !== undefined) i += 1
+      continue
+    }
     if (key === "pretty") {
       pretty = true
       continue
@@ -139,10 +168,10 @@ export function parseFlags(
       continue
     }
     const next = argv[i + 1]
-    if (next === undefined || next.startsWith("--")) {
+    if (isMissingValueToken(next, knownFlags)) {
       throw new ApiError(`flag --${key} requires a value`, "BAD_FLAG")
     }
-    setFlag(flags, key, next, repeatableFlags)
+    setFlag(flags, key, next as string, repeatableFlags)
     i += 1
   }
   return { flags, pretty, help }
@@ -164,6 +193,12 @@ export function validateAgainstSpec(verb: VerbSpec, flags: Flags): void {
         (flags.get("fork") || flags.get("no-worktree") || flags.get("isolate-in") || flags.get("handoff-from")))
     if (f.required && !satisfied)
       throw new ApiError(`--${f.name} is required for "${verb.name}"`, "MISSING_FLAG", helpStep(verb.name))
+    if (f.type === "bool") {
+      const raw = flags.get(f.name)
+      if (raw !== undefined && parseBoolLiteral(raw) === undefined) {
+        throw new ApiError(`--${f.name} must be a boolean (true/false)`, "BAD_FLAG", helpStep(verb.name))
+      }
+    }
     if (f.type === "enum" && f.values) {
       const raw = flags.get(f.name)
       if (raw !== undefined && !f.values.includes(raw)) {
@@ -243,7 +278,12 @@ export class VerbArgs {
     if (file === "-" && !this.caller.cli) {
       throw new ApiError("--prompt-file - reads stdin, which this caller cannot send; pass --prompt", "BAD_FLAG")
     }
-    const text = readFileSync(file === "-" ? 0 : this.resolvePath("prompt-file", file), "utf8")
+    let text: string
+    try {
+      text = readFileSync(file === "-" ? 0 : this.resolvePath("prompt-file", file), "utf8")
+    } catch (err) {
+      throw new ApiError(`cannot read --prompt-file ${file}: ${errorMessage(err)}`, "BAD_FLAG")
+    }
     if (text.trim().length === 0) throw new ApiError(`--prompt-file ${file} is empty`, "BAD_FLAG")
     return text
   }

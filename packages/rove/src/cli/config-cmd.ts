@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { kvStatePath } from "@sma1lboy/rove-core/env.ts"
 import { binaryAvailable, resolveEditorCommand } from "@sma1lboy/rove-core/lib/editor-launch.ts"
+import { updaterShell } from "@sma1lboy/rove-core/lib/updater-shell.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
@@ -55,7 +56,7 @@ export async function runConfigSubcommand(argv: readonly string[] = []): Promise
     process.exit(1)
   }
 
-  const proc = Bun.spawn(["sh", "-c", resolved.command], {
+  const proc = Bun.spawn([updaterShell(), "-c", resolved.command], {
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",

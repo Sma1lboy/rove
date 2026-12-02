@@ -21,6 +21,22 @@ describe("rove api --machine", () => {
     expect(takeMachineFlag(["--machine=narwhal", "--pretty"])).toEqual({ machine: "narwhal", rest: ["--pretty"] })
   })
 
+  it("rejects a missing or empty --machine value with BAD_FLAG instead of running locally", () => {
+    expect(() => takeMachineFlag(["--machine"])).toThrow(/--machine requires a value/)
+    expect(() => takeMachineFlag(["--machine", "--pretty"])).toThrow(/--machine requires a value/)
+    expect(() => takeMachineFlag(["--machine="])).toThrow(/--machine requires a value/)
+  })
+
+  it("preserves repeatable flags as string arrays when forwarding", () => {
+    const verb = findVerb("add")!
+    const { flags } = parseFlags(
+      ["--repo", "/srv/a", "--repo", "/srv/b", "--prompt", "hi"],
+      new Set(),
+      new Set(["repo"]),
+    )
+    expect(forwardParams(verb, flags)).toEqual({ repo: ["/srv/a", "/srv/b"], prompt: "hi" })
+  })
+
   it("sends a prompt file's text, since the other machine cannot read this one's files", () => {
     dir = mkdtempSync(join(tmpdir(), "rove-fwd-"))
     const file = join(dir, "prompt.md")

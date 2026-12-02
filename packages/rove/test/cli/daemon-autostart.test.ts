@@ -1,11 +1,12 @@
 import { describe, expect, test } from "vitest"
 import {
+  daemonServiceNames,
   launchdDaemonPlist,
   launchdPlist,
   systemdDaemonUnit,
   windowsRunCommand,
 } from "../../src/cli/daemon-autostart.ts"
-import { WEB_SERVICE, serviceNames } from "../../src/cli/web-service.ts"
+import { WEB_SERVICE, serviceNames, webServiceCommand } from "../../src/cli/web-service.ts"
 
 const ctx = {
   cli: ["/home/me/.bun/bin/bun", "/opt/my rove/rove-run.js"],
@@ -43,6 +44,24 @@ describe("daemon autostart", () => {
     expect(other.label).not.toBe("run.rove.web")
     expect(other.unit).not.toBe("rove-web.service")
     expect(serviceNames("/tmp/other-home")).toEqual(other)
+  })
+
+  test("a second Rove home gets its own daemon autostart service names too", () => {
+    expect(daemonServiceNames(undefined)).toEqual({
+      label: "run.rove.daemon",
+      unit: "rove.service",
+      runValue: "Rove",
+    })
+    const other = daemonServiceNames("/tmp/other-home")
+    expect(other.label).not.toBe("run.rove.daemon")
+    expect(other.unit).not.toBe("rove.service")
+    expect(other.runValue).not.toBe("Rove")
+    expect(daemonServiceNames("/tmp/other-home")).toEqual(other)
+  })
+
+  test("webServiceCommand ignores --install=false and rejects conflicting lifecycle flags", async () => {
+    expect(await webServiceCommand(["--install=false"])).toBe(false)
+    await expect(webServiceCommand(["--install", "--stop"])).rejects.toThrow(/choose one/)
   })
 
   test("the Windows Run entry starts the daemon through the windowless launcher, quoting a path with spaces", () => {

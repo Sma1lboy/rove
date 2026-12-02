@@ -12,15 +12,8 @@ const mocks = vi.hoisted(() => ({
   passwordAnswer: "hunter2",
 }))
 
-vi.mock("node:readline", () => ({
-  createInterface: vi.fn(() => ({
-    question: (_q: string, cb: (answer: string) => void) => {
-      const out = process.stdout as NodeJS.WriteStream & { _writeToOutput?: (s: string) => void }
-      out._writeToOutput?.("echoed-while-typing")
-      cb(mocks.passwordAnswer)
-    },
-    close: vi.fn(),
-  })),
+vi.mock("@sma1lboy/rove-core/lib/prompt-hidden.ts", () => ({
+  promptHidden: vi.fn(async () => mocks.passwordAnswer),
 }))
 
 vi.mock("@sma1lboy/rove-core/exec/exec-host.ts", async (importOriginal) => {
