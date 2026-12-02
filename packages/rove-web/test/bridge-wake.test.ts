@@ -145,3 +145,22 @@ describe("a socket that never finishes connecting", () => {
     expect(FakeSocket.all).toHaveLength(2)
   })
 })
+
+describe("task creation while disconnected", () => {
+  test("waits for the socket and sends once it is back", async () => {
+    const client = new BridgeClient("ws://x/ws", "t")
+    client.start()
+    const made = client.request<{ taskIds: string[] }>("task.spawn", { title: "x" })
+    await expect(client.request("repos.list")).rejects.toMatchObject({ code: "NOT_CONNECTED" })
+
+    const ws = FakeSocket.all[0]
+    ws.open()
+    expect(ws.sent.map((s) => s.op)).toEqual(["hello"])
+    ws.answerHello()
+    await Promise.resolve()
+    const spawn = ws.sent.find((s) => s.op === "task.spawn")
+    expect(spawn).toBeDefined()
+    ws.onmessage?.({ data: JSON.stringify({ id: spawn?.id, ok: true, result: { taskIds: ["a"] } }) })
+    expect(await made).toEqual({ taskIds: ["a"] })
+  })
+})

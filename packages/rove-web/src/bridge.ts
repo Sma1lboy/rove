@@ -37,6 +37,8 @@ interface Pending {
 const BACKOFF_MS = [500, 1000, 2000, 4000, 8000, 15000]
 const WAKE_PROBE_MS = 4000
 const CONNECT_DEADLINE_MS = 10_000
+/** Ops that make a task: sent once the socket is back instead of failing while it is down. */
+const SEND_ON_RECONNECT = new Set(["task.spawn", "task.create", "task.openScratch"])
 
 export class BridgeClient {
   readonly conn: Store<ConnView> = createStore<ConnView>({ state: "connecting", hello: null, failures: 0 })
@@ -45,6 +47,7 @@ export class BridgeClient {
   private readonly pending = new Map<number, Pending>()
   private readonly listeners = new Map<string, Set<(data: unknown) => void>>()
   private readonly openHooks = new Set<() => void>()
+  private queued: Array<{ readonly send: () => void; readonly reject: (err: Error) => void }> = []
   private retryTimer: number | null = null
   private deadline: number | null = null
 
@@ -108,6 +111,11 @@ export class BridgeClient {
   request<T>(op: string, args: Record<string, unknown> = {}, onProgress?: (line: string) => void): Promise<T> {
     const ws = this.ws
     if (!ws || ws.readyState !== WebSocket.OPEN) {
+      if (SEND_ON_RECONNECT.has(op)) {
+        return new Promise<T>((resolve, reject) => {
+          this.queued.push({ send: () => this.request<T>(op, args, onProgress).then(resolve, reject), reject })
+        })
+      }
       return Promise.reject(new BridgeRequestError("NOT_CONNECTED", "not connected to rove"))
     }
     const id = this.nextId++
@@ -129,6 +137,9 @@ export class BridgeClient {
           this.clearDeadline()
           this.conn.set({ state: "open", hello, failures: 0 })
           for (const hook of this.openHooks) hook()
+          const queued = this.queued
+          this.queued = []
+          for (const q of queued) q.send()
         },
         () => this.lost(ws),
       )
@@ -148,6 +159,8 @@ export class BridgeClient {
     this.pending.clear()
     if (code === 4401) {
       forgetToken()
+      for (const q of this.queued) q.reject(new BridgeRequestError("NOT_CONNECTED", "signed out"))
+      this.queued = []
       this.conn.set({ state: "retrying", hello: null, failures: 2 })
       return
     }
