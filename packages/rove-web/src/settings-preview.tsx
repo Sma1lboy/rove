@@ -8,7 +8,7 @@ import { EngineIcon } from "./ui/engine-icon.tsx"
 import { FlowRing } from "./ui/flow-ring.tsx"
 import { ROW_TITLE_RAIL, ROW_TITLE_RUNNING } from "./ui/row.ts"
 import { SETTINGS_SAMPLE_PANE, SETTINGS_SAMPLE_ROW, SETTINGS_SAMPLE_ROWS } from "./ui/settings.ts"
-import { StatusOrb } from "./ui/status-orb.tsx"
+import { StatusGlyph } from "./ui/status-orb.tsx"
 
 const SAMPLES: readonly { readonly label: string; readonly status: RowStatus }[] = [
   { label: "settings.appearance.previewWorking", status: { kind: "running", since: 0 } },
@@ -27,7 +27,7 @@ export function StatusMarkSample({ model }: { model: AppModel }) {
         <span key={label} className={SETTINGS_SAMPLE_ROW}>
           {style !== "dots" && <EngineIcon icon={icon} status={style === "engine" ? statusMark(status) : undefined} />}
           <span className="text-ink">{t(label)}</span>
-          {style !== "engine" && <StatusOrb status={status} />}
+          {style !== "engine" && <StatusGlyph status={status} />}
         </span>
       ))}
     </span>

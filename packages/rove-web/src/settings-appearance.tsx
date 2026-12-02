@@ -43,6 +43,8 @@ const STATUS_MARK_LABEL: Record<StatusMarkStyle, string> = {
   dots: "settings.appearance.statusMarkDots",
 }
 
+const STATUS_GLYPHS: readonly Prefs["statusGlyph"][] = ["dots", "moon"]
+
 type EnumKey = keyof typeof CHOICE_LABEL & PrefKey
 type FlagKey = "taskColors" | "colorblind"
 
@@ -154,6 +156,16 @@ export function AppearanceSection({ model }: { model: AppModel }) {
             label: t(STATUS_MARK_LABEL[value]),
           }))}
           onPick={(next) => setStatusMarkStyle(client, next)}
+        />
+        <Choice<Prefs["statusGlyph"]>
+          settingId="appearance.statusGlyph"
+          label={t("settings.appearance.statusGlyph")}
+          value={state.prefs.statusGlyph}
+          picks={STATUS_GLYPHS.map((value) => ({
+            value,
+            label: t(value === "moon" ? "settings.appearance.statusGlyphMoon" : "settings.appearance.statusGlyphDots"),
+          }))}
+          onPick={(next) => pick("statusGlyph", next)}
         />
       </Group>
     </>
