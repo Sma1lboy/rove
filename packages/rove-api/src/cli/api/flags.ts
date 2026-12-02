@@ -47,6 +47,12 @@ export const F = {
     placeholder: "ID",
     description: "Target task id (from `list` / `add`).",
   }),
+  taskIds: (description = "Comma-separated task ids."): FlagSpec => ({
+    name: "task-ids",
+    type: "csv",
+    placeholder: "a,b,c",
+    description,
+  }),
   vendor: (): FlagSpec => ({
     name: "vendor",
     type: "enum",

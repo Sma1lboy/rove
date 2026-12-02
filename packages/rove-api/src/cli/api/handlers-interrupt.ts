@@ -6,6 +6,7 @@ import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { type AliasRef, hostedKeyFor, ptyScopeFor } from "@sma1lboy/rove-daemon/daemon/pty-alias"
 import { readActivityRegistry } from "./activity-view.ts"
+import { DEFAULT_BATCH_CONCURRENCY, mapConcurrent, parseTaskIds } from "./batch-helpers.ts"
 import { F } from "./flags.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ptyScopeOf } from "./pty-scope.ts"
@@ -32,24 +33,35 @@ function interruptSequenceFor(task: InterruptTask): string {
 
 async function interruptTask(ctx: VerbContext): Promise<unknown> {
   const taskId = ctx.args.str("task-id")
+  const taskIdsFlag = ctx.args.str("task-ids")
   const groupId = ctx.args.str("group")
   const all = ctx.args.bool("all") ?? false
   const tabFlag = ctx.args.str("tab")
-  const targets = [taskId !== undefined, groupId !== undefined, all].filter(Boolean).length
-  if (targets > 1) throw new ApiError("pass one of --task-id, --group or --all", "BAD_FLAG")
-  if (targets === 0) throw new ApiError("interrupt needs --task-id ID, --group GROUPID or --all", "MISSING_TARGET")
+  const targets = [taskId !== undefined, taskIdsFlag !== undefined, groupId !== undefined, all].filter(Boolean).length
+  if (targets > 1) throw new ApiError("pass one of --task-id, --task-ids, --group or --all", "BAD_FLAG")
+  if (targets === 0) {
+    throw new ApiError("interrupt needs --task-id ID, --task-ids id1,id2, --group GROUPID or --all", "MISSING_TARGET")
+  }
   if (taskId !== undefined) return interruptOne(ctx, taskId, tabFlag)
   if (tabFlag) throw new ApiError("--tab names one task's tab; it only goes with --task-id", "BAD_FLAG")
-  return interruptMany(ctx, groupId)
+  return interruptMany(ctx, groupId, taskIdsFlag !== undefined ? parseTaskIds(taskIdsFlag) : undefined)
 }
 
-async function interruptMany(ctx: VerbContext, groupId: string | undefined): Promise<unknown> {
+async function interruptMany(
+  ctx: VerbContext,
+  groupId: string | undefined,
+  explicitIds: readonly string[] | undefined,
+): Promise<unknown> {
   const daemon = daemonOf(ctx)
   const { tasks } = await daemon.request<{ tasks: { id: string; groupId?: string; ptyAlias?: AliasRef }[] }>(
     "task.list",
   )
-  const members = groupId === undefined ? tasks : tasks.filter((t) => t.groupId === groupId)
-  if (groupId !== undefined && members.length === 0) {
+  const byId = new Map(tasks.map((t) => [t.id, t]))
+  const memberIds =
+    explicitIds !== undefined
+      ? explicitIds
+      : (groupId === undefined ? tasks : tasks.filter((t) => t.groupId === groupId)).map((t) => t.id)
+  if (groupId !== undefined && memberIds.length === 0) {
     throw new ApiError(`no tasks in group ${groupId}`, "TASK_NOT_FOUND", {
       hint: "the groupId is the one `add --count` returned; any surviving sibling's `.groupId` in `list` recovers it",
       nextCommandArgs: ["api", "list"],
@@ -62,22 +74,31 @@ async function interruptMany(ctx: VerbContext, groupId: string | undefined): Pro
       nextCommandArgs: ["api", "inspect"],
     })
   }
-  const results: unknown[] = []
-  for (const member of members) {
-    const scope = ptyScopeFor(tasks, member.id)
-    const runningTabs = Object.entries(activity.tabs[member.id] ?? {}).filter(
-      ([tabId, entry]) => entry.state === "running" && hostedKeyFor(member.id, tabId, scope) !== null,
+  const perMember = await mapConcurrent(memberIds, DEFAULT_BATCH_CONCURRENCY, async (memberId) => {
+    if (!byId.has(memberId)) {
+      return [
+        {
+          taskId: memberId,
+          status: "failed" as const,
+          error: `task not found: ${memberId}`,
+          code: "TASK_NOT_FOUND",
+        },
+      ]
+    }
+    const scope = ptyScopeFor(tasks, memberId)
+    const runningTabs = Object.entries(activity.tabs[memberId] ?? {}).filter(
+      ([tabId, entry]) => entry.state === "running" && hostedKeyFor(memberId, tabId, scope) !== null,
     )
     if (runningTabs.length === 0) {
-      results.push({ taskId: member.id, status: "skipped" as const, state: activity.tasks[member.id]?.state ?? null })
-      continue
+      return [{ taskId: memberId, status: "skipped" as const, state: activity.tasks[memberId]?.state ?? null }]
     }
+    const entries: unknown[] = []
     for (const [tabId] of runningTabs) {
       try {
-        results.push({ ...(await interruptOne(ctx, member.id, tabId)), status: "interrupted" as const })
+        entries.push({ ...(await interruptOne(ctx, memberId, tabId)), status: "interrupted" as const })
       } catch (err) {
-        results.push({
-          taskId: member.id,
+        entries.push({
+          taskId: memberId,
           tabId,
           status: "failed" as const,
           error: errorMessage(err),
@@ -85,11 +106,13 @@ async function interruptMany(ctx: VerbContext, groupId: string | undefined): Pro
         })
       }
     }
-  }
+    return entries
+  })
+  const results = perMember.flat()
   const count = (status: string) => results.filter((r) => (r as { status: string }).status === status).length
   return {
     ...(groupId !== undefined ? { groupId } : {}),
-    count: members.length,
+    count: memberIds.length,
     interrupted: count("interrupted"),
     failures: count("failed"),
     results,
@@ -144,20 +167,24 @@ export const INTERRUPT_VERB: VerbSpec = {
   name: "interrupt",
   group: "drive",
   summary:
-    "Stop the turn a task's engine is currently running — the headless twin of pressing the engine's own interrupt key. Writes the ENGINE-declared interrupt bytes to its pty; the session, its conversation and its worktree all survive, which is what separates this from `tab-close` and `delete`. Use it when a worker runs away: `send` cannot reach it (a busy engine's composer is not quiet), and until now the only levers left destroyed something. Engines that have not declared an interrupt sequence (every `generic` protocol engine) are refused with UNSUPPORTED rather than guessed at — Esc and ctrl-C mean opposite things across engines. Returns { taskId, tabId, vendor, interrupted, bytes }; `interrupted` reports the WRITE, so read `collect`'s .activity.state for the effect. Pass --group (one fan-out round) or --all (every task on this machine) instead of --task-id to stop many at once: only tabs whose own activity is `running` are written to, and the reply is { groupId?, count, interrupted, failures, results } with one entry per attempted tab, or a skipped entry for a member with no known running tabs. count counts members; interrupted and failures count tabs. Entries have status interrupted, skipped (with its .state) or failed (with .error/.code).",
+    "Stop the turn a task's engine is currently running — the headless twin of pressing the engine's own interrupt key. Writes the ENGINE-declared interrupt bytes to its pty; the session, its conversation and its worktree all survive, which is what separates this from `tab-close` and `delete`. Use it when a worker runs away: `send` cannot reach it (a busy engine's composer is not quiet), and until now the only levers left destroyed something. Engines that have not declared an interrupt sequence (every `generic` protocol engine) are refused with UNSUPPORTED rather than guessed at — Esc and ctrl-C mean opposite things across engines. Returns { taskId, tabId, vendor, interrupted, bytes }; `interrupted` reports the WRITE, so read `collect`'s .activity.state for the effect. Pass --task-ids a,b,c, --group (one fan-out round) or --all (every task on this machine) instead of --task-id to stop many concurrently: only tabs whose own activity is `running` are written to, and the reply is { groupId?, count, interrupted, failures, results } with one entry per attempted tab, or a skipped entry for a member with no known running tabs. count counts members; interrupted and failures count tabs. Entries have status interrupted, skipped (with its .state) or failed (with .error/.code).",
   flags: [
     F.taskId(false),
+    F.taskIds(
+      "Comma-separated task ids to interrupt concurrently. Mutually exclusive with --task-id, --group and --all.",
+    ),
     {
       name: "group",
       type: "string",
       placeholder: "GROUPID",
       description:
-        "Interrupt every running task of one fan-out round (the `groupId` that `add --count` returns). Mutually exclusive with --task-id and --all.",
+        "Interrupt every running task of one fan-out round (the `groupId` that `add --count` returns). Mutually exclusive with --task-id, --task-ids and --all.",
     },
     {
       name: "all",
       type: "bool",
-      description: "Interrupt every running task on this machine. Mutually exclusive with --task-id and --group.",
+      description:
+        "Interrupt every running task on this machine. Mutually exclusive with --task-id, --task-ids and --group.",
     },
     {
       name: "tab",

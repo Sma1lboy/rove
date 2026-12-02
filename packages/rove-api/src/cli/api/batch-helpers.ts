@@ -1,0 +1,87 @@
+import { readFileSync } from "node:fs"
+import { isAbsolute, resolve } from "node:path"
+import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
+import { ApiError, helpStep, splitDaemonCode } from "./types.ts"
+
+export const DEFAULT_BATCH_CONCURRENCY = 8
+export const MAX_BATCH_CONCURRENCY = 32
+
+export function readBatchSource(file: string | undefined, cwd: string | undefined, cli: boolean): string {
+  if (!cli) {
+    throw new ApiError(
+      "over socket or bridge, pass --ops instead of reading a file or stdin",
+      "BAD_FLAG",
+      helpStep("batch"),
+    )
+  }
+  const target = file ?? "-"
+  if (target === "-") {
+    try {
+      return readFileSync(0, "utf8")
+    } catch (err) {
+      throw new ApiError(`could not read batch ops from stdin: ${errorMessage(err)}`, "BAD_FLAG")
+    }
+  }
+  const expanded = expandTilde(target)
+  const resolved = isAbsolute(expanded) ? expanded : resolve(cwd ?? process.cwd(), expanded)
+  try {
+    return readFileSync(resolved, "utf8")
+  } catch (err) {
+    throw new ApiError(`could not read --file ${target}: ${errorMessage(err)}`, "BAD_FLAG")
+  }
+}
+
+export function parseTaskIds(raw: string): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const part of raw.split(",")) {
+    const id = part.trim()
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    out.push(id)
+  }
+  if (out.length === 0) {
+    throw new ApiError("--task-ids must list at least one task id (e.g. id1,id2)", "BAD_FLAG")
+  }
+  return out
+}
+
+export async function mapConcurrent<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  if (items.length === 0) return []
+  const cap = Math.max(1, Math.min(limit, items.length))
+  const results = new Array<R>(items.length)
+  let next = 0
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      const index = next++
+      if (index >= items.length) return
+      results[index] = await fn(items[index] as T, index)
+    }
+  }
+  await Promise.all(Array.from({ length: cap }, worker))
+  return results
+}
+
+export function batchFailureRow(
+  taskId: string,
+  err: unknown,
+): {
+  readonly taskId: string
+  readonly status: "failed"
+  readonly error: string
+  readonly code?: string
+} {
+  const message = errorMessage(err)
+  const coded = err instanceof ApiError ? { code: err.code, rest: message } : splitDaemonCode(message)
+  return {
+    taskId,
+    status: "failed",
+    error: coded?.rest ?? message,
+    ...(coded ? { code: coded.code } : {}),
+  }
+}

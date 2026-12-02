@@ -83,7 +83,7 @@ logins. This machine only routes.
   returns only the answering daemon's own tasks, so two machines that
   registered each other cannot bounce a verb between them.
 
-The bridge logs every destructive verb (`delete`, `land`, `remove-worktree`,
+The bridge logs every destructive verb (`batch`, `delete`, `land`, `remove-worktree`,
 `tab-close`, `issue-delete`, `routine-delete`, `note-delete`) by verb and id,
 as it does its own destructive ops.
 
@@ -1368,7 +1368,7 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
   the old text is going in now).
 - `queue-cancel --id q-N`: take a held prompt back before it is pasted;
   `{ cancelled: true|false }`.
-- `interrupt (--task-id ID [--tab TAB] | --group GROUPID | --all)`: stop the turn a task's engine is
+- `interrupt (--task-id ID [--tab TAB] | --task-ids a,b,c | --group GROUPID | --all)`: stop the turn a task's engine is
   currently running — the headless twin of pressing the engine's own
   interrupt key. The session, its conversation and its worktree all survive,
   which is what separates this from `tab-close` and `delete`.
@@ -1392,7 +1392,8 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
   its own screen and its own schedule, so read `collect`'s `.activity.state`
   for what actually happened.
 
-  `interrupt --group GROUPID` stops a whole fan-out round, `interrupt --all`
+  `interrupt --task-ids a,b,c`, `interrupt --group GROUPID` and `interrupt --all`
+  stop many tasks concurrently (only tabs whose own activity is `running` receive the interrupt).
   every task on this machine. Only tabs whose own activity is `running` are
   written to. Idle tabs and tabs with unknown activity are left alone, even
   if another tab makes the task's activity `running`. Aliased PTYs belong to
@@ -1749,13 +1750,28 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
   because the verdict keeps blocking the next tick until a late `report` or
   this dismiss. An unknown id is `DELIVERY_NOT_FOUND`. Daemon RPC:
   `attention.dismiss` with `deliveryId`.
+- `batch [--ops JSON | --file PATH|-] [--concurrency N] [--sequential] [--stop-on-error]`:
+  run many `rove api` verbs over one daemon session — **concurrent and
+  asynchronous by default** (up to `--concurrency`, default `8`, max `32`).
+  Pass a JSON array or NDJSON of `{ verb, params?, argv?, id? }` objects (up to
+  100 ops per call) via `--ops`, `--file PATH`, or stdin (CLI default when
+  neither flag is given; socket and bridge callers pass `--ops`). Each op runs
+  independently through the same verb contract and returns in input order as
+  `{ ok, count, succeeded, failures, skipped?, results }`, where each entry is
+  `{ index, id?, verb, ok: true, result }` or `{ index, id?, verb, ok: false, error }`
+  (or `{ index, id?, verb, ok: false, skipped: true }` when `--stop-on-error`
+  halts after the first failure). Pass `--sequential` to run strictly one-by-one
+  in order. Nested `batch` and streaming `cliOnly` verbs (`watch`,
+  `pane-graphics`) are refused.
 
 ## edit
 
-- `update [--task-id ID] [--title T] [--branch B] [--parent ID|none] [--project PATH] [--command CMD]
+- `update [--task-id ID | --task-ids a,b,c | --group GROUPID] [--title T] [--branch B] [--parent ID|none] [--project PATH] [--command CMD]
   [--model M] [--effort LEVEL] [--pinned true|false] [--kept true|false] [--connector ID|none] [--require-report on|off] [--auto-fix-ci on|off]
   [--status S] [--report-branch B] [--report-pr N] [--report-summary TEXT]`: change any combination of a task's
-  fields in one call. The flags are checked before anything is written,
+  fields in one call. Pass `--task-ids a,b,c` to apply the same update
+  concurrently to many tasks (excluding `--tab` and `--branch`), returning
+  `{ ok, count, failures, results }`. The flags are checked before anything is written,
   then applied in a fixed order: parent → project → branch → command → model/effort →
   title → pinned → status. The call is not atomic: if a step fails midway, the
   error reports the fields already `applied`. The result is `{ ok, taskId,
@@ -2145,7 +2161,7 @@ nothing to do), `skipped_missed`, `skipped_unavailable`, and
   (`{ name, ok, baseRef?, alreadyCurrent?, error?, code? }`); one repo's
   conflict does not stop the others, and the first failure is raised as the
   error once all have run, with `.repos[]` and `.failedRepo`.
-- `delete (--task-id ID | --group GROUPID) [--force] [--delete-branch]
+- `delete (--task-id ID | --task-ids a,b,c | --group GROUPID) [--force] [--delete-branch]
   [--delete-remote] [--cascade] [--wait]`: remove a task
   and its worktree. **The git branch stays** unless `--delete-branch` is
   passed; git is the durable record, the task row is not. Needs `--force` on a
@@ -2212,16 +2228,17 @@ nothing to do), `skipped_missed`, `skipped_unavailable`, and
   `deletion` field carries `phase` (`queued` / `running` / `error`) and, on
   `error`, the message.
 
-  **`--group GROUPID`** closes a whole fan-out round in one call, selecting by
-  the same `groupId` `collect --group` takes (the one `add --count` returned).
-  Creating and reading were already batched; only deleting was one call per
-  loser, and the documented workflow ends by removing the N-1 that lost.
-  Returns `{ groupId, count, failures, results }` with one entry per sibling —
-  each the same object a single delete returns, or `{ taskId, status:
-  "failed", error, code }`. A refusal on one sibling (a dirty worktree is the
-  common one) is RECORDED rather than thrown, because aborting there would
-  leave the caller unable to tell which of N were already removed. Mutually
-  exclusive with `--task-id`.
+  **`--task-ids a,b,c` and `--group GROUPID`** delete many tasks concurrently in
+  one call — queueing every deletion in parallel first, and (when `--wait` or a
+  branch flag is passed) awaiting all background removals in parallel instead of
+  one by one. `--group` selects by the same `groupId` `collect --group` takes
+  (the one `add --count` returned); `--task-ids` accepts any comma-separated
+  list of task ids (deduplicated). Returns `{ groupId?, count, failures, results }`
+  with one entry per target — each the same object a single delete returns, or
+  `{ taskId, status: "failed", error, code }`. A refusal on one task (a dirty
+  worktree is the common one) is RECORDED rather than thrown, because aborting
+  there would leave the caller unable to tell which of N were already removed.
+  Mutually exclusive with `--task-id`.
 
   **A task with children** (nested by `add`) is not orphaned. By default its children
   are promoted to the deleted task's own parent, or to top level, and keep
@@ -2229,8 +2246,11 @@ nothing to do), `skipped_missed`, `skipped_unavailable`, and
   every removed id as `deleted`. A directory goes only once no remaining task
   points at it, so deleting a shared child never touches its parent's files,
   and every removed worktree still passes the dirty gate.
-- `archive --task-id ID [--force] [--promote-children]` / `unarchive --task-id ID`: hide a task
+- `archive (--task-id ID | --task-ids a,b,c | --group GROUPID) [--force] [--promote-children]` / `unarchive (--task-id ID | --task-ids a,b,c | --group GROUPID)`: hide a task
   from the sidebar, the web rail and the default `list`, or bring it back.
+  Pass `--task-ids` or `--group` to archive or unarchive many tasks concurrently
+  in one call (`{ groupId?, archived, count, failures, results }`, recording
+  per-task refusals such as `TASK_BUSY` without aborting the rest).
   Archiving also ends the task's sessions: every engine and shell process
   of the task is stopped. The worktree, branch, transcript and each tab's
   conversation stay, so after `unarchive` a tab reopens the conversation it
