@@ -1,5 +1,9 @@
 import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
+import { matchFlagValue } from "@sma1lboy/rove-core/lib/argv.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { FEEDBACK_KINDS, type FeedbackKind, isFeedbackKind, submitFeedback } from "@sma1lboy/rove-core/lib/feedback.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
@@ -37,8 +41,13 @@ function usageError(message: string): never {
 }
 
 function readBodyFile(path: string): string {
-  if (path === "-") return readFileSync(0, "utf8")
-  return readFileSync(path, "utf8")
+  try {
+    if (path === "-") return readFileSync(0, "utf8")
+    return readFileSync(resolve(process.cwd(), expandTilde(path)), "utf8")
+  } catch (err) {
+    process.stderr.write(`${CLI_NAME} feedback: cannot read ${path}: ${errorMessage(err)}\n`)
+    process.exit(1)
+  }
 }
 
 export function parseFeedbackArgs(args: readonly string[]): ParsedFeedbackArgs {
@@ -46,25 +55,33 @@ export function parseFeedbackArgs(args: readonly string[]): ParsedFeedbackArgs {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
     if (arg === "--help" || arg === "-h" || arg === "help") return { ...parsed, help: true }
-    if (arg === "--title") {
-      parsed.title = args[++i]
-      if (parsed.title === undefined) usageError("--title requires a value")
+    const titleMatch = matchFlagValue(args, i, ["--title"])
+    if (titleMatch.matched) {
+      if (titleMatch.value === undefined) usageError("--title requires a value")
+      parsed.title = titleMatch.value
+      i = titleMatch.nextIndex
       continue
     }
-    if (arg === "--body") {
-      parsed.body = args[++i]
-      if (parsed.body === undefined) usageError("--body requires a value")
+    const bodyMatch = matchFlagValue(args, i, ["--body"])
+    if (bodyMatch.matched) {
+      if (bodyMatch.value === undefined) usageError("--body requires a value")
+      parsed.body = bodyMatch.value
+      i = bodyMatch.nextIndex
       continue
     }
-    if (arg === "--body-file") {
-      parsed.bodyFile = args[++i]
-      if (parsed.bodyFile === undefined) usageError("--body-file requires a value")
+    const bodyFileMatch = matchFlagValue(args, i, ["--body-file"])
+    if (bodyFileMatch.matched) {
+      if (bodyFileMatch.value === undefined) usageError("--body-file requires a value")
+      parsed.bodyFile = bodyFileMatch.value
+      i = bodyFileMatch.nextIndex
       continue
     }
-    if (arg === "--kind") {
-      parsed.kind = args[++i]
-      if (parsed.kind === undefined) usageError("--kind requires a value")
-      if (!isFeedbackKind(parsed.kind)) usageError(`--kind must be one of ${FEEDBACK_KINDS.join(", ")}`)
+    const kindMatch = matchFlagValue(args, i, ["--kind"])
+    if (kindMatch.matched) {
+      if (kindMatch.value === undefined) usageError("--kind requires a value")
+      if (!isFeedbackKind(kindMatch.value)) usageError(`--kind must be one of ${FEEDBACK_KINDS.join(", ")}`)
+      parsed.kind = kindMatch.value
+      i = kindMatch.nextIndex
       continue
     }
     usageError(`unexpected argument "${arg}"`)

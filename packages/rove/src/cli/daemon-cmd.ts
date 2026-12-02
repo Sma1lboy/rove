@@ -1,7 +1,7 @@
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import type { ChatConnector } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
 import { cancelAllLogins } from "@sma1lboy/rove-core/github/login.ts"
-import { argvHasFlag, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import { argvHasFlag, hasHelpFlag, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { refreshOutdatedSkills } from "@sma1lboy/rove-core/lib/skill-install.ts"
 import { RELAY_PREAMBLE } from "@sma1lboy/rove-core/machines/relay-preamble.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -55,7 +55,18 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
     process.exit(2)
   }
 
+  if (command !== "autostart" && hasHelpFlag(flags)) {
+    printDaemonUsage(process.stdout)
+    return
+  }
+
   if (command === "relay") {
+    const badRelay = flags.find((flag) => flag !== "--pty" && flag !== "--preamble")
+    if (badRelay !== undefined) {
+      process.stderr.write(`${CLI_NAME} daemon relay: bad option "${badRelay}"\n\n`)
+      printDaemonUsage(process.stderr)
+      process.exit(2)
+    }
     const pty = argvHasFlag(flags, "--pty")
     const { ensureDaemonReachable } = await import("@sma1lboy/rove-daemon/client/daemon-process")
     const { ensurePtyHostReachable } = await import("@sma1lboy/rove-daemon/client/pty-process")
@@ -79,9 +90,7 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
 
   const badFlag = flags.find(
     (flag) =>
-      !(command === "start" && argvHasFlag([flag], "--resident")) &&
-      !(command === "status" && flag === "--json") &&
-      !(command === "relay" && flag === "--pty"),
+      !(command === "start" && argvHasFlag([flag], "--resident")) && !(command === "status" && flag === "--json"),
   )
   const resident = switchFlag(flags, "--resident")
   if (badFlag !== undefined || resident === undefined) {

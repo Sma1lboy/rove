@@ -24,7 +24,7 @@ export function shippedCompletionsPath(
 }
 
 export function mergeSubVerbs(apiVerbs: readonly string[]): SubVerbs {
-  const merged: Record<string, readonly string[]> = { ...SUBCOMMAND_VERBS, api: apiVerbs }
+  const merged: Record<string, readonly string[]> = { ...SUBCOMMAND_VERBS, api: apiVerbs, completions: SHELLS }
   return Object.keys(merged)
     .sort()
     .map((command) => [command, merged[command] ?? []] as const)
@@ -63,7 +63,7 @@ function generateBashCompletions(cliName: ProductCliName, subVerbs: SubVerbs): s
     "        esac",
     "    fi",
     "}",
-    `complete -F ${fn} ${cliName}`,
+    `complete -o default -F ${fn} ${cliName}`,
     "",
   ].join("\n")
 }
@@ -109,10 +109,10 @@ function generateZshCompletions(cliName: ProductCliName, subVerbs: SubVerbs): st
 function generateFishCompletions(cliName: ProductCliName, subVerbs: SubVerbs): string {
   const lines = [
     ...TOP_LEVEL_SUBCOMMANDS.map((s) => `complete -c ${cliName} -f -n __fish_use_subcommand -a ${s}`),
-    ...subVerbs.map(
-      ([command, verbs]) =>
-        `complete -c ${cliName} -f -n "__fish_seen_subcommand_from ${command}" -a "${verbs.join(" ")}"`,
-    ),
+    ...subVerbs.map(([command, verbs]) => {
+      const list = verbs.join(" ")
+      return `complete -c ${cliName} -f -n "__fish_seen_subcommand_from ${command}; and not __fish_seen_subcommand_from ${list}" -a "${list}"`
+    }),
   ]
   return `# ${cliName} fish completions\n# Source: ${cliName} completions fish\n\n${lines.join("\n")}\n`
 }

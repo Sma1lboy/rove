@@ -114,6 +114,14 @@ export function parseUpdateArgs(args: readonly string[]): ParsedArgs {
     process.exit(2)
   }
 
+  if (version !== undefined && channel !== undefined) {
+    process.stderr.write(
+      `${CLI_NAME} update: pass either a version (${version}) or a channel (${channel}), not both\n\n`,
+    )
+    printUsage(process.stderr)
+    process.exit(2)
+  }
+
   return { help: false, dryRun, list, version, channel }
 }
 

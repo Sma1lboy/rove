@@ -32,11 +32,14 @@ export async function runConfigSubcommand(argv: readonly string[] = []): Promise
     return
   }
   const path = kvStatePath()
-  if (argv.some((a) => a === "--path" || a === "path")) {
+  const nonEmpty = argv.filter((a) => a.length > 0)
+  const pathOnly = nonEmpty.length === 1 && (nonEmpty[0] === "--path" || nonEmpty[0] === "path")
+  if (pathOnly) {
     console.log(path)
     return
   }
-  const unknown = argv.find((a) => a.length > 0)
+  const unknown =
+    nonEmpty.find((a) => a !== "--path" && a !== "path") ?? (nonEmpty.length > 1 ? nonEmpty[1] : undefined)
   if (unknown !== undefined) {
     process.stderr.write(`${CLI_NAME} config: unexpected argument "${unknown}"\n`)
     printUsage(process.stderr)

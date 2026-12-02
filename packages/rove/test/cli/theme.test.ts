@@ -260,7 +260,10 @@ describe("runThemeSubcommand add (URL source)", () => {
     })
     vi.stubGlobal("fetch", fetchMock)
     await runThemeSubcommand(["add", "https://example.com/themes/cool.json?token=abc"])
-    expect(fetchMock).toHaveBeenCalledWith("https://example.com/themes/cool.json?token=abc")
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://example.com/themes/cool.json?token=abc",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    )
     expect(readFileSync(join(themesDir(), "cool.json"), "utf8")).toContain('"bg"')
   })
 

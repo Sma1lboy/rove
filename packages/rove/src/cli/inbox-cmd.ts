@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { parseArgs } from "node:util"
+import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { hasHelpFlag, parseStrictInt } from "@sma1lboy/rove-core/lib/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { encryptEnvelope } from "@sma1lboy/rove-daemon/daemon/relay-inbox"
 
@@ -56,6 +58,15 @@ const rateText = (perSecond: number): string =>
 
 async function tokenCmd(argv: string[]): Promise<void> {
   const [verb, ...rest] = argv
+  if (!verb || verb === "--help" || verb === "-h" || verb === "help") {
+    console.log(USAGE)
+    if (!verb) process.exitCode = 2
+    return
+  }
+  if (hasHelpFlag(rest)) {
+    console.log(USAGE)
+    return
+  }
   if (verb === "add") {
     const { values } = parseArgs({
       args: rest,
@@ -73,6 +84,16 @@ async function tokenCmd(argv: string[]): Promise<void> {
       },
     })
     if (!values.name) throw new UsageError("token add needs --name")
+    let burst: number | undefined
+    if (values.burst !== undefined) {
+      burst = parseStrictInt(values.burst, { min: 1 })
+      if (burst === undefined) throw new UsageError(`--burst must be a positive integer (got "${values.burst}")`)
+    }
+    let daily: number | undefined
+    if (values.daily !== undefined) {
+      daily = parseStrictInt(values.daily, { min: 1 })
+      if (daily === undefined) throw new UsageError(`--daily must be a positive integer (got "${values.daily}")`)
+    }
     const res = await rpc<{
       id: string
       token: string
@@ -86,8 +107,8 @@ async function tokenCmd(argv: string[]): Promise<void> {
       ...(values.agent ? { agent: true } : {}),
       ...(values.to ? { to: values.to } : {}),
       ...(values.rate ? { rate: values.rate } : {}),
-      ...(values.burst ? { burst: Number(values.burst) } : {}),
-      ...(values.daily ? { daily: Number(values.daily) } : {}),
+      ...(burst !== undefined ? { burst } : {}),
+      ...(daily !== undefined ? { daily } : {}),
       ...(values.expires ? { expires: values.expires } : {}),
       ...(values.server ? { server: values.server } : {}),
     })
@@ -121,14 +142,16 @@ async function tokenCmd(argv: string[]): Promise<void> {
     return
   }
   if (verb === "revoke") {
-    const id = rest[0]
-    if (!id) throw new UsageError("token revoke needs an id (`token list` shows it)")
+    if (rest.length !== 1 || rest[0]?.startsWith("-")) {
+      throw new UsageError("token revoke needs an id (`token list` shows it)")
+    }
+    const id = rest[0] as string
     const { revoked } = await rpc<{ revoked: boolean }>("inbox.tokenRevoke", { id })
-    if (!revoked) throw new UsageError(`no token with id ${id}`)
+    if (!revoked) throw new Error(`no token with id ${id}`)
     console.log(`Revoked ${id}.`)
     return
   }
-  throw new UsageError(`unknown token verb: ${verb ?? "(none)"}`)
+  throw new UsageError(`unknown token verb: ${verb}`)
 }
 
 async function send(argv: string[]): Promise<void> {
@@ -167,6 +190,11 @@ export async function runInboxSubcommand(argv: readonly string[]): Promise<void>
       console.log(USAGE)
       return
     }
+    if (!SUBCOMMAND_VERBS.inbox.includes(verb)) throw new UsageError(`unknown verb: ${verb}`)
+    if (verb !== "token" && hasHelpFlag(rest)) {
+      console.log(USAGE)
+      return
+    }
     if (verb === "token") return await tokenCmd(rest)
     if (verb === "rotate") {
       const { values } = parseArgs({ args: rest, options: { server: { type: "string" } } })
@@ -183,9 +211,17 @@ export async function runInboxSubcommand(argv: readonly string[]): Promise<void>
     throw new UsageError(`unknown verb: ${verb}`)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
+    const code = (err as { code?: string }).code
+    const isUsage =
+      err instanceof UsageError ||
+      code === "ERR_PARSE_ARGS_UNKNOWN_OPTION" ||
+      code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE" ||
+      code === "ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL"
     process.stderr.write(`${CLI}: ${message}\n`)
-    if (err instanceof UsageError || (err as { code?: string }).code === "ERR_PARSE_ARGS_UNKNOWN_OPTION")
+    if (isUsage) {
       process.stderr.write(`\n${USAGE}\n`)
-    process.exit(2)
+      process.exit(2)
+    }
+    process.exit(1)
   }
 }

@@ -35,3 +35,38 @@ export function bypassFlag(
 ): { argv: (argv: readonly string[]) => readonly string[]; present: readonly string[] } {
   return { argv: (argv) => [...argv, flag], present: [flag, ...aliases] }
 }
+
+export function hasHelpFlag(argv: readonly string[]): boolean {
+  for (const a of argv) {
+    if (a === "--") return false
+    if (a === "--help" || a === "-h") return true
+  }
+  return false
+}
+
+export function parseStrictInt(raw: string | undefined, opts?: { min?: number; max?: number }): number | undefined {
+  if (raw === undefined || !/^-?\d+$/.test(raw.trim())) return undefined
+  const n = Number.parseInt(raw.trim(), 10)
+  if (!Number.isSafeInteger(n)) return undefined
+  if (opts?.min !== undefined && n < opts.min) return undefined
+  if (opts?.max !== undefined && n > opts.max) return undefined
+  return n
+}
+
+export function matchFlagValue(
+  argv: readonly string[],
+  index: number,
+  names: readonly string[],
+): { matched: true; flag: string; value: string | undefined; nextIndex: number } | { matched: false } {
+  const arg = argv[index]
+  if (arg === undefined) return { matched: false }
+  for (const name of names) {
+    if (arg === name) {
+      return { matched: true, flag: name, value: argv[index + 1], nextIndex: index + 1 }
+    }
+    if (arg.startsWith(`${name}=`)) {
+      return { matched: true, flag: name, value: arg.slice(name.length + 1), nextIndex: index }
+    }
+  }
+  return { matched: false }
+}

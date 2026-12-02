@@ -2,6 +2,7 @@ import { readFileSync, statSync } from "node:fs"
 import { basename, resolve } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
 import qrcode from "qrcode-terminal"
@@ -201,16 +202,17 @@ async function send(store: WeixinStore, args: readonly string[]): Promise<void> 
     }
   }
   if (file !== undefined && words.length > 0) usageError("pass the text or --file, not both")
-  for (const path of attachments)
+  const resolvedAttachments = attachments.map((path) => resolve(expandTilde(path)))
+  for (const path of resolvedAttachments)
     if (!statSync(path, { throwIfNoEntry: false })?.isFile()) fail(`no such file: ${path}`)
   const body = (
-    file === "-" || (file === undefined && words.length === 0 && attachments.length === 0)
+    file === "-" || (file === undefined && words.length === 0 && resolvedAttachments.length === 0)
       ? await readStdin()
       : file !== undefined
-        ? readFileSync(file, "utf8")
+        ? readFileSync(resolve(expandTilde(file)), "utf8")
         : words.join(" ")
   ).trim()
-  if (!body && !subject && attachments.length === 0) usageError("nothing to send")
+  if (!body && !subject && resolvedAttachments.length === 0) usageError("nothing to send")
   const text = subject ? (body ? `${subject}\n${body}` : subject) : body
   const unsent = (rest: string, paths: readonly string[]) =>
     [rest, ...paths.map((path) => `[attachment: ${resolve(path)}]`)].filter(Boolean).join("\n")
@@ -223,7 +225,7 @@ async function send(store: WeixinStore, args: readonly string[]): Promise<void> 
   const now = Date.now()
   if (!peer || now - peer.lastInboundAt > REPLY_WINDOW_MS) {
     const reason = peer ? "reply window closed (>24h since their last message)" : "no message from the owner yet"
-    store.appendUndelivered({ at: new Date(now).toISOString(), to, reason, text: unsent(text, attachments) })
+    store.appendUndelivered({ at: new Date(now).toISOString(), to, reason, text: unsent(text, resolvedAttachments) })
     fail(`not sent: ${reason}. WeChat only lets the bot write within a day of your last message to it.`)
   }
   const client = new IlinkClient(account.baseUrl || ILINK_BASE_URL, account.token)
@@ -235,15 +237,20 @@ async function send(store: WeixinStore, args: readonly string[]): Promise<void> 
         at: new Date().toISOString(),
         to,
         reason: result.reason,
-        text: unsent(result.rest, attachments),
+        text: unsent(result.rest, resolvedAttachments),
       })
       fail(`not sent: ${result.reason}`)
     }
   }
-  for (const [i, path] of attachments.entries()) {
+  for (const [i, path] of resolvedAttachments.entries()) {
     const reason = await sendAttachment(client, to, path, token, (ms) => delay(ms))
     if (reason) {
-      store.appendUndelivered({ at: new Date().toISOString(), to, reason, text: unsent("", attachments.slice(i)) })
+      store.appendUndelivered({
+        at: new Date().toISOString(),
+        to,
+        reason,
+        text: unsent("", resolvedAttachments.slice(i)),
+      })
       fail(`${basename(path)} not sent: ${reason}`)
     }
   }

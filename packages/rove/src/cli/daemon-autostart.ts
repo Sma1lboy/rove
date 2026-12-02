@@ -194,6 +194,10 @@ export async function runAutostart(): Promise<void> {
 
 export async function autostartCommand(argv: readonly string[]): Promise<void> {
   const [action = "status", ...rest] = argv
+  if (action === "--help" || action === "-h" || action === "help" || rest.includes("--help") || rest.includes("-h")) {
+    process.stdout.write(`Usage: ${CLI_NAME} daemon autostart [on|off]\n`)
+    return
+  }
   if (rest.length > 0 || !["status", "on", "off", "run"].includes(action)) {
     process.stderr.write(`Usage: ${CLI_NAME} daemon autostart [on|off]\n`)
     process.exit(2)

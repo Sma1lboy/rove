@@ -262,6 +262,9 @@ table` aligns it for humans.
 rove config [--path]     # `rove config path` works too
 ```
 
+Opens `~/.config/rove/state.json` in your editor. See
+[Configuration](./CONFIGURATION.md).
+
 ## gateway
 
 Manage the opt-in local loopback provider gateway in `rove-daemon` (off by
@@ -284,9 +287,6 @@ rove gateway reset-cooldown [id]
 in the macOS Keychain via `security` (never as a CLI flag and never in a plain
 file). On Linux and Windows it prints the environment variable name to export
 for the daemon instead.
-
-Opens `~/.config/rove/state.json` in your editor. See
-[Configuration](./CONFIGURATION.md).
 
 ## theme
 

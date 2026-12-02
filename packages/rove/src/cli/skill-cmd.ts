@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
+import { hasHelpFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import {
   type SkillTarget,
   bundledSkillDir,
@@ -45,7 +46,9 @@ function parseAgents(rest: readonly string[]): string[] {
       agents.push(v)
       i++
     } else if (arg.startsWith("--agent=")) {
-      agents.push(arg.slice("--agent=".length))
+      const v = arg.slice("--agent=".length)
+      if (!v) fail("--agent requires a value")
+      agents.push(v)
     } else {
       fail(`unknown flag "${arg}"\n\n${skillUsage()}`)
     }
@@ -75,8 +78,13 @@ export async function runSkillSubcommand(argv: readonly string[]): Promise<void>
     return
   }
   if (!SKILL_VERBS.includes(verb)) fail(`unknown verb "${verb}"\n\n${skillUsage()}`)
+  if (hasHelpFlag(rest)) {
+    process.stdout.write(`${skillUsage()}\n`)
+    return
+  }
 
   if (verb === "print") {
+    if (rest.length > 0) fail(`unexpected argument "${rest[0]}"\n\n${skillUsage()}`)
     const bundled = bundledSkillDir()
     if (!bundled) {
       process.stderr.write(`${CLI_NAME} skill: this build ships no SKILL.md\n`)
@@ -87,6 +95,7 @@ export async function runSkillSubcommand(argv: readonly string[]): Promise<void>
   }
 
   if (verb === "status") {
+    if (rest.length > 0) fail(`unexpected argument "${rest[0]}"\n\n${skillUsage()}`)
     const overview = skillOverview()
     if (overview.targets.length === 0) {
       process.stdout.write(`${CLI_NAME} skill: ${noTargetsMessage()}\n`)

@@ -8,19 +8,19 @@ function webRoot(): string | null {
 }
 
 export async function runWebSubcommand(args: readonly string[]): Promise<void> {
-  const { webServiceCommand } = await import("./web-service.ts")
+  const { WebServiceUsageError, webServiceCommand } = await import("./web-service.ts")
   try {
     if (await webServiceCommand(args)) return
   } catch (err) {
     console.error(`${ROVE_PRODUCT_NAME} --web: ${err instanceof Error ? err.message : String(err)}`)
-    process.exit(2)
+    process.exit(err instanceof WebServiceUsageError ? 2 : 1)
   }
   const root = webRoot()
   if (!root) {
     console.error(
       `${ROVE_PRODUCT_NAME} --web: the browser client is not in this build. From a checkout, run \`bun --filter rove-web build\` first; the npm package ships it in dist/web.`,
     )
-    process.exit(2)
+    process.exit(1)
   }
   const { runBridge } = await import("rove-bridge")
   await runBridge(args, { name: `${ROVE_PRODUCT_NAME} --web`, web: { root } })
