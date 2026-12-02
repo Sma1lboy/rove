@@ -65,12 +65,12 @@ function Terminal() {
   return useContext(SessionTerminal)
 }
 
-function Transcript(props: { taskId: string; show?: TranscriptShow; bar?: boolean }) {
+function Transcript(props: { taskId: string; show?: TranscriptShow }) {
   const model = useStore(hostModel)
   const payload = useStore(model?.tasks ?? NO_TASKS)
   const task = model ? selectedRow(payload, props.taskId) : undefined
   if (!model || !task) return null
-  return <TranscriptView model={model} task={task} active show={props.show} bar={props.bar ?? false} />
+  return <TranscriptView model={model} task={task} active show={props.show} />
 }
 const NO_TASKS = createStore(null)
 

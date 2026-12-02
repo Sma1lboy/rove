@@ -66,6 +66,8 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const chatSide = useStore(chatSidebar)
   const chatOn = chatPicked && !chatSide && !narrow && !!task
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
+  const tabKind = task && selectedTab ? task.tabStatus?.[selectedTab.id]?.kind : undefined
+  const chatKeys = tabKind === "running" || tabKind === "needs-input"
   useEffect(() => {
     let last = model.selection.get()
     openNarrowView(last.taskId, last.tabId)
@@ -206,14 +208,16 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
               {view === "chat" && selectedTab?.kind === "engine" && (
                 <>
                   <TermComposer model={model} taskId={task.id} tabId={selectedTab.id} />
-                  <TermKeyRow
-                    to={(data) =>
-                      void model.client
-                        .request("term.input", { stream: streamKey(task.id, selectedTab.id), data })
-                        .catch((e) => toast(String(e), "error"))
-                    }
-                    atMenu={task.tabStatus?.[selectedTab.id]?.kind === "needs-input"}
-                  />
+                  {chatKeys && (
+                    <TermKeyRow
+                      to={(data) =>
+                        void model.client
+                          .request("term.input", { stream: streamKey(task.id, selectedTab.id), data })
+                          .catch((e) => toast(String(e), "error"))
+                      }
+                      atMenu={tabKind === "needs-input"}
+                    />
+                  )}
                 </>
               )}
             </div>

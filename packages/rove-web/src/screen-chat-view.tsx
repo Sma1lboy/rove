@@ -144,7 +144,7 @@ function Block({ block, detail }: { block: ScreenBlock; detail?: ReactNode }) {
   if (block.kind === "tool") return <Tool block={block} />
   const role = block.kind === "user" ? "user" : "assistant"
   return (
-    <article className={s.chatTurnClass({ flash: false, current: false, role })} data-tp-part="entry" data-role={role}>
+    <article className={s.chatTurnClass({ flash: false, role })} data-tp-part="entry" data-role={role}>
       <div className={role === "user" ? s.chatBubble(block.kind === "user" && block.queued === true) : "min-w-0"}>
         <div className={s.MD}>
           {block.parts.map((part, i) => (

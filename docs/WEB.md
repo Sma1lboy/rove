@@ -127,8 +127,9 @@ the two share one token.
   under the thread, beside the terminal. This needs the session's terminal open in the
   same page; Claude Code in fullscreen mode shows one screenful, so earlier
   messages still come from history. On a touch phone the
-  shared message composer and key row sit under the view, so a message,
-  esc or ^C still goes to the agent. An archived session's conversation has neither.
+  shared message composer sits under the view, and the key row joins it
+  while the agent works or waits on a menu, so esc, ^C or a menu answer
+  still reaches it. An archived session's conversation has neither.
   There the key row writes straight to the session (no terminal is attached,
   so the shared terminal keeps its size) and has no sticky Ctrl.
 - The side panel holds several tabs per task (Files, a diff per file, a

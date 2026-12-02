@@ -33,7 +33,7 @@ export function ExternalMessage({ model, taskId, fallback }: { model: AppModel; 
   return (
     <div className={s.CHAT}>
       <div className={s.CHAT_THREAD}>
-        <article className={s.chatEntryClass({ flash: false, current: false })}>
+        <article className={s.chatEntryClass({ flash: false })}>
           <header className={s.CHAT_HEAD}>
             <span className={s.chatWho("user")}>{message.from}</span>
             <span className={s.CHAT_WHEN}>{new Date(message.at).toLocaleString()}</span>

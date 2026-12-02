@@ -332,7 +332,7 @@ Rove through `ui` in `@rove/theme`:
 | `ui.Composer` | The message box for a session: paste or drop a picture to attach it, snippets, dictation, a draft kept per tab, Enter that waits for an IME | `taskId`, `placeholder`, `sendLabel` (adds a Send button) |
 | `ui.SearchField` | A one-line search field; Escape clears it | `value`, `onChange(text)`, `placeholder` |
 | `ui.Terminal` | The session's terminal. Only inside a `session.body` component (it is that slot's `defaultNode`) | none |
-| `ui.Transcript` | The conversation as the Chat tab draws it: messages, tool calls that open to their whole argument, harness notices as one line, older pages on scroll, live updates | `taskId`, `bar` (the find box and Export), `show` |
+| `ui.Transcript` | The conversation as the Chat tab draws it: messages, tool calls that open to their whole argument, harness notices as one line, older pages on scroll, live updates | `taskId`, `show` |
 | `ui.Decision` | A decision's answers: a button per option, or a text field when it has none | `decision` (one of `data.decisions`), `sendLabel` |
 
 `ui.Transcript`'s `show` adds to each entry: `thinking` (the engine's
@@ -357,7 +357,7 @@ same way:
 |---|---|
 | Composer | `composer`, `composer-row`, `composer-attachments` (empty until something is attached), `composer-attach`, `composer-field`, `composer-input`, `composer-send` |
 | Search field | `search` |
-| Transcript | `transcript` (with `data-live` while the session works), `transcript-bar`, `transcript-thread`, `entry` (with `data-role`), `entry-head`, `entry-who`, `entry-time`, `entry-copy`, `entry-text`, `thinking`, `tools-fold`, `tools-summary`, `tool` (with `data-tool` and `data-failed`), `tool-line`, `tool-name`, `tool-arg`, `tool-time`, `tool-full`, `tool-output`, `tool-edit` (its lines have `data-line="add"` or `"del"`), `notice` (with `data-status`) |
+| Transcript | `transcript` (with `data-live` while the session works), `transcript-thread`, `entry` (with `data-role`), `entry-head`, `entry-who`, `entry-time`, `entry-copy`, `entry-text`, `thinking`, `tools-fold`, `tools-summary`, `tool` (with `data-tool` and `data-failed`), `tool-line`, `tool-name`, `tool-arg`, `tool-time`, `tool-full`, `tool-output`, `tool-edit` (its lines have `data-line="add"` or `"del"`), `notice` (with `data-status`) |
 | Decision | `decision` (with `data-answered`), `decision-option` (with `data-recommended`), `decision-input` |
 
 A component file may import other files in the package (`./shared.tsx`).

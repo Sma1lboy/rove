@@ -1,15 +1,7 @@
 import { parseJsonl as parseClaude } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
 import { parseJsonl as parseCodex } from "@sma1lboy/rove-core/engine/codex-local/history-parse.ts"
 import { describe, expect, it } from "vitest"
-import {
-  EMPTY,
-  addPage,
-  entryMarkdown,
-  exportMarkdown,
-  findEntries,
-  hitIsOlder,
-  locateHit,
-} from "../../../rove-web/src/transcript-data.ts"
+import { EMPTY, addPage, entryMarkdown, hitIsOlder, locateHit } from "../../../rove-web/src/transcript-data.ts"
 
 const SID = "11111111-2222-3333-4444-555555555555"
 const line = (o: unknown) => JSON.stringify(o)
@@ -99,19 +91,11 @@ describe("the Chat tab over a claude transcript", () => {
     expect(entryMarkdown(t.entries[1] as never, t.failed)).toContain("- `Bash` npm test -- login (failed)")
   })
 
-  it("finds a word in prose or a tool line, and a palette hit lands on the message it quoted", () => {
-    expect(findEntries(t.entries, "npm test")).toEqual([1])
-    expect(findEntries(t.entries, "CLOCK")).toEqual([3])
+  it("a palette hit lands on the message it quoted", () => {
     const hit = { at: "2026-11-06T10:00:20.000Z", role: "assistant", snippet: "…races on the clock…" }
     expect(locateHit(t.entries, hit)).toBe(3)
     expect(locateHit(t.entries, { ...hit, at: "elsewhere" })).toBe(3)
     expect(hitIsOlder(t.entries.slice(1), { ...hit, at: "2026-11-06T09:00:00.000Z" })).toBe(true)
-  })
-
-  it("exports the thread as Markdown with a heading per message", () => {
-    const md = exportMarkdown("Login flake", t.entries, t.failed, { user: "You", assistant: "Agent", system: "System" })
-    expect(md.startsWith("# Login flake\n\n## You · 2026-11-06T10:00:00.000Z\n\nWhy does")).toBe(true)
-    expect(md).toContain("## Agent · 2026-11-06T10:00:20.000Z")
   })
 })
 

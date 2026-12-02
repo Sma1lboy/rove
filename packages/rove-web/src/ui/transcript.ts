@@ -1,7 +1,5 @@
 export const CHAT = "relative flex min-h-0 min-w-0 flex-1 flex-col font-sans text-body"
 export const CHAT_BAR = "flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-1.5 font-mono text-meta"
-export const CHAT_FIND = "min-w-0 flex-1 basis-32 py-1 text-meta"
-export const CHAT_COUNT = "whitespace-nowrap text-muted"
 export const CHAT_THREAD = "min-h-0 flex-1 overflow-y-auto px-3 pb-3"
 export const CHAT_THREAD_WIDE =
   "min-h-0 flex-1 overflow-y-auto px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))] pt-2 pb-36"
@@ -10,17 +8,16 @@ export const CHAT_FLOAT =
 export const CHAT_NOTE = "m-0 px-3 py-2 font-mono text-meta text-subtle"
 export const CHAT_TAIL = "m-0 whitespace-pre-wrap px-3 pb-3 font-mono text-meta leading-[1.45] text-muted wrap-anywhere"
 
-export const chatEntryClass = (o: { flash: boolean; current: boolean }): string =>
-  `group/entry mt-3 rounded-sm border-l-2 py-0.5 pl-2.5 ${o.flash ? "border-accent bg-accent-soft" : o.current ? "border-line-active" : "border-transparent"}`
+export const chatEntryClass = (o: { flash: boolean }): string =>
+  `group/entry mt-3 rounded-sm border-l-2 py-0.5 pl-2.5 ${o.flash ? "border-accent bg-accent-soft" : "border-transparent"}`
 export const CHAT_HEAD = "mb-0.5 flex items-center gap-2 font-mono text-meta"
 export const chatWho = (role: string): string => (role === "user" ? "text-accent" : "text-muted")
 export const CHAT_WHEN = "text-subtle"
-export const chatTurnClass = (o: { flash: boolean; current: boolean; role: string }): string =>
-  `group/entry relative -mx-1.5 mt-4 flex min-w-0 flex-col rounded-sm px-1.5 py-0.5 first:mt-1 ${o.role === "user" ? "items-end" : "items-stretch"} ${o.flash ? "bg-accent-soft" : o.current ? "bg-inset" : ""}`
+export const chatTurnClass = (o: { flash: boolean; role: string }): string =>
+  `group/entry relative -mx-1.5 mt-4 flex min-w-0 flex-col rounded-sm px-1.5 py-0.5 first:mt-1 ${o.role === "user" ? "items-end" : "items-stretch"} ${o.flash ? "bg-accent-soft" : ""}`
 export const CHAT_BUBBLE = "max-w-[88%] min-w-0 rounded-md bg-inset px-3 py-2 [&_code]:bg-hover"
 export const CHAT_FOOT =
   "absolute right-1 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:opacity-100"
-export const CHAT_EXPORT = "flex-none"
 
 export const CHAT_TOOL = "m-0 mt-1 flex min-w-0 items-baseline gap-2 font-mono text-meta text-subtle"
 export const CHAT_TOOL_NAME = "flex-none text-muted"
@@ -35,8 +32,8 @@ export const CHAT_EDIT_ADD = "text-diff-added"
 export const CHAT_EDIT_DEL = "text-diff-removed"
 export const CHAT_THINKING = "m-0 mt-1 mb-1 line-clamp-3 font-mono text-meta text-subtle italic"
 
-export const chatNoticeClass = (o: { flash: boolean; current: boolean }): string =>
-  `group/notice mt-3 rounded-sm border-hairline px-2.5 py-1 ${o.flash ? "border-accent bg-accent-soft" : o.current ? "border-line-active bg-inset" : "border-line bg-inset"}`
+export const chatNoticeClass = (o: { flash: boolean }): string =>
+  `group/notice mt-3 rounded-sm border-hairline px-2.5 py-1 ${o.flash ? "border-accent bg-accent-soft" : "border-line bg-inset"}`
 export const CHAT_NOTICE_HEAD =
   "flex min-w-0 cursor-pointer list-none items-baseline gap-2 font-mono text-meta text-muted focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden"
 export const CHAT_NOTICE_KIND = "flex-none text-subtle"

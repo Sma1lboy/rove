@@ -282,23 +282,6 @@ export function foldToolRuns(entries: readonly Entry[]): Entry[] {
   return rows
 }
 
-export function toolsMatch(entry: Entry, query: string): boolean {
-  const needle = query.trim().toLowerCase()
-  return needle !== "" && entry.tools.some((tool) => `${tool.name} ${tool.summary}`.toLowerCase().includes(needle))
-}
-
-export function findEntries(entries: readonly Entry[], query: string): number[] {
-  const needle = query.trim().toLowerCase()
-  if (!needle) return []
-  return entries
-    .filter(
-      (entry) =>
-        entry.text.toLowerCase().includes(needle) ||
-        entry.tools.some((tool) => `${tool.name} ${tool.summary}`.toLowerCase().includes(needle)),
-    )
-    .map((entry) => entry.index)
-}
-
 export interface HitRef {
   readonly at: string
   readonly role: string
@@ -337,17 +320,4 @@ export function entryMarkdown(entry: Entry, failed: ReadonlySet<string>): string
 
 export function entryCopyText(entry: Entry, failed: ReadonlySet<string>): string {
   return entry.text !== "" ? entry.text : entryMarkdown(entry, failed)
-}
-
-export function exportMarkdown(
-  title: string,
-  entries: readonly Entry[],
-  failed: ReadonlySet<string>,
-  names: { readonly user: string; readonly assistant: string; readonly system: string },
-): string {
-  const parts = entries.map((entry) => {
-    const head = `## ${names[entry.role]}${entry.at ? ` · ${entry.at}` : ""}`
-    return `${head}\n\n${entryMarkdown(entry, failed)}`
-  })
-  return `# ${title}\n\n${parts.join("\n\n")}\n`
 }
