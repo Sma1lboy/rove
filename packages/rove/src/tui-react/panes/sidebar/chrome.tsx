@@ -1,6 +1,8 @@
 /** @jsxImportSource @opentui/react */
 
 import { MouseButton, TextAttributes } from "@opentui/core"
+import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { truncateEndCells } from "@sma1lboy/rove-core/lib/truncate.ts"
 import { useState } from "react"
 import type { SidebarNav } from "../../../tui/panes/sidebar/nav-core"
 import { ShortcutRevealBadge } from "../../component/shortcut-reveal"
@@ -11,6 +13,7 @@ import { useHoverFill } from "../../ui/use-hover-fill"
 
 export const CHEVRON_FOLDED = "›"
 export const CHEVRON_OPEN = "v"
+const BRAND_CELLS = 8
 
 export function SectionHeader(props: {
   label: string
@@ -21,10 +24,22 @@ export function SectionHeader(props: {
   onAdd?: () => void
   onContextMenu?: (x: number, y: number) => void
   depth?: number
+  width?: number
 }) {
   const { theme } = useTheme()
   const [hovered, setHovered] = useState(false)
   const chevron = props.collapsed === undefined ? null : props.collapsed ? CHEVRON_FOLDED : hovered ? CHEVRON_OPEN : " "
+  const leftPad = 1 + (props.depth ?? 0) * 2
+  const reserved =
+    leftPad +
+    1 +
+    (chevron ? 2 : 0) +
+    (props.suffix ? 1 + displayWidth(props.suffix) : 0) +
+    (props.onAdd && hovered ? 2 : 0)
+  const label =
+    props.width !== undefined
+      ? truncateEndCells(props.label, Math.max(4, props.width - reserved), charWidth)
+      : props.label
   return (
     <box flexDirection="column" flexShrink={0}>
       {props.topPad ? (
@@ -37,7 +52,7 @@ export function SectionHeader(props: {
         flexDirection="row"
         flexShrink={0}
         gap={1}
-        paddingLeft={1 + (props.depth ?? 0) * 2}
+        paddingLeft={leftPad}
         paddingRight={1}
         onMouseOver={() => setHovered(true)}
         onMouseOut={() => setHovered(false)}
@@ -54,7 +69,7 @@ export function SectionHeader(props: {
         }
       >
         <text fg={theme.textMuted} attributes={hovered ? undefined : TextAttributes.DIM} wrapMode="none" flexShrink={0}>
-          {props.label}
+          {label}
         </text>
         {chevron ? (
           <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
@@ -122,36 +137,65 @@ export function SidebarSearchInput(props: {
 
 export function SidebarBrandHeader(props: {
   focused: boolean
+  width?: number
   status: { label: string; emphasize: boolean } | null
   onStatusClick?: () => void
   update?: { label: string } | null
   onUpdateClick?: () => void
 }) {
   const { theme } = useTheme()
-  return (
-    <box flexDirection="row" gap={1} flexShrink={0} paddingLeft={1} paddingRight={1} marginBottom={1}>
-      <text wrapMode="none" flexShrink={0}>
-        <span fg={theme.primary}>[</span>
-        <span fg={props.focused ? theme.text : theme.textMuted} attributes={TextAttributes.BOLD}>
-          {" rove "}
-        </span>
-        <span fg={theme.primary}>]</span>
+  const contentWidth = props.width !== undefined ? Math.max(BRAND_CELLS, props.width - 2) : null
+  const statusLabel = props.status
+    ? contentWidth !== null
+      ? truncateEndCells(props.status.label, Math.max(0, contentWidth - BRAND_CELLS - 1), charWidth)
+      : props.status.label
+    : null
+  const statusCells = statusLabel ? displayWidth(statusLabel) : 0
+  const updateCells = props.update ? displayWidth(props.update.label) : 0
+  const inlineCells = BRAND_CELLS + (statusLabel ? 1 + statusCells : 0) + (props.update ? 1 + updateCells : 0)
+  const updateInline = props.update != null && (contentWidth === null || inlineCells <= contentWidth)
+  const updateLabel = props.update
+    ? contentWidth !== null && !updateInline
+      ? truncateEndCells(props.update.label, contentWidth, charWidth)
+      : props.update.label
+    : null
+  const statusNode =
+    props.status && statusLabel ? (
+      <box position="relative" flexShrink={0} onMouseUp={() => props.onStatusClick?.()}>
+        <text fg={props.status.emphasize ? theme.primary : theme.textMuted} wrapMode="none">
+          {statusLabel}
+        </text>
+        {props.onStatusClick ? <ShortcutRevealBadge bindingId="inbox.show" /> : null}
+      </box>
+    ) : null
+  const updateNode = updateLabel ? (
+    <box position="relative" flexShrink={0} onMouseUp={() => props.onUpdateClick?.()}>
+      <text fg={theme.warningOnHost} attributes={TextAttributes.BOLD} wrapMode="none">
+        {updateLabel}
       </text>
-      <box flexGrow={1} />
-      {props.status ? (
-        <box position="relative" flexShrink={0} onMouseUp={() => props.onStatusClick?.()}>
-          <text fg={props.status.emphasize ? theme.primary : theme.textMuted} wrapMode="none">
-            {props.status.label}
-          </text>
-          {props.onStatusClick ? <ShortcutRevealBadge bindingId="inbox.show" /> : null}
-        </box>
-      ) : null}
-      {props.update ? (
-        <box position="relative" flexShrink={0} onMouseUp={() => props.onUpdateClick?.()}>
-          <text fg={theme.warningOnHost} attributes={TextAttributes.BOLD} wrapMode="none">
-            {props.update.label}
-          </text>
-          {props.onUpdateClick ? <ShortcutRevealBadge bindingId="tasks.update" /> : null}
+      {props.onUpdateClick ? <ShortcutRevealBadge bindingId="tasks.update" /> : null}
+    </box>
+  ) : null
+  return (
+    <box flexDirection="column" flexShrink={0} paddingLeft={1} paddingRight={1} marginBottom={1}>
+      <box flexDirection="row" justifyContent="space-between" gap={1} flexShrink={0}>
+        <text wrapMode="none" flexShrink={0}>
+          <span fg={theme.primary}>[</span>
+          <span fg={props.focused ? theme.text : theme.textMuted} attributes={TextAttributes.BOLD}>
+            {" rove "}
+          </span>
+          <span fg={theme.primary}>]</span>
+        </text>
+        {statusNode || (updateNode && updateInline) ? (
+          <box flexDirection="row" gap={1} flexShrink={0}>
+            {statusNode}
+            {updateInline ? updateNode : null}
+          </box>
+        ) : null}
+      </box>
+      {updateNode && !updateInline ? (
+        <box flexDirection="row" justifyContent="flex-end" flexShrink={0}>
+          {updateNode}
         </box>
       ) : null}
     </box>
@@ -164,25 +208,23 @@ export function SidebarCreateAction(props: { onAddTask?: () => void }) {
   if (!props.onAddTask) return null
 
   return (
-    <box flexShrink={0} paddingRight={1}>
-      <box
-        position="relative"
-        flexDirection="row"
-        flexShrink={0}
-        gap={1}
-        paddingLeft={1}
-        paddingRight={1}
-        backgroundColor={transparentBackground ? undefined : theme.backgroundElement}
-        onMouseUp={() => props.onAddTask?.()}
-      >
-        <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none" flexGrow={1}>
-          {t("tasks.menu.newTask")}
-        </text>
-        <text fg={theme.primary} attributes={TextAttributes.BOLD} wrapMode="none" flexShrink={0}>
-          +
-        </text>
-        <ShortcutRevealBadge bindingId="task.new" />
-      </box>
+    <box
+      position="relative"
+      flexDirection="row"
+      flexShrink={0}
+      gap={1}
+      paddingLeft={1}
+      paddingRight={1}
+      backgroundColor={transparentBackground ? undefined : theme.backgroundElement}
+      onMouseUp={() => props.onAddTask?.()}
+    >
+      <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none" flexGrow={1}>
+        {t("tasks.menu.newTask")}
+      </text>
+      <text fg={theme.primary} attributes={TextAttributes.BOLD} wrapMode="none" flexShrink={0}>
+        +
+      </text>
+      <ShortcutRevealBadge bindingId="task.new" />
     </box>
   )
 }

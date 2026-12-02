@@ -5,16 +5,16 @@
 |                              |
 |  [ rove ]                    |
 |                              |
-|  New task                +   |
+|  New task                  + |
 |  Kanban                      |
 |  Routines                    |
 |  Issues                      |
 |                              |
 |  Ungrouped                   |
-|  scratchy                ⠯⠇  |
+|  scratchy                 ⠯⠇ |
 |                              |
 |  rove                        |
-| ▌alpha                   ⠯⠇  |
+| ▌alpha                    ⠯⠇ |
 |                              |
 |                              |
 |                              |

@@ -5,7 +5,7 @@
 |                              |
 |  [ rove ]                    |
 |                              |
-|  New task                +   |
+|  New task                  + |
 |  /types█ 2/3                 |
 |                              |
 |  Kanban                      |
@@ -13,8 +13,8 @@
 |  Issues                      |
 |                              |
 |  rove                        |
-| ▌alpha                 v ⠯⠇  |
-|  ╰ check types           ⠯⠇  |
+| ▌alpha                  v ⠯⠇ |
+|  ╰ check types            ⠯⠇ |
 |                              |
 |                              |
 |                              |

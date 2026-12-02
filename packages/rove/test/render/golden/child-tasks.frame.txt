@@ -5,19 +5,19 @@
 |                              |
 |  [ rove ]                    |
 |                              |
-|  New task                +   |
+|  New task                  + |
 |  Kanban                      |
 |  Routines                    |
 |  Issues                      |
 |                              |
 |  rove                        |
-| ▌alpha                 v ~~  |
-|  │ check types           ~~  |
-|  ╰ port tree builder   v ~~  |
-|    │ wire fold glyph   v ~~  |
-|    │ cover depth cap v 4 ~~  |
-|    ╰ fifth generation  5 ~~  |
-|  bravo                   ~~  |
+| ▌alpha                  v ~~ |
+|  │ check types            ~~ |
+|  ╰ port tree builder    v ~~ |
+|    │ wire fold glyph    v ~~ |
+|    │ cover depth cap  v 4 ~~ |
+|    ╰ fifth generation   5 ~~ |
+|  bravo                    ~~ |
 |                              |
 |                              |
 |                              |

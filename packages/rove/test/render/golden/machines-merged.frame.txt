@@ -5,18 +5,18 @@
 |                              |
 |  [ rove ]                    |
 |                              |
-|  New task                +   |
+|  New task                  + |
 |  Kanban                      |
 |  Routines                    |
 |  Issues                      |
 |                              |
 |  rove                        |
-| ▌alpha                   ⠯⠇  |
-|  charlie              ⠮⠵ ⠯⠇  |
-|  delta                ⠮⠵ ⠯⠇  |
+| ▌alpha                    ⠯⠇ |
+|  charlie               ⠮⠵ ⠯⠇ |
+|  delta                 ⠮⠵ ⠯⠇ |
 |                              |
 |  api                         |
-|  echo                    ⠯⠇  |
+|  echo                     ⠯⠇ |
 |                              |
 |                              |
 |                              |
