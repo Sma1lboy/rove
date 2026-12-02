@@ -3,9 +3,10 @@
 # Own file for the `paths` filter, like ios.yml. The iOS demo fixture is in it because Gradle bundles
 # that file into the APK and the tests read it.
 #
-# workflow_dispatch also builds a signed release bundle when the signing secrets are set:
+# workflow_dispatch also builds a signed release bundle and APK when the signing secrets are set:
 # ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD.
-# The bundle is uploaded as a workflow artifact; nothing is sent to Play.
+# The bundle is uploaded as a workflow artifact (nothing is sent to Play), and the signed APK is
+# published as a GitHub prerelease without changing the repo's Latest release.
 
 name: Android
 
@@ -47,6 +48,9 @@ jobs:
     # installs platform 36 itself if the image lacks it.
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    outputs:
+      signed: ${{ steps.release_build.outputs.signed }}
+      version_name: ${{ steps.release_build.outputs.version_name }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -64,19 +68,29 @@ jobs:
       - name: Verify
         run: ./scripts/verify.sh
 
-      - name: Release bundle (unsigned unless dispatched with secrets)
+      - name: Release bundle and APK (unsigned unless dispatched with secrets)
+        id: release_build
         env:
           KEYSTORE_BASE64: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
           ROVE_ANDROID_KEYSTORE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
           ROVE_ANDROID_KEY_ALIAS: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_KEY_ALIAS || '' }}
           ROVE_ANDROID_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_KEY_PASSWORD || '' }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
+          version_name=$(sed -n 's/^rove\.versionName=//p' gradle.properties | tr -d '\r\n')
+          if [ -z "$version_name" ]; then
+            echo "Could not read rove.versionName from gradle.properties" >&2
+            exit 1
+          fi
+          echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$ROVE_ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ROVE_ANDROID_KEY_ALIAS" ] && [ -n "$ROVE_ANDROID_KEY_PASSWORD" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             export ROVE_ANDROID_KEYSTORE="$RUNNER_TEMP/release.jks"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
           # run_number only grows, which is what Play needs from versionCode.
-          ./gradlew :app:bundleRelease -Prove.versionCode=${{ github.run_number }}
+          ./gradlew :app:bundleRelease :app:assembleRelease -Prove.versionCode=${{ github.run_number }}
 
       - name: Upload release bundle
         if: github.event_name == 'workflow_dispatch'
@@ -84,6 +98,14 @@ jobs:
         with:
           name: rove-android-release-${{ github.run_number }}
           path: packages/rove-android/app/build/outputs/bundle/release/*.aab
+
+      - name: Upload signed release APK
+        if: github.event_name == 'workflow_dispatch' && steps.release_build.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rove-android-apk-${{ github.run_number }}
+          path: packages/rove-android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
 
       - name: Upload reports
         if: failure()
@@ -94,3 +116,44 @@ jobs:
             packages/rove-android/app/build/reports/
             packages/rove-android/app/build/paparazzi/failures/
           if-no-files-found: ignore
+
+  publish:
+    name: Publish Android APK prerelease
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && needs.verify.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download signed APK
+        uses: actions/download-artifact@v4
+        with:
+          name: rove-android-apk-${{ github.run_number }}
+          path: ${{ runner.temp }}/apk
+
+      - name: Publish GitHub prerelease
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ needs.verify.outputs.version_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          tag="android-v${VERSION_NAME}-${RUN_NUMBER}"
+          apk="rove-android-${VERSION_NAME}-${RUN_NUMBER}.apk"
+          cp "${RUNNER_TEMP}/apk/app-release.apk" "${RUNNER_TEMP}/${apk}"
+          cat <<EOF > "${RUNNER_TEMP}/release-notes.md"
+          Signed Android sideload build (version ${VERSION_NAME}, build ${RUN_NUMBER}).
+
+          To install on an Android device:
+          1. Download \`${apk}\` on your phone.
+          2. Open the file and allow installing apps from unknown sources (your browser or file manager) when prompted.
+          3. Confirm the installation.
+          EOF
+          gh release create "$tag" "${RUNNER_TEMP}/${apk}" \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "Rove Android v${VERSION_NAME} (build ${RUN_NUMBER})" \
+            --prerelease \
+            --latest=false \
+            --notes-file "${RUNNER_TEMP}/release-notes.md"

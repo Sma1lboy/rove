@@ -34,9 +34,9 @@ Release signing reads four environment variables, or Gradle properties of the sa
 | `ROVE_ANDROID_KEY_ALIAS` | Key alias |
 | `ROVE_ANDROID_KEY_PASSWORD` | Key password |
 
-With all four set, `./gradlew :app:bundleRelease` writes a signed `app/build/outputs/bundle/release/app-release.aab`. Without them it writes the same bundle unsigned, which is enough to check that the release build compiles. Keep the keystore outside the checkout. With Play App Signing, this key is only the upload key, and Google holds the key that signs what users install.
+With all four set, `./gradlew :app:bundleRelease` writes a signed `app/build/outputs/bundle/release/app-release.aab` and `./gradlew :app:assembleRelease` writes a signed `app/build/outputs/apk/release/app-release.apk`. Without them both tasks write unsigned outputs, which is enough to check that the release build compiles. Keep the keystore outside the checkout. With Play App Signing, this key is only the upload key, and Google holds the key that signs what users install.
 
-In CI, dispatch the Android workflow by hand. With the repository secrets `ANDROID_KEYSTORE_BASE64` (the `.jks` file, base64-encoded), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` set, it signs the bundle, uses the run number as the version code, and uploads the `.aab` as a workflow artifact. Upload that file to Play Console yourself. The workflow never publishes.
+In CI, dispatch the Android workflow by hand. With the repository secrets `ANDROID_KEYSTORE_BASE64` (the `.jks` file, base64-encoded), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` set, it signs both the bundle and the release APK using the run number as the version code, uploads the `.aab` as a workflow artifact (upload that file to Play Console yourself; CI never publishes to Play), and publishes a GitHub prerelease tagged `android-v<versionName>-<run_number>` (`--prerelease`, `--latest=false`) with `rove-android-<versionName>-<run_number>.apk` attached for direct sideload installation. Without the secrets (forks or PRs), nothing is published and the unsigned build still passes.
 
 Play Console answers (app access, permissions, Data safety, cleartext traffic) are drafted in `packages/rove-android/docs/PLAY_NOTES.md`.
 
