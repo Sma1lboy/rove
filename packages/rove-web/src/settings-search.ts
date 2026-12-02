@@ -101,11 +101,12 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       keywords: ["scrollback", "terminal", "buffer", "history", "rows", "lines", "回滚"],
     }),
 
-    item("appearance", "appearance.themeLight", ts("general.themeLight"), {
+    item("appearance", "appearance.theme", ts("general.theme"), {
       hint: t("prefs.themePreviewHint"),
       keywords: [
         "theme",
         "light",
+        "dark",
         "palette",
         "color",
         "package",
@@ -114,12 +115,9 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
         "wezterm",
         "主题",
         "浅色",
+        "深色",
         "配色",
       ],
-    }),
-    item("appearance", "appearance.themeDark", ts("general.themeDark"), {
-      hint: t("prefs.themePreviewHint"),
-      keywords: ["theme", "dark", "palette", "color", "package", "ghostty", "kitty", "wezterm", "主题", "深色", "配色"],
     }),
     item("appearance", "appearance.themeMode", ts("general.themeMode"), {
       keywords: ["dark", "light", "auto", "mode", "theme mode", "深色", "浅色", "明暗"],

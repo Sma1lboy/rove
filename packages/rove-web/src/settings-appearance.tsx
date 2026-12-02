@@ -1,8 +1,8 @@
-import type { ReactNode } from "react"
+import { type ReactNode, useState } from "react"
 import { chatSidebar, setChatSidebar } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { themeFor, themesFor } from "./prefs-theme.ts"
+import { type Mode, themeFor, themesFor } from "./prefs-theme.ts"
 import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
 import { RAIL_GROUPS, type RailGroup, railGroup, setRailGroup } from "./rail-group.ts"
 import { ts } from "./settings-copy.ts"
@@ -11,7 +11,9 @@ import { Choice, Group, Toggle } from "./settings-rows.tsx"
 import { ThemeGallery } from "./settings-theme-gallery.tsx"
 import { STATUS_MARKS, type StatusMarkStyle, setStatusMarkStyle, useStatusMarkStyle } from "./status-mark.ts"
 import { useStore } from "./store.ts"
+import { useMode } from "./task-colors.ts"
 import { ThemePackageNotes } from "./theme-package/settings-errors.tsx"
+import { Segmented } from "./ui/segmented.tsx"
 
 const CHOICE_LABEL: Partial<Record<PrefKey, Record<string, string>>> = {
   themeMode: { dark: "appearance.modeDark", light: "appearance.modeLight", auto: "appearance.modeAuto" },
@@ -51,6 +53,10 @@ export function AppearanceSection({ model }: { model: AppModel }) {
   const sidebar = useStore(chatSidebar)
   const mark = useStatusMarkStyle()
   const pick = <K extends PrefKey>(key: K, value: Prefs[K]) => void setPref(client, key, value)
+  const shown = useMode()
+  const auto = state.prefs.themeMode === "auto"
+  const [editing, setEditing] = useState<Mode | null>(null)
+  const slot: Mode = auto ? (editing ?? shown) : shown
 
   const choice = (key: EnumKey, label: string, hint?: string, sample?: ReactNode) => (
     <Choice
@@ -82,19 +88,29 @@ export function AppearanceSection({ model }: { model: AppModel }) {
   return (
     <>
       <Group>
-        {(["light", "dark"] as const).map((shown) => (
-          <ThemeGallery
-            key={shown}
-            model={model}
-            label={ts(shown === "light" ? "general.themeLight" : "general.themeDark")}
-            prefKey={shown === "light" ? "themeLight" : "themeDark"}
-            themes={themesFor(state.themes, shown)}
-            value={themeFor(state.prefs, shown)}
-            mode={shown}
-          />
-        ))}
-        <ThemePackageNotes model={model} />
         {choice("themeMode", "general.themeMode")}
+        <ThemeGallery
+          model={model}
+          label={ts("general.theme")}
+          prefKey={slot === "light" ? "themeLight" : "themeDark"}
+          themes={themesFor(state.themes, slot)}
+          value={themeFor(state.prefs, slot)}
+          mode={slot}
+          head={
+            auto && (
+              <Segmented<Mode>
+                label={ts("general.theme")}
+                value={slot}
+                picks={(["light", "dark"] as const).map((m) => ({
+                  value: m,
+                  label: `${ts(m === "light" ? "general.themeLight" : "general.themeDark")} · ${themeFor(state.prefs, m)}`,
+                }))}
+                onPick={setEditing}
+              />
+            )
+          }
+        />
+        <ThemePackageNotes model={model} />
       </Group>
       <Group title={t("settings.appearance.groupColours")}>
         {choice("focusAccent", "general.focusAccent", ts("general.focusAccentHint"))}

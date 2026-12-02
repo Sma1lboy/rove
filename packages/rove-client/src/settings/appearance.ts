@@ -14,9 +14,9 @@ import {
 export type CollapsedRailStyle = "hairline" | "glyphs" | "initials"
 
 export const APPEARANCE_SETTINGS = [
+  "themeMode",
   "themeLight",
   "themeDark",
-  "themeMode",
   "transparent",
   "focusAccent",
   "splitStyle",

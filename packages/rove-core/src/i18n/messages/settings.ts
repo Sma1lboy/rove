@@ -37,6 +37,7 @@ export const en = {
   },
   general: {
     usage: "USAGE",
+    theme: "Theme",
     themeLight: "Light theme",
     themeDark: "Dark theme",
     themeMode: "Mode",
@@ -247,6 +248,7 @@ export const zh: typeof en = {
   },
   general: {
     usage: "用量",
+    theme: "主题",
     themeLight: "浅色主题",
     themeDark: "深色主题",
     themeMode: "明暗",
