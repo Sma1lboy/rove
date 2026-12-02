@@ -18,6 +18,7 @@ import type { PanelKind } from "./panel-model.ts"
 import { showPanel } from "./panel-state.ts"
 import { NarrowBackBar, VIEWS, showNarrowView } from "./rail-chrome.tsx"
 import { composerKey } from "./retry-seed.ts"
+import { useChatReadable } from "./screen-chat.ts"
 import { SidePanel } from "./side-panel.tsx"
 import { SplitPane } from "./split-view.tsx"
 import { StackStrip } from "./stack-strip.tsx"
@@ -73,7 +74,8 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const panelOn = view !== "terminal" && narrow && !!task
   const chatPicked = useChatMode(task?.id)
   const chatSide = useStore(chatSidebar)
-  const chatOn = chatPicked && !chatSide && !narrow && !!task
+  const chatReadable = useChatReadable(model, task?.id)
+  const chatOn = chatPicked && chatReadable && !chatSide && !narrow && !!task
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   const tabKind = task && selectedTab ? task.tabStatus?.[selectedTab.id]?.kind : undefined
   const chatKeys = tabKind === "running" || tabKind === "needs-input"

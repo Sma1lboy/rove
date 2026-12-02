@@ -52,7 +52,7 @@ export function TabStrip({
           {tabLabel(tab)}
         </button>
       ))}
-      {!narrow && <PanelLauncher taskId={task.id} />}
+      {!narrow && <PanelLauncher model={model} taskId={task.id} />}
     </div>
   )
   return (

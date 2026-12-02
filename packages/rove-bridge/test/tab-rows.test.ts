@@ -37,3 +37,14 @@ test("a shell tab has no conversation", () => {
   const [shell] = tabRows([row({ kind: "command", lastTitle: "vim" })])
   expect(shell?.conversation).toBeNull()
 })
+
+test("an engine tab carries the protocol of the engine its process runs, not only the one it was started with, and none when neither is known", () => {
+  const [started] = tabRows([row({})])
+  const [switched] = tabRows([row({ liveVendor: "codex" })])
+  const [shell] = tabRows([row({ kind: "shell", vendor: null })])
+  const [unknown] = tabRows([row({ vendor: null })])
+  expect(started?.engineProtocol).toBe("claude")
+  expect(switched?.engineProtocol).toBe("codex")
+  expect(shell?.engineProtocol).toBeNull()
+  expect(unknown?.engineProtocol).toBeNull()
+})
