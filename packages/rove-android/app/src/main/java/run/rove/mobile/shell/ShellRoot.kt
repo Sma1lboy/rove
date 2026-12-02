@@ -1,0 +1,170 @@
+package run.rove.mobile.shell
+
+import android.app.Activity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import run.rove.mobile.ui.Rove
+
+/**
+ * Top-level shell container mirroring iOS `ShellRoot.swift`:
+ * shows the paired computer's `rove --web` page full screen, a native retry screen when unreachable,
+ * an offline bundled demo mode, or the native pairing screen.
+ */
+@Composable
+fun ShellRoot(
+    model: ShellModel,
+    pairingText: String,
+    pairingError: ShellLinkError?,
+    onPairingText: (String) -> Unit,
+    onPairingError: (ShellLinkError?) -> Unit,
+    onScan: () -> Unit,
+    onNativeDemoFallback: () -> Unit,
+    initialDemo: Boolean = false,
+) {
+    val context = LocalContext.current
+    val computers by model.computers.collectAsStateWithLifecycle()
+    val current = computers.firstOrNull()
+
+    var failure by remember { mutableStateOf<String?>(null) }
+    var reloadToken by remember { mutableIntStateOf(0) }
+    var switching by remember { mutableStateOf(false) }
+    var demo by remember { mutableStateOf(initialDemo) }
+    var pageColor by remember { mutableStateOf<Color?>(null) }
+    var lastLoadedMs by remember { mutableStateOf<Long?>(null) }
+    var failedAtMs by remember { mutableStateOf<Long?>(null) }
+
+    val demoBundled = remember(context) { DemoWeb.isBundled(context) }
+
+    LaunchedEffect(current?.url) {
+        if (current != null) demo = false else switching = false
+        failure = null
+        failedAtMs = null
+        pageColor = null
+    }
+    LaunchedEffect(initialDemo) { if (initialDemo && current == null) demo = true }
+
+    val effectiveBg = when {
+        current != null && failure == null -> pageColor ?: Rove.c.paper
+        demo -> pageColor ?: Rove.c.paper
+        else -> Rove.c.paper
+    }
+
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        val light = ColorUtils.calculateLuminance(effectiveBg.toArgb()) > 0.5
+        WindowInsetsControllerCompat(window, view).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+    }
+
+    val errorMessage = pairingError?.let { shellLinkErrorText(it) }
+
+    fun tryPair(link: String): Boolean = try {
+        model.pair(link)
+        onPairingText("")
+        onPairingError(null)
+        true
+    } catch (e: ShellLinkException) {
+        onPairingError(e.error)
+        false
+    }
+
+    Box(Modifier.fillMaxSize().background(effectiveBg)) {
+        when {
+            current != null -> {
+                WebShellView(
+                    computer = current,
+                    reloadToken = reloadToken,
+                    isDemo = false,
+                    onFail = { msg ->
+                        if (failure == null && msg != null) failedAtMs = System.currentTimeMillis()
+                        failure = msg
+                    },
+                    onSwitch = { switching = true },
+                    onPageColor = { pageColor = it },
+                    onLoaded = { lastLoadedMs = System.currentTimeMillis() },
+                    onHost = { model.name(it) },
+                )
+                failure?.let { msg ->
+                    ShellFailedScreen(
+                        computer = current,
+                        message = msg,
+                        failedAtMs = failedAtMs,
+                        lastLoadedMs = lastLoadedMs,
+                        onRetry = { reloadToken += 1 },
+                        onComputers = { switching = true },
+                    )
+                }
+                if (switching) {
+                    ComputersSheet(
+                        computers = computers,
+                        current = current,
+                        addingText = pairingText,
+                        addingError = errorMessage,
+                        onAddingText = {
+                            onPairingText(it)
+                            onPairingError(null)
+                        },
+                        onSelect = { model.use(it) },
+                        onForget = { model.forget(it) },
+                        onPair = ::tryPair,
+                        onScan = onScan,
+                        onDismiss = { switching = false },
+                    )
+                }
+            }
+            demo && demoBundled -> {
+                Column(Modifier.fillMaxSize()) {
+                    ShellDemoStrip(fill = pageColor) {
+                        demo = false
+                        pageColor = null
+                    }
+                    WebShellView(
+                        computer = DemoWeb.computer,
+                        reloadToken = 0,
+                        isDemo = true,
+                        modifier = Modifier.weight(1f),
+                        onFail = {},
+                        onSwitch = {},
+                        onPageColor = { pageColor = it },
+                    )
+                }
+            }
+            else -> {
+                ShellPairingScreen(
+                    text = pairingText,
+                    error = errorMessage,
+                    onText = {
+                        onPairingText(it)
+                        onPairingError(null)
+                    },
+                    onScan = onScan,
+                    onConnect = { tryPair(it) },
+                    onDemo = {
+                        if (demoBundled) demo = true else onNativeDemoFallback()
+                    },
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shell_pair_kicker">配对电脑</string>
+    <string name="shell_pair_title">在手机上打开 rove</string>
+    <string name="shell_pair_intro">在电脑上运行 rove --web，然后扫描它显示的二维码或粘贴它打印的链接。</string>
+    <string name="shell_scan_qr">扫描二维码</string>
+    <string name="shell_scan_prompt">扫描 rove --web 二维码</string>
+    <string name="shell_or_paste">或粘贴链接</string>
+    <string name="shell_paste">粘贴</string>
+    <string name="shell_connect">连接</string>
+    <string name="shell_try_demo">先体验演示</string>
+    <string name="shell_privacy_policy">隐私政策</string>
+    <string name="shell_demo_status">演示 · 未连接电脑</string>
+    <string name="shell_demo_connect">连接电脑</string>
+    <string name="shell_cant_reach">无法连接到 %1$s</string>
+    <string name="shell_cant_reach_hint">请确认该电脑仍在运行 rove --web，且手机与它在同一网络或 Tailnet 中。</string>
+    <string name="shell_retry">重试</string>
+    <string name="shell_computers">电脑列表</string>
+    <string name="shell_computer_open">当前</string>
+    <string name="shell_forget">移除</string>
+    <string name="shell_pair_another">+ 配对另一台电脑</string>
+    <string name="shell_two_finger_hint">双指长按页面可随时回到这里。</string>
+    <string name="shell_details">详情</string>
+    <string name="shell_hide_details">收起详情</string>
+    <string name="shell_copy_details">复制详情</string>
+    <string name="shell_copied">已复制</string>
+    <string name="shell_detail_computer">电脑</string>
+    <string name="shell_detail_error">错误</string>
+    <string name="shell_detail_failed_at">失败时间</string>
+    <string name="shell_detail_last_loaded">上次加载</string>
+    <string name="shell_detail_never">本次打开后尚未成功</string>
+    <string name="shell_err_empty">请先粘贴或扫描配对链接。</string>
+    <string name="shell_err_invalid_url">这不是有效的配对链接。</string>
+    <string name="shell_err_unsupported_scheme">请使用 http://、https://、ws://、wss:// 或 rove:// 链接。</string>
+    <string name="shell_err_missing_token">配对链接缺少 token。</string>
+    <string name="shell_err_unknown_preset">配对链接包含未知的网络 preset。</string>
+</resources>
