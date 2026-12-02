@@ -27,7 +27,7 @@ export type TaskCreateInput = Omit<Task, "id" | "createdAt" | "updatedAt">
 const CURRENT_VERSION = 3 as const
 
 function ungroupHomeDir(task: Task): Task {
-  if (task.kind !== "dir" || task.noProject || isRemoteRepoKey(task.repo) || !isHomeDir(task.worktreePath)) return task
+  if (task.kind !== "dir" || task.noProject || isRemoteRepoKey(task.repo) || !isHomeDir(task.repo)) return task
   return { ...task, repo: task.worktreePath, noProject: true }
 }
 

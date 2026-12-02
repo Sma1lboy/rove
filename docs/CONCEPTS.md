@@ -64,13 +64,13 @@ created with **Ungrouped** run in their own directory under `.rove/routines/`
 and their Sessions open from the Routines page, not the sidebar.
 
 The home directory is never a Workspace, even when it is a git repository
-(a dotfiles checkout). Every directory Session whose folder is `$HOME` lives
-in **Ungrouped** however it was opened, and stays there: moving it to a
-Workspace is refused, as are moving any Session to `$HOME`, saving `$HOME` as
-a project, and cutting a worktree Session from it (`HOME_NOT_A_PROJECT`). The
-daemon applies this to stored data too: at boot it moves older home-directory
-Sessions into Ungrouped (tabs and engines untouched) and drops `$HOME` from
-the saved projects. Each machine's daemon checks against its own home.
+(a dotfiles checkout). A directory Session opened at `$HOME` lands in
+**Ungrouped**; you can still move it into a real Workspace, and it stays there.
+Moving any Session to `$HOME`, saving `$HOME` as a project, and cutting a
+worktree Session from it are refused (`HOME_NOT_A_PROJECT`). The daemon applies
+this to stored data too: at boot it moves Sessions grouped under `$HOME` into
+Ungrouped (tabs and engines untouched) and drops `$HOME` from the saved
+projects. Each machine's daemon checks against its own home.
 
 One stored flag carries this: `noProject` on a `kind: "dir"` Session
 (`isUngrouped` in `rove-daemon/src/task-scratch.ts`). Earlier builds also had

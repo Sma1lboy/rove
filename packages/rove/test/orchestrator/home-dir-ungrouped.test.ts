@@ -41,16 +41,26 @@ describe("home directory", () => {
     orch.dispose()
   })
 
-  it("refuses moving a session to home, and a home session to any project", async () => {
+  it("refuses moving a session to home", async () => {
     const { orch } = await openOrchestrator()
     addSavedRepo(other, { skipGate: true })
     const elsewhere = await orch.openDirectoryTask({ dir: other })
     await expect(orch.moveTaskToProject(elsewhere.id, home)).rejects.toThrow(/HOME_NOT_A_PROJECT/)
-    const atHome = await orch.openDirectoryTask({ dir: home })
-    await expect(orch.moveTaskToProject(atHome.id, other)).rejects.toThrow(/HOME_NOT_A_PROJECT/)
-    expect(orch.getTask(atHome.id)).toMatchObject({ noProject: true })
     expect(storedRepos()).not.toContain(home)
     orch.dispose()
+  })
+
+  it("a home session moved into a project stays there after a reload", async () => {
+    const { orch } = await openOrchestrator()
+    addSavedRepo(other, { skipGate: true })
+    const atHome = await orch.openDirectoryTask({ dir: home })
+    await orch.moveTaskToProject(atHome.id, other)
+    orch.dispose()
+
+    const again = new TaskIndexStore({ homeDir: home })
+    await again.load()
+    expect(again.get(atHome.id)).toMatchObject({ repo: other, worktreePath: home })
+    expect(again.get(atHome.id)?.noProject).toBeUndefined()
   })
 
   it("a git repo at home is still not a project: never saved, no worktree sessions cut from it", async () => {
