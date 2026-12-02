@@ -276,7 +276,7 @@ export function TranscriptView({
   useEffect(() => {
     const el = thread.current
     if (!active || !canOlder || !el || el.clientHeight === 0) return
-    if (el.scrollHeight <= el.clientHeight + EDGE_PX) void older()
+    if (el.scrollHeight < el.clientHeight * 2) void older()
   }, [active, canOlder, entries])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `older` and `scrollTo` are fresh closures each render; the request and what has loaded are the cues
