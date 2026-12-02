@@ -13,6 +13,8 @@ describe("decodeUiPrefsPayload — backward-compat defaults", () => {
   it("an older daemon's theme-only payload resolves every newer field to its absent-sentinel", () => {
     expect(decodeUiPrefsPayload({ theme: "claude" })).toEqual({
       theme: "claude",
+      themeLight: null,
+      themeDark: null,
       transparentBackground: true,
       focusAccent: null,
       locale: "",
@@ -30,6 +32,8 @@ describe("decodeUiPrefsPayload — backward-compat defaults", () => {
       decodeUiPrefsPayload({ theme: "tokyonight", locale: "zh-CN", sortMode: "recent", keysCollapsed: true }),
     ).toEqual({
       theme: "tokyonight",
+      themeLight: null,
+      themeDark: null,
       transparentBackground: true,
       focusAccent: null,
       locale: "zh-CN",
