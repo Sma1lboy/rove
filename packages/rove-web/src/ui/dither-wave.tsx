@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { prefsStore } from "../prefs.ts"
 import { reducedMotion } from "../ui.ts"
 import { DITHER_WAVE } from "./shell.ts"
 
@@ -8,15 +9,21 @@ const MS = 1600
 const FRESH_MS = 15_000
 const played = new Set<string>()
 let press: { x: number; y: number; at: number } | null = null
-if (typeof addEventListener === "function")
-  addEventListener("pointerdown", (e) => (press = { x: e.clientX, y: e.clientY, at: Date.now() }), {
-    capture: true,
-    passive: true,
-  })
+if (typeof window !== "undefined")
+  window.addEventListener(
+    "pointerdown",
+    (e) => {
+      press = { x: e.clientX, y: e.clientY, at: Date.now() }
+    },
+    {
+      capture: true,
+      passive: true,
+    },
+  )
 
 function fresh(id: string, createdAt: string | undefined): boolean {
   const age = Date.now() - Date.parse(createdAt ?? "")
-  return !played.has(id) && age >= 0 && age < FRESH_MS
+  return prefsStore.get().prefs.sessionWave && !played.has(id) && age >= 0 && age < FRESH_MS
 }
 
 export function DitherWave({ id, createdAt }: { id: string; createdAt?: string }) {

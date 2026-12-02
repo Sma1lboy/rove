@@ -167,6 +167,13 @@ export function AppearanceSection({ model }: { model: AppModel }) {
           }))}
           onPick={(next) => pick("statusGlyph", next)}
         />
+        <Toggle
+          settingId="appearance.sessionWave"
+          label={t("settings.appearance.sessionWave")}
+          hint={t("settings.appearance.sessionWaveNote")}
+          checked={state.prefs.sessionWave}
+          onChange={(next) => pick("sessionWave", next)}
+        />
       </Group>
     </>
   )

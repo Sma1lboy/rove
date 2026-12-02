@@ -60,6 +60,7 @@ describe("prefs.get", () => {
       statusMark: "both",
       statusMarkNoticeSeen: false,
       statusGlyph: "dots",
+      sessionWave: true,
       railSort: "recent",
       railGroup: "project",
       workingBorder: "flow",

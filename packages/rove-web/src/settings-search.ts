@@ -167,6 +167,11 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       groupLabel: gAppTasks,
       keywords: ["status", "dots", "moon", "orb", "sphere", "状态样式", "月亮"],
     }),
+    item("appearance", "appearance.sessionWave", t("settings.appearance.sessionWave"), {
+      groupLabel: gAppTasks,
+      hint: t("settings.appearance.sessionWaveNote"),
+      keywords: ["wave", "dither", "animation", "new session", "波纹", "动画"],
+    }),
 
     item("notifications", "notifications.toast", ts("general.toast"), {
       hint: t("settings.notifications.toastNote"),
