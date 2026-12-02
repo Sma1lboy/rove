@@ -55,9 +55,12 @@ afterEach(() => {
 })
 
 describe("runApiSubcommand", () => {
-  test("no verb → usage as a JSON error on stderr, exit 2", async () => {
+  test("no verb → compact JSON error on stderr with schema recovery, exit 2", async () => {
     await expect(runApiSubcommand([])).rejects.toThrow("exit(2)")
-    expect(stderrJson().error.code).toBe("MISSING_VERB")
+    const err = stderrJson().error
+    expect(err.code).toBe("MISSING_VERB")
+    expect(err.message.split("\n")).toHaveLength(1)
+    expect(err.nextCommandArgs).toEqual(["api", "schema"])
   })
 
   test("help prints usage to stdout without exiting", async () => {
@@ -66,12 +69,27 @@ describe("runApiSubcommand", () => {
     expect(exitSpy).not.toHaveBeenCalled()
   })
 
-  test("unknown verb → BAD_VERB, exit 2, with the schema recovery step", async () => {
+  test("unknown verb → compact BAD_VERB with suggestions for typos, exit 2", async () => {
     await expect(runApiSubcommand(["frobnicate"])).rejects.toThrow("exit(2)")
     const err = stderrJson().error
     expect(err.code).toBe("BAD_VERB")
+    expect(err.message).toBe("unknown verb: frobnicate")
     expect(err.hint).toBeTruthy()
     expect(err.nextCommandArgs).toEqual(["api", "schema"])
+
+    stderrSpy.mockClear()
+    await expect(runApiSubcommand(["lst"])).rejects.toThrow("exit(2)")
+    const typo = stderrJson().error as { code: string; hint?: string; suggestions?: string[] }
+    expect(typo.code).toBe("BAD_VERB")
+    expect(typo.suggestions).toContain("list")
+    expect(typo.hint).toContain("list")
+  })
+
+  test("accepts global flags (--pretty, --envelope) before the verb name", async () => {
+    await runApiSubcommand(["--pretty", "--envelope", "schema"])
+    const raw = stdoutText()
+    expect(raw).toContain("\n  ")
+    expect(JSON.parse(raw)).toMatchObject({ ok: true, result: { groups: expect.any(Object) } })
   })
 
   test("a verb still runs when the process's working directory was deleted", async () => {

@@ -2,7 +2,7 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { failureHint } from "../lib/failure-hint"
 
 function debugEnabled(env: NodeJS.ProcessEnv): boolean {
-  return env.ROVE_DEBUG === "1" || env.ROVE_DEBUG === "1"
+  return env.ROVE_DEBUG === "1"
 }
 
 export function failureSubject(cliName: string, argv: readonly string[]): string {

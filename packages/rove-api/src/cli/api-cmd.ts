@@ -100,8 +100,49 @@ export async function invokeVerb(
   return runVerb(verbName, { argv }, deps)
 }
 
+function splitLeadingGlobalFlags(argv: readonly string[]): {
+  verbName: string | undefined
+  args: string[]
+} {
+  const leading: string[] = []
+  let i = 0
+  while (i < argv.length) {
+    const arg = argv[i]
+    if (arg === undefined) break
+    if (arg === "--pretty" || arg === "--envelope") {
+      leading.push(arg)
+      const next = argv[i + 1]
+      if (next !== undefined && parseBoolLiteral(next) !== undefined) {
+        leading.push(next)
+        i += 2
+      } else {
+        i += 1
+      }
+      continue
+    }
+    if (arg.startsWith("--pretty=") || arg.startsWith("--envelope=") || arg.startsWith("--machine=")) {
+      leading.push(arg)
+      i += 1
+      continue
+    }
+    if (arg === "--machine") {
+      leading.push(arg)
+      if (argv[i + 1] !== undefined) {
+        leading.push(argv[i + 1] as string)
+        i += 2
+      } else {
+        i += 1
+      }
+      continue
+    }
+    break
+  }
+  const verbName = argv[i]
+  return { verbName, args: [...leading, ...argv.slice(i + 1)] }
+}
+
 export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
-  const [verbName, ...withMachine] = argv
+  const { verbName, args: withMachine } = splitLeadingGlobalFlags(argv)
   let out: OutputOpts = { envelope: false, pretty: false }
   let machine: string | undefined
   let rest: string[]
@@ -113,7 +154,18 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
     fail(errorMessage(err), "BAD_FLAG", out, 2)
   }
   if (!verbName || verbName === "--help" || verbName === "-h" || verbName === "help") {
-    if (!verbName) fail(apiUsage(), "MISSING_VERB", out, 2)
+    if (!verbName) {
+      fail(
+        "missing verb — run `rove api schema` or `rove api --help` to list available verbs",
+        "MISSING_VERB",
+        out,
+        2,
+        {
+          hint: "list every valid verb + summary as JSON, then retry with a verb",
+          nextCommandArgs: ["api", "schema"],
+        },
+      )
+    }
     process.stdout.write(`${apiUsage()}\n`)
     return
   }
@@ -121,7 +173,7 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
   const verb = findVerb(verbName)
   if (!verb) {
     const err = unknownVerbError(verbName)
-    fail(`${err.message}\n${apiUsage()}`, err.code, out, 2, err.data)
+    fail(err.message, err.code, out, 2, err.data)
   }
 
   let parsed: ParsedArgs

@@ -153,6 +153,13 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
     },
   ],
   [
+    "web",
+    async (args) => {
+      const { runWebSubcommand } = await import("./web-cmd.ts")
+      await runWebSubcommand(args)
+    },
+  ],
+  [
     "remote-workspace",
     async (args) => {
       const { runRemoteWorkspaceSubcommand } = await import("./remote-workspace-cmd.ts")

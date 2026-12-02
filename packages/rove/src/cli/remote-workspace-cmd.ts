@@ -137,8 +137,10 @@ export function callWorkspaceTool(run: Run, name: string, a: Record<string, unkn
   }
   const write = (content: string) => must(run(`mkdir -p -- ${quoteShellArg(dirname(path))} && cat > ${file}`, content))
   if (name === "read") {
-    const from = Math.max(1, Math.trunc(Number(a.offset) || 1))
-    const count = Math.max(1, Math.trunc(Number(a.limit) || READ_LINES))
+    const rawOffset = Number(a.offset)
+    const rawLimit = Number(a.limit)
+    const from = Math.max(1, Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 1)
+    const count = Math.max(1, Number.isFinite(rawLimit) ? Math.trunc(rawLimit) : READ_LINES)
     const text = must(run(`sed -n '${from},${from + count}p' -- ${file}`))
     const lines = text.split("\n")
     if (lines.length <= count + 1) return text
