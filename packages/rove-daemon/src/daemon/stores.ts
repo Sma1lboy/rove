@@ -83,6 +83,14 @@ export async function initDaemonStores(
   const tabs = new TabsStore(runtime.tabsPersistence, bus)
   tabs.init()
   tabs.sweep((taskId) => orch.getTask(taskId) !== undefined, orch.listTasks().length > 0)
+  const listIfTabbed = (taskId: string): void => {
+    if (!orch.getTask(taskId)?.worktreeOnly || !tabs.get(taskId).state?.tabs.length) return
+    orch.setWorktreeOnly(taskId, false).catch((err) => logDaemonError("worktree-only", err))
+  }
+  for (const task of orch.listTasks()) listIfTabbed(task.id)
+  bus.onPublish((event) => {
+    if (event.channel === "tabs.changed") listIfTabbed((event.payload as { taskId: string }).taskId)
+  })
   await orch
     .settleProjectRows((taskId) => (tabs.get(taskId).state?.tabs.length ?? 0) > 0)
     .catch((err) => logDaemonError("project-rows", err))

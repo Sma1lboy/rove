@@ -1,7 +1,7 @@
 import { pastePromptWhenEngineUp } from "@sma1lboy/rove-core/engine/hosted-session.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { logClientError } from "@sma1lboy/rove-daemon/client/client-log"
-import type { PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { PTY_WRITE_FAILED, type PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { SerializeAddon } from "@xterm/addon-serialize"
 import { getMachinePtyClient, getSharedPtyClient, routeAdd, routeCount, routeRemove } from "./pty-hosted-client"
 import type { ParkedScreen, PtyDetachOpts, TaskPtyOpts } from "./pty-types"
@@ -211,7 +211,9 @@ export class HostedTaskPty extends XtermTaskPty {
   }
 
   private sendInput(data: string): void {
-    void this.client?.request("pty.write", { key: this.taskId, data }).catch(() => this.remoteGone())
+    void this.client?.request("pty.write", { key: this.taskId, data }).catch((err: unknown) => {
+      if (!(err instanceof Error && err.name === PTY_WRITE_FAILED)) this.remoteGone()
+    })
   }
 
   protected sendResize(cols: number, rows: number): void {
