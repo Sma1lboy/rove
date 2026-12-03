@@ -34,7 +34,7 @@ import { HostFilesPane, useFilesPaneActions } from "./host-files-pane"
 import { WorkspaceFrame } from "./host-footer"
 import { useWorkspaceKeybindings } from "./host-keybindings"
 import { type BootDialogs, openTaskOnTab, useHostPagesRender, useHostPagesState, useNewTaskPage } from "./host-pages"
-import { HostSidebarMount } from "./host-sidebar-mount"
+import { HostSidebarMount, useSidebarColumns } from "./host-sidebar-mount"
 import { useWorkspaceTaskActions } from "./host-task-actions"
 import { NarrowBackBar } from "./narrow-back-bar"
 import { openTaskWorktreeFor } from "./open-task-worktree"
@@ -69,6 +69,7 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
   const focus = useFocus()
   const dims = useTerminalSize()
   const sidebarWidth = useSidebarWidth()
+  const sidebarColumns = useSidebarColumns()
   const [sidebarCollapsed] = useSidebarCollapsed()
   const sidebarResize = useSidebarResizeGesture({
     width: sidebarWidth.width,
@@ -303,6 +304,7 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
           <TopBar files={pageRender.contentPage == null && pageRender.showContent ? filesPane : null} />
         )
       }
+      sideColumns={pageRender.showSidebar && pageRender.showContent ? sidebarColumns : 0}
       activeTaskId={selectedId}
       activeTabId={selectedTabId}
       onPaneDrag={sidebarResize.onPaneDrag}
