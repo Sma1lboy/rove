@@ -49,7 +49,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
       .request(op, args)
       .then(() => {
         load()
-        if (op === "engine.setIcon") engineIconsChanged()
+        engineIconsChanged()
       })
       .catch((e) => toast(errorText(e), "error"))
   if (!engines) return <SectionPending failed={failed} onRetry={load} />

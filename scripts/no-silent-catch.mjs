@@ -20,11 +20,6 @@ const CATCH_BLOCK_OPEN = /\bcatch\s*(\([^)]*\))?\s*\{\s*$/
 const CATCH_ARROW_BLOCK_OPEN = /\.catch\s*\(.*=>\s*\{\s*$/
 const MARKER = /silent-catch-ok/
 
-const GRANDFATHERED = new Set([
-  "packages/rove/src/tui-react/context/kv-core.ts",
-  "packages/rove/src/tui-react/workspace/host-keybindings.ts",
-])
-
 const hits = []
 for (const file of sources(root)) {
   const lines = readFileSync(file, "utf8").split("\n")
@@ -45,13 +40,12 @@ for (const file of sources(root)) {
   })
 }
 
-const live = hits.filter((hit) => !GRANDFATHERED.has(hit.file))
-for (const hit of live) {
+for (const hit of hits) {
   console.log(
     `::error file=${hit.file},line=${hit.line}::bare console.error in a catch handler — invisible under the alternate screen. Add the on-screen half (notifyError/notif.notify) alongside it, or mark it '// silent-catch-ok: <reason>'.`,
   )
 }
-if (live.length > 0) {
+if (hits.length > 0) {
   console.log("\nSilent failures are the most-repeated defect class in this tree — see AGENTS.md.")
   process.exit(1)
 }
