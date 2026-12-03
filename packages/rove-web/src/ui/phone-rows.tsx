@@ -1,5 +1,5 @@
-import { IconApps, IconClock, IconTerminal2 } from "@tabler/icons-react"
-import type { ComponentProps, ReactNode } from "react"
+import { IconApps, IconClock, IconFilter2, IconTerminal2 } from "@tabler/icons-react"
+import type { ComponentProps, MouseEvent, ReactNode } from "react"
 import { Chevron } from "./chevron.tsx"
 import { CountBadge, GlassButton } from "./nav-button.tsx"
 
@@ -43,12 +43,15 @@ export function PhoneStatusRow(
 
 const HEAD_BUTTON =
   "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 text-left text-inherit [font:inherit] hover:text-ink"
+const HEAD_ACTION =
+  "grid size-11 flex-none cursor-pointer place-items-center border-none bg-transparent text-muted hover:text-ink active:text-ink"
 
 export function PhoneGroupHead(props: {
   label: string
   collapsed: boolean
   foldLabel: string
   onToggle: () => void
+  view?: { label: string; onClick: (e: MouseEvent<HTMLButtonElement>) => void }
   add?: { label: string; onClick: () => void }
 }) {
   return (
@@ -63,16 +66,32 @@ export function PhoneGroupHead(props: {
         <span className="truncate tracking-[0.06em] uppercase">{props.label}</span>
         {props.collapsed && <Chevron right />}
       </button>
-      {props.add && (
-        <button
-          type="button"
-          className="-mr-2 grid size-11 flex-none cursor-pointer place-items-center border-none bg-transparent font-sans text-display text-muted hover:text-ink active:text-ink"
-          aria-label={props.add.label}
-          data-group-add
-          onClick={props.add.onClick}
-        >
-          +
-        </button>
+      {(props.view || props.add) && (
+        <span className="-mr-2 flex flex-none items-center gap-2">
+          {props.view && (
+            <button
+              type="button"
+              className={HEAD_ACTION}
+              aria-label={props.view.label}
+              aria-haspopup="menu"
+              data-group-view
+              onClick={props.view.onClick}
+            >
+              <IconFilter2 className="size-4" stroke={2} aria-hidden="true" />
+            </button>
+          )}
+          {props.add && (
+            <button
+              type="button"
+              className={`${HEAD_ACTION} font-sans text-display`}
+              aria-label={props.add.label}
+              data-group-add
+              onClick={props.add.onClick}
+            >
+              +
+            </button>
+          )}
+        </span>
       )}
     </>
   )

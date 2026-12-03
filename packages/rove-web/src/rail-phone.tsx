@@ -8,6 +8,7 @@ import { extPages, lastExtPage, rememberExtPage, sessionLine2 } from "./phone-ro
 import { PrChip } from "./pr-chip.tsx"
 import { agentless } from "./rail-glyphs.ts"
 import { groupSlotData, rowSlotData } from "./rail-row.tsx"
+import { openViewMenu } from "./rail-sort.ts"
 import type { RailRowProps } from "./rail-view.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
@@ -31,9 +32,10 @@ export function PhoneRailRow(props: RailRowProps) {
   const pack = useActiveThemePackage()
   const mode = useMode()
   if (row.kind === "project" || row.kind === "state") {
+    const section = row.kind === "state" && row.parent !== undefined
     const head = (
       <h2
-        className={`${projectHead({ moving: props.moving, dragging: false, grab: false })} narrow:mb-0`}
+        className={`${projectHead({ moving: props.moving, dragging: false, grab: false, section })} narrow:mb-0`}
         onContextMenu={props.onMenu}
         {...props.place}
       >
@@ -42,6 +44,14 @@ export function PhoneRailRow(props: RailRowProps) {
           collapsed={!!props.collapsed}
           foldLabel={t(props.collapsed ? "rail.expandGroup" : "rail.collapseGroup", { name: row.label })}
           onToggle={props.onClick}
+          view={
+            section
+              ? undefined
+              : {
+                  label: t("rail.view.title"),
+                  onClick: (e) => openViewMenu(e, row.kind === "project" ? row.id : undefined),
+                }
+          }
           add={props.onNewTask ? { label: t("rail.newTask"), onClick: props.onNewTask } : undefined}
         />
       </h2>
