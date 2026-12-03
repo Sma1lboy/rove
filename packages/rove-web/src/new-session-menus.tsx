@@ -214,6 +214,7 @@ export function SearchList(props: {
 type Option = Choice & {
   readonly dim?: boolean
   readonly disabled?: boolean
+  readonly pinned?: boolean
 }
 
 function OptionRow(props: {
@@ -263,6 +264,19 @@ export function ChoiceMenu(props: {
   )
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => root.current?.focus(), [])
+  const pinned = props.options.filter((o) => o.pinned)
+  const row = (option: Option, i: number) => (
+    <OptionRow
+      key={option.id}
+      option={option}
+      checked={props.values ? props.values.includes(option.id) : option.id === props.value}
+      multi={props.values !== undefined}
+      cursor={i === cursor}
+      digit={props.digits && i < 9 ? i + 1 : undefined}
+      onHover={() => setCursor(i)}
+      onPick={() => props.onPick(option.id)}
+    />
+  )
   return (
     <div
       ref={root}
@@ -298,18 +312,9 @@ export function ChoiceMenu(props: {
       ) : (
         <p className={`${HEADING} ${KICKER} text-muted`}>{props.heading}</p>
       )}
-      {props.options.map((option, i) => (
-        <OptionRow
-          key={option.id}
-          option={option}
-          checked={props.values ? props.values.includes(option.id) : option.id === props.value}
-          multi={props.values !== undefined}
-          cursor={i === cursor}
-          digit={props.digits && i < 9 ? i + 1 : undefined}
-          onHover={() => setCursor(i)}
-          onPick={() => props.onPick(option.id)}
-        />
-      ))}
+      <div className={`${ROWS} gap-1`}>{props.options.map((o, i) => !o.pinned && row(o, i))}</div>
+      {pinned.length > 0 && <div className={RULE} />}
+      {props.options.map((o, i) => o.pinned && row(o, i))}
       {props.footer}
     </div>
   )
