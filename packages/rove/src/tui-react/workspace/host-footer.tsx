@@ -36,6 +36,7 @@ export function WorkspaceFrame(props: {
   activeTabId?: string | null
   banner?: ReactNode
   topBar?: ReactNode
+  sideColumns?: number
   onPaneDrag?: (event: { readonly x: number }) => void
   onPaneRelease?: () => void
   children: ReactNode
@@ -57,19 +58,33 @@ export function WorkspaceFrame(props: {
     <ShortcutRevealProvider>
       <box flexDirection="column" flexGrow={1} backgroundColor={theme.background}>
         {props.banner}
-        {props.topBar}
+        {props.topBar ? (
+          <box flexDirection="row" flexShrink={0}>
+            <SideStrip columns={props.sideColumns} />
+            <box flexGrow={1}>{props.topBar}</box>
+          </box>
+        ) : null}
         <box flexDirection="row" flexGrow={1} onMouseDrag={props.onPaneDrag} onMouseUp={props.onPaneRelease}>
           {props.children}
         </box>
         {footerVisible ? (
-          <box flexDirection="row" flexShrink={0} height={1} paddingLeft={1} paddingRight={1} gap={2}>
-            <box flexGrow={1} flexShrink={1} flexDirection="row" gap={2} overflow="hidden">
-              <ContextChip chip={ctxChip} />
+          <box flexDirection="row" flexShrink={0} height={1}>
+            <SideStrip columns={props.sideColumns} />
+            <box flexDirection="row" flexGrow={1} paddingLeft={1} paddingRight={1} gap={2}>
+              <box flexGrow={1} flexShrink={1} flexDirection="row" gap={2} overflow="hidden">
+                <ContextChip chip={ctxChip} />
+              </box>
+              <StatusKeyHintBar onOpenSettings={narrow ? undefined : props.onOpenSettings} compact={narrow} />
             </box>
-            <StatusKeyHintBar onOpenSettings={narrow ? undefined : props.onOpenSettings} compact={narrow} />
           </box>
         ) : null}
       </box>
     </ShortcutRevealProvider>
   )
+}
+
+function SideStrip(props: { readonly columns?: number }) {
+  const { theme } = useTheme()
+  if (!props.columns) return null
+  return <box width={props.columns} flexShrink={0} backgroundColor={theme.backgroundPanel} />
 }
