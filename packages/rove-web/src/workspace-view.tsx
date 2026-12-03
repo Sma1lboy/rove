@@ -34,22 +34,16 @@ import { packageView } from "./theme-package/package-view.ts"
 import { PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { themePackageStore, useActiveThemePackage } from "./theme-package/runtime.ts"
 import { TranscriptView } from "./transcript-view.tsx"
-import { dialog, newSession, page, toast } from "./ui.ts"
+import { type NewSessionStart, dialog, newSession, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { DitherWave } from "./ui/dither-wave.tsx"
 import { FlowRing } from "./ui/flow-ring.tsx"
-import {
-  CHAT_HEAD_FLOAT,
-  CHAT_MAIN,
-  PANE,
-  PLACEHOLDER,
-  PLACEHOLDER_BOX,
-  WORKSPACE,
-  WORKSPACE_FRAME,
-} from "./ui/shell.ts"
+import { CHAT_HEAD_FLOAT, CHAT_MAIN, PANE, PLACEHOLDER_BOX, WORKSPACE, WORKSPACE_FRAME } from "./ui/shell.ts"
 import { tpPaneCardClass } from "./ui/theme-package.ts"
 import { WelcomePane } from "./welcome-view.tsx"
 import { WorktreesView } from "./worktrees-view.tsx"
+
+const NO_FOLDER: NewSessionStart = { ungrouped: true }
 
 export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean }) {
   const selection = useStore(model.selection)
@@ -131,12 +125,14 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       </main>
     )
   }
-  if (composing) {
+  const blank = !narrow && !task && !remoteTask && !!payload && payload.tasks.length + remote.length > 0
+  const seed = composing ?? (blank ? NO_FOLDER : null)
+  if (seed) {
     return (
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <div className={PANE}>
-          <NewSessionView key={composerKey(composing)} model={model} seed={composing} />
+          <NewSessionView key={composerKey(seed)} model={model} seed={seed} />
         </div>
       </main>
     )
@@ -207,9 +203,6 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
           {task && <DitherWave key={task.id} id={task.id} createdAt={task.createdAt} />}
           {!narrow && !task && !remoteTask && payload && payload.tasks.length + remote.length === 0 && (
             <WelcomePane model={model} />
-          )}
-          {!task && !remoteTask && payload && payload.tasks.length + remote.length > 0 && (
-            <p className={PLACEHOLDER}>{t("workspace.pickTask")}</p>
           )}
           {remoteTask?.machine && (
             <div className={PLACEHOLDER_BOX}>
