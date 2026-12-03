@@ -25,7 +25,8 @@ import { type MenuItem, dialog, menu, page, toast } from "./ui.ts"
 
 import { type Board, Card, TONE, useBoards, useEngines } from "./kanban-parts.tsx"
 import { useNarrow } from "./layout.ts"
-import { PAGE, PAGE_TITLE, PG_ACTIONS, PG_ACTION_LINK } from "./ui/page.ts"
+import { Button } from "./ui/button.tsx"
+import { PAGE } from "./ui/page.ts"
 import { PhonePage } from "./ui/phone.tsx"
 const POLL_MS = 5_000
 const MIN_BOARD_PX = 760
@@ -34,17 +35,20 @@ import {
   KB_CARDS,
   KB_CARDS_NOTE,
   KB_EMPTY,
+  KB_LANE_ATTENTION,
+  KB_LANE_COUNT,
+  KB_LANE_HEAD,
   KB_PAGE,
   KB_PROJECT,
   KB_PROJECT_NAME,
-  KB_PROJECT_PATH,
   KB_SINGLE,
   KB_STRIP,
+  KB_TOP,
+  KB_TOP_TITLE,
   kbLaneClass,
-  kbLaneHeadClass,
+  kbLaneDotClass,
   kbStripTabClass,
 } from "./ui/kanban.ts"
-import { LINK } from "./ui/text.ts"
 
 export function KanbanView({ model }: { model: AppModel }) {
   const { kanban, group, nav } = useCopy()
@@ -333,11 +337,7 @@ export function KanbanView({ model }: { model: AppModel }) {
             run: () => void setStatus(issue, status),
           }),
         )
-        .concat(
-          phone
-            ? [{ label: t("pages.deleteIssue"), danger: true, section: "danger", run: () => requestDelete(issue) }]
-            : [],
-        ),
+        .concat([{ label: t("pages.deleteIssue"), danger: true, section: "danger", run: () => requestDelete(issue) }]),
     })
   }
 
@@ -345,24 +345,18 @@ export function KanbanView({ model }: { model: AppModel }) {
     columns.find((col) => col.issues.some((issue) => issue.id === selectedId)) ??
     columns.find((col) => col.issues.length > 0) ??
     columns[0]
-  const laneTitle = (col: IssueBoardColumn, compact = false) => {
-    const attention = fill(kanban.attention, { count: String(attentionCount) })
-    return (
-      <>
-        <span>
-          {laneLabel[col.key]} ({col.issues.length + col.hiddenCount})
-        </span>
-        {col.key === "in_progress" && attentionCount > 0 && (
-          <span className="text-warning" title={compact ? attention : undefined}>
-            {compact ? `!${attentionCount}` : attention}
-          </span>
-        )}
-      </>
-    )
-  }
   const lane = (col: IssueBoardColumn, header: boolean) => (
     <section key={col.key} className={kbLaneClass(!header)}>
-      {header && <h2 className={kbLaneHeadClass(col.key)}>{laneTitle(col)}</h2>}
+      {header && (
+        <h2 className={KB_LANE_HEAD}>
+          <span className={kbLaneDotClass(col.key)} />
+          {laneLabel[col.key]}
+          <span className={KB_LANE_COUNT}>{col.issues.length + col.hiddenCount}</span>
+          {col.key === "in_progress" && attentionCount > 0 && (
+            <span className={KB_LANE_ATTENTION}>{fill(kanban.attention, { count: String(attentionCount) })}</span>
+          )}
+        </h2>
+      )}
       <div className={KB_CARDS}>
         {col.issues.map((issue) => (
           <Card
@@ -393,16 +387,17 @@ export function KanbanView({ model }: { model: AppModel }) {
       <p className="text-muted">{kanban.noRepos}</p>
     ) : (
       <>
-        <div className={KB_PROJECT}>
-          <button type="button" className={KB_PROJECT_NAME} onClick={() => cycleProject(1)}>
-            {projectLabel(board.repoRoot, repoRoots)}
-            {list.length > 1 && <span className="text-muted">{` ${index + 1}/${list.length}`}</span>}
-          </button>
-          {!narrow && <span className={`mono text-muted ${KB_PROJECT_PATH}`}>{board.repoRoot}</span>}
-          {board.issues.length === 0 && !board.readError && (
-            <span className={`text-muted ${KB_EMPTY}`}>{kanban.empty}</span>
-          )}
-        </div>
+        {phone && (
+          <div className={KB_PROJECT}>
+            <button type="button" className={KB_PROJECT_NAME} onClick={() => cycleProject(1)}>
+              {projectLabel(board.repoRoot, repoRoots)}
+              {list.length > 1 && <span className="text-muted">{` ${index + 1}/${list.length}`}</span>}
+            </button>
+            {board.issues.length === 0 && !board.readError && (
+              <span className={`text-muted ${KB_EMPTY}`}>{kanban.empty}</span>
+            )}
+          </div>
+        )}
         {board.readError ? (
           <p className="text-error">{fill(kanban.readFailed, { error: board.readError })}</p>
         ) : narrow && activeLane ? (
@@ -418,7 +413,14 @@ export function KanbanView({ model }: { model: AppModel }) {
                     if (first) setSelectedId(first.id)
                   }}
                 >
-                  {laneTitle(col, true)}
+                  <span className={kbLaneDotClass(col.key)} />
+                  {laneLabel[col.key]}
+                  <span className={KB_LANE_COUNT}>{col.issues.length + col.hiddenCount}</span>
+                  {col.key === "in_progress" && attentionCount > 0 && (
+                    <span className="text-warning" title={fill(kanban.attention, { count: String(attentionCount) })}>
+                      !{attentionCount}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -444,22 +446,20 @@ export function KanbanView({ model }: { model: AppModel }) {
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
     <div className={`${PAGE} ${KB_PAGE}`} tabIndex={0} ref={root}>
-      <div className="kb-top">
-        <h1 className={PAGE_TITLE}>{kanban.title}</h1>
-        <span className="mono keys-only text-muted">{kanban.hint}</span>
-        <span className={`mono ${PG_ACTIONS}`}>
-          <button type="button" className={`${LINK} ${PG_ACTION_LINK.kanban}`} disabled={!board} onClick={openIntake}>
-            {t("pages.new")}
-          </button>
-          <button
-            type="button"
-            className={`${LINK} ${PG_ACTION_LINK.kanban}`}
-            disabled={!board?.issues.some((entry) => entry.id === selectedId)}
-            onClick={() => requestDelete()}
-          >
-            {t("pages.delete")}
-          </button>
-        </span>
+      <div className={KB_TOP}>
+        <h1 className={KB_TOP_TITLE}>{kanban.title}</h1>
+        {board && (
+          <Button variant="pill" title={board.repoRoot} onClick={() => cycleProject(1)}>
+            {projectLabel(board.repoRoot, repoRoots)}
+            {list.length > 1 && <span className="text-subtle">{`${index + 1}/${list.length}`}</span>}
+          </Button>
+        )}
+        {board && board.issues.length === 0 && !board.readError && (
+          <span className="text-meta text-muted">{kanban.empty}</span>
+        )}
+        <Button variant="filled" className="ml-auto" disabled={!board} onClick={openIntake}>
+          {t("pages.newCard")}
+        </Button>
       </div>
       {body}
     </div>

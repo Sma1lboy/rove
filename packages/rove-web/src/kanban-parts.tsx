@@ -5,7 +5,15 @@ import type { AppModel } from "./model.ts"
 import { errorMessage, mergeRepos, useTaskRepos } from "./pages-kit.ts"
 import { lastReply, remember } from "./remembered.ts"
 import { useEngineChoice } from "./task-dialogs.tsx"
-import { KB_CARD_BODY, KB_CARD_FOOT, KB_CARD_HEAD, kbCardClass, kbCardTitleClass } from "./ui/kanban.ts"
+import {
+  KB_CARD_BADGE,
+  KB_CARD_BODY,
+  KB_CARD_FOOT,
+  KB_CARD_HEAD,
+  KB_CARD_ID,
+  kbCardClass,
+  kbCardTitleClass,
+} from "./ui/kanban.ts"
 
 export interface Board {
   readonly repoRoot: string
@@ -94,12 +102,12 @@ export function Card(props: {
     >
       <div className={KB_CARD_HEAD}>
         <span className={kbCardTitleClass(props.column === "done")}>{issue.title}</span>
-        <span className="mono text-muted">#{issue.id}</span>
+        <span className={KB_CARD_ID}>#{issue.id}</span>
       </div>
-      <div className={`text-muted ${KB_CARD_BODY}`}>{body}</div>
-      <div className={`mono text-muted ${KB_CARD_FOOT}`}>
+      {body !== "" && <div className={KB_CARD_BODY}>{body}</div>}
+      <div className={KB_CARD_FOOT}>
         <span>{issue.created}</span>
-        {props.badge && <span className={props.badge.tone}>{props.badge.label}</span>}
+        {props.badge && <span className={`${KB_CARD_BADGE} ${props.badge.tone}`}>{props.badge.label}</span>}
       </div>
     </div>
   )

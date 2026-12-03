@@ -8,10 +8,12 @@ import { PEEK, PEEK_CHOICES, PEEK_FIELD, PEEK_QUESTION, PEEK_REPLY, PEEK_TAIL } 
 import {
   KB_CARD_FOOT,
   KB_CARD_HEAD,
+  KB_LANE_COUNT,
+  KB_LANE_HEAD,
   kbCardClass,
   kbCardTitleClass,
   kbLaneClass,
-  kbLaneHeadClass,
+  kbLaneDotClass,
 } from "../ui/kanban.ts"
 import {
   INBOX_AGE,
@@ -205,9 +207,10 @@ const CARDS = [
 function Lane(p: { name: string; laneKey: string; cards: readonly (readonly [string, string, number])[]; t: number }) {
   return (
     <div className={kbLaneClass(true)}>
-      <h3 className={kbLaneHeadClass(p.laneKey)}>
+      <h3 className={KB_LANE_HEAD}>
+        <span className={kbLaneDotClass(p.laneKey)} />
         {p.name}
-        <span className="font-normal text-muted">{p.cards.length}</span>
+        <span className={KB_LANE_COUNT}>{p.cards.length}</span>
       </h3>
       <div className="flex flex-col gap-2">
         {p.cards.map(([title, agent, done]) => (

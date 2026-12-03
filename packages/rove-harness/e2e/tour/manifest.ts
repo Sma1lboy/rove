@@ -178,8 +178,8 @@ export const MANIFEST: readonly Entry[] = [
 
   { id: "kanban", caption: "Kanban", on: ["desktop", "phone"], steps: [{ click: "Kanban" }], phoneSteps: extension("Kanban") },
   { id: "kanban-card", caption: "Kanban: a card's detail", steps: [{ click: "Kanban" }, { click: "Retry failed webhooks" }] },
-  { id: "kanban-new", caption: "Kanban: new card", steps: [{ click: "Kanban" }, { click: "[ new ]" }] },
-  { id: "kanban-delete", caption: "Kanban: delete confirm", steps: [{ click: "Kanban" }, { click: "Retry failed webhooks" }, { click: "[ delete ]" }] },
+  { id: "kanban-new", caption: "Kanban: new card", steps: [{ click: "Kanban" }, { click: "New issue" }] },
+  { id: "kanban-delete", caption: "Kanban: delete confirm", steps: [{ click: "Kanban" }, { right: "Retry failed webhooks" }, { click: "Delete issue" }] },
   { id: "issues", caption: "Issues", on: ["desktop", "phone"], steps: [{ click: "Issues" }], phoneSteps: extension("Issues") },
   { id: "extensions", caption: "Extensions sheet", on: ["phone"], phoneSteps: [{ click: { t: "rail.extensions" } }, { wait: "Kanban" }] },
 
