@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { mkdtempSync, rmSync, statSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
 import { RelayTunnelClient } from "@hsinsekai-nanami/client"
 import { LocalCookieJar, parseSetCookie, stripClientSetCookie } from "../src/local-proxy-cookies.ts"
@@ -132,6 +135,30 @@ describe("LocalCookieJar", () => {
     expect(stripClientSetCookie("magpie_web_3430=s1; HttpOnly; Path=/")).toBeNull()
     expect(stripClientSetCookie("ui=dark; Domain=localhost; Secure; Path=/sub")).toBe("ui=dark; Path=/")
     expect(parseSetCookie("a=1; Max-Age=10", "/x/y", now)?.expiresAt).toBe(now + 10_000)
+  })
+
+  test("persists HttpOnly session cookies across bridge restarts with 0600 permissions, prunes expired ones, and clears on revoke", () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-proxy-jar-"))
+    cleanup.push(() => rmSync(dir, { recursive: true, force: true }))
+    const jarPath = join(dir, "local-proxy-cookies.json")
+    let clock = 1_700_000_000_000
+    const jar1 = new LocalCookieJar(jarPath, () => clock)
+    jar1.store(
+      "web-login-1",
+      3430,
+      ["magpie_web_3430=secret; HttpOnly; Path=/", "short=v; HttpOnly; Max-Age=5; Path=/"],
+      "/",
+      clock,
+    )
+    expect(statSync(jarPath).mode & 0o777).toBe(0o600)
+
+    clock += 10_000
+    const jar2 = new LocalCookieJar(jarPath, () => clock)
+    expect(jar2.headerFor("web-login-1", 3430, "/api/me")).toBe("magpie_web_3430=secret")
+
+    jar2.clearCredential("web-login-1")
+    const jar3 = new LocalCookieJar(jarPath, () => clock)
+    expect(jar3.headerFor("web-login-1", 3430, "/api/me")).toBeNull()
   })
 })
 

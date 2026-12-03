@@ -80,6 +80,7 @@ interface GrantRecord {
 export interface LocalPortProxyOptions {
   readonly blockedPorts?: () => ReadonlySet<number>
   readonly credentialValid?: (credential: string) => boolean
+  readonly cookieJarPath?: string
   readonly ttlMs?: number
   readonly keepaliveMs?: number
   readonly now?: () => number
@@ -139,7 +140,7 @@ function parseProxyPath(pathname: string): { grant: string; rest: string } | nul
 }
 
 export class LocalPortProxy {
-  readonly cookies = new LocalCookieJar()
+  readonly cookies: LocalCookieJar
   private readonly grants = new Map<string, GrantRecord>()
   private readonly byOwnerPort = new Map<string, string>()
   private readonly extraBlockedPorts = new Set<number>()
@@ -152,6 +153,7 @@ export class LocalPortProxy {
     this.ttlMs = opts.ttlMs ?? DEFAULT_GRANT_TTL_MS
     this.keepaliveMs = opts.keepaliveMs ?? DEFAULT_SSE_KEEPALIVE_MS
     this.now = opts.now ?? (() => Date.now())
+    this.cookies = new LocalCookieJar(opts.cookieJarPath, this.now)
     this.wsProxy = new LocalProxySockets(this.cookies, this.now, opts.log)
   }
 

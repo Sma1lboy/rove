@@ -341,6 +341,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
       })
     : null
   const localProxy = new LocalPortProxy({
+    cookieJarPath: join(bridgeDir, "local-proxy-cookies.json"),
     credentialValid: (credential) =>
       credential === sharedCredential(sharedToken) ||
       (credential === LOCAL_CREDENTIAL && signIn?.mode() === "open") ||

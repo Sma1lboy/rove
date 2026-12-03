@@ -160,12 +160,14 @@ the two share one token.
   requests through the bridge (`browser.proxyGrant` + `/__port/<grant>/`), restricted to
   loopback (`127.0.0.1` / `::1`) and refusing Rove's own bridge ports. A Service Worker
   routes root-relative SPA requests (`/api/*`, `/assets/*`) and SSE streams over the existing
-  tunnel, the bridge keeps `HttpOnly` cookies in a per-device host cookie jar and rewrites
-  `Host` / `Origin` / `Sec-Fetch-Site` for local apps, and an injected shim bridges
-  WebSockets (including subprotocols such as `vite-hmr`). Over the relay, request bodies and
-  single WebSocket frames are capped at 512 KB, and a browser with Service Worker support is
-  required. Ports clicked in the Files strip or entered in the address bar open immediately;
-  ports pushed externally ask for one-click confirmation first.
+  tunnel, the bridge persists `HttpOnly` cookies per device in
+  `<home>/.rove/bridge/local-proxy-cookies.json` (owner-only, surviving bridge restarts and
+  cleared when a device is revoked) and rewrites `Host` / `Origin` / `Sec-Fetch-Site` for
+  local apps, and an injected shim bridges WebSockets (including subprotocols such as
+  `vite-hmr`). Over the relay, request bodies and single WebSocket frames are capped at
+  512 KB, and a browser with Service Worker support is required. Ports clicked in the Files
+  strip, entered in the address bar, or confirmed once are remembered per host in browser
+  storage; unapproved ports pushed externally ask for one-click confirmation first.
 - Command palette (`ctrl+a /`): the commands, then the tasks whose title,
   branch or project matches, then what you and the agents wrote in any task's
   conversation (`rove api search`, from two characters), newest first, the words

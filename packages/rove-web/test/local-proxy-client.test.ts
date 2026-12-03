@@ -1,27 +1,89 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import type { BridgeClient, ConnView } from "../src/bridge.ts"
 import {
   approveProxyPort,
   buildProxyFrameUrl,
+  cachedProxyGrant,
   clearProxyTestState,
   isProxyPortApproved,
+  listApprovedProxyPorts,
+  proxyGrantEpoch,
+  requestProxyGrant,
+  resetProxyMemoryForTest,
+  revokeApprovedProxyPort,
+  watchProxyReconnect,
 } from "../src/local-proxy-client.ts"
 import { MAX_RELAY_PROXY_BODY_BYTES, type Tunnel, relayTransport } from "../src/relay-adapters.ts"
+import { createStore } from "../src/store.ts"
+
+const storageBacking = new Map<string, string>()
+const fakeStorage = {
+  getItem: (k: string) => storageBacking.get(k) ?? null,
+  setItem: (k: string, v: string) => {
+    storageBacking.set(k, v)
+  },
+  removeItem: (k: string) => {
+    storageBacking.delete(k)
+  },
+}
+;(globalThis as { localStorage?: unknown }).localStorage = fakeStorage
 
 afterEach(() => {
   clearProxyTestState()
+  storageBacking.clear()
 })
 
 describe("local-proxy-client helpers", () => {
-  test("tracks session-approved ports and builds proxy frame URLs preserving path, query, and hash", () => {
-    expect(isProxyPortApproved(3430)).toBe(false)
-    approveProxyPort(3430)
-    expect(isProxyPortApproved(3430)).toBe(true)
+  test("persists approved ports per host across reloads and supports revoke", () => {
+    expect(isProxyPortApproved(3430, "mac-home")).toBe(false)
+    approveProxyPort(3430, "mac-home")
+    approveProxyPort(5173, "mac-home")
+    expect(isProxyPortApproved(3430, "mac-home")).toBe(true)
+    expect(isProxyPortApproved(3430, "mac-other")).toBe(false)
+    expect(listApprovedProxyPorts("mac-home")).toEqual([3430, 5173])
+
+    resetProxyMemoryForTest()
+    expect(isProxyPortApproved(3430, "mac-home")).toBe(true)
+    expect(isProxyPortApproved(5173, "mac-home")).toBe(true)
+
+    revokeApprovedProxyPort(3430, "mac-home")
+    resetProxyMemoryForTest()
+    expect(isProxyPortApproved(3430, "mac-home")).toBe(false)
+    expect(isProxyPortApproved(5173, "mac-home")).toBe(true)
+
     expect(
       buildProxyFrameUrl(
         { grant: "abc1234567890def", port: 3430, basePath: "/__port/abc1234567890def/" },
         "http://localhost:3430/sessions/1?view=log#tail",
       ),
     ).toBe("/__port/abc1234567890def/sessions/1?view=log#tail")
+  })
+
+  test("watchProxyReconnect preserves cached grants while open and invalidates only after an actual reconnect", async () => {
+    const conn = createStore<ConnView>({ state: "open", hello: null, failures: 0 })
+    let grantSeq = 0
+    const client = {
+      conn,
+      request: async () => ({
+        grant: `grant_${++grantSeq}_1234567890`,
+        port: 3430,
+        basePath: `/__port/grant_${grantSeq}_1234567890/`,
+      }),
+    } as unknown as BridgeClient
+
+    watchProxyReconnect(client)
+    const first = await requestProxyGrant(client, 3430, false)
+    expect(cachedProxyGrant(3430)?.grant).toBe(first.grant)
+    const epochBefore = proxyGrantEpoch.get()
+
+    watchProxyReconnect(client)
+    expect(cachedProxyGrant(3430)?.grant).toBe(first.grant)
+    expect(proxyGrantEpoch.get()).toBe(epochBefore)
+
+    conn.set({ state: "retrying", hello: null, failures: 1 })
+    conn.set({ state: "open", hello: null, failures: 0 })
+    expect(cachedProxyGrant(3430)).toBeUndefined()
+    expect(proxyGrantEpoch.get()).toBe(epochBefore + 1)
   })
 
   test("relayTransport.fetchStream streams chunks and caps oversized bodies at 413 without hitting the tunnel", async () => {
