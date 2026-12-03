@@ -6,13 +6,14 @@ import {
 } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { routineWebhookPath } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"
 import { describeCronWith } from "@sma1lboy/rove-core/automations/cron-core.ts"
+import { useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import { fill, useCopy, useCronTranslate } from "./pages-kit.ts"
 import { RunLog } from "./routine-run-log.tsx"
 import { RoutineRuns } from "./routine-runs.tsx"
 import { Button } from "./ui/button.tsx"
 import { PG_ACTIONS } from "./ui/page.ts"
-import { RT_HEAD, RT_META, RT_NAME, RT_PROMPT } from "./ui/routines.ts"
+import { RT_HEAD, RT_META, RT_NAME, rtPromptClass } from "./ui/routines.ts"
 import { KICKER } from "./ui/text.ts"
 
 export function RoutineDetail(props: {
@@ -38,6 +39,9 @@ export function RoutineDetail(props: {
   const described = routine.schedule ? describeCronWith(routine.schedule, cronT) : null
   const nextAt = routine.nextRunAt ? Date.parse(routine.nextRunAt) : Number.NaN
   const eventsText = formatEventTriggers(routine)
+  const [openFor, setOpenFor] = useState<string | null>(null)
+  const promptOpen = openFor === routine.id
+  const promptLong = (routine.prompt ?? "").split("\n").length > 4 || (routine.prompt ?? "").length > 320
   const triggerLabel =
     mode === "hybrid" ? auto.triggerHybrid : mode === "event" ? auto.triggerEvent : auto.triggerSchedule
   return (
@@ -131,12 +135,17 @@ export function RoutineDetail(props: {
       {routine.script ? (
         <>
           <h2 className={`${KICKER} text-muted`}>{t("pages.routineScript")}</h2>
-          <p className={`mono ${RT_PROMPT}`}>{routine.script.command}</p>
+          <p className={`mono ${rtPromptClass(true)}`}>{routine.script.command}</p>
         </>
       ) : (
         <>
           <h2 className={`${KICKER} text-muted`}>{t("pages.routinePrompt")}</h2>
-          <p className={RT_PROMPT}>{routine.prompt}</p>
+          <p className={rtPromptClass(promptOpen || !promptLong)}>{routine.prompt}</p>
+          {promptLong && (
+            <Button className="self-start" onClick={() => setOpenFor(promptOpen ? null : routine.id)}>
+              {t(promptOpen ? "pages.routineShowLess" : "pages.routineShowAll")}
+            </Button>
+          )}
         </>
       )}
 
