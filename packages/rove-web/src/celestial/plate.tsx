@@ -3,7 +3,6 @@ import { orbitFrame } from "@sma1lboy/rove-core/lib/celestial/orbit.ts"
 import { cometFrame, ringsFrame } from "@sma1lboy/rove-core/lib/celestial/scenes.ts"
 import { useEffect, useRef } from "react"
 import { STARLING_FRAME } from "../ui/first-run.ts"
-import { type OrbForm, drawOrb } from "./orb.ts"
 import { starlingPainter } from "./starling-paint.ts"
 import type { SkyScene } from "./visits.ts"
 
@@ -32,32 +31,6 @@ function paint(canvas: HTMLCanvasElement, cells: Uint8Array): void {
   }
 }
 
-function orbPainter(canvas: HTMLCanvasElement, form: OrbForm) {
-  return (time: number) => {
-    const ctx = canvas.getContext("2d")
-    if (!ctx) return
-    const dpr = window.devicePixelRatio || 1
-    const width = Math.round(COLS * PITCH * dpr)
-    if (canvas.width !== width) {
-      canvas.width = width
-      canvas.height = Math.round(ROWS * PITCH * dpr)
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.clearRect(0, 0, COLS * PITCH, ROWS * PITCH)
-    ctx.fillStyle = getComputedStyle(canvas).getPropertyValue("--color-ink")
-    const radius = (ROWS * PITCH) / 2 - 12
-    drawOrb(ctx, {
-      form,
-      look: "idle",
-      t: time,
-      cx: (COLS * PITCH) / 2,
-      cy: (ROWS * PITCH) / 2,
-      radius,
-      pitch: radius / 18,
-    })
-  }
-}
-
 function planetPainter(canvas: HTMLCanvasElement, scene: keyof typeof FRAMES) {
   const cells = new Uint8Array(COLS * ROWS)
   const frame = FRAMES[scene] ?? orbitFrame
@@ -74,11 +47,7 @@ export function CelestialPlate({ scene }: { scene: SkyScene }) {
     if (!canvas) return
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
     const flock = scene === "starlings"
-    const render = flock
-      ? starlingPainter(canvas)
-      : scene === "moon" || scene === "ripple" || scene === "drape"
-        ? orbPainter(canvas, scene)
-        : planetPainter(canvas, scene)
+    const render = flock ? starlingPainter(canvas) : planetPainter(canvas, scene)
     const still = flock ? 8.7 : STILL_T
     let visible = false
     let timer = 0

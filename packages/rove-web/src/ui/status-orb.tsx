@@ -36,7 +36,7 @@ function paint({ canvas, look }: Orb, time: number): void {
   ctx.fillStyle = getComputedStyle(canvas).color
   const radius = side / 2 - 0.5
   const t = orbMoves(look) && !reduced() ? time : STILL_T
-  drawOrb(ctx, { form: "moon", look, t, cx: side / 2, cy: side / 2, radius, pitch: radius / 4.5 })
+  drawOrb(ctx, { look, t, cx: side / 2, cy: side / 2, radius, pitch: radius / 4.5 })
 }
 
 function tick(now: number): void {
