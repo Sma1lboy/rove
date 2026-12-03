@@ -107,13 +107,19 @@ describe("derived task rollup", () => {
 describe("status time", () => {
   it("moves on a state change or a sent prompt, not on tool hooks inside a turn", () => {
     let now = 1
-    const registry = new DaemonActivityRegistry(new DaemonEventBus(), 1000, () => now)
+    const bus = new DaemonEventBus()
+    const tabAt: number[] = []
+    bus.onPublish(({ channel, payload }) => {
+      if (channel === "engine-state" && "tabId" in payload && payload.tabId) tabAt.push(payload.at)
+    })
+    const registry = new DaemonActivityRegistry(bus, 1000, () => now)
     try {
       registry.report("t", "turn-start", undefined, "tab-1")
       now = 2
       registry.report("t", "tool-pre", undefined, "tab-1")
       registry.report("t", "tool-post", undefined, "tab-1")
       expect(rollup(registry)).toMatchObject({ state: "running", at: 1 })
+      expect(tabAt).toEqual([1, 1, 1])
       now = 3
       registry.report("t", "turn-start", undefined, "tab-1")
       expect(rollup(registry)).toMatchObject({ state: "running", at: 3 })
