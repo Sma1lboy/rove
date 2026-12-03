@@ -295,6 +295,12 @@ button:focus-visible {
   background-color: var(--scroll-thumb-active);
 }
 
+/* xterm draws glyphs on a scratch canvas that is detached while it warms up and attached under the terminal
+   when it renders. Attached, it would inherit body's `antialiased` and draw thinner than the warmed-up glyphs. */
+.term-host {
+  -webkit-font-smoothing: auto;
+}
+
 /* Only there to size the scrollbar lane; rove draws no decorations on it (xterm sets `display` inline). */
 .term-host .xterm-decoration-overview-ruler {
   display: none !important;
