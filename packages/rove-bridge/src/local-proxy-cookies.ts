@@ -1,3 +1,6 @@
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { dirname } from "node:path"
+
 export interface StoredCookie {
   readonly name: string
   readonly value: string
@@ -93,14 +96,74 @@ function parseClientCookies(header: string | null | undefined): Map<string, stri
   return out
 }
 
+function validStoredCookie(raw: unknown): raw is StoredCookie {
+  if (!raw || typeof raw !== "object") return false
+  const c = raw as Record<string, unknown>
+  return (
+    typeof c.name === "string" &&
+    c.name.length > 0 &&
+    typeof c.value === "string" &&
+    typeof c.path === "string" &&
+    c.path.startsWith("/") &&
+    (c.expiresAt === null || (typeof c.expiresAt === "number" && Number.isFinite(c.expiresAt))) &&
+    typeof c.httpOnly === "boolean"
+  )
+}
+
 export class LocalCookieJar {
   private readonly buckets = new Map<string, Map<string, StoredCookie>>()
+
+  constructor(
+    private readonly persistPath?: string,
+    private readonly now: () => number = () => Date.now(),
+  ) {
+    this.load()
+  }
 
   private key(credential: string, port: number): string {
     return `${credential}\0${port}`
   }
 
-  store(credential: string, port: number, setCookies: readonly string[], requestPath: string, now = Date.now()): void {
+  private load(): void {
+    if (!this.persistPath || !existsSync(this.persistPath)) return
+    let raw: unknown
+    try {
+      raw = JSON.parse(readFileSync(this.persistPath, "utf8"))
+    } catch {
+      return
+    }
+    if (!raw || typeof raw !== "object" || !("buckets" in raw) || typeof raw.buckets !== "object" || !raw.buckets) {
+      return
+    }
+    const t = this.now()
+    for (const [k, list] of Object.entries(raw.buckets as Record<string, unknown>)) {
+      if (!Array.isArray(list)) continue
+      const jar = new Map<string, StoredCookie>()
+      for (const item of list) {
+        if (!validStoredCookie(item)) continue
+        if (item.expiresAt !== null && item.expiresAt <= t) continue
+        jar.set(`${item.name}\0${item.path}`, item)
+      }
+      if (jar.size > 0) this.buckets.set(k, jar)
+    }
+  }
+
+  private save(): void {
+    if (!this.persistPath) return
+    const serialized: Record<string, StoredCookie[]> = {}
+    for (const [k, jar] of this.buckets) {
+      if (jar.size > 0) serialized[k] = [...jar.values()]
+    }
+    try {
+      mkdirSync(dirname(this.persistPath), { recursive: true, mode: 0o700 })
+      const tmp = `${this.persistPath}.${process.pid}.tmp`
+      writeFileSync(tmp, `${JSON.stringify({ version: 1, buckets: serialized }, null, 2)}\n`, { mode: 0o600 })
+      chmodSync(tmp, 0o600)
+      renameSync(tmp, this.persistPath)
+    } catch {}
+  }
+
+  store(credential: string, port: number, setCookies: readonly string[], requestPath: string, now = this.now()): void {
     if (setCookies.length === 0) return
     const k = this.key(credential, port)
     let jar = this.buckets.get(k)
@@ -108,16 +171,18 @@ export class LocalCookieJar {
       jar = new Map()
       this.buckets.set(k, jar)
     }
+    let changed = false
     for (const raw of setCookies) {
       const parsed = parseSetCookie(raw, requestPath, now)
       if (!parsed) continue
       const entryKey = `${parsed.name}\0${parsed.path}`
       if (parsed.expiresAt !== null && parsed.expiresAt <= now) {
-        jar.delete(entryKey)
+        if (jar.delete(entryKey)) changed = true
         continue
       }
       jar.delete(entryKey)
       jar.set(entryKey, parsed)
+      changed = true
       while (jar.size > MAX_COOKIES_PER_BUCKET) {
         const oldest = jar.keys().next().value
         if (oldest === undefined) break
@@ -125,6 +190,7 @@ export class LocalCookieJar {
       }
     }
     if (jar.size === 0) this.buckets.delete(k)
+    if (changed) this.save()
   }
 
   headerFor(
@@ -132,21 +198,24 @@ export class LocalCookieJar {
     port: number,
     requestPath: string,
     clientCookieHeader?: string | null,
-    now = Date.now(),
+    now = this.now(),
   ): string | null {
     const k = this.key(credential, port)
     const jar = this.buckets.get(k)
     const merged = new Map<string, string>()
     const matched: StoredCookie[] = []
+    let expired = false
     if (jar) {
       for (const [entryKey, cookie] of jar) {
         if (cookie.expiresAt !== null && cookie.expiresAt <= now) {
           jar.delete(entryKey)
+          expired = true
           continue
         }
         if (pathMatches(requestPath, cookie.path)) matched.push(cookie)
       }
       if (jar.size === 0) this.buckets.delete(k)
+      if (expired) this.save()
     }
     matched.sort((a, b) => b.path.length - a.path.length)
     const httpOnlyNames = new Set<string>()
@@ -165,12 +234,19 @@ export class LocalCookieJar {
 
   clearCredential(credential: string): void {
     const prefix = `${credential}\0`
+    let changed = false
     for (const k of [...this.buckets.keys()]) {
-      if (k.startsWith(prefix)) this.buckets.delete(k)
+      if (k.startsWith(prefix)) {
+        this.buckets.delete(k)
+        changed = true
+      }
     }
+    if (changed) this.save()
   }
 
   clearAll(): void {
+    if (this.buckets.size === 0) return
     this.buckets.clear()
+    this.save()
   }
 }

@@ -20,10 +20,13 @@ import { t, useLocale } from "./i18n/index.ts"
 import {
   approveProxyPort,
   buildProxyFrameUrl,
+  cachedProxyGrant,
   canUseLocalProxy,
   isProxyPortApproved,
+  isProxyWorkerReady,
+  proxyGrantEpoch,
   requestProxyGrant,
-  resetProxyGrants,
+  watchProxyReconnect,
 } from "./local-proxy-client.ts"
 import type { AppModel } from "./model.ts"
 import { usePagePorts } from "./ports-strip.tsx"
@@ -58,13 +61,43 @@ type ProxyFrameState =
       readonly error: string
     }
 
-function useLocalProxyFrame(client: BridgeClient, url: string, enabled: boolean, reloads: number): ProxyFrameState {
-  const [state, setState] = useState<ProxyFrameState>({ status: "idle" })
+function resolveCachedProxyState(
+  url: string,
+  enabled: boolean,
+  port: number | null,
+  host: string,
+  approved: boolean,
+  reloads: number,
+): ProxyFrameState {
+  if (!enabled || port === null) return { status: "idle" }
+  if (!approved) return { status: "confirm", port, host }
+  if (reloads === 0 && isProxyWorkerReady()) {
+    const cached = cachedProxyGrant(port)
+    if (cached) return { status: "ready", port, host, src: buildProxyFrameUrl(cached, url) }
+  }
+  return { status: "loading", port, host }
+}
+
+function useLocalProxyFrame(
+  client: BridgeClient,
+  url: string,
+  enabled: boolean,
+  reloads: number,
+  hostKey: string | undefined,
+): ProxyFrameState {
+  useStore(proxyGrantEpoch)
   const port = enabled ? loopbackPort(url) : null
   const host = enabled ? new URL(url).host : ""
-  const approved = port !== null && isProxyPortApproved(port)
+  const approved = port !== null && isProxyPortApproved(port, hostKey)
+  const cached =
+    enabled && port !== null && approved && reloads === 0 && isProxyWorkerReady() ? cachedProxyGrant(port) : undefined
+  const [state, setState] = useState<ProxyFrameState>(() =>
+    resolveCachedProxyState(url, enabled, port, host, approved, reloads),
+  )
 
-  useEffect(() => client.onOpen(() => resetProxyGrants()), [client])
+  useEffect(() => {
+    watchProxyReconnect(client)
+  }, [client])
 
   useEffect(() => {
     if (!enabled || port === null) {
@@ -73,6 +106,10 @@ function useLocalProxyFrame(client: BridgeClient, url: string, enabled: boolean,
     }
     if (!approved) {
       setState({ status: "confirm", port, host })
+      return
+    }
+    if (cached) {
+      setState({ status: "ready", port, host, src: buildProxyFrameUrl(cached, url) })
       return
     }
     let live = true
@@ -97,12 +134,12 @@ function useLocalProxyFrame(client: BridgeClient, url: string, enabled: boolean,
     return () => {
       live = false
     }
-  }, [client, url, enabled, port, host, approved, reloads])
+  }, [client, url, enabled, port, host, approved, reloads, cached])
 
   return state
 }
 
-function BlankTab(props: { model: AppModel; taskId: string; onOpen: (url: string) => void }) {
+function BlankTab(props: { model: AppModel; taskId: string; hostKey?: string; onOpen: (url: string) => void }) {
   const ports = usePagePorts(props.model, props.taskId)
   return (
     <div className={SIDE_EMPTY}>
@@ -115,7 +152,7 @@ function BlankTab(props: { model: AppModel; taskId: string; onOpen: (url: string
               className={rowClass({ size: "file" })}
               title={p.url}
               onClick={() => {
-                approveProxyPort(p.port)
+                approveProxyPort(p.port, props.hostKey)
                 props.onOpen(p.url)
               }}
             >
@@ -190,7 +227,7 @@ export function BrowserView({
   const host = verdict ? new URL(url).hostname : ""
   const needsProbe = !isNative && verdict === "yes" && url.startsWith("https:") && !isLoopbackHost(host)
   const { pending, probe } = useFrameProbe(model.client, url, needsProbe)
-  const proxy = useLocalProxyFrame(model.client, url, verdict === "proxy" && path === null, reloads)
+  const proxy = useLocalProxyFrame(model.client, url, verdict === "proxy" && path === null, reloads, hello?.host)
   const note = url && verdict ? frameNote(url, verdict, probe) : null
   const framed = (verdict === "yes" && !note && !pending) || (verdict === "proxy" && proxy.status === "ready")
   const frameSrc = verdict === "proxy" && proxy.status === "ready" ? proxy.src : url
@@ -213,7 +250,7 @@ export function BrowserView({
     if (next === null) return
     const nextPort = filePath(next) === null ? loopbackPort(next) : null
     if (nextPort !== null) {
-      approveProxyPort(nextPort)
+      approveProxyPort(nextPort, hello?.host)
       setApprovalTick((n) => n + 1)
     }
     if (next === url) {
@@ -406,7 +443,7 @@ export function BrowserView({
           <Button
             variant="filled"
             onClick={() => {
-              approveProxyPort(proxy.port)
+              approveProxyPort(proxy.port, hello?.host)
               setApprovalTick((n) => n + 1)
             }}
           >
@@ -431,7 +468,7 @@ export function BrowserView({
           )}
         </div>
       ) : verdict === null && problem === null ? (
-        <BlankTab model={model} taskId={taskId} onOpen={onNavigate} />
+        <BlankTab model={model} taskId={taskId} hostKey={hello?.host} onOpen={onNavigate} />
       ) : message ? (
         <p className={SIDE_EMPTY}>{message}</p>
       ) : null}
