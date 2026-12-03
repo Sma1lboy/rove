@@ -21,9 +21,12 @@ export function useStdioTransport(
   return platform === "win32" || process.env.ROVE_MACHINE_TRANSPORT === "stdio" || isWindowsMachine(machine)
 }
 
-export function relayCommand(machine: Pick<MachineConfig, "roveBin" | "relayPreamble">, pty: boolean): string {
+export function relayCommand(
+  machine: Pick<MachineConfig, "roveBin" | "loginPath" | "relayPreamble">,
+  pty: boolean,
+): string {
   const flags = [...(pty ? ["--pty"] : []), ...(machine.relayPreamble ? ["--preamble"] : [])]
-  return remoteRove(machine.roveBin, ["daemon", "relay", ...flags])
+  return remoteRove(machine, ["daemon", "relay", ...flags])
 }
 
 const servers = new Map<string, Server>()

@@ -58,7 +58,7 @@ describe("a native Windows machine", () => {
     expect(decoded(command)).toBe(
       "& 'C:\\Users\\O''Neil Smith\\AppData\\Roaming\\npm\\rove.cmd' 'daemon' 'relay' '--pty' '--preamble'; exit $LASTEXITCODE",
     )
-    expect(remoteRove("/home/n/.bun/bin/rove", ["update"])).toBe(
+    expect(remoteRove({ roveBin: "/home/n/.bun/bin/rove" }, ["update"])).toBe(
       `PATH='/home/n/.bun/bin':"$PATH" '/home/n/.bun/bin/rove' update`,
     )
   })

@@ -248,7 +248,7 @@ async function doctor(argv: readonly string[]): Promise<void> {
   const rt = setupRuntime(argv)
   const { ensureForwards } = await import("@sma1lboy/rove-core/machines/tunnel.ts")
   let failed = 0
-  for (const { alias: name, ...config } of entries) {
+  for (const { alias: name, loginPath: _relearned, ...config } of entries) {
     process.stderr.write(`${CLI_NAME} machine: checking ${name} (${sshTargetOf(config)})…\n`)
     const established = await establishMachine(name, config, rt)
     if (!established.ok) {

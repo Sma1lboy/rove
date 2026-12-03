@@ -74,13 +74,14 @@ export const rxPath = (dir: string): string => join(remoteBinDir(dir), "rx")
 
 const SED_QUOTE = `sed "s/'/'\\\\\\\\''/g"`
 
-export function rxScript(sshArgv: readonly string[], path: string): string {
+export function rxScript(sshArgv: readonly string[], path: string, loginPath?: string): string {
+  const pre = loginPath ? `export PATH=${quoteShellArg(loginPath)}:"$PATH"; ` : ""
   return [
     "#!/bin/sh",
     "# Rove: run one command in this task's workspace on another machine.",
     `dir=${quoteShellArg(path)}`,
     `d=$(printf '%s' "$dir" | ${SED_QUOTE})`,
-    `c=$(printf '%s' "$1" | ${SED_QUOTE})`,
+    `c=$(printf '%s' ${pre ? quoteShellArg(pre) : ""}"$1" | ${SED_QUOTE})`,
     `exec ${quoteShellArgv(sshArgv)} "cd '$d' && exec \\"\\\${SHELL:-sh}\\" -lc '$c'"`,
     "",
   ].join("\n")
@@ -152,6 +153,7 @@ export interface LinkInput {
   readonly sshArgv: readonly string[]
   readonly engineNotes: readonly RemoteNotesFile[]
   readonly repo: string
+  readonly loginPath?: string
   readonly mcp?: readonly string[]
 }
 
@@ -177,7 +179,7 @@ export async function createRemoteLink(input: LinkInput, home = homeDir()): Prom
     writeAtomic(rxPath(dir), windowsRxScript(input.sshArgv, ws.path, SSH_SHELL_IS_CMD.test(shell.stdout)), 0o755)
     writeAtomic(rshPath(dir), windowsRshScript(input.sshArgv, ws.path), 0o755)
   } else {
-    writeAtomic(rxPath(dir), rxScript(input.sshArgv, ws.path), 0o755)
+    writeAtomic(rxPath(dir), rxScript(input.sshArgv, ws.path, input.loginPath), 0o755)
     writeAtomic(rshPath(dir), rshScript(input.sshArgv, ws.path), 0o755)
   }
   const probe = await runAsync(
