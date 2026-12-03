@@ -5,7 +5,7 @@ export const en = {
     outcome: { ok: "OK", blocked: "Blocked", failed: "Failed", skipped: "Skipped" },
     source: { schedule: "schedule", manual: "manual", webhook: "webhook", event: "event" },
     blocked: {
-      "task-missing": "task is gone",
+      "task-missing": "session is gone",
       "awaiting-owner": "waiting on a decision",
       "report-missing": "last run never reported",
       quota: "rate limited",
@@ -27,7 +27,7 @@ export const zh: typeof en = {
     outcome: { ok: "成功", blocked: "受阻", failed: "失败", skipped: "跳过" },
     source: { schedule: "定时", manual: "手动", webhook: "Webhook", event: "事件" },
     blocked: {
-      "task-missing": "任务已不存在",
+      "task-missing": "会话已不存在",
       "awaiting-owner": "等你做决定",
       "report-missing": "上次运行没有汇报",
       quota: "触发限流",

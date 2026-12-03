@@ -293,7 +293,7 @@ describe("createTaskFlow — create mode + guards", () => {
 
     await createTaskFlow(ctx)
 
-    expect(notifyError).toHaveBeenCalledWith("Couldn't create the task: git worktree add failed", {
+    expect(notifyError).toHaveBeenCalledWith("Couldn't create the session: git worktree add failed", {
       key: "task-create",
     })
     expect(reload).not.toHaveBeenCalled()

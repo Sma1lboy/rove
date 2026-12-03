@@ -71,21 +71,21 @@ test("a narrow workspace shows a back row whose click returns to the task list",
     height: 30,
     providers: { kv: true, focus: true, dialog: true, notifications: true },
   })
-  await waitForFrameText(frame, "Select a task with a worktree")
+  await waitForFrameText(frame, "Select a session with a worktree")
   await act(async () => {
     await mockMouse.click(23, 15)
   })
-  const workspace = await waitForFrameText(frame, "‹ Tasks")
-  expect(workspace).toContain("‹ Tasks")
-  expect(workspace).not.toContain("New task")
+  const workspace = await waitForFrameText(frame, "‹ Sessions")
+  expect(workspace).toContain("‹ Sessions")
+  expect(workspace).not.toContain("New session")
 
   const lines = workspace.split("\n")
-  const row = lines.findIndex((line) => line.includes("‹ Tasks"))
+  const row = lines.findIndex((line) => line.includes("‹ Sessions"))
   await act(async () => {
-    await mockMouse.click(lines[row]?.indexOf("‹ Tasks") ?? 0, row)
+    await mockMouse.click(lines[row]?.indexOf("‹ Sessions") ?? 0, row)
   })
-  const list = await waitForFrameText(frame, "New task")
-  expect(list).toContain("New task")
+  const list = await waitForFrameText(frame, "New session")
+  expect(list).toContain("New session")
   expect(list).toContain("Phone task")
-  expect(list).not.toContain("‹ Tasks")
+  expect(list).not.toContain("‹ Sessions")
 })

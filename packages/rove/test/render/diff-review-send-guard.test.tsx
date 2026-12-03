@@ -112,7 +112,7 @@ test("s keeps the notes unsent and says why when there is no engine session", as
   await act(async () => {
     await handle.mockInput.typeText("s")
   })
-  expect(await waitForFrameText(handle.frame, "No engine session")).toContain("No engine session")
+  expect(await waitForFrameText(handle.frame, "No agent running")).toContain("No agent running")
   expect(await handle.frame()).toContain("notes: 1 · 1 unsent")
   expect(unsentComments(kv.read())).toHaveLength(1)
 })

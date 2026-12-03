@@ -25,7 +25,7 @@ terminal without opening it.
 
 Tap the configured prefix once to open the command layer. By default, Rove
 opens the complete command guide and also shows shortcuts beside clickable
-controls already on screen, such as **New task**, **Inbox**, **Kanban**,
+controls already on screen, such as **New session**, **Inbox**, **Kanban**,
 **Routines**, and **Settings**. In **Settings →
 Keybindings → Prefix tap**, choose **Complete guide only** to hide the on-screen
 badges while keeping the guide.
@@ -66,7 +66,7 @@ shows only actions that can run right now.
 | `ctrl+a` `h` / `l` | Move focus left / right across panes |
 | `ctrl+a` `o` | Open the Task directory in your editor |
 | `ctrl+a` `m` | Reorder sidebar rows (scope-aware: tab / task / project) |
-| `ctrl+a` `n` | New task |
+| `ctrl+a` `n` | New session |
 | `ctrl+a` `q` | Focus the sidebar — the prefix twin of `ctrl+q`; `q` there quits with a confirm |
 | `ctrl+a` `w` | Close the active split, otherwise the tab — the prefix twin of `ctrl+w` |
 | `ctrl+a` `1` / `2` / `3` | Kanban / Routines / Issues (Kanban and Issues while their first-party mods are installed) |
@@ -150,7 +150,7 @@ is split, otherwise the tab. `F2` follows the same rule. `enter` is bound only
 by the "no sessions here" pane, which has no input and no tab of its own —
 everywhere else in the workspace it reaches the terminal as usual.
 
-New task is `ctrl+a` `n` from anywhere (the sidebar also answers to bare
+New session is `ctrl+a` `n` from anywhere (the sidebar also answers to bare
 `n`). It is a prefix sequence, not a direct `ctrl+n`, so the embedded engine
 and shell terminals keep `ctrl+n` for readline/emacs next-history.
 
@@ -198,7 +198,7 @@ is active.
 
 | Key | Action | | Key | Action |
 |---|---|---|---|---|
-| `n` | New task | | `r` | Rename |
+| `n` | New session | | `r` | Rename |
 | `enter` | Open | | `b` | Rename branch |
 | `l` / `space` | Open the row under the cursor | | `v` | Change engine |
 | `o` | Open Task directory in your editor | | `s` | Settings |
@@ -251,11 +251,11 @@ anywhere else, or `esc` again, dismisses the menu. Common row actions also have 
 chords. A Task or tab row also offers **New conversation** (what `ctrl+t`
 does: a child task sharing the worktree) and **New shell** (a child task sharing the worktree whose `tab-1` is a login shell) for that worktree,
 both enter the Task first, exactly as pressing the chord there would.
-These entries have no chord of their own. **New task from this branch**, on a
-managed Task with a branch, opens the New task page on that Task's repo with
+These entries have no chord of their own. **New session from this branch**, on a
+managed Task with a branch, opens the New session page on that Task's repo with
 its branch as the base, so the new Task stacks on the unmerged work (menu-only;
 not offered on multi-repo or another machine's Tasks). **Set status** opens a picker over
-the six Task statuses and writes the one you choose. **Copy task ID** puts the
+the six Task statuses and writes the one you choose. **Copy session ID** puts the
 id `rove api` Task verbs take (`read-output --task-id <id>`, `land --task-id
 <id>`) on the clipboard, and is offered on every Task row. **Copy branch name** and
 **Copy path** put the Task's branch or recorded worktree path on the system

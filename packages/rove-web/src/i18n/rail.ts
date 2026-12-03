@@ -1,11 +1,11 @@
 export const en = {
   rail: {
-    markNotice: "Task rows now start with the engine's icon. Change it in Settings → Appearance.",
+    markNotice: "Session rows now start with the engine's icon. Change it in Settings → Appearance.",
     markNoticeUndo: "Old look",
     inbox: "inbox {count}",
-    empty: "no tasks yet",
+    empty: "no sessions yet",
     skillCue: "skill missing",
-    newTask: "New task",
+    newTask: "New session",
     view: {
       title: "Group and sort",
       groupBy: "Group by",
@@ -33,14 +33,14 @@ export const en = {
     newTaskMode: { worktree: "worktree", folder: "folder" },
     lastOpened: "Last opened",
     state: { needs: "needs you", working: "working", ready: "ready", idle: "idle" },
-    extraRepos: "{count} more repos in this task",
-    extraReposOne: "1 more repo in this task",
+    extraRepos: "{count} more repos in this session",
+    extraReposOne: "1 more repo in this session",
     todos: "{done} of {total} todos done",
     todosOne: "{done} of 1 todo done",
     startsAt: "Starts {time}",
     pr: {
       state: { open: "open", merged: "merged", closed: "closed" },
-      many: "{count} PRs in this task and its children",
+      many: "{count} PRs in this session and its children",
       checks: {
         conflict: "conflicts with its base",
         failing: "checks failing",
@@ -89,12 +89,12 @@ export const en = {
 
 export const zh: typeof en = {
   rail: {
-    markNotice: "任务行现在以引擎图标开头。可在设置 → 外观里更改。",
+    markNotice: "会话行现在以引擎图标开头。可在设置 → 外观里更改。",
     markNoticeUndo: "换回旧样式",
     inbox: "收件箱 {count}",
-    empty: "还没有任务",
+    empty: "还没有会话",
     skillCue: "缺少技能",
-    newTask: "新建任务",
+    newTask: "新建会话",
     view: {
       title: "分组和排序",
       groupBy: "分组",
@@ -116,14 +116,14 @@ export const zh: typeof en = {
     newTaskMode: { worktree: "worktree", folder: "文件夹" },
     lastOpened: "上次打开",
     state: { needs: "等你处理", working: "进行中", ready: "待收尾", idle: "空闲" },
-    extraRepos: "这个任务还含 {count} 个仓库",
-    extraReposOne: "这个任务还含 1 个仓库",
+    extraRepos: "这个会话还含 {count} 个仓库",
+    extraReposOne: "这个会话还含 1 个仓库",
     todos: "{done}/{total} 条待办已完成",
     todosOne: "{done}/1 条待办已完成",
     startsAt: "{time} 启动",
     pr: {
       state: { open: "进行中", merged: "已合并", closed: "已关闭" },
-      many: "这个任务及子任务共 {count} 个 PR",
+      many: "这个会话及子会话共 {count} 个 PR",
       checks: { conflict: "与基础分支冲突", failing: "检查未通过", passing: "检查已通过", pending: "检查进行中" },
     },
     searchPlaceholder: "模糊搜索",

@@ -209,9 +209,9 @@ describe("requestNewChat dispatch", () => {
   test("fork+fresh opens the QuickTaskComposer; submit reaches onQuickFork", async () => {
     const { frame, mockInput, captured } = await mountFlow(tabs())
     act(() => captured.request({ destination: "fork" }))
-    await waitForFrameText(frame, "fork a child task")
+    await waitForFrameText(frame, "fork a child session")
     act(() => mockInput.pressEnter())
-    await waitForFrameText(frame, "Quick task")
+    await waitForFrameText(frame, "Quick session")
     await act(async () => mockInput.typeText("ship the thing"))
     act(() => mockInput.pressEnter())
     await settle()
@@ -232,13 +232,13 @@ describe("requestNewChat dispatch", () => {
 
     const { frame, mockInput, captured } = await mountFlow(tabs({ sessionId: "s1" }))
     act(() => captured.request({ destination: "fork", context: "continue" }))
-    await waitForFrameText(frame, "fork a child task")
+    await waitForFrameText(frame, "fork a child session")
     act(() => mockInput.pressEnter())
     await waitFor(async () => {
       const f = await frame()
-      return f.includes("Quick task") || captured.errors.length > 0
+      return f.includes("Quick session") || captured.errors.length > 0
     })
-    expect(await frame()).toContain("Quick task")
+    expect(await frame()).toContain("Quick session")
     await act(async () => mockInput.typeText("keep going"))
     act(() => mockInput.pressEnter())
     await settle()
@@ -258,11 +258,11 @@ describe("requestNewChat dispatch", () => {
       nextOrdinal: 2,
     })
     act(() => captured.request({ destination: "fork", context: "continue" }))
-    await waitForFrameText(frame, "fork a child task")
+    await waitForFrameText(frame, "fork a child session")
     act(() => mockInput.pressEnter())
     await waitFor(() => captured.errors.length > 0)
     const after = await frame()
-    expect(after).not.toContain("Quick task")
+    expect(after).not.toContain("Quick session")
     expect(captured.errors).toEqual(["No conversation in this tab to fork yet"])
     expect(captured.forks).toHaveLength(0)
   })

@@ -46,8 +46,8 @@ test("the first-task action opens a prompt-focused composer with cwd defaults", 
     { width: 110, height: 35, providers: { dialog: true } },
   )
   const lines = (await frame()).split("\n")
-  const y = lines.findIndex((line) => line.includes("Start a task"))
-  const x = lines[y]!.indexOf("Start a task")
+  const y = lines.findIndex((line) => line.includes("Start a session"))
+  const x = lines[y]!.indexOf("Start a session")
   await act(async () => {
     await mockMouse.click(x + 1, y)
   })

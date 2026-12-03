@@ -1,6 +1,6 @@
 export const en = {
   title: "ISSUES",
-  noRepo: "no project",
+  noRepo: "no workspace",
   empty: "No open issues.",
   assignedFilter: "assigned to me",
   starting: "Starting work on #{number}…",
@@ -18,7 +18,7 @@ export const en = {
 
 export const zh: typeof en = {
   title: "议题",
-  noRepo: "无项目",
+  noRepo: "无工作区",
   empty: "没有开放的议题。",
   assignedFilter: "分配给我的",
   starting: "正在开始处理 #{number}…",
