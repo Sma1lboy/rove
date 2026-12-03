@@ -32,7 +32,7 @@ describe("link.preview only reaches public addresses", () => {
       {},
       {
         resolve: async () => ["127.0.0.1"],
-        fetch: (url) => {
+        request: (url) => {
           fetched.push(url.href)
           return page()
         },
@@ -49,7 +49,7 @@ describe("link.preview only reaches public addresses", () => {
       {},
       {
         resolve: async () => ["93.184.216.34"],
-        fetch: (url) => {
+        request: (url) => {
           fetched.push(url.href)
           return Promise.resolve(
             new Response(null, { status: 302, headers: { location: "http://169.254.169.254/latest" } }),
@@ -59,5 +59,29 @@ describe("link.preview only reaches public addresses", () => {
     )
     await expect(run).rejects.toThrow("only public http(s) links are previewed")
     expect(fetched).toEqual(["https://public.example/"])
+  })
+
+  test("the request goes to the addresses that were checked, and the landing URL is the last hop", async () => {
+    const asked: [string, readonly string[]][] = []
+    const replies = [
+      new Response(null, { status: 301, headers: { location: "https://public.example/b" } }),
+      await page(),
+    ]
+    const { url } = await publicFetch(
+      new URL("http://public.example/a"),
+      {},
+      {
+        resolve: async () => ["93.184.216.34"],
+        request: (hop, _init, addresses) => {
+          asked.push([hop.href, addresses])
+          return Promise.resolve(replies[asked.length - 1] as Response)
+        },
+      },
+    )
+    expect(asked).toEqual([
+      ["http://public.example/a", ["93.184.216.34"]],
+      ["https://public.example/b", ["93.184.216.34"]],
+    ])
+    expect(url.href).toBe("https://public.example/b")
   })
 })
