@@ -344,41 +344,43 @@ function TerminalSession(props: TerminalProps) {
         </box>
       ) : null}
 
-      <box
-        ref={bodyGeometry ? setBodyEl : (r: BoxRenderable | null) => setBodyEl(r)}
-        onSizeChange={bumpGeomTick}
-        flexGrow={1}
-        overflow="hidden"
-      >
-        <box flexGrow={1} overflow="hidden" ref={setSnapshotGrid} visible={pty !== null} />
-        {pty ? null : (
-          <box paddingLeft={1} paddingTop={1} flexDirection="column" gap={0}>
-            {acquireError ? (
-              <>
-                <text fg={theme.error} wrapMode="word">
-                  {isShellMissing(acquireError)
-                    ? t("terminal.unavailable.shellMissing")
-                    : t("terminal.unavailable.spawnFailed")}
-                </text>
-                <text fg={theme.textMuted} wrapMode="word">
-                  {acquireError}
-                </text>
-                <text
-                  fg={theme.info}
-                  wrapMode="none"
-                  onMouseUp={(event) => {
-                    event.stopPropagation()
-                    if (event.button === 0) requestReset()
-                  }}
-                >
-                  {t("terminal.unavailable.retry")}
-                </text>
-              </>
-            ) : (
-              <text fg={theme.textMuted}>{t("terminal.noTask")}</text>
-            )}
-          </box>
-        )}
+      <box flexDirection="column" flexGrow={1} overflow="hidden" paddingLeft={1} paddingRight={1}>
+        <box
+          ref={bodyGeometry ? setBodyEl : (r: BoxRenderable | null) => setBodyEl(r)}
+          onSizeChange={bumpGeomTick}
+          flexGrow={1}
+          overflow="hidden"
+        >
+          <box flexGrow={1} overflow="hidden" ref={setSnapshotGrid} visible={pty !== null} />
+          {pty ? null : (
+            <box paddingLeft={1} paddingTop={1} flexDirection="column" gap={0}>
+              {acquireError ? (
+                <>
+                  <text fg={theme.error} wrapMode="word">
+                    {isShellMissing(acquireError)
+                      ? t("terminal.unavailable.shellMissing")
+                      : t("terminal.unavailable.spawnFailed")}
+                  </text>
+                  <text fg={theme.textMuted} wrapMode="word">
+                    {acquireError}
+                  </text>
+                  <text
+                    fg={theme.info}
+                    wrapMode="none"
+                    onMouseUp={(event) => {
+                      event.stopPropagation()
+                      if (event.button === 0) requestReset()
+                    }}
+                  >
+                    {t("terminal.unavailable.retry")}
+                  </text>
+                </>
+              ) : (
+                <text fg={theme.textMuted}>{t("terminal.noTask")}</text>
+              )}
+            </box>
+          )}
+        </box>
       </box>
     </box>
   )
