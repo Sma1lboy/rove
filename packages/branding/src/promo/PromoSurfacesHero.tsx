@@ -10,18 +10,18 @@ const MID = "0 36px 70px rgba(10,6,4,.55), 0 0 0 1px rgba(255,255,255,.16)"
 const FRONT = "0 50px 90px rgba(10,6,4,.65), 0 14px 28px rgba(10,6,4,.40)"
 
 export const PromoSurfacesHero: React.FC = () => (
-  <AbsoluteFill style={{ background: `linear-gradient(180deg, #211e1b 0%, ${P.night} 70%)` }}>
+  <AbsoluteFill style={{ backgroundColor: P.canvas }}>
 
-    <div style={{ ...statement(84), position: "absolute", left: 96, top: 66, color: P.paper }}>
+    <div style={{ ...statement(84), position: "absolute", left: 96, top: 66, color: P.ink }}>
       Open it{" "}
       <span style={{ color: P.island }}>
         <Marked>anywhere.</Marked>
       </span>
     </div>
-    <div style={{ position: "absolute", left: 100, top: 172, fontFamily: SANS, fontSize: 28, lineHeight: 1.3, color: P.paper2 }}>
+    <div style={{ position: "absolute", left: 100, top: 172, fontFamily: SANS, fontSize: 28, lineHeight: 1.3, color: P.ink2 }}>
       Your terminal, the desktop app, your phone. The same sessions, live on all of them.
     </div>
-    <Wordmark size={30} ink={P.paper} bracket={P.accent} style={{ position: "absolute", right: 98, top: 92 }} />
+    <Wordmark size={30} ink={P.ink} bracket={P.accent} style={{ position: "absolute", right: 98, top: 92 }} />
 
     <div style={{ position: "absolute", left: 380, top: 280, width: 1320, borderRadius: 12, overflow: "hidden", boxShadow: BACK }}>
       <Img src={shot("desktop")} style={{ display: "block", width: "100%" }} />
