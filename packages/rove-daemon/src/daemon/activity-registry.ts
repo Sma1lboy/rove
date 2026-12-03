@@ -108,6 +108,10 @@ export class DaemonActivityRegistry {
       lineage.set(tabId, { state, hookAt: programAt === undefined ? at : previous?.hookAt })
       this.tabLineage.set(taskId, lineage)
       if (prevTab?.hook?.lapse) clearTimeout(prevTab.hook.lapse)
+      const shownAt =
+        prevTab?.effective.state === state && !(kind === "turn-start" && programAt === undefined)
+          ? prevTab.effective.at
+          : at
       const tabSession = session ?? prevTab?.hook?.session
       const tabVendor = vendor ?? prevTab?.hook?.vendor
       if (state === "idle") {
@@ -126,10 +130,7 @@ export class DaemonActivityRegistry {
           hook,
           effective: {
             state,
-            at:
-              prevTab?.effective.state === state && !(kind === "turn-start" && programAt === undefined)
-                ? prevTab.effective.at
-                : at,
+            at: shownAt,
             source: "hook",
             ...(detail ? { detail } : {}),
             ...(tabVendor ? { vendor: tabVendor } : {}),
@@ -139,7 +140,7 @@ export class DaemonActivityRegistry {
       }
       if (tabs.size > 0) this.tabActivity.set(taskId, tabs)
       else this.tabActivity.delete(taskId)
-      this.bus.publish("engine-state", this.payload(taskId, { state, detail, at, session: tabSession }, tabId))
+      this.bus.publish("engine-state", this.payload(taskId, { state, detail, at: shownAt, session: tabSession }, tabId))
       this.publishRollup(taskId)
       return
     }
