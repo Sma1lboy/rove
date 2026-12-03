@@ -1,7 +1,7 @@
-# Rove: all your coding agents, in one place
+# Rove: one workspace for every coding agent
 
 <p align="center">
-  <img src="docs/assets/brand/bracket-chip.gif" alt="Rove: all your coding agents, in one place. Works with Claude Code, Codex, Copilot, and Kimi." />
+  <img src="docs/assets/brand/banner-hero.jpg" alt="Rove: one workspace for every coding agent. One agent splits a job and hands the parts to Claude Code, Codex, Gemini and others, all in your terminal. Works with Claude Code, Codex, Copilot, Gemini CLI, OpenCode, Cursor, Pi and more." />
 </p>
 
 Rove is an agentic development environment (ADE) for your terminal. [Claude Code](https://claude.com/claude-code), [Codex](https://github.com/openai/codex), [Copilot](https://github.com/github/copilot-cli) and [a dozen more](./docs/ENGINES.md) work side by side in one window, each task in its own git worktree and branch, and they keep running when you disconnect.

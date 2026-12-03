@@ -1,7 +1,6 @@
 import { AbsoluteFill } from "remotion"
 import { ENGINES, MONO, P, SANS, Wordmark, statement } from "./promo-theme"
 
-
 const chip: React.CSSProperties = {
   height: 58,
   display: "inline-flex",
@@ -23,7 +22,7 @@ const builtIn: React.CSSProperties = {
 const catalog: React.CSSProperties = { ...chip, border: `2px solid ${P.hair}`, color: "#3B342E" }
 const yours: React.CSSProperties = {
   ...chip,
-  border: `2px dashed ${P.accent}`,
+  border: `2px solid ${P.accent}`,
   color: P.accentText,
   background: "rgba(246,228,219,.45)",
 }
