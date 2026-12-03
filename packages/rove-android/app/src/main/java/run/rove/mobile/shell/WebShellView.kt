@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import run.rove.mobile.ui.Rove
@@ -141,8 +142,11 @@ fun WebShellView(
             if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
                 WebViewCompat.addWebMessageListener(this, "_roveClipboard", setOf("*")) { _, message, origin, isMainFrame, _ ->
                     // Only the page itself: the browser panel's frames are other people's sites.
-                    val text = message.data
-                    if (isMainFrame && text != null && ShellLink.sameOrigin(origin.toString(), currentComputer.origin)) {
+                    if (!isMainFrame || message.type != WebMessageCompat.TYPE_STRING || !ShellLink.sameOrigin(origin.toString(), currentComputer.origin)) {
+                        return@addWebMessageListener
+                    }
+                    val text = message.data ?: return@addWebMessageListener
+                    runCatching {
                         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Rove", text))
                     }
                 }
