@@ -177,7 +177,7 @@ export function WorktreesView({ model }: { model: AppModel }) {
           return (
             <section key={project.repo} className={WT_GROUP}>
               <h2 className="mt-1.5 mr-2 mb-1 ml-0 flex items-center gap-1 font-mono text-meta font-semibold normal-nums text-subtle">
-                <span>{project.repo}</span>
+                <span className="select-text">{project.repo}</span>
                 <span className="rule" />
               </h2>
               {project.worktrees.length === 0 && <p className="mono text-muted">{w.noWorktrees}</p>}

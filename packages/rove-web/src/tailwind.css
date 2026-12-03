@@ -147,9 +147,19 @@ body {
 
 /* The element reset sits in a layer, so a component class (`.mono` in tailwind.css) still outranks it. */
 @layer base {
-  /* A button's label is not text to copy: a drag or a double-click on it selects nothing, and a long press on a
-     phone opens no callout. Text inside one that should copy opts back in with `select-text`; a clickable non-button
-     adds `select-none` itself. */
+  /* Interface text is not text to copy: a drag or a double-click on a title, a label or a row selects nothing, as
+     in a native app. Content opts back in with `select-text` on its container: what a person or an agent wrote,
+     and values that get pasted elsewhere (a path, a version). Typed text, code and error messages always copy. */
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  :where(input, textarea, [contenteditable], pre, code, .text-error) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  /* A button stays unselectable inside selectable content too, and a long press on a phone opens no callout. */
   button {
     font: inherit;
     color: inherit;
