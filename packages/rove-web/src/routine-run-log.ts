@@ -47,3 +47,26 @@ export function filterRuns(runs: readonly AutomationRun[], outcome: Outcome | nu
     .filter((run) => outcome === null || outcomeOf(run) === outcome)
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.runNumber - a.runNumber)
 }
+
+export interface RunGroup {
+  readonly runs: readonly AutomationRun[]
+}
+
+export function groupRuns(runs: readonly AutomationRun[]): RunGroup[] {
+  const groups: { runs: AutomationRun[] }[] = []
+  for (const run of runs) {
+    const last = groups.at(-1)?.runs[0]
+    const same =
+      last &&
+      !last.taskId &&
+      !run.taskId &&
+      (last.response?.text ?? "") === (run.response?.text ?? "") &&
+      last.status === run.status &&
+      last.trigger === run.trigger &&
+      (last.error ?? "") === (run.error ?? "") &&
+      (last.blocked?.reason ?? "") === (run.blocked?.reason ?? "")
+    if (same) groups.at(-1)?.runs.push(run)
+    else groups.push({ runs: [run] })
+  }
+  return groups
+}

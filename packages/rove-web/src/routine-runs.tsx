@@ -1,31 +1,12 @@
 import type { AutomationRun } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { t } from "./i18n/index.ts"
 import { fill, useCopy } from "./pages-kit.ts"
+import { groupRuns } from "./routine-run-log.ts"
 import { responseText } from "./routine-run-text.ts"
-import { RT_RESPONSE, RT_RUN_HEAD, rtResponseClass } from "./ui/routines.ts"
+import { routineLook } from "./routines-data.ts"
+import { RT_RESPONSE, RT_RESPONSE_TEXT, RT_RUN_COUNT, RT_RUN_HEAD, rtResponseClass } from "./ui/routines.ts"
+import { LookDots } from "./ui/status-dots.tsx"
 import { KICKER } from "./ui/text.ts"
-
-const RUN_TONE: Record<string, "success" | "muted" | "warning" | "error"> = {
-  dispatched: "success",
-  revived: "success",
-  skipped_precheck: "muted",
-  skipped_blocked: "warning",
-  skipped_cancelled: "muted",
-  skipped_missed: "warning",
-  skipped_unavailable: "warning",
-  dispatch_failed: "error",
-  ran: "success",
-  script_failed: "error",
-}
-export const TONE_CLASS = {
-  success: "text-success",
-  muted: "text-muted",
-  warning: "text-warning",
-  error: "text-error",
-} as const
-export const TONE_GLYPH = { success: "✓", error: "†", warning: "!", muted: "·" } as const
-
-export const runTone = (status: string) => RUN_TONE[status] ?? "muted"
 
 export function RoutineRuns(props: {
   runs: readonly AutomationRun[]
@@ -43,14 +24,28 @@ export function RoutineRuns(props: {
       {responded.length === 0 ? (
         <p className="text-muted">{auto.noResponses}</p>
       ) : (
-        responded.map((run) => (
-          <div key={run.id} className={RT_RESPONSE}>
-            <p className={`mono ${RT_RUN_HEAD} ${TONE_CLASS[runTone(run.status)]}`}>
-              {`#${run.runNumber} ${statusText(run.status)}, ${when(run.response?.at)}`}
-            </p>
-            <p className={rtResponseClass(false)}>{responseText(run.response?.text ?? "")}</p>
-          </div>
-        ))
+        groupRuns(responded).map(({ runs: same }) => {
+          const run = same[0] as AutomationRun
+          const oldest = same.at(-1) as AutomationRun
+          return (
+            <div key={run.id} className={RT_RESPONSE}>
+              <p className={RT_RUN_HEAD}>
+                <LookDots look={routineLook(run.status, true)} />
+                <span>
+                  {statusText(run.status)}
+                  {same.length > 1 && <span className={RT_RUN_COUNT}>{`×${same.length}`}</span>}
+                </span>
+                <span className="font-mono text-subtle">
+                  {same.length > 1 ? `#${run.runNumber}–${oldest.runNumber}` : `#${run.runNumber}`}
+                </span>
+                <span className="text-muted">{when(run.response?.at)}</span>
+              </p>
+              <p className={`${RT_RESPONSE_TEXT} ${rtResponseClass(false)}`}>
+                {responseText(run.response?.text ?? "")}
+              </p>
+            </div>
+          )
+        })
       )}
     </>
   )
