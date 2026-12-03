@@ -31,7 +31,7 @@ No Linear. Backlog: `TODO.md`; with the Kanban mod, `rove api issue-*` ([`docs/W
 ## Hard rules
 
 ### How work lands on `main`
-- **Every change starts in your own checkout off `origin/main`:** `rove api add --repo <repo> --worktree-only`. Never `git worktree add`, or switch branches or leave edits in a shared checkout (it strands other sessions). Merged → `rove api delete --task-id <id> --wait`.
+- **Every change starts in your own checkout:** `git fetch`, then `rove api add --repo <repo> --worktree-only --base-branch origin/main`. Never `git worktree add`, switch branches or leave edits in a shared checkout. Merged → `rove api delete --task-id <id> --wait`.
 - **Default: PR → merge, no fresh approval needed.** Feature branch (`<area>/<slug>`, e.g. `web/usage-footer`, no `claude/` prefix) → commits → `bun run pre-pr -- --body-file <body>` green → `gh pr create --body-file <body>` → `rove api pr-attach --url <url>` → `gh pr merge --squash --delete-branch` at once. Run `pre-pr` alone or under `set -o pipefail` (piped, a red run still opens the PR). `gh pr merge` failed? Check `gh pr view <N> --json state` before retrying; its local half fails when another worktree holds `main`. The owner's PRs start no cloud CI: `pre-pr` IS the gate. Merges ship to npm `next` at once and `nightly` daily; a **stable release is cut only when the owner asks for it in that turn** ([`docs/RELEASING.md`](./docs/RELEASING.md)).
 - **Skipping the PR** (local merge/cherry-pick into `main`, or a direct push) needs the owner to say so **in that turn** — never inferred, never carried over. Same quality gates either way.
 - `git fetch` before pushing. Force-push ONLY your own unmerged PR branch, with `--force-with-lease`; never `main`, a shared branch, or reviewed commits.
