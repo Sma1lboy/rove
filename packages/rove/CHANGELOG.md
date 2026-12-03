@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.9.314
+
+### Patch Changes
+
+- [#2600](https://github.com/Sma1lboy/rove/pull/2600) [`a742be7`](https://github.com/Sma1lboy/rove/commit/a742be7c613685a30459dd76da1ead3574dcb40b) **web** In the new session engine menu, Shell sits below a rule at the bottom, set apart from the agents the way Open folder is in the project menu. Only the agent list scrolls, so Shell and the compare button stay in view. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2586](https://github.com/Sma1lboy/rove/pull/2586) [`57a864d`](https://github.com/Sma1lboy/rove/commit/57a864d1b9fb7481a41f5dc34d46000dd9545f52) **web** Kanban looks like a web board instead of the terminal page: a New issue button in the header next to the project name, columns as soft panels headed by a colour dot and a count, and cards with a lighter title and a small status pill. The key hint line, the `[ new ] [ delete ]` links and the repository path are gone; delete a card from its right-click menu or with `d`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2590](https://github.com/Sma1lboy/rove/pull/2590) [`308053a`](https://github.com/Sma1lboy/rove/commit/308053a1164b62c5ff88698ee445ab7259fe55f3) **web** Restarting the daemon no longer reshuffles the task list grouped by Latest. A session's status read back after the restart keeps the time it actually happened instead of taking the restart time. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2588](https://github.com/Sma1lboy/rove/pull/2588) [`5c0c8d6`](https://github.com/Sma1lboy/rove/commit/5c0c8d637d48da7a05dc778e16481ced51075678) **web** The task list grouped by Latest no longer jumps a working session back to the top on every tool call. The session's own status time held still already, but the time sent to the web list did not. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2591](https://github.com/Sma1lboy/rove/pull/2591) [`a64cee7`](https://github.com/Sma1lboy/rove/commit/a64cee770e306a70e92ff0d9a91bf8065a0ce3fa) **web** Mobile group headers now carry the same Group and Sort view button as desktop, render workspace state sub-sections with sub-header styling, and sync per-workspace group and sort overrides across devices via daemon preferences (`web.rail.views`). — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2592](https://github.com/Sma1lboy/rove/pull/2592) [`ca0354f`](https://github.com/Sma1lboy/rove/commit/ca0354f2a35a68e35ed0ef45ba900bdbbcd3fb24) **web** The desktop Routines page uses real buttons instead of the terminal's bracket links: New routine in the header, Run now / Pause / Delete on the selected routine, and the runs filter is the same segmented control as the list's All / Schedule / Event. The page title and section labels are in sentence case. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2596](https://github.com/Sma1lboy/rove/pull/2596) [`ef45b9f`](https://github.com/Sma1lboy/rove/commit/ef45b9ffb8f2c4749e329bcd99cdea1eabdcb126) **tui** The sidebar's colour now runs from the top of the window to the bottom: the top bar (Files) and the status line start with a strip of the sidebar's colour, instead of a band of the workspace colour above and below it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2593](https://github.com/Sma1lboy/rove/pull/2593) [`7107444`](https://github.com/Sma1lboy/rove/commit/7107444ae1a5eca1002b50136d4d3e3bb913569a) **tui** A terminal pane keeps one column of space inside its border on each side, so an agent's text and its gutter marks (●, ✱) no longer touch the frame. The engine gets two fewer columns. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2599](https://github.com/Sma1lboy/rove/pull/2599) [`0fe85b6`](https://github.com/Sma1lboy/rove/commit/0fe85b65f0a02a54dc9fe7534b8c0833f82cc9bd) **web** Remember approved remote localhost proxy ports per host in browser storage, persist the bridge's per-device HttpOnly cookie jar across restarts, and reuse active proxy grants across task switches without flashing or re-prompting. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2585](https://github.com/Sma1lboy/rove/pull/2585) [`a5cfcd0`](https://github.com/Sma1lboy/rove/commit/a5cfcd0e221b5404890e47f8e7cf0b9fc9f7437e) **web** The New session page no longer shows the dotted orb scenes (moon, ripple, drape); its sky now rotates through the orbit, comet, rings and starlings scenes. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2594](https://github.com/Sma1lboy/rove/pull/2594) [`3cb0136`](https://github.com/Sma1lboy/rove/commit/3cb013660454bf68dc8aa8248edaa286c43c51e7) **web** The browser panel's reload icon turns once each time you press it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2589](https://github.com/Sma1lboy/rove/pull/2589) [`b31c26b`](https://github.com/Sma1lboy/rove/commit/b31c26b112eee666c655ad49fbb6514d642804cc) **web** Allow remote browsers (over the encrypted relay or a direct tunnel) to open host `http://localhost:<port>` pages in the Browser panel via an authenticated loopback-only proxy with host-side HttpOnly cookie isolation, SPA root-path Service Worker routing, SSE streaming, and WebSocket forwarding. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.313
 
 ### Patch Changes
