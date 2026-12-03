@@ -35,13 +35,14 @@ either shares the parent's directory or gets a worktree of its own
 
 ### Names you will still see
 
-The app, the CLI and the files on disk were named before these two words were
-settled, and have not been renamed yet:
+The CLI and the files on disk were named before these two words were settled,
+and have not been renamed yet. The app's own labels already say Session and
+Workspace:
 
 | Concept | Still appears as |
 |---|---|
-| Session | `task` in `rove api` (`--task-id`, `get-task`), `$ROVE_TASK_ID`, `~/.rove/tasks.json`, and "task" in the app (**New task**) |
-| Workspace | `--repo` in `rove api`, and "project" in the app (**Remove project**) |
+| Session | `task` in `rove api` (`--task-id`, `get-task`), `$ROVE_TASK_ID`, `~/.rove/tasks.json` |
+| Workspace | `--repo` in `rove api` |
 | A Session's directory | `workspace` in `rove api` (`--workspace-on`, `.task.workspace`) |
 
 Where this page quotes a command, a file or a label in the app, it uses the
@@ -95,7 +96,7 @@ something you already know because you set it
 (see [TUI](./TUI.md#status-glyphs-in-the-sidebar)).
 
 **Delete is explicit and kind-aware.** Deleting a directory Session removes only
-its Rove record, never the directory. Forgetting a Workspace (**Remove project**
+its Rove record, never the directory. Forgetting a Workspace (**Remove workspace**
 on its header's menu) un-saves the repository and keeps every Session, branch and
 worktree.
 Deleting a worktree Session removes its worktree after the dirty-worktree safety
@@ -171,10 +172,10 @@ worktree Session and its row stays in the sidebar; entering it again opens a fre
 tab in the same worktree. A Workspace whose only row is a directory Session with no
 tab open leaves the sidebar, header and row together. Nothing is deleted: the
 Session record and the saved repository both stay on disk. A Workspace has no
-standing conversation: to start one in its own checkout, open New task (`n`),
+standing conversation: to start one in its own checkout, open New session (`n`),
 pick the same repository, and choose "the project itself" instead of a new task
 worktree (see [TUI](./TUI.md#creating-a-task)), or `rove api send --repo PATH`.
-Forgetting a Workspace (**Remove project** on its header's menu) is the separate,
+Forgetting a Workspace (**Remove workspace** on its header's menu) is the separate,
 un-saving gesture.
 
 A Session-level reasoning-effort choice is forwarded when the engine supports it.

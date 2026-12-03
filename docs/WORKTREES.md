@@ -134,7 +134,7 @@ paths git will not.
 
 The `rove` badge describes where the directory lives. **Adoption** describes
 whether Rove has a Task for that worktree. Either a Rove-managed or external
-worktree can be adopted through New task → Adopt Worktree or `rove adopt`.
+worktree can be adopted through New session → Adopt Worktree or `rove adopt`.
 Only an adopted/tracked worktree can use the page's Land action.
 
 Remote and PR badges are advisory. They never bypass the dirty-worktree gate,

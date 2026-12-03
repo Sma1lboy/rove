@@ -43,7 +43,7 @@ export const connectorsEn = {
   chatDisconnectBody:
     "{name} stops reaching your agent on this machine. The agent's session stays. To connect again, run {command}.",
   weixinName: "WeChat",
-  weixinDescription: "Talk to your own agent and check on tasks from your phone",
+  weixinDescription: "Talk to your own agent and check on sessions from your phone",
   larkName: "Lark",
   larkDescription: "DM or @ your own agent from Lark",
   connect: "Connect",
@@ -172,7 +172,7 @@ export const connectorsZh: typeof connectorsEn = {
   chatTone: "语气",
   chatDisconnectBody: "{name}的消息将不再交给这台机器上的智能体。智能体的会话会保留。要重新连接，运行 {command}。",
   weixinName: "微信",
-  weixinDescription: "在手机上和你自己的智能体对话、查看任务",
+  weixinDescription: "在手机上和你自己的智能体对话、查看会话",
   larkName: "飞书 Lark",
   larkDescription: "在飞书里私聊或 @ 你自己的智能体",
   connect: "连接",

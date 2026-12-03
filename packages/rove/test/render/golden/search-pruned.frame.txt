@@ -5,7 +5,7 @@
 |                              |
 |  [ rove ]                    |
 |                              |
-|  New task                  + |
+|  New session               + |
 |  /bravo█ 1/2                 |
 |                              |
 |  Kanban                      |

@@ -15,5 +15,5 @@ test("the shared-files hint is persisted once across tab mounts", () => {
   show()
   show()
   expect(messages).toHaveLength(1)
-  expect(messages[0]).toContain("n: new task, isolated worktree")
+  expect(messages[0]).toContain("n: new session, isolated worktree")
 })

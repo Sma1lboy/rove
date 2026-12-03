@@ -74,7 +74,7 @@ export const en = {
     tagLatest: "latest",
     tagBreaking: "breaking",
     breakingWarning:
-      "⚠ installing this crosses breaking version(s) {versions}. Rove will refuse to start until you run `rove reset`, which stops the daemon, the PTY host, and every live session. Tasks and worktrees are kept.",
+      "⚠ installing this crosses breaking version(s) {versions}. Rove will refuse to start until you run `rove reset`, which stops the daemon, the PTY host, and every live session. Sessions and worktrees are kept.",
     footerHint: "j/k select · enter install · q close",
     closeHint: "q / esc close",
   },
@@ -156,7 +156,7 @@ export const zh: typeof en = {
     tagLatest: "最新",
     tagBreaking: "breaking",
     breakingWarning:
-      "⚠ 安装该版本会跨过 breaking 版本 {versions}。更新后 Rove 会拒绝启动，直到你运行 `rove reset`——它会停掉 daemon、PTY host 和所有活动会话。任务和 worktree 会保留。",
+      "⚠ 安装该版本会跨过 breaking 版本 {versions}。更新后 Rove 会拒绝启动，直到你运行 `rove reset`——它会停掉 daemon、PTY host 和所有活动会话。会话和 worktree 会保留。",
     footerHint: "j/k 选择 · enter 安装 · q 关闭",
     closeHint: "q / esc 关闭",
   },

@@ -20,7 +20,7 @@ interface Scene {
   readonly storage?: Record<string, string>
 }
 const SCENES: Record<string, Scene> = {
-  "new-session": { click: "New task" },
+  "new-session": { click: "New session" },
   kanban: { click: "Kanban", phoneSheet: "Extensions" },
   routines: { click: "Routines" },
   update: { railKey: "u" },

@@ -76,8 +76,8 @@ test("right-click on a project header offers the project's own actions", async (
   await step(frame, async () => mockMouse.click(2, lineOf(await frame(), "rove"), RIGHT))
 
   const after = await frame()
-  expect(after).toContain("New task")
-  expect(after).toContain("Remove project")
+  expect(after).toContain("New session")
+  expect(after).toContain("Remove workspace")
   expect(after).toContain("Field notes")
   expect(after).not.toContain("Rename")
   expect(after).not.toContain("Delete")
@@ -117,7 +117,7 @@ test("another machine's project offers no move verbs — it isn't in this daemon
     height: 24,
   })
   await step(frame, async () => mockMouse.click(2, lineOf(await frame(), "remote"), RIGHT))
-  expect(await frame()).toContain("New task")
+  expect(await frame()).toContain("New session")
   expect(await frame()).not.toContain("Move to top")
   expect(await frame()).not.toContain("Move down")
 })

@@ -47,12 +47,12 @@ describe("a task on another machine keeps its menu", () => {
 
 describe("new task from a host branch", () => {
   test("LayerFS rows cannot seed a host worktree", () => {
-    expect(labels(task({ ownsBranch: false }))).not.toContain("New task from this branch")
-    expect(labels(task({ ownsBranch: true }))).toContain("New task from this branch")
+    expect(labels(task({ ownsBranch: false }))).not.toContain("New session from this branch")
+    expect(labels(task({ ownsBranch: true }))).toContain("New session from this branch")
   })
 
   test("an older bridge without the capability cannot offer a host branch", () => {
-    expect(labels(task({ ownsBranch: undefined }))).not.toContain("New task from this branch")
+    expect(labels(task({ ownsBranch: undefined }))).not.toContain("New session from this branch")
   })
 })
 

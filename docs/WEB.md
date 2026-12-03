@@ -40,7 +40,7 @@ the two share one token.
   project's tasks (pinned and unpinned tasks stay in their own groups). The
   other rows slide aside to show where it lands. The order is the daemon's, so
   the TUI and phones follow. Only in the default sort, outside a search.
-- `+ New task` at the bottom of the rail, and `+` in the tab strip for a new
+- `+ New session` at the bottom of the rail, and `+` in the tab strip for a new
   conversation. The first message is optional, as in the TUI's picker: without
   one you get a plain engine (or shell) tab. A fork to new tasks needs one.
 - Mods: while a plugin's `[mod]` has a pane open, the rail lists **Mods**.
@@ -582,7 +582,7 @@ screen first (iOS 16.4 or later); the switch says so when it cannot turn on.
   per message, after encoding), so a large image paste fails;
   the notification sound does not play there either.
 
-The task menu offers **New task from this branch** only when the bridge reports
+The task menu offers **New session from this branch** only when the bridge reports
 `TaskRow.ownsBranch: true`, derived from the workspace backend capability. LayerFS
 branches live inside the sandbox and cannot seed a host worktree. Older bridges
 that omit the capability do not offer this action.

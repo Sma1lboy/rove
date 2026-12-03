@@ -35,7 +35,7 @@ With no session yet, the page then lists what a first task needs and fixes each 
 |---|---|
 | A coding agent is installed | **Set up an agent** opens Settings › Engines, which lists each agent's program |
 | An agent is signed in | **Sign in to …** opens a terminal running that agent's CLI, which asks for the login |
-| A project is picked | **Pick a project** opens New session on its project menu |
+| A project is picked | **Pick a workspace** opens New session on its project menu |
 
 The same checklist shows in a browser on `rove --web`.
 
