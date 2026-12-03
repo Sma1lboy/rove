@@ -47,13 +47,18 @@ function isExecutable(path: string): boolean {
   }
 }
 
+function searchDirs(): string[] {
+  return [
+    ...new Set([...(process.env.PATH ?? "").split(delimiter).filter(Boolean), ...KNOWN_DIRS, ...versionManagerDirs()]),
+  ]
+}
+
 export function findRove(savedPathFile: string): string | null {
   const saved = readIfAny(savedPathFile)?.trim()
   if (saved && isExecutable(saved)) return saved
   const fromEnv = process.env.ROVE_DESKTOP_BIN?.trim()
   if (fromEnv && isExecutable(fromEnv)) return fromEnv
-  const dirs = [...(process.env.PATH ?? "").split(delimiter).filter(Boolean), ...KNOWN_DIRS, ...versionManagerDirs()]
-  for (const dir of new Set(dirs)) {
+  for (const dir of searchDirs()) {
     for (const name of NAMES) {
       const candidate = join(dir, name)
       if (isExecutable(candidate)) return candidate
@@ -118,7 +123,7 @@ export async function start(opts: { bin: string; attempts?: number; port?: numbe
     const port = opts.port ?? (await freePort())
     const child = launch(opts.bin, ["--web", "--no-qr", "--port", String(port)], {
       ...process.env,
-      PATH: [dirname(opts.bin), process.env.PATH].filter(Boolean).join(delimiter),
+      PATH: [dirname(opts.bin), ...searchDirs()].join(delimiter),
       FORCE_COLOR: "0",
       NO_COLOR: "1",
     })
