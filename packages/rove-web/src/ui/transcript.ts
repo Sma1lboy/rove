@@ -1,8 +1,8 @@
 export const CHAT = "relative flex min-h-0 min-w-0 flex-1 flex-col font-sans text-body"
 export const CHAT_BAR = "flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-1.5 font-mono text-meta"
-export const CHAT_THREAD = "min-h-0 flex-1 overflow-y-auto px-3 pb-3"
+export const CHAT_THREAD = "min-h-0 flex-1 select-text overflow-y-auto px-3 pb-3"
 export const CHAT_THREAD_WIDE =
-  "min-h-0 flex-1 overflow-y-auto px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))] pt-2 pb-36"
+  "min-h-0 flex-1 select-text overflow-y-auto px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))] pt-2 pb-36"
 export const CHAT_FLOAT =
   "pointer-events-none absolute inset-x-0 bottom-0 z-5 mx-auto flex w-full max-w-[calc(var(--container-3xl)+--spacing(7))] flex-col bg-[linear-gradient(transparent,var(--paper)_45%)] px-1 pt-6 pb-2 [&>*]:pointer-events-auto"
 export const CHAT_NOTE = "m-0 px-3 py-2 font-mono text-meta text-subtle"
@@ -56,7 +56,7 @@ export const CHAT_IMAGES = "mt-1 flex flex-wrap gap-1.5"
 export const CHAT_IMAGE =
   "block h-20 min-w-20 max-w-48 rounded-sm border-hairline border-line bg-inset object-cover hover:border-line-active"
 
-export const MD = "leading-[1.5] wrap-anywhere"
+export const MD = "leading-[1.5] select-text wrap-anywhere"
 export const MD_P = "m-0 mb-2 whitespace-pre-wrap last:mb-0"
 export const MD_H = "m-0 mt-3 mb-1.5 font-semibold first:mt-0"
 export const MD_LIST = "m-0 mb-2 flex flex-col gap-0.5 pl-5 last:mb-0"

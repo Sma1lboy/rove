@@ -20,8 +20,8 @@ export const diffSignClass = (kind: string, noted: boolean, changed = false): st
   noted ? "text-accent" : changed ? "text-diff-added" : (KIND_INK[kind] ?? "")
 
 export const diffCodeClass = (kind: string): string =>
-  `min-w-0 whitespace-pre-wrap wrap-anywhere ${KIND_INK[kind] ?? ""}`
+  `min-w-0 select-text whitespace-pre-wrap wrap-anywhere ${KIND_INK[kind] ?? ""}`
 
-export const DIFF_NOTE_TEXT = "min-w-0 whitespace-pre-wrap wrap-anywhere text-accent"
+export const DIFF_NOTE_TEXT = "min-w-0 select-text whitespace-pre-wrap wrap-anywhere text-accent"
 
 export const DIFF_FILE_NAME = "col-span-3 flex min-w-0 items-baseline gap-2 overflow-hidden"
