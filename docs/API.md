@@ -773,10 +773,12 @@ edits (`set-vendor`, `rename`,
   worktree (`BAD_ARGS` otherwise); another file type is `NOT_PREVIEWABLE`, a
   larger file `TOO_LARGE`. Runs where the worktree lives, so it reads a task on
   another registered machine too.
-- `worktree-diff --task-id ID`: the task's changed files, committed on its
-  branch against the base (`scope: branch`, the PR base first) and then
-  uncommitted (`scope: working`). Returns `{ base, files[{ path, status,
-  added, deleted, scope }] }`; `base` is `null` when none resolves.
+- `worktree-diff --task-id ID`: the task's changed files, one entry per path:
+  committed on its branch against the base (`scope: branch`, the PR base
+  first), or uncommitted (`scope: working`). A file that is both is one
+  `working` entry whose `committed: { status, added, deleted }` holds the
+  branch side. Returns `{ base, files[{ path, status, added, deleted, scope,
+  committed? }] }`; `base` is `null` when none resolves.
 - `worktree-diff-file --task-id ID --path PATH --scope branch|working|task`: one
   changed file's preview, the Files pane's data (diff hunks, or the file for a
   code or binary view). `working` is the uncommitted diff, `branch` the

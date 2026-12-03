@@ -237,6 +237,7 @@ export interface DiffFileRow {
   readonly added: number | null
   readonly deleted: number | null
   readonly scope: "branch" | "working"
+  readonly committed?: { readonly status: string; readonly added: number | null; readonly deleted: number | null }
 }
 
 export interface Request {

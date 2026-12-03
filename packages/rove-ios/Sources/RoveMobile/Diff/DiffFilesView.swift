@@ -16,7 +16,7 @@ struct DiffFilesView: View {
     @State private var notesOpen = false
     @State private var refresh = 0
 
-    private var visible: [DiffFile] { files.filter { $0.scope == scope } }
+    private var visible: [DiffFile] { DiffFile.rows(files, in: scope) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -153,7 +153,7 @@ struct DiffFilesView: View {
         do {
             let r = try await model.client.request("diff.files", ["taskId": taskId], as: DiffFilesResult.self)
             base = r.base; files = r.files; error = nil
-            if !r.files.contains(where: { $0.scope == scope }), let other = r.files.first?.scope { scope = other }
+            if DiffFile.rows(r.files, in: scope).isEmpty, let other = r.files.first?.scope { scope = other }
         } catch { self.error = error.localizedDescription }
         loaded = true
     }

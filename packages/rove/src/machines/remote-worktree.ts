@@ -1,4 +1,4 @@
-import type { DiffScope, WorktreeDiff } from "@sma1lboy/rove-client/worktree/review-read.ts"
+import { type DiffScope, type WorktreeDiff, diffRowsIn } from "@sma1lboy/rove-client/worktree/review-read.ts"
 import { forwardVerb, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import type { StatusEntry } from "@sma1lboy/rove-core/worktree/git-status.ts"
 import type { PreviewData } from "@sma1lboy/rove-core/worktree/preview-core.ts"
@@ -20,16 +20,14 @@ export async function remoteChanges(
   scope: DiffScope,
 ): Promise<{ base: string | null; entries: StatusEntry[] }> {
   const diff = await remoteVerb<WorktreeDiff>(alias, "worktree-diff", { "task-id": taskId })
-  const entries = diff.files
-    .filter((row) => row.scope === scope)
-    .map(
-      (row): StatusEntry => ({
-        path: row.path,
-        status: row.status as StatusEntry["status"],
-        added: row.added,
-        deleted: row.deleted,
-      }),
-    )
+  const entries = diffRowsIn(diff.files, scope).map(
+    (row): StatusEntry => ({
+      path: row.path,
+      status: row.status as StatusEntry["status"],
+      added: row.added,
+      deleted: row.deleted,
+    }),
+  )
   return { base: diff.base, entries }
 }
 
