@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { readHead } from "../src/ops/links.ts"
+import { publicFetch, readHead } from "../src/ops/links.ts"
 
 describe("link.preview head parsing", () => {
   test("title is decoded and a raster icon wins over an SVG one", () => {
@@ -19,5 +19,45 @@ describe("link.preview head parsing", () => {
       title: "Only OG",
       icon: "https://example.com/favicon.ico",
     })
+  })
+})
+
+describe("link.preview only reaches public addresses", () => {
+  const page = () => Promise.resolve(new Response("<title>inside</title>"))
+
+  test("a public name that resolves to loopback is refused before any request", async () => {
+    const fetched: string[] = []
+    const run = publicFetch(
+      new URL("https://rebind.example/"),
+      {},
+      {
+        resolve: async () => ["127.0.0.1"],
+        fetch: (url) => {
+          fetched.push(url.href)
+          return page()
+        },
+      },
+    )
+    await expect(run).rejects.toThrow("only public http(s) links are previewed")
+    expect(fetched).toEqual([])
+  })
+
+  test("a redirect from a public page to a private address is not followed", async () => {
+    const fetched: string[] = []
+    const run = publicFetch(
+      new URL("https://public.example/"),
+      {},
+      {
+        resolve: async () => ["93.184.216.34"],
+        fetch: (url) => {
+          fetched.push(url.href)
+          return Promise.resolve(
+            new Response(null, { status: 302, headers: { location: "http://169.254.169.254/latest" } }),
+          )
+        },
+      },
+    )
+    await expect(run).rejects.toThrow("only public http(s) links are previewed")
+    expect(fetched).toEqual(["https://public.example/"])
   })
 })

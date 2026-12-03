@@ -1,6 +1,6 @@
 export const en = {
   workspace: {
-    pickTask: "pick a task on the left",
+    pickTask: "pick a session on the left",
     noTabs: "no open sessions in this task",
     external: { toAgent: "[ give to an agent ]" },
     archived: "Archived",
@@ -139,7 +139,7 @@ export const en = {
 
 export const zh: typeof en = {
   workspace: {
-    pickTask: "从左边选一个任务",
+    pickTask: "从左边选一个会话",
     noTabs: "这个任务没有打开的会话",
     external: { toAgent: "[ 交给 agent 分析 ]" },
     archived: "已归档",

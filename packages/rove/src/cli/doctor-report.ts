@@ -25,7 +25,7 @@ const REPORT_ENV_KEYS: readonly string[] = [
   "COLORTERM",
   "VISUAL",
   "EDITOR",
-  ...REPORT_ENV_SUFFIXES.flatMap((suffix) => [`ROVE_${suffix}`, `ROVE_${suffix}`]),
+  ...REPORT_ENV_SUFFIXES.map((suffix) => `ROVE_${suffix}`),
   "ROVE_INVOKED_AS",
 ]
 
@@ -46,7 +46,7 @@ function logTail(path: string, count: number): string {
 export function reportEnvLines(env: NodeJS.ProcessEnv): string[] {
   const shown = new Set<string>(REPORT_ENV_KEYS)
   const keys = new Set<string>(shown)
-  for (const key of Object.keys(env)) if (key.startsWith("ROVE_") || key.startsWith("ROVE_")) keys.add(key)
+  for (const key of Object.keys(env)) if (key.startsWith("ROVE_")) keys.add(key)
   return [...keys].sort().map((key) => {
     const value = env[key]
     if (value === undefined) return `${key}=(unset)`
