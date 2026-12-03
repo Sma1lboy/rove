@@ -122,8 +122,38 @@ final class KeyboardStateTests: XCTestCase {
         }
     }
 
-    func testLandscapeDemo() throws { try landscape(fixture: nil) }
-    func testLandscapeFixture() throws { try landscape(fixture: try fixtureURL()) }
+    func testLandscapeNewTaskDemo() throws {
+        try startLandscape(fixture: nil)
+        sweepNewTask()
+    }
+
+    func testLandscapeDetailDemo() throws {
+        try startLandscape(fixture: nil)
+        sweepLandscapeDetail()
+    }
+
+    func testLandscapeTerminalDemo() throws {
+        try startLandscape(fixture: nil)
+        openTask()
+        terminalChecks(log: nil)
+    }
+
+    func testLandscapeNewTaskFixture() throws {
+        try startLandscape(fixture: try fixtureURL())
+        sweepNewTask()
+    }
+
+    func testLandscapeDetailFixture() throws {
+        try startLandscape(fixture: try fixtureURL())
+        sweepLandscapeDetail()
+    }
+
+    func testLandscapeTerminalFixture() throws {
+        let url = try fixtureURL()
+        try startLandscape(fixture: url)
+        openTask()
+        terminalChecks(log: FixtureLog(socketURL: url))
+    }
 
     /// A hardware keyboard: with one attached (Simulator → I/O → Keyboard → Connect Hardware Keyboard, or
     /// `defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool true`) no software keyboard
@@ -283,17 +313,18 @@ final class KeyboardStateTests: XCTestCase {
         XCTAssertTrue(kb.waitDown(), "\(label): pulling the reply bar down left the keyboard up")
     }
 
-    private func landscape(fixture: String?) throws {
+    private func startLandscape(fixture: String?) throws {
         try start(.light, fixture: fixture)
         XCUIDevice.shared.orientation = .landscapeLeft
         label = label.replacingOccurrences(of: "portrait", with: "landscape")
         Thread.sleep(forTimeInterval: 1)
-        sweepNewTask()
+    }
+
+    private func sweepLandscapeDetail() {
         openTask()
         let lm = ["taskTitle"]
         check("detail-composer", { self.input("composerField") }, landmarks: lm, whileUp: { self.assertTerminalBlock() })
         check("detail-terminal", { self.el("terminal") }, landmarks: lm, whileUp: { self.assertTerminalBlock() })
-        terminalChecks(log: fixture.flatMap { FixtureLog(socketURL: $0) })
     }
 
     // MARK: The per-input check
