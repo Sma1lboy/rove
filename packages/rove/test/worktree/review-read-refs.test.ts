@@ -2,7 +2,13 @@ import { execFileSync } from "node:child_process"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { checkRef, worktreeDiffFile, worktreeRefs } from "@sma1lboy/rove-client/worktree/review-read.ts"
+import {
+  checkRef,
+  diffRowsIn,
+  worktreeDiff,
+  worktreeDiffFile,
+  worktreeRefs,
+} from "@sma1lboy/rove-client/worktree/review-read.ts"
 import { describe, expect, test } from "vitest"
 
 const git = (cwd: string, ...args: string[]) =>
@@ -63,5 +69,26 @@ describe("worktreeDiffFile with an explicit base", () => {
     await expect(worktreeDiffFile(dir, "a.ts", "branch", undefined, { base: "v1" })).rejects.toMatchObject({
       code: "BAD_ARGS",
     })
+  })
+})
+
+describe("worktreeDiff", () => {
+  test("a file committed on the branch and edited again is one row that keeps both changes", async () => {
+    const dir = repo()
+    writeFileSync(join(dir, "new.ts"), "n\n")
+    const { files } = await worktreeDiff(dir, "main")
+    expect(files).toEqual([
+      {
+        path: "a.ts",
+        status: "M",
+        added: 1,
+        deleted: 1,
+        scope: "working",
+        committed: { status: "M", added: 1, deleted: 1 },
+      },
+      { path: "new.ts", status: "?", added: 1, deleted: 0, scope: "working" },
+    ])
+    expect(diffRowsIn(files, "branch")).toEqual([{ path: "a.ts", status: "M", added: 1, deleted: 1, scope: "branch" }])
+    expect(diffRowsIn(files, "working").map((row) => row.path)).toEqual(["a.ts", "new.ts"])
   })
 })

@@ -13,12 +13,16 @@ import { type PreviewData, loadPreviewData } from "@sma1lboy/rove-core/worktree/
 export type DiffScope = "branch" | "working"
 export type PreviewScope = DiffScope | "task"
 
-export interface DiffFileRow {
-  readonly path: string
+export interface DiffFileChange {
   readonly status: string
   readonly added: number | null
   readonly deleted: number | null
+}
+
+export interface DiffFileRow extends DiffFileChange {
+  readonly path: string
   readonly scope: DiffScope
+  readonly committed?: DiffFileChange
 }
 
 export interface WorktreeDiff {
@@ -44,7 +48,22 @@ export async function worktreeDiff(worktreePath: string, prBaseRef?: string): Pr
     base ? statusFilesBranch(worktreePath, base) : Promise.resolve([]),
     statusFiles(worktreePath),
   ])
-  return { base, files: [...flatten(branch, "branch"), ...flatten(working, "working")] }
+  const rows = new Map(flatten(branch, "branch").map((row) => [row.path, row]))
+  for (const row of flatten(working, "working")) {
+    const was = rows.get(row.path)
+    rows.set(
+      row.path,
+      was ? { ...row, committed: { status: was.status, added: was.added, deleted: was.deleted } } : row,
+    )
+  }
+  return { base, files: [...rows.values()] }
+}
+
+export function diffRowsIn(files: readonly DiffFileRow[], scope: DiffScope): DiffFileRow[] {
+  if (scope === "working") return files.filter((row) => row.scope === "working")
+  return files.flatMap((row): DiffFileRow[] =>
+    row.scope === "branch" ? [row] : row.committed ? [{ path: row.path, scope: "branch", ...row.committed }] : [],
+  )
 }
 
 export function isWorktreeRelative(path: string): boolean {
