@@ -442,6 +442,13 @@ button:focus-visible {
   --animate-bubble-in: bubble-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
   /* Three dots taking turns: the wait while a take is turned into text. */
   --animate-dot: dot 1s ease-in-out infinite;
+  /* A refresh glyph turns once per press. */
+  --animate-spin-once: spin-once 480ms var(--ease-snap);
+  @keyframes spin-once {
+    to {
+      rotate: 360deg;
+    }
+  }
   /* A QR code settles in where its placeholder was. */
   --animate-qr-in: qr-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
   @keyframes qr-in {

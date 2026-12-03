@@ -159,6 +159,7 @@ export function BrowserView({
   const [problem, setProblem] = useState<"invalid" | "outside" | null>(null)
   const [reloads, setReloads] = useState(0)
   const [, setApprovalTick] = useState(0)
+  const [spins, setSpins] = useState(0)
   const [annotating, setAnnotating] = useState(false)
   const [nativeBackdrop, setNativeBackdrop] = useState<string | undefined>(undefined)
   const stage = useRef<HTMLDivElement>(null)
@@ -294,9 +295,17 @@ export function BrowserView({
           disabled={!framed && path === null && proxy.status !== "error"}
           title={t("browser.reload")}
           aria-label={t("browser.reload")}
-          onClick={() => (native && path === null ? native.reload() : setReloads(reloads + 1))}
+          onClick={() => {
+            setSpins(spins + 1)
+            if (native && path === null) native.reload()
+            else setReloads(reloads + 1)
+          }}
         >
-          <IconRefresh aria-hidden="true" />
+          <IconRefresh
+            key={spins}
+            className={spins > 0 ? "motion-safe:animate-spin-once" : undefined}
+            aria-hidden="true"
+          />
         </button>
         <input
           ref={bar}
