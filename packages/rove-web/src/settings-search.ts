@@ -48,6 +48,7 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
   const gGeneralIface = t("settings.general.groupInterface")
   const gGeneralFiles = t("settings.general.groupFiles")
   const gGeneralTerm = t("settings.general.groupTerminal")
+  const gAppFonts = t("settings.appearance.groupFonts")
   const gAppColours = t("settings.appearance.groupColours")
   const gAppTasks = t("settings.appearance.groupTasks")
   const gAboutRove = t("settings.about.groupRove")
@@ -121,6 +122,16 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
     }),
     item("appearance", "appearance.themeMode", ts("general.themeMode"), {
       keywords: ["dark", "light", "auto", "mode", "theme mode", "深色", "浅色", "明暗"],
+    }),
+    item("appearance", "appearance.monoFont", t("settings.appearance.monoFont"), {
+      groupLabel: gAppFonts,
+      hint: t("settings.appearance.monoFontNote"),
+      keywords: ["font", "monospace", "terminal", "code", "nerd font", "cjk", "family", "字体", "等宽", "终端"],
+    }),
+    item("appearance", "appearance.uiFont", t("settings.appearance.uiFont"), {
+      groupLabel: gAppFonts,
+      hint: t("settings.appearance.uiFontNote"),
+      keywords: ["font", "ui", "sans", "interface", "text", "family", "字体", "界面", "无衬线"],
     }),
     item("appearance", "appearance.focusAccent", ts("general.focusAccent"), {
       groupLabel: gAppColours,

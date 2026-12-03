@@ -87,6 +87,10 @@ export const SETTINGS_STATUS = "m-0 py-3 text-body text-muted"
 
 export const SETTINGS_INPUT = `${FIELD_FRAME} px-2.5 py-1.5 font-sans text-body`
 export const SETTINGS_NUMBER = `${SETTINGS_INPUT} w-24 text-right`
+export const SETTINGS_FONT_WRAP = "relative flex w-56 min-w-0 items-center w-narrow:w-full"
+export const SETTINGS_FONT_INPUT = `${FIELD_FRAME} w-full py-1.5 pr-7 pl-2.5 font-sans text-body w-narrow:min-h-10 w-narrow:pr-9`
+export const SETTINGS_FONT_SAMPLE_MONO = "min-w-0 truncate font-mono text-meta text-ink"
+export const SETTINGS_FONT_SAMPLE_UI = "min-w-0 truncate font-sans text-body text-ink"
 export const SETTINGS_FIELD = "flex flex-col gap-1.5"
 export const SETTINGS_ACTIONS = "flex flex-wrap items-center justify-end gap-2.5"
 

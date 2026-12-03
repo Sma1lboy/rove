@@ -61,6 +61,8 @@ describe("prefs.get", () => {
       statusMarkNoticeSeen: false,
       statusGlyph: "dots",
       sessionWave: true,
+      monoFont: "",
+      uiFont: "",
       railSort: "recent",
       railGroup: "project",
       railViews: {},
@@ -112,6 +114,49 @@ describe("prefs.get", () => {
     await expect(
       call(ops, "prefs.set", { key: "railViews", value: { "project:/r/b": { group: "latest" } } }),
     ).rejects.toMatchObject({ code: "BAD_ARGS" })
+  })
+
+  test("monoFont and uiFont trim valid names, clear to default, normalize bad stored values, and reject invalid input", async () => {
+    const { ops, s } = prefs({
+      "appearance.monoFont": "  Fira Code  ",
+      "appearance.uiFont": "bad;font",
+    })
+    const initial = (await call(ops, "prefs.get")) as { prefs: State }
+    expect(initial.prefs).toMatchObject({ monoFont: "Fira Code", uiFont: "" })
+
+    const setMono = (await call(ops, "prefs.set", { key: "monoFont", value: "  Berkeley Mono, PingFang SC  " })) as {
+      value: unknown
+      prefs: State
+    }
+    expect(setMono.value).toBe("Berkeley Mono, PingFang SC")
+    expect(s.state["appearance.monoFont"]).toBe("Berkeley Mono, PingFang SC")
+
+    const setUi = (await call(ops, "prefs.set", { key: "uiFont", value: "  Inter  " })) as {
+      value: unknown
+      prefs: State
+    }
+    expect(setUi.value).toBe("Inter")
+    expect(s.state["appearance.uiFont"]).toBe("Inter")
+
+    const cleared = (await call(ops, "prefs.set", { key: "monoFont", value: "   " })) as { value: unknown }
+    expect(cleared.value).toBe("")
+    expect(s.state["appearance.monoFont"]).toBeUndefined()
+    expect(s.state["appearance.uiFont"]).toBe("Inter")
+  })
+
+  test.each([
+    { key: "monoFont", value: 123 },
+    { key: "monoFont", value: "A;B" },
+    { key: "monoFont", value: "A{color:red}" },
+    { key: "monoFont", value: "A\nB" },
+    { key: "monoFont", value: "x".repeat(201) },
+    { key: "uiFont", value: null },
+    { key: "uiFont", value: "A;B" },
+    { key: "uiFont", value: "x".repeat(201) },
+  ] as Args[])("font pref refuses %j", async (args) => {
+    const { ops, s } = prefs()
+    await expect(call(ops, "prefs.set", args)).rejects.toMatchObject({ code: "BAD_ARGS" })
+    expect(s.state).toEqual({})
   })
 })
 

@@ -178,6 +178,16 @@ the two share one token.
   ([MACHINES.md](./MACHINES.md)).
 - The Inbox: click `INBOX n` at the top of the rail. `↑↓` moves, Enter opens
   the session and clears it, `d` clears it without opening.
+- Fonts (**Settings → Appearance → Fonts**): set a **Monospace font** for
+  terminals and code and a **UI font** for interface labels, dialogs and prose,
+  each with a live preview. Changes apply immediately without a reload (xterm.js
+  re-measures cells on the fly) and persist across browsers in `state.json`
+  (`appearance.monoFont` and `appearance.uiFont`). A user monospace font wins
+  over an imported theme's `fontFamily`, which wins over the default; clearing a
+  field falls back in that order. The built-in fallback stacks stay appended
+  (including `Rove Nerd Symbols`), so an uninstalled font still renders cleanly
+  without blank glyphs. Comma-separated lists work for pairing a primary face
+  with CJK or symbol fallbacks.
 
 The keyboard works as in the TUI: the rail's own keys (`j`/`k`, Enter, `n`,
 `/`, `r`, `d` and the rest of the sidebar chords), the `ctrl+a` prefix layer
