@@ -1,4 +1,3 @@
-
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/lifecycle"
 import { homedir } from "node:os"
@@ -96,7 +95,7 @@ export function heroEnv(parent: NodeJS.ProcessEnv = process.env): Record<string,
     ports: PORTS,
     homePolicy: "keep",
     parentEnv: parent,
-    extra: { ...classifierKeyEnv(parent), ZDOTDIR: CAPTURE_SHELL_DIR },
+    extra: { ...classifierKeyEnv(parent), ZDOTDIR: CAPTURE_SHELL_DIR, ROVE_FAKE_UPDATE: "0.0.0" },
   })
   for (const name of COLOR_SUPPRESSORS) delete env[name]
   return env

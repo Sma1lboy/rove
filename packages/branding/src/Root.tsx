@@ -14,6 +14,7 @@ import { PromoDetach } from "./promo/PromoDetach"
 import { PromoEngines } from "./promo/PromoEngines"
 import { PromoPlugins } from "./promo/PromoPlugins"
 import { PromoSocial } from "./promo/PromoSocial"
+import { PromoSurfacesHero } from "./promo/PromoSurfacesHero"
 import { QuickLookReplay } from "./quicklook/QuickLookReplay"
 import quicklookCapture from "./quicklook/frames.json"
 import quicklookSpec from "./quicklook/quicklook.replay.json"
@@ -66,6 +67,7 @@ export const RemotionRoot: React.FC = () => {
       <Composition id="promo-engines" component={PromoEngines} durationInFrames={1} fps={30} width={1600} height={900} />
       <Composition id="promo-plugins" component={PromoPlugins} durationInFrames={1} fps={30} width={1600} height={900} />
       <Composition id="promo-detach" component={PromoDetach} durationInFrames={1} fps={30} width={1600} height={900} />
+      <Composition id="promo-surfaces" component={PromoSurfacesHero} durationInFrames={1} fps={30} width={1600} height={1000} />
       {quicklookSpeedCuts.map((speed) => (
         <Composition
           key={speed}
