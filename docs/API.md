@@ -870,7 +870,7 @@ edits (`set-vendor`, `rename`,
 
 ## create
 
-- `add --repo PATH|REPO [--repo PATH|REPO …] [--clone] [--allow-fork] [--fork TASK_ID] [--workspace layerfs] [--workspace-on MACHINE] [--engine-there] [--parent ID | --no-parent]
+- `add --repo PATH|REPO [--repo PATH|REPO …] [--clone] [--allow-fork] [--fork TASK_ID] [--workspace layerfs] [--workspace-on MACHINE] [--sandbox e2b] [--engine-there] [--parent ID | --no-parent]
   [--no-worktree [--handoff-from TAB] | --isolate-in LINK] [--title T] [--branch B] [--base-branch B]
   [--base-for REPO=REF …]
   [--worktree-name NAME]
@@ -947,6 +947,14 @@ edits (`set-vendor`, `rename`,
   It conflicts with `--count`, `--agents`, `--fork`, `--workspace`,
   `--isolate-in`, `--worktree-only`, `--tier` and a second `--repo`
   (`CONFLICTING_FLAGS`).
+
+  `--sandbox e2b` starts a new E2B cloud sandbox, installs Rove in it,
+  registers it as machine `e2b-<id>` and then does what `--workspace-on`
+  does there with `--clone`. Deleting the task kills the sandbox. It needs
+  `E2B_API_KEY` (environment or `~/.env`), else `E2B_UNAVAILABLE`, and
+  conflicts with `--workspace-on`, `--no-worktree` and whatever
+  `--workspace-on` conflicts with (`CONFLICTING_FLAGS`), checked before any
+  sandbox starts. See [An E2B sandbox](./MACHINES.md#an-e2b-sandbox).
 
   `--workspace layerfs` (experimental, Linux only) puts the task's files in a
   LayerFS Workspace inside a Docker sandbox of its own instead of a git

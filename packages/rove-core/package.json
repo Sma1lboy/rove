@@ -15,6 +15,7 @@
     "@sma1lboy/rove": "workspace:*",
     "@sma1lboy/rove-daemon": "workspace:*",
     "@xterm/headless": "^6.0.0",
+    "e2b": "^2.67.1",
     "smol-toml": "^1.7.1"
   },
   "devDependencies": {

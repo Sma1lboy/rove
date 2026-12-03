@@ -487,6 +487,59 @@ one whose CLI is not installed there reads `not installed` and cannot be
 picked (the first engine it does have is picked instead). A machine whose Rove
 is too old to say gates nothing.
 
+## An E2B sandbox
+
+`rove api add --sandbox e2b` runs a session's files and commands in a fresh
+[E2B](https://e2b.dev) cloud sandbox instead of a computer you own. The agent
+runs on this machine, as with `--workspace-on`:
+
+```console
+$ rove api add --sandbox e2b --repo sma1lboy/rove --prompt "fix the flaky test"
+```
+
+What happens, in about 30 to 45 seconds:
+
+1. A sandbox starts from E2B's default image (Debian, 2 cores, about 470 MB
+   of memory).
+2. Rove is installed in it with the install script from `rove.run`, on the
+   `next` channel.
+3. It is registered as a machine named `e2b-<first 8 characters of the
+   sandbox id>`. It reads as any other machine everywhere: `rx`, the Files
+   pane, the diff and a shell tab all reach it.
+4. The repo is cloned there, as `--clone` does. `--repo` takes a repo id or a
+   checkout on this machine, whose `origin` is what gets cloned. For a private
+   repo, this machine's `gh auth token` is passed into the sandbox as
+   `GH_TOKEN` and `gh auth setup-git` runs there. Without a `gh` login here,
+   only public repos clone.
+
+Deleting the session kills the sandbox and removes the machine. If anything
+fails while the sandbox is being set up, it is killed before the error comes
+back, so a failed `add` leaves nothing running.
+
+A sandbox lives for one hour. Each `rx` call, and each command Rove runs
+there, extends it to one hour from that moment. E2B's Hobby plan caps a
+sandbox at one hour; Pro allows 24. A sandbox that ran out is gone with its
+worktree: the session's machine then reads as offline.
+
+Rove needs an E2B key, `E2B_API_KEY`, from the environment or from a line in
+`~/.env`. Without one, `add --sandbox` fails with `E2B_UNAVAILABLE`, and the
+web composer lists **E2B sandbox · set E2B_API_KEY** greyed out. With one,
+the composer's machine chip offers **E2B sandbox**: it starts the session in
+a new sandbox for the workspace picked here. A sandbox's own `e2b-…` machine
+is not listed in that chip, so a second session cannot land in a sandbox
+that the first session's delete would kill.
+
+Instead of `ssh`, Rove reaches a sandbox through
+`rove machine sandbox-exec <sandbox id> <command>`, which runs the command
+through E2B's API with stdin, stdout and the exit code passed through
+(`-t` gives it a terminal). The machine's daemon and PTY sockets are relayed
+over it, as for a Windows machine.
+
+Not there yet: pausing or snapshotting a sandbox, several sessions in one
+sandbox, other sandbox providers, `rove machine mcp` (it forwards ports with
+`ssh -O forward`), and the TUI's new-session dialog (it has no machine
+picker).
+
 ## A Windows machine
 
 A Windows PC running native Rove registers like any other machine:
@@ -556,6 +609,7 @@ forwarding.
 | `<home>/.rove/machines/<alias>/daemon.sock` | Local end of the forwarded daemon socket |
 | `<home>/.rove/machines/<alias>/pty.sock` | Local end of the forwarded PTY-host socket |
 | `<home>/.rove/machines/<alias>/cm` | The shared SSH connection (ControlMaster) |
+| `<home>/.rove/machines/<alias>/exec` | For an E2B sandbox machine: the script Rove runs in place of `ssh` |
 
 Under a deeply-nested home these move to a short `$TMPDIR/rove-m-…` directory:
 a unix socket path cannot exceed ~104 bytes, and `<home>/.rove/machines/…`

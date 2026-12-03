@@ -15,6 +15,12 @@ export interface MachineConfig {
   readonly relayPreamble?: boolean
   readonly addedAt?: string
   readonly mcp?: readonly MachineMcp[]
+  readonly sandbox?: MachineSandbox
+}
+
+export interface MachineSandbox {
+  readonly provider: "e2b"
+  readonly id: string
 }
 
 export interface MachineMcp {

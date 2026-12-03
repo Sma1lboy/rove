@@ -642,6 +642,11 @@ Each entry in `providerGateway.providers`:
 | `identity` | `{hostname, homeDir, daemonPid}` learned from the machine's last handshake. Two aliases whose triples match are one machine |
 | `sockets` | `{daemon, pty}` remote socket paths the machine last reported, cached so a reconnect skips a second SSH round-trip. Absent until the first successful connect; never derived locally |
 | `addedAt` | ISO timestamp of registration |
+| `sandbox` | `{"provider":"e2b","id":"…"}` on a machine that `add --sandbox e2b` created: Rove reaches it through E2B instead of ssh, and kills it when its session is deleted |
+
+`E2B_API_KEY`, from the environment or a `KEY=value` line in `~/.env`, lets
+`rove api add --sandbox e2b` and the web composer start E2B sandboxes
+([An E2B sandbox](./MACHINES.md#an-e2b-sandbox)).
 
 ### Experimental
 

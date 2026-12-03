@@ -1,6 +1,7 @@
 import { readRemoteWorkspace, removeRemoteLink } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { WORKSPACE_CAPABILITIES } from "@sma1lboy/rove-daemon/workspace"
 import { forwardVerb, requireMachine } from "../../machines/forward.ts"
+import { disposeSandboxMachine } from "../../machines/sandbox.ts"
 import type { DisposeTarget, WorkspaceBackend, WorkspaceHandle } from "./types.ts"
 
 export class RemoteBackend implements WorkspaceBackend {
@@ -22,6 +23,7 @@ export class RemoteBackend implements WorkspaceBackend {
       if (!gone.ok && gone.error.code !== "TASK_NOT_FOUND" && !opts.force) throw new Error(gone.error.message)
     }
     removeRemoteLink(target.path)
+    if (ws) await disposeSandboxMachine(ws.machine)
   }
 
   async dirtyPaths(): Promise<readonly string[]> {

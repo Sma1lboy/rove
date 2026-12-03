@@ -46,6 +46,13 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
           "Run the agent HERE and keep its files and commands on that registered machine: it cuts the worktree (it needs Rove and git, no engine and no engine login), and the engine starts on this machine in a link directory. Every engine reaches the worktree with `rx '<command>'` (on the session's PATH; AGENTS.md there says how); an engine with its own wiring (claude) has its shell tool run there and gets read/write/edit tools for the files. --repo is resolved on that machine as with --machine (id, path there, --clone, --allow-fork); --branch and --base-branch apply there. Deleting the task deletes that worktree. With --no-worktree it works in that machine's checkout itself (--repo is its absolute path there; no --branch, --base-branch, --clone or --allow-fork), and deleting the task leaves the checkout. Conflicts with --count, --agents, --fork, --workspace, --isolate-in, --worktree-only, --tier and a second --repo (CONFLICTING_FLAGS). Returns { machine, remoteTaskId, remotePath } beside the usual fields.",
       },
       {
+        name: "sandbox",
+        type: "enum",
+        values: ["e2b"],
+        description:
+          "Start a fresh E2B cloud sandbox for this task and use it as --workspace-on does a machine: Rove is installed in it (about 20 s), it is registered as machine `e2b-<id>`, the repo is cloned there (--clone: --repo is the repo id or a checkout here, and a private repo needs this machine's `gh` signed in, whose token is passed into the sandbox), and the agent runs here. Deleting the task kills the sandbox and forgets the machine. The sandbox lives 1 hour, extended to 1 hour from each `rx` call. Needs E2B_API_KEY (environment or ~/.env): E2B_UNAVAILABLE otherwise. Conflicts with --workspace-on, --machine and what --workspace-on conflicts with (CONFLICTING_FLAGS).",
+      },
+      {
         name: "engine-there",
         type: "bool",
         description:
