@@ -22,7 +22,7 @@ Rove is an agentic development environment (ADE) for your terminal. [Claude Code
 </p>
 
 <p align="center">
-  <img src="docs/assets/demo.gif" alt="Rove demo: three repos, two engines, three agents running at once; the terminal closes, the agents keep working, and on reopening the Inbox lists their finished turns and one task's diff" />
+  <img src="docs/assets/demo-landing.gif" alt="Rove demo, six scenes: one agent hands parts of a job to Claude Code and Codex and merges their reports; a live preview; a session switched to Codex when Claude hits its usage limit; sessions on remote machines and in a sandbox; a scheduled run; and two agents side by side, one writing a fix and one reviewing it." />
 </p>
 
 ## Quick start
