@@ -65,7 +65,7 @@ export function UpdateChip() {
   return (
     <Button
       variant="row"
-      className={`${HEAD_CHIP} whitespace-nowrap font-mono text-meta text-warning`}
+      className={`${HEAD_CHIP} flex min-w-0 whitespace-nowrap font-mono text-meta text-warning`}
       aria-label={`${t("rail.update")} · ${hint}`}
       title={hint}
       onKeyDown={(e) => {
@@ -73,7 +73,7 @@ export function UpdateChip() {
       }}
       onClick={() => openPage("update")}
     >
-      ↑<span className="rail-tight:hidden"> {state.info.latest}</span>
+      ↑<span className="min-w-0 truncate rail-tight:hidden">&nbsp;{state.info.latest}</span>
     </Button>
   )
 }
