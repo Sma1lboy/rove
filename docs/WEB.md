@@ -108,7 +108,10 @@ the two share one token.
   incremental updates pushed over the bridge (`transcript.subscribe` /
   `transcript.update`, triggered by daemon hook events and transcript file
   changes, with polling kept as fallback). A palette conversation hit opens it scrolled to
-  that message. An engine with no readable history shows its labelled terminal
+  that message. Where the engine compacted the conversation, a "Context
+  compacted" divider marks the spot (with the token count it was compacted
+  from, when the engine records one), so the agent forgetting earlier detail has
+  a visible cause. An engine with no readable history shows its labelled terminal
   tail. While a Claude Code turn runs, the end of the thread comes from the
   engine's own screen instead of its history: the reply being written, the call
   in progress and Claude's status line show as they are drawn, and history takes

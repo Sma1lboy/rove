@@ -118,3 +118,40 @@ describe("the Chat tab over a codex transcript", () => {
     expect(older.entries.map((e) => e.index)).toEqual([0, 1, 3, 10, 12, 14])
   })
 })
+
+describe("the Chat tab across a compaction", () => {
+  it("shows where the conversation was compacted, with the size it was compacted from when the engine records it", () => {
+    const claude = [
+      CLAUDE,
+      line({
+        type: "system",
+        subtype: "compact_boundary",
+        content: "Conversation compacted",
+        sessionId: SID,
+        timestamp: "2026-11-06T10:05:00.000Z",
+        compactMetadata: { trigger: "auto", preTokens: 158_000 },
+      }),
+      line({
+        type: "user",
+        isCompactSummary: true,
+        sessionId: SID,
+        timestamp: "2026-11-06T10:05:01.000Z",
+        message: { role: "user", content: "This session is being continued from a previous conversation…" },
+      }),
+    ].join("\n")
+    const t = addPage(EMPTY, parseClaude(claude, SID), 0)
+    expect(t.entries.slice(-2).map((e) => [e.role, e.text, e.compaction])).toEqual([
+      ["assistant", "It races on the **clock**; fixed in `login.ts`.", undefined],
+      ["system", "", { tokensBefore: 158_000 }],
+    ])
+  })
+
+  it("marks a codex compaction the same way, at its place in the conversation", () => {
+    const codex = [
+      CODEX,
+      line({ type: "compacted", timestamp: "2026-11-06T11:00:05Z", payload: { message: "summary" } }),
+    ].join("\n")
+    const t = addPage(EMPTY, parseCodex(codex, SID), 0)
+    expect(t.entries.at(-1)).toMatchObject({ index: 5, role: "system", text: "", compaction: {} })
+  })
+})

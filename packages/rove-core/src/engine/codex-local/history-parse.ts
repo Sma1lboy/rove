@@ -64,6 +64,16 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
       continue
     }
 
+    if (parsed.type === "compacted" && typeof parsed.timestamp === "string") {
+      writableMessages().push({
+        role: "system",
+        blocks: [{ type: "compaction" }],
+        timestamp: parsed.timestamp,
+        sessionId,
+      })
+      continue
+    }
+
     const usageFields = codexUsageFields(parsed)
     if (!usageFields) continue
     const base = codexUsageToSnapshot(usageFields.usage, { contextWindowTokens: usageFields.contextWindow })
