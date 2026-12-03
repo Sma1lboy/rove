@@ -39,11 +39,11 @@ import { RoutinesDesktopList } from "./routines-list.tsx"
 import { RoutinesPhoneList } from "./routines-phone.tsx"
 import { useStore } from "./store.ts"
 import { dialog, page, routineFocus, toast } from "./ui.ts"
-import { PAGE, PAGE_TITLE, PG_ACTIONS, PG_ACTION_LINK, PG_LIST, PG_NOTICE, PG_TOP } from "./ui/page.ts"
+import { Button } from "./ui/button.tsx"
+import { PAGE, PAGE_TITLE, PG_ACTIONS, PG_LIST, PG_NOTICE, PG_TOP } from "./ui/page.ts"
 import { PhonePage } from "./ui/phone.tsx"
 import { RT_BODY, RT_DETAIL, RT_PAGE } from "./ui/routines.ts"
 import { Segmented } from "./ui/segmented.tsx"
-import { LINK } from "./ui/text.ts"
 
 const POLL_MS = 5_000
 
@@ -427,17 +427,17 @@ export function RoutinesView({ model }: { model: AppModel }) {
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
     <div className={`${PAGE} ${RT_PAGE}`} tabIndex={0} ref={root}>
       <div className={PG_TOP}>
-        <h1 className={PAGE_TITLE}>{auto.title}</h1>
-        <span className={`mono ${PG_ACTIONS}`}>
+        <h1 className={PAGE_TITLE}>{t("pages.routinesTitle")}</h1>
+        <span className={PG_ACTIONS}>
           {needAttention > 0 && (
             <span className="text-error">
               {fill(auto.needAttention, { count: String(needAttention), total: String(rows.length) })}
             </span>
           )}
           <span className="text-muted">{reply?.keepsDaemonAlive ? auto.holdingDaemon : auto.notHolding}</span>
-          <button type="button" className={`${LINK} ${PG_ACTION_LINK.header}`} onClick={() => void createRoutine()}>
-            {t("pages.new")}
-          </button>
+          <Button variant="filled" onClick={() => void createRoutine()}>
+            {t("pages.routineNew")}
+          </Button>
         </span>
       </div>
 

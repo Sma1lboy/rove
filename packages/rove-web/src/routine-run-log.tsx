@@ -7,8 +7,8 @@ import { lastReply, requestRemembered } from "./remembered.ts"
 import { OUTCOMES, type Outcome, SOURCES, filterRuns, formatDuration, runDurationMs } from "./routine-run-log.ts"
 import { runErrorText } from "./routine-run-text.ts"
 import { TONE_CLASS, TONE_GLYPH, runTone } from "./routine-runs.tsx"
-import { Button } from "./ui/button.tsx"
 import { RT_GROW, RT_RUN, RT_RUN_ERROR, RT_RUN_LINE, RT_RUN_OPEN } from "./ui/routines.ts"
+import { Segmented } from "./ui/segmented.tsx"
 import { KICKER } from "./ui/text.ts"
 
 const SHOWN = 30
@@ -62,17 +62,19 @@ export function RunLog(props: {
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const shown = filterRuns(props.runs, outcome)
   const statusText = useRunStatusText()
-  const chip = (label: string, on: boolean, pick: () => void, key: string) => (
-    <Button key={key} variant="pill" hit="tight" aria-current={on} className="max-w-40 truncate" onClick={pick}>
-      {`[ ${label} ]`}
-    </Button>
-  )
   return (
     <>
       <h2 className={`${KICKER} text-muted`}>{t("runLog.title")}</h2>
-      <div className="flex flex-wrap gap-x-3 gap-y-1">
-        {chip(t("runLog.all"), outcome === null, () => setOutcome(null), "all")}
-        {OUTCOMES.map((o) => chip(t(`runLog.outcome.${o}`), outcome === o, () => setOutcome(o), o))}
+      <div>
+        <Segmented
+          label={t("runLog.title")}
+          value={outcome ?? "all"}
+          picks={[
+            { value: "all" as const, label: t("runLog.all") },
+            ...OUTCOMES.map((o) => ({ value: o, label: t(`runLog.outcome.${o}`) })),
+          ]}
+          onPick={(next) => setOutcome(next === "all" ? null : next)}
+        />
       </div>
       {shown.length === 0 ? (
         <p className="text-muted">{props.runs.length === 0 ? auto.noRuns : t("runLog.empty")}</p>

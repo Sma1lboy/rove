@@ -1,4 +1,5 @@
 import type { AutomationRun } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
+import { t } from "./i18n/index.ts"
 import { fill, useCopy } from "./pages-kit.ts"
 import { responseText } from "./routine-run-text.ts"
 import { RT_RESPONSE, RT_RUN_HEAD, rtResponseClass } from "./ui/routines.ts"
@@ -38,7 +39,7 @@ export function RoutineRuns(props: {
     <>
       {runs[0]?.precheckResult && <PrecheckDetail run={runs[0]} />}
 
-      <h2 className={`${KICKER} text-muted`}>{auto.responses}</h2>
+      <h2 className={`${KICKER} text-muted`}>{t("pages.routineResponses")}</h2>
       {responded.length === 0 ? (
         <p className="text-muted">{auto.noResponses}</p>
       ) : (

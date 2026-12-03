@@ -11,9 +11,9 @@ import { fill, useCopy, useCronTranslate } from "./pages-kit.ts"
 import { RunLog } from "./routine-run-log.tsx"
 import { RoutineRuns } from "./routine-runs.tsx"
 import { Button } from "./ui/button.tsx"
-import { PG_ACTIONS, PG_ACTION_LINK } from "./ui/page.ts"
+import { PG_ACTIONS } from "./ui/page.ts"
 import { RT_HEAD, RT_META, RT_NAME, RT_PROMPT } from "./ui/routines.ts"
-import { KICKER, LINK } from "./ui/text.ts"
+import { KICKER } from "./ui/text.ts"
 
 export function RoutineDetail(props: {
   routine: Automation
@@ -44,16 +44,16 @@ export function RoutineDetail(props: {
     <>
       <div className={RT_HEAD}>
         <h2 className={RT_NAME}>{routine.name}</h2>
-        <span className={`mono ${PG_ACTIONS}`}>
-          <button type="button" className={`${LINK} ${PG_ACTION_LINK.row}`} disabled={busy} onClick={props.onRunNow}>
-            {auto.runNow}
-          </button>
-          <button type="button" className={`${LINK} ${PG_ACTION_LINK.row}`} disabled={busy} onClick={props.onToggle}>
+        <span className={PG_ACTIONS}>
+          <Button variant="filled" disabled={busy} onClick={props.onRunNow}>
+            {t("pages.routineRunNow")}
+          </Button>
+          <Button variant="action" disabled={busy} onClick={props.onToggle}>
             {t(routine.enabled ? "pages.routinePause" : "pages.routineEnable")}
-          </button>
-          <button type="button" className={`${LINK} ${PG_ACTION_LINK.row}`} disabled={busy} onClick={props.onDelete}>
-            {t("pages.delete")}
-          </button>
+          </Button>
+          <Button variant="actionDanger" disabled={busy} onClick={props.onDelete}>
+            {t("pages.routineDelete")}
+          </Button>
         </span>
       </div>
       <dl className={RT_META}>
@@ -118,7 +118,7 @@ export function RoutineDetail(props: {
             <dt className="text-muted">{t("pages.routineEngine")}</dt>
             <dd className="flex flex-wrap items-baseline gap-x-3.5">
               <span>{props.engine}</span>
-              <Button className="font-mono" hit="tight" disabled={busy} onClick={props.onChangeEngine}>
+              <Button hit="tight" disabled={busy} onClick={props.onChangeEngine}>
                 {t("pages.routineChangeEngine")}
               </Button>
             </dd>
