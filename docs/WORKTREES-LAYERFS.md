@@ -6,6 +6,8 @@ On Linux with Docker, `rove api add --workspace layerfs` mounts a [LayerFS](http
 
 Set `experimental.layerfs` in `state.json` to an env file defining `LAYERFS_CLI`, `LAYERFS_NODE`, `LAYERFS_HOME`, `LAYERFS_STORE_PATH`, and `LAYERFS_IMAGE`. Passwordless `sudo -n` is required (`LAYERFS_NEEDS_ROOT` otherwise). Build steps: [workspace-runner.md](design/workspace-runner.md#layerfs-backend-experimental).
 
+The repo is imported into the LayerFS store once. A session still starts from its base as the host repo has it now: commits made after the import are copied into the sandbox's `.git` when the session is created.
+
 Key differences from git worktrees:
 
 - **Manual checkpoints:** engine hooks inside the container do not reach the daemon. Run `rove api checkpoint` yourself; close terminals first before `rewind` (`WORKSPACE_BUSY`).
