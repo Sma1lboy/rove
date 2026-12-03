@@ -309,6 +309,13 @@ itself, on its current branch (`--repo` is the checkout's absolute path there).
 Deleting the task leaves the checkout as it is. The web composer's Worktree
 toggle does the same for another machine.
 
+A `--repo` there that is a folder without git starts the same way, in the
+folder itself: there is no worktree and no branch, and the reply carries
+`worktree: false`. Flags that need a repository (`--branch`,
+`--base-branch` and the like) are refused with `NOT_A_REPO` before anything is
+opened there. The web composer asks that machine whether the folder is a
+repository and hides the branch chip when it is not.
+
 In the TUI and web sidebars the task sits under its project, grouped by
 repo id like any other task of that repo, and wears the same cloud mark as a
 task on that machine; hovering it names the machine. `rove api list` and

@@ -15,7 +15,7 @@ export function BranchChips(props: {
   remoteBase: string
   onRemoteBase: (ref: string) => void
   remote: boolean
-  remoteWorktree: "on" | "off" | "required"
+  remoteWorktree: "on" | "off" | "required" | "plain"
   ungrouped: boolean
   inPlace: boolean
   plain: boolean
@@ -35,18 +35,22 @@ export function BranchChips(props: {
     return (
       <>
         <WorktreeToggle
-          on={state !== "off"}
-          disabled={state === "required"}
+          on={state === "on" || state === "required"}
+          disabled={state === "required" || state === "plain"}
           title={t(
-            state === "required"
-              ? "newSession.worktreeRemoteRequired"
-              : state === "off"
-                ? "newSession.worktreeOff"
-                : "newSession.worktreeOn",
+            state === "plain"
+              ? "newSession.worktreeNoGit"
+              : state === "required"
+                ? "newSession.worktreeRemoteRequired"
+                : state === "off"
+                  ? "newSession.worktreeOff"
+                  : "newSession.worktreeOn",
           )}
           onClick={props.onToggleWorktree}
         />
-        {state !== "off" && <RemoteBranchChip value={props.remoteBase} onPick={props.onRemoteBase} />}
+        {(state === "on" || state === "required") && (
+          <RemoteBranchChip value={props.remoteBase} onPick={props.onRemoteBase} />
+        )}
       </>
     )
   }

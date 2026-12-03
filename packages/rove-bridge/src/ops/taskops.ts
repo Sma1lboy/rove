@@ -28,6 +28,7 @@ import {
 import type { SharedTabs, TabOp } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
 import { BridgeError, optStr } from "../protocol.ts"
 import { flag, isAbsPath, oneOf, tabId, taskId } from "./args.ts"
+import { attempt, machineOf } from "./machine-outcome.ts"
 import { effortLevel, engineId, model, optModel, taskOpDeps } from "./tasks-shared.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "./types.ts"
 
@@ -104,6 +105,19 @@ function typedPath(args: Args, name: string): string {
     throw new BridgeError("BAD_ARGS", `${name} must be absolute or start with ~`)
   }
   return trimmed
+}
+
+async function probeThere(api: OpContext["api"], machine: string, a: Args) {
+  const repo = typeof a.path === "string" ? a.path.trim() : ""
+  if (!(isAbsPath(repo) || isAbsPath(repo, "win32")) || repo.length > PATH_MAX || repo.includes("\0")) {
+    throw new BridgeError("BAD_ARGS", "path must be absolute on that machine")
+  }
+  const out = await attempt(
+    api.verb<{ repo: string | null; folder?: boolean }>("repo-match", [flag("path", repo)], machine),
+  )
+  if (!out.ok || out.result.repo) return { ok: true, repo, branches: [], current: null }
+  if (out.result.folder) return { ok: true, repo, git: false, branches: [], current: null }
+  return { ok: false, repo, reason: `path does not exist: ${repo}` }
 }
 
 function clearable(args: Args, name: string, check: (a: Args, n: string) => string): string | undefined {
@@ -385,8 +399,11 @@ export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
     "repo.probe": {
       kind: "read",
       destructive: false,
-      wraps: "helpers validateRepoPath + listLocalBranches + getCurrentBranch (+ rpc worktree.discoverAdoptable)",
+      wraps:
+        "helpers validateRepoPath + listLocalBranches + getCurrentBranch (+ rpc worktree.discoverAdoptable); with `machine`, repo-match --path there",
       async run(a, { api }) {
+        const machine = machineOf(a)
+        if (machine) return probeThere(api, machine, a)
         const repo = stripTrailingSlash(expandHome(typedPath(a, "path")))
         const reason = await taskOpDeps.validateRepoPath(repo)
         if (reason && taskOpDeps.isDirectory(repo)) return { ok: true, repo, git: false, branches: [], current: null }
