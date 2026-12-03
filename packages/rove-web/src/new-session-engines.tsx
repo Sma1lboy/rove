@@ -2,6 +2,7 @@ import { IconSparkles } from "@tabler/icons-react"
 import { type ReactNode, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
+import { SHELL } from "./new-session-shell.ts"
 import { type Choice, engineChipLabel, modelChipLabel, toggleEngine } from "./new-session.ts"
 import { Button } from "./ui/button.tsx"
 import { CLIP, ICON, TIGHT_MARK, TIGHT_WORD } from "./ui/composer.ts"
@@ -71,10 +72,12 @@ export function EngineChip(props: {
         <ChoiceMenu
           heading={t("newSession.engine")}
           options={engines.map((e) => {
-            if (!props.missing) return { id: e.id, label: e.name, dim: e.ready === false }
+            const pinned = e.id === SHELL
+            if (!props.missing) return { id: e.id, label: e.name, dim: e.ready === false, pinned }
             const gone = props.missing.has(e.id)
             return {
               id: e.id,
+              pinned,
               label: gone ? t("newSession.engineMissing", { engine: e.name }) : e.name,
               disabled: gone,
             }
