@@ -224,44 +224,60 @@ window.RoveDemoScenes = {
       preview: async function (k) {
         k.usage('Claude', 42); k.usage('Codex', 8);
         k.group('storefront');
-        k.row({ id: 'a', title: 'Summer sale page', status: 'idle' });
+        k.row({ id: 'a', title: 'Orders dashboard', status: 'idle' });
         k.row({ id: 'x', title: 'Wishlist', status: 'done' });
         k.select('a');
         k.pane({ id: 'a', label: 'claude' });
         await k.w(500);
-        await k.type('a', 'Build a page for the summer sale: a headline, three products, an email signup.');
+        await k.type('a', 'Build an orders dashboard: revenue so far today, orders by hour, top products, and a board of open orders.');
         k.status('a', 'work');
         await k.think('a', 700);
         k.line('a', '<b>Bash</b>(bun run dev)', 'is-tool');
         k.line('a', 'ready on http://localhost:5173', 'is-out');
         await k.w(500);
-        k.web('localhost:5173/sale');
+        k.web('localhost:5173/dashboard');
         await k.w(900);
-        k.line('a', '<b>Write</b>(web/sale.html)', 'is-tool');
-        await k.burst('a', [
-          ['+  &lt;h1&gt;Summer sale&lt;/h1&gt;', 'is-add'],
-          ['+  &lt;p&gt;Up to 40% off until Sunday.&lt;/p&gt;', 'is-add'],
-        ]);
-        k.page('<h4>Summer sale</h4><p>Up to 40% off until Sunday.</p>', 'is-hero');
-        await k.think('a', 900);
-        k.line('a', '<b>Update</b>(web/sale.html)', 'is-tool');
-        k.page('', 'is-cards');
-        var items = [['Linen shirt', '$39'], ['Canvas tote', '$24'], ['Sun hat', '$19']];
-        for (var i = 0; i < items.length; i++) {
-          k.line('a', '+  &lt;Product name="' + items[i][0] + '" price="' + items[i][1] + '" /&gt;', 'is-add');
-          k.card(items[i][0], items[i][1]);
-          await k.w(550);
+        k.line('a', '<b>Write</b>(web/dashboard.html)', 'is-tool');
+        k.line('a', '+  &lt;h1&gt;Storefront&lt;/h1&gt;', 'is-add');
+        k.page('<h4>Storefront</h4><p>Today, so far</p>', 'is-top');
+        var stats = [
+          ['Revenue', '$12,480', '+18%', 'is-rev', '<svg viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M0 24 12 21 24 23 36 15 48 17 60 10 72 12 84 5 100 3V30H0Z"/><path d="M0 24 12 21 24 23 36 15 48 17 60 10 72 12 84 5 100 3"/></svg>'],
+          ['Orders', '312', '+9%', '', ''],
+          ['Conversion', '3.4%', '−0.2', 'is-down', ''],
+        ];
+        for (var i = 0; i < stats.length; i++) {
+          var s = stats[i];
+          k.line('a', '+  &lt;Stat label="' + s[0] + '" value="' + s[1] + '" /&gt;', 'is-add');
+          k.page('<span>' + s[0] + '</span><b>' + s[1] + '</b><em>' + s[2] + '</em>' + s[4], 'is-stat ' + s[3]);
+          await k.w(450);
         }
-        await k.think('a', 700);
-        k.line('a', '<b>Update</b>(web/sale.html)', 'is-tool');
-        await k.burst('a', [['+  &lt;form&gt;&lt;input type="email"&gt;&lt;button&gt;Notify me&lt;/button&gt;&lt;/form&gt;', 'is-add']]);
-        k.page('<i>you@example.com</i><b>Notify me</b>', 'is-form');
+        await k.think('a', 800);
+        k.line('a', '<b>Update</b>(web/dashboard.html)', 'is-tool');
+        k.line('a', '+  &lt;BarChart data={ordersByHour} /&gt;', 'is-add');
+        k.page('<h5>Orders by hour</h5><div class="d-bars">' + [22, 30, 26, 44, 58, 52, 70, 64, 82, 100, 76, 48].map(function (h) {
+          return '<i' + (h === 100 ? ' class="is-on"' : '') + ' style="--h:' + h + '%"></i>';
+        }).join('') + '</div>', 'is-chart');
+        await k.w(600);
+        k.line('a', '+  &lt;TopProducts limit={4} /&gt;', 'is-add');
+        k.page('<h5>Top products</h5>' + [['Linen shirt', 84], ['Canvas tote', 61], ['Sun hat', 47], ['Beach towel', 29]].map(function (p) {
+          return '<p><b>' + p[0] + '</b><span>' + p[1] + '</span><i style="--w:' + Math.round(p[1] / .84) + '%"></i></p>';
+        }).join(''), 'is-prods');
+        await k.think('a', 800);
+        k.line('a', '<b>Update</b>(web/dashboard.html)', 'is-tool');
+        k.line('a', '+  &lt;Board columns={["New", "Packing", "Shipped"]} /&gt;', 'is-add');
+        k.page('<h5>Open orders</h5><div class="d-cols"><div><h6>New</h6></div><div><h6>Packing</h6></div><div><h6>Shipped</h6></div></div>', 'is-board');
+        var order = function (col, id, what, price) {
+          k.page('<b>#' + id + '</b><em>' + price + '</em><span>' + what + '</span>', 'd-ord', '.d-cols>div:nth-child(' + col + ')');
+        };
+        var orders = [[3, 1042, 'Linen shirt ×2', '$78'], [2, 1044, 'Sun hat ×3', '$57'], [1, 1047, 'Canvas tote ×2', '$48'], [3, 1041, 'Canvas tote', '$24'], [2, 1045, 'Linen shirt', '$39'], [1, 1046, 'Beach towel', '$22'], [3, 1040, 'Sun hat ×2', '$38'], [2, 1043, 'Beach towel ×2', '$44']];
+        for (var j = 0; j < orders.length; j++) { order.apply(null, orders[j]); await k.w(260); }
         await k.think('a', 900, 'Styling…');
-        k.line('a', '<b>Write</b>(web/sale.css)', 'is-tool');
-        k.line('a', 'Wrote 48 lines', 'is-out');
+        k.line('a', '<b>Write</b>(web/dashboard.css)', 'is-tool');
+        k.line('a', 'Wrote 96 lines', 'is-out');
         k.pageStyle();
-        await k.w(900);
-        await k.say('a', 'The page is up at localhost:5173/sale.');
+        await k.w(1400);
+        order(1, 1048, 'Sun hat', '$19');
+        await k.say('a', 'The dashboard is up at localhost:5173/dashboard.');
         k.status('a', 'done'); k.inbox(1);
         await k.w(2600);
       },

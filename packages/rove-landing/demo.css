@@ -121,29 +121,63 @@
 /* the Browser panel and the page inside it; the page is light and unstyled until .is-styled lands */
 .d-web{flex:1.1 1 0}
 .d-page{flex:1 1 auto;min-height:0;overflow:hidden;margin:0 .6em .6em;padding:1.4em 1.6em;border-radius:.4em;background:#FFF;color:#111;font-family:Times,serif;transition:background .6s var(--ease),color .6s var(--ease)}
-.d-pg{animation:d-in .45s var(--ease) both}
-.d-pg,.d-pg *{transition:all .6s var(--ease)}
-.d-pg h4{margin:0;font-size:1.6em;font-weight:700}
-.d-pg p{margin:.2em 0 1em}
-.d-pg.is-cards{display:flex;flex-direction:column;gap:.3em;margin-bottom:1em}
-.d-card{display:flex;gap:.6em;align-items:center;animation:d-in .45s var(--ease) both}
-.d-card i{width:1em;height:1em;background:#CCC}
-.d-card span{margin-left:auto}
-.d-pg.is-form{display:flex;gap:.5em;align-items:center}
-.d-pg.is-form i{font-style:normal;padding:.1em .4em;border:1px solid #777;color:#777}
-.d-pg.is-form b{padding:.1em .5em;border:1px solid #777;background:#EEE;font-weight:400}
-.d-page.is-styled{background:#FBF6EE;color:#2A211B;font-family:var(--font-prose)}
-.is-styled .d-pg.is-hero{padding:1.2em 0 .4em;text-align:center}
-.is-styled .d-pg h4{font-size:2.4em;letter-spacing:-.02em;color:#B4532F}
-.is-styled .d-pg.is-cards{flex-direction:row;gap:.8em}
-.is-styled .d-card{flex:1 1 0;flex-direction:column;align-items:flex-start;gap:.3em;padding:.7em;border-radius:.7em;background:#FFF;box-shadow:0 .1em .5em rgb(0 0 0 / .08)}
-.is-styled .d-card i{width:100%;height:5.5em;border-radius:.45em;background:linear-gradient(135deg,#F3C9A8,#E0835F)}
-.is-styled .d-card:nth-child(2) i{background:linear-gradient(135deg,#CFE3C4,#7FAE7A)}
-.is-styled .d-card:nth-child(3) i{background:linear-gradient(135deg,#F5E3A6,#E3B341)}
-.is-styled .d-card span{margin:0;color:#B4532F;font-weight:600}
-.is-styled .d-pg.is-form{justify-content:center}
-.is-styled .d-pg.is-form i{flex:0 1 16em;padding:.5em .9em;border-color:#D8CDBF;border-radius:2em;background:#FFF}
-.is-styled .d-pg.is-form b{padding:.5em 1.1em;border:0;border-radius:2em;background:#B4532F;color:#FFF;font-weight:600}
+.d-pg{margin-bottom:.9em;animation:d-in .45s var(--ease) both}
+.d-pg h4,.d-pg h5,.d-pg h6,.d-pg p{margin:0;font-size:1em;font-weight:700}
+.d-pg h4{font-size:1.6em}
+.d-pg p{font-weight:400}
+.d-pg em{font-style:normal}
+.is-stat,.is-prods p{display:flex;gap:.6em}
+.is-stat svg,.is-prods i{display:none}
+.d-bars{display:flex;align-items:flex-end;gap:.2em;height:3em}
+.d-bars i{flex:1 1 0;height:var(--h);background:#CCC}
+.d-cols{display:flex;gap:1em}
+.d-cols>div{flex:1 1 0;min-width:0}
+.d-cols h6{text-decoration:underline}
+.d-ord{display:flex;flex-wrap:wrap;gap:0 .5em;animation:d-in .45s var(--ease) both}
+.d-ord span{flex-basis:100%}
+
+/* dashboard.css lands: a bento grid. Cool and light, so the page reads as the storefront's, not the app's.
+   Blue is its one accent; green, amber and red only ever mean a state. */
+.d-page.is-styled{
+  --p-ink:#171A21; --p-mute:#6B7280; --p-tile:#FFF; --p-well:#F1F3F6; --p-blue:#2747D8; --p-up:#17804A; --p-down:#C2362B; --p-new:#D08A12;
+  display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:auto auto auto auto 1fr;gap:.6em;padding:1em;
+  background:#E6E9EE;color:var(--p-ink);font-family:var(--font-prose);font-variant-numeric:tabular-nums
+}
+.is-styled .d-pg{grid-column:span 6;min-width:0;margin:0;padding:.8em .9em;border-radius:.9em;background:var(--p-tile);animation:none}
+.is-styled .d-pg h5{margin-bottom:.6em;font-size:.85em;font-weight:500;color:var(--p-mute)}
+.is-styled .is-top{display:flex;align-items:center;justify-content:space-between;padding:.2em .3em;background:none}
+.is-styled .is-top h4{font-size:1.5em;font-weight:600;letter-spacing:-.02em}
+.is-styled .is-top p{padding:.15em .8em;border-radius:2em;background:var(--p-tile);font-size:.85em;color:var(--p-mute)}
+.is-styled .is-stat{grid-column:5/7;position:relative;flex-direction:column;align-items:flex-start;gap:.1em;overflow:hidden}
+.is-styled .is-stat span{font-size:.85em;font-weight:500;color:var(--p-mute)}
+.is-styled .is-stat b{font-size:1.7em;font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.is-styled .is-stat em{font-size:.8em;font-weight:600;color:var(--p-up)}
+.is-styled .is-stat.is-down em{color:var(--p-down)}
+.is-styled .is-rev{grid-column:1/5;grid-row:2/4;background:var(--p-blue);color:#FFF}
+.is-styled .is-rev span{color:rgb(255 255 255 / .75)}
+.is-styled .is-rev b{font-size:3em}
+.is-styled .is-rev em{padding:.1em .6em;border-radius:2em;background:rgb(255 255 255 / .18);color:#FFF}
+.is-styled .is-rev svg{display:block;position:absolute;inset:auto 0 0;width:100%;height:45%;fill:rgb(255 255 255 / .16)}
+.is-styled .is-rev svg path+path{fill:none;stroke:#FFF;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.is-styled .is-chart{grid-column:1/4}
+.is-styled .d-bars{gap:.3em;height:6.5em}
+.is-styled .d-bars i{border-radius:.25em .25em 0 0;background:#CBD3F6}
+.is-styled .d-bars i.is-on{background:var(--p-blue)}
+.is-styled .is-prods{grid-column:4/7}
+.is-styled .is-prods p{flex-wrap:wrap;gap:.15em .6em;margin-top:.45em;font-size:.9em}
+.is-styled .is-prods b{flex:1 1 0;font-weight:500}
+.is-styled .is-prods span{color:var(--p-mute)}
+.is-styled .is-prods i{display:block;flex-basis:100%;height:.25em;border-radius:1em;background:linear-gradient(var(--p-blue) 0 0) 0/var(--w) 100% no-repeat var(--p-well)}
+.is-styled .is-board{display:flex;flex-direction:column;min-height:0}
+.is-styled .d-cols{flex:1 1 auto;min-height:0;gap:.5em}
+.is-styled .d-cols>div{display:flex;flex-direction:column;gap:.4em;padding:.5em;border-radius:.6em;background:var(--p-well);overflow:hidden}
+.is-styled .d-cols h6{display:flex;align-items:center;gap:.45em;padding:0 .2em;font-size:.85em;font-weight:500;text-decoration:none}
+.is-styled .d-cols h6::before{content:"";width:.5em;height:.5em;border-radius:50%;background:var(--p-new)}
+.is-styled .d-cols>div:nth-child(2) h6::before{background:var(--p-blue)}
+.is-styled .d-cols>div:nth-child(3) h6::before{background:var(--p-up)}
+.is-styled .d-ord{padding:.4em .6em;border-radius:.5em;background:var(--p-tile);box-shadow:0 .05em .15em rgb(23 26 33 / .1);font-size:.88em}
+.is-styled .d-ord b{font-family:var(--font-mono);font-weight:500;color:var(--p-mute)}
+.is-styled .d-ord em{margin-left:auto;font-weight:600}
 
 .d-item>*{white-space:nowrap}
 

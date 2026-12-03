@@ -156,17 +156,21 @@
         var p = el('section', 'd-pane d-web', '<header><b>Browser</b><span>' + url + '</span></header><div class="d-page" id="dPage"></div>');
         document.getElementById('dMain').appendChild(p);
       },
-      page: function (html, cls) {
+      page: function (html, cls, into) {
         if (dry) return;
         var pg = document.getElementById('dPage');
-        pg.appendChild(el('div', 'd-pg ' + (cls || ''), html));
+        var n = el('div', (into ? '' : 'd-pg ') + (cls || ''), html);
+        if (!into) n.style.viewTransitionName = 'd-pg' + pg.children.length;
+        (into ? pg.querySelector(into) : pg).appendChild(n);
         pg.scrollTop = pg.scrollHeight;
       },
-      card: function (name, price) {
+      pageStyle: function () {
         if (dry) return;
-        document.querySelector('#dPage .is-cards').appendChild(el('div', 'd-card', '<i></i><b>' + name + '</b><span>' + price + '</span>'));
+        var pg = document.getElementById('dPage');
+        var on = function () { pg.classList.add('is-styled'); pg.scrollTop = 0; };
+        if (document.startViewTransition && !matchMedia('(prefers-reduced-motion:reduce)').matches) document.startViewTransition(on);
+        else on();
       },
-      pageStyle: function () { if (!dry) document.getElementById('dPage').classList.add('is-styled'); },
       show: function (ids) {
         if (dry) return;
         [].forEach.call(root.querySelectorAll('.d-pane'), function (p) {
