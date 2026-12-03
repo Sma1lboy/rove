@@ -4,8 +4,7 @@ import { forwardVerb, requireMachine } from "../../machines/forward.ts"
 import { disposeSandboxMachine, sandboxGone } from "../../machines/sandbox.ts"
 import type { DisposeTarget, WorkspaceBackend, WorkspaceHandle } from "./types.ts"
 
-// A sandbox that ran out took its worktree with it: nothing is left for a refused delete to protect.
-async function expired(machine: string, code: string): Promise<boolean> {
+async function sandboxRanOut(machine: string, code: string): Promise<boolean> {
   return code === "MACHINE_UNREACHABLE" && (await sandboxGone(machine).catch(() => false))
 }
 
@@ -29,7 +28,7 @@ export class RemoteBackend implements WorkspaceBackend {
         !gone.ok &&
         gone.error.code !== "TASK_NOT_FOUND" &&
         !opts.force &&
-        !(await expired(ws.machine, gone.error.code))
+        !(await sandboxRanOut(ws.machine, gone.error.code))
       )
         throw new Error(gone.error.message)
     }
