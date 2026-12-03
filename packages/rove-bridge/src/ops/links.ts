@@ -1,9 +1,40 @@
+import { lookup } from "node:dns/promises"
+import { isIP } from "node:net"
+import { refusedAddress } from "@sma1lboy/rove-daemon/daemon/frame-check"
 import { BridgeError } from "../protocol.ts"
 import type { OpTable } from "./types.ts"
 
 const READ_MAX = 512 * 1024
 const TITLE_MAX = 200
-const PRIVATE = /^(localhost|.*\.local|.*\.internal|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[)/i
+const MAX_HOPS = 5
+
+export interface PublicFetchDeps {
+  readonly resolve: (host: string) => Promise<readonly string[]>
+  readonly fetch: (url: URL, init: RequestInit) => Promise<Response>
+}
+
+const NET: PublicFetchDeps = {
+  resolve: async (host) => (await lookup(host, { all: true })).map((a) => a.address),
+  fetch: (url, init) => fetch(url, init),
+}
+
+export async function publicFetch(start: URL, init: RequestInit, deps: PublicFetchDeps = NET): Promise<Response> {
+  let url = start
+  for (let hop = 0; hop <= MAX_HOPS; hop++) {
+    if (!/^https?:$/.test(url.protocol)) throw new BridgeError("BAD_ARGS", "only public http(s) links are previewed")
+    const host = url.hostname.replace(/^\[|\]$/g, "")
+    const addresses = isIP(host) ? [host] : await deps.resolve(host).catch(() => [])
+    if (addresses.length === 0 || addresses.some((ip) => refusedAddress(ip) !== null)) {
+      throw new BridgeError("BAD_ARGS", "only public http(s) links are previewed")
+    }
+    const res = await deps.fetch(url, { ...init, redirect: "manual" })
+    const next = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null
+    if (!next) return res
+    void res.body?.cancel()
+    url = new URL(next, url)
+  }
+  throw new BridgeError("FETCH_FAILED", `too many redirects from ${start.host}`)
+}
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " }
 
@@ -46,7 +77,7 @@ const ICON_MAX = 64 * 1024
 
 async function iconData(href: string): Promise<string> {
   try {
-    const res = await fetch(href, { signal: AbortSignal.timeout(4000) })
+    const res = await publicFetch(new URL(href), { signal: AbortSignal.timeout(4000) })
     const type = res.headers.get("content-type") ?? ""
     if (!res.ok || !type.startsWith("image/")) return ""
     const bytes = Buffer.from(await res.arrayBuffer())
@@ -68,14 +99,11 @@ export const linkOps: OpTable = {
       } catch {
         throw new BridgeError("BAD_ARGS", "url is not a URL")
       }
-      if (!/^https?:$/.test(url.protocol) || PRIVATE.test(url.hostname)) {
-        throw new BridgeError("BAD_ARGS", "only public http(s) links are previewed")
-      }
-      const res = await fetch(url, {
-        redirect: "follow",
+      const res = await publicFetch(url, {
         signal: AbortSignal.timeout(6000),
         headers: { "user-agent": "Mozilla/5.0 (compatible; Rove link preview)", accept: "text/html" },
-      }).catch(() => {
+      }).catch((err) => {
+        if (err instanceof BridgeError) throw err
         throw new BridgeError("FETCH_FAILED", `could not reach ${url.host}`)
       })
       const html = (res.headers.get("content-type") ?? "").includes("html") ? await readCapped(res) : ""

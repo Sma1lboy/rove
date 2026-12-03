@@ -88,8 +88,8 @@ function EntryView(props: {
   onCopy: () => void
 }) {
   const { entry } = props
-  const began = Date.parse(entry.at)
   const lines = entry.tools.map((tool, i) => {
+    const began = Date.parse(tool.at ?? entry.at)
     const ended = Date.parse(props.ended.get(tool.callId) ?? "")
     return (
       <ToolRow

@@ -403,6 +403,10 @@ edits (`set-vendor`, `rename`,
     never matches. `--repo` never matches another machine's task, and
     `unresolvableRepos` beside `tasks` names task repos it could not compare.
     An unknown status or state is refused with `BAD_FLAG`.
+  - Sessions on your other machines are merged in. The machines are asked
+    together and each gets 8 seconds; one that does not answer in time is
+    named in `unreachableMachines` beside `tasks`, and its sessions are
+    missing from that reply.
   - Archived tasks (`archive`) are left out; `--archived` lists only them,
     and combines with the other flags the same way.
   - `--fields F1,F2` keeps only those keys on each task row, so a large

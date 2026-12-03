@@ -55,6 +55,7 @@ export interface ToolLine {
   readonly summary: string
   readonly full?: string
   readonly input?: unknown
+  readonly at?: string
 }
 
 export interface Entry {
@@ -232,6 +233,7 @@ function parsePage(
           name: block.name ?? "tool",
           ...toolBrief(block.input),
           input: block.input,
+          ...(message.timestamp ? { at: message.timestamp } : {}),
         })
       } else if (block.type === "tool_result" && block.callId) {
         if (block.isError) failed.push(block.callId)
