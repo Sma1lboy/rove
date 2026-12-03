@@ -14,7 +14,7 @@ configured using Git-style forward slashes without creating a second entry.
 | `~/.config/rove/state.json` | All your preferences, as flat JSON | Rove (Settings, CLI); yours to hand-edit |
 | `~/.rove/secrets.json` | Credentials Rove holds for you (today: the tier classifier's API key) | Settings → Auto routing; **not** part of `state.json`, and never printed |
 | `~/.rove/themes/*.json`, `~/.rove/themes/<name>/` | Installed themes and [theme packages](./themes.md#theme-packages) | `rove theme add`, or drop files in |
-| `~/.rove/attachments/` | Images and files attached to a prompt; the engine reads them by path | Rove; cleaned up after [`attachments.keepDays`](#attachments) |
+| `~/.rove/attachments/` | Images and files attached to a prompt; the engine reads them by path. Also images from engine transcripts, copied out so the web can show them | Rove; cleaned up after [`attachments.keepDays`](#attachments) |
 | `~/.rove/settings/keybindings.yaml` | Keybinding overrides | You only |
 | `<repo>/.rove/init.sh` + `init-prompt.md` | Per-repo worktree setup | You (committed to the repo) |
 | `<repo>/.rove/teardown.sh` | Per-repo cleanup before a task worktree is removed | You (committed to the repo) |

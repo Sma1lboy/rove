@@ -57,7 +57,8 @@ function parseLines(
     const images = claudeImageSources(parsed)
     if (images) {
       const prev = out.at(-1)
-      if (prev?.role === "user") out[out.length - 1] = { ...prev, blocks: [...prev.blocks, ...images] }
+      const inline = prev?.blocks.some((b) => b.type === "image" && "data" in b && !b.callId)
+      if (prev?.role === "user" && !inline) out[out.length - 1] = { ...prev, blocks: [...prev.blocks, ...images] }
       continue
     }
     const msg = extractMessage(parsed, sessionId)

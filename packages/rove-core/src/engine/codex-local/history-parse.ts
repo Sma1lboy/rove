@@ -3,7 +3,7 @@ import type { ContentBlock } from "@sma1lboy/rove-core/types/content.ts"
 import type { EngineHistory, EngineUsageSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound } from "../file-bounds"
 import { createAppendParseCache, sortByTimestamp } from "../history-cache"
-import { normalizeCodexContent } from "./normalize"
+import { codexImage, normalizeCodexContent } from "./normalize"
 import { isSyntheticCodexUserRow } from "./synthetic"
 import { codexUsageToSnapshot } from "./usage"
 
@@ -219,13 +219,18 @@ function normalizeCodexToolResult(
 ): Message | undefined {
   const callId = typeof payload.call_id === "string" ? payload.call_id : undefined
   if (!callId) return undefined
+  const parts = Array.isArray(output) ? output : []
+  const images = parts.flatMap((part) => {
+    const image = codexImage(part)
+    return image ? [{ ...image, callId }] : []
+  })
   const block: ContentBlock = {
     type: "tool_result",
     callId,
-    output,
+    output: images.length > 0 ? parts.filter((part) => !codexImage(part)) : output,
     isError: false,
   }
-  return { role: "user", blocks: [block], timestamp, sessionId }
+  return { role: "user", blocks: [block, ...images], timestamp, sessionId }
 }
 
 const CODEX_OK_STATUSES: ReadonlySet<string> = new Set(["completed", "in_progress"])

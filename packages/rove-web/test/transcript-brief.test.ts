@@ -42,3 +42,32 @@ test("a message that is one tagged block is a system notice with its status and 
   expect(t.entries[1]).toMatchObject({ role: "user", text: "is <b>this</b> ok?" })
   expect(t.entries[1]?.notice).toBeUndefined()
 })
+
+test("a tool's screenshot belongs to its call, not to a user bubble; a pasted image stays with what the user said", () => {
+  const t = addPage(
+    EMPTY,
+    [
+      {
+        role: "user",
+        blocks: [
+          { type: "text", text: "look" },
+          { type: "image", path: "/a/paste.png" },
+        ],
+      },
+      { role: "assistant", blocks: [{ type: "tool_call", callId: "c1", name: "Screenshot", input: {} }] },
+      {
+        role: "user",
+        blocks: [
+          { type: "tool_result", callId: "c1", output: [] },
+          { type: "image", path: "/a/shot.png", callId: "c1" },
+        ],
+      },
+    ],
+    0,
+  )
+  expect(t.entries.map((e) => [e.role, e.images ?? []])).toEqual([
+    ["user", ["/a/paste.png"]],
+    ["assistant", []],
+  ])
+  expect(t.toolImages.get("c1")).toEqual(["/a/shot.png"])
+})

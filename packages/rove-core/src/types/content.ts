@@ -13,4 +13,5 @@ export type ContentBlock =
       readonly isError: boolean
     }
   | { readonly type: "thinking"; readonly text: string }
-  | { readonly type: "image"; readonly path: string }
+  | { readonly type: "image"; readonly path: string; readonly callId?: string }
+  | { readonly type: "image"; readonly mediaType: string; readonly data: string; readonly callId?: string }
