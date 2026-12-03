@@ -416,7 +416,11 @@ export function RoutinesView({ model }: { model: AppModel }) {
       <PhonePage
         title={nav.automations}
         rootRef={root}
-        note={`${needAttention > 0 ? fill(auto.needAttention, { count: String(needAttention), total: String(rows.length) }) : ""} ${reply?.keepsDaemonAlive ? auto.holdingDaemon : auto.notHolding}`.trim()}
+        note={
+          needAttention > 0
+            ? fill(t("pages.routinesNeedYouCount"), { count: String(needAttention), total: String(rows.length) })
+            : undefined
+        }
         primary={{ label: t("pages.newRoutine"), onClick: () => void createRoutine() }}
       >
         {body}
@@ -431,10 +435,9 @@ export function RoutinesView({ model }: { model: AppModel }) {
         <span className={PG_ACTIONS}>
           {needAttention > 0 && (
             <span className="text-error">
-              {fill(auto.needAttention, { count: String(needAttention), total: String(rows.length) })}
+              {fill(t("pages.routinesNeedYouCount"), { count: String(needAttention), total: String(rows.length) })}
             </span>
           )}
-          <span className="text-muted">{reply?.keepsDaemonAlive ? auto.holdingDaemon : auto.notHolding}</span>
           <Button variant="filled" onClick={() => void createRoutine()}>
             {t("pages.routineNew")}
           </Button>

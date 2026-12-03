@@ -1,10 +1,21 @@
 import type { Automation, AutomationRunStatus } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import type { ReactNode, RefObject } from "react"
 import { t } from "./i18n/index.ts"
-import { fill, useCopy } from "./pages-kit.ts"
-import { TONE_CLASS, TONE_GLYPH, runTone } from "./routine-runs.tsx"
-import { RT_GROUP, RT_LIST, RT_ROW_LINE, RT_ROW_SUB, RT_WHEN, rtNameClass, rtRowClass } from "./ui/routines.ts"
-import { KICKER } from "./ui/text.ts"
+import { fill } from "./pages-kit.ts"
+import { runErrorText } from "./routine-run-text.ts"
+import { routineLook } from "./routines-data.ts"
+import {
+  RT_GROUP,
+  RT_GROUP_COUNT,
+  RT_LIST,
+  RT_ROW_FAIL,
+  RT_ROW_LINE,
+  RT_ROW_SUB,
+  RT_WHEN,
+  rtNameClass,
+  rtRowClass,
+} from "./ui/routines.ts"
+import { LookDots } from "./ui/status-dots.tsx"
 
 export function RoutinesDesktopList(props: {
   listRef: RefObject<HTMLDivElement | null>
@@ -21,20 +32,19 @@ export function RoutinesDesktopList(props: {
   when: (iso: string | undefined) => string
   onPick: (index: number) => void
 }) {
-  const { auto } = useCopy()
   return (
     <div className={RT_LIST} ref={props.listRef}>
       {props.header}
       {props.sections.map((section) =>
         section.rows.length === 0 ? null : (
           <section key={section.key}>
-            <h2 className={`${KICKER} ${RT_GROUP} ${section === props.sections[0] ? "text-error" : "text-muted"}`}>
-              {t(section.key)}
+            <h2 className={RT_GROUP}>
+              {t(`${section.key}Title`)}
+              <span className={RT_GROUP_COUNT}>{section.rows.length}</span>
             </h2>
             {section.rows.map((routine) => {
               const index = props.rows.indexOf(routine)
               const last = props.lastRunStatus[routine.id]
-              const tone = last ? runTone(last) : null
               const failure = props.lastFailure[routine.id]
               return (
                 // biome-ignore lint/a11y/useKeyWithClickEvents: the page's keys (j/k) move the cursor
@@ -46,25 +56,22 @@ export function RoutinesDesktopList(props: {
                 >
                   <span className={RT_ROW_LINE}>
                     <span className={rtNameClass(!routine.enabled)}>{routine.name}</span>
-                    <span className={`mono text-muted ${RT_WHEN}`}>{props.timingLabel(routine)}</span>
-                    <span className={`mono ${tone ? TONE_CLASS[tone] : "text-muted"}`} style={{ width: "1ch" }}>
-                      {tone ? TONE_GLYPH[tone] : " "}
+                    <span className={RT_WHEN}>
+                      {props.timingLabel(routine)}
+                      <LookDots look={routineLook(last, routine.enabled)} />
                     </span>
                   </span>
-                  <span
-                    className={`mono text-muted ${RT_ROW_SUB}`}
-                    title={routine.schedule ?? props.triggerSub(routine)}
-                  >
+                  <span className={RT_ROW_SUB} title={routine.schedule ?? props.triggerSub(routine)}>
                     {[props.repoName(routine.repo), props.triggerSub(routine), props.engineShort(routine)]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
                   {failure ? (
-                    <span className={`mono text-warning ${RT_ROW_SUB}`} title={failure.reason}>
-                      {fill(auto.lastFailed, {
-                        when: props.when(failure.at),
-                        reason: failure.reason,
-                      })}
+                    <span className={RT_ROW_FAIL} title={failure.reason}>
+                      <span className="flex-none text-warning">
+                        {fill(t("pages.routineFailedAt"), { when: props.when(failure.at) })}
+                      </span>
+                      <span className="min-w-0 truncate text-subtle">{runErrorText(failure.reason).summary}</span>
                     </span>
                   ) : null}
                 </div>

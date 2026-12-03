@@ -4,11 +4,20 @@ import type { BridgeClient } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { fill, useCopy } from "./pages-kit.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
-import { OUTCOMES, type Outcome, SOURCES, filterRuns, formatDuration, runDurationMs } from "./routine-run-log.ts"
+import {
+  OUTCOMES,
+  type Outcome,
+  SOURCES,
+  filterRuns,
+  formatDuration,
+  groupRuns,
+  runDurationMs,
+} from "./routine-run-log.ts"
 import { runErrorText } from "./routine-run-text.ts"
-import { TONE_CLASS, TONE_GLYPH, runTone } from "./routine-runs.tsx"
-import { RT_GROW, RT_RUN, RT_RUN_ERROR, RT_RUN_LINE, RT_RUN_OPEN } from "./ui/routines.ts"
+import { routineLook } from "./routines-data.ts"
+import { RT_GROW, RT_RUN, RT_RUN_COUNT, RT_RUN_ERROR, RT_RUN_LINE, RT_RUN_OPEN } from "./ui/routines.ts"
 import { Segmented } from "./ui/segmented.tsx"
+import { LookDots } from "./ui/status-dots.tsx"
 import { KICKER } from "./ui/text.ts"
 
 const SHOWN = 30
@@ -79,19 +88,22 @@ export function RunLog(props: {
       {shown.length === 0 ? (
         <p className="text-muted">{props.runs.length === 0 ? auto.noRuns : t("runLog.empty")}</p>
       ) : (
-        shown.slice(0, SHOWN).map((run) => {
-          const tone = runTone(run.status)
+        groupRuns(shown.slice(0, SHOWN)).map(({ runs }) => {
+          const run = runs[0] as AutomationRun
+          const oldest = runs.at(-1) as AutomationRun
           const state = routineRunResponseState(run, props.now)
           const note =
             state === "awaiting" ? `, ${auto.responseAwaiting}` : state === "missing" ? `, ${auto.responseMissing}` : ""
           const duration = runDurationMs(run)
+          const numbers = runs.length > 1 ? `#${run.runNumber}–${oldest.runNumber}` : `#${run.runNumber}`
           const line = (
             <>
-              <span>{TONE_GLYPH[tone]}</span>
-              <span>{`#${run.runNumber}`}</span>
+              <LookDots look={routineLook(run.status, true)} />
               <span className={RT_GROW} title={run.event}>
                 {`${statusText(run)}${run.tabId ? `, ${run.tabId}` : ""}${run.event ? ` · ${run.event}` : ""}${note}`}
+                {runs.length > 1 && <span className={RT_RUN_COUNT}>{`×${runs.length}`}</span>}
               </span>
+              <span className="font-mono text-subtle">{numbers}</span>
               <span className="text-subtle">{t(`runLog.source.${SOURCES[run.trigger]}`)}</span>
               {duration !== null && <span className="text-muted">{formatDuration(duration)}</span>}
               <span className="text-muted">{props.when(run.at)}</span>
@@ -99,20 +111,19 @@ export function RunLog(props: {
           )
           const error = run.error ? runErrorText(run.error) : null
           const taskId = run.taskId
-          const color = state === "missing" ? "text-warning" : TONE_CLASS[tone]
           return (
-            <div key={run.id} className={`${RT_RUN} ${color}`}>
+            <div key={run.id} className={RT_RUN}>
               {taskId ? (
-                <button type="button" className={`mono ${RT_RUN_OPEN}`} onClick={() => props.openRun(taskId)}>
+                <button type="button" className={RT_RUN_OPEN} onClick={() => props.openRun(taskId)}>
                   {line}
                 </button>
               ) : (
-                <span className={`mono ${RT_RUN_LINE}`}>{line}</span>
+                <span className={RT_RUN_LINE}>{line}</span>
               )}
               {error && (
-                <details className={`mono ${RT_RUN_ERROR}`}>
+                <details className={RT_RUN_ERROR}>
                   <summary>{error.summary}</summary>
-                  <pre>{error.full}</pre>
+                  <pre className="font-mono">{error.full}</pre>
                 </details>
               )}
             </div>
