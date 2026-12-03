@@ -56,4 +56,4 @@
 
 ## Consequences
 
-`PtyChildController`'s ring front-trim is `O(chunks)` and may overshoot `scrollbackCap` by one chunk. `writeRecord` in `pty-exit-store.ts` is last-writer-wins across the PTY host and daemon without a lockfile, so concurrent writes can drop a record. `WarmSpare` keeps a single global slot keyed by `cwd` rather than per-worktree pools. `PtyHost.write` logs and swallows write errors while callers still report `delivered: true`.
+`PtyChildController`'s ring front-trim is `O(chunks)` and may overshoot `scrollbackCap` by one chunk. `writeRecord` in `pty-exit-store.ts` does its read-modify-rename under `pty-exits.json.lock` (`acquireSync` from `lockfile.ts`), so the PTY host and the daemon no longer drop each other's records. If a live holder keeps the lock past the 5 s timeout it writes without the lock rather than lose the death record, and it inherits the non-atomic stale-lock takeover recorded in ADR 0010. `WarmSpare` keeps a single global slot keyed by `cwd` rather than per-worktree pools. `PtyHost.write` logs and swallows write errors while callers still report `delivered: true`.

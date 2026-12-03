@@ -19,7 +19,7 @@ import type { DaemonEventBus } from "./event-bus.ts"
 import { GatesStore, defaultGatesStorePath } from "./gates-store.ts"
 import { IssuesStore, defaultIssuesStorePath } from "./issues-store.ts"
 import { NotesStore, defaultNotesStorePath } from "./notes-store.ts"
-import { defaultDeliveriesPath, defaultRowTokensPath } from "./paths.ts"
+import { defaultDeliveriesPath, defaultDispatchesPath, defaultRowTokensPath } from "./paths.ts"
 import { PendingStartsStore, defaultPendingStartsPath } from "./pending-starts-store.ts"
 import { QuotaUsageCache } from "./quota-usage-cache.ts"
 import { RowTokenStore } from "./row-tokens.ts"
@@ -139,7 +139,7 @@ export async function initDaemonStores(
     engineEvents,
     rowTokens,
     tabs,
-    dispatches: new DispatchLedger(bus),
+    dispatches: new DispatchLedger(bus, undefined, defaultDispatchesPath(homeDir)),
     aliases,
     pendingStarts,
     gateway,
@@ -150,6 +150,6 @@ export async function closeDaemonStores(stores: DaemonStores): Promise<void> {
   stores.activity.close()
   stores.rowTokens.close()
   stores.tabs.flush()
-  stores.dispatches.close()
+  await stores.dispatches.close()
   await stores.gateway.close()
 }

@@ -48,6 +48,7 @@ interface InboxFile {
   version: 1
   address: InboxAddress | null
   tokens: InboxToken[]
+  nonces: Record<string, number>
 }
 
 export type InboxVerdict =
@@ -154,9 +155,8 @@ function withId(t: InboxToken): InboxToken {
 }
 
 export class RelayInboxStore {
-  #file: InboxFile = { version: 1, address: null, tokens: [] }
+  #file: InboxFile = { version: 1, address: null, tokens: [], nonces: {} }
   #loaded = false
-  #nonces = new Map<string, number>()
 
   constructor(readonly path: string) {}
 
@@ -168,6 +168,7 @@ export class RelayInboxStore {
         version: 1,
         address: raw.address ?? null,
         tokens: Array.isArray(raw.tokens) ? raw.tokens.map(withId) : [],
+        nonces: raw.nonces && typeof raw.nonces === "object" ? raw.nonces : {},
       }
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") salvageUnreadable(this.path, "relay-inbox-load", err)
@@ -285,9 +286,10 @@ export class RelayInboxStore {
     })
     if (token.expiresAt && Date.parse(token.expiresAt) <= now) return refuse(401, "expired")
     if (Math.abs(now - env.ts * 1000) > MAX_SKEW_MS) return refuse(401, "stale_ts")
-    for (const [n, until] of this.#nonces) if (until <= now) this.#nonces.delete(n)
+    const nonces = this.#file.nonces
+    for (const [n, until] of Object.entries(nonces)) if (!(until > now)) delete nonces[n]
     const nonceKey = `${token.hash}:${env.nonce}`
-    if (this.#nonces.has(nonceKey)) return refuse(401, "replayed_nonce")
+    if (nonceKey in nonces) return refuse(401, "replayed_nonce")
     if (env.text.length > INBOX_TEXT_MAX_CHARS) return refuse(413, "too_large")
     const refill = ((now - token.bucket.at) / 1000) * token.rate
     const tokens = Math.min(token.burst, token.bucket.tokens + refill)
@@ -300,7 +302,7 @@ export class RelayInboxStore {
     if (token.daily !== undefined && count >= token.daily) return refuse(429, "daily_limit")
     token.bucket = { tokens: tokens - 1, at: now }
     token.day = { date, count: count + 1 }
-    this.#nonces.set(nonceKey, now + 2 * MAX_SKEW_MS)
+    nonces[nonceKey] = now + 2 * MAX_SKEW_MS
     return { ok: true, token, text: env.text, agent }
   }
 }
