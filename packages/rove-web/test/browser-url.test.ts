@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test"
-import { canFrame, elidePath, frameNote, isLoopbackHost, normalizePath, normalizeUrl } from "../src/browser-url.ts"
+import {
+  canFrame,
+  elidePath,
+  frameNote,
+  isLoopbackHost,
+  loopbackPort,
+  normalizePath,
+  normalizeUrl,
+} from "../src/browser-url.ts"
 
 const local = { origin: "http://127.0.0.1:7961", hostname: "127.0.0.1" }
 const remote = { origin: "https://rove.example.com", hostname: "rove.example.com" }
@@ -67,6 +75,23 @@ describe("canFrame", () => {
   test("the page's own origin is never framed", () => {
     expect(canFrame("http://127.0.0.1:7961/x", local)).toBe("self")
     expect(canFrame("https://rove.example.com/", remote)).toBe("self")
+  })
+
+  test("remote http loopback addresses route through proxy when enabled, while https loopback stays remote", () => {
+    expect(canFrame("http://localhost:3430/", remote, false, false, true)).toBe("proxy")
+    expect(canFrame("http://127.0.0.1:5173/app", remote, false, false, true)).toBe("proxy")
+    expect(canFrame("https://localhost:8443/", remote, false, false, true)).toBe("remote")
+    expect(canFrame("http://localhost:3430/", local, true, false, true)).toBe("yes")
+    expect(canFrame("http://example.com/", remote, false, false, true)).toBe("unreachable")
+  })
+})
+
+describe("loopbackPort", () => {
+  test("extracts port for loopback addresses and returns null elsewhere", () => {
+    expect(loopbackPort("http://localhost:3430/dashboard")).toBe(3430)
+    expect(loopbackPort("http://127.0.0.1/")).toBe(80)
+    expect(loopbackPort("https://example.com:3430/")).toBeNull()
+    expect(loopbackPort("not a url")).toBeNull()
   })
 })
 

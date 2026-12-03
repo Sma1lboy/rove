@@ -40,6 +40,7 @@ export const OPS = [
   "transcript.unsubscribe",
   "phone.list",
   "phone.forget",
+  "browser.proxyGrant",
 ] as const
 
 export type Op = (typeof OPS)[number]

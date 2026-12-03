@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { mkdirSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { build } from "vite"
 
 await build({
@@ -21,6 +21,8 @@ const csp = [
   "img-src data: blob:",
   "media-src data: blob:",
   "connect-src 'self' ws: wss:",
+  "worker-src 'self'",
+  "frame-src 'self' https:",
   "base-uri 'none'",
   "form-action 'none'",
 ].join("; ")
@@ -79,4 +81,5 @@ const html = `<!doctype html>
 `
 mkdirSync("dist/relay", { recursive: true })
 writeFileSync("dist/relay/index.html", html)
+if (existsSync("public/sw.js")) copyFileSync("public/sw.js", "dist/relay/sw.js")
 console.log(`dist/relay/index.html ${(html.length / 1024).toFixed(1)} kB`)

@@ -5,6 +5,7 @@ import type { CredentialSockets } from "./credential-sockets.ts"
 import type { DispatchFeed } from "./dispatch-feed.ts"
 import type { EngineEventFeed } from "./engine-events.ts"
 import type { TaskFeed } from "./feed.ts"
+import type { LocalPortProxy, ProxyWsConn } from "./local-proxy.ts"
 import type { NoticeFeed } from "./notices.ts"
 import type { BridgeApi, OpTable } from "./ops/types.ts"
 import type { PanelFeed } from "./panels.ts"
@@ -59,7 +60,10 @@ export interface BridgeDeps {
   readonly publicHost?: string | null
   readonly push?: Pick<PushHub, "publicKey" | "subscribe" | "unsubscribe" | "subscribed" | "setVisible">
   readonly tokenInQuery?: boolean
+  readonly localProxy?: LocalPortProxy
 }
+
+export type SocketConn = Conn | ProxyWsConn
 
 export interface Conn {
   readonly peer: Peer

@@ -8,6 +8,7 @@ import { WEB_SUBPROTOCOL, offersWebSubprotocol } from "./auth.ts"
 import { computerName } from "./computer-name.ts"
 import { taskPusher } from "./feed.ts"
 import { dismissHitsOnlyGates } from "./gates.ts"
+import { LocalPortProxy, type ProxyWsConn } from "./local-proxy.ts"
 import { newTabRequest } from "./new-tab.ts"
 import { oneOf } from "./ops/args.ts"
 import { AREA_OPS } from "./ops/index.ts"
@@ -29,7 +30,7 @@ import {
   str,
 } from "./protocol.ts"
 import { routineHook } from "./routine-hook.ts"
-import type { BridgeDeps, Conn } from "./server-types.ts"
+import type { BridgeDeps, Conn, SocketConn } from "./server-types.ts"
 import { authOp } from "./sign-in.ts"
 import { type AttachResult, TerminalForwarder } from "./terminal.ts"
 import { serveThemeBundle } from "./theme-bundle.ts"
@@ -39,7 +40,12 @@ export type { BridgeDeps } from "./server-types.ts"
 
 const ENGINES_LIST_CACHE_MS = 2_000
 
-async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request): Promise<unknown> {
+async function handle(
+  deps: BridgeDeps,
+  localProxy: LocalPortProxy,
+  ws: ServerWebSocket<Conn>,
+  req: Request,
+): Promise<unknown> {
   const { ops } = deps
   const a = req.args
   const conn = ws.data
@@ -72,7 +78,13 @@ async function handle(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Request)
         host: osHostname(),
         name: computerName(),
         peer: conn.peer,
+        localProxy: true,
       }
+    case "browser.proxyGrant": {
+      const port = optInt(a, "port", 1, 65535)
+      if (port === undefined) throw new BridgeError("BAD_ARGS", "port must be an integer in 1..65535")
+      return localProxy.grant(conn.credential, port)
+    }
     case "api.invoke": {
       if (!deps.invoke) throw new BridgeError("UNKNOWN_OP", "this bridge does not serve verbs")
       const verb = str(a, "verb")
@@ -293,7 +305,12 @@ function requirePush(deps: BridgeDeps): NonNullable<BridgeDeps["push"]> {
   return deps.push
 }
 
-async function onMessage(deps: BridgeDeps, ws: ServerWebSocket<Conn>, raw: string): Promise<void> {
+async function onMessage(
+  deps: BridgeDeps,
+  localProxy: LocalPortProxy,
+  ws: ServerWebSocket<Conn>,
+  raw: string,
+): Promise<void> {
   let req: Request
   const area = deps.areaOps ?? AREA_OPS
   try {
@@ -304,7 +321,7 @@ async function onMessage(deps: BridgeDeps, ws: ServerWebSocket<Conn>, raw: strin
     return
   }
   try {
-    ws.send(responseOk(req.id, await handle(deps, ws, req)))
+    ws.send(responseOk(req.id, await handle(deps, localProxy, ws, req)))
   } catch (err) {
     const code = err instanceof BridgeError ? err.code : "INTERNAL"
     const detail = err instanceof BridgeError ? err.detail : undefined
@@ -312,10 +329,15 @@ async function onMessage(deps: BridgeDeps, ws: ServerWebSocket<Conn>, raw: strin
   }
 }
 
+function isProxyWs(ws: ServerWebSocket<SocketConn>): ws is ServerWebSocket<ProxyWsConn> {
+  return "kind" in ws.data && ws.data.kind === "proxy"
+}
+
 let nextViewer = 0
 
-export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; port: number }): Server<Conn> {
-  return Bun.serve<Conn, never>({
+export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; port: number }): Server<SocketConn> {
+  const localProxy = deps.localProxy ?? new LocalPortProxy({ log: deps.log })
+  const srv = Bun.serve<SocketConn, never>({
     hostname: listen.hostname,
     port: listen.port,
     maxRequestBodySize: 2 * 1024 * 1024,
@@ -348,6 +370,21 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
         const bundle = await serveThemeBundle(req)
         if (bundle) return bundle
       }
+      const relayed = deps.tokenInQuery === true
+      const proxied = localProxy.resolveRequest(req, {
+        publicHost: deps.publicHost,
+        allowRefererFallback: !upgrade && !relayed,
+        relayed,
+      })
+      if (proxied instanceof Response) return proxied
+      if (proxied !== null) {
+        if (upgrade) {
+          const up = localProxy.prepareWebSocket(req, proxied, { relayed })
+          if (server.upgrade(req, { data: up.data, headers: up.headers })) return undefined
+          return new Response("proxy websocket upgrade failed\n", { status: 400 })
+        }
+        return localProxy.handleHttp(req, proxied, { relayed })
+      }
       if (!upgrade && deps.web) {
         const file = await serveWebFile(deps.web, req)
         if (file) return file
@@ -379,45 +416,64 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
     },
     websocket: {
       open(ws) {
-        deps.sockets?.add(ws)
-        ws.data.unsubscribeNotices = deps.notices?.subscribe((n) => ws.send(pushEvent("notice", n))) ?? null
-        ws.data.unsubscribePrompts = deps.prompts?.subscribe((p) => ws.send(pushEvent("prompt", p))) ?? null
-        ws.data.unsubscribePanels = deps.panels?.subscribe((p) => ws.send(pushEvent("panel", p))) ?? null
-        ws.data.unsubscribeEngineEvents =
-          deps.engineEvents?.subscribe((e) => ws.send(pushEvent("engine.event", e))) ?? null
+        if (isProxyWs(ws)) {
+          localProxy.openProxySocket(ws)
+          return
+        }
+        const client = ws as ServerWebSocket<Conn>
+        deps.sockets?.add(client)
+        client.data.unsubscribeNotices = deps.notices?.subscribe((n) => client.send(pushEvent("notice", n))) ?? null
+        client.data.unsubscribePrompts = deps.prompts?.subscribe((p) => client.send(pushEvent("prompt", p))) ?? null
+        client.data.unsubscribePanels = deps.panels?.subscribe((p) => client.send(pushEvent("panel", p))) ?? null
+        client.data.unsubscribeEngineEvents =
+          deps.engineEvents?.subscribe((e) => client.send(pushEvent("engine.event", e))) ?? null
         if (deps.mods) {
-          ws.send(pushEvent("mods", { panes: deps.mods.current() }))
-          ws.data.unsubscribeMods = deps.mods.subscribe((panes) => ws.send(pushEvent("mods", { panes })))
+          client.send(pushEvent("mods", { panes: deps.mods.current() }))
+          client.data.unsubscribeMods = deps.mods.subscribe((panes) => client.send(pushEvent("mods", { panes })))
         }
         if (deps.dispatches) {
           const now = deps.dispatches.current()
-          if (now) ws.send(pushEvent("dispatch", now))
-          ws.data.unsubscribeDispatches = deps.dispatches.subscribe((snapshot) =>
-            ws.send(pushEvent("dispatch", snapshot)),
+          if (now) client.send(pushEvent("dispatch", now))
+          client.data.unsubscribeDispatches = deps.dispatches.subscribe((snapshot) =>
+            client.send(pushEvent("dispatch", snapshot)),
           )
         }
       },
       maxPayloadLength: 8 * 1024 * 1024,
       message(ws, message) {
-        void onMessage(deps, ws, typeof message === "string" ? message : message.toString("utf8"))
+        if (isProxyWs(ws)) {
+          localProxy.messageProxySocket(ws, message)
+          return
+        }
+        void onMessage(
+          deps,
+          localProxy,
+          ws as ServerWebSocket<Conn>,
+          typeof message === "string" ? message : message.toString("utf8"),
+        )
       },
-      close(ws) {
-        deps.sockets?.remove(ws)
-        deps.phones?.seen(ws.data.credential)
-        deps.rowStatus?.setViewing(ws.data.viewer, null, null)
-        deps.push?.setVisible(ws.data.viewer, false)
-        ws.data.unsubscribeTasks?.()
-        ws.data.unsubscribeTabs?.()
-        ws.data.unsubscribeNotices?.()
-        ws.data.unsubscribeMods?.()
-        ws.data.unsubscribePrompts?.()
-        ws.data.unsubscribeDispatches?.()
-        ws.data.unsubscribePanels?.()
-        ws.data.unsubscribeEngineEvents?.()
-        for (const unsub of ws.data.transcriptSubs.values()) unsub()
-        ws.data.transcriptSubs.clear()
-        ws.data.terminal?.dispose()
-        for (const pending of ws.data.machineTerminals.values()) {
+      close(ws, code, reason) {
+        if (isProxyWs(ws)) {
+          localProxy.closeProxySocket(ws, code, reason)
+          return
+        }
+        const client = ws as ServerWebSocket<Conn>
+        deps.sockets?.remove(client)
+        deps.phones?.seen(client.data.credential)
+        deps.rowStatus?.setViewing(client.data.viewer, null, null)
+        deps.push?.setVisible(client.data.viewer, false)
+        client.data.unsubscribeTasks?.()
+        client.data.unsubscribeTabs?.()
+        client.data.unsubscribeNotices?.()
+        client.data.unsubscribeMods?.()
+        client.data.unsubscribePrompts?.()
+        client.data.unsubscribeDispatches?.()
+        client.data.unsubscribePanels?.()
+        client.data.unsubscribeEngineEvents?.()
+        for (const unsub of client.data.transcriptSubs.values()) unsub()
+        client.data.transcriptSubs.clear()
+        client.data.terminal?.dispose()
+        for (const pending of client.data.machineTerminals.values()) {
           pending.then(
             (forwarder) => forwarder.dispose(),
             () => {},
@@ -426,4 +482,6 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
       },
     },
   })
+  localProxy.blockPort(srv.port)
+  return srv
 }

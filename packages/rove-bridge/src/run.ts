@@ -32,6 +32,7 @@ import { EngineEventFeed } from "./engine-events.ts"
 import { TaskFeed } from "./feed.ts"
 import { startInboxAgent } from "./inbox-agent.ts"
 import { LOCAL_CREDENTIAL, plainLocalRun } from "./local-access.ts"
+import { LocalPortProxy } from "./local-proxy.ts"
 import { NoticeFeed } from "./notices.ts"
 import { createBridgeApi } from "./ops/api.ts"
 import { machineStore } from "./ops/machines.ts"
@@ -157,6 +158,11 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     mkdirSync(dir, { recursive: true })
     copyFileSync(shell, join(dir, "index.html"))
     console.log(`wrote ${join(dir, "index.html")}`)
+    const sw = join(opts.web.root, "relay", "sw.js")
+    if (existsSync(sw)) {
+      copyFileSync(sw, join(dir, "sw.js"))
+      console.log(`wrote ${join(dir, "sw.js")}`)
+    }
     return
   }
   if (args.action === "set-password" || args.action === "clear-password" || args.action === "unlock") {
@@ -328,15 +334,24 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
         configPath: join(bridgeDir, "config.json"),
         plain: plainLocalRun(args),
         leaveOpen: () => {
+          localProxy.revokeCredential(LOCAL_CREDENTIAL)
           setTimeout(() => sockets.closeCredential(LOCAL_CREDENTIAL), 1000)
           return addDevice(devicesPath, loginDeviceName(devicesPath, new Date()))
         },
       })
     : null
+  const localProxy = new LocalPortProxy({
+    credentialValid: (credential) =>
+      credential === sharedCredential(sharedToken) ||
+      (credential === LOCAL_CREDENTIAL && signIn?.mode() === "open") ||
+      listDevices(devicesPath).some((d) => d.name === credential),
+    log: (line) => console.error(line),
+  })
   let relay: { code: string; server: string } | null = null
   const deps: BridgeDeps = {
     token: sharedToken,
     sockets,
+    localProxy,
     ops,
     feed,
     notices,
@@ -365,7 +380,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
       })
       return { link, device, server: relay.server }
     },
-    phones: pairedPhones(devicesPath, sockets),
+    phones: pairedPhones(devicesPath, sockets, (device) => localProxy.revokeCredential(device)),
     openPty: () => new RoveDaemonClient(ptySocket),
     openMachinePty: async (alias) => {
       const entry = requireMachine(alias)
@@ -401,6 +416,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
             trustForwardedIp: args.preset === "cf" || (args.preset === "none" && args.publicHost !== null),
             log: (line) => console.error(line),
             onRevoked: (device) => {
+              localProxy.revokeCredential(device)
               const closed = sockets.closeCredential(device)
               if (closed > 0) console.error(`[rove-bridge] closed ${closed} socket(s) of signed-out device ${device}`)
             },
