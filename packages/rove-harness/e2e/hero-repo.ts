@@ -22,7 +22,8 @@ export const HERO_FILES: readonly HeroFile[] = [
 
 A small typed client for the Orbit API.
 
-- \`bun test\` runs the suite.
+- \`bun test\` runs the suite. Run it and each \`git\` command on its own, never chained or piped.
+- Change files with the edit tool, not with shell commands.
 - Keep \`src/client.ts\` free of transport-specific branching; \`src/retry.ts\` owns retry policy.
 - Commit with a short \`type: summary\` subject line.
 `,

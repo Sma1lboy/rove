@@ -1,4 +1,3 @@
-
 import { existsSync } from "node:fs"
 import { readFile, rename, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -84,6 +83,7 @@ for (const seed of SEEDS) {
   await trustFolder(worktree.worktreePath)
   console.log(`[hero] starting: ${seed.title} → ${worktree.worktreePath}`)
   heroApi(["send", "--task-id", created.taskId, "--prompt", seed.prompt])
+  heroApi(["engine-report", "--task-id", created.taskId, "--tab", "tab-1", "--kind", "turn-start"])
   pending.push({ id: created.taskId, seed })
 }
 
