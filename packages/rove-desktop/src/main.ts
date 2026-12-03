@@ -104,6 +104,12 @@ function lockDown(origin: string): void {
   }
 }
 
+const WIN_OVERLAY_CSS = `
+.app::before { content: ""; position: absolute; inset: 0 0 auto; height: 34px; pointer-events: none; -webkit-app-region: drag; }
+:is(button, a, input, select, textarea, [role="button"], [contenteditable]) { -webkit-app-region: no-drag; }
+:is(.workspace, .side-col:not(:first-child)) { padding-top: 34px !important; }
+`
+
 function createWindow(started: Started): void {
   const bounds = savedBounds()
   win = new BrowserWindow({
@@ -115,7 +121,12 @@ function createWindow(started: Started): void {
     show: false,
     ...(process.platform === "darwin"
       ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 14, y: 13 } }
-      : { autoHideMenuBar: false }),
+      : process.platform === "win32"
+        ? {
+            titleBarStyle: "hidden" as const,
+            titleBarOverlay: { color: "#00000000", symbolColor: "#a8a499", height: 34 },
+          }
+        : { autoHideMenuBar: false }),
     webPreferences: {
       preload: join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -132,6 +143,9 @@ function createWindow(started: Started): void {
   const fallback = setTimeout(() => win?.show(), 5_000)
   win.once("closed", () => clearTimeout(fallback))
   win.webContents.on("did-fail-load", (_event, code, description) => log(`page failed to load: ${code} ${description}`))
+  if (process.platform === "win32") {
+    win.webContents.on("dom-ready", () => void win?.webContents.insertCSS(WIN_OVERLAY_CSS))
+  }
   if (process.platform === "darwin") {
     const markShell = () => {
       const shell = win?.isFullScreen() ? "mac-full" : "mac-inset"
