@@ -1,19 +1,21 @@
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { chatSidebar, setChatSidebar } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { type Mode, themeFor, themesFor } from "./prefs-theme.ts"
+import { type Mode, fontFamilyFor, resolveFontFamily, themeFor, themesFor } from "./prefs-theme.ts"
 import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
 import { RAIL_GROUPS, RAIL_GROUP_LABEL, type RailGroup, railGroup, setRailGroup } from "./rail-group.ts"
 import { ts } from "./settings-copy.ts"
-import { RunningTitleSample, StatusMarkSample, WorkingBorderSample } from "./settings-preview.tsx"
-import { Choice, Group, Toggle } from "./settings-rows.tsx"
+import { FontSample, RunningTitleSample, StatusMarkSample, WorkingBorderSample } from "./settings-preview.tsx"
+import { Choice, Group, Row, Toggle } from "./settings-rows.tsx"
 import { ThemeGallery } from "./settings-theme-gallery.tsx"
 import { STATUS_MARKS, type StatusMarkStyle, setStatusMarkStyle, useStatusMarkStyle } from "./status-mark.ts"
 import { useStore } from "./store.ts"
 import { useMode } from "./task-colors.ts"
 import { ThemePackageNotes } from "./theme-package/settings-errors.tsx"
+import { Button } from "./ui/button.tsx"
 import { Segmented } from "./ui/segmented.tsx"
+import { SETTINGS_FONT_INPUT, SETTINGS_FONT_WRAP, SETTINGS_SEARCH_CLEAR } from "./ui/settings.ts"
 
 const CHOICE_LABEL: Partial<Record<PrefKey, Record<string, string>>> = {
   themeMode: { dark: "appearance.modeDark", light: "appearance.modeLight", auto: "appearance.modeAuto" },
@@ -48,6 +50,71 @@ const STATUS_GLYPHS: readonly Prefs["statusGlyph"][] = ["dots", "moon"]
 type EnumKey = keyof typeof CHOICE_LABEL & PrefKey
 type FlagKey = "taskColors" | "colorblind"
 
+function FontRow(props: {
+  client: AppModel["client"]
+  prefKey: "monoFont" | "uiFont"
+  kind: "mono" | "ui"
+  settingId: string
+  label: string
+  hint: string
+  placeholder: string
+  themeFont: string | null
+}) {
+  const saved = usePrefs().prefs[props.prefKey]
+  const [draft, setDraft] = useState(saved)
+  useEffect(() => setDraft(saved), [saved])
+  const commit = (raw: string) => {
+    const next = raw.trim()
+    if (next !== saved) void setPref(props.client, props.prefKey, next)
+    else setDraft(saved)
+  }
+  const effective = resolveFontFamily(draft, props.themeFont)
+  return (
+    <Row
+      settingId={props.settingId}
+      label={props.label}
+      hint={props.hint}
+      sample={<FontSample kind={props.kind} family={effective} />}
+    >
+      <div className={SETTINGS_FONT_WRAP}>
+        <input
+          className={SETTINGS_FONT_INPUT}
+          value={draft}
+          spellCheck={false}
+          autoComplete="off"
+          placeholder={props.placeholder}
+          aria-label={props.label}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => commit(draft)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault()
+              e.currentTarget.blur()
+            } else if (e.key === "Escape" && draft !== saved) {
+              e.stopPropagation()
+              setDraft(saved)
+            }
+          }}
+        />
+        {draft.length > 0 && (
+          <Button
+            variant="row"
+            className={SETTINGS_SEARCH_CLEAR}
+            aria-label={t("settings.appearance.fontClear")}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setDraft("")
+              commit("")
+            }}
+          >
+            ×
+          </Button>
+        )}
+      </div>
+    </Row>
+  )
+}
+
 export function AppearanceSection({ model }: { model: AppModel }) {
   const { client } = model
   const state = usePrefs()
@@ -59,6 +126,7 @@ export function AppearanceSection({ model }: { model: AppModel }) {
   const auto = state.prefs.themeMode === "auto"
   const [editing, setEditing] = useState<Mode | null>(null)
   const slot: Mode = auto ? (editing ?? shown) : shown
+  const themeFont = fontFamilyFor(state.themes, themeFor(state.prefs, shown))
 
   const choice = (key: EnumKey, label: string, hint?: string, sample?: ReactNode) => (
     <Choice
@@ -113,6 +181,32 @@ export function AppearanceSection({ model }: { model: AppModel }) {
           }
         />
         <ThemePackageNotes model={model} />
+      </Group>
+      <Group title={t("settings.appearance.groupFonts")}>
+        <FontRow
+          client={client}
+          prefKey="monoFont"
+          kind="mono"
+          settingId="appearance.monoFont"
+          label={t("settings.appearance.monoFont")}
+          hint={t("settings.appearance.monoFontNote")}
+          placeholder={
+            themeFont
+              ? t("settings.appearance.fontThemePlaceholder", { font: themeFont })
+              : t("settings.appearance.monoFontPlaceholder")
+          }
+          themeFont={themeFont}
+        />
+        <FontRow
+          client={client}
+          prefKey="uiFont"
+          kind="ui"
+          settingId="appearance.uiFont"
+          label={t("settings.appearance.uiFont")}
+          hint={t("settings.appearance.uiFontNote")}
+          placeholder={t("settings.appearance.uiFontPlaceholder")}
+          themeFont={null}
+        />
       </Group>
       <Group title={t("settings.appearance.groupColours")}>
         {choice("focusAccent", "general.focusAccent", ts("general.focusAccentHint"))}

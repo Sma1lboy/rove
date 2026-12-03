@@ -101,6 +101,7 @@ const RAIL_GROUPS = ["project", "state", "latest"] as const
 const WORKSPACE_GROUPS = ["project", "state"] as const
 const MAX_RAIL_VIEWS = 200
 const MAX_VIEW_KEY = 512
+const MAX_FONT_FAMILY = 200
 const STATUS_GLYPHS = ["dots", "moon"] as const
 const oneOf =
   (choices: readonly string[], fallback: string) =>
@@ -200,6 +201,40 @@ const themePref = (mode: ThemeMode): PrefDef => ({
   write: ((v: string) => ({ [THEME_PICK_KEYS[mode]]: v })) as Shared["write"],
 })
 
+function hasBadFontChars(value: string): boolean {
+  if (/[;{}]/.test(value)) return true
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i)
+    if (code < 0x20 || code === 0x7f) return true
+  }
+  return false
+}
+
+function normalizeFontFamily(raw: unknown): string {
+  if (typeof raw !== "string") return ""
+  const trimmed = raw.trim()
+  return trimmed.length <= MAX_FONT_FAMILY && !hasBadFontChars(trimmed) ? trimmed : ""
+}
+
+function checkFontFamily(name: string, raw: unknown): string {
+  if (typeof raw !== "string") throw new BridgeError("BAD_ARGS", `${name} must be a string`)
+  const trimmed = raw.trim()
+  if (trimmed.length > MAX_FONT_FAMILY) {
+    throw new BridgeError("BAD_ARGS", `${name} must be at most ${MAX_FONT_FAMILY} characters`)
+  }
+  if (hasBadFontChars(trimmed)) {
+    throw new BridgeError("BAD_ARGS", `${name} must not contain control characters or ; { }`)
+  }
+  return trimmed
+}
+
+const fontPref = (key: string): PrefDef => ({
+  kind: "custom",
+  read: (s) => normalizeFontFamily(s[key]),
+  check: checkFontFamily,
+  write: ((v: string) => ({ [key]: v || undefined })) as Shared["write"],
+})
+
 const text = (raw: unknown): string => (typeof raw === "string" ? raw.trim() : "")
 
 function worktreeKind(state: StateSnapshot): WorktreeBaseKind {
@@ -254,6 +289,8 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   statusMarkNoticeSeen: bool(STATUS_MARK_NOTICE_KEY, false),
   statusGlyph: choice("appearance.statusGlyph", STATUS_GLYPHS, oneOf(STATUS_GLYPHS, "dots")),
   sessionWave: bool("appearance.sessionWave", true),
+  monoFont: fontPref("appearance.monoFont"),
+  uiFont: fontPref("appearance.uiFont"),
   railSort: choice("web.rail.sort", RAIL_SORTS, oneOf(RAIL_SORTS, "recent")),
   railGroup: choice("web.rail.group", RAIL_GROUPS, oneOf(RAIL_GROUPS, "project")),
   railViews: {

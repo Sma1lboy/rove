@@ -23,6 +23,8 @@ export interface Prefs {
   readonly statusMarkNoticeSeen: boolean
   readonly statusGlyph: "dots" | "moon"
   readonly sessionWave: boolean
+  readonly monoFont: string
+  readonly uiFont: string
   readonly railSort: SortMode
   readonly railGroup: "project" | "state" | "latest"
   readonly railViews: WorkspaceViews
@@ -112,6 +114,8 @@ const DEFAULTS: Prefs = {
   statusMarkNoticeSeen: true,
   statusGlyph: "dots",
   sessionWave: true,
+  monoFont: "",
+  uiFont: "",
   railSort: "recent",
   railGroup: "project",
   railViews: {},
@@ -162,7 +166,7 @@ syncLocale(prefsStore.get().prefs)
 function accept(reply: PrefsReply): void {
   const next: PrefsState = {
     loaded: true,
-    prefs: reply.prefs,
+    prefs: { ...DEFAULTS, ...reply.prefs },
     options: reply.options,
     info: reply.info,
     themes: reply.themes,

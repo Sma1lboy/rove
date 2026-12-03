@@ -59,6 +59,8 @@
       "statusMarkNoticeSeen": true,
       "statusGlyph": "dots",
       "sessionWave": true,
+      "monoFont": "",
+      "uiFont": "",
       "railSort": "recent",
       "railGroup": "project",
       "railViews": {},
