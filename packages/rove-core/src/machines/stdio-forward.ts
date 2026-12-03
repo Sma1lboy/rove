@@ -16,9 +16,14 @@ import { PreambleStripper } from "./relay-preamble.ts"
 
 export function useStdioTransport(
   platform: NodeJS.Platform = process.platform,
-  machine: Pick<MachineConfig, "sockets" | "roveBin"> = {},
+  machine: Pick<MachineConfig, "sockets" | "roveBin" | "sandbox"> = {},
 ): boolean {
-  return platform === "win32" || process.env.ROVE_MACHINE_TRANSPORT === "stdio" || isWindowsMachine(machine)
+  return (
+    platform === "win32" ||
+    process.env.ROVE_MACHINE_TRANSPORT === "stdio" ||
+    isWindowsMachine(machine) ||
+    machine.sandbox !== undefined
+  )
 }
 
 export function relayCommand(

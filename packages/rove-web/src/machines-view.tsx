@@ -20,6 +20,7 @@ export interface MachineRow {
   readonly version: string | null
   readonly reason?: string | null
   readonly behind?: boolean
+  readonly sandbox?: boolean
 }
 
 const POLL_MS = 10_000

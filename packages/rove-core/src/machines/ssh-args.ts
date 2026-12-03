@@ -28,6 +28,10 @@ function controlPath(alias: string, home = homeDir()): string {
   return join(machineSocketDir(alias, home), "cm")
 }
 
+export function sandboxExecShim(alias: string, home = homeDir()): string {
+  return join(home, ".rove", "machines", alias, "exec")
+}
+
 export function hubKeyPath(home = homeDir()): string {
   return join(home, ".rove", "ssh", "hub_ed25519")
 }
@@ -44,6 +48,7 @@ export function machineSshArgs(
   config: MachineConfig,
   opts: { readonly home?: string; readonly batch?: boolean; readonly mux?: boolean } = {},
 ): string[] {
+  if (config.sandbox) return [sandboxExecShim(alias, opts.home), config.sandbox.id]
   const argv = ["ssh"]
   if (opts.batch !== false) argv.push("-o", "BatchMode=yes")
   if (opts.mux !== false && process.platform !== "win32") {

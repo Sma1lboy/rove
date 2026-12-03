@@ -15,6 +15,7 @@ import {
   ComposerNote,
   MachineChip,
   remoteEmpty,
+  spawnInSandbox,
   spawnOnMachine,
   startError,
   useRemotePlain,
@@ -223,6 +224,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
     setBusy(true)
     const text = badges.expand(prompt)
     const first = withRefs(text.trim(), await ready())
+    if (at_.sandbox) setProgress(t("newSession.startingSandbox"))
     try {
       const list = toClone ? [await cloneInto(toClone)] : repos
       const fresh = await Promise.all(list.map((path) => model.client.request<ProbeResult>("repo.probe", { path })))
@@ -235,7 +237,8 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
       const request = model.client.request.bind(model.client)
       const picked = list.map((path, i) => ({ repo: fresh[i]?.repo ?? path, baseRef: bases[path] ?? "" }))
       const checkout = (list.length === 1 && !worktree) || plainNow ? (picked[0]?.repo ?? "") : null
-      if (sh.on) {
+      if (at_.sandbox) created = await spawnInSandbox(model, primary, remoteBase, engineId, first, modelValue)
+      else if (sh.on) {
         const place = ungrouped ? null : (checkout ?? { repos: picked, branch: branchName.trim() })
         created = await startShell(request, place, text)
       } else if (ungrouped) created = await startUngrouped(request, engineId, first, modelValue)
@@ -371,8 +374,8 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         </div>
         <div ref={bar} className={C.BAR}>
           <div className={C.BAR_GROUP}>
-            {machines.length > 0 && (
-              <MachineChip machines={machines} value={at_.auto ? AUTO : machine} onPick={pickMachine} />
+            {(machines.length > 0 || at_.e2b) && (
+              <MachineChip machines={machines} e2b={at_.e2b} value={at_.picked} onPick={pickMachine} />
             )}
             <ChipPopover
               field="repo"
@@ -441,8 +444,8 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
               )}
             </ChipPopover>
             <BranchChips
-              remote={remote}
-              remotePick={remotePick}
+              remote={remote || at_.sandbox}
+              remotePick={at_.sandbox ? (primary ? { ref: primary, clone: true } : null) : remotePick}
               remoteBase={remoteBase}
               onRemoteBase={setRemoteBase}
               remoteWorktree={

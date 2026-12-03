@@ -22,9 +22,8 @@ import { ApiError, type VerbContext, helpStep } from "./types.ts"
 const LOCAL_ONLY = ["count", "agents", "fork", "workspace", "isolate-in", "worktree-only", "tier"]
 const NEW_WORKTREE_FLAGS = ["branch", "base-branch", "clone", "allow-fork"]
 
-export async function addOnMachine(ctx: VerbContext, alias: string): Promise<unknown> {
+export function checkAddOnMachine(ctx: VerbContext): void {
   const { args } = ctx
-  const daemon = daemonOf(ctx)
   const inPlace = args.bool("no-worktree")
   const clash = [...LOCAL_ONLY, ...(inPlace ? NEW_WORKTREE_FLAGS : [])].find((flag) => args.str(flag) !== undefined)
   const repos = args.list("repo")
@@ -43,6 +42,15 @@ export async function addOnMachine(ctx: VerbContext, alias: string): Promise<unk
       helpStep("add"),
     )
   }
+}
+
+export async function addOnMachine(ctx: VerbContext, alias: string, forced: ApiParams = {}): Promise<unknown> {
+  checkAddOnMachine(ctx)
+  const { args } = ctx
+  const daemon = daemonOf(ctx)
+  const inPlace = args.bool("no-worktree")
+  const repos = args.list("repo")
+  const prompt = args.promptText()
   const entry = requireMachine(alias)
   const title = args.str("title") || (prompt ? deriveTitleFromPrompt(prompt) : "")
   const pass = (flag: string): ApiParams => {
@@ -55,6 +63,7 @@ export async function addOnMachine(ctx: VerbContext, alias: string): Promise<unk
     "worktree-only": true,
     ...(title ? { title } : {}),
     ...NEW_WORKTREE_FLAGS.reduce<ApiParams>((acc, flag) => Object.assign(acc, pass(flag)), {}),
+    ...forced,
   })
   const { there, shared } = placed
   const undo = async () => {
