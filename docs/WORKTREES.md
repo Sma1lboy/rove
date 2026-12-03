@@ -132,7 +132,10 @@ still refused at the delete, offering the two-stage force flow below. That is
 the gate working: the badge reports what git reports, and the refusal names the
 paths git will not.
 
-The `rove` badge describes where the directory lives. **Adoption** describes
+The `rove` badge describes where the directory lives: a worktree root Rove
+made for this project (`<base>/<repo-name>-<hash>/<slug>`, under any
+`worktree.basePath` you have used, current or earlier) or a repo-local
+`.rove/worktrees`. **Adoption** describes
 whether Rove has a Task for that worktree. Either a Rove-managed or external
 worktree can be adopted through New session → Adopt Worktree or `rove adopt`.
 Only an adopted/tracked worktree can use the page's Land action.
@@ -331,8 +334,8 @@ ref in the owning repo.
 One force path takes no snapshot, because it cannot: a directory whose git
 repo is unreachable at all. Snapshotting runs `git` inside the worktree, and
 reaching that path means there is no repo to run it in. `--force` there is a
-plain delete of a directory under a Rove worktrees root, with nothing to
-recover afterwards.
+plain delete of a directory under a Rove worktrees root (including a root
+from an earlier `worktree.basePath`), with nothing to recover afterwards.
 
 Files matched by `.gitignore` are included too, but only up to 64 MB per
 top-level entry. That threshold is the whole rule: a gitignored note or

@@ -250,4 +250,18 @@ describe("GitWorktreeManager.listAll (KOB-256)", () => {
     expect(managedOnly.some((w) => w.branch === "ext-branch")).toBe(false)
     void managed
   })
+
+  test("a worktree made before worktree.basePath moved stays Rove-managed", async () => {
+    const state = path.join(tmpRoot, "home", ".config", "rove", "state.json")
+    const setBase = (base: string) => {
+      fs.mkdirSync(path.dirname(state), { recursive: true })
+      fs.writeFileSync(state, JSON.stringify({ "worktree.basePath": path.join(tmpRoot, base) }))
+    }
+    const mgr = new GitWorktreeManager()
+    setBase("old-root")
+    await mgr.createForTask({ repo, slug: "before-move", branch: "rove/before-move" })
+    setBase("new-root")
+    const all = await mgr.listAll(repo)
+    expect(all.find((w) => w.branch === "rove/before-move")?.roveManaged).toBe(true)
+  })
 })
