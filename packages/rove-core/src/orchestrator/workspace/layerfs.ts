@@ -156,8 +156,8 @@ export class LayerfsBackend implements WorkspaceBackend {
     try {
       s.container = await this.containerOf(project, sandbox)
       await this.mount(s, dir)
-      await this.inSandbox(s, dir, "git", "checkout", "-q", "-b", spec.branch, ...(spec.baseRef ? [spec.baseRef] : []))
-      s.gitBase = (await this.inSandbox(s, dir, "git", "rev-parse", "HEAD")).trim()
+      s.gitBase = await this.carryBase(s, dir, spec.repo, spec.baseRef ?? "HEAD")
+      await this.inSandbox(s, dir, "git", "checkout", "-q", "-b", spec.branch, s.gitBase)
       const reap = [
         "docker",
         "exec",
@@ -180,6 +180,26 @@ export class LayerfsBackend implements WorkspaceBackend {
       throw err
     }
     return { backend: this.id, path: dir, ref: `${project}:${branch}` }
+  }
+
+  private async carryBase(s: LayerfsState, dir: string, repo: string, ref: string): Promise<string> {
+    const commit = (await this.run("git", ["-C", repo, "rev-parse", "--verify", `${ref}^{commit}`])).trim()
+    try {
+      await this.inSandbox(s, dir, "git", "cat-file", "-e", `${commit}^{commit}`)
+      return commit
+    } catch {}
+    const have = (await this.inSandbox(s, dir, "git", "rev-parse", "HEAD")).trim()
+    const inner = `/tmp/rove-import-${process.pid}.bundle`
+    const local = path.join(os.tmpdir(), `rove-layerfs-${process.pid}-${Date.now()}.bundle`)
+    const named = (await this.run("git", ["-C", repo, "rev-parse", "--symbolic-full-name", ref])).trim()
+    try {
+      await this.run("git", ["-C", repo, "bundle", "create", "-q", local, named || "--all", `^${have}`])
+      await this.docker("cp", local, `${s.container}:${inner}`)
+      await this.inSandbox(s, dir, "git", "bundle", "unbundle", inner)
+    } finally {
+      await fs.rm(local, { force: true })
+    }
+    return commit
   }
 
   private launchPrefix(s: LayerfsState, dir: string): string[] {
