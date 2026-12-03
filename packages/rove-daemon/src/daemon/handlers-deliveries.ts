@@ -45,7 +45,13 @@ async function tellDispatcher(ctx: DaemonHandlerContext, delivery: Delivery): Pr
   const { outcome, summary } = delivery.report
   const line = summary.split("\n").find((l) => l.trim()) ?? summary
   const text = `[ROVE REPORT] ${workerLabel(worker)} ${outcome}: ${line.length > 280 ? `${line.slice(0, 279)}…` : line}`
-  await pasteToDispatcher(ctx, worker, text)
+  await pasteToDispatcher(ctx, worker, text, { to: delivery.from })
+}
+
+export function senderOf(payload: Record<string, unknown>): Delivery["from"] {
+  const taskId = optionalString(payload, "fromTaskId")
+  const tabId = optionalString(payload, "fromTabId")
+  return taskId && tabId ? { taskId, tabId } : undefined
 }
 
 export const DELIVERY_HANDLERS: readonly DaemonRequestHandler[] = [
@@ -59,6 +65,7 @@ export const DELIVERY_HANDLERS: readonly DaemonRequestHandler[] = [
         tabId: optionalString(payload, "tabId") ?? null,
         source: "send",
         promptHead: requireString(payload, "promptHead"),
+        from: senderOf(payload),
       })
       return { deliveryId: delivery.id }
     },
