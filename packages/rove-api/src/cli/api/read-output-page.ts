@@ -1,4 +1,8 @@
-import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
+import { createHash } from "node:crypto"
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
+import type { ContentBlock, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { PtySessionExit } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { terminalRows } from "@sma1lboy/rove-daemon/daemon/terminal-rows"
 import { ApiError } from "./types.ts"
@@ -106,6 +110,35 @@ export function clipStrings(value: unknown): unknown {
   return value
 }
 
+const IMAGE_EXT: Readonly<Record<string, string>> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/gif": "gif",
+  "image/webp": "webp",
+}
+
+function stashInlineImages(message: Message): Message {
+  if (!message.blocks.some((b) => b.type === "image" && "data" in b)) return message
+  return { ...message, blocks: message.blocks.flatMap(stashImage) }
+}
+
+function stashImage(block: ContentBlock): ContentBlock[] {
+  if (block.type !== "image" || !("data" in block)) return [block]
+  const ext = IMAGE_EXT[block.mediaType]
+  if (!ext) return []
+  const dir = promptAttachmentsDir()
+  const path = join(dir, `transcript-${createHash("sha256").update(block.data).digest("hex").slice(0, 32)}.${ext}`)
+  try {
+    if (!existsSync(path)) {
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(path, Buffer.from(block.data, "base64"))
+    }
+  } catch {
+    return []
+  }
+  return [{ type: "image", path, ...(block.callId ? { callId: block.callId } : {}) }]
+}
+
 export interface HistoryPage {
   readonly page: readonly unknown[]
   readonly start: number
@@ -125,7 +158,7 @@ export function buildHistoryPage(
   let i = forward ? at.from : at.before - 1
   for (; forward ? i < messages.length : i >= 0; forward ? i++ : i--) {
     if (page.length >= limit) break
-    const clipped = clipStrings(messages[i])
+    const clipped = clipStrings(stashInlineImages(messages[i] as Message))
     const size = JSON.stringify(clipped).length
     if (page.length > 0 && bytes + size > PAGE_BYTE_BUDGET) {
       limited = true

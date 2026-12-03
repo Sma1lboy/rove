@@ -79,6 +79,7 @@ export interface Transcript {
   readonly entries: readonly Entry[]
   readonly failed: ReadonlySet<string>
   readonly outputs: ReadonlyMap<string, string>
+  readonly toolImages: ReadonlyMap<string, readonly string[]>
   readonly ended: ReadonlyMap<string, string>
   readonly thoughts: ReadonlyMap<number, { readonly at: string; readonly text: string }>
 }
@@ -87,6 +88,7 @@ export const EMPTY: Transcript = {
   entries: [],
   failed: new Set(),
   outputs: new Map(),
+  toolImages: new Map(),
   ended: new Map(),
   thoughts: new Map(),
 }
@@ -202,12 +204,14 @@ function parsePage(
   entries: Entry[]
   failed: string[]
   outputs: [string, string][]
+  toolImages: [string, string[]][]
   ended: [string, string][]
   thoughts: [number, { at: string; text: string }][]
 } {
   const entries: Entry[] = []
   const failed: string[] = []
   const outputs: [string, string][] = []
+  const toolImages: [string, string[]][] = []
   const ended: [string, string][] = []
   const thoughts: [number, { at: string; text: string }][] = []
   messages.forEach((message, offset) => {
@@ -226,7 +230,11 @@ function parsePage(
       ])
     for (const block of message.blocks ?? []) {
       if (block.type === "text" && block.text?.trim()) texts.push(block.text.trim())
-      else if (block.type === "image" && block.path) images.push(block.path)
+      else if (block.type === "image" && block.path && block.callId) {
+        const shown = toolImages.find(([id]) => id === block.callId)
+        if (shown) shown[1].push(block.path)
+        else toolImages.push([block.callId, [block.path]])
+      } else if (block.type === "image" && block.path) images.push(block.path)
       else if (block.type === "tool_call") {
         tools.push({
           callId: block.callId ?? "",
@@ -250,7 +258,7 @@ function parsePage(
       : { index: firstIndex + offset, role, at: message.timestamp ?? "", text: said, tools }
     entries.push(images.length > 0 ? { ...entry, images } : entry)
   })
-  return { entries, failed, outputs, ended, thoughts }
+  return { entries, failed, outputs, toolImages, ended, thoughts }
 }
 
 export function addPage(base: Transcript, messages: readonly RawMessage[], firstIndex: number): Transcript {
@@ -259,9 +267,17 @@ export function addPage(base: Transcript, messages: readonly RawMessage[], first
   for (const entry of page.entries) byIndex.set(entry.index, entry)
   const failed = page.failed.length > 0 ? new Set([...base.failed, ...page.failed]) : base.failed
   const outputs = page.outputs.length > 0 ? new Map([...base.outputs, ...page.outputs]) : base.outputs
+  const toolImages = page.toolImages.length > 0 ? new Map([...base.toolImages, ...page.toolImages]) : base.toolImages
   const ended = page.ended.length > 0 ? new Map([...base.ended, ...page.ended]) : base.ended
   const thoughts = page.thoughts.length > 0 ? new Map([...base.thoughts, ...page.thoughts]) : base.thoughts
-  return { entries: [...byIndex.values()].sort((a, b) => a.index - b.index), failed, outputs, ended, thoughts }
+  return {
+    entries: [...byIndex.values()].sort((a, b) => a.index - b.index),
+    failed,
+    outputs,
+    toolImages,
+    ended,
+    thoughts,
+  }
 }
 
 export function splitImageRefs(text: string): { text: string; images: string[] } {
