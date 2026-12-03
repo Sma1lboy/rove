@@ -37,6 +37,12 @@ export const TOASTS =
 export const TOAST_WITH_ACTION = "flex cursor-default items-baseline gap-x-3"
 export const TOAST_TEXT = "min-w-0 flex-1"
 export const TOAST_ACTION = "flex-none whitespace-nowrap font-mono"
+const TUCKED = [
+  "",
+  "pointer-fine:tucked:-mb-2 pointer-fine:tucked:max-h-0 pointer-fine:tucked:origin-bottom pointer-fine:tucked:pb-0 pointer-fine:tucked:scale-x-[.95] pointer-fine:tucked:overflow-hidden",
+  "pointer-fine:tucked:-mb-2 pointer-fine:tucked:max-h-0 pointer-fine:tucked:origin-bottom pointer-fine:tucked:pb-0 pointer-fine:tucked:scale-x-[.9] pointer-fine:tucked:overflow-hidden",
+] as const
+export const toastTuckClass = (behind: number): string => TUCKED[Math.min(behind, TUCKED.length - 1)] ?? ""
 export const toastClass = (error: boolean): string =>
   `toast max-w-105 cursor-pointer rounded-sm border-hairline border-line bg-inset px-3 py-1.5 text-left font-sans text-meta normal-nums wrap-anywhere ${error ? "text-error" : "text-ink"} motion-safe:animate-rise-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
 

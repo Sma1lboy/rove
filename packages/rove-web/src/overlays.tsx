@@ -17,6 +17,7 @@ import {
   menuItemClass,
   menuKeyClass,
   toastClass,
+  toastTuckClass,
 } from "./ui/overlay.ts"
 
 const SUB_OPEN_MS = 120
@@ -234,9 +235,9 @@ export function Overlays() {
     <>
       {narrow && open ? <MenuSheet state={open} /> : <ContextMenu />}
       {current}
-      <div className={TOASTS} aria-live="polite">
-        {list.map((item) => {
-          const card = `${toastClass(item.tone === "error")} ${item.leaving ? "is-leaving" : ""}`
+      <div className={TOASTS} aria-live="polite" data-toasts>
+        {list.map((item, index) => {
+          const card = `${toastClass(item.tone === "error")} ${toastTuckClass(list.length - 1 - index)} ${item.leaving ? "is-leaving" : ""}`
           const action = item.action
           return action ? (
             <div key={item.id} className={`${card} ${TOAST_WITH_ACTION}`}>
