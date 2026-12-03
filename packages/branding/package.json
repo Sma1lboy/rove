@@ -5,6 +5,8 @@
   "description": "Animated logo concepts for Rove (Remotion). Source lives here; rendered outputs land in ../../docs/assets/brand/ and are committed.",
   "scripts": {
     "studio": "remotion studio src/index.ts",
+    "sync:engines": "node scripts/sync-landing-engines.mjs",
+    "still:banner": "remotion still src/index.ts banner-hero ../../docs/assets/brand/banner-hero.jpg --image-format=jpeg --jpeg-quality=92",
     "still:bracket": "remotion still src/index.ts bracket-chip ../../docs/assets/brand/bracket-chip.png --frame=52",
     "still:grid": "remotion still src/index.ts pane-grid ../../docs/assets/brand/pane-grid.png --frame=120",
     "still:streams": "remotion still src/index.ts task-streams ../../docs/assets/brand/task-streams.png --frame=85",

@@ -11,7 +11,8 @@ multi-pane orchestration as the product story.
 
 | id | concept | what it sells |
 |---|---|---|
-| `bracket-chip` | `[ rove ]` over a row of engine marks, a caret stepping under one at a time | The README banner. The engine marks are a credentials row — one size, one ink, no rotation — and the caret is the agent-deck `[Tab] label` grammar that runs through the whole TUI. |
+| `banner-hero` | The landing page's hero as a still: its headline, its engine marks, its peony blurred on the left and broken into pixels on the right | The README banner (`bun run still:banner`). The engine marks are read from `packages/rove-landing/index.html` by `bun run sync:engines`. |
+| `bracket-chip` | `[ rove ]` over a row of engine marks, a caret stepping under one at a time | The README banner before `banner-hero`. Kept renderable. The engine marks are a credentials row — one size, one ink, no rotation — and the caret is the agent-deck `[Tab] label` grammar that runs through the whole TUI. |
 | `bracket-chip-vortex` | A field of engine marks pulled into Rove by a sink-vortex flow | The previous README banner. Kept renderable; render it with `bun run gif:bracket:vortex`. |
 | `bracket-chip-original` | `[ rove| ]` typing in with a blinking cursor | The first banner direction. Reads as "press me." |
 | `pane-grid` | The 5-pane TUI draws itself, wordmark settles into the workspace | The literal product. If the pitch is "Conductor-shaped 5-pane TUI for Claude Code," show it. |
@@ -20,9 +21,8 @@ multi-pane orchestration as the product story.
 
 All of them use the palette in `src/colors.ts` so the assets stay consistent with the running TUI's default theme.
 
-`bracket-chip` is the *slot* for the README banner, not a fixed concept: the composition behind that id
-is whatever ships as `docs/assets/brand/bracket-chip.gif`. Swapping the banner means pointing the id at
-the new component and retiring the old one under its own concept id, so both stay renderable.
+The README banner is `docs/assets/brand/banner-hero.jpg`, a still that follows the landing page's hero.
+`bracket-chip` and the banners before it keep their own ids, so each stays renderable.
 
 ## Render
 
