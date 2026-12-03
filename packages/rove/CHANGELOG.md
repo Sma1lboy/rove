@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.9.313
+
+### Patch Changes
+
+- [#2575](https://github.com/Sma1lboy/rove/pull/2575) [`262a468`](https://github.com/Sma1lboy/rove/commit/262a468145605435bcba804fc336d81a6be60b43) **web** The Chat button at the top right of a desktop session shows only while the session is running an engine Chat can read live, which today is Claude Code. A session running another engine or a plain shell no longer offers it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2145](https://github.com/Sma1lboy/rove/pull/2145) [`b2509ea`](https://github.com/Sma1lboy/rove/commit/b2509ea27bb9e3167596e215b68ed9798a650b22) `rove config --help` no longer says a hand edit of state.json waits for the next launch: saved edits already reach every running Rove window on their own, and the help and configuration docs now say so, naming the few startup-only settings and the per-window layout that stay put. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2578](https://github.com/Sma1lboy/rove/pull/2578) [`d8e08a1`](https://github.com/Sma1lboy/rove/commit/d8e08a15b628ca12428bf1b8a319902f1d35ec68) **web** The task list's Sort by menu gains Latest activity, which moves the session whose status changed most recently, and its project, to the top. Newest first still sorts by creation time. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2579](https://github.com/Sma1lboy/rove/pull/2579) [`e433854`](https://github.com/Sma1lboy/rove/commit/e433854290c122f655df7dd1a426fb750202097d) **web** Sort by lists Latest first and Manual last. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2583](https://github.com/Sma1lboy/rove/pull/2583) [`5644153`](https://github.com/Sma1lboy/rove/commit/56441531446731bfe9285be99ecbcf240208ca98) **web · tui** A running session's status time no longer resets on every tool call. It moves when the state changes or you send a prompt, so Latest sort stops reshuffling sessions that are just working. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2584](https://github.com/Sma1lboy/rove/pull/2584) [`2c0b52d`](https://github.com/Sma1lboy/rove/commit/2c0b52d5656b4edab2a0e21ee81ed7bdf9c58719) **web** Chat no longer slows down as a session gets longer. While the agent is replying, only the reply being written updates; earlier messages stay as they are. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2577](https://github.com/Sma1lboy/rove/pull/2577) [`5d7db37`](https://github.com/Sma1lboy/rove/commit/5d7db3790635a04720dc269f5bea76f544b6a566) **web** A new session opens with a dotted colour wave that spreads from where you clicked. Turn it off in Settings → Appearance → New session wave. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2573](https://github.com/Sma1lboy/rove/pull/2573) [`d90d409`](https://github.com/Sma1lboy/rove/commit/d90d409a8dc7e5cda7dcbcc34549e35a9c42a10b) **web** Task rows show the 3×3 status dots again by default. The dotted moon is now a choice: Settings → Appearance → Status shape → Dotted moon. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2581](https://github.com/Sma1lboy/rove/pull/2581) [`d63e648`](https://github.com/Sma1lboy/rove/commit/d63e6483b12f3fe28556113a83dea6e4e6d377af) **web** The web app's icons now come from one icon set (Tabler), so icons that sit side by side match in size, line weight and fill instead of each being hand-drawn to its own proportions. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2582](https://github.com/Sma1lboy/rove/pull/2582) [`5c677b6`](https://github.com/Sma1lboy/rove/commit/5c677b6758840c1d80fec4ddd8ae3344a147aee2) **web** Chat: opening a session now loads earlier messages until the thread fills the screen, and scrolling or swiping up on a short thread loads more, instead of leaving only a "load earlier" button. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2580](https://github.com/Sma1lboy/rove/pull/2580) [`bbc5d2d`](https://github.com/Sma1lboy/rove/commit/bbc5d2d1a36437d8fcb4d024659d264046ea4c7e) **web** The new session wave waits for the terminal to draw before it plays, so on a slow connection it no longer sweeps an empty pane. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.312
 
 ### Patch Changes
