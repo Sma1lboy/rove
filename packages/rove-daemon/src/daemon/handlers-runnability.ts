@@ -1,4 +1,5 @@
 import { optionalBoolean, optionalString, requireString } from "./handler-validators.ts"
+import { senderOf } from "./handlers-deliveries.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
 import type { RunnabilityVerdict, SkipReason } from "./runnability-contracts.ts"
 import { type RunnabilityDeps, evaluateRunnability, quotaResetReader } from "./runnability.ts"
@@ -54,7 +55,13 @@ export const RUNNABILITY_HANDLERS: readonly DaemonRequestHandler[] = [
       const claimId = ctx.deliveries.claims.claim(taskId, tabId || null, armed)
       if (!armed) return { claimId }
       try {
-        const delivery = await ctx.deliveries.arm({ taskId, tabId: pinnedTab, source: "send", promptHead })
+        const delivery = await ctx.deliveries.arm({
+          taskId,
+          tabId: pinnedTab,
+          source: "send",
+          promptHead,
+          from: senderOf(payload),
+        })
         return { claimId, deliveryId: delivery.id }
       } catch (err) {
         ctx.deliveries.claims.release(claimId, false)

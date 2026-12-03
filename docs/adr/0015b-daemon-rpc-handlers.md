@@ -52,4 +52,4 @@
 
 ## Consequences
 
-`tellDispatcher` (`handlers-deliveries.ts`) notifies `task.dispatcher` rather than storing the sender on arm, so a `send --expect-report` from a third session notifies the child's dispatcher instead of the third session. Clearing `worktreeOnly` on `turn-start` (`handlers-engine-report.ts`) leaves a bare checkout unlisted if an engine emits no turn hooks or only a shell tab opens.
+Clearing `worktreeOnly` on `turn-start` (`handlers-engine-report.ts`) leaves a bare checkout unlisted if an engine emits no turn hooks or only a shell tab opens.

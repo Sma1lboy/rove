@@ -1,5 +1,5 @@
-import { statSync } from "node:fs"
-import { resolve } from "node:path"
+import { readdirSync, statSync } from "node:fs"
+import { dirname, extname, join, resolve } from "node:path"
 import type { ChannelEvent } from "../daemon/event-bus.ts"
 import { type PluginEvent, PluginEventReducer, lifecycleEventFor } from "./events.ts"
 import { type HookKillSet, type HookKind, runPluginHook } from "./hook-run.ts"
@@ -42,8 +42,24 @@ function fileStamp(path: string | null): string {
   }
 }
 
+function siblingStamps(path: string): string {
+  try {
+    if (!statSync(path).isFile()) return ""
+    const dir = dirname(path)
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && extname(entry.name) === extname(path))
+      .map((entry) => `${entry.name}=${fileStamp(join(dir, entry.name))}`)
+      .join(",")
+  } catch {
+    return ""
+  }
+}
+
 function modSourceStamp(root: string, mod: PluginCommandSpec): string {
-  return mod.command.map((arg) => fileStamp(resolve(root, arg))).join("|")
+  return mod.command
+    .map((arg) => resolve(root, arg))
+    .map((path) => `${fileStamp(path)}[${path.startsWith(root) ? siblingStamps(path) : ""}]`)
+    .join("|")
 }
 
 interface PluginHostBus {

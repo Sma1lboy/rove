@@ -1741,11 +1741,12 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
   row. The first line of `--summary` (up to 280 characters) also refreshes
   the task card's report summary, so no second `update --report-summary` is
   needed. For a prompt delivered by `send` (not a routine or a gate answer)
-  to a task with a recorded dispatcher, the daemon also pastes one line into
-  the dispatcher's tab: `[ROVE REPORT] "<title>" (task <id>, branch <b>)
-  <outcome>: <first line of summary>`. It carries no footer and asks for no
-  reply, goes to the dispatcher rather than whoever sent the prompt, and is
-  skipped when that tab is at a menu or has no live engine. The reporting
+  the daemon also pastes one line into the tab of the session that sent it:
+  `[ROVE REPORT] "<title>" (task <id>, branch <b>) <outcome>: <first line of
+  summary>`. A send from outside any Rove session has no sender on record, so
+  the line goes to the task's recorded dispatcher. It carries no footer and
+  asks for no reply, and is skipped when that tab is at a menu or has no live
+  engine. The reporting
   agent sends no separate `succeeded:` message. Daemon RPCs behind this: `delivery.arm`, `delivery.settle`,
   `delivery.report`, `delivery.list`, `task.requireReport`.
 - `attention-dismiss --delivery ID`: dismiss the `report_missing` Inbox row of
