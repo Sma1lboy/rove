@@ -184,7 +184,7 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
         name: "worktree-only",
         type: "bool",
         description:
-          "Cut the task's worktree now and start no engine: a separate checkout for the CALLING session to work in. Replies `worktreePath`, `started: false`. It is not a session, so the sidebar and the web rail do not list it (nested or top level) until an engine starts a turn in it (a later `send`); `list` and the Worktrees page still show it, and deleting it removes the worktree. CONFLICTING_FLAGS with --prompt/--prompt-file, --start, --count/--agents and --no-worktree.",
+          "Cut the task's worktree now and start no engine: a separate checkout for the CALLING session to work in. Replies `worktreePath`, `started: false`. It is not a session, so the sidebar and the web rail do not list it (nested or top level) until it has a tab (a later `send` or `tab-new`); `list` and the Worktrees page still show it, and deleting it removes the worktree. CONFLICTING_FLAGS with --prompt/--prompt-file, --start, --count/--agents and --no-worktree.",
       },
       {
         name: "start",

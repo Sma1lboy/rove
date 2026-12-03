@@ -52,4 +52,4 @@
 
 ## Consequences
 
-Clearing `worktreeOnly` on `turn-start` (`handlers-engine-report.ts`) leaves a bare checkout unlisted if an engine emits no turn hooks or only a shell tab opens.
+`initDaemonStores` (`stores.ts`) clears `worktreeOnly` when `tabs.changed` leaves the task with a tab, and once at boot, because every tab (shell, engine with or without turn hooks, TUI or `rove api`) lands in `TabsStore`; `turn-start` (`handlers-engine-report.ts`) still clears it for an engine running without a tab row.
