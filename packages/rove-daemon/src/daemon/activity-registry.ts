@@ -111,7 +111,7 @@ export class DaemonActivityRegistry {
       const shownAt =
         prevTab?.effective.state === state && !(kind === "turn-start" && programAt === undefined)
           ? prevTab.effective.at
-          : at
+          : (programAt ?? at)
       const tabSession = session ?? prevTab?.hook?.session
       const tabVendor = vendor ?? prevTab?.hook?.vendor
       if (state === "idle") {

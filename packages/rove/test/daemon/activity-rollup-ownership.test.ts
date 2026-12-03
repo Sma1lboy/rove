@@ -130,4 +130,14 @@ describe("status time", () => {
       registry.close()
     }
   })
+
+  it("keeps the time a program status happened when the daemon reads it later", () => {
+    const registry = new DaemonActivityRegistry(new DaemonEventBus(), 1000, () => 50)
+    try {
+      registry.reportProgramStatus("t", "tab-1", "turn-complete", undefined, undefined, 7)
+      expect(rollup(registry)).toMatchObject({ state: "turn_complete", at: 7 })
+    } finally {
+      registry.close()
+    }
+  })
 })
