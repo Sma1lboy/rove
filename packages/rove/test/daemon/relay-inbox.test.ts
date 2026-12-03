@@ -97,6 +97,14 @@ describe("relay inbox", () => {
     expect(tokens[0]!.recent.map((r) => r.reason)).toEqual(["stale_ts", "replayed_nonce", "accepted"])
   })
 
+  it("still refuses a replay after the daemon restarts", async () => {
+    const box = await inbox()
+    const once = await encryptEnvelope(box.added.recipient, box.envelope())
+    expect((await box.post(once)).status).toBe(202)
+    const restarted = new RelayInboxStore(defaultInboxPath())
+    expect(await restarted.deliver(once, () => true)).toMatchObject({ ok: false, reason: "replayed_nonce" })
+  })
+
   it("holds a token to its rate, burst and daily cap", async () => {
     const box = await inbox({ rate: "1/h", burst: 2 })
     expect((await box.send()).status).toBe(202)

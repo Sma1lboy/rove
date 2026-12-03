@@ -37,5 +37,5 @@
 
 ## Consequences
 
-- `RelayInboxStore.#nonces` (`relay-inbox.ts`) lives in memory only, so a daemon restart forgets seen nonces; the 5-minute `MAX_SKEW_MS` timestamp window bounds replay exposure.
-- `RelayInboxStore.#load` (`relay-inbox.ts`) currently treats an unreadable `inbox.json` as an empty store and overwrites it on the next write instead of calling `salvageUnreadable`.
+- `RelayInboxStore` (`relay-inbox.ts`) keeps seen nonces in `inbox.json` under `nonces` (`"<token hash>:<nonce>"` → expiry ms), written by the save every delivery already does, so a replay is refused across a daemon restart. Entries expire after twice `MAX_SKEW_MS`, which bounds the map by the token rate limits. An `inbox.json` lost or salvaged as unreadable also loses the nonces, but it loses the tokens with them.
+- `RelayInboxStore.#load` (`relay-inbox.ts`) copies an unreadable `inbox.json` aside with `salvageUnreadable` before starting from an empty store.

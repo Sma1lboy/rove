@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -29,7 +30,18 @@ const endInfo = (over: Partial<Parameters<typeof recordPtyExit>[0]> = {}) => ({
   ...over,
 })
 
+const WRITER = join(import.meta.dirname, "fixtures", "pty-exit-writer.ts")
+const writeFromAnotherProcess = (name: string) =>
+  new Promise<number | null>((resolve) =>
+    spawn("bun", [WRITER, path, name, "20"], { stdio: "ignore" }).on("close", resolve),
+  )
+
 describe("pty exit store", () => {
+  it("keeps every death when two processes record at the same time", async () => {
+    expect(await Promise.all([writeFromAnotherProcess("host"), writeFromAnotherProcess("daemon")])).toEqual([0, 0])
+    expect(Object.keys(readPtyExitRecords(path))).toHaveLength(40)
+  })
+
   it("round-trips an abnormal exit with a plain-text tail", () => {
     recordPtyExit(endInfo(), path)
     const records = readPtyExitRecords(path)
