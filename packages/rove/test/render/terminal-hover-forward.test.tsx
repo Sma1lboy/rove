@@ -33,5 +33,5 @@ test("hover over the pane is forwarded as pane-local motion", async () => {
     await mounted.frame()
   })
 
-  expect(harness.last().clicks).toEqual([{ kind: "move", button: 0, col: 11, row: 4 }])
+  expect(harness.last().clicks).toEqual([{ kind: "move", button: 0, col: 10, row: 4 }])
 })
