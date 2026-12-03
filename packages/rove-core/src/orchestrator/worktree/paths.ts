@@ -7,6 +7,7 @@ import {
   defaultLocalWorktreesRoot,
   legacyLocalWorktreesRoot,
   managedWorktreeRootsFor as managedWorktreeRootsForBase,
+  repoWorktreeDirName,
   worktreeRootFor as worktreeRootForBase,
 } from "@sma1lboy/rove-daemon/daemon/worktree-paths"
 import { pathWithin } from "@sma1lboy/rove-daemon/path-identity"
@@ -62,7 +63,11 @@ export function managedWorktreeRootForPath(repo: string, candidate: string): str
       return rootPath
     }
   }
-  return null
+  return isInRepoWorktreeDir(repo, candidate) ? path.dirname(candidate) : null
+}
+
+function isInRepoWorktreeDir(repo: string, candidate: string): boolean {
+  return path.basename(path.dirname(candidate)) === repoWorktreeDirName(repo)
 }
 
 export function isRoveManagedPath(repo: string, candidate: string): boolean {
@@ -71,6 +76,7 @@ export function isRoveManagedPath(repo: string, candidate: string): boolean {
 
 export function isUnderManagedWorktreesRoot(candidate: string, projectDir?: string): boolean {
   if (!path.isAbsolute(candidate)) return false
+  if (projectDir && isInRepoWorktreeDir(projectDir, candidate)) return true
   const target = canonicalize(candidate)
   const roots = [getWorktreeBaseOverride(projectDir) ?? "", defaultLocalWorktreesRoot(), legacyLocalWorktreesRoot()]
   for (const rootPath of roots) {

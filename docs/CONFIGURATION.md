@@ -446,7 +446,9 @@ that gives you a per-project layout. `$project_dir/..` puts worktrees next to
 each repo. The token only counts as the **first** segment.
 
 **Only new tasks move.** Existing tasks keep the path they were created with,
-including legacy global and repo-local roots. `worktree.basePath` is
+including legacy global and repo-local roots, and stay Rove-managed: the
+Worktrees page, Adopt and delete still recognise them after the base moves.
+`worktree.basePath` is
 local-only: remote (SSH) worktrees go under the *remote project's own* path
 at `<project>/.rove/worktrees`, and their existing `.rove/worktrees` remain
 discoverable. No restart needed.
