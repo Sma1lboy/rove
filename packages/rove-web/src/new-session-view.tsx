@@ -17,6 +17,7 @@ import {
   remoteEmpty,
   spawnOnMachine,
   startError,
+  useRemotePlain,
   useRemoteTarget,
 } from "./new-session-machine.tsx"
 import { ChipPopover } from "./new-session-menus.tsx"
@@ -142,8 +143,10 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
 
   const plain = repos.some((path) => probes[path]?.git === false)
   const inPlace = !remote && (!worktree || plain) && repos.length === 1
-  const remoteCheckoutPath = remote && !engineThere ? remoteCheckout(remotePick, remoteList.repos) : null
-  const remoteInPlace = remoteCheckoutPath !== null && !worktree
+  const remotePath = remote ? remoteCheckout(remotePick, remoteList.repos) : null
+  const remotePlain = useRemotePlain(model, machine, remotePath)
+  const remoteCheckoutPath = engineThere ? null : remotePath
+  const remoteInPlace = remoteCheckoutPath !== null && !worktree && !remotePlain
   const primary = repos[0] ?? ""
   useEffect(() => {
     for (const path of repos) {
@@ -194,7 +197,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         machine,
         engine: engineId,
         prompt: badges.expand(prompt).trim(),
-        baseRef: remoteBase,
+        baseRef: remotePlain ? "" : remoteBase,
         ...(remoteInPlace ? { checkout: remoteCheckoutPath } : {}),
         engineThere,
         model: modelValue,
@@ -442,7 +445,9 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
               remotePick={remotePick}
               remoteBase={remoteBase}
               onRemoteBase={setRemoteBase}
-              remoteWorktree={remoteCheckoutPath === null ? "required" : remoteInPlace ? "off" : "on"}
+              remoteWorktree={
+                remotePlain ? "plain" : remoteCheckoutPath === null ? "required" : remoteInPlace ? "off" : "on"
+              }
               ungrouped={ungrouped}
               inPlace={inPlace}
               plain={plain}

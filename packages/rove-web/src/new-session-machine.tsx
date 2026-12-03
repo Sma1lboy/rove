@@ -17,6 +17,7 @@ import {
   remoteSpawnArgs,
   seedRemotePick,
 } from "./new-session-remote.ts"
+import type { ProbeResult } from "./new-task-dialog.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { tc } from "./tui-copy.ts"
 import { Button } from "./ui/button.tsx"
@@ -194,6 +195,24 @@ export function useRemoteRepos(model: AppModel, machine: string): RemoteRepos {
       : t("newSession.remoteFailed", { machine, message: reply.message ?? reply.reason })
     : ""
   return { repos: reply.repos, loaded: true, problem }
+}
+
+export function useRemotePlain(model: AppModel, machine: string, path: string | null): boolean {
+  const [hit, setHit] = useState<{ readonly key: string; readonly plain: boolean } | null>(null)
+  const key = machine && path ? `${machine}\n${path}` : ""
+  useEffect(() => {
+    if (!key) return
+    let stale = false
+    requestRemembered<ProbeResult>(model, "repo.probe", { machine, path })
+      .then((res) => !stale && setHit({ key, plain: res.git === false }))
+      .catch(() => {})
+    return () => {
+      stale = true
+    }
+  }, [model, key, machine, path])
+  if (!key) return false
+  if (hit?.key === key) return hit.plain
+  return lastReply<ProbeResult>(model, "repo.probe", { machine, path })?.git === false
 }
 
 export function remoteEmpty(machine: string, list: RemoteRepos): string {

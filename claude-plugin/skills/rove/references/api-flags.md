@@ -458,7 +458,7 @@ engine started again for this run, same worktree and conversation), `skipped_pre
 ```text
 schema       --verb --group --all
 engine-list  --status
-repo-match   --origin --root --allow-fork
+repo-match   --origin --root --allow-fork --path
 repo-list    (none)
 feedback     --title(REQ) --body(REQ) --kind(bug)
 ```

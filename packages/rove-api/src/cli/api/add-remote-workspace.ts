@@ -49,19 +49,16 @@ export async function addOnMachine(ctx: VerbContext, alias: string): Promise<unk
     const value = args.str(flag)
     return value === undefined ? {} : { [flag]: value }
   }
-  const linked = inPlace ? await linkedCheckout(entry, repos[0] ?? "") : undefined
-  const there =
-    linked ??
-    (inPlace
-      ? await openCheckoutThere(entry, repos[0] ?? "", title)
-      : await cutWorktreeThere(entry, {
-          repo: repos[0] ?? "",
-          "worktree-only": true,
-          ...(title ? { title } : {}),
-          ...NEW_WORKTREE_FLAGS.reduce<ApiParams>((acc, flag) => Object.assign(acc, pass(flag)), {}),
-        }))
+  const repo = repos[0] ?? ""
+  const placed = await placeThere(entry, repo, title, inPlace === true, {
+    repo,
+    "worktree-only": true,
+    ...(title ? { title } : {}),
+    ...NEW_WORKTREE_FLAGS.reduce<ApiParams>((acc, flag) => Object.assign(acc, pass(flag)), {}),
+  })
+  const { there, shared } = placed
   const undo = async () => {
-    if (!linked) await forwardVerb(entry, "delete", { "task-id": there.taskId, wait: true, force: true })
+    if (!shared) await forwardVerb(entry, "delete", { "task-id": there.taskId, wait: true, force: true })
   }
 
   let dir: string
@@ -81,18 +78,24 @@ export async function addOnMachine(ctx: VerbContext, alias: string): Promise<unk
     })
   } catch (err) {
     await undo()
-    throw new ApiError(errorMessage(err), "MACHINE_UNREACHABLE", { machine: alias })
+    throw placed.refused ?? new ApiError(errorMessage(err), "MACHINE_UNREACHABLE", { machine: alias })
   }
 
   let task: SerializedTask
   try {
     task = await openDirSession(ctx, daemon, dir, title, true)
   } catch (err) {
-    if (!linked) removeRemoteLink(dir)
+    if (!shared) removeRemoteLink(dir)
     await undo()
     throw err
   }
-  const where = { machine: alias, remoteTaskId: there.taskId, remotePath: there.worktreePath, home: homeDir() }
+  const where = {
+    machine: alias,
+    remoteTaskId: there.taskId,
+    remotePath: there.worktreePath,
+    home: homeDir(),
+    ...(placed.refused ? { worktree: false } : {}),
+  }
   return startDirSession(ctx, daemon, task, dir, where)
 }
 
@@ -102,6 +105,47 @@ interface There {
   readonly worktreePath: string
 }
 
+interface Placed {
+  readonly there: There
+  readonly shared: boolean
+  readonly refused?: ApiError
+}
+
+async function placeThere(
+  entry: MachineEntry,
+  repo: string,
+  title: string,
+  inPlace: boolean,
+  cut: ApiParams,
+): Promise<Placed> {
+  const open = async (): Promise<Placed> => {
+    const linked = await linkedCheckout(entry, repo)
+    if (linked) return { there: linked, shared: true }
+    const opened = await openCheckoutThere(entry, repo, title)
+    const resolved = opened.worktreePath === repo ? undefined : await linkedCheckout(entry, opened.worktreePath)
+    if (!resolved) return { there: opened, shared: false }
+    await forwardVerb(entry, "delete", { "task-id": opened.taskId, wait: true, force: true })
+    return { there: resolved, shared: true }
+  }
+  if (inPlace) return open()
+  try {
+    return { there: await cutWorktreeThere(entry, cut), shared: false }
+  } catch (err) {
+    if (!(err instanceof ApiError) || err.code !== "NOT_A_REPO" || !isAbsoluteThere(repo)) throw err
+    const clash = NEW_WORKTREE_FLAGS.find((flag) => cut[flag] !== undefined)
+    if (clash) {
+      throw new ApiError(
+        `--${clash} needs a git repository, and --repo ${repo} on "${entry.alias}" is not one: a session in a plain folder runs in the folder itself (run \`git init\` there, or drop --${clash})`,
+        "NOT_A_REPO",
+        helpStep("add"),
+      )
+    }
+    return { ...(await open()), refused: err }
+  }
+}
+
+const isAbsoluteThere = (path: string): boolean => isWindowsPath(path) || path.startsWith("/")
+
 async function cutWorktreeThere(entry: MachineEntry, params: ApiParams): Promise<There> {
   const cut = await forwardVerb(entry, "add", params)
   if (!cut.ok)
@@ -110,7 +154,7 @@ async function cutWorktreeThere(entry: MachineEntry, params: ApiParams): Promise
 }
 
 async function openCheckoutThere(entry: MachineEntry, repo: string, title: string): Promise<There> {
-  if (!isWindowsPath(repo) && !repo.startsWith("/")) {
+  if (!isAbsoluteThere(repo)) {
     throw new ApiError(
       `--workspace-on with --no-worktree takes the checkout's absolute path on "${entry.alias}" as --repo, not "${repo}"`,
       "BAD_FLAG",
