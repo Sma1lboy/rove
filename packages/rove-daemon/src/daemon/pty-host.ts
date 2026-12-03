@@ -171,16 +171,18 @@ export class PtyHost {
     this.warmSpare.warm(cwd, shell, cols, rows)
   }
 
-  write(key: string, data: string): void {
+  write(key: string, data: string): boolean {
     const session = this.sessions.get(key)
-    if (!session?.alive || data.length === 0) return
+    if (!session?.alive || data.length === 0) return true
     if (data.length >= LOGGED_WRITE_BYTES) {
       this.opts.log?.("pty", `wrote ${data.length} bytes to ${key}`)
     }
     try {
       session.proc?.write(data)
+      return true
     } catch (error) {
       this.opts.log?.("pty", `write failed on ${key} (${data.length} bytes): ${String(error)}`)
+      return false
     }
   }
 
