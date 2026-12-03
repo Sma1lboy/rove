@@ -14,7 +14,12 @@ export function MenuSheet({ state }: { state: MenuState }) {
   }, [state])
   const items = sub?.children ?? state.items
   return (
-    <Sheet label={sub?.label ?? (state.target?.textContent?.trim() || t("menu.more"))} onClose={() => menu.set(null)}>
+    <Sheet
+      label={
+        sub?.label ?? (state.target?.getAttribute("aria-label") || state.target?.textContent?.trim() || t("menu.more"))
+      }
+      onClose={() => menu.set(null)}
+    >
       {(close) => {
         const pick = (item: MenuItem) => {
           if (item.children) return setSub(item)

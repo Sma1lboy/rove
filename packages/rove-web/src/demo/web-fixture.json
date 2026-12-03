@@ -61,6 +61,7 @@
       "sessionWave": true,
       "railSort": "recent",
       "railGroup": "project",
+      "railViews": {},
       "toast": true,
       "sound": true,
       "soundVolume": 0.4,

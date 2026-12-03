@@ -33,10 +33,17 @@ describe("Reorder (move mode) and the sort", () => {
 
   test("another browser's sort is taken up here", async () => {
     const { prefsStore } = await import("../src/prefs.ts")
+    const { railViews } = await import("../src/rail-views.ts")
     const now = prefsStore.get()
-    prefsStore.set({ ...now, loaded: true, prefs: { ...now.prefs, railSort: "attention" } })
+    prefsStore.set({
+      ...now,
+      loaded: true,
+      prefs: { ...now.prefs, railSort: "attention", railViews: { "project:/r/a": { group: "state" } } },
+    })
     expect(railSort.get()).toBe("attention")
     expect(localStorage.getItem("rove.activeSortMode")).toBe("attention")
+    expect(railViews.get()).toEqual({ "project:/r/a": { group: "state" } })
+    expect(JSON.parse(localStorage.getItem("rove.railViews") ?? "{}")).toEqual({ "project:/r/a": { group: "state" } })
   })
 
   test("turning move mode on under another sort switches to manual first, persists it, and says so", () => {

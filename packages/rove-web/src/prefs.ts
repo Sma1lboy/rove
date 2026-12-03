@@ -1,5 +1,6 @@
 import type { BridgeClient } from "./bridge.ts"
 import { locale } from "./i18n/index.ts"
+import type { WorkspaceViews } from "./rail-views.ts"
 import type { SortMode } from "./rail.ts"
 import { createStore, useStore } from "./store.ts"
 import { toast } from "./ui.ts"
@@ -24,6 +25,7 @@ export interface Prefs {
   readonly sessionWave: boolean
   readonly railSort: SortMode
   readonly railGroup: "project" | "state" | "latest"
+  readonly railViews: WorkspaceViews
   readonly toast: boolean
   readonly sound: boolean
   readonly soundVolume: number
@@ -112,6 +114,7 @@ const DEFAULTS: Prefs = {
   sessionWave: true,
   railSort: "recent",
   railGroup: "project",
+  railViews: {},
   toast: true,
   sound: true,
   soundVolume: 0.4,

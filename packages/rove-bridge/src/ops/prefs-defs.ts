@@ -88,10 +88,19 @@ import { channelOf } from "@sma1lboy/rove-core/version.ts"
 import { BridgeError } from "../protocol.ts"
 
 export type Scalar = string | number | boolean
+export type WorkspaceViewPref = {
+  readonly group?: (typeof WORKSPACE_GROUPS)[number]
+  readonly sort?: (typeof RAIL_SORTS)[number]
+}
+export type WorkspaceViewsPref = Readonly<Record<string, WorkspaceViewPref>>
+export type PrefValue = Scalar | WorkspaceViewsPref
 
 const KEY_HINTS_ENABLED_KEY = "hints.keyboard.enabled"
 const RAIL_SORTS = ["activity", "recent", "attention", "name", "default"] as const
 const RAIL_GROUPS = ["project", "state", "latest"] as const
+const WORKSPACE_GROUPS = ["project", "state"] as const
+const MAX_RAIL_VIEWS = 200
+const MAX_VIEW_KEY = 512
 const STATUS_GLYPHS = ["dots", "moon"] as const
 const oneOf =
   (choices: readonly string[], fallback: string) =>
@@ -99,8 +108,55 @@ const oneOf =
     choices.includes(raw as string) ? (raw as string) : fallback
 const RAIL_FOLD_STYLES = appearanceChoices("railFold", []).map((c) => c.value as string)
 
-interface Shared {
-  readonly read: (state: StateSnapshot) => Scalar
+function normalizeRailViews(raw: unknown): WorkspaceViewsPref {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {}
+  const out: Record<string, WorkspaceViewPref> = {}
+  for (const [key, entry] of Object.entries(raw)) {
+    if (!key || key.length > MAX_VIEW_KEY || !entry || typeof entry !== "object" || Array.isArray(entry)) continue
+    const obj = entry as Record<string, unknown>
+    const group = WORKSPACE_GROUPS.includes(obj.group as (typeof WORKSPACE_GROUPS)[number])
+      ? (obj.group as (typeof WORKSPACE_GROUPS)[number])
+      : undefined
+    const sort = RAIL_SORTS.includes(obj.sort as (typeof RAIL_SORTS)[number])
+      ? (obj.sort as (typeof RAIL_SORTS)[number])
+      : undefined
+    if (group === undefined && sort === undefined) continue
+    out[key] = { ...(group ? { group } : {}), ...(sort ? { sort } : {}) }
+    if (Object.keys(out).length >= MAX_RAIL_VIEWS) break
+  }
+  return out
+}
+
+function checkRailViews(name: string, raw: unknown): WorkspaceViewsPref {
+  const bad = (why: string): never => {
+    throw new BridgeError("BAD_ARGS", `${name} ${why}`)
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) bad("must be an object")
+  const entries = Object.entries(raw as Record<string, unknown>)
+  if (entries.length > MAX_RAIL_VIEWS) bad(`must have at most ${MAX_RAIL_VIEWS} entries`)
+  const out: Record<string, WorkspaceViewPref> = {}
+  for (const [key, entry] of entries) {
+    if (!key || key.length > MAX_VIEW_KEY) bad("keys must be non-empty strings")
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) bad("entries must be objects")
+    const obj = entry as Record<string, unknown>
+    const next: { group?: (typeof WORKSPACE_GROUPS)[number]; sort?: (typeof RAIL_SORTS)[number] } = {}
+    if (obj.group !== undefined) {
+      if (!WORKSPACE_GROUPS.includes(obj.group as (typeof WORKSPACE_GROUPS)[number]))
+        bad(`group must be one of ${WORKSPACE_GROUPS.join("|")}`)
+      next.group = obj.group as (typeof WORKSPACE_GROUPS)[number]
+    }
+    if (obj.sort !== undefined) {
+      if (!RAIL_SORTS.includes(obj.sort as (typeof RAIL_SORTS)[number]))
+        bad(`sort must be one of ${RAIL_SORTS.join("|")}`)
+      next.sort = obj.sort as (typeof RAIL_SORTS)[number]
+    }
+    if (next.group !== undefined || next.sort !== undefined) out[key] = next
+  }
+  return out
+}
+
+interface Shared<T = PrefValue> {
+  readonly read: (state: StateSnapshot) => T
   readonly write: (value: never, state: StateSnapshot) => StateSnapshot
 }
 export interface InstalledTheme {
@@ -108,9 +164,13 @@ export interface InstalledTheme {
   readonly theme: ThemeJson
 }
 export type PrefDef =
-  | (Shared & { readonly kind: "bool" })
-  | (Shared & { readonly kind: "int"; readonly min: number; readonly max: number })
-  | (Shared & { readonly kind: "enum"; readonly choices: (themes: readonly InstalledTheme[]) => readonly Scalar[] })
+  | (Shared<Scalar> & { readonly kind: "bool" })
+  | (Shared<Scalar> & { readonly kind: "int"; readonly min: number; readonly max: number })
+  | (Shared<Scalar> & {
+      readonly kind: "enum"
+      readonly choices: (themes: readonly InstalledTheme[]) => readonly Scalar[]
+    })
+  | (Shared<PrefValue> & { readonly kind: "custom"; readonly check: (name: string, value: unknown) => PrefValue })
 
 const bool = (key: string, fallback: boolean): PrefDef => ({
   kind: "bool",
@@ -196,6 +256,14 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   sessionWave: bool("appearance.sessionWave", true),
   railSort: choice("web.rail.sort", RAIL_SORTS, oneOf(RAIL_SORTS, "recent")),
   railGroup: choice("web.rail.group", RAIL_GROUPS, oneOf(RAIL_GROUPS, "project")),
+  railViews: {
+    kind: "custom",
+    read: (s) => normalizeRailViews(s["web.rail.views"]),
+    check: checkRailViews,
+    write: ((v: WorkspaceViewsPref) => ({
+      "web.rail.views": Object.keys(v).length === 0 ? undefined : v,
+    })) as Shared["write"],
+  },
   toast: bool("notifications.toast.enabled", true),
   sound: bool("notifications.sound.enabled", true),
   soundVolume: choice(SOUND_VOLUME_KEY, SOUND_VOLUME_STEPS, (raw) => normalizeSoundVolume(raw ?? DEFAULT_SOUND_VOLUME)),
@@ -246,7 +314,12 @@ export function prefInfo(state: StateSnapshot): { editorCustomSet: boolean; work
   return { editorCustomSet: text(state[EDITOR_CUSTOM_KEY]).length > 0, worktreeCustomPath: worktreeCustomPath(state) }
 }
 
-export function checkPrefValue(name: string, def: PrefDef, value: unknown, themes: readonly InstalledTheme[]): Scalar {
+export function checkPrefValue(
+  name: string,
+  def: PrefDef,
+  value: unknown,
+  themes: readonly InstalledTheme[],
+): PrefValue {
   const bad = (why: string): never => {
     throw new BridgeError("BAD_ARGS", `${name} ${why}`)
   }
@@ -255,6 +328,7 @@ export function checkPrefValue(name: string, def: PrefDef, value: unknown, theme
     if (typeof value !== "number" || !Number.isInteger(value)) return bad("must be an integer")
     return value < def.min || value > def.max ? bad(`must be ${def.min}–${def.max}`) : value
   }
+  if (def.kind === "custom") return def.check(name, value)
   const choices = def.choices(themes)
   if ((typeof value === "string" || typeof value === "number") && choices.includes(value)) return value
   return bad(`must be one of ${choices.join("|")}`)

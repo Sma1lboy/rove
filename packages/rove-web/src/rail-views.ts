@@ -1,3 +1,4 @@
+import { prefsStore, savePref } from "./prefs.ts"
 import type { RailGroup } from "./rail-group.ts"
 import type { SortMode } from "./rail.ts"
 import { createStore } from "./store.ts"
@@ -13,7 +14,7 @@ const VIEWS_KEY = "rove.railViews"
 function load(): WorkspaceViews {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(VIEWS_KEY) ?? "{}")
-    return raw && typeof raw === "object" ? (raw as WorkspaceViews) : {}
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as WorkspaceViews) : {}
   } catch {
     return {}
   }
@@ -21,15 +22,27 @@ function load(): WorkspaceViews {
 
 export const railViews = createStore<WorkspaceViews>(load())
 
-function save(next: WorkspaceViews): void {
+function show(next: WorkspaceViews): void {
+  const json = JSON.stringify(next)
+  if (json === JSON.stringify(railViews.get())) return
   railViews.set(next)
-  localStorage.setItem(VIEWS_KEY, JSON.stringify(next))
+  localStorage.setItem(VIEWS_KEY, json)
 }
 
+prefsStore.subscribe(() => {
+  const { loaded, prefs } = prefsStore.get()
+  if (loaded && prefs.railViews && typeof prefs.railViews === "object" && !Array.isArray(prefs.railViews)) {
+    show(prefs.railViews)
+  }
+})
+
 export function setWorkspaceView(id: string, patch: WorkspaceView): void {
-  save({ ...railViews.get(), [id]: { ...railViews.get()[id], ...patch } })
+  const next = { ...railViews.get(), [id]: { ...railViews.get()[id], ...patch } }
+  show(next)
+  savePref("railViews", next)
 }
 
 export function clearWorkspaceViews(): void {
-  save({})
+  show({})
+  savePref("railViews", {})
 }

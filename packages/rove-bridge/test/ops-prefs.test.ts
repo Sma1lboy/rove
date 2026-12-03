@@ -63,6 +63,7 @@ describe("prefs.get", () => {
       sessionWave: true,
       railSort: "recent",
       railGroup: "project",
+      railViews: {},
       workingBorder: "flow",
       toast: true,
       keyHints: true,
@@ -89,6 +90,28 @@ describe("prefs.get", () => {
     })
     const r = (await call(ops, "prefs.get")) as { prefs: State }
     expect(r.prefs).toMatchObject({ glyphSet: "braille", tabStrip: "multipleOnly", locale: "en" })
+  })
+
+  test("railViews persists valid per-workspace overrides, normalizes stale entries, and rejects bad shapes", async () => {
+    const { ops, s } = prefs({
+      "web.rail.views": {
+        "project:/r/a": { group: "state", sort: "name" },
+        "project:/r/bad": { group: "bogus", sort: "nope" },
+      },
+    })
+    const initial = (await call(ops, "prefs.get")) as { prefs: State }
+    expect(initial.prefs.railViews).toEqual({ "project:/r/a": { group: "state", sort: "name" } })
+    await call(ops, "prefs.set", {
+      key: "railViews",
+      value: { "project:/r/b": { group: "state", sort: "activity" } },
+    })
+    expect(s.state["web.rail.views"]).toEqual({ "project:/r/b": { group: "state", sort: "activity" } })
+    await call(ops, "prefs.set", { key: "railViews", value: {} })
+    expect(s.state["web.rail.views"]).toBeUndefined()
+    await expect(call(ops, "prefs.set", { key: "railViews", value: [] })).rejects.toMatchObject({ code: "BAD_ARGS" })
+    await expect(
+      call(ops, "prefs.set", { key: "railViews", value: { "project:/r/b": { group: "latest" } } }),
+    ).rejects.toMatchObject({ code: "BAD_ARGS" })
   })
 })
 
