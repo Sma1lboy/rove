@@ -60,7 +60,11 @@ export function phoneDeviceName(devicesPath: string, now: Date): string {
   return loginDeviceName(devicesPath, now, PHONE_PREFIX.slice(0, -1))
 }
 
-export function pairedPhones(devicesPath: string, sockets: CredentialSockets): NonNullable<BridgeDeps["phones"]> {
+export function pairedPhones(
+  devicesPath: string,
+  sockets: CredentialSockets,
+  onRevoked?: (device: string) => void,
+): NonNullable<BridgeDeps["phones"]> {
   return {
     seen: (credential, userAgent) => {
       noteDeviceSeen(devicesPath, credential, userAgent)
@@ -72,6 +76,7 @@ export function pairedPhones(devicesPath: string, sockets: CredentialSockets): N
         if (!older || roveAppOf(d.userAgent)?.deviceId !== deviceId) continue
         revokeDevice(devicesPath, d.name)
         sockets.closeCredential(d.name, "re-paired")
+        onRevoked?.(d.name)
       }
     },
     list: () =>
@@ -91,6 +96,7 @@ export function pairedPhones(devicesPath: string, sockets: CredentialSockets): N
     forget: (device) => {
       if (!device.startsWith(PHONE_PREFIX) || !revokeDevice(devicesPath, device)) return false
       sockets.closeCredential(device, "unpaired")
+      onRevoked?.(device)
       return true
     },
   }

@@ -1,10 +1,32 @@
+export interface RelayStreamInit {
+  readonly method?: string
+  readonly headers?: Record<string, string>
+  readonly body?: string | Uint8Array
+  readonly signal?: AbortSignal
+  readonly onHeaders?: (status: number, headers: Record<string, string>) => void
+  readonly onChunk?: (chunk: Uint8Array) => void
+}
+
+export interface RelayProxySocket {
+  onmessage: ((data: string | Uint8Array) => void) | null
+  onclose: (() => void) | null
+  send(data: string | Uint8Array): void
+  close(): void
+}
+
 export interface RelayTransport {
   readonly fetch: (path: string, init?: RequestInit) => Promise<Response>
   readonly WebSocket: new (url: string, protocols: string[]) => WebSocket
+  readonly fetchStream?: (path: string, init: RelayStreamInit) => Promise<void>
+  readonly openProxySocket?: (path: string) => Promise<RelayProxySocket>
 }
 
 const relay = Reflect.get(globalThis, "__roveRelay") as RelayTransport | undefined
 export const relayed = relay !== undefined
+
+export function relayTransportInstance(): RelayTransport | undefined {
+  return relay
+}
 
 export function bridgeFetch(path: string, init?: RequestInit): Promise<Response> {
   return relay ? relay.fetch(path, init) : fetch(path, init)

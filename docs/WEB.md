@@ -156,7 +156,16 @@ the two share one token.
   A blank Browser tab lists the same pages. Right click a Files row (or Shift+F10)
   for its menu: attach it as context, copy its path, open its diff, show it in
   Finder, or open a terminal in its folder.
-  A page opened over a tunnel cannot reach the Mac's loopback; the panel says so.
+  A page opened over a tunnel or through the encrypted relay proxies `http://localhost:<port>`
+  requests through the bridge (`browser.proxyGrant` + `/__port/<grant>/`), restricted to
+  loopback (`127.0.0.1` / `::1`) and refusing Rove's own bridge ports. A Service Worker
+  routes root-relative SPA requests (`/api/*`, `/assets/*`) and SSE streams over the existing
+  tunnel, the bridge keeps `HttpOnly` cookies in a per-device host cookie jar and rewrites
+  `Host` / `Origin` / `Sec-Fetch-Site` for local apps, and an injected shim bridges
+  WebSockets (including subprotocols such as `vite-hmr`). Over the relay, request bodies and
+  single WebSocket frames are capped at 512 KB, and a browser with Service Worker support is
+  required. Ports clicked in the Files strip or entered in the address bar open immediately;
+  ports pushed externally ask for one-click confirmation first.
 - Command palette (`ctrl+a /`): the commands, then the tasks whose title,
   branch or project matches, then what you and the agents wrote in any task's
   conversation (`rove api search`, from two characters), newest first, the words
@@ -490,7 +499,7 @@ deploy relay-kit's Worker to your Cloudflare account and pass
 
 ```bash
 git clone https://github.com/nanami-0713/relay-kit && cd relay-kit/workers/relay
-rove --web --relay-shell public                  # writes public/index.html
+rove --web --relay-shell public                  # writes public/index.html and public/sw.js
 printf '\n[assets]\ndirectory = "public"\n' >> wrangler.toml
 npx wrangler login && npx wrangler deploy        # prints https://<worker>.<account>.workers.dev
 rove --web --preset relay --relay-server https://<worker>.<account>.workers.dev
@@ -502,10 +511,11 @@ domain (the commented `routes` in `wrangler.toml`).
 The link is `https://<relay>/#code=<pairing code>&token=<token>`. Both ride in
 the fragment, so the relay never receives them.
 
-- **What the relay serves.** Only a small loader page. It runs the encrypted
-  handshake, then fetches the client from this machine through the tunnel
-  (`/relay-client/`, a build of the page in one script), so the client always
-  matches the bridge.
+- **What the relay serves.** Only a small loader page and its Service Worker (`sw.js`).
+  The loader runs the encrypted handshake, then fetches the client from this machine through
+  the tunnel (`/relay-client/`, a build of the page in one script), so the client always
+  matches the bridge; the Service Worker forwards proxied `localhost:<port>` iframe requests
+  through that same encrypted tunnel.
 - **Pairing code.** 32 random bytes in `<home>/.rove/bridge/relay-code`
   (owner-only). It derives the relay room and keys the handshake. `--rotate-relay`
   mints a new one, which unpairs every browser paired through the relay.

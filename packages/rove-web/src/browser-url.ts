@@ -1,4 +1,4 @@
-export type Frameable = "yes" | "self" | "unreachable" | "remote"
+export type Frameable = "yes" | "self" | "unreachable" | "remote" | "proxy"
 
 const FILE = "file:"
 
@@ -62,16 +62,31 @@ export function normalizeUrl(input: string): string | null {
   }
 }
 
+export function loopbackPort(url: string): number | null {
+  try {
+    const parsed = new URL(url)
+    if (!isLoopbackHost(parsed.hostname)) return null
+    const port = Number(parsed.port || (parsed.protocol === "https:" ? 443 : 80))
+    return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : null
+  } catch {
+    return null
+  }
+}
+
 export function canFrame(
   url: string,
   page: Pick<Location, "origin" | "hostname">,
   local: boolean = isLoopbackHost(page.hostname),
   native = false,
+  canProxy = false,
 ): Frameable {
   const target = new URL(url)
   if (target.origin === page.origin) return "self"
   if (native) return "yes"
-  if (isLoopbackHost(target.hostname)) return local ? "yes" : "remote"
+  if (isLoopbackHost(target.hostname)) {
+    if (local) return "yes"
+    return canProxy && target.protocol === "http:" ? "proxy" : "remote"
+  }
   return target.protocol === "https:" ? "yes" : "unreachable"
 }
 

@@ -5,7 +5,7 @@
   "description": "Rove's hosted end-to-end encrypted relay (a Cloudflare Worker, vendored from relay-kit).",
   "type": "module",
   "scripts": {
-    "build": "mkdir -p public && cp ../rove-web/dist/relay/index.html public/index.html",
+    "build": "mkdir -p public && cp ../rove-web/dist/relay/index.html public/index.html && cp ../rove-web/dist/relay/sw.js public/sw.js",
     "deploy": "bun run build && bunx wrangler@4 deploy",
     "test": "bun test test"
   }

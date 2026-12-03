@@ -1,10 +1,11 @@
 import type { RelayTunnelClient, TunnelWebSocket } from "@hsinsekai-nanami/client"
-import type { RelayTransport } from "./relay-transport.ts"
+import type { RelayProxySocket, RelayStreamInit, RelayTransport } from "./relay-transport.ts"
 
 export type Tunnel = Pick<RelayTunnelClient, "state" | "connect" | "fetch" | "openSocket">
 
 const TOKEN_PROTOCOL = "rove.bearer."
 const NO_BODY = new Set([101, 204, 205, 304])
+export const MAX_RELAY_PROXY_BODY_BYTES = 512 * 1024
 
 function up(tunnel: Tunnel): Promise<void> {
   return tunnel.state === "ready" ? Promise.resolve() : tunnel.connect()
@@ -64,13 +65,46 @@ export function relayTransport(tunnel: Tunnel): RelayTransport {
   return {
     async fetch(path, init = {}) {
       await up(tunnel)
-      const body = typeof init.body === "string" ? init.body : undefined
+      const body =
+        typeof init.body === "string"
+          ? init.body
+          : init.body instanceof Uint8Array
+            ? init.body
+            : init.body instanceof ArrayBuffer
+              ? new Uint8Array(init.body)
+              : undefined
       const res = await tunnel.fetch(path, {
         method: init.method,
         headers: Object.fromEntries(new Headers(init.headers).entries()),
         body,
       })
       return new Response(NO_BODY.has(res.status) ? null : res.bytes(), { status: res.status, headers: res.headers })
+    },
+    async fetchStream(path: string, init: RelayStreamInit) {
+      const bodyBytes =
+        typeof init.body === "string"
+          ? new TextEncoder().encode(init.body).byteLength
+          : init.body instanceof Uint8Array
+            ? init.body.byteLength
+            : 0
+      if (bodyBytes > MAX_RELAY_PROXY_BODY_BYTES) {
+        init.onHeaders?.(413, { "content-type": "text/plain; charset=utf-8" })
+        init.onChunk?.(new TextEncoder().encode("request body exceeds relay proxy limit"))
+        return
+      }
+      await up(tunnel)
+      await tunnel.fetch(path, {
+        method: init.method,
+        headers: init.headers,
+        body: init.body,
+        signal: init.signal,
+        onHeaders: init.onHeaders,
+        onChunk: init.onChunk,
+      })
+    },
+    async openProxySocket(path: string): Promise<RelayProxySocket> {
+      await up(tunnel)
+      return tunnel.openSocket(path)
     },
     WebSocket: RelaySocket as unknown as RelayTransport["WebSocket"],
   }
