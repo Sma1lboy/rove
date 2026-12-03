@@ -252,6 +252,8 @@ export interface DaemonError {
 
 export const PTY_STOP_REFUSED = "PtyStopRefused"
 
+export const PTY_WRITE_FAILED = "PtyWriteFailed"
+
 export type { SerializedTask } from "./serialized-task-shape.ts"
 
 export function frameToLine(frame: DaemonFrame): string {
