@@ -1,32 +1,39 @@
 const META = "text-meta leading-[inherit]"
 const MONO_META = "text-meta"
 
-export const KB_PAGE = "flex flex-col gap-2 overflow-hidden"
+export const KB_PAGE = "flex flex-col gap-3 overflow-hidden"
+export const KB_TOP = "flex min-w-0 items-center gap-3"
+export const KB_TOP_TITLE = "m-0 font-sans text-title font-semibold normal-nums"
 export const KB_PROJECT = "flex min-w-0 items-baseline gap-3"
 export const KB_PROJECT_NAME =
   "font-bold whitespace-nowrap text-accent touch:relative touch:after:absolute touch:after:-inset-x-2 touch:after:-inset-y-1 touch:after:content-['']"
-export const KB_PROJECT_PATH = `min-w-0 truncate ${MONO_META}`
 export const KB_EMPTY = `ml-auto ${META}`
-export const KB_BOARD = "grid min-h-0 flex-1 grid-cols-4 gap-2"
+export const KB_BOARD = "grid min-h-0 flex-1 grid-cols-4 items-start gap-3"
 export const KB_SINGLE = "flex min-h-0 flex-1 flex-col gap-2"
-export const KB_STRIP = `flex gap-4 ${MONO_META}`
+export const KB_STRIP = "-mx-1 flex flex-none gap-0.5 overflow-x-auto px-1 scrollbar-none"
 export const kbStripTabClass = (active: boolean): string =>
-  `flex items-baseline gap-1.5 whitespace-nowrap touch:relative touch:after:absolute touch:after:-inset-x-1.5 touch:after:-top-1 touch:after:-bottom-3 touch:after:content-[''] ${active ? "font-bold text-accent" : "text-muted"}`
+  `flex items-center gap-2 flex-none whitespace-nowrap rounded-sm px-2 py-1 font-sans text-meta font-semibold touch:min-h-10 ${active ? "bg-inset text-ink" : "text-muted hover:bg-hover"}`
 
-const LANE_TONE = { in_progress: "text-accent", parked: "text-warning", done: "text-success" } as const
+const LANE_TONE = { in_progress: "bg-accent", parked: "bg-warning", done: "bg-success" } as const
 export const kbLaneClass = (single: boolean): string =>
-  `flex min-h-0 flex-col rounded-md border-hairline border-line p-2 ${single ? "flex-1" : ""}`
-export const kbLaneHeadClass = (key: string): string =>
-  `m-0 mb-2 flex justify-between gap-2 font-mono text-meta font-bold normal-nums ${LANE_TONE[key as keyof typeof LANE_TONE] ?? "text-muted"}`
+  `flex max-h-full min-h-0 flex-col rounded-md bg-inset/50 p-2 ${single ? "self-stretch" : ""}`
+export const KB_LANE_HEAD = "m-0 mb-2 flex items-center gap-2 px-1 pt-0.5 font-sans text-meta font-semibold text-ink"
+export const kbLaneDotClass = (key: string): string =>
+  `size-2 flex-none rounded-full ${LANE_TONE[key as keyof typeof LANE_TONE] ?? "bg-subtle"}`
+export const KB_LANE_COUNT = "font-normal text-subtle"
+export const KB_LANE_ATTENTION = "ml-auto font-normal text-warning"
 export const KB_CARDS = "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto"
 export const KB_CARDS_NOTE = `m-0 ${MONO_META}`
 
 export const kbCardClass = (o: { readonly selected: boolean; readonly attention: boolean }): string =>
-  `flex flex-none cursor-pointer flex-col gap-1 rounded-sm border-hairline bg-surface px-2.5 py-2 ${o.selected ? "border-accent" : o.attention ? "border-warning" : "border-line hover:border-line-active"}`
-export const KB_CARD_HEAD = "flex justify-between gap-2"
-export const kbCardTitleClass = (done: boolean): string => `min-w-0 font-bold wrap-anywhere ${done ? "text-muted" : ""}`
-export const KB_CARD_BODY = `h-[2.8em] overflow-hidden whitespace-pre-wrap wrap-anywhere ${META}`
-export const KB_CARD_FOOT = `flex justify-between gap-2 ${MONO_META}`
+  `flex flex-none cursor-pointer flex-col gap-1.5 rounded-md border-hairline bg-surface px-3 py-2.5 ${o.selected ? "border-accent" : o.attention ? "border-warning" : "border-line hover:border-line-active"}`
+export const KB_CARD_HEAD = "flex items-start justify-between gap-2"
+export const kbCardTitleClass = (done: boolean): string =>
+  `min-w-0 font-sans text-body font-medium leading-snug wrap-anywhere ${done ? "text-muted" : "text-ink"}`
+export const KB_CARD_ID = "flex-none pt-px font-mono text-meta text-subtle"
+export const KB_CARD_BODY = `line-clamp-2 whitespace-pre-wrap wrap-anywhere text-muted ${META}`
+export const KB_CARD_FOOT = "flex items-center justify-between gap-2 pt-0.5 font-mono text-meta text-subtle"
+export const KB_CARD_BADGE = "rounded-xs bg-inset px-1.5 py-px font-sans text-meta"
 
 export const KB_DRAWER = "w-[min(680px,calc(100vw-32px))]!"
 export const KB_DRAWER_HEAD = "flex items-baseline gap-3.5"
