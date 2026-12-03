@@ -31,6 +31,7 @@ export interface DiscoverResult {
   readonly ok: true
   readonly status: RemoteDaemonStatus
   readonly roveBin?: string
+  readonly loginPath?: string
   readonly shellNoise?: number
 }
 export interface DiscoverFailure {
@@ -89,35 +90,62 @@ export async function discoverMachine(
   config: MachineConfig,
   opts: { readonly home?: string } = {},
 ): Promise<DiscoverResult | DiscoverFailure> {
-  const found = await probe(alias, config, config.roveBin, opts)
-  if (found.ok || found.code !== "NO_ROVE") return found
+  const loginPath =
+    config.loginPath ?? (isWindowsMachine(config) ? undefined : await resolveLoginPath(alias, config, opts))
+  const known = { ...config, ...(loginPath ? { loginPath } : {}) }
+  const learned = (found: DiscoverResult): DiscoverResult => (loginPath ? { ...found, loginPath } : found)
+  const found = await probe(alias, known, known.roveBin, opts)
+  if (found.ok) return learned(found)
+  if (found.code !== "NO_ROVE") return found
   const locate = found.windows ? WINDOWS_LOCATE_ROVE : LOCATE_ROVE_SCRIPT
-  const located = parseLocatedRove((await runOnMachine(alias, config, locate, opts)).stdout)
+  const located = parseLocatedRove((await runOnMachine(alias, known, locate, opts)).stdout)
   if (!located || located === config.roveBin) return found
-  const retry = await probe(alias, config, located, opts)
-  return retry.ok ? { ...retry, roveBin: located } : retry
+  const retry = await probe(alias, known, located, opts)
+  return retry.ok ? learned({ ...retry, roveBin: located }) : retry
+}
+
+const PATH_MARK = "@@rove-path@@"
+
+export const LOGIN_PATH_SCRIPT = `"\${SHELL:-sh}" -ilc 'printf "${PATH_MARK}%s${PATH_MARK}" "$PATH"' </dev/null 2>/dev/null`
+
+export function parseLoginPath(stdout: string): string | undefined {
+  const path = new RegExp(`${PATH_MARK}([^\n]*?)${PATH_MARK}`).exec(stdout)?.[1]?.trim()
+  return path?.startsWith("/") ? path : undefined
+}
+
+async function resolveLoginPath(
+  alias: string,
+  config: MachineConfig,
+  opts: { readonly home?: string },
+): Promise<string | undefined> {
+  return parseLoginPath((await runOnMachine(alias, config, LOGIN_PATH_SCRIPT, { ...opts, timeoutMs: 10_000 })).stdout)
 }
 
 export function learnedFrom(found: DiscoverResult): {
   sockets: { daemon: string; pty: string }
   roveBin?: string
+  loginPath?: string
   relayPreamble?: true
 } {
   return {
     sockets: { daemon: found.status.socketPath, pty: found.status.ptySocketPath },
     ...(found.roveBin ? { roveBin: found.roveBin } : {}),
+    ...(found.loginPath ? { loginPath: found.loginPath } : {}),
     ...(found.status.relayPreamble ? { relayPreamble: true as const } : {}),
   }
 }
 
-export function remoteRove(roveBin: string | undefined, args: readonly string[]): string {
-  if (roveBin && isWindowsPath(roveBin)) return windowsRoveCommand(roveBin, args)
-  return [roveCommand(roveBin), ...args].join(" ")
+type RoveOn = Pick<MachineConfig, "roveBin" | "loginPath">
+
+export function remoteRove(machine: RoveOn, args: readonly string[]): string {
+  if (machine.roveBin && isWindowsPath(machine.roveBin)) return windowsRoveCommand(machine.roveBin, args)
+  return [roveCommand(machine), ...args].join(" ")
 }
 
-export function roveCommand(roveBin: string | undefined): string {
-  if (!roveBin) return "rove"
-  return `PATH=${shQuote(posix.dirname(roveBin))}:"$PATH" ${shQuote(roveBin)}`
+export function roveCommand({ roveBin, loginPath }: RoveOn): string {
+  const dirs = [roveBin ? shQuote(posix.dirname(roveBin)) : "", loginPath ? shQuote(loginPath) : ""].filter(Boolean)
+  const bin = roveBin ? shQuote(roveBin) : "rove"
+  return dirs.length > 0 ? `PATH=${dirs.join(":")}:"$PATH" ${bin}` : bin
 }
 
 const LOCATE_ROVE_SCRIPT = [
@@ -143,7 +171,7 @@ async function probe(
   roveBin: string | undefined,
   opts: { readonly home?: string },
 ): Promise<DiscoverResult | DiscoverFailure> {
-  const status = remoteRove(roveBin, ["daemon", "status", "--json"])
+  const status = remoteRove({ ...config, roveBin }, ["daemon", "status", "--json"])
   const first = await runOnMachine(alias, config, status, opts)
   const parsed = parseStatusJson(first.stdout)
   if (parsed) return withNoise(windowsReady(alias, parsed), first.stdout)
@@ -182,7 +210,7 @@ async function probe(
       }
     }
   }
-  const started = await runOnMachine(alias, config, remoteRove(roveBin, ["daemon", "restart"]), {
+  const started = await runOnMachine(alias, config, remoteRove({ ...config, roveBin }, ["daemon", "restart"]), {
     ...opts,
     timeoutMs: 60_000,
   })

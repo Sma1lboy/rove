@@ -86,15 +86,20 @@ export const SSH_SHELL_IS_CMD = /^Windows_NT\r?$/m
 
 export const RX_MARKER = "@@rove-rx@@"
 
-function rxPowershell(path: string): readonly [string, string] {
-  const head = [
-    "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'",
-    LOCATE_GIT_BASH,
-    "$f = [IO.Path]::GetTempFileName()",
-    "[IO.File]::WriteAllBytes($f, [Convert]::FromBase64String('",
-  ].join("\n")
-  const tail = [
-    "'))",
+const RX_PRELUDE = ["$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'", LOCATE_GIT_BASH].join(
+  "\n",
+)
+
+const RX_UPLOAD = powershellCommand(
+  [
+    "$ProgressPreference = 'SilentlyContinue'; $f = [IO.Path]::GetTempFileName()",
+    "[IO.File]::WriteAllBytes($f, [Convert]::FromBase64String([Console]::In.ReadToEnd()))",
+    `[Console]::Out.Write("${RX_MARKER}\`n" + $f)`,
+  ].join("\n"),
+)
+
+function rxRun(path: string): string {
+  return [
     `Set-Location -LiteralPath ${psQuote(path)}`,
     `[Console]::Out.Write("${RX_MARKER}\`n"); [Console]::Out.Flush()`,
     "$p = Start-Process -FilePath $b -ArgumentList @('-l', ('\"' + $f + '\"')) -NoNewWindow -PassThru",
@@ -102,23 +107,29 @@ function rxPowershell(path: string): readonly [string, string] {
     "Remove-Item -LiteralPath $f -ErrorAction SilentlyContinue",
     "exit $p.ExitCode",
   ].join("\n")
-  return [head, tail]
 }
 
 export function windowsRxScript(sshArgv: readonly string[], path: string, cmdShell: boolean): string {
-  const [head, tail] = rxPowershell(path)
   const exit = cmdShell ? "" : "; exit \\$LASTEXITCODE"
+  const ssh = sshArgv.map((a) => quoteShellArg(a)).join(" ")
+  const ps = "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand"
+  const inline = `${RX_PRELUDE}\n$f = [IO.Path]::GetTempFileName()\n[IO.File]::WriteAllBytes($f, [Convert]::FromBase64String('`
   return [
     "#!/bin/sh",
     "# Rove: run one command in this task's workspace on another machine (Windows).",
-    `head=${quoteShellArg(head)}`,
-    `tail=${quoteShellArg(tail)}`,
-    `c=$(printf '%s' "$1" | base64 | tr -d '\\n')`,
-    `enc=$(printf '%s%s%s' "$head" "$c" "$tail" | iconv -f UTF-8 -t UTF-16LE | base64 | tr -d '\\n')`,
-    `if [ \${#enc} -gt 30000 ]; then echo "rx: command too long for a Windows machine; pass large content on stdin" >&2; exit 2; fi`,
+    `head=${quoteShellArg(inline)}`,
+    `tail=${quoteShellArg(`'))\n${rxRun(path)}`)}`,
+    `utf16() { iconv -f UTF-8 -t UTF-16LE | base64 | tr -d '\\n'; }`,
     `strip() { while IFS= read -r l; do case $l in ${RX_MARKER}*) exec cat ;; esac; done; }`,
+    `c=$(printf '%s' "$1" | base64 | tr -d '\\n')`,
+    `enc=$(printf '%s%s%s' "$head" "$c" "$tail" | utf16)`,
+    `if [ \${#enc} -gt ${cmdShell ? 7000 : 30000} ]; then`,
+    `  f=$(printf '%s' "$c" | ${ssh} ${quoteShellArg(RX_UPLOAD)} | strip | tr -d '\\r' | sed "s/'/''/g")`,
+    `  [ -n "$f" ] || { echo "rx: could not hand the command to the Windows machine" >&2; exit 255; }`,
+    `  enc=$(printf '%s\\n$f = '"'%s'"'\\n%s' ${quoteShellArg(RX_PRELUDE)} "$f" ${quoteShellArg(rxRun(path))} | utf16)`,
+    "fi",
     "exec 3>&1",
-    `rc=$( { { ${sshArgv.map((a) => quoteShellArg(a)).join(" ")} "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $enc${exit}"; echo $? >&4; } | strip >&3; } 4>&1 )`,
+    `rc=$( { { ${ssh} "${ps} $enc${exit}"; echo $? >&4; } | strip >&3; } 4>&1 )`,
     'exit "${rc:-255}"',
     "",
   ].join("\n")

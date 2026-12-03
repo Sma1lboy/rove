@@ -96,7 +96,7 @@ export function fixesFor(
         label: `Update Rove on ${target}`,
         shown: `ssh ${target} 'rove update'`,
         why: "Its Rove is too old for this hub; `rove update` moves it to the current release.",
-        argv: () => ssh(remoteRove(config.roveBin, ["update"])),
+        argv: () => ssh(remoteRove(config, ["update"])),
       },
     ]
   }

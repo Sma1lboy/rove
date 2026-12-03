@@ -28,10 +28,10 @@ const DEFAULTS: UpgradeDeps = {
     return found.ok ? found.status.roveVersion || null : null
   },
   installed: async (entry) => {
-    const out = await runOnMachine(entry.alias, entry, remoteRove(entry.roveBin, ["--version"]), { timeoutMs: 30_000 })
+    const out = await runOnMachine(entry.alias, entry, remoteRove(entry, ["--version"]), { timeoutMs: 30_000 })
     return /\b(\d+\.\d+\.\d+\S*)/.exec(out.stdout)?.[1] ?? null
   },
-  run: (entry, args, timeoutMs) => runOnMachine(entry.alias, entry, remoteRove(entry.roveBin, args), { timeoutMs }),
+  run: (entry, args, timeoutMs) => runOnMachine(entry.alias, entry, remoteRove(entry, args), { timeoutMs }),
   channel: preferredReleaseChannel,
 }
 

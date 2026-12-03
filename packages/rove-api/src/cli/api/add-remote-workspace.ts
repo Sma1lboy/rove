@@ -73,6 +73,7 @@ export async function addOnMachine(ctx: VerbContext, alias: string): Promise<unk
       },
       repo: there.task.repo,
       sshArgv: machineSshArgs(alias, entry),
+      ...(entry.loginPath ? { loginPath: entry.loginPath } : {}),
       engineNotes: remoteNotesFiles(),
       mcp: forwardedMcp(alias, entry.mcp ?? []).map((f) => f.server),
     })

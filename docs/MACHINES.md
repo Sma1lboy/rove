@@ -51,11 +51,17 @@ that machine.
   prints its fingerprints and asks before trusting it. Run from a script (no
   terminal), it prints them and trusts on first use, as `ssh` itself would.
   Hosts reached through `ProxyJump`/`ProxyCommand` are left to ssh.
-- **Rove off the PATH.** A Rove installed with bun or nvm is often missing
-  from the PATH of `ssh narwhal <command>`, because the rc file that adds it
-  only runs for interactive shells. `add` asks the login shell and the usual
-  install directories, then remembers that path for the machine. Your rc files
-  are not touched.
+- **Tools off the PATH.** `ssh narwhal <command>` runs a non-interactive
+  shell, so whatever your rc file adds to PATH only for interactive shells
+  (bun, nvm, Homebrew on Linux, `~/.local/bin`) is missing there. Rove asks
+  the machine once for the PATH an interactive login shell sees and puts it in
+  front of the PATH of every command it runs there: `rove` itself, the daemon
+  it starts (and so the agents that daemon starts), and `rx`. If the shell
+  prints, prompts or hangs, Rove stops waiting after 10 seconds and goes on
+  without it. When it still can't find Rove, it tries the usual install
+  directories and remembers that path for the machine. After changing your rc
+  files, `rove machine doctor narwhal` learns the PATH again. Your rc files are
+  not touched.
 - **Fixes, not dead ends.** In a terminal, a failure `add` can repair is
   offered as a fix: it shows the exact command, asks, runs it, and tries
   again. `--yes` runs every offered fix without asking.
@@ -343,8 +349,9 @@ or `CLAUDE.md` from the worktree, read once when the task is created.
 On a Windows machine `rx` runs the command in Git for Windows' bash, the shell
 Rove already runs there, so the agent writes the same POSIX commands. Each call
 pays for the ssh session's PowerShell profile; whatever it prints is dropped.
-A command longer than about 8 KB is refused: send large content on stdin, as
-the workspace tools do.
+A long command is first copied to a temporary file on that machine, so it
+fits within the command-line limit of cmd or PowerShell; it costs one extra ssh
+round trip.
 
 Claude Code needs no `rx`: its Bash tool runs there as it is (a hook rewrites
 each command), and it reads and changes files with `read`, `write` and `edit`
