@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { INBOX_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers-inbox"
@@ -145,6 +145,17 @@ describe("relay inbox", () => {
     const fresh = new RelayInboxStore(path)
     expect((await fresh.read()).tokens.map((t) => t.id)).toEqual(["legacy"])
     expect(await fresh.revokeToken("legacy")).toBe(true)
+  })
+
+  it("an inbox file that cannot be parsed is kept beside the new one instead of being overwritten", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-inbox-corrupt-"))
+    const path = join(dir, "inbox.json")
+    writeFileSync(path, '{"address":{"identity":"AGE-SECRET-KEY-1')
+    await new RelayInboxStore(path).ensureAddress("https://relay.example")
+    const kept = readdirSync(dir).filter((name) => name.startsWith("inbox.json.corrupt-"))
+    expect(kept.map((name) => readFileSync(join(dir, name), "utf8"))).toEqual([
+      '{"address":{"identity":"AGE-SECRET-KEY-1',
+    ])
   })
 
   it("a notify is a row in the external workspace with its text and no engine, until the owner hands it over", async () => {

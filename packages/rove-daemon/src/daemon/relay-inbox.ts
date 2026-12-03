@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { Decrypter, Encrypter, armor, generateX25519Identity, identityToRecipient } from "age-encryption"
 import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../compat-env.ts"
 import { serialized, writeJsonAtomic } from "./json-file.ts"
+import { salvageUnreadable } from "./store-salvage.ts"
 
 export const DEFAULT_INBOX_SERVER = "https://relay.sma1lboy.me"
 export const INBOX_TEXT_MAX_CHARS = 48_000
@@ -168,7 +169,9 @@ export class RelayInboxStore {
         address: raw.address ?? null,
         tokens: Array.isArray(raw.tokens) ? raw.tokens.map(withId) : [],
       }
-    } catch {}
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") salvageUnreadable(this.path, "relay-inbox-load", err)
+    }
     this.#loaded = true
     return this.#file
   }
