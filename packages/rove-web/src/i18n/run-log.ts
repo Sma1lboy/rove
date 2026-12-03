@@ -1,8 +1,8 @@
 export const en = {
   runLog: {
     title: "Runs",
-    all: "all",
-    outcome: { ok: "ok", blocked: "blocked", failed: "failed", skipped: "skipped" },
+    all: "All",
+    outcome: { ok: "OK", blocked: "Blocked", failed: "Failed", skipped: "Skipped" },
     source: { schedule: "schedule", manual: "manual", webhook: "webhook", event: "event" },
     blocked: {
       "task-missing": "task is gone",

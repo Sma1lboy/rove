@@ -171,10 +171,10 @@ export const MANIFEST: readonly Entry[] = [
 
   { id: "routines", caption: "Routines", on: ["desktop", "phone"], steps: [{ click: "Routines" }] },
   { id: "routine-ok", caption: "Routines: a passing routine", steps: [{ click: "Routines" }, { click: "Weekly dependency audit" }] },
-  { id: "routine-failed-runs", caption: "Routines: runs filtered to failures", steps: [{ click: "Routines" }, { click: "[ failed ]" }] },
-  { id: "routine-delete", caption: "Routines: delete confirm", steps: [{ click: "Routines" }, { click: "[ delete ]" }] },
+  { id: "routine-failed-runs", caption: "Routines: runs filtered to failures", steps: [{ click: "Routines" }, { click: "Failed" }] },
+  { id: "routine-delete", caption: "Routines: delete confirm", steps: [{ click: "Routines" }, { click: "Delete" }] },
   { id: "routine-paused", caption: "Routines: a paused prompt routine", steps: [{ click: "Routines" }, { click: "Weekly changelog draft" }] },
-  { id: "routine-new", caption: "Routines: new routine", steps: [{ click: "Routines" }, { click: "[ new ]" }] },
+  { id: "routine-new", caption: "Routines: new routine", steps: [{ click: "Routines" }, { click: "New routine" }] },
 
   { id: "kanban", caption: "Kanban", on: ["desktop", "phone"], steps: [{ click: "Kanban" }], phoneSteps: extension("Kanban") },
   { id: "kanban-card", caption: "Kanban: a card's detail", steps: [{ click: "Kanban" }, { click: "Retry failed webhooks" }] },
