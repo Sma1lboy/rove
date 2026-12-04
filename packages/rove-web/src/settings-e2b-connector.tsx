@@ -12,7 +12,6 @@ import {
   CARD_NAME_LINE,
   CONFIRM_INLINE,
   SETTINGS_ACTIONS,
-  SETTINGS_GROUP_LABEL,
   SETTINGS_INPUT,
   SETTINGS_NAME,
   SETTINGS_NOTE,
@@ -59,93 +58,90 @@ export function E2bConnector({ model }: { model: AppModel }) {
 
   const toggle = status?.key && status.github !== null
   return (
-    <section className="flex flex-col pt-4">
-      <h2 className={SETTINGS_GROUP_LABEL}>{c("sandboxes")}</h2>
-      <div className={bentoCardClass()}>
-        <div className={CARD_HEAD}>
-          <span className={CARD_HEAD_TITLE}>
-            <IconCloudComputing className="size-7 flex-none" stroke={1.5} aria-hidden="true" />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className={CARD_NAME_LINE}>
-                <span className={SETTINGS_NAME}>{c("e2bTitle")}</span>
-                {status?.key && <span className={SETTINGS_VALUE}>{c(`e2bFrom.${status.key}`)}</span>}
-              </span>
-              <span className={SETTINGS_NOTE}>{c("e2bHint")}</span>
+    <div className={bentoCardClass()}>
+      <div className={CARD_HEAD}>
+        <span className={CARD_HEAD_TITLE}>
+          <IconCloudComputing className="size-7 flex-none" stroke={1.5} aria-hidden="true" />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className={CARD_NAME_LINE}>
+              <span className={SETTINGS_NAME}>{c("e2bTitle")}</span>
+              {status?.key && <span className={SETTINGS_VALUE}>{c(`e2bFrom.${status.key}`)}</span>}
             </span>
+            <span className={SETTINGS_NOTE}>{c("e2bHint")}</span>
           </span>
-          {status?.key && (
-            <span className="flex flex-none items-center gap-2.5">
-              {toggle && (
-                <Button variant="action" disabled={busy} onClick={() => github(!status.github)}>
-                  {c(status.github ? "e2bGithubStop" : "e2bGithubAllow")}
-                </Button>
-              )}
-              {status.key === "saved" && (
-                <Button variant="action" disabled={busy} onClick={() => setConfirming(true)}>
-                  {c("disconnect")}
-                </Button>
-              )}
-            </span>
-          )}
-          {status && !status.key && (
-            <span className="flex min-w-0 items-center gap-2.5">
-              <input
-                className={`${SETTINGS_INPUT} w-56 w-narrow:min-w-0 w-narrow:flex-1`}
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                aria-label={c("e2bKeyField")}
-                placeholder={c("e2bKeyField")}
-                value={key}
-                disabled={busy}
-                onChange={(e) => setKey(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && connect()}
-              />
-              <Button variant="filled" disabled={busy || !key.trim()} onClick={connect}>
-                {busy ? c("e2bChecking") : c("e2bConnect")}
+        </span>
+        {status?.key && (
+          <span className="flex flex-none items-center gap-2.5">
+            {toggle && (
+              <Button variant="action" disabled={busy} onClick={() => github(!status.github)}>
+                {c(status.github ? "e2bGithubStop" : "e2bGithubAllow")}
               </Button>
-            </span>
-          )}
-        </div>
-        {status && !status.key && (
-          <p className={`m-0 ${SETTINGS_NOTE}`}>
-            {c("e2bGetKey")}{" "}
-            <a href="https://e2b.dev/dashboard?tab=keys" target="_blank" rel="noreferrer">
-              e2b.dev
-            </a>
-          </p>
-        )}
-        {confirming && status?.key === "saved" && (
-          <div className={CONFIRM_INLINE}>
-            <p>{c("e2bDisconnectBody")}</p>
-            <div className={SETTINGS_ACTIONS}>
-              <Button onClick={() => setConfirming(false)}>{t("dialog.cancel")}</Button>
-              <Button variant="danger" disabled={busy} onClick={disconnect}>
+            )}
+            {status.key === "saved" && (
+              <Button variant="action" disabled={busy} onClick={() => setConfirming(true)}>
                 {c("disconnect")}
               </Button>
-            </div>
-          </div>
+            )}
+          </span>
         )}
-        {error && <p className="m-0 text-meta text-error">※ {error}</p>}
-        {status?.key && status.github === null && (
-          <div className={CONFIRM_INLINE} data-field="e2b-github">
-            <p>{c("e2bGithubAsk")}</p>
-            <div className={SETTINGS_ACTIONS}>
-              <Button disabled={busy} onClick={() => github(true)}>
-                {c("e2bGithubAllow")}
-              </Button>
-              <Button variant="filled" disabled={busy} onClick={() => github(false)}>
-                {c("e2bGithubDeny")}
-              </Button>
-            </div>
-          </div>
-        )}
-        {toggle && (
-          <p className={`m-0 ${SETTINGS_NOTE}`} data-field="e2b-github">
-            {c(status.github ? "e2bGithubOn" : "e2bGithubOff")}
-          </p>
+        {status && !status.key && (
+          <span className="flex min-w-0 items-center gap-2.5">
+            <input
+              className={`${SETTINGS_INPUT} w-56 w-narrow:min-w-0 w-narrow:flex-1`}
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              aria-label={c("e2bKeyField")}
+              placeholder={c("e2bKeyField")}
+              value={key}
+              disabled={busy}
+              onChange={(e) => setKey(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && connect()}
+            />
+            <Button variant="filled" disabled={busy || !key.trim()} onClick={connect}>
+              {busy ? c("e2bChecking") : c("e2bConnect")}
+            </Button>
+          </span>
         )}
       </div>
-    </section>
+      {status && !status.key && (
+        <p className={`m-0 ${SETTINGS_NOTE}`}>
+          {c("e2bGetKey")}{" "}
+          <a href="https://e2b.dev/dashboard?tab=keys" target="_blank" rel="noreferrer">
+            e2b.dev
+          </a>
+        </p>
+      )}
+      {confirming && status?.key === "saved" && (
+        <div className={CONFIRM_INLINE}>
+          <p>{c("e2bDisconnectBody")}</p>
+          <div className={SETTINGS_ACTIONS}>
+            <Button onClick={() => setConfirming(false)}>{t("dialog.cancel")}</Button>
+            <Button variant="danger" disabled={busy} onClick={disconnect}>
+              {c("disconnect")}
+            </Button>
+          </div>
+        </div>
+      )}
+      {error && <p className="m-0 text-meta text-error">※ {error}</p>}
+      {status?.key && status.github === null && (
+        <div className={CONFIRM_INLINE} data-field="e2b-github">
+          <p>{c("e2bGithubAsk")}</p>
+          <div className={SETTINGS_ACTIONS}>
+            <Button disabled={busy} onClick={() => github(true)}>
+              {c("e2bGithubAllow")}
+            </Button>
+            <Button variant="filled" disabled={busy} onClick={() => github(false)}>
+              {c("e2bGithubDeny")}
+            </Button>
+          </div>
+        </div>
+      )}
+      {toggle && (
+        <p className={`m-0 ${SETTINGS_NOTE}`} data-field="e2b-github">
+          {c(status.github ? "e2bGithubOn" : "e2bGithubOff")}
+        </p>
+      )}
+    </div>
   )
 }
