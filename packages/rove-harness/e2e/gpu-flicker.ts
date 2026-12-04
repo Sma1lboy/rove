@@ -58,11 +58,25 @@ try {
   const frames: { at: number; png: string }[] = []
   const started = Date.now()
   cdp.on("Page.screencastFrame", (frame) => {
-    frames.push({ at: Date.now() - started, png: frame.data })
+    frames.push({ at: Math.round((frame.metadata.timestamp ?? Date.now() / 1000) * 1000) - started, png: frame.data })
     void cdp.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => {})
   })
   await cdp.send("Page.startScreencast", { format: "png", everyNthFrame: 1 })
   await page.waitForTimeout(800)
+  const leftAt = Date.now() - started
+  await page.locator("button.rail-nav-row").filter({ hasText: "Routines" }).first().click()
+  await page.waitForTimeout(1000)
+  const shownAt = page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        const seen = () =>
+          document.querySelector(".xterm-screen")?.checkVisibility() ? done(Date.now()) : requestAnimationFrame(seen)
+        requestAnimationFrame(seen)
+      }),
+  )
+  await page.getByText("Visual Fixture").first().click()
+  const backAt = (await shownAt) - started
+  await page.waitForTimeout(1500)
   const root = await browser.newBrowserCDPSession()
   const crashedAt: number[] = []
   for (const _ of Array.from({ length: CRASHES })) {
@@ -97,10 +111,11 @@ try {
   await browser.close()
 
   const steady = ink[0]?.ink ?? 0
-  const bad = ink.filter((frame) => Math.abs(frame.ink - steady) > steady * TOLERANCE)
+  const away = (frame: { at: number }) => frame.at >= leftAt && frame.at < backAt
+  const bad = ink.filter((frame) => !away(frame) && Math.abs(frame.ink - steady) > steady * TOLERANCE)
   const lost = log.filter((line) => line.includes("[webgl] context lost")).length
   failed = bad.length > 0 || lost < CRASHES || !/Metal|Direct3D|Vulkan|OpenGL/.test(gpu)
-  console.log(JSON.stringify({ dir: DIR, gpu, frames: ink.length, steady, crashedAt, bad, log }, null, 2))
+  console.log(JSON.stringify({ dir: DIR, gpu, frames: ink.length, steady, away: [leftAt, backAt], crashedAt, bad, log }, null, 2))
 } finally {
   server.kill()
 }
