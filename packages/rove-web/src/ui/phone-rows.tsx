@@ -126,7 +126,7 @@ export function ComputerSwitch(props: { name: string; label: string; onClick: ()
   return (
     <button
       type="button"
-      className="ml-2.5 flex min-h-11 min-w-0 cursor-pointer items-center gap-1 border-none bg-transparent p-0 font-mono text-meta text-muted active:text-ink"
+      className="ml-2.5 flex min-h-6 min-w-0 cursor-pointer touch:min-h-11 hover:text-ink focus-visible:outline-1 focus-visible:outline-focus items-center gap-1 border-none bg-transparent p-0 font-mono text-meta text-muted active:text-ink"
       aria-label={props.label}
       data-computer-switch
       onClick={props.onClick}

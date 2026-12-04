@@ -8,6 +8,7 @@ import type { TaskFeed } from "./feed.ts"
 import type { LocalPortProxy, ProxyWsConn } from "./local-proxy.ts"
 import type { NoticeFeed } from "./notices.ts"
 import type { BridgeApi, OpTable } from "./ops/types.ts"
+import type { PairingGate, Where } from "./pairing-gate.ts"
 import type { PanelFeed } from "./panels.ts"
 import type { Peer } from "./peer.ts"
 import type { PromptFeed } from "./prompts.ts"
@@ -25,7 +26,10 @@ import type { WebRoot } from "./web-static.ts"
 export interface BridgeDeps {
   readonly token: string
   readonly deviceOf?: (presented: string | null) => string | null
-  readonly pairPhone?: () => { link: string; device: string; server: string }
+  readonly pairingGate?: PairingGate
+  readonly relayOrigin?: () => string
+  readonly relayPeer?: () => Promise<Where>
+  readonly pairPhone?: () => { link: string; device: string; server: string; code: string; expiresAt: string }
   readonly phones?: {
     seen(credential: Credential, userAgent?: string): void
     list(): readonly PairedPhone[]

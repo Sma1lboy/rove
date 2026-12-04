@@ -3,7 +3,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { hostname as osHostname } from "node:os"
 import { dirname, join } from "node:path"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
-import { listDevices, loadOrCreateToken, noteDeviceSeen, pruneUnpaired, revokeDevice } from "./auth.ts"
+import {
+  PAIRED_PREFIX as PHONE_PREFIX,
+  listDevices,
+  loadOrCreateToken,
+  noteDeviceSeen,
+  pruneUnpaired,
+  revokeDevice,
+} from "./auth.ts"
 import type { CredentialSockets } from "./credential-sockets.ts"
 import { roveAppOf } from "./protocol.ts"
 import { type BridgeDeps, startBridgeServer } from "./server.ts"
@@ -69,7 +76,6 @@ export function saveRelayServer(configPath: string, server: string): void {
   writeFileSync(configPath, `${JSON.stringify({ ...rest, relayServer: server }, null, 2)}\n`, { mode: 0o600 })
 }
 
-const PHONE_PREFIX = "phone-"
 export const PHONE_PAIR_WINDOW_MS = 15 * 60_000
 
 export function phoneDeviceName(devicesPath: string, now: Date): string {

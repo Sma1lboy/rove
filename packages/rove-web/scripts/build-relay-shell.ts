@@ -50,7 +50,13 @@ const css = [
   '#relay-status[data-tone="error"]{font-size:14px;color:var(--rs-error)}',
   '#relay-retry{font:500 13px/1 "JetBrains Mono","IBM Plex Mono","SF Mono",Menlo,Consolas,ui-monospace,monospace;color:var(--rs-ink);background:var(--rs-surface);border:1px solid var(--rs-line);border-radius:6px;padding:10px 18px;min-height:44px;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:transform 120ms ease-out}',
   "@media (min-resolution:2dppx){#relay-retry{border-width:.5px}}",
-  "#relay-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}",
+  "#relay-actions,#relay-computers{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}",
+  '#relay-verify{order:1;font:600 30px/1.2 "JetBrains Mono","IBM Plex Mono","SF Mono",Menlo,Consolas,ui-monospace,monospace;letter-spacing:.14em;color:var(--rs-ink);background:var(--rs-surface);border-radius:6px;padding:12px 22px;font-variant-numeric:tabular-nums}#relay-verify[hidden]{display:none}',
+  "#relay-pair{display:flex;gap:10px;order:1}#relay-pair[hidden],#relay-computers[hidden]{display:none}#relay-computers{order:2}",
+  '#relay-code{box-sizing:border-box;width:13ch;min-height:44px;padding:10px 12px;font:600 18px/1 "JetBrains Mono","IBM Plex Mono","SF Mono",Menlo,Consolas,ui-monospace,monospace;letter-spacing:.08em;text-align:center;text-transform:uppercase;color:var(--rs-ink);background:var(--rs-surface);border:1px solid var(--rs-line);border-radius:6px}',
+  "#relay-code:focus-visible{outline:none;border-color:var(--rs-accent)}#relay-code::placeholder{color:var(--rs-subtle);opacity:.6}",
+  '#relay-pair-go,#relay-computers button{font:500 13px/1 "JetBrains Mono","IBM Plex Mono","SF Mono",Menlo,Consolas,ui-monospace,monospace;border:1px solid var(--rs-line);border-radius:6px;padding:10px 18px;min-height:44px;cursor:pointer;-webkit-tap-highlight-color:transparent}',
+  "#relay-pair-go{color:var(--rs-paper);background:var(--rs-accent);border-color:transparent}#relay-pair-go:hover{background:var(--rs-accent)}#relay-pair-go:disabled{opacity:.5;cursor:default}",
   "#relay-body button.ghost{background:transparent;color:var(--rs-muted)}",
   '#relay-switch,#relay-copy{font:500 13px/1 "JetBrains Mono","IBM Plex Mono","SF Mono",Menlo,Consolas,ui-monospace,monospace;border:1px solid var(--rs-line);border-radius:6px;padding:10px 18px;min-height:44px;cursor:pointer;-webkit-tap-highlight-color:transparent}',
   "#relay-body button[hidden],#relay-details[hidden]{display:none}",
@@ -74,7 +80,7 @@ const html = `<!doctype html>
     <style>${css}</style>
   </head>
   <body>
-    <div id="root"><main id="relay-splash"><div id="relay-logo" role="img" aria-label="rove"><span class="b" aria-hidden="true">[</span> <span class="w" aria-hidden="true"><i>r</i><i>o</i><i>v</i><i>e</i></span> <span class="b" aria-hidden="true">]</span></div><div id="relay-body"><p id="relay-status" role="status" aria-live="polite"></p><div id="relay-actions"><button id="relay-retry" type="button" hidden></button><button id="relay-switch" class="ghost" type="button" hidden></button></div><details id="relay-details" hidden><summary id="relay-details-label"></summary><pre id="relay-detail-text"></pre><button id="relay-copy" class="ghost" type="button"></button></details></div></main></div>
+    <div id="root"><main id="relay-splash"><div id="relay-logo" role="img" aria-label="rove"><span class="b" aria-hidden="true">[</span> <span class="w" aria-hidden="true"><i>r</i><i>o</i><i>v</i><i>e</i></span> <span class="b" aria-hidden="true">]</span></div><div id="relay-body"><p id="relay-status" role="status" aria-live="polite"></p><output id="relay-verify" hidden></output><form id="relay-pair" hidden><input id="relay-code" type="text" inputmode="latin" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" /><button id="relay-pair-go" type="submit"></button></form><div id="relay-computers" hidden></div><div id="relay-actions"><button id="relay-retry" type="button" hidden></button><button id="relay-switch" class="ghost" type="button" hidden></button></div><details id="relay-details" hidden><summary id="relay-details-label"></summary><pre id="relay-detail-text"></pre><button id="relay-copy" class="ghost" type="button"></button></details></div></main></div>
     <script type="module">${js}</script>
   </body>
 </html>

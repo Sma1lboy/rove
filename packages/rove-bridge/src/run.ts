@@ -26,6 +26,7 @@ import {
   parseBridgeArgs,
   relayOriginOf,
 } from "./cli-args.ts"
+import { computerName } from "./computer-name.ts"
 import { CredentialSockets } from "./credential-sockets.ts"
 import { DispatchFeed } from "./dispatch-feed.ts"
 import { EngineEventFeed } from "./engine-events.ts"
@@ -37,6 +38,8 @@ import { NoticeFeed } from "./notices.ts"
 import { createBridgeApi } from "./ops/api.ts"
 import { machineStore } from "./ops/machines.ts"
 import { PREF_DEFS } from "./ops/prefs-defs.ts"
+import { type PairCodeSession, openPairCode, whereIs } from "./pair-code.ts"
+import { createPairingGate } from "./pairing-gate.ts"
 import { PanelFeed } from "./panels.ts"
 import { runPasswordAction } from "./password-cmd.ts"
 import { PromptFeed } from "./prompts.ts"
@@ -349,6 +352,14 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     log: (line) => console.error(line),
   })
   let relay: { code: string; server: string } | null = null
+  let pairCode: PairCodeSession | null = null
+  const pairingGate = createPairingGate({
+    devicesPath,
+    pairWithinMs: PHONE_PAIR_WINDOW_MS,
+    newDeviceName: () => phoneDeviceName(devicesPath, new Date()),
+    interactive: process.stdin.isTTY === true && process.stdout.isTTY === true,
+    log: (line) => console.log(line),
+  })
   const deps: BridgeDeps = {
     token: sharedToken,
     sockets,
@@ -365,6 +376,9 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     rowStatus,
     dispatches,
     deviceOf: (presented) => deviceOf(devicesPath, presented),
+    pairingGate,
+    relayPeer: async () => (relay ? whereIs(relay) : {}),
+    ...(opts.web ? { relayOrigin: () => relay?.server ?? DEFAULT_RELAY_SERVER } : {}),
     pairPhone: () => {
       if (!opts.web) throw new BridgeError("UNSUPPORTED", "phone pairing is for the browser client: run `rove --web`")
       if (!relay) {
@@ -379,7 +393,13 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
         code: relay.code,
         token: addDevice(devicesPath, device, new Date(), PHONE_PAIR_WINDOW_MS),
       })
-      return { link, device, server: relay.server }
+      pairCode?.stop()
+      pairCode = openPairCode({
+        gate: pairingGate,
+        grant: { server: relay.server, code: relay.code, name: computerName() },
+        windowMs: PHONE_PAIR_WINDOW_MS,
+      })
+      return { link, device, server: relay.server, code: pairCode.code, expiresAt: pairCode.expiresAt }
     },
     phones: pairedPhones(devicesPath, sockets, (device) => localProxy.revokeCredential(device)),
     openPty: () => new RoveDaemonClient(ptySocket),

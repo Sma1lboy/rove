@@ -11,6 +11,7 @@ export interface Hello {
   readonly name?: string
   readonly peer?: { readonly surface: "web" | "phone"; readonly local: boolean }
   readonly localProxy?: boolean
+  readonly relay?: string
 }
 
 export interface ConnView {

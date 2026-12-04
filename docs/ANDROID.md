@@ -6,7 +6,7 @@ Native in the app: the QR scanner, the list of paired computers (encrypted with 
 
 ## Pair and open
 
-1. On the computer run `rove --web` and open Settings → Connectors → Phone in its page: **Show QR code** pairs through Rove's hosted relay, with nothing else to set up ([WEB.md](WEB.md#through-an-encrypted-relay)). Other ways in: `--preset tailscale`, `--preset cf`, `--preset relay`, or `--host <LAN address>` ([WEB.md](WEB.md#security)).
+1. On the computer run `rove --web` and open Settings → Connectors → Other devices in its page: **Show code** shows a QR code that pairs through Rove's hosted relay, with nothing else to set up; after the scan, allow the phone in that page ([WEB.md](WEB.md#through-an-encrypted-relay)). Other ways in: `--preset tailscale`, `--preset cf`, `--preset relay`, or `--host <LAN address>` ([WEB.md](WEB.md#security)).
 2. In the app, scan the QR code, paste a link, or open a `rove://pair?url=…` deep link. Any link the bridge prints works:
 
    | Link | Opens |

@@ -153,11 +153,11 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
 
   const head = (
     <header className={RAIL_HEAD}>
-      <span className={`${WORDMARK} ${narrow ? "" : "mr-auto"}`} data-wordmark>
+      <span className={WORDMARK} data-wordmark>
         <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
       </span>
-      {narrow && <PhoneComputer model={model} />}
-      {narrow && <span className="mr-auto" />}
+      <PhoneComputer model={model} />
+      <span className="mr-auto" />
       {!narrow && (
         <span className="relative">
           <button
