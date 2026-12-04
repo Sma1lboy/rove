@@ -206,7 +206,12 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
       const external = { from: fromToken(name), text: verdict.text }
       if (!verdict.agent || !verdict.token.routineId) {
         const taskId = verdict.agent ? await openMessageTask(ctx, name) : await threadTask(ctx, name)
-        await messages().add({ id: taskId, from: name, text: verdict.text })
+        await messages().add({
+          id: taskId,
+          from: name,
+          text: verdict.text,
+          ...(verdict.images.length ? { images: verdict.images } : {}),
+        })
         await ctx.orch.setTitle(taskId, titleNow(name))
         if (verdict.agent)
           void startOn(ctx, taskId, externalMessagePrompt(external, true)).catch((err: unknown) =>

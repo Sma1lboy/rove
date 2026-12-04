@@ -642,7 +642,11 @@ same, with a **Copy prompt for the agent** button.
 Messages land in the **External messages** workspace, at the bottom of the
 sidebar in the terminal and the web client. A token's `notify` messages share
 one row, newest first, until you give that row to an agent; the next message
-then opens a new row. The sender picks a kind per message:
+then opens a new row. The text renders as markdown with clickable links. A
+message can carry up to four pictures (`"images"`: base64 PNG, JPEG, GIF or
+WebP; the relay's 64 KB limit on a request leaves about 45 KB for them), shown
+as thumbnails in the web client; the terminal says they are there. The sender
+picks a kind per message:
 
 | `kind` | What happens |
 |---|---|
@@ -686,7 +690,7 @@ The sender gets one of:
 rove inbox token list            # address, tokens, last 24 hours, recent deliveries
 rove inbox token revoke grokbot  # by id; stops working at once
 rove inbox rotate                # new address and key; every sender needs the new ones, tokens stay
-rove inbox send <url> --pubkey <key> --token <token> [--kind agent] --text "…"   # the sender's side, if it has Rove
+rove inbox send <url> --pubkey <key> --token <token> [--kind agent] [--image shot.jpg] --text "…"   # the sender's side, if it has Rove
 ```
 
 The address, the private key and the token hashes live in

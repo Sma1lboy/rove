@@ -14,7 +14,7 @@ const USAGE = `Usage:
   ${CLI} token list [--json]
   ${CLI} token revoke ID
   ${CLI} rotate [--server URL]        new address and key; every old address stops working
-  ${CLI} send URL --pubkey KEY --token TOKEN [--kind notify|agent] [--text TEXT]   (text from stdin without --text)
+  ${CLI} send URL --pubkey KEY --token TOKEN [--kind notify|agent] [--text TEXT] [--image FILE]...   (text from stdin without --text)
 
 An end-to-end encrypted inbox outside agents post to through the relay. Each message becomes a row
 in the External messages workspace. A "notify" message is only shown. An "agent" message starts
@@ -163,6 +163,7 @@ async function send(argv: string[]): Promise<void> {
       token: { type: "string" },
       text: { type: "string" },
       kind: { type: "string" },
+      image: { type: "string", multiple: true },
     },
   })
   const url = positionals[0]
@@ -176,6 +177,7 @@ async function send(argv: string[]): Promise<void> {
     nonce: randomBytes(16).toString("hex"),
     text,
     kind: values.kind ?? "notify",
+    ...(values.image ? { images: values.image.map((file) => readFileSync(file).toString("base64")) } : {}),
   })
   const res = await fetch(url, { method: "POST", body })
   const answer = (await res.text()).trim()

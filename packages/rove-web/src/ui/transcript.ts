@@ -56,6 +56,9 @@ export const CHAT_IMAGES = "mt-1 flex flex-wrap gap-1.5"
 export const CHAT_IMAGE =
   "block h-20 min-w-20 max-w-48 rounded-sm border-hairline border-line bg-inset object-cover hover:border-line-active"
 
+export const CHAT_IMAGE_LARGE =
+  "block max-h-80 max-w-full rounded-sm border-hairline border-line bg-inset object-contain hover:border-line-active"
+
 export const MD = "leading-[1.5] select-text wrap-anywhere"
 export const MD_P = "m-0 mb-2 whitespace-pre-wrap last:mb-0"
 export const MD_H = "m-0 mt-3 mb-1.5 font-semibold first:mt-0"

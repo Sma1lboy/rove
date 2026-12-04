@@ -9,6 +9,24 @@ import { salvageUnreadable } from "./store-salvage.ts"
 
 export const DEFAULT_INBOX_SERVER = "https://relay.sma1lboy.me"
 export const INBOX_TEXT_MAX_CHARS = 48_000
+export const INBOX_MAX_IMAGES = 4
+
+export interface InboxImage {
+  readonly type: string
+  readonly data: string
+}
+
+const MAGIC: readonly [string, string][] = [
+  ["iVBORw0KGgo", "image/png"],
+  ["/9j/", "image/jpeg"],
+  ["R0lGOD", "image/gif"],
+  ["UklGR", "image/webp"],
+]
+
+export function inboxImage(data: string): InboxImage | null {
+  const type = MAGIC.find(([head]) => data.startsWith(head))?.[1]
+  return type && /^[A-Za-z0-9+/]+={0,2}$/.test(data) ? { type, data } : null
+}
 const MAX_SKEW_MS = 5 * 60_000
 const RECENT_KEPT = 20
 
@@ -52,7 +70,7 @@ interface InboxFile {
 }
 
 export type InboxVerdict =
-  | { ok: true; token: InboxToken; text: string; agent: boolean }
+  | { ok: true; token: InboxToken; text: string; agent: boolean; images: readonly InboxImage[] }
   | { ok: false; status: 401 | 409 | 413 | 429; reason: string; token?: InboxToken }
 
 export function defaultInboxPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
@@ -140,14 +158,15 @@ export function last24h(token: Pick<InboxToken, "hours">, now: number): { accept
 
 function readEnvelope(
   value: unknown,
-): { token: string; ts: number; nonce: string; text: string; kind?: "notify" | "agent" } | null {
+): { token: string; ts: number; nonce: string; text: string; kind?: "notify" | "agent"; images: unknown[] } | null {
   if (!value || typeof value !== "object") return null
   const v = value as Record<string, unknown>
   if (typeof v.token !== "string" || typeof v.nonce !== "string" || typeof v.text !== "string") return null
   if (typeof v.ts !== "number" || !Number.isFinite(v.ts)) return null
   if (v.nonce.length < 8 || v.nonce.length > 128) return null
   const kind = v.kind === "notify" || v.kind === "agent" ? { kind: v.kind as "notify" | "agent" } : {}
-  return { token: v.token, ts: v.ts, nonce: v.nonce, text: v.text, ...kind }
+  if (v.images !== undefined && !Array.isArray(v.images)) return null
+  return { token: v.token, ts: v.ts, nonce: v.nonce, text: v.text, ...kind, images: v.images ?? [] }
 }
 
 function withId(t: InboxToken): InboxToken {
@@ -291,6 +310,8 @@ export class RelayInboxStore {
     const nonceKey = `${token.hash}:${env.nonce}`
     if (nonceKey in nonces) return refuse(401, "replayed_nonce")
     if (env.text.length > INBOX_TEXT_MAX_CHARS) return refuse(413, "too_large")
+    const images = env.images.map((data) => (typeof data === "string" ? inboxImage(data) : null))
+    if (images.length > INBOX_MAX_IMAGES || images.includes(null)) return refuse(413, "bad_image")
     const refill = ((now - token.bucket.at) / 1000) * token.rate
     const tokens = Math.min(token.burst, token.bucket.tokens + refill)
     if (tokens < 1) {
@@ -303,7 +324,7 @@ export class RelayInboxStore {
     token.bucket = { tokens: tokens - 1, at: now }
     token.day = { date, count: count + 1 }
     nonces[nonceKey] = now + 2 * MAX_SKEW_MS
-    return { ok: true, token, text: env.text, agent }
+    return { ok: true, token, text: env.text, agent, images: images as InboxImage[] }
   }
 }
 
@@ -339,6 +360,7 @@ How to send one message:
    - "ts": the current Unix time in SECONDS (\`date +%s\`); it must be within 5 minutes of real time
    - "nonce": a fresh random string for every message, 8-128 characters (\`openssl rand -hex 16\`); never reuse one
    - "text": your message, plain text or markdown, at most ${INBOX_TEXT_MAX_CHARS} characters
+   - "images" (optional): up to ${INBOX_MAX_IMAGES} pictures, each a base64 string of a PNG, JPEG, GIF or WebP file (no "data:" prefix)
    - "kind": "notify"${input.agent ? ' or "agent"' : ""}
 3. Encrypt it to the public key and POST the ciphertext:
 
@@ -347,12 +369,24 @@ ENVELOPE=$(jq -cn --arg token "$TOKEN" --arg text "$TEXT" --arg kind notify --ar
 printf '%s' "$ENVELOPE" | age -r ${input.recipient} | curl -sS -o /dev/null -w '%{http_code}\\n' --data-binary @- ${input.url}
 \`\`\`
 
+What I see: your text rendered as markdown. Write it so I can act on it without asking you anything:
+- Start with one line that says what happened. Then the details: headings, lists, tables and code blocks all render.
+- Links are clickable, both [a label](https://example.com/page) and a bare https://… URL. Link every page, listing, pull request or file you mention instead of describing where it is.
+- Pictures show under the text as thumbnails I can open. Send one only when it tells me something the text cannot (a product photo, a chart, a screenshot). An image URL in the text is only a link; put the file itself in "images".
+- The whole encrypted request must stay under 64 KB, which leaves about 45 KB for all pictures together. Shrink each one first, for example to a 480-pixel-wide JPEG:
+
+\`\`\`sh
+magick photo.png -resize 480x -quality 60 small.jpg    # or: sips -Z 480 -s format jpeg -s formatOptions 50 photo.png --out small.jpg
+IMAGE=$(base64 < small.jpg | tr -d '\\n')
+ENVELOPE=$(jq -cn --arg token "$TOKEN" --arg text "$TEXT" --arg image "$IMAGE" --arg nonce "$(openssl rand -hex 16)" --argjson ts "$(date +%s)" '{token:$token,ts:$ts,nonce:$nonce,text:$text,kind:"notify",images:[$image]}')
+\`\`\`
+
 Status codes:
 - 202: delivered.
 - 404 or 503: my inbox is offline (or the URL is wrong). Nothing was queued. Retry with backoff (30s, 1m, 2m, 5m, then every 10m), for at most a few hours.
 - 429: too fast. The limit is ${perMinute} messages per minute with bursts of ${input.burst}; there may also be a daily cap. Wait at least 60 seconds, then retry. Repeated failed requests from one IP also get 429 for a while: stop and back off.
 - 401: the token, timestamp, nonce or encryption was refused. Do not retry the same envelope: check your clock, use a fresh nonce, and the exact token and key above.
-- 413: the message is too long; shorten it.
+- 413: the message is too long, or a picture is too big, not one of the four formats, or one of more than ${INBOX_MAX_IMAGES}. Shorten the text or shrink the pictures.
 - 504: no answer in time; it may or may not have arrived. Retry once after a minute with a new envelope.${input.agent ? "\n- 409: my side is misconfigured (what an agent message starts is off or gone). Stop and tell me." : ""}
 
 Send one message per finished piece of work (for example a summary when you finish a task), not a stream of updates. Build a new envelope (new ts and nonce) for every attempt, retries included.`
