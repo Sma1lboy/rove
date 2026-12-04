@@ -639,13 +639,14 @@ that will send. The prompt explains everything that agent needs: installing
 and how to retry. Settings → Connectors → Inbox in the web client does the
 same, with a **Copy prompt for the agent** button.
 
-Every message becomes a row in the **External messages** workspace, at the
-bottom of the sidebar in the terminal and the web client. The sender picks a
-kind per message:
+Messages land in the **External messages** workspace, at the bottom of the
+sidebar in the terminal and the web client. A token's `notify` messages share
+one row, newest first, until you give that row to an agent; the next message
+then opens a new row. The sender picks a kind per message:
 
 | `kind` | What happens |
 |---|---|
-| `notify` (the default) | No engine starts. The row opens the message: which token sent it, when, and the text as markdown. **give to an agent** (⏎ in the terminal) starts your default engine in that row to read it for you |
+| `notify` (the default) | No engine starts. The row opens the message: which token sent it, when, and the text as markdown. **give to an agent** (⏎ in the terminal) starts your default engine in that row to read every message in it for you |
 | `agent` | Your default engine (the one `rove .` starts) opens a session on the message. The row is an ordinary session |
 
 A token starts an agent only if you made it with `--agent`. Without it, an

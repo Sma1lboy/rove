@@ -5,7 +5,7 @@ import { logDaemonError } from "./crash-log.ts"
 import { optionalBoolean, optionalNumber, optionalString, requireString } from "./handler-validators.ts"
 import { runnerDepsOf } from "./handlers-automations.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
-import { InboxMessageStore } from "./inbox-messages.ts"
+import { type InboxMessage, InboxMessageStore } from "./inbox-messages.ts"
 import {
   type InboxAddress,
   type InboxToken,
@@ -32,13 +32,30 @@ const messages = (): InboxMessageStore => new InboxMessageStore(defaultInboxMess
 const fromToken = (name: string): string => `inbox token \`${name}\``
 export const INBOX_CONNECTOR = "inbox"
 
+const titleNow = (from: string): string => `${from} ${new Date().toLocaleString("sv-SE").slice(5, 16)}`
+
 async function openMessageTask(ctx: DaemonHandlerContext, from: string): Promise<string> {
   const dir = defaultInboxDir()
   await mkdir(dir, { recursive: true })
-  const at = new Date().toLocaleString("sv-SE").slice(5, 16)
-  const task = await ctx.orch.openDirectoryTask({ dir, title: `${from} ${at}` })
+  const task = await ctx.orch.openDirectoryTask({ dir, title: titleNow(from) })
   await ctx.orch.setConnector(task.id, INBOX_CONNECTOR)
   return task.id
+}
+
+async function threadTask(ctx: DaemonHandlerContext, from: string): Promise<string> {
+  const open = (await messages().threadsFrom(from)).find((id) => {
+    const task = ctx.orch.getTask(id)
+    return task && !task.archived && !ctx.tabs?.get(id).state?.tabs.length
+  })
+  return open ?? openMessageTask(ctx, from)
+}
+
+async function threadOf(id: string): Promise<{ from: string; text: string; all: InboxMessage[] }> {
+  const all = await messages().thread(id)
+  const last = all.at(-1)
+  if (!last) throw new InboxError(`no message ${id}`, "MESSAGE_NOT_FOUND")
+  const text = all.length === 1 ? last.text : all.map((m) => `[${m.at}]\n${m.text}`).join("\n\n")
+  return { from: last.from, text, all }
 }
 
 async function startOn(ctx: DaemonHandlerContext, taskId: string, prompt: string): Promise<void> {
@@ -188,8 +205,9 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
       const name = verdict.token.name
       const external = { from: fromToken(name), text: verdict.text }
       if (!verdict.agent || !verdict.token.routineId) {
-        const taskId = await openMessageTask(ctx, name)
+        const taskId = verdict.agent ? await openMessageTask(ctx, name) : await threadTask(ctx, name)
         await messages().add({ id: taskId, from: name, text: verdict.text })
+        await ctx.orch.setTitle(taskId, titleNow(name))
         if (verdict.agent)
           void startOn(ctx, taskId, externalMessagePrompt(external, true)).catch((err: unknown) =>
             logDaemonError("relay-inbox", err),
@@ -213,19 +231,16 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "inbox.message",
     async handle(payload) {
-      const id = requireString(payload, "id")
-      const message = await messages().get(id)
-      if (!message) throw new InboxError(`no message ${id}`, "MESSAGE_NOT_FOUND")
-      return message
+      const { all } = await threadOf(requireString(payload, "id"))
+      return { ...all.at(-1), messages: all }
     },
   },
   {
     name: "inbox.toAgent",
     async handle(payload, ctx) {
       const id = requireString(payload, "id")
-      const message = await messages().get(id)
-      if (!message) throw new InboxError(`no message ${id}`, "MESSAGE_NOT_FOUND")
-      await startOn(ctx, id, externalMessagePrompt({ from: fromToken(message.from), text: message.text }, false))
+      const { from, text } = await threadOf(id)
+      await startOn(ctx, id, externalMessagePrompt({ from: fromToken(from), text }, false))
       return {}
     },
   },

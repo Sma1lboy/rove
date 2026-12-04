@@ -13,15 +13,27 @@ interface Message {
   readonly text: string
 }
 
-export function ExternalMessage({ model, taskId, fallback }: { model: AppModel; taskId: string; fallback: ReactNode }) {
-  const [message, setMessage] = useState<Message | "none" | null>(null)
+interface Thread extends Message {
+  readonly messages?: readonly Message[]
+}
+
+export function ExternalMessage({
+  model,
+  taskId,
+  stamp,
+  fallback,
+}: { model: AppModel; taskId: string; stamp: string; fallback: ReactNode }) {
+  const [thread, setThread] = useState<{ id: string; messages: readonly Message[] } | "none" | null>(null)
   const [busy, setBusy] = useState(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the row's title changes when a message joins it
   useEffect(() => {
-    setMessage(null)
-    model.client.request<Message>("inbox.message", { id: taskId }).then(setMessage, () => setMessage("none"))
-  }, [model, taskId])
-  if (message === null) return null
-  if (message === "none") return fallback
+    model.client.request<Thread>("inbox.message", { id: taskId }).then(
+      (reply) => setThread({ id: taskId, messages: [...(reply.messages ?? [reply])].reverse() }),
+      () => setThread("none"),
+    )
+  }, [model, taskId, stamp])
+  if (thread === "none") return fallback
+  if (thread === null || thread.id !== taskId) return null
 
   const toAgent = () => {
     setBusy(true)
@@ -32,17 +44,19 @@ export function ExternalMessage({ model, taskId, fallback }: { model: AppModel; 
   }
   return (
     <div className={s.CHAT}>
-      <div className={s.CHAT_THREAD}>
-        <article className={s.chatEntryClass({ flash: false })}>
-          <header className={s.CHAT_HEAD}>
-            <span className={s.chatWho("user")}>{message.from}</span>
-            <span className={s.CHAT_WHEN}>{new Date(message.at).toLocaleString()}</span>
-            <Button className="ml-auto" disabled={busy} onClick={toAgent}>
-              {t("workspace.external.toAgent")}
-            </Button>
-          </header>
-          <MarkdownView source={message.text} />
-        </article>
+      <div className={s.CHAT_THREAD_WIDE}>
+        <header className="flex items-center gap-2 font-mono text-title">
+          <span className={s.chatWho("user")}>{thread.messages[0]?.from}</span>
+          <Button className="ml-auto" disabled={busy} onClick={toAgent}>
+            {t("workspace.external.toAgent")}
+          </Button>
+        </header>
+        {thread.messages.map((message) => (
+          <article key={message.at} className="mt-5 text-display">
+            <time className="mb-1 block font-mono text-meta text-subtle">{new Date(message.at).toLocaleString()}</time>
+            <MarkdownView source={message.text} />
+          </article>
+        ))}
       </div>
     </div>
   )

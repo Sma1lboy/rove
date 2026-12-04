@@ -207,7 +207,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
           )}
           {task && tabsKnown && tabs.length === 0 && !panelOn && task.connector !== "inbox" && noTabs(task)}
           {task && tabsKnown && tabs.length === 0 && !panelOn && task.connector === "inbox" && (
-            <ExternalMessage model={model} taskId={task.id} fallback={noTabs(task)} />
+            <ExternalMessage model={model} taskId={task.id} stamp={task.title} fallback={noTabs(task)} />
           )}
           {task && panelOn && (
             <div className="flex min-w-0 flex-1 flex-col">
