@@ -270,6 +270,15 @@ describe("engines.settings", () => {
     expect(by("claude")).toBeNull()
     expect(by("my-agent")).toBeNull()
   })
+
+  test("an order dragged in Settings puts those engines first and is what the list returns", async () => {
+    const { ops, state } = engineHarness({})
+    await run(ops, "engine.setOrder", { ids: ["gemini", "claude"] })
+    expect((state.engineOrder as string[]).slice(0, 2)).toEqual(["gemini", "claude"])
+    const { result } = await run<{ engines: { id: string }[] }>(ops, "engines.settings", {})
+    expect(result.engines.slice(0, 2).map((e) => e.id)).toEqual(["gemini", "claude"])
+    await expect(run(ops, "engine.setOrder", { ids: ["nope"] })).rejects.toThrow("not a listed engine")
+  })
 })
 
 describe("engine switches keep the section's invariants", () => {

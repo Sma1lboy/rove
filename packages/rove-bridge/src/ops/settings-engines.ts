@@ -63,7 +63,10 @@ function trimmed(state: StateSnapshot, key: string): string {
 }
 
 export async function engineIds(deps: EngineDeps, state: StateSnapshot): Promise<string[]> {
-  return [...new Set([...ALL_VENDORS, ...strings(state, "customEngineIds"), ...(await deps.installed())])]
+  const found = [...new Set([...ALL_VENDORS, ...strings(state, "customEngineIds"), ...(await deps.installed())])]
+  const order = strings(state, "engineOrder")
+  const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length)
+  return found.sort((a, b) => rank(a) - rank(b))
 }
 
 function canBeDefault(state: StateSnapshot, id: string): boolean {
@@ -180,6 +183,26 @@ export function createEngineOps(deps: EngineDeps): OpTable {
           return { disabledEngineIds: [...off, id], ...afterLeaving(fresh, ids, id, off) }
         })
         return { id, enabled }
+      },
+    },
+    "engine.setOrder": {
+      kind: "write",
+      destructive: true,
+      wraps: "state.json engineOrder, the order Settings → Engines lists engines in (drag to reorder)",
+      async run(args) {
+        const state = deps.load()
+        const ids = await engineIds(deps, state)
+        const picked = args.ids
+        if (!Array.isArray(picked) || !picked.every((x) => typeof x === "string")) {
+          throw new BridgeError("BAD_ARGS", "ids must be a list of engine ids")
+        }
+        for (const id of picked as string[]) {
+          if (!ids.includes(id)) throw new BridgeError("BAD_ARGS", `${id} is not a listed engine`)
+        }
+        if (new Set(picked).size !== picked.length) throw new BridgeError("BAD_ARGS", "ids must not repeat")
+        const order = [...(picked as string[]), ...ids.filter((id) => !(picked as string[]).includes(id))]
+        deps.update(() => ({ engineOrder: order }))
+        return { ids: order }
       },
     },
     "engine.setDefault": {

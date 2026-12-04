@@ -98,7 +98,7 @@ export const CONFIRM_INLINE =
   "flex flex-col gap-2 rounded-sm border-hairline border-line bg-inset px-3 py-2.5 [&_p]:m-0 [&_p]:text-meta [&_p]:text-muted"
 export const SETTINGS_PANEL = "flex items-center gap-2.5 rounded-sm bg-inset px-3 py-2 text-meta"
 
-const ENG_GRID = "grid grid-cols-[minmax(0,1fr)_104px_72px_auto] items-center gap-3"
+const ENG_GRID = "grid grid-cols-[minmax(0,1fr)_104px_72px_auto_auto] items-center gap-3"
 export const ENG_LIST = "flex flex-col"
 export const ENG_LIST_HEAD = `${ENG_GRID} pb-1.5 font-sans text-meta font-medium normal-nums text-subtle [&>span:not(:first-child)]:text-center`
 export const ENG_ITEM = "border-b-hairline border-b-line first:border-t-hairline first:border-t-line"
@@ -142,6 +142,9 @@ export const ENG_DETAIL_AREA = "mt-0 mr-1 mb-3 ml-0 flex flex-col gap-2.5 px-1.5
 export const engCollapseClass = (open: boolean): string =>
   `grid transition-[grid-template-rows,opacity] duration-200 ease-[ease] motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`
 export const ENG_COLLAPSE_INNER = "min-h-0 overflow-hidden"
+export const engDragClass = (dragging: boolean, over: boolean): string =>
+  `cursor-grab ${dragging ? "opacity-50" : ""} ${over ? "bg-hover" : ""}`
+export const ENG_GRIP = "flex-none text-subtle"
 export const ENG_FACTS = "m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3.5 gap-y-1.5 text-meta leading-[1.5]"
 export const ENG_FACT_TERM = "text-subtle"
 export const engFactClass = (warn: boolean): string => `m-0 wrap-anywhere ${warn ? "text-warning" : "text-ink"}`
