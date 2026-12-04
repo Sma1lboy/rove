@@ -82,7 +82,7 @@ export function ConnectorsView({ model }: { model: AppModel }) {
           <h1 className={PAGE_TITLE}>{t("settings.sections.connectors")}</h1>
         </div>
         <p className={CONNECTORS_HINT}>{t("settings.pages.connectors")}</p>
-        <Tabs tabs={tabs} value={group} onChange={setGroup} className={CONNECTORS_TABS} />
+        <Tabs boxed tabs={tabs} value={group} onChange={setGroup} className={CONNECTORS_TABS} />
         {GROUPS.find((g) => g.id === group)?.items.map((id) => (
           <section key={id} data-connector={id} className={`${CONNECTOR_SECTION} ${SETTINGS_FLASH}`}>
             {BODY[id](model)}
