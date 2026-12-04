@@ -44,6 +44,7 @@ function settingsDeps(over: Partial<SettingsDeps> = {}): { deps: SettingsDeps; t
     pluginIds: () => ["notes"],
     setPluginEnabled: (id, enabled) => toggled.push([id, enabled]),
     installPlugin: async () => {},
+    market: async () => ({ entries: [], offline: false }),
     removePlugin: () => ({ linked: false }),
     installedMods: () => [...mods],
     setModInstalled: (id, installed) => (installed ? mods.add(id) : mods.delete(id)),
@@ -187,6 +188,28 @@ describe("plugins and feedback", () => {
     expect((await run(ops, "plugin.remove", { id: "notes" })).result).toEqual({ id: "notes", linked: true })
     await expect(run(ops, "plugin.remove", { id: "ghost" })).rejects.toThrow("not an installed plugin")
     expect(removed).toEqual(["notes"])
+  })
+
+  test("the market marks what is already installed and says when GitHub was unreachable", async () => {
+    const deps = settingsDeps({
+      listPlugins: () => [
+        { id: "rove.notify", linked: false, source: "Sma1lboy/rove-plugins/notify" } as PluginRowView,
+      ],
+      market: async () => ({
+        offline: true,
+        entries: [
+          { ref: "sma1lboy/rove-plugins/notify", desc: "Notifications", firstParty: true },
+          { ref: "you/board", desc: "A board", stars: 3 },
+        ],
+      }),
+    }).deps
+    expect((await run(createSettingsOps(deps), "plugins.market", {})).result).toEqual({
+      offline: true,
+      entries: [
+        { ref: "sma1lboy/rove-plugins/notify", desc: "Notifications", stars: null, firstParty: true, installed: true },
+        { ref: "you/board", desc: "A board", stars: 3, firstParty: false, installed: false },
+      ],
+    })
   })
 
   test("the plugin list drops install paths and manifest settings", async () => {

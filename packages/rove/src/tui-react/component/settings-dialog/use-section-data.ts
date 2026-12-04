@@ -1,3 +1,4 @@
+import { type MarketEntry, fetchMarketplace } from "@sma1lboy/rove-client/lib/plugin-market.ts"
 import {
   nextEnumValue,
   normalizeNumberInput,
@@ -20,7 +21,6 @@ import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { BUNDLED_PLUGINS, isBundledPluginInstalled, setBundledPluginInstalled } from "../../../bundled-plugins"
 import { type PluginInstallPreview, preparePluginInstall } from "../../../cli/plugin-install"
-import { type MarketEntry, fetchMarketplace } from "../../../cli/plugin-search"
 import { useT } from "../../i18n"
 import { registerBundledPlugins } from "../../pages/bundled-pages"
 import { loadPluginPages } from "../../pages/load-plugin-pages"

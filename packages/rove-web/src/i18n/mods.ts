@@ -12,6 +12,11 @@ export const en = {
       removeLinked: "Rove forgets this mod. Its folder stays where it is.",
       removeInstalled: "Rove forgets this mod and deletes the copy it downloaded. Its settings and saved data stay.",
       unreadable: "Rove cannot read this mod's rove-plugin.toml.",
+      tabInstalled: "Installed",
+      tabMarket: "Market",
+      installed: "Installed",
+      byRove: "by Rove",
+      offline: "GitHub search is unreachable, so only Rove's own mods are listed.",
     },
   },
 }
@@ -30,6 +35,11 @@ export const zh: typeof en = {
       removeLinked: "Rove 不再加载这个模组，它的目录原样保留。",
       removeInstalled: "Rove 不再加载这个模组，并删掉下载的那份副本。它的设置和保存的数据会保留。",
       unreadable: "Rove 读不了这个模组的 rove-plugin.toml。",
+      tabInstalled: "已安装",
+      tabMarket: "市场",
+      installed: "已安装",
+      byRove: "Rove 官方",
+      offline: "连不上 GitHub 搜索，只列出了 Rove 官方的模组。",
     },
   },
 }

@@ -15,6 +15,7 @@ describe("plugin marketplace", () => {
         json: async () => ({
           items: [
             { full_name: "you/shared", description: "shared", stargazers_count: legacy ? 1 : 2 },
+            { full_name: "Sma1lboy/rove-plugins", description: "the folder of Rove's own", stargazers_count: 9 },
             ...(legacy ? [{ full_name: "you/legacy", description: "legacy", stargazers_count: 3 }] : []),
           ],
         }),
@@ -30,6 +31,7 @@ describe("plugin marketplace", () => {
     const output = log.mock.calls.map(([line]) => String(line)).join("\n")
     expect(output.match(/you\/shared/g)).toHaveLength(1)
     expect(output).toContain("you/legacy")
+    expect(output).not.toContain("Sma1lboy/rove-plugins")
   })
 
   it("keeps first-party fallback results when the topic search fail", async () => {

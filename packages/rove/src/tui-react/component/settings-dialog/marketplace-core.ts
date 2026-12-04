@@ -1,5 +1,5 @@
+import type { MarketEntry } from "@sma1lboy/rove-client/lib/plugin-market.ts"
 import type { PluginRowView } from "@sma1lboy/rove-client/lib/plugins-core.ts"
-import type { MarketEntry } from "../../../cli/plugin-search"
 
 export interface MarketplaceRowView {
   readonly ref: string
