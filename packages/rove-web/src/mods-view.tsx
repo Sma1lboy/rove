@@ -24,8 +24,8 @@ import {
   MOD_FIELD_INPUT,
   MOD_PANE,
   MOD_PANE_TITLE,
-  modBoxClass,
   modButtonClass,
+  modPageBoxClass,
   modTextClass,
 } from "./ui/mods.ts"
 import { PAGE_SCROLL, PAGE_TITLE, PG_TOP, pgHintClass } from "./ui/page.ts"
@@ -111,7 +111,11 @@ function ModTree(props: TreeProps): ReactNode {
   }
   return (
     <div
-      className={modBoxClass({ row: node.direction === "row", framed: node.border === true, grow: node.grow === true })}
+      className={modPageBoxClass({
+        row: node.direction === "row",
+        framed: node.border === true,
+        grow: node.grow === true,
+      })}
       style={{
         flexDirection: node.direction ?? "column",
         gap: SPACE_PX[node.gap ?? 0],
