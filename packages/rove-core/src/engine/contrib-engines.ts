@@ -22,7 +22,21 @@ import {
 import { CursorHookAdapter } from "./cursor-local/hook-adapter.ts"
 import { DevinHookAdapter } from "./devin-local/hook-adapter.ts"
 import { DroidHookAdapter } from "./droid-local/hook-adapter.ts"
-import { ANTIGRAVITY_ICON } from "./engine-icons.ts"
+import {
+  AMP_ICON,
+  ANTIGRAVITY_ICON,
+  CLINE_ICON,
+  CURSOR_ICON,
+  DEVIN_ICON,
+  DROID_ICON,
+  GEMINI_ICON,
+  GROK_ICON,
+  HERMES_ICON,
+  KILO_ICON,
+  KIRO_ICON,
+  OPENCODE_ICON,
+  QODER_ICON,
+} from "./engine-icons.ts"
 import { GrokHookAdapter, grokConfigDir } from "./grok-local/hook-adapter.ts"
 import { HermesHookAdapter, hermesConfigDir } from "./hermes-local/hook-adapter.ts"
 import { MastracodeHookAdapter } from "./mastracode-local/hook-adapter.ts"
@@ -56,6 +70,7 @@ export function pluginEngineIds(): readonly string[] {
 export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
   gemini: {
     displayName: "Gemini CLI",
+    icon: GEMINI_ICON,
     defaultCommand: ["gemini"],
     screenManifest: GEMINI,
     modelArgv: (base, model) => [...base, "--model", model],
@@ -63,6 +78,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
   },
   opencode: {
     displayName: "OpenCode",
+    icon: OPENCODE_ICON,
     defaultCommand: ["opencode"],
     screenManifest: OPENCODE,
     firstMessageDelivery: "paste",
@@ -73,6 +89,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
   },
   cursor: {
     displayName: "Cursor Agent",
+    icon: CURSOR_ICON,
     defaultCommand: ["cursor-agent"],
     screenManifest: CURSOR,
     modelArgv: (base, model) => [...base, "--model", model],
@@ -82,6 +99,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
   },
   grok: {
     displayName: "Grok CLI",
+    icon: GROK_ICON,
     defaultCommand: ["grok"],
     screenManifest: GROK,
     createHookAdapter: () => new GrokHookAdapter(),
@@ -89,14 +107,16 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
   },
   droid: {
     displayName: "Droid",
+    icon: DROID_ICON,
     defaultCommand: ["droid"],
     screenManifest: DROID,
     createHookAdapter: () => new DroidHookAdapter(),
     skillsDir: () => skillsDirUnder(join(homedir(), ".factory")),
   },
-  amp: { displayName: "Amp", defaultCommand: ["amp"], screenManifest: AMP },
+  amp: { displayName: "Amp", icon: AMP_ICON, defaultCommand: ["amp"], screenManifest: AMP },
   devin: {
     displayName: "Devin",
+    icon: DEVIN_ICON,
     defaultCommand: ["devin"],
     processNames: ["devin-cli"],
     screenManifest: DEVIN,
@@ -105,15 +125,17 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
   },
   qodercli: {
     displayName: "Qoder CLI",
+    icon: QODER_ICON,
     defaultCommand: ["qodercli"],
     processNames: ["qoder", "qoderclicn", "qodercn"],
     screenManifest: QODERCLI,
     createHookAdapter: () => new QodercliHookAdapter(),
     skillsDir: () => skillsDirUnder(join(homedir(), ".qoder")),
   },
-  cline: { displayName: "Cline", defaultCommand: ["cline"], screenManifest: CLINE },
+  cline: { displayName: "Cline", icon: CLINE_ICON, defaultCommand: ["cline"], screenManifest: CLINE },
   kiro: {
     displayName: "Kiro CLI",
+    icon: KIRO_ICON,
     defaultCommand: ["kiro-cli"],
     processNames: ["kiro"],
     screenManifest: KIRO,
@@ -137,6 +159,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
   },
   hermes: {
     displayName: "Hermes Agent",
+    icon: HERMES_ICON,
     defaultCommand: ["hermes"],
     processNames: ["hermes-agent"],
     screenManifest: HERMES,
@@ -145,6 +168,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
   },
   kilo: {
     displayName: "Kilo",
+    icon: KILO_ICON,
     defaultCommand: ["kilo"],
     processNames: ["kilo-code"],
     screenManifest: KILO,

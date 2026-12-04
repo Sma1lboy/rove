@@ -126,7 +126,6 @@ describe("NewSessionView multi-repo picker", () => {
 
     expect(repoChip().textContent).toBe("finda-app +1")
     expect(useButton.getAttribute("aria-current")).toBe("true")
-    expect(useButton.textContent).toContain("✓")
 
     await click(buttonByText("Back"))
     await flush()

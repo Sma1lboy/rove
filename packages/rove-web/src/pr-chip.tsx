@@ -239,7 +239,7 @@ function PrChipCard({ tasks, onOpen }: { tasks: readonly TaskRow[]; onOpen?: () 
       }}
     >
       {lead.glyph}
-      {entries.length > 1 && <span className={PR_CHIP_COUNT}>{entries.length}</span>}
+      <span className={PR_CHIP_COUNT}>{entries.length > 1 && entries.length}</span>
       {at &&
         createPortal(
           <div

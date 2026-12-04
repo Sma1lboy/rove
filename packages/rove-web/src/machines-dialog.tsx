@@ -145,6 +145,9 @@ function Machine(props: {
         <span className="text-muted">{counts.length > 0 ? counts.join(" · ") : t("machines.noTasks")}</span>
       </div>
       {key && <p className={MC_NOTE}>{t(key)}</p>}
+      {row.closeFailed && (
+        <p className={`${MC_NOTE} ${TONE.warning}`}>{t("machines.closeStuck", { message: row.closeFailed })}</p>
+      )}
       {(update.busy || update.note) && <p className={MC_NOTE}>{update.busy ? t("machines.updating") : update.note}</p>}
       <div className={MC_ACTIONS}>
         {row.behind && !row.sandbox && (
@@ -228,13 +231,20 @@ export function MachinesDialog({ model }: { model: AppModel }) {
   const locale = useLocale()
   const machines = useMachines(model)
   const remote = useStore(model.remote)
+  const local = useStore(model.tasks)?.tasks ?? []
   const words = (locale === "zh" ? tasksZh : tasksEn).machine
   return (
     <DialogShell title={t("machines.title")} wide>
       <div className={`${DIALOG_BODY} ${MC}`}>
         {machines.length === 0 && <p className={MC_NOTE}>{t("machines.none")}</p>}
         {machines.map((row) => (
-          <Machine key={row.alias} model={model} row={row} tasks={tasksOfMachine(remote, row.alias)} words={words} />
+          <Machine
+            key={row.alias}
+            model={model}
+            row={row}
+            tasks={tasksOfMachine([...remote, ...local], row.alias)}
+            words={words}
+          />
         ))}
         <NewSandbox model={model} />
       </div>

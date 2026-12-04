@@ -13,6 +13,7 @@ import {
   getMachine,
   listMachines,
   removeMachine,
+  updateMachine,
 } from "./registry.ts"
 import { sandboxExecShim } from "./ssh-args.ts"
 
@@ -44,10 +45,10 @@ function readSettings(): E2bSettings {
   }
 }
 
-function writeSettings(patch: E2bSettings): void {
+function writeSettings(patch: E2bSettings, base: E2bSettings = readSettings()): void {
   const file = settingsFile()
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-  writeFileSync(file, `${JSON.stringify({ ...readSettings(), ...patch }, null, 2)}\n`, { mode: 0o600 })
+  writeFileSync(file, `${JSON.stringify({ ...base, ...patch }, null, 2)}\n`, { mode: 0o600 })
   chmodSync(file, 0o600)
 }
 
@@ -81,12 +82,23 @@ export async function saveE2bKey(raw: string): Promise<void> {
   writeSettings({ apiKey })
 }
 
+export function forgetE2bKey(): void {
+  const open = listMachines().filter((m) => m.sandbox).length
+  if (open > 0) {
+    throw new Error(
+      `${open} sandbox${open === 1 ? " is" : "es are"} still open, and without the key Rove cannot reach or close ${open === 1 ? "it" : "them"}: close ${open === 1 ? "it" : "them"} first`,
+    )
+  }
+  const { apiKey: _, ...rest } = readSettings()
+  writeSettings({}, rest)
+}
+
 export function setE2bGithub(allow: boolean): void {
   writeSettings({ github: allow })
 }
 
 export const NO_GITHUB_IN_SANDBOX =
-  "this machine's GitHub login is not passed into E2B sandboxes, so a private repo cannot clone there. Allow it with `rove machine sandbox github allow` or in Settings → Connectors → E2B; it applies to sandboxes opened after that"
+  "this machine's GitHub login is not passed into E2B sandboxes, so a private repo cannot clone there. Allow it with `rove machine sandbox github allow` or in Connectors → E2B; it applies to sandboxes opened after that"
 
 async function e2b() {
   const apiKey = e2bApiKey()
@@ -147,8 +159,14 @@ function shimScript(): string {
 export async function disposeSandboxMachine(alias: string): Promise<void> {
   const config = getMachine(alias)
   if (!config?.sandbox) return
-  const { Sandbox, apiKey } = await e2b()
-  await Sandbox.kill(config.sandbox.id, { apiKey })
+  try {
+    const { Sandbox, apiKey } = await e2b()
+    await Sandbox.kill(config.sandbox.id, { apiKey })
+  } catch (err) {
+    const closeFailed = err instanceof Error ? err.message : String(err)
+    updateMachine(alias, { sandbox: { ...config.sandbox, closeFailed } })
+    throw err
+  }
   removeMachine(alias)
 }
 
@@ -229,7 +247,10 @@ async function runInPty(sandbox: Sandbox, command: string): Promise<number> {
   if (process.stdin.isTTY) process.stdin.setRawMode(true)
   const start = `stty -echo; exec sh -c ${quoteShellArgv([`stty echo; printf '\\033[H\\033[2J'; ${command}`])}\n`
   await sandbox.pty.sendInput(handle.pid, new TextEncoder().encode(start))
-  process.stdin.on("data", (chunk: Buffer) => void sandbox.pty.sendInput(handle.pid, chunk).catch(() => undefined))
+  let input = Promise.resolve()
+  process.stdin.on("data", (chunk: Buffer) => {
+    input = input.then(() => sandbox.pty.sendInput(handle.pid, chunk)).catch(() => undefined)
+  })
   process.stdout.on("resize", () => {
     void sandbox.pty
       .resize(handle.pid, { cols: process.stdout.columns, rows: process.stdout.rows })

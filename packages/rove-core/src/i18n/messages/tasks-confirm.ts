@@ -8,6 +8,11 @@ export const en = {
   deleteTitleDir: 'Remove session "{title}"?',
   deleteBodyDir: "Ends this session and closes all its tabs. Nothing on disk changes: the folder and its files stay.",
   deleteBodyTask: "Ends this session, closes all its tabs and removes its worktree folder. The git branch stays.",
+  deleteBodyRemote: "Ends this session, closes all its tabs and removes its worktree folder on {machine}.",
+  deleteBodySandbox:
+    "Ends this session, closes all its tabs and removes its worktree folder in the sandbox {machine}. The sandbox stays open for its other sessions.",
+  deleteBodySandboxLast:
+    "Ends this session and closes all its tabs. It is the last session in the sandbox {machine}, so the sandbox closes too: everything in it is gone, including commits that were not pushed.",
   deleteBodyTaskBranch:
     "Ends this session, closes all its tabs and removes its worktree folder, and its git branch if it is merged. An unmerged branch stays.",
   deleteConfirm: "remove",
@@ -44,6 +49,11 @@ export const zh: typeof en = {
   deleteTitleDir: "移除会话「{title}」？",
   deleteBodyDir: "结束这个会话，关闭它的所有标签页。磁盘上什么都不动：文件夹和里面的文件都会保留。",
   deleteBodyTask: "结束这个会话，关闭它的所有标签页，并删除它的 worktree 文件夹。git 分支会保留。",
+  deleteBodyRemote: "结束这个会话，关闭它的所有标签页，并删除它在 {machine} 上的 worktree 文件夹。",
+  deleteBodySandbox:
+    "结束这个会话，关闭它的所有标签页，并删除它在沙箱 {machine} 里的 worktree 文件夹。沙箱留着给其他会话用。",
+  deleteBodySandboxLast:
+    "结束这个会话，关闭它的所有标签页。它是沙箱 {machine} 里最后一个会话，所以沙箱也会关掉：里面的东西全部没了，包括还没推送的提交。",
   deleteBodyTaskBranch:
     "结束这个会话，关闭它的所有标签页，删除它的 worktree 文件夹，以及已合并的 git 分支。未合并的分支会保留。",
   deleteConfirm: "移除",

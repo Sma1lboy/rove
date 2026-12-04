@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
 import { type MachineConfig, addMachine, getMachine, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
-import { rxScript } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { REMOTE_WORKSPACE_FILE, remoteWorkspaceDir, rxScript } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import {
   createSandboxMachine,
   disposeSandboxMachine,
@@ -13,16 +13,19 @@ import {
   setE2bGithub,
 } from "@sma1lboy/rove-core/machines/sandbox.ts"
 import { machineSshArgs, sandboxExecShim } from "@sma1lboy/rove-core/machines/ssh-args.ts"
-import { closeSandboxIfUnused } from "@sma1lboy/rove-core/orchestrator/workspace/remote.ts"
+import { RemoteBackend, closeSandboxIfUnused } from "@sma1lboy/rove-core/orchestrator/workspace/remote.ts"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const killed = vi.hoisted(() => [] as string[])
 const created = vi.hoisted(() => [] as { envs?: Record<string, string> }[])
-const remote = vi.hoisted(() => ({ tasks: [] as unknown[], running: [] as string[] }))
+const remote = vi.hoisted(() => ({ tasks: [] as unknown[], running: [] as string[], silent: false, killFails: false }))
 
 vi.mock("@sma1lboy/rove-core/machines/forward.ts", () => ({
   requireMachine: (alias: string) => ({ alias }),
-  forwardVerb: async () => ({ ok: true, result: { tasks: remote.tasks } }),
+  forwardVerb: async () =>
+    remote.silent
+      ? { ok: false, error: { code: "MACHINE_UNREACHABLE", message: "did not answer" } }
+      : { ok: true, result: { tasks: remote.tasks } },
 }))
 
 vi.mock("e2b", () => ({
@@ -55,6 +58,7 @@ vi.mock("e2b", () => ({
       }
     },
     kill: async (id: string) => {
+      if (remote.killFails) throw new Error("E2B: 500 internal error")
       killed.push(id)
       return true
     },
@@ -72,6 +76,8 @@ beforeEach(() => {
   created.length = 0
   remote.tasks = []
   remote.running = []
+  remote.silent = false
+  remote.killFails = false
   process.env.E2B_API_KEY = "test-key"
 })
 
@@ -115,6 +121,33 @@ describe("an E2B sandbox as a machine", () => {
     await closeSandboxIfUnused("e2b-shared")
     expect(killed).toEqual(["sbshared"])
     expect(getMachine("e2b-shared")).toBeNull()
+  })
+
+  test("deleting the last session closes a sandbox that does not answer; a failed kill marks the machine", async () => {
+    const link = (alias: string, taskId: string) => {
+      const dir = remoteWorkspaceDir(alias, `/home/user/wt/${taskId}`, "repo")
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, REMOTE_WORKSPACE_FILE), JSON.stringify({ machine: alias, taskId, path: "/x" }))
+      return { path: dir, repo: dir, branch: "" }
+    }
+    const dispose = (target: { path: string; repo: string; branch: string }) =>
+      new RemoteBackend().dispose(target, { force: false, deleteBranch: false })
+    remote.silent = true
+    remote.running = ["sbwedged", "sbstuck"]
+
+    addMachine("e2b-wedged", sandboxMachine("sbwedged"))
+    const first = link("e2b-wedged", "t1")
+    const last = link("e2b-wedged", "t2")
+    await dispose(first)
+    expect(killed).toEqual([])
+    await dispose(last)
+    expect(killed).toEqual(["sbwedged"])
+    expect(getMachine("e2b-wedged")).toBeNull()
+
+    remote.killFails = true
+    addMachine("e2b-stuck", sandboxMachine("sbstuck"))
+    await dispose(link("e2b-stuck", "t3"))
+    expect(getMachine("e2b-stuck")?.sandbox?.closeFailed).toMatch(/500/)
   })
 
   test("a new sandbox gets no GitHub token until the user allows it", async () => {

@@ -22,7 +22,6 @@ export const en = {
       autoRouting: "What each depth tier starts, and who picks the tier.",
       voice: "Dictation: the recognizer that turns what you say into prompts.",
       connectors: "Accounts Rove uses, and apps you can message it from.",
-      plugins: "Built-in pages and registered mods.",
       about: "Versions, updates, and this browser.",
       feedback: "Send a note to the Rove team.",
       dev: "Experimental switches, restarts and resets.",
@@ -32,7 +31,6 @@ export const en = {
     connectors: connectorsEn,
     general: {
       groupInterface: "Interface",
-      tuiKeyHints: "Show shortcut reminders in the Rove terminal interface.",
       groupFiles: "Worktrees",
       groupTerminal: "Terminal",
       tabStrip: "Tab strip",
@@ -90,12 +88,10 @@ export const en = {
     },
     plugins: {
       builtIn: "Built in",
-      builtInHint: "First-party pages. Turning one off removes its entry from the rail.",
       registered: "Registered mods",
       empty: "No other mods registered.",
       linked: "linked",
       unsupportedPlatform: "unsupported platform",
-      turnOn: "Install {name}",
     },
     feedback: {
       hint: "Files a public GitHub issue on the Rove repo, through `gh` on the machine running rove. Without a signed-in `gh` you get a prefilled link to open instead.",
@@ -153,10 +149,10 @@ export const en = {
     themeImporting: "importing…",
     themeImportFailed: "failed, retry",
     themeAgent: "Make one with an agent",
-    themeAgentHint: "opens a Scratch session; reopen Settings to see what it wrote.",
+    themeAgentHint: "opens a Scratch session; the page switches to the theme when it is done.",
     themeAgentFailed: "couldn't open the session; try again.",
     themeAgentPrompt:
-      "Make me a new Rove color theme. Ask me first what look I want, unless I already said. Save it as one JSON file in {dir} (for example {dir}/my-theme.json); the file name is the theme's name. The format is in https://github.com/sma1lboy/rove/blob/main/docs/themes.md and the JSON schema is https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json. Start from https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove-core/src/theme/claude.json, give each color slot a { dark, light } pair, and keep text readable on every background. When it's saved, run `rove theme list` to check it loads, then tell me the name: it appears in Settings → Appearance.",
+      "Make me a new Rove color theme. Ask me first what look I want, unless I already said. Save it as one JSON file in {dir} (for example {dir}/my-theme.json); the file name is the theme's name. The format is in https://github.com/sma1lboy/rove/blob/main/docs/themes.md and the JSON schema is https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json. Start from https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove-core/src/theme/claude.json, give each color slot a { dark, light } pair, and keep text readable on every background. When it's saved, run `rove theme list` to check it loads, then run `rove theme use <name>` to switch me to it: this page changes by itself. Tell me the name and the theme it replaced, so I can ask for the old one back.",
     resetButton: "Reset",
     resetHint:
       "Clears this Mac's saved settings and session list, restarts the Rove daemon, then reloads this page. Worktrees on disk and engine history are not touched.",
@@ -270,7 +266,6 @@ export const zh: typeof en = {
       autoRouting: "每个深度档位启动什么，以及由谁选择档位。",
       voice: "口述：把你说的话变成提示词的识别器。",
       connectors: "Rove 使用的账号，以及能给它发消息的应用。",
-      plugins: "内置页面和已注册的模组。",
       about: "版本、更新，以及此浏览器。",
       feedback: "给 Rove 团队留一条意见。",
       dev: "实验开关、重启和重置。",
@@ -280,7 +275,6 @@ export const zh: typeof en = {
     connectors: connectorsZh,
     general: {
       groupInterface: "界面",
-      tuiKeyHints: "在 Rove 终端界面显示快捷键提示。",
       groupFiles: "Worktree",
       groupTerminal: "终端",
       tabStrip: "标签栏",
@@ -336,12 +330,10 @@ export const zh: typeof en = {
     },
     plugins: {
       builtIn: "内置",
-      builtInHint: "官方页面。关掉后，它在侧栏的入口会消失。",
       registered: "已注册的模组",
       empty: "没有其他已注册的模组。",
       linked: "已链接",
       unsupportedPlatform: "平台不支持",
-      turnOn: "安装 {name}",
     },
     feedback: {
       hint: "通过运行 rove 那台机器上的 `gh`，在 Rove 仓库提一个公开的 GitHub issue。没有登录 `gh` 时会给你一条预填好的链接。",
@@ -396,10 +388,10 @@ export const zh: typeof en = {
     themeImporting: "导入中…",
     themeImportFailed: "失败，重试",
     themeAgent: "让 agent 做一个",
-    themeAgentHint: "会开一个 Scratch 会话；做好后重新打开设置就能看到。",
+    themeAgentHint: "会开一个 Scratch 会话；做好后页面会自己换成新主题。",
     themeAgentFailed: "会话没打开，再试一次。",
     themeAgentPrompt:
-      "帮我做一个新的 Rove 配色主题。先问我想要什么风格，除非我已经说过。把它存成 {dir} 下的一个 JSON 文件（比如 {dir}/my-theme.json），文件名就是主题名。格式说明见 https://github.com/sma1lboy/rove/blob/main/docs/themes.md，JSON schema 是 https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json。以 https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove-core/src/theme/claude.json 为起点，每个颜色槽都给 { dark, light } 两个值，并保证文字在每种背景上都看得清。存好后运行 `rove theme list` 确认能加载，然后告诉我主题名：它会出现在 设置 → 外观 里。",
+      "帮我做一个新的 Rove 配色主题。先问我想要什么风格，除非我已经说过。把它存成 {dir} 下的一个 JSON 文件（比如 {dir}/my-theme.json），文件名就是主题名。格式说明见 https://github.com/sma1lboy/rove/blob/main/docs/themes.md，JSON schema 是 https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json。以 https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove-core/src/theme/claude.json 为起点，每个颜色槽都给 { dark, light } 两个值，并保证文字在每种背景上都看得清。存好后运行 `rove theme list` 确认能加载，再运行 `rove theme use <主题名>` 帮我切过去：这个页面会自己换。告诉我主题名和原来用的是哪个，方便我让你换回去。",
     resetButton: "重置",
     resetHint:
       "清空这台 Mac 上保存的设置和会话列表,重启 Rove 守护进程,然后刷新本页。磁盘上的工作树和引擎历史记录不受影响。",

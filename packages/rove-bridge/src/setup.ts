@@ -27,7 +27,7 @@ export function printSetup(port: number): void {
   lines.push(
     "",
     "  Relay, end-to-end encrypted (no VPN, no Access; the relay sees only ciphertext). Nothing to set up:",
-    "  open Settings → Connectors → Phone in the page and scan the QR code, or run",
+    "  open Connectors → Phone in the page and scan the QR code, or run",
     "    rove --web --preset relay",
     "  Keep it reachable with no terminal open: rove --web --install",
     "  To use your own relay instead, deploy relay-kit's Worker to your Cloudflare account once:",

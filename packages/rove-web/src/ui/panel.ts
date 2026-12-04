@@ -38,7 +38,7 @@ export const ptabMainClass = (active: boolean): string =>
 export const PTAB_LABEL = "truncate"
 
 export const ptabCloseClass = (active: boolean): string =>
-  `touch:relative size-4 flex-none cursor-pointer rounded-xs border-none p-0 font-mono text-title leading-none text-subtle hover:bg-hover hover:text-ink touch:after:absolute touch:after:-inset-1.5 touch:after:-left-1 touch:after:content-[''] ${active ? "mr-0.5 bg-transparent" : "absolute top-1/2 right-0.5 -translate-y-1/2 bg-paper opacity-0 group-hover/ptab:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}`
+  `touch:relative grid size-4 flex-none cursor-pointer place-items-center rounded-xs border-none p-0 font-mono text-title leading-none text-subtle hover:bg-hover hover:text-ink touch:after:absolute touch:after:-inset-1.5 touch:after:-left-1 touch:after:content-[''] ${active ? "mr-0.5 bg-transparent" : "absolute top-1/2 right-0.5 -translate-y-1/2 bg-paper opacity-0 group-hover/ptab:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}`
 
 export const PANEL_LAUNCH = "ml-auto flex gap-0.5"
 

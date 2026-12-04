@@ -1,7 +1,7 @@
 import { NARROW_BREAKPOINT, narrowSurface } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
 import { useSyncExternalStore } from "react"
 import { createStore } from "./store.ts"
-import { type PageId, compareGroup, page, sessionsRepo } from "./ui.ts"
+import { type PageId, closeDialog, compareGroup, connectorFocus, page, sessionsRepo } from "./ui.ts"
 
 export const CELL_PX = 8
 export const MIN_WORKSPACE_WIDTH = 40
@@ -22,6 +22,11 @@ export const backToTasks = (): void => narrowPane.set("sidebar")
 export function openPage(id: PageId): void {
   page.set(id)
   enterWorkspace()
+}
+export function openConnectors(focus?: string): void {
+  connectorFocus.set(focus ?? null)
+  closeDialog()
+  openPage("connectors")
 }
 export function openCompare(groupId: string): void {
   compareGroup.set(groupId)

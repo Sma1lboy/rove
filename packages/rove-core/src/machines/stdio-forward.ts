@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import { mkdirSync, rmSync } from "node:fs"
 import { type Server, createServer } from "node:net"
+import { shQuote } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import type { MachineConfig } from "@sma1lboy/rove-core/machines/registry.ts"
 import {
   localDaemonSocketPath,
@@ -12,7 +13,7 @@ import { isWindowsMachine } from "@sma1lboy/rove-core/machines/windows-remote.ts
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { logClientError } from "@sma1lboy/rove-daemon/client/client-log"
 import { remoteRove } from "./discover.ts"
-import { PreambleStripper } from "./relay-preamble.ts"
+import { PreambleStripper, RELAY_PREAMBLE } from "./relay-preamble.ts"
 
 export function useStdioTransport(
   platform: NodeJS.Platform = process.platform,
@@ -27,11 +28,18 @@ export function useStdioTransport(
 }
 
 export function relayCommand(
-  machine: Pick<MachineConfig, "roveBin" | "loginPath" | "relayPreamble">,
+  machine: Pick<MachineConfig, "roveBin" | "loginPath" | "relayPreamble" | "sandbox" | "sockets">,
   pty: boolean,
 ): string {
   const flags = [...(pty ? ["--pty"] : []), ...(machine.relayPreamble ? ["--preamble"] : [])]
-  return remoteRove(machine, ["daemon", "relay", ...flags])
+  const rove = remoteRove(machine, ["daemon", "relay", ...flags])
+  const sock = machine.sockets?.[pty ? "pty" : "daemon"]
+  if (!machine.sandbox || !sock) return rove
+  const to = `UNIX-CONNECT:${shQuote(sock)}`
+  const ready = machine.relayPreamble
+    ? `printf '${RELAY_PREAMBLE.replaceAll("\0", "\\000").replace("\n", "\\n")}'; `
+    : ""
+  return `if command -v socat >/dev/null 2>&1 && socat -u OPEN:/dev/null ${to} 2>/dev/null; then ${ready}exec socat - ${to}; else ${rove}; fi`
 }
 
 const servers = new Map<string, Server>()

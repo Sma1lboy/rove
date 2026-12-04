@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react"
 import { DialogShell, errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
+import { openConnectors } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import type { RoutinesReply } from "./routines-data.ts"
-import { SettingsDialog } from "./settings-view.tsx"
 import { dialog, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Fact } from "./ui/fact.tsx"
@@ -78,7 +78,7 @@ function copy(text: string): void {
   )
 }
 
-const backToSettings = (model: AppModel) => () => dialog.set(<SettingsDialog model={model} section="connectors" />)
+const backToSettings = () => () => openConnectors("inbox")
 
 function Secret({ label, value }: { label: string; value: string }) {
   return (
@@ -94,7 +94,7 @@ function Secret({ label, value }: { label: string; value: string }) {
 
 function NewTokenDialog({ model }: { model: AppModel }) {
   const { client } = model
-  const close = backToSettings(model)
+  const close = backToSettings()
   const [routines, setRoutines] = useState(
     () => lastReply<RoutinesReply>(client, "routine.list")?.automations.filter((a) => !a.script) ?? null,
   )
@@ -256,7 +256,7 @@ function TokenCard({ row, onRevoke }: { row: TokenRow; onRevoke: () => Promise<v
     row.expiresAt ? c("inboxExpires", { date: when(row.expiresAt) }) : "",
   ].filter(Boolean)
   return (
-    <div className={bentoCardClass(true)}>
+    <div className={bentoCardClass()}>
       <div className={CARD_HEAD}>
         <span className={CARD_HEAD_TITLE}>
           <span className="flex min-w-0 flex-col gap-0.5">

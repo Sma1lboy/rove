@@ -143,7 +143,12 @@ export function RepoMenu(props: {
       more={remote?.blocked ? [] : more}
       moreLabel={t("newSession.githubGroup")}
       onPick={(key, add) => {
-        if (key === OPEN_FOLDER) return setBrowsing(true)
+        if (key === OPEN_FOLDER) {
+          const native = window.roveDesktop?.folders
+          if (!native) return setBrowsing(true)
+          const start = (primary && splitRepoRow(primary).dir) || home || undefined
+          return void native.pick(start).then((path) => path && props.onToggle(path, add))
+        }
         if (key === NO_PROJECT_KEY) {
           props.ungrouped?.pick()
           return props.close()

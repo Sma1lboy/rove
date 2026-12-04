@@ -1,10 +1,12 @@
 import type { MachineReason, MachineStatus } from "@sma1lboy/rove-client/machines/hub.ts"
-import { listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
+import { machineDaemonSocket } from "@sma1lboy/rove-core/machines/forward.ts"
+import { type MachineEntry, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import {
   createSandboxMachine,
   disposeSandboxMachine,
   e2bApiKey,
   e2bStatus,
+  forgetE2bKey,
   pruneSandboxMachines,
   saveE2bKey,
   setE2bGithub,
@@ -93,13 +95,34 @@ export class MachineStore {
 
 export const machineStore = new MachineStore()
 
-const PRUNE_EVERY_MS = 60_000
+const PRUNE_EVERY_MS = 30_000
+const PROBE_MS = 15_000
 let prunedAt = 0
+let probing = false
+const silent = new Set<string>()
 
 function pruneSoon(): void {
-  if (Date.now() - prunedAt < PRUNE_EVERY_MS) return
+  if (probing || Date.now() - prunedAt < PRUNE_EVERY_MS) return
   prunedAt = Date.now()
-  void pruneSandboxMachines().catch(() => {})
+  probing = true
+  const answers = (entry: MachineEntry) =>
+    Promise.race([
+      machineDaemonSocket(entry).then(Boolean, () => false),
+      new Promise<boolean>((done) => setTimeout(done, PROBE_MS, false)),
+    ])
+  void pruneSandboxMachines()
+    .then((boxes) =>
+      Promise.all(
+        boxes.map(async (box) => {
+          if (await answers(box)) silent.delete(box.alias)
+          else silent.add(box.alias)
+        }),
+      ),
+    )
+    .catch(() => {})
+    .finally(() => {
+      probing = false
+    })
 }
 
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
@@ -113,10 +136,19 @@ export function createMachineOps(store: MachineStore = machineStore): OpTable {
         "MachineFeed.machinesSignal (the daemon's machines channel, as the TUI sidebar shows it), and the sandbox providers with a key here",
       async run() {
         pruneSoon()
-        const boxes = new Set(listMachines().flatMap((m) => (m.sandbox ? [m.alias] : [])))
-        const machines = store
-          .get()
-          .map((row) => (boxes.has(row.alias) ? { ...row, hostLabel: row.alias, sandbox: true } : row))
+        const boxes = new Map(listMachines().flatMap((m) => (m.sandbox ? [[m.alias, m.sandbox] as const] : [])))
+        const machines = store.get().map((row) => {
+          const box = boxes.get(row.alias)
+          if (!box) return row
+          const unanswered = silent.has(row.alias) && row.state === "online"
+          return {
+            ...row,
+            hostLabel: row.alias,
+            sandbox: true,
+            ...(unanswered ? { state: "offline" as const, reason: "sandbox-silent" } : {}),
+            ...(box.closeFailed ? { closeFailed: box.closeFailed } : {}),
+          }
+        })
         return { machines, sandboxes: e2bApiKey() ? ["e2b"] : [] }
       },
     },
@@ -166,7 +198,7 @@ export function createMachineOps(store: MachineStore = machineStore): OpTable {
         "rove machine sandbox new e2b: opens an E2B sandbox, installs Rove there and registers it as a machine (about 30 s)",
       async run(args, ctx) {
         if (args.provider !== "e2b") throw new BridgeError("BAD_ARGS", "provider must be e2b")
-        if (!e2bApiKey()) throw new BridgeError("E2B_UNAVAILABLE", "no E2B key: add one in Settings → Connectors → E2B")
+        if (!e2bApiKey()) throw new BridgeError("E2B_UNAVAILABLE", "no E2B key: add one in Connectors → E2B")
         try {
           const entry = await createSandboxMachine({ ...(ctx.progress ? { onProgress: ctx.progress } : {}) })
           return { alias: entry.alias }
@@ -184,6 +216,7 @@ export function createMachineOps(store: MachineStore = machineStore): OpTable {
         if (!machine || !listMachines().some((m) => m.alias === machine && m.sandbox))
           throw new BridgeError("BAD_ARGS", "machine must name a sandbox machine")
         await disposeSandboxMachine(machine)
+        silent.delete(machine)
         return { ok: true }
       },
     },
@@ -206,6 +239,20 @@ export function createMachineOps(store: MachineStore = machineStore): OpTable {
           await saveE2bKey(args.apiKey)
         } catch (err) {
           throw new BridgeError("E2B_KEY_REJECTED", message(err))
+        }
+        return e2bStatus()
+      },
+    },
+    "e2b.disconnect": {
+      kind: "write",
+      destructive: true,
+      wraps:
+        "forgets the E2B key saved in Rove (refused while a sandbox is open); a key from E2B_API_KEY or ~/.env stays",
+      async run() {
+        try {
+          forgetE2bKey()
+        } catch (err) {
+          throw new BridgeError("SANDBOXES_OPEN", message(err))
         }
         return e2bStatus()
       },

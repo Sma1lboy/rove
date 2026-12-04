@@ -149,6 +149,7 @@ export default function Row(props: { data: { title: string } }) {
       expect(listed.packs[0]?.id).toBe("broken-tsx")
       expect(listed.packs[0]?.bundleUrl).toBeNull()
       expect(listed.packs[0]?.bundleError?.file).toContain("Bad.tsx")
+      expect(listed.packs[0]?.bundleError?.line).toBe(1)
       expect(listed.errors).toHaveLength(1)
       expect(listed.errors[0]?.id).toBe("bad-manifest")
       expect(listed.errors[0]?.message).toContain('unknown key "unknownKey"')

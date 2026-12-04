@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" role="img" aria-label="The behind-NAT machine opens an outbound ssh -N -R reverse tunnel to mac port 2222, allowing mac to connect back to local port 22">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    .barrier { fill: none; stroke: #86817a; stroke-width: 1; stroke-dasharray: 4 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box ok" x="16" y="82" width="178" height="56" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.88;0.92;0.97;1"/>
+  </rect>
+  <text x="105" y="105" text-anchor="middle">behind NAT / WSL</text>
+  <text class="ok-t" x="105" y="125" text-anchor="middle">sshd :22</text>
+  <text x="353" y="20" text-anchor="middle">NAT / firewall</text>
+  <path class="barrier" d="M353,54 V166"/>
+  <rect class="box" x="512" y="82" width="192" height="56" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.38;0.42;0.48;0.52;1"/>
+  </rect>
+  <text x="608" y="105" text-anchor="middle">mac (hub)</text>
+  <text x="608" y="125" text-anchor="middle">127.0.0.1:2222</text>
+  <path class="wire" d="M194,96 C300,52 406,52 512,96"/>
+  <text x="353" y="44" text-anchor="middle">1. outbound ssh -N -R</text>
+  <path class="wire ok" d="M512,124 C406,168 300,168 194,124"/>
+  <text class="ok-t" x="353" y="192" text-anchor="middle">2. machine add 127.0.0.1:2222</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.40;1" path="M194,96 C300,52 406,52 512,96"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.45;0.50;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.50;0.90;1" path="M512,124 C406,168 300,168 194,124"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.49;0.50;0.95;1"/>
+  </circle>
+</svg>

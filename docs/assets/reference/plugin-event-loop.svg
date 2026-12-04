@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" role="img" aria-label="rove-daemon emits an async event without blocking the host, spawns the plugin command with ROVE_PLUGIN_EVENT_JSON, and the plugin optionally calls back via ROVE_BIN_PATH or ROVE_SOCKET_PATH">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+
+  <rect class="box" x="16" y="74" width="140" height="52" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;2.4;1.2;1.2;2.4;1.2" keyTimes="0;0.06;0.14;0.86;0.92;1"/>
+  </rect>
+  <text x="86" y="96" text-anchor="middle">rove-daemon</text>
+  <text x="86" y="115" text-anchor="middle">event fires</text>
+
+  <path class="wire" d="M156,90 C220,90 220,42 290,42 H492"/>
+  <text x="236" y="32">non-blocking (host continues)</text>
+
+  <rect class="box ok" x="492" y="20" width="212" height="44" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.24;0.28;0.42;0.48;1"/>
+  </rect>
+  <text class="ok-t" x="598" y="47" text-anchor="middle">session keeps running</text>
+
+  <path class="wire" d="M156,110 C206,110 206,142 256,142"/>
+  <rect class="box" x="256" y="114" width="192" height="56" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;2.4;2.4;1.2;1.2" keyTimes="0;0.2;0.26;0.4;0.46;1"/>
+  </rect>
+  <text x="352" y="138" text-anchor="middle">[[events]] command</text>
+  <text x="352" y="157" text-anchor="middle">EVENT_JSON · 30s max</text>
+
+  <path class="wire" d="M448,142 H504"/>
+  <rect class="box" x="504" y="114" width="200" height="56" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;2.4;2.4;1.2;1.2" keyTimes="0;0.48;0.54;0.66;0.72;1"/>
+  </rect>
+  <text x="604" y="138" text-anchor="middle">optional callback</text>
+  <text x="604" y="157" text-anchor="middle">ROVE_BIN / SOCKET</text>
+
+  <path class="wire" d="M604,170 V192 H86 V126"/>
+  <text x="352" y="210" text-anchor="middle">notify, dispatch, row-token, or pane open</text>
+
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.28;1" path="M156,90 C220,90 220,42 290,42 H492"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.34;0.4;1"/>
+  </circle>
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0.14;0.14;0.22;0.22;1;1" keyTimes="0;0.22;0.36;0.5;0.62;0.9;1" path="M156,110 C206,110 206,142 256,142 M448,142 H504 M604,170 V192 H86 V126"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.92;0.96;1"/>
+  </circle>
+</svg>

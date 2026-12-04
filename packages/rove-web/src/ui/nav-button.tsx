@@ -102,7 +102,7 @@ export function DialogClose({ onClick }: { onClick: () => void }) {
   if (narrow) return <NavButton kind="close" label={label} onClick={onClick} />
   return (
     <button type="button" className={DIALOG_CLOSE} aria-label={label} title={label} onClick={onClick}>
-      <Mark is="x" />
+      <Mark is="close" />
     </button>
   )
 }

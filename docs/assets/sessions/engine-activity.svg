@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 264" role="img" aria-label="Engine hooks, OSC 7501 escape sequences, and attached TUI screen rules all feed the daemon to update sidebar activity badges">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .skip-t { fill: #c9675a }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="24" width="246" height="56" rx="4"/>
+  <text x="139" y="48" text-anchor="middle">engine hooks</text>
+  <text x="139" y="68" text-anchor="middle">claude · kimi · omp · codex</text>
+
+  <rect class="box" x="16" y="104" width="246" height="56" rx="4"/>
+  <text x="139" y="128" text-anchor="middle">OSC 7501 (headless)</text>
+  <text x="139" y="148" text-anchor="middle">ESC ] 7501 ; state=… ST</text>
+
+  <rect class="box" x="16" y="184" width="246" height="56" rx="4"/>
+  <text x="139" y="208" text-anchor="middle">screen rules (6s TUI)</text>
+  <text x="139" y="228" text-anchor="middle">copilot · bob · pi · contrib</text>
+
+  <path class="wire" d="M262,52 C304,52 304,120 344,120"/>
+  <path class="wire" d="M262,132 H344"/>
+  <path class="wire" d="M262,212 C304,212 304,144 344,144"/>
+
+  <rect class="box" x="344" y="104" width="124" height="56" rx="4"/>
+  <text x="406" y="128" text-anchor="middle">Daemon</text>
+  <text x="406" y="148" text-anchor="middle">badge state</text>
+
+  <path class="wire" d="M468,132 H516"/>
+
+  <rect class="box" x="516" y="34" width="188" height="196" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;2.8;1.2;1.2;2.8;1.2;1.2;2.8;1.2" keyTimes="0;0.27;0.31;0.36;0.6;0.64;0.69;0.92;0.96;1"/>
+  </rect>
+  <text x="610" y="64" text-anchor="middle">Sidebar badges</text>
+  <text x="610" y="100" text-anchor="middle">working (spinner)</text>
+  <text class="skip-t" x="610" y="134" text-anchor="middle">! needs input</text>
+  <text class="ok-t" x="610" y="168" text-anchor="middle">● done (unread)</text>
+  <text x="610" y="202" text-anchor="middle">○ idle / seen</text>
+
+  <circle class="dot" r="5">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.29;1" path="M262,52 C304,52 304,120 344,120 M468,132 H516"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.3;0.33;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.34;0.62;1" path="M262,132 H344 M468,132 H516"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.33;0.35;0.63;0.66;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.67;0.94;1" path="M262,212 C304,212 304,144 344,144 M468,132 H516"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.66;0.68;0.95;0.99"/>
+  </circle>
+</svg>

@@ -1,5 +1,5 @@
 import { type RoveBinding, RoveKeymap } from "@sma1lboy/rove-client/keys/keybindings-table.ts"
-import { macDesktopChords } from "@sma1lboy/rove-client/keys/mac-desktop-keys.ts"
+import { macDesktopKeys } from "@sma1lboy/rove-client/keys/mac-desktop-keys.ts"
 import { MAC_DESKTOP } from "./desktop-browser.ts"
 import type { AppModel } from "./model.ts"
 import { keysOf, userChordsOf } from "./user-keys.ts"
@@ -12,6 +12,7 @@ export interface WebCommand {
   readonly prefix: boolean
   readonly surface?: Surface
   readonly native?: boolean
+  readonly held?: boolean
   readonly live?: (model: AppModel) => boolean
   readonly run: (model: AppModel, chord?: string) => void
 }
@@ -39,12 +40,13 @@ export function allCommands(): WebCommand[] {
   const base = sources
     .flatMap((source) => source())
     .map((command) =>
-      MAC_DESKTOP && !command.prefix ? { ...command, chords: macDesktopChords(command.chords) } : command,
+      MAC_DESKTOP && !command.prefix ? { ...command, chords: macDesktopKeys(command.id, command.chords) } : command,
     )
   const direct = new Set(base.filter((command) => !command.prefix).map((command) => command.id))
   const out = base.map((command) => {
     const chords = userChordsOf(command.id, command.prefix ? "prefix" : "direct")
-    return chords ? { ...command, chords } : command
+    const mine = chords ? { ...command, chords } : command
+    return mine.held ? { ...mine, chords: mine.chords.filter((chord) => /^(ctrl|cmd|alt)\+/.test(chord)) } : mine
   })
   for (const command of base) {
     const chords = !command.prefix ? undefined : MAC_DESKTOP ? keysOf(command.id) : userChordsOf(command.id, "direct")

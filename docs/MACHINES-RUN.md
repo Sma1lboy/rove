@@ -1,0 +1,68 @@
+# Run work on a machine
+
+Dispatch any `rove api` verb to a registered machine with `--machine`, pick the least-loaded host with `--machine auto`, or restrict forwarded actions with an inbound policy.
+
+![A verb with --machine routes over the forwarded SSH socket to the remote inbound policy, which either runs the verb or returns INBOUND_DENIED](assets/automation/machines-run.svg)
+
+## Run commands on a machine
+
+**A daemon running `rove daemon start --resident` can dispatch to every machine registered on it. Guard its web/bridge token like an SSH key.**
+
+Every `rove api` verb accepts `--machine <alias>`, and passing a remote `--task-id` routes automatically ([API](API.md#run-a-verb-on-another-machine)):
+
+```bash
+rove api add --machine narwhal --repo /home/nahuel/rove --prompt "fix the flaky test"
+rove api add --machine narwhal --engine-there --repo /home/nahuel/rove --prompt "fix the flaky test"
+```
+
+By default, `add --machine` runs the engine **locally** against the remote worktree ([below](MACHINES-WORKSPACE.md)). Add `--engine-there` to run the engine on the remote machine instead.
+
+### Inbound policy
+
+Machines accept all forwarded verbs by default. Restrict what remote hubs may run on this machine:
+
+```bash
+rove machine inbound                   # show current policy
+rove machine inbound deny land         # refuse land and publish
+rove machine inbound allow land
+```
+
+Classes match `rove api schema --group` (`read`, `create`, `drive`, `edit`, `lifecycle`, …) plus `land` and `credentials`. Refused calls return `INBOUND_DENIED`. Stored locally in `state.json` (`machineInbound`).
+
+### GitHub credentials
+
+Rove stores no GitHub token; each machine uses its own `gh` login. Open **Connectors → GitHub** in the web client (or run `rove api github-status --machine <alias>`) to see each machine's account:
+
+- **Connect** signs the hub in via GitHub device flow and automatically signs in signed-out online machines (never overwrites a machine signed into a different account).
+- **Use Rove's account** (`rove api github-sync --to <alias>`) copies the hub's `gh` token over the forwarded socket without logging or storing it.
+- **Disconnect** signs out the hub's `gh` CLI for all tools.
+
+Block remote credential changes on a machine with `rove machine inbound deny credentials`.
+
+## Working on a remote task
+
+Open a remote session in the TUI or web client just like a local one: terminals attach live, dead tabs reopen remotely, and **Files** / diffs read the remote worktree. Opening a file in an external editor and syncing with base stay on the host that holds the files.
+
+- **`--machine auto`:** picks the machine with the lowest load per core among hosts that have the repo (prefers the local machine unless another is lower by more than `0.25`).
+- **Base and landing:** an unpushed base branch is refused (`UNPUSHED_BASE`). Running `land` on a remote session pushes the branch and opens a PR (`publish`).
+
+## Repos are named by id, not path
+
+Pass a repo ID (`owner/name`, `host/owner/name`, or full remote URL) instead of a machine-specific path:
+
+```bash
+rove api add --machine narwhal --repo sma1lboy/rove --prompt "fix the flaky test"
+```
+
+- **Checkout matching:** prefers the marked primary checkout, then a clean checkout, then the first found. Forks (same root commit, different origin) require `--allow-fork`.
+- **Auto-clone:** pass `--clone` to clone missing repos into `~/.rove/repos/<host>/<owner>/<name>`.
+- **Primary checkout:** mark the default checkout on each machine with:
+
+```bash
+rove machine primary ~/code/rove
+rove machine primary                    # list marks
+rove machine primary ~/code/rove --clear
+rove api repo-list --machine narwhal    # inspect remote checkouts
+```
+
+In the web composer, pick a target machine from the machine chip to list its repos, clone missing ones, or switch **Agent runs on** in the `⋯` menu.

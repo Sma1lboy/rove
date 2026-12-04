@@ -28,7 +28,7 @@ import { readCodexTurns } from "./codex-local/turns.ts"
 import { CopilotHookAdapter } from "./copilot-local/hook-adapter.ts"
 import { COPILOT_SCREEN_MANIFEST } from "./copilot-local/screen.ts"
 import { trustCopilotWorktree } from "./copilot-local/trust.ts"
-import { CLAUDE_ICON, CODEX_ICON, COPILOT_ICON, KIMI_ICON, OMP_ICON } from "./engine-icons.ts"
+import { BOB_ICON, CLAUDE_ICON, CODEX_ICON, COPILOT_ICON, KIMI_ICON, OMP_ICON, PI_ICON } from "./engine-icons.ts"
 import {
   bobHistoryReader,
   claudeHistoryReader,
@@ -185,6 +185,7 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     vendor: "bob",
     builtin: true,
     displayName: "IBM Bob",
+    icon: BOB_ICON,
     defaultCommand: ["bob", "chat", "--trust"],
     firstMessageDelivery: "paste",
     history: bobHistoryReader,
@@ -236,6 +237,7 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     vendor: "pi",
     builtin: true,
     displayName: piIdentity.shortName,
+    icon: PI_ICON,
     defaultCommand: ["pi"],
     effortLevels: ["off", "minimal", "low", "medium", "high", "xhigh", "max"],
     effortArgv: (base, level) => [...base, "--thinking", level],

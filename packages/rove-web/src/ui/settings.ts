@@ -62,16 +62,16 @@ export const SETTINGS_ROWS =
 
 const ROW_GRID =
   "w-narrow:grid w-narrow:grid-cols-[minmax(0,1fr)_auto] w-narrow:items-center w-narrow:gap-x-3 w-narrow:gap-y-0.5"
-export const SETTINGS_ROW = `flex items-center justify-between gap-x-6 gap-y-2 py-3 w-narrow:min-h-11 ${ROW_GRID}`
+export const SETTINGS_ROW = `flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3 w-narrow:min-h-11 ${ROW_GRID}`
 export const SETTINGS_ROW_INLINE = `flex items-center justify-between gap-x-6 py-3 ${ROW_GRID}`
 export const ROW_NAME = "w-narrow:col-start-1 w-narrow:row-start-1 w-narrow:line-clamp-2"
 export const ROW_UNDER = "w-narrow:col-span-2"
 export const SETTINGS_ROW_STACK = "flex flex-col gap-3 py-3"
-export const SETTINGS_TEXT = "flex min-w-0 flex-1 flex-col gap-0.5 w-narrow:contents"
+export const SETTINGS_TEXT = "flex min-w-48 flex-1 flex-col gap-0.5 w-narrow:contents"
 export const SETTINGS_NAME = "text-body text-ink w-narrow:text-title"
 export const SETTINGS_NOTE = "text-meta text-muted [&_a]:text-accent"
 export const SETTINGS_CONTROL =
-  "flex min-w-0 flex-none items-center justify-end gap-2 w-narrow:col-start-2 w-narrow:row-start-1 w-narrow:max-w-[55vw]"
+  "flex max-w-full min-w-0 flex-none items-center justify-end gap-2 w-narrow:col-start-2 w-narrow:row-start-1 w-narrow:max-w-[55vw]"
 export const SETTINGS_VALUE = "max-w-90 min-w-0 truncate font-mono text-meta text-muted [overflow-wrap:anywhere]"
 
 export const SETTINGS_OPEN_ROW = "flex min-h-13 w-full items-center gap-3 py-2 text-left active:bg-hover"
@@ -146,15 +146,15 @@ export const ENG_FACT_TERM = "text-subtle"
 export const engFactClass = (warn: boolean, quiet = false): string =>
   `m-0 wrap-anywhere ${warn ? "text-warning" : quiet ? "text-muted" : "text-ink"}`
 export const ENG_FACT_PATH = "font-mono"
+export const ENG_FACT_COMMAND = "flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1"
 export const ENG_ACTIONS = "flex items-center gap-2"
+export const ENG_COMMAND_FORM = "flex min-w-0 flex-1 items-center gap-2"
 export const ENG_ACTION_END = "ml-auto"
 export const ENG_RENAME_INPUT = "flex-1 px-2 py-1.25"
 export const ENG_UPTODATE = "text-meta leading-[inherit] text-success"
 
 export const LINE_ROW = "flex items-center gap-3 py-2.5"
 export const LINE_MAIN = "flex min-w-0 flex-1 flex-col gap-0.5"
-export const lineDetailClass = (wrap = false): string =>
-  `overflow-hidden text-ellipsis text-meta text-muted ${wrap ? "whitespace-normal" : "whitespace-nowrap"}`
 
 export const TIER_ROW = "flex flex-col gap-1 py-3 w-narrow:py-0"
 export const TIER_HEAD = "flex items-baseline gap-3"
@@ -173,13 +173,19 @@ export const THEME_SWATCH_DOTS = "mt-auto flex gap-0.75"
 export const THEME_SWATCH_DOT = "size-1 rounded-xs"
 export const THEME_CARD_NAME = "flex min-w-0 items-baseline gap-1.5 font-sans text-meta"
 
-export const BENTO = "grid grid-cols-2 gap-2.5 w-narrow:grid-cols-1"
+export const BENTO = "grid grid-cols-2 gap-2.5 @max-[40rem]:grid-cols-1 w-narrow:grid-cols-1"
+export const BENTO_SPAN = "col-span-2 @max-[40rem]:col-span-1 w-narrow:col-span-1"
 export const bentoCardClass = (wide = false): string =>
-  `flex min-w-0 flex-col gap-2.5 rounded-md border-hairline border-line bg-surface p-3.5 w-narrow:rounded-[12px] w-narrow:border-0 w-narrow:p-3 ${wide ? "col-span-2 w-narrow:col-span-1" : ""}`
-export const BENTO_HEAD = "flex min-w-0 items-center gap-3"
+  `flex min-w-0 flex-col gap-2.5 rounded-md border-hairline border-line bg-surface p-3.5 w-narrow:rounded-[12px] w-narrow:border-0 w-narrow:p-3 ${wide ? BENTO_SPAN : ""}`
+export const MACHINE_LIST = "m-0 flex list-none flex-col p-0 [&>li]:border-t-hairline [&>li]:border-t-line"
+export const MACHINE_HEAD = "flex min-h-9 items-center gap-3 pt-1 text-meta text-muted"
+export const MACHINE_ROW = "flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-2"
+export const MACHINE_NAME = "w-32 flex-none truncate text-body text-ink"
+export const MACHINE_MARK = "w-36 flex-none truncate text-meta"
+export const MACHINE_DETAIL = "min-w-56 flex-1 truncate text-meta text-muted"
+export const CARD_NAME_LINE = "flex min-w-0 items-baseline gap-2"
 export const CARD_HEAD = "flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2"
 export const CARD_HEAD_TITLE = "flex min-w-0 grow basis-60 items-center gap-3"
-export const BENTO_TITLE = "flex items-center justify-between gap-3 pb-1.5 [&>h2]:pb-0"
 
 export const foldClass = (open: boolean): string =>
   `grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`

@@ -13,7 +13,7 @@ import { RunLog } from "./routine-run-log.tsx"
 import { RoutineRuns } from "./routine-runs.tsx"
 import { Button } from "./ui/button.tsx"
 import { PG_ACTIONS } from "./ui/page.ts"
-import { RT_HEAD, RT_META, RT_NAME, rtPromptClass } from "./ui/routines.ts"
+import { RT_HEAD, RT_META, RT_NAME, RT_PROMPT_CLAMP, rtPromptClass } from "./ui/routines.ts"
 import { KICKER } from "./ui/text.ts"
 
 export function RoutineDetail(props: {
@@ -140,7 +140,9 @@ export function RoutineDetail(props: {
       ) : (
         <>
           <h2 className={`${KICKER} text-muted`}>{t("pages.routinePrompt")}</h2>
-          <p className={rtPromptClass(promptOpen || !promptLong)}>{routine.prompt}</p>
+          <p className={rtPromptClass(promptOpen || !promptLong)}>
+            <span className={promptOpen || !promptLong ? undefined : RT_PROMPT_CLAMP}>{routine.prompt}</span>
+          </p>
           {promptLong && (
             <Button className="self-start" onClick={() => setOpenFor(promptOpen ? null : routine.id)}>
               {t(promptOpen ? "pages.routineShowLess" : "pages.routineShowAll")}

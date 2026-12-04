@@ -1,4 +1,7 @@
 export const connectorsEn = {
+  group: { accounts: "Accounts", messaging: "Messaging", devices: "Devices" },
+  codeHosting: "Code hosting",
+  sandboxes: "Sandboxes",
   e2bTitle: "E2B",
   e2bHint: "Cloud sandboxes a session can work in instead of a computer you own.",
   e2bKeyField: "E2B API key",
@@ -18,6 +21,8 @@ export const connectorsEn = {
   e2bGithubOn: "New sandboxes get your GitHub login (GH_TOKEN), so private repos clone there.",
   e2bGithubOff: "New sandboxes get no GitHub login: only public repos clone there.",
   e2bGithubStop: "Stop passing it",
+  e2bDisconnectBody:
+    "Rove forgets the E2B key it saved. New sandboxes need a key again; a key in E2B_API_KEY or ~/.env still counts.",
   githubDescription: "Clone, push and open PRs on every machine with one GitHub account",
   phone: "Other devices",
   phoneHint: "Open this computer's Rove on a phone or another computer, no VPN or tunnel to set up.",
@@ -151,6 +156,9 @@ export const connectorsEn = {
 }
 
 export const connectorsZh: typeof connectorsEn = {
+  group: { accounts: "账号", messaging: "消息", devices: "设备" },
+  codeHosting: "代码托管",
+  sandboxes: "沙箱",
   e2bTitle: "E2B",
   e2bHint: "云端沙箱：会话可以在里面干活，不用你自己的电脑。",
   e2bKeyField: "E2B API key",
@@ -169,6 +177,7 @@ export const connectorsZh: typeof connectorsEn = {
   e2bGithubOn: "新沙箱会拿到你的 GitHub 登录（GH_TOKEN），私有仓库能在里面克隆。",
   e2bGithubOff: "新沙箱不带 GitHub 登录：只能克隆公开仓库。",
   e2bGithubStop: "不再带进去",
+  e2bDisconnectBody: "Rove 会忘掉它存的 E2B key。之后开新沙箱要重新给 key；E2B_API_KEY 或 ~/.env 里的 key 仍然有效。",
   githubDescription: "用同一个 GitHub 账号在每台机器上克隆、推送和开 PR",
   phone: "其他设备",
   phoneHint: "在手机或另一台电脑上打开这台电脑的 Rove，不用装 VPN，也不用配隧道。",

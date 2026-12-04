@@ -4,6 +4,7 @@ import { fill, useCopy } from "./pages-kit.ts"
 import { groupRuns } from "./routine-run-log.ts"
 import { responseText } from "./routine-run-text.ts"
 import { routineLook } from "./routines-data.ts"
+import { codeText } from "./ui/code-text.tsx"
 import { RT_RESPONSE, RT_RESPONSE_TEXT, RT_RUN_COUNT, RT_RUN_HEAD, rtResponseClass } from "./ui/routines.ts"
 import { LookDots } from "./ui/status-dots.tsx"
 import { KICKER } from "./ui/text.ts"
@@ -22,7 +23,7 @@ export function RoutineRuns(props: {
 
       <h2 className={`${KICKER} text-muted`}>{t("pages.routineResponses")}</h2>
       {responded.length === 0 ? (
-        <p className="text-muted">{auto.noResponses}</p>
+        <p className="text-muted">{codeText(auto.noResponses)}</p>
       ) : (
         groupRuns(responded).map(({ runs: same }) => {
           const run = same[0] as AutomationRun

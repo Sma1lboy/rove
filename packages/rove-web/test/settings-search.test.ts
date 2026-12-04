@@ -65,7 +65,6 @@ describe("web settings catalog", () => {
   test("finds settings across sections by title, keyword, chord, and dynamic engine name", () => {
     expect(searchWebSettings("scrollback")[0]?.id).toBe("general.scrollback")
     expect(searchWebSettings("worktree")[0]?.id).toBe("general.worktree")
-    expect(searchWebSettings("qr").some((h) => h.id === "connectors.phone")).toBe(true)
     expect(searchWebSettings("ctrl+t").some((h) => h.section === "keys")).toBe(true)
     expect(searchWebSettings("my-agent", [{ id: "my-agent", name: "My Agent" }])[0]?.id).toBe("engines.item:my-agent")
   })
@@ -74,7 +73,6 @@ describe("web settings catalog", () => {
     locale.set("zh")
     expect(searchWebSettings("回滚").some((h) => h.id === "general.scrollback")).toBe(true)
     expect(searchWebSettings("scrollback").some((h) => h.id === "general.scrollback")).toBe(true)
-    expect(searchWebSettings("微信").some((h) => h.id === "connectors.chat")).toBe(true)
   })
 
   test("every catalog item targets a valid Settings section", () => {

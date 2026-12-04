@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 250" role="img" aria-label="Failing PR checks wait for the agent to finish its turn, send logs up to 3 attempts on new commits, reset when checks pass, or stop with an Inbox alert after 3 tries">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .fail { stroke: #c9675a } .fail-t { fill: #c9675a }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="100" width="116" height="40" rx="4"/>
+  <text x="74" y="124" text-anchor="middle">checks fail</text>
+  <path class="wire" d="M132,120 H168"/>
+  <rect class="box" x="168" y="100" width="132" height="40" rx="4"/>
+  <text x="234" y="124" text-anchor="middle">engine at rest</text>
+  <path class="wire" d="M300,120 H336"/>
+  <rect class="box" x="336" y="100" width="120" height="40" rx="4"/>
+  <text x="396" y="124" text-anchor="middle">send CI logs</text>
+  <path class="wire" d="M396,140 V206 H74 V140"/>
+  <text x="235" y="228" text-anchor="middle">new commit · tries 1–3</text>
+  <path class="wire" d="M456,120 C496,120 496,42 536,42"/>
+  <path class="wire" d="M456,120 C496,120 496,198 536,198"/>
+  <text x="526" y="30" text-anchor="end">checks pass</text>
+  <text x="526" y="226" text-anchor="end">after 3 tries</text>
+  <rect class="box ok" x="536" y="22" width="168" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.84;0.88;0.95;0.99;1"/>
+  </rect>
+  <text class="ok-t" x="620" y="46" text-anchor="middle">passing · reset</text>
+  <rect class="box fail" x="536" y="178" width="168" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.48;0.52;0.59;0.63;1"/>
+  </rect>
+  <text class="fail-t" x="620" y="202" text-anchor="middle">stop · Inbox alert</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0.34;0.68;1;1" keyTimes="0;0.18;0.36;0.50;1" path="M132,120 H168 M300,120 H336 M396,140 V206 H74 V140 M132,120 H168 M300,120 H336 M456,120 C496,120 496,198 536,198"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.52;0.56;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.60;0.86;1" path="M132,120 H168 M300,120 H336 M456,120 C496,120 496,42 536,42"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.59;0.61;0.90;0.96"/>
+  </circle>
+</svg>

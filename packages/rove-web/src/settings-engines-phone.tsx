@@ -48,7 +48,7 @@ function EngineRow(props: { engine: EngineSetting; icon: EngineIconData | undefi
   return (
     <div className={`${ENG_PHONE_ROW} ${SETTINGS_FLASH}`} data-setting-id={`engines.item:${e.id}`}>
       <Button variant="row" className={ENG_PHONE_OPEN} aria-haspopup="dialog" onClick={props.onOpen}>
-        <EngineIcon icon={props.icon} large />
+        <EngineIcon icon={props.icon} seed={e.name} large />
         <span className={ENG_TITLE}>
           <span className={ENG_PHONE_NAME}>
             {e.name}

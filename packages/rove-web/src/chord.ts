@@ -39,7 +39,7 @@ export function chordCandidates(e: KeyPress): string[] {
   const single = name.length === 1
   if (e.shiftKey && !single) mods.push("shift")
   if (mods.length === 0) return e.shiftKey && single ? [...base.map((n) => `shift+${n}`), ...base] : base
-  if (e.shiftKey && single) return []
+  if (e.shiftKey && single) return e.metaKey && /^[a-z]$/.test(name) ? [`${mods.join("+")}+shift+${name}`] : []
   return base.map((n) => `${mods.join("+")}+${n}`)
 }
 
@@ -48,3 +48,6 @@ export function strokeText(chord: string): string {
     ? chord.slice("shift+".length).toUpperCase()
     : chord
 }
+
+export const storable = (candidates: readonly string[]): readonly string[] =>
+  candidates.filter((chord) => !/\+shift\+.$/.test(chord))

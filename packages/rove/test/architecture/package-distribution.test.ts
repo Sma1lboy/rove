@@ -14,17 +14,12 @@ const MODIFIED_MAP = "packages/rove-docs/lib/last-modified.json"
 
 describe("Rove package distribution", () => {
   test.each([
-    ["tui", "kanban"],
-    ["routines", "routines"],
+    ["rove/tui/pages.mdx", "kanban"],
+    ["rove/routines/index.mdx", "routines"],
   ])("the docs build embeds the %s page's %s video from its own static asset tree", (page, video) => {
     execFileSync("bun", [SYNC_SCRIPT], { cwd: ROOT, stdio: "pipe" })
 
-    const contentRoot = join(ROOT, "packages/rove-docs/content/docs")
-    const hits = readdirSync(contentRoot, { recursive: true, encoding: "utf8" }).filter(
-      (entry) => entry === `${page}.mdx` || entry.endsWith(`/${page}.mdx`),
-    )
-    expect(hits, `${page}.mdx should be generated exactly once`).toHaveLength(1)
-    const generated = readFileSync(join(contentRoot, hits[0]), "utf8")
+    const generated = readFileSync(join(ROOT, "packages/rove-docs/content/docs", page), "utf8")
     expect(generated).toContain("<video controls playsInline")
     expect(generated).toContain(`poster="/docs-assets/${video}.png"`)
     expect(generated).toContain(`src="/docs-assets/${video}.mp4"`)

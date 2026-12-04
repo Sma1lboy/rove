@@ -351,6 +351,7 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   uiFont: fontPref("appearance.uiFont"),
   termFontSize: sizePref("appearance.termFontSize", 13, 9, 32),
   uiFontSize: sizePref("appearance.uiFontSize", 13, 11, 20),
+  railRowHeight: sizePref("web.rail.rowHeight", 32, 24, 44),
   railSort: choice("web.rail.sort", RAIL_SORTS, oneOf(RAIL_SORTS, "recent")),
   railGroup: choice("web.rail.group", RAIL_GROUPS, oneOf(RAIL_GROUPS, "project")),
   railViews: {

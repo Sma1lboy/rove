@@ -67,7 +67,7 @@ export function SettingsSearchField(props: {
             props.inputRef.current?.focus()
           }}
         >
-          <Mark is="x" />
+          <Mark is="close" />
         </Button>
       )}
     </div>

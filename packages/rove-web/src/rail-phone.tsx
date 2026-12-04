@@ -15,13 +15,11 @@ import type { RailRowProps } from "./rail-view.tsx"
 import { relayed } from "./relay-transport.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
-import { SettingsDialog } from "./settings-view.tsx"
 import { PHONE_DOWN_GRACE_MS, useDownFor } from "./status-bar.tsx"
 import { useStore } from "./store.ts"
 import { useMode } from "./task-colors.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
-import { dialog } from "./ui.ts"
 import { EngineIcon } from "./ui/engine-icon.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { ComputerSwitch, ExtensionsButton, PhoneGroupHead, PhoneStatusRow, RoutinesButton } from "./ui/phone-rows.tsx"
@@ -183,7 +181,7 @@ export function PhoneExtensions({ model }: { model: AppModel }) {
                 data-ext-row="add"
                 onClick={() => {
                   close()
-                  dialog.set(<SettingsDialog model={model} section="plugins" />)
+                  openPage("mods")
                 }}
               >
                 <span className="w-4 flex-none text-center text-accent">+</span>

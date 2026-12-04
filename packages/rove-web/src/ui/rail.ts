@@ -18,7 +18,7 @@ export const FOLD_TOGGLE =
 export const FOLD_OPEN = "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 touch:opacity-100"
 
 export const PR_CHIP = "inline-flex items-center gap-1"
-export const PR_CHIP_COUNT = "font-sans"
+export const PR_CHIP_COUNT = "min-w-[1ch] font-sans tabular-nums"
 export const PR_CHIP_HIT = "group -mx-2.5 -my-2 grid min-h-11 min-w-11 flex-none cursor-pointer place-items-center px-1"
 export const PR_CHIP_FACE =
   "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 font-mono text-[13px] leading-[1.3] group-hover:bg-hover group-active:bg-hover motion-safe:transition-transform motion-safe:duration-120 motion-safe:ease-out group-active:scale-97"

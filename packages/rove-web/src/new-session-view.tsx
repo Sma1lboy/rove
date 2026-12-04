@@ -121,6 +121,8 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   const { machines, machine, remote, machineName, remoteList, engineThere, shown } = at_
   const { pick: remotePick, setPick: setRemotePick, base: remoteBase, setBase: setRemoteBase } = at_
   const sh = useShellPick(shown, !remote)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: machine is the trigger, not read
+  useEffect(() => setError(null), [machine])
   const fileDrop = useFileDrop((files) => void attach(files))
   const targets = remote || sh.on ? null : fileDrop
   const engineId = shown.engine
@@ -381,7 +383,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         </div>
         <div ref={bar} className={C.BAR}>
           <div className={C.BAR_GROUP}>
-            {(machines.length > 0 || at_.e2b) && <MachineChip model={model} at={at_} onPick={pickMachine} />}
+            {(machines.length > 0 || at_.e2b) && <MachineChip at={at_} onPick={pickMachine} />}
             <ChipPopover
               field="repo"
               yields

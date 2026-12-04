@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { API_SRC } from "../core-package.ts"
 
 const CLI_DIR = resolve(import.meta.dirname, "../../src/cli")
-const API_DOC = resolve(import.meta.dirname, "../../../../docs/API.md")
+const API_DOC = resolve(import.meta.dirname, "../../../../docs/API-CONTRACT.md")
 
 const NOT_IN_TABLE = new Set(["RPC_ERROR"])
 
@@ -27,9 +27,9 @@ function raisedCodes(): Set<string> {
   return codes
 }
 
-describe("docs/API.md — codes the CLI itself raises", () => {
+describe("docs/API-CONTRACT.md — codes the CLI itself raises", () => {
   const doc = readFileSync(API_DOC, "utf8")
-  const table = doc.slice(doc.indexOf("### Codes the CLI itself raises"))
+  const table = doc.slice(doc.indexOf("## Codes the CLI itself raises"))
   const documented = new Set(Array.from(table.matchAll(/^\| `([A-Z][A-Z_]*)` \|/gm), (m) => m[1]!))
 
   it("finds the codes to check (the scanner itself is not silently empty)", () => {

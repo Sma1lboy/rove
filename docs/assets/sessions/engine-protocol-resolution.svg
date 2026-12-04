@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 270" role="img" aria-label="Protocol resolution matches a launch command to a preset or ACP adapter, checks wrappers for known binaries, or starts generic and upgrades in place">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="106" width="136" height="58" rx="4"/>
+  <text x="84" y="131" text-anchor="middle">launch</text>
+  <text x="84" y="151" text-anchor="middle">command</text>
+
+  <path class="wire" d="M152,122 C188,122 188,51 222,51"/>
+  <path class="wire" d="M152,135 H222"/>
+  <path class="wire" d="M152,148 C188,148 188,219 222,219"/>
+
+  <rect class="box" x="222" y="24" width="194" height="54" rx="4"/>
+  <text x="319" y="47" text-anchor="middle">1. preset / acp</text>
+  <text x="319" y="67" text-anchor="middle">first token matches</text>
+  <path class="wire" d="M416,51 H476"/>
+  <rect class="box ok" x="476" y="24" width="228" height="54" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.26;0.3;0.35;0.4;1"/>
+  </rect>
+  <text class="ok-t" x="590" y="47" text-anchor="middle">preset / ACP adapter</text>
+  <text class="ok-t" x="590" y="67" text-anchor="middle">history · trust · hooks</text>
+
+  <rect class="box" x="222" y="108" width="194" height="54" rx="4"/>
+  <text x="319" y="131" text-anchor="middle">2. wrapper scan</text>
+  <text x="319" y="151" text-anchor="middle">env · node · shim</text>
+  <path class="wire" d="M416,135 H476"/>
+  <rect class="box ok" x="476" y="108" width="228" height="54" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.59;0.63;0.68;0.73;1"/>
+  </rect>
+  <text class="ok-t" x="590" y="131" text-anchor="middle">built-in adapter</text>
+  <text class="ok-t" x="590" y="151" text-anchor="middle">detected inner binary</text>
+
+  <rect class="box" x="222" y="192" width="194" height="54" rx="4"/>
+  <text x="319" y="215" text-anchor="middle">3. generic start</text>
+  <text x="319" y="235" text-anchor="middle">paste delivery only</text>
+  <path class="wire" d="M416,219 H476"/>
+  <rect class="box" x="476" y="192" width="228" height="54" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;2.8;2.8;1.2" keyTimes="0;0.91;0.94;0.98;1"/>
+  </rect>
+  <text x="590" y="215" text-anchor="middle">spawns known CLI?</text>
+  <text x="590" y="235" text-anchor="middle">upgrades engineProtocol</text>
+
+  <circle class="dot" r="5">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.28;1" path="M152,122 C188,122 188,51 222,51 M416,51 H476"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.3;0.33;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.34;0.61;1" path="M152,135 H222 M416,135 H476"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.33;0.35;0.63;0.66;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.67;0.93;1" path="M152,148 C188,148 188,219 222,219 M416,219 H476"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.66;0.68;0.95;0.99"/>
+  </circle>
+</svg>

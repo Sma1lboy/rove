@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" role="img" aria-label="Files reads PR checks and review status, surfaces matching action buttons, and prefills the agent prompt without sending until you press Enter">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .fail { stroke: #c9675a } .fail-t { fill: #c9675a }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="86" width="144" height="48" rx="4"/>
+  <text x="88" y="106" text-anchor="middle">Files → Checks</text>
+  <text x="88" y="123" text-anchor="middle">PR &amp; CI status</text>
+  <path class="wire" d="M160,110 C200,110 200,40 240,40"/>
+  <path class="wire" d="M160,110 H240"/>
+  <path class="wire" d="M160,110 C200,110 200,180 240,180"/>
+  <rect class="box fail" x="240" y="20" width="196" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;2.8;2.8;1.2;1.2" keyTimes="0;0.14;0.18;0.28;0.32;1"/>
+  </rect>
+  <text class="fail-t" x="338" y="44" text-anchor="middle">[ fix CI ] + logs</text>
+  <rect class="box" x="240" y="90" width="196" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;2.8;2.8;1.2;1.2" keyTimes="0;0.46;0.50;0.60;0.64;1"/>
+  </rect>
+  <text x="338" y="114" text-anchor="middle">[ address comments ]</text>
+  <rect class="box ok" x="240" y="160" width="196" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;2.8;2.8;1.2" keyTimes="0;0.80;0.84;0.94;1"/>
+  </rect>
+  <text class="ok-t" x="338" y="184" text-anchor="middle">[ archive ] merged</text>
+  <path class="wire" d="M436,40 C478,40 478,110 520,110"/>
+  <path class="wire" d="M436,110 H520"/>
+  <rect class="box" x="520" y="86" width="184" height="48" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;2.6;1.2;1.2;2.6;1.2;1.2" keyTimes="0;0.28;0.33;0.38;0.60;0.65;0.70;1"/>
+  </rect>
+  <text x="612" y="106" text-anchor="middle">prefill prompt</text>
+  <text x="612" y="123" text-anchor="middle">waits for Enter</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.32;1" path="M160,110 C200,110 200,40 240,40 M436,40 C478,40 478,110 520,110"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.32;0.36;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.38;0.66;1" path="M160,110 H240 M436,110 H520"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.37;0.39;0.66;0.70;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.72;0.90;1" path="M160,110 C200,110 200,180 240,180"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.71;0.73;0.92;0.97"/>
+  </circle>
+</svg>

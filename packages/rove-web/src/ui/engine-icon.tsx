@@ -10,6 +10,7 @@ export interface EngineIconData {
     readonly evenodd?: true
     readonly fill?: string
     readonly fade?: readonly [number, number, number, number]
+    readonly plate?: true
   }[]
 }
 
@@ -21,6 +22,7 @@ const BREATH = "animate-mark-pulse motion-reduce:[animation-duration:4.8s]"
 export function EngineIcon(props: {
   readonly icon: EngineIconData | undefined
   readonly name?: string | undefined
+  readonly seed?: string | undefined
   readonly status?: StatusMark | undefined
   readonly blank?: boolean
   readonly large?: boolean
@@ -50,9 +52,10 @@ export function EngineIcon(props: {
     )
   }
   const tone = props.status && (look === "idle" ? "text-muted" : TONE_CLASS[props.status.tone])
+  const seed = props.icon ? "" : (props.seed ?? props.name ?? "").trim()
   return (
     <svg
-      className={`${CELL} ${tone ?? (props.icon ? "text-ink" : "text-muted")} ${look === "working" ? BREATH : ""}`}
+      className={`${CELL} ${tone ?? (props.icon || seed ? "text-ink" : "text-muted")} ${look === "working" ? BREATH : ""}`}
       viewBox={props.icon?.viewBox ?? "0 0 14 14"}
       role={props.name ? "img" : undefined}
       aria-label={props.name}
@@ -76,7 +79,7 @@ export function EngineIcon(props: {
               </linearGradient>
               <path d={path.d} fill={`url(#${id}-${i})`} fillRule={path.evenodd ? "evenodd" : undefined} />
             </g>
-          ) : path.fade ? null : (
+          ) : path.fade || (tone && path.plate) ? null : (
             <path
               // biome-ignore lint/suspicious/noArrayIndexKey: layers share one outline and never reorder
               key={i}
@@ -86,6 +89,31 @@ export function EngineIcon(props: {
             />
           ),
         )
+      ) : seed ? (
+        <>
+          <rect
+            className={tone ? undefined : "stroke-accent"}
+            x="0.9"
+            y="0.9"
+            width="12.2"
+            height="12.2"
+            rx="3"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          />
+          <text
+            className="font-mono font-bold"
+            x="7"
+            y="7.2"
+            fontSize="8"
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill="currentColor"
+          >
+            {[...seed][0]?.toUpperCase()}
+          </text>
+        </>
       ) : (
         <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.2" />
       )}

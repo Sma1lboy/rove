@@ -1,0 +1,49 @@
+# Windows
+
+Fixes for Windows runtime prerequisites, DLL locks during updates, screen repaints, and engine probing.
+
+## Windows opens Rove, but engine and terminal tabs never start
+
+Windows requires three runtimes: **Bun ≥ 1.3.11** (CLI/TUI), **Node.js** (Windows PTY host), and **Git for Windows** with Git Bash (shell for engines and `rove update`; WSL `bash.exe` is not used).
+
+Verify all three:
+
+```powershell
+rove doctor
+where.exe node
+where.exe git
+```
+
+Install missing runtimes. If `SHELL` points to an MSYS path like `/usr/bin/bash`, point it to a real Windows path such as `C:\Program Files\Git\bin\bash.exe`.
+
+Remote-project `--password` auth is macOS-only; on Windows use `--key` or `ssh-agent`.
+
+## Windows: `rove update` fails with `EBUSY` on `opentui.dll`
+
+Windows cannot delete a DLL mapped by a running Rove process (`opentui.dll` or `conpty.node`), which can block npm updates.
+
+Quit the TUI, stop the daemon, and retry (running engine sessions survive in the PTY host):
+
+```powershell
+rove daemon stop
+rove update
+```
+
+## The Windows screen looks scrambled, and stays that way
+
+Press `ctrl+a` `r` to force a full screen repaint after a terminal reflow or external output. No session or tab state is changed.
+
+Rove starts opaque on Windows to avoid acrylic/wallpaper bleed. Enable transparency in **Settings → General** or set `transparentBackground: true` in `state.json` if wanted.
+
+## Windows: `engineAlive` and `liveVendor` come back as `unknown`
+
+Live engine detection on Windows requires **Windows PowerShell** (`powershell.exe`) and `node-pty`'s `conpty_console_list` addon. When either is unavailable, `rove api send` refuses with `ENGINE_PROBE_FAILED` rather than guessing.
+
+Verify both and inspect the session:
+
+```powershell
+where.exe powershell
+rove api inspect --task-id <id>
+```
+
+PowerShell startup takes ~0.5 s per probe, so sidebar badges on Windows may lag by ~1 second.

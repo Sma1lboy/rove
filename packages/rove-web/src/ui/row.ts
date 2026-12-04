@@ -1,10 +1,11 @@
-export type RowSize = "row" | "file" | "file-narrow" | "pane"
+export type RowSize = "row" | "rail" | "file" | "file-narrow" | "pane"
 
 const SIZE: Readonly<Record<RowSize, string>> = {
   row: "min-h-6.5 touch:min-h-10 narrow:min-h-13",
+  rail: "min-h-(--rail-row) touch:min-h-10 narrow:min-h-13",
   file: "min-h-6 font-mono text-meta touch:min-h-10 narrow:min-h-11",
   "file-narrow": "min-h-9 font-mono text-meta",
-  pane: "min-h-5.5 touch:min-h-10 narrow:min-h-11",
+  pane: "min-h-[calc(var(--rail-row)-4px)] touch:min-h-10 narrow:min-h-11",
 }
 
 export const LIFTED = "bg-hover cursor-grabbing scale-[1.02] motion-reduce:scale-none"

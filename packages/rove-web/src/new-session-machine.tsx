@@ -4,6 +4,7 @@ import { IconDeviceDesktop } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { BridgeRequestError } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
+import { openConnectors } from "./layout.ts"
 import { type MachineRow, e2bReady, machineLabel, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { ChipPopover, ChoiceMenu, SearchList } from "./new-session-menus.tsx"
@@ -19,7 +20,6 @@ import {
 } from "./new-session-remote.ts"
 import type { ProbeResult } from "./new-task-dialog.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
-import { openConnectors } from "./settings-view.tsx"
 import { tc } from "./tui-copy.ts"
 import { Button } from "./ui/button.tsx"
 import { CHIP_WORD, EMPTY_NOTE, ICON, NOTE } from "./ui/composer.ts"
@@ -141,6 +141,14 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
     if (!machine || !remoteList.loaded || machine !== seed.machine) return
     setPick((now) => now ?? seedRemotePick(seed.repo, remoteList.repos))
   }, [remoteList.loaded])
+  const listed = lastReply(model, "machines.list") !== undefined
+  const gone = machine !== "" && listed && !machines.some((m) => m.alias === machine)
+  useEffect(() => {
+    if (!gone) return
+    setMachine("")
+    setPick(null)
+    setBase("")
+  }, [gone])
   return {
     machines,
     machine,
@@ -230,11 +238,9 @@ export function remoteEmpty(machine: string, list: RemoteRepos): string {
 }
 
 export function MachineChip({
-  model,
   at,
   onPick,
 }: {
-  model: AppModel
   at: { readonly machines: readonly MachineRow[]; readonly e2b: boolean; readonly picked: string }
   onPick: (alias: string) => void
 }) {
@@ -284,7 +290,7 @@ export function MachineChip({
           value={at.picked}
           digits
           onPick={(id) => {
-            if (id === CONNECT_E2B) openConnectors(model, "e2b")
+            if (id === CONNECT_E2B) openConnectors("e2b")
             else onPick(id)
             close()
           }}

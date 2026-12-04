@@ -27,6 +27,7 @@ export interface Prefs {
   readonly uiFont: string
   readonly termFontSize: number
   readonly uiFontSize: number
+  readonly railRowHeight: number
   readonly railSort: SortMode
   readonly railGroup: "project" | "state" | "latest"
   readonly railViews: WorkspaceViews
@@ -127,6 +128,7 @@ const DEFAULTS: Prefs = {
   uiFont: "",
   termFontSize: 13,
   uiFontSize: 13,
+  railRowHeight: 32,
   railSort: "recent",
   railGroup: "project",
   railViews: {},

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 270" role="img" aria-label="Spawning work chooses an isolation level from a fresh worktree off main, a child worktree off the current branch, a shared-directory child conversation, or a split pane">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="115" width="132" height="40" rx="4"/>
+  <text x="82" y="140" text-anchor="middle">parent session</text>
+  <path class="wire" d="M148,135 C182,135 182,34 214,34"/>
+  <path class="wire" d="M148,135 C182,135 182,100 214,100"/>
+  <path class="wire" d="M148,135 C182,135 182,166 214,166"/>
+  <path class="wire" d="M148,135 C182,135 182,232 214,232"/>
+  <rect class="box" x="214" y="15" width="170" height="38" rx="4"/>
+  <text x="299" y="39" text-anchor="middle">add --no-parent</text>
+  <path class="wire" d="M384,34 H434"/>
+  <rect class="box ok" x="434" y="15" width="270" height="38" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.18;0.21;0.24;0.26;1"/>
+  </rect>
+  <text class="ok-t" x="569" y="39" text-anchor="middle">own wt + branch (base)</text>
+  <rect class="box" x="214" y="81" width="170" height="38" rx="4"/>
+  <text x="299" y="105" text-anchor="middle">add (in session)</text>
+  <path class="wire" d="M384,100 H434"/>
+  <rect class="box ok" x="434" y="81" width="270" height="38" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.43;0.46;0.49;0.51;1"/>
+  </rect>
+  <text class="ok-t" x="569" y="105" text-anchor="middle">child wt (parent tip)</text>
+  <rect class="box" x="214" y="147" width="170" height="38" rx="4"/>
+  <text x="299" y="171" text-anchor="middle">add --no-worktree</text>
+  <path class="wire" d="M384,166 H434"/>
+  <rect class="box" x="434" y="147" width="270" height="38" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.68;0.71;0.74;0.76;1"/>
+  </rect>
+  <text x="569" y="171" text-anchor="middle">new convo, same files</text>
+  <rect class="box" x="214" y="213" width="170" height="38" rx="4"/>
+  <text x="299" y="237" text-anchor="middle">pane-open</text>
+  <path class="wire" d="M384,232 H434"/>
+  <rect class="box" x="434" y="213" width="270" height="38" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.93;0.96;0.98;1"/>
+  </rect>
+  <text x="569" y="237" text-anchor="middle">split pane, no isolation</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.20;1" path="M148,135 C182,135 182,34 214,34 M384,34 H434"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.22;0.25;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.25;0.45;1" path="M148,135 C182,135 182,100 214,100 M384,100 H434"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.24;0.25;0.47;0.50;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.50;0.70;1" path="M148,135 C182,135 182,166 214,166 M384,166 H434"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.49;0.50;0.72;0.75;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.75;0.95;1" path="M148,135 C182,135 182,232 214,232 M384,232 H434"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.74;0.75;0.97;1"/>
+  </circle>
+</svg>

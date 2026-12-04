@@ -3,6 +3,7 @@ import type { Probe } from "./connectors-github.ts"
 import type { AppModel } from "./model.ts"
 import { requestRemembered } from "./remembered.ts"
 import type { E2bStatus } from "./settings-e2b-connector.tsx"
+import { createStore, useStore } from "./store.ts"
 
 export const CONNECTORS = ["github", "phone", "chat", "e2b"] as const
 export type ConnectorId = (typeof CONNECTORS)[number]
@@ -32,15 +33,20 @@ export async function readConnectors(model: AppModel): Promise<ConnectorState> {
   return { github, phone, chat, e2b }
 }
 
+export const connectorsChanged = createStore(0)
+
 export function useConnectors(model: AppModel, refresh: unknown): ConnectorState | null {
   const [state, setState] = useState<ConnectorState | null>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh is the re-read trigger
+  const changed = useStore(connectorsChanged)
+  const open = useStore(model.client.conn).state === "open"
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh and changed are re-read triggers
   useEffect(() => {
+    if (!open) return
     let live = true
     void readConnectors(model).then((next) => live && setState(next))
     return () => {
       live = false
     }
-  }, [model, refresh])
+  }, [model, refresh, changed, open])
   return state
 }

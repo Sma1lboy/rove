@@ -204,6 +204,7 @@ export const MANIFEST: readonly Entry[] = [
   { id: "page-sessions", caption: "Sessions of a project (its name in the sidebar)", steps: [{ click: "acme-api" }] },
   { id: "page-sessions-archived", caption: "Sessions: archived", steps: [{ click: "acme-api" }, { click: "Archived" }] },
   { id: "page-mods", caption: "Mods", storage: page("mods") },
+  { id: "page-connectors", caption: "Connectors", on: ["desktop", "phone"], storage: page("connectors") },
   { id: "page-update", caption: "Update (sidebar key u)", steps: railKey("u") },
   { id: "page-compare-empty", caption: "Compare with no round", storage: page("compare") },
   { id: "page-compare", caption: "Compare: a round's two attempts", on: ["desktop", "phone"], steps: [{ click: "Try two navbar layouts" }] },
@@ -253,7 +254,7 @@ export const MANIFEST: readonly Entry[] = [
     ),
   ),
   { id: "settings-engine-claude", caption: "Settings › Engines › Claude", pages: 2, steps: settings("engines", [{ click: "Claude" }]) },
-  { id: "settings-pair-phone", caption: "Settings › Connectors › pair a phone (QR)", steps: settings("connectors", [{ click: "Show QR code" }]) },
+  { id: "connectors-pair-phone", caption: "Connectors › pair a phone (QR)", storage: page("connectors"), steps: [{ click: { css: "[role=tab]:nth-child(3)" } }, { click: "Show QR code" }] },
 
   { id: "bridge-lost", caption: "The bridge went away", on: ["desktop", "phone"], offline: true },
 

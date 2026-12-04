@@ -121,7 +121,7 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
   }
 
   return (
-    <div className={bentoCardClass(true)}>
+    <div className={bentoCardClass()}>
       <div className={CARD_HEAD}>
         <span className={CARD_HEAD_TITLE}>
           <ChatMark id={row.id} />
@@ -177,7 +177,7 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
                   title={c("chatRemove", { id })}
                   onClick={() => setAllow(allow.filter((a) => a !== id))}
                 >
-                  <Mark is="x" />
+                  <Mark is="close" />
                 </Button>
               </span>
             ))}

@@ -121,7 +121,7 @@ export function BrowserTabStrip({ taskId, column }: { taskId: string; column: Br
                 tabIndex={-1}
                 onClick={() => closeBrowserTab(taskId, tab.id)}
               >
-                <Mark is="x" />
+                <Mark is="close" />
               </button>
             </div>
           )

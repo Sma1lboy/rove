@@ -1,0 +1,31 @@
+# Standing sessions and delivery
+
+Choose whether each routine run gets a fresh worktree, reuses one standing session, or delivers straight into an existing tab.
+
+![Routines can create a fresh worktree per run, reuse one standing session that revives between runs, or deliver straight into an existing tab](assets/automation/routines-sessions.svg)
+
+## Deliver into an existing conversation
+
+Send a routine's prompts into a specific tab you already have open (get its id from `rove api get-task --task-id <id>`):
+
+```bash
+rove api routine-create --repo . --name "Check progress" \
+  --schedule "*/15 * * * *" --prompt "Report progress." \
+  --target-task TASK_ID --target-tab tab-2
+```
+
+**Delivery pastes and submits unconditionally into that tab.** Clear the binding with `--target-task '' --target-tab ''`. Bound routines cannot set `--vendor`, `--model`, `--effort`, `--base-branch`, or `--persistent-session`. If the tab is missing or its engine exited, the run records `dispatch_failed` without creating a replacement.
+
+## Standing sessions and cleanup
+
+By default, each run creates a fresh worktree and deletes the session after a clean (`done` or `quiet`) run (uncommitted changes are saved to `refs/rove/salvage/…`, branches stay intact). Runs that report `partial`, `blocked`, or `failed` keep their session.
+
+Use `--persistent-session` to reuse one session across runs instead (best for monitoring, not code edits):
+
+```bash
+rove api routine-create --repo . --name "CI trend" \
+  --prompt "Compare this week's CI times with last week." \
+  --schedule "0 9 * * MON-FRI" --persistent-session
+```
+
+Between runs, Rove stops the engine and resumes its conversation on the next run (`revived`). Add `--new-conversation` with `--persistent-session` to keep the same worktree but start a fresh conversation each run. Changing engine pins on a standing routine starts a new standing session on the next run and leaves the old one untouched.

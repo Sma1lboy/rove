@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 264" role="img" aria-label="Routines can create a fresh worktree per run, reuse one standing session that revives between runs, or deliver straight into an existing tab">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="102" width="110" height="40" rx="4"/>
+  <text x="71" y="127" text-anchor="middle">routine run</text>
+  <path class="wire" d="M126,122 C152,122 152,40 272,40"/>
+  <path class="wire" d="M126,122 H272"/>
+  <path class="wire" d="M126,122 C152,122 152,224 272,224"/>
+  <text x="172" y="30">default</text>
+  <text x="212" y="113" text-anchor="middle">--persistent</text>
+  <text x="166" y="244">--target-tab</text>
+  <rect class="box" x="272" y="20" width="168" height="40" rx="4"/>
+  <text x="356" y="45" text-anchor="middle">fresh worktree</text>
+  <path class="wire" d="M440,40 H494"/>
+  <rect class="box ok" x="494" y="20" width="210" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.24;0.27;0.31;0.34;1"/>
+  </rect>
+  <text class="ok-t" x="599" y="45" text-anchor="middle">cleanup, keep branch</text>
+  <rect class="box" x="272" y="102" width="168" height="40" rx="4"/>
+  <text x="356" y="127" text-anchor="middle">standing session</text>
+  <path class="wire" d="M440,122 H494"/>
+  <rect class="box ok" x="494" y="102" width="210" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.54;0.57;0.61;0.65;1"/>
+  </rect>
+  <text class="ok-t" x="599" y="127" text-anchor="middle">stop -&gt; revived</text>
+  <path class="wire" d="M599,142 C599,172 356,172 356,142"/>
+  <text x="478" y="182" text-anchor="middle">next run reuses session</text>
+  <rect class="box" x="272" y="204" width="168" height="40" rx="4"/>
+  <text x="356" y="229" text-anchor="middle">existing tab-N</text>
+  <path class="wire" d="M440,224 H494"/>
+  <rect class="box" x="494" y="204" width="210" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.90;0.93;0.97;1"/>
+  </rect>
+  <text x="599" y="229" text-anchor="middle">paste &amp; submit</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.26;1" path="M126,122 C152,122 152,40 272,40 M440,40 H494"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.29;0.33;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.33;0.62;1" path="M126,122 H272 M440,122 H494 M599,142 C599,172 356,172 356,142"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.32;0.33;0.63;0.66;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.66;0.92;1" path="M126,122 C152,122 152,224 272,224 M440,224 H494"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.65;0.66;0.95;1"/>
+  </circle>
+</svg>

@@ -291,7 +291,7 @@ export function Overlays() {
                   action.run()
                 }}
               >
-                {`[ ${action.label} ]`}
+                {action.label}
               </Button>
             </div>
           ) : (

@@ -124,6 +124,22 @@ function buildErrorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
+interface BuildPosition {
+  readonly file?: string
+  readonly line?: number
+  readonly column?: number
+  readonly lineText?: string
+}
+
+function thrownPosition(err: unknown): BuildPosition | undefined {
+  const errors: unknown[] = err instanceof AggregateError ? err.errors : [err]
+  for (const e of errors) {
+    const position = (e as { position?: BuildPosition | null } | null)?.position
+    if (position?.file) return position
+  }
+  return undefined
+}
+
 export async function bundleThemePackage(pack: LoadedThemePackage): Promise<ThemeBundleResult> {
   const cached = bundleCache.get(pack.id)
   if (cached && cached.fingerprint === pack.fingerprint) return cached
@@ -178,14 +194,19 @@ export async function bundleThemePackage(pack: LoadedThemePackage): Promise<Them
     bundleCache.set(pack.id, ok)
     return ok
   } catch (err) {
+    const at = thrownPosition(err)
+    const root = `${realpathSync(resolve(pack.dir))}${sep}`
+    const file = at?.file?.startsWith(root) ? at.file.slice(root.length) : undefined
+    const comp = pack.components.find((c) => c.relPath === file) ?? (file ? undefined : pack.components[0])
     const fail: ThemeBundleResult = {
       ok: false,
       fingerprint: pack.fingerprint,
       error: {
         id: pack.id,
-        file: pack.components[0]?.relPath ?? THEME_PACKAGE_FILE,
-        ...(pack.components[0] ? { slot: pack.components[0].slot } : {}),
-        message: buildErrorMessage(err),
+        file: file ?? comp?.relPath ?? THEME_PACKAGE_FILE,
+        ...(comp ? { slot: comp.slot } : {}),
+        ...(file && at?.line ? { line: at.line, column: at.column } : {}),
+        message: [buildErrorMessage(err), file ? at?.lineText?.trim() : ""].filter(Boolean).join(": "),
       },
     }
     bundleCache.set(pack.id, fail)

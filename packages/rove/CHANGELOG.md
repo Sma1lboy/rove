@@ -1,5 +1,89 @@
 # Changelog
 
+## 0.9.319
+
+### Patch Changes
+
+- [#2733](https://github.com/Sma1lboy/rove/pull/2733) [`93368f9`](https://github.com/Sma1lboy/rove/commit/93368f92a1bc59385a294ae09bbda7103bbe67cb) **web · cli** E2B sandboxes stay responsive with several sessions: each connection into a sandbox now costs about 3 MB instead of about 95 MB, so three sessions and a shell tab use about 125 MB of its 470. Deleting the last session closes the sandbox through E2B even when the sandbox has stopped answering; if E2B refuses, Machines marks it as still running. Keys typed into a sandbox shell arrive in order. Machines counts a sandbox's sessions and shows one that stopped answering as offline; removing a sandbox session says what happens to its worktree and the sandbox; the composer drops a closed sandbox; Connectors → E2B gains Disconnect, and the E2B card no longer stays blank after a reload. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2736](https://github.com/Sma1lboy/rove/pull/2736) [`34f54f8`](https://github.com/Sma1lboy/rove/commit/34f54f8334bae1896f64aa780fcec3d41f12bc53) **web** Settings, Feedback, Routines and Mods show commands such as `rove api note` in code type instead of printing the backticks, and each Developer setting's description no longer repeats its own title. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2741](https://github.com/Sma1lboy/rove/pull/2741) [`2ecd4d4`](https://github.com/Sma1lboy/rove/commit/2ecd4d46efc37161a88ee9a7dfc245e86b946ff0) **web · ios** In a narrow window, a setting's control drops under its label instead of squeezing the description into one word per line, and the phone's sheet of mod pages is titled Mods rather than Extensions. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2743](https://github.com/Sma1lboy/rove/pull/2743) [`73b8517`](https://github.com/Sma1lboy/rove/commit/73b8517af8e3bdcc160495c421069607a5d367e1) **web · ios** On a phone or in a narrow window, a machine's "git over https · SSH key" line on Connectors moves to its own line instead of being cut to "gi…", and the new-routine schedule keeps its weekday field on screen. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+## 0.9.318
+
+### Patch Changes
+
+- [#2688](https://github.com/Sma1lboy/rove/pull/2688) [`feb7fa9`](https://github.com/Sma1lboy/rove/commit/feb7fa96f5b3aeb5834486e5c11b04c5ea3aa9cc) **web** Connectors are easier to find: a Connectors entry under Routines in the sidebar (a plug button on phone), an optional "connect" block on the welcome checklist with GitHub, Phone and Chat apps, Connectors second in Settings, and a one-time reminder the next day listing what a new install hasn't connected yet. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2691](https://github.com/Sma1lboy/rove/pull/2691) [`beb1a91`](https://github.com/Sma1lboy/rove/commit/beb1a9106a9944a6d8d79ae2729953f5cd647e8c) **web** In the day-two connectors reminder, "Later" (and closing it) brings it back on the next day's first open; only "Don't show again", or connecting everything, ends it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2694](https://github.com/Sma1lboy/rove/pull/2694) [`8b81924`](https://github.com/Sma1lboy/rove/commit/8b81924fbcab5fde24a8d1575d3efdebf0e31905) **web** Dragging to reorder holds the dropped order the same way in the session list and in Settings → Engines, so neither jumps back before the saved order arrives. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2713](https://github.com/Sma1lboy/rove/pull/2713) [`2e9c415`](https://github.com/Sma1lboy/rove/commit/2e9c415527a552c3110b6396a459ba7d400e214f) **web · ios** An engine with no icon of its own, such as a custom one, shows its first letter on a coloured tile instead of an empty circle. Gemini CLI gets its gradient mark, and IBM Bob and Amp get theirs. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2708](https://github.com/Sma1lboy/rove/pull/2708) [`002aee1`](https://github.com/Sma1lboy/rove/commit/002aee14387991580be2fc7c0786e679d97a46f2) **web · ios** Pi, Gemini CLI, OpenCode, Cursor Agent, Grok CLI, Droid, Devin, Qoder CLI, Cline, Kiro CLI, Hermes Agent and Kilo show their own mark instead of a blank circle. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2706](https://github.com/Sma1lboy/rove/pull/2706) [`6990ece`](https://github.com/Sma1lboy/rove/commit/6990ece7ea14882841438a5f2a2eed60d31b0150) **web** Settings → Engines shows each engine's launch command, arguments included, and edits it in place. Leave it blank to go back to the default. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2716](https://github.com/Sma1lboy/rove/pull/2716) [`a61eed5`](https://github.com/Sma1lboy/rove/commit/a61eed51bc13d9c3d8c99df432ce5a2213997775) **web · ios** An engine with no icon shows its first letter inside a bold accent-coloured outline, with no fill, instead of a gradient tile. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2693](https://github.com/Sma1lboy/rove/pull/2693) [`6eb942b`](https://github.com/Sma1lboy/rove/commit/6eb942b94c77734e0006e2bad978187782755a85) **web** In Settings, the clear button and the dropdown arrow of a text field now sit on one line, and the up and down arrows of a number field sit in the same column as the dropdown arrows above them. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2700](https://github.com/Sma1lboy/rove/pull/2700) [`d76b16b`](https://github.com/Sma1lboy/rove/commit/d76b16b35690b98b2adfb579603e5e636a0c6d37) **web** Inbox pictures can be real screenshots and photos: a message may carry about 700 KB of them (the hosted relay now takes 1 MB per request), and each token may send 4 MB of pictures an hour before it is told to wait. Pictures are kept as files, load one by one, and an agent given the message gets their paths. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2696](https://github.com/Sma1lboy/rove/pull/2696) [`82c6da4`](https://github.com/Sma1lboy/rove/commit/82c6da458407affc0e7d1ddb2865211c191ef3b9) **web** Inbox messages can carry up to four small pictures (PNG, JPEG, GIF or WebP, about 45 KB together), shown under the text and opened full size with a click. `rove inbox send --image <file>` attaches one, and the prompt you copy for the sending agent now explains links, pictures and how to write a message you can act on. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2709](https://github.com/Sma1lboy/rove/pull/2709) [`d6fcf51`](https://github.com/Sma1lboy/rove/commit/d6fcf511d2e0a311e95f94d48edfb47642ee1ad2) **web · cli** An agent asked for a new look now knows what each part of the page can show: the rove skill lists the data a theme component receives, so a bar that counts sessions shows the real count. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2714](https://github.com/Sma1lboy/rove/pull/2714) [`aa8ebab`](https://github.com/Sma1lboy/rove/commit/aa8ebab1014b2827ab85a769fe0fdc3db1ce2e0f) **web · cli** Asking an agent for a look now gets the whole page redrawn, not a recolour: the rove skill tells it to build an appearance package with its own top bar, session rows, session header and right panel, and gives it a package to start from. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2728](https://github.com/Sma1lboy/rove/pull/2728) [`8e7cac3`](https://github.com/Sma1lboy/rove/commit/8e7cac36a9c4094403a6a4922401d4a33bf9ed1d) **web** Rove Desktop on macOS uses Mac keys where it only had function keys or terminal keys: ⌘D and ⇧⌘D split (⌘= now zooms in, with ⌘- and ⌘0), ⌘/ opens keybindings help, ⌘F searches sessions from any pane, ⌘J jumps to the next session that needs you, ⇧⌘I renames the tab or split, ⌃Tab and ⌃⇧Tab switch tabs, ⌥⌘arrows move between panes and splits, ⌥⌘R resets the terminal, and ⌘⌫ removes the session under the sidebar cursor. The old keys still work. In the desktop app on any system, Open folder… opens the system folder panel, and a folder dropped on the window (or on the Dock icon on macOS) opens New session in it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2715](https://github.com/Sma1lboy/rove/pull/2715) [`de58b96`](https://github.com/Sma1lboy/rove/commit/de58b964ad4ee5cefd2842372e47fedf23c33bb1) **web** Rove Desktop works more like a Mac app: ⌘, opens Settings and ⌘N opens New session on macOS, and the menu bar now lists Rove's own actions (Settings…, New Session, Close Tab, Search Commands…, the splits, Inbox, Routines, the tab switches, Keyboard Shortcuts) with the key each one has. A key you rebind in Settings changes in the menu too. The Dock icon's menu has New Session. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2710](https://github.com/Sma1lboy/rove/pull/2710) [`b4fca6c`](https://github.com/Sma1lboy/rove/commit/b4fca6c6479def9ea4b22822e3a80a5ae63d633c) **web · tui** The mod market no longer lists six of Rove's older mods whose manifests Rove can no longer read. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2692](https://github.com/Sma1lboy/rove/pull/2692) [`c895071`](https://github.com/Sma1lboy/rove/commit/c89507185a05e48869700364d0c1d8ca3f774c47) **web · tui** A mod can draw badges, secondary text and filled lanes (`chip` and `small` on text, `tint` on a box), and its buttons are Rove's own on the web. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2695](https://github.com/Sma1lboy/rove/pull/2695) [`89ef3ad`](https://github.com/Sma1lboy/rove/commit/89ef3ad982a26ae75aee1d69ca3013e2715d6bb9) **web** A mod can ship an icon: `icon = "icon.svg"` in its `rove-plugin.toml` shows on its card in the Mods page. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2703](https://github.com/Sma1lboy/rove/pull/2703) [`2cdcdb3`](https://github.com/Sma1lboy/rove/commit/2cdcdb3b891d5032da013932709381a11d2613cf) **web** The Mods page has two tabs, Installed and Market: the market lists Rove's own mods and GitHub repositories tagged `rove-plugin`, each with an Install button, and every card is the same size. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2721](https://github.com/Sma1lboy/rove/pull/2721) [`21f2958`](https://github.com/Sma1lboy/rove/commit/21f29583e4dccd2c4c02992f64402d5a400570ea) **web** The more button under the New session box is as tall as the chips beside it again, and the close mark on a side panel tab sits level with the tab's name. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2707](https://github.com/Sma1lboy/rove/pull/2707) [`128524d`](https://github.com/Sma1lboy/rove/commit/128524d4d0db64af4613763a7cd03238c7c338c7) **web · cli** Ask an agent for a new look in one sentence ("make Rove cyberpunk") and the Rove you are looking at changes: the agent writes the theme, installs it with `rove theme add --use`, and an open web page now follows a theme change by itself, with no reload, as the TUI already did. `rove theme use <name>` switches to a bundled or installed theme, `rove theme list` ends with the two themes in use, and adding a package whose component does not compile is refused with the file and line instead of installing a broken package. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2678](https://github.com/Sma1lboy/rove/pull/2678) [`1c994ff`](https://github.com/Sma1lboy/rove/commit/1c994fff85f3ca303ed42f000e9737224b19ef00) **web** Pairing a phone now needs a yes on the computer: after the scan, the Rove page on the computer (and `rove --web` in a terminal, with `y`) shows the device, its browser and system, the IP address and city it connects from, and a six-digit code the phone shows too, and nothing connects until you allow it. Settings → Connectors → Other devices also shows an 8-character code: type it on the relay's page from another computer to open this one there, with the same prompt. A browser paired through the relay keeps every computer it paired with; the computer's name beside the wordmark switches between them. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2724](https://github.com/Sma1lboy/rove/pull/2724) [`9fbdb7b`](https://github.com/Sma1lboy/rove/commit/9fbdb7beb36842385f4c36c795e2314d822ca72f) **web** In the session list, a row's PR count is back on the right of the PR icon. Rows without a count keep one digit of room there, so the PR icons still line up in one column. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2701](https://github.com/Sma1lboy/rove/pull/2701) [`a738144`](https://github.com/Sma1lboy/rove/commit/a738144e3be0149202d116830794207db25f3d01) **web** The sidebar's page rows (New session, Routines, Connectors, Mods) get icons and more height, lined up with the session rows below; Settings → Engines draws each engine's icon larger. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2712](https://github.com/Sma1lboy/rove/pull/2712) [`6b0e1de`](https://github.com/Sma1lboy/rove/commit/6b0e1de2bac03e290b35d27129ad8b4f5af62e26) **web** In the session list, a row's PR count now sits to the left of the PR icon, so the PR icons and status dots line up in one column whether or not a row has a count. Close buttons are back to their earlier size, and the phone's more button no longer pushes the workspace name into an ellipsis. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2730](https://github.com/Sma1lboy/rove/pull/2730) [`017133e`](https://github.com/Sma1lboy/rove/commit/017133e399c0763f43b72c370f60aa8efb96486b) **web** Sidebar rows in the web and desktop app are taller: 32 pixels instead of 26, for the page links, sessions and tabs. **Settings → Appearance → Sidebar row height** sets it anywhere from 24 to 44; 26 is the old look. Touch screens keep their larger rows. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2704](https://github.com/Sma1lboy/rove/pull/2704) [`2c4cb41`](https://github.com/Sma1lboy/rove/commit/2c4cb418d88133821679764345f2b527c01bfdff) **web** Keys you record in Settings follow the platform: a one-press key recorded with Command in the macOS desktop app is saved as ctrl and shows as ctrl on the web and in the terminal, and a ctrl key recorded there shows and works as Command in the desktop app. A binding whose prefix half you changed keeps its Command key in the desktop app. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2689](https://github.com/Sma1lboy/rove/pull/2689) [`69e04cf`](https://github.com/Sma1lboy/rove/commit/69e04cf4500dfca8c34ba3e9a1179710cf869bb5) **web** Settings: Snippets is removed (the `@name` prompt completion goes with it), Auto routing moves below Voice, and Rename shows only on custom engines. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2697](https://github.com/Sma1lboy/rove/pull/2697) [`c816913`](https://github.com/Sma1lboy/rove/commit/c816913bdc2d05c422a095a93693a042382c3303) **cli · daemon · web** An E2B sandbox is now a machine several sessions share: open one with `rove machine sandbox new e2b` or from the Machines dialog, pick it in the composer's machine chip, and it closes when the last session on it is deleted, after an hour unused, or by hand. Connect E2B once in Settings → Connectors → E2B or with `rove machine sandbox login e2b`: the key is checked with E2B and saved for you only. Your GitHub login goes into sandboxes only after you allow it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2718](https://github.com/Sma1lboy/rove/pull/2718) [`4ce2241`](https://github.com/Sma1lboy/rove/commit/4ce22414777b9c8d5db57e6f42995e11d83aaae1) **web** The Connectors page is sorted into three tabs, Accounts (GitHub, E2B), Messaging (chat apps, the inbox) and Devices, each showing how many are connected. Chat apps and inbox tokens sit two to a row when there is room. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2711](https://github.com/Sma1lboy/rove/pull/2711) [`30c4191`](https://github.com/Sma1lboy/rove/commit/30c419149b85a77c3e79a237959e3b6536d4f187) **web** Connectors is now its own page, opened from the sidebar, with a row at the top showing which of GitHub, E2B, Chat, Other devices and Inbox are connected. Settings no longer lists Connectors or Mods; mods are managed on the Mods page. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2727](https://github.com/Sma1lboy/rove/pull/2727) [`b455791`](https://github.com/Sma1lboy/rove/commit/b455791ebff18275ea32912ec8c1d7f631bdae14) **web** On the Connectors page the machines list now sits inside the GitHub card it belongs to, and E2B has its own Sandboxes group. Every card shows its status beside its name and keeps its buttons at the top right; a machine's status follows its name and its actions sit at the right of the row. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2725](https://github.com/Sma1lboy/rove/pull/2725) [`b8e4639`](https://github.com/Sma1lboy/rove/commit/b8e463916fbb1d3142a3799b72a385cb7e7e8d02) **web** On the Connectors page GitHub and E2B are two cards of the same size side by side, and the machines under them are one list with rows of equal height instead of cards of different sizes. Chat apps and inbox tokens in a row share one height. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2702](https://github.com/Sma1lboy/rove/pull/2702) [`bd59fbf`](https://github.com/Sma1lboy/rove/commit/bd59fbf2865cd123bfcc835e2e22a834195455d6) **web** The marks in the web and desktop app that were typed characters are now icons: close and remove buttons, checkmarks, back and fold arrows, the more button, pins, the update arrow, stack arrows, and the status marks in the inbox and checks list. They were drawn by whatever font the system had, so on Windows they sat at a different height and size than the icons next to them. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2731](https://github.com/Sma1lboy/rove/pull/2731) [`c4c62ab`](https://github.com/Sma1lboy/rove/commit/c4c62abaa544d3c7e24d42be70bc0fe02cf4198a) **web** A routine's folded prompt ends on a whole line, a toast's action reads `Open` without brackets, the sidebar header shows the new version whole or as an arrow alone, and the terminal-only "Show keyboard hints" switch is gone from Settings. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.317
 
 ### Patch Changes

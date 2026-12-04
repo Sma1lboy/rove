@@ -177,7 +177,7 @@ export function NarrowBackBar({
 export function RecentRow({ title }: { title: string }) {
   useLocale()
   return (
-    <button type="button" className={rowClass({})} onClick={enterWorkspace}>
+    <button type="button" className={rowClass({ size: "rail" })} onClick={enterWorkspace}>
       <span className={`${GLYPH} font-bold text-accent`}>
         <Mark is="jump" />
       </span>

@@ -16,6 +16,8 @@ import type { Args, OpTable } from "./types.ts"
 
 const NAME_MAX = 60
 
+const COMMAND_MAX = 500
+
 const ICON_MAX = 200_000
 
 export interface EngineDeps {
@@ -130,6 +132,8 @@ export function createEngineOps(deps: EngineDeps): OpTable {
               isDefault: id === current,
               canBeDefault: canBeDefault(state, id),
               binary: command[0] ?? null,
+              command: command.join(" "),
+              commandIsOwn: override.length > 0,
               customized: override.length > 0 || trimmed(state, `engineName.${id}`).length > 0,
               renamedFrom: engineRenamedFrom(id, trimmed(state, `engineName.${id}`)) ?? null,
               protocol: trimmed(state, `engineProtocol.${id}`) || null,
@@ -241,6 +245,23 @@ export function createEngineOps(deps: EngineDeps): OpTable {
         }
         deps.update(() => ({ [`engineName.${id}`]: raw.length > 0 ? raw : undefined }))
         return { id, name: raw.length > 0 ? raw : deps.engineName(id) }
+      },
+    },
+    "engine.setCommand": {
+      kind: "write",
+      destructive: true,
+      wraps: "state.json engineCommand.<id>, as Settings → Engines Enter (blank or the default clears)",
+      async run(args) {
+        const state = deps.load()
+        const id = listedId(args, await engineIds(deps, state))
+        const raw = typeof args.command === "string" ? args.command.trim().split(/\s+/).join(" ") : ""
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
+        if (raw.length > COMMAND_MAX || /[\u0000-\u001f\u007f]/.test(raw)) {
+          throw new BridgeError("BAD_ARGS", `command must be at most ${COMMAND_MAX} printable characters`)
+        }
+        const own = raw.length > 0 && raw !== deps.defaultCommand(id).join(" ")
+        deps.update(() => ({ [`engineCommand.${id}`]: own ? raw : undefined }))
+        return { id, command: own ? raw : deps.defaultCommand(id).join(" ") }
       },
     },
     "engine.setIcon": {

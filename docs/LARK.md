@@ -4,6 +4,8 @@ Talk to your own Rove agent from Lark: DM the bot, or @ it in a group. The
 agent answers in the message's thread, does quick things itself, and starts
 Rove tasks for real work, then tells you in the thread when they finish.
 
+![Lark DMs and group mentions arrive through lark-cli into the daemon allowlist, where allowed messages get an OnIt reaction, run in the Lark agent with tickets.md, and finish with a thread reply and DONE](assets/automation/lark-flow.svg)
+
 Rove reaches Lark through [lark-cli](https://www.npmjs.com/package/@larksuite/cli).
 lark-cli holds the Lark app and its credentials; Rove stores none of them.
 
@@ -33,7 +35,7 @@ DM the bot or @ it in a group; your agent shows up as Lark at the bottom of the 
    learns your own open_id. You are added to the allowed senders.
 
 A daemon that is already running starts listening within a few seconds.
-Settings → Connectors → Chat shows Lark as connected.
+Connectors → Chat shows Lark as connected.
 
 ## Who gets through
 
