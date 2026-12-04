@@ -650,7 +650,7 @@ Each entry in `providerGateway.providers`:
 An E2B key lets Rove open E2B sandboxes
 ([An E2B sandbox](./MACHINES.md#an-e2b-sandbox)). Rove takes the first of:
 `E2B_API_KEY` in the environment; the key saved by
-`rove machine sandbox login e2b` or **Settings → Connectors → E2B** in
+`rove machine sandbox login e2b` or **Connectors → E2B** in
 `<home>/.rove/e2b.json` (mode 0600); a `E2B_API_KEY=…` line in `~/.env`.
 The same file keeps `github`: `true` once you allow passing this machine's
 `gh auth token` into new sandboxes as `GH_TOKEN`, `false` once you refuse,

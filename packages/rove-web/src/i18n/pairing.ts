@@ -20,9 +20,9 @@ export const en = {
     forget: "Forget",
     pairAnother: "Pair another computer",
     localBody:
-      "This page is {computer}. To use another computer from here, show a code in its Settings → Connectors and type it on the next page.",
+      "This page is {computer}. To use another computer from here, show a code in its Connectors page and type it on the next page.",
     codeLabel: "Pairing code",
-    codeHint: "On the computer, open Settings → Connectors → Pair a device and type the code it shows.",
+    codeHint: "On the computer, open Connectors → Pair a device and type the code it shows.",
     codeSubmit: "Connect",
     codeInvalid: "A code is 8 letters and digits",
     codeNoAnswer: "No computer is showing that code. Codes last 15 minutes: show a new one and try again.",
@@ -55,9 +55,9 @@ export const zh: typeof en = {
     forget: "移除",
     pairAnother: "配对另一台电脑",
     localBody:
-      "这个页面连的是 {computer}。要在这里用另一台电脑，先在那台电脑的 设置 → 连接器 里显示配对码，再到下一页输入。",
+      "这个页面连的是 {computer}。要在这里用另一台电脑，先在那台电脑的「连接器」页里显示配对码，再到下一页输入。",
     codeLabel: "配对码",
-    codeHint: "在电脑上打开 设置 → 连接器 → 配对设备，输入它显示的配对码。",
+    codeHint: "在电脑上打开 连接器 → 配对设备，输入它显示的配对码。",
     codeSubmit: "连接",
     codeInvalid: "配对码是 8 位字母和数字",
     codeNoAnswer: "没有电脑在显示这个配对码。配对码 15 分钟有效，请重新显示一个再试。",

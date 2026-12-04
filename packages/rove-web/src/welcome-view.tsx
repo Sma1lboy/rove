@@ -4,11 +4,12 @@ import { markInstallDay } from "./connect-nudge.tsx"
 import { CONNECTORS, useConnectors } from "./connectors-status.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { isTouch } from "./key-hints.ts"
+import { openConnectors } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { startShell } from "./new-session-shell.ts"
 import { startNewTask } from "./new-session-view.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
-import { SettingsDialog, openConnectors } from "./settings-view.tsx"
+import { SettingsDialog } from "./settings-view.tsx"
 import { useStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
 import { dialog, openNewSessionFrom, toast } from "./ui.ts"
@@ -176,7 +177,7 @@ export function WelcomePane({ model }: { model: AppModel }) {
                         {t(`firstRun.${id}`)}
                       </span>
                       {!connectors[id] && (
-                        <Button variant="action" onClick={() => openConnectors(model, id)}>
+                        <Button variant="action" onClick={() => openConnectors(id)}>
                           {t("firstRun.connect")}
                         </Button>
                       )}

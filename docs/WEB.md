@@ -108,7 +108,7 @@ rove --web --public-host rove.example.com
 
 ### Through an encrypted relay
 
-Reach this computer from a phone or another computer with no VPN or tunnel: open **Settings → Connectors → Other devices** and click **Show code**. Scan the QR code on a phone, or open the relay page on another computer and enter the 8-character code (valid 15 minutes).
+Reach this computer from a phone or another computer with no VPN or tunnel: open **Connectors → Other devices** and click **Show code**. Scan the QR code on a phone, or open the relay page on another computer and enter the 8-character code (valid 15 minutes).
 
 **Nothing connects until you approve it on this computer.** Scanning or typing the code sends a request showing the device, app, OS, IP/city, and a 6-digit match code in the web UI and in the `rove --web` terminal (`y`/`N`). Click **Don't allow** to reject it. Manage paired devices and unpair them with **Forget** in **Other devices**.
 

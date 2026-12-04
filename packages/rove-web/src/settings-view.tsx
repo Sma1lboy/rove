@@ -7,7 +7,6 @@ import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { AboutSection } from "./settings-about.tsx"
 import { AppearanceSection } from "./settings-appearance.tsx"
-import { ConnectorsSection } from "./settings-connectors.tsx"
 import { DevSection } from "./settings-dev.tsx"
 import { EnginesSection } from "./settings-engines.tsx"
 import { FeedbackSection } from "./settings-feedback.tsx"
@@ -15,13 +14,12 @@ import { GeneralSection } from "./settings-general.tsx"
 import { SectionIcon } from "./settings-icons.tsx"
 import { KeysSection } from "./settings-keys.tsx"
 import { NotificationsSection } from "./settings-notifications.tsx"
-import { PluginsSection } from "./settings-plugins.tsx"
 import { RoutingSection } from "./settings-routing.tsx"
 import { DesktopSearchResults, PhoneSearchResults, SettingsSearchField } from "./settings-search-results.tsx"
 import { type SearchEngineItem, type WebSettingHit, searchWebSettings, sectionLabel } from "./settings-search.ts"
 import { SECTION_GROUPS, type SettingsSection, backFrom, initialView } from "./settings-sections.ts"
 import { useStore } from "./store.ts"
-import { closeDialog, dialog } from "./ui.ts"
+import { closeDialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { Mark } from "./ui/glyph.tsx"
@@ -58,8 +56,6 @@ const BODY: Record<SettingsSection, (model: AppModel) => ReactNode> = {
   engines: (m) => <EnginesSection model={m} />,
   autoRouting: (m) => <RoutingSection client={m.client} />,
   voice: (m) => <VoiceSection client={m.client} />,
-  connectors: (m) => <ConnectorsSection model={m} />,
-  plugins: (m) => <PluginsSection model={m} />,
   about: (m) => <AboutSection client={m.client} />,
   feedback: (m) => <FeedbackSection model={m} />,
   dev: (m) => <DevSection client={m.client} />,
@@ -145,9 +141,6 @@ function SectionList(props: {
     </nav>
   )
 }
-
-export const openConnectors = (model: AppModel, focus?: string): void =>
-  dialog.set(<SettingsDialog model={model} section="connectors" focus={focus && `connectors.${focus}`} />)
 
 export function SettingsDialog({
   model,

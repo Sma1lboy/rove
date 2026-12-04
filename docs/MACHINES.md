@@ -271,7 +271,7 @@ hostname, with the command that lifts it. The policy lives in this machine's
 Rove keeps no GitHub token of its own. A machine can use GitHub as far as its
 own `gh` is signed in (the token sits in that machine's keychain), and git
 pushes through it once `gh auth setup-git` has run. **Rove's account** is the
-hub's own `gh` login; Settings → Connectors → GitHub in the web client shows
+hub's own `gh` login; Connectors → GitHub in the web client shows
 it, and under it every registered machine with a mark: `✓` the same account,
 `⚠ @other` a different one, `✗` signed out, or `gh` missing, Rove there too
 old, offline.
@@ -496,7 +496,7 @@ sandbox, the way several share the deck.
 
 ### Connect E2B once
 
-Paste an E2B API key in the web's **Settings → Connectors → E2B**, or run:
+Paste an E2B API key in the web's **Connectors → E2B**, or run:
 
 ```console
 $ rove machine sandbox login e2b

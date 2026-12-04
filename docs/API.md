@@ -958,7 +958,7 @@ edits (`set-vendor`, `rename`,
   when the last task on it is deleted, after an hour without a command, or
   by `rove machine sandbox close`. A private repo clones there only after
   `rove machine sandbox github allow`. It needs an E2B key (`rove machine
-  sandbox login e2b`, Settings → Connectors → E2B, or `E2B_API_KEY`), else
+  sandbox login e2b`, Connectors → E2B, or `E2B_API_KEY`), else
   `E2B_UNAVAILABLE`, and
   conflicts with `--workspace-on`, `--no-worktree` and whatever
   `--workspace-on` conflicts with (`CONFLICTING_FLAGS`), checked before any

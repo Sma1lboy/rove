@@ -189,7 +189,7 @@ Receive end-to-end encrypted messages from external agents or CI through Rove's 
 rove inbox token add --name "Grok Bot" --rate 2/s --burst 5 --daily 200 --expires 30d
 ```
 
-This prints the inbox URL, public key, one-time token, a test command, and a ready-to-paste prompt for the sending agent (also available in **Settings → Connectors → Inbox**).
+This prints the inbox URL, public key, one-time token, a test command, and a ready-to-paste prompt for the sending agent (also available in **Connectors → Inbox**).
 
 | `kind` | What happens |
 |---|---|

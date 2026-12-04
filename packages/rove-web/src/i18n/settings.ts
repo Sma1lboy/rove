@@ -22,7 +22,6 @@ export const en = {
       autoRouting: "What each depth tier starts, and who picks the tier.",
       voice: "Dictation: the recognizer that turns what you say into prompts.",
       connectors: "Accounts Rove uses, and apps you can message it from.",
-      plugins: "Built-in pages and registered mods.",
       about: "Versions, updates, and this browser.",
       feedback: "Send a note to the Rove team.",
       dev: "Experimental switches, restarts and resets.",
@@ -90,12 +89,10 @@ export const en = {
     },
     plugins: {
       builtIn: "Built in",
-      builtInHint: "First-party pages. Turning one off removes its entry from the rail.",
       registered: "Registered mods",
       empty: "No other mods registered.",
       linked: "linked",
       unsupportedPlatform: "unsupported platform",
-      turnOn: "Install {name}",
     },
     feedback: {
       hint: "Files a public GitHub issue on the Rove repo, through `gh` on the machine running rove. Without a signed-in `gh` you get a prefilled link to open instead.",
@@ -270,7 +267,6 @@ export const zh: typeof en = {
       autoRouting: "每个深度档位启动什么，以及由谁选择档位。",
       voice: "口述：把你说的话变成提示词的识别器。",
       connectors: "Rove 使用的账号，以及能给它发消息的应用。",
-      plugins: "内置页面和已注册的模组。",
       about: "版本、更新，以及此浏览器。",
       feedback: "给 Rove 团队留一条意见。",
       dev: "实验开关、重启和重置。",
@@ -336,12 +332,10 @@ export const zh: typeof en = {
     },
     plugins: {
       builtIn: "内置",
-      builtInHint: "官方页面。关掉后，它在侧栏的入口会消失。",
       registered: "已注册的模组",
       empty: "没有其他已注册的模组。",
       linked: "已链接",
       unsupportedPlatform: "平台不支持",
-      turnOn: "安装 {name}",
     },
     feedback: {
       hint: "通过运行 rove 那台机器上的 `gh`，在 Rove 仓库提一个公开的 GitHub issue。没有登录 `gh` 时会给你一条预填好的链接。",
