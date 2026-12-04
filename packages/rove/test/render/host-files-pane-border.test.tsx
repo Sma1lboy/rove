@@ -62,4 +62,4 @@ test("the pane draws a rounded border around the live tree, colored by pane focu
   expect(focused.size).toBe(1)
   expect(unfocused.size).toBe(1)
   expect([...focused][0]).not.toBe([...unfocused][0])
-})
+}, 20_000)

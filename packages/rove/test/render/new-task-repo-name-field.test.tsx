@@ -4,7 +4,7 @@ import { expect, test } from "bun:test"
 import { execSync } from "node:child_process"
 import { mkdirSync, mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, dirname, join } from "node:path"
 import { NewTaskDialogView } from "../../src/tui-react/component/new-task-dialog/dialog"
 import { type Field, type NewTaskInput, nextField } from "../../src/tui/component/new-task-dialog/state"
 import { act, isolateHome, renderComponent, settle, waitForFrameText } from "./harness"
@@ -110,8 +110,8 @@ test("duplicate basenames show their parent directories and submit the chosen pa
 
   await pressTab(h, TO_REPO)
   const f = await h.frame()
-  expect(f).toContain("app")
-  expect(f).toContain(a.slice(0, 20))
+  expect(f).toContain(basename(dirname(a)))
+  expect(f).toContain(basename(dirname(b)))
 
   act(() => h.mockInput.pressArrow("down"))
   await settle()
