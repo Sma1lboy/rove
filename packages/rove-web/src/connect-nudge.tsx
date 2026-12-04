@@ -61,9 +61,8 @@ function ConnectNudge({ missing }: { missing: readonly ConnectorId[] }) {
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {missing.map((id) => (
             <li key={id} className="flex min-h-7 items-center gap-2" data-connector={id}>
-              <span className="min-w-0 flex-1 text-ink">{t(`firstRun.${id}`)}</span>
-              <Button variant="action" onClick={() => openConnectors(id)}>
-                {t("firstRun.connect")}
+              <Button className="w-full" onClick={() => openConnectors(id)}>
+                {t(`firstRun.${id}`)}
               </Button>
             </li>
           ))}

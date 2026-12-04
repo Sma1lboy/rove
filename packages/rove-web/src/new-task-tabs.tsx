@@ -285,7 +285,7 @@ export function AdoptTab({
               .join(",")
             return {
               key: w.path,
-              text: `${selected.has(w.path) ? "[x]" : "[ ]"} ${w.branch}${tags ? `  (${tags})` : ""}`,
+              text: `${selected.has(w.path) ? "✓ " : ""}${w.branch}${tags ? `  (${tags})` : ""}`,
               dim: w.path,
               accent: selected.has(w.path),
             }

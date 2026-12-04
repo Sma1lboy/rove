@@ -23,9 +23,9 @@ export function AttemptsStrip({ model, taskId, groupId }: { model: AppModel; tas
           aria-current={row.id === taskId}
           onClick={() => model.select(row.id)}
         >
-          [ <StatusDots status={row.rowStatus} />
+          <StatusDots status={row.rowStatus} />
           {i + 1} {row.engine?.name ?? row.label}
-          {row.kept && <Mark is="check" className="text-accent" />} ]
+          {row.kept && <Mark is="check" className="text-accent" />}
         </Button>
       ))}
       <Button hit="tight" className="ml-auto flex-none whitespace-nowrap" onClick={() => openCompare(groupId)}>

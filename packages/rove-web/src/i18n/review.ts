@@ -1,7 +1,7 @@
 export const en = {
   reviewQueue: {
-    sourceIssues: "[ issues ]",
-    sourceReviews: "[ PRs waiting on me ]",
+    sourceIssues: "Issues",
+    sourceReviews: "PRs waiting on me",
     palette: "Review queue",
     title: "PRs waiting on me",
     empty: "No open PR asks for your review in your workspaces.",
@@ -11,7 +11,7 @@ export const en = {
     checksPassing: "checks passing",
     checksFailing: "checks failing",
     checksPending: "checks running",
-    start: "[ review ]",
+    start: "Review",
     preparing: "Fetching #{number}…",
     failed: "Could not start the review of #{number}: {error}",
     gh: {
@@ -26,8 +26,8 @@ export const en = {
 
 export const zh: typeof en = {
   reviewQueue: {
-    sourceIssues: "[ 议题 ]",
-    sourceReviews: "[ 等我评审的 PR ]",
+    sourceIssues: "议题",
+    sourceReviews: "等我评审的 PR",
     palette: "评审队列",
     title: "等我评审的 PR",
     empty: "你的工作区里没有等你评审的 PR。",
@@ -37,7 +37,7 @@ export const zh: typeof en = {
     checksPassing: "检查通过",
     checksFailing: "检查未通过",
     checksPending: "检查进行中",
-    start: "[ 评审 ]",
+    start: "评审",
     preparing: "正在获取 #{number}…",
     failed: "无法开始评审 #{number}：{error}",
     gh: {

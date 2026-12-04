@@ -27,10 +27,10 @@ export function PreviewHost(props: {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex gap-x-3 px-2.5 py-1">
         <Button variant="pill" hit="tight" aria-current={!source} onClick={() => setSourceOf(null)}>
-          {`[ ${t("artifact.preview")} ]`}
+          {t("artifact.preview")}
         </Button>
         <Button variant="pill" hit="tight" aria-current={source} onClick={() => setSourceOf(view.path)}>
-          {`[ ${t("artifact.source")} ]`}
+          {t("artifact.source")}
         </Button>
       </div>
       {source ? (

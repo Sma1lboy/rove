@@ -104,8 +104,8 @@ export function InboxPeek(props: {
               title={option.detail}
               onClick={() => void run(() => answerGate(model, gate.id, { option: option.key }))}
             >
-              [ {option.key === gate.recommended && <Mark is="star" className="mr-1" />}
-              {option.label} ]
+              {option.key === gate.recommended && <Mark is="star" className="mr-1" />}
+              {option.label}
             </Button>
           ))}
         </div>
@@ -118,7 +118,7 @@ export function InboxPeek(props: {
               disabled={busy}
               onClick={() => void run(() => pressKeys(model, taskId, tabId, key.bytes(false)))}
             >
-              [ {key.cap} ]
+              {key.cap}
             </Button>
           ))}
           <Button onClick={props.onOpenTab}>{t("inbox.openTab")}</Button>

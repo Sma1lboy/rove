@@ -285,7 +285,9 @@ export function MachinesConnector({ model }: { model: AppModel }) {
         {refreshing ? (
           <span className="text-meta text-muted">{c("refreshing")}</span>
         ) : (
-          <Button onClick={() => void refresh()}>{c("refresh")}</Button>
+          <Button hit="tight" onClick={() => void refresh()}>
+            {c("refresh")}
+          </Button>
         )}
       </div>
       <p className={SETTINGS_GROUP_HINT}>{c("machinesHint")}</p>

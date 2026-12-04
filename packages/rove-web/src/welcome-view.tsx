@@ -1,3 +1,4 @@
+import { IconBrandGithub, IconCloud, IconDeviceMobile, IconMessageCircle } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { CelestialPlate } from "./celestial/plate.tsx"
 import { markInstallDay } from "./connect-nudge.tsx"
@@ -12,12 +13,13 @@ import { lastReply, requestRemembered } from "./remembered.ts"
 import { SettingsDialog } from "./settings-view.tsx"
 import { useStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
-import { dialog, openNewSessionFrom, page, toast } from "./ui.ts"
+import { dialog, page, toast } from "./ui.ts"
 import { Button, buttonClass } from "./ui/button.tsx"
 import { CK_GLYPH } from "./ui/checks.ts"
+import { ICON } from "./ui/composer.ts"
 import { FIRST_RUN, FIRST_RUN_COLUMN } from "./ui/first-run.ts"
 import { Mark } from "./ui/glyph.tsx"
-import { prefixHint, userKeys } from "./user-keys.ts"
+import { MACHINE_LIST } from "./ui/settings.ts"
 
 interface EngineChip {
   readonly id: string
@@ -30,17 +32,18 @@ interface WelcomeEnv {
   readonly signedOut: readonly (EngineChip & { readonly signIn?: string })[]
   readonly git: boolean
   readonly start: { readonly repo: string } | null
-  readonly project?: string | null
 }
 
 interface Check {
-  readonly id: "engine" | "login" | "project"
+  readonly id: "engine" | "login"
   readonly ok: boolean
   readonly label: string
   readonly fix: string
   readonly run: () => void
   readonly instead?: string
 }
+
+const CONNECTOR_ICON = { github: IconBrandGithub, phone: IconDeviceMobile, chat: IconMessageCircle, e2b: IconCloud }
 
 const programName = (line: string): string => line.replace(/^'|'$/g, "").split("/").pop() || line
 
@@ -78,23 +81,11 @@ function checksFor(env: WelcomeEnv, model: AppModel): Check[] {
           .catch((err: unknown) => toast(err instanceof Error ? err.message : String(err), "error")),
     },
   ]
-  if (env.project !== undefined) {
-    checks.push({
-      id: "project",
-      ok: env.project !== null,
-      label: env.project
-        ? t("firstRun.projectFound", { name: env.project.split(/[\\/]/).pop() ?? env.project })
-        : t("firstRun.projectMissing"),
-      fix: t("firstRun.projectFix"),
-      run: () => openNewSessionFrom({ pickProject: true }),
-    })
-  }
   return checks
 }
 
 export function WelcomePane({ model }: { model: AppModel }) {
   useLocale()
-  useStore(userKeys)
   const [env, setEnv] = useState<WelcomeEnv | null>(() => lastReply<WelcomeEnv>(model, "welcome.env") ?? null)
   const dialogOpen = useStore(dialog) !== null
   const onPage = useStore(page) !== null
@@ -135,22 +126,29 @@ export function WelcomePane({ model }: { model: AppModel }) {
           >
             {t("firstRun.start")}
           </button>
-          <span className="keys-only mono text-meta text-subtle">{prefixHint("task.new.global")}</span>
         </div>
         {env !== null && (
-          <div className="flex w-full flex-col gap-2 font-sans text-meta" data-field="first-run-checks">
-            <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-left">
+          <div className="flex w-full flex-col gap-4 font-sans text-meta" data-field="first-run-checks">
+            <ul className={`${MACHINE_LIST} text-left`}>
               {checks.map((check) => (
-                <li key={check.id} className="flex min-h-7 items-center gap-2" data-check={check.id} data-ok={check.ok}>
+                <li
+                  key={check.id}
+                  className="flex min-h-9 items-center gap-2 py-1"
+                  data-check={check.id}
+                  data-ok={check.ok}
+                >
                   <span className={`mono ${CK_GLYPH} ${check.ok ? "text-success" : "text-warning"}`} aria-hidden>
                     <Mark is={check.ok ? "check" : "x"} />
                   </span>
-                  <span className={`min-w-0 flex-1 ${check.ok ? "text-subtle" : "text-ink"}`}>
+                  <span
+                    className={`min-w-0 flex-1 ${check.ok ? "truncate text-subtle" : "text-ink"}`}
+                    title={check.label}
+                  >
                     {check.label}
                     {check === next && check.instead && <span className="block text-muted">{check.instead}</span>}
                   </span>
                   {check === next && !check.instead && (
-                    <Button variant="action" onClick={check.run}>
+                    <Button hit="tight" className="flex-none" onClick={check.run}>
                       {check.fix}
                     </Button>
                   )}
@@ -158,33 +156,26 @@ export function WelcomePane({ model }: { model: AppModel }) {
               ))}
             </ul>
             {connectors && (
-              <div className="mt-2 flex flex-col gap-1.5" data-field="first-run-connectors">
+              <div className="flex flex-col gap-1.5 text-left" data-field="first-run-connectors">
                 <p className="m-0 text-subtle">{t("firstRun.optional")}</p>
-                <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-left">
-                  {CONNECTORS.filter((id) => connectors[id] !== null).map((id) => (
-                    <li
-                      key={id}
-                      className="flex min-h-7 items-center gap-2"
-                      data-connector={id}
-                      data-ok={connectors[id]}
-                    >
-                      <span
-                        className={`mono ${CK_GLYPH} ${connectors[id] ? "text-success" : "text-subtle"}`}
-                        aria-hidden
+                <div className="grid grid-cols-2 gap-1.5 narrow:grid-cols-1">
+                  {CONNECTORS.filter((id) => connectors[id] !== null).map((id) => {
+                    const Icon = CONNECTOR_ICON[id]
+                    return (
+                      <Button
+                        key={id}
+                        className="gap-2"
+                        data-connector={id}
+                        data-ok={connectors[id]}
+                        onClick={() => openConnectors(id)}
                       >
-                        {connectors[id] ? <Mark is="check" /> : "·"}
-                      </span>
-                      <span className={`min-w-0 flex-1 ${connectors[id] ? "text-subtle" : "text-ink"}`}>
-                        {t(`firstRun.${id}`)}
-                      </span>
-                      {!connectors[id] && (
-                        <Button variant="action" onClick={() => openConnectors(id)}>
-                          {t("firstRun.connect")}
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                        <Icon className={ICON} aria-hidden="true" />
+                        <span className={connectors[id] ? "text-subtle" : ""}>{t(`firstRun.${id}`)}</span>
+                        {connectors[id] && <Mark is="check" className="text-success" />}
+                      </Button>
+                    )
+                  })}
+                </div>
               </div>
             )}
             {!env.git && (

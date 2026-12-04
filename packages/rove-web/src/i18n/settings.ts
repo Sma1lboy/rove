@@ -206,7 +206,7 @@ export const en = {
     routinesFilterSchedule: "Schedule",
     routinesFilterEvent: "Event",
     laterStarts: "LATER",
-    laterCancel: "[ cancel ]",
+    laterCancel: "Cancel",
     laterFailed: "Did not start: {error}",
     laterCancelFailed: "Could not cancel the start: {error}",
     phone: {
@@ -442,7 +442,7 @@ export const zh: typeof en = {
     routinesFilterSchedule: "定时",
     routinesFilterEvent: "事件",
     laterStarts: "稍后启动",
-    laterCancel: "[ 取消 ]",
+    laterCancel: "取消",
     laterFailed: "没有启动：{error}",
     laterCancelFailed: "取消失败：{error}",
     phone: {
