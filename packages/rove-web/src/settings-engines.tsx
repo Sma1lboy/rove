@@ -68,8 +68,8 @@ export function EnginesSection({ model }: { model: AppModel }) {
       .request("engine.setOrder", { ids: next })
       .then(
         () => {
-          load()
           engineIconsChanged()
+          return load()
         },
         (e) => toast(errorText(e), "error"),
       )
