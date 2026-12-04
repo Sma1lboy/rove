@@ -145,7 +145,10 @@ export function ContinueChatDialog(props: {
       >
         {!fork && source?.engineName && !sourceDead() && (
           <p className={`m-0 ${HINT}`}>
-            {t("newChat.continueFrom", { engine: source.engineName, tab: source.title ?? source.id })}
+            {t("newChat.continueFrom", {
+              engine: source.engineName,
+              tab: source.title ?? source.conversation ?? source.id,
+            })}
           </p>
         )}
         <div className={FIELD}>
