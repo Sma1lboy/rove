@@ -2,7 +2,7 @@
 
 A `[mod]` is a long-lived process that draws native UI **element trees** simultaneously in both the TUI and web client. Pick a mod over `[[pages]]` whenever your UI must work in the browser too.
 
-![A mod written by an agent and linked with rove plugin link renders a four-column GitHub Flow board inside Rove](assets/brand/promo-plugins.jpg)
+![The built-in Kanban mod selected in the sidebar rail with its Backlog, In progress, Parked, and Done board open in the workspace](assets/reference/mods-panel.png)
 
 ```ts
 import { Box, Button, Text, runMod } from "@sma1lboy/rove-plugin-sdk"
