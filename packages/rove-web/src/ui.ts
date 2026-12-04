@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { type SkyScene, nextSky } from "./celestial/visits.ts"
 import type { DiffScope } from "./panel-model.ts"
+import { SECTION_GROUPS, type SettingsSection } from "./settings-sections.ts"
 import { createStore } from "./store.ts"
 
 export interface MenuItem {
@@ -129,6 +130,17 @@ function keptAcrossReload<T>(key: string, valid: (raw: unknown) => T | null) {
 }
 
 export const page = keptAcrossReload<PageId>("rove.web.page", (raw) => PAGE_IDS.find((id) => id === raw) ?? null)
+export interface SettingsAt {
+  readonly section: SettingsSection
+  readonly focus?: string
+}
+const SETTINGS_SECTIONS: readonly string[] = SECTION_GROUPS.flatMap((group) => [...group.sections])
+export const settingsAt = keptAcrossReload<SettingsAt>("rove.web.settings", (raw) => {
+  const section = raw && typeof raw === "object" ? (raw as { section?: unknown }).section : null
+  return typeof section === "string" && SETTINGS_SECTIONS.includes(section)
+    ? { section: section as SettingsSection }
+    : null
+})
 export const launchFocus = keptAcrossReload<string>("rove.web.launch", (raw) => (typeof raw === "string" ? raw : null))
 export const routineFocus = createStore<string | null>(null)
 export const connectorFocus = createStore<string | null>(null)

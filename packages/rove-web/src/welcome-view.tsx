@@ -10,7 +10,7 @@ import type { AppModel } from "./model.ts"
 import { startShell } from "./new-session-shell.ts"
 import { startNewTask } from "./new-session-view.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
-import { SettingsDialog } from "./settings-view.tsx"
+import { openSettings } from "./settings-view.tsx"
 import { useStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
 import { dialog, page, toast } from "./ui.ts"
@@ -60,7 +60,7 @@ function checksFor(env: WelcomeEnv, model: AppModel): Check[] {
         ? t("firstRun.engineFound", { list: names([...env.engines, ...env.signedOut]) })
         : t("firstRun.engineMissing"),
       fix: t("firstRun.engineFix"),
-      run: () => dialog.set(<SettingsDialog model={model} section="engines" />),
+      run: () => openSettings(model, "engines"),
     },
     {
       id: "login",
