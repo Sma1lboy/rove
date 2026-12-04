@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 200" role="img" aria-label="A schedule fires, the precheck runs, and exit 0 starts a session while any other exit skips the run">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .skip { stroke: #c9675a } .skip-t { fill: #c9675a }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="20" y="80" width="130" height="40" rx="4"/>
+  <text x="85" y="105" text-anchor="middle">schedule fires</text>
+  <path class="wire" d="M150,100 H230"/>
+  <rect class="box" x="230" y="80" width="130" height="40" rx="4"/>
+  <text x="295" y="105" text-anchor="middle">precheck</text>
+  <path class="wire" d="M360,100 C415,100 415,40 470,40"/>
+  <path class="wire" d="M360,100 C415,100 415,160 470,160"/>
+  <text x="368" y="36">exit 0</text>
+  <text x="368" y="178">non-zero</text>
+  <rect class="box ok" x="470" y="20" width="230" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.38;0.42;0.5;0.55;1"/>
+  </rect>
+  <text class="ok-t" x="585" y="45" text-anchor="middle">session starts</text>
+  <rect class="box skip" x="470" y="140" width="230" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.88;0.92;0.98;1"/>
+  </rect>
+  <text class="skip-t" x="585" y="165" text-anchor="middle">run skipped, no session</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.4;1" path="M150,100 H230 M360,100 C415,100 415,40 470,40"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.45;0.5;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.5;0.9;1" path="M150,100 H230 M360,100 C415,100 415,160 470,160"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.49;0.5;0.95;1"/>
+  </circle>
+</svg>
