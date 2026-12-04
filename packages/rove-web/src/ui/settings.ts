@@ -62,16 +62,16 @@ export const SETTINGS_ROWS =
 
 const ROW_GRID =
   "w-narrow:grid w-narrow:grid-cols-[minmax(0,1fr)_auto] w-narrow:items-center w-narrow:gap-x-3 w-narrow:gap-y-0.5"
-export const SETTINGS_ROW = `flex items-center justify-between gap-x-6 gap-y-2 py-3 w-narrow:min-h-11 ${ROW_GRID}`
+export const SETTINGS_ROW = `flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3 w-narrow:min-h-11 ${ROW_GRID}`
 export const SETTINGS_ROW_INLINE = `flex items-center justify-between gap-x-6 py-3 ${ROW_GRID}`
 export const ROW_NAME = "w-narrow:col-start-1 w-narrow:row-start-1 w-narrow:line-clamp-2"
 export const ROW_UNDER = "w-narrow:col-span-2"
 export const SETTINGS_ROW_STACK = "flex flex-col gap-3 py-3"
-export const SETTINGS_TEXT = "flex min-w-0 flex-1 flex-col gap-0.5 w-narrow:contents"
+export const SETTINGS_TEXT = "flex min-w-48 flex-1 flex-col gap-0.5 w-narrow:contents"
 export const SETTINGS_NAME = "text-body text-ink w-narrow:text-title"
 export const SETTINGS_NOTE = "text-meta text-muted [&_a]:text-accent"
 export const SETTINGS_CONTROL =
-  "flex min-w-0 flex-none items-center justify-end gap-2 w-narrow:col-start-2 w-narrow:row-start-1 w-narrow:max-w-[55vw]"
+  "flex max-w-full min-w-0 flex-none items-center justify-end gap-2 w-narrow:col-start-2 w-narrow:row-start-1 w-narrow:max-w-[55vw]"
 export const SETTINGS_VALUE = "max-w-90 min-w-0 truncate font-mono text-meta text-muted [overflow-wrap:anywhere]"
 
 export const SETTINGS_OPEN_ROW = "flex min-h-13 w-full items-center gap-3 py-2 text-left active:bg-hover"
