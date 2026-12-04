@@ -24,6 +24,8 @@ export const en = {
     closeSandboxYes: "[ close it ]",
     cancel: "[ cancel ]",
     closeFailed: "couldn't close it: {message}",
+    closeStuck:
+      "Rove could not kill this sandbox ({message}), so it may still be running and billing. Close it here or in the E2B dashboard.",
     reason: {
       refused: "ssh was refused (nothing is listening or a firewall is in the way)",
       timeout: "ssh timed out",
@@ -38,6 +40,7 @@ export const en = {
       handshake: "the link came up but the handshake failed",
       "no-forwarding": "ssh forwarding is disabled there",
       lost: "the link dropped; reconnecting",
+      "sandbox-silent": "the sandbox does not answer (out of memory or hung); close it and open a new one",
     },
   },
 }
@@ -68,6 +71,7 @@ export const zh: typeof en = {
     closeSandboxYes: "[ 关掉 ]",
     cancel: "[ 取消 ]",
     closeFailed: "关闭失败：{message}",
+    closeStuck: "Rove 没能销毁这个沙箱（{message}），它可能还在运行、还在计费。在这里或 E2B 控制台手动关掉它。",
     reason: {
       refused: "ssh 被拒绝（没有进程在监听，或被防火墙挡住）",
       timeout: "ssh 超时",
@@ -82,6 +86,7 @@ export const zh: typeof en = {
       handshake: "链路通了但握手失败",
       "no-forwarding": "那里禁用了 ssh 端口转发",
       lost: "链路断了；正在重连",
+      "sandbox-silent": "沙箱没有响应（内存耗尽或卡死）；关掉它再开一个新的",
     },
   },
 }

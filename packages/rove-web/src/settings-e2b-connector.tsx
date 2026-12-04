@@ -1,8 +1,10 @@
 import { IconCloudComputing } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
+import { connectorsChanged } from "./connectors-status.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
+import { useStore } from "./store.ts"
 import { Button } from "./ui/button.tsx"
 import {
   CARD_HEAD,
@@ -30,9 +32,11 @@ export function E2bConnector({ model }: { model: AppModel }) {
   const [key, setKey] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const open = useStore(model.client.conn).state === "open"
   useEffect(() => {
-    requestRemembered<E2bStatus>(model, "e2b.status").then(setStatus, () => {})
-  }, [model])
+    if (open) requestRemembered<E2bStatus>(model, "e2b.status").then(setStatus, () => {})
+  }, [model, open])
 
   const send = async (op: string, args: Record<string, unknown>) => {
     setBusy(true)
@@ -40,6 +44,8 @@ export function E2bConnector({ model }: { model: AppModel }) {
     try {
       setStatus(await model.client.request<E2bStatus>(op, args))
       setKey("")
+      setConfirming(false)
+      connectorsChanged.set(connectorsChanged.get() + 1)
       void requestRemembered(model, "machines.list").catch(() => {})
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -49,6 +55,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
   }
   const connect = () => key.trim() && void send("e2b.connect", { apiKey: key })
   const github = (allow: boolean) => void send("e2b.github", { allow })
+  const disconnect = () => void send("e2b.disconnect", {})
 
   const toggle = status?.key && status.github !== null
   return (
@@ -66,10 +73,19 @@ export function E2bConnector({ model }: { model: AppModel }) {
               <span className={SETTINGS_NOTE}>{c("e2bHint")}</span>
             </span>
           </span>
-          {toggle && (
-            <Button variant="action" disabled={busy} onClick={() => github(!status.github)}>
-              {c(status.github ? "e2bGithubStop" : "e2bGithubAllow")}
-            </Button>
+          {status?.key && (
+            <span className="flex flex-none items-center gap-2.5">
+              {toggle && (
+                <Button variant="action" disabled={busy} onClick={() => github(!status.github)}>
+                  {c(status.github ? "e2bGithubStop" : "e2bGithubAllow")}
+                </Button>
+              )}
+              {status.key === "saved" && (
+                <Button variant="action" disabled={busy} onClick={() => setConfirming(true)}>
+                  {c("disconnect")}
+                </Button>
+              )}
+            </span>
           )}
           {status && !status.key && (
             <span className="flex min-w-0 items-center gap-2.5">
@@ -99,16 +115,27 @@ export function E2bConnector({ model }: { model: AppModel }) {
             </a>
           </p>
         )}
+        {confirming && status?.key === "saved" && (
+          <div className={CONFIRM_INLINE}>
+            <p>{c("e2bDisconnectBody")}</p>
+            <div className={SETTINGS_ACTIONS}>
+              <Button onClick={() => setConfirming(false)}>{t("dialog.cancel")}</Button>
+              <Button variant="danger" disabled={busy} onClick={disconnect}>
+                {c("disconnect")}
+              </Button>
+            </div>
+          </div>
+        )}
         {error && <p className="m-0 text-meta text-error">※ {error}</p>}
         {status?.key && status.github === null && (
           <div className={CONFIRM_INLINE} data-field="e2b-github">
             <p>{c("e2bGithubAsk")}</p>
             <div className={SETTINGS_ACTIONS}>
-              <Button disabled={busy} onClick={() => github(false)}>
-                {c("e2bGithubDeny")}
-              </Button>
-              <Button variant="filled" disabled={busy} onClick={() => github(true)}>
+              <Button disabled={busy} onClick={() => github(true)}>
                 {c("e2bGithubAllow")}
+              </Button>
+              <Button variant="filled" disabled={busy} onClick={() => github(false)}>
+                {c("e2bGithubDeny")}
               </Button>
             </div>
           </div>

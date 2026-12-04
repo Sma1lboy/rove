@@ -15,6 +15,7 @@ const REASONS: ReadonlySet<string> = new Set([
   "handshake",
   "no-forwarding",
   "lost",
+  "sandbox-silent",
 ])
 
 export function reasonKey(reason: string | null | undefined): string | null {
@@ -22,7 +23,9 @@ export function reasonKey(reason: string | null | undefined): string | null {
 }
 
 export function tasksOfMachine(tasks: readonly TaskRow[], alias: string): TaskRow[] {
-  return tasks.filter((task) => task.machine?.id === alias && !task.routine && !task.deleting)
+  return tasks.filter(
+    (task) => (task.machine?.id === alias || task.workspaceOn === alias) && !task.routine && !task.deleting,
+  )
 }
 
 export function groupByState(

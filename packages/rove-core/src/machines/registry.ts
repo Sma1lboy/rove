@@ -21,6 +21,7 @@ export interface MachineConfig {
 export interface MachineSandbox {
   readonly provider: "e2b"
   readonly id: string
+  readonly closeFailed?: string
 }
 
 export interface MachineMcp {
