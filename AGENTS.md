@@ -51,7 +51,7 @@ No Linear. Backlog: `TODO.md`; with the Kanban mod, `rove api issue-*` ([`docs/W
 - A file over ~500 lines is a refactor prompt: growing one means you own splitting it along a named seam (dev-loop § File size).
 
 ### Don't touch
-Other agents' worktree slices (coordinate via the orchestrator), workspace-level config (`/Users/jacksonc/i/CLAUDE.md`, global git config).
+Other agents' worktree slices (coordinate via the orchestrator), workspace config (`/Users/jacksonc/i/CLAUDE.md`, global git config), and the shared `web/preview` checkout (`rove-local-test`): no work there; its sync is the routine's job.
 
 ### Keybindings: every NEW or MOVED chord needs owner sign-off
 Ship it only as PROPOSED and surface it; record the decision in `docs/design/keybinding-decisions.md` and update `docs/KEYBINDINGS.md`.
@@ -76,4 +76,4 @@ Skill flows (`to-issues`/`triage`/`to-prd`/`qa`) write scratch to gitignored `.s
 
 ## Maintaining this file
 
-Loaded whole into every session and subagent: **budget 2.5k tokens** (≤9000 bytes, `wc -c AGENTS.md`). Zero-sum — a new rule names what it replaces or moves mechanics to `docs/agents/dev-loop.md`. Broad (>1 session in 5) or safety-critical → here; narrow with a trigger → `.claude/skills/` (the `rove` skill's source is `.agents/skills/rove/`); mechanics → `docs/`. Add a rule only after the same mistake shows up in two sessions. No archaeology.
+Loaded whole into every session and subagent: **budget 2.5k tokens** (≤9000 bytes, `wc -c AGENTS.md`). Zero-sum: a new rule replaces one, or moves mechanics to `docs/agents/dev-loop.md`. Broad or safety-critical → here; narrow with a trigger → `.claude/skills/`; mechanics → `docs/`. Add a rule only after the same mistake shows up in two sessions.
