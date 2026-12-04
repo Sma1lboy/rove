@@ -43,7 +43,7 @@ export const DICTATE_PRESS = "touch-none select-none [-webkit-touch-callout:none
 export const chipWrap = (yields = false): string =>
   `group/chip relative inline-flex ${CHIP_FLOOR} narrow:shrink-0 ${yields ? "group-data-tight/bar:shrink" : ""}`
 export const POP =
-  "absolute bottom-[calc(100%+6px)] left-0 z-20 flex max-h-[min(50vh,420px)] max-w-[min(52ch,calc(100vw-16px))] min-w-[min(34ch,calc(100vw-16px))] flex-col overflow-hidden rounded-md border-hairline border-line-active bg-surface shadow-popover group-[&]/end:group-last-of-type/chip:right-0 group-[&]/end:group-last-of-type/chip:left-auto"
+  "absolute bottom-[calc(100%+6px)] left-0 z-20 flex max-h-[min(50vh,420px)] max-w-[min(52ch,calc(100vw-16px))] min-w-[min(34ch,calc(100vw-16px))] flex-col overflow-hidden rounded-md border-hairline border-line-active bg-float shadow-popover group-[&]/end:group-last-of-type/chip:right-0 group-[&]/end:group-last-of-type/chip:left-auto"
 
 export const MENU = "flex min-h-0 flex-col gap-1 overflow-x-hidden overflow-y-auto p-1.5 [outline:0]"
 export const WIDE_MENU = `${MENU} w-[52ch] max-w-full`
@@ -51,7 +51,7 @@ export const ROWS = "flex min-h-0 flex-col overflow-x-hidden overflow-y-auto"
 export const RULE = "mx-2 my-1 flex-none border-t border-t-line"
 export const MENU_INPUT =
   "w-full rounded-none border-0 [border-bottom:var(--hairline)_solid_var(--line-faint)] bg-transparent px-1.5 py-2 font-mono text-meta font-normal normal-nums text-ink focus-visible:outline-none"
-export const HEADING = "sticky top-0 z-1 m-0 bg-surface px-1.5 pt-1.5 pb-0.5 text-left"
+export const HEADING = "sticky top-0 z-1 m-0 bg-float px-1.5 pt-1.5 pb-0.5 text-left"
 
 export const rowClass = (o: { readonly cursor: boolean; readonly dim?: boolean }): string =>
   `flex w-full items-baseline gap-2 rounded-[calc(var(--radius)-6px)] px-2 py-1 text-left touch:py-2.5 disabled:cursor-default disabled:opacity-50 ${

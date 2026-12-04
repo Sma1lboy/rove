@@ -62,4 +62,4 @@ export const ANNOTATE_LAYER =
 export const ANNOTATE_INPUT =
   "absolute min-w-24 rounded-xs border-hairline border-accent bg-paper px-1 font-mono text-body text-accent focus:outline-none"
 export const ANNOTATE_BAR =
-  "absolute bottom-3 left-1/2 flex w-max -translate-x-1/2 items-center whitespace-nowrap gap-0.5 rounded-md border-hairline border-line bg-surface p-1 shadow-popover [&_svg]:flex-none"
+  "absolute bottom-3 left-1/2 flex w-max -translate-x-1/2 items-center whitespace-nowrap gap-0.5 rounded-md border-hairline border-line bg-float p-1 shadow-popover [&_svg]:flex-none"

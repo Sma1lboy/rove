@@ -353,6 +353,7 @@ button:focus-visible {
   --color-*: initial;
   --color-paper: var(--paper);
   --color-sidebar: var(--sidebar);
+  --color-float: var(--sidebar);
   --color-surface: var(--surface);
   --color-inset: var(--inset);
   --color-menu: var(--menu);

@@ -122,7 +122,7 @@ export function DiffScopeMenu(props: {
         {t("review.scopeMenu", { base: against, scope: shown })} <Mark is="down" />
       </Button>
       {open && (
-        <div className="absolute top-full left-0 z-3 mt-1 w-64 max-w-full rounded-sm border-hairline border-line-active bg-surface p-1 shadow-popover">
+        <div className="absolute top-full left-0 z-3 mt-1 w-64 max-w-full rounded-sm border-hairline border-line-active bg-float p-1 shadow-popover">
           <SuggestField
             field="diff-base"
             autoFocus
