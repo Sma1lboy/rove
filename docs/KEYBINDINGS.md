@@ -20,7 +20,7 @@ Tapping the prefix opens the command guide and marks on-screen buttons with thei
 
 ## Search actions
 
-Press `ctrl+a` `/` (`cmd+k` on macOS Desktop) to open the command palette: search available actions, session titles, and conversation text (2+ characters). Inside `F1` help, press `/` to filter bindings. In the sidebar, `/` searches sessions.
+Press `ctrl+a` `/` (`cmd+k` on macOS Desktop) to open the command palette: search available actions, session titles, and conversation text (2+ characters). Query words can come in any order. Inside `F1` help, press `/` to filter bindings. In the sidebar, `/` searches sessions.
 
 ## The prefix
 
