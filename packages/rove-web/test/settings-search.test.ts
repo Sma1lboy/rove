@@ -66,7 +66,7 @@ describe("web settings catalog", () => {
     expect(searchWebSettings("scrollback")[0]?.id).toBe("general.scrollback")
     expect(searchWebSettings("worktree")[0]?.id).toBe("general.worktree")
     expect(searchWebSettings("qr").some((h) => h.id === "connectors.phone")).toBe(true)
-    expect(searchWebSettings("ctrl+e").some((h) => h.section === "keys")).toBe(true)
+    expect(searchWebSettings("ctrl+t").some((h) => h.section === "keys")).toBe(true)
     expect(searchWebSettings("my-agent", [{ id: "my-agent", name: "My Agent" }])[0]?.id).toBe("engines.item:my-agent")
   })
 

@@ -492,7 +492,7 @@ another row fails, and Rove reports the result count.
 
 ## Tabs and terminal splits
 
-`ctrl+t` and `ctrl+e` open the New session page on the current Task's project,
+`ctrl+t` opens the New session page on the current Task's project,
 where you pick the folder (or No folder), engine, and first message. A Task's
 first conversation runs in its own engine tab. `ctrl+[` / `ctrl+]`
 switch tabs, `F2` renames one, and `ctrl+w` closes it — including the last

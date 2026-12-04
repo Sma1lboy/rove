@@ -115,7 +115,6 @@ function ProductionDirectGuideDriver() {
     bindings: bindByIds({
       "focus.sidebar": NOOP,
       "chat.tab.new": NOOP,
-      "chat.tab.chooseEngine": NOOP,
       "chat.tab.close": NOOP,
       "chat.tab.cycle-next": NOOP,
       "chat.tab.cycle-prev": NOOP,

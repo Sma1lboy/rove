@@ -1059,7 +1059,7 @@ These sat as comments beside the rows in `packages/rove-client/src/keys/` until 
 - **`attention.next` is `f7`, not `ctrl+g`.** `ctrl+g` is the engine's edit-abort; reserving it took it away from Claude.
 - **`task.new` is sidebar-only `n` plus a prefix stroke, not `ctrl+n`.** `ctrl+n` is readline's next-history in the embedded terminals.
 - **`chat.tab.rename` is `f2`**, the rename key across operating systems and IDEs; `ctrl+r` is the engine's history search. While split, `f2` renames the active leaf.
-- **`chat.tab.chooseEngine` is `ctrl+e`** ("engine"). `ctrl+shift+t` is not available: terminals drop shift on letters, so it equals `ctrl+t`. Since 2026-12-03 it opens the New session page, as `ctrl+t` does.
+- **`chat.tab.chooseEngine` is `ctrl+e`** ("engine"). `ctrl+shift+t` is not available: terminals drop shift on letters, so it equals `ctrl+t`. Removed 2026-12-03; see "`ctrl+e` is unbound" below.
 - **Tab cycling is `ctrl+]` / `ctrl+[`**, like the `[`/`]` pairs in the sidebar and Files. `ctrl+tab` stays unbound; too many programs take it.
 - **`workspace.split.focus-next` is `f3`.** Every useful `ctrl+letter` is passed to the engine or taken, and the F-row already carries tab actions.
 - **`ctrl+\` and `ctrl+=` need the kitty protocol.** A legacy terminal cannot encode `ctrl+=`, and `ctrl+\` is SIGQUIT there. `ctrl+1` and `ctrl+9` need it too: legacy encodes only `ctrl+2` to `ctrl+8`.
@@ -1108,3 +1108,8 @@ Moved out of comments in `packages/rove/src/tui-react/panes/sidebar/` under [ADR
 - **The new-conversation picker is gone.** `ctrl+t` (`chat.tab.new`), `ctrl+e` (`chat.tab.chooseEngine`), the row menu's **New conversation**, the empty pane's `ctrl+e` and the engine-exit banner's **Another engine** all open the New session page, where folder, No folder (Scratch) and engine are chosen. In Rove Desktop on macOS the chords are `cmd+t` and `cmd+e`. Keys are unchanged; only what they open moved.
 - **"Child session sharing this directory" is no longer a destination.** Nothing offers a new chat under the current Task.
 - **`ctrl+a c` and `ctrl+a f` keep their keys and jobs.** `ctrl+a c` opens a small engine chooser and continues this chat; `ctrl+a f` goes straight to the fork composer. The picker's `ctrl+f` context toggle and `tab` destination cycle went with it.
+
+## `ctrl+e` is unbound (2026-12-03, owner directive)
+
+- **`chat.tab.chooseEngine` is removed.** With the picker gone it only duplicated `ctrl+t`, so `ctrl+t` (`cmd+t` in Rove Desktop on macOS) is the one chord for the New session page, in the TUI, the web and the empty pane. The row menu's **New conversation** stays.
+- **`ctrl+e` reaches the embedded terminal again** (readline's end-of-line); it is no longer a reserved chord. The New session page's own `ctrl+e` engine cycle is a dialog key and is unchanged.

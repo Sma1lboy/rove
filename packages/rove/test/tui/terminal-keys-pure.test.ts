@@ -215,7 +215,6 @@ describe("key routing tables", () => {
         "ctrl+[",
         "ctrl+]",
         ..."123456789".split("").map((digit) => `ctrl+${digit}`),
-        "ctrl+e",
         "ctrl+f",
         "ctrl+q",
         "ctrl+t",

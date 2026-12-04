@@ -201,10 +201,10 @@ the two share one token.
 The keyboard works as in the TUI: the rail's own keys (`j`/`k`, Enter, `n`,
 `/`, `r`, `d` and the rest of the sidebar chords), the `ctrl+a` prefix layer
 with its guide, F1 help and the command palette, and the direct chords such as
-Ctrl+E, Ctrl+1..9, F2–F5 and F7. Your `~/.rove/settings/keybindings.yaml`
+Ctrl+1..9, F2–F5 and F7. Your `~/.rove/settings/keybindings.yaml`
 applies here too. Chords the browser keeps for itself never reach the page:
-close a tab with `ctrl+a w` or the menu instead of Ctrl+W, open one with `+` or
-Ctrl+E instead of Ctrl+T, and there is no Ctrl+Q (a page cannot quit itself).
+close a tab with `ctrl+a w` or the menu instead of Ctrl+W, open one with `+`
+instead of Ctrl+T, and there is no Ctrl+Q (a page cannot quit itself).
 
 [web/PARITY.md](web/PARITY.md) lists every TUI action and whether the web
 has it yet.

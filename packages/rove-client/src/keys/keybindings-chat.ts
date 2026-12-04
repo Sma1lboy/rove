@@ -11,15 +11,6 @@ export const CHAT_BINDINGS: readonly RoveBinding[] = [
     presentation: "onePress",
   },
   {
-    id: "chat.tab.chooseEngine",
-    scope: "workspace",
-    keys: ["ctrl+e"],
-    category: "Workspace",
-    description: "New conversation (opens the New session page)",
-    hint: { keys: "ctrl+e" },
-    presentation: "onePress",
-  },
-  {
     id: "chat.tab.fork",
     scope: "workspace",
     keys: [],
