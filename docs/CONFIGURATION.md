@@ -753,8 +753,10 @@ Switching an engine OFF in **Settings → Engines** (`space`) records it under
 when you pick an engine for a task. That covers the headless path too: a
 disabled engine is skipped by `rove api add`'s repo default, so switching one
 off after using it in a project does not leave that project still launching it.
-Dragging engines into an order in **Settings → Engines** records that order under
-`engineOrder`; engines not in it keep their built-in order after the listed ones.
+Dragging engines into an order in the web client's **Settings → Engines** records it
+under `engineOrder`. Every engine picker, in the web client and the TUI, lists engines
+in that order; engines not in it follow in their built-in order. The order does not
+choose the default engine.
 The global default engine can't be left disabled; switching it off hands the
 default to the first engine still on.
 

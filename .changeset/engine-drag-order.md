@@ -2,4 +2,4 @@
 "@sma1lboy/rove": patch
 ---
 
-[web] Settings → Engines: drag an engine row to put your favourites at the top. The order is saved, so the engine list follows it.
+[web][tui] Settings → Engines on the web: drag an engine row, or use its right-click menu, to put your favourites at the top. Every place you pick an engine, in the web client and the terminal, lists them in that order.

@@ -95,14 +95,13 @@ export const CONFIRM_INLINE =
   "flex flex-col gap-2 rounded-sm border-hairline border-line bg-inset px-3 py-2.5 [&_p]:m-0 [&_p]:text-meta [&_p]:text-muted"
 export const SETTINGS_PANEL = "flex items-center gap-2.5 rounded-sm bg-inset px-3 py-2 text-meta"
 
-const ENG_GRID = "grid grid-cols-[minmax(0,1fr)_104px_72px_auto_auto] items-center gap-3"
-export const ENG_LIST = "flex flex-col"
-export const ENG_LIST_HEAD = `${ENG_GRID} pb-1.5 font-sans text-meta font-medium normal-nums text-subtle [&>span:not(:first-child)]:text-center`
-export const ENG_ITEM = "border-b-hairline border-b-line first:border-t-hairline first:border-t-line"
-export const ENG_ROW = `${ENG_GRID} group/eng rounded-sm py-1.5 pr-1 pl-0`
+export const ENG_LIST = "grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 border-t-hairline border-t-line"
+export const engItemClass = (dragging: boolean, lifted: boolean): string =>
+  `col-span-full grid grid-cols-subgrid border-b-hairline border-b-line ${dragging ? "transition-transform duration-150 ease-out motion-reduce:transition-none" : ""} ${lifted ? "relative z-1 bg-accent-soft" : ""}`
+export const ENG_ROW = "group/eng relative col-span-full grid grid-cols-subgrid items-center py-1.5 pr-1"
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus"
-export const ENG_SUMMARY = `flex min-w-0 items-center gap-2 rounded-sm py-1.5 pr-0 pl-0 text-left ${FOCUS}`
-export const ENG_OPEN = `flex items-center gap-1 whitespace-nowrap rounded-sm text-meta text-muted hover:text-ink ${FOCUS}`
+export const ENG_SUMMARY = `flex min-w-0 items-center gap-3 rounded-sm py-1.5 text-left after:absolute after:inset-0 after:rounded-sm after:content-[''] group-hover/eng:after:bg-hover ${FOCUS}`
+export const ENG_ABOVE = "relative z-1 flex justify-center"
 export const engChevronClass = (open: boolean): string => (open ? "text-muted" : "text-subtle")
 export const ENG_TITLE = "flex min-w-0 flex-col gap-0.5"
 export const engNameClass = (off: boolean): string =>
@@ -120,7 +119,6 @@ export const engStatusClass = (tone: EngTone): string =>
   `inline-flex items-center gap-1.5 text-meta leading-[inherit] ${tone === "error" ? "text-error" : "text-muted"}`
 export const engDotClass = (tone: EngTone): string => `size-1.75 flex-none rounded-full ${DOT[tone]}`
 
-export const ENG_DEFAULT = "flex justify-center"
 export const ENG_PILL =
   "rounded-full bg-accent-soft px-2.5 py-0.5 font-sans text-meta font-medium normal-nums capitalize text-accent"
 export const ENG_MAKE_DEFAULT =
@@ -135,16 +133,15 @@ export const ENG_PHONE_CHEVRON = "block text-subtle"
 export const ENG_PHONE_DEFAULT = "text-accent capitalize"
 export const ENG_SHEET_FACTS = "px-2 pt-1 pb-3"
 
-export const ENG_DETAIL_AREA = "mt-0 mr-1 mb-3 ml-0 flex flex-col gap-2.5 px-1.5 py-1"
+export const ENG_DETAIL_AREA = "mr-1 mb-3 ml-7 flex flex-col gap-2.5 py-1"
 export const engCollapseClass = (open: boolean): string =>
-  `grid transition-[grid-template-rows,opacity] duration-200 ease-[ease] motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`
+  `col-span-full grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`
 export const ENG_COLLAPSE_INNER = "min-h-0 overflow-hidden"
-export const engDragClass = (dragging: boolean, over: boolean): string =>
-  `cursor-grab ${dragging ? "opacity-50" : ""} ${over ? "bg-hover" : ""}`
-export const ENG_GRIP = "flex-none text-subtle"
 export const ENG_FACTS = "m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3.5 gap-y-1.5 text-meta leading-[1.5]"
 export const ENG_FACT_TERM = "text-subtle"
-export const engFactClass = (warn: boolean): string => `m-0 wrap-anywhere ${warn ? "text-warning" : "text-ink"}`
+export const engFactClass = (warn: boolean, quiet = false): string =>
+  `m-0 wrap-anywhere ${warn ? "text-warning" : quiet ? "text-muted" : "text-ink"}`
+export const ENG_FACT_PATH = "font-mono"
 export const ENG_ACTIONS = "flex items-center gap-2"
 export const ENG_RENAME_INPUT = "flex-1 px-2 py-1.25"
 export const ENG_UPTODATE = "text-meta leading-[inherit] text-success"

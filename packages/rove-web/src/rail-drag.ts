@@ -29,7 +29,7 @@ interface Drag {
 }
 
 let blank: HTMLImageElement | null = null
-const noGhost = (): HTMLImageElement => {
+export const noGhost = (): HTMLImageElement => {
   if (!blank) {
     blank = new Image()
     blank.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"

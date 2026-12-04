@@ -8,6 +8,7 @@ import {
   humanizeSlug,
 } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
 import { getGlobalDefaultVendor, setGlobalDefaultVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import { DEFAULT_TASK_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { ALL_VENDORS, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -43,7 +44,8 @@ export function useEngineSettings(
     return idList(kv.get("customEngineIds", []))
   }
   function engineList(): VendorId[] {
-    return [...new Set([...ALL_VENDORS, ...customEngines(), ...detected])]
+    const found = [...new Set([...ALL_VENDORS, ...customEngines(), ...detected])]
+    return inEngineOrder(found, idList(kv.get("engineOrder", [])), (id) => id)
   }
   function isCustomEngine(vendor: VendorId): boolean {
     return customEngines().includes(vendor)

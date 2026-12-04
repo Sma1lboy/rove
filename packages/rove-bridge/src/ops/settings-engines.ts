@@ -7,6 +7,7 @@ import {
   engineRenamedFrom,
 } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { installSkillErrors, missingSkillNames } from "@sma1lboy/rove-core/lib/skill-install.ts"
+import { inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
 import { type StateSnapshot, loadStateFile, updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { ALL_VENDORS, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import { BridgeError } from "../protocol.ts"
@@ -64,9 +65,7 @@ function trimmed(state: StateSnapshot, key: string): string {
 
 export async function engineIds(deps: EngineDeps, state: StateSnapshot): Promise<string[]> {
   const found = [...new Set([...ALL_VENDORS, ...strings(state, "customEngineIds"), ...(await deps.installed())])]
-  const order = strings(state, "engineOrder")
-  const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length)
-  return found.sort((a, b) => rank(a) - rank(b))
+  return inEngineOrder(found, strings(state, "engineOrder"), (id) => id)
 }
 
 function canBeDefault(state: StateSnapshot, id: string): boolean {
@@ -77,7 +76,8 @@ function effectiveDefault(state: StateSnapshot, ids: readonly string[]): string 
   const off = strings(state, "disabledEngineIds")
   const stored = trimmed(state, "defaultVendor")
   if (stored && canBeDefault(state, stored) && !off.includes(stored)) return stored
-  return ids.find((id) => canBeDefault(state, id) && !off.includes(id)) ?? null
+  const unsorted = inEngineOrder(ids, [...ALL_VENDORS, ...strings(state, "customEngineIds")], (id) => id)
+  return unsorted.find((id) => canBeDefault(state, id) && !off.includes(id)) ?? null
 }
 
 function listedId(args: Args, ids: readonly string[]): string {

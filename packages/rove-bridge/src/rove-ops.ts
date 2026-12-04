@@ -17,7 +17,7 @@ import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-comman
 import { type EngineIcon, engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/worktree-only.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
-import { getDisabledEngineIds, getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
+import { getDisabledEngineIds, getEngineOrder, getSavedRepos, inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { WireSplitNode } from "@sma1lboy/rove-core/tabs/split-wire.ts"
 import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
@@ -193,7 +193,7 @@ export function createRoveOps(
     }
     const off = getDisabledEngineIds()
     const state = loadStateFile()
-    return rows.map((row) => {
+    return inEngineOrder(rows, getEngineOrder(), (row) => row.id).map((row) => {
       const image = state[`engineIcon.${row.id}`]
       const icon =
         typeof image === "string" ? { viewBox: row.icon?.viewBox ?? "0 0 14 14", paths: [], image } : row.icon
