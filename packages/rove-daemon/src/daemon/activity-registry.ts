@@ -255,7 +255,6 @@ export class DaemonActivityRegistry {
     const observed = entry?.observed ?? (hook ? undefined : { state: "idle" as const, at })
     const effective = recomputeTabActivity({ hook, observed, screen }, at)
     if (!effective) return false
-    // A turn parked on a prompt writes nothing, so the hook claim must not lapse underneath it.
     if (hook && hook.programAt === undefined) {
       if (hook.lapse) clearTimeout(hook.lapse)
       hook.lapse = blocked ? undefined : this.lapse.arm({ taskId, tabId }, hook.at)

@@ -75,7 +75,6 @@ export function recomputeTabActivity(
       return fromObserved(observed, hook)
     }
     if (STICKY_STATES.has(hook.state)) return fromHook(hook)
-    // A tie counts: a newer hook report drops the screen slot, so a surviving one arrived after the hook.
     if (screen && screen.at >= hook.at) return fromScreen(screen, hook, observed)
     if (
       hook.state === "running" &&
