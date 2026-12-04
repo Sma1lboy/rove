@@ -188,6 +188,11 @@ the two share one token.
   (including `Rove Nerd Symbols`), so an uninstalled font still renders cleanly
   without blank glyphs. Comma-separated lists work for pairing a primary face
   with CJK or symbol fallbacks.
+- Font sizes (same place): **Terminal font size** sets the text inside
+  terminals and **Interface font size** sets the session list, menus and
+  dialogs. The two are separate (`appearance.termFontSize`,
+  `appearance.uiFontSize`, both 13 by default) and apply as you type; Up and
+  Down step by one.
 
 The keyboard works as in the TUI: the rail's own keys (`j`/`k`, Enter, `n`,
 `/`, `r`, `d` and the rest of the sidebar chords), the `ctrl+a` prefix layer

@@ -17,6 +17,7 @@ import {
   SETTINGS_GROUP_LABEL,
   SETTINGS_NAME,
   SETTINGS_NOTE,
+  SETTINGS_NUMBER,
   SETTINGS_ROW,
   SETTINGS_ROWS,
   SETTINGS_ROW_INLINE,
@@ -164,5 +165,48 @@ export function SectionPending(props: { failed: string | null; onRetry: () => vo
     <p className={SETTINGS_STATUS}>
       {t("settings.loadFailed", { error: props.failed })} <Button onClick={props.onRetry}>{t("settings.retry")}</Button>
     </p>
+  )
+}
+
+export function IntRow(props: {
+  settingId: string
+  label: string
+  hint?: string
+  ariaLabel?: string
+  value: number
+  min: number
+  max: number
+  live?: boolean
+  onCommit: (next: number) => void
+}) {
+  const [draft, setDraft] = useState(String(props.value))
+  useEffect(() => setDraft(String(props.value)), [props.value])
+  const parse = (raw: string) => (raw.trim() !== "" && Number.isInteger(Number(raw)) ? Number(raw) : null)
+  const save = () => {
+    const typed = parse(draft)
+    const next = typed === null ? props.value : Math.min(props.max, Math.max(props.min, typed))
+    if (next !== props.value) props.onCommit(next)
+    else setDraft(String(props.value))
+  }
+  return (
+    <Row settingId={props.settingId} label={props.label} hint={props.hint}>
+      <input
+        className={SETTINGS_NUMBER}
+        type={props.live ? "number" : undefined}
+        min={props.min}
+        max={props.max}
+        inputMode="numeric"
+        value={draft}
+        aria-label={props.ariaLabel ?? props.label}
+        onChange={(e) => {
+          setDraft(e.target.value)
+          const typed = parse(e.target.value)
+          if (props.live && typed !== null && typed >= props.min && typed <= props.max && typed !== props.value)
+            props.onCommit(typed)
+        }}
+        onBlur={save}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      />
+    </Row>
   )
 }

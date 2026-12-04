@@ -133,6 +133,16 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: t("settings.appearance.uiFontNote"),
       keywords: ["font", "ui", "sans", "interface", "text", "family", "字体", "界面", "无衬线"],
     }),
+    item("appearance", "appearance.termFontSize", t("settings.appearance.termFontSize"), {
+      groupLabel: gAppFonts,
+      hint: t("settings.appearance.termFontSizeNote"),
+      keywords: ["font size", "terminal", "shell", "text size", "zoom", "字号", "字体大小", "终端"],
+    }),
+    item("appearance", "appearance.uiFontSize", t("settings.appearance.uiFontSize"), {
+      groupLabel: gAppFonts,
+      hint: t("settings.appearance.uiFontSizeNote"),
+      keywords: ["font size", "ui", "interface", "sidebar", "text size", "zoom", "字号", "字体大小", "界面", "侧栏"],
+    }),
     item("appearance", "appearance.focusAccent", ts("general.focusAccent"), {
       groupLabel: gAppColours,
       hint: ts("general.focusAccentHint"),

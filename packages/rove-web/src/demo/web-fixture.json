@@ -61,6 +61,8 @@
       "sessionWave": true,
       "monoFont": "",
       "uiFont": "",
+      "termFontSize": 13,
+      "uiFontSize": 13,
       "railSort": "recent",
       "railGroup": "project",
       "railViews": {},

@@ -235,6 +235,17 @@ const fontPref = (key: string): PrefDef => ({
   write: ((v: string) => ({ [key]: v || undefined })) as Shared["write"],
 })
 
+const sizePref = (key: string, fallback: number, min: number, max: number): PrefDef => ({
+  kind: "int",
+  min,
+  max,
+  read: (s) => {
+    const raw = s[key]
+    return typeof raw === "number" && Number.isInteger(raw) && raw >= min && raw <= max ? raw : fallback
+  },
+  write: ((v: number) => ({ [key]: v === fallback ? undefined : v })) as Shared["write"],
+})
+
 const text = (raw: unknown): string => (typeof raw === "string" ? raw.trim() : "")
 
 function worktreeKind(state: StateSnapshot): WorktreeBaseKind {
@@ -291,6 +302,8 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   sessionWave: bool("appearance.sessionWave", true),
   monoFont: fontPref("appearance.monoFont"),
   uiFont: fontPref("appearance.uiFont"),
+  termFontSize: sizePref("appearance.termFontSize", 13, 9, 32),
+  uiFontSize: sizePref("appearance.uiFontSize", 13, 11, 20),
   railSort: choice("web.rail.sort", RAIL_SORTS, oneOf(RAIL_SORTS, "recent")),
   railGroup: choice("web.rail.group", RAIL_GROUPS, oneOf(RAIL_GROUPS, "project")),
   railViews: {

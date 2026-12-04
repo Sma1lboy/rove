@@ -7,7 +7,7 @@ import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.
 import { RAIL_GROUPS, RAIL_GROUP_LABEL, type RailGroup, railGroup, setRailGroup } from "./rail-group.ts"
 import { ts } from "./settings-copy.ts"
 import { FontSample, RunningTitleSample, StatusMarkSample, WorkingBorderSample } from "./settings-preview.tsx"
-import { Choice, Group, Row, Toggle } from "./settings-rows.tsx"
+import { Choice, Group, IntRow, Row, Toggle } from "./settings-rows.tsx"
 import { ThemeGallery } from "./settings-theme-gallery.tsx"
 import { STATUS_MARKS, type StatusMarkStyle, setStatusMarkStyle, useStatusMarkStyle } from "./status-mark.ts"
 import { useStore } from "./store.ts"
@@ -115,6 +115,24 @@ function FontRow(props: {
   )
 }
 
+function SizeRow(props: { client: AppModel["client"]; prefKey: "termFontSize" | "uiFontSize"; hint: string }) {
+  const state = usePrefs()
+  const range = state.options[props.prefKey]
+  const bounds = range && "min" in range ? range : { min: 9, max: 32 }
+  return (
+    <IntRow
+      live
+      settingId={`appearance.${props.prefKey}`}
+      label={t(`settings.appearance.${props.prefKey}`)}
+      hint={props.hint}
+      value={state.prefs[props.prefKey]}
+      min={bounds.min}
+      max={bounds.max}
+      onCommit={(px) => void setPref(props.client, props.prefKey, px)}
+    />
+  )
+}
+
 export function AppearanceSection({ model }: { model: AppModel }) {
   const { client } = model
   const state = usePrefs()
@@ -197,6 +215,7 @@ export function AppearanceSection({ model }: { model: AppModel }) {
           }
           themeFont={themeFont}
         />
+        <SizeRow client={client} prefKey="termFontSize" hint={t("settings.appearance.termFontSizeNote")} />
         <FontRow
           client={client}
           prefKey="uiFont"
@@ -207,6 +226,7 @@ export function AppearanceSection({ model }: { model: AppModel }) {
           placeholder={t("settings.appearance.uiFontPlaceholder")}
           themeFont={null}
         />
+        <SizeRow client={client} prefKey="uiFontSize" hint={t("settings.appearance.uiFontSizeNote")} />
       </Group>
       <Group title={t("settings.appearance.groupColours")}>
         {choice("focusAccent", "general.focusAccent", ts("general.focusAccentHint"))}
