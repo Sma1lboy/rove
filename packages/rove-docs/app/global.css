@@ -55,8 +55,11 @@
 
 /* Flat + hairlines: kill default radii/shadows, sharpen the docs frame. */
 @layer base {
-  :root {
-    --fd-layout-width: 1200px;
+  /* The library sets the grid inline with a 1fr gutter on each side, which
+     floats the sidebar mid-screen on wide windows; !important is the only way in. */
+  #nd-docs-layout {
+    grid-template-columns:
+      0 var(--fd-sidebar-col) minmax(0, 1fr) var(--fd-toc-width) 0 !important;
   }
 
   #nd-docs-layout,
