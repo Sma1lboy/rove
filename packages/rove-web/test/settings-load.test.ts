@@ -19,15 +19,7 @@ g.localStorage ??= {
   setItem: (k: string, v: string) => void memory.set(k, v),
   removeItem: (k: string) => void memory.delete(k),
 }
-const { SnippetsSection } = await import("../src/settings-snippets.tsx")
 const { SectionPending } = await import("../src/settings-rows.tsx")
-
-test("Snippets does not say there are none before a read has said so", () => {
-  const model = { client: { onOpen: () => () => {} } } as never
-  const html = renderToStaticMarkup(createElement(SnippetsSection, { model }))
-  expect(html).not.toContain("No snippets yet")
-  expect(html).toContain("loading")
-})
 
 test("a section whose read failed says why and offers a retry, instead of loading forever", () => {
   const html = renderToStaticMarkup(

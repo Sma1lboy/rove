@@ -18,7 +18,6 @@ import { GROW, useGrow } from "./grow.ts"
 const BAR = "relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5 touch:flex"
 const BAR_ALWAYS = "relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5"
 const CHIPS = "basis-full px-1.5 pt-1.5 pb-1"
-const SUGGEST = "absolute inset-x-2.5 bottom-full z-6 mb-2.5"
 const row = (faint: boolean): string =>
   `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[14px] p-0.5 ${glass(faint ? "faint" : "neutral")} focus-within:border-line-active transition-colors duration-150 has-[[data-recording]]:border-accent has-[[data-recording=on]]:bg-accent-soft has-[[data-recording=armed]]:bg-accent has-[[data-recording=on]]:text-accent has-[[data-recording=armed]]:text-paper has-[[data-recording]]:*:text-inherit`
 const FIELD_BOX = "flex min-h-11 min-w-0 flex-1 items-end has-[textarea:disabled]:opacity-60"
@@ -254,7 +253,6 @@ export function TermComposerBar(props: {
   onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void
   fieldRef?: RefObject<HTMLTextAreaElement | null>
   composerKey?: string
-  suggest?: ReactNode
   drop?: { readonly [handler: string]: (e: DragEvent<HTMLDivElement>) => unknown }
   dropHint?: string
   onSend: () => void
@@ -278,7 +276,6 @@ export function TermComposerBar(props: {
             {props.attached}
           </div>
         )}
-        {props.suggest && <div className={SUGGEST}>{props.suggest}</div>}
         {props.dropHint && <DropHint label={props.dropHint} />}
         {props.attach}
         {props.voice}

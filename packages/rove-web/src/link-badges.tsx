@@ -9,7 +9,7 @@ import {
   useState,
 } from "react"
 import type { AppModel } from "./model.ts"
-import type { useSnippetSuggest } from "./snippet-suggest.tsx"
+import type { usePromptField } from "./prompt-field.ts"
 import * as L from "./ui/link-badge.ts"
 
 const MARK = "\u2063"
@@ -62,7 +62,7 @@ export function useLinkBadges(o: {
   value: string
   onChange: (value: string) => void
   area: RefObject<HTMLTextAreaElement | null>
-  field: ReturnType<typeof useSnippetSuggest>["field"]
+  field: ReturnType<typeof usePromptField>
   onFilePaste?: (e: ClipboardEvent<HTMLTextAreaElement>) => void
 }) {
   const [links, setLinksState] = useState(loadLinks)
@@ -205,10 +205,7 @@ export function useLinkBadges(o: {
         if (!e.defaultPrevented) onPaste(e)
       },
       onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => onKeyDown(e) || o.field.onKeyDown(e),
-      onSelect: (e: { currentTarget: HTMLTextAreaElement }) => {
-        onSelect(e)
-        o.field.onSelect(e)
-      },
+      onSelect,
     },
     insert: (text: string, focus: boolean) => {
       const el = o.area.current

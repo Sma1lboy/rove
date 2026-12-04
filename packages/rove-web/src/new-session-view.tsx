@@ -37,11 +37,11 @@ import {
   toggleRepo,
 } from "./new-session.ts"
 import type { ProbeResult } from "./new-task-dialog.tsx"
+import { usePromptField } from "./prompt-field.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { retryCommandFrom, seededBases, seededRepos } from "./retry-seed.ts"
 import { offerArchiveOriginal } from "./retry.tsx"
 import { formatStartsAt } from "./schedule-start.ts"
-import { useSnippetSuggest } from "./snippet-suggest.tsx"
 import { useStore } from "./store.ts"
 import { useEngineChoice } from "./task-dialogs.tsx"
 import { type NewSessionStart, newSession, openNewSession, toast } from "./ui.ts"
@@ -298,13 +298,13 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
     }
   }
 
-  const snippets = useSnippetSuggest({ value: prompt, onChange: setPrompt, area, onEnter: () => void start() })
+  const promptField = usePromptField({ onChange: setPrompt, onEnter: () => void start() })
   const badges = useLinkBadges({
     model,
     value: prompt,
     onChange: setPrompt,
     area,
-    field: snippets.field,
+    field: promptField,
     onFilePaste: targets?.onPaste,
   })
 
@@ -345,7 +345,6 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
               {...badges.field}
             />
           </div>
-          {snippets.list}
           <div className={C.CARD_ACTIONS}>
             {targets && (
               <AttachPicker

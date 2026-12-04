@@ -18,7 +18,6 @@ import {
   xtermTheme,
 } from "./prefs-theme.ts"
 import { loadPrefs, usePrefs } from "./prefs.ts"
-import { loadSnippets } from "./snippets.ts"
 import { useStore } from "./store.ts"
 import { useMode, useTaskColorFeed } from "./task-colors.ts"
 import { applyThemePackage } from "./theme-package/apply.ts"
@@ -38,7 +37,6 @@ export function usePrefsApply(model: AppModel): void {
   useEffect(() => {
     const load = () => {
       void loadPrefs(client).catch(() => undefined)
-      void loadSnippets(client).catch(() => undefined)
     }
     const shown = () => document.visibilityState === "visible" && load()
     const stop = client.onOpen(load)

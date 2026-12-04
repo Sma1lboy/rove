@@ -52,7 +52,6 @@ States seeded in run 3: a failing `--script` routine run twice under one name fo
 | Settings search | Settings | read only | none | missing |
 | Bridge lost | the bridge goes away | opened (tour) | Loading with `pair again` | partial: no switch computer or copyable details (#2410) |
 | Settings › Notifications | Settings | opened | Notifications | has, Android's own permission flow |
-| Settings › Snippets | Settings | opened | none | missing |
 | Settings › Engines | Settings | opened | Engines | #1996 adds engine integrations (install missing, remove all) and the Rove agent skill install |
 | Settings › Auto routing | Settings | opened | none | missing |
 | Settings › Voice | Settings | opened | none | missing |
@@ -81,7 +80,6 @@ An op exists in `packages/rove-bridge/src/ops` for each unless the row says othe
 | Context panel | `context.usage` | S |
 | Swipe actions on a task row | as the row menu | S |
 | Settings search | none, client-side | S |
-| Snippets, `@name` in the composer | `snippets.get`, `snippets.save`, `snippets.remove` | S |
 | Change engine: model, effort, hide engines the Mac cannot start | `task.setEngine`, `engines.list` | S |
 | Retry an engine that died inside a live shell | `term.revive` with `restartExited` | S |
 | Retry with an edited prompt | `task.prompt`, `task.spawn` | M |

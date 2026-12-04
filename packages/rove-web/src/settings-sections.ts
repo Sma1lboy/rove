@@ -1,6 +1,6 @@
 export const SECTION_GROUPS = [
-  { id: "preferences", sections: ["general", "connectors", "appearance", "notifications", "snippets", "keys"] },
-  { id: "agents", sections: ["engines", "autoRouting", "voice", "plugins"] },
+  { id: "preferences", sections: ["general", "connectors", "appearance", "notifications", "keys"] },
+  { id: "agents", sections: ["engines", "plugins", "voice", "autoRouting"] },
   { id: "more", sections: ["about", "feedback", "dev"] },
 ] as const
 
