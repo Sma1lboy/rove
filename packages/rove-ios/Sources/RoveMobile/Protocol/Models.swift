@@ -232,8 +232,24 @@ struct DiffFile: Codable, Hashable, Identifiable {
     var added: Int?
     var deleted: Int?
     var scope: String
+    var committed: Change?
+
+    struct Change: Codable, Hashable {
+        var status: String
+        var added: Int?
+        var deleted: Int?
+    }
 
     var id: String { scope + ":" + path }
+
+    static func rows(_ files: [DiffFile], in scope: String) -> [DiffFile] {
+        if scope == "working" { return files.filter { $0.scope == "working" } }
+        return files.compactMap { f in
+            if f.scope == "branch" { return f }
+            guard let c = f.committed else { return nil }
+            return DiffFile(path: f.path, status: c.status, added: c.added, deleted: c.deleted, scope: "branch")
+        }
+    }
 }
 
 // MARK: - Result payloads

@@ -1,12 +1,11 @@
 import { useRenderer } from "@opentui/react"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import type { Task, VendorId } from "@sma1lboy/rove-core/types/task.ts"
+import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
 import { copyTextToSystemClipboard } from "../../tui/lib/clipboard-copy"
 import {
   type TaskCopyField,
-  applyVendorChange,
   copyTaskFieldFlow,
   cycleVendorFlow,
   deleteTaskFlow,
@@ -60,7 +59,6 @@ export type WorkspaceTaskActions = {
   renameBranch: (id: string) => Promise<void>
   cycleVendor: (id: string) => Promise<void>
   pickVendor: (id: string) => Promise<void>
-  setVendor: (id: string, vendor: VendorId) => Promise<void>
   togglePin: (id: string) => Promise<void>
   moveTask: (id: string, delta: -1 | 1) => Promise<void>
   moveProject: (repo: string, target: string, side: "before" | "after") => Promise<void>
@@ -242,9 +240,6 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     renameBranch,
     cycleVendor: (id) => cycleVendorFlow(taskActions, id),
     pickVendor: (id) => pickVendorFlow(taskActions, id),
-    setVendor: async (id, vendor) => {
-      await applyVendorChange(taskActions, id, vendor, { silentSuccess: true })
-    },
     togglePin,
     moveTask,
     moveProject,

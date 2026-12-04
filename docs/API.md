@@ -366,13 +366,16 @@ edits (`set-vendor`, `rename`,
   where Rove can read the login) and `version` (the CLI's own `--version`
   answer, for engines that declare one; absent when unreadable); with `--machine` it answers for that
   machine. Returns `{ engines }`.
-- `repo-match (--origin URL | --root SHA) [--allow-fork]`: this machine's
+- `repo-match (--origin URL | --root SHA | --path DIR) [--allow-fork]`: this machine's
   checkout of a repo, matched by identity: `--origin` (any git remote form,
   compared normalized as `host/owner/name`) or `--root` (its first commit).
+  `--path` checks one directory on this machine instead: `{ repo }` is its
+  repository root, or `null` with `{ folder: true }` for a plain non-git folder
+  (a session there runs in place).
   Searches the saved repos and every task's repo. With several checkouts the
   primary one wins (`rove machine primary`), else a clean one, else the first.
   A checkout with the same root but another origin is a fork and matches only
-  with `--allow-fork`. Returns `{ repo, fork?, checkouts, searched }`: `repo`
+  with `--allow-fork`. Returns `{ repo, fork?, folder?, checkouts, searched }`: `repo`
   is null when nothing matched, `fork` names a fork that was skipped,
   `checkouts` every match. A hub asks a machine this before forwarding
   `add --repo`.
@@ -403,6 +406,10 @@ edits (`set-vendor`, `rename`,
     never matches. `--repo` never matches another machine's task, and
     `unresolvableRepos` beside `tasks` names task repos it could not compare.
     An unknown status or state is refused with `BAD_FLAG`.
+  - Sessions on your other machines are merged in. The machines are asked
+    together and each gets 8 seconds; one that does not answer in time is
+    named in `unreachableMachines` beside `tasks`, and its sessions are
+    missing from that reply.
   - Archived tasks (`archive`) are left out; `--archived` lists only them,
     and combines with the other flags the same way.
   - `--fields F1,F2` keeps only those keys on each task row, so a large
@@ -769,10 +776,12 @@ edits (`set-vendor`, `rename`,
   worktree (`BAD_ARGS` otherwise); another file type is `NOT_PREVIEWABLE`, a
   larger file `TOO_LARGE`. Runs where the worktree lives, so it reads a task on
   another registered machine too.
-- `worktree-diff --task-id ID`: the task's changed files, committed on its
-  branch against the base (`scope: branch`, the PR base first) and then
-  uncommitted (`scope: working`). Returns `{ base, files[{ path, status,
-  added, deleted, scope }] }`; `base` is `null` when none resolves.
+- `worktree-diff --task-id ID`: the task's changed files, one entry per path:
+  committed on its branch against the base (`scope: branch`, the PR base
+  first), or uncommitted (`scope: working`). A file that is both is one
+  `working` entry whose `committed: { status, added, deleted }` holds the
+  branch side. Returns `{ base, files[{ path, status, added, deleted, scope,
+  committed? }] }`; `base` is `null` when none resolves.
 - `worktree-diff-file --task-id ID --path PATH --scope branch|working|task`: one
   changed file's preview, the Files pane's data (diff hunks, or the file for a
   code or binary view). `working` is the uncommitted diff, `branch` the
@@ -864,7 +873,7 @@ edits (`set-vendor`, `rename`,
 
 ## create
 
-- `add --repo PATH|REPO [--repo PATH|REPO …] [--clone] [--allow-fork] [--fork TASK_ID] [--workspace layerfs] [--workspace-on MACHINE] [--engine-there] [--parent ID | --no-parent]
+- `add --repo PATH|REPO [--repo PATH|REPO …] [--clone] [--allow-fork] [--fork TASK_ID] [--workspace layerfs] [--workspace-on MACHINE] [--sandbox e2b] [--engine-there] [--parent ID | --no-parent]
   [--no-worktree [--handoff-from TAB] | --isolate-in LINK] [--title T] [--branch B] [--base-branch B]
   [--base-for REPO=REF …]
   [--worktree-name NAME]
@@ -884,7 +893,8 @@ edits (`set-vendor`, `rename`,
   `--worktree-only` the worktree is cut at once and no engine starts
   (`worktreePath`, `started: false`): a separate checkout for the calling
   session to work in. It is not a session, so the sidebar and the web rail do
-  not list it, nested or top level, until an engine starts a turn in it;
+  not list it, nested or top level, until it has a tab (a later `send`, or a
+  shell or engine opened in it);
   `list` and the Worktrees page still show it, and deleting it removes the
   worktree. It belongs to the session that cut it (its parent, else its
   dispatcher): archiving, unarchiving or deleting that task does the same to
@@ -940,6 +950,14 @@ edits (`set-vendor`, `rename`,
   It conflicts with `--count`, `--agents`, `--fork`, `--workspace`,
   `--isolate-in`, `--worktree-only`, `--tier` and a second `--repo`
   (`CONFLICTING_FLAGS`).
+
+  `--sandbox e2b` starts a new E2B cloud sandbox, installs Rove in it,
+  registers it as machine `e2b-<id>` and then does what `--workspace-on`
+  does there with `--clone`. Deleting the task kills the sandbox. It needs
+  `E2B_API_KEY` (environment or `~/.env`), else `E2B_UNAVAILABLE`, and
+  conflicts with `--workspace-on`, `--no-worktree` and whatever
+  `--workspace-on` conflicts with (`CONFLICTING_FLAGS`), checked before any
+  sandbox starts. See [An E2B sandbox](./MACHINES.md#an-e2b-sandbox).
 
   `--workspace layerfs` (experimental, Linux only) puts the task's files in a
   LayerFS Workspace inside a Docker sandbox of its own instead of a git
@@ -1143,10 +1161,8 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
   instead (`NOT_A_LINKED_REPO` for a name that is not one). Both reply fields
   appear only for a child cut from its parent's tip or sharing its directory.
 
-  The TUI's and the web's "new conversation" gestures make shared children the
-  same way: `ctrl+t`, `ctrl+e` with the tab destination and
-  `tab-new --kind engine` start a task's first conversation in its own `tab-1`
-  and, once it holds one, each create a shared child, never a second engine
+  `tab-new --kind engine` starts a task's first conversation in its own `tab-1`
+  and, once it holds one, creates a shared child, never a second engine
   tab. Deleting the parent promotes its children; see `delete --cascade`.
 
 ## drive
@@ -1549,7 +1565,7 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
   starts idle in the child's own `tab-1`, ready for a first message. A task
   holds one engine conversation, so this never adds a second engine tab to it.
   `--latest` instead starts the engine this project used last, else the
-  default engine (the TUI's ctrl+t; the web's new-conversation click).
+  default engine (the row menu's New session in the TUI and the web).
   The worktree is created if needed, and an engine start respects
   `engine.maxLiveSessions` (`ENGINE_LIMIT`; the refused child is removed).
   The daemon's tab store mints the tab id and adds the row (one `tabs.apply`,
@@ -1737,11 +1753,12 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
   row. The first line of `--summary` (up to 280 characters) also refreshes
   the task card's report summary, so no second `update --report-summary` is
   needed. For a prompt delivered by `send` (not a routine or a gate answer)
-  to a task with a recorded dispatcher, the daemon also pastes one line into
-  the dispatcher's tab: `[ROVE REPORT] "<title>" (task <id>, branch <b>)
-  <outcome>: <first line of summary>`. It carries no footer and asks for no
-  reply, goes to the dispatcher rather than whoever sent the prompt, and is
-  skipped when that tab is at a menu or has no live engine. The reporting
+  the daemon also pastes one line into the tab of the session that sent it:
+  `[ROVE REPORT] "<title>" (task <id>, branch <b>) <outcome>: <first line of
+  summary>`. A send from outside any Rove session has no sender on record, so
+  the line goes to the task's recorded dispatcher. It carries no footer and
+  asks for no reply, and is skipped when that tab is at a menu or has no live
+  engine. The reporting
   agent sends no separate `succeeded:` message. Daemon RPCs behind this: `delivery.arm`, `delivery.settle`,
   `delivery.report`, `delivery.list`, `task.requireReport`.
 - `attention-dismiss --delivery ID`: dismiss the `report_missing` Inbox row of
@@ -2008,8 +2025,8 @@ attached. Walkthrough: [Routines](ROUTINES.md). Mechanics:
   the built-in default; a pinned routine stores that vendor, so runs launch the
   engine the pins were checked against. Without pins or `--vendor`, runs launch
   the built-in default. The daemon refuses model/effort without a vendor.
-- `routine-update --id ID [...]`: change any field (including `--schedule`, `--event`, `--event-*`, `--script`, `--script-timeout`, `--notify`, `--webhook`).
-  Pass `--schedule ''` to clear the cron schedule (if an event trigger or webhook remains), or `--event ''` to clear event triggers (if a schedule or webhook remains).
+- `routine-update --id ID [...]`: change any field (including `--name`, `--base-branch`, `--schedule`, `--event`, `--event-*`, `--script`, `--script-timeout`, `--notify`, `--webhook`).
+  Pass `--base-branch ''` to clear the pinned base ref, `--schedule ''` to clear the cron schedule (if an event trigger or webhook remains), or `--event ''` to clear event triggers (if a schedule or webhook remains).
   To turn a script routine back into a prompt routine, pass `--script ''` and `--prompt TEXT` in the same update.
   Changing `--script-timeout` requires repeating `--script CMD`, even for an existing script routine.
   `--enabled true|false` pauses / resumes. A new `--schedule`

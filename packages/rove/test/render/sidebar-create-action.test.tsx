@@ -16,7 +16,7 @@ test("clicking anywhere on the action row creates a task", async () => {
   })
   const text = await frame()
 
-  await mockMouse.click(12, lineOf(text, "New task"))
+  await mockMouse.click(12, lineOf(text, "New session"))
   expect(calls).toBe(1)
 })
 
@@ -26,5 +26,5 @@ test("the action row costs exactly one line — no vertical padding", async () =
     height: 3,
   })
   const lines = (await frame()).split("\n")
-  expect(lines[0]).toContain("New task")
+  expect(lines[0]).toContain("New session")
 })

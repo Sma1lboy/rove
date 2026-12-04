@@ -20,6 +20,13 @@ The app is a shell — the Rove it drives is the one your TUI and phones drive, 
 upgrading Rove upgrades the app's backend, and a task started here is in the TUI
 the moment you switch.
 
+## Updates
+
+Two things update separately.
+
+- **Rove itself** (the TUI, the web page and the daemon are one npm package): the Update page in the app, the same one `rove --web` shows. It installs the new version and restarts the daemon and the bridge.
+- **The app**: on launch and every six hours it reads the `desktop` release on GitHub and, when the installer for this platform was uploaded more than an hour after this build was made, asks once: **Download** opens the installer in the browser, **Later** stays quiet until a newer one appears. **Check for Updates…** (the Rove menu on macOS, Help elsewhere) asks now. Install it over the old app; sessions keep running in the daemon. It does not replace itself in place.
+
 ## First launch
 
 On a computer with no Rove, the app opens a small window with one button, **Install Rove**.
@@ -35,7 +42,7 @@ With no session yet, the page then lists what a first task needs and fixes each 
 |---|---|
 | A coding agent is installed | **Set up an agent** opens Settings › Engines, which lists each agent's program |
 | An agent is signed in | **Sign in to …** opens a terminal running that agent's CLI, which asks for the login |
-| A project is picked | **Pick a project** opens New session on its project menu |
+| A project is picked | **Pick a workspace** opens New session on its project menu |
 
 The same checklist shows in a browser on `rove --web`.
 
@@ -139,6 +146,13 @@ count, swapped and compressed pages included), on Linux resident plus swap, on
 Windows Electron's working set without the bridge. A process past 2 GB gets its own
 `WARN` line. The file rolls to `desktop.log.1` at 5 MB. Bridge tokens never reach it.
 
+A helper process that dies leaves a `gone:` line with its kind and reason, for example
+`gone: GPU crashed exit=5`. A terminal that flashed at that minute lost its GPU process.
+
+**Help › Export diagnostics…** saves one text file to send with a bug report: the app,
+Electron and OS versions, the GPU features in use, the page's own error log (uncaught
+errors and lost WebGL contexts, with times), and `desktop.log`.
+
 ## Native side-panel browser and `rove api web`
 
 Inside the desktop app, the side-panel Browser upgrades automatically from an `<iframe>` to a native Electron `WebContentsView`:
@@ -146,7 +160,8 @@ Inside the desktop app, the side-panel Browser upgrades automatically from an `<
 - **No iframe blocking** — sites sending `X-Frame-Options` or `CSP frame-ancestors` (as well as plain `http://` pages) render normally; only Rove's own bridge origin is refused.
 - **Real Chromium navigation** — Back and Forward drive `WebContents.navigationHistory` across cross-origin links and redirects, syncing the address bar and tab label.
 - **Persistent session** — browser tabs share the isolated `persist:rove-browser` partition, keeping logins and cookies across restarts without touching Rove's own bridge session.
-- **Local agent automation and handoff** — the app serves an owner-only local IPC socket (`~/.rove/desktop-browser.sock`, or a named pipe on Windows; override via `ROVE_DESKTOP_BROWSER_SOCKET_PATH`) for `rove api web <tab|nav|snap|batch|eval|fetch|handoff>`. Agents in the same workspace can take compact accessibility snapshots (`snap --interactive --root @eN`), navigate, evaluate JS, run multi-step batches, fetch using the live session's cookies, and hand a live logged-in tab back and forth with the human (`tab handoff <id>` or the toolbar's **Hand to agent** / **Agent · Take control** button).
+- **Page markup** — clicking the pencil button in the Browser toolbar captures the native `WebContentsView` directly (no screen-share prompt) so you can draw pen, box, or text marks and drop the PNG into the active agent's prompt.
+- **Local agent automation and handoff** — the app serves an owner-only local IPC socket (`~/.rove/desktop-browser.sock`, or a named pipe on Windows; override via `ROVE_DESKTOP_BROWSER_SOCKET_PATH`) for `rove api web <tab|nav|snap|batch|eval|fetch|handoff>`. Agents in the same workspace can take compact accessibility snapshots (`snap --interactive --root @eN`), navigate, evaluate JS, run multi-step batches, fetch using the live session's cookies, and hand a live logged-in tab back and forth with the human (`tab handoff <id>` or the toolbar's **Hand to agent** / **Agent · Take control** button). See [Side-panel browser and previews](BROWSER.md) for the full browser, markup, and proxy workflow.
 
 In browser-only `rove --web` mode (outside Electron), the side panel falls back gracefully to the existing `<iframe>` view and frame probe.
 
@@ -156,12 +171,19 @@ The renderer keeps `contextIsolation` and `sandbox` on with `nodeIntegration` of
 
 ## Chords
 
-The app adds no Rove chords — the page's keybindings are the keybindings, and the
-menu carries only the platform's own (⌘Q, ⌘W, ⌘R, ⌘±, ⌘M). On macOS, ⌘W or the
-red button closes the window only: the app stays in the Dock with its bridge
-running, and a Dock click brings the window back. ⌘Q quits and stops the bridge
-it started. On Windows and Linux, closing the last window quits. The daemon is
-shared with the TUI and keeps running either way.
+The desktop app uses the same keybindings as the web page, with one macOS change:
+every single-press `ctrl+<key>` chord becomes `cmd+<key>`. That means `cmd+w`
+closes a tab or split instead of the window ([Keybindings](KEYBINDINGS.md#rove-desktop-on-macos)).
+
+On macOS, the menu keeps ⌘Q, ⌘R, ⌘M, and full screen. **Close Window** uses
+⌘⇧W, and the View menu's zoom items have no shortcut. Pressing ⌘⇧W or clicking
+the red button closes only the window: the app stays in the Dock with its bridge
+running, and clicking the Dock icon brings the window back. ⌘Q quits the app and
+stops the bridge it started.
+
+On Windows and Linux, the menu keeps the standard platform shortcuts (including
+Ctrl± for zoom), and closing the last window quits the app. Either way, the
+daemon is shared with the TUI and keeps running.
 
 ## Native terminal preview on macOS
 

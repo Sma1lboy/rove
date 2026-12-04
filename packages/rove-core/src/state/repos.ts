@@ -126,6 +126,20 @@ export function getDisabledEngineIds(): readonly string[] {
   return raw.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
 }
 
+export function getEngineOrder(): readonly string[] {
+  const raw = loadStateFile().engineOrder
+  if (!Array.isArray(raw)) return []
+  return raw.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+}
+
+export function inEngineOrder<T>(items: readonly T[], order: readonly string[], idOf: (item: T) => string): T[] {
+  const rank = (item: T) => {
+    const at = order.indexOf(idOf(item))
+    return at < 0 ? order.length : at
+  }
+  return [...items].sort((a, b) => rank(a) - rank(b))
+}
+
 export type AddResult = {
   added: boolean
   path: string

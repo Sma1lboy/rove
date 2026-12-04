@@ -16,21 +16,25 @@ interface Message {
 
 export function ExternalMessagePane(props: {
   taskId: string
+  stamp: string
   rpc: DaemonRpcClient
   focused: boolean
   fallback: ReactNode
 }): ReactNode {
   const { theme } = useTheme()
   const t = useT()
-  const [message, setMessage] = useState<Message | "none" | null>(null)
+  const [thread, setThread] = useState<{ id: string; messages: readonly Message[] } | "none" | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the row's title changes when a message joins it
   useEffect(() => {
-    setMessage(null)
     props.rpc
       .request("inbox.message", { id: props.taskId })
-      .then((reply) => setMessage(reply as Message))
-      .catch(() => setMessage("none"))
-  }, [props.taskId, props.rpc])
-  const shown = message !== null && message !== "none"
+      .then((reply) => {
+        const r = reply as Message & { messages?: readonly Message[] }
+        setThread({ id: props.taskId, messages: [...(r.messages ?? [r])].reverse() })
+      })
+      .catch(() => setThread("none"))
+  }, [props.taskId, props.rpc, props.stamp])
+  const shown = thread !== null && thread !== "none" && thread.id === props.taskId
 
   const toAgent = (): void => void props.rpc.request("inbox.toAgent", { id: props.taskId }).catch(() => {})
   useBindings(() => ({
@@ -38,16 +42,18 @@ export function ExternalMessagePane(props: {
     bindings: bindByIds({ "workspace.reopenSession": toAgent }),
   }))
 
-  if (message === null) return <box flexGrow={1} />
-  if (message === "none") return props.fallback
+  if (thread === "none") return props.fallback
+  if (!shown) return <box flexGrow={1} />
   return (
     <box flexGrow={1} flexDirection="column" paddingLeft={2} paddingRight={2} paddingTop={1}>
-      <text>
-        <span fg={theme.primary}>{message.from}</span>
-        <span fg={theme.textMuted}> {new Date(message.at).toLocaleString()}</span>
-      </text>
+      <text fg={theme.primary}>{thread.messages[0]?.from}</text>
       <scrollbox flexGrow={1} paddingTop={1}>
-        <MarkdownText content={message.text} />
+        {thread.messages.map((message) => (
+          <box key={message.at} flexDirection="column" paddingBottom={1}>
+            <text fg={theme.textMuted}>{new Date(message.at).toLocaleString()}</text>
+            <MarkdownText content={message.text} />
+          </box>
+        ))}
       </scrollbox>
       <text
         fg={theme.info}

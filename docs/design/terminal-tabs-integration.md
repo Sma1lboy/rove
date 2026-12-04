@@ -41,7 +41,7 @@ A `useTabSpawn` hook would return roughly: `pinSession`, `engineTabSpawnRef`, `a
 
 ### 2. Keybindings wiring
 
-The `useBindings` blocks that wire `chat.tab.new`, `chat.tab.chooseEngine`, `chat.tab.close`, etc. could be moved to a `useTerminalTabsBindings` hook.
+The `useBindings` blocks that wire `chat.tab.new`, `chat.tab.close`, etc. could be moved to a `useTerminalTabsBindings` hook.
 
 The problem is the parameter surface: it would need `state`, `update`, `requestNewChat`, `requestRename`, `tabClose.closeActive`, the preferred-vendor resolver, and several props. That is not a state boundary; it is just moving a parameter list into another file.
 

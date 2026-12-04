@@ -93,3 +93,9 @@ test("one relay agent per home: a live holder keeps it, a dead one's claim is ta
   writeFileSync(join(dir, "relay-agent.pid"), String(dead))
   expect(claimRelay(dir, process.pid)).toBe(true)
 })
+
+test("a claim left by a crashed bridge is taken over when its pid now belongs to another process", () => {
+  const dir = mkdtempSync(join(tmpdir(), "rove-relay-claim-"))
+  writeFileSync(join(dir, "relay-agent.pid"), `${process.ppid}\nMon Jan  1 00:00:00 2024`)
+  expect(claimRelay(dir, process.pid)).toBe(true)
+})

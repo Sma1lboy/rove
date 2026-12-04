@@ -1,17 +1,18 @@
 import { useEffect } from "react"
 import { chordCandidates } from "./chord.ts"
 import { type WebCommand, allCommands, appliesOn, currentSurface, registerCommands, specificity } from "./commands.ts"
+import { MAC_DESKTOP } from "./desktop-browser.ts"
 import { TextDialog } from "./dialogs.tsx"
 import { openHelp } from "./help-view.tsx"
 import { t } from "./i18n/index.ts"
 import { dismissEpisode, openRoutineEpisode } from "./inbox-open.ts"
 import { isRoutineState, nextAttention } from "./inbox.ts"
 import type { AppModel } from "./model.ts"
-import { NewChatDialog } from "./new-chat-dialog.tsx"
 import { focusPane } from "./pane-focus.ts"
 import { tabLabel } from "./rail.ts"
 import { isSplit } from "./split-model.ts"
-import { dialog, page, toast } from "./ui.ts"
+import { openTab } from "./task-dialogs.tsx"
+import { dialog, openNewSessionFor, page, toast } from "./ui.ts"
 
 export function typingInField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -55,6 +56,8 @@ function renameTab(model: AppModel): void {
 }
 
 const inTask = (model: AppModel): boolean => !!model.selection.get().taskId
+const selectedRow = (model: AppModel) =>
+  model.tasks.get()?.tasks.find((task) => task.id === model.selection.get().taskId)
 const hasTabs = (model: AppModel): boolean => tabsOf(model).length > 0
 const unsplit = (model: AppModel): boolean => {
   const { tabs, at } = current(model)
@@ -65,15 +68,10 @@ const COMMANDS: readonly WebCommand[] = [
   { id: "help.open", chords: ["f1"], prefix: false, run: openHelp },
   { id: "focus.next", chords: ["f4"], prefix: false, run: () => focusPane(1) },
   {
-    id: "chat.tab.chooseEngine",
-    chords: ["ctrl+e"],
+    id: "chat.tab.new",
+    chords: ["ctrl+t"],
     prefix: false,
-    surface: "workspace",
-    live: inTask,
-    run: (model) => {
-      const { taskId } = model.selection.get()
-      if (taskId) dialog.set(<NewChatDialog model={model} taskId={taskId} />)
-    },
+    run: (model) => openNewSessionFor(selectedRow(model)),
   },
   { id: "chat.tab.rename", chords: ["f2"], prefix: false, surface: "workspace", live: unsplit, run: renameTab },
   {
@@ -114,7 +112,8 @@ registerCommands(() => COMMANDS)
 export function useWorkspaceKeys(model: AppModel): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (dialog.get() || typingInField(e.target)) return
+      const typing = typingInField(e.target)
+      if (dialog.get() || (typing && !(MAC_DESKTOP && e.metaKey))) return
       const open = page.get()
       if (open === "worktrees") return
       const surface = currentSurface() ?? (inTask(model) ? "workspace" : "sidebar")
@@ -132,7 +131,7 @@ export function useWorkspaceKeys(model: AppModel): void {
       ) {
         e.preventDefault()
         e.stopPropagation()
-        dialog.set(<NewChatDialog model={model} taskId={taskNow} />)
+        void openTab(model, taskNow, { kind: "engine" }).catch((err) => toast(String(err), "error"))
         return
       }
       const candidates = chordCandidates(e)
@@ -143,7 +142,7 @@ export function useWorkspaceKeys(model: AppModel): void {
             !c.native &&
             c.chords.some((chord) => candidates.includes(chord)) &&
             appliesOn(c, surface) &&
-            !(open && c.surface) &&
+            !((open || typing) && c.surface) &&
             c.live?.(model) !== false,
         )
         .sort((a, b) => specificity(a, surface) - specificity(b, surface))[0]

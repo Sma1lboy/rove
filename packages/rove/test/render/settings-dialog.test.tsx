@@ -79,7 +79,7 @@ describe("SettingsDialog", () => {
     expect(text).toMatch(/Claude\s+● .*available/)
     expect(text).toContain("Engine integrations")
     text = await press("j")
-    expect(text).toContain("Routing by depth: a task says how deep the work is")
+    expect(text).toContain("Routing by depth: a session says how deep the work is")
     expect(text).toContain("swift      Claude · sonnet · engine default")
     text = await press("j")
     expect(text).toContain("Kanban and Issues are first-party mods")
@@ -128,7 +128,7 @@ describe("SettingsDialog", () => {
     })
     const { frame, mockInput } = h
     await pressTimes(h, "k", 1)
-    expect(await frame()).toContain("[ ] Remote projects")
+    expect(await frame()).toContain("[ ] Remote workspaces")
 
     mkdirSync(join(home, ".config", "rove"), { recursive: true })
     writeFileSync(join(home, ".config", "rove", "state.json"), JSON.stringify({ "experimental.remoteProjects": true }))
@@ -137,6 +137,6 @@ describe("SettingsDialog", () => {
     act(() => mockInput.pressEnter())
     const text = await frame()
     expect(text).toContain("Reloaded: 1 changed.")
-    expect(text).toContain("[x] Remote projects")
+    expect(text).toContain("[x] Remote workspaces")
   })
 })

@@ -2,11 +2,15 @@ import { useEffect } from "react"
 import type { AppModel } from "./model.ts"
 import { useCrossTaskNotices } from "./notify.ts"
 import {
+  UI_FONT_SIZE,
   cssVars,
   fontFamilyFor,
   monoFontStack,
   paletteFor,
+  resolveFontFamily,
+  sansFontStack,
   terminalFontFamily,
+  terminalFontSize,
   terminalFontStack,
   terminalTheme,
   themeFor,
@@ -59,16 +63,22 @@ export function usePrefsApply(model: AppModel): void {
     const themeName = themeFor(state.prefs, mode)
     const shown = preview?.shownIn ?? mode
     const palette = preview ? preview[shown] : paletteFor(state.themes, themeName, mode)
-    const fontFamily = preview ? (preview.fontFamily ?? null) : fontFamilyFor(state.themes, themeName)
+    const themeFont = preview ? (preview.fontFamily ?? null) : fontFamilyFor(state.themes, themeName)
+    const monoFont = resolveFontFamily(state.prefs.monoFont, themeFont)
+    const uiFont = resolveFontFamily(state.prefs.uiFont, null)
     const vars = palette ? cssVars(palette, state.prefs) : {}
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value)
-    if (fontFamily) root.style.setProperty("--mono", monoFontStack(fontFamily))
+    if (monoFont) root.style.setProperty("--mono", monoFontStack(monoFont))
     else root.style.removeProperty("--mono")
+    if (uiFont) root.style.setProperty("--sans", sansFontStack(uiFont))
+    else root.style.removeProperty("--sans")
     applyThemePackage(root, preview && preview.name !== themeName ? null : pack, vars)
     root.style.colorScheme = shown
     for (const key of ATTRS) root.dataset[key] = String(state.prefs[key])
     terminalTheme.set(palette ? xtermTheme(palette) : null)
-    terminalFontFamily.set(fontFamily ? terminalFontStack(fontFamily) : null)
+    terminalFontFamily.set(monoFont ? terminalFontStack(monoFont) : null)
+    terminalFontSize.set(state.prefs.termFontSize)
+    root.style.setProperty("--fs-shift", `${state.prefs.uiFontSize - UI_FONT_SIZE}px`)
     let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
     if (!meta) {
       meta = document.createElement("meta")

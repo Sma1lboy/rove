@@ -3,7 +3,6 @@ import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts
 import type { HookTabState } from "../../tui/workspace/turn-state-merge"
 import type { EngineExit, UsageLimit } from "../panes/terminal/engine-exit-banner"
 import { useEngineExit } from "./use-engine-exit"
-import type { NewChatPreset } from "./use-tab-dialogs"
 import { useUsageLimit } from "./use-usage-limit"
 
 export function useTabNotices(io: {
@@ -11,7 +10,8 @@ export function useTabNotices(io: {
   readonly tab: TerminalTab
   readonly hook: HookTabState | undefined
   readonly retry: () => void
-  readonly requestNewChat: (preset?: NewChatPreset) => void
+  readonly requestContinue: () => void
+  readonly requestNewTask: () => void
   readonly onOpenSettings?: (section: SectionId) => void
 }): { readonly engineExit: EngineExit | undefined; readonly usageLimit: UsageLimit | undefined } {
   const engineExit = useEngineExit(io)

@@ -19,7 +19,7 @@ import type { DaemonEventBus } from "./event-bus.ts"
 import { GatesStore, defaultGatesStorePath } from "./gates-store.ts"
 import { IssuesStore, defaultIssuesStorePath } from "./issues-store.ts"
 import { NotesStore, defaultNotesStorePath } from "./notes-store.ts"
-import { defaultDeliveriesPath, defaultRowTokensPath } from "./paths.ts"
+import { defaultDeliveriesPath, defaultDispatchesPath, defaultRowTokensPath } from "./paths.ts"
 import { PendingStartsStore, defaultPendingStartsPath } from "./pending-starts-store.ts"
 import { QuotaUsageCache } from "./quota-usage-cache.ts"
 import { RowTokenStore } from "./row-tokens.ts"
@@ -83,6 +83,14 @@ export async function initDaemonStores(
   const tabs = new TabsStore(runtime.tabsPersistence, bus)
   tabs.init()
   tabs.sweep((taskId) => orch.getTask(taskId) !== undefined, orch.listTasks().length > 0)
+  const listIfTabbed = (taskId: string): void => {
+    if (!orch.getTask(taskId)?.worktreeOnly || !tabs.get(taskId).state?.tabs.length) return
+    orch.setWorktreeOnly(taskId, false).catch((err) => logDaemonError("worktree-only", err))
+  }
+  for (const task of orch.listTasks()) listIfTabbed(task.id)
+  bus.onPublish((event) => {
+    if (event.channel === "tabs.changed") listIfTabbed((event.payload as { taskId: string }).taskId)
+  })
   await orch
     .settleProjectRows((taskId) => (tabs.get(taskId).state?.tabs.length ?? 0) > 0)
     .catch((err) => logDaemonError("project-rows", err))
@@ -139,7 +147,7 @@ export async function initDaemonStores(
     engineEvents,
     rowTokens,
     tabs,
-    dispatches: new DispatchLedger(bus),
+    dispatches: new DispatchLedger(bus, undefined, defaultDispatchesPath(homeDir)),
     aliases,
     pendingStarts,
     gateway,
@@ -150,6 +158,6 @@ export async function closeDaemonStores(stores: DaemonStores): Promise<void> {
   stores.activity.close()
   stores.rowTokens.close()
   stores.tabs.flush()
-  stores.dispatches.close()
+  await stores.dispatches.close()
   await stores.gateway.close()
 }

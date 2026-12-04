@@ -192,6 +192,9 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   const withAnswers = owed ? `${owed.text}\n\n${plain}` : plain
   const expectReport = ctx.args.bool("expect-report") === true
   const pinnedTab = tab ? { tabId: tab } : {}
+  const armed = expectReport || res.task.requireReport === true
+  const self = armed ? await ownSession(daemon).catch(() => null) : null
+  const sender = self ? { fromTaskId: self.taskId, fromTabId: self.tabId } : {}
   const admit = ctx.args.bool("if-runnable")
     ? await daemon.request<AdmitReply>("send.admit", {
         taskId,
@@ -199,6 +202,7 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
         ...(respawn ? { respawn } : {}),
         expectReport,
         promptHead: prompt,
+        ...sender,
       })
     : undefined
   if (admit?.skipped) {
@@ -209,12 +213,17 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
     })
   }
   const claimId = admit?.claimId
-  const armed = expectReport || res.task.requireReport === true
   const deliveryId = admit
     ? admit.deliveryId
     : armed
-      ? (await daemon.request<{ deliveryId: string }>("delivery.arm", { taskId, ...pinnedTab, promptHead: prompt }))
-          .deliveryId
+      ? (
+          await daemon.request<{ deliveryId: string }>("delivery.arm", {
+            taskId,
+            ...pinnedTab,
+            promptHead: prompt,
+            ...sender,
+          })
+        ).deliveryId
       : undefined
   const text = deliveryId ? `${withAnswers}\n\n${deliveryFooter(deliveryId, roveApiInvocation())}` : withAnswers
   const settle = async (delivered: boolean, session?: string): Promise<void> => {

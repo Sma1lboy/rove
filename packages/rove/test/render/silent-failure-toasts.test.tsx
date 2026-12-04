@@ -118,13 +118,13 @@ test("kanban: a project whose issue read rejects keeps its slot, says why, and t
   expect(first).toContain("✕")
   expect(first).toContain("Couldn't read stories for")
 
-  expect(first).toContain("Couldn't read this project's stories")
+  expect(first).toContain("Couldn't read this workspace's stories")
   expect(first).toContain("Unterminated string")
 
   mockInput.pressTab()
   const second = await frameShowing(frame, ["story-1"])
   expect(second).toContain("story-1")
-  expect(second).not.toContain("Couldn't read this project's stories")
+  expect(second).not.toContain("Couldn't read this workspace's stories")
 }, 15_000)
 
 function failFirstSpawn() {

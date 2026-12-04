@@ -1,10 +1,10 @@
 export const en = {
   title: "Kanban",
-  hint: "tab project · ←↓↑→ card · enter detail · n new · d delete · r refresh · esc close",
+  hint: "tab workspace · ←↓↑→ card · enter detail · n new · d delete · r refresh · esc close",
   loading: "Loading issues…",
-  noRepos: "No projects yet — add one with `rove add <path>`, or file a story with `rove api issue-create`.",
+  noRepos: "No workspaces yet — add one with `rove add <path>`, or file a story with `rove api issue-create`.",
   empty: "No issues — agents file them via `rove api issue-create`.",
-  readFailed: "Couldn't read this project's stories: {error}. Run `rove doctor`, then reopen Kanban.",
+  readFailed: "Couldn't read this workspace's stories: {error}. Run `rove doctor`, then reopen Kanban.",
   readFailedToast: "Couldn't read stories for {repo}: {error}",
   columnEmpty: "No cards",
   column: {
@@ -36,8 +36,8 @@ export const en = {
     engine: "ENGINE",
     workspace: "WORKSPACE",
     placement: {
-      worktree: "New worktree task — its own workspace",
-      project: "Project checkout — a new chattab, no worktree",
+      worktree: "New worktree session — its own checkout",
+      project: "Workspace checkout — a new chattab, no worktree",
     },
     jumpLabel: "AFTER START",
     jump: {
@@ -60,23 +60,23 @@ export const en = {
   },
   confirmDelete: {
     title: "Delete story #{id}?",
-    body: "“{title}” will be removed from the tracker. A linked task, branch, or worktree is left untouched.",
+    body: "“{title}” will be removed from the tracker. A linked session, branch, or worktree is left untouched.",
   },
   deleteFailed: "Couldn't delete story #{id}: {error}",
   createFailed: "Couldn't create the story: {error}",
   updateFailed: "Couldn't save story #{id}: {error}",
   statusFailed: "Story #{id} stays in its old column: {error}",
-  linkFailed: "Story #{id} isn't linked to its task: {error}",
+  linkFailed: "Story #{id} isn't linked to its session: {error}",
   unlinkFailed: "Story #{id} is still linked: {error}",
 }
 
 export const zh: typeof en = {
   title: "看板",
-  hint: "tab 切项目 · ←↓↑→ 选卡片 · enter 详情 · n 新建 · d 删除 · r 刷新 · esc 关闭",
+  hint: "tab 切工作区 · ←↓↑→ 选卡片 · enter 详情 · n 新建 · d 删除 · r 刷新 · esc 关闭",
   loading: "正在加载 issues…",
-  noRepos: "还没有项目——用 `rove add <路径>` 添加一个，或用 `rove api issue-create` 创建一个 story。",
+  noRepos: "还没有工作区——用 `rove add <路径>` 添加一个，或用 `rove api issue-create` 创建一个 story。",
   empty: "暂无 issue——agent 可通过 `rove api issue-create` 创建。",
-  readFailed: "读取该项目的 story 失败：{error}。请运行 `rove doctor`，再重新打开看板。",
+  readFailed: "读取该工作区的 story 失败：{error}。请运行 `rove doctor`，再重新打开看板。",
   readFailedToast: "读取 {repo} 的 story 失败：{error}",
   columnEmpty: "暂无卡片",
   column: {
@@ -108,8 +108,8 @@ export const zh: typeof en = {
     engine: "引擎",
     workspace: "工作区",
     placement: {
-      worktree: "新建 worktree 任务——独立工作区",
-      project: "项目主目录——新开 chattab,不建 worktree",
+      worktree: "新建 worktree 会话——独立目录",
+      project: "工作区主目录——新开 chattab,不建 worktree",
     },
     jumpLabel: "启动后",
     jump: {
@@ -131,12 +131,12 @@ export const zh: typeof en = {
   },
   confirmDelete: {
     title: "删除 story #{id}?",
-    body: "「{title}」将从 tracker 中移除。已关联的任务、分支、worktree 不受影响。",
+    body: "「{title}」将从 tracker 中移除。已关联的会话、分支、worktree 不受影响。",
   },
   deleteFailed: "删除 story #{id} 失败：{error}",
   createFailed: "创建 story 失败：{error}",
   updateFailed: "保存 story #{id} 失败：{error}",
   statusFailed: "Story #{id} 仍留在原来的列：{error}",
-  linkFailed: "Story #{id} 未能关联到它的任务：{error}",
+  linkFailed: "Story #{id} 未能关联到它的会话：{error}",
   unlinkFailed: "Story #{id} 仍处于关联状态：{error}",
 }

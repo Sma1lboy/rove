@@ -1,3 +1,4 @@
+import { modRailRows } from "@sma1lboy/rove-core/lib/mods-core.ts"
 import { CompareView } from "./compare-view.tsx"
 import { t } from "./i18n/index.ts"
 import { IssuesView } from "./issues-view.tsx"
@@ -10,7 +11,7 @@ import { useCopy } from "./pages-kit.ts"
 import { RoutinesView } from "./routines-view.tsx"
 import { SessionsView } from "./sessions-view.tsx"
 import { useStore } from "./store.ts"
-import { type PageId, page } from "./ui.ts"
+import { type PageId, modFocus, page } from "./ui.ts"
 import { RAIL_NAV } from "./ui/page.ts"
 import { RailNavRow } from "./ui/rail-nav.tsx"
 import { UpdateView } from "./update-view.tsx"
@@ -33,15 +34,29 @@ const NAV: readonly NavItem[] = [
 export function usePageNav(model: AppModel): { id: string; label: string; active: boolean; onOpen: () => void }[] {
   const { nav } = useCopy()
   const open = useStore(page)
-  const hasMods = useStore(model.mods).length > 0
+  const focus = useStore(modFocus)
   const installed = useStore(model.installedMods)
-  const shown = NAV.filter((item) => !item.mod || installed.has(item.mod))
-  return [...shown, ...(hasMods ? [MODS_NAV] : [])].map((item) => ({
-    id: item.id,
-    label: nav[item.label],
-    active: open === item.id,
-    onOpen: () => openPage(item.id),
-  }))
+  const mods = modRailRows(useStore(model.mods))
+  const focused = mods.some((mod) => mod.plugin === focus)
+  const openMods = (plugin: string | null) => () => {
+    modFocus.set(plugin)
+    openPage("mods")
+  }
+  return [
+    ...NAV.filter((item) => !item.mod || installed.has(item.mod)).map((item) => ({
+      id: item.id,
+      label: nav[item.label],
+      active: open === item.id,
+      onOpen: () => openPage(item.id),
+    })),
+    ...mods.map((mod) => ({
+      id: `mod:${mod.plugin}`,
+      label: mod.name,
+      active: open === "mods" && focus === mod.plugin,
+      onOpen: openMods(mod.plugin),
+    })),
+    { id: MODS_NAV.id, label: nav[MODS_NAV.label], active: open === "mods" && !focused, onOpen: openMods(null) },
+  ]
 }
 
 export function PageNav({ model }: { model: AppModel }) {

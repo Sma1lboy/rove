@@ -1,5 +1,4 @@
 import { bindByIds } from "@sma1lboy/rove-client/keys/keybindings.ts"
-import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { SHELL_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { initialShellTabs, openCommandTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
@@ -7,13 +6,11 @@ import { DEFAULT_TASK_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/ta
 /** @jsxImportSource @opentui/react */
 import { type ReactNode, useEffect } from "react"
 import { defaultShell } from "../../tui/panes/terminal/pty-types"
-import { NewChatDialog } from "../component/new-chat-dialog"
 import { useOptionalKV } from "../context/kv"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
 import { useLatest } from "../lib/use-latest"
-import { useDialog } from "../ui/dialog"
 import type { ChildSpawnRequest } from "./quick-fork"
 import {
   knownTabsState,
@@ -29,11 +26,11 @@ export function EmptyWorkspacePane(props: {
   vendor?: VendorId
   command?: string
   onSpawnChild?: (request: ChildSpawnRequest) => void
+  onNewTask?: () => void
 }): ReactNode {
   const { theme } = useTheme()
   const t = useT()
   const kv = useOptionalKV()
-  const dialog = useDialog()
   const vendor = props.vendor ?? DEFAULT_TASK_VENDOR
 
   const reopen = (): void => {
@@ -45,16 +42,10 @@ export function EmptyWorkspacePane(props: {
     )
   }
 
-  const chooseEngine = (): void => {
-    void (async () => {
-      const choice = await NewChatDialog.show(dialog, await availableEngineIds(), vendor, { freshTabOnly: true })
-      if (!choice) return
-      reviveEmptiedTabs(kv, props.taskId, defaultShell(), { vendor: choice.pick, engineCommand: choice.pick })
-    })()
-  }
-
   const startRequestedTab = useLatest((kind: "chat" | "shell" | "continue") => {
-    if (kind !== "shell") chooseEngine()
+    if (kind === "chat")
+      reviveEmptiedTabs(kv, props.taskId, defaultShell(), { vendor, engineCommand: props.command ?? vendor })
+    else if (kind === "continue") props.onNewTask?.()
     else if (props.onSpawnChild) {
       props.onSpawnChild({
         parentTaskId: props.taskId,
@@ -84,7 +75,7 @@ export function EmptyWorkspacePane(props: {
     enabled: props.focused,
     bindings: bindByIds({
       "workspace.reopenSession": reopen,
-      "chat.tab.chooseEngine": chooseEngine,
+      "chat.tab.new": () => props.onNewTask?.(),
     }),
   }))
   const reopensShell = knownTabsState(kv, props.taskId)?.reopenAs?.kind === "command"

@@ -2,12 +2,12 @@ import { type ReactNode, useState } from "react"
 import { chatSidebar, setChatSidebar } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { type Mode, themeFor, themesFor } from "./prefs-theme.ts"
+import { type Mode, fontFamilyFor, resolveFontFamily, themeFor, themesFor } from "./prefs-theme.ts"
 import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
 import { RAIL_GROUPS, RAIL_GROUP_LABEL, type RailGroup, railGroup, setRailGroup } from "./rail-group.ts"
 import { ts } from "./settings-copy.ts"
-import { RunningTitleSample, StatusMarkSample, WorkingBorderSample } from "./settings-preview.tsx"
-import { Choice, Group, Toggle } from "./settings-rows.tsx"
+import { FontSample, RunningTitleSample, StatusMarkSample, WorkingBorderSample } from "./settings-preview.tsx"
+import { Choice, Group, IntRow, TextRow, Toggle } from "./settings-rows.tsx"
 import { ThemeGallery } from "./settings-theme-gallery.tsx"
 import { STATUS_MARKS, type StatusMarkStyle, setStatusMarkStyle, useStatusMarkStyle } from "./status-mark.ts"
 import { useStore } from "./store.ts"
@@ -48,6 +48,55 @@ const STATUS_GLYPHS: readonly Prefs["statusGlyph"][] = ["dots", "moon"]
 type EnumKey = keyof typeof CHOICE_LABEL & PrefKey
 type FlagKey = "taskColors" | "colorblind"
 
+function FontRow(props: {
+  client: AppModel["client"]
+  prefKey: "monoFont" | "uiFont"
+  kind: "mono" | "ui"
+  settingId: string
+  label: string
+  hint: string
+  placeholder: string
+  themeFont: string | null
+}) {
+  const saved = usePrefs().prefs[props.prefKey]
+  return (
+    <TextRow
+      settingId={props.settingId}
+      label={props.label}
+      hint={props.hint}
+      placeholder={props.placeholder}
+      clearLabel={t("settings.appearance.fontClear")}
+      value={saved}
+      sample={(draft) => <FontSample kind={props.kind} family={resolveFontFamily(draft, props.themeFont)} />}
+      onCommit={(next) => void setPref(props.client, props.prefKey, next)}
+    />
+  )
+}
+
+function SizeRow(props: {
+  client: AppModel["client"]
+  prefKey: "termFontSize" | "uiFontSize"
+  hint: string
+  sample?: ReactNode
+}) {
+  const state = usePrefs()
+  const range = state.options[props.prefKey]
+  const bounds = range && "min" in range ? range : { min: 9, max: 32 }
+  return (
+    <IntRow
+      live
+      settingId={`appearance.${props.prefKey}`}
+      label={t(`settings.appearance.${props.prefKey}`)}
+      hint={props.hint}
+      sample={props.sample}
+      value={state.prefs[props.prefKey]}
+      min={bounds.min}
+      max={bounds.max}
+      onCommit={(px) => void setPref(props.client, props.prefKey, px)}
+    />
+  )
+}
+
 export function AppearanceSection({ model }: { model: AppModel }) {
   const { client } = model
   const state = usePrefs()
@@ -59,6 +108,7 @@ export function AppearanceSection({ model }: { model: AppModel }) {
   const auto = state.prefs.themeMode === "auto"
   const [editing, setEditing] = useState<Mode | null>(null)
   const slot: Mode = auto ? (editing ?? shown) : shown
+  const themeFont = fontFamilyFor(state.themes, themeFor(state.prefs, shown))
 
   const choice = (key: EnumKey, label: string, hint?: string, sample?: ReactNode) => (
     <Choice
@@ -113,6 +163,45 @@ export function AppearanceSection({ model }: { model: AppModel }) {
           }
         />
         <ThemePackageNotes model={model} />
+      </Group>
+      <Group title={t("settings.appearance.groupFonts")}>
+        <FontRow
+          client={client}
+          prefKey="monoFont"
+          kind="mono"
+          settingId="appearance.monoFont"
+          label={t("settings.appearance.monoFont")}
+          hint={t("settings.appearance.monoFontNote")}
+          placeholder={
+            themeFont
+              ? t("settings.appearance.fontThemePlaceholder", { font: themeFont })
+              : t("settings.appearance.monoFontPlaceholder")
+          }
+          themeFont={themeFont}
+        />
+        <SizeRow
+          client={client}
+          prefKey="termFontSize"
+          hint={t("settings.appearance.termFontSizeNote")}
+          sample={
+            <FontSample
+              kind="mono"
+              family={resolveFontFamily(state.prefs.monoFont, themeFont)}
+              size={state.prefs.termFontSize}
+            />
+          }
+        />
+        <FontRow
+          client={client}
+          prefKey="uiFont"
+          kind="ui"
+          settingId="appearance.uiFont"
+          label={t("settings.appearance.uiFont")}
+          hint={t("settings.appearance.uiFontNote")}
+          placeholder={t("settings.appearance.uiFontPlaceholder")}
+          themeFont={null}
+        />
+        <SizeRow client={client} prefKey="uiFontSize" hint={t("settings.appearance.uiFontSizeNote")} />
       </Group>
       <Group title={t("settings.appearance.groupColours")}>
         {choice("focusAccent", "general.focusAccent", ts("general.focusAccentHint"))}

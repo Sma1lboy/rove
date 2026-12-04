@@ -1,7 +1,7 @@
 export const en = {
   autoRouting: {
     title: "Auto routing",
-    hint: "Routing by depth: a task says how deep the work is — swift, standard, deep — and this table says which engine, model and reasoning effort that depth runs on. Pick a depth in the new-task dialog (or `rove api add --tier`) and Rove fills those three fields from the row; you still see them and can change them before the task starts. enter (or click) a row to point it somewhere else, with the same picker a task uses. A row whose target cannot start says why here, not at launch.",
+    hint: "Routing by depth: a session says how deep the work is — swift, standard, deep — and this table says which engine, model and reasoning effort that depth runs on. Pick a depth in the new-session dialog (or `rove api add --tier`) and Rove fills those three fields from the row; you still see them and can change them before the session starts. enter (or click) a row to point it somewhere else, with the same picker a session uses. A row whose target cannot start says why here, not at launch.",
     unconfigured:
       "Auto routing is off: a depth has nowhere to route — its engine is blank. Point it somewhere below, or remove the empty autoRouting.<tier>.engine from state.json.",
     engineDefault: "engine default",
@@ -9,9 +9,9 @@ export const en = {
     unavailable: "! unavailable — {reason}",
     classifierTitle: "Classifier",
     classifierHint:
-      "The rows above say what each depth RUNS. This says who CHOOSES one: switch it on and `rove api add --tier auto` reads the task's first message and picks the depth for you. It is off by default, it is never required, and it can never fail a create — no key, no network, a timeout, or an answer it is not confident enough about all leave you on the depth you would have had.",
+      "The rows above say what each depth RUNS. This says who CHOOSES one: switch it on and `rove api add --tier auto` reads the session's first message and picks the depth for you. It is off by default, it is never required, and it can never fail a create — no key, no network, a timeout, or an answer it is not confident enough about all leave you on the depth you would have had.",
     classifierDataFlow:
-      "! Turning the classifier on sends the task's first message to a third party that is NOT the engine vendor you picked — TypeSafe System One for `jev`, or whatever address you point `custom` at. It reads the text before your engine does. Nothing leaves this machine while it is off.",
+      "! Turning the classifier on sends the session's first message to a third party that is NOT the engine vendor you picked — TypeSafe System One for `jev`, or whatever address you point `custom` at. It reads the text before your engine does. Nothing leaves this machine while it is off.",
     classifierLabel: "Choose with",
     classifierOff: "off",
     classifierCustomLabel: "custom",
@@ -24,7 +24,7 @@ export const en = {
     endpointField: "URL",
     endpointInvalidTitle: "Not a URL",
     endpointInvalidBody:
-      "The endpoint has to start with https://, or http:// for a loopback address (127.0.0.1, localhost, ::1) — over a network, plain http would carry the task's first 1,200 characters in cleartext. Leave it empty to clear it.",
+      "The endpoint has to start with https://, or http:// for a loopback address (127.0.0.1, localhost, ::1) — over a network, plain http would carry the session's first 1,200 characters in cleartext. Leave it empty to clear it.",
     thresholdLabel: "Confidence floor",
     thresholdHint: "— below this, the depth is left alone",
     thresholdTitle: "Confidence floor",
@@ -46,7 +46,7 @@ export const en = {
     keyWriteFailedTitle: "Key not saved",
     keyWriteFailedBody:
       "~/.rove/secrets.json could not be written: {reason}. Check directory permissions and disk space, then save again.",
-    keyMissing: "! no key — nothing is chosen and tasks keep their usual depth",
+    keyMissing: "! no key — nothing is chosen and sessions keep their usual depth",
     keyPresentEnv: "● key read from ${env} in this process's environment",
   },
 }
@@ -54,7 +54,7 @@ export const en = {
 export const zh: typeof en = {
   autoRouting: {
     title: "自动路由",
-    hint: "按深度路由：任务说明这活有多深——轻快、标准、深入——这张表说明那一档跑在哪个引擎、哪个模型、哪个推理强度上。在新建任务对话框里选一档（或 `rove api add --tier`），Rove 就照那一行填进这三个字段；任务启动前你仍然看得见、改得了。enter（或点击）某一行，用和任务一样的选择器把它指到别处。目标起不来的行会在这里说明原因，而不是等到启动时才炸。",
+    hint: "按深度路由：会话说明这活有多深——轻快、标准、深入——这张表说明那一档跑在哪个引擎、哪个模型、哪个推理强度上。在新建会话对话框里选一档（或 `rove api add --tier`），Rove 就照那一行填进这三个字段；会话启动前你仍然看得见、改得了。enter（或点击）某一行，用和会话一样的选择器把它指到别处。目标起不来的行会在这里说明原因，而不是等到启动时才炸。",
     unconfigured:
       "自动路由已关闭：有一档无处可去——它的引擎是空的。在下面把它指到某个引擎，或从 state.json 里删掉空的 autoRouting.<tier>.engine。",
     engineDefault: "引擎默认",
@@ -62,9 +62,9 @@ export const zh: typeof en = {
     unavailable: "! 不可用——{reason}",
     classifierTitle: "分类器",
     classifierHint:
-      "上面几行说的是每一档**跑什么**，这里决定**由谁来选**：打开之后，`rove api add --tier auto` 会读任务的第一句话替你选档。默认关着，从来不是必需的，也永远不会让建 task 失败——没 key、断网、超时、或者它自己没把握，都只是让你停在本来就会用的那一档上。",
+      "上面几行说的是每一档**跑什么**，这里决定**由谁来选**：打开之后，`rove api add --tier auto` 会读会话的第一句话替你选档。默认关着，从来不是必需的，也永远不会让建 session 失败——没 key、断网、超时、或者它自己没把握，都只是让你停在本来就会用的那一档上。",
     classifierDataFlow:
-      "! 打开分类器，任务的第一句话会发给一个**不是你选的那个引擎厂商**的第三方——`jev` 是 TypeSafe System One，`custom` 是你自己填的地址。它比你的引擎更早读到这段文字。关着的时候什么都不发。",
+      "! 打开分类器，会话的第一句话会发给一个**不是你选的那个引擎厂商**的第三方——`jev` 是 TypeSafe System One，`custom` 是你自己填的地址。它比你的引擎更早读到这段文字。关着的时候什么都不发。",
     classifierLabel: "选档方式",
     classifierOff: "关",
     classifierCustomLabel: "自定义",
@@ -77,7 +77,7 @@ export const zh: typeof en = {
     endpointField: "URL",
     endpointInvalidTitle: "不是一个 URL",
     endpointInvalidBody:
-      "接口地址要以 https:// 开头；http:// 只在回环地址（127.0.0.1、localhost、::1）上接受——发到网络上的话，明文 http 会把任务的前 1200 个字符原样带走。留空则清除。",
+      "接口地址要以 https:// 开头；http:// 只在回环地址（127.0.0.1、localhost、::1）上接受——发到网络上的话，明文 http 会把会话的前 1200 个字符原样带走。留空则清除。",
     thresholdLabel: "置信度下限",
     thresholdHint: "——低于这个值就不动档位",
     thresholdTitle: "置信度下限",
@@ -98,7 +98,7 @@ export const zh: typeof en = {
       "在 autoRouting.classifierCustomKeyEnv 指定存 key 的变量之前，自定义分类器接口不会收到任何 Authorization 头。先设那个——存在一个没人读的名字下面的 key，只是白白落在盘上。",
     keyWriteFailedTitle: "key 没存下",
     keyWriteFailedBody: "写不了 ~/.rove/secrets.json：{reason}。请检查目录权限和磁盘空间，再次保存。",
-    keyMissing: "! 没有 key——不会替你选档，任务保持原来的档位",
+    keyMissing: "! 没有 key——不会替你选档，会话保持原来的档位",
     keyPresentEnv: "● key 来自本进程环境变量 ${env}",
   },
 }

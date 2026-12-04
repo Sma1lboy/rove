@@ -20,7 +20,7 @@ export const menuClass = (sub = false): string =>
   `menu fixed z-30 flex max-h-[calc(100vh-16px)] ${sub ? "min-w-40" : "min-w-50"} origin-top-left flex-col overflow-y-auto rounded-md border-hairline border-line bg-surface p-1 shadow-popover motion-safe:animate-menu-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
 
 export const menuItemClass = (s: { selected?: boolean; open?: boolean; danger?: boolean }): string =>
-  `flex items-baseline justify-between gap-6 rounded-[calc(var(--radius)-4px)] px-2.5 py-1.25 text-left text-body leading-[inherit] touch:py-2.5 ${
+  `flex items-baseline justify-between gap-6 rounded-[calc(var(--radius)-4px)] px-2.5 py-1.25 text-left text-body leading-[inherit] focus-visible:outline-none touch:py-2.5 ${
     s.danger && s.selected ? "bg-error text-paper" : s.selected || s.open ? "bg-hover" : ""
   } ${s.danger && !s.selected ? "text-error" : ""} ${s.selected ? "forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid" : ""}`
 
@@ -37,6 +37,12 @@ export const TOASTS =
 export const TOAST_WITH_ACTION = "flex cursor-default items-baseline gap-x-3"
 export const TOAST_TEXT = "min-w-0 flex-1"
 export const TOAST_ACTION = "flex-none whitespace-nowrap font-mono"
+const TUCKED = [
+  "",
+  "pointer-fine:tucked:-mb-2 pointer-fine:tucked:max-h-0 pointer-fine:tucked:origin-bottom pointer-fine:tucked:pb-0 pointer-fine:tucked:scale-x-[.95] pointer-fine:tucked:overflow-hidden",
+  "pointer-fine:tucked:-mb-2 pointer-fine:tucked:max-h-0 pointer-fine:tucked:origin-bottom pointer-fine:tucked:pb-0 pointer-fine:tucked:scale-x-[.9] pointer-fine:tucked:overflow-hidden",
+] as const
+export const toastTuckClass = (behind: number): string => TUCKED[Math.min(behind, TUCKED.length - 1)] ?? ""
 export const toastClass = (error: boolean): string =>
   `toast max-w-105 cursor-pointer rounded-sm border-hairline border-line bg-inset px-3 py-1.5 text-left font-sans text-meta normal-nums wrap-anywhere ${error ? "text-error" : "text-ink"} motion-safe:animate-rise-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
 

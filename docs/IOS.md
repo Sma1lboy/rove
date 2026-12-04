@@ -132,7 +132,7 @@ JSON text frames over one WebSocket. Request `{"id": 1, "op": "tasks.list", "arg
 | `term.detach` | `stream` | `{}` |
 | `term.ack` | `stream`, `chars` | `{}`: for a stream attached with `acks: true`, the base64 chars of `term.data` / `term.reset` the client has parsed. Past ~1 MB unacked the bridge stops sending that stream's output; once all of it is acked it pushes `term.reset {stream, replay}` (reset the terminal, write the replay). Keeps Ctrl+C on a flood instant; without `acks` output flows as before. |
 | `term.revive` | `taskId`, `tabId` | `{revived, resumed}`: `tab-revive` for the tab `term.attach` would open (a viewport tab revives the session it shows); a running tab answers `revived: false`. Attach again afterwards. |
-| `diff.files` | `taskId` | `{base, files: [{path, status, added, deleted, scope}]}` |
+| `diff.files` | `taskId` | `{base, files: [{path, status, added, deleted, scope, committed?}]}`: one entry per path; a file committed on the branch and edited again is one `working` entry whose `committed: {status, added, deleted}` is the branch side |
 | `diff.file` | `taskId`, `path`, `scope` (`working`, `branch` or `task`: commits and uncommitted work since the base) | `{kind, text?, message?}` |
 | `files.list` | `taskId` | `{files, truncated, root?}` (tracked + untracked, not ignored). `root` = the worktree's absolute path, absent for a task on another machine |
 | `file.read` | `taskId`, `path` | `{path, mime, size, base64}` (markdown, HTML, SVG, image or PDF, at most 5 MB, confined to the worktree) |
@@ -328,6 +328,7 @@ Area ops live in `packages/rove-bridge/src/ops/` (one table per area, merged in 
 | `engines.settings` | — | engine registry + `detectEngineStatuses` + `engineIntegrations` + state.json switches | — |
 | `engine.setEnabled` | `id`, `enabled` | state.json `disabledEngineIds` (+ `defaultVendor` hand-off) | yes |
 | `engine.setDefault` | `id` | state.json `defaultVendor` | yes |
+| `engine.setOrder` | `ids` (engine ids, first to last; unlisted ones follow) | state.json `engineOrder`; `engines.list` and `engines.settings` return engines in it | yes |
 | `engine.rename` | `id`, `name` | state.json `engineName.<id>` | yes |
 | `engine.setIcon` | `id`, `image` (PNG data URL, blank clears) | state.json `engineIcon.<id>`; `engines.list` returns it as `icon.image` | yes |
 | `engine.reset` | `id` | state.json `engineCommand`/`engineName`/`engineProtocol`/`customEngineIds` | yes |

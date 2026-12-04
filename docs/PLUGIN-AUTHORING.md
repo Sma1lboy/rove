@@ -82,8 +82,8 @@ example already linked (`packages/rove-harness/e2e/films/`), so what
 you see is where your plugin actually shows up.
 
 ![task-board](./assets/plugins/task-board.gif)
-*`[[panes]]` — the pane is offered in the `ctrl+e` picker under its declared
-title, splits in beside the engine, and redraws when a task is created from
+*`[[panes]]` — the pane opens under its declared title from a user
+keybinding, splits in beside the engine, and redraws when a task is created from
 outside the TUI: it is subscribed to `task.snapshot`, not polling.*
 
 ![contrib-engine](./assets/plugins/contrib-engine.gif)
@@ -472,8 +472,6 @@ export default function page(host) {
 
 ## Interaction surfaces
 
-- **ctrl+e picker**: every enabled plugin's panes are listed by title;
-  picking one opens it with your declared placement.
 - **User keybindings**: users bind chords themselves in
   `~/.rove/settings/keybindings.yaml`:
   `plugins: { ctrl+b: pane:you.example.board, f6: action:you.example.greet }`.
@@ -498,8 +496,8 @@ export default function page(host) {
   adapter in Rove itself; render those surfaces yourself via `[[panes]]`.
 - **Task-row tokens**: put one short label on a task's sidebar/board row —
   see [below](#task-row-tokens).
-- **Mods**: a `[mod]` process draws panes of boxes, text and buttons on the
-  rail's Mods page, natively in both the TUI and the web — see
+- **Mods**: a `[mod]` process draws panes of boxes, text and buttons on its
+  own rail page, natively in both the TUI and the web — see
   [below](#mods).
 - **Host input dialog**: `rove api prompt --title "…"` (SDK: `promptUser()`)
   pops the standard input dialog in every attached TUI and web page and
@@ -622,14 +620,15 @@ draw()
 ```
 
 Call `mod.pane(id, title, tree)` whenever your state changes and
-`mod.close(id)` to remove a pane. The rail shows a **Mods** row while any mod
-has a pane open; the page lists every pane with its title and plugin id.
+`mod.close(id)` to remove a pane. While a mod has a pane open, the rail
+lists it under the manifest's `name`; its page lists its panes by title. The
+row appears and goes without a restart or a page reload.
 
 **Elements** (the whole vocabulary, so every client can draw every tree):
 
 | element | props |
 |---|---|
-| `box` | `direction` `"row"`/`"column"` (default column), `gap`, `padding` (steps 0–3: cells in the TUI, a px scale in the web), `border`, `children` |
+| `box` | `direction` `"row"`/`"column"` (default column), `gap`, `padding` (steps 0–3: cells in the TUI, where a cell is twice as tall as wide so vertical padding is half the step; a px scale in the web), `border`, `grow` (share the parent's free room with its other growing siblings: equal columns in a row), `children` |
 | `text` | `text`, `tone`, `bold` |
 | `button` | `key` (unique in the tree), `label` (≤40 chars), `tone` |
 | `input` | `key` (unique, shared with buttons), `placeholder`, `value` — one line; Enter submits its text |
@@ -643,7 +642,7 @@ whole: the last good tree stays on screen and the reason goes to
 An `input` keeps what the user types until they press Enter; then its text
 reaches the field's `onSubmit` (SDK: `Input({ key, placeholder, onSubmit })`)
 and the field empties. Draw it with a new `value` to replace what it holds.
-On the Mods page, while a field has focus, letters are typing: only `↑`/`↓`,
+On a mod's page, while a field has focus, letters are typing: only `↑`/`↓`,
 `tab` and `esc` stay page keys.
 
 **Plugin events** reach a running mod directly, with the same envelope an

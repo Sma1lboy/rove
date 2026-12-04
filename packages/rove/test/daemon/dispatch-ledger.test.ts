@@ -1,3 +1,6 @@
+import { mkdtempSync, readdirSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { DispatchLedger, type DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/dispatch-ledger"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -67,6 +70,37 @@ describe("dispatch ledger", () => {
     expect(ledger.list().rows[0]?.status).toBe("working")
     relay({})
     expect(ledger.list().rows[0]?.status).toBe("done")
+  })
+
+  it("an in-flight row outlives a daemon restart and still follows its worker to done", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "rove-dispatches-")), "dispatches.json")
+    const before = new DispatchLedger(new DaemonEventBus(), () => 1_000, path)
+    before.record({ ...send, to: { taskId: "w", tabId: "tab-1" }, delivered: true })
+    await before.close()
+
+    const bus = new DaemonEventBus()
+    const after = new DispatchLedger(bus, () => 2_000, path)
+    expect(after.list().rows.map((r) => [r.id, r.status])).toEqual([["x-1", "delivered"]])
+    bus.publish("engine-state", { taskId: "w", tabId: "tab-1", state: "running", at: 2_000 } as never)
+    bus.publish("engine-state", { taskId: "w", tabId: "tab-1", state: "turn_complete", at: 2_001 } as never)
+    const later = after.record({ ...send, to: { taskId: "v", tabId: "tab-1" }, delivered: true })
+    expect(after.list().rows.map((r) => [r.id, r.status])).toEqual([
+      ["x-1", "done"],
+      [later.id, "delivered"],
+    ])
+    expect(later.id).not.toBe("x-1")
+    expect(after.list().rev).toBeGreaterThan(before.list().rev)
+    await after.close()
+  })
+
+  it("a ledger file that cannot be parsed is kept beside the new one", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-dispatches-corrupt-"))
+    const path = join(dir, "dispatches.json")
+    writeFileSync(path, '{"rows":[')
+    const ledger = new DispatchLedger(new DaemonEventBus(), () => 1_000, path)
+    expect(ledger.list().rows).toEqual([])
+    await ledger.close()
+    expect(readdirSync(dir).filter((name) => name.startsWith("dispatches.json.corrupt-"))).toHaveLength(1)
   })
 
   describe("an in-flight row nothing moves", () => {

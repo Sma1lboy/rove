@@ -22,8 +22,12 @@ export class InboxMessageStore {
     }
   }
 
-  async get(id: string): Promise<InboxMessage | undefined> {
-    return (await this.#list()).find((m) => m.id === id)
+  async thread(id: string): Promise<InboxMessage[]> {
+    return (await this.#list()).filter((m) => m.id === id).reverse()
+  }
+
+  async threadsFrom(from: string): Promise<string[]> {
+    return [...new Set((await this.#list()).filter((m) => m.from === from).map((m) => m.id))]
   }
 
   add(message: Omit<InboxMessage, "at">): Promise<void> {

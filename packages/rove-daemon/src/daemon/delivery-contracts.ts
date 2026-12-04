@@ -33,6 +33,7 @@ export interface Delivery {
   readonly source: DeliverySource
   readonly automationRunId?: string
   readonly gateId?: string
+  readonly from?: { readonly taskId: string; readonly tabId: string }
   readonly promptHead: string
   readonly at: string
   readonly status: DeliveryStatus

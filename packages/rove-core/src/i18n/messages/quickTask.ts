@@ -1,7 +1,7 @@
 export const en = {
-  title: "Quick task · {repoLabel}",
+  title: "Quick session · {repoLabel}",
   promptLabel: "PROMPT",
-  promptPlaceholder: "what should this task do?",
+  promptPlaceholder: "what should this session do?",
   attemptsLabel: "ATTEMPTS",
   engineLabel: "ENGINE",
   branchLabel: "BRANCH",
@@ -11,9 +11,9 @@ export const en = {
 }
 
 export const zh: typeof en = {
-  title: "快速任务 · {repoLabel}",
+  title: "快速会话 · {repoLabel}",
   promptLabel: "提示词",
-  promptPlaceholder: "这个任务要做什么？",
+  promptPlaceholder: "这个会话要做什么？",
   attemptsLabel: "尝试次数",
   engineLabel: "引擎",
   branchLabel: "分支",

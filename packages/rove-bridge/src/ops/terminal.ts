@@ -3,11 +3,13 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import {
   type ChatForkPlan,
   liveSourceProtocol,
   planWorktreeHandoff,
 } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
+import { buildHandoffPrompt } from "@sma1lboy/rove-core/engine/session-handoff.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import { buildPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
 import { requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
@@ -26,6 +28,8 @@ import type { Args, OpTable } from "./types.ts"
 const MAX_ATTEMPTS = 5
 
 const PROMPT_MAX = 100_000
+
+const TAIL_CHARS = 8_000
 
 export interface TerminalOpDeps extends AttachmentDeps {
   readTab(taskId: string, tabId: string): TerminalTab | undefined
@@ -179,14 +183,35 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
     "tab.handoff": {
       kind: "read",
       destructive: false,
-      wraps: "planWorktreeHandoff (transcript handoff prompt)",
+      wraps: "planWorktreeHandoff, else rove api read-output --source terminal (handoff prompt)",
       async run(a, { api }) {
         const id = taskId(a)
         const tab = tabId(a)
         const { task, worktree } = await worktreeOf(api, id)
         const active = deps.readTab(id, tab) ?? (initialTabs().tabs[0] as TerminalTab)
         const tabVendor = ((active.kind === "engine" ? active.vendor : undefined) ?? task.vendor) as VendorId
-        const plan = await deps.planHandoff(active, liveSourceProtocol(active, tabVendor), worktree, task.title)
+        const source = liveSourceProtocol(active, tabVendor)
+        const plan = await deps.planHandoff(active, source, worktree, task.title)
+        if (plan.kind !== "handoff" && active.kind === "engine") {
+          const reply = await api
+            .verb<{ terminal?: { tail?: readonly string[] } }>("read-output", [
+              flag("task-id", id),
+              flag("tab", tab),
+              flag("source", "terminal"),
+            ])
+            .catch(() => null)
+          const tail = (reply?.terminal?.tail ?? []).join("\n").trim().slice(-TAIL_CHARS)
+          if (tail) {
+            const fromEngine = engineDisplayName(source)
+            const prompt = buildHandoffPrompt({
+              fromEngine,
+              worktree,
+              terminalTail: tail,
+              ...(task.title ? { taskTitle: task.title } : {}),
+            })
+            return { kind: "handoff", prompt }
+          }
+        }
         return plan.kind === "handoff"
           ? { kind: "handoff", prompt: plan.prompt }
           : plan.kind === "no-transcript"

@@ -48,7 +48,7 @@ const APPEARANCE_KEYWORDS: Record<AppearanceSetting, readonly string[]> = {
   splitStyle: ["split", "panes", "divider", "box", "rail", "rule", "分屏"],
   railFold: ["rail", "sidebar", "fold", "collapse", "glyphs", "initials", "折叠"],
   workingBorder: ["working border", "gradient", "flow", "still", "边框"],
-  taskColors: ["task colors", "hue", "border", "任务配色"],
+  taskColors: ["session colors", "task colors", "hue", "border", "会话配色", "任务配色"],
   glyphSet: ["glyphs", "braille", "starburst", "ascii", "状态符号"],
   colorblind: ["colorblind", "diff", "accessibility", "a11y", "色盲"],
   runningTitle: ["running title", "shimmer", "still", "流光"],
@@ -97,26 +97,26 @@ export function buildTuiSettingsCatalog(
     input.plugins.length > 0
       ? input.plugins.flatMap((plugin: PluginRowsEntry) => [
           item("plugins", pluginRowId(plugin.id), plugin.id, {
-            keywords: ["plugin", "extension", plugin.id, "插件"],
+            keywords: ["plugin", "extension", plugin.id, "模组"],
           }),
           ...plugin.settingKeys.map((key) =>
             item("plugins", pluginSettingRowId(plugin.id, key), `${plugin.id}: ${key}`, {
               groupLabel: plugin.id,
-              keywords: ["plugin", "setting", plugin.id, key, "插件"],
+              keywords: ["plugin", "setting", plugin.id, key, "模组"],
             }),
           ),
         ])
       : [
           item("plugins", "", sectionName("plugins"), {
             hint: t("settings.plugins.hint"),
-            keywords: ["plugins", "extensions", "mods", "插件"],
+            keywords: ["plugins", "extensions", "mods", "模组"],
           }),
         ]
 
   const marketplaceEntries: TuiSettingHit[] = [
     item("marketplace", "", sectionName("marketplace"), {
       hint: t("settings.marketplace.hint"),
-      keywords: ["marketplace", "install", "plugin", "store", "插件市场"],
+      keywords: ["marketplace", "install", "plugin", "store", "模组市场"],
     }),
     ...input.marketplace.map((ref) =>
       item("marketplace", `market:${ref}`, ref, {
@@ -155,7 +155,7 @@ export function buildTuiSettingsCatalog(
     item("general", "cross-task", t("settings.general.crossTask"), {
       groupLabel: gNotify,
       hint: t("settings.general.crossTaskHint"),
-      keywords: ["cross-task", "background", "notification", "跨任务"],
+      keywords: ["cross-session", "cross-task", "background", "notification", "跨会话", "跨任务"],
     }),
     item("general", "finished-alerts", t("settings.general.finishedAlerts"), {
       groupLabel: gNotify,
@@ -313,7 +313,7 @@ export function buildTuiSettingsCatalog(
     item("dev", "remote-projects", t("settings.dev.remote"), {
       groupLabel: gDevExp,
       hint: t("settings.dev.remoteHint"),
-      keywords: ["remote", "ssh", "experimental", "dev", "远程项目"],
+      keywords: ["remote", "ssh", "experimental", "dev", "远程工作区", "远程项目"],
     }),
     item("dev", "auto-status", t("settings.dev.autoStatus"), {
       groupLabel: gDevExp,

@@ -1,7 +1,7 @@
 # Web client
 
-`rove --web` serves Rove in a browser. It runs the same bridge the iOS and
-Android apps pair with ([IOS.md](IOS.md)), and the page is one more client of
+`rove --web` serves Rove in a browser. It runs the same bridge the [iOS](IOS.md) and
+[Android](ANDROID.md) apps pair with, and the page is one more client of
 it: same daemon, same tasks, same terminal sessions as the TUI.
 
 ```bash
@@ -33,19 +33,39 @@ the two share one token.
   `label` with no fallback.
 - Click a task or tab to open its terminal session, and type into it. That
   includes answering an engine's prompts.
-- Right-click a project, task or tab for the same menu the TUI has: new
+- Right-click a workspace, session or tab for the same menu the TUI has: new
   conversation, close tab, rename, rename branch, pin, set status, change
-  engine, copy the task ID, branch or path, land, delete.
-- Drag a project header up or down among projects, or a task among its
-  project's tasks (pinned and unpinned tasks stay in their own groups). The
-  other rows slide aside to show where it lands. The order is the daemon's, so
-  the TUI and phones follow. Only in the default sort, outside a search.
-- `+ New task` at the bottom of the rail, and `+` in the tab strip for a new
-  conversation. The first message is optional, as in the TUI's picker: without
-  one you get a plain engine (or shell) tab. A fork to new tasks needs one.
-- Mods: while a plugin's `[mod]` has a pane open, the rail lists **Mods**.
-  The page draws the same panes as the TUI's Mods page, and a button pressed
-  here updates both ([PLUGIN-AUTHORING.md](PLUGIN-AUTHORING.md#mods)).
+  engine, copy the session ID, branch or path, land, delete. On a tab menu,
+  **Continue in another engine…** sits on the first level. An open menu accepts
+  letters: the key shown beside an entry runs it, and other letters jump to the
+  next matching entry. On a phone, bottom sheets drag from anywhere and dismiss
+  on a flick or downward drag.
+- Group and sort the rail globally in **Settings → Appearance → Session list**
+  (**By workspace**, **By state**, or **Latest activity**, a single
+  cross-workspace list where sessions slide to the top when their status
+  changes) and with the sort menu (**Latest activity**, **Newest first**,
+  **Needs you first**, **Name**, **Manual**). Each workspace header also has a
+  **Group and sort** button on desktop and phone that overrides only that
+  workspace (`None` or **By state** plus sort order) and syncs across devices
+  (`web.rail.views`).
+- Drag a workspace header up or down among workspaces, or a session among its
+  workspace's sessions (pinned and unpinned sessions stay in their own groups).
+  The other rows slide aside to show where it lands. The order is the daemon's,
+  so the TUI and phones follow. Dragging works in **Manual** (`default`) sort,
+  outside a search.
+- `+ New session` at the bottom of the rail, and `+` in the tab strip for a new
+  conversation. On desktop, opening Rove with no session selected shows the
+  **New session** page immediately so you can start typing. The first message is
+  optional, as in the TUI's picker: without one you get a plain engine (or
+  shell) tab. A fork to new sessions needs one.
+- Mods: while a mod's `[mod]` has a pane open, the rail lists that mod under
+  its own name. Its page draws the same panes as the TUI's, and a button
+  pressed here updates both ([PLUGIN-AUTHORING.md](PLUGIN-AUTHORING.md#mods)).
+  The **Mods** row below them is the manager, the same list as Settings →
+  Mods: install the first-party mods, turn a mod on or off, remove one, or
+  install one from GitHub (`owner/repo`). That install runs the mod's build
+  commands after one confirmation and does not list them first; Settings →
+  Marketplace in the TUI does.
 - A plugin's input dialog (`rove api prompt`) opens here too; the first
   answer from the web or a TUI wins.
 - On a touch screen an engine tab has a message field under its terminal,
@@ -96,14 +116,15 @@ the two share one token.
   nothing starts until you press Start, so you pick the engine and the agent
   never begins on someone else's code from a click in a list. Nothing is written
   to GitHub.
-- Chat (the first of the top bar's buttons) switches a session between its
-  terminal and its conversation, for that session only, remembered per session; with **Settings → Appearance → Chat as a side
+- Chat (the first of the top bar's buttons, shown on desktop only when the
+  active tab is a live engine with a screen parser) switches a session between
+  its terminal and its conversation, for that session only, remembered per session; with **Settings → Appearance → Chat as a side
   column** on, it opens beside the terminal instead, as a panel column. Chat reads the task's conversation from
   the engine's own history (`output.read`, claude, codex, ACP, and other
   history-capable engines alike): user and
   assistant turns as Markdown, a message's tool calls folded behind their count
   (tool-only agent messages join the agent message before them), an attached
-  image (Rove's `images[N]: /path` line, or one pasted into the engine) as a small preview that opens the full picture in a dialog (Esc or a click outside closes it), a copy button under each
+  image (Rove's `images[N]: /path` line, one pasted into the engine, or a screenshot a Claude or Codex tool returned) as a small preview that opens the full picture in a dialog (Esc or a click outside closes it), a copy button under each
   message, and live
   incremental updates pushed over the bridge (`transcript.subscribe` /
   `transcript.update`, triggered by daemon hook events and transcript file
@@ -178,14 +199,59 @@ the two share one token.
   ([MACHINES.md](./MACHINES.md)).
 - The Inbox: click `INBOX n` at the top of the rail. `↑↓` moves, Enter opens
   the session and clears it, `d` clears it without opening.
+- Context usage: open **Context** in the side panel (or the view switcher on a
+  phone) to see the active engine tab's context window broken down by category
+  (system prompt, tools, MCP, skills, memory files, messages, and free space).
+  Hovering or selecting a row highlights its segment in the bar.
+- Pasted link badges and `@snippet` completion: URLs pasted into the New
+  session prompt collapse into titled preview badges (fetched via the bridge),
+  then expand back to full URLs when sent. Typing `@` in a prompt suggests
+  saved snippets managed in **Settings → Snippets**.
+- Review diffs, PR checks, and Auto-fix CI: open **Diff** for scope switching,
+  base-ref comparison, ignore-whitespace, viewed tracking, inline notes, and
+  **ask in chat**, or open **Files** for expandable PR checks, inline job logs,
+  one-click PR prompts, and unattended **Auto-fix CI**. See
+  [Diff review and PR checks](REVIEW.md).
+- Side-panel browser, markup, and file previews: preview local dev servers (and
+  proxy host `localhost` ports over tunnels or the encrypted relay), draw pen,
+  box, or text annotations onto a page and send the screenshot straight to the
+  engine, and render Markdown, sandboxed HTML, SVG, images, and PDFs inline. See
+  [Side-panel browser and previews](BROWSER.md).
+- Settings search, appearance controls, engine icons, and drag-to-order:
+  Settings has a search box that filters options across every section at once.
+  In **Settings → Appearance**, pick **Session status** (`Icon and dots`,
+  `Engine icon`, `Dots only`), **Status shape** (`Dots` or `Dotted moon`), and
+  **New session wave**. In **Settings → Engines**, upload a custom icon per
+  engine (saved as `engineIcon.<id>` in `state.json` and shared across
+  browsers) and drag rows (or right-click Move to top / up / down) to reorder
+  them across every picker (`engineOrder`).
+- Paths on the computer (**Settings → General**): **Default shell** picks the
+  program a new terminal starts (`terminal.shell`; the shells in `/etc/shells`
+  are offered, blank follows your login shell) and **Custom worktree folder**
+  sets where new worktrees go (`worktree.basePath`).
+- Fonts (**Settings → Appearance → Fonts**): set a **Monospace font** for
+  terminals and code and a **UI font** for interface labels, dialogs and prose,
+  each with a live preview. Changes apply immediately without a reload (xterm.js
+  re-measures cells on the fly) and persist across browsers in `state.json`
+  (`appearance.monoFont` and `appearance.uiFont`). A user monospace font wins
+  over an imported theme's `fontFamily`, which wins over the default; clearing a
+  field falls back in that order. The built-in fallback stacks stay appended
+  (including `Rove Nerd Symbols`), so an uninstalled font still renders cleanly
+  without blank glyphs. Comma-separated lists work for pairing a primary face
+  with CJK or symbol fallbacks.
+- Font sizes (same place): **Terminal font size** sets the text inside
+  terminals and **Interface font size** sets the session list, menus and
+  dialogs. The two are separate (`appearance.termFontSize`,
+  `appearance.uiFontSize`, both 13 by default) and apply as you type; Up and
+  Down step by one.
 
 The keyboard works as in the TUI: the rail's own keys (`j`/`k`, Enter, `n`,
 `/`, `r`, `d` and the rest of the sidebar chords), the `ctrl+a` prefix layer
 with its guide, F1 help and the command palette, and the direct chords such as
-Ctrl+E, Ctrl+1..9, F2–F5 and F7. Your `~/.rove/settings/keybindings.yaml`
+Ctrl+1..9, F2–F5 and F7. Your `~/.rove/settings/keybindings.yaml`
 applies here too. Chords the browser keeps for itself never reach the page:
-close a tab with `ctrl+a w` or the menu instead of Ctrl+W, open one with `+` or
-Ctrl+E instead of Ctrl+T, and there is no Ctrl+Q (a page cannot quit itself).
+close a tab with `ctrl+a w` or the menu instead of Ctrl+W, open one with `+`
+instead of Ctrl+T, and there is no Ctrl+Q (a page cannot quit itself).
 
 [web/PARITY.md](web/PARITY.md) lists every TUI action and whether the web
 has it yet.
@@ -414,7 +480,7 @@ instead of asking for the link. A right password mints a new device token
 named `web-login-<date>-<time>` (UTC) and the page keeps it as it would a
 `#token=` link. Each login shows in `--list-devices`, and
 `--revoke-device <name>` signs that browser out. **Sign out** in Settings →
-General forgets the token in this browser and revokes it on the host, which also
+About forgets the token in this browser and revokes it on the host, which also
 closes any socket that device still holds — the page lands back on the sign-in
 screen instead of retrying with a dead token.
 
@@ -582,7 +648,7 @@ screen first (iOS 16.4 or later); the switch says so when it cannot turn on.
   per message, after encoding), so a large image paste fails;
   the notification sound does not play there either.
 
-The task menu offers **New task from this branch** only when the bridge reports
+The task menu offers **New session from this branch** only when the bridge reports
 `TaskRow.ownsBranch: true`, derived from the workspace backend capability. LayerFS
 branches live inside the sandbox and cannot seed a host worktree. Older bridges
 that omit the capability do not offer this action.

@@ -9,6 +9,7 @@ type Reply = { engines: readonly { readonly id: string; readonly icon?: EngineIc
 const changed = createStore(0)
 
 export const engineIconsChanged = (): void => changed.set(changed.get() + 1)
+export const useEnginesVersion = (): number => useStore(changed)
 
 const byId = (reply: Reply | undefined): ReadonlyMap<string, EngineIconData> =>
   new Map((reply?.engines ?? []).flatMap((e) => (e.icon ? [[e.id, e.icon] as const] : [])))

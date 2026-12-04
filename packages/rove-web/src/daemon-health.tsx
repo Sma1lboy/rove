@@ -51,7 +51,7 @@ export function refreshRove(client: BridgeClient): void {
       body={t("layout.refreshConfirm")}
       confirmLabel={tc("update", "refresh.confirmLabel")}
       onConfirm={async () => {
-        await client.request("daemon.restart")
+        await client.request("update.restart")
         toast(tc("update", "refresh.relaunching"))
         for (let i = 0; i < 20; i++) {
           await new Promise((resolve) => window.setTimeout(resolve, 1000))

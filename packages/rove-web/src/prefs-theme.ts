@@ -26,16 +26,61 @@ export function fontFamilyFor(themes: readonly ThemeEntry[], name: string): stri
   return entry?.fontFamily ?? null
 }
 
+const GENERIC_FAMILIES = new Set([
+  "serif",
+  "sans-serif",
+  "monospace",
+  "cursive",
+  "fantasy",
+  "system-ui",
+  "ui-serif",
+  "ui-sans-serif",
+  "ui-monospace",
+  "ui-rounded",
+])
+
+const MONO_FALLBACK =
+  '"Rove Nerd Symbols", "JetBrains Mono", "IBM Plex Mono", "SF Mono", Menlo, Consolas, ui-monospace, monospace'
+const TERMINAL_FALLBACK = '"Rove Nerd Symbols", "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace'
+const SANS_FALLBACK = '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
+
 function quoteCssFont(family: string): string {
   return `"${family.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`
 }
 
+function formatFontList(family: string): string {
+  return family
+    .split(",")
+    .map((part) =>
+      part
+        .trim()
+        .replace(/^(['"])(.*)\1$/, "$2")
+        .trim(),
+    )
+    .filter(Boolean)
+    .map((name) => (GENERIC_FAMILIES.has(name.toLowerCase()) ? name.toLowerCase() : quoteCssFont(name)))
+    .join(", ")
+}
+
+export function resolveFontFamily(userFont: string, themeFont: string | null): string | null {
+  if (formatFontList(userFont)) return userFont.trim()
+  if (themeFont && formatFontList(themeFont)) return themeFont.trim()
+  return null
+}
+
 export function monoFontStack(family: string): string {
-  return `${quoteCssFont(family)}, "Rove Nerd Symbols", "JetBrains Mono", "IBM Plex Mono", "SF Mono", Menlo, Consolas, ui-monospace, monospace`
+  const head = formatFontList(family)
+  return head ? `${head}, ${MONO_FALLBACK}` : MONO_FALLBACK
 }
 
 export function terminalFontStack(family: string): string {
-  return `${quoteCssFont(family)}, "Rove Nerd Symbols", "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace`
+  const head = formatFontList(family)
+  return head ? `${head}, ${TERMINAL_FALLBACK}` : TERMINAL_FALLBACK
+}
+
+export function sansFontStack(family: string): string {
+  const head = formatFontList(family)
+  return head ? `${head}, ${SANS_FALLBACK}` : SANS_FALLBACK
 }
 
 const channelsOf = (hex: string): number[] => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
@@ -182,6 +227,8 @@ export function xtermTheme(palette: Palette): Record<string, string> {
 export const terminalTheme = createStore<Record<string, string> | null>(null)
 
 export const terminalFontFamily = createStore<string | null>(null)
+export const UI_FONT_SIZE = 13
+export const terminalFontSize = createStore(13)
 
 export type PreviewTheme = Pick<ThemeEntry, "name" | "dark" | "light" | "fontFamily" | "mode">
 

@@ -97,7 +97,7 @@ export function createPrefsOps(deps: PrefsDeps): OpTable {
       destructive: false,
       wraps: "the TUI's taskColor(taskId, theme) for each id under one theme and mode",
       async run(args) {
-        const { themes } = readAll(deps, deps.load())
+        const themes = deps.themes()
         const theme = themes.find((t) => t.name === args.theme)
         if (!theme) throw new BridgeError("BAD_ARGS", "theme is not an installed theme")
         const mode = MODES.find((m) => m === args.mode)

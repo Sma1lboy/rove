@@ -29,7 +29,7 @@ describe("RunAgainDialogView", () => {
     expect(f).toContain("seed the brief")
     expect(f).toContain("Print the third line of README.md.")
     expect(f).toContain("do not edit anything")
-    expect(f).toContain("new task")
+    expect(f).toContain("new session")
   })
 
   test("left moves to cancel, and enter there cancels instead of creating", async () => {

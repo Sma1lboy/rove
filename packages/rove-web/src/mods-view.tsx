@@ -12,10 +12,11 @@ import { type ReactNode, useRef, useState } from "react"
 import { useLocale } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
+import { ModsManager } from "./mods-manager.tsx"
 import { usePageFocus, usePageKeys } from "./pages-kit.ts"
 import { modPane } from "./phone-rows.ts"
 import { useStore } from "./store.ts"
-import { page, toast } from "./ui.ts"
+import { modFocus, page, toast } from "./ui.ts"
 import {
   MODS_EMPTY,
   MODS_PAGE,
@@ -23,15 +24,15 @@ import {
   MOD_FIELD_INPUT,
   MOD_PANE,
   MOD_PANE_TITLE,
-  modBoxClass,
   modButtonClass,
+  modPageBoxClass,
   modTextClass,
 } from "./ui/mods.ts"
 import { PAGE_SCROLL, PAGE_TITLE, PG_TOP, pgHintClass } from "./ui/page.ts"
 import { PhonePage } from "./ui/phone.tsx"
 import { INPUT } from "./ui/text.ts"
 
-const SPACE_PX = [0, 6, 12, 20] as const
+const SPACE_PX = [0, 8, 14, 20] as const
 
 function controlId(ref: ModControlRef): string {
   return `mod-${ref.kind}:${ref.plugin}/${ref.pane}/${ref.key}`
@@ -110,7 +111,11 @@ function ModTree(props: TreeProps): ReactNode {
   }
   return (
     <div
-      className={modBoxClass(node.direction === "row", node.border === true)}
+      className={modPageBoxClass({
+        row: node.direction === "row",
+        framed: node.border === true,
+        grow: node.grow === true,
+      })}
       style={{
         flexDirection: node.direction ?? "column",
         gap: SPACE_PX[node.gap ?? 0],
@@ -126,10 +131,17 @@ function ModTree(props: TreeProps): ReactNode {
 }
 
 export function ModsView({ model }: { model: AppModel }) {
-  const copy = useLocale() === "zh" ? modsZh : modsEn
   const phone = useNarrow()
+  const focus = useStore(modFocus)
+  const all = useStore(model.mods)
+  const open = phone ? all : all.filter((pane) => pane.plugin === focus)
+  if (!phone && open.length === 0) return <ModsManager model={model} />
+  return <ModPanes model={model} open={open} phone={phone} />
+}
+
+function ModPanes({ model, open, phone }: { model: AppModel; open: readonly ModPaneView[]; phone: boolean }) {
+  const copy = useLocale() === "zh" ? modsZh : modsEn
   const only = useStore(modPane)
-  const open = useStore(model.mods)
   const picked = phone ? open.filter((pane) => `${pane.plugin}/${pane.id}` === only) : []
   const panes = picked.length > 0 ? picked : open
   const controls = modControls(panes)
@@ -193,11 +205,7 @@ export function ModsView({ model }: { model: AppModel }) {
     ) : (
       panes.map((pane) => (
         <section className={MOD_PANE} key={`${pane.plugin}/${pane.id}`}>
-          {picked.length === 0 && (
-            <header className={MOD_PANE_TITLE}>
-              {pane.title} <span className="text-muted">{pane.plugin}</span>
-            </header>
-          )}
+          {picked.length === 0 && panes.length > 1 && <header className={MOD_PANE_TITLE}>{pane.title}</header>}
           <ModTree node={pane.tree} pane={pane} cursor={cursor} onPress={press} onSubmit={submit} onFocus={setCursor} />
         </section>
       ))
@@ -212,7 +220,7 @@ export function ModsView({ model }: { model: AppModel }) {
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
     <div className={`${PAGE_SCROLL} ${MODS_PAGE}`} tabIndex={0} ref={root}>
       <div className={PG_TOP}>
-        <h1 className={PAGE_TITLE}>{copy.title}</h1>
+        <h1 className={PAGE_TITLE}>{open[0]?.name ?? copy.title}</h1>
         <span className={`keys-only touch:empty:hidden! text-muted ${pgHintClass(false)}`}>{copy.keys}</span>
       </div>
       {body}

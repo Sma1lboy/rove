@@ -56,8 +56,11 @@ const MODULES = [
           ["WORKTREES.md", "rove/worktrees"],
           ["MACHINES.md", "rove/machines"],
           ["IOS.md", "rove/ios"],
+          ["ANDROID.md", "rove/android"],
           ["WEB.md", "rove/web"],
           ["DESKTOP.md", "rove/desktop"],
+          ["REVIEW.md", "rove/review"],
+          ["BROWSER.md", "rove/browser"],
           ["WEIXIN.md", "rove/weixin"],
           ["LARK.md", "rove/lark"],
           ["themes.md", "rove/themes"],
@@ -82,7 +85,10 @@ const MODULES = [
       },
       {
         title: "Project",
-        pages: [["ROADMAP.md", "rove/roadmap"]],
+        pages: [
+          ["ROADMAP.md", "rove/roadmap"],
+          ["GROUND-TRUTH.md", "rove/ground-truth"],
+        ],
       },
     ],
   },

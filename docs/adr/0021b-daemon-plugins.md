@@ -40,4 +40,4 @@
 
 ## Consequences
 
-`modSourceStamp` (`runtime.ts`) stamps only the files named in `mod.command`: a multi-file mod restarts only when its entry file is saved unless directory stamping is added later.
+`modSourceStamp` (`runtime.ts`) stamps the files named in `mod.command` and the files beside each that share its extension: a mod whose sources sit in subfolders, or in another language than its entry, still restarts only when the entry or a sibling is saved. Files of other extensions are left out so a mod that writes its own data beside its entry does not restart itself.

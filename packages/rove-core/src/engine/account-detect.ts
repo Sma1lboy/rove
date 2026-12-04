@@ -1,7 +1,12 @@
 import { homedir } from "node:os"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
-import { getCustomEngineIds, getDisabledEngineIds } from "@sma1lboy/rove-core/state/repos.ts"
+import {
+  getCustomEngineIds,
+  getDisabledEngineIds,
+  getEngineOrder,
+  inEngineOrder,
+} from "@sma1lboy/rove-core/state/repos.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { BinaryNotFoundError } from "./binary-discovery"
 import { findBobBinary } from "./bob-local/binary"
@@ -163,7 +168,7 @@ export function resetAvailableVendorsCache(): void {
 export async function installedEngineIds(deps: DetectDeps = defaultDeps): Promise<readonly VendorId[]> {
   const builtins = await detectAvailableVendors(deps)
   const contrib = detectContribEngines()
-  return [...new Set([...builtins, ...getCustomEngineIds(), ...contrib])]
+  return inEngineOrder([...new Set([...builtins, ...getCustomEngineIds(), ...contrib])], getEngineOrder(), (id) => id)
 }
 
 export async function availableEngineIds(deps: DetectDeps = defaultDeps): Promise<readonly VendorId[]> {

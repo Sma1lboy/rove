@@ -7,6 +7,7 @@ import {
   engineRenamedFrom,
 } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { installSkillErrors, missingSkillNames } from "@sma1lboy/rove-core/lib/skill-install.ts"
+import { inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
 import { type StateSnapshot, loadStateFile, updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { ALL_VENDORS, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import { BridgeError } from "../protocol.ts"
@@ -63,7 +64,8 @@ function trimmed(state: StateSnapshot, key: string): string {
 }
 
 export async function engineIds(deps: EngineDeps, state: StateSnapshot): Promise<string[]> {
-  return [...new Set([...ALL_VENDORS, ...strings(state, "customEngineIds"), ...(await deps.installed())])]
+  const found = [...new Set([...ALL_VENDORS, ...strings(state, "customEngineIds"), ...(await deps.installed())])]
+  return inEngineOrder(found, strings(state, "engineOrder"), (id) => id)
 }
 
 function canBeDefault(state: StateSnapshot, id: string): boolean {
@@ -74,7 +76,8 @@ function effectiveDefault(state: StateSnapshot, ids: readonly string[]): string 
   const off = strings(state, "disabledEngineIds")
   const stored = trimmed(state, "defaultVendor")
   if (stored && canBeDefault(state, stored) && !off.includes(stored)) return stored
-  return ids.find((id) => canBeDefault(state, id) && !off.includes(id)) ?? null
+  const unsorted = inEngineOrder(ids, [...ALL_VENDORS, ...strings(state, "customEngineIds")], (id) => id)
+  return unsorted.find((id) => canBeDefault(state, id) && !off.includes(id)) ?? null
 }
 
 function listedId(args: Args, ids: readonly string[]): string {
@@ -180,6 +183,26 @@ export function createEngineOps(deps: EngineDeps): OpTable {
           return { disabledEngineIds: [...off, id], ...afterLeaving(fresh, ids, id, off) }
         })
         return { id, enabled }
+      },
+    },
+    "engine.setOrder": {
+      kind: "write",
+      destructive: true,
+      wraps: "state.json engineOrder, the order Settings → Engines lists engines in (drag to reorder)",
+      async run(args) {
+        const state = deps.load()
+        const ids = await engineIds(deps, state)
+        const picked = args.ids
+        if (!Array.isArray(picked) || !picked.every((x) => typeof x === "string")) {
+          throw new BridgeError("BAD_ARGS", "ids must be a list of engine ids")
+        }
+        for (const id of picked as string[]) {
+          if (!ids.includes(id)) throw new BridgeError("BAD_ARGS", `${id} is not a listed engine`)
+        }
+        if (new Set(picked).size !== picked.length) throw new BridgeError("BAD_ARGS", "ids must not repeat")
+        const order = [...(picked as string[]), ...ids.filter((id) => !(picked as string[]).includes(id))]
+        deps.update(() => ({ engineOrder: order }))
+        return { ids: order }
       },
     },
     "engine.setDefault": {

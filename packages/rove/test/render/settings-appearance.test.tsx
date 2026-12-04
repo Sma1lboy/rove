@@ -68,8 +68,8 @@ describe("appearance choices", () => {
   const cases = [
     { row: 4, key: "theme.dark", next: "conductor", label: "Dark theme" },
     { row: 5, key: "transparentBackground", next: true, label: "Transparent background" },
-    { row: 8, key: "sidebar.foldStyle", next: "initials", label: "Folded task rail" },
-    { row: 10, key: "appearance.taskColors", next: "off", label: "Task colors" },
+    { row: 8, key: "sidebar.foldStyle", next: "initials", label: "Folded session rail" },
+    { row: 10, key: "appearance.taskColors", next: "off", label: "Session colors" },
   ]
   it.each(cases)("$label: preview and cancel do not persist; Enter applies exactly one field", async (example) => {
     const h = await setup()

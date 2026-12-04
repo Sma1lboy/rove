@@ -54,6 +54,7 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
   const tabId = (picked?.kind === "engine" ? picked : tabs.find((tab) => tab.kind === "engine"))?.id ?? null
   const [load, setLoad] = useState<Load>({ kind: "loading" })
   const [probing, setProbing] = useState(false)
+  const [pointed, setPointed] = useState<string | null>(null)
   const shown = useRef("")
 
   useEffect(() => {
@@ -94,6 +95,13 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
   const shared = meter.rows.filter((row) => row.share !== undefined)
   const colour = (row: ContextRow) =>
     row.share === undefined ? undefined : (COLOURS[row.key] ?? SPARE[shared.indexOf(row) % SPARE.length])
+  const labelOf = (row: ContextRow) => {
+    const key = `context.part.${row.key}`
+    return t(key) === key ? (row.label ?? row.key) : t(key)
+  }
+  const lit = shared.some((row) => row.key === pointed) ? pointed : null
+  const point = (row: ContextRow) => (row.share === undefined ? undefined : () => setPointed(row.key))
+  const unpoint = () => setPointed(null)
   const used = `${meter.approximate ? "~" : ""}${tokens(meter.used)}`
   return (
     <div className={s.CTX}>
@@ -117,19 +125,26 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
         aria-valuemax={100}
       >
         {shared.map((row) => (
-          <span key={row.key} className={s.CTX_SEG} style={{ width: `${row.share}%`, background: colour(row) }} />
+          <span
+            key={row.key}
+            className={s.ctxSegClass(lit !== null && lit !== row.key)}
+            title={labelOf(row)}
+            style={{ width: `${row.share}%`, background: colour(row) }}
+            onPointerEnter={point(row)}
+            onPointerLeave={unpoint}
+          />
         ))}
       </div>
       <ul className={s.CTX_ROWS}>
         {meter.rows.map((row, index) => {
-          const key = `context.part.${row.key}`
-          const label = t(key) === key ? (row.label ?? row.key) : t(key)
+          const label = labelOf(row)
+          const hover = { onPointerEnter: point(row), onPointerLeave: unpoint, onFocus: point(row), onBlur: unpoint }
           const swatch = colour(row)
           const cells = (
             <>
               <span className={s.CTX_SWATCH} style={swatch ? { background: swatch } : undefined} />
               <span className={s.CTX_NAME}>
-                <span className={s.CTX_LABEL} title={label}>
+                <span className={s.ctxLabelClass(lit === row.key)} title={label}>
                   {label}
                 </span>
                 {row.items && <span className={s.CTX_CHEVRON}>›</span>}
@@ -144,7 +159,7 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
           const gap = opens ? s.CTX_GAP : undefined
           if (!row.items) {
             return (
-              <li key={row.key} className={gap}>
+              <li key={row.key} className={gap} {...hover}>
                 <div className={s.CTX_ROW}>{cells}</div>
               </li>
             )
@@ -152,7 +167,7 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
           const listed = row.items.reduce((sum, item) => sum + item.tokens, 0)
           const more = (row.itemCount ?? row.items.length) - row.items.length
           return (
-            <li key={row.key} className={gap}>
+            <li key={row.key} className={gap} {...hover}>
               <details className={s.CTX_FOLD}>
                 <summary className={s.CTX_SUMMARY}>{cells}</summary>
                 <ul className={s.CTX_ITEMS}>

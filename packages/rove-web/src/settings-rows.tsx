@@ -4,7 +4,9 @@ import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
+import { menu } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { NumberField } from "./ui/number-field.tsx"
 import { Segmented } from "./ui/segmented.tsx"
 import { Select } from "./ui/select.tsx"
 import {
@@ -27,6 +29,7 @@ import {
   SETTINGS_VALUE,
 } from "./ui/settings.ts"
 import { Switch } from "./ui/switch.tsx"
+import { TextField } from "./ui/text-field.tsx"
 
 export function Group(props: { title?: string; hint?: string; settingId?: string; children: ReactNode }) {
   return (
@@ -164,5 +167,94 @@ export function SectionPending(props: { failed: string | null; onRetry: () => vo
     <p className={SETTINGS_STATUS}>
       {t("settings.loadFailed", { error: props.failed })} <Button onClick={props.onRetry}>{t("settings.retry")}</Button>
     </p>
+  )
+}
+
+export function IntRow(props: {
+  settingId: string
+  label: string
+  hint?: string
+  ariaLabel?: string
+  sample?: ReactNode
+  value: number
+  min: number
+  max: number
+  step?: number
+  live?: boolean
+  onCommit: (next: number) => void
+}) {
+  return (
+    <Row settingId={props.settingId} label={props.label} hint={props.hint} sample={props.sample}>
+      <NumberField
+        label={props.ariaLabel ?? props.label}
+        value={props.value}
+        min={props.min}
+        max={props.max}
+        step={props.step}
+        live={props.live}
+        onCommit={props.onCommit}
+      />
+    </Row>
+  )
+}
+
+export function TextRow(props: {
+  settingId: string
+  label: string
+  hint?: string
+  placeholder?: string
+  clearLabel: string
+  value: string
+  suggest?: readonly string[]
+  sample?: (draft: string) => ReactNode
+  onCommit: (next: string) => void
+}) {
+  const [draft, setDraft] = useState(props.value)
+  useEffect(() => setDraft(props.value), [props.value])
+  const commit = (raw: string) => {
+    const next = raw.trim()
+    if (next !== props.value) props.onCommit(next)
+    else setDraft(props.value)
+  }
+  const pick = (value: string) => {
+    setDraft(value)
+    commit(value)
+  }
+  const suggest = props.suggest ?? []
+  return (
+    <Row settingId={props.settingId} label={props.label} hint={props.hint} sample={props.sample?.(draft)}>
+      <TextField
+        label={props.label}
+        value={draft}
+        placeholder={props.placeholder}
+        clearLabel={props.clearLabel}
+        onChange={setDraft}
+        onBlur={() => commit(draft)}
+        onClear={() => pick("")}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault()
+            e.currentTarget.blur()
+          } else if (e.key === "Escape" && draft !== props.value) {
+            e.stopPropagation()
+            setDraft(props.value)
+          }
+        }}
+        onOpen={
+          suggest.length > 0
+            ? (box, target) =>
+                menu.set({
+                  x: box.left,
+                  y: box.bottom + 4,
+                  right: box.right,
+                  minWidth: box.width,
+                  start: Math.max(suggest.indexOf(draft), 0),
+                  target,
+                  items: suggest.map((value) => ({ label: value, checked: value === draft, run: () => pick(value) })),
+                })
+            : undefined
+        }
+      />
+    </Row>
   )
 }

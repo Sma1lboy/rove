@@ -229,7 +229,7 @@ Completes two levels: the subcommand, then its verb.
 ```text
 rove <TAB>          completions add remove adopt export repo api daemon …
 rove daemon <TAB>   status start stop restart relay autostart
-rove machine <TAB>  add doctor update remove list tunnel inbound primary mcp
+rove machine <TAB>  add doctor update remove list tunnel inbound primary mcp sandbox-exec
 rove theme <TAB>    list add import remove
 rove api routine-<TAB>   routine-list routine-create routine-update …
 ```
@@ -461,6 +461,7 @@ rove daemon start      # run in the FOREGROUND (this process becomes it)
 rove daemon start --resident   # same, and never idle-stop (headless host)
 rove daemon stop
 rove daemon restart    # stop, then respawn in the background
+rove daemon relay [--pty] [--preamble]  # bridge stdin/stdout to the daemon (or PTY host) socket for SSH forwarding
 ```
 
 Bare `rove daemon` defaults to `status`.
@@ -528,6 +529,7 @@ rove machine tunnel <alias>     # keep a reverse tunnel so <alias> can reach thi
 rove machine inbound [allow|deny <class>]   # what other machines' hubs may run here
 rove machine primary [<path>] [--clear]     # the checkout a repo id resolves to here
 rove machine mcp <alias> [<name> <url> | <name> --clear]   # MCP servers there to forward into sessions whose workspace is there
+rove machine sandbox-exec [-t] <id> <command>  # run a command in an E2B sandbox (`ssh` for a sandbox machine)
 ```
 
 The other computers running Rove, each reached over SSH. Walkthrough and

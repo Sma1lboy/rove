@@ -79,7 +79,7 @@ test("the default prefix tap shows local badges and the complete command guide t
   expect(local).toContain("⌃ A 1")
   expect(local).toContain("⌃ A 2")
   expect(local).toContain("more Rove commands")
-  expect(local).toContain("Open active Task directory in editor")
+  expect(local).toContain("Open active session directory in editor")
   expect(local).not.toContain("Open active…")
 
   act(() => mockInput.pressKey("escape"))
@@ -98,8 +98,8 @@ test("a complete-guide row is a real clickable entry in local mode", async () =>
 
   const clock = installAdvanceablePrefixHudClock()
   act(() => mockInput.pressKey("a", { ctrl: true }))
-  const revealed = await waitForGuideText(clock, frame, "Open active Task directory in editor")
-  const at = locate(revealed, "Open active Task directory in editor")
+  const revealed = await waitForGuideText(clock, frame, "Open active session directory in editor")
+  const at = locate(revealed, "Open active session directory in editor")
   await mockMouse.click(at.x + 1, at.y)
 
   expect(editorOpens).toBe(1)
@@ -119,6 +119,6 @@ test("the guide setting routes the same prefix tap to the global command guide",
   act(() => mockInput.pressKey("a", { ctrl: true }))
   const guide = await waitForGuideText(clock, frame, "more Rove commands")
   expect(guide).toContain("more Rove commands")
-  expect(guide).toContain("Open active Task directory in editor")
+  expect(guide).toContain("Open active session directory in editor")
   expect(guide).not.toContain("⌃ A 1")
 })

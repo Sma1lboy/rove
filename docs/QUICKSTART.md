@@ -105,11 +105,11 @@ Choose with `j`/`k` or the arrow keys and confirm with `enter`. **Not now** skip
 an install; accepted installs run after you quit. `esc` skips unanswered questions
 and preserves earlier confirmed choices.
 
-With no tasks and a usable engine, the welcome panel offers **Start a task with
+With no tasks and a usable engine, the welcome panel offers **Start a session with
 a prompt** when you launched Rove inside a Git repo with a commit. Click it,
 type a prompt, and press `enter` to create an isolated worktree and open its
 engine tab. It defaults to the current repo and branch and a usable engine.
-`n` still opens the full New task page for repository, engine, and task intent.
+`n` still opens the full New session page for repository, engine, and task intent.
 
 The first `ctrl+t` also shows a one-time reminder that tabs share the current
 task's files. It creates the tab immediately, without a confirmation.
@@ -290,6 +290,7 @@ step by step. Use the current-interface walkthrough above for your first tasks.
 
 - [Concepts](CONCEPTS.md): tasks, sessions, and what survives what.
 - [The TUI](TUI.md): status glyphs, the Inbox, diff review, and the pages.
+- [Desktop app](DESKTOP.md), [Web client](WEB.md), [iOS](IOS.md), and [Android](ANDROID.md): run Rove in a desktop window, in a browser, or on your phone.
 - [CLI reference](CLI.md): every `rove` command.
 - [rove api](API.md): the scriptable surface for scripts and agents.
 - [Configuration](CONFIGURATION.md): engines, themes, notifications.

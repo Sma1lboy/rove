@@ -32,6 +32,7 @@ export interface BoxProps {
   readonly gap?: ModSpace
   readonly padding?: ModSpace
   readonly border?: boolean
+  readonly grow?: boolean
   readonly children?: readonly ModElement[]
 }
 

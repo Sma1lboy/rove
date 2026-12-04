@@ -43,6 +43,8 @@ function settingsDeps(over: Partial<SettingsDeps> = {}): { deps: SettingsDeps; t
     listPlugins: () => [],
     pluginIds: () => ["notes"],
     setPluginEnabled: (id, enabled) => toggled.push([id, enabled]),
+    installPlugin: async () => {},
+    removePlugin: () => ({ linked: false }),
     installedMods: () => [...mods],
     setModInstalled: (id, installed) => (installed ? mods.add(id) : mods.delete(id)),
     ...over,
@@ -167,9 +169,31 @@ describe("plugins and feedback", () => {
     )
   })
 
+  test("a mod installs from an owner/repo spec only, and only an installed one can be removed", async () => {
+    const installed: string[] = []
+    const removed: string[] = []
+    const { deps } = settingsDeps({
+      installPlugin: async (spec) => void installed.push(spec),
+      removePlugin: (id) => {
+        removed.push(id)
+        return { linked: true }
+      },
+    })
+    const ops = createSettingsOps(deps)
+    await run(ops, "plugin.install", { spec: "you/mods/board" })
+    await expect(run(ops, "plugin.install", { spec: "--yes" })).rejects.toThrow("owner/repo")
+    await expect(run(ops, "plugin.install", { spec: "you/mods; rm -rf ~" })).rejects.toThrow("owner/repo")
+    expect(installed).toEqual(["you/mods/board"])
+    expect((await run(ops, "plugin.remove", { id: "notes" })).result).toEqual({ id: "notes", linked: true })
+    await expect(run(ops, "plugin.remove", { id: "ghost" })).rejects.toThrow("not an installed plugin")
+    expect(removed).toEqual(["notes"])
+  })
+
   test("the plugin list drops install paths and manifest settings", async () => {
     const row: PluginRowView = {
       id: "notes",
+      name: "Notes",
+      description: "Keeps notes",
       version: "1.0.0",
       enabled: true,
       linked: true,
@@ -269,6 +293,18 @@ describe("engines.settings", () => {
     expect(by("codex")).toBe("Codex")
     expect(by("claude")).toBeNull()
     expect(by("my-agent")).toBeNull()
+  })
+
+  test("an order dragged in Settings puts those engines first and is what the list returns", async () => {
+    const { ops, state } = engineHarness({})
+    await run(ops, "engine.setOrder", { ids: ["gemini", "claude"] })
+    expect((state.engineOrder as string[]).slice(0, 2)).toEqual(["gemini", "claude"])
+    const { result } = await run<{ defaultId: string; engines: { id: string }[] }>(ops, "engines.settings", {})
+    expect(result.engines.slice(0, 2).map((e) => e.id)).toEqual(["gemini", "claude"])
+    await run(ops, "engine.setOrder", { ids: ["codex"] })
+    const reordered = await run<{ defaultId: string }>(ops, "engines.settings", {})
+    expect(reordered.result.defaultId).toBe("claude")
+    await expect(run(ops, "engine.setOrder", { ids: ["nope"] })).rejects.toThrow("not a listed engine")
   })
 })
 

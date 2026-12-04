@@ -17,6 +17,7 @@ import {
   remoteSpawnArgs,
   seedRemotePick,
 } from "./new-session-remote.ts"
+import type { ProbeResult } from "./new-task-dialog.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { tc } from "./tui-copy.ts"
 import { Button } from "./ui/button.tsx"
@@ -32,6 +33,7 @@ const REASON_COPY: Readonly<Record<string, string>> = {
 export const LOCAL = "local"
 
 export const AUTO = "auto"
+export const SANDBOX = "sandbox:e2b"
 const AUTO_KEY = "rove.newSession.autoMachine"
 
 function storedAuto(): boolean {
@@ -123,6 +125,8 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
   const machines = useMachines(model)
   const [machine, setMachine] = useState(seed.machine ?? "")
   const [auto, setAuto] = useState(() => !seed.machine && storedAuto())
+  const [sandbox, setSandbox] = useState(false)
+  const e2b = lastReply<{ sandboxes?: string[] }>(model, "machines.list")?.sandboxes?.includes("e2b") === true
   const remoteList = useRemoteRepos(model, machine)
   const [engineThere, setEngineThere] = useState(false)
   const shown = useEnginesOn(model, engineThere ? machine : "", choice)
@@ -139,6 +143,9 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
     machines,
     machine,
     auto,
+    sandbox,
+    picked: auto ? AUTO : sandbox ? SANDBOX : machine,
+    e2b,
     remote: machine !== "",
     machineName: machines.find((m) => m.alias === machine)?.hostLabel || machine,
     remoteList,
@@ -150,8 +157,9 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
     base,
     setBase,
     switchTo(picked: string, localPick: string): void {
-      const alias = picked === AUTO ? "" : picked
+      const alias = picked === AUTO || picked === SANDBOX ? "" : picked
       setAuto(picked === AUTO)
+      setSandbox(picked === SANDBOX)
       try {
         localStorage.setItem(AUTO_KEY, picked === AUTO ? "1" : "0")
       } catch {}
@@ -196,6 +204,24 @@ export function useRemoteRepos(model: AppModel, machine: string): RemoteRepos {
   return { repos: reply.repos, loaded: true, problem }
 }
 
+export function useRemotePlain(model: AppModel, machine: string, path: string | null): boolean {
+  const [hit, setHit] = useState<{ readonly key: string; readonly plain: boolean } | null>(null)
+  const key = machine && path ? `${machine}\n${path}` : ""
+  useEffect(() => {
+    if (!key) return
+    let stale = false
+    requestRemembered<ProbeResult>(model, "repo.probe", { machine, path })
+      .then((res) => !stale && setHit({ key, plain: res.git === false }))
+      .catch(() => {})
+    return () => {
+      stale = true
+    }
+  }, [model, key, machine, path])
+  if (!key) return false
+  if (hit?.key === key) return hit.plain
+  return lastReply<ProbeResult>(model, "repo.probe", { machine, path })?.git === false
+}
+
 export function remoteEmpty(machine: string, list: RemoteRepos): string {
   if (list.problem) return list.problem
   return list.loaded ? t("newSession.remoteNone", { machine }) : t("newSession.remoteLoading", { machine })
@@ -203,6 +229,7 @@ export function remoteEmpty(machine: string, list: RemoteRepos): string {
 
 export function MachineChip(props: {
   machines: readonly MachineRow[]
+  e2b: boolean
   value: string
   onPick: (alias: string) => void
 }) {
@@ -211,9 +238,11 @@ export function MachineChip(props: {
   const name =
     props.value === AUTO
       ? t("newSession.machineAuto")
-      : props.value
-        ? row?.hostLabel || props.value
-        : t("newSession.thisMachine")
+      : props.value === SANDBOX
+        ? t("newSession.machineE2b")
+        : props.value
+          ? row?.hostLabel || props.value
+          : t("newSession.thisMachine")
   return (
     <ChipPopover
       field="machine"
@@ -231,15 +260,24 @@ export function MachineChip(props: {
           options={[
             { id: AUTO, label: t("newSession.machineAuto") },
             { id: "", label: t("newSession.thisMachine") },
-            ...props.machines.map((m) => ({
-              id: m.alias,
-              label: machineLabel(m, words),
-              disabled: m.state !== "online",
-            })),
+            ...props.machines
+              .filter((m) => !m.sandbox)
+              .map((m) => ({
+                id: m.alias,
+                label: machineLabel(m, words),
+                disabled: m.state !== "online",
+              })),
+            {
+              id: SANDBOX,
+              label: t(props.e2b ? "newSession.machineE2b" : "newSession.machineE2bOff"),
+              disabled: !props.e2b,
+            },
           ]}
           footer={
-            props.value === AUTO ? (
-              <p className={`${EMPTY_NOTE} text-muted`}>{t("newSession.machineAutoNote")}</p>
+            props.value === AUTO || props.value === SANDBOX ? (
+              <p className={`${EMPTY_NOTE} text-muted`}>
+                {t(props.value === AUTO ? "newSession.machineAutoNote" : "newSession.machineE2bNote")}
+              </p>
             ) : null
           }
           value={props.value}
@@ -308,6 +346,25 @@ export function RemoteBranchChip(props: { value: string; onPick: (ref: string) =
 
 export async function spawnOnMachine(model: AppModel, input: RemoteStartInput): Promise<string | undefined> {
   const res = await model.client.request<{ taskIds: string[] }>("task.spawn", remoteSpawnArgs(input))
+  return res.taskIds[0]
+}
+
+export async function spawnInSandbox(
+  model: AppModel,
+  repo: string,
+  baseRef: string,
+  engine: string,
+  prompt: string,
+  modelId: string,
+): Promise<string | undefined> {
+  const res = await model.client.request<{ taskIds: string[] }>("task.spawn", {
+    repo,
+    sandbox: "e2b",
+    prompt,
+    ...(baseRef ? { baseBranch: baseRef } : {}),
+    ...(engine ? { engine } : {}),
+    ...(modelId ? { model: modelId } : {}),
+  })
   return res.taskIds[0]
 }
 

@@ -1,4 +1,5 @@
-import { useId, useRef, useState } from "react"
+import { IconGripVertical } from "@tabler/icons-react"
+import { type HTMLAttributes, useId, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
 import { engineIconsChanged, readIconFile, useEngineIcons } from "./engine-icons.ts"
@@ -6,22 +7,26 @@ import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { setPref, usePrefs } from "./prefs.ts"
-import { ts } from "./settings-copy.ts"
+import { openMenu } from "./rail-view.tsx"
+import { ts, tt } from "./settings-copy.ts"
 import { EngineFacts, EngineRename, type EngineSetting, type Run, TONE, health } from "./settings-engine-detail.tsx"
+import { moveTo, useEngineDrag } from "./settings-engines-drag.ts"
 import { EnginesPhone } from "./settings-engines-phone.tsx"
 import { Group, Row, SectionPending, Toggle, useSectionReply } from "./settings-rows.tsx"
 import { installSkill } from "./skill-status.ts"
-import { toast } from "./ui.ts"
+import { type MenuItem, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import {
+  ENG_ABOVE,
   ENG_ACTIONS,
-  ENG_DEFAULT,
+  ENG_ACTION_END,
+  ENG_COLLAPSE_INNER,
   ENG_DETAIL_AREA,
-  ENG_ITEM,
+  ENG_FACT_TERM,
+  ENG_GRIP,
   ENG_LIST,
-  ENG_LIST_HEAD,
   ENG_MAKE_DEFAULT,
   ENG_PILL,
   ENG_ROW,
@@ -30,7 +35,10 @@ import {
   ENG_TITLE,
   ENG_UPTODATE,
   engChevronClass,
+  engCollapseClass,
   engDotClass,
+  engFactClass,
+  engItemClass,
   engNameClass,
   engStatusClass,
 } from "./ui/settings.ts"
@@ -42,40 +50,74 @@ export function EnginesSection({ model }: { model: AppModel }) {
   const narrow = useNarrow()
   const icons = useEngineIcons(model)
   const { value, failed, reload: load } = useSectionReply<{ engines: EngineSetting[] }>(client, "engines.settings")
-  const engines = value?.engines
   const [open, setOpen] = useState<string | null>(null)
+  const [order, setOrder] = useState<readonly string[] | null>(null)
+  const engines = value && (order ? order.flatMap((id) => value.engines.find((e) => e.id === id) ?? []) : value.engines)
+  const ids = engines?.map((e) => e.id) ?? []
   const run: Run = (op, args = {}) =>
     void client
       .request(op, args)
       .then(() => {
         load()
-        if (op === "engine.setIcon") engineIconsChanged()
+        engineIconsChanged()
       })
       .catch((e) => toast(errorText(e), "error"))
+  const move = (next: readonly string[]) => {
+    setOrder(next)
+    void client
+      .request("engine.setOrder", { ids: next })
+      .then(
+        () => {
+          load()
+          engineIconsChanged()
+        },
+        (e) => toast(errorText(e), "error"),
+      )
+      .finally(() => setOrder(null))
+  }
+  const drag = useEngineDrag(ids, () => setOpen(null), move)
   if (!engines) return <SectionPending failed={failed} onRetry={load} />
+  const moves = (id: string): MenuItem[] => {
+    const at = ids.indexOf(id)
+    return [
+      { label: tt("menu.moveToTop"), run: () => at > 0 && move(moveTo(ids, id, 0)) },
+      { label: tt("menu.moveProjectUp"), run: () => at > 0 && move(moveTo(ids, id, at - 1)) },
+      { label: tt("menu.moveProjectDown"), run: () => at < ids.length - 1 && move(moveTo(ids, id, at + 1)) },
+    ]
+  }
   return (
     <>
       {narrow ? (
         <EnginesPhone engines={engines} icons={icons} run={run} />
       ) : (
         <section data-setting-id="engines.list" className={SETTINGS_FLASH}>
-          <p className={SETTINGS_GROUP_HINT}>{ts("engines.hint")}</p>
-          <div className={ENG_LIST}>
-            <div className={ENG_LIST_HEAD} aria-hidden="true">
-              <span />
-              <span>{ts("engines.defaultMark")}</span>
-              <span>{ts("engines.available")}</span>
-            </div>
-            {engines.map((e) => (
-              <EngineItem
-                key={e.id}
-                engine={e}
-                icon={icons.get(e.id)}
-                open={open === e.id}
-                onToggleOpen={() => setOpen(open === e.id ? null : e.id)}
-                run={run}
-              />
-            ))}
+          <p className={SETTINGS_GROUP_HINT}>
+            {ts("engines.hint")} {ts("engines.orderHint")}
+          </p>
+          <div className={ENG_LIST} {...drag.list}>
+            {engines.map((e) => {
+              const place = drag.place(e.id)
+              return (
+                <div
+                  key={e.id}
+                  className={`${engItemClass(drag.active, place.lifted)} ${SETTINGS_FLASH}`}
+                  data-lifted={place.lifted ? "" : undefined}
+                  style={place.style}
+                  data-engine={e.id}
+                  data-setting-id={`engines.item:${e.id}`}
+                  onContextMenu={(ev) => openMenu(ev, moves(e.id))}
+                >
+                  <EngineItem
+                    engine={e}
+                    icon={icons.get(e.id)}
+                    open={open === e.id}
+                    onToggleOpen={() => setOpen(open === e.id ? null : e.id)}
+                    run={run}
+                    drag={drag.row(e.id)}
+                  />
+                </div>
+              )
+            })}
           </div>
         </section>
       )}
@@ -92,22 +134,23 @@ function EngineItem(props: {
   open: boolean
   onToggleOpen: () => void
   run: Run
+  drag: Pick<HTMLAttributes<HTMLElement>, "draggable" | "onDragStart" | "onDragEnd">
 }) {
   const { engine: e, run } = props
   const detailId = useId()
   const status = health(e)
   const missing = e.binaryFound === false
   return (
-    <div className={`${ENG_ITEM} ${SETTINGS_FLASH}`} data-setting-id={`engines.item:${e.id}`}>
-      <div className={ENG_ROW}>
-        <button
-          type="button"
+    <>
+      <div className={ENG_ROW} {...props.drag}>
+        <Button
+          variant="row"
           className={ENG_SUMMARY}
           aria-expanded={props.open}
           aria-controls={detailId}
           onClick={props.onToggleOpen}
         >
-          <Chevron right={!props.open} className={engChevronClass(props.open)} />
+          <EngineIcon icon={props.icon} />
           <span className={ENG_TITLE}>
             <span className={engNameClass(!e.enabled)}>
               {e.name}
@@ -119,8 +162,8 @@ function EngineItem(props: {
               {ts(status.key.slice("settings.".length))}
             </span>
           </span>
-        </button>
-        <div className={ENG_DEFAULT}>
+        </Button>
+        <div className={ENG_ABOVE}>
           {e.isDefault ? (
             <span className={ENG_PILL}>{ts("engines.defaultMark")}</span>
           ) : e.canBeDefault && !missing ? (
@@ -137,15 +180,26 @@ function EngineItem(props: {
         {missing ? (
           <span />
         ) : (
-          <Switch
-            on={e.enabled}
-            aria-label={t("settings.engines.enabled", { name: e.name })}
-            onClick={() => run("engine.setEnabled", { id: e.id, enabled: !e.enabled })}
-          />
+          <span className={ENG_ABOVE}>
+            <Switch
+              on={e.enabled}
+              aria-label={t("settings.engines.enabled", { name: e.name })}
+              title={t("settings.engines.enabled", { name: e.name })}
+              onClick={() => run("engine.setEnabled", { id: e.id, enabled: !e.enabled })}
+            />
+          </span>
         )}
+        <Chevron right={!props.open} className={engChevronClass(props.open)} />
+        <span className={ENG_GRIP} aria-hidden="true">
+          <IconGripVertical size={14} stroke={2} />
+        </span>
       </div>
-      {props.open ? <EngineDetail id={detailId} engine={e} icon={props.icon} run={run} /> : null}
-    </div>
+      <div className={engCollapseClass(props.open)} inert={!props.open} data-engine-detail="">
+        <div className={ENG_COLLAPSE_INNER}>
+          <EngineDetail id={detailId} engine={e} icon={props.icon} run={run} />
+        </div>
+      </div>
+    </>
   )
 }
 
@@ -154,7 +208,14 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
   const [renaming, setRenaming] = useState(false)
   return (
     <div id={props.id} className={ENG_DETAIL_AREA}>
-      <EngineFacts engine={e} />
+      <EngineFacts engine={e}>
+        <dt className={ENG_FACT_TERM}>{ts("engines.detail.icon")}</dt>
+        <dd className={engFactClass(false)}>
+          <div className={ENG_ACTIONS}>
+            <IconPicker id={e.id} icon={props.icon} run={run} />
+          </div>
+        </dd>
+      </EngineFacts>
       {renaming ? (
         <EngineRename
           name={e.name}
@@ -170,11 +231,14 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
             {t("settings.engines.rename")}
           </Button>
           {e.custom || e.customized ? (
-            <Button variant="action" onClick={() => run("engine.reset", { id: e.id })}>
+            <Button
+              variant={e.custom ? "linkDanger" : "link"}
+              className={ENG_ACTION_END}
+              onClick={() => run("engine.reset", { id: e.id })}
+            >
               {e.custom ? t("settings.engines.remove") : t("settings.engines.reset")}
             </Button>
           ) : null}
-          <IconPicker id={e.id} icon={props.icon} run={run} />
         </div>
       )}
     </div>
@@ -194,12 +258,12 @@ function IconPicker(props: { id: string; icon: EngineIconData | undefined; run: 
   return (
     <>
       {props.icon?.image ? <EngineIcon icon={props.icon} /> : null}
-      <Button variant="action" onClick={() => input.current?.click()}>
+      <Button variant="link" onClick={() => input.current?.click()}>
         {t("settings.engines.icon")}
       </Button>
       <input ref={input} type="file" accept="image/*" hidden onChange={(ev) => pick(ev.target.files?.[0])} />
       {props.icon?.image ? (
-        <Button variant="action" onClick={() => save("")}>
+        <Button variant="link" onClick={() => save("")}>
           {t("settings.engines.iconReset")}
         </Button>
       ) : null}

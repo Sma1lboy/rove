@@ -79,8 +79,10 @@ describe("a rove off the non-interactive PATH", () => {
   })
 
   it("runs it with its own directory first on PATH, so its `env bun` shebang resolves", () => {
-    expect(roveCommand(undefined)).toBe("rove")
-    expect(roveCommand("/home/n/My Tools/rove")).toBe(`PATH='/home/n/My Tools':"$PATH" '/home/n/My Tools/rove'`)
+    expect(roveCommand({})).toBe("rove")
+    expect(roveCommand({ roveBin: "/home/n/My Tools/rove" })).toBe(
+      `PATH='/home/n/My Tools':"$PATH" '/home/n/My Tools/rove'`,
+    )
   })
 })
 

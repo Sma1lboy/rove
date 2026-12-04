@@ -61,6 +61,7 @@ declare global {
   interface Window {
     roveDesktop?: {
       readonly browser?: DesktopBrowserBridge
+      readonly platform?: string
     }
   }
 }
@@ -68,6 +69,11 @@ declare global {
 export function desktopBrowser(): DesktopBrowserBridge | null {
   return typeof window !== "undefined" ? (window.roveDesktop?.browser ?? null) : null
 }
+
+export const MAC_DESKTOP = typeof window !== "undefined" && window.roveDesktop?.platform === "darwin"
+
+export const primaryModifier = (e: { readonly ctrlKey: boolean; readonly metaKey: boolean }): boolean =>
+  MAC_DESKTOP ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey
 
 export function hasDesktopBrowser(): boolean {
   return desktopBrowser() !== null

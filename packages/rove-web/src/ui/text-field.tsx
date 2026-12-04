@@ -1,0 +1,67 @@
+import { type KeyboardEvent, useRef } from "react"
+import { Chevron } from "./chevron.tsx"
+
+const SIDE = "grid flex-none place-items-center text-subtle hover:text-ink"
+
+export function TextField(props: {
+  label: string
+  value: string
+  placeholder?: string
+  clearLabel: string
+  onChange: (next: string) => void
+  onBlur: () => void
+  onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void
+  onClear: () => void
+  onOpen?: (box: DOMRect, target: HTMLElement) => void
+}) {
+  const frame = useRef<HTMLDivElement>(null)
+  const wasOpen = useRef(false)
+  return (
+    <div
+      ref={frame}
+      className="flex w-56 min-w-0 items-stretch rounded-sm border-hairline border-line focus-within:border-line-active w-narrow:w-full"
+    >
+      <input
+        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 font-sans text-body text-ink outline-none placeholder:text-subtle w-narrow:min-h-10"
+        value={props.value}
+        spellCheck={false}
+        autoComplete="off"
+        placeholder={props.placeholder}
+        aria-label={props.label}
+        onChange={(e) => props.onChange(e.target.value)}
+        onBlur={props.onBlur}
+        onKeyDown={props.onKeyDown}
+      />
+      {props.value.length > 0 && (
+        <button
+          type="button"
+          aria-label={props.clearLabel}
+          className={`${SIDE} w-6 text-body leading-none text-muted last:mr-1 touch:w-9`}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={props.onClear}
+        >
+          ×
+        </button>
+      )}
+      {props.onOpen && (
+        <button
+          type="button"
+          aria-label={props.label}
+          aria-haspopup="menu"
+          className={`${SIDE} pr-2.5 pl-1 data-menu-open:text-ink touch:pl-3`}
+          onMouseDown={(e) => {
+            e.preventDefault()
+            wasOpen.current = e.currentTarget.hasAttribute("data-menu-open")
+          }}
+          onClick={(e) => {
+            if (!wasOpen.current && frame.current)
+              props.onOpen?.(frame.current.getBoundingClientRect(), e.currentTarget)
+            wasOpen.current = false
+          }}
+        >
+          <Chevron />
+        </button>
+      )}
+    </div>
+  )
+}

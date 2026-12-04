@@ -1,6 +1,8 @@
 import { type RoveBinding, RoveKeymap } from "@sma1lboy/rove-client/keys/keybindings-table.ts"
+import { macDesktopChords } from "@sma1lboy/rove-client/keys/mac-desktop-keys.ts"
+import { MAC_DESKTOP } from "./desktop-browser.ts"
 import type { AppModel } from "./model.ts"
-import { userChordsOf } from "./user-keys.ts"
+import { keysOf, userChordsOf } from "./user-keys.ts"
 
 export type Surface = "sidebar" | "workspace" | "files" | "terminal"
 
@@ -34,14 +36,18 @@ const SCOPE_SURFACE: Readonly<Record<string, Surface>> = {
 }
 
 export function allCommands(): WebCommand[] {
-  const base = sources.flatMap((source) => source())
+  const base = sources
+    .flatMap((source) => source())
+    .map((command) =>
+      MAC_DESKTOP && !command.prefix ? { ...command, chords: macDesktopChords(command.chords) } : command,
+    )
   const direct = new Set(base.filter((command) => !command.prefix).map((command) => command.id))
   const out = base.map((command) => {
     const chords = userChordsOf(command.id, command.prefix ? "prefix" : "direct")
     return chords ? { ...command, chords } : command
   })
   for (const command of base) {
-    const chords = command.prefix ? userChordsOf(command.id, "direct") : undefined
+    const chords = !command.prefix ? undefined : MAC_DESKTOP ? keysOf(command.id) : userChordsOf(command.id, "direct")
     if (!chords || chords.length === 0 || direct.has(command.id)) continue
     direct.add(command.id)
     const scope = RoveKeymap.find((row) => row.id === command.id)?.scope ?? "global"

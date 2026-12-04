@@ -76,11 +76,16 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 3. Kill only the bun child listening on 7890 (`kill $(lsof -tiTCP:7890 -sTCP:LISTEN)`), never the `run.sh` loop: it relaunches the bridge on the new code within 3s.
 4. Changed daemon/orchestrator/engine code? `bun src/cli/rove.ts daemon restart` from that checkout's `packages/rove`, then check `ps -o command= -p $(cat ~/.rove/daemon.pid)` shows the checkout path (a release client can win the respawn).
 5. Verify: the `assets/index-*.js` name in `curl -s https://rove-web.sma1lboy.me/` equals the one in the local `dist/assets/`. Then tell the owner to refresh.
-6. Nothing lives only on `web/preview`. A commit picked there has an open PR, opened in the same turn, and that PR is merged or closed before the work is called done. `git diff --stat origin/main web/preview -- packages docs` must list only files of PRs still open: anything else is a change users never got.
+6. Never develop in `rove-local-test`: no edits, no commits of your own there. Work in your own worktree and bring the branch over with step 1. Nothing lives only on `web/preview`. A commit picked there has an open PR, opened in the same turn, and that PR is merged or closed before the work is called done. `git diff --stat origin/main web/preview -- packages docs` must list only files of PRs still open: anything else is a change users never got.
 
 ## Web screenshot regression
 
 `bun run build`, then `bun --filter rove-harness web:shots` shoots rove-web's pages (desktop 1440 and phone 390) on the isolated visual fixture and compares them with the last run's. It prints `{ dir, from, to, changed, added }`: `changed` lists the shots that differ by more than rounding noise, between commits `from` and `to`. The new shots are in `<dir>/current`, the ones they were compared with in `<dir>/previous`; `ROVE_WEB_SHOTS_DIR` moves `<dir>` (default `.scratch/web-shots`). A failed run leaves both as they were and writes `failed-<scene>-<viewport>.png`. It is not a `pre-pr` gate: a daily routine runs it against `main`. Known noise: the terminal prompt in `workspace-desktop` sometimes draws at another weight (about 300 pixels, over the 50-pixel noise threshold, so it can land in `changed`). Shots of a page that no longer exists stay in `current`.
+
+
+## Terminal flicker on GPU loss
+
+`bun run build`, then `bun --filter rove-harness web:gpu-flicker` opens rove-web on the visual fixture in headless Chromium with the real GPU, fills a terminal, leaves for Routines past the 500 ms that a parked terminal keeps its WebGL renderer and comes back, kills the browser's GPU process, and records every frame. It exits 1 when a frame's terminal differs from the steady one by more than 10% of its lit pixels (blank or white), apart from the time spent on Routines, and prints `{ dir, gpu, away, bad, log }`: `bad` lists those frames, `log` is the page's crash log, frames are in `dir` (default `.scratch/gpu-flicker`). `ROVE_GPU_FLICKER_CRASHES=2` kills it twice: Chromium then refuses WebGL, and the switch to the Canvas renderer still shows one blank frame. The page records `[webgl] context lost`, `renderer back` and `gave up, canvas renderer` in `localStorage["rove.crashLog"]`; Rove Desktop writes a `gone:` line to `desktop.log`.
 
 ## Screenshot tour
 

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useNarrow } from "./layout.ts"
 import { MenuSheet } from "./menu-sheet.tsx"
 import { useStore } from "./store.ts"
-import { type MenuItem, dialog, dismissToast, menu, toasts } from "./ui.ts"
+import { type MenuItem, dialog, dismissToast, menu, menuKeyHit, toasts } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import {
@@ -17,9 +17,11 @@ import {
   menuItemClass,
   menuKeyClass,
   toastClass,
+  toastTuckClass,
 } from "./ui/overlay.ts"
 
 const SUB_OPEN_MS = 120
+const TYPE_AHEAD_MS = 500
 
 function flip(at: number, size: number, room: number, other = at - size): number {
   return at + size + 8 <= room ? at : Math.max(8, Math.min(other, room - size - 8))
@@ -71,6 +73,10 @@ function ContextMenu() {
   const ref = useRef<HTMLDivElement>(null)
   const subRef = useRef<HTMLDivElement>(null)
   const rows = useRef<(HTMLButtonElement | null)[]>([])
+  const subRows = useRef<(HTMLButtonElement | null)[]>([])
+  const byKey = useRef(false)
+  const tookFocus = useRef(false)
+  const typed = useRef({ text: "", at: 0 })
   const timer = useRef<number | undefined>(undefined)
   const [pos, setPos] = useState({ x: 0, y: 0 })
   const [subPos, setSubPos] = useState({ x: 0, y: 0 })
@@ -82,11 +88,29 @@ function ContextMenu() {
     setInSub(false)
     const { width, height } = ref.current.getBoundingClientRect()
     const x = state.right === undefined ? state.x : Math.max(state.right - ref.current.offsetWidth, 0)
-    setPos({ x: flip(x, width, window.innerWidth), y: flip(state.y, height, window.innerHeight) })
     const target = state.target
+    const box = target?.getBoundingClientRect()
+    const above = box && state.y >= box.bottom ? box.top - (state.y - box.bottom) - height : undefined
+    setPos({ x: flip(x, width, window.innerWidth), y: flip(state.y, height, window.innerHeight, above) })
     target?.setAttribute("data-menu-open", "")
-    return () => target?.removeAttribute("data-menu-open")
+    byKey.current = Boolean(state.fromKeyboard)
+    tookFocus.current = false
+    typed.current.text = ""
+    const opener = document.activeElement
+    return () => {
+      target?.removeAttribute("data-menu-open")
+      const lost = document.activeElement === document.body || document.activeElement?.closest("[role=menu]")
+      if (tookFocus.current && lost && opener instanceof HTMLElement) opener.focus()
+    }
   }, [state])
+
+  useEffect(() => {
+    if (!state || !byKey.current) return
+    const row = inSub ? subRows.current[subIndex] : rows.current[index]
+    if (!row) return
+    tookFocus.current = true
+    row.focus()
+  }, [state, index, subIndex, inSub])
 
   useLayoutEffect(() => {
     const row = sub === null ? null : rows.current[sub]
@@ -114,8 +138,21 @@ function ContextMenu() {
     }
     const cycle = (set: (f: (i: number) => number) => void, last: number, step: 1 | -1) =>
       set((i) => (step === 1 ? (i >= last ? 0 : i + 1) : i <= 0 ? last : i - 1))
+    const typeAhead = (e: KeyboardEvent, list: readonly MenuItem[], at: number, set: (i: number) => void) => {
+      if (e.key.length !== 1 || e.key === " " || e.ctrlKey || e.metaKey || e.altKey) return false
+      const fresh = e.timeStamp - typed.current.at > TYPE_AHEAD_MS
+      const grown = fresh ? null : menuKeyHit(list, typed.current.text + e.key, at)
+      const text = grown ? typed.current.text + e.key : e.key
+      const hit = grown ?? menuKeyHit(list, text, at)
+      if (!hit) return false
+      typed.current = { text, at: e.timeStamp }
+      if ("run" in hit) pick(hit.run)
+      else set(hit.index)
+      return true
+    }
     const onKey = (e: KeyboardEvent) => {
       const k = e.key
+      byKey.current = true
       if (inSub && sub !== null) {
         const last = children.length - 1
         if (k === "Escape" || k === "ArrowLeft" || k === "h") {
@@ -126,7 +163,7 @@ function ContextMenu() {
         else if (k === "Home") setSubIndex(0)
         else if (k === "End") setSubIndex(last)
         else if (k === "Enter") pick(children[subIndex])
-        else return
+        else if (!typeAhead(e, children, subIndex, setSubIndex)) return
         e.preventDefault()
         e.stopPropagation()
         return
@@ -147,7 +184,7 @@ function ContextMenu() {
       else if (k === "Enter") {
         if (here?.children) openHere()
         else pick(here)
-      } else return
+      } else if (!typeAhead(e, items, index, setIndex)) return
       e.preventDefault()
       e.stopPropagation()
     }
@@ -190,6 +227,7 @@ function ContextMenu() {
               selected={i === index}
               open={i === sub}
               onEnter={() => {
+                byKey.current = false
                 setIndex(i)
                 window.clearTimeout(timer.current)
                 if (item.children) timer.current = window.setTimeout(() => openSub(i), SUB_OPEN_MS)
@@ -211,7 +249,11 @@ function ContextMenu() {
               key={item.label}
               item={item}
               selected={i === subIndex}
+              rowRef={(el) => {
+                subRows.current[i] = el
+              }}
               onEnter={() => {
+                byKey.current = false
                 setSubIndex(i)
                 setInSub(true)
               }}
@@ -234,9 +276,9 @@ export function Overlays() {
     <>
       {narrow && open ? <MenuSheet state={open} /> : <ContextMenu />}
       {current}
-      <div className={TOASTS} aria-live="polite">
-        {list.map((item) => {
-          const card = `${toastClass(item.tone === "error")} ${item.leaving ? "is-leaving" : ""}`
+      <div className={TOASTS} aria-live="polite" data-toasts>
+        {list.map((item, index) => {
+          const card = `${toastClass(item.tone === "error")} ${toastTuckClass(list.length - 1 - index)} ${item.leaving ? "is-leaving" : ""}`
           const action = item.action
           return action ? (
             <div key={item.id} className={`${card} ${TOAST_WITH_ACTION}`}>

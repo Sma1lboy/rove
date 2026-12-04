@@ -19,6 +19,8 @@ export interface ModBox {
   readonly gap?: ModSpace
   readonly padding?: ModSpace
   readonly border?: boolean
+  /** Share the parent's free room with its other growing siblings: equal columns in a row. */
+  readonly grow?: boolean
   readonly children: readonly ModNode[]
 }
 
@@ -65,7 +67,7 @@ export type ModTreeResult =
   | { readonly ok: false; readonly error: string }
 
 const ALLOWED: Record<ModNode["type"], ReadonlySet<string>> = {
-  box: new Set(["type", "direction", "gap", "padding", "border", "children"]),
+  box: new Set(["type", "direction", "gap", "padding", "border", "grow", "children"]),
   text: new Set(["type", "text", "tone", "bold"]),
   button: new Set(["type", "key", "label", "tone"]),
   input: new Set(["type", "key", "placeholder", "value"]),
@@ -147,7 +149,9 @@ export function validateModTree(input: unknown): ModTreeResult {
     for (const prop of ["gap", "padding"] as const) {
       if (el[prop] !== undefined && !isSpace(el[prop])) throw new Refused(`${path}: ${prop} must be 0-3`)
     }
-    if (el.border !== undefined && typeof el.border !== "boolean") throw new Refused(`${path}: border must be boolean`)
+    for (const prop of ["border", "grow"] as const) {
+      if (el[prop] !== undefined && typeof el[prop] !== "boolean") throw new Refused(`${path}: ${prop} must be boolean`)
+    }
     if (!Array.isArray(el.children)) throw new Refused(`${path}: box needs children`)
     return {
       type,
@@ -155,6 +159,7 @@ export function validateModTree(input: unknown): ModTreeResult {
       ...(el.gap !== undefined ? { gap: el.gap as ModSpace } : {}),
       ...(el.padding !== undefined ? { padding: el.padding as ModSpace } : {}),
       ...(el.border ? { border: true } : {}),
+      ...(el.grow ? { grow: true } : {}),
       children: el.children.map((child, i) => walk(child, `${path}.children[${i}]`, depth + 1)),
     }
   }
@@ -170,6 +175,8 @@ export function validateModTree(input: unknown): ModTreeResult {
 export interface ModPaneView {
   /** Owning plugin id. */
   readonly plugin: string
+  /** The owning plugin's manifest `name`; clients label the mod's rail row with it. */
+  readonly name?: string
   /** The mod's own pane id. */
   readonly id: string
   readonly title: string
@@ -186,7 +193,14 @@ export function parseModUiPayload(payload: unknown): readonly ModPaneView[] | nu
     const p = raw as Record<string, unknown>
     if (typeof p.plugin !== "string" || typeof p.id !== "string" || typeof p.title !== "string") continue
     const tree = validateModTree(p.tree)
-    if (tree.ok) out.push({ plugin: p.plugin, id: p.id, title: p.title, tree: tree.tree })
+    if (!tree.ok) continue
+    out.push({
+      plugin: p.plugin,
+      ...(typeof p.name === "string" ? { name: p.name } : {}),
+      id: p.id,
+      title: p.title,
+      tree: tree.tree,
+    })
   }
   return out
 }

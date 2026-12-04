@@ -1,15 +1,14 @@
 /** @jsxImportSource @opentui/react */
 
 import { expect, test } from "bun:test"
-import { NewChatDialogView } from "../../src/tui-react/component/new-chat-dialog"
+import { ContinueEngineDialogView } from "../../src/tui-react/component/continue-engine-dialog"
 import { renderComponent } from "./harness"
 
-test("new-chat dialog at 46 cols keeps its full footer hint across wrapped lines", async () => {
+test("continue dialog at 46 cols keeps its full footer hint across wrapped lines", async () => {
   const { frame } = await renderComponent(
-    <NewChatDialogView
+    <ContinueEngineDialogView
       availableVendors={["claude", "codex"]}
       defaultVendor="claude"
-      allowShell={true}
       onSubmit={() => {}}
       onCancel={() => {}}
     />,

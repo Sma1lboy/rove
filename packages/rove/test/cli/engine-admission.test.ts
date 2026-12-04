@@ -15,6 +15,12 @@ const session: PtySessionInfo = {
   title: "",
 }
 
+it("counts a shell session while its launch script is still running", async () => {
+  const ps = async () => "100 1 /bin/zsh -il"
+  expect(await countLiveEngineSessions([{ ...session, launchRunning: true }], ps)).toBe(1)
+  expect(await countLiveEngineSessions([session], ps)).toBe(0)
+})
+
 describe.each(["sh", "bash", "zsh", "fish", "dash", "ash", "ksh", "mksh"])("%s admission", (shell) => {
   it.each([
     `/bin/${shell}`,

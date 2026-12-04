@@ -1,5 +1,7 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, setSystemTime, test } from "bun:test"
 import { type InboxEnv, InboxGuard, InboxRoom, inboxFetch } from "../src/inbox.ts"
+
+Object.assign(globalThis, { WebSocketRequestResponsePair: class {} })
 
 class FakeState {
   data = new Map<string, unknown>()
@@ -10,6 +12,10 @@ class FakeState {
   }
   getWebSockets(tag?: string) {
     return this.sockets.filter((s) => !tag || s.tags.includes(tag)).map((s) => s.ws)
+  }
+  setWebSocketAutoResponse() {}
+  getWebSocketAutoResponseTimestamp(ws: FakeSocket) {
+    return ws.heartbeatAt
   }
 }
 
@@ -27,6 +33,7 @@ class FakeSocket {
     )
   }
   close() {}
+  heartbeatAt: Date | null = null
 }
 
 function relay() {
@@ -68,7 +75,11 @@ function relay() {
     ))!
     return { status: res.status, body: await res.text() }
   }
-  return { online, post }
+  const beat = (id: string) => {
+    const entry = rooms.get(id)!
+    entry.state.sockets[0]!.ws.heartbeatAt = new Date()
+  }
+  return { online, post, beat }
 }
 
 describe("relay inbox", () => {
@@ -94,6 +105,29 @@ describe("relay inbox", () => {
     for (let i = 0; i < 20; i++) expect((await r.post(`scan-${i}`)).status).toBe(404)
     expect((await r.post("live")).status).toBe(429)
     expect((await r.post("live", "5.6.7.8")).status).toBe(202)
+  })
+
+  test("a bridge whose heartbeats stop counts as offline until the next one", async () => {
+    const r = relay()
+    const start = Date.now()
+    setSystemTime(start)
+    r.online("quiet", 202)
+    r.beat("quiet")
+    setSystemTime(start + 91_000)
+    expect((await r.post("quiet")).status).toBe(404)
+    r.beat("quiet")
+    expect((await r.post("quiet")).status).toBe(202)
+    setSystemTime()
+  })
+
+  test("a bridge too old to send heartbeats stays online", async () => {
+    const r = relay()
+    const start = Date.now()
+    setSystemTime(start)
+    r.online("old-bridge", 202)
+    setSystemTime(start + 3_600_000)
+    expect((await r.post("old-bridge")).status).toBe(202)
+    setSystemTime()
   })
 
   test("refused tokens count as failures too", async () => {

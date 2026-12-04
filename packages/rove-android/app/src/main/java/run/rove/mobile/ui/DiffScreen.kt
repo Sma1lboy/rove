@@ -51,7 +51,7 @@ private sealed interface Phase {
         try {
             val result = model.repository.diffFiles(taskId)
             files = result; error = null
-            if (result.files.none { it.scope == scope }) result.files.firstOrNull()?.let { scope = it.scope }
+            if (result.rows(scope).isEmpty()) result.files.firstOrNull()?.let { scope = it.scope }
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { error = e.message ?: e.toString() }
         loaded = true
@@ -64,7 +64,7 @@ private sealed interface Phase {
                 ScreenHeader(up, trailing = { RefreshButton { reload++ } }) {
                     Text(stringResource(R.string.diff_files), color = Rove.c.ink, style = Rove.face(16, FontWeight.SemiBold))
                 }
-                FilesList(files?.base, files?.files.orEmpty().filter { it.scope == scope }, loaded, error, scope, { scope = it },
+                FilesList(files?.base, files?.rows(scope).orEmpty(), loaded, error, scope, { scope = it },
                     { reload++ }, { target = Target.File(it) }, { target = Target.Combined(it) })
             }
             is Target.File -> FileDiff(model, taskId, t.file, files?.base, up)

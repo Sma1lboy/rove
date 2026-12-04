@@ -6,12 +6,17 @@ export function followVisualViewport(): void {
   const touch = window.matchMedia("(pointer: coarse)")
   let tallest = 0
   let width = 0
+  const typing = () => {
+    const el = document.activeElement
+    return el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))
+  }
   const sync = () => {
     const visible = vv.height * vv.scale
     if (window.innerWidth !== width) {
       width = window.innerWidth
       tallest = 0
     }
+    if (!typing()) tallest = 0
     tallest = touch.matches ? Math.max(tallest, visible, window.innerHeight) : window.innerHeight
     const keyboard = tallest - visible > KEYBOARD_PX
     const moved = keyboard !== root.hasAttribute("data-keyboard")

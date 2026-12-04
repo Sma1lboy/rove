@@ -1,9 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { afterAll, afterEach, describe, expect, it, spyOn } from "bun:test"
-import * as engines from "@sma1lboy/rove-core/engine/account-detect.ts"
-
-const available = spyOn(engines, "availableEngineIds").mockResolvedValue(["claude", "codex"])
-afterAll(() => available.mockRestore())
+import { afterEach, describe, expect, it } from "bun:test"
 import { EmptyWorkspacePane } from "../../src/tui-react/workspace/empty-workspace-pane"
 import { resetTabsSyncForTests } from "../../src/tui-react/workspace/tabs-sync"
 import { tabsByTask } from "../../src/tui-react/workspace/terminal-tabs-shared"
@@ -67,44 +63,6 @@ describe("the no-sessions placeholder's keys", () => {
     })
     await settle()
     expect(tabsByTask.get("t1")?.tabs[0]?.kind).toBe("command")
-  })
-
-  it("ctrl+e opens the chooser without starting a tab; cancel leaves it empty", async () => {
-    await seedEmptied()
-    const { mockInput, frame } = await render()
-    await act(async () => {
-      mockInput.pressKey("e", { ctrl: true })
-    })
-    await settle()
-    expect(await frame()).toContain("New conversation")
-    expect(tabsByTask.get("t1")?.tabs).toHaveLength(0)
-    await act(async () => {
-      mockInput.pressEscape()
-    })
-    await settle()
-    expect(tabsByTask.get("t1")?.tabs).toHaveLength(0)
-  })
-
-  it.each(["emptied", "never-opened"])("a %s task starts with the chosen non-default engine", async (path) => {
-    const { tabs } = await seed(path as "emptied" | "never-opened", { kind: "command" })
-    const { mockInput, frame } = await render()
-    await act(async () => {
-      mockInput.pressKey("e", { ctrl: true })
-    })
-    await settle()
-    expect(await frame()).toContain("New conversation")
-    await act(async () => {
-      mockInput.pressArrow("right")
-    })
-    await settle()
-    await act(async () => {
-      mockInput.pressEnter()
-    })
-    await settle()
-    const tab = tabsByTask.get("t1")?.tabs[0]
-    expect(tab).toMatchObject({ kind: "engine", vendor: "codex", engineCommand: "codex" })
-    await untilDaemon(() => tabs("t1")?.tabs.length === 1)
-    expect(tabs("t1")?.tabs.map((row) => row.id)).toEqual([tab?.id as string])
   })
 
   it("ignores the keys while the pane is not focused", async () => {

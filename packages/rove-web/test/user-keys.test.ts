@@ -56,10 +56,10 @@ describe("the user's keybindings.yaml on the page", () => {
   const file = (over: Partial<UserKeys>): UserKeys => ({ ...DEFAULT_USER_KEYS, exists: true, ...over })
 
   test("rows the file changed are written onto the keymap, and a later file without them restores the defaults", () => {
-    setUserKeys(file({ rows: [{ id: "task.new.global", keys: [], prefixKeys: ["t"] }] }))
-    expect(row("task.new.global")?.prefixKeys).toEqual(["t"])
+    setUserKeys(file({ rows: [{ id: "task.new.global", keys: [], prefixKeys: ["y"] }] }))
+    expect(row("task.new.global")?.prefixKeys).toEqual(["y"])
     setUserKeys(DEFAULT_USER_KEYS)
-    expect(row("task.new.global")?.prefixKeys).toEqual(["n"])
+    expect(row("task.new.global")?.prefixKeys).toEqual(["n", "t"])
   })
 
   test("the prefix hint shows the user's key and stroke, and nothing when the layer is off", () => {

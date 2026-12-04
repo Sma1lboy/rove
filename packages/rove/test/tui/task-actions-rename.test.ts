@@ -119,7 +119,7 @@ describe("renameTaskFlow", () => {
 
     await renameTaskFlow(ctx, "t1")
 
-    expect(notifyError).toHaveBeenCalledWith("Couldn't rename the task: boom")
+    expect(notifyError).toHaveBeenCalledWith("Couldn't rename the session: boom")
     expect(reload).not.toHaveBeenCalled()
   })
 

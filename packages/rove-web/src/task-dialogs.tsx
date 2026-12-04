@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ChipRow } from "./chip-row.tsx"
+import { useEnginesVersion } from "./engine-icons.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { type ComposerEngine, defaultEngineId, offeredEngines } from "./new-session.ts"
@@ -10,6 +11,7 @@ import { toast } from "./ui.ts"
 
 export interface EngineRow extends ComposerEngine {
   readonly name: string
+  readonly protocol?: string
 }
 
 export interface EngineChoice {
@@ -35,16 +37,18 @@ function saveEngines(engines: readonly EngineRow[]): void {
   } catch {}
 }
 
-export function useEngineChoice(model: AppModel, wanted?: string): EngineChoice {
+export function useEngineChoice(model: AppModel, wanted?: string, avoidProtocol?: string): EngineChoice {
   type Reply = { engines: EngineRow[]; preferred?: string }
   const [seed] = useState(() => {
     const last = lastReply<Reply>(model, "engines.list") ?? savedEngines()
     const offered = last ? offeredEngines(last.engines) : []
-    return { offered, engine: last ? defaultEngineId(offered, wanted ?? last.preferred) : "" }
+    return { offered, engine: last ? pickEngine(offered, wanted ?? last.preferred, avoidProtocol) : "" }
   })
   const [engines, setEngines] = useState<readonly EngineRow[]>(seed.offered)
   const [engine, setEngine] = useState(seed.engine)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: preselected once per dialog
+  const version = useEnginesVersion()
+  const picked = useRef(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: preselected once per dialog; version only signals a refetch
   useEffect(() => {
     return model.client.onOpen(() => {
       void requestRemembered<Reply>(model, "engines.list")
@@ -52,57 +56,37 @@ export function useEngineChoice(model: AppModel, wanted?: string): EngineChoice 
           saveEngines(res.engines)
           const offered = offeredEngines(res.engines)
           setEngines(offered)
-          setEngine(defaultEngineId(offered, wanted ?? res.preferred))
+          const keep = picked.current
+          picked.current = true
+          setEngine((cur) =>
+            keep && offered.some((e) => e.id === cur)
+              ? cur
+              : pickEngine(offered, wanted ?? res.preferred, avoidProtocol),
+          )
         })
         .catch(() => {})
     })
-  }, [model])
+  }, [model, version])
   return { engines, engine, setEngine }
 }
 
-export const SHELL = "shell"
-
-const PANE_PREFIX = "pane:"
-
-export const isPane = (pick: string): boolean => pick.startsWith(PANE_PREFIX)
-export const paneIdOf = (pick: string): string => pick.slice(PANE_PREFIX.length)
-
-export interface PaneRow {
-  readonly id: string
-  readonly title: string
-}
-
-export function usePanes(model: AppModel): readonly PaneRow[] {
-  const [panes, setPanes] = useState<readonly PaneRow[]>(
-    () => lastReply<{ panes: PaneRow[] }>(model, "plugin.panes")?.panes ?? [],
-  )
-  useEffect(() => {
-    void requestRemembered<{ panes: PaneRow[] }>(model, "plugin.panes")
-      .then((res) => setPanes(res.panes))
-      .catch(() => setPanes([]))
-  }, [model])
-  return panes
+function pickEngine(offered: readonly EngineRow[], preferred?: string, avoidProtocol?: string): string {
+  const others = avoidProtocol ? offered.filter((e) => e.protocol !== avoidProtocol && e.ready !== false) : []
+  return defaultEngineId(others.length > 0 ? others : offered, preferred)
 }
 
 export function EnginePicker(props: {
   engines: readonly EngineRow[]
   value: string
   onChange: (id: string) => void
-  withShell?: boolean
-  panes?: readonly PaneRow[]
 }) {
-  const choices = [
-    ...props.engines,
-    ...(props.withShell ? [{ id: SHELL, name: t("tab.shell") }] : []),
-    ...(props.panes ?? []).map((pane) => ({ id: PANE_PREFIX + pane.id, name: pane.title })),
-  ]
   return (
     <ChipRow
       label={t("newTask.engine")}
       field="engine"
       value={props.value}
       onChange={props.onChange}
-      choices={choices.map((engine) => ({
+      choices={props.engines.map((engine) => ({
         id: engine.id,
         label: engine.name,
         dim: "ready" in engine && engine.ready === false,

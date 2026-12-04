@@ -8,6 +8,12 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
+## PROPOSED: letters in an open web menu
+
+**2026-12-03 — PROPOSED, owner sign-off pending.** While a menu is open in rove-web, a printable key with no modifier is the menu's. If it is the key printed beside an entry (`r` beside **Rename**), that entry runs and the menu closes. Otherwise the highlight moves to the next entry whose label starts with the letters typed in the last half second. `j`/`k`/`h`/`l` stay movement, so entries starting with those letters are reached by the arrows. A key that matches nothing still passes through to the page, as every letter did before. Web only: the TUI's menu keeps its keys.
+
+Arrow keys and letters now move real focus onto the highlighted entry, so a screen reader announces it; closing the menu puts focus back where it was. A menu opened and used with the pointer never takes focus.
+
 ## PROPOSED: `/` searches settings in the Settings dialog
 
 **2026-11-28 — PROPOSED, owner sign-off pending.** Inside Settings (both TUI and web), `/` focuses the search input. Typing fuzzy-matches setting names, descriptions, section/group titles, and keywords across all sections, listing matches in the right pane; `↑`/`↓` select a result, `enter` jumps to that section and focuses/highlights the target item, and `esc` cancels search before closing Settings.
@@ -1053,7 +1059,7 @@ These sat as comments beside the rows in `packages/rove-client/src/keys/` until 
 - **`attention.next` is `f7`, not `ctrl+g`.** `ctrl+g` is the engine's edit-abort; reserving it took it away from Claude.
 - **`task.new` is sidebar-only `n` plus a prefix stroke, not `ctrl+n`.** `ctrl+n` is readline's next-history in the embedded terminals.
 - **`chat.tab.rename` is `f2`**, the rename key across operating systems and IDEs; `ctrl+r` is the engine's history search. While split, `f2` renames the active leaf.
-- **`chat.tab.chooseEngine` is `ctrl+e`** ("engine"). `ctrl+shift+t` is not available: terminals drop shift on letters, so it equals `ctrl+t`.
+- **`chat.tab.chooseEngine` is `ctrl+e`** ("engine"). `ctrl+shift+t` is not available: terminals drop shift on letters, so it equals `ctrl+t`. Removed 2026-12-03; see "`ctrl+e` is unbound" below.
 - **Tab cycling is `ctrl+]` / `ctrl+[`**, like the `[`/`]` pairs in the sidebar and Files. `ctrl+tab` stays unbound; too many programs take it.
 - **`workspace.split.focus-next` is `f3`.** Every useful `ctrl+letter` is passed to the engine or taken, and the F-row already carries tab actions.
 - **`ctrl+\` and `ctrl+=` need the kitty protocol.** A legacy terminal cannot encode `ctrl+=`, and `ctrl+\` is SIGQUIT there. `ctrl+1` and `ctrl+9` need it too: legacy encodes only `ctrl+2` to `ctrl+8`.
@@ -1075,7 +1081,6 @@ Moved out of comments in `packages/rove/src/tui-react/{component,ops}/` under [A
 
 - **`ctrl+v` in `quickTaskBindings` (`quick-task-bindings.ts`) is field-independent.** Text paste arrives as a bracketed `PasteEvent`, so raw `ctrl+v` steals nothing from text inputs and is the only route to paste a clipboard image or copied file.
 - **`ctrl+a` in the New task page (`new-task-dialog/view-model.ts`) selects all only on the Adopt tab.** On every other tab it falls through to the focused input as line-home. `ctrl+[` and `ctrl+]` switch tabs with no `RoveKeymap` row because the page prints `MODE  ctrl+[ ]` itself.
-- **Scratch trails `tab` and `fork` in `NewChatDialog` (`new-chat-dialog.tsx`).** Putting `scratch` last keeps `fork` one `tab` press away.
 - **In `RunAgainDialog` (`run-again-dialog.tsx`), `up`/`down` scroll the brief while `left`/`right` move between buttons.** Splitting axes keeps neither navigation pair from shadowing the other.
 - **`o` in `PreviewScreen` (`ops/preview.tsx`) registers only while the binary card is shown for a local worktree.** Keeping it scoped prevents shadowing when viewing text diffs or remote tasks where no local file exists to open.
 
@@ -1085,3 +1090,34 @@ Moved out of comments in `packages/rove/src/tui-react/panes/sidebar/` under [ADR
 
 - **`sidebar.pin` is `shift+p` only.** Bare `p` is left unbound so a mistype in the sidebar cannot churn a task's pin state.
 - **`CollapseButton` (folding the task rail) is mouse-only.** No keyboard chord is bound without owner sign-off, and folding moves focus off the sidebar because unmounting the tree leaves no chord to unfold it.
+
+## Command replaces ctrl in Rove Desktop on macOS (2026-12-03, owner directive)
+
+- **Every direct `ctrl+<key>` default becomes `cmd+<key>` in the macOS desktop app.** That includes in-pane chords (tab, split, scrollback) and dialog chords (`ctrl+s`, `ctrl+f`, `ctrl+e`, `ctrl+[ ]`, `ctrl+a` select-all). The TUI, the browser and the desktop app on Linux and Windows keep ctrl; a browser keeps Command+W/T for itself. `applyMacDesktopKeymap` (`packages/rove-client/src/keys/mac-desktop-keys.ts`) rewrites the defaults once in rove-web, before user overrides apply, so a `keybindings.yaml` row still wins.
+- **`ctrl+c` stays.** It is the engine interrupt and the copy-aware chord; `cmd+c` already copies.
+- **The prefix stays `ctrl+a`.** It is not a direct chord.
+- **`ctrl+q` is removed, with no replacement.** `focus.sidebar` keeps its prefix stroke; `app.quit` keeps `q`. Command+Q is the macOS Quit. Owner: GUI keyboard-only behavior can be retired gradually.
+- **`cmd+k` opens search (`palette.open`).** The prefix `/` still works.
+- **`cmd+=` is split down, so the View menu's zoom items lose their accelerators** on macOS. The items stay and still zoom from the menu.
+- **`cmd+w` closes the active split, else the tab.** File → Close Window moves to `cmd+shift+w`.
+- **Holding Command opens the direct-shortcut guide** in place of holding Ctrl, and copy saying `ctrl` reads `cmd` (except `ctrl+c`, `ctrl+v` and `ctrl+q`).
+- **Only a desktop build that reports `roveDesktop.platform` opts in.** An older build still binds Command+W and Command+= in its menu, so the web keeps ctrl there.
+
+## New conversation opens the New session page (2026-12-03, owner directive)
+
+- **The new-conversation picker is gone.** `ctrl+t` (`chat.tab.new`), `ctrl+e` (`chat.tab.chooseEngine`), the row menu's **New conversation**, the empty pane's `ctrl+e` and the engine-exit banner's **Another engine** all open the New session page, where folder, No folder (Scratch) and engine are chosen. In Rove Desktop on macOS the chords are `cmd+t` and `cmd+e`. Keys are unchanged; only what they open moved.
+- **"Child session sharing this directory" is no longer a destination of that page or a chord.** Superseded in part below: the row menu still opens one.
+- **`ctrl+a c` and `ctrl+a f` keep their keys and jobs.** `ctrl+a c` opens a small engine chooser and continues this chat; `ctrl+a f` goes straight to the fork composer. The picker's `ctrl+f` context toggle and `tab` destination cycle went with it.
+
+## `ctrl+e` is unbound (2026-12-03, owner directive)
+
+- **`chat.tab.chooseEngine` is removed.** With the picker gone it only duplicated `ctrl+t`, so `ctrl+t` (`cmd+t` in Rove Desktop on macOS) is the one chord for the New session page, in the TUI, the web and the empty pane. The row menu's **New conversation** stays.
+- **`ctrl+e` reaches the embedded terminal again** (readline's end-of-line); it is no longer a reserved chord. The New session page's own `ctrl+e` engine cycle is a dialog key and is unchanged.
+
+## The row menu starts a child session; one chord for New session (2026-12-04, owner directive)
+
+- **The row menu's entry is labelled New session and opens a child session in the row's directory again**, in the TUI and the web. Removing the picker had pointed it at the New session page, which left no way to start a child session. It has no chord: the owner opens child sessions from the menu.
+- **`ctrl+t` (`cmd+t` in Rove Desktop on macOS) means New session everywhere.** In the web it no longer needs a selected session or workspace focus, and on another machine's session in the TUI it opens the page instead of a remote engine tab.
+- **`ctrl+a` `t` joins `ctrl+a` `n` for New session**, so the prefix and the direct chord share a letter.
+- **In Rove Desktop on macOS, `cmd+k` and `cmd+t` answer while a text field has focus.** The rule that typing blocks direct chords protects `ctrl` editing keys; a Command chord types nothing. Chords scoped to a pane (`cmd+w`, tab switching) still wait for focus outside the field.
+- **Enter on a web session with no tabs starts its engine**, as the TUI's empty pane does, instead of opening the New session page.

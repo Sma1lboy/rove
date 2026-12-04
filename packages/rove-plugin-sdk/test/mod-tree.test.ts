@@ -6,6 +6,7 @@ const counter = {
   direction: "row",
   gap: 2,
   children: [
+    { type: "box", grow: true, border: true, children: [] },
     { type: "button", key: "inc", label: "Add one" },
     { type: "text", text: "Count: 3", tone: "info", bold: true },
   ],

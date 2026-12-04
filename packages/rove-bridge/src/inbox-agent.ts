@@ -2,6 +2,8 @@ import type { BridgeApi } from "./ops/types.ts"
 
 const CHECK_MS = 30_000
 const MAX_BACKOFF_MS = 60_000
+const HEARTBEAT_MS = 15_000
+const HEARTBEAT = JSON.stringify({ t: "hb" })
 
 interface Target {
   readonly server: string
@@ -15,7 +17,11 @@ export function agentSocketUrl(target: Target): string {
   return url.toString()
 }
 
-export function startInboxAgent(api: Pick<BridgeApi, "rpc">, log: (line: string) => void): () => void {
+export function startInboxAgent(
+  api: Pick<BridgeApi, "rpc">,
+  log: (line: string) => void,
+  heartbeatMs = HEARTBEAT_MS,
+): () => void {
   let target: Target | null = null
   let socket: WebSocket | null = null
   let backoff = 1000
@@ -26,8 +32,23 @@ export function startInboxAgent(api: Pick<BridgeApi, "rpc">, log: (line: string)
     if (!target || stopped) return
     const ws = new WebSocket(agentSocketUrl(target))
     socket = ws
+    let echoedAt = 0
+    const beat = setInterval(() => {
+      if (ws.readyState !== WebSocket.OPEN) return
+      if (echoedAt && Date.now() - echoedAt > heartbeatMs * 1.5) {
+        if (socket !== ws) return
+        log("[rove-bridge] inbox: the relay stopped answering heartbeats, reconnecting")
+        socket = null
+        clearInterval(beat)
+        ws.close()
+        connect()
+        return
+      }
+      ws.send(HEARTBEAT)
+    }, heartbeatMs)
     ws.onopen = () => {
       backoff = 1000
+      ws.send(HEARTBEAT)
     }
     ws.onmessage = (ev) => {
       let msg: { t?: unknown; id?: unknown; b?: unknown }
@@ -36,6 +57,7 @@ export function startInboxAgent(api: Pick<BridgeApi, "rpc">, log: (line: string)
       } catch {
         return
       }
+      if (msg.t === "hb") echoedAt = Date.now()
       if (msg.t !== "msg" || typeof msg.id !== "string" || typeof msg.b !== "string") return
       const id = msg.id
       api.rpc<{ status: number; reason: string }>("inbox.deliver", { body: msg.b }).then(
@@ -50,7 +72,9 @@ export function startInboxAgent(api: Pick<BridgeApi, "rpc">, log: (line: string)
       )
     }
     ws.onclose = (ev) => {
+      clearInterval(beat)
       if (socket !== ws || stopped || !target) return
+      log(`[rove-bridge] inbox: relay socket closed (${ev.code}), reconnecting`)
       socket = null
       retry = setTimeout(connect, ev.code === 4000 ? MAX_BACKOFF_MS : backoff)
       backoff = Math.min(backoff * 2, MAX_BACKOFF_MS)

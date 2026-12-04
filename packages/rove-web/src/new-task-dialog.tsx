@@ -1,6 +1,7 @@
 import { filterBranches } from "@sma1lboy/rove-core/lib/branch-match.ts"
 import { useEffect, useRef, useState } from "react"
 import { ChipRow } from "./chip-row.tsx"
+import { primaryModifier } from "./desktop-browser.ts"
 import { DialogActions, DialogShell, useSubmit } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -357,7 +358,7 @@ export function NewTaskDialog({ model, repo: initialRepo }: { model: AppModel; r
       <div
         ref={root}
         onKeyDown={(e) => {
-          if (!e.ctrlKey || e.metaKey || e.altKey) return
+          if (!primaryModifier(e) || e.altKey) return
           if (e.key === "]" || e.key === "[") stepTab(e.key === "]" ? 1 : -1)
           else if (e.key.toLowerCase() === "e" && !e.shiftKey) cycleEngine()
           else return
