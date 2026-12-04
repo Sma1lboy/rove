@@ -9,7 +9,8 @@ import type {
 import type { RowTokenMap } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { useAccessor } from "../lib/use-accessor"
+import { useAccessor, useAccessorEqual } from "../lib/use-accessor"
+import { sameHostTabView } from "./engine-tab-view"
 import { useMergedTasks } from "./hub-singleton"
 
 export interface UseDaemonStateResult {
@@ -27,7 +28,7 @@ export function useDaemonState(orchestrator: RemoteOrchestrator): UseDaemonState
   const tasks = useMergedTasks(orchestrator)
   const engineState = useAccessor(orchestrator.engineStateSignal())
   const engineLifecycle = useAccessor(orchestrator.engineLifecycleSignal())
-  const engineTabState = useAccessor(orchestrator.engineTabStatesSignal())
+  const engineTabState = useAccessorEqual(orchestrator.engineTabStatesSignal(), sameHostTabView)
   const inboxItems = useAccessor(orchestrator.attentionInboxSignal())
   const taskJobs = useAccessor(orchestrator.taskJobsSignal())
   const rowTokens = useAccessor(orchestrator.rowTokensSignal())
