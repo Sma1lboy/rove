@@ -238,7 +238,8 @@ export class DaemonActivityRegistry {
 
   private lapseEntry(target: LapseTarget): LapseEntry | undefined {
     if (target.tabId) {
-      return this.tabActivity.get(target.taskId)?.get(target.tabId)?.hook
+      const entry = this.tabActivity.get(target.taskId)?.get(target.tabId)
+      return entry?.screen ? undefined : entry?.hook
     }
     return this.activity.get(target.taskId)
   }
@@ -247,13 +248,19 @@ export class DaemonActivityRegistry {
     if (!this.taskExists(taskId)) return false
     const tabs = this.tabActivity.get(taskId) ?? new Map<string, TabEntry>()
     const entry = tabs.get(tabId)
-    if (entry?.hook || blocked === Boolean(entry?.screen)) return false
+    const hook = entry?.hook
+    if ((hook && STICKY_STATES.has(hook.state)) || blocked === Boolean(entry?.screen)) return false
     const at = this.now()
     const screen = blocked ? { at } : undefined
-    const observed = entry?.observed ?? { state: "idle" as const, at }
-    const effective = recomputeTabActivity({ observed, screen }, at)
+    const observed = entry?.observed ?? (hook ? undefined : { state: "idle" as const, at })
+    const effective = recomputeTabActivity({ hook, observed, screen }, at)
     if (!effective) return false
-    tabs.set(tabId, { observed, screen, effective })
+    // A turn parked on a prompt writes nothing, so the hook claim must not lapse underneath it.
+    if (hook && hook.programAt === undefined) {
+      if (hook.lapse) clearTimeout(hook.lapse)
+      hook.lapse = blocked ? undefined : this.lapse.arm({ taskId, tabId }, hook.at)
+    }
+    tabs.set(tabId, { hook, observed, screen, effective })
     this.tabActivity.set(taskId, tabs)
     this.bus.publish("engine-state", this.payload(taskId, effective, tabId))
     this.publishRollup(taskId)

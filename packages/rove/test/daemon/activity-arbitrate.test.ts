@@ -86,4 +86,27 @@ describe("recomputeTabActivity", () => {
       recomputeTabActivity({ hook: { state: "dead", at: T }, observed: { state: "running", at: T } }, T),
     ).toMatchObject({ state: "dead", source: "hook" })
   })
+
+  it.each(["running", "idle"] as const)("a screen block as new as a hook %s reads permission_needed", (state) => {
+    const hook = { state, at: T, vendor: "pi", session: { id: "s1" } }
+    for (const at of [T, T + 1]) {
+      expect(recomputeTabActivity({ hook, screen: { at } }, T + 1)).toMatchObject({
+        state: "permission_needed",
+        source: "screen",
+        vendor: "pi",
+        session: { id: "s1" },
+      })
+    }
+  })
+
+  it("a screen block older than the hook claim, or under a sticky one, loses", () => {
+    expect(recomputeTabActivity({ hook: { state: "running", at: T }, screen: { at: T - 1 } }, T)).toMatchObject({
+      state: "running",
+      source: "hook",
+    })
+    expect(recomputeTabActivity({ hook: { state: "turn_complete", at: T }, screen: { at: T + 1 } }, T)).toMatchObject({
+      state: "turn_complete",
+      source: "hook",
+    })
+  })
 })

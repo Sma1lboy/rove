@@ -1,6 +1,6 @@
 import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { startTurnStatusPoll } from "../../src/tui/ops/activity-monitor"
 import { bootDaemonHarness, fakeOrchestrator } from "./harness"
 
@@ -60,7 +60,7 @@ describe("attached screen approval", () => {
     }
   })
 
-  it("keeps observations current behind a screen claim and leaves hook claims untouched", () => {
+  it("keeps observations current behind a screen claim and leaves sticky hook claims untouched", () => {
     const registry = new DaemonActivityRegistry(new DaemonEventBus())
     try {
       registry.observeTab("task", "tab", "rest")
@@ -72,19 +72,57 @@ describe("attached screen approval", () => {
       expect(registry.debugSnapshot().tabs.task?.tab).toMatchObject({ state: "running", source: "observed" })
       registry.observeTab("task", "tab", "rest")
       expect(registry.debugSnapshot().tabs.task?.tab.state).toBe("idle")
-      const hookOwned = (["turn-start", "awaiting-input", "turn-complete"] as const).map((kind) => {
+      const hookOwned = (["awaiting-input", "turn-complete"] as const).map((kind) => {
         registry.report("task", kind, undefined, "tab", undefined, "claude")
         const before = registry.debugSnapshot()
         const accepted = [registry.reportScreen("task", "tab", true), registry.reportScreen("task", "tab", false)]
         return { kind, accepted, unchanged: JSON.stringify(registry.debugSnapshot()) === JSON.stringify(before) }
       })
       expect(hookOwned).toEqual([
-        { kind: "turn-start", accepted: [false, false], unchanged: true },
         { kind: "awaiting-input", accepted: [false, false], unchanged: true },
         { kind: "turn-complete", accepted: [false, false], unchanged: true },
       ])
     } finally {
       registry.close()
+    }
+  })
+
+  it("blocks a hook-running tab until the screen clears or a newer hook reports", () => {
+    const registry = new DaemonActivityRegistry(new DaemonEventBus())
+    const state = () => registry.stateOf("task", "tab")
+    try {
+      registry.report("task", "turn-start", undefined, "tab", { id: "s1" }, "pi")
+      expect(registry.reportScreen("task", "tab", true)).toBe(true)
+      registry.observeTab("task", "tab", "rest", { correctHookRunningAfterMs: 0 })
+      expect(state()).toBe("permission_needed")
+      expect(registry.reportScreen("task", "tab", false)).toBe(true)
+      expect(state()).toBe("running")
+
+      registry.reportScreen("task", "tab", true)
+      registry.report("task", "turn-start", undefined, "tab")
+      expect(state()).toBe("running")
+      registry.reportScreen("task", "tab", true)
+      registry.report("task", "turn-complete", undefined, "tab")
+      expect(state()).toBe("turn_complete")
+    } finally {
+      registry.close()
+    }
+  })
+
+  it("holds a blocked running claim past its lapse and lapses it again once cleared", async () => {
+    vi.useFakeTimers()
+    const registry = new DaemonActivityRegistry(new DaemonEventBus(), 1_000)
+    try {
+      registry.report("task", "turn-start", undefined, "tab")
+      registry.reportScreen("task", "tab", true)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(registry.stateOf("task", "tab")).toBe("permission_needed")
+      registry.reportScreen("task", "tab", false)
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(registry.stateOf("task", "tab")).toBeUndefined()
+    } finally {
+      registry.close()
+      vi.useRealTimers()
     }
   })
 })
