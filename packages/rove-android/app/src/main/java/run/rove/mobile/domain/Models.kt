@@ -79,9 +79,14 @@ data class TaskRow(
 @Serializable data class TermExit(val stream: String, val code: Int? = null)
 @Serializable data class DiffFile(
     val path: String, val status: String, val scope: String,
-    val added: Int? = null, val deleted: Int? = null,
+    val added: Int? = null, val deleted: Int? = null, val committed: DiffChange? = null,
 )
-@Serializable data class DiffFiles(val base: String? = null, val files: List<DiffFile>)
+@Serializable data class DiffChange(val status: String, val added: Int? = null, val deleted: Int? = null)
+@Serializable data class DiffFiles(val base: String? = null, val files: List<DiffFile>) {
+    fun rows(scope: String): List<DiffFile> =
+        if (scope == "working") files.filter { it.scope == "working" }
+        else files.mapNotNull { f -> if (f.scope == "branch") f else f.committed?.let { DiffFile(f.path, it.status, "branch", it.added, it.deleted) } }
+}
 @Serializable data class DiffContent(val kind: String, val text: String? = null, val message: String? = null,
                                      val origPath: String? = null, val image: Boolean? = null, val sizeBytes: Long? = null,
                                      val note: PatchNote? = null)

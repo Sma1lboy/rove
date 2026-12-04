@@ -21,10 +21,10 @@ describe("WelcomePane", () => {
     await flushProbe()
     const out = await frame()
     expect(out).toContain("Welcome to Rove")
-    expect(out).toContain("creates your first task")
+    expect(out).toContain("creates your first session")
     expect(out).toContain("shows every shortcut")
-    expect(out).toContain("Managed tasks create isolated worktrees")
-    expect(out.replace(/\s+/g, " ")).toContain("Directory and project tasks reuse existing files")
+    expect(out).toContain("Managed sessions create isolated worktrees")
+    expect(out.replace(/\s+/g, " ")).toContain("Directory and workspace sessions reuse existing files")
     expect(out).toContain("Claude · Codex")
     expect(out).not.toContain("rove doctor")
     expect(out).toContain("docs.rove.run")
@@ -41,13 +41,13 @@ describe("WelcomePane", () => {
       )
       await flushProbe()
       const lines = (await frame()).split("\n").map((line) => line.trim())
-      return { stepNew: lines.find((line) => line.includes("creates your first task")), lines }
+      return { stepNew: lines.find((line) => line.includes("creates your first session")), lines }
     }
     const workspace = await render("workspace")
-    expect(workspace.stepNew).toMatch(/^⌃ A n\s+creates your first task/)
+    expect(workspace.stepNew).toMatch(/^⌃ A n\s+creates your first session/)
     expect(workspace.lines.some((line) => line.startsWith("F1"))).toBe(true)
-    expect(workspace.lines[workspace.lines.findIndex((line) => line.startsWith("Managed tasks")) - 1]).toBe("")
-    expect((await render("sidebar")).stepNew).toMatch(/^n\s+creates your first task/)
+    expect(workspace.lines[workspace.lines.findIndex((line) => line.startsWith("Managed sessions")) - 1]).toBe("")
+    expect((await render("sidebar")).stepNew).toMatch(/^n\s+creates your first session/)
   })
 
   it("says installed-but-logged-out rather than a bare ✓", async () => {
@@ -103,7 +103,7 @@ describe("ShowWorkspace empty state", () => {
       />,
     )
     const out = await frame()
-    expect(out).toContain("Select a task with a worktree")
+    expect(out).toContain("Select a session with a worktree")
     expect(out).not.toContain("Welcome to Rove")
   })
 })

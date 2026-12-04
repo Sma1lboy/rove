@@ -66,7 +66,7 @@ under 0.5px. Report numbers as before → after.
 ## 1. Layout and alignment
 
 - **One edge per column.** Everything in a column starts on the same x. In the rail this means
-  project headers, task titles and the `+ New task` row; in a dialog it means the title, body
+  project headers, task titles and the `+ New session` row; in a dialog it means the title, body
   and actions. Check: compare `r(a).left` across siblings. Three different leading edges in one
   column is the classic defect.
 - **One right edge.** Right-aligned things (chips, spinner, cloud mark, `esc`, counts) end on
@@ -359,7 +359,7 @@ Web → TUI or back. Do it as one pass over the whole surface, not one fix per r
 dragged or folded), the workspace, and Files on the right when a task is open. The status bar
 spans the bottom. The rail (`rail-view.tsx`) holds the wordmark row (`[ rove ]`, the inbox
 kicker, the update chip), `PageNav`, `.rail-body` (project head → task row → tab rows), then the
-`+ New task` row and the fold and grip controls. The workspace has a tab strip, then split
+`+ New session` row and the fold and grip controls. The workspace has a tab strip, then split
 terminal panes (xterm) or a page (Kanban, Routines, Issues, Settings, Update, Worktrees,
 Machines, Usage). Overlays (dialogs, menus, toasts, the inbox) are recipes in `src/ui/overlay.ts`.
 
@@ -385,7 +385,7 @@ Machines, Usage). Overlays (dialogs, menus, toasts, the inbox) are recipes in `s
   (#1378). Project names are small and quiet (600 12px
   mono, `--subtle`); task rows read first (14px); tab rows sit 6px in (#1375, #1377).
 - **Idle projects are hidden:** a project whose only row is its repo's main task, with no tab
-  open and not selected, is not listed; New task still reaches it. Search shows everything.
+  open and not selected, is not listed; New session still reaches it. Search shows everything.
 - **New conversation is one click** on the last engine picked; picking another engine is
   a separate entry (right-click `+`, ctrl+e, "New conversation with…") (#1370).
 - **Unknown is not empty:** nothing says "no sessions" before the first tab list arrives.

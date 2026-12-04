@@ -75,7 +75,7 @@ test("clicking New task from a running task clears the task's title and takes th
     providers: { kv: true, focus: true, dialog: true, notifications: true },
   })
   const before = await waitForFrameText(frame, "Fix the flaky login · running")
-  const row = before.split("\n").findIndex((line) => line.includes("New task"))
+  const row = before.split("\n").findIndex((line) => line.includes("New session"))
   await mockMouse.click(3, row)
   const opened = await waitForFrameText(frame, "Describe a task")
   expect(opened).not.toContain("· running")
@@ -92,7 +92,7 @@ test("38 rows: the sky draws above the title without pushing it out", async () =
   const before = await waitForFrameText(frame, "Fix the flaky login · running")
   await mockMouse.click(
     3,
-    before.split("\n").findIndex((line) => line.includes("New task")),
+    before.split("\n").findIndex((line) => line.includes("New session")),
   )
   const opened = await waitForFrameText(frame, "Describe a task")
   expect(opened).toMatch(/[\u2801-\u28ff]{8}/)
@@ -119,7 +119,7 @@ test("the global New task opens on No folder and starts a no-folder session with
   const before = await waitForFrameText(frame, "Fix the flaky login · running")
   await mockMouse.click(
     3,
-    before.split("\n").findIndex((line) => line.includes("New task")),
+    before.split("\n").findIndex((line) => line.includes("New session")),
   )
   const page = await waitForFrameText(frame, "Choose folder")
   const at = (text: string, screen: string) => {
@@ -156,7 +156,7 @@ test("a project's + pressed while the New task page is open moves the page to th
   const header = lines.findIndex((line) => /^\s*repo\b/.test(line))
   await mockMouse.click(
     3,
-    lines.findIndex((line) => line.includes("New task")),
+    lines.findIndex((line) => line.includes("New session")),
   )
   await waitForFrameText(frame, "Choose folder")
   await mockMouse.moveTo(4, header)

@@ -5,7 +5,7 @@ the `esc` barrier); [`ui/dialog-parts.tsx`](../../packages/rove/src/tui-react/ui
 owns what goes inside it. Compose the parts — do not re-draw them.
 
 Until this page existed there were two looks sharing that card: a **form
-sheet** (New task, New routine, the pickers — lowercase labels, bare inputs,
+sheet** (New session, New routine, the pickers — lowercase labels, bare inputs,
 `[ create ]` bottom-right) and a **story editor** (the kanban drawer — caps
 labels, rounded field wells, chip buttons, a key legend). Which look a dialog
 got depended on which one its author had open at the time.
@@ -33,7 +33,7 @@ palette is genuinely missing one — this change added none.
 
 ## Two rules worth stating
 
-**A `[ action ]` button only where a confirm field exists.** New task and New
+**A `[ action ]` button only where a confirm field exists.** New session and New
 routine have a `confirm` stop that Tab reaches, so they get a button. The
 story drawer commits with Enter from any selector field — it has no such stop,
 and a button nothing can focus would be a fourth thing to explain. It states
@@ -62,7 +62,7 @@ short terminal loses; the button is not.
 
 ## What is converted
 
-Converted: the story drawer, New task (all three tabs), New routine, New
+Converted: the story drawer, New session (all three tabs), New routine, New
 conversation, the engine picker (its effort row), the quick-task composer
 (its engine row), the set-status picker and the shared rename prompt — which
 is a single field, so its label reaches it from ~10 call sites; those

@@ -278,6 +278,9 @@ bun e2e/film.ts render multirepo                                 # clips for the
 cd ../branding/films/multirepo && bun run render                 # hero-multirepo.mp4 + docs/assets/demo.gif
 ```
 
+The README's demo is not that film: it is the landing page's own scripted demo window, recorded scene by scene
+into `docs/assets/demo-landing.gif` by `bun e2e/landing-demo-gif.ts` (needs `ffmpeg`; no fixture, no engine).
+
 The multi-repo take is raw: three real turns and first-run trust prompts.
 The edit is a HyperFrames project, `packages/branding/films/multirepo`. Its
 `cut.json` names each stretch of the take a scene shows, by cue (`ready-0`,

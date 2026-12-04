@@ -11,6 +11,8 @@
 
 ### Lockfile (`lockfile.ts`, `store-codec.ts`)
 
+The implementation lives in `packages/rove-daemon/src/daemon/lockfile.ts` so daemon stores (`pty-exit-store.ts`) can take it without importing `rove-core`; `rove-core/src/orchestrator/index/lockfile.ts` re-exports it.
+
 1. `acquire` and `acquireSync` write `pid:token` to a private sidecar file and `link` it into place. A plain write leaves an empty-file window that another caller reads as stale and steals; `parseInt` still extracts the PID so older builds and bare-PID lockfiles stay compatible.
 2. Each lock holds a random token so two stores in the same process are distinct holders. `release` and `releaseSync` unlink only while the file bytes still match the caller's token, or a release after a forced takeover would unlock a rival's critical section.
 3. Stale-lock takeover inside async `acquire` deletes the judged lock with `releaseSync`, never async `release`. An `await` between reading and unlinking let a rival finish a takeover in between (measured: 2–5 double owners per 20 rounds at N=50 concurrent acquires).

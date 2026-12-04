@@ -43,6 +43,7 @@ describe("applyTranscriptUpdate", () => {
         ],
         failed: new Set(),
         outputs: new Map(),
+        toolImages: new Map(),
         ended: new Map(),
         thoughts: new Map(),
       },
@@ -70,6 +71,7 @@ describe("applyTranscriptUpdate", () => {
         entries: [{ index: 0, role: "assistant", at: "2026-11-28T00:00:02Z", text: "Ready", tools: [] }],
         failed: new Set(),
         outputs: new Map(),
+        toolImages: new Map(),
         ended: new Map(),
         thoughts: new Map(),
       },
@@ -105,6 +107,17 @@ test("tool-only agent messages join the agent message before them, and a user me
     [3, "done", "c"],
     [5, "more", ""],
   ])
+})
+
+test("a call folded into an earlier message keeps the time it was made, so its duration is its own", () => {
+  const call = (name: string, timestamp: string) => ({
+    role: "assistant",
+    timestamp,
+    blocks: [{ type: "tool_call", callId: name, name }],
+  })
+  const page = [call("a", "2026-12-01T00:00:00Z"), call("b", "2026-12-01T00:00:28Z")]
+  const [row] = foldToolRuns(addPage(EMPTY, page, 0).entries)
+  expect(row?.tools.map((tool) => tool.at)).toEqual(["2026-12-01T00:00:00Z", "2026-12-01T00:00:28Z"])
 })
 
 test("a message's `images[N]: /path` lines come out of its words as image paths", () => {

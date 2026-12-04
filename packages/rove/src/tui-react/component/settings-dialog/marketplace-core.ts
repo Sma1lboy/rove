@@ -13,7 +13,7 @@ export function installedSpecIds(plugins: readonly PluginRowView[]): Map<string,
   const map = new Map<string, string>()
   for (const plugin of plugins) {
     if (plugin.linked) continue
-    map.set(plugin.source.toLowerCase().replace(/^sma1lboy\/rove-plugins\//, "sma1lboy/rove-plugins/"), plugin.id)
+    map.set(plugin.source.toLowerCase(), plugin.id)
   }
   return map
 }

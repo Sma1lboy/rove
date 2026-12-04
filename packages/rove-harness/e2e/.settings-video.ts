@@ -10,7 +10,7 @@ try {
   const page = await context.newPage()
   await page.goto(`http://localhost:${VISUAL_WEB_PORT}/harness?run=settings-${Date.now()}`)
   const buffer = page.getByTestId("opentui-buffer")
-  await page.waitForFunction((el) => el?.textContent?.includes("New task"), await buffer.elementHandle(), { timeout: 60_000 })
+  await page.waitForFunction((el) => el?.textContent?.includes("New session"), await buffer.elementHandle(), { timeout: 60_000 })
   const term = page.getByTestId("opentui-terminal")
   await term.click({ position: { x: 1225, y: 791 } })
   await page.waitForTimeout(3500)

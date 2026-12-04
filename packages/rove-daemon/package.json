@@ -158,6 +158,7 @@
     "./daemon/handlers-runnability": "./src/daemon/handlers-runnability.ts",
     "./daemon/home-owner": "./src/daemon/home-owner.ts",
     "./daemon/json-file": "./src/daemon/json-file.ts",
+    "./daemon/lockfile": "./src/daemon/lockfile.ts",
     "./daemon/legacy-adopted": "./src/daemon/legacy-adopted.ts",
     "./daemon/line-receiver": "./src/daemon/line-receiver.ts",
     "./daemon/low-disk-watch": "./src/daemon/low-disk-watch.ts",

@@ -20,6 +20,13 @@ The app is a shell — the Rove it drives is the one your TUI and phones drive, 
 upgrading Rove upgrades the app's backend, and a task started here is in the TUI
 the moment you switch.
 
+## Updates
+
+Two things update separately.
+
+- **Rove itself** (the TUI, the web page and the daemon are one npm package): the Update page in the app, the same one `rove --web` shows. It installs the new version and restarts the daemon and the bridge.
+- **The app**: on launch and every six hours it reads the `desktop` release on GitHub and, when the installer for this platform was uploaded more than an hour after this build was made, asks once: **Download** opens the installer in the browser, **Later** stays quiet until a newer one appears. **Check for Updates…** (the Rove menu on macOS, Help elsewhere) asks now. Install it over the old app; sessions keep running in the daemon. It does not replace itself in place.
+
 ## First launch
 
 On a computer with no Rove, the app opens a small window with one button, **Install Rove**.
@@ -35,7 +42,7 @@ With no session yet, the page then lists what a first task needs and fixes each 
 |---|---|
 | A coding agent is installed | **Set up an agent** opens Settings › Engines, which lists each agent's program |
 | An agent is signed in | **Sign in to …** opens a terminal running that agent's CLI, which asks for the login |
-| A project is picked | **Pick a project** opens New session on its project menu |
+| A project is picked | **Pick a workspace** opens New session on its project menu |
 
 The same checklist shows in a browser on `rove --web`.
 
@@ -138,6 +145,13 @@ On macOS that is the footprint (what Activity Monitor and the out-of-memory dial
 count, swapped and compressed pages included), on Linux resident plus swap, on
 Windows Electron's working set without the bridge. A process past 2 GB gets its own
 `WARN` line. The file rolls to `desktop.log.1` at 5 MB. Bridge tokens never reach it.
+
+A helper process that dies leaves a `gone:` line with its kind and reason, for example
+`gone: GPU crashed exit=5`. A terminal that flashed at that minute lost its GPU process.
+
+**Help › Export diagnostics…** saves one text file to send with a bug report: the app,
+Electron and OS versions, the GPU features in use, the page's own error log (uncaught
+errors and lost WebGL contexts, with times), and `desktop.log`.
 
 ## Native side-panel browser and `rove api web`
 

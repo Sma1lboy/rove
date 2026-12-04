@@ -2,14 +2,15 @@ import { CTRL_HOLD_THRESHOLD_MS } from "@sma1lboy/rove-client/keys/ctrl-hold.ts"
 import { useEffect } from "react"
 import { chordCandidates, strokeText } from "./chord.ts"
 import { type WebCommand, allCommands, appliesOn, currentSurface, registerCommands, specificity } from "./commands.ts"
+import { ContinueChatDialog } from "./continue-chat-dialog.tsx"
 import { daemonHealth, refreshRove } from "./daemon-health.tsx"
+import { MAC_DESKTOP } from "./desktop-browser.ts"
 import { focusOwner } from "./esc-interrupt.ts"
 import { t } from "./i18n/index.ts"
 import { InboxDialog } from "./inbox-view.tsx"
 import { openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { moveMode, setMoveMode } from "./move-mode.ts"
-import { NewChatDialog } from "./new-chat-dialog.tsx"
 import { startNewTask } from "./new-session-view.tsx"
 import { openPalette } from "./palette-view.tsx"
 import { focusPane } from "./pane-focus.ts"
@@ -56,7 +57,7 @@ export const ACTIONS: readonly PrefixAction[] = [
     live: (m) => !!selectedTask(m),
     run: (model) => {
       const task = selectedTask(model)
-      if (task) dialog.set(<NewChatDialog model={model} taskId={task.id} context="continue" />)
+      if (task) dialog.set(<ContinueChatDialog model={model} taskId={task.id} mode="continue" />)
     },
   },
   {
@@ -64,7 +65,7 @@ export const ACTIONS: readonly PrefixAction[] = [
     live: (m) => !!selectedTask(m),
     run: (model) => {
       const task = selectedTask(model)
-      if (task) dialog.set(<NewChatDialog model={model} taskId={task.id} destination="fork" />)
+      if (task) dialog.set(<ContinueChatDialog model={model} taskId={task.id} mode="fork" />)
     },
   },
   {
@@ -199,6 +200,7 @@ export function runPrefixStroke(model: AppModel, stroke: string | readonly strin
 }
 
 let holdTimer: number | null = null
+const HOLD_KEY = MAC_DESKTOP ? "Meta" : "Control"
 
 function cancelHold(): void {
   if (holdTimer !== null) window.clearTimeout(holdTimer)
@@ -218,12 +220,12 @@ function startHold(): void {
 export function usePrefixLayer(model: AppModel): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Control") {
+      if (e.key === HOLD_KEY) {
         if (!e.repeat) startHold()
         return
       }
       cancelHold()
-      if (["Shift", "Alt", "Meta"].includes(e.key)) return
+      if (["Shift", "Alt", "Meta", "Control"].includes(e.key)) return
       const candidates = chordCandidates(e)
       const { firstStrokes, timeoutMs } = userKeys.get().prefix
       if (armedAt !== null && Date.now() - armedAt <= timeoutMs) {
@@ -242,7 +244,7 @@ export function usePrefixLayer(model: AppModel): void {
         armPrefix()
       }
     }
-    const onKeyUp = (e: KeyboardEvent) => e.key === "Control" && cancelHold()
+    const onKeyUp = (e: KeyboardEvent) => e.key === HOLD_KEY && cancelHold()
     const onPointer = (e: PointerEvent) => {
       if (armedAt === null) return
       if (e.target instanceof Element && e.target.closest(".prefix-guide, .shortcut-badge, [data-prefix-arm]")) return

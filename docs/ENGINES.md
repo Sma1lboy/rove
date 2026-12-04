@@ -121,7 +121,7 @@ Engines (`defaultVendor`) is the fallback, then `claude`. From a script it is
 `rove api add --command <engine-or-command-line>`; see
 [engine presets and protocols](#engine-presets-and-protocols).
 
-Engines whose CLI isn't installed are hidden from the New task page, and
+Engines whose CLI isn't installed are hidden from the New session page, and
 so are engines you switched off in Settings → Engines (Settings still lists
 them so you can switch them back on). Custom engines always show; you added
 it, so Rove assumes you meant it.
@@ -176,7 +176,7 @@ The same three places select one:
 
 - `rove api add --command pi --model cliproxy/claude-fable-5`, which reaches
   the task's **first** session;
-- **Change engine** and the New task page, whose model row is a free-text
+- **Change engine** and the New session page, whose model row is a free-text
   input with the engine's list as suggestions underneath (`tab` reaches the
   row in the change-engine picker; empty = the engine's default);
 - `rove api update --task-id ID --model MODEL` from a shell.
@@ -535,9 +535,15 @@ previous one stopped. That sentence is how you check the handoff landed.
 
 Handoffs work in every direction between the four built-ins. The receiving
 agent is handed the previous transcript's *path* and reads it in whatever
-format it finds, so no format ever has to be converted. Only a **custom**
-engine can't be a handoff source (Rove doesn't know its session store); that
-case is refused with a reason. A handoff *to* a custom engine works fine.
+format it finds, so no format ever has to be converted. An engine whose
+history Rove can read but whose transcript has no file path (Bob) hands over
+its latest turns inline instead. A **custom** engine has no session store Rove
+knows: in the web and desktop app it hands over the end of its terminal screen,
+while the TUI refuses with a reason. A handoff *to* a custom engine works fine.
+
+In the web and desktop app, **Continue in another engine…** sits on the first
+level of a tab's right-click menu (long-press on a phone) and of a session's
+menu. It opens on a different engine than the one being left.
 
 ## Custom engines
 

@@ -1,3 +1,4 @@
+import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { ContentBlock } from "@sma1lboy/rove-core/types/content.ts"
 
 export function normalizeClaudeContent(content: unknown): ContentBlock[] {
@@ -30,13 +31,26 @@ export function normalizeClaudeContent(content: unknown): ContentBlock[] {
       continue
     }
 
+    if (b.type === "image") {
+      const image = claudeImage(b)
+      if (image) out.push(image)
+      continue
+    }
+
     if (b.type === "tool_result") {
+      const callId = typeof b.tool_use_id === "string" ? b.tool_use_id : ""
+      const parts = Array.isArray(b.content) ? b.content : []
+      const images = parts.flatMap((part) => {
+        const image = claudeImage(part)
+        return image ? [{ ...image, callId }] : []
+      })
       out.push({
         type: "tool_result",
-        callId: typeof b.tool_use_id === "string" ? b.tool_use_id : "",
-        output: b.content,
+        callId,
+        output: images.length > 0 ? parts.filter((part) => !claudeImage(part)) : b.content,
         isError: b.is_error === true,
       })
+      out.push(...images)
       continue
     }
 
@@ -45,4 +59,11 @@ export function normalizeClaudeContent(content: unknown): ContentBlock[] {
     }
   }
   return out
+}
+
+function claudeImage(block: unknown): ContentBlock | null {
+  if (!isObject(block) || block.type !== "image" || !isObject(block.source)) return null
+  const { type, media_type, data } = block.source
+  if (type !== "base64" || typeof media_type !== "string" || typeof data !== "string") return null
+  return { type: "image", mediaType: media_type, data }
 }

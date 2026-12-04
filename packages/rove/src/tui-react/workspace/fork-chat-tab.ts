@@ -1,6 +1,5 @@
 import { engineLaunchArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import {
-  type EngineTab,
   type TabsState,
   type TerminalTab,
   addTab,
@@ -50,27 +49,6 @@ export function forkFirstTab(pick: VendorId, protocol: VendorId, sourceSessionId
               ...(sessionId ? { sessionId } : {}),
             }
           : tab,
-    ),
-  }
-}
-
-export function engineStarted(state: TabsState, isLive: (tab: EngineTab) => boolean): boolean {
-  const engines = state.tabs.filter((tab): tab is EngineTab => tab.kind === "engine")
-  return engines.some((tab) => tab.spawned) || (engines[0] !== undefined && isLive(engines[0]))
-}
-
-export function unstartedEngineTab(state: TabsState, isLive: (tab: EngineTab) => boolean): EngineTab | undefined {
-  if (engineStarted(state, isLive)) return undefined
-  return state.tabs.find((tab): tab is EngineTab => tab.kind === "engine")
-}
-
-export function retargetUnstartedEngine(state: TabsState, tabId: string, vendor: VendorId): TabsState {
-  const { sessionId } = withPinnedSessionId(engineLaunchArgv({ vendor }), vendor)
-  return {
-    ...state,
-    activeId: tabId,
-    tabs: state.tabs.map(
-      (tab): TerminalTab => (tab.id === tabId && tab.kind === "engine" ? { ...tab, vendor, sessionId } : tab),
     ),
   }
 }

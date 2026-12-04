@@ -390,6 +390,22 @@ describe("fs.subdirs and repo.probe", () => {
     )
     expect(withWt.result).toMatchObject({ worktrees: [{ path: "/w" }] })
   })
+
+  test("probe on another machine asks that machine, and says when the path there is a folder that is not a repository", async () => {
+    const plain = await run(
+      "repo.probe",
+      { path: "/home/me/notes", machine: "deck" },
+      { "repo-match": { repo: null, folder: true } },
+    )
+    expect(plain.calls).toEqual([{ verb: "repo-match", argv: ["--path=/home/me/notes"], machine: "deck" }])
+    expect(plain.result).toEqual({ ok: true, repo: "/home/me/notes", git: false, branches: [], current: null })
+    const repo = await run(
+      "repo.probe",
+      { path: "C:\\w\\app", machine: "pc" },
+      { "repo-match": { repo: "C:\\w\\app" } },
+    )
+    expect(repo.result).toEqual({ ok: true, repo: "C:\\w\\app", branches: [], current: null })
+  })
 })
 
 describe("file.openExternal", () => {

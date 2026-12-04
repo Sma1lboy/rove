@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { INBOX_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers-inbox"
@@ -97,6 +97,14 @@ describe("relay inbox", () => {
     expect(tokens[0]!.recent.map((r) => r.reason)).toEqual(["stale_ts", "replayed_nonce", "accepted"])
   })
 
+  it("still refuses a replay after the daemon restarts", async () => {
+    const box = await inbox()
+    const once = await encryptEnvelope(box.added.recipient, box.envelope())
+    expect((await box.post(once)).status).toBe(202)
+    const restarted = new RelayInboxStore(defaultInboxPath())
+    expect(await restarted.deliver(once, () => true)).toMatchObject({ ok: false, reason: "replayed_nonce" })
+  })
+
   it("holds a token to its rate, burst and daily cap", async () => {
     const box = await inbox({ rate: "1/h", burst: 2 })
     expect((await box.send()).status).toBe(202)
@@ -145,6 +153,17 @@ describe("relay inbox", () => {
     const fresh = new RelayInboxStore(path)
     expect((await fresh.read()).tokens.map((t) => t.id)).toEqual(["legacy"])
     expect(await fresh.revokeToken("legacy")).toBe(true)
+  })
+
+  it("an inbox file that cannot be parsed is kept beside the new one instead of being overwritten", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-inbox-corrupt-"))
+    const path = join(dir, "inbox.json")
+    writeFileSync(path, '{"address":{"identity":"AGE-SECRET-KEY-1')
+    await new RelayInboxStore(path).ensureAddress("https://relay.example")
+    const kept = readdirSync(dir).filter((name) => name.startsWith("inbox.json.corrupt-"))
+    expect(kept.map((name) => readFileSync(join(dir, name), "utf8"))).toEqual([
+      '{"address":{"identity":"AGE-SECRET-KEY-1',
+    ])
   })
 
   it("a notify is a row in the external workspace with its text and no engine, until the owner hands it over", async () => {

@@ -83,7 +83,7 @@ describe("React settings actions", () => {
     expect(mocks.confirm).toHaveBeenLastCalledWith(
       expect.anything(),
       "UI state was not reset",
-      expect.stringContaining("Your settings and tasks have been kept"),
+      expect.stringContaining("Your settings and sessions have been kept"),
       "cancel",
     )
   })

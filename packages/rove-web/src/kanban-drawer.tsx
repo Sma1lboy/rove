@@ -1,5 +1,6 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
 import { type ClipboardEvent, type DragEvent, type KeyboardEvent, useEffect, useRef, useState } from "react"
+import { primaryModifier } from "./desktop-browser.ts"
 import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { MAX_ATTACHMENT_BYTES, putAttachment, withImagePlaceholders } from "./kanban-attach.ts"
@@ -167,7 +168,7 @@ export function IssueDrawer(props: {
           ? latest.current.close
           : e.key === "Enter" && (e.ctrlKey || e.metaKey)
             ? latest.current.commit
-            : e.key.toLowerCase() === "s" && e.ctrlKey && !e.metaKey
+            : e.key.toLowerCase() === "s" && primaryModifier(e)
               ? latest.current.saveOnly
               : null
       if (!act) return

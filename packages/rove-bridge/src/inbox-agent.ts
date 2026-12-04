@@ -2,6 +2,8 @@ import type { BridgeApi } from "./ops/types.ts"
 
 const CHECK_MS = 30_000
 const MAX_BACKOFF_MS = 60_000
+const RECYCLE_MS = 5 * 60_000
+const HEARTBEAT_MS = 30_000
 
 interface Target {
   readonly server: string
@@ -21,11 +23,16 @@ export function startInboxAgent(api: Pick<BridgeApi, "rpc">, log: (line: string)
   let backoff = 1000
   let retry: ReturnType<typeof setTimeout> | null = null
   let stopped = false
+  let openedAt = 0
 
   const connect = () => {
     if (!target || stopped) return
     const ws = new WebSocket(agentSocketUrl(target))
     socket = ws
+    openedAt = Date.now()
+    const beat = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "hb" }))
+    }, HEARTBEAT_MS)
     ws.onopen = () => {
       backoff = 1000
     }
@@ -50,7 +57,9 @@ export function startInboxAgent(api: Pick<BridgeApi, "rpc">, log: (line: string)
       )
     }
     ws.onclose = (ev) => {
+      clearInterval(beat)
       if (socket !== ws || stopped || !target) return
+      log(`[rove-bridge] inbox: relay socket closed (${ev.code}), reconnecting`)
       socket = null
       retry = setTimeout(connect, ev.code === 4000 ? MAX_BACKOFF_MS : backoff)
       backoff = Math.min(backoff * 2, MAX_BACKOFF_MS)
@@ -65,7 +74,16 @@ export function startInboxAgent(api: Pick<BridgeApi, "rpc">, log: (line: string)
     } catch {
       return
     }
-    if (next?.server === target?.server && next?.agentKey === target?.agentKey) return
+    if (next?.server === target?.server && next?.agentKey === target?.agentKey) {
+      if (socket && Date.now() - openedAt >= RECYCLE_MS) {
+        log("[rove-bridge] inbox: recycling the relay socket; a half-open one would swallow messages")
+        const stale = socket
+        socket = null
+        stale.close()
+        connect()
+      }
+      return
+    }
     target = next
     if (retry) clearTimeout(retry)
     const old = socket

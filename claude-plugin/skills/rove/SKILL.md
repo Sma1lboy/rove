@@ -1,9 +1,9 @@
 ---
 name: rove
-description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
+description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 146 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 152 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -562,6 +562,57 @@ rove plugin log local.todo-board                  # a refused tree or a crash sa
 - Any language works; it is only the wire. Details:
   `docs/PLUGIN-AUTHORING.md` § Mods.
 
+### Asked for a mod? Build it now
+
+"Make a mod that does X", "给 Rove 写个模组", "加个动作/事件/面板", "做个 mod" in one
+sentence is a request to build, not to plan. Start on it in the same turn: read the
+contract, write the files, link it, run it, then report. Pick the most likely reading
+and say which one you took. Ask only when the request depends on a fact or access
+only the owner has (a repo, a token, which tasks to touch).
+
+Working order, traps and the testing rule: [`references/plugins.md`](references/plugins.md)
+(read it first). Contract: `docs/PLUGIN-AUTHORING.md` in the Rove repo (manifest, every
+event, env vars, callbacks). Surfaces, pick the smallest that fits:
+
+| The request | Declare |
+|---|---|
+| a command the user runs on demand | `[[actions]]` (`id` has no dots, `command` is argv); `rove plugin action invoke <plugin>.<action> [args]` |
+| react to something that happened | `[[events]]` with `on = "task.created"` etc. (async, never blocks the event) |
+| a terminal pane beside the engine | `[[panes]]` (cwd is the task worktree) |
+| a setting the user edits | `[[settings]]` (read it with `. "$ROVE_PLUGIN_CONFIG_DIR/.env"`) |
+| a native panel that stays live | `[mod]`, see the mod section above |
+
+Layout: one directory with `rove-plugin.toml` plus the scripts it calls. Put it outside
+the repo it works on (default `~/.config/rove/mods/<name>/`), so the repo does not carry
+the plugin. Declare `platforms` at the top level; without it `plugin link` warns.
+
+Steps:
+
+```bash
+rove plugin link <dir>                       # register; daemon picks up edits in about half a second
+rove plugin action list --plugin <id>        # confirm the declared actions
+rove plugin action invoke <id>.<action> ...  # run it; read the output
+rove plugin log <id>                         # exit code, output, timing of every run
+rove plugin unlink <id>                      # when the user drops it; files stay
+```
+
+Rules that bite:
+
+- `command` is argv, never a shell: no pipes, no globs, no `$VAR` expansion. For a
+  pipeline, call a script. Panes are the exception (they run through `sh -ilc`).
+- Actions run with the user's invoke directory in `$ROVE_PLUGIN_INVOKE_CWD`; `cd` there
+  before any git or `gh` call.
+- No durable state under `$ROVE_PLUGIN_ROOT` (managed checkouts are replaced). Use
+  `$ROVE_PLUGIN_STATE_DIR`.
+- Call back into Rove only through `"$ROVE_BIN_PATH"`, never a bare `rove`.
+- Test the read-only actions first. Do not invoke an action that creates or deletes a
+  task, or writes to GitHub, just to test it: say what it would do and ask, unless the
+  user has already named that action in this turn.
+- For GitHub work, `gh` is the source of truth (issues, PRs). Do not route it through
+  the daemon issue store, which belongs to the Kanban mod.
+- Publishing for others: a public repo with the topic `rove-plugin`, installed by
+  `rove plugin install owner/repo`. Only when the user asks.
+
 ## Asking the owner (decision gates)
 
 A question only the owner can answer goes through a gate, not a MEMO line or the tail of a long report. Raise it, then stop and wait; the answer is pasted back into your tab as `[ROVE GATE g-N answered] …`.
@@ -832,11 +883,11 @@ same report as `--outcome done`.
 **Sending side.** Arm the prompt you send: `rove api send --expect-report
 …` (the reply carries `deliveryId`), or set it once with
 `add --require-report` / `update --require-report on` so every `send` to that
-task is armed. When the worker reports, Rove pastes one line into the
-worker's dispatcher tab: `[ROVE REPORT] "<title>" (task <id>, branch <b>)
-<outcome>: <summary's first line>`. It goes to the task's recorded
-dispatcher, not to whoever sent the prompt, and is skipped while that tab is
-at a menu or has no live engine. Read what recent ticks did with `rove api deliveries
+task is armed. When the worker reports, Rove pastes one line into the tab
+of the session that sent the prompt: `[ROVE REPORT] "<title>" (task <id>,
+branch <b>) <outcome>: <summary's first line>`. A send from outside any Rove
+session goes to the task's recorded dispatcher instead. It is skipped while
+that tab is at a menu or has no live engine. Read what recent ticks did with `rove api deliveries
 --task-id <id> --limit 5` (newest first: outcome, summary, evidence, next,
 or why it went missing) instead of a growing notes file. Silence still never
 proves a worker is dead — `missing` says the turn ended or the engine died

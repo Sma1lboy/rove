@@ -86,7 +86,11 @@ export const FEEDBACK_BAR =
 export const SETTINGS_STATUS = "m-0 py-3 text-body text-muted"
 
 export const SETTINGS_INPUT = `${FIELD_FRAME} px-2.5 py-1.5 font-sans text-body`
-export const SETTINGS_NUMBER = `${SETTINGS_INPUT} w-24 text-right`
+export const SETTINGS_NUMBER = `${SETTINGS_INPUT} w-24 text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none`
+export const SETTINGS_FONT_WRAP = "relative flex w-56 min-w-0 items-center w-narrow:w-full"
+export const SETTINGS_FONT_INPUT = `${FIELD_FRAME} w-full py-1.5 pr-7 pl-2.5 font-sans text-body w-narrow:min-h-10 w-narrow:pr-9`
+export const SETTINGS_FONT_SAMPLE_MONO = "min-w-0 truncate font-mono text-meta text-ink"
+export const SETTINGS_FONT_SAMPLE_UI = "min-w-0 truncate font-sans text-body text-ink"
 export const SETTINGS_FIELD = "flex flex-col gap-1.5"
 export const SETTINGS_ACTIONS = "flex flex-wrap items-center justify-end gap-2.5"
 
@@ -94,14 +98,15 @@ export const CONFIRM_INLINE =
   "flex flex-col gap-2 rounded-sm border-hairline border-line bg-inset px-3 py-2.5 [&_p]:m-0 [&_p]:text-meta [&_p]:text-muted"
 export const SETTINGS_PANEL = "flex items-center gap-2.5 rounded-sm bg-inset px-3 py-2 text-meta"
 
-const ENG_GRID = "grid grid-cols-[minmax(0,1fr)_104px_72px] items-center gap-3"
+const ENG_GRID = "grid grid-cols-[minmax(0,1fr)_104px_72px_16px] items-center gap-3"
 export const ENG_LIST = "flex flex-col"
-export const ENG_LIST_HEAD = `${ENG_GRID} pb-1.5 pl-7.5 font-sans text-meta font-medium normal-nums text-subtle [&>span:not(:first-child)]:text-center`
+export const ENG_LIST_HEAD = `${ENG_GRID} pb-1.5 font-sans text-meta font-medium normal-nums text-subtle [&>span:not(:first-child)]:text-center`
 export const ENG_ITEM = "border-b-hairline border-b-line first:border-t-hairline first:border-t-line"
 export const ENG_ROW = `${ENG_GRID} group/eng rounded-sm py-1.5 pr-1 pl-0`
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus"
-export const ENG_SUMMARY = `flex min-w-0 items-center gap-2 rounded-sm py-1.5 pr-0 pl-1.5 text-left ${FOCUS}`
-export const engChevronClass = (open: boolean): string => `mx-0.5 ${open ? "text-muted" : "text-subtle"}`
+export const ENG_SUMMARY = `flex min-w-0 items-center gap-2 rounded-sm py-1.5 pr-0 pl-0 text-left ${FOCUS}`
+export const ENG_OPEN = `flex justify-center rounded-sm text-left ${FOCUS}`
+export const engChevronClass = (open: boolean): string => (open ? "text-muted" : "text-subtle")
 export const ENG_TITLE = "flex min-w-0 flex-col gap-0.5"
 export const engNameClass = (off: boolean): string =>
   `truncate text-body leading-[inherit] font-medium ${off ? "text-muted" : "text-ink"}`
@@ -133,7 +138,7 @@ export const ENG_PHONE_CHEVRON = "block text-subtle"
 export const ENG_PHONE_DEFAULT = "text-accent capitalize"
 export const ENG_SHEET_FACTS = "px-2 pt-1 pb-3"
 
-export const ENG_DETAIL_AREA = "mt-0 mr-1 mb-3 ml-7 flex flex-col gap-2.5 px-1.5 py-1"
+export const ENG_DETAIL_AREA = "mt-0 mr-1 mb-3 ml-0 flex flex-col gap-2.5 px-1.5 py-1"
 export const ENG_FACTS = "m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3.5 gap-y-1.5 text-meta leading-[1.5]"
 export const ENG_FACT_TERM = "text-subtle"
 export const engFactClass = (warn: boolean): string => `m-0 wrap-anywhere ${warn ? "text-warning" : "text-ink"}`

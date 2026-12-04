@@ -1,3 +1,6 @@
+import { macDesktopText } from "@sma1lboy/rove-client/keys/mac-desktop-keys.ts"
+import { MAC_DESKTOP } from "./desktop-browser.ts"
+
 export const TOUCH_QUERY = "(hover: none) and (pointer: coarse)"
 
 export function isTouch(): boolean {
@@ -18,5 +21,5 @@ export function touchHint(text: string): string {
 }
 
 export function deviceHint(text: string): string {
-  return isTouch() ? touchHint(text) : text
+  return isTouch() ? touchHint(text) : MAC_DESKTOP ? macDesktopText(text) : text
 }

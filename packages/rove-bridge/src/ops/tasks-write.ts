@@ -79,6 +79,13 @@ async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
   const clone = optBool(args, "clone")
   const hereOnly =
     extras.length > 0 || count !== undefined || agentsGiven || args.commandFrom || args.scheduleAt || args.start
+  const sandbox = optOneOf(args, "sandbox", ["e2b"])
+  if (sandbox && (asked || hereOnly || clone || optBool(args, "noWorktree") || optBool(args, "shell"))) {
+    throw new BridgeError(
+      "BAD_ARGS",
+      "sandbox takes one repo here and a prompt: no machine, clone, count, agents, start, schedule, shell or noWorktree",
+    )
+  }
   const machine = !auto ? asked : hereOnly ? undefined : await taskOpDeps.autoMachine(repo, baseBranch)
   if (clone && !machine) throw new BridgeError("BAD_ARGS", "clone needs a machine")
   if (clone && isAbsPath(repo, "win32")) throw new BridgeError("BAD_ARGS", "clone needs a repo id, not a path")
@@ -120,6 +127,7 @@ async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
   const argv = [flag("repo", repo)]
   if (machine && !there) argv.push(flag("workspace-on", machine))
   if (clone) argv.push(flag("clone", "true"))
+  if (sandbox) argv.push(flag("sandbox", sandbox))
   for (const extra of extras) argv.push(flag("repo", extra.repo))
   for (const extra of extras) if (extra.baseRef) argv.push(flag("base-for", `${extra.repo}=${extra.baseRef}`))
   if (title) argv.push(flag("title", title))

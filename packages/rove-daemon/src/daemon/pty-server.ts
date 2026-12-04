@@ -104,14 +104,7 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
     return Number.isInteger(pid) ? `pidfile ${pidPath} now names pid ${pid}` : `pidfile ${pidPath} is unreadable`
   }
 
-  const orphanTimer = setInterval(() => {
-    if (stopping) return
-    const reason = orphaned()
-    if (!reason) return
-    log("orphan", `${reason} — exiting rather than outliving my owner`)
-    void stop()
-  }, orphanCheckMs)
-  orphanTimer.unref?.()
+  let orphanTimer: ReturnType<typeof setInterval> | null = null
 
   const ptys = new PtyHost({
     onProgramStatus: (event) => {
@@ -182,7 +175,7 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
       if (stopping) return
       stopping = true
       cancelIdle()
-      clearInterval(orphanTimer)
+      if (orphanTimer) clearInterval(orphanTimer)
       await ptys.shutdown()
       for (const client of Array.from(clients)) client.socket.destroy()
       await new Promise<void>((resolve) => server.close(() => resolve()))
@@ -245,6 +238,16 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
   await listenOnUnixSocket(server, socketPath)
   await writeTextAtomic(pidPath, `${process.pid}\n`)
   if (!pipeSocket) await writeTextAtomic(endpointPathFor(pidPath), `${socketPath}\n`)
+  if (!stopping) {
+    orphanTimer = setInterval(() => {
+      if (stopping) return
+      const reason = orphaned()
+      if (!reason) return
+      log("orphan", `${reason} — exiting rather than outliving my owner`)
+      void stop()
+    }, orphanCheckMs)
+    orphanTimer.unref?.()
+  }
   armIdle()
   log("boot", `pty host listening on ${socketPath}`)
   return api

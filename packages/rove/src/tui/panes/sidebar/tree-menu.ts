@@ -104,7 +104,7 @@ export interface TreeMenuContext {
 
 function newTabVerbs(): TreeMenuItem[] {
   return [
-    { action: "newChat", labelKey: "tasks.menu.newChat", bindingId: "chat.tab.chooseEngine" },
+    { action: "newChat", labelKey: "tasks.menu.newChat", bindingId: "chat.tab.new" },
     { action: "newShell", labelKey: "tasks.menu.newShell" },
     { action: "continueEngine", labelKey: "tasks.menu.continueEngine", bindingId: "chat.tab.fork" },
   ]

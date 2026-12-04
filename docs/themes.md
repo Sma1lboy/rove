@@ -381,7 +381,7 @@ Rove's own phone UI:
 | `phone.groupHeader` | A group header in the list | as `rail.groupHeader` |
 | `phone.row` | A session row in the list | as `rail.row` |
 | `phone.sessionHeader` | The bar over an open session or page (back, title, the view picker) | the bar data |
-| `phone.tabs` | The bar at the bottom (Settings, Inbox, New task). The package's sits under the page; Rove's floats over it | the bar data |
+| `phone.tabs` | The bar at the bottom (Settings, Inbox, New session). The package's sits under the page; Rove's floats over it | the bar data |
 
 The bar data is everything `shell.topBar` gets (`counts`, `onFilter`, `pages`,
 `unreadCount`, `mode`, `onSetMode`, `onNewSession`, `onOpenSettings`,

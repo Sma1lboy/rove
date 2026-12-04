@@ -58,10 +58,11 @@
   --warning: #e8c96b;
   --mono: "JetBrains Mono", "Rove Nerd Symbols", "IBM Plex Mono", "SF Mono", Menlo, Consolas, ui-monospace, monospace;
   /* The only four sizes: meta (chips, hints, lists), body, titles, and glyphs/inputs (16px keeps iOS from zooming a field). */
-  --fs-meta: 12px;
-  --fs-body: 13px;
-  --fs-title: 14px;
-  --fs-display: 16px;
+  --fs-shift: 0px;
+  --fs-meta: calc(12px + var(--fs-shift));
+  --fs-body: calc(13px + var(--fs-shift));
+  --fs-title: calc(14px + var(--fs-shift));
+  --fs-display: calc(16px + var(--fs-shift));
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --radius: 8px;
   --radius-sm: 6px;
@@ -84,9 +85,10 @@
    dialogs and menus sit outside it. */
 @media (max-width: 559px) {
   :root {
-    --fs-meta: 14px;
-    --fs-body: 16px;
-    --fs-title: 17px;
+    --fs-meta: calc(14px + var(--fs-shift));
+    --fs-body: max(16px, calc(16px + var(--fs-shift)));
+    --fs-title: calc(17px + var(--fs-shift));
+    --fs-display: max(16px, calc(16px + var(--fs-shift)));
   }
 }
 
@@ -147,9 +149,18 @@ body {
 
 /* The element reset sits in a layer, so a component class (`.mono` in tailwind.css) still outranks it. */
 @layer base {
-  /* A button's label is not text to copy: a drag or a double-click on it selects nothing, and a long press on a
-     phone opens no callout. Text inside one that should copy opts back in with `select-text`; a clickable non-button
-     adds `select-none` itself. */
+  /* Interface text is not text to copy: a drag or a double-click on a title, a label or a row selects nothing.
+     Content opts back in with `select-text` on its container. Typed text, code and error messages always copy. */
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input, textarea, [contenteditable], pre, code, :where(.text-error) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  /* A button stays unselectable inside selectable content too, and a long press on a phone opens no callout. */
   button {
     font: inherit;
     color: inherit;
@@ -293,6 +304,12 @@ button:focus-visible {
 
 .term-host .xterm .xterm-scrollable-element > .scrollbar > .slider.active {
   background-color: var(--scroll-thumb-active);
+}
+
+/* xterm draws glyphs on a scratch canvas that is detached while it warms up and attached under the terminal
+   when it renders. Attached, it would inherit body's `antialiased` and draw thinner than the warmed-up glyphs. */
+.term-host {
+  -webkit-font-smoothing: auto;
 }
 
 /* Only there to size the scrollbar lane; rove draws no decorations on it (xterm sets `display` inline). */
@@ -580,6 +597,9 @@ button:focus-visible {
 
 /* The phone layout (app.tsx `is-narrow`). */
 @custom-variant narrow (:where(.app.is-narrow) &);
+
+/* A toast behind the newest one, until the pointer or focus is on the list (ui/overlay.ts pairs it with `pointer-fine`). */
+@custom-variant tucked (:where(.app:not(.is-narrow) [data-toasts]:not(:hover, :focus-within)) &);
 
 /* Where glass (ui/glass.ts) must be solid: the system asks for less transparency, or the browser cannot blur. */
 @custom-variant opaque {

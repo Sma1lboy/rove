@@ -2,7 +2,7 @@ export const en = {
   dev: {
     reset: "Reset UI state",
     resetHint:
-      "Clears ~/.config/rove/state.json and ~/.rove/tasks.json, then quits Rove — relaunch to start fresh. Working session list, pane sizes, theme, model picks all reset. Worktrees on disk and engine session history are not touched.",
+      "Clears ~/.config/rove/state.json and ~/.rove/tasks.json, then quits Rove — relaunch to start fresh. Session list, pane sizes, theme, model picks all reset. Worktrees on disk and engine history are not touched.",
     resetButton: "[enter] Reset",
     restart: "Restart backend",
     restartHint:
@@ -19,13 +19,13 @@ export const en = {
       "Daemon wedged or unresponsive? Restart backend does it from here; from a shell it is `rove daemon restart`. Hosted engine sessions stay alive across a daemon restart.",
     experimental: "Experimental",
     remoteHint:
-      "Remote projects (SSH): register a project whose git worktrees live on another host, driven from this local Rove. Unfinished — Hosted PTY engine launch over SSH is not implemented, and file/diff panes still degrade. Enables `rove add --remote`.",
-    remote: "Remote projects",
+      "Remote workspaces (SSH): register a workspace whose git worktrees live on another host, driven from this local Rove. Unfinished — Hosted PTY engine launch over SSH is not implemented, and file/diff panes still degrade. Enables `rove add --remote`.",
+    remote: "Remote workspaces",
     autoStatusHint:
-      "Auto status flow: a backlog task moves to in_progress when its engine starts a turn, and new sessions get a system-prompt note telling the agent to set in_review itself when the work is done. Never touches done/canceled.",
+      "Auto status flow: a backlog session moves to in_progress when its engine starts a turn, and new sessions get a system-prompt note telling the agent to set in_review itself when the work is done. Never touches done/canceled.",
     autoStatus: "Auto status flow",
     dispatcherHint:
-      "Field-notes dispatcher: task sessions file one-line gotchas (`rove api note`), and every session of that repo that starts later is handed them.",
+      "Field-notes dispatcher: sessions file one-line gotchas (`rove api note`), and every session of that repo that starts later is handed them.",
     dispatcher: "Field-notes dispatcher",
   },
 }
@@ -34,7 +34,7 @@ export const zh: typeof en = {
   dev: {
     reset: "重置 UI 状态",
     resetHint:
-      "清空 ~/.config/rove/state.json 和 ~/.rove/tasks.json，然后退出 Rove——重新启动即可从头开始。工作会话列表、面板尺寸、主题、模型选择都会重置。磁盘上的 worktree 和引擎会话历史不受影响。",
+      "清空 ~/.config/rove/state.json 和 ~/.rove/tasks.json，然后退出 Rove——重新启动即可从头开始。会话列表、面板尺寸、主题、模型选择都会重置。磁盘上的 worktree 和引擎历史记录不受影响。",
     resetButton: "[enter] 重置",
     restart: "重启后端",
     restartHint:
@@ -50,13 +50,12 @@ export const zh: typeof en = {
       "daemon 卡住或无响应？「重启后端」就能在这里完成；在 shell 里则是 `rove daemon restart`。Hosted PTY 引擎会话不会因 daemon 重启而退出。",
     experimental: "实验性",
     remoteHint:
-      "远程项目（SSH）：注册一个 git worktree + 引擎都通过 SSH 跑在另一台主机上、由本地 Rove 驱动的项目。尚未完成——文件/diff 面板对远程仍会降级。启用 `rove add --remote`。",
-    remote: "远程项目",
+      "远程工作区（SSH）：注册一个 git worktree + 引擎都通过 SSH 跑在另一台主机上、由本地 Rove 驱动的工作区。尚未完成——文件/diff 面板对远程仍会降级。启用 `rove add --remote`。",
+    remote: "远程工作区",
     autoStatusHint:
-      "自动状态流转：backlog 任务在其引擎开始一轮时移到 in_progress，新会话会拿到一条系统提示，告诉 agent 完成后自行设为 in_review。绝不触碰 done/canceled。",
+      "自动状态流转：backlog 会话在其引擎开始一轮时移到 in_progress，新会话会拿到一条系统提示，告诉 agent 完成后自行设为 in_review。绝不触碰 done/canceled。",
     autoStatus: "自动状态流转",
-    dispatcherHint:
-      "现场笔记调度器：任务会话提交一行经验（`rove api note`），之后在该仓库启动的每个会话都会拿到这些笔记。",
+    dispatcherHint: "现场笔记调度器：会话提交一行经验（`rove api note`），之后在该仓库启动的每个会话都会拿到这些笔记。",
     dispatcher: "现场笔记调度器",
   },
 }

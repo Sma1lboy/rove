@@ -154,4 +154,14 @@ describe("mods", () => {
 
     await waitFor(() => textStartingWith(latest(), "Total:") === "Total: 0")
   })
+
+  it("restarts a mod when a source file beside its entry is saved", async () => {
+    const { host, latest, root } = startHost()
+    await waitFor(() => countText(latest()) === "Count: 0")
+    host.pressMod("t.counter", "main", "inc")
+    await waitFor(() => countText(latest()) === "Count: 1")
+
+    writeFileSync(join(root, "helper.cjs"), "module.exports = 1\n")
+    await waitFor(() => countText(latest()) === "Count: 0")
+  })
 })

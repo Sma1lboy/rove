@@ -167,7 +167,7 @@ uninstalls both wherever they were written:
   (which returns no path) and broke `claude --worktree` everywhere. `rove hook
   setup` survives only as a deprecated cleanup no-op.
 
-Adoption is explicit only: `rove add .`, `rove adopt`, or New task → Adopt
+Adoption is explicit only: `rove add .`, `rove adopt`, or New session → Adopt
 Worktree. A session starting in a worktree Rove did not create adds no task.
 
 ### Invocation contract

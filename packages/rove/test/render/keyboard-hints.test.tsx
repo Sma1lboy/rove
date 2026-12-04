@@ -291,7 +291,7 @@ describe("welcome dialog — questions then keyboard basics", () => {
       },
     )
     await settle()
-    expect(await frame()).toContain("Ready to start a task")
+    expect(await frame()).toContain("Ready to start a session")
     act(() => mockInput.pressEnter())
     await settle()
     const first = await frame()
@@ -319,7 +319,7 @@ describe("welcome dialog — questions then keyboard basics", () => {
       { width: 100, height: 24 },
     )
     await settle()
-    expect(await frame()).toContain("Ready to start a task")
+    expect(await frame()).toContain("Ready to start a session")
     expect(await frame()).not.toContain("Shell completions for zsh")
     act(() => mockInput.pressEnter())
     await settle()

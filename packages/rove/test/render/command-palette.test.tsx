@@ -184,7 +184,7 @@ it("lists tasks by title and conversation hits, and Enter on a hit opens its tas
   await act(async () => settle())
   expect(searched.at(-1)).toBe("restart")
   const frame = await r.frame()
-  expect(frame).toContain("Tasks")
+  expect(frame).toContain("Sessions")
   expect(frame).toContain("Restart the bridge")
   expect(frame).toContain("In conversations")
   expect(frame).toContain("Audit the daemon")

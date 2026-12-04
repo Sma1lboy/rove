@@ -5,7 +5,13 @@ import type { ClientWriter } from "./client-writer.ts"
 import { logDaemonError } from "./crash-log.ts"
 import { objectPayload, optionalBoolean, requireString } from "./handler-validators.ts"
 import { defaultTasksIndexPath } from "./paths.ts"
-import { DAEMON_PROTOCOL_VERSION, type DaemonFrame, PTY_STOP_REFUSED, type PtyCheckedOpenResult } from "./protocol.ts"
+import {
+  DAEMON_PROTOCOL_VERSION,
+  type DaemonFrame,
+  PTY_STOP_REFUSED,
+  PTY_WRITE_FAILED,
+  type PtyCheckedOpenResult,
+} from "./protocol.ts"
 import type { PtyHost } from "./pty-host.ts"
 import { parseTerminalDefaultColors } from "./terminal-colors.ts"
 import { withoutPtyJob } from "./win-pty-job.ts"
@@ -63,7 +69,10 @@ export function dispatchPtyRequest(req: PtyRequest, client: PtyClientState, deps
     }
     case "pty.write": {
       const payload = objectPayload(req.payload)
-      ptys.write(requireString(payload, "key"), typeof payload.data === "string" ? payload.data : "")
+      const key = requireString(payload, "key")
+      if (!ptys.write(key, typeof payload.data === "string" ? payload.data : "")) {
+        throw Object.assign(new Error(`pty write failed on ${key}`), { name: PTY_WRITE_FAILED })
+      }
       return {}
     }
     case "pty.resize": {

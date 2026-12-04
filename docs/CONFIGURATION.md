@@ -14,7 +14,7 @@ configured using Git-style forward slashes without creating a second entry.
 | `~/.config/rove/state.json` | All your preferences, as flat JSON | Rove (Settings, CLI); yours to hand-edit |
 | `~/.rove/secrets.json` | Credentials Rove holds for you (today: the tier classifier's API key) | Settings → Auto routing; **not** part of `state.json`, and never printed |
 | `~/.rove/themes/*.json`, `~/.rove/themes/<name>/` | Installed themes and [theme packages](./themes.md#theme-packages) | `rove theme add`, or drop files in |
-| `~/.rove/attachments/` | Images and files attached to a prompt; the engine reads them by path | Rove; cleaned up after [`attachments.keepDays`](#attachments) |
+| `~/.rove/attachments/` | Images and files attached to a prompt; the engine reads them by path. Also images from engine transcripts, copied out so the web can show them | Rove; cleaned up after [`attachments.keepDays`](#attachments) |
 | `~/.rove/settings/keybindings.yaml` | Keybinding overrides | You only |
 | `<repo>/.rove/init.sh` + `init-prompt.md` | Per-repo worktree setup | You (committed to the repo) |
 | `<repo>/.rove/teardown.sh` | Per-repo cleanup before a task worktree is removed | You (committed to the repo) |
@@ -160,6 +160,10 @@ files; it does not show your sessions.
 | `appearance.statusMark` | `both` \| `engine` \| `dots` | `both` | Web only. What marks a task row in the rail: `both` draws the engine's icon in its brand colours and the dot mark for the row's state; `engine` draws the icon alone and colours it by the state; `dots` shows the dot mark alone, the look before engine icons. Settings → Appearance → Task status. |
 | `appearance.statusGlyph` | `dots` \| `moon` | `dots` | Web only. The shape of the state mark on a task row: `dots` is the 3×3 dot mark; `moon` is a small dotted moon whose phase sweeps while the row works, sways while it waits for you, and rests as a crescent, a full moon or a red moon when idle, done or broken. Settings → Appearance → Status shape. |
 | `appearance.sessionWave` | boolean | `true` | Web only. When a session created in the last 15 seconds first opens, a dotted colour wave spreads once over the pane from where you last clicked, as soon as its terminal draws its first frame (no wave when that takes over 20 seconds) (the top centre when there was no click). Skipped under reduced motion. Settings → Appearance → New session wave. |
+| `appearance.monoFont` | string (≤200 chars, empty = default) | `""` | Web and Desktop only. Monospace font family (or comma-separated list) for terminal panes and code text. Wins over an imported theme's `fontFamily`, which wins over the built-in default; empty falls back in that order. Built-in fallbacks (`Rove Nerd Symbols`, `JetBrains Mono`, system monospace) stay appended. Settings → Appearance → Fonts → Monospace font. |
+| `appearance.uiFont` | string (≤200 chars, empty = default) | `""` | Web and Desktop only. UI font family (or comma-separated list) for interface labels, dialogs and prose (`--sans`). Empty uses the system UI font stack; system fallbacks stay appended. Settings → Appearance → Fonts → UI font. |
+| `appearance.termFontSize` | integer, 9–32 | `13` | Web and Desktop only. Text size inside terminal panes, in pixels; phone-width windows add one. Changing it re-fits open terminals at once. Settings → Appearance → Fonts → Terminal font size. |
+| `appearance.uiFontSize` | integer, 11–20 | `13` | Web and Desktop only. Text size of the interface (session list, menus, dialogs, settings), in pixels: the value is the body size, and the other text sizes move by the same amount. Terminals keep `appearance.termFontSize`. Settings → Appearance → Fonts → Interface font size. |
 | `layout.narrowBelow` | number of columns, 0–1000 | `70` | Terminal app only. Below this width the TUI shows one panel at a time ([Narrow terminals](./TUI.md#narrow-terminals-phone-ssh)). `0` keeps the three-pane layout at any width. Applies as soon as the edit is saved, without a restart. A value that is not a number reads as `70` |
 | `locale` | `en` \| `zh` | `en` | UI language |
 | `hints.statusMark.seen` | boolean | `false` | Web only. Set once the web client has shown its one-time notice that task rows now carry engine icons (or found no task, so nothing to compare with). Shared by every browser on this daemon, so the notice shows once. |
@@ -340,6 +344,7 @@ and
 | Key | Type | Default | What it does |
 |---|---|---|---|
 | `terminal.scrollbackRows` | number | `1000` | History per embedded terminal. Clamped 100–100,000 |
+| `terminal.shell` | string (full path, unset = login shell) | unset | The shell a new terminal starts, in the TUI, the web client and Rove Desktop, and the shell that launches engines. Unset or naming a file that is not there, Rove uses `$SHELL`, then zsh, bash, sh. On Windows it must be a POSIX shell such as Git Bash. Applies to terminals opened after the change. Settings → General → Default shell in the web client and Rove Desktop |
 | `chat.tabStrip.mode` | `always` \| `multipleOnly` \| `never` | `never` | Horizontal chat tab strip |
 
 The tab strip is off by default: the sidebar tree already lists every tab and
@@ -436,7 +441,7 @@ By default new worktrees land under `~/.rove/worktrees/<repo-key>/<slug>`.
 | Key | Type | Default | What it does |
 |---|---|---|---|
 | `worktree.basePath` | string | `~/.rove/worktrees` | Where new worktrees go |
-| `worktree.basePath.custom` | string | unset | Remembers your last custom path in the TUI |
+| `worktree.basePath.custom` | string | unset | Remembers your last custom path. Set in the TUI, or in Settings → General → Custom worktree folder in the web client and Rove Desktop |
 | `worktree.cloneIgnored` | boolean | `true` | Clone ignored directories into new worktrees; see [below](#cloned-ignored-directories) |
 | `worktree.deleteBranch` | boolean | `false` | Deleting a task from the TUI also deletes its local git branch, by `git branch -d` rules, so an unmerged branch stays, and so does the branch of a force-deleted dirty worktree. Remote branches are never touched. No restart needed |
 
@@ -446,7 +451,9 @@ that gives you a per-project layout. `$project_dir/..` puts worktrees next to
 each repo. The token only counts as the **first** segment.
 
 **Only new tasks move.** Existing tasks keep the path they were created with,
-including legacy global and repo-local roots. `worktree.basePath` is
+including legacy global and repo-local roots, and stay Rove-managed: the
+Worktrees page, Adopt and delete still recognise them after the base moves.
+`worktree.basePath` is
 local-only: remote (SSH) worktrees go under the *remote project's own* path
 at `<project>/.rove/worktrees`, and their existing `.rove/worktrees` remain
 discoverable. No restart needed.
@@ -640,6 +647,11 @@ Each entry in `providerGateway.providers`:
 | `identity` | `{hostname, homeDir, daemonPid}` learned from the machine's last handshake. Two aliases whose triples match are one machine |
 | `sockets` | `{daemon, pty}` remote socket paths the machine last reported, cached so a reconnect skips a second SSH round-trip. Absent until the first successful connect; never derived locally |
 | `addedAt` | ISO timestamp of registration |
+| `sandbox` | `{"provider":"e2b","id":"…"}` on a machine that `add --sandbox e2b` created: Rove reaches it through E2B instead of ssh, and kills it when its session is deleted |
+
+`E2B_API_KEY`, from the environment or a `KEY=value` line in `~/.env`, lets
+`rove api add --sandbox e2b` and the web composer start E2B sandboxes
+([An E2B sandbox](./MACHINES.md#an-e2b-sandbox)).
 
 ### Experimental
 

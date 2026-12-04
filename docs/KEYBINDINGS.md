@@ -25,7 +25,7 @@ terminal without opening it.
 
 Tap the configured prefix once to open the command layer. By default, Rove
 opens the complete command guide and also shows shortcuts beside clickable
-controls already on screen, such as **New task**, **Inbox**, **Kanban**,
+controls already on screen, such as **New session**, **Inbox**, **Kanban**,
 **Routines**, and **Settings**. In **Settings →
 Keybindings → Prefix tap**, choose **Complete guide only** to hide the on-screen
 badges while keeping the guide.
@@ -36,6 +36,25 @@ advertised. Clicking a guide row rechecks the current pane and modal scope
 before it runs. The setting changes only whether the pending command layer also
 marks controls in place. Both choices use the same prefix, second stroke,
 timeout, pane scope, and cancellation rules.
+
+## Rove Desktop on macOS
+
+In the desktop app on a Mac, every one-press `ctrl+<key>` chord on this page is
+`cmd+<key>` instead: `cmd+e`, `cmd+w`, `cmd+]` / `cmd+[`,
+`cmd+1`…`cmd+9`, `cmd+\`, `cmd+=`, `cmd+pageup` / `cmd+pagedown`, and the same
+modifier in dialogs (`cmd+s`, `cmd+f`, `cmd+a`). `cmd+k` opens search. These
+are unchanged:
+
+- The prefix stays `ctrl+a`, and every prefix sequence works as before.
+- `ctrl+c` still interrupts the engine or copies a selection; `cmd+c` copies.
+- `ctrl+q` does nothing in the desktop app. `cmd+q` quits it.
+- **Close Window** moves to `cmd+shift+w`. The View menu's zoom items have no
+  shortcut, so `cmd+=` stays a split.
+
+Hold Command instead of Ctrl to open the direct-shortcut guide. A ctrl chord
+Rove no longer claims goes to the embedded terminal, so readline's `ctrl+w`
+and `ctrl+e` work there. The terminal TUI, the browser, and the desktop app
+on Linux and Windows keep the ctrl chords.
 
 ## Search actions
 
@@ -59,14 +78,14 @@ shows only actions that can run right now.
 | Sequence | Action |
 |---|---|
 | `ctrl+a` `/` | Command palette: search commands (see their chords, run one), tasks by title, and what was said in any conversation |
-| `ctrl+a` `f` | New-conversation dialog, preset to "fork a child task": new managed worktree, branched off this Task's branch. Its ATTEMPTS row fans one prompt out to a round of up to 5 |
-| `ctrl+a` `c` | New-conversation dialog, preset to "continue this chat" in a new child task sharing the same Task directory |
+| `ctrl+a` `f` | Fork a child task: the quick-session composer on a new managed worktree, branched off this Task's branch. Its ATTEMPTS row fans one prompt out to a round of up to 5 |
+| `ctrl+a` `c` | Continue this chat: pick an engine, and the conversation carries on in a new child task sharing the same Task directory |
 | `ctrl+a` `i` | Open the Inbox |
 | `ctrl+a` `tab` | Back to the task you were on before this one; press again to return (**proposed — awaiting owner sign-off**) |
 | `ctrl+a` `h` / `l` | Move focus left / right across panes |
 | `ctrl+a` `o` | Open the Task directory in your editor |
 | `ctrl+a` `m` | Reorder sidebar rows (scope-aware: tab / task / project) |
-| `ctrl+a` `n` | New task |
+| `ctrl+a` `n` | New session |
 | `ctrl+a` `q` | Focus the sidebar — the prefix twin of `ctrl+q`; `q` there quits with a confirm |
 | `ctrl+a` `w` | Close the active split, otherwise the tab — the prefix twin of `ctrl+w` |
 | `ctrl+a` `1` / `2` / `3` | Kanban / Routines / Issues (Kanban and Issues while their first-party mods are installed) |
@@ -129,10 +148,10 @@ for terminal support.
 |---|---|
 | `F1` | The live keymap; works from every pane, including inside the terminal (not while a dialog or a full-page view — Settings / Worktrees / Update — is open) |
 | `ctrl+q` | Focus the sidebar; pressed again there, quit immediately (`q` in the sidebar quits with a confirm) |
-| `ctrl+t` | New conversation: a child task under this one, sharing its directory, on the engine this project used last |
-| `ctrl+e` | New-conversation dialog with the engine/shell picker; inside it, `←`/`→` (or `h`/`l`) pick the engine and `enter` confirms, `tab` cycles the destination (child task here → fork a child task in a new worktree → new Scratch task in `$HOME`) and `ctrl+f` the context (fresh ⇄ continue this chat). A plugin pane opens as a tab of this Task; a shell opens as a child task sharing this directory. A Scratch destination starts the picked engine, or a bare shell when `shell` is picked |
+| `ctrl+t` | New conversation: opens the New session page on this Task's project (No folder for a Scratch task), where you pick the folder, engine or shell |
+| `ctrl+e` | Same as `ctrl+t`: opens the New session page |
 | `ctrl+w` | Close the active split, otherwise the tab — closing the last tab leaves the task open with no session |
-| `enter` | Reopen a session in a task whose tabs are all closed (only while that empty pane is showing; `ctrl+e` opens the engine chooser there) |
+| `enter` | Reopen a session in a task whose tabs are all closed (only while that empty pane is showing; `ctrl+t` / `ctrl+e` open the New session page there) |
 | `ctrl+[` / `ctrl+]` | Previous / next tab (`ctrl+[` needs kitty — see below) |
 | `ctrl+1` … `ctrl+9` | Tab N of the current task — the number the folded rail prints on it (needs kitty — see below) |
 | `ctrl+\` | Split right |
@@ -143,14 +162,14 @@ for terminal support.
 | `F5` | Confirm and reset the active terminal |
 | `F7` | Jump to the next Inbox item across all projects |
 
-Project and directory tasks that have never opened a session wait on the empty pane. Enter starts their configured engine (the empty pane names it: "press ⏎ to start Claude"; after a shell child's last shell exits it offers a shell instead); Ctrl+E starts the chosen engine and pins its command on the tab. The sidebar's New conversation and New shell actions also start these tasks directly. Managed worktree tasks and scratch tasks keep starting automatically.
+Project and directory tasks that have never opened a session wait on the empty pane. Enter starts their configured engine (the empty pane names it: "press ⏎ to start Claude"; after a shell child's last shell exits it offers a shell instead); Ctrl+T or Ctrl+E opens the New session page instead. The sidebar's New shell action also starts these tasks directly. Managed worktree tasks and scratch tasks keep starting automatically.
 
 Overlap resolves by context: `ctrl+w` closes the innermost split when a tab
 is split, otherwise the tab. `F2` follows the same rule. `enter` is bound only
 by the "no sessions here" pane, which has no input and no tab of its own —
 everywhere else in the workspace it reaches the terminal as usual.
 
-New task is `ctrl+a` `n` from anywhere (the sidebar also answers to bare
+New session is `ctrl+a` `n` from anywhere (the sidebar also answers to bare
 `n`). It is a prefix sequence, not a direct `ctrl+n`, so the embedded engine
 and shell terminals keep `ctrl+n` for readline/emacs next-history.
 
@@ -198,7 +217,7 @@ is active.
 
 | Key | Action | | Key | Action |
 |---|---|---|---|---|
-| `n` | New task | | `r` | Rename |
+| `n` | New session | | `r` | Rename |
 | `enter` | Open | | `b` | Rename branch |
 | `l` / `space` | Open the row under the cursor | | `v` | Change engine |
 | `o` | Open Task directory in your editor | | `s` | Settings |
@@ -248,14 +267,12 @@ the highlighted task. Escape leaves search. Both restore the saved folds.
 
 Right-click any row for its context menu; `j`/`k` and `⏎` drive it, `⏎` on **Copy** or **More** opens its list beside the menu (the pointer resting there does too), `esc` closes that list first, and a press
 anywhere else, or `esc` again, dismisses the menu. Common row actions also have direct
-chords. A Task or tab row also offers **New conversation** (what `ctrl+t`
-does: a child task sharing the worktree) and **New shell** (a child task sharing the worktree whose `tab-1` is a login shell) for that worktree,
-both enter the Task first, exactly as pressing the chord there would.
-These entries have no chord of their own. **New task from this branch**, on a
-managed Task with a branch, opens the New task page on that Task's repo with
+chords. In the web client an open menu also takes letters (PROPOSED): the key printed beside an entry runs it, and any other letter moves the highlight to the next entry that starts with what you typed. A Task or tab row also offers **New conversation** (what `ctrl+t`
+does: the New session page on that Task's project) and **New shell** (a child task sharing the worktree whose `tab-1` is a login shell; it enters the Task first). **New session from this branch**, on a
+managed Task with a branch, opens the New session page on that Task's repo with
 its branch as the base, so the new Task stacks on the unmerged work (menu-only;
 not offered on multi-repo or another machine's Tasks). **Set status** opens a picker over
-the six Task statuses and writes the one you choose. **Copy task ID** puts the
+the six Task statuses and writes the one you choose. **Copy session ID** puts the
 id `rove api` Task verbs take (`read-output --task-id <id>`, `land --task-id
 <id>`) on the clipboard, and is offered on every Task row. **Copy branch name** and
 **Copy path** put the Task's branch or recorded worktree path on the system

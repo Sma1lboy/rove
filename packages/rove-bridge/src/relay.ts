@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { hostname as osHostname } from "node:os"
 import { dirname, join } from "node:path"
@@ -29,11 +30,26 @@ export function relayIngressDeps(deps: BridgeDeps): BridgeDeps {
   }
 }
 
-export function claimRelay(bridgeDir: string, pid = process.pid): boolean {
+function bornAt(pid: number): string {
+  try {
+    return execFileSync("ps", ["-o", "lstart=", "-p", String(pid)], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim()
+  } catch {
+    return ""
+  }
+}
+
+export function claimRelay(bridgeDir: string, pid = process.pid, born: (pid: number) => string = bornAt): boolean {
   const lock = join(bridgeDir, "relay-agent.pid")
-  const holder = existsSync(lock) ? Number(readFileSync(lock, "utf8")) : 0
-  if (holder > 0 && holder !== pid && alive(holder)) return false
-  writeFileSync(lock, String(pid), { mode: 0o600 })
+  const [holderPid = "", holderBorn = ""] = existsSync(lock) ? readFileSync(lock, "utf8").split("\n") : []
+  const holder = Number(holderPid)
+  if (holder > 0 && holder !== pid && alive(holder)) {
+    const now = holderBorn && born(holder)
+    if (!now || now === holderBorn) return false
+  }
+  writeFileSync(lock, `${pid}\n${born(pid)}`, { mode: 0o600 })
   return true
 }
 

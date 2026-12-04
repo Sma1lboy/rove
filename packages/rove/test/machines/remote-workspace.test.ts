@@ -67,6 +67,30 @@ describe("a workspace on another machine", () => {
     expect(res.status).toBe(7)
   })
 
+  test("rx to a Windows machine whose ssh shell is cmd hands a long command over as a file, under cmd's line limit", () => {
+    const dir = scratch()
+    const ssh = join(dir, "ssh")
+    writeFileSync(
+      ssh,
+      [
+        "#!/bin/sh",
+        'for a; do c=$a; done; echo "${#c}" >> "$0.len"',
+        's=$(printf "%s" "${c##* }" | base64 -d | iconv -f UTF-16LE -t UTF-8)',
+        `printf '${RX_MARKER}\\r\\n'`,
+        'case $s in *ReadToEnd*) f=$(mktemp); base64 -d > "$f"; printf %s "$f" ;;',
+        `*) exec sh "$(printf '%s\\n' "$s" | sed -n "s/^\\$f = '\\(.*\\)'$/\\1/p")" ;; esac`,
+      ].join("\n"),
+    )
+    chmodSync(ssh, 0o755)
+    const rx = join(dir, "rx")
+    writeFileSync(rx, windowsRxScript([ssh], "C:\\w", true))
+    chmodSync(rx, 0o755)
+    const res = spawnSync(rx, [`: ${"x".repeat(20_000)}; echo it ran; exit 3`], { encoding: "utf8" })
+    expect(res.stdout).toBe("it ran\n")
+    expect(res.status).toBe(3)
+    expect(Math.max(...readFileSync(`${ssh}.len`, "utf8").trim().split("\n").map(Number))).toBeLessThan(8191)
+  })
+
   test("the link directory names the worktree, carries both instruction files with the project's own, and is all a removal takes", async () => {
     const home = scratch()
     const worktree = scratch()

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, setSystemTime, test } from "bun:test"
 import { type InboxEnv, InboxGuard, InboxRoom, inboxFetch } from "../src/inbox.ts"
 
 class FakeState {
@@ -27,6 +27,13 @@ class FakeSocket {
     )
   }
   close() {}
+  attachment: unknown = null
+  serializeAttachment(value: unknown) {
+    this.attachment = value
+  }
+  deserializeAttachment() {
+    return this.attachment
+  }
 }
 
 function relay() {
@@ -55,7 +62,9 @@ function relay() {
   const online = (id: string, status: number, dead = false) => {
     roomOf(id)
     const entry = rooms.get(id)!
-    entry.state.sockets.push({ ws: new FakeSocket(() => entry.room, status, dead), tags: ["agent"] })
+    const ws = new FakeSocket(() => entry.room, status, dead)
+    entry.state.sockets.push({ ws, tags: ["agent"] })
+    void entry.room.webSocketMessage(ws as never, JSON.stringify({ t: "hb" }))
   }
   const post = async (id: string, ip = "1.2.3.4") => {
     const res = (await inboxFetch(
@@ -68,7 +77,12 @@ function relay() {
     ))!
     return { status: res.status, body: await res.text() }
   }
-  return { online, post }
+  const beat = (id: string) => {
+    const entry = rooms.get(id)!
+    const ws = entry.state.sockets[0]!.ws
+    void entry.room.webSocketMessage(ws as never, JSON.stringify({ t: "hb" }))
+  }
+  return { online, post, beat }
 }
 
 describe("relay inbox", () => {
@@ -94,6 +108,18 @@ describe("relay inbox", () => {
     for (let i = 0; i < 20; i++) expect((await r.post(`scan-${i}`)).status).toBe(404)
     expect((await r.post("live")).status).toBe(429)
     expect((await r.post("live", "5.6.7.8")).status).toBe(202)
+  })
+
+  test("an agent that stops talking counts as offline, and a heartbeat brings it back", async () => {
+    const r = relay()
+    const start = Date.now()
+    setSystemTime(start)
+    r.online("quiet", 202)
+    setSystemTime(start + 91_000)
+    expect((await r.post("quiet")).status).toBe(404)
+    r.beat("quiet")
+    expect((await r.post("quiet")).status).toBe(202)
+    setSystemTime()
   })
 
   test("refused tokens count as failures too", async () => {

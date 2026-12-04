@@ -23,6 +23,7 @@ import {
   ENG_LIST,
   ENG_LIST_HEAD,
   ENG_MAKE_DEFAULT,
+  ENG_OPEN,
   ENG_PILL,
   ENG_ROW,
   ENG_SUB,
@@ -49,7 +50,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
       .request(op, args)
       .then(() => {
         load()
-        if (op === "engine.setIcon") engineIconsChanged()
+        engineIconsChanged()
       })
       .catch((e) => toast(errorText(e), "error"))
   if (!engines) return <SectionPending failed={failed} onRetry={load} />
@@ -65,6 +66,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
               <span />
               <span>{ts("engines.defaultMark")}</span>
               <span>{ts("engines.available")}</span>
+              <span />
             </div>
             {engines.map((e) => (
               <EngineItem
@@ -107,7 +109,6 @@ function EngineItem(props: {
           aria-controls={detailId}
           onClick={props.onToggleOpen}
         >
-          <Chevron right={!props.open} className={engChevronClass(props.open)} />
           <span className={ENG_TITLE}>
             <span className={engNameClass(!e.enabled)}>
               {e.name}
@@ -143,6 +144,16 @@ function EngineItem(props: {
             onClick={() => run("engine.setEnabled", { id: e.id, enabled: !e.enabled })}
           />
         )}
+        <Button
+          variant="row"
+          className={ENG_OPEN}
+          aria-label={e.name}
+          aria-expanded={props.open}
+          aria-controls={detailId}
+          onClick={props.onToggleOpen}
+        >
+          <Chevron right={!props.open} className={engChevronClass(props.open)} />
+        </Button>
       </div>
       {props.open ? <EngineDetail id={detailId} engine={e} icon={props.icon} run={run} /> : null}
     </div>

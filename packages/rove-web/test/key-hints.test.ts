@@ -23,4 +23,9 @@ describe("a legend on a touch screen", () => {
     expect(touchHint("↑↓/tab 移动 · enter 按下 · esc 返回")).toBe("")
     expect(touchHint("· q to close")).toBe("")
   })
+
+  test("an instruction keeps its words and loses the close keys after it", () => {
+    expect(touchHint("Run `gh auth login` · q/esc close")).toBe("Run `gh auth login`")
+    expect(touchHint("执行 `gh auth login` · q/esc 关闭")).toBe("执行 `gh auth login`")
+  })
 })

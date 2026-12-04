@@ -13,14 +13,14 @@ export const en = {
       "The rest of Rove keeps working. Retry below; if it persists, inspect client.log and run `rove doctor`.",
     retry: "[ retry ]",
     region: {
-      sidebar: "task list",
+      sidebar: "session list",
       workspace: "workspace",
       files: "file tree",
       page: "page",
     },
   },
   rename: {
-    defaultTitle: "Rename task",
+    defaultTitle: "Rename session",
     defaultFieldLabel: "TITLE",
     footerHint: "enter {submitLabel} · esc cancel",
     defaultSubmitLabel: "rename",
@@ -45,14 +45,14 @@ export const zh: typeof en = {
     regionHint: "Rove 的其余部分仍可正常使用。请在下方重试；若问题持续，请查看 client.log 并运行 `rove doctor`。",
     retry: "[ 重试 ]",
     region: {
-      sidebar: "任务列表",
+      sidebar: "会话列表",
       workspace: "工作区",
       files: "文件树",
       page: "页面",
     },
   },
   rename: {
-    defaultTitle: "重命名任务",
+    defaultTitle: "重命名会话",
     defaultFieldLabel: "名称",
     footerHint: "enter {submitLabel} · esc 取消",
     defaultSubmitLabel: "重命名",

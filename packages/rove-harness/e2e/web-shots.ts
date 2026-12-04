@@ -15,15 +15,16 @@ const NEXT = join(DIR, "next")
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } }
 interface Scene {
   readonly click?: string
+  readonly phoneSheet?: string
   readonly railKey?: string
   readonly storage?: Record<string, string>
 }
 const SCENES: Record<string, Scene> = {
-  "new-session": { click: "New task" },
-  kanban: { click: "Kanban" },
+  "new-session": { click: "New session" },
+  kanban: { click: "Kanban", phoneSheet: "Extensions" },
   routines: { click: "Routines" },
   update: { railKey: "u" },
-  issues: { click: "Issues" },
+  issues: { click: "Issues", phoneSheet: "Extensions" },
   settings: { click: "Settings" },
   ...Object.fromEntries(
     ["worktrees", "mods", "compare", "usage"].map((id) => [id, { storage: { "rove.web.page": JSON.stringify(id) } }]),
@@ -95,7 +96,7 @@ try {
     await page.goto(link)
     await loaded()
     await page.waitForTimeout(6000)
-    for (const [scene, { click, railKey, storage }] of Object.entries(SCENES)) {
+    for (const [scene, { click, phoneSheet, railKey, storage }] of Object.entries(SCENES)) {
       if (storage && viewportName === "phone") continue
       await page.evaluate((entries) => {
         sessionStorage.clear()
@@ -104,6 +105,7 @@ try {
       try {
         await page.reload()
         await loaded()
+        if (phoneSheet && viewportName === "phone") await page.getByRole("button", { name: phoneSheet }).click()
         if (click)
           await page
             .getByText(new RegExp(`^${click}`))

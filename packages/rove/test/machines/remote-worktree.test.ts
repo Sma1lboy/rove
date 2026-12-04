@@ -13,6 +13,14 @@ vi.mock("@sma1lboy/rove-core/machines/forward.ts", () => ({
           files: [
             { path: "a.ts", status: "M", added: 2, deleted: 1, scope: "branch" },
             { path: "b.ts", status: "?", added: null, deleted: null, scope: "working" },
+            {
+              path: "c.ts",
+              status: "M",
+              added: 1,
+              deleted: 0,
+              scope: "working",
+              committed: { status: "A", added: 5, deleted: 0 },
+            },
           ],
         },
       }
@@ -32,8 +40,11 @@ describe("reading a worktree on another machine", () => {
     expect(await remoteFiles("mac", "T1")).toEqual(["a.ts", "b.ts"])
     const branch = await remoteChanges("mac", "T1", "branch")
     expect(branch.base).toBe("main")
-    expect(branch.entries).toEqual([{ path: "a.ts", status: "M", added: 2, deleted: 1 }])
-    expect((await remoteChanges("mac", "T1", "working")).entries.map((e) => e.path)).toEqual(["b.ts"])
+    expect(branch.entries).toEqual([
+      { path: "a.ts", status: "M", added: 2, deleted: 1 },
+      { path: "c.ts", status: "A", added: 5, deleted: 0 },
+    ])
+    expect((await remoteChanges("mac", "T1", "working")).entries.map((e) => e.path)).toEqual(["b.ts", "c.ts"])
     expect(calls.map(([alias, verb]) => `${alias}:${verb}`)).toEqual([
       "mac:worktree-files",
       "mac:worktree-diff",

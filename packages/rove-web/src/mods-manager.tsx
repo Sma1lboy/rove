@@ -3,7 +3,7 @@ import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
 import { toast } from "./ui.ts"
-import { modButtonClass } from "./ui/mods.ts"
+import { Button } from "./ui/button.tsx"
 import { INPUT } from "./ui/text.ts"
 
 export function ModsManager({ model }: { model: AppModel }) {
@@ -41,30 +41,24 @@ export function ModsManager({ model }: { model: AppModel }) {
           onChange={(e) => setSpec(e.target.value)}
           disabled={busy}
         />
-        <button type="submit" className={modButtonClass("info", false)} disabled={busy}>
+        <Button type="submit" variant="filled" disabled={busy}>
           {busy ? t("mods.manage.installing") : t("mods.manage.install")}
-        </button>
+        </Button>
       </form>
       {mods.length === 0 && <p>{t("mods.manage.empty")}</p>}
       {mods.map((mod) => (
         <div key={mod.id}>
           <span>{mod.id}</span>
-          <button
-            type="button"
-            className={modButtonClass("info", false)}
+          <Button
+            variant="action"
             disabled={busy}
             onClick={() => run("plugin.setEnabled", { id: mod.id, enabled: !mod.enabled })}
           >
             {mod.enabled ? t("mods.manage.on") : t("mods.manage.off")}
-          </button>
-          <button
-            type="button"
-            className={modButtonClass("error", false)}
-            disabled={busy}
-            onClick={() => run("plugin.uninstall", { id: mod.id })}
-          >
+          </Button>
+          <Button variant="actionDanger" disabled={busy} onClick={() => run("plugin.uninstall", { id: mod.id })}>
             {t("mods.manage.uninstall")}
-          </button>
+          </Button>
         </div>
       ))}
     </div>

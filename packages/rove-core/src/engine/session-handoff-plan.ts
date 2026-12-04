@@ -46,13 +46,14 @@ export async function planWorktreeHandoff(
   if (!sessionId) return { kind: "no-session" }
   const { history } = protocolEntry(source)
   const transcriptPath = await history.transcriptPath(sessionId, worktree)
-  if (!transcriptPath) return { kind: "no-transcript", engine: engineDisplayName(source) }
   const context = handoffContext(await history.readHistory(sessionId).catch(() => []))
+  if (!transcriptPath && context.excerpt.length === 0)
+    return { kind: "no-transcript", engine: engineDisplayName(source) }
   return {
     kind: "handoff",
     prompt: buildHandoffPrompt({
       fromEngine: engineDisplayName(source),
-      transcriptPath,
+      ...(transcriptPath ? { transcriptPath } : {}),
       worktree,
       ...(taskTitle ? { taskTitle } : {}),
       ...context,

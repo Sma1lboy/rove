@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 
-import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { spawnSync } from "node:child_process"
 import * as fs from "node:fs"
 import * as os from "node:os"
@@ -11,8 +11,7 @@ import type { QuickTaskResult } from "../../src/tui-react/component/quick-task-c
 import { useT } from "../../src/tui-react/i18n"
 import { useDialog } from "../../src/tui-react/ui/dialog"
 import type { ChildSpawnRequest } from "../../src/tui-react/workspace/quick-fork"
-import { type NewChatPreset, useTabDialogs } from "../../src/tui-react/workspace/use-tab-dialogs"
-import { getDefaultPtyRegistry } from "../../src/tui/panes/terminal/registry"
+import { useTabDialogs } from "../../src/tui-react/workspace/use-tab-dialogs"
 import { act, renderComponent, settle, waitForFrameText } from "./harness"
 
 let root: string
@@ -74,11 +73,11 @@ function tabs(extra: { sessionId?: string; spawned?: true } = {}): TabsState {
 interface Captured {
   updates: TabsState[]
   spawns: ChildSpawnRequest[]
-  chosen: string[]
   errors: string[]
   forks: { repo: string; result: QuickTaskResult }[]
   restarts: number
-  request: (preset?: NewChatPreset) => void
+  continueChat: () => void
+  quickFork: () => void
 }
 
 function Driver(props: { state: TabsState; captured: Captured; dead?: boolean }) {
@@ -95,9 +94,7 @@ function Driver(props: { state: TabsState; captured: Captured; dead?: boolean })
     liveTitles: new Map(),
     update: (next) => props.captured.updates.push(next),
     pinSession: (s) => s,
-    activeLeafSize: () => null,
     onSpawnChild: (request) => props.captured.spawns.push(request),
-    onChooseEngine: (vendor) => props.captured.chosen.push(vendor),
     onQuickFork: (r, result) => props.captured.forks.push({ repo: r, result }),
     notifyError: (title) => props.captured.errors.push(title),
     sourceDead: () => props.dead === true,
@@ -105,7 +102,8 @@ function Driver(props: { state: TabsState; captured: Captured; dead?: boolean })
       props.captured.restarts++
     },
   })
-  props.captured.request = api.requestNewChat
+  props.captured.continueChat = api.requestContinue
+  props.captured.quickFork = api.requestQuickFork
   return null
 }
 
@@ -113,11 +111,11 @@ async function mountFlow(state: TabsState, options: { dead?: boolean } = {}) {
   const captured: Captured = {
     updates: [],
     spawns: [],
-    chosen: [],
     errors: [],
     forks: [],
     restarts: 0,
-    request: () => {},
+    continueChat: () => {},
+    quickFork: () => {},
   }
   const handle = await renderComponent(<Driver state={state} captured={captured} dead={options.dead} />, {
     providers: { dialog: true, notifications: true },
@@ -125,50 +123,8 @@ async function mountFlow(state: TabsState, options: { dead?: boolean } = {}) {
   return { ...handle, captured }
 }
 
-describe("requestNewChat dispatch", () => {
-  test("default combo spawns a child sharing the directory once the task's engine has started (old ctrl+e)", async () => {
-    const { frame, mockInput, captured } = await mountFlow(tabs({ spawned: true }))
-    act(() => captured.request())
-    await waitForFrameText(frame, "New conversation")
-    act(() => mockInput.pressEnter())
-    await settle()
-    await frame()
-    expect(captured.spawns).toEqual([{ parentTaskId: "task-under-test", vendor: "claude" }])
-    expect(captured.updates).toHaveLength(0)
-    expect(captured.chosen).toHaveLength(0)
-    expect(captured.errors).toHaveLength(0)
-  })
-
-  test("a task whose engine never started takes the pick as its own first conversation", async () => {
-    const { frame, mockInput, captured } = await mountFlow(tabs())
-    act(() => captured.request())
-    await waitForFrameText(frame, "New conversation")
-    act(() => mockInput.pressEnter())
-    await settle()
-    await frame()
-    expect(captured.spawns).toHaveLength(0)
-    expect(captured.updates).toHaveLength(1)
-    expect(captured.updates[0]!.tabs).toHaveLength(1)
-    expect(captured.updates[0]!.tabs[0]).toMatchObject({ kind: "engine", id: "tab-1", vendor: "claude" })
-  })
-
-  test("a task whose engine has a live PTY but no transcript yet still gets a child", async () => {
-    const live = spyOn(getDefaultPtyRegistry(), "get").mockReturnValue({ killed: false } as never)
-    try {
-      const { frame, mockInput, captured } = await mountFlow(tabs())
-      act(() => captured.request())
-      await waitForFrameText(frame, "New conversation")
-      act(() => mockInput.pressEnter())
-      await settle()
-      await frame()
-      expect(captured.spawns).toEqual([{ parentTaskId: "task-under-test", vendor: "claude" }])
-      expect(captured.updates).toHaveLength(0)
-    } finally {
-      live.mockRestore()
-    }
-  })
-
-  test("tab+continue forks through a wrapper preset's LIVE engine (issue: claudecpa)", async () => {
+describe("continue and quick-fork dispatch", () => {
+  test("continue forks through a wrapper preset's LIVE engine (issue: claudecpa)", async () => {
     const projectDir = path.join(process.env.CLAUDE_CONFIG_DIR as string, "projects", encodeCwd(worktree))
     fs.mkdirSync(projectDir, { recursive: true })
     fs.writeFileSync(path.join(projectDir, "wrapped.jsonl"), "{}\n")
@@ -184,8 +140,8 @@ describe("requestNewChat dispatch", () => {
         activeId: "tab-1",
         nextOrdinal: 2,
       })
-      act(() => captured.request({ context: "continue" }))
-      await waitForFrameText(frame, "continue this conversation")
+      act(() => captured.continueChat())
+      await waitForFrameText(frame, "Continue in another engine")
       act(() => mockInput.pressEnter())
       await waitFor(() => captured.spawns.length > 0 || captured.errors.length > 0)
       expect(captured.errors).toHaveLength(0)
@@ -206,12 +162,10 @@ describe("requestNewChat dispatch", () => {
     }
   })
 
-  test("fork+fresh opens the QuickTaskComposer; submit reaches onQuickFork", async () => {
+  test("quick-fork opens the QuickTaskComposer; submit reaches onQuickFork", async () => {
     const { frame, mockInput, captured } = await mountFlow(tabs())
-    act(() => captured.request({ destination: "fork" }))
-    await waitForFrameText(frame, "fork a child task")
-    act(() => mockInput.pressEnter())
-    await waitForFrameText(frame, "Quick task")
+    act(() => captured.quickFork())
+    await waitForFrameText(frame, "Quick session")
     await act(async () => mockInput.typeText("ship the thing"))
     act(() => mockInput.pressEnter())
     await settle()
@@ -224,48 +178,6 @@ describe("requestNewChat dispatch", () => {
       baseRef: "rove/parent",
     })
   })
-
-  test("fork+continue leads the child's first prompt with the handoff brief", async () => {
-    const projectDir = path.join(process.env.CLAUDE_CONFIG_DIR as string, "projects", encodeCwd(worktree))
-    fs.mkdirSync(projectDir, { recursive: true })
-    fs.writeFileSync(path.join(projectDir, "s1.jsonl"), "{}\n")
-
-    const { frame, mockInput, captured } = await mountFlow(tabs({ sessionId: "s1" }))
-    act(() => captured.request({ destination: "fork", context: "continue" }))
-    await waitForFrameText(frame, "fork a child task")
-    act(() => mockInput.pressEnter())
-    await waitFor(async () => {
-      const f = await frame()
-      return f.includes("Quick task") || captured.errors.length > 0
-    })
-    expect(await frame()).toContain("Quick task")
-    await act(async () => mockInput.typeText("keep going"))
-    act(() => mockInput.pressEnter())
-    await settle()
-    await frame()
-    expect(captured.forks).toHaveLength(1)
-    const prompt = captured.forks[0]!.result.prompt
-    expect(prompt).toContain("Continue the work from a previous")
-    expect(prompt).toContain(path.join(projectDir, "s1.jsonl"))
-    expect(prompt.endsWith("keep going")).toBe(true)
-    expect(captured.errors).toHaveLength(0)
-  })
-
-  test("fork+continue with no conversation → refusal toast, composer never opens", async () => {
-    const { frame, mockInput, captured } = await mountFlow({
-      tabs: [{ kind: "engine", id: "tab-1", title: null, ordinal: 1, vendor: "codex" }],
-      activeId: "tab-1",
-      nextOrdinal: 2,
-    })
-    act(() => captured.request({ destination: "fork", context: "continue" }))
-    await waitForFrameText(frame, "fork a child task")
-    act(() => mockInput.pressEnter())
-    await waitFor(() => captured.errors.length > 0)
-    const after = await frame()
-    expect(after).not.toContain("Quick task")
-    expect(captured.errors).toEqual(["No conversation in this tab to fork yet"])
-    expect(captured.forks).toHaveLength(0)
-  })
 })
 
 describe("continue in another engine: where the handoff lands", () => {
@@ -274,8 +186,8 @@ describe("continue in another engine: where the handoff lands", () => {
     fs.mkdirSync(projectDir, { recursive: true })
     fs.writeFileSync(path.join(projectDir, "s1.jsonl"), "{}\n")
     const { frame, mockInput, captured } = await mountFlow(tabs({ sessionId: "s1", spawned: true }), { dead })
-    act(() => captured.request({ context: "continue" }))
-    await waitForFrameText(frame, "continue this conversation")
+    act(() => captured.continueChat())
+    await waitForFrameText(frame, "Continue in another engine")
     for (let i = 0; i < 24 && !(await frame()).includes("▸ otherbot"); i++) {
       act(() => mockInput.pressArrow("right"))
       await settle(20)

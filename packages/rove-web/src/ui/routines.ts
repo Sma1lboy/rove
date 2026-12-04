@@ -20,7 +20,7 @@ export const RT_NAME = "font-sans text-display font-bold normal-nums wrap-anywhe
 export const RT_META =
   "mx-0 mt-1 mb-0 grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-3.5 gap-y-1 [&_dd]:m-0 [&_dd]:wrap-anywhere [&_dd_.mono]:whitespace-pre"
 export const rtPromptClass = (open: boolean): string =>
-  `rounded-sm bg-inset px-2.5 py-2 whitespace-pre-wrap wrap-anywhere ${open ? "max-h-[24lh] overflow-y-auto" : "line-clamp-4"}`
+  `rounded-sm bg-inset px-2.5 py-2 select-text whitespace-pre-wrap wrap-anywhere ${open ? "max-h-[24lh] overflow-y-auto" : "line-clamp-4"}`
 
 export const RT_RUN = "min-w-0 text-meta leading-[inherit] text-ink"
 const RUN_LINE = "flex w-full min-w-0 items-center gap-2.5 py-0.5 text-inherit"
@@ -32,7 +32,7 @@ export const RT_RUN_ERROR =
   "pl-[calc(11px+10px)] text-subtle [&_summary]:cursor-pointer [&_summary]:list-none [&_summary]:truncate [&_summary::-webkit-details-marker]:hidden [&[open]_summary]:whitespace-normal [&_pre]:mx-0 [&_pre]:mt-1 [&_pre]:mb-1.5 [&_pre]:max-h-[16lh] [&_pre]:overflow-auto [&_pre]:rounded-sm [&_pre]:bg-inset [&_pre]:px-2 [&_pre]:py-1.5 [&_pre]:whitespace-pre-wrap [&_pre]:wrap-anywhere [&_pre]:text-muted"
 export const RT_RESPONSE = "[&+&]:mt-1.5"
 export const rtResponseClass = (mono: boolean): string =>
-  `whitespace-pre-wrap wrap-anywhere text-meta ${mono ? "" : "leading-[inherit]"}`
+  `select-text whitespace-pre-wrap wrap-anywhere text-meta ${mono ? "" : "leading-[inherit]"}`
 export const RT_RUN_HEAD = "flex items-center gap-2.5 text-meta"
 export const RT_RESPONSE_TEXT = "pl-[calc(11px+10px)]"
 

@@ -201,10 +201,10 @@ describe("which-key prefix guide", () => {
     const text = await frame()
     expect(text).toContain("ctrl+a — more Rove commands")
     expect(text).toContain("Views")
-    expect(text).toContain("Tasks")
+    expect(text).toContain("Sessions")
     expect(text).toContain("Tools")
     expect(text).toContain("p/P")
-    expect(text).toContain("Ask the agent to create a PR from the current task")
+    expect(text).toContain("Ask the agent to create a PR from this session")
   })
 
   it("opens from a bare ctrl press and closes on its release event", async () => {

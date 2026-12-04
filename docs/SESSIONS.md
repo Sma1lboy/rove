@@ -251,6 +251,10 @@ Three related limits are easy to confuse:
     engine that vanishes without explanation is the case worth keeping. A
     record with no code is a quit (the banner prints for every non-zero
     exit), so it never marks the tab dead or reaches the Inbox.
+- **What a daemon restart keeps of prompts in flight.** The prompts sessions
+  hand each other (`rove api send`, dispatches, routines) are tracked in
+  `<home>/.rove/dispatches.json`. A prompt still in flight when the daemon
+  restarts is picked up again afterwards and follows its worker to done.
 - **How far you can scroll.** `terminal.scrollbackRows` in Settings →
   General → Terminal, default 1000 rows. Applies to terminals started after
   the change.
@@ -298,7 +302,7 @@ process, including a reboot.
   same as **Reopen session** on a tab that shows "no running session" or a
   restored screen, and as **Retry** when the engine exited into its fallback
   shell (`Engine exited (code N)`; `--restart-exited`). That notice also offers
-  **Settings → Engines**, **New conversation with…** for another engine, and
+  **Settings → Engines**, **New conversation** (the New session page), and
   **Continue in another engine** (the conversation's context carried into the
   new engine's first prompt, same directory). Opening a tab whose session is
   gone or restored reopens it by itself, on this machine or another one; the

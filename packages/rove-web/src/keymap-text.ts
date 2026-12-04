@@ -1,8 +1,10 @@
+import { macDesktopText } from "@sma1lboy/rove-client/keys/mac-desktop-keys.ts"
 import { en as helpEn, zh as helpZh } from "@sma1lboy/rove-core/i18n/messages/help.ts"
 import { en as keysEn, zh as keysZh } from "@sma1lboy/rove-core/i18n/messages/keys.ts"
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import { en as terminalEn, zh as terminalZh } from "@sma1lboy/rove-core/i18n/messages/terminal.ts"
 import { en as workspaceEn, zh as workspaceZh } from "@sma1lboy/rove-core/i18n/messages/workspace.ts"
+import { MAC_DESKTOP } from "./desktop-browser.ts"
 import { locale } from "./i18n/index.ts"
 
 function lookup(tree: unknown, key: string): string | undefined {
@@ -18,7 +20,8 @@ function pick<T>(en: T, zh: T): T {
   return locale.get() === "zh" ? zh : en
 }
 
-function fill(text: string, params?: Record<string, string | number>): string {
+function fill(template: string, params?: Record<string, string | number>): string {
+  const text = MAC_DESKTOP ? macDesktopText(template) : template
   return params ? text.replace(/\{(\w+)\}/g, (match, name: string) => String(params[name] ?? match)) : text
 }
 

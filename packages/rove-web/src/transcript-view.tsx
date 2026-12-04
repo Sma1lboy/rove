@@ -22,6 +22,7 @@ const FALLBACK_POLL_MS = 15_000
 const EDGE_PX = 80
 const FLASH_MS = 2500
 const NO_TEXT: ReadonlyMap<string, string> = new Map()
+const NO_IMAGES: ReadonlyMap<string, readonly string[]> = new Map()
 
 const timeOf = (at: string): string => {
   const when = new Date(at)
@@ -81,6 +82,7 @@ function EntryView(props: {
   entry: Entry
   failed: ReadonlySet<string>
   outputs: ReadonlyMap<string, string>
+  toolImages: ReadonlyMap<string, readonly string[]>
   ended: ReadonlyMap<string, string>
   thinking?: string
   show: TranscriptShow
@@ -88,8 +90,8 @@ function EntryView(props: {
   onCopy: () => void
 }) {
   const { entry } = props
-  const began = Date.parse(entry.at)
   const lines = entry.tools.map((tool, i) => {
+    const began = Date.parse(tool.at ?? entry.at)
     const ended = Date.parse(props.ended.get(tool.callId) ?? "")
     return (
       <ToolRow
@@ -105,6 +107,7 @@ function EntryView(props: {
   })
   const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
   const images = [...new Set([...said.images, ...(entry.images ?? [])])]
+  const shots = [...new Set(entry.tools.flatMap((tool) => props.toolImages.get(tool.callId) ?? []))]
   const bad = entry.tools.filter((tool) => props.failed.has(tool.callId)).length
   if (entry.notice) {
     const { kind, status, summary, details } = entry.notice
@@ -161,6 +164,13 @@ function EntryView(props: {
       ) : (
         lines
       )}
+      {shots.length > 0 && (
+        <div className={s.CHAT_IMAGES} data-tp-part="tool-images">
+          {shots.map((path) => (
+            <ImageRef key={path} model={props.model} path={path} />
+          ))}
+        </div>
+      )}
       {said.text !== "" && (
         <footer className={s.CHAT_FOOT} data-tp-part="entry-head">
           <Button
@@ -209,6 +219,7 @@ export function TranscriptView({
   const entries = useMemo(() => foldToolRuns(ready?.transcript.entries ?? []), [ready?.transcript])
   const failed = ready?.transcript.failed ?? new Set<string>()
   const outputs = ready?.transcript.outputs ?? NO_TEXT
+  const toolImages = ready?.transcript.toolImages ?? NO_IMAGES
   const ended = ready?.transcript.ended ?? NO_TEXT
   const thinking = useMemo(() => {
     const by = new Map<number, string>()
@@ -313,6 +324,7 @@ export function TranscriptView({
         entry={entry}
         failed={failed}
         outputs={outputs}
+        toolImages={toolImages}
         ended={ended}
         thinking={thinking.get(entry.index)}
         show={show}
@@ -320,7 +332,7 @@ export function TranscriptView({
         onCopy={() => copy(entry)}
       />
     ))
-  }, [settled, model, failed, outputs, ended, thinking, show, flash, locale])
+  }, [settled, model, failed, outputs, toolImages, ended, thinking, show, flash, locale])
 
   if (state.kind === "loading")
     return (

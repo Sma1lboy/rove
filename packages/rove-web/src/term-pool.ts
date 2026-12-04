@@ -7,6 +7,7 @@ const PARKED_MAX = 8
 const SNAPSHOTS_MAX = 32
 const LEAVING_MAX_MS = 3000
 const ADOPT_WITHIN_MS = 100
+const REST_AFTER_MS = 500
 
 export type TermBinding = Pick<
   MountOpts,
@@ -132,6 +133,7 @@ export async function leaseTerminal(
     pool.left = null
     settleLeaving(pool)
     o.host.append(box)
+    handle.wake()
     binding.setNotice(slot.notice)
     binding.onScrolled(slot.scrolled)
     handle.term.refresh(0, handle.term.rows - 1)
@@ -198,6 +200,12 @@ function park(pool: Pool, entry: Entry): void {
   parkingLot().append(entry.box)
   pool.left = entry
   evict(pool)
+  window.setTimeout(() => rest(pool, entry), REST_AFTER_MS)
+}
+
+function rest(pool: Pool, entry: Entry): void {
+  if (pool.entries.get(entry.key) !== entry || entry.slot.parkedAt === null || entry.leaving !== null) return
+  entry.handle.rest()
 }
 
 function adoptLeft(pool: Pool, host: HTMLElement): void {
@@ -216,6 +224,7 @@ function settle(pool: Pool, entry: Entry): void {
   entry.leaving = null
   entry.box.classList.remove("is-leaving")
   if (pool.entries.get(entry.key) === entry && entry.slot.parkedAt !== null) parkingLot().append(entry.box)
+  rest(pool, entry)
 }
 
 function settleLeaving(pool: Pool): void {
