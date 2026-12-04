@@ -89,3 +89,5 @@
 .look-card .tc-note{margin:0}
 .look-card .sw span{height:6px}
 .mk-art .mk-say{width:100%;text-align:left}
+.mk-art .card-desc{display:-webkit-box;flex:none;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mk-art .card-install,.mk-art .mk-go{margin-top:auto}
