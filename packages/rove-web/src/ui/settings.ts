@@ -139,6 +139,9 @@ export const ENG_PHONE_DEFAULT = "text-accent capitalize"
 export const ENG_SHEET_FACTS = "px-2 pt-1 pb-3"
 
 export const ENG_DETAIL_AREA = "mt-0 mr-1 mb-3 ml-0 flex flex-col gap-2.5 px-1.5 py-1"
+export const engCollapseClass = (open: boolean): string =>
+  `grid transition-[grid-template-rows,opacity] duration-200 ease-[ease] motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`
+export const ENG_COLLAPSE_INNER = "min-h-0 overflow-hidden"
 export const ENG_FACTS = "m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3.5 gap-y-1.5 text-meta leading-[1.5]"
 export const ENG_FACT_TERM = "text-subtle"
 export const engFactClass = (warn: boolean): string => `m-0 wrap-anywhere ${warn ? "text-warning" : "text-ink"}`

@@ -17,6 +17,7 @@ import { Chevron } from "./ui/chevron.tsx"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import {
   ENG_ACTIONS,
+  ENG_COLLAPSE_INNER,
   ENG_DEFAULT,
   ENG_DETAIL_AREA,
   ENG_FACT_TERM,
@@ -32,6 +33,7 @@ import {
   ENG_TITLE,
   ENG_UPTODATE,
   engChevronClass,
+  engCollapseClass,
   engDotClass,
   engFactClass,
   engNameClass,
@@ -158,7 +160,11 @@ function EngineItem(props: {
           <Chevron right={!props.open} className={engChevronClass(props.open)} />
         </Button>
       </div>
-      {props.open ? <EngineDetail id={detailId} engine={e} icon={props.icon} run={run} /> : null}
+      <div className={engCollapseClass(props.open)} inert={!props.open}>
+        <div className={ENG_COLLAPSE_INNER}>
+          <EngineDetail id={detailId} engine={e} icon={props.icon} run={run} />
+        </div>
+      </div>
     </div>
   )
 }
