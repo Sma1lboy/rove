@@ -18,7 +18,16 @@ export function ComposerMore(props: {
   const place = props.agentPlace
   if (!place && !props.onLater) return null
   return (
-    <ChipPopover field="more" title={t("newSession.more")} label={<Mark is="more" />} onClose={() => setView("root")}>
+    <ChipPopover
+      field="more"
+      title={t("newSession.more")}
+      label={
+        <span>
+          <Mark is="more" />
+        </span>
+      }
+      onClose={() => setView("root")}
+    >
       {(close) => {
         if (view === "later") {
           return (
