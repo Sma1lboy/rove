@@ -36,7 +36,6 @@ export interface PluginRowView {
   readonly id: string
   readonly name: string
   readonly description: string
-  /** The manifest's icon as a data URL, or "". */
   readonly icon: string
   readonly version: string
   readonly enabled: boolean

@@ -88,7 +88,6 @@ export interface PluginManifest {
   readonly version: string
   readonly minRoveVersion: string
   readonly description?: string
-  /** An SVG inside the plugin root, drawn on the mod's card. */
   readonly icon?: string
   readonly platforms?: readonly PluginPlatform[]
   readonly build: readonly PluginCommandSpec[]
