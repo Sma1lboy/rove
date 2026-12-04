@@ -203,10 +203,9 @@ the two share one token.
   phone) to see the active engine tab's context window broken down by category
   (system prompt, tools, MCP, skills, memory files, messages, and free space).
   Hovering or selecting a row highlights its segment in the bar.
-- Pasted link badges and `@snippet` completion: URLs pasted into the New
-  session prompt collapse into titled preview badges (fetched via the bridge),
-  then expand back to full URLs when sent. Typing `@` in a prompt suggests
-  saved snippets managed in **Settings → Snippets**.
+- Pasted link badges: URLs pasted into the New session prompt collapse into
+  titled preview badges (fetched via the bridge), then expand back to full URLs
+  when sent.
 - Review diffs, PR checks, and Auto-fix CI: open **Diff** for scope switching,
   base-ref comparison, ignore-whitespace, viewed tracking, inline notes, and
   **ask in chat**, or open **Files** for expandable PR checks, inline job logs,

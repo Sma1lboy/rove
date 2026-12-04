@@ -111,7 +111,7 @@ function EngineSheet(props: { engine: EngineSetting; run: Run; onClose: () => vo
                   {ts("engines.makeDefault")}
                 </SheetRow>
               )}
-              <SheetRow onClick={() => setRenaming(true)}>{t("settings.engines.rename")}</SheetRow>
+              {e.custom && <SheetRow onClick={() => setRenaming(true)}>{t("settings.engines.rename")}</SheetRow>}
               {(e.custom || e.customized) && (
                 <SheetRow
                   tone={e.custom ? "danger" : "ink"}

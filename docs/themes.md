@@ -329,7 +329,7 @@ Rove through `ui` in `@rove/theme`:
 
 | Control | What it is | Props |
 |---|---|---|
-| `ui.Composer` | The message box for a session: paste or drop a picture to attach it, snippets, dictation, a draft kept per tab, Enter that waits for an IME | `taskId`, `placeholder`, `sendLabel` (adds a Send button) |
+| `ui.Composer` | The message box for a session: paste or drop a picture to attach it, dictation, a draft kept per tab, Enter that waits for an IME | `taskId`, `placeholder`, `sendLabel` (adds a Send button) |
 | `ui.SearchField` | A one-line search field; Escape clears it | `value`, `onChange(text)`, `placeholder` |
 | `ui.Terminal` | The session's terminal. Only inside a `session.body` component (it is that slot's `defaultNode`) | none |
 | `ui.Transcript` | The conversation as the Chat tab draws it: messages, tool calls that open to their whole argument, harness notices as one line, older pages on scroll, live updates | `taskId`, `show` |
@@ -341,7 +341,7 @@ call ran), `edits` (the removed and added lines of an edit), and `open` (calls
 with something under them start open).
 
 The reason is behaviour. A message box a package builds itself cannot take a
-pasted picture, attach a file, keep a draft, complete a snippet or wait for an
+pasted picture, attach a file, keep a draft or wait for an
 IME, and a session row it builds cannot be swiped. So Rove refuses a package
 whose component files contain an `<input>`, a `<textarea>` or a
 `contenteditable` element: it does not load, every client falls back to the

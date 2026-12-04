@@ -75,7 +75,6 @@ function setup(overrides: Record<string, (args?: Record<string, unknown>) => unk
       return { ok: true, repo: String(args?.path ?? ""), branches: ["main"], current: "main" } as never
     if (op === "engines.list") return { engines: [{ id: "claude", name: "Claude", ready: true }] } as never
     if (op === "machines.list") return { machines: [] } as never
-    if (op === "snippets.list") return { snippets: [] } as never
     if (op === "voice.status") return { available: false } as never
     return {} as never
   })

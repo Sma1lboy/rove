@@ -5,7 +5,7 @@ import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
 import { isTouch } from "./key-hints.ts"
 import type { AppModel } from "./model.ts"
-import { useSnippetSuggest } from "./snippet-suggest.tsx"
+import { usePromptField } from "./prompt-field.ts"
 import { createStore, useStore } from "./store.ts"
 import { draftKey, getDraft, setDraft, subscribeDrafts } from "./term-drafts.ts"
 import { toast } from "./ui.ts"
@@ -82,13 +82,7 @@ export function TermComposer({
   const field = useRef<HTMLTextAreaElement>(null)
   const hosted = useVoiceHosted(model.client)
   const [typing, setTyping] = useState(false)
-  const snippets = useSnippetSuggest({
-    value: text,
-    onChange: (next) => setDraft(key, next),
-    area: field,
-    listClassName: "m-0",
-    onEnter: () => void send(),
-  })
+  const prompt = usePromptField({ onChange: (next) => setDraft(key, next), onEnter: () => void send() })
   const heard = useRef<Heard | null>(null)
   const insertDictated = (spoken: string): void => {
     const el = field.current
@@ -215,8 +209,7 @@ export function TermComposer({
       faint={faint}
       composerKey={key}
       fieldRef={field}
-      suggest={snippets.list}
-      {...snippets.field}
+      {...prompt}
       onPaste={fileDrop.onPaste}
       drop={fileDrop.drop}
       dropHint={fileDrop.over ? t("layout.composerDrop") : undefined}

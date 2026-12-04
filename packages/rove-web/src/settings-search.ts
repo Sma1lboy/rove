@@ -229,11 +229,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       keywords: ["push", "web push", "closed", "notification", "推送"],
     }),
 
-    item("snippets", "snippets.list", t("settings.sections.snippets"), {
-      hint: t("settings.pages.snippets"),
-      keywords: ["snippets", "prompt", "template", "@name", "reusable", "片段"],
-    }),
-
     item("keys", "keys.tapPresentation", ts("keybindings.tapPresentation"), {
       hint: ts("keybindings.tapPresentationHint"),
       keywords: ["prefix tap", "guide", "badges", "command layer", "keybindings", "点按"],

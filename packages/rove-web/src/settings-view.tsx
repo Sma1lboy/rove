@@ -20,7 +20,6 @@ import { RoutingSection } from "./settings-routing.tsx"
 import { DesktopSearchResults, PhoneSearchResults, SettingsSearchField } from "./settings-search-results.tsx"
 import { type SearchEngineItem, type WebSettingHit, searchWebSettings, sectionLabel } from "./settings-search.ts"
 import { SECTION_GROUPS, type SettingsSection, backFrom, initialView } from "./settings-sections.ts"
-import { SnippetsSection } from "./settings-snippets.tsx"
 import { useStore } from "./store.ts"
 import { closeDialog, dialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -54,7 +53,6 @@ const BODY: Record<SettingsSection, (model: AppModel) => ReactNode> = {
   general: (m) => <GeneralSection model={m} />,
   appearance: (m) => <AppearanceSection model={m} />,
   notifications: (m) => <NotificationsSection model={m} />,
-  snippets: (m) => <SnippetsSection model={m} />,
   keys: (m) => <KeysSection model={m} />,
   engines: (m) => <EnginesSection model={m} />,
   autoRouting: (m) => <RoutingSection client={m.client} />,

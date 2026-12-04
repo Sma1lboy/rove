@@ -391,9 +391,6 @@
       }
     ]
   },
-  "snippets.get": {
-    "snippets": []
-  },
   "skill.missing": {
     "engines": []
   },

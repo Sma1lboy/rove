@@ -225,22 +225,22 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
             setRenaming(false)
           }}
         />
-      ) : (
+      ) : e.custom || e.customized ? (
         <div className={ENG_ACTIONS}>
-          <Button variant="action" onClick={() => setRenaming(true)}>
-            {t("settings.engines.rename")}
-          </Button>
-          {e.custom || e.customized ? (
-            <Button
-              variant={e.custom ? "linkDanger" : "link"}
-              className={ENG_ACTION_END}
-              onClick={() => run("engine.reset", { id: e.id })}
-            >
-              {e.custom ? t("settings.engines.remove") : t("settings.engines.reset")}
+          {e.custom ? (
+            <Button variant="action" onClick={() => setRenaming(true)}>
+              {t("settings.engines.rename")}
             </Button>
           ) : null}
+          <Button
+            variant={e.custom ? "linkDanger" : "link"}
+            className={ENG_ACTION_END}
+            onClick={() => run("engine.reset", { id: e.id })}
+          >
+            {e.custom ? t("settings.engines.remove") : t("settings.engines.reset")}
+          </Button>
         </div>
-      )}
+      ) : null}
     </div>
   )
 }

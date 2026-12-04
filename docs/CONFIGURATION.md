@@ -376,12 +376,6 @@ way it reads. Settings → General → Usage cycles it.
 |---|---|---|---|
 | `attachments.keepDays` | whole number | `30` | Days a file in `~/.rove/attachments/` is kept. The daemon deletes older ones when it starts and once a day after. A file that a task's prompt, an issue, a routine or a start scheduled for later still names is kept however old it is. `0` keeps everything. |
 
-### Prompt snippets
-
-| Key | Type | Default | What it does |
-|---|---|---|---|
-| `prompt.snippets` | `[{name, text}]` | `[]` | Saved prompts the web composers expand from `@name` (Settings → Snippets on web). Name: letters, digits, `-`, `_`, up to 32; text up to 8,000 characters; at most 100. Entries that don't fit are ignored. The TUI does not read them |
-
 ### Notifications
 
 The switches all default to on.
