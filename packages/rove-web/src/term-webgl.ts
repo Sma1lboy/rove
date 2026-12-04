@@ -1,4 +1,4 @@
-import type { CanvasAddon } from "@xterm/addon-canvas"
+import { CanvasAddon } from "@xterm/addon-canvas"
 import { WebglAddon } from "@xterm/addon-webgl"
 import type { FontWeight, Terminal } from "@xterm/xterm"
 import { record } from "./crash-log.ts"
@@ -60,10 +60,9 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
   let webgl: WebglAddon | null = null
   let canvas: CanvasAddon | null = null
   let disposed = false
-  const fallback = async () => {
+  const fallback = () => {
+    if (disposed) return
     try {
-      const { CanvasAddon } = await import("@xterm/addon-canvas")
-      if (disposed) return
       const addon = new CanvasAddon()
       const dispose = addon.dispose.bind(addon)
       const core = (term as unknown as { _core?: { _store?: { _isDisposed?: boolean } } })._core
@@ -74,10 +73,13 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
       canvas = addon
       const layer = term.element?.querySelector("canvas.xterm-text-layer")
       if (layer) watch(layer)
-    } catch {
+    } catch (err) {
+      record("webgl", "canvas renderer failed, DOM renderer", String(err))
       return
     }
-    refit()
+    queueMicrotask(() => {
+      if (!disposed) refit()
+    })
   }
   const renderService = () =>
     (term as unknown as { _core?: { _renderService?: RenderServiceInternals } })._core?._renderService
@@ -142,7 +144,7 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
       } else if (attempt + 1 < RETRY_MS.length) retry(attempt + 1)
       else {
         record("webgl", "gave up, canvas renderer")
-        void fallback()
+        fallback()
       }
     }, RETRY_MS[attempt])
   }
@@ -164,8 +166,9 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
         [...(term.element?.querySelectorAll("canvas") ?? [])].find(
           (c) => !before.has(c) && !c.classList.contains("xterm-link-layer"),
         ) ?? null
-    } catch {
-      void fallback()
+    } catch (err) {
+      record("webgl", "failed, canvas renderer", String(err))
+      fallback()
     }
     glCanvas?.addEventListener("webglcontextlost", onLost)
     if (glCanvas) glObserver = watch(glCanvas)
@@ -187,7 +190,7 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
     ;(webgl ?? canvas)?.dispose()
     webgl = null
     canvas = null
-    void fallback()
+    fallback()
   }
   const onLost2d = (e: Event) => {
     if (ours(e)) stuck ||= window.setTimeout(swap, 3000)
