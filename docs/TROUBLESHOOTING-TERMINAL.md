@@ -1,5 +1,7 @@
 # Terminal, mouse and keys
 
+Fixes for SSH clipboard copy, right-click interception, kitty keyboard shortcuts, and mouse wheel routing.
+
 ## Copy from the embedded terminal doesn't reach my clipboard (especially over SSH)
 
 Rove captures drag-selection and copies via both the local clipboard tool (`pbcopy`/`wl-copy`/`xclip`/`xsel`) and **OSC52**. Over SSH, only OSC52 reaches your local machine, so your local terminal must allow OSC52 clipboard writes:

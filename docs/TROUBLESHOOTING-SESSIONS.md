@@ -1,5 +1,7 @@
 # Sessions, badges and the API
 
+Audit session deletions, inspect crash recovery files, and fix stale activity badges or API refusals.
+
 ## Who deleted my task?
 
 Every deletion logs `requested` followed by `removed` or `failed` in `~/.rove/daemon.log`:

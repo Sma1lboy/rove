@@ -1,5 +1,7 @@
 # Output and error codes
 
+How `rove api` formats JSON responses, sets exit codes, and reports structured errors across CLI, socket, and bridge calls.
+
 - **Success:** single JSON object on stdout, exit `0` (`--pretty` indents, `--envelope` wraps).
 - **Error:** `{ "error": { "message", "code", "hint"?, "nextCommandArgs"? } }` on stderr. Match on `code`, never `message`.
 - **Exit codes:** `0` success · `1` runtime/RPC error · `2` usage or flag error · `3` partial parallel round (`PARTIAL_FANOUT`) or `should-run` / `send --if-runnable` skip (payload still on stdout).

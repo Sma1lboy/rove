@@ -2,6 +2,8 @@
 
 Change most settings from the Settings dialog (`ctrl+a` `,`). Use this page when you want to edit `~/.config/rove/state.json` directly or check a key's default.
 
+![The Settings dialog on the General section showing language, keyboard hints, tab strip, worktree location, and default shell options](assets/reference/settings-general.png)
+
 ```bash
 rove config          # open state.json in your editor
 rove config --path   # print the path to state.json

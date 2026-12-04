@@ -1,5 +1,7 @@
 # Discover and read
 
+Read-only `rove api` verbs for inspecting schema, engines, sessions, output, diffs, and worktree state.
+
 ## discover
 
 - `schema [--verb NAME] [--group GROUP] [--all]` *(offline)*: returns compact API index by default, full verb/group spec with flags, and `apiVersion`.

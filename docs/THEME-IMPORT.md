@@ -1,5 +1,7 @@
 # Import and share themes
 
+Import colors and fonts from Ghostty, Kitty, Alacritty, or WezTerm, or install themes and packages shared from a URL.
+
 ## Import from your terminal
 
 Rove reads colors and `fontFamily` directly from local terminal configs without running Lua or launching the terminal:

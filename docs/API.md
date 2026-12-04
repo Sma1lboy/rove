@@ -2,6 +2,8 @@
 
 `rove api` is Rove's JSON-first CLI for scripts and agents. Each call connects to (or starts) the daemon, prints one JSON object to stdout, and exits. Verbs marked *offline* skip the daemon.
 
+![A rove api call parses flags in the CLI, invokes rove-daemon over daemon.sock, and returns JSON on stdout with exit 0 or an error object on stderr](assets/reference/api-call-flow.svg)
+
 Run `rove api schema` (or `rove api schema --verb <name>`) for the live machine-readable spec, and `rove skill install` to teach an agent this surface. For non-API commands, see [CLI reference](./CLI.md).
 
 ## One contract, three transports

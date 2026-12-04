@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" role="img" aria-label="A rove api call parses flags in the CLI, invokes rove-daemon over daemon.sock, and returns JSON on stdout with exit 0 or an error object on stderr">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .skip { stroke: #c9675a } .skip-t { fill: #c9675a }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="14" y="82" width="122" height="56" rx="4"/>
+  <text x="75" y="106" text-anchor="middle">rove api CLI</text>
+  <text x="75" y="126" text-anchor="middle">parse flags</text>
+  <path class="wire" d="M136,110 H248"/>
+  <text x="192" y="96" text-anchor="middle">daemon.sock</text>
+  <text x="192" y="132" text-anchor="middle">api.invoke</text>
+  <rect class="box" x="248" y="82" width="132" height="56" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;2.4;2.4;1.2;1.2;2.4;2.4;1.2;1.2" keyTimes="0;0.14;0.24;0.28;0.5;0.64;0.74;0.78;1"/>
+  </rect>
+  <text x="314" y="106" text-anchor="middle">rove-daemon</text>
+  <text x="314" y="126" text-anchor="middle">run verb</text>
+  <path class="wire" d="M380,110 C428,110 428,46 476,46"/>
+  <path class="wire" d="M380,110 C428,110 428,174 476,174"/>
+  <text x="386" y="34">exit 0</text>
+  <text x="384" y="198">exit 1 / 2</text>
+  <rect class="box ok" x="476" y="20" width="230" height="52" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.38;0.42;0.5;0.55;1"/>
+  </rect>
+  <text class="ok-t" x="591" y="42" text-anchor="middle">JSON on stdout</text>
+  <text class="ok-t" x="591" y="61" text-anchor="middle">--pretty / --envelope</text>
+  <rect class="box skip" x="476" y="148" width="230" height="52" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.88;0.92;0.98;1"/>
+  </rect>
+  <text class="skip-t" x="591" y="170" text-anchor="middle">error JSON on stderr</text>
+  <text class="skip-t" x="591" y="189" text-anchor="middle">{ error: { code } }</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.4;1" path="M136,110 H248 M380,110 C428,110 428,46 476,46"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.45;0.5;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.5;0.9;1" path="M136,110 H248 M380,110 C428,110 428,174 476,174"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.49;0.5;0.95;1"/>
+  </circle>
+</svg>

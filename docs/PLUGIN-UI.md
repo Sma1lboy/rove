@@ -1,5 +1,7 @@
 # Pages, dialogs and row tokens
 
+Extend Rove's interface with experimental TUI React pages, host prompt dialogs, plugin keybindings, and session row tokens.
+
 ## Pages (experimental)
 
 A `[[pages]]` entry renders a React page directly inside the TUI process on the sidebar rail. Use classic JSX pragmas (`@jsxRuntime classic`, `@jsx h`) so Bun resolves `react` and `@opentui/*` from the TUI:

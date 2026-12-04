@@ -1,5 +1,7 @@
 # Manifest and environment
 
+Complete schema for `rove-plugin.toml` and the `ROVE_PLUGIN_*` environment variables passed to every plugin command.
+
 ## Manifest reference
 
 ```toml

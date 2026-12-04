@@ -1,5 +1,7 @@
 # Settings reference
 
+Every key supported in `~/.config/rove/state.json`, with its valid values, default, and effect.
+
 ## Appearance
 
 | Key | Values | Default | Effect |
