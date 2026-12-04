@@ -6,6 +6,7 @@ import { useNarrow } from "./layout.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { menu } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { codeText } from "./ui/code-text.tsx"
 import { NumberField } from "./ui/number-field.tsx"
 import { Segmented } from "./ui/segmented.tsx"
 import { Select } from "./ui/select.tsx"
@@ -38,7 +39,7 @@ export function Group(props: { title?: string; hint?: string; settingId?: string
       data-setting-id={props.settingId}
     >
       {props.title && <h2 className={SETTINGS_GROUP_LABEL}>{props.title}</h2>}
-      {props.hint && <p className={SETTINGS_GROUP_HINT}>{props.hint}</p>}
+      {props.hint && <p className={SETTINGS_GROUP_HINT}>{codeText(props.hint)}</p>}
       <div className={SETTINGS_ROWS}>{props.children}</div>
     </section>
   )
@@ -59,7 +60,7 @@ export function Row(props: {
       <span id={props.labelId} className={`${SETTINGS_NAME} ${ROW_NAME}`}>
         {props.label}
       </span>
-      {props.hint && <span className={`${SETTINGS_NOTE} ${ROW_UNDER}`}>{props.hint}</span>}
+      {props.hint && <span className={`${SETTINGS_NOTE} ${ROW_UNDER}`}>{codeText(props.hint)}</span>}
       {props.sample && <span className={`${SETTINGS_SAMPLE} ${ROW_UNDER}`}>{props.sample}</span>}
     </div>
   )

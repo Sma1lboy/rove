@@ -15,6 +15,11 @@ const FLAGS: readonly { key: PrefKey; label: string; hint: string }[] = [
   { key: "dispatcher", label: "dev.dispatcher", hint: "dev.dispatcherHint" },
 ]
 
+const withoutTerminalRowLabel = (hint: string): string => {
+  const rest = hint.replace(/^[^:：.。]{1,40}[:：]\s*/, "")
+  return rest.charAt(0).toUpperCase() + rest.slice(1)
+}
+
 type Pending = "reset" | "restart" | null
 
 export function DevSection({ client }: { client: BridgeClient }) {
@@ -74,7 +79,7 @@ export function DevSection({ client }: { client: BridgeClient }) {
             key={flag.key}
             settingId={`dev.${flag.key}`}
             label={ts(flag.label)}
-            hint={ts(flag.hint)}
+            hint={withoutTerminalRowLabel(ts(flag.hint))}
             checked={prefs[flag.key] as boolean}
             onChange={(next) => void setPref(client, flag.key, next as Prefs[typeof flag.key])}
           />
