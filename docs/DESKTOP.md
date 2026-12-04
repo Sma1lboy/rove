@@ -175,6 +175,12 @@ The desktop app uses the same keybindings as the web page, with one macOS change
 every single-press `ctrl+<key>` chord becomes `cmd+<key>`. That means `cmd+w`
 closes a tab or split instead of the window ([Keybindings](KEYBINDINGS.md#rove-desktop-on-macos)).
 
+The menu bar lists Rove's own actions next to the system ones: **Settings…**
+(⌘, on macOS), **New Session** (⌘N on macOS), **Close Tab**, **Search
+Commands…**, the splits, **Inbox**, **Routines**, the tab switches and
+**Keyboard Shortcuts**. Each shows the key it has now and changes when you
+rebind it in Settings. Right-click the Dock icon for **New Session**.
+
 On macOS, the menu keeps ⌘Q, ⌘R, ⌘M, and full screen. **Close Window** uses
 ⌘⇧W, and the View menu's zoom items have no shortcut. Pressing ⌘⇧W or clicking
 the red button closes only the window: the app stays in the Dock with its bridge

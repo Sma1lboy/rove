@@ -1,12 +1,12 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { BrowserWindow, Menu, type MenuItemConstructorOptions, app, dialog, screen, session, shell } from "electron"
+import { BrowserWindow, Menu, app, dialog, ipcMain, screen, session, shell } from "electron"
 import { type Started, findRove, redact, rememberRove, start } from "./bridge"
 import { type BrowserIpcServer, startBrowserIpcServer } from "./browser-ipc"
 import { BrowserManager } from "./browser-manager"
 import { registerBrowserRendererIpc } from "./browser-renderer-ipc"
 import { openLog, watchMemory, writeLog } from "./memory-log"
-import { fileMenu, viewMenu } from "./menu-keys"
+import { type MenuKeys, cleanKeys, commandItem, menuTemplate, pageOwns } from "./menu-keys"
 import { findUpdate } from "./self-update"
 import { type Setup, openSetup } from "./setup"
 
@@ -30,6 +30,21 @@ let lockedOrigin: string | null = null
 let webContentsGuardInstalled = false
 const browserManager = new BrowserManager(log)
 let browserIpc: BrowserIpcServer | null = null
+let menuKeys: MenuKeys = {}
+
+function runCommand(id: string): void {
+  if (win) win.webContents.send("rove-menu:command", id)
+  else showWindow()
+}
+
+function watchMenuKeys(): void {
+  ipcMain.on("rove-menu:keys", (event, keys: unknown) => {
+    const origin = bridge?.origin ?? lockedOrigin
+    if (!origin || !event.senderFrame?.url.startsWith(`${origin}/`)) return
+    menuKeys = cleanKeys(keys)
+    buildMenu()
+  })
+}
 
 const binFile = () => join(app.getPath("userData"), "rove-binary.txt")
 const stateFile = () => join(app.getPath("userData"), "window.json")
@@ -145,6 +160,9 @@ function createWindow(started: Started): void {
   win.once("ready-to-show", () => win?.show())
   const fallback = setTimeout(() => win?.show(), 5_000)
   win.once("closed", () => clearTimeout(fallback))
+  win.webContents.on("before-input-event", (_event, input) =>
+    win?.webContents.setIgnoreMenuShortcuts(pageOwns(menuKeys, input)),
+  )
   win.webContents.on("did-fail-load", (_event, code, description) => log(`page failed to load: ${code} ${description}`))
   if (process.platform === "win32") {
     win.webContents.on("dom-ready", () => void win?.webContents.insertCSS(WIN_OVERLAY_CSS))
@@ -312,65 +330,22 @@ function keepUp(bin: string, running: Started): void {
 }
 
 function buildMenu(): void {
-  const isMac = process.platform === "darwin"
-  const template: MenuItemConstructorOptions[] = [
-    ...(isMac
-      ? [
-          {
-            label: APP_NAME,
-            submenu: [
-              { role: "about" as const },
-              { label: "Check for Updates…", click: () => void checkForUpdate(true) },
-              { type: "separator" as const },
-              { label: "Set Rove program…", click: () => void chooseBinary().then((p) => p && relaunch()) },
-              { type: "separator" as const },
-              { role: "services" as const },
-              { type: "separator" as const },
-              { role: "hide" as const },
-              { role: "hideOthers" as const },
-              { role: "unhide" as const },
-              { type: "separator" as const },
-              { role: "quit" as const },
-            ],
-          },
-        ]
-      : []),
-    fileMenu(isMac),
-    {
-      label: "Edit",
-      submenu: [
-        { role: "undo" as const },
-        { role: "redo" as const },
-        { type: "separator" as const },
-        { role: "cut" as const },
-        { role: "copy" as const },
-        { role: "paste" as const },
-        { role: "selectAll" as const },
-      ],
-    },
-    viewMenu(isMac, (step) => {
+  const template = menuTemplate({
+    appName: APP_NAME,
+    isMac: process.platform === "darwin",
+    keys: menuKeys,
+    run: runCommand,
+    zoom: (step) => {
       const page = win?.webContents
       page?.setZoomLevel(step === 0 ? 0 : page.getZoomLevel() + step * 0.5)
-    }),
-    {
-      label: "Window",
-      submenu: [{ role: "minimize" as const }, { role: "zoom" as const }, { role: "front" as const }],
     },
-    {
-      label: "Help",
-      submenu: [
-        { label: "Docs and shortcuts", click: () => void shell.openExternal(DOCS_URL) },
-        {
-          label: "Open in the browser",
-          click: () => bridge && void shell.openExternal(bridge.url.split("#")[0] ?? bridge.origin),
-        },
-        ...(isMac ? [] : [{ label: "Check for Updates…", click: () => void checkForUpdate(true) }]),
-        { label: "Show log file", click: () => shell.showItemInFolder(logFile()) },
-        { label: "Export diagnostics…", click: () => void exportDiagnostics() },
-        ...(isMac ? [] : [{ type: "separator" as const }, { role: "about" as const }]),
-      ],
-    },
-  ]
+    checkForUpdate: () => void checkForUpdate(true),
+    setProgram: () => void chooseBinary().then((p) => p && relaunch()),
+    openDocs: () => void shell.openExternal(DOCS_URL),
+    openInBrowser: () => bridge && void shell.openExternal(bridge.url.split("#")[0] ?? bridge.origin),
+    showLog: () => shell.showItemInFolder(logFile()),
+    exportDiagnostics: () => void exportDiagnostics(),
+  })
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
@@ -462,6 +437,8 @@ if (!app.requestSingleInstanceLock()) {
     log(`start ${app.getVersion()} (electron ${process.versions.electron}, ${process.platform}-${process.arch})`)
     watchMemory(() => bridge?.pid)
     buildMenu()
+    watchMenuKeys()
+    app.dock?.setMenu(Menu.buildFromTemplate([commandItem("New Session", "task.new.global", {}, runCommand)]))
     startOnce()
     if (app.isPackaged) {
       void checkForUpdate(false)

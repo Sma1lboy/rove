@@ -1121,3 +1121,14 @@ Moved out of comments in `packages/rove/src/tui-react/panes/sidebar/` under [ADR
 - **`ctrl+a` `t` joins `ctrl+a` `n` for New session**, so the prefix and the direct chord share a letter.
 - **In Rove Desktop on macOS, `cmd+k` and `cmd+t` answer while a text field has focus.** The rule that typing blocks direct chords protects `ctrl` editing keys; a Command chord types nothing. Chords scoped to a pane (`cmd+w`, tab switching) still wait for focus outside the field.
 - **Enter on a web session with no tabs starts its engine**, as the TUI's empty pane does, instead of opening the New session page.
+
+## Rove Desktop on macOS gets `cmd+,`, `cmd+n` and its actions in the menu bar (2026-12-04, owner directive)
+
+The owner asked for the desktop app to work the way a Mac app does wherever Rove still made you use the terminal way. In Rove Desktop on macOS only:
+
+- `cmd+,` opens Settings. `ctrl+a ,` still does.
+- `cmd+n` opens New session. `ctrl+a n` and `ctrl+a t` still do.
+- The menu bar lists Rove's actions with the key each one has now: Settings… in the app menu; New Session, New Session Here and Close Tab in File; Search Commands…, Show or Hide Files and the splits in View; Inbox, Routines and Next Session That Needs You in Go; Show Previous Tab and Show Next Tab in Window; Keyboard Shortcuts in Help. Rebinding a key in Settings changes the key the menu shows.
+
+A key press still goes to the page first, so recording a key and the keys dialogs use work as before. Nothing changes in the terminal, in a browser, or on Windows and Linux, where the menu lists the same actions with their own keys.
+

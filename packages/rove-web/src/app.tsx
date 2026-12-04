@@ -4,6 +4,7 @@ import { backSwiping } from "./back-swipe.ts"
 import { maybeNudgeConnectors } from "./connect-nudge.tsx"
 import { ConnectScreen } from "./connect-view.tsx"
 import { useDaemonHealth } from "./daemon-health.tsx"
+import { useDesktopMenu } from "./desktop-menu.ts"
 import { DocumentTitle } from "./document-title.tsx"
 import { useEscapeInterrupt } from "./esc-interrupt.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -106,6 +107,7 @@ function Shell({ model }: { model: AppModel }) {
   }, [hello, model])
   usePluginChords(model)
   useWorkspaceKeys(model)
+  useDesktopMenu(model)
   useEscapeInterrupt()
   useUserKeys(model.client)
   usePrefsApply(model)

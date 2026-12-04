@@ -22,6 +22,8 @@ describe("the macOS desktop keymap", () => {
     const ctrl = rows.flatMap((row) => row.keys.filter((chord) => chord.startsWith("ctrl+") && chord !== "ctrl+c"))
     expect(ctrl).toEqual([])
     expect(rows.find((row) => row.id === "palette.open")?.keys).toEqual(["cmd+k"])
+    expect(rows.find((row) => row.id === "settings.open")?.keys).toEqual(["cmd+,"])
+    expect(rows.find((row) => row.id === "task.new.global")?.keys).toEqual(["cmd+n"])
     expect(rows.find((row) => row.id === "chat.tab.close")?.keys).toEqual(["cmd+w"])
     expect(rows.find((row) => row.id === "workspace.split.down")?.hint?.keys).toBe("cmd+=")
     expect(rows.find((row) => row.id === "app.quit")?.keys).toEqual(["q"])
