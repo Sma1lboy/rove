@@ -179,12 +179,23 @@ function childrenOf(model: AppModel, id: string): readonly TaskRow[] {
   return [...(payload?.tasks ?? []), ...(payload?.archived ?? [])].filter((task) => task.parentTaskId === id)
 }
 
+function sandboxRows(model: AppModel): readonly { alias: string; sandboxOwner?: string }[] {
+  const rows = lastReply<{ machines?: { alias: string; sandbox?: boolean; sandboxOwner?: string }[] }>(
+    model,
+    "machines.list",
+  )?.machines
+  return (rows ?? []).filter((row) => row.sandbox)
+}
+
 function deleteBody(model: AppModel, task: Pick<TaskRow, "id" | "kind" | "workspaceOn">): string {
   const machine = task.workspaceOn
   if (!machine) return tc("tasks", task.kind === "dir" ? "confirm.deleteBodyDir" : "confirm.deleteBodyTask")
-  const rows = lastReply<{ machines?: { alias: string; sandbox?: boolean }[] }>(model, "machines.list")?.machines
-  if (!rows?.some((row) => row.alias === machine && row.sandbox))
-    return tc("tasks", "confirm.deleteBodyRemote", { machine })
+  const box = sandboxRows(model).find((row) => row.alias === machine)
+  if (!box) return tc("tasks", "confirm.deleteBodyRemote", { machine })
+  if (box.sandboxOwner)
+    return tc("tasks", box.sandboxOwner === task.id ? "confirm.deleteBodySandboxOwner" : "confirm.deleteBodySandbox", {
+      machine,
+    })
   const others = (model.tasks.get()?.tasks ?? []).some((row) => row.workspaceOn === machine && row.id !== task.id)
   return tc("tasks", others ? "confirm.deleteBodySandbox" : "confirm.deleteBodySandboxLast", { machine })
 }
@@ -258,6 +269,16 @@ export async function archiveFlow(model: AppModel, task: Pick<TaskRow, "id" | "l
     }
   }
   const children = archived ? (model.tasks.get()?.tasks ?? []).filter((row) => row.parentTaskId === task.id) : []
+  const box = archived ? sandboxRows(model).find((row) => row.sandboxOwner === task.id) : undefined
+  if (box)
+    return dialog.set(
+      <ConfirmDialog
+        title={tc("tasks", "confirm.archiveSandboxTitle", { title })}
+        body={tc("tasks", "confirm.archiveSandboxBody", { machine: box.alias })}
+        confirmLabel={tc("tasks", "confirm.archiveSandboxConfirm")}
+        onConfirm={async () => void attempt({})}
+      />,
+    )
   if (children.length === 0) return attempt({})
   dialog.set(
     <ConfirmDialog

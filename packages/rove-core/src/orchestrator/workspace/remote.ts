@@ -1,7 +1,7 @@
 import { readRemoteWorkspace, remoteLinksOn, removeRemoteLink } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { WORKSPACE_CAPABILITIES } from "@sma1lboy/rove-daemon/workspace"
 import { forwardVerb, requireMachine } from "../../machines/forward.ts"
-import { getMachine } from "../../machines/registry.ts"
+import { getMachine, listMachines } from "../../machines/registry.ts"
 import { disposeSandboxMachine } from "../../machines/sandbox.ts"
 import type { DisposeTarget, WorkspaceBackend, WorkspaceHandle } from "./types.ts"
 
@@ -15,8 +15,10 @@ export class RemoteBackend implements WorkspaceBackend {
 
   async dispose(target: DisposeTarget, opts: Parameters<WorkspaceBackend["dispose"]>[1]): Promise<void> {
     const ws = readRemoteWorkspace(target.path)
-    if (!ws) return removeRemoteLink(target.path)
-    const sandbox = getMachine(ws.machine)?.sandbox !== undefined
+    const machine = ws && getMachine(ws.machine)
+    if (!ws || !machine) return removeRemoteLink(target.path)
+    const box = machine.sandbox
+    const sandbox = box !== undefined
     const gone = await forwardVerb(requireMachine(ws.machine), "delete", {
       "task-id": ws.taskId,
       wait: true,
@@ -26,12 +28,19 @@ export class RemoteBackend implements WorkspaceBackend {
     if (!gone.ok && gone.error.code !== "TASK_NOT_FOUND" && !opts.force && !unanswered)
       throw new Error(gone.error.message)
     removeRemoteLink(target.path)
-    if (sandbox) await closeSandboxIfUnused(ws.machine, unanswered)
+    if (box?.owner) {
+      if (box.ownerRemote === ws.taskId) await disposeSandboxMachine(ws.machine).catch(() => undefined)
+    } else if (sandbox) await closeSandboxIfUnused(ws.machine, unanswered)
   }
 
   async dirtyPaths(): Promise<readonly string[]> {
     return []
   }
+}
+
+export async function closeSandboxOwnedBy(taskId: string): Promise<void> {
+  const owned = listMachines().filter((m) => m.sandbox?.owner === taskId)
+  for (const m of owned) await disposeSandboxMachine(m.alias).catch(() => undefined)
 }
 
 export async function closeSandboxIfUnused(alias: string, unanswered = false): Promise<void> {
