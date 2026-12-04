@@ -207,6 +207,7 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
       if (disposed || !parked) return
       parked = false
       if (!webgl && !canvas && !retrying) start()
+      renderService()?._handleIntersectionChange?.({ isIntersecting: true, intersectionRatio: 1 })
     },
     dispose() {
       disposed = true
