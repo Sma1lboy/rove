@@ -25,6 +25,7 @@ import {
   ENG_ACTION_END,
   ENG_COLLAPSE_INNER,
   ENG_DETAIL_AREA,
+  ENG_FACT_PATH,
   ENG_FACT_TERM,
   ENG_GRIP,
   ENG_LIST,
@@ -210,9 +211,34 @@ function EngineItem(props: {
 function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIconData | undefined; run: Run }) {
   const { engine: e, run } = props
   const [renaming, setRenaming] = useState(false)
+  const [editing, setEditing] = useState(false)
   return (
     <div id={props.id} className={ENG_DETAIL_AREA}>
-      <EngineFacts engine={e}>
+      <EngineFacts
+        engine={e}
+        command={
+          editing ? (
+            <EngineRename
+              mono
+              name={e.command ?? ""}
+              label={ts("engines.launchCommandTitle", { name: e.name })}
+              placeholder={ts("engines.commandPlaceholder")}
+              onCancel={() => setEditing(false)}
+              onSave={(command) => {
+                run("engine.setCommand", { id: e.id, command })
+                setEditing(false)
+              }}
+            />
+          ) : (
+            <>
+              <span className={ENG_FACT_PATH}>{e.command}</span>
+              <Button variant="link" onClick={() => setEditing(true)}>
+                {ts("engines.detail.commandEdit")}
+              </Button>
+            </>
+          )
+        }
+      >
         <dt className={ENG_FACT_TERM}>{ts("engines.detail.icon")}</dt>
         <dd className={engFactClass(false)}>
           <div className={ENG_ACTIONS}>

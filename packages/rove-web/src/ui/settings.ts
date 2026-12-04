@@ -146,7 +146,9 @@ export const ENG_FACT_TERM = "text-subtle"
 export const engFactClass = (warn: boolean, quiet = false): string =>
   `m-0 wrap-anywhere ${warn ? "text-warning" : quiet ? "text-muted" : "text-ink"}`
 export const ENG_FACT_PATH = "font-mono"
+export const ENG_FACT_COMMAND = "flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1"
 export const ENG_ACTIONS = "flex items-center gap-2"
+export const ENG_COMMAND_FORM = "flex min-w-0 flex-1 items-center gap-2"
 export const ENG_ACTION_END = "ml-auto"
 export const ENG_RENAME_INPUT = "flex-1 px-2 py-1.25"
 export const ENG_UPTODATE = "text-meta leading-[inherit] text-success"
