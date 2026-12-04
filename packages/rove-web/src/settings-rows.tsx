@@ -271,6 +271,7 @@ export function TextRow(props: {
 }) {
   const [draft, setDraft] = useState(props.value)
   const wrapRef = useRef<HTMLDivElement>(null)
+  const hasSuggest = (props.suggest?.length ?? 0) > 0
   useEffect(() => setDraft(props.value), [props.value])
   const commit = (raw: string) => {
     const next = raw.trim()
@@ -300,6 +301,25 @@ export function TextRow(props: {
       })),
     })
   }
+  const stepRef = useRef<(delta: number) => void>(() => {})
+  stepRef.current = (delta) => {
+    const list = props.suggest ?? []
+    if (list.length === 0) return
+    const at = Math.min(list.length - 1, Math.max(0, list.indexOf(draft) + delta))
+    setDraft(list[at] ?? draft)
+    commit(list[at] ?? draft)
+  }
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el || !hasSuggest) return
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.target as Element | null)?.closest?.('[aria-haspopup="menu"]')) return
+      e.preventDefault()
+      stepRef.current(e.deltaY < 0 ? -1 : 1)
+    }
+    el.addEventListener("wheel", onWheel, { passive: false })
+    return () => el.removeEventListener("wheel", onWheel)
+  }, [hasSuggest])
   return (
     <Row settingId={props.settingId} label={props.label} hint={props.hint} sample={props.sample?.(draft)}>
       <div ref={wrapRef} className={SETTINGS_FONT_WRAP}>
