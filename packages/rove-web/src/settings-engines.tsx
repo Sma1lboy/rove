@@ -23,6 +23,7 @@ import {
   ENG_LIST,
   ENG_LIST_HEAD,
   ENG_MAKE_DEFAULT,
+  ENG_OPEN,
   ENG_PILL,
   ENG_ROW,
   ENG_SUB,
@@ -65,6 +66,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
               <span />
               <span>{ts("engines.defaultMark")}</span>
               <span>{ts("engines.available")}</span>
+              <span />
             </div>
             {engines.map((e) => (
               <EngineItem
@@ -118,7 +120,6 @@ function EngineItem(props: {
               {ts(status.key.slice("settings.".length))}
             </span>
           </span>
-          <Chevron right={!props.open} className={engChevronClass(props.open)} />
         </button>
         <div className={ENG_DEFAULT}>
           {e.isDefault ? (
@@ -143,6 +144,16 @@ function EngineItem(props: {
             onClick={() => run("engine.setEnabled", { id: e.id, enabled: !e.enabled })}
           />
         )}
+        <Button
+          variant="row"
+          className={ENG_OPEN}
+          aria-label={e.name}
+          aria-expanded={props.open}
+          aria-controls={detailId}
+          onClick={props.onToggleOpen}
+        >
+          <Chevron right={!props.open} className={engChevronClass(props.open)} />
+        </Button>
       </div>
       {props.open ? <EngineDetail id={detailId} engine={e} icon={props.icon} run={run} /> : null}
     </div>
