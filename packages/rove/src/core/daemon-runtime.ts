@@ -126,6 +126,18 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
       client.close()
     }
   },
+  async openSandbox(onProgress) {
+    const { createSandboxMachine } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
+    return (await createSandboxMachine({ onProgress })).alias
+  },
+  async ownSandbox(alias, added) {
+    const { ownSandbox } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
+    ownSandbox(alias, added)
+  },
+  async closeSandbox(alias) {
+    const { disposeSandboxMachine } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
+    await disposeSandboxMachine(alias)
+  },
   defaultTaskVendor: DEFAULT_TASK_VENDOR,
   placeholderTaskTitle: PLACEHOLDER_TASK_TITLE,
   isTaskStatus,

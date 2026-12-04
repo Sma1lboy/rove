@@ -4,6 +4,7 @@ import { IconDeviceDesktop } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { BridgeRequestError } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
+import { openLaunch, refreshLaunches } from "./launches.tsx"
 import { openConnectors } from "./layout.ts"
 import { type MachineRow, e2bReady, machineLabel, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
@@ -352,9 +353,21 @@ export function RemoteBranchChip(props: { value: string; onPick: (ref: string) =
   )
 }
 
-export async function spawnOnMachine(model: AppModel, input: RemoteStartInput): Promise<string | undefined> {
-  const res = await model.client.request<{ taskIds: string[] }>("task.spawn", remoteSpawnArgs(input))
+interface Spawned {
+  readonly taskIds: readonly string[]
+  readonly pendingStartId?: string
+}
+
+function taskOrLaunch(model: AppModel, res: Spawned): string | undefined {
+  if (res.pendingStartId) {
+    openLaunch(res.pendingStartId)
+    void refreshLaunches(model.client)
+  }
   return res.taskIds[0]
+}
+
+export async function spawnOnMachine(model: AppModel, input: RemoteStartInput): Promise<string | undefined> {
+  return taskOrLaunch(model, await model.client.request<Spawned>("task.spawn", remoteSpawnArgs(input)))
 }
 
 export async function spawnInSandbox(
@@ -365,15 +378,16 @@ export async function spawnInSandbox(
   prompt: string,
   modelId: string,
 ): Promise<string | undefined> {
-  const res = await model.client.request<{ taskIds: string[] }>("task.spawn", {
+  const res = await model.client.request<Spawned>("task.spawn", {
     repo,
     sandbox: "e2b",
+    background: true,
     prompt,
     ...(baseRef ? { baseBranch: baseRef } : {}),
     ...(engine ? { engine } : {}),
     ...(modelId ? { model: modelId } : {}),
   })
-  return res.taskIds[0]
+  return taskOrLaunch(model, res)
 }
 
 export function ComposerNote(props: {

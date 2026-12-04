@@ -92,6 +92,7 @@ export type DaemonRequestName =
   | "pendingStart.add"
   | "pendingStart.list"
   | "pendingStart.cancel"
+  | "pendingStart.retry"
   | "task.resumeQuota"
   | "task.checkpointList"
   | "task.checkpoint"

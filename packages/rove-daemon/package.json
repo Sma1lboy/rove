@@ -164,6 +164,7 @@
     "./daemon/line-receiver": "./src/daemon/line-receiver.ts",
     "./daemon/low-disk-watch": "./src/daemon/low-disk-watch.ts",
     "./daemon/osc-signals": "./src/daemon/osc-signals.ts",
+    "./daemon/handlers-task-schedule": "./src/daemon/handlers-task-schedule.ts",
     "./daemon/pending-starts-store": "./src/daemon/pending-starts-store.ts",
     "./daemon/program-status-activity": "./src/daemon/program-status-activity.ts",
     "./daemon/program-status-event": "./src/daemon/program-status-event.ts",

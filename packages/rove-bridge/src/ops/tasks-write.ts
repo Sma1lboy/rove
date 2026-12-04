@@ -162,6 +162,23 @@ async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
     return { taskIds: [], pendingStartId: pending.id }
   }
 
+  if (optBool(args, "background")) {
+    if (!prompt || there || !(sandbox || clone)) {
+      throw new BridgeError("BAD_ARGS", "background takes a prompt and a new sandbox or a clone on another machine")
+    }
+    const { prompt: _prompt, ...params } = argvToParams("add", argv)
+    const pending = await ctx.api.rpc<{ id: string }>("pendingStart.add", {
+      at: new Date().toISOString(),
+      prompt,
+      title: title ?? deriveTitleFromPrompt(prompt),
+      repo,
+      launch: true,
+      create: { via: "add", params },
+    })
+    if (engine && !machine) taskOpDeps.rememberEngine(engine)
+    return { taskIds: [], pendingStartId: pending.id }
+  }
+
   const res = await ctx.api.verb<{
     taskId?: string
     groupId?: string
@@ -321,6 +338,9 @@ export const TASK_WRITE_OPS: OpTable = {
   },
   "pendingStart.cancel": write("rpc pendingStart.cancel", (a, c) =>
     done(c.api.rpc("pendingStart.cancel", { id: text(a, "id", 64) })),
+  ),
+  "pendingStart.retry": write("rpc pendingStart.retry", (a, c) =>
+    done(c.api.rpc("pendingStart.retry", { id: text(a, "id", 64) })),
   ),
   "task.cancelScheduledStart": write("rpc task.cancelScheduledStart", (a, c) =>
     done(c.api.rpc("task.cancelScheduledStart", { taskId: taskId(a) })),

@@ -52,6 +52,15 @@ export const en = {
     engineSwitched: "Engine → {engine} (applies on reopen)",
     engineSwitchFailed: "could not switch engine: {error}",
   },
+  launch: {
+    heading: "Starting",
+    starting: "starting",
+    failed: "did not start",
+    waiting: "Waiting to start",
+    didNotStart: "Did not start: {error}",
+    retry: "Retry",
+    remove: "Remove",
+  },
   inbox: {
     title: "inbox",
     hints: "↑↓ move · enter open · d ack · esc close",
@@ -129,6 +138,15 @@ export const zh: typeof en = {
     searchPlaceholder: "模糊搜索",
     engineSwitched: "引擎 → {engine}（重新打开后生效）",
     engineSwitchFailed: "切换引擎失败：{error}",
+  },
+  launch: {
+    heading: "启动中",
+    starting: "启动中",
+    failed: "没启动成功",
+    waiting: "等待启动",
+    didNotStart: "没启动成功：{error}",
+    retry: "重试",
+    remove: "移除",
   },
   inbox: {
     title: "收件箱",

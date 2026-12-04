@@ -129,6 +129,7 @@ function keptAcrossReload<T>(key: string, valid: (raw: unknown) => T | null) {
 }
 
 export const page = keptAcrossReload<PageId>("rove.web.page", (raw) => PAGE_IDS.find((id) => id === raw) ?? null)
+export const launchFocus = keptAcrossReload<string>("rove.web.launch", (raw) => (typeof raw === "string" ? raw : null))
 export const routineFocus = createStore<string | null>(null)
 export const connectorFocus = createStore<string | null>(null)
 export const modFocus = keptAcrossReload<string>("rove.web.modFocus", (raw) => (typeof raw === "string" ? raw : null))
@@ -197,6 +198,7 @@ export function openNewSessionFor(task: TaskRow | null | undefined): void {
 
 export function openNewSessionFrom(seed: NewSessionStart): void {
   page.set(null)
+  launchFocus.set(null)
   dialog.set(null)
   newSession.set({ ...seed, sky: nextSky() })
 }

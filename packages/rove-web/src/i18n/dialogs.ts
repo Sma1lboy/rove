@@ -168,7 +168,6 @@ export const en = {
     machineE2bOff: "E2B sandbox · connect E2B",
     machineE2bNote:
       "Opens a new E2B sandbox and clones this workspace into it. The agent runs on this machine. Other sessions can pick the sandbox too; it closes when the last of them is deleted, or after an hour unused.",
-    startingSandbox: "Starting an E2B sandbox (about a minute)",
     startedOn: "Started on {machine}",
     retry: "Retry",
     agentPlace: "Agent runs on",
@@ -397,7 +396,6 @@ export const zh: typeof en = {
     machineE2bOff: "E2B 沙箱 · 先连接 E2B",
     machineE2bNote:
       "新开一个 E2B 沙箱，把这个工作区克隆进去。agent 在本机运行。别的会话也能选这个沙箱；最后一个用它的会话删掉、或闲置一小时后，沙箱关闭。",
-    startingSandbox: "正在启动 E2B 沙箱（约一分钟）",
     startedOn: "已在 {machine} 上启动",
     retry: "重试",
     agentPlace: "agent 运行在",

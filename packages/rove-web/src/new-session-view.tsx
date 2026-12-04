@@ -228,7 +228,6 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
     setBusy(true)
     const text = badges.expand(prompt)
     const first = withRefs(text.trim(), await ready())
-    if (at_.sandbox) setProgress(t("newSession.startingSandbox"))
     try {
       const list = [...repos]
       let remaining = toClones

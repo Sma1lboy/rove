@@ -2,10 +2,11 @@ import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { SCHEDULE_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers-task-schedule"
 import { PendingStartsStore } from "@sma1lboy/rove-daemon/daemon/pending-starts-store"
 import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { type ScheduledStartDeps, startScheduledStartRunner } from "@sma1lboy/rove-daemon/daemon/scheduled-start"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 const NOW = Date.parse("2026-11-11T09:00:00.000Z")
 const later = { at: "2026-11-11T08:00:00.000Z", prompt: "nightly sweep", title: "nightly sweep", repo: "/w/app" }
@@ -29,6 +30,13 @@ function harness(store: PendingStartsStore, invoke: (verb: string, params: ApiPa
         calls.push(`start:${id}:${p}`)
         return { started: true }
       },
+      openSandbox: async (onProgress) => {
+        onProgress("installing Rove")
+        calls.push("open")
+        return "e2b-1"
+      },
+      ownSandbox: async (alias, added) => void calls.push(`own:${alias}:${JSON.stringify(added)}`),
+      closeSandbox: async (alias) => void calls.push(`close:${alias}`),
     },
     link: {} as never,
     pending: store,
@@ -92,5 +100,68 @@ describe("pending starts", () => {
     const { deps, calls } = harness(store, () => ({ ok: true }))
     await tickAt(deps, NOW)
     expect(calls).toEqual(["openDir:/w/app:nightly sweep", "prompt:d1:nightly sweep", "start:d1:nightly sweep"])
+  })
+
+  const launch = {
+    ...later,
+    launch: true as const,
+    create: { via: "add" as const, params: { repo: "o/app", sandbox: "e2b" } },
+  }
+
+  it("a sandbox launch opens the sandbox, clones into it with the prompt, and leaves the task it made", async () => {
+    const store = new PendingStartsStore(home())
+    await store.init()
+    const added = await store.add(launch)
+    const { deps, calls } = harness(store, () => ({ ok: true, result: { taskId: "T1" } }))
+    await tickAt(deps, NOW)
+    expect(calls).toEqual([
+      "open",
+      `add:${JSON.stringify({ repo: "o/app", "workspace-on": "e2b-1", clone: true, prompt: "nightly sweep" })}`,
+      `own:e2b-1:${JSON.stringify({ taskId: "T1" })}`,
+    ])
+    expect(store.list()).toEqual([])
+    expect(store.started.get(added.id)).toBe("T1")
+  })
+
+  it("a failed launch closes its sandbox and stays with the error until Retry runs it again", async () => {
+    const store = new PendingStartsStore(home())
+    await store.init()
+    const added = await store.add(launch)
+    let answer: unknown = { ok: false, error: { code: "CLONE_FAILED", message: "no such repo" } }
+    const { deps, calls } = harness(store, () => answer)
+    await tickAt(deps, NOW)
+    expect(calls.slice(-1)).toEqual(["close:e2b-1"])
+    expect(store.listed()).toMatchObject([{ error: "CLONE_FAILED: no such repo", running: false }])
+    expect(store.list()[0]).not.toHaveProperty("sandbox")
+
+    answer = { ok: true, result: { taskId: "T2" } }
+    await store.retry(added.id)
+    await vi.waitFor(() => expect(store.list()).toEqual([]))
+    expect(store.started.get(added.id)).toBe("T2")
+  })
+
+  it("starts each launch at once while another is still running, and Remove undoes what a running one made", async () => {
+    const store = new PendingStartsStore(home())
+    await store.init()
+    const gates: Array<() => void> = []
+    const { deps, calls } = harness(store, (verb) =>
+      verb === "add"
+        ? new Promise((done) => gates.push(() => done({ ok: true, result: { taskId: "T3" } })))
+        : { ok: true },
+    )
+    const stop = startScheduledStartRunner(deps, 60_000, () => NOW)
+    const first = await store.add(launch)
+    await store.add({ ...launch, title: "second" })
+    await vi.waitFor(() => expect(gates).toHaveLength(2))
+    expect(store.listed().map((s) => s.running)).toEqual([true, true])
+
+    const cancel = SCHEDULE_HANDLERS.find((h) => h.name === "pendingStart.cancel")
+    await cancel?.handle({ id: first.id }, { pendingStarts: store, runtime: deps.runtime } as never)
+    for (const open of gates) open()
+    await vi.waitFor(() => expect(store.list()).toEqual([]))
+    await stop()
+    expect(calls).toContain(`delete:${JSON.stringify({ "task-id": "T3", force: true, wait: true })}`)
+    expect(calls).toContain("close:e2b-1")
+    expect(store.started.has(first.id)).toBe(false)
   })
 })

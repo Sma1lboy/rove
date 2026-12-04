@@ -1,0 +1,167 @@
+import { useEffect } from "react"
+import type { BridgeClient } from "./bridge.ts"
+import { t } from "./i18n/index.ts"
+import type { AppModel } from "./model.ts"
+import { useStatusMarkStyle } from "./status-mark.ts"
+import { createStore, useStore } from "./store.ts"
+import { launchFocus, newSession, page, toast } from "./ui.ts"
+import { Button } from "./ui/button.tsx"
+import { EngineIcon } from "./ui/engine-icon.tsx"
+import { LAUNCH_HEAD, LAUNCH_HEAD_TEXT, LaunchRailRow } from "./ui/launch-row.tsx"
+import { PhoneStatusRow } from "./ui/phone-rows.tsx"
+import { ROW_TITLE_RUNNING } from "./ui/row.ts"
+import { PANE, PLACEHOLDER_BOX } from "./ui/shell.ts"
+import { BusyDots } from "./ui/status-dots.tsx"
+import { StatusGlyph } from "./ui/status-orb.tsx"
+
+export interface Launch {
+  readonly id: string
+  readonly title: string
+  readonly repo: string
+  readonly prompt: string
+  readonly launch?: true
+  readonly running: boolean
+  readonly progress?: string
+  readonly error?: string
+}
+
+interface LaunchList {
+  readonly starts: readonly Launch[]
+  readonly started: Readonly<Record<string, string>>
+}
+
+const POLL_MS = 1500
+const list = createStore<LaunchList>({ starts: [], started: {} })
+let users = 0
+let timer: ReturnType<typeof setTimeout> | undefined
+
+export function refreshLaunches(client: BridgeClient): Promise<void> {
+  clearTimeout(timer)
+  return client
+    .request<LaunchList>("pendingStart.list")
+    .then((next) => list.set({ starts: next.starts.filter((s) => s.launch), started: next.started ?? {} }))
+    .catch(() => undefined)
+    .finally(() => {
+      if (users > 0 && list.get().starts.some((s) => s.running))
+        timer = setTimeout(() => void refreshLaunches(client), POLL_MS)
+    })
+}
+
+export function useLaunches(model: AppModel): readonly Launch[] {
+  useEffect(() => {
+    users++
+    void refreshLaunches(model.client)
+    const off = model.client.onOpen(() => void refreshLaunches(model.client))
+    return () => {
+      users--
+      off()
+    }
+  }, [model])
+  const now = useStore(list)
+  const focus = useStore(launchFocus)
+  useEffect(() => {
+    const taskId = focus ? now.started[focus] : undefined
+    if (!taskId || now.starts.some((s) => s.id === focus)) return
+    launchFocus.set(null)
+    model.selectWhenListed(taskId)
+  }, [model, focus, now])
+  return now.starts
+}
+
+export function openLaunch(id: string): void {
+  page.set(null)
+  newSession.set(null)
+  launchFocus.set(id)
+}
+
+async function act(model: AppModel, op: "pendingStart.retry" | "pendingStart.cancel", id: string): Promise<void> {
+  try {
+    await model.client.request(op, { id })
+    if (op === "pendingStart.cancel" && launchFocus.get() === id) launchFocus.set(null)
+  } catch (err) {
+    toast(err instanceof Error ? err.message : String(err), "error")
+  }
+  await refreshLaunches(model.client)
+}
+
+export function LaunchRows({ launches, narrow }: { launches: readonly Launch[]; narrow: boolean }) {
+  const focus = useStore(launchFocus)
+  const icons = useStatusMarkStyle() !== "dots"
+  if (launches.length === 0) return null
+  const glyph = (launch: Launch) => (
+    <StatusGlyph
+      status={{ kind: launch.error ? "attention" : "running", since: 0, ...(launch.error ? { reason: "error" } : {}) }}
+    />
+  )
+  const state = (launch: Launch) => (
+    <span className={launch.error ? "text-error" : "text-subtle"}>
+      {t(launch.error ? "launch.failed" : "launch.starting")}
+    </span>
+  )
+  return (
+    <section data-field="launches">
+      <h2 className={LAUNCH_HEAD}>
+        <span className={LAUNCH_HEAD_TEXT}>{t("launch.heading")}</span>
+      </h2>
+      {launches.map((launch) =>
+        narrow ? (
+          <PhoneStatusRow
+            key={launch.id}
+            data-launch={launch.id}
+            mark={<EngineIcon icon={undefined} blank />}
+            title={launch.title}
+            line2={state(launch)}
+            status={glyph(launch)}
+            onClick={() => openLaunch(launch.id)}
+          />
+        ) : (
+          <LaunchRailRow
+            key={launch.id}
+            id={launch.id}
+            title={launch.title}
+            selected={launch.id === focus}
+            running={launch.running}
+            icon={icons}
+            state={state(launch)}
+            status={glyph(launch)}
+            onClick={() => openLaunch(launch.id)}
+          />
+        ),
+      )}
+    </section>
+  )
+}
+
+export function LaunchView({ model, id }: { model: AppModel; id: string }) {
+  const launch = useLaunches(model).find((s) => s.id === id)
+  if (!launch) return null
+  return (
+    <div className={PANE} data-field="launch-view">
+      <div className={`${PLACEHOLDER_BOX} max-w-xl px-4`}>
+        <p className="text-ink">{launch.title}</p>
+        <p className="max-w-full truncate">{launch.repo}</p>
+        {launch.error ? (
+          <p className="text-error">※ {t("launch.didNotStart", { error: launch.error })}</p>
+        ) : (
+          <p className="flex items-center gap-2">
+            <BusyDots />
+            <span className={ROW_TITLE_RUNNING}>{launch.progress ?? t("launch.waiting")}</span>
+          </p>
+        )}
+        <p className="max-h-40 w-full overflow-y-auto whitespace-pre-wrap rounded-sm border-hairline border-line px-3 py-2 text-left text-muted">
+          {launch.prompt}
+        </p>
+        <p className="flex gap-2">
+          {launch.error && (
+            <Button variant="filled" onClick={() => void act(model, "pendingStart.retry", id)}>
+              {t("launch.retry")}
+            </Button>
+          )}
+          <Button variant="filled" onClick={() => void act(model, "pendingStart.cancel", id)}>
+            {t("launch.remove")}
+          </Button>
+        </p>
+      </div>
+    </div>
+  )
+}

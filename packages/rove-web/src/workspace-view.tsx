@@ -6,6 +6,7 @@ import { AttemptsStrip } from "./attempts-strip.tsx"
 import { chatSidebar, useChatMode } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
 import { ExternalMessage } from "./inbox-messages.tsx"
+import { LaunchView } from "./launches.tsx"
 import { openMachines } from "./machines-dialog.tsx"
 import { RemoteNotice } from "./machines-view.tsx"
 import { type AppModel, selectedRow } from "./model.ts"
@@ -33,7 +34,7 @@ import { packageView } from "./theme-package/package-view.ts"
 import { PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { themePackageStore, useActiveThemePackage } from "./theme-package/runtime.ts"
 import { TranscriptView } from "./transcript-view.tsx"
-import { type NewSessionStart, newSession, openNewSessionFor, page, toast } from "./ui.ts"
+import { type NewSessionStart, launchFocus, newSession, openNewSessionFor, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { DitherWave } from "./ui/dither-wave.tsx"
 import { FlowRing } from "./ui/flow-ring.tsx"
@@ -58,6 +59,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const taskInk = useTaskColor(task?.id)
   const working = task?.rowStatus?.kind === "running"
   const composing = useStore(newSession)
+  const launching = useStore(launchFocus)
   const pack = useActiveThemePackage()
   const mode = useMode()
   const paneCard = !narrow ? tpPaneCardClass(pack?.manifest.layout?.frame) : ""
@@ -79,6 +81,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
     return model.selection.subscribe(() => {
       page.set(null)
       newSession.set(null)
+      launchFocus.set(null)
       const next = model.selection.get()
       if (next.taskId !== last.taskId && themePackageStore.get().activePack?.manifest.slots?.["package.view"])
         packageView.set(null)
@@ -100,6 +103,14 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <PagesHost model={model} page={pageOn} />
+      </main>
+    )
+  }
+  if (launching && !composing) {
+    return (
+      <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
+        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
+        <LaunchView model={model} id={launching} />
       </main>
     )
   }

@@ -70,3 +70,32 @@ describe("task.resumeQuota", () => {
     expect(calls).toEqual([{ rpc: "task.resumeQuota", payload: { taskId: T } }])
   })
 })
+
+describe("a background start returns at once with a launch the daemon runs", () => {
+  test("a new sandbox records the add with its flags, the prompt apart, and creates nothing now", async () => {
+    const { calls, result } = await run(
+      "task.spawn",
+      { repo: "o/app", sandbox: "e2b", background: true, prompt: "fix it" },
+      { "pendingStart.add": { id: "L1" } },
+    )
+    expect(calls).toEqual([
+      {
+        rpc: "pendingStart.add",
+        payload: {
+          at: expect.any(String),
+          prompt: "fix it",
+          title: "fix it",
+          repo: "o/app",
+          launch: true,
+          create: { via: "add", params: { repo: "o/app", sandbox: "e2b" } },
+        },
+      },
+    ])
+    expect(result).toEqual({ taskIds: [], pendingStartId: "L1" })
+  })
+
+  test("only a sandbox or a clone on another machine, with a prompt, goes to the background", async () => {
+    await refused("task.spawn", { repo: "o/app", sandbox: "e2b", background: true })
+    await refused("task.spawn", { repo: "/w/app", background: true, prompt: "x" })
+  })
+})
