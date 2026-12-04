@@ -66,8 +66,8 @@
   var desk = document.getElementById('desk');
   if (!desk) return;
   var copy = {
-    en: { mac: 'Download the desktop app for macOS', windows: 'Download the desktop app for Windows', linux: 'Download the desktop app for Linux', android: 'Download the Android app', other: 'other platforms' },
-    zh: { mac: '下载 macOS 桌面版', windows: '下载 Windows 桌面版', linux: '下载 Linux 桌面版', android: '下载 Android app', other: '其他平台' },
+    en: { mac: 'Download the desktop app for macOS', windows: 'Download the desktop app for Windows', linux: 'Download the desktop app for Linux', android: 'Download the Android app', other: 'CLI & other platforms' },
+    zh: { mac: '下载 macOS 桌面版', windows: '下载 Windows 桌面版', linux: '下载 Linux 桌面版', android: '下载 Android app', other: '命令行与其他平台' },
   };
   var REL = 'https://github.com/Sma1lboy/rove/releases/download/';
   var FILE = { mac: 'desktop/Rove-mac-arm64.dmg', windows: 'desktop/Rove-win-x64.exe', linux: 'desktop/Rove-linux-x86_64.AppImage', android: 'android/Rove-android.apk' };

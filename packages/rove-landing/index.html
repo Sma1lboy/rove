@@ -24,6 +24,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/demo.css">
+<link rel="stylesheet" href="/story.css">
 <style>
 .hero h1{max-width:none}
 </style>
@@ -163,6 +164,7 @@
 <script src="/celestial.js" defer></script>
 <script src="/demo-scenes.js" defer></script>
 <script src="/demo.js" defer></script>
+<script src="/story.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main" data-i18n="sheet.skip">Skip to content</a>
@@ -192,9 +194,9 @@
       <canvas class="sky" id="sky" width="640" height="400" aria-hidden="true"></canvas>
       <div class="sky-glass" aria-hidden="true"></div>
       <h1 data-i18n-html="hero.title">One workspace <span class="thin">for <span class="nb">every coding agent.</span></span></h1>
-      <p class="lede" data-i18n-html="hero.sub">Better multi-agent orchestration, in your terminal. One agent splits a job and hands the parts to Claude Code, Codex, Gemini and others.</p>
+      <p class="lede" data-i18n-html="hero.sub">Dispatch tasks across your computers, cloud sandboxes, and phone — with Claude Code, Codex, Gemini and more.</p>
       <div class="engines">
-        <p class="engines-label" data-i18n="hero.engines">Runs the CLIs already on your PATH</p>
+        <p class="engines-label" data-i18n="hero.engines">Works with the coding agents you already use</p>
         <div class="marquee" id="engineMarquee">
           <ul class="marquee-track">
           <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z" fill="#D97757" fill-rule="nonzero"></path></svg>Claude Code</li>
@@ -217,35 +219,10 @@
         </div>
       </div>
 
-      <div id="install">
-        <div class="install-platform">
-          <span id="installOsLabel" class="seg-label">Install on</span>
-          <div class="seg" role="group" aria-labelledby="installOsLabel">
-            <button type="button" data-os="posix" aria-pressed="true">macOS / Linux</button>
-            <button type="button" data-os="windows" aria-pressed="false">Windows</button>
-            <button type="button" data-os="wsl" aria-pressed="false">WSL</button>
-          </div>
-          <select id="installOs" hidden aria-hidden="true" tabindex="-1">
-            <option value="posix">macOS / Linux</option>
-            <option value="windows">Windows (PowerShell)</option>
-            <option value="wsl">WSL (Linux shell)</option>
-          </select>
-        </div>
-        <div class="install-wrap" id="installWrap">
-          <button class="copy" id="copyBtn" data-install-copy type="button" data-cmd="curl -fsSL https://rove.run/install.sh | sh" aria-label="Copy install command: curl -fsSL https://rove.run/install.sh | sh">
-            <span class="cmd">curl -fsSL https://rove.run/install.sh | sh</span>
-            <span class="hint" id="copyLabel" aria-live="polite">click to copy</span>
-          </button>
-        </div>
-        <p class="alts">
-          <span data-i18n="hero.alts">or with</span>
-          <button class="alt" type="button" data-cmd="npm install -g @sma1lboy/rove" title="npm install -g @sma1lboy/rove">npm</button>
-          <button class="alt" type="button" data-cmd="bun install -g @sma1lboy/rove" title="bun install -g @sma1lboy/rove">bun</button>
-          <button class="alt" type="button" data-cmd="npx @sma1lboy/rove" title="npx @sma1lboy/rove">npx</button>
-        </p>
+      <div id="install" class="hero-cta-wrap">
         <p class="desk" id="desk">
           <a class="desk-dl" id="deskDl" href="https://github.com/Sma1lboy/rove/releases/download/desktop/Rove-mac-arm64.dmg"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="deskLabel">Download the desktop app</span></a>
-          <a class="alt" href="#get" id="deskOther">other platforms</a>
+          <a class="alt" href="https://docs.rove.run" id="deskOther">CLI &amp; other platforms</a>
         </p>
       </div>
     </div>
@@ -267,63 +244,212 @@
     </div>
   </section>
 
-  <section class="note wide" id="features">
-    <h2 data-i18n="can.h">Built for parallel work</h2>
+  <section class="story-sec" id="distributed" aria-labelledby="distHeading">
+    <div class="story-head">
+      <span class="story-eyebrow"><i aria-hidden="true"></i><span data-i18n="dist.eyebrow">Distributed Pass Tasks · Dispatch Agent · Sandbox</span></span>
+      <h2 id="distHeading" data-i18n="dist.h">Start from New Task. Pass work to any machine.</h2>
+      <p data-i18n="dist.sub">Connect your computers and cloud sandboxes once. Start from New Task — Rove Daemon dispatches each step to the right machine, passes results back, and hands off cleanly to the next.</p>
+    </div>
 
-    <dl class="can">
-      <div><dt data-i18n="can.1">Isolated worktrees</dt><dd data-i18n="can.1d">Every task gets its own git worktree and branch. Run a refactor, a fix, and a review in parallel without colliding.</dd></div>
-      <div><dt data-i18n="can.2">Quota handoff</dt><dd data-i18n="can.2d">Hit a usage limit mid-task? Switch the task to another agent. It reads the transcript and picks up on the same branch.</dd></div>
-      <div><dt data-i18n="can.3">Agent dispatch</dt><dd data-i18n="can.3d">One agent spawns child tasks on other agents, delegates pieces of the job, and gets reports back in its own tab.</dd></div>
-      <div><dt data-i18n="can.4">Detached sessions</dt><dd data-i18n="can.4d">Close the terminal or drop SSH. Hosted PTY sessions stay alive on the host until you reattach.</dd></div>
-      <div><dt data-i18n="can.5">Remote machines</dt><dd data-i18n="can.5d">Add a workstation or GPU box over SSH. Its tasks live in the same sidebar while files and commands stay there.</dd></div>
-      <div><dt data-i18n="can.6">Routines</dt><dd data-i18n="can.6d">Put a prompt on a cron schedule. Rove starts a real task on time so you can inspect the diff and follow up.</dd></div>
-      <div><dt data-i18n="can.7">Inbox &amp; PRs</dt><dd data-i18n="can.7d">See finished runs and blocked agents in one queue, review diffs inline, and open a PR from the task.</dd></div>
-      <div><dt data-i18n="can.8">Web, desktop &amp; phone</dt><dd data-i18n="can.8d">Attach to the same live sessions from a desktop window, any browser (rove --web), or your phone.</dd></div>
-    </dl>
-  </section>
+    <div class="dist-frame" id="distFrame">
+      <div class="iso-stage" id="distStage" data-phase="0">
+        <svg class="iso-svg" viewBox="0 0 1080 600" aria-hidden="true">
+          <path class="iso-rail-base" d="M 332 274 L 516 184"/>
+          <path class="iso-rail-base" d="M 358 326 L 766 308"/>
+          <path class="iso-rail-base" d="M 336 374 L 494 434"/>
 
-  <section class="note wide" id="get">
-    <h2 data-i18n="get.h">Get Rove</h2>
+          <path class="iso-rail-go iso-go-1" d="M 332 274 L 516 184"/>
+          <path class="iso-rail-go iso-go-2" d="M 358 326 L 766 308"/>
+          <path class="iso-rail-go iso-go-3" d="M 336 374 L 494 434"/>
 
-    <h3 class="sub" data-i18n="get.tui">Terminal app</h3>
-        <p id="installHelp" class="t-note get-req" aria-live="polite">macOS / Linux: use a POSIX shell. Requires git and a signed-in agent CLI, such as Claude Code. The installer sets up Bun if needed.</p>
-    <div class="chan">
-      <div class="chan-row">
-        <div class="chan-n"><b data-i18n="get.stable">Stable</b><span data-i18n="get.stableD">Full test suite passed. Start here.</span></div>
-        <button class="copy" type="button" data-cmd="curl -fsSL https://rove.run/install.sh | sh"><span class="cmd">curl -fsSL https://rove.run/install.sh | sh</span><span class="hint" data-hint data-i18n="copy.short">copy</span></button>
-        <button class="copy" type="button" data-cmd="npm install -g @sma1lboy/rove"><span class="cmd">npm install -g @sma1lboy/rove</span><span class="hint" data-hint data-i18n="copy.short">copy</span></button>
-      </div>
-      <div class="chan-row">
-        <div class="chan-n"><b data-i18n="get.next">Next</b><span data-i18n="get.nextD">Published minutes after each merge to main; fast checks only.</span></div>
-        <button class="copy" type="button" data-cmd="curl -fsSL https://rove.run/install.sh | sh -s -- --next"><span class="cmd">curl -fsSL https://rove.run/install.sh | sh -s -- --next</span><span class="hint" data-hint data-i18n="copy.short">copy</span></button>
-        <button class="copy" type="button" data-cmd="npm install -g @sma1lboy/rove@next"><span class="cmd">npm install -g @sma1lboy/rove@next</span><span class="hint" data-hint data-i18n="copy.short">copy</span></button>
-      </div>
-      <div class="chan-row">
-        <div class="chan-n"><b data-i18n="get.nightly">Nightly</b><span data-i18n="get.nightlyD">Daily build after the full suite goes green.</span></div>
-        <button class="copy" type="button" data-cmd="curl -fsSL https://rove.run/install.sh | sh -s -- --nightly"><span class="cmd">curl -fsSL https://rove.run/install.sh | sh -s -- --nightly</span><span class="hint" data-hint data-i18n="copy.short">copy</span></button>
-        <button class="copy" type="button" data-cmd="npm install -g @sma1lboy/rove@nightly"><span class="cmd">npm install -g @sma1lboy/rove@nightly</span><span class="hint" data-hint data-i18n="copy.short">copy</span></button>
+          <path class="iso-rail-ret iso-ret-1" d="M 332 274 L 516 184"/>
+          <path class="iso-rail-ret iso-ret-2" d="M 358 326 L 766 308"/>
+          <path class="iso-rail-ret iso-ret-3" d="M 336 374 L 494 434"/>
+        </svg>
+
+        <!-- Home Island: Rove Daemon -->
+        <div class="px-island px-home">
+          <div class="px-daemon-badge">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M19 13H12V51h7M45 13h7V51h-7" fill="none" stroke="#CC785C" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><g transform="translate(19.811 45) scale(.01745 -.01745)"><path fill="currentColor" d="M111 0H419V521H689C690 521 691 521 692 521L956 0H1286L987 579C1154 656 1253 804 1253 1001C1253 1301 1043 1490 707 1490H111ZM419 768V1234H688C851 1234 952 1143 952 1001C952 859 851 768 689 768Z"/></g></svg>
+            <span>Rove Daemon</span>
+            <i class="px-live-dot" aria-hidden="true"></i>
+          </div>
+          <img class="px-img" src="/assets/island-home.webp" alt="" width="560" height="552">
+          <div class="px-lbl">
+            <div class="px-pips" aria-hidden="true"><i class="hp1"></i><i class="hp2"></i><i class="hp3"></i></div>
+            <b data-i18n="dist.prompt">重构结账页并完成上线验证</b>
+            <span id="distHubTag">Rove Daemon 待命</span>
+          </div>
+        </div>
+
+        <!-- Island 1: This Mac (Claude) -->
+        <div class="px-island px-i1">
+          <span class="px-done-pin" aria-hidden="true">✓</span>
+          <img class="px-img" src="/assets/island-mac.webp" alt="" width="560" height="545">
+          <div class="px-lbl">
+            <b><svg viewBox="0 0 24 24" fill="#D97757" aria-hidden="true"><use href="#ic-claude"/></svg><span data-i18n="dist.dev1">本机 MacBook</span></b>
+            <span id="distStatus1">待命 · 本地算力</span>
+          </div>
+        </div>
+
+        <!-- Island 2: GPU Box (Codex) -->
+        <div class="px-island px-i2">
+          <span class="px-done-pin" aria-hidden="true">✓</span>
+          <img class="px-img" src="/assets/island-gpu.webp" alt="" width="558" height="560">
+          <div class="px-lbl">
+            <b><svg viewBox="0 0 24 24" fill="#5B7CFF" aria-hidden="true"><use href="#ic-codex"/></svg><span data-i18n="dist.dev2">远端 GPU 主机</span></b>
+            <span id="distStatus2">待命 · 远端电脑</span>
+          </div>
+        </div>
+
+        <!-- Island 3: Cloud Sandbox (Gemini) -->
+        <div class="px-island px-i3">
+          <span class="px-done-pin" aria-hidden="true">✓</span>
+          <img class="px-img" src="/assets/island-sandbox.webp" alt="" width="560" height="539">
+          <div class="px-lbl">
+            <b><svg viewBox="0 0 24 24" fill="#8B6DF8" aria-hidden="true"><use href="#ic-gemini"/></svg><span data-i18n="dist.dev3">云端 Sandbox</span></b>
+            <span id="distStatus3">按需隔离</span>
+          </div>
+        </div>
+
+        <!-- Living Anthropomorphic Little [R] Mascot hopping across the pixel archipelago! -->
+        <div class="mascot" id="roveMascot" aria-hidden="true">
+          <svg class="mascot-svg" viewBox="0 0 64 68" shape-rendering="crispEdges">
+            <ellipse class="mascot-shadow" cx="32" cy="63" rx="15" ry="3.2"/>
+            <g class="mascot-body-wrap">
+              <g class="mascot-legs">
+                <rect class="m-leg-l" x="22" y="48" width="6" height="10" rx="2"/>
+                <rect class="m-leg-r" x="36" y="48" width="6" height="10" rx="2"/>
+              </g>
+              <g class="mascot-arm-l">
+                <path d="M16 17H9v26h7" fill="none" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="square" stroke-linejoin="miter"/>
+              </g>
+              <g class="mascot-arm-r">
+                <path d="M48 17h7v26h-7" fill="none" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="square" stroke-linejoin="miter"/>
+              </g>
+              <rect class="mascot-torso" x="17" y="11" width="30" height="39" rx="8"/>
+              <g class="mascot-eyes">
+                <g class="m-eye-open">
+                  <rect x="23" y="20" width="6" height="8" rx="1.5" fill="#FFFFFF"/>
+                  <rect x="35" y="20" width="6" height="8" rx="1.5" fill="#FFFFFF"/>
+                  <rect class="m-pupil" x="25.5" y="22.5" width="3.2" height="3.6" fill="#0F1113"/>
+                  <rect class="m-pupil" x="37.5" y="22.5" width="3.2" height="3.6" fill="#0F1113"/>
+                </g>
+                <g class="m-eye-happy" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M23 25.5l3-3.5 3 3.5"/>
+                  <path d="M35 25.5l3-3.5 3 3.5"/>
+                </g>
+              </g>
+              <text class="mascot-chest" x="32" y="43.5" text-anchor="middle">R</text>
+            </g>
+          </svg>
+          <span class="mascot-parcel parcel-claude"><svg viewBox="0 0 24 24" fill="#D97757"><use href="#ic-claude"/></svg></span>
+          <span class="mascot-parcel parcel-codex"><svg viewBox="0 0 24 24" fill="#5B7CFF"><use href="#ic-codex"/></svg></span>
+          <span class="mascot-parcel parcel-gemini"><svg viewBox="0 0 24 24" fill="#8B6DF8"><use href="#ic-gemini"/></svg></span>
+          <span class="mascot-parcel parcel-ok">✓</span>
+        </div>
       </div>
     </div>
-    <p class="t-note" data-i18n-html="get.switch">Already installed? Switch channels with <span class="mono">rove update --next</span>, <span class="mono">--nightly</span>, or <span class="mono">--stable</span>. On Windows, run the npm command in PowerShell.</p>
+  </section>
 
-    <h3 class="sub" data-i18n="get.apps">Apps</h3>
-    <div class="cards">
-      <div class="card">
-        <p data-i18n-html="get.desktop"><b>Desktop app.</b> Dedicated window with native notifications, backed by the same local daemon. No CLI yet? It installs it on first launch.</p>
-        <p class="dl">
-          <a href="https://github.com/Sma1lboy/rove/releases/download/desktop/Rove-mac-arm64.dmg" data-i18n="get.dlMac">macOS, Apple silicon</a>
-          <a href="https://github.com/Sma1lboy/rove/releases/download/desktop/Rove-mac-x64.dmg" data-i18n="get.dlIntel">macOS, Intel</a>
-          <a href="https://github.com/Sma1lboy/rove/releases/download/desktop/Rove-win-x64.exe">Windows</a>
-          <a href="https://github.com/Sma1lboy/rove/releases/download/desktop/Rove-linux-x86_64.AppImage">Linux</a>
-        </p>
-        <p class="t-note" data-i18n="get.desktopNote">Windows builds are unsigned for now: click More info → Run anyway on first launch.</p>
+  <div class="flow-bridge" aria-hidden="true">
+    <div class="flow-bridge-rail"><span class="flow-bridge-pulse"></span></div>
+  </div>
+
+  <section class="story-sec" id="mobile" aria-labelledby="mobileHeading">
+    <div class="mobile-grid">
+      <div class="mobile-copy">
+        <span class="story-eyebrow"><i aria-hidden="true"></i><span data-i18n="mobile.eyebrow">Mobile AI · iOS · Android · Web</span></span>
+        <h2 id="mobileHeading" data-i18n="mobile.h">Your coding AI, right in your pocket.</h2>
+        <p class="m-lede" data-i18n="mobile.sub">Step away from your desk without stopping work. Talk to your AI from your phone, start new tasks on the go, and watch every connected computer stay in sync.</p>
+        <ul class="mobile-points">
+          <li>
+            <span class="mp-ic" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v12M4 10h12"/></svg></span>
+            <div><b data-i18n="mobile.p1">Start tasks from anywhere</b><span data-i18n="mobile.p1d">Type a quick idea on your phone — Rove routes it straight to your computer or a cloud sandbox.</span></div>
+          </li>
+          <li>
+            <span class="mp-ic" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5 8 14l7.5-8"/></svg></span>
+            <div><b data-i18n="mobile.p2">Reply and approve in one tap</b><span data-i18n="mobile.p2d">Clean mobile summaries and quick replies instead of pinching a tiny terminal screen.</span></div>
+          </li>
+          <li>
+            <span class="mp-ic" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="9" height="12" rx="2"/><rect x="11" y="7" width="6" height="9" rx="1.5"/></svg></span>
+            <div><b data-i18n="mobile.p3">Every screen stays live together</b><span data-i18n="mobile.p3d">Phone, browser, and desktop always share the exact same running agents and results.</span></div>
+          </li>
+        </ul>
       </div>
-      <div class="card">
-        <p data-i18n-html="get.phone"><b>Phone app.</b> Check output, unblock agents, and start tasks from your phone. Pair it by scanning the QR code in <span class="mono">rove --web</span> → Settings → Connectors → Phone. The iPhone app is not in the App Store yet: open <span class="mono">rove --web</span> in Safari for now.</p>
-        <p class="dl">
-          <a href="https://github.com/Sma1lboy/rove/releases/download/android/Rove-android.apk" data-i18n="get.dlAndroid">Android (APK)</a>
-        </p>
-        <p class="t-note" data-i18n="get.androidNote">Not on Google Play yet: when Android asks, allow installing apps from your browser.</p>
+
+      <div class="phones">
+        <div class="phone phone-back" aria-hidden="true">
+          <div class="phone-screen">
+            <div class="phone-island"></div>
+            <div class="p-bar">
+              <span class="p-title" data-i18n="mobile.inboxTitle">Tasks</span>
+              <span class="p-plus">+</span>
+            </div>
+            <div class="p-list">
+              <div class="p-group" data-i18n="mobile.grpReady">Ready for review</div>
+              <div class="p-card">
+                <div class="p-card-top"><b data-i18n="mobile.t1">Checkout redesign</b><span class="p-badge p-badge-ok" data-i18n="mobile.bDone">Done</span></div>
+                <div class="p-card-meta"><i></i><span data-i18n="mobile.m1">This Mac · Claude</span></div>
+              </div>
+              <div class="p-group" data-i18n="mobile.grpRun">Running now</div>
+              <div class="p-card">
+                <div class="p-card-top"><b data-i18n="mobile.t2">Ranker model</b><span class="p-badge p-badge-run" data-i18n="mobile.bRun">Running</span></div>
+                <div class="p-card-meta"><i></i><span data-i18n="mobile.m2">GPU Box · Codex</span></div>
+              </div>
+              <div class="p-card">
+                <div class="p-card-top"><b data-i18n="mobile.t3">Full E2E suite</b><span class="p-badge p-badge-ok" data-i18n="mobile.bPass">48 passed</span></div>
+                <div class="p-card-meta"><i></i><span data-i18n="mobile.m3">Cloud Sandbox · Gemini</span></div>
+              </div>
+            </div>
+            <div class="p-fab" data-i18n="mobile.newBtn">+ New AI task</div>
+          </div>
+        </div>
+
+        <div class="phone phone-front" id="phoneFront" data-mbeat="1">
+          <div class="phone-screen">
+            <div class="phone-island"></div>
+            <div class="ai-head">
+              <div class="ai-who">
+                <span class="ai-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#D97757"><use href="#ic-claude"/></svg></span>
+                <div>
+                  <b>Rove AI</b>
+                  <span><i aria-hidden="true"></i><span data-i18n="mobile.live">Live · Synced</span></span>
+                </div>
+              </div>
+              <span class="ai-pill" data-i18n="dist.dev3">Cloud Sandbox</span>
+            </div>
+
+            <div class="ai-chat">
+              <div class="ai-msg ai-msg-bot">
+                <span data-i18n="mobile.msg1">Checkout redesign is ready and all 48 E2E tests passed in the sandbox.</span>
+                <div class="ai-diff">
+                  <b>+128 −24</b>
+                  <span data-i18n="mobile.diffMeta">4 files · Preview ready</span>
+                </div>
+              </div>
+
+              <div class="ai-msg ai-msg-user ai-step-2" id="phoneUserMsg">Add mobile dark mode and open a PR.</div>
+
+              <div class="ai-msg ai-msg-bot ai-step-3">
+                <span id="phoneBotReply">On it — passing dark-mode tokens to This Mac and re-running checks.</span>
+                <div><span class="ai-live-tag"><i aria-hidden="true"></i><span data-i18n="mobile.runningTag">Running on This Mac</span></span></div>
+              </div>
+            </div>
+
+            <div class="ai-composer">
+              <div class="ai-chips">
+                <button type="button" class="ai-chip is-active" data-chip="dark" data-i18n="mobile.c1">Add dark mode</button>
+                <button type="button" class="ai-chip" data-chip="pr" data-i18n="mobile.c2">Open PR</button>
+                <button type="button" class="ai-chip" data-chip="e2e" data-i18n="mobile.c3">Re-run in sandbox</button>
+              </div>
+              <div class="ai-input">
+                <span data-i18n="mobile.placeholder">Ask Rove AI anything…</span>
+                <span class="ai-send" aria-hidden="true">↑</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
