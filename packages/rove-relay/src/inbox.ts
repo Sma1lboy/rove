@@ -3,7 +3,7 @@ export interface InboxEnv {
   INBOX_GUARD: DurableObjectNamespace
 }
 
-export const INBOX_MAX_BODY = 64 * 1024
+export const INBOX_MAX_BODY = 1024 * 1024
 const FAIL_WINDOW_MS = 10 * 60_000
 const FAIL_LIMIT = 20
 const BAN_MS = 60 * 60_000

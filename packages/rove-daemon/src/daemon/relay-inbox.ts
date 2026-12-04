@@ -10,6 +10,7 @@ import { salvageUnreadable } from "./store-salvage.ts"
 export const DEFAULT_INBOX_SERVER = "https://relay.sma1lboy.me"
 export const INBOX_TEXT_MAX_CHARS = 48_000
 export const INBOX_MAX_IMAGES = 4
+export const INBOX_IMAGE_BYTES_PER_HOUR = 4 * 1024 * 1024
 
 export interface InboxImage {
   readonly type: string
@@ -59,6 +60,7 @@ export interface InboxToken {
   bucket: { tokens: number; at: number }
   day: { date: string; count: number }
   hours: Record<string, [number, number]>
+  imageHour?: { hour: string; bytes: number }
   recent: InboxDeliveryRecord[]
 }
 
@@ -83,6 +85,10 @@ export function defaultInboxMessagesPath(homeDir = readRoveHomeDirEnv() ?? homed
 
 export function defaultInboxDir(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
   return join(homeDir, ROVE_STATE_DIR_BASENAME, "inbox")
+}
+
+export function defaultInboxImagesDir(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
+  return join(homeDir, ROVE_STATE_DIR_BASENAME, "attachments")
 }
 
 export function inboxIdOf(agentKey: string): string {
@@ -312,6 +318,11 @@ export class RelayInboxStore {
     if (env.text.length > INBOX_TEXT_MAX_CHARS) return refuse(413, "too_large")
     const images = env.images.map((data) => (typeof data === "string" ? inboxImage(data) : null))
     if (images.length > INBOX_MAX_IMAGES || images.includes(null)) return refuse(413, "bad_image")
+    const hour = hourOf(now)
+    const imageBytes =
+      (token.imageHour?.hour === hour ? token.imageHour.bytes : 0) +
+      images.reduce((sum, image) => sum + Math.floor(((image?.data.length ?? 0) * 3) / 4), 0)
+    if (images.length > 0 && imageBytes > INBOX_IMAGE_BYTES_PER_HOUR) return refuse(429, "image_budget")
     const refill = ((now - token.bucket.at) / 1000) * token.rate
     const tokens = Math.min(token.burst, token.bucket.tokens + refill)
     if (tokens < 1) {
@@ -324,6 +335,7 @@ export class RelayInboxStore {
     token.bucket = { tokens: tokens - 1, at: now }
     token.day = { date, count: count + 1 }
     nonces[nonceKey] = now + 2 * MAX_SKEW_MS
+    if (images.length > 0) token.imageHour = { hour, bytes: imageBytes }
     return { ok: true, token, text: env.text, agent, images: images as InboxImage[] }
   }
 }
@@ -372,21 +384,21 @@ printf '%s' "$ENVELOPE" | age -r ${input.recipient} | curl -sS -o /dev/null -w '
 What I see: your text rendered as markdown. Write it so I can act on it without asking you anything:
 - Start with one line that says what happened. Then the details: headings, lists, tables and code blocks all render.
 - Links are clickable, both [a label](https://example.com/page) and a bare https://… URL. Link every page, listing, pull request or file you mention instead of describing where it is.
-- Pictures show under the text as thumbnails I can open. Send one only when it tells me something the text cannot (a product photo, a chart, a screenshot). An image URL in the text is only a link; put the file itself in "images".
-- The whole encrypted request must stay under 64 KB, which leaves about 45 KB for all pictures together. Shrink each one first, for example to a 480-pixel-wide JPEG:
+- Pictures show under the text and open full size. Send one whenever it tells me something the text cannot: a product photo, a screenshot of the page you are linking, a chart. An image URL in the text is only a link; put the file itself in "images".
+- The whole encrypted request must stay under 1 MB, which leaves about 700 KB for the pictures of one message, and I accept ${INBOX_IMAGE_BYTES_PER_HOUR / 1024 / 1024} MB of pictures an hour from you. A screenshot or photo is far smaller as a JPEG about 1200 pixels wide, so convert each one first:
 
 \`\`\`sh
-magick photo.png -resize 480x -quality 60 small.jpg    # or: sips -Z 480 -s format jpeg -s formatOptions 50 photo.png --out small.jpg
-IMAGE=$(base64 < small.jpg | tr -d '\\n')
-ENVELOPE=$(jq -cn --arg token "$TOKEN" --arg text "$TEXT" --arg image "$IMAGE" --arg nonce "$(openssl rand -hex 16)" --argjson ts "$(date +%s)" '{token:$token,ts:$ts,nonce:$nonce,text:$text,kind:"notify",images:[$image]}')
+magick photo.png -resize '1200x>' -quality 70 small.jpg    # or: sips -Z 1200 -s format jpeg -s formatOptions 70 photo.png --out small.jpg
+base64 < small.jpg | tr -d '\\n' > small.b64
+ENVELOPE=$(jq -cn --arg token "$TOKEN" --arg text "$TEXT" --rawfile image small.b64 --arg nonce "$(openssl rand -hex 16)" --argjson ts "$(date +%s)" '{token:$token,ts:$ts,nonce:$nonce,text:$text,kind:"notify",images:[$image]}')
 \`\`\`
 
 Status codes:
 - 202: delivered.
 - 404 or 503: my inbox is offline (or the URL is wrong). Nothing was queued. Retry with backoff (30s, 1m, 2m, 5m, then every 10m), for at most a few hours.
-- 429: too fast. The limit is ${perMinute} messages per minute with bursts of ${input.burst}; there may also be a daily cap. Wait at least 60 seconds, then retry. Repeated failed requests from one IP also get 429 for a while: stop and back off.
+- 429: too fast, or over the hourly picture allowance (send the text without pictures, or wait an hour). The limit is ${perMinute} messages per minute with bursts of ${input.burst}; there may also be a daily cap. Wait at least 60 seconds, then retry. Repeated failed requests from one IP also get 429 for a while: stop and back off.
 - 401: the token, timestamp, nonce or encryption was refused. Do not retry the same envelope: check your clock, use a fresh nonce, and the exact token and key above.
-- 413: the message is too long, or a picture is too big, not one of the four formats, or one of more than ${INBOX_MAX_IMAGES}. Shorten the text or shrink the pictures.
+- 413: the request is over 1 MB, the text is too long, or a picture is not one of the four formats or one of more than ${INBOX_MAX_IMAGES}. Shorten the text or shrink the pictures.
 - 504: no answer in time; it may or may not have arrived. Retry once after a minute with a new envelope.${input.agent ? "\n- 409: my side is misconfigured (what an agent message starts is off or gone). Stop and tell me." : ""}
 
 Send one message per finished piece of work (for example a summary when you finish a task), not a stream of updates. Build a new envelope (new ts and nonce) for every attempt, retries included.`

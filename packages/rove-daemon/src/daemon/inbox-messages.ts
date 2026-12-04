@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises"
+import { readFile, rm } from "node:fs/promises"
 import { serialized, writeJsonAtomic } from "./json-file.ts"
 
 export interface InboxMessage {
@@ -6,7 +6,7 @@ export interface InboxMessage {
   readonly from: string
   readonly at: string
   readonly text: string
-  readonly images?: readonly { readonly type: string; readonly data: string }[]
+  readonly images?: readonly string[]
 }
 
 const KEPT = 100
@@ -35,6 +35,7 @@ export class InboxMessageStore {
     return serialized(this.path, async () => {
       const all = [{ ...message, at: new Date().toISOString() }, ...(await this.#list())]
       await writeJsonAtomic(this.path, all.slice(0, KEPT), { mode: 0o600 })
+      for (const path of all.slice(KEPT).flatMap((m) => m.images ?? [])) await rm(path, { force: true })
     })
   }
 }

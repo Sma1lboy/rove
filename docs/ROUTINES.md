@@ -644,8 +644,10 @@ sidebar in the terminal and the web client. A token's `notify` messages share
 one row, newest first, until you give that row to an agent; the next message
 then opens a new row. The text renders as markdown with clickable links. A
 message can carry up to four pictures (`"images"`: base64 PNG, JPEG, GIF or
-WebP; the relay's 64 KB limit on a request leaves about 45 KB for them), shown
-as thumbnails in the web client; the terminal says they are there. The sender
+WebP; a request may be 1 MB, which leaves about 700 KB for them, and a token
+may send 4 MB of pictures an hour), saved in `<home>/.rove/attachments` and
+shown under the text in the web client; the terminal says they are there, and
+an agent given the row gets their paths. The sender
 picks a kind per message:
 
 | `kind` | What happens |
@@ -682,8 +684,8 @@ The sender gets one of:
 | 202 | delivered |
 | 404 | no such inbox, or `rove --web` is not running here; nothing is queued, retry later |
 | 401 | unknown, revoked or expired token, stale `ts`, reused nonce, or not decryptable |
-| 429 | over the token's rate or daily cap, the inbox's daily relay budget, or this IP is blocked |
-| 413 | body over 64 KB |
+| 429 | over the token's rate, daily cap or hourly picture allowance, the inbox's daily relay budget, or this IP is blocked |
+| 413 | body over 1 MB, text too long, or a picture that is not PNG, JPEG, GIF or WebP |
 | 409 | an `agent` message on a `--to` token whose routine is paused or deleted |
 
 ```bash
