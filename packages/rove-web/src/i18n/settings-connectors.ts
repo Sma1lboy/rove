@@ -1,6 +1,5 @@
 export const connectorsEn = {
-  connected: "Connected",
-  notConnected: "Not connected",
+  group: { accounts: "Accounts", messaging: "Messaging", devices: "Devices" },
   e2bTitle: "E2B",
   e2bHint: "Cloud sandboxes a session can work in instead of a computer you own.",
   e2bKeyField: "E2B API key",
@@ -153,8 +152,7 @@ export const connectorsEn = {
 }
 
 export const connectorsZh: typeof connectorsEn = {
-  connected: "已连接",
-  notConnected: "未连接",
+  group: { accounts: "账号", messaging: "消息", devices: "设备" },
   e2bTitle: "E2B",
   e2bHint: "云端沙箱：会话可以在里面干活，不用你自己的电脑。",
   e2bKeyField: "E2B API key",

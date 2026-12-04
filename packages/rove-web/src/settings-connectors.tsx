@@ -17,6 +17,7 @@ import { Button } from "./ui/button.tsx"
 import {
   BENTO,
   BENTO_HEAD,
+  BENTO_SPAN,
   BENTO_TITLE,
   CARD_HEAD,
   CARD_HEAD_TITLE,
@@ -267,7 +268,7 @@ export function GithubCard({ model }: { model: AppModel }) {
         {!rove && local?.status?.login && <DeviceFlow login={local.status.login} onCancel={() => void cancel(LOCAL)} />}
       </div>
       {(rove || !local?.status) && (
-        <section className="col-span-2 flex flex-col pt-4 w-narrow:col-span-1">
+        <section className={`${BENTO_SPAN} flex flex-col pt-4`}>
           <div className={BENTO_TITLE}>
             <h2 className={SETTINGS_GROUP_LABEL}>{c("machines")}</h2>
             {refreshing ? (
