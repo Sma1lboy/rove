@@ -175,9 +175,10 @@ export const THEME_SWATCH_DOTS = "mt-auto flex gap-0.75"
 export const THEME_SWATCH_DOT = "size-1 rounded-xs"
 export const THEME_CARD_NAME = "flex min-w-0 items-baseline gap-1.5 font-sans text-meta"
 
-export const BENTO = "grid grid-cols-2 gap-2.5 w-narrow:grid-cols-1"
+export const BENTO = "grid grid-cols-2 gap-2.5 @max-[40rem]:grid-cols-1 w-narrow:grid-cols-1"
+export const BENTO_SPAN = "col-span-2 @max-[40rem]:col-span-1 w-narrow:col-span-1"
 export const bentoCardClass = (wide = false): string =>
-  `flex min-w-0 flex-col gap-2.5 rounded-md border-hairline border-line bg-surface p-3.5 w-narrow:rounded-[12px] w-narrow:border-0 w-narrow:p-3 ${wide ? "col-span-2 w-narrow:col-span-1" : ""}`
+  `flex min-w-0 flex-col gap-2.5 rounded-md border-hairline border-line bg-surface p-3.5 w-narrow:rounded-[12px] w-narrow:border-0 w-narrow:p-3 ${wide ? BENTO_SPAN : ""}`
 export const BENTO_HEAD = "flex min-w-0 items-center gap-3"
 export const CARD_HEAD = "flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2"
 export const CARD_HEAD_TITLE = "flex min-w-0 grow basis-60 items-center gap-3"
