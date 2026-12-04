@@ -2,6 +2,7 @@ import { useEffect } from "react"
 import type { AppModel } from "./model.ts"
 import { useCrossTaskNotices } from "./notify.ts"
 import {
+  UI_FONT_SIZE,
   cssVars,
   fontFamilyFor,
   monoFontStack,
@@ -9,6 +10,7 @@ import {
   resolveFontFamily,
   sansFontStack,
   terminalFontFamily,
+  terminalFontSize,
   terminalFontStack,
   terminalTheme,
   themeFor,
@@ -75,6 +77,8 @@ export function usePrefsApply(model: AppModel): void {
     for (const key of ATTRS) root.dataset[key] = String(state.prefs[key])
     terminalTheme.set(palette ? xtermTheme(palette) : null)
     terminalFontFamily.set(monoFont ? terminalFontStack(monoFont) : null)
+    terminalFontSize.set(state.prefs.termFontSize)
+    root.style.setProperty("--fs-shift", `${state.prefs.uiFontSize - UI_FONT_SIZE}px`)
     let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
     if (!meta) {
       meta = document.createElement("meta")

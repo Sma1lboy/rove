@@ -86,7 +86,7 @@ export const FEEDBACK_BAR =
 export const SETTINGS_STATUS = "m-0 py-3 text-body text-muted"
 
 export const SETTINGS_INPUT = `${FIELD_FRAME} px-2.5 py-1.5 font-sans text-body`
-export const SETTINGS_NUMBER = `${SETTINGS_INPUT} w-24 text-right`
+export const SETTINGS_NUMBER = `${SETTINGS_INPUT} w-24 text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none`
 export const SETTINGS_FONT_WRAP = "relative flex w-56 min-w-0 items-center w-narrow:w-full"
 export const SETTINGS_FONT_INPUT = `${FIELD_FRAME} w-full py-1.5 pr-7 pl-2.5 font-sans text-body w-narrow:min-h-10 w-narrow:pr-9`
 export const SETTINGS_FONT_SAMPLE_MONO = "min-w-0 truncate font-mono text-meta text-ink"

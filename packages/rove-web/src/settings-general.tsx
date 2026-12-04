@@ -1,11 +1,9 @@
-import { useEffect, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
 import { ts } from "./settings-copy.ts"
-import { Choice, Group, Row, Toggle } from "./settings-rows.tsx"
-import { SETTINGS_NUMBER } from "./ui/settings.ts"
+import { Choice, Group, IntRow, Toggle } from "./settings-rows.tsx"
 
 const LANGUAGES = [
   { value: "en", label: "English" },
@@ -76,29 +74,16 @@ function ScrollbackRow({ client }: { client: BridgeClient }) {
   const state = usePrefs()
   const range = state.options.scrollbackRows
   const bounds = range && "min" in range ? range : { min: 100, max: 100000 }
-  const [draft, setDraft] = useState(String(state.prefs.scrollbackRows))
-  useEffect(() => setDraft(String(state.prefs.scrollbackRows)), [state.prefs.scrollbackRows])
-  const save = () => {
-    const rows = Number(draft)
-    if (draft.trim() === "" || !Number.isInteger(rows)) {
-      setDraft(String(state.prefs.scrollbackRows))
-      return
-    }
-    const clamped = Math.min(bounds.max, Math.max(bounds.min, rows))
-    if (clamped !== state.prefs.scrollbackRows) void setPref(client, "scrollbackRows", clamped)
-    else setDraft(String(clamped))
-  }
   return (
-    <Row settingId="general.scrollback" label={t("settings.general.scrollback")} hint={ts("general.scrollbackRowHint")}>
-      <input
-        className={SETTINGS_NUMBER}
-        inputMode="numeric"
-        value={draft}
-        aria-label={ts("general.scrollbackTitle")}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={save}
-        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-      />
-    </Row>
+    <IntRow
+      settingId="general.scrollback"
+      label={t("settings.general.scrollback")}
+      hint={ts("general.scrollbackRowHint")}
+      ariaLabel={ts("general.scrollbackTitle")}
+      value={state.prefs.scrollbackRows}
+      min={bounds.min}
+      max={bounds.max}
+      onCommit={(rows) => void setPref(client, "scrollbackRows", rows)}
+    />
   )
 }

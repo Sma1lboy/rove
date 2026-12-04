@@ -25,6 +25,8 @@ export interface Prefs {
   readonly sessionWave: boolean
   readonly monoFont: string
   readonly uiFont: string
+  readonly termFontSize: number
+  readonly uiFontSize: number
   readonly railSort: SortMode
   readonly railGroup: "project" | "state" | "latest"
   readonly railViews: WorkspaceViews
@@ -116,6 +118,8 @@ const DEFAULTS: Prefs = {
   sessionWave: true,
   monoFont: "",
   uiFont: "",
+  termFontSize: 13,
+  uiFontSize: 13,
   railSort: "recent",
   railGroup: "project",
   railViews: {},
