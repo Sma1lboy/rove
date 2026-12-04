@@ -9,21 +9,9 @@
   var detailSec = document.getElementById('detail');
   if (!grid) return;
 
-  var FIRST_PARTY_REPO = 'Sma1lboy/rove-plugins';
-  var SEED = [
-    { ref: 'Sma1lboy/rove-plugins/notify', name: 'notify', owner: 'Sma1lboy', firstParty: true,
-      desc: { en: 'Desktop or ntfy notifications when an agent finishes a turn or needs your input.', zh: '代理跑完一轮或需要你介入时，发桌面通知 / ntfy 推送。' } },
-    { ref: 'Sma1lboy/rove-plugins/github-start', name: 'github-start', owner: 'Sma1lboy', firstParty: true,
-      desc: { en: 'Start a Rove task straight from a GitHub issue or pull request.', zh: '直接从一个 GitHub issue 或 PR 起一个 Rove 任务。' } },
-    { ref: 'Sma1lboy/rove-plugins/worktree-include', name: 'worktree-include', owner: 'Sma1lboy', firstParty: true,
-      desc: { en: 'Copy gitignored files matching .worktreeinclude into every new worktree.', zh: '把 .worktreeinclude 匹配到的 gitignore 文件复制进每个新建的 worktree。' } },
-    { ref: 'Sma1lboy/rove-plugins/linear-start', name: 'linear-start', owner: 'Sma1lboy', firstParty: true,
-      desc: { en: 'Pick a Linear issue (fzf) and start a Rove task on its branch with the issue as the prompt.', zh: '用 fzf 选一个 Linear issue，在它的分支上起一个 Rove 任务，issue 内容作为首条提示词。' } },
-    { ref: 'Sma1lboy/rove-plugins/lazygit', name: 'lazygit', owner: 'Sma1lboy', firstParty: true,
-      desc: { en: 'Open lazygit on the task worktree as a terminal-tab pane in the running TUI.', zh: '在运行中的 TUI 里以终端 tab 面板打开任务 worktree 的 lazygit。' } },
-    { ref: 'Sma1lboy/rove-plugins/browser', name: 'browser', owner: 'Sma1lboy', firstParty: true,
-      desc: { en: 'A real Chromium browser rendered as terminal cells (carbonyl) in a pane tab.', zh: '真 Chromium 以终端字符渲染（carbonyl）跑在 pane tab 里。' } },
-  ];
+  var buildSec = document.getElementById('build');
+  var OFFICIAL = 'Sma1lboy';
+  var KIND = { mod: 'page', pages: 'page', panes: 'tab', actions: 'actions', events: 'events', engines: 'agent' };
 
   var items = [];
   var readmes = {};
@@ -35,7 +23,7 @@
     var sub = subdirOf(it);
     return 'https://github.com/' + repoOf(it) + (sub ? '/tree/HEAD/' + sub : '');
   }
-  function descOf(it) { return typeof it.desc === 'string' ? it.desc : (it.desc[ROVE_I18N.lang()] || it.desc.en); }
+  function descOf(it) { return it.desc || ''; }
   function starsOf(it) { return typeof it.stars === 'number' ? it.stars.toLocaleString() : '–'; }
 
   function relTime(iso) {
@@ -50,29 +38,26 @@
     } catch (e) { return days + 'd'; }
   }
 
-  function fromApi(r) {
-    return {
-      ref: r.full_name,
-      url: /^https:\/\/github\.com\//.test(r.html_url || '') ? r.html_url : 'https://github.com/' + r.full_name,
-      name: r.name,
-      owner: (r.owner && r.owner.login) || String(r.full_name || '').split('/')[0],
-      desc: r.description || '',
-      stars: r.stargazers_count,
-      lang: r.language,
-      pushed: r.pushed_at,
-      created: r.created_at,
-    };
+  function fromScan(m) {
+    var parts = m.ref.split('/');
+    return { ref: m.ref, name: m.name || parts[parts.length - 1], owner: parts[0], desc: m.description || '', needs: m.minRove, icon: m.icon, kinds: m.kinds || [], firstParty: parts[0] === OFFICIAL };
   }
 
   function ratingHtml(it) {
+    if (!it.stars) return '';
     var n = starsOf(it);
     return '<span class="rating" title="' + esc(n + ' ' + ROVE_I18N.t('mk.stars')) + '">★' + esc(n) + '</span>';
   }
 
+  function kindsOf(it) {
+    var seen = {};
+    return it.kinds.map(function (k) { return KIND[k]; }).filter(function (k) { return k && !seen[k] && (seen[k] = 1); })
+      .map(function (k) { return ROVE_I18N.t('kind.' + k); });
+  }
+
   function metaRow(it) {
-    var parts = [];
-    if (it.firstParty) parts.push(ROVE_I18N.t('mk.firstParty'));
-    if (it.lang) parts.push(it.lang);
+    var parts = kindsOf(it);
+    if (it.needs) parts.push(ROVE_I18N.t('mk.needs') + ' ' + it.needs + '+');
     if (it.pushed) parts.push(relTime(it.pushed));
     return parts.map(function (p) { return '<span>' + esc(p) + '</span>'; }).join('');
   }
@@ -80,19 +65,27 @@
   function card(it) {
     var cmd = 'rove plugin install ' + it.ref;
     var meta = metaRow(it);
-    return '<article class="card" data-ref="' + esc(it.ref) + '">' +
-      '<div class="card-top">' +
-        '<a class="card-name" href="#' + esc(it.ref) + '">' +
-          '<span class="owner">' + esc(it.owner) + '/</span>' + esc(it.name) + '</a>' +
-        ratingHtml(it) +
-      '</div>' +
-      '<p class="card-desc">' + esc(descOf(it)) + '</p>' +
-      (meta ? '<div class="card-meta">' + meta + '</div>' : '') +
-      '<button class="card-install" type="button" data-install="' + esc(cmd) + '" title="' + esc(ROVE_I18N.t('mk.copy')) + '">' +
-        '<span class="ps" aria-hidden="true">$</span><span class="cmd">' + esc(cmd) + '</span></button>' +
-    '</article>';
+    return '<article class="mk-card is-link" data-glow data-ref="' + esc(it.ref) + '">' +
+      '<div class="mk-art"><canvas data-fx data-icon="plug"' + (it.icon ? ' data-img="' + esc(it.icon) + '"' : '') + ' aria-hidden="true"></canvas>' +
+        '<span class="mk-kind' + (it.firstParty ? ' is-own' : '') + '">' + esc(ROVE_I18N.t(it.firstParty ? 'mk.firstParty' : 'mk.community')) + '</span></div>' +
+      '<div class="mk-body">' +
+        '<div class="card-top"><a class="mk-title" href="#' + esc(it.ref) + '">' + esc(it.name) + '</a>' + ratingHtml(it) + '</div>' +
+        '<p class="card-desc">' + esc(descOf(it)) + '</p>' +
+        (meta ? '<div class="card-meta">' + meta + '</div>' : '') +
+        '<button class="card-install" type="button" data-install="' + esc(cmd) + '" title="' + esc(ROVE_I18N.t('mk.copy')) + '">' +
+          '<span class="ps" aria-hidden="true">$</span><span class="cmd">' + esc(cmd) + '</span></button>' +
+      '</div></article>';
   }
 
+  function makeCard() {
+    return '<a class="mk-card is-make" data-glow href="#make">' +
+      '<div class="mk-art"><canvas data-fx data-icon="spark" aria-hidden="true"></canvas></div>' +
+      '<div class="mk-body"><span class="mk-title">' + esc(ROVE_I18N.t('make.card.t')) + '</span>' +
+        '<p class="card-desc">' + esc(ROVE_I18N.t('make.card.d')) + '</p>' +
+        '<span class="mk-go">' + esc(ROVE_I18N.t('make.card.go')) + '</span></div></a>';
+  }
+
+  var painted = false;
   function renderList() {
     var q = (qEl.value || '').trim().toLowerCase();
     var mode = sortEl.value;
@@ -103,12 +96,12 @@
     list.sort(function (a, b) {
       var av = key === 'stars' ? (a.stars || 0) : Date.parse(a[key] || 0) || 0;
       var bv = key === 'stars' ? (b.stars || 0) : Date.parse(b[key] || 0) || 0;
-      return bv - av || a.ref.localeCompare(b.ref);
+      return (b.firstParty ? 1 : 0) - (a.firstParty ? 1 : 0) || bv - av || a.ref.localeCompare(b.ref);
     });
     countEl.textContent = list.length + ' ' + ROVE_I18N.t(list.length === 1 ? 'mk.count1' : 'mk.count');
-    grid.innerHTML = list.length
-      ? list.map(card).join('')
-      : '<p class="empty">' + esc(ROVE_I18N.t('mk.none')) + '</p>';
+    grid.innerHTML = (list.length ? list.map(card).join('') : '<p class="empty">' + esc(ROVE_I18N.t('mk.none')) + '</p>') + makeCard();
+    window.RoveFx.scan(grid, painted);
+    painted = true;
   }
 
   function mdInline(src) {
@@ -192,12 +185,13 @@
   function detailHtml(it) {
     var cmd = 'rove plugin install ' + it.ref;
     var facts = [ratingHtml(it)];
-    if (it.firstParty) facts.push('<span>' + esc(ROVE_I18N.t('mk.firstParty')) + '</span>');
-    if (it.lang) facts.push('<span>' + esc(it.lang) + '</span>');
+    facts.push('<span>' + esc(ROVE_I18N.t(it.firstParty ? 'mk.firstParty' : 'mk.community')) + '</span>');
+    kindsOf(it).forEach(function (k) { facts.push('<span>' + esc(k) + '</span>'); });
+    if (it.needs) facts.push('<span>' + esc(ROVE_I18N.t('mk.needs') + ' ' + it.needs + '+') + '</span>');
     if (it.pushed) facts.push('<span>' + esc(ROVE_I18N.t('det.pushed')) + ' ' + esc(relTime(it.pushed)) + '</span>');
     facts.push('<a class="det-gh" href="' + esc(urlOf(it)) + '" target="_blank" rel="noopener">' + esc(ROVE_I18N.t('det.viewGithub')) + ' ↗</a>');
     return '<a class="det-back" href="#">' + esc(ROVE_I18N.t('det.back')) + '</a>' +
-      '<h2 class="det-name"><span class="owner">' + esc(it.owner) + '/</span>' + esc(it.name) + '</h2>' +
+      '<h2 class="det-name">' + esc(it.name) + '</h2>' +
       '<p class="det-desc">' + esc(descOf(it)) + '</p>' +
       '<div class="det-facts">' + facts.join('') + '</div>' +
       '<button class="card-install det-install" type="button" data-install="' + esc(cmd) + '" title="' + esc(ROVE_I18N.t('mk.copy')) + '">' +
@@ -209,16 +203,16 @@
 
   function showList() {
     detailSec.hidden = true;
-    headSec.hidden = false; listSec.hidden = false; pubSec.hidden = false;
+    headSec.hidden = false; listSec.hidden = false; pubSec.hidden = false; buildSec.hidden = false;
     document.title = ROVE_I18N.t('meta.title');
     renderList();
   }
 
   function showDetail(it) {
-    headSec.hidden = true; listSec.hidden = true; pubSec.hidden = true;
+    headSec.hidden = true; listSec.hidden = true; pubSec.hidden = true; buildSec.hidden = true;
     detailSec.hidden = false;
     detailSec.innerHTML = detailHtml(it);
-    document.title = it.owner + '/' + it.name + ' | Rove';
+    document.title = it.name + ' | Rove';
     loadReadme(it);
   }
 
@@ -236,7 +230,7 @@
 
   grid.addEventListener('click', function (e) {
     if (!e.target.closest || e.target.closest('.card-install') || e.target.closest('a')) return;
-    var art = e.target.closest('.card');
+    var art = e.target.closest('.mk-card[data-ref]');
     if (art) location.hash = art.getAttribute('data-ref');
   });
 
@@ -250,15 +244,13 @@
     setTimeout(function () { label.textContent = cmd; }, 1500);
   });
 
-  function seedNotice(key, isErr) {
-    var host = document.getElementById('disclaimer');
-    host.hidden = true;
+  function notice(key) {
     var n = document.createElement('p');
-    n.className = isErr ? 'notice err' : 'notice';
+    n.className = 'notice err';
     function say() { n.textContent = ROVE_I18N.t(key); }
     say();
     ROVE_I18N.onChange(say);
-    host.insertAdjacentElement('beforebegin', n);
+    grid.insertAdjacentElement('beforebegin', n);
   }
 
   function searchTopic(topic) {
@@ -268,22 +260,23 @@
       .catch(function () { return null; });
   }
 
-  searchTopic('rove-plugin')
+  fetch('/plugins.json')
+    .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+    .then(function (mods) {
+      items = mods.map(fromScan);
+      route(false);
+      return searchTopic('rove-plugin');
+    })
     .then(function (found) {
-      if (found === null) throw new Error('topic search failed');
-      var parent = null;
-      var community = found.map(fromApi).filter(function (r) {
-        if (r.ref !== FIRST_PARTY_REPO) return true;
-        parent = r;
-        return false;
+      if (!found) return;
+      found.forEach(function (r) {
+        var repo = String(r.full_name || '').toLowerCase();
+        items.forEach(function (it) {
+          if ((it.ref.toLowerCase() + '/').indexOf(repo + '/') !== 0) return;
+          it.stars = r.stargazers_count; it.pushed = r.pushed_at; it.created = r.created_at;
+        });
       });
-      if (parent) {
-        SEED.forEach(function (s) { s.stars = parent.stars; s.pushed = parent.pushed; s.created = parent.created; });
-      }
-      items = SEED.concat(community);
-      if (!found.length) seedNotice('mk.empty', false);
-      else if (!community.length) document.getElementById('disclaimer').hidden = true;
       route(false);
     })
-    .catch(function () { items = SEED; seedNotice('mk.offline', true); route(false); });
+    .catch(function () { notice('mk.offline'); route(false); });
 })();

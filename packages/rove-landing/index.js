@@ -46,7 +46,7 @@ var ROVE_I18N = (function () {
     'scene.splitAlt': 'Rove 终端动画演示：同一任务左右分屏，左侧 Claude Code 修改优惠券上限逻辑，右侧 Codex 审查 diff 并指出 NaN 和分位舍入两个问题，左侧随即一并修复。',
 
     'sheet.skip': '跳到正文',
-    'sheet.nav.docs': '文档', 'sheet.nav.plugins': '插件',
+    'sheet.nav.docs': '文档', 'sheet.nav.plugins': '模组',
     'sheet.nav.themes': '主题', 'sheet.nav.changelog': '更新日志', 'sheet.nav.github': 'GitHub',
 
     'can.h': '别家没有，或者没做全的',
@@ -119,7 +119,7 @@ var ROVE_I18N = (function () {
     'disp.run': '运行中',
     'disp.back': '已回报',
 
-    'footer.plugins': '插件', 'footer.themesLink': '主题', 'footer.changelog': '更新日志', 'footer.docs': '文档', 'footer.keybindings': '快捷键',
+    'footer.plugins': '模组', 'footer.themesLink': '主题', 'footer.changelog': '更新日志', 'footer.docs': '文档', 'footer.keybindings': '快捷键',
     'ga.copyright': '© 2026 Sma1lboy。MIT 许可。',
   };
   var en = {
@@ -169,7 +169,7 @@ var ROVE_I18N = (function () {
     'scene.splitAlt': 'Animated Rove terminal demo: one task split into two panes; Claude Code clamps coupon percentages on the left, Codex reviews the diff on the right and flags NaN input and cent rounding, and Claude Code fixes both.',
 
     'sheet.skip': 'Skip to content',
-    'sheet.nav.docs': 'Docs', 'sheet.nav.plugins': 'Plugins',
+    'sheet.nav.docs': 'Docs', 'sheet.nav.plugins': 'Mods',
     'sheet.nav.themes': 'Themes', 'sheet.nav.changelog': 'Changelog', 'sheet.nav.github': 'GitHub',
 
     'can.h': 'What you get that others leave out',
@@ -242,7 +242,7 @@ var ROVE_I18N = (function () {
     'disp.run': 'Running',
     'disp.back': 'Reported back',
 
-    'footer.plugins': 'Plugins', 'footer.themesLink': 'Themes', 'footer.changelog': 'Changelog', 'footer.docs': 'Docs', 'footer.keybindings': 'Keybindings',
+    'footer.plugins': 'Mods', 'footer.themesLink': 'Themes', 'footer.changelog': 'Changelog', 'footer.docs': 'Docs', 'footer.keybindings': 'Keybindings',
     'ga.copyright': '© 2026 Sma1lboy. MIT license.',
   };
   var dicts = { en: en, zh: zh };

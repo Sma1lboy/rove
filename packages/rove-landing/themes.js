@@ -1,14 +1,14 @@
 var ROVE_I18N = (function () {
   var zh = {
     'meta.title': 'Rove — 主题',
-    'meta.desc': '每个内置 Rove 主题都由它真实的配色文件渲染，另附如何编写并发布你自己的主题。一个主题就是一个 JSON 文件，没有需要挤进去的注册表。',
+    'meta.desc': 'Rove 的外观包和配色主题：外观包把整个界面重画一遍，配色主题只换颜色。都是一条命令安装，也可以让 agent 按一句话做一套。',
     'nav.docs': '文档',
-    'nav.plugins': '插件',
+    'nav.plugins': '模组',
     'nav.themes': '主题',
     'nav.changelog': '更新日志',
     'skip': '跳到正文',
-    'head.title': '内置三套，<span class="acc">另外十套</span>一条命令。',
-    'head.lede': '下面每一块面板都由真实的主题文件绘制——就是 Rove 启动时加载的那份 JSON，不是谁手工调色的截图。在 <code>设置 → General → Theme</code> 里挑内置的三套之一，其余的一条命令装上，或者自己写——一个主题就是一个 JSON 文件，没有需要挤进去的注册表。',
+    'head.title': '给 Rove <span class="acc">换一副样子</span>',
+    'head.lede': '外观包会把整个界面重画一遍：顶栏、每一行会话、右侧整栏。配色主题只换颜色。两种都是一条命令装上，也可以把想要的样子告诉 agent，让它当场做一套。',
     'sched.h': '全部主题',
     'sched.cap': '三套内置，十套托管',
     'sched.th.theme': '主题',
@@ -38,8 +38,18 @@ var ROVE_I18N = (function () {
     'note.kanagawa': '取自葛饰北斋的浪——墨蓝压在墨黑上，浅色侧是 lotus。',
     'note.solarized': '2011 年那个开创了精确终端配色的原版。深浅两侧共用同一组强调色。',
     'sec.hosted': '托管主题',
-    'sec.packages': '主题包',
-    'pkg.body': '主题包是一个文件夹形式的主题，除了配色，还给网页端带来布局和它自己的组件：会话行、右侧面板。终端里只画它的配色。复制命令运行即可，或者在网页端的 <code>设置 → 外观 → 主题</code> 里点一下安装。',
+    'looks.h': '外观包：把整个界面重画一遍',
+    'looks.sub': '外观包除了配色，还带着自己的布局和部件：顶栏、会话行、右侧面板都可以换成它自己的画法。它在网页端生效，终端里只用它的配色。',
+    'looks.say.h': '一句话做出来的',
+    'looks.say.p': '这两套没有安装包。它们是 agent 听到卡片上那句话之后当场写出来的，写完运行一条命令，开着的 Rove 自己就换了样子。',
+    'looks.inst.h': '现成的，一条命令装上',
+    'looks.inst.p': '复制卡片上的命令运行即可，也可以在网页端的 <code>设置 → 外观 → 主题</code> 里点一下安装。这份列表读自 Rove 仓库里的外观包目录，新增一套就会自动出现在这里。',
+    'looks.n.broadsheet': '老报纸',
+    'looks.c.broadsheet': '报头、带引导点的会话目录、大标题，右边一栏 Stop Press。',
+    'looks.s.broadsheet': '把 Rove 做成一份老报纸。',
+    'looks.n.cyberpunk': '赛博朋克',
+    'looks.c.cyberpunk': '顶上多一条状态栏，每个会话变成两行的卡片。',
+    'looks.s.cyberpunk': '把 Rove 做成赛博朋克。',
     'dl.body': '这些不装在二进制里，而是作为纯 JSON 托管在这——主题本来就只是这个。复制命令、运行、重启 Rove。其中几套在早先版本里是内置的；除了存放位置，它们没有任何变化。',
     'hosted.note': '点击文件名即可复制对应的安装命令。',
     'card.copy': '复制',
@@ -85,7 +95,7 @@ var ROVE_I18N = (function () {
     'route.d4': '主题出现在选择器里。',
     'copy.hint': '点击复制',
     'copy.done': '已复制',
-    'footer.plugins': '插件',
+    'footer.plugins': '模组',
     'footer.changelog': '更新日志',
     'footer.themedocs': '主题文档',
     'footer.keybindings': '快捷键',
@@ -93,14 +103,14 @@ var ROVE_I18N = (function () {
   };
   var en = {
     'meta.title': 'Rove: themes',
-    'meta.desc': 'Every bundled Rove theme, rendered from its real color file, plus how to write and publish your own. A theme is one JSON file; there is no registry to get into.',
+    'meta.desc': 'Looks and colour themes for Rove: an appearance package redraws the whole interface, a colour theme changes the colours. Install with one command, or have your agent make one from a sentence.',
     'nav.docs': 'Docs',
-    'nav.plugins': 'Plugins',
+    'nav.plugins': 'Mods',
     'nav.themes': 'Themes',
     'nav.changelog': 'Changelog',
     'skip': 'Skip to content',
-    'head.title': 'Three in the box, <span class="acc">ten more</span> a command away.',
-    'head.lede': 'Every panel below is drawn from a real theme file, the same JSON Rove loads at boot, not a screenshot someone re-tinted by hand. Pick one of the three bundled ones in <code>Settings → General → Theme</code>, install any of the rest with one command, or write your own. A theme is one JSON file, and there is no registry to get into.',
+    'head.title': 'Give Rove <span class="acc">another look</span>',
+    'head.lede': 'An appearance package redraws the whole interface: the top bar, every session row, the whole right side. A colour theme changes only the colours. Install either with one command, or tell your agent what you want and it makes one.',
     'sched.h': 'All themes',
     'sched.cap': '3 bundled, 10 hosted',
     'sched.th.theme': 'Theme',
@@ -130,8 +140,18 @@ var ROVE_I18N = (function () {
     'note.kanagawa': 'Inspired by Katsushika Hokusai\'s wave: ink blues over sumi black, lotus for light.',
     'note.solarized': 'The 2011 original that started precision terminal palettes. Both sides share one accent set.',
     'sec.hosted': 'Hosted themes',
-    'sec.packages': 'Theme packages',
-    'pkg.body': 'A theme package is a theme in a folder that also brings layout and its own components for the web client: session rows, the right panel. The terminal draws its colours. Copy the command and run it, or pick one under <code>Settings → Appearance → Theme</code> in the web client, where a click installs it.',
+    'looks.h': 'Appearance packages: the whole interface, redrawn',
+    'looks.sub': 'Besides colours, an appearance package brings its own layout and components: it can draw the top bar, the session rows and the right panel its own way. It applies in the web client; the terminal uses its colours only.',
+    'looks.say.h': 'Made from one sentence',
+    'looks.say.p': 'These two have no package to install. An agent wrote each one on the spot after hearing the sentence on its card, then ran one command, and the open Rove changed by itself.',
+    'looks.inst.h': 'Ready to install with one command',
+    'looks.inst.p': 'Copy the command on a card and run it, or pick one under <code>Settings → Appearance → Theme</code> in the web client. This list is read from the appearance packages in the Rove repository, so a new one shows up here by itself.',
+    'looks.n.broadsheet': 'Broadsheet',
+    'looks.c.broadsheet': 'A masthead, a session index with leader dots, a headline and a Stop Press column.',
+    'looks.s.broadsheet': 'Make Rove look like an old newspaper.',
+    'looks.n.cyberpunk': 'Cyberpunk',
+    'looks.c.cyberpunk': 'A status bar on top, and every session becomes a two-line card.',
+    'looks.s.cyberpunk': 'Make Rove look cyberpunk.',
     'dl.body': 'These live here as plain JSON instead of inside the binary, which is all a theme ever is. Copy the command, run it, restart Rove. Several of them shipped bundled in earlier versions; nothing changed about them except where they\'re stored.',
     'hosted.note': 'Click a file name to copy its install command.',
     'card.copy': 'Copy',
@@ -177,7 +197,7 @@ var ROVE_I18N = (function () {
     'route.d4': 'The theme is in the picker.',
     'copy.hint': 'click to copy',
     'copy.done': 'Copied',
-    'footer.plugins': 'Plugins',
+    'footer.plugins': 'Mods',
     'footer.changelog': 'Changelog',
     'footer.themedocs': 'Theme docs',
     'footer.keybindings': 'Keybindings',
@@ -258,34 +278,52 @@ document.querySelectorAll('.tc-cmd').forEach(bindInstallCopy);
     .then(function (packages) {
       packages.forEach(function (pkg) {
         var url = 'https://rove.run/themes/' + pkg.name + '.package.json';
-        var card = el('article', 'tcard');
-        card.appendChild(el('h3', 'tc-name', pkg.name));
-        card.appendChild(el('p', 'tc-note', pkg.description));
-        var preview = el('div', 'preview');
+        var card = el('article', 'mk-card look-card');
+        card.setAttribute('data-glow', '');
+        var art = el('button', 'mk-art look-art');
+        art.type = 'button';
+        art.setAttribute('aria-label', pkg.name);
         if (pkg.shot) {
-          var img = el('img', 'pkg-shot');
+          art.setAttribute('data-zoom', pkg.shot);
+          var img = el('img');
           img.src = pkg.shot;
-          img.alt = pkg.name + ' in the Rove web client';
+          img.alt = '';
           img.loading = 'lazy';
-          preview.appendChild(img);
+          art.appendChild(img);
         }
+        card.appendChild(art);
         var sw = el('div', 'sw');
         pkg.swatch.forEach(function (colour) { sw.appendChild(el('span')).style.background = colour; });
-        preview.appendChild(sw);
-        card.appendChild(preview);
+        card.appendChild(sw);
+        var body = el('div', 'mk-body');
+        body.appendChild(el('h3', 'tc-name', pkg.name));
+        body.appendChild(el('p', 'tc-note', pkg.description));
         var cmd = el('button', 'tc-cmd');
         cmd.type = 'button';
-        cmd.setAttribute('data-install', url);
-        cmd.title = 'rove theme add ' + url;
+        cmd.setAttribute('data-install', url + ' --use');
+        cmd.title = 'rove theme add ' + url + ' --use';
         cmd.appendChild(el('span', 'tc-cmd-t', pkg.name + '.package.json'));
         cmd.appendChild(el('span', 'tc-hint', ROVE_I18N.t('card.copy')));
         bindInstallCopy(cmd);
-        card.appendChild(cmd);
+        body.appendChild(cmd);
+        card.appendChild(body);
         grid.appendChild(card);
       });
       section.hidden = packages.length === 0;
     })
     .catch(function () {});
+})();
+
+(function () {
+  var zoom = document.getElementById('zoom');
+  if (!zoom || !zoom.showModal) return;
+  document.addEventListener('click', function (e) {
+    var art = e.target.closest && e.target.closest('[data-zoom]');
+    if (!art) return;
+    zoom.querySelector('img').src = art.getAttribute('data-zoom');
+    zoom.showModal();
+  });
+  zoom.addEventListener('click', function () { zoom.close(); });
 })();
 
 (function () {
