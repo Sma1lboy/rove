@@ -52,17 +52,30 @@ function fromObserved(observed: ObservedSlot, hook?: HookSlot): EffectiveActivit
   }
 }
 
+function fromScreen(screen: { readonly at: number }, hook?: HookSlot, observed?: ObservedSlot): EffectiveActivity {
+  const vendor = hook?.vendor ?? observed?.vendor
+  const session = hook?.session ?? observed?.session
+  return {
+    state: "permission_needed",
+    at: screen.at,
+    source: "screen",
+    ...(vendor ? { vendor } : {}),
+    ...(session ? { session } : {}),
+  }
+}
+
 export function recomputeTabActivity(
   slots: TabActivitySlots,
   now: number,
   correctHookRunningAfterMs: number = Number.POSITIVE_INFINITY,
 ): EffectiveActivity | undefined {
-  const { hook, observed } = slots
+  const { hook, observed, screen } = slots
   if (hook) {
     if (hook.state === "dead" && observed?.state === "running" && observed.at > hook.at) {
       return fromObserved(observed, hook)
     }
     if (STICKY_STATES.has(hook.state)) return fromHook(hook)
+    if (screen && screen.at >= hook.at) return fromScreen(screen, hook, observed)
     if (
       hook.state === "running" &&
       observed?.state === "idle" &&
@@ -73,14 +86,7 @@ export function recomputeTabActivity(
     }
     return fromHook(hook)
   }
-  if (slots.screen)
-    return {
-      state: "permission_needed",
-      at: slots.screen.at,
-      source: "screen",
-      vendor: observed?.vendor,
-      session: observed?.session,
-    }
+  if (screen) return fromScreen(screen, undefined, observed)
   if (observed) return fromObserved(observed)
   return undefined
 }
