@@ -52,9 +52,11 @@ are unchanged:
   shortcut, so `cmd+=` stays a split.
 
 Hold Command instead of Ctrl to open the direct-shortcut guide. A ctrl chord
-Rove no longer claims goes to the embedded terminal, so readline's `ctrl+w`
-and `ctrl+e` work there. The terminal TUI, the browser, and the desktop app
-on Linux and Windows keep the ctrl chords.
+Rove no longer claims on macOS goes to the embedded terminal, so readline's
+`ctrl+w` works there (`ctrl+e` is unbound on all platforms and reaches the
+embedded terminal everywhere; it stays a dialog key only on the New session
+page). The terminal TUI, the browser, and the desktop app on Linux and Windows
+keep the ctrl chords.
 
 ## Search actions
 
@@ -224,7 +226,7 @@ is active.
 | `d` | Remove session (with confirm) | | `x` | Worktrees page |
 | `gg` / `shift+g` | Top / bottom | | | |
 | `shift+p` | Pin / unpin session | | `right` | Focus the current engine pane |
-| `shift+m` | Enter reorder mode (scope-aware: tab / task) | | `t` | Cycle task sort (default → recent → attention → name) |
+| `shift+m` | Enter reorder mode (scope-aware: tab / task) | | `t` | Cycle sort (TUI: default → recent → attention → name; web adds `activity`) |
 
 Sidebar row verbs (`b`, `v`, `o`, `d`, `r`, `shift+p`, `shift+m`) act on the
 row under the cursor — the highlight `j`/`k` moves, which may differ from the

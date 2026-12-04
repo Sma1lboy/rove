@@ -33,16 +33,31 @@ the two share one token.
   `label` with no fallback.
 - Click a task or tab to open its terminal session, and type into it. That
   includes answering an engine's prompts.
-- Right-click a project, task or tab for the same menu the TUI has: new
+- Right-click a workspace, session or tab for the same menu the TUI has: new
   conversation, close tab, rename, rename branch, pin, set status, change
-  engine, copy the task ID, branch or path, land, delete.
-- Drag a project header up or down among projects, or a task among its
-  project's tasks (pinned and unpinned tasks stay in their own groups). The
-  other rows slide aside to show where it lands. The order is the daemon's, so
-  the TUI and phones follow. Only in the default sort, outside a search.
+  engine, copy the session ID, branch or path, land, delete. On a tab menu,
+  **Continue in another engine…** sits on the first level. An open menu accepts
+  letters: the key shown beside an entry runs it, and other letters jump to the
+  next matching entry. On a phone, bottom sheets drag from anywhere and dismiss
+  on a flick or downward drag.
+- Group and sort the rail globally in **Settings → Appearance → Session list**
+  (**By workspace**, **By state**, or **Latest activity**, a single
+  cross-workspace list where sessions slide to the top when their status
+  changes) and with the sort menu (**Latest activity**, **Newest first**,
+  **Needs you first**, **Name**, **Manual**). Each workspace header also has a
+  **Group and sort** button on desktop and phone that overrides only that
+  workspace (`None` or **By state** plus sort order) and syncs across devices
+  (`web.rail.views`).
+- Drag a workspace header up or down among workspaces, or a session among its
+  workspace's sessions (pinned and unpinned sessions stay in their own groups).
+  The other rows slide aside to show where it lands. The order is the daemon's,
+  so the TUI and phones follow. Dragging works in **Manual** (`default`) sort,
+  outside a search.
 - `+ New session` at the bottom of the rail, and `+` in the tab strip for a new
-  conversation. The first message is optional, as in the TUI's picker: without
-  one you get a plain engine (or shell) tab. A fork to new tasks needs one.
+  conversation. On desktop, opening Rove with no session selected shows the
+  **New session** page immediately so you can start typing. The first message is
+  optional, as in the TUI's picker: without one you get a plain engine (or
+  shell) tab. A fork to new sessions needs one.
 - Mods: while a mod's `[mod]` has a pane open, the rail lists that mod under
   its own name. Its page draws the same panes as the TUI's, and a button
   pressed here updates both ([PLUGIN-AUTHORING.md](PLUGIN-AUTHORING.md#mods)).
@@ -192,10 +207,24 @@ the two share one token.
   session prompt collapse into titled preview badges (fetched via the bridge),
   then expand back to full URLs when sent. Typing `@` in a prompt suggests
   saved snippets managed in **Settings → Snippets**.
-- Settings search, engine icons, and drag-to-order: Settings has a search box
-  that filters options across every section at once. In **Settings → Engines**,
-  upload a custom icon per engine (saved as `engineIcon.<id>` in `state.json`
-  and shared across browsers) and drag rows to reorder them (`engineOrder`).
+- Review diffs, PR checks, and Auto-fix CI: open **Diff** for scope switching,
+  base-ref comparison, ignore-whitespace, viewed tracking, inline notes, and
+  **ask in chat**, or open **Files** for expandable PR checks, inline job logs,
+  one-click PR prompts, and unattended **Auto-fix CI**. See
+  [Diff review and PR checks](REVIEW.md).
+- Side-panel browser, markup, and file previews: preview local dev servers (and
+  proxy host `localhost` ports over tunnels or the encrypted relay), draw pen,
+  box, or text annotations onto a page and send the screenshot straight to the
+  engine, and render Markdown, sandboxed HTML, SVG, images, and PDFs inline. See
+  [Side-panel browser and previews](BROWSER.md).
+- Settings search, appearance controls, engine icons, and drag-to-order:
+  Settings has a search box that filters options across every section at once.
+  In **Settings → Appearance**, pick **Session status** (`Icon and dots`,
+  `Engine icon`, `Dots only`), **Status shape** (`Dots` or `Dotted moon`), and
+  **New session wave**. In **Settings → Engines**, upload a custom icon per
+  engine (saved as `engineIcon.<id>` in `state.json` and shared across
+  browsers) and drag rows (or right-click Move to top / up / down) to reorder
+  them across every picker (`engineOrder`).
 - Paths on the computer (**Settings → General**): **Default shell** picks the
   program a new terminal starts (`terminal.shell`; the shells in `/etc/shells`
   are offered, blank follows your login shell) and **Custom worktree folder**
@@ -451,7 +480,7 @@ instead of asking for the link. A right password mints a new device token
 named `web-login-<date>-<time>` (UTC) and the page keeps it as it would a
 `#token=` link. Each login shows in `--list-devices`, and
 `--revoke-device <name>` signs that browser out. **Sign out** in Settings →
-General forgets the token in this browser and revokes it on the host, which also
+About forgets the token in this browser and revokes it on the host, which also
 closes any socket that device still holds — the page lands back on the sign-in
 screen instead of retrying with a dead token.
 
