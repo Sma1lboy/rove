@@ -68,8 +68,11 @@
     return '<svg class="d-cloud" viewBox="0 0 11.5 7.5" aria-hidden="true"><title>' + machine + '</title>' + CLOUD + '</svg>';
   }
 
+  var stage = document.getElementById('demoStage');
   function build() {
     root.removeAttribute('data-look');
+    stage.removeAttribute('data-phone');
+    document.getElementById('dChat').innerHTML = '';
     root.innerHTML =
       '<aside class="d-side">' +
         '<div class="d-brand"><b><em>[</em> rove <em>]</em></b><span>inbox <i id="dInbox">0</i></span></div>' +
@@ -249,6 +252,17 @@
         var box = document.getElementById(id);
         box.appendChild(el('div', cls, html));
         box.scrollTop = box.scrollHeight;
+      },
+      phone: function () { if (!dry) stage.setAttribute('data-phone', ''); },
+      phoneType: async function (text) {
+        var box = dry ? null : document.getElementById('dPhoneInput');
+        for (var i = 3; i < text.length + 3; i += 3) {
+          if (box) box.textContent = text.slice(0, i);
+          await kit.w(40);
+        }
+        await kit.w(400);
+        if (box) box.textContent = '';
+        kit.put('dChat', text, 'd-msg is-me');
       },
       look: function (name) {
         if (dry) return;

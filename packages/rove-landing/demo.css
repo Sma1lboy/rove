@@ -193,11 +193,25 @@
 .d-item.is-ok em{color:var(--d-ok)}
 .d-nav.is-new{animation:d-in .35s var(--ease) both,d-flash 1.4s ease-out both;border-radius:.45em}
 .d-body{flex:1 1 auto;min-height:0;overflow:hidden;font-family:var(--font-prose)}
-.d-main>.d-pane.d-phone{flex:0 0 21em;animation:d-in .35s var(--ease) both}
-.d-phone{border-radius:1.6em;border-color:var(--d-rule)}
-.d-phone header{justify-content:center;gap:.8em;padding-top:.8em}
-.d-phone header span{margin-left:0}
-.d-phone .d-body{display:flex;flex-direction:column;align-items:flex-start;gap:.7em;padding:1em .9em}
+.demo-stage{position:relative;container-type:inline-size}
+.demo-stage .appwin{transform-origin:right center;transition:transform .7s var(--ease)}
+.demo-stage[data-phone] .appwin{transform:scale(.75)}
+.demo-stage .demo-phone{
+  --d-ink:#EAE7DF; --d-ink-2:#A9A39A; --d-ink-3:#6E6C66; --d-line:#3A3835; --d-fill:#1D1D1B; --d-accent:#CC785C;
+  position:absolute;left:0;top:50%;width:22.5cqw;padding:.4cqw;border-radius:3.6cqw;font-size:1.05cqw;line-height:1.45;text-align:left;
+  opacity:0;transform:translate(-25%,-50%);transition:opacity .5s var(--ease),transform .7s var(--ease)
+}
+.demo-stage[data-phone] .demo-phone{opacity:1;transform:translateY(-50%)}
+.demo-phone .phone-screen{border:0;border-radius:3.2cqw;background:#141413;color:var(--d-ink)}
+.demo-phone .phone-screen::after{background:var(--d-ink-2)}
+.dp-island{flex:none;align-self:center;width:6.6cqw;height:1.9cqw;margin-top:.7cqw;border-radius:9em;background:#000}
+.demo-phone header{flex:none;padding:.7em 0;text-align:center;border-bottom:1px solid var(--d-line)}
+.dp-chat{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:.7em;padding:1em .9em}
+.dp-input{flex:none;display:flex;align-items:flex-end;gap:.6em;min-height:2.6em;margin:0 .8em 1.9em;padding:.45em .5em .45em .9em;border:1px solid var(--d-line);border-radius:1.3em}
+.dp-input i{flex:1;font-style:normal}
+.dp-input i:empty::before{content:"Message";color:var(--d-ink-3)}
+.dp-input b{flex:none;width:1.6em;height:1.6em;border-radius:50%;background:var(--d-line)}
+.dp-input i:not(:empty)+b{background:var(--d-accent)}
 .d-msg{max-width:92%;padding:.5em .8em;border-radius:1em 1em 1em .3em;background:#30302D;animation:d-in .35s var(--ease) both}
 .d-msg.is-me{align-self:flex-end;border-radius:1em 1em .3em 1em;background:var(--d-accent);color:#1A1917}
 .d-msg.is-note{padding:0 .3em;background:none;color:var(--d-ink-3);font-size:.92em}

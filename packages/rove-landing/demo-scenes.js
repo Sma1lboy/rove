@@ -188,9 +188,10 @@ window.RoveDemoScenes = {
         k.usage('Claude', 42); k.usage('Codex', 8);
         k.group('storefront');
         k.row({ id: 'x', title: 'Refund flow', status: 'done' });
-        k.panel({ cls: 'd-phone', id: 'dChat', title: 'Muse', sub: 'on your phone' });
-        await k.w(700);
-        k.put('dChat', 'Every morning, look on Facebook Marketplace for a used Mac mini near San Jose. Tell Rove when a price drops.', 'd-msg is-me');
+        await k.w(500);
+        k.phone();
+        await k.w(1000);
+        await k.phoneType('Every morning, look on Facebook Marketplace for a used Mac mini near San Jose. Tell Rove when a price drops.');
         await k.w(1300);
         k.put('dChat', 'Searching Facebook Marketplace…', 'd-msg is-note');
         await k.w(1300);
