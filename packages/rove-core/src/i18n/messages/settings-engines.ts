@@ -21,6 +21,7 @@ export const en = {
     },
     detail: {
       program: "Program",
+      icon: "Icon",
       command: "Command",
       signIn: "Sign-in",
       reporting: "Live status",
@@ -142,6 +143,7 @@ export const zh: typeof en = {
     },
     detail: {
       program: "程序",
+      icon: "图标",
       command: "命令",
       signIn: "登录",
       reporting: "实时状态",

@@ -1,5 +1,5 @@
 import { type EngineHealthTone, engineHealth } from "@sma1lboy/rove-core/engine/engine-health.ts"
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { ts } from "./settings-copy.ts"
 import { Button } from "./ui/button.tsx"
@@ -61,7 +61,7 @@ function hooksSentence(e: EngineSetting): string {
   }
 }
 
-export function EngineFacts({ engine: e }: { engine: EngineSetting }) {
+export function EngineFacts({ engine: e, children }: { engine: EngineSetting; children?: ReactNode }) {
   const program =
     e.binaryFound === true
       ? ts("engines.detail.programFound", { binary: e.binary, path: e.binaryPath ?? e.binary })
@@ -123,6 +123,7 @@ export function EngineFacts({ engine: e }: { engine: EngineSetting }) {
           </dd>
         </>
       ) : null}
+      {children}
     </dl>
   )
 }
