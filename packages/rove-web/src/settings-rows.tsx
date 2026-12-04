@@ -354,7 +354,7 @@ export function TextRow(props: {
             variant="row"
             aria-label={props.label}
             aria-haspopup="menu"
-            className="absolute top-1/2 right-7 grid size-5.5 -translate-y-1/2 place-items-center text-subtle hover:text-ink"
+            className={`absolute top-1/2 ${draft.length > 0 ? "right-7" : "right-2.5"} grid size-5.5 -translate-y-1/2 place-items-center text-subtle hover:text-ink`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => openSuggest(e.currentTarget)}
           >
