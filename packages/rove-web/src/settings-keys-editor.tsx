@@ -2,9 +2,11 @@ import { PREFIX_KEY_ID, type Recording, recordStroke } from "@sma1lboy/rove-clie
 import { editableBindings } from "@sma1lboy/rove-client/keys/editable-bindings.ts"
 import { groupBindings } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { recordSlotLabels } from "@sma1lboy/rove-client/keys/keymap-overrides.ts"
+import { macDesktopStoredChord } from "@sma1lboy/rove-client/keys/mac-desktop-keys.ts"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { chordCandidates } from "./chord.ts"
+import { MAC_DESKTOP } from "./desktop-browser.ts"
 import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { actionDesc, categoryName } from "./keymap-text.ts"
@@ -58,7 +60,9 @@ export function useBindingEditor(client: BridgeClient): BindingEditor {
       const step = recordStroke(now, chordCandidates(e), prefixStrokes)
       if (step.kind === "more") return setRecording(step.recording)
       setRecording(null)
-      if (step.kind === "done") void saveNow.current(now.id, { [step.mode]: step.keys })
+      if (step.kind !== "done") return
+      const shared = MAC_DESKTOP && step.mode === "direct" && now.id !== PREFIX_KEY_ID
+      void saveNow.current(now.id, { [step.mode]: shared ? step.keys.map(macDesktopStoredChord) : step.keys })
     }
     window.addEventListener("keydown", onKey, { capture: true })
     return () => window.removeEventListener("keydown", onKey, { capture: true })
