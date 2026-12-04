@@ -80,7 +80,7 @@ const GIT_REF = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,99}$/
 const EFFORT_LEVEL = /^[a-z0-9][a-z0-9-]{0,19}$/
 const ENGINE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
-const FOLDER = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$/
+const FOLDER = /^[A-Za-z0-9_.][A-Za-z0-9._-]{0,99}$/
 
 export function gitRef(args: Args, name: string): string {
   const v = args[name]
@@ -268,7 +268,7 @@ export function cloneUrl(args: Args, name = "url"): string {
 }
 
 export function cloneFolder(folder: string): string {
-  if (!FOLDER.test(folder) || folder === "." || folder === "..") {
+  if (!FOLDER.test(folder) || /^\.+$/.test(folder) || folder === ".git") {
     throw new BridgeError("BAD_ARGS", "folder must be one plain directory name")
   }
   return folder
