@@ -1,5 +1,7 @@
 # Create and edit
 
+Verbs for spawning new sessions with `rove api add` and updating their metadata, PR links, checklists, or themes.
+
 ## create
 
 - `add --repo PATH|REPO [--repo PATH|REPO …] [--clone] [--allow-fork] [--fork TASK_ID] [--workspace layerfs] [--workspace-on MACHINE] [--sandbox e2b] [--engine-there] [--parent ID | --no-parent] [--no-worktree [--handoff-from TAB] | --isolate-in LINK] [--title T] [--branch B] [--base-branch B] [--base-for REPO=REF …] [--worktree-name NAME] [--command CMD] [--model M] [--effort LEVEL] [--tier swift|standard|deep|auto] [--count N | --agents claude:2,codex:1] [--status S] [--pin] [--activate] [--no-dispatcher] [--require-report] [--expect-report] [--prompt TEXT | --prompt-file PATH | --start | --worktree-only]`: creates one or more sessions (alias `spawn-task`).

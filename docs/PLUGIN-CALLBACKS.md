@@ -1,5 +1,9 @@
 # Events and calling back into Rove
 
+Subscribe to async host events in `rove-plugin.toml` and call back into Rove through `$ROVE_BIN_PATH` or the daemon socket.
+
+![rove-daemon emits an async event without blocking the host, spawns the plugin command with ROVE_PLUGIN_EVENT_JSON, and the plugin optionally calls back via ROVE_BIN_PATH or ROVE_SOCKET_PATH](assets/reference/plugin-event-loop.svg)
+
 ## Event catalog
 
 Events are async observers; your command cannot block or alter what happened. The JSON envelope arrives in `ROVE_PLUGIN_EVENT_JSON`. Full schemas and engine coverage live in [Plugin events](PLUGIN-EVENTS.md).

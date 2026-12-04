@@ -1,5 +1,9 @@
 # daemon, doctor and reset
 
+Control the background daemon, diagnose environment issues with `rove doctor`, or stop all runtimes with `rove reset`.
+
+![TUI exits on ctrl+q while rove-daemon and rove pty-host keep running; rove daemon restart reloads only the daemon, and rove reset stops both daemon and PTY host](assets/reference/process-lifetimes.svg)
+
 ## daemon
 
 ```bash

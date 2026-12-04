@@ -2,6 +2,8 @@
 
 Edit bindings in **Settings → Keybindings** (`ctrl+a` `,`): press `enter` to record a key (press the prefix first to bind behind it), `backspace` to reset, or `x` to unbind. In the web and desktop apps, click a keycap to record, click `×` to remove it, or click **Reset**.
 
+![Settings → Keybindings with the prefix tap mode, ctrl+a command layer, and clickable shortcut rows for recording overrides](assets/reference/settings-keys.png)
+
 Changes write to `~/.rove/settings/keybindings.yaml` and reload live with no restart:
 
 ```yaml

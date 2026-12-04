@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 200" role="img" aria-label="Pressing ctrl+a arms the prefix for 5 seconds; pressing a bound key runs the command, while esc or timeout cancels it">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .skip { stroke: #c9675a } .skip-t { fill: #c9675a }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="80" width="118" height="40" rx="4"/>
+  <text x="75" y="105" text-anchor="middle">tap ctrl+a</text>
+  <path class="wire" d="M134,100 H204"/>
+  <rect class="box" x="204" y="72" width="164" height="56" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;2.4;2.4;1.2;1.2;2.4;2.4;1.2;1.2" keyTimes="0;0.12;0.24;0.28;0.5;0.62;0.74;0.78;1"/>
+  </rect>
+  <text x="286" y="96" text-anchor="middle">prefix armed</text>
+  <text x="286" y="116" text-anchor="middle">5s · guide open</text>
+  <path class="wire" d="M368,100 C418,100 418,40 468,40"/>
+  <path class="wire" d="M368,100 C418,100 418,160 468,160"/>
+  <text x="366" y="32">press i, /</text>
+  <text x="366" y="182">esc or 5s</text>
+  <rect class="box ok" x="468" y="20" width="236" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.38;0.42;0.5;0.55;1"/>
+  </rect>
+  <text class="ok-t" x="586" y="45" text-anchor="middle">action runs, disarms</text>
+  <rect class="box skip" x="468" y="140" width="236" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.88;0.92;0.98;1"/>
+  </rect>
+  <text class="skip-t" x="586" y="165" text-anchor="middle">cancelled, back to focus</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.4;1" path="M134,100 H204 M368,100 C418,100 418,40 468,40"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.45;0.5;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.5;0.9;1" path="M134,100 H204 M368,100 C418,100 418,160 468,160"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.49;0.5;0.95;1"/>
+  </circle>
+</svg>

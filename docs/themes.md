@@ -2,6 +2,8 @@
 
 A **theme** is one JSON file of colors. A **theme package** is a folder that adds layout rules, slot layouts, and custom React components. Both live in `~/.rove/themes/` and appear in the same picker.
 
+![Settings → Appearance showing Dark/Light/Auto mode, the four bundled themes, and hosted themes and packages from rove.run](assets/reference/settings-appearance.png)
+
 | Capability | TUI | Web and Desktop |
 |---|---|---|
 | Colors (`defs`, `theme`) | Yes | Yes |

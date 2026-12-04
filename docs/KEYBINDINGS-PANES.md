@@ -1,5 +1,7 @@
 # Keys by pane
 
+Default shortcuts scoped to each pane and workspace page, active only while that surface has focus.
+
 ## Sidebar and Files
 
 Bare letters work only while that pane has focus and no dialog or input is active.

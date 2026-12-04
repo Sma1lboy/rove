@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 264" role="img" aria-label="TUI exits on ctrl+q while rove-daemon and rove pty-host keep running; rove daemon restart reloads only the daemon, and rove reset stops both daemon and PTY host">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    .live { fill: none; stroke: #5fa777; stroke-width: 2.4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok-t { fill: #5fa777 }
+    .skip { fill: #c9675a }
+    .skip-t { fill: #c9675a }
+    .restart { fill: none; stroke: #c67b5c; stroke-width: 2 }
+    .dot { fill: #c67b5c }
+    .sweep { fill: none; stroke: #c67b5c; stroke-width: 1.2; stroke-dasharray: 2 3 }
+    @media (prefers-reduced-motion: reduce) { .dot, .sweep { display: none } }
+  </style>
+
+  <text x="296" y="22" text-anchor="middle">ctrl+q</text>
+  <text x="472" y="22" text-anchor="middle">daemon restart</text>
+  <text x="638" y="22" text-anchor="middle">rove reset</text>
+
+  <path class="wire" d="M296,34 V230"/>
+  <path class="wire" d="M472,34 V230"/>
+  <path class="wire" d="M638,34 V230"/>
+
+  <rect class="box" x="14" y="52" width="152" height="38" rx="4"/>
+  <text x="90" y="75" text-anchor="middle">TUI / web UI</text>
+  <path class="live" d="M184,71 H291"/>
+  <path class="wire" d="M301,71 H698"/>
+  <circle class="skip" cx="296" cy="71" r="4.5">
+    <animate attributeName="r" dur="9s" repeatCount="indefinite" values="4.5;4.5;7;4.5;4.5" keyTimes="0;0.2;0.25;0.34;1"/>
+  </circle>
+  <text class="skip-t" x="308" y="64">exits</text>
+
+  <rect class="box" x="14" y="116" width="152" height="38" rx="4"/>
+  <text x="90" y="139" text-anchor="middle">rove-daemon</text>
+  <path class="live" d="M184,135 H466"/>
+  <path class="live" d="M478,135 H633"/>
+  <circle class="restart" cx="472" cy="135" r="5">
+    <animate attributeName="r" dur="9s" repeatCount="indefinite" values="5;5;7.5;5;5" keyTimes="0;0.5;0.56;0.65;1"/>
+  </circle>
+  <circle class="skip" cx="638" cy="135" r="4.5">
+    <animate attributeName="r" dur="9s" repeatCount="indefinite" values="4.5;4.5;7;4.5;4.5" keyTimes="0;0.78;0.84;0.94;1"/>
+  </circle>
+  <text class="ok-t" x="308" y="127">stays alive</text>
+  <text x="484" y="127">restarts</text>
+  <text class="skip-t" x="650" y="127">stops</text>
+
+  <rect class="box" x="14" y="180" width="152" height="38" rx="4"/>
+  <text x="90" y="203" text-anchor="middle">rove pty-host</text>
+  <path class="live" d="M184,199 H633"/>
+  <circle class="skip" cx="638" cy="199" r="4.5">
+    <animate attributeName="r" dur="9s" repeatCount="indefinite" values="4.5;4.5;7;4.5;4.5" keyTimes="0;0.78;0.84;0.94;1"/>
+  </circle>
+  <text class="ok-t" x="308" y="191">sessions survive</text>
+  <text class="ok-t" x="484" y="191">survives</text>
+  <text class="skip-t" x="650" y="191">stops</text>
+
+  <text x="184" y="252">worktrees stay on disk after rove reset</text>
+
+  <line class="sweep" x1="184" y1="34" x2="184" y2="230">
+    <animate attributeName="x1" dur="9s" repeatCount="indefinite" values="184;296;296;472;472;638;638" keyTimes="0;0.22;0.32;0.54;0.64;0.82;1"/>
+    <animate attributeName="x2" dur="9s" repeatCount="indefinite" values="184;296;296;472;472;638;638" keyTimes="0;0.22;0.32;0.54;0.64;0.82;1"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0.7;0.7;0.7;0.7;0.7;0" keyTimes="0;0.04;0.32;0.54;0.64;0.92;1"/>
+  </line>
+  <circle class="dot" cx="184" cy="34" r="4.5">
+    <animate attributeName="cx" dur="9s" repeatCount="indefinite" values="184;296;296;472;472;638;638" keyTimes="0;0.22;0.32;0.54;0.64;0.82;1"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;1;1;1;1;1;0" keyTimes="0;0.04;0.32;0.54;0.64;0.92;1"/>
+  </circle>
+</svg>

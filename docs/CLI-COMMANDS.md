@@ -1,5 +1,7 @@
 # Command details
 
+Flags and usage for every top-level `rove` subcommand beyond `rove api` and daemon management.
+
 ## Managing projects
 
 ```bash

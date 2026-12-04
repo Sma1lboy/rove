@@ -1,5 +1,7 @@
 # Lifecycle and worktrees
 
+Verbs for publishing, landing, syncing, archiving, and deleting sessions, plus managing worktrees and checkpoints.
+
 ## lifecycle
 
 - `publish --task-id ID [--remote NAME]`: pushes branch (default `origin`) and opens or finds its GitHub PR (`{ branch, pushed, pr, prError? }`).

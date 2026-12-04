@@ -1,5 +1,7 @@
 # Custom engines, Claude plugin and per-repo init
 
+Register custom engine CLIs, switch between settings hooks and the Claude Code plugin, or commit per-repo worktree scripts under `.rove/`.
+
 ## Custom engines
 
 Built-in engines are `claude`, `codex`, `bob`, `copilot`, `kimi`, `pi`, and `omp` (plus 15 shipped contrib engines detected on `PATH`). Add any other CLI in **Settings → Engines → + Add engine** or in `state.json`:

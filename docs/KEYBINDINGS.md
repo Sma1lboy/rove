@@ -2,6 +2,8 @@
 
 Press `F1` inside Rove for the live keymap, including your overrides.
 
+![Pressing ctrl+a arms the prefix for 5 seconds; pressing a bound key runs the command, while esc or timeout cancels it](assets/reference/prefix-chord.svg)
+
 ## How keys work
 
 Keys follow three patterns, scoped either Rove-wide or to the focused pane:

@@ -1,5 +1,7 @@
 # Daemon and processes
 
+Diagnose wedged daemons, leaked orphan processes, home-path mismatches, and duplicate installations.
+
 ## The daemon, sidebar, or a terminal session looks wedged
 
 Run read-only diagnostics first:

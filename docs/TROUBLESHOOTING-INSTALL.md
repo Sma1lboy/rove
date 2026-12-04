@@ -1,5 +1,7 @@
 # Install and startup
 
+Fixes for missing or outdated Bun runtimes and startup rendering issues.
+
 ## `rove` exits with "no Bun was found" (or `env: bun: No such file or directory`)
 
 Rove runs on [Bun](https://bun.sh) ≥ 1.3.11. First launch offers to install Bun unless running without a TTY, in CI (`CI=true`), or with `ROVE_NO_BUN_BOOTSTRAP=1`.

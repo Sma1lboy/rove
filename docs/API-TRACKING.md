@@ -1,5 +1,7 @@
 # Issues, routines and GitHub
 
+Verbs for managing local Kanban issues, GitHub work items, scheduled or event-driven routines, and per-machine GitHub auth.
+
 ## issues
 
 Daemon-owned backlog; requires the Kanban mod (`rove plugin install kanban`, else `MOD_NOT_INSTALLED`). Statuses: `open`, `doing`, `hold`, `done` ([Work tracking](./WORK-TRACKING.md)).

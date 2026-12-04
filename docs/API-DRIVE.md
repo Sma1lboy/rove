@@ -1,5 +1,7 @@
 # Drive sessions
 
+Verbs for sending prompts, queuing turns, managing tabs and splits, driving the desktop browser, and reporting outcomes.
+
 - `send [--task-id ID] [--repo PATH] (--prompt TEXT | --prompt-file PATH) [--tab TAB] [--respawn] [--replace [--command CMD]] [--plain] [--allow-empty] [--expect-report] [--if-runnable] [--queue]`: pastes and submits a prompt unconditionally into a live engine tab.
   - **Target:** defaults to recorded `dispatcher` inside a Rove session (else active task outside one). `--repo PATH` starts a fresh session in that checkout (`newSession: true`). Archived tasks refuse with `TASK_ARCHIVED`; tabs at permission menus refuse with `AWAITING_PERMISSION`.
   - `--prompt-file PATH|-`: reads prompt without shell expansion.

@@ -1,5 +1,7 @@
 # Windows
 
+Fixes for Windows runtime prerequisites, DLL locks during updates, screen repaints, and engine probing.
+
 ## Windows opens Rove, but engine and terminal tabs never start
 
 Windows requires three runtimes: **Bun ≥ 1.3.11** (CLI/TUI), **Node.js** (Windows PTY host), and **Git for Windows** with Git Bash (shell for engines and `rove update`; WSL `bash.exe` is not used).
