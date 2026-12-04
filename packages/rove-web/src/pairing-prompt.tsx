@@ -92,7 +92,9 @@ export function PairingPrompt({ model }: { model: AppModel }) {
           <Fact term={t("pairing.device")}>{request.name ? `${request.name} · ${label}` : label}</Fact>
           <Fact term={t("pairing.app")}>{agent.app}</Fact>
           <Fact term={t("pairing.system")}>{agent.system}</Fact>
-          <Fact term={t("pairing.network")}>{t("pairing.relay")}</Fact>
+          <Fact term={t("pairing.network")}>
+            {[request.ip, request.place].filter(Boolean).join(" · ") || t("pairing.relay")}
+          </Fact>
           <Fact term={t("pairing.requested")}>{new Date(request.requestedAt).toLocaleTimeString()}</Fact>
         </dl>
         <div className={PAIR_ACTIONS}>

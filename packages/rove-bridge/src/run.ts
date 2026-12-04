@@ -38,7 +38,7 @@ import { NoticeFeed } from "./notices.ts"
 import { createBridgeApi } from "./ops/api.ts"
 import { machineStore } from "./ops/machines.ts"
 import { PREF_DEFS } from "./ops/prefs-defs.ts"
-import { type PairCodeSession, openPairCode } from "./pair-code.ts"
+import { type PairCodeSession, openPairCode, whereIs } from "./pair-code.ts"
 import { createPairingGate } from "./pairing-gate.ts"
 import { PanelFeed } from "./panels.ts"
 import { runPasswordAction } from "./password-cmd.ts"
@@ -377,6 +377,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     dispatches,
     deviceOf: (presented) => deviceOf(devicesPath, presented),
     pairingGate,
+    relayPeer: async () => (relay ? whereIs(relay) : {}),
     ...(opts.web ? { relayOrigin: () => relay?.server ?? DEFAULT_RELAY_SERVER } : {}),
     pairPhone: () => {
       if (!opts.web) throw new BridgeError("UNSUPPORTED", "phone pairing is for the browser client: run `rove --web`")

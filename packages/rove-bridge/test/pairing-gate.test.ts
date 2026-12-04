@@ -69,11 +69,12 @@ describe("pairing needs a yes at the computer", () => {
 
   test("a typed code hands over nothing until the computer allows it, then once", async () => {
     const { devicesPath, gate } = gateIn()
-    const first = (await (await answerClaim(claim(ID), gate, GRANT)).json()) as Record<string, unknown>
+    const where = async () => ({ ip: "203.0.113.7", place: "Shang\x9bhai" })
+    const first = (await (await answerClaim(claim(ID), gate, GRANT, where)).json()) as Record<string, unknown>
     expect(first).toEqual({ state: "pending", verify: first.verify, name: "Mac mini" })
 
     const [request] = gate.list()
-    expect(request?.name).toBe("studio")
+    expect(request).toMatchObject({ name: "studio", ip: "203.0.113.7", place: "Shanghai" })
     expect(gate.decide(request?.id ?? "", true)).toBe(true)
 
     const granted = (await (await answerClaim(claim(ID), gate, GRANT)).json()) as { token: string; code: string }

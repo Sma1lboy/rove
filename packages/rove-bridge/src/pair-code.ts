@@ -1,8 +1,9 @@
 import { randomInt } from "node:crypto"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
+import { deriveRoutingToken, sha256Hex } from "@hsinsekai-nanami/core"
 import { presentedToken } from "./auth.ts"
 import { computerName } from "./computer-name.ts"
-import type { PairingGate } from "./pairing-gate.ts"
+import type { PairingGate, Where } from "./pairing-gate.ts"
 import { PAIR_CODE_LENGTH, pairRoom } from "./protocol.ts"
 import type { BridgeDeps } from "./server-types.ts"
 
@@ -17,15 +18,37 @@ export interface PairGrant {
   readonly name: string
 }
 
-export async function answerClaim(req: Request, gate: PairingGate, grant: PairGrant): Promise<Response> {
+export async function whereIs(relay: { server: string; code: string }): Promise<Where> {
+  try {
+    const room = await sha256Hex(await deriveRoutingToken(relay.code))
+    const res = await fetch(`${relay.server}/peers?th=${room}`, { signal: AbortSignal.timeout(3000) })
+    const { peers } = (await res.json()) as { peers?: Where[] }
+    const [only, ...others] = peers ?? []
+    return only && others.length === 0 ? only : {}
+  } catch {
+    // silent-catch-ok: a relay without /peers, or one that is slow, just leaves the address out
+    return {}
+  }
+}
+
+export async function answerClaim(
+  req: Request,
+  gate: PairingGate,
+  grant: PairGrant,
+  where?: () => Promise<Where>,
+): Promise<Response> {
   if (req.method !== "POST" || new URL(req.url).pathname !== "/pair/claim") return new Response(null, { status: 404 })
   const raw: unknown = await req.json().catch(() => null)
   const body = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}
   if (typeof body.id !== "string" || !/^[0-9a-f]{32}$/.test(body.id)) return new Response(null, { status: 400 })
-  const reply = gate.claim(body.id, {
-    ...(typeof body.userAgent === "string" ? { userAgent: body.userAgent } : {}),
-    ...(typeof body.name === "string" ? { name: body.name } : {}),
-  })
+  const reply = gate.claim(
+    body.id,
+    {
+      ...(typeof body.userAgent === "string" ? { userAgent: body.userAgent } : {}),
+      ...(typeof body.name === "string" ? { name: body.name } : {}),
+    },
+    where,
+  )
   const headers = { "Cache-Control": "no-store" }
   if (reply.state === "approved") return Response.json({ state: "approved", token: reply.token, ...grant }, { headers })
   return Response.json({ ...reply, name: grant.name }, { headers })
@@ -56,7 +79,9 @@ export function openPairCode(opts: {
     port: 0,
     maxRequestBodySize: 4096,
     async fetch(req) {
-      const res = await answerClaim(req, opts.gate, opts.grant)
+      const res = await answerClaim(req, opts.gate, opts.grant, () =>
+        whereIs({ server: opts.grant.server, code: pairRoom(code) }),
+      )
       if (res.headers.get("content-type")?.includes("json")) {
         const state = ((await res.clone().json()) as { state?: string }).state
         if (state === "approved") setTimeout(stop, 5000)
@@ -82,9 +107,13 @@ export async function pairHello(req: Request, deps: BridgeDeps, gate: PairingGat
   if (!gate.awaiting(device)) return Response.json({ state: "approved" })
   const info: unknown = await req.json().catch(() => null)
   const body = info && typeof info === "object" ? (info as Record<string, unknown>) : {}
-  const reply = gate.hello(device, {
-    ...(typeof body.userAgent === "string" ? { userAgent: body.userAgent } : {}),
-    ...(typeof body.name === "string" ? { name: body.name } : {}),
-  })
+  const reply = gate.hello(
+    device,
+    {
+      ...(typeof body.userAgent === "string" ? { userAgent: body.userAgent } : {}),
+      ...(typeof body.name === "string" ? { name: body.name } : {}),
+    },
+    deps.relayPeer,
+  )
   return Response.json({ ...reply, computer: computerName() }, { headers: { "Cache-Control": "no-store" } })
 }

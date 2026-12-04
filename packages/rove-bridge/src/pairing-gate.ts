@@ -8,6 +8,11 @@ export interface PairingInfo {
   readonly name?: string
 }
 
+export interface Where {
+  readonly ip?: string
+  readonly place?: string
+}
+
 export type ClaimReply =
   | { readonly state: "pending"; readonly verify: string }
   | { readonly state: "approved"; readonly token: string; readonly device: string }
@@ -15,14 +20,17 @@ export type ClaimReply =
 
 export interface PairingGate {
   awaiting(device: string): boolean
-  hello(device: string, info: PairingInfo): { state: "pending"; verify: string }
-  claim(id: string, info: PairingInfo): ClaimReply
+  hello(device: string, info: PairingInfo, where?: () => Promise<Where>): { state: "pending"; verify: string }
+  claim(id: string, info: PairingInfo, where?: () => Promise<Where>): ClaimReply
   list(): readonly PairingRequest[]
   decide(id: string, allow: boolean): boolean
 }
 
 interface Entry extends PairingRequest {
   readonly device?: string
+  ip?: string
+  place?: string
+  located?: Promise<void>
   outcome?: ClaimReply
 }
 
@@ -34,7 +42,7 @@ export const verifyDigits = (seed: string): string =>
 
 const clean = (text: string | undefined, max: number): string =>
   [...(text ?? "")]
-    .filter((c) => c >= " " && c !== "\x7f")
+    .filter((c) => c >= " " && (c < "\x7f" || c > "\x9f"))
     .join("")
     .slice(0, max)
 
@@ -44,7 +52,7 @@ export function requestBox(request: PairingRequest): string[] {
     ["Device", request.name ? `${request.name} (${agent.device})` : agent.device],
     ["App", agent.app],
     ["System", agent.system],
-    ["Network", "through the relay, IP hidden"],
+    ["Network", [request.ip, request.place].filter(Boolean).join(" · ") || "through the relay, address unknown"],
     ["Requested", new Date(request.requestedAt).toLocaleTimeString()],
     ["Code", `${request.verify.slice(0, 3)} ${request.verify.slice(3)}`],
   ]
@@ -110,6 +118,7 @@ export function createPairingGate(opts: {
 
   const ask = async (id: string): Promise<void> => {
     const entry = entries.get(id)
+    await entry?.located
     if (!entry || !live(entry)) return
     for (const line of requestBox(entry)) opts.log(line)
     if (!opts.interactive) {
@@ -131,7 +140,13 @@ export function createPairingGate(opts: {
     }
   }
 
-  const open = (id: string, seed: string, info: PairingInfo, device?: string): Entry | null => {
+  const open = (
+    id: string,
+    seed: string,
+    info: PairingInfo,
+    device?: string,
+    where?: () => Promise<Where>,
+  ): Entry | null => {
     prune()
     const known = entries.get(id)
     if (known) return known
@@ -145,6 +160,10 @@ export function createPairingGate(opts: {
       verify: verifyDigits(seed),
       ...(device ? { device } : {}),
     }
+    entry.located = where?.().then((at) => {
+      entry.ip = clean(at.ip, 45)
+      entry.place = clean(at.place, 60)
+    })
     entries.set(id, entry)
     queue = queue.then(() => ask(id)).catch(() => {})
     return entry
@@ -152,12 +171,12 @@ export function createPairingGate(opts: {
 
   return {
     awaiting,
-    hello: (device, info) => {
+    hello: (device, info, where) => {
       const sha = listDevices(opts.devicesPath).find((d) => d.name === device)?.sha256 ?? device
-      return { state: "pending", verify: open(device, sha, info, device)?.verify ?? verifyDigits(sha) }
+      return { state: "pending", verify: open(device, sha, info, device, where)?.verify ?? verifyDigits(sha) }
     },
-    claim: (id, info) => {
-      const entry = open(`${CLAIM_PREFIX}${id}`, id, info)
+    claim: (id, info, where) => {
+      const entry = open(`${CLAIM_PREFIX}${id}`, id, info, undefined, where)
       if (!entry) return { state: "denied" }
       if (!entry.outcome) return { state: "pending", verify: entry.verify }
       entries.delete(entry.id)
@@ -165,10 +184,12 @@ export function createPairingGate(opts: {
     },
     list: () => {
       prune()
-      return [...entries.values()].filter(live).map(({ id, userAgent, name, requestedAt, verify }) => ({
+      return [...entries.values()].filter(live).map(({ id, userAgent, name, ip, place, requestedAt, verify }) => ({
         id,
         userAgent,
         ...(name ? { name } : {}),
+        ...(ip ? { ip } : {}),
+        ...(place ? { place } : {}),
         requestedAt,
         verify,
       }))

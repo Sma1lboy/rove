@@ -46,18 +46,31 @@ interface PhoneAtt {
   id: string | null
   pid: string
   deadline: number | null
+  ip?: string
+  place?: string
+}
+
+function whereOf(request: Request): { ip?: string; place?: string } {
+  const ip = request.headers.get("CF-Connecting-IP")
+  const cf = (request as { cf?: { city?: unknown; country?: unknown } }).cf
+  const place = [cf?.city, cf?.country].filter((part) => typeof part === "string" && part).join(", ")
+  return { ...(ip ? { ip } : {}), ...(place ? { place } : {}) }
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
-    const limited = url.pathname === "/agent" || url.pathname === "/inbox-agent" || url.pathname.startsWith("/c/")
+    const limited =
+      url.pathname === "/agent" ||
+      url.pathname === "/peers" ||
+      url.pathname === "/inbox-agent" ||
+      url.pathname.startsWith("/c/")
     if (env.CONNECTS && limited) {
       const ip = request.headers.get("CF-Connecting-IP") ?? "unknown"
       if (!(await env.CONNECTS.limit({ key: ip })).success) return new Response("too many connections", { status: 429 })
     }
 
-    if (url.pathname === "/agent") {
+    if (url.pathname === "/agent" || url.pathname === "/peers") {
       const th = url.searchParams.get("th") ?? ""
       if (!/^[0-9a-f]{64}$/.test(th)) return new Response("bad token hash", { status: 400 })
       const stub = env.RELAY_ROOM.get(env.RELAY_ROOM.idFromName(th))
@@ -87,8 +100,15 @@ export class RelayRoom implements DurableObject {
   }
 
   async fetch(request: Request): Promise<Response> {
-    if (request.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 })
     const url = new URL(request.url)
+    if (url.pathname === "/peers") {
+      const peers = this.#state.getWebSockets("phone").map((ws) => {
+        const { ip, place } = (ws.deserializeAttachment() as PhoneAtt | undefined) ?? {}
+        return { ip, place }
+      })
+      return Response.json({ peers }, { headers: { "Cache-Control": "no-store" } })
+    }
+    if (request.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 })
     if (await this.#overBudget()) return new Response("this pairing used its relay budget for today", { status: 429 })
     if (url.pathname.startsWith("/c/") && this.#state.getWebSockets("phone").length >= MAX_PHONES)
       return new Response("too many browsers on this pairing", { status: 429 })
@@ -99,8 +119,14 @@ export class RelayRoom implements DurableObject {
     } else if (url.pathname.startsWith("/c/")) {
       const agent = this.#agentSocket()
       const att: PhoneAtt = agent
-        ? { role: "phone", id: crypto.randomUUID(), pid: crypto.randomUUID(), deadline: null }
-        : { role: "phone", id: null, pid: crypto.randomUUID(), deadline: Date.now() + NO_AGENT_TIMEOUT_MS }
+        ? { role: "phone", id: crypto.randomUUID(), pid: crypto.randomUUID(), deadline: null, ...whereOf(request) }
+        : {
+            role: "phone",
+            id: null,
+            pid: crypto.randomUUID(),
+            deadline: Date.now() + NO_AGENT_TIMEOUT_MS,
+            ...whereOf(request),
+          }
       server.serializeAttachment(att)
       this.#state.acceptWebSocket(server, ["phone"])
       if (att.id && agent) {

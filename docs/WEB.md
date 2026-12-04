@@ -536,7 +536,7 @@ device's way in. Both last 15 minutes.
 **Nothing connects until you allow it on this computer.** Scanning the QR code
 or typing the code only sends a request. The Rove page on this computer then
 shows "Allow this device to connect?" with the device, its browser or app, its
-system, when it asked, and six digits; the waiting device shows the same six
+system, its IP address and city, when it asked, and six digits; the waiting device shows the same six
 digits, so you can tell your own request from someone else's. `rove --web`
 running in a terminal prints the same request and takes `y` there. **Don't
 allow** kills the request: a scanned link's token stops working, and a typed
@@ -548,15 +548,16 @@ without being asked.
 │  Device      Mac                           │
 │  App         Chrome 142                    │
 │  System      macOS                         │
-│  Network     through the relay, IP hidden  │
+│  Network     203.0.113.7 · Shanghai, CN    │
 │  Requested   10:54:52 PM                   │
 │  Code        552 777                       │
 ╰────────────────────────────────────────────╯
   Allow? [y/N]
 ```
 
-The request cannot show the device's IP address: the relay does not pass it
-on. Only this computer's own browser, or one that opened the `rove --web` link
+The address is what the relay saw the device connect from, so the device
+cannot make it up. It reads "through the relay, address unknown" when a second
+device is on the relay at that moment, or when the relay predates this. Only this computer's own browser, or one that opened the `rove --web` link
 or signed in with the password, can answer; a device paired this way cannot
 allow another one.
 

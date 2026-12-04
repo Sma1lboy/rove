@@ -365,6 +365,8 @@ export interface PairingRequest {
   readonly id: string
   readonly userAgent: string
   readonly name?: string
+  readonly ip?: string
+  readonly place?: string
   readonly requestedAt: string
   readonly verify: string
 }
