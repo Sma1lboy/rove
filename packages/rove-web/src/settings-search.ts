@@ -81,11 +81,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: t("prefs.languageHint"),
       keywords: ["language", "locale", "english", "chinese", "中文", "语言"],
     }),
-    item("general", "general.keyHints", ts("general.keyHintsShow"), {
-      groupLabel: gGeneralIface,
-      hint: t("settings.general.tuiKeyHints"),
-      keywords: ["keyboard", "hints", "shortcut", "status bar", "key hints"],
-    }),
     item("general", "general.tabStrip", t("settings.general.tabStrip"), {
       groupLabel: gGeneralIface,
       keywords: ["tab", "tab strip", "tabs", "标签栏"],
