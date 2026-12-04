@@ -12,6 +12,7 @@ const AGENT_SILENCE_MS = 90_000
 const DAILY_MESSAGES = 2000
 const DAILY_BYTES = 32 * 1024 ** 2
 const ACK_STATUSES = new Set([202, 401, 409, 413, 429, 503])
+const HEARTBEAT = JSON.stringify({ t: "hb" })
 
 const text = (body: string, status: number) => new Response(`${body}\n`, { status })
 const NOT_FOUND = () => text("not found", 404)
@@ -86,6 +87,7 @@ export class InboxRoom implements DurableObject {
 
   constructor(state: DurableObjectState, _env: InboxEnv) {
     this.#state = state
+    state.setWebSocketAutoResponse(new WebSocketRequestResponsePair(HEARTBEAT, HEARTBEAT))
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -99,7 +101,6 @@ export class InboxRoom implements DurableObject {
       }
       const [client, server] = Object.values(new WebSocketPair())
       this.#state.acceptWebSocket(server, ["agent"])
-      server.serializeAttachment({ seen: Date.now() })
       return new Response(null, { status: 101, webSocket: client })
     }
     if (url.pathname !== "/deliver") return NOT_FOUND()
@@ -130,14 +131,12 @@ export class InboxRoom implements DurableObject {
   }
 
   #alive(ws: WebSocket): boolean {
-    const attachment = ws.deserializeAttachment() as { seen?: number } | null
-    if (attachment?.seen === undefined) return true
-    return Date.now() - attachment.seen < AGENT_SILENCE_MS
+    const beat = this.#state.getWebSocketAutoResponseTimestamp(ws)
+    return !beat || Date.now() - beat.getTime() < AGENT_SILENCE_MS
   }
 
-  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+  async webSocketMessage(_ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     if (typeof message !== "string") return
-    ws.serializeAttachment({ seen: Date.now() })
     let msg: { t?: unknown; id?: unknown; status?: unknown }
     try {
       msg = JSON.parse(message)

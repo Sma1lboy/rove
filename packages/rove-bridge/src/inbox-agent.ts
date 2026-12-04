@@ -2,8 +2,8 @@ import type { BridgeApi } from "./ops/types.ts"
 
 const CHECK_MS = 30_000
 const MAX_BACKOFF_MS = 60_000
-const RECYCLE_MS = 5 * 60_000
-const HEARTBEAT_MS = 30_000
+const HEARTBEAT_MS = 15_000
+const HEARTBEAT = JSON.stringify({ t: "hb" })
 
 interface Target {
   readonly server: string
@@ -17,24 +17,38 @@ export function agentSocketUrl(target: Target): string {
   return url.toString()
 }
 
-export function startInboxAgent(api: Pick<BridgeApi, "rpc">, log: (line: string) => void): () => void {
+export function startInboxAgent(
+  api: Pick<BridgeApi, "rpc">,
+  log: (line: string) => void,
+  heartbeatMs = HEARTBEAT_MS,
+): () => void {
   let target: Target | null = null
   let socket: WebSocket | null = null
   let backoff = 1000
   let retry: ReturnType<typeof setTimeout> | null = null
   let stopped = false
-  let openedAt = 0
 
   const connect = () => {
     if (!target || stopped) return
     const ws = new WebSocket(agentSocketUrl(target))
     socket = ws
-    openedAt = Date.now()
+    let echoedAt = 0
     const beat = setInterval(() => {
-      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "hb" }))
-    }, HEARTBEAT_MS)
+      if (ws.readyState !== WebSocket.OPEN) return
+      if (echoedAt && Date.now() - echoedAt > heartbeatMs * 1.5) {
+        if (socket !== ws) return
+        log("[rove-bridge] inbox: the relay stopped answering heartbeats, reconnecting")
+        socket = null
+        clearInterval(beat)
+        ws.close()
+        connect()
+        return
+      }
+      ws.send(HEARTBEAT)
+    }, heartbeatMs)
     ws.onopen = () => {
       backoff = 1000
+      ws.send(HEARTBEAT)
     }
     ws.onmessage = (ev) => {
       let msg: { t?: unknown; id?: unknown; b?: unknown }
@@ -43,6 +57,7 @@ export function startInboxAgent(api: Pick<BridgeApi, "rpc">, log: (line: string)
       } catch {
         return
       }
+      if (msg.t === "hb") echoedAt = Date.now()
       if (msg.t !== "msg" || typeof msg.id !== "string" || typeof msg.b !== "string") return
       const id = msg.id
       api.rpc<{ status: number; reason: string }>("inbox.deliver", { body: msg.b }).then(
@@ -74,16 +89,7 @@ export function startInboxAgent(api: Pick<BridgeApi, "rpc">, log: (line: string)
     } catch {
       return
     }
-    if (next?.server === target?.server && next?.agentKey === target?.agentKey) {
-      if (socket && Date.now() - openedAt >= RECYCLE_MS) {
-        log("[rove-bridge] inbox: recycling the relay socket; a half-open one would swallow messages")
-        const stale = socket
-        socket = null
-        stale.close()
-        connect()
-      }
-      return
-    }
+    if (next?.server === target?.server && next?.agentKey === target?.agentKey) return
     target = next
     if (retry) clearTimeout(retry)
     const old = socket
