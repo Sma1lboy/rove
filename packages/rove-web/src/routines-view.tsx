@@ -11,7 +11,7 @@ import {
 import { useEffect, useRef, useState } from "react"
 import { ConfirmDialog } from "./dialogs.tsx"
 import { ChangeEngineDialog } from "./engine-dialog.tsx"
-import { useEngineIcons } from "./engine-icons.ts"
+import { useEngineIcons, useEnginesVersion } from "./engine-icons.ts"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
@@ -78,9 +78,11 @@ export function RoutinesView({ model }: { model: AppModel }) {
     }
   }, [c, tick])
 
+  const enginesVersion = useEnginesVersion()
   const [engineNames, setEngineNames] = useState<readonly EngineName[]>(
     () => lastReply<{ engines: EngineName[] }>(c, "engines.list")?.engines ?? [],
   )
+  // biome-ignore lint/correctness/useExhaustiveDependencies: enginesVersion only signals a refetch
   useEffect(
     () =>
       c.onOpen(() => {
@@ -88,7 +90,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
           .then((res) => setEngineNames(res.engines))
           .catch(() => {})
       }),
-    [c],
+    [c, enginesVersion],
   )
 
   const listed = reply?.automations ?? []

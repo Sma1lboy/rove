@@ -17,6 +17,7 @@ export const buttonClass = ({
 
 const VARIANT = {
   link: "link text-accent hover:underline",
+  linkDanger: "link text-error hover:underline",
   filled: buttonClass(),
   danger: buttonClass({ danger: true }),
   action: buttonClass({ secondary: true }),

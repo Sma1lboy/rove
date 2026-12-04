@@ -140,11 +140,14 @@ export const engCollapseClass = (open: boolean): string =>
   `col-span-full grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`
 export const ENG_COLLAPSE_INNER = "min-h-0 overflow-hidden"
 export const ENG_FACTS = "m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3.5 gap-y-1.5 text-meta leading-[1.5]"
+export const ENG_FACTS_RULED =
+  "m-0 grid grid-cols-[max-content_minmax(0,1fr)] text-meta leading-[1.5] *:border-t-hairline *:border-t-line *:py-2 [&>dt]:pr-3.5 [&>:nth-child(-n+2)]:border-t-0 [&>:nth-child(-n+2)]:pt-0"
 export const ENG_FACT_TERM = "text-subtle"
 export const engFactClass = (warn: boolean, quiet = false): string =>
   `m-0 wrap-anywhere ${warn ? "text-warning" : quiet ? "text-muted" : "text-ink"}`
 export const ENG_FACT_PATH = "font-mono"
 export const ENG_ACTIONS = "flex items-center gap-2"
+export const ENG_ACTION_END = "ml-auto"
 export const ENG_RENAME_INPUT = "flex-1 px-2 py-1.25"
 export const ENG_UPTODATE = "text-meta leading-[inherit] text-success"
 

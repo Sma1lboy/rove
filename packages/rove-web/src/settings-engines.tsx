@@ -21,6 +21,7 @@ import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import {
   ENG_ABOVE,
   ENG_ACTIONS,
+  ENG_ACTION_END,
   ENG_COLLAPSE_INNER,
   ENG_DETAIL_AREA,
   ENG_FACT_TERM,
@@ -65,7 +66,13 @@ export function EnginesSection({ model }: { model: AppModel }) {
     setOrder(next)
     void client
       .request("engine.setOrder", { ids: next })
-      .then(load, (e) => toast(errorText(e), "error"))
+      .then(
+        () => {
+          load()
+          engineIconsChanged()
+        },
+        (e) => toast(errorText(e), "error"),
+      )
       .finally(() => setOrder(null))
   }
   const drag = useEngineDrag(ids, () => setOpen(null), move)
@@ -224,7 +231,11 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
             {t("settings.engines.rename")}
           </Button>
           {e.custom || e.customized ? (
-            <Button variant="action" onClick={() => run("engine.reset", { id: e.id })}>
+            <Button
+              variant={e.custom ? "linkDanger" : "link"}
+              className={ENG_ACTION_END}
+              onClick={() => run("engine.reset", { id: e.id })}
+            >
               {e.custom ? t("settings.engines.remove") : t("settings.engines.reset")}
             </Button>
           ) : null}

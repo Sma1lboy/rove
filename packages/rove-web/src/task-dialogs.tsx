@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ChipRow } from "./chip-row.tsx"
+import { useEnginesVersion } from "./engine-icons.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { type ComposerEngine, defaultEngineId, offeredEngines } from "./new-session.ts"
@@ -44,7 +45,9 @@ export function useEngineChoice(model: AppModel, wanted?: string, avoidProtocol?
   })
   const [engines, setEngines] = useState<readonly EngineRow[]>(seed.offered)
   const [engine, setEngine] = useState(seed.engine)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: preselected once per dialog
+  const version = useEnginesVersion()
+  const picked = useRef(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: preselected once per dialog; version only signals a refetch
   useEffect(() => {
     return model.client.onOpen(() => {
       void requestRemembered<Reply>(model, "engines.list")
@@ -52,11 +55,17 @@ export function useEngineChoice(model: AppModel, wanted?: string, avoidProtocol?
           saveEngines(res.engines)
           const offered = offeredEngines(res.engines)
           setEngines(offered)
-          setEngine(pickEngine(offered, wanted ?? res.preferred, avoidProtocol))
+          const keep = picked.current
+          picked.current = true
+          setEngine((cur) =>
+            keep && offered.some((e) => e.id === cur)
+              ? cur
+              : pickEngine(offered, wanted ?? res.preferred, avoidProtocol),
+          )
         })
         .catch(() => {})
     })
-  }, [model])
+  }, [model, version])
   return { engines, engine, setEngine }
 }
 
