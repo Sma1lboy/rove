@@ -10,6 +10,7 @@ import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { menu } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import { Legend } from "./ui/legend.tsx"
 import {
   DIALOG_BODY,
@@ -96,7 +97,7 @@ function InboxDesk({ model }: { model: AppModel }) {
               className={`${GLYPH} ${badge && !done ? TONE_CLASS[badge.tone] : "text-subtle"}`}
               title={badge ? t(badge.stateKey) : undefined}
             >
-              {badge?.glyph}
+              {badge && <Mark is={badge.mark} />}
             </span>
             <span className={INBOX_TEXT}>
               <span className={INBOX_LABEL}>{card.label}</span>

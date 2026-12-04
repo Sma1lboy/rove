@@ -1,8 +1,10 @@
 import type { AttentionRow } from "rove-bridge/protocol"
 import type { Tone } from "./rail-glyphs.ts"
+import type { MarkName } from "./ui/glyph.tsx"
 
 export interface InboxBadge {
   readonly glyph: string
+  readonly mark: MarkName
   readonly tone: Tone
   readonly stateKey: string
 }
@@ -10,23 +12,23 @@ export interface InboxBadge {
 export function inboxBadge(state: string): InboxBadge {
   switch (state) {
     case "permission_needed":
-      return { glyph: "?", tone: "warning", stateKey: "inbox.state.needsInput" }
+      return { glyph: "?", mark: "question", tone: "warning", stateKey: "inbox.state.needsInput" }
     case "turn_complete":
-      return { glyph: "✓", tone: "success", stateKey: "inbox.state.done" }
+      return { glyph: "✓", mark: "check", tone: "success", stateKey: "inbox.state.done" }
     case "rate_limited":
-      return { glyph: "◷", tone: "warning", stateKey: "inbox.state.rateLimited" }
+      return { glyph: "◷", mark: "clock", tone: "warning", stateKey: "inbox.state.rateLimited" }
     case "dead":
-      return { glyph: "†", tone: "attention", stateKey: "inbox.state.dead" }
+      return { glyph: "†", mark: "dead", tone: "attention", stateKey: "inbox.state.dead" }
     case "restored":
-      return { glyph: "!", tone: "attention", stateKey: "inbox.state.restored" }
+      return { glyph: "!", mark: "alert", tone: "attention", stateKey: "inbox.state.restored" }
     case "decision_needed":
-      return { glyph: "?", tone: "warning", stateKey: "inbox.state.decision" }
+      return { glyph: "?", mark: "question", tone: "warning", stateKey: "inbox.state.decision" }
     case "routine_failed":
-      return { glyph: "↻", tone: "attention", stateKey: "inbox.state.routineFailed" }
+      return { glyph: "↻", mark: "retry", tone: "attention", stateKey: "inbox.state.routineFailed" }
     case "report_missing":
-      return { glyph: "!", tone: "warning", stateKey: "inbox.state.reportMissing" }
+      return { glyph: "!", mark: "alert", tone: "warning", stateKey: "inbox.state.reportMissing" }
     default:
-      return { glyph: "!", tone: "attention", stateKey: "inbox.state.error" }
+      return { glyph: "!", mark: "alert", tone: "attention", stateKey: "inbox.state.error" }
   }
 }
 

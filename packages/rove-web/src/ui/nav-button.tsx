@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 import { t } from "../i18n/index.ts"
 import { useNarrow } from "../layout.ts"
 import { GLASS_HOVER, PRESS, SQUARE, SQUARE_BAR, glass } from "./glass.ts"
+import { Mark } from "./glyph.tsx"
 import { DIALOG_CLOSE } from "./overlay.ts"
 
 export function GlassButton(props: {
@@ -101,7 +102,7 @@ export function DialogClose({ onClick }: { onClick: () => void }) {
   if (narrow) return <NavButton kind="close" label={label} onClick={onClick} />
   return (
     <button type="button" className={DIALOG_CLOSE} aria-label={label} title={label} onClick={onClick}>
-      ×
+      <Mark is="x" />
     </button>
   )
 }

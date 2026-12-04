@@ -24,6 +24,7 @@ import { useStore } from "./store.ts"
 import { closeDialog, dialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import { PHONE_LIST, PHONE_ROW, PhoneBar, PhoneGroup, PhoneTitle } from "./ui/phone.tsx"
 import {
   SETTINGS_BODY,
@@ -349,7 +350,7 @@ export function SettingsDialog({
             title={t("dialog.close")}
             onClick={closeDialog}
           >
-            ×
+            <Mark is="x" />
           </Button>
         )}
         {showList && (

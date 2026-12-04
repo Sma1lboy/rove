@@ -15,6 +15,7 @@ import { dialog, openNewSessionFrom, toast } from "./ui.ts"
 import { Button, buttonClass } from "./ui/button.tsx"
 import { CK_GLYPH } from "./ui/checks.ts"
 import { FIRST_RUN, FIRST_RUN_COLUMN } from "./ui/first-run.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { prefixHint, userKeys } from "./user-keys.ts"
 
 interface EngineChip {
@@ -140,7 +141,7 @@ export function WelcomePane({ model }: { model: AppModel }) {
               {checks.map((check) => (
                 <li key={check.id} className="flex min-h-7 items-center gap-2" data-check={check.id} data-ok={check.ok}>
                   <span className={`mono ${CK_GLYPH} ${check.ok ? "text-success" : "text-warning"}`} aria-hidden>
-                    {check.ok ? "✓" : "✗"}
+                    <Mark is={check.ok ? "check" : "x"} />
                   </span>
                   <span className={`min-w-0 flex-1 ${check.ok ? "text-subtle" : "text-ink"}`}>
                     {check.label}
@@ -169,7 +170,7 @@ export function WelcomePane({ model }: { model: AppModel }) {
                         className={`mono ${CK_GLYPH} ${connectors[id] ? "text-success" : "text-subtle"}`}
                         aria-hidden
                       >
-                        {connectors[id] ? "✓" : "·"}
+                        {connectors[id] ? <Mark is="check" /> : "·"}
                       </span>
                       <span className={`min-w-0 flex-1 ${connectors[id] ? "text-subtle" : "text-ink"}`}>
                         {t(`firstRun.${id}`)}

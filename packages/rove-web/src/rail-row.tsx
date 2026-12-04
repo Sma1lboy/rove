@@ -27,6 +27,7 @@ import { ownWorktree } from "./theme-package/slot-extras.ts"
 import { tc } from "./tui-copy.ts"
 import { Chevron } from "./ui/chevron.tsx"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import { GroupActions } from "./ui/project-actions.tsx"
 import { CHILD_INDENT, FOLD_OPEN, FOLD_TOGGLE, RAIL_CURSOR, guideClass, projectHead } from "./ui/rail.ts"
 import { CHIPS, ROW_TITLE_RAIL, ROW_TITLE_RUNNING, rowClass } from "./ui/row.ts"
@@ -153,10 +154,10 @@ export function RailRow(props: {
         {row.fold && <FoldToggle fold={row.fold} onToggle={props.onToggleFold} />}
         {task.kept && (
           <span className="text-accent" title={t("compare.kept")}>
-            ✓
+            <Mark is="check" />
           </span>
         )}
-        {task.pinned && <span className="text-subtle">▴</span>}
+        {task.pinned && <Mark is="pin" className="text-subtle" />}
         {task.startsAt && <StartsChip at={task.startsAt} />}
         <PrChip tasks={props.prTasks ?? [task]} onOpen={tip.hide} />
         {props.cloud && <CloudMark label={props.cloud} onOpen={tip.hide} />}

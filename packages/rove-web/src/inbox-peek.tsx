@@ -7,6 +7,7 @@ import { PEEK_LINES, type PeekTail, nextPeekTail } from "./inbox.ts"
 import type { AppModel } from "./model.ts"
 import { MENU_KEYS } from "./term-keys.ts"
 import { Button } from "./ui/button.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import { PEEK, PEEK_CHOICES, PEEK_FIELD, PEEK_QUESTION, PEEK_REPLY, PEEK_TAIL } from "./ui/inbox-peek.ts"
 
 const REFRESH_MS = 2000
@@ -103,7 +104,7 @@ export function InboxPeek(props: {
               title={option.detail}
               onClick={() => void run(() => answerGate(model, gate.id, { option: option.key }))}
             >
-              [ {option.key === gate.recommended ? "★ " : ""}
+              [ {option.key === gate.recommended && <Mark is="star" className="mr-1" />}
               {option.label} ]
             </Button>
           ))}

@@ -2,6 +2,7 @@ import type { ScreenBlock, ScreenMenu, ScreenPart } from "@sma1lboy/rove-core/ty
 import { Fragment, type ReactNode } from "react"
 import { type LiveInline, splitWords, useTyped } from "./screen-chat.ts"
 import { Button } from "./ui/button.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import * as s from "./ui/transcript.ts"
 
 function words(piece: LiveInline, offset: number): ReactNode {
@@ -134,7 +135,7 @@ function Block({ block, detail }: { block: ScreenBlock; detail?: ReactNode }) {
     return (
       <details className={s.LIVE_NOTE_FOLD} data-tp-part="live-note">
         <summary className={s.CHAT_FOLD_SUMMARY}>
-          <span className={s.CHAT_FOLD_CHEVRON}>›</span>
+          <Mark is="fold" className={s.CHAT_FOLD_CHEVRON} />
           {block.text}
         </summary>
         {detail}

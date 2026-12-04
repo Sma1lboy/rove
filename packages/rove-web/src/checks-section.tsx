@@ -17,13 +17,14 @@ import { lastReply, remember } from "./remembered.ts"
 import { Button } from "./ui/button.tsx"
 import { CK, CK_AGE, CK_GLYPH, CK_HEAD, CK_LOG, CK_NAME, CK_ROW, CK_TOGGLE } from "./ui/checks.ts"
 import { Chevron } from "./ui/chevron.tsx"
+import { Mark, type MarkName } from "./ui/glyph.tsx"
 import { TONE, type Tone } from "./ui/tone.ts"
 
-const GLYPH: Record<CheckState, { glyph: string; tone: Tone }> = {
-  pass: { glyph: "✓", tone: "success" },
-  fail: { glyph: "✗", tone: "attention" },
-  pending: { glyph: "●", tone: "warning" },
-  skipped: { glyph: "–", tone: "muted" },
+const GLYPH: Record<CheckState, { glyph: MarkName; tone: Tone }> = {
+  pass: { glyph: "check", tone: "success" },
+  fail: { glyph: "x", tone: "attention" },
+  pending: { glyph: "dot", tone: "warning" },
+  skipped: { glyph: "minus", tone: "muted" },
 }
 
 type LogView = { state: "loading" } | { state: "text"; text: string } | { state: "note"; text: string }
@@ -158,7 +159,9 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
           return (
             <div key={`${check.name}:${check.url}`} className="flex flex-col gap-0.5">
               <div className={CK_ROW}>
-                <span className={`${CK_GLYPH} ${TONE[tone]}`}>{glyph}</span>
+                <span className={`${CK_GLYPH} ${TONE[tone]}`}>
+                  <Mark is={glyph} />
+                </span>
                 <span className={CK_NAME} title={check.name}>
                   {check.name}
                 </span>

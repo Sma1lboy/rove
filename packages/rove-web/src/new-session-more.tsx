@@ -5,6 +5,7 @@ import { type AgentPlace, AgentPlaceMenu } from "./new-session-machine.tsx"
 import { ChipPopover } from "./new-session-menus.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import * as C from "./ui/composer.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { KICKER } from "./ui/text.ts"
 
 export function ComposerMore(props: {
@@ -17,18 +18,13 @@ export function ComposerMore(props: {
   const place = props.agentPlace
   if (!place && !props.onLater) return null
   return (
-    <ChipPopover
-      field="more"
-      title={t("newSession.more")}
-      label={<span aria-hidden="true">⋯</span>}
-      onClose={() => setView("root")}
-    >
+    <ChipPopover field="more" title={t("newSession.more")} label={<Mark is="more" />} onClose={() => setView("root")}>
       {(close) => {
         if (view === "later") {
           return (
             <div className={C.MENU}>
               <button type="button" className={`${C.HEADING} ${KICKER} text-muted`} onClick={() => setView("root")}>
-                ‹ {t("newSession.later")}
+                <Mark is="back" /> {t("newSession.later")}
               </button>
               <LaterField
                 onBack={() => setView("root")}

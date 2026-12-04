@@ -1,6 +1,7 @@
 import { formatBytes } from "@sma1lboy/rove-core/lib/format-bytes.ts"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
+import { Mark } from "./glyph.tsx"
 
 export interface Thumb {
   readonly id: string
@@ -40,7 +41,7 @@ function Item({ item, onRemove }: { item: Thumb; onRemove: (id: string) => void 
         className="absolute top-0.5 right-0.5 flex size-5 cursor-pointer items-center justify-center rounded-full border-hairline border-line bg-paper p-0 text-meta leading-none text-ink opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 touch:size-7 touch:opacity-100 touch:after:absolute touch:after:-inset-2 touch:after:content-['']"
         onClick={() => onRemove(item.id)}
       >
-        ×
+        <Mark is="x" />
       </button>
     </li>
   )

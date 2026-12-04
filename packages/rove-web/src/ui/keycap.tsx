@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { cn } from "./cn.ts"
+import { Mark } from "./glyph.tsx"
 
 const CAP =
   "group/cap relative inline-flex flex-none items-stretch rounded-sm border-hairline bg-surface font-mono text-meta has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-focus"
@@ -34,7 +35,7 @@ export function Keycap(props: {
           className={cn(REMOVE, !props.removeShown && "opacity-0")}
           onClick={props.onRemove}
         >
-          ×
+          <Mark is="x" />
         </button>
       )}
     </span>

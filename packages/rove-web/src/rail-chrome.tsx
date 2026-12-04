@@ -14,6 +14,7 @@ import { needsPerson } from "./rail-glyphs.ts"
 import { clampRailWidth, peekRail, railFolded, railPeek, railWidth } from "./rail-layout.ts"
 import { useStore } from "./store.ts"
 import { dragLayout } from "./ui.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { GlassButton } from "./ui/nav-button.tsx"
 import { ICON_BUTTON_DOT, RAIL_BAR, iconButton } from "./ui/panel.ts"
 import { PhoneBar } from "./ui/phone.tsx"
@@ -177,7 +178,9 @@ export function RecentRow({ title }: { title: string }) {
   useLocale()
   return (
     <button type="button" className={rowClass({})} onClick={enterWorkspace}>
-      <span className={`${GLYPH} font-bold text-accent`}>↩</span>
+      <span className={`${GLYPH} font-bold text-accent`}>
+        <Mark is="jump" />
+      </span>
       <span className={ROW_TITLE}>{tasksText("recentJump", { title })}</span>
     </button>
   )

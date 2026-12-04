@@ -4,6 +4,7 @@ import { ts } from "./settings-copy.ts"
 import type { WebSettingHit } from "./settings-search.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import {
   SETTINGS_BODY,
@@ -66,7 +67,7 @@ export function SettingsSearchField(props: {
             props.inputRef.current?.focus()
           }}
         >
-          ×
+          <Mark is="x" />
         </Button>
       )}
     </div>

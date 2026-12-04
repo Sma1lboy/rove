@@ -15,6 +15,7 @@ import { Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
 import { closeDialog, dialog, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Dots } from "./ui/dots.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import * as s from "./ui/transcript.ts"
 
 const LIVE_MS = 3000
@@ -155,7 +156,7 @@ function EntryView(props: {
       {entry.tools.length > 1 ? (
         <details className={s.CHAT_FOLD} open={props.show.open} data-tp-part="tools-fold">
           <summary className={s.CHAT_FOLD_SUMMARY} data-tp-part="tools-summary">
-            <span className={s.CHAT_FOLD_CHEVRON}>›</span>
+            <Mark is="fold" className={s.CHAT_FOLD_CHEVRON} />
             {t("transcript.tools", { count: entry.tools.length })}
             {bad > 0 && <span className={s.CHAT_TOOL_FAILED}>{t("transcript.toolsFailed", { count: bad })}</span>}
           </summary>

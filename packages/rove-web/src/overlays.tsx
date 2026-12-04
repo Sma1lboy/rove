@@ -5,6 +5,7 @@ import { useStore } from "./store.ts"
 import { type MenuItem, dialog, dismissToast, menu, menuKeyHit, toasts } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import {
   MENU_CHECK,
   MENU_SEP,
@@ -55,7 +56,7 @@ function MenuRow(props: {
         <Chevron right className={menuChevronClass(Boolean(props.selected || props.open))} />
       ) : item.checked ? (
         <span className={MENU_CHECK} aria-hidden>
-          ✓
+          <Mark is="check" />
         </span>
       ) : (
         item.key && <span className={menuKeyClass({ selected: props.selected, danger: item.danger })}>{item.key}</span>

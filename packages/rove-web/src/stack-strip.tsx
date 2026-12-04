@@ -7,6 +7,7 @@ import { type Stack, bottomUnmerged, isMerged, stackOf } from "./stack-data.ts"
 import { useStore } from "./store.ts"
 import { landFlow } from "./task-flows.tsx"
 import { Button } from "./ui/button.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import { PhoneStackLine } from "./ui/phone-stack-line.tsx"
 import { StatusDots } from "./ui/status-dots.tsx"
 
@@ -36,7 +37,7 @@ export function StackStrip({ model, taskId }: { model: AppModel; taskId: string 
       {bracket && "[ "}
       <StatusDots status={n.rowStatus} />
       <span className="max-w-48 truncate">{n.label || n.title}</span>
-      {isMerged(n) ? <span className="text-accent">✓</span> : n.pr?.number ? <span>PR</span> : null}
+      {isMerged(n) ? <Mark is="check" className="text-accent" /> : n.pr?.number ? <span>PR</span> : null}
       {bracket && "]"}
     </Button>
   )
@@ -44,7 +45,7 @@ export function StackStrip({ model, taskId }: { model: AppModel; taskId: string 
     n.id === taskId && stack.kids.length > 0 ? (
       <span key={n.id} className="flex flex-none items-center gap-x-3.5">
         {pill(n, bracket)}
-        <span className="text-subtle">←</span>
+        <Mark is="left" className="text-subtle" />
         <Group nodes={stack.kids} render={pill} />
       </span>
     ) : (
@@ -56,11 +57,15 @@ export function StackStrip({ model, taskId }: { model: AppModel; taskId: string 
       aria-label={t("compare.stackLabel")}
     >
       <div ref={scroller} className="flex min-w-0 flex-1 items-center gap-x-3.5 overflow-x-auto scrollbar-none">
-        {stack.base && <span className="flex-none text-subtle">{stack.base} ←</span>}
+        {stack.base && (
+          <span className="flex-none text-subtle">
+            {stack.base} <Mark is="left" />
+          </span>
+        )}
         {stack.path.map((n) => (
           <span key={n.id} className="flex flex-none items-center gap-x-3.5">
             {node(n, true)}
-            <span className="text-subtle">←</span>
+            <Mark is="left" className="text-subtle" />
           </span>
         ))}
         <Group nodes={stack.level} render={node} />

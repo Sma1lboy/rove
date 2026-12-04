@@ -20,6 +20,7 @@ import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { dialog } from "./ui.ts"
 import { EngineIcon } from "./ui/engine-icon.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import { ComputerSwitch, ExtensionsButton, PhoneGroupHead, PhoneStatusRow, RoutinesButton } from "./ui/phone-rows.tsx"
 import { CHILD_INDENT, guideClass, projectHead } from "./ui/rail.ts"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "./ui/sheet.tsx"
@@ -83,7 +84,7 @@ export function PhoneRailRow(props: RailRowProps) {
           {line.branch && <span className="min-w-0 truncate">{line.branch}</span>}
           {line.behind && <span className="flex-none tabular-nums">{line.behind}</span>}
           {row.fold?.collapsed && <span className="flex-none text-subtle">+{row.fold.count}</span>}
-          {task.pinned && <span className="flex-none text-subtle">▴</span>}
+          {task.pinned && <Mark is="pin" className="text-subtle" />}
           {props.cloud && <CloudMark label={props.cloud} />}
         </>
       }
