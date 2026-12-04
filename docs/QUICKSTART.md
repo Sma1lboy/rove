@@ -76,7 +76,7 @@ Press `ctrl+q`, then `n`, and create another managed session from the same base 
 
 ## Detach and return
 
-While an engine runs in another session, its sidebar mark spins, turns `●` when a turn finishes unread, and shows `!` when it needs you. Press `ctrl+a` `i` for the [Inbox](TUI.md#inbox), or `F7` to jump to the next item.
+While an engine runs in another session, its sidebar mark spins, turns `●` when a turn finishes unread, and shows `!` when it needs you. Press `ctrl+a` `i` for the [Inbox](TUI-INBOX.md), or `F7` to jump to the next item.
 
 Press `ctrl+q` twice to quit the TUI. Quitting or dropping SSH only detaches: running engines keep working while the host stays awake. Run `rove` again to reattach ([Sessions](SESSIONS.md)).
 
@@ -97,7 +97,7 @@ Claude Code users can install the plugin instead (includes skill and hooks):
 /plugin install rove@rove
 ```
 
-If you used Rove before installing the plugin, run `rove hook cleanup` once ([Claude Code plugin](CONFIGURATION.md#claude-code-plugin)).
+If you used Rove before installing the plugin, run `rove hook cleanup` once ([Claude Code plugin](CONFIGURATION-INTEGRATIONS.md#claude-code-plugin)).
 
 ## Fan out parallel attempts
 

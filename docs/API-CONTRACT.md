@@ -1,0 +1,123 @@
+# Output and error codes
+
+- **Success:** single JSON object on stdout, exit `0` (`--pretty` indents, `--envelope` wraps).
+- **Error:** `{ "error": { "message", "code", "hint"?, "nextCommandArgs"? } }` on stderr. Match on `code`, never `message`.
+- **Exit codes:** `0` success · `1` runtime/RPC error · `2` usage or flag error · `3` partial parallel round (`PARTIAL_FANOUT`) or `should-run` / `send --if-runnable` skip (payload still on stdout).
+- `rove api <verb> --help` prints verb usage and exits `0`.
+- Flag syntax: `--key value` or `--key=value`, bare booleans (`--force`) or explicit (`--pinned=false`). `spawn-task` aliases `add`.
+- Engines are chosen by `--command` (engine id from `engine-list` or a raw command line; see [Engines](./ENGINES-CUSTOM.md#engine-presets-and-protocols)).
+- Removed verbs (`fan-out`, `set-*`, `rename`, `pin`, `issue-set-status`, `routine-set-enabled`) return `UNKNOWN_VERB` with their replacement in `nextCommandArgs`.
+
+## Codes the CLI itself raises
+
+| Code | Raised when |
+|---|---|
+| `MISSING_VERB` | `rove api` called with no verb |
+| `BAD_VERB` | Unknown verb or `schema` target |
+| `UNKNOWN_VERB` | Removed verb (`nextCommandArgs` gives replacement) |
+| `MISSING_FLAG` | Required flag omitted |
+| `BAD_FLAG` | Unknown, invalid, or unparseable flag |
+| `BAD_TAB` | Invalid `--tab` (or `send --tab new`) |
+| `BAD_DAEMON` | Daemon unreachable or failed to start |
+| `DAEMON_VERSION_SKEW` | Daemon build lacks this verb |
+| `DAEMON_UNREACHABLE` | Daemon socket refused connection (safe to retry) |
+| `CLI_ONLY_VERB` | Streaming verb called over socket or bridge |
+| `UNKNOWN_MACHINE` | `--machine` names no registered machine |
+| `MACHINE_UNREACHABLE` | Remote machine unreachable over SSH |
+| `NO_REMOTE_CHECKOUT` | Remote machine has no checkout (pass `--clone`) |
+| `FORK_MATCH` | Remote checkout is a fork (pass `--allow-fork`) |
+| `NO_LOCAL_CHECKOUT` | Local repo id missing (pass `--clone` or path) |
+| `CLONE_FAILED` | `add --clone` failed during `git clone` |
+| `UNPUSHED_BASE` | `--base-branch` commits missing on remote |
+| `INBOUND_DENIED` | Remote machine inbound policy refused verb |
+| `PUSH_FAILED` | Branch push failed during `publish` or `land` |
+| `MACHINE_VERSION_SKEW` | Remote Rove predates forwarded verbs |
+| `MISSING_TARGET` | No `--task-id`, calling session, or active task |
+| `NO_REPLY_ADDRESS` | Bare `send` with no recorded `dispatcher` |
+| `NOT_RATE_LIMITED` | `resume-quota` on non-rate-limited task |
+| `MISSING_TEXT` | `row-token` without `--text` or `--clear` |
+| `TASK_NOT_FOUND` | Named task id not found |
+| `TAB_NOT_FOUND` | Named `--tab` missing or dead |
+| `TAB_COLLISION` | Newly allocated tab id already running |
+| `FILE_NOT_FOUND` | `tab-new --kind editor --file` missing |
+| `NO_EDITOR` | No configured or installed TTY editor found |
+| `PANE_NOT_FOUND` | Plugin pane not found on enabled plugins |
+| `TAB_NOT_SPLITTABLE` | `tab-split` on a non-terminal tab |
+| `LAST_LEAF` | `tab-split --action close` on sole pane |
+| `RESET_ENGINE` | `tab-split --action reset` on engine pane |
+| `TAB_NOT_REVIVABLE` | `tab-revive` on preview or viewport tab |
+| `RUN_NOT_FOUND` | `routine-respond --run` id unknown or pruned |
+| `RESPONSE_TOO_LARGE` | Summary or response exceeds 32,000 characters |
+| `DELIVERY_NOT_FOUND` | Delivery id unknown or pruned |
+| `GATE_NOT_FOUND` | Named gate id not found |
+| `GATE_NOT_OPEN` | Gate already answered or withdrawn |
+| `BAD_OPTION` | `gate-answer --option` not in gate options |
+| `NO_ENGINE_TAB` | Task has live tabs, none is an engine |
+| `NOT_A_REPO` | `--repo` invalid or non-repo with git-only flag |
+| `NOT_A_GIT_REPO` | Target path or extra repo is not a git repo |
+| `REPO_DUPLICATE` | Same repo root listed twice in `add` |
+| `TOO_MANY_REPOS` | More than 8 repos passed to `add` |
+| `REMOTE_EXTRA_UNSUPPORTED` | Multi-repo `add` includes a remote project |
+| `INVALID_BRANCH` | `--branch` failed `git check-ref-format` |
+| `REPO_UNRESOLVABLE` | Repository path gone or unreadable |
+| `NO_WORKTREE` | Task has no materialized worktree |
+| `BASE_CHECKOUT` | Target is the repo's primary checkout |
+| `CALLER_WORKTREE` | `delete` / `remove-worktree` run inside target |
+| `HISTORY_REQUIRED` | `--source history` on engine without history reader |
+| `HISTORY_UNREADABLE` | Engine history file could not be parsed |
+| `CURSOR_INVALID` | Malformed `--cursor` token |
+| `CURSOR_TASK_MISMATCH` | Cursor belongs to a different task |
+| `SOURCE_CHANGED` | Cursor source, session, or tab changed |
+| `TAB_RESTORED` | Frozen tab requires `--respawn` |
+| `NO_CONVERSATION` | Source tab holds no conversation yet |
+| `TAB_ALIVE` | `send --replace` on a still-running engine |
+| `NO_TRANSCRIPT` | Source engine keeps no readable transcript |
+| `ENGINE_NOT_RUNNING` | Tab dropped to shell (no live engine) |
+| `AWAITING_PERMISSION` | Target tab is showing a permission/question menu |
+| `ENGINE_PROBE_FAILED` | Process probe failed or timed out |
+| `DISPATCHER_UNREACHABLE` | Dispatcher tab and task have no live engine |
+| `NOT_DELIVERED` | Task created but prompt never reached engine |
+| `EMPTY_SUCCESS_REPORT` | Success report with 0 commits (pass `--allow-empty`) |
+| `SESSION_FAILED` | Engine session failed to start or write |
+| `ENGINE_LIMIT` | Launch would exceed `engine.maxLiveSessions` |
+| `ENGINE_ADMISSION_UNAVAILABLE` | PTY host predates atomic session admission |
+| `ENGINE_ADMISSION_BUSY` | Admission race; retry returned command |
+| `BAD_EFFORT` | Effort level unsupported by engine |
+| `BAD_MODEL` | Engine declares no model flag |
+| `CONFLICTING_FLAGS` | Mutually exclusive flags passed together |
+| `EMPTY_SESSION` | `add` without prompt, `--start`, or `--worktree-only` |
+| `REPO_HAS_NO_COMMITS` | Worktree/fork requested on unborn repo |
+| `SAME_PROJECT` | `update --project` names current project |
+| `CHILD_NOT_MOVABLE` | `update --project` on a child task |
+| `REMOTE_MOVE_UNSUPPORTED` | `update --project` across remote machine |
+| `HOME_NOT_A_PROJECT` | Home directory passed as `--repo` or `--project` |
+| `NOT_A_LINKED_REPO` | `--isolate-in` is not a top-level git symlink |
+| `REMOTE_PARENT_UNSUPPORTED` | Nesting across remote projects |
+| `PARENT_NOT_FOUND` | `--parent` id not found on this machine |
+| `PARENT_IS_SELF` | `--parent` names the task itself |
+| `PARENT_CYCLE` | `--parent` names a descendant task |
+| `PARENT_IN_GROUP` | `update --group` parent is inside that group |
+| `TASK_NOT_MOVABLE` | Cannot reparent or move a routine session |
+| `TIER_UNAVAILABLE` | Auto-routing tier missing or engine unready |
+| `PARTIAL_FANOUT` | Parallel round had at least one failure (exit 3) |
+| `SKIPPED` | `should-run` or `send --if-runnable` skipped (exit 3) |
+| `UNSUPPORTED` | `interrupt` on engine without interrupt sequence |
+| `WATCH_TIMEOUT` | `watch` hit `--timeout` before matching |
+| `DAEMON_GONE` | Daemon exited mid-`watch` |
+| `GITHUB_SIGNED_OUT` | `gh` has no github.com login on target |
+| `GITHUB_GH_MISSING` | `gh` CLI not installed on target |
+| `GITHUB_LOGIN_FAILED` | GitHub device flow or token login failed |
+| `GITHUB_LOGIN_CANCELLED` | Pending `github-login` cancelled |
+| `GITHUB_LOGOUT_FAILED` | `gh auth logout` failed |
+| `GITHUB_SYNC_FORWARDED` | `github-sync` refused from remote hub |
+| `GITHUB_APPLY_FORWARDED_ONLY` | `github-apply` called directly |
+| `MACHINE_UPDATE_FAILED` | Remote `rove update` or restart failed |
+| `MACHINE_UPDATE_FORWARDED` | `machine-update` refused from remote hub |
+| `DESKTOP_UNAVAILABLE` | `rove-desktop` browser IPC socket unavailable |
+| `BROWSER_ERROR` | Desktop browser IPC or CDP command failed |
+| `BROWSER_TIMEOUT` | Desktop browser command exceeded `--timeout` |
+| `TERMINAL_NOT_FOUND` | `theme-import` found no readable terminal config |
+| `THEME_EXISTS` | User theme already exists (pass `--force`) |
+| `BAD_THEME` | Theme name or schema invalid |
+
+`DELIVER_FAILED` and `CREATE_FAILED` appear inside `PARTIAL_FANOUT` payloads under `failures[].error.code`.
