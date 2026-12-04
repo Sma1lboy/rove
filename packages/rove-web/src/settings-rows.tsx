@@ -1,10 +1,12 @@
-import { type ReactNode, useCallback, useEffect, useId, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
+import { menu } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { Chevron } from "./ui/chevron.tsx"
 import { Segmented } from "./ui/segmented.tsx"
 import { Select } from "./ui/select.tsx"
 import {
@@ -183,31 +185,71 @@ export function IntRow(props: {
   onCommit: (next: number) => void
 }) {
   const [draft, setDraft] = useState(String(props.value))
-  useEffect(() => setDraft(String(props.value)), [props.value])
-  const parse = (raw: string) => (raw.trim() !== "" && Number.isInteger(Number(raw)) ? Number(raw) : null)
-  const save = () => {
-    const typed = parse(draft)
-    const next = typed === null ? props.value : Math.min(props.max, Math.max(props.min, typed))
-    if (next !== props.value) props.onCommit(next)
-    else setDraft(String(props.value))
+  const inputRef = useRef<HTMLInputElement>(null)
+  const shown = useRef(props.value)
+  const latest = useRef(props)
+  latest.current = props
+  useEffect(() => {
+    shown.current = props.value
+    setDraft(String(props.value))
+  }, [props.value])
+  const apply = useRef<(to: number) => void>(() => {})
+  apply.current = (to) => {
+    const { min, max, value, onCommit } = latest.current
+    const next = Math.min(max, Math.max(min, Math.round(to)))
+    shown.current = next
+    setDraft(String(next))
+    if (next !== value) onCommit(next)
   }
+  useEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      apply.current(shown.current + (e.deltaY < 0 ? 1 : -1))
+    }
+    el.addEventListener("wheel", onWheel, { passive: false })
+    return () => el.removeEventListener("wheel", onWheel)
+  }, [])
+  const parse = (raw: string) => (raw.trim() !== "" && Number.isInteger(Number(raw)) ? Number(raw) : null)
   return (
     <Row settingId={props.settingId} label={props.label} hint={props.hint}>
       <input
-        className={SETTINGS_NUMBER}
+        ref={inputRef}
+        className={`${SETTINGS_NUMBER} cursor-row-resize`}
         type={props.live ? "number" : undefined}
         min={props.min}
         max={props.max}
         inputMode="numeric"
         value={draft}
+        title={t("settings.general.dragToResize")}
         aria-label={props.ariaLabel ?? props.label}
         onChange={(e) => {
           setDraft(e.target.value)
           const typed = parse(e.target.value)
-          if (props.live && typed !== null && typed >= props.min && typed <= props.max && typed !== props.value)
-            props.onCommit(typed)
+          if (props.live && typed !== null && typed >= props.min && typed <= props.max) apply.current(typed)
         }}
-        onBlur={save}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return
+          const start = { y: e.clientY, value: shown.current }
+          const move = (ev: PointerEvent) => {
+            const dy = start.y - ev.clientY
+            if (Math.abs(dy) < 3) return
+            ev.preventDefault()
+            apply.current(start.value + Math.round(dy / 6))
+          }
+          const up = () => {
+            window.removeEventListener("pointermove", move)
+            window.removeEventListener("pointerup", up)
+          }
+          window.addEventListener("pointermove", move)
+          window.addEventListener("pointerup", up)
+        }}
+        onBlur={() => {
+          const typed = parse(draft)
+          if (typed === null) setDraft(String(props.value))
+          else apply.current(typed)
+        }}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
       />
     </Row>
@@ -223,28 +265,55 @@ export function TextRow(props: {
   value: string
   suggest?: readonly string[]
   sample?: (draft: string) => ReactNode
+  onPreview?: (next: string) => void
+  onRevert?: () => void
   onCommit: (next: string) => void
 }) {
-  const listId = useId()
   const [draft, setDraft] = useState(props.value)
+  const wrapRef = useRef<HTMLDivElement>(null)
   useEffect(() => setDraft(props.value), [props.value])
   const commit = (raw: string) => {
     const next = raw.trim()
     if (next !== props.value) props.onCommit(next)
-    else setDraft(props.value)
+    else {
+      setDraft(props.value)
+      props.onRevert?.()
+    }
+  }
+  const suggest = props.suggest ?? []
+  const openSuggest = (anchor: HTMLElement) => {
+    const box = (wrapRef.current ?? anchor).getBoundingClientRect()
+    menu.set({
+      x: box.left,
+      y: box.bottom + 4,
+      right: box.right,
+      minWidth: box.width,
+      start: Math.max(suggest.indexOf(draft), 0),
+      target: anchor,
+      items: suggest.map((value) => ({
+        label: value,
+        checked: value === draft,
+        run: () => {
+          setDraft(value)
+          commit(value)
+        },
+      })),
+    })
   }
   return (
     <Row settingId={props.settingId} label={props.label} hint={props.hint} sample={props.sample?.(draft)}>
-      <div className={SETTINGS_FONT_WRAP}>
+      <div ref={wrapRef} className={SETTINGS_FONT_WRAP}>
         <input
           className={SETTINGS_FONT_INPUT}
           value={draft}
           spellCheck={false}
           autoComplete="off"
-          list={props.suggest?.length ? listId : undefined}
           placeholder={props.placeholder}
           aria-label={props.label}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value)
+            props.onPreview?.(e.target.value.trim())
+          }}
           onBlur={() => commit(draft)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -253,15 +322,24 @@ export function TextRow(props: {
             } else if (e.key === "Escape" && draft !== props.value) {
               e.stopPropagation()
               setDraft(props.value)
+              props.onRevert?.()
+            } else if (e.key === "ArrowDown" && suggest.length > 0) {
+              e.preventDefault()
+              openSuggest(e.currentTarget)
             }
           }}
         />
-        {props.suggest && props.suggest.length > 0 && (
-          <datalist id={listId}>
-            {props.suggest.map((value) => (
-              <option key={value} value={value} />
-            ))}
-          </datalist>
+        {suggest.length > 0 && (
+          <Button
+            variant="row"
+            aria-label={props.label}
+            aria-haspopup="menu"
+            className="absolute top-1/2 right-7 grid size-5.5 -translate-y-1/2 place-items-center text-subtle hover:text-ink"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => openSuggest(e.currentTarget)}
+          >
+            <Chevron />
+          </Button>
         )}
         {draft.length > 0 && (
           <Button
