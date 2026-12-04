@@ -116,7 +116,10 @@ final class TabStateModel {
 
     func refresh(client: BridgeClient, taskId: String) async {
         // A bridge that predates `tab.states` leaves every tab quiet rather than failing the screen.
-        if let r = try? await client.request("tab.states", ["taskId": taskId], as: TabStatesResult.self) { states = r.tabs }
+        if let r = try? await client.request("tab.states", ["taskId": taskId], as: TabStatesResult.self),
+           r.tabs != states {
+            states = r.tabs
+        }
     }
 
     /// Per-tab activity changes do not always move the task's rolled-up row, so poll while visible.

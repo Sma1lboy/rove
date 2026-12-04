@@ -46,7 +46,8 @@ final class HeldPrompts {
     func load(session: TerminalSession) async {
         // A bridge older than the queue has no `queue.list`: nothing is ever held there.
         let all = (try? await session.client.request("queue.list", ["taskId": session.taskId], as: HeldPromptList.self))?.items
-        items = (all ?? []).filter { $0.tabId == session.tabId }
+        let next = (all ?? []).filter { $0.tabId == session.tabId }
+        if next != items { items = next }
     }
 
     func cancel(_ id: String, session: TerminalSession) async {

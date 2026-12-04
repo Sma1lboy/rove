@@ -47,6 +47,14 @@ struct WebShellView: UIViewRepresentable {
         config.userContentController.add(context.coordinator, name: "haptic")
         // The relay loader's "switch computer" on a failed connect (`relay-shell.ts`): this shell's computers sheet.
         config.userContentController.add(context.coordinator, name: "shell")
+        // A LAN `http://` page is no secure context, so WebKit leaves out `navigator.clipboard` and every Copy in
+        // the page throws; give it a `writeText` that lands on the iOS pasteboard. `read` (terminal paste) stays out.
+        config.userContentController.addUserScript(WKUserScript(source: """
+            if (!navigator.clipboard) Object.defineProperty(navigator, 'clipboard', { value: {
+              writeText: (text) => { window.webkit.messageHandlers.clipboard.postMessage(String(text)); return Promise.resolve(); },
+            } });
+            """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.userContentController.add(context.coordinator, name: "clipboard")
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
@@ -114,6 +122,9 @@ struct WebShellView: UIViewRepresentable {
                 message.webView?.underPageBackgroundColor = color
                 message.webView?.scrollView.backgroundColor = color
                 parent.onPage(color)
+            } else if message.name == "clipboard" {
+                // Only the page itself: the browser panel's frames are other people's sites.
+                if message.frameInfo.isMainFrame { UIPasteboard.general.string = body }
             } else if message.name == "shell" {
                 if body == "computers" { parent.onSwitch() }
                 else if body.hasPrefix("host:") { parent.onHost(String(body.dropFirst(5))) }
