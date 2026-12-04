@@ -88,6 +88,8 @@ export interface PluginManifest {
   readonly version: string
   readonly minRoveVersion: string
   readonly description?: string
+  /** An SVG inside the plugin root, drawn on the mod's card. */
+  readonly icon?: string
   readonly platforms?: readonly PluginPlatform[]
   readonly build: readonly PluginCommandSpec[]
   readonly startup: readonly PluginCommandSpec[]
@@ -200,6 +202,9 @@ function parseCanonicalPluginManifest(text: string): ParsedPluginManifest {
   const rawMinVersion = raw.min_rove_version
   const minRoveVersion = asString(rawMinVersion, "min_rove_version")
   const description = raw.description === undefined ? undefined : asString(raw.description, "description")
+  const icon = raw.icon === undefined ? undefined : asString(raw.icon, "icon")
+  if (icon !== undefined && (!/^[\w./-]+\.svg$/.test(icon) || icon.startsWith("/") || icon.split("/").includes("..")))
+    fail("icon must be an .svg path inside the plugin")
   const platforms = asPlatforms(raw.platforms, "platforms")
   if (!platforms) warnings.push("no top-level `platforms` declared; assuming the plugin runs everywhere")
 
@@ -412,6 +417,7 @@ function parseCanonicalPluginManifest(text: string): ParsedPluginManifest {
       version,
       minRoveVersion,
       description,
+      icon,
       platforms,
       build,
       startup,

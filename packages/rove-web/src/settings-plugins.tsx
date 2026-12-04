@@ -16,6 +16,7 @@ export interface PluginRow {
   readonly id: string
   readonly name?: string
   readonly description?: string
+  readonly icon?: string
   readonly declares?: unknown
   readonly version?: string
   readonly enabled: boolean

@@ -29,6 +29,16 @@ command = ["bun", "notify.ts"]
 `
 
 describe("parsePluginManifest", () => {
+  it("takes an icon inside the plugin and refuses one outside it", () => {
+    expect(
+      parsePluginManifest(`${VALID}`.replace('name = "Notify"', 'name = "Notify"\nicon = "art/icon.svg"')).manifest
+        .icon,
+    ).toBe("art/icon.svg")
+    expect(() =>
+      parsePluginManifest(VALID.replace('name = "Notify"', 'name = "Notify"\nicon = "../secret.svg"')),
+    ).toThrow("icon must be an .svg path inside the plugin")
+  })
+
   it("parses a full manifest", () => {
     const { manifest, warnings } = parsePluginManifest(VALID)
     expect(manifest.id).toBe("example.notify")

@@ -11,6 +11,7 @@ function plugin(overrides: Partial<PluginRowView>): PluginRowView {
     id: "example.plugin",
     name: "Example",
     description: "",
+    icon: "",
     version: "1.0.0",
     enabled: true,
     linked: false,

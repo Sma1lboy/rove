@@ -137,6 +137,7 @@ name = "Example"
 version = "0.1.0"
 min_rove_version = "0.8.24"      # install refuses older Rove versions
 description = "…"                # optional
+icon = "icon.svg"                # optional; an SVG in the plugin, under 32 KB, drawn on the mod's card
 platforms = ["macos", "linux", "windows"] # optional; item-level override
 
 [[build]]                        # runs at GitHub install (after preview confirm), cwd = checkout

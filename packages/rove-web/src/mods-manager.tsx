@@ -14,6 +14,7 @@ import {
   MOD_CARD_DESC,
   MOD_CARD_FOOT,
   MOD_CARD_HEAD,
+  MOD_CARD_ICON,
   MOD_CARD_MARK,
   MOD_CARD_META,
   MOD_CARD_NAME,
@@ -41,6 +42,7 @@ function ModCard(props: {
   name: string
   meta: string
   description: string
+  icon?: string
   on: boolean
   onFlip: () => void
   foot?: ReactNode
@@ -48,9 +50,13 @@ function ModCard(props: {
   return (
     <article className={MOD_CARD}>
       <div className={MOD_CARD_HEAD}>
-        <span className={MOD_CARD_MARK} aria-hidden="true">
-          {monogram(props.name)}
-        </span>
+        {props.icon ? (
+          <img className={MOD_CARD_ICON} src={props.icon} alt="" />
+        ) : (
+          <span className={MOD_CARD_MARK} aria-hidden="true">
+            {monogram(props.name)}
+          </span>
+        )}
         <div className={MOD_CARD_TEXT}>
           <span className={MOD_CARD_NAME} title={props.name}>
             {props.name}
@@ -119,6 +125,7 @@ export function ModsManager({ model }: { model: AppModel }) {
                 name={p.name ?? p.id}
                 meta={pluginMeta(p)}
                 description={p.declares === null ? t("mods.manage.unreadable") : (p.description ?? "")}
+                icon={p.icon}
                 on={p.enabled}
                 onFlip={() => setPluginEnabled(model, p, reload)}
                 foot={

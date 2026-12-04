@@ -1,4 +1,5 @@
 import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs"
+import { join } from "node:path"
 import { reloadPluginEngines } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
 import { updatePluginRegistry } from "@sma1lboy/rove-core/state/plugin-registry.ts"
 import {
@@ -35,6 +36,8 @@ export interface PluginRowView {
   readonly id: string
   readonly name: string
   readonly description: string
+  /** The manifest's icon as a data URL, or "". */
+  readonly icon: string
   readonly version: string
   readonly enabled: boolean
   readonly linked: boolean
@@ -61,6 +64,7 @@ function builtInRowView(info: BuiltInPluginInfo): PluginRowView {
     id: info.id,
     name: info.id,
     description: info.description,
+    icon: "",
     version: "",
     enabled: info.enabled,
     linked: false,
@@ -104,6 +108,17 @@ export function parseLastRun(logText: string | null): PluginLastRun | null {
   return null
 }
 
+const ICON_MAX_BYTES = 32 * 1024
+
+function iconDataUrl(path: string): string {
+  try {
+    if (statSync(path).size > ICON_MAX_BYTES) return ""
+    return `data:image/svg+xml;base64,${readFileSync(path).toString("base64")}`
+  } catch {
+    return ""
+  }
+}
+
 export function pluginRowView(
   outdated: ReadonlySet<string>,
   entry: PluginRegistryEntry,
@@ -115,6 +130,7 @@ export function pluginRowView(
   let declares: PluginDeclares | null = null
   let name = entry.id
   let description = ""
+  let icon = ""
   let settings: readonly PluginSettingRowView[] = []
   let platformOk = true
   let hooksDeclared = false
@@ -123,6 +139,7 @@ export function pluginRowView(
       const { manifest } = parsePluginManifest(manifestText)
       name = manifest.name
       description = manifest.description ?? ""
+      icon = manifest.icon ? iconDataUrl(join(entry.root, manifest.icon)) : ""
       declares = {
         actions: manifest.actions.length,
         events: manifest.events.length,
@@ -141,6 +158,7 @@ export function pluginRowView(
     id: entry.id,
     name,
     description,
+    icon,
     version: entry.version,
     enabled: entry.enabled,
     linked: entry.source.kind === "link",
