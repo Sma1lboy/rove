@@ -29,6 +29,7 @@ interface PluginDeclares {
   readonly panes: number
   readonly engines: number
   readonly pages: number
+  readonly mod: boolean
 }
 
 export interface PluginRowView {
@@ -61,7 +62,7 @@ function builtInRowView(info: BuiltInPluginInfo): PluginRowView {
     enabled: info.enabled,
     linked: false,
     source: info.description,
-    declares: { actions: 0, events: 0, panes: 0, engines: 0, pages: info.pages },
+    declares: { actions: 0, events: 0, panes: 0, engines: 0, pages: info.pages, mod: false },
     platformOk: true,
     hooksDeclared: false,
     lastRun: null,
@@ -121,6 +122,7 @@ export function pluginRowView(
         panes: manifest.panes.length,
         engines: manifest.engines.length,
         pages: manifest.pages.length,
+        mod: manifest.mod !== undefined,
       }
       hooksDeclared = manifest.actions.length + manifest.events.length + manifest.startup.length > 0
       platformOk = supportsPlatform({}, manifest, currentPluginPlatform())

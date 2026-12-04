@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process"
 import { type PluginRowView, readPluginRows, setPluginEnabled } from "@sma1lboy/rove-client/lib/plugins-core.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { FEEDBACK_KINDS, isFeedbackKind } from "@sma1lboy/rove-core/lib/feedback.ts"
@@ -17,6 +18,15 @@ import { bool, flag, optText, tabId, taskId, text } from "./args.ts"
 import type { OpTable } from "./types.ts"
 
 const PLUGIN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+
+function runRove(argv: readonly string[]): void {
+  const bin = process.env.ROVE_BIN_PATH ?? "rove"
+  const res = spawnSync(bin, argv, { encoding: "utf8", timeout: 180_000 })
+  if (res.status !== 0) {
+    const reason = (res.stderr || res.stdout || res.error?.message || "failed").trim().split("\n").slice(-1)[0]
+    throw new BridgeError("PLUGIN_FAILED", reason ?? "failed")
+  }
+}
 
 export interface SettingsDeps {
   readonly usage: UsageStore
@@ -115,6 +125,32 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
         const enabled = bool(args, "enabled")
         deps.setPluginEnabled(id, enabled)
         return { id, enabled }
+      },
+    },
+    "plugin.install": {
+      kind: "write",
+      destructive: true,
+      wraps: "`rove plugin install <owner/repo> --yes` (GitHub spec; the CLI clones, builds and registers it)",
+      async run(args) {
+        const spec = text(args, "spec", 200)
+        if (!/^[\w.-]+\/[\w.-]+(\/[\w./-]+)?$/.test(spec)) {
+          throw new BridgeError("BAD_ARGS", `${spec} is not an owner/repo spec`)
+        }
+        runRove(["plugin", "install", spec, "--yes"])
+        return { spec }
+      },
+    },
+    "plugin.uninstall": {
+      kind: "write",
+      destructive: true,
+      wraps: "`rove plugin uninstall <id>` (unregisters and removes the managed checkout; config/state kept)",
+      async run(args) {
+        const id = text(args, "id", 64)
+        if (!PLUGIN_ID.test(id) || !deps.pluginIds().includes(id)) {
+          throw new BridgeError("BAD_ARGS", `${id} is not an installed plugin`)
+        }
+        runRove(["plugin", "uninstall", id])
+        return { id }
       },
     },
     "builtinMods.list": {

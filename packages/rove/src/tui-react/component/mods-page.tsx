@@ -118,12 +118,19 @@ function ModTree(props: TreeProps): ReactNode {
   )
 }
 
-export function ModsPage(props: { orchestrator: RemoteOrchestrator; focused: boolean; onClose: () => void }) {
+export function ModsPage(props: {
+  orchestrator: RemoteOrchestrator
+  focused: boolean
+  onClose: () => void
+  plugin?: string
+}) {
   const { theme } = useTheme()
   const t = useT()
   const dims = useTerminalSize()
   const notif = useNotifications()
-  const panes = useAccessor(props.orchestrator.modPanesSignal())
+  const panes = useAccessor(props.orchestrator.modPanesSignal()).filter(
+    (pane) => props.plugin === undefined || pane.plugin === props.plugin,
+  )
   const controls = modControls(panes)
   const [rawCursor, setCursor] = useState<ModControlRef | null>(null)
   const cursor = resolveModCursor(controls, rawCursor)

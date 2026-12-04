@@ -4,6 +4,7 @@ import { IssuesView } from "./issues-view.tsx"
 import { KanbanView } from "./kanban-view.tsx"
 import { openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
+import { ModsManager } from "./mods-manager.tsx"
 import { ModsView } from "./mods-view.tsx"
 import { startNewTask } from "./new-session-view.tsx"
 import { useCopy } from "./pages-kit.ts"
@@ -33,15 +34,39 @@ const NAV: readonly NavItem[] = [
 export function usePageNav(model: AppModel): { id: string; label: string; active: boolean; onOpen: () => void }[] {
   const { nav } = useCopy()
   const open = useStore(page)
-  const hasMods = useStore(model.mods).length > 0
+  const focus = useStore(model.modFocus)
   const installed = useStore(model.installedMods)
+  const modPlugins = useStore(model.modPlugins)
   const shown = NAV.filter((item) => !item.mod || installed.has(item.mod))
-  return [...shown, ...(hasMods ? [MODS_NAV] : [])].map((item) => ({
-    id: item.id,
-    label: nav[item.label],
-    active: open === item.id,
-    onOpen: () => openPage(item.id),
-  }))
+  const modRows = modPlugins
+    .filter((p) => p.enabled)
+    .map((p) => ({
+      id: `mod:${p.id}`,
+      label: p.id.split(".").pop() ?? p.id,
+      active: open === "mods" && focus === p.id,
+      onOpen: () => {
+        model.modFocus.set(p.id)
+        openPage("mods")
+      },
+    }))
+  return [
+    ...shown.map((item) => ({
+      id: item.id,
+      label: nav[item.label],
+      active: open === item.id,
+      onOpen: () => openPage(item.id),
+    })),
+    ...modRows,
+    {
+      id: MODS_NAV.id,
+      label: nav[MODS_NAV.label],
+      active: open === "mods" && focus === null,
+      onOpen: () => {
+        model.modFocus.set(null)
+        openPage("mods")
+      },
+    },
+  ]
 }
 
 export function PageNav({ model }: { model: AppModel }) {
@@ -62,6 +87,7 @@ export function PageNav({ model }: { model: AppModel }) {
 
 export function PagesHost({ model, page: current }: { model: AppModel; page: PageId }) {
   const installed = useStore(model.installedMods)
+  const focus = useStore(model.modFocus)
   return current === "kanban" && installed.has("kanban") ? (
     <KanbanView model={model} />
   ) : current === "routines" ? (
@@ -69,7 +95,10 @@ export function PagesHost({ model, page: current }: { model: AppModel; page: Pag
   ) : current === "issues" && installed.has("issues") ? (
     <IssuesView model={model} />
   ) : current === "mods" ? (
-    <ModsView model={model} />
+    <>
+      {focus === null && <ModsManager model={model} />}
+      <ModsView model={model} />
+    </>
   ) : current === "compare" ? (
     <CompareView model={model} />
   ) : current === "usage" ? (
