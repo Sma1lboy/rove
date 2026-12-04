@@ -1,4 +1,4 @@
-import { logDaemonError } from "./crash-log.ts"
+import { logDaemonError, logDaemonInfo } from "./crash-log.ts"
 
 export class CheckpointQueue {
   private readonly tails = new Map<string, Promise<unknown>>()
@@ -14,7 +14,10 @@ export class CheckpointQueue {
   }
 
   schedule(taskId: string, job: () => Promise<unknown>): void {
-    this.run(taskId, job).catch((err) => logDaemonError("checkpoint", err))
+    this.run(taskId, job).catch((err: unknown) => {
+      if ((err as { code?: unknown }).code !== "CHECKPOINT_REFUSED") return logDaemonError("checkpoint", err)
+      logDaemonInfo("checkpoint", `skipped for task ${taskId}: ${(err as Error).message}`)
+    })
   }
 
   async drain(): Promise<void> {
