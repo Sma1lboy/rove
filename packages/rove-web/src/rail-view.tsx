@@ -5,6 +5,7 @@ import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { InboxDialog } from "./inbox-view.tsx"
+import { LaunchRows, useLaunches } from "./launches.tsx"
 import { enterWorkspace, openConnectors } from "./layout.ts"
 import { rowCloud, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
@@ -41,7 +42,7 @@ import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { PhoneBarData } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { tc } from "./tui-copy.ts"
-import { type MenuItem, dialog, menu, page, tuckRare } from "./ui.ts"
+import { type MenuItem, dialog, launchFocus, menu, page, tuckRare } from "./ui.ts"
 import { Legend } from "./ui/legend.tsx"
 import { INBOX_CHIP } from "./ui/overlay.ts"
 import { ConnectorsButton } from "./ui/phone-rows.tsx"
@@ -73,7 +74,9 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
     : allTasks
   const unread = payload?.attention.filter((row) => row.unread).length ?? 0
   const selectedId = selection.taskId
-  const activeTaskId = useStore(page) === null ? selectedId : null
+  const launching = useStore(launchFocus)
+  const launches = useLaunches(model)
+  const activeTaskId = useStore(page) === null && launching === null ? selectedId : null
   const byId = new Map([...tasks, ...remoteTasks].map((task) => [task.id, task]))
 
   const filters = useRailFilters()
@@ -246,11 +249,14 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
       )}
       {!narrow && !ownHead && <PageNav model={model} />}
       <div data-rail-body className={railBody(dragging !== null)} {...drag.body} onPointerDownCapture={keys.onPress}>
-        {payload && tasks.length === 0 && remoteTasks.length === 0 && narrow && <WelcomePane model={model} />}
-        {payload && tasks.length === 0 && remoteTasks.length === 0 && !narrow && (
+        {payload && tasks.length + remoteTasks.length + launches.length === 0 && narrow && (
+          <WelcomePane model={model} />
+        )}
+        {payload && tasks.length + remoteTasks.length + launches.length === 0 && !narrow && (
           <p className={RAIL_EMPTY}>{t("rail.empty")}</p>
         )}
         {recent && <RecentRow title={recent.title} />}
+        <LaunchRows launches={launches} narrow={narrow} />
         {rows.map((row, i) =>
           row.kind === "round" ? (
             <RoundRowView

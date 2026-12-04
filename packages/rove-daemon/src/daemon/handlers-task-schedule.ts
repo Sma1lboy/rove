@@ -56,21 +56,36 @@ export const SCHEDULE_HANDLERS: readonly DaemonRequestHandler[] = [
       const { at, prompt } = parseScheduledStart(payload)
       const create = parseCreate(payload.create)
       const title = (optionalString(payload, "title") ?? "").slice(0, 200)
-      const start = await pendingOf(ctx).add({ at, prompt, title, repo: requireString(payload, "repo"), create })
+      const launch = optionalBoolean(payload, "launch") === true
+      const repo = requireString(payload, "repo")
+      const start = await pendingOf(ctx).add({ at, prompt, title, repo, create, ...(launch ? { launch } : {}) })
       return { id: start.id, at: start.at }
     },
   },
   {
     name: "pendingStart.list",
     async handle(_payload, ctx) {
-      return { starts: ctx.pendingStarts?.list() ?? [] }
+      const store = ctx.pendingStarts
+      return { starts: store?.listed() ?? [], started: Object.fromEntries(store?.started ?? []) }
     },
   },
   {
     name: "pendingStart.cancel",
     async handle(payload, ctx) {
       const id = requireString(payload, "id")
-      if (!(await pendingOf(ctx).remove(id))) throw new Error(`NOT_SCHEDULED: no pending start ${id}`)
+      const store = pendingOf(ctx)
+      const start = store.get(id)
+      if (store.running.has(id)) store.canceled.add(id)
+      if (!(await store.remove(id))) throw new Error(`NOT_SCHEDULED: no pending start ${id}`)
+      if (start?.sandbox) await ctx.runtime.closeSandbox?.(start.sandbox).catch(() => undefined)
+      return {}
+    },
+  },
+  {
+    name: "pendingStart.retry",
+    async handle(payload, ctx) {
+      const id = requireString(payload, "id")
+      if (!(await pendingOf(ctx).retry(id))) throw new Error(`NOT_FAILED: pending start ${id} has not failed`)
       return {}
     },
   },

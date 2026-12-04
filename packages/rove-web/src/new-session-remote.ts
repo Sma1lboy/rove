@@ -96,5 +96,6 @@ export function remoteSpawnArgs(input: RemoteStartInput): Record<string, unknown
     ...(input.engine ? { engine: input.engine } : {}),
     ...(input.engineThere ? { engineThere: true } : {}),
     ...(!input.engineThere && input.model ? { model: input.model } : {}),
+    ...(input.pick.clone && !input.engineThere && input.prompt ? { background: true } : {}),
   }
 }

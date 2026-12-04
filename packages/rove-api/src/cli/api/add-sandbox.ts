@@ -1,5 +1,9 @@
-import { updateMachine } from "@sma1lboy/rove-core/machines/registry.ts"
-import { createSandboxMachine, disposeSandboxMachine, e2bApiKey } from "@sma1lboy/rove-core/machines/sandbox.ts"
+import {
+  createSandboxMachine,
+  disposeSandboxMachine,
+  e2bApiKey,
+  ownSandbox,
+} from "@sma1lboy/rove-core/machines/sandbox.ts"
 import { addOnMachine, checkAddOnMachine } from "./add-remote-workspace.ts"
 import { ApiError, type VerbContext, helpStep } from "./types.ts"
 
@@ -22,11 +26,8 @@ export async function addInSandbox(ctx: VerbContext): Promise<unknown> {
   checkAddOnMachine(ctx)
   const entry = await createSandboxMachine({})
   try {
-    const added = (await addOnMachine(ctx, entry.alias, { clone: true })) as { taskId?: string; remoteTaskId?: string }
-    if (entry.sandbox && added.taskId)
-      updateMachine(entry.alias, {
-        sandbox: { ...entry.sandbox, owner: added.taskId, ownerRemote: added.remoteTaskId },
-      })
+    const added = await addOnMachine(ctx, entry.alias, { clone: true })
+    ownSandbox(entry.alias, added)
     return added
   } catch (err) {
     await disposeSandboxMachine(entry.alias).catch(() => undefined)

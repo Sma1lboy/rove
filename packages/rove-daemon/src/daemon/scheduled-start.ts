@@ -13,7 +13,10 @@ export interface ScheduledStartDeps {
     DaemonOrchestrator,
     "listTasks" | "getTask" | "setScheduledStart" | "setPrompt" | "ensureProject" | "openDirectoryTask"
   >
-  readonly runtime: Pick<DaemonRuntimeAdapter, "startTaskSessionWithPrompt">
+  readonly runtime: Pick<
+    DaemonRuntimeAdapter,
+    "startTaskSessionWithPrompt" | "openSandbox" | "ownSandbox" | "closeSandbox"
+  >
   readonly link: DaemonRpcClient | (() => DaemonRpcClient)
   readonly pending?: PendingStartsStore
   readonly invoke?: (verb: string, params: ApiParams) => Promise<ApiEnvelope>
@@ -46,22 +49,60 @@ export async function startScheduledNow(deps: ScheduledStartDeps, taskId: string
 }
 
 export async function firePendingStart(deps: ScheduledStartDeps, start: PendingStart): Promise<ScheduledStartOutcome> {
-  if (!deps.pending || !(await deps.pending.remove(start.id))) return "dropped"
-  const error = await createPendingStart(deps, start).catch((err: unknown) =>
-    err instanceof Error ? err.message : String(err),
-  )
-  logDaemonInfo("scheduled-start", `pending start=${start.id} ${error ? `failed: ${error}` : "started"}`)
-  if (!error) return "started"
-  await deps.pending.fail(start, error)
-  return "failed"
+  const pending = deps.pending
+  if (!pending?.get(start.id) || pending.running.has(start.id)) return "dropped"
+  pending.running.add(start.id)
+  try {
+    if (start.sandbox) await closeSandbox(deps, start.sandbox)
+    const made = await createPendingStart(deps, start).catch((err: unknown) => ({
+      error: err instanceof Error ? err.message : String(err),
+    }))
+    const error = "error" in made ? made.error : undefined
+    logDaemonInfo("scheduled-start", `pending start=${start.id} ${error ? `failed: ${error}` : "started"}`)
+    if (pending.canceled.delete(start.id)) {
+      if ("taskId" in made && made.taskId)
+        await deps.invoke?.("delete", { "task-id": made.taskId, force: true, wait: true })
+      if ("sandbox" in made && made.sandbox) await closeSandbox(deps, made.sandbox)
+      return "dropped"
+    }
+    if (!error) {
+      if ("taskId" in made && made.taskId) pending.started.set(start.id, made.taskId)
+      await pending.remove(start.id)
+      return "started"
+    }
+    await pending.fail(start, error)
+    return "failed"
+  } finally {
+    pending.running.delete(start.id)
+    pending.progress.delete(start.id)
+  }
 }
 
-async function createPendingStart(deps: ScheduledStartDeps, start: PendingStart): Promise<string | undefined> {
+async function closeSandbox(deps: ScheduledStartDeps, alias: string): Promise<void> {
+  await deps.runtime.closeSandbox?.(alias).catch((err) => logDaemonError("scheduled-start", err))
+}
+
+type Made = { readonly taskId?: string; readonly sandbox?: string } | { readonly error: string }
+
+async function createPendingStart(deps: ScheduledStartDeps, start: PendingStart): Promise<Made> {
   const { create } = start
   if (create.via === "add") {
-    if (!deps.invoke) return "this daemon cannot run verbs"
-    const envelope = await deps.invoke("add", { ...create.params, prompt: start.prompt })
-    return envelope.ok ? undefined : `${envelope.error.code}: ${envelope.error.message}`
+    if (!deps.invoke) return { error: "this daemon cannot run verbs" }
+    const { sandbox, ...params } = create.params
+    const box = sandbox ? await openSandbox(deps, start) : undefined
+    if (box && "error" in box) return box
+    const where: ApiParams = box ? { "workspace-on": box.alias, clone: true } : {}
+    const on = box?.alias ?? params["workspace-on"]
+    if (params.clone || box) deps.pending?.progress.set(start.id, `cloning ${start.repo} on ${on}`)
+    const envelope = await deps.invoke("add", { ...params, ...where, prompt: start.prompt })
+    if (!envelope.ok) {
+      if (box) await closeSandbox(deps, box.alias)
+      if (box) await deps.pending?.keepSandbox(start.id, undefined)
+      return { error: `${envelope.error.code}: ${envelope.error.message}` }
+    }
+    if (box) await deps.runtime.ownSandbox?.(box.alias, envelope.result)
+    const taskId = (envelope.result as { taskId?: unknown } | undefined)?.taskId
+    return { ...(typeof taskId === "string" ? { taskId } : {}), ...(box ? { sandbox: box.alias } : {}) }
   }
   const dir = create.project ? await deps.orch.ensureProject(create.dir) : create.dir
   const task = await deps.orch.openDirectoryTask({
@@ -73,7 +114,24 @@ async function createPendingStart(deps: ScheduledStartDeps, start: PendingStart)
   await deps.orch.setPrompt(task.id, start.prompt)
   const link = typeof deps.link === "function" ? deps.link() : deps.link
   const outcome = await deps.runtime.startTaskSessionWithPrompt(link, task.id, start.prompt)
-  return outcome.started ? undefined : (outcome.error ?? "engine session did not start")
+  return outcome.started ? { taskId: task.id } : { error: outcome.error ?? "engine session did not start" }
+}
+
+async function openSandbox(
+  deps: ScheduledStartDeps,
+  start: PendingStart,
+): Promise<{ readonly alias: string } | { readonly error: string }> {
+  const open = deps.runtime.openSandbox
+  if (!open) return { error: "this daemon cannot open sandboxes" }
+  const note = (line: string) => deps.pending?.progress.set(start.id, line)
+  note("starting an E2B sandbox")
+  const alias = await open(note)
+  if (deps.pending?.canceled.has(start.id)) {
+    await closeSandbox(deps, alias)
+    return { error: "removed" }
+  }
+  await deps.pending?.keepSandbox(start.id, alias)
+  return { alias }
 }
 
 export function startScheduledStartRunner(
@@ -81,6 +139,13 @@ export function startScheduledStartRunner(
   tickMs: number = DEFAULT_SCHEDULED_START_TICK_MS,
   now: () => number = Date.now,
 ): ReturnType<typeof startTicker> {
+  const fireDue = () =>
+    Promise.all(
+      (deps.pending?.due(now()) ?? []).map((start) =>
+        firePendingStart(deps, start).catch((err) => logDaemonError("scheduled-start", err)),
+      ),
+    )
+  if (deps.pending) deps.pending.onAdd = () => void fireDue()
   return startTicker({
     name: "scheduled-start",
     tickMs,
@@ -89,9 +154,7 @@ export function startScheduledStartRunner(
       for (const task of dueScheduledStarts(deps.orch.listTasks(), now())) {
         await startScheduledNow(deps, task.id).catch((err) => logDaemonError("scheduled-start", err))
       }
-      for (const start of deps.pending?.due(now()) ?? []) {
-        await firePendingStart(deps, start).catch((err) => logDaemonError("scheduled-start", err))
-      }
+      await fireDue()
     },
   })
 }

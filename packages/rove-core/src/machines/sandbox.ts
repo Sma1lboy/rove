@@ -156,6 +156,15 @@ function shimScript(): string {
   ].join("\n")
 }
 
+export function ownSandbox(alias: string, added: unknown): void {
+  const { taskId, remoteTaskId } = (added ?? {}) as { taskId?: unknown; remoteTaskId?: unknown }
+  const sandbox = getMachine(alias)?.sandbox
+  if (!sandbox || typeof taskId !== "string") return
+  updateMachine(alias, {
+    sandbox: { ...sandbox, owner: taskId, ...(typeof remoteTaskId === "string" ? { ownerRemote: remoteTaskId } : {}) },
+  })
+}
+
 export async function disposeSandboxMachine(alias: string): Promise<void> {
   const config = getMachine(alias)
   if (!config?.sandbox) return

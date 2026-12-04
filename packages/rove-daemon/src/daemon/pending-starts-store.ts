@@ -26,9 +26,16 @@ export interface PendingStart {
   readonly create: PendingStartCreate
   readonly createdAt: string
   readonly error?: string
+  readonly launch?: true
+  readonly sandbox?: string
 }
 
-export type NewPendingStart = Omit<PendingStart, "id" | "createdAt" | "error">
+export type NewPendingStart = Omit<PendingStart, "id" | "createdAt" | "error" | "sandbox">
+
+export interface ListedPendingStart extends PendingStart {
+  readonly running: boolean
+  readonly progress?: string
+}
 
 interface PendingStartsFile {
   readonly version: 1
@@ -54,6 +61,11 @@ function isStart(value: unknown): value is PendingStart {
 
 export class PendingStartsStore {
   private starts: PendingStart[] = []
+  readonly running = new Set<string>()
+  readonly progress = new Map<string, string>()
+  readonly started = new Map<string, string>()
+  readonly canceled = new Set<string>()
+  onAdd: () => void = () => {}
 
   constructor(private readonly path: string) {}
 
@@ -71,9 +83,20 @@ export class PendingStartsStore {
     return [...this.starts].sort((a, b) => a.at.localeCompare(b.at))
   }
 
+  listed(): readonly ListedPendingStart[] {
+    return this.list().map((s) => {
+      const line = this.progress.get(s.id)
+      return { ...s, running: this.running.has(s.id), ...(line ? { progress: line } : {}) }
+    })
+  }
+
+  get(id: string): PendingStart | undefined {
+    return this.starts.find((s) => s.id === id)
+  }
+
   due(nowMs: number): readonly PendingStart[] {
     return this.list().filter((s) => {
-      if (s.error !== undefined) return false
+      if (s.error !== undefined || this.running.has(s.id)) return false
       const at = Date.parse(s.at)
       return !Number.isFinite(at) || at <= nowMs
     })
@@ -82,7 +105,27 @@ export class PendingStartsStore {
   async add(input: NewPendingStart): Promise<PendingStart> {
     const start: PendingStart = { ...input, id: randomUUID(), createdAt: new Date().toISOString() }
     await this.write(() => [...this.starts, start])
+    this.onAdd()
     return start
+  }
+
+  async retry(id: string): Promise<boolean> {
+    const start = this.get(id)
+    if (!start || start.error === undefined) return false
+    const { error: _error, ...rest } = start
+    await this.write(() => this.starts.map((s) => (s.id === id ? rest : s)))
+    this.onAdd()
+    return true
+  }
+
+  async keepSandbox(id: string, alias: string | undefined): Promise<void> {
+    await this.write(() =>
+      this.starts.map((s) => {
+        if (s.id !== id) return s
+        const { sandbox: _old, ...rest } = s
+        return alias ? { ...rest, sandbox: alias } : rest
+      }),
+    )
   }
 
   async remove(id: string): Promise<boolean> {
@@ -92,7 +135,8 @@ export class PendingStartsStore {
   }
 
   async fail(start: PendingStart, error: string): Promise<void> {
-    await this.write(() => [...this.starts.filter((s) => s.id !== start.id), { ...start, error }])
+    const { sandbox: _gone, ...rest } = start
+    await this.write(() => [...this.starts.filter((s) => s.id !== start.id), { ...rest, error }])
   }
 
   private write(next: () => PendingStart[]): Promise<void> {

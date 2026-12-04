@@ -38,6 +38,9 @@ export interface DaemonRuntimeAdapter {
     socketPath: string,
     route?: { readonly machine?: string; readonly forwarded?: boolean; readonly from?: string },
   ): Promise<ApiEnvelope>
+  openSandbox?(onProgress: (line: string) => void): Promise<string>
+  ownSandbox?(alias: string, added: unknown): Promise<void>
+  closeSandbox?(alias: string): Promise<void>
   readonly defaultTaskVendor: VendorId
   readonly placeholderTaskTitle: string
   isTaskStatus(value: unknown): value is DaemonTask["status"]

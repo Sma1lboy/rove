@@ -15,6 +15,7 @@ interface PendingStart {
   readonly title: string
   readonly repo: string
   readonly error?: string
+  readonly launch?: true
 }
 
 export function PendingStarts(props: { client: BridgeClient; tick: number; reload: () => void }) {
@@ -33,8 +34,9 @@ export function PendingStarts(props: { client: BridgeClient; tick: number; reloa
     }
   }, [c, props.tick])
 
-  if (starts.length === 0) return null
-  const repos = starts.map((s) => s.repo)
+  const later = starts.filter((s) => !s.launch)
+  if (later.length === 0) return null
+  const repos = later.map((s) => s.repo)
   const cancel = async (start: PendingStart) => {
     try {
       await c.request("pendingStart.cancel", { id: start.id })
@@ -47,7 +49,7 @@ export function PendingStarts(props: { client: BridgeClient; tick: number; reloa
   return (
     <section data-field="later" className="mt-2.5">
       <h2 className={`${KICKER} ${RT_GROUP} text-muted`}>{t("pages.laterStarts")}</h2>
-      {starts.map((start) => (
+      {later.map((start) => (
         <div key={start.id} className={rtRowClass(false)}>
           <span className={RT_ROW_LINE}>
             <span className={rtNameClass(false)}>{start.title}</span>

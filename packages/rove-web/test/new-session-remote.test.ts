@@ -144,6 +144,13 @@ describe("New session composer on another machine", () => {
     })
     expect(
       remoteSpawnArgs({ ...base, pick: { ref: "sma1lboy/rove", clone: true }, baseRef: "dev", engine: "" }),
-    ).toEqual({ repo: "sma1lboy/rove", machine: "wsl", clone: true, baseBranch: "dev", prompt: "fix it" })
+    ).toEqual({
+      repo: "sma1lboy/rove",
+      machine: "wsl",
+      clone: true,
+      baseBranch: "dev",
+      prompt: "fix it",
+      background: true,
+    })
   })
 })
