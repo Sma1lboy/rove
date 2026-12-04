@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.316
+
+### Patch Changes
+
+- [#2647](https://github.com/Sma1lboy/rove/pull/2647) [`81d3b3d`](https://github.com/Sma1lboy/rove/commit/81d3b3d47f3b6de9726a309c2aa936a89215e675) **web** On a Mac, Rove Desktop uses Command for its one-press shortcuts: `cmd+w` closes a tab, `cmd+k` opens search, `cmd+]` and `cmd+[` switch tabs, and so on. The prefix stays `ctrl+a`, `ctrl+c` still interrupts, and Close Window moves to `cmd+shift+w`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2648](https://github.com/Sma1lboy/rove/pull/2648) [`a94d371`](https://github.com/Sma1lboy/rove/commit/a94d371afd361d7396c08e31b624131614ab197e) **tui · web** New conversation now opens the New session page. `ctrl+t`, `ctrl+e` (`cmd+t` and `cmd+e` in Rove Desktop on macOS), the row menu's **New conversation** and the engine-exit notice all go there, so the folder, No folder and engine are picked in one place. The old picker is gone, and so is starting a child session in the current directory from it. `ctrl+a c` still continues this chat in another engine and `ctrl+a f` still forks a child session. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2644](https://github.com/Sma1lboy/rove/pull/2644) [`ea8e4f8`](https://github.com/Sma1lboy/rove/commit/ea8e4f89990d01a8babe4bd9a9bb5d8d8a8fd9ca) **web** An open menu takes letters: the key shown beside an entry runs it, and any other letter jumps to the next entry starting with what you typed. Moving through a menu with the keyboard now moves focus with it, so screen readers announce each entry, and closing the menu returns focus to where it was. On a phone, a bottom sheet follows your finger from anywhere on it and closes when you drag it a third of the way down or flick it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2646](https://github.com/Sma1lboy/rove/pull/2646) [`547ea89`](https://github.com/Sma1lboy/rove/commit/547ea89707c59073428c585f2e14467261ec9576) **web** Holding Shift, ⌘ or Ctrl when picking a folder in Open folder… (by click or Enter) or choosing a GitHub repository now adds it as an extra repo instead of replacing the primary workspace. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2643](https://github.com/Sma1lboy/rove/pull/2643) [`b3195df`](https://github.com/Sma1lboy/rove/commit/b3195dfb22d7125b41ec81c14cd907ae3efc1747) **web** Coming back to a session no longer shows an empty terminal for a moment. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.315
 
 ### Patch Changes
