@@ -10,17 +10,25 @@ export interface EngineIconData {
     readonly evenodd?: true
     readonly fill?: string
     readonly fade?: readonly [number, number, number, number]
+    readonly plate?: true
   }[]
 }
 
 const SMALL = "block size-4 flex-none translate-y-px narrow:size-4.5"
 const LARGE = "block size-7 flex-none"
 
+function hueOf(text: string): number {
+  let sum = 0
+  for (const ch of text) sum = (sum * 31 + (ch.codePointAt(0) ?? 0)) % 360
+  return sum
+}
+
 const BREATH = "animate-mark-pulse motion-reduce:[animation-duration:4.8s]"
 
 export function EngineIcon(props: {
   readonly icon: EngineIconData | undefined
   readonly name?: string | undefined
+  readonly seed?: string | undefined
   readonly status?: StatusMark | undefined
   readonly blank?: boolean
   readonly large?: boolean
@@ -50,6 +58,8 @@ export function EngineIcon(props: {
     )
   }
   const tone = props.status && (look === "idle" ? "text-muted" : TONE_CLASS[props.status.tone])
+  const seed = props.icon ? "" : (props.seed ?? props.name ?? "").trim()
+  const hue = hueOf(seed)
   return (
     <svg
       className={`${CELL} ${tone ?? (props.icon ? "text-ink" : "text-muted")} ${look === "working" ? BREATH : ""}`}
@@ -76,7 +86,7 @@ export function EngineIcon(props: {
               </linearGradient>
               <path d={path.d} fill={`url(#${id}-${i})`} fillRule={path.evenodd ? "evenodd" : undefined} />
             </g>
-          ) : path.fade ? null : (
+          ) : path.fade || (tone && path.plate) ? null : (
             <path
               // biome-ignore lint/suspicious/noArrayIndexKey: layers share one outline and never reorder
               key={i}
@@ -86,6 +96,25 @@ export function EngineIcon(props: {
             />
           ),
         )
+      ) : seed ? (
+        <>
+          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            <stop stopColor={`oklch(0.74 0.15 ${hue})`} />
+            <stop offset="1" stopColor={`oklch(0.52 0.19 ${hue + 50})`} />
+          </linearGradient>
+          {tone ? null : <rect width="14" height="14" rx="3.5" fill={`url(#${id})`} />}
+          <text
+            className="font-mono font-bold"
+            x="7"
+            y="7.2"
+            fontSize={tone ? 11 : 8.5}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={tone ? "currentColor" : "white"}
+          >
+            {[...seed][0]?.toUpperCase()}
+          </text>
+        </>
       ) : (
         <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.2" />
       )}

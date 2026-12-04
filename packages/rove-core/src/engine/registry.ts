@@ -57,6 +57,7 @@ export interface EngineIcon {
     readonly evenodd?: true
     readonly fill?: string
     readonly fade?: readonly [number, number, number, number]
+    readonly plate?: true
   }[]
 }
 
