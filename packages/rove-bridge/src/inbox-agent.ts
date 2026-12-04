@@ -3,6 +3,7 @@ import type { BridgeApi } from "./ops/types.ts"
 const CHECK_MS = 30_000
 const MAX_BACKOFF_MS = 60_000
 const RECYCLE_MS = 5 * 60_000
+const HEARTBEAT_MS = 30_000
 
 interface Target {
   readonly server: string
@@ -29,6 +30,9 @@ export function startInboxAgent(api: Pick<BridgeApi, "rpc">, log: (line: string)
     const ws = new WebSocket(agentSocketUrl(target))
     socket = ws
     openedAt = Date.now()
+    const beat = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "hb" }))
+    }, HEARTBEAT_MS)
     ws.onopen = () => {
       backoff = 1000
     }
@@ -53,6 +57,7 @@ export function startInboxAgent(api: Pick<BridgeApi, "rpc">, log: (line: string)
       )
     }
     ws.onclose = (ev) => {
+      clearInterval(beat)
       if (socket !== ws || stopped || !target) return
       log(`[rove-bridge] inbox: relay socket closed (${ev.code}), reconnecting`)
       socket = null
