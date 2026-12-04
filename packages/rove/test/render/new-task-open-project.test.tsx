@@ -53,7 +53,7 @@ async function mount(dir: string, mainRepos?: ReadonlySet<string>, saved?: reado
 test("a repo with no project checkout does not", async () => {
   const dir = repo()
   const { frame } = await mount(dir, new Set())
-  expect(await frame()).not.toContain("the project itself")
+  expect(await frame()).not.toContain("the workspace itself")
 })
 
 function stopsTo(target: Field, opts: { intentVisible?: boolean; extrasVisible?: boolean } = {}): number {
@@ -120,7 +120,7 @@ test("the intent row is reachable by keyboard, and choosing the project drops th
 
   const text = await frame()
   expect(text).not.toMatch(BRANCH_CHIP)
-  expect(text).toContain("the project itself")
+  expect(text).toContain("the workspace itself")
 })
 
 test("tab from the project intent lands on Create, not the hidden branch field", async () => {

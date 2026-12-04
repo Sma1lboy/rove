@@ -1,5 +1,14 @@
 import { expect, test } from "bun:test"
-import { contrast, cssVars, fontFamilyFor, monoFontStack, terminalFontStack, xtermTheme } from "../src/prefs-theme.ts"
+import {
+  contrast,
+  cssVars,
+  fontFamilyFor,
+  monoFontStack,
+  resolveFontFamily,
+  sansFontStack,
+  terminalFontStack,
+  xtermTheme,
+} from "../src/prefs-theme.ts"
 
 const prefs = { focusAccent: "primary", colorblind: "off" } as const
 
@@ -78,6 +87,12 @@ test("fontFamilyFor reads a theme's optional fontFamily and stacks keep Rove Ner
   expect(fontFamilyFor(themes, "claude")).toBeNull()
   expect(monoFontStack("Berkeley Mono")).toStartWith('"Berkeley Mono", "Rove Nerd Symbols",')
   expect(terminalFontStack("Berkeley Mono")).toStartWith('"Berkeley Mono", "Rove Nerd Symbols",')
+  expect(monoFontStack(' "Fira Code", PingFang SC ')).toStartWith('"Fira Code", "PingFang SC", "Rove Nerd Symbols",')
+  expect(sansFontStack("Inter, serif")).toStartWith('"Inter", serif, -apple-system,')
+  expect(resolveFontFamily("Fira Code", "Berkeley Mono")).toBe("Fira Code")
+  expect(resolveFontFamily("", "Berkeley Mono")).toBe("Berkeley Mono")
+  expect(resolveFontFamily("  ,  ", "Berkeley Mono")).toBe("Berkeley Mono")
+  expect(resolveFontFamily("", null)).toBeNull()
 })
 
 test("xtermTheme uses explicit cursor and ANSI 0-15 slots when present, and falls back otherwise", () => {

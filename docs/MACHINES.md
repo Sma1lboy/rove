@@ -51,11 +51,17 @@ that machine.
   prints its fingerprints and asks before trusting it. Run from a script (no
   terminal), it prints them and trusts on first use, as `ssh` itself would.
   Hosts reached through `ProxyJump`/`ProxyCommand` are left to ssh.
-- **Rove off the PATH.** A Rove installed with bun or nvm is often missing
-  from the PATH of `ssh narwhal <command>`, because the rc file that adds it
-  only runs for interactive shells. `add` asks the login shell and the usual
-  install directories, then remembers that path for the machine. Your rc files
-  are not touched.
+- **Tools off the PATH.** `ssh narwhal <command>` runs a non-interactive
+  shell, so whatever your rc file adds to PATH only for interactive shells
+  (bun, nvm, Homebrew on Linux, `~/.local/bin`) is missing there. Rove asks
+  the machine once for the PATH an interactive login shell sees and puts it in
+  front of the PATH of every command it runs there: `rove` itself, the daemon
+  it starts (and so the agents that daemon starts), and `rx`. If the shell
+  prints, prompts or hangs, Rove stops waiting after 10 seconds and goes on
+  without it. When it still can't find Rove, it tries the usual install
+  directories and remembers that path for the machine. After changing your rc
+  files, `rove machine doctor narwhal` learns the PATH again. Your rc files are
+  not touched.
 - **Fixes, not dead ends.** In a terminal, a failure `add` can repair is
   offered as a fix: it shows the exact command, asks, runs it, and tries
   again. `--yes` runs every offered fix without asking.
@@ -309,6 +315,13 @@ itself, on its current branch (`--repo` is the checkout's absolute path there).
 Deleting the task leaves the checkout as it is. The web composer's Worktree
 toggle does the same for another machine.
 
+A `--repo` there that is a folder without git starts the same way, in the
+folder itself: there is no worktree and no branch, and the reply carries
+`worktree: false`. Flags that need a repository (`--branch`,
+`--base-branch` and the like) are refused with `NOT_A_REPO` before anything is
+opened there. The web composer asks that machine whether the folder is a
+repository and hides the branch chip when it is not.
+
 In the TUI and web sidebars the task sits under its project, grouped by
 repo id like any other task of that repo, and wears the same cloud mark as a
 task on that machine; hovering it names the machine. `rove api list` and
@@ -336,8 +349,9 @@ or `CLAUDE.md` from the worktree, read once when the task is created.
 On a Windows machine `rx` runs the command in Git for Windows' bash, the shell
 Rove already runs there, so the agent writes the same POSIX commands. Each call
 pays for the ssh session's PowerShell profile; whatever it prints is dropped.
-A command longer than about 8 KB is refused: send large content on stdin, as
-the workspace tools do.
+A long command is first copied to a temporary file on that machine, so it
+fits within the command-line limit of cmd or PowerShell; it costs one extra ssh
+round trip.
 
 Claude Code needs no `rx`: its Bash tool runs there as it is (a hook rewrites
 each command), and it reads and changes files with `read`, `write` and `edit`
@@ -456,7 +470,7 @@ $ rove api repo-list --machine narwhal
 The sidebar in `rove --web` groups projects by repo id too: a repo you have
 on several machines is one project, with each machine's tasks under it.
 
-The New task composer in `rove --web` has a machine chip that does the same
+The New session composer in `rove --web` has a machine chip that does the same
 from the page. Pick a machine and its project list is that machine's
 `repo-list`; a typed `owner/repo` or URL, or a repo under "Your GitHub
 repositories", is offered as `Clone … on <machine>`, and Start sends
@@ -472,6 +486,59 @@ machine's engines: one it has and this machine does not offer is added, and
 one whose CLI is not installed there reads `not installed` and cannot be
 picked (the first engine it does have is picked instead). A machine whose Rove
 is too old to say gates nothing.
+
+## An E2B sandbox
+
+`rove api add --sandbox e2b` runs a session's files and commands in a fresh
+[E2B](https://e2b.dev) cloud sandbox instead of a computer you own. The agent
+runs on this machine, as with `--workspace-on`:
+
+```console
+$ rove api add --sandbox e2b --repo sma1lboy/rove --prompt "fix the flaky test"
+```
+
+What happens, in about 30 to 45 seconds:
+
+1. A sandbox starts from E2B's default image (Debian, 2 cores, about 470 MB
+   of memory).
+2. Rove is installed in it with the install script from `rove.run`, on the
+   `next` channel.
+3. It is registered as a machine named `e2b-<first 8 characters of the
+   sandbox id>`. It reads as any other machine everywhere: `rx`, the Files
+   pane, the diff and a shell tab all reach it.
+4. The repo is cloned there, as `--clone` does. `--repo` takes a repo id or a
+   checkout on this machine, whose `origin` is what gets cloned. For a private
+   repo, this machine's `gh auth token` is passed into the sandbox as
+   `GH_TOKEN` and `gh auth setup-git` runs there. Without a `gh` login here,
+   only public repos clone.
+
+Deleting the session kills the sandbox and removes the machine. If anything
+fails while the sandbox is being set up, it is killed before the error comes
+back, so a failed `add` leaves nothing running.
+
+A sandbox lives for one hour. Each `rx` call, and each command Rove runs
+there, extends it to one hour from that moment. E2B's Hobby plan caps a
+sandbox at one hour; Pro allows 24. A sandbox that ran out is gone with its
+worktree: the session's machine then reads as offline.
+
+Rove needs an E2B key, `E2B_API_KEY`, from the environment or from a line in
+`~/.env`. Without one, `add --sandbox` fails with `E2B_UNAVAILABLE`, and the
+web composer lists **E2B sandbox · set E2B_API_KEY** greyed out. With one,
+the composer's machine chip offers **E2B sandbox**: it starts the session in
+a new sandbox for the workspace picked here. A sandbox's own `e2b-…` machine
+is not listed in that chip, so a second session cannot land in a sandbox
+that the first session's delete would kill.
+
+Instead of `ssh`, Rove reaches a sandbox through
+`rove machine sandbox-exec <sandbox id> <command>`, which runs the command
+through E2B's API with stdin, stdout and the exit code passed through
+(`-t` gives it a terminal). The machine's daemon and PTY sockets are relayed
+over it, as for a Windows machine.
+
+Not there yet: pausing or snapshotting a sandbox, several sessions in one
+sandbox, other sandbox providers, `rove machine mcp` (it forwards ports with
+`ssh -O forward`), and the TUI's new-session dialog (it has no machine
+picker).
 
 ## A Windows machine
 
@@ -542,6 +609,7 @@ forwarding.
 | `<home>/.rove/machines/<alias>/daemon.sock` | Local end of the forwarded daemon socket |
 | `<home>/.rove/machines/<alias>/pty.sock` | Local end of the forwarded PTY-host socket |
 | `<home>/.rove/machines/<alias>/cm` | The shared SSH connection (ControlMaster) |
+| `<home>/.rove/machines/<alias>/exec` | For an E2B sandbox machine: the script Rove runs in place of `ssh` |
 
 Under a deeply-nested home these move to a short `$TMPDIR/rove-m-…` directory:
 a unix socket path cannot exceed ~104 bytes, and `<home>/.rove/machines/…`

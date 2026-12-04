@@ -5,6 +5,7 @@ const result = await Bun.build({
   format: "cjs",
   external: ["electron"],
   sourcemap: "linked",
+  define: { __BUILT_AT__: JSON.stringify(new Date().toISOString()) },
 })
 if (!result.success) {
   for (const log of result.logs) console.error(log)

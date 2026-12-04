@@ -23,6 +23,10 @@ export interface Prefs {
   readonly statusMarkNoticeSeen: boolean
   readonly statusGlyph: "dots" | "moon"
   readonly sessionWave: boolean
+  readonly monoFont: string
+  readonly uiFont: string
+  readonly termFontSize: number
+  readonly uiFontSize: number
   readonly railSort: SortMode
   readonly railGroup: "project" | "state" | "latest"
   readonly railViews: WorkspaceViews
@@ -35,6 +39,8 @@ export interface Prefs {
   readonly editorKind: string
   readonly worktreeBase: "default" | "nextToProject" | "custom"
   readonly scrollbackRows: number
+  readonly worktreeCustom: string
+  readonly shell: string
   readonly tabStrip: "always" | "multipleOnly" | "never"
   readonly prefixTap: "local" | "guide"
   readonly remoteProjects: boolean
@@ -79,7 +85,13 @@ export interface PrefsState {
   readonly loaded: boolean
   readonly prefs: Prefs
   readonly options: Options
-  readonly info: { readonly editorCustomSet: boolean; readonly worktreeCustomPath: string }
+  readonly info: {
+    readonly editorCustomSet: boolean
+    readonly worktreeCustomPath: string
+    readonly shells?: readonly string[]
+    readonly shellDefault?: string
+    readonly local?: boolean
+  }
   readonly themes: readonly ThemeEntry[]
   readonly glyphSets: Readonly<Record<string, GlyphSet>>
 }
@@ -112,6 +124,10 @@ const DEFAULTS: Prefs = {
   statusMarkNoticeSeen: true,
   statusGlyph: "dots",
   sessionWave: true,
+  monoFont: "",
+  uiFont: "",
+  termFontSize: 13,
+  uiFontSize: 13,
   railSort: "recent",
   railGroup: "project",
   railViews: {},
@@ -124,6 +140,8 @@ const DEFAULTS: Prefs = {
   editorKind: "auto",
   worktreeBase: "default",
   scrollbackRows: 1000,
+  worktreeCustom: "",
+  shell: "",
   tabStrip: "never",
   prefixTap: "local",
   remoteProjects: false,
@@ -162,7 +180,7 @@ syncLocale(prefsStore.get().prefs)
 function accept(reply: PrefsReply): void {
   const next: PrefsState = {
     loaded: true,
-    prefs: reply.prefs,
+    prefs: { ...DEFAULTS, ...reply.prefs },
     options: reply.options,
     info: reply.info,
     themes: reply.themes,

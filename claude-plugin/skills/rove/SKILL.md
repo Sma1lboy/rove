@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove extension (plugin or mod): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 147 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 150 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -882,11 +882,11 @@ same report as `--outcome done`.
 **Sending side.** Arm the prompt you send: `rove api send --expect-report
 …` (the reply carries `deliveryId`), or set it once with
 `add --require-report` / `update --require-report on` so every `send` to that
-task is armed. When the worker reports, Rove pastes one line into the
-worker's dispatcher tab: `[ROVE REPORT] "<title>" (task <id>, branch <b>)
-<outcome>: <summary's first line>`. It goes to the task's recorded
-dispatcher, not to whoever sent the prompt, and is skipped while that tab is
-at a menu or has no live engine. Read what recent ticks did with `rove api deliveries
+task is armed. When the worker reports, Rove pastes one line into the tab
+of the session that sent the prompt: `[ROVE REPORT] "<title>" (task <id>,
+branch <b>) <outcome>: <summary's first line>`. A send from outside any Rove
+session goes to the task's recorded dispatcher instead. It is skipped while
+that tab is at a menu or has no live engine. Read what recent ticks did with `rove api deliveries
 --task-id <id> --limit 5` (newest first: outcome, summary, evidence, next,
 or why it went missing) instead of a growing notes file. Silence still never
 proves a worker is dead — `missing` says the turn ended or the engine died

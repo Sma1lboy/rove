@@ -22,13 +22,14 @@ Click a pane or row to focus it. `F4` moves focus forward, `ctrl+a` `h` / `l`
 moves left or right, and `ctrl+q` returns from the workspace to Tasks. From the
 Tasks pane, right arrow enters the current engine tab. Mouse clicks select rows
 and tabs; right-clicking a sidebar row opens the same common actions available
-from the keyboard, including **New conversation** and **New shell** for that
-Task's worktree (each opens a child Task listed under the row; a shell child's
-last shell exiting leaves the row empty, and `enter` starts a fresh shell), **New task from this branch** (the New task page with the Task's branch as the base), plus **Copy task ID**, **Copy branch name** and **Copy path**,
+from the keyboard, including **New conversation** (the New session page on
+that Task's project) and **New shell** (a child Task listed under the row; a
+shell child's last shell exiting leaves the row empty, and `enter` starts a
+fresh shell), **New session from this branch** (the New session page with the Task's branch as the base), plus **Copy session ID**, **Copy branch name** and **Copy path**,
 which put the Task's id, branch or worktree path on the system clipboard for a
 `rove api` call, a `git checkout` or a `cd` in another shell, and **Open in editor**, **Rename branch**, and
-**Change engine** for the row you clicked. The menu opens down and right of the pointer, laid out as the web's: the everyday actions at the top level, the copy entries in a list that opens beside **Copy** and the seldom-used ones (**New task from this branch**, **Rename branch**, **Change engine**, and others) beside **More**. Right-clicking a project header
-offers **New task**, **Field notes** (the notes agents filed on that repo with
+**Change engine** for the row you clicked. The menu opens down and right of the pointer, laid out as the web's: the everyday actions at the top level, the copy entries in a list that opens beside **Copy** and the seldom-used ones (**New session from this branch**, **Rename branch**, **Change engine**, and others) beside **More**. Right-clicking a project header
+offers **New session**, **Field notes** (the notes agents filed on that repo with
 `rove api note`, newest first, each with its author and time — `↑↓` walks them
 and `d` retires the one under the cursor, which is how a note whose fact has
 stopped being true stops being injected into new sessions) and **Remove
@@ -214,7 +215,7 @@ row or one of its tab rows:
 - `d` is kind-aware: it removes only the Rove record for a directory Task
   (a session in a project's own checkout included), or removes a managed Task
   and its worktree after the dirty-worktree safety check. A Task with child
-  Tasks asks whether to keep the children or delete them too. **Remove project** is on the project header's menu.
+  Tasks asks whether to keep the children or delete them too. **Remove workspace** is on the project header's menu.
 
 Right-clicking a row opens the same verbs as a menu, plus **Run again** on any
 Task that still has its brief. Rove stores the prompt a Task was created with,
@@ -443,7 +444,7 @@ those borders drop away so the action button is never pushed off the bottom.
 [`docs/design/dialogs.md`](design/dialogs.md) is the rule and the components
 that carry it.
 
-Focus the sidebar and press `n`. New task opens as a page in the content pane,
+Focus the sidebar and press `n`. New session opens as a page in the content pane,
 beside the task list, with the first message focused: type what the task is for
 and `enter` creates it with the defaults shown below. `esc`, or picking another
 task, leaves without creating. `tab` walks every field and the bottom-right
@@ -491,18 +492,13 @@ another row fails, and Rove reports the result count.
 
 ## Tabs and terminal splits
 
-`ctrl+t` starts a new conversation immediately: a **child task** under the
-current one, sharing its directory, on the engine this project used last. It
-appears under its parent in the sidebar and you land in it. `ctrl+e` opens the
-full engine, shell, and plugin picker. A task's first conversation still runs
-in its own engine tab; a second one is always a child. Children share the
-parent's worktree but keep separate processes, scrollback, titles, and engine
-conversations. A shell, editor, or preview opened from the picker is still a
-tab of the current task. `ctrl+[` / `ctrl+]`
+`ctrl+t` and `ctrl+e` open the New session page on the current Task's project,
+where you pick the folder (or No folder), engine, and first message. A Task's
+first conversation runs in its own engine tab. `ctrl+[` / `ctrl+]`
 switch tabs, `F2` renames one, and `ctrl+w` closes it — including the last
 one, which leaves the Task open with no session. Re-entering that Task from
 the sidebar reopens the kind of tab that was there; from the empty pane
-itself, `enter` or `ctrl+e` does the same.
+itself, `enter` does the same.
 
 Inside a terminal tab, `ctrl+\` splits right and `ctrl+=` splits down. New
 leaves run your login shell in the same worktree. `F3` cycles split focus;
@@ -593,17 +589,10 @@ left arrow to return to the section list, and `enter` to activate a row.
   TUI window; other attached windows and hosted sessions remain connected. Use
   `rove daemon restart` from a shell when you need to restart the daemon itself.
 
-## Starting sessions: the new-session dialog
+## Continuing and forking a conversation
 
-`ctrl+e` is the one dialog for starting anything. It lists your detected
-engines, a `shell`, and any plugin panes. Two toggles set what happens:
-
-- `tab` flips the **destination**: a child task sharing this directory ⇄ a forked
-  child task in a fresh worktree.
-- `ctrl+f` flips the **context**: a fresh conversation ⇄ continue this one.
-
-Flip either toggle and the list narrows to engines only; a shell can't
-continue a conversation, and a plugin pane isn't a task.
+`ctrl+a` `c` continues this conversation in a new child task: pick an engine,
+then `enter`.
 
 **Continue** uses a native conversation fork only when the selected engine is
 the source engine and supports one, currently Claude and Codex. Copilot and
@@ -612,7 +601,7 @@ built-in source can also hand off to a different built-in or custom target.
 A custom source has no readable transcript, so Rove refuses to continue it
 instead of opening a context-free tab.
 
-**Fork a child task** opens the quick composer (prompt, attempts, engine,
+`ctrl+a` `f` (**fork a child task**) opens the quick composer (prompt, attempts, engine,
 branch). The child branches from your task's **current branch**, so committed
 work carries over. Uncommitted changes stay behind; commit first if the child
 needs them.
@@ -625,9 +614,6 @@ task you fired from — only a single attempt still carries you into the child,
 because that one is "carry on from here". The chip stops at 5 where the CLI
 allows 10; [Orchestration](ORCHESTRATION.md) calls 3-4 the sweet spot, and past
 five the shell command is the better tool.
-
-`ctrl+a` `c` (continue in a new child task) and `ctrl+a` `f` (fork a child task)
-open the same dialog with the toggles pre-set.
 
 To resume a conversation that is not already represented by a tab, use the
 engine's own picker (e.g. claude-code's `/resume`) inside a fresh

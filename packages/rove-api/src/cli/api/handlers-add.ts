@@ -21,6 +21,7 @@ import {
 import { addParallel } from "./add-parallel.ts"
 import { type Placement, parentFlags, placeAdd, placedRequest, resolveAddParent } from "./add-parent.ts"
 import { addOnMachine } from "./add-remote-workspace.ts"
+import { addInSandbox } from "./add-sandbox.ts"
 import { dispatcherEnvPayload, withPeerProvenance } from "./dispatcher.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { handoffBrief } from "./handoff-brief.ts"
@@ -31,6 +32,7 @@ import { ApiError, type PromptTarget, type VerbContext, helpStep } from "./types
 export async function add(ctx: VerbContext): Promise<unknown> {
   const { args, runtime } = ctx
   const workspaceOn = args.str("workspace-on")
+  if (args.str("sandbox")) return addInSandbox(ctx)
   if (workspaceOn) return addOnMachine(ctx, workspaceOn)
   const daemon = daemonOf(ctx)
   const flags = parentFlags(ctx)

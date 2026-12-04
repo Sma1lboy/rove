@@ -26,6 +26,7 @@ export interface ArmDeliveryInput {
   readonly promptHead: string
   readonly automationRunId?: string
   readonly gateId?: string
+  readonly from?: Delivery["from"]
 }
 
 const SOURCES: readonly string[] = ["routine", "send", "gate-answer"]
@@ -73,6 +74,8 @@ function normalizeDelivery(value: unknown): Delivery | null {
   if (!id || !/^d-\d+$/.test(id) || !taskId || !at) return null
   if (!SOURCES.includes(raw.source as string) || !STATUSES.includes(raw.status as string)) return null
   const report = normalizeReport(raw.report)
+  const fromTaskId = str(raw.from?.taskId)
+  const fromTabId = str(raw.from?.tabId)
   const skipped = parseSkipVerdict(raw.skipped)
   const missingAt = str(raw.missing?.at)
   const missing =
@@ -90,6 +93,7 @@ function normalizeDelivery(value: unknown): Delivery | null {
     source: raw.source as Delivery["source"],
     ...(str(raw.automationRunId) ? { automationRunId: raw.automationRunId } : {}),
     ...(str(raw.gateId) ? { gateId: raw.gateId } : {}),
+    ...(fromTaskId && fromTabId ? { from: { taskId: fromTaskId, tabId: fromTabId } } : {}),
     promptHead: typeof raw.promptHead === "string" ? raw.promptHead : "",
     at,
     status: raw.status as Delivery["status"],
@@ -194,6 +198,7 @@ export class DeliveriesStore {
         source: input.source,
         ...(input.automationRunId ? { automationRunId: input.automationRunId } : {}),
         ...(input.gateId ? { gateId: input.gateId } : {}),
+        ...(input.from ? { from: input.from } : {}),
         promptHead: input.promptHead.slice(0, DELIVERY_PROMPT_HEAD_CHARS),
         at: new Date(this.now()).toISOString(),
         status: "awaiting",

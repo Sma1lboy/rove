@@ -76,8 +76,8 @@ test("right-click on a project header offers the project's own actions", async (
   await step(frame, async () => mockMouse.click(2, lineOf(await frame(), "rove"), RIGHT))
 
   const after = await frame()
-  expect(after).toContain("New task")
-  expect(after).toContain("Remove project")
+  expect(after).toContain("New session")
+  expect(after).toContain("Remove workspace")
   expect(after).toContain("Field notes")
   expect(after).not.toContain("Rename")
   expect(after).not.toContain("Delete")
@@ -117,7 +117,7 @@ test("another machine's project offers no move verbs — it isn't in this daemon
     height: 24,
   })
   await step(frame, async () => mockMouse.click(2, lineOf(await frame(), "remote"), RIGHT))
-  expect(await frame()).toContain("New task")
+  expect(await frame()).toContain("New session")
   expect(await frame()).not.toContain("Move to top")
   expect(await frame()).not.toContain("Move down")
 })
@@ -156,20 +156,20 @@ test("a parent's menu folds its children away", async () => {
   expect(await frame()).not.toContain("kid")
 })
 
-test("a worktree row's menu opens a new conversation in that task", async () => {
+test("a worktree row's New conversation opens the New session page on that task's repo", async () => {
   tabsByTask.clear()
-  const asked: Array<[string, string]> = []
-  const { frame, mockMouse, mockInput } = await renderComponent(
-    tree({ onNewTab: (taskId, kind) => asked.push([taskId, kind]) }),
-    { width: 40, height: 24 },
-  )
+  const asked: Array<string | undefined> = []
+  const { frame, mockMouse, mockInput } = await renderComponent(tree({ onAddTask: (repo) => asked.push(repo) }), {
+    width: 40,
+    height: 24,
+  })
   await step(frame, async () => mockMouse.click(2, lineOf(await frame(), "row-a"), RIGHT))
   expect(await frame()).toContain("New conversation")
 
   await step(frame, () => mockInput.typeText("j"))
   await step(frame, () => mockInput.pressEnter())
 
-  expect(asked).toEqual([["a", "chat"]])
+  expect(asked).toEqual(["/repos/rove"])
 })
 
 function posOf(text: string, needle: string): { x: number; y: number } {

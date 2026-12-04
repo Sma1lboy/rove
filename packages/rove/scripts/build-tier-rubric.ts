@@ -8,7 +8,7 @@ import { buildTierRubric } from "../src/engine/tier-rubric-source.ts"
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = join(here, "..", "..", "..")
 export const SOURCE_DIR = join(repoRoot, "docs", "design", "auto-routing")
-const OUT = join(here, "..", "src", "engine", "tier-rubric.generated.ts")
+const OUT = join(repoRoot, "packages", "rove-core", "src", "engine", "tier-rubric.generated.ts")
 
 export function readSources(dir: string = SOURCE_DIR) {
   return {

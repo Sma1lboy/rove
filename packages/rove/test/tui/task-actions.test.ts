@@ -239,7 +239,7 @@ describe("deleteTaskFlow — child tasks", () => {
       childChoice: "promote",
     })
     await deleteTaskFlow(ctx, "p")
-    expect(pickChildren.mock.calls[0]?.[0]).toMatchObject({ title: '"p" has 1 child tasks' })
+    expect(pickChildren.mock.calls[0]?.[0]).toMatchObject({ title: '"p" has 1 child sessions' })
     expect(confirm).not.toHaveBeenCalled()
     expect(orch.deleteTask).toHaveBeenCalledWith("p")
     expect(killHostedSessions).toHaveBeenCalledTimes(1)
@@ -303,7 +303,7 @@ describe("forgetProjectFlow", () => {
 
     await forgetProjectFlow(ctx, "/repos/alpha")
 
-    expect(confirm.mock.calls[0]?.[0]).toMatchObject({ title: `Remove project "alpha"?`, confirmLabel: "remove" })
+    expect(confirm.mock.calls[0]?.[0]).toMatchObject({ title: `Remove workspace "alpha"?`, confirmLabel: "remove" })
     expect(orch.forgetProject).toHaveBeenCalledWith("/repos/alpha")
     expect(orch.deleteTask).not.toHaveBeenCalled()
     expect(killHostedSessions).not.toHaveBeenCalled()
@@ -329,7 +329,7 @@ describe("forgetProjectFlow", () => {
 
     await forgetProjectFlow(ctx, "/repos/alpha")
 
-    expect(notifyError).toHaveBeenCalledWith("Couldn't remove the project: daemon exploded")
+    expect(notifyError).toHaveBeenCalledWith("Couldn't remove the workspace: daemon exploded")
     expect(reload).not.toHaveBeenCalled()
   })
 })

@@ -26,6 +26,7 @@ function fakeOrchestrator(worktreePath: string): Orchestrator {
       return () => {}
     },
     listTasks: () => [task],
+    getTask: (id: string) => (id === task.id ? task : undefined),
     settleProjectRows: async () => {},
   } as unknown as Orchestrator
 }

@@ -40,7 +40,7 @@ the two share one token.
   project's tasks (pinned and unpinned tasks stay in their own groups). The
   other rows slide aside to show where it lands. The order is the daemon's, so
   the TUI and phones follow. Only in the default sort, outside a search.
-- `+ New task` at the bottom of the rail, and `+` in the tab strip for a new
+- `+ New session` at the bottom of the rail, and `+` in the tab strip for a new
   conversation. The first message is optional, as in the TUI's picker: without
   one you get a plain engine (or shell) tab. A fork to new tasks needs one.
 - Mods: while a plugin's `[mod]` has a pane open, the rail lists **Mods**.
@@ -178,6 +178,29 @@ the two share one token.
   ([MACHINES.md](./MACHINES.md)).
 - The Inbox: click `INBOX n` at the top of the rail. `↑↓` moves, Enter opens
   the session and clears it, `d` clears it without opening.
+- Paths on the computer (**Settings → General**): **Default shell** picks the
+  program a new terminal starts (`terminal.shell`; the shells in `/etc/shells`
+  are offered, blank follows your login shell) and **Custom worktree folder**
+  sets where new worktrees go (`worktree.basePath`). Both fields show only in
+  a window on the computer itself: Rove Desktop, or a browser on the loopback
+  address `rove --web` prints. A browser that comes in through a tunnel or the
+  relay does not get them, since they name a program the computer runs and a
+  folder it creates.
+- Fonts (**Settings → Appearance → Fonts**): set a **Monospace font** for
+  terminals and code and a **UI font** for interface labels, dialogs and prose,
+  each with a live preview. Changes apply immediately without a reload (xterm.js
+  re-measures cells on the fly) and persist across browsers in `state.json`
+  (`appearance.monoFont` and `appearance.uiFont`). A user monospace font wins
+  over an imported theme's `fontFamily`, which wins over the default; clearing a
+  field falls back in that order. The built-in fallback stacks stay appended
+  (including `Rove Nerd Symbols`), so an uninstalled font still renders cleanly
+  without blank glyphs. Comma-separated lists work for pairing a primary face
+  with CJK or symbol fallbacks.
+- Font sizes (same place): **Terminal font size** sets the text inside
+  terminals and **Interface font size** sets the session list, menus and
+  dialogs. The two are separate (`appearance.termFontSize`,
+  `appearance.uiFontSize`, both 13 by default) and apply as you type; Up and
+  Down step by one.
 
 The keyboard works as in the TUI: the rail's own keys (`j`/`k`, Enter, `n`,
 `/`, `r`, `d` and the rest of the sidebar chords), the `ctrl+a` prefix layer
@@ -582,7 +605,7 @@ screen first (iOS 16.4 or later); the switch says so when it cannot turn on.
   per message, after encoding), so a large image paste fails;
   the notification sound does not play there either.
 
-The task menu offers **New task from this branch** only when the bridge reports
+The task menu offers **New session from this branch** only when the bridge reports
 `TaskRow.ownsBranch: true`, derived from the workspace backend capability. LayerFS
 branches live inside the sandbox and cannot seed a host worktree. Older bridges
 that omit the capability do not offer this action.

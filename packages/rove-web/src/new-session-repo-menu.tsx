@@ -34,8 +34,8 @@ export function RepoMenu(props: {
   query: string
   onQuery: (value: string) => void
   onToggle: (path: string, add: boolean) => void
-  onClone: (source: string) => void
-  cloning?: string
+  onClone: (source: string, add: boolean) => void
+  cloning?: readonly string[]
   close: () => void
   remote?: { readonly name: string; readonly empty: string; readonly blocked: boolean }
   ungrouped?: { readonly on: boolean; readonly pick: () => void }
@@ -59,7 +59,8 @@ export function RepoMenu(props: {
   const typed = query.trim()
   const needle = typed.toLowerCase()
   const named = githubRepoName(typed)
-  const local = saved.filter(
+  const known = remote ? saved : [...saved, ...picked.filter((path) => !saved.includes(path))]
+  const local = known.filter(
     (path) =>
       path.toLowerCase().includes(needle) ||
       (named !== null && `/${splitRepoRow(path).base.toLowerCase()}` === named.slice(named.indexOf("/"))),
@@ -69,12 +70,13 @@ export function RepoMenu(props: {
     props.ungrouped && (!typed || noFolder.toLowerCase().includes(typed.toLowerCase()))
       ? [{ key: NO_PROJECT_KEY, text: noFolder, checked: props.ungrouped.on }]
       : []
-  const names = saved.map((path) => splitRepoRow(path).base.toLowerCase())
+  const names = known.map((path) => splitRepoRow(path).base.toLowerCase())
   const shared = (base: string) => names.filter((name) => name === base.toLowerCase()).length > 1
+  const pickedCount = picked.length + (props.cloning?.length ?? 0)
   const projects = local.map((path, i) => {
     const { base, dir } = splitRepoRow(path)
     const where = shared(base) ? dir : ""
-    const lead = path === primary && picked.length > 1 ? t("newSession.primary") : ""
+    const lead = path === primary && pickedCount > 1 ? t("newSession.primary") : ""
     return {
       key: path,
       text: base,
@@ -88,19 +90,19 @@ export function RepoMenu(props: {
   const source = cloneSource(typed)
   const clone = source && (source.includes(":") || local.length === 0) ? source : null
   const typedPath =
-    !clone && isPathInput(typed) && !saved.includes(typed) && (!remote || isAbsolutePath(typed))
+    !clone && isPathInput(typed) && !known.includes(typed) && (!remote || isAbsolutePath(typed))
       ? stripTrailingSlash(expandTilde(typed, home))
       : ""
   const more = (github?.repos ?? [])
     .filter((repo) => repo.nameWithOwner.toLowerCase().includes(named ?? needle))
-    .filter((repo) => !githubRepoHeld(saved, repo.nameWithOwner, remote !== undefined))
+    .filter((repo) => !githubRepoHeld(known, repo.nameWithOwner, remote !== undefined))
     .sort((a, b) => Number(b.nameWithOwner.toLowerCase() === named) - Number(a.nameWithOwner.toLowerCase() === named))
     .map((repo) => ({
       key: CLONE_PREFIX + repo.nameWithOwner,
       text: repo.nameWithOwner,
       dim: repo.description,
       title: repo.description,
-      checked: props.cloning === repo.nameWithOwner,
+      checked: props.cloning?.includes(repo.nameWithOwner),
     }))
   const listed = named !== null && !/^(?:ssh:|git@)/i.test(typed) && more[0]?.text.toLowerCase() === named
   const extra = listed
@@ -111,6 +113,7 @@ export function RepoMenu(props: {
           text: remote
             ? t("newSession.cloneRowOn", { source: clone, machine: remote.name })
             : t("newSession.cloneRow", { source: clone }),
+          checked: props.cloning?.includes(clone),
         }
       : typedPath
         ? { key: typedPath, text: typedPath, checked: picked.includes(typedPath) }
@@ -122,7 +125,8 @@ export function RepoMenu(props: {
       <FolderBrowser
         model={model}
         start={(primary && splitRepoRow(primary).dir) || (home ? `${stripTrailingSlash(home)}/` : "~/")}
-        onUse={(path) => props.onToggle(path, false)}
+        picked={picked}
+        onUse={props.onToggle}
         onBack={() => setBrowsing(false)}
       />
     )
@@ -145,8 +149,7 @@ export function RepoMenu(props: {
           return props.close()
         }
         if (!key.startsWith(CLONE_PREFIX)) return props.onToggle(key, add)
-        props.onClone(key.slice(CLONE_PREFIX.length))
-        props.close()
+        props.onClone(key.slice(CLONE_PREFIX.length), add)
       }}
     />
   )

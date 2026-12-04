@@ -7,7 +7,7 @@ export const ATTACHMENT_KEEP_DAYS_KEY = "attachments.keepDays"
 const DEFAULT_KEEP_DAYS = 30
 const DAY_MS = 24 * 60 * 60 * 1000
 const REFERENCE_FILES = ["tasks.json", "issues.json", "automations.json", "pending-starts.json"]
-const OWN_FILE = /^(?:attach|paste)-/
+const OWN_FILE = /^(?:attach|paste|transcript)-/
 
 export function normalizeKeepDays(value: unknown): number {
   const n =

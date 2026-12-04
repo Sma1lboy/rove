@@ -54,6 +54,7 @@ const MACHINE_USAGE = [
   "  inbound [allow|deny <class>]  What other machines' hubs may run here (default: everything)",
   "  primary [<path>] [--clear]    The checkout a repo id resolves to here when there are several",
   "  mcp <alias> [<name> <url>|<name> --clear]  MCP servers on <alias> to forward into sessions whose workspace is there",
+  "  sandbox-exec [-t] <id> <command>  Run a command in an E2B sandbox (a sandbox machine's `ssh`)",
   "",
   "Add options:",
   "  --alias <name>          Local name for the machine (default: the target you typed)",
@@ -124,6 +125,11 @@ export async function runMachineSubcommand(argv: readonly string[]): Promise<voi
     return
   }
   if (!SUBCOMMAND_VERBS.machine.includes(verb)) usageError(`unknown verb "${verb}"`)
+  if (verb === "sandbox-exec") {
+    const { sandboxExec } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
+    process.exitCode = await sandboxExec(rest)
+    return
+  }
   if (hasHelpFlag(rest)) {
     process.stdout.write(`${MACHINE_USAGE}\n`)
     return
@@ -248,7 +254,7 @@ async function doctor(argv: readonly string[]): Promise<void> {
   const rt = setupRuntime(argv)
   const { ensureForwards } = await import("@sma1lboy/rove-core/machines/tunnel.ts")
   let failed = 0
-  for (const { alias: name, ...config } of entries) {
+  for (const { alias: name, loginPath: _relearned, ...config } of entries) {
     process.stderr.write(`${CLI_NAME} machine: checking ${name} (${sshTargetOf(config)})…\n`)
     const established = await establishMachine(name, config, rt)
     if (!established.ok) {

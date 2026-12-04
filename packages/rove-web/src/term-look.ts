@@ -1,14 +1,17 @@
 import type { Terminal } from "@xterm/xterm"
 import { isNarrow, onNarrowChange } from "./layout.ts"
-import { terminalFontFamily } from "./prefs-theme.ts"
+import { terminalFontFamily, terminalFontSize } from "./prefs-theme.ts"
 
-export const termFontSize = (): number => (isNarrow() ? 14 : 13)
+export const termFontSize = (): number => terminalFontSize.get() + (isNarrow() ? 1 : 0)
 
 export const followFontSize = (term: Terminal, refit: () => void): (() => void) => {
-  const offNarrow = onNarrowChange(() => {
+  const resize = () => {
+    if (term.options.fontSize === termFontSize()) return
     term.options.fontSize = termFontSize()
     refit()
-  })
+  }
+  const offNarrow = onNarrowChange(resize)
+  const offSize = terminalFontSize.subscribe(resize)
   const offFont = terminalFontFamily.subscribe(() => {
     const next = terminalFontFamily.get() ?? FONT_FAMILY
     if (term.options.fontFamily !== next) {
@@ -18,6 +21,7 @@ export const followFontSize = (term: Terminal, refit: () => void): (() => void) 
   })
   return () => {
     offNarrow()
+    offSize()
     offFont()
   }
 }

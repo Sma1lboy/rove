@@ -1,8 +1,8 @@
 export const en = {
   cancel: "cancel",
-  forgetProjectTitle: 'Remove project "{title}"?',
+  forgetProjectTitle: 'Remove workspace "{title}"?',
   forgetProjectBody:
-    "Forgets it from the projects list. The repo, its branches, worktrees and the sessions under it stay — re-add it with `rove add`.",
+    "Forgets it from the workspaces list. The repo, its branches, worktrees and the sessions under it stay — re-add it with `rove add`.",
   forgetProjectConfirm: "remove",
   deleteTitle: 'Remove session "{title}"?',
   deleteTitleDir: 'Remove session "{title}"?',
@@ -11,7 +11,7 @@ export const en = {
   deleteBodyTaskBranch:
     "Ends this session, closes all its tabs and removes its worktree folder, and its git branch if it is merged. An unmerged branch stays.",
   deleteConfirm: "remove",
-  childrenTitle: '"{title}" has {count} child tasks',
+  childrenTitle: '"{title}" has {count} child sessions',
   childrenBody:
     "Promote moves them up one level and keeps their worktrees and sessions. Remove with children removes them too.",
   childrenPromote: "promote children",
@@ -36,9 +36,9 @@ export const en = {
 
 export const zh: typeof en = {
   cancel: "取消",
-  forgetProjectTitle: "从列表中移除项目「{title}」？",
+  forgetProjectTitle: "从列表中移除工作区「{title}」？",
   forgetProjectBody:
-    "把它从项目列表里移除。仓库、分支、worktree 以及它下面的会话都会保留，之后可以用 `rove add` 重新加回来。",
+    "把它从工作区列表里移除。仓库、分支、worktree 以及它下面的会话都会保留，之后可以用 `rove add` 重新加回来。",
   forgetProjectConfirm: "移除",
   deleteTitle: "移除会话「{title}」？",
   deleteTitleDir: "移除会话「{title}」？",
@@ -47,12 +47,12 @@ export const zh: typeof en = {
   deleteBodyTaskBranch:
     "结束这个会话，关闭它的所有标签页，删除它的 worktree 文件夹，以及已合并的 git 分支。未合并的分支会保留。",
   deleteConfirm: "移除",
-  childrenTitle: "「{title}」有 {count} 个子任务",
-  childrenBody: "提升会把它们上移一级，并保留它们的 worktree 和会话。连同子任务移除会把它们一并移除。",
-  childrenPromote: "提升子任务",
-  childrenCascade: "连同子任务移除",
-  archiveChildrenBody: "提升会把它们上移一级，并让它们继续运行。连同子任务归档会把它们一并隐藏，并结束它们的会话。",
-  archiveChildrenAll: "连同子任务归档",
+  childrenTitle: "「{title}」有 {count} 个子会话",
+  childrenBody: "提升会把它们上移一级，并保留它们的 worktree 和会话。连同子会话移除会把它们一并移除。",
+  childrenPromote: "提升子会话",
+  childrenCascade: "连同子会话移除",
+  archiveChildrenBody: "提升会把它们上移一级，并让它们继续运行。连同子会话归档会把它们一并隐藏，并结束它们的会话。",
+  archiveChildrenAll: "连同子会话归档",
   forceDeleteTitle: "「{title}」有未提交的改动",
   forceDeleteConfirm: "强制移除",
   legacyAdoptTitle: "移除 {count} 个 Rove 自己加进来的会话？",

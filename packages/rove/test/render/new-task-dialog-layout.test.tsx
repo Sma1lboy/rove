@@ -124,8 +124,8 @@ test("200x60: wrapped engines and inputs keep full borders above the footer", as
   const footer = lines.findIndex((line) => line.includes("enter next field"))
   expect(lines.slice(footer).join("\n"), "a well is drawn on or below the footer's row").not.toMatch(/[╭╮╰╯│─]/)
   expect(frame).toContain("[ Create ]")
-  const first = lines.findIndex((line) => line.includes("New task"))
-  const left = lines[first]!.indexOf("New task") - 2
+  const first = lines.findIndex((line) => line.includes("New session"))
+  const left = lines[first]!.indexOf("New session") - 2
   const modal = lines.slice(first, footer + 3).map((line) => line.slice(left, left + 80))
   expect(modal.join("\n")).not.toContain("BACKGROUND")
   act(() => h.destroy())
@@ -146,7 +146,7 @@ test.each([
   await pressAll(h, inTab)
   const frame = await h.frame()
   expect(frame).toContain(shown)
-  expect(frame).toContain("New task")
+  expect(frame).toContain("New session")
   expect(frame).toContain("[ Create ]")
   expect(new Set(borderedBoxes(h).map((box) => box.height))).toEqual(new Set([3]))
   const scroll = scrollBox(h)

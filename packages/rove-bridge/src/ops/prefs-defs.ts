@@ -1,3 +1,5 @@
+import { constants, accessSync, readFileSync, statSync } from "node:fs"
+import { isAbsolute } from "node:path"
 import {
   DEFAULT_PREFIX_TAP_PRESENTATION,
   PREFIX_TAP_PRESENTATIONS,
@@ -71,6 +73,7 @@ import {
   WORKTREE_BASE_CUSTOM_KEY,
   WORKTREE_BASE_KEY,
   type WorktreeBaseKind,
+  hasProjectDirToken,
   worktreeBaseKindOf,
 } from "@sma1lboy/rove-core/state/worktree-base.ts"
 import {
@@ -85,6 +88,7 @@ import {
   themeSupportsMode,
 } from "@sma1lboy/rove-core/theme/theme-data.ts"
 import { channelOf } from "@sma1lboy/rove-core/version.ts"
+import { SESSION_SHELL_KEY, resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
 import { BridgeError } from "../protocol.ts"
 
 export type Scalar = string | number | boolean
@@ -101,6 +105,7 @@ const RAIL_GROUPS = ["project", "state", "latest"] as const
 const WORKSPACE_GROUPS = ["project", "state"] as const
 const MAX_RAIL_VIEWS = 200
 const MAX_VIEW_KEY = 512
+const MAX_FONT_FAMILY = 200
 const STATUS_GLYPHS = ["dots", "moon"] as const
 const oneOf =
   (choices: readonly string[], fallback: string) =>
@@ -156,6 +161,7 @@ function checkRailViews(name: string, raw: unknown): WorkspaceViewsPref {
 }
 
 interface Shared<T = PrefValue> {
+  readonly localOnly?: true
   readonly read: (state: StateSnapshot) => T
   readonly write: (value: never, state: StateSnapshot) => StateSnapshot
 }
@@ -200,6 +206,51 @@ const themePref = (mode: ThemeMode): PrefDef => ({
   write: ((v: string) => ({ [THEME_PICK_KEYS[mode]]: v })) as Shared["write"],
 })
 
+function hasBadFontChars(value: string): boolean {
+  if (/[;{}]/.test(value)) return true
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i)
+    if (code < 0x20 || code === 0x7f) return true
+  }
+  return false
+}
+
+function normalizeFontFamily(raw: unknown): string {
+  if (typeof raw !== "string") return ""
+  const trimmed = raw.trim()
+  return trimmed.length <= MAX_FONT_FAMILY && !hasBadFontChars(trimmed) ? trimmed : ""
+}
+
+function checkFontFamily(name: string, raw: unknown): string {
+  if (typeof raw !== "string") throw new BridgeError("BAD_ARGS", `${name} must be a string`)
+  const trimmed = raw.trim()
+  if (trimmed.length > MAX_FONT_FAMILY) {
+    throw new BridgeError("BAD_ARGS", `${name} must be at most ${MAX_FONT_FAMILY} characters`)
+  }
+  if (hasBadFontChars(trimmed)) {
+    throw new BridgeError("BAD_ARGS", `${name} must not contain control characters or ; { }`)
+  }
+  return trimmed
+}
+
+const fontPref = (key: string): PrefDef => ({
+  kind: "custom",
+  read: (s) => normalizeFontFamily(s[key]),
+  check: checkFontFamily,
+  write: ((v: string) => ({ [key]: v || undefined })) as Shared["write"],
+})
+
+const sizePref = (key: string, fallback: number, min: number, max: number): PrefDef => ({
+  kind: "int",
+  min,
+  max,
+  read: (s) => {
+    const raw = s[key]
+    return typeof raw === "number" && Number.isInteger(raw) && raw >= min && raw <= max ? raw : fallback
+  },
+  write: ((v: number) => ({ [key]: v === fallback ? undefined : v })) as Shared["write"],
+})
+
 const text = (raw: unknown): string => (typeof raw === "string" ? raw.trim() : "")
 
 function worktreeKind(state: StateSnapshot): WorktreeBaseKind {
@@ -213,6 +264,49 @@ export function worktreeCustomPath(state: StateSnapshot): string {
 }
 
 const WORKTREE_KINDS: readonly WorktreeBaseKind[] = ["default", "nextToProject", "custom"]
+const MAX_PATH = 1024
+
+function checkPath(name: string, raw: unknown): string {
+  if (typeof raw !== "string") throw new BridgeError("BAD_ARGS", `${name} must be a string`)
+  const trimmed = raw.trim()
+  if (trimmed.length > MAX_PATH || hasBadFontChars(trimmed)) throw new BridgeError("BAD_ARGS", `${name} is not a path`)
+  return trimmed
+}
+
+function isProgram(path: string): boolean {
+  try {
+    accessSync(path, constants.X_OK)
+    return statSync(path).isFile()
+  } catch {
+    return false
+  }
+}
+
+function checkShell(name: string, raw: unknown): string {
+  const path = checkPath(name, raw)
+  if (path && !(isAbsolute(path) && isProgram(path)))
+    throw new BridgeError("BAD_ARGS", `${name}: ${path} is not a program on this computer; give its full path`)
+  return path
+}
+
+function checkWorktreeCustom(name: string, raw: unknown): string {
+  const path = checkPath(name, raw)
+  const rooted = isAbsolute(path) || path === "~" || path.startsWith("~/") || hasProjectDirToken(path)
+  if (path && !rooted) throw new BridgeError("BAD_ARGS", `${name} must be a full path, or start with ~ or $project_dir`)
+  return path
+}
+
+function installedShells(): string[] {
+  try {
+    const listed = readFileSync("/etc/shells", "utf8")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("/") && isProgram(line))
+    return [...new Set(listed)]
+  } catch {
+    return []
+  }
+}
 
 export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   locale: choice(
@@ -254,6 +348,10 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   statusMarkNoticeSeen: bool(STATUS_MARK_NOTICE_KEY, false),
   statusGlyph: choice("appearance.statusGlyph", STATUS_GLYPHS, oneOf(STATUS_GLYPHS, "dots")),
   sessionWave: bool("appearance.sessionWave", true),
+  monoFont: fontPref("appearance.monoFont"),
+  uiFont: fontPref("appearance.uiFont"),
+  termFontSize: sizePref("appearance.termFontSize", 13, 9, 32),
+  uiFontSize: sizePref("appearance.uiFontSize", 13, 11, 20),
   railSort: choice("web.rail.sort", RAIL_SORTS, oneOf(RAIL_SORTS, "recent")),
   railGroup: choice("web.rail.group", RAIL_GROUPS, oneOf(RAIL_GROUPS, "project")),
   railViews: {
@@ -285,6 +383,26 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
       return { [WORKTREE_BASE_KEY]: custom }
     }) as Shared["write"],
   },
+  worktreeCustom: {
+    kind: "custom",
+    localOnly: true,
+    read: (s) => worktreeCustomPath(s),
+    check: checkWorktreeCustom,
+    write: ((path: string, s: StateSnapshot) =>
+      path
+        ? { [WORKTREE_BASE_KEY]: path, [WORKTREE_BASE_CUSTOM_KEY]: path }
+        : {
+            [WORKTREE_BASE_CUSTOM_KEY]: undefined,
+            ...(worktreeKind(s) === "custom" ? { [WORKTREE_BASE_KEY]: "" } : {}),
+          }) as Shared["write"],
+  },
+  shell: {
+    kind: "custom",
+    localOnly: true,
+    read: (s) => text(s[SESSION_SHELL_KEY]),
+    check: checkShell,
+    write: ((path: string) => ({ [SESSION_SHELL_KEY]: path || undefined })) as Shared["write"],
+  },
   scrollbackRows: {
     kind: "int",
     min: SCROLLBACK_ROWS_MIN,
@@ -310,8 +428,18 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   permissionBypass: bool(PERMISSION_BYPASS_KEY, true),
 }
 
-export function prefInfo(state: StateSnapshot): { editorCustomSet: boolean; worktreeCustomPath: string } {
-  return { editorCustomSet: text(state[EDITOR_CUSTOM_KEY]).length > 0, worktreeCustomPath: worktreeCustomPath(state) }
+export function prefInfo(state: StateSnapshot): {
+  editorCustomSet: boolean
+  worktreeCustomPath: string
+  shells: string[]
+  shellDefault: string
+} {
+  return {
+    editorCustomSet: text(state[EDITOR_CUSTOM_KEY]).length > 0,
+    worktreeCustomPath: worktreeCustomPath(state),
+    shells: installedShells(),
+    shellDefault: resolveSessionShell({ configured: "" }),
+  }
 }
 
 export function checkPrefValue(

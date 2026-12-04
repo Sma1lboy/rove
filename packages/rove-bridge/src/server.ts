@@ -287,6 +287,7 @@ async function handle(
       if (spec.destructive) logDestructive({ log: deps.log, who: conn.who }, req)
       const result = await spec.run(a, {
         api: deps.api,
+        local: conn.peer.local,
         progress: (line) => ws.send(pushEvent("op.progress", { id: req.id, line })),
         notify: (event, data) => {
           try {

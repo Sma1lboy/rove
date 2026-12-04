@@ -1,3 +1,4 @@
+import { macDesktopText } from "@sma1lboy/rove-client/keys/mac-desktop-keys.ts"
 import { en as commonEn, zh as commonZh } from "@sma1lboy/rove-core/i18n/messages/common.ts"
 import { en as doctorEn, zh as doctorZh } from "@sma1lboy/rove-core/i18n/messages/doctor.ts"
 import { en as filesEn, zh as filesZh } from "@sma1lboy/rove-core/i18n/messages/files.ts"
@@ -9,6 +10,7 @@ import { en as termEn, zh as termZh } from "@sma1lboy/rove-core/i18n/messages/te
 import { en as updateEn, zh as updateZh } from "@sma1lboy/rove-core/i18n/messages/update.ts"
 import { en as workspaceEn, zh as workspaceZh } from "@sma1lboy/rove-core/i18n/messages/workspace.ts"
 import { en as wtEn, zh as wtZh } from "@sma1lboy/rove-core/i18n/messages/worktrees.ts"
+import { MAC_DESKTOP } from "./desktop-browser.ts"
 import { locale } from "./i18n/index.ts"
 
 const CATALOGS = {
@@ -38,6 +40,7 @@ function lookup(tree: unknown, key: string): string | undefined {
 
 export function tc(ns: CopyNamespace, key: string, params?: Record<string, string | number>): string {
   const catalog = CATALOGS[ns]
-  const text = lookup(catalog[locale.get()], key) ?? lookup(catalog.en, key) ?? key
+  const found = lookup(catalog[locale.get()], key) ?? lookup(catalog.en, key) ?? key
+  const text = MAC_DESKTOP ? macDesktopText(found) : found
   return params ? text.replace(/\{(\w+)\}/g, (match, name: string) => String(params[name] ?? match)) : text
 }

@@ -1,7 +1,9 @@
 import { formatChord } from "@sma1lboy/rove-client/keys/chord-glyphs.ts"
 import { type RoveBinding, RoveKeymap } from "@sma1lboy/rove-client/keys/keybindings-table.ts"
+import { applyMacDesktopKeymap } from "@sma1lboy/rove-client/keys/mac-desktop-keys.ts"
 import { useEffect } from "react"
 import type { BridgeClient } from "./bridge.ts"
+import { MAC_DESKTOP } from "./desktop-browser.ts"
 import { createStore, useStore } from "./store.ts"
 
 export interface RowOverride {
@@ -38,6 +40,8 @@ export const DEFAULT_USER_KEYS: UserKeys = {
 }
 
 export const userKeys = createStore<UserKeys>(DEFAULT_USER_KEYS)
+
+if (MAC_DESKTOP) applyMacDesktopKeymap(RoveKeymap)
 
 type MutableRow = { keys: readonly string[]; prefixKeys?: readonly string[]; hint?: RoveBinding["hint"] }
 

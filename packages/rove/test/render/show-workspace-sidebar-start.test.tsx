@@ -7,12 +7,7 @@ import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import * as terminalTabs from "../../src/tui-react/workspace/TerminalTabs"
 import type { ChildSpawnRequest } from "../../src/tui-react/workspace/quick-fork"
 import { ShowWorkspace } from "../../src/tui-react/workspace/show-workspace"
-import {
-  requestNewTab,
-  reviveEmptiedTabs,
-  tabsByTask,
-  takeNewTab,
-} from "../../src/tui-react/workspace/terminal-tabs-shared"
+import { requestNewTab, reviveEmptiedTabs, takeNewTab } from "../../src/tui-react/workspace/terminal-tabs-shared"
 import { defaultShell } from "../../src/tui/panes/terminal/pty-types"
 import { act, renderComponent, waitForFrameText } from "./harness"
 
@@ -23,7 +18,7 @@ afterEach(() => {
 
 type Timing = "before mount" | "while mounted"
 
-async function startFromSidebar(action: "chat" | "shell", timing: Timing) {
+async function startFromSidebar(action: "shell" | "continue", timing: Timing) {
   const id = toTaskId(`sidebar-start-${action}-${timing}`)
   const task: Task = {
     id,
@@ -44,6 +39,7 @@ async function startFromSidebar(action: "chat" | "shell", timing: Timing) {
     () => host.mockRestore(),
   )
   const spawned: ChildSpawnRequest[] = []
+  const newTasks: number[] = []
   const start = () => {
     reviveEmptiedTabs(null, id, defaultShell())
     requestNewTab(id, action)
@@ -62,6 +58,7 @@ async function startFromSidebar(action: "chat" | "shell", timing: Timing) {
       onDiffTabReady={() => {}}
       onSpawnChild={(request) => spawned.push(request)}
       onQuickFork={() => {}}
+      onNewTask={() => newTasks.push(1)}
     />,
     { providers: { dialog: true } },
   )
@@ -69,26 +66,19 @@ async function startFromSidebar(action: "chat" | "shell", timing: Timing) {
     expect(await view.frame()).toContain("No sessions here")
     await act(async () => start())
   }
-  return { id, view, spawned }
+  return { id, view, spawned, newTasks }
 }
 
 const TIMINGS: Timing[] = ["before mount", "while mounted"]
 
-describe("dir sidebar New chat", () => {
-  it.each(TIMINGS)("consumes an explicit start %s", async (timing) => {
-    const { id, view } = await startFromSidebar("chat", timing)
-    await waitForFrameText(view.frame, "New conversation", { timeoutMs: 1000 })
-    expect(tabsByTask.has(id)).toBe(false)
-    await act(async () => {
-      view.mockInput.pressArrow("right")
-    })
-    await act(async () => {
-      view.mockInput.pressEnter()
-    })
-    await waitForFrameText(view.frame, "Tabs mounted", { timeoutMs: 1000 })
-    const tabs = tabsByTask.get(id)?.tabs
-    expect(tabs).toHaveLength(1)
-    expect(tabs?.[0]).toMatchObject({ kind: "engine", vendor: "codex", engineCommand: "codex" })
+describe("New conversation opens the New task page", () => {
+  it("ctrl+t, ctrl+e and the sidebar's continue all land on it, no picker", async () => {
+    const { id, view, newTasks } = await startFromSidebar("continue", "before mount")
+    await waitForFrameText(view.frame, "No sessions here", { timeoutMs: 1000 })
+    await act(async () => view.mockInput.pressKey("t", { ctrl: true }))
+    await act(async () => view.mockInput.pressKey("e", { ctrl: true }))
+    expect(newTasks).toHaveLength(3)
+    expect(await view.frame()).not.toContain("New conversation")
     expect(takeNewTab(id)).toBeNull()
   })
 })

@@ -1,5 +1,10 @@
+import { readFileSync } from "node:fs"
 import type { TaskActivityState } from "./contracts.ts"
+import { logDaemonError } from "./crash-log.ts"
 import type { DaemonEventBus } from "./event-bus.ts"
+import { serialized, writeJsonAtomic } from "./json-file.ts"
+import { OWNER_ONLY_FILE_MODE } from "./owner-only.ts"
+import { salvageUnreadable } from "./store-salvage.ts"
 
 export type DispatchKind = "send" | "dispatch" | "add" | "routine"
 export type DispatchStatus = "delivered" | "working" | "asking" | "done" | "failed"
@@ -60,14 +65,17 @@ export class DispatchLedger {
   private rev = 0
   private expiry: ReturnType<typeof setTimeout> | null = null
   private relayed: ReadonlySet<string> = new Set()
+  private saved: Promise<void> = Promise.resolve()
   private readonly off: () => void
   private readonly now: () => number
 
   constructor(
     private readonly bus: Pick<DaemonEventBus, "publish" | "onPublish">,
     now?: () => number,
+    private readonly path?: string,
   ) {
     this.now = now ?? Date.now
+    this.restore()
     this.off = bus.onPublish((event) => {
       if (event.channel === "engine-state") this.take(event.payload)
       else if (event.channel === "machines") this.takeRelayed(event.payload)
@@ -98,9 +106,32 @@ export class DispatchLedger {
     return row
   }
 
-  close(): void {
+  close(): Promise<void> {
     this.off()
     this.clearExpiry()
+    return this.saved
+  }
+
+  private restore(): void {
+    if (!this.path) return
+    try {
+      const raw = JSON.parse(readFileSync(this.path, "utf8")) as { rows?: unknown; seq?: unknown; rev?: unknown }
+      this.rows = prune(Array.isArray(raw.rows) ? (raw.rows as DispatchRow[]) : [], this.now())
+      this.seq = typeof raw.seq === "number" ? raw.seq : 1
+      this.rev = typeof raw.rev === "number" ? raw.rev : 0
+      this.scheduleExpiry()
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") salvageUnreadable(this.path, "dispatch-ledger-load", err)
+    }
+  }
+
+  private persist(): void {
+    const path = this.path
+    if (!path) return
+    const body = { version: 1, seq: this.seq, rev: this.rev, rows: this.rows }
+    this.saved = serialized(path, () => writeJsonAtomic(path, body, { mode: OWNER_ONLY_FILE_MODE })).catch((err) =>
+      logDaemonError("dispatch-ledger-save", err),
+    )
   }
 
   private take(payload: unknown): void {
@@ -143,6 +174,7 @@ export class DispatchLedger {
     this.rows = prune(this.rows, this.now())
     this.rev += 1
     this.bus.publish("dispatch.snapshot", this.list())
+    this.persist()
     this.scheduleExpiry()
   }
 

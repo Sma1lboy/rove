@@ -95,7 +95,7 @@ Push: `{"event":"tasks","data":{...}}`.
 | `term.input`, `term.resize`, `term.detach` | Send text, resize within bridge bounds, detach on screen exit |
 | `tasks` push, `tabStatus` | A tab the daemon reads as `needs-input` puts 1-4 first in the key row, sent as keys rather than pasted |
 | `term.ack`, `term.reset` push (optional) | Attach with `acks: true`, then send `term.ack {stream, chars}` for the base64 chars xterm has parsed. Past ~1 MB unacked the bridge stops sending output; once everything is acked it pushes `term.reset {stream, replay}`: reset xterm and write the replay. Keeps Ctrl+C on a flood instant. Clients that never send `acks` get output as before |
-| `diff.files`, `diff.file` | Preserve the bridge's `branch` or `working` scope |
+| `diff.files`, `diff.file` | Preserve the bridge's `branch` or `working` scope; a `working` entry with `committed` also lists under `branch` |
 | `task.create`, `task.land`, `task.delete` | Use bridge guards; never send force-delete. Land and remove use two-step dialogs, from task detail or the row menu. The row menu offers land on a task with a branch and remove on any row |
 | `task.rename`, `task.setBranch`, `task.pin`, `task.setStatus`, `task.archive` | Long-press a task row. Archive retries with `force` only after the `TASK_BUSY` confirmation; archived tasks sit in a fold at the end of the list. **Pending [#2213](https://github.com/Sma1lboy/rove/pull/2213):** a task with children asks first: promote them one level (`promote: true`) or archive them too; a forced retry keeps the choice |
 | `tab.new` from a row | Long-press a task row: new conversation (`kind: engine`, `latest: true`, opens the child task the reply names) or new shell, with no form and no first prompt |

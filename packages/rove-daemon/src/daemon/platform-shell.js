@@ -1,4 +1,7 @@
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
+import { defaultUiPrefsStatePath } from "./product-paths.ts"
+
+export const SESSION_SHELL_KEY = "terminal.shell"
 
 function windowsBashCandidates(env) {
   const roots = [env.ProgramFiles, env["ProgramFiles(x86)"], env.LOCALAPPDATA && `${env.LOCALAPPDATA}\\Programs`]
@@ -35,8 +38,23 @@ export function resolveLoginShell(options = {}) {
   return resolved
 }
 
+function configuredSessionShell() {
+  try {
+    const value = JSON.parse(readFileSync(defaultUiPrefsStatePath(), "utf8"))?.[SESSION_SHELL_KEY]
+    return typeof value === "string" ? value.trim() : ""
+  } catch {
+    return ""
+  }
+}
+
 export function resolveSessionShell(options = {}) {
-  return resolveLoginShell({ ...options, fallback: "/bin/zsh" })
+  const { configured, ...rest } = options
+  const platform = rest.platform ?? process.platform
+  const exists = rest.exists ?? existsSync
+  const picked = configured ?? (rest.env === undefined ? configuredSessionShell() : "")
+  const usable = platform !== "win32" || (isPosixShell(picked) && isWindowsSpawnable(picked))
+  if (picked && usable && exists(picked)) return picked
+  return resolveLoginShell({ ...rest, fallback: "/bin/zsh" })
 }
 
 function resolveUncached(fallback, platform, env, exists) {

@@ -1,4 +1,6 @@
 import type { MachineReason, MachineStatus } from "@sma1lboy/rove-client/machines/hub.ts"
+import { listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
+import { e2bApiKey } from "@sma1lboy/rove-core/machines/sandbox.ts"
 import { CURRENT_VERSION, isNewerSemver } from "@sma1lboy/rove-core/version.ts"
 import { BridgeError } from "../protocol.ts"
 import { flag } from "./args.ts"
@@ -88,9 +90,12 @@ export function createMachineOps(store: MachineStore = machineStore): OpTable {
     "machines.list": {
       kind: "read",
       destructive: false,
-      wraps: "MachineFeed.machinesSignal (the daemon's machines channel, as the TUI sidebar shows it)",
+      wraps:
+        "MachineFeed.machinesSignal (the daemon's machines channel, as the TUI sidebar shows it), and the sandbox providers with a key here",
       async run() {
-        return { machines: store.get() }
+        const boxes = new Set(listMachines().flatMap((m) => (m.sandbox ? [m.alias] : [])))
+        const machines = store.get().map((row) => (boxes.has(row.alias) ? { ...row, sandbox: true } : row))
+        return { machines, sandboxes: e2bApiKey() ? ["e2b"] : [] }
       },
     },
     "machines.repos": {

@@ -16,8 +16,8 @@ export const en = {
     groups: { preferences: "Preferences", agents: "Agents and tools", more: "More" },
     pages: {
       general: "Language, layout, and where Rove opens files and creates worktrees.",
-      appearance: "Theme, colours, and how tasks and panes look.",
-      notifications: "When Rove tells you a task finished or needs you.",
+      appearance: "Theme, colours, and how sessions and panes look.",
+      notifications: "When Rove tells you a session finished or needs you.",
       keys: "Rebind chords in your own file, and how the prefix guide behaves.",
       engines: "The coding agents Rove can start, and how it plugs into them.",
       autoRouting: "What each depth tier starts, and who picks the tier.",
@@ -39,6 +39,14 @@ export const en = {
       groupTerminal: "Terminal",
       tabStrip: "Tab strip",
       scrollback: "Scrollback",
+      shell: "Default shell",
+      shellNote:
+        "The program a new terminal starts, as a full path such as /bin/bash. Leave blank to use your login shell.",
+      shellPlaceholder: "Login shell ({shell})",
+      worktreeCustom: "Custom worktree folder",
+      worktreeCustomNote:
+        "A full path, or one that starts with ~ or $project_dir. Setting it switches the location to Custom.",
+      clearField: "Reset to default",
     },
     appearance: appearanceEn,
 
@@ -118,7 +126,7 @@ export const en = {
     soundVolumeHint: "Plays the new level when you pick it.",
     push: "Notify when this page is closed",
     pushHint:
-      "This browser gets a notification when a task finishes, needs you or fails, even with no Rove page open. Follows the cross-task switch.",
+      "This browser gets a notification when a session finishes, needs you or fails, even with no Rove page open. Follows the cross-session switch.",
     pushUnsupported:
       "This browser can't receive push here: it needs https (or localhost), and on iPhone/iPad the page added to the home screen.",
     pushBlocked: "Notifications are blocked for this site; allow them in the browser's site settings.",
@@ -153,9 +161,9 @@ export const en = {
       "Make me a new Rove color theme. Ask me first what look I want, unless I already said. Save it as one JSON file in {dir} (for example {dir}/my-theme.json); the file name is the theme's name. The format is in https://github.com/sma1lboy/rove/blob/main/docs/themes.md and the JSON schema is https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json. Start from https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove-core/src/theme/claude.json, give each color slot a { dark, light } pair, and keep text readable on every background. When it's saved, run `rove theme list` to check it loads, then tell me the name: it appears in Settings → Appearance.",
     resetButton: "Reset",
     resetHint:
-      "Clears this Mac's saved settings and task list, restarts the Rove daemon, then reloads this page. Worktrees on disk and engine session history are not touched.",
+      "Clears this Mac's saved settings and session list, restarts the Rove daemon, then reloads this page. Worktrees on disk and engine history are not touched.",
     resetBody:
-      "Wipes ~/.config/rove/state.json and ~/.rove/tasks.json and restarts the daemon, then reloads this page with an empty task list. Worktrees on disk and engine session history are NOT touched.",
+      "Wipes ~/.config/rove/state.json and ~/.rove/tasks.json and restarts the daemon, then reloads this page with an empty session list. Worktrees on disk and engine history are NOT touched.",
     restartButton: "Restart",
     restartHint:
       "Stops the Rove daemon and starts a fresh one; this page reconnects on its own. Running engine sessions live in the PTY host and survive it.",
@@ -169,7 +177,7 @@ export const en = {
     reset: "Reset",
     recordFor: "Record a key for {name}",
     removeFor: "Remove the key for {name}",
-    pluginNoTask: "Select a task before using a plugin chord.",
+    pluginNoTask: "Select a session before using a plugin chord.",
     pluginChords: "Plugin chords",
     agent: "Change them with an agent",
     agentHint: "opens a Scratch session; reopen Settings to see what it changed.",
@@ -228,7 +236,7 @@ export const en = {
     routineWebhook: "Webhook",
     routineSchedule: "Schedule",
     routineNext: "Next run",
-    routineProject: "Project",
+    routineProject: "Workspace",
     routineDelivers: "Delivers to",
     routineEngine: "Engine",
     routineChangeEngine: "Change",
@@ -258,8 +266,8 @@ export const zh: typeof en = {
     groups: { preferences: "偏好", agents: "智能体与工具", more: "更多" },
     pages: {
       general: "语言、布局，以及 Rove 在哪里打开文件、创建 worktree。",
-      appearance: "主题、颜色，以及任务和面板的外观。",
-      notifications: "任务完成或需要你时，Rove 怎么提醒。",
+      appearance: "主题、颜色，以及会话和面板的外观。",
+      notifications: "会话完成或需要你时，Rove 怎么提醒。",
       keys: "在你自己的文件里重绑快捷键，以及前缀引导的行为。",
       engines: "Rove 能启动的编码智能体，以及它如何接入它们。",
       autoRouting: "每个深度档位启动什么，以及由谁选择档位。",
@@ -281,6 +289,12 @@ export const zh: typeof en = {
       groupTerminal: "终端",
       tabStrip: "标签栏",
       scrollback: "回滚行数",
+      shell: "默认 shell",
+      shellNote: "新终端启动的程序，填完整路径，例如 /bin/bash。留空时使用你的登录 shell。",
+      shellPlaceholder: "登录 shell（{shell}）",
+      worktreeCustom: "自定义 worktree 文件夹",
+      worktreeCustomNote: "填完整路径，或以 ~ 或 $project_dir 开头的路径。填了之后位置会切到「自定义」。",
+      clearField: "恢复默认",
     },
     appearance: appearanceZh,
 
@@ -358,7 +372,7 @@ export const zh: typeof en = {
     soundHint: "提示音；本页在后台时另发桌面通知",
     soundVolumeHint: "选中后会播放新音量。",
     push: "页面关闭时也通知",
-    pushHint: "任务完成、需要你或出错时，即使没有打开任何 Rove 页面，这个浏览器也会收到通知。跟随「跨任务通知」开关。",
+    pushHint: "会话完成、需要你或出错时，即使没有打开任何 Rove 页面，这个浏览器也会收到通知。跟随「跨会话通知」开关。",
     pushUnsupported: "这个浏览器在这里收不到推送：需要 https（或 localhost），iPhone/iPad 上还要先把页面添加到主屏幕。",
     pushBlocked: "这个网站的通知被浏览器屏蔽了，去浏览器的网站设置里允许。",
     pushFailed: "没能开启：{error}",
@@ -392,9 +406,9 @@ export const zh: typeof en = {
       "帮我做一个新的 Rove 配色主题。先问我想要什么风格，除非我已经说过。把它存成 {dir} 下的一个 JSON 文件（比如 {dir}/my-theme.json），文件名就是主题名。格式说明见 https://github.com/sma1lboy/rove/blob/main/docs/themes.md，JSON schema 是 https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json。以 https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove-core/src/theme/claude.json 为起点，每个颜色槽都给 { dark, light } 两个值，并保证文字在每种背景上都看得清。存好后运行 `rove theme list` 确认能加载，然后告诉我主题名：它会出现在 设置 → 外观 里。",
     resetButton: "重置",
     resetHint:
-      "清空这台 Mac 上保存的设置和任务列表,重启 Rove 守护进程,然后刷新本页。磁盘上的工作树和引擎会话历史不受影响。",
+      "清空这台 Mac 上保存的设置和会话列表,重启 Rove 守护进程,然后刷新本页。磁盘上的工作树和引擎历史记录不受影响。",
     resetBody:
-      "清空 ~/.config/rove/state.json 和 ~/.rove/tasks.json 并重启守护进程,然后刷新本页,任务列表为空。磁盘上的工作树和引擎会话历史不会被动。",
+      "清空 ~/.config/rove/state.json 和 ~/.rove/tasks.json 并重启守护进程,然后刷新本页,会话列表为空。磁盘上的工作树和引擎历史记录不会被动。",
     restartButton: "重启",
     restartHint: "停止 Rove 守护进程并启动新的进程,本页会自动重连。运行中的引擎会话在 PTY 宿主里,不受影响。",
     restartBody: "停止 Rove 守护进程并启动新的进程,载入守护进程的改动。本页几秒后自动重连,运行中的引擎会话不受影响。",
@@ -405,7 +419,7 @@ export const zh: typeof en = {
     reset: "恢复默认",
     recordFor: "为「{name}」录入按键",
     removeFor: "删掉「{name}」的按键",
-    pluginNoTask: "使用插件快捷键前请先选中一个任务。",
+    pluginNoTask: "使用插件快捷键前请先选中一个会话。",
     pluginChords: "插件快捷键",
     agent: "让 agent 来改",
     agentHint: "会开一个 Scratch 会话；改好后重新打开设置就能看到。",
@@ -464,7 +478,7 @@ export const zh: typeof en = {
     routineWebhook: "Webhook",
     routineSchedule: "调度",
     routineNext: "下次执行",
-    routineProject: "项目",
+    routineProject: "工作区",
     routineDelivers: "投递到",
     routineEngine: "引擎",
     routineChangeEngine: "更换",

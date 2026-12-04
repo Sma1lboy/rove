@@ -1,7 +1,7 @@
 export const en = {
   engines: {
     title: "Engines",
-    hint: "Engines Rove can start on this machine. New tasks start with the default engine; switch an engine off to stop offering it.",
+    hint: "Engines Rove can start on this machine. New sessions start with the default engine; switch an engine off to stop offering it.",
     keys: "space available · d default · enter launch command · r rename · x reset/remove",
     customTag: "custom",
     available: "available",
@@ -60,13 +60,13 @@ export const en = {
     },
     skill: {
       title: "Rove agent skill",
-      hint: "Teaches the agent in each engine to drive Rove itself (rove api): start tasks, read other sessions, message them.",
+      hint: "Teaches the agent in each engine to drive Rove itself (rove api): start sessions, read other sessions, message them.",
       install: "Install ({count})",
       noEngines: "No engine here takes the skill",
       failed: "Install failed: {reason}",
       bannerTitle: "ROVE SKILL NOT INSTALLED",
-      bannerHint: "{engines} can't drive Rove yet (start tasks, read other sessions). Click here to install.",
-      bannerHintWeb: "{engines} can't drive Rove yet (start tasks, read other sessions).",
+      bannerHint: "{engines} can't drive Rove yet (start sessions, read other sessions). Click here to install.",
+      bannerHintWeb: "{engines} can't drive Rove yet (start sessions, read other sessions).",
     },
     integrations: {
       title: "Engine integrations",
@@ -122,7 +122,7 @@ export const en = {
 export const zh: typeof en = {
   engines: {
     title: "引擎",
-    hint: "Rove 能在这台机器上启动的引擎。新任务默认用「默认」引擎；关掉某个引擎，选引擎时就不再列出它。",
+    hint: "Rove 能在这台机器上启动的引擎。新会话默认用「默认」引擎；关掉某个引擎，选引擎时就不再列出它。",
     keys: "space 可用 · d 设为默认 · enter 启动命令 · r 重命名 · x 重置/移除",
     customTag: "自定义",
     available: "可用",
@@ -181,13 +181,13 @@ export const zh: typeof en = {
     },
     skill: {
       title: "Rove 智能体技能",
-      hint: "教会各引擎里的智能体自己操作 Rove（rove api）：开任务、读其他会话、给它们发消息。",
+      hint: "教会各引擎里的智能体自己操作 Rove（rove api）：开会话、读其他会话、给它们发消息。",
       install: "安装（{count}）",
       noEngines: "这台机器上没有能装技能的引擎",
       failed: "安装失败：{reason}",
       bannerTitle: "ROVE 技能未安装",
-      bannerHint: "{engines} 还不能操作 Rove（开任务、读其他会话）。点这里安装。",
-      bannerHintWeb: "{engines} 还不能操作 Rove（开任务、读其他会话）。",
+      bannerHint: "{engines} 还不能操作 Rove（开会话、读其他会话）。点这里安装。",
+      bannerHintWeb: "{engines} 还不能操作 Rove（开会话、读其他会话）。",
     },
     integrations: {
       title: "引擎接入",

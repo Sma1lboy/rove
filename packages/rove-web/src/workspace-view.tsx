@@ -10,7 +10,6 @@ import { openMachines } from "./machines-dialog.tsx"
 import { RemoteNotice } from "./machines-view.tsx"
 import { type AppModel, selectedRow } from "./model.ts"
 import { trackNav } from "./nav-history.ts"
-import { NewChatDialog } from "./new-chat-dialog.tsx"
 import { NewSessionView } from "./new-session-view.tsx"
 import { PagesHost } from "./pages-host.tsx"
 import { type NarrowView, narrowView, openNarrowView } from "./panel-layout.ts"
@@ -25,7 +24,7 @@ import { StackStrip } from "./stack-strip.tsx"
 import { useStore } from "./store.ts"
 import { TabStrip, sessionSlotData } from "./tab-strip.tsx"
 import { useMode, useTaskColor } from "./task-colors.ts"
-import { newChatHere, openTab } from "./task-dialogs.tsx"
+import { openTab } from "./task-dialogs.tsx"
 import { TermComposer } from "./term-composer.tsx"
 import { streamKey } from "./term-contract.ts"
 import { TermKeyRow } from "./term-key-row.tsx"
@@ -34,22 +33,16 @@ import { packageView } from "./theme-package/package-view.ts"
 import { PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { themePackageStore, useActiveThemePackage } from "./theme-package/runtime.ts"
 import { TranscriptView } from "./transcript-view.tsx"
-import { dialog, newSession, page, toast } from "./ui.ts"
+import { type NewSessionStart, newSession, openNewSessionFor, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { DitherWave } from "./ui/dither-wave.tsx"
 import { FlowRing } from "./ui/flow-ring.tsx"
-import {
-  CHAT_HEAD_FLOAT,
-  CHAT_MAIN,
-  PANE,
-  PLACEHOLDER,
-  PLACEHOLDER_BOX,
-  WORKSPACE,
-  WORKSPACE_FRAME,
-} from "./ui/shell.ts"
+import { CHAT_HEAD_FLOAT, CHAT_MAIN, PANE, PLACEHOLDER_BOX, WORKSPACE, WORKSPACE_FRAME } from "./ui/shell.ts"
 import { tpPaneCardClass } from "./ui/theme-package.ts"
 import { WelcomePane } from "./welcome-view.tsx"
 import { WorktreesView } from "./worktrees-view.tsx"
+
+const NO_FOLDER: NewSessionStart = { ungrouped: true }
 
 export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean }) {
   const selection = useStore(model.selection)
@@ -131,12 +124,14 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       </main>
     )
   }
-  if (composing) {
+  const blank = !narrow && !task && !remoteTask && !!payload && payload.tasks.length + remote.length > 0
+  const seed = composing ?? (blank ? NO_FOLDER : null)
+  if (seed) {
     return (
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <div className={PANE}>
-          <NewSessionView key={composerKey(composing)} model={model} seed={composing} />
+          <NewSessionView key={composerKey(seed)} model={model} seed={seed} />
         </div>
       </main>
     )
@@ -162,11 +157,8 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       >
         {task.engine ? t("workspace.startEngine", { engine: task.engine.name }) : t("workspace.startSession")}
       </Button>{" "}
-      <Button variant="filled" onClick={() => void newChatHere(model, task.id)}>
+      <Button variant="filled" onClick={() => openNewSessionFor(task)}>
         {t("menu.newChat")}
-      </Button>{" "}
-      <Button variant="filled" onClick={() => dialog.set(<NewChatDialog model={model} taskId={task.id} />)}>
-        {t("menu.newChatPick")}
       </Button>
     </div>
   )
@@ -207,9 +199,6 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
           {task && <DitherWave key={task.id} id={task.id} createdAt={task.createdAt} />}
           {!narrow && !task && !remoteTask && payload && payload.tasks.length + remote.length === 0 && (
             <WelcomePane model={model} />
-          )}
-          {!task && !remoteTask && payload && payload.tasks.length + remote.length > 0 && (
-            <p className={PLACEHOLDER}>{t("workspace.pickTask")}</p>
           )}
           {remoteTask?.machine && (
             <div className={PLACEHOLDER_BOX}>

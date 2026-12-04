@@ -5,10 +5,9 @@ import type { PrefixHudOption } from "./prefix-hud"
 
 export const DIRECT_GUIDE_PREFIX_ACTION_ID = "prefix.moreCommands"
 
-const CTRL_FOLLOW_UP_CHORD = /^ctrl\+[^+]+$/
-
-function ctrlFollowUpKey(chord: string): string | null {
-  return CTRL_FOLLOW_UP_CHORD.test(chord) ? chord.slice("ctrl+".length) : null
+function followUpKey(chord: string, modifier: string): string | null {
+  const stroke = chord.startsWith(`${modifier}+`) ? chord.slice(modifier.length + 1) : ""
+  return stroke && !stroke.includes("+") ? stroke : null
 }
 
 export type ShortcutCaptionInput = Readonly<{
@@ -34,13 +33,17 @@ export function shortcutCaption(input: ShortcutCaptionInput): string | null {
   return null
 }
 
-export function directGuideOptions(reachability: BindingReachability, prefixKey: string | null): PrefixHudOption[] {
+export function directGuideOptions(
+  reachability: BindingReachability,
+  prefixKey: string | null,
+  modifier: "ctrl" | "cmd" = "ctrl",
+): PrefixHudOption[] {
   const options = RoveKeymap.filter((binding) => reachability.direct.has(binding.id)).flatMap((binding) => {
-    const strokes = binding.keys.flatMap((chord) => ctrlFollowUpKey(chord) ?? [])
+    const strokes = binding.keys.flatMap((chord) => followUpKey(chord, modifier) ?? [])
     if (strokes.length > 2) return [{ stroke: `${strokes[0]}-${strokes.at(-1)}`, action: binding.id }]
     return strokes.map((stroke) => ({ stroke, action: binding.id }))
   })
-  const prefixStroke = prefixKey ? ctrlFollowUpKey(prefixKey) : null
+  const prefixStroke = prefixKey ? followUpKey(prefixKey, modifier) : null
   if (prefixStroke && reachability.prefix.size > 0) {
     options.push({ stroke: prefixStroke, action: DIRECT_GUIDE_PREFIX_ACTION_ID })
   }

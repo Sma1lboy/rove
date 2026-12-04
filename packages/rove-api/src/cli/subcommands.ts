@@ -38,7 +38,7 @@ export type VerbedSubcommand =
 export const SUBCOMMAND_VERBS: Readonly<Record<VerbedSubcommand, readonly string[]>> = {
   daemon: ["status", "start", "stop", "restart", "relay", "autostart"],
   gateway: ["status", "enable", "disable", "list", "add", "remove", "set-key", "delete-key", "reset-cooldown"],
-  machine: ["add", "doctor", "update", "remove", "list", "tunnel", "inbound", "primary", "mcp"],
+  machine: ["add", "doctor", "update", "remove", "list", "tunnel", "inbound", "primary", "mcp", "sandbox-exec"],
   plugin: [
     "install",
     "link",

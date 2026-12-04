@@ -17,12 +17,10 @@ test("machines.list reports each machine's state and why it is down, never the r
     { alias: "otter2", hostLabel: "otter2", state: "offline", duplicateOf: "otter" },
   ])
   const reply = await createMachineOps(store)["machines.list"]?.run({}, {} as never)
-  expect(reply).toEqual({
-    machines: [
-      { alias: "narwhal", hostLabel: "narwhal", state: "online", version: "0.9.246", reason: null, behind: true },
-      { alias: "otter", hostLabel: "otter", state: "offline", version: null, reason: "auth-denied", behind: false },
-    ],
-  })
+  expect((reply as { machines: unknown }).machines).toEqual([
+    { alias: "narwhal", hostLabel: "narwhal", state: "online", version: "0.9.246", reason: null, behind: true },
+    { alias: "otter", hostLabel: "otter", state: "offline", version: null, reason: "auth-denied", behind: false },
+  ])
   expect(JSON.stringify(reply)).not.toContain("10.0.0.7")
 })
 

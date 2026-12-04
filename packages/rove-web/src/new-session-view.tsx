@@ -15,8 +15,10 @@ import {
   ComposerNote,
   MachineChip,
   remoteEmpty,
+  spawnInSandbox,
   spawnOnMachine,
   startError,
+  useRemotePlain,
   useRemoteTarget,
 } from "./new-session-machine.tsx"
 import { ChipPopover } from "./new-session-menus.tsx"
@@ -25,6 +27,7 @@ import { cloneLabel, remoteCheckout, remoteRef } from "./new-session-remote.ts"
 import { RepoMenu } from "./new-session-repo-menu.tsx"
 import { startShell, useShellPick } from "./new-session-shell.ts"
 import {
+  REPO_CAP,
   modelChoices,
   partialRoundId,
   repoChipLabel,
@@ -81,11 +84,11 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   )
   const probed = useRef(new Set<string>())
   const [ungrouped, setUngrouped] = useState(seed.ungrouped === true)
-  const [toClone, setToClone] = useState<string | null>(null)
+  const [toClones, setToClones] = useState<readonly string[]>([])
   const pickUngrouped = (): void => {
     setUngrouped(true)
     setRepos([])
-    setToClone(null)
+    setToClones([])
   }
   const [bases, setBases] = useState<Readonly<Record<string, string>>>(() => seededBases(startOf(lastSaved), seed))
   const [branchName, setBranchName] = useState("")
@@ -140,10 +143,13 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
     })
   }, [model, seed.repo])
 
+  const pickedCount = repos.length + toClones.length
   const plain = repos.some((path) => probes[path]?.git === false)
-  const inPlace = !remote && (!worktree || plain) && repos.length === 1
-  const remoteCheckoutPath = remote && !engineThere ? remoteCheckout(remotePick, remoteList.repos) : null
-  const remoteInPlace = remoteCheckoutPath !== null && !worktree
+  const inPlace = !remote && (!worktree || plain) && repos.length === 1 && toClones.length === 0
+  const remotePath = remote ? remoteCheckout(remotePick, remoteList.repos) : null
+  const remotePlain = useRemotePlain(model, machine, remotePath)
+  const remoteCheckoutPath = engineThere ? null : remotePath
+  const remoteInPlace = remoteCheckoutPath !== null && !worktree && !remotePlain
   const primary = repos[0] ?? ""
   useEffect(() => {
     for (const path of repos) {
@@ -172,8 +178,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
     setProgress(t("newSession.cloning", { source: url }))
     const res = await model.client.request<{ path: string }>("repo.clone", { url }, setProgress)
     setSaved((now) => (now.includes(res.path) ? now : [...now, res.path]))
-    setRepos([res.path])
-    setToClone(null)
+    setRepos((now) => (now.includes(res.path) ? now : [...now, res.path]))
     return res.path
   }
 
@@ -194,7 +199,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         machine,
         engine: engineId,
         prompt: badges.expand(prompt).trim(),
-        baseRef: remoteBase,
+        baseRef: remotePlain ? "" : remoteBase,
         ...(remoteInPlace ? { checkout: remoteCheckoutPath } : {}),
         engineThere,
         model: modelValue,
@@ -215,13 +220,21 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
     lastTry.current = () => void start(at)
     setError(null)
     if (remote) return startRemote()
-    if (!primary && !ungrouped && !toClone) return setError(t("newSession.needRepo"))
+    if (!primary && !ungrouped && toClones.length === 0) return setError(t("newSession.needRepo"))
     if (!prompt.trim() && !sh.on) return setError(t("newSession.needPrompt"))
     setBusy(true)
     const text = badges.expand(prompt)
     const first = withRefs(text.trim(), await ready())
+    if (at_.sandbox) setProgress(t("newSession.startingSandbox"))
     try {
-      const list = toClone ? [await cloneInto(toClone)] : repos
+      const list = [...repos]
+      let remaining = toClones
+      for (const url of toClones) {
+        const path = await cloneInto(url)
+        if (!list.includes(path)) list.push(path)
+        remaining = remaining.slice(1)
+        setToClones(remaining)
+      }
       const fresh = await Promise.all(list.map((path) => model.client.request<ProbeResult>("repo.probe", { path })))
       const bad = fresh.find((res) => !res.ok)
       if (bad) throw new Error(bad.reason ?? bad.repo)
@@ -232,7 +245,8 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
       const request = model.client.request.bind(model.client)
       const picked = list.map((path, i) => ({ repo: fresh[i]?.repo ?? path, baseRef: bases[path] ?? "" }))
       const checkout = (list.length === 1 && !worktree) || plainNow ? (picked[0]?.repo ?? "") : null
-      if (sh.on) {
+      if (at_.sandbox) created = await spawnInSandbox(model, primary, remoteBase, engineId, first, modelValue)
+      else if (sh.on) {
         const place = ungrouped ? null : (checkout ?? { repos: picked, branch: branchName.trim() })
         created = await startShell(request, place, text)
       } else if (ungrouped) created = await startUngrouped(request, engineId, first, modelValue)
@@ -368,15 +382,15 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         </div>
         <div ref={bar} className={C.BAR}>
           <div className={C.BAR_GROUP}>
-            {machines.length > 0 && (
-              <MachineChip machines={machines} value={at_.auto ? AUTO : machine} onPick={pickMachine} />
+            {(machines.length > 0 || at_.e2b) && (
+              <MachineChip machines={machines} e2b={at_.e2b} value={at_.picked} onPick={pickMachine} />
             )}
             <ChipPopover
               field="repo"
               yields
               startOpen={seed.pickProject}
               title={
-                !remote && repos.length > 1 ? t("newSession.repoCount", { count: repos.length }) : t("newSession.repo")
+                !remote && pickedCount > 1 ? t("newSession.repoCount", { count: pickedCount }) : t("newSession.repo")
               }
               label={
                 <>
@@ -386,9 +400,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
                       ? remotePick?.clone
                         ? cloneLabel(remotePick.ref)
                         : repoChipLabel(remotePick ? [remotePick.ref] : [])
-                      : toClone
-                        ? cloneLabel(toClone)
-                        : repoChipLabel(repos)) || t("newSession.chooseFolder")}
+                      : repoChipLabel(repos, toClones)) || t("newSession.chooseFolder")}
                   </span>
                 </>
               }
@@ -406,23 +418,28 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
                     setError(null)
                     if (!remote) {
                       setUngrouped(false)
-                      setToClone(null)
-                      if (add) return setRepos((now) => toggleRepo(now, path))
+                      if (add) return setRepos((now) => toggleRepo(now, path, REPO_CAP - toClones.length))
+                      setToClones([])
                       setRepos([path])
                       return close()
                     }
                     setRemotePick({ ref: path, clone: false })
                     close()
                   }}
-                  onClone={(source) => {
+                  onClone={(source, add) => {
                     setError(null)
-                    if (remote) return setRemotePick({ ref: source, clone: true })
-                    setToClone(source)
-                    setRepos([])
+                    if (remote) {
+                      setRemotePick({ ref: source, clone: true })
+                      return close()
+                    }
                     setUngrouped(false)
+                    if (add) return setToClones((now) => toggleRepo(now, source, REPO_CAP - repos.length))
+                    setToClones([source])
+                    setRepos([])
                     setRepoQuery("")
+                    close()
                   }}
-                  cloning={remote ? undefined : (toClone ?? undefined)}
+                  cloning={remote ? undefined : toClones}
                   close={close}
                   remote={
                     remote
@@ -438,14 +455,17 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
               )}
             </ChipPopover>
             <BranchChips
-              remote={remote}
-              remotePick={remotePick}
+              remote={remote || at_.sandbox}
+              remotePick={at_.sandbox ? (primary ? { ref: primary, clone: true } : null) : remotePick}
               remoteBase={remoteBase}
               onRemoteBase={setRemoteBase}
-              remoteWorktree={remoteCheckoutPath === null ? "required" : remoteInPlace ? "off" : "on"}
+              remoteWorktree={
+                remotePlain ? "plain" : remoteCheckoutPath === null ? "required" : remoteInPlace ? "off" : "on"
+              }
               ungrouped={ungrouped}
               inPlace={inPlace}
               plain={plain}
+              multi={pickedCount > 1}
               onToggleWorktree={() => setWorktree(!worktree)}
               repos={repos}
               probes={probes}

@@ -82,8 +82,8 @@ example already linked (`packages/rove-harness/e2e/films/`), so what
 you see is where your plugin actually shows up.
 
 ![task-board](./assets/plugins/task-board.gif)
-*`[[panes]]` — the pane is offered in the `ctrl+e` picker under its declared
-title, splits in beside the engine, and redraws when a task is created from
+*`[[panes]]` — the pane opens under its declared title from a user
+keybinding, splits in beside the engine, and redraws when a task is created from
 outside the TUI: it is subscribed to `task.snapshot`, not polling.*
 
 ![contrib-engine](./assets/plugins/contrib-engine.gif)
@@ -472,8 +472,6 @@ export default function page(host) {
 
 ## Interaction surfaces
 
-- **ctrl+e picker**: every enabled plugin's panes are listed by title;
-  picking one opens it with your declared placement.
 - **User keybindings**: users bind chords themselves in
   `~/.rove/settings/keybindings.yaml`:
   `plugins: { ctrl+b: pane:you.example.board, f6: action:you.example.greet }`.

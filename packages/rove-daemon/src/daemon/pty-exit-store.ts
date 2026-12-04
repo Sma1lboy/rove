@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
-import { dirname } from "node:path"
+import { readFileSync, renameSync, writeFileSync } from "node:fs"
+import { LockfileError, acquireSync, releaseSync } from "./lockfile.ts"
 import { OWNER_ONLY_FILE_MODE } from "./owner-only.ts"
 import { defaultPtyExitsPath } from "./paths.ts"
 import type { PtySessionEndInfo } from "./pty-observability.ts"
@@ -148,19 +148,29 @@ export function recordEngineExit(info: EngineExitInfo, path = defaultPtyExitsPat
 }
 
 function writeRecord(storeKey: string, record: PtyExitRecord, path: string): void {
-  const store = readPtyExitStore(path)
-  if (store.status === "unreadable")
-    throw new Error(`pty-exits store is unreadable (${path}) — refusing to overwrite it`)
-  const records = store.records
-  records[storeKey] = record
-  const newest = Object.entries(records)
-    .sort(([, a], [, b]) => compareByExitAtDesc(a, b))
-    .slice(0, MAX_RECORDS)
-  mkdirSync(dirname(path), { recursive: true })
-  const tmp = `${path}.tmp-${process.pid}-${randomUUID()}`
-  writeFileSync(tmp, JSON.stringify(Object.fromEntries(newest), null, 2), {
-    encoding: "utf8",
-    mode: OWNER_ONLY_FILE_MODE,
-  })
-  renameSync(tmp, path)
+  const lockPath = `${path}.lock`
+  let token: string | null = null
+  try {
+    token = acquireSync(lockPath)
+  } catch (err) {
+    if (!(err instanceof LockfileError)) throw err
+  }
+  try {
+    const store = readPtyExitStore(path)
+    if (store.status === "unreadable")
+      throw new Error(`pty-exits store is unreadable (${path}) — refusing to overwrite it`)
+    const records = store.records
+    records[storeKey] = record
+    const newest = Object.entries(records)
+      .sort(([, a], [, b]) => compareByExitAtDesc(a, b))
+      .slice(0, MAX_RECORDS)
+    const tmp = `${path}.tmp-${process.pid}-${randomUUID()}`
+    writeFileSync(tmp, JSON.stringify(Object.fromEntries(newest), null, 2), {
+      encoding: "utf8",
+      mode: OWNER_ONLY_FILE_MODE,
+    })
+    renameSync(tmp, path)
+  } finally {
+    if (token) releaseSync(lockPath, token)
+  }
 }

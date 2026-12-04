@@ -1,4 +1,4 @@
-import { type Ref, type RefCallback, useCallback, useLayoutEffect, useRef } from "react"
+import { type Ref, type RefCallback, useCallback, useEffect, useLayoutEffect, useRef } from "react"
 
 export const GROW = "max-h-(--field-max) transition-[height] duration-140 ease-snap motion-reduce:transition-none"
 export const GROW_MS = 140
@@ -37,6 +37,11 @@ export function useGrow(value: string, ref?: Ref<HTMLTextAreaElement>): RefCallb
     if (own.current) fit(own.current, shown.current)
     shown.current = true
   }, [value])
+  useEffect(() => {
+    const refit = () => own.current && fit(own.current, false)
+    window.addEventListener("resize", refit)
+    return () => window.removeEventListener("resize", refit)
+  }, [])
   const held = useRef(ref)
   held.current = ref
   return useCallback((el) => {

@@ -1,4 +1,6 @@
+import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { ReactNode } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
 import { type SkyScene, nextSky } from "./celestial/visits.ts"
 import type { DiffScope } from "./panel-model.ts"
 import { createStore } from "./store.ts"
@@ -31,6 +33,20 @@ export function findBinding(items: readonly MenuItem[], binding: string): MenuIt
     if (inner) return inner
   }
   return undefined
+}
+
+export type MenuKeyHit = { readonly run: MenuItem } | { readonly index: number }
+
+export function menuKeyHit(items: readonly MenuItem[], typed: string, from: number): MenuKeyHit | null {
+  const shortcut = typed.length === 1 ? items.find((item) => item.key === typed && item.run) : undefined
+  if (shortcut) return { run: shortcut }
+  const want = typed.toLowerCase()
+  const start = typed.length === 1 ? from + 1 : Math.max(from, 0)
+  for (let step = 0; step < items.length; step++) {
+    const index = (start + step) % items.length
+    if (items[index]?.label.toLowerCase().startsWith(want)) return { index }
+  }
+  return null
 }
 
 export interface MenuState {
@@ -169,6 +185,11 @@ export function openNewSession(
     ...(prompt ? { prompt } : {}),
     ...(ungrouped ? { ungrouped: true as const } : {}),
   })
+}
+
+export function openNewSessionFor(task: TaskRow | null | undefined): void {
+  if (task && !isUngrouped(task)) openNewSession(task.repo, undefined, task.machine?.id)
+  else openNewSession(undefined, undefined, undefined, undefined, true)
 }
 
 export function openNewSessionFrom(seed: NewSessionStart): void {

@@ -1,11 +1,11 @@
 export const en = {
   retryHint: "Correct the field above, then choose Create again.",
-  title: "New task",
+  title: "New session",
   legend: "{enter} · tab complete/fields · ctrl+[ ] mode · ctrl+e engine · esc cancel",
   enterCreate: "enter create",
-  hero: "Pick a project and an engine, then describe the task. It starts with your first message.",
+  hero: "Pick a workspace and an engine, then describe the task. It starts with your first message.",
   chipWorktree: "Worktree",
-  chipProject: "Project",
+  chipProject: "Workspace",
   noFolder: "No folder",
   chooseFolder: "Choose folder",
   enterNext: "enter next field",
@@ -36,8 +36,8 @@ export const en = {
   },
 
   intent: {
-    task: "a new task worktree",
-    project: "the project itself",
+    task: "a new session worktree",
+    project: "the workspace itself",
   },
 
   placeholder: {
@@ -57,7 +57,7 @@ export const en = {
     noMatchBranch: "(no match — typed text will be used as ref)",
     scanningWorktrees: "scanning worktrees…",
     extrasNone: "(none — enter picks a repo; the first is the primary)",
-    extrasPicked: "{count} more repo(s) in this task",
+    extrasPicked: "{count} more repo(s) in this session",
   },
 
   picker: {
@@ -79,13 +79,13 @@ export const en = {
   },
 
   open: {
-    failed: "Couldn't open the project: {error}",
+    failed: "Couldn't open the workspace: {error}",
   },
 
   adopt: {
     repoLine: "repo: {path}",
     repoNone: "(none)",
-    noUnlinked: "no unlinked worktrees — every git worktree here is already a task",
+    noUnlinked: "no unlinked worktrees — every git worktree here is already a session",
     noMatch: "no worktrees match the filter",
     hintSelected: "{count} selected · enter toggles · ctrl+a all · Create imports",
     hintDefault: "enter toggles · ctrl+a all · Create imports the highlighted row",
@@ -123,12 +123,12 @@ export const en = {
 
 export const zh: typeof en = {
   retryHint: "请修正上方字段，然后再次选择创建。",
-  title: "新建任务",
+  title: "新建会话",
   legend: "{enter} · tab 补全/切字段 · ctrl+[ ] 切模式 · ctrl+e 引擎 · esc 取消",
   enterCreate: "enter 创建",
-  hero: "选好项目和引擎，再描述任务。任务从你的第一条消息开始。",
+  hero: "选好工作区和引擎，再描述任务。会话从你的第一条消息开始。",
   chipWorktree: "工作树",
-  chipProject: "项目",
+  chipProject: "工作区",
   noFolder: "无文件夹",
   chooseFolder: "选择文件夹",
   enterNext: "enter 下一个字段",
@@ -159,8 +159,8 @@ export const zh: typeof en = {
   },
 
   intent: {
-    task: "新建任务 worktree",
-    project: "项目本身",
+    task: "新建会话 worktree",
+    project: "工作区本身",
   },
 
   placeholder: {
@@ -180,7 +180,7 @@ export const zh: typeof en = {
     noMatchBranch: "（无匹配 — 将直接使用输入文本作为 ref）",
     scanningWorktrees: "正在扫描 worktree…",
     extrasNone: "（未选 — 回车选一个仓库，第一个是主仓库）",
-    extrasPicked: "任务里另含 {count} 个仓库",
+    extrasPicked: "会话里另含 {count} 个仓库",
   },
 
   picker: {
@@ -202,13 +202,13 @@ export const zh: typeof en = {
   },
 
   open: {
-    failed: "无法打开项目：{error}",
+    failed: "无法打开工作区：{error}",
   },
 
   adopt: {
     repoLine: "仓库：{path}",
     repoNone: "（无）",
-    noUnlinked: "没有未关联的 worktree — 此仓库所有 git worktree 均已是任务",
+    noUnlinked: "没有未关联的 worktree — 此仓库所有 git worktree 均已是会话",
     noMatch: "没有 worktree 匹配此过滤条件",
     hintSelected: "已选 {count} 项 · enter 切换选中 · ctrl+a 全选 · 创建 导入",
     hintDefault: "enter 切换选中 · ctrl+a 全选 · 创建 将导入高亮行",

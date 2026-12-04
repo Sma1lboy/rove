@@ -2,6 +2,7 @@ import { editableBindings } from "@sma1lboy/rove-client/keys/editable-bindings.t
 import { type SettingsSearchEntry, filterSettingsEntries } from "@sma1lboy/rove-client/settings/search.ts"
 import { t } from "./i18n/index.ts"
 import { actionDesc, categoryName } from "./keymap-text.ts"
+import { prefsStore } from "./prefs.ts"
 import { ts, tt } from "./settings-copy.ts"
 import type { SettingsSection } from "./settings-sections.ts"
 
@@ -48,6 +49,7 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
   const gGeneralIface = t("settings.general.groupInterface")
   const gGeneralFiles = t("settings.general.groupFiles")
   const gGeneralTerm = t("settings.general.groupTerminal")
+  const gAppFonts = t("settings.appearance.groupFonts")
   const gAppColours = t("settings.appearance.groupColours")
   const gAppTasks = t("settings.appearance.groupTasks")
   const gAboutRove = t("settings.about.groupRove")
@@ -75,6 +77,18 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
     }),
   )
 
+  const localOnly = [
+    item("general", "general.worktreeCustom", t("settings.general.worktreeCustom"), {
+      groupLabel: gGeneralFiles,
+      hint: t("settings.general.worktreeCustomNote"),
+      keywords: ["worktree", "path", "folder", "directory", "custom", "location", "路径", "文件夹", "工作树"],
+    }),
+    item("general", "general.shell", t("settings.general.shell"), {
+      groupLabel: gGeneralTerm,
+      hint: t("settings.general.shellNote"),
+      keywords: ["shell", "zsh", "bash", "fish", "terminal", "program", "path", "终端", "默认 shell"],
+    }),
+  ]
   return [
     item("general", "general.language", ts("general.language"), {
       groupLabel: gGeneralIface,
@@ -95,6 +109,7 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: ts("general.worktreeHint"),
       keywords: ["worktree", "git", "directory", "folder", "location", "path", "工作树"],
     }),
+    ...(prefsStore.get().info.local ? localOnly : []),
     item("general", "general.scrollback", t("settings.general.scrollback"), {
       groupLabel: gGeneralTerm,
       hint: ts("general.scrollbackRowHint"),
@@ -121,6 +136,26 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
     }),
     item("appearance", "appearance.themeMode", ts("general.themeMode"), {
       keywords: ["dark", "light", "auto", "mode", "theme mode", "深色", "浅色", "明暗"],
+    }),
+    item("appearance", "appearance.monoFont", t("settings.appearance.monoFont"), {
+      groupLabel: gAppFonts,
+      hint: t("settings.appearance.monoFontNote"),
+      keywords: ["font", "monospace", "terminal", "code", "nerd font", "cjk", "family", "字体", "等宽", "终端"],
+    }),
+    item("appearance", "appearance.uiFont", t("settings.appearance.uiFont"), {
+      groupLabel: gAppFonts,
+      hint: t("settings.appearance.uiFontNote"),
+      keywords: ["font", "ui", "sans", "interface", "text", "family", "字体", "界面", "无衬线"],
+    }),
+    item("appearance", "appearance.termFontSize", t("settings.appearance.termFontSize"), {
+      groupLabel: gAppFonts,
+      hint: t("settings.appearance.termFontSizeNote"),
+      keywords: ["font size", "terminal", "shell", "text size", "zoom", "字号", "字体大小", "终端"],
+    }),
+    item("appearance", "appearance.uiFontSize", t("settings.appearance.uiFontSize"), {
+      groupLabel: gAppFonts,
+      hint: t("settings.appearance.uiFontSizeNote"),
+      keywords: ["font size", "ui", "interface", "sidebar", "text size", "zoom", "字号", "字体大小", "界面", "侧栏"],
     }),
     item("appearance", "appearance.focusAccent", ts("general.focusAccent"), {
       groupLabel: gAppColours,

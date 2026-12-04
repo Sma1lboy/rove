@@ -9,6 +9,7 @@ import {
 } from "@sma1lboy/rove-core/machines/repo-ref.ts"
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { isDirectory } from "./add-dir-session.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 
@@ -46,7 +47,7 @@ export const REPO_MATCH_VERB: VerbSpec = {
   name: "repo-match",
   group: "discover",
   summary:
-    "Find this machine's checkout of a repo by identity: `--root` (its first commit) or `--origin` (normalized remote URL, `host/owner/name`). Several checkouts: the primary (`rove machine primary`) wins, else a clean one. A checkout with the same root but another origin is a fork and only matches with --allow-fork. Searches the saved repos and every task's repo. Returns { repo } (null when none matches), { fork } (a fork that was skipped), { checkouts } and { searched }.",
+    "Find this machine's checkout of a repo by identity: `--root` (its first commit) or `--origin` (normalized remote URL, `host/owner/name`). `--path` asks about one directory instead: { repo } is its repository root, or null with { folder: true } when it is a folder that is not a git repository (a session there runs in the folder itself). Several checkouts: the primary (`rove machine primary`) wins, else a clean one. A checkout with the same root but another origin is a fork and only matches with --allow-fork. Searches the saved repos and every task's repo. Returns { repo } (null when none matches), { fork } (a fork that was skipped), { checkouts } and { searched }.",
   flags: [
     {
       name: "origin",
@@ -56,11 +57,28 @@ export const REPO_MATCH_VERB: VerbSpec = {
     },
     { name: "root", type: "string", placeholder: "SHA", description: "The repo's root commit." },
     { name: "allow-fork", type: "bool", description: "Accept a fork (same root commit, other origin)." },
+    {
+      name: "path",
+      type: "string",
+      placeholder: "DIR",
+      description: "A directory on this machine: is it a git repository, a plain folder, or neither.",
+    },
   ],
   handler: async (ctx) => {
+    const path = ctx.args.str("path")
+    if (path) {
+      const root = await ctx.runtime.resolveRepoRoot(path)
+      const usable = await ctx.runtime.isUsableRepo(root)
+      return {
+        repo: usable ? root : null,
+        folder: !usable && isDirectory(root),
+        checkouts: usable ? [root] : [],
+        searched: 1,
+      }
+    }
     const origin = ctx.args.str("origin")
     const root = ctx.args.str("root")
-    if (!origin && !root) throw new ApiError("pass --origin or --root", "BAD_FLAG")
+    if (!origin && !root) throw new ApiError("pass --origin, --root or --path", "BAD_FLAG")
     return resolveLocalRepo(
       ctx,
       { ...(origin ? { origin: normalizeRemoteUrl(origin) } : {}), ...(root ? { root } : {}) },

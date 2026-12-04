@@ -14,6 +14,7 @@ function fakeOrchestrator(): Orchestrator {
       return () => {}
     },
     listTasks: () => [],
+    getTask: () => undefined,
     settleProjectRows: async () => {},
   } as unknown as Orchestrator
 }

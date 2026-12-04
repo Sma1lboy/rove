@@ -1,5 +1,87 @@
 # Changelog
 
+## 0.9.316
+
+### Patch Changes
+
+- [#2647](https://github.com/Sma1lboy/rove/pull/2647) [`81d3b3d`](https://github.com/Sma1lboy/rove/commit/81d3b3d47f3b6de9726a309c2aa936a89215e675) **web** On a Mac, Rove Desktop uses Command for its one-press shortcuts: `cmd+w` closes a tab, `cmd+k` opens search, `cmd+]` and `cmd+[` switch tabs, and so on. The prefix stays `ctrl+a`, `ctrl+c` still interrupts, and Close Window moves to `cmd+shift+w`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2648](https://github.com/Sma1lboy/rove/pull/2648) [`a94d371`](https://github.com/Sma1lboy/rove/commit/a94d371afd361d7396c08e31b624131614ab197e) **tui · web** New conversation now opens the New session page. `ctrl+t`, `ctrl+e` (`cmd+t` and `cmd+e` in Rove Desktop on macOS), the row menu's **New conversation** and the engine-exit notice all go there, so the folder, No folder and engine are picked in one place. The old picker is gone, and so is starting a child session in the current directory from it. `ctrl+a c` still continues this chat in another engine and `ctrl+a f` still forks a child session. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2644](https://github.com/Sma1lboy/rove/pull/2644) [`ea8e4f8`](https://github.com/Sma1lboy/rove/commit/ea8e4f89990d01a8babe4bd9a9bb5d8d8a8fd9ca) **web** An open menu takes letters: the key shown beside an entry runs it, and any other letter jumps to the next entry starting with what you typed. Moving through a menu with the keyboard now moves focus with it, so screen readers announce each entry, and closing the menu returns focus to where it was. On a phone, a bottom sheet follows your finger from anywhere on it and closes when you drag it a third of the way down or flick it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2646](https://github.com/Sma1lboy/rove/pull/2646) [`547ea89`](https://github.com/Sma1lboy/rove/commit/547ea89707c59073428c585f2e14467261ec9576) **web** Holding Shift, ⌘ or Ctrl when picking a folder in Open folder… (by click or Enter) or choosing a GitHub repository now adds it as an extra repo instead of replacing the primary workspace. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2643](https://github.com/Sma1lboy/rove/pull/2643) [`b3195df`](https://github.com/Sma1lboy/rove/commit/b3195dfb22d7125b41ec81c14cd907ae3efc1747) **web** Coming back to a session no longer shows an empty terminal for a moment. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+## 0.9.315
+
+### Patch Changes
+
+- [#2604](https://github.com/Sma1lboy/rove/pull/2604) [`13f80a9`](https://github.com/Sma1lboy/rove/commit/13f80a9780b895dad1a1b005b9b870f1f5507da3) **web** A tool call in the chat shows how long that call took, not the time since the first call of the turn. The empty workspace says "pick a session on the left". — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2606](https://github.com/Sma1lboy/rove/pull/2606) [`cdfc2d9`](https://github.com/Sma1lboy/rove/commit/cdfc2d9cf9366e49610f627af29da9ed28e97ede) **web** The message box fits its text again after the window is resized or the phone is rotated, without typing a character. Resetting an engine in Settings updates its icon right away. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2621](https://github.com/Sma1lboy/rove/pull/2621) [`4419995`](https://github.com/Sma1lboy/rove/commit/44199958506f53de99d14f925e1408ed51771743) **web** In the Context panel, pointing at a row or at a piece of the bar lights that piece and dims the rest. Toasts that pile up tuck behind the newest one and open into a list under the pointer. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2614](https://github.com/Sma1lboy/rove/pull/2614) [`e88321a`](https://github.com/Sma1lboy/rove/commit/e88321abe4586bf00d259aed29b397216f017eb0) **daemon** **Daemon state survives a restart** — A prompt one session sent another is still tracked after `rove daemon restart` and follows its worker to done. A message already delivered to the inbox can no longer be replayed right after a restart, and a crash record is no longer lost when the terminal host and the daemon write at the same moment. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2637](https://github.com/Sma1lboy/rove/pull/2637) [`65c71fa`](https://github.com/Sma1lboy/rove/commit/65c71fa342fe780de4048dd18fe6bc9938d706f4) **web** Settings → General gains **Default shell** and **Custom worktree folder** in Rove Desktop and in a browser on the computer itself. Default shell picks the program a new terminal starts, from the shells installed on the computer or any full path; blank keeps your login shell. Custom worktree folder sets where new worktrees go without opening the terminal app. The new `terminal.shell` key applies to terminals in the TUI too. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2616](https://github.com/Sma1lboy/rove/pull/2616) [`a590e4e`](https://github.com/Sma1lboy/rove/commit/a590e4ee11e387e55005a121c2fc3bfd45899a54) **web · tui · cli** **A changed file is listed once** — a file committed on the branch and then edited again used to come back from `worktree-diff` as two entries, so file counts and theme file lists counted it twice. It is now one entry that carries both changes. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2623](https://github.com/Sma1lboy/rove/pull/2623) [`5ae3a20`](https://github.com/Sma1lboy/rove/commit/5ae3a206cedc8f2cb88dfd859a5b2a6551371479) **cli · web** **A session can run in a fresh E2B sandbox** — `rove api add --sandbox e2b`, or `E2B sandbox` in the web composer's machine chip, starts an E2B cloud sandbox, installs Rove and clones the repo there, and runs the agent on this machine with its files and commands in the sandbox, like a session on another machine. Deleting the session kills the sandbox. It needs `E2B_API_KEY` in the environment or `~/.env`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2606](https://github.com/Sma1lboy/rove/pull/2606) [`cdfc2d9`](https://github.com/Sma1lboy/rove/commit/cdfc2d9cf9366e49610f627af29da9ed28e97ede) **daemon** An inbox file that cannot be read is copied aside before a new one is written, so its key and tokens are not lost. A crashed bridge's relay claim is released when another process has taken its pid, instead of blocking the relay until reboot. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2609](https://github.com/Sma1lboy/rove/pull/2609) [`8bd865b`](https://github.com/Sma1lboy/rove/commit/8bd865b7eff32e1ad64b361d13463ea3de516b57) **web** Making the window shorter on an iPad (Stage Manager, Split View) is no longer taken for the on-screen keyboard. The keyboard layout now needs a text field to have focus. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2605](https://github.com/Sma1lboy/rove/pull/2605) [`097d055`](https://github.com/Sma1lboy/rove/commit/097d055984f3dfec65de662b11e8bcc05c5dba79) **web** A link preview connects to the exact address that was checked, so a name that changes its answer between the check and the request cannot reach a private address. On a phone, the Issues page's sign-in hint no longer tells you to press q or esc. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2604](https://github.com/Sma1lboy/rove/pull/2604) [`13f80a9`](https://github.com/Sma1lboy/rove/commit/13f80a9780b895dad1a1b005b9b870f1f5507da3) **web** Link previews check the address a name resolves to, on every redirect, before fetching. A public name that points at localhost or a private network is no longer fetched. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2604](https://github.com/Sma1lboy/rove/pull/2604) [`13f80a9`](https://github.com/Sma1lboy/rove/commit/13f80a9780b895dad1a1b005b9b870f1f5507da3) **cli** `rove api list` asks your other machines at the same time and gives each 8 seconds, instead of waiting on them one after another with no limit. A machine that does not answer is named in `unreachableMachines`, so a sleeping machine no longer hangs the list for minutes. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2608](https://github.com/Sma1lboy/rove/pull/2608) [`8f3e418`](https://github.com/Sma1lboy/rove/commit/8f3e418c3b9ca270c584d31022e1374127d60b1e) **daemon** A mod made of several files restarts when any source file beside its entry is saved, not only the entry itself. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2638](https://github.com/Sma1lboy/rove/pull/2638) [`e236b7a`](https://github.com/Sma1lboy/rove/commit/e236b7a21e92fa2d45318d7c05d27c7f1dff25e9) **web** A terminal you switched away from no longer keeps a WebGL context and its canvas in GPU memory. Only terminals on screen hold one, so a long session with many sessions visited stays clear of the browser's context limit. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2613](https://github.com/Sma1lboy/rove/pull/2613) [`c16bf7c`](https://github.com/Sma1lboy/rove/commit/c16bf7cd7b661e94278a3cbf69923d57970866c8) **daemon** **The terminal host no longer stops itself while starting, and a failed terminal write is reported** — on a busy machine the host could shut down during startup before it had written its pidfile. `rove api send`, `interrupt` and new tabs now fail when the bytes never reached the terminal instead of reporting success. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2620](https://github.com/Sma1lboy/rove/pull/2620) [`4cf834b`](https://github.com/Sma1lboy/rove/commit/4cf834b45bc34d60e7a47f98d2e9250e3eae1b70) **cli · daemon** **Commands on another machine find the tools your shell rc adds to PATH** — Rove now learns the PATH an interactive login shell sees on that machine and uses it for `rove` there, the daemon it starts, and `rx`, and `rx` on a Windows machine no longer refuses long commands. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2617](https://github.com/Sma1lboy/rove/pull/2617) [`14c0ade`](https://github.com/Sma1lboy/rove/commit/14c0adea07f5e67a30ac65d1b2a91a8426d0dfdc) **cli · web** **A plain folder on another machine opens in place** — a session on another machine whose folder is not a git repository used to fail with `NOT_A_REPO`; it now runs in that folder, as a plain folder on this Mac does, and the web composer no longer offers a branch for it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2608](https://github.com/Sma1lboy/rove/pull/2608) [`8f3e418`](https://github.com/Sma1lboy/rove/commit/8f3e418c3b9ca270c584d31022e1374127d60b1e) **cli · daemon** The `[ROVE REPORT]` line for a `send --expect-report` now lands in the session that sent the prompt. It used to go to the session that created the worker, so a third session asking for a report never heard back. A send from outside any Rove session still reports to the worker's dispatcher. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2601](https://github.com/Sma1lboy/rove/pull/2601) [`221412d`](https://github.com/Sma1lboy/rove/commit/221412df0ce450a357079357fffcc3b5f8735106) **web** The desktop Routines page is easier to scan: each routine shows the same status dots as the sidebar, its schedule and engine in plain text, and a short "Failed 2h ago" with the reason instead of a whole error line. Back-to-back runs with the same result fold into one row ("script failed ×11"), long prompts show four lines with Show all, group titles are in sentence case, and the "keeping the daemon awake" note is gone on desktop and phone. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2611](https://github.com/Sma1lboy/rove/pull/2611) [`fbe2916`](https://github.com/Sma1lboy/rove/commit/fbe2916e8cc0c886812196d8fe66e3adb05bafb9) **web · tui** **The app says session and workspace** — labels, menus, toasts and hints that said task and project now say session and workspace, in English and Chinese: New session, Remove workspace, Copy session ID, Session colors. The CLI flags and `tasks.json` keep their names. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2612](https://github.com/Sma1lboy/rove/pull/2612) [`4939425`](https://github.com/Sma1lboy/rove/commit/49394259ff6fd7b08956f5d09939115da9e0ab13) **web** **Terminal text keeps one weight** — on a Mac the web terminal sometimes drew a whole screen of thinner text after a slow load, and default-coloured text turned thinner the first time you came back to the tab. Text now has the same weight on every load and stays that way. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2640](https://github.com/Sma1lboy/rove/pull/2640) [`57a490d`](https://github.com/Sma1lboy/rove/commit/57a490dbfdf91a9259f8d1c3d773efda5adadc12) **web** A terminal keeps its text on screen when the browser's GPU process restarts. It used to go blank for about a second, or turn into a white box for several. Rove Desktop's log file now has a line when its GPU process dies. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2622](https://github.com/Sma1lboy/rove/pull/2622) [`3181074`](https://github.com/Sma1lboy/rove/commit/318107436d1dcec4a59398ba56b615ae46974595) **web** **Chat shows the images in a conversation** — screenshots you pasted into Claude or Codex, and images a tool returned, now appear as thumbnails in the Chat view and open full size on click. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2635](https://github.com/Sma1lboy/rove/pull/2635) [`68f133f`](https://github.com/Sma1lboy/rove/commit/68f133f37b3caa88e09ddcd810084ce44d2b2082) **web** With no session selected, the main pane opens New session instead of the "pick a session on the left" hint, so you can start typing right away. The phone layout still opens on the session list. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2632](https://github.com/Sma1lboy/rove/pull/2632) [`db473d8`](https://github.com/Sma1lboy/rove/commit/db473d81356054c7befd5d5c88ecbcdbf906788c) **web** **Interface text no longer selects like a web page** — dragging or double-clicking a title, a label, a settings row or a board card selects nothing, in the browser and in Rove Desktop. Conversations, diffs, code, paths, versions and error messages still copy. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2634](https://github.com/Sma1lboy/rove/pull/2634) [`411f274`](https://github.com/Sma1lboy/rove/commit/411f2749ca8cc18a397f8e2593d5078baf8610cc) **web** Choose custom monospace and UI fonts in Settings → Appearance → Fonts, with a live preview. Terminal panes, code text, and interface copy update immediately without a reload, survive reloads, fall back cleanly through theme font to defaults when cleared, and keep Nerd Symbols and fallback fonts when a named font is not installed. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2636](https://github.com/Sma1lboy/rove/pull/2636) [`b8f58ed`](https://github.com/Sma1lboy/rove/commit/b8f58edba91684caa52dfae1c99cacb54246108c) **web** Set the terminal font size and the interface font size separately in Settings → Appearance → Fonts. Terminal size changes the text inside terminals; interface size changes the session list, menus and dialogs. Both apply as you type, in the browser and in Rove Desktop. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2624](https://github.com/Sma1lboy/rove/pull/2624) [`d242b32`](https://github.com/Sma1lboy/rove/commit/d242b32aa32d974a275184bd72223dc7722bb5d1) **web** Refresh Rove now also restarts the web server, not only the daemon. When Rove was updated after Rove Desktop or `rove --web` started, Refresh brought the daemon up on the new build while the page's server stayed on the old one, so it always reported that the daemon did not come back on the new build. — [@lincleejun](https://github.com/lincleejun)
+
+- [#2639](https://github.com/Sma1lboy/rove/pull/2639) [`b30b9a8`](https://github.com/Sma1lboy/rove/commit/b30b9a87fd0496eaa2e9fba421c99312543b4396) **web** Switching back to a session no longer shows an empty terminal for a moment. The terminal now draws as soon as it is back on screen. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2602](https://github.com/Sma1lboy/rove/pull/2602) [`6687223`](https://github.com/Sma1lboy/rove/commit/66872230597a373ad981d2be58a883ab744fe5c9) **tui** The sidebar's `[ rove ]` wordmark sits one row higher, level with the top border of the terminal pane, instead of under two blank rows. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2615](https://github.com/Sma1lboy/rove/pull/2615) [`2760f67`](https://github.com/Sma1lboy/rove/commit/2760f672bfea525ecf5c7037dfb55c1a4929352f) **daemon** **A bare checkout with a terminal is listed** — a checkout cut with `add --worktree-only` now appears in the sidebar and the web rail as soon as a shell or an engine is opened in it. Before, it stayed hidden until an engine reported a turn, so a shell, or an engine without turn detection, ran in a session nobody could see. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2618](https://github.com/Sma1lboy/rove/pull/2618) [`4d23ef3`](https://github.com/Sma1lboy/rove/commit/4d23ef39d9c5188ab1649b7aee186a85a6890354) **daemon · tui · web** **Worktrees stay Rove's after you move `worktree.basePath`** — a worktree created under an earlier base path keeps its `rove` badge on the Worktrees page and in Adopt, and a forced delete of one whose repo is gone is no longer refused. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.314
 
 ### Patch Changes

@@ -6,6 +6,8 @@ import { type BrowserIpcServer, startBrowserIpcServer } from "./browser-ipc"
 import { BrowserManager } from "./browser-manager"
 import { registerBrowserRendererIpc } from "./browser-renderer-ipc"
 import { openLog, watchMemory, writeLog } from "./memory-log"
+import { fileMenu, viewMenu } from "./menu-keys"
+import { findUpdate } from "./self-update"
 import { type Setup, openSetup } from "./setup"
 
 const APP_NAME = "Rove"
@@ -31,6 +33,7 @@ let browserIpc: BrowserIpcServer | null = null
 
 const binFile = () => join(app.getPath("userData"), "rove-binary.txt")
 const stateFile = () => join(app.getPath("userData"), "window.json")
+const skippedFile = () => join(app.getPath("userData"), "skipped-update.txt")
 
 interface Bounds {
   readonly x?: number
@@ -317,6 +320,7 @@ function buildMenu(): void {
             label: APP_NAME,
             submenu: [
               { role: "about" as const },
+              { label: "Check for Updates…", click: () => void checkForUpdate(true) },
               { type: "separator" as const },
               { label: "Set Rove program…", click: () => void chooseBinary().then((p) => p && relaunch()) },
               { type: "separator" as const },
@@ -331,13 +335,7 @@ function buildMenu(): void {
           },
         ]
       : []),
-    {
-      label: "File",
-      submenu: [
-        { role: "close" as const },
-        ...(isMac ? [] : [{ type: "separator" as const }, { role: "quit" as const }]),
-      ],
-    },
+    fileMenu(isMac),
     {
       label: "Edit",
       submenu: [
@@ -350,20 +348,10 @@ function buildMenu(): void {
         { role: "selectAll" as const },
       ],
     },
-    {
-      label: "View",
-      submenu: [
-        { role: "reload" as const },
-        { role: "forceReload" as const },
-        { role: "toggleDevTools" as const },
-        { type: "separator" as const },
-        { role: "resetZoom" as const },
-        { role: "zoomIn" as const },
-        { role: "zoomOut" as const },
-        { type: "separator" as const },
-        { role: "togglefullscreen" as const },
-      ],
-    },
+    viewMenu(isMac, (step) => {
+      const page = win?.webContents
+      page?.setZoomLevel(step === 0 ? 0 : page.getZoomLevel() + step * 0.5)
+    }),
     {
       label: "Window",
       submenu: [{ role: "minimize" as const }, { role: "zoom" as const }, { role: "front" as const }],
@@ -376,12 +364,71 @@ function buildMenu(): void {
           label: "Open in the browser",
           click: () => bridge && void shell.openExternal(bridge.url.split("#")[0] ?? bridge.origin),
         },
+        ...(isMac ? [] : [{ label: "Check for Updates…", click: () => void checkForUpdate(true) }]),
         { label: "Show log file", click: () => shell.showItemInFolder(logFile()) },
+        { label: "Export diagnostics…", click: () => void exportDiagnostics() },
         ...(isMac ? [] : [{ type: "separator" as const }, { role: "about" as const }]),
       ],
     },
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
+async function exportDiagnostics(): Promise<void> {
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)
+  const picked = await dialog.showSaveDialog({
+    defaultPath: join(app.getPath("downloads"), `rove-diagnostics-${stamp}.txt`),
+  })
+  if (picked.canceled || !picked.filePath) return
+  const read = (path: string) => {
+    try {
+      return readFileSync(path, "utf8")
+    } catch {
+      return ""
+    }
+  }
+  const page: unknown = await win?.webContents
+    .executeJavaScript(`JSON.parse(localStorage.getItem("rove.crashLog") ?? "[]").join("\\n")`)
+    .catch(() => "")
+  const v = process.versions
+  const parts = [
+    `Rove Desktop ${app.getVersion()} electron ${v.electron} chrome ${v.chrome} ${process.platform}-${process.arch} ${process.getSystemVersion()}`,
+    `gpu: ${JSON.stringify(app.getGPUFeatureStatus())}`,
+    `== page ==\n${redact(typeof page === "string" ? page : "")}`,
+    `== desktop.log ==\n${read(`${logFile()}.1`)}${read(logFile())}`,
+  ]
+  writeFileSync(picked.filePath, `${parts.join("\n\n")}\n`, "utf8")
+  shell.showItemInFolder(picked.filePath)
+}
+
+async function checkForUpdate(asked: boolean): Promise<void> {
+  const say = (message: string, detail: string, buttons: string[]) =>
+    win
+      ? dialog.showMessageBox(win, { message, detail, buttons, defaultId: 0, cancelId: buttons.length - 1 })
+      : dialog.showMessageBox({ message, detail, buttons, defaultId: 0, cancelId: buttons.length - 1 })
+  try {
+    const update = await findUpdate(process.platform, process.arch)
+    if (!update) {
+      if (asked) await say("Rove Desktop is up to date", "", ["OK"])
+      return
+    }
+    let skipped = ""
+    try {
+      skipped = readFileSync(skippedFile(), "utf8")
+    } catch {}
+    if (!asked && skipped === update.updated_at) return
+    const day = new Date(update.updated_at).toLocaleDateString()
+    const { response } = await say(
+      "A newer Rove Desktop is available",
+      `Built ${day}. Download it, quit Rove Desktop and install it over this one. Your sessions keep running.`,
+      ["Download", "Later"],
+    )
+    if (response === 0) void shell.openExternal(update.browser_download_url)
+    else writeFileSync(skippedFile(), update.updated_at, "utf8")
+  } catch (err) {
+    log(`update check: ${err instanceof Error ? err.message : String(err)}`)
+    if (asked) await say("Could not check for updates", err instanceof Error ? err.message : String(err), ["OK"])
+  }
 }
 
 function relaunch(): void {
@@ -407,6 +454,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on("second-instance", showWindow)
+  app.on("child-process-gone", (_event, gone) => writeLog(`gone: ${gone.type} ${gone.reason} exit=${gone.exitCode}`))
   app.setName(APP_NAME)
   app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion() })
   app.whenReady().then(() => {
@@ -415,6 +463,10 @@ if (!app.requestSingleInstanceLock()) {
     watchMemory(() => bridge?.pid)
     buildMenu()
     startOnce()
+    if (app.isPackaged) {
+      void checkForUpdate(false)
+      setInterval(() => void checkForUpdate(false), 6 * 3_600_000).unref()
+    }
   })
   app.on("activate", () => {
     if (!BrowserWindow.getAllWindows().length) showWindow()

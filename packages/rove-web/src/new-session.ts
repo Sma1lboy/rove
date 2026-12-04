@@ -1,4 +1,5 @@
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
+import { cloneLabel } from "./new-session-remote.ts"
 import { splitRepoRow } from "./new-task-paths.ts"
 
 export interface ComposerEngine {
@@ -58,16 +59,22 @@ export function partialRoundId(err: unknown): string | undefined {
 
 export const REPO_CAP = 8
 
-export function repoChipLabel(repos: readonly string[]): string {
+export function repoChipLabel(repos: readonly string[], clones: readonly string[] = []): string {
   const [primary, ...rest] = repos
-  if (!primary) return ""
-  const name = splitRepoRow(primary).base
-  return rest.length > 0 ? `${name} +${rest.length}` : name
+  if (primary) {
+    const extra = rest.length + clones.length
+    const name = splitRepoRow(primary).base
+    return extra > 0 ? `${name} +${extra}` : name
+  }
+  const [first, ...more] = clones
+  if (!first) return ""
+  const name = cloneLabel(first)
+  return more.length > 0 ? `${name} +${more.length}` : name
 }
 
-export function toggleRepo(repos: readonly string[], path: string): readonly string[] {
+export function toggleRepo(repos: readonly string[], path: string, cap: number = REPO_CAP): readonly string[] {
   if (repos.includes(path)) return repos.filter((r) => r !== path)
-  return repos.length >= REPO_CAP ? repos : [...repos, path]
+  return repos.length >= cap ? repos : [...repos, path]
 }
 
 export function digitRow(key: string, count: number): number | null {
