@@ -26,6 +26,13 @@ describe("resolveLoginShell", () => {
     )
   })
 
+  test("the shell picked in Settings wins over $SHELL, and a missing one falls back to it", () => {
+    const env = { SHELL: "/bin/zsh" }
+    const exists = diskWith("/bin/zsh", "/bin/bash")
+    expect(resolveSessionShell({ platform: "darwin", env, exists, configured: "/bin/bash" })).toBe("/bin/bash")
+    expect(resolveSessionShell({ platform: "darwin", env, exists, configured: "/opt/gone/fish" })).toBe("/bin/zsh")
+  })
+
   test("POSIX without $SHELL skips a fallback that is not installed", () => {
     expect(
       resolveLoginShell({ platform: "linux", env: {}, fallback: "/bin/zsh", exists: diskWith("/bin/bash", "/bin/sh") }),

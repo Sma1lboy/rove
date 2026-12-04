@@ -39,6 +39,8 @@ export interface Prefs {
   readonly editorKind: string
   readonly worktreeBase: "default" | "nextToProject" | "custom"
   readonly scrollbackRows: number
+  readonly worktreeCustom: string
+  readonly shell: string
   readonly tabStrip: "always" | "multipleOnly" | "never"
   readonly prefixTap: "local" | "guide"
   readonly remoteProjects: boolean
@@ -83,7 +85,13 @@ export interface PrefsState {
   readonly loaded: boolean
   readonly prefs: Prefs
   readonly options: Options
-  readonly info: { readonly editorCustomSet: boolean; readonly worktreeCustomPath: string }
+  readonly info: {
+    readonly editorCustomSet: boolean
+    readonly worktreeCustomPath: string
+    readonly shells?: readonly string[]
+    readonly shellDefault?: string
+    readonly local?: boolean
+  }
   readonly themes: readonly ThemeEntry[]
   readonly glyphSets: Readonly<Record<string, GlyphSet>>
 }
@@ -132,6 +140,8 @@ const DEFAULTS: Prefs = {
   editorKind: "auto",
   worktreeBase: "default",
   scrollbackRows: 1000,
+  worktreeCustom: "",
+  shell: "",
   tabStrip: "never",
   prefixTap: "local",
   remoteProjects: false,

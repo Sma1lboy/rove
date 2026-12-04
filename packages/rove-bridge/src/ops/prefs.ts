@@ -40,7 +40,7 @@ const realDeps: PrefsDeps = {
 const MAX_TASK_IDS = 500
 const MODES = ["dark", "light"] as const
 
-function readAll(deps: PrefsDeps, state: StateSnapshot) {
+function readAll(deps: PrefsDeps, state: StateSnapshot, local: boolean) {
   const themes = deps.themes()
   const prefs: Record<string, unknown> = {}
   const options: Record<string, unknown> = {}
@@ -49,7 +49,7 @@ function readAll(deps: PrefsDeps, state: StateSnapshot) {
     if (def.kind === "enum") options[name] = def.choices(themes)
     else if (def.kind === "int") options[name] = { min: def.min, max: def.max }
   }
-  return { prefs, options, info: prefInfo(state), themes }
+  return { prefs, options, info: { ...prefInfo(state), local }, themes }
 }
 
 export function createPrefsOps(deps: PrefsDeps): OpTable {
@@ -58,8 +58,8 @@ export function createPrefsOps(deps: PrefsDeps): OpTable {
       kind: "read",
       destructive: false,
       wraps: "state.json Settings keys read through the TUI normalizers, plus resolved theme palettes and glyph sets",
-      async run() {
-        const { prefs, options, info, themes } = readAll(deps, deps.load())
+      async run(_args, ctx) {
+        const { prefs, options, info, themes } = readAll(deps, deps.load(), ctx.local === true)
         return {
           prefs,
           options,
@@ -80,15 +80,20 @@ export function createPrefsOps(deps: PrefsDeps): OpTable {
       kind: "write",
       destructive: false,
       wraps: "state.json: one allowlisted Settings key per call, value checked against the TUI's own choices",
-      async run(args) {
+      async run(args, ctx) {
         const name = args.key
         if (typeof name !== "string" || !Object.hasOwn(PREF_DEFS, name)) {
           throw new BridgeError("BAD_ARGS", `key must be one of ${Object.keys(PREF_DEFS).join("|")}`)
         }
         const def = PREF_DEFS[name] as PrefDef
+        if (def.localOnly && ctx.local !== true)
+          throw new BridgeError(
+            "LOCAL_ONLY",
+            `${name} names a path on the computer; set it from a window on that computer`,
+          )
         const value = checkPrefValue(name, def, args.value, deps.themes())
         deps.update((fresh) => def.write(value as never, fresh))
-        const { prefs } = readAll(deps, deps.load())
+        const { prefs } = readAll(deps, deps.load(), ctx.local === true)
         return { key: name, value: prefs[name], prefs }
       },
     },
@@ -97,7 +102,7 @@ export function createPrefsOps(deps: PrefsDeps): OpTable {
       destructive: false,
       wraps: "the TUI's taskColor(taskId, theme) for each id under one theme and mode",
       async run(args) {
-        const { themes } = readAll(deps, deps.load())
+        const themes = deps.themes()
         const theme = themes.find((t) => t.name === args.theme)
         if (!theme) throw new BridgeError("BAD_ARGS", "theme is not an installed theme")
         const mode = MODES.find((m) => m === args.mode)
