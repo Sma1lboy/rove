@@ -104,6 +104,7 @@ function ScrollbackRow({ client }: { client: BridgeClient }) {
       value={state.prefs.scrollbackRows}
       min={bounds.min}
       max={bounds.max}
+      step={100}
       onCommit={(rows) => void setPref(client, "scrollbackRows", rows)}
     />
   )

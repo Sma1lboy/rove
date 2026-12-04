@@ -47,7 +47,6 @@ export const en = {
       worktreeCustomNote:
         "A full path, or one that starts with ~ or $project_dir. Setting it switches the location to Custom.",
       clearField: "Reset to default",
-      dragToResize: "Scroll or drag up and down to change",
     },
     appearance: appearanceEn,
 
@@ -296,7 +295,6 @@ export const zh: typeof en = {
       worktreeCustom: "自定义 worktree 文件夹",
       worktreeCustomNote: "填完整路径，或以 ~ 或 $project_dir 开头的路径。填了之后位置会切到「自定义」。",
       clearField: "恢复默认",
-      dragToResize: "滚动或上下拖动可调整",
     },
     appearance: appearanceZh,
 

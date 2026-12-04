@@ -60,10 +60,13 @@ export function WorkingBorderSample() {
   )
 }
 
-export function FontSample(props: { kind: "mono" | "ui"; family: string | null }) {
-  const style = props.family
-    ? { fontFamily: props.kind === "mono" ? monoFontStack(props.family) : sansFontStack(props.family) }
-    : undefined
+export function FontSample(props: { kind: "mono" | "ui"; family: string | null; size?: number }) {
+  const style = {
+    ...(props.family
+      ? { fontFamily: props.kind === "mono" ? monoFontStack(props.family) : sansFontStack(props.family) }
+      : {}),
+    ...(props.size ? { fontSize: props.size, lineHeight: 1.3 } : {}),
+  }
   return (
     <span
       className={props.kind === "mono" ? SETTINGS_FONT_SAMPLE_MONO : SETTINGS_FONT_SAMPLE_UI}
