@@ -48,8 +48,34 @@ to a neighbour.
 }
 ```
 
+## A whole package to start from
+
+For a look, start from `zen`, the plainest package that redraws every part, and
+reshape it. It is one command away, and installing it does not switch to it:
+
+```bash
+rove theme add https://rove.run/themes/zen.package.json      # lands in ~/.rove/themes/zen/
+cp -R ~/.rove/themes/zen ~/.config/rove/looks/<name>         # your copy; edit this one
+```
+
+Its `theme.json` names a component for each slot; its `components/` has the top bar,
+row, session header, session body and right panel, and `shared.tsx` shows how a
+package ships CSS: a `<style href="rove-theme-<name>" precedence="default">` element
+with rules under `[data-tp-pack="<name>"]`, the attribute on the page while your
+package is in use. Rename every `zen` in those selectors to your name. Reshape that copy, or
+read it and write a smaller package of your own: four or five components are enough
+for a look. Delete the slots you leave to Rove. `phone.*` slots are
+not drawn; drop them.
+
+Six more to read for ideas (`receipt`, `subway`, `swimlane`, `mahjong`,
+`ticket-cards`, `status-inspector`) install the same way from
+`https://rove.run/themes/<name>.package.json`.
+
 ## What each part takes
 
+- `fontFamily` in `theme.json` is the terminal's font: a monospace family or nothing.
+  A serif or display face there breaks the terminal's text. Set the look's own type in
+  your CSS (`[data-tp-pack="<name>"] { font-family: … }` on the parts you draw).
 - `layout`: `frame` `flush`|`cards`; `paneGap`, `shellPadding` 0-32; `radius` 0-24,
   `radiusSm` 0-20, `radiusXs` 0-16; `density` `compact`|`comfortable`|`spacious`;
   `railWidth` 180-420; `panelWidth` 280-900; `borderStyle` `hairline`|`solid`|`none`;
@@ -87,6 +113,7 @@ count read from a field that does not exist draws as 0.
 | `rail.footer` | bottom of the list | `usageSummary`, `settingsLabel`, `unreadCount`, `onOpenSettings`, `onOpenInbox` | usage and Settings |
 | `session.header` | the bar over the open session | `title`, `branch`, `repo`, `engineName`, `engineColor`, `model`, `statusKind`, `state`, `tabs` (`id`, `label`, `active`), `onSelectTab(id)`, `views`, `onShowView(kind)` | the tab bar |
 | `session.body` | the centre, under the header | the same, plus `taskId` and `onSend(text)` | the terminal |
+| `panel.frame` | the whole right column | `title`, `branch`, `repo`, `engineName`, `statusKind`, `state`, `views` (`kind`, `title`, `open`), `onShowView(kind)` | whichever of Rove's views is shown |
 | `status.bar` | the strip under everything | `connection`, `taskTitle`, `branch`, `engineName`, `statusKind`, `usageSummary` | the strip |
 
 A page link in `pages` is `{ id, label, active, onOpen }`. For more than this (every

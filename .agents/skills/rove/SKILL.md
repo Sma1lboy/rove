@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 155 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 156 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -620,22 +620,29 @@ switch to it in the same turn. The Rove the user is looking at changes by itself
 not send them to Settings. A sentence that names a look is enough to start; say which
 reading you took. Ask only when it names none.
 
-Write the smallest thing that gives the look:
+A look is the whole page, not a palette. Unless the user asked only for colours, make
+an appearance package that redraws the page so nobody could mistake it for the default:
+its own top bar, session rows, session header and right panel, with the layout and
+type that the look calls for. "Receipt" means sessions printed as tickets and the right
+panel as a till receipt with a line per tool call, not Rove in beige.
 
 | The request | Write |
 |---|---|
-| colours, a font | `theme.json` with `defs` and `theme` only |
-| also rounded cards, spacing, density, two-line session rows, the status bar | add `layout` and field `slots` to the same `theme.json` |
-| a part drawn differently (a top bar, the session row, the right panel) | add `components/*.tsx` and name them in `slots` |
+| a look, a style, a theme ("cyberpunk", "like a newspaper") | a package: `theme.json` plus `components/*.tsx` for the top bar, the rows, the session header and the right panel |
+| "just the colours", "only change the accent" | `theme.json` with `defs` and `theme` only |
 
-The TUI and a phone draw the colours only. `layout`, `slots` and components draw in the
-web client and Rove Desktop. Say so when the user is in the TUI (`rove api viewers`).
+Everything you draw shows something real: a count, a session's state, a tool call, a
+commit. No ornament that means nothing, and no made-up numbers.
+
+The TUI and a phone draw the colours only. Layout and components draw in the web
+client and Rove Desktop, which switch by themselves when you run the commands below.
+Say so when the user is in the TUI (`rove api viewers`).
 
 ```bash
 rove theme list                                  # last line: the themes in use. Keep it: "换回去" is `rove theme use <that>`
 mkdir -p ~/.config/rove/looks/neon               # build here; the directory name is the theme's name
 # write ~/.config/rove/looks/neon/theme.json
-rove theme add ~/.config/rove/looks/neon --use   # checks it, installs it, switches every open Rove to it
+rove theme add ~/.config/rove/looks/neon --use   # checks it, installs it, switches every open Rove to it: no reload, nothing for the user to click
 rove theme add ~/.config/rove/looks/neon --force --use   # after each edit
 rove theme use claude                            # back to a bundled or installed theme
 ```
@@ -650,8 +657,9 @@ Rules that bite:
 - Do not edit `state.json` or write into `~/.rove/themes/` by hand, and do not name the
   theme after a bundled one (`claude`, `conductor`, `skylight`, `tokyonight`).
 
-A `theme.json` to start from, every `layout` key, the field slots and the component
-rules: [`references/themes.md`](references/themes.md) (read it before writing the file).
+A `theme.json` to start from, a whole package to start from, every `layout` key, each
+slot's data and the component rules: [`references/themes.md`](references/themes.md)
+(read it before writing the file).
 
 ## Asking the owner (decision gates)
 
