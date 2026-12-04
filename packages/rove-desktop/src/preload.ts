@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from "electron"
+import { contextBridge, ipcRenderer, webUtils } from "electron"
 import type { BrowserBounds, BrowserHandoffEvent, BrowserOwner, BrowserTabInfo } from "./browser-protocol"
 
 export interface DesktopBrowserBridge {
@@ -60,4 +60,15 @@ const menu = {
   },
 }
 
-contextBridge.exposeInMainWorld("roveDesktop", { browser, menu, platform: process.platform })
+const folders = {
+  pick: (start?: string): Promise<string | null> => ipcRenderer.invoke("rove-desktop:pick-folder", start),
+  take: (): Promise<string | null> => ipcRenderer.invoke("rove-desktop:take-folder"),
+  pathOf: (file: File): string => webUtils.getPathForFile(file),
+  onOpen(listener: (path: string) => void) {
+    const fn = (_e: Electron.IpcRendererEvent, path: string) => listener(path)
+    ipcRenderer.on("rove-desktop:open-folder", fn)
+    return () => ipcRenderer.removeListener("rove-desktop:open-folder", fn)
+  },
+}
+
+contextBridge.exposeInMainWorld("roveDesktop", { browser, menu, folders, platform: process.platform })

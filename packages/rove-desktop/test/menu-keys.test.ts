@@ -4,11 +4,17 @@ import { accelerator, fileMenu, goMenu, pageOwns, viewMenu, windowMenu } from ".
 
 const items = (menu: MenuItemConstructorOptions) => menu.submenu as MenuItemConstructorOptions[]
 
-test("on macOS the menu leaves Command+W and Command+= to the page", () => {
+test("on macOS the menu leaves Command+W to the page and zooms on the system's keys", () => {
   const all = [...items(fileMenu(true)), ...items(viewMenu(true, () => {}))]
   expect(all.filter((item) => item.role && /zoom/i.test(item.role))).toEqual([])
   expect(all.find((item) => item.role === "close")?.accelerator).toBe("Command+Shift+W")
-  expect(all.flatMap((item) => item.accelerator ?? [])).toEqual(["Command+Shift+W"])
+  expect(all.flatMap((item) => item.accelerator ?? [])).toEqual([
+    "Command+Shift+W",
+    "Command+0",
+    "Command+Plus",
+    "Command+=",
+    "Command+-",
+  ])
 })
 
 test("a Rove action in the menu shows the key the page reports and runs that action when clicked", () => {
@@ -60,4 +66,7 @@ test("a press the page has a command for goes to the page, not to the menu", () 
   expect(pageOwns(keys, press("PageUp"))).toBe(true)
   expect(pageOwns(keys, press("q"))).toBe(false)
   expect(pageOwns(keys, press("n", false))).toBe(false)
+  const reset = { "terminal.reset": "cmd+alt+r", "workspace.split.down": "cmd+shift+d" }
+  expect(pageOwns(reset, { key: "®", code: "KeyR", meta: true, control: false, alt: true, shift: false })).toBe(true)
+  expect(pageOwns(reset, { key: "D", code: "KeyD", meta: true, control: false, alt: false, shift: true })).toBe(true)
 })

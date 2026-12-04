@@ -38,12 +38,14 @@ export function accelerator(chord: string | undefined): string | undefined {
 
 export function inputChord(input: {
   readonly key: string
+  readonly code?: string
   readonly control: boolean
   readonly meta: boolean
   readonly alt: boolean
   readonly shift: boolean
 }): string {
-  const name = INPUT_NAMED[input.key] ?? input.key.toLowerCase()
+  const letter = input.alt ? /^Key([A-Z])$/.exec(input.code ?? "")?.[1] : undefined
+  const name = letter?.toLowerCase() ?? INPUT_NAMED[input.key] ?? input.key.toLowerCase()
   const mods = [input.control && "ctrl", input.meta && "cmd", input.alt && "alt", input.shift && "shift"]
   return [...mods.filter(Boolean), name].join("+")
 }
@@ -90,6 +92,14 @@ export const editMenu: MenuItemConstructorOptions = {
   ],
 }
 
+function editMenuWith(keys: MenuKeys, run: Run): MenuItemConstructorOptions {
+  const items = editMenu.submenu as MenuItemConstructorOptions[]
+  return {
+    ...editMenu,
+    submenu: [...items, { type: "separator" }, commandItem("Find Session…", "sidebar.search.enter", keys, run)],
+  }
+}
+
 export function viewMenu(
   isMac: boolean,
   zoom: (step: -1 | 0 | 1) => void,
@@ -98,9 +108,16 @@ export function viewMenu(
 ): MenuItemConstructorOptions {
   const zoomItems: MenuItemConstructorOptions[] = isMac
     ? [
-        { label: "Actual Size", click: () => zoom(0) },
-        { label: "Zoom In", click: () => zoom(1) },
-        { label: "Zoom Out", click: () => zoom(-1) },
+        { label: "Actual Size", accelerator: "Command+0", click: () => zoom(0) },
+        { label: "Zoom In", accelerator: "Command+Plus", click: () => zoom(1) },
+        {
+          label: "Zoom In",
+          accelerator: "Command+=",
+          visible: false,
+          acceleratorWorksWhenHidden: true,
+          click: () => zoom(1),
+        },
+        { label: "Zoom Out", accelerator: "Command+-", click: () => zoom(-1) },
       ]
     : [{ role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }]
   return {
@@ -199,7 +216,7 @@ export function menuTemplate(deps: MenuDeps): MenuItemConstructorOptions[] {
   return [
     ...(isMac ? [appMenu] : []),
     fileMenu(isMac, keys, run),
-    editMenu,
+    editMenuWith(keys, run),
     viewMenu(isMac, deps.zoom, keys, run),
     goMenu(keys, run),
     windowMenu(keys, run),

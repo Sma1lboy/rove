@@ -12,14 +12,31 @@ const MAC_ONLY: Readonly<Record<string, readonly string[]>> = {
   "palette.open": ["cmd+k"],
   "settings.open": ["cmd+,"],
   "task.new.global": ["cmd+n"],
+  "help.open": ["cmd+/", "f1"],
+  "chat.tab.rename": ["cmd+shift+i", "f2"],
+  "workspace.split.rename": ["cmd+shift+i", "f2"],
+  "chat.tab.cycle-next": ["cmd+]", "ctrl+tab"],
+  "chat.tab.cycle-prev": ["cmd+[", "ctrl+shift+tab"],
+  "workspace.split.right": ["cmd+d", "cmd+\\"],
+  "workspace.split.down": ["cmd+shift+d"],
+  "workspace.split.focus-next": ["cmd+alt+down", "f3"],
+  "focus.next": ["cmd+alt+right", "f4"],
+  "focus.previous": ["cmd+alt+left"],
+  "attention.next": ["cmd+j", "f7"],
+  "terminal.reset": ["cmd+alt+r", "f5"],
+  "sidebar.search.enter": ["/", "cmd+f"],
+  "sidebar.delete": ["d", "cmd+backspace"],
 }
+
+export const macDesktopKeys = (id: string, chords: readonly string[]): readonly string[] =>
+  MAC_ONLY[id] ?? macDesktopChords(chords)
 
 export function applyMacDesktopKeymap(keymap: readonly RoveBinding[]): void {
   for (const row of keymap) {
     const mutable = row as { keys: readonly string[]; hint?: RoveBinding["hint"] }
-    mutable.keys = MAC_ONLY[row.id] ?? macDesktopChords(row.keys)
+    mutable.keys = macDesktopKeys(row.id, row.keys)
     if (row.hint && !row.hint.keys.includes(" ")) {
-      const hint = macDesktopChord(row.hint.keys)
+      const hint = MAC_ONLY[row.id]?.[0] ?? macDesktopChord(row.hint.keys)
       mutable.hint = hint ? { keys: hint } : undefined
     }
   }

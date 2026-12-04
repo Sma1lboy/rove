@@ -1,6 +1,14 @@
 import { useEffect } from "react"
 import { chordCandidates } from "./chord.ts"
-import { type WebCommand, allCommands, appliesOn, currentSurface, registerCommands, specificity } from "./commands.ts"
+import {
+  type WebCommand,
+  allCommands,
+  appliesOn,
+  currentSurface,
+  keyInit,
+  registerCommands,
+  specificity,
+} from "./commands.ts"
 import { MAC_DESKTOP } from "./desktop-browser.ts"
 import { TextDialog } from "./dialogs.tsx"
 import { openHelp } from "./help-view.tsx"
@@ -105,6 +113,17 @@ const COMMANDS: readonly WebCommand[] = [
     },
   },
   { id: "attention.next", chords: ["f7"], prefix: false, run: (model) => jumpToNextAttention(model) },
+  {
+    id: "sidebar.search.enter",
+    chords: [],
+    prefix: false,
+    held: true,
+    run: () => {
+      const rail = document.querySelector<HTMLElement>(".rail")
+      rail?.focus()
+      rail?.dispatchEvent(new KeyboardEvent("keydown", keyInit("/")))
+    },
+  },
 ]
 
 registerCommands(() => COMMANDS)

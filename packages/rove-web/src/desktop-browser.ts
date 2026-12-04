@@ -65,6 +65,12 @@ declare global {
         setKeys(keys: Record<string, string>): void
         onCommand(listener: (id: string) => void): () => void
       }
+      readonly folders?: {
+        pick(start?: string): Promise<string | null>
+        take(): Promise<string | null>
+        pathOf(file: File): string
+        onOpen(listener: (path: string) => void): () => void
+      }
       readonly platform?: string
     }
   }

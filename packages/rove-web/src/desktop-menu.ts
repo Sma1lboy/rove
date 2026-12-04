@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import { allCommands, keyInit } from "./commands.ts"
 import type { AppModel } from "./model.ts"
+import { startNewTask } from "./new-session-view.tsx"
 import { useStore } from "./store.ts"
 import { userKeys } from "./user-keys.ts"
 
@@ -25,4 +26,28 @@ export function useDesktopMenu(model: AppModel): void {
     window.roveDesktop?.menu?.setKeys(menuKeys())
   }, [keys])
   useEffect(() => window.roveDesktop?.menu?.onCommand((id) => runFromMenu(model, id)), [model])
+  useEffect(() => {
+    const folders = window.roveDesktop?.folders
+    if (!folders) return
+    void folders.take().then((path) => path && startNewTask(path))
+    const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files")
+    const onOver = (e: DragEvent) => hasFiles(e) && e.preventDefault()
+    const onDrop = (e: DragEvent) => {
+      const items = [...(e.dataTransfer?.items ?? [])].filter((item) => item.kind === "file")
+      const at = items.findIndex((item) => item.webkitGetAsEntry()?.isDirectory)
+      const folder = e.dataTransfer?.files[at]
+      if (!folder) return
+      e.preventDefault()
+      e.stopPropagation()
+      startNewTask(folders.pathOf(folder))
+    }
+    window.addEventListener("dragover", onOver)
+    window.addEventListener("drop", onDrop, { capture: true })
+    const stop = folders.onOpen((path) => startNewTask(path))
+    return () => {
+      window.removeEventListener("dragover", onOver)
+      window.removeEventListener("drop", onDrop, { capture: true })
+      stop()
+    }
+  }, [])
 }
