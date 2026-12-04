@@ -6,7 +6,6 @@ import { requestRemembered } from "./remembered.ts"
 export const CONNECTORS = ["github", "phone", "chat"] as const
 export type ConnectorId = (typeof CONNECTORS)[number]
 
-// null: this daemon has no such connector, or it could not be read; callers leave the row out.
 export type ConnectorState = Readonly<Record<ConnectorId, boolean | null>>
 
 export async function readConnectors(model: AppModel): Promise<ConnectorState> {

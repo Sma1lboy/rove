@@ -32,7 +32,6 @@ const write = (key: string, value: string): void => {
   } catch {}
 }
 
-// Only the first-run screen stamps the install day, so people who already had sessions never get the nudge.
 export function markInstallDay(): void {
   if (read(INSTALL_KEY) === null) write(INSTALL_KEY, today())
 }
@@ -44,7 +43,6 @@ export async function maybeNudgeConnectors(model: AppModel): Promise<void> {
   const state = await readConnectors(model)
   const missing = CONNECTORS.filter((id) => state[id] === false)
   if (missing.length === 0 || dialog.get() !== null) return
-  // Shown once, whichever button closes it: "Later" is the owner's wording, not a snooze.
   write(SHOWN_KEY, "1")
   dialog.set(<ConnectNudge model={model} missing={missing} />)
 }
