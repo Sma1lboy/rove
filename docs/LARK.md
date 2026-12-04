@@ -33,7 +33,7 @@ DM the bot or @ it in a group; your agent shows up as Lark at the bottom of the 
    learns your own open_id. You are added to the allowed senders.
 
 A daemon that is already running starts listening within a few seconds.
-Settings → Connectors → Chat shows Lark as connected.
+Connectors → Chat shows Lark as connected.
 
 ## Who gets through
 

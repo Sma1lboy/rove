@@ -6,7 +6,7 @@ Native in the app: the QR scanner, the list of paired computers (in the Keychain
 
 ## Pair and open
 
-1. On the computer run `rove --web` and open Settings → Connectors → Other devices in its page: **Show code** shows a QR code that pairs through Rove's hosted relay, with nothing else to set up; after the scan, allow the phone in that page ([WEB.md](WEB.md#through-an-encrypted-relay)). Other ways in: `--preset tailscale`, `--preset cf`, `--preset relay`, or `--host <LAN address>` ([WEB.md](WEB.md#security)).
+1. On the computer run `rove --web` and open Connectors → Other devices in its page: **Show code** shows a QR code that pairs through Rove's hosted relay, with nothing else to set up; after the scan, allow the phone in that page ([WEB.md](WEB.md#through-an-encrypted-relay)). Other ways in: `--preset tailscale`, `--preset cf`, `--preset relay`, or `--host <LAN address>` ([WEB.md](WEB.md#security)).
 2. In the app, scan the QR code or paste a link. Any link the bridge prints works:
 
    | Link | Opens |
@@ -18,7 +18,7 @@ Native in the app: the QR scanner, the list of paired computers (in the Keychain
 
 3. The app keeps the link in the iOS Keychain and loads it on every launch. The page keeps its own storage between launches as well.
 
-Settings → Connectors → Phone shows a QR code from any `rove --web` page, and `--preset relay` and `rove-bridge` (the `pair:` link) print one in the terminal; for the other `rove --web` runs, paste the `open:` link. A `pair:` link from a plain `rove-bridge` has no page behind it: run `rove --web`.
+Connectors → Phone shows a QR code from any `rove --web` page, and `--preset relay` and `rove-bridge` (the `pair:` link) print one in the terminal; for the other `rove --web` runs, paste the `open:` link. A `pair:` link from a plain `rove-bridge` has no page behind it: run `rove --web`.
 
 Pairing a second computer adds it to the list; pairing the same host and port again replaces its link. Computers paired through a relay share its address, so each one's pairing code keeps it apart (from build 2026113001; earlier builds kept only the newest). The list names each computer as its bridge does (the page sends `host:<name>` once connected). The session list shows the computer on screen beside the `[ rove ]` wordmark: tap it (or hold two fingers on the page) for the list of computers, where you open another, forget one, or pair a new one. A computer that does not answer shows a retry screen with the same list. A phone paired with the earlier native app keeps its computer.
 

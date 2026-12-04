@@ -48,7 +48,7 @@ seconds; no restart is needed.
 The WeChat account that scanned is the **owner** and is the only sender Rove
 answers by default.
 
-The web client shows whether WeChat is connected under Settings → Connectors →
+The web client shows whether WeChat is connected under Connectors →
 Chat. Connecting and disconnecting stay in the terminal.
 
 ## Your WeChat agent

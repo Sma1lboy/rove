@@ -86,7 +86,7 @@ async function install(platform: NodeJS.Platform, flags: readonly string[]): Pro
     const enable = reload.ok ? run("systemctl", ["--user", "enable", "--now", names().unit]) : reload
     if (!enable.ok) throw new Error(`wrote ${path}, but systemd did not start it: ${enable.out}`)
   }
-  return `rove --web now runs in the background and starts when you log in (${path}).\nLog: ${ctx.logPath}\nPair a phone in the page's Settings → Connectors → Phone, or from the link in the log.`
+  return `rove --web now runs in the background and starts when you log in (${path}).\nLog: ${ctx.logPath}\nPair a phone in the page's Connectors → Phone, or from the link in the log.`
 }
 
 function uninstall(platform: NodeJS.Platform): string {

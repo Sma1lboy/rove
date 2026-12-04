@@ -1,8 +1,8 @@
 import { CONNECTORS, type ConnectorId, readConnectors } from "./connectors-status.ts"
 import { DialogShell } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
+import { openConnectors } from "./layout.ts"
 import type { AppModel } from "./model.ts"
-import { openConnectors } from "./settings-view.tsx"
 import { closeDialog, dialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
@@ -51,10 +51,10 @@ export async function maybeNudgeConnectors(model: AppModel): Promise<void> {
   }
   if (dialog.get() !== null) return
   write(SHOWN_KEY, day)
-  dialog.set(<ConnectNudge model={model} missing={missing} />)
+  dialog.set(<ConnectNudge missing={missing} />)
 }
 
-function ConnectNudge({ model, missing }: { model: AppModel; missing: readonly ConnectorId[] }) {
+function ConnectNudge({ missing }: { missing: readonly ConnectorId[] }) {
   return (
     <DialogShell title={t("connectNudge.title")}>
       <div className={DIALOG_BODY} data-field="connect-nudge">
@@ -62,7 +62,7 @@ function ConnectNudge({ model, missing }: { model: AppModel; missing: readonly C
           {missing.map((id) => (
             <li key={id} className="flex min-h-7 items-center gap-2" data-connector={id}>
               <span className="min-w-0 flex-1 text-ink">{t(`firstRun.${id}`)}</span>
-              <Button variant="action" onClick={() => openConnectors(model, id)}>
+              <Button variant="action" onClick={() => openConnectors(id)}>
                 {t("firstRun.connect")}
               </Button>
             </li>

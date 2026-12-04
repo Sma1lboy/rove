@@ -86,7 +86,7 @@ export function setE2bGithub(allow: boolean): void {
 }
 
 export const NO_GITHUB_IN_SANDBOX =
-  "this machine's GitHub login is not passed into E2B sandboxes, so a private repo cannot clone there. Allow it with `rove machine sandbox github allow` or in Settings → Connectors → E2B; it applies to sandboxes opened after that"
+  "this machine's GitHub login is not passed into E2B sandboxes, so a private repo cannot clone there. Allow it with `rove machine sandbox github allow` or in Connectors → E2B; it applies to sandboxes opened after that"
 
 async function e2b() {
   const apiKey = e2bApiKey()
