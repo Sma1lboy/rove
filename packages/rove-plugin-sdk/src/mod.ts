@@ -33,6 +33,7 @@ export interface BoxProps {
   readonly padding?: ModSpace
   readonly border?: boolean
   readonly grow?: boolean
+  readonly tint?: boolean
   readonly children?: readonly ModElement[]
 }
 
@@ -41,9 +42,7 @@ export function Box(props: BoxProps): ModBoxElement {
   return { type: "box", ...rest, children }
 }
 
-export function Text(
-  props: { readonly text: string; readonly tone?: ModTone; readonly bold?: boolean } | string,
-): ModText {
+export function Text(props: Omit<ModText, "type"> | string): ModText {
   return typeof props === "string" ? { type: "text", text: props } : { type: "text", ...props }
 }
 

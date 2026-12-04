@@ -21,6 +21,8 @@ export interface ModBox {
   readonly border?: boolean
   /** Share the parent's free room with its other growing siblings: equal columns in a row. */
   readonly grow?: boolean
+  /** A quiet filled surface behind the box: a board's lane. */
+  readonly tint?: boolean
   readonly children: readonly ModNode[]
 }
 
@@ -29,6 +31,10 @@ export interface ModText {
   readonly text: string
   readonly tone?: ModTone
   readonly bold?: boolean
+  /** Secondary text: one size down in the web, the same cell in the TUI. */
+  readonly small?: boolean
+  /** A short label drawn as a badge (the web fills it; the TUI keeps the tone). */
+  readonly chip?: boolean
 }
 
 export interface ModButton {
@@ -67,8 +73,8 @@ export type ModTreeResult =
   | { readonly ok: false; readonly error: string }
 
 const ALLOWED: Record<ModNode["type"], ReadonlySet<string>> = {
-  box: new Set(["type", "direction", "gap", "padding", "border", "grow", "children"]),
-  text: new Set(["type", "text", "tone", "bold"]),
+  box: new Set(["type", "direction", "gap", "padding", "border", "grow", "tint", "children"]),
+  text: new Set(["type", "text", "tone", "bold", "small", "chip"]),
   button: new Set(["type", "key", "label", "tone"]),
   input: new Set(["type", "key", "placeholder", "value"]),
 }
@@ -105,12 +111,17 @@ export function validateModTree(input: unknown): ModTreeResult {
       if (typeof el.text !== "string" || el.text.length > MOD_TEXT_MAX) {
         throw new Refused(`${path}: text must be a string of at most ${MOD_TEXT_MAX} chars`)
       }
-      if (el.bold !== undefined && typeof el.bold !== "boolean") throw new Refused(`${path}: bold must be boolean`)
+      for (const prop of ["bold", "small", "chip"] as const) {
+        if (el[prop] !== undefined && typeof el[prop] !== "boolean")
+          throw new Refused(`${path}: ${prop} must be boolean`)
+      }
       return {
         type,
         text: el.text,
         ...(el.tone !== undefined ? { tone: el.tone as ModTone } : {}),
         ...(el.bold ? { bold: true } : {}),
+        ...(el.small ? { small: true } : {}),
+        ...(el.chip ? { chip: true } : {}),
       }
     }
     if (type === "button" || type === "input") {
@@ -149,7 +160,7 @@ export function validateModTree(input: unknown): ModTreeResult {
     for (const prop of ["gap", "padding"] as const) {
       if (el[prop] !== undefined && !isSpace(el[prop])) throw new Refused(`${path}: ${prop} must be 0-3`)
     }
-    for (const prop of ["border", "grow"] as const) {
+    for (const prop of ["border", "grow", "tint"] as const) {
       if (el[prop] !== undefined && typeof el[prop] !== "boolean") throw new Refused(`${path}: ${prop} must be boolean`)
     }
     if (!Array.isArray(el.children)) throw new Refused(`${path}: box needs children`)
@@ -160,6 +171,7 @@ export function validateModTree(input: unknown): ModTreeResult {
       ...(el.padding !== undefined ? { padding: el.padding as ModSpace } : {}),
       ...(el.border ? { border: true } : {}),
       ...(el.grow ? { grow: true } : {}),
+      ...(el.tint ? { tint: true } : {}),
       children: el.children.map((child, i) => walk(child, `${path}.children[${i}]`, depth + 1)),
     }
   }
