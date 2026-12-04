@@ -155,7 +155,7 @@ function EngineItem(props: {
           aria-controls={detailId}
           onClick={props.onToggleOpen}
         >
-          <EngineIcon icon={props.icon} large />
+          <EngineIcon icon={props.icon} seed={e.name} large />
           <span className={ENG_TITLE}>
             <span className={engNameClass(!e.enabled)}>
               {e.name}

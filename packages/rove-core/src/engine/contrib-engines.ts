@@ -23,6 +23,7 @@ import { CursorHookAdapter } from "./cursor-local/hook-adapter.ts"
 import { DevinHookAdapter } from "./devin-local/hook-adapter.ts"
 import { DroidHookAdapter } from "./droid-local/hook-adapter.ts"
 import {
+  AMP_ICON,
   ANTIGRAVITY_ICON,
   CLINE_ICON,
   CURSOR_ICON,
@@ -112,7 +113,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     createHookAdapter: () => new DroidHookAdapter(),
     skillsDir: () => skillsDirUnder(join(homedir(), ".factory")),
   },
-  amp: { displayName: "Amp", defaultCommand: ["amp"], screenManifest: AMP },
+  amp: { displayName: "Amp", icon: AMP_ICON, defaultCommand: ["amp"], screenManifest: AMP },
   devin: {
     displayName: "Devin",
     icon: DEVIN_ICON,

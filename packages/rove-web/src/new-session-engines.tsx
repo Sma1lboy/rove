@@ -61,7 +61,7 @@ export function EngineChip(props: {
   if (engines.length < 2) return null
   const rows = picks.ids.map((id) => engines.find((e) => e.id === id))
   const names = rows.map((e, i) => e?.name ?? picks.ids[i] ?? "")
-  const marks = rows.map((e, i) => <EngineIcon key={picks.ids[i]} icon={e?.icon} />)
+  const marks = rows.map((e, i) => <EngineIcon key={picks.ids[i]} icon={e?.icon} seed={names[i]} />)
   return (
     <ChipPopover
       field="engine"
