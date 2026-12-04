@@ -9,18 +9,29 @@ import { resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
 import {
   type TabsState,
   type TerminalTab,
+  addTab,
   initialShellTabs,
   openCommandTab,
   renameActiveTab,
+  tabPtyKeyFor,
 } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { getCurrentBranch } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import { defaultShell } from "../../tui/panes/terminal/pty-types"
+import { getDefaultPtyRegistry } from "../../tui/panes/terminal/registry"
 import { ContinueEngineDialog } from "../component/continue-engine-dialog"
 import { QuickTaskComposer, type QuickTaskResult } from "../component/quick-task-composer"
 import { RenameTaskDialog } from "../component/rename-task-dialog"
 import type { useDialog } from "../ui/dialog"
-import { addForkTab, addHandoffTab, forkFirstTab, replaceTabWithHandoff } from "./fork-chat-tab"
+import {
+  addForkTab,
+  addHandoffTab,
+  engineStarted,
+  forkFirstTab,
+  replaceTabWithHandoff,
+  retargetUnstartedEngine,
+  unstartedEngineTab,
+} from "./fork-chat-tab"
 import { type ChildSpawnRequest, type QuickForkSource, quickForkComposerOptions } from "./quick-fork"
 import { tabTitle } from "./tab-strip"
 
@@ -45,6 +56,7 @@ export function useTabDialogs(deps: {
   requestRename: () => void
   requestContinue: () => void
   requestQuickFork: () => void
+  newConversation: (vendor: VendorId) => void
   newShell: () => void
 } {
   const { dialog, t, state, active, update, pinSession } = deps
@@ -68,6 +80,19 @@ export function useTabDialogs(deps: {
         ? t("terminal.tab.noTranscriptToHandOff", { engine: plan.engine })
         : t("terminal.tab.nothingToFork"),
     )
+
+  const newConversation = (vendor: VendorId): void => {
+    const isLive = (tab: TerminalTab): boolean => {
+      const pty = getDefaultPtyRegistry().get(tabPtyKeyFor(deps.taskId, tab))
+      return pty != null && !pty.killed
+    }
+    if (engineStarted(state, isLive) && deps.onSpawnChild) {
+      deps.onSpawnChild({ parentTaskId: deps.taskId, vendor })
+      return
+    }
+    const unstarted = unstartedEngineTab(state, isLive)
+    update(unstarted ? retargetUnstartedEngine(state, unstarted.id, vendor) : pinSession(addTab(state, vendor), vendor))
+  }
 
   const newShell = (): void => {
     if (!deps.onSpawnChild) {
@@ -122,5 +147,5 @@ export function useTabDialogs(deps: {
     })()
   }
 
-  return { requestRename, requestContinue, requestQuickFork, newShell }
+  return { requestRename, requestContinue, requestQuickFork, newConversation, newShell }
 }

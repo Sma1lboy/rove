@@ -30,6 +30,7 @@ export function RemoteTerminalTabs(props: {
   readonly host: string
   readonly worktree: string
   readonly focused: boolean
+  readonly onNewTask?: () => void
 }) {
   const { theme } = useTheme()
   const t = useT()
@@ -82,7 +83,7 @@ export function RemoteTerminalTabs(props: {
   useBindings(() => ({
     enabled: props.focused,
     bindings: bindByIds({
-      "chat.tab.new": prefixAction(() => run("tab-new", { kind: "engine" })),
+      "chat.tab.new": prefixAction(() => props.onNewTask?.()),
       "chat.tab.cycle-next": prefixAction(() => step(1)),
       "chat.tab.cycle-prev": prefixAction(() => step(-1)),
       "chat.tab.goto": (_evt, slot) => setActiveId(list[slot ?? 0]?.id ?? activeId),

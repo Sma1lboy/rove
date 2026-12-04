@@ -131,7 +131,7 @@ export function TermNotice(props: {
             className={LINK}
             onClick={() => openNewSessionFor(model.tasks.get()?.tasks.find((row) => row.id === taskId))}
           >
-            {t("menu.newChat")}
+            {t("menu.newTask")}
           </button>
           <Button
             variant="link"

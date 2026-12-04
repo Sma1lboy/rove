@@ -6,7 +6,7 @@ export const CHAT_BINDINGS: readonly RoveBinding[] = [
     scope: "workspace",
     keys: ["ctrl+t"],
     category: "Workspace",
-    description: "New conversation (opens the New session page)",
+    description: "New session",
     hint: { keys: "ctrl+t" },
     presentation: "onePress",
   },

@@ -34,7 +34,7 @@ import { useTreeState } from "./use-tree-state"
 const RAIL_GUTTER = 1
 
 export type SidebarTreeProps = SidebarProps & {
-  onNewTab?: (taskId: string, kind: "shell" | "continue") => void
+  onNewTab?: (taskId: string, kind: "chat" | "shell" | "continue") => void
   recentTask?: Task | null
   cursorTaskIdRef?: MutableRefObject<() => string | null>
   onToggleCollapsed?: () => void

@@ -7,6 +7,7 @@ import { type ComposerEngine, defaultEngineId, offeredEngines } from "./new-sess
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { streamKey } from "./term-contract.ts"
 import { termFor } from "./term-control.ts"
+import { toast } from "./ui.ts"
 
 export interface EngineRow extends ComposerEngine {
   readonly name: string
@@ -93,6 +94,10 @@ export function EnginePicker(props: {
       }))}
     />
   )
+}
+
+export function newChatHere(model: AppModel, taskId: string): Promise<void> {
+  return openTab(model, taskId, { kind: "engine", latest: true }).catch((e) => toast(String(e), "error"))
 }
 
 export async function openTab(

@@ -52,7 +52,7 @@ export function HostSidebar(props: HostSidebarProps) {
   const { onFocusRequest: _rail, recentTask: _recent, ...treeProps } = props
   const { theme } = useTheme()
   const newTab = useCallback(
-    (taskId: string, kind: "shell" | "continue"): void => {
+    (taskId: string, kind: "chat" | "shell" | "continue"): void => {
       props.onActivate(taskId)
       requestNewTab(taskId, kind)
     },

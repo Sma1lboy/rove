@@ -158,7 +158,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
         {task.engine ? t("workspace.startEngine", { engine: task.engine.name }) : t("workspace.startSession")}
       </Button>{" "}
       <Button variant="filled" onClick={() => openNewSessionFor(task)}>
-        {t("menu.newChat")}
+        {t("menu.newTask")}
       </Button>
     </div>
   )

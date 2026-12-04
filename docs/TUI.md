@@ -22,8 +22,7 @@ Click a pane or row to focus it. `F4` moves focus forward, `ctrl+a` `h` / `l`
 moves left or right, and `ctrl+q` returns from the workspace to Tasks. From the
 Tasks pane, right arrow enters the current engine tab. Mouse clicks select rows
 and tabs; right-clicking a sidebar row opens the same common actions available
-from the keyboard, including **New conversation** (the New session page on
-that Task's project) and **New shell** (a child Task listed under the row; a
+from the keyboard, including **New session** (a child Task sharing the row's directory, on the engine this project used last) and **New shell** (a child Task listed under the row; a
 shell child's last shell exiting leaves the row empty, and `enter` starts a
 fresh shell), **New session from this branch** (the New session page with the Task's branch as the base), plus **Copy session ID**, **Copy branch name** and **Copy path**,
 which put the Task's id, branch or worktree path on the system clipboard for a
@@ -33,7 +32,7 @@ offers **New session**, **Field notes** (the notes agents filed on that repo wit
 `rove api note`, newest first, each with its author and time — `↑↓` walks them
 and `d` retires the one under the cursor, which is how a note whose fact has
 stopped being true stops being injected into new sessions) and **Remove
-project**. Right-clicking the **Scratch** header offers **New conversation (no
+project**. Right-clicking the **Scratch** header offers **New session (no
 folder)** and **New shell**, which open a Scratch Task in `$HOME`. Clicking anywhere else dismisses that menu.
 
 Right-clicking a tab in the workspace tab strip offers **Rename tab**, **Close

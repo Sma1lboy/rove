@@ -52,7 +52,7 @@ export const RoveKeymap: readonly RoveBinding[] = [
     id: "task.new.global",
     scope: "global",
     keys: [],
-    prefixKeys: ["n"],
+    prefixKeys: ["n", "t"],
     category: "Global",
     description: "New task",
   },

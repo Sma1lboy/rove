@@ -94,6 +94,7 @@ export function ShowWorkspace(props: {
         host={origin.hostLabel}
         worktree={path ?? ""}
         focused={props.focused}
+        onNewTask={props.onNewTask}
       />
     )
   }
