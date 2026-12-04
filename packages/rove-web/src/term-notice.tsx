@@ -1,10 +1,10 @@
 import { useState } from "react"
+import { ContinueChatDialog } from "./continue-chat-dialog.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { NewChatDialog } from "./new-chat-dialog.tsx"
 import { SettingsDialog } from "./settings-view.tsx"
 import type { Notice } from "./term-contract.ts"
-import { dialog, toast } from "./ui.ts"
+import { dialog, openNewSessionFor, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { termNotice } from "./ui/shell.ts"
 import { LINK } from "./ui/text.ts"
@@ -93,7 +93,7 @@ export function TermNotice(props: {
             variant="link"
             hit="tight"
             onClick={() =>
-              dialog.set(<NewChatDialog model={model} taskId={taskId} context="continue" sourceTabId={tabId} />)
+              dialog.set(<ContinueChatDialog model={model} taskId={taskId} mode="continue" sourceTabId={tabId} />)
             }
           >
             {t("menu.continueEngine")}
@@ -129,15 +129,15 @@ export function TermNotice(props: {
           <button
             type="button"
             className={LINK}
-            onClick={() => dialog.set(<NewChatDialog model={model} taskId={taskId} />)}
+            onClick={() => openNewSessionFor(model.tasks.get()?.tasks.find((row) => row.id === taskId))}
           >
-            {t("menu.newChatPick")}
+            {t("menu.newChat")}
           </button>
           <Button
             variant="link"
             hit="tight"
             onClick={() =>
-              dialog.set(<NewChatDialog model={model} taskId={taskId} context="continue" sourceTabId={tabId} />)
+              dialog.set(<ContinueChatDialog model={model} taskId={taskId} mode="continue" sourceTabId={tabId} />)
             }
           >
             {t("menu.continueEngine")}

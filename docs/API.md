@@ -1158,10 +1158,8 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
   instead (`NOT_A_LINKED_REPO` for a name that is not one). Both reply fields
   appear only for a child cut from its parent's tip or sharing its directory.
 
-  The TUI's and the web's "new conversation" gestures make shared children the
-  same way: `ctrl+t`, `ctrl+e` with the tab destination and
-  `tab-new --kind engine` start a task's first conversation in its own `tab-1`
-  and, once it holds one, each create a shared child, never a second engine
+  `tab-new --kind engine` starts a task's first conversation in its own `tab-1`
+  and, once it holds one, creates a shared child, never a second engine
   tab. Deleting the parent promotes its children; see `delete --cascade`.
 
 ## drive

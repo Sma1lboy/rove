@@ -9,7 +9,6 @@ import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persis
 import { repoEnv } from "@sma1lboy/rove-core/engine/multi-repo-launch.ts"
 import { getCapabilities } from "@sma1lboy/rove-core/engine/registry.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
-import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import { shellTabInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
 import {
   type EngineTab,
@@ -52,7 +51,6 @@ import { TerminalSplit } from "./TerminalSplit"
 import { activeLeafCells } from "./active-leaf-size"
 import type { ChildSpawnRequest, QuickForkSource } from "./quick-fork"
 import { noteAnswerInput } from "./row-status-sync"
-import { showSharedFilesHint } from "./shared-files-hint"
 import { TabStrip } from "./tab-strip"
 import { ensureTabReservation, releaseTabReservation, tabsLoaded, taskTabsView } from "./tabs-sync"
 import { reportTabsDelta, setTaskTabs, shellScratchTasks, tabsByTask, tabsRevision } from "./terminal-tabs-shared"
@@ -71,12 +69,11 @@ export interface TerminalTabsProps {
   repo?: string
   repos?: readonly TaskRepoView[]
   taskKind?: "task" | "dir"
-  onOpenScratch?: (vendor: VendorId | undefined) => void
+  onNewTask?: () => void
   onOpenSettings?: (section: SectionId) => void
   command: readonly string[]
   vendor: VendorId
   modelEffort?: string
-  onChooseEngine?: (vendor: VendorId) => void
   onEditorTabReady?: (open: (command: readonly string[], label: string) => void) => void
   onEngineSendReady?: (send: (text: string) => boolean) => void
   onEnginePasteReady?: (paste: (text: string) => boolean) => void
@@ -255,7 +252,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
   const tabCloseRef = useLatest(tabClose)
 
   const engineDeadRef = useRef(false)
-  const { requestRename, requestNewChat, newConversation, newShell } = useTabDialogs({
+  const { requestRename, requestContinue, requestQuickFork, newShell } = useTabDialogs({
     dialog,
     t,
     state,
@@ -267,11 +264,8 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     liveTitles,
     update,
     pinSession,
-    activeLeafSize,
-    onChooseEngine: props.onChooseEngine,
     onSpawnChild: remoteTaskOf(props.taskId) ? undefined : props.onSpawnChild,
     onQuickFork: props.onQuickFork,
-    onOpenScratch: props.onOpenScratch,
     notifyError: (title) => notif.notify({ kind: "error", taskId: props.taskId, tabId: active.id, title }),
     sourceDead: () => engineDeadRef.current,
     restartActive: tabClose.retryActive,
@@ -282,17 +276,14 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     tab: active,
     hook: props.hookTabStates?.get(active.id),
     retry: tabClose.retryActive,
-    requestNewChat,
+    requestContinue,
+    requestNewTask: () => props.onNewTask?.(),
     onOpenSettings: props.onOpenSettings,
   })
   engineDeadRef.current = engineExit !== undefined
 
-  const openNewConversation = (): boolean => {
-    return newConversation(resolvePreferredVendor())
-  }
-  const openNewConversationRef = useLatest(openNewConversation)
   const openNewShellRef = useLatest(newShell)
-  const continueInEngineRef = useLatest(() => requestNewChat({ context: "continue" }))
+  const continueInEngineRef = useLatest(requestContinue)
 
   useTabRequests({
     stateRef,
@@ -300,7 +291,6 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     updateRef,
     tabCloseRef,
     activeLeafSizeRef,
-    openNewConversationRef,
     openNewShellRef,
     continueInEngineRef,
   })
@@ -308,21 +298,13 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
   useBindings(() => ({
     enabled: props.focused,
     bindings: bindByIds({
-      "chat.tab.new": prefixAction(() => {
-        if (!openNewConversation()) return
-        showSharedFilesHint(
-          kv,
-          (title, body) =>
-            notif.notify({ kind: "done", silent: true, taskId: props.taskId, tabId: active.id, title, body }),
-          t,
-        )
-      }),
-      "chat.tab.chooseEngine": prefixAction(() => requestNewChat()),
-      "chat.tab.fork": prefixAction(() => requestNewChat({ context: "continue" })),
+      "chat.tab.new": prefixAction(() => props.onNewTask?.()),
+      "chat.tab.chooseEngine": prefixAction(() => props.onNewTask?.()),
+      "chat.tab.fork": prefixAction(requestContinue),
       "chat.tab.cycle-next": prefixAction(() => update(cycleTab(state, 1))),
       "chat.tab.cycle-prev": prefixAction(() => update(cycleTab(state, -1))),
       "chat.tab.goto": (_evt, slot) => update(gotoTab(state, slot ?? 0)),
-      "chat.fork.new": prefixAction(() => requestNewChat({ destination: "fork" })),
+      "chat.fork.new": prefixAction(requestQuickFork),
     }),
   }))
 
@@ -344,7 +326,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     activeId: state.activeId,
     select: (tabId) => update(selectTab(stateRef.current, tabId)),
     rename: requestRename,
-    continueEngine: () => requestNewChat({ context: "continue" }),
+    continueEngine: requestContinue,
     closeActive: () => tabClose.closeActive(),
   })
 

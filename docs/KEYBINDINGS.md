@@ -78,8 +78,8 @@ shows only actions that can run right now.
 | Sequence | Action |
 |---|---|
 | `ctrl+a` `/` | Command palette: search commands (see their chords, run one), tasks by title, and what was said in any conversation |
-| `ctrl+a` `f` | New-conversation dialog, preset to "fork a child task": new managed worktree, branched off this Task's branch. Its ATTEMPTS row fans one prompt out to a round of up to 5 |
-| `ctrl+a` `c` | New-conversation dialog, preset to "continue this chat" in a new child task sharing the same Task directory |
+| `ctrl+a` `f` | Fork a child task: the quick-session composer on a new managed worktree, branched off this Task's branch. Its ATTEMPTS row fans one prompt out to a round of up to 5 |
+| `ctrl+a` `c` | Continue this chat: pick an engine, and the conversation carries on in a new child task sharing the same Task directory |
 | `ctrl+a` `i` | Open the Inbox |
 | `ctrl+a` `tab` | Back to the task you were on before this one; press again to return (**proposed — awaiting owner sign-off**) |
 | `ctrl+a` `h` / `l` | Move focus left / right across panes |
@@ -148,10 +148,10 @@ for terminal support.
 |---|---|
 | `F1` | The live keymap; works from every pane, including inside the terminal (not while a dialog or a full-page view — Settings / Worktrees / Update — is open) |
 | `ctrl+q` | Focus the sidebar; pressed again there, quit immediately (`q` in the sidebar quits with a confirm) |
-| `ctrl+t` | New conversation: a child task under this one, sharing its directory, on the engine this project used last |
-| `ctrl+e` | New-conversation dialog with the engine/shell picker; inside it, `←`/`→` (or `h`/`l`) pick the engine and `enter` confirms, `tab` cycles the destination (child task here → fork a child task in a new worktree → new Scratch task in `$HOME`) and `ctrl+f` the context (fresh ⇄ continue this chat). A plugin pane opens as a tab of this Task; a shell opens as a child task sharing this directory. A Scratch destination starts the picked engine, or a bare shell when `shell` is picked |
+| `ctrl+t` | New conversation: opens the New session page on this Task's project (No folder for a Scratch task), where you pick the folder, engine or shell |
+| `ctrl+e` | Same as `ctrl+t`: opens the New session page |
 | `ctrl+w` | Close the active split, otherwise the tab — closing the last tab leaves the task open with no session |
-| `enter` | Reopen a session in a task whose tabs are all closed (only while that empty pane is showing; `ctrl+e` opens the engine chooser there) |
+| `enter` | Reopen a session in a task whose tabs are all closed (only while that empty pane is showing; `ctrl+t` / `ctrl+e` open the New session page there) |
 | `ctrl+[` / `ctrl+]` | Previous / next tab (`ctrl+[` needs kitty — see below) |
 | `ctrl+1` … `ctrl+9` | Tab N of the current task — the number the folded rail prints on it (needs kitty — see below) |
 | `ctrl+\` | Split right |
@@ -162,7 +162,7 @@ for terminal support.
 | `F5` | Confirm and reset the active terminal |
 | `F7` | Jump to the next Inbox item across all projects |
 
-Project and directory tasks that have never opened a session wait on the empty pane. Enter starts their configured engine (the empty pane names it: "press ⏎ to start Claude"; after a shell child's last shell exits it offers a shell instead); Ctrl+E starts the chosen engine and pins its command on the tab. The sidebar's New conversation and New shell actions also start these tasks directly. Managed worktree tasks and scratch tasks keep starting automatically.
+Project and directory tasks that have never opened a session wait on the empty pane. Enter starts their configured engine (the empty pane names it: "press ⏎ to start Claude"; after a shell child's last shell exits it offers a shell instead); Ctrl+T or Ctrl+E opens the New session page instead. The sidebar's New shell action also starts these tasks directly. Managed worktree tasks and scratch tasks keep starting automatically.
 
 Overlap resolves by context: `ctrl+w` closes the innermost split when a tab
 is split, otherwise the tab. `F2` follows the same rule. `enter` is bound only
@@ -268,9 +268,7 @@ the highlighted task. Escape leaves search. Both restore the saved folds.
 Right-click any row for its context menu; `j`/`k` and `⏎` drive it, `⏎` on **Copy** or **More** opens its list beside the menu (the pointer resting there does too), `esc` closes that list first, and a press
 anywhere else, or `esc` again, dismisses the menu. Common row actions also have direct
 chords. In the web client an open menu also takes letters (PROPOSED): the key printed beside an entry runs it, and any other letter moves the highlight to the next entry that starts with what you typed. A Task or tab row also offers **New conversation** (what `ctrl+t`
-does: a child task sharing the worktree) and **New shell** (a child task sharing the worktree whose `tab-1` is a login shell) for that worktree,
-both enter the Task first, exactly as pressing the chord there would.
-These entries have no chord of their own. **New session from this branch**, on a
+does: the New session page on that Task's project) and **New shell** (a child task sharing the worktree whose `tab-1` is a login shell; it enters the Task first). **New session from this branch**, on a
 managed Task with a branch, opens the New session page on that Task's repo with
 its branch as the base, so the new Task stacks on the unmerged work (menu-only;
 not offered on multi-repo or another machine's Tasks). **Set status** opens a picker over

@@ -7,11 +7,10 @@ import { t } from "./i18n/index.ts"
 import { dismissEpisode, openRoutineEpisode } from "./inbox-open.ts"
 import { isRoutineState, nextAttention } from "./inbox.ts"
 import type { AppModel } from "./model.ts"
-import { NewChatDialog } from "./new-chat-dialog.tsx"
 import { focusPane } from "./pane-focus.ts"
 import { tabLabel } from "./rail.ts"
 import { isSplit } from "./split-model.ts"
-import { dialog, page, toast } from "./ui.ts"
+import { dialog, openNewSessionFor, page, toast } from "./ui.ts"
 
 export function typingInField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -55,6 +54,8 @@ function renameTab(model: AppModel): void {
 }
 
 const inTask = (model: AppModel): boolean => !!model.selection.get().taskId
+const selectedRow = (model: AppModel) =>
+  model.tasks.get()?.tasks.find((task) => task.id === model.selection.get().taskId)
 const hasTabs = (model: AppModel): boolean => tabsOf(model).length > 0
 const unsplit = (model: AppModel): boolean => {
   const { tabs, at } = current(model)
@@ -64,17 +65,16 @@ const unsplit = (model: AppModel): boolean => {
 const COMMANDS: readonly WebCommand[] = [
   { id: "help.open", chords: ["f1"], prefix: false, run: openHelp },
   { id: "focus.next", chords: ["f4"], prefix: false, run: () => focusPane(1) },
-  {
-    id: "chat.tab.chooseEngine",
-    chords: ["ctrl+e"],
-    prefix: false,
-    surface: "workspace",
-    live: inTask,
-    run: (model) => {
-      const { taskId } = model.selection.get()
-      if (taskId) dialog.set(<NewChatDialog model={model} taskId={taskId} />)
-    },
-  },
+  ...(["chat.tab.new", "chat.tab.chooseEngine"] as const).map(
+    (id): WebCommand => ({
+      id,
+      chords: [id === "chat.tab.new" ? "ctrl+t" : "ctrl+e"],
+      prefix: false,
+      surface: "workspace",
+      live: inTask,
+      run: (model) => openNewSessionFor(selectedRow(model)),
+    }),
+  ),
   { id: "chat.tab.rename", chords: ["f2"], prefix: false, surface: "workspace", live: unsplit, run: renameTab },
   {
     id: "chat.tab.cycle-next",
@@ -132,7 +132,7 @@ export function useWorkspaceKeys(model: AppModel): void {
       ) {
         e.preventDefault()
         e.stopPropagation()
-        dialog.set(<NewChatDialog model={model} taskId={taskNow} />)
+        openNewSessionFor(selectedRow(model))
         return
       }
       const candidates = chordCandidates(e)

@@ -8,8 +8,8 @@ export const en = {
   noPreviousTask: "No previous session to go back to",
   empty: {
     selectTask: "Select a session with a worktree",
-    noSessions: "No sessions here — press ⏎ to start {engine}, or ctrl+e to pick another",
-    noSessionsShell: "No sessions here — press ⏎ to start a shell, or ctrl+e to pick another",
+    noSessions: "No sessions here — press ⏎ to start {engine}, or ctrl+e for a new session",
+    noSessionsShell: "No sessions here — press ⏎ to start a shell, or ctrl+e for a new session",
     externalToAgent: "Nothing ran on this message — press ⏎ to give it to an agent",
     remoteUnsupported: "Hosted engine launch over SSH is not implemented — this session's worktree is on {host}",
     archived: "Archived — no live terminal",
@@ -73,8 +73,8 @@ export const zh: typeof en = {
   noPreviousTask: "没有可以回去的上一个会话",
   empty: {
     selectTask: "请选择一个带 worktree 的会话",
-    noSessions: "这里没有会话——按 ⏎ 启动 {engine}，或按 ctrl+e 另选一个",
-    noSessionsShell: "这里没有会话——按 ⏎ 启动 shell，或按 ctrl+e 另选一个",
+    noSessions: "这里没有会话——按 ⏎ 启动 {engine}，或按 ctrl+e 新建会话",
+    noSessionsShell: "这里没有会话——按 ⏎ 启动 shell，或按 ctrl+e 新建会话",
     externalToAgent: "这条消息没有启动任何 agent——按 ⏎ 交给 agent 分析",
     remoteUnsupported: "尚未实现通过 SSH 启动托管引擎——该会话的 worktree 在 {host} 上",
     archived: "已归档——没有在运行的终端",

@@ -10,7 +10,6 @@ import { openMachines } from "./machines-dialog.tsx"
 import { RemoteNotice } from "./machines-view.tsx"
 import { type AppModel, selectedRow } from "./model.ts"
 import { trackNav } from "./nav-history.ts"
-import { NewChatDialog } from "./new-chat-dialog.tsx"
 import { NewSessionView } from "./new-session-view.tsx"
 import { PagesHost } from "./pages-host.tsx"
 import { type NarrowView, narrowView, openNarrowView } from "./panel-layout.ts"
@@ -25,7 +24,7 @@ import { StackStrip } from "./stack-strip.tsx"
 import { useStore } from "./store.ts"
 import { TabStrip, sessionSlotData } from "./tab-strip.tsx"
 import { useMode, useTaskColor } from "./task-colors.ts"
-import { newChatHere, openTab } from "./task-dialogs.tsx"
+import { openTab } from "./task-dialogs.tsx"
 import { TermComposer } from "./term-composer.tsx"
 import { streamKey } from "./term-contract.ts"
 import { TermKeyRow } from "./term-key-row.tsx"
@@ -34,7 +33,7 @@ import { packageView } from "./theme-package/package-view.ts"
 import { PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { themePackageStore, useActiveThemePackage } from "./theme-package/runtime.ts"
 import { TranscriptView } from "./transcript-view.tsx"
-import { type NewSessionStart, dialog, newSession, page, toast } from "./ui.ts"
+import { type NewSessionStart, newSession, openNewSessionFor, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { DitherWave } from "./ui/dither-wave.tsx"
 import { FlowRing } from "./ui/flow-ring.tsx"
@@ -158,11 +157,8 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       >
         {task.engine ? t("workspace.startEngine", { engine: task.engine.name }) : t("workspace.startSession")}
       </Button>{" "}
-      <Button variant="filled" onClick={() => void newChatHere(model, task.id)}>
+      <Button variant="filled" onClick={() => openNewSessionFor(task)}>
         {t("menu.newChat")}
-      </Button>{" "}
-      <Button variant="filled" onClick={() => dialog.set(<NewChatDialog model={model} taskId={task.id} />)}>
-        {t("menu.newChatPick")}
       </Button>
     </div>
   )
