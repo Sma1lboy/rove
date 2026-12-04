@@ -20,6 +20,13 @@ The app is a shell — the Rove it drives is the one your TUI and phones drive, 
 upgrading Rove upgrades the app's backend, and a task started here is in the TUI
 the moment you switch.
 
+## Updates
+
+Two things update separately.
+
+- **Rove itself** (the TUI, the web page and the daemon are one npm package): the Update page in the app, the same one `rove --web` shows. It installs the new version and restarts the daemon and the bridge.
+- **The app**: on launch and every six hours it reads the `desktop` release on GitHub and, when the installer for this platform was uploaded more than an hour after this build was made, asks once: **Download** opens the installer in the browser, **Later** stays quiet until a newer one appears. **Check for Updates…** (the Rove menu on macOS, Help elsewhere) asks now. Install it over the old app; sessions keep running in the daemon. It does not replace itself in place.
+
 ## First launch
 
 On a computer with no Rove, the app opens a small window with one button, **Install Rove**.
