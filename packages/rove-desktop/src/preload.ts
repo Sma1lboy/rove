@@ -51,4 +51,13 @@ const browser: DesktopBrowserBridge = {
   },
 }
 
-contextBridge.exposeInMainWorld("roveDesktop", { browser, platform: process.platform })
+const menu = {
+  setKeys: (keys: Record<string, string>) => ipcRenderer.send("rove-menu:keys", keys),
+  onCommand(listener: (id: string) => void) {
+    const fn = (_e: Electron.IpcRendererEvent, id: string) => listener(id)
+    ipcRenderer.on("rove-menu:command", fn)
+    return () => ipcRenderer.removeListener("rove-menu:command", fn)
+  },
+}
+
+contextBridge.exposeInMainWorld("roveDesktop", { browser, menu, platform: process.platform })

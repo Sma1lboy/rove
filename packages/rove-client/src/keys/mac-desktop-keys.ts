@@ -8,10 +8,16 @@ export function macDesktopChord(chord: string): string | null {
 export const macDesktopChords = (chords: readonly string[]): string[] =>
   chords.flatMap((chord) => macDesktopChord(chord) ?? [])
 
+const MAC_ONLY: Readonly<Record<string, readonly string[]>> = {
+  "palette.open": ["cmd+k"],
+  "settings.open": ["cmd+,"],
+  "task.new.global": ["cmd+n"],
+}
+
 export function applyMacDesktopKeymap(keymap: readonly RoveBinding[]): void {
   for (const row of keymap) {
     const mutable = row as { keys: readonly string[]; hint?: RoveBinding["hint"] }
-    mutable.keys = row.id === "palette.open" ? ["cmd+k"] : macDesktopChords(row.keys)
+    mutable.keys = MAC_ONLY[row.id] ?? macDesktopChords(row.keys)
     if (row.hint && !row.hint.keys.includes(" ")) {
       const hint = macDesktopChord(row.hint.keys)
       mutable.hint = hint ? { keys: hint } : undefined

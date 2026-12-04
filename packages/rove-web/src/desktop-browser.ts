@@ -61,6 +61,10 @@ declare global {
   interface Window {
     roveDesktop?: {
       readonly browser?: DesktopBrowserBridge
+      readonly menu?: {
+        setKeys(keys: Record<string, string>): void
+        onCommand(listener: (id: string) => void): () => void
+      }
       readonly platform?: string
     }
   }

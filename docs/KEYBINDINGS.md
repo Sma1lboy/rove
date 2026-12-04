@@ -42,9 +42,11 @@ timeout, pane scope, and cancellation rules.
 In the desktop app on a Mac, every one-press `ctrl+<key>` chord on this page is
 `cmd+<key>` instead: `cmd+t`, `cmd+w`, `cmd+]` / `cmd+[`,
 `cmd+1`…`cmd+9`, `cmd+\`, `cmd+=`, `cmd+pageup` / `cmd+pagedown`, and the same
-modifier in dialogs (`cmd+s`, `cmd+f`, `cmd+a`). `cmd+k` opens search. `cmd+k`
-and `cmd+t` also work while the cursor is in a text field. These
-are unchanged:
+modifier in dialogs (`cmd+s`, `cmd+f`, `cmd+a`). `cmd+k` opens search, `cmd+,`
+opens Settings and `cmd+n` opens New session. All four also work while the
+cursor is in a text field. The menu bar lists these actions with the key each
+one has now, so a key you change in Settings changes there too. These are
+unchanged:
 
 - The prefix stays `ctrl+a`, and every prefix sequence works as before.
 - `ctrl+c` still interrupts the engine or copies a selection; `cmd+c` copies.
