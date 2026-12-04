@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
+import { launchReason } from "./launch-reason.ts"
 import type { AppModel } from "./model.ts"
 import { useStatusMarkStyle } from "./status-mark.ts"
 import { createStore, useStore } from "./store.ts"
@@ -135,13 +136,21 @@ export function LaunchRows({ launches, narrow }: { launches: readonly Launch[]; 
 export function LaunchView({ model, id }: { model: AppModel; id: string }) {
   const launch = useLaunches(model).find((s) => s.id === id)
   if (!launch) return null
+  const reason = launch.error ? launchReason(launch.error) : undefined
   return (
     <div className={PANE} data-field="launch-view">
       <div className={`${PLACEHOLDER_BOX} max-w-xl px-4`}>
         <p className="text-ink">{launch.title}</p>
         <p className="max-w-full truncate">{launch.repo}</p>
-        {launch.error ? (
-          <p className="text-error">※ {t("launch.didNotStart", { error: launch.error })}</p>
+        {reason ? (
+          <>
+            <p className="text-error">※ {t("launch.didNotStart", { error: reason.short })}</p>
+            {reason.raw && (
+              <pre className="m-0 max-h-24 w-full overflow-y-auto whitespace-pre-wrap break-words text-left font-mono text-meta text-subtle">
+                {reason.raw}
+              </pre>
+            )}
+          </>
         ) : (
           <p className="flex items-center gap-2">
             <BusyDots />
@@ -157,7 +166,7 @@ export function LaunchView({ model, id }: { model: AppModel; id: string }) {
               {t("launch.retry")}
             </Button>
           )}
-          <Button variant="filled" onClick={() => void act(model, "pendingStart.cancel", id)}>
+          <Button variant="actionDanger" onClick={() => void act(model, "pendingStart.cancel", id)}>
             {t("launch.remove")}
           </Button>
         </p>

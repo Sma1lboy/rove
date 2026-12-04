@@ -15,7 +15,7 @@ export interface ScheduledStartDeps {
   >
   readonly runtime: Pick<
     DaemonRuntimeAdapter,
-    "startTaskSessionWithPrompt" | "openSandbox" | "ownSandbox" | "closeSandbox"
+    "startTaskSessionWithPrompt" | "openSandbox" | "ownSandbox" | "closeSandbox" | "cloneRepo"
   >
   readonly link: DaemonRpcClient | (() => DaemonRpcClient)
   readonly pending?: PendingStartsStore
@@ -54,9 +54,9 @@ export async function firePendingStart(deps: ScheduledStartDeps, start: PendingS
   pending.running.add(start.id)
   try {
     if (start.sandbox) await closeSandbox(deps, start.sandbox)
-    const made = await createPendingStart(deps, start).catch((err: unknown) => ({
-      error: err instanceof Error ? err.message : String(err),
-    }))
+    const made = await cloneFirst(deps, start)
+      .then((cloned) => cloned ?? createPendingStart(deps, start))
+      .catch((err: unknown) => ({ error: err instanceof Error ? err.message : String(err) }))
     const error = "error" in made ? made.error : undefined
     logDaemonInfo("scheduled-start", `pending start=${start.id} ${error ? `failed: ${error}` : "started"}`)
     if (pending.canceled.delete(start.id)) {
@@ -75,7 +75,24 @@ export async function firePendingStart(deps: ScheduledStartDeps, start: PendingS
   } finally {
     pending.running.delete(start.id)
     pending.progress.delete(start.id)
+    pending.aborts.delete(start.id)
   }
+}
+
+async function cloneFirst(deps: ScheduledStartDeps, start: PendingStart): Promise<{ error: string } | undefined> {
+  if (!start.clones?.length) return undefined
+  const clone = deps.runtime.cloneRepo
+  if (!clone) return { error: "this daemon cannot clone" }
+  const abort = new AbortController()
+  deps.pending?.aborts.set(start.id, abort)
+  for (const { url, dir } of start.clones) {
+    const note = (line: string) => deps.pending?.progress.set(start.id, line)
+    note(`cloning ${url}`)
+    const done = await clone(url, dir, note, abort.signal)
+    if (abort.signal.aborted) return { error: "removed" }
+    if (done.error) return { error: `CLONE_FAILED: ${done.output ?? done.error}` }
+  }
+  return undefined
 }
 
 async function closeSandbox(deps: ScheduledStartDeps, alias: string): Promise<void> {
@@ -101,7 +118,8 @@ async function createPendingStart(deps: ScheduledStartDeps, start: PendingStart)
       return { error: `${envelope.error.code}: ${envelope.error.message}` }
     }
     if (box) await deps.runtime.ownSandbox?.(box.alias, envelope.result)
-    const taskId = (envelope.result as { taskId?: unknown } | undefined)?.taskId
+    const added = envelope.result as { taskId?: unknown; tasks?: ReadonlyArray<{ taskId?: unknown }> } | undefined
+    const taskId = added?.taskId ?? added?.tasks?.[0]?.taskId
     return { ...(typeof taskId === "string" ? { taskId } : {}), ...(box ? { sandbox: box.alias } : {}) }
   }
   const dir = create.project ? await deps.orch.ensureProject(create.dir) : create.dir

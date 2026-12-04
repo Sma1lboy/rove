@@ -1,7 +1,8 @@
+import { isAbsolute } from "node:path"
 import type { ApiParams } from "@sma1lboy/rove-plugin-sdk/contract"
 import { optionalBoolean, optionalString, requireString } from "./handler-validators.ts"
 import type { DaemonRequestHandler } from "./handlers.ts"
-import type { PendingStartCreate, PendingStartsStore } from "./pending-starts-store.ts"
+import type { PendingClone, PendingStartCreate, PendingStartsStore } from "./pending-starts-store.ts"
 import { startScheduledNow } from "./scheduled-start.ts"
 
 const PROMPT_MAX = 20_000
@@ -16,7 +17,7 @@ export function parseScheduledStart(raw: unknown): { at: string; prompt: string 
   return { at: new Date(when).toISOString(), prompt }
 }
 
-function parseCreate(raw: unknown): PendingStartCreate {
+function parseCreate(raw: unknown, launch: boolean): PendingStartCreate {
   const create = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {}
   if (create.via === "dir") {
     const vendor = optionalString(create, "vendor")
@@ -39,9 +40,22 @@ function parseCreate(raw: unknown): PendingStartCreate {
     if (!scalar && !(Array.isArray(value) && value.every((v) => typeof v === "string")))
       throw new Error(`create.params.${flag} must be a string, number, boolean or string list`)
   }
-  const runsNow = ["prompt", "prompt-file", "start", "worktree-only", "count", "agents"].find((f) => f in flags)
+  const runsNow = ["prompt", "prompt-file", "start", "worktree-only", "count", ...(launch ? [] : ["agents"])].find(
+    (f) => f in flags,
+  )
   if (runsNow) throw new Error(`create.params.${runsNow} does not belong in a pending start`)
   return { via: "add", params: flags as ApiParams }
+}
+
+function parseClones(raw: unknown): PendingClone[] {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw) || raw.length > 8) throw new Error("clones must be a list of at most 8")
+  return raw.map((c) => {
+    const entry = typeof c === "object" && c !== null ? (c as Record<string, unknown>) : {}
+    const dir = requireString(entry, "dir")
+    if (!isAbsolute(dir)) throw new Error("clones[].dir must be an absolute path")
+    return { url: requireString(entry, "url"), dir }
+  })
 }
 
 function pendingOf(ctx: { readonly pendingStarts?: PendingStartsStore }): PendingStartsStore {
@@ -54,11 +68,20 @@ export const SCHEDULE_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "pendingStart.add",
     async handle(payload, ctx) {
       const { at, prompt } = parseScheduledStart(payload)
-      const create = parseCreate(payload.create)
-      const title = (optionalString(payload, "title") ?? "").slice(0, 200)
       const launch = optionalBoolean(payload, "launch") === true
+      const create = parseCreate(payload.create, launch)
+      const title = (optionalString(payload, "title") ?? "").slice(0, 200)
       const repo = requireString(payload, "repo")
-      const start = await pendingOf(ctx).add({ at, prompt, title, repo, create, ...(launch ? { launch } : {}) })
+      const clones = parseClones(payload.clones)
+      const start = await pendingOf(ctx).add({
+        at,
+        prompt,
+        title,
+        repo,
+        create,
+        ...(launch ? { launch } : {}),
+        ...(clones.length > 0 ? { clones } : {}),
+      })
       return { id: start.id, at: start.at }
     },
   },
@@ -76,6 +99,7 @@ export const SCHEDULE_HANDLERS: readonly DaemonRequestHandler[] = [
       const store = pendingOf(ctx)
       const start = store.get(id)
       if (store.running.has(id)) store.canceled.add(id)
+      store.aborts.get(id)?.abort()
       if (!(await store.remove(id))) throw new Error(`NOT_SCHEDULED: no pending start ${id}`)
       if (start?.sandbox) await ctx.runtime.closeSandbox?.(start.sandbox).catch(() => undefined)
       return {}

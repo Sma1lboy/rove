@@ -41,6 +41,12 @@ export interface DaemonRuntimeAdapter {
   openSandbox?(onProgress: (line: string) => void): Promise<string>
   ownSandbox?(alias: string, added: unknown): Promise<void>
   closeSandbox?(alias: string): Promise<void>
+  cloneRepo?(
+    url: string,
+    dir: string,
+    onProgress: (line: string) => void,
+    signal: AbortSignal,
+  ): Promise<{ readonly error?: string; readonly output?: string }>
   readonly defaultTaskVendor: VendorId
   readonly placeholderTaskTitle: string
   isTaskStatus(value: unknown): value is DaemonTask["status"]

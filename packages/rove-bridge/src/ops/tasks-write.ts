@@ -10,6 +10,7 @@ import {
   checkAgentEngines,
   cloneFolder,
   cloneSource,
+  cloneTargets,
   effortLevel,
   engineId,
   gitRef,
@@ -21,6 +22,7 @@ import {
   promptOn,
   remoteRepoRef,
   taskOpDeps,
+  waitingClones,
 } from "./tasks-shared.ts"
 import type { Args, OpContext, OpSpec, OpTable } from "./types.ts"
 
@@ -59,7 +61,21 @@ async function done(call: Promise<unknown>): Promise<Record<string, never>> {
   return {}
 }
 
-async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
+function withClones(args: Args, targets: readonly { dir: string }[]): Args {
+  if (targets.length === 0) return args
+  if (args.machine || args.sandbox || optBool(args, "shell")) {
+    throw new BridgeError("BAD_ARGS", "clones are made on this machine: no machine, sandbox or shell")
+  }
+  const given = Array.isArray(args.extraRepos) ? args.extraRepos : []
+  const all = [...(args.repo ? [{ repo: args.repo }] : []), ...given, ...targets.map((c) => ({ repo: c.dir }))]
+  const [first, ...rest] = all as Args[]
+  return { ...args, repo: first?.repo, extraRepos: rest }
+}
+
+async function spawn(raw: Args, ctx: OpContext): Promise<unknown> {
+  const targets = await cloneTargets(raw, MULTI_REPO_CAP)
+  const clones = waitingClones(targets)
+  const args = withClones(raw, targets)
   const asked = optText(args, "machine", 64)
   const auto = asked === AUTO_MACHINE
   const sandbox = optOneOf(args, "sandbox", ["e2b"])
@@ -155,25 +171,30 @@ async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
     const pending = await ctx.api.rpc<{ id: string }>("pendingStart.add", {
       ...later,
       title: title ?? deriveTitleFromPrompt(later.prompt),
-      repo,
+      repo: targets.find((c) => c.dir === repo)?.url ?? repo,
       create: { via: "add", params: argvToParams("add", argv) },
+      ...(clones.length > 0 ? { clones } : {}),
     })
     if (engine) taskOpDeps.rememberEngine(engine)
     return { taskIds: [], pendingStartId: pending.id }
   }
 
-  if (optBool(args, "background")) {
-    if (!prompt || there || !(sandbox || clone)) {
-      throw new BridgeError("BAD_ARGS", "background takes a prompt and a new sandbox or a clone on another machine")
+  if (optBool(args, "background") || clones.length > 0) {
+    if (!prompt || there || !(sandbox || clone || targets.length > 0)) {
+      throw new BridgeError(
+        "BAD_ARGS",
+        "background takes a prompt and a new sandbox, a repo to clone, or a clone on another machine",
+      )
     }
     const { prompt: _prompt, ...params } = argvToParams("add", argv)
     const pending = await ctx.api.rpc<{ id: string }>("pendingStart.add", {
       at: new Date().toISOString(),
       prompt,
       title: title ?? deriveTitleFromPrompt(prompt),
-      repo,
+      repo: targets.find((c) => c.dir === repo)?.url ?? repo,
       launch: true,
       create: { via: "add", params },
+      ...(clones.length > 0 ? { clones } : {}),
     })
     if (engine && !machine) taskOpDeps.rememberEngine(engine)
     return { taskIds: [], pendingStartId: pending.id }
@@ -401,20 +422,26 @@ export const TASK_WRITE_OPS: OpTable = {
     return { taskId: res.taskId }
   }),
   "task.openCheckout": write("rpc project.ensure + task.openDir {dir: the project root}", async (a, c) => {
-    const repo = absPath(a, "repo")
-    const problem = await taskOpDeps.validateRepoPath(repo)
+    const [target] = await cloneTargets(a, 1)
+    const clones = waitingClones(target ? [target] : [])
+    const repo = target ? target.dir : absPath(a, "repo")
+    const problem = clones.length > 0 ? null : await taskOpDeps.validateRepoPath(repo)
     if (problem && !taskOpDeps.isDirectory(repo)) throw new BridgeError("BAD_ARGS", problem)
     const title = optText(a, "title", 200)
     const engineGiven = a.engine !== undefined && a.engine !== null && a.engine !== ""
     const engine = engineGiven ? await engineId(a, "engine", c) : undefined
     const mdl = optModel(a)
-    const later = scheduledStart(a)
+    const prompt = optText(a, "prompt", PROMPT_MAX)
+    if (clones.length > 0 && !prompt && !a.scheduleAt)
+      throw new BridgeError("BAD_ARGS", "a repo to clone needs a prompt")
+    const later =
+      scheduledStart(a) ?? (clones.length > 0 && prompt ? { at: new Date().toISOString(), prompt } : undefined)
     if (later) {
       const vendor = engine ?? taskOpDeps.preferredEngine()
       const pending = await c.api.rpc<{ id: string }>("pendingStart.add", {
         ...later,
         title: title ?? deriveTitleFromPrompt(later.prompt),
-        repo,
+        repo: target ? target.url : repo,
         create: {
           via: "dir",
           dir: repo,
@@ -422,6 +449,8 @@ export const TASK_WRITE_OPS: OpTable = {
           ...(vendor ? { vendor } : {}),
           ...(mdl ? { model: mdl } : {}),
         },
+        ...(clones.length > 0 ? { clones } : {}),
+        ...(!a.scheduleAt ? { launch: true } : {}),
       })
       if (engine) taskOpDeps.rememberEngine(engine)
       return { pendingStartId: pending.id }

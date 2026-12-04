@@ -161,10 +161,9 @@ describe("NewSessionView multi-repo picker", () => {
     expect(repoChip().textContent).toBe("finda-kb-sync")
   })
 
-  test("shift-clicking a GitHub repository appends it and clones it as an extra repo on Start", async () => {
+  test("shift-clicking a GitHub repository appends it, and Start hands its clone to the daemon", async () => {
     const { model, calls } = setup({
-      "repo.clone": () => ({ path: "/w/extra-lib" }),
-      "task.spawn": () => ({ taskIds: ["T1"] }),
+      "task.spawn": () => ({ taskIds: [], pendingStartId: "L1" }),
     })
     root = createRoot(container)
     await act(async () =>
@@ -187,10 +186,10 @@ describe("NewSessionView multi-repo picker", () => {
     })
     await flush()
 
-    expect(calls.find((c) => c.op === "repo.clone")?.args).toEqual({ url: "acme/extra-lib" })
+    expect(calls.some((c) => c.op === "repo.clone")).toBe(false)
     expect(calls.find((c) => c.op === "task.spawn")?.args).toMatchObject({
       repo: "/w/finda-app",
-      extraRepos: [{ repo: "/w/extra-lib" }],
+      clones: ["acme/extra-lib"],
     })
   })
 })

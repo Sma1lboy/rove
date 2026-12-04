@@ -60,6 +60,11 @@ export const en = {
     didNotStart: "Did not start: {error}",
     retry: "Retry",
     remove: "Remove",
+    cause: {
+      notFound: "the repository does not exist, or this computer has no access to it",
+      noAccess: "this computer has no access to the repository",
+      diskFull: "the disk is full",
+    },
   },
   inbox: {
     title: "inbox",
@@ -147,6 +152,11 @@ export const zh: typeof en = {
     didNotStart: "没启动成功：{error}",
     retry: "重试",
     remove: "移除",
+    cause: {
+      notFound: "仓库不存在，或这台电脑没有访问权限",
+      noAccess: "这台电脑没有这个仓库的访问权限",
+      diskFull: "磁盘满了",
+    },
   },
   inbox: {
     title: "收件箱",

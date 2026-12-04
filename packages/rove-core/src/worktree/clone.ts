@@ -78,17 +78,23 @@ export function findAvailableFolderName(parentDir: string, base: string): string
   return trimmed
 }
 
-export type CloneResult = { ok: true; path: string } | { ok: false; error: string }
+export type CloneResult = { ok: true; path: string } | { ok: false; error: string; output?: string }
 
 export type CloneProgress = (line: string) => void
 
-export function cloneRepo(url: string, target: string, onProgress?: CloneProgress): Promise<CloneResult> {
+export function cloneRepo(
+  url: string,
+  target: string,
+  onProgress?: CloneProgress,
+  signal?: AbortSignal,
+): Promise<CloneResult> {
   return new Promise<CloneResult>((resolve) => {
     let stderrBuf = ""
     try {
       const child = spawn("git", ["clone", "--progress", url, target], {
         stdio: ["ignore", "ignore", "pipe"],
         env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "" },
+        ...(signal ? { signal } : {}),
       }) as unknown as EventedCloneProcess
       child.stderr?.setEncoding("utf-8")
       child.stderr?.on("data", (chunk: string) => {
@@ -108,10 +114,41 @@ export function cloneRepo(url: string, target: string, onProgress?: CloneProgres
           return
         }
         const lines = stderrBuf.split(/[\r\n]+/).filter((s) => s.trim().length > 0)
-        resolve({ ok: false, error: lines.find(isDiskFull) ?? lines.pop() ?? `git clone exited with ${code}` })
+        const output = lines
+          .filter((l) => !/^(remote: )?\S[^:]*:\s+\d+%|^Cloning into |, done\.$/.test(l))
+          .slice(-20)
+          .join("\n")
+        resolve({
+          ok: false,
+          error: lines.find(isDiskFull) ?? lines.pop() ?? `git clone exited with ${code}`,
+          ...(output ? { output } : {}),
+        })
       })
     } catch (err) {
       resolve({ ok: false, error: errorMessage(err) })
     }
   })
+}
+
+export async function cloneManaged(
+  url: string,
+  dir: string,
+  onProgress?: CloneProgress,
+  signal?: AbortSignal,
+): Promise<CloneResult> {
+  if (fs.existsSync(path.join(dir, ".git"))) return { ok: true, path: dir }
+  const parent = path.dirname(dir)
+  const stem = `${path.basename(dir)}.part-`
+  await fs.promises.mkdir(parent, { recursive: true })
+  for (const name of await fs.promises.readdir(parent)) {
+    if (name.startsWith(stem)) await fs.promises.rm(path.join(parent, name), { recursive: true, force: true })
+  }
+  const part = `${dir}.part-${process.pid}-${Date.now()}`
+  const result = await cloneRepo(url, part, onProgress, signal)
+  if (result.ok && !signal?.aborted) {
+    await fs.promises.rename(part, dir)
+    return { ok: true, path: dir }
+  }
+  await fs.promises.rm(part, { recursive: true, force: true })
+  return result.ok ? { ok: false, error: "removed" } : result
 }

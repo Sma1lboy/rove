@@ -17,6 +17,11 @@ export type PendingStartCreate =
       readonly model?: string
     }
 
+export interface PendingClone {
+  readonly url: string
+  readonly dir: string
+}
+
 export interface PendingStart {
   readonly id: string
   readonly at: string
@@ -28,6 +33,7 @@ export interface PendingStart {
   readonly error?: string
   readonly launch?: true
   readonly sandbox?: string
+  readonly clones?: readonly PendingClone[]
 }
 
 export type NewPendingStart = Omit<PendingStart, "id" | "createdAt" | "error" | "sandbox">
@@ -65,6 +71,7 @@ export class PendingStartsStore {
   readonly progress = new Map<string, string>()
   readonly started = new Map<string, string>()
   readonly canceled = new Set<string>()
+  readonly aborts = new Map<string, AbortController>()
   onAdd: () => void = () => {}
 
   constructor(private readonly path: string) {}

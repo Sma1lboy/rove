@@ -99,3 +99,68 @@ describe("a background start returns at once with a launch the daemon runs", () 
     await refused("task.spawn", { repo: "/w/app", background: true, prompt: "x" })
   })
 })
+
+describe("a repo not on this computer is cloned by the daemon's launch, not before Start returns", () => {
+  const dir = "/h/.rove/repos/github.com/o/lib"
+  const clones = [{ url: "https://github.com/o/lib.git", dir }]
+
+  test("task.spawn adds the clone's folder to the repos and records the clone on a launch", async () => {
+    taskOpDeps.gh = async () => ({ ok: false, stdout: "" }) as never
+    taskOpDeps.managedClone = () => ({ dir, ready: false })
+    const { calls, result } = await run(
+      "task.spawn",
+      { repo: "/w/app", clones: ["o/lib"], prompt: "fix it" },
+      { "pendingStart.add": { id: "L2" } },
+    )
+    expect(calls).toEqual([
+      {
+        rpc: "pendingStart.add",
+        payload: {
+          at: expect.any(String),
+          prompt: "fix it",
+          title: "fix it",
+          repo: "/w/app",
+          launch: true,
+          create: { via: "add", params: { repo: ["/w/app", dir] } },
+          clones,
+        },
+      },
+    ])
+    expect(result).toEqual({ taskIds: [], pendingStartId: "L2" })
+  })
+
+  test("task.openCheckout with only a repo to clone records a launch that opens the clone in place", async () => {
+    taskOpDeps.gh = async () => ({ ok: false, stdout: "" }) as never
+    taskOpDeps.managedClone = () => ({ dir, ready: false })
+    taskOpDeps.preferredEngine = () => "claude"
+    const { calls, result } = await run(
+      "task.openCheckout",
+      { clones: ["o/lib"], prompt: "fix it" },
+      { "pendingStart.add": { id: "L3" } },
+    )
+    expect(calls).toEqual([
+      {
+        rpc: "pendingStart.add",
+        payload: {
+          at: expect.any(String),
+          prompt: "fix it",
+          title: "fix it",
+          repo: "https://github.com/o/lib.git",
+          create: { via: "dir", dir, project: true, vendor: "claude" },
+          clones,
+          launch: true,
+        },
+      },
+    ])
+    expect(result).toEqual({ pendingStartId: "L3" })
+  })
+
+  test("a clone cannot go to another machine, a sandbox or a Shell, and needs a prompt", async () => {
+    taskOpDeps.gh = async () => ({ ok: false, stdout: "" }) as never
+    taskOpDeps.managedClone = () => ({ dir, ready: false })
+    await refused("task.spawn", { repo: "/w/app", clones: ["o/lib"], machine: "box", prompt: "x" })
+    await refused("task.spawn", { repo: "/w/app", clones: ["o/lib"], shell: true })
+    await refused("task.spawn", { repo: "/w/app", clones: ["o/lib"] })
+    await refused("task.openCheckout", { clones: ["o/lib"] })
+  })
+})
