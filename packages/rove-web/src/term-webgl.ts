@@ -6,6 +6,7 @@ type RenderServiceInternals = {
   readonly _isPaused?: boolean
   _renderRows?(start: number, end: number): void
   handleCharSizeChanged?(): void
+  _handleIntersectionChange?(entry: { isIntersecting: boolean; intersectionRatio: number }): void
 }
 
 function boxLies(entry: ResizeObserverEntry | undefined): boolean {
@@ -72,11 +73,12 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
     }
     refit()
   }
+  const renderService = () =>
+    (term as unknown as { _core?: { _renderService?: RenderServiceInternals } })._core?._renderService
   const observers: ResizeObserver[] = []
   function watch(target: Element): ResizeObserver {
     const observer = new ResizeObserver(([entry]) => {
-      const renderer = (term as unknown as { _core?: { _renderService?: RenderServiceInternals } })._core
-        ?._renderService
+      const renderer = renderService()
       if (!renderer) return
       const lies = boxLies(entry)
       if (lies) renderer.handleCharSizeChanged?.()
@@ -186,6 +188,7 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
       if (disposed || !suspended) return
       suspended = false
       start()
+      renderService()?._handleIntersectionChange?.({ isIntersecting: true, intersectionRatio: 1 })
     },
     dispose() {
       disposed = true
