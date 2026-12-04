@@ -27,6 +27,12 @@ export interface Prefs {
   readonly uiFont: string
   readonly termFontSize: number
   readonly uiFontSize: number
+  readonly termFontWeight: 400 | 500 | 600
+  readonly termLineHeight: number
+  readonly termLetterSpacing: number
+  readonly fontLigatures: boolean
+  readonly termCursorStyle: "block" | "bar" | "underline"
+  readonly termCursorBlink: boolean
   readonly railRowHeight: number
   readonly railSort: SortMode
   readonly railGroup: "project" | "state" | "latest"
@@ -128,6 +134,12 @@ const DEFAULTS: Prefs = {
   uiFont: "",
   termFontSize: 13,
   uiFontSize: 13,
+  termFontWeight: 400,
+  termLineHeight: 115,
+  termLetterSpacing: 0,
+  fontLigatures: true,
+  termCursorStyle: "block",
+  termCursorBlink: true,
   railRowHeight: 32,
   railSort: "recent",
   railGroup: "project",

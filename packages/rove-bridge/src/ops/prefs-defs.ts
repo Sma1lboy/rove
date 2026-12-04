@@ -107,6 +107,8 @@ const MAX_RAIL_VIEWS = 200
 const MAX_VIEW_KEY = 512
 const MAX_FONT_FAMILY = 200
 const STATUS_GLYPHS = ["dots", "moon"] as const
+const TERM_FONT_WEIGHTS = [400, 500, 600] as const
+const TERM_CURSOR_STYLES = ["block", "bar", "underline"] as const
 const oneOf =
   (choices: readonly string[], fallback: string) =>
   (raw: unknown): string =>
@@ -351,6 +353,14 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   uiFont: fontPref("appearance.uiFont"),
   termFontSize: sizePref("appearance.termFontSize", 13, 9, 32),
   uiFontSize: sizePref("appearance.uiFontSize", 13, 11, 20),
+  termFontWeight: choice("appearance.termFontWeight", TERM_FONT_WEIGHTS, (raw) =>
+    (TERM_FONT_WEIGHTS as readonly unknown[]).includes(raw) ? (raw as number) : 400,
+  ),
+  termLineHeight: sizePref("appearance.termLineHeight", 115, 100, 200),
+  termLetterSpacing: sizePref("appearance.termLetterSpacing", 0, 0, 8),
+  fontLigatures: bool("appearance.fontLigatures", true),
+  termCursorStyle: choice("appearance.termCursorStyle", TERM_CURSOR_STYLES, oneOf(TERM_CURSOR_STYLES, "block")),
+  termCursorBlink: bool("appearance.termCursorBlink", true),
   railRowHeight: sizePref("web.rail.rowHeight", 32, 24, 44),
   railSort: choice("web.rail.sort", RAIL_SORTS, oneOf(RAIL_SORTS, "recent")),
   railGroup: choice("web.rail.group", RAIL_GROUPS, oneOf(RAIL_GROUPS, "project")),

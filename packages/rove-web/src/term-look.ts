@@ -1,6 +1,17 @@
 import type { Terminal } from "@xterm/xterm"
 import { isNarrow, onNarrowChange } from "./layout.ts"
 import { terminalFontFamily, terminalFontSize } from "./prefs-theme.ts"
+import { prefsStore } from "./prefs.ts"
+
+export const termLook = () => {
+  const p = prefsStore.get().prefs
+  return {
+    lineHeight: p.termLineHeight / 100,
+    letterSpacing: p.termLetterSpacing,
+    cursorStyle: p.termCursorStyle,
+    cursorBlink: p.termCursorBlink,
+  }
+}
 
 export const termFontSize = (): number => terminalFontSize.get() + (isNarrow() ? 1 : 0)
 
@@ -19,10 +30,17 @@ export const followFontSize = (term: Terminal, refit: () => void): (() => void) 
       refit()
     }
   })
+  const offLook = prefsStore.subscribe(() => {
+    const look = termLook()
+    const moved = term.options.lineHeight !== look.lineHeight || term.options.letterSpacing !== look.letterSpacing
+    Object.assign(term.options, look)
+    if (moved) refit()
+  })
   return () => {
     offNarrow()
     offSize()
     offFont()
+    offLook()
   }
 }
 

@@ -24,7 +24,7 @@ import { useMode, useTaskColorFeed } from "./task-colors.ts"
 import { applyThemePackage } from "./theme-package/apply.ts"
 import { loadThemePackages, setThemePackageMode, useActiveThemePackage } from "./theme-package/runtime.ts"
 
-const ATTRS = ["workingBorder", "runningTitle", "taskColors", "colorblind"] as const
+const ATTRS = ["workingBorder", "runningTitle", "taskColors", "colorblind", "fontLigatures"] as const
 
 export function usePrefsApply(model: AppModel): void {
   const { client } = model

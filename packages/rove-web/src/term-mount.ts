@@ -14,7 +14,7 @@ import { OverlayFitAddon } from "./term-fit.ts"
 import { attachKittyImages } from "./term-images.ts"
 import { ctrlChord } from "./term-keys.ts"
 import { linkProvider } from "./term-links.ts"
-import { FONT_FAMILY, XTERM_THEME, followFontSize, termFontSize } from "./term-look.ts"
+import { FONT_FAMILY, XTERM_THEME, followFontSize, termFontSize, termLook } from "./term-look.ts"
 import { createReplyGate } from "./term-replies.ts"
 import { linesFromBottom, viewportAfterWrite } from "./term-scroll.ts"
 import { attachWheelScroll, createSmoothScroll } from "./term-smooth.ts"
@@ -59,9 +59,8 @@ export function mountTerminal(o: MountOpts): TermHandle {
   const term = new Terminal({
     fontFamily: terminalFontFamily.get() ?? FONT_FAMILY,
     fontSize: termFontSize(),
-    lineHeight: 1.15,
+    ...termLook(),
     theme: terminalTheme.get() ?? XTERM_THEME,
-    cursorBlink: true,
     scrollback: prefsStore.get().prefs.scrollbackRows,
     allowProposedApi: true,
     overviewRuler: { width: SCROLLBAR_WIDTH },

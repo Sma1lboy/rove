@@ -45,6 +45,8 @@ const STATUS_MARK_LABEL: Record<StatusMarkStyle, string> = {
 }
 
 const STATUS_GLYPHS: readonly Prefs["statusGlyph"][] = ["dots", "moon"]
+const TERM_FONT_WEIGHTS: readonly Prefs["termFontWeight"][] = [400, 500, 600]
+const TERM_CURSOR_STYLES: readonly Prefs["termCursorStyle"][] = ["block", "bar", "underline"]
 
 type EnumKey = keyof typeof CHOICE_LABEL & PrefKey
 type FlagKey = "taskColors" | "colorblind"
@@ -77,8 +79,9 @@ function FontRow(props: {
 
 function SizeRow(props: {
   client: AppModel["client"]
-  prefKey: "termFontSize" | "uiFontSize" | "railRowHeight"
+  prefKey: "termFontSize" | "uiFontSize" | "railRowHeight" | "termLineHeight" | "termLetterSpacing"
   hint: string
+  step?: number
   sample?: ReactNode
 }) {
   const state = usePrefs()
@@ -94,6 +97,7 @@ function SizeRow(props: {
       value={state.prefs[props.prefKey]}
       min={bounds.min}
       max={bounds.max}
+      step={props.step}
       onCommit={(px) => void setPref(props.client, props.prefKey, px)}
     />
   )
@@ -190,8 +194,39 @@ export function AppearanceSection({ model }: { model: AppModel }) {
               kind="mono"
               family={resolveFontFamily(state.prefs.monoFont, themeFont)}
               size={state.prefs.termFontSize}
+              weight={state.prefs.termFontWeight}
             />
           }
+        />
+        <Choice<Prefs["termFontWeight"]>
+          settingId="appearance.termFontWeight"
+          label={t("settings.appearance.termFontWeight")}
+          value={state.prefs.termFontWeight}
+          picks={TERM_FONT_WEIGHTS.map((value) => ({ value, label: t(`settings.appearance.termFontWeight${value}`) }))}
+          onPick={(next) => pick("termFontWeight", next)}
+        />
+        <SizeRow client={client} prefKey="termLineHeight" step={5} hint={t("settings.appearance.termLineHeightNote")} />
+        <SizeRow client={client} prefKey="termLetterSpacing" hint={t("settings.appearance.termLetterSpacingNote")} />
+        <Toggle
+          settingId="appearance.fontLigatures"
+          label={t("settings.appearance.fontLigatures")}
+          hint={t("settings.appearance.fontLigaturesNote")}
+          checked={state.prefs.fontLigatures}
+          onChange={(next) => pick("fontLigatures", next)}
+        />
+        <Choice<Prefs["termCursorStyle"]>
+          settingId="appearance.termCursorStyle"
+          label={t("settings.appearance.termCursorStyle")}
+          hint={t("settings.appearance.termCursorStyleNote")}
+          value={state.prefs.termCursorStyle}
+          picks={TERM_CURSOR_STYLES.map((value) => ({ value, label: t(`settings.appearance.termCursor_${value}`) }))}
+          onPick={(next) => pick("termCursorStyle", next)}
+        />
+        <Toggle
+          settingId="appearance.termCursorBlink"
+          label={t("settings.appearance.termCursorBlink")}
+          checked={state.prefs.termCursorBlink}
+          onChange={(next) => pick("termCursorBlink", next)}
         />
         <FontRow
           client={client}
