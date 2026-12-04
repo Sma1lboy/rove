@@ -1,8 +1,8 @@
-import { IconChevronDown, IconChevronUp } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
+import { Chevron } from "./chevron.tsx"
 
 const STEP =
-  "grid w-5 flex-1 place-items-center text-subtle hover:bg-hover hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-subtle touch:w-10"
+  "grid flex-1 place-items-center pr-2.5 pl-1.5 text-subtle hover:bg-hover hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-subtle touch:w-10 touch:px-0"
 
 export function NumberField(props: {
   label: string
@@ -47,7 +47,7 @@ export function NumberField(props: {
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => nudge.current(dir)}
     >
-      {dir > 0 ? <IconChevronUp className="size-3" /> : <IconChevronDown className="size-3" />}
+      <Chevron className={dir > 0 ? "rotate-180" : ""} />
     </button>
   )
   return (
