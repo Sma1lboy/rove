@@ -97,5 +97,8 @@
   var dispatch = document.getElementById('dispatch');
   if (dispatch) scrub(dispatch, 4, function (n) { dispatch.setAttribute('data-pbeat', String(n)); });
 
+  var inbox = document.getElementById('inbox');
+  if (inbox) scrub(inbox, 4, function (n) { inbox.setAttribute('data-ibeat', String(n)); });
+
   measure();
 })();
