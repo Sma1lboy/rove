@@ -139,6 +139,9 @@ count, swapped and compressed pages included), on Linux resident plus swap, on
 Windows Electron's working set without the bridge. A process past 2 GB gets its own
 `WARN` line. The file rolls to `desktop.log.1` at 5 MB. Bridge tokens never reach it.
 
+A helper process that dies leaves a `gone:` line with its kind and reason, for example
+`gone: GPU crashed exit=5`. A terminal that flashed at that minute lost its GPU process.
+
 ## Native side-panel browser and `rove api web`
 
 Inside the desktop app, the side-panel Browser upgrades automatically from an `<iframe>` to a native Electron `WebContentsView`:

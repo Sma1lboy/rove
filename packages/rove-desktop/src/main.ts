@@ -407,6 +407,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on("second-instance", showWindow)
+  app.on("child-process-gone", (_event, gone) => writeLog(`gone: ${gone.type} ${gone.reason} exit=${gone.exitCode}`))
   app.setName(APP_NAME)
   app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion() })
   app.whenReady().then(() => {
