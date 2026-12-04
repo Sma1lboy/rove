@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import {
   type GithubStatus,
   LOCAL,
@@ -16,12 +16,16 @@ import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import {
   BENTO,
-  BENTO_HEAD,
   BENTO_SPAN,
   BENTO_TITLE,
   CARD_HEAD,
   CARD_HEAD_TITLE,
   CONFIRM_INLINE,
+  MACHINE_DETAIL,
+  MACHINE_LIST,
+  MACHINE_MARK,
+  MACHINE_NAME,
+  MACHINE_ROW,
   SETTINGS_ACTIONS,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
@@ -30,7 +34,6 @@ import {
   SETTINGS_PANEL,
   SETTINGS_VALUE,
   bentoCardClass,
-  lineDetailClass,
 } from "./ui/settings.ts"
 
 const MARK_KEY: Readonly<Record<Exclude<Mark, "loading">, string>> = {
@@ -142,50 +145,45 @@ interface LineProps {
   readonly onCancel: () => void
 }
 
-function MachineCard(p: LineProps) {
+function MachineLine(p: LineProps) {
   const mark = markOf(p.probe, p.machine, p.rove)
   const status = p.probe?.status ?? null
   const flowing = loginBusy(status)
   const needsAccount = mark === "different" || mark === "signedOut"
   const login = status?.login
-  const detail = detailOf(status)
   const actions = needsAccount && !flowing
   return (
-    <div className={bentoCardClass()}>
-      <div className={BENTO_HEAD}>
-        <span className={`${SETTINGS_NAME} min-w-0 flex-1 truncate`}>{p.name}</span>
-        <span className={`whitespace-nowrap text-meta ${MARK_TONE[mark]}`} title={p.probe?.message}>
-          {markText(mark, status)}
-        </span>
-      </div>
-      {detail && (
-        <span
-          className={lineDetailClass()}
-          title={[status?.authDetail, status?.ssh.detail].filter(Boolean).join(", ") || undefined}
-        >
-          {detail}
-        </span>
+    <li className={MACHINE_ROW}>
+      <span className={MACHINE_NAME}>{p.name}</span>
+      <span
+        className={MACHINE_DETAIL}
+        title={[status?.authDetail, status?.ssh.detail].filter(Boolean).join(", ") || undefined}
+      >
+        {detailOf(status)}
+      </span>
+      {actions && p.onSync && p.rove && (
+        <Button variant="action" disabled={p.busy} onClick={p.onSync}>
+          {c("useRove")}
+        </Button>
       )}
-      {actions && (p.onSync || p.onLogin) && (
-        <div className="mt-auto flex flex-wrap gap-2">
-          {p.onSync && p.rove && (
-            <Button variant="action" disabled={p.busy} onClick={p.onSync}>
-              {c("useRove")}
-            </Button>
-          )}
-          {p.onLogin && (
-            <Button variant="action" disabled={p.busy} onClick={p.onLogin}>
-              {c("loginThere")}
-            </Button>
-          )}
+      {actions && p.onLogin && (
+        <Button variant="action" disabled={p.busy} onClick={p.onLogin}>
+          {c("loginThere")}
+        </Button>
+      )}
+      <span className={`${MACHINE_MARK} ${MARK_TONE[mark]}`} title={p.probe?.message}>
+        {markText(mark, status)}
+      </span>
+      {login && (
+        <div className="basis-full">
+          <DeviceFlow login={login} onCancel={p.onCancel} />
         </div>
       )}
-      {login && <DeviceFlow login={login} onCancel={p.onCancel} />}
-    </div>
+    </li>
   )
 }
 
-export function GithubCard({ model }: { model: AppModel }) {
+export function GithubCard({ model, beside }: { model: AppModel; beside?: ReactNode }) {
   const { machines, probes, refreshing, refresh, probe, act } = useGithubConnector(model)
   const [busy, setBusy] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -226,7 +224,7 @@ export function GithubCard({ model }: { model: AppModel }) {
 
   return (
     <div className={BENTO}>
-      <div className={bentoCardClass(true)}>
+      <div className={bentoCardClass(!beside)}>
         <div className={CARD_HEAD}>
           <span className={CARD_HEAD_TITLE}>
             <GithubMark />
@@ -267,6 +265,7 @@ export function GithubCard({ model }: { model: AppModel }) {
         )}
         {!rove && local?.status?.login && <DeviceFlow login={local.status.login} onCancel={() => void cancel(LOCAL)} />}
       </div>
+      {beside}
       {(rove || !local?.status) && (
         <section className={`${BENTO_SPAN} flex flex-col pt-4`}>
           <div className={BENTO_TITLE}>
@@ -278,8 +277,8 @@ export function GithubCard({ model }: { model: AppModel }) {
             )}
           </div>
           <p className={SETTINGS_GROUP_HINT}>{c("machinesHint")}</p>
-          <div className={BENTO}>
-            <MachineCard
+          <ul className={MACHINE_LIST}>
+            <MachineLine
               name={c("thisMachine")}
               probe={local}
               machine={null}
@@ -288,7 +287,7 @@ export function GithubCard({ model }: { model: AppModel }) {
               onCancel={() => void cancel(LOCAL)}
             />
             {machines.map((m) => (
-              <MachineCard
+              <MachineLine
                 key={m.alias}
                 name={m.alias}
                 probe={probes[m.alias]}
@@ -300,7 +299,7 @@ export function GithubCard({ model }: { model: AppModel }) {
                 onCancel={() => void cancel(m.alias)}
               />
             ))}
-          </div>
+          </ul>
         </section>
       )}
     </div>
