@@ -2,6 +2,8 @@
 
 The terminal UI has three panes: **Tasks** (workspaces, sessions, and tabs), **Workspace** (active engine, shell, mod, or diff tab), and **Files** (optional side pane). Key tables live in [Keybindings](KEYBINDINGS.md); core concepts live in [Concepts](CONCEPTS.md).
 
+![Rove's three panes: tasks on the left, the engine session in the middle, changed files on the right](assets/workspace.png)
+
 ## Workspace, focus, and mouse
 
 Click any pane or row to focus it. Press `F4` to cycle focus, `ctrl+a` `h`/`l` to move left/right, `ctrl+q` to return to the sidebar, and `→` from the sidebar to enter the active engine tab.

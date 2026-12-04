@@ -2,6 +2,8 @@
 
 Choose an engine on the New session page or press `v` on a sidebar row. New sessions default to your last-picked engine, then Settings → Engines (`defaultVendor`), then `claude`. From scripts, pass `rove api add --command <engine-or-command>`.
 
+![The New session engine picker showing available CLIs alongside model and reasoning effort selectors](assets/sessions/tui-engine-picker.png)
+
 Uninstalled engines and engines toggled off in Settings → Engines stay hidden in New session. Custom engines always appear.
 
 ## Reasoning effort

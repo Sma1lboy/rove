@@ -2,6 +2,8 @@
 
 Seven nouns explain Rove: **Workspace**, **Session**, **Worktree**, **Terminal Tab**, **Engine**, **Daemon**, and **PTY host**.
 
+![One workspace groups parallel sessions, each running its engine in an isolated git worktree and branch](assets/sessions/concepts-model.svg)
+
 ## Workspace
 
 A Workspace is the sidebar group that holds related Sessions. Usually it is one git repository, though a plain folder works too. A Workspace has no conversation of its own; everything runs in a Session.

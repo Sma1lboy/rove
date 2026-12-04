@@ -1,5 +1,9 @@
 # Files pane and attachments
 
+Browse repository files, inspect working-tree or branch diffs, and attach images or PDFs directly from the TUI.
+
+![The Files pane showing modified files under Changes alongside a syntax-highlighted read-only diff](assets/sessions/tui-files.png)
+
 ## Files pane
 
 - **All** lists tracked and unignored files (press `.` to hide/show dotfiles).

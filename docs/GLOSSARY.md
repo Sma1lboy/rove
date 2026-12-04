@@ -1,5 +1,7 @@
 # Glossary
 
+Quick definitions for the core terms used across Rove's UI, CLI, and docs.
+
 - **Workspace:** sidebar group for related sessions, usually one git repo.
 - **Session:** one agent conversation, its terminal tabs, and working directory.
 - **Worktree:** an isolated git checkout created for a worktree session.

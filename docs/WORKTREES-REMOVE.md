@@ -1,5 +1,9 @@
 # Remove and reclaim worktrees
 
+Free disk space by removing finished worktrees while keeping session records, git branches, and salvage snapshots for dirty trees.
+
+![Removing a clean worktree deletes only the directory while keeping the session and branch, whereas a dirty tree refuses first and snapshots to refs/rove/salvage on force](assets/sessions/worktree-remove.svg)
+
 ## Remove and reclaim worktrees
 
 Select a worktree and press `d`, then confirm. Removing a clean Rove worktree deletes the working directory and keeps the session record, branch, and transcripts (reopening the session can recreate the worktree from the branch). Rove refuses to delete directory-session roots, base checkouts (`BASE_CHECKOUT`), or the caller's own worktree (`CALLER_WORKTREE`).

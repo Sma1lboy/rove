@@ -2,6 +2,8 @@
 
 Sidebar badges show **working**, **done**, or **needs input** automatically using engine hooks, OSC 7501 terminal reports, or screen rules:
 
+![Engine hooks, OSC 7501 escape sequences, and attached TUI screen rules all feed the daemon to update sidebar activity badges](assets/sessions/engine-activity.svg)
+
 - **Full badges (hooks):** `claude`, `kimi`, `omp`, `opencode`, `kilo`, `mastracode`.
 - **Codex:** reports working and done once you approve Rove's hooks in Codex via `/hooks`. Codex has no needs-input hook.
 - **Screen-based engines:** `copilot`, `bob`, `pi` (for modals), and most contrib engines rely on screen rules while a TUI tab is attached (within 6 s).

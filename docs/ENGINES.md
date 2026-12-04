@@ -2,6 +2,8 @@
 
 An **engine** is the AI coding CLI a session runs inside its hosted terminal: `claude`, `codex`, `bob`, `copilot`, `kimi`, `pi`, `omp`, a shipped contrib CLI, or any custom command you register.
 
+![Built-in engines, catalog CLIs detected on PATH, and custom or plugin engines supported by Rove](assets/brand/promo-engines.png)
+
 Each session has its own worktree and branch. Additional tabs in the same session share that directory, so start a separate session when you need git isolation.
 
 ## Supported engines

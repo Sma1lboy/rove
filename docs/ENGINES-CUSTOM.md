@@ -1,5 +1,9 @@
 # Custom engines and protocols
 
+Register any coding CLI as a custom engine and map it to a built-in, ACP, or generic protocol adapter.
+
+![Protocol resolution matches a launch command to a preset or ACP adapter, checks wrappers for known binaries, or starts generic and upgrades in place](assets/sessions/engine-protocol-resolution.svg)
+
 ## Custom engines
 
 Register any CLI under Settings → Engines → **+ Add engine**, or in `state.json`:

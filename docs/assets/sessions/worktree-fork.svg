@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 264" role="img" aria-label="Forking copy-on-write clones a worktree with modified, untracked, and ignored files onto a new branch, or returns FORK_UNSUPPORTED when cloning is unavailable">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .skip { stroke: #c9675a } .skip-t { fill: #c9675a }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="90" width="180" height="84" rx="4"/>
+  <text x="106" y="116" text-anchor="middle">session worktree</text>
+  <text x="106" y="136" text-anchor="middle">branch A · HEAD</text>
+  <text x="106" y="156" text-anchor="middle">dirty + untracked</text>
+
+  <path class="wire" d="M196,132 H250"/>
+
+  <rect class="box" x="250" y="100" width="148" height="64" rx="4"/>
+  <text x="324" y="128" text-anchor="middle">add --fork</text>
+  <text x="324" y="148" text-anchor="middle">CoW clone</text>
+
+  <path class="wire" d="M398,122 C438,122 438,76 476,76"/>
+  <path class="wire" d="M398,142 C438,142 438,196 476,196"/>
+
+  <text x="410" y="26">APFS / btrfs / XFS</text>
+  <rect class="box ok" x="476" y="38" width="228" height="78" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.4;0.44;0.52;0.58;1"/>
+  </rect>
+  <text class="ok-t" x="590" y="64" text-anchor="middle">forked worktree</text>
+  <text class="ok-t" x="590" y="84" text-anchor="middle">branch B at HEAD</text>
+  <text class="ok-t" x="590" y="104" text-anchor="middle">edits + ignored copied</text>
+
+  <rect class="box skip" x="476" y="164" width="228" height="62" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.86;0.9;0.96;1"/>
+  </rect>
+  <text class="skip-t" x="590" y="191" text-anchor="middle">FORK_UNSUPPORTED</text>
+  <text class="skip-t" x="590" y="211" text-anchor="middle">UI starts clean branch</text>
+  <text x="410" y="248">no CoW / remote / dir</text>
+
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.42;1" path="M196,132 H250 M398,122 C438,122 438,76 476,76"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.46;0.52;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.48;0.88;1" path="M196,132 H250 M398,142 C438,142 438,196 476,196"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.47;0.49;0.92;0.98"/>
+  </circle>
+</svg>

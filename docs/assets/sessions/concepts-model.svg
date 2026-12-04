@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 250" role="img" aria-label="One workspace groups parallel sessions, each running its engine in an isolated git worktree and branch">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="95" width="140" height="60" rx="4"/>
+  <text x="86" y="121" text-anchor="middle">Workspace</text>
+  <text x="86" y="141" text-anchor="middle">git repo</text>
+
+  <path class="wire" d="M156,115 C192,115 192,58 230,58"/>
+  <path class="wire" d="M156,135 C192,135 192,192 230,192"/>
+
+  <rect class="box" x="230" y="30" width="150" height="56" rx="4"/>
+  <text x="305" y="54" text-anchor="middle">Session A</text>
+  <text x="305" y="74" text-anchor="middle">tab-1: claude</text>
+  <path class="wire" d="M380,58 H450"/>
+  <rect class="box ok" x="450" y="30" width="254" height="56" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.4;0.44;0.54;0.6;1"/>
+  </rect>
+  <text class="ok-t" x="577" y="54" text-anchor="middle">worktree A</text>
+  <text class="ok-t" x="577" y="74" text-anchor="middle">branch feat/auth</text>
+
+  <text x="577" y="130" text-anchor="middle">isolated files, zero conflict</text>
+
+  <rect class="box" x="230" y="164" width="150" height="56" rx="4"/>
+  <text x="305" y="188" text-anchor="middle">Session B</text>
+  <text x="305" y="208" text-anchor="middle">tab-1: codex</text>
+  <path class="wire" d="M380,192 H450"/>
+  <rect class="box ok" x="450" y="164" width="254" height="56" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.84;0.88;0.96;1"/>
+  </rect>
+  <text class="ok-t" x="577" y="188" text-anchor="middle">worktree B</text>
+  <text class="ok-t" x="577" y="208" text-anchor="middle">branch fix/retry</text>
+
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.42;1" path="M156,115 C192,115 192,58 230,58 M380,58 H450"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.46;0.52;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.44;0.86;1" path="M156,135 C192,135 192,192 230,192 M380,192 H450"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.43;0.45;0.9;0.96"/>
+  </circle>
+</svg>

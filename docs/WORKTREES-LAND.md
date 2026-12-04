@@ -2,6 +2,8 @@
 
 Landing merges a tracked session's branch (`--no-ff`) into the branch currently checked out in the base workspace:
 
+![Landing verifies a clean base checkout and merges with --no-ff, removing the clean worktree on success or aborting cleanly on conflict](assets/sessions/worktree-land.svg)
+
 1. Ensure the base checkout is on the target branch with a clean working tree.
 2. Select the worktree and press `l`, then confirm.
 
