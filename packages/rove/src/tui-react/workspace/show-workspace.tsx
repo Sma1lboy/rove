@@ -115,6 +115,7 @@ export function ShowWorkspace(props: {
     return (
       <ExternalMessagePane
         taskId={String(props.task.id)}
+        stamp={props.task.title}
         rpc={props.orchestrator.rpc}
         focused={props.focused}
         fallback={empty}

@@ -28,7 +28,12 @@ async function inbox(
   const f = fakeDeps({ store })
   const routine = await store.create(automation({ name: "grok summaries" }))
   const marked: string[] = []
-  const orch = { ...f.deps.orch, setConnector: async (_id: string, connector: string) => void marked.push(connector) }
+  const orch = {
+    ...f.deps.orch,
+    getTask: (id: string) => ({ id }),
+    setTitle: async () => {},
+    setConnector: async (_id: string, connector: string) => void marked.push(connector),
+  }
   const ctx = { ...f.deps, orch, automations: store, selfLink: link } as never
   const added = (await handler("inbox.tokenAdd").handle(
     { name: "grokbot", ...("to" in token ? {} : { to: `routine:${routine.id}` }), ...token },
@@ -201,5 +206,21 @@ describe("relay inbox", () => {
     expect(await box.send({ kind: "agent" })).toEqual({ status: 202, reason: "accepted" })
     expect(await handler("inbox.message").handle({ id: "task-dir-1" }, box.ctx)).toMatchObject({ from: "grokbot" })
     expect(box.f.prompts).toHaveLength(0)
+  })
+
+  it("a token's notifies share one row, oldest first, and all of them go to the agent", async () => {
+    const box = await inbox({ to: undefined })
+    await box.send({ text: "first" })
+    await box.send({ text: "second" })
+    expect(box.f.openedDirs).toHaveLength(1)
+    const row = (await handler("inbox.message").handle({ id: "task-dir-1" }, box.ctx)) as {
+      text: string
+      messages: { text: string }[]
+    }
+    expect(row.text).toBe("second")
+    expect(row.messages.map((m) => m.text)).toEqual(["first", "second"])
+
+    await handler("inbox.toAgent").handle({ id: "task-dir-1" }, box.ctx)
+    expect(box.f.prompts[0]).toMatch(/first[\s\S]*second/)
   })
 })
