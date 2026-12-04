@@ -100,8 +100,5 @@
   var inbox = document.getElementById('inbox');
   if (inbox) scrub(inbox, 4, function (n) { inbox.setAttribute('data-ibeat', String(n)); });
 
-  var mods = document.getElementById('mods');
-  if (mods) scrub(mods, 4, function (n) { mods.setAttribute('data-xbeat', String(n)); });
-
   measure();
 })();

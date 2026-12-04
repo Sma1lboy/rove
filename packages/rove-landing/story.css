@@ -461,27 +461,6 @@
 #inbox[data-ibeat="4"] .ho-to{opacity:1}
 #inbox[data-ibeat="4"] .ho-to .ho-av{border-color:var(--ho-from);box-shadow:0 0 0 5px color-mix(in srgb,var(--ho-from) 16%,transparent)}
 
-#mods[data-xbeat="1"] .ho-steps li:nth-child(1),#mods[data-xbeat="2"] .ho-steps li:nth-child(2),
-#mods[data-xbeat="3"] .ho-steps li:nth-child(3),#mods[data-xbeat="4"] .ho-steps li:nth-child(4){color:var(--ink);font-weight:500}
-#mods[data-xbeat="1"] .ho-steps li:nth-child(1) i,#mods[data-xbeat="2"] .ho-steps li:nth-child(2) i,
-#mods[data-xbeat="3"] .ho-steps li:nth-child(3) i,#mods[data-xbeat="4"] .ho-steps li:nth-child(4) i{background:var(--accent);border-color:var(--accent);color:#fff}
-.handoff.mods{max-width:none}
-.md-ask{align-self:flex-end;max-width:86%;margin:0 0 12px;padding:10px 14px;font-size:15px;line-height:1.5;color:var(--ink);background:var(--paper-2);border-radius:14px 14px 4px 14px}
-.ho-log.md-log{margin:0 0 14px}
-.md-win{border-radius:12px;overflow:hidden;background:#141413;border:1.5px solid var(--ink)}
-.md-bar{display:flex;align-items:center;gap:6px;padding:9px 12px;border-bottom:1px solid rgb(255 255 255 / .08)}
-.md-bar i{width:9px;height:9px;border-radius:50%;background:rgb(255 255 255 / .18)}
-.md-bar span{margin-left:6px;font-family:var(--font-mono);font-size:12px;color:rgb(255 255 255 / .5)}
-.md-shot{aspect-ratio:1128 / 808}
-.md-shot img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .45s var(--ease)}
-.md-chips{display:flex;gap:8px;margin-top:12px}
-.md-chips span{font-family:var(--font-mono);font-size:12px;padding:5px 10px;border-radius:8px;border:1.5px solid var(--rule);color:var(--ink-3);transition:background .3s var(--ease),border-color .3s var(--ease),color .3s var(--ease)}
-#mods[data-xbeat="2"] .md-log li{opacity:clamp(0,calc(var(--p,0) * 8 + .3),1)}
-#mods[data-xbeat="2"] .md-log li:nth-child(2){opacity:clamp(0,calc(var(--p,0) * 8 - 1.2),1)}
-#mods[data-xbeat="2"] .md-log li:nth-child(3){opacity:clamp(0,calc(var(--p,0) * 8 - 2.6),1)}
-#mods:is([data-xbeat="3"],[data-xbeat="4"]) .md-log li,#mods:is([data-xbeat="3"],[data-xbeat="4"]) .md-shot img{opacity:1}
-#mods[data-xbeat="4"] .md-chips span{background:var(--accent);border-color:var(--accent);color:#fff}
-
 /* Dark theme adjustments */
 :root[data-theme="dark"] .shot-l,:root[data-theme="dark"] .phone-shots.is-flip .shot-d{display:none}
 :root[data-theme="dark"] .shot-d,:root[data-theme="dark"] .phone-shots.is-flip .shot-l{display:block}
