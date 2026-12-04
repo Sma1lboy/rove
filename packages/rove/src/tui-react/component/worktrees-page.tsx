@@ -2,6 +2,7 @@
 
 import { TextAttributes } from "@opentui/core"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import { tildify } from "@sma1lboy/rove-core/lib/path-home.ts"
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
 import { dirtyRefusalReason } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import type { WorktreeAuditRow, WorktreeProject } from "@sma1lboy/rove-core/types/worktree.ts"
@@ -246,7 +247,7 @@ export function WorktreesPage(props: { orchestrator: RemoteOrchestrator | null; 
           return (
             <box key={project.repo} gap={0} paddingTop={1}>
               <text fg={theme.textMuted} wrapMode="none">
-                {project.repo}
+                {tildify(project.repo)}
               </text>
               {project.worktrees.length === 0 ? (
                 <text fg={theme.textMuted} wrapMode="none">
@@ -287,7 +288,7 @@ export function WorktreesPage(props: { orchestrator: RemoteOrchestrator | null; 
                         </text>
                         <box flexDirection="row" justifyContent="space-between" flexGrow={1} paddingLeft={1}>
                           <text fg={theme.textMuted} wrapMode="none">
-                            {row.path}
+                            {tildify(row.path)}
                           </text>
                           {row.createdAtMs > 0 ? (
                             <text fg={theme.textMuted} wrapMode="none">
