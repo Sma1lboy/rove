@@ -7,6 +7,7 @@ import { parse } from "smol-toml"
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const OUT_PATH = join(repoRoot, "docs", "PLUGIN-DIRECTORY.md")
+const JSON_PATH = join(repoRoot, "packages", "rove-landing", "plugins.json")
 
 const TOPIC = "rove-plugin"
 const MANIFEST_NAME = "rove-plugin.toml"
@@ -46,12 +47,43 @@ export async function fetchTopicRepos(fetchImpl = fetch) {
     .sort((a, b) => a.fullName.toLowerCase().localeCompare(b.fullName.toLowerCase()))
 }
 
-export async function fetchManifest(fullName, fetchImpl = fetch) {
-  const url = `https://raw.githubusercontent.com/${fullName}/HEAD/${MANIFEST_NAME}`
+async function fetchManifestText(ref, fetchImpl) {
+  const [owner, repo, ...dir] = ref.split("/")
+  const url = `https://raw.githubusercontent.com/${[owner, repo, "HEAD", ...dir, MANIFEST_NAME].join("/")}`
   const res = await fetchImpl(url, { headers: { "user-agent": "rove-plugin-directory" } })
   if (res.status === 404) return null
-  if (!res.ok) throw new Error(`manifest fetch failed for ${fullName}: HTTP ${res.status}`)
-  return readManifestHeader(await res.text())
+  if (!res.ok) throw new Error(`manifest fetch failed for ${ref}: HTTP ${res.status}`)
+  return res.text()
+}
+
+export async function fetchManifest(ref, fetchImpl = fetch) {
+  const text = await fetchManifestText(ref, fetchImpl)
+  return text === null ? null : readManifestHeader(text)
+}
+
+export async function fetchFolders(fullName, fetchImpl = fetch) {
+  const res = await fetchImpl(`https://api.github.com/repos/${fullName}/contents`, { headers: apiHeaders() })
+  if (res.status === 404) return []
+  if (!res.ok) throw new Error(`folder listing failed for ${fullName}: HTTP ${res.status}`)
+  const entries = await res.json()
+  if (!Array.isArray(entries)) throw new Error(`folder listing for ${fullName} is not an array`)
+  return entries
+    .filter((entry) => entry?.type === "dir" && typeof entry.name === "string" && !entry.name.startsWith("."))
+    .map((entry) => entry.name)
+    .sort()
+}
+
+const KINDS = ["mod", "pages", "panes", "actions", "events", "engines"]
+
+function listed(repo, ref, text) {
+  const tables = parse(text)
+  return {
+    ...repo,
+    ref,
+    url: ref === repo.fullName ? repo.url : `${repo.url}/tree/HEAD/${ref.split("/").slice(2).join("/")}`,
+    manifest: readManifestHeader(text),
+    kinds: KINDS.filter((kind) => tables[kind] !== undefined),
+  }
 }
 
 export function readManifestHeader(text) {
@@ -86,7 +118,7 @@ export function renderPage(plugins) {
     return [
       pluginLabel(entry),
       cell(version) || "—",
-      `[${cell(entry.fullName)}](${entry.url})`,
+      `[${cell(entry.ref ?? entry.fullName)}](${entry.url})`,
       cell(description) || "—",
     ]
   })
@@ -120,18 +152,61 @@ export async function collectPlugins(fetchImpl = fetch) {
   const repos = await fetchTopicRepos(fetchImpl)
   const plugins = []
   for (const repo of repos) {
-    plugins.push({ ...repo, manifest: await fetchManifest(repo.fullName, fetchImpl) })
+    const root = await fetchManifestText(repo.fullName, fetchImpl)
+    if (root !== null) {
+      plugins.push(listed(repo, repo.fullName, root))
+      continue
+    }
+    const found = []
+    for (const folder of await fetchFolders(repo.fullName, fetchImpl)) {
+      const ref = `${repo.fullName}/${folder}`
+      const text = await fetchManifestText(ref, fetchImpl)
+      if (text !== null) found.push(listed(repo, ref, text))
+    }
+    plugins.push(...(found.length ? found : [{ ...repo, manifest: null }]))
   }
   return plugins
 }
 
-export async function run({ check = false, fetchImpl = fetch, outPath = OUT_PATH, log = console.log } = {}) {
+const ICON = /^[\w-][\w./-]*\.(?:svg|png)$/
+
+export function renderJson(plugins) {
+  const mods = plugins
+    .filter((entry) => entry.manifest)
+    .map((entry) => {
+      const { id, name, version, min_rove_version, description, icon } = entry.manifest
+      const [owner, repo, ...dir] = entry.ref.split("/")
+      return {
+        ref: entry.ref,
+        id,
+        name,
+        version,
+        minRove: min_rove_version,
+        description: description?.trim() || entry.description.trim(),
+        icon:
+          icon && ICON.test(icon) && !icon.includes("..")
+            ? `https://raw.githubusercontent.com/${[owner, repo, "HEAD", ...dir, icon].join("/")}`
+            : undefined,
+        kinds: entry.kinds,
+      }
+    })
+  return `${JSON.stringify(mods, null, 2)}\n`
+}
+
+export async function run({
+  check = false,
+  fetchImpl = fetch,
+  outPath = OUT_PATH,
+  jsonPath = outPath === OUT_PATH ? JSON_PATH : outPath.replace(/\.md$/, ".json"),
+  log = console.log,
+} = {}) {
   const plugins = await collectPlugins(fetchImpl)
   const next = renderPage(plugins)
+  const nextJson = renderJson(plugins)
   const label = `${plugins.length} plugin ${plugins.length === 1 ? "repository" : "repositories"}`
   const where = relative(repoRoot, outPath)
 
-  if (next === readCurrentPage(outPath)) {
+  if (next === readCurrentPage(outPath) && nextJson === readCurrentPage(jsonPath)) {
     log(`${where} is already current (${label})`)
     return { changed: false, wrote: false }
   }
@@ -140,6 +215,7 @@ export async function run({ check = false, fetchImpl = fetch, outPath = OUT_PATH
     return { changed: true, wrote: false }
   }
   writeFileSync(outPath, next)
+  writeFileSync(jsonPath, nextJson)
   log(`wrote ${where} (${label})`)
   return { changed: true, wrote: true }
 }

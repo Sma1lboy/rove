@@ -3,7 +3,15 @@ import { mkdtempSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
-import { collectPlugins, fetchManifest, fetchTopicRepos, readManifestHeader, renderPage, run } from "./scan-plugins.mjs"
+import {
+  collectPlugins,
+  fetchManifest,
+  fetchTopicRepos,
+  readManifestHeader,
+  renderJson,
+  renderPage,
+  run,
+} from "./scan-plugins.mjs"
 
 const DEMO_MANIFEST = `# A pane plugin.
 id = "demo-engine"
@@ -37,13 +45,18 @@ const resolved = (repo, manifest) => ({
   manifest,
 })
 
-function stubFetch({ items, manifests = {}, incomplete_results = false, total_count = items.length }) {
+function stubFetch({ items, manifests = {}, folders = {}, incomplete_results = false, total_count = items.length }) {
   return async (url) => {
     if (url.startsWith("https://api.github.com/search/repositories")) {
       return { ok: true, status: 200, json: async () => ({ items, incomplete_results, total_count }) }
     }
-    const match = /raw\.githubusercontent\.com\/(.+)\/HEAD\/rove-plugin\.toml$/.exec(url)
-    const body = match && manifests[match[1]]
+    const listing = /api\.github\.com\/repos\/(.+)\/contents$/.exec(url)
+    if (listing) {
+      const entries = (folders[listing[1]] ?? []).map((name) => ({ name, type: "dir" }))
+      return { ok: true, status: 200, json: async () => entries }
+    }
+    const match = /raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/HEAD\/(.*)rove-plugin\.toml$/.exec(url)
+    const body = match && manifests[match[1] + (match[2] ? `/${match[2].slice(0, -1)}` : "")]
     return body === undefined
       ? { ok: false, status: 404, text: async () => "" }
       : { ok: true, status: 200, text: async () => body }
@@ -59,6 +72,46 @@ test("the same topic listing renders byte-identical output, whatever order it ar
     forward.map((plugin) => plugin.fullName),
     [COLLECTION, DEMO],
   )
+})
+
+test("a mod kept in a folder of a collection repo is listed under the ref that installs it", async () => {
+  const board = `id = "rove.board"
+name = "Board"
+version = "0.4.0"
+min_rove_version = "0.9.317"
+icon = "icon.svg"
+description = "A board."
+
+[mod]
+command = ["node", "mod.mjs"]
+
+[[actions]]
+id = "open"
+command = ["true"]
+`
+  const plugins = await collectPlugins(
+    stubFetch({
+      items: [collectionRepo],
+      folders: { [COLLECTION]: ["board", "notes"] },
+      manifests: { [`${COLLECTION}/board`]: board },
+    }),
+  )
+  assert.match(
+    renderPage(plugins),
+    /\| \[Sma1lboy\/rove-plugins\/board\]\(https:\/\/github\.com\/Sma1lboy\/rove-plugins\/tree\/HEAD\/board\) \|/,
+  )
+  assert.deepEqual(JSON.parse(renderJson(plugins)), [
+    {
+      ref: "Sma1lboy/rove-plugins/board",
+      id: "rove.board",
+      name: "Board",
+      version: "0.4.0",
+      minRove: "0.9.317",
+      description: "A board.",
+      icon: "https://raw.githubusercontent.com/Sma1lboy/rove-plugins/HEAD/board/icon.svg",
+      kinds: ["mod", "actions"],
+    },
+  ])
 })
 
 test("a repo with no root manifest falls back to its own name and description", () => {

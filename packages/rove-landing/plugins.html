@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rove: plugins</title>
+<title>Rove: mods</title>
 <link rel="icon" href="/assets/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/assets/favicon.png">
-<meta name="description" content="The Rove plugin marketplace: shareable workflow packages built on the Rove CLI. Public repositories with the rove-plugin topic are listed automatically.">
+<meta name="description" content="The Rove mod marketplace: shareable workflow packages built on the Rove CLI. Public repositories with the rove-plugin topic are listed automatically.">
 <link rel="canonical" href="https://rove.run/plugins">
-<meta property="og:title" content="Rove: plugins">
+<meta property="og:title" content="Rove: mods">
 <meta property="og:description" content="Shareable workflow packages for Rove. Repositories with the rove-plugin topic are listed automatically.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://rove.run/plugins">
@@ -19,9 +19,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/market.css">
 <style>
-.hero{grid-template-columns:minmax(0,1fr)}
-.hero h1{max-width:none}
 .alts{flex-direction:column;align-items:flex-start;gap:6px}
 .alt-row{display:flex;gap:4px 12px;flex-wrap:wrap;align-items:baseline}
 .t-cmd{overflow-wrap:anywhere}
@@ -29,24 +28,17 @@
 .steps li{margin-bottom:12px}
 
 /* catalogue: notices, controls, list */
-.caution{margin:32px 0 0;max-width:60ch}
+.caution{margin:0;max-width:60ch}
 .caution[hidden]{display:none}
 .caution p{margin:0 0 8px}
 .notice{margin:32px 0 0;max-width:60ch;color:var(--ink-2)}
 .notice.err{color:var(--accent-text)}
-.controls{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin:32px 0}
+.controls{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin:0 0 24px}
 .sort{display:flex;align-items:center;gap:8px}
 #q{width:min(100%,280px);padding:8px 12px;border:var(--hair) solid var(--rule);border-radius:var(--radius);background:var(--paper);-webkit-appearance:none;appearance:none}
 #q::placeholder{color:var(--ink-3)}
 .count{margin-left:auto;font-size:var(--fs-s);color:var(--ink-2);white-space:nowrap}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:20px}
-/* A plugin sits on the page's own paper inside a hairline; only its command is filled. */
-.card{display:flex;flex-direction:column;gap:8px;min-width:0;cursor:pointer;transition:border-color .15s var(--ease)}
-.card:hover{border-color:var(--accent-line)}
 .card-top{display:flex;align-items:baseline;gap:12px}
-.card-name{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-family:var(--font-mono);font-weight:500;text-decoration:none}
-.card-name .owner{color:var(--ink-3);font-weight:400}
-.card:hover .card-name{color:var(--accent-text)}
 .rating{flex:none;font-size:var(--fs-s);color:var(--ink-3)}
 .card-desc{flex:1 1 auto;margin:0;color:var(--ink-2);overflow-wrap:anywhere}
 .card-meta{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:var(--fs-s);color:var(--ink-3)}
@@ -59,7 +51,6 @@
 .card-install:hover{border-color:var(--accent-line);color:var(--ink)}
 .card-install .ps{flex:none;color:var(--ink-3)}
 .card-install .cmd{min-width:0;overflow-wrap:anywhere}
-.skel{height:150px;background:var(--paper-2)}
 .empty{grid-column:1/-1;margin:0;color:var(--ink-2)}
 
 /* detail view */
@@ -105,7 +96,7 @@
     <span class="spacer"></span>
     <nav aria-label="Primary">
       <a href="https://docs.rove.run" data-i18n="sheet.nav.docs">Docs</a>
-      <a href="/plugins" aria-current="page" data-i18n="sheet.nav.plugins">Plugins</a>
+      <a href="/plugins" aria-current="page" data-i18n="sheet.nav.plugins">Mods</a>
       <a href="/themes" data-i18n="sheet.nav.themes">Themes</a>
       <a href="/changelog" data-i18n="sheet.nav.changelog">Changelog</a>
       <a href="https://github.com/Sma1lboy/rove"><span data-i18n="sheet.nav.github">GitHub</span> <span class="stars">★<span id="starCount">–</span></span></a>
@@ -115,16 +106,11 @@
 
   <main id="main">
 
-  <!-- #top is the catalogue's list header: marketplace.js hides it whole when a
-       plugin detail is routed to, so the sections that frame the catalogue
-       live inside it and leave with it. -->
   <section id="top">
-
-  <section class="hero dotfield">
+  <section class="hero mk-hero" data-glow>
     <div class="hero-l">
-      <i class="glyph is-page" data-glyph="plug"></i>
-      <h1 data-i18n-html="hero.h1">Plugins <span class="thin">built on the Rove CLI</span></h1>
-      <p class="lede" data-i18n-html="hero.lede">A Rove plugin is <b>a directory with a <span class="mono">rove-plugin.toml</span> manifest</b>. That is the whole requirement. There is no required SDK, because the entire Rove CLI is the plugin API.</p>
+      <h1 data-i18n-html="hero.h1">Mods <span class="thin">add what Rove does not have</span></h1>
+      <p class="lede" data-i18n="hero.lede">Add a page, a tab, a notification or another coding agent. Install with one command, or have your agent write one.</p>
 
       <div class="install-wrap">
         <button class="copy" type="button" data-cmd="rove plugin install owner/repo" aria-label="Copy command: rove plugin install owner/repo">
@@ -136,7 +122,54 @@
         <span class="alt-row"><span data-i18n="hero.altSubdir">From a subdirectory</span> <button class="alt" type="button" data-cmd="rove plugin install owner/repo/subdir">rove plugin install owner/repo/subdir</button></span>
         <span class="alt-row"><span data-i18n="hero.altList">List installed</span> <button class="alt" type="button" data-cmd="rove plugin list">rove plugin list</button></span>
       </p>
-      <p class="platform" data-i18n="hero.platform">Anything you can script against your fleet, you can ship to someone else.</p>
+    </div>
+    <canvas class="mk-sculpt" data-fx data-text="[ mods ]" aria-hidden="true"></canvas>
+  </section>
+  </section>
+
+  <section id="marketplace" class="note wide">
+    <h2 data-i18n="cat.h">Ready to install</h2>
+
+    <div class="controls">
+      <input id="q" type="search" autocomplete="off" placeholder="Search mods…" aria-label="Search mods">
+      <div class="sort">
+        <label for="sort" data-i18n="mk.sortLabel">Sort by</label>
+        <select id="sort">
+          <option value="stars" data-i18n="mk.sortStars">Stars</option>
+          <option value="pushed" data-i18n="mk.sortPushed">Recently pushed</option>
+          <option value="newest" data-i18n="mk.sortNewest">Newest</option>
+        </select>
+      </div>
+      <span class="count" id="count"></span>
+    </div>
+
+    <div class="mk-grid" id="grid" aria-live="polite">
+      <div class="mk-skel"></div><div class="mk-skel"></div><div class="mk-skel"></div>
+    </div>
+
+    <div class="txt-col">
+      <p data-i18n-html="cat.p1">The list is scanned once a day from every public repository with the GitHub topic <span class="mono">rove-plugin</span>.</p>
+      <div class="caution" id="disclaimer">
+        <p><b data-i18n="caut.h">Read the manifest before you install.</b> <span data-i18n="mk.disclaimer">Nobody reviews a mod, it is not sandboxed, and it runs with your shell's privileges.</span></p>
+      </div>
+    </div>
+  </section>
+
+  <div id="build">
+  <section class="note" id="make">
+    <h2 data-i18n="make.h">Nothing fits yet? Describe it.</h2>
+
+    <div class="fig-col">
+      <div class="mk-says">
+        <span data-i18n="make.eh">For example</span>
+        <p class="mk-say" data-i18n="make.e1">Turn our GitHub issue and PR workflow into a mod.</p>
+        <p class="mk-say" data-i18n="make.e2">Make a mod that plays a sound when an agent finishes.</p>
+      </div>
+    </div>
+
+    <div class="txt-col">
+      <p data-i18n="make.p1">In any Rove session, tell the agent what you want. It writes and installs the mod while Rove keeps running. To change it, say another sentence.</p>
+      <p data-i18n="make.p2">Needs Rove 0.9.317 or newer.</p>
     </div>
   </section>
 
@@ -150,9 +183,10 @@
             <tr><th data-i18n="s1.th1">Field</th><th data-i18n="s1.th2">Status</th><th data-i18n="s1.th3">What it does</th></tr>
           </thead>
           <tbody>
-            <tr><th scope="row" class="t-cmd nb">id, name, version</th><td class="nb" data-i18n="s1.req">Required</td><td data-i18n="s1.d1">Identify the plugin.</td></tr>
-            <tr><th scope="row" class="t-cmd nb">min_rove_version</th><td class="nb" data-i18n="s1.req">Required</td><td data-i18n="s1.d2">The oldest Rove version the plugin works on.</td></tr>
+            <tr><th scope="row" class="t-cmd nb">id, name, version</th><td class="nb" data-i18n="s1.req">Required</td><td data-i18n="s1.d1">Identify the mod.</td></tr>
+            <tr><th scope="row" class="t-cmd nb">min_rove_version</th><td class="nb" data-i18n="s1.req">Required</td><td data-i18n="s1.d2">The oldest Rove version the mod works on.</td></tr>
             <tr><th scope="row" class="t-cmd nb">[[events]]</th><td class="nb" data-i18n="s1.opt">Optional</td><td data-i18n="s1.d3">The daemon runs your argv when an event fires.</td></tr>
+            <tr><th scope="row" class="t-cmd nb">[mod]</th><td class="nb" data-i18n="s1.opt">Optional</td><td data-i18n="s1.d7">A long-running process that draws its own page, in the terminal and in the browser.</td></tr>
             <tr><th scope="row" class="t-cmd nb">[[panes]]</th><td class="nb" data-i18n="s1.opt">Optional</td><td data-i18n="s1.d4">Adds a tab in the task workspace.</td></tr>
             <tr><th scope="row" class="t-cmd nb">[[actions]]</th><td class="nb" data-i18n="s1.opt">Optional</td><td data-i18n="s1.d5">Runs on demand.</td></tr>
             <tr><th scope="row" class="t-cmd nb">[[engines]]</th><td class="nb" data-i18n="s1.opt">Optional</td><td data-i18n="s1.d6">Adds an engine. See below.</td></tr>
@@ -162,36 +196,8 @@
     </div>
 
     <div class="txt-col">
-      <p data-i18n="s1.p1">A plugin connects to Rove through one file, the manifest. Rove reads it, and from then on the plugin is ordinary argv that Rove knows when to launch: on a daemon event, on demand, or as a pane tab.</p>
-      <p data-i18n-html="s1.p2">No required SDK. Anything you can already script against your fleet, such as a <span class="mono">rove api</span> verb, a shell one-liner or a binary you wrote, is a plugin the moment a manifest sits beside it. The TypeScript SDK, <span class="mono">@sma1lboy/rove-plugin-sdk</span>, is optional.</p>
-    </div>
-  </section>
-
-  <section class="note">
-    <h2 data-i18n="s2.h">First-party plugins</h2>
-
-    <div class="fig-col">
-      <div class="t-scroll">
-        <table class="parts">
-          <thead>
-            <tr><th data-i18n="s2.th1">Plugin</th><th data-i18n="s2.th2">Description</th></tr>
-          </thead>
-          <tbody>
-            <tr><th scope="row" class="t-cmd">Sma1lboy/rove-plugins/notify</th><td data-i18n="s2.d1">Desktop or ntfy notification when an agent finishes a turn or needs input</td></tr>
-            <tr><th scope="row" class="t-cmd">Sma1lboy/rove-plugins/github-start</th><td data-i18n="s2.d2">Start a task straight from a GitHub issue or pull request</td></tr>
-            <tr><th scope="row" class="t-cmd">Sma1lboy/rove-plugins/worktree-include</th><td data-i18n="s2.d3">Copy chosen ignored files into every new worktree</td></tr>
-            <tr><th scope="row" class="t-cmd">Sma1lboy/rove-plugins/linear-start</th><td data-i18n="s2.d4">Pick a Linear issue with fzf and start a task on its branch</td></tr>
-            <tr><th scope="row" class="t-cmd">Sma1lboy/rove-plugins/browser</th><td data-i18n="s2.d5">A real Chromium rendered as terminal cells in a pane tab</td></tr>
-            <tr><th scope="row" class="t-cmd">Sma1lboy/rove-plugins/lazygit</th><td data-i18n="s2.d6">Open lazygit on the task worktree, in a terminal-tab pane</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="t-note" data-i18n-html="s2.note">Install one with <span class="mono">rove plugin install &lt;plugin&gt;</span>. One repository holds all six, so the trailing segment selects one: that is what <span class="mono">owner/repo/subdir</span> is for. <span class="mono">rove plugin list</span> shows what is installed.</p>
-    </div>
-
-    <div class="txt-col">
-      <p data-i18n="s2.p1">These six ship as examples. Each is a workflow that does not belong in every install: a notification channel, two starting points from an issue tracker, a file-copy rule, a browser, a git UI.</p>
-      <p data-i18n-html="s2.p2">The <span class="mono">browser</span> and <span class="mono">lazygit</span> plugins arrive as <span class="mono">[[panes]]</span>: a terminal tab in the task workspace, running in the task's own worktree. Nothing about a pane is special-cased for them.</p>
+      <p data-i18n="s1.p1">A mod connects to Rove through one manifest file. It says which command Rove launches and when: on an event, on demand, or as a tab.</p>
+      <p data-i18n-html="s1.p2">No SDK needed. Any script or binary with a manifest next to it is a mod. The TypeScript SDK <span class="mono">@sma1lboy/rove-plugin-sdk</span> is optional.</p>
     </div>
   </section>
 
@@ -207,16 +213,15 @@
           <tbody>
             <tr><th scope="row" data-i18n="s3.r1">Built in</th><td class="t-cmd">claude, codex, copilot, kimi</td><td data-i18n="s3.o1">Always</td></tr>
             <tr><th scope="row" data-i18n="s3.r2">Contrib catalogue</th><td class="t-cmd">gemini, opencode, cursor, grok</td><td data-i18n="s3.o2">Only if the binary is found on PATH</td></tr>
-            <tr><th scope="row" data-i18n="s3.r3">Plugin</th><td class="t-cmd">[[engines]]</td><td data-i18n="s3.o3">Always, without the binary check</td></tr>
+            <tr><th scope="row" data-i18n="s3.r3">Mod</th><td class="t-cmd">[[engines]]</td><td data-i18n="s3.o3">Always, without the binary check</td></tr>
           </tbody>
         </table>
       </div>
     </div>
 
     <div class="txt-col">
-      <p data-i18n-html="s3.p1">A plugin can contribute an engine. An <span class="mono">[[engines]]</span> entry registers one with a display name, a launch command, a screen manifest and an identity. These are the same four things the built-in engines supply.</p>
-      <p data-i18n="s3.p2">One deliberate difference: the built-in contrib catalogue only offers an engine once it finds that engine's binary; a plugin engine is offered without the look-up. Installing the plugin is the opt-in.</p>
-      <p data-i18n="s3.p3">The screen manifest is what lets Rove read state off a terminal it has never seen: rules that map lines on screen to working, blocked, and the rest. The status marks in the sidebar come from exactly that.</p>
+      <p data-i18n-html="s3.p1">One <span class="mono">[[engines]]</span> entry registers an engine: display name, launch command, screen manifest and identity, the same as a built-in one.</p>
+      <p data-i18n="s3.p2">A mod's engine is offered as soon as it is installed, with no check that its binary exists.</p>
     </div>
   </section>
 
@@ -233,68 +238,32 @@ min_rove_version = <span class="k">"0.9.0"</span>
 id = <span class="k">"git"</span>
 title = <span class="k">"lazygit"</span>
 command = [<span class="k">"lazygit"</span>]   <span class="c"># cwd = the task worktree</span></pre>
-      <p class="t-note" data-i18n-html="s4.note">A complete <span class="mono">rove-plugin.toml</span> of nine lines. The first four are the whole requirement. Everything after the blank line is one optional contribution.</p>
+      <p class="t-note" data-i18n-html="s4.note">A complete <span class="mono">rove-plugin.toml</span>. The first four lines are required; everything after the blank line is optional.</p>
     </div>
 
     <div class="txt-col">
-      <p data-i18n="s4.p1">Everything below the blank line is a contribution. Panes, events, actions and engines are each a table array, so a manifest may carry none, one, or all four.</p>
       <p data-i18n-html="s4.p2"><span class="mono">command</span> is argv, not a shell string. Rove launches it directly.</p>
     </div>
   </section>
+  </div>
 
-  </section><!-- /#top -->
-
-  <!-- #marketplace, #grid, #q, #sort, #count and #disclaimer are the DOM
-       contract marketplace.js writes into. -->
-  <section id="marketplace" class="note wide">
-    <h2 data-i18n="cat.h">Plugin catalogue</h2>
-
-    <div class="txt-col">
-      <p data-i18n-html="cat.p1">Discovery is not curated. Every public repository carrying the GitHub topic <span class="mono">rove-plugin</span> is on this list. The listing is a search.</p>
-      <p data-i18n="cat.note">Stars, language and push date come from the GitHub API on page load. The six first-party plugins above are listed from this repository, because a subdirectory cannot carry a topic.</p>
-    </div>
-
-    <div class="caution" id="disclaimer">
-      <p><b data-i18n="caut.h">Read the manifest before you install it. It is short by design and lists every command Rove will launch.</b> <span data-i18n="mk.disclaimer">These are community repositories, listed automatically and reviewed by nobody. A plugin runs with your shell's privileges.</span></p>
-      <p data-i18n="caut.p2">A plugin is not sandboxed and it is not inspected. Rove checks that a manifest parses, not what its commands do. Whatever your own commands can reach, such as your files, your keys and your network, it can reach too.</p>
-    </div>
-
-    <div class="controls">
-      <input id="q" type="search" autocomplete="off" placeholder="Filter plugins…" aria-label="Filter plugins">
-      <div class="sort">
-        <label for="sort" data-i18n="mk.sortLabel">Sort by</label>
-        <select id="sort">
-          <option value="stars" data-i18n="mk.sortStars">Stars</option>
-          <option value="pushed" data-i18n="mk.sortPushed">Recently pushed</option>
-          <option value="newest" data-i18n="mk.sortNewest">Newest</option>
-        </select>
-      </div>
-      <span class="count" id="count"></span>
-    </div>
-
-    <div class="grid" id="grid" aria-live="polite">
-      <div class="skel"></div><div class="skel"></div><div class="skel"></div>
-    </div>
-  </section>
-
-  <!-- one plugin, hash-routed (#owner/repo[/subdir]) -->
+  <!-- one mod, hash-routed (#owner/repo[/subdir]) -->
   <section id="detail" hidden aria-live="polite"></section>
 
   <section id="publish" class="note">
-    <h2 data-i18n="pub.title">Publish a plugin</h2>
+    <h2 data-i18n="pub.title">Publish a mod</h2>
 
     <div class="fig-col">
       <ol class="steps">
-        <li data-i18n-html="pub.s1"><b>Put a manifest in a public repository.</b> A <span class="mono">rove-plugin.toml</span> at the repo root, or in a subdirectory if you keep several plugins in one repo.</li>
+        <li data-i18n-html="pub.s1"><b>Put a manifest in a public repository.</b> A <span class="mono">rove-plugin.toml</span> at the repo root, or in a subdirectory if you keep several mods in one repo.</li>
         <li data-i18n-html="pub.s2"><b>Add the GitHub topic <span class="mono">rove-plugin</span>.</b> On the repository page, open the gear next to About, then Topics.</li>
-        <li data-i18n-html="pub.s3"><b>Done.</b> It appears in the catalogue above on the next load, and anyone can run <span class="mono">rove plugin install you/your-repo</span>.</li>
+        <li data-i18n-html="pub.s3"><b>That is all.</b> After the next daily scan it shows up above, and anyone can run <span class="mono">rove plugin install you/your-repo</span>.</li>
       </ol>
     </div>
 
     <div class="txt-col">
-      <p data-i18n="pub.p1">Publishing is three steps because there is nothing to publish to. There is no submission form, no review queue and no registry. The catalogue above is a search that runs in your browser, so the only thing that lists a plugin is the topic on your own repository.</p>
-      <p data-i18n-html="pub.p2">The plugin authoring guide at <a href="https://docs.rove.run/plugins/authoring">docs.rove.run</a> has the event catalogue, the environment contract, and the placement rules a pane can ask for.</p>
-      <p data-i18n="pub.p3">A plugin you publish is read by strangers with your commands in their hands. Keep the manifest legible, and name the commands it launches in the README beside it.</p>
+      <p data-i18n="pub.p1">No submission form, no review, no registry. The topic on your repository is the only thing that lists a mod.</p>
+      <p data-i18n-html="pub.p2">The event catalogue and pane rules are at <a href="https://docs.rove.run/plugins/authoring">docs.rove.run</a></p>
     </div>
   </section>
 
@@ -304,7 +273,7 @@ command = [<span class="k">"lazygit"</span>]   <span class="c"># cwd = the task 
     <a href="https://github.com/Sma1lboy/rove">GitHub</a>
     <a href="https://docs.rove.run" data-i18n="footer.docs">docs.rove.run</a>
     <a href="https://www.npmjs.com/package/@sma1lboy/rove">npm</a>
-    <a href="/plugins" data-i18n="footer.plugins">Plugins</a>
+    <a href="/plugins" data-i18n="footer.plugins">Mods</a>
     <a href="/themes" data-i18n="footer.themesLink">Themes</a>
     <a href="/changelog" data-i18n="footer.changelog">Changelog</a>
     <a href="https://docs.rove.run/rove/keybindings" data-i18n="footer.keybindings">Keybindings</a>
@@ -318,147 +287,145 @@ command = [<span class="k">"lazygit"</span>]   <span class="c"># cwd = the task 
   // EN / 中文: same dictionary shape as the home page, same localStorage key.
   var ROVE_I18N = (function () {
     var zh = {
-      'meta.title': 'Rove：插件目录',
-      'meta.desc': 'Rove 插件市场：基于 Rove CLI 的可分享工作流包。带 rove-plugin 话题的公开仓库会自动列出。',
+      'meta.title': 'Rove：模组',
+      'meta.desc': 'Rove 模组市场：给 Rove 加页面、标签页、通知或新的 coding agent。一条命令安装，也可以让 agent 按你的一句话写一个。',
       'sheet.skip': '跳到正文',
-      'sheet.nav.docs': '文档', 'sheet.nav.plugins': '插件', 'sheet.nav.themes': '主题', 'sheet.nav.changelog': '更新日志', 'sheet.nav.github': 'GitHub',
-      'hero.h1': '插件 <span class="thin">基于 Rove CLI 构建</span>',
-      'hero.lede': 'Rove 插件就是<b>一个带 <span class="mono">rove-plugin.toml</span> 清单的目录</b>，要求仅此一条。没有必需的 SDK，因为整个 Rove CLI 就是插件 API。',
+      'sheet.nav.docs': '文档', 'sheet.nav.plugins': '模组', 'sheet.nav.themes': '主题', 'sheet.nav.changelog': '更新日志', 'sheet.nav.github': 'GitHub',
+      'hero.h1': '模组 <span class="thin">给 Rove 加上它没有的东西</span>',
+      'hero.lede': '给 Rove 加页面、标签页、通知，或再接一个 coding agent。一条命令装上，也可以让 agent 当场写一个。',
       'hero.hint': '点击复制',
+      'mk.community': '社区',
+      'mk.needs': '需要 Rove',
+      'kind.page': '页面',
+      'kind.tab': '标签页',
+      'kind.actions': '动作',
+      'kind.events': '事件',
+      'kind.agent': 'Agent',
+      's1.d7': '一个常驻进程，自己画一个页面，终端里和浏览器里都能看到。',
+      'make.h': '还没有合适的？说一句就行。',
+      'make.eh': '比如',
+      'make.e1': '把我们处理 GitHub issue 和 PR 的流程做成一个模组。',
+      'make.e2': '做个模组：agent 跑完的时候响一声。',
+      'make.p1': '在任意 Rove 会话里把想要的告诉 agent。它写好并装上，Rove 不用重启；想改就再说一句。',
+      'make.p2': '需要 Rove 0.9.317 或更新的版本。',
+      'make.card.t': '说一句，做一个',
+      'make.card.d': '把想要的告诉 agent，它当场写好装上。',
+      'make.card.go': '看怎么做 ↓',
       'hero.altSubdir': '从子目录安装',
       'hero.altList': '列出已安装的',
-      'hero.platform': '你能用脚本对机群做的事，就能打包给别人。',
       's1.h': '清单字段',
       's1.th1': '字段', 's1.th2': '状态', 's1.th3': '作用',
       's1.req': '必填', 's1.opt': '可选',
-      's1.d1': '标识这个插件。',
-      's1.d2': '插件能运行的最老的 Rove 版本。',
+      's1.d1': '标识这个模组。',
+      's1.d2': '模组能运行的最老的 Rove 版本。',
       's1.d3': '事件触发时，守护进程运行你的 argv。',
       's1.d4': '在任务工作区里加一个 tab。',
       's1.d5': '按需运行。',
       's1.d6': '增加一个引擎，见下文。',
-      's1.p1': '插件通过一个文件接入 Rove：清单。Rove 读取它，此后插件就是普通的 argv，只是 Rove 知道什么时候启动它：守护进程发事件时、你按需触发时，或作为一个面板 tab。',
-      's1.p2': '没有必需的 SDK。你已经能用脚本对机群做的任何事，比如一个 <span class="mono">rove api</span> 动词、一行 shell 或你自己写的二进制，旁边放上一份清单就是插件。TypeScript SDK <span class="mono">@sma1lboy/rove-plugin-sdk</span> 是可选的。',
-      's2.h': '第一方插件',
-      's2.th1': '插件', 's2.th2': '说明',
-      's2.d1': '代理跑完一轮或需要你介入时，发桌面通知 / ntfy 推送',
-      's2.d2': '直接从一个 GitHub issue 或 PR 起一个任务',
-      's2.d3': '把指定的 gitignore 文件复制进每个新建的 worktree',
-      's2.d4': '用 fzf 选一个 Linear issue，在它的分支上起任务',
-      's2.d5': '真 Chromium 以终端字符渲染，跑在面板 tab 里',
-      's2.d6': '在终端 tab 面板里对任务 worktree 打开 lazygit',
-      's2.note': '用 <span class="mono">rove plugin install &lt;插件&gt;</span> 安装其中一个。六个都在同一个仓库里，所以末段用来选其中一个，<span class="mono">owner/repo/subdir</span> 就是干这个的。<span class="mono">rove plugin list</span> 显示已安装的插件。',
-      's2.p1': '这六个是示例。每一个都是不该塞进每份安装里的工作流：一个通知通道、两个从 issue 起步的入口、一条文件复制规则、一个浏览器、一个 git 界面。',
-      's2.p2': '<span class="mono">browser</span> 和 <span class="mono">lazygit</span> 都以 <span class="mono">[[panes]]</span> 的形式到来：任务工作区里的一个终端 tab，跑在任务自己的 worktree 里。面板对它们没有任何特殊处理。',
+      's1.p1': '模组靠一个清单文件接入 Rove。清单写明 Rove 什么时候启动哪条命令：有事件时、你点的时候，或作为一个标签页。',
+      's1.p2': '不需要 SDK。任何脚本或二进制，旁边放一份清单就是模组。TypeScript SDK <span class="mono">@sma1lboy/rove-plugin-sdk</span> 可选。',
       's3.h': '引擎贡献',
       's3.th1': '来源', 's3.th2': '引擎', 's3.th3': '何时提供',
-      's3.r1': '内置', 's3.r2': 'Contrib 目录', 's3.r3': '插件',
+      's3.r1': '内置', 's3.r2': 'Contrib 目录', 's3.r3': '模组',
       's3.o1': '始终提供', 's3.o2': '在 PATH 上找到二进制才提供', 's3.o3': '始终提供，不做二进制检查',
-      's3.p1': '插件可以贡献一个引擎。一条 <span class="mono">[[engines]]</span> 用显示名、启动命令、屏幕清单和身份注册它，和内置引擎给的是同样四件事。',
-      's3.p2': '有一处刻意的不同：内置 contrib 目录只有找到引擎的二进制才提供它；插件引擎则不做这次查找就直接提供。装插件本身就是那次同意。',
-      's3.p3': '屏幕清单让 Rove 能从没见过的终端上读出状态：把屏幕上的行映射到工作中、被挡住等状态的规则。侧栏里的状态标记就是这么来的。',
+      's3.p1': '一条 <span class="mono">[[engines]]</span> 注册一个引擎：显示名、启动命令、屏幕清单和身份，和内置引擎一样。',
+      's3.p2': '模组引擎不检查二进制在不在，装上就提供。',
       's4.h': '清单示例',
-      's4.note': '一份完整的 <span class="mono">rove-plugin.toml</span>，共九行。前四行就是全部要求，空行之后的一切都是一项可选贡献。',
-      's4.p1': '空行以下全是贡献。panes、events、actions、engines 各自是一个表数组，所以一份清单可以一个都不带、带一个，或者四个都带。',
+      's4.note': '一份完整的 <span class="mono">rove-plugin.toml</span>。前四行必填，空行之后都是可选。',
       's4.p2': '<span class="mono">command</span> 是 argv，不是 shell 字符串。Rove 直接启动它。',
-      'cat.h': '插件目录',
-      'cat.p1': '收录不经人工挑选。每一个带 GitHub 话题 <span class="mono">rove-plugin</span> 的公开仓库都在这份列表上，这份列表就是一次搜索。',
-      'cat.note': '星标、语言和推送时间在页面加载时从 GitHub API 取。上面那六个第一方插件由本仓库提供，因为子目录没法带话题。',
-      'caut.h': '安装前先读清单。它刻意写得很短，并列出 Rove 会启动的每一条命令。',
-      'mk.disclaimer': '这些是社区仓库，自动收录，无人审核。插件以你 shell 的权限运行。',
-      'caut.p2': '插件没有沙箱，也没人检查。Rove 只检查清单能不能解析，不管它的命令做什么。你自己的命令够得着的东西，比如你的文件、你的密钥、你的网络，它同样够得着。',
+      'cat.h': '现在就能装的',
+      'cat.p1': '列表每天自动扫描一次，收录所有带 GitHub 话题 <span class="mono">rove-plugin</span> 的公开仓库。',
+      'caut.h': '安装前先读清单。',
+      'mk.disclaimer': '模组没人审核，没有沙箱，以你 shell 的权限运行。',
       'mk.sortLabel': '排序方式', 'mk.sortStars': '星标', 'mk.sortPushed': '最近推送', 'mk.sortNewest': '最新创建',
-      'mk.filterPlaceholder': '过滤插件…',
-      'mk.offline': 'GitHub API 暂时读不到（多半是限流）。下面是本仓库自带的第一方示例插件。',
-      'mk.empty': '还没有公开仓库打上 rove-plugin 话题。下面是第一方示例插件，第一个列在这里的可以是你的。',
+      'mk.filterPlaceholder': '搜索模组…',
+      'mk.offline': '模组列表暂时读不到，刷新页面再试一次。',
       'mk.copy': '复制安装命令', 'mk.copied': '已复制',
-      'mk.count': '个插件', 'mk.count1': '个插件', 'mk.none': '没有匹配的插件。',
-      'mk.firstParty': '第一方', 'mk.stars': '星标',
-      'det.back': '← 返回全部插件',
+      'mk.count': '个模组', 'mk.count1': '个模组', 'mk.none': '没有匹配的模组。',
+      'mk.firstParty': 'Rove 官方', 'mk.stars': '星标',
+      'det.back': '← 返回全部模组',
       'det.pushed': '最近推送',
       'det.viewGithub': '在 GitHub 上查看',
       'det.readmeLoading': '正在读取 README…',
-      'det.readmeFail': '这个插件的 README 读不到。',
-      'pub.title': '发布一个插件',
-      'pub.s1': '<b>把清单放进一个公开仓库。</b>仓库根目录放一份 <span class="mono">rove-plugin.toml</span>，如果一个仓库里放好几个插件，也可以放在子目录里。',
+      'det.readmeFail': '这个模组的 README 读不到。',
+      'pub.title': '发布一个模组',
+      'pub.s1': '<b>把清单放进一个公开仓库。</b>仓库根目录放一份 <span class="mono">rove-plugin.toml</span>，如果一个仓库里放好几个模组，也可以放在子目录里。',
       'pub.s2': '<b>加上 GitHub 话题 <span class="mono">rove-plugin</span>。</b>在仓库页点 About 旁边的齿轮，然后选 Topics。',
-      'pub.s3': '<b>就这样。</b>下次加载时它就出现在上面的目录里了，任何人都能跑 <span class="mono">rove plugin install you/your-repo</span>。',
-      'pub.p1': '发布只有三步，是因为根本没有「发布到哪里」这回事。没有投稿表单，没有审核队列，也没有注册表。上面的目录是一次在你浏览器里跑的搜索，所以让一个插件上榜的只有你自己仓库上的那个话题。',
-      'pub.p2': '插件编写指南 <a href="https://docs.rove.run/plugins/authoring">docs.rove.run</a> 里有事件目录、环境契约，以及面板可以申请的摆放规则。',
-      'pub.p3': '你发布的插件，会被陌生人拿着你的命令去读。把清单写清楚，并在旁边的 README 里写明它启动了哪些命令。',
-      'footer.plugins': '插件', 'footer.themesLink': '主题', 'footer.changelog': '更新日志', 'footer.docs': '文档', 'footer.keybindings': '快捷键',
+      'pub.s3': '<b>就这样。</b>下一次每日扫描之后它就出现在上面，任何人都能跑 <span class="mono">rove plugin install you/your-repo</span>。',
+      'pub.p1': '没有投稿表单，没有审核，也没有注册表。上榜只看你仓库上的那个话题。',
+      'pub.p2': '事件目录和面板规则见 <a href="https://docs.rove.run/plugins/authoring">docs.rove.run</a>',
+      'footer.plugins': '模组', 'footer.themesLink': '主题', 'footer.changelog': '更新日志', 'footer.docs': '文档', 'footer.keybindings': '快捷键',
       'ga.copyright': '© 2026 Sma1lboy。MIT 许可。',
     };
     var en = {
-      'meta.title': 'Rove: plugins',
-      'meta.desc': 'The Rove plugin marketplace: shareable workflow packages built on the Rove CLI. Public repositories with the rove-plugin topic are listed automatically.',
+      'meta.title': 'Rove: mods',
+      'meta.desc': 'The Rove mod market: add a page, a tab, a notification or another coding agent to Rove. Install with one command, or have your agent write one from a sentence.',
       'sheet.skip': 'Skip to content',
-      'sheet.nav.docs': 'Docs', 'sheet.nav.plugins': 'Plugins', 'sheet.nav.themes': 'Themes', 'sheet.nav.changelog': 'Changelog', 'sheet.nav.github': 'GitHub',
-      'hero.h1': 'Plugins <span class="thin">built on the Rove CLI</span>',
-      'hero.lede': 'A Rove plugin is <b>a directory with a <span class="mono">rove-plugin.toml</span> manifest</b>. That is the whole requirement. There is no required SDK, because the entire Rove CLI is the plugin API.',
+      'sheet.nav.docs': 'Docs', 'sheet.nav.plugins': 'Mods', 'sheet.nav.themes': 'Themes', 'sheet.nav.changelog': 'Changelog', 'sheet.nav.github': 'GitHub',
+      'hero.h1': 'Mods <span class="thin">add what Rove does not have</span>',
+      'hero.lede': 'Add a page, a tab, a notification or another coding agent. Install with one command, or have your agent write one.',
       'hero.hint': 'click to copy',
+      'mk.community': 'Community',
+      'mk.needs': 'Needs Rove',
+      'kind.page': 'Page',
+      'kind.tab': 'Tab',
+      'kind.actions': 'Actions',
+      'kind.events': 'Events',
+      'kind.agent': 'Agent',
+      's1.d7': 'A long-running process that draws its own page, in the terminal and in the browser.',
+      'make.h': 'Nothing fits yet? Describe it.',
+      'make.eh': 'For example',
+      'make.e1': 'Turn our GitHub issue and PR workflow into a mod.',
+      'make.e2': 'Make a mod that plays a sound when an agent finishes.',
+      'make.p1': 'In any Rove session, tell the agent what you want. It writes and installs the mod while Rove keeps running. To change it, say another sentence.',
+      'make.p2': 'Needs Rove 0.9.317 or newer.',
+      'make.card.t': 'Describe your own',
+      'make.card.d': 'Tell your agent what you want. It writes and installs it.',
+      'make.card.go': 'See how ↓',
       'hero.altSubdir': 'From a subdirectory',
       'hero.altList': 'List installed',
-      'hero.platform': 'Anything you can script against your fleet, you can ship to someone else.',
       's1.h': 'Manifest fields',
       's1.th1': 'Field', 's1.th2': 'Status', 's1.th3': 'What it does',
       's1.req': 'Required', 's1.opt': 'Optional',
-      's1.d1': 'Identify the plugin.',
-      's1.d2': 'The oldest Rove version the plugin works on.',
+      's1.d1': 'Identify the mod.',
+      's1.d2': 'The oldest Rove version the mod works on.',
       's1.d3': 'The daemon runs your argv when an event fires.',
       's1.d4': 'Adds a tab in the task workspace.',
       's1.d5': 'Runs on demand.',
       's1.d6': 'Adds an engine. See below.',
-      's1.p1': 'A plugin connects to Rove through one file, the manifest. Rove reads it, and from then on the plugin is ordinary argv that Rove knows when to launch: on a daemon event, on demand, or as a pane tab.',
-      's1.p2': 'No required SDK. Anything you can already script against your fleet, such as a <span class="mono">rove api</span> verb, a shell one-liner or a binary you wrote, is a plugin the moment a manifest sits beside it. The TypeScript SDK, <span class="mono">@sma1lboy/rove-plugin-sdk</span>, is optional.',
-      's2.h': 'First-party plugins',
-      's2.th1': 'Plugin', 's2.th2': 'Description',
-      's2.d1': 'Desktop or ntfy notification when an agent finishes a turn or needs input',
-      's2.d2': 'Start a task straight from a GitHub issue or pull request',
-      's2.d3': 'Copy chosen ignored files into every new worktree',
-      's2.d4': 'Pick a Linear issue with fzf and start a task on its branch',
-      's2.d5': 'A real Chromium rendered as terminal cells in a pane tab',
-      's2.d6': 'Open lazygit on the task worktree, in a terminal-tab pane',
-      's2.note': 'Install one with <span class="mono">rove plugin install &lt;plugin&gt;</span>. One repository holds all six, so the trailing segment selects one: that is what <span class="mono">owner/repo/subdir</span> is for. <span class="mono">rove plugin list</span> shows what is installed.',
-      's2.p1': 'These six ship as examples. Each is a workflow that does not belong in every install: a notification channel, two starting points from an issue tracker, a file-copy rule, a browser, a git UI.',
-      's2.p2': 'The <span class="mono">browser</span> and <span class="mono">lazygit</span> plugins arrive as <span class="mono">[[panes]]</span>: a terminal tab in the task workspace, running in the task\'s own worktree. Nothing about a pane is special-cased for them.',
+      's1.p1': 'A mod connects to Rove through one manifest file. It says which command Rove launches and when: on an event, on demand, or as a tab.',
+      's1.p2': 'No SDK needed. Any script or binary with a manifest next to it is a mod. The TypeScript SDK <span class="mono">@sma1lboy/rove-plugin-sdk</span> is optional.',
       's3.h': 'Engine contribution',
       's3.th1': 'Source', 's3.th2': 'Engines', 's3.th3': 'Offered',
-      's3.r1': 'Built in', 's3.r2': 'Contrib catalogue', 's3.r3': 'Plugin',
+      's3.r1': 'Built in', 's3.r2': 'Contrib catalogue', 's3.r3': 'Mod',
       's3.o1': 'Always', 's3.o2': 'Only if the binary is found on PATH', 's3.o3': 'Always, without the binary check',
-      's3.p1': 'A plugin can contribute an engine. An <span class="mono">[[engines]]</span> entry registers one with a display name, a launch command, a screen manifest and an identity. These are the same four things the built-in engines supply.',
-      's3.p2': 'One deliberate difference: the built-in contrib catalogue only offers an engine once it finds that engine\'s binary; a plugin engine is offered without the look-up. Installing the plugin is the opt-in.',
-      's3.p3': 'The screen manifest is what lets Rove read state off a terminal it has never seen: rules that map lines on screen to working, blocked, and the rest. The status marks in the sidebar come from exactly that.',
+      's3.p1': 'One <span class="mono">[[engines]]</span> entry registers an engine: display name, launch command, screen manifest and identity, the same as a built-in one.',
+      's3.p2': 'A mod\'s engine is offered as soon as it is installed, with no check that its binary exists.',
       's4.h': 'Manifest example',
-      's4.note': 'A complete <span class="mono">rove-plugin.toml</span> of nine lines. The first four are the whole requirement. Everything after the blank line is one optional contribution.',
-      's4.p1': 'Everything below the blank line is a contribution. Panes, events, actions and engines are each a table array, so a manifest may carry none, one, or all four.',
+      's4.note': 'A complete <span class="mono">rove-plugin.toml</span>. The first four lines are required; everything after the blank line is optional.',
       's4.p2': '<span class="mono">command</span> is argv, not a shell string. Rove launches it directly.',
-      'cat.h': 'Plugin catalogue',
-      'cat.p1': 'Discovery is not curated. Every public repository carrying the GitHub topic <span class="mono">rove-plugin</span> is on this list. The listing is a search.',
-      'cat.note': 'Stars, language and push date come from the GitHub API on page load. The six first-party plugins above are listed from this repository, because a subdirectory cannot carry a topic.',
-      'caut.h': 'Read the manifest before you install it. It is short by design and lists every command Rove will launch.',
-      'mk.disclaimer': "These are community repositories, listed automatically and reviewed by nobody. A plugin runs with your shell's privileges.",
-      'caut.p2': 'A plugin is not sandboxed and it is not inspected. Rove checks that a manifest parses, not what its commands do. Whatever your own commands can reach, such as your files, your keys and your network, it can reach too.',
+      'cat.h': 'Ready to install',
+      'cat.p1': 'The list is scanned once a day from every public repository with the GitHub topic <span class="mono">rove-plugin</span>.',
+      'caut.h': 'Read the manifest before you install.',
+      'mk.disclaimer': 'Nobody reviews a mod, it is not sandboxed, and it runs with your shell\'s privileges.',
       'mk.sortLabel': 'Sort by', 'mk.sortStars': 'Stars', 'mk.sortPushed': 'Recently pushed', 'mk.sortNewest': 'Newest',
-      'mk.filterPlaceholder': 'Filter plugins…',
-      'mk.offline': "Couldn't reach the GitHub API (usually rate limiting). Showing the first-party example plugins that ship in this repo.",
-      'mk.empty': 'No public repository carries the rove-plugin topic yet. Below are the first-party examples. The first community one listed here could be yours.',
+      'mk.filterPlaceholder': 'Search mods…',
+      'mk.offline': 'The list of mods could not be loaded. Reload the page to try again.',
       'mk.copy': 'Copy install command', 'mk.copied': 'Copied',
-      'mk.count': 'plugins', 'mk.count1': 'plugin', 'mk.none': 'No plugins match that filter.',
-      'mk.firstParty': 'First party', 'mk.stars': 'stars',
-      'det.back': '← All plugins',
+      'mk.count': 'mods', 'mk.count1': 'mod', 'mk.none': 'No mods match that filter.',
+      'mk.firstParty': 'By Rove', 'mk.stars': 'stars',
+      'det.back': '← All mods',
       'det.pushed': 'Pushed',
       'det.viewGithub': 'View on GitHub',
       'det.readmeLoading': 'Loading README…',
-      'det.readmeFail': "Couldn't load this plugin's README.",
-      'pub.title': 'Publish a plugin',
-      'pub.s1': '<b>Put a manifest in a public repository.</b> A <span class="mono">rove-plugin.toml</span> at the repo root, or in a subdirectory if you keep several plugins in one repo.',
+      'det.readmeFail': "Couldn't load this mod's README.",
+      'pub.title': 'Publish a mod',
+      'pub.s1': '<b>Put a manifest in a public repository.</b> A <span class="mono">rove-plugin.toml</span> at the repo root, or in a subdirectory if you keep several mods in one repo.',
       'pub.s2': '<b>Add the GitHub topic <span class="mono">rove-plugin</span>.</b> On the repository page, open the gear next to About, then Topics.',
-      'pub.s3': '<b>Done.</b> It appears in the catalogue above on the next load, and anyone can run <span class="mono">rove plugin install you/your-repo</span>.',
-      'pub.p1': 'Publishing is three steps because there is nothing to publish to. There is no submission form, no review queue and no registry. The catalogue above is a search that runs in your browser, so the only thing that lists a plugin is the topic on your own repository.',
-      'pub.p2': 'The plugin authoring guide at <a href="https://docs.rove.run/plugins/authoring">docs.rove.run</a> has the event catalogue, the environment contract, and the placement rules a pane can ask for.',
-      'pub.p3': 'A plugin you publish is read by strangers with your commands in their hands. Keep the manifest legible, and name the commands it launches in the README beside it.',
-      'footer.plugins': 'Plugins', 'footer.themesLink': 'Themes', 'footer.changelog': 'Changelog', 'footer.docs': 'Docs', 'footer.keybindings': 'Keybindings',
+      'pub.s3': '<b>That is all.</b> After the next daily scan it shows up above, and anyone can run <span class="mono">rove plugin install you/your-repo</span>.',
+      'pub.p1': 'No submission form, no review, no registry. The topic on your repository is the only thing that lists a mod.',
+      'pub.p2': 'The event catalogue and pane rules are at <a href="https://docs.rove.run/plugins/authoring">docs.rove.run</a>',
+      'footer.plugins': 'Mods', 'footer.themesLink': 'Themes', 'footer.changelog': 'Changelog', 'footer.docs': 'Docs', 'footer.keybindings': 'Keybindings',
       'ga.copyright': '© 2026 Sma1lboy. MIT license.',
     };
     var dicts = { en: en, zh: zh };
@@ -520,8 +487,9 @@ command = [<span class="k">"lazygit"</span>]   <span class="c"># cwd = the task 
 
 </script>
 
-<!-- marketplace list + plugin detail view (needs ROVE_I18N above) -->
+<!-- marketplace list + mod detail view (needs ROVE_I18N above) -->
 <script src="/dots.js" defer></script>
+<script src="/market-fx.js"></script>
 <script src="marketplace.js"></script>
 <script src="/copy.js" defer></script>
 <script src="/version.js" defer></script>

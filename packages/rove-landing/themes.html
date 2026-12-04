@@ -20,6 +20,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/themes.css">
+<link rel="stylesheet" href="/market.css">
 </head>
 <body>
 <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
@@ -34,7 +35,7 @@
     <span class="spacer"></span>
     <nav aria-label="Primary">
       <a href="https://docs.rove.run" data-i18n="nav.docs">Docs</a>
-      <a href="/plugins" data-i18n="nav.plugins">Plugins</a>
+      <a href="/plugins" data-i18n="nav.plugins">Mods</a>
       <a href="/themes" aria-current="page" data-i18n="nav.themes">Themes</a>
       <a href="/changelog" data-i18n="nav.changelog">Changelog</a>
       <a href="https://github.com/Sma1lboy/rove" target="_blank" rel="noopener">GitHub <span class="stars">★<span id="starCount">–</span></span></a>
@@ -44,11 +45,10 @@
 
   <main id="main">
 
-  <section class="hero dotfield">
+  <section class="hero mk-hero" data-glow>
     <div class="hero-l">
-      <i class="glyph is-page" data-glyph="swatches"></i>
-      <h1 data-i18n-html="head.title">Three in the box, <span class="acc">ten more</span> a command away.</h1>
-      <p class="lede" data-i18n-html="head.lede">Every panel below is drawn from a real theme file, the same JSON Rove loads at boot, not a screenshot someone re-tinted by hand. Pick one of the three bundled ones in <code>Settings → General → Theme</code>, install any of the rest with one command, or write your own. A theme is one JSON file, and there is no registry to get into.</p>
+      <h1 data-i18n-html="head.title">Give Rove <span class="acc">another look</span></h1>
+      <p class="lede" data-i18n="head.lede">An appearance package redraws the whole interface; a colour theme changes only the colours. Install with one command, or have your agent make one.</p>
 
       <button id="copyBtn" class="copy" type="button" aria-label="Copy the install command">
         <span class="cmd">rove theme add &lt;raw-url&gt;</span>
@@ -59,6 +59,39 @@
         <button class="alt" type="button" data-cmd="rove theme add ./my-theme.json --name darkside">rove theme add ./my-theme.json --name darkside</button>
         <button class="alt" type="button" data-cmd="rove theme remove darkside">rove theme remove darkside</button>
       </p>
+    </div>
+    <canvas class="mk-sculpt" data-fx data-text="[ looks ]" aria-hidden="true"></canvas>
+  </section>
+
+  <section class="note wide" id="looks">
+    <h2 data-i18n="looks.h">Appearance packages: the whole interface, redrawn</h2>
+    <div class="fig-col">
+      <p class="intro" data-i18n="looks.sub">An appearance package brings its own layout and components. It applies in the web client; the terminal uses its colours only.</p>
+      <h3 class="sub" data-i18n="looks.say.h">Made from one sentence</h3>
+      <p class="intro" data-i18n="looks.say.p">An agent wrote these two on the spot from the sentence on each card. There is no package to install.</p>
+      <div class="look-grid">
+        <article class="mk-card look-card" data-glow>
+          <button class="mk-art look-art" type="button" data-zoom="/assets/look-broadsheet.webp" aria-labelledby="lk-broadsheet"><img src="/assets/look-broadsheet.webp" alt="" loading="lazy" decoding="async"></button>
+          <div class="mk-body">
+            <h3 class="tc-name" id="lk-broadsheet" data-i18n="looks.n.broadsheet">Broadsheet</h3>
+            <p class="tc-note" data-i18n="looks.c.broadsheet">A masthead, a session index with leader dots, a headline and a Stop Press column.</p>
+            <p class="mk-say" data-i18n="looks.s.broadsheet">Make Rove look like an old newspaper.</p>
+          </div>
+        </article>
+        <article class="mk-card look-card" data-glow>
+          <button class="mk-art look-art" type="button" data-zoom="/assets/look-cyberpunk.webp" aria-labelledby="lk-cyberpunk"><img src="/assets/look-cyberpunk.webp" alt="" loading="lazy" decoding="async"></button>
+          <div class="mk-body">
+            <h3 class="tc-name" id="lk-cyberpunk" data-i18n="looks.n.cyberpunk">Cyberpunk</h3>
+            <p class="tc-note" data-i18n="looks.c.cyberpunk">A status bar on top, and every session becomes a two-line card.</p>
+            <p class="mk-say" data-i18n="looks.s.cyberpunk">Make Rove look cyberpunk.</p>
+          </div>
+        </article>
+      </div>
+      <div id="packages" hidden>
+        <h3 class="sub" data-i18n="looks.inst.h">Ready to install with one command</h3>
+        <p class="intro" data-i18n-html="looks.inst.p">Copy the command on a card and run it, or install one under <code>Settings → Appearance → Theme</code> in the web client.</p>
+        <div class="look-grid" id="pkgGrid"></div>
+      </div>
     </div>
   </section>
 
@@ -454,15 +487,6 @@
     </div>
   </section>
 
-  <section class="note wide" id="packages" hidden>
-    <h2 data-i18n="sec.packages">Theme packages</h2>
-    <div class="fig-col">
-      <p class="intro" data-i18n-html="pkg.body">A theme package is a theme in a folder that also brings layout and its own components for the web client: session rows, the right panel. The terminal draws its colours. Copy the command and run it, or pick one under <code>Settings → Appearance → Theme</code> in the web client, where a click installs it.</p>
-      <p class="cmd-line mono">rove theme add https://rove.run/<wbr>themes/<wbr><b data-i18n="themes.slot">&lt;name></b>.package.json</p>
-      <div class="grid" id="pkgGrid"></div>
-    </div>
-  </section>
-
   <section class="note">
     <h2 data-i18n="slots.h">Where a slot lands</h2>
     <div class="fig-col">
@@ -551,7 +575,7 @@
   <footer>
     <a href="https://github.com/Sma1lboy/rove" target="_blank" rel="noopener">GitHub</a>
     <a href="https://www.npmjs.com/package/@sma1lboy/rove" target="_blank" rel="noopener">npm</a>
-    <a href="/plugins" data-i18n="footer.plugins">Plugins</a>
+    <a href="/plugins" data-i18n="footer.plugins">Mods</a>
     <a href="/changelog" data-i18n="footer.changelog">Changelog</a>
     <a href="https://docs.rove.run/rove/themes" data-i18n="footer.themedocs">Theme docs</a>
     <a href="https://docs.rove.run/rove/keybindings" data-i18n="footer.keybindings">Keybindings</a>
@@ -562,7 +586,9 @@
 </div>
 
 <script src="/dots.js" defer></script>
+<dialog id="zoom"><img alt=""></dialog>
 <script src="/themes.js"></script>
+<script src="/market-fx.js"></script>
 <script src="/copy.js" defer></script>
 <script src="/version.js" defer></script>
 </body>
