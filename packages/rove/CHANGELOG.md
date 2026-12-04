@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.9.320
+
+### Patch Changes
+
+- [#2768](https://github.com/Sma1lboy/rove/pull/2768) [`f72b724`](https://github.com/Sma1lboy/rove/commit/f72b724eb2d9eb6d730d6040e90e5a4343a1a420) **web · daemon** Start session with a repo that is not on this computer no longer holds the composer while it clones: the session waits under Starting with git's progress, starts by itself with the first message once the clone is done, and a failed clone stays with a short cause over git's output, Retry and Remove. Remove stops the clone and leaves no folder behind, and a daemon restart picks an unfinished clone up again. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2760](https://github.com/Sma1lboy/rove/pull/2760) [`f54427e`](https://github.com/Sma1lboy/rove/commit/f54427e4d2ba4b335ec9288aeb8c7e11bfa277ed) **web · daemon** Start session in a new E2B sandbox, or with a clone on another machine, no longer holds the composer: the session waits under Starting with each step on its page, turns into the session when it is ready, and a failed start stays with the reason, Retry and Remove. The daemon keeps these rows, so a reload shows them. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2762](https://github.com/Sma1lboy/rove/pull/2762) [`6540558`](https://github.com/Sma1lboy/rove/commit/6540558e880590e38072f1159ea788cdd2e72f95) **web** Settings → Appearance → Monospace font has a menu of fonts that come with Rove: JetBrains Mono (the default), Fira Code and Maple Mono. They work without being installed on the device; you can still type any installed font. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2748](https://github.com/Sma1lboy/rove/pull/2748) [`efbd39c`](https://github.com/Sma1lboy/rove/commit/efbd39cbf8606b48528a72cbd0109857311385b5) **web** A repo whose name starts with a dot, like `.dotfiles`, can be cloned from the new-session page. It was refused with "folder must be one plain directory name". — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2772](https://github.com/Sma1lboy/rove/pull/2772) [`6b6c205`](https://github.com/Sma1lboy/rove/commit/6b6c2059a3a160980ce73786f3cd32a708542964) **web** On a computer, New session's folder, engine and model buttons sit above the message box like on a phone, and the box floats on a soft shadow. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2764](https://github.com/Sma1lboy/rove/pull/2764) [`c147401`](https://github.com/Sma1lboy/rove/commit/c1474017dd7ca683f4910e16773482bd2e6ea17b) **tui** Diff review: a line with a note, a selected range and the cursor line are tinted over the line's own colour, so the code and the line number stay readable. They were filled with a near-solid yellow or accent block. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2757](https://github.com/Sma1lboy/rove/pull/2757) [`ec15fe4`](https://github.com/Sma1lboy/rove/commit/ec15fe48ef8f49f0249180b55bf610d4aa4b0760) **web · cli · daemon** An E2B sandbox opened with a session belongs to that session. Deleting or archiving it closes the sandbox, and the web asks first, saying what is lost. Other sessions working in the sandbox no longer keep it open, and deleting or archiving them leaves it running. A session whose machine is already gone can be removed; it failed with "no machine named …". — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2753](https://github.com/Sma1lboy/rove/pull/2753) [`8dac7d6`](https://github.com/Sma1lboy/rove/commit/8dac7d6ad578b7991f8b9ae9fa4c66796ae641c7) **web** Starting a session in a new E2B sandbox on a repo that is not on this computer (typed as `owner/name` or a URL) works. It failed with "repo must be an absolute path", after cloning the repo here for nothing; the sandbox now fetches it itself. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2761](https://github.com/Sma1lboy/rove/pull/2761) [`3815903`](https://github.com/Sma1lboy/rove/commit/3815903930bb6b8ca8155de68747fc34cf1ae792) **web** A sandbox that stopped answering (powered off from inside, hung) reads "stuck" in the new-session machine menu and can be clicked: it opens Machines, which now says the sandbox does not answer and offers to close it. It was a greyed "offline" row with nothing to do. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2770](https://github.com/Sma1lboy/rove/pull/2770) [`6cf595b`](https://github.com/Sma1lboy/rove/commit/6cf595be4476de2234a2882aaeb05aae7504ea6f) **web** A terminal that cannot use WebGL no longer draws block art with gaps and offset backgrounds after Rove was updated under an open page: the Canvas renderer now ships with the terminal instead of loading on demand. Export Diagnostics now says when a terminal fell back to another renderer. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2769](https://github.com/Sma1lboy/rove/pull/2769) [`3618965`](https://github.com/Sma1lboy/rove/commit/3618965f1e658deb7392266051e15e95b4f0dd39) **web** Settings → Appearance → Fonts has the options an editor has: terminal font weight, line height, letter spacing, cursor shape and blinking, and a switch for ligatures in diffs and code. Each one applies to open terminals at once. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2763](https://github.com/Sma1lboy/rove/pull/2763) [`4ce6f82`](https://github.com/Sma1lboy/rove/commit/4ce6f825ae11e8ebdd4b05f44441e4754ac9283e) **web** While an update installs, the Update page shows which of three steps it is on (fetching the installer, installing the package, checking the new version) with the installer's output folded under it. After Restart Rove, the "what's new" dialog now appears on the reloaded page instead of being lost in the reload. In a dialog with a long body, such as the update prompt, the buttons keep a gap from the text scrolling above them. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2749](https://github.com/Sma1lboy/rove/pull/2749) [`53d4dcf`](https://github.com/Sma1lboy/rove/commit/53d4dcf628b029d3cdf95e1ddc00a064fb7c34db) **web** The Accounts, Messaging and Devices tabs on the Connectors page sit in one framed switcher instead of loose labels over a rule. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2750](https://github.com/Sma1lboy/rove/pull/2750) [`5649107`](https://github.com/Sma1lboy/rove/commit/564910718ebb81333a5b1f4b3d30f4ecc0faf791) **web** On the Connectors page the machines list moved to the Devices tab, next to pairing. GitHub and E2B sit together on Accounts with no headings between them, and the tabs no longer show counts. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2765](https://github.com/Sma1lboy/rove/pull/2765) [`59f28b1`](https://github.com/Sma1lboy/rove/commit/59f28b199f961eca2047f3961b56a80551b1997d) **web** Menus, dialogs, Settings, popovers and the folded session list that slides out now have the same background as the open session list, instead of a darker one. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2752](https://github.com/Sma1lboy/rove/pull/2752) [`fd5d2c6`](https://github.com/Sma1lboy/rove/commit/fd5d2c6d0c99d04d5f43a65fd7d7e47afeff2ff4) **web** An inbox token's card has an Open link to the session holding its messages, and its times are short ("Dec 3, 11:57 PM", full time on hover) with the last five deliveries listed. Open on a chat app's card now leaves the Connectors page for the session instead of selecting it behind the page. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2771](https://github.com/Sma1lboy/rove/pull/2771) [`97b0887`](https://github.com/Sma1lboy/rove/commit/97b08874e7d4fb6487c2b2e9052027ae6b396893) **web** Text links that act are now buttons, with a small size in dense strips (the stack strip, diff toolbar, Files panel). Labels lose their `[ … ]` brackets. Compare engines is a row of the engine menu, and the Issues page switches source with the same framed tabs as Connectors. The welcome page drops the workspace check and the shortcut hint, frames its checks in one list and offers each connector as a one-phrase button with an icon. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2773](https://github.com/Sma1lboy/rove/pull/2773) [`b1ec74f`](https://github.com/Sma1lboy/rove/commit/b1ec74f4a4f11e90b88cfe4da2dc8f9c1e7cb51f) **web** Settings opens as a page on a wide window: the section list and search sit where the session list was and the settings fill the workspace. Back to sessions, Esc, or picking a session returns you. Phones keep the full-screen settings. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2766](https://github.com/Sma1lboy/rove/pull/2766) [`35e3a1d`](https://github.com/Sma1lboy/rove/commit/35e3a1ddb2e063b19b8e0e8885f76879d14d63a0) **tui** Worktrees page: repository and worktree paths under your home folder are shown as `~/…`, as Settings and New session already do. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.319
 
 ### Patch Changes
