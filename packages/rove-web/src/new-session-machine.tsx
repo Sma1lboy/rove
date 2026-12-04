@@ -141,6 +141,14 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
     if (!machine || !remoteList.loaded || machine !== seed.machine) return
     setPick((now) => now ?? seedRemotePick(seed.repo, remoteList.repos))
   }, [remoteList.loaded])
+  const listed = lastReply(model, "machines.list") !== undefined
+  const gone = machine !== "" && listed && !machines.some((m) => m.alias === machine)
+  useEffect(() => {
+    if (!gone) return
+    setMachine("")
+    setPick(null)
+    setBase("")
+  }, [gone])
   return {
     machines,
     machine,
