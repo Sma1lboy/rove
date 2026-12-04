@@ -1,0 +1,34 @@
+# Mods
+
+A `[mod]` is a long-lived process that draws native UI **element trees** simultaneously in both the TUI and web client. Pick a mod over `[[pages]]` whenever your UI must work in the browser too.
+
+```ts
+import { Box, Button, Text, runMod } from "@sma1lboy/rove-plugin-sdk"
+
+const mod = runMod()
+let count = 0
+function draw(): void {
+  mod.pane("main", "Counter", Box({
+    direction: "row",
+    gap: 2,
+    children: [
+      Text({ text: `Count: ${count}`, bold: true }),
+      Button({ key: "inc", label: "+1", tone: "success", onPress: () => { count++; draw() } }),
+    ],
+  }))
+}
+draw()
+```
+
+Call `mod.pane(id, title, tree)` to draw or update, `mod.close(id)` to close, and `mod.on(event, fn)` to receive plugin events. While any pane is open, the mod appears in the sidebar rail under its manifest `name`.
+
+| Element | Props |
+|---|---|
+| `box` | `direction` (`row`/`column`), `gap`, `padding` (`0`–`3`), `border`, `grow`, `tint`, `children` |
+| `text` | `text`, `tone`, `bold`, `small`, `chip` |
+| `button` | `key` (unique), `label` (≤40 chars), `tone` |
+| `input` | `key` (unique), `placeholder`, `value` (Enter submits and clears) |
+
+- **Limits:** max 8 panes per mod, max 400 elements per tree, max depth 12. Invalid trees keep the last valid frame and log errors to `rove plugin log <id>`.
+- **Raw stdio protocol (any language):** write JSON lines to stdout (`pane`, `close`, `subscribe`), read JSON lines from stdin (`press`, `submit`, `event`), and log diagnostics to stderr.
+- **Lifecycle:** crashed mods restart with 1 s–30 s backoff; saving the entry file named in `command` reloads the mod within a second.

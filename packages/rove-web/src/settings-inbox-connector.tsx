@@ -256,7 +256,7 @@ function TokenCard({ row, onRevoke }: { row: TokenRow; onRevoke: () => Promise<v
     row.expiresAt ? c("inboxExpires", { date: when(row.expiresAt) }) : "",
   ].filter(Boolean)
   return (
-    <div className={`${bentoCardClass()} self-start`}>
+    <div className={bentoCardClass()}>
       <div className={CARD_HEAD}>
         <span className={CARD_HEAD_TITLE}>
           <span className="flex min-w-0 flex-col gap-0.5">

@@ -42,44 +42,236 @@ const MODULES = [
         title: "Getting started",
         pages: [
           ["QUICKSTART.md", "rove/quick-start"],
-          ["CONCEPTS.md", "rove/concepts"],
-          ["TUI.md", "rove/tui"],
-          ["KEYBINDINGS.md", "rove/keybindings"],
+          {
+            title: "Concepts",
+            pages: [
+              ["CONCEPTS.md", "rove/concepts"],
+              ["CONCEPTS-PROCESSES.md", "rove/concepts/processes"],
+              ["GLOSSARY.md", "rove/concepts/glossary"],
+            ],
+          },
         ],
       },
       {
-        title: "Using Rove",
+        title: "Sessions",
         pages: [
-          ["CLI.md", "rove/cli"],
-          ["CONFIGURATION.md", "rove/configuration"],
-          ["ENGINES.md", "rove/engines"],
-          ["WORKTREES.md", "rove/worktrees"],
-          ["MACHINES.md", "rove/machines"],
+          {
+            title: "The TUI",
+            pages: [
+              ["TUI.md", "rove/tui"],
+              ["TUI-STATUS.md", "rove/tui/status"],
+              ["TUI-SESSIONS.md", "rove/tui/sessions"],
+              ["TUI-INBOX.md", "rove/tui/inbox"],
+              ["TUI-FILES.md", "rove/tui/files"],
+              ["TUI-TABS.md", "rove/tui/tabs"],
+              ["TUI-PAGES.md", "rove/tui/pages"],
+              ["TUI-SETTINGS.md", "rove/tui/settings"],
+            ],
+          },
+          {
+            title: "Sessions that survive",
+            pages: [
+              ["SESSIONS.md", "rove/sessions"],
+              ["SESSIONS-DETACH.md", "rove/sessions/detach"],
+              ["SESSIONS-RESUME.md", "rove/sessions/resume"],
+            ],
+          },
+          {
+            title: "Worktrees",
+            pages: [
+              ["WORKTREES.md", "rove/worktrees"],
+              ["WORKTREES-FORK.md", "rove/worktrees/fork"],
+              ["WORKTREES-LAND.md", "rove/worktrees/land"],
+              ["WORKTREES-REMOVE.md", "rove/worktrees/remove"],
+              ["WORKTREES-CHECKPOINTS.md", "rove/worktrees/checkpoints"],
+              ["WORKTREES-LAYERFS.md", "rove/worktrees/layerfs"],
+            ],
+          },
+          {
+            title: "Engines",
+            pages: [
+              ["ENGINES.md", "rove/engines"],
+              ["ENGINES-PICKING.md", "rove/engines/picking"],
+              ["ENGINES-ACTIVITY.md", "rove/engines/activity"],
+              ["ENGINES-RESUME.md", "rove/engines/resume"],
+              ["ENGINES-CUSTOM.md", "rove/engines/custom"],
+            ],
+          },
+        ],
+      },
+      {
+        title: "Review and browser",
+        pages: [
+          {
+            title: "Diff review",
+            pages: [
+              ["REVIEW.md", "rove/review"],
+              ["REVIEW-PR-CHECKS.md", "rove/review/pr-checks"],
+              ["REVIEW-AUTO-FIX-CI.md", "rove/review/auto-fix-ci"],
+              ["REVIEW-QUEUE.md", "rove/review/queue"],
+              ["REVIEW-TUI.md", "rove/review/tui"],
+            ],
+          },
+          {
+            title: "Side-panel browser",
+            pages: [
+              ["BROWSER.md", "rove/browser"],
+              ["BROWSER-DEV-SERVERS.md", "rove/browser/dev-servers"],
+              ["BROWSER-MARKUP.md", "rove/browser/markup"],
+              ["BROWSER-PREVIEW.md", "rove/browser/preview"],
+              ["BROWSER-AGENT.md", "rove/browser/agent"],
+            ],
+          },
+        ],
+      },
+      {
+        title: "Automation",
+        pages: [
+          {
+            title: "Routines",
+            pages: [
+              ["ROUTINES.md", "rove/routines"],
+              ["ROUTINES-SCHEDULE.md", "rove/routines/schedule"],
+              ["ROUTINES-PRECHECK.md", "rove/routines/precheck"],
+              ["ROUTINES-SCRIPT.md", "rove/routines/script"],
+              ["ROUTINES-REPORTS.md", "rove/routines/reports"],
+              ["ROUTINES-SESSIONS.md", "rove/routines/sessions"],
+              ["ROUTINES-EVENTS.md", "rove/routines/events"],
+              ["ROUTINES-INBOX.md", "rove/routines/inbox"],
+            ],
+          },
+          {
+            title: "Orchestrating agents",
+            pages: [
+              ["ORCHESTRATION.md", "rove/orchestration"],
+              ["ORCHESTRATION-FAN-OUT.md", "rove/orchestration/fan-out"],
+              ["ORCHESTRATION-REPORTS.md", "rove/orchestration/reports"],
+              ["ORCHESTRATION-BATCH.md", "rove/orchestration/batch"],
+            ],
+          },
+          ["WORK-TRACKING.md", "rove/work-tracking"],
+        ],
+      },
+      {
+        title: "Clients",
+        pages: [
+          {
+            title: "Web client",
+            pages: [
+              ["WEB.md", "rove/web"],
+              ["WEB-DICTATION.md", "rove/web/dictation"],
+              ["WEB-SECURITY.md", "rove/web/security"],
+              ["WEB-PHONE.md", "rove/web/phone"],
+            ],
+          },
+          {
+            title: "Desktop app",
+            pages: [
+              ["DESKTOP.md", "rove/desktop"],
+              ["DESKTOP-SHORTCUTS.md", "rove/desktop/shortcuts"],
+              ["DESKTOP-DIAGNOSTICS.md", "rove/desktop/diagnostics"],
+              ["DESKTOP-BUILD.md", "rove/desktop/build"],
+            ],
+          },
           ["IOS.md", "rove/ios"],
           ["ANDROID.md", "rove/android"],
-          ["WEB.md", "rove/web"],
-          ["DESKTOP.md", "rove/desktop"],
-          ["REVIEW.md", "rove/review"],
-          ["BROWSER.md", "rove/browser"],
-          ["WEIXIN.md", "rove/weixin"],
-          ["LARK.md", "rove/lark"],
-          ["themes.md", "rove/themes"],
-          ["SESSIONS.md", "rove/sessions"],
+          {
+            title: "Machines",
+            pages: [
+              ["MACHINES.md", "rove/machines"],
+              ["MACHINES-RUN.md", "rove/machines/run"],
+              ["MACHINES-WORKSPACE.md", "rove/machines/workspace"],
+              ["MACHINES-TUNNEL.md", "rove/machines/reverse-tunnel"],
+              ["MACHINES-SANDBOX.md", "rove/machines/e2b"],
+              ["MACHINES-WINDOWS.md", "rove/machines/windows"],
+            ],
+          },
         ],
       },
       {
-        title: "Automating",
+        title: "Connectors",
         pages: [
-          ["ORCHESTRATION.md", "rove/orchestration"],
-          ["ROUTINES.md", "rove/routines"],
-          ["API.md", "rove/api"],
-          ["WORK-TRACKING.md", "rove/work-tracking"],
+          {
+            title: "WeChat (微信)",
+            pages: [
+              ["WEIXIN.md", "rove/weixin"],
+              ["WEIXIN-COMMANDS.md", "rove/weixin/commands"],
+              ["WEIXIN-PUSH.md", "rove/weixin/push"],
+            ],
+          },
+          ["LARK.md", "rove/lark"],
+        ],
+      },
+      {
+        title: "Customize",
+        pages: [
+          {
+            title: "Themes",
+            pages: [
+              ["themes.md", "rove/themes"],
+              ["THEME-PACKAGES.md", "rove/themes/packages"],
+              ["THEME-IMPORT.md", "rove/themes/import"],
+            ],
+          },
+          {
+            title: "Configuration",
+            pages: [
+              ["CONFIGURATION.md", "rove/configuration"],
+              ["CONFIGURATION-REFERENCE.md", "rove/configuration/settings"],
+              ["CONFIGURATION-NOTIFICATIONS.md", "rove/configuration/notifications"],
+              ["CONFIGURATION-INTEGRATIONS.md", "rove/configuration/integrations"],
+            ],
+          },
+          {
+            title: "Keybindings",
+            pages: [
+              ["KEYBINDINGS.md", "rove/keybindings"],
+              ["KEYBINDINGS-PANES.md", "rove/keybindings/panes"],
+              ["KEYBINDINGS-DESKTOP.md", "rove/keybindings/desktop"],
+              ["KEYBINDINGS-CUSTOM.md", "rove/keybindings/customizing"],
+            ],
+          },
+        ],
+      },
+      {
+        title: "Reference",
+        pages: [
+          {
+            title: "CLI",
+            pages: [
+              ["CLI.md", "rove/cli"],
+              ["CLI-COMMANDS.md", "rove/cli/commands"],
+              ["CLI-DAEMON.md", "rove/cli/daemon"],
+            ],
+          },
+          {
+            title: "rove api",
+            pages: [
+              ["API.md", "rove/api"],
+              ["API-CONTRACT.md", "rove/api/contract"],
+              ["API-READ.md", "rove/api/read"],
+              ["API-CREATE.md", "rove/api/create"],
+              ["API-DRIVE.md", "rove/api/drive"],
+              ["API-LIFECYCLE.md", "rove/api/lifecycle"],
+              ["API-TRACKING.md", "rove/api/tracking"],
+            ],
+          },
         ],
       },
       {
         title: "Help",
         pages: [
-          ["TROUBLESHOOTING.md", "rove/troubleshooting"],
+          {
+            title: "Troubleshooting",
+            pages: [
+              ["TROUBLESHOOTING.md", "rove/troubleshooting"],
+              ["TROUBLESHOOTING-INSTALL.md", "rove/troubleshooting/install"],
+              ["TROUBLESHOOTING-WINDOWS.md", "rove/troubleshooting/windows"],
+              ["TROUBLESHOOTING-DAEMON.md", "rove/troubleshooting/daemon"],
+              ["TROUBLESHOOTING-SESSIONS.md", "rove/troubleshooting/sessions"],
+              ["TROUBLESHOOTING-TERMINAL.md", "rove/troubleshooting/terminal"],
+            ],
+          },
           ["PRIVACY.md", "rove/privacy"],
         ],
       },
@@ -99,12 +291,23 @@ const MODULES = [
     sections: [
       {
         title: "Finding plugins",
-        pages: [["PLUGIN-DIRECTORY.md", "plugins/directory"]],
+        pages: [
+          ["PLUGIN-DIRECTORY.md", "plugins/directory"],
+        ],
       },
       {
         title: "Plugin development",
         pages: [
-          ["PLUGIN-AUTHORING.md", "plugins/authoring"],
+          {
+            title: "Authoring",
+            pages: [
+              ["PLUGIN-AUTHORING.md", "plugins/authoring"],
+              ["PLUGIN-MANIFEST.md", "plugins/authoring/manifest"],
+              ["PLUGIN-CALLBACKS.md", "plugins/authoring/events"],
+              ["PLUGIN-UI.md", "plugins/authoring/ui"],
+              ["PLUGIN-MODS.md", "plugins/authoring/mods"],
+            ],
+          },
           ["PLUGIN-EVENTS.md", "plugins/events"],
           ["PLUGIN-SDK.md", "plugins/sdk"],
         ],
@@ -115,7 +318,10 @@ const MODULES = [
 
 const SECTIONS = MODULES.flatMap((m) => m.sections)
 
-const PAGES = new Map(SECTIONS.flatMap((section) => section.pages))
+const isFolder = (entry) => !Array.isArray(entry)
+const PAGES = new Map(SECTIONS.flatMap((section) => section.pages.flatMap((e) => (isFolder(e) ? e.pages : [e]))))
+const FOLDER_INDEX_SLUGS = new Set(SECTIONS.flatMap((s) => s.pages.filter(isFolder).map((f) => f.pages[0][1])))
+const outFile = (slug) => join(docsOutDir, FOLDER_INDEX_SLUGS.has(slug) ? `${slug}/index.mdx` : `${slug}.mdx`)
 
 const PAGE_BY_LOWER_NAME = new Map([...PAGES].map(([name, slug]) => [name.toLowerCase(), slug]))
 
@@ -235,9 +441,9 @@ for (const [sourceFile, slug] of PAGES) {
     quickStart = page
     if (modified) lastModifiedByPath["/"] = modified
   }
-  await mkdir(dirname(join(docsOutDir, `${slug}.mdx`)), { recursive: true })
-  await writeFile(join(docsOutDir, `${slug}.mdx`), page, "utf8")
-  console.log(`synced docs/${sourceFile} → content/docs/${slug}.mdx`)
+  await mkdir(dirname(outFile(slug)), { recursive: true })
+  await writeFile(outFile(slug), page, "utf8")
+  console.log(`synced docs/${sourceFile} → content/docs/${slug}`)
 }
 
 await writeFile(join(docsOutDir, "index.mdx"), quickStart, "utf8")
@@ -250,8 +456,14 @@ for (const module of MODULES) {
     root: true,
     pages: module.sections.flatMap((section) => [
       `---${section.title}---`,
-      ...section.pages.map(([, slug]) => slug.slice(module.dir.length + 1)),
+      ...section.pages.map((e) => (isFolder(e) ? e.pages[0][1] : e[1]).slice(module.dir.length + 1)),
     ]),
+  }
+  for (const folder of module.sections.flatMap((s) => s.pages.filter(isFolder))) {
+    const [[, indexSlug], ...children] = folder.pages
+    const folderMeta = { title: folder.title, pages: children.map(([, slug]) => slug.slice(indexSlug.length + 1)) }
+    await mkdir(join(docsOutDir, indexSlug), { recursive: true })
+    await writeFile(join(docsOutDir, indexSlug, "meta.json"), `${JSON.stringify(folderMeta, null, 2)}\n`, "utf8")
   }
   await mkdir(join(docsOutDir, module.dir), { recursive: true })
   await writeFile(join(docsOutDir, module.dir, "meta.json"), `${JSON.stringify(meta, null, 2)}\n`, "utf8")

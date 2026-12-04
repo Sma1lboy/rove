@@ -121,7 +121,7 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
   }
 
   return (
-    <div className={`${bentoCardClass()} self-start`}>
+    <div className={bentoCardClass()}>
       <div className={CARD_HEAD}>
         <span className={CARD_HEAD_TITLE}>
           <ChatMark id={row.id} />

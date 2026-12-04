@@ -1,0 +1,47 @@
+# Custom engines, Claude plugin and per-repo init
+
+## Custom engines
+
+Built-in engines are `claude`, `codex`, `bob`, `copilot`, `kimi`, `pi`, and `omp` (plus 15 shipped contrib engines detected on `PATH`). Add any other CLI in **Settings → Engines → + Add engine** or in `state.json`:
+
+```json
+{
+  "customEngineIds": ["aider"],
+  "engineCommand.aider": "aider --model sonnet",
+  "engineName.aider": "Aider",
+  "engineProtocol.aider": "claude"
+}
+```
+
+Use lowercase slugs (`a-z`, `0-9`, `-`, `_`) for ids. Set `engineProtocol.<id>` to a built-in engine id (`claude`, `codex`, `bob`, `copilot`, `kimi`, `pi`, `omp`) or `"acp"` to borrow its transcript, trust, and activity adapter; omit it for generic launch-only mode. See [Engines](./ENGINES.md).
+
+## Claude Code plugin
+
+Use either Rove's default settings hooks or the Claude Code plugin, not both:
+
+- **Default:** Rove writes activity hooks into `~/.claude/settings.json` (or `<CLAUDE_CONFIG_DIR>/settings.json`) and installs the skill with `rove skill install`.
+- **Claude Code plugin:** Bundles hooks and skill together with no `PATH` dependency:
+
+```text
+/plugin marketplace add Sma1lboy/rove
+/plugin install rove@rove
+```
+
+If you used Rove before installing the plugin, remove the duplicate settings hooks once:
+
+```bash
+rove hook cleanup
+```
+
+Also delete any older `~/.claude/skills/rove` copy so only the plugin's skill remains. Disabling the plugin automatically restores settings-managed hooks on the next Rove launch.
+
+## Per-repo init
+
+**`.rove/init.sh` runs automatically under your account when you create a worktree in that repository.** Inspect it before opening an untrusted repo.
+
+Commit these optional files under `<repo>/.rove/` (they override `rove repo set`):
+
+- **`.rove/init.sh`:** Runs once in each new worktree before the engine starts (for example `bun install`).
+- **`.rove/init-prompt.md`:** Sent as the engine's first message (must be non-empty).
+- **`.rove/teardown.sh`:** Best-effort cleanup (60-second limit) run right before Rove removes a worktree.
+- **`.rove/pr-instructions.md`:** Prompt template for the PR action (`{{branch}}`, `{{targetBranch}}`, `{{dirtyCountSentence}}`, `{{upstreamSentence}}`).

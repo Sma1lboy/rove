@@ -1,0 +1,83 @@
+# Pick an engine
+
+Choose an engine on the New session page or press `v` on a sidebar row. New sessions default to your last-picked engine, then Settings → Engines (`defaultVendor`), then `claude`. From scripts, pass `rove api add --command <engine-or-command>`.
+
+Uninstalled engines and engines toggled off in Settings → Engines stay hidden in New session. Custom engines always appear.
+
+## Reasoning effort
+
+| Engine | Levels | Flag |
+|---|---|---|
+| `claude` | `low`, `medium`, `high`, `xhigh`, `max` | `--effort <level>` |
+| `codex` | `none`, `low`, `medium`, `high`, `xhigh`, `max` | `-c model_reasoning_effort=<level>` |
+| `pi`, `omp` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | `--thinking <level>` |
+| `antigravity` | `low`, `medium`, `high`, `xhigh`, `max` | `--effort <level>` |
+
+For Antigravity, model ids with a tier suffix (such as `gemini-4-neon-high`) override `--effort`. Pin the bare id (such as `gemini-4-neon`) to control tier with effort.
+
+Set effort in three places:
+
+- `rove api add --effort LEVEL` (reaches the first turn)
+- Sidebar row menu → **Change engine** (`←`/`→`, clear with **engine default**)
+- `rove api update --task-id ID --effort LEVEL`
+
+Engines without effort support ignore this setting.
+
+## Model
+
+Models pass verbatim in each engine's spelling (Claude alias or id, Codex slug, Pi/OMP pattern or `provider/id`). Run `rove api engine-list` to see suggested models per engine.
+
+Set a model with `rove api add --model MODEL`, **Change engine** / New session, or `rove api update --task-id ID --model MODEL`. Engines with no model flag reject `--model` up front (`BAD_MODEL`). Switching a session to a different engine clears its pinned model and effort.
+
+## Auto routing
+
+Start a session by depth (`swift`, `standard`, `deep`) instead of picking engine, model, and effort manually. Configure tiers in Settings → **Auto routing** (`autoRouting.<tier>.*` in [Configuration](CONFIGURATION.md)). Invalid or logged-out tiers fail early with `TIER_UNAVAILABLE`.
+
+Pass `--tier auto` to classify depth from your prompt (off until configured in Settings).
+
+## Workspace trust
+
+Before launching into a Rove-created worktree, Rove pre-trusts that directory in the engine's trust file so unattended sessions do not stall on first-run dialogs. Your own directories are never modified.
+
+| Engine | Trust store | Env override |
+|---|---|---|
+| `claude` | `~/.claude.json` | `CLAUDE_CONFIG_DIR` |
+| `codex` | `~/.codex/config.toml` | `CODEX_HOME` |
+| `bob` | `~/.bob/trustedFolders.json` | — |
+| `copilot` | `~/.copilot/config.json` | — |
+| `kimi` | `~/.kimi-code/workspace-trust/` | `KIMI_CODE_HOME` |
+| `pi` | `~/.pi/agent/trust.json` | `PI_CODING_AGENT_DIR` |
+| `antigravity` | `~/.gemini/antigravity-cli/settings.json` | — |
+| `omp`, `opencode` | None required | — |
+
+Other contrib, plugin, and custom engines (including Cursor Agent) may show their own interactive trust prompt once in the terminal.
+
+## Engine update prompts
+
+Rove launches Codex with `-c check_for_update_on_startup=false` so startup update menus do not eat the first prompt; update Codex with its installer (`npm i -g @openai/codex` or `brew upgrade codex`). Check installed engine versions in Settings → Engines, `rove doctor`, or `rove api engine-list --status`.
+
+## Permission prompts
+
+**By default, Rove starts supported engines with their skip-permission-prompts flag so hosted sessions can run unattended.** Turn this off in Settings → Engines (**Skip permission prompts**) or set `"engines.permissionBypass": false` in `state.json`. Changes apply to sessions launched afterwards.
+
+| Engine | Default bypass flag |
+|---|---|
+| `claude` | `--dangerously-skip-permissions` |
+| `codex` | `--dangerously-bypass-approvals-and-sandbox` |
+| `antigravity` | `--dangerously-skip-permissions` |
+| `cursor` | `--force` |
+
+If your custom launch command already specifies a permission flag (`--permission-mode`, `--yolo`, `--full-auto`, `-a`, `-s`, `-f`), Rove adds nothing. Plugin engines can opt in via `permission_bypass_flag`.
+
+## Custom launch commands
+
+Override any engine's command in Settings → Engines or `state.json`:
+
+```json
+{ "engineCommand.claude": "claude --model opus" }
+```
+
+Commands run inside your login shell, so shell aliases and functions work. Quotes are preserved. On macOS and Linux (zsh, bash, sh, dash, ksh), `ctrl+z` suspends the engine and `fg` resumes it.
+
+- **Clean exit (`0`, e.g. `/exit`):** drops to a shell in the same folder with no error badge or Inbox alert. Press `F5` in the TUI to relaunch.
+- **Crash or non-zero exit:** shows a failure banner with **Retry**, **Settings → Engines**, and **Continue in another engine**.

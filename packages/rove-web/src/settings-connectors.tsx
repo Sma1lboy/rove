@@ -15,22 +15,23 @@ import type { AppModel } from "./model.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import {
-  BENTO,
-  BENTO_HEAD,
-  BENTO_SPAN,
-  BENTO_TITLE,
   CARD_HEAD,
   CARD_HEAD_TITLE,
+  CARD_NAME_LINE,
   CONFIRM_INLINE,
+  MACHINE_DETAIL,
+  MACHINE_HEAD,
+  MACHINE_LIST,
+  MACHINE_MARK,
+  MACHINE_NAME,
+  MACHINE_ROW,
   SETTINGS_ACTIONS,
-  SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
   SETTINGS_NAME,
   SETTINGS_NOTE,
   SETTINGS_PANEL,
   SETTINGS_VALUE,
   bentoCardClass,
-  lineDetailClass,
 } from "./ui/settings.ts"
 
 const MARK_KEY: Readonly<Record<Exclude<Mark, "loading">, string>> = {
@@ -142,46 +143,41 @@ interface LineProps {
   readonly onCancel: () => void
 }
 
-function MachineCard(p: LineProps) {
+function MachineLine(p: LineProps) {
   const mark = markOf(p.probe, p.machine, p.rove)
   const status = p.probe?.status ?? null
   const flowing = loginBusy(status)
   const needsAccount = mark === "different" || mark === "signedOut"
   const login = status?.login
-  const detail = detailOf(status)
   const actions = needsAccount && !flowing
   return (
-    <div className={bentoCardClass()}>
-      <div className={BENTO_HEAD}>
-        <span className={`${SETTINGS_NAME} min-w-0 flex-1 truncate`}>{p.name}</span>
-        <span className={`whitespace-nowrap text-meta ${MARK_TONE[mark]}`} title={p.probe?.message}>
-          {markText(mark, status)}
-        </span>
-      </div>
-      {detail && (
-        <span
-          className={lineDetailClass()}
-          title={[status?.authDetail, status?.ssh.detail].filter(Boolean).join(", ") || undefined}
-        >
-          {detail}
-        </span>
+    <li className={MACHINE_ROW}>
+      <span className={MACHINE_NAME}>{p.name}</span>
+      <span className={`${MACHINE_MARK} ${MARK_TONE[mark]}`} title={p.probe?.message}>
+        {markText(mark, status)}
+      </span>
+      <span
+        className={MACHINE_DETAIL}
+        title={[status?.authDetail, status?.ssh.detail].filter(Boolean).join(", ") || undefined}
+      >
+        {detailOf(status)}
+      </span>
+      {actions && p.onSync && p.rove && (
+        <Button variant="action" disabled={p.busy} onClick={p.onSync}>
+          {c("useRove")}
+        </Button>
       )}
-      {actions && (p.onSync || p.onLogin) && (
-        <div className="mt-auto flex flex-wrap gap-2">
-          {p.onSync && p.rove && (
-            <Button variant="action" disabled={p.busy} onClick={p.onSync}>
-              {c("useRove")}
-            </Button>
-          )}
-          {p.onLogin && (
-            <Button variant="action" disabled={p.busy} onClick={p.onLogin}>
-              {c("loginThere")}
-            </Button>
-          )}
+      {actions && p.onLogin && (
+        <Button variant="action" disabled={p.busy} onClick={p.onLogin}>
+          {c("loginThere")}
+        </Button>
+      )}
+      {login && (
+        <div className="basis-full">
+          <DeviceFlow login={login} onCancel={p.onCancel} />
         </div>
       )}
-      {login && <DeviceFlow login={login} onCancel={p.onCancel} />}
-    </div>
+    </li>
   )
 }
 
@@ -225,28 +221,34 @@ export function GithubCard({ model }: { model: AppModel }) {
     })
 
   return (
-    <div className={BENTO}>
-      <div className={bentoCardClass(true)}>
+    <section className="flex flex-col pt-4">
+      <h2 className={SETTINGS_GROUP_LABEL}>{c("codeHosting")}</h2>
+      <div className={bentoCardClass()}>
         <div className={CARD_HEAD}>
           <span className={CARD_HEAD_TITLE}>
             <GithubMark />
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className={SETTINGS_NAME}>GitHub</span>
+              <span className={CARD_NAME_LINE}>
+                <span className={SETTINGS_NAME}>GitHub</span>
+                <span className={SETTINGS_VALUE} title={local?.message}>
+                  {rove
+                    ? `@${rove}`
+                    : local?.status
+                      ? ""
+                      : local
+                        ? markText(markOf(local, null, null), null)
+                        : c("loading")}
+                </span>
+              </span>
               <span className={SETTINGS_NOTE}>{c("githubDescription")}</span>
             </span>
           </span>
           {rove ? (
-            <>
-              <span className={SETTINGS_VALUE}>@{rove}</span>
-              <Button variant="action" disabled={busy !== null} onClick={() => setConfirming(true)}>
-                {c("disconnect")}
-              </Button>
-            </>
-          ) : !local?.status ? (
-            <span className="text-meta text-muted" title={local?.message}>
-              {local ? markText(markOf(local, null, null), null) : c("loading")}
-            </span>
+            <Button variant="action" disabled={busy !== null} onClick={() => setConfirming(true)}>
+              {c("disconnect")}
+            </Button>
           ) : (
+            local?.status &&
             !flowing && (
               <Button variant="filled" disabled={busy !== null} onClick={() => void login(LOCAL)}>
                 {c("connect")}
@@ -266,20 +268,19 @@ export function GithubCard({ model }: { model: AppModel }) {
           </div>
         )}
         {!rove && local?.status?.login && <DeviceFlow login={local.status.login} onCancel={() => void cancel(LOCAL)} />}
-      </div>
-      {(rove || !local?.status) && (
-        <section className={`${BENTO_SPAN} flex flex-col pt-4`}>
-          <div className={BENTO_TITLE}>
-            <h2 className={SETTINGS_GROUP_LABEL}>{c("machines")}</h2>
-            {refreshing ? (
-              <span className="text-meta text-muted">{c("refreshing")}</span>
-            ) : (
-              <Button onClick={() => void refresh()}>{c("refresh")}</Button>
-            )}
-          </div>
-          <p className={SETTINGS_GROUP_HINT}>{c("machinesHint")}</p>
-          <div className={BENTO}>
-            <MachineCard
+        {(rove || !local?.status) && (
+          <ul className={MACHINE_LIST}>
+            <li className={MACHINE_HEAD}>
+              <span className="min-w-0 flex-1" title={c("machinesHint")}>
+                {c("machines")}
+              </span>
+              {refreshing ? (
+                <span>{c("refreshing")}</span>
+              ) : (
+                <Button onClick={() => void refresh()}>{c("refresh")}</Button>
+              )}
+            </li>
+            <MachineLine
               name={c("thisMachine")}
               probe={local}
               machine={null}
@@ -288,7 +289,7 @@ export function GithubCard({ model }: { model: AppModel }) {
               onCancel={() => void cancel(LOCAL)}
             />
             {machines.map((m) => (
-              <MachineCard
+              <MachineLine
                 key={m.alias}
                 name={m.alias}
                 probe={probes[m.alias]}
@@ -300,9 +301,9 @@ export function GithubCard({ model }: { model: AppModel }) {
                 onCancel={() => void cancel(m.alias)}
               />
             ))}
-          </div>
-        </section>
-      )}
-    </div>
+          </ul>
+        )}
+      </div>
+    </section>
   )
 }

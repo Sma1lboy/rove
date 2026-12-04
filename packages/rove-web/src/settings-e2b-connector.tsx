@@ -5,11 +5,12 @@ import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { Button } from "./ui/button.tsx"
 import {
-  BENTO,
   CARD_HEAD,
   CARD_HEAD_TITLE,
+  CARD_NAME_LINE,
   CONFIRM_INLINE,
   SETTINGS_ACTIONS,
+  SETTINGS_GROUP_LABEL,
   SETTINGS_INPUT,
   SETTINGS_NAME,
   SETTINGS_NOTE,
@@ -49,39 +50,45 @@ export function E2bConnector({ model }: { model: AppModel }) {
   const connect = () => key.trim() && void send("e2b.connect", { apiKey: key })
   const github = (allow: boolean) => void send("e2b.github", { allow })
 
+  const toggle = status?.key && status.github !== null
   return (
-    <div className={BENTO}>
-      <div className={bentoCardClass(true)}>
+    <section className="flex flex-col pt-4">
+      <h2 className={SETTINGS_GROUP_LABEL}>{c("sandboxes")}</h2>
+      <div className={bentoCardClass()}>
         <div className={CARD_HEAD}>
           <span className={CARD_HEAD_TITLE}>
             <IconCloudComputing className="size-7 flex-none" stroke={1.5} aria-hidden="true" />
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className={SETTINGS_NAME}>{c("e2bTitle")}</span>
+              <span className={CARD_NAME_LINE}>
+                <span className={SETTINGS_NAME}>{c("e2bTitle")}</span>
+                {status?.key && <span className={SETTINGS_VALUE}>{c(`e2bFrom.${status.key}`)}</span>}
+              </span>
               <span className={SETTINGS_NOTE}>{c("e2bHint")}</span>
             </span>
           </span>
-          {status?.key ? (
-            <span className={SETTINGS_VALUE}>{c(`e2bFrom.${status.key}`)}</span>
-          ) : (
-            status && (
-              <span className="flex min-w-0 items-center gap-2.5">
-                <input
-                  className={`${SETTINGS_INPUT} w-56 w-narrow:min-w-0 w-narrow:flex-1`}
-                  type="password"
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-label={c("e2bKeyField")}
-                  placeholder={c("e2bKeyField")}
-                  value={key}
-                  disabled={busy}
-                  onChange={(e) => setKey(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && connect()}
-                />
-                <Button variant="filled" disabled={busy || !key.trim()} onClick={connect}>
-                  {busy ? c("e2bChecking") : c("e2bConnect")}
-                </Button>
-              </span>
-            )
+          {toggle && (
+            <Button variant="action" disabled={busy} onClick={() => github(!status.github)}>
+              {c(status.github ? "e2bGithubStop" : "e2bGithubAllow")}
+            </Button>
+          )}
+          {status && !status.key && (
+            <span className="flex min-w-0 items-center gap-2.5">
+              <input
+                className={`${SETTINGS_INPUT} w-56 w-narrow:min-w-0 w-narrow:flex-1`}
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                aria-label={c("e2bKeyField")}
+                placeholder={c("e2bKeyField")}
+                value={key}
+                disabled={busy}
+                onChange={(e) => setKey(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && connect()}
+              />
+              <Button variant="filled" disabled={busy || !key.trim()} onClick={connect}>
+                {busy ? c("e2bChecking") : c("e2bConnect")}
+              </Button>
+            </span>
           )}
         </div>
         {status && !status.key && (
@@ -106,17 +113,12 @@ export function E2bConnector({ model }: { model: AppModel }) {
             </div>
           </div>
         )}
-        {status?.key && status.github !== null && (
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2" data-field="e2b-github">
-            <span className={`${SETTINGS_NOTE} min-w-0 flex-1`}>
-              {c(status.github ? "e2bGithubOn" : "e2bGithubOff")}
-            </span>
-            <Button variant="action" disabled={busy} onClick={() => github(!status.github)}>
-              {c(status.github ? "e2bGithubStop" : "e2bGithubAllow")}
-            </Button>
-          </div>
+        {toggle && (
+          <p className={`m-0 ${SETTINGS_NOTE}`} data-field="e2b-github">
+            {c(status.github ? "e2bGithubOn" : "e2bGithubOff")}
+          </p>
         )}
       </div>
-    </div>
+    </section>
   )
 }

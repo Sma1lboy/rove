@@ -124,8 +124,8 @@ function PrChipSheet({ entries, lead }: { entries: readonly Entry[]; lead: PrMar
         }}
       >
         <span className={`${PR_CHIP_FACE} ${lead.tone}`}>
-          {entries.length > 1 && <span className={PR_CHIP_COUNT}>{entries.length}</span>}
           {lead.glyph}
+          {entries.length > 1 && <span className={PR_CHIP_COUNT}>{entries.length}</span>}
         </span>
       </span>
       {open && (
@@ -238,8 +238,8 @@ function PrChipCard({ tasks, onOpen }: { tasks: readonly TaskRow[]; onOpen?: () 
         else show()
       }}
     >
-      {entries.length > 1 && <span className={PR_CHIP_COUNT}>{entries.length}</span>}
       {lead.glyph}
+      <span className={PR_CHIP_COUNT}>{entries.length > 1 && entries.length}</span>
       {at &&
         createPortal(
           <div

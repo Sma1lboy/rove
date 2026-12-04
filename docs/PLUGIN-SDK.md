@@ -118,7 +118,7 @@ frame()
 
 ## Mods
 
-Helpers for `[mod]` entrypoints (contract and limits: [Writing Rove plugins § Mods](./PLUGIN-AUTHORING.md#mods)):
+Helpers for `[mod]` entrypoints (contract and limits: [Writing Rove plugins § Mods](./PLUGIN-MODS.md)):
 
 | Export | Signature | Purpose |
 |---|---|---|
