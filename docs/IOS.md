@@ -328,6 +328,7 @@ Area ops live in `packages/rove-bridge/src/ops/` (one table per area, merged in 
 | `engines.settings` | — | engine registry + `detectEngineStatuses` + `engineIntegrations` + state.json switches | — |
 | `engine.setEnabled` | `id`, `enabled` | state.json `disabledEngineIds` (+ `defaultVendor` hand-off) | yes |
 | `engine.setDefault` | `id` | state.json `defaultVendor` | yes |
+| `engine.setOrder` | `ids` (engine ids, first to last; unlisted ones follow) | state.json `engineOrder`; `engines.list` and `engines.settings` return engines in it | yes |
 | `engine.rename` | `id`, `name` | state.json `engineName.<id>` | yes |
 | `engine.setIcon` | `id`, `image` (PNG data URL, blank clears) | state.json `engineIcon.<id>`; `engines.list` returns it as `icon.image` | yes |
 | `engine.reset` | `id` | state.json `engineCommand`/`engineName`/`engineProtocol`/`customEngineIds` | yes |
