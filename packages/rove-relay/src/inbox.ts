@@ -83,7 +83,6 @@ export class InboxGuard implements DurableObject {
 export class InboxRoom implements DurableObject {
   #state: DurableObjectState
   #pending = new Map<string, (status: number) => void>()
-  #seen = new Map<WebSocket, number>()
 
   constructor(state: DurableObjectState, _env: InboxEnv) {
     this.#state = state
@@ -130,12 +129,13 @@ export class InboxRoom implements DurableObject {
   }
 
   #alive(ws: WebSocket): boolean {
-    return Date.now() - (this.#seen.get(ws) ?? 0) < AGENT_SILENCE_MS
+    const seen = (ws.deserializeAttachment() as { seen?: number } | null)?.seen ?? 0
+    return Date.now() - seen < AGENT_SILENCE_MS
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     if (typeof message !== "string") return
-    this.#seen.set(ws, Date.now())
+    ws.serializeAttachment({ seen: Date.now() })
     let msg: { t?: unknown; id?: unknown; status?: unknown }
     try {
       msg = JSON.parse(message)

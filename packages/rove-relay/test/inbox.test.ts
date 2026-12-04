@@ -27,6 +27,13 @@ class FakeSocket {
     )
   }
   close() {}
+  attachment: unknown = null
+  serializeAttachment(value: unknown) {
+    this.attachment = value
+  }
+  deserializeAttachment() {
+    return this.attachment
+  }
 }
 
 function relay() {
