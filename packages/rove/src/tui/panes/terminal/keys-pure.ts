@@ -216,7 +216,6 @@ const RESERVED_SPEC: ReadonlyArray<string | { id: string }> = [
   { id: "chat.tab.cycle-prev" },
   { id: "chat.tab.goto" },
   { id: "chat.tab.rename" },
-  "ctrl+e",
   "ctrl+f",
   { id: "workspace.split.right" },
   { id: "workspace.split.down" },

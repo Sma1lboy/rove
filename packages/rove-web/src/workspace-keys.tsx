@@ -65,16 +65,14 @@ const unsplit = (model: AppModel): boolean => {
 const COMMANDS: readonly WebCommand[] = [
   { id: "help.open", chords: ["f1"], prefix: false, run: openHelp },
   { id: "focus.next", chords: ["f4"], prefix: false, run: () => focusPane(1) },
-  ...(["chat.tab.new", "chat.tab.chooseEngine"] as const).map(
-    (id): WebCommand => ({
-      id,
-      chords: [id === "chat.tab.new" ? "ctrl+t" : "ctrl+e"],
-      prefix: false,
-      surface: "workspace",
-      live: inTask,
-      run: (model) => openNewSessionFor(selectedRow(model)),
-    }),
-  ),
+  {
+    id: "chat.tab.new",
+    chords: ["ctrl+t"],
+    prefix: false,
+    surface: "workspace",
+    live: inTask,
+    run: (model) => openNewSessionFor(selectedRow(model)),
+  },
   { id: "chat.tab.rename", chords: ["f2"], prefix: false, surface: "workspace", live: unsplit, run: renameTab },
   {
     id: "chat.tab.cycle-next",

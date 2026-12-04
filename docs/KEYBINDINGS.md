@@ -40,7 +40,7 @@ timeout, pane scope, and cancellation rules.
 ## Rove Desktop on macOS
 
 In the desktop app on a Mac, every one-press `ctrl+<key>` chord on this page is
-`cmd+<key>` instead: `cmd+e`, `cmd+w`, `cmd+]` / `cmd+[`,
+`cmd+<key>` instead: `cmd+t`, `cmd+w`, `cmd+]` / `cmd+[`,
 `cmd+1`…`cmd+9`, `cmd+\`, `cmd+=`, `cmd+pageup` / `cmd+pagedown`, and the same
 modifier in dialogs (`cmd+s`, `cmd+f`, `cmd+a`). `cmd+k` opens search. These
 are unchanged:
@@ -149,9 +149,8 @@ for terminal support.
 | `F1` | The live keymap; works from every pane, including inside the terminal (not while a dialog or a full-page view — Settings / Worktrees / Update — is open) |
 | `ctrl+q` | Focus the sidebar; pressed again there, quit immediately (`q` in the sidebar quits with a confirm) |
 | `ctrl+t` | New conversation: opens the New session page on this Task's project (No folder for a Scratch task), where you pick the folder, engine or shell |
-| `ctrl+e` | Same as `ctrl+t`: opens the New session page |
 | `ctrl+w` | Close the active split, otherwise the tab — closing the last tab leaves the task open with no session |
-| `enter` | Reopen a session in a task whose tabs are all closed (only while that empty pane is showing; `ctrl+t` / `ctrl+e` open the New session page there) |
+| `enter` | Reopen a session in a task whose tabs are all closed (only while that empty pane is showing; `ctrl+t` opens the New session page there) |
 | `ctrl+[` / `ctrl+]` | Previous / next tab (`ctrl+[` needs kitty — see below) |
 | `ctrl+1` … `ctrl+9` | Tab N of the current task — the number the folded rail prints on it (needs kitty — see below) |
 | `ctrl+\` | Split right |
@@ -162,7 +161,7 @@ for terminal support.
 | `F5` | Confirm and reset the active terminal |
 | `F7` | Jump to the next Inbox item across all projects |
 
-Project and directory tasks that have never opened a session wait on the empty pane. Enter starts their configured engine (the empty pane names it: "press ⏎ to start Claude"; after a shell child's last shell exits it offers a shell instead); Ctrl+T or Ctrl+E opens the New session page instead. The sidebar's New shell action also starts these tasks directly. Managed worktree tasks and scratch tasks keep starting automatically.
+Project and directory tasks that have never opened a session wait on the empty pane. Enter starts their configured engine (the empty pane names it: "press ⏎ to start Claude"; after a shell child's last shell exits it offers a shell instead); Ctrl+T opens the New session page instead. The sidebar's New shell action also starts these tasks directly. Managed worktree tasks and scratch tasks keep starting automatically.
 
 Overlap resolves by context: `ctrl+w` closes the innermost split when a tab
 is split, otherwise the tab. `F2` follows the same rule. `enter` is bound only
@@ -426,7 +425,6 @@ prefix:
 
 bindings:
   chat.tab.new: ctrl+t
-  chat.tab.chooseEngine: ctrl+e
   sidebar.select: [enter]
   files.createPR: null   # null or [] unbinds
 

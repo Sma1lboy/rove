@@ -79,7 +79,7 @@ export function EngineExitBanner(props: EngineExit & { onRequestFocus?: () => vo
       ) : null}
       <Action
         label={t("terminal.engineExit.another")}
-        bindingId="chat.tab.chooseEngine"
+        bindingId="chat.tab.new"
         onPress={props.onAnotherEngine}
       />
       <Action

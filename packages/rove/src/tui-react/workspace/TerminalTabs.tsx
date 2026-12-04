@@ -299,7 +299,6 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     enabled: props.focused,
     bindings: bindByIds({
       "chat.tab.new": prefixAction(() => props.onNewTask?.()),
-      "chat.tab.chooseEngine": prefixAction(() => props.onNewTask?.()),
       "chat.tab.fork": prefixAction(requestContinue),
       "chat.tab.cycle-next": prefixAction(() => update(cycleTab(state, 1))),
       "chat.tab.cycle-prev": prefixAction(() => update(cycleTab(state, -1))),

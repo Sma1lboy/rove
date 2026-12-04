@@ -7,7 +7,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { NewTaskDialogView } from "../../src/tui-react/component/new-task-dialog/dialog"
 import { type Field, type NewTaskInput, nextField } from "../../src/tui/component/new-task-dialog/state"
-import { act, isolateHome, renderComponent, settle } from "./harness"
+import { act, isolateHome, renderComponent, settle, waitForFrameText } from "./harness"
 
 isolateHome()
 
@@ -72,7 +72,7 @@ async function commit(h: { mockInput: { pressEnter: () => void } }) {
 }
 
 async function click(h: Awaited<ReturnType<typeof mount>>, needle: string) {
-  const lines = (await h.frame()).split("\n")
+  const lines = (await waitForFrameText(h.frame, needle)).split("\n")
   const hit = lines.flatMap((line, y) => (line.includes(needle) ? [{ x: line.indexOf(needle), y }] : []))[0]
   if (!hit) throw new Error(`not on screen: ${needle}`)
   await h.mockMouse.click(hit.x + 1, hit.y)

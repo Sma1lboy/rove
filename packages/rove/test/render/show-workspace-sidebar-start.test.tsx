@@ -72,12 +72,12 @@ async function startFromSidebar(action: "shell" | "continue", timing: Timing) {
 const TIMINGS: Timing[] = ["before mount", "while mounted"]
 
 describe("New conversation opens the New task page", () => {
-  it("ctrl+t, ctrl+e and the sidebar's continue all land on it, no picker", async () => {
+  it("ctrl+t and the sidebar's continue land on it, no picker; ctrl+e is unbound", async () => {
     const { id, view, newTasks } = await startFromSidebar("continue", "before mount")
     await waitForFrameText(view.frame, "No sessions here", { timeoutMs: 1000 })
     await act(async () => view.mockInput.pressKey("t", { ctrl: true }))
     await act(async () => view.mockInput.pressKey("e", { ctrl: true }))
-    expect(newTasks).toHaveLength(3)
+    expect(newTasks).toHaveLength(2)
     expect(await view.frame()).not.toContain("New conversation")
     expect(takeNewTab(id)).toBeNull()
   })

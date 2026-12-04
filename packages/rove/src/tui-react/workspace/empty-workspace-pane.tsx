@@ -74,7 +74,6 @@ export function EmptyWorkspacePane(props: {
     bindings: bindByIds({
       "workspace.reopenSession": reopen,
       "chat.tab.new": () => props.onNewTask?.(),
-      "chat.tab.chooseEngine": () => props.onNewTask?.(),
     }),
   }))
   const reopensShell = knownTabsState(kv, props.taskId)?.reopenAs?.kind === "command"
