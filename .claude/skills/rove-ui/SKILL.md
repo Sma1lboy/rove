@@ -429,6 +429,29 @@ Machines, Usage). Overlays (dialogs, menus, toasts, the inbox) are recipes in `s
    after numbers, where to look (URL or preview version), what is not verified, and any product
    decision left open. Don't guess a product decision.
 
+### Polish sweep
+
+A sweep is a read-only walk of the owner's live preview, then one PR of clear defects.
+
+1. **Look where the owner looks.** Open the live preview in a new tab of your own
+   (`reuseExisting: false`; never the tab the owner has open) and visit every page and settings
+   section with the real data. A sandbox has no long prompts, custom engines or failed runs.
+2. **What to look for on each page:**
+   - a clipped half line, or text cut by a box's padding (clamp an inner element, not the padded box);
+   - a label cut to a stub (`Jac…`, `0…`): show it whole or drop it at that width;
+   - `[ Label ]` bracket buttons, a setting or sentence that only makes sense in the terminal,
+     a raw id (`local:org/model`) where a name belongs;
+   - one pattern drawn three ways on sibling pages: tabs, the title's left edge, placeholders;
+   - a placeholder that is not the house one: transparent, one letter, a bold accent outline.
+3. **Sort into three piles.** *Defect*: wrong whoever looks at it; fix it. *Direction*: two
+   reasonable looks; write down which you would pick and leave it for the owner. *Copy*: too
+   long or too internal; rewrite only strings the web owns.
+4. **Before fixing, rule out three things.** The page was still loading when you looked. The
+   string is shared with the TUI (`rove-core` messages), where its style may be deliberate.
+   Another session has that file open (`rove api list`, recent commits).
+5. **One PR per round** for the defects, verified in a browser with the shipped classes. Report the
+   three piles and name what you did not look at (themes, widths, pages).
+
 **Severity for a sweep.** Rank by how visible the defect is in normal use. First: broken or
 misleading (wrong status, lost scroll, an unreachable control, a header that wraps or overflows,
 loading shown as empty). Second: misalignment visible at a glance (an edge, center or divider off

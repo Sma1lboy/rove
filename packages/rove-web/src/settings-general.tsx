@@ -3,7 +3,7 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
 import { ts } from "./settings-copy.ts"
-import { Choice, Group, IntRow, TextRow, Toggle } from "./settings-rows.tsx"
+import { Choice, Group, IntRow, TextRow } from "./settings-rows.tsx"
 
 const LANGUAGES = [
   { value: "en", label: "English" },
@@ -34,13 +34,6 @@ export function GeneralSection({ model }: { model: AppModel }) {
           value={prefs.locale}
           picks={LANGUAGES}
           onPick={(next) => set("locale", next)}
-        />
-        <Toggle
-          settingId="general.keyHints"
-          label={ts("general.keyHintsShow")}
-          hint={t("settings.general.tuiKeyHints")}
-          checked={prefs.keyHints}
-          onChange={(next) => set("keyHints", next)}
         />
         <Choice
           settingId="general.tabStrip"

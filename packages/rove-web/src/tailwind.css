@@ -656,7 +656,7 @@ button:focus-visible {
 /* NARROW_QUERY (layout.ts) as a media query, for what sits outside `.app` (a dialog). */
 @custom-variant w-narrow (@media (max-width: 559px));
 /* The rail is a size container (ui/rail.ts): what drops when it is narrow. */
-@custom-variant rail-tight (@container (max-width: 250px));
+@custom-variant rail-tight (@container (max-width: 360px));
 
 /* A text action's invisible touch target on phones: 12px above and below, 6px each side. */
 @utility touch-hit {
