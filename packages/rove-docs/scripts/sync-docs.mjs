@@ -59,6 +59,8 @@ const MODULES = [
           ["ANDROID.md", "rove/android"],
           ["WEB.md", "rove/web"],
           ["DESKTOP.md", "rove/desktop"],
+          ["REVIEW.md", "rove/review"],
+          ["BROWSER.md", "rove/browser"],
           ["WEIXIN.md", "rove/weixin"],
           ["LARK.md", "rove/lark"],
           ["themes.md", "rove/themes"],

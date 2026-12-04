@@ -268,6 +268,29 @@ loser's worktree but keeps its branch (git is the durable record); `land`
 removes the winner's worktree in the same call by default. Finish rounds —
 a sidebar full of stale attempts is where the next round's confusion comes from.
 
+## Batch operations
+
+When managing several sessions at once, avoid looping separate CLI processes. Six verbs accept `--task-ids a,b,c` (and `--group <groupId>` where applicable) to run concurrently in one call: `collect`, `update`, `interrupt`, `archive`, `unarchive`, and `delete`.
+
+To run a mixed list of verbs over a single daemon session, pass a JSON array or NDJSON stream to `rove api batch`:
+
+```bash
+rove api batch --ops '[
+  {"id":"status","verb":"list","params":{"status":"in_progress"}},
+  {"id":"ports","verb":"ports","params":{"all":true}}
+]'
+```
+
+| Flag | Values | Default | What it does |
+|---|---|---|---|
+| `--ops` | Inline JSON array or NDJSON | none | Up to 100 `{ verb, params?, argv?, id? }` entries; conflicts with `--file` |
+| `--file` | File path or `-` | stdin | Reads ops from a file or stdin when `--ops` is omitted |
+| `--concurrency` | Integer 1–32 | `8` | Maximum ops running in parallel; conflicts with `--sequential` and `--stop-on-error` |
+| `--sequential` | flag | off | Runs ops strictly one by one in input order |
+| `--stop-on-error` | flag | off | Runs sequentially, halts after the first failure, and marks remaining ops `skipped` |
+
+Results return in input order as `{ ok, count, succeeded, failures, skipped?, results }`. Nested `batch` calls and streaming `cliOnly` verbs (`watch`, `pane-graphics`) are refused.
+
 ## Failure modes
 
 **Silence is a checkpoint, never a verdict.** A quiet worker may be mid-turn,
