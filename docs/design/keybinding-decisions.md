@@ -8,6 +8,12 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
+## PROPOSED: letters in an open web menu
+
+**2026-12-03 — PROPOSED, owner sign-off pending.** While a menu is open in rove-web, a printable key with no modifier is the menu's. If it is the key printed beside an entry (`r` beside **Rename**), that entry runs and the menu closes. Otherwise the highlight moves to the next entry whose label starts with the letters typed in the last half second. `j`/`k`/`h`/`l` stay movement, so entries starting with those letters are reached by the arrows. A key that matches nothing still passes through to the page, as every letter did before. Web only: the TUI's menu keeps its keys.
+
+Arrow keys and letters now move real focus onto the highlighted entry, so a screen reader announces it; closing the menu puts focus back where it was. A menu opened and used with the pointer never takes focus.
+
 ## PROPOSED: `/` searches settings in the Settings dialog
 
 **2026-11-28 — PROPOSED, owner sign-off pending.** Inside Settings (both TUI and web), `/` focuses the search input. Typing fuzzy-matches setting names, descriptions, section/group titles, and keywords across all sections, listing matches in the right pane; `↑`/`↓` select a result, `enter` jumps to that section and focuses/highlights the target item, and `esc` cancels search before closing Settings.
