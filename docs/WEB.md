@@ -2,6 +2,8 @@
 
 `rove --web` runs Rove in a browser over the same daemon, sessions, and terminal tabs as the TUI. It also runs the bridge for the [iOS](IOS.md) and [Android](ANDROID.md) apps.
 
+![Rove web client showing the session rail on the left and a live session terminal running git status and bun test](assets/clients/web-workspace.png)
+
 ```bash
 rove --web                 # listen on 127.0.0.1:7878 only
 rove --web --port 7900     # use another port

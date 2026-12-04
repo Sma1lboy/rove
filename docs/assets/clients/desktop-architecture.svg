@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 240" role="img" aria-label="Rove Desktop runs the web UI and native Chromium browser over your installed Rove CLI and shared daemon, keeping the same sessions live in the TUI and mobile apps">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="92" width="184" height="56" rx="4"/>
+  <text x="108" y="114" text-anchor="middle">Rove Desktop</text>
+  <text x="108" y="133" text-anchor="middle">web UI + Chromium</text>
+  <text x="108" y="170" text-anchor="middle">updates separately</text>
+  <path class="wire" d="M200,120 H264"/>
+  <text x="232" y="110" text-anchor="middle">bridge</text>
+  <rect class="box ok" x="264" y="92" width="188" height="56" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;2.6;2.6;1.2;1.2" keyTimes="0;0.24;0.28;0.42;0.46;1"/>
+  </rect>
+  <text class="ok-t" x="358" y="114" text-anchor="middle">installed rove</text>
+  <text class="ok-t" x="358" y="133" text-anchor="middle">shared daemon</text>
+  <text x="358" y="170" text-anchor="middle">sessions stay alive</text>
+  <path class="wire" d="M452,120 C492,120 492,48 532,48"/>
+  <path class="wire" d="M452,120 C492,120 492,192 532,192"/>
+  <rect class="box" x="532" y="24" width="172" height="48" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;2.6;2.6;1.2;1.2" keyTimes="0;0.60;0.64;0.74;0.78;1"/>
+  </rect>
+  <text x="618" y="44" text-anchor="middle">TUI</text>
+  <text x="618" y="61" text-anchor="middle">same live tabs</text>
+  <rect class="box" x="532" y="168" width="172" height="48" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;2.6;2.6;1.2;1.2" keyTimes="0;0.60;0.64;0.74;0.78;1"/>
+  </rect>
+  <text x="618" y="188" text-anchor="middle">iOS &amp; Android</text>
+  <text x="618" y="205" text-anchor="middle">same sessions</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.64;1" path="M200,120 H264 M452,120 C492,120 492,48 532,48"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.68;0.74;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.34;0.64;1" path="M452,120 C492,120 492,192 532,192"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.33;0.35;0.68;0.74;1"/>
+  </circle>
+</svg>

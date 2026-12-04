@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" role="img" aria-label="In Rove Desktop, you sign in on the native Chromium tab, hand it to the agent with zero reload so it drives over local IPC, then take control back">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="86" width="168" height="48" rx="4"/>
+  <text x="100" y="106" text-anchor="middle">human (Desktop)</text>
+  <text x="100" y="123" text-anchor="middle">signs in once</text>
+  <path class="wire" d="M184,110 H252"/>
+  <rect class="box ok" x="252" y="86" width="216" height="48" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;2.6;2.6;1.2;1.2" keyTimes="0;0.30;0.34;0.64;0.68;1"/>
+  </rect>
+  <text class="ok-t" x="360" y="106" text-anchor="middle">native Chromium tab</text>
+  <text class="ok-t" x="360" y="123" text-anchor="middle">zero reload · cookies</text>
+  <path class="wire" d="M468,110 H536"/>
+  <text x="502" y="100" text-anchor="middle">IPC</text>
+  <rect class="box" x="536" y="86" width="168" height="48" rx="4"/>
+  <text x="620" y="106" text-anchor="middle">local agent</text>
+  <text x="620" y="123" text-anchor="middle">rove api web</text>
+  <path class="wire" d="M100,86 C100,34 620,34 620,86"/>
+  <text x="360" y="26" text-anchor="middle">Hand to agent · tab handoff b-1</text>
+  <path class="wire" d="M620,134 C620,186 100,186 100,134"/>
+  <text x="360" y="204" text-anchor="middle">Agent · Take control</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.32;1" path="M100,86 C100,34 620,34 620,86"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.32;0.35;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;0;1;1" keyTimes="0;0.35;0.47;0.55;0.65;1" path="M536,110 H468"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.34;0.36;0.65;0.67;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.68;0.96;1" path="M620,134 C620,186 100,186 100,134"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.67;0.69;0.96;1"/>
+  </circle>
+</svg>

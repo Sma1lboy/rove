@@ -1,5 +1,7 @@
 # Logs and environment
 
+Find desktop logs, export a diagnostics bundle for bug reports, or override how Rove Desktop locates the Rove CLI and bridge.
+
 ## Logs and diagnostics
 
 - **Help › Show log file** opens `desktop.log` (`~/Library/Logs/Rove/` on macOS; the app user-data folder on Linux and Windows; rolls at 5 MB). It logs startup, bridge lifecycle, helper crashes, and per-minute memory usage, and never logs pairing tokens.

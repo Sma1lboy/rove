@@ -2,6 +2,8 @@
 
 Read what an agent changed, leave notes on lines, and watch the pull request's checks without leaving the session.
 
+![Rove web client showing the Diff side panel beside a session with uncommitted changes and a queued line note](assets/clients/diff-review-web.png)
+
 ## Open the diff
 
 In the web client or Rove Desktop, click **Diff** in a session's top bar. In the TUI, `ctrl+a` `z` opens the Files pane and `d` on a file opens its diff.

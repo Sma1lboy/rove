@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 180" role="img" aria-label="Local gh reads PRs waiting on your review, clicking review fetches the PR and opens New session with an editable prompt without posting anything to GitHub">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="56" width="128" height="48" rx="4"/>
+  <text x="80" y="76" text-anchor="middle">local gh</text>
+  <text x="80" y="93" text-anchor="middle">read-only</text>
+  <path class="wire" d="M144,80 H188"/>
+  <rect class="box" x="188" y="56" width="212" height="48" rx="4"/>
+  <text x="294" y="76" text-anchor="middle">Issues →</text>
+  <text x="294" y="93" text-anchor="middle">[ PRs waiting on me ]</text>
+  <path class="wire" d="M400,80 H488"/>
+  <text x="444" y="68" text-anchor="middle">[ review ]</text>
+  <rect class="box ok" x="488" y="56" width="216" height="48" rx="4">
+    <animate attributeName="stroke-width" dur="7s" repeatCount="indefinite" values="1.2;1.2;2.8;2.8;1.2;1.2" keyTimes="0;0.74;0.78;0.90;0.94;1"/>
+  </rect>
+  <text class="ok-t" x="596" y="76" text-anchor="middle">New session prompt</text>
+  <text class="ok-t" x="596" y="93" text-anchor="middle">editable · local only</text>
+  <text x="360" y="146" text-anchor="middle">fetches PR locally · nothing posted to GitHub</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="7s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.78;1" path="M144,80 H188 M400,80 H488"/>
+    <animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.82;0.88;1"/>
+  </circle>
+</svg>

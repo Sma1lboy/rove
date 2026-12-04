@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 240" role="img" aria-label="A phone scans or enters the 8-character code through the end-to-end encrypted relay, then waits until the host approves the 6-digit match code or rejects it">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .fail { stroke: #c9675a } .fail-t { fill: #c9675a }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="96" width="136" height="48" rx="4"/>
+  <text x="84" y="116" text-anchor="middle">phone / browser</text>
+  <text x="84" y="133" text-anchor="middle">8-char code</text>
+  <text x="84" y="164" text-anchor="middle">valid 15 min</text>
+  <path class="wire" d="M152,120 H188"/>
+  <rect class="box" x="188" y="96" width="132" height="48" rx="4"/>
+  <text x="254" y="116" text-anchor="middle">relay-e2e/v1</text>
+  <text x="254" y="133" text-anchor="middle">cannot read</text>
+  <path class="wire" d="M320,120 H356"/>
+  <rect class="box" x="356" y="96" width="132" height="48" rx="4"/>
+  <text x="422" y="116" text-anchor="middle">host approval</text>
+  <text x="422" y="133" text-anchor="middle">6-digit match</text>
+  <text x="422" y="164" text-anchor="middle">web UI or y/N</text>
+  <path class="wire" d="M488,120 C522,120 522,48 556,48"/>
+  <path class="wire" d="M488,120 C522,120 522,192 556,192"/>
+  <text x="546" y="34" text-anchor="end">Allow</text>
+  <text x="546" y="218" text-anchor="end">Don't allow</text>
+  <rect class="box ok" x="556" y="24" width="148" height="48" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.38;0.42;0.50;0.54;1"/>
+  </rect>
+  <text class="ok-t" x="630" y="44" text-anchor="middle">device token</text>
+  <text class="ok-t" x="630" y="61" text-anchor="middle">E2E session</text>
+  <rect class="box fail" x="556" y="168" width="148" height="48" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.86;0.90;0.97;1"/>
+  </rect>
+  <text class="fail-t" x="630" y="188" text-anchor="middle">denied</text>
+  <text class="fail-t" x="630" y="205" text-anchor="middle">no connection</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.40;1" path="M152,120 H188 M320,120 H356 M488,120 C522,120 522,48 556,48"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.44;0.48;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.52;0.88;1" path="M152,120 H188 M320,120 H356 M488,120 C522,120 522,192 556,192"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.51;0.53;0.93;0.98"/>
+  </circle>
+</svg>
