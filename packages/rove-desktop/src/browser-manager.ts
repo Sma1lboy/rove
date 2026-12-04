@@ -11,6 +11,7 @@ import {
   type FetchResult,
   type SnapshotResult,
   clampBounds,
+  scaleBounds,
   validateBrowserUrl,
 } from "./browser-protocol"
 
@@ -228,6 +229,20 @@ export class BrowserManager {
     return this.infoOf(tab)
   }
 
+  private scaledBounds(bounds: BrowserBounds): BrowserBounds {
+    const factor = this.window && !this.window.isDestroyed() ? this.window.webContents.getZoomFactor() : 1
+    return scaleBounds(bounds, factor)
+  }
+
+  refreshBounds(): void {
+    if (!this.window || this.window.isDestroyed()) return
+    for (const tab of this.tabs.values()) {
+      if (tab.visible && tab.bounds.width > 0 && tab.bounds.height > 0) {
+        tab.view.setBounds(this.scaledBounds(tab.bounds))
+      }
+    }
+  }
+
   setBounds(id: string, bounds: BrowserBounds): void {
     const tab = this.tabs.get(id)
     if (!tab || !this.window || this.window.isDestroyed()) return
@@ -243,7 +258,7 @@ export class BrowserManager {
       tab.visible = true
       this.activeId = tab.id
     }
-    tab.view.setBounds(next)
+    tab.view.setBounds(this.scaledBounds(next))
   }
 
   setVisible(id: string, visible: boolean): void {
@@ -257,8 +272,8 @@ export class BrowserManager {
       return
     }
     if (tab.bounds.width <= 0 || tab.bounds.height <= 0) return
-    this.window.contentView.addChildView(tab.view)
-    tab.view.setBounds(tab.bounds)
+    if (!tab.visible) this.window.contentView.addChildView(tab.view)
+    tab.view.setBounds(this.scaledBounds(tab.bounds))
     tab.view.setVisible(true)
     tab.visible = true
     this.activeId = tab.id
@@ -338,8 +353,8 @@ export class BrowserManager {
     const tab = this.resolveTab(id, taskId)
     this.activeId = tab.id
     if (this.window && !this.window.isDestroyed() && tab.bounds.width > 0 && tab.bounds.height > 0) {
-      this.window.contentView.addChildView(tab.view)
-      tab.view.setBounds(tab.bounds)
+      if (!tab.visible) this.window.contentView.addChildView(tab.view)
+      tab.view.setBounds(this.scaledBounds(tab.bounds))
       tab.view.setVisible(true)
       tab.visible = true
     }
@@ -363,12 +378,14 @@ export class BrowserManager {
     tab.handoffAt = at
     if (!tab.taskId && opts.taskId) tab.taskId = opts.taskId
     this.activeId = tab.id
+    const wc = tab.view.webContents
+    const destroyed = wc.isDestroyed()
     const event: BrowserHandoffEvent = {
       id: tab.id,
       ...(tab.panelKey ? { panelKey: tab.panelKey } : {}),
       ...(tab.taskId ? { taskId: tab.taskId } : {}),
-      url: tab.view.webContents.getURL(),
-      title: tab.view.webContents.getTitle(),
+      url: destroyed ? "" : wc.getURL(),
+      title: destroyed ? "" : wc.getTitle(),
       owner,
       previousOwner,
       ...(opts.reason ? { reason: opts.reason } : {}),

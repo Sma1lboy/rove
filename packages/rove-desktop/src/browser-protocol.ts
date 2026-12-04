@@ -205,6 +205,15 @@ export function validateBrowserUrl(raw: string, bridgeOrigin: string | null): UR
   return url
 }
 
+export function isSafeExternalUrl(raw: string): boolean {
+  try {
+    const { protocol } = new URL(raw)
+    return protocol === "http:" || protocol === "https:" || protocol === "mailto:"
+  } catch {
+    return false
+  }
+}
+
 export function clampBounds(bounds: BrowserBounds): BrowserBounds {
   return {
     x: Math.max(0, Math.round(bounds.x)),
@@ -212,4 +221,14 @@ export function clampBounds(bounds: BrowserBounds): BrowserBounds {
     width: Math.max(0, Math.round(bounds.width)),
     height: Math.max(0, Math.round(bounds.height)),
   }
+}
+
+export function scaleBounds(bounds: BrowserBounds, factor: number): BrowserBounds {
+  const scale = Number.isFinite(factor) && factor > 0 ? factor : 1
+  return clampBounds({
+    x: bounds.x * scale,
+    y: bounds.y * scale,
+    width: bounds.width * scale,
+    height: bounds.height * scale,
+  })
 }

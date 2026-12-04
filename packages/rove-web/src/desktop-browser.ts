@@ -111,20 +111,51 @@ export function closeNativePanelTab(taskId: string, tabId: string): void {
   void bridge.closeByPanelKey(browserPanelKey(taskId, tabId)).catch(() => {})
 }
 
-const OVERLAY_SELECTOR = '[role="dialog"], [role="menu"], dialog[open]'
+const OVERLAY_SELECTOR = '[role="dialog"], [role="menu"], [role="listbox"], dialog[open]'
+
+const occlusionListeners = new Set<(occluded: boolean) => void>()
+let occlusionObserver: MutationObserver | null = null
+let occlusionFrame = 0
+let lastOccluded = false
+
+function flushOcclusion(): void {
+  occlusionFrame = 0
+  const next = Boolean(document.querySelector(OVERLAY_SELECTOR))
+  if (next === lastOccluded) return
+  lastOccluded = next
+  for (const listener of occlusionListeners) listener(next)
+}
+
+function scheduleOcclusion(): void {
+  if (occlusionFrame) return
+  if (typeof requestAnimationFrame === "function") {
+    occlusionFrame = requestAnimationFrame(flushOcclusion)
+  } else {
+    flushOcclusion()
+  }
+}
 
 export function watchOverlayOcclusion(onChange: (occluded: boolean) => void): () => void {
   if (typeof document === "undefined" || typeof MutationObserver === "undefined") return () => {}
-  let last = Boolean(document.querySelector(OVERLAY_SELECTOR))
-  onChange(last)
-  const check = () => {
-    const next = Boolean(document.querySelector(OVERLAY_SELECTOR))
-    if (next !== last) {
-      last = next
-      onChange(next)
+  if (occlusionListeners.size === 0) {
+    lastOccluded = Boolean(document.querySelector(OVERLAY_SELECTOR))
+    occlusionObserver = new MutationObserver(scheduleOcclusion)
+    occlusionObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["open"],
+    })
+  }
+  occlusionListeners.add(onChange)
+  onChange(lastOccluded)
+  return () => {
+    occlusionListeners.delete(onChange)
+    if (occlusionListeners.size === 0) {
+      if (occlusionFrame && typeof cancelAnimationFrame === "function") cancelAnimationFrame(occlusionFrame)
+      occlusionFrame = 0
+      occlusionObserver?.disconnect()
+      occlusionObserver = null
     }
   }
-  const observer = new MutationObserver(check)
-  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["open"] })
-  return () => observer.disconnect()
 }
