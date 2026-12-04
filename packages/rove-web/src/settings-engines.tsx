@@ -2,6 +2,7 @@ import { IconGripVertical } from "@tabler/icons-react"
 import { type HTMLAttributes, useId, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
+import { useDropSettle } from "./drop-settle.ts"
 import { engineIconsChanged, readIconFile, useEngineIcons } from "./engine-icons.ts"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
@@ -62,18 +63,21 @@ export function EnginesSection({ model }: { model: AppModel }) {
         engineIconsChanged()
       })
       .catch((e) => toast(errorText(e), "error"))
+  const { settle } = useDropSettle(value, () => setOrder(null))
   const move = (next: readonly string[]) => {
     setOrder(next)
-    void client
-      .request("engine.setOrder", { ids: next })
-      .then(
+    settle(
+      client.request("engine.setOrder", { ids: next }).then(
         () => {
           engineIconsChanged()
-          return load()
+          void load()
         },
-        (e) => toast(errorText(e), "error"),
-      )
-      .finally(() => setOrder(null))
+        (e) => {
+          toast(errorText(e), "error")
+          throw e
+        },
+      ),
+    )
   }
   const drag = useEngineDrag(ids, () => setOpen(null), move)
   if (!engines) return <SectionPending failed={failed} onRetry={load} />
