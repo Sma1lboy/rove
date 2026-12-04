@@ -25,6 +25,9 @@ export interface MachineRow {
 
 const POLL_MS = 10_000
 
+export const e2bReady = (model: AppModel): boolean =>
+  lastReply<{ sandboxes?: string[] }>(model, "machines.list")?.sandboxes?.includes("e2b") === true
+
 export function machineLabel(row: MachineRow, words: (typeof tasksEn)["machine"]): string {
   const name = row.hostLabel || row.alias
   if (row.state === "online") return row.version ? `${name} · v${row.version}` : name

@@ -8,7 +8,7 @@ import { t, useLocale } from "./i18n/index.ts"
 import { actionDesc, helpText } from "./keymap-text.ts"
 import { enterWorkspace, openPage } from "./layout.ts"
 import { openMachines } from "./machines-dialog.tsx"
-import { useMachines } from "./machines-view.tsx"
+import { e2bReady, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { HitEntry, Note, SectionHead, TaskEntry, useConversationHits } from "./palette-search.tsx"
 import { repoLabel } from "./rail-labels.ts"
@@ -87,8 +87,8 @@ function PaletteDialog({
   const rows = useMemo(() => paletteRows(model, surface), [model, surface, keys])
   const shown = rows.filter((row) => matchesHelpAction(query, row.name, row.raw))
   const machines = useMachines(model)
-  const machineEntries = (machines.length > 0 ? [{ name: t("machines.title") }] : []).filter((entry) =>
-    matchesHelpAction(query, entry.name, ""),
+  const machineEntries = (machines.length > 0 || e2bReady(model) ? [{ name: t("machines.title") }] : []).filter(
+    (entry) => matchesHelpAction(query, entry.name, ""),
   )
   const reportEntries = [{ name: t("settings.feedback.report") }].filter((entry) =>
     matchesHelpAction(query, entry.name, ""),

@@ -11,6 +11,7 @@ import {
   remoteWorkspaceDir,
   removeRemoteLink,
 } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { NO_GITHUB_IN_SANDBOX, e2bStatus } from "@sma1lboy/rove-core/machines/sandbox.ts"
 import { machineSshArgs } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { isWindowsPath } from "@sma1lboy/rove-core/machines/windows-remote.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
@@ -158,8 +159,11 @@ const isAbsoluteThere = (path: string): boolean => isWindowsPath(path) || path.s
 
 async function cutWorktreeThere(entry: MachineEntry, params: ApiParams): Promise<There> {
   const cut = await forwardVerb(entry, "add", params)
-  if (!cut.ok)
-    throw new ApiError(cut.error.message, cut.error.code, cut.error.data as Record<string, unknown> | undefined)
+  if (!cut.ok) {
+    const hint = entry.sandbox && cut.error.code === "CLONE_FAILED" && !e2bStatus().github
+    const message = hint ? `${cut.error.message} — ${NO_GITHUB_IN_SANDBOX}` : cut.error.message
+    throw new ApiError(message, cut.error.code, cut.error.data as Record<string, unknown> | undefined)
+  }
   return cut.result as There
 }
 

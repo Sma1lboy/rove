@@ -645,11 +645,16 @@ Each entry in `providerGateway.providers`:
 | `identity` | `{hostname, homeDir, daemonPid}` learned from the machine's last handshake. Two aliases whose triples match are one machine |
 | `sockets` | `{daemon, pty}` remote socket paths the machine last reported, cached so a reconnect skips a second SSH round-trip. Absent until the first successful connect; never derived locally |
 | `addedAt` | ISO timestamp of registration |
-| `sandbox` | `{"provider":"e2b","id":"…"}` on a machine that `add --sandbox e2b` created: Rove reaches it through E2B instead of ssh, and kills it when its session is deleted |
+| `sandbox` | `{"provider":"e2b","id":"…"}` on a machine that is an E2B sandbox (`rove machine sandbox new e2b` or `add --sandbox e2b`): Rove reaches it through E2B instead of ssh, and kills it when the last session on it is deleted |
 
-`E2B_API_KEY`, from the environment or a `KEY=value` line in `~/.env`, lets
-`rove api add --sandbox e2b` and the web composer start E2B sandboxes
-([An E2B sandbox](./MACHINES.md#an-e2b-sandbox)).
+An E2B key lets Rove open E2B sandboxes
+([An E2B sandbox](./MACHINES.md#an-e2b-sandbox)). Rove takes the first of:
+`E2B_API_KEY` in the environment; the key saved by
+`rove machine sandbox login e2b` or **Settings → Connectors → E2B** in
+`<home>/.rove/e2b.json` (mode 0600); a `E2B_API_KEY=…` line in `~/.env`.
+The same file keeps `github`: `true` once you allow passing this machine's
+`gh auth token` into new sandboxes as `GH_TOKEN`, `false` once you refuse,
+absent before you answer (nothing is passed).
 
 ### Experimental
 

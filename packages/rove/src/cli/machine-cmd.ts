@@ -35,6 +35,7 @@ import { INBOUND_CLASSES, deniedClasses, setInbound } from "./api/inbound.ts"
 import { defaultFixRuntime } from "./doctor-fix.ts"
 import { machineMcp } from "./machine-mcp.ts"
 import { machinePrimary } from "./machine-primary.ts"
+import { SANDBOX_USAGE, machineSandbox } from "./machine-sandbox.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
@@ -48,12 +49,13 @@ const MACHINE_USAGE = [
   "  add <ssh-target>        Register a machine (verifies it, offering fixes, before saving)",
   "  doctor [alias]          Re-check registered machines and offer the same fixes",
   "  update [alias]          Update Rove on a machine (all of them without an alias) and restart its daemon",
-  "  remove <alias>          Forget a machine (nothing on it is touched)",
+  "  remove <alias>          Forget a machine (nothing on it is touched; a sandbox is closed)",
   "  list                    Show registered machines",
   "  tunnel <alias>          Keep a reverse tunnel to <alias> so it can reach THIS machine",
   "  inbound [allow|deny <class>]  What other machines' hubs may run here (default: everything)",
   "  primary [<path>] [--clear]    The checkout a repo id resolves to here when there are several",
   "  mcp <alias> [<name> <url>|<name> --clear]  MCP servers on <alias> to forward into sessions whose workspace is there",
+  ...SANDBOX_USAGE,
   "  sandbox-exec [-t] <id> <command>  Run a command in an E2B sandbox (a sandbox machine's `ssh`)",
   "",
   "Add options:",
@@ -141,11 +143,12 @@ export async function runMachineSubcommand(argv: readonly string[]): Promise<voi
   if (verb === "add") return await add(rest)
   if (verb === "doctor") return await doctor(rest)
   if (verb === "update") return await update(rest)
-  if (verb === "remove") return remove(rest)
+  if (verb === "remove") return await remove(rest)
   if (verb === "tunnel") return tunnel(rest)
   if (verb === "inbound") return inbound(rest)
   if (verb === "primary") return machinePrimary(rest, usageError, fail)
   if (verb === "mcp") return machineMcp(rest, usageError, fail)
+  if (verb === "sandbox") return machineSandbox(rest, usageError, fail)
   usageError(`unknown verb "${verb}"`)
 }
 
@@ -356,12 +359,19 @@ async function confirmHostKey(config: MachineConfig): Promise<void> {
   check.trust()
 }
 
-function remove(argv: readonly string[]): void {
+async function remove(argv: readonly string[]): Promise<void> {
   rejectUnknownFlags(argv, new Set(), new Set())
   const alias = argv[0]
   if (!alias) usageError("remove needs an alias, e.g. `machine remove narwhal`")
   if (argv.length > 1) usageError(`unexpected argument "${argv[1]}"`)
-  if (!getMachine(alias)) fail(`no machine named "${alias}" (see \`${CLI_NAME} machine list\`)`)
+  const config = getMachine(alias)
+  if (!config) fail(`no machine named "${alias}" (see \`${CLI_NAME} machine list\`)`)
+  if (config.sandbox) {
+    const { disposeSandboxMachine } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
+    await disposeSandboxMachine(alias).catch((err: unknown) => fail(err instanceof Error ? err.message : String(err)))
+    process.stdout.write(`${CLI_NAME} machine: ${alias} was a sandbox; it is closed and forgotten.\n`)
+    return
+  }
   removeMachine(alias)
   process.stdout.write(
     `${CLI_NAME} machine: removed ${alias}. Nothing on that machine was changed — its daemon, tasks and worktrees are untouched.\n`,
