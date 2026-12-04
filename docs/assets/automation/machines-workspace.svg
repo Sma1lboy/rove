@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 244" role="img" aria-label="With --workspace-on, the engine runs on the local hub while git worktree edits and rx shell commands execute on the remote machine over SSH">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .zone { fill: none; stroke: #86817a; stroke-width: 1; stroke-dasharray: 4 4 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <text x="24" y="22">local hub</text>
+  <rect class="zone" x="16" y="30" width="268" height="198" rx="4"/>
+  <rect class="box" x="40" y="56" width="220" height="42" rx="4"/>
+  <text x="150" y="82" text-anchor="middle">engine (local)</text>
+  <path class="wire" d="M150,98 V158"/>
+  <text x="162" y="133">stay local</text>
+  <rect class="box" x="40" y="158" width="220" height="42" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.64;0.67;0.71;0.74;1"/>
+  </rect>
+  <text x="150" y="184" text-anchor="middle">rove api (local)</text>
+  <text x="444" y="22">remote machine (&lt;alias&gt;)</text>
+  <rect class="zone" x="436" y="30" width="268" height="198" rx="4"/>
+  <rect class="box ok" x="460" y="56" width="220" height="42" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.22;0.26;0.31;0.35;1"/>
+  </rect>
+  <text class="ok-t" x="570" y="82" text-anchor="middle">git worktree + rx</text>
+  <rect class="box" x="460" y="158" width="220" height="42" rx="4"/>
+  <text x="570" y="184" text-anchor="middle">remote MCP (opt)</text>
+  <path class="wire" d="M260,77 H460"/>
+  <text x="360" y="66" text-anchor="middle">rx / file tools</text>
+  <text x="360" y="96" text-anchor="middle">SSH</text>
+  <path class="wire" d="M460,179 C360,179 360,88 260,88"/>
+  <text x="348" y="196" text-anchor="middle">mcp forward</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;0;0" keyTimes="0;0.25;0.48;1" path="M260,77 H460"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.47;0.50;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.50;0.68;1" path="M150,98 V158"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.49;0.50;0.70;0.74;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.74;0.95;1" path="M460,179 C360,179 360,88 260,88"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.73;0.74;0.97;1"/>
+  </circle>
+</svg>

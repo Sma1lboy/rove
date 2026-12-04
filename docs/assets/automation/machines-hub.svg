@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 216" role="img" aria-label="Local TUI, web, and phone clients talk to the hub daemon, which forwards each remote daemon's Unix socket over SSH without opening network ports">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="88" width="154" height="40" rx="4"/>
+  <text x="93" y="113" text-anchor="middle">TUI / web / phone</text>
+  <path class="wire" d="M170,108 H216"/>
+  <rect class="box" x="216" y="88" width="122" height="40" rx="4"/>
+  <text x="277" y="113" text-anchor="middle">hub daemon</text>
+  <path class="wire" d="M338,108 C416,108 416,46 496,46"/>
+  <path class="wire" d="M338,108 C416,108 416,170 496,170"/>
+  <text x="352" y="36">SSH Unix socket</text>
+  <text x="360" y="190">no open ports</text>
+  <rect class="box ok" x="496" y="26" width="208" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.22;0.25;0.30;0.34;1"/>
+  </rect>
+  <text class="ok-t" x="600" y="51" text-anchor="middle">narwhal daemon</text>
+  <rect class="box ok" x="496" y="150" width="208" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.72;0.75;0.80;0.84;1"/>
+  </rect>
+  <text class="ok-t" x="600" y="175" text-anchor="middle">studio daemon</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;0;0" keyTimes="0;0.24;0.48;1" path="M170,108 H216 M338,108 C416,108 416,46 496,46"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.47;0.50;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;0" keyTimes="0;0.50;0.74;0.98" path="M170,108 H216 M338,108 C416,108 416,170 496,170"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.49;0.50;0.97;1"/>
+  </circle>
+</svg>

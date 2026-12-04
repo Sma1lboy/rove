@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 218" role="img" aria-label="After daemon downtime, older missed occurrences record skipped_missed while only the most recent one within the grace window runs">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .skip { stroke: #c9675a } .skip-t { fill: #c9675a }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="88" width="136" height="40" rx="4"/>
+  <text x="84" y="113" text-anchor="middle">daemon wakes</text>
+  <path class="wire" d="M152,108 H194"/>
+  <rect class="box" x="194" y="88" width="134" height="40" rx="4"/>
+  <text x="261" y="113" text-anchor="middle">missed ticks</text>
+  <path class="wire" d="M328,108 C362,108 362,38 510,38"/>
+  <path class="wire" d="M328,108 H510"/>
+  <path class="wire" d="M328,108 C362,108 362,178 510,178"/>
+  <text x="364" y="28">latest &lt;= --grace</text>
+  <text x="444" y="99" text-anchor="middle">older ticks</text>
+  <text x="374" y="198">past --grace</text>
+  <rect class="box ok" x="510" y="18" width="194" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.24;0.27;0.31;0.34;1"/>
+  </rect>
+  <text class="ok-t" x="607" y="43" text-anchor="middle">dispatched</text>
+  <rect class="box skip" x="510" y="88" width="194" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.57;0.60;0.64;0.67;1"/>
+  </rect>
+  <text class="skip-t" x="607" y="113" text-anchor="middle">skipped_missed</text>
+  <rect class="box skip" x="510" y="158" width="194" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.90;0.93;0.97;1"/>
+  </rect>
+  <text class="skip-t" x="607" y="183" text-anchor="middle">skipped_missed</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.26;1" path="M152,108 H194 M328,108 C362,108 362,38 510,38"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.29;0.33;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.33;0.59;1" path="M152,108 H194 M328,108 H510"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.32;0.33;0.62;0.66;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.66;0.92;1" path="M152,108 H194 M328,108 C362,108 362,178 510,178"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.65;0.66;0.95;1"/>
+  </circle>
+</svg>

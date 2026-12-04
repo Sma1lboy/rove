@@ -1,5 +1,9 @@
 # Report back
 
+Workers send results back to their dispatcher automatically so coordinators act on arrivals instead of polling in a loop.
+
+![A dispatcher sends an armed prompt to a worker, which reports back with rove api report or bare send, while silent failure turns missing and raises an Inbox alert](assets/automation/orchestration-reports.svg)
+
 ## Report back without polling
 
 Do not poll workers in a loop. Every `send` consumes a turn on the receiver; let outcomes arrive in your chat:

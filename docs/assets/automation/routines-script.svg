@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 200" role="img" aria-label="A script routine runs a shell command without an engine, recording ran on exit 0 or script_failed with an Inbox alert otherwise">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .skip { stroke: #c9675a } .skip-t { fill: #c9675a }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="20" y="80" width="150" height="40" rx="4"/>
+  <text x="95" y="105" text-anchor="middle">schedule / event</text>
+  <path class="wire" d="M170,100 H220"/>
+  <rect class="box" x="220" y="72" width="160" height="56" rx="4"/>
+  <text x="300" y="96" text-anchor="middle">--script shell</text>
+  <text x="300" y="116" text-anchor="middle">no engine</text>
+  <path class="wire" d="M380,100 C435,100 435,40 490,40"/>
+  <path class="wire" d="M380,100 C435,100 435,160 490,160"/>
+  <text x="392" y="34">exit 0</text>
+  <text x="388" y="178">exit != 0</text>
+  <rect class="box ok" x="490" y="20" width="210" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.38;0.42;0.50;0.55;1"/>
+  </rect>
+  <text class="ok-t" x="595" y="45" text-anchor="middle">ran (stdout &lt;= 4k)</text>
+  <rect class="box skip" x="490" y="140" width="210" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.88;0.92;0.98;1"/>
+  </rect>
+  <text class="skip-t" x="595" y="165" text-anchor="middle">script_failed -&gt; Inbox</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.4;1" path="M170,100 H220 M380,100 C435,100 435,40 490,40"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.45;0.5;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.5;0.9;1" path="M170,100 H220 M380,100 C435,100 435,160 490,160"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.49;0.5;0.95;1"/>
+  </circle>
+</svg>

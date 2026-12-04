@@ -1,5 +1,9 @@
 # Standing sessions and delivery
 
+Choose whether each routine run gets a fresh worktree, reuses one standing session, or delivers straight into an existing tab.
+
+![Routines can create a fresh worktree per run, reuse one standing session that revives between runs, or deliver straight into an existing tab](assets/automation/routines-sessions.svg)
+
 ## Deliver into an existing conversation
 
 Send a routine's prompts into a specific tab you already have open (get its id from `rove api get-task --task-id <id>`):

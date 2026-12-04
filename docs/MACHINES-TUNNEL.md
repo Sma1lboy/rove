@@ -2,6 +2,8 @@
 
 If another machine (for example behind NAT or WSL) needs to be reached from `mac`, run on the behind-NAT machine:
 
+![The behind-NAT machine opens an outbound ssh -N -R reverse tunnel to mac port 2222, allowing mac to connect back to local port 22](assets/automation/machines-tunnel.svg)
+
 ```bash
 rove machine tunnel mac --install
 ```

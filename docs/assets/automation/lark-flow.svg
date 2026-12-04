@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 216" role="img" aria-label="Lark DMs and group mentions arrive through lark-cli into the daemon allowlist, where allowed messages get an OnIt reaction, run in the Lark agent with tickets.md, and finish with a thread reply and DONE">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .skip { stroke: #c9675a } .skip-t { fill: #c9675a }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="88" width="134" height="40" rx="4"/>
+  <text x="83" y="113" text-anchor="middle">Lark DM / @bot</text>
+  <path class="wire" d="M150,108 H236"/>
+  <text x="193" y="96" text-anchor="middle">lark-cli</text>
+  <rect class="box" x="236" y="88" width="102" height="40" rx="4"/>
+  <text x="287" y="113" text-anchor="middle">allowlist</text>
+  <path class="wire" d="M338,108 C380,108 380,46 422,46"/>
+  <path class="wire" d="M338,108 C380,108 380,170 422,170"/>
+  <text x="354" y="38">OnIt</text>
+  <text x="322" y="192">not allowed</text>
+  <rect class="box" x="422" y="26" width="112" height="40" rx="4"/>
+  <text x="478" y="51" text-anchor="middle">Lark agent</text>
+  <text x="478" y="84" text-anchor="middle">tickets.md</text>
+  <path class="wire" d="M534,46 H568"/>
+  <rect class="box ok" x="568" y="26" width="136" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.42;0.46;0.52;0.56;1"/>
+  </rect>
+  <text class="ok-t" x="636" y="51" text-anchor="middle">reply + DONE</text>
+  <rect class="box skip" x="422" y="150" width="176" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.88;0.92;0.98;1"/>
+  </rect>
+  <text class="skip-t" x="510" y="175" text-anchor="middle">ignored (logged)</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.44;1" path="M150,108 H236 M338,108 C380,108 380,46 422,46 M534,46 H568"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.48;0.54;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.56;0.90;1" path="M150,108 H236 M338,108 C380,108 380,170 422,170"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.55;0.56;0.95;1"/>
+  </circle>
+</svg>

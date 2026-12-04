@@ -2,6 +2,8 @@
 
 Connect multiple computers over SSH and view all their sessions in one sidebar. Rove opens no network ports: it forwards each remote daemon's Unix socket over SSH.
 
+![Local TUI, web, and phone clients talk to the hub daemon, which forwards each remote daemon's Unix socket over SSH without opening network ports](assets/automation/machines-hub.svg)
+
 ## Requirements
 
 - Rove installed on both machines (`curl -fsSL https://rove.run/install.sh | sh`; `machine add` can install it remotely). Either side can be Windows ([below](MACHINES-WINDOWS.md)).

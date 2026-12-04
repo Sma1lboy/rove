@@ -1,5 +1,9 @@
 # Schedules and missed runs
 
+Routines run on five-field cron schedules in the daemon host's local time, and one-off sessions can be scheduled to start later.
+
+![After daemon downtime, older missed occurrences record skipped_missed while only the most recent one within the grace window runs](assets/automation/routines-schedule.svg)
+
 ## Schedule syntax
 
 Five-field cron in the **daemon host's local time** (minute, hour, day of month, month, day of week `0-7` or `SUN-SAT`):

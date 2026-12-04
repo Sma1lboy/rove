@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 230" role="img" aria-label="Allowed WeChat DMs route plain messages to your WeChat agent and slash commands directly to Rove, while unknown senders are dropped">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .skip { stroke: #c9675a } .skip-t { fill: #c9675a }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="95" width="112" height="40" rx="4"/>
+  <text x="72" y="120" text-anchor="middle">WeChat DM</text>
+  <path class="wire" d="M128,115 H170"/>
+  <rect class="box" x="170" y="95" width="122" height="40" rx="4"/>
+  <text x="231" y="120" text-anchor="middle">Rove daemon</text>
+  <path class="wire" d="M292,115 C328,115 328,38 482,38"/>
+  <path class="wire" d="M292,115 H482"/>
+  <path class="wire" d="M292,115 C328,115 328,192 482,192"/>
+  <text x="342" y="28">plain text</text>
+  <text x="412" y="106" text-anchor="middle">/status, /send</text>
+  <text x="336" y="212">unknown user</text>
+  <rect class="box ok" x="482" y="18" width="222" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.24;0.27;0.31;0.34;1"/>
+  </rect>
+  <text class="ok-t" x="593" y="43" text-anchor="middle">WeChat agent -&gt; send</text>
+  <rect class="box ok" x="482" y="95" width="222" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.57;0.60;0.64;0.67;1"/>
+  </rect>
+  <text class="ok-t" x="593" y="120" text-anchor="middle">direct Rove reply</text>
+  <rect class="box skip" x="482" y="172" width="222" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.90;0.93;0.97;1"/>
+  </rect>
+  <text class="skip-t" x="593" y="197" text-anchor="middle">dropped (refused log)</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.26;1" path="M128,115 H170 M292,115 C328,115 328,38 482,38"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.29;0.33;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.33;0.59;1" path="M128,115 H170 M292,115 H482"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.32;0.33;0.62;0.66;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.66;0.92;1" path="M128,115 H170 M292,115 C328,115 328,192 482,192"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.65;0.66;0.95;1"/>
+  </circle>
+</svg>

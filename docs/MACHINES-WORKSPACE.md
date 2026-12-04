@@ -2,6 +2,8 @@
 
 `rove api add --machine <alias>` (or `--workspace-on <alias>`) runs the agent on this machine while its git worktree and shell commands live on `<alias>`. The remote machine needs Rove and git, with no engine or login required.
 
+![With --workspace-on, the engine runs on the local hub while git worktree edits and rx shell commands execute on the remote machine over SSH](assets/automation/machines-workspace.svg)
+
 ```bash
 rove api add --machine deck --repo sma1lboy/rove --prompt "fix the flaky test"
 ```
