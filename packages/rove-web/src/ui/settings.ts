@@ -184,6 +184,7 @@ export const MACHINE_ROW = "flex min-h-11 min-w-0 flex-wrap items-center gap-x-3
 export const MACHINE_NAME = "w-32 flex-none truncate text-body text-ink"
 export const MACHINE_MARK = "w-36 flex-none truncate text-meta"
 export const MACHINE_DETAIL = "min-w-56 flex-1 truncate text-meta text-muted"
+export const TOKEN_RECENT_ROW = "grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] gap-2"
 export const CARD_NAME_LINE = "flex min-w-0 items-baseline gap-2"
 export const CARD_HEAD = "flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2"
 export const CARD_HEAD_TITLE = "flex min-w-0 grow basis-60 items-center gap-3"

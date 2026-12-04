@@ -60,7 +60,7 @@ async function inbox(
     post(await encryptEnvelope(added.recipient, envelope(over)))
   const status = async () =>
     (await handler("inbox.status").handle({}, ctx)) as {
-      tokens: { last24h: { accepted: number; rejected: number }; recent: { reason: string }[] }[]
+      tokens: { taskId: string | null; last24h: { accepted: number; rejected: number }; recent: { reason: string }[] }[]
     }
   return { added, f, ctx, marked, envelope, post, send, status }
 }
@@ -219,6 +219,7 @@ describe("relay inbox", () => {
     }
     expect(row.text).toBe("second")
     expect(row.messages.map((m) => m.text)).toEqual(["first", "second"])
+    expect((await box.status()).tokens[0]!.taskId).toBe("task-dir-1")
 
     await handler("inbox.toAgent").handle({ id: "task-dir-1" }, box.ctx)
     expect(box.f.prompts[0]).toMatch(/first[\s\S]*second/)
