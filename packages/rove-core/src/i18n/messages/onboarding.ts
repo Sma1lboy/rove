@@ -11,8 +11,6 @@ export const en = {
   engineLegend: "enter continue · esc skip optional setup",
   quickStart: "Start a session with a prompt",
   quickIntent: "Creates an isolated worktree and branch. Use {key} for the full session dialog.",
-  tabShared: "New conversations share this session’s files",
-  tabIsolated: "{key}: new session, isolated worktree",
 
   title: "Welcome to Rove",
   subtitle:
@@ -57,8 +55,6 @@ export const zh: typeof en = {
   engineLegend: "enter 继续 · esc 跳过可选设置",
   quickStart: "输入提示词开始会话",
   quickIntent: "创建独立 worktree 和分支。按 {key} 打开完整会话对话框。",
-  tabShared: "新对话共享当前会话的文件",
-  tabIsolated: "{key}：新建会话，使用独立 worktree",
 
   title: "欢迎使用 Rove",
   subtitle: "托管会话使用独立的 worktree 和分支；目录与工作区会话复用现有文件。",

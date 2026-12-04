@@ -388,8 +388,7 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
                   onQuickFork={quickFork.onQuickFork}
                   initialPrompt={quickFork.initialPromptFor(selectedTask?.id)}
                   onTabVisited={inbox.resolveVisited}
-                  onOpenScratch={scratch.openScratchShell}
-                  onEngineChosen={taskActions.setVendor}
+                  onNewTask={() => void taskActions.createTask(selectedTask?.repo)}
                   onOpenSettings={pages.openSettings}
                 />
               </RenderProfiler>

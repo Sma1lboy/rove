@@ -2,6 +2,7 @@ import { CTRL_HOLD_THRESHOLD_MS } from "@sma1lboy/rove-client/keys/ctrl-hold.ts"
 import { useEffect } from "react"
 import { chordCandidates, strokeText } from "./chord.ts"
 import { type WebCommand, allCommands, appliesOn, currentSurface, registerCommands, specificity } from "./commands.ts"
+import { ContinueChatDialog } from "./continue-chat-dialog.tsx"
 import { daemonHealth, refreshRove } from "./daemon-health.tsx"
 import { MAC_DESKTOP } from "./desktop-browser.ts"
 import { focusOwner } from "./esc-interrupt.ts"
@@ -10,7 +11,6 @@ import { InboxDialog } from "./inbox-view.tsx"
 import { openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { moveMode, setMoveMode } from "./move-mode.ts"
-import { NewChatDialog } from "./new-chat-dialog.tsx"
 import { startNewTask } from "./new-session-view.tsx"
 import { openPalette } from "./palette-view.tsx"
 import { focusPane } from "./pane-focus.ts"
@@ -57,7 +57,7 @@ export const ACTIONS: readonly PrefixAction[] = [
     live: (m) => !!selectedTask(m),
     run: (model) => {
       const task = selectedTask(model)
-      if (task) dialog.set(<NewChatDialog model={model} taskId={task.id} context="continue" />)
+      if (task) dialog.set(<ContinueChatDialog model={model} taskId={task.id} mode="continue" />)
     },
   },
   {
@@ -65,7 +65,7 @@ export const ACTIONS: readonly PrefixAction[] = [
     live: (m) => !!selectedTask(m),
     run: (model) => {
       const task = selectedTask(model)
-      if (task) dialog.set(<NewChatDialog model={model} taskId={task.id} destination="fork" />)
+      if (task) dialog.set(<ContinueChatDialog model={model} taskId={task.id} mode="fork" />)
     },
   },
   {

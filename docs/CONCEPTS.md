@@ -51,9 +51,9 @@ name you will actually type or see.
 A **New shell** from a Session row is not a Scratch shell: it is a child Session sharing the row's directory, listed under it, whose `tab-1` is the login shell. When that shell exits the row stays, empty.
 
 **Scratch shells** (No folder sessions) are directory Sessions in the sidebar's
-**Ungrouped** group: press `tab` in the `ctrl+e` new-conversation dialog until
-the destination reads "new scratch task", pick an engine (or `shell` for a bare
-shell), and `enter` opens one in `$HOME` with that engine already running. It
+**Ungrouped** group: pick **No folder** on the New session page (`ctrl+t`), or
+**New shell** on the Scratch header for a bare shell, and one opens in `$HOME`
+with that engine already running. It
 lives in **Ungrouped** above every Workspace and behaves like any other
 Session: its shell exiting leaves the row open and empty (⏎ starts it again),
 and a `cd` into a repository changes nothing about where it is listed. It
@@ -152,7 +152,7 @@ dropping SSH, restarting the daemon: none of them touch it.
 
 A Session is one engine conversation: its `tab-1`. A second conversation is a
 **child session**, shown under its parent in the sidebar. A child either shares
-the parent's directory (`ctrl+t`, `ctrl+e`,
+the parent's directory (`ctrl+a c`, **New shell**,
 `add --no-worktree`) or gets its own worktree cut from the parent's branch tip
 (`add` run from inside the Session). Deleting a parent promotes its children; `delete --cascade` removes
 the subtree.

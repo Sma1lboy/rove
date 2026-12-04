@@ -40,7 +40,7 @@ export interface TreeMenuDeps {
   readonly activateRow: (rowId: string) => void
   readonly setCursorIndex: (index: number) => void
   readonly onAddTask?: (repo?: string) => void
-  readonly onNewTab?: (taskId: string, kind: "chat" | "shell" | "continue") => void
+  readonly onNewTab?: (taskId: string, kind: "shell" | "continue") => void
   readonly actions: SidebarTaskCallbacks
 }
 
@@ -223,7 +223,7 @@ export function useTreeMenu(deps: TreeMenuDeps): TreeMenu {
           tree.toggleTaskFold(taskId)
           break
         case "newChat":
-          deps.onNewTab?.(taskId, "chat")
+          deps.onAddTask?.(row.task.repo)
           break
         case "newShell":
           deps.onNewTab?.(taskId, "shell")

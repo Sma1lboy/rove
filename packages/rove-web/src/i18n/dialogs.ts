@@ -27,7 +27,6 @@ export const en = {
     cancel: "Cancel",
     closeTab: "Close tab",
     newChat: "New conversation",
-    newChatPick: "New conversation with…",
     retryEdit: "Retry with edited prompt…",
     retryNoPrompt: "This session has no stored prompt",
     startNow: "Start now",
@@ -98,7 +97,6 @@ export const en = {
     needRepo: "pick a workspace first",
   },
   newChat: {
-    title: "new conversation",
     prompt: "first message",
     start: "start",
     promptPlaceholder: "optional; empty opens the engine without a message",
@@ -257,7 +255,6 @@ export const zh: typeof en = {
     cancel: "取消",
     closeTab: "关闭该标签页",
     newChat: "新建会话",
-    newChatPick: "选择引擎新建会话…",
     retryEdit: "改提示词后重试…",
     retryNoPrompt: "这个会话没有保存的提示词",
     startNow: "立即启动",
@@ -328,7 +325,6 @@ export const zh: typeof en = {
     needRepo: "先选一个工作区",
   },
   newChat: {
-    title: "新建会话",
     prompt: "第一条消息",
     start: "开始",
     promptPlaceholder: "可选；留空则直接打开引擎，不发消息",

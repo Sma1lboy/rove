@@ -1,4 +1,6 @@
+import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { ReactNode } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
 import { type SkyScene, nextSky } from "./celestial/visits.ts"
 import type { DiffScope } from "./panel-model.ts"
 import { createStore } from "./store.ts"
@@ -183,6 +185,11 @@ export function openNewSession(
     ...(prompt ? { prompt } : {}),
     ...(ungrouped ? { ungrouped: true as const } : {}),
   })
+}
+
+export function openNewSessionFor(task: TaskRow | null | undefined): void {
+  if (task && !isUngrouped(task)) openNewSession(task.repo, undefined, task.machine?.id)
+  else openNewSession(undefined, undefined, undefined, undefined, true)
 }
 
 export function openNewSessionFrom(seed: NewSessionStart): void {

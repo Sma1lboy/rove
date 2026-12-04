@@ -6,14 +6,14 @@ import { getDefaultLiveEngines } from "../../tui/workspace/live-engine"
 import type { HookTabState } from "../../tui/workspace/turn-state-merge"
 import type { EngineExit } from "../panes/terminal/engine-exit-banner"
 import { useTabRowStatus } from "./row-status-sync"
-import type { NewChatPreset } from "./use-tab-dialogs"
 
 export function useEngineExit(io: {
   readonly taskId: string
   readonly tab: TerminalTab
   readonly hook: HookTabState | undefined
   readonly retry: () => void
-  readonly requestNewChat: (preset?: NewChatPreset) => void
+  readonly requestContinue: () => void
+  readonly requestNewTask: () => void
   readonly onOpenSettings?: (section: SectionId) => void
 }): EngineExit | undefined {
   const status = useTabRowStatus(io.taskId, io.tab.id)
@@ -40,7 +40,7 @@ export function useEngineExit(io: {
       io.retry()
     },
     onSettings: io.onOpenSettings ? () => io.onOpenSettings?.("engines") : undefined,
-    onAnotherEngine: () => io.requestNewChat(),
-    onContinueInEngine: () => io.requestNewChat({ context: "continue" }),
+    onAnotherEngine: io.requestNewTask,
+    onContinueInEngine: io.requestContinue,
   }
 }

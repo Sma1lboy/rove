@@ -77,7 +77,7 @@ rove api add --fork <task-id> --command claude --prompt "try the other approach"
 
 The fork is a sibling in the same repo, titled `<original title> (fork)`
 unless you pass `--title`. In the TUI and the web, the quick-fork composer
-(`ctrl+f`, or New conversation → Fork) does the same whenever the base stays
+(`ctrl+a f`) does the same whenever the base stays
 on the original's own branch.
 
 The copy is made with the filesystem's clone call (`clonefile` on APFS,

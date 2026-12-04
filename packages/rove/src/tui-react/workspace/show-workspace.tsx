@@ -6,7 +6,7 @@ import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { remoteKeyForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { taskCwd, taskRepos } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
-import { DEFAULT_TASK_VENDOR, type Task, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
+import { DEFAULT_TASK_VENDOR, type Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { ReactNode } from "react"
 import type { QuickTaskResult } from "../component/quick-task-composer"
 import { useOptionalKV } from "../context/kv"
@@ -36,8 +36,7 @@ export function ShowWorkspace(props: {
   onQuickFork: (repo: string, result: QuickTaskResult, source?: QuickForkSource) => void
   initialPrompt?: string
   onTabVisited?: (taskId: string, tabId: string) => void
-  onOpenScratch?: (vendor: VendorId | undefined) => void
-  onEngineChosen?: (taskId: string, vendor: VendorId) => Promise<void>
+  onNewTask?: () => void
   onOpenSettings?: (section: SectionId) => void
 }): ReactNode {
   const { theme } = useTheme()
@@ -108,6 +107,7 @@ export function ShowWorkspace(props: {
         vendor={props.task.vendor}
         command={props.task.command}
         onSpawnChild={props.onSpawnChild}
+        onNewTask={props.onNewTask}
       />
     )
     if (!external) return empty
@@ -130,7 +130,7 @@ export function ShowWorkspace(props: {
       worktree={path}
       repo={props.task?.repo}
       taskKind={props.task?.kind}
-      onOpenScratch={props.onOpenScratch}
+      onNewTask={props.onNewTask}
       command={engineLaunchArgv({
         command: props.task?.command,
         vendor: props.task?.vendor,
@@ -139,15 +139,6 @@ export function ShowWorkspace(props: {
       })}
       vendor={props.task?.vendor ?? DEFAULT_TASK_VENDOR}
       modelEffort={props.task?.modelEffort}
-      onChooseEngine={
-        props.task
-          ? (vendor) => {
-              const taskId = props.task?.id
-              if (!taskId) return
-              void props.onEngineChosen?.(taskId, vendor)
-            }
-          : undefined
-      }
       focused={props.focused}
       onRequestFocus={props.onRequestFocus}
       onEditorTabReady={props.onEditorTabReady}

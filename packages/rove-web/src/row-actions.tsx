@@ -1,17 +1,17 @@
 import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
+import { ContinueChatDialog } from "./continue-chat-dialog.tsx"
 import { ChoiceDialog, ConfirmDialog, TextDialog } from "./dialogs.tsx"
 import { ChangeEngineDialog, type EngineCurrent } from "./engine-dialog.tsx"
 import { t } from "./i18n/index.ts"
 import { openCompare, openSessions } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { moveMode, setMoveMode } from "./move-mode.ts"
-import { NewChatDialog } from "./new-chat-dialog.tsx"
 import { startNewTask, startNewUngrouped } from "./new-session-view.tsx"
 import { isNoProject } from "./rail.ts"
 import { openRetry } from "./retry.tsx"
 import { splitMenu } from "./split-actions.tsx"
-import { newChatHere, openScratchShell, openTab } from "./task-dialogs.tsx"
+import { openScratchShell, openTab } from "./task-dialogs.tsx"
 import {
   archiveFlow,
   deleteTaskDialog,
@@ -23,7 +23,7 @@ import {
 } from "./task-flows.tsx"
 import { FieldNotesDialog, RunAgainDialog } from "./taskops-dialogs.tsx"
 import { tc } from "./tui-copy.ts"
-import { type MenuItem, dialog, openNewSessionFrom, toast } from "./ui.ts"
+import { type MenuItem, dialog, openNewSessionFor, openNewSessionFrom, toast } from "./ui.ts"
 import type { SwipeAction } from "./ui/swipe-row.tsx"
 import { prefixHint } from "./user-keys.ts"
 
@@ -173,20 +173,15 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
   items.push({
     label: t("menu.newChat"),
     section: "open",
-    run: () => void newChatHere(model, task.id),
-  })
-  items.push({
-    label: t("menu.newChatPick"),
-    section: "open",
-    rare: true,
-    run: () => dialog.set(<NewChatDialog model={model} taskId={task.id} />),
+    ...bound("chat.tab.new"),
+    run: () => openNewSessionFor(task),
   })
   items.push({
     label: t("menu.continueEngine"),
     section: "open",
     rare: true,
     ...bound("chat.tab.fork"),
-    run: () => dialog.set(<NewChatDialog model={model} taskId={task.id} context="continue" sourceTabId={tab?.id} />),
+    run: () => dialog.set(<ContinueChatDialog model={model} taskId={task.id} mode="continue" sourceTabId={tab?.id} />),
   })
   items.push({
     label: t("menu.newShell"),
