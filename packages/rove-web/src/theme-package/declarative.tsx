@@ -254,7 +254,7 @@ function renderDeclarativeSlot<K extends ThemeSlotId>(
           {fields.map((f) => (values[f] ? <span key={f}>{String(values[f])}</span> : null))}
         </span>
         <Button variant="action" onClick={d.onClose}>
-          <Mark is="x" />
+          <Mark is="close" />
         </Button>
       </div>
     )
