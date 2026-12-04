@@ -1,6 +1,7 @@
 import type { CSSProperties, DragEvent, HTMLAttributes } from "react"
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { useDropSettle } from "./drop-settle.ts"
 import type { AppModel } from "./model.ts"
 import { moveTaskBy } from "./move-mode.ts"
 import { type DropSide, blockEnd, dropSteps, dropsOn, previewDrop } from "./rail-blocks.ts"
@@ -46,23 +47,11 @@ export function useRowDrag(
   workspaceOf: ReadonlyMap<string, string>,
 ) {
   const [drag, setDrag] = useState<Drag | null>(null)
-  const latest = useRef(tasks)
-  latest.current = tasks
-  const [landing, setLanding] = useState<readonly TaskRow[] | null>(null)
   const land = useRef<() => void>(() => setDrag(null))
-  useEffect(() => {
-    if (!landing) return
-    const done = () => {
-      setLanding(null)
-      land.current()
-    }
-    if (tasks !== landing) return done()
-    const timer = window.setTimeout(done, 3000)
-    return () => window.clearTimeout(timer)
-  }, [tasks, landing])
+  const { settling, settle } = useDropSettle(tasks, () => land.current())
   const railBody = useRef<Element | null>(null)
   const flip = useRef<Map<string, number> | null>(null)
-  useRowSlide(tasks, drag !== null || landing !== null)
+  useRowSlide(tasks, drag !== null || settling)
   const rowEls = () => [...(railBody.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])]
   useLayoutEffect(() => {
     const from = flip.current
@@ -171,24 +160,19 @@ export function useRowDrag(
           toast(tc("tasks", "sort.label", { mode: tc("tasks", "sort.modes.default") }))
         }
       } else land.current = () => setDrag(null)
-      const dropped = latest.current
-      const settle = () => (latest.current === dropped ? setLanding(dropped) : land.current())
       if (now.project) {
         if (now.toRow === now.fromRow) return land.current()
         const args = { repo: now.from.repo, target: now.to.repo, side: now.side === "above" ? "before" : "after" }
-        void model.client
-          .request("project.move", args)
-          .catch((err: unknown) =>
-            toast(
-              tc("tasks", "toast.moveFailed", { error: err instanceof Error ? err.message : String(err) }),
-              "error",
-            ),
-          )
-          .finally(settle)
+        settle(
+          model.client.request("project.move", args).catch((err: unknown) => {
+            toast(tc("tasks", "toast.moveFailed", { error: err instanceof Error ? err.message : String(err) }), "error")
+            throw err
+          }),
+        )
         return
       }
       const steps = dropSteps(tasks, now.from, now.to, now.side)
-      if (steps) void moveTaskBy(model, now.from.id, steps).finally(settle)
+      if (steps) settle(moveTaskBy(model, now.from.id, steps))
       else land.current()
     },
   }
