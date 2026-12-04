@@ -228,10 +228,15 @@ describe("relay inbox", () => {
     const box = await inbox({ to: undefined })
     const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
     expect(await box.send({ images: [png] })).toEqual({ status: 202, reason: "accepted" })
-    expect(await handler("inbox.message").handle({ id: "task-dir-1" }, box.ctx)).toMatchObject({
-      images: [{ type: "image/png", data: png }],
-    })
+    const stored = (await handler("inbox.message").handle({ id: "task-dir-1" }, box.ctx)) as { images: string[] }
+    expect(stored.images.map((path) => readFileSync(path).toString("base64"))).toEqual([png])
+    await handler("inbox.toAgent").handle({ id: "task-dir-1" }, box.ctx)
+    expect(box.f.prompts[0]).toContain(stored.images[0])
     expect(await box.send({ images: [btoa("<svg onload=alert(1)>")] })).toEqual({ status: 413, reason: "bad_image" })
     expect(await box.send({ images: Array(5).fill(png) })).toEqual({ status: 413, reason: "bad_image" })
+    const megabyte = `/9j/${"A".repeat(1_400_000)}`
+    expect(await box.send({ images: [megabyte, megabyte, megabyte] })).toEqual({ status: 202, reason: "accepted" })
+    expect(await box.send({ images: [megabyte] })).toEqual({ status: 429, reason: "image_budget" })
+    expect(await box.send()).toEqual({ status: 202, reason: "accepted" })
   })
 })

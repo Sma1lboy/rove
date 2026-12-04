@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto"
-import { mkdir } from "node:fs/promises"
+import { mkdir, writeFile } from "node:fs/promises"
+import { join } from "node:path"
 import { runAutomationOnce } from "./automation-runner.ts"
 import { logDaemonError } from "./crash-log.ts"
 import { optionalBoolean, optionalNumber, optionalString, requireString } from "./handler-validators.ts"
@@ -8,10 +9,12 @@ import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
 import { type InboxMessage, InboxMessageStore } from "./inbox-messages.ts"
 import {
   type InboxAddress,
+  type InboxImage,
   type InboxToken,
   RelayInboxStore,
   agentPrompt,
   defaultInboxDir,
+  defaultInboxImagesDir,
   defaultInboxMessagesPath,
   defaultInboxPath,
   inboxUrl,
@@ -42,6 +45,20 @@ async function openMessageTask(ctx: DaemonHandlerContext, from: string): Promise
   return task.id
 }
 
+async function saveImages(images: readonly InboxImage[]): Promise<string[]> {
+  if (images.length === 0) return []
+  const dir = defaultInboxImagesDir()
+  await mkdir(dir, { recursive: true })
+  return Promise.all(
+    images.map(async (image) => {
+      const ext = image.type === "image/jpeg" ? "jpg" : image.type.slice("image/".length)
+      const path = join(dir, `inbox-${randomBytes(8).toString("hex")}.${ext}`)
+      await writeFile(path, Buffer.from(image.data, "base64"), { mode: 0o600 })
+      return path
+    }),
+  )
+}
+
 async function threadTask(ctx: DaemonHandlerContext, from: string): Promise<string> {
   const open = (await messages().threadsFrom(from)).find((id) => {
     const task = ctx.orch.getTask(id)
@@ -54,7 +71,9 @@ async function threadOf(id: string): Promise<{ from: string; text: string; all: 
   const all = await messages().thread(id)
   const last = all.at(-1)
   if (!last) throw new InboxError(`no message ${id}`, "MESSAGE_NOT_FOUND")
-  const text = all.length === 1 ? last.text : all.map((m) => `[${m.at}]\n${m.text}`).join("\n\n")
+  const withImages = (m: InboxMessage): string =>
+    m.images?.length ? `${m.text}\n\nPictures sent with it: ${m.images.join(", ")}` : m.text
+  const text = all.length === 1 ? withImages(last) : all.map((m) => `[${m.at}]\n${withImages(m)}`).join("\n\n")
   return { from: last.from, text, all }
 }
 
@@ -206,12 +225,8 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
       const external = { from: fromToken(name), text: verdict.text }
       if (!verdict.agent || !verdict.token.routineId) {
         const taskId = verdict.agent ? await openMessageTask(ctx, name) : await threadTask(ctx, name)
-        await messages().add({
-          id: taskId,
-          from: name,
-          text: verdict.text,
-          ...(verdict.images.length ? { images: verdict.images } : {}),
-        })
+        const images = await saveImages(verdict.images)
+        await messages().add({ id: taskId, from: name, text: verdict.text, ...(images.length ? { images } : {}) })
         await ctx.orch.setTitle(taskId, titleNow(name))
         if (verdict.agent)
           void startOn(ctx, taskId, externalMessagePrompt(external, true)).catch((err: unknown) =>
