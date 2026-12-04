@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 240" role="img" aria-label="A remote browser requests localhost, traffic crosses the tunnel or relay with a 512 KB cap, the host bridge checks loopback and confirmation, and proxies HTTP and HMR to the local dev server">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .fail { stroke: #c9675a } .fail-t { fill: #c9675a }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="96" width="136" height="48" rx="4"/>
+  <text x="84" y="116" text-anchor="middle">remote browser</text>
+  <text x="84" y="133" text-anchor="middle">localhost:PORT</text>
+  <path class="wire" d="M152,120 H188"/>
+  <rect class="box" x="188" y="96" width="132" height="48" rx="4"/>
+  <text x="254" y="116" text-anchor="middle">tunnel / relay</text>
+  <text x="254" y="133" text-anchor="middle">512 KB cap</text>
+  <path class="wire" d="M320,120 H356"/>
+  <rect class="box" x="356" y="96" width="124" height="48" rx="4"/>
+  <text x="418" y="116" text-anchor="middle">host bridge</text>
+  <text x="418" y="133" text-anchor="middle">confirm once</text>
+  <path class="wire" d="M480,120 C514,120 514,48 548,48"/>
+  <path class="wire" d="M480,120 C514,120 514,192 548,192"/>
+  <text x="536" y="34" text-anchor="end">loopback</text>
+  <text x="536" y="218" text-anchor="end">other host</text>
+  <rect class="box ok" x="548" y="24" width="156" height="48" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.34;0.38;0.48;0.52;1"/>
+  </rect>
+  <text class="ok-t" x="626" y="44" text-anchor="middle">127.0.0.1:PORT</text>
+  <text class="ok-t" x="626" y="61" text-anchor="middle">HTTP + HMR</text>
+  <rect class="box fail" x="548" y="168" width="156" height="48" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.84;0.88;0.96;1"/>
+  </rect>
+  <text class="fail-t" x="626" y="188" text-anchor="middle">refused</text>
+  <text class="fail-t" x="626" y="205" text-anchor="middle">loopback only</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.36;1" path="M152,120 H188 M320,120 H356 M480,120 C514,120 514,48 548,48"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.38;0.42;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.40;0.60;1" path="M548,48 C514,48 514,120 480,120 M356,120 H320 M188,120 H152"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.39;0.41;0.59;0.63;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.66;0.86;1" path="M152,120 H188 M320,120 H356 M480,120 C514,120 514,192 548,192"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.65;0.67;0.90;0.96"/>
+  </circle>
+</svg>

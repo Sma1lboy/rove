@@ -1,5 +1,9 @@
 # Home screen and notifications
 
+Install the web client to your home screen and turn on encrypted Web Push alerts when no Rove page is open.
+
+![Settings Notifications panel showing toast, sound, and Notify when this page is closed toggles](assets/clients/web-notifications-settings.png)
+
 ## Install to the home screen
 
 Use **Share → Add to Home Screen** on iOS Safari, or **Install** on desktop and Android Chrome.

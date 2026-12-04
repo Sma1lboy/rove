@@ -2,6 +2,8 @@
 
 Rove Mobile is a thin iPhone shell around the [web client](WEB.md). Pair it with a computer once to open that computer's `rove --web` phone layout full screen, with state staying on the computer.
 
+![Rove phone layout showing the session list on the left and a live session terminal with composer and shortcut keys on the right](assets/clients/ios-phone-list.png)
+
 Native features in the app: QR scanner, Keychain storage for paired computers, microphone permission for hold-to-talk dictation, and a retry screen when a computer is unreachable.
 
 ## Pair and open

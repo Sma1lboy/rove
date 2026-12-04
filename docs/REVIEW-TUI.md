@@ -1,5 +1,9 @@
 # Review in the TUI
 
+Review diffs, queue line notes, and ask your active agent to open a pull request directly from the TUI.
+
+![Rove TUI showing a file diff beside the Files Changes list with review note shortcuts along the bottom](assets/clients/review-tui.png)
+
 ## Diff review
 
 Press `d` on a file in **Files** to open its diff:

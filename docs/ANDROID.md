@@ -2,6 +2,8 @@
 
 Rove for Android is a thin shell around the [web client](WEB.md), matching the [iOS client](IOS.md). Pair it with a computer once to open that computer's `rove --web` phone layout full screen in an Android WebView, with all state staying on the computer.
 
+![Rove phone layout showing an active session terminal on the left and the mobile Diff view on the right](assets/clients/android-phone-session.png)
+
 Native features in the app: QR scanner, Android Keystore-encrypted computer list, microphone permission for hold-to-talk dictation, file download sharing, Android Back navigation, an offline demo, and a retry screen when a computer is unreachable.
 
 ## Pair and open

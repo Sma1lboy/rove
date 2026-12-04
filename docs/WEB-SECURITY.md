@@ -2,6 +2,8 @@
 
 **By default `rove --web` listens on `127.0.0.1` only.** Expose it remotely only through a preset or tunnel.
 
+![A phone scans or enters the 8-character code through the end-to-end encrypted relay, then waits until the host approves the 6-digit match code or rejects it](assets/clients/relay-pairing.svg)
+
 - Tokens ride in the URL `#fragment` (never sent to servers), and cross-origin WebSocket upgrades are refused even with a valid token.
 - Destructive actions (delete, land, close tab, remove worktree, delete routine) log to stderr with timestamp and device name ([Troubleshooting](TROUBLESHOOTING-SESSIONS.md#who-deleted-my-task)).
 

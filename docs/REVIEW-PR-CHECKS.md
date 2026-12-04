@@ -2,6 +2,8 @@
 
 Once the session's branch has an open pull request, **Files** shows a **Checks** section: how many checks passed, failed, or are running, and whether the PR can merge.
 
+![Files reads PR checks and review status, surfaces matching action buttons, and prefills the agent prompt without sending until you press Enter](assets/clients/pr-checks-actions.svg)
+
 - `[ log ]` beside a failed check shows its log.
 - `[ refresh ]` re-reads the status now.
 

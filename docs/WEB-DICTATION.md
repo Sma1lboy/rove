@@ -2,6 +2,8 @@
 
 **Cloud dictation and optional cleanup send your audio or transcript to the API endpoint you configure.** Local dictation keeps audio and vocabulary on your Mac and writes no audio to disk.
 
+![Settings Voice panel showing the Off, On this Mac, and Cloud dictation selector](assets/clients/web-dictation-settings.png)
+
 The mic button stays hidden until you enable dictation in **Settings → Voice**:
 
 - **Off** (default): no mic button and no background service.

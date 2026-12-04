@@ -2,6 +2,8 @@
 
 Rove Desktop runs the [web client](WEB.md) in its own window over your installed Rove CLI and daemon. Sessions started here appear in the TUI and mobile apps right away.
 
+![Rove Desktop runs the web UI and native Chromium browser over your installed Rove CLI and shared daemon, keeping the same sessions live in the TUI and mobile apps](assets/clients/desktop-architecture.svg)
+
 Compared to a browser tab, the app gives you a dedicated window with no URL bar, native notifications, isolated clipboard focus, and terminals that stay alive when backgrounded. It does not bundle Rove itself; upgrading Rove upgrades the backend.
 
 ## Download
