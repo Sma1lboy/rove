@@ -34,9 +34,13 @@ or browser changes. Both start as `claude`. The picks are `theme.light` and
 the theme you had in both modes. A user theme with the same name as a
 bundled one wins. The web client rereads the directory each time Settings opens,
 so a new or edited file shows there without a restart; its **Make one with an
-agent** link opens a Scratch session whose agent is asked to write a theme into
-this directory (see
+agent** link opens a Scratch session whose agent is asked to write a theme and
+switch Rove to it (see
 [What an agent may edit](./CONFIGURATION.md#what-an-agent-may-edit)).
+
+In any session you can also just ask: "make Rove look like a paper notebook".
+An agent with the Rove skill writes the theme or package, installs it with
+`rove theme add --use`, and the Rove you are looking at changes.
 
 ## JSON shape
 
@@ -500,9 +504,20 @@ rove theme add ./ticket-cards --use
 rove theme add ./darkside.json --force
 rove theme import ghostty --force
 
+# Switch to a bundled or installed theme
+rove theme use claude
+
 # Remove a user-installed theme or package (built-ins can't be removed)
 rove theme remove darkside
 ```
+
+`add --use`, `import` and `use` change the theme in every Rove that is running:
+the TUI and an open web page redraw within a second, with no restart or reload.
+Running `add --force --use` again after editing a theme redraws the web page with
+the edit. `rove theme list` ends with the light and dark picks in use.
+
+Adding a package from a directory compiles its components first. One that does not
+compile is refused with its file and line, and the installed theme is left as it was.
 
 `rove theme add` validates the JSON before writing and refuses to
 overwrite without `--force`. Invalid themes are rejected with a

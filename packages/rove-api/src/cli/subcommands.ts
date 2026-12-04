@@ -69,7 +69,7 @@ export const SUBCOMMAND_VERBS: Readonly<Record<VerbedSubcommand, readonly string
   ],
   repo: ["show", "set", "unset"],
   skill: ["install", "status", "print"],
-  theme: ["list", "add", "import", "remove"],
+  theme: ["list", "add", "import", "use", "remove"],
   weixin: ["login", "logout", "status", "allow", "deny", "send", "agent"],
   inbox: ["token", "rotate", "send"],
   lark: ["connect", "disconnect", "status", "allow", "deny", "tone"],

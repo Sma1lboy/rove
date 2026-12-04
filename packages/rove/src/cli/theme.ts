@@ -5,6 +5,7 @@ import { hasHelpFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
+import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { BUNDLED_THEME_JSONS } from "@sma1lboy/rove-core/theme/bundled.ts"
 import {
   ThemeInstallError,
@@ -12,12 +13,14 @@ import {
   installThemePackage,
   installThemePackageBundle,
   isThemeName,
+  loadThemePackageSource,
   looksLikeThemePackageBundle,
   parseThemePackageBundle,
   parseThemeSource,
   writeUserTheme,
 } from "@sma1lboy/rove-core/theme/install.ts"
 import { scanUserThemes, userThemesDir } from "@sma1lboy/rove-core/theme/loader.ts"
+import type { LoadedThemePackage } from "@sma1lboy/rove-core/theme/package/loader.ts"
 import { THEME_PACKAGE_FILE } from "@sma1lboy/rove-core/theme/package/types.ts"
 import {
   TERMINAL_IDS,
@@ -27,6 +30,7 @@ import {
   installDetectedTerminalTheme,
   isTerminalId,
 } from "@sma1lboy/rove-core/theme/terminal-detect.ts"
+import { themePick } from "@sma1lboy/rove-core/theme/theme-data.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
@@ -64,7 +68,18 @@ function listThemes(): void {
     lines.push(`  ${t.name}${overridesBundled}  ${where}`)
   }
   for (const err of errors) lines.push(`  ${err.id}  [broken]  ${join(err.dir, err.file)}: ${err.message}`)
+  const state = loadStateFile()
+  lines.push("", `in use: light ${themePick(state, "light")}, dark ${themePick(state, "dark")}`)
   process.stdout.write(`${lines.join("\n")}\n`)
+}
+
+async function requireComponentsCompile(pack: LoadedThemePackage | undefined, outcome: string): Promise<void> {
+  if (!pack || pack.components.length === 0 || typeof Bun === "undefined") return
+  const { bundleThemePackage } = await import("rove-bridge")
+  const built = await bundleThemePackage(pack)
+  if (built.ok) return
+  const { file, line, message } = built.error
+  fail(`${file}${line ? `:${line}` : ""} does not compile, ${outcome}: ${message}`)
 }
 
 async function readSource(source: string): Promise<{ text: string; defaultName: string }> {
@@ -145,6 +160,7 @@ async function addTheme(args: string[]): Promise<void> {
   if (localDir && statSync(localDir, { throwIfNoEntry: false })?.isDirectory()) {
     try {
       const name = opts.name ?? basename(localDir)
+      await requireComponentsCompile(loadThemePackageSource(localDir, name), "so nothing was installed")
       const dest = installThemePackage(localDir, name, opts.force)
       if (opts.use) activateUserTheme(name, installedTheme(name))
       process.stdout.write(`installed theme package "${name}"${opts.use ? " (active)" : ""} -> ${dest}\n`)
@@ -160,6 +176,10 @@ async function addTheme(args: string[]): Promise<void> {
       const bundle = parseThemePackageBundle(text)
       const name = opts.name ?? bundle.name
       const dest = installThemePackageBundle(bundle, name, opts.force)
+      await requireComponentsCompile(
+        scanUserThemes().themes.find((t) => t.name === name)?.package,
+        `so "${name}" is installed but not in use`,
+      )
       if (opts.use) activateUserTheme(name, installedTheme(name))
       process.stdout.write(`installed theme package "${name}"${opts.use ? " (active)" : ""} -> ${dest}\n`)
       return
@@ -276,6 +296,17 @@ function requireThemeName(name: string | undefined): string {
   return name
 }
 
+function useTheme(args: string[]): void {
+  if (!args[0]) failUsage("missing <name>")
+  if (args.length > 1) failUsage(`unexpected extra arguments after "${args[0]}"`)
+  const name = requireThemeName(args[0])
+  const theme = scanUserThemes().themes.find((t) => t.name === name)?.theme ?? BUNDLED_THEME_JSONS[name]
+  if (!theme) fail(`no theme named "${name}" (run ${CLI_NAME} theme list)`)
+  activateUserTheme(name, theme)
+  const modes = theme.mode ? `${theme.mode} mode` : "light and dark mode"
+  process.stdout.write(`using theme "${name}" for ${modes}\n`)
+}
+
 function removeTheme(args: string[]): void {
   if (!args[0]) failUsage("missing <name>")
   if (args.length > 1) failUsage(`unexpected extra arguments after "${args[0]}"`)
@@ -312,6 +343,7 @@ function printUsage(out: NodeJS.WriteStream = process.stderr): void {
       `  import [terminal]             Auto-detect and import from a local terminal (${TERMINAL_IDS.join("|")})`,
       "                                Switches Rove to the imported theme unless --no-use is passed",
       "                                Pass --list to inspect detected configs, --name <name>, --force",
+      "  use <name>                    Switch to a bundled or installed theme; open Rove windows follow",
       "  remove <name>                 Remove a user-installed theme",
       "",
       `User themes live under: ${userThemesDir()}`,
@@ -347,6 +379,10 @@ export async function runThemeSubcommand(args: string[]): Promise<void> {
   }
   if (verb === "import") {
     importTheme(rest)
+    return
+  }
+  if (verb === "use") {
+    useTheme(rest)
     return
   }
   if (verb === "remove") {
