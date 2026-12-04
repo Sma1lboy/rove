@@ -13,7 +13,7 @@
     },
     "packages/branding": {
       "name": "rove-branding",
-      "version": "0.0.8",
+      "version": "0.0.9",
       "dependencies": {
         "@remotion/cli": "4.0.524",
         "@remotion/google-fonts": "4.0.524",
@@ -50,7 +50,7 @@
     },
     "packages/rove": {
       "name": "@sma1lboy/rove",
-      "version": "0.9.317",
+      "version": "0.9.318",
       "bin": {
         "rove": "dist/cli/rove.js",
       },
@@ -94,7 +94,7 @@
     },
     "packages/rove-api": {
       "name": "@sma1lboy/rove-api",
-      "version": "0.0.8",
+      "version": "0.0.9",
       "dependencies": {
         "@sma1lboy/rove": "workspace:*",
         "@sma1lboy/rove-client": "workspace:*",
@@ -110,7 +110,7 @@
     },
     "packages/rove-bridge": {
       "name": "rove-bridge",
-      "version": "0.0.78",
+      "version": "0.0.79",
       "dependencies": {
         "@hsinsekai-nanami/agent": "0.2.4",
         "@hsinsekai-nanami/core": "0.2.2",
@@ -131,7 +131,7 @@
     },
     "packages/rove-client": {
       "name": "@sma1lboy/rove-client",
-      "version": "0.0.8",
+      "version": "0.0.9",
       "dependencies": {
         "@sma1lboy/rove-core": "workspace:*",
         "@sma1lboy/rove-daemon": "workspace:*",
@@ -146,7 +146,7 @@
     },
     "packages/rove-core": {
       "name": "@sma1lboy/rove-core",
-      "version": "0.0.8",
+      "version": "0.0.9",
       "dependencies": {
         "@sma1lboy/rove": "workspace:*",
         "@sma1lboy/rove-daemon": "workspace:*",
@@ -213,7 +213,7 @@
     },
     "packages/rove-harness": {
       "name": "rove-harness",
-      "version": "0.0.20",
+      "version": "0.0.21",
       "dependencies": {
         "@fontsource/jetbrains-mono": "^5.2.8",
         "@sma1lboy/rove-core": "workspace:*",
@@ -258,7 +258,7 @@
     },
     "packages/rove-lark": {
       "name": "rove-lark",
-      "version": "0.0.13",
+      "version": "0.0.14",
       "dependencies": {
         "@sma1lboy/rove": "workspace:*",
         "@sma1lboy/rove-api": "workspace:*",
@@ -288,7 +288,7 @@
     },
     "packages/rove-web": {
       "name": "rove-web",
-      "version": "0.0.9",
+      "version": "0.0.10",
       "dependencies": {
         "@floating-ui/dom": "^1.8.0",
         "@fontsource/jetbrains-mono": "^5.2.8",
@@ -321,7 +321,7 @@
     },
     "packages/rove-weixin": {
       "name": "rove-weixin",
-      "version": "0.0.78",
+      "version": "0.0.79",
       "dependencies": {
         "@sma1lboy/rove": "workspace:*",
         "@sma1lboy/rove-api": "workspace:*",
