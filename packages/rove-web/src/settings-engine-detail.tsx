@@ -5,7 +5,7 @@ import { ts } from "./settings-copy.ts"
 import { Button } from "./ui/button.tsx"
 import {
   ENG_ACTIONS,
-  ENG_FACTS,
+  ENG_FACTS_RULED,
   ENG_FACT_PATH,
   ENG_FACT_TERM,
   ENG_RENAME_INPUT,
@@ -76,7 +76,7 @@ export function EngineFacts({ engine: e, children }: { engine: EngineSetting; ch
         : ts("engines.detail.signInUnknown")
   const hooksOff = e.hooks === "unsupported" || (e.hooks === "not-installed" && e.binaryFound === false)
   return (
-    <dl className={ENG_FACTS}>
+    <dl className={ENG_FACTS_RULED}>
       <dt className={ENG_FACT_TERM}>{ts("engines.detail.program")}</dt>
       {e.binaryFound === true ? (
         <dd className={`${engFactClass(false)} ${ENG_FACT_PATH}`}>{e.binaryPath ?? e.binary}</dd>
