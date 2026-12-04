@@ -5,7 +5,7 @@ import { openConnectors } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import type { RoutinesReply } from "./routines-data.ts"
-import { dialog, toast } from "./ui.ts"
+import { dialog, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Fact } from "./ui/fact.tsx"
 import { FIELD, FIELD_LABEL } from "./ui/form.ts"
@@ -23,6 +23,7 @@ import {
   SETTINGS_INPUT,
   SETTINGS_NAME,
   SETTINGS_NOTE,
+  TOKEN_RECENT_ROW,
   bentoCardClass,
 } from "./ui/settings.ts"
 import { ACTIONS } from "./ui/text.ts"
@@ -42,6 +43,7 @@ interface TokenRow {
   readonly lastUsedAt: string | null
   readonly last24h: { readonly accepted: number; readonly rejected: number }
   readonly recent: readonly { readonly at: string; readonly accepted: boolean; readonly reason: string }[]
+  readonly taskId?: string | null
 }
 
 interface InboxStatus {
@@ -70,6 +72,8 @@ const rateText = (perSecond: number): string =>
       : `${+(perSecond * 3600).toFixed(2)}/h`
 
 const when = (iso: string): string => new Date(iso).toLocaleString()
+const shortWhen = (iso: string): string =>
+  new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
 
 function copy(text: string): void {
   navigator.clipboard.writeText(text).then(
@@ -247,7 +251,15 @@ function NewTokenDialog({ model }: { model: AppModel }) {
   )
 }
 
-function TokenCard({ row, onRevoke }: { row: TokenRow; onRevoke: () => Promise<void> }) {
+function TokenCard({
+  row,
+  onOpen,
+  onRevoke,
+}: {
+  row: TokenRow
+  onOpen: (taskId: string) => void
+  onRevoke: () => Promise<void>
+}) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const limits = [
@@ -276,15 +288,28 @@ function TokenCard({ row, onRevoke }: { row: TokenRow; onRevoke: () => Promise<v
         </Button>
       </div>
       <dl className={ENG_FACTS}>
+        {!row.routineId && (
+          <Fact term={c("chatAgent")}>
+            {row.taskId ? (
+              <Button onClick={() => onOpen(row.taskId as string)}>{c("chatOpen")}</Button>
+            ) : (
+              <span className="text-muted">{c("inboxNoSession")}</span>
+            )}
+          </Fact>
+        )}
         <Fact term={c("inboxRate")}>{limits.join(" · ")}</Fact>
-        <Fact term={c("inboxLastUsed")}>{row.lastUsedAt ? when(row.lastUsedAt) : c("inboxNever")}</Fact>
+        <Fact term={c("inboxLastUsed")}>
+          {row.lastUsedAt ? <time title={when(row.lastUsedAt)}>{shortWhen(row.lastUsedAt)}</time> : c("inboxNever")}
+        </Fact>
         <Fact term={c("inboxDay")}>{c("inboxDayValue", row.last24h)}</Fact>
         {row.recent.length > 0 && (
           <Fact term={c("inboxRecent")}>
             <ul className="m-0 flex w-full list-none flex-col gap-0.5 p-0">
-              {row.recent.slice(0, 8).map((d) => (
-                <li key={d.at} className="flex min-w-0 gap-2">
-                  <span className="text-subtle tabular-nums">{when(d.at)}</span>
+              {row.recent.slice(0, 5).map((d) => (
+                <li key={d.at} className={TOKEN_RECENT_ROW}>
+                  <time className="text-subtle" title={when(d.at)}>
+                    {shortWhen(d.at)}
+                  </time>
                   <span className={d.accepted ? "text-diff-added" : "text-diff-removed"}>
                     {d.accepted ? c("inboxAccepted") : c("inboxRefused", { reason: d.reason })}
                   </span>
@@ -395,7 +420,15 @@ export function InboxConnector({ model }: { model: AppModel }) {
           )}
         </div>
         {status?.tokens.map((row) => (
-          <TokenCard key={row.id} row={row} onRevoke={() => act("inbox.tokenRevoke", { id: row.id })} />
+          <TokenCard
+            key={row.id}
+            row={row}
+            onOpen={(taskId) => {
+              page.set(null)
+              model.select(taskId)
+            }}
+            onRevoke={() => act("inbox.tokenRevoke", { id: row.id })}
+          />
         ))}
       </div>
     </section>

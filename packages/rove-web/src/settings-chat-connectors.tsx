@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
-import { closeDialog, toast } from "./ui.ts"
+import { page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Fact } from "./ui/fact.tsx"
 import { Mark } from "./ui/glyph.tsx"
@@ -116,7 +116,7 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
   const allow = row.allow ?? []
   const setAllow = (ids: readonly string[]) => void run("connectors.chatUpdate", { allow: ids })
   const openAgent = (taskId: string) => {
-    closeDialog()
+    page.set(null)
     model.select(taskId)
   }
 

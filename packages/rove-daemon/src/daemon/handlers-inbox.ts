@@ -109,7 +109,11 @@ function publicAddress(address: InboxAddress | null) {
   return address ? { url: inboxUrl(address), recipient: address.recipient, server: address.server } : null
 }
 
-function tokenView(t: InboxToken, ctx: DaemonHandlerContext, now: number) {
+async function tokenView(t: InboxToken, ctx: DaemonHandlerContext, now: number) {
+  const taskId = (await messages().threadsFrom(t.name)).find((id) => {
+    const task = ctx.orch.getTask(id)
+    return task && !task.archived
+  })
   return {
     id: t.id,
     name: t.name,
@@ -124,6 +128,7 @@ function tokenView(t: InboxToken, ctx: DaemonHandlerContext, now: number) {
     lastUsedAt: t.lastUsedAt ?? null,
     last24h: last24h(t, now),
     recent: t.recent,
+    taskId: taskId ?? null,
   }
 }
 
@@ -133,7 +138,10 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
     async handle(_payload, ctx) {
       const file = await inboxStore().read()
       const now = Date.now()
-      return { address: publicAddress(file.address), tokens: file.tokens.map((t) => tokenView(t, ctx, now)) }
+      return {
+        address: publicAddress(file.address),
+        tokens: await Promise.all(file.tokens.map((t) => tokenView(t, ctx, now))),
+      }
     },
   },
   {
