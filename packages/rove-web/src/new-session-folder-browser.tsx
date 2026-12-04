@@ -17,6 +17,7 @@ import {
   WIDE_MENU,
   rowClass,
 } from "./ui/composer.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { KICKER } from "./ui/text.ts"
 
 interface Listing {
@@ -129,7 +130,9 @@ export function FolderBrowser(props: {
         title={base}
         onClick={props.onBack}
       >
-        <span className="flex-none">‹ {t("newSession.openFolderHeading")}</span>
+        <span className="flex-none">
+          <Mark is="back" /> {t("newSession.openFolderHeading")}
+        </span>
         <span className={CLIP_HEAD}>
           <bdi>{base}</bdi>
         </span>
@@ -190,7 +193,7 @@ export function FolderBrowser(props: {
                 onMouseMove={() => setCursor(i)}
                 onClick={(e) => open(row.key, withAdd(e))}
               >
-                <span className={CHECK}>{checked ? "✓" : ""}</span>
+                <span className={CHECK}>{checked && <Mark is="check" />}</span>
                 <span className={NAME}>{row.text}</span>
                 {row.dim && <span className={`${DIM} text-muted`}>{row.dim}</span>}
               </Button>

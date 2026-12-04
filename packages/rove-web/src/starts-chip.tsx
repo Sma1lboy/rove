@@ -1,5 +1,6 @@
 import { t } from "./i18n/index.ts"
 import { formatStartsAt } from "./schedule-start.ts"
+import { Mark } from "./ui/glyph.tsx"
 
 export function StartsChip({ at }: { at: string }) {
   const when = new Date(at)
@@ -7,7 +8,7 @@ export function StartsChip({ at }: { at: string }) {
   const text = formatStartsAt(when)
   return (
     <span className="text-subtle" title={t("rail.startsAt", { time: when.toLocaleString() })}>
-      ◷ {text}
+      <Mark is="clock" /> {text}
     </span>
   )
 }

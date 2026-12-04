@@ -14,6 +14,7 @@ import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { useMode } from "../task-colors.ts"
 import { Button } from "../ui/button.tsx"
+import { Mark } from "../ui/glyph.tsx"
 import { modBoxClass, modTextClass } from "../ui/mods.ts"
 import {
   TP_DECL_PILL,
@@ -253,7 +254,7 @@ function renderDeclarativeSlot<K extends ThemeSlotId>(
           {fields.map((f) => (values[f] ? <span key={f}>{String(values[f])}</span> : null))}
         </span>
         <Button variant="action" onClick={d.onClose}>
-          ×
+          <Mark is="x" />
         </Button>
       </div>
     )

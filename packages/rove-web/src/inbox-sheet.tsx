@@ -5,6 +5,7 @@ import { InboxPeek } from "./inbox-peek.tsx"
 import { compactAge, inboxBadge } from "./inbox.ts"
 import type { AppModel } from "./model.ts"
 import { closeDialog, menu } from "./ui.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { PhoneGroup, PhoneListRow } from "./ui/phone.tsx"
 import { SHEET_LIST, Sheet, SheetRow } from "./ui/sheet.tsx"
 import { SwipeRow } from "./ui/swipe-row.tsx"
@@ -36,7 +37,7 @@ export function InboxSheet({ model }: { model: AppModel }) {
               <span
                 className={`flex-none font-sans text-meta ${badge.tone === "success" ? "text-subtle" : TONE_CLASS[badge.tone]}`}
               >
-                {badge.glyph} {t(badge.stateKey)}
+                <Mark is={badge.mark} /> {t(badge.stateKey)}
               </span>
             )}
             <span className="flex-none font-sans text-meta text-subtle">{compactAge(now - card.at)}</span>

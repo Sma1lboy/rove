@@ -23,6 +23,7 @@ import {
   chipWrap,
   rowClass,
 } from "./ui/composer.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { haptic } from "./ui/haptic.ts"
 import { Sheet } from "./ui/sheet.tsx"
 import { INPUT, KICKER } from "./ui/text.ts"
@@ -156,7 +157,7 @@ export function SearchList(props: {
       onMouseMove={() => setCursor(i)}
       onClick={(e) => props.onPick(item.key, e.shiftKey || e.metaKey || e.ctrlKey)}
     >
-      <span className={CHECK}>{item.checked ? "✓" : ""}</span>
+      <span className={CHECK}>{item.checked && <Mark is="check" />}</span>
       <span className={NAME}>{item.text}</span>
       {item.dim && (
         <span className={`${DIM} text-muted ${item.dimPath ? CLIP_HEAD : CLIP}`}>
@@ -237,7 +238,7 @@ function OptionRow(props: {
       onMouseMove={props.onHover}
       onClick={props.onPick}
     >
-      <span className={CHECK}>{props.checked ? "✓" : ""}</span>
+      <span className={CHECK}>{props.checked && <Mark is="check" />}</span>
       <span>{props.option.label}</span>
       {!props.checked && props.digit !== undefined && !props.option.disabled && (
         <span className={`${DIM} keys-only text-muted`}>{props.digit}</span>
@@ -307,7 +308,7 @@ export function ChoiceMenu(props: {
     >
       {props.onBack ? (
         <button type="button" className={`${HEADING} ${KICKER} text-muted`} tabIndex={-1} onClick={props.onBack}>
-          ‹ {props.heading}
+          <Mark is="back" /> {props.heading}
         </button>
       ) : (
         <p className={`${HEADING} ${KICKER} text-muted`}>{props.heading}</p>

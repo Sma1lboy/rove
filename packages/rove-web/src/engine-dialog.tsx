@@ -5,6 +5,7 @@ import type { AppModel } from "./model.ts"
 import { offeredEngines } from "./new-session.ts"
 import { tc } from "./tui-copy.ts"
 import { CHIPS_ROW, CHOICES, FIELD, FIELD_LABEL, chipClass } from "./ui/form.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { Legend } from "./ui/legend.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { GLYPH, ROW_TITLE, rowClass } from "./ui/row.ts"
@@ -138,7 +139,7 @@ export function ChangeEngineDialog(props: {
                 className={rowClass({ selected: e.id === pick })}
                 onClick={() => choose(e.id)}
               >
-                <span className={`${GLYPH} text-accent`}>{e.id === pick ? "●" : " "}</span>
+                <span className={`${GLYPH} text-accent`}>{e.id === pick && <Mark is="dot" />}</span>
                 <span className={ROW_TITLE}>{e.name}</span>
                 {e.id === current.engine && <span className="text-muted">{tc("tasks", "changeEngine.current")}</span>}
               </button>

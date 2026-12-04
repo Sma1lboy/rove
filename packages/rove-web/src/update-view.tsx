@@ -12,6 +12,7 @@ import { ReleaseNotes } from "./release-notes.tsx"
 import { createStore, useStore } from "./store.ts"
 import { closeDialog, dialog, page } from "./ui.ts"
 import { Button, buttonClass } from "./ui/button.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import { PAGE_TITLE } from "./ui/page.ts"
 import { PhoneActions, PhonePage } from "./ui/phone.tsx"
 import { Sheet } from "./ui/sheet.tsx"
@@ -73,7 +74,8 @@ export function UpdateChip() {
       }}
       onClick={() => openPage("update")}
     >
-      ↑<span className="min-w-0 truncate rail-tight:hidden">&nbsp;{state.info.latest}</span>
+      <Mark is="up" />
+      <span className="min-w-0 truncate rail-tight:hidden">&nbsp;{state.info.latest}</span>
     </Button>
   )
 }

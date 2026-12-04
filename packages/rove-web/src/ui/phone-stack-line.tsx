@@ -2,6 +2,7 @@ import type { ReactNode, RefObject } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import { type Stack, isMerged } from "../stack-data.ts"
+import { Mark } from "./glyph.tsx"
 
 const LINK = "min-h-11 flex-none cursor-pointer whitespace-nowrap font-sans text-meta"
 
@@ -22,7 +23,7 @@ export function PhoneStackLine(props: {
       onClick={() => props.onSelect(node.id)}
     >
       {node.label || node.title}
-      {isMerged(node) && <span className="text-accent"> ✓</span>}
+      {isMerged(node) && <Mark is="check" className="ml-[0.5ch] text-accent" />}
     </button>
   )
   const group = (nodes: readonly TaskRow[], link: (n: TaskRow) => ReactNode) =>
@@ -44,7 +45,7 @@ export function PhoneStackLine(props: {
     node.id === props.taskId && props.stack.kids.length > 0 ? (
       <span key={node.id} className="flex flex-none items-center gap-2">
         {anchor(node)}
-        <span className="text-subtle">←</span>
+        <Mark is="left" className="text-subtle" />
         {group(props.stack.kids, anchor)}
       </span>
     ) : (
@@ -59,11 +60,15 @@ export function PhoneStackLine(props: {
         ref={props.scroller}
         className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto scrollbar-none mask-r-from-[calc(100%-1.5rem)]"
       >
-        {props.stack.base && <span className="flex-none text-subtle">{props.stack.base} ←</span>}
+        {props.stack.base && (
+          <span className="flex-none text-subtle">
+            {props.stack.base} <Mark is="left" />
+          </span>
+        )}
         {props.stack.path.map((node) => (
           <span key={node.id} className="flex flex-none items-center gap-2">
             {anchor(node)}
-            <span className="text-subtle">←</span>
+            <Mark is="left" className="text-subtle" />
           </span>
         ))}
         {group(props.stack.level, link)}

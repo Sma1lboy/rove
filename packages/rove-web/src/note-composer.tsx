@@ -7,6 +7,7 @@ import { type Note, locate, noteLabel, quoteRows } from "./review-notes.ts"
 import { Button } from "./ui/button.tsx"
 import { OLD_GUTTER, diffRowClass } from "./ui/diff-row.ts"
 import { TEXTAREA } from "./ui/form.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { useGrow } from "./ui/grow.ts"
 import { INPUT } from "./ui/text.ts"
 
@@ -114,7 +115,9 @@ export function NoteComposer(props: {
     >
       <span className={OLD_GUTTER} />
       <span />
-      <span className="text-accent">●</span>
+      <span className="text-accent">
+        <Mark is="dot" />
+      </span>
       <div className="flex min-w-0 flex-col gap-1.5 whitespace-normal">
         <textarea
           ref={grow}

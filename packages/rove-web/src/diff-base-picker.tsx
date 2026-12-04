@@ -7,6 +7,7 @@ import { requestRemembered } from "./remembered.ts"
 import { SuggestField, type Suggestion } from "./suggest-field.tsx"
 import { menu } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { Mark } from "./ui/glyph.tsx"
 
 interface Refs {
   readonly branches: readonly string[]
@@ -118,7 +119,7 @@ export function DiffScopeMenu(props: {
           })
         }}
       >
-        {t("review.scopeMenu", { base: against, scope: shown })}
+        {t("review.scopeMenu", { base: against, scope: shown })} <Mark is="down" />
       </Button>
       {open && (
         <div className="absolute top-full left-0 z-3 mt-1 w-64 max-w-full rounded-sm border-hairline border-line-active bg-surface p-1 shadow-popover">

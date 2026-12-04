@@ -22,6 +22,7 @@ import type { PanelKind } from "./panel-model.ts"
 import { closeBrowserTab, editBrowserColumn } from "./panel-state.ts"
 import { openMenu } from "./rail-view.tsx"
 import type { MenuItem } from "./ui.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { PTABS, PTABS_BOX, PTAB_LABEL, iconButton, ptabClass, ptabCloseClass, ptabMainClass } from "./ui/panel.ts"
 
 export const ICONS: Record<PanelKind, TablerIcon> = {
@@ -120,7 +121,7 @@ export function BrowserTabStrip({ taskId, column }: { taskId: string; column: Br
                 tabIndex={-1}
                 onClick={() => closeBrowserTab(taskId, tab.id)}
               >
-                ×
+                <Mark is="x" />
               </button>
             </div>
           )

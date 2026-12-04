@@ -6,6 +6,7 @@ import type { AppModel } from "./model.ts"
 import { errorMessage } from "./pages-kit.ts"
 import { useStore } from "./store.ts"
 import * as s from "./ui/context.ts"
+import { Mark } from "./ui/glyph.tsx"
 
 const POLL_MS = 10_000
 const COLOURS: Readonly<Record<string, string>> = {
@@ -147,7 +148,7 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
                 <span className={s.ctxLabelClass(lit === row.key)} title={label}>
                   {label}
                 </span>
-                {row.items && <span className={s.CTX_CHEVRON}>›</span>}
+                {row.items && <Mark is="fold" className={s.CTX_CHEVRON} />}
               </span>
               <span className={s.CTX_VALUE}>{tokens(row.tokens)}</span>
               <span className={s.CTX_PCT}>

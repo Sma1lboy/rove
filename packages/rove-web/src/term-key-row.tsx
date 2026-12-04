@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import type { TermHandle } from "./term-contract.ts"
 import { type TermKey, keyPages } from "./term-keys.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { HideKeyboardKey } from "./ui/phone.tsx"
 import { TERM_KEY_ROW, termKey } from "./ui/shell.ts"
 
@@ -67,7 +68,7 @@ export function TermKeyRow({ to, atMenu }: { to: TermHandle | ((data: string) =>
         aria-label={t("layout.termKeyMore")}
         onClick={() => setMore(!more)}
       >
-        ⋯
+        <Mark is="more" />
       </button>
       <HideKeyboardKey label={t("layout.termKeyHideKeyboard")} />
     </div>

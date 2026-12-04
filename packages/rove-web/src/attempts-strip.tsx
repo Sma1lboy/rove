@@ -5,6 +5,7 @@ import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
 import { Button } from "./ui/button.tsx"
 import { ATTEMPTS_STRIP } from "./ui/compare.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { StatusDots } from "./ui/status-dots.tsx"
 
 export function AttemptsStrip({ model, taskId, groupId }: { model: AppModel; taskId: string; groupId: string }) {
@@ -24,7 +25,7 @@ export function AttemptsStrip({ model, taskId, groupId }: { model: AppModel; tas
         >
           [ <StatusDots status={row.rowStatus} />
           {i + 1} {row.engine?.name ?? row.label}
-          {row.kept && <span className="text-accent">✓</span>} ]
+          {row.kept && <Mark is="check" className="text-accent" />} ]
         </Button>
       ))}
       <Button hit="tight" className="ml-auto flex-none whitespace-nowrap" onClick={() => openCompare(groupId)}>

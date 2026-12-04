@@ -35,7 +35,7 @@ export const ROW_TITLE_RAIL = "row-title min-w-0 flex-auto truncate text-(length
 export const ROW_TITLE_RUNNING =
   "running-shimmer:bg-[linear-gradient(90deg,var(--ink)_0%,var(--ink)_35%,var(--accent)_50%,var(--ink)_65%,var(--ink)_100%)] running-shimmer:bg-size-[300%_100%] running-shimmer:bg-clip-text running-shimmer:text-transparent running-shimmer:animate-shimmer"
 
-export const GLYPH = "w-[1ch] flex-none text-center font-mono"
+export const GLYPH = "flex w-[1ch] flex-none items-center justify-center font-mono"
 export const CHEVRON_CELL = "grid w-[2ch] flex-none place-items-center font-mono text-subtle"
 
 export const CHIPS = "flex flex-none gap-1.5 font-mono text-meta"

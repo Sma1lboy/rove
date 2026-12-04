@@ -2,6 +2,7 @@ import { t } from "./i18n/index.ts"
 import type { Note } from "./review-notes.ts"
 import { Button } from "./ui/button.tsx"
 import { DIFF_NOTE_TEXT, OLD_GUTTER, diffRowClass } from "./ui/diff-row.ts"
+import { Mark } from "./ui/glyph.tsx"
 
 export function DiffRowActions(props: {
   showRange: boolean
@@ -59,7 +60,9 @@ export function DiffNoteLine({ note, onEdit }: { note: Note; onEdit: () => void 
     >
       <span className={OLD_GUTTER} />
       <span />
-      <span className="text-accent">●</span>
+      <span className="text-accent">
+        <Mark is="dot" />
+      </span>
       <span className={DIFF_NOTE_TEXT}>{note.body}</span>
     </Button>
   )

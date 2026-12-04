@@ -14,6 +14,7 @@ import { OUTCOMES, type Outcome, SOURCES, filterRuns, formatDuration, runDuratio
 import { useRunStatusText } from "./routine-run-log.tsx"
 import { responseText, runErrorText } from "./routine-run-text.ts"
 import { routineLook } from "./routines-data.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { PhoneStatusRow } from "./ui/phone-rows.tsx"
 import { PhoneActions, PhoneFact, PhoneGroup } from "./ui/phone.tsx"
 import { Segmented } from "./ui/segmented.tsx"
@@ -156,7 +157,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
           <div className="flex flex-none px-3 pt-2">
             <PhoneActions
               actions={[
-                { label: t("pages.phone.more"), glyph: "⋯", onClick: () => setMore(true) },
+                { label: t("pages.phone.more"), glyph: <Mark is="more" />, onClick: () => setMore(true) },
                 {
                   label: t(routine.enabled ? "pages.phone.pause" : "pages.phone.enable"),
                   disabled: busy,

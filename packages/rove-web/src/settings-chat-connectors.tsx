@@ -5,6 +5,7 @@ import { lastReply, requestRemembered } from "./remembered.ts"
 import { closeDialog, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Fact } from "./ui/fact.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import {
   BENTO,
   CARD_HEAD,
@@ -176,7 +177,7 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
                   title={c("chatRemove", { id })}
                   onClick={() => setAllow(allow.filter((a) => a !== id))}
                 >
-                  ×
+                  <Mark is="x" />
                 </Button>
               </span>
             ))}
