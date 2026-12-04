@@ -112,7 +112,9 @@ describe("NewSessionView multi-repo picker", () => {
   test("shift-clicking Use folder keeps the primary repo, appends the folder, and marks it picked", async () => {
     const { model } = setup()
     root = createRoot(container)
-    await act(async () => root?.render(<NewSessionView model={model} seed={{ repo: "/w/finda-app", pickProject: true }} />))
+    await act(async () => root?.render(<NewSessionView model={model} seed={{ repo: "/w/finda-app" }} />))
+    await flush()
+    await click(repoChip())
     await flush()
 
     await click(buttonByText("Open folder"))
@@ -140,7 +142,9 @@ describe("NewSessionView multi-repo picker", () => {
   test("Shift+Enter on Use folder adds the folder without replacing primary; plain click replaces it", async () => {
     const { model } = setup()
     root = createRoot(container)
-    await act(async () => root?.render(<NewSessionView model={model} seed={{ repo: "/w/finda-app", pickProject: true }} />))
+    await act(async () => root?.render(<NewSessionView model={model} seed={{ repo: "/w/finda-app" }} />))
+    await flush()
+    await click(repoChip())
     await flush()
 
     await click(buttonByText("Open folder"))
@@ -167,8 +171,10 @@ describe("NewSessionView multi-repo picker", () => {
     })
     root = createRoot(container)
     await act(async () =>
-      root?.render(<NewSessionView model={model} seed={{ repo: "/w/finda-app", prompt: "wire lib", pickProject: true }} />),
+      root?.render(<NewSessionView model={model} seed={{ repo: "/w/finda-app", prompt: "wire lib" }} />),
     )
+    await flush()
+    await click(repoChip())
     await flush()
 
     const ghRow = buttonByText("acme/extra-lib")
