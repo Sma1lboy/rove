@@ -377,11 +377,39 @@ function buildMenu(): void {
           click: () => bridge && void shell.openExternal(bridge.url.split("#")[0] ?? bridge.origin),
         },
         { label: "Show log file", click: () => shell.showItemInFolder(logFile()) },
+        { label: "Export diagnostics…", click: () => void exportDiagnostics() },
         ...(isMac ? [] : [{ type: "separator" as const }, { role: "about" as const }]),
       ],
     },
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
+async function exportDiagnostics(): Promise<void> {
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)
+  const picked = await dialog.showSaveDialog({
+    defaultPath: join(app.getPath("downloads"), `rove-diagnostics-${stamp}.txt`),
+  })
+  if (picked.canceled || !picked.filePath) return
+  const read = (path: string) => {
+    try {
+      return readFileSync(path, "utf8")
+    } catch {
+      return ""
+    }
+  }
+  const page: unknown = await win?.webContents
+    .executeJavaScript(`JSON.parse(localStorage.getItem("rove.crashLog") ?? "[]").join("\\n")`)
+    .catch(() => "")
+  const v = process.versions
+  const parts = [
+    `Rove Desktop ${app.getVersion()} electron ${v.electron} chrome ${v.chrome} ${process.platform}-${process.arch} ${process.getSystemVersion()}`,
+    `gpu: ${JSON.stringify(app.getGPUFeatureStatus())}`,
+    `== page ==\n${redact(typeof page === "string" ? page : "")}`,
+    `== desktop.log ==\n${read(`${logFile()}.1`)}${read(logFile())}`,
+  ]
+  writeFileSync(picked.filePath, `${parts.join("\n\n")}\n`, "utf8")
+  shell.showItemInFolder(picked.filePath)
 }
 
 function relaunch(): void {

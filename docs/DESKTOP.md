@@ -142,6 +142,10 @@ Windows Electron's working set without the bridge. A process past 2 GB gets its 
 A helper process that dies leaves a `gone:` line with its kind and reason, for example
 `gone: GPU crashed exit=5`. A terminal that flashed at that minute lost its GPU process.
 
+**Help › Export diagnostics…** saves one text file to send with a bug report: the app,
+Electron and OS versions, the GPU features in use, the page's own error log (uncaught
+errors and lost WebGL contexts, with times), and `desktop.log`.
+
 ## Native side-panel browser and `rove api web`
 
 Inside the desktop app, the side-panel Browser upgrades automatically from an `<iframe>` to a native Electron `WebContentsView`:
