@@ -77,11 +77,7 @@ export function EngineExitBanner(props: EngineExit & { onRequestFocus?: () => vo
       {props.onSettings ? (
         <Action label={t("terminal.engineExit.settings")} bindingId="settings.open" onPress={props.onSettings} />
       ) : null}
-      <Action
-        label={t("terminal.engineExit.another")}
-        bindingId="chat.tab.new"
-        onPress={props.onAnotherEngine}
-      />
+      <Action label={t("terminal.engineExit.another")} bindingId="chat.tab.new" onPress={props.onAnotherEngine} />
       <Action
         label={t("terminal.engineExit.continueIn")}
         bindingId="chat.tab.fork"
