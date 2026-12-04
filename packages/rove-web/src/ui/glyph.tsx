@@ -21,6 +21,7 @@ import {
 
 const MARKS = {
   x: IconX,
+  close: IconX,
   check: IconCheck,
   back: IconChevronLeft,
   down: IconChevronDown,
@@ -42,11 +43,16 @@ const MARKS = {
 
 export type MarkName = keyof typeof MARKS
 
+const FIT: Partial<Record<MarkName, string>> = {
+  close: "size-[0.7em]",
+  more: "size-[1em] -mx-[0.2em]",
+}
+
 export function Mark(props: { readonly is: MarkName; readonly className?: string }) {
   const Icon = MARKS[props.is]
   return (
     <Icon
-      className={`inline-block size-[1em] flex-none align-[-0.125em] ${props.className ?? ""}`}
+      className={`inline-block flex-none align-[-0.125em] ${FIT[props.is] ?? "size-[1em]"} ${props.className ?? ""}`}
       stroke={2.5}
       aria-hidden="true"
     />

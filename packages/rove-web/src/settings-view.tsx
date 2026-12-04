@@ -343,7 +343,7 @@ export function SettingsDialog({
             title={t("dialog.close")}
             onClick={closeDialog}
           >
-            <Mark is="x" />
+            <Mark is="close" />
           </Button>
         )}
         {showList && (

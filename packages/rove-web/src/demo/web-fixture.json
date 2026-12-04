@@ -1,4 +1,5 @@
 {
+  "pairing.pending": { "pending": [] },
   "hello": {
     "protocol": 1,
     "apiVersion": 3,

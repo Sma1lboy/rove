@@ -35,7 +35,7 @@ export function Keycap(props: {
           className={cn(REMOVE, !props.removeShown && "opacity-0")}
           onClick={props.onRemove}
         >
-          <Mark is="x" />
+          <Mark is="close" />
         </button>
       )}
     </span>

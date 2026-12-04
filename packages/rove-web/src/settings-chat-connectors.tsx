@@ -177,7 +177,7 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
                   title={c("chatRemove", { id })}
                   onClick={() => setAllow(allow.filter((a) => a !== id))}
                 >
-                  <Mark is="x" />
+                  <Mark is="close" />
                 </Button>
               </span>
             ))}
