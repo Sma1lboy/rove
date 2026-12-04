@@ -34,7 +34,7 @@ import { inStatusBucket, useStatusFilter } from "./rail-status-filter.ts"
 import { railViews } from "./rail-views.ts"
 import { type NavRow, type RowFold, type SortMode, foldProjects, railRows } from "./rail.ts"
 import { type ProjectInfo, projectMenu, rowSwipe, taskMenu, ungroupedMenu } from "./row-actions.tsx"
-import { SettingsDialog } from "./settings-view.tsx"
+import { openSettings as openSettingsPage } from "./settings-view.tsx"
 import { paneEdits, taskSplitItems } from "./split-actions.tsx"
 import { useStatusMarkNotice } from "./status-mark-notice.ts"
 import { useStore } from "./store.ts"
@@ -138,7 +138,7 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
   }
   const drag = useRowDrag(model, tasks, !filters.search.active && !byState, filters.sort, sortOf, workspaceOf)
   const { place, dragging } = drag.places(rows)
-  const openSettings = () => dialog.set(<SettingsDialog model={model} />)
+  const openSettings = () => openSettingsPage(model)
   const openInbox = () => dialog.set(<InboxDialog model={model} />)
   const keys = useRailKeys(model, rows, filters, { selectedId, onNewTask: startNewTask, onSettings: openSettings })
   const total = stops(build("").rows).length

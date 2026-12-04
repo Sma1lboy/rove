@@ -4,6 +4,7 @@ import { connectorsEn, connectorsZh } from "./settings-connectors.ts"
 export const en = {
   settings: {
     title: "Settings",
+    back: "Back to sessions",
     open: "settings",
     sections: {
       connectors: "Connectors",
@@ -248,6 +249,7 @@ export const en = {
 export const zh: typeof en = {
   settings: {
     title: "设置",
+    back: "返回会话",
     open: "设置",
     sections: {
       connectors: "连接器",

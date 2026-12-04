@@ -17,7 +17,7 @@ import { focusPane } from "./pane-focus.ts"
 import { launchPanel } from "./panel-state.ts"
 import { hud, hudPush } from "./prefix-state.ts"
 import { aimedTask } from "./rail-aim.ts"
-import { SettingsDialog } from "./settings-view.tsx"
+import { openSettings } from "./settings-view.tsx"
 import { isSplit } from "./split-model.ts"
 import { fixChecksFlow, openEditorFlow, syncBaseFlow } from "./task-flows.tsx"
 import { dialog, toast } from "./ui.ts"
@@ -71,7 +71,7 @@ export const ACTIONS: readonly PrefixAction[] = [
   {
     id: "settings.open",
     live: () => true,
-    run: (model) => dialog.set(<SettingsDialog model={model} />),
+    run: (model) => openSettings(model),
   },
   { id: "inbox.show", live: () => true, run: (model) => dialog.set(<InboxDialog model={model} />) },
   { id: "focus.previous", live: () => true, run: () => focusPane(-1) },

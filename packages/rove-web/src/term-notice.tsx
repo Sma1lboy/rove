@@ -2,7 +2,7 @@ import { useState } from "react"
 import { ContinueChatDialog } from "./continue-chat-dialog.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { SettingsDialog } from "./settings-view.tsx"
+import { openSettings } from "./settings-view.tsx"
 import type { Notice } from "./term-contract.ts"
 import { dialog, openNewSessionFor, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -119,11 +119,7 @@ export function TermNotice(props: {
       )}
       {gone && (
         <>
-          <button
-            type="button"
-            className={LINK}
-            onClick={() => dialog.set(<SettingsDialog model={model} section="engines" />)}
-          >
+          <button type="button" className={LINK} onClick={() => openSettings(model, "engines")}>
             {t("workspace.engineSettings")}
           </button>
           <button

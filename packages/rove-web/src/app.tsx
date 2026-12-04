@@ -47,7 +47,7 @@ import { RAIL_DEFAULT_PX, clampRailWidth, peekRail, railFolded, railPeek, railWi
 import { useStatusFilter } from "./rail-status-filter.ts"
 import { RailView } from "./rail-view.tsx"
 import { relayed } from "./relay-transport.ts"
-import { SettingsDialog } from "./settings-view.tsx"
+import { SettingsDialog, SettingsPage, openSettings } from "./settings-view.tsx"
 import { SidePanel } from "./side-panel.tsx"
 import { useSkillStatus } from "./skill-status.ts"
 import { StatusBar } from "./status-bar.tsx"
@@ -57,7 +57,7 @@ import { SlotExtrasProvider, ThemeSlot } from "./theme-package/declarative.tsx"
 import { packageView, showPackageView } from "./theme-package/package-view.ts"
 import { PhoneBarData, PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
-import { dialog, layoutMoving, newSession, openNewSessionFromLink, page } from "./ui.ts"
+import { dialog, layoutMoving, newSession, openNewSessionFromLink, page, settingsAt } from "./ui.ts"
 import { PhoneBarHost } from "./ui/phone.tsx"
 import { APP_SHELL, RAIL_PEEK_EDGE, appClass } from "./ui/shell.ts"
 import { tpShellClass } from "./ui/theme-package.ts"
@@ -126,7 +126,14 @@ function Shell({ model }: { model: AppModel }) {
   const payload = useStore(model.tasks)
   const remote = useStore(model.remote)
   const narrow = useNarrow()
-  const folded = useStore(railFolded)
+  const settingsOpen = useStore(settingsAt)
+  const settingsOn = settingsOpen !== null && !narrow
+  const folded = useStore(railFolded) && !settingsOn
+  useEffect(() => {
+    if (!narrow || !settingsOpen) return
+    settingsAt.set(null)
+    dialog.set(<SettingsDialog model={model} section={settingsOpen.section} />)
+  }, [narrow, settingsOpen, model])
   const peek = useStore(railPeek)
   const pinned = useStore(railWidth)
   const pane = useStore(narrowPane)
@@ -174,7 +181,7 @@ function Shell({ model }: { model: AppModel }) {
   const grid = (
     <div
       className={`${appClass({
-        panel: (panelShown || framed) && (!!task || !!remoteTask) && !narrow,
+        panel: (panelShown || framed) && (!!task || !!remoteTask) && !narrow && !settingsOn,
         expanded: panelWide && (panelShown || framed) && !narrow,
         surface: surface && backing ? "back" : surface,
         folded: folded && !narrow,
@@ -193,10 +200,16 @@ function Shell({ model }: { model: AppModel }) {
           onMouseUp={() => railFolded.set(false)}
         />
       )}
-      <RailView model={model} narrow={narrow} />
-      <Workspace model={model} narrow={narrow} />
+      {settingsOn ? (
+        <SettingsPage model={model} />
+      ) : (
+        <>
+          <RailView model={model} narrow={narrow} />
+          <Workspace model={model} narrow={narrow} />
+        </>
+      )}
       {surface && !ownTabs && <PhoneBarHost show={surface === "sidebar" ? "list" : "page"} />}
-      {!narrow && <SidePanel model={model} task={task} remoteHost={remoteTask?.machine?.label} />}
+      {!narrow && !settingsOn && <SidePanel model={model} task={task} remoteHost={remoteTask?.machine?.label} />}
       <StatusBar model={model} narrow={narrow} />
       <Overlays />
       <PairingPrompt model={model} />
@@ -217,7 +230,7 @@ function Shell({ model }: { model: AppModel }) {
     unreadCount: payload?.attention.filter((row) => row.unread).length ?? 0,
     pages,
     onNewSession: () => startNewUngrouped(),
-    onOpenSettings: () => dialog.set(<SettingsDialog model={model} />),
+    onOpenSettings: () => openSettings(model),
     onOpenInbox: () => dialog.set(<InboxDialog model={model} />),
     packageView: ownView,
     onPackageView: showPackageView,
@@ -249,10 +262,7 @@ function Shell({ model }: { model: AppModel }) {
       <ShellData value={shell}>
         <PhoneBarData value={phone}>
           <div className={APP_SHELL}>
-            <ThemePackageErrorBanner
-              client={model.client}
-              onOpenSettings={() => dialog.set(<SettingsDialog model={model} section="appearance" />)}
-            />
+            <ThemePackageErrorBanner client={model.client} onOpenSettings={() => openSettings(model, "appearance")} />
             {!narrow && <ThemeSlot slot="shell.topBar" data={shell} fallback={null} />}
             <PhoneSlot slot="phone.topBar" fallback={null} />
             <ThemeSlot
