@@ -1,6 +1,8 @@
 import { describe, expect, setSystemTime, test } from "bun:test"
 import { type InboxEnv, InboxGuard, InboxRoom, inboxFetch } from "../src/inbox.ts"
 
+Object.assign(globalThis, { WebSocketRequestResponsePair: class {} })
+
 class FakeState {
   data = new Map<string, unknown>()
   sockets: { ws: FakeSocket; tags: string[] }[] = []
@@ -10,6 +12,10 @@ class FakeState {
   }
   getWebSockets(tag?: string) {
     return this.sockets.filter((s) => !tag || s.tags.includes(tag)).map((s) => s.ws)
+  }
+  setWebSocketAutoResponse() {}
+  getWebSocketAutoResponseTimestamp(ws: FakeSocket) {
+    return ws.heartbeatAt
   }
 }
 
@@ -27,13 +33,7 @@ class FakeSocket {
     )
   }
   close() {}
-  attachment: unknown = null
-  serializeAttachment(value: unknown) {
-    this.attachment = value
-  }
-  deserializeAttachment() {
-    return this.attachment
-  }
+  heartbeatAt: Date | null = null
 }
 
 function relay() {
@@ -62,9 +62,7 @@ function relay() {
   const online = (id: string, status: number, dead = false) => {
     roomOf(id)
     const entry = rooms.get(id)!
-    const ws = new FakeSocket(() => entry.room, status, dead)
-    entry.state.sockets.push({ ws, tags: ["agent"] })
-    void entry.room.webSocketMessage(ws as never, JSON.stringify({ t: "hb" }))
+    entry.state.sockets.push({ ws: new FakeSocket(() => entry.room, status, dead), tags: ["agent"] })
   }
   const post = async (id: string, ip = "1.2.3.4") => {
     const res = (await inboxFetch(
@@ -79,15 +77,9 @@ function relay() {
   }
   const beat = (id: string) => {
     const entry = rooms.get(id)!
-    const ws = entry.state.sockets[0]!.ws
-    void entry.room.webSocketMessage(ws as never, JSON.stringify({ t: "hb" }))
+    entry.state.sockets[0]!.ws.heartbeatAt = new Date()
   }
-  const legacy = (id: string, status: number) => {
-    roomOf(id)
-    const entry = rooms.get(id)!
-    entry.state.sockets.push({ ws: new FakeSocket(() => entry.room, status), tags: ["agent"] })
-  }
-  return { online, post, beat, legacy }
+  return { online, post, beat }
 }
 
 describe("relay inbox", () => {
@@ -115,11 +107,12 @@ describe("relay inbox", () => {
     expect((await r.post("live", "5.6.7.8")).status).toBe(202)
   })
 
-  test("an agent that stops talking counts as offline, and a heartbeat brings it back", async () => {
+  test("a bridge whose heartbeats stop counts as offline until the next one", async () => {
     const r = relay()
     const start = Date.now()
     setSystemTime(start)
     r.online("quiet", 202)
+    r.beat("quiet")
     setSystemTime(start + 91_000)
     expect((await r.post("quiet")).status).toBe(404)
     r.beat("quiet")
@@ -127,10 +120,14 @@ describe("relay inbox", () => {
     setSystemTime()
   })
 
-  test("a socket with no heartbeat yet is online, not silent", async () => {
+  test("a bridge too old to send heartbeats stays online", async () => {
     const r = relay()
-    r.legacy("fresh", 202)
-    expect((await r.post("fresh")).status).toBe(202)
+    const start = Date.now()
+    setSystemTime(start)
+    r.online("old-bridge", 202)
+    setSystemTime(start + 3_600_000)
+    expect((await r.post("old-bridge")).status).toBe(202)
+    setSystemTime()
   })
 
   test("refused tokens count as failures too", async () => {
