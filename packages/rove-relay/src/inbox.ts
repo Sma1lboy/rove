@@ -8,6 +8,7 @@ const FAIL_WINDOW_MS = 10 * 60_000
 const FAIL_LIMIT = 20
 const BAN_MS = 60 * 60_000
 const ACK_TIMEOUT_MS = 15_000
+const AGENT_SILENCE_MS = 90_000
 const DAILY_MESSAGES = 2000
 const DAILY_BYTES = 32 * 1024 ** 2
 const ACK_STATUSES = new Set([202, 401, 409, 413, 429, 503])
@@ -82,6 +83,7 @@ export class InboxGuard implements DurableObject {
 export class InboxRoom implements DurableObject {
   #state: DurableObjectState
   #pending = new Map<string, (status: number) => void>()
+  #seen = new Map<WebSocket, number>()
 
   constructor(state: DurableObjectState, _env: InboxEnv) {
     this.#state = state
@@ -104,7 +106,7 @@ export class InboxRoom implements DurableObject {
     const body = await request.arrayBuffer()
     const agents = this.#state.getWebSockets("agent")
     const agent = agents[agents.length - 1]
-    if (!agent) return NOT_FOUND()
+    if (!agent || !this.#alive(agent)) return NOT_FOUND()
     const day = `day:${new Date().toISOString().slice(0, 10)}`
     const used = (await this.#state.storage.get<{ n: number; bytes: number }>(day)) ?? { n: 0, bytes: 0 }
     if (used.n >= DAILY_MESSAGES || used.bytes + body.byteLength > DAILY_BYTES)
@@ -127,8 +129,13 @@ export class InboxRoom implements DurableObject {
     return text(status === 202 ? "accepted" : "refused", status)
   }
 
-  async webSocketMessage(_ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+  #alive(ws: WebSocket): boolean {
+    return Date.now() - (this.#seen.get(ws) ?? 0) < AGENT_SILENCE_MS
+  }
+
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     if (typeof message !== "string") return
+    this.#seen.set(ws, Date.now())
     let msg: { t?: unknown; id?: unknown; status?: unknown }
     try {
       msg = JSON.parse(message)
