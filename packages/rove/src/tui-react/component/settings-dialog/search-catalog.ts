@@ -97,26 +97,26 @@ export function buildTuiSettingsCatalog(
     input.plugins.length > 0
       ? input.plugins.flatMap((plugin: PluginRowsEntry) => [
           item("plugins", pluginRowId(plugin.id), plugin.id, {
-            keywords: ["plugin", "extension", plugin.id, "插件"],
+            keywords: ["plugin", "extension", plugin.id, "模组"],
           }),
           ...plugin.settingKeys.map((key) =>
             item("plugins", pluginSettingRowId(plugin.id, key), `${plugin.id}: ${key}`, {
               groupLabel: plugin.id,
-              keywords: ["plugin", "setting", plugin.id, key, "插件"],
+              keywords: ["plugin", "setting", plugin.id, key, "模组"],
             }),
           ),
         ])
       : [
           item("plugins", "", sectionName("plugins"), {
             hint: t("settings.plugins.hint"),
-            keywords: ["plugins", "extensions", "mods", "插件"],
+            keywords: ["plugins", "extensions", "mods", "模组"],
           }),
         ]
 
   const marketplaceEntries: TuiSettingHit[] = [
     item("marketplace", "", sectionName("marketplace"), {
       hint: t("settings.marketplace.hint"),
-      keywords: ["marketplace", "install", "plugin", "store", "插件市场"],
+      keywords: ["marketplace", "install", "plugin", "store", "模组市场"],
     }),
     ...input.marketplace.map((ref) =>
       item("marketplace", `market:${ref}`, ref, {

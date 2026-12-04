@@ -1,9 +1,9 @@
 ---
 name: rove
-description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove extension (plugin or mod): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
+description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 151 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 152 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -562,9 +562,9 @@ rove plugin log local.todo-board                  # a refused tree or a crash sa
 - Any language works; it is only the wire. Details:
   `docs/PLUGIN-AUTHORING.md` § Mods.
 
-### Asked for an extension (plugin)? Build it now
+### Asked for a mod? Build it now
 
-"Make a plugin that does X", "给 Rove 写个扩展", "加个动作/事件/面板", "做个 mod" in one
+"Make a mod that does X", "给 Rove 写个模组", "加个动作/事件/面板", "做个 mod" in one
 sentence is a request to build, not to plan. Start on it in the same turn: read the
 contract, write the files, link it, run it, then report. Pick the most likely reading
 and say which one you took. Ask only when the request depends on a fact or access

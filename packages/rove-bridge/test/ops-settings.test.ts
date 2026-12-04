@@ -174,7 +174,7 @@ describe("plugins and feedback", () => {
       enabled: true,
       linked: true,
       source: "/Users/me/secret/path",
-      declares: { actions: 1, events: 0, panes: 0, engines: 0, pages: 0 },
+      declares: { actions: 1, events: 0, panes: 0, engines: 0, pages: 0, mod: false },
       platformOk: true,
       hooksDeclared: true,
       lastRun: { at: 1, label: "startup", exitCode: 0, ok: true, running: false },

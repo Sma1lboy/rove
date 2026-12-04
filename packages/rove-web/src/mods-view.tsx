@@ -129,7 +129,8 @@ export function ModsView({ model }: { model: AppModel }) {
   const copy = useLocale() === "zh" ? modsZh : modsEn
   const phone = useNarrow()
   const only = useStore(modPane)
-  const open = useStore(model.mods)
+  const focus = useStore(model.modFocus)
+  const open = useStore(model.mods).filter((pane) => focus === null || pane.plugin === focus)
   const picked = phone ? open.filter((pane) => `${pane.plugin}/${pane.id}` === only) : []
   const panes = picked.length > 0 ? picked : open
   const controls = modControls(panes)
