@@ -41,6 +41,11 @@ export const CHAT_NOTICE_TEXT = "min-w-0 flex-1 truncate font-sans text-body tex
 export const chatNoticeStatus = (status: string): string =>
   `flex-none ${/fail|error|kill|cancel/i.test(status) ? "text-error" : /complet|success|done|pass/i.test(status) ? "text-success" : "text-warning"}`
 
+export const chatCompactionClass = (o: { flash: boolean }): string =>
+  `mt-4 flex min-w-0 items-center gap-2 rounded-sm font-mono text-meta text-subtle before:h-px before:min-w-3 before:flex-1 before:bg-line after:h-px after:min-w-3 after:flex-1 after:bg-line ${o.flash ? "bg-accent-soft" : ""}`
+export const CHAT_COMPACTION_TEXT = "min-w-0 truncate"
+export const CHAT_COMPACTION_WHEN = "flex-none whitespace-nowrap text-subtle"
+
 export const CHAT_FOLD = "group/fold mt-1.5"
 export const CHAT_FOLD_SUMMARY =
   "flex cursor-pointer list-none items-baseline gap-1.5 font-mono text-meta text-subtle hover:text-muted focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden"

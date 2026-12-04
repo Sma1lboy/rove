@@ -16,6 +16,7 @@ import { closeDialog, dialog, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Dots } from "./ui/dots.tsx"
 import * as s from "./ui/transcript.ts"
+import { compactTokens } from "./usage-data.ts"
 
 const LIVE_MS = 3000
 const FALLBACK_POLL_MS = 15_000
@@ -109,6 +110,19 @@ function EntryView(props: {
   const images = [...new Set([...said.images, ...(entry.images ?? [])])]
   const shots = [...new Set(entry.tools.flatMap((tool) => props.toolImages.get(tool.callId) ?? []))]
   const bad = entry.tools.filter((tool) => props.failed.has(tool.callId)).length
+  if (entry.compaction) {
+    const before = entry.compaction.tokensBefore
+    return (
+      <div className={s.chatCompactionClass(props)} data-index={entry.index} data-tp-part="compaction">
+        <span className={s.CHAT_COMPACTION_TEXT}>
+          {before === undefined
+            ? t("transcript.compacted")
+            : t("transcript.compactedFrom", { tokens: compactTokens(before) })}
+        </span>
+        <span className={s.CHAT_COMPACTION_WHEN}>· {timeOf(entry.at)}</span>
+      </div>
+    )
+  }
   if (entry.notice) {
     const { kind, status, summary, details } = entry.notice
     return (
