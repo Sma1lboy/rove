@@ -149,11 +149,12 @@ function EngineItem(props: {
         <Button
           variant="row"
           className={ENG_OPEN}
-          aria-label={e.name}
+          aria-label={`${e.name}: ${ts("engines.details")}`}
           aria-expanded={props.open}
           aria-controls={detailId}
           onClick={props.onToggleOpen}
         >
+          {ts("engines.details")}
           <Chevron right={!props.open} className={engChevronClass(props.open)} />
         </Button>
       </div>
