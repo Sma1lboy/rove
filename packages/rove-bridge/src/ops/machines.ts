@@ -166,7 +166,7 @@ export function createMachineOps(store: MachineStore = machineStore): OpTable {
         "rove machine sandbox new e2b: opens an E2B sandbox, installs Rove there and registers it as a machine (about 30 s)",
       async run(args, ctx) {
         if (args.provider !== "e2b") throw new BridgeError("BAD_ARGS", "provider must be e2b")
-        if (!e2bApiKey()) throw new BridgeError("E2B_UNAVAILABLE", "no E2B key: add one in Settings → Connectors → E2B")
+        if (!e2bApiKey()) throw new BridgeError("E2B_UNAVAILABLE", "no E2B key: add one in Connectors → E2B")
         try {
           const entry = await createSandboxMachine({ ...(ctx.progress ? { onProgress: ctx.progress } : {}) })
           return { alias: entry.alias }

@@ -13,7 +13,7 @@ export async function addInSandbox(ctx: VerbContext): Promise<unknown> {
   }
   if (!e2bApiKey()) {
     throw new ApiError(
-      "--sandbox e2b needs an E2B key: run `rove machine sandbox login e2b`, add it in Settings → Connectors → E2B, or set E2B_API_KEY",
+      "--sandbox e2b needs an E2B key: run `rove machine sandbox login e2b`, add it in Connectors → E2B, or set E2B_API_KEY",
       "E2B_UNAVAILABLE",
       helpStep("add"),
     )
