@@ -193,6 +193,7 @@ describe("plugins and feedback", () => {
     const row: PluginRowView = {
       id: "notes",
       name: "Notes",
+      description: "Keeps notes",
       version: "1.0.0",
       enabled: true,
       linked: true,

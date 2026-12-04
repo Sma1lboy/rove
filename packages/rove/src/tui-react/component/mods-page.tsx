@@ -106,8 +106,9 @@ function ModTree(props: TreeProps): ReactNode {
     <box
       flexDirection={node.direction ?? "column"}
       gap={node.gap ?? 0}
-      padding={node.padding ?? 0}
-      flexShrink={0}
+      paddingX={node.padding ?? 0}
+      paddingY={Math.floor((node.padding ?? 0) / 2)}
+      {...(node.grow ? { flexGrow: 1, flexBasis: 0, flexShrink: 1, minWidth: 0 } : { flexShrink: 0 })}
       {...(node.border ? { ...FRAME, borderColor: theme.border } : {})}
     >
       {node.children.map((child, i) => (

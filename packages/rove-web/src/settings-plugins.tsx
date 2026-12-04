@@ -12,16 +12,18 @@ import { SETTINGS_STATUS } from "./ui/settings.ts"
 import { Switch } from "./ui/switch.tsx"
 import { INPUT } from "./ui/text.ts"
 
-interface PluginRow {
+export interface PluginRow {
   readonly id: string
   readonly name?: string
+  readonly description?: string
+  readonly declares?: unknown
   readonly version?: string
   readonly enabled: boolean
   readonly linked?: boolean
   readonly platformOk?: boolean
 }
 
-interface ModRow {
+export interface ModRow {
   readonly id: string
   readonly name: string
   readonly description: string
@@ -29,20 +31,12 @@ interface ModRow {
 
 const MOD_PAGE: Readonly<Record<string, PageId>> = { kanban: "kanban", issues: "issues" }
 
-function BuiltinMods({ model }: { model: AppModel }) {
+export function useBuiltinMods(model: AppModel) {
   const installed = useStore(model.installedMods)
   const { value, failed, reload } = useSectionReply<{ mods: ModRow[] }>(model.client, "builtinMods.list")
-  const mods = value?.mods
   useEffect(() => {
     void model.refreshMods()
   }, [model])
-  if (!mods)
-    return failed === null ? null : (
-      <Group title={t("settings.plugins.builtIn")}>
-        <SectionPending failed={failed} onRetry={reload} />
-      </Group>
-    )
-  if (mods.length === 0) return null
   const flip = (mod: ModRow) => {
     const next = !installed.has(mod.id)
     void model.client
@@ -53,6 +47,18 @@ function BuiltinMods({ model }: { model: AppModel }) {
       })
       .catch((e) => toast(errorText(e), "error"))
   }
+  return { mods: value?.mods, installed, failed, reload, flip }
+}
+
+function BuiltinMods({ model }: { model: AppModel }) {
+  const { mods, installed, failed, reload, flip } = useBuiltinMods(model)
+  if (!mods)
+    return failed === null ? null : (
+      <Group title={t("settings.plugins.builtIn")}>
+        <SectionPending failed={failed} onRetry={reload} />
+      </Group>
+    )
+  if (mods.length === 0) return null
   return (
     <Group settingId="plugins.builtIn" title={t("settings.plugins.builtIn")} hint={t("settings.plugins.builtInHint")}>
       {mods.map((mod) => (
@@ -68,7 +74,7 @@ function BuiltinMods({ model }: { model: AppModel }) {
   )
 }
 
-function InstallRow({ model, onDone }: { model: AppModel; onDone: () => void }) {
+export function InstallForm({ model, onDone }: { model: AppModel; onDone: () => void }) {
   const [spec, setSpec] = useState("")
   const ask = (e: FormEvent) => {
     e.preventDefault()
@@ -88,26 +94,31 @@ function InstallRow({ model, onDone }: { model: AppModel; onDone: () => void }) 
     )
   }
   return (
-    <Row label={t("mods.manage.installLabel")} hint={t("mods.manage.installHint")}>
-      <form className={MOD_INSTALL} onSubmit={ask}>
-        <input
-          className={INPUT}
-          value={spec}
-          spellCheck={false}
-          autoCapitalize="off"
-          aria-label={t("mods.manage.installLabel")}
-          placeholder="owner/repo"
-          onChange={(e) => setSpec(e.target.value)}
-        />
-        <Button type="submit" variant="action" disabled={!spec.trim()}>
-          {t("mods.manage.install")}
-        </Button>
-      </form>
-    </Row>
+    <form className={MOD_INSTALL} onSubmit={ask}>
+      <input
+        className={INPUT}
+        value={spec}
+        spellCheck={false}
+        autoCapitalize="off"
+        aria-label={t("mods.manage.installLabel")}
+        placeholder="owner/repo"
+        onChange={(e) => setSpec(e.target.value)}
+      />
+      <Button type="submit" variant="action" disabled={!spec.trim()}>
+        {t("mods.manage.install")}
+      </Button>
+    </form>
   )
 }
 
-function askRemove(model: AppModel, p: PluginRow, onDone: () => void): void {
+export function setPluginEnabled(model: AppModel, p: PluginRow, onDone: () => void): void {
+  void model.client
+    .request("plugin.setEnabled", { id: p.id, enabled: !p.enabled })
+    .then(onDone)
+    .catch((e) => toast(errorText(e), "error"))
+}
+
+export function askRemove(model: AppModel, p: PluginRow, onDone: () => void): void {
   dialog.set(
     <ConfirmDialog
       title={t("mods.manage.removeTitle", { name: p.name ?? p.id })}
@@ -155,19 +166,12 @@ export function PluginsSection({ model }: { model: AppModel }) {
                 >
                   <IconTrash aria-hidden="true" />
                 </Button>
-                <Switch
-                  on={p.enabled}
-                  aria-label={p.name ?? p.id}
-                  onClick={() =>
-                    void client
-                      .request("plugin.setEnabled", { id: p.id, enabled: !p.enabled })
-                      .then(load)
-                      .catch((e) => toast(errorText(e), "error"))
-                  }
-                />
+                <Switch on={p.enabled} aria-label={p.name ?? p.id} onClick={() => setPluginEnabled(model, p, load)} />
               </Row>
             ))}
-            <InstallRow model={model} onDone={load} />
+            <Row label={t("mods.manage.installLabel")} hint={t("mods.manage.installHint")}>
+              <InstallForm model={model} onDone={load} />
+            </Row>
           </>
         )}
       </Group>

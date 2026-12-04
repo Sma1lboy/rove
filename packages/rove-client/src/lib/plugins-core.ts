@@ -34,6 +34,7 @@ interface PluginDeclares {
 export interface PluginRowView {
   readonly id: string
   readonly name: string
+  readonly description: string
   readonly version: string
   readonly enabled: boolean
   readonly linked: boolean
@@ -59,6 +60,7 @@ function builtInRowView(info: BuiltInPluginInfo): PluginRowView {
   return {
     id: info.id,
     name: info.id,
+    description: info.description,
     version: "",
     enabled: info.enabled,
     linked: false,
@@ -112,6 +114,7 @@ export function pluginRowView(
 ): PluginRowView {
   let declares: PluginDeclares | null = null
   let name = entry.id
+  let description = ""
   let settings: readonly PluginSettingRowView[] = []
   let platformOk = true
   let hooksDeclared = false
@@ -119,6 +122,7 @@ export function pluginRowView(
     try {
       const { manifest } = parsePluginManifest(manifestText)
       name = manifest.name
+      description = manifest.description ?? ""
       declares = {
         actions: manifest.actions.length,
         events: manifest.events.length,
@@ -136,6 +140,7 @@ export function pluginRowView(
   return {
     id: entry.id,
     name,
+    description,
     version: entry.version,
     enabled: entry.enabled,
     linked: entry.source.kind === "link",

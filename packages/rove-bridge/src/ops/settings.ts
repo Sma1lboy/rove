@@ -132,6 +132,7 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
           plugins: deps.listPlugins().map((p) => ({
             id: p.id,
             name: p.name,
+            description: p.description,
             version: p.version,
             enabled: p.enabled,
             linked: p.linked,

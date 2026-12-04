@@ -628,7 +628,7 @@ row appears and goes without a restart or a page reload.
 
 | element | props |
 |---|---|
-| `box` | `direction` `"row"`/`"column"` (default column), `gap`, `padding` (steps 0–3: cells in the TUI, a px scale in the web), `border`, `children` |
+| `box` | `direction` `"row"`/`"column"` (default column), `gap`, `padding` (steps 0–3: cells in the TUI, where a cell is twice as tall as wide so vertical padding is half the step; a px scale in the web), `border`, `grow` (share the parent's free room with its other growing siblings: equal columns in a row), `children` |
 | `text` | `text`, `tone`, `bold` |
 | `button` | `key` (unique in the tree), `label` (≤40 chars), `tone` |
 | `input` | `key` (unique, shared with buttons), `placeholder`, `value` — one line; Enter submits its text |

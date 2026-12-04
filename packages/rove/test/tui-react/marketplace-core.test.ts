@@ -10,6 +10,7 @@ function plugin(overrides: Partial<PluginRowView>): PluginRowView {
   return {
     id: "example.plugin",
     name: "Example",
+    description: "",
     version: "1.0.0",
     enabled: true,
     linked: false,
