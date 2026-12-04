@@ -1,3 +1,4 @@
+import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import type {
   CheckpointRecord,
@@ -5,6 +6,7 @@ import type {
   TakeCheckpointResult,
 } from "@sma1lboy/rove-daemon/daemon/checkpoint-contracts"
 import type { GitRunOpts, GitRunResult } from "./git.ts"
+import { canonicalize } from "./paths.ts"
 
 export interface CheckpointDeps {
   runGit(exec: ExecHost, args: readonly string[], opts: GitRunOpts): Promise<GitRunResult>
@@ -13,10 +15,20 @@ export interface CheckpointDeps {
 export const CHECKPOINT_RETENTION = 100
 
 const REF_ROOT = "refs/rove/checkpoints"
+const TEMP_INDEX_PREFIX = "rove-ckpt-index-"
+const STALE_TEMP_INDEX_MINUTES = 60
+const BUSY_MARKERS: Readonly<Record<string, string>> = {
+  "rebase-merge": "a rebase",
+  "rebase-apply": "a rebase or `git am`",
+  MERGE_HEAD: "a merge",
+  CHERRY_PICK_HEAD: "a cherry-pick",
+  REVERT_HEAD: "a revert",
+  BISECT_LOG: "a bisect",
+}
 
 export class CheckpointError extends Error {
   constructor(
-    readonly code: "CHECKPOINT_NOT_FOUND" | "CHECKPOINT_FAILED",
+    readonly code: "CHECKPOINT_NOT_FOUND" | "CHECKPOINT_FAILED" | "CHECKPOINT_REFUSED",
     reason: string,
   ) {
     super(`${code}: ${reason}`)
@@ -78,6 +90,65 @@ async function gitlinkPaths(exec: ExecHost, deps: CheckpointDeps, cwd: string, t
     .filter((p) => p.length > 0)
 }
 
+async function isSameDir(exec: ExecHost, dir: string, toplevel: string): Promise<boolean> {
+  if (!exec.isRemote) return canonicalize(dir) === canonicalize(toplevel)
+  const norm = (p: string) => path.posix.resolve("/", p)
+  if (norm(dir) === norm(toplevel)) return true
+  const physical = await exec.run(["pwd", "-P"], { cwd: dir })
+  return physical.exitCode === 0 && norm(physical.stdout.trim()) === norm(toplevel)
+}
+
+async function assertSafeWorkTree(deps: CheckpointDeps, exec: ExecHost, cwd: string): Promise<string> {
+  const out = await deps.runGit(exec, ["rev-parse", "--show-toplevel", "--git-dir"], {
+    cwd,
+    allowFail: true,
+    readOnly: true,
+  })
+  const [toplevel, rawGitDir] = out.stdout.split("\n")
+  if (out.exitCode !== 0 || !toplevel || !rawGitDir)
+    throw new CheckpointError("CHECKPOINT_FAILED", `${cwd} is not a git work tree`)
+  if (!(await isSameDir(exec, cwd, toplevel)))
+    throw new CheckpointError("CHECKPOINT_REFUSED", `${cwd} is not the root of its git work tree (${toplevel})`)
+  const gitDir = path.resolve(cwd, rawGitDir)
+  const busy = (await exec.readdir(gitDir)).find((name) => Object.hasOwn(BUSY_MARKERS, name))
+  if (busy)
+    throw new CheckpointError(
+      "CHECKPOINT_REFUSED",
+      `${BUSY_MARKERS[busy]} is in progress in ${cwd} (${busy}); finish or abort it first`,
+    )
+  const unmerged = await deps.runGit(exec, ["ls-files", "--unmerged"], { cwd, allowFail: true, readOnly: true })
+  if (unmerged.exitCode !== 0) throw new CheckpointError("CHECKPOINT_FAILED", "git ls-files --unmerged failed")
+  if (unmerged.stdout.trim())
+    throw new CheckpointError("CHECKPOINT_REFUSED", `${cwd} has unresolved merge conflicts in its index`)
+  return gitDir
+}
+
+export async function removeStaleTempIndexes(
+  exec: ExecHost,
+  gitDir: string,
+  olderThanMinutes: number = STALE_TEMP_INDEX_MINUTES,
+): Promise<void> {
+  const match = ["-name", `${TEMP_INDEX_PREFIX}*`, "!", "-name", `${TEMP_INDEX_PREFIX}${process.pid}-*`]
+  await exec
+    .run([
+      "find",
+      `${gitDir}/`,
+      "-maxdepth",
+      "1",
+      "-type",
+      "f",
+      ...match,
+      "-cmin",
+      `+${olderThanMinutes}`,
+      "-exec",
+      "rm",
+      "-f",
+      "{}",
+      "+",
+    ])
+    .catch(() => undefined)
+}
+
 async function withTempIndex<T>(
   deps: CheckpointDeps,
   exec: ExecHost,
@@ -87,7 +158,7 @@ async function withTempIndex<T>(
     indexPath: string,
   ) => Promise<T>,
 ): Promise<T> {
-  const name = `rove-ckpt-index-${process.pid}-${Math.random().toString(36).slice(2, 8)}`
+  const name = `${TEMP_INDEX_PREFIX}${process.pid}-${Math.random().toString(36).slice(2, 8)}`
   const indexPath = (
     await deps.runGit(exec, ["rev-parse", "--git-path", name], { cwd, allowFail: true, readOnly: true })
   ).stdout.trim()
@@ -138,6 +209,7 @@ export async function takeCheckpoint(
   taskId: string,
   opts: { readonly tabId?: string; readonly now?: Date } = {},
 ): Promise<TakeCheckpointResult> {
+  await removeStaleTempIndexes(exec, await assertSafeWorkTree(deps, exec, worktreePath))
   const head = await headCommit(deps, exec, worktreePath)
   const { tree, uncaptured } = await snapshotTree(deps, exec, worktreePath, head)
 

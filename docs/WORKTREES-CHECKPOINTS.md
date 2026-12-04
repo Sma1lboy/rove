@@ -12,6 +12,8 @@ rove api rewind --task-id ID --to 3     # restore worktree files to checkpoint 3
 
 `rewind` snapshots the current state first (`undo.n`) so you can undo the rewind, leaves your branch and conversation alone, and refuses with `TASK_BUSY` while any engine in that directory is running (`--force` overrides). Child sessions share their owner's checkpoint history (`workspaceTaskId`).
 
+Rove refuses to checkpoint or rewind (`CHECKPOINT_REFUSED`) when the directory isn't the root of its git work tree, when a rebase, `git am`, merge, cherry-pick, revert or bisect is in progress, or when the index has unresolved conflicts. An automatic turn checkpoint is skipped and logged to `daemon.log`.
+
 Inspect or restore directly with git:
 
 ```bash

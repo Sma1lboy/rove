@@ -94,6 +94,18 @@ describe("turn-complete checkpoints", () => {
   })
 })
 
+describe("a work tree mid-merge", () => {
+  it("skips the turn checkpoint without failing the report, and refuses a manual one with the reason", async () => {
+    const ctx = ctxFor()
+    fs.writeFileSync(path.resolve(wt, git(wt, "rev-parse", "--git-path", "MERGE_HEAD").trim()), "x\n")
+
+    await turnComplete(ctx)
+    await ctx.checkpoints.drain()
+    expect(await mgr.listCheckpoints(wt, "t1")).toEqual([])
+    await expect(dispatch("task.checkpoint", { taskId: "t1" }, ctx)).rejects.toThrow(/^CHECKPOINT_REFUSED: a merge/)
+  })
+})
+
 describe("task.rewind", () => {
   it("refuses while the engine is running unless forced, and reports the undo checkpoint", async () => {
     const busy = ctxFor({ engineState: "running" })

@@ -9,6 +9,7 @@ import {
   deleteTaskCheckpoints,
   listCheckpoints,
   pruneCheckpoints,
+  removeStaleTempIndexes,
   takeCheckpoint,
 } from "@sma1lboy/rove-core/orchestrator/worktree/checkpoint.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
@@ -226,4 +227,58 @@ test("a nested repository is reported as uncaptured and survives a rewind", asyn
   await mgr().rewindToCheckpoint(wt, TASK, 1)
   expect(read("vendor/lib/work.txt")).toBe("uncommitted inside, edited\n")
   expect(read("a.txt")).toBe("a0\n")
+})
+
+test("a directory below the work tree root is refused, a symlink to the root is not", async () => {
+  put("sub/x.txt", "x\n")
+  await expect(mgr().takeCheckpoint(path.join(wt, "sub"), TASK)).rejects.toThrow(/^CHECKPOINT_REFUSED:.*not the root/)
+  expect(await mgr().listCheckpoints(wt, TASK)).toEqual([])
+  const link = path.join(tmpRoot, "link")
+  fs.symlinkSync(wt, link)
+  expect((await mgr().takeCheckpoint(link, TASK)).created).toBe(true)
+})
+
+test.each(["rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG"])(
+  "take and rewind are refused while %s exists, leaving files alone",
+  async (marker) => {
+    await mgr().takeCheckpoint(wt, TASK)
+    put("a.txt", "a1\n")
+    fs.writeFileSync(path.resolve(wt, git(wt, "rev-parse", "--git-path", marker).trim()), "x\n")
+    const refused = new RegExp(`^CHECKPOINT_REFUSED:.*in progress.*${marker}`)
+    await expect(mgr().takeCheckpoint(wt, TASK)).rejects.toThrow(refused)
+    await expect(mgr().rewindToCheckpoint(wt, TASK, 1)).rejects.toThrow(refused)
+    expect(read("a.txt")).toBe("a1\n")
+  },
+)
+
+test("unresolved conflicts with no operation marker are refused and stay in the index", async () => {
+  put("a.txt", "theirs\n")
+  git(wt, "stash", "push", "-q")
+  put("a.txt", "ours\n")
+  git(wt, "commit", "-qam", "ours")
+  expect(spawnSync("git", ["stash", "apply"], { cwd: wt }).status).not.toBe(0)
+  const unmerged = git(wt, "ls-files", "--unmerged")
+  await expect(mgr().takeCheckpoint(wt, TASK)).rejects.toThrow(/^CHECKPOINT_REFUSED:.*unresolved/)
+  expect(git(wt, "ls-files", "--unmerged")).toBe(unmerged)
+})
+
+test("leftover temp indexes are removed once old, and nothing else is", async () => {
+  const gitDir = git(wt, "rev-parse", "--absolute-git-dir").trim()
+  const leftover = path.join(gitDir, "rove-ckpt-index-1-dead")
+  const own = path.join(gitDir, `rove-ckpt-index-${process.pid}-live`)
+  for (const f of [leftover, own]) {
+    fs.writeFileSync(f, "x")
+    fs.utimesSync(f, new Date(0), new Date(0))
+  }
+  await mgr().takeCheckpoint(wt, TASK)
+  expect(fs.existsSync(leftover)).toBe(true)
+  await vi.waitFor(
+    async () => {
+      await removeStaleTempIndexes(new LocalExecHost(), gitDir, 0)
+      expect(fs.existsSync(leftover)).toBe(false)
+    },
+    { timeout: 10_000, interval: 200 },
+  )
+  expect(fs.existsSync(own)).toBe(true)
+  expect(fs.existsSync(path.join(gitDir, "HEAD"))).toBe(true)
 })
