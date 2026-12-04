@@ -74,17 +74,7 @@ export function EngineFacts({ engine: e, children }: { engine: EngineSetting; ch
       : e.login === "no"
         ? ts("engines.detail.signedOut")
         : ts("engines.detail.signInUnknown")
-  const reporting = [
-    hooksSentence(e),
-    ts(e.markers ? "engines.detail.markersYes" : "engines.detail.markersNo"),
-    ts(
-      e.screen
-        ? "engines.detail.screenYes"
-        : e.hooks === "installed"
-          ? "engines.detail.screenNotNeeded"
-          : "engines.detail.screenNo",
-    ),
-  ]
+  const reporting = [hooksSentence(e)]
   return (
     <dl className={ENG_FACTS}>
       <dt className={ENG_FACT_TERM}>{ts("engines.detail.program")}</dt>
