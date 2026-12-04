@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.319
+
+### Patch Changes
+
+- [#2733](https://github.com/Sma1lboy/rove/pull/2733) [`93368f9`](https://github.com/Sma1lboy/rove/commit/93368f92a1bc59385a294ae09bbda7103bbe67cb) **web · cli** E2B sandboxes stay responsive with several sessions: each connection into a sandbox now costs about 3 MB instead of about 95 MB, so three sessions and a shell tab use about 125 MB of its 470. Deleting the last session closes the sandbox through E2B even when the sandbox has stopped answering; if E2B refuses, Machines marks it as still running. Keys typed into a sandbox shell arrive in order. Machines counts a sandbox's sessions and shows one that stopped answering as offline; removing a sandbox session says what happens to its worktree and the sandbox; the composer drops a closed sandbox; Connectors → E2B gains Disconnect, and the E2B card no longer stays blank after a reload. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2736](https://github.com/Sma1lboy/rove/pull/2736) [`34f54f8`](https://github.com/Sma1lboy/rove/commit/34f54f8334bae1896f64aa780fcec3d41f12bc53) **web** Settings, Feedback, Routines and Mods show commands such as `rove api note` in code type instead of printing the backticks, and each Developer setting's description no longer repeats its own title. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2741](https://github.com/Sma1lboy/rove/pull/2741) [`2ecd4d4`](https://github.com/Sma1lboy/rove/commit/2ecd4d46efc37161a88ee9a7dfc245e86b946ff0) **web · ios** In a narrow window, a setting's control drops under its label instead of squeezing the description into one word per line, and the phone's sheet of mod pages is titled Mods rather than Extensions. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2743](https://github.com/Sma1lboy/rove/pull/2743) [`73b8517`](https://github.com/Sma1lboy/rove/commit/73b8517af8e3bdcc160495c421069607a5d367e1) **web · ios** On a phone or in a narrow window, a machine's "git over https · SSH key" line on Connectors moves to its own line instead of being cut to "gi…", and the new-routine schedule keeps its weekday field on screen. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.318
 
 ### Patch Changes
