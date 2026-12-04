@@ -75,7 +75,7 @@ function FontRow(props: {
 
 function SizeRow(props: {
   client: AppModel["client"]
-  prefKey: "termFontSize" | "uiFontSize"
+  prefKey: "termFontSize" | "uiFontSize" | "railRowHeight"
   hint: string
   sample?: ReactNode
 }) {
@@ -209,6 +209,7 @@ export function AppearanceSection({ model }: { model: AppModel }) {
         {flag("colorblind", "general.colorblind", t("settings.appearance.colorblindNote"))}
       </Group>
       <Group title={t("settings.appearance.groupTasks")}>
+        <SizeRow client={client} prefKey="railRowHeight" hint={t("settings.appearance.railRowHeightNote")} />
         {choice(
           "workingBorder",
           "general.workingBorder",

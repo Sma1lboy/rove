@@ -89,6 +89,7 @@ To force an immediate reload in the TUI, open **Settings → Dev → Reload sett
 | `appearance.uiFont` | font list (≤200 chars) | `""` | Web/Desktop interface font |
 | `appearance.termFontSize` | integer `9`–`32` | `13` | Web/Desktop terminal font size (px) |
 | `appearance.uiFontSize` | integer `11`–`20` | `13` | Web/Desktop interface body size (px) |
+| `web.rail.rowHeight` | integer `24`–`44` | `32` | Web/Desktop sidebar row height (px); touch screens keep their larger rows |
 | `layout.narrowBelow` | columns `0`–`1000` | `70` | TUI single-pane width (`0` disables) |
 | `locale` | `en` \| `zh` | `"en"` | Interface language |
 | `hints.statusMark.seen` | boolean | `false` | Web: hides one-time engine-icon notice |
