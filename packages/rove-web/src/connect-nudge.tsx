@@ -10,6 +10,7 @@ import { ACTIONS } from "./ui/text.ts"
 
 const INSTALL_KEY = "rove.web.installDay"
 const SHOWN_KEY = "rove.web.connectNudge.shown"
+const ENDED = "ended"
 
 let asked = false
 
@@ -38,12 +39,18 @@ export function markInstallDay(): void {
 
 export async function maybeNudgeConnectors(model: AppModel): Promise<void> {
   const installed = read(INSTALL_KEY)
-  if (asked || read(SHOWN_KEY) !== null || installed === null || installed >= today()) return
+  const shown = read(SHOWN_KEY)
+  const day = today()
+  if (asked || shown === ENDED || (shown !== null && shown >= day) || installed === null || installed >= day) return
   asked = true
   const state = await readConnectors(model)
   const missing = CONNECTORS.filter((id) => state[id] === false)
-  if (missing.length === 0 || dialog.get() !== null) return
-  write(SHOWN_KEY, "1")
+  if (missing.length === 0) {
+    if (CONNECTORS.some((id) => state[id] === true)) write(SHOWN_KEY, ENDED)
+    return
+  }
+  if (dialog.get() !== null) return
+  write(SHOWN_KEY, day)
   dialog.set(<ConnectNudge model={model} missing={missing} />)
 }
 
@@ -62,7 +69,14 @@ function ConnectNudge({ model, missing }: { model: AppModel; missing: readonly C
           ))}
         </ul>
         <div className={ACTIONS}>
-          <Button onClick={closeDialog}>{t("connectNudge.never")}</Button>
+          <Button
+            onClick={() => {
+              write(SHOWN_KEY, ENDED)
+              closeDialog()
+            }}
+          >
+            {t("connectNudge.never")}
+          </Button>
           <Button variant="filled" autoFocus onClick={closeDialog}>
             {t("connectNudge.later")}
           </Button>
