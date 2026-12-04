@@ -1132,3 +1132,14 @@ The owner asked for the desktop app to work the way a Mac app does wherever Rove
 
 A key press still goes to the page first, so recording a key and the keys dialogs use work as before. Nothing changes in the terminal, in a browser, or on Windows and Linux, where the menu lists the same actions with their own keys.
 
+## Rove Desktop on macOS: Mac keys for everything that had none (2026-12-04, owner directive)
+
+The owner asked for every remaining terminal-style operation in the desktop app to work the Mac way. In Rove Desktop on macOS only, each of these is added and the old key keeps working unless noted:
+
+- **Splits are `cmd+d` (right) and `cmd+shift+d` (down)**, as in iTerm and Ghostty. `cmd+\` still splits right. **`cmd+=` no longer splits down**: it goes back to the system's zoom with `cmd+plus`, `cmd+-` and `cmd+0`. This reverses the 2026-12-03 choice of `cmd+=` for the split.
+- **Function keys get Mac keys**, because a Mac laptop needs fn for them: `cmd+/` help (F1), `cmd+shift+i` rename tab or split (F2, after Terminal's Edit Title), `cmd+alt+down` next split (F3), `cmd+alt+right` / `cmd+alt+left` next / previous pane (F4), `cmd+alt+r` reset terminal (F5, after Terminal's Reset), `cmd+j` next session that needs you (F7).
+- **`ctrl+tab` / `ctrl+shift+tab` switch tabs**, next to `cmd+]` / `cmd+[`.
+- **`cmd+f` searches sessions from any pane**; `/` in the sidebar stays. **`cmd+backspace` removes the session under the sidebar cursor**; `d` stays.
+- **Shift with Command and a letter is a chord in the web client**, for the two built-in keys above. Settings still cannot record one: `keybindings.yaml` rejects it because a terminal cannot tell it from the unshifted key.
+- **Open folder… uses the system folder panel**, and a folder dropped on the window or the Dock icon opens New session in it.
+

@@ -44,6 +44,11 @@ describe("chordCandidates", () => {
     expect(chordCandidates(press("A", { ctrlKey: true, shiftKey: true }))).toEqual([])
   })
 
+  test("Command+Shift+letter is its own chord, which the Mac desktop keys use", () => {
+    expect(chordCandidates(press("D", { metaKey: true, shiftKey: true }))).toEqual(["cmd+shift+d"])
+    expect(chordCandidates(press("}", { metaKey: true, shiftKey: true }))).toEqual([])
+  })
+
   test("Option names the physical key, not the character a Mac types for it", () => {
     expect(chordCandidates(press("å", { altKey: true, code: "KeyA" }))).toEqual(["alt+a"])
     expect(chordCandidates(press("¡", { altKey: true, code: "Digit1" }))).toEqual(["alt+1"])

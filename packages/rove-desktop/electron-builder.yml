@@ -22,6 +22,14 @@ mac:
   # Ad-hoc, not none: skipping signing leaves Electron's own signature, which no longer matches the bundle
   # (`codesign --verify` fails), and macOS keys notification permission to a bundle's signature.
   identity: "-"
+  # A folder dropped on the Dock icon opens New session in it (main's open-file handler).
+  extendInfo:
+    CFBundleDocumentTypes:
+      - CFBundleTypeName: Folder
+        CFBundleTypeRole: Viewer
+        LSHandlerRank: None
+        LSItemContentTypes:
+          - public.folder
   hardenedRuntime: false
   target:
     - target: dmg

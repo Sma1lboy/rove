@@ -5,6 +5,7 @@ import { type Started, findRove, redact, rememberRove, start } from "./bridge"
 import { type BrowserIpcServer, startBrowserIpcServer } from "./browser-ipc"
 import { BrowserManager } from "./browser-manager"
 import { registerBrowserRendererIpc } from "./browser-renderer-ipc"
+import { watchFolders } from "./folders"
 import { openLog, watchMemory, writeLog } from "./memory-log"
 import { type MenuKeys, cleanKeys, commandItem, menuTemplate, pageOwns } from "./menu-keys"
 import { findUpdate } from "./self-update"
@@ -37,10 +38,14 @@ function runCommand(id: string): void {
   else showWindow()
 }
 
+function fromPage(url: string | undefined): boolean {
+  const origin = bridge?.origin ?? lockedOrigin
+  return !!origin && !!url?.startsWith(`${origin}/`)
+}
+
 function watchMenuKeys(): void {
   ipcMain.on("rove-menu:keys", (event, keys: unknown) => {
-    const origin = bridge?.origin ?? lockedOrigin
-    if (!origin || !event.senderFrame?.url.startsWith(`${origin}/`)) return
+    if (!fromPage(event.senderFrame?.url)) return
     menuKeys = cleanKeys(keys)
     buildMenu()
   })
@@ -429,6 +434,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on("second-instance", showWindow)
+  watchFolders({ window: () => win, fromPage, show: showWindow })
   app.on("child-process-gone", (_event, gone) => writeLog(`gone: ${gone.type} ${gone.reason} exit=${gone.exitCode}`))
   app.setName(APP_NAME)
   app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion() })
