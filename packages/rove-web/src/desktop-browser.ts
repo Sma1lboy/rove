@@ -50,7 +50,8 @@ export interface DesktopBrowserBridge {
   reload(id: string): Promise<DesktopBrowserTabInfo>
   closeByPanelKey(panelKey: string): Promise<boolean>
   handoff(id: string, owner?: DesktopBrowserOwner, reason?: string): Promise<DesktopBrowserHandoffEvent>
-  capture(id: string): Promise<string>
+  capture(id: string, rect?: DesktopBrowserBounds): Promise<string>
+  evaluate(id: string, source: string, focus?: boolean): Promise<unknown>
   onState(listener: (info: DesktopBrowserTabInfo) => void): () => void
   onHandoff(listener: (event: DesktopBrowserHandoffEvent) => void): () => void
   onFocus(listener: (info: DesktopBrowserTabInfo) => void): () => void

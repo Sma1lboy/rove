@@ -29,6 +29,11 @@ const TOOLS: readonly { tool: Tool; Icon: TablerIcon }[] = [
   { tool: "text", Icon: IconLetterT },
 ]
 
+export function sessionHandle(model: AppModel, taskId: string) {
+  const stream = activeStream.get()
+  return stream?.startsWith(`${taskId}::`) ? liveHandle(model.client, stream) : null
+}
+
 function MarkShape({ mark }: { mark: Mark }) {
   if (mark.kind === "pen") return <path d={mark.d} />
   if (mark.kind === "box") return <rect x={mark.x} y={mark.y} width={mark.w} height={mark.h} rx={2} />
@@ -87,8 +92,7 @@ export function BrowserAnnotate({
   }
 
   const send = async () => {
-    const stream = activeStream.get()
-    const handle = stream?.startsWith(`${taskId}::`) ? liveHandle(model.client, stream) : null
+    const handle = sessionHandle(model, taskId)
     const el = target.current
     if (!handle || !el) {
       toast(t("browser.noEngine"), "error")
