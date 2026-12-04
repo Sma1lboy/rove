@@ -97,10 +97,12 @@ export const SETTINGS_PANEL = "flex items-center gap-2.5 rounded-sm bg-inset px-
 
 export const ENG_LIST = "grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 border-t-hairline border-t-line"
 export const engItemClass = (dragging: boolean, lifted: boolean): string =>
-  `col-span-full grid grid-cols-subgrid border-b-hairline border-b-line ${dragging ? "transition-transform duration-150 ease-out motion-reduce:transition-none" : ""} ${lifted ? "relative z-1 bg-accent-soft" : ""}`
+  `group/item col-span-full grid grid-cols-subgrid border-b-hairline border-b-line ${dragging ? "transition-transform duration-150 ease-out motion-reduce:transition-none" : ""} ${lifted ? "relative z-1" : ""}`
 export const ENG_ROW = "group/eng relative col-span-full grid grid-cols-subgrid items-center py-1.5 pr-1"
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus"
-export const ENG_SUMMARY = `flex min-w-0 items-center gap-3 rounded-sm py-1.5 text-left after:absolute after:inset-0 after:rounded-sm after:content-[''] group-hover/eng:after:bg-hover ${FOCUS}`
+export const ENG_SUMMARY = `flex min-w-0 items-center gap-3 rounded-sm py-1.5 text-left after:absolute after:inset-y-0 after:-right-2 after:-left-6 after:rounded-sm after:content-[''] group-hover/eng:after:bg-hover group-data-lifted/item:after:bg-accent-soft ${FOCUS}`
+export const ENG_GRIP =
+  "absolute top-1/2 -left-5 z-1 -translate-y-1/2 cursor-grab text-subtle opacity-0 group-hover/eng:opacity-100 group-data-lifted/item:opacity-100 touch:hidden"
 export const ENG_ABOVE = "relative z-1 flex justify-center"
 export const engChevronClass = (open: boolean): string => (open ? "text-muted" : "text-subtle")
 export const ENG_TITLE = "flex min-w-0 flex-col gap-0.5"

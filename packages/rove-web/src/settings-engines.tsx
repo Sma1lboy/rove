@@ -1,3 +1,4 @@
+import { IconGripVertical } from "@tabler/icons-react"
 import { type HTMLAttributes, useId, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
@@ -23,6 +24,7 @@ import {
   ENG_COLLAPSE_INNER,
   ENG_DETAIL_AREA,
   ENG_FACT_TERM,
+  ENG_GRIP,
   ENG_LIST,
   ENG_MAKE_DEFAULT,
   ENG_PILL,
@@ -92,6 +94,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
                 <div
                   key={e.id}
                   className={`${engItemClass(drag.active, place.lifted)} ${SETTINGS_FLASH}`}
+                  data-lifted={place.lifted ? "" : undefined}
                   style={place.style}
                   data-engine={e.id}
                   data-setting-id={`engines.item:${e.id}`}
@@ -180,6 +183,9 @@ function EngineItem(props: {
           </span>
         )}
         <Chevron right={!props.open} className={engChevronClass(props.open)} />
+        <span className={ENG_GRIP} aria-hidden="true">
+          <IconGripVertical size={14} stroke={2} />
+        </span>
       </div>
       <div className={engCollapseClass(props.open)} inert={!props.open} data-engine-detail="">
         <div className={ENG_COLLAPSE_INNER}>
