@@ -5,7 +5,9 @@ import { ts } from "./settings-copy.ts"
 import { Button } from "./ui/button.tsx"
 import {
   ENG_ACTIONS,
+  ENG_COMMAND_FORM,
   ENG_FACTS_RULED,
+  ENG_FACT_COMMAND,
   ENG_FACT_PATH,
   ENG_FACT_TERM,
   ENG_RENAME_INPUT,
@@ -22,6 +24,7 @@ export interface EngineSetting {
   readonly isDefault: boolean
   readonly canBeDefault: boolean
   readonly binary: string
+  readonly command?: string
   readonly customized: boolean
   readonly renamedFrom?: string | null
   readonly protocol?: string | null
@@ -67,7 +70,11 @@ function hooksSentence(e: EngineSetting): string {
   }
 }
 
-export function EngineFacts({ engine: e, children }: { engine: EngineSetting; children?: ReactNode }) {
+export function EngineFacts({
+  engine: e,
+  command,
+  children,
+}: { engine: EngineSetting; command?: ReactNode; children?: ReactNode }) {
   const signIn =
     e.login === "yes"
       ? ts("engines.detail.signedIn")
@@ -86,6 +93,14 @@ export function EngineFacts({ engine: e, children }: { engine: EngineSetting; ch
             binary: e.binary,
           })}
         </dd>
+      )}
+      {e.command === undefined ? null : (
+        <>
+          <dt className={ENG_FACT_TERM}>{ts("engines.detail.command")}</dt>
+          <dd className={`${engFactClass(false)} ${ENG_FACT_COMMAND}`}>
+            {command ?? <span className={ENG_FACT_PATH}>{e.command}</span>}
+          </dd>
+        </>
       )}
       <dt className={ENG_FACT_TERM}>{ts("engines.detail.signIn")}</dt>
       <dd className={engFactClass(e.login === "no", e.login === "unknown")}>{signIn}</dd>
@@ -118,23 +133,30 @@ export function EngineFacts({ engine: e, children }: { engine: EngineSetting; ch
   )
 }
 
-export function EngineRename(props: { name: string; onSave: (name: string) => void; onCancel: () => void }) {
+export function EngineRename(props: {
+  name: string
+  label?: string
+  placeholder?: string
+  mono?: boolean
+  onSave: (name: string) => void
+  onCancel: () => void
+}) {
   const [name, setName] = useState(props.name)
   return (
     <form
-      className={ENG_ACTIONS}
+      className={props.mono ? ENG_COMMAND_FORM : ENG_ACTIONS}
       onSubmit={(ev) => {
         ev.preventDefault()
         props.onSave(name)
       }}
     >
       <input
-        className={`${INPUT_FRAME} w-full ${ENG_RENAME_INPUT}`}
+        className={`${INPUT_FRAME} w-full ${ENG_RENAME_INPUT} ${props.mono ? ENG_FACT_PATH : ""}`}
         // biome-ignore lint/a11y/noAutofocus: the rename field just opened
         autoFocus
         value={name}
-        aria-label={t("settings.engines.rename")}
-        placeholder={t("settings.engines.namePlaceholder")}
+        aria-label={props.label ?? t("settings.engines.rename")}
+        placeholder={props.placeholder ?? t("settings.engines.namePlaceholder")}
         onChange={(ev) => setName(ev.target.value)}
         onKeyDown={(ev) => {
           if (ev.key === "Escape") {

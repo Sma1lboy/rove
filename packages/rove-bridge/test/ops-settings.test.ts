@@ -258,7 +258,7 @@ function engineHarness(initial: Record<string, unknown> = {}, installed: string[
 const ALL = ["claude", "codex", "copilot", "kimi", "pi", "omp", "bob"]
 
 describe("engines.settings", () => {
-  test("lists built-ins, custom and detected engines; no email, no command arguments", async () => {
+  test("lists built-ins, custom and detected engines with their launch command; no email", async () => {
     const { ops } = engineHarness({
       customEngineIds: ["mine"],
       "engineCommand.mine": "/opt/mine --api-key=SECRET",
@@ -272,10 +272,11 @@ describe("engines.settings", () => {
     expect(result.engines.map((e) => e.id)).toEqual([...ALL, "mine", "gemini"])
     expect(result.defaultId).toBe("claude")
     const wire = JSON.stringify(result)
-    expect(wire).not.toContain("SECRET")
     expect(wire).not.toContain("me@example.com")
     expect(result.engines.find((e) => e.id === "mine")).toMatchObject({
       binary: "/opt/mine",
+      command: "/opt/mine --api-key=SECRET",
+      commandIsOwn: true,
       custom: true,
       protocol: "claude",
     })
@@ -367,6 +368,28 @@ describe("engine switches keep the section's invariants", () => {
     await expect(run(ops, "engine.rename", { id: "codex", name: "x".repeat(61) })).rejects.toThrow("printable")
   })
 
+  test("setCommand keeps a launch command, blank or the default clears, control characters are refused", async () => {
+    const { ops, state } = engineHarness()
+    await run(ops, "engine.setCommand", { id: "codex", command: "  codex   --model  fast " })
+    expect(state["engineCommand.codex"]).toBe("codex --model fast")
+    const { result } = await run<{ engines: { id: string; command: string; commandIsOwn: boolean }[] }>(
+      ops,
+      "engines.settings",
+      {},
+    )
+    expect(result.engines.find((e) => e.id === "codex")).toMatchObject({
+      command: "codex --model fast",
+      commandIsOwn: true,
+    })
+    await run(ops, "engine.setCommand", { id: "codex", command: "codex --sandbox=none" })
+    expect("engineCommand.codex" in state).toBe(false)
+    await run(ops, "engine.setCommand", { id: "codex", command: "x" })
+    await run(ops, "engine.setCommand", { id: "codex", command: "  " })
+    expect("engineCommand.codex" in state).toBe(false)
+    await expect(run(ops, "engine.setCommand", { id: "codex", command: "codex\u0007rm" })).rejects.toThrow("printable")
+    await expect(run(ops, "engine.setCommand", { id: "nope", command: "x" })).rejects.toThrow("not a listed engine")
+  })
+
   test("setIcon keeps a PNG data URL, blank clears, anything else is refused", async () => {
     const { ops, state } = engineHarness()
     await run(ops, "engine.setIcon", { id: "codex", image: "data:image/png;base64,iVBORw0KGgo=" })
@@ -414,14 +437,13 @@ describe("engine switches keep the section's invariants", () => {
     expect(only.state.customEngineIds).toEqual(["mine"])
   })
 
-  test("every engine write is destructive and there is no way to author a launch command", () => {
+  test("every engine write is destructive", () => {
     const { ops } = engineHarness()
     const harmless = Object.entries(ops)
       .filter(([, spec]) => !spec.destructive)
       .map(([name]) => name)
       .sort()
     expect(harmless).toEqual(["engines.settings", "skill.missing"])
-    expect(Object.keys(ops).some((name) => /command/i.test(name))).toBe(false)
   })
 })
 

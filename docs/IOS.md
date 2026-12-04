@@ -330,6 +330,7 @@ Area ops live in `packages/rove-bridge/src/ops/` (one table per area, merged in 
 | `engine.setDefault` | `id` | state.json `defaultVendor` | yes |
 | `engine.setOrder` | `ids` (engine ids, first to last; unlisted ones follow) | state.json `engineOrder`; `engines.list` and `engines.settings` return engines in it | yes |
 | `engine.rename` | `id`, `name` | state.json `engineName.<id>` | yes |
+| `engine.setCommand` | `id`, `command` (≤500 printable characters; blank or the default clears) | state.json `engineCommand.<id>`; `engines.settings` returns it as `command`, arguments included | yes |
 | `engine.setIcon` | `id`, `image` (PNG data URL, blank clears) | state.json `engineIcon.<id>`; `engines.list` returns it as `icon.image` | yes |
 | `engine.reset` | `id` | state.json `engineCommand`/`engineName`/`engineProtocol`/`customEngineIds` | yes |
 | `skill.install` | — | `installSkillErrors`: copies the Rove agent skill into each engine set up on the Mac that lacks a current copy; `{error}` (null on success) | yes |
@@ -339,7 +340,7 @@ Area ops live in `packages/rove-bridge/src/ops/` (one table per area, merged in 
 | `turns.list` | `taskId?`, `repo?`, `sinceDays?`, `limit?` | `agent-turns` | — |
 | `sessions.search` | `query`, `repo?`, `limit?` | `search` | — |
 
-What the phone cannot do, because each would make the Mac run a command the phone wrote: set a routine's precheck, edit an engine's launch command, change a plugin's manifest settings, install a plugin from the marketplace, set the custom editor command. Engine rows never carry account emails or the launch command's arguments.
+What the phone cannot do, because each would make the Mac run a command the phone wrote: set a routine's precheck, change a plugin's manifest settings, install a plugin from the marketplace, set the custom editor command. Engine rows never carry account emails. They do carry the launch command with its arguments, and `engine.setCommand` changes it: the owner allowed that for engines.
 
 ### Settings preferences
 
