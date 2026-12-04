@@ -156,7 +156,7 @@ test("a parent's menu folds its children away", async () => {
   expect(await frame()).not.toContain("kid")
 })
 
-test("a worktree row's menu opens a new conversation in that task", async () => {
+test("a worktree row's New session starts a child session in that task", async () => {
   tabsByTask.clear()
   const asked: Array<[string, string]> = []
   const { frame, mockMouse, mockInput } = await renderComponent(
@@ -164,7 +164,7 @@ test("a worktree row's menu opens a new conversation in that task", async () => 
     { width: 40, height: 24 },
   )
   await step(frame, async () => mockMouse.click(2, lineOf(await frame(), "row-a"), RIGHT))
-  expect(await frame()).toContain("New conversation")
+  expect(await frame()).toContain("New session")
 
   await step(frame, () => mockInput.typeText("j"))
   await step(frame, () => mockInput.pressEnter())

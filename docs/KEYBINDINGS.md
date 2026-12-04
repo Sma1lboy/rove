@@ -269,7 +269,7 @@ the highlighted task. Escape leaves search. Both restore the saved folds.
 
 Right-click any row for its context menu; `j`/`k` and `⏎` drive it, `⏎` on **Copy** or **More** opens its list beside the menu (the pointer resting there does too), `esc` closes that list first, and a press
 anywhere else, or `esc` again, dismisses the menu. Common row actions also have direct
-chords. In the web client an open menu also takes letters (PROPOSED): the key printed beside an entry runs it, and any other letter moves the highlight to the next entry that starts with what you typed. A Task or tab row also offers **New conversation** (a child task sharing the worktree, on the engine this project used last; it has no chord) and **New shell** (a child task sharing the worktree whose `tab-1` is a login shell; it enters the Task first). **New session from this branch**, on a
+chords. In the web client an open menu also takes letters (PROPOSED): the key printed beside an entry runs it, and any other letter moves the highlight to the next entry that starts with what you typed. A Task or tab row also offers **New session** (a child task sharing the worktree, on the engine this project used last; it has no chord) and **New shell** (a child task sharing the worktree whose `tab-1` is a login shell; it enters the Task first). **New session from this branch**, on a
 managed Task with a branch, opens the New session page on that Task's repo with
 its branch as the base, so the new Task stacks on the unmerged work (menu-only;
 not offered on multi-repo or another machine's Tasks). **Set status** opens a picker over
