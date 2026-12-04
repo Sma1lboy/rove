@@ -11,51 +11,35 @@ import { DevSection } from "./settings-dev.tsx"
 import { EnginesSection } from "./settings-engines.tsx"
 import { FeedbackSection } from "./settings-feedback.tsx"
 import { GeneralSection } from "./settings-general.tsx"
-import { SectionIcon } from "./settings-icons.tsx"
 import { KeysSection } from "./settings-keys.tsx"
 import { NotificationsSection } from "./settings-notifications.tsx"
 import { RoutingSection } from "./settings-routing.tsx"
 import { DesktopSearchResults, PhoneSearchResults, SettingsSearchField } from "./settings-search-results.tsx"
 import { type SearchEngineItem, type WebSettingHit, searchWebSettings, sectionLabel } from "./settings-search.ts"
-import {
-  FIRST_SECTION,
-  SECTION_GROUPS,
-  type SettingsSection,
-  type SettingsView,
-  backFrom,
-  initialView,
-} from "./settings-sections.ts"
+import { SectionList } from "./settings-section-list.tsx"
+import { FIRST_SECTION, type SettingsSection, type SettingsView, backFrom, initialView } from "./settings-sections.ts"
 import { useStore } from "./store.ts"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { closeDialog, dialog, launchFocus, menu, newSession, page, settingsAt } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { Mark } from "./ui/glyph.tsx"
-import { PHONE_LIST, PHONE_ROW, PhoneBar, PhoneGroup, PhoneTitle } from "./ui/phone.tsx"
+import { PhoneBar } from "./ui/phone.tsx"
 import { RAIL } from "./ui/rail.ts"
 import {
   SETTINGS_BODY,
-  SETTINGS_CARD,
   SETTINGS_CLOSE,
   SETTINGS_COLUMN,
   SETTINGS_DESC,
   SETTINGS_DIALOG,
   SETTINGS_HEAD,
-  SETTINGS_NAV,
-  SETTINGS_NAV_CHEVRON,
-  SETTINGS_NAV_GROUP,
-  SETTINGS_NAV_LABEL,
-  SETTINGS_NAV_TITLE,
-  SETTINGS_NAV_TOP,
   SETTINGS_OVERLAY,
   SETTINGS_PAGE_PANE,
   SETTINGS_RAIL_BACK,
   SETTINGS_RAIL_BACK_MARK,
-  SETTINGS_RAIL_NAV,
   SETTINGS_SCROLL,
   SETTINGS_TITLE,
   SETTINGS_USAGE_CARD,
-  settingsNavItemClass,
   settingsPageClass,
 } from "./ui/settings.ts"
 import { WORKSPACE, WORKSPACE_FRAME } from "./ui/shell.ts"
@@ -83,79 +67,6 @@ type EnginesListReply = { engines?: readonly { readonly id: string; readonly nam
 
 function toSearchEngines(reply: EnginesListReply | undefined): SearchEngineItem[] {
   return (reply?.engines ?? []).map((e) => ({ id: e.id, name: e.name ?? e.id }))
-}
-
-function SectionList(props: {
-  current: SettingsSection
-  narrow: boolean
-  rail?: boolean
-  searching: boolean
-  searchField: ReactNode
-  phoneResults?: ReactNode
-  onPick: (id: SettingsSection) => void
-  foot?: ReactNode
-}) {
-  if (props.narrow)
-    return (
-      <nav className={PHONE_LIST} aria-label={t("settings.title")}>
-        <PhoneTitle>{t("settings.title")}</PhoneTitle>
-        {props.searchField}
-        {props.searching ? (
-          props.phoneResults
-        ) : (
-          <>
-            {SECTION_GROUPS.map((group) => (
-              <PhoneGroup key={group.id} label={t(`settings.groups.${group.id}`)}>
-                {group.sections.map((id) => (
-                  <Button
-                    key={id}
-                    variant="row"
-                    className={PHONE_ROW}
-                    data-section={id}
-                    onClick={() => props.onPick(id)}
-                  >
-                    <SectionIcon id={id} />
-                    {sectionLabel(id)}
-                    <Chevron right className={SETTINGS_NAV_CHEVRON} />
-                  </Button>
-                ))}
-              </PhoneGroup>
-            ))}
-            {props.foot}
-          </>
-        )}
-      </nav>
-    )
-  return (
-    <nav className={props.rail ? SETTINGS_RAIL_NAV : SETTINGS_NAV} aria-label={t("settings.title")}>
-      <div className={SETTINGS_NAV_TOP}>
-        <h1 className={SETTINGS_NAV_TITLE}>{t("settings.title")}</h1>
-        {props.searchField}
-      </div>
-      {SECTION_GROUPS.map((group) => (
-        <div key={group.id} className={SETTINGS_NAV_GROUP}>
-          <p className={SETTINGS_NAV_LABEL}>{t(`settings.groups.${group.id}`)}</p>
-          <div className={SETTINGS_CARD}>
-            {group.sections.map((id) => {
-              const active = !props.searching && props.current === id
-              return (
-                <Button
-                  key={id}
-                  variant="row"
-                  data-section={id}
-                  className={settingsNavItemClass(active)}
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => props.onPick(id)}
-                >
-                  {sectionLabel(id)}
-                </Button>
-              )
-            })}
-          </div>
-        </div>
-      ))}
-    </nav>
-  )
 }
 
 export function openSettings(model: AppModel, section?: SettingsSection, focus?: string): void {
