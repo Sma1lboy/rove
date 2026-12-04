@@ -655,3 +655,13 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 **Next for this burst:** the remaining three commits are real (two socket reads of tombstones, one row.status event). Any other 2 s poller that sets `prev => prev` has the same hidden cost; grep for `return prev` in setState updaters under `tui-react/`.
 
 **Sandbox:** bun 1.3.14 from npm; dir symlinks `/tmp/pwshim/chromium_headless_shell-{1228,1243}` → `/opt/pw-browsers/chromium_headless_shell-1243` (the harness wants 1228). The full render suite takes over 10 minutes here; run it in the background.
+
+## 2026-12-04 — idle.commit.sidebar, host ignores idle tab tombstones (main 2ecd4d4), PR #2742 opened
+
+**No regression.** Both runs exited 1 on the idle boot burst (commit.root/workspace 5, sidebar 3, frame 3–4, stateNotify 4, stateListener 15; as 11-28 to 12-03; #2627 from 12-03 is still open, so root/workspace stay 5), run 2 also on switch paintRow/styled 2.7 (feed 0.5, the live-bash swing; run 1 read 2.4). typing.echo 130 → 34–40 ✓ is the fast sandbox; baseline not moved. 116 commits since 5ae3a20. No open `perf:` issues. Tonight's history line is run 2.
+
+**Approach (counted).** The idle tab tombstones (◌ → idle) re-rendered the host because `useDaemonState` read `engineTabStatesSignal` raw; the host only passes it to the sidebar's done pulse (`completionStampOf` of the latest-at tab, or the alias tab) and to `useAttention` (non-idle tab states). New `useAccessorEqual(state, equal)` keeps the previous snapshot while `sameHostTabView` says those readers see no change. Two runs: idle.commit.sidebar 3 → 1, switch commit.sidebar 1.9 → 1.6–1.8, root 5.9 → 5.6–5.8; idle.commit.root/workspace unchanged at 5 (the workspace subtree still commits: `show-workspace` reads the selected task's tab map, plus the #2627 commits). No timing worse. New render test `host-tab-attention` pins that a tab turn end on an unselected task still toasts after a tombstone. Branch `perf/nightly-2026-12-04`.
+
+**Next for this burst:** with #2627 and #2742 both landed, idle should read root/workspace 3, sidebar 1. The remaining workspace commits are the selected task's tombstone (`show-workspace` → `hookTabStates`; an equality there on what the workspace renders would drop one) and the `row.status` event.
+
+**Sandbox:** as 12-03 (bun 1.3.14 from npm; dir symlinks `/tmp/pwshim/chromium_headless_shell-{1228,1243}` → `/opt/pw-browsers/chromium_headless_shell-1243`). pre-pr's comment-free gate covers `tui-react/workspace/`: no doc comments there.
