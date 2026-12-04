@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
@@ -13,7 +13,11 @@ import {
   setE2bGithub,
 } from "@sma1lboy/rove-core/machines/sandbox.ts"
 import { machineSshArgs, sandboxExecShim } from "@sma1lboy/rove-core/machines/ssh-args.ts"
-import { RemoteBackend, closeSandboxIfUnused } from "@sma1lboy/rove-core/orchestrator/workspace/remote.ts"
+import {
+  RemoteBackend,
+  closeSandboxIfUnused,
+  closeSandboxOwnedBy,
+} from "@sma1lboy/rove-core/orchestrator/workspace/remote.ts"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const killed = vi.hoisted(() => [] as string[])
@@ -121,6 +125,37 @@ describe("an E2B sandbox as a machine", () => {
     await closeSandboxIfUnused("e2b-shared")
     expect(killed).toEqual(["sbshared"])
     expect(getMachine("e2b-shared")).toBeNull()
+  })
+
+  test("a sandbox opened with a session closes with that session, deleted or archived, and not with another", async () => {
+    const link = (alias: string, taskId: string) => {
+      const dir = remoteWorkspaceDir(alias, `/home/user/wt/${taskId}`, "repo")
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, REMOTE_WORKSPACE_FILE), JSON.stringify({ machine: alias, taskId, path: "/x" }))
+      return { path: dir, repo: dir, branch: "" }
+    }
+    const owned = (id: string): MachineConfig => ({
+      ...sandboxMachine(id),
+      sandbox: { provider: "e2b", id, owner: `here-${id}`, ownerRemote: `there-${id}` },
+    })
+    const dispose = (target: { path: string; repo: string; branch: string }) =>
+      new RemoteBackend().dispose(target, { force: false, deleteBranch: false })
+
+    addMachine("e2b-owned", owned("sbowned"))
+    const guest = link("e2b-owned", "guest")
+    const lateGuest = link("e2b-owned", "late-guest")
+    await dispose(guest)
+    await closeSandboxOwnedBy("some-other-session")
+    expect(killed).toEqual([])
+    await dispose(link("e2b-owned", "there-sbowned"))
+    expect(killed).toEqual(["sbowned"])
+    expect(getMachine("e2b-owned")).toBeNull()
+    await dispose(lateGuest)
+    expect(existsSync(lateGuest.path)).toBe(false)
+
+    addMachine("e2b-shelved", owned("sbshelved"))
+    await closeSandboxOwnedBy("here-sbshelved")
+    expect(killed).toEqual(["sbowned", "sbshelved"])
   })
 
   test("deleting the last session closes a sandbox that does not answer; a failed kill marks the machine", async () => {

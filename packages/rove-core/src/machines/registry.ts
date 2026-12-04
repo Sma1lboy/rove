@@ -21,6 +21,8 @@ export interface MachineConfig {
 export interface MachineSandbox {
   readonly provider: "e2b"
   readonly id: string
+  readonly owner?: string
+  readonly ownerRemote?: string
   readonly closeFailed?: string
 }
 

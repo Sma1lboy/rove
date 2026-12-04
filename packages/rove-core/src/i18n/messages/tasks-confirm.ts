@@ -11,6 +11,12 @@ export const en = {
   deleteBodyRemote: "Ends this session, closes all its tabs and removes its worktree folder on {machine}.",
   deleteBodySandbox:
     "Ends this session, closes all its tabs and removes its worktree folder in the sandbox {machine}. The sandbox stays open for its other sessions.",
+  deleteBodySandboxOwner:
+    "Ends this session and closes all its tabs. The sandbox {machine} belongs to this session, so it closes too: everything in it is gone, including commits that were not pushed, and any other session working in it loses its workspace.",
+  archiveSandboxTitle: 'Archive "{title}" and close its sandbox?',
+  archiveSandboxBody:
+    "The conversation stays and can be read after you unarchive it. The sandbox {machine} belongs to this session, so it closes now: everything in it is gone, including commits that were not pushed, and any other session working in it loses its workspace.",
+  archiveSandboxConfirm: "Archive and close sandbox",
   deleteBodySandboxLast:
     "Ends this session and closes all its tabs. It is the last session in the sandbox {machine}, so the sandbox closes too: everything in it is gone, including commits that were not pushed.",
   deleteBodyTaskBranch:
@@ -52,6 +58,12 @@ export const zh: typeof en = {
   deleteBodyRemote: "结束这个会话，关闭它的所有标签页，并删除它在 {machine} 上的 worktree 文件夹。",
   deleteBodySandbox:
     "结束这个会话，关闭它的所有标签页，并删除它在沙箱 {machine} 里的 worktree 文件夹。沙箱留着给其他会话用。",
+  deleteBodySandboxOwner:
+    "结束这个会话，关闭它的所有标签页。沙箱 {machine} 属于这个会话，所以也会关掉：里面的东西全部没了，包括还没推送的提交；还在这个沙箱里工作的其他会话也会失去工作区。",
+  archiveSandboxTitle: "归档「{title}」并关闭它的沙箱？",
+  archiveSandboxBody:
+    "对话会保留，取消归档后还能看。沙箱 {machine} 属于这个会话，所以现在就会关掉：里面的东西全部没了，包括还没推送的提交；还在这个沙箱里工作的其他会话也会失去工作区。",
+  archiveSandboxConfirm: "归档并关闭沙箱",
   deleteBodySandboxLast:
     "结束这个会话，关闭它的所有标签页。它是沙箱 {machine} 里最后一个会话，所以沙箱也会关掉：里面的东西全部没了，包括还没推送的提交。",
   deleteBodyTaskBranch:

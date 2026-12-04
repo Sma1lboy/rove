@@ -31,6 +31,7 @@ import {
 } from "./errors.ts"
 import type { TaskIndexStore } from "./index/store.ts"
 import { holdProjectPlace, movePartition, projectOf } from "./move-partition.ts"
+import { closeSandboxOwnedBy } from "./workspace/remote.ts"
 import type { GitWorktreeManager } from "./worktree/manager.ts"
 
 export class TaskEditor {
@@ -251,6 +252,7 @@ export class TaskEditor {
     if ((task.archived ?? false) === archived) return
     if (archived) await holdProjectPlace(this.store, task)
     await this.store.update(task.id, { archived: archived || undefined })
+    if (archived) await closeSandboxOwnedBy(task.id)
   }
 
   async setWorktreeOnly(id: TaskId | string, on: boolean): Promise<void> {

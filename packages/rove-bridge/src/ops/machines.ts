@@ -145,6 +145,7 @@ export function createMachineOps(store: MachineStore = machineStore): OpTable {
             ...row,
             hostLabel: row.alias,
             sandbox: true,
+            ...(box.owner ? { sandboxOwner: box.owner } : {}),
             ...(unanswered ? { state: "offline" as const, reason: "sandbox-silent" } : {}),
             ...(box.closeFailed ? { closeFailed: box.closeFailed } : {}),
           }
