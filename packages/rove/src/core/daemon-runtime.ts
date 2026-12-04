@@ -1,6 +1,11 @@
 import { parsePorcelain } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
 import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { engineProtocolKey, protocolEntry, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import {
+  engineProtocolKey,
+  engineResumeArgv,
+  protocolEntry,
+  sessionProtocol,
+} from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { foregroundEngineIn, parsePsSnapshot, psSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
 import { affectsActivityState, isEngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { engineDisplayName, roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
@@ -158,6 +163,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     return out
   },
   titleTurnHint: (vendor, title) => engineTitleTurnHint(sessionProtocol(vendor), title),
+  canResumeEngine: (vendor) => engineResumeArgv([vendor ?? "engine"], vendor, "probe") !== null,
   sessionProtocol,
   resolveProtocolUpgrade: resolveProtocolUpgradeAndLearnPreset,
   readEngineTurns: async (vendor, transcriptPath) => (await protocolEntry(vendor).readTurns?.(transcriptPath)) ?? [],

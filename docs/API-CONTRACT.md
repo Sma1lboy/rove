@@ -70,7 +70,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `CURSOR_INVALID` | Malformed `--cursor` token |
 | `CURSOR_TASK_MISMATCH` | Cursor belongs to a different task |
 | `SOURCE_CHANGED` | Cursor source, session, or tab changed |
-| `TAB_RESTORED` | Frozen tab requires `--respawn` |
+| `TAB_RESTORED` | Frozen tab requires `--respawn` (idle-evicted tabs revive without it) |
 | `NO_CONVERSATION` | Source tab holds no conversation yet |
 | `TAB_ALIVE` | `send --replace` on a still-running engine |
 | `NO_TRANSCRIPT` | Source engine keeps no readable transcript |

@@ -12,6 +12,8 @@ Engine transcripts live in the engine's own files and outlive every Rove process
 rove api send --task-id <id> --tab tab-1 --respawn --prompt "Continue from where you left off."
 ```
 
+- **Idle engines put away to save memory:** with `engine.idleEvictAbove` set, Rove freezes and stops the least recently active engines once more than that many run. It only picks a tab nobody has open, idle past `engine.idleEvictAfterMinutes`, with no pending delivery or routine, not pinned, and resumable by its engine. Opening the tab or `send --tab` (no `--respawn` needed) resumes it.
+- **Restart bursts:** after a PTY host restart, frozen tabs start a few at a time (`pty.restoreConcurrency`, spaced `pty.restoreStaggerMs` apart). The tab you are looking at goes first.
 - **Reopen without sending:** run `rove api tab-revive --task-id <id> --tab tab-1` (or click **Reopen session** in the web client). When an engine exited to its fallback shell, click **Retry** (or pass `--restart-exited`).
 
 ## Continue in another engine

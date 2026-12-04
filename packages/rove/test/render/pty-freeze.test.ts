@@ -92,3 +92,33 @@ describe("kill()", () => {
     expect(loadFrozenSessions(dir)).toEqual([])
   })
 })
+
+describe("evict()", () => {
+  test("freezes an unattached session, ends it as restored (not exited), and the next open resumes it", async () => {
+    const dir = makeFreezeDir()
+    const ends: string[] = []
+    const host = makeHost({ freeze: fileFreezeSink(dir), onSessionExit: (info) => ends.push(info.key) })
+    const token = {}
+    const first = collector()
+    host.open("t1::tab-1", SPEC, token, first.sink)
+    host.write("t1::tab-1", "before-evict\n")
+    await until(() => dataText(first.frames).includes("before-evict"))
+    const generation = host.list()[0]?.generation as string
+
+    expect(host.evict("t1::tab-1", generation)).toEqual({ evicted: false, reason: "attached" })
+    host.detach("t1::tab-1", token)
+    expect(host.evict("t1::tab-1", "stale")).toEqual({ evicted: false, reason: "generation-mismatch" })
+    expect(host.evict("t1::tab-1", generation)).toEqual({ evicted: true })
+    await until(() => host.liveCount() === 0)
+
+    expect(host.list()[0]).toMatchObject({ alive: false, restored: true, evicted: true, exit: null })
+    expect(ends).toEqual([])
+    expect(loadFrozenSessions(dir).map((r) => r.key)).toEqual(["t1::tab-1"])
+
+    const second = collector()
+    const res = host.open("t1::tab-1", SPEC, {}, second.sink)
+    expect(res).toMatchObject({ alive: true, created: false, respawned: true })
+    expect(Buffer.from(res.replay, "base64").toString("utf8")).toContain("before-evict")
+    expect(host.list()[0]?.evicted).toBeUndefined()
+  })
+})

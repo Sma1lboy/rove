@@ -69,6 +69,10 @@ Set `ROVE_OPEN_EDITOR` (for example `ROVE_OPEN_EDITOR=zed`) to pick the GUI edit
 | `customEngineIds` | `string[]` | `[]` | User-registered engine ids |
 | `engineProtocol.<id>` | built-in id or `"acp"` | unset | Adapter borrowed by a custom engine |
 | `engine.maxLiveSessions` | positive integer | unset | Max concurrent `rove api` engine sessions |
+| `engine.idleEvictAbove` | positive integer | unset (off) | Above this many live engines, freeze and stop the least recently active safe ones ([Resume](SESSIONS-RESUME.md)) |
+| `engine.idleEvictAfterMinutes` | integer `1`–`10080` | `30` | Quiet time before an engine can be evicted |
+| `pty.restoreConcurrency` | integer `0`–`64` | `3` | Frozen tabs starting at once after a PTY host restart (`0` = no limit; read at PTY host start) |
+| `pty.restoreStaggerMs` | integer `0`–`5000` | `120` | Gap between those starts |
 | `engines.permissionBypass` | boolean | `true` | Pass engine skip-permissions flags |
 | `autoRouting.<tier>.engine` | engine id | `"claude"` | Engine for `swift` / `standard` / `deep` |
 | `autoRouting.<tier>.model` | model string | `sonnet` / `opus` / `fable` | Model for that tier |

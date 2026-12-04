@@ -15,6 +15,22 @@ import type { DaemonRuntimeAdapter } from "./runtime.ts"
 
 const BANNER_OVERLAP_BYTES = 256
 
+export async function evictPtySession(
+  homeDir: string | undefined,
+  key: string,
+  expectedGeneration: string,
+): Promise<{ evicted: boolean; reason?: string }> {
+  const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
+  try {
+    await client.connect()
+    return await client.request<{ evicted: boolean; reason?: string }>("pty.evict", { key, expectedGeneration })
+  } catch (err) {
+    return { evicted: false, reason: err instanceof Error ? err.message : String(err) }
+  } finally {
+    client.close()
+  }
+}
+
 export function createActivityObserverIo(
   homeDir: string | undefined,
   runtime: Pick<DaemonRuntimeAdapter, "foregroundEngines" | "titleTurnHint">,

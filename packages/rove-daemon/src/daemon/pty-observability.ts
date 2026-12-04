@@ -19,6 +19,7 @@ export interface PtySessionInfo {
   readonly parkedScreenBytes?: number
   readonly exit?: PtySessionExit | null
   readonly restored?: boolean
+  readonly evicted?: boolean
 }
 
 export function sessionInfo(s: {
@@ -36,6 +37,7 @@ export function sessionInfo(s: {
   parkedScreenBytes: number
   exit: PtySessionExit | null
   restored: boolean
+  evicted?: boolean
 }): PtySessionInfo {
   return {
     key: s.key,
@@ -53,6 +55,7 @@ export function sessionInfo(s: {
     parkedScreenBytes: s.parkedScreenBytes,
     exit: s.exit,
     restored: s.restored || undefined,
+    evicted: s.evicted || undefined,
   }
 }
 

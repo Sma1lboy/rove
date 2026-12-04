@@ -205,6 +205,7 @@ export type DaemonRequestName =
   | "gateway.resetCooldown"
   | "gateway.reload"
   | "pty.open"
+  | "pty.evict"
   | "pty.openChecked"
   | "pty.write"
   | "pty.resize"

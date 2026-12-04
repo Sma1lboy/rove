@@ -4,6 +4,7 @@ import { type Server, createServer } from "node:net"
 import { dirname } from "node:path"
 import { ClientWriter } from "./client-writer.ts"
 import { logDaemonError } from "./crash-log.ts"
+import { restoreGatePolicy } from "./engine-lifecycle-config.ts"
 import { writeTextAtomic } from "./json-file.ts"
 import { LineReceiver } from "./line-receiver.ts"
 import { ensureOwnerOnlyStateDir } from "./owner-only.ts"
@@ -21,6 +22,7 @@ import type { PtyDriver } from "./pty-driver.ts"
 import { recordPtyExit } from "./pty-exit-store.ts"
 import { FREEZE_RESTORE_MAX_BYTES, FREEZE_TTL_MS, fileFreezeSink, loadFrozenSessions } from "./pty-freeze-store.ts"
 import { PtyHost } from "./pty-host.ts"
+import { RestoreGate } from "./pty-restore-gate.ts"
 import { type PtyClientState, type PtyVerbDeps, dispatchPtyRequest } from "./pty-server-verbs.ts"
 import { listenOnUnixSocket } from "./socket-guard.ts"
 
@@ -192,6 +194,7 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
   const verbDeps: PtyVerbDeps = {
     ptys,
     writeFrame,
+    restoreGate: new RestoreGate(restoreGatePolicy()),
     requestStop: () => {
       setTimeout(() => void stop(), 0).unref()
     },
