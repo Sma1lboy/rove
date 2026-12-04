@@ -3,9 +3,11 @@ import { cn } from "./cn.ts"
 import { iconButton } from "./panel.ts"
 
 const BUTTON_FRAME =
-  "inline-flex items-center justify-center rounded-sm border-hairline px-3.5 py-1.5 text-center font-sans text-meta not-italic normal-nums no-underline active:scale-97 motion-reduce:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus"
+  "inline-flex items-center justify-center rounded-sm border-hairline text-center font-sans text-meta not-italic normal-nums no-underline active:scale-97 motion-reduce:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus"
 
-const ACTION = `${BUTTON_FRAME} border-line bg-inset hover:border-line-active hover:bg-menu`
+const ROOMY = "px-3.5 py-1.5"
+const SURFACE = `${BUTTON_FRAME} border-line bg-inset hover:border-line-active hover:bg-menu`
+const ACTION = `${SURFACE} ${ROOMY}`
 
 export const buttonClass = ({
   danger = false,
@@ -13,7 +15,7 @@ export const buttonClass = ({
 }: { danger?: boolean; secondary?: boolean } = {}): string =>
   secondary
     ? `${ACTION} text-ink`
-    : `${BUTTON_FRAME} border-transparent font-semibold text-paper ${danger ? "bg-error" : "bg-accent"}`
+    : `${BUTTON_FRAME} ${ROOMY} border-transparent font-semibold text-paper ${danger ? "bg-error" : "bg-accent"}`
 
 const VARIANT = {
   link: "link text-accent hover:underline",
@@ -22,6 +24,7 @@ const VARIANT = {
   danger: buttonClass({ danger: true }),
   action: buttonClass({ secondary: true }),
   actionDanger: `${ACTION} text-error`,
+  compact: `${SURFACE} px-2 py-0.5 text-ink`,
   floating:
     "whitespace-nowrap rounded-sm border-hairline border-line-active bg-float px-2 py-0.5 font-mono text-meta text-ink shadow-popover",
   row: "",
@@ -38,11 +41,13 @@ const HIT = {
 } as const
 
 export function Button({
-  variant = "link",
-  hit = variant === "link" ? "roomy" : "none",
+  variant: v,
+  hit: h,
   className,
   type = "button",
   ...rest
 }: { variant?: keyof typeof VARIANT; hit?: keyof typeof HIT } & ComponentProps<"button">) {
+  const variant = v ?? (h === "tight" ? "compact" : "action")
+  const hit = h ?? (variant === "link" ? "roomy" : "none")
   return <button type={type} className={cn(VARIANT[variant], HIT[hit], className)} {...rest} />
 }

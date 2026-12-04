@@ -1,7 +1,7 @@
 import { t, useLocale } from "./i18n/index.ts"
 import { type IssuesSource, issuesSource } from "./review-queue.ts"
 import { useStore } from "./store.ts"
-import { Button } from "./ui/button.tsx"
+import { Tabs } from "./ui/tabs.tsx"
 
 const SOURCES: readonly { id: IssuesSource; label: string }[] = [
   { id: "issues", label: "reviewQueue.sourceIssues" },
@@ -12,18 +12,11 @@ export function SourceSwitch() {
   useLocale()
   const current = useStore(issuesSource)
   return (
-    <span className="flex items-baseline gap-3 font-mono text-meta">
-      {SOURCES.map((source) =>
-        source.id === current ? (
-          <span key={source.id} className="text-ink">
-            {t(source.label as "reviewQueue.sourceIssues")}
-          </span>
-        ) : (
-          <Button key={source.id} onClick={() => issuesSource.set(source.id)}>
-            {t(source.label as "reviewQueue.sourceIssues")}
-          </Button>
-        ),
-      )}
-    </span>
+    <Tabs
+      boxed
+      tabs={SOURCES.map((source) => ({ id: source.id, label: t(source.label as "reviewQueue.sourceIssues") }))}
+      value={current}
+      onChange={(id) => issuesSource.set(id)}
+    />
   )
 }

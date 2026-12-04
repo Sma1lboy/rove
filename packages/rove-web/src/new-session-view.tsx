@@ -168,8 +168,8 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   }, [model, repos])
 
   useEffect(() => {
-    if (!talksFirst(model.client) && !seed.pickProject) area.current?.focus()
-  }, [model.client, seed.pickProject])
+    if (!talksFirst(model.client)) area.current?.focus()
+  }, [model.client])
 
   const compareAvailable = !remote && !ungrouped && !inPlace && !sh.on
   const picks = useEnginePicks(sh.choice, compareAvailable)
@@ -392,7 +392,6 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
             <ChipPopover
               field="repo"
               yields
-              startOpen={seed.pickProject}
               title={
                 !remote && pickedCount > 1 ? t("newSession.repoCount", { count: pickedCount }) : t("newSession.repo")
               }

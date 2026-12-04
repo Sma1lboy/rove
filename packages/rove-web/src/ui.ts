@@ -147,7 +147,6 @@ export interface NewSessionStart {
   readonly machine?: string
   readonly prompt?: string
   readonly ungrouped?: true
-  readonly pickProject?: true
   readonly engine?: string
   readonly worktree?: boolean
   readonly extras?: readonly { readonly repo: string; readonly baseRef?: string }[]

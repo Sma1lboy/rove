@@ -249,6 +249,7 @@ export function ThemeGallery(props: {
       {more.length > 0 && (
         <div>
           <Button
+            variant="link"
             className={narrow ? THEME_BROWSE_PHONE : "inline-flex items-center gap-1.5"}
             aria-expanded={browsing}
             onClick={() => setBrowsing(!browsing)}

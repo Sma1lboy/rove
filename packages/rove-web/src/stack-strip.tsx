@@ -25,7 +25,7 @@ export function StackStrip({ model, taskId }: { model: AppModel; taskId: string 
   const select = (id: string) => model.select(id)
   if (narrow)
     return <PhoneStackLine stack={stack} taskId={taskId} onSelect={select} onLand={land} scroller={scroller} />
-  const pill = (n: TaskRow, bracket: boolean) => (
+  const pill = (n: TaskRow) => (
     <Button
       key={n.id}
       variant="pill"
@@ -34,22 +34,20 @@ export function StackStrip({ model, taskId }: { model: AppModel; taskId: string 
       title={n.title}
       onClick={() => select(n.id)}
     >
-      {bracket && "[ "}
       <StatusDots status={n.rowStatus} />
       <span className="max-w-48 truncate">{n.label || n.title}</span>
       {isMerged(n) ? <Mark is="check" className="text-accent" /> : n.pr?.number ? <span>PR</span> : null}
-      {bracket && "]"}
     </Button>
   )
-  const node = (n: TaskRow, bracket: boolean) =>
+  const node = (n: TaskRow) =>
     n.id === taskId && stack.kids.length > 0 ? (
       <span key={n.id} className="flex flex-none items-center gap-x-3.5">
-        {pill(n, bracket)}
+        {pill(n)}
         <Mark is="left" className="text-subtle" />
         <Group nodes={stack.kids} render={pill} />
       </span>
     ) : (
-      pill(n, bracket)
+      pill(n)
     )
   return (
     <nav
@@ -64,7 +62,7 @@ export function StackStrip({ model, taskId }: { model: AppModel; taskId: string 
         )}
         {stack.path.map((n) => (
           <span key={n.id} className="flex flex-none items-center gap-x-3.5">
-            {node(n, true)}
+            {node(n)}
             <Mark is="left" className="text-subtle" />
           </span>
         ))}
@@ -79,15 +77,15 @@ export function StackStrip({ model, taskId }: { model: AppModel; taskId: string 
   )
 }
 
-function Group({ nodes, render }: { nodes: Stack["level"]; render: (n: TaskRow, bracket: boolean) => ReactNode }) {
-  if (nodes.length === 1) return render(nodes[0] as TaskRow, true)
+function Group({ nodes, render }: { nodes: Stack["level"]; render: (n: TaskRow) => ReactNode }) {
+  if (nodes.length === 1) return render(nodes[0] as TaskRow)
   return (
     <span className="flex flex-none items-center gap-x-2">
       <span className="text-subtle">{"{"}</span>
       {nodes.map((n, i) => (
         <span key={n.id} className="flex items-center gap-x-2">
           {i > 0 && <span className="text-subtle">|</span>}
-          {render(n, false)}
+          {render(n)}
         </span>
       ))}
       <span className="text-subtle">{"}"}</span>

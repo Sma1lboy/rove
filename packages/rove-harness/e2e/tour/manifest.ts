@@ -107,8 +107,7 @@ export const MANIFEST: readonly Entry[] = [
     steps: [{ click: "Install Rove" }, { wait: "Try again" }],
   },
 
-  { id: "welcome", caption: "First run: welcome checklist", home: "empty", on: ["desktop", "phone"], variants: true, steps: [{ wait: { t: "firstRun.projectFix" } }] },
-  { id: "welcome-pick-project", caption: "First run: Pick a project", home: "empty", steps: [{ click: { t: "firstRun.projectFix" } }] },
+  { id: "welcome", caption: "First run: welcome checklist", home: "empty", on: ["desktop", "phone"], variants: true, steps: [{ wait: { css: "[data-field=first-run-checks]" } }] },
   { id: "empty-routines", caption: "Routines, none yet", home: "empty", on: ["desktop", "phone"], storage: page("routines") },
   { id: "empty-inbox", caption: "Inbox, empty", home: "empty", steps: [{ click: { t: "rail.inbox" } }] },
   { id: "empty-settings-engines", caption: "Settings › Engines on a fresh home", home: "empty", pages: 3, steps: settings("engines") },
@@ -254,7 +253,7 @@ export const MANIFEST: readonly Entry[] = [
     ),
   ),
   { id: "settings-engine-claude", caption: "Settings › Engines › Claude", pages: 2, steps: settings("engines", [{ click: "Claude" }]) },
-  { id: "connectors-pair-phone", caption: "Connectors › pair a phone (QR)", storage: page("connectors"), steps: [{ click: { css: "[role=tab]:nth-child(3)" } }, { click: "Show QR code" }] },
+  { id: "connectors-pair-phone", caption: "Connectors › pair a phone (QR)", storage: page("connectors"), steps: [{ click: { css: "[role=tab]:nth-child(3)" } }, { click: "Show code" }] },
 
   { id: "bridge-lost", caption: "The bridge went away", on: ["desktop", "phone"], offline: true },
 

@@ -35,10 +35,9 @@ export function ChipPopover(props: {
   disabled?: boolean
   yields?: boolean
   onClose?: () => void
-  startOpen?: boolean
   children: (close: () => void) => ReactNode
 }) {
-  const [open, setOpen] = useState(props.startOpen === true)
+  const [open, setOpen] = useState(false)
   const narrow = useNarrow()
   const onClose = useRef(props.onClose)
   onClose.current = props.onClose

@@ -38,8 +38,9 @@ export const DiffFileRow = memo(function DiffFileRow(props: {
       </Button>
       {props.path !== null && (
         <Button
+          variant="link"
           hit="tight"
-          className="flex-none px-2"
+          className="mt-2 flex-none px-2"
           aria-pressed={props.viewed}
           aria-label={t(props.viewed ? "review.unmarkViewed" : "review.markViewed", { path: props.name })}
           onClick={() => props.path !== null && props.onToggleViewed(props.path)}
