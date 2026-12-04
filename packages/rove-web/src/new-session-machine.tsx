@@ -37,6 +37,7 @@ export const LOCAL = "local"
 export const AUTO = "auto"
 export const SANDBOX = "sandbox:e2b"
 const CONNECT_E2B = "sandbox:connect"
+const SILENT = "sandbox:silent:"
 const AUTO_KEY = "rove.newSession.autoMachine"
 
 function storedAuto(): boolean {
@@ -241,9 +242,11 @@ export function remoteEmpty(machine: string, list: RemoteRepos): string {
 export function MachineChip({
   at,
   onPick,
+  onSilent,
 }: {
   at: { readonly machines: readonly MachineRow[]; readonly e2b: boolean; readonly picked: string }
   onPick: (alias: string) => void
+  onSilent: () => void
 }) {
   const words = (useLocale() === "zh" ? tasksZh : tasksEn).machine
   const row = at.machines.find((m) => m.alias === at.picked)
@@ -272,11 +275,16 @@ export function MachineChip({
           options={[
             { id: AUTO, label: t("newSession.machineAuto") },
             { id: "", label: t("newSession.thisMachine") },
-            ...[...at.machines.filter((m) => !m.sandbox), ...at.machines.filter((m) => m.sandbox)].map((m) => ({
-              id: m.alias,
-              label: machineLabel(m.sandbox ? { ...m, version: null } : m, words),
-              disabled: m.state !== "online",
-            })),
+            ...at.machines
+              .filter((m) => !m.sandbox)
+              .map((m) => ({ id: m.alias, label: machineLabel(m, words), disabled: m.state !== "online" })),
+            ...at.machines
+              .filter((m) => m.sandbox)
+              .map((m) =>
+                m.state === "online"
+                  ? { id: m.alias, label: m.hostLabel || m.alias }
+                  : { id: SILENT + m.alias, label: t("newSession.sandboxSilent", { machine: m.alias }) },
+              ),
             at.e2b
               ? { id: SANDBOX, label: t("newSession.machineE2b") }
               : { id: CONNECT_E2B, label: t("newSession.machineE2bOff") },
@@ -292,6 +300,7 @@ export function MachineChip({
           digits
           onPick={(id) => {
             if (id === CONNECT_E2B) openConnectors("e2b")
+            else if (id.startsWith(SILENT)) onSilent()
             else onPick(id)
             close()
           }}

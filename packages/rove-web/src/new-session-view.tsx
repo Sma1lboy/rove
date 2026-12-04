@@ -5,6 +5,7 @@ import { t, useLocale } from "./i18n/index.ts"
 import { isTouch } from "./key-hints.ts"
 import { openCompare } from "./layout.ts"
 import { useLinkBadges } from "./link-badges.tsx"
+import { openMachines } from "./machines-dialog.tsx"
 import type { AppModel } from "./model.ts"
 import { BranchChips } from "./new-session-branch.tsx"
 import { ATTACHMENTS_KEY, WORKTREE_KEY, keepDraft, promptDraft } from "./new-session-draft.ts"
@@ -383,7 +384,9 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         </div>
         <div ref={bar} className={C.BAR}>
           <div className={C.BAR_GROUP}>
-            {(machines.length > 0 || at_.e2b) && <MachineChip at={at_} onPick={pickMachine} />}
+            {(machines.length > 0 || at_.e2b) && (
+              <MachineChip at={at_} onPick={pickMachine} onSilent={() => openMachines(model)} />
+            )}
             <ChipPopover
               field="repo"
               yields
