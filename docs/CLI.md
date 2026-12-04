@@ -572,7 +572,7 @@ rove inbox token add --name <name> [--id <id>] [--agent] [--to routine:<id>] [--
 rove inbox token list [--json]
 rove inbox token revoke <id>
 rove inbox rotate [--server URL] # new address and key; old ones stop working (--server: your own relay)
-rove inbox send <url> --pubkey <key> --token <token> [--kind notify|agent] [--text <text>]   # text from stdin without --text
+rove inbox send <url> --pubkey <key> --token <token> [--kind notify|agent] [--text <text>] [--image <file>]...   # text from stdin without --text
 ```
 
 An end-to-end encrypted address on Rove's relay that outside agents post to.

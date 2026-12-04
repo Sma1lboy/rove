@@ -12,6 +12,7 @@ interface Message {
   readonly from: string
   readonly at: string
   readonly text: string
+  readonly images?: readonly unknown[]
 }
 
 export function ExternalMessagePane(props: {
@@ -52,6 +53,7 @@ export function ExternalMessagePane(props: {
           <box key={message.at} flexDirection="column" paddingBottom={1}>
             <text fg={theme.textMuted}>{new Date(message.at).toLocaleString()}</text>
             <MarkdownText content={message.text} />
+            {message.images ? <text fg={theme.textMuted}>{t("workspace.empty.externalImages")}</text> : null}
           </box>
         ))}
       </scrollbox>

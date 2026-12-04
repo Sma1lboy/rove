@@ -6,6 +6,7 @@ export interface InboxMessage {
   readonly from: string
   readonly at: string
   readonly text: string
+  readonly images?: readonly { readonly type: string; readonly data: string }[]
 }
 
 const KEPT = 100
