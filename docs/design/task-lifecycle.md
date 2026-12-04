@@ -11,7 +11,7 @@
 > and its children from the sidebar and the default `list` without stopping a
 > session or touching the worktree, unlike the archive described below, which
 > stopped hosted sessions. `delete` stays the verb that ends a task. See
-> `archive` in [`docs/API.md`](../API.md#lifecycle).
+> `archive` in [`docs/API.md`](../API-LIFECYCLE.md#lifecycle).
 
 ## 1. The changes
 

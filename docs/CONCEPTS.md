@@ -63,45 +63,12 @@ Deleting a parent session promotes its children; `rove api delete --cascade` rem
 
 An engine is the real interactive coding CLI (`claude`, `codex`, `copilot`, `kimi`, `pi`, `omp`, `bob`, or a custom command) running inside the hosted terminal. Conversation history belongs to the engine, not Rove. See [Engines](ENGINES.md).
 
-## Daemon and PTY host
-
-Rove splits into three processes so running sessions survive UI disconnects:
-
-```mermaid
-flowchart LR
-  TUI["Rove (TUI)"] --> D["Daemon"]
-  API["rove api"] --> D
-  TUI --> P["PTY Host"]
-  API --> P
-  D --> IDX["Session index + worktrees"]
-  P --> E["Engine + shell processes"]
-```
-
-- **Daemon:** owns your session list, worktrees, and issue store. Starts automatically and stays up while any GUI, live tab, routine, or chat connector needs it.
-- **PTY host:** owns running engine and shell processes. Survives both TUI exits and daemon restarts.
-- **TUI / Web / Mobile:** viewports only. Closing them kills nothing.
-
-See [Sessions](SESSIONS.md) for persistence and reboot rules.
-
 ## The issue store
 
 Rove includes a local, daemon-owned backlog at `~/.rove/issues.json`, shared across a repository and all its worktrees. Cards move across `open`, `doing`, `hold`, and `done`:
 
 - **TUI / Web:** open Kanban, press `enter` to edit status, or `d` to delete.
 - **CLI / Agents:** `rove api issue-list`, `issue-create`, `issue-update --status`, `issue-delete`.
-
-## Where things live on disk
-
-| What | Where |
-|---|---|
-| Session index | `~/.rove/tasks.json` |
-| Worktrees | `~/.rove/worktrees/<repo-key>/<task-slug>/` |
-| Issue store | `~/.rove/issues.json` |
-| Daemon socket and log | `~/.rove/daemon.sock`, `~/.rove/daemon.log` |
-| Settings | `~/.config/rove/state.json` (`rove config`) |
-| Conversation history | Engine-owned, e.g. `~/.claude/projects/**` |
-
-Set `ROVE_HOME_DIR` to move `~/.rove` data and runtime sockets without touching settings or engine transcripts.
 
 ## Common workflows
 
@@ -117,14 +84,7 @@ Each attempt gets its own session and worktree. Compare with `rove api collect` 
 
 **Work over SSH:** run Rove on the machine holding your code. Dropping SSH leaves the daemon and PTY host running; reconnect and run `rove` to reattach.
 
-## Glossary
+## In this section
 
-- **Workspace:** sidebar group for related sessions, usually one git repo.
-- **Session:** one agent conversation, its terminal tabs, and working directory.
-- **Worktree:** an isolated git checkout created for a worktree session.
-- **Terminal Tab:** an engine, shell, editor, or file/diff surface inside a session.
-- **Engine:** the coding-agent CLI running in a session.
-- **Machine:** another computer or cloud sandbox (E2B) running Rove.
-- **Daemon:** background process owning the session index and issue store.
-- **PTY host:** standalone process holding live terminals across daemon restarts.
-- **`rove api`:** JSON CLI for scripts and agents.
+- [Daemon, PTY host and files on disk](CONCEPTS-PROCESSES.md)
+- [Glossary](GLOSSARY.md)

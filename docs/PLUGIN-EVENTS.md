@@ -1,6 +1,6 @@
 # Plugin event reference
 
-Every event an `[[events]]` hook or `[mod]` can subscribe to, with its trigger, engine support, and `detail` fields. For manifest setup, see [Writing Rove plugins](./PLUGIN-AUTHORING.md#event-catalog).
+Every event an `[[events]]` hook or `[mod]` can subscribe to, with its trigger, engine support, and `detail` fields. For manifest setup, see [Writing Rove plugins](./PLUGIN-CALLBACKS.md#event-catalog).
 
 All events are **async observers** (exit codes never block or alter host actions). Each fire delivers JSON in `ROVE_PLUGIN_EVENT_JSON` (SDK: `pluginEvent()`), plus `ROVE_PLUGIN_EVENT`, `ROVE_PLUGIN_TASK_ID`, and `ROVE_PLUGIN_TASK_TITLE`:
 

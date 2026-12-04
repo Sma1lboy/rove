@@ -1,0 +1,24 @@
+# Logs and environment
+
+## Logs and diagnostics
+
+- **Help › Show log file** opens `desktop.log` (`~/Library/Logs/Rove/` on macOS; the app user-data folder on Linux and Windows; rolls at 5 MB). It logs startup, bridge lifecycle, helper crashes, and per-minute memory usage, and never logs pairing tokens.
+- **Help › Export diagnostics…** saves a single file with app/OS/GPU versions, renderer errors, and `desktop.log` for bug reports.
+
+## Finding Rove and environment variables
+
+On launch, the app searches for `rove` in this order: the path set in **Rove › Set Rove program…**, `ROVE_DESKTOP_BIN`, `PATH`, common install directories (Homebrew, `~/.bun/bin`, `~/.local/bin`, nvm, Volta, asdf; `%APPDATA%\npm` on Windows), and `zsh -lc 'command -v rove'`.
+
+| Variable | Effect |
+|---|---|
+| `ROVE_DESKTOP_BIN` | Override the `rove` binary path |
+| `ROVE_DESKTOP_URL` | Load an existing bridge URL instead of starting one |
+| `ROVE_DESKTOP_SMOKE` | Render to a PNG path, print summary, and quit |
+| `ROVE_DESKTOP_INSTALL_CMD` | Override the first-launch installer command |
+| `ROVE_DESKTOP_BROWSER_SOCKET_PATH` | Override the local browser IPC socket path |
+
+Example connecting to an existing bridge:
+
+```sh
+ROVE_DESKTOP_URL=http://127.0.0.1:7890/#token=… bun run start
+```

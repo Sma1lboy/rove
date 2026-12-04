@@ -1,0 +1,24 @@
+# Agent here, work there
+
+`rove api add --machine <alias>` (or `--workspace-on <alias>`) runs the agent on this machine while its git worktree and shell commands live on `<alias>`. The remote machine needs Rove and git, with no engine or login required.
+
+```bash
+rove api add --machine deck --repo sma1lboy/rove --prompt "fix the flaky test"
+```
+
+- **No worktree / plain folder:** pass `--no-worktree` (or toggle Worktree off in the web composer) to edit a remote checkout or non-git folder in place. Branch flags return `NOT_A_REPO` on non-git folders.
+- **Fallback to remote engine:** flags that split or isolate work (`--count`, `--agents`, `--fork`, `--tier`, `--worktree-only`, `--workspace`, `--isolate-in`, multiple `--repo`) run in the remote daemon like `--engine-there`.
+- **Running commands remotely:** `rx '<command>'` executes inside the remote worktree over the existing SSH connection (Git Bash on Windows). Claude Code automatically routes its Bash and file tools remotely while keeping `rove` commands local.
+- **Files and deletion:** **Files**, diffs, and new shell tabs read the remote worktree. Deleting the session removes the remote worktree (keeps the branch); if the machine is offline, deletion requires `--force` and leaves the remote worktree behind.
+
+## Forward remote MCP servers
+
+Expose an MCP server running on a remote machine (such as its local browser) to local Claude Code sessions working on that machine:
+
+```bash
+rove machine mcp win chrome http://127.0.0.1:12306/mcp   # forward as chrome-win
+rove machine mcp win                                     # list forwards
+rove machine mcp win chrome --clear                      # remove forward
+```
+
+Stored per machine in `state.json` (`machines.<alias>.mcp`).

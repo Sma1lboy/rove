@@ -1,0 +1,37 @@
+# Install and startup
+
+## `rove` exits with "no Bun was found" (or `env: bun: No such file or directory`)
+
+Rove runs on [Bun](https://bun.sh) ≥ 1.3.11. First launch offers to install Bun unless running without a TTY, in CI (`CI=true`), or with `ROVE_NO_BUN_BOOTSTRAP=1`.
+
+Install Bun:
+
+```bash
+curl -fsSL https://bun.sh/install | bash        # macOS / Linux / WSL
+powershell -c "irm bun.sh/install.ps1 | iex"    # Windows
+npm install -g bun                              # any platform
+```
+
+If Bun lives outside `PATH`, `$BUN_INSTALL/bin`, or `~/.bun/bin`, export `ROVE_BUN=/path/to/bun` in your shell profile. On older installs that print `env: bun: No such file or directory`, run `rove update`.
+
+## `rove` exits with "this machine's Bun is too old"
+
+Rove requires Bun ≥ 1.3.11 for PTY support. Upgrade Bun with your package manager:
+
+```bash
+bun upgrade                 # ~/.bun install
+brew upgrade bun            # Homebrew
+npm install -g bun@latest   # npm global
+```
+
+You can also point to a newer binary with `ROVE_BUN=/path/to/bun`. `ROVE_SKIP_BUN_CHECK=1` bypasses the check only to reach `rove doctor` or `rove update` (terminals will remain blank).
+
+## Rove will not start, or the screen is garbled, on an Apple silicon Mac or 64-bit Intel Linux
+
+On macOS arm64 and Linux x64, Rove uses a custom OpenTUI build for lower SSH bandwidth. Test with the stock library:
+
+```bash
+ROVE_STOCK_OPENTUI=1 rove
+```
+
+If that fixes it, file a bug with your terminal app and version.
