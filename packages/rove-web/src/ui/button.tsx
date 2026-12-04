@@ -23,7 +23,7 @@ const VARIANT = {
   action: buttonClass({ secondary: true }),
   actionDanger: `${ACTION} text-error`,
   floating:
-    "whitespace-nowrap rounded-sm border-hairline border-line-active bg-surface px-2 py-0.5 font-mono text-meta text-ink shadow-popover",
+    "whitespace-nowrap rounded-sm border-hairline border-line-active bg-float px-2 py-0.5 font-mono text-meta text-ink shadow-popover",
   row: "",
   pill: "inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-mono text-meta text-muted hover:text-ink aria-[current=true]:text-accent",
   icon: iconButton({ small: true }),

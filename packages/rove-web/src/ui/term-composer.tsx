@@ -114,7 +114,7 @@ interface Bubble {
 }
 
 const BUBBLE =
-  "pointer-events-none absolute inset-x-0 bottom-full z-6 mb-2.5 flex min-h-17 origin-bottom items-center rounded-[16px] border-hairline bg-surface px-4 py-3 text-left shadow-dialog transition-colors duration-150"
+  "pointer-events-none absolute inset-x-0 bottom-full z-6 mb-2.5 flex min-h-17 origin-bottom items-center rounded-[16px] border-hairline bg-float px-4 py-3 text-left shadow-dialog transition-colors duration-150"
 function HoldBubble({ bubble, leaving }: { bubble: Bubble; leaving: boolean }) {
   return (
     <span

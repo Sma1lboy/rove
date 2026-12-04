@@ -40,7 +40,7 @@ export const RAIL_FRAME = [
   "relative narrow-content:hidden narrow-back:col-1 narrow-back:row-1 touch:select-none touch:touch-callout-none",
   "wide:overflow-x-clip wide:pt-8.5 wide:[&>:not([data-grip])]:min-w-(--rail-open-w)",
   `rail-open:bg-sidebar ${PANE_HAIRLINE.railRight}`,
-  "rail-folded:absolute rail-folded:inset-y-1.5 rail-folded:left-1.5 rail-folded:z-6 rail-folded:col-1 rail-folded:row-1 rail-folded:box-border rail-folded:w-(--rail-open-w) rail-folded:-translate-x-[calc(100%+12px)] rail-folded:rounded-md rail-folded:border-hairline rail-folded:border-line rail-folded:bg-surface rail-folded:shadow-none rail-folded:transition-[translate] rail-folded:duration-200 rail-folded:ease-snap rail-folded:motion-reduce:transition-none rail-folded:[&>:not([data-grip])]:min-w-0",
+  "rail-folded:absolute rail-folded:inset-y-1.5 rail-folded:left-1.5 rail-folded:z-6 rail-folded:col-1 rail-folded:row-1 rail-folded:box-border rail-folded:w-(--rail-open-w) rail-folded:-translate-x-[calc(100%+12px)] rail-folded:rounded-md rail-folded:border-hairline rail-folded:border-line rail-folded:bg-float rail-folded:shadow-none rail-folded:transition-[translate] rail-folded:duration-200 rail-folded:ease-snap rail-folded:motion-reduce:transition-none rail-folded:[&>:not([data-grip])]:min-w-0",
   "rail-peek:translate-none rail-peek:shadow-dialog",
 ].join(" ")
 
@@ -92,7 +92,7 @@ export const termKey = (look: keyof typeof KEY_LOOK): string =>
   `h-11 min-w-11 touch-manipulation [flex:1_1_0] ${SQUARE} px-0.5 py-0 font-mono text-[15px] ${FONT_RESET} ${PRESS} active:bg-[color-mix(in_srgb,var(--ink)_14%,transparent)] ${KEY_LOOK[look]}`
 
 export const PREFIX_GUIDE =
-  "prefix-guide fixed bottom-19 left-[calc(var(--rail-w,0px)+12px)] z-40 max-h-[60vh] w-[min(560px,calc(100vw-var(--rail-w,0px)-24px))] overflow-y-auto rounded-sm border-hairline border-line bg-surface px-3 py-2 text-meta shadow-popover motion-safe:animate-rise-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out"
+  "prefix-guide fixed bottom-19 left-[calc(var(--rail-w,0px)+12px)] z-40 max-h-[60vh] w-[min(560px,calc(100vw-var(--rail-w,0px)-24px))] overflow-y-auto rounded-sm border-hairline border-line bg-float px-3 py-2 text-meta shadow-popover motion-safe:animate-rise-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out"
 export const PREFIX_KEY = "min-w-[3ch] text-accent"
 export const PREFIX_GUIDE_HEAD = "mb-1.5 flex justify-between gap-4"
 export const PREFIX_GUIDE_BODY = "columns-[2_220px] gap-x-5"
@@ -115,7 +115,7 @@ export const HELP_TITLE = "m-0 mb-1 font-sans text-meta font-bold normal-nums te
 export const HELP_ROW = `flex gap-3 py-px ${META}`
 export const HELP_CAP = "min-w-[14ch] text-ink"
 
-export const PREFIX_HUD = `keys-only fixed bottom-[34px] left-[calc(var(--rail-w,0px)+12px)] z-40 min-w-55 rounded-sm border-hairline border-line bg-surface px-3 py-2 font-mono text-meta ${FONT_RESET} text-ink shadow-popover`
+export const PREFIX_HUD = `keys-only fixed bottom-[34px] left-[calc(var(--rail-w,0px)+12px)] z-40 min-w-55 rounded-sm border-hairline border-line bg-float px-3 py-2 font-mono text-meta ${FONT_RESET} text-ink shadow-popover`
 export const prefixHudLine = (back: boolean): string =>
   `mb-0.5 ${back ? "motion-safe:[animation:sink-out_140ms_ease-in_var(--hud-out,3860ms)_forwards]" : "motion-safe:[animation:rise-in_140ms_ease-out,sink-out_140ms_ease-in_var(--hud-out,3860ms)_forwards]"}`
 
