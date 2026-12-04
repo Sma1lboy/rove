@@ -217,10 +217,34 @@
 .d-card i.is-bad{color:var(--d-warn)}
 .d-card em{display:inline-block;margin-top:.45em;padding:.05em .6em;border:1px solid var(--d-accent);border-radius:.4em;font-style:normal;font-size:.85em;color:var(--d-accent)}
 .demo{transition:background .5s var(--ease),color .5s var(--ease)}
-.demo[data-look="cyber"]{--d-ink:#E6F7FF;--d-ink-2:#7FD6E8;--d-ink-3:#4B7C8C;--d-line:#1F4A5C;--d-rule:#2E8AA5;--d-fill:#0B1A26;--d-accent:#00E5FF;--d-ok:#39FF88;--d-warn:#FFE14D;background:#06101A}
-.demo[data-look="pink"]{--d-ink:#FFE9F6;--d-ink-2:#F0A6D6;--d-ink-3:#96608A;--d-line:#4A1F45;--d-rule:#B03A86;--d-fill:#1D0D22;--d-accent:#FF4FB3;--d-ok:#39FF88;--d-warn:#FFE14D;background:#140A1A}
-.demo:is([data-look="cyber"],[data-look="pink"]) .d-line.is-prompt{background:color-mix(in srgb,var(--d-accent) 14%,transparent)}
-.demo:is([data-look="cyber"],[data-look="pink"]) .d-pane{box-shadow:0 0 .8em color-mix(in srgb,var(--d-accent) 22%,transparent)}
+.demo[data-look="broadsheet"]{--d-ink:#1C1A16;--d-ink-2:#5D5646;--d-ink-3:#857C66;--d-line:#A89C80;--d-rule:#A89C80;--d-fill:#E4DAC0;--d-accent:#7A1F1A;--d-ok:#3D5E2A;--d-warn:#8A6410;position:relative;padding-top:5.5em;background:#EFE7D3}
+.d-lk{animation:d-in .5s var(--ease) both}
+.d-mast,.d-head,.d-press,.demo[data-look="broadsheet"] .d-rows{font-family:Georgia,"Times New Roman",serif}
+.d-mast{position:absolute;inset:0 0 auto;padding:.4em 1.2em 0;text-align:center;border-top:.22em double var(--d-ink)}
+.d-mast b{display:block;font-size:2.1em;line-height:1.2;font-variant:small-caps;letter-spacing:.03em}
+.d-mast p{display:flex;justify-content:space-between;gap:1em;margin:.1em 0 0;padding:.25em 0;border-top:1px solid var(--d-ink);border-bottom:.22em double var(--d-ink);font-style:italic;font-size:.88em;white-space:nowrap}
+.d-mast u{font-weight:700}
+.demo[data-look="broadsheet"] .d-row{flex-wrap:wrap;gap:0 .5em;padding:.45em .7em;border-radius:0;border-bottom:1px dotted var(--d-line)}
+.demo[data-look="broadsheet"] .d-row.is-on{background:var(--d-fill);box-shadow:inset .22em 0 0 var(--d-accent)}
+.demo[data-look="broadsheet"] .d-row .d-ic,.demo[data-look="broadsheet"] .d-dots i,.demo[data-look="broadsheet"] .d-pane>header{display:none}
+.demo[data-look="broadsheet"] .d-title{flex:0 1 auto;font-weight:700;font-size:1.12em}
+.demo[data-look="broadsheet"] .d-dots{display:block;flex:1 1 1em;align-self:flex-end;height:0;margin-bottom:.5em;border-bottom:1px dotted var(--d-ink-2)}
+.demo[data-look="broadsheet"] .d-row::after{content:"idle";font-style:italic;font-weight:700;font-size:.9em;color:var(--d-ink-2)}
+.demo[data-look="broadsheet"] .d-row:has([data-s="work"])::after{content:"running"}
+.demo[data-look="broadsheet"] .d-row:has([data-s="done"])::after{content:"ready"}
+.demo[data-look="broadsheet"] .d-row:has([data-s="wait"])::after{content:"needs you"}
+.d-by{order:9;flex:0 0 100%;font-size:.85em;color:var(--d-ink-2)}
+.demo[data-look="broadsheet"] .d-pane{border-radius:0;border-width:0 1px}
+.demo[data-look="broadsheet"] .d-line.is-prompt{background:var(--d-fill)}
+.d-head{flex:none;padding:.7em 1em .5em;border-bottom:.22em double var(--d-ink)}
+.d-head h4{margin:0;font-size:1.7em;font-weight:700;line-height:1.2}
+.d-head p{margin:.15em 0 .45em;font-style:italic;font-size:.88em;color:var(--d-ink-2)}
+.d-head nav{display:flex;gap:1.1em;font-variant:small-caps;font-size:.95em}
+.d-head u{text-decoration-color:var(--d-accent);text-underline-offset:.25em}
+.d-press{flex:0 0 17em;border-top:.22em double var(--d-ink)}
+.d-press h6{margin:0;padding:.5em;text-align:center;font-size:.95em;font-weight:700;font-variant:small-caps;letter-spacing:.05em;border-bottom:1px solid var(--d-ink)}
+.d-press p{margin:0;padding:.45em .9em;font-size:.9em;border-bottom:1px dotted var(--d-line)}
+.d-press i{margin-right:.7em;font-family:var(--font-mono);font-size:.9em;font-style:normal;color:var(--d-ink-2)}
 @keyframes d-in{from{opacity:0;transform:translateY(.5em)}to{opacity:1;transform:none}}
 @keyframes d-pane{from{opacity:0;flex-grow:.001}to{opacity:1;flex-grow:1}}
 @keyframes d-fade{from{opacity:0}to{opacity:1}}

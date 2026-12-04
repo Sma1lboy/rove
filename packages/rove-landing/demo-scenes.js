@@ -258,33 +258,37 @@ window.RoveDemoScenes = {
         k.usage('Claude', 42); k.usage('Codex', 8);
         k.group('storefront');
         k.row({ id: 'a', title: 'Wishlist', status: 'idle' });
+        k.row({ id: 'y', title: 'Coupons', status: 'wait' });
         k.row({ id: 'x', title: 'Refund flow', status: 'done' });
         k.select('a');
         k.pane({ id: 'a', label: 'claude' });
         await k.w(500);
-        await k.type('a', 'Make Rove look cyberpunk.');
+        await k.type('a', 'Make Rove look like an old newspaper.');
         k.status('a', 'work');
-        await k.think('a', 1100, 'Writing the theme…');
-        k.line('a', '<b>Bash</b>(rove theme add ./cyberpunk --use)', 'is-tool');
-        await k.w(500);
-        k.look('cyber');
-        await k.w(900);
-        await k.say('a', 'Rove is wearing the cyberpunk theme. No refresh needed.');
-        await k.w(900);
-        await k.type('a', 'A bit pinker.');
-        await k.think('a', 800);
-        k.line('a', '<b>Bash</b>(rove theme add ./cyberpunk --use)', 'is-tool');
+        await k.think('a', 1000, 'Writing the appearance package…');
+        await k.burst('a', [
+          ['<b>Write</b>(looks/broadsheet/theme.json)', 'is-tool'],
+          ['<b>Write</b>(looks/broadsheet/components/Masthead.tsx)', 'is-tool'],
+          ['<b>Write</b>(looks/broadsheet/components/Row.tsx)', 'is-tool'],
+          ['<b>Write</b>(looks/broadsheet/components/Headline.tsx)', 'is-tool'],
+          ['<b>Write</b>(looks/broadsheet/components/Press.tsx)', 'is-tool'],
+        ]);
         await k.w(400);
-        k.look('pink');
-        await k.w(1200);
+        k.line('a', '<b>Bash</b>(rove theme add ~/.config/rove/looks/broadsheet --use)', 'is-tool');
+        k.line('a', 'installed theme package "broadsheet" (active)', 'is-out');
+        await k.w(700);
+        k.look('broadsheet');
+        await k.w(2200);
+        await k.say('a', 'Rove redrew itself: a masthead, index lines for sessions, a headline, and a stop-press column. Nobody pressed refresh.');
+        await k.w(2400);
         await k.type('a', 'Switch it back.');
         await k.think('a', 600);
         k.line('a', '<b>Bash</b>(rove theme use claude)', 'is-tool');
-        await k.w(400);
+        await k.w(500);
         k.look('');
-        await k.say('a', 'Back to the claude theme.');
+        await k.say('a', 'Back to the default look.');
         k.status('a', 'done');
-        await k.w(2400);
+        await k.w(2200);
       },
 
       routine: async function (k) {

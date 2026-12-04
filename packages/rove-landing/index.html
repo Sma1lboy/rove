@@ -236,7 +236,7 @@
         <button type="button" data-scene="machines" aria-pressed="false" data-i18n="scene.machines">Remote machines</button>
         <button type="button" data-scene="inbox" aria-pressed="false" data-i18n="scene.inbox">Message from your other agent</button>
         <button type="button" data-scene="mods" aria-pressed="false" data-i18n="scene.mods">A mod from one sentence</button>
-        <button type="button" data-scene="look" aria-pressed="false" data-i18n="scene.look">A new look from one sentence</button>
+        <button type="button" data-scene="look" aria-pressed="false" data-i18n="scene.look">Redraw Rove with one sentence</button>
         <button type="button" data-scene="routine" aria-pressed="false" data-i18n="scene.routine">Scheduled runs</button>
         <button type="button" data-scene="split" aria-pressed="false" data-i18n="scene.split">Side-by-side review</button>
       </div>
@@ -526,6 +526,35 @@
       </div>
     </div>
     </div>
+  </section>
+
+  <section class="story-sec looks" id="looks" aria-labelledby="looksHeading">
+    <div class="mobile-copy looks-head">
+      <span class="story-eyebrow"><i aria-hidden="true">05</i><span data-i18n="looks.eyebrow">Appearance packages</span></span>
+      <h2 id="looksHeading" data-i18n="looks.h">One sentence redraws the whole of Rove.</h2>
+      <p class="m-lede" data-i18n="looks.sub">You tell the agent what you want Rove to look like. It writes an appearance package and runs one command, and the Rove you have open changes by itself. The top bar, every session row, the headline and the whole right side are redrawn, not recoloured. These ten are real screenshots. Drag to compare each with the default.</p>
+    </div>
+    <div class="looks-tabs"><div class="seg scenes" role="group" aria-label="Looks" id="lookTabs">
+        <button type="button" data-look="broadsheet" aria-pressed="true" data-i18n="looks.n.broadsheet">Broadsheet</button>
+        <button type="button" data-look="cyberpunk" aria-pressed="false" data-i18n="looks.n.cyberpunk">Cyberpunk</button>
+        <button type="button" data-look="greenscreen" aria-pressed="false" data-i18n="looks.n.greenscreen">Green screen</button>
+        <button type="button" data-look="zen" aria-pressed="false" data-i18n="looks.n.zen">Zen</button>
+        <button type="button" data-look="receipt" data-wide aria-pressed="false" data-i18n="looks.n.receipt">Receipt</button>
+        <button type="button" data-look="subway" data-wide aria-pressed="false" data-i18n="looks.n.subway">Subway</button>
+        <button type="button" data-look="swimlane" data-wide aria-pressed="false" data-i18n="looks.n.swimlane">Swimlane</button>
+        <button type="button" data-look="mahjong" aria-pressed="false" data-i18n="looks.n.mahjong">Mahjong</button>
+        <button type="button" data-look="ticket-cards" data-wide aria-pressed="false" data-i18n="looks.n.ticket-cards">Ticket cards</button>
+        <button type="button" data-look="status-inspector" data-wide aria-pressed="false" data-i18n="looks.n.status-inspector">Status inspector</button>
+    </div></div>
+    <figure class="look-frame" id="lookFrame" style="--x:30%">
+      <img class="look-after" id="lookAfter" src="/assets/look-broadsheet.webp" alt="" loading="lazy" decoding="async">
+      <img class="look-before" src="/assets/look-default.webp" alt="" loading="lazy" decoding="async">
+      <i class="look-bar" aria-hidden="true"></i>
+      <span class="look-tag is-l" data-i18n="looks.before">Default</span>
+      <span class="look-tag is-r" id="lookName">Broadsheet</span>
+      <input type="range" min="0" max="100" value="30" id="lookRange" aria-label="Compare with the default look">
+    </figure>
+    <p class="look-cap"><span id="lookCap"></span><code id="lookCmd"></code></p>
   </section>
 
   </main>

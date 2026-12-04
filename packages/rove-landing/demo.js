@@ -250,7 +250,28 @@
         box.appendChild(el('div', cls, html));
         box.scrollTop = box.scrollHeight;
       },
-      look: function (name) { if (!dry) root.setAttribute('data-look', name); },
+      look: function (name) {
+        if (dry) return;
+        [].forEach.call(root.querySelectorAll('.d-lk'), function (n) { n.parentNode.removeChild(n); });
+        root.setAttribute('data-look', name);
+        if (!name) return;
+        var rows = [].slice.call(root.querySelectorAll('.d-row'));
+        var count = function (s) { return root.querySelectorAll('.d-dots[data-s="' + s + '"]').length; };
+        var slug = function (r) { return r.querySelector('.d-title').textContent.toLowerCase().replace(/ /g, '-'); };
+        var on = root.querySelector('.d-row.is-on');
+        root.appendChild(el('div', 'd-lk d-mast', '<b>The Rove Gazette</b><p><span>' +
+          new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + ' · ' + rows.length +
+          ' sessions in this edition</span><span><u>All</u> Needs you ' + count('wait') + ' Running ' + count('work') + ' Ready ' + count('done') +
+          ' Idle ' + count('idle') + '</span><span>+ New &nbsp; Inbox &nbsp; Settings &nbsp; Night</span></p>'));
+        rows.forEach(function (r) { r.appendChild(el('em', 'd-lk d-by', slug(r) + ' · claude')); });
+        var pane = root.querySelector('.d-pane');
+        pane.insertBefore(el('div', 'd-lk d-head', '<h4>' + on.querySelector('.d-title').textContent + '</h4><p>By Claude Code &nbsp; storefront / ' +
+          slug(on) + ' &nbsp; running</p><nav><u>Engine</u><span>Context</span><span>Files</span><span>Diff</span><span>Chat</span><span>Browser</span></nav>'), pane.firstChild);
+        document.getElementById('dMain').appendChild(el('section', 'd-lk d-press', '<h6>Stop Press: ' + slug(on) + '</h6>' +
+          [['a41c9e2', 'Add the wishlist table'], ['7be03d1', 'Save from the product page'], ['19fd6a0', 'List saved items at /wishlist']].map(function (c) {
+            return '<p><i>' + c[0] + '</i>' + c[1] + '</p>';
+          }).join('')));
+      },
       nav: function (name) {
         if (dry) return;
         var after = document.getElementById('dNavRoutines');
