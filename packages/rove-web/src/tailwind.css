@@ -59,6 +59,7 @@
   --mono: "JetBrains Mono", "Rove Nerd Symbols", "IBM Plex Mono", "SF Mono", Menlo, Consolas, ui-monospace, monospace;
   /* The only four sizes: meta (chips, hints, lists), body, titles, and glyphs/inputs (16px keeps iOS from zooming a field). */
   --fs-shift: 0px;
+  --rail-row: 32px;
   --fs-meta: calc(12px + var(--fs-shift));
   --fs-body: calc(13px + var(--fs-shift));
   --fs-title: calc(14px + var(--fs-shift));

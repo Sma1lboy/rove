@@ -79,6 +79,7 @@ export function usePrefsApply(model: AppModel): void {
     terminalFontFamily.set(monoFont ? terminalFontStack(monoFont) : null)
     terminalFontSize.set(state.prefs.termFontSize)
     root.style.setProperty("--fs-shift", `${state.prefs.uiFontSize - UI_FONT_SIZE}px`)
+    root.style.setProperty("--rail-row", `${state.prefs.railRowHeight}px`)
     let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
     if (!meta) {
       meta = document.createElement("meta")

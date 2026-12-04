@@ -167,6 +167,11 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: t("settings.appearance.colorblindNote"),
       keywords: ["colorblind", "diff", "accessibility", "a11y", "色盲"],
     }),
+    item("appearance", "appearance.railRowHeight", t("settings.appearance.railRowHeight"), {
+      groupLabel: gAppTasks,
+      hint: t("settings.appearance.railRowHeightNote"),
+      keywords: ["sidebar", "row height", "density", "compact", "spacing", "侧栏", "行高", "密度", "间距"],
+    }),
     item("appearance", "appearance.workingBorder", ts("general.workingBorder"), {
       groupLabel: gAppTasks,
       hint: t("settings.appearance.workingBorderNote"),
