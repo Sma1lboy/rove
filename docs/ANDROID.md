@@ -177,5 +177,3 @@ Not passed or not automatable:
 - **Background notifications.** Android freezes the backgrounded process within seconds, so nothing arrives until the app is reopened. This is expected without FCM or a foreground service.
 - **Needs a real device:** QR scanning, camera denial, IME composition (pinyin; `adb input text` sends ASCII only), and the direct path (the emulator cannot reach the Mac's loopback bridge).
 - **Not run:** Fit vs Watch against the desktop, alternate screen and scrollback, and split Unicode bytes beyond the CJK/emoji banner rendering correctly.
-
-This draft does not change desktop shortcuts. Publishing this page through the docs site's sync list is deferred because this task is restricted to the Android package and this document.

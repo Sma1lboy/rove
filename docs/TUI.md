@@ -542,7 +542,8 @@ history. Dirty deletion requires a second, explicit force confirmation. Read
 
 Open Settings with `ctrl+a` `,`, or press `s` while the sidebar is focused.
 Use `j`/`k` to choose a section, `l` or right arrow to enter its rows, `h` or
-left arrow to return to the section list, and `enter` to activate a row.
+left arrow to return to the section list, and `enter` to activate a row. Use
+the dialog's search box to search across all sections.
 
 - **General** controls theme (one for light mode and one for dark, see [Themes](themes.md)), light/dark mode, language, transparency, focus
   and split styles, notifications, keyboard hints, editor
@@ -733,12 +734,14 @@ searched, and neither is a task on another [machine](./MACHINES.md).
 
 ### Mods
 
-While a plugin's `[mod]` has a pane open, the sidebar rail lists **Mods**
-below Issues. Click it to open the page: each mod pane is drawn with its
-title and plugin id. `↑`/`↓` or `tab` move between buttons and fields,
-`enter` or a click presses a button, `enter` in a field sends its text to the
-mod, `esc` leaves. While a field has focus, letters are typing. The web client draws the same panes, and a press in
-either one updates both. There is no chord for the page yet. Writing a mod:
+Every enabled plugin with a `[mod]` gets its own rail row below **Mods** to
+open its panes directly; the **Mods** row itself shows the combined mods view.
+Each mod pane is drawn with its title and plugin id. `↑`/`↓` or `tab` move
+between buttons and fields, `enter` or a click presses a button, `enter` in a
+field sends its text to the mod, `esc` leaves. While a field has focus, letters
+are typing. The web client draws the same panes and lets you install, toggle,
+and uninstall mods from its **Mods** manager; a press in either client updates
+both. There is no chord for the page yet. Writing a mod:
 [Plugin authoring § Mods](PLUGIN-AUTHORING.md#mods).
 
 ## What's new after an upgrade

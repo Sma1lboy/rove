@@ -211,6 +211,7 @@ it off, `r` is the only thing that repopulates the list.
 | `defaultVendor` | engine id | `"claude"` | Default engine for new tasks |
 | `engineCommand.<id>` | string | built-in | Launch command, e.g. `"engineCommand.claude": "claude --model opus"` |
 | `engineName.<id>` | string | built-in | Display name |
+| `engineIcon.<id>` | string (data URL, ≤200 KB) | unset | Web and Desktop only. Custom icon stored in `state.json`, shared across every browser and desktop window on this daemon. Set from Settings → Engines |
 | `customEngineIds` | string[] | `[]` | Your own engines; see [Custom engines](#custom-engines) |
 | `engineProtocol.<id>` | built-in engine id | unset | Adapter a custom engine borrows; see [Custom engines](#custom-engines) |
 | `engine.maxLiveSessions` | positive integer | unset | Most engine sessions `rove api` runs at once, counted across all tasks. A `rove api add`/`send` that would start one more is refused with `ENGINE_LIMIT`; sends into running engines are not limited. Admission is atomic across CLI processes and includes exact-tab respawns. Pending launches and failed process probes retain slots; exited engines release them even if their shells stay open. Unset, `0`, or anything else means no cap |
@@ -518,7 +519,7 @@ the row menu) edits the manual order, so it switches any other sort to manual
 first and says so. A parent with more
 than five children starts folded behind its count; fold or open it by hand
 and that choice sticks (`sidebar.collapsedTasks` / `sidebar.openedTasks`). The
-selected child keeps its parent open, and search shows everything. Older state
+selected child keeps its parent open, and search shows everything. Sidebar fold state (`sidebar.collapsed`) and width override (`sidebar.width`) are persisted to `state.json` for the next launch, while live reloads leave each open window's layout untouched. Older state
 files may contain
 `tasksPane.projectFilter`; the daemon still mirrors that compatibility value
 for background consumers, but the current PureTUI tree does not consume it.
