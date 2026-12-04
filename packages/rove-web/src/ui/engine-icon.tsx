@@ -13,7 +13,8 @@ export interface EngineIconData {
   }[]
 }
 
-const CELL = "block size-4 flex-none translate-y-px narrow:size-4.5"
+const SMALL = "block size-4 flex-none translate-y-px narrow:size-4.5"
+const LARGE = "block size-7 flex-none"
 
 const BREATH = "animate-mark-pulse motion-reduce:[animation-duration:4.8s]"
 
@@ -22,8 +23,10 @@ export function EngineIcon(props: {
   readonly name?: string | undefined
   readonly status?: StatusMark | undefined
   readonly blank?: boolean
+  readonly large?: boolean
 }) {
   const id = useId()
+  const CELL = props.large ? LARGE : SMALL
   if (props.blank) return <span className={CELL} aria-hidden="true" />
   const look = props.status?.look
   if (look === "waiting" || look === "error") {

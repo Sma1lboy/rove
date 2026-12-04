@@ -1,4 +1,14 @@
 import { modRailRows } from "@sma1lboy/rove-core/lib/mods-core.ts"
+import {
+  IconApps,
+  IconCircleDot,
+  IconEdit,
+  IconLayoutKanban,
+  IconPlugConnected,
+  IconPuzzle,
+  IconRepeat,
+  type Icon as TablerIcon,
+} from "@tabler/icons-react"
 import { CompareView } from "./compare-view.tsx"
 import { t } from "./i18n/index.ts"
 import { IssuesView } from "./issues-view.tsx"
@@ -21,18 +31,21 @@ import { UsageView } from "./usage-page.tsx"
 interface NavItem {
   readonly id: PageId & ("kanban" | "routines" | "issues" | "mods")
   readonly label: "kanban" | "automations" | "issues" | "mods"
+  readonly icon: TablerIcon
   readonly mod?: "kanban" | "issues"
 }
 
-const MODS_NAV: NavItem = { id: "mods", label: "mods" }
+const MODS_NAV: NavItem = { id: "mods", label: "mods", icon: IconApps }
 
 const NAV: readonly NavItem[] = [
-  { id: "kanban", label: "kanban", mod: "kanban" },
-  { id: "routines", label: "automations" },
-  { id: "issues", label: "issues", mod: "issues" },
+  { id: "kanban", label: "kanban", icon: IconLayoutKanban, mod: "kanban" },
+  { id: "routines", label: "automations", icon: IconRepeat },
+  { id: "issues", label: "issues", icon: IconCircleDot, mod: "issues" },
 ]
 
-export function usePageNav(model: AppModel): { id: string; label: string; active: boolean; onOpen: () => void }[] {
+export function usePageNav(
+  model: AppModel,
+): { id: string; label: string; icon: TablerIcon; active: boolean; onOpen: () => void }[] {
   const { nav } = useCopy()
   const open = useStore(page)
   const focus = useStore(modFocus)
@@ -45,12 +58,19 @@ export function usePageNav(model: AppModel): { id: string; label: string; active
   }
   return [
     ...NAV.filter((item) => !item.mod || installed.has(item.mod)).flatMap((item) => [
-      { id: item.id, label: nav[item.label], active: open === item.id, onOpen: () => openPage(item.id) },
+      {
+        id: item.id,
+        label: nav[item.label],
+        icon: item.icon,
+        active: open === item.id,
+        onOpen: () => openPage(item.id),
+      },
       ...(item.id === "routines"
         ? [
             {
               id: "connectors",
               label: t("settings.sections.connectors"),
+              icon: IconPlugConnected,
               active: false,
               onOpen: () => openConnectors(model),
             },
@@ -60,10 +80,17 @@ export function usePageNav(model: AppModel): { id: string; label: string; active
     ...mods.map((mod) => ({
       id: `mod:${mod.plugin}`,
       label: mod.name,
+      icon: IconPuzzle,
       active: open === "mods" && focus === mod.plugin,
       onOpen: openMods(mod.plugin),
     })),
-    { id: MODS_NAV.id, label: nav[MODS_NAV.label], active: open === "mods" && !focused, onOpen: openMods(null) },
+    {
+      id: MODS_NAV.id,
+      label: nav[MODS_NAV.label],
+      icon: MODS_NAV.icon,
+      active: open === "mods" && !focused,
+      onOpen: openMods(null),
+    },
   ]
 }
 
@@ -71,11 +98,11 @@ export function PageNav({ model }: { model: AppModel }) {
   const items = usePageNav(model)
   return (
     <div className={RAIL_NAV}>
-      <RailNavRow plus onSelect={() => startNewTask()}>
+      <RailNavRow plus icon={IconEdit} onSelect={() => startNewTask()}>
         {t("rail.newTask")}
       </RailNavRow>
       {items.map((item) => (
-        <RailNavRow key={item.id} active={item.active} onSelect={item.onOpen}>
+        <RailNavRow key={item.id} icon={item.icon} active={item.active} onSelect={item.onOpen}>
           {item.label}
         </RailNavRow>
       ))}
