@@ -428,7 +428,9 @@ On a Linux machine with Docker, `rove api add --workspace layerfs` gives a task
 a [LayerFS](https://github.com/Ephemeral-AI-Lab/layerfs) Workspace instead of
 a git worktree. The repo is imported into a LayerFS Store once (its `.git`
 included), each task gets a Sandbox container of its own, and the Workspace is
-mounted inside it at the same path the task row records. Every terminal Rove
+mounted inside it at the same path the task row records. A task always
+starts from its base as the host repo has it now: commits made after the import
+are copied into the Sandbox's `.git` when the task is created. Every terminal Rove
 opens in the task runs inside the container through `docker exec`, as uid
 `501:20` with `HOME=/tmp/rove-home`. On the host that directory holds only
 `.rove-launch.json` (the `docker exec` prefix) and `.rove-layerfs.json` (the
