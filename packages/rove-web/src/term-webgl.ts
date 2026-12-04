@@ -1,6 +1,7 @@
 import type { CanvasAddon } from "@xterm/addon-canvas"
 import { WebglAddon } from "@xterm/addon-webgl"
 import type { Terminal } from "@xterm/xterm"
+import { record } from "./crash-log.ts"
 
 type RenderServiceInternals = {
   readonly _isPaused?: boolean
@@ -105,21 +106,52 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
     turnAtlas()
     move()
   }
-  const onRestored = () => {
-    weight = term.options.fontWeight === "normal" ? "400" : "normal"
-    move()
+  const RETRY_MS = [300, 1000, 3000]
+  let parked = false
+  let retrying = 0
+  const webglAlive = () => {
+    const gl = document.createElement("canvas").getContext("webgl2")
+    const alive = !!gl && !gl.isContextLost()
+    gl?.getExtension("WEBGL_lose_context")?.loseContext()
+    return alive
   }
-  const start = () => {
+  const drop = () => {
+    const addon = webgl
+    webgl = null
+    addon?.dispose()
+    glCanvas?.removeEventListener("webglcontextlost", onLost)
+    glObserver?.disconnect()
+    if (glObserver) observers.splice(observers.indexOf(glObserver), 1)
+    glCanvas?.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext()
+    glObserver = null
+    glCanvas = null
+  }
+  const retry = (attempt: number) => {
+    retrying = window.setTimeout(() => {
+      retrying = 0
+      if (disposed || parked) return
+      if (webglAlive()) {
+        weight = term.options.fontWeight === "normal" ? "400" : "normal"
+        record("webgl", "renderer back")
+        start()
+      } else if (attempt + 1 < RETRY_MS.length) retry(attempt + 1)
+      else {
+        record("webgl", "gave up, canvas renderer")
+        void fallback()
+      }
+    }, RETRY_MS[attempt])
+  }
+  function onLost(): void {
+    if (!webgl) return
+    drop()
+    retry(0)
+  }
+  function start(): void {
     try {
       trimCanvasFonts()
       term.options.fontWeight = weight
       const before = new Set(term.element?.querySelectorAll("canvas"))
       const addon = new WebglAddon()
-      addon.onContextLoss(() => {
-        addon.dispose()
-        webgl = null
-        void fallback()
-      })
       addon.onRemoveTextureAtlasCanvas(freshAtlas)
       term.loadAddon(addon)
       webgl = addon
@@ -130,18 +162,9 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
     } catch {
       void fallback()
     }
-    glCanvas?.addEventListener("webglcontextrestored", onRestored)
+    glCanvas?.addEventListener("webglcontextlost", onLost)
     if (glCanvas) glObserver = watch(glCanvas)
   }
-  const release = () => {
-    glCanvas?.removeEventListener("webglcontextrestored", onRestored)
-    glObserver?.disconnect()
-    if (glObserver) observers.splice(observers.indexOf(glObserver), 1)
-    glCanvas?.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext()
-    glObserver = null
-    glCanvas = null
-  }
-  let suspended = false
   start()
   const redraw = () => {
     const renderer = webgl ?? canvas
@@ -177,18 +200,13 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
   document.addEventListener("visibilitychange", onShown)
   return {
     suspend() {
-      if (disposed || suspended || !webgl) return
-      suspended = true
-      const addon = webgl
-      webgl = null
-      addon.dispose()
-      release()
+      parked = true
+      if (webgl) drop()
     },
     resume() {
-      if (disposed || !suspended) return
-      suspended = false
-      start()
-      renderService()?._handleIntersectionChange?.({ isIntersecting: true, intersectionRatio: 1 })
+      if (disposed || !parked) return
+      parked = false
+      if (!webgl && !canvas && !retrying) start()
     },
     dispose() {
       disposed = true
@@ -198,8 +216,9 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
       el?.removeEventListener("contextrestored", onRestored2d, true)
       if (stuck) window.clearTimeout(stuck)
       if (moving) cancelAnimationFrame(moving)
+      if (retrying) window.clearTimeout(retrying)
       for (const observer of observers) observer.disconnect()
-      release()
+      drop()
     },
   }
 }
