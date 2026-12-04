@@ -1,3 +1,4 @@
+import { IconX } from "@tabler/icons-react"
 import { type KeyboardEvent, useRef } from "react"
 import { Chevron } from "./chevron.tsx"
 
@@ -36,11 +37,11 @@ export function TextField(props: {
         <button
           type="button"
           aria-label={props.clearLabel}
-          className={`${SIDE} w-6 text-body leading-none text-muted last:mr-1 touch:w-9`}
+          className={`${SIDE} w-6 last:mr-1 touch:w-9`}
           onMouseDown={(e) => e.preventDefault()}
           onClick={props.onClear}
         >
-          ×
+          <IconX className="size-3" stroke={2.5} aria-hidden="true" />
         </button>
       )}
       {props.onOpen && (
