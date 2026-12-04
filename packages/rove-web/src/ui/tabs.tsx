@@ -4,15 +4,23 @@ export function Tabs<Id extends string>({
   tabs,
   value,
   onChange,
+  boxed,
   className,
 }: {
   tabs: readonly { id: Id; label: string }[]
   value: Id
   onChange: (id: Id) => void
+  boxed?: boolean
   className?: string
 }) {
   return (
-    <div className={cn("flex gap-1", className)} role="tablist">
+    <div
+      className={cn(
+        boxed ? "flex w-fit max-w-full gap-0.5 rounded-md border-hairline border-line bg-surface p-0.5" : "flex gap-1",
+        className,
+      )}
+      role="tablist"
+    >
       {tabs.map((tab) => {
         const on = tab.id === value
         return (
@@ -24,7 +32,9 @@ export function Tabs<Id extends string>({
             className={cn(
               "relative rounded-sm px-2.5 py-0.75 font-mono text-meta font-semibold",
               "touch:after:absolute touch:after:content-[''] touch:after:-inset-x-0.5 touch:after:-top-2 touch:after:-bottom-1.5",
-              on ? "bg-inset text-ink group-focus-within/pane:text-accent" : "text-muted",
+              on
+                ? `${boxed ? "bg-menu" : "bg-inset"} text-ink group-focus-within/pane:text-accent`
+                : "text-muted hover:text-ink",
             )}
             onClick={() => onChange(tab.id)}
           >
