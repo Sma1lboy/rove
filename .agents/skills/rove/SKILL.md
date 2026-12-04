@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove extension (plugin or mod): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 150 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 151 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -570,8 +570,9 @@ contract, write the files, link it, run it, then report. Pick the most likely re
 and say which one you took. Ask only when the request depends on a fact or access
 only the owner has (a repo, a token, which tasks to touch).
 
-Contract: `docs/PLUGIN-AUTHORING.md` in the Rove repo (manifest, every event, env vars,
-callbacks). Read it before writing a manifest. Surfaces, pick the smallest that fits:
+Working order, traps and the testing rule: [`references/plugins.md`](references/plugins.md)
+(read it first). Contract: `docs/PLUGIN-AUTHORING.md` in the Rove repo (manifest, every
+event, env vars, callbacks). Surfaces, pick the smallest that fits:
 
 | The request | Declare |
 |---|---|
