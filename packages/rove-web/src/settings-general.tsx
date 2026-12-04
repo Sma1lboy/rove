@@ -3,7 +3,7 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
 import { ts } from "./settings-copy.ts"
-import { Choice, Group, IntRow, Toggle } from "./settings-rows.tsx"
+import { Choice, Group, IntRow, TextRow, Toggle } from "./settings-rows.tsx"
 
 const LANGUAGES = [
   { value: "en", label: "English" },
@@ -22,7 +22,7 @@ export function GeneralSection({ model }: { model: AppModel }) {
   const { prefs, info } = state
   const set = <K extends PrefKey>(key: K, value: Prefs[K]) => void setPref(client, key, value)
   const kinds: Prefs["worktreeBase"][] = ["default", "nextToProject"]
-  if (info.worktreeCustomPath || prefs.worktreeBase === "custom") kinds.push("custom")
+  if (info.worktreeCustomPath || prefs.worktreeCustom || prefs.worktreeBase === "custom") kinds.push("custom")
   const worktreeKinds = kinds.map((value) => ({ value, label: ts(WORKTREE_LABEL[value]) }))
   return (
     <>
@@ -62,8 +62,33 @@ export function GeneralSection({ model }: { model: AppModel }) {
           picks={worktreeKinds}
           onPick={(next) => set("worktreeBase", next)}
         />
+        {info.local && (
+          <TextRow
+            settingId="general.worktreeCustom"
+            label={t("settings.general.worktreeCustom")}
+            hint={t("settings.general.worktreeCustomNote")}
+            placeholder="~/worktrees"
+            clearLabel={t("settings.general.clearField")}
+            value={prefs.worktreeCustom}
+            onCommit={(next) => set("worktreeCustom", next)}
+          />
+        )}
       </Group>
       <Group title={t("settings.general.groupTerminal")} hint={ts("general.terminalHint")}>
+        {info.local && (
+          <TextRow
+            settingId="general.shell"
+            label={t("settings.general.shell")}
+            hint={t("settings.general.shellNote")}
+            placeholder={
+              info.shellDefault ? t("settings.general.shellPlaceholder", { shell: info.shellDefault }) : undefined
+            }
+            clearLabel={t("settings.general.clearField")}
+            value={prefs.shell}
+            suggest={info.shells}
+            onCommit={(next) => set("shell", next)}
+          />
+        )}
         <ScrollbackRow client={client} />
       </Group>
     </>

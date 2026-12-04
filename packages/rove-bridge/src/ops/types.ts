@@ -10,6 +10,7 @@ export interface BridgeApi {
 
 export interface OpContext {
   readonly api: BridgeApi
+  readonly local?: boolean
   readonly progress?: (line: string) => void
   readonly notify?: (event: string, data: unknown) => void
 }

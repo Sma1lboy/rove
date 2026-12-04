@@ -24,7 +24,7 @@ function store(initial: State = {}) {
 
 const api: BridgeApi = { verb: async () => ({}) as never, rpc: async () => ({}) as never }
 const call = (table: OpTable, op: string, args: Args = {}) =>
-  (table[op] as NonNullable<OpTable[string]>).run(args, { api })
+  (table[op] as NonNullable<OpTable[string]>).run(args, { api, local: true })
 
 function prefs(initial: State = {}, beforeWrite: (state: State) => void = () => {}) {
   const s = store(initial)
@@ -156,6 +156,39 @@ describe("prefs.get", () => {
     await call(ops, "prefs.set", { key: "uiFontSize", value: 13 })
     expect(s.state["appearance.uiFontSize"]).toBeUndefined()
     await expect(call(ops, "prefs.set", { key: "uiFontSize", value: 40 })).rejects.toMatchObject({ code: "BAD_ARGS" })
+  })
+
+  test("shell takes a program's full path, clears to the login shell, and refuses anything else", async () => {
+    const { ops, s } = prefs()
+    await call(ops, "prefs.set", { key: "shell", value: " /bin/sh " })
+    expect(s.state["terminal.shell"]).toBe("/bin/sh")
+    await expect(call(ops, "prefs.set", { key: "shell", value: "/no/such/shell" })).rejects.toMatchObject({
+      code: "BAD_ARGS",
+    })
+    await expect(call(ops, "prefs.set", { key: "shell", value: "sh" })).rejects.toMatchObject({ code: "BAD_ARGS" })
+    await call(ops, "prefs.set", { key: "shell", value: "" })
+    expect(s.state["terminal.shell"]).toBeUndefined()
+  })
+
+  test("a client that is not on the computer cannot name a shell or a worktree folder", async () => {
+    const { ops, s } = prefs()
+    const remote = (key: string, value: string) =>
+      (ops["prefs.set"] as NonNullable<OpTable[string]>).run({ key, value }, { api, local: false })
+    await expect(remote("shell", "/bin/sh")).rejects.toMatchObject({ code: "LOCAL_ONLY" })
+    await expect(remote("worktreeCustom", "~/wt")).rejects.toMatchObject({ code: "LOCAL_ONLY" })
+    expect(s.state).toEqual({})
+  })
+
+  test("worktreeCustom switches the location to that folder, and clearing it returns to the default", async () => {
+    const { ops, s } = prefs()
+    const set = (await call(ops, "prefs.set", { key: "worktreeCustom", value: "~/wt" })) as { prefs: State }
+    expect(set.prefs).toMatchObject({ worktreeBase: "custom", worktreeCustom: "~/wt" })
+    expect(s.state["worktree.basePath"]).toBe("~/wt")
+    await expect(call(ops, "prefs.set", { key: "worktreeCustom", value: "wt" })).rejects.toMatchObject({
+      code: "BAD_ARGS",
+    })
+    const cleared = (await call(ops, "prefs.set", { key: "worktreeCustom", value: "" })) as { prefs: State }
+    expect(cleared.prefs).toMatchObject({ worktreeBase: "default", worktreeCustom: "" })
   })
 
   test.each([

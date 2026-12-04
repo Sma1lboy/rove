@@ -39,6 +39,14 @@ export const en = {
       groupTerminal: "Terminal",
       tabStrip: "Tab strip",
       scrollback: "Scrollback",
+      shell: "Default shell",
+      shellNote:
+        "The program a new terminal starts, as a full path such as /bin/bash. Leave blank to use your login shell.",
+      shellPlaceholder: "Login shell ({shell})",
+      worktreeCustom: "Custom worktree folder",
+      worktreeCustomNote:
+        "A full path, or one that starts with ~ or $project_dir. Setting it switches the location to Custom.",
+      clearField: "Reset to default",
     },
     appearance: appearanceEn,
 
@@ -281,6 +289,12 @@ export const zh: typeof en = {
       groupTerminal: "终端",
       tabStrip: "标签栏",
       scrollback: "回滚行数",
+      shell: "默认 shell",
+      shellNote: "新终端启动的程序，填完整路径，例如 /bin/bash。留空时使用你的登录 shell。",
+      shellPlaceholder: "登录 shell（{shell}）",
+      worktreeCustom: "自定义 worktree 文件夹",
+      worktreeCustomNote: "填完整路径，或以 ~ 或 $project_dir 开头的路径。填了之后位置会切到「自定义」。",
+      clearField: "恢复默认",
     },
     appearance: appearanceZh,
 

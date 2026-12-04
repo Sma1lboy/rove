@@ -12,6 +12,8 @@ import {
   ROW_UNDER,
   SETTINGS_CONTROL,
   SETTINGS_FLASH,
+  SETTINGS_FONT_INPUT,
+  SETTINGS_FONT_WRAP,
   SETTINGS_GROUP,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
@@ -23,6 +25,7 @@ import {
   SETTINGS_ROW_INLINE,
   SETTINGS_ROW_STACK,
   SETTINGS_SAMPLE,
+  SETTINGS_SEARCH_CLEAR,
   SETTINGS_STATUS,
   SETTINGS_TEXT,
   SETTINGS_VALUE,
@@ -207,6 +210,74 @@ export function IntRow(props: {
         onBlur={save}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
       />
+    </Row>
+  )
+}
+
+export function TextRow(props: {
+  settingId: string
+  label: string
+  hint?: string
+  placeholder?: string
+  clearLabel: string
+  value: string
+  suggest?: readonly string[]
+  sample?: (draft: string) => ReactNode
+  onCommit: (next: string) => void
+}) {
+  const listId = useId()
+  const [draft, setDraft] = useState(props.value)
+  useEffect(() => setDraft(props.value), [props.value])
+  const commit = (raw: string) => {
+    const next = raw.trim()
+    if (next !== props.value) props.onCommit(next)
+    else setDraft(props.value)
+  }
+  return (
+    <Row settingId={props.settingId} label={props.label} hint={props.hint} sample={props.sample?.(draft)}>
+      <div className={SETTINGS_FONT_WRAP}>
+        <input
+          className={SETTINGS_FONT_INPUT}
+          value={draft}
+          spellCheck={false}
+          autoComplete="off"
+          list={props.suggest?.length ? listId : undefined}
+          placeholder={props.placeholder}
+          aria-label={props.label}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => commit(draft)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault()
+              e.currentTarget.blur()
+            } else if (e.key === "Escape" && draft !== props.value) {
+              e.stopPropagation()
+              setDraft(props.value)
+            }
+          }}
+        />
+        {props.suggest && props.suggest.length > 0 && (
+          <datalist id={listId}>
+            {props.suggest.map((value) => (
+              <option key={value} value={value} />
+            ))}
+          </datalist>
+        )}
+        {draft.length > 0 && (
+          <Button
+            variant="row"
+            className={SETTINGS_SEARCH_CLEAR}
+            aria-label={props.clearLabel}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setDraft("")
+              commit("")
+            }}
+          >
+            ×
+          </Button>
+        )}
+      </div>
     </Row>
   )
 }

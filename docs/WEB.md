@@ -178,6 +178,14 @@ the two share one token.
   ([MACHINES.md](./MACHINES.md)).
 - The Inbox: click `INBOX n` at the top of the rail. `↑↓` moves, Enter opens
   the session and clears it, `d` clears it without opening.
+- Paths on the computer (**Settings → General**): **Default shell** picks the
+  program a new terminal starts (`terminal.shell`; the shells in `/etc/shells`
+  are offered, blank follows your login shell) and **Custom worktree folder**
+  sets where new worktrees go (`worktree.basePath`). Both fields show only in
+  a window on the computer itself: Rove Desktop, or a browser on the loopback
+  address `rove --web` prints. A browser that comes in through a tunnel or the
+  relay does not get them, since they name a program the computer runs and a
+  folder it creates.
 - Fonts (**Settings → Appearance → Fonts**): set a **Monospace font** for
   terminals and code and a **UI font** for interface labels, dialogs and prose,
   each with a live preview. Changes apply immediately without a reload (xterm.js

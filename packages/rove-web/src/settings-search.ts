@@ -2,6 +2,7 @@ import { editableBindings } from "@sma1lboy/rove-client/keys/editable-bindings.t
 import { type SettingsSearchEntry, filterSettingsEntries } from "@sma1lboy/rove-client/settings/search.ts"
 import { t } from "./i18n/index.ts"
 import { actionDesc, categoryName } from "./keymap-text.ts"
+import { prefsStore } from "./prefs.ts"
 import { ts, tt } from "./settings-copy.ts"
 import type { SettingsSection } from "./settings-sections.ts"
 
@@ -76,6 +77,18 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
     }),
   )
 
+  const localOnly = [
+    item("general", "general.worktreeCustom", t("settings.general.worktreeCustom"), {
+      groupLabel: gGeneralFiles,
+      hint: t("settings.general.worktreeCustomNote"),
+      keywords: ["worktree", "path", "folder", "directory", "custom", "location", "路径", "文件夹", "工作树"],
+    }),
+    item("general", "general.shell", t("settings.general.shell"), {
+      groupLabel: gGeneralTerm,
+      hint: t("settings.general.shellNote"),
+      keywords: ["shell", "zsh", "bash", "fish", "terminal", "program", "path", "终端", "默认 shell"],
+    }),
+  ]
   return [
     item("general", "general.language", ts("general.language"), {
       groupLabel: gGeneralIface,
@@ -96,6 +109,7 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: ts("general.worktreeHint"),
       keywords: ["worktree", "git", "directory", "folder", "location", "path", "工作树"],
     }),
+    ...(prefsStore.get().info.local ? localOnly : []),
     item("general", "general.scrollback", t("settings.general.scrollback"), {
       groupLabel: gGeneralTerm,
       hint: ts("general.scrollbackRowHint"),

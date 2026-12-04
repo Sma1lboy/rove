@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react"
+import { type ReactNode, useState } from "react"
 import { chatSidebar, setChatSidebar } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -7,15 +7,13 @@ import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.
 import { RAIL_GROUPS, RAIL_GROUP_LABEL, type RailGroup, railGroup, setRailGroup } from "./rail-group.ts"
 import { ts } from "./settings-copy.ts"
 import { FontSample, RunningTitleSample, StatusMarkSample, WorkingBorderSample } from "./settings-preview.tsx"
-import { Choice, Group, IntRow, Row, Toggle } from "./settings-rows.tsx"
+import { Choice, Group, IntRow, TextRow, Toggle } from "./settings-rows.tsx"
 import { ThemeGallery } from "./settings-theme-gallery.tsx"
 import { STATUS_MARKS, type StatusMarkStyle, setStatusMarkStyle, useStatusMarkStyle } from "./status-mark.ts"
 import { useStore } from "./store.ts"
 import { useMode } from "./task-colors.ts"
 import { ThemePackageNotes } from "./theme-package/settings-errors.tsx"
-import { Button } from "./ui/button.tsx"
 import { Segmented } from "./ui/segmented.tsx"
-import { SETTINGS_FONT_INPUT, SETTINGS_FONT_WRAP, SETTINGS_SEARCH_CLEAR } from "./ui/settings.ts"
 
 const CHOICE_LABEL: Partial<Record<PrefKey, Record<string, string>>> = {
   themeMode: { dark: "appearance.modeDark", light: "appearance.modeLight", auto: "appearance.modeAuto" },
@@ -61,57 +59,17 @@ function FontRow(props: {
   themeFont: string | null
 }) {
   const saved = usePrefs().prefs[props.prefKey]
-  const [draft, setDraft] = useState(saved)
-  useEffect(() => setDraft(saved), [saved])
-  const commit = (raw: string) => {
-    const next = raw.trim()
-    if (next !== saved) void setPref(props.client, props.prefKey, next)
-    else setDraft(saved)
-  }
-  const effective = resolveFontFamily(draft, props.themeFont)
   return (
-    <Row
+    <TextRow
       settingId={props.settingId}
       label={props.label}
       hint={props.hint}
-      sample={<FontSample kind={props.kind} family={effective} />}
-    >
-      <div className={SETTINGS_FONT_WRAP}>
-        <input
-          className={SETTINGS_FONT_INPUT}
-          value={draft}
-          spellCheck={false}
-          autoComplete="off"
-          placeholder={props.placeholder}
-          aria-label={props.label}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => commit(draft)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault()
-              e.currentTarget.blur()
-            } else if (e.key === "Escape" && draft !== saved) {
-              e.stopPropagation()
-              setDraft(saved)
-            }
-          }}
-        />
-        {draft.length > 0 && (
-          <Button
-            variant="row"
-            className={SETTINGS_SEARCH_CLEAR}
-            aria-label={t("settings.appearance.fontClear")}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
-              setDraft("")
-              commit("")
-            }}
-          >
-            ×
-          </Button>
-        )}
-      </div>
-    </Row>
+      placeholder={props.placeholder}
+      clearLabel={t("settings.appearance.fontClear")}
+      value={saved}
+      sample={(draft) => <FontSample kind={props.kind} family={resolveFontFamily(draft, props.themeFont)} />}
+      onCommit={(next) => void setPref(props.client, props.prefKey, next)}
+    />
   )
 }
 
