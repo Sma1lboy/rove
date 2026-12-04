@@ -1,3 +1,4 @@
+import { IconGripVertical } from "@tabler/icons-react"
 import { useId, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
@@ -21,6 +22,7 @@ import {
   ENG_DEFAULT,
   ENG_DETAIL_AREA,
   ENG_FACT_TERM,
+  ENG_GRIP,
   ENG_ITEM,
   ENG_LIST,
   ENG_LIST_HEAD,
@@ -35,6 +37,7 @@ import {
   engChevronClass,
   engCollapseClass,
   engDotClass,
+  engDragClass,
   engFactClass,
   engNameClass,
   engStatusClass,
@@ -49,6 +52,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
   const { value, failed, reload: load } = useSectionReply<{ engines: EngineSetting[] }>(client, "engines.settings")
   const engines = value?.engines
   const [open, setOpen] = useState<string | null>(null)
+  const [drag, setDrag] = useState<{ id: string; over: string | null } | null>(null)
   const run: Run = (op, args = {}) =>
     void client
       .request(op, args)
@@ -58,6 +62,14 @@ export function EnginesSection({ model }: { model: AppModel }) {
       })
       .catch((e) => toast(errorText(e), "error"))
   if (!engines) return <SectionPending failed={failed} onRetry={load} />
+  const dropOn = (to: string) => {
+    if (!drag || drag.id === to) return
+    const ids = engines.map((x) => x.id)
+    const next = [...ids]
+    next.splice(ids.indexOf(drag.id), 1)
+    next.splice(ids.indexOf(to), 0, drag.id)
+    run("engine.setOrder", { ids: next })
+  }
   return (
     <>
       {narrow ? (
@@ -71,6 +83,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
               <span>{ts("engines.defaultMark")}</span>
               <span>{ts("engines.available")}</span>
               <span />
+              <span />
             </div>
             {engines.map((e) => (
               <EngineItem
@@ -80,6 +93,15 @@ export function EnginesSection({ model }: { model: AppModel }) {
                 open={open === e.id}
                 onToggleOpen={() => setOpen(open === e.id ? null : e.id)}
                 run={run}
+                dragging={drag?.id === e.id}
+                dropOver={drag !== null && drag.over === e.id && drag.id !== e.id}
+                onDragStart={() => setDrag({ id: e.id, over: null })}
+                onDragOver={() => drag && drag.over !== e.id && setDrag({ id: drag.id, over: e.id })}
+                onDrop={() => {
+                  dropOn(e.id)
+                  setDrag(null)
+                }}
+                onDragEnd={() => setDrag(null)}
               />
             ))}
           </div>
@@ -98,13 +120,36 @@ function EngineItem(props: {
   open: boolean
   onToggleOpen: () => void
   run: Run
+  dragging: boolean
+  dropOver: boolean
+  onDragStart: () => void
+  onDragOver: () => void
+  onDrop: () => void
+  onDragEnd: () => void
 }) {
   const { engine: e, run } = props
   const detailId = useId()
   const status = health(e)
   const missing = e.binaryFound === false
   return (
-    <div className={`${ENG_ITEM} ${SETTINGS_FLASH}`} data-setting-id={`engines.item:${e.id}`}>
+    <div
+      className={`${ENG_ITEM} ${SETTINGS_FLASH} ${engDragClass(props.dragging, props.dropOver)}`}
+      data-setting-id={`engines.item:${e.id}`}
+      draggable
+      onDragStart={(ev) => {
+        ev.dataTransfer.setData("text/plain", e.id)
+        props.onDragStart()
+      }}
+      onDragOver={(ev) => {
+        ev.preventDefault()
+        props.onDragOver()
+      }}
+      onDrop={(ev) => {
+        ev.preventDefault()
+        props.onDrop()
+      }}
+      onDragEnd={props.onDragEnd}
+    >
       <div className={ENG_ROW}>
         <button
           type="button"
@@ -148,6 +193,9 @@ function EngineItem(props: {
             onClick={() => run("engine.setEnabled", { id: e.id, enabled: !e.enabled })}
           />
         )}
+        <span className={ENG_GRIP} aria-hidden="true">
+          <IconGripVertical size={14} stroke={2} />
+        </span>
         <Button
           variant="row"
           className={ENG_OPEN}
