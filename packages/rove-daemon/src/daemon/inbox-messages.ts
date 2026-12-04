@@ -17,7 +17,10 @@ export class InboxMessageStore {
   async #list(): Promise<InboxMessage[]> {
     try {
       const raw: unknown = JSON.parse(await readFile(this.path, "utf8"))
-      return Array.isArray(raw) ? (raw as InboxMessage[]) : []
+      if (!Array.isArray(raw)) return []
+      return (raw as InboxMessage[]).map((m) =>
+        m.images ? { ...m, images: m.images.filter((path) => typeof path === "string") } : m,
+      )
     } catch {
       return []
     }
