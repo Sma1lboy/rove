@@ -100,7 +100,7 @@ rove api land --task-id <id>
 ## Plugins
 
 <p align="center">
-  <img src="docs/assets/brand/promo-plugins.jpg" alt="Make it yours: rove plugin search lists the first-party plugins notify, github-start, worktree-include, linear-start, lazygit, and browser, beside a mod's Counter pane that the TUI and the web both draw." />
+  <img src="docs/assets/brand/promo-plugins.jpg" alt="Make it yours: you ask your agent for a board of a repo's issues and PRs, and Rove shows the GitHub Flow mod it wrote, four columns of cards by the step each is at." />
 </p>
 
 A plugin is a directory with a `rove-plugin.toml` manifest and commands in any language. It can add panes, react to events, register commands and settings, contribute engines, and ship a mod: one process whose pane the TUI and the browser both draw.
