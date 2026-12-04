@@ -423,10 +423,11 @@ export async function batchTab(
     }
   }
 
+  const destroyed = wc.isDestroyed()
   return {
     id: tab.id,
-    url: wc.getURL(),
-    title: wc.getTitle(),
+    url: destroyed ? "" : wc.getURL(),
+    title: destroyed ? "" : wc.getTitle(),
     ok: allOk,
     completed: results.filter((r) => r.ok).length,
     total: steps.length,

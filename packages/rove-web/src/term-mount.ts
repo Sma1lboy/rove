@@ -264,7 +264,14 @@ export function mountTerminal(o: MountOpts): TermHandle {
   })
   function refit(): void {
     if (layoutMoving.get() !== null || !sized()) return
+    const active = term.buffer?.active
+    const atBottom = active ? linesFromBottom(active) === 0 : false
     fit.fit()
+    const next = term.buffer?.active
+    if (next) {
+      if (atBottom && linesFromBottom(next) > 0) term.scrollToBottom()
+      reportScroll()
+    }
     if (attachWhenSized) {
       attachWhenSized = false
       void attach()

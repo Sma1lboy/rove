@@ -4,10 +4,11 @@ import { BrowserWindow, Menu, app, dialog, ipcMain, screen, session, shell } fro
 import { type Started, findRove, redact, rememberRove, start } from "./bridge"
 import { type BrowserIpcServer, startBrowserIpcServer } from "./browser-ipc"
 import { BrowserManager } from "./browser-manager"
+import { isSafeExternalUrl } from "./browser-protocol"
 import { registerBrowserRendererIpc } from "./browser-renderer-ipc"
 import { watchFolders } from "./folders"
 import { openLog, watchMemory, writeLog } from "./memory-log"
-import { type MenuKeys, cleanKeys, commandItem, menuTemplate, pageOwns } from "./menu-keys"
+import { type MenuKeys, chordSet, cleanKeys, commandItem, menuTemplate, pageOwns } from "./menu-keys"
 import { findUpdate } from "./self-update"
 import { type Setup, openSetup } from "./setup"
 
@@ -32,6 +33,7 @@ let webContentsGuardInstalled = false
 const browserManager = new BrowserManager(log)
 let browserIpc: BrowserIpcServer | null = null
 let menuKeys: MenuKeys = {}
+let menuChords: ReadonlySet<string> = new Set()
 
 function runCommand(id: string): void {
   if (win) win.webContents.send("rove-menu:command", id)
@@ -40,13 +42,23 @@ function runCommand(id: string): void {
 
 function fromPage(url: string | undefined): boolean {
   const origin = bridge?.origin ?? lockedOrigin
-  return !!origin && !!url?.startsWith(`${origin}/`)
+  if (!origin || !url) return false
+  try {
+    return new URL(url).origin === origin
+  } catch {
+    return false
+  }
+}
+
+function openExternalSafe(url: string): void {
+  if (isSafeExternalUrl(url)) void shell.openExternal(url)
 }
 
 function watchMenuKeys(): void {
   ipcMain.on("rove-menu:keys", (event, keys: unknown) => {
     if (!fromPage(event.senderFrame?.url)) return
     menuKeys = cleanKeys(keys)
+    menuChords = chordSet(menuKeys)
     buildMenu()
   })
 }
@@ -84,29 +96,33 @@ function savedBounds(): Bounds {
 }
 
 function rememberBounds(window: BrowserWindow): void {
-  const write = () => {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const flush = () => {
+    if (timer) {
+      clearTimeout(timer)
+      timer = null
+    }
+    if (window.isDestroyed() || window.isFullScreen() || window.isMinimized()) return
     const bounds = window.isMaximized() ? window.getNormalBounds() : window.getBounds()
     const next: Bounds = { ...bounds, maximized: window.isMaximized() }
     try {
       writeFileSync(stateFile(), `${JSON.stringify(next)}\n`, "utf8")
     } catch {}
   }
-  window.on("resized", write)
-  window.on("moved", write)
-  window.on("maximize", write)
-  window.on("unmaximize", write)
+  const schedule = () => {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(flush, 250)
+  }
+  window.on("resized", schedule)
+  window.on("moved", schedule)
+  window.on("maximize", flush)
+  window.on("unmaximize", flush)
+  window.once("close", flush)
 }
 
 function lockDown(origin: string): void {
   lockedOrigin = origin
-  const ours = (url: string | undefined): boolean => {
-    if (!url || !lockedOrigin) return false
-    try {
-      return new URL(url).origin === lockedOrigin
-    } catch {
-      return false
-    }
-  }
+  const ours = (url: string | undefined): boolean => fromPage(url)
   const allowed = new Set(["notifications", "clipboard-read", "clipboard-sanitized-write"])
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
     callback(allowed.has(permission) && ours(details.requestingUrl))
@@ -120,7 +136,7 @@ function lockDown(origin: string): void {
       contents.on("will-attach-webview", (event) => event.preventDefault())
       if (contents.session !== session.defaultSession) return
       contents.setWindowOpenHandler(({ url }) => {
-        if (!ours(url)) void shell.openExternal(url)
+        if (!ours(url)) openExternalSafe(url)
         return { action: "deny" }
       })
     })
@@ -151,7 +167,7 @@ function createWindow(started: Started): void {
           }
         : { autoHideMenuBar: false }),
     webPreferences: {
-      preload: join(__dirname, "preload.js"),
+      preload: join(app.getAppPath(), "dist", "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -165,10 +181,18 @@ function createWindow(started: Started): void {
   win.once("ready-to-show", () => win?.show())
   const fallback = setTimeout(() => win?.show(), 5_000)
   win.once("closed", () => clearTimeout(fallback))
-  win.webContents.on("before-input-event", (_event, input) =>
-    win?.webContents.setIgnoreMenuShortcuts(pageOwns(menuKeys, input)),
-  )
-  win.webContents.on("did-fail-load", (_event, code, description) => log(`page failed to load: ${code} ${description}`))
+  let ignoringMenu = false
+  win.webContents.on("before-input-event", (_event, input) => {
+    const next = pageOwns(menuChords, input)
+    if (next === ignoringMenu) return
+    ignoringMenu = next
+    win?.webContents.setIgnoreMenuShortcuts(next)
+  })
+  win.webContents.on("preload-error", (_event, path, err) => log(`preload failed (${path}): ${err.message}`))
+  win.webContents.on("did-fail-load", (_event, code, description, _url, isMainFrame) => {
+    if (!isMainFrame || code === -3) return
+    log(`page failed to load: ${code} ${description}`)
+  })
   if (process.platform === "win32") {
     win.webContents.on("dom-ready", () => void win?.webContents.insertCSS(WIN_OVERLAY_CSS))
   }
@@ -240,9 +264,9 @@ function createWindow(started: Started): void {
   rememberBounds(win)
   void win.loadURL(started.url)
   win.webContents.on("will-navigate", (event, url) => {
-    if (new URL(url).origin === started.origin) return
+    if (fromPage(url)) return
     event.preventDefault()
-    void shell.openExternal(url)
+    openExternalSafe(url)
   })
 }
 
@@ -342,7 +366,9 @@ function buildMenu(): void {
     run: runCommand,
     zoom: (step) => {
       const page = win?.webContents
-      page?.setZoomLevel(step === 0 ? 0 : page.getZoomLevel() + step * 0.5)
+      if (!page) return
+      page.setZoomLevel(step === 0 ? 0 : page.getZoomLevel() + step * 0.5)
+      browserManager.refreshBounds()
     },
     checkForUpdate: () => void checkForUpdate(true),
     setProgram: () => void chooseBinary().then((p) => p && relaunch()),
@@ -441,11 +467,14 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     openLog(logFile())
     log(`start ${app.getVersion()} (electron ${process.versions.electron}, ${process.platform}-${process.arch})`)
-    watchMemory(() => bridge?.pid)
     buildMenu()
     watchMenuKeys()
     app.dock?.setMenu(Menu.buildFromTemplate([commandItem("New Session", "task.new.global", {}, runCommand)]))
     startOnce()
+    watchMemory(
+      () => bridge?.pid,
+      () => app.getAppMetrics(),
+    )
     if (app.isPackaged) {
       void checkForUpdate(false)
       setInterval(() => void checkForUpdate(false), 6 * 3_600_000).unref()

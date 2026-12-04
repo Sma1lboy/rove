@@ -4,7 +4,13 @@ import { createConnection } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { type BrowserIpcHandler, type BrowserIpcServer, startBrowserIpcServer } from "../src/browser-ipc"
-import { type IpcResponse, desktopBrowserSocketPath, validateBrowserUrl } from "../src/browser-protocol"
+import {
+  type IpcResponse,
+  desktopBrowserSocketPath,
+  isSafeExternalUrl,
+  scaleBounds,
+  validateBrowserUrl,
+} from "../src/browser-protocol"
 
 function sendLine(socketPath: string, payload: unknown): Promise<IpcResponse> {
   return new Promise((resolve, reject) => {
@@ -141,5 +147,29 @@ describe("browser-protocol", () => {
     expect(desktopBrowserSocketPath("C:\\Users\\alice", "win32")).toMatch(
       /^\\\\\.\\pipe\\rove-[0-9a-f]{8}-desktop-browser$/,
     )
+  })
+
+  test("scaleBounds maps zoomed CSS coordinates back to window DIPs and rejects non-positive scales", () => {
+    expect(scaleBounds({ x: 800, y: 80, width: 400, height: 700 }, 1.2)).toEqual({
+      x: 960,
+      y: 96,
+      width: 480,
+      height: 840,
+    })
+    expect(scaleBounds({ x: -10, y: 12.4, width: 300, height: 400 }, 0)).toEqual({
+      x: 0,
+      y: 12,
+      width: 300,
+      height: 400,
+    })
+  })
+
+  test("isSafeExternalUrl permits http, https, and mailto and rejects local or script schemes", () => {
+    expect(isSafeExternalUrl("https://docs.rove.run")).toBe(true)
+    expect(isSafeExternalUrl("http://localhost:3000")).toBe(true)
+    expect(isSafeExternalUrl("mailto:team@rove.run")).toBe(true)
+    expect(isSafeExternalUrl("file:///System/Applications/Calculator.app")).toBe(false)
+    expect(isSafeExternalUrl("javascript:alert(1)")).toBe(false)
+    expect(isSafeExternalUrl("not a url")).toBe(false)
   })
 })

@@ -50,8 +50,12 @@ export function inputChord(input: {
   return [...mods.filter(Boolean), name].join("+")
 }
 
-export const pageOwns = (keys: MenuKeys, input: Parameters<typeof inputChord>[0]): boolean =>
-  Object.values(keys).includes(inputChord(input))
+export const chordSet = (keys: MenuKeys): ReadonlySet<string> => new Set(Object.values(keys))
+
+export const pageOwns = (keys: MenuKeys | ReadonlySet<string>, input: Parameters<typeof inputChord>[0]): boolean => {
+  const chord = inputChord(input)
+  return keys instanceof Set ? keys.has(chord) : Object.values(keys).includes(chord)
+}
 
 export function cleanKeys(keys: unknown): MenuKeys {
   if (!keys || typeof keys !== "object") return {}

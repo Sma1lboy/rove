@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import {
+  type DesktopBrowserBounds,
   type DesktopBrowserTabInfo,
   browserPanelKey,
   desktopBrowser,
@@ -7,6 +8,7 @@ import {
   watchOverlayOcclusion,
 } from "./desktop-browser.ts"
 import { t } from "./i18n/index.ts"
+import { railFolded, railWidth } from "./rail-layout.ts"
 import { toast } from "./ui.ts"
 
 export interface NativeBrowserHandle {
@@ -36,8 +38,10 @@ export function useNativeBrowser(opts: {
   const idRef = useRef<string | null>(null)
   const urlRef = useRef(opts.url)
   urlRef.current = opts.url
+  const lastNativeUrlRef = useRef<string | null>(null)
   const onUrlSyncRef = useRef(opts.onUrlSync)
   onUrlSyncRef.current = opts.onUrlSync
+  const hasUrl = Boolean(opts.url)
 
   useEffect(() => {
     if (!bridge) return
@@ -45,17 +49,20 @@ export function useNativeBrowser(opts: {
   }, [bridge])
 
   useEffect(() => {
-    if (!bridge || !opts.enabled || !opts.url) return
+    if (!bridge || !opts.enabled || !hasUrl) return
     let live = true
+    const initialUrl = urlRef.current
     const adoptTabId = takeAdoptedTab(panelKey)
     void bridge
-      .attach({ panelKey, taskId: opts.taskId, url: opts.url, ...(adoptTabId ? { adoptTabId } : {}) })
+      .attach({ panelKey, taskId: opts.taskId, url: initialUrl, ...(adoptTabId ? { adoptTabId } : {}) })
       .then((info) => {
         if (!live) return
         idRef.current = info.id
+        lastNativeUrlRef.current = info.url || initialUrl
         setState(info)
-        if (info.url && info.url !== opts.url && !adoptTabId) {
-          void bridge.navigate(info.id, opts.url)
+        if (info.url && info.url !== initialUrl && !adoptTabId) {
+          lastNativeUrlRef.current = initialUrl
+          void bridge.navigate(info.id, initialUrl)
         }
       })
       .catch(() => {})
@@ -64,13 +71,25 @@ export function useNativeBrowser(opts: {
       const id = idRef.current
       if (id) void bridge.setVisible(id, false).catch(() => {})
     }
-  }, [bridge, opts.enabled, opts.taskId, panelKey, opts.url])
+  }, [bridge, opts.enabled, opts.taskId, panelKey, hasUrl])
+
+  useEffect(() => {
+    const id = idRef.current
+    if (!bridge || !opts.enabled || !id || !opts.url) return
+    if (opts.url === lastNativeUrlRef.current) return
+    lastNativeUrlRef.current = opts.url
+    void bridge
+      .navigate(id, opts.url)
+      .then((info) => setState(info))
+      .catch(() => {})
+  }, [bridge, opts.enabled, opts.url])
 
   useEffect(() => {
     if (!bridge || !opts.enabled) return
     return bridge.onState((info) => {
       if (info.panelKey !== panelKey && info.id !== idRef.current) return
       idRef.current = info.id
+      if (info.url) lastNativeUrlRef.current = info.url
       setState(info)
       if (info.url && /^https?:\/\//i.test(info.url) && info.url !== urlRef.current) {
         onUrlSyncRef.current(info.url)
@@ -88,13 +107,27 @@ export function useNativeBrowser(opts: {
       return
     }
     let frame = 0
+    let prev: DesktopBrowserBounds | null = null
     const sync = () => {
       const r = el.getBoundingClientRect()
-      if (r.width <= 0 || r.height <= 0) {
-        void bridge.setVisible(tabId, false).catch(() => {})
+      const next: DesktopBrowserBounds = {
+        x: Math.round(r.left),
+        y: Math.round(r.top),
+        width: Math.round(r.width),
+        height: Math.round(r.height),
+      }
+      if (next.width <= 0 || next.height <= 0) {
+        if (prev !== null) {
+          prev = null
+          void bridge.setVisible(tabId, false).catch(() => {})
+        }
         return
       }
-      void bridge.setBounds(tabId, { x: r.left, y: r.top, width: r.width, height: r.height }).catch(() => {})
+      if (prev && prev.x === next.x && prev.y === next.y && prev.width === next.width && prev.height === next.height) {
+        return
+      }
+      prev = next
+      void bridge.setBounds(tabId, next).catch(() => {})
     }
     const schedule = () => {
       cancelAnimationFrame(frame)
@@ -103,10 +136,19 @@ export function useNativeBrowser(opts: {
     sync()
     const resize = new ResizeObserver(schedule)
     resize.observe(el)
+    if (el.parentElement) resize.observe(el.parentElement)
+    const appEl = el.closest(".app")
+    if (appEl) resize.observe(appEl)
+    const offWidth = railWidth.subscribe(schedule)
+    const offFolded = railFolded.subscribe(schedule)
+    appEl?.addEventListener("transitionend", schedule)
     window.addEventListener("resize", schedule)
     return () => {
       cancelAnimationFrame(frame)
       resize.disconnect()
+      offWidth()
+      offFolded()
+      appEl?.removeEventListener("transitionend", schedule)
       window.removeEventListener("resize", schedule)
       void bridge.setVisible(tabId, false).catch(() => {})
     }
@@ -116,6 +158,7 @@ export function useNativeBrowser(opts: {
     (nextUrl: string) => {
       const id = idRef.current
       if (!bridge || !id) return
+      lastNativeUrlRef.current = nextUrl
       void bridge
         .navigate(id, nextUrl)
         .then((info) => setState(info))

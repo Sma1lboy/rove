@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { MenuItemConstructorOptions } from "electron"
-import { accelerator, fileMenu, goMenu, pageOwns, viewMenu, windowMenu } from "../src/menu-keys"
+import { accelerator, chordSet, fileMenu, goMenu, pageOwns, viewMenu, windowMenu } from "../src/menu-keys"
 
 const items = (menu: MenuItemConstructorOptions) => menu.submenu as MenuItemConstructorOptions[]
 
@@ -69,4 +69,9 @@ test("a press the page has a command for goes to the page, not to the menu", () 
   const reset = { "terminal.reset": "cmd+alt+r", "workspace.split.down": "cmd+shift+d" }
   expect(pageOwns(reset, { key: "®", code: "KeyR", meta: true, control: false, alt: true, shift: false })).toBe(true)
   expect(pageOwns(reset, { key: "D", code: "KeyD", meta: true, control: false, alt: false, shift: true })).toBe(true)
+  const precomputed = chordSet(reset)
+  expect(pageOwns(precomputed, { key: "®", code: "KeyR", meta: true, control: false, alt: true, shift: false })).toBe(
+    true,
+  )
+  expect(pageOwns(precomputed, press("q"))).toBe(false)
 })
