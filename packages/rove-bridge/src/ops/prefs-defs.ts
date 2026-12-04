@@ -161,7 +161,6 @@ function checkRailViews(name: string, raw: unknown): WorkspaceViewsPref {
 }
 
 interface Shared<T = PrefValue> {
-  readonly localOnly?: true
   readonly read: (state: StateSnapshot) => T
   readonly write: (value: never, state: StateSnapshot) => StateSnapshot
 }
@@ -385,7 +384,6 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   },
   worktreeCustom: {
     kind: "custom",
-    localOnly: true,
     read: (s) => worktreeCustomPath(s),
     check: checkWorktreeCustom,
     write: ((path: string, s: StateSnapshot) =>
@@ -398,7 +396,6 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   },
   shell: {
     kind: "custom",
-    localOnly: true,
     read: (s) => text(s[SESSION_SHELL_KEY]),
     check: checkShell,
     write: ((path: string) => ({ [SESSION_SHELL_KEY]: path || undefined })) as Shared["write"],

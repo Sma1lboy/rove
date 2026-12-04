@@ -62,33 +62,29 @@ export function GeneralSection({ model }: { model: AppModel }) {
           picks={worktreeKinds}
           onPick={(next) => set("worktreeBase", next)}
         />
-        {info.local && (
-          <TextRow
-            settingId="general.worktreeCustom"
-            label={t("settings.general.worktreeCustom")}
-            hint={t("settings.general.worktreeCustomNote")}
-            placeholder="~/worktrees"
-            clearLabel={t("settings.general.clearField")}
-            value={prefs.worktreeCustom}
-            onCommit={(next) => set("worktreeCustom", next)}
-          />
-        )}
+        <TextRow
+          settingId="general.worktreeCustom"
+          label={t("settings.general.worktreeCustom")}
+          hint={t("settings.general.worktreeCustomNote")}
+          placeholder="~/worktrees"
+          clearLabel={t("settings.general.clearField")}
+          value={prefs.worktreeCustom}
+          onCommit={(next) => set("worktreeCustom", next)}
+        />
       </Group>
       <Group title={t("settings.general.groupTerminal")} hint={ts("general.terminalHint")}>
-        {info.local && (
-          <TextRow
-            settingId="general.shell"
-            label={t("settings.general.shell")}
-            hint={t("settings.general.shellNote")}
-            placeholder={
-              info.shellDefault ? t("settings.general.shellPlaceholder", { shell: info.shellDefault }) : undefined
-            }
-            clearLabel={t("settings.general.clearField")}
-            value={prefs.shell}
-            suggest={info.shells}
-            onCommit={(next) => set("shell", next)}
-          />
-        )}
+        <TextRow
+          settingId="general.shell"
+          label={t("settings.general.shell")}
+          hint={t("settings.general.shellNote")}
+          placeholder={
+            info.shellDefault ? t("settings.general.shellPlaceholder", { shell: info.shellDefault }) : undefined
+          }
+          clearLabel={t("settings.general.clearField")}
+          value={prefs.shell}
+          suggest={info.shells}
+          onCommit={(next) => set("shell", next)}
+        />
         <ScrollbackRow client={client} />
       </Group>
     </>

@@ -90,7 +90,6 @@ export interface PrefsState {
     readonly worktreeCustomPath: string
     readonly shells?: readonly string[]
     readonly shellDefault?: string
-    readonly local?: boolean
   }
   readonly themes: readonly ThemeEntry[]
   readonly glyphSets: Readonly<Record<string, GlyphSet>>
