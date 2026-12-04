@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react"
 import { CelestialPlate } from "./celestial/plate.tsx"
+import { markInstallDay } from "./connect-nudge.tsx"
+import { CONNECTORS, useConnectors } from "./connectors-status.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { isTouch } from "./key-hints.ts"
 import type { AppModel } from "./model.ts"
 import { startShell } from "./new-session-shell.ts"
 import { startNewTask } from "./new-session-view.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
-import { SettingsDialog } from "./settings-view.tsx"
+import { SettingsDialog, openConnectors } from "./settings-view.tsx"
 import { useStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
 import { dialog, openNewSessionFrom, toast } from "./ui.ts"
@@ -93,6 +95,8 @@ export function WelcomePane({ model }: { model: AppModel }) {
   useStore(userKeys)
   const [env, setEnv] = useState<WelcomeEnv | null>(() => lastReply<WelcomeEnv>(model, "welcome.env") ?? null)
   const dialogOpen = useStore(dialog) !== null
+  const connectors = useConnectors(model, dialogOpen)
+  useEffect(markInstallDay, [])
   useEffect(() => {
     if (dialogOpen) return
     let live = true
@@ -150,6 +154,36 @@ export function WelcomePane({ model }: { model: AppModel }) {
                 </li>
               ))}
             </ul>
+            {connectors && (
+              <div className="mt-2 flex flex-col gap-1.5" data-field="first-run-connectors">
+                <p className="m-0 text-subtle">{t("firstRun.optional")}</p>
+                <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-left">
+                  {CONNECTORS.filter((id) => connectors[id] !== null).map((id) => (
+                    <li
+                      key={id}
+                      className="flex min-h-7 items-center gap-2"
+                      data-connector={id}
+                      data-ok={connectors[id]}
+                    >
+                      <span
+                        className={`mono ${CK_GLYPH} ${connectors[id] ? "text-success" : "text-subtle"}`}
+                        aria-hidden
+                      >
+                        {connectors[id] ? "✓" : "·"}
+                      </span>
+                      <span className={`min-w-0 flex-1 ${connectors[id] ? "text-subtle" : "text-ink"}`}>
+                        {t(`firstRun.${id}`)}
+                      </span>
+                      {!connectors[id] && (
+                        <Button variant="action" onClick={() => openConnectors(model, id)}>
+                          {t("firstRun.connect")}
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {!env.git && (
               <div className="flex flex-col gap-0.5">
                 <p className="m-0 text-warning">{tc("workspace", "welcome.gitMissing")}</p>

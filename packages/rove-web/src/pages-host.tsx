@@ -10,6 +10,7 @@ import { startNewTask } from "./new-session-view.tsx"
 import { useCopy } from "./pages-kit.ts"
 import { RoutinesView } from "./routines-view.tsx"
 import { SessionsView } from "./sessions-view.tsx"
+import { openConnectors } from "./settings-view.tsx"
 import { useStore } from "./store.ts"
 import { type PageId, modFocus, page } from "./ui.ts"
 import { RAIL_NAV } from "./ui/page.ts"
@@ -43,12 +44,19 @@ export function usePageNav(model: AppModel): { id: string; label: string; active
     openPage("mods")
   }
   return [
-    ...NAV.filter((item) => !item.mod || installed.has(item.mod)).map((item) => ({
-      id: item.id,
-      label: nav[item.label],
-      active: open === item.id,
-      onOpen: () => openPage(item.id),
-    })),
+    ...NAV.filter((item) => !item.mod || installed.has(item.mod)).flatMap((item) => [
+      { id: item.id, label: nav[item.label], active: open === item.id, onOpen: () => openPage(item.id) },
+      ...(item.id === "routines"
+        ? [
+            {
+              id: "connectors",
+              label: t("settings.sections.connectors"),
+              active: false,
+              onOpen: () => openConnectors(model),
+            },
+          ]
+        : []),
+    ]),
     ...mods.map((mod) => ({
       id: `mod:${mod.plugin}`,
       label: mod.name,

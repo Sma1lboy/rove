@@ -22,7 +22,7 @@ import { type SearchEngineItem, type WebSettingHit, searchWebSettings, sectionLa
 import { SECTION_GROUPS, type SettingsSection, backFrom, initialView } from "./settings-sections.ts"
 import { SnippetsSection } from "./settings-snippets.tsx"
 import { useStore } from "./store.ts"
-import { closeDialog } from "./ui.ts"
+import { closeDialog, dialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { PHONE_LIST, PHONE_ROW, PhoneBar, PhoneGroup, PhoneTitle } from "./ui/phone.tsx"
@@ -147,12 +147,21 @@ function SectionList(props: {
   )
 }
 
-export function SettingsDialog({ model, section: opening }: { model: AppModel; section?: SettingsSection }) {
+export const openConnectors = (model: AppModel, focus?: string): void =>
+  dialog.set(<SettingsDialog model={model} section="connectors" focus={focus && `connectors.${focus}`} />)
+
+export function SettingsDialog({
+  model,
+  section: opening,
+  focus,
+}: { model: AppModel; section?: SettingsSection; focus?: string }) {
   const locale = useLocale()
   const [view, setView] = useState(() => initialView(opening))
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState(0)
-  const [highlight, setHighlight] = useState<{ section: SettingsSection; id: string; seq: number } | null>(null)
+  const [highlight, setHighlight] = useState<{ section: SettingsSection; id: string; seq: number } | null>(() =>
+    opening && focus ? { section: opening, id: focus, seq: 1 } : null,
+  )
   const [engines, setEngines] = useState<SearchEngineItem[]>(() =>
     toSearchEngines(lastReply<EnginesListReply>(model.client, "engines.list")),
   )

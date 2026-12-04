@@ -45,6 +45,16 @@ export const en = {
     projectFound: "Workspace: {name}",
     projectMissing: "No workspace picked yet",
     projectFix: "Pick a workspace",
+    optional: "Optional: connect",
+    connect: "Connect",
+    github: "GitHub: clone, push and open PRs from any session",
+    phone: "Phone: check on sessions and reply from your phone",
+    chat: "Chat apps: message your agents from WeChat or Lark",
+  },
+  connectNudge: {
+    title: "A few things you haven't connected",
+    later: "Later",
+    never: "Don't show again",
   },
   status: {
     connecting: "connecting",
@@ -183,6 +193,16 @@ export const zh: typeof en = {
     projectFound: "工作区：{name}",
     projectMissing: "还没有选工作区",
     projectFix: "选一个工作区",
+    optional: "可选：连接",
+    connect: "连接",
+    github: "GitHub：在任何会话里克隆、推送、开 PR",
+    phone: "手机：在手机上看会话进度、直接回复",
+    chat: "聊天应用：在微信或飞书里给 agent 发消息",
+  },
+  connectNudge: {
+    title: "还有几样没连上",
+    later: "以后再说",
+    never: "不再提示",
   },
   status: {
     connecting: "连接中",
