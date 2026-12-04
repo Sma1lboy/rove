@@ -1091,3 +1091,15 @@ Moved out of comments in `packages/rove/src/tui-react/panes/sidebar/` under [ADR
 
 - **`sidebar.pin` is `shift+p` only.** Bare `p` is left unbound so a mistype in the sidebar cannot churn a task's pin state.
 - **`CollapseButton` (folding the task rail) is mouse-only.** No keyboard chord is bound without owner sign-off, and folding moves focus off the sidebar because unmounting the tree leaves no chord to unfold it.
+
+## Command replaces ctrl in Rove Desktop on macOS (2026-12-03, owner directive)
+
+- **Every direct `ctrl+<key>` default becomes `cmd+<key>` in the macOS desktop app.** That includes in-pane chords (tab, split, scrollback) and dialog chords (`ctrl+s`, `ctrl+f`, `ctrl+e`, `ctrl+[ ]`, `ctrl+a` select-all). The TUI, the browser and the desktop app on Linux and Windows keep ctrl; a browser keeps Command+W/T for itself. `applyMacDesktopKeymap` (`packages/rove-client/src/keys/mac-desktop-keys.ts`) rewrites the defaults once in rove-web, before user overrides apply, so a `keybindings.yaml` row still wins.
+- **`ctrl+c` stays.** It is the engine interrupt and the copy-aware chord; `cmd+c` already copies.
+- **The prefix stays `ctrl+a`.** It is not a direct chord.
+- **`ctrl+q` is removed, with no replacement.** `focus.sidebar` keeps its prefix stroke; `app.quit` keeps `q`. Command+Q is the macOS Quit. Owner: GUI keyboard-only behavior can be retired gradually.
+- **`cmd+k` opens search (`palette.open`).** The prefix `/` still works.
+- **`cmd+=` is split down, so the View menu's zoom items lose their accelerators** on macOS. The items stay and still zoom from the menu.
+- **`cmd+w` closes the active split, else the tab.** File → Close Window moves to `cmd+shift+w`.
+- **Holding Command opens the direct-shortcut guide** in place of holding Ctrl, and copy saying `ctrl` reads `cmd` (except `ctrl+c`, `ctrl+v` and `ctrl+q`).
+- **Only a desktop build that reports `roveDesktop.platform` opts in.** An older build still binds Command+W and Command+= in its menu, so the web keeps ctrl there.

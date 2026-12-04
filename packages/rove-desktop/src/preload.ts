@@ -51,4 +51,4 @@ const browser: DesktopBrowserBridge = {
   },
 }
 
-contextBridge.exposeInMainWorld("roveDesktop", { browser })
+contextBridge.exposeInMainWorld("roveDesktop", { browser, platform: process.platform })

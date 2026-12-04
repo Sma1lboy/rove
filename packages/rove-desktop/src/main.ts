@@ -6,6 +6,7 @@ import { type BrowserIpcServer, startBrowserIpcServer } from "./browser-ipc"
 import { BrowserManager } from "./browser-manager"
 import { registerBrowserRendererIpc } from "./browser-renderer-ipc"
 import { openLog, watchMemory, writeLog } from "./memory-log"
+import { fileMenu, viewMenu } from "./menu-keys"
 import { findUpdate } from "./self-update"
 import { type Setup, openSetup } from "./setup"
 
@@ -334,13 +335,7 @@ function buildMenu(): void {
           },
         ]
       : []),
-    {
-      label: "File",
-      submenu: [
-        { role: "close" as const },
-        ...(isMac ? [] : [{ type: "separator" as const }, { role: "quit" as const }]),
-      ],
-    },
+    fileMenu(isMac),
     {
       label: "Edit",
       submenu: [
@@ -353,20 +348,10 @@ function buildMenu(): void {
         { role: "selectAll" as const },
       ],
     },
-    {
-      label: "View",
-      submenu: [
-        { role: "reload" as const },
-        { role: "forceReload" as const },
-        { role: "toggleDevTools" as const },
-        { type: "separator" as const },
-        { role: "resetZoom" as const },
-        { role: "zoomIn" as const },
-        { role: "zoomOut" as const },
-        { type: "separator" as const },
-        { role: "togglefullscreen" as const },
-      ],
-    },
+    viewMenu(isMac, (step) => {
+      const page = win?.webContents
+      page?.setZoomLevel(step === 0 ? 0 : page.getZoomLevel() + step * 0.5)
+    }),
     {
       label: "Window",
       submenu: [{ role: "minimize" as const }, { role: "zoom" as const }, { role: "front" as const }],

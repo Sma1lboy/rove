@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { AttachmentThumbs, useAttachments, withRefs } from "./attachments.tsx"
 import { ChipRow } from "./chip-row.tsx"
+import { MAC_DESKTOP, primaryModifier } from "./desktop-browser.ts"
 import { DialogActions, DialogShell, useSubmit } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { isTouch } from "./key-hints.ts"
@@ -143,13 +144,13 @@ export function NewChatDialog(props: {
             e.stopPropagation()
             if (fork) cycleStop(e.currentTarget, FORK_STOPS, e.shiftKey ? -1 : 1)
             else apply(DESTINATIONS[(DESTINATIONS.indexOf(destination) + 1) % DESTINATIONS.length] ?? "tab", context)
-          } else if (e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "e") {
+          } else if (primaryModifier(e) && !e.altKey && e.key.toLowerCase() === "e") {
             e.preventDefault()
             e.stopPropagation()
             const pool = choice.engines.filter((engine) => engine.ready !== false)
             const next = pool[(pool.findIndex((engine) => engine.id === choice.engine) + 1) % pool.length]
             if (next) choice.setEngine(next.id)
-          } else if (e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "f") {
+          } else if (primaryModifier(e) && !e.altKey && e.key.toLowerCase() === "f") {
             e.preventDefault()
             e.stopPropagation()
             apply(destination, context === "fresh" ? "continue" : "fresh")
@@ -197,7 +198,8 @@ export function NewChatDialog(props: {
         </div>
         <div className={FIELD}>
           <span className={`${FIELD_LABEL}`}>
-            {tc("terminal", "tab.newChat.ctxLabel")} <span className="keys-only">ctrl+f</span>
+            {tc("terminal", "tab.newChat.ctxLabel")}{" "}
+            <span className="keys-only">{MAC_DESKTOP ? "cmd+f" : "ctrl+f"}</span>
           </span>
           <ChipRow
             label={tc("terminal", "tab.newChat.ctxLabel")}
