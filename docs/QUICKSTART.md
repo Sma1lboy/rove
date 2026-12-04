@@ -12,7 +12,7 @@ Installs [Bun](https://bun.sh) (≥ 1.3.11) if missing, then Rove:
 curl -fsSL https://rove.run/install.sh | sh
 
 # pin a version
-curl -fsSL https://rove.run/install.sh | sh -s -- 0.9.317
+curl -fsSL https://rove.run/install.sh | sh -s -- <version>
 ```
 
 Or install with a package manager:
