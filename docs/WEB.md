@@ -103,7 +103,7 @@ the two share one token.
   history-capable engines alike): user and
   assistant turns as Markdown, a message's tool calls folded behind their count
   (tool-only agent messages join the agent message before them), an attached
-  image (Rove's `images[N]: /path` line, or one pasted into the engine) as a small preview that opens the full picture in a dialog (Esc or a click outside closes it), a copy button under each
+  image (Rove's `images[N]: /path` line, one pasted into the engine, or a screenshot a Claude or Codex tool returned) as a small preview that opens the full picture in a dialog (Esc or a click outside closes it), a copy button under each
   message, and live
   incremental updates pushed over the bridge (`transcript.subscribe` /
   `transcript.update`, triggered by daemon hook events and transcript file
