@@ -158,6 +158,34 @@ describe("prefs.get", () => {
     await expect(call(ops, "prefs.set", { key: "uiFontSize", value: 40 })).rejects.toMatchObject({ code: "BAD_ARGS" })
   })
 
+  test("terminal look prefs fall back from bad stored values, store a change, and refuse a value off the list", async () => {
+    const { ops, s } = prefs({ "appearance.termFontWeight": 450, "appearance.termCursorStyle": "beam" })
+    const initial = (await call(ops, "prefs.get")) as { prefs: State }
+    expect(initial.prefs).toMatchObject({
+      termFontWeight: 400,
+      termLineHeight: 115,
+      termLetterSpacing: 0,
+      fontLigatures: true,
+      termCursorStyle: "block",
+      termCursorBlink: true,
+    })
+
+    await call(ops, "prefs.set", { key: "termFontWeight", value: 500 })
+    await call(ops, "prefs.set", { key: "termLineHeight", value: 130 })
+    await call(ops, "prefs.set", { key: "termCursorStyle", value: "bar" })
+    expect(s.state).toMatchObject({
+      "appearance.termFontWeight": 500,
+      "appearance.termLineHeight": 130,
+      "appearance.termCursorStyle": "bar",
+    })
+    await expect(call(ops, "prefs.set", { key: "termFontWeight", value: 450 })).rejects.toMatchObject({
+      code: "BAD_ARGS",
+    })
+    await expect(call(ops, "prefs.set", { key: "termLineHeight", value: 90 })).rejects.toMatchObject({
+      code: "BAD_ARGS",
+    })
+  })
+
   test("shell takes a program's full path, clears to the login shell, and refuses anything else", async () => {
     const { ops, s } = prefs()
     await call(ops, "prefs.set", { key: "shell", value: " /bin/sh " })

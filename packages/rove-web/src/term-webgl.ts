@@ -1,7 +1,8 @@
 import type { CanvasAddon } from "@xterm/addon-canvas"
 import { WebglAddon } from "@xterm/addon-webgl"
-import type { Terminal } from "@xterm/xterm"
+import type { FontWeight, Terminal } from "@xterm/xterm"
 import { record } from "./crash-log.ts"
+import { prefsStore } from "./prefs.ts"
 
 type RenderServiceInternals = {
   readonly _isPaused?: boolean
@@ -35,11 +36,15 @@ function trimCanvasFonts(): void {
   })
 }
 
-let weight: "normal" | "400" = "normal"
+let spelled = false
+const weightNow = (): FontWeight => {
+  const w = prefsStore.get().prefs.termFontWeight
+  return spelled ? (`${w}` as FontWeight) : w
+}
 let turned = 0
 function turnAtlas(): void {
   if (turned) return
-  weight = weight === "normal" ? "400" : "normal"
+  spelled = !spelled
   turned = requestAnimationFrame(() => {
     turned = 0
   })
@@ -99,7 +104,7 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
     if (moving) return
     moving = requestAnimationFrame(() => {
       moving = 0
-      term.options.fontWeight = weight
+      term.options.fontWeight = weightNow()
     })
   }
   const freshAtlas = () => {
@@ -131,7 +136,7 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
       retrying = 0
       if (disposed || parked) return
       if (webglAlive()) {
-        weight = term.options.fontWeight === "normal" ? "400" : "normal"
+        spelled = typeof term.options.fontWeight === "number"
         record("webgl", "renderer back")
         start()
       } else if (attempt + 1 < RETRY_MS.length) retry(attempt + 1)
@@ -149,7 +154,7 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
   function start(): void {
     try {
       trimCanvasFonts()
-      term.options.fontWeight = weight
+      term.options.fontWeight = weightNow()
       const before = new Set(term.element?.querySelectorAll("canvas"))
       const addon = new WebglAddon()
       addon.onRemoveTextureAtlasCanvas(freshAtlas)
@@ -173,6 +178,7 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
     term.refresh(0, term.rows - 1)
   }
   document.fonts.addEventListener("loadingdone", redraw)
+  const offWeight = prefsStore.subscribe(move)
   const el = term.element
   const ours = (e: Event) => e.target instanceof HTMLCanvasElement && e.target.className.startsWith("xterm-")
   let stuck = 0
@@ -212,6 +218,7 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
     dispose() {
       disposed = true
       document.fonts.removeEventListener("loadingdone", redraw)
+      offWeight()
       document.removeEventListener("visibilitychange", onShown)
       el?.removeEventListener("contextlost", onLost2d, true)
       el?.removeEventListener("contextrestored", onRestored2d, true)

@@ -142,6 +142,33 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: t("settings.appearance.termFontSizeNote"),
       keywords: ["font size", "terminal", "shell", "text size", "zoom", "字号", "字体大小", "终端"],
     }),
+    item("appearance", "appearance.termFontWeight", t("settings.appearance.termFontWeight"), {
+      groupLabel: gAppFonts,
+      keywords: ["font weight", "bold", "medium", "terminal", "字重", "粗细", "终端"],
+    }),
+    item("appearance", "appearance.termLineHeight", t("settings.appearance.termLineHeight"), {
+      groupLabel: gAppFonts,
+      hint: t("settings.appearance.termLineHeightNote"),
+      keywords: ["line height", "line spacing", "terminal", "行高", "行距", "终端"],
+    }),
+    item("appearance", "appearance.termLetterSpacing", t("settings.appearance.termLetterSpacing"), {
+      groupLabel: gAppFonts,
+      hint: t("settings.appearance.termLetterSpacingNote"),
+      keywords: ["letter spacing", "tracking", "terminal", "字间距", "字距", "终端"],
+    }),
+    item("appearance", "appearance.fontLigatures", t("settings.appearance.fontLigatures"), {
+      groupLabel: gAppFonts,
+      hint: t("settings.appearance.fontLigaturesNote"),
+      keywords: ["ligatures", "fira code", "arrows", "font", "连字", "合字"],
+    }),
+    item("appearance", "appearance.termCursorStyle", t("settings.appearance.termCursorStyle"), {
+      groupLabel: gAppFonts,
+      keywords: ["cursor", "caret", "block", "bar", "underline", "terminal", "光标", "终端"],
+    }),
+    item("appearance", "appearance.termCursorBlink", t("settings.appearance.termCursorBlink"), {
+      groupLabel: gAppFonts,
+      keywords: ["cursor", "blink", "caret", "terminal", "光标", "闪烁", "终端"],
+    }),
     item("appearance", "appearance.uiFontSize", t("settings.appearance.uiFontSize"), {
       groupLabel: gAppFonts,
       hint: t("settings.appearance.uiFontSizeNote"),

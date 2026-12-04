@@ -62,13 +62,14 @@ export function WorkingBorderSample() {
   )
 }
 
-export function FontSample(props: { kind: "mono" | "ui"; family: string | null; size?: number }) {
+export function FontSample(props: { kind: "mono" | "ui"; family: string | null; size?: number; weight?: number }) {
   useEffect(() => void whenBundledFontReady(props.family), [props.family])
   const style = {
     ...(props.family
       ? { fontFamily: props.kind === "mono" ? monoFontStack(props.family) : sansFontStack(props.family) }
       : {}),
     ...(props.size ? { fontSize: props.size, lineHeight: 1.3 } : {}),
+    ...(props.weight ? { fontWeight: props.weight } : {}),
   }
   return (
     <span
