@@ -1,6 +1,7 @@
 export interface CredentialSocket {
   readonly data: { readonly credential: string }
   close(code?: number, reason?: string): void
+  send?(frame: string): unknown
 }
 
 export const SIGNED_OUT_CLOSE_CODE = 4401
@@ -19,6 +20,10 @@ export class CredentialSockets {
     if (!set) return
     set.delete(ws)
     if (set.size === 0) this.byCredential.delete(ws.data.credential)
+  }
+
+  broadcast(frame: string): void {
+    for (const set of this.byCredential.values()) for (const ws of set) ws.send?.(frame)
   }
 
   holds(credential: string): boolean {

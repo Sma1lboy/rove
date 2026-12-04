@@ -298,3 +298,24 @@ describe("runThemeSubcommand remove", () => {
     expect(readFileSync(outside, "utf8")).toBe('{"secret":"keep me"}')
   })
 })
+
+describe("runThemeSubcommand use", () => {
+  it("switches to a bundled theme and to one the user installed, and list says which is in use", async () => {
+    mkdirSync(themesDir(), { recursive: true })
+    writeFileSync(join(themesDir(), "neon.json"), JSON.stringify(VALID_THEME))
+
+    await runThemeSubcommand(["use", "neon"])
+    await runThemeSubcommand(["list"])
+    expect(out()).toContain("in use: light neon, dark neon")
+
+    outSpy.mockClear()
+    await runThemeSubcommand(["use", "tokyonight"])
+    await runThemeSubcommand(["list"])
+    expect(out()).toContain("in use: light tokyonight, dark tokyonight")
+  })
+
+  it("refuses a name that is neither bundled nor installed", async () => {
+    await expect(runThemeSubcommand(["use", "nope"])).rejects.toThrow("exit 1")
+    expect(err()).toContain('no theme named "nope"')
+  })
+})

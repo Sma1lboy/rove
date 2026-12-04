@@ -5,7 +5,7 @@ import { updateStateFile } from "../state/store"
 import { BUNDLED_THEME_JSONS } from "./bundled"
 import { scanUserThemes, userThemesDir } from "./loader"
 import { isThemeName } from "./name"
-import { loadThemePackage } from "./package/loader"
+import { type LoadedThemePackage, loadThemePackage } from "./package/loader"
 import { isComponentPath } from "./package/manifest"
 import { THEME_PACKAGE_FILE } from "./package/types"
 import { validateTheme } from "./schema"
@@ -126,9 +126,7 @@ export function writeUserTheme(name: string, theme: ThemeJson, force: boolean): 
   return dest
 }
 
-export function installThemePackage(srcDir: string, name: string, force: boolean): string {
-  if (!isThemeName(name))
-    throw new ThemeInstallError(`invalid theme name "${name}" (use letters, digits, '.', '_', '-')`)
+export function loadThemePackageSource(srcDir: string, name: string): LoadedThemePackage {
   const plain = scanUserThemes().themes
   const loaded = loadThemePackage(
     srcDir,
@@ -136,6 +134,13 @@ export function installThemePackage(srcDir: string, name: string, force: boolean
     (base) => plain.find((t) => t.name === base && !t.package)?.theme ?? BUNDLED_THEME_JSONS[base],
   )
   if (!loaded.ok) throw new ThemeInstallError(`source is not a valid theme package: ${loaded.error.message}`)
+  return loaded.pack
+}
+
+export function installThemePackage(srcDir: string, name: string, force: boolean): string {
+  if (!isThemeName(name))
+    throw new ThemeInstallError(`invalid theme name "${name}" (use letters, digits, '.', '_', '-')`)
+  loadThemePackageSource(srcDir, name)
   const dest = join(userThemesDir(), name)
   const plainFile = `${dest}.json`
   if (existsSync(plainFile) && !force)

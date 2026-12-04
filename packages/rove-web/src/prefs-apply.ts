@@ -40,10 +40,12 @@ export function usePrefsApply(model: AppModel): void {
     }
     const shown = () => document.visibilityState === "visible" && load()
     const stop = client.onOpen(load)
+    const stopPush = client.on("prefs", load)
     window.addEventListener("focus", load)
     document.addEventListener("visibilitychange", shown)
     return () => {
       stop()
+      stopPush()
       window.removeEventListener("focus", load)
       document.removeEventListener("visibilitychange", shown)
     }

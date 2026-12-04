@@ -34,7 +34,7 @@ entry is ignored with a warning instead of breaking anything:
 
 | File | Format | How the agent checks its work |
 |---|---|---|
-| `~/.rove/themes/<name>.json` | [Themes](./themes.md#json-shape) | `rove theme list` shows it; it appears in Settings → General → Theme |
+| `~/.rove/themes/<name>.json` | [Themes](./themes.md#json-shape) | `rove theme list` shows it; `rove theme use <name>` switches to it |
 | `~/.rove/settings/keybindings.yaml` | [Customizing keybindings](./KEYBINDINGS.md#customizing) | the YAML parses; Settings → Keybindings lists every applied override and warning |
 
 The web client's Settings starts such a session for you: **Make one with an

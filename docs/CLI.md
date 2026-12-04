@@ -129,7 +129,7 @@ Commands:
   doctor [--report|--fix] Diagnose daemon/PTY/engines/git; --fix walks the remedies
   config [--path]         Open rove's config file (state.json) in your editor
   reset [--hard]          Stop runtimes; optionally wipe task/UI state
-  theme <verb>            Manage user themes (list|add|import|remove)
+  theme <verb>            Manage user themes (list|add|import|use|remove)
   skill <verb>            Install the rove agent skill (install|status|print)
   plugin <verb>           Install and run plugins (install|link|list|search|…)
   web [bridge flags]      Serve the browser client on 127.0.0.1 and print its link
@@ -230,7 +230,7 @@ Completes two levels: the subcommand, then its verb.
 rove <TAB>          completions add remove adopt export repo api daemon …
 rove daemon <TAB>   status start stop restart relay autostart
 rove machine <TAB>  add doctor update remove list tunnel inbound primary mcp sandbox-exec
-rove theme <TAB>    list add import remove
+rove theme <TAB>    list add import use remove
 rove api routine-<TAB>   routine-list routine-create routine-update …
 ```
 
@@ -295,6 +295,7 @@ for the daemon instead.
 rove theme list                                  # alias: ls
 rove theme add <url|path> [--name|-n <name>] [--force|-f] [--use]
 rove theme import [ghostty|kitty|alacritty|wezterm] [--list] [--name|-n <name>] [--force|-f] [--no-use]
+rove theme use <name>                            # a bundled or installed theme
 rove theme remove <name>                         # alias: rm
 ```
 
@@ -303,8 +304,9 @@ a theme JSON, a terminal color scheme, a theme package directory, or a package
 bundle such as `https://rove.run/themes/zen.package.json`. `import`
 auto-detects local Ghostty, Kitty, Alacritty, and WezTerm configs and switches
 to the imported theme unless `--no-use` is passed. Switching (`add --use`, or
-`import`) makes the theme the light and dark pick, or only the pick for the
-mode it declares with `"mode"`. Bundled themes can't be
+`import`, or `use`) makes the theme the light and dark pick, or only the pick for the
+mode it declares with `"mode"`. A running TUI and an open web page follow within a
+second, with no restart or reload; `list` ends with the two picks in use. Bundled themes can't be
 removed. See [Themes](./themes.md).
 
 ## repo

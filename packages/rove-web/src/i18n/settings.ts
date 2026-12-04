@@ -153,10 +153,10 @@ export const en = {
     themeImporting: "importing…",
     themeImportFailed: "failed, retry",
     themeAgent: "Make one with an agent",
-    themeAgentHint: "opens a Scratch session; reopen Settings to see what it wrote.",
+    themeAgentHint: "opens a Scratch session; the page switches to the theme when it is done.",
     themeAgentFailed: "couldn't open the session; try again.",
     themeAgentPrompt:
-      "Make me a new Rove color theme. Ask me first what look I want, unless I already said. Save it as one JSON file in {dir} (for example {dir}/my-theme.json); the file name is the theme's name. The format is in https://github.com/sma1lboy/rove/blob/main/docs/themes.md and the JSON schema is https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json. Start from https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove-core/src/theme/claude.json, give each color slot a { dark, light } pair, and keep text readable on every background. When it's saved, run `rove theme list` to check it loads, then tell me the name: it appears in Settings → Appearance.",
+      "Make me a new Rove color theme. Ask me first what look I want, unless I already said. Save it as one JSON file in {dir} (for example {dir}/my-theme.json); the file name is the theme's name. The format is in https://github.com/sma1lboy/rove/blob/main/docs/themes.md and the JSON schema is https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json. Start from https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove-core/src/theme/claude.json, give each color slot a { dark, light } pair, and keep text readable on every background. When it's saved, run `rove theme list` to check it loads, then run `rove theme use <name>` to switch me to it: this page changes by itself. Tell me the name and the theme it replaced, so I can ask for the old one back.",
     resetButton: "Reset",
     resetHint:
       "Clears this Mac's saved settings and session list, restarts the Rove daemon, then reloads this page. Worktrees on disk and engine history are not touched.",
@@ -396,10 +396,10 @@ export const zh: typeof en = {
     themeImporting: "导入中…",
     themeImportFailed: "失败，重试",
     themeAgent: "让 agent 做一个",
-    themeAgentHint: "会开一个 Scratch 会话；做好后重新打开设置就能看到。",
+    themeAgentHint: "会开一个 Scratch 会话；做好后页面会自己换成新主题。",
     themeAgentFailed: "会话没打开，再试一次。",
     themeAgentPrompt:
-      "帮我做一个新的 Rove 配色主题。先问我想要什么风格，除非我已经说过。把它存成 {dir} 下的一个 JSON 文件（比如 {dir}/my-theme.json），文件名就是主题名。格式说明见 https://github.com/sma1lboy/rove/blob/main/docs/themes.md，JSON schema 是 https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json。以 https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove-core/src/theme/claude.json 为起点，每个颜色槽都给 { dark, light } 两个值，并保证文字在每种背景上都看得清。存好后运行 `rove theme list` 确认能加载，然后告诉我主题名：它会出现在 设置 → 外观 里。",
+      "帮我做一个新的 Rove 配色主题。先问我想要什么风格，除非我已经说过。把它存成 {dir} 下的一个 JSON 文件（比如 {dir}/my-theme.json），文件名就是主题名。格式说明见 https://github.com/sma1lboy/rove/blob/main/docs/themes.md，JSON schema 是 https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json。以 https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove-core/src/theme/claude.json 为起点，每个颜色槽都给 { dark, light } 两个值，并保证文字在每种背景上都看得清。存好后运行 `rove theme list` 确认能加载，再运行 `rove theme use <主题名>` 帮我切过去：这个页面会自己换。告诉我主题名和原来用的是哪个，方便我让你换回去。",
     resetButton: "重置",
     resetHint:
       "清空这台 Mac 上保存的设置和会话列表,重启 Rove 守护进程,然后刷新本页。磁盘上的工作树和引擎历史记录不受影响。",

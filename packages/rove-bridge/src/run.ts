@@ -43,7 +43,7 @@ import { createPairingGate } from "./pairing-gate.ts"
 import { PanelFeed } from "./panels.ts"
 import { runPasswordAction } from "./password-cmd.ts"
 import { PromptFeed } from "./prompts.ts"
-import { BridgeError } from "./protocol.ts"
+import { BridgeError, pushEvent } from "./protocol.ts"
 import { PushHub, sharedCredential } from "./push.ts"
 import {
   PHONE_PAIR_WINDOW_MS,
@@ -59,6 +59,7 @@ import { type BridgeDeps, startBridgeServer } from "./server.ts"
 import { printSetup } from "./setup.ts"
 import { createSignIn } from "./sign-in.ts"
 import { TabFeed } from "./tab-feed.ts"
+import { watchThemePick } from "./theme-watch.ts"
 import { createBridgeTranscriptFeed } from "./transcript-feed.ts"
 import { usageStore } from "./usage-store.ts"
 import { createWebLogin, loginDeviceName } from "./web-login.ts"
@@ -331,6 +332,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
       })
     : null
   const sockets = new CredentialSockets()
+  watchThemePick(statePath, readState, () => sockets.broadcast(pushEvent("prefs", {})))
   const signIn = opts.web
     ? createSignIn({
         bridgeDir,
