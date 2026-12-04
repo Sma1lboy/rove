@@ -1,5 +1,9 @@
 # Create and manage sessions
 
+Create, search, rename, continue, or fork sessions from the TUI sidebar without leaving your terminal.
+
+![The New session page in the TUI with folder picker, engine, model, effort controls, and prompt input](assets/sessions/tui-new-session.png)
+
 ## Creating a task
 
 Press `n` in the sidebar (or `ctrl+t` from any pane) to open **New session**. Type your prompt and press `enter` to start with defaults, `tab` to move between fields (and complete paths), `ctrl+e` to cycle engines, and `ctrl+[` / `ctrl+]` to switch modes:

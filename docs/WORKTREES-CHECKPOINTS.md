@@ -2,6 +2,8 @@
 
 After every engine turn that changes files in a managed worktree, Rove saves a checkpoint ref (`refs/rove/checkpoints/<task>/<n>`, keeping the newest 100). Checkpoints capture tracked edits and untracked files (not gitignored files, submodules, or directory sessions) without moving your branch or `HEAD`.
 
+![Each file-changing engine turn saves a checkpoint ref without moving HEAD, and rewind snapshots current files as undo before restoring an earlier checkpoint](assets/sessions/worktree-checkpoints.svg)
+
 ```bash
 rove api checkpoint-list --task-id ID   # oldest first
 rove api checkpoint --task-id ID        # snapshot now

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 240" role="img" aria-label="TUI, Web, and rove api connect over Unix sockets to the Daemon for state and the PTY host for live engine processes">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <g>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0.35;0.35;1;1" keyTimes="0;0.48;0.54;0.74;0.8;1"/>
+    <rect class="box" x="16" y="88" width="152" height="60" rx="4"/>
+    <text x="92" y="114" text-anchor="middle">TUI / Web</text>
+    <text x="92" y="134" text-anchor="middle">rove api</text>
+  </g>
+
+  <path class="wire" d="M168,108 C206,108 206,58 244,58"/>
+  <path class="wire" d="M168,128 C206,128 206,178 244,178"/>
+  <text x="232" y="42" text-anchor="end">unix socket</text>
+  <text x="232" y="210" text-anchor="end">unix socket</text>
+
+  <g>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0.35;1;1" keyTimes="0;0.56;0.64;0.72;1"/>
+    <rect class="box" x="244" y="30" width="160" height="56" rx="4"/>
+    <text x="324" y="54" text-anchor="middle">Daemon</text>
+    <text x="324" y="74" text-anchor="middle">restartable</text>
+  </g>
+  <path class="wire" d="M404,58 H472"/>
+  <rect class="box" x="472" y="30" width="232" height="56" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;2.8;2.8;1.2;1.2" keyTimes="0;0.36;0.4;0.48;0.54;1"/>
+  </rect>
+  <text x="588" y="54" text-anchor="middle">tasks.json · issues.json</text>
+  <text x="588" y="74" text-anchor="middle">worktrees · routines</text>
+
+  <rect class="box ok" x="244" y="150" width="160" height="56" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;2.8;2.8;1.2" keyTimes="0;0.56;0.62;0.78;0.84"/>
+  </rect>
+  <text class="ok-t" x="324" y="174" text-anchor="middle">PTY host</text>
+  <text class="ok-t" x="324" y="194" text-anchor="middle">stays alive</text>
+  <path class="wire" d="M404,178 H472"/>
+  <rect class="box ok" x="472" y="150" width="232" height="56" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;2.8;2.8;1.2;1.2" keyTimes="0;0.38;0.42;0.88;0.94;1"/>
+  </rect>
+  <text class="ok-t" x="588" y="174" text-anchor="middle">engine + shell PTYs</text>
+  <text class="ok-t" x="588" y="194" text-anchor="middle">scrollback rings</text>
+
+  <text class="ok-t" x="588" y="226" text-anchor="middle">survives detach &amp; daemon restart</text>
+
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.38;1" path="M168,108 C206,108 206,58 244,58 M404,58 H472"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.42;0.46;1"/>
+  </circle>
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.38;1" path="M168,128 C206,128 206,178 244,178 M404,178 H472"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.42;0.46;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.54;0.88;1" path="M404,178 H472"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.53;0.55;0.9;0.96"/>
+  </circle>
+</svg>

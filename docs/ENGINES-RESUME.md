@@ -1,5 +1,9 @@
 # Resume and fork conversations
 
+Reopen an engine's native conversation history on restart, fork it natively, or hand the transcript off to a different engine.
+
+![Continuing a conversation in the same worktree forks history natively on Claude, Codex, and Pi or hands the transcript path to a different engine](assets/sessions/engine-fork-handoff.svg)
+
 ## Resuming and forking
 
 **Resume:** restarting a tab reopens the same conversation on `claude`, `codex`, `kimi`, `pi`, `omp`, and `acp` engines. `copilot`, `bob`, and generic custom engines launch fresh. Tabs that never sent a message start fresh.

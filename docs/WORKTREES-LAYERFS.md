@@ -2,6 +2,8 @@
 
 On Linux with Docker, `rove api add --workspace layerfs` mounts a [LayerFS](https://github.com/Ephemeral-AI-Lab/layerfs) sandbox container instead of a git worktree.
 
+![LayerFS runs the engine inside a Docker sandbox container with manual checkpoints, then exports the sandbox branch back to the host git repo](assets/sessions/worktree-layerfs.svg)
+
 Set `experimental.layerfs` in `state.json` to an env file defining `LAYERFS_CLI`, `LAYERFS_NODE`, `LAYERFS_HOME`, `LAYERFS_STORE_PATH`, and `LAYERFS_IMAGE`. Passwordless `sudo -n` is required (`LAYERFS_NEEDS_ROOT` otherwise). Build steps: [workspace-runner.md](design/workspace-runner.md#layerfs-backend-experimental).
 
 Key differences from git worktrees:

@@ -2,6 +2,8 @@
 
 Engine transcripts live in the engine's own files and outlive every Rove process, including reboots.
 
+![A restored tab keeps its engine transcript on disk, resuming the same engine with its session ID or handing the brief to another engine](assets/sessions/session-resume.svg)
+
 - **Automatic resume:** Claude pins its conversation ID up front; Codex and Kimi are discovered and reopened with each engine's resume verb. Copilot and custom engines relaunch fresh. A dead resumable tab gets one automatic resume attempt on attach.
 - **Manual resume:** open the engine's own picker (such as `/resume` in Claude Code) inside a fresh tab, or read a tab's recorded `sessionId` with `rove api get-task --task-id <id>`.
 - **Headless revival:** a frozen tab refuses normal `send` with `TAB_RESTORED` until you explicitly pass `--respawn`:

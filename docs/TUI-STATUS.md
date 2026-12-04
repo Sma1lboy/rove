@@ -1,5 +1,9 @@
 # Status glyphs
 
+Sidebar marks show worktree changes and live engine activity at a glance.
+
+![The F1 help modal scrolled to the live marks legend for session rows, tab strips, and the Inbox](assets/sessions/tui-status.png)
+
 Session rows show worktree status:
 
 | Mark | Meaning |

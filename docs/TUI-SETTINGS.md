@@ -1,5 +1,9 @@
 # Settings, updates and quota
 
+Configure themes, engines, mods, and keybindings inside the TUI, check for updates, and monitor live quota usage.
+
+![TUI Settings open on General showing the grouped section rail, workspace appearance preview, and notification toggles](assets/sessions/tui-settings.png)
+
 ## Settings
 
 Press `ctrl+a` `,` (or `s` in the sidebar). Use `j`/`k` and `h`/`l` to navigate, or type in the search box:

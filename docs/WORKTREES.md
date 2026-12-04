@@ -2,6 +2,8 @@
 
 Managed sessions run in isolated git worktrees so parallel agents never touch each other's files. Use the Worktrees page (`ctrl+q`, then `x`) or `rove api worktree-*` commands to inspect, land, checkpoint, and clean them up.
 
+![The Worktrees page listing non-main worktrees with on remote, dirty, not pushed, and in main status badges](assets/sessions/tui-worktrees.png)
+
 For concepts, see [Concepts](CONCEPTS.md). To start or adopt a session, see [The TUI](TUI-SESSIONS.md#creating-a-task).
 
 ## Where worktrees live and branch names

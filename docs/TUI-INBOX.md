@@ -2,6 +2,8 @@
 
 Press `ctrl+a` `i` to open the Inbox, or `F7` from anywhere to jump straight to the next pending item.
 
+![The Inbox modal listing an ATTENTION decision-needed item above RECENT tabs](assets/sessions/tui-inbox.png)
+
 - **ATTENTION:** blocked items first (permission prompts, rate limits with auto-resume time, errors, dead engines, missing reports, failing routines), then finished turns, oldest first.
 - **RECENT:** recently visited tabs for quick jumping.
 

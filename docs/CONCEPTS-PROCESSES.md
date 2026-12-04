@@ -1,5 +1,9 @@
 # Daemon, PTY host and files on disk
 
+Rove splits UI, state, and live terminals into three processes so closing a client or restarting the daemon leaves running engines untouched.
+
+![TUI, Web, and rove api connect over Unix sockets to the Daemon for state and the PTY host for live engine processes](assets/sessions/processes.svg)
+
 ## Daemon and PTY host
 
 Rove splits into three processes so running sessions survive UI disconnects:

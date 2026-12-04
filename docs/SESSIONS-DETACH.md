@@ -1,5 +1,9 @@
 # Detach, reattach and end
 
+Leaving the TUI or losing SSH detaches your viewport while the PTY host keeps every engine process and scrollback ring alive.
+
+![Detaching the TUI or dropping SSH leaves the engine running in the PTY host, logging Inbox alerts and replaying the 512 KiB scrollback ring on reattach](assets/sessions/detach-survives.svg)
+
 ## Detaching and reattaching
 
 There is no separate detach command. Pressing `ctrl+q` twice, closing your terminal, or losing SSH detaches while engines keep running. Run `rove` again to reattach.

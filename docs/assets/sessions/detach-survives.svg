@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 240" role="img" aria-label="Detaching the TUI or dropping SSH leaves the engine running in the PTY host, logging Inbox alerts and replaying the 512 KiB scrollback ring on reattach">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <g>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="1;1;0.28;0.28;1;1" keyTimes="0;0.2;0.26;0.66;0.72;1"/>
+    <rect class="box" x="16" y="88" width="148" height="60" rx="4"/>
+    <text x="90" y="114" text-anchor="middle">TUI / SSH</text>
+    <text x="90" y="134" text-anchor="middle">viewport</text>
+  </g>
+  <text x="90" y="170" text-anchor="middle">ctrl+q or drop</text>
+
+  <path class="wire" d="M164,118 H246">
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="1;1;0.2;0.2;1;1" keyTimes="0;0.2;0.26;0.66;0.72;1"/>
+  </path>
+
+  <rect class="box ok" x="246" y="76" width="190" height="84" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;2.8;2.8;1.2" keyTimes="0;0.28;0.34;0.64;0.7"/>
+  </rect>
+  <text class="ok-t" x="341" y="102" text-anchor="middle">PTY host</text>
+  <text class="ok-t" x="341" y="122" text-anchor="middle">engine PTY runs</text>
+  <text class="ok-t" x="341" y="142" text-anchor="middle">512 KiB ring</text>
+
+  <path class="wire" d="M436,104 C474,104 474,56 512,56"/>
+  <path class="wire" d="M436,132 C474,132 474,180 512,180"/>
+
+  <rect class="box" x="512" y="28" width="192" height="56" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;2.8;2.8;1.2;1.2" keyTimes="0;0.5;0.54;0.62;0.68;1"/>
+  </rect>
+  <text x="608" y="52" text-anchor="middle">Daemon Inbox</text>
+  <text x="608" y="72" text-anchor="middle">done / ! alerts</text>
+
+  <rect class="box ok" x="512" y="152" width="192" height="56" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.88;0.91;0.97;1"/>
+  </rect>
+  <text class="ok-t" x="608" y="176" text-anchor="middle">rove reattach</text>
+  <text class="ok-t" x="608" y="196" text-anchor="middle">replays scrollback</text>
+
+  <circle class="dot" r="5">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.2;1" path="M164,118 H246"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.2;0.24;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.3;0.52;1" path="M436,104 C474,104 474,56 512,56"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.29;0.31;0.55;0.6;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.7;0.9;1" path="M436,132 C474,132 474,180 512,180"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.69;0.71;0.93;0.98"/>
+  </circle>
+</svg>

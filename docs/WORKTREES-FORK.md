@@ -2,6 +2,8 @@
 
 Forking clones a session's entire worktree (modified, staged, untracked, and gitignored files) onto a new branch rooted at the original's `HEAD`. Neither side shares state afterwards.
 
+![Forking copy-on-write clones a worktree with modified, untracked, and ignored files onto a new branch, or returns FORK_UNSUPPORTED when cloning is unavailable](assets/sessions/worktree-fork.svg)
+
 ```bash
 rove api add --fork <task-id> --command claude --prompt "try the other approach"
 ```
