@@ -5,6 +5,7 @@ import type { AppModel } from "./model.ts"
 import { reportProblem } from "./report-problem.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { codeText } from "./ui/code-text.tsx"
 import { TEXTAREA } from "./ui/form.ts"
 import { useGrow } from "./ui/grow.ts"
 import { Segmented } from "./ui/segmented.tsx"
@@ -50,7 +51,7 @@ export function FeedbackSection({ model }: { model: AppModel }) {
           .finally(() => setBusy(false))
       }}
     >
-      <p className={`m-0 ${SETTINGS_NOTE} ${FEEDBACK_FOOTNOTE}`}>{t("settings.feedback.hint")}</p>
+      <p className={`m-0 ${SETTINGS_NOTE} ${FEEDBACK_FOOTNOTE}`}>{codeText(t("settings.feedback.hint"))}</p>
       <textarea
         ref={grow}
         className={`${SETTINGS_INPUT} ${TEXTAREA} w-full`}
@@ -106,7 +107,7 @@ export function FeedbackSection({ model }: { model: AppModel }) {
           </Button>
         </div>
       </div>
-      <p className={`m-0 ${SETTINGS_NOTE}`}>{t("settings.feedback.note")}</p>
+      <p className={`m-0 ${SETTINGS_NOTE}`}>{codeText(t("settings.feedback.note"))}</p>
     </form>
   )
 }

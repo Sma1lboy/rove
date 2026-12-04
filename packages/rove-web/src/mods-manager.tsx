@@ -15,6 +15,7 @@ import {
 import { SectionPending, useSectionReply } from "./settings-rows.tsx"
 import { page } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { codeText } from "./ui/code-text.tsx"
 import {
   MODS_MANAGER,
   MOD_CARD,
@@ -78,7 +79,7 @@ function ModCard(props: {
       </div>
       <div className={MOD_CARD_BODY}>
         <p className={MOD_CARD_DESC} title={props.description}>
-          {props.description}
+          {codeText(props.description)}
         </p>
       </div>
       <div className={MOD_CARD_FOOT}>{props.foot}</div>
