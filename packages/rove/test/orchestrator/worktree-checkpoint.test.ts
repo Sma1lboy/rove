@@ -272,7 +272,6 @@ test("leftover temp indexes are removed once old, and nothing else is", async ()
   }
   await mgr().takeCheckpoint(wt, TASK)
   expect(fs.existsSync(leftover)).toBe(true)
-  // find counts age in whole seconds, so a file made this second reads as age zero
   await vi.waitFor(
     async () => {
       await removeStaleTempIndexes(new LocalExecHost(), gitDir, 0)

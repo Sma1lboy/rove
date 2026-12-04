@@ -94,12 +94,10 @@ async function isSameDir(exec: ExecHost, dir: string, toplevel: string): Promise
   if (!exec.isRemote) return canonicalize(dir) === canonicalize(toplevel)
   const norm = (p: string) => path.posix.resolve("/", p)
   if (norm(dir) === norm(toplevel)) return true
-  // git reports the physical path, so a symlinked remote base needs the remote's own resolution
   const physical = await exec.run(["pwd", "-P"], { cwd: dir })
   return physical.exitCode === 0 && norm(physical.stdout.trim()) === norm(toplevel)
 }
 
-/** Throws unless `add -A` / `read-tree -u` are safe here; returns the work tree's git dir. */
 async function assertSafeWorkTree(deps: CheckpointDeps, exec: ExecHost, cwd: string): Promise<string> {
   const out = await deps.runGit(exec, ["rev-parse", "--show-toplevel", "--git-dir"], {
     cwd,
@@ -130,7 +128,6 @@ export async function removeStaleTempIndexes(
   gitDir: string,
   olderThanMinutes: number = STALE_TEMP_INDEX_MINUTES,
 ): Promise<void> {
-  // ctime, not mtime: `cp -p` gives a brand-new temp index the real index's old mtime
   const match = ["-name", `${TEMP_INDEX_PREFIX}*`, "!", "-name", `${TEMP_INDEX_PREFIX}${process.pid}-*`]
   await exec
     .run([
