@@ -26,8 +26,9 @@ const GROUPS: readonly { id: GroupId; items: readonly ConnectorId[] }[] = [
   { id: "devices", items: ["phone"] },
 ]
 
-const BODY: Readonly<Partial<Record<ConnectorId, (model: AppModel) => ReactNode>>> = {
-  github: (m) => <GithubCard model={m} beside={<E2bConnector model={m} />} />,
+const BODY: Readonly<Record<ConnectorId, (model: AppModel) => ReactNode>> = {
+  github: (m) => <GithubCard model={m} />,
+  e2b: (m) => <E2bConnector model={m} />,
   chat: (m) => <ChatConnectors model={m} />,
   phone: (m) => <PhoneConnector model={m} />,
   inbox: (m) => <InboxConnector model={m} />,
@@ -57,7 +58,7 @@ export function ConnectorsView({ model }: { model: AppModel }) {
     if (!focus) return
     const target = groupOf(focus)
     if (target && target !== group) return setGroup(target)
-    const el = root.current?.querySelector<HTMLElement>(`[data-connector~="${CSS.escape(focus)}"]`)
+    const el = root.current?.querySelector<HTMLElement>(`[data-connector="${CSS.escape(focus)}"]`)
     connectorFocus.set(null)
     if (!el) return
     el.scrollIntoView({ block: "nearest" })
@@ -82,20 +83,11 @@ export function ConnectorsView({ model }: { model: AppModel }) {
         </div>
         <p className={CONNECTORS_HINT}>{t("settings.pages.connectors")}</p>
         <Tabs tabs={tabs} value={group} onChange={setGroup} className={CONNECTORS_TABS} />
-        {GROUPS.find((g) => g.id === group)?.items.map((id) => {
-          const body = BODY[id]
-          return (
-            body && (
-              <section
-                key={id}
-                data-connector={id === "github" ? "github e2b" : id}
-                className={`${CONNECTOR_SECTION} ${SETTINGS_FLASH}`}
-              >
-                {body(model)}
-              </section>
-            )
-          )
-        })}
+        {GROUPS.find((g) => g.id === group)?.items.map((id) => (
+          <section key={id} data-connector={id} className={`${CONNECTOR_SECTION} ${SETTINGS_FLASH}`}>
+            {BODY[id](model)}
+          </section>
+        ))}
       </div>
     </div>
   )
