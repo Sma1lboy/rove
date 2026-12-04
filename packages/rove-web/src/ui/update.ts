@@ -5,6 +5,10 @@ export const UPDATE_PAGE = `${PAGE} flex flex-col overflow-hidden`
 export const UPDATE_SCROLL = "min-h-0 flex-1 overflow-y-auto"
 export const UPDATE_OUTPUT =
   "my-2 max-h-[40vh] overflow-auto whitespace-pre-wrap wrap-anywhere rounded-sm bg-inset p-2 font-mono text-[length:var(--fs-meta)]"
+export const UPDATE_STEPS = "my-2 flex max-w-90 gap-1"
+export const updateStepClass = (state: "done" | "now" | "todo"): string =>
+  `h-1 flex-1 rounded-full ${state === "done" ? "bg-accent" : state === "now" ? "bg-accent motion-safe:animate-mark-pulse" : "bg-line"}`
+export const UPDATE_LOG_TOGGLE = "cursor-pointer select-none py-1 font-mono text-meta text-muted hover:text-ink"
 export const RELEASE_NOTES = "[&_h2]:mx-0 [&_h2]:mt-3.5 [&_h2]:mb-1 [&_h2]:text-[length:var(--fs-body)]"
 export const RELEASE_OTHER =
   "mt-4 [&>summary]:cursor-pointer [&>summary]:select-none [&>summary]:py-1 [&>summary]:text-meta [&>summary]:text-muted [&>summary]:hover:text-ink touch:[&>summary]:py-2.5"

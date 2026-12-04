@@ -20,14 +20,17 @@ import { HEAD_CHIP } from "./ui/shell.ts"
 import { ACTIONS } from "./ui/text.ts"
 import {
   RELEASE_NOTES,
+  UPDATE_LOG_TOGGLE,
   UPDATE_OUTPUT,
   UPDATE_PAGE,
   UPDATE_SCROLL,
+  UPDATE_STEPS,
   UPDATE_VERSIONS,
   WHATS_NEW_BODY,
   WHATS_NEW_KEYS,
   WHATS_NEW_SHEET_BODY,
   WHATS_NEW_SHEET_FOOT,
+  updateStepClass,
 } from "./ui/update.ts"
 
 interface CheckReply {
@@ -100,6 +103,9 @@ interface RunStatus {
 
 const POLL_MS = 1000
 
+export const installStep = (output: string): 0 | 1 | 2 =>
+  output.includes("✓ ") ? 2 : output.includes("Updating ") ? 1 : 0
+
 function useUpdateRun(client: BridgeClient) {
   const [run, setRun] = useState<RunStatus | null>(null)
   const [polling, setPolling] = useState(true)
@@ -149,6 +155,7 @@ export function UpdateView({ client }: { client: BridgeClient }) {
   const notes = state?.notes ?? []
   const url = notes[0]?.url ?? (latest ? releaseUrl(latest) : null)
   const installed = run?.code === 0
+  const step = installStep(run?.output ?? "")
   const [restarting, setRestarting] = useState(false)
   const canUpdate = hasUpdate && !run?.running && !installed
   const activate = (id: ActionId) => {
@@ -231,16 +238,28 @@ export function UpdateView({ client }: { client: BridgeClient }) {
       {status && <p className="mono text-accent">{status}</p>}
       {run && (
         <>
-          {run.output && <pre className={UPDATE_OUTPUT}>{run.output}</pre>}
+          {run.running && (
+            <div className={UPDATE_STEPS} aria-hidden>
+              {u.webSteps.map((label, i) => (
+                <span key={label} className={updateStepClass(i < step ? "done" : i === step ? "now" : "todo")} />
+              ))}
+            </div>
+          )}
           <p className={`mono ${run.running ? "text-muted" : run.code === 0 ? "text-success" : "text-error"}`}>
             {run.running
-              ? fill(u.webRunning, { command: run.command })
+              ? fill(u.webStep, { n: String(step + 1), label: u.webSteps[step] ?? "" })
               : run.code === 0
                 ? restarting
                   ? u.webRestarting
                   : fill(u.webInstalled, { latest })
                 : fill(u.updateFailed, { code: String(run.code) })}
           </p>
+          {run.output && (
+            <details open={!run.running && run.code !== 0}>
+              <summary className={UPDATE_LOG_TOGGLE}>{fill(u.webRunning, { command: run.command })}</summary>
+              <pre className={UPDATE_OUTPUT}>{run.output}</pre>
+            </details>
+          )}
         </>
       )}
       {hasUpdate && <p className="mono text-muted">{fill(u.changesSectionHeader, { from: current, to: latest })}</p>}
@@ -315,7 +334,11 @@ const newer = (a: string, b: string) => {
   return false
 }
 
+let loadedOn: string | null = null
+
 export function maybeShowWhatsNew(client: BridgeClient, version: string): void {
+  loadedOn ??= version
+  if (version !== loadedOn) return
   const seen = localStorage.getItem(SEEN_KEY)
   localStorage.setItem(SEEN_KEY, version)
   if (!seen || !newer(version, seen)) return
