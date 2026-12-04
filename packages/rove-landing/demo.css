@@ -272,3 +272,9 @@
   .d-row,.d-line,.d-line i,.d-pane,.d-pane header,.d-title,.d-input i::after{animation:none}
   .d-use b{transition:none}
 }
+.appwin,.appwin-bar,.appwin-bar i,.appwin-bar span{transition:background .5s var(--ease),border-color .5s var(--ease),color .5s var(--ease)}
+.appwin:has(.demo[data-look="broadsheet"]){background:#EFE7D3}
+.appwin:has(.demo[data-look="broadsheet"]) .demo-wrap{background:#EFE7D3}
+.appwin:has(.demo[data-look="broadsheet"]) .appwin-bar{background:#E4DAC0;border-bottom-color:#A89C80}
+.appwin:has(.demo[data-look="broadsheet"]) .appwin-bar i{background:#A89C80}
+.appwin:has(.demo[data-look="broadsheet"]) .appwin-bar span{color:#5D5646;font-family:Georgia,"Times New Roman",serif;font-style:italic}
