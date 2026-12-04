@@ -50,6 +50,7 @@ export const en = {
     github: "GitHub: clone, push and open PRs from any session",
     phone: "Phone: check on sessions and reply from your phone",
     chat: "Chat apps: message your agents from WeChat or Lark",
+    e2b: "E2B: let sessions work in cloud sandboxes",
   },
   connectNudge: {
     title: "A few things you haven't connected",
@@ -198,6 +199,7 @@ export const zh: typeof en = {
     github: "GitHub：在任何会话里克隆、推送、开 PR",
     phone: "手机：在手机上看会话进度、直接回复",
     chat: "聊天应用：在微信或飞书里给 agent 发消息",
+    e2b: "E2B：让会话在云端沙箱里干活",
   },
   connectNudge: {
     title: "还有几样没连上",

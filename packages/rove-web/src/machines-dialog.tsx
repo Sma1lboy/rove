@@ -5,7 +5,7 @@ import { DialogShell } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { enterWorkspace } from "./layout.ts"
 import { groupByState, reasonKey, tasksOfMachine } from "./machines-overview.ts"
-import { type MachineRow, machineLabel, useMachines } from "./machines-view.tsx"
+import { type MachineRow, e2bReady, machineLabel, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import type { RemoteRepo } from "./new-session-remote.ts"
 import { startNewTask } from "./new-session-view.tsx"
@@ -107,6 +107,17 @@ function Machine(props: {
   const counts = groupByState(tasks).map((group) => `${group.tasks.length} ${t(`rail.state.${group.state}`)}`)
   const toggle = (view: "tasks" | "repos") => setShown(shown === view ? null : view)
   const [update, setUpdate] = useState<{ busy: boolean; note?: string }>({ busy: false })
+  const [closing, setClosing] = useState<"ask" | "busy" | null>(null)
+  const closeSandbox = () => {
+    setClosing("busy")
+    model.client.request("machines.sandboxClose", { machine: row.alias }).then(
+      () => void requestRemembered(model, "machines.list").catch(() => {}),
+      (err: unknown) => {
+        setClosing(null)
+        setUpdate({ busy: false, note: t("machines.closeFailed", { message: errText(err) }) })
+      },
+    )
+  }
   const runUpdate = () => {
     setUpdate({ busy: true })
     model.client.request<UpdateReply>("machines.update", { machine: row.alias }).then(
@@ -136,7 +147,7 @@ function Machine(props: {
       {key && <p className={MC_NOTE}>{t(key)}</p>}
       {(update.busy || update.note) && <p className={MC_NOTE}>{update.busy ? t("machines.updating") : update.note}</p>}
       <div className={MC_ACTIONS}>
-        {row.behind && (
+        {row.behind && !row.sandbox && (
           <Button hit="tight" disabled={update.busy} onClick={runUpdate}>
             {t("machines.update")}
           </Button>
@@ -162,9 +173,53 @@ function Machine(props: {
             {shown === "repos" ? t("machines.hide") : t("machines.repos")}
           </Button>
         )}
+        {row.sandbox && closing === null && (
+          <Button hit="tight" onClick={() => setClosing("ask")}>
+            {t("machines.closeSandbox")}
+          </Button>
+        )}
       </div>
+      {closing !== null && <p className={MC_NOTE}>{t("machines.closeSandboxBody")}</p>}
+      {closing !== null && (
+        <div className={MC_ACTIONS}>
+          <Button hit="tight" disabled={closing === "busy"} onClick={() => setClosing(null)}>
+            {t("machines.cancel")}
+          </Button>
+          <Button variant="linkDanger" hit="tight" disabled={closing === "busy"} onClick={closeSandbox}>
+            {t("machines.closeSandboxYes")}
+          </Button>
+        </div>
+      )}
       {shown === "tasks" && <TaskList model={model} tasks={tasks} />}
       {shown === "repos" && <RepoList model={model} alias={row.alias} />}
+    </section>
+  )
+}
+
+const errText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+
+function NewSandbox({ model }: { model: AppModel }) {
+  const [state, setState] = useState<{ busy: boolean; note?: string }>({ busy: false })
+  const e2b = e2bReady(model)
+  if (!e2b) return null
+  const open = () => {
+    setState({ busy: true, note: t("machines.openingSandbox") })
+    model.client.request("machines.sandboxNew", { provider: "e2b" }).then(
+      () => {
+        setState({ busy: false })
+        void requestRemembered(model, "machines.list").catch(() => {})
+      },
+      (err: unknown) => setState({ busy: false, note: t("machines.sandboxFailed", { message: errText(err) }) }),
+    )
+  }
+  return (
+    <section className={MC_SECTION}>
+      <div className={MC_ACTIONS}>
+        <Button hit="tight" disabled={state.busy} onClick={open}>
+          {t("machines.newSandbox")}
+        </Button>
+      </div>
+      {state.note && <p className={MC_NOTE}>{state.note}</p>}
     </section>
   )
 }
@@ -181,6 +236,7 @@ export function MachinesDialog({ model }: { model: AppModel }) {
         {machines.map((row) => (
           <Machine key={row.alias} model={model} row={row} tasks={tasksOfMachine(remote, row.alias)} words={words} />
         ))}
+        <NewSandbox model={model} />
       </div>
     </DialogShell>
   )

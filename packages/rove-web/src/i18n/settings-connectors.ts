@@ -1,4 +1,23 @@
 export const connectorsEn = {
+  e2bTitle: "E2B",
+  e2bHint: "Cloud sandboxes a session can work in instead of a computer you own.",
+  e2bKeyField: "E2B API key",
+  e2bConnect: "Connect",
+  e2bChecking: "Checking with E2B",
+  e2bGetKey:
+    "Get a key from your E2B dashboard. Rove checks it with E2B once, then keeps it in your Rove folder, readable only by you.",
+  e2bFrom: {
+    env: "Key from E2B_API_KEY",
+    saved: "Key saved in Rove",
+    dotenv: "Key from ~/.env",
+  },
+  e2bGithubAsk:
+    "Pass your GitHub login into new sandboxes? Rove would put this machine's GitHub CLI token (what gh auth token prints) into each new sandbox as GH_TOKEN, so private repos clone there. Anything running in the sandbox can read it.",
+  e2bGithubAllow: "Pass it",
+  e2bGithubDeny: "Don't pass it",
+  e2bGithubOn: "New sandboxes get your GitHub login (GH_TOKEN), so private repos clone there.",
+  e2bGithubOff: "New sandboxes get no GitHub login: only public repos clone there.",
+  e2bGithubStop: "Stop passing it",
   githubDescription: "Clone, push and open PRs on every machine with one GitHub account",
   phone: "Phone",
   phoneHint: "Open Rove on your phone, no VPN or tunnel to set up.",
@@ -131,6 +150,24 @@ export const connectorsEn = {
 }
 
 export const connectorsZh: typeof connectorsEn = {
+  e2bTitle: "E2B",
+  e2bHint: "云端沙箱：会话可以在里面干活，不用你自己的电脑。",
+  e2bKeyField: "E2B API key",
+  e2bConnect: "连接",
+  e2bChecking: "正在向 E2B 核对",
+  e2bGetKey: "在 E2B 控制台拿一个 key。Rove 先向 E2B 核对一次，然后存在你的 Rove 目录里，只有你能读。",
+  e2bFrom: {
+    env: "key 来自 E2B_API_KEY",
+    saved: "key 存在 Rove 里",
+    dotenv: "key 来自 ~/.env",
+  },
+  e2bGithubAsk:
+    "要把你的 GitHub 登录带进新沙箱吗？Rove 会把本机 GitHub CLI 的 token（gh auth token 打出的那个）以 GH_TOKEN 放进每个新沙箱，私有仓库才能在里面克隆。沙箱里运行的任何东西都能读到它。",
+  e2bGithubAllow: "带进去",
+  e2bGithubDeny: "不带",
+  e2bGithubOn: "新沙箱会拿到你的 GitHub 登录（GH_TOKEN），私有仓库能在里面克隆。",
+  e2bGithubOff: "新沙箱不带 GitHub 登录：只能克隆公开仓库。",
+  e2bGithubStop: "不再带进去",
   githubDescription: "用同一个 GitHub 账号在每台机器上克隆、推送和开 PR",
   phone: "手机",
   phoneHint: "在手机上打开 Rove，不用装 VPN，也不用配隧道。",

@@ -489,15 +489,50 @@ is too old to say gates nothing.
 
 ## An E2B sandbox
 
-`rove api add --sandbox e2b` runs a session's files and commands in a fresh
-[E2B](https://e2b.dev) cloud sandbox instead of a computer you own. The agent
-runs on this machine, as with `--workspace-on`:
+An [E2B](https://e2b.dev) cloud sandbox is one more way to get a machine. It
+runs a session's files and commands instead of a computer you own; the agent
+runs on this machine, as with `--workspace-on`. Several sessions can share one
+sandbox, the way several share the deck.
+
+### Connect E2B once
+
+Paste an E2B API key in the web's **Settings → Connectors → E2B**, or run:
 
 ```console
-$ rove api add --sandbox e2b --repo sma1lboy/rove --prompt "fix the flaky test"
+$ rove machine sandbox login e2b
+E2B API key (https://e2b.dev/dashboard?tab=keys):
+rove machine sandbox: E2B accepted the key; saved for this user only
+Pass this machine's GitHub login (the token `gh auth token` prints) into each new E2B sandbox as GH_TOKEN, so private repos clone there? Anyone with access to the sandbox can read it. [y/N]
 ```
 
-What happens, in about 30 to 45 seconds:
+Rove asks E2B once whether the key works, then saves it in
+`<home>/.rove/e2b.json`, readable only by you (mode 0600). It is never printed
+or logged. Not a terminal: the key is read from stdin. `E2B_API_KEY` from the
+environment wins over a saved key; a `E2B_API_KEY=…` line in `~/.env` is used
+when neither is there.
+
+The GitHub question is asked once, at that first connect, and the answer is
+kept. Until you say yes, sandboxes get no GitHub login: public repos clone,
+and a private one fails with a message saying how to allow it. Change it with
+`rove machine sandbox github allow` (or `deny`), or in the E2B section. It
+applies to sandboxes opened after the change.
+
+### Open one, use it, close it
+
+```console
+$ rove machine sandbox new e2b
+e2b-i8f3k2ab
+$ rove api add --workspace-on e2b-i8f3k2ab --clone --repo sma1lboy/rove --prompt "fix the flaky test"
+$ rove api add --workspace-on e2b-i8f3k2ab --clone --repo sma1lboy/rove --prompt "update the docs"
+```
+
+`rove api add --sandbox e2b` is the shortcut: it opens a new sandbox and puts
+the session in it. In the web, the composer's machine chip lists running
+sandboxes beside your machines, plus **New E2B sandbox**; the Machines
+dialog has **[ new E2B sandbox ]**. Without a key, the chip shows
+**E2B sandbox · connect E2B**, which opens the E2B section in Settings.
+
+Opening one takes 30 to 45 seconds:
 
 1. A sandbox starts from E2B's default image (Debian, 2 cores, about 470 MB
    of memory).
@@ -506,28 +541,26 @@ What happens, in about 30 to 45 seconds:
 3. It is registered as a machine named `e2b-<first 8 characters of the
    sandbox id>`. It reads as any other machine everywhere: `rx`, the Files
    pane, the diff and a shell tab all reach it.
-4. The repo is cloned there, as `--clone` does. `--repo` takes a repo id or a
-   checkout on this machine, whose `origin` is what gets cloned. For a private
-   repo, this machine's `gh auth token` is passed into the sandbox as
-   `GH_TOKEN` and `gh auth setup-git` runs there. Without a `gh` login here,
-   only public repos clone.
 
-Deleting the session kills the sandbox and removes the machine. If anything
-fails while the sandbox is being set up, it is killed before the error comes
-back, so a failed `add` leaves nothing running.
+A session in it clones its repo there, as `--clone` does. `--repo` takes a
+repo id or a checkout on this machine, whose `origin` is what gets cloned.
+If anything fails while a sandbox is being set up, it is killed before the
+error comes back, so a failed open leaves nothing running.
 
-A sandbox lives for one hour. Each `rx` call, and each command Rove runs
-there, extends it to one hour from that moment. E2B's Hobby plan caps a
-sandbox at one hour; Pro allows 24. A sandbox that ran out is gone with its
-worktree: the session's machine then reads as offline.
+A sandbox closes, and stops billing, when:
 
-Rove needs an E2B key, `E2B_API_KEY`, from the environment or from a line in
-`~/.env`. Without one, `add --sandbox` fails with `E2B_UNAVAILABLE`, and the
-web composer lists **E2B sandbox · set E2B_API_KEY** greyed out. With one,
-the composer's machine chip offers **E2B sandbox**: it starts the session in
-a new sandbox for the workspace picked here. A sandbox's own `e2b-…` machine
-is not listed in that chip, so a second session cannot land in a sandbox
-that the first session's delete would kill.
+- the last session using it is deleted. Deleting one session while another
+  still works there leaves it running;
+- it sits for an hour without a command. Each `rx` call, and each command
+  Rove runs there, extends it to one hour from that moment. E2B's Hobby plan
+  caps a sandbox at one hour; Pro allows 24. One that ran out is gone with
+  its worktrees, and Rove forgets its machine the next time it lists
+  sandboxes;
+- you close it: **[ close sandbox ]** in the Machines dialog,
+  `rove machine sandbox close <alias>`, or `rove machine remove <alias>`.
+  Whatever its sessions left there is gone.
+
+`rove machine sandbox list` shows the sandboxes that are running.
 
 Instead of `ssh`, Rove reaches a sandbox through
 `rove machine sandbox-exec <sandbox id> <command>`, which runs the command
@@ -535,10 +568,9 @@ through E2B's API with stdin, stdout and the exit code passed through
 (`-t` gives it a terminal). The machine's daemon and PTY sockets are relayed
 over it, as for a Windows machine.
 
-Not there yet: pausing or snapshotting a sandbox, several sessions in one
-sandbox, other sandbox providers, `rove machine mcp` (it forwards ports with
-`ssh -O forward`), and the TUI's new-session dialog (it has no machine
-picker).
+Not there yet: pausing or snapshotting a sandbox, other sandbox providers,
+`rove machine mcp` (it forwards ports with `ssh -O forward`), and the TUI's
+new-session dialog (it has no machine picker).
 
 ## A Windows machine
 
@@ -610,6 +642,7 @@ forwarding.
 | `<home>/.rove/machines/<alias>/pty.sock` | Local end of the forwarded PTY-host socket |
 | `<home>/.rove/machines/<alias>/cm` | The shared SSH connection (ControlMaster) |
 | `<home>/.rove/machines/<alias>/exec` | For an E2B sandbox machine: the script Rove runs in place of `ssh` |
+| `<home>/.rove/e2b.json` | The saved E2B key and your answer about passing GitHub login into sandboxes (mode 0600) |
 
 Under a deeply-nested home these move to a short `$TMPDIR/rove-m-…` directory:
 a unix socket path cannot exceed ~104 bytes, and `<home>/.rove/machines/…`

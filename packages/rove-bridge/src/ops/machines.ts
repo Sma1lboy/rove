@@ -1,6 +1,14 @@
 import type { MachineReason, MachineStatus } from "@sma1lboy/rove-client/machines/hub.ts"
 import { listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
-import { e2bApiKey } from "@sma1lboy/rove-core/machines/sandbox.ts"
+import {
+  createSandboxMachine,
+  disposeSandboxMachine,
+  e2bApiKey,
+  e2bStatus,
+  pruneSandboxMachines,
+  saveE2bKey,
+  setE2bGithub,
+} from "@sma1lboy/rove-core/machines/sandbox.ts"
 import { CURRENT_VERSION, isNewerSemver } from "@sma1lboy/rove-core/version.ts"
 import { BridgeError } from "../protocol.ts"
 import { flag } from "./args.ts"
@@ -85,6 +93,17 @@ export class MachineStore {
 
 export const machineStore = new MachineStore()
 
+const PRUNE_EVERY_MS = 60_000
+let prunedAt = 0
+
+function pruneSoon(): void {
+  if (Date.now() - prunedAt < PRUNE_EVERY_MS) return
+  prunedAt = Date.now()
+  void pruneSandboxMachines().catch(() => {})
+}
+
+const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+
 export function createMachineOps(store: MachineStore = machineStore): OpTable {
   return {
     "machines.list": {
@@ -93,8 +112,11 @@ export function createMachineOps(store: MachineStore = machineStore): OpTable {
       wraps:
         "MachineFeed.machinesSignal (the daemon's machines channel, as the TUI sidebar shows it), and the sandbox providers with a key here",
       async run() {
+        pruneSoon()
         const boxes = new Set(listMachines().flatMap((m) => (m.sandbox ? [m.alias] : [])))
-        const machines = store.get().map((row) => (boxes.has(row.alias) ? { ...row, sandbox: true } : row))
+        const machines = store
+          .get()
+          .map((row) => (boxes.has(row.alias) ? { ...row, hostLabel: row.alias, sandbox: true } : row))
         return { machines, sandboxes: e2bApiKey() ? ["e2b"] : [] }
       },
     },
@@ -135,6 +157,68 @@ export function createMachineOps(store: MachineStore = machineStore): OpTable {
         if (store.get().find((row) => row.alias === machine)?.state !== "online") return { engines: [] }
         const out = await attempt(ctx.api.verb<unknown>("engine-list", ["--status"], machine))
         return { engines: out.ok ? engineRows(out.result) : [] }
+      },
+    },
+    "machines.sandboxNew": {
+      kind: "write",
+      destructive: false,
+      wraps:
+        "rove machine sandbox new e2b: opens an E2B sandbox, installs Rove there and registers it as a machine (about 30 s)",
+      async run(args, ctx) {
+        if (args.provider !== "e2b") throw new BridgeError("BAD_ARGS", "provider must be e2b")
+        if (!e2bApiKey()) throw new BridgeError("E2B_UNAVAILABLE", "no E2B key: add one in Settings → Connectors → E2B")
+        try {
+          const entry = await createSandboxMachine({ ...(ctx.progress ? { onProgress: ctx.progress } : {}) })
+          return { alias: entry.alias }
+        } catch (err) {
+          throw new BridgeError("SANDBOX_FAILED", message(err))
+        }
+      },
+    },
+    "machines.sandboxClose": {
+      kind: "write",
+      destructive: true,
+      wraps: "rove machine sandbox close `machine`: kills the sandbox and forgets its machine",
+      async run(args) {
+        const machine = machineOf(args)
+        if (!machine || !listMachines().some((m) => m.alias === machine && m.sandbox))
+          throw new BridgeError("BAD_ARGS", "machine must name a sandbox machine")
+        await disposeSandboxMachine(machine)
+        return { ok: true }
+      },
+    },
+    "e2b.status": {
+      kind: "read",
+      destructive: false,
+      wraps:
+        "where this machine's E2B key comes from (env, saved, dotenv or none) and whether new sandboxes get its GitHub login",
+      async run() {
+        return e2bStatus()
+      },
+    },
+    "e2b.connect": {
+      kind: "write",
+      destructive: false,
+      wraps: "rove machine sandbox login e2b: checks `apiKey` with E2B, then saves it for this user only (0600)",
+      async run(args) {
+        if (typeof args.apiKey !== "string") throw new BridgeError("BAD_ARGS", "apiKey must be a string")
+        try {
+          await saveE2bKey(args.apiKey)
+        } catch (err) {
+          throw new BridgeError("E2B_KEY_REJECTED", message(err))
+        }
+        return e2bStatus()
+      },
+    },
+    "e2b.github": {
+      kind: "write",
+      destructive: false,
+      wraps:
+        "rove machine sandbox github allow|deny: whether new sandboxes get this machine's `gh auth token` as GH_TOKEN",
+      async run(args) {
+        if (typeof args.allow !== "boolean") throw new BridgeError("BAD_ARGS", "allow must be true or false")
+        setE2bGithub(args.allow)
+        return e2bStatus()
       },
     },
   }

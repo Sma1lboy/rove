@@ -2,15 +2,16 @@ import { useEffect, useState } from "react"
 import type { Probe } from "./connectors-github.ts"
 import type { AppModel } from "./model.ts"
 import { requestRemembered } from "./remembered.ts"
+import type { E2bStatus } from "./settings-e2b-connector.tsx"
 
-export const CONNECTORS = ["github", "phone", "chat"] as const
+export const CONNECTORS = ["github", "phone", "chat", "e2b"] as const
 export type ConnectorId = (typeof CONNECTORS)[number]
 
 export type ConnectorState = Readonly<Record<ConnectorId, boolean | null>>
 
 export async function readConnectors(model: AppModel): Promise<ConnectorState> {
   const { client } = model
-  const [github, phone, chat] = await Promise.all([
+  const [github, phone, chat, e2b] = await Promise.all([
     requestRemembered<Probe>(client, "github.status", {}).then(
       (probe) => (probe.status ? probe.status.account !== null : null),
       () => null,
@@ -23,8 +24,12 @@ export async function readConnectors(model: AppModel): Promise<ConnectorState> {
       (reply) => (reply.connectors.length > 0 ? reply.connectors.some((row) => row.connected) : null),
       () => null,
     ),
+    client.request<E2bStatus>("e2b.status").then(
+      (reply) => reply.key !== null,
+      () => null,
+    ),
   ])
-  return { github, phone, chat }
+  return { github, phone, chat, e2b }
 }
 
 export function useConnectors(model: AppModel, refresh: unknown): ConnectorState | null {

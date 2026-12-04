@@ -296,6 +296,10 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: t("settings.connectors.githubDescription"),
       keywords: ["github", "gh", "git", "pr", "ssh", "machines", "account", "账号"],
     }),
+    item("connectors", "connectors.e2b", "E2B", {
+      hint: t("settings.connectors.e2bHint"),
+      keywords: ["e2b", "sandbox", "cloud", "api key", "沙箱", "云"],
+    }),
     item("connectors", "connectors.chat", t("settings.connectors.chat"), {
       hint: t("settings.connectors.chatHint"),
       keywords: ["chat", "wechat", "weixin", "lark", "feishu", "bot", "微信", "飞书", "聊天"],

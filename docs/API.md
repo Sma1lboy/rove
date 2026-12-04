@@ -951,10 +951,15 @@ edits (`set-vendor`, `rename`,
   `--isolate-in`, `--worktree-only`, `--tier` and a second `--repo`
   (`CONFLICTING_FLAGS`).
 
-  `--sandbox e2b` starts a new E2B cloud sandbox, installs Rove in it,
-  registers it as machine `e2b-<id>` and then does what `--workspace-on`
-  does there with `--clone`. Deleting the task kills the sandbox. It needs
-  `E2B_API_KEY` (environment or `~/.env`), else `E2B_UNAVAILABLE`, and
+  `--sandbox e2b` opens a new E2B cloud sandbox (as `rove machine sandbox
+  new e2b` does), installs Rove in it, registers it as machine `e2b-<id>`
+  and then does what `--workspace-on` does there with `--clone`. Other
+  tasks can use the same sandbox with `--workspace-on e2b-<id>`; it closes
+  when the last task on it is deleted, after an hour without a command, or
+  by `rove machine sandbox close`. A private repo clones there only after
+  `rove machine sandbox github allow`. It needs an E2B key (`rove machine
+  sandbox login e2b`, Settings → Connectors → E2B, or `E2B_API_KEY`), else
+  `E2B_UNAVAILABLE`, and
   conflicts with `--workspace-on`, `--no-worktree` and whatever
   `--workspace-on` conflicts with (`CONFLICTING_FLAGS`), checked before any
   sandbox starts. See [An E2B sandbox](./MACHINES.md#an-e2b-sandbox).

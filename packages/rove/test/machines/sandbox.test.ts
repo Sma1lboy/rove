@@ -1,28 +1,59 @@
 import { spawnSync } from "node:child_process"
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
 import { type MachineConfig, addMachine, getMachine, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { rxScript } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
-import { createSandboxMachine, disposeSandboxMachine } from "@sma1lboy/rove-core/machines/sandbox.ts"
+import {
+  createSandboxMachine,
+  disposeSandboxMachine,
+  e2bApiKey,
+  saveE2bKey,
+  setE2bGithub,
+} from "@sma1lboy/rove-core/machines/sandbox.ts"
 import { machineSshArgs, sandboxExecShim } from "@sma1lboy/rove-core/machines/ssh-args.ts"
+import { closeSandboxIfUnused } from "@sma1lboy/rove-core/orchestrator/workspace/remote.ts"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const killed = vi.hoisted(() => [] as string[])
+const created = vi.hoisted(() => [] as { envs?: Record<string, string> }[])
+const remote = vi.hoisted(() => ({ tasks: [] as unknown[], running: [] as string[] }))
+
+vi.mock("@sma1lboy/rove-core/machines/forward.ts", () => ({
+  requireMachine: (alias: string) => ({ alias }),
+  forwardVerb: async () => ({ ok: true, result: { tasks: remote.tasks } }),
+}))
 
 vi.mock("e2b", () => ({
   Sandbox: {
-    create: async () => ({
-      sandboxId: "sbfailing0001",
-      commands: {
-        run: async () => {
-          throw new Error("npm: network down")
+    list: ({ apiKey }: { apiKey: string }) => {
+      let done = false
+      return {
+        get hasNext() {
+          return !done
         },
-      },
-      kill: async () => {
-        killed.push("sbfailing0001")
-      },
-    }),
+        nextItems: async () => {
+          done = true
+          if (apiKey !== "good-key" && apiKey !== "test-key") throw new Error(`401: bad key ${apiKey}`)
+          return remote.running.map((sandboxId) => ({ sandboxId }))
+        },
+      }
+    },
+    create: async (opts: { envs?: Record<string, string> }) => {
+      created.push(opts)
+      return {
+        sandboxId: "sbfailing0001",
+        commands: {
+          run: async () => {
+            throw new Error("npm: network down")
+          },
+        },
+        kill: async () => {
+          killed.push("sbfailing0001")
+        },
+      }
+    },
     kill: async (id: string) => {
       killed.push(id)
       return true
@@ -38,6 +69,9 @@ const sandboxMachine = (id: string): MachineConfig => ({
 
 beforeEach(() => {
   killed.length = 0
+  created.length = 0
+  remote.tasks = []
+  remote.running = []
   process.env.E2B_API_KEY = "test-key"
 })
 
@@ -69,5 +103,38 @@ describe("an E2B sandbox as a machine", () => {
     await disposeSandboxMachine("e2b-gone")
     expect(killed).toEqual(["sbgone"])
     expect(getMachine("e2b-gone")).toBeNull()
+  })
+
+  test("a sandbox stays while another session still uses it, and closes with the last one", async () => {
+    addMachine("e2b-shared", sandboxMachine("sbshared"))
+    remote.running = ["sbshared"]
+    remote.tasks = [{ id: "other-session" }]
+    await closeSandboxIfUnused("e2b-shared")
+    expect(killed).toEqual([])
+    remote.tasks = []
+    await closeSandboxIfUnused("e2b-shared")
+    expect(killed).toEqual(["sbshared"])
+    expect(getMachine("e2b-shared")).toBeNull()
+  })
+
+  test("a new sandbox gets no GitHub token until the user allows it", async () => {
+    setE2bGithub(false)
+    await expect(createSandboxMachine({})).rejects.toThrow()
+    expect(created[0]?.envs?.GH_TOKEN).toBeUndefined()
+  })
+})
+
+describe("connecting E2B", () => {
+  test("a key E2B accepts is saved readable only by this user; a rejected one is not saved or echoed", async () => {
+    vi.stubEnv("E2B_API_KEY", "")
+    const rejected = await saveE2bKey("wrong-key").catch((err: Error) => err)
+    expect(rejected?.message).toMatch(/did not accept/)
+    expect(rejected?.message).not.toContain("wrong-key")
+    expect(e2bApiKey()).not.toBe("wrong-key")
+    await saveE2bKey(" good-key ")
+    const file = join(roveStateDir(), "e2b.json")
+    expect(statSync(file).mode & 0o777).toBe(0o600)
+    expect(JSON.parse(readFileSync(file, "utf8")).apiKey).toBe("good-key")
+    expect(e2bApiKey()).toBe("good-key")
   })
 })

@@ -50,7 +50,7 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
         type: "enum",
         values: ["e2b"],
         description:
-          "Start a fresh E2B cloud sandbox for this task and use it as --workspace-on does a machine: Rove is installed in it (about 20 s), it is registered as machine `e2b-<id>`, the repo is cloned there (--clone: --repo is the repo id or a checkout here, and a private repo needs this machine's `gh` signed in, whose token is passed into the sandbox), and the agent runs here. Deleting the task kills the sandbox and forgets the machine. The sandbox lives 1 hour, extended to 1 hour from each `rx` call. Needs E2B_API_KEY (environment or ~/.env): E2B_UNAVAILABLE otherwise. Conflicts with --workspace-on, --machine and what --workspace-on conflicts with (CONFLICTING_FLAGS).",
+          "Open a new E2B cloud sandbox and run this task there, as --workspace-on does on a machine: Rove is installed in it (about 20 s), it is registered as machine `e2b-<id>`, the repo is cloned there (--clone: --repo is the repo id or a checkout here), and the agent runs here. A shortcut for `rove machine sandbox new e2b` then --workspace-on: other tasks can use the same sandbox with --workspace-on e2b-<id>, and it closes when the last task on it is deleted, or after 1 hour without an `rx` call. A private repo clones only if you allowed passing this machine's `gh` token into sandboxes (`rove machine sandbox github allow`). Needs an E2B key (`rove machine sandbox login e2b`, or E2B_API_KEY): E2B_UNAVAILABLE otherwise. Conflicts with --workspace-on, --machine and what --workspace-on conflicts with (CONFLICTING_FLAGS).",
       },
       {
         name: "engine-there",

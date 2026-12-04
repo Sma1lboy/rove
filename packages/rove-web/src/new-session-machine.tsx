@@ -4,7 +4,7 @@ import { IconDeviceDesktop } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { BridgeRequestError } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
-import { type MachineRow, machineLabel, useMachines } from "./machines-view.tsx"
+import { type MachineRow, e2bReady, machineLabel, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { ChipPopover, ChoiceMenu, SearchList } from "./new-session-menus.tsx"
 import {
@@ -19,6 +19,7 @@ import {
 } from "./new-session-remote.ts"
 import type { ProbeResult } from "./new-task-dialog.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
+import { openConnectors } from "./settings-view.tsx"
 import { tc } from "./tui-copy.ts"
 import { Button } from "./ui/button.tsx"
 import { CHIP_WORD, EMPTY_NOTE, ICON, NOTE } from "./ui/composer.ts"
@@ -34,6 +35,7 @@ export const LOCAL = "local"
 
 export const AUTO = "auto"
 export const SANDBOX = "sandbox:e2b"
+const CONNECT_E2B = "sandbox:connect"
 const AUTO_KEY = "rove.newSession.autoMachine"
 
 function storedAuto(): boolean {
@@ -126,7 +128,7 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
   const [machine, setMachine] = useState(seed.machine ?? "")
   const [auto, setAuto] = useState(() => !seed.machine && storedAuto())
   const [sandbox, setSandbox] = useState(false)
-  const e2b = lastReply<{ sandboxes?: string[] }>(model, "machines.list")?.sandboxes?.includes("e2b") === true
+  const e2b = e2bReady(model)
   const remoteList = useRemoteRepos(model, machine)
   const [engineThere, setEngineThere] = useState(false)
   const shown = useEnginesOn(model, engineThere ? machine : "", choice)
@@ -227,21 +229,24 @@ export function remoteEmpty(machine: string, list: RemoteRepos): string {
   return list.loaded ? t("newSession.remoteNone", { machine }) : t("newSession.remoteLoading", { machine })
 }
 
-export function MachineChip(props: {
-  machines: readonly MachineRow[]
-  e2b: boolean
-  value: string
+export function MachineChip({
+  model,
+  at,
+  onPick,
+}: {
+  model: AppModel
+  at: { readonly machines: readonly MachineRow[]; readonly e2b: boolean; readonly picked: string }
   onPick: (alias: string) => void
 }) {
   const words = (useLocale() === "zh" ? tasksZh : tasksEn).machine
-  const row = props.machines.find((m) => m.alias === props.value)
+  const row = at.machines.find((m) => m.alias === at.picked)
   const name =
-    props.value === AUTO
+    at.picked === AUTO
       ? t("newSession.machineAuto")
-      : props.value === SANDBOX
+      : at.picked === SANDBOX
         ? t("newSession.machineE2b")
-        : props.value
-          ? row?.hostLabel || props.value
+        : at.picked
+          ? row?.hostLabel || at.picked
           : t("newSession.thisMachine")
   return (
     <ChipPopover
@@ -260,30 +265,27 @@ export function MachineChip(props: {
           options={[
             { id: AUTO, label: t("newSession.machineAuto") },
             { id: "", label: t("newSession.thisMachine") },
-            ...props.machines
-              .filter((m) => !m.sandbox)
-              .map((m) => ({
-                id: m.alias,
-                label: machineLabel(m, words),
-                disabled: m.state !== "online",
-              })),
-            {
-              id: SANDBOX,
-              label: t(props.e2b ? "newSession.machineE2b" : "newSession.machineE2bOff"),
-              disabled: !props.e2b,
-            },
+            ...[...at.machines.filter((m) => !m.sandbox), ...at.machines.filter((m) => m.sandbox)].map((m) => ({
+              id: m.alias,
+              label: machineLabel(m.sandbox ? { ...m, version: null } : m, words),
+              disabled: m.state !== "online",
+            })),
+            at.e2b
+              ? { id: SANDBOX, label: t("newSession.machineE2b") }
+              : { id: CONNECT_E2B, label: t("newSession.machineE2bOff") },
           ]}
           footer={
-            props.value === AUTO || props.value === SANDBOX ? (
+            at.picked === AUTO || at.picked === SANDBOX ? (
               <p className={`${EMPTY_NOTE} text-muted`}>
-                {t(props.value === AUTO ? "newSession.machineAutoNote" : "newSession.machineE2bNote")}
+                {t(at.picked === AUTO ? "newSession.machineAutoNote" : "newSession.machineE2bNote")}
               </p>
             ) : null
           }
-          value={props.value}
+          value={at.picked}
           digits
           onPick={(id) => {
-            props.onPick(id)
+            if (id === CONNECT_E2B) openConnectors(model, "e2b")
+            else onPick(id)
             close()
           }}
         />
