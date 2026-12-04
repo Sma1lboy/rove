@@ -38,7 +38,7 @@ export async function countLiveEngineSessions(
       .replace(/^-/, "")
       .replace(/\.exe$/, "")
     if (["sh", "bash", "zsh", "fish", "dash", "ash", "ksh", "mksh"].includes(executable)) {
-      return /^\S+\s+-[a-zA-Z]*c\b/.test(root.args)
+      return s.launchRunning === true || /^\S+\s+-[a-zA-Z]*c\b/.test(root.args)
     }
     return true
   }).length

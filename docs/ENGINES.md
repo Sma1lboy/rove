@@ -324,10 +324,18 @@ Codex print the resume command as they quit), or press F5 in the TUI to
 relaunch the tab. A crash, a kill, or a non-zero exit still gets the banner
 and the actions above.
 
-The launch command runs through your interactive login shell (`-ilc`), so a
-command that is a shell function or alias, such as `claudecpa`, works the
-same on the first launch and on every relaunch. When `$SHELL` is unset, every
-Rove process falls back to the same shell (zsh when installed, else bash).
+The launch command runs inside your interactive login shell, so a command
+that is a shell function or alias, such as `claudecpa`, works the same on the
+first launch and on every relaunch. When `$SHELL` is unset, every Rove process
+falls back to the same shell (zsh when installed, else bash).
+
+The engine is a job of that shell, as it would be in any terminal. Ctrl+Z
+suspends it and gives you the prompt; `fg` brings it back. On macOS and Linux
+with zsh, bash, sh, dash or ksh, Rove starts the shell and has it source the
+launch script, so the line ` . '<tmpdir>/rove-launch-<id>.sh'` can show up in
+your shell history. On Windows, with fish, and in a sandboxed workspace the
+launch still runs as a one-shot `-ilc` command, and a suspended engine there
+has no prompt to return to.
 
 ## Activity badges
 

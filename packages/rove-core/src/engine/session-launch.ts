@@ -5,6 +5,7 @@ import { quoteShellArg, quoteShellArgv } from "@sma1lboy/rove-core/lib/shell-com
 import { isRemoteWorkspace, remoteBinDir } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { toPosixPath } from "@sma1lboy/rove-daemon/daemon/platform-shell"
+import { SHELL_SESSION_MARK } from "@sma1lboy/rove-daemon/daemon/pty-shell-session"
 import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree"
 import { readFieldNotes } from "../state/field-notes.ts"
 import { type PromptDeliveryIntent, resolveEngineLaunchInit } from "../state/repo-init.ts"
@@ -13,6 +14,7 @@ import { exposedRepos, multiRepoNote, repoEnv } from "./multi-repo-launch.ts"
 import { withWorktreeProtocol } from "./worktree-protocol.ts"
 
 export const SIGINT_GUARD = "trap ':' INT; "
+const SIGINT_UNGUARD = `[ -n "$__rove_shell_session" ] && trap - INT`
 
 export function initMarkerSaysFinished(markerPath: string): boolean {
   try {
@@ -28,7 +30,8 @@ export function keepAlive(command: string): string {
   const banner = "\\n  ⚠ Engine exited (code %s). Check Settings → Engines and fix the launch command.\\n\\n"
   const note =
     "\\n\\033[2m  Engine ended. This tab is a shell in the same folder now; run the engine again to continue.\\033[0m\\n\\n"
-  return `${command}; __rc=$?; if [ "$__rc" -ne 0 ]; then printf '${banner}' "$__rc"; else printf '${note}'; fi; exec "\${SHELL:-/bin/sh}"`
+  const suspended = `[ "$__rc" -gt 128 ] && case "$(kill -l "$__rc" 2>/dev/null)" in TSTP|STOP|TTIN|TTOU) true;; *) false;; esac`
+  return `${command}; __rc=$?; if ${suspended}; then :; elif [ "$__rc" -ne 0 ]; then printf '${banner}' "$__rc"; else printf '${note}'; fi; [ -n "$__rove_shell_session" ] || exec "\${SHELL:-/bin/sh}"`
 }
 
 export interface EngineInitLaunch {
@@ -89,7 +92,9 @@ export function engineLaunchLine(engineCommand: string, init?: EngineInitLaunch)
   const markerPath = init?.markerPath && toPosixPath(init.markerPath, init.platform)
   if (!markerPath) {
     const tmpEnv = `__rove_init_env="\${TMPDIR:-/tmp}/rove-init-env.$$"`
-    return SIGINT_GUARD + [tmpEnv, group, restore, `rm -f "$__rove_init_env" 2>/dev/null`, tail].join("\n")
+    return (
+      SIGINT_GUARD + [tmpEnv, group, restore, `rm -f "$__rove_init_env" 2>/dev/null`, SIGINT_UNGUARD, tail].join("\n")
+    )
   }
   const marker = quoteShellArg(markerPath)
   const markerDir = quoteShellArg(markerDirOf(markerPath))
@@ -113,6 +118,7 @@ export function engineLaunchLine(engineCommand: string, init?: EngineInitLaunch)
       "fi",
       "fi",
       restore,
+      SIGINT_UNGUARD,
       tail,
     ].join("\n")
   )
@@ -220,7 +226,7 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
   const identity = `export ROVE_TASK_ID=${taskId} ROVE_TAB_ID=${tabId}${imageExports.join("")}${gatewayExports.join("")}${repoExports.join("")}${rxExport}\n`
   return {
     key: engineSessionKey(input.task.id, input.tabId),
-    command: [input.shell, "-ilc", identity + script],
+    command: [input.shell, "-ilc", SHELL_SESSION_MARK + identity + script],
     ...(pasteFirstMessage ? { firstMessage: pasteFirstMessage } : {}),
     ...(markerPath ? { initMarkerPath: markerPath, initTimeoutMs } : {}),
   }

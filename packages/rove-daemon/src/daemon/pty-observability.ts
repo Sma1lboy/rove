@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs"
 import type { StringDecoder } from "node:string_decoder"
 import type { PtyPeekResult, PtySessionExit } from "./protocol.ts"
 import type { PtyExit } from "./pty-driver.ts"
@@ -8,6 +9,7 @@ export interface PtySessionInfo {
   readonly alive: boolean
   readonly pid: number | null
   readonly command: readonly string[]
+  readonly launchRunning?: boolean
   readonly programStatusEvent?: import("./program-status-event").ProgramStatusEvent
   readonly programStatus?: import("./osc-signals").ProgramStatus
   readonly contexts?: readonly import("./osc-signals").OscContext[]
@@ -25,6 +27,7 @@ export function sessionInfo(s: {
   alive: boolean
   proc: { readonly pid: number } | null
   command: readonly string[]
+  launchFile?: string
   title: string
   programStatusEvent?: import("./program-status-event").ProgramStatusEvent
   oscSignals?: import("./osc-signals").OscSignals
@@ -40,6 +43,7 @@ export function sessionInfo(s: {
     alive: s.alive,
     pid: s.proc?.pid ?? null,
     command: s.command,
+    launchRunning: (s.alive && s.launchFile !== undefined && existsSync(s.launchFile)) || undefined,
     title: s.title,
     programStatusEvent: s.programStatusEvent,
     programStatus: s.oscSignals?.records.get(""),

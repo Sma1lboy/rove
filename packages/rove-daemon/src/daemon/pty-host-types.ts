@@ -45,6 +45,7 @@ export interface PtySessionState {
   cols: number
   rows: number
   command: readonly string[]
+  launchFile?: string
   title: string
   programStatusEvent?: import("./program-status-event").ProgramStatusEvent
   oscSignals?: import("./osc-signals").OscSignals

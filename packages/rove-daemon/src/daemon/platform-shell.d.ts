@@ -19,3 +19,4 @@ export declare function resolveSessionShell(
 ): string
 
 export declare function toPosixPath(filePath: string, platform?: NodeJS.Platform): string
+export declare function isPosixShell(shellPath: string): boolean

@@ -40,6 +40,17 @@ describe("engine exit wrapper", () => {
     expect(run("(exit 3)")).toContain("Engine exited (code 3)")
     expect(run("sh -c 'kill -TERM $$'")).toContain("Engine exited (code 143)")
   })
+
+  test("a suspended engine is not reported as exited", () => {
+    expect(run(`(exit ${128 + os.constants.signals.SIGTSTP})`)).toBe("")
+  })
+
+  test("inside a shell session the engine returns to that shell instead of replacing it", () => {
+    const out = execFileSync("/bin/sh", ["-c", `${engineLaunchLine("(exit 0)")}; echo same-shell`], {
+      env: { ...process.env, SHELL: "/usr/bin/false", __rove_shell_session: "1" },
+    }).toString()
+    expect(out).toContain("same-shell")
+  })
 })
 
 describe("hosted engine session launch", () => {
