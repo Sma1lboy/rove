@@ -37,6 +37,25 @@ before it runs. The setting changes only whether the pending command layer also
 marks controls in place. Both choices use the same prefix, second stroke,
 timeout, pane scope, and cancellation rules.
 
+## Rove Desktop on macOS
+
+In the desktop app on a Mac, every one-press `ctrl+<key>` chord on this page is
+`cmd+<key>` instead: `cmd+e`, `cmd+w`, `cmd+]` / `cmd+[`,
+`cmd+1`…`cmd+9`, `cmd+\`, `cmd+=`, `cmd+pageup` / `cmd+pagedown`, and the same
+modifier in dialogs (`cmd+s`, `cmd+f`, `cmd+a`). `cmd+k` opens search. These
+are unchanged:
+
+- The prefix stays `ctrl+a`, and every prefix sequence works as before.
+- `ctrl+c` still interrupts the engine or copies a selection; `cmd+c` copies.
+- `ctrl+q` does nothing in the desktop app. `cmd+q` quits it.
+- **Close Window** moves to `cmd+shift+w`. The View menu's zoom items have no
+  shortcut, so `cmd+=` stays a split.
+
+Hold Command instead of Ctrl to open the direct-shortcut guide. A ctrl chord
+Rove no longer claims goes to the embedded terminal, so readline's `ctrl+w`
+and `ctrl+e` work there. The terminal TUI, the browser, and the desktop app
+on Linux and Windows keep the ctrl chords.
+
 ## Search actions
 
 Open the command palette with `ctrl+a /`. Type a human-readable action name

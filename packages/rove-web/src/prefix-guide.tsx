@@ -8,6 +8,7 @@ import {
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react"
 import { strokeText } from "./chord.ts"
 import { allCommands, appliesOn, currentSurface, reachability, specificity } from "./commands.ts"
+import { MAC_DESKTOP } from "./desktop-browser.ts"
 import { useLocale } from "./i18n/index.ts"
 import { actionLabel, categoryName, helpText } from "./keymap-text.ts"
 import type { AppModel } from "./model.ts"
@@ -97,7 +98,7 @@ export function PrefixHud({ model }: { model: AppModel }) {
   if (showGuide && state.guide) {
     const direct = state.guide.kind === "direct"
     const options = direct
-      ? directGuideOptions(reachability(model, currentSurface()), prefixKey())
+      ? directGuideOptions(reachability(model, currentSurface()), prefixKey(), MAC_DESKTOP ? "cmd" : "ctrl")
       : prefixOptions(model)
     return (
       <output className={`mono ${PREFIX_GUIDE}`} onMouseDown={(e) => e.preventDefault()}>

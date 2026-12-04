@@ -1,6 +1,7 @@
 import { isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { useEffect, useState } from "react"
 import { BridgeRequestError } from "./bridge.ts"
+import { primaryModifier } from "./desktop-browser.ts"
 import { DialogActions } from "./dialogs.tsx"
 import { deviceHint } from "./key-hints.ts"
 import type { AppModel } from "./model.ts"
@@ -262,7 +263,7 @@ export function AdoptTab({
         void adopt()
       }}
       onKeyDown={(e) => {
-        if (!(e.ctrlKey && !e.shiftKey && !e.metaKey && e.key.toLowerCase() === "a")) return
+        if (!(primaryModifier(e) && !e.shiftKey && e.key.toLowerCase() === "a")) return
         e.preventDefault()
         e.stopPropagation()
         setSelected((now) => (shown.every((w) => now.has(w.path)) ? new Set() : new Set(shown.map((w) => w.path))))
