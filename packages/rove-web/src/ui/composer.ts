@@ -9,10 +9,10 @@ export const HERO =
 export const COMPOSER = "relative mx-auto flex w-full max-w-[104ch] flex-none flex-col gap-2 keyboard:mt-auto"
 export const NOTE = "pointer-events-none absolute bottom-full left-0 mb-2 flex flex-col gap-1"
 export const CARD =
-  "relative flex flex-col gap-2 rounded-md border-hairline border-line bg-surface px-3 py-2.5 focus-within:border-line-active"
+  "relative flex flex-col gap-2 rounded-md border-hairline border-line bg-surface px-3 py-2.5 shadow-popover focus-within:border-line-active"
 export const CARD_ACTIONS = "flex flex-wrap items-center justify-end gap-1.5"
 export const PROMPT = `${GROWS} min-h-[4.5em] w-full bg-transparent text-ink [border:0] [outline:0]`
-export const BAR = "group/bar flex items-center gap-1.5 narrow:order-first"
+export const BAR = "group/bar flex items-center gap-1.5 order-first"
 export const TIGHT_WORD = "group-data-tight/bar:sr-only"
 export const TIGHT_MARK = "hidden group-data-tight/bar:contents"
 export const BAR_GROUP = "flex min-w-0 items-center gap-1.5 narrow:flex-1"
