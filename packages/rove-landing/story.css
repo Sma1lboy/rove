@@ -478,7 +478,7 @@
 
 .looks-head .m-lede{max-width:72ch}
 .looks-tabs{display:flex}
-.looks-tabs .scenes{margin:0 0 16px}
+.looks-tabs .scenes{margin:0 0 16px;justify-content:flex-start}
 .look-frame{position:relative;margin:0;aspect-ratio:16/10;border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:#141413}
 .look-frame.is-wide{aspect-ratio:16/9}
 .look-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left top}
