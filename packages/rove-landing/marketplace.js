@@ -55,34 +55,46 @@
       .map(function (k) { return ROVE_I18N.t('kind.' + k); });
   }
 
-  function metaRow(it) {
-    var parts = kindsOf(it);
+  var PATTERNS = ['ripple', 'scan', 'orbit'];
+  function patternOf(ref) {
+    var n = 0;
+    for (var i = 0; i < ref.length; i++) n += ref.charCodeAt(i);
+    return PATTERNS[n % PATTERNS.length];
+  }
+
+  function capOf(it) {
+    var parts = [];
+    if (it.stars) parts.push('★' + starsOf(it));
     if (it.needs) parts.push(ROVE_I18N.t('mk.needs') + ' ' + it.needs + '+');
-    if (it.pushed) parts.push(relTime(it.pushed));
-    return parts.map(function (p) { return '<span>' + esc(p) + '</span>'; }).join('');
+    return parts.join(' · ');
   }
 
   function card(it) {
     var cmd = 'rove plugin install ' + it.ref;
-    var meta = metaRow(it);
+    var pattern = patternOf(it.ref);
+    var chips = kindsOf(it).map(function (k) {
+      return '<span class="mk-chip"><canvas data-fx data-grid="3" data-pattern="' + pattern + '" aria-hidden="true"></canvas>' + esc(k) + '</span>';
+    }).join('');
     return '<article class="mk-card is-link" data-glow data-ref="' + esc(it.ref) + '">' +
-      '<div class="mk-art"><canvas data-fx data-icon="plug"' + (it.icon ? ' data-img="' + esc(it.icon) + '"' : '') + ' aria-hidden="true"></canvas>' +
-        '<span class="mk-kind' + (it.firstParty ? ' is-own' : '') + '">' + esc(ROVE_I18N.t(it.firstParty ? 'mk.firstParty' : 'mk.community')) + '</span></div>' +
-      '<div class="mk-body">' +
-        '<div class="card-top"><a class="mk-title" href="#' + esc(it.ref) + '">' + esc(it.name) + '</a>' + ratingHtml(it) + '</div>' +
+      '<div class="mk-art">' +
+        '<span class="mk-kind' + (it.firstParty ? ' is-own' : '') + '">' + esc(ROVE_I18N.t(it.firstParty ? 'mk.firstParty' : 'mk.community')) + '</span>' +
+        '<canvas class="mk-dots" data-fx data-pattern="' + pattern + '" data-icon="plug"' + (it.icon ? ' data-img="' + esc(it.icon) + '"' : '') + ' aria-hidden="true"></canvas>' +
+        (chips ? '<div class="mk-chips">' + chips + '</div>' : '') +
         '<p class="card-desc">' + esc(descOf(it)) + '</p>' +
-        (meta ? '<div class="card-meta">' + meta + '</div>' : '') +
         '<button class="card-install" type="button" data-install="' + esc(cmd) + '" title="' + esc(ROVE_I18N.t('mk.copy')) + '">' +
           '<span class="ps" aria-hidden="true">$</span><span class="cmd">' + esc(cmd) + '</span></button>' +
-      '</div></article>';
+      '</div>' +
+      '<div class="mk-foot"><a class="mk-title" href="#' + esc(it.ref) + '">' + esc(it.name) + '</a><span class="mk-cap">' + esc(capOf(it)) + '</span></div>' +
+      '</article>';
   }
 
   function makeCard() {
     return '<a class="mk-card is-make" data-glow href="#make">' +
-      '<div class="mk-art"><canvas data-fx data-icon="spark" aria-hidden="true"></canvas></div>' +
-      '<div class="mk-body"><span class="mk-title">' + esc(ROVE_I18N.t('make.card.t')) + '</span>' +
+      '<div class="mk-art"><canvas class="mk-dots" data-fx data-pattern="orbit" data-icon="spark" aria-hidden="true"></canvas>' +
         '<p class="card-desc">' + esc(ROVE_I18N.t('make.card.d')) + '</p>' +
-        '<span class="mk-go">' + esc(ROVE_I18N.t('make.card.go')) + '</span></div></a>';
+        '<p class="mk-say">' + esc(ROVE_I18N.t('make.e2')) + '</p>' +
+        '<span class="mk-go">' + esc(ROVE_I18N.t('make.card.go')) + '</span></div>' +
+      '<div class="mk-foot"><span class="mk-title">' + esc(ROVE_I18N.t('make.card.t')) + '</span></div></a>';
   }
 
   var painted = false;

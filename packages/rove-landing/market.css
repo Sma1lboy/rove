@@ -1,6 +1,6 @@
-/* The market pages (/plugins, /themes). Cards keep the page's paper; only a card's art is dark,
-   because the art stands for the app, as the home page's demo window does. Motion is the
-   particle canvas (market-fx.js) and a border glow that follows the pointer. */
+/* The market pages (/plugins, /themes). A card is a paper panel set in a grey shell with a caption
+   strip under it. The panel's art is a dot matrix (market-fx.js): the mod's own icon lit on a grid
+   of faint dots that a slow pattern runs through, and the dots under the pointer swell. */
 
 .mk-hero{grid-template-columns:minmax(0,1fr) minmax(0,.9fr);align-items:center;gap:32px;padding:40px 0 8px}
 .mk-hero h1{max-width:none}
@@ -9,13 +9,13 @@
 
 .mk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
 .mk-card{
-  position:relative;isolation:isolate;display:flex;flex-direction:column;min-width:0;overflow:hidden;
-  border:var(--hair) solid var(--rule);border-radius:14px;background:var(--paper);
+  position:relative;isolation:isolate;display:flex;flex-direction:column;min-width:0;padding:4px;
+  border:var(--hair) solid var(--rule);border-radius:20px;background:var(--paper-2);color:inherit;text-decoration:none;
   transition:transform .25s var(--ease),box-shadow .25s var(--ease);
 }
 .mk-card.is-link{cursor:pointer}
 .mk-card::before{
-  content:"";position:absolute;inset:0;z-index:2;padding:1px;border-radius:inherit;pointer-events:none;opacity:0;
+  content:"";position:absolute;inset:-1px;z-index:2;padding:1px;border-radius:inherit;pointer-events:none;opacity:0;
   background:radial-gradient(280px circle at var(--gx,-400px) var(--gy,-400px),var(--accent),transparent 70%);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
   mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
@@ -24,30 +24,35 @@
 .mk-card:hover{transform:translateY(-2px);box-shadow:0 24px 48px -32px rgb(15 17 19 / .5)}
 .mk-card:hover::before{opacity:1}
 
-.mk-art{position:relative;display:block;flex:none;width:100%;height:200px;padding:0;border:0;overflow:hidden;background:#141413;--fx-ink:#CC785C;--fx-dim:#75706A}
-.mk-art::after{
-  content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s var(--ease);
-  background:radial-gradient(260px circle at var(--gx,-400px) var(--gy,-400px),rgb(204 120 92 / .2),transparent 70%);
+.mk-art{
+  position:relative;display:flex;flex-direction:column;align-items:center;flex:1 1 auto;gap:14px;min-width:0;
+  padding:36px 20px 20px;border:0;border-radius:16px;overflow:hidden;background:var(--paper);
+  --fx-ink:var(--accent);--fx-dim:var(--ink-3);
 }
-.mk-card:hover .mk-art::after{opacity:1}
-.mk-art canvas{position:absolute;inset:0;width:100%;height:100%}
+.mk-dots{display:block;flex:none;width:150px;height:150px}
 .mk-kind{
-  position:absolute;left:12px;top:12px;z-index:1;padding:2px 8px;border:1px solid #3A3835;border-radius:6px;
-  background:#1D1D1B;color:#A9A39A;font-family:var(--font-mono);font-size:var(--fs-s);
+  position:absolute;left:12px;top:12px;padding:1px 8px;border:var(--hair) solid var(--rule);border-radius:999px;
+  color:var(--ink-3);font-family:var(--font-mono);font-size:12px;
 }
-.mk-kind.is-own{border-color:#CC785C;color:#E7A88F}
-
-.mk-body{display:flex;flex-direction:column;flex:1 1 auto;gap:8px;min-width:0;padding:16px 20px 20px}
-.mk-body p{margin:0}
-.mk-title{flex:1 1 auto;min-width:0;font-size:var(--fs-m);font-weight:600;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
-.mk-title.is-ref{font-family:var(--font-mono);font-weight:500}
-.mk-title .owner{color:var(--ink-3);font-weight:400}
+.mk-kind.is-own{border-color:var(--accent-line);color:var(--accent-text)}
+.mk-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.mk-chip{
+  display:inline-flex;align-items:center;gap:6px;padding:2px 10px 2px 8px;border-radius:999px;
+  background:var(--paper-2);font-size:var(--fs-s);color:var(--ink-2);
+}
+.mk-chip canvas{width:12px;height:12px;--fx-dim:var(--accent)}
+.mk-art .card-desc{flex:1 1 auto;max-width:34ch;margin:0;text-align:center;color:var(--ink-2)}
+.mk-art .card-install{width:100%}
+.mk-go{font-size:var(--fs-s);color:var(--accent-text)}
+.mk-foot{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 14px 8px}
+.mk-title{min-width:0;font-size:var(--fs-m);font-weight:500;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
 .mk-card:hover .mk-title{color:var(--accent-text)}
-.mk-body .card-install{margin-top:auto}
-.mk-go{margin-top:auto;font-size:var(--fs-s);color:var(--accent-text)}
-.mk-card.is-make{border-style:dashed;color:inherit;text-decoration:none}
-.mk-card.is-make .card-desc{flex:1 1 auto;color:var(--ink-2)}
-.mk-skel{height:320px;border-radius:14px;background:var(--paper-2)}
+.mk-cap{flex:none;font-family:var(--font-mono);font-size:12px;color:var(--ink-3)}
+.mk-card.is-make{border-style:dashed}
+.mk-skel{height:400px;border-radius:20px;background:var(--paper-2)}
+
+.mk-body{display:flex;flex-direction:column;flex:1 1 auto;gap:10px;min-width:0;padding:14px 16px 16px}
+.mk-body p{margin:0}
 
 .mk-say{
   display:flex;gap:10px;margin:0;padding:10px 14px;border:var(--hair) solid var(--rule);border-radius:var(--radius);
@@ -58,12 +63,11 @@
 .mk-says>span{font-size:var(--fs-s);color:var(--ink-3)}
 
 .look-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:24px}
-.look-art{height:auto;aspect-ratio:16/10;cursor:zoom-in}
+.look-art{display:block;flex:none;width:100%;aspect-ratio:16/10;padding:0;background:#141413;cursor:zoom-in}
 .look-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left top;transition:transform .5s var(--ease)}
 .mk-card:hover .look-art img{transform:scale(1.03)}
 .look-card .tc-name{margin:0}
 .look-card .mk-say,.look-card .tc-cmd{margin-top:auto}
-.look-card .mk-body{gap:10px}
 .mk-tag{align-self:flex-start;padding:1px 8px;border:var(--hair) solid var(--accent-line);border-radius:6px;font-size:var(--fs-s);color:var(--accent-text)}
 #zoom{max-width:min(96vw,1440px);padding:0;border:var(--hair) solid var(--rule);border-radius:14px;overflow:hidden;background:#141413;cursor:zoom-out}
 #zoom::backdrop{background:rgb(8 8 10 / .72)}
@@ -84,4 +88,4 @@
 }
 .look-card .tc-note{margin:0}
 .look-card .sw span{height:6px}
-.mk-card.is-make .mk-title{flex:none}
+.mk-art .mk-say{width:100%;text-align:left}
