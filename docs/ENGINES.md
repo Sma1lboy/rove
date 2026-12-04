@@ -535,9 +535,15 @@ previous one stopped. That sentence is how you check the handoff landed.
 
 Handoffs work in every direction between the four built-ins. The receiving
 agent is handed the previous transcript's *path* and reads it in whatever
-format it finds, so no format ever has to be converted. Only a **custom**
-engine can't be a handoff source (Rove doesn't know its session store); that
-case is refused with a reason. A handoff *to* a custom engine works fine.
+format it finds, so no format ever has to be converted. An engine whose
+history Rove can read but whose transcript has no file path (Bob) hands over
+its latest turns inline instead. A **custom** engine has no session store Rove
+knows: in the web and desktop app it hands over the end of its terminal screen,
+while the TUI refuses with a reason. A handoff *to* a custom engine works fine.
+
+In the web and desktop app, **Continue in another engine…** sits on the first
+level of a tab's right-click menu (long-press on a phone) and of a session's
+menu. It opens on a different engine than the one being left.
 
 ## Custom engines
 

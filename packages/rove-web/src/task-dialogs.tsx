@@ -9,6 +9,7 @@ import { termFor } from "./term-control.ts"
 
 export interface EngineRow extends ComposerEngine {
   readonly name: string
+  readonly protocol?: string
 }
 
 export interface EngineChoice {
@@ -34,12 +35,12 @@ function saveEngines(engines: readonly EngineRow[]): void {
   } catch {}
 }
 
-export function useEngineChoice(model: AppModel, wanted?: string): EngineChoice {
+export function useEngineChoice(model: AppModel, wanted?: string, avoidProtocol?: string): EngineChoice {
   type Reply = { engines: EngineRow[]; preferred?: string }
   const [seed] = useState(() => {
     const last = lastReply<Reply>(model, "engines.list") ?? savedEngines()
     const offered = last ? offeredEngines(last.engines) : []
-    return { offered, engine: last ? defaultEngineId(offered, wanted ?? last.preferred) : "" }
+    return { offered, engine: last ? pickEngine(offered, wanted ?? last.preferred, avoidProtocol) : "" }
   })
   const [engines, setEngines] = useState<readonly EngineRow[]>(seed.offered)
   const [engine, setEngine] = useState(seed.engine)
@@ -51,12 +52,17 @@ export function useEngineChoice(model: AppModel, wanted?: string): EngineChoice 
           saveEngines(res.engines)
           const offered = offeredEngines(res.engines)
           setEngines(offered)
-          setEngine(defaultEngineId(offered, wanted ?? res.preferred))
+          setEngine(pickEngine(offered, wanted ?? res.preferred, avoidProtocol))
         })
         .catch(() => {})
     })
   }, [model])
   return { engines, engine, setEngine }
+}
+
+function pickEngine(offered: readonly EngineRow[], preferred?: string, avoidProtocol?: string): string {
+  const others = avoidProtocol ? offered.filter((e) => e.protocol !== avoidProtocol && e.ready !== false) : []
+  return defaultEngineId(others.length > 0 ? others : offered, preferred)
 }
 
 export function EnginePicker(props: {

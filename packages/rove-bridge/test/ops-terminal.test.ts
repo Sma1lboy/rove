@@ -257,6 +257,17 @@ describe("tab.handoff", () => {
       run("tab.handoff", { taskId: TASK, tabId: "tab-1" }, {}, { "get-task": { task: { id: TASK } } }),
     ).rejects.toThrow("no worktree")
   })
+
+  test("an engine with no readable session hands over the end of its terminal screen", async () => {
+    const { result } = await run(
+      "tab.handoff",
+      { taskId: TASK, tabId: "tab-1" },
+      { planHandoff: async () => ({ kind: "no-session" }) },
+      { ...reply, "read-output": { terminal: { tail: ["$ make", "tests passed, deploy next"] } } },
+    )
+    expect(result).toMatchObject({ kind: "handoff" })
+    expect((result as { prompt: string }).prompt).toContain("tests passed, deploy next")
+  })
 })
 
 describe("tab.requestPR", () => {

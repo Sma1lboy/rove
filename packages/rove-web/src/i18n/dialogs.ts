@@ -100,6 +100,7 @@ export const en = {
     prompt: "first message",
     start: "start",
     promptPlaceholder: "optional; empty opens the engine without a message",
+    continueFrom: "Picks up from {engine} · {tab}. The original session stays as it is.",
   },
   newSession: {
     title: "New session",
@@ -328,6 +329,7 @@ export const zh: typeof en = {
     prompt: "第一条消息",
     start: "开始",
     promptPlaceholder: "可选；留空则直接打开引擎，不发消息",
+    continueFrom: "从 {engine} · {tab} 接着做，原会话保持不动。",
   },
   newSession: {
     title: "新会话",

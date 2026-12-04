@@ -176,13 +176,14 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
     ...bound("chat.tab.new"),
     run: () => openNewSessionFor(task),
   })
-  items.push({
-    label: t("menu.continueEngine"),
-    section: "open",
-    rare: true,
-    ...bound("chat.tab.fork"),
-    run: () => dialog.set(<ContinueChatDialog model={model} taskId={task.id} mode="continue" sourceTabId={tab?.id} />),
-  })
+  if (!tab || tab.kind === "engine")
+    items.push({
+      label: t("menu.continueEngine"),
+      section: "open",
+      ...bound("chat.tab.fork"),
+      run: () =>
+        dialog.set(<ContinueChatDialog model={model} taskId={task.id} mode="continue" sourceTabId={tab?.id} />),
+    })
   items.push({
     label: t("menu.newShell"),
     section: "open",

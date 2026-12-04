@@ -30,7 +30,14 @@ export function ContinueChatDialog(props: {
   useLocale()
   const { model, taskId } = props
   const task = model.tasks.get()?.tasks.find((row) => row.id === taskId)
-  const choice = useEngineChoice(model)
+  const tabs = model.tabs.get()[taskId] ?? []
+  const openTabId = model.selection.get().taskId === taskId ? model.selection.get().tabId : null
+  const source = tabs.find((row) => row.id === (props.sourceTabId ?? openTabId ?? "tab-1"))
+  const choice = useEngineChoice(
+    model,
+    undefined,
+    props.mode === "continue" ? (source?.engineProtocol ?? undefined) : undefined,
+  )
   const [prompt, setPrompt] = useState("")
   const grow = useGrow(prompt)
   const [attempts, setAttempts] = useState("1")
@@ -136,6 +143,11 @@ export function ContinueChatDialog(props: {
           void attach(Array.from(e.dataTransfer.files))
         }}
       >
+        {!fork && source?.engineName && !sourceDead() && (
+          <p className={`m-0 ${HINT}`}>
+            {t("newChat.continueFrom", { engine: source.engineName, tab: source.title ?? source.id })}
+          </p>
+        )}
         <div className={FIELD}>
           <span className={`${FIELD_LABEL}`}>{tc("terminal", "tab.engineLabel")}</span>
           <EnginePicker engines={choice.engines} value={pick} onChange={choice.setEngine} />
