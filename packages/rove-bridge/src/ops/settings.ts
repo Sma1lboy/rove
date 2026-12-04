@@ -133,6 +133,7 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
             id: p.id,
             name: p.name,
             description: p.description,
+            icon: p.icon,
             version: p.version,
             enabled: p.enabled,
             linked: p.linked,

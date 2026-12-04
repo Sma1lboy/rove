@@ -194,6 +194,7 @@ describe("plugins and feedback", () => {
       id: "notes",
       name: "Notes",
       description: "Keeps notes",
+      icon: "",
       version: "1.0.0",
       enabled: true,
       linked: true,
