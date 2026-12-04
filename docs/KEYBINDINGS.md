@@ -52,6 +52,13 @@ are unchanged:
 - **Close Window** moves to `cmd+shift+w`. The View menu's zoom items have no
   shortcut, so `cmd+=` stays a split.
 
+Keys you record in Settings follow the same rule. `keybindings.yaml` is shared
+by the desktop app, the web and the terminal, so a one-press key recorded with
+Command in the desktop app is saved as `ctrl+<key>`: the desktop app shows and
+answers to `cmd+<key>`, everything else to `ctrl+<key>`. A `ctrl+<key>` you
+recorded elsewhere becomes `cmd+<key>` in the desktop app. The prefix key and
+the key after it are saved as pressed.
+
 Hold Command instead of Ctrl to open the direct-shortcut guide. A ctrl chord
 Rove no longer claims on macOS goes to the embedded terminal, so readline's
 `ctrl+w` works there (`ctrl+e` is unbound on all platforms and reaches the

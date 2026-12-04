@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test"
 import { RoveKeymap } from "@sma1lboy/rove-client/keys/keybindings-table.ts"
-import { applyMacDesktopKeymap, macDesktopText } from "@sma1lboy/rove-client/keys/mac-desktop-keys.ts"
+import {
+  applyMacDesktopKeymap,
+  macDesktopOverride,
+  macDesktopStoredChord,
+  macDesktopText,
+} from "@sma1lboy/rove-client/keys/mac-desktop-keys.ts"
 
 const macKeymap = () => {
   const rows = RoveKeymap.map((row) => ({ ...row, keys: [...row.keys], hint: row.hint && { ...row.hint } }))
@@ -46,5 +51,34 @@ describe("the macOS desktop keymap", () => {
     )
     expect(macDesktopText("Hold ctrl — release ctrl+c")).toBe("Hold cmd — release ctrl+c")
     expect(macDesktopText("ctrl+q to focus")).toBe("ctrl+q to focus")
+  })
+
+  test("a key recorded with Command is stored as ctrl and shown as Command again", () => {
+    expect(["cmd+g", "cmd+shift+g", "cmd+c", "cmd+q", "ctrl+g", "g"].map(macDesktopStoredChord)).toEqual([
+      "ctrl+g",
+      "ctrl+shift+g",
+      "cmd+c",
+      "cmd+q",
+      "ctrl+g",
+      "g",
+    ])
+    expect(macDesktopOverride({ id: "x", keys: ["ctrl+g"], hint: { keys: "ctrl+g" } })).toEqual({
+      id: "x",
+      keys: ["cmd+g"],
+      hint: { keys: "cmd+g" },
+    })
+  })
+
+  test("a row whose prefix half alone was changed keeps its Command default", () => {
+    const shared = { keys: ["ctrl+p"], hint: { keys: "ctrl+p" } }
+    const mac = { keys: ["cmd+k"], hint: { keys: "cmd+k" } }
+    expect(
+      macDesktopOverride({ id: "palette.open", keys: ["ctrl+p"], prefixKeys: ["y"], hint: shared.hint }, shared, mac),
+    ).toEqual({
+      id: "palette.open",
+      keys: ["cmd+k"],
+      prefixKeys: ["y"],
+      hint: { keys: "cmd+k" },
+    })
   })
 })

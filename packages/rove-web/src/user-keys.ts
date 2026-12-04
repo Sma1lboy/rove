@@ -1,6 +1,6 @@
 import { formatChord } from "@sma1lboy/rove-client/keys/chord-glyphs.ts"
 import { type RoveBinding, RoveKeymap } from "@sma1lboy/rove-client/keys/keybindings-table.ts"
-import { applyMacDesktopKeymap } from "@sma1lboy/rove-client/keys/mac-desktop-keys.ts"
+import { applyMacDesktopKeymap, macDesktopOverride } from "@sma1lboy/rove-client/keys/mac-desktop-keys.ts"
 import { useEffect } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { MAC_DESKTOP } from "./desktop-browser.ts"
@@ -41,16 +41,21 @@ export const DEFAULT_USER_KEYS: UserKeys = {
 
 export const userKeys = createStore<UserKeys>(DEFAULT_USER_KEYS)
 
+const snapshot = () =>
+  new Map(
+    RoveKeymap.map((row) => [
+      row.id,
+      { keys: [...row.keys], prefixKeys: row.prefixKeys && [...row.prefixKeys], hint: row.hint && { ...row.hint } },
+    ]),
+  )
+
+const SHARED = snapshot()
+
 if (MAC_DESKTOP) applyMacDesktopKeymap(RoveKeymap)
 
 type MutableRow = { keys: readonly string[]; prefixKeys?: readonly string[]; hint?: RoveBinding["hint"] }
 
-const DEFAULTS = new Map(
-  RoveKeymap.map((row) => [
-    row.id,
-    { keys: [...row.keys], prefixKeys: row.prefixKeys && [...row.prefixKeys], hint: row.hint && { ...row.hint } },
-  ]),
-)
+const DEFAULTS = snapshot()
 
 export function setUserKeys(next: UserKeys): void {
   for (const row of RoveKeymap) {
@@ -61,14 +66,17 @@ export function setUserKeys(next: UserKeys): void {
     mutable.prefixKeys = def.prefixKeys && [...def.prefixKeys]
     mutable.hint = def.hint && { ...def.hint }
   }
-  for (const over of next.rows) {
+  const rows = MAC_DESKTOP
+    ? next.rows.map((over) => macDesktopOverride(over, SHARED.get(over.id), DEFAULTS.get(over.id)))
+    : next.rows
+  for (const over of rows) {
     const row = RoveKeymap.find((candidate) => candidate.id === over.id) as MutableRow | undefined
     if (!row) continue
     row.keys = [...over.keys]
     row.prefixKeys = over.prefixKeys && [...over.prefixKeys]
     row.hint = over.hint && { ...over.hint }
   }
-  userKeys.set(next)
+  userKeys.set({ ...next, rows })
 }
 
 export async function loadUserKeys(client: BridgeClient): Promise<void> {

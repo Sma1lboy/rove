@@ -20,3 +20,22 @@ export function applyMacDesktopKeymap(keymap: readonly RoveBinding[]): void {
 }
 
 export const macDesktopText = (text: string): string => text.replace(/\bctrl\b(?!\+[cqv]\b)/g, "cmd")
+
+export const macDesktopStoredChord = (chord: string): string =>
+  /^cmd\+(?![cq]$)/.test(chord) ? `ctrl+${chord.slice("cmd+".length)}` : chord
+
+type DirectKeys = { readonly keys: readonly string[]; readonly hint?: { readonly keys: string } }
+
+const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+
+export function macDesktopOverride<Row extends DirectKeys>(
+  over: Row,
+  shared?: DirectKeys,
+  mac?: DirectKeys,
+): Omit<Row, "keys" | "hint"> & DirectKeys {
+  const keys = shared && mac && sameJson(over.keys, shared.keys) ? [...mac.keys] : macDesktopChords(over.keys)
+  const untouched = shared && mac && sameJson(over.hint, shared.hint)
+  const chord = !over.hint || over.hint.keys.includes(" ") ? over.hint?.keys : macDesktopChord(over.hint.keys)
+  const hint = untouched ? mac.hint : chord ? { keys: chord } : undefined
+  return { ...over, keys, hint }
+}
