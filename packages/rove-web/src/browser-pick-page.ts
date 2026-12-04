@@ -124,7 +124,7 @@ export function pickInPage(
       }
       style.remove()
       box.remove()
-      delete (win as unknown as { __rovePick?: unknown }).__rovePick
+      ;(win as unknown as { __rovePick?: unknown }).__rovePick = undefined
       // two frames so the overlay is gone from the page before the screenshot
       win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve(picked)))
     }
