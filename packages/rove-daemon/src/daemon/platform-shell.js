@@ -16,7 +16,7 @@ function isWindowsSpawnable(shellPath) {
 
 const POSIX_SHELL_NAMES = new Set(["bash", "sh", "zsh", "dash", "ash", "ksh", "mksh"])
 
-function isPosixShell(shellPath) {
+export function isPosixShell(shellPath) {
   const base = (shellPath.split(/[\\/]/).pop() ?? "").toLowerCase()
   return POSIX_SHELL_NAMES.has(base.endsWith(".exe") ? base.slice(0, -4) : base)
 }

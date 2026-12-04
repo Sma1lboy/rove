@@ -10,6 +10,7 @@ import { type PtyDriver, type PtyExit, bunTerminalDriver } from "./pty-driver.ts
 import { embeddedTerminalEnv } from "./pty-env.js"
 import { LAUNCH_PREFIX_FILE, type PtySessionState, type PtySpawnSpec, freshSessionState } from "./pty-host-types.ts"
 import { scanOscTitle } from "./pty-observability.ts"
+import { dropShellSessionFile, shellSession } from "./pty-shell-session.ts"
 import { terminatePtyChild } from "./pty-termination.ts"
 import { foldDefaultColorQueries, formatDefaultColorReply } from "./terminal-colors.ts"
 import { scanTerminalModes } from "./terminal-modes.ts"
@@ -45,8 +46,10 @@ export class PtyChildController {
     this.reportStatus(session, null)
     try {
       const launch = launchWrapper(session.cwd, session.generation)
+      const shell = launch.prefix.length === 0 ? shellSession(session.command, session.generation) : null
+      session.launchFile = shell?.file
       session.proc = (this.deps.driver ?? bunTerminalDriver())({
-        argv: [...launch.prefix, ...session.command],
+        argv: shell?.argv ?? [...launch.prefix, ...session.command],
         cwd: session.cwd,
         env: embeddedTerminalEnv(process.env, {
           TERM: "xterm-256color",
@@ -61,6 +64,7 @@ export class PtyChildController {
         onData: (data) => this.onData(session, data),
       })
       session.alive = true
+      if (shell) session.proc.write(shell.input)
       const reap = launch.reap
       void session.proc.exited
         .then(
@@ -72,6 +76,7 @@ export class PtyChildController {
         })
     } catch (err) {
       session.alive = false
+      dropShellSessionFile(session.launchFile)
       this.deps.log?.("pty", `spawn failed for ${session.key}: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
@@ -104,6 +109,7 @@ export class PtyChildController {
       at: new Date().toISOString(),
     }
     session.exit = sessionExit
+    dropShellSessionFile(session.launchFile)
     try {
       session.proc?.close()
     } catch {}
