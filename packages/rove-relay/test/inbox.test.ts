@@ -82,7 +82,12 @@ function relay() {
     const ws = entry.state.sockets[0]!.ws
     void entry.room.webSocketMessage(ws as never, JSON.stringify({ t: "hb" }))
   }
-  return { online, post, beat }
+  const legacy = (id: string, status: number) => {
+    roomOf(id)
+    const entry = rooms.get(id)!
+    entry.state.sockets.push({ ws: new FakeSocket(() => entry.room, status), tags: ["agent"] })
+  }
+  return { online, post, beat, legacy }
 }
 
 describe("relay inbox", () => {
@@ -120,6 +125,12 @@ describe("relay inbox", () => {
     r.beat("quiet")
     expect((await r.post("quiet")).status).toBe(202)
     setSystemTime()
+  })
+
+  test("a socket with no heartbeat yet is online, not silent", async () => {
+    const r = relay()
+    r.legacy("fresh", 202)
+    expect((await r.post("fresh")).status).toBe(202)
   })
 
   test("refused tokens count as failures too", async () => {
