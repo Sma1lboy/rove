@@ -14,6 +14,7 @@ import {
   unsentComments,
 } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react"
+import { mixInk } from "../../tui/lib/breathe"
 import { followScrollTop } from "../../tui/panes/filetree/pane-core"
 import { RenameTaskDialog } from "../component/rename-task-dialog"
 import { useKeymapVersion } from "../context/keybindings"
@@ -47,24 +48,29 @@ function findCodeRenderable(diff: DiffRenderable): CodeRenderable | null {
   return null
 }
 
-function paintColor(kind: ReviewPaintKind, theme: Theme): { gutter: RGBA; content?: RGBA } {
-  if (kind === "cursor") return { gutter: theme.focusAccent, content: theme.backgroundElement }
-  if (kind === "range") return { gutter: theme.focusAccent }
-  return { gutter: theme.warning }
+type RowColor = { gutter: RGBA; content: RGBA }
+
+const GUTTER_TINT = 0.4
+const CONTENT_TINT = 0.16
+
+function rowColor(diff: DiffRenderable, row: DiffRow | undefined): RowColor {
+  if (row?.kind === "add") return { gutter: diff.addedLineNumberBg, content: diff.addedContentBg ?? diff.addedBg }
+  if (row?.kind === "del") return { gutter: diff.removedLineNumberBg, content: diff.removedContentBg ?? diff.removedBg }
+  return { gutter: diff.lineNumberBg, content: diff.contextContentBg ?? diff.contextBg }
+}
+
+function paintColor(kind: ReviewPaintKind, theme: Theme, own: RowColor): RowColor {
+  const tint = (ink: RGBA, base: RGBA, share: number) =>
+    mixInk(ink, base.a === 0 ? theme.backgroundElement : base, share)
+  if (kind === "cursor")
+    return { gutter: tint(theme.focusAccent, own.gutter, GUTTER_TINT), content: theme.backgroundElement }
+  const ink = kind === "range" ? theme.focusAccent : theme.warning
+  return { gutter: tint(ink, own.gutter, GUTTER_TINT), content: tint(ink, own.content, CONTENT_TINT) }
 }
 
 function restoreRowColor(diff: DiffRenderable, row: DiffRow | undefined, index: number): void {
-  if (!row) {
-    diff.clearLineColor(index)
-    return
-  }
-  const config =
-    row.kind === "add"
-      ? { gutter: diff.addedLineNumberBg, content: diff.addedContentBg ?? diff.addedBg }
-      : row.kind === "del"
-        ? { gutter: diff.removedLineNumberBg, content: diff.removedContentBg ?? diff.removedBg }
-        : { gutter: diff.lineNumberBg, content: diff.contextContentBg ?? diff.contextBg }
-  diff.setLineColor(index, config)
+  if (row) diff.setLineColor(index, rowColor(diff, row))
+  else diff.clearLineColor(index)
 }
 
 export function useDiffReview(args: {
@@ -99,7 +105,7 @@ export function useDiffReview(args: {
     if (!diff) return
     const next = computeReviewPaint(rows, cursor, anchor, comments, args.relPath)
     for (const row of paintedRef.current.keys()) if (!next.has(row)) restoreRowColor(diff, rows[row], row)
-    for (const [row, kind] of next) diff.setLineColor(row, paintColor(kind, theme))
+    for (const [row, kind] of next) diff.setLineColor(row, paintColor(kind, theme, rowColor(diff, rows[row])))
     paintedRef.current = next
     const code = findCodeRenderable(diff)
     if (code) {
