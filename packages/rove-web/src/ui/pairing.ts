@@ -1,0 +1,18 @@
+export const PAIR_OVERLAY = "fixed inset-0 z-40 grid place-items-center bg-(--scrim) p-4 motion-safe:animate-fade-in"
+export const PAIR_CARD =
+  "static m-0 flex max-h-full w-[min(380px,100%)] flex-col items-center gap-3 overflow-y-auto rounded-md border-hairline border-line bg-surface px-6 pt-6 pb-5 text-center text-inherit shadow-dialog focus:outline-none motion-safe:animate-rise-in [&_p]:m-0"
+export const PAIR_ICON = "grid size-12 place-items-center rounded-md bg-inset text-accent"
+export const PAIR_TITLE = "m-0 font-sans text-title leading-[1.4] font-semibold text-ink"
+export const PAIR_LEAD = "font-sans text-meta leading-[1.5] text-muted"
+export const PAIR_CODE_BOX = "flex w-full flex-col items-center gap-1 rounded-sm bg-inset px-3 py-2.5"
+export const PAIR_CODE = "font-mono text-[26px] leading-[1.2] font-semibold tracking-[0.14em] text-ink tabular-nums"
+export const PAIR_CODE_NOTE = "font-sans text-meta text-subtle"
+export const PAIR_FACTS =
+  "m-0 grid w-full grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-left font-sans text-meta"
+export const PAIR_ACTIONS = "mt-1 grid w-full grid-cols-2 gap-2.5 w-narrow:[&>button]:min-h-11"
+export const PAIR_MORE = "font-sans text-meta text-subtle"
+export const PAIR_SHORT_CODE = "font-mono text-[20px] leading-[1.3] font-semibold tracking-[0.1em] text-ink select-all"
+export const COMPUTER_LIST = "m-0 flex list-none flex-col p-0 [&>li+li]:border-t-hairline [&>li+li]:border-t-line"
+export const COMPUTER_ROW = "flex min-w-0 items-baseline gap-3 py-2"
+export const COMPUTER_NAME = "min-w-0 flex-1 truncate font-mono text-meta text-ink"
+export const COMPUTER_NOTE = "flex-none font-sans text-meta text-subtle"

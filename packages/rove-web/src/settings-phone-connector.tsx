@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { type PairedPhone, roveAppOf } from "rove-bridge/protocol"
+import { type PairedPhone, describeAgent, roveAppOf } from "rove-bridge/protocol"
 import { renderSVG } from "uqr"
 import { errorText } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
@@ -7,6 +7,7 @@ import type { AppModel } from "./model.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Dots } from "./ui/dots.tsx"
+import { PAIR_SHORT_CODE } from "./ui/pairing.ts"
 import {
   BENTO,
   CARD_HEAD,
@@ -24,6 +25,8 @@ import {
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
 interface Pairing {
+  readonly code?: string
+  readonly server?: string
   readonly link: string
   readonly device: string
 }
@@ -66,6 +69,12 @@ export function phoneLabel(userAgent: string | undefined): string | null {
   }
   const android = /Android (\d+(?:\.\d+)?)/.exec(userAgent)
   return android ? `Android ${android[1]}` : null
+}
+
+function deviceLabel(userAgent: string | undefined): string | null {
+  if (!userAgent) return null
+  const agent = describeAgent(userAgent)
+  return phoneLabel(userAgent) ?? `${agent.device} · ${agent.app}`
 }
 
 function usePairedPhones(model: AppModel) {
@@ -111,7 +120,7 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
     <li className="flex flex-col gap-2 py-2.5">
       <div className="flex min-w-0 items-center justify-between gap-3">
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className={SETTINGS_NAME}>{phoneLabel(phone.userAgent) ?? c("phoneUnknown")}</span>
+          <span className={SETTINGS_NAME}>{deviceLabel(phone.userAgent) ?? c("phoneUnknown")}</span>
           <span className={`${SETTINGS_NOTE} truncate`}>
             <span className={phone.connected ? "text-success" : undefined}>{seen}</span>
             {" · "}
@@ -203,6 +212,14 @@ export function PhoneConnector({ model }: { model: AppModel }) {
                 )}
                 {pairing && (
                   <div className="flex min-w-0 flex-1 flex-col gap-2 text-meta text-muted motion-safe:animate-rise-in">
+                    {pairing.code && (
+                      <p className="flex flex-col gap-0.5">
+                        <span>{c("phoneCode", { host: pairing.server ? new URL(pairing.server).host : "" })}</span>
+                        <span className={PAIR_SHORT_CODE}>
+                          {pairing.code.slice(0, 4)}-{pairing.code.slice(4)}
+                        </span>
+                      </p>
+                    )}
                     <p>{c("phoneSecret")}</p>
                     <p>{c("phoneDevice", { device: pairing.device })}</p>
                     <div>

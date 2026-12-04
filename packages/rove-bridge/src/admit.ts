@@ -11,7 +11,7 @@ export interface Admitted {
 export function admit(
   req: Request,
   at: { readonly local: boolean; readonly from: string; readonly log: (line: string) => void },
-  deps: Pick<BridgeDeps, "token" | "deviceOf" | "publicHost" | "tokenInQuery">,
+  deps: Pick<BridgeDeps, "token" | "deviceOf" | "publicHost" | "tokenInQuery" | "pairingGate">,
 ): Admitted | Response {
   const origin = req.headers.get("origin")
   if (origin !== null && !browserOriginAllowed(origin, req.headers.get("host"), deps.publicHost ?? null)) {
@@ -21,6 +21,10 @@ export function admit(
   const presented = presentedToken(req, deps.tokenInQuery === true)
   if (tokenMatches(deps.token, presented)) return { name: "shared-token", credential: sharedCredential(deps.token) }
   const device = deps.deviceOf?.(presented)
+  if (device && deps.pairingGate?.awaiting(device)) {
+    at.log(`[rove-bridge] 403 from ${at.from}: ${device} is waiting to be allowed at this computer`)
+    return new Response("awaiting approval\n", { status: 403 })
+  }
   if (device) {
     at.log(`[rove-bridge] ${new Date().toISOString()} device ${device} connected from ${at.from}`)
     return { name: device, credential: device }

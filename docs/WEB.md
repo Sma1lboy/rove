@@ -514,8 +514,10 @@ none of this exists: there is no login route and the page asks for the link.
 
 ### Through an encrypted relay
 
-A phone reaches this machine with no VPN app, no tunnel and no Cloudflare
-account: open Settings → Connectors → Phone in the page and scan the QR code.
+A phone or another computer reaches this machine with no VPN app, no tunnel
+and no Cloudflare account: open Settings → Connectors → Other devices in the
+page, then scan the QR code with the phone, or open the relay's page on the
+other computer and type the 8-character code shown beside it.
 The relay in the middle sees only ciphertext. It runs
 [relay-kit](https://github.com/nanami-0713/relay-kit)'s `relay-e2e/v1` protocol
 (MIT), hosted by Rove at `https://relay.sma1lboy.me` (`packages/rove-relay`).
@@ -526,19 +528,65 @@ flowchart LR
   A -- plaintext, loopback --> I[bridge relay listener]
 ```
 
-**Show QR code** mints a device token for that phone, starts the relay
+**Show code** shows a QR code and an 8-character code, starts the relay
 connection if this run had none, and saves `relayServer` in
 `<home>/.rove/bridge/config.json`, so every later `rove --web` keeps the
-phone's way in. The phone pairs as `phone-<date>-<time>`. The paired phones
-are listed under the card, with when each paired and when it was last seen
-(or that it is connected now); **Forget** unpairs one and closes its
-connection, like `rove --web --revoke-device <name>`. A phone is listed once it
-has connected; a code that is never scanned is not, and its token stops
-working 15 minutes after it was shown. The Rove iPhone app adds its model and
-a short device id to its user agent, so its row reads like "iPhone 16 · iOS
-26.5 · Rove app" with that id; pairing the same phone again replaces its row
-and signs out the older code. A browser shows only "iPhone · iOS 18.7". The
-code carries the token: show it only to your own phone.
+device's way in. Both last 15 minutes.
+
+**Nothing connects until you allow it on this computer.** Scanning the QR code
+or typing the code only sends a request. The Rove page on this computer then
+shows "Allow this device to connect?" with the device, its browser or app, its
+system, when it asked, and six digits; the waiting device shows the same six
+digits, so you can tell your own request from someone else's. `rove --web`
+running in a terminal prints the same request and takes `y` there. **Don't
+allow** kills the request: a scanned link's token stops working, and a typed
+code is told no. A device already paired before this existed keeps working
+without being asked.
+
+```console
+╭─ Allow this device to connect? ────────────╮
+│  Device      Mac                           │
+│  App         Chrome 142                    │
+│  System      macOS                         │
+│  Network     through the relay, IP hidden  │
+│  Requested   10:54:52 PM                   │
+│  Code        552 777                       │
+╰────────────────────────────────────────────╯
+  Allow? [y/N]
+```
+
+The request cannot show the device's IP address: the relay does not pass it
+on. Only this computer's own browser, or one that opened the `rove --web` link
+or signed in with the password, can answer; a device paired this way cannot
+allow another one.
+
+- **The QR code** carries a device token for that phone. It pairs as
+  `phone-<date>-<time>`.
+- **The typed code** carries nothing. It names a second, short-lived relay room
+  that answers one question: has this computer allowed the request? Only after
+  you allow it does that room hand over the relay pairing code and a new device
+  token. The code works once and the room closes when it is used or after 15
+  minutes. It is 40 bits: the relay's limit of 60 connections a minute per IP
+  makes guessing one in 15 minutes impractical, and a guess that lands still
+  only reaches the prompt above. The relay's operator could work the code out
+  from the room name, which a 256-bit pairing code does not allow; the relay
+  already serves the loader page, so this adds no trust you were not giving it.
+
+The paired devices are listed under the card, with when each paired and when
+it was last seen (or that it is connected now); **Forget** unpairs one and
+closes its connection, like `rove --web --revoke-device <name>`. A device is
+listed once it has connected. The Rove iPhone app adds its model and a short
+device id to its user agent, so its row reads like "iPhone 16 · iOS 26.5 ·
+Rove app" with that id; pairing the same phone again replaces its row and signs
+out the older code. A browser shows "iPhone · iOS 18.7" or "Mac · Chrome 142".
+
+**One browser, several computers.** A browser paired through the relay keeps
+every computer it has paired with. The computer's name beside the `[ rove ]`
+wordmark opens the list: open another one, forget one, or pair another with a
+code. On a page that is not relayed (this computer's own `rove --web` page,
+Rove Desktop) the same name opens the relay's page to pair with another
+computer. The list is in that browser's storage for the relay's address, with
+each computer's token.
 
 To keep the phone working with no terminal open, run the page as a login
 service:
@@ -607,8 +655,7 @@ Details: [Routines § the inbox](ROUTINES.md#let-an-outside-agent-post-to-it-the
 What it does not protect against: the relay can drop or delay traffic and see
 message sizes and timing. The loader comes from the relay's domain, so you trust
 it the way you trust any page you load. relay-kit's handshake is its own design
-and has not been audited. One relay link per browser origin: a browser paired
-with two computers through the same relay keeps only the last one.
+and has not been audited.
 
 ## Install to the home screen
 

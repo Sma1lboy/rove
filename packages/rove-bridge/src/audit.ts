@@ -10,6 +10,7 @@ export const DESTRUCTIVE_CORE: Readonly<Record<string, true>> = {
   "task.land": true,
   "tab.close": true,
   "phone.forget": true,
+  "pairing.decide": true,
 }
 
 export const DESTRUCTIVE_VERBS: Readonly<Record<string, true>> = {

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react"
+import { openComputers } from "./computers-dialog.tsx"
+import { nameCurrentComputer } from "./computers.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { listReturns, openPage } from "./layout.ts"
 import { CloudMark } from "./machines-view.tsx"
@@ -10,6 +12,7 @@ import { agentless } from "./rail-glyphs.ts"
 import { groupSlotData, rowSlotData } from "./rail-row.tsx"
 import { openViewMenu } from "./rail-sort.ts"
 import type { RailRowProps } from "./rail-view.tsx"
+import { relayed } from "./relay-transport.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
 import { SettingsDialog } from "./settings-view.tsx"
@@ -204,13 +207,14 @@ export function PhoneComputer({ model }: { model: AppModel }) {
   const shell = iosShell()
   useEffect(() => {
     if (host) shell?.postMessage(`host:${host}`)
+    if (host && relayed) nameCurrentComputer(host)
   }, [host, shell])
-  if (!shell) return null
+  if (!shell && !relayed && !hello?.relay) return null
   return (
     <ComputerSwitch
       name={host ?? t("rail.computer")}
       label={t("rail.switchComputer")}
-      onClick={() => shell.postMessage("computers")}
+      onClick={() => (shell ? shell.postMessage("computers") : openComputers(model))}
     />
   )
 }
