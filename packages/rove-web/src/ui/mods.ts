@@ -14,12 +14,13 @@ export const MOD_PANE = "flex min-w-0 flex-col gap-2 font-sans text-body"
 export const MOD_PANE_TITLE = "text-meta font-medium text-muted"
 export const modBoxClass = (row: boolean, framed: boolean): string =>
   `flex min-w-0 items-start ${row ? "[&>form]:flex-[1_1_12em] [&>form]:self-center" : ""} ${framed ? "rounded-sm border-hairline border-line" : ""}`
-export const modPageBoxClass = (o: { row: boolean; framed: boolean; grow: boolean }): string =>
-  `flex min-w-0 ${o.row ? "items-baseline [&>form]:flex-[1_1_12em] [&>form]:self-center" : "items-stretch [&>button]:self-start"} ${o.framed ? "rounded-md border-hairline border-line bg-surface" : ""} ${o.grow ? "flex-1 basis-0" : ""}`
+export const modPageBoxClass = (o: { row: boolean; framed: boolean; grow: boolean; tint: boolean }): string =>
+  `flex min-w-0 ${o.row ? "flex-wrap items-baseline [&>form]:flex-[1_1_12em] [&>form]:self-center" : "items-stretch [&>button]:self-start"} ${o.framed ? "rounded-md border-hairline border-line bg-surface" : o.tint ? "rounded-md bg-inset/50" : ""} ${o.grow ? "flex-1 basis-0" : ""}`
+export const modPageTextClass = (o: { tone?: ModTone; bold: boolean; small: boolean; chip: boolean }): string =>
+  `wrap-anywhere ${o.tone ? MOD_TONE[o.tone] : "text-ink"} ${o.bold ? "font-semibold" : ""} ${o.chip ? "flex-none self-start rounded-xs bg-inset px-1.5 py-px text-meta whitespace-nowrap" : `whitespace-pre-wrap ${o.small ? "text-meta" : ""}`}`
+export const MOD_BUTTON_CURSOR = "outline-1 outline-offset-1 outline-focus"
 export const modTextClass = (tone: ModTone | undefined, bold: boolean): string =>
   `whitespace-pre-wrap wrap-anywhere ${tone ? MOD_TONE[tone] : "text-ink"} ${bold ? "font-bold" : ""}`
-export const modButtonClass = (tone: ModTone, cursor: boolean): string =>
-  `cursor-pointer rounded-sm border-hairline border-current px-2.5 py-0.5 font-mono text-meta font-bold ${MOD_TONE[tone]} ${cursor ? "bg-[color-mix(in_srgb,currentcolor_18%,transparent)]" : "bg-transparent hover:bg-[color-mix(in_srgb,currentcolor_18%,transparent)]"}`
 export const MOD_INSTALL = "flex min-w-0 items-center gap-2 [&>input]:min-w-0 [&>input]:flex-1 [&>input]:font-mono"
 export const MOD_FIELD = "flex min-w-0 max-w-[40em] self-stretch"
 export const MOD_FIELD_INPUT = "w-full font-mono"

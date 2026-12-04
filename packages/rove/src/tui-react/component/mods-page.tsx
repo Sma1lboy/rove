@@ -105,10 +105,13 @@ function ModTree(props: TreeProps): ReactNode {
   return (
     <box
       flexDirection={node.direction ?? "column"}
-      gap={node.gap ?? 0}
+      {...(node.direction === "row"
+        ? { flexWrap: "wrap" as const, alignItems: "flex-start" as const, columnGap: node.gap ?? 0, rowGap: 0 }
+        : { gap: Math.floor((node.gap ?? 0) / 2) })}
       paddingX={node.padding ?? 0}
       paddingY={Math.floor((node.padding ?? 0) / 2)}
       {...(node.grow ? { flexGrow: 1, flexBasis: 0, flexShrink: 1, minWidth: 0 } : { flexShrink: 0 })}
+      {...(node.tint ? { backgroundColor: theme.backgroundElement } : {})}
       {...(node.border ? { ...FRAME, borderColor: theme.border } : {})}
     >
       {node.children.map((child, i) => (

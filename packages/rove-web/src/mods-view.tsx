@@ -17,22 +17,23 @@ import { usePageFocus, usePageKeys } from "./pages-kit.ts"
 import { modPane } from "./phone-rows.ts"
 import { useStore } from "./store.ts"
 import { modFocus, page, toast } from "./ui.ts"
+import { Button } from "./ui/button.tsx"
 import {
   MODS_EMPTY,
   MODS_PAGE,
+  MOD_BUTTON_CURSOR,
   MOD_FIELD,
   MOD_FIELD_INPUT,
   MOD_PANE,
   MOD_PANE_TITLE,
-  modButtonClass,
   modPageBoxClass,
-  modTextClass,
+  modPageTextClass,
 } from "./ui/mods.ts"
 import { PAGE_SCROLL, PAGE_TITLE, PG_TOP, pgHintClass } from "./ui/page.ts"
 import { PhonePage } from "./ui/phone.tsx"
 import { INPUT } from "./ui/text.ts"
 
-const SPACE_PX = [0, 8, 14, 20] as const
+const SPACE_PX = [0, 10, 14, 20] as const
 
 function controlId(ref: ModControlRef): string {
   return `mod-${ref.kind}:${ref.plugin}/${ref.pane}/${ref.key}`
@@ -42,6 +43,7 @@ interface TreeProps {
   readonly node: ModNode
   readonly pane: ModPaneView
   readonly cursor: ModControlRef | null
+  readonly moved: boolean
   readonly onPress: (ref: ModControlRef) => void
   readonly onSubmit: (ref: ModControlRef, value: string) => void
   readonly onFocus: (ref: ModControlRef) => void
@@ -80,7 +82,18 @@ function ModField(props: {
 function ModTree(props: TreeProps): ReactNode {
   const { node } = props
   if (node.type === "text") {
-    return <span className={modTextClass(node.tone, node.bold === true)}>{node.text}</span>
+    return (
+      <span
+        className={modPageTextClass({
+          tone: node.tone,
+          bold: node.bold === true,
+          small: node.small === true,
+          chip: node.chip === true,
+        })}
+      >
+        {node.text}
+      </span>
+    )
   }
   if (node.type === "input") {
     const ref = { kind: "input" as const, plugin: props.pane.plugin, pane: props.pane.id, key: node.key }
@@ -98,15 +111,15 @@ function ModTree(props: TreeProps): ReactNode {
   if (node.type === "button") {
     const ref = { kind: "button" as const, plugin: props.pane.plugin, pane: props.pane.id, key: node.key }
     return (
-      <button
-        type="button"
+      <Button
+        variant={node.tone === "error" ? "actionDanger" : "action"}
         id={controlId(ref)}
-        className={modButtonClass(node.tone ?? "info", sameModControl(ref, props.cursor))}
+        className={props.moved && sameModControl(ref, props.cursor) ? MOD_BUTTON_CURSOR : undefined}
         onFocus={() => props.onFocus(ref)}
         onClick={() => props.onPress(ref)}
       >
         {node.label}
-      </button>
+      </Button>
     )
   }
   return (
@@ -115,6 +128,7 @@ function ModTree(props: TreeProps): ReactNode {
         row: node.direction === "row",
         framed: node.border === true,
         grow: node.grow === true,
+        tint: node.tint === true,
       })}
       style={{
         flexDirection: node.direction ?? "column",
@@ -206,7 +220,15 @@ function ModPanes({ model, open, phone }: { model: AppModel; open: readonly ModP
       panes.map((pane) => (
         <section className={MOD_PANE} key={`${pane.plugin}/${pane.id}`}>
           {picked.length === 0 && panes.length > 1 && <header className={MOD_PANE_TITLE}>{pane.title}</header>}
-          <ModTree node={pane.tree} pane={pane} cursor={cursor} onPress={press} onSubmit={submit} onFocus={setCursor} />
+          <ModTree
+            node={pane.tree}
+            pane={pane}
+            cursor={cursor}
+            moved={rawCursor !== null}
+            onPress={press}
+            onSubmit={submit}
+            onFocus={setCursor}
+          />
         </section>
       ))
     )
