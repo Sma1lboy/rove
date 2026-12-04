@@ -1,8 +1,12 @@
 import { readRemoteWorkspace, removeRemoteLink } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { WORKSPACE_CAPABILITIES } from "@sma1lboy/rove-daemon/workspace"
 import { forwardVerb, requireMachine } from "../../machines/forward.ts"
-import { disposeSandboxMachine } from "../../machines/sandbox.ts"
+import { disposeSandboxMachine, sandboxGone } from "../../machines/sandbox.ts"
 import type { DisposeTarget, WorkspaceBackend, WorkspaceHandle } from "./types.ts"
+
+async function sandboxRanOut(machine: string, code: string): Promise<boolean> {
+  return code === "MACHINE_UNREACHABLE" && (await sandboxGone(machine).catch(() => false))
+}
 
 export class RemoteBackend implements WorkspaceBackend {
   readonly id = "remote"
@@ -20,7 +24,13 @@ export class RemoteBackend implements WorkspaceBackend {
         wait: true,
         ...(opts.force ? { force: true } : {}),
       })
-      if (!gone.ok && gone.error.code !== "TASK_NOT_FOUND" && !opts.force) throw new Error(gone.error.message)
+      if (
+        !gone.ok &&
+        gone.error.code !== "TASK_NOT_FOUND" &&
+        !opts.force &&
+        !(await sandboxRanOut(ws.machine, gone.error.code))
+      )
+        throw new Error(gone.error.message)
     }
     removeRemoteLink(target.path)
     if (ws) await disposeSandboxMachine(ws.machine)

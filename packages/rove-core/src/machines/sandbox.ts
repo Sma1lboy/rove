@@ -27,8 +27,8 @@ export function e2bApiKey(): string | undefined {
 async function e2b() {
   const apiKey = e2bApiKey()
   if (!apiKey) throw new Error("no E2B key: set E2B_API_KEY in the environment or in ~/.env")
-  const { Sandbox } = await import("e2b")
-  return { Sandbox, apiKey }
+  const { Sandbox, NotFoundError } = await import("e2b")
+  return { Sandbox, NotFoundError, apiKey }
 }
 
 function hubGithubToken(): string | undefined {
@@ -86,6 +86,18 @@ export async function disposeSandboxMachine(alias: string): Promise<void> {
   const { Sandbox, apiKey } = await e2b()
   await Sandbox.kill(config.sandbox.id, { apiKey })
   removeMachine(alias)
+}
+
+export async function sandboxGone(alias: string): Promise<boolean> {
+  const config = getMachine(alias)
+  if (!config?.sandbox) return false
+  const { Sandbox, NotFoundError, apiKey } = await e2b()
+  try {
+    await Sandbox.getInfo(config.sandbox.id, { apiKey })
+    return false
+  } catch (err) {
+    return err instanceof NotFoundError
+  }
 }
 
 export async function sandboxExec(argv: readonly string[]): Promise<number> {

@@ -3,15 +3,33 @@ import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { type MachineConfig, addMachine, getMachine, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
-import { rxScript } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { REMOTE_WORKSPACE_FILE, rxScript } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { createSandboxMachine, disposeSandboxMachine } from "@sma1lboy/rove-core/machines/sandbox.ts"
 import { machineSshArgs, sandboxExecShim } from "@sma1lboy/rove-core/machines/ssh-args.ts"
+import { RemoteBackend } from "@sma1lboy/rove-core/orchestrator/workspace/remote.ts"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const killed = vi.hoisted(() => [] as string[])
+const NotFoundError = vi.hoisted(() => {
+  class NotFoundError extends Error {}
+  return NotFoundError
+})
+
+vi.mock("@sma1lboy/rove-core/machines/forward.ts", () => ({
+  requireMachine: (alias: string) => ({ alias }),
+  forwardVerb: async (entry: { alias: string }) => ({
+    ok: false,
+    error: { code: "MACHINE_UNREACHABLE", message: `machine "${entry.alias}" did not answer` },
+  }),
+}))
 
 vi.mock("e2b", () => ({
+  NotFoundError,
   Sandbox: {
+    getInfo: async (id: string) => {
+      if (id === "sbexpired") throw new NotFoundError(`Sandbox ${id} not found`)
+      return { sandboxId: id }
+    },
     create: async () => ({
       sandboxId: "sbfailing0001",
       commands: {
@@ -70,4 +88,23 @@ describe("an E2B sandbox as a machine", () => {
     expect(killed).toEqual(["sbgone"])
     expect(getMachine("e2b-gone")).toBeNull()
   })
+
+  test("deleting a session whose sandbox ran out forgets the machine instead of refusing", async () => {
+    addMachine("e2b-expired", sandboxMachine("sbexpired"))
+    await new RemoteBackend().dispose(remoteLink("e2b-expired"), {})
+    expect(getMachine("e2b-expired")).toBeNull()
+  })
+
+  test("a live sandbox that does not answer still refuses the delete and keeps the machine", async () => {
+    addMachine("e2b-live", sandboxMachine("sblive"))
+    await expect(new RemoteBackend().dispose(remoteLink("e2b-live"), {})).rejects.toThrow("did not answer")
+    expect(killed).toEqual([])
+    expect(getMachine("e2b-live")).not.toBeNull()
+  })
 })
+
+function remoteLink(machine: string) {
+  const path = mkdtempSync(join(tmpdir(), "rove-sb-link-"))
+  writeFileSync(join(path, REMOTE_WORKSPACE_FILE), JSON.stringify({ machine, taskId: "T1", path: "/w" }))
+  return { path }
+}

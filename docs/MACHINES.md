@@ -519,7 +519,11 @@ back, so a failed `add` leaves nothing running.
 A sandbox lives for one hour. Each `rx` call, and each command Rove runs
 there, extends it to one hour from that moment. E2B's Hobby plan caps a
 sandbox at one hour; Pro allows 24. A sandbox that ran out is gone with its
-worktree: the session's machine then reads as offline.
+worktree: the session's machine then reads as offline. Deleting that session
+still works without `--force`: when the machine does not answer, Rove asks E2B,
+and a sandbox E2B no longer knows lets the delete go through and removes the
+machine. A sandbox that still exists but does not answer keeps the delete
+refused, as for any other machine.
 
 Rove needs an E2B key, `E2B_API_KEY`, from the environment or from a line in
 `~/.env`. Without one, `add --sandbox` fails with `E2B_UNAVAILABLE`, and the
