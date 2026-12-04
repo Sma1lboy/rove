@@ -85,8 +85,78 @@
       "permanent": true
     },
     {
+      "source": "/docs/machines",
+      "destination": "/rove/machines",
+      "permanent": true
+    },
+    {
+      "source": "/docs/ios",
+      "destination": "/rove/ios",
+      "permanent": true
+    },
+    {
+      "source": "/docs/android",
+      "destination": "/rove/android",
+      "permanent": true
+    },
+    {
+      "source": "/docs/web",
+      "destination": "/rove/web",
+      "permanent": true
+    },
+    {
+      "source": "/docs/desktop",
+      "destination": "/rove/desktop",
+      "permanent": true
+    },
+    {
+      "source": "/docs/weixin",
+      "destination": "/rove/weixin",
+      "permanent": true
+    },
+    {
+      "source": "/docs/lark",
+      "destination": "/rove/lark",
+      "permanent": true
+    },
+    {
+      "source": "/docs/orchestration",
+      "destination": "/rove/orchestration",
+      "permanent": true
+    },
+    {
+      "source": "/docs/privacy",
+      "destination": "/rove/privacy",
+      "permanent": true
+    },
+    {
+      "source": "/docs/roadmap",
+      "destination": "/rove/roadmap",
+      "permanent": true
+    },
+    {
+      "source": "/docs/ground-truth",
+      "destination": "/rove/ground-truth",
+      "permanent": true
+    },
+    {
       "source": "/docs/plugins",
       "destination": "/plugins/authoring",
+      "permanent": true
+    },
+    {
+      "source": "/docs/plugin-authoring",
+      "destination": "/plugins/authoring",
+      "permanent": true
+    },
+    {
+      "source": "/docs/plugin-directory",
+      "destination": "/plugins/directory",
+      "permanent": true
+    },
+    {
+      "source": "/docs/plugin-events",
+      "destination": "/plugins/events",
       "permanent": true
     },
     {

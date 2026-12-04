@@ -290,6 +290,7 @@ step by step. Use the current-interface walkthrough above for your first tasks.
 
 - [Concepts](CONCEPTS.md): tasks, sessions, and what survives what.
 - [The TUI](TUI.md): status glyphs, the Inbox, diff review, and the pages.
+- [Desktop app](DESKTOP.md), [Web client](WEB.md), [iOS](IOS.md), and [Android](ANDROID.md): run Rove in a desktop window, in a browser, or on your phone.
 - [CLI reference](CLI.md): every `rove` command.
 - [rove api](API.md): the scriptable surface for scripts and agents.
 - [Configuration](CONFIGURATION.md): engines, themes, notifications.

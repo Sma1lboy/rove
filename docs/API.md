@@ -366,13 +366,16 @@ edits (`set-vendor`, `rename`,
   where Rove can read the login) and `version` (the CLI's own `--version`
   answer, for engines that declare one; absent when unreadable); with `--machine` it answers for that
   machine. Returns `{ engines }`.
-- `repo-match (--origin URL | --root SHA) [--allow-fork]`: this machine's
+- `repo-match (--origin URL | --root SHA | --path DIR) [--allow-fork]`: this machine's
   checkout of a repo, matched by identity: `--origin` (any git remote form,
   compared normalized as `host/owner/name`) or `--root` (its first commit).
+  `--path` checks one directory on this machine instead: `{ repo }` is its
+  repository root, or `null` with `{ folder: true }` for a plain non-git folder
+  (a session there runs in place).
   Searches the saved repos and every task's repo. With several checkouts the
   primary one wins (`rove machine primary`), else a clean one, else the first.
   A checkout with the same root but another origin is a fork and matches only
-  with `--allow-fork`. Returns `{ repo, fork?, checkouts, searched }`: `repo`
+  with `--allow-fork`. Returns `{ repo, fork?, folder?, checkouts, searched }`: `repo`
   is null when nothing matched, `fork` names a fork that was skipped,
   `checkouts` every match. A hub asks a machine this before forwarding
   `add --repo`.
@@ -2022,8 +2025,8 @@ attached. Walkthrough: [Routines](ROUTINES.md). Mechanics:
   the built-in default; a pinned routine stores that vendor, so runs launch the
   engine the pins were checked against. Without pins or `--vendor`, runs launch
   the built-in default. The daemon refuses model/effort without a vendor.
-- `routine-update --id ID [...]`: change any field (including `--schedule`, `--event`, `--event-*`, `--script`, `--script-timeout`, `--notify`, `--webhook`).
-  Pass `--schedule ''` to clear the cron schedule (if an event trigger or webhook remains), or `--event ''` to clear event triggers (if a schedule or webhook remains).
+- `routine-update --id ID [...]`: change any field (including `--name`, `--base-branch`, `--schedule`, `--event`, `--event-*`, `--script`, `--script-timeout`, `--notify`, `--webhook`).
+  Pass `--base-branch ''` to clear the pinned base ref, `--schedule ''` to clear the cron schedule (if an event trigger or webhook remains), or `--event ''` to clear event triggers (if a schedule or webhook remains).
   To turn a script routine back into a prompt routine, pass `--script ''` and `--prompt TEXT` in the same update.
   Changing `--script-timeout` requires repeating `--script CMD`, even for an existing script routine.
   `--enabled true|false` pauses / resumes. A new `--schedule`

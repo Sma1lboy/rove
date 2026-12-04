@@ -1,7 +1,7 @@
 # Web client
 
-`rove --web` serves Rove in a browser. It runs the same bridge the iOS and
-Android apps pair with ([IOS.md](IOS.md)), and the page is one more client of
+`rove --web` serves Rove in a browser. It runs the same bridge the [iOS](IOS.md) and
+[Android](ANDROID.md) apps pair with, and the page is one more client of
 it: same daemon, same tasks, same terminal sessions as the TUI.
 
 ```bash
@@ -43,9 +43,11 @@ the two share one token.
 - `+ New session` at the bottom of the rail, and `+` in the tab strip for a new
   conversation. The first message is optional, as in the TUI's picker: without
   one you get a plain engine (or shell) tab. A fork to new tasks needs one.
-- Mods: while a plugin's `[mod]` has a pane open, the rail lists **Mods**.
-  The page draws the same panes as the TUI's Mods page, and a button pressed
-  here updates both ([PLUGIN-AUTHORING.md](PLUGIN-AUTHORING.md#mods)).
+- Mods: every enabled plugin with a `[mod]` gets its own rail row to open its
+  panes; the **Mods** row opens the mod manager, where you can install a plugin
+  from `owner/repo`, toggle it on or off, or uninstall it. The web client draws
+  the same panes as the TUI, and a button pressed in either updates both
+  ([PLUGIN-AUTHORING.md](PLUGIN-AUTHORING.md#mods)).
 - A plugin's input dialog (`rove api prompt`) opens here too; the first
   answer from the web or a TUI wins.
 - On a touch screen an engine tab has a message field under its terminal,
@@ -96,8 +98,9 @@ the two share one token.
   nothing starts until you press Start, so you pick the engine and the agent
   never begins on someone else's code from a click in a list. Nothing is written
   to GitHub.
-- Chat (the first of the top bar's buttons) switches a session between its
-  terminal and its conversation, for that session only, remembered per session; with **Settings → Appearance → Chat as a side
+- Chat (the first of the top bar's buttons, shown on desktop only when the
+  active tab is a live engine with a screen parser) switches a session between
+  its terminal and its conversation, for that session only, remembered per session; with **Settings → Appearance → Chat as a side
   column** on, it opens beside the terminal instead, as a panel column. Chat reads the task's conversation from
   the engine's own history (`output.read`, claude, codex, ACP, and other
   history-capable engines alike): user and
@@ -178,6 +181,18 @@ the two share one token.
   ([MACHINES.md](./MACHINES.md)).
 - The Inbox: click `INBOX n` at the top of the rail. `↑↓` moves, Enter opens
   the session and clears it, `d` clears it without opening.
+- Context usage: open **Context** in the side panel (or the view switcher on a
+  phone) to see the active engine tab's context window broken down by category
+  (system prompt, tools, MCP, skills, memory files, messages, and free space).
+  Hovering or selecting a row highlights its segment in the bar.
+- Pasted link badges and `@snippet` completion: URLs pasted into the New
+  session prompt collapse into titled preview badges (fetched via the bridge),
+  then expand back to full URLs when sent. Typing `@` in a prompt suggests
+  saved snippets managed in **Settings → Snippets**.
+- Settings search, engine icons, and drag-to-order: Settings has a search box
+  that filters options across every section at once. In **Settings → Engines**,
+  upload a custom icon per engine (saved as `engineIcon.<id>` in `state.json`
+  and shared across browsers) and drag rows to reorder them (`engineOrder`).
 - Paths on the computer (**Settings → General**): **Default shell** picks the
   program a new terminal starts (`terminal.shell`; the shells in `/etc/shells`
   are offered, blank follows your login shell) and **Custom worktree folder**

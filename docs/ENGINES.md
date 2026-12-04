@@ -1,7 +1,7 @@
 # Engines
 
 An **engine** is the AI coding CLI a task runs on: `claude`, `codex`,
-`copilot`, `kimi`, `pi`, `omp`, or one you register yourself. Rove runs the
+`bob` (IBM Bob), `copilot`, `kimi`, `pi`, `omp`, or one you register yourself. Rove runs the
 real interactive CLI inside the task's terminal session.
 
 ```text
@@ -206,7 +206,7 @@ spells out where the prompt text goes.
 
 ### Workspace trust
 
-Five of the six builtin engines gate a first launch in a never-seen
+Six of the seven built-in engines gate a first launch in a never-seen
 directory behind a trust dialog, and every task worktree is such a directory,
 so a hosted session can't answer it — nobody is at the pane to press a key,
 so the launch sits on the dialog instead of starting the turn (and with Kimi,
@@ -220,6 +220,7 @@ never clobbering:
 | --- | --- |
 | Claude | `~/.claude.json` → `projects[<path>].hasTrustDialogAccepted` |
 | Codex | `~/.codex/config.toml` → `[projects."<path>"] trust_level = "trusted"` |
+| IBM Bob | `~/.bob/trustedFolders.json` → `folders["<path>"] = "TRUST_FOLDER"` |
 | Copilot | `~/.copilot/config.json` → `trustedFolders` |
 | Kimi | `~/.kimi-code/workspace-trust/<record>` |
 | Pi | `~/.pi/agent/trust.json` → `{ "<canonical path>": true }` |
@@ -246,7 +247,7 @@ files retain their permissions.
 This only ever fires for worktrees Rove itself created from a repo you already
 work in; your own directories are untouched.
 
-Contrib, plugin, and custom engines have no trust record Rove knows how to
+Contrib, plugin, and custom engines besides Antigravity have no trust record Rove knows how to
 write, so whether a task worktree launches cleanly is up to the CLI. OpenCode
 does not gate at all (checked against 0.6.3 in an unseen directory, including
 with an empty config, so it needs nothing). Cursor Agent does gate — its
