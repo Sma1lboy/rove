@@ -1,5 +1,7 @@
 export const connectorsEn = {
   group: { accounts: "Accounts", messaging: "Messaging", devices: "Devices" },
+  codeHosting: "Code hosting",
+  sandboxes: "Sandboxes",
   e2bTitle: "E2B",
   e2bHint: "Cloud sandboxes a session can work in instead of a computer you own.",
   e2bKeyField: "E2B API key",
@@ -153,6 +155,8 @@ export const connectorsEn = {
 
 export const connectorsZh: typeof connectorsEn = {
   group: { accounts: "账号", messaging: "消息", devices: "设备" },
+  codeHosting: "代码托管",
+  sandboxes: "沙箱",
   e2bTitle: "E2B",
   e2bHint: "云端沙箱：会话可以在里面干活，不用你自己的电脑。",
   e2bKeyField: "E2B API key",
