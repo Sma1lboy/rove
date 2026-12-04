@@ -1,8 +1,8 @@
 import { execSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { cloneRepo } from "@sma1lboy/rove-core/worktree/clone.ts"
+import { cloneManaged, cloneRepo } from "@sma1lboy/rove-core/worktree/clone.ts"
 import { afterAll, beforeAll, describe, expect, test } from "vitest"
 
 let root: string
@@ -40,7 +40,20 @@ describe("cloneRepo", () => {
   test("a failing clone resolves ok:false with git's last stderr line — never throws", async () => {
     const target = join(root, "clone-fail")
     const result = await cloneRepo(join(root, "no-such-source"), target)
-    expect(result).toEqual({ ok: false, error: expect.stringMatching(/\S/) })
+    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/\S/) })
     expect(existsSync(target)).toBe(false)
+  })
+})
+
+describe("cloneManaged", () => {
+  test("the folder appears only once the clone is whole; a failed or stopped one leaves nothing behind", async () => {
+    const dir = join(root, "managed", "repo")
+    expect(await cloneManaged(join(root, "no-such-source"), dir)).toMatchObject({ ok: false })
+    const stop = new AbortController()
+    stop.abort()
+    expect(await cloneManaged(origin, dir, undefined, stop.signal)).toMatchObject({ ok: false })
+    expect(readdirSync(join(root, "managed"))).toEqual([])
+    expect(await cloneManaged(origin, dir)).toEqual({ ok: true, path: dir })
+    expect(readdirSync(join(root, "managed"))).toEqual(["repo"])
   })
 })

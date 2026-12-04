@@ -4,7 +4,7 @@ import { IconDeviceDesktop } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { BridgeRequestError } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
-import { openLaunch, refreshLaunches } from "./launches.tsx"
+import { showLaunch } from "./launches.tsx"
 import { openConnectors } from "./layout.ts"
 import { type MachineRow, e2bReady, machineLabel, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
@@ -368,10 +368,7 @@ interface Spawned {
 }
 
 function taskOrLaunch(model: AppModel, res: Spawned): string | undefined {
-  if (res.pendingStartId) {
-    openLaunch(res.pendingStartId)
-    void refreshLaunches(model.client)
-  }
+  if (res.pendingStartId) showLaunch(model.client, res.pendingStartId)
   return res.taskIds[0]
 }
 

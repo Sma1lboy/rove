@@ -220,6 +220,33 @@ export async function githubCloneUrl(shorthand: string): Promise<string> {
     : `https://github.com/${name}.git`
 }
 
+export interface CloneTarget {
+  readonly url: string
+  readonly dir: string
+  readonly ready: boolean
+}
+
+export async function cloneTargets(args: Args, cap: number): Promise<CloneTarget[]> {
+  const raw = args.clones
+  if (raw === undefined || raw === null) return []
+  if (!Array.isArray(raw) || raw.length > cap)
+    throw new BridgeError("BAD_ARGS", `clones must be a list of at most ${cap}`)
+  return Promise.all(
+    raw.map(async (ref) => {
+      const url = await cloneSource({ url: ref })
+      const problem = taskOpDeps.validateGitUrl(url)
+      if (problem) throw new BridgeError("BAD_ARGS", problem)
+      const managed = taskOpDeps.managedClone(url)
+      if (!managed) throw new BridgeError("BAD_ARGS", `clones takes a repo id or a git URL: ${url}`)
+      return { url, ...managed }
+    }),
+  )
+}
+
+export function waitingClones(targets: readonly CloneTarget[]): Array<{ url: string; dir: string }> {
+  return targets.filter((c) => !c.ready).map(({ url, dir }) => ({ url, dir }))
+}
+
 export async function cloneSource(args: Args): Promise<string> {
   const raw = typeof args.url === "string" ? args.url.trim() : ""
   if (SHORTHAND.test(raw) && !/\/\.+(git)?$/i.test(raw)) return cloneUrl({ url: await githubCloneUrl(raw) })

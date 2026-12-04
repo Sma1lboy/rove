@@ -134,6 +134,11 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     const { ownSandbox } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
     ownSandbox(alias, added)
   },
+  async cloneRepo(url, dir, onProgress, signal) {
+    const { cloneManaged } = await import("@sma1lboy/rove-core/worktree/clone.ts")
+    const done = await cloneManaged(url, dir, onProgress, signal)
+    return done.ok ? {} : { error: done.error, ...(done.output ? { output: done.output } : {}) }
+  },
   async closeSandbox(alias) {
     const { disposeSandboxMachine } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
     await disposeSandboxMachine(alias)

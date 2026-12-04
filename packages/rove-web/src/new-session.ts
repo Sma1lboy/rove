@@ -1,6 +1,6 @@
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { cloneLabel } from "./new-session-remote.ts"
-import { splitRepoRow } from "./new-task-paths.ts"
+import { isAbsolutePath, splitRepoRow } from "./new-task-paths.ts"
 
 export interface ComposerEngine {
   readonly id: string
@@ -97,20 +97,30 @@ export interface StartInput {
   readonly prompt: string
   readonly at?: Date
   readonly model: string
+  readonly clones?: readonly string[]
+}
+
+export interface SpawnReply {
+  readonly taskIds: string[]
+  readonly groupId?: string
+  readonly machine?: string
+  readonly pendingStartId?: string
 }
 
 export function spawnArgs(input: StartInput): Record<string, unknown> {
   const [primary, ...extras] = input.repos
-  if (!primary) throw new Error("no repo")
+  const clones = input.clones ?? []
+  if (!primary && clones.length === 0) throw new Error("no repo")
   const title = input.at ? deriveTitleFromPrompt(input.prompt) : ""
   const compare = (input.engines?.length ?? 0) > 1
   return {
-    repo: primary.repo,
-    ...(primary.baseRef ? { baseBranch: primary.baseRef } : {}),
+    ...(primary ? { repo: primary.repo } : {}),
+    ...(primary?.baseRef ? { baseBranch: primary.baseRef } : {}),
     ...(extras.length > 0
       ? { extraRepos: extras.map((e) => ({ repo: e.repo, ...(e.baseRef ? { baseRef: e.baseRef } : {}) })) }
       : {}),
-    ...(!compare && extras.length > 0 && input.branch ? { branch: input.branch } : {}),
+    ...(clones.length > 0 ? { clones } : {}),
+    ...(!compare && input.repos.length + clones.length > 1 && input.branch ? { branch: input.branch } : {}),
     ...(input.at
       ? { scheduleAt: input.at.toISOString(), schedulePrompt: input.prompt }
       : input.prompt
@@ -146,16 +156,19 @@ export async function startInCheckout(
   message: string = prompt.trim(),
   at?: Date,
   model = "",
+  onLaunch: (id: string) => void = () => {},
 ): Promise<string | undefined> {
   const pick = engine ? { engine } : {}
   const title = prompt.trim() ? deriveTitleFromPrompt(prompt) : ""
-  const { taskId } = await request<{ taskId?: string }>("task.openCheckout", {
-    repo,
+  const clone = isAbsolutePath(repo) ? undefined : repo
+  const { taskId, pendingStartId } = await request<{ taskId?: string; pendingStartId?: string }>("task.openCheckout", {
+    ...(clone ? { clones: [clone], ...(at ? {} : { prompt: message }) } : { repo }),
     ...pick,
     ...(title ? { title } : {}),
     ...(model ? { model } : {}),
     ...(at ? { scheduleAt: at.toISOString(), schedulePrompt: message } : {}),
   })
+  if (pendingStartId && !at) onLaunch(pendingStartId)
   if (at || !taskId) return undefined
   await request("tab.new", { taskId, kind: "engine", ...pick, prompt: message })
   return taskId

@@ -1,7 +1,7 @@
 import { execFile, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync } from "node:fs"
-import { homedir } from "node:os"
 import { dirname, isAbsolute, join, resolve } from "node:path"
+import { homeDir } from "../env.ts"
 import { isRemoteRepoKey } from "../state/remote-repos.ts"
 import { loadStateFile, updateStateFile } from "../state/store.ts"
 import { type RepoIdentity, normalizeRemoteUrl, repoIdentity } from "./repo-identity.ts"
@@ -112,7 +112,7 @@ export function setPrimaryCheckout(id: string, path: string | null): void {
   })
 }
 
-export function cloneDirFor(id: string, home: string = homedir()): string {
+export function cloneDirFor(id: string, home: string = homeDir()): string {
   return join(home, ".rove", "repos", ...id.split("/"))
 }
 

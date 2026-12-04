@@ -164,4 +164,78 @@ describe("pending starts", () => {
     expect(calls).toContain("close:e2b-1")
     expect(store.started.has(first.id)).toBe(false)
   })
+
+  const cloneLaunch = {
+    ...later,
+    repo: "o/lib",
+    launch: true as const,
+    clones: [{ url: "https://github.com/o/lib.git", dir: "/h/.rove/repos/github.com/o/lib" }],
+    create: { via: "add" as const, params: { repo: "/h/.rove/repos/github.com/o/lib" } },
+  }
+
+  it("a launch with a repo to clone clones it here first, then adds the session with the prompt", async () => {
+    const store = new PendingStartsStore(home())
+    await store.init()
+    const { deps, calls } = harness(store, () => ({ ok: true, result: { taskId: "T4" } }))
+    const gate = Promise.withResolvers<void>()
+    const runtime = {
+      ...deps.runtime,
+      cloneRepo: async (url: string, dir: string, onProgress: (line: string) => void) => {
+        onProgress("Receiving objects:  40%")
+        calls.push(`clone:${url}:${dir}`)
+        await gate.promise
+        return {}
+      },
+    }
+    const stop = startScheduledStartRunner({ ...deps, runtime }, 60_000, () => NOW)
+    const added = await store.add(cloneLaunch)
+    await vi.waitFor(() => expect(store.listed()[0]?.progress).toBeDefined())
+    const seen = store.listed()[0]?.progress
+    gate.resolve()
+    await vi.waitFor(() => expect(store.list()).toEqual([]))
+    await stop()
+    expect(seen).toBe("Receiving objects:  40%")
+    expect(calls).toEqual([
+      "clone:https://github.com/o/lib.git:/h/.rove/repos/github.com/o/lib",
+      `add:${JSON.stringify({ repo: "/h/.rove/repos/github.com/o/lib", prompt: "nightly sweep" })}`,
+    ])
+    expect(store.started.get(added.id)).toBe("T4")
+  })
+
+  it("a failed clone keeps git's output with the error and adds nothing; Remove mid-clone stops the clone", async () => {
+    const store = new PendingStartsStore(home())
+    await store.init()
+    const { deps, calls } = harness(store, () => ({ ok: true, result: { taskId: "T5" } }))
+    const runtime = {
+      ...deps.runtime,
+      cloneRepo: async (url: string, _dir: string, _p: (line: string) => void, signal: AbortSignal) => {
+        if (url.includes("missing")) return { error: "fatal: repository not found", output: "remote: Not Found" }
+        await new Promise((done) => signal.addEventListener("abort", done))
+        calls.push("aborted")
+        return { error: "aborted" }
+      },
+    }
+    const stop = startScheduledStartRunner({ ...deps, runtime }, 60_000, () => NOW)
+    await store.add({ ...cloneLaunch, clones: [{ url: "https://github.com/o/missing.git", dir: "/h/m" }] })
+    const slow = await store.add({ ...cloneLaunch, title: "slow" })
+    await vi.waitFor(() => expect(store.list().find((s) => s.error)).toBeDefined())
+    const cancel = SCHEDULE_HANDLERS.find((h) => h.name === "pendingStart.cancel")
+    await cancel?.handle({ id: slow.id }, { pendingStarts: store, runtime } as never)
+    await vi.waitFor(() => expect(calls).toContain("aborted"))
+    await stop()
+    expect(store.list().map((s) => s.error)).toEqual(["CLONE_FAILED: remote: Not Found"])
+    expect(calls.filter((c) => c.startsWith("add:"))).toEqual([])
+  })
+
+  it("a launch can compare several engines; a Later start still cannot", async () => {
+    const store = new PendingStartsStore(home())
+    await store.init()
+    const add = SCHEDULE_HANDLERS.find((h) => h.name === "pendingStart.add")
+    const create = { via: "add", params: { repo: "/w/app", agents: "claude:1,codex:1" } }
+    const ctx = { pendingStarts: store } as never
+    await expect(add?.handle({ ...later, create, launch: true }, ctx)).resolves.toMatchObject({
+      id: expect.any(String),
+    })
+    await expect(add?.handle({ ...later, create }, ctx)).rejects.toThrow("agents")
+  })
 })
