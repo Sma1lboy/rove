@@ -181,6 +181,7 @@ Switch channels with `rove update --stable` / `--next` / `--nightly` or **Settin
 | `worktree.basePath` | path | `~/.rove/worktrees` | Base directory for new local worktrees |
 | `worktree.basePath.custom` | path | unset | Remembered custom worktree path |
 | `worktree.cloneIgnored` | boolean | `true` | Clone ignored dirs into new worktrees (macOS) |
+| `worktree.poolSize` | integer | `2` | Spare pre-warmed worktrees kept per workspace; `0` turns the pool off |
 | `worktree.deleteBranch` | boolean | `false` | Delete merged local branch on TUI session delete |
 
 `worktree.basePath` accepts an absolute path, `~`, or `$project_dir` as its first segment (for example `$project_dir/..` puts worktrees beside each repository). Only newly created sessions move; existing sessions keep their paths. Remote SSH worktrees always live under `<repo>/.rove/worktrees` on the remote host.
@@ -195,6 +196,14 @@ On macOS APFS volumes, Rove copy-on-write clones `node_modules`, `.venv`, `targe
 | `.rove/clone-dirs` | in repo | 4 defaults above | One dir name per line (`#` comments); replaces defaults |
 
 A comment-only `.rove/clone-dirs` clones nothing for that repository. Only gitignored directories containing no tracked files on the same APFS volume are cloned. Default cloned directories do not block deleting a clean worktree without `--force`; custom names in `.rove/clone-dirs` still do.
+
+## Pre-warmed worktrees
+
+After Rove creates a session's worktree, it prepares spare checkouts of that workspace in the background (`worktree.poolSize`, default `2`, at most `8`; `0` turns it off, and the `ROVE_WORKTREE_POOL_SIZE` environment variable overrides the setting). The next new session takes one, switches it to its branch with `git checkout -B`, and starts without waiting for a full checkout. Spares sit in `<worktree root>/.rove-pool/` with their records in `~/.rove/worktree-pool/`.
+
+A spare is used only for a local, single-repository session with no `--fork`, a new branch, and the default base (no base, the main checkout's branch, or `origin/HEAD`). Remote SSH, multi-repository, layerfs and directory sessions always check out the normal way. A spare that has a branch, uncommitted or untracked files, or belongs to another repository is deleted instead of used.
+
+The daemon deletes spares older than 24 hours and any beyond the configured size every hour. `rove api worktree-reclaim` and `rove reset` delete all of them; `rove api worktree-usage` reports them under `pool`.
 
 ## Sidebar
 

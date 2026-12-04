@@ -1,5 +1,6 @@
 import type { CheckoutUsage } from "@sma1lboy/rove-core/orchestrator/worktree/disk-usage.ts"
 import { canonicalize } from "@sma1lboy/rove-core/orchestrator/worktree/paths.ts"
+import { listPoolEntries } from "@sma1lboy/rove-core/orchestrator/worktree/pool.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity"
 import { gitRepoOf } from "@sma1lboy/rove-daemon/task-tree"
@@ -78,6 +79,25 @@ function bySize(a: WorktreeUsageRow, b: WorktreeUsageRow): number {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+export interface PoolUsageRow {
+  readonly repo: string
+  readonly path: string
+  readonly createdAt: string
+  readonly ready: boolean
+  readonly bytes: number | null
+}
+
+export async function poolUsage(ctx: VerbContext): Promise<{ worktrees: PoolUsageRow[]; bytes: number | null }> {
+  const worktrees = await mapLimited(await listPoolEntries(), CONCURRENCY, async (e) => ({
+    repo: e.repo,
+    path: e.path,
+    createdAt: new Date(e.createdAt).toISOString(),
+    ready: e.ready,
+    bytes: (await ctx.runtime.measureCheckout(e.path)).bytes,
+  }))
+  return { worktrees, bytes: sum(worktrees.map((w) => w.bytes)) }
+}
+
 export function candidateFilter(ctx: VerbContext): ((task: SerializedTask) => boolean) | null {
   const idleDays = ctx.args.nonNegativeInt("idle-days")
   const merged = ctx.args.bool("merged")
@@ -115,6 +135,7 @@ async function handleWorktreeUsage(ctx: VerbContext): Promise<unknown> {
     tasks: rows,
     bytes: sum(rows.map((r) => r.bytes)),
     ignoredBytes: sum(rows.map((r) => r.ignoredBytes)),
+    pool: await poolUsage(ctx),
   }
 }
 
@@ -122,7 +143,7 @@ export const WORKTREE_USAGE_VERB: VerbSpec = {
   name: "worktree-usage",
   group: "worktree",
   summary:
-    "Disk used by each task's own worktrees (extra repos included), largest first, archived tasks too — what `remove-worktree` would reclaim. `ignoredBytes` is the gitignored part (dependencies, build output). A project's own checkout, a directory task and a shared child are never listed; a task whose worktree is not on disk is left out. --idle-days and --merged narrow the list to cleanup candidates (both given: both must hold); totals cover only what is listed. Returns { tasks: [{ taskId, title, branch, archived, status, updatedAt, prLifecycle, bytes, ignoredBytes, checkouts: [{ path, exists, bytes, ignoredBytes }] }], bytes, ignoredBytes }; with --task-id, that one row. A null size means it could not be measured, never zero.",
+    "Disk used by each task's own worktrees (extra repos included), largest first, archived tasks too — what `remove-worktree` would reclaim. `ignoredBytes` is the gitignored part (dependencies, build output). A project's own checkout, a directory task and a shared child are never listed; a task whose worktree is not on disk is left out. --idle-days and --merged narrow the list to cleanup candidates (both given: both must hold); totals cover only what is listed. Pre-warmed spare checkouts (`worktree.poolSize`) belong to no task and are reported apart under `pool`, never in the totals. Returns { tasks: [{ taskId, title, branch, archived, status, updatedAt, prLifecycle, bytes, ignoredBytes, checkouts: [{ path, exists, bytes, ignoredBytes }] }], bytes, ignoredBytes, pool: { worktrees: [{ repo, path, createdAt, ready, bytes }], bytes } }; with --task-id, that one row. A null size means it could not be measured, never zero.",
   flags: [
     F.taskId(false),
     {

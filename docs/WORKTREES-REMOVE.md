@@ -17,7 +17,7 @@ rove api worktree-reclaim --merged --dry-run
 rove api worktree-reclaim --merged
 ```
 
-`worktree-reclaim` removes clean cleanup candidates while keeping sessions and branches. It never forces: dirty checkouts, busy engines, multi-repo sessions, shared directories, and your current worktree are skipped.
+`worktree-reclaim` removes clean cleanup candidates while keeping sessions and branches. It never forces: dirty checkouts, busy engines, multi-repo sessions, shared directories, and your current worktree are skipped. It also deletes every pre-warmed spare checkout no session has taken; `worktree-usage` lists those under `pool`.
 
 The daemon warns attached TUIs when a worktree disk drops below 5 GB free (reminds every 6 hours; resets above 8 GB).
 

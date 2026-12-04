@@ -32,6 +32,7 @@ export interface DaemonRuntimeAdapter {
   readonly tabsPersistence?: import("./tabs-store.ts").TabsPersistence
   startMachineHub?(bus: Pick<import("./event-bus.ts").DaemonEventBus, "publish" | "onPublish">): () => void
   startAttachmentSweep?(log: (line: string) => void): () => void
+  startWorktreePoolSweep?(log: (line: string) => void): () => void
   invokeApi?(
     verb: string,
     params: ApiParams,

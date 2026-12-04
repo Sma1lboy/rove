@@ -1,10 +1,11 @@
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { drainWorktreePool } from "@sma1lboy/rove-core/orchestrator/worktree/pool.ts"
 import { tasksAtWorktreePath } from "@sma1lboy/rove-daemon/daemon/cwd-task"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { readActivityRegistry } from "./activity-view.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { type WorktreeRemoval, removableWorktree } from "./handlers-lifecycle.ts"
-import { candidateFilter, mapLimited, ownedCheckouts, sum } from "./handlers-worktree-usage.ts"
+import { candidateFilter, mapLimited, ownedCheckouts, poolUsage, sum } from "./handlers-worktree-usage.ts"
 import { ApiError, type VerbContext, type VerbSpec, splitDaemonCode } from "./types.ts"
 
 const CONCURRENCY = 4
@@ -91,14 +92,16 @@ async function handleWorktreeReclaim(ctx: VerbContext): Promise<unknown> {
   const bySize = (a: Candidate, b: Candidate) => (b.bytes ?? -1) - (a.bytes ?? -1)
   removed.sort(bySize)
   skipped.sort(bySize)
-  return { dryRun, removed, skipped, bytes: sum(removed.map((r) => r.bytes)) }
+  const pool = await poolUsage(ctx)
+  if (!dryRun) await drainWorktreePool()
+  return { dryRun, removed, skipped, bytes: sum(removed.map((r) => r.bytes)), pool }
 }
 
 export const WORKTREE_RECLAIM_VERB: VerbSpec = {
   name: "worktree-reclaim",
   group: "worktree",
   summary:
-    "Remove the worktree of every cleanup candidate at once — the tasks `worktree-usage` lists with the same --merged / --idle-days filters (at least one is required) — keeping each task and its branch, so `ensure-worktree` can bring a checkout back. Never forced: a checkout with uncommitted, untracked or gitignored work, a task whose engine is running or waiting on you, a multi-repo task, a shared directory and the caller's own worktree are skipped with a code, and the rest are still removed. --dry-run reports what would be removed and changes nothing; it does not run the dirty check, which only the removal itself makes. Returns { dryRun, removed: [{ taskId, title, branch, worktreePath, bytes, residue? }], skipped: [{ …same, code, message }], bytes } — `bytes` is what the removed checkouts took, null when one could not be measured.",
+    "Remove the worktree of every cleanup candidate at once — the tasks `worktree-usage` lists with the same --merged / --idle-days filters (at least one is required) — keeping each task and its branch, so `ensure-worktree` can bring a checkout back. Never forced: a checkout with uncommitted, untracked or gitignored work, a task whose engine is running or waiting on you, a multi-repo task, a shared directory and the caller's own worktree are skipped with a code, and the rest are still removed. Pre-warmed spare checkouts no task has taken (`worktree.poolSize`) are always removed too and listed under `pool`; Rove warms new ones on the next session. --dry-run reports what would be removed and changes nothing; it does not run the dirty check, which only the removal itself makes. Returns { dryRun, removed: [{ taskId, title, branch, worktreePath, bytes, residue? }], skipped: [{ …same, code, message }], bytes, pool: { worktrees: [{ repo, path, createdAt, ready, bytes }], bytes } } — `bytes` is what the removed checkouts took, null when one could not be measured.",
   flags: [
     {
       name: "idle-days",

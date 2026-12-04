@@ -18,7 +18,7 @@ Verbs for publishing, landing, syncing, archiving, and deleting sessions, plus m
 - `checkpoint --task-id ID`: takes a file-only checkpoint now (`{ created, checkpoint, uncaptured? }`).
 - `rewind --task-id ID --to N [--force]`: restores worktree files to checkpoint `N` (checkpoints current state first as `undo.n`; refuses busy sessions unless `--force`).
 - `export-branch --task-id ID`: bundles and fetches a LayerFS sandbox branch into the host repo (`{ branch, commit }`).
-- `worktree-usage [--task-id ID] [--idle-days N] [--merged]`: reports disk usage (`bytes`, `ignoredBytes`) for owned worktrees, largest first.
-- `worktree-reclaim (--merged | --idle-days N) [--dry-run]`: removes clean idle/merged worktrees (never forces; skips busy/dirty/multi-repo/shared checkouts).
+- `worktree-usage [--task-id ID] [--idle-days N] [--merged]`: reports disk usage (`bytes`, `ignoredBytes`) for owned worktrees, largest first; pre-warmed spares are reported apart under `pool`.
+- `worktree-reclaim (--merged | --idle-days N) [--dry-run]`: removes clean idle/merged worktrees (never forces; skips busy/dirty/multi-repo/shared checkouts) and deletes all pre-warmed spares.
 - `discover-adoptable --repo PATH`: lists untracked git worktrees (`{ worktrees, unreadable }`; excludes primary checkout).
 - `adopt --repo PATH --worktree PATH [--branch B] [--command CMD] [--title T]`: imports an existing git worktree as a session.

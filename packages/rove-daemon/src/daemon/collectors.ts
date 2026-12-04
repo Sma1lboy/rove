@@ -248,6 +248,8 @@ export function startDaemonCollectors(
     : () => {}
 
   const stopAttachmentSweep = runtime.startAttachmentSweep?.((line) => logDaemonInfo("attachments", line)) ?? (() => {})
+  const stopWorktreePoolSweep =
+    runtime.startWorktreePoolSweep?.((line) => logDaemonInfo("worktree-pool", line)) ?? (() => {})
 
   const stopKeybindingsWatcher = startKeybindingsWatcher(bus, {
     path: defaultKeybindingsPath(options.homeDir),
@@ -390,6 +392,7 @@ export function startDaemonCollectors(
         stopStateWatcher,
         stopMachineHub,
         stopAttachmentSweep,
+        stopWorktreePoolSweep,
         stopKeybindingsWatcher,
         stopWorktreeChangesCollector,
         stopLowDiskWatch,

@@ -1,5 +1,5 @@
 import path from "node:path"
-import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
+import { type ExecHost, LocalExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/git-env.ts"
 import type {
   CheckpointRecord,
@@ -39,15 +39,21 @@ import {
 } from "./manager-list.ts"
 import { type RemoveOpts, removeWorktree } from "./manager-remove.ts"
 import { canonicalize, remoteWorktreePathFor, requireAbsolute, worktreePathFor } from "./paths.ts"
+import { WorktreePool } from "./pool.ts"
 import { type IgnoredWorkProbe, smallIgnoredPaths } from "./salvage-ignored.ts"
 import type { SalvageRecord } from "./salvage.ts"
 import { parseWorktreeListPorcelain } from "./worktree-list.ts"
 
 export class GitWorktreeManager implements WorktreeManager {
+  readonly pool: WorktreePool
+
   constructor(
     private readonly execDeps: WorktreeExecDeps = defaultExecDeps,
     private readonly cloneDeps: (exec: ExecHost) => CloneIgnoredDeps = defaultCloneDeps,
-  ) {}
+    pool?: WorktreePool,
+  ) {
+    this.pool = pool ?? new WorktreePool(cloneDeps(new LocalExecHost()))
+  }
 
   private ctxFor(repoKey: string): ExecCtx {
     const basePath = this.execDeps.remoteBasePath(repoKey)
@@ -125,13 +131,23 @@ export class GitWorktreeManager implements WorktreeManager {
     branch: string
     baseRef?: string
     onProgress?: (percent: number) => void
+    pooled?: boolean
   }): Promise<WorktreeInfo> {
     const basePath = this.execDeps.remoteBasePath(args.repo)
     const target = basePath ? remoteWorktreePathFor(basePath, args.slug) : worktreePathFor(args.repo, args.slug)
     const ctx = this.ctxFor(args.repo)
+    const pooled = args.pooled === true && !ctx.remote && !ctx.exec.isRemote
+    if (pooled && (await this.pool.claim({ repo: args.repo, target, branch: args.branch, baseRef: args.baseRef }))) {
+      const claimed = await this.tryDescribe(ctx, target)
+      if (claimed?.branch === args.branch) {
+        this.pool.refill(args.repo)
+        return claimed
+      }
+    }
     const skipClone = ctx.remote || (await ctx.exec.exists(target))
     const info = await this.create(args.repo, args.branch, target, args.baseRef, args.onProgress)
     if (!skipClone) await cloneIgnoredDirs(ctx.exec, args.repo, info.path, this.cloneDeps(ctx.exec))
+    if (pooled) this.pool.refill(args.repo)
     return info
   }
 

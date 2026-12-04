@@ -13,6 +13,7 @@ Managed worktrees default to `~/.rove/worktrees/<repo-basename>-<hash>/<slug>`. 
 - **Branch naming:** derived from the session title, matching the repo's dominant prefix (`feat/`, `fix/`, `chore/`) or bare kebab-case (capped at 32 characters, with `-2`/`-3` on collision). Override with `--branch`, `rove api update --branch`, or `b` in the sidebar. A `new-task` placeholder branch renames automatically once the session gets a real title (unless it already has an upstream).
 - **Move to another workspace:** use **Move session to…** in the row menu or `rove api update --task-id ID --project PATH`. This regroups sidebar rows without moving the checkout, branch, or running engine; children follow their parent.
 - **Cloned ignored directories:** on macOS APFS, new local worktrees copy-on-write clone `node_modules` (including `packages/*/node_modules`), `.venv`, `target`, and `.build` before `.rove/init.sh` runs. Disable with `worktree.cloneIgnored` or customize with `.rove/clone-dirs` ([Configuration](CONFIGURATION-REFERENCE.md#cloned-ignored-directories)).
+- **Pre-warmed worktrees:** Rove keeps up to two spare checkouts per local workspace you use, so the next session skips the checkout. Set `worktree.poolSize` to change or disable it ([Configuration](CONFIGURATION-REFERENCE.md#pre-warmed-worktrees)).
 
 ## Worktrees page
 
