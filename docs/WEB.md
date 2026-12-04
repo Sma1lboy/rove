@@ -43,11 +43,14 @@ the two share one token.
 - `+ New session` at the bottom of the rail, and `+` in the tab strip for a new
   conversation. The first message is optional, as in the TUI's picker: without
   one you get a plain engine (or shell) tab. A fork to new tasks needs one.
-- Mods: every enabled plugin with a `[mod]` gets its own rail row to open its
-  panes; the **Mods** row opens the mod manager, where you can install a plugin
-  from `owner/repo`, toggle it on or off, or uninstall it. The web client draws
-  the same panes as the TUI, and a button pressed in either updates both
-  ([PLUGIN-AUTHORING.md](PLUGIN-AUTHORING.md#mods)).
+- Mods: while a mod's `[mod]` has a pane open, the rail lists that mod under
+  its own name. Its page draws the same panes as the TUI's, and a button
+  pressed here updates both ([PLUGIN-AUTHORING.md](PLUGIN-AUTHORING.md#mods)).
+  The **Mods** row below them is the manager, the same list as Settings →
+  Mods: install the first-party mods, turn a mod on or off, remove one, or
+  install one from GitHub (`owner/repo`). That install runs the mod's build
+  commands after one confirmation and does not list them first; Settings →
+  Marketplace in the TUI does.
 - A plugin's input dialog (`rove api prompt`) opens here too; the first
   answer from the web or a TUI wins.
 - On a touch screen an engine tab has a message field under its terminal,

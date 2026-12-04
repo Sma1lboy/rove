@@ -29,11 +29,11 @@ interface PluginDeclares {
   readonly panes: number
   readonly engines: number
   readonly pages: number
-  readonly mod: boolean
 }
 
 export interface PluginRowView {
   readonly id: string
+  readonly name: string
   readonly version: string
   readonly enabled: boolean
   readonly linked: boolean
@@ -58,11 +58,12 @@ export interface BuiltInPluginInfo {
 function builtInRowView(info: BuiltInPluginInfo): PluginRowView {
   return {
     id: info.id,
+    name: info.id,
     version: "",
     enabled: info.enabled,
     linked: false,
     source: info.description,
-    declares: { actions: 0, events: 0, panes: 0, engines: 0, pages: info.pages, mod: false },
+    declares: { actions: 0, events: 0, panes: 0, engines: 0, pages: info.pages },
     platformOk: true,
     hooksDeclared: false,
     lastRun: null,
@@ -110,19 +111,20 @@ export function pluginRowView(
   pageErrors: readonly string[] = [],
 ): PluginRowView {
   let declares: PluginDeclares | null = null
+  let name = entry.id
   let settings: readonly PluginSettingRowView[] = []
   let platformOk = true
   let hooksDeclared = false
   if (manifestText !== null) {
     try {
       const { manifest } = parsePluginManifest(manifestText)
+      name = manifest.name
       declares = {
         actions: manifest.actions.length,
         events: manifest.events.length,
         panes: manifest.panes.length,
         engines: manifest.engines.length,
         pages: manifest.pages.length,
-        mod: manifest.mod !== undefined,
       }
       hooksDeclared = manifest.actions.length + manifest.events.length + manifest.startup.length > 0
       platformOk = supportsPlatform({}, manifest, currentPluginPlatform())
@@ -133,6 +135,7 @@ export function pluginRowView(
   }
   return {
     id: entry.id,
+    name,
     version: entry.version,
     enabled: entry.enabled,
     linked: entry.source.kind === "link",

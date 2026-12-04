@@ -44,7 +44,7 @@ export async function resetTakeState(): Promise<void> {
 }
 
 export async function openPluginsSection(page: Page): Promise<void> {
-  await clickText(page, "Plugins")
+  await clickText(page, "Mods")
   await page.waitForTimeout(800)
   await press(page, "l")
 }

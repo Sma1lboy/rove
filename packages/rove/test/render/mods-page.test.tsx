@@ -62,6 +62,7 @@ async function renderPage() {
   const rendered = await renderComponent(
     <ModsPage
       orchestrator={orchestrator}
+      plugin="examples.counter-mod"
       focused
       onClose={() => {
         closed = true

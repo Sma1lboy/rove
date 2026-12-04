@@ -122,15 +122,13 @@ export function ModsPage(props: {
   orchestrator: RemoteOrchestrator
   focused: boolean
   onClose: () => void
-  plugin?: string
+  plugin: string
 }) {
   const { theme } = useTheme()
   const t = useT()
   const dims = useTerminalSize()
   const notif = useNotifications()
-  const panes = useAccessor(props.orchestrator.modPanesSignal()).filter(
-    (pane) => props.plugin === undefined || pane.plugin === props.plugin,
-  )
+  const panes = useAccessor(props.orchestrator.modPanesSignal()).filter((pane) => pane.plugin === props.plugin)
   const controls = modControls(panes)
   const [rawCursor, setCursor] = useState<ModControlRef | null>(null)
   const cursor = resolveModCursor(controls, rawCursor)
@@ -192,7 +190,7 @@ export function ModsPage(props: {
     <box flexDirection="column" flexGrow={1} paddingTop={1} paddingLeft={2} paddingRight={2}>
       <box flexDirection="row" gap={1} flexShrink={0}>
         <text attributes={TextAttributes.BOLD} fg={theme.text} wrapMode="none" flexShrink={0}>
-          {t("mods.title")}
+          {panes[0]?.name ?? t("mods.title")}
         </text>
         <text fg={theme.borderSubtle} wrapMode="none" flexBasis={0} flexGrow={1} flexShrink={1}>
           {dividerRule(dims.width)}

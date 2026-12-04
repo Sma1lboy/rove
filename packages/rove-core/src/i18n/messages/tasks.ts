@@ -181,7 +181,7 @@ export const zh: typeof en = {
     kanban: "看板",
     automations: "例行任务",
     issues: "议题",
-    mods: "Mods",
+    mods: "模组",
   },
   header: {
     scratch: "未分组",

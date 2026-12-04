@@ -29,7 +29,7 @@ export const en = {
     general: "General",
     engines: "Engines",
     autoRouting: "Auto routing",
-    plugins: "Plugins",
+    plugins: "Mods",
     marketplace: "Marketplace",
     keys: "Keybindings",
     feedback: "Feedback",

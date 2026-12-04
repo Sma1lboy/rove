@@ -1,42 +1,44 @@
 /** @jsxImportSource @opentui/react */
 
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { readPluginRows } from "@sma1lboy/rove-client/lib/plugins-core.ts"
-import { t } from "@sma1lboy/rove-core/i18n/index.ts"
+import { modRailRows } from "@sma1lboy/rove-core/lib/mods-core.ts"
 import { ModsPage } from "../component/mods-page"
-import { type PageEntry, type PageProps, setPageSource } from "./registry"
+import { type PageComponent, type PageEntry, type PageProps, setPageSource } from "./registry"
 
-function ModsRailPage(props: PageProps) {
-  return <ModsPage orchestrator={props.orchestrator} focused={props.focused} onClose={props.onClose} />
-}
+const MODS_ORDER = 90
+const components = new Map<string, PageComponent>()
 
-export const MODS_PAGE: PageEntry = {
-  id: "mods",
-  title: () => t("mods.title"),
-  order: 90,
-  component: ModsRailPage,
-}
-
-function modRailPage(plugin: string): (props: PageProps) => ReturnType<typeof ModsPage> {
-  return function ModPluginRailPage(props: PageProps) {
-    return (
+function modPage(plugin: string): PageComponent {
+  let component = components.get(plugin)
+  if (!component) {
+    component = (props: PageProps) => (
       <ModsPage orchestrator={props.orchestrator} focused={props.focused} onClose={props.onClose} plugin={plugin} />
     )
+    components.set(plugin, component)
   }
+  return component
 }
 
 export function registerModsPage(orchestrator: RemoteOrchestrator): () => void {
   const panes = orchestrator.modPanesSignal()
+  let shown = ""
   const apply = (): void => {
-    const rows = readPluginRows([]).filter((row) => row.enabled && row.declares?.mod === true)
-    const modEntries: PageEntry[] = rows.map((row, i) => ({
-      id: `mod:${row.id}`,
-      title: () => row.id.split(".").pop() ?? row.id,
-      order: 91 + i,
-      component: modRailPage(row.id),
-      pluginId: row.id,
-    }))
-    setPageSource("mods", [MODS_PAGE, ...modEntries])
+    const rows = modRailRows(panes.get())
+    const next = JSON.stringify(rows)
+    if (next === shown) return
+    shown = next
+    setPageSource(
+      "mods",
+      rows.map(
+        (row, i): PageEntry => ({
+          id: `mod:${row.plugin}`,
+          title: () => row.name,
+          order: MODS_ORDER + i,
+          component: modPage(row.plugin),
+          pluginId: row.plugin,
+        }),
+      ),
+    )
   }
   apply()
   return panes.subscribe(apply)

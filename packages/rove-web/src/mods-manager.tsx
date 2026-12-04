@@ -1,66 +1,30 @@
-import { useState } from "react"
-import { t, useLocale } from "./i18n/index.ts"
+import { en as modsEn, zh as modsZh } from "@sma1lboy/rove-core/i18n/messages/mods.ts"
+import { useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { useStore } from "./store.ts"
-import { toast } from "./ui.ts"
-import { Button } from "./ui/button.tsx"
-import { INPUT } from "./ui/text.ts"
+import { usePageFocus, usePageKeys } from "./pages-kit.ts"
+import { PluginsSection } from "./settings-plugins.tsx"
+import { page } from "./ui.ts"
+import { MODS_PAGE } from "./ui/mods.ts"
+import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "./ui/page.ts"
+import { SETTINGS_BODY } from "./ui/settings.ts"
 
 export function ModsManager({ model }: { model: AppModel }) {
-  useLocale()
-  const mods = useStore(model.modPlugins)
-  const [spec, setSpec] = useState("")
-  const [busy, setBusy] = useState(false)
-
-  const run = (op: string, params: Record<string, unknown>): Promise<unknown> => {
-    setBusy(true)
-    return model.client
-      .request(op, params)
-      .then(() => model.refreshMods())
-      .catch((err: unknown) => {
-        toast(t("mods.manage.failed", { detail: err instanceof Error ? err.message : String(err) }), "error")
-      })
-      .finally(() => setBusy(false))
-  }
-
+  const copy = useLocale() === "zh" ? modsZh : modsEn
+  const root = usePageFocus()
+  usePageKeys((e) => {
+    if (e.key !== "Escape" || e.target instanceof HTMLInputElement) return false
+    page.set(null)
+    return true
+  })
   return (
-    <div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          const value = spec.trim()
-          if (!value) return
-          run("plugin.install", { spec: value }).then(() => setSpec(""))
-        }}
-      >
-        <input
-          className={INPUT}
-          value={spec}
-          spellCheck={false}
-          placeholder={t("mods.manage.installPlaceholder")}
-          onChange={(e) => setSpec(e.target.value)}
-          disabled={busy}
-        />
-        <Button type="submit" variant="filled" disabled={busy}>
-          {busy ? t("mods.manage.installing") : t("mods.manage.install")}
-        </Button>
-      </form>
-      {mods.length === 0 && <p>{t("mods.manage.empty")}</p>}
-      {mods.map((mod) => (
-        <div key={mod.id}>
-          <span>{mod.id}</span>
-          <Button
-            variant="action"
-            disabled={busy}
-            onClick={() => run("plugin.setEnabled", { id: mod.id, enabled: !mod.enabled })}
-          >
-            {mod.enabled ? t("mods.manage.on") : t("mods.manage.off")}
-          </Button>
-          <Button variant="actionDanger" disabled={busy} onClick={() => run("plugin.uninstall", { id: mod.id })}>
-            {t("mods.manage.uninstall")}
-          </Button>
-        </div>
-      ))}
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
+    <div className={`${PAGE_SCROLL} ${MODS_PAGE}`} tabIndex={0} ref={root}>
+      <div className={PG_TOP}>
+        <h1 className={PAGE_TITLE}>{copy.title}</h1>
+      </div>
+      <div className={SETTINGS_BODY}>
+        <PluginsSection model={model} />
+      </div>
     </div>
   )
 }

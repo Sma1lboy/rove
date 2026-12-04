@@ -23,6 +23,7 @@ const HEALTHY_RUN_MS = 60_000
 
 export interface ModSpec {
   readonly pluginId: string
+  readonly name?: string
   readonly root: string
   readonly mod: PluginCommandSpec
   readonly stamp?: string
@@ -73,6 +74,7 @@ export class ModHost {
         !spec ||
         spec.root !== running.spec.root ||
         spec.stamp !== running.spec.stamp ||
+        spec.name !== running.spec.name ||
         !sameCommand(spec.mod, running.spec.mod)
       ) {
         this.retire(id)
@@ -249,7 +251,13 @@ export class ModHost {
     }
     const tree = validateModTree(msg.tree)
     if (!tree.ok) return `pane ${msg.id}: ${tree.error}`
-    running.panes.set(msg.id, { plugin: running.spec.pluginId, id: msg.id, title: msg.title, tree: tree.tree })
+    running.panes.set(msg.id, {
+      plugin: running.spec.pluginId,
+      ...(running.spec.name ? { name: running.spec.name } : {}),
+      id: msg.id,
+      title: msg.title,
+      tree: tree.tree,
+    })
     this.publish()
     return null
   }

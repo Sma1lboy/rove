@@ -18,5 +18,6 @@ export const modTextClass = (tone: ModTone | undefined, bold: boolean): string =
   `whitespace-pre-wrap wrap-anywhere ${tone ? MOD_TONE[tone] : "text-ink"} ${bold ? "font-bold" : ""}`
 export const modButtonClass = (tone: ModTone, cursor: boolean): string =>
   `cursor-pointer rounded-sm border-hairline border-current px-2.5 py-0.5 [font:inherit] font-bold! ${MOD_TONE[tone]} ${cursor ? "bg-[color-mix(in_srgb,currentcolor_18%,transparent)]" : "bg-transparent hover:bg-[color-mix(in_srgb,currentcolor_18%,transparent)]"}`
+export const MOD_INSTALL = "flex min-w-0 items-center gap-2 [&>input]:min-w-0 [&>input]:flex-1 [&>input]:font-mono"
 export const MOD_FIELD = "flex min-w-0 max-w-[40em] self-stretch"
 export const MOD_FIELD_INPUT = "w-full font-mono"
