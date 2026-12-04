@@ -79,10 +79,26 @@ export interface DeviceRecord {
   readonly lastSeenAt?: string
   readonly userAgent?: string
   readonly pairBy?: string
+  readonly approvedAt?: string
 }
 
 const unpairedExpired = (d: DeviceRecord, now: Date): boolean =>
   !d.lastSeenAt && !!d.pairBy && Date.parse(d.pairBy) <= now.getTime()
+
+export const PAIRED_PREFIX = "phone-"
+
+export const awaitingApproval = (d: DeviceRecord, now: Date = new Date()): boolean =>
+  !d.approvedAt && !d.lastSeenAt && !!d.pairBy && !unpairedExpired(d, now)
+
+export function approveDevice(path: string, name: string, now: Date = new Date()): boolean {
+  const devices = listDevices(path)
+  if (!devices.some((d) => d.name === name)) return false
+  writeDevices(
+    path,
+    devices.map((d) => (d.name === name ? { ...d, approvedAt: now.toISOString() } : d)),
+  )
+  return true
+}
 
 const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex")
 

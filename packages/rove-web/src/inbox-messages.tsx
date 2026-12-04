@@ -3,6 +3,7 @@ import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
+import { ImageRef } from "./transcript-view.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import * as s from "./ui/transcript.ts"
@@ -11,6 +12,7 @@ interface Message {
   readonly from: string
   readonly at: string
   readonly text: string
+  readonly images?: readonly string[]
 }
 
 interface Thread extends Message {
@@ -55,6 +57,13 @@ export function ExternalMessage({
           <article key={message.at} className="mt-5 text-display">
             <time className="mb-1 block font-mono text-meta text-subtle">{new Date(message.at).toLocaleString()}</time>
             <MarkdownView source={message.text} />
+            {message.images && (
+              <div className={s.CHAT_IMAGES}>
+                {message.images.map((path) => (
+                  <ImageRef key={path} model={model} path={path} large />
+                ))}
+              </div>
+            )}
           </article>
         ))}
       </div>

@@ -287,6 +287,9 @@ available in Rove's Inbox when you return.
 - **Terminal Tab.** An engine, shell, command/editor, or read-only content
   surface inside a Session. N per Session.
 - **Engine.** The coding-agent CLI a session runs on.
+- **Machine.** Another computer running Rove where a Session's files and
+  commands can live. Several Sessions share one machine. A cloud sandbox
+  (E2B) is one way to get a machine, not a separate concept.
 - **Daemon.** The background process holding your session list and issues.
 - **PTY host.** The standalone process holding the live engine and shell processes; survives
   daemon restarts.

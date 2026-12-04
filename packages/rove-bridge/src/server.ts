@@ -4,7 +4,7 @@ import { type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/p
 import type { Server, ServerWebSocket } from "bun"
 import { admit } from "./admit.ts"
 import { DESTRUCTIVE_CORE, DESTRUCTIVE_VERBS, logDestructive, logDestructiveVerb } from "./audit.ts"
-import { WEB_SUBPROTOCOL, offersWebSubprotocol } from "./auth.ts"
+import { PAIRED_PREFIX as PHONE_PREFIX, WEB_SUBPROTOCOL, offersWebSubprotocol } from "./auth.ts"
 import { computerName } from "./computer-name.ts"
 import { taskPusher } from "./feed.ts"
 import { dismissHitsOnlyGates } from "./gates.ts"
@@ -13,6 +13,7 @@ import { newTabRequest } from "./new-tab.ts"
 import { oneOf } from "./ops/args.ts"
 import { AREA_OPS } from "./ops/index.ts"
 import { taskOpDeps } from "./ops/tasks-shared.ts"
+import { pairHello } from "./pair-code.ts"
 import { peerOf, viewingFields } from "./peer.ts"
 import {
   BRIDGE_PROTOCOL_VERSION,
@@ -79,6 +80,7 @@ async function handle(
         name: computerName(),
         peer: conn.peer,
         localProxy: true,
+        ...(deps.relayOrigin ? { relay: deps.relayOrigin() } : {}),
       }
     case "browser.proxyGrant": {
       const port = optInt(a, "port", 1, 65535)
@@ -240,6 +242,12 @@ async function handle(
     case "phone.pair":
       if (!deps.pairPhone) throw new BridgeError("UNSUPPORTED", "this bridge cannot pair a phone")
       return deps.pairPhone()
+    case "pairing.pending":
+      return { pending: conn.credential.startsWith(PHONE_PREFIX) ? [] : (deps.pairingGate?.list() ?? []) }
+    case "pairing.decide":
+      if (conn.credential.startsWith(PHONE_PREFIX))
+        throw new BridgeError("FORBIDDEN", "a paired device cannot allow another one: answer at the computer")
+      return { decided: deps.pairingGate?.decide(str(a, "id"), a.allow === true) ?? false }
     case "phone.list":
       return { phones: deps.phones?.list() ?? [] }
     case "phone.forget":
@@ -369,6 +377,9 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
       if (!upgrade) {
         const bundle = await serveThemeBundle(req)
         if (bundle) return bundle
+      }
+      if (!upgrade && deps.pairingGate && req.method === "POST" && new URL(req.url).pathname === "/pair/hello") {
+        return pairHello(req, deps, deps.pairingGate)
       }
       const relayed = deps.tokenInQuery === true
       const proxied = localProxy.resolveRequest(req, {

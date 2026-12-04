@@ -642,7 +642,13 @@ same, with a **Copy prompt for the agent** button.
 Messages land in the **External messages** workspace, at the bottom of the
 sidebar in the terminal and the web client. A token's `notify` messages share
 one row, newest first, until you give that row to an agent; the next message
-then opens a new row. The sender picks a kind per message:
+then opens a new row. The text renders as markdown with clickable links. A
+message can carry up to four pictures (`"images"`: base64 PNG, JPEG, GIF or
+WebP; a request may be 1 MB, which leaves about 700 KB for them, and a token
+may send 4 MB of pictures an hour), saved in `<home>/.rove/attachments` and
+shown under the text in the web client; the terminal says they are there, and
+an agent given the row gets their paths. The sender
+picks a kind per message:
 
 | `kind` | What happens |
 |---|---|
@@ -678,15 +684,15 @@ The sender gets one of:
 | 202 | delivered |
 | 404 | no such inbox, or `rove --web` is not running here; nothing is queued, retry later |
 | 401 | unknown, revoked or expired token, stale `ts`, reused nonce, or not decryptable |
-| 429 | over the token's rate or daily cap, the inbox's daily relay budget, or this IP is blocked |
-| 413 | body over 64 KB |
+| 429 | over the token's rate, daily cap or hourly picture allowance, the inbox's daily relay budget, or this IP is blocked |
+| 413 | body over 1 MB, text too long, or a picture that is not PNG, JPEG, GIF or WebP |
 | 409 | an `agent` message on a `--to` token whose routine is paused or deleted |
 
 ```bash
 rove inbox token list            # address, tokens, last 24 hours, recent deliveries
 rove inbox token revoke grokbot  # by id; stops working at once
 rove inbox rotate                # new address and key; every sender needs the new ones, tokens stay
-rove inbox send <url> --pubkey <key> --token <token> [--kind agent] --text "…"   # the sender's side, if it has Rove
+rove inbox send <url> --pubkey <key> --token <token> [--kind agent] [--image shot.jpg] --text "…"   # the sender's side, if it has Rove
 ```
 
 The address, the private key and the token hashes live in

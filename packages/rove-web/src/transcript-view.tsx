@@ -49,7 +49,7 @@ function ImageDialog({ url, name }: { url: string; name: string }) {
   )
 }
 
-function ImageRef({ model, path }: { model: AppModel; path: string }) {
+export function ImageRef({ model, path, large }: { model: AppModel; path: string; large?: boolean }) {
   const [base64, setBase64] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -66,6 +66,10 @@ function ImageRef({ model, path }: { model: AppModel; path: string }) {
   const name = path.split("/").pop() ?? path
   if (failed) return <span className={s.CHAT_TOOL}>{path}</span>
   if (!url) return <span className={s.CHAT_IMAGE} />
+  return <ImageThumb url={url} name={name} large={large} />
+}
+
+function ImageThumb({ url, name, large }: { url: string; name: string; large?: boolean }) {
   return (
     <Button
       variant="row"
@@ -73,7 +77,7 @@ function ImageRef({ model, path }: { model: AppModel; path: string }) {
       title={name}
       onClick={() => dialog.set(<ImageDialog url={url} name={name} />)}
     >
-      <img src={url} alt={name} className={s.CHAT_IMAGE} />
+      <img src={url} alt={name} className={large ? s.CHAT_IMAGE_LARGE : s.CHAT_IMAGE} />
     </Button>
   )
 }

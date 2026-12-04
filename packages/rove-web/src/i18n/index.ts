@@ -5,6 +5,7 @@ import * as context from "./context.ts"
 import * as dialogs from "./dialogs.ts"
 import * as machines from "./machines.ts"
 import * as mods from "./mods.ts"
+import * as pairing from "./pairing.ts"
 import * as panel from "./panel.ts"
 import * as prompts from "./prompts.ts"
 import * as rail from "./rail.ts"
@@ -35,6 +36,7 @@ const parts = [
   context,
   voice,
   mods,
+  pairing,
 ]
 
 export const en = Object.assign({}, ...parts.map((part) => part.en)) as typeof rail.en &
@@ -52,7 +54,8 @@ export const en = Object.assign({}, ...parts.map((part) => part.en)) as typeof r
   typeof artifact.en &
   typeof review.en &
   typeof context.en &
-  typeof voice.en
+  typeof voice.en &
+  typeof pairing.en
 export const zh: typeof en = Object.assign({}, ...parts.map((part) => part.zh))
 
 const CATALOGS: Record<Locale, typeof en> = { en, zh }

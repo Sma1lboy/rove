@@ -381,9 +381,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         </div>
         <div ref={bar} className={C.BAR}>
           <div className={C.BAR_GROUP}>
-            {(machines.length > 0 || at_.e2b) && (
-              <MachineChip machines={machines} e2b={at_.e2b} value={at_.picked} onPick={pickMachine} />
-            )}
+            {(machines.length > 0 || at_.e2b) && <MachineChip model={model} at={at_} onPick={pickMachine} />}
             <ChipPopover
               field="repo"
               yields

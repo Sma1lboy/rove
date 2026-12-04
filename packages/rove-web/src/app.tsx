@@ -24,6 +24,8 @@ import { type AppModel, selectedRow } from "./model.ts"
 import { startNewUngrouped } from "./new-session-view.tsx"
 import { Overlays } from "./overlays.tsx"
 import { usePageNav } from "./pages-host.tsx"
+import { PairWaitScreen, usePairWait } from "./pair-wait.tsx"
+import { PairingPrompt } from "./pairing-prompt.tsx"
 import {
   type NarrowView,
   PANEL_MIN_PX,
@@ -43,6 +45,7 @@ import { RailBar, VIEWS, showNarrowView, viewName } from "./rail-chrome.tsx"
 import { RAIL_DEFAULT_PX, clampRailWidth, peekRail, railFolded, railPeek, railWidth } from "./rail-layout.ts"
 import { useStatusFilter } from "./rail-status-filter.ts"
 import { RailView } from "./rail-view.tsx"
+import { relayed } from "./relay-transport.ts"
 import { SettingsDialog } from "./settings-view.tsx"
 import { SidePanel } from "./side-panel.tsx"
 import { useSkillStatus } from "./skill-status.ts"
@@ -67,6 +70,8 @@ import { Workspace } from "./workspace-view.tsx"
 export function App({ model }: { model: AppModel }) {
   useLocale()
   const conn = useStore(model.client.conn)
+  const wait = usePairWait(relayed && conn.hello === null)
+  if (wait?.state === "pending") return <PairWaitScreen wait={wait} />
   if (conn.hello === null && conn.failures >= 2) return <RejectedScreen />
   return (
     <ThemePackageBoundary>
@@ -192,6 +197,7 @@ function Shell({ model }: { model: AppModel }) {
       {!narrow && <SidePanel model={model} task={task} remoteHost={remoteTask?.machine?.label} />}
       <StatusBar model={model} narrow={narrow} />
       <Overlays />
+      <PairingPrompt model={model} />
       <PrefixHud model={model} />
       <DocumentTitle model={model} />
     </div>

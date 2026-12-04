@@ -84,7 +84,7 @@ Set in App Store Connect on 2026-11-28. "Rove Mobile" and "Rove" are taken by ot
   Rove 是一款运行在你自己电脑上（macOS、Linux、Windows）的免费开源工具，可以同时运行 Claude Code、Codex 等多个 AI 编程助手。这个 App 是它的 iPhone 客户端，与你的电脑配对后全屏打开你电脑上的 Rove 工作区。
 
   扫码即连，出门也能用
-  在电脑上运行 rove --web，打开「设置 → 连接器 → 手机」显示二维码，用这个 App 扫一下（或直接粘贴链接）就能连上。你可以在局域网、Tailscale、自建隧道下使用，也可以直接走 Rove 提供的可选托管中继——全程端到端加密，代码和对话只在你的手机和电脑之间传输，不用装 VPN，也不用折腾端口转发。
+  在电脑上运行 rove --web，打开「设置 → 连接器 → 其他设备」显示二维码，用这个 App 扫一下（或直接粘贴链接），再在电脑上点允许就能连上。你可以在局域网、Tailscale、自建隧道下使用，也可以直接走 Rove 提供的可选托管中继——全程端到端加密，代码和对话只在你的手机和电脑之间传输，不用装 VPN，也不用折腾端口转发。
 
   在手机上能做什么
   - 在一个列表里查看各个项目正在跑的会话，一眼看出哪个助手已完成、哪个正在等你回复。
@@ -325,14 +325,14 @@ The test launches with `-hideDemoStrip`, so the `demo · not connected to a comp
 - **English (743 / 4000):**
   ```text
   1. Demo without a computer: launch the app and tap "try a demo". Open "Verify refund webhook signatures", tap the top-right view button to switch to Diff, go back to the list and open Inbox at the bottom left, then tap New task.
-  2. Pairing with your computer: run rove --web, open Settings → Connectors → Phone → Show QR code, and scan it (or paste the link). Check that switching apps and relaunching stays paired.
+  2. Pairing with your computer: run rove --web, open Settings → Connectors → Other devices → Show code, scan it (or paste the link), then allow the phone on the computer. Check that switching apps and relaunching stays paired.
   3. Multiple computers and offline screen: hold two fingers on the page to open the computers list, test switching or forgetting, and stop rove --web to verify the offline retry screen.
   4. Hold-to-talk and haptics: over an HTTPS or relay link, hold the talk button in a session and confirm recording stops as soon as you let go.
   ```
 - **Simplified Chinese (300 / 4000):**
   ```text
   1. 免电脑演示：打开 App 点「先看看」，进入「Verify refund webhook signatures」，点右上角视图按钮切到差异（Diff），再回到列表打开左下角收件箱和底部新建任务。
-  2. 配对真实电脑：在电脑运行 rove --web，打开「设置 → 连接器 → 手机 → 显示二维码」扫码（或粘贴链接），确认切换 App 和重启后保持连接。
+  2. 配对真实电脑：在电脑运行 rove --web，打开「设置 → 连接器 → 其他设备 → 显示配对码」扫码（或粘贴链接），在电脑上点允许，确认切换 App 和重启后保持连接。
   3. 多台电脑与离线页面：在页面上双指长按打开电脑列表，测试切换和移除电脑；停掉 rove --web 确认离线重试页面正常显示。
   4. 按住说话与触感反馈：在 HTTPS 或中继连接下按住说话按钮，确认松手后立刻停止录音并正常转文字。
   ```

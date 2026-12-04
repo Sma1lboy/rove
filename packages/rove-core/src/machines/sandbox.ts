@@ -1,11 +1,19 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
+import { roveStateDir } from "../env.ts"
 import { roveCliInvocation } from "../lib/invocation.ts"
 import { quoteShellArgv } from "../lib/shell-command.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
-import { type MachineConfig, type MachineEntry, addMachine, getMachine, removeMachine } from "./registry.ts"
+import {
+  type MachineConfig,
+  type MachineEntry,
+  addMachine,
+  getMachine,
+  listMachines,
+  removeMachine,
+} from "./registry.ts"
 import { sandboxExecShim } from "./ssh-args.ts"
 
 export const SANDBOX_PROVIDERS = ["e2b"] as const
@@ -15,18 +23,74 @@ export const SANDBOX_TIMEOUT_MS = 60 * 60_000
 const INSTALL_TIMEOUT_MS = 5 * 60_000
 const INSTALL_ROVE = "curl -fsSL https://rove.run/install.sh | sh -s -- --next"
 
-export function e2bApiKey(): string | undefined {
+export type E2bKeySource = "env" | "saved" | "dotenv"
+
+interface E2bSettings {
+  readonly apiKey?: string
+  readonly github?: boolean
+}
+
+const settingsFile = (): string => join(roveStateDir(), "e2b.json")
+
+function readSettings(): E2bSettings {
+  try {
+    const raw = JSON.parse(readFileSync(settingsFile(), "utf8")) as E2bSettings
+    return {
+      ...(typeof raw.apiKey === "string" && raw.apiKey ? { apiKey: raw.apiKey } : {}),
+      ...(typeof raw.github === "boolean" ? { github: raw.github } : {}),
+    }
+  } catch {
+    return {}
+  }
+}
+
+function writeSettings(patch: E2bSettings): void {
+  const file = settingsFile()
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  writeFileSync(file, `${JSON.stringify({ ...readSettings(), ...patch }, null, 2)}\n`, { mode: 0o600 })
+  chmodSync(file, 0o600)
+}
+
+function e2bKey(): { readonly key: string; readonly source: E2bKeySource } | undefined {
   const fromEnv = process.env.E2B_API_KEY?.trim()
-  if (fromEnv) return fromEnv
+  if (fromEnv) return { key: fromEnv, source: "env" }
+  const saved = readSettings().apiKey
+  if (saved) return { key: saved, source: "saved" }
   const file = join(homedir(), ".env")
   if (!existsSync(file)) return undefined
   const match = /^\s*(?:export\s+)?E2B_API_KEY\s*=\s*["']?([^"'\s#]+)/m.exec(readFileSync(file, "utf8"))
-  return match?.[1]
+  return match?.[1] ? { key: match[1], source: "dotenv" } : undefined
 }
+
+export const e2bApiKey = (): string | undefined => e2bKey()?.key
+
+export function e2bStatus(): { readonly key: E2bKeySource | null; readonly github: boolean | null } {
+  return { key: e2bKey()?.source ?? null, github: readSettings().github ?? null }
+}
+
+export async function saveE2bKey(raw: string): Promise<void> {
+  const apiKey = raw.trim()
+  if (!apiKey) throw new Error("the E2B key is empty")
+  const { Sandbox } = await import("e2b")
+  try {
+    await Sandbox.list({ apiKey, limit: 1 }).nextItems()
+  } catch (err) {
+    const why = err instanceof Error ? err.message.replaceAll(apiKey, "…") : "no answer"
+    throw new Error(`E2B did not accept this key (${why})`)
+  }
+  writeSettings({ apiKey })
+}
+
+export function setE2bGithub(allow: boolean): void {
+  writeSettings({ github: allow })
+}
+
+export const NO_GITHUB_IN_SANDBOX =
+  "this machine's GitHub login is not passed into E2B sandboxes, so a private repo cannot clone there. Allow it with `rove machine sandbox github allow` or in Settings → Connectors → E2B; it applies to sandboxes opened after that"
 
 async function e2b() {
   const apiKey = e2bApiKey()
-  if (!apiKey) throw new Error("no E2B key: set E2B_API_KEY in the environment or in ~/.env")
+  if (!apiKey) throw new Error("no E2B key: run `rove machine sandbox login e2b` or set E2B_API_KEY")
   const { Sandbox } = await import("e2b")
   return { Sandbox, apiKey }
 }
@@ -41,7 +105,7 @@ export async function createSandboxMachine(opts: {
   readonly onProgress?: (line: string) => void
 }): Promise<MachineEntry> {
   const { Sandbox, apiKey } = await e2b()
-  const token = hubGithubToken()
+  const token = readSettings().github === true ? hubGithubToken() : undefined
   const sandbox = await Sandbox.create({
     apiKey,
     timeoutMs: SANDBOX_TIMEOUT_MS,
@@ -86,6 +150,27 @@ export async function disposeSandboxMachine(alias: string): Promise<void> {
   const { Sandbox, apiKey } = await e2b()
   await Sandbox.kill(config.sandbox.id, { apiKey })
   removeMachine(alias)
+}
+
+async function runningSandboxIds(): Promise<Set<string>> {
+  const { Sandbox, apiKey } = await e2b()
+  const ids = new Set<string>()
+  const pages = Sandbox.list({ apiKey, query: { metadata: { createdBy: "rove" } } })
+  while (pages.hasNext) for (const box of await pages.nextItems()) ids.add(box.sandboxId)
+  return ids
+}
+
+export async function sandboxRunning(alias: string): Promise<boolean> {
+  const id = getMachine(alias)?.sandbox?.id
+  return id !== undefined && (await runningSandboxIds()).has(id)
+}
+
+export async function pruneSandboxMachines(): Promise<MachineEntry[]> {
+  const boxes = listMachines().filter((m) => m.sandbox)
+  if (boxes.length === 0 || !e2bApiKey()) return boxes
+  const running = await runningSandboxIds()
+  for (const m of boxes) if (m.sandbox && !running.has(m.sandbox.id)) removeMachine(m.alias)
+  return boxes.filter((m) => m.sandbox && running.has(m.sandbox.id))
 }
 
 export async function sandboxExec(argv: readonly string[]): Promise<number> {

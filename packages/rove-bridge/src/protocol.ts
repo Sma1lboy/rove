@@ -40,6 +40,8 @@ export const OPS = [
   "transcript.unsubscribe",
   "phone.list",
   "phone.forget",
+  "pairing.pending",
+  "pairing.decide",
   "browser.proxyGrant",
 ] as const
 
@@ -343,6 +345,60 @@ export interface RoveAppAgent {
   readonly model: string
   readonly deviceId: string
   readonly os?: string
+}
+
+export const PAIR_CODE_LENGTH = 8
+
+export function normalizePairCode(typed: string): string | null {
+  const code = typed
+    .toUpperCase()
+    .replace(/[^0-9A-Z]/g, "")
+    .replace(/O/g, "0")
+    .replace(/[IL]/g, "1")
+    .replace(/U/g, "V")
+  return code.length === PAIR_CODE_LENGTH ? code : null
+}
+
+export const pairRoom = (code: string): string => `rove-pair-${code}`
+
+export interface PairingRequest {
+  readonly id: string
+  readonly userAgent: string
+  readonly name?: string
+  readonly ip?: string
+  readonly place?: string
+  readonly requestedAt: string
+  readonly verify: string
+}
+
+export function describeAgent(userAgent: string | undefined): { device: string; app: string; system: string } {
+  const ua = userAgent ?? ""
+  const app = roveAppOf(ua)
+  if (app) return { device: app.model, app: `Rove ${app.build}`, system: app.os ? `iOS ${app.os}` : "iOS" }
+  const version = (re: RegExp): string => (re.exec(ua)?.[1] ?? "").replaceAll("_", ".")
+  const systems: [RegExp, string, string][] = [
+    [/(?:iPhone|CPU) OS ([\d_]+)/, "iOS", /iPad/.test(ua) ? "iPad" : "iPhone"],
+    [/Android ([\d.]+)/, "Android", "Android"],
+    [/Mac OS X ([\d_.]+)/, "macOS", "Mac"],
+    [/Windows NT ([\d.]+)/, "Windows", "Windows PC"],
+    [/(Linux)/, "Linux", "Linux"],
+  ]
+  const os = systems.find(([re]) => re.test(ua))
+  const browsers: [RegExp, string][] = [
+    [/RoveDesktop\/([\d.]+)/, "Rove Desktop"],
+    [/Electron\/([\d.]+)/, "Rove Desktop"],
+    [/Edg\/([\d.]+)/, "Edge"],
+    [/Firefox\/([\d.]+)/, "Firefox"],
+    [/Chrome\/([\d.]+)/, "Chrome"],
+    [/Version\/([\d.]+).*Safari/, "Safari"],
+  ]
+  const browser = browsers.find(([re]) => re.test(ua))
+  const osVersion = os && (os[1] === "iOS" || os[1] === "Android") ? version(os[0]) : ""
+  return {
+    device: os?.[2] ?? "Unknown device",
+    app: browser ? `${browser[1]} ${version(browser[0]).split(".")[0]}`.trim() : "Unknown",
+    system: os ? `${os[1]} ${osVersion}`.trim() : "Unknown",
+  }
 }
 
 export function roveAppOf(userAgent: string | undefined): RoveAppAgent | null {

@@ -13,6 +13,7 @@ import { t } from "./i18n/index.ts"
 import type { MachineRow } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { ChatConnectors } from "./settings-chat-connectors.tsx"
+import { E2bConnector } from "./settings-e2b-connector.tsx"
 import { InboxConnector } from "./settings-inbox-connector.tsx"
 import { PhoneConnector } from "./settings-phone-connector.tsx"
 import { toast } from "./ui.ts"
@@ -315,6 +316,9 @@ export function ConnectorsSection({ model }: { model: AppModel }) {
     <>
       <div data-setting-id="connectors.github" className={SETTINGS_FLASH}>
         <GithubCard model={model} />
+      </div>
+      <div data-setting-id="connectors.e2b" className={SETTINGS_FLASH}>
+        <E2bConnector model={model} />
       </div>
       <div data-setting-id="connectors.chat" className={SETTINGS_FLASH}>
         <ChatConnectors model={model} />

@@ -6,14 +6,14 @@ export async function addInSandbox(ctx: VerbContext): Promise<unknown> {
   const clash = ctx.args.str("workspace-on") ? "--workspace-on" : ctx.args.bool("no-worktree") ? "--no-worktree" : null
   if (clash) {
     throw new ApiError(
-      `--sandbox puts the task in a new sandbox: it conflicts with ${clash}`,
+      `--sandbox puts the task in a new sandbox: it conflicts with ${clash} (to use a running sandbox, pass --workspace-on <its machine> instead)`,
       "CONFLICTING_FLAGS",
       helpStep("add"),
     )
   }
   if (!e2bApiKey()) {
     throw new ApiError(
-      "--sandbox e2b needs an E2B key: set E2B_API_KEY in the environment or in ~/.env",
+      "--sandbox e2b needs an E2B key: run `rove machine sandbox login e2b`, add it in Settings → Connectors → E2B, or set E2B_API_KEY",
       "E2B_UNAVAILABLE",
       helpStep("add"),
     )

@@ -135,7 +135,7 @@ export const ENG_PHONE_CHEVRON = "block text-subtle"
 export const ENG_PHONE_DEFAULT = "text-accent capitalize"
 export const ENG_SHEET_FACTS = "px-2 pt-1 pb-3"
 
-export const ENG_DETAIL_AREA = "mr-1 mb-3 ml-7 flex flex-col gap-2.5 py-1"
+export const ENG_DETAIL_AREA = "mr-1 mb-3 ml-10 flex flex-col gap-2.5 py-1"
 export const engCollapseClass = (open: boolean): string =>
   `col-span-full grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`
 export const ENG_COLLAPSE_INNER = "min-h-0 overflow-hidden"
