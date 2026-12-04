@@ -40,10 +40,15 @@ function parentOf(base: string): string {
   return dir || base
 }
 
+function withAdd(e: { readonly shiftKey: boolean; readonly metaKey: boolean; readonly ctrlKey: boolean }): boolean {
+  return e.shiftKey || e.metaKey || e.ctrlKey
+}
+
 export function FolderBrowser(props: {
   model: AppModel
   start: string
-  onUse: (path: string) => void
+  picked?: readonly string[]
+  onUse: (path: string, add: boolean) => void
   onBack: () => void
 }) {
   const [dir, setDir] = useState(props.start)
@@ -89,22 +94,30 @@ export function FolderBrowser(props: {
   const at = Math.min(cursor, rows.length - 1)
   const empty = list !== null && list.names.length === 0 && !typed
 
+  const picked = props.picked ?? []
+  const rowPath = (key: string): string | null => {
+    if (key === USE_TYPED) return typed
+    if (key === USE) return here
+    if (key === UP || key === BACK) return null
+    return base + key
+  }
   const go = (next: string) => {
     setDir(next)
     setText("")
     setCursor(0)
   }
-  const open = (key: string) => {
+  const open = (key: string, add: boolean) => {
     if (key === UP) return go(parentOf(base))
-    if (key === USE || key === USE_TYPED || key === BACK) return pick(key)
+    if (key === USE || key === USE_TYPED || key === BACK) return pick(key, add)
+    if (add) return pick(key, true)
     go(base + key + (base.endsWith("\\") ? "\\" : "/"))
   }
-  const pick = (key: string) => {
+  const pick = (key: string, add: boolean) => {
     if (key === BACK) return props.onBack()
     if (key === UP) return go(parentOf(base))
-    if (key === USE_TYPED && typed) return props.onUse(typed)
-    if (key === USE) return props.onUse(here)
-    props.onUse(base + key)
+    if (key === USE_TYPED && typed) return props.onUse(typed, add)
+    if (key === USE) return props.onUse(here, add)
+    props.onUse(base + key, add)
   }
 
   return (
@@ -140,7 +153,7 @@ export function FolderBrowser(props: {
             setCursor(Math.max(0, Math.min(rows.length - 1, at + (e.key === "ArrowDown" ? 1 : -1))))
           } else if (e.key === "Enter") {
             e.preventDefault()
-            if (row) pick(row.key)
+            if (row) pick(row.key, withAdd(e))
           } else if (e.key === "Escape") {
             e.preventDefault()
             e.stopPropagation()
@@ -151,34 +164,39 @@ export function FolderBrowser(props: {
           } else if ((e.key === "ArrowRight" && !text) || e.key === "Tab") {
             if (!row || row.key.startsWith("\0")) return
             e.preventDefault()
-            open(row.key)
+            open(row.key, false)
           }
         }}
       />
       <div className={ROWS}>
-        {rows.map((row, i) => (
-          <Fragment key={row.key}>
-            {i === actions && (
-              <>
-                {empty && <p className={`${EMPTY_NOTE} text-muted`}>{t("newSession.folderEmpty")}</p>}
-                <div className={RULE} />
-              </>
-            )}
-            <Button
-              variant="row"
-              ref={i === at ? active : undefined}
-              tabIndex={-1}
-              title={row.key.startsWith("\0") ? undefined : base + row.key}
-              className={rowClass({ cursor: i === at })}
-              onMouseMove={() => setCursor(i)}
-              onClick={() => open(row.key)}
-            >
-              <span className={CHECK} />
-              <span className={NAME}>{row.text}</span>
-              {row.dim && <span className={`${DIM} text-muted`}>{row.dim}</span>}
-            </Button>
-          </Fragment>
-        ))}
+        {rows.map((row, i) => {
+          const target = rowPath(row.key)
+          const checked = target !== null && picked.includes(target)
+          return (
+            <Fragment key={row.key}>
+              {i === actions && (
+                <>
+                  {empty && <p className={`${EMPTY_NOTE} text-muted`}>{t("newSession.folderEmpty")}</p>}
+                  <div className={RULE} />
+                </>
+              )}
+              <Button
+                variant="row"
+                aria-current={checked}
+                ref={i === at ? active : undefined}
+                tabIndex={-1}
+                title={row.key.startsWith("\0") ? undefined : base + row.key}
+                className={rowClass({ cursor: i === at })}
+                onMouseMove={() => setCursor(i)}
+                onClick={(e) => open(row.key, withAdd(e))}
+              >
+                <span className={CHECK}>{checked ? "✓" : ""}</span>
+                <span className={NAME}>{row.text}</span>
+                {row.dim && <span className={`${DIM} text-muted`}>{row.dim}</span>}
+              </Button>
+            </Fragment>
+          )
+        })}
       </div>
       <p className={`${HINT} text-subtle touch:hidden`}>{t("newSession.folderHint")}</p>
     </div>

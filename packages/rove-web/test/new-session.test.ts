@@ -86,6 +86,8 @@ describe("New session composer", () => {
   test("the repo chip names the primary and counts the rest", () => {
     expect(repoChipLabel(["/w/app"])).toBe("app")
     expect(repoChipLabel(["/w/app", "/w/lib", "/w/docs"])).toBe("app +2")
+    expect(repoChipLabel(["/w/app"], ["org/extra"])).toBe("app +1")
+    expect(repoChipLabel([], ["org/first", "org/second"])).toBe("org/first +1")
     expect(repoChipLabel([])).toBe("")
   })
 
@@ -158,6 +160,8 @@ describe("New session composer", () => {
     expect(toggleRepo(["/a", "/b"], "/b")).toEqual(["/a"])
     const full = Array.from({ length: REPO_CAP }, (_, i) => `/r${i}`)
     expect(toggleRepo(full, "/extra")).toEqual(full)
+    expect(toggleRepo(["/a", "/b"], "/c", 2)).toEqual(["/a", "/b"])
+    expect(toggleRepo(["/a", "/b"], "/a", 2)).toEqual(["/b"])
   })
 
   test("several engines fan out as one attempt each; no shared branch or model rides along", () => {
