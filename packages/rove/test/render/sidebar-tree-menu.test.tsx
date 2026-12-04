@@ -156,20 +156,20 @@ test("a parent's menu folds its children away", async () => {
   expect(await frame()).not.toContain("kid")
 })
 
-test("a worktree row's New conversation opens the New session page on that task's repo", async () => {
+test("a worktree row's menu opens a new conversation in that task", async () => {
   tabsByTask.clear()
-  const asked: Array<string | undefined> = []
-  const { frame, mockMouse, mockInput } = await renderComponent(tree({ onAddTask: (repo) => asked.push(repo) }), {
-    width: 40,
-    height: 24,
-  })
+  const asked: Array<[string, string]> = []
+  const { frame, mockMouse, mockInput } = await renderComponent(
+    tree({ onNewTab: (taskId, kind) => asked.push([taskId, kind]) }),
+    { width: 40, height: 24 },
+  )
   await step(frame, async () => mockMouse.click(2, lineOf(await frame(), "row-a"), RIGHT))
   expect(await frame()).toContain("New conversation")
 
   await step(frame, () => mockInput.typeText("j"))
   await step(frame, () => mockInput.pressEnter())
 
-  expect(asked).toEqual(["/repos/rove"])
+  expect(asked).toEqual([["a", "chat"]])
 })
 
 function posOf(text: string, needle: string): { x: number; y: number } {

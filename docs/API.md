@@ -1565,7 +1565,7 @@ branch included, live in the Rove agent skill. Prompts into existing sessions
   starts idle in the child's own `tab-1`, ready for a first message. A task
   holds one engine conversation, so this never adds a second engine tab to it.
   `--latest` instead starts the engine this project used last, else the
-  default engine (the TUI's ctrl+t; the web's new-conversation click).
+  default engine (the row menu's New conversation in the TUI and the web).
   The worktree is created if needed, and an engine start respects
   `engine.maxLiveSessions` (`ENGINE_LIMIT`; the refused child is removed).
   The daemon's tab store mints the tab id and adds the row (one `tabs.apply`,

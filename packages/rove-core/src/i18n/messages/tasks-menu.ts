@@ -45,7 +45,7 @@ export const zh: typeof en = {
   open: "打开",
   collapseChildren: "折叠子会话",
   expandChildren: "展开子会话",
-  newChat: "新建会话",
+  newChat: "新建对话",
   newShell: "新建终端",
   continueEngine: "换个引擎继续…",
   newScratchChat: "新建会话（无文件夹）",

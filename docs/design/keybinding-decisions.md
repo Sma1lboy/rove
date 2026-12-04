@@ -1106,10 +1106,18 @@ Moved out of comments in `packages/rove/src/tui-react/panes/sidebar/` under [ADR
 ## New conversation opens the New session page (2026-12-03, owner directive)
 
 - **The new-conversation picker is gone.** `ctrl+t` (`chat.tab.new`), `ctrl+e` (`chat.tab.chooseEngine`), the row menu's **New conversation**, the empty pane's `ctrl+e` and the engine-exit banner's **Another engine** all open the New session page, where folder, No folder (Scratch) and engine are chosen. In Rove Desktop on macOS the chords are `cmd+t` and `cmd+e`. Keys are unchanged; only what they open moved.
-- **"Child session sharing this directory" is no longer a destination.** Nothing offers a new chat under the current Task.
+- **"Child session sharing this directory" is no longer a destination of that page or a chord.** Superseded in part below: the row menu still opens one.
 - **`ctrl+a c` and `ctrl+a f` keep their keys and jobs.** `ctrl+a c` opens a small engine chooser and continues this chat; `ctrl+a f` goes straight to the fork composer. The picker's `ctrl+f` context toggle and `tab` destination cycle went with it.
 
 ## `ctrl+e` is unbound (2026-12-03, owner directive)
 
 - **`chat.tab.chooseEngine` is removed.** With the picker gone it only duplicated `ctrl+t`, so `ctrl+t` (`cmd+t` in Rove Desktop on macOS) is the one chord for the New session page, in the TUI, the web and the empty pane. The row menu's **New conversation** stays.
 - **`ctrl+e` reaches the embedded terminal again** (readline's end-of-line); it is no longer a reserved chord. The New session page's own `ctrl+e` engine cycle is a dialog key and is unchanged.
+
+## New conversation stays a row-menu action; one chord for New session (2026-12-04, owner directive)
+
+- **The row menu's New conversation opens a child session in the row's directory again**, in the TUI and the web. Removing the picker had pointed it at the New session page, which left no way to start a child session. It has no chord: the owner opens child sessions from the menu.
+- **`ctrl+t` (`cmd+t` in Rove Desktop on macOS) means New session everywhere.** In the web it no longer needs a selected session or workspace focus, and on another machine's session in the TUI it opens the page instead of a remote engine tab.
+- **`ctrl+a` `t` joins `ctrl+a` `n` for New session**, so the prefix and the direct chord share a letter.
+- **In Rove Desktop on macOS, `cmd+k` and `cmd+t` answer while a text field has focus.** The rule that typing blocks direct chords protects `ctrl` editing keys; a Command chord types nothing. Chords scoped to a pane (`cmd+w`, tab switching) still wait for focus outside the field.
+- **Enter on a web session with no tabs starts its engine**, as the TUI's empty pane does, instead of opening the New session page.

@@ -9,6 +9,7 @@ import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persis
 import { repoEnv } from "@sma1lboy/rove-core/engine/multi-repo-launch.ts"
 import { getCapabilities } from "@sma1lboy/rove-core/engine/registry.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import { shellTabInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
 import {
   type EngineTab,
@@ -252,7 +253,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
   const tabCloseRef = useLatest(tabClose)
 
   const engineDeadRef = useRef(false)
-  const { requestRename, requestContinue, requestQuickFork, newShell } = useTabDialogs({
+  const { requestRename, requestContinue, requestQuickFork, newConversation, newShell } = useTabDialogs({
     dialog,
     t,
     state,
@@ -282,6 +283,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
   })
   engineDeadRef.current = engineExit !== undefined
 
+  const openNewConversationRef = useLatest(() => newConversation(resolvePreferredVendor()))
   const openNewShellRef = useLatest(newShell)
   const continueInEngineRef = useLatest(requestContinue)
 
@@ -291,6 +293,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     updateRef,
     tabCloseRef,
     activeLeafSizeRef,
+    openNewConversationRef,
     openNewShellRef,
     continueInEngineRef,
   })

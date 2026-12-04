@@ -29,12 +29,22 @@ export interface TabRequestIO {
   readonly updateRef: { readonly current: (next: TabsState) => void }
   readonly tabCloseRef: { readonly current: { closeById: (id: string) => void } }
   readonly activeLeafSizeRef: { readonly current: () => { cols: number; rows: number } | null }
+  readonly openNewConversationRef: { readonly current: () => void }
   readonly openNewShellRef: { readonly current: () => void }
   readonly continueInEngineRef: { readonly current: () => void }
 }
 
 export function useTabRequests(io: TabRequestIO): void {
-  const { stateRef, propsRef, updateRef, tabCloseRef, activeLeafSizeRef, openNewShellRef, continueInEngineRef } = io
+  const {
+    stateRef,
+    propsRef,
+    updateRef,
+    tabCloseRef,
+    activeLeafSizeRef,
+    openNewConversationRef,
+    openNewShellRef,
+    continueInEngineRef,
+  } = io
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-once by design — every read goes through a latest-render ref.
   useEffect(() => {
     const consume = (): void => {
@@ -63,7 +73,8 @@ export function useTabRequests(io: TabRequestIO): void {
         for (const id of closedTabIds) tabCloseRef.current.closeById(id)
       }
       const newTab = takeNewTab(taskId)
-      if (newTab === "shell") openNewShellRef.current()
+      if (newTab === "chat") openNewConversationRef.current()
+      else if (newTab === "shell") openNewShellRef.current()
       else if (newTab === "continue") continueInEngineRef.current()
       const adopt = takeTabAdopt(taskId)
       if (adopt) {

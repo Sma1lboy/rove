@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import { chordCandidates } from "./chord.ts"
 import { type WebCommand, allCommands, appliesOn, currentSurface, registerCommands, specificity } from "./commands.ts"
+import { MAC_DESKTOP } from "./desktop-browser.ts"
 import { TextDialog } from "./dialogs.tsx"
 import { openHelp } from "./help-view.tsx"
 import { t } from "./i18n/index.ts"
@@ -10,6 +11,7 @@ import type { AppModel } from "./model.ts"
 import { focusPane } from "./pane-focus.ts"
 import { tabLabel } from "./rail.ts"
 import { isSplit } from "./split-model.ts"
+import { openTab } from "./task-dialogs.tsx"
 import { dialog, openNewSessionFor, page, toast } from "./ui.ts"
 
 export function typingInField(target: EventTarget | null): boolean {
@@ -69,8 +71,6 @@ const COMMANDS: readonly WebCommand[] = [
     id: "chat.tab.new",
     chords: ["ctrl+t"],
     prefix: false,
-    surface: "workspace",
-    live: inTask,
     run: (model) => openNewSessionFor(selectedRow(model)),
   },
   { id: "chat.tab.rename", chords: ["f2"], prefix: false, surface: "workspace", live: unsplit, run: renameTab },
@@ -112,7 +112,8 @@ registerCommands(() => COMMANDS)
 export function useWorkspaceKeys(model: AppModel): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (dialog.get() || typingInField(e.target)) return
+      const typing = typingInField(e.target)
+      if (dialog.get() || (typing && !(MAC_DESKTOP && e.metaKey))) return
       const open = page.get()
       if (open === "worktrees") return
       const surface = currentSurface() ?? (inTask(model) ? "workspace" : "sidebar")
@@ -130,7 +131,7 @@ export function useWorkspaceKeys(model: AppModel): void {
       ) {
         e.preventDefault()
         e.stopPropagation()
-        openNewSessionFor(selectedRow(model))
+        void openTab(model, taskNow, { kind: "engine" }).catch((err) => toast(String(err), "error"))
         return
       }
       const candidates = chordCandidates(e)
@@ -141,7 +142,7 @@ export function useWorkspaceKeys(model: AppModel): void {
             !c.native &&
             c.chords.some((chord) => candidates.includes(chord)) &&
             appliesOn(c, surface) &&
-            !(open && c.surface) &&
+            !((open || typing) && c.surface) &&
             c.live?.(model) !== false,
         )
         .sort((a, b) => specificity(a, surface) - specificity(b, surface))[0]

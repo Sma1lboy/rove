@@ -11,7 +11,7 @@ import { startNewTask, startNewUngrouped } from "./new-session-view.tsx"
 import { isNoProject } from "./rail.ts"
 import { openRetry } from "./retry.tsx"
 import { splitMenu } from "./split-actions.tsx"
-import { openScratchShell, openTab } from "./task-dialogs.tsx"
+import { newChatHere, openScratchShell, openTab } from "./task-dialogs.tsx"
 import {
   archiveFlow,
   deleteTaskDialog,
@@ -23,7 +23,7 @@ import {
 } from "./task-flows.tsx"
 import { FieldNotesDialog, RunAgainDialog } from "./taskops-dialogs.tsx"
 import { tc } from "./tui-copy.ts"
-import { type MenuItem, dialog, openNewSessionFor, openNewSessionFrom, toast } from "./ui.ts"
+import { type MenuItem, dialog, openNewSessionFrom, toast } from "./ui.ts"
 import type { SwipeAction } from "./ui/swipe-row.tsx"
 import { prefixHint } from "./user-keys.ts"
 
@@ -173,8 +173,7 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
   items.push({
     label: t("menu.newChat"),
     section: "open",
-    ...bound("chat.tab.new"),
-    run: () => openNewSessionFor(task),
+    run: () => void newChatHere(model, task.id),
   })
   if (!tab || tab.kind === "engine")
     items.push({

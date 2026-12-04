@@ -42,7 +42,8 @@ timeout, pane scope, and cancellation rules.
 In the desktop app on a Mac, every one-press `ctrl+<key>` chord on this page is
 `cmd+<key>` instead: `cmd+t`, `cmd+w`, `cmd+]` / `cmd+[`,
 `cmd+1`…`cmd+9`, `cmd+\`, `cmd+=`, `cmd+pageup` / `cmd+pagedown`, and the same
-modifier in dialogs (`cmd+s`, `cmd+f`, `cmd+a`). `cmd+k` opens search. These
+modifier in dialogs (`cmd+s`, `cmd+f`, `cmd+a`). `cmd+k` opens search. `cmd+k`
+and `cmd+t` also work while the cursor is in a text field. These
 are unchanged:
 
 - The prefix stays `ctrl+a`, and every prefix sequence works as before.
@@ -87,7 +88,7 @@ shows only actions that can run right now.
 | `ctrl+a` `h` / `l` | Move focus left / right across panes |
 | `ctrl+a` `o` | Open the Task directory in your editor |
 | `ctrl+a` `m` | Reorder sidebar rows (scope-aware: tab / task / project) |
-| `ctrl+a` `n` | New session |
+| `ctrl+a` `n` / `t` | New session |
 | `ctrl+a` `q` | Focus the sidebar — the prefix twin of `ctrl+q`; `q` there quits with a confirm |
 | `ctrl+a` `w` | Close the active split, otherwise the tab — the prefix twin of `ctrl+w` |
 | `ctrl+a` `1` / `2` / `3` | Kanban / Routines / Issues (Kanban and Issues while their first-party mods are installed) |
@@ -150,7 +151,7 @@ for terminal support.
 |---|---|
 | `F1` | The live keymap; works from every pane, including inside the terminal (not while a dialog or a full-page view — Settings / Worktrees / Update — is open) |
 | `ctrl+q` | Focus the sidebar; pressed again there, quit immediately (`q` in the sidebar quits with a confirm) |
-| `ctrl+t` | New conversation: opens the New session page on this Task's project (No folder for a Scratch task), where you pick the folder, engine or shell |
+| `ctrl+t` | New session: opens the New session page on this Task's project (No folder for a Scratch task), where you pick the folder, engine or shell |
 | `ctrl+w` | Close the active split, otherwise the tab — closing the last tab leaves the task open with no session |
 | `enter` | Reopen a session in a task whose tabs are all closed (only while that empty pane is showing; `ctrl+t` opens the New session page there) |
 | `ctrl+[` / `ctrl+]` | Previous / next tab (`ctrl+[` needs kitty — see below) |
@@ -170,7 +171,7 @@ is split, otherwise the tab. `F2` follows the same rule. `enter` is bound only
 by the "no sessions here" pane, which has no input and no tab of its own —
 everywhere else in the workspace it reaches the terminal as usual.
 
-New session is `ctrl+a` `n` from anywhere (the sidebar also answers to bare
+New session is `ctrl+a` `n` or `ctrl+a` `t` from anywhere (the sidebar also answers to bare
 `n`). It is a prefix sequence, not a direct `ctrl+n`, so the embedded engine
 and shell terminals keep `ctrl+n` for readline/emacs next-history.
 
@@ -268,8 +269,7 @@ the highlighted task. Escape leaves search. Both restore the saved folds.
 
 Right-click any row for its context menu; `j`/`k` and `⏎` drive it, `⏎` on **Copy** or **More** opens its list beside the menu (the pointer resting there does too), `esc` closes that list first, and a press
 anywhere else, or `esc` again, dismisses the menu. Common row actions also have direct
-chords. In the web client an open menu also takes letters (PROPOSED): the key printed beside an entry runs it, and any other letter moves the highlight to the next entry that starts with what you typed. A Task or tab row also offers **New conversation** (what `ctrl+t`
-does: the New session page on that Task's project) and **New shell** (a child task sharing the worktree whose `tab-1` is a login shell; it enters the Task first). **New session from this branch**, on a
+chords. In the web client an open menu also takes letters (PROPOSED): the key printed beside an entry runs it, and any other letter moves the highlight to the next entry that starts with what you typed. A Task or tab row also offers **New conversation** (a child task sharing the worktree, on the engine this project used last; it has no chord) and **New shell** (a child task sharing the worktree whose `tab-1` is a login shell; it enters the Task first). **New session from this branch**, on a
 managed Task with a branch, opens the New session page on that Task's repo with
 its branch as the base, so the new Task stacks on the unmerged work (menu-only;
 not offered on multi-repo or another machine's Tasks). **Set status** opens a picker over

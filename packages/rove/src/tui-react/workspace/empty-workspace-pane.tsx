@@ -42,8 +42,10 @@ export function EmptyWorkspacePane(props: {
     )
   }
 
-  const startRequestedTab = useLatest((kind: "shell" | "continue") => {
-    if (kind !== "shell") props.onNewTask?.()
+  const startRequestedTab = useLatest((kind: "chat" | "shell" | "continue") => {
+    if (kind === "chat")
+      reviveEmptiedTabs(kv, props.taskId, defaultShell(), { vendor, engineCommand: props.command ?? vendor })
+    else if (kind === "continue") props.onNewTask?.()
     else if (props.onSpawnChild) {
       props.onSpawnChild({
         parentTaskId: props.taskId,
