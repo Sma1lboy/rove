@@ -6,6 +6,7 @@ import { type BrowserIpcServer, startBrowserIpcServer } from "./browser-ipc"
 import { BrowserManager } from "./browser-manager"
 import { registerBrowserRendererIpc } from "./browser-renderer-ipc"
 import { openLog, watchMemory, writeLog } from "./memory-log"
+import { findUpdate } from "./self-update"
 import { type Setup, openSetup } from "./setup"
 
 const APP_NAME = "Rove"
@@ -31,6 +32,7 @@ let browserIpc: BrowserIpcServer | null = null
 
 const binFile = () => join(app.getPath("userData"), "rove-binary.txt")
 const stateFile = () => join(app.getPath("userData"), "window.json")
+const skippedFile = () => join(app.getPath("userData"), "skipped-update.txt")
 
 interface Bounds {
   readonly x?: number
@@ -317,6 +319,7 @@ function buildMenu(): void {
             label: APP_NAME,
             submenu: [
               { role: "about" as const },
+              { label: "Check for Updates…", click: () => void checkForUpdate(true) },
               { type: "separator" as const },
               { label: "Set Rove program…", click: () => void chooseBinary().then((p) => p && relaunch()) },
               { type: "separator" as const },
@@ -376,6 +379,7 @@ function buildMenu(): void {
           label: "Open in the browser",
           click: () => bridge && void shell.openExternal(bridge.url.split("#")[0] ?? bridge.origin),
         },
+        ...(isMac ? [] : [{ label: "Check for Updates…", click: () => void checkForUpdate(true) }]),
         { label: "Show log file", click: () => shell.showItemInFolder(logFile()) },
         { label: "Export diagnostics…", click: () => void exportDiagnostics() },
         ...(isMac ? [] : [{ type: "separator" as const }, { role: "about" as const }]),
@@ -412,6 +416,36 @@ async function exportDiagnostics(): Promise<void> {
   shell.showItemInFolder(picked.filePath)
 }
 
+async function checkForUpdate(asked: boolean): Promise<void> {
+  const say = (message: string, detail: string, buttons: string[]) =>
+    win
+      ? dialog.showMessageBox(win, { message, detail, buttons, defaultId: 0, cancelId: buttons.length - 1 })
+      : dialog.showMessageBox({ message, detail, buttons, defaultId: 0, cancelId: buttons.length - 1 })
+  try {
+    const update = await findUpdate(process.platform, process.arch)
+    if (!update) {
+      if (asked) await say("Rove Desktop is up to date", "", ["OK"])
+      return
+    }
+    let skipped = ""
+    try {
+      skipped = readFileSync(skippedFile(), "utf8")
+    } catch {}
+    if (!asked && skipped === update.updated_at) return
+    const day = new Date(update.updated_at).toLocaleDateString()
+    const { response } = await say(
+      "A newer Rove Desktop is available",
+      `Built ${day}. Download it, quit Rove Desktop and install it over this one. Your sessions keep running.`,
+      ["Download", "Later"],
+    )
+    if (response === 0) void shell.openExternal(update.browser_download_url)
+    else writeFileSync(skippedFile(), update.updated_at, "utf8")
+  } catch (err) {
+    log(`update check: ${err instanceof Error ? err.message : String(err)}`)
+    if (asked) await say("Could not check for updates", err instanceof Error ? err.message : String(err), ["OK"])
+  }
+}
+
 function relaunch(): void {
   app.relaunch()
   app.exit(0)
@@ -444,6 +478,10 @@ if (!app.requestSingleInstanceLock()) {
     watchMemory(() => bridge?.pid)
     buildMenu()
     startOnce()
+    if (app.isPackaged) {
+      void checkForUpdate(false)
+      setInterval(() => void checkForUpdate(false), 6 * 3_600_000).unref()
+    }
   })
   app.on("activate", () => {
     if (!BrowserWindow.getAllWindows().length) showWindow()
