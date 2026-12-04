@@ -177,8 +177,9 @@ export const BENTO = "grid grid-cols-2 gap-2.5 @max-[40rem]:grid-cols-1 w-narrow
 export const BENTO_SPAN = "col-span-2 @max-[40rem]:col-span-1 w-narrow:col-span-1"
 export const bentoCardClass = (wide = false): string =>
   `flex min-w-0 flex-col gap-2.5 rounded-md border-hairline border-line bg-surface p-3.5 w-narrow:rounded-[12px] w-narrow:border-0 w-narrow:p-3 ${wide ? BENTO_SPAN : ""}`
-export const MACHINE_LIST = "m-0 flex list-none flex-col p-0 [&>li]:border-t-hairline [&>li]:border-t-line"
-export const MACHINE_HEAD = "flex min-h-9 items-center gap-3 pt-1 text-meta text-muted"
+export const MACHINE_LIST =
+  "m-0 flex list-none flex-col rounded-md border-hairline border-line bg-surface px-3.5 py-0 [&>li+li]:border-t-hairline [&>li+li]:border-t-line"
+export const MACHINE_HEAD = "flex items-center justify-between gap-3 pb-1.5 [&>h2]:pb-0"
 export const MACHINE_ROW = "flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-2"
 export const MACHINE_NAME = "w-32 flex-none truncate text-body text-ink"
 export const MACHINE_MARK = "w-36 flex-none truncate text-meta"

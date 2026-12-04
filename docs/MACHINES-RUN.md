@@ -31,7 +31,7 @@ Classes match `rove api schema --group` (`read`, `create`, `drive`, `edit`, `lif
 
 ### GitHub credentials
 
-Rove stores no GitHub token; each machine uses its own `gh` login. Open **Connectors → GitHub** in the web client (or run `rove api github-status --machine <alias>`) to see each machine's account:
+Rove stores no GitHub token; each machine uses its own `gh` login. Open **Connectors → Devices → Machines** in the web client (or run `rove api github-status --machine <alias>`) to see each machine's account:
 
 - **Connect** signs the hub in via GitHub device flow and automatically signs in signed-out online machines (never overwrites a machine signed into a different account).
 - **Use Rove's account** (`rove api github-sync --to <alias>`) copies the hub's `gh` token over the forwarded socket without logging or storing it.

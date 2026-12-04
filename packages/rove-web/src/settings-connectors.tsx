@@ -26,6 +26,7 @@ import {
   MACHINE_NAME,
   MACHINE_ROW,
   SETTINGS_ACTIONS,
+  SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
   SETTINGS_NAME,
   SETTINGS_NOTE,
@@ -181,14 +182,11 @@ function MachineLine(p: LineProps) {
   )
 }
 
-export function GithubCard({ model }: { model: AppModel }) {
-  const { machines, probes, refreshing, refresh, probe, act } = useGithubConnector(model)
+function useGithubActions(model: AppModel) {
+  const hub = useGithubConnector(model)
   const [busy, setBusy] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState(false)
-  const local = probes[LOCAL]
+  const local = hub.probes[LOCAL]
   const rove = local?.status?.account ?? null
-  const flowing = loginBusy(local?.status)
-
   const run = async (key: string, work: () => Promise<unknown>) => {
     setBusy(key)
     try {
@@ -199,20 +197,21 @@ export function GithubCard({ model }: { model: AppModel }) {
   }
   const login = (key: string) =>
     run(key, async () => {
-      await act("github.login", key === LOCAL ? {} : { machine: key })
-      await probe(key)
+      await hub.act("github.login", key === LOCAL ? {} : { machine: key })
+      await hub.probe(key)
     })
   const cancel = (key: string) =>
     run(key, async () => {
-      await act("github.login", key === LOCAL ? { cancel: true } : { machine: key, cancel: true })
-      await probe(key)
+      await hub.act("github.login", key === LOCAL ? { cancel: true } : { machine: key, cancel: true })
+      await hub.probe(key)
     })
-  const sync = (alias: string) =>
-    run(alias, async () => {
-      const out = await act("github.sync", { machine: alias })
-      if (out?.ok) toast(c("synced", { machine: alias, login: rove ?? "" }))
-      await probe(alias)
-    })
+  return { ...hub, busy: busy !== null, local, rove, run, login, cancel }
+}
+
+export function GithubCard({ model }: { model: AppModel }) {
+  const { act, refresh, busy, local, rove, run, login, cancel } = useGithubActions(model)
+  const [confirming, setConfirming] = useState(false)
+  const flowing = loginBusy(local?.status)
   const disconnect = () =>
     run(LOCAL, async () => {
       const out = await act("github.logout", {})
@@ -221,89 +220,98 @@ export function GithubCard({ model }: { model: AppModel }) {
     })
 
   return (
-    <section className="flex flex-col pt-4">
-      <h2 className={SETTINGS_GROUP_LABEL}>{c("codeHosting")}</h2>
-      <div className={bentoCardClass()}>
-        <div className={CARD_HEAD}>
-          <span className={CARD_HEAD_TITLE}>
-            <GithubMark />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className={CARD_NAME_LINE}>
-                <span className={SETTINGS_NAME}>GitHub</span>
-                <span className={SETTINGS_VALUE} title={local?.message}>
-                  {rove
-                    ? `@${rove}`
-                    : local?.status
-                      ? ""
-                      : local
-                        ? markText(markOf(local, null, null), null)
-                        : c("loading")}
-                </span>
+    <div className={bentoCardClass()}>
+      <div className={CARD_HEAD}>
+        <span className={CARD_HEAD_TITLE}>
+          <GithubMark />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className={CARD_NAME_LINE}>
+              <span className={SETTINGS_NAME}>GitHub</span>
+              <span className={SETTINGS_VALUE} title={local?.message}>
+                {rove
+                  ? `@${rove}`
+                  : local?.status
+                    ? ""
+                    : local
+                      ? markText(markOf(local, null, null), null)
+                      : c("loading")}
               </span>
-              <span className={SETTINGS_NOTE}>{c("githubDescription")}</span>
             </span>
+            <span className={SETTINGS_NOTE}>{c("githubDescription")}</span>
           </span>
-          {rove ? (
-            <Button variant="action" disabled={busy !== null} onClick={() => setConfirming(true)}>
-              {c("disconnect")}
+        </span>
+        {rove ? (
+          <Button variant="action" disabled={busy} onClick={() => setConfirming(true)}>
+            {c("disconnect")}
+          </Button>
+        ) : (
+          local?.status &&
+          !flowing && (
+            <Button variant="filled" disabled={busy} onClick={() => void login(LOCAL)}>
+              {c("connect")}
             </Button>
-          ) : (
-            local?.status &&
-            !flowing && (
-              <Button variant="filled" disabled={busy !== null} onClick={() => void login(LOCAL)}>
-                {c("connect")}
-              </Button>
-            )
-          )}
-        </div>
-        {confirming && (
-          <div className={CONFIRM_INLINE}>
-            <p>{c("disconnectBody")}</p>
-            <div className={SETTINGS_ACTIONS}>
-              <Button onClick={() => setConfirming(false)}>{t("dialog.cancel")}</Button>
-              <Button variant="danger" disabled={busy !== null} onClick={() => void disconnect()}>
-                {c("disconnect")}
-              </Button>
-            </div>
-          </div>
-        )}
-        {!rove && local?.status?.login && <DeviceFlow login={local.status.login} onCancel={() => void cancel(LOCAL)} />}
-        {(rove || !local?.status) && (
-          <ul className={MACHINE_LIST}>
-            <li className={MACHINE_HEAD}>
-              <span className="min-w-0 flex-1" title={c("machinesHint")}>
-                {c("machines")}
-              </span>
-              {refreshing ? (
-                <span>{c("refreshing")}</span>
-              ) : (
-                <Button onClick={() => void refresh()}>{c("refresh")}</Button>
-              )}
-            </li>
-            <MachineLine
-              name={c("thisMachine")}
-              probe={local}
-              machine={null}
-              rove={rove}
-              busy={busy !== null}
-              onCancel={() => void cancel(LOCAL)}
-            />
-            {machines.map((m) => (
-              <MachineLine
-                key={m.alias}
-                name={m.alias}
-                probe={probes[m.alias]}
-                machine={m.state}
-                rove={rove}
-                busy={busy !== null}
-                onSync={() => void sync(m.alias)}
-                onLogin={() => void login(m.alias)}
-                onCancel={() => void cancel(m.alias)}
-              />
-            ))}
-          </ul>
+          )
         )}
       </div>
+      {confirming && (
+        <div className={CONFIRM_INLINE}>
+          <p>{c("disconnectBody")}</p>
+          <div className={SETTINGS_ACTIONS}>
+            <Button onClick={() => setConfirming(false)}>{t("dialog.cancel")}</Button>
+            <Button variant="danger" disabled={busy} onClick={() => void disconnect()}>
+              {c("disconnect")}
+            </Button>
+          </div>
+        </div>
+      )}
+      {!rove && local?.status?.login && <DeviceFlow login={local.status.login} onCancel={() => void cancel(LOCAL)} />}
+    </div>
+  )
+}
+
+export function MachinesConnector({ model }: { model: AppModel }) {
+  const { machines, probes, refreshing, refresh, probe, act, busy, local, rove, run, login, cancel } =
+    useGithubActions(model)
+  const sync = (alias: string) =>
+    run(alias, async () => {
+      const out = await act("github.sync", { machine: alias })
+      if (out?.ok) toast(c("synced", { machine: alias, login: rove ?? "" }))
+      await probe(alias)
+    })
+  return (
+    <section className="flex flex-col pt-4">
+      <div className={MACHINE_HEAD}>
+        <h2 className={SETTINGS_GROUP_LABEL}>{c("machines")}</h2>
+        {refreshing ? (
+          <span className="text-meta text-muted">{c("refreshing")}</span>
+        ) : (
+          <Button onClick={() => void refresh()}>{c("refresh")}</Button>
+        )}
+      </div>
+      <p className={SETTINGS_GROUP_HINT}>{c("machinesHint")}</p>
+      <ul className={MACHINE_LIST}>
+        <MachineLine
+          name={c("thisMachine")}
+          probe={local}
+          machine={null}
+          rove={rove}
+          busy={busy}
+          onCancel={() => void cancel(LOCAL)}
+        />
+        {machines.map((m) => (
+          <MachineLine
+            key={m.alias}
+            name={m.alias}
+            probe={probes[m.alias]}
+            machine={m.state}
+            rove={rove}
+            busy={busy}
+            onSync={() => void sync(m.alias)}
+            onLogin={() => void login(m.alias)}
+            onCancel={() => void cancel(m.alias)}
+          />
+        ))}
+      </ul>
     </section>
   )
 }
