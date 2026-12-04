@@ -1,410 +1,129 @@
 # Plugin event reference
 
-Every event a `[[events]]` hook can subscribe to, with its exact trigger
-semantics, `detail` fields, and a real envelope. The one-line catalog lives in
-[Writing Rove plugins](./PLUGIN-AUTHORING.md#event-catalog); this page is the
-per-event contract.
+Every event an `[[events]]` hook or `[mod]` can subscribe to, with its trigger, engine support, and `detail` fields. For manifest setup, see [Writing Rove plugins](./PLUGIN-AUTHORING.md#event-catalog).
 
-Ground rules that apply to every event here:
-
-- **Async observers.** Your command runs after the fact; exit code and output
-  never block or change what happened.
-- **The envelope** arrives as JSON in `ROVE_PLUGIN_EVENT_JSON` (SDK:
-  `pluginEvent()`), with `ROVE_PLUGIN_EVENT`, `ROVE_PLUGIN_TASK_ID`, and
-  `ROVE_PLUGIN_TASK_TITLE` as plain-var shortcuts:
+All events are **async observers** (exit codes never block or alter host actions). Each fire delivers JSON in `ROVE_PLUGIN_EVENT_JSON` (SDK: `pluginEvent()`), plus `ROVE_PLUGIN_EVENT`, `ROVE_PLUGIN_TASK_ID`, and `ROVE_PLUGIN_TASK_TITLE`:
 
 ```jsonc
 {
-  "event": "…",                   // the subscribed name
-  "taskId": "01M0…",              // when the event mapped to a task
-  "task": {                       // task context at emit time, when known
-    "id": "01M0…", "title": "…", "repo": "/path", "branch": "…",
-    "worktreePath": "/path", "vendor": "claude", "status": "in_progress"
-  },
-  "vendor": "claude",             // agent-layer events: which engine reported
-  "tabId": "tab-1",               // when the session is a Rove terminal tab
-  "sessionId": "…",               // the engine's own session id, when known
-  "detail": { /* per-event, documented below */ },
-  "at": 1690000000000             // epoch ms at emit
+  "event": "tool.post",
+  "taskId": "01M0…",
+  "task": { "id": "01M0…", "title": "…", "repo": "/path", "branch": "…", "worktreePath": "/path", "vendor": "claude", "status": "in_progress" },
+  "vendor": "claude",
+  "tabId": "tab-1",
+  "sessionId": "…",
+  "detail": {},
+  "at": 1690000000000
 }
 ```
 
-- **Optional means absent**, never null-filled. A field listed below can be
-  missing whenever its source didn't know it, so validate what you read.
-- Engine support marks: **C** Claude Code · **X** Codex · **K** Kimi Code ·
-  **P** Pi · **O** OMP (the pi coding agent's fork — same adapter, same hook
-  file, so the two only differ where noted). Product-layer events are
-  engine-independent.
+Optional fields are omitted rather than `null`. Engine support marks: **C** Claude Code · **X** Codex · **K** Kimi Code · **P** Pi · **O** OMP. Product-layer events work with every engine.
 
 ## Task lifecycle
 
-Sourced from field-level diffs of consecutive task-index snapshots, so every
-mutation path fires them: RPC handlers, `land`, the `git worktree remove`
-sweep, adopt flows. The first snapshot after a daemon start is baseline:
-pre-existing tasks never re-fire.
+Emitted from snapshot diffs after daemon startup (pre-existing sessions never re-fire on boot).
 
-### `task.created` / `task.deleted`
-
-A task appeared in / disappeared from the index. `task` carries the context
-(on delete: the last known state). A task adopted WITH a worktree fires
-`task.created` and `worktree.created` in the same batch, in that order.
-
-### `task.changed`
-
-Any watched field changed. Excluded on purpose: `position` (board-drag
-noise), `updatedAt`/`createdAt` (ride every change), `quotaResume` (the
-`quota.*` events cover it), `deletion` (`task.deleted` covers it), and
-`prStatus` (its own event below).
-
-| detail field | type | meaning |
+| Event | Fires when | `detail` fields |
 |---|---|---|
-| `fields` | `string[]` | which fields changed, from: `title`, `branch`, `worktreePath`, `status`, `pinned`, `vendor`, `command`, `modelEffort`, `linkedWorkItem`, `noProject` |
-| `from` | object | previous value per changed field (omitted when it was unset) |
-| `to` | object | new value per changed field (omitted when now unset) |
+| `task.created` | Session added to index | — |
+| `task.deleted` | Session removed from index (`task` has last state) | — |
+| `task.changed` | Watched session field changed | `fields: string[]`, `from`, `to` |
+| `task.landed` | Session branch merged into base repo | `strategy` (`merge`\|`squash`), `landedOn`, `commit` |
+| `task.pr-changed` | PR lifecycle, checks, or review changed | `from?`, `to?` (`TaskPRStatus`) |
+| `worktree.created` | Worktree materialized (ensure or adopt, once per session) | — |
 
-```jsonc
-{ "event": "task.changed", "taskId": "01M0…",
-  "detail": { "fields": ["title", "pinned"],
-              "from": { "title": "scratch", "pinned": false },
-              "to":   { "title": "fix flaky test", "pinned": true } } }
-```
-
-### `task.landed`
-
-The task's branch merged into its base repo. This is the one task event still
-emitted by its handler, because the merge detail never reaches the snapshot.
-
-| detail field | type | meaning |
-|---|---|---|
-| `strategy` | `"merge" \| "squash"` | how the branch landed |
-| `landedOn` | string | the base branch that received it |
-| `commit` | string | the merge/squash commit sha |
-
-### `task.pr-changed`
-
-The task's PR status changed. Compared with the PR poller's own semantics:
-`lastCheckedAt`/`lastError` churn does not count as change.
-
-| detail field | type | meaning |
-|---|---|---|
-| `from`, `to` | `TaskPRStatus` | each optional (absent when there was/is no PR): `provider`, `lifecycle`, `checkState`, `number?`, `url?`, `title?`, `baseRef?`, `reviewDecision?`, `mergeable?`, plus `lastCheckedAt?`/`lastError?` (present in the payload, excluded from the change test) |
-
-Typical use: toast when `to.checkState` flips to failing, or set the task's
-status to `done` when `to.lifecycle` becomes `"merged"`.
-
-### `worktree.created`
-
-A managed task's worktree materialized: lazy ensure on first open, adopt of
-an external worktree. Fires once per task (empty → set
-path transition); a worktree MOVE is a `task.changed` on `worktreePath`.
+`task.changed` watches `title`, `branch`, `worktreePath`, `status`, `pinned`, `vendor`, `command`, `modelEffort`, `linkedWorkItem`, and `noProject` (ignoring `position`, `updatedAt`, `createdAt`, `quotaResume`, `deletion`, and `prStatus`). Adopting a session with an existing worktree emits `task.created` then `worktree.created`.
 
 ## Issues, notes, delivery, attention
 
-### `issue.changed`
-
-A daemon-tracker issue mutated.
-
-| detail field | type | meaning |
+| Event | Fires when | `detail` fields |
 |---|---|---|
-| `repo` | string | repo root the issue store is keyed by |
-| `op` | object | the raw mutation op, e.g. `{ "type": "create", "title": "…" }`, `{ "type": "setStatus", "id": 3, "status": "done" }` (valid types: `create`, `setStatus`, `update`, `link`, `unlink`, `delete`) |
+| `issue.changed` | Local issue mutated (`create`, `setStatus`, `update`, `link`, `unlink`, `delete`) | `repo`, `op` |
+| `note.filed` | Session filed a field note (`rove api note`) | `repo`, `author`, `text` (512-char cap), `length`, `persisted` |
+| `message.delivered` | Text broadcast to live session (reach, not receipt) | `source` (`dispatcher`\|`note`), `tabId?`, `length`, `clients` |
+| `attention.handled` | Human resolved an Inbox alert | `how` (`dismissed`\|`read`), `tabId?` |
 
-### `note.filed`
-
-A session filed a field note (`rove api note`).
-
-| detail field | type | meaning |
-|---|---|---|
-| `repo` | string | the author task's repo |
-| `author` | string | the author task's display title |
-| `text` | string | the note, capped at 512 chars (`…`-suffixed when cut); the envelope rides every subscriber's spawn env, so read the full body from `rove api note-list` |
-| `length` | number | the UNCAPPED length |
-| `persisted` | boolean | whether the durable note store took it |
-
-### `message.delivered`
-
-Text was dispatched toward a task's live session (`rove api dispatch`, or a
-note relay). **This reports reach, not receipt**: delivery is
-broadcast-based, so the daemon cannot observe the paste itself.
-
-| detail field | type | meaning |
-|---|---|---|
-| `source` | `"dispatcher" \| "note"` | which flow sent it |
-| `tabId` | string? | target tab, when addressed |
-| `length` | number | text length (the text itself is not echoed) |
-| `clients` | number | attached connections at send time; `0` means nothing can have delivered it |
-
-### `attention.handled`
-
-The human resolved an attention-inbox episode.
-
-| detail field | type | meaning |
-|---|---|---|
-| `how` | `"dismissed" \| "read"` | which action resolved it |
-| `tabId` | string? | tab-precise episodes carry their tab |
+Read uncapped note text via `rove api note-list`. On `message.delivered`, `clients: 0` means no attached UI received the broadcast.
 
 ## Automations and quota
 
-### `automation.dispatched` / `automation.skipped` / `automation.failed`
-
-One scheduled-automation run finished with that outcome. All three share one
-detail shape:
-
-| detail field | type | meaning |
+| Event | Fires when | `detail` fields |
 |---|---|---|
-| `automationId` | string | the schedule's id |
-| `name` | string | its display name |
-| `repo` | string | target repo |
-| `status` | string | the precise outcome: `dispatched`, `revived`, `skipped_cancelled`, `skipped_precheck`, `skipped_missed`, `skipped_unavailable`, `dispatch_failed` |
-| `trigger` | `"scheduled" \| "manual"` | cron tick or run-now |
-| `scheduledFor` | ISO string | the occurrence this run was for |
-| `tabId` | string? | the exact target tab when known |
-| `error` | string? | present on skips/failures: the precheck output, the missed-grace message, or the dispatch error |
+| `automation.dispatched` | Routine run `dispatched` or `revived` | `automationId`, `name`, `repo?`, `status`, `trigger` (`scheduled`\|`manual`), `scheduledFor`, `tabId?` |
+| `automation.skipped` | Routine run skipped (`skipped_precheck`, `skipped_missed`, `skipped_cancelled`, `skipped_unavailable`) | Same as above + `error?` |
+| `automation.failed` | Routine run `dispatch_failed` | Same as above + `error?` |
+| `quota.exhausted` | Rate limit armed auto-resume schedule | `vendor`, `resumeAt` (ISO) |
+| `quota.resumed` | Auto-resume sent continue prompt | `delivered: boolean` |
 
-`automation.dispatched` covers `dispatched` and `revived` runs.
-`automation.failed` covers `dispatch_failed` runs. The remaining statuses,
-including `skipped_unavailable`, emit `automation.skipped`. `skipped_cancelled`
-means the routine was disabled, edited, deleted or stopped before handoff.
-
-`taskId` identifies the created, standing or explicitly bound target when known,
-including failed attempts. Its presence does not prove task creation or delivery.
-Scheduled occurrences are
-claimed before dispatch and are not automatically replayed after restart; a
-crash between claim, delivery and receipt persistence can lose an occurrence
-or receipt. These events do not promise exactly-once delivery.
-
-### `quota.exhausted`
-
-A rate-limited turn armed the auto-resume schedule.
-
-| detail field | type | meaning |
-|---|---|---|
-| `vendor` | string | which engine's quota is exhausted |
-| `resumeAt` | ISO string | when the exhausted window resets (the scheduled resume time) |
-
-### `quota.resumed`
-
-The resume schedule came due and the continue prompt was sent.
-
-| detail field | type | meaning |
-|---|---|---|
-| `delivered` | boolean | whether a live engine session accepted it; `false` means the session had died and nothing was resumed |
+Routine events are at-most-once across crashes; `taskId` may identify a target whose launch failed.
 
 ## Sessions and crashes
 
-### `session.start` / `session.end` · C, X (start only), K, P, O
+| Event | Engines | Fires when | `detail` fields |
+|---|---|---|---|
+| `session.start` | C, X, K, P, O | Engine session started | — |
+| `session.end` | C, K, P, O | Engine session ended cleanly | — |
+| `session.exited` | All | Hosted PTY died abnormally (non-zero or signal) | `key`, `tabId?`, `pid`, `code`, `signal`, `exitedAt`, `tail: string[]` |
 
-The engine's own session lifecycle, from its hooks. `session.end` never
-fires on a crash. That is what `session.exited` is for.
-
-### `session.exited`
-
-A hosted PTY child died **abnormally** (non-zero exit or a signal; clean
-exits are never recorded). Watched off the PTY host's durable death records,
-so it fires even though the host is a separate process. This is the crash
-signal.
-
-| detail field | type | meaning |
-|---|---|---|
-| `key` | string | the PTY session key, `taskId::tabId` |
-| `tabId` | string? | parsed from the key |
-| `pid` | number \| null | the dead child's pid |
-| `code` | number \| null | exit code |
-| `signal` | string \| null | killing signal, when signaled |
-| `exitedAt` | ISO string | when it died |
-| `tail` | `string[]` | last output lines, ANSI-stripped: the death note |
-
-```jsonc
-{ "event": "session.exited", "taskId": "01M0…",
-  "detail": { "key": "01M0…::tab-1", "tabId": "tab-1", "pid": 4242,
-              "code": 1, "signal": null, "exitedAt": "2026-08-26T…",
-              "tail": ["Error: ENOMEM", "  at spawn (…)"] } }
-```
+`session.end` never fires on a crash; subscribe to `session.exited` for crash handling (`tail` holds ANSI-stripped output lines).
 
 ## Turns and activity
 
-Two views of the same engine, at different granularities. **Activity states**
-(`agent.*`) are the reduced per-task+tab badge states, deduped, so you see
-transitions, not every report. **Turn edges** (`turn.*`) are one event per
-hook report, unreduced.
+`agent.*` events are deduped per session+tab badge transitions; `turn.*` events fire once per engine hook report.
 
-### `agent.running` / `agent.idle` / `agent.turn-complete` / `agent.permission-needed` / `agent.rate-limited` / `agent.error`
+| Event | Engines | Fires when | `detail` fields |
+|---|---|---|---|
+| `agent.running` | All | Session+tab entered working state | — |
+| `agent.idle` | All | Session+tab entered idle state | — |
+| `agent.turn-complete` | All | Session+tab finished a turn | — |
+| `agent.permission-needed` | All | Session+tab blocked on human input | — |
+| `agent.rate-limited` | All | Session+tab hit rate limit | — |
+| `agent.error` | All | Session+tab entered error state | — |
+| `agent.rate-limit-recovered` | All | First completed turn after rate limit | `limitedAt` (ISO), `limitedForMs` |
+| `turn.prompt` | C, X, K, P, O | User prompt submitted to engine | — |
+| `turn.complete` | C, X, K, P, O | Engine finished turn | `turn?` (`id`, `model?`, `usage?`, `startedAt`, `endedAt`) |
+| `turn.failed` | C, K, P, O | Turn failed (after final retries) | `failure` (`rate_limit`\|`billing`\|`transient`\|`other`), `note?` |
+| `turn.interrupted` | K, P, O native; C, X TUI-emulated | User interrupted turn | — |
 
-Activity-state transitions. Keyed per task+tab: the same state twice in a
-row is suppressed. `tabId` is present when the reporting session identifies
-its tab. No detail beyond the envelope.
+On Claude and Codex, `turn.interrupted` is emulated by the attached TUI and never fires headlessly; subscribe to `agent.idle` too for headless workflows.
 
-### `agent.rate-limit-recovered`
+## Tools, attention, compaction, subagents
 
-The rate limit lifted: the first **completed** turn after the task+tab went
-`rate_limited`. A turn merely starting (the auto-resume prompt, or yours) is
-not recovery, since it can hit the same limit again; the event waits for the
-turn to finish. Fires once per episode, after that turn's
-`agent.turn-complete`.
+| Event | Engines | Fires when | `detail` fields |
+|---|---|---|---|
+| `tool.pre` | C, X, K, P, O | Before engine tool call | `tool.name?`, `tool.id?` |
+| `tool.post` | C, X, K, P, O | After engine tool call | `tool.name?`, `tool.id?` |
+| `tool.failed` | C, K, P, O | Engine tool call failed | `tool.name?`, `tool.id?` |
+| `attention.permission` | C, K, O | Engine blocked on approval dialog | `waiting: "permission"` |
+| `attention.question` | C, O | Engine blocked on user question | `waiting: "input"` |
+| `context.pre-compact` | C, X, K, P, O | Before context compaction | `compact.trigger` (`manual`\|`auto`) |
+| `context.post-compact` | C, X, K, P, O | After context compaction | `compact.trigger` (`manual`\|`auto`) |
+| `subagent.start` | C, K | Nested subagent started | `subagent.type?`, `subagent.id?` |
+| `subagent.stop` | C, K | Nested subagent stopped | `subagent.type?`, `subagent.id?` |
 
-| detail field | type | meaning |
+**Volume gate:** `tool.*` hooks are installed into engine config only while an enabled plugin subscribes to them (changes apply on next Rove start). Keep `tool.*` hooks sub-second.
+
+## UI moments and plugin registry
+
+UI moments fire only while a TUI is attached.
+
+| Event | Fires when | `detail` fields |
 |---|---|---|
-| `limitedAt` | ISO string | when the task+tab entered `rate_limited` |
-| `limitedForMs` | number | how long it stayed limited, up to the completed turn |
+| `task.opened` | User selected a session row | — |
+| `project.opened` | Reserved in contract (never fires) | — |
+| `file.will-open` | Before Files-pane opens a file (non-blocking) | `path` |
+| `file.opened` | After Files-pane opens a file | `path`, `via` (`plugin`\|`editor`\|`external`) |
+| `file.closed` | Editor tab closed | `path`, `title?` |
+| `tab.opened` | Terminal tab opened (ignores mount restores) | `tabId`, `kind`, `title?`, `vendor?`, `purpose?` |
+| `tab.closed` | Terminal tab closed | `tabId`, `kind`, `title?`, `vendor?`, `purpose?` |
+| `plugin.enabled` | Your plugin enabled (delivered to you only) | `pluginId` |
+| `plugin.disabled` | Your plugin disabled (last event delivered) | `pluginId` |
 
-`quota.exhausted` / `quota.resumed` describe the auto-resume schedule; this
-event is the outcome. A resume whose turn hits the limit again produces no
-recovery.
+## Threshold policies
 
-### `turn.prompt` · C, X, K, P, O
+Threshold checks (such as dirty-file count or quota percentage) are not events. Subscribe to `worktree.changes` or `usage.snapshot` over `RoveSocket` ([Plugin SDK](PLUGIN-SDK.md)) and evaluate thresholds in your plugin.
 
-A user prompt entered the engine (`turn-start`). One per turn.
+## See also
 
-### `turn.complete` · C, X, K, P, O
-
-The turn finished. When the engine's transcript yielded telemetry, `detail.turn`
-carries it (absent otherwise, never fabricated):
-
-| detail.turn field | type | meaning |
-|---|---|---|
-| `id` | string | vendor-stable turn id |
-| `model` | string? | model that ran the turn |
-| `usage` | object? | token usage: `input_tokens`, `output_tokens`, plus cache fields when the vendor records them |
-| `startedAt` / `endedAt` | number | epoch ms bounds of the turn |
-
-```jsonc
-{ "event": "turn.complete", "taskId": "01M0…", "vendor": "claude",
-  "detail": { "turn": { "id": "msg_…", "model": "claude-sonnet-5",
-                        "usage": { "input_tokens": 1200, "output_tokens": 340 },
-                        "startedAt": 1690000000000, "endedAt": 1690000042000 } } }
-```
-
-### `turn.failed` · C, K, P, O
-
-On pi and OMP the failure text comes from the assistant message that failed
-(`stopReason: "error"`) and, on OMP, from a final `auto_retry_end` — a retry
-that RECOVERED reports nothing.
-
-| detail field | type | meaning |
-|---|---|---|
-| `failure` | `"rate_limit" \| "billing" \| "transient" \| "other"` | normalized failure class; `transient` = the connection dropped or the provider 5xx'd |
-| `note` | string? | the raw vendor error type, for humans; only present when a wrapper self-reports it via `rove api engine-report --detail` (no built-in adapter sets it) |
-
-A `rate_limit` failure also arms auto-resume, so expect a `quota.exhausted`
-right after when the quota probe finds a reset time.
-
-### `turn.interrupted` · C (emulated), X (emulated), K (native), P, O (native)
-
-The user interrupted the turn. Exists because Kimi fires `Interrupt` INSTEAD
-of `Stop`. Without this verb an interrupted Kimi turn would strand in
-`running`.
-
-Kimi, pi and OMP report this natively (pi and OMP read it off the assistant
-message that was aborted). On Claude and Codex the event is
-**emulated by the attached TUI**, which watches the session's terminal title
-for the engine dropping back to rest and reports the interrupt itself — so on
-those two engines it behaves like a [UI moment](#ui-moments): **no attached
-TUI, no event**. A headless daemon, a `rove api` driver, or a plugin that
-only ever sees background sessions will never observe `turn.interrupted` on
-C or X. Subscribe to `agent.idle` as well if you need the interrupt to be
-noticed without a TUI.
-
-## Tools: the high-volume family
-
-### `tool.pre` / `tool.post` · C, X, K, P, O · `tool.failed` · C, K, P, O
-
-One event per engine tool call, before/after. **Volume-gated install**: the
-underlying engine hooks are written into engine config only while some
-enabled plugin subscribes to a `tool.*` event; enabling/disabling such a
-plugin takes effect at the next Rove start.
-
-| detail field | type | meaning |
-|---|---|---|
-| `tool.name` | string? | normalized tool name (`Bash`, `Edit`, …); vendor field spellings die in the adapter |
-| `tool.id` | string? | the vendor's tool-use id, when it has one |
-
-Expect real volume: a busy session fires dozens per minute. Keep the hook
-sub-second and silent.
-
-## Attention (engine blocked on a human)
-
-### `attention.permission` · C, K, O · `attention.question` · C, O
-
-OMP reports both from its own events: `tool_approval_requested` for the
-native approval prompt, and its question tool (`ask`). Pi has no approval
-prompt, so it has no permission source — only its screen rules.
-
-The engine stopped and is waiting. One `awaiting-input` report splits on why:
-
-| detail field | type | meaning |
-|---|---|---|
-| `waiting` | `"permission" \| "input"` | permission dialog vs. a question/elicitation |
-
-## Context compaction
-
-### `context.pre-compact` / `context.post-compact` · C, X, K, P, O
-
-| detail field | type | meaning |
-|---|---|---|
-| `compact.trigger` | `"manual" \| "auto"` | who started the compaction |
-
-## Subagents
-
-### `subagent.start` / `subagent.stop` · C, K
-
-A nested agent began/ended under the session.
-
-| detail field | type | meaning |
-|---|---|---|
-| `subagent.type` | string? | the subagent's declared type |
-| `subagent.id` | string? | its id, when the vendor names one |
-
-## UI moments
-
-Reported by the attached TUI; they fire only while a TUI is attached.
-
-### `task.opened` / `project.opened`
-
-The user selected/entered a task. No detail. `project.opened` stays in the
-contract but never fires: a project is not a row.
-
-### `file.will-open` / `file.opened` / `file.closed`
-
-Files-pane opens, before and after, and the editor tab leaving the strip.
-
-| detail field | type | meaning |
-|---|---|---|
-| `path` | string | absolute file path |
-| `via` | `"plugin" \| "editor" \| "external"`? | on `file.opened`: which route opened it |
-| `title` | string? | on `file.closed`: the closing tab's title |
-
-`will-` precedes the action but cannot block it. Observers only.
-
-### `tab.opened` / `tab.closed`
-
-A workspace terminal tab appeared/went away. Mount-time restores don't fire.
-
-| detail field | type | meaning |
-|---|---|---|
-| `tabId` | string | the tab's id |
-| `kind` | string | `engine`, `shell`, `command`, or a content kind |
-| `title` | string? | when titled |
-| `vendor` | string? | engine tabs: which engine |
-| `purpose` | string? | command tabs: their declared purpose |
-
-## Plugin registry
-
-### `plugin.enabled` / `plugin.disabled`
-
-YOUR plugin's registry entry transitioned, delivered only to the affected
-plugin, so subscribing is how you get lifecycle callbacks without polling.
-`plugin.disabled` is the last event a disabled plugin's hooks receive.
-
-| detail field | type | meaning |
-|---|---|---|
-| `pluginId` | string | your id (matches `ROVE_PLUGIN_ID`) |
-
-## What is NOT an event
-
-Threshold policies ("worktree dirtier than N", "usage above X%") stay out of
-the catalog: they are plugin judgment. Subscribe to the daemon's broadcast
-channels over the raw socket (SDK: `RoveSocket.subscribe`, catalog:
-`DAEMON_CHANNELS` in the contract module) and decide yourself:
-`worktree.changes` and `usage.snapshot` carry the state these policies need.
-If a MOMENT you need is genuinely missing, ask via `rove feedback`; the
-plumbing makes additions cheap.
+- [Writing Rove plugins](PLUGIN-AUTHORING.md)
+- [Plugin SDK](PLUGIN-SDK.md)
