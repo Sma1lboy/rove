@@ -1,6 +1,5 @@
 import {
   IconAdjustmentsHorizontal,
-  IconApps,
   IconArrowsSplit,
   IconBell,
   IconCode,
@@ -9,7 +8,6 @@ import {
   IconMessage,
   IconMicrophone,
   IconPalette,
-  IconPlugConnected,
   IconTerminal2,
   type Icon as TablerIcon,
 } from "@tabler/icons-react"
@@ -24,8 +22,6 @@ const ICON: Readonly<Record<SettingsSection, TablerIcon>> = {
   engines: IconTerminal2,
   autoRouting: IconArrowsSplit,
   voice: IconMicrophone,
-  connectors: IconPlugConnected,
-  plugins: IconApps,
   about: IconInfoCircle,
   feedback: IconMessage,
   dev: IconCode,

@@ -10,17 +10,17 @@ import {
   type Icon as TablerIcon,
 } from "@tabler/icons-react"
 import { CompareView } from "./compare-view.tsx"
+import { ConnectorsView } from "./connectors-view.tsx"
 import { t } from "./i18n/index.ts"
 import { IssuesView } from "./issues-view.tsx"
 import { KanbanView } from "./kanban-view.tsx"
-import { openPage } from "./layout.ts"
+import { openConnectors, openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { ModsView } from "./mods-view.tsx"
 import { startNewTask } from "./new-session-view.tsx"
 import { useCopy } from "./pages-kit.ts"
 import { RoutinesView } from "./routines-view.tsx"
 import { SessionsView } from "./sessions-view.tsx"
-import { openConnectors } from "./settings-view.tsx"
 import { useStore } from "./store.ts"
 import { type PageId, modFocus, page } from "./ui.ts"
 import { RAIL_NAV } from "./ui/page.ts"
@@ -71,8 +71,8 @@ export function usePageNav(
               id: "connectors",
               label: t("settings.sections.connectors"),
               icon: IconPlugConnected,
-              active: false,
-              onOpen: () => openConnectors(model),
+              active: open === "connectors",
+              onOpen: () => openConnectors(),
             },
           ]
         : []),
@@ -120,6 +120,8 @@ export function PagesHost({ model, page: current }: { model: AppModel; page: Pag
     <IssuesView model={model} />
   ) : current === "mods" ? (
     <ModsView model={model} />
+  ) : current === "connectors" ? (
+    <ConnectorsView model={model} />
   ) : current === "compare" ? (
     <CompareView model={model} />
   ) : current === "usage" ? (

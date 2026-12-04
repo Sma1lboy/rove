@@ -5,7 +5,7 @@ import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { InboxDialog } from "./inbox-view.tsx"
-import { enterWorkspace } from "./layout.ts"
+import { enterWorkspace, openConnectors } from "./layout.ts"
 import { rowCloud, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { moveMode } from "./move-mode.ts"
@@ -33,7 +33,7 @@ import { inStatusBucket, useStatusFilter } from "./rail-status-filter.ts"
 import { railViews } from "./rail-views.ts"
 import { type NavRow, type RowFold, type SortMode, foldProjects, railRows } from "./rail.ts"
 import { type ProjectInfo, projectMenu, rowSwipe, taskMenu, ungroupedMenu } from "./row-actions.tsx"
-import { SettingsDialog, openConnectors } from "./settings-view.tsx"
+import { SettingsDialog } from "./settings-view.tsx"
 import { paneEdits, taskSplitItems } from "./split-actions.tsx"
 import { useStatusMarkNotice } from "./status-mark-notice.ts"
 import { useStore } from "./store.ts"
@@ -173,7 +173,7 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
       {!narrow && <UpdateChip />}
       {!narrow && <RefreshRoveButton client={model.client} railBar />}
       {narrow && <PhoneRoutines model={model} />}
-      {narrow && <ConnectorsButton label={t("settings.sections.connectors")} onClick={() => openConnectors(model)} />}
+      {narrow && <ConnectorsButton label={t("settings.sections.connectors")} onClick={() => openConnectors()} />}
       {narrow && <PhoneExtensions model={model} />}
     </header>
   )

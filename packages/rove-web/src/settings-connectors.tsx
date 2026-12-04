@@ -12,10 +12,6 @@ import {
 import { t } from "./i18n/index.ts"
 import type { MachineRow } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
-import { ChatConnectors } from "./settings-chat-connectors.tsx"
-import { E2bConnector } from "./settings-e2b-connector.tsx"
-import { InboxConnector } from "./settings-inbox-connector.tsx"
-import { PhoneConnector } from "./settings-phone-connector.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import {
@@ -26,7 +22,6 @@ import {
   CARD_HEAD_TITLE,
   CONFIRM_INLINE,
   SETTINGS_ACTIONS,
-  SETTINGS_FLASH,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
   SETTINGS_NAME,
@@ -189,7 +184,7 @@ function MachineCard(p: LineProps) {
   )
 }
 
-function GithubCard({ model }: { model: AppModel }) {
+export function GithubCard({ model }: { model: AppModel }) {
   const { machines, probes, refreshing, refresh, probe, act } = useGithubConnector(model)
   const [busy, setBusy] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -308,27 +303,5 @@ function GithubCard({ model }: { model: AppModel }) {
         </section>
       )}
     </div>
-  )
-}
-
-export function ConnectorsSection({ model }: { model: AppModel }) {
-  return (
-    <>
-      <div data-setting-id="connectors.github" className={SETTINGS_FLASH}>
-        <GithubCard model={model} />
-      </div>
-      <div data-setting-id="connectors.e2b" className={SETTINGS_FLASH}>
-        <E2bConnector model={model} />
-      </div>
-      <div data-setting-id="connectors.chat" className={SETTINGS_FLASH}>
-        <ChatConnectors model={model} />
-      </div>
-      <div data-setting-id="connectors.phone" className={SETTINGS_FLASH}>
-        <PhoneConnector model={model} />
-      </div>
-      <div data-setting-id="connectors.inbox" className={SETTINGS_FLASH}>
-        <InboxConnector model={model} />
-      </div>
-    </>
   )
 }

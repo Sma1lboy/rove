@@ -13,7 +13,6 @@ const TUI_SECTION_NAME: Partial<Record<SettingsSection, string>> = {
   general: "sections.general",
   engines: "sections.engines",
   autoRouting: "sections.autoRouting",
-  plugins: "sections.plugins",
   keys: "sections.keys",
   feedback: "sections.feedback",
   dev: "sections.dev",
@@ -290,36 +289,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
     item("voice", "voice.dictation", t("voice.setup.dictation"), {
       hint: t("settings.pages.voice"),
       keywords: ["voice", "dictation", "speech", "microphone", "whisper", "transcribe", "asr", "语音", "口述"],
-    }),
-
-    item("connectors", "connectors.github", "GitHub", {
-      hint: t("settings.connectors.githubDescription"),
-      keywords: ["github", "gh", "git", "pr", "ssh", "machines", "account", "账号"],
-    }),
-    item("connectors", "connectors.e2b", "E2B", {
-      hint: t("settings.connectors.e2bHint"),
-      keywords: ["e2b", "sandbox", "cloud", "api key", "沙箱", "云"],
-    }),
-    item("connectors", "connectors.chat", t("settings.connectors.chat"), {
-      hint: t("settings.connectors.chatHint"),
-      keywords: ["chat", "wechat", "weixin", "lark", "feishu", "bot", "微信", "飞书", "聊天"],
-    }),
-    item("connectors", "connectors.phone", t("settings.connectors.phoneTitle"), {
-      hint: t("settings.connectors.phoneHint"),
-      keywords: ["phone", "pair", "qr", "ios", "iphone", "android", "mobile", "relay", "手机", "配对", "扫码"],
-    }),
-    item("connectors", "connectors.inbox", t("settings.connectors.inboxTitle"), {
-      hint: t("settings.connectors.inboxHint"),
-      keywords: ["inbox", "encrypted", "token", "external", "age", "relay", "收件箱"],
-    }),
-
-    item("plugins", "plugins.builtIn", t("settings.plugins.builtIn"), {
-      hint: t("settings.plugins.builtInHint"),
-      keywords: ["mods", "built-in", "kanban", "issues", "plugins", "内置", "插件"],
-    }),
-    item("plugins", "plugins.registered", t("settings.plugins.registered"), {
-      hint: t("settings.pages.plugins"),
-      keywords: ["plugins", "registered", "extensions", "插件"],
     }),
 
     item("about", "about.daemon", t("settings.about.daemon"), {
