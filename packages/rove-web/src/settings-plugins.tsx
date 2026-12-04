@@ -75,24 +75,30 @@ function BuiltinMods({ model }: { model: AppModel }) {
   )
 }
 
+export function askInstall(model: AppModel, spec: string, onDone: () => void): void {
+  dialog.set(
+    <ConfirmDialog
+      title={t("mods.manage.installTitle", { spec })}
+      body={t("mods.manage.installBody")}
+      confirmLabel={t("mods.manage.install")}
+      onConfirm={async () => {
+        await model.client.request("plugin.install", { spec })
+        onDone()
+      }}
+    />,
+  )
+}
+
 export function InstallForm({ model, onDone }: { model: AppModel; onDone: () => void }) {
   const [spec, setSpec] = useState("")
   const ask = (e: FormEvent) => {
     e.preventDefault()
     const value = spec.trim()
     if (!value) return
-    dialog.set(
-      <ConfirmDialog
-        title={t("mods.manage.installTitle", { spec: value })}
-        body={t("mods.manage.installBody")}
-        confirmLabel={t("mods.manage.install")}
-        onConfirm={async () => {
-          await model.client.request("plugin.install", { spec: value })
-          setSpec("")
-          onDone()
-        }}
-      />,
-    )
+    askInstall(model, value, () => {
+      setSpec("")
+      onDone()
+    })
   }
   return (
     <form className={MOD_INSTALL} onSubmit={ask}>

@@ -1,6 +1,6 @@
+import type { MarketEntry } from "@sma1lboy/rove-client/lib/plugin-market.ts"
 import type { PluginRowView } from "@sma1lboy/rove-client/lib/plugins-core.ts"
 import { describe, expect, it } from "vitest"
-import type { MarketEntry } from "../../src/cli/plugin-search.ts"
 import {
   installedSpecIds,
   marketplaceRowViews,

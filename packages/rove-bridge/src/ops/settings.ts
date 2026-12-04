@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process"
 import { existsSync, rmSync } from "node:fs"
 import { isAbsolute } from "node:path"
+import { type MarketplaceResult, fetchMarketplace } from "@sma1lboy/rove-client/lib/plugin-market.ts"
 import { type PluginRowView, readPluginRows, setPluginEnabled } from "@sma1lboy/rove-client/lib/plugins-core.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { FEEDBACK_KINDS, isFeedbackKind } from "@sma1lboy/rove-core/lib/feedback.ts"
@@ -64,6 +65,7 @@ export interface SettingsDeps {
   readonly pluginIds: () => readonly string[]
   readonly setPluginEnabled: (id: string, enabled: boolean) => void
   readonly installPlugin: (spec: string) => Promise<void>
+  readonly market: (query?: string) => Promise<MarketplaceResult>
   readonly removePlugin: (id: string) => { linked: boolean }
   readonly installedMods: () => readonly BuiltinModId[]
   readonly setModInstalled: (id: BuiltinModId, installed: boolean) => void
@@ -77,6 +79,7 @@ const realDeps: SettingsDeps = {
   pluginIds: () => loadPluginRegistry().plugins.map((p) => p.id),
   setPluginEnabled: (id, enabled) => setPluginEnabled(id, enabled),
   installPlugin,
+  market: fetchMarketplace,
   removePlugin,
   installedMods: () => installedBuiltinMods(),
   setModInstalled: (id, installed) => setBuiltinModInstalled(id, installed),
@@ -160,6 +163,31 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
         const enabled = bool(args, "enabled")
         deps.setPluginEnabled(id, enabled)
         return { id, enabled }
+      },
+    },
+    "plugins.market": {
+      kind: "read",
+      destructive: false,
+      wraps: "`rove plugin search`: Rove's own mods plus GitHub repositories tagged rove-plugin",
+      async run(args) {
+        const query = typeof args.query === "string" ? args.query.trim().slice(0, 80) : ""
+        const { entries, offline } = await deps.market(query || undefined)
+        const installed = new Set(
+          deps
+            .listPlugins()
+            .filter((p) => !p.linked)
+            .map((p) => p.source.toLowerCase()),
+        )
+        return {
+          offline,
+          entries: entries.map((e) => ({
+            ref: e.ref,
+            desc: e.desc,
+            stars: e.stars ?? null,
+            firstParty: e.firstParty === true,
+            installed: installed.has(e.ref.toLowerCase()),
+          })),
+        }
       },
     },
     "plugin.install": {
