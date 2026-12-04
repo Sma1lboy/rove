@@ -140,7 +140,9 @@ export function createMachineOps(store: MachineStore = machineStore): OpTable {
         const machines = store.get().map((row) => {
           const box = boxes.get(row.alias)
           if (!box) return row
-          const unanswered = silent.has(row.alias) && row.state === "online"
+          const unanswered =
+            (row.state !== "online" && row.state !== "mismatch" && Boolean(row.reason)) ||
+            (silent.has(row.alias) && row.state === "online")
           return {
             ...row,
             hostLabel: row.alias,
