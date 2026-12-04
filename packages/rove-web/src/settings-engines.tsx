@@ -107,7 +107,6 @@ function EngineItem(props: {
           aria-controls={detailId}
           onClick={props.onToggleOpen}
         >
-          <Chevron right={!props.open} className={engChevronClass(props.open)} />
           <span className={ENG_TITLE}>
             <span className={engNameClass(!e.enabled)}>
               {e.name}
@@ -119,6 +118,7 @@ function EngineItem(props: {
               {ts(status.key.slice("settings.".length))}
             </span>
           </span>
+          <Chevron right={!props.open} className={engChevronClass(props.open)} />
         </button>
         <div className={ENG_DEFAULT}>
           {e.isDefault ? (
