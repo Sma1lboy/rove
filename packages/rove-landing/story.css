@@ -61,16 +61,16 @@
   transition:opacity .45s var(--ease),filter .45s var(--ease),transform .5s cubic-bezier(.34,1.56,.64,1);
 }
 .px-img{
-  display:block;width:100%;height:auto;pointer-events:none;
-  image-rendering:auto;
+  display:block;width:100%;height:auto;max-width:none;flex:none;pointer-events:none;
+  image-rendering:pixelated;
   filter:drop-shadow(0 20px 18px rgb(15 17 19 / .11));
   transition:filter .4s var(--ease),transform .45s cubic-bezier(.34,1.56,.64,1);
 }
 
 .px-home{left:20%;top:53%;width:27.5%;z-index:4}
-.px-i1{left:56%;top:20.5%;width:22.4%;opacity:.72;filter:saturate(.78)}
-.px-i2{left:84%;top:51.5%;width:24%;opacity:.72;filter:saturate(.78)}
-.px-i3{left:55%;top:77%;width:22.8%;opacity:.72;filter:saturate(.78)}
+.px-i1{left:56%;top:20.5%;width:22.4%;opacity:.88;filter:saturate(.85)}
+.px-i2{left:84%;top:51.5%;width:24%;opacity:.88;filter:saturate(.85)}
+.px-i3{left:55%;top:77%;width:22.8%;opacity:.88;filter:saturate(.85)}
 
 /* Gentle living floating drift */
 .px-home .px-img{animation:island-float 5.2s ease-in-out infinite}
@@ -83,7 +83,7 @@
 .iso-stage[data-phase="4"] .px-i2,
 .iso-stage[data-phase="6"] .px-i3{
   opacity:1;filter:saturate(1.06);
-  transform:translate(-50%,-52%) scale(1.05);
+  transform:translate(-50%,-53%);
 }
 .iso-stage[data-phase="2"] .px-i1 .px-img{filter:drop-shadow(0 22px 24px color-mix(in srgb,#CC785C 28%,transparent))}
 .iso-stage[data-phase="4"] .px-i2 .px-img{filter:drop-shadow(0 22px 24px color-mix(in srgb,#5B7CFF 28%,transparent))}
@@ -156,15 +156,15 @@
 
 /* Pixel-Crisp Anthropomorphic Little [R] Mascot hopping across islands! */
 .mascot{
-  position:absolute;left:22%;top:43%;width:clamp(36px,5.2vw,56px);height:clamp(39px,5.6vw,60px);
+  position:absolute;left:var(--m-home-x,22%);top:var(--m-home-y,44%);width:clamp(26px,5.2vw,56px);height:clamp(28px,5.6vw,60px);
   transform:translate(-50%,-58%);z-index:12;pointer-events:none;
   will-change:left,top,transform;
 }
 .mascot-svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 8px 10px rgb(15 17 19 / .22))}
 .mascot-shadow{fill:rgb(15 17 19 / .18);transform-origin:32px 63px}
-.mascot-torso{fill:var(--ink)}
-.mascot-legs rect{fill:var(--ink);transform-origin:center 48px}
-.mascot-chest{fill:var(--paper);font-family:var(--font-mono);font-size:13px;font-weight:700}
+.mascot-torso{fill:#1A1D24}
+.mascot-legs rect{fill:#1A1D24;transform-origin:center 48px}
+.mascot-chest{fill:#FAF7F2}
 .mascot-arm-l{transform-origin:16px 30px;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
 .mascot-arm-r{transform-origin:48px 30px;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
 .mascot-body-wrap{transform-origin:32px 54px}
@@ -173,7 +173,7 @@
 .m-pupil{transition:transform .2s var(--ease)}
 
 .mascot-parcel{
-  position:absolute;right:-10px;top:12px;width:clamp(18px,2.4vw,26px);height:clamp(18px,2.4vw,26px);border-radius:8px;
+  position:absolute;right:-10px;top:12px;width:clamp(15px,2.4vw,26px);height:clamp(15px,2.4vw,26px);border-radius:2px;
   background:var(--paper);border:2px solid var(--accent);
   box-shadow:0 4px 10px rgb(15 17 19 / .22);
   display:grid;place-items:center;opacity:0;transform:scale(.4);
@@ -185,7 +185,7 @@
 .parcel-gemini{border-color:var(--violet)}
 .parcel-ok{
   left:-10px;right:auto;background:var(--green);border-color:var(--green);
-  color:#fff;font-size:13px;font-weight:800;border-radius:999px;
+  color:#fff;font-size:13px;font-weight:800;
 }
 
 .iso-stage[data-phase="2"] .m-pupil,.iso-stage[data-phase="4"] .m-pupil,.iso-stage[data-phase="6"] .m-pupil{transform:translateX(1.3px)}
@@ -211,21 +211,19 @@
 .iso-stage[data-phase="5"] .mascot-shadow,.iso-stage[data-phase="6"] .mascot-shadow,.iso-stage[data-phase="7"] .mascot-shadow{animation:shadow-hop .48s ease-in-out infinite}
 
 /* Mascot trajectories cleanly along the 3 sky-bridges between pixel islands! */
-.iso-stage[data-phase="1"] .mascot{left:22%;top:44%}
 .iso-stage[data-phase="2"] .mascot{animation:iso-to-1 1.05s cubic-bezier(.4,.05,.32,1) 1 both}
 .iso-stage[data-phase="3"] .mascot{animation:iso-ret-1 1.05s cubic-bezier(.4,.05,.32,1) 1 both}
 .iso-stage[data-phase="4"] .mascot{animation:iso-to-2 1.1s cubic-bezier(.4,.05,.32,1) 1 both}
 .iso-stage[data-phase="5"] .mascot{animation:iso-ret-2 1.1s cubic-bezier(.4,.05,.32,1) 1 both}
 .iso-stage[data-phase="6"] .mascot{animation:iso-to-3 1.05s cubic-bezier(.4,.05,.32,1) 1 both}
 .iso-stage[data-phase="7"] .mascot{animation:iso-ret-3 1.05s cubic-bezier(.4,.05,.32,1) 1 both}
-.iso-stage[data-phase="8"] .mascot{left:22%;top:44%}
 
-@keyframes iso-to-1{0%{left:22%;top:44%}48%{left:38%;top:27%;transform:translate(-50%,-58%) rotate(9deg)}100%{left:50%;top:19%}}
-@keyframes iso-ret-1{0%{left:50%;top:19%}48%{left:37%;top:31%;transform:translate(-50%,-58%) rotate(-9deg)}100%{left:22%;top:44%}}
-@keyframes iso-to-2{0%{left:22%;top:44%}48%{left:52%;top:52.5%;transform:translate(-50%,-58%) rotate(9deg)}100%{left:75%;top:50%}}
-@keyframes iso-ret-2{0%{left:75%;top:50%}48%{left:50%;top:54.5%;transform:translate(-50%,-58%) rotate(-9deg)}100%{left:22%;top:44%}}
-@keyframes iso-to-3{0%{left:22%;top:44%}48%{left:36%;top:61%;transform:translate(-50%,-58%) rotate(9deg)}100%{left:48%;top:71%}}
-@keyframes iso-ret-3{0%{left:48%;top:71%}48%{left:35%;top:58%;transform:translate(-50%,-58%) rotate(-9deg)}100%{left:22%;top:44%}}
+@keyframes iso-to-1{0%{left:var(--m-home-x,22%);top:var(--m-home-y,44%)}48%{transform:translate(-50%,-58%) rotate(9deg)}100%{left:var(--m-mac-x,50%);top:var(--m-mac-y,19%)}}
+@keyframes iso-ret-1{0%{left:var(--m-mac-x,50%);top:var(--m-mac-y,19%)}48%{transform:translate(-50%,-58%) rotate(-9deg)}100%{left:var(--m-home-x,22%);top:var(--m-home-y,44%)}}
+@keyframes iso-to-2{0%{left:var(--m-home-x,22%);top:var(--m-home-y,44%)}48%{transform:translate(-50%,-58%) rotate(9deg)}100%{left:var(--m-gpu-x,75%);top:var(--m-gpu-y,50%)}}
+@keyframes iso-ret-2{0%{left:var(--m-gpu-x,75%);top:var(--m-gpu-y,50%)}48%{transform:translate(-50%,-58%) rotate(-9deg)}100%{left:var(--m-home-x,22%);top:var(--m-home-y,44%)}}
+@keyframes iso-to-3{0%{left:var(--m-home-x,22%);top:var(--m-home-y,44%)}48%{transform:translate(-50%,-58%) rotate(9deg)}100%{left:var(--m-sandbox-x,48%);top:var(--m-sandbox-y,71%)}}
+@keyframes iso-ret-3{0%{left:var(--m-sandbox-x,48%);top:var(--m-sandbox-y,71%)}48%{transform:translate(-50%,-58%) rotate(-9deg)}100%{left:var(--m-home-x,22%);top:var(--m-home-y,44%)}}
 
 @keyframes island-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 @keyframes flow-fwd{from{stroke-dashoffset:40}to{stroke-dashoffset:0}}
@@ -353,8 +351,10 @@
 
 /* Dark theme adjustments */
 :root[data-theme="dark"] .p-badge-ok{color:#5CD399}
+:root[data-theme="dark"] .mascot-torso,:root[data-theme="dark"] .mascot-legs rect{stroke:#FAF7F2;stroke-width:1.5;paint-order:stroke}
 @media (prefers-color-scheme:dark){
   :root[data-theme="auto"] .p-badge-ok{color:#5CD399}
+  :root[data-theme="auto"] .mascot-torso,:root[data-theme="auto"] .mascot-legs rect{stroke:#FAF7F2;stroke-width:1.5;paint-order:stroke}
 }
 
 /* Responsive ------------------------------------------------------------ */
@@ -369,6 +369,10 @@
   .story-sec{padding-top:72px}
   .px-daemon-badge{padding:2px 7px;margin-bottom:-6px}
   .px-daemon-badge svg{width:11px;height:11px}
+  .iso-stage{aspect-ratio:1080 / 860}
+  .px-done-pin{top:-2%;right:-4%;width:17px;height:17px;font-size:9px;border-width:1.5px}
+  .mascot-parcel{right:-7px;top:4px;border-width:1.5px}
+  .parcel-ok{left:-7px;font-size:9px}
   .phone-back{display:none}
   .phone-front{transform:none}
   .phones{min-height:0;padding:8px 0 12px}

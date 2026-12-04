@@ -164,6 +164,9 @@
 <script src="/celestial.js" defer></script>
 <script src="/demo-scenes.js" defer></script>
 <script src="/demo.js" defer></script>
+<script src="/pixel.js" defer></script>
+<script src="/island-specs.js" defer></script>
+<script src="/islands.js" defer></script>
 <script src="/story.js" defer></script>
 </head>
 <body>
@@ -274,7 +277,7 @@
             <span>Rove Daemon</span>
             <i class="px-live-dot" aria-hidden="true"></i>
           </div>
-          <img class="px-img" src="/assets/island-home.webp" alt="" width="560" height="552">
+          <canvas class="px-img" data-island="home" aria-hidden="true"></canvas>
           <div class="px-lbl">
             <div class="px-pips" aria-hidden="true"><i class="hp1"></i><i class="hp2"></i><i class="hp3"></i></div>
             <b data-i18n="dist.prompt">重构结账页并完成上线验证</b>
@@ -285,7 +288,7 @@
         <!-- Island 1: This Mac (Claude) -->
         <div class="px-island px-i1">
           <span class="px-done-pin" aria-hidden="true">✓</span>
-          <img class="px-img" src="/assets/island-mac.webp" alt="" width="560" height="545">
+          <canvas class="px-img" data-island="mac" aria-hidden="true"></canvas>
           <div class="px-lbl">
             <b><svg viewBox="0 0 24 24" fill="#D97757" aria-hidden="true"><use href="#ic-claude"/></svg><span data-i18n="dist.dev1">本机 MacBook</span></b>
             <span id="distStatus1">待命 · 本地算力</span>
@@ -295,7 +298,7 @@
         <!-- Island 2: GPU Box (Codex) -->
         <div class="px-island px-i2">
           <span class="px-done-pin" aria-hidden="true">✓</span>
-          <img class="px-img" src="/assets/island-gpu.webp" alt="" width="558" height="560">
+          <canvas class="px-img" data-island="gpu" aria-hidden="true"></canvas>
           <div class="px-lbl">
             <b><svg viewBox="0 0 24 24" fill="#5B7CFF" aria-hidden="true"><use href="#ic-codex"/></svg><span data-i18n="dist.dev2">远端 GPU 主机</span></b>
             <span id="distStatus2">待命 · 远端电脑</span>
@@ -305,21 +308,21 @@
         <!-- Island 3: Cloud Sandbox (Gemini) -->
         <div class="px-island px-i3">
           <span class="px-done-pin" aria-hidden="true">✓</span>
-          <img class="px-img" src="/assets/island-sandbox.webp" alt="" width="560" height="539">
+          <canvas class="px-img" data-island="sandbox" aria-hidden="true"></canvas>
           <div class="px-lbl">
             <b><svg viewBox="0 0 24 24" fill="#8B6DF8" aria-hidden="true"><use href="#ic-gemini"/></svg><span data-i18n="dist.dev3">云端 Sandbox</span></b>
             <span id="distStatus3">按需隔离</span>
           </div>
         </div>
 
-        <!-- Living Anthropomorphic Little [R] Mascot hopping across the pixel archipelago! -->
+        
         <div class="mascot" id="roveMascot" aria-hidden="true">
           <svg class="mascot-svg" viewBox="0 0 64 68" shape-rendering="crispEdges">
             <ellipse class="mascot-shadow" cx="32" cy="63" rx="15" ry="3.2"/>
             <g class="mascot-body-wrap">
               <g class="mascot-legs">
-                <rect class="m-leg-l" x="22" y="48" width="6" height="10" rx="2"/>
-                <rect class="m-leg-r" x="36" y="48" width="6" height="10" rx="2"/>
+                <rect class="m-leg-l" x="22" y="48" width="6" height="10"/>
+                <rect class="m-leg-r" x="36" y="48" width="6" height="10"/>
               </g>
               <g class="mascot-arm-l">
                 <path d="M16 17H9v26h7" fill="none" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="square" stroke-linejoin="miter"/>
@@ -327,20 +330,17 @@
               <g class="mascot-arm-r">
                 <path d="M48 17h7v26h-7" fill="none" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="square" stroke-linejoin="miter"/>
               </g>
-              <rect class="mascot-torso" x="17" y="11" width="30" height="39" rx="8"/>
+              <path class="mascot-torso" d="M21 11H43V13H45V15H47V46H45V48H43V50H21V48H19V46H17V15H19V13H21Z"/>
               <g class="mascot-eyes">
                 <g class="m-eye-open">
-                  <rect x="23" y="20" width="6" height="8" rx="1.5" fill="#FFFFFF"/>
-                  <rect x="35" y="20" width="6" height="8" rx="1.5" fill="#FFFFFF"/>
-                  <rect class="m-pupil" x="25.5" y="22.5" width="3.2" height="3.6" fill="#0F1113"/>
-                  <rect class="m-pupil" x="37.5" y="22.5" width="3.2" height="3.6" fill="#0F1113"/>
+                  <rect x="23" y="20" width="6" height="8" fill="#FFFFFF"/>
+                  <rect x="35" y="20" width="6" height="8" fill="#FFFFFF"/>
+                  <rect class="m-pupil" x="25" y="22" width="4" height="4" fill="#0F1113"/>
+                  <rect class="m-pupil" x="37" y="22" width="4" height="4" fill="#0F1113"/>
                 </g>
-                <g class="m-eye-happy" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M23 25.5l3-3.5 3 3.5"/>
-                  <path d="M35 25.5l3-3.5 3 3.5"/>
-                </g>
+                <g class="m-eye-happy" fill="#FFFFFF"><path d="M23 25h2v2h-2zM25 23h2v2h-2zM27 25h2v2h-2zM35 25h2v2h-2zM37 23h2v2h-2zM39 25h2v2h-2z"/></g>
               </g>
-              <text class="mascot-chest" x="32" y="43.5" text-anchor="middle">R</text>
+              <path class="mascot-chest" d="M27 32h2v2h-2zM29 32h2v2h-2zM31 32h2v2h-2zM33 32h2v2h-2zM27 34h2v2h-2zM35 34h2v2h-2zM27 36h2v2h-2zM35 36h2v2h-2zM27 38h2v2h-2zM29 38h2v2h-2zM31 38h2v2h-2zM33 38h2v2h-2zM27 40h2v2h-2zM31 40h2v2h-2zM27 42h2v2h-2zM33 42h2v2h-2zM27 44h2v2h-2zM35 44h2v2h-2z"/>
             </g>
           </svg>
           <span class="mascot-parcel parcel-claude"><svg viewBox="0 0 24 24" fill="#D97757"><use href="#ic-claude"/></svg></span>
