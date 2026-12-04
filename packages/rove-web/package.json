@@ -1,6 +1,6 @@
 {
   "name": "rove-web",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "description": "Browser client for Rove, served by `rove --web` through rove-bridge. Bundled into the rove npm package; not published on its own.",
   "private": true,
   "type": "module",
@@ -35,7 +35,7 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.0.4",
-    "rove-bridge": "0.0.77",
+    "rove-bridge": "0.0.78",
     "tailwindcss": "^4.3.3",
     "typescript": "5.8.2",
     "vite": "^8.2.2"

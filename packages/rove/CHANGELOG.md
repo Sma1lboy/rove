@@ -1,5 +1,67 @@
 # Changelog
 
+## 0.9.317
+
+### Patch Changes
+
+- [#2660](https://github.com/Sma1lboy/rove/pull/2660) [`05358b0`](https://github.com/Sma1lboy/rove/commit/05358b0afd42fc9cb952880e81557861c1cdc593) **web** Settings → Engines: the icon moves into the engine detail as its own row, and the action row keeps only rename and reset. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2680](https://github.com/Sma1lboy/rove/pull/2680) [`6f8e704`](https://github.com/Sma1lboy/rove/commit/6f8e7040abbf4129a63ce71683148ca0e621aad4) **web** Settings → Engines: an engine's details are separated by rules, with Remove engine / Reset to defaults at the bottom right. Reordering, renaming or switching an engine now reaches the New session engine menu without a page reload. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2667](https://github.com/Sma1lboy/rove/pull/2667) [`7e9c81b`](https://github.com/Sma1lboy/rove/commit/7e9c81b7a8f9bc83b2f6a1c7eec257373d2ea6b0) **web · tui** Settings → Engines on the web: drag an engine row, or use its right-click menu, to put your favourites at the top. Every place you pick an engine, in the web client and the terminal, lists them in that order. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2663](https://github.com/Sma1lboy/rove/pull/2663) [`593a4a4`](https://github.com/Sma1lboy/rove/commit/593a4a4bf72b36e614292569bf56ace74d4836da) **web** Settings → Engines: opening a row slides its details down instead of popping them in, and the details list is shorter: program, sign-in and the icon. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2662](https://github.com/Sma1lboy/rove/pull/2662) [`62bc876`](https://github.com/Sma1lboy/rove/commit/62bc8765a0873a4aeb3d7f81d8d0b383ecb0dd78) **web** Settings → Engines: click anywhere on an engine's row to open its details. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2686](https://github.com/Sma1lboy/rove/pull/2686) [`8e93e23`](https://github.com/Sma1lboy/rove/commit/8e93e235f778088fd29295c5d3726ec3b9eaa752) **web** Settings → Engines: a dragged engine stays where it was dropped instead of jumping back for a moment. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2675](https://github.com/Sma1lboy/rove/pull/2675) [`c354170`](https://github.com/Sma1lboy/rove/commit/c354170b12f2db1de36e737f973e99b8c09a6318) **web** Settings → Engines: hovering a row shows a six-dot handle on its left, and the hover highlight no longer hugs the engine icon. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2676](https://github.com/Sma1lboy/rove/pull/2676) [`5055860`](https://github.com/Sma1lboy/rove/commit/50558605306b51529b5fb319f3ccf8a760877c43) **web** Settings → Engines: the highlight under a hovered row reaches the same distance past the row on both sides. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2673](https://github.com/Sma1lboy/rove/pull/2673) [`1b5737b`](https://github.com/Sma1lboy/rove/commit/1b5737b966f94d753b9b1985d647e8d09a434752) **daemon** Pressing Ctrl+Z in an engine tab no longer loses the session. The engine now runs as a job of a real interactive shell, the way it would in any terminal: Ctrl+Z suspends it and gives you the prompt, and `fg` brings it back. Before, the tab ended with `session ended (exit 146)` when the engine command was a shell function, or dropped to a new shell where `fg` answered `no current job`. When the engine quits you also stay in that same shell instead of a fresh one. Applies on macOS and Linux with zsh, bash, sh, dash or ksh. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2672](https://github.com/Sma1lboy/rove/pull/2672) [`479006a`](https://github.com/Sma1lboy/rove/commit/479006aff78131435a97b00f47c5ebe3afc40299) **web** Settings → Engines: each row shows the engine's icon, the column headings are gone, and an engine's details name what needs attention (hooks or the Rove skill missing or out of date) in the warning colour. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2650](https://github.com/Sma1lboy/rove/pull/2650) [`cbfba5c`](https://github.com/Sma1lboy/rove/commit/cbfba5c88857e65f1a3a755f9a66fb71f7bd6e81) **daemon** Relay inbox messages stop timing out after the network changes. The bridge now checks its inbox connection every fifteen seconds and reconnects when the relay stops answering, so a connection that died silently no longer swallows messages until a restart. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2683](https://github.com/Sma1lboy/rove/pull/2683) [`0452e16`](https://github.com/Sma1lboy/rove/commit/0452e16befe9a5664d2982282339b3e26d955e8f) **web** Inbox messages from one token now share a single row under External messages instead of opening a row each, newest first, and the message page uses larger text in a centred column. Giving the row to an agent hands over every message in it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2679](https://github.com/Sma1lboy/rove/pull/2679) [`39c2b5b`](https://github.com/Sma1lboy/rove/commit/39c2b5b3ee4e48abce71b8f75b9315023414be6d) **web** A dropdown that has no room below its field now opens above it. It used to slide up over the field, so the Default shell box and the selects near the bottom of Settings were hidden behind their own list. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2681](https://github.com/Sma1lboy/rove/pull/2681) [`1d3c2a7`](https://github.com/Sma1lboy/rove/commit/1d3c2a7bcc95a704ec9af5ff0ca94ef1806f9273) **web · tui** The Mods page lists mods as cards with their description, and a mod can draw equal columns (`grow` on a box), so a mod's page can be a board. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2674](https://github.com/Sma1lboy/rove/pull/2674) [`3c382ea`](https://github.com/Sma1lboy/rove/commit/3c382eaa8741734fc5192a01611e6f5dde2f0637) **web · tui** Each mod that draws a panel now has its own row in the left rail under its own name, and its page no longer resets while the mod redraws. In the web app the **Mods** row is the manager: switch a mod on or off, remove it, or install one from `owner/repo`, each behind a confirmation. Removing a linked mod only makes Rove forget it; its folder stays. Settings and the manager now say **Mods** (模组) instead of Plugins; the `rove plugin` command and `rove-plugin.toml` keep their names. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2666](https://github.com/Sma1lboy/rove/pull/2666) [`050eaab`](https://github.com/Sma1lboy/rove/commit/050eaab34f09877995bbfad4a0cb531da0211349) **web · tui** An installed mod that draws a panel gets its own row in the left rail, and the Mods page manages mods: install from owner/repo, turn on or off, uninstall. The Chinese copy says 模组 instead of 插件. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2682](https://github.com/Sma1lboy/rove/pull/2682) [`7ab2b2f`](https://github.com/Sma1lboy/rove/commit/7ab2b2fc9a2edb5b7630ace3416977255f3a3604) **tui · web** The session right-click menu's **New conversation** is now called **New session**, and it starts a child session in the same directory again instead of opening the New session page. `ctrl+t` (`cmd+t` in Rove Desktop on macOS) now opens the New session page from anywhere in the web client, not only with a session selected, and `ctrl+a` `t` opens it too. Pressing Enter on a web session with no tabs starts its engine. In Rove Desktop on macOS, `cmd+k` and `cmd+t` also work while you are typing in a text field. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2657](https://github.com/Sma1lboy/rove/pull/2657) [`f46592f`](https://github.com/Sma1lboy/rove/commit/f46592fd735f9d0c7eb0976e40c4a914c84dea93) **web** **Default shell** and **Custom worktree folder** in Settings → General now show in every web client, not only in a window on the computer itself. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2652](https://github.com/Sma1lboy/rove/pull/2652) [`199df39`](https://github.com/Sma1lboy/rove/commit/199df394cfa59093370e9349e3198616ec9e868d) **daemon** Fixes the inbox heartbeat that treated a connected bridge as offline, so messages were answered "not found" instead of delivered. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2658](https://github.com/Sma1lboy/rove/pull/2658) [`8842a09`](https://github.com/Sma1lboy/rove/commit/8842a0927b8086de61a4b891a410ee35920abae1) **daemon** A freshly connected inbox bridge is treated as online right away, so messages are no longer answered "not found" in the first thirty seconds after a bridge or relay restart. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2651](https://github.com/Sma1lboy/rove/pull/2651) [`5a33d8c`](https://github.com/Sma1lboy/rove/commit/5a33d8ccbc221e91a0257dc22fd0913bc64ea515) **daemon** A message sent while the inbox connection is down gets an immediate "inbox offline" answer instead of a fifteen-second timeout. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2649](https://github.com/Sma1lboy/rove/pull/2649) [`afea31a`](https://github.com/Sma1lboy/rove/commit/afea31a58a71dd8e3f26ccfff575b23d115002b1) **cli** The rove skill now covers building a Rove extension: asked for one in a single sentence, the agent builds it in the same turn, with the surfaces to pick from (actions, events, panes, settings, mod) and the rules that bite. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2654](https://github.com/Sma1lboy/rove/pull/2654) [`17c04cb`](https://github.com/Sma1lboy/rove/commit/17c04cb16737f9b33942e6730ce068451de7715e) **cli** The rove skill has a reference for building a Rove extension: which surface to pick, the working order, and the traps that stalled a first attempt (an invalid setting default that hides the plugin, a mod that needs a relink, action runs that do not show in the log). — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2659](https://github.com/Sma1lboy/rove/pull/2659) [`b029c4e`](https://github.com/Sma1lboy/rove/commit/b029c4e6a8cbc4e89c3bca28690495e6b2c82a63) **web** The Default shell suggestions open in Rove's own menu instead of the browser's native list. Font sizes change with the mouse wheel or by dragging up and down, and font changes preview as you type; Esc puts the saved font back. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2670](https://github.com/Sma1lboy/rove/pull/2670) [`35c4b2a`](https://github.com/Sma1lboy/rove/commit/35c4b2ad2854925de8afecb733af6cd77fa76659) **web** Number settings (font sizes, Scrollback) have up and down arrows; the wheel changes one only while you are typing in it, so scrolling Settings no longer changes a value under the pointer. Typing a font name and pressing Enter saves it again. The Default shell arrow stays at the field's right edge, and the wheel over it no longer switches shells. Terminal font size shows a sample at the chosen size. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2665](https://github.com/Sma1lboy/rove/pull/2665) [`c949a7e`](https://github.com/Sma1lboy/rove/commit/c949a7e6ecf65daeff5f14acb7bda293d4a16fd6) **web** The Default shell chevron sits at the field's right edge when the field is empty, where the clear button is not shown. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2664](https://github.com/Sma1lboy/rove/pull/2664) [`9297911`](https://github.com/Sma1lboy/rove/commit/92979117290ff1925b098a717b295a9fc1419f96) **web** Wheel over the Default shell chevron steps through the installed shells, so the field works like the font sizes. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2668](https://github.com/Sma1lboy/rove/pull/2668) [`1d45e81`](https://github.com/Sma1lboy/rove/commit/1d45e81b38eec9820ec34e0f8267578bb86aa30b) **tui · web** Ctrl+E no longer opens the New session page; Ctrl+T (Cmd+T in Rove Desktop on macOS) is the one shortcut for it, and the right-click **New conversation** item still works. Inside a session's terminal, Ctrl+E now reaches the engine again, so readline's jump to end of line works there. On the New session page, Ctrl+E still cycles the engine. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2653](https://github.com/Sma1lboy/rove/pull/2653) [`cb86839`](https://github.com/Sma1lboy/rove/commit/cb8683930912066d3f6bc8bbd68d98c7bc4de907) **web** In the web and desktop app, **Continue in another engine…** is now on the first level of a tab's right-click menu and a session's menu, instead of tucked under More. The dialog says which engine and tab it picks up from, that the original session stays as it is, and starts on a different engine. Bob sessions and custom engines can now be handed over too: Bob passes its latest turns, and a custom engine passes the end of its terminal screen. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.316
 
 ### Patch Changes
