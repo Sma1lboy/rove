@@ -2,6 +2,8 @@
 
 Receive end-to-end encrypted messages from external agents or CI through Rove's relay (`rove --web` must be running; no public host needed).
 
+![Outside agents post encrypted messages through the relay to rove --web, where notify tokens stop at External messages and agent tokens start an untrusted session](assets/automation/routines-inbox.svg)
+
 **Tokens created with `--agent` or `--to routine:<id>` can start sessions on this computer automatically.** Without `--agent`, incoming messages only display under **External messages** and never start an agent.
 
 ```bash

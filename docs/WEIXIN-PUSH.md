@@ -1,5 +1,9 @@
 # Push messages and senders
 
+Send outbound updates and files to your WeChat from any script, agent, or routine within WeChat's 24-hour reply window.
+
+![Outbound WeChat pushes deliver when the owner messaged within the last 24 hours, or log to undelivered.jsonl and exit 1 once the window closes](assets/automation/weixin-push.svg)
+
 ## Push messages from scripts or agents
 
 ```bash

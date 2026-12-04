@@ -1,5 +1,9 @@
 # Script routines
 
+A script routine runs a shell command on a schedule or event without starting an engine, session, or worktree.
+
+![A script routine runs a shell command without an engine, recording ran on exit 0 or script_failed with an Inbox alert otherwise](assets/automation/routines-script.svg)
+
 ```bash
 rove api routine-create --repo . --name janitor --schedule "0 * * * *" \
   --script "./scripts/janitor.sh" --notify

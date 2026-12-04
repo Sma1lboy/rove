@@ -2,6 +2,8 @@
 
 Check on Rove and send work from WeChat on your phone. Plain messages go to your WeChat agent; slash commands like `/status` are answered directly by Rove.
 
+![Allowed WeChat DMs route plain messages to your WeChat agent and slash commands directly to Rove, while unknown senders are dropped](assets/automation/weixin-routing.svg)
+
 Rove never messages you unprompted. Every push message comes from your agent or a script calling `rove weixin send`.
 
 ## Requirements

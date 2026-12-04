@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 230" role="img" aria-label="A dispatcher sends an armed prompt to a worker, which reports back with rove api report or bare send, while silent failure turns missing and raises an Inbox alert">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .skip { stroke: #c9675a } .skip-t { fill: #c9675a }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="95" width="106" height="40" rx="4"/>
+  <text x="69" y="120" text-anchor="middle">dispatcher</text>
+  <text x="69" y="154" text-anchor="middle">tab-1</text>
+  <path class="wire" d="M122,115 H266"/>
+  <text x="194" y="104" text-anchor="middle">--expect-report</text>
+  <text x="194" y="136" text-anchor="middle">d-41</text>
+  <rect class="box" x="266" y="95" width="76" height="40" rx="4"/>
+  <text x="304" y="120" text-anchor="middle">worker</text>
+  <path class="wire" d="M342,115 C376,115 376,38 504,38"/>
+  <path class="wire" d="M342,115 H504"/>
+  <path class="wire" d="M342,115 C376,115 376,192 504,192"/>
+  <text x="372" y="28">api report d-41</text>
+  <text x="444" y="106" text-anchor="middle">bare send</text>
+  <text x="368" y="212">crash / 10m idle</text>
+  <rect class="box ok" x="504" y="18" width="200" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.24;0.27;0.31;0.34;1"/>
+  </rect>
+  <text class="ok-t" x="604" y="43" text-anchor="middle">[ROVE REPORT] -&gt; tab</text>
+  <rect class="box ok" x="504" y="95" width="200" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.57;0.60;0.64;0.67;1"/>
+  </rect>
+  <text class="ok-t" x="604" y="120" text-anchor="middle">routed to dispatcher</text>
+  <rect class="box skip" x="504" y="172" width="200" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="9s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.90;0.93;0.97;1"/>
+  </rect>
+  <text class="skip-t" x="604" y="197" text-anchor="middle">missing -&gt; Inbox</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.26;1" path="M122,115 H266 M342,115 C376,115 376,38 504,38"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.29;0.33;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.33;0.59;1" path="M122,115 H266 M342,115 H504"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.32;0.33;0.62;0.66;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.66;0.92;1" path="M122,115 H266 M342,115 C376,115 376,192 504,192"/>
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.65;0.66;0.95;1"/>
+  </circle>
+</svg>

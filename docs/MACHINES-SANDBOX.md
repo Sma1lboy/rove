@@ -2,6 +2,8 @@
 
 Run a session's files and commands inside an [E2B](https://e2b.dev) cloud sandbox while the agent runs locally. Multiple sessions can share one sandbox.
 
+![Multiple local sessions share one E2B cloud sandbox for files and commands, and billing stops when the last session closes or after 1 hour idle](assets/automation/machines-sandbox.svg)
+
 **E2B sandboxes incur cloud usage charges until closed.** Sandboxes stop billing when their last session is deleted, after 1 hour idle (Hobby caps at 1 hour; Pro allows 24 hours), or when closed manually. Deleting the last session closes the sandbox through E2B even if the sandbox stopped answering. If E2B refuses the kill, the Machines dialog marks the sandbox as possibly still running until you close it there or in the E2B dashboard.
 
 ## Connect E2B

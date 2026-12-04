@@ -1,5 +1,9 @@
 # Fan out and fan in
 
+Spawn parallel attempts across isolated worktrees with one command, compare their diffs, land the winner, and clean up the rest.
+
+![Fan out spawns parallel worktrees under one groupId, collect compares their diffs, land merges the winner, and delete --group removes the rest](assets/automation/orchestration-fan-out.svg)
+
 ## Fan out
 
 Use `--count` for identical attempts or `--agents` for a mixed fleet (hard cap: 10 from CLI, 5 from TUI fork `ctrl+a` `f`):

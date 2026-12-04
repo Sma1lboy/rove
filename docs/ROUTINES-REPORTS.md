@@ -1,5 +1,9 @@
 # Run outcomes and reports
 
+Every routine run records its dispatch status and watches its delivery id so silent failures surface in your Inbox.
+
+![A routine delivers a prompt with a delivery id, ending as reported via rove api report, quiet if it finishes silently, or missing with an Inbox alert after failure or 10 minutes idle](assets/automation/routines-reports.svg)
+
 ## Run outcomes and reports
 
 | Status | Meaning |

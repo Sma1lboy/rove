@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 210" role="img" aria-label="Outside agents post encrypted messages through the relay to rove --web, where notify tokens stop at External messages and agent tokens start an untrusted session">
+  <style>
+    .box { fill: none; stroke: #86817a; stroke-width: 1.2 }
+    .wire { fill: none; stroke: #86817a; stroke-width: 1.2; stroke-dasharray: 3 4 }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #86817a }
+    .ok { stroke: #5fa777 } .ok-t { fill: #5fa777 }
+    .dot { fill: #c67b5c }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none } }
+  </style>
+  <rect class="box" x="16" y="85" width="132" height="40" rx="4"/>
+  <text x="82" y="110" text-anchor="middle">outside agent</text>
+  <path class="wire" d="M148,105 H208"/>
+  <text x="178" y="95" text-anchor="middle">e2e</text>
+  <rect class="box" x="208" y="85" width="76" height="40" rx="4"/>
+  <text x="246" y="110" text-anchor="middle">relay</text>
+  <path class="wire" d="M284,105 H320"/>
+  <rect class="box" x="320" y="85" width="110" height="40" rx="4"/>
+  <text x="375" y="110" text-anchor="middle">rove --web</text>
+  <text x="375" y="144" text-anchor="middle">404 if offline</text>
+  <path class="wire" d="M430,105 C469,105 469,40 508,40"/>
+  <path class="wire" d="M430,105 C469,105 469,170 508,170"/>
+  <text x="438" y="34">notify</text>
+  <text x="444" y="188">agent</text>
+  <rect class="box" x="508" y="20" width="196" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2;1.2" keyTimes="0;0.38;0.42;0.50;0.55;1"/>
+  </rect>
+  <text x="606" y="45" text-anchor="middle">External messages</text>
+  <rect class="box ok" x="508" y="150" width="196" height="40" rx="4">
+    <animate attributeName="stroke-width" dur="8s" repeatCount="indefinite" values="1.2;1.2;3;3;1.2" keyTimes="0;0.88;0.92;0.98;1"/>
+  </rect>
+  <text class="ok-t" x="606" y="175" text-anchor="middle">untrusted session</text>
+  <circle class="dot" r="5">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.4;1" path="M148,105 H208 M284,105 H320 M430,105 C469,105 469,40 508,40"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.45;0.5;1"/>
+  </circle>
+  <circle class="dot" r="5" opacity="0">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.5;0.9;1" path="M148,105 H208 M284,105 H320 M430,105 C469,105 469,170 508,170"/>
+    <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.49;0.5;0.95;1"/>
+  </circle>
+</svg>

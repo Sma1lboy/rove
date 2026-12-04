@@ -1,5 +1,9 @@
 # Run work on a machine
 
+Dispatch any `rove api` verb to a registered machine with `--machine`, pick the least-loaded host with `--machine auto`, or restrict forwarded actions with an inbound policy.
+
+![A verb with --machine routes over the forwarded SSH socket to the remote inbound policy, which either runs the verb or returns INBOUND_DENIED](assets/automation/machines-run.svg)
+
 ## Run commands on a machine
 
 **A daemon running `rove daemon start --resident` can dispatch to every machine registered on it. Guard its web/bridge token like an SSH key.**

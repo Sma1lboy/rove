@@ -1,5 +1,9 @@
 # Events and webhooks
 
+Trigger routines from GitHub webhooks, PR or CI events, or local scripts instead of waiting for a cron schedule.
+
+![Webhooks, daemon PR and CI pollers, and local routine-emit calls converge through event filters and precheck before starting a run](assets/automation/routines-events.svg)
+
 ## Event-driven routines
 
 Omit `--schedule` to create a pure event-driven routine, or combine `--schedule` and `--event`:
