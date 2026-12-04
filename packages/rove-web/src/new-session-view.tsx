@@ -153,6 +153,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   const remoteCheckoutPath = engineThere ? null : remotePath
   const remoteInPlace = remoteCheckoutPath !== null && !worktree && !remotePlain
   const primary = repos[0] ?? ""
+  const sandboxRepo = primary || (toClones[0] ?? "")
   useEffect(() => {
     for (const path of repos) {
       if (probed.current.has(path)) continue
@@ -231,7 +232,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
     try {
       const list = [...repos]
       let remaining = toClones
-      for (const url of toClones) {
+      for (const url of at_.sandbox ? [] : toClones) {
         const path = await cloneInto(url)
         if (!list.includes(path)) list.push(path)
         remaining = remaining.slice(1)
@@ -247,7 +248,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
       const request = model.client.request.bind(model.client)
       const picked = list.map((path, i) => ({ repo: fresh[i]?.repo ?? path, baseRef: bases[path] ?? "" }))
       const checkout = (list.length === 1 && !worktree) || plainNow ? (picked[0]?.repo ?? "") : null
-      if (at_.sandbox) created = await spawnInSandbox(model, primary, remoteBase, engineId, first, modelValue)
+      if (at_.sandbox) created = await spawnInSandbox(model, sandboxRepo, remoteBase, engineId, first, modelValue)
       else if (sh.on) {
         const place = ungrouped ? null : (checkout ?? { repos: picked, branch: branchName.trim() })
         created = await startShell(request, place, text)
@@ -455,7 +456,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
             </ChipPopover>
             <BranchChips
               remote={remote || at_.sandbox}
-              remotePick={at_.sandbox ? (primary ? { ref: primary, clone: true } : null) : remotePick}
+              remotePick={at_.sandbox ? (sandboxRepo ? { ref: sandboxRepo, clone: true } : null) : remotePick}
               remoteBase={remoteBase}
               onRemoteBase={setRemoteBase}
               remoteWorktree={

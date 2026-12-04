@@ -62,7 +62,8 @@ async function done(call: Promise<unknown>): Promise<Record<string, never>> {
 async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
   const asked = optText(args, "machine", 64)
   const auto = asked === AUTO_MACHINE
-  const repo = asked && !auto ? remoteRepoRef(args, "repo") : absPath(args, "repo")
+  const sandbox = optOneOf(args, "sandbox", ["e2b"])
+  const repo = (asked && !auto) || sandbox ? remoteRepoRef(args, "repo") : absPath(args, "repo")
   const title = optText(args, "title", 200)
   const prompt = optText(args, "prompt", PROMPT_MAX)
   const branch = optGitRef(args, "branch")
@@ -79,7 +80,6 @@ async function spawn(args: Args, ctx: OpContext): Promise<unknown> {
   const clone = optBool(args, "clone")
   const hereOnly =
     extras.length > 0 || count !== undefined || agentsGiven || args.commandFrom || args.scheduleAt || args.start
-  const sandbox = optOneOf(args, "sandbox", ["e2b"])
   if (sandbox && (asked || hereOnly || clone || optBool(args, "noWorktree") || optBool(args, "shell"))) {
     throw new BridgeError(
       "BAD_ARGS",

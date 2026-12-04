@@ -102,6 +102,15 @@ describe("task.spawn", () => {
     ])
   })
 
+  test("a sandbox takes a repo id as written, so nothing is cloned here first", async () => {
+    const { calls } = await run(
+      "task.spawn",
+      { repo: "sma1lboy/.dotfiles", sandbox: "e2b", prompt: "p" },
+      { add: { taskId: "N1", task: {} } },
+    )
+    expect(calls).toEqual([{ verb: "add", argv: ["--repo=sma1lboy/.dotfiles", "--sandbox=e2b", "--prompt=p"] }])
+  })
+
   test.each(["sma1lboy/rove", "git@github.com:sma1lboy/rove.git", "https://gitlab.com/g/s/p.git"])(
     "clone takes the repo id %p as written",
     async (repo) => {
