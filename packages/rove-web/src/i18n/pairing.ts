@@ -1,17 +1,14 @@
 export const en = {
   pairing: {
-    title: "Allow this device to connect?",
+    title: "Allow {device} to connect?",
     lead: "It will be able to open your sessions, files and terminals on {computer}. Allow it only if you started this yourself.",
     match: "The device shows this code too",
     device: "Device",
-    app: "App",
-    system: "System",
     network: "Network",
     requested: "Asked at",
     relay: "Through the relay, address unknown",
     allow: "Allow",
     deny: "Don't allow",
-    close: "Decide later",
     failed: "Couldn't answer: {error}",
     more: "{count} more waiting",
     waitTitle: "Waiting for your computer",
@@ -38,18 +35,15 @@ export const en = {
 
 export const zh: typeof en = {
   pairing: {
-    title: "允许这台设备连接？",
+    title: "允许 {device} 连接这台电脑？",
     lead: "它将能打开 {computer} 上的会话、文件和终端。只有这次配对是你自己发起的，才允许。",
     match: "对方设备上也显示这组数字",
     device: "设备",
-    app: "应用",
-    system: "系统",
     network: "网络",
     requested: "请求时间",
     relay: "经中继连接，地址未知",
     allow: "允许",
     deny: "不允许",
-    close: "稍后再定",
     failed: "操作没成功：{error}",
     more: "还有 {count} 台在等",
     waitTitle: "等电脑确认",

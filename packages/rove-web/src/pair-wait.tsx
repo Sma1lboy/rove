@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react"
 import { storedToken } from "./auth.ts"
 import { t, useLocale } from "./i18n/index.ts"
-import { spacedCode } from "./pairing-prompt.tsx"
 import { bridgeFetch } from "./relay-transport.ts"
 import { Dots } from "./ui/dots.tsx"
-import { PAIR_CODE, PAIR_CODE_BOX, PAIR_CODE_NOTE } from "./ui/pairing.ts"
+import { PairDigits } from "./ui/pair-digits.tsx"
+import { PAIR_VERIFY } from "./ui/pairing.ts"
 import { BRACKET, CONNECT, CONNECT_CARD, WORDMARK } from "./ui/shell.ts"
-import { KICKER } from "./ui/text.ts"
+import { HINT, KICKER } from "./ui/text.ts"
 
 const POLL_MS = 2000
 const FIRST_ASK_MS = 1200
@@ -63,9 +63,9 @@ export function PairWaitScreen({ wait }: { wait: PairWait }) {
         </h1>
         <p className="text-muted">{t("pairing.waitBody", { computer: wait.computer ?? t("rail.computer") })}</p>
         {wait.verify && (
-          <div className={PAIR_CODE_BOX}>
-            <span className={PAIR_CODE}>{spacedCode(wait.verify)}</span>
-            <span className={PAIR_CODE_NOTE}>{t("pairing.waitMatch")}</span>
+          <div className={PAIR_VERIFY}>
+            <PairDigits verify={wait.verify} label={t("pairing.waitMatch")} />
+            <span className={HINT}>{t("pairing.waitMatch")}</span>
           </div>
         )}
       </div>
