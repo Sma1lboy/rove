@@ -2,7 +2,7 @@
 
 Status: v0 shipped. A mod is one long-lived process in a plugin that draws
 native UI, and the TUI and the web draw the same UI from the same data.
-Author-facing contract: [../PLUGIN-AUTHORING.md](../PLUGIN-AUTHORING.md#mods).
+Author-facing contract: [../PLUGIN-AUTHORING.md](../PLUGIN-MODS.md).
 
 ## Why
 

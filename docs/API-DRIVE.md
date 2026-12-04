@@ -1,0 +1,51 @@
+# Drive sessions
+
+- `send [--task-id ID] [--repo PATH] (--prompt TEXT | --prompt-file PATH) [--tab TAB] [--respawn] [--replace [--command CMD]] [--plain] [--allow-empty] [--expect-report] [--if-runnable] [--queue]`: pastes and submits a prompt unconditionally into a live engine tab.
+  - **Target:** defaults to recorded `dispatcher` inside a Rove session (else active task outside one). `--repo PATH` starts a fresh session in that checkout (`newSession: true`). Archived tasks refuse with `TASK_ARCHIVED`; tabs at permission menus refuse with `AWAITING_PERMISSION`.
+  - `--prompt-file PATH|-`: reads prompt without shell expansion.
+  - `--plain`: skips `[ROVE PEER]` provenance header.
+  - `--respawn`: revives a freeze-restored `--tab tab-N` before pasting.
+  - `--replace [--command CMD]`: replaces a dead/exited `--tab tab-N` in place with a transcript handoff brief.
+  - `--expect-report`: appends a `[ROVE]` report footer and returns `deliveryId`.
+  - `--if-runnable`: atomically checks `should-run`; exits `3` with `{ skipped }` if blocked.
+  - `--queue`: holds prompt in daemon memory until the current running turn ends (`queueId`, `position`).
+  - `succeeded:` prompts from a managed task with 0 commits require `--allow-empty`.
+  - Respects `engine.maxLiveSessions` when starting a new session (`ENGINE_LIMIT`).
+  - Result fields: `engineReady`, `delivered`, `bytes`, `promptEcho` (`"confirmed"|"unconfirmed"`), `reason?`, `frozenTabs?`.
+- `queue-list [--task-id ID]`: lists prompts held by `send --queue` (`{ items }`).
+- `queue-edit --id q-N (--prompt TEXT | --prompt-file PATH)`: edits a queued prompt in place (`{ edited, item|reason }`).
+- `queue-cancel --id q-N`: removes a queued prompt (`{ cancelled }`).
+- `interrupt (--task-id ID [--tab TAB] | --task-ids a,b,c | --group GROUPID | --all)`: sends the engine's interrupt sequence to running tabs without closing the session.
+- `resume-quota (--task-id ID | --all)`: resumes rate-limited sessions early and clears armed reset timers (`{ count, resumed, failures, results }`).
+- `dispatch --task-id ID (--prompt TEXT | --prompt-file PATH) [--tab TAB]`: delivers into an already-hosted session without spawning one (`{ delivered, tabId?, reason?, clients? }`).
+- `note --task-id ID --text TEXT`: appends a repo-level field note injected into future sessions.
+- `note-list --repo PATH`: lists repo field notes newest first (`{ notes }`).
+- `note-delete --repo PATH --id N`: deletes one field note (`{ deleted }`).
+- `set-active [--task-id ID] [--none]`: sets or clears the shared active session across attached UIs.
+- `gate-raise --task-id ID [--tab T] --question TEXT [--option KEY=LABEL]… [--recommend KEY] [--context TEXT]`: raises a decision gate in Inbox (`≤6` options, `g-N`).
+- `gate-answer --gate g-N [--option KEY] [--text TEXT]`: persists answer and delivers it to the gate's tab (or holds as `undelivered` until next `send`/routine).
+- `gate-withdraw --gate g-N`: closes an open or undelivered gate.
+- `gates [--repo PATH] [--task-id ID] [--status open|answered|withdrawn|all]`: lists decision gates (default `open`).
+- `pane-open [--task-id ID] [--tab TAB] [--command CMD] [--direction right|down] [--placement split|tab] [--title TEXT]`: asks attached TUIs to open a split or command tab (`reached: false` when headless).
+- `pane-close [--task-id ID] --title TEXT [--tab TAB]`: closes matching non-engine panes (`reached: false` when headless).
+- `pane-graphics [--task-id ID] --tab TAB [--image-id N]`: writes opaque terminal graphics bytes from stdin to attached TUIs (empty stdin allocates `imageId` and cell pixel dimensions).
+- `tab-close --task-id ID --tab TAB`: closes one tab and its split PTYs (closing the last tab leaves the task open).
+- `tab-new --task-id ID --kind shell|engine|editor|pane|viewport [--command CMD | --latest] [--type TEXT] [--own] [--file PATH] [--line N] [--pane PLUGIN.PANE] [--tab TAB] [--view-task ID]`: opens a shell/engine child (or own `tab-1` when empty/`--own`), editor tab, plugin pane, or viewport tab.
+- `tab-split --task-id ID --tab TAB --action open|close|rename|reset [--leaf leaf-N] [--direction right|down] [--title TEXT] [--cols N --rows N]`: manages split shell panes headless (`{ ok, taskId, tabId, leaf, changed, split, clients }`).
+- `tab-revive --task-id ID --tab TAB [--restart-exited]`: reopens a dead or frozen tab (resumes persisted `sessionId` when available; `--restart-exited` also relaunches exited engines sitting at a shell).
+- `panel-show --view browser|files|diff [--url URL] [--path FILE] [--task-id ID]`: opens or remembers a web side-panel view (`{ shown, remembered, viewers, url? }`).
+- `web <tab|nav|snap|batch|eval|fetch|handoff> [flags]` (socket form: `--action <subcmd>`): drives Rove Desktop's native side-panel browser offline over `~/.rove/desktop-browser.sock` (`ROVE_DESKTOP_BROWSER_SOCKET_PATH`):
+  - `web tab list|new|close|focus|handoff [--id ID] [--url URL] [--owner human|agent]` (`--tab-action` in socket form)
+  - `web nav (<url>|back|forward|reload) [--id ID] [--wait-until load|domcontentloaded|none]` (`--url` / `--go`)
+  - `web snap [--id ID] [--interactive] [--root @eN] [--max-nodes N]`
+  - `web eval <expr> [--id ID] [--await false]` (`--expr`)
+  - `web batch <json> | --steps-file PATH [--id ID]` (`--steps`)
+  - `web fetch <url> [--id ID] [--method GET] [--headers JSON] [--body TEXT]`
+  - `web handoff [<id>] [--owner human|agent] [--reason TEXT]`
+- `notify --title TEXT [--body TEXT] [--kind KIND] [--task-id ID] [--source TAG]`: shows a toast in attached UIs (`done`, `needs_input`, `error`, or neutral; `clients: 0` = headless).
+- `prompt --title TEXT [--placeholder T] [--initial T] [--timeout MS]`: prompts an attached TUI for input (default `120000` ms, max `600000`; returns `reason: "no-gui"` headless).
+- `row-token --task-id ID (--text LABEL | --clear) [--ttl SECONDS | --keep] [--key SLOT] [--tone info|success|warning|error|muted]`: sets or clears a ≤24-char badge on a session row (2 slots per writer; default TTL 60s; `--keep` persists; see [Plugin authoring](./PLUGIN-UI.md#task-row-tokens)).
+- `engine-report --kind KIND [--task-id ID] [--engine ID] [--tab TAB] [--detail JSON]`: emits normalized engine events (`session-start`, `turn-start`, `turn-complete`, `turn-failed`, `turn-interrupted`, `awaiting-input`, `session-end`, `tool-pre/post/failed`, `pre/post-compact`, `subagent-start/stop`).
+- `report --delivery ID --outcome done|partial|blocked|failed --summary TEXT [--evidence X]… [--next TEXT] [--allow-empty]` (or `--json PATH|-`): closes an armed delivery (`≤32,000` chars summary; `≤50` evidence items; `≤4,000` chars next). `--outcome done` on a `send` delivery checks for commits unless `--allow-empty`. Pastes a `[ROVE REPORT]` line to the sender/dispatcher tab.
+- `attention-dismiss --delivery ID`: clears a `report_missing` Inbox item so future ticks can proceed.
+- `batch [--ops JSON | --file PATH|-] [--concurrency N] [--sequential] [--stop-on-error]`: runs up to 100 verbs over one daemon session (concurrent by default, `--concurrency` default `8`, max `32`). Refuses nested `batch` and streaming verbs.

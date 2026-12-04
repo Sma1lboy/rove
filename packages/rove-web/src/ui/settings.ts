@@ -177,15 +177,15 @@ export const BENTO = "grid grid-cols-2 gap-2.5 @max-[40rem]:grid-cols-1 w-narrow
 export const BENTO_SPAN = "col-span-2 @max-[40rem]:col-span-1 w-narrow:col-span-1"
 export const bentoCardClass = (wide = false): string =>
   `flex min-w-0 flex-col gap-2.5 rounded-md border-hairline border-line bg-surface p-3.5 w-narrow:rounded-[12px] w-narrow:border-0 w-narrow:p-3 ${wide ? BENTO_SPAN : ""}`
-export const MACHINE_LIST =
-  "m-0 flex list-none flex-col rounded-md border-hairline border-line bg-surface p-0 [&>li+li]:border-t-hairline [&>li+li]:border-t-line"
-export const MACHINE_ROW = "flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2"
+export const MACHINE_LIST = "m-0 flex list-none flex-col p-0 [&>li]:border-t-hairline [&>li]:border-t-line"
+export const MACHINE_HEAD = "flex min-h-9 items-center gap-3 pt-1 text-meta text-muted"
+export const MACHINE_ROW = "flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-2"
 export const MACHINE_NAME = "w-32 flex-none truncate text-body text-ink"
+export const MACHINE_MARK = "w-36 flex-none truncate text-meta"
 export const MACHINE_DETAIL = "min-w-0 flex-1 truncate text-meta text-muted"
-export const MACHINE_MARK = "min-w-24 whitespace-nowrap text-right text-meta"
+export const CARD_NAME_LINE = "flex min-w-0 items-baseline gap-2"
 export const CARD_HEAD = "flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2"
 export const CARD_HEAD_TITLE = "flex min-w-0 grow basis-60 items-center gap-3"
-export const BENTO_TITLE = "flex items-center justify-between gap-3 pb-1.5 [&>h2]:pb-0"
 
 export const foldClass = (open: boolean): string =>
   `grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`

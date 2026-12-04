@@ -28,17 +28,6 @@ Rove and the desktop shell update separately:
 - **Rove CLI and daemon:** use the **Update** page in the app to install the new package and restart the daemon and bridge.
 - **Desktop app:** checks the `desktop` GitHub release on launch and every six hours, or on demand via **Check for Updates…** (**Rove** menu on macOS, **Help** elsewhere). Download and install over the old app; running sessions stay alive in the daemon.
 
-## Shortcuts
-
-The desktop app uses the [web keybindings](KEYBINDINGS.md), with one macOS change: single-press `ctrl+<key>` chords become `cmd+<key>`, so `cmd+w` closes a tab or split instead of the window ([macOS desktop shortcuts](KEYBINDINGS.md#rove-desktop-on-macos)).
-
-The menu bar lists Rove actions with their live bindings (**Settings…** `⌘,`, **New Session** `⌘N`, **Close Tab**, **Search Commands…**, splits, **Inbox**, **Routines**, tab switches, and **Keyboard Shortcuts**). On macOS, right-click the Dock icon for **New Session**.
-
-- **macOS:** `cmd+shift+w` or the red button closes the window and keeps the app and bridge in the Dock; `cmd+q` quits the app and stops its bridge.
-- **Windows and Linux:** standard platform shortcuts (including `ctrl+±` for zoom); closing the last window quits the app.
-
-In both cases, the shared daemon keeps running.
-
 ## Side-panel browser
 
 Inside the desktop app, the side-panel **Browser** uses a native Chromium view instead of an iframe:
@@ -49,61 +38,14 @@ Inside the desktop app, the side-panel **Browser** uses a native Chromium view i
 
 See [Side-panel browser and previews](BROWSER.md) for the full workflow.
 
-## Logs and diagnostics
+## In this section
 
-- **Help › Show log file** opens `desktop.log` (`~/Library/Logs/Rove/` on macOS; the app user-data folder on Linux and Windows; rolls at 5 MB). It logs startup, bridge lifecycle, helper crashes, and per-minute memory usage, and never logs pairing tokens.
-- **Help › Export diagnostics…** saves a single file with app/OS/GPU versions, renderer errors, and `desktop.log` for bug reports.
-
-## Finding Rove and environment variables
-
-On launch, the app searches for `rove` in this order: the path set in **Rove › Set Rove program…**, `ROVE_DESKTOP_BIN`, `PATH`, common install directories (Homebrew, `~/.bun/bin`, `~/.local/bin`, nvm, Volta, asdf; `%APPDATA%\npm` on Windows), and `zsh -lc 'command -v rove'`.
-
-| Variable | Effect |
-|---|---|
-| `ROVE_DESKTOP_BIN` | Override the `rove` binary path |
-| `ROVE_DESKTOP_URL` | Load an existing bridge URL instead of starting one |
-| `ROVE_DESKTOP_SMOKE` | Render to a PNG path, print summary, and quit |
-| `ROVE_DESKTOP_INSTALL_CMD` | Override the first-launch installer command |
-| `ROVE_DESKTOP_BROWSER_SOCKET_PATH` | Override the local browser IPC socket path |
-
-Example connecting to an existing bridge:
-
-```sh
-ROVE_DESKTOP_URL=http://127.0.0.1:7890/#token=… bun run start
-```
-
-## Build from source
-
-Run `bun install` at the repository root first, then:
-
-```sh
-cd packages/rove-desktop
-bun run build      # bundle the main process
-bun run start      # build and launch
-bun run dist       # macOS .app + dmg under release/
-bun run dist:linux # Linux AppImage
-bun run dist:win   # Windows NSIS installer
-```
-
-Self-packaged macOS builds are ad-hoc signed. If macOS quarantines one, right-click and choose **Open**, or run:
-
-```sh
-xattr -d com.apple.quarantine /Applications/Rove.app
-```
-
-### Native terminal preview on macOS
-
-On macOS 14+ with Xcode 26 and Swift 6.2+, preview the WebKit + libghostty shell from a checkout:
-
-```sh
-bun run build
-bun --filter @sma1lboy/rove-desktop native:preview
-```
-
-Set `ROVE_DESKTOP_URL` to attach to an existing local bridge. Packaged downloads remain Electron builds.
+- [Desktop shortcuts](DESKTOP-SHORTCUTS.md)
+- [Logs and environment](DESKTOP-DIAGNOSTICS.md)
+- [Build the desktop app from source](DESKTOP-BUILD.md)
 
 ## See also
 
 - [Web client](WEB.md)
 - [Side-panel browser and previews](BROWSER.md)
-- [Keybindings](KEYBINDINGS.md#rove-desktop-on-macos)
+- [Keybindings](KEYBINDINGS-DESKTOP.md)

@@ -13,11 +13,11 @@
 > `add --fork` (fork with uncommitted state, see WORKTREES.md). Phase 1 has
 > landed on the seam: checkpoints at turn boundaries, `checkpoint-list` /
 > `checkpoint` / `rewind` (see "Checkpoints" below and
-> [WORKTREES](../WORKTREES.md#checkpoints)), gated by the `checkpoint`
+> [WORKTREES](../WORKTREES-CHECKPOINTS.md)), gated by the `checkpoint`
 > workspace capability. Phase 4 has an experimental `layerfs` backend on Linux
 > Runners (`add --workspace layerfs`, see "LayerFS backend" below).
 > A `remote` backend has landed (`add --workspace-on`, see
-> [MACHINES](../MACHINES.md#run-the-agent-here-keep-the-work-there)): the
+> [MACHINES](../MACHINES-WORKSPACE.md)): the
 > agent runs on the hub and only the worktree and its commands live on the
 > Runner. The owner chose this (2026-11-10) as the direction for work on
 > another machine, over "every Runner runs its own engines" below: a Runner
@@ -241,7 +241,7 @@ its refs.
 | Resident daemon | Exists (`resident.ts`) |
 | Attach pattern on an existing PTY key, never spawning | Exists in the bridge (`rove-bridge/src/terminal.ts`) |
 | Route `rove api` / `api.invoke` (daemon, bridge) by `--machine` or by the machine holding `--task-id` | **Done** (`machines/forward.ts`); forwarded calls never move again |
-| Route TUI writes on a remote row | **Done**: the TUI and the web open a remote task's tabs, terminals and Files over the machine's forwarded sockets ([MACHINES.md](../MACHINES.md#working-on-a-remote-task)) |
+| Route TUI writes on a remote row | **Done**: the TUI and the web open a remote task's tabs, terminals and Files over the machine's forwarded sockets ([MACHINES.md](../MACHINES-RUN.md#working-on-a-remote-task)) |
 | Per-machine PTY client in the TUI | **Done**: the hosted terminal takes a `machine` option (`tui/panes/terminal/pty-hosted.ts`) |
 | pty.sock forward | Dialed by remote terminals in the TUI and web. Whether the tunnel health check probes it is unverified |
 | Hub in the daemon | **Done**: the daemon runs `MachineHub` (`machines/daemon-hub.ts`) and clients read it on the `machines` channel; see [daemon-owned-state.md](./daemon-owned-state.md) |
@@ -419,7 +419,7 @@ flowchart LR
 
 `orchestrator/workspace/layerfs.ts`, created by `rove api add --workspace
 layerfs` when `experimental.layerfs` names an env file (user guide:
-[WORKTREES](../WORKTREES.md#layerfs-tasks-experimental)). It is route A from
+[WORKTREES](../WORKTREES-LAYERFS.md)). It is route A from
 the table above, kept inside the invariant:
 
 - **Path.** One Sandbox per task. Its Workspace (`/workspaces/N`) is

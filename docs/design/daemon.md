@@ -167,7 +167,7 @@ subscriber, then broadcasts only the channels it asked for.
 > `daemon.resident` beside the pidfile; any later boot that finds the marker
 > is resident too, so a restart from any client keeps it. A `stop`-reason
 > shutdown removes the marker; `restart` keeps it (`resident.ts`). See
-> [CLI.md § daemon](../CLI.md#daemon).
+> [CLI.md § daemon](../CLI-DAEMON.md#daemon).
 >
 > **Socket succession (issue #10, 2026-08-11):** exactly one daemon may serve
 > `daemon.sock`, and losing the path ends residency. A running daemon watches

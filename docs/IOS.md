@@ -6,7 +6,7 @@ Native features in the app: QR scanner, Keychain storage for paired computers, m
 
 ## Pair and open
 
-1. On your computer, run `rove --web` and open **Connectors → Other devices → Show code** to display a relay QR code ([Through an encrypted relay](WEB.md#through-an-encrypted-relay)). You can also expose the bridge with `--preset tailscale`, `--preset cf`, `--preset relay`, or `--host <LAN address>` ([Security](WEB.md#security)).
+1. On your computer, run `rove --web` and open **Connectors → Other devices → Show code** to display a relay QR code ([Through an encrypted relay](WEB-SECURITY.md#through-an-encrypted-relay)). You can also expose the bridge with `--preset tailscale`, `--preset cf`, `--preset relay`, or `--host <LAN address>` ([Security](WEB-SECURITY.md)).
 2. In the app, scan the QR code or paste a link:
 
 | Link | Opens |
