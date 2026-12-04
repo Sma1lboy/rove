@@ -33,7 +33,7 @@ import { inStatusBucket, useStatusFilter } from "./rail-status-filter.ts"
 import { railViews } from "./rail-views.ts"
 import { type NavRow, type RowFold, type SortMode, foldProjects, railRows } from "./rail.ts"
 import { type ProjectInfo, projectMenu, rowSwipe, taskMenu, ungroupedMenu } from "./row-actions.tsx"
-import { SettingsDialog } from "./settings-view.tsx"
+import { SettingsDialog, openConnectors } from "./settings-view.tsx"
 import { paneEdits, taskSplitItems } from "./split-actions.tsx"
 import { useStatusMarkNotice } from "./status-mark-notice.ts"
 import { useStore } from "./store.ts"
@@ -44,6 +44,7 @@ import { tc } from "./tui-copy.ts"
 import { type MenuItem, dialog, menu, page, tuckRare } from "./ui.ts"
 import { Legend } from "./ui/legend.tsx"
 import { INBOX_CHIP } from "./ui/overlay.ts"
+import { ConnectorsButton } from "./ui/phone-rows.tsx"
 import { RAIL, RAIL_EMPTY, RAIL_HEAD, RAIL_SEARCH, railBody } from "./ui/rail.ts"
 import { RefreshRoveButton } from "./ui/refresh-rove-button.tsx"
 import { BRACKET, HEAD_CHIP, WORDMARK } from "./ui/shell.ts"
@@ -172,6 +173,7 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
       {!narrow && <UpdateChip />}
       {!narrow && <RefreshRoveButton client={model.client} railBar />}
       {narrow && <PhoneRoutines model={model} />}
+      {narrow && <ConnectorsButton label={t("settings.sections.connectors")} onClick={() => openConnectors(model)} />}
       {narrow && <PhoneExtensions model={model} />}
     </header>
   )

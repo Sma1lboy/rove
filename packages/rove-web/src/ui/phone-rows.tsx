@@ -1,4 +1,4 @@
-import { IconApps, IconClock, IconFilter2, IconTerminal2 } from "@tabler/icons-react"
+import { IconApps, IconClock, IconFilter2, IconPlug, IconTerminal2 } from "@tabler/icons-react"
 import type { ComponentProps, MouseEvent, ReactNode } from "react"
 import { Chevron } from "./chevron.tsx"
 import { CountBadge, GlassButton } from "./nav-button.tsx"
@@ -102,6 +102,14 @@ export function RoutinesButton(props: { label: string; count: number; onClick: (
     <GlassButton size="nav" kind="routines" label={props.label} onClick={props.onClick}>
       <IconClock className="size-5.5" aria-hidden="true" />
       {props.count > 0 && <CountBadge count={props.count} />}
+    </GlassButton>
+  )
+}
+
+export function ConnectorsButton(props: { label: string; onClick: () => void }) {
+  return (
+    <GlassButton size="nav" kind="connectors" label={props.label} onClick={props.onClick}>
+      <IconPlug className="size-5.5" aria-hidden="true" />
     </GlassButton>
   )
 }

@@ -1,6 +1,7 @@
 import type { PhoneBarSlotData, SlotShellData } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type CSSProperties, useEffect, useState } from "react"
 import { backSwiping } from "./back-swipe.ts"
+import { maybeNudgeConnectors } from "./connect-nudge.tsx"
 import { ConnectScreen } from "./connect-view.tsx"
 import { useDaemonHealth } from "./daemon-health.tsx"
 import { DocumentTitle } from "./document-title.tsx"
@@ -95,7 +96,8 @@ function Shell({ model }: { model: AppModel }) {
     return () => window.clearInterval(hourly)
   }, [hello, model.client])
   useEffect(() => {
-    if (hello) void maybeAskLegacyAdopt(model)
+    if (!hello) return
+    void maybeAskLegacyAdopt(model).then(() => maybeNudgeConnectors(model))
   }, [hello, model])
   usePluginChords(model)
   useWorkspaceKeys(model)
