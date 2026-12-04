@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import { whenBundledFontReady } from "./bundled-fonts.ts"
 import type { AppModel } from "./model.ts"
 import { useCrossTaskNotices } from "./notify.ts"
 import {
@@ -76,7 +77,11 @@ export function usePrefsApply(model: AppModel): void {
     root.style.colorScheme = shown
     for (const key of ATTRS) root.dataset[key] = String(state.prefs[key])
     terminalTheme.set(palette ? xtermTheme(palette) : null)
-    terminalFontFamily.set(monoFont ? terminalFontStack(monoFont) : null)
+    let stale = false
+    const setTermFont = () => !stale && terminalFontFamily.set(monoFont ? terminalFontStack(monoFont) : null)
+    const facesReady = whenBundledFontReady(monoFont)
+    if (facesReady) void facesReady.then(setTermFont)
+    else setTermFont()
     terminalFontSize.set(state.prefs.termFontSize)
     root.style.setProperty("--fs-shift", `${state.prefs.uiFontSize - UI_FONT_SIZE}px`)
     root.style.setProperty("--rail-row", `${state.prefs.railRowHeight}px`)
@@ -87,5 +92,8 @@ export function usePrefsApply(model: AppModel): void {
       document.head.append(meta)
     }
     meta.content = getComputedStyle(document.body).backgroundColor
+    return () => {
+      stale = true
+    }
   }, [state, mode, preview, pack])
 }

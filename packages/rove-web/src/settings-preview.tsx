@@ -1,4 +1,6 @@
+import { useEffect } from "react"
 import type { RowStatus } from "rove-bridge/protocol"
+import { whenBundledFontReady } from "./bundled-fonts.ts"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -61,6 +63,7 @@ export function WorkingBorderSample() {
 }
 
 export function FontSample(props: { kind: "mono" | "ui"; family: string | null; size?: number }) {
+  useEffect(() => void whenBundledFontReady(props.family), [props.family])
   const style = {
     ...(props.family
       ? { fontFamily: props.kind === "mono" ? monoFontStack(props.family) : sansFontStack(props.family) }

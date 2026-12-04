@@ -36,7 +36,7 @@ Every key supported in `~/.config/rove/state.json`, with its valid values, defau
 | `hints.keyboard.enabled` | boolean | `true` | Show keyboard shortcut hints |
 | `hints.keyboard.prefixTapPresentation` | `local` \| `guide` | `"local"` | Prefix tap shows inline badges or guide |
 
-`appearance.monoFont` overrides a theme's `fontFamily`; leaving it empty falls back to the theme, then `Rove Nerd Symbols`, `JetBrains Mono`, and system monospace. `appearance.glyphSet: "starburst"` needs a font with Dingbats glyphs to avoid jitter.
+`appearance.monoFont` overrides a theme's `fontFamily`; leaving it empty falls back to the theme, then `Rove Nerd Symbols`, `JetBrains Mono`, and system monospace. `JetBrains Mono`, `Fira Code` and `Maple Mono` come with Rove and need no install; Settings → Appearance lists them. Any other name has to be installed on the viewing device. `appearance.glyphSet: "starburst"` needs a font with Dingbats glyphs to avoid jitter.
 
 ## Editor
 

@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react"
+import { BUNDLED_MONO_FONTS } from "./bundled-fonts.ts"
 import { chatSidebar, setChatSidebar } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -67,6 +68,7 @@ function FontRow(props: {
       placeholder={props.placeholder}
       clearLabel={t("settings.appearance.fontClear")}
       value={saved}
+      suggest={props.kind === "mono" ? BUNDLED_MONO_FONTS : undefined}
       sample={(draft) => <FontSample kind={props.kind} family={resolveFontFamily(draft, props.themeFont)} />}
       onCommit={(next) => void setPref(props.client, props.prefKey, next)}
     />
