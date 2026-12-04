@@ -88,8 +88,10 @@ function ContextMenu() {
     setInSub(false)
     const { width, height } = ref.current.getBoundingClientRect()
     const x = state.right === undefined ? state.x : Math.max(state.right - ref.current.offsetWidth, 0)
-    setPos({ x: flip(x, width, window.innerWidth), y: flip(state.y, height, window.innerHeight) })
     const target = state.target
+    const box = target?.getBoundingClientRect()
+    const above = box && state.y >= box.bottom ? box.top - (state.y - box.bottom) - height : undefined
+    setPos({ x: flip(x, width, window.innerWidth), y: flip(state.y, height, window.innerHeight, above) })
     target?.setAttribute("data-menu-open", "")
     byKey.current = Boolean(state.fromKeyboard)
     tookFocus.current = false
