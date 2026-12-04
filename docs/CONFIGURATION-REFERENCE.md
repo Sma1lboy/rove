@@ -262,7 +262,7 @@ Store keys with `rove gateway set-key <id>` on macOS (Keychain service `rove-pro
 | `identity` | Remote hostname, home dir, and daemon PID |
 | `sockets` | Cached remote daemon and PTY socket paths |
 | `addedAt` | Registration ISO timestamp |
-| `sandbox` | `{ provider: "e2b", id }` for E2B sandboxes |
+| `sandbox` | `{ provider: "e2b", id, closeFailed? }` for E2B sandboxes; `closeFailed` is E2B's error when Rove could not kill it |
 
 For E2B sandboxes, Rove checks `E2B_API_KEY` in the environment, then `<home>/.rove/e2b.json` (saved by `rove machine sandbox login e2b` or **Connectors → E2B**, mode `0600`), then `~/.env`.
 

@@ -12,7 +12,7 @@ import { lastReply, requestRemembered } from "./remembered.ts"
 import { SettingsDialog } from "./settings-view.tsx"
 import { useStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
-import { dialog, openNewSessionFrom, toast } from "./ui.ts"
+import { dialog, openNewSessionFrom, page, toast } from "./ui.ts"
 import { Button, buttonClass } from "./ui/button.tsx"
 import { CK_GLYPH } from "./ui/checks.ts"
 import { FIRST_RUN, FIRST_RUN_COLUMN } from "./ui/first-run.ts"
@@ -97,7 +97,8 @@ export function WelcomePane({ model }: { model: AppModel }) {
   useStore(userKeys)
   const [env, setEnv] = useState<WelcomeEnv | null>(() => lastReply<WelcomeEnv>(model, "welcome.env") ?? null)
   const dialogOpen = useStore(dialog) !== null
-  const connectors = useConnectors(model, dialogOpen)
+  const onPage = useStore(page) !== null
+  const connectors = useConnectors(model, `${dialogOpen} ${onPage}`)
   useEffect(markInstallDay, [])
   useEffect(() => {
     if (dialogOpen) return

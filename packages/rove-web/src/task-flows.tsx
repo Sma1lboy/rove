@@ -5,6 +5,7 @@ import { BridgeRequestError } from "./bridge.ts"
 import { ConfirmDialog, errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
+import { lastReply } from "./remembered.ts"
 import { openTodos } from "./task-todos.ts"
 import { tc } from "./tui-copy.ts"
 import { dialog, toast } from "./ui.ts"
@@ -178,7 +179,20 @@ function childrenOf(model: AppModel, id: string): readonly TaskRow[] {
   return [...(payload?.tasks ?? []), ...(payload?.archived ?? [])].filter((task) => task.parentTaskId === id)
 }
 
-export function deleteTaskDialog(model: AppModel, task: Pick<TaskRow, "id" | "title" | "label" | "branch" | "kind">) {
+function deleteBody(model: AppModel, task: Pick<TaskRow, "id" | "kind" | "workspaceOn">): string {
+  const machine = task.workspaceOn
+  if (!machine) return tc("tasks", task.kind === "dir" ? "confirm.deleteBodyDir" : "confirm.deleteBodyTask")
+  const rows = lastReply<{ machines?: { alias: string; sandbox?: boolean }[] }>(model, "machines.list")?.machines
+  if (!rows?.some((row) => row.alias === machine && row.sandbox))
+    return tc("tasks", "confirm.deleteBodyRemote", { machine })
+  const others = (model.tasks.get()?.tasks ?? []).some((row) => row.workspaceOn === machine && row.id !== task.id)
+  return tc("tasks", others ? "confirm.deleteBodySandbox" : "confirm.deleteBodySandboxLast", { machine })
+}
+
+export function deleteTaskDialog(
+  model: AppModel,
+  task: Pick<TaskRow, "id" | "title" | "label" | "branch" | "kind" | "workspaceOn">,
+) {
   const children = childrenOf(model, task.id)
   const hasChildren = children.length > 0
   const remove = (opts: { readonly force?: true; readonly cascade?: true }) =>
@@ -208,11 +222,7 @@ export function deleteTaskDialog(model: AppModel, task: Pick<TaskRow, "id" | "ti
           ? tc("tasks", "confirm.childrenTitle", { title: task.label, count: String(children.length) })
           : tc("tasks", task.kind === "dir" ? "confirm.deleteTitleDir" : "confirm.deleteTitle", { title: task.label })
       }
-      body={
-        hasChildren
-          ? tc("tasks", "confirm.childrenBody")
-          : tc("tasks", task.kind === "dir" ? "confirm.deleteBodyDir" : "confirm.deleteBodyTask")
-      }
+      body={hasChildren ? tc("tasks", "confirm.childrenBody") : deleteBody(model, task)}
       confirmLabel={tc("tasks", hasChildren ? "confirm.childrenPromote" : "confirm.deleteConfirm")}
       onConfirm={() => start({})}
       {...(hasChildren

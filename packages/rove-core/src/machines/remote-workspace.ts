@@ -1,5 +1,15 @@
 import { createHash } from "node:crypto"
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from "node:fs"
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  rmdirSync,
+  writeFileSync,
+} from "node:fs"
 import { basename, dirname, join } from "node:path"
 import { pathWithin } from "@sma1lboy/rove-daemon/path-identity"
 import { REMOTE_WORKSPACE_FILE } from "@sma1lboy/rove-daemon/repo-id"
@@ -64,6 +74,20 @@ export function readRemoteWorkspace(dir: string): RemoteWorkspace | null {
   } catch {
     return null
   }
+}
+
+export function remoteLinksOn(machine: string, home = homeDir()): string[] {
+  const root = remoteWorkspacesRoot(home)
+  const dirs = (dir: string): string[] => {
+    try {
+      return readdirSync(dir).map((name) => join(dir, name))
+    } catch {
+      return []
+    }
+  }
+  return dirs(root)
+    .flatMap((id) => dirs(join(id, machine)))
+    .filter((dir) => readRemoteWorkspace(dir)?.machine === machine)
 }
 
 export const isRemoteWorkspace = (dir: string): boolean => existsSync(join(dir, REMOTE_WORKSPACE_FILE))
