@@ -18,6 +18,8 @@ export interface TermHandle {
   armCtrl(onUsed: (() => void) | null): void
   reattach(): Promise<void>
   snapshot(): string
+  rest(): void
+  wake(): void
   dispose(): void
 }
 

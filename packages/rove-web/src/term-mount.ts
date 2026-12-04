@@ -364,6 +364,8 @@ export function mountTerminal(o: MountOpts): TermHandle {
     },
     reattach: attach,
     snapshot: cover.snapshot,
+    rest: renderer.suspend,
+    wake: renderer.resume,
     dispose() {
       disposed = true
       cover.lower()

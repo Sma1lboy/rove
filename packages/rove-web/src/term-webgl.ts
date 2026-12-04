@@ -43,7 +43,13 @@ function turnAtlas(): void {
   })
 }
 
-export function loadTerminalRenderer(term: Terminal, refit: () => void): { dispose(): void } {
+export interface TerminalRenderer {
+  suspend(): void
+  resume(): void
+  dispose(): void
+}
+
+export function loadTerminalRenderer(term: Terminal, refit: () => void): TerminalRenderer {
   let webgl: WebglAddon | null = null
   let canvas: CanvasAddon | null = null
   let disposed = false
@@ -67,7 +73,7 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): { dispo
     refit()
   }
   const observers: ResizeObserver[] = []
-  function watch(target: Element): void {
+  function watch(target: Element): ResizeObserver {
     const observer = new ResizeObserver(([entry]) => {
       const renderer = (term as unknown as { _core?: { _renderService?: RenderServiceInternals } })._core
         ?._renderService
@@ -81,7 +87,9 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): { dispo
     try {
       observer.observe(target, { box: "device-pixel-content-box" })
     } catch {}
+    return observer
   }
+  let glObserver: ResizeObserver | null = null
   let glCanvas: HTMLCanvasElement | null = null
   let moving = 0
   const move = () => {
@@ -99,28 +107,40 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): { dispo
     weight = term.options.fontWeight === "normal" ? "400" : "normal"
     move()
   }
-  try {
-    trimCanvasFonts()
-    term.options.fontWeight = weight
-    const before = new Set(term.element?.querySelectorAll("canvas"))
-    const addon = new WebglAddon()
-    addon.onContextLoss(() => {
-      addon.dispose()
-      webgl = null
+  const start = () => {
+    try {
+      trimCanvasFonts()
+      term.options.fontWeight = weight
+      const before = new Set(term.element?.querySelectorAll("canvas"))
+      const addon = new WebglAddon()
+      addon.onContextLoss(() => {
+        addon.dispose()
+        webgl = null
+        void fallback()
+      })
+      addon.onRemoveTextureAtlasCanvas(freshAtlas)
+      term.loadAddon(addon)
+      webgl = addon
+      glCanvas =
+        [...(term.element?.querySelectorAll("canvas") ?? [])].find(
+          (c) => !before.has(c) && !c.classList.contains("xterm-link-layer"),
+        ) ?? null
+    } catch {
       void fallback()
-    })
-    addon.onRemoveTextureAtlasCanvas(freshAtlas)
-    term.loadAddon(addon)
-    webgl = addon
-    glCanvas =
-      [...(term.element?.querySelectorAll("canvas") ?? [])].find(
-        (c) => !before.has(c) && !c.classList.contains("xterm-link-layer"),
-      ) ?? null
-  } catch {
-    void fallback()
+    }
+    glCanvas?.addEventListener("webglcontextrestored", onRestored)
+    if (glCanvas) glObserver = watch(glCanvas)
   }
-  glCanvas?.addEventListener("webglcontextrestored", onRestored)
-  if (glCanvas) watch(glCanvas)
+  const release = () => {
+    glCanvas?.removeEventListener("webglcontextrestored", onRestored)
+    glObserver?.disconnect()
+    if (glObserver) observers.splice(observers.indexOf(glObserver), 1)
+    glCanvas?.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext()
+    glObserver = null
+    glCanvas = null
+  }
+  let suspended = false
+  start()
   const redraw = () => {
     const renderer = webgl ?? canvas
     if (!renderer) return
@@ -154,17 +174,29 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): { dispo
   }
   document.addEventListener("visibilitychange", onShown)
   return {
+    suspend() {
+      if (disposed || suspended || !webgl) return
+      suspended = true
+      const addon = webgl
+      webgl = null
+      addon.dispose()
+      release()
+    },
+    resume() {
+      if (disposed || !suspended) return
+      suspended = false
+      start()
+    },
     dispose() {
       disposed = true
       document.fonts.removeEventListener("loadingdone", redraw)
       document.removeEventListener("visibilitychange", onShown)
-      glCanvas?.removeEventListener("webglcontextrestored", onRestored)
       el?.removeEventListener("contextlost", onLost2d, true)
       el?.removeEventListener("contextrestored", onRestored2d, true)
       if (stuck) window.clearTimeout(stuck)
       if (moving) cancelAnimationFrame(moving)
       for (const observer of observers) observer.disconnect()
-      glCanvas?.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext()
+      release()
     },
   }
 }
