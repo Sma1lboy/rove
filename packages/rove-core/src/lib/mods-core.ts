@@ -9,6 +9,19 @@ export interface ModControlRef {
   readonly key: string
 }
 
+export interface ModRailRow {
+  readonly plugin: string
+  readonly name: string
+}
+
+export function modRailRows(panes: readonly ModPaneView[]): ModRailRow[] {
+  const rows = new Map<string, ModRailRow>()
+  for (const pane of panes) {
+    if (!rows.has(pane.plugin)) rows.set(pane.plugin, { plugin: pane.plugin, name: pane.name ?? pane.plugin })
+  }
+  return [...rows.values()]
+}
+
 export function modControls(panes: readonly ModPaneView[]): ModControlRef[] {
   const out: ModControlRef[] = []
   const walk = (node: ModNode, plugin: string, pane: string): void => {

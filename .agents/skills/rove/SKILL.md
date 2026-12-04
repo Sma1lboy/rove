@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 152 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 153 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -544,7 +544,7 @@ draw()
 ```
 
 ```bash
-rove plugin link ~/.config/rove/mods/todo-board   # once; it appears under Mods in the rail within a second
+rove plugin link ~/.config/rove/mods/todo-board   # once; it appears in the rail under its `name` within a second
 rove plugin log local.todo-board                  # a refused tree or a crash says why here
 ```
 
@@ -557,7 +557,7 @@ rove plugin log local.todo-board                  # a refused tree or a crash sa
 - Saving the file named in `command` restarts the mod on the new code; so does
   editing the manifest. Nothing else to run. The mod's state is its process's:
   keep what must survive a restart in `$ROVE_PLUGIN_STATE_DIR`.
-- A mod draws on the Mods page only. It cannot add to a task row (that is
+- A mod draws on its own rail page only. It cannot add to a task row (that is
   `row-token`, above) or change an existing Rove screen.
 - Any language works; it is only the wire. Details:
   `docs/PLUGIN-AUTHORING.md` § Mods.

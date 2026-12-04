@@ -129,6 +129,7 @@ function keptAcrossReload<T>(key: string, valid: (raw: unknown) => T | null) {
 
 export const page = keptAcrossReload<PageId>("rove.web.page", (raw) => PAGE_IDS.find((id) => id === raw) ?? null)
 export const routineFocus = createStore<string | null>(null)
+export const modFocus = keptAcrossReload<string>("rove.web.modFocus", (raw) => (typeof raw === "string" ? raw : null))
 export const compareGroup = keptAcrossReload<string>("rove.web.compareGroup", (raw) =>
   typeof raw === "string" ? raw : null,
 )

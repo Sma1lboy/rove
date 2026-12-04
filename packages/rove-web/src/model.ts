@@ -75,10 +75,6 @@ export class AppModel {
   readonly tabsSettled: Store<boolean> = createStore(false)
   readonly mods: Store<readonly ModPaneView[]> = createStore<readonly ModPaneView[]>([])
   readonly installedMods: Store<ReadonlySet<string>> = createStore<ReadonlySet<string>>(new Set())
-  readonly modPlugins: Store<readonly { id: string; enabled: boolean }[]> = createStore<
-    readonly { id: string; enabled: boolean }[]
-  >([])
-  readonly modFocus: Store<string | null> = createStore<string | null>(null)
   readonly selection: Store<Selection> = createStore(loadSelection())
   readonly visits: Store<readonly Visit[]> = createStore(loadVisits())
   private tabTimer: number | null = null
@@ -140,14 +136,6 @@ export class AppModel {
     try {
       const { mods } = await this.client.request<{ mods: { id: string; installed: boolean }[] }>("builtinMods.list")
       this.installedMods.set(new Set(mods.filter((mod) => mod.installed).map((mod) => mod.id)))
-    } catch {}
-    try {
-      const { plugins } = await this.client.request<{
-        plugins: { id: string; enabled: boolean; declares: { mod: boolean } | null }[]
-      }>("plugins.list")
-      this.modPlugins.set(
-        plugins.filter((p) => p.declares?.mod === true).map((p) => ({ id: p.id, enabled: p.enabled })),
-      )
     } catch {}
   }
 

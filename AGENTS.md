@@ -18,7 +18,7 @@ Docs are the source of truth. **If docs and implementation disagree, surface the
 - Develop with `dev:sandbox` (throwaway Rove state), never `dev`, which writes the real `~/.rove`.
 - **Tech stack is locked:** TypeScript + `@opentui/core` + `@opentui/react` + React 19 + Bun. React is the only UI; orchestrator/client reactivity is framework-free observable state.
 - **One visual ground truth for the TUI:** fixed-viewport browser `/harness` → xterm.js → PTY sidecar → real OpenTUI. Not Terminal screenshots, render tests or mocks. Live-state bugs: drive a REAL engine in the browser's xterm, read `rove api inspect`. A PR touching TUI/harness source keeps the template's **UI evidence** section with before/after harness screenshots, or `ui-evidence: none — <reason>` ([`docs/HARNESS.md`](./docs/HARNESS.md)). rove-web changes are checked in a real browser instead.
-- **The owner's live web is the test build:** a working rove-web change goes onto it at once (merging can happen alongside), so the owner always runs the newest web; no approval needed. Steps: dev-loop § Live web preview.
+- **The owner's live web is the test build:** a working rove-web change goes onto it at once (merging can happen alongside); no approval needed. Never develop on `web/preview`: merge into it. Steps: dev-loop § Live web preview.
 - After editing daemon/orchestrator/engine code, `rove daemon restart` (no hot reload); debug from `<ROVE_HOME>/.rove/daemon.log` first.
 - `refs/` is gitignored and **read-only**; clone list and use in [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) §7.
 - Changing config keys, CLI or `rove api` verbs, engine support, worktree safety, or session/persistence behavior → update the matching `docs/` page in the same PR; a new user-facing page also goes in `SECTIONS` of `packages/rove-docs/scripts/sync-docs.mjs`.
@@ -51,7 +51,7 @@ No Linear. Backlog: `TODO.md`; with the Kanban mod, `rove api issue-*` ([`docs/W
 - A file over ~500 lines is a refactor prompt: growing one means you own splitting it along a named seam (dev-loop § File size).
 
 ### Don't touch
-Other agents' worktree slices (coordinate via the orchestrator), workspace config (`/Users/jacksonc/i/CLAUDE.md`, global git config), and the shared `web/preview` checkout (`rove-local-test`): no work there; its sync is the routine's job.
+Other agents' worktree slices (coordinate via the orchestrator), workspace-level config (`/Users/jacksonc/i/CLAUDE.md`, global git config).
 
 ### Keybindings: every NEW or MOVED chord needs owner sign-off
 Ship it only as PROPOSED and surface it; record the decision in `docs/design/keybinding-decisions.md` and update `docs/KEYBINDINGS.md`.
@@ -76,4 +76,4 @@ Skill flows (`to-issues`/`triage`/`to-prd`/`qa`) write scratch to gitignored `.s
 
 ## Maintaining this file
 
-Loaded whole into every session and subagent: **budget 2.5k tokens** (≤9000 bytes, `wc -c AGENTS.md`). Zero-sum: a new rule replaces one, or moves mechanics to `docs/agents/dev-loop.md`. Broad or safety-critical → here; narrow with a trigger → `.claude/skills/`; mechanics → `docs/`. Add a rule only after the same mistake shows up in two sessions.
+Loaded whole into every session and subagent: **budget 2.5k tokens** (≤9000 bytes, `wc -c AGENTS.md`). Zero-sum — a new rule names what it replaces or moves mechanics to `docs/agents/dev-loop.md`. Broad (>1 session in 5) or safety-critical → here; narrow with a trigger → `.claude/skills/` (the `rove` skill's source is `.agents/skills/rove/`); mechanics → `docs/`. Add a rule only after the same mistake shows up in two sessions. No archaeology.

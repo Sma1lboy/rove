@@ -139,7 +139,7 @@ export class PluginHost {
       const mod = plugin.manifest.mod
       if (mod && supportsPlatform(mod, plugin.manifest, platform)) {
         const stamp = modSourceStamp(plugin.root, mod)
-        specs.push({ pluginId: plugin.manifest.id, root: plugin.root, mod, stamp })
+        specs.push({ pluginId: plugin.manifest.id, name: plugin.manifest.name, root: plugin.root, mod, stamp })
         stamps.set(plugin.manifest.id, stamp)
       }
     }

@@ -1,6 +1,6 @@
-# Building a Rove extension
+# Building a Rove mod
 
-An "extension", "plugin" or "mod" in one-line requests means the same thing here: a
+A "mod", "模组", "extension" or "plugin" in one-line requests means the same thing here: a
 directory you own, with a `rove-plugin.toml`, that Rove loads. Build it as a new
 directory by default. Do not change Rove's source to add a feature that a manifest can
 express. The full contract is `docs/PLUGIN-AUTHORING.md` in the Rove repo; this page is
@@ -14,10 +14,14 @@ the working order and the traps.
 | react to something that happened | `[[events]]` with `on = "task.created"` and so on (async; never blocks) |
 | a terminal pane beside the engine | `[[panes]]` (cwd is the task worktree) |
 | a setting the user edits | `[[settings]]` (read with `. "$ROVE_PLUGIN_CONFIG_DIR/.env"`) |
-| a live panel on the Mods page, in TUI and web | `[mod]` (one long-lived process drawing element trees) |
+| a page of its own on the rail, in TUI and web | `[mod]` (one long-lived process drawing element trees) |
 
 ## Steps
 
+0. `rove plugin list` first. Rove ships first-party mods (Kanban; Issues, which lists a
+   project's GitHub issues, starts a session from one and queues PRs awaiting review).
+   If one covers the request, say so and offer `rove plugin install <id>` instead of
+   building a copy.
 1. Create `<dir>/rove-plugin.toml` with `id`, `name`, `version`, `min_rove_version`,
    and `platforms`. Put the directory outside the repo the plugin works on, by default
    `~/.config/rove/mods/<name>/`.
@@ -29,8 +33,9 @@ the working order and the traps.
 5. Run each action yourself: `rove plugin action invoke <id>.<action> [args]`.
 6. For a `[mod]`, check the first frame without Rove: `node mod.mjs < /dev/null` with
    `ROVE_PLUGIN_CONFIG_DIR` set, and confirm a `{"type":"pane",...}` line comes out.
-7. Tell the user where it shows up. A mod's pane adds a **Mods** row to the rail while the
-   pane is open. The web needs a refresh to show it.
+7. Tell the user where it shows up. While a `[mod]` has a pane open, the rail lists it
+   under the manifest's `name`, in the TUI and the web, with no restart or reload. Pick
+   that `name` as the label the user should see.
 
 ## Traps seen in practice
 
@@ -44,8 +49,8 @@ the working order and the traps.
   Write it there; do not hard-code paths.
 - **`[mod]` stdout is the protocol.** Log to stderr. `import.meta.dirname` needs Node
   20.11 or later.
-- **A mod's pane is not a top-left widget.** It is a page under the Mods row. If the user
-  wants a fixed place, ask which surface they mean before building it.
+- **Other surfaces show elsewhere.** Actions, events and settings draw nothing on the
+  rail: if the user expects to see something there, the mod needs a `[mod]`.
 - **Do not confuse a Rove plugin with the Claude Code `plugin-authoring` skill.** That
   one covers Claude Code's own interface mods. Rove plugins are this file.
 - **`command` is argv.** No pipes or globs in actions, events, startup, or mods. Put

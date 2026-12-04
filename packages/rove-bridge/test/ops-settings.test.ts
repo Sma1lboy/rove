@@ -43,6 +43,8 @@ function settingsDeps(over: Partial<SettingsDeps> = {}): { deps: SettingsDeps; t
     listPlugins: () => [],
     pluginIds: () => ["notes"],
     setPluginEnabled: (id, enabled) => toggled.push([id, enabled]),
+    installPlugin: async () => {},
+    removePlugin: () => ({ linked: false }),
     installedMods: () => [...mods],
     setModInstalled: (id, installed) => (installed ? mods.add(id) : mods.delete(id)),
     ...over,
@@ -167,14 +169,35 @@ describe("plugins and feedback", () => {
     )
   })
 
+  test("a mod installs from an owner/repo spec only, and only an installed one can be removed", async () => {
+    const installed: string[] = []
+    const removed: string[] = []
+    const { deps } = settingsDeps({
+      installPlugin: async (spec) => void installed.push(spec),
+      removePlugin: (id) => {
+        removed.push(id)
+        return { linked: true }
+      },
+    })
+    const ops = createSettingsOps(deps)
+    await run(ops, "plugin.install", { spec: "you/mods/board" })
+    await expect(run(ops, "plugin.install", { spec: "--yes" })).rejects.toThrow("owner/repo")
+    await expect(run(ops, "plugin.install", { spec: "you/mods; rm -rf ~" })).rejects.toThrow("owner/repo")
+    expect(installed).toEqual(["you/mods/board"])
+    expect((await run(ops, "plugin.remove", { id: "notes" })).result).toEqual({ id: "notes", linked: true })
+    await expect(run(ops, "plugin.remove", { id: "ghost" })).rejects.toThrow("not an installed plugin")
+    expect(removed).toEqual(["notes"])
+  })
+
   test("the plugin list drops install paths and manifest settings", async () => {
     const row: PluginRowView = {
       id: "notes",
+      name: "Notes",
       version: "1.0.0",
       enabled: true,
       linked: true,
       source: "/Users/me/secret/path",
-      declares: { actions: 1, events: 0, panes: 0, engines: 0, pages: 0, mod: false },
+      declares: { actions: 1, events: 0, panes: 0, engines: 0, pages: 0 },
       platformOk: true,
       hooksDeclared: true,
       lastRun: { at: 1, label: "startup", exitCode: 0, ok: true, running: false },

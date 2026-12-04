@@ -7,16 +7,21 @@ import type { ModPaneView } from "@sma1lboy/rove-daemon/plugins/mod-tree"
 import { registerModsPage } from "../../src/tui-react/pages/mods-pages"
 import { pageEntries } from "../../src/tui-react/pages/registry"
 
-const PANE: ModPaneView = { plugin: "p", id: "main", title: "T", tree: { type: "text", text: "hi" } }
+const tree = { type: "text", text: "hi" } as const
+const MAIN: ModPaneView = { plugin: "you.board", name: "Board", id: "main", title: "T", tree }
+const SIDE: ModPaneView = { plugin: "you.board", name: "Board", id: "side", title: "S", tree }
 
-test("the Mods rail row follows whether any mod pane is open", () => {
+test("each mod with an open pane has one rail row under its own name, kept across its redraws", () => {
   const panes = createStateCell<readonly ModPaneView[]>([])
   const stop = registerModsPage({ modPanesSignal: () => panes } as unknown as RemoteOrchestrator)
-  const hasMods = () => pageEntries().some((entry) => entry.id === "mods")
-  expect(hasMods()).toBe(false)
-  panes.set([PANE])
-  expect(hasMods()).toBe(true)
+  const rows = () => pageEntries().filter((entry) => entry.id.startsWith("mod:"))
+  expect(rows()).toEqual([])
+  panes.set([MAIN, SIDE])
+  expect(rows().map((entry) => entry.title())).toEqual(["Board"])
+  const before = rows()[0]?.component
+  panes.set([{ ...MAIN, title: "redrawn" }])
+  expect(rows()[0]?.component).toBe(before)
   panes.set([])
-  expect(hasMods()).toBe(false)
+  expect(rows()).toEqual([])
   stop()
 })

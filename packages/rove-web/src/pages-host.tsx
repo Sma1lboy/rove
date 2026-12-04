@@ -1,17 +1,17 @@
+import { modRailRows } from "@sma1lboy/rove-core/lib/mods-core.ts"
 import { CompareView } from "./compare-view.tsx"
 import { t } from "./i18n/index.ts"
 import { IssuesView } from "./issues-view.tsx"
 import { KanbanView } from "./kanban-view.tsx"
 import { openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
-import { ModsManager } from "./mods-manager.tsx"
 import { ModsView } from "./mods-view.tsx"
 import { startNewTask } from "./new-session-view.tsx"
 import { useCopy } from "./pages-kit.ts"
 import { RoutinesView } from "./routines-view.tsx"
 import { SessionsView } from "./sessions-view.tsx"
 import { useStore } from "./store.ts"
-import { type PageId, page } from "./ui.ts"
+import { type PageId, modFocus, page } from "./ui.ts"
 import { RAIL_NAV } from "./ui/page.ts"
 import { RailNavRow } from "./ui/rail-nav.tsx"
 import { UpdateView } from "./update-view.tsx"
@@ -34,38 +34,28 @@ const NAV: readonly NavItem[] = [
 export function usePageNav(model: AppModel): { id: string; label: string; active: boolean; onOpen: () => void }[] {
   const { nav } = useCopy()
   const open = useStore(page)
-  const focus = useStore(model.modFocus)
+  const focus = useStore(modFocus)
   const installed = useStore(model.installedMods)
-  const modPlugins = useStore(model.modPlugins)
-  const shown = NAV.filter((item) => !item.mod || installed.has(item.mod))
-  const modRows = modPlugins
-    .filter((p) => p.enabled)
-    .map((p) => ({
-      id: `mod:${p.id}`,
-      label: p.id.split(".").pop() ?? p.id,
-      active: open === "mods" && focus === p.id,
-      onOpen: () => {
-        model.modFocus.set(p.id)
-        openPage("mods")
-      },
-    }))
+  const mods = modRailRows(useStore(model.mods))
+  const focused = mods.some((mod) => mod.plugin === focus)
+  const openMods = (plugin: string | null) => () => {
+    modFocus.set(plugin)
+    openPage("mods")
+  }
   return [
-    ...shown.map((item) => ({
+    ...NAV.filter((item) => !item.mod || installed.has(item.mod)).map((item) => ({
       id: item.id,
       label: nav[item.label],
       active: open === item.id,
       onOpen: () => openPage(item.id),
     })),
-    ...modRows,
-    {
-      id: MODS_NAV.id,
-      label: nav[MODS_NAV.label],
-      active: open === "mods" && focus === null,
-      onOpen: () => {
-        model.modFocus.set(null)
-        openPage("mods")
-      },
-    },
+    ...mods.map((mod) => ({
+      id: `mod:${mod.plugin}`,
+      label: mod.name,
+      active: open === "mods" && focus === mod.plugin,
+      onOpen: openMods(mod.plugin),
+    })),
+    { id: MODS_NAV.id, label: nav[MODS_NAV.label], active: open === "mods" && !focused, onOpen: openMods(null) },
   ]
 }
 
@@ -87,7 +77,6 @@ export function PageNav({ model }: { model: AppModel }) {
 
 export function PagesHost({ model, page: current }: { model: AppModel; page: PageId }) {
   const installed = useStore(model.installedMods)
-  const focus = useStore(model.modFocus)
   return current === "kanban" && installed.has("kanban") ? (
     <KanbanView model={model} />
   ) : current === "routines" ? (
@@ -95,10 +84,7 @@ export function PagesHost({ model, page: current }: { model: AppModel; page: Pag
   ) : current === "issues" && installed.has("issues") ? (
     <IssuesView model={model} />
   ) : current === "mods" ? (
-    <>
-      {focus === null && <ModsManager model={model} />}
-      <ModsView model={model} />
-    </>
+    <ModsView model={model} />
   ) : current === "compare" ? (
     <CompareView model={model} />
   ) : current === "usage" ? (

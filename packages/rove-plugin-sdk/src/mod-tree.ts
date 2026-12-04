@@ -170,6 +170,8 @@ export function validateModTree(input: unknown): ModTreeResult {
 export interface ModPaneView {
   /** Owning plugin id. */
   readonly plugin: string
+  /** The owning plugin's manifest `name`; clients label the mod's rail row with it. */
+  readonly name?: string
   /** The mod's own pane id. */
   readonly id: string
   readonly title: string
@@ -186,7 +188,14 @@ export function parseModUiPayload(payload: unknown): readonly ModPaneView[] | nu
     const p = raw as Record<string, unknown>
     if (typeof p.plugin !== "string" || typeof p.id !== "string" || typeof p.title !== "string") continue
     const tree = validateModTree(p.tree)
-    if (tree.ok) out.push({ plugin: p.plugin, id: p.id, title: p.title, tree: tree.tree })
+    if (!tree.ok) continue
+    out.push({
+      plugin: p.plugin,
+      ...(typeof p.name === "string" ? { name: p.name } : {}),
+      id: p.id,
+      title: p.title,
+      tree: tree.tree,
+    })
   }
   return out
 }
