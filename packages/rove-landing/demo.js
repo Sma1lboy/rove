@@ -69,6 +69,7 @@
   }
 
   function build() {
+    root.removeAttribute('data-look');
     root.innerHTML =
       '<aside class="d-side">' +
         '<div class="d-brand"><b><em>[</em> rove <em>]</em></b><span>inbox <i id="dInbox">0</i></span></div>' +
@@ -238,6 +239,23 @@
         it.querySelector('em').textContent = state;
       },
       clock: function (text) { if (!dry) document.getElementById('dClock').textContent = text; },
+      panel: function (o) {
+        if (dry) return;
+        document.getElementById('dMain').appendChild(el('section', 'd-pane ' + o.cls,
+          '<header><b>' + o.title + '</b>' + (o.sub ? '<span>' + o.sub + '</span>' : '') + '</header><div class="d-body" id="' + o.id + '"></div>'));
+      },
+      put: function (id, html, cls) {
+        if (dry) return;
+        var box = document.getElementById(id);
+        box.appendChild(el('div', cls, html));
+        box.scrollTop = box.scrollHeight;
+      },
+      look: function (name) { if (!dry) root.setAttribute('data-look', name); },
+      nav: function (name) {
+        if (dry) return;
+        var after = document.getElementById('dNavRoutines');
+        after.parentNode.insertBefore(el('div', 'd-nav is-on is-new', name), after.nextSibling);
+      },
       say: async function (paneId, text, cls) {
         var words = text.split(' ');
         var p = null;
