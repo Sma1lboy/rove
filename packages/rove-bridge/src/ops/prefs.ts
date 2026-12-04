@@ -40,7 +40,7 @@ const realDeps: PrefsDeps = {
 const MAX_TASK_IDS = 500
 const MODES = ["dark", "light"] as const
 
-function readAll(deps: PrefsDeps, state: StateSnapshot, local: boolean) {
+function readAll(deps: PrefsDeps, state: StateSnapshot) {
   const themes = deps.themes()
   const prefs: Record<string, unknown> = {}
   const options: Record<string, unknown> = {}
@@ -49,7 +49,7 @@ function readAll(deps: PrefsDeps, state: StateSnapshot, local: boolean) {
     if (def.kind === "enum") options[name] = def.choices(themes)
     else if (def.kind === "int") options[name] = { min: def.min, max: def.max }
   }
-  return { prefs, options, info: { ...prefInfo(state), local }, themes }
+  return { prefs, options, info: prefInfo(state), themes }
 }
 
 export function createPrefsOps(deps: PrefsDeps): OpTable {
@@ -58,8 +58,8 @@ export function createPrefsOps(deps: PrefsDeps): OpTable {
       kind: "read",
       destructive: false,
       wraps: "state.json Settings keys read through the TUI normalizers, plus resolved theme palettes and glyph sets",
-      async run(_args, ctx) {
-        const { prefs, options, info, themes } = readAll(deps, deps.load(), ctx.local === true)
+      async run() {
+        const { prefs, options, info, themes } = readAll(deps, deps.load())
         return {
           prefs,
           options,
@@ -80,20 +80,15 @@ export function createPrefsOps(deps: PrefsDeps): OpTable {
       kind: "write",
       destructive: false,
       wraps: "state.json: one allowlisted Settings key per call, value checked against the TUI's own choices",
-      async run(args, ctx) {
+      async run(args) {
         const name = args.key
         if (typeof name !== "string" || !Object.hasOwn(PREF_DEFS, name)) {
           throw new BridgeError("BAD_ARGS", `key must be one of ${Object.keys(PREF_DEFS).join("|")}`)
         }
         const def = PREF_DEFS[name] as PrefDef
-        if (def.localOnly && ctx.local !== true)
-          throw new BridgeError(
-            "LOCAL_ONLY",
-            `${name} names a path on the computer; set it from a window on that computer`,
-          )
         const value = checkPrefValue(name, def, args.value, deps.themes())
         deps.update((fresh) => def.write(value as never, fresh))
-        const { prefs } = readAll(deps, deps.load(), ctx.local === true)
+        const { prefs } = readAll(deps, deps.load())
         return { key: name, value: prefs[name], prefs }
       },
     },

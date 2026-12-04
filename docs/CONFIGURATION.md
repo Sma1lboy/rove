@@ -344,7 +344,7 @@ and
 | Key | Type | Default | What it does |
 |---|---|---|---|
 | `terminal.scrollbackRows` | number | `1000` | History per embedded terminal. Clamped 100–100,000 |
-| `terminal.shell` | string (full path, unset = login shell) | unset | The shell a new terminal starts, in the TUI, the web client and Rove Desktop, and the shell that launches engines. Unset or naming a file that is not there, Rove uses `$SHELL`, then zsh, bash, sh. On Windows it must be a POSIX shell such as Git Bash. Applies to terminals opened after the change. Settings → General → Default shell in the web client and Rove Desktop, from a window on the computer itself |
+| `terminal.shell` | string (full path, unset = login shell) | unset | The shell a new terminal starts, in the TUI, the web client and Rove Desktop, and the shell that launches engines. Unset or naming a file that is not there, Rove uses `$SHELL`, then zsh, bash, sh. On Windows it must be a POSIX shell such as Git Bash. Applies to terminals opened after the change. Settings → General → Default shell in the web client and Rove Desktop |
 | `chat.tabStrip.mode` | `always` \| `multipleOnly` \| `never` | `never` | Horizontal chat tab strip |
 
 The tab strip is off by default: the sidebar tree already lists every tab and
@@ -441,7 +441,7 @@ By default new worktrees land under `~/.rove/worktrees/<repo-key>/<slug>`.
 | Key | Type | Default | What it does |
 |---|---|---|---|
 | `worktree.basePath` | string | `~/.rove/worktrees` | Where new worktrees go |
-| `worktree.basePath.custom` | string | unset | Remembers your last custom path. Set in the TUI, or in Settings → General → Custom worktree folder in the web client and Rove Desktop from a window on the computer itself |
+| `worktree.basePath.custom` | string | unset | Remembers your last custom path. Set in the TUI, or in Settings → General → Custom worktree folder in the web client and Rove Desktop |
 | `worktree.cloneIgnored` | boolean | `true` | Clone ignored directories into new worktrees; see [below](#cloned-ignored-directories) |
 | `worktree.deleteBranch` | boolean | `false` | Deleting a task from the TUI also deletes its local git branch, by `git branch -d` rules, so an unmerged branch stays, and so does the branch of a force-deleted dirty worktree. Remote branches are never touched. No restart needed |
 
