@@ -3,7 +3,7 @@ import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs }
 import { CelestialPlate } from "./celestial/plate.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { isTouch } from "./key-hints.ts"
-import { openLaunch, refreshLaunches } from "./launches.tsx"
+import { showLaunch } from "./launches.tsx"
 import { openCompare } from "./layout.ts"
 import { useLinkBadges } from "./link-badges.tsx"
 import { openMachines } from "./machines-dialog.tsx"
@@ -30,6 +30,7 @@ import { RepoMenu } from "./new-session-repo-menu.tsx"
 import { startShell, useShellPick } from "./new-session-shell.ts"
 import {
   REPO_CAP,
+  type SpawnReply,
   modelChoices,
   partialRoundId,
   repoChipLabel,
@@ -232,12 +233,10 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
     const first = withRefs(text.trim(), await ready())
     try {
       const list = [...repos]
-      let remaining = toClones
       for (const url of sh.on && !at_.sandbox ? toClones : []) {
         const path = await cloneInto(url)
         if (!list.includes(path)) list.push(path)
-        remaining = remaining.slice(1)
-        setToClones(remaining)
+        setToClones((now) => now.slice(1))
       }
       const clones = sh.on || at_.sandbox ? [] : toClones
       const fresh = await Promise.all(list.map((path) => model.client.request<ProbeResult>("repo.probe", { path })))
@@ -248,13 +247,10 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
       let created: string | undefined
       let compared: string | undefined
       const request = model.client.request.bind(model.client)
-      const launched = (id: string) => {
-        openLaunch(id)
-        void refreshLaunches(model.client)
-      }
+      const launched = (id: string) => showLaunch(model.client, id)
       const picked = list.map((path, i) => ({ repo: fresh[i]?.repo ?? path, baseRef: bases[path] ?? "" }))
-      const only = picked[0]?.repo ?? clones[0] ?? ""
-      const checkout = (list.length + clones.length === 1 && !worktree) || plainNow ? only : null
+      const only = (list.length + clones.length === 1 && !worktree) || plainNow
+      const checkout = only ? (picked[0]?.repo ?? clones[0] ?? "") : null
       if (at_.sandbox) created = await spawnInSandbox(model, sandboxRepo, remoteBase, engineId, first, modelValue)
       else if (sh.on) {
         const place = ungrouped ? null : (checkout ?? { repos: picked, branch: branchName.trim() })
@@ -264,20 +260,9 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         created = await startInCheckout(request, checkout, engineId, text, first, at, modelValue, launched)
       else {
         const commandFrom = retryCommandFrom(seed, engineId)
-        const place =
-          at_.auto &&
-          !at &&
-          list.length === 1 &&
-          clones.length === 0 &&
-          picks.ids.length <= 1 &&
-          attachments.length === 0 &&
-          !commandFrom
-        const res = await model.client.request<{
-          taskIds: string[]
-          groupId?: string
-          machine?: string
-          pendingStartId?: string
-        }>("task.spawn", {
+        const alone = list.length === 1 && clones.length === 0
+        const place = at_.auto && !at && alone && picks.ids.length <= 1 && attachments.length === 0 && !commandFrom
+        const res = await model.client.request<SpawnReply>("task.spawn", {
           ...spawnArgs({
             repos: picked,
             branch: branchName.trim(),

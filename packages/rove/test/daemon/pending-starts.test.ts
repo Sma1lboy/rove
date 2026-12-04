@@ -233,8 +233,9 @@ describe("pending starts", () => {
     const add = SCHEDULE_HANDLERS.find((h) => h.name === "pendingStart.add")
     const create = { via: "add", params: { repo: "/w/app", agents: "claude:1,codex:1" } }
     const ctx = { pendingStarts: store } as never
-    await expect(add?.handle({ ...later, create, launch: true }, ctx)).resolves.toMatchObject({ id: expect.any(String) })
+    await expect(add?.handle({ ...later, create, launch: true }, ctx)).resolves.toMatchObject({
+      id: expect.any(String),
+    })
     await expect(add?.handle({ ...later, create }, ctx)).rejects.toThrow("agents")
   })
 })
-

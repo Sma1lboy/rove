@@ -75,6 +75,11 @@ export function openLaunch(id: string): void {
   launchFocus.set(id)
 }
 
+export function showLaunch(client: BridgeClient, id: string): void {
+  openLaunch(id)
+  void refreshLaunches(client)
+}
+
 async function act(model: AppModel, op: "pendingStart.retry" | "pendingStart.cancel", id: string): Promise<void> {
   try {
     await model.client.request(op, { id })

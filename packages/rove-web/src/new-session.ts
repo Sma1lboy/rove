@@ -100,6 +100,13 @@ export interface StartInput {
   readonly clones?: readonly string[]
 }
 
+export interface SpawnReply {
+  readonly taskIds: string[]
+  readonly groupId?: string
+  readonly machine?: string
+  readonly pendingStartId?: string
+}
+
 export function spawnArgs(input: StartInput): Record<string, unknown> {
   const [primary, ...extras] = input.repos
   const clones = input.clones ?? []
