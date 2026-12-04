@@ -17,12 +17,6 @@ export interface EngineIconData {
 const SMALL = "block size-4 flex-none translate-y-px narrow:size-4.5"
 const LARGE = "block size-7 flex-none"
 
-function hueOf(text: string): number {
-  let sum = 0
-  for (const ch of text) sum = (sum * 31 + (ch.codePointAt(0) ?? 0)) % 360
-  return sum
-}
-
 const BREATH = "animate-mark-pulse motion-reduce:[animation-duration:4.8s]"
 
 export function EngineIcon(props: {
@@ -59,10 +53,9 @@ export function EngineIcon(props: {
   }
   const tone = props.status && (look === "idle" ? "text-muted" : TONE_CLASS[props.status.tone])
   const seed = props.icon ? "" : (props.seed ?? props.name ?? "").trim()
-  const hue = hueOf(seed)
   return (
     <svg
-      className={`${CELL} ${tone ?? (props.icon ? "text-ink" : "text-muted")} ${look === "working" ? BREATH : ""}`}
+      className={`${CELL} ${tone ?? (props.icon || seed ? "text-ink" : "text-muted")} ${look === "working" ? BREATH : ""}`}
       viewBox={props.icon?.viewBox ?? "0 0 14 14"}
       role={props.name ? "img" : undefined}
       aria-label={props.name}
@@ -98,19 +91,25 @@ export function EngineIcon(props: {
         )
       ) : seed ? (
         <>
-          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop stopColor={`oklch(0.74 0.15 ${hue})`} />
-            <stop offset="1" stopColor={`oklch(0.52 0.19 ${hue + 50})`} />
-          </linearGradient>
-          {tone ? null : <rect width="14" height="14" rx="3.5" fill={`url(#${id})`} />}
+          <rect
+            className={tone ? undefined : "stroke-accent"}
+            x="0.9"
+            y="0.9"
+            width="12.2"
+            height="12.2"
+            rx="3"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          />
           <text
             className="font-mono font-bold"
             x="7"
             y="7.2"
-            fontSize={tone ? 11 : 8.5}
+            fontSize="8"
             textAnchor="middle"
             dominantBaseline="central"
-            fill={tone ? "currentColor" : "white"}
+            fill="currentColor"
           >
             {[...seed][0]?.toUpperCase()}
           </text>
