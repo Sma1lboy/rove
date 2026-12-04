@@ -195,7 +195,8 @@ export const en = {
     pick: "Pick an element to add to chat",
     pickDone: "Stop picking (Esc)",
     pickSameOriginOnly: "works on pages opened through Rove's proxy or in Rove Desktop",
-    pickCrossOrigin: "This page is on another site, so its elements can't be picked here. Open it in Rove Desktop to pick.",
+    pickCrossOrigin:
+      "This page is on another site, so its elements can't be picked here. Open it in Rove Desktop to pick.",
     handToAgent: "Hand to agent",
     takeControl: "Agent · Take control",
     handedToAgent: "Handed {id} to agent",

@@ -1,6 +1,3 @@
-// Every function handed to the page is serialized with toString(): each one must stay
-// self-contained — no imports, no module-level names, helpers arrive as arguments.
-
 export interface PickRect {
   readonly x: number
   readonly y: number
@@ -125,7 +122,6 @@ export function pickInPage(
       style.remove()
       box.remove()
       ;(win as unknown as { __rovePick?: unknown }).__rovePick = undefined
-      // two frames so the overlay is gone from the page before the screenshot
       win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve(picked)))
     }
     const click = (e: MouseEvent) => {
