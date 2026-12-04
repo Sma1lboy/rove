@@ -67,14 +67,38 @@ to a neighbour.
 - No `<input>`, `<textarea>` or `contenteditable` in a component: the package is
   refused. Take `ui.Composer` and `ui.SearchField` from `@rove/theme`.
 - A component in `rail.row` needs `onContextMenu={data.onMenu}`, or the row loses its
-  menu. One in `rail.header` or `shell.topBar` replaces Rove's page links: draw
-  `data.pages`.
+  menu. One in `rail.header` replaces Rove's page links: draw `data.pages`. With a
+  `shell.topBar` Rove draws no rail fold button: call `data.onToggleRail`.
 - Every slot, each slot's `data`, and seven packages to copy:
   `https://raw.githubusercontent.com/sma1lboy/rove/main/docs/themes.md` and
   `docs/examples/themes/` in the same repo. Read it before writing a component.
+
+## What a component's `data` holds
+
+Use these names. A name that is not here is `undefined`, and nothing warns you: a
+count read from a field that does not exist draws as 0.
+
+| Slot | Where it is | `data` | `defaultNode` |
+|---|---|---|---|
+| `shell.topBar` | a bar across the top of the whole page | `taskCount` (sessions in all), `counts` (`counts.needs`, `counts.working`, `counts.ready`, `counts.idle` add up to it), `filter`, `onFilter(state \| null)`, `selectedTitle`, `unreadCount`, `pages`, `mode`, `onSetMode("dark" \| "light")`, `onNewSession`, `onOpenSettings`, `onOpenInbox`, `railFolded`, `onToggleRail` | none: Rove draws no top bar |
+| `rail.header` | top of the session list | `taskCount`, `counts`, `filter`, `onFilter`, `unreadCount`, `query`, `onSearch(text)`, `onNewSession`, `onOpenInbox`, `pages` | the wordmark and page links |
+| `rail.groupHeader` | a project's heading in the list | `label`, `repo`, `count`, `collapsed`, `onToggle` | the heading |
+| `rail.row` | one session in the list | `title`, `branch`, `repo`, `engineName`, `engineColor`, `model`, `statusKind`, `statusLabel`, `state` (`needs`, `working`, `ready`, `idle`), `selected`, `pinned`, `age`, `pr`, `todos` (`done`, `total`), `diffStats`, `onSelect`, `onMenu` | the row |
+| `rail.footer` | bottom of the list | `usageSummary`, `settingsLabel`, `unreadCount`, `onOpenSettings`, `onOpenInbox` | usage and Settings |
+| `session.header` | the bar over the open session | `title`, `branch`, `repo`, `engineName`, `engineColor`, `model`, `statusKind`, `state`, `tabs` (`id`, `label`, `active`), `onSelectTab(id)`, `views`, `onShowView(kind)` | the tab bar |
+| `session.body` | the centre, under the header | the same, plus `taskId` and `onSend(text)` | the terminal |
+| `status.bar` | the strip under everything | `connection`, `taskTitle`, `branch`, `engineName`, `statusKind`, `usageSummary` | the strip |
+
+A page link in `pages` is `{ id, label, active, onOpen }`. For more than this (every
+session, the conversation, commits, checks) a slot lists kinds in `"data"`; see the
+"More data" part of the page linked above.
 
 ## Check it
 
 `rove theme add <dir> --use` prints `installed theme package "<name>" (active)`. Then
 `rove theme list` ends with `in use: light <name>, dark <name>`. A refusal prints the
 key or the file and line instead, and the theme in use is unchanged.
+
+That checks the files, not the picture. Tell the user which look you took and what
+should now be on screen, and say plainly that you have not seen it. If you can open
+the page (a browser tool, `rove api web snap` in Rove Desktop), look before you report.
