@@ -1,5 +1,5 @@
 import { type EngineHealthTone, engineHealth } from "@sma1lboy/rove-core/engine/engine-health.ts"
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { ts } from "./settings-copy.ts"
 import { Button } from "./ui/button.tsx"
@@ -47,21 +47,7 @@ export const TONE: Record<EngineHealthTone, EngTone> = {
   unknown: "absent",
 }
 
-function hooksSentence(e: EngineSetting): string {
-  if (e.configIssue) return ts("engines.detail.hooksBlockedHere", { reason: e.configIssue })
-  switch (e.hooks) {
-    case "installed":
-      return ts("engines.detail.hooksInstalled")
-    case "outdated":
-      return ts("engines.detail.hooksOutdated")
-    case "not-installed":
-      return e.binaryFound === false ? ts("engines.detail.hooksAwaitEngine") : ts("engines.detail.hooksMissing")
-    default:
-      return ts("engines.detail.hooksUnsupported")
-  }
-}
-
-export function EngineFacts({ engine: e }: { engine: EngineSetting }) {
+export function EngineFacts({ engine: e, children }: { engine: EngineSetting; children?: ReactNode }) {
   const program =
     e.binaryFound === true
       ? ts("engines.detail.programFound", { binary: e.binary, path: e.binaryPath ?? e.binary })
@@ -74,45 +60,12 @@ export function EngineFacts({ engine: e }: { engine: EngineSetting }) {
       : e.login === "no"
         ? ts("engines.detail.signedOut")
         : ts("engines.detail.signInUnknown")
-  const reporting = [
-    hooksSentence(e),
-    ts(e.markers ? "engines.detail.markersYes" : "engines.detail.markersNo"),
-    ts(
-      e.screen
-        ? "engines.detail.screenYes"
-        : e.hooks === "installed"
-          ? "engines.detail.screenNotNeeded"
-          : "engines.detail.screenNo",
-    ),
-  ]
   return (
     <dl className={ENG_FACTS}>
       <dt className={ENG_FACT_TERM}>{ts("engines.detail.program")}</dt>
       <dd className={engFactClass(e.binaryFound === false)}>{program}</dd>
       <dt className={ENG_FACT_TERM}>{ts("engines.detail.signIn")}</dt>
       <dd className={engFactClass(e.login === "no")}>{signIn}</dd>
-      <dt className={ENG_FACT_TERM}>{ts("engines.detail.reporting")}</dt>
-      <dd className={engFactClass(false)}>
-        {reporting.map((line) => (
-          <span key={line} className="block">
-            {line}
-          </span>
-        ))}
-      </dd>
-      {e.skill !== "unsupported" ? (
-        <>
-          <dt className={ENG_FACT_TERM}>{ts("engines.detail.skill")}</dt>
-          <dd className={engFactClass(e.skill !== "installed")}>
-            {ts(
-              e.skill === "installed"
-                ? "engines.detail.skillInstalledHere"
-                : e.skill === "outdated"
-                  ? "engines.detail.skillOutdated"
-                  : "engines.detail.skillMissing",
-            )}
-          </dd>
-        </>
-      ) : null}
       {e.custom ? (
         <>
           <dt className={ENG_FACT_TERM}>{ts("engines.detail.adapter")}</dt>
@@ -123,6 +76,7 @@ export function EngineFacts({ engine: e }: { engine: EngineSetting }) {
           </dd>
         </>
       ) : null}
+      {children}
     </dl>
   )
 }

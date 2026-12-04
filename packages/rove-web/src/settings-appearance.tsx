@@ -3,7 +3,7 @@ import { chatSidebar, setChatSidebar } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { type Mode, fontFamilyFor, resolveFontFamily, themeFor, themesFor } from "./prefs-theme.ts"
-import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
+import { type PrefKey, type Prefs, choicesOf, previewPref, revertPref, setPref, usePrefs } from "./prefs.ts"
 import { RAIL_GROUPS, RAIL_GROUP_LABEL, type RailGroup, railGroup, setRailGroup } from "./rail-group.ts"
 import { ts } from "./settings-copy.ts"
 import { FontSample, RunningTitleSample, StatusMarkSample, WorkingBorderSample } from "./settings-preview.tsx"
@@ -68,6 +68,8 @@ function FontRow(props: {
       clearLabel={t("settings.appearance.fontClear")}
       value={saved}
       sample={(draft) => <FontSample kind={props.kind} family={resolveFontFamily(draft, props.themeFont)} />}
+      onPreview={(next) => previewPref(props.prefKey, next)}
+      onRevert={() => revertPref(props.prefKey)}
       onCommit={(next) => void setPref(props.client, props.prefKey, next)}
     />
   )

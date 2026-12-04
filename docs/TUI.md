@@ -544,7 +544,7 @@ Open Settings with `ctrl+a` `,`, or press `s` while the sidebar is focused.
 Use `j`/`k` to choose a section, `l` or right arrow to enter its rows, `h` or
 left arrow to return to the section list, and `enter` to activate a row.
 
-- **General** controls theme, light/dark mode, language, transparency, focus
+- **General** controls theme (one for light mode and one for dark, see [Themes](themes.md)), light/dark mode, language, transparency, focus
   and split styles, notifications, keyboard hints, editor
   choice, worktree location, terminal scrollback and the optional horizontal
   tab strip. It also shows available engine quota snapshots.

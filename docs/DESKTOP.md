@@ -170,12 +170,19 @@ The renderer keeps `contextIsolation` and `sandbox` on with `nodeIntegration` of
 
 ## Chords
 
-The app adds no Rove chords — the page's keybindings are the keybindings, and the
-menu carries only the platform's own (⌘Q, ⌘W, ⌘R, ⌘±, ⌘M). On macOS, ⌘W or the
-red button closes the window only: the app stays in the Dock with its bridge
-running, and a Dock click brings the window back. ⌘Q quits and stops the bridge
-it started. On Windows and Linux, closing the last window quits. The daemon is
-shared with the TUI and keeps running either way.
+The desktop app uses the same keybindings as the web page, with one macOS change:
+every single-press `ctrl+<key>` chord becomes `cmd+<key>`. That means `cmd+w`
+closes a tab or split instead of the window ([Keybindings](KEYBINDINGS.md#rove-desktop-on-macos)).
+
+On macOS, the menu keeps ⌘Q, ⌘R, ⌘M, and full screen. **Close Window** uses
+⌘⇧W, and the View menu's zoom items have no shortcut. Pressing ⌘⇧W or clicking
+the red button closes only the window: the app stays in the Dock with its bridge
+running, and clicking the Dock icon brings the window back. ⌘Q quits the app and
+stops the bridge it started.
+
+On Windows and Linux, the menu keeps the standard platform shortcuts (including
+Ctrl± for zoom), and closing the last window quits the app. Either way, the
+daemon is shared with the TUI and keeps running.
 
 ## Native terminal preview on macOS
 

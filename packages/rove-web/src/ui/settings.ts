@@ -98,14 +98,14 @@ export const CONFIRM_INLINE =
   "flex flex-col gap-2 rounded-sm border-hairline border-line bg-inset px-3 py-2.5 [&_p]:m-0 [&_p]:text-meta [&_p]:text-muted"
 export const SETTINGS_PANEL = "flex items-center gap-2.5 rounded-sm bg-inset px-3 py-2 text-meta"
 
-const ENG_GRID = "grid grid-cols-[minmax(0,1fr)_104px_72px_16px] items-center gap-3"
+const ENG_GRID = "grid grid-cols-[minmax(0,1fr)_104px_72px_auto] items-center gap-3"
 export const ENG_LIST = "flex flex-col"
 export const ENG_LIST_HEAD = `${ENG_GRID} pb-1.5 font-sans text-meta font-medium normal-nums text-subtle [&>span:not(:first-child)]:text-center`
 export const ENG_ITEM = "border-b-hairline border-b-line first:border-t-hairline first:border-t-line"
 export const ENG_ROW = `${ENG_GRID} group/eng rounded-sm py-1.5 pr-1 pl-0`
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus"
 export const ENG_SUMMARY = `flex min-w-0 items-center gap-2 rounded-sm py-1.5 pr-0 pl-0 text-left ${FOCUS}`
-export const ENG_OPEN = `flex justify-center rounded-sm text-left ${FOCUS}`
+export const ENG_OPEN = `flex items-center gap-1 whitespace-nowrap rounded-sm text-meta text-muted hover:text-ink ${FOCUS}`
 export const engChevronClass = (open: boolean): string => (open ? "text-muted" : "text-subtle")
 export const ENG_TITLE = "flex min-w-0 flex-col gap-0.5"
 export const engNameClass = (off: boolean): string =>
@@ -139,6 +139,9 @@ export const ENG_PHONE_DEFAULT = "text-accent capitalize"
 export const ENG_SHEET_FACTS = "px-2 pt-1 pb-3"
 
 export const ENG_DETAIL_AREA = "mt-0 mr-1 mb-3 ml-0 flex flex-col gap-2.5 px-1.5 py-1"
+export const engCollapseClass = (open: boolean): string =>
+  `grid transition-[grid-template-rows,opacity] duration-200 ease-[ease] motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`
+export const ENG_COLLAPSE_INNER = "min-h-0 overflow-hidden"
 export const ENG_FACTS = "m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3.5 gap-y-1.5 text-meta leading-[1.5]"
 export const ENG_FACT_TERM = "text-subtle"
 export const engFactClass = (warn: boolean): string => `m-0 wrap-anywhere ${warn ? "text-warning" : "text-ink"}`

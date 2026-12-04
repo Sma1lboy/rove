@@ -4,6 +4,7 @@ export const en = {
     hint: "Engines Rove can start on this machine. New sessions start with the default engine; switch an engine off to stop offering it.",
     keys: "space available · d default · enter launch command · r rename · x reset/remove",
     customTag: "custom",
+    details: "Details",
     available: "available",
     off: "off",
     defaultMark: "default",
@@ -21,6 +22,7 @@ export const en = {
     },
     detail: {
       program: "Program",
+      icon: "Icon",
       command: "Command",
       signIn: "Sign-in",
       reporting: "Live status",
@@ -125,6 +127,7 @@ export const zh: typeof en = {
     hint: "Rove 能在这台机器上启动的引擎。新会话默认用「默认」引擎；关掉某个引擎，选引擎时就不再列出它。",
     keys: "space 可用 · d 设为默认 · enter 启动命令 · r 重命名 · x 重置/移除",
     customTag: "自定义",
+    details: "详情",
     available: "可用",
     off: "已关",
     defaultMark: "默认",
@@ -142,6 +145,7 @@ export const zh: typeof en = {
     },
     detail: {
       program: "程序",
+      icon: "图标",
       command: "命令",
       signIn: "登录",
       reporting: "实时状态",

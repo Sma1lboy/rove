@@ -220,11 +220,11 @@ is active.
 | `n` | New session | | `r` | Rename |
 | `enter` | Open | | `b` | Rename branch |
 | `l` / `space` | Open the row under the cursor | | `v` | Change engine |
-| `o` | Open Task directory in your editor | | `s` | Settings |
+| `o` | Open session directory in your editor | | `s` | Settings |
 | `u` | Update page — version check + release notes | | `/` | Search |
-| `d` | Delete Task / end a project's conversation | | `x` | Worktrees page |
+| `d` | Remove session (with confirm) | | `x` | Worktrees page |
 | `gg` / `shift+g` | Top / bottom | | | |
-| `shift+p` | Pin / unpin managed Task | | `right` | Focus the current engine pane |
+| `shift+p` | Pin / unpin session | | `right` | Focus the current engine pane |
 | `shift+m` | Enter reorder mode (scope-aware: tab / task) | | `t` | Cycle task sort (default → recent → attention → name) |
 
 Sidebar row verbs (`b`, `v`, `o`, `d`, `r`, `shift+p`, `shift+m`) act on the
@@ -260,7 +260,7 @@ and collapse untracked-directory rows. In the Changes tree view, folders
 start open, a folder holding only one folder shares its row
 (`src/tui/panes/`), and `h` on a change jumps to its folder.
 
-Click a project header to fold or unfold its tasks. Search (`/`) temporarily
+Click a workspace header to fold or unfold its sessions. Search (`/`) temporarily
 opens folded projects and task trees. It matches the conversation name, task
 title, repo or branch and keeps matching rows’ parents visible. Enter opens
 the highlighted task. Escape leaves search. Both restore the saved folds.

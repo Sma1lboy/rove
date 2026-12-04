@@ -99,6 +99,7 @@ export class InboxRoom implements DurableObject {
       }
       const [client, server] = Object.values(new WebSocketPair())
       this.#state.acceptWebSocket(server, ["agent"])
+      server.serializeAttachment({ seen: Date.now() })
       return new Response(null, { status: 101, webSocket: client })
     }
     if (url.pathname !== "/deliver") return NOT_FOUND()
@@ -129,8 +130,9 @@ export class InboxRoom implements DurableObject {
   }
 
   #alive(ws: WebSocket): boolean {
-    const seen = (ws.deserializeAttachment() as { seen?: number } | null)?.seen ?? 0
-    return Date.now() - seen < AGENT_SILENCE_MS
+    const attachment = ws.deserializeAttachment() as { seen?: number } | null
+    if (attachment?.seen === undefined) return true
+    return Date.now() - attachment.seen < AGENT_SILENCE_MS
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {

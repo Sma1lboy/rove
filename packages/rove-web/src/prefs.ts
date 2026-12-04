@@ -197,7 +197,24 @@ export async function loadPrefs(client: BridgeClient): Promise<void> {
   accept(await client.request<PrefsReply>("prefs.get"))
 }
 
+const previewBase = new Map<PrefKey, unknown>()
+
+export function previewPref<K extends PrefKey>(key: K, value: Prefs[K]): void {
+  const before = prefsStore.get()
+  if (!previewBase.has(key)) previewBase.set(key, before.prefs[key])
+  prefsStore.set({ ...before, prefs: { ...before.prefs, [key]: value } })
+}
+
+export function revertPref(key: PrefKey): void {
+  if (!previewBase.has(key)) return
+  const before = prefsStore.get()
+  const base = previewBase.get(key) as Prefs[typeof key]
+  previewBase.delete(key)
+  prefsStore.set({ ...before, prefs: { ...before.prefs, [key]: base } })
+}
+
 export async function setPref<K extends PrefKey>(client: BridgeClient, key: K, value: Prefs[K]): Promise<void> {
+  previewBase.delete(key)
   const before = prefsStore.get()
   prefsStore.set({ ...before, prefs: { ...before.prefs, [key]: value } })
   syncLocale(prefsStore.get().prefs)

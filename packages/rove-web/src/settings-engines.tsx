@@ -17,8 +17,10 @@ import { Chevron } from "./ui/chevron.tsx"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import {
   ENG_ACTIONS,
+  ENG_COLLAPSE_INNER,
   ENG_DEFAULT,
   ENG_DETAIL_AREA,
+  ENG_FACT_TERM,
   ENG_ITEM,
   ENG_LIST,
   ENG_LIST_HEAD,
@@ -31,7 +33,9 @@ import {
   ENG_TITLE,
   ENG_UPTODATE,
   engChevronClass,
+  engCollapseClass,
   engDotClass,
+  engFactClass,
   engNameClass,
   engStatusClass,
 } from "./ui/settings.ts"
@@ -147,15 +151,20 @@ function EngineItem(props: {
         <Button
           variant="row"
           className={ENG_OPEN}
-          aria-label={e.name}
+          aria-label={`${e.name}: ${ts("engines.details")}`}
           aria-expanded={props.open}
           aria-controls={detailId}
           onClick={props.onToggleOpen}
         >
+          {ts("engines.details")}
           <Chevron right={!props.open} className={engChevronClass(props.open)} />
         </Button>
       </div>
-      {props.open ? <EngineDetail id={detailId} engine={e} icon={props.icon} run={run} /> : null}
+      <div className={engCollapseClass(props.open)} inert={!props.open}>
+        <div className={ENG_COLLAPSE_INNER}>
+          <EngineDetail id={detailId} engine={e} icon={props.icon} run={run} />
+        </div>
+      </div>
     </div>
   )
 }
@@ -165,7 +174,14 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
   const [renaming, setRenaming] = useState(false)
   return (
     <div id={props.id} className={ENG_DETAIL_AREA}>
-      <EngineFacts engine={e} />
+      <EngineFacts engine={e}>
+        <dt className={ENG_FACT_TERM}>{ts("engines.detail.icon")}</dt>
+        <dd className={engFactClass(false)}>
+          <div className={ENG_ACTIONS}>
+            <IconPicker id={e.id} icon={props.icon} run={run} />
+          </div>
+        </dd>
+      </EngineFacts>
       {renaming ? (
         <EngineRename
           name={e.name}
@@ -185,7 +201,6 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
               {e.custom ? t("settings.engines.remove") : t("settings.engines.reset")}
             </Button>
           ) : null}
-          <IconPicker id={e.id} icon={props.icon} run={run} />
         </div>
       )}
     </div>
@@ -205,12 +220,12 @@ function IconPicker(props: { id: string; icon: EngineIconData | undefined; run: 
   return (
     <>
       {props.icon?.image ? <EngineIcon icon={props.icon} /> : null}
-      <Button variant="action" onClick={() => input.current?.click()}>
+      <Button variant="link" onClick={() => input.current?.click()}>
         {t("settings.engines.icon")}
       </Button>
       <input ref={input} type="file" accept="image/*" hidden onChange={(ev) => pick(ev.target.files?.[0])} />
       {props.icon?.image ? (
-        <Button variant="action" onClick={() => save("")}>
+        <Button variant="link" onClick={() => save("")}>
           {t("settings.engines.iconReset")}
         </Button>
       ) : null}
