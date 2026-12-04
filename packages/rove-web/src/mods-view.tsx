@@ -32,7 +32,7 @@ import { PAGE_SCROLL, PAGE_TITLE, PG_TOP, pgHintClass } from "./ui/page.ts"
 import { PhonePage } from "./ui/phone.tsx"
 import { INPUT } from "./ui/text.ts"
 
-const SPACE_PX = [0, 6, 12, 20] as const
+const SPACE_PX = [0, 8, 14, 20] as const
 
 function controlId(ref: ModControlRef): string {
   return `mod-${ref.kind}:${ref.plugin}/${ref.pane}/${ref.key}`
@@ -111,7 +111,7 @@ function ModTree(props: TreeProps): ReactNode {
   }
   return (
     <div
-      className={modBoxClass(node.direction === "row", node.border === true)}
+      className={modBoxClass({ row: node.direction === "row", framed: node.border === true, grow: node.grow === true })}
       style={{
         flexDirection: node.direction ?? "column",
         gap: SPACE_PX[node.gap ?? 0],
@@ -201,7 +201,7 @@ function ModPanes({ model, open, phone }: { model: AppModel; open: readonly ModP
     ) : (
       panes.map((pane) => (
         <section className={MOD_PANE} key={`${pane.plugin}/${pane.id}`}>
-          {picked.length === 0 && <header className={MOD_PANE_TITLE}>{pane.title}</header>}
+          {picked.length === 0 && panes.length > 1 && <header className={MOD_PANE_TITLE}>{pane.title}</header>}
           <ModTree node={pane.tree} pane={pane} cursor={cursor} onPress={press} onSubmit={submit} onFocus={setCursor} />
         </section>
       ))

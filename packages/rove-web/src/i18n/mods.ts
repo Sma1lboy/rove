@@ -11,6 +11,7 @@ export const en = {
       remove: "Remove",
       removeLinked: "Rove forgets this mod. Its folder stays where it is.",
       removeInstalled: "Rove forgets this mod and deletes the copy it downloaded. Its settings and saved data stay.",
+      unreadable: "Rove cannot read this mod's rove-plugin.toml.",
     },
   },
 }
@@ -28,6 +29,7 @@ export const zh: typeof en = {
       remove: "移除",
       removeLinked: "Rove 不再加载这个模组，它的目录原样保留。",
       removeInstalled: "Rove 不再加载这个模组，并删掉下载的那份副本。它的设置和保存的数据会保留。",
+      unreadable: "Rove 读不了这个模组的 rove-plugin.toml。",
     },
   },
 }
