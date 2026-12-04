@@ -68,7 +68,11 @@
     return '<svg class="d-cloud" viewBox="0 0 11.5 7.5" aria-hidden="true"><title>' + machine + '</title>' + CLOUD + '</svg>';
   }
 
+  var stage = document.getElementById('demoStage');
   function build() {
+    root.removeAttribute('data-look');
+    stage.removeAttribute('data-phone');
+    document.getElementById('dChat').innerHTML = '';
     root.innerHTML =
       '<aside class="d-side">' +
         '<div class="d-brand"><b><em>[</em> rove <em>]</em></b><span>inbox <i id="dInbox">0</i></span></div>' +
@@ -238,6 +242,55 @@
         it.querySelector('em').textContent = state;
       },
       clock: function (text) { if (!dry) document.getElementById('dClock').textContent = text; },
+      panel: function (o) {
+        if (dry) return;
+        document.getElementById('dMain').appendChild(el('section', 'd-pane ' + o.cls,
+          '<header><b>' + o.title + '</b>' + (o.sub ? '<span>' + o.sub + '</span>' : '') + '</header><div class="d-body" id="' + o.id + '"></div>'));
+      },
+      put: function (id, html, cls) {
+        if (dry) return;
+        var box = document.getElementById(id);
+        box.appendChild(el('div', cls, html));
+        box.scrollTop = box.scrollHeight;
+      },
+      phone: function () { if (!dry) stage.setAttribute('data-phone', ''); },
+      phoneType: async function (text) {
+        var box = dry ? null : document.getElementById('dPhoneInput');
+        for (var i = 3; i < text.length + 3; i += 3) {
+          if (box) box.textContent = text.slice(0, i);
+          await kit.w(40);
+        }
+        await kit.w(400);
+        if (box) box.textContent = '';
+        kit.put('dChat', text, 'd-msg is-me');
+      },
+      look: function (name) {
+        if (dry) return;
+        [].forEach.call(root.querySelectorAll('.d-lk'), function (n) { n.parentNode.removeChild(n); });
+        root.setAttribute('data-look', name);
+        if (!name) return;
+        var rows = [].slice.call(root.querySelectorAll('.d-row'));
+        var count = function (s) { return root.querySelectorAll('.d-dots[data-s="' + s + '"]').length; };
+        var slug = function (r) { return r.querySelector('.d-title').textContent.toLowerCase().replace(/ /g, '-'); };
+        var on = root.querySelector('.d-row.is-on');
+        root.appendChild(el('div', 'd-lk d-mast', '<b>The Rove Gazette</b><p><span>' +
+          new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + ' · ' + rows.length +
+          ' sessions in this edition</span><span><u>All</u> Needs you ' + count('wait') + ' Running ' + count('work') + ' Ready ' + count('done') +
+          ' Idle ' + count('idle') + '</span><span>+ New &nbsp; Inbox &nbsp; Settings &nbsp; Night</span></p>'));
+        rows.forEach(function (r) { r.appendChild(el('em', 'd-lk d-by', slug(r) + ' · claude')); });
+        var pane = root.querySelector('.d-pane');
+        pane.insertBefore(el('div', 'd-lk d-head', '<h4>' + on.querySelector('.d-title').textContent + '</h4><p>By Claude Code &nbsp; storefront / ' +
+          slug(on) + ' &nbsp; running</p><nav><u>Engine</u><span>Context</span><span>Files</span><span>Diff</span><span>Chat</span><span>Browser</span></nav>'), pane.firstChild);
+        document.getElementById('dMain').appendChild(el('section', 'd-lk d-press', '<h6>Stop Press: ' + slug(on) + '</h6>' +
+          [['a41c9e2', 'Add the wishlist table'], ['7be03d1', 'Save from the product page'], ['19fd6a0', 'List saved items at /wishlist']].map(function (c) {
+            return '<p><i>' + c[0] + '</i>' + c[1] + '</p>';
+          }).join('')));
+      },
+      nav: function (name) {
+        if (dry) return;
+        var after = document.getElementById('dNavRoutines');
+        after.parentNode.insertBefore(el('div', 'd-nav is-on is-new', name), after.nextSibling);
+      },
       say: async function (paneId, text, cls) {
         var words = text.split(' ');
         var p = null;

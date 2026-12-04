@@ -97,5 +97,33 @@
   var dispatch = document.getElementById('dispatch');
   if (dispatch) scrub(dispatch, 4, function (n) { dispatch.setAttribute('data-pbeat', String(n)); });
 
+  var lookTabs = document.getElementById('lookTabs');
+  if (lookTabs) {
+    var lookFrame = document.getElementById('lookFrame');
+    var lookNow = 'broadsheet';
+    var lt = function (k) { return window.ROVE_I18N.t(k); };
+    var paintLook = function () {
+      var btn = lookTabs.querySelector('[data-look="' + lookNow + '"]');
+      var bundled = /^Bundled|^自带/.test(lt('looks.c.' + lookNow));
+      [].forEach.call(lookTabs.children, function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+      lookFrame.classList.toggle('is-wide', btn.hasAttribute('data-wide'));
+      document.getElementById('lookAfter').src = '/assets/look-' + lookNow + '.webp';
+      document.getElementById('lookName').textContent = lt('looks.n.' + lookNow);
+      lookTabs.setAttribute('aria-label', lt('looks.tabs'));
+      document.getElementById('lookRange').setAttribute('aria-label', lt('looks.range'));
+      document.getElementById('lookCap').textContent = lt('looks.c.' + lookNow);
+      document.getElementById('lookCmd').textContent = bundled ? 'rove theme add https://rove.run/themes/' + lookNow + '.package.json --use' : '';
+    };
+    lookTabs.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-look]');
+      if (!b) return;
+      lookNow = b.getAttribute('data-look');
+      paintLook();
+    });
+    document.getElementById('lookRange').addEventListener('input', function (e) { lookFrame.style.setProperty('--x', e.target.value + '%'); });
+    document.addEventListener('rove:language', paintLook);
+    paintLook();
+  }
+
   measure();
 })();

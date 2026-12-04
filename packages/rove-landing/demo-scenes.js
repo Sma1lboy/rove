@@ -1,5 +1,5 @@
 window.RoveDemoScenes = {
-  order: ['dispatch', 'preview', 'swap', 'machines', 'routine', 'split'],
+  order: ['dispatch', 'preview', 'swap', 'machines', 'inbox', 'mods', 'look', 'routine', 'split'],
   scenes: {
       dispatch: async function (k) {
         k.usage('Claude', 42); k.usage('Codex', 8);
@@ -182,6 +182,114 @@ window.RoveDemoScenes = {
         await k.say('b', 'One failure: checkout.spec.ts times out on the tax step. Nothing ran on this Mac.');
         k.status('b', 'done'); k.inbox(3);
         await k.w(2400);
+      },
+
+      inbox: async function (k) {
+        k.usage('Claude', 42); k.usage('Codex', 8);
+        k.group('storefront');
+        k.row({ id: 'x', title: 'Refund flow', status: 'done' });
+        await k.w(500);
+        k.phone();
+        await k.w(1000);
+        await k.phoneType('Every morning, look on Facebook Marketplace for a used Mac mini near San Jose. Tell Rove when a price drops.');
+        await k.w(1300);
+        k.put('dChat', 'Searching Facebook Marketplace…', 'd-msg is-note');
+        await k.w(1300);
+        k.put('dChat', '<b>Mac mini M4 · 16 GB</b><span>$380 <s>$420</s> · San Jose · 3 photos</span>', 'd-msg is-card');
+        await k.w(1000);
+        k.put('dChat', 'The price dropped $40. I sent it to Rove.', 'd-msg');
+        await k.w(600);
+        k.group('External messages');
+        k.row({ id: 'm', title: 'Muse · Mac mini $380', status: 'work', flash: true });
+        k.inbox(1);
+        k.select('m');
+        await k.w(700);
+        k.pane({ id: 'm', label: 'claude', where: 'from Muse' });
+        k.line('m', 'Mac mini M4, 16 GB, $380 (was $420), San Jose. Link and 3 photos attached.', 'is-prompt');
+        await k.think('m', 900);
+        k.line('m', '<b>Read</b>(attachments/mac-mini-1.jpg)', 'is-tool');
+        k.line('m', '<b>Read</b>(notes/mac-mini-prices.md)', 'is-tool');
+        k.line('m', 'lowest so far   $410 · Nov 28', 'is-out');
+        await k.think('m', 1000);
+        await k.say('m', 'This is $30 under the lowest price in your notes, and the photos show the original box. I added it to the notes and drafted a message to the seller.');
+        k.status('m', 'done');
+        await k.w(2600);
+      },
+
+      mods: async function (k) {
+        k.usage('Claude', 42); k.usage('Codex', 8);
+        k.group('storefront');
+        k.row({ id: 'a', title: 'GitHub Flow mod', status: 'idle' });
+        k.select('a');
+        k.pane({ id: 'a', label: 'claude' });
+        await k.w(500);
+        await k.type('a', 'Turn our GitHub issue and PR workflow into a mod.');
+        k.status('a', 'work');
+        await k.think('a', 900);
+        await k.burst('a', [
+          ['<b>Write</b>(github-flow/rove-plugin.toml)', 'is-tool'],
+          ['<b>Write</b>(github-flow/mod.mjs)', 'is-tool'],
+          ['<b>Write</b>(github-flow/dispatch.sh)', 'is-tool'],
+        ]);
+        await k.think('a', 1000, 'Installing…');
+        k.nav('GitHub Flow');
+        await k.w(500);
+        k.panel({ cls: 'd-board', id: 'dBoard', title: 'GitHub Flow', sub: 'storefront' });
+        k.put('dBoard', '<h6>Issue · to dispatch</h6><div id="dCol0"></div>', 'd-col');
+        k.put('dBoard', '<h6>PR · needs work</h6><div id="dCol1"></div>', 'd-col');
+        k.put('dBoard', '<h6>PR · ready to merge</h6><div id="dCol2"></div>', 'd-col');
+        var cards = [
+          [0, 'Wishlist shows stale prices', '#231', '', '<em>Dispatch</em>'],
+          [1, 'Clamp coupon percentages', '#228', '<i class="is-bad">checks failing</i>', ''],
+          [2, 'Refund flow', '#226', '<i class="is-ok">checks passing</i>', ''],
+          [0, 'Search ignores accents', '#233', '', '<em>Dispatch</em>'],
+          [2, 'Bump 3 dependencies', '#412', '<i class="is-ok">checks passing</i>', ''],
+        ];
+        for (var i = 0; i < cards.length; i++) {
+          var c = cards[i];
+          k.put('dCol' + c[0], '<b>' + c[1] + '</b><span><i>' + c[2] + '</i>' + c[3] + '</span>' + c[4], 'd-card');
+          await k.w(320);
+        }
+        await k.say('a', 'GitHub Flow is in the sidebar. The terminal and the browser show the same board.');
+        k.status('a', 'done'); k.inbox(1);
+        await k.w(2600);
+      },
+
+      look: async function (k) {
+        k.usage('Claude', 42); k.usage('Codex', 8);
+        k.group('storefront');
+        k.row({ id: 'a', title: 'Wishlist', status: 'idle' });
+        k.row({ id: 'y', title: 'Coupons', status: 'wait' });
+        k.row({ id: 'x', title: 'Refund flow', status: 'done' });
+        k.select('a');
+        k.pane({ id: 'a', label: 'claude' });
+        await k.w(500);
+        await k.type('a', 'Make Rove look like an old newspaper.');
+        k.status('a', 'work');
+        await k.think('a', 1000, 'Writing the appearance package…');
+        await k.burst('a', [
+          ['<b>Write</b>(looks/broadsheet/theme.json)', 'is-tool'],
+          ['<b>Write</b>(looks/broadsheet/components/Masthead.tsx)', 'is-tool'],
+          ['<b>Write</b>(looks/broadsheet/components/Row.tsx)', 'is-tool'],
+          ['<b>Write</b>(looks/broadsheet/components/Headline.tsx)', 'is-tool'],
+          ['<b>Write</b>(looks/broadsheet/components/Press.tsx)', 'is-tool'],
+        ]);
+        await k.w(400);
+        k.line('a', '<b>Bash</b>(rove theme add ~/.config/rove/looks/broadsheet --use)', 'is-tool');
+        k.line('a', 'installed theme package "broadsheet" (active)', 'is-out');
+        await k.w(700);
+        k.look('broadsheet');
+        await k.w(2200);
+        await k.say('a', 'Rove redrew itself: a masthead, index lines for sessions, a headline, and a stop-press column. Nobody pressed refresh.');
+        await k.w(2400);
+        await k.type('a', 'Switch it back.');
+        await k.think('a', 600);
+        k.line('a', '<b>Bash</b>(rove theme use claude)', 'is-tool');
+        await k.w(500);
+        k.look('');
+        await k.say('a', 'Back to the default look.');
+        k.status('a', 'done');
+        await k.w(2200);
       },
 
       routine: async function (k) {
