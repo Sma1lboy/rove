@@ -8,7 +8,7 @@ The terminal UI has three panes: **Tasks** (workspaces, sessions, and tabs), **W
 
 Click any pane or row to focus it. Press `F4` to cycle focus, `ctrl+a` `h`/`l` to move left/right, `ctrl+q` to return to the sidebar, and `→` from the sidebar to enter the active engine tab.
 
-- **Row menu:** right-click any session row for **New session** (child session in the same directory), **New shell**, **Copy** (ID, branch, or path), **More** (**New session from this branch**, **Rename branch**, **Change engine**, **Open in editor**, **Run again**, **Set status**), land, and delete.
+- **Row menu:** right-click any session row for **New session** (child session in the same directory), **New shell**, **Open in editor**, **Run again**, **Rename**, **Pin**, **Set status**, **Sync with base**, **Land into base branch**, **Copy** (ID, branch, or path), **More** (**Continue in another engine…**, **New session from this branch**, **Move session to…**, **Rename branch**, **Change engine**, **Mute notifications**), **Archive**, and **Remove session**.
 - **Workspace menu:** right-click a workspace header for **New session**, **Field notes** (`↑`/`↓` browse, `d` retire), **Move to top / up / down**, and **Remove workspace**. Right-click **Scratch** for **New session (no folder)** or **New shell**.
 - **Tab menu:** right-click a workspace tab for **Rename tab**, **Close tab**, **Copy tab address**, **Copy session ID**, and **Close other tabs**.
 - **Sidebar width & fold:** drag the sidebar's right edge to resize (double-click to reset). Folded workspaces show their initial letter plus one numbered cell per tab (`ctrl+1`…`9`).

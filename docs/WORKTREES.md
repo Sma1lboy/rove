@@ -4,14 +4,14 @@ Managed sessions run in isolated git worktrees so parallel agents never touch ea
 
 ![The Worktrees page listing non-main worktrees with on remote, dirty, not pushed, and in main status badges](assets/sessions/tui-worktrees.png)
 
-For concepts, see [Concepts](CONCEPTS.md). To start or adopt a session, see [The TUI](TUI-SESSIONS.md#creating-a-task).
+For concepts, see [Concepts](CONCEPTS.md). To start or adopt a session, see [The TUI](TUI-SESSIONS.md#creating-a-session).
 
 ## Where worktrees live and branch names
 
 Managed worktrees default to `~/.rove/worktrees/<repo-basename>-<hash>/<slug>`. Change the root in **Settings → General → Worktree location** (`$project_dir` expands to each workspace's root). Remote SSH workspaces use `<project>/.rove/worktrees/<slug>`.
 
 - **Branch naming:** derived from the session title, matching the repo's dominant prefix (`feat/`, `fix/`, `chore/`) or bare kebab-case (capped at 32 characters, with `-2`/`-3` on collision). Override with `--branch`, `rove api update --branch`, or `b` in the sidebar. A `new-task` placeholder branch renames automatically once the session gets a real title (unless it already has an upstream).
-- **Move to another workspace:** use **Move to project…** in the row menu or `rove api update --task-id ID --project PATH`. This regroups sidebar rows without moving the checkout, branch, or running engine; children follow their parent.
+- **Move to another workspace:** use **Move session to…** in the row menu or `rove api update --task-id ID --project PATH`. This regroups sidebar rows without moving the checkout, branch, or running engine; children follow their parent.
 - **Cloned ignored directories:** on macOS APFS, new local worktrees copy-on-write clone `node_modules` (including `packages/*/node_modules`), `.venv`, `target`, and `.build` before `.rove/init.sh` runs. Disable with `worktree.cloneIgnored` or customize with `.rove/clone-dirs` ([Configuration](CONFIGURATION-REFERENCE.md#cloned-ignored-directories)).
 
 ## Worktrees page

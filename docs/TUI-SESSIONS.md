@@ -4,11 +4,11 @@ Create, search, rename, continue, or fork sessions from the TUI sidebar without 
 
 ![The New session page in the TUI with folder picker, engine, model, effort controls, and prompt input](assets/sessions/tui-new-session.png)
 
-## Creating a task
+## Creating a session
 
 Press `n` in the sidebar (or `ctrl+t` from any pane) to open **New session**. Type your prompt and press `enter` to start with defaults, `tab` to move between fields (and complete paths), `ctrl+e` to cycle engines, and `ctrl+[` / `ctrl+]` to switch modes:
 
-- **For Existing:** pick a saved workspace (or **+ Open folder…** to browse with `↑`/`↓`/`←`/`→`, or paste a path) and base branch. Choose **a new task worktree** for isolation, or **the project itself** to work in place.
+- **For Existing:** pick a saved workspace (or **+ Open folder…** to browse with `↑`/`↓`/`←`/`→`, or paste a path) and base branch. Choose **a new session worktree** for isolation, or **the workspace itself** to work in place.
 - **For New Repo:** clone a Git URL into a parent folder and start a session.
 - **Adopt Worktree:** import existing git worktrees without copying files or creating branches (`enter` toggle, `ctrl+a` select all).
 
