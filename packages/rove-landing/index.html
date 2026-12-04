@@ -164,8 +164,6 @@
 <script src="/celestial.js" defer></script>
 <script src="/demo-scenes.js" defer></script>
 <script src="/demo.js" defer></script>
-<script src="/pixel.js" defer></script>
-<script src="/island-specs.js" defer></script>
 <script src="/islands.js" defer></script>
 <script src="/story.js" defer></script>
 </head>
@@ -247,16 +245,34 @@
     </div>
   </section>
 
-  <section class="story-sec" id="distributed" aria-labelledby="distHeading">
-    <div class="story-head">
-      <span class="story-eyebrow"><i aria-hidden="true"></i><span data-i18n="dist.eyebrow">Distributed Pass Tasks · Dispatch Agent · Sandbox</span></span>
-      <h2 id="distHeading" data-i18n="dist.h">Start from New Task. Pass work to any machine.</h2>
-      <p data-i18n="dist.sub">Connect your computers and cloud sandboxes once. Start from New Task — Rove Daemon dispatches each step to the right machine, passes results back, and hands off cleanly to the next.</p>
-    </div>
+  <section class="note wide" id="features">
+    <h2 data-i18n="can.h">What you get that others leave out</h2>
 
+    <dl class="can">
+      <div><dt data-i18n="can.1">Machines and a sandbox</dt><dd data-i18n="can.1d">Each step of a task runs on another computer of yours, a GPU box or a sandbox, and the result comes back.</dd></div>
+      <div><dt data-i18n="can.2">Quota handoff</dt><dd data-i18n="can.2d">When Claude hits its limit, switch to Gemini or Codex. It reads the chat so far and continues on the same branch.</dd></div>
+      <div><dt data-i18n="can.3">Agent dispatch</dt><dd data-i18n="can.3d">One agent splits the job and hands pieces to other vendors’ agents. They report back to it when done.</dd></div>
+      <div><dt data-i18n="can.4">Routines</dt><dd data-i18n="can.4d">Run a prompt on a schedule, or when CI fails or a review is requested. Each run is a session you can keep talking to.</dd></div>
+    </dl>
+  </section>
+
+  <section class="story-sec scrolly" style="--beats:8" id="distributed" aria-labelledby="distHeading">
+    <div class="scrolly-pin">
+    <div class="mobile-grid dist-grid">
+      <div class="mobile-copy">
+        <span class="story-eyebrow"><i aria-hidden="true">01</i><span data-i18n="dist.eyebrow">Machines · Sandbox</span></span>
+      <h2 id="distHeading" data-i18n="dist.h">One task, split across your machines and a sandbox.</h2>
+        <p class="m-lede" data-i18n="dist.sub">Rove runs each step where it fits: the UI on this Mac, profiling on your GPU box, and tests in a sandbox that is wiped afterwards.</p>
+        <ol class="ho-steps">
+          <li><i>1</i><span data-i18n="dist.s1">You start a task on your computer.</span></li>
+          <li><i>2</i><span data-i18n="dist.s2">Claude builds the UI on this Mac.</span></li>
+          <li><i>3</i><span data-i18n="dist.s3">Codex profiles it on your GPU box.</span></li>
+          <li><i>4</i><span data-i18n="dist.s4">Tests run in an isolated sandbox. Results come back and the sandbox is wiped.</span></li>
+        </ol>
+      </div>
     <div class="dist-frame" id="distFrame">
-      <div class="iso-stage" id="distStage" data-phase="0">
-        <svg class="iso-svg" viewBox="0 0 1080 600" aria-hidden="true">
+      <div class="iso-stage" id="distStage" data-focus data-phase="0">
+        <svg class="iso-svg" viewBox="0 0 1080 600" preserveAspectRatio="none" aria-hidden="true">
           <path class="iso-rail-base" d="M 332 274 L 516 184"/>
           <path class="iso-rail-base" d="M 358 326 L 766 308"/>
           <path class="iso-rail-base" d="M 336 374 L 494 434"/>
@@ -277,7 +293,7 @@
             <span>Rove Daemon</span>
             <i class="px-live-dot" aria-hidden="true"></i>
           </div>
-          <canvas class="px-img" data-island="home" aria-hidden="true"></canvas>
+          <svg class="px-img" data-island="home" aria-hidden="true"></svg>
           <div class="px-lbl">
             <div class="px-pips" aria-hidden="true"><i class="hp1"></i><i class="hp2"></i><i class="hp3"></i></div>
             <b data-i18n="dist.prompt">重构结账页并完成上线验证</b>
@@ -288,7 +304,7 @@
         <!-- Island 1: This Mac (Claude) -->
         <div class="px-island px-i1">
           <span class="px-done-pin" aria-hidden="true">✓</span>
-          <canvas class="px-img" data-island="mac" aria-hidden="true"></canvas>
+          <svg class="px-img" data-island="mac" aria-hidden="true"></svg>
           <div class="px-lbl">
             <b><svg viewBox="0 0 24 24" fill="#D97757" aria-hidden="true"><use href="#ic-claude"/></svg><span data-i18n="dist.dev1">本机 MacBook</span></b>
             <span id="distStatus1">待命 · 本地算力</span>
@@ -298,7 +314,7 @@
         <!-- Island 2: GPU Box (Codex) -->
         <div class="px-island px-i2">
           <span class="px-done-pin" aria-hidden="true">✓</span>
-          <canvas class="px-img" data-island="gpu" aria-hidden="true"></canvas>
+          <svg class="px-img" data-island="gpu" aria-hidden="true"></svg>
           <div class="px-lbl">
             <b><svg viewBox="0 0 24 24" fill="#5B7CFF" aria-hidden="true"><use href="#ic-codex"/></svg><span data-i18n="dist.dev2">远端 GPU 主机</span></b>
             <span id="distStatus2">待命 · 远端电脑</span>
@@ -308,7 +324,7 @@
         <!-- Island 3: Cloud Sandbox (Gemini) -->
         <div class="px-island px-i3">
           <span class="px-done-pin" aria-hidden="true">✓</span>
-          <canvas class="px-img" data-island="sandbox" aria-hidden="true"></canvas>
+          <svg class="px-img" data-island="sandbox" aria-hidden="true"></svg>
           <div class="px-lbl">
             <b><svg viewBox="0 0 24 24" fill="#8B6DF8" aria-hidden="true"><use href="#ic-gemini"/></svg><span data-i18n="dist.dev3">云端 Sandbox</span></b>
             <span id="distStatus3">按需隔离</span>
@@ -350,107 +366,162 @@
         </div>
       </div>
     </div>
+    </div>
+    </div>
   </section>
 
   <div class="flow-bridge" aria-hidden="true">
     <div class="flow-bridge-rail"><span class="flow-bridge-pulse"></span></div>
   </div>
 
-  <section class="story-sec" id="mobile" aria-labelledby="mobileHeading">
+  <section class="story-sec scrolly" style="--beats:4" id="handoff" data-hbeat="1" aria-labelledby="handoffHeading">
+    <div class="scrolly-pin">
+    <div class="mobile-grid is-flip">
+      <div class="mobile-copy">
+        <span class="story-eyebrow"><i aria-hidden="true">02</i><span data-i18n="handoff.eyebrow">Quota handoff</span></span>
+        <h2 id="handoffHeading" data-i18n="handoff.h">Out of quota? Another agent takes over.</h2>
+        <p class="m-lede" data-i18n="handoff.sub">When Claude hits its limit mid-task, another agent reads the chat and continues on the same branch.</p>
+        <ol class="ho-steps">
+          <li><i>1</i><span data-i18n="handoff.s1">Claude hits its quota mid-task.</span></li>
+          <li><i>2</i><span data-i18n="handoff.s2">Rove collects the conversation so far.</span></li>
+          <li><i>3</i><span data-i18n="handoff.s3">Rove hands it over to Gemini.</span></li>
+          <li><i>4</i><span data-i18n="handoff.s4">Gemini picks up on the same branch.</span></li>
+        </ol>
+      </div>
+      <div class="handoff" id="handoffStage" data-focus aria-hidden="true">
+        <div class="ho-agent ho-from">
+          <span class="ho-av"><svg viewBox="0 0 24 24" fill="#D97757"><use href="#ic-claude"/></svg></span>
+          <div>
+            <b>Claude Code</b>
+            <span class="ho-meter"><i></i></span>
+            <span class="ho-state"><span class="ho-s-a" data-i18n="handoff.fromRun">Usage 78%</span><span class="ho-s-b" data-i18n="handoff.fromHit">Limit hit · resets 3:40 PM</span></span>
+          </div>
+        </div>
+        <div class="ho-track">
+          <div class="ho-rover">
+          <svg class="mascot-svg" viewBox="0 0 64 68" shape-rendering="crispEdges">
+            <ellipse class="mascot-shadow" cx="32" cy="63" rx="15" ry="3.2"/>
+            <g class="mascot-body-wrap">
+              <g class="mascot-legs">
+                <rect class="m-leg-l" x="22" y="48" width="6" height="10"/>
+                <rect class="m-leg-r" x="36" y="48" width="6" height="10"/>
+              </g>
+              <g class="mascot-arm-l">
+                <path d="M16 17H9v26h7" fill="none" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="square" stroke-linejoin="miter"/>
+              </g>
+              <g class="mascot-arm-r">
+                <path d="M48 17h7v26h-7" fill="none" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="square" stroke-linejoin="miter"/>
+              </g>
+              <path class="mascot-torso" d="M21 11H43V13H45V15H47V46H45V48H43V50H21V48H19V46H17V15H19V13H21Z"/>
+              <g class="mascot-eyes">
+                <g class="m-eye-open">
+                  <rect x="23" y="20" width="6" height="8" fill="#FFFFFF"/>
+                  <rect x="35" y="20" width="6" height="8" fill="#FFFFFF"/>
+                  <rect class="m-pupil" x="25" y="22" width="4" height="4" fill="#0F1113"/>
+                  <rect class="m-pupil" x="37" y="22" width="4" height="4" fill="#0F1113"/>
+                </g>
+                <g class="m-eye-happy" fill="#FFFFFF"><path d="M23 25h2v2h-2zM25 23h2v2h-2zM27 25h2v2h-2zM35 25h2v2h-2zM37 23h2v2h-2zM39 25h2v2h-2z"/></g>
+              </g>
+              <path class="mascot-chest" d="M27 32h2v2h-2zM29 32h2v2h-2zM31 32h2v2h-2zM33 32h2v2h-2zM27 34h2v2h-2zM35 34h2v2h-2zM27 36h2v2h-2zM35 36h2v2h-2zM27 38h2v2h-2zM29 38h2v2h-2zM31 38h2v2h-2zM33 38h2v2h-2zM27 40h2v2h-2zM31 40h2v2h-2zM27 42h2v2h-2zM33 42h2v2h-2zM27 44h2v2h-2zM35 44h2v2h-2z"/>
+            </g>
+          </svg>
+            <span class="ho-parcel"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h6l3 3v11H6zM12 3v3h3M8.5 10h4M8.5 13h4"/></svg></span>
+          </div>
+          <div class="ho-branch"><span>feat/checkout</span><i class="ho-c"></i><i class="ho-c"></i><i class="ho-c"></i><i class="ho-c c4"></i><i class="ho-c c5"></i></div>
+        </div>
+        <div class="ho-agent ho-to">
+          <span class="ho-av"><svg viewBox="0 0 24 24" fill="#8B6DF8"><use href="#ic-gemini"/></svg></span>
+          <div>
+            <b>Gemini</b>
+            <span class="ho-meter"><i></i></span>
+            <span class="ho-state"><span class="ho-s-a" data-i18n="handoff.toIdle">Standing by</span><span class="ho-s-b" data-i18n="handoff.toRun">Picking up</span></span>
+          </div>
+        </div>
+        <ul class="ho-log">
+          <li><i aria-hidden="true">›</i><span data-i18n="handoff.t1">Read Claude’s session</span></li>
+          <li><i aria-hidden="true">›</i><span data-i18n="handoff.t2">Read the cloud session</span></li>
+          <li><i aria-hidden="true">●</i><span data-i18n="handoff.t3">Keeps working on feat/checkout</span></li>
+        </ul>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <div class="flow-bridge" aria-hidden="true">
+    <div class="flow-bridge-rail"><span class="flow-bridge-pulse"></span></div>
+  </div>
+
+  <section class="story-sec scrolly" style="--beats:4" id="dispatch" data-pbeat="1" aria-labelledby="dispHeading">
+    <div class="scrolly-pin">
     <div class="mobile-grid">
       <div class="mobile-copy">
-        <span class="story-eyebrow"><i aria-hidden="true"></i><span data-i18n="mobile.eyebrow">Mobile AI · iOS · Android · Web</span></span>
-        <h2 id="mobileHeading" data-i18n="mobile.h">Your coding AI, right in your pocket.</h2>
-        <p class="m-lede" data-i18n="mobile.sub">Step away from your desk without stopping work. Talk to your AI from your phone, start new tasks on the go, and watch every connected computer stay in sync.</p>
-        <ul class="mobile-points">
+        <span class="story-eyebrow"><i aria-hidden="true">03</i><span data-i18n="disp.eyebrow">Agent dispatch</span></span>
+        <h2 id="dispHeading" data-i18n="disp.h">Big job? Your agent brings in other agents.</h2>
+        <p class="m-lede" data-i18n="disp.sub">Claude can hand pieces to Gemini and Codex, not only to more Claudes. They report back to it, so you do not relay messages.</p>
+        <ol class="ho-steps">
+          <li><i>1</i><span data-i18n="disp.s1">You give Claude one big task.</span></li>
+          <li><i>2</i><span data-i18n="disp.s2">Claude splits it into three and hands them to three other agents.</span></li>
+          <li><i>3</i><span data-i18n="disp.s3">The three work at the same time, each on its own branch.</span></li>
+          <li><i>4</i><span data-i18n="disp.s4">Each reports back to Claude, and Claude puts the results together.</span></li>
+        </ol>
+      </div>
+      <div class="handoff dispatch" data-focus aria-hidden="true">
+        <div class="ho-agent">
+          <span class="ho-av"><svg viewBox="0 0 24 24" fill="#D97757"><use href="#ic-claude"/></svg></span>
+          <div>
+            <b>Claude Code</b>
+            <span class="dp-task" data-i18n="dist.prompt">Redesign checkout &amp; verify E2E</span>
+            <span class="ho-state"><span class="dp-s dp-s1" data-i18n="disp.pIdle">Got the task</span><span class="dp-s dp-s2" data-i18n="disp.pWait">Waiting on 3 agents</span><span class="dp-s dp-s3" data-i18n="disp.pDone">3 reports received</span></span>
+          </div>
+        </div>
+        <ul class="dp-kids">
+          <li style="--c:#D97757;--r:1.25"><span class="dp-av"><svg viewBox="0 0 24 24" fill="#D97757"><use href="#ic-claude"/></svg></span><div><b>Update checkout copy</b><span class="ho-meter"><i></i></span><span class="ho-state"><span class="dp-k dp-k1" data-i18n="disp.run">Running</span><span class="dp-k dp-k2" data-i18n="disp.back">Reported back</span></span></div></li>
+          <li style="--c:#8B6DF8;--r:.8"><span class="dp-av"><svg viewBox="0 0 24 24" fill="#8B6DF8"><use href="#ic-gemini"/></svg></span><div><b>Run E2E in sandbox</b><span class="ho-meter"><i></i></span><span class="ho-state"><span class="dp-k dp-k1" data-i18n="disp.run">Running</span><span class="dp-k dp-k2" data-i18n="disp.back">Reported back</span></span></div></li>
+          <li style="--c:#5B7CFF;--r:1"><span class="dp-av"><svg viewBox="0 0 24 24" fill="#5B7CFF"><use href="#ic-codex"/></svg></span><div><b>Build payment form</b><span class="ho-meter"><i></i></span><span class="ho-state"><span class="dp-k dp-k1" data-i18n="disp.run">Running</span><span class="dp-k dp-k2" data-i18n="disp.back">Reported back</span></span></div></li>
+        </ul>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <section class="story-sec scrolly" style="--beats:3" id="mobile" data-mbeat="1" aria-labelledby="mobileHeading">
+    <div class="scrolly-pin">
+    <div class="mobile-grid is-flip">
+      <div class="mobile-copy">
+        <span class="story-eyebrow"><i aria-hidden="true">04</i><span data-i18n="mobile.eyebrow">Phone app</span></span>
+        <h2 id="mobileHeading" data-i18n="mobile.h">Run your agents from your phone.</h2>
+        <p class="m-lede" data-i18n="mobile.sub">Your agents keep running after you close every window on your computer. Start tasks, check progress and reply from your phone.</p>
+        <ul class="mobile-points is-synced">
           <li>
             <span class="mp-ic" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v12M4 10h12"/></svg></span>
-            <div><b data-i18n="mobile.p1">Start tasks from anywhere</b><span data-i18n="mobile.p1d">Type a quick idea on your phone — Rove routes it straight to your computer or a cloud sandbox.</span></div>
+            <div><b data-i18n="mobile.p1">Every session in one list</b><span data-i18n="mobile.p1d">You browse sessions by project and start tasks on your machines.</span></div>
           </li>
           <li>
             <span class="mp-ic" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5 8 14l7.5-8"/></svg></span>
-            <div><b data-i18n="mobile.p2">Reply and approve in one tap</b><span data-i18n="mobile.p2d">Clean mobile summaries and quick replies instead of pinching a tiny terminal screen.</span></div>
+            <div><b data-i18n="mobile.p2">See which sessions need you</b><span data-i18n="mobile.p2d">The inbox shows agents waiting on you, finished, or stuck.</span></div>
           </li>
           <li>
             <span class="mp-ic" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="9" height="12" rx="2"/><rect x="11" y="7" width="6" height="9" rx="1.5"/></svg></span>
-            <div><b data-i18n="mobile.p3">Every screen stays live together</b><span data-i18n="mobile.p3d">Phone, browser, and desktop always share the exact same running agents and results.</span></div>
+            <div><b data-i18n="mobile.p3">Open a session and chat</b><span data-i18n="mobile.p3d">You talk directly to the live agent running on your computer.</span></div>
           </li>
         </ul>
       </div>
 
-      <div class="phones">
-        <div class="phone phone-back" aria-hidden="true">
+      <div class="phones" aria-hidden="true" data-focus>
+        <div class="phone phone-back">
           <div class="phone-screen">
-            <div class="phone-island"></div>
-            <div class="p-bar">
-              <span class="p-title" data-i18n="mobile.inboxTitle">Tasks</span>
-              <span class="p-plus">+</span>
-            </div>
-            <div class="p-list">
-              <div class="p-group" data-i18n="mobile.grpReady">Ready for review</div>
-              <div class="p-card">
-                <div class="p-card-top"><b data-i18n="mobile.t1">Checkout redesign</b><span class="p-badge p-badge-ok" data-i18n="mobile.bDone">Done</span></div>
-                <div class="p-card-meta"><i></i><span data-i18n="mobile.m1">This Mac · Claude</span></div>
-              </div>
-              <div class="p-group" data-i18n="mobile.grpRun">Running now</div>
-              <div class="p-card">
-                <div class="p-card-top"><b data-i18n="mobile.t2">Ranker model</b><span class="p-badge p-badge-run" data-i18n="mobile.bRun">Running</span></div>
-                <div class="p-card-meta"><i></i><span data-i18n="mobile.m2">GPU Box · Codex</span></div>
-              </div>
-              <div class="p-card">
-                <div class="p-card-top"><b data-i18n="mobile.t3">Full E2E suite</b><span class="p-badge p-badge-ok" data-i18n="mobile.bPass">48 passed</span></div>
-                <div class="p-card-meta"><i></i><span data-i18n="mobile.m3">Cloud Sandbox · Gemini</span></div>
-              </div>
-            </div>
-            <div class="p-fab" data-i18n="mobile.newBtn">+ New AI task</div>
+            <div class="phone-status" aria-hidden="true"><span>9:41</span><i class="phone-island"></i><svg viewBox="0 0 56 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx=".8"/><rect x="4.5" y="5.5" width="3" height="6.5" rx=".8"/><rect x="9" y="3" width="3" height="9" rx=".8"/><rect x="13.5" y="0" width="3" height="12" rx=".8"/><path d="M28 2.2c2.3 0 4.4.9 6 2.4l-1.2 1.3a6.9 6.9 0 0 0-9.6 0L22 4.6a8.7 8.7 0 0 1 6-2.4Zm0 3.5c1.3 0 2.6.5 3.5 1.4l-1.2 1.3a3.3 3.3 0 0 0-4.6 0l-1.2-1.3c.9-.9 2.2-1.4 3.5-1.4Zm0 3.4c.5 0 1 .2 1.3.6L28 11.2l-1.3-1.5c.3-.4.8-.6 1.3-.6Z"/><rect x="39.5" y=".5" width="13" height="11" rx="3.2" fill="none" stroke="currentColor" opacity=".4"/><rect x="41" y="2" width="10" height="8" rx="1.9"/><rect x="53.5" y="4" width="1.5" height="4" rx=".7" opacity=".45"/></svg></div>
+            <div class="phone-shots is-flip"><img class="shot s-on shot-l" src="/assets/phone-list-light.webp" width="780" height="1580" alt="" loading="lazy" decoding="async"><img class="shot s-on shot-d" src="/assets/phone-list-dark.webp" width="780" height="1580" alt="" loading="lazy" decoding="async"></div>
           </div>
         </div>
-
-        <div class="phone phone-front" id="phoneFront" data-mbeat="1">
+        <div class="phone phone-front">
           <div class="phone-screen">
-            <div class="phone-island"></div>
-            <div class="ai-head">
-              <div class="ai-who">
-                <span class="ai-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#D97757"><use href="#ic-claude"/></svg></span>
-                <div>
-                  <b>Rove AI</b>
-                  <span><i aria-hidden="true"></i><span data-i18n="mobile.live">Live · Synced</span></span>
-                </div>
-              </div>
-              <span class="ai-pill" data-i18n="dist.dev3">Cloud Sandbox</span>
-            </div>
-
-            <div class="ai-chat">
-              <div class="ai-msg ai-msg-bot">
-                <span data-i18n="mobile.msg1">Checkout redesign is ready and all 48 E2E tests passed in the sandbox.</span>
-                <div class="ai-diff">
-                  <b>+128 −24</b>
-                  <span data-i18n="mobile.diffMeta">4 files · Preview ready</span>
-                </div>
-              </div>
-
-              <div class="ai-msg ai-msg-user ai-step-2" id="phoneUserMsg">Add mobile dark mode and open a PR.</div>
-
-              <div class="ai-msg ai-msg-bot ai-step-3">
-                <span id="phoneBotReply">On it — passing dark-mode tokens to This Mac and re-running checks.</span>
-                <div><span class="ai-live-tag"><i aria-hidden="true"></i><span data-i18n="mobile.runningTag">Running on This Mac</span></span></div>
-              </div>
-            </div>
-
-            <div class="ai-composer">
-              <div class="ai-chips">
-                <button type="button" class="ai-chip is-active" data-chip="dark" data-i18n="mobile.c1">Add dark mode</button>
-                <button type="button" class="ai-chip" data-chip="pr" data-i18n="mobile.c2">Open PR</button>
-                <button type="button" class="ai-chip" data-chip="e2e" data-i18n="mobile.c3">Re-run in sandbox</button>
-              </div>
-              <div class="ai-input">
-                <span data-i18n="mobile.placeholder">Ask Rove AI anything…</span>
-                <span class="ai-send" aria-hidden="true">↑</span>
-              </div>
-            </div>
+            <div class="phone-status" aria-hidden="true"><span>9:41</span><i class="phone-island"></i><svg viewBox="0 0 56 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx=".8"/><rect x="4.5" y="5.5" width="3" height="6.5" rx=".8"/><rect x="9" y="3" width="3" height="9" rx=".8"/><rect x="13.5" y="0" width="3" height="12" rx=".8"/><path d="M28 2.2c2.3 0 4.4.9 6 2.4l-1.2 1.3a6.9 6.9 0 0 0-9.6 0L22 4.6a8.7 8.7 0 0 1 6-2.4Zm0 3.5c1.3 0 2.6.5 3.5 1.4l-1.2 1.3a3.3 3.3 0 0 0-4.6 0l-1.2-1.3c.9-.9 2.2-1.4 3.5-1.4Zm0 3.4c.5 0 1 .2 1.3.6L28 11.2l-1.3-1.5c.3-.4.8-.6 1.3-.6Z"/><rect x="39.5" y=".5" width="13" height="11" rx="3.2" fill="none" stroke="currentColor" opacity=".4"/><rect x="41" y="2" width="10" height="8" rx="1.9"/><rect x="53.5" y="4" width="1.5" height="4" rx=".7" opacity=".45"/></svg></div>
+            <div class="phone-shots"><img class="shot s1 shot-l" src="/assets/phone-list-light.webp" width="780" height="1580" alt="" loading="lazy" decoding="async"><img class="shot s1 shot-d" src="/assets/phone-list-dark.webp" width="780" height="1580" alt="" loading="lazy" decoding="async"><img class="shot s2 shot-l" src="/assets/phone-inbox-light.webp" width="780" height="1580" alt="" loading="lazy" decoding="async"><img class="shot s2 shot-d" src="/assets/phone-inbox-dark.webp" width="780" height="1580" alt="" loading="lazy" decoding="async"><img class="shot s3 shot-l" src="/assets/phone-session-light.webp" width="780" height="1580" alt="" loading="lazy" decoding="async"><img class="shot s3 shot-d" src="/assets/phone-session-dark.webp" width="780" height="1580" alt="" loading="lazy" decoding="async"></div>
           </div>
         </div>
       </div>
+    </div>
     </div>
   </section>
 

@@ -1,15 +1,59 @@
 (function () {
   'use strict';
 
+  var tracks = [];
+  var queued = false;
+
+  function measure() {
+    var vh = window.innerHeight;
+    tracks.forEach(function (tr) {
+      var room = vh - 64;
+      tr.sec.classList.remove('is-free');
+      var h = tr.pin.offsetHeight;
+      tr.free = h > room;
+      tr.sec.classList.toggle('is-free', tr.free);
+      tr.travel = parseFloat(getComputedStyle(tr.sec, '::after').height) || 1;
+      tr.off = tr.sec.offsetHeight - tr.travel - h;
+      tr.top = 64 + (room - h) / 2;
+      tr.pin.style.setProperty('--pin-top', tr.top + 'px');
+    });
+    paint();
+  }
+
+  function paint() {
+    var vh = window.innerHeight;
+    queued = false;
+    tracks.forEach(function (tr) {
+      var box = tr.free ? tr.focus.getBoundingClientRect() : null;
+      var done = box ? (vh * 0.85 - (box.top + box.height / 2)) / (vh * 0.6) : (tr.top - (tr.sec.getBoundingClientRect().top + tr.off)) / tr.travel;
+      var beat = Math.max(1, Math.min(tr.beats, 1 + Math.floor(done * tr.beats)));
+      tr.sec.style.setProperty('--p', Math.max(0, Math.min(1, done * tr.beats - (beat - 1))).toFixed(3));
+      if (beat !== tr.beat) { tr.beat = beat; tr.set(beat); }
+    });
+  }
+
+  function scrub(sec, beats, set) {
+    var pin = sec && sec.querySelector('.scrolly-pin');
+    if (!pin) { set(beats); return; }
+    tracks.push({ sec: sec, pin: pin, beats: beats, set: set, beat: 0, top: 0, off: 0, travel: 1, free: false, focus: sec.querySelector('[data-focus]') || pin });
+  }
+
+  var idle = 0;
+  window.addEventListener('scroll', function () {
+    document.documentElement.classList.add('is-scrolling');
+    clearTimeout(idle);
+    idle = setTimeout(function () { document.documentElement.classList.remove('is-scrolling'); }, 220);
+    if (!queued) { queued = true; requestAnimationFrame(paint); }
+  }, { passive: true });
+  window.addEventListener('resize', measure);
+  window.addEventListener('load', measure);
+  document.addEventListener('rove:language', function () { requestAnimationFrame(measure); });
+
   var frame = document.getElementById('distFrame');
   var stage = document.getElementById('distStage');
   var hubTag = document.getElementById('distHubTag');
   if (stage) {
-    var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var DURATIONS = [950, 1950, 1150, 1950, 1150, 2050, 1300, 2200];
-    var phase = still ? 8 : 1;
-    var visible = false;
-    var timer = 0;
+    var phase = 1;
 
     function t(k) {
       return window.ROVE_I18N && window.ROVE_I18N.t ? window.ROVE_I18N.t(k) : '';
@@ -33,99 +77,25 @@
     function setPhase(n) {
       phase = n;
       stage.setAttribute('data-phase', String(n));
+      stage.closest('section').setAttribute('data-step', String([1, 2, 2, 3, 3, 4, 4, 4][n - 1]));
+      if (frame) frame.classList.add('is-seen');
       paintCopy();
-      clearTimeout(timer);
-      if (still || !visible) return;
-      timer = setTimeout(function () { setPhase((phase % 8) + 1); }, DURATIONS[n - 1] || 1500);
     }
 
     document.addEventListener('rove:language', paintCopy);
-
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (entries) {
-        var nowVisible = entries[0].isIntersecting;
-        if (nowVisible && !visible) {
-          visible = true;
-          if (frame) frame.classList.add('is-seen');
-          setPhase(still ? 8 : 1);
-        } else if (!nowVisible && visible) {
-          visible = false;
-          clearTimeout(timer);
-        }
-      }, { threshold: 0.22 }).observe(stage);
-    } else {
-      visible = true;
-      if (frame) frame.classList.add('is-seen');
-      setPhase(still ? 8 : 1);
-    }
+    scrub(document.getElementById('distributed'), 8, setPhase);
 
     paintCopy();
   }
 
-  var phone = document.getElementById('phoneFront');
-  if (phone) {
-    var mStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var mBeat = mStill ? 3 : 1;
-    var mTimer = 0;
-    var mVisible = false;
-    var chips = [].slice.call(phone.querySelectorAll('.ai-chip'));
-    var userMsg = document.getElementById('phoneUserMsg');
-    var botReply = document.getElementById('phoneBotReply');
+  var mobile = document.getElementById('mobile');
+  if (mobile) scrub(mobile, 3, function (n) { mobile.setAttribute('data-mbeat', String(n)); });
 
-    function mt(k) {
-      return window.ROVE_I18N && window.ROVE_I18N.t ? window.ROVE_I18N.t(k) : '';
-    }
+  var handoff = document.getElementById('handoff');
+  if (handoff) scrub(handoff, 4, function (n) { handoff.setAttribute('data-hbeat', String(n)); });
 
-    var activeChip = 'dark';
-    function paintChipCopy() {
-      if (userMsg) userMsg.textContent = mt('mobile.u.' + activeChip);
-      if (botReply) botReply.textContent = mt('mobile.r.' + activeChip);
-      chips.forEach(function (c) {
-        c.classList.toggle('is-active', c.getAttribute('data-chip') === activeChip);
-      });
-    }
+  var dispatch = document.getElementById('dispatch');
+  if (dispatch) scrub(dispatch, 4, function (n) { dispatch.setAttribute('data-pbeat', String(n)); });
 
-    function setMBeat(n) {
-      mBeat = n;
-      phone.setAttribute('data-mbeat', String(n));
-      clearTimeout(mTimer);
-      if (mStill || !mVisible) return;
-      var wait = n === 1 ? 1800 : n === 2 ? 1500 : 3400;
-      mTimer = setTimeout(function () { setMBeat((mBeat % 3) + 1); }, wait);
-    }
-
-    chips.forEach(function (c) {
-      c.addEventListener('click', function () {
-        activeChip = c.getAttribute('data-chip') || 'dark';
-        paintChipCopy();
-        setMBeat(2);
-        clearTimeout(mTimer);
-        if (!mStill) {
-          mTimer = setTimeout(function () { setMBeat(3); }, 600);
-        } else {
-          phone.setAttribute('data-mbeat', '3');
-        }
-      });
-    });
-
-    document.addEventListener('rove:language', paintChipCopy);
-
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (entries) {
-        var nowVisible = entries[0].isIntersecting;
-        if (nowVisible && !mVisible) {
-          mVisible = true;
-          setMBeat(mStill ? 3 : 1);
-        } else if (!nowVisible && mVisible) {
-          mVisible = false;
-          clearTimeout(mTimer);
-        }
-      }, { threshold: 0.25 }).observe(phone);
-    } else {
-      mVisible = true;
-      setMBeat(mBeat);
-    }
-
-    paintChipCopy();
-  }
+  measure();
 })();
