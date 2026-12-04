@@ -22,6 +22,9 @@ describe("repo.clone", () => {
     const { result } = await run("repo.clone", { url: "git@github.com:foo/bar.git", parentDir: "/work" })
     expect(seen).toEqual([["git@github.com:foo/bar.git", "/work/bar"]])
     expect(result).toEqual({ path: "/work/bar" })
+    expect((await run("repo.clone", { url: "https://github.com/foo/.dotfiles", parentDir: "/work" })).result).toEqual({
+      path: "/work/.dotfiles",
+    })
     expect((await run("repo.clone", { url: "https://h/x/y", parentDir: "/work", folder: "z" })).result).toEqual({
       path: "/work/z",
     })
@@ -86,6 +89,7 @@ describe("repo.clone", () => {
     { url: "https://h/x/y", parentDir: "/work", folder: "../evil" },
     { url: "https://h/x/y", parentDir: "/work", folder: "a/b" },
     { url: "https://h/x/y", parentDir: "/work", folder: ".." },
+    { url: "https://h/x/y", parentDir: "/work", folder: ".git" },
     { url: "https://h/x/y", parentDir: "/work", folder: "-rf" },
   ] as Record<string, unknown>[])("refuses %j without cloning", async (args) => {
     const seen = fakeClone()
