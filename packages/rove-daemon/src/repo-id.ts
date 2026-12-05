@@ -76,16 +76,24 @@ async function computeRepoIdAsync(path: string): Promise<string | undefined> {
   return rootId(await gitAsync(path, ROOTS_ARGS))
 }
 
-const memo = new Map<string, { readonly id: string | undefined; readonly at: number }>()
-const NO_ID_TTL_MS = 30_000
+const memo = new Map<string, { readonly id: string | undefined; readonly at: number; readonly stamp?: string }>()
+export const NO_ID_TTL_MS = 5 * 60_000
 
 export function repoIdOf(path: string, now = Date.now()): string | undefined {
   if (!path) return undefined
   const hit = memo.get(path)
-  if (hit && (hit.id !== undefined || now - hit.at < NO_ID_TTL_MS)) return hit.id
+  if (hit?.id !== undefined) return hit.id
+  if (hit) {
+    const stamp = configuredOrigin(path)
+    if (now - hit.at >= NO_ID_TTL_MS || stamp !== hit.stamp) {
+      memo.set(path, { id: undefined, at: now, stamp })
+      void computeRepoIdAsync(path).then((id) => memo.set(path, { id, at: now, stamp }))
+    }
+    return undefined
+  }
   if (!existsSync(path)) return undefined
   const id = computeRepoId(path)
-  memo.set(path, { id, at: now })
+  memo.set(path, { id, at: now, stamp: configuredOrigin(path) })
   return id
 }
 

@@ -18,6 +18,7 @@ function task(id: string): Task {
 
 const FAST = { timeoutMs: 1_000, slowRetryMs: 1_000, minIntervalMs: 0, durationFactor: 0 }
 const QUIET_MS = 10_000
+const QUIET_MAX_MS = 40_000
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))
@@ -35,6 +36,7 @@ function harness(opts: HarnessOptions) {
     cadence: FAST,
     publishDelayMs: 0,
     quietIntervalMs: QUIET_MS,
+    quietMaxMs: QUIET_MAX_MS,
     probe: opts.probe,
     ...(opts.activeTaskIds ? { activeTaskIds: opts.activeTaskIds } : {}),
     run: async (path) => {
@@ -85,18 +87,46 @@ describe("worktree-changes quiet backoff", () => {
     expect(h.runs()).toBe(2)
   })
 
-  test("an unreadable probe always polls — no fingerprint, no backoff", async () => {
+  test("a path with no fingerprint (not a git checkout) waits out the quiet interval too", async () => {
     const h = harness({ probe: () => null })
 
-    for (let t = 0; t <= 3_000; t += 1_000) await h.tickAt(t)
-    expect(h.runs()).toBe(4)
+    for (let t = 0; t <= 9_000; t += 1_000) await h.tickAt(t)
+    expect(h.runs()).toBe(1)
+    await h.tickAt(QUIET_MS + 1)
+    expect(h.runs()).toBe(2)
+  })
+
+  test("each unchanged result doubles the quiet interval up to the cap", async () => {
+    const h = harness({ probe: () => "same" })
+    const startsAt: number[] = []
+    let last = 0
+    for (let t = 0; t <= 120_000; t += 1_000) {
+      await h.tickAt(t)
+      if (h.runs() > last) startsAt.push(t)
+      last = h.runs()
+    }
+    expect(startsAt).toEqual([0, 10_000, 20_000, 40_000, 80_000, 120_000])
   })
 
   test("an active task in ANOTHER worktree does not exempt this one", async () => {
     const h = harness({ probe: () => "same", activeTaskIds: () => ["b"], tasks: [task("a"), task("b")] })
 
-    for (let t = 0; t <= 3_000; t += 1_000) await h.tickAt(t)
+    for (let t = 0; t <= 9_000; t += 1_000) await h.tickAt(t)
     expect(h.runs("/wt/a")).toBe(1)
-    expect(h.runs("/wt/b")).toBe(4)
+    expect(h.runs("/wt/b")).toBe(2)
+  })
+
+  test("a session going idle re-reads its worktree on the next tick", async () => {
+    let working = ["a"]
+    const h = harness({ probe: () => "same", activeTaskIds: () => working })
+
+    await h.tickAt(0)
+    await h.tickAt(1_000)
+    expect(h.runs()).toBe(1)
+    working = []
+    await h.tickAt(2_000)
+    expect(h.runs()).toBe(2)
+    await h.tickAt(3_000)
+    expect(h.runs()).toBe(2)
   })
 })

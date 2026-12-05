@@ -25,6 +25,8 @@ function task(over: Omit<Partial<Task>, "id"> & { id: string }): Task {
 }
 
 const FAST = { timeoutMs: 1_000, slowRetryMs: 1_000, minIntervalMs: 0, durationFactor: 0 }
+let moves = 0
+const alwaysMoved = () => `move-${++moves}`
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))
@@ -41,6 +43,7 @@ function harness(initialTasks: Task[], counts: Record<string, WorktreeChanges>) 
   const collector = new WorktreeChangesCollector({ listTasks: () => tasks }, bus, {
     cadence: FAST,
     publishDelayMs: 0,
+    probe: alwaysMoved,
     run: async (worktreePath) => {
       runs.push(worktreePath)
       const value = counts[worktreePath]
@@ -64,6 +67,15 @@ describe("trackedWorktreePaths", () => {
       task({ id: "main2", kind: "dir", repo: "/repo", worktreePath: "/repo" }),
     ]
     expect([...trackedWorktreePaths(tasks).keys()].sort()).toEqual(["/repo", "/wt/a"])
+  })
+
+  test("skips archived sessions unless a live session shares the path", () => {
+    const paths = trackedWorktreePaths([
+      task({ id: "old", archived: true }),
+      task({ id: "shared", archived: true, worktreePath: "/wt/live" }),
+      task({ id: "live" }),
+    ])
+    expect([...paths.keys()]).toEqual(["/wt/live"])
   })
 
   test("carries each path's recorded base ref, and the first task that has one wins", () => {
@@ -218,6 +230,7 @@ describe("the behind-base count", () => {
       {
         cadence: FAST,
         publishDelayMs: 0,
+        probe: alwaysMoved,
         run: async (_path, _signal, baseRef) => {
           seenBaseRefs.push(baseRef)
           return { added: 1, deleted: 0, behind }

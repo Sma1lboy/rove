@@ -95,6 +95,10 @@ export async function ensureDaemonReachable(
       if (await testDaemonResponds(socketPath)) return socketPath
       await new Promise((resolveTimer) => setTimeout(resolveTimer, 50))
     }
+    const waitedOn = await readPidFile(defaultDaemonPidPath())
+    if (waitedOn !== null && waitedOn !== process.pid && isProcessAlive(waitedOn)) {
+      throw unresponsiveDaemonError(waitedOn, socketPath)
+    }
     throw new Error(
       `rove: another process is starting the daemon but it never became reachable at ${socketPath}; check ${defaultDaemonLogPath()} or run \`rove doctor\``,
     )
@@ -115,12 +119,7 @@ export async function ensureDaemonReachable(
     const [command, ...args] = resolveSpawn(DAEMON_START_ARGS)
 
     if (livePid !== null && livePid !== process.pid && isProcessAlive(livePid)) {
-      throw Object.assign(
-        new Error(
-          `rove: the daemon (pid ${livePid}) is running but not answering at ${socketPath}; not replacing a live daemon — retry, or run \`rove daemon restart\``,
-        ),
-        { name: UNRESPONSIVE_DAEMON },
-      )
+      throw unresponsiveDaemonError(livePid, socketPath)
     }
     await stopDaemonProcess(socketPath, defaultDaemonPidPath()).catch(() => {})
     spawnDetachedDaemon(command, args, autospawnDaemonEnv(process.env, spawnReason), defaultDaemonLogPath())
@@ -285,6 +284,15 @@ export class StaleInstallError extends Error {
 }
 
 const UNRESPONSIVE_DAEMON = "UnresponsiveDaemonError"
+
+function unresponsiveDaemonError(pid: number, socketPath: string): Error {
+  return Object.assign(
+    new Error(
+      `rove: the daemon (pid ${pid}) is running but not answering at ${socketPath}; not replacing a live daemon — retry, or run \`rove daemon restart\``,
+    ),
+    { name: UNRESPONSIVE_DAEMON },
+  )
+}
 
 export function isUnresponsiveDaemonError(err: unknown): boolean {
   return err instanceof Error && err.name === UNRESPONSIVE_DAEMON

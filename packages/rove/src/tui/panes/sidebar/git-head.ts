@@ -1,5 +1,5 @@
-import { stat } from "node:fs/promises"
-import { join } from "node:path"
+import { readFile, stat } from "node:fs/promises"
+import { join, resolve } from "node:path"
 import { createBackgroundPoller, spawnCapture } from "@sma1lboy/rove-core/lib/background-poll.ts"
 import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/git-env.ts"
 import { recordSpawn } from "@sma1lboy/rove-core/lib/spawn-profile.ts"
@@ -10,10 +10,18 @@ const BRANCH_MIN_POLL_INTERVAL_MS = 1_500
 
 const headCache = new Map<string, { fingerprint: string; value: string }>()
 
-async function headFingerprint(repo: string): Promise<string | null> {
+export const NO_GIT_RECHECK_MS = 60_000
+
+async function headFingerprint(repo: string, now: number): Promise<string | null> {
+  const dotGit = join(repo, ".git")
+  const st = await stat(dotGit).catch(() => null)
+  if (!st) return `no-git:${Math.floor(now / NO_GIT_RECHECK_MS)}`
   try {
-    const st = await stat(join(repo, ".git", "HEAD"))
-    return `${st.mtimeMs}:${st.size}`
+    const gitDir = st.isDirectory()
+      ? dotGit
+      : resolve(repo, (await readFile(dotGit, "utf8")).replace(/^gitdir:\s*/, "").trim())
+    const head = await stat(join(gitDir, "HEAD"))
+    return `${head.mtimeMs}:${head.size}`
   } catch {
     return null
   }
@@ -23,8 +31,9 @@ export async function resolveBranchHead(
   repo: string,
   signal: AbortSignal,
   spawn: typeof spawnCapture = spawnCapture,
+  now: number = Date.now(),
 ): Promise<string> {
-  const fingerprint = await headFingerprint(repo)
+  const fingerprint = await headFingerprint(repo, now)
   if (fingerprint !== null) {
     const cached = headCache.get(repo)
     if (cached && cached.fingerprint === fingerprint) return cached.value
@@ -52,7 +61,8 @@ export async function resolveBranchHead(
       resolved = true
     }
   }
-  if (resolved && fingerprint !== null) headCache.set(repo, { fingerprint, value })
+  if ((resolved || fingerprint?.startsWith("no-git:")) && fingerprint !== null)
+    headCache.set(repo, { fingerprint, value })
   return value
 }
 

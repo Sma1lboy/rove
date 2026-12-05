@@ -88,19 +88,15 @@ describe("session PR polling", () => {
     expect(polled).toHaveLength(2)
   })
 
-  test("a merged PR backs off to the settled cadence", async () => {
+  test("a merged PR is never polled again, not even by a freshly started daemon", async () => {
     const id = await makeDirTask()
-    const schedule: PrPollSchedule = new Map()
-    await runPrStatusPass(orch, {
-      run: emptyRunner,
-      runUrl: urlRunner("MERGED"),
-      now: 0,
-      at: "t",
-      schedule,
-      rand: noJitter,
-    })
+    const polled: string[] = []
+    const pass = (now: number, schedule: PrPollSchedule) =>
+      runPrStatusPass(orch, { run: emptyRunner, runUrl: urlRunner("MERGED", polled), now, at: "t", schedule })
+    await pass(0, new Map())
     expect(orch.getTask(id)?.sessionPrs?.[0]?.status?.lifecycle).toBe("merged")
-    expect(schedule.get(`${id}::pr::${url}`)?.nextAllowedAt).toBe(SETTLED_BACKOFF_MS)
+    await pass(SETTLED_BACKOFF_MS * 10, new Map())
+    expect(polled).toEqual([url])
   })
 
   test("a gh error keeps the last status and backs off; each url keeps its own schedule", async () => {
