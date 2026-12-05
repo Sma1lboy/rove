@@ -1,7 +1,7 @@
 import { tabStripVisible } from "@sma1lboy/rove-core/state/tab-strip.ts"
 import type { SessionHeaderSlotData, ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
-import { t } from "./i18n/index.ts"
+import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { PanelLauncher } from "./panel-launcher.tsx"
 import { type NarrowView, narrowView } from "./panel-layout.ts"
@@ -14,6 +14,8 @@ import { stateOf } from "./rail-states.ts"
 import { openMenu } from "./rail-view.tsx"
 import { tabLabel } from "./rail.ts"
 import { taskMenu } from "./row-actions.tsx"
+import { jumpToNextAlertPane, useSplitAttention } from "./split-attention-store.ts"
+import { ALERT_GLYPH } from "./split-attention.ts"
 import { useStore } from "./store.ts"
 import { useMode } from "./task-colors.ts"
 import { engineColorForPack } from "./theme-package/apply.ts"
@@ -22,7 +24,38 @@ import { packageView, showPackageView } from "./theme-package/package-view.ts"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { ownWorktree } from "./theme-package/slot-extras.ts"
 import { tuckRare } from "./ui.ts"
-import { TAB_STRIP } from "./ui/panel.ts"
+import { Button } from "./ui/button.tsx"
+import { TAB_STRIP, TAB_STRIP_RIGHT } from "./ui/panel.ts"
+
+const JUMP_VARIANT = {
+  warning: "alertWarning",
+  error: "alertError",
+  accent: "alertAccent",
+} as const
+
+function SplitAttentionJump({ model }: { model: AppModel }) {
+  useLocale()
+  const { alerts } = useSplitAttention(model)
+  const next = alerts[0]
+  if (!next) return null
+  const target = next.paneLabel === next.taskLabel ? next.taskLabel : `${next.taskLabel} · ${next.paneLabel}`
+  const title = t("workspace.paneAlert.jumpTitle", {
+    target,
+    reason: t(`workspace.paneAlert.${next.kind}`),
+  })
+  return (
+    <Button
+      variant={JUMP_VARIANT[next.tone]}
+      data-pane-alert-jump={next.kind}
+      title={title}
+      aria-label={title}
+      onClick={() => jumpToNextAlertPane(model)}
+    >
+      <span aria-hidden="true">{ALERT_GLYPH[next.kind]}</span>
+      <span>{t("workspace.paneAlert.jump", { count: alerts.length })}</span>
+    </Button>
+  )
+}
 
 export function TabStrip({
   model,
@@ -32,10 +65,12 @@ export function TabStrip({
 }: { model: AppModel; task: TaskRow; tabs: readonly TabRow[]; narrow: boolean }) {
   const selection = useStore(model.selection)
   const { prefs } = usePrefs()
+  const { alerts } = useSplitAttention(model)
   const ownView = useStore(packageView)
   const pack = useActiveThemePackage()
   const mode = useMode()
   const hidden = !tabStripVisible(prefs.tabStrip, tabs.length)
+  const showRight = !narrow || alerts.length > 0
   const defaultStrip = (
     <div className={TAB_STRIP} role="tablist">
       {tabs.map((tab, i) => (
@@ -52,7 +87,12 @@ export function TabStrip({
           {tabLabel(tab)}
         </button>
       ))}
-      {!narrow && <PanelLauncher model={model} taskId={task.id} />}
+      {showRight && (
+        <div className={TAB_STRIP_RIGHT}>
+          <SplitAttentionJump model={model} />
+          {!narrow && <PanelLauncher model={model} taskId={task.id} />}
+        </div>
+      )}
     </div>
   )
   return (

@@ -18,6 +18,7 @@ import { isRoutineState, nextAttention } from "./inbox.ts"
 import type { AppModel } from "./model.ts"
 import { focusPane } from "./pane-focus.ts"
 import { tabLabel } from "./rail.ts"
+import { jumpToAlertPane, jumpToNextAlertPane, splitAlertsOf } from "./split-attention-store.ts"
 import { isSplit } from "./split-model.ts"
 import { openTab } from "./task-dialogs.tsx"
 import { dialog, openNewSessionFor, page, toast } from "./ui.ts"
@@ -181,13 +182,21 @@ export function useWorkspaceKeys(model: AppModel): void {
 export function jumpToNextAttention(model: AppModel): void {
   const payload = model.tasks.get()
   if (!payload) return
+  const selected = model.selection.get()
+  const activeTabAlert = splitAlertsOf(model).find(
+    (item) => item.taskId === selected.taskId && item.tabId === selected.tabId,
+  )
+  if (activeTabAlert) {
+    jumpToAlertPane(model, activeTabAlert)
+    return
+  }
   const row = nextAttention(
     payload.attention,
     payload.tasks.map((task) => task.id),
-    model.selection.get(),
+    selected,
   )
   if (!row) {
-    toast(t("inbox.empty"))
+    if (!jumpToNextAlertPane(model)) toast(t("inbox.empty"))
     return
   }
   if (isRoutineState(row.state)) {
@@ -195,6 +204,10 @@ export function jumpToNextAttention(model: AppModel): void {
     return
   }
   if (row.taskId === null) return
-  model.select(row.taskId, row.tabId)
+  const targetAlert = splitAlertsOf(model).find(
+    (item) => item.taskId === row.taskId && (row.tabId === null || item.tabId === row.tabId),
+  )
+  if (targetAlert) jumpToAlertPane(model, targetAlert)
+  else model.select(row.taskId, row.tabId)
   void dismissEpisode(model, row)
 }

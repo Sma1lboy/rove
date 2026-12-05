@@ -24,6 +24,15 @@ export const en = {
     usageLimit: "usage limit reached",
     dismiss: "Dismiss",
     openTask: "Open",
+    paneAlert: {
+      jumpOne: "Jump to pane",
+      jump: "Jump to pane ({count})",
+      jumpTitle: "Jump to {target} ({reason})",
+      permission_needed: "needs input",
+      error: "error",
+      rate_limited: "rate limited",
+      completed: "done",
+    },
   },
   tab: {
     shell: "shell",
@@ -169,6 +178,15 @@ export const zh: typeof en = {
     usageLimit: "已达到用量上限",
     dismiss: "忽略",
     openTask: "打开",
+    paneAlert: {
+      jumpOne: "跳转待处理窗格",
+      jump: "跳转待处理窗格 ({count})",
+      jumpTitle: "跳转到 {target}（{reason}）",
+      permission_needed: "需要输入",
+      error: "出错",
+      rate_limited: "限流",
+      completed: "已完成",
+    },
   },
   tab: {
     shell: "终端",
