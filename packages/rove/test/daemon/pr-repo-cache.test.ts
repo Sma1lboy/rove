@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { makeGhPrViewRunner } from "@sma1lboy/rove-daemon/daemon/pr-gh-runner"
+import { LEGACY_RECHECK_MS, makeGhPrViewRunner } from "@sma1lboy/rove-daemon/daemon/pr-gh-runner"
 import {
   Lru,
   PR_DETAIL_MAX_AGE_MS,
@@ -206,6 +206,28 @@ describe("makeGhPrViewRunner open-PR fast path", () => {
     expect(await run(gh, "a")).toMatchObject({ kind: "pr", view: { number: 5 } })
     expect(calls().filter((c) => c.startsWith("pr list --head"))).toHaveLength(3)
     expect(calls().filter((c) => c.startsWith("api"))).toHaveLength(2)
+  })
+
+  test("a branch with no open PR asks gh pr list again only once its head moves or the recheck is due", async () => {
+    setOpenPrs([], '"e1"')
+    const wt = makeRepo("wt", "git@github.com:org/repo.git")
+    const run = runner()
+    const listed = () => calls().filter((c) => c.startsWith("pr list --head")).length
+    await run(wt, "a")
+    expect(listed()).toBe(1)
+    clock += 60_000
+    expect(await run(wt, "a")).toEqual({ kind: "empty" })
+    expect(listed()).toBe(1)
+    await run(wt, "a", 5, true)
+    expect(listed()).toBe(2)
+    execFileSync("git", ["-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "--allow-empty", "-m", "x"], {
+      cwd: wt,
+    })
+    await run(wt, "a")
+    expect(listed()).toBe(3)
+    clock += LEGACY_RECHECK_MS
+    await run(wt, "a")
+    expect(listed()).toBe(4)
   })
 
   test("the list cache is bounded: an evicted repo refetches without an etag", async () => {

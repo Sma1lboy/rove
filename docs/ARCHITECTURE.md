@@ -305,7 +305,13 @@ so continuously active tasks cannot starve the rest of the fleet. Completion sta
 waiting work without waiting for the next two-second tick.
 
 Per-path timeouts, hard backoff, quiet fingerprints and active-engine cadence still
-apply. A timed-out run retains its global slot until its runner settles, preventing
+apply. A path whose fingerprint (index, HEAD, refs, top-level entries) has not moved
+reruns `git status` only when its quiet interval ends; the interval starts at 60 s and
+doubles with each unchanged result up to 10 min. A path with no fingerprint (not a git
+checkout) follows the same interval. A worktree with a working engine reruns at most
+every 5 s, and once more right after the engine goes idle. So a change appears within
+one 2 s tick when it moves the fingerprint, within 5 s while an engine works, and
+within 10 min for an edit to an already-tracked file made outside any session. A timed-out run retains its global slot until its runner settles, preventing
 an uncooperative runner from allowing extra concurrent work. Subscriber absence
 pauses new starts. Pruning drops queued demand and ignores old in-flight results,
 including when a path is removed and re-added. Stop clears the queue, aborts running

@@ -38,7 +38,12 @@ export type PrViewResult =
   | { kind: "empty" }
   | { kind: "error"; error: PrViewErrorKind }
 
-export type PrViewRunner = (worktreePath: string, branch: string, pinned?: number) => Promise<PrViewResult>
+export type PrViewRunner = (
+  worktreePath: string,
+  branch: string,
+  pinned?: number,
+  pinnedOpen?: boolean,
+) => Promise<PrViewResult>
 
 export type PrUrlRunner = (url: string) => Promise<PrViewResult>
 
@@ -142,7 +147,8 @@ export async function runPrStatusPass(orch: DaemonOrchestrator, opts: PrStatusPa
     try {
       const prev =
         extraName === undefined ? task.prStatus : task.extraRepos?.find((e) => e.name === extraName)?.prStatus
-      const result = await opts.run(repo.worktreePath ?? "", repo.branch, prev?.number)
+      const pinnedOpen = prev !== undefined && prev.lifecycle !== "merged" && prev.lifecycle !== "closed"
+      const result = await opts.run(repo.worktreePath ?? "", repo.branch, prev?.number, pinnedOpen)
       if (result.kind === "error") {
         logOncePerChange(
           `pr-poll:${key}`,

@@ -25,6 +25,8 @@ function task(over: Omit<Partial<Task>, "id"> & { id: string }): Task {
 }
 
 const FAST = { timeoutMs: 1_000, slowRetryMs: 1_000, minIntervalMs: 0, durationFactor: 0 }
+let moves = 0
+const alwaysMoved = () => `move-${++moves}`
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))
@@ -41,6 +43,7 @@ function harness(initialTasks: Task[], counts: Record<string, WorktreeChanges>) 
   const collector = new WorktreeChangesCollector({ listTasks: () => tasks }, bus, {
     cadence: FAST,
     publishDelayMs: 0,
+    probe: alwaysMoved,
     run: async (worktreePath) => {
       runs.push(worktreePath)
       const value = counts[worktreePath]
@@ -218,6 +221,7 @@ describe("the behind-base count", () => {
       {
         cadence: FAST,
         publishDelayMs: 0,
+        probe: alwaysMoved,
         run: async (_path, _signal, baseRef) => {
           seenBaseRefs.push(baseRef)
           return { added: 1, deleted: 0, behind }

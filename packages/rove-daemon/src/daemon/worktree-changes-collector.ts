@@ -25,6 +25,8 @@ export const WORKTREE_CHANGES_TIMEOUT_MS = 4_000
 export const WORKTREE_CHANGES_SLOW_RETRY_MS = 60_000
 export const WORKTREE_CHANGES_MIN_INTERVAL_MS = 1_500
 export const WORKTREE_CHANGES_QUIET_INTERVAL_MS = 60_000
+export const WORKTREE_CHANGES_QUIET_MAX_MS = 10 * 60_000
+export const WORKTREE_CHANGES_BUSY_INTERVAL_MS = 5_000
 
 export interface TaskLister {
   listTasks(): readonly Task[]
@@ -54,6 +56,9 @@ interface CollectorEntry extends PollScheduleState {
   value?: WorktreeChanges | typeof UNREADABLE
   probe?: string | null
   quietUntil?: number
+  quietMs?: number
+  startedAt?: number
+  wasBusy?: boolean
 }
 
 export interface WorktreeChangesCollectorOptions {
@@ -63,6 +68,8 @@ export interface WorktreeChangesCollectorOptions {
   readonly hasSubscribers?: () => boolean
   readonly activeTaskIds?: () => Iterable<string>
   readonly quietIntervalMs?: number
+  readonly quietMaxMs?: number
+  readonly busyIntervalMs?: number
   readonly probe?: (worktreePath: string, baseRef?: string) => string | null
 }
 
@@ -162,9 +169,13 @@ export class WorktreeChangesCollector {
     }
     const now = Date.now()
     const probe = (this.options.probe ?? worktreeFingerprint)(worktreePath, baseRef)
-    const quietUntil = entry.quietUntil ?? 0
-    if (!busy && probe !== null && probe === entry.probe && now < quietUntil) return
     const quietIntervalMs = this.options.quietIntervalMs ?? WORKTREE_CHANGES_QUIET_INTERVAL_MS
+    const moved = probe !== entry.probe || (entry.wasBusy === true && !busy)
+    if (!moved) {
+      const busyMs = this.options.busyIntervalMs ?? WORKTREE_CHANGES_BUSY_INTERVAL_MS
+      if (busy ? now < (entry.startedAt ?? 0) + busyMs : now < (entry.quietUntil ?? 0)) return
+    }
+    if (moved || busy) entry.quietMs = quietIntervalMs
     const cadence = this.options.cadence ?? {
       timeoutMs: WORKTREE_CHANGES_TIMEOUT_MS,
       slowRetryMs: WORKTREE_CHANGES_SLOW_RETRY_MS,
@@ -176,7 +187,9 @@ export class WorktreeChangesCollector {
       cadence,
       (signal) => {
         entry.probe = probe
-        entry.quietUntil = Date.now() + quietIntervalMs
+        entry.wasBusy = busy
+        entry.startedAt = Date.now()
+        entry.quietUntil = entry.startedAt + (entry.quietMs ?? quietIntervalMs)
         this.active++
         this.activePaths.add(worktreePath)
         const controller = new AbortController()
@@ -198,15 +211,16 @@ export class WorktreeChangesCollector {
       (value) => {
         if (this.stopped) return
         if (this.entries.get(worktreePath) !== entry) return
-        if (value === UNREADABLE && entry.value !== undefined && entry.value !== UNREADABLE) return
-        if (entry.value === value) return
-        if (
-          entry.value &&
-          entry.value !== UNREADABLE &&
-          value !== UNREADABLE &&
-          sameWorktreeChanges(entry.value, value)
-        )
-          return
+        const unchanged =
+          entry.value === value ||
+          (value === UNREADABLE && entry.value !== undefined) ||
+          (entry.value !== undefined &&
+            entry.value !== UNREADABLE &&
+            value !== UNREADABLE &&
+            sameWorktreeChanges(entry.value, value))
+        const maxMs = this.options.quietMaxMs ?? WORKTREE_CHANGES_QUIET_MAX_MS
+        entry.quietMs = unchanged ? Math.min((entry.quietMs ?? quietIntervalMs) * 2, maxMs) : quietIntervalMs
+        if (unchanged) return
         entry.value = value
         this.publish()
       },

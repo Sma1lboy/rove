@@ -30,7 +30,8 @@ export function sessionPrJobs(
 ): Array<() => Promise<string | undefined>> {
   const jobs: Array<() => Promise<string | undefined>> = []
   for (const task of tasks) {
-    for (const { url } of pollableSessionPrs(task)) {
+    for (const { url, status } of pollableSessionPrs(task)) {
+      if (status?.lifecycle === "merged") continue
       const entry = ctx.schedule.get(sessionPrKey(task.id, url))
       if (entry && ctx.now < entry.nextAllowedAt) continue
       jobs.push(() => pollSessionPr(orch, task.id, url, entry?.failures ?? 0, ctx))

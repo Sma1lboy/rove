@@ -16,8 +16,11 @@ import {
 } from "./pr-repo-cache.ts"
 import type { GhPrView, PrUrlRunner, PrViewResult, PrViewRunner } from "./pr-status-collector.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
+import { readHeadSha, resolveGitDirs } from "./worktree-probe.ts"
 
 export const PR_VIEW_TIMEOUT_MS = 10_000
+export const SLUG_TTL_MS = 10 * 60_000
+export const LEGACY_RECHECK_MS = 30 * 60_000
 
 const PR_STATE_RANK: Record<string, number> = { OPEN: 2, MERGED: 1, CLOSED: 1 }
 
@@ -130,9 +133,10 @@ function makeOpenPrFastPath(
   classify: GhFailureClassifier,
   viewFields: string,
   opts: PrViewRunnerOptions,
-): (worktreePath: string, branch: string) => Promise<PrViewResult | undefined> {
+): (worktreePath: string, branch: string) => Promise<PrViewResult | null | undefined> {
   const now = opts.now ?? Date.now
   const lists = new Lru<string, OpenListEntry>(opts.cacheMax ?? PR_CACHE_MAX)
+  const slugs = new Lru<string, { slug: string | undefined; at: number }>(opts.cacheMax ?? PR_CACHE_MAX)
   const details = new Lru<string, PrDetailEntry>(opts.cacheMax ?? PR_CACHE_MAX)
   const inflight = new Map<string, Promise<OpenListEntry | undefined>>()
 
@@ -179,14 +183,23 @@ function makeOpenPrFastPath(
     return { kind: "pr", view }
   }
 
-  return async (worktreePath, branch) => {
+  const repoSlug = async (worktreePath: string): Promise<string | undefined> => {
+    const hit = slugs.get(worktreePath)
+    if (hit && now() - hit.at < SLUG_TTL_MS) return hit.slug
     const slug = githubRepoFromRemotes(
       (await gitOut(worktreePath, ["config", "--get-regexp", "^remote\\..*\\.(url|gh-resolved)$"])) ?? "",
     )
+    slugs.set(worktreePath, { slug, at: now() })
+    return slug
+  }
+
+  return async (worktreePath, branch) => {
+    const slug = await repoSlug(worktreePath)
     if (!slug) return undefined
     const list = await openList(slug, worktreePath)
-    const pr = list?.prs.find((p) => p.headRef === branch)
-    return pr ? detail(pr) : undefined
+    if (!list) return undefined
+    const pr = list.prs.find((p) => p.headRef === branch)
+    return pr ? detail(pr) : null
   }
 }
 
@@ -195,10 +208,24 @@ export function makeGhPrViewRunner(
   viewFields: string,
   opts: PrViewRunnerOptions = {},
 ): PrViewRunner {
+  const now = opts.now ?? Date.now
   const fast = makeOpenPrFastPath(classify, viewFields, opts)
   const legacy = makeLegacyGhPrViewRunner(classify, viewFields)
-  return async (worktreePath, branch, pinned) =>
-    (await fast(worktreePath, branch).catch(() => undefined)) ?? legacy(worktreePath, branch, pinned)
+  const lastLegacy = new Lru<string, { head: string | null; at: number }>(opts.cacheMax ?? PR_CACHE_MAX)
+  return async (worktreePath, branch, pinned, pinnedOpen) => {
+    const open = await fast(worktreePath, branch).catch(() => undefined)
+    if (open) return open
+    const key = `${worktreePath}\0${branch}`
+    const dirs = resolveGitDirs(worktreePath)
+    const head = dirs ? readHeadSha(dirs) : null
+    const last = lastLegacy.get(key)
+    if (open === null && !pinnedOpen && last && last.head === head && now() - last.at < LEGACY_RECHECK_MS) {
+      return { kind: "empty" }
+    }
+    const result = await legacy(worktreePath, branch, pinned)
+    if (result.kind !== "error") lastLegacy.set(key, { head, at: now() })
+    return result
+  }
 }
 
 function makeLegacyGhPrViewRunner(classify: GhFailureClassifier, viewFields: string): PrViewRunner {
