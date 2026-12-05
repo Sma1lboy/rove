@@ -30,7 +30,7 @@ export function installedSpawnHelpers(): SpawnHelper[] {
 
 export function spawnHelperDoctorLines(helpers: readonly SpawnHelper[]): { lines: string[]; broken: string[] } {
   const broken = helpers.filter((helper) => !helper.executable).map((helper) => helper.path)
-  if (helpers.length === 0) return { lines: ["node-pty: ? no darwin spawn-helper found next to node-pty"], broken }
+  if (helpers.length === 0) return { lines: [], broken }
   if (broken.length === 0) return { lines: [`node-pty: ✓ spawn-helper executable (${helpers.length} arch)`], broken }
   return {
     lines: [

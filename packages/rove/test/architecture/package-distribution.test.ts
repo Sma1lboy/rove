@@ -88,15 +88,22 @@ describe("Rove package distribution", () => {
     expect(root.scripts.build).toMatch(/^bun --filter @sma1lboy\/rove-plugin-sdk build && /)
   })
 
-  test("the published package declares node-pty even though rove's own source never imports it", () => {
+  test("the published package pulls node-pty in through the Windows-only wrapper, never directly", () => {
     const pkg = json<{ dependencies: Record<string, string>; optionalDependencies?: Record<string, string> }>(
       "packages/rove/package.json",
     )
     const knip = json<{ ignoreDependencies?: string[] }>("packages/rove/knip.json")
 
-    expect(pkg.optionalDependencies?.["node-pty"]).toBeDefined()
+    const wrapper = json<{ version: string; os: string[]; dependencies: Record<string, string> }>(
+      "packages/rove-pty-win32/package.json",
+    )
+
+    expect(pkg.optionalDependencies?.["@sma1lboy/rove-pty-win32"]).toBe(wrapper.version)
+    expect(pkg.optionalDependencies?.["node-pty"]).toBeUndefined()
     expect(pkg.dependencies["node-pty"]).toBeUndefined()
-    expect(knip.ignoreDependencies).toContain("node-pty")
+    expect(wrapper.os).toEqual(["win32"])
+    expect(wrapper.dependencies["node-pty"]).toBe(wrapper.version)
+    expect(knip.ignoreDependencies).toContain("@sma1lboy/rove-pty-win32")
   })
 
   test("daemon typechecking does not rely on the renamed package's hoisted dependencies", () => {
