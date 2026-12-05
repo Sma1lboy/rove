@@ -1,7 +1,6 @@
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { bridgeScriptUrl, relayed } from "../relay-transport.ts"
 import { type Store, createStore } from "../store.ts"
-import { type Captions, captionsGone, startCaptions } from "./captions.ts"
 
 const WORKLET_URL = "/dictation-worklet.js"
 
@@ -44,7 +43,6 @@ export interface DictationScope {
 
 const LIVE_MS = 1000
 const MIC_WAIT_MS = 5000
-const CAPTION_GRACE_MS = 1500
 
 export class Downsampler {
   private emitted = 0
@@ -142,9 +140,6 @@ export class Dictation {
   private session = 0
   private live: LiveTake | null = null
   private liveTimer: number | null = null
-  private captions: Captions | null = null
-  private captioned = false
-  private nativeText = ""
 
   constructor(
     private readonly client: BridgeClient,
@@ -165,11 +160,6 @@ export class Dictation {
     this.live = null
     this.view.set({ ...IDLE, phase: "recording" })
     try {
-      const holding = captionsGone()
-      if (holding) {
-        await holding
-        if (session !== this.session) return null
-      }
       const waiting = window.setTimeout(() => {
         if (session !== this.session) return
         this.release()
@@ -212,10 +202,6 @@ export class Dictation {
       this.timer = window.setInterval(() => {
         this.view.set({ ...this.view.get(), seconds: (Date.now() - started) / 1000, level: this.recent })
         this.recent = 0
-        if (this.captions && this.captioned && Date.now() - started > CAPTION_GRACE_MS && this.peak < SILENCE_LEVEL) {
-          this.captions.stop(true)
-          this.captions = null
-        }
       }, 100)
       this.capTimer = window.setTimeout(() => void this.stop(), MAX_SECONDS * 1000)
       if (live) {
@@ -228,19 +214,6 @@ export class Dictation {
           dead: false,
         }
         this.liveTimer = window.setInterval(() => void this.pump(false), LIVE_MS)
-        this.captioned = false
-        this.nativeText = ""
-        this.captions = startCaptions(
-          (text) => {
-            this.captioned = true
-            this.nativeText = text
-            const view = this.view.get()
-            if (view.phase === "recording") this.view.set({ ...view, partial: text })
-          },
-          () => {
-            this.captions = null
-          },
-        )
       }
       return null
     } catch (err) {
@@ -272,8 +245,7 @@ export class Dictation {
       const reply = await request
       if (final) return reply
       const view = this.view.get()
-      const native = this.captions !== null && this.captioned
-      if (this.live === live && !native && view.phase === "recording" && typeof reply.partial === "string") {
+      if (this.live === live && view.phase === "recording" && typeof reply.partial === "string") {
         this.view.set({ ...view, partial: reply.partial })
       }
     } catch {
@@ -288,7 +260,6 @@ export class Dictation {
     if (this.view.get().phase !== "recording") return null
     const rate = this.context?.sampleRate ?? TARGET_RATE
     const chunks = this.chunks
-    const heard = this.nativeText.trim()
     this.view.set({ ...this.view.get(), phase: "transcribing", level: 0 })
     this.release()
     const wav = toWav(chunks, rate)
@@ -296,7 +267,6 @@ export class Dictation {
     if (seconds < 0.3 || this.peak < SILENCE_LEVEL) {
       this.live = null
       this.view.set(IDLE)
-      if (heard) return { text: heard, seconds, ms: 0 }
       return { text: "", seconds, ms: 0, reason: "silent" }
     }
     try {
@@ -387,8 +357,6 @@ export class Dictation {
     this.timer = null
     this.capTimer = null
     this.liveTimer = null
-    this.captions?.stop()
-    this.captions = null
     this.node?.port.close()
     this.node = null
     for (const track of this.stream?.getTracks() ?? []) track.stop()
