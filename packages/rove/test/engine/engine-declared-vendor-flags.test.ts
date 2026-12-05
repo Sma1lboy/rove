@@ -18,12 +18,12 @@ vi.mock("@sma1lboy/rove-core/lib/invocation.ts", async (importOriginal) => {
   return { ...actual, roveCliInvocation: () => ["bun", ...actual.roveCliInvocation().slice(1)] }
 })
 
-vi.mock("@sma1lboy/rove-core/engine/registry.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/registry.ts")>()
+vi.mock("@sma1lboy/rove-core/engine/engine-spec.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/engine-spec.ts")>()
   return {
     ...actual,
-    engineEntry: (vendor: string) => {
-      const entry = actual.engineEntry(vendor)
+    engineSpec: (vendor: string) => {
+      const entry = actual.engineSpec(vendor)
       if (vendor === "fakeengine") {
         return {
           ...entry,

@@ -1,6 +1,6 @@
 import { discoverSessionId, engineSessionExists } from "@/engine/session-discovery"
 import { deriveTitleFromSessionId } from "@/monitor/auto-title"
-import { protocolEntry } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { engineSessionIdFromTitle } from "@sma1lboy/rove-core/engine/registry.ts"
 import {
   type EngineTab,
@@ -42,7 +42,7 @@ export function useTabHydration(rehydrated: boolean, io: TabLifecycleIO): boolea
             const exists = await engineSessionExists(vendor, worktree, tab.sessionId)
             if (cancelled) return
             io.update(setTabSpawned(io.stateRef.current, tab.id, exists))
-            if (exists || protocolEntry(vendor).sessionIdentity?.pinFlag) continue
+            if (exists || protocolSpec(vendor).sessionIdentity?.pinFlag) continue
           }
           const found = await discoverSessionId(vendor, worktree, claimedIds(io))
           if (cancelled) return

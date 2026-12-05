@@ -1,4 +1,4 @@
-import { protocolEntry } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { screenErrorLine } from "@sma1lboy/rove-core/engine/screen-state.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -64,7 +64,7 @@ export async function engineScreenError(
   task: SerializedTask,
   opts: { readonly last?: boolean } = {},
 ): Promise<string | undefined> {
-  const pattern = protocolEntry(task.vendor as VendorId | undefined).errorLine
+  const pattern = protocolSpec(task.vendor as VendorId | undefined).errorLine
   if (!pattern) return undefined
   try {
     const alias = task.ptyAlias

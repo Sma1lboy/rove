@@ -3,7 +3,6 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { PassThrough } from "node:stream"
 import {
-  ACP_ENGINE_ENTRY,
   ACP_PROTOCOL,
   ensureAcpBridgeWrapped,
   insertAcpBridgeFlags,
@@ -27,6 +26,7 @@ import {
   parseAcpJsonl,
 } from "@sma1lboy/rove-core/engine/acp-local/normalize.ts"
 import { extractAcpToolOutput } from "@sma1lboy/rove-core/engine/acp-local/protocol.ts"
+import { ACP_ENGINE_ENTRY } from "@sma1lboy/rove-core/engine/builtin-engines.ts"
 import { clearPluginEngines, isContribEngine } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
 import {
   ENGINE_PROTOCOLS,

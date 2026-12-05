@@ -1,5 +1,5 @@
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { protocolEntry } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { screenErrorLine } from "@sma1lboy/rove-core/engine/screen-state.ts"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { FakeClient, openedTab, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
@@ -103,7 +103,7 @@ describe("send says what it pasted into", () => {
 })
 
 describe("codex's screen error row", () => {
-  const errorLine = protocolEntry("codex").errorLine as RegExp
+  const errorLine = protocolSpec("codex").errorLine as RegExp
   const footer = ["", "› Ask Codex to do anything", "", "  ? for shortcuts            100% context left"]
 
   it("is found at the bottom of the screen", () => {

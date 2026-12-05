@@ -134,3 +134,22 @@ export function focusLeaf<T>(state: SplitState<T>, id: string): SplitState<T> {
   if (!leaves(state.root).some((l) => l.id === id)) return state
   return state.activeLeafId === id ? state : { ...state, activeLeafId: id }
 }
+
+export type PersistedSplit = SplitState<readonly string[] | null>
+
+export function hasEngineLeaf(tree: PersistedSplit | null | undefined): boolean {
+  return !tree || leaves(tree.root).some((l) => l.id === "leaf-1")
+}
+
+export function isTabSplit(tree: PersistedSplit | null | undefined): boolean {
+  return tree ? leaves(tree.root).length > 1 : false
+}
+
+export function collapseSplit(next: PersistedSplit): PersistedSplit | null {
+  const ls = leaves(next.root)
+  return ls.length === 1 && ls[0]?.id === "leaf-1" ? null : next
+}
+
+export function splitLeafPtyKey(tabKey: string, leafId: string): string {
+  return leafId === "leaf-1" ? tabKey : `${tabKey}::${leafId}`
+}

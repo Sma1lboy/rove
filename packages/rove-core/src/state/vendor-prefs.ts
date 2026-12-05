@@ -1,4 +1,4 @@
-import { isContribEngine } from "../engine/contrib-engines.ts"
+import { isContribEngine } from "../engine/engine-spec.ts"
 import { DEFAULT_TASK_VENDOR } from "../types/task.ts"
 import { BUILTIN_VENDORS, type VendorId, isBuiltinVendor } from "../types/vendor.ts"
 import { getCustomEngineIds, getDisabledEngineIds, getPersistedString, setPersistedString } from "./repos.ts"

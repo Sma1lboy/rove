@@ -10,7 +10,7 @@ import { SHELL_SESSION_MARK } from "@sma1lboy/rove-daemon/daemon/pty-shell-sessi
 import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree"
 import { readFieldNotes } from "../state/field-notes.ts"
 import { type PromptDeliveryIntent, resolveEngineLaunchInit } from "../state/repo-init.ts"
-import { protocolEntry, sessionProtocol } from "./engine-presets.ts"
+import { protocolSpec, sessionProtocol } from "./engine-presets.ts"
 import { exposedRepos, multiRepoNote, repoEnv } from "./multi-repo-launch.ts"
 import { prepareEngineProfileEnv } from "./profiles.ts"
 import { tmuxShimEnabled, tmuxShimExports } from "./tmux-shim-env.ts"
@@ -199,9 +199,9 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
   const repos = exposedRepos(input.task.repos)
   if (repos) {
     const extraDirs = repos.filter((r) => !r.primary).map((r) => r.worktreePath)
-    argv = protocolEntry(input.task.vendor).addDirArgv?.(argv, extraDirs) ?? argv
+    argv = protocolSpec(input.task.vendor).addDirArgv?.(argv, extraDirs) ?? argv
   }
-  const protocol = protocolEntry(input.task.vendor)
+  const protocol = protocolSpec(input.task.vendor)
   const remote = (input.isRemoteWorkspace ?? isRemoteWorkspace)(input.worktreePath)
   if (remote) argv = protocol.remoteWorkspace?.argv(argv, input.worktreePath) ?? argv
   const delivery = input.firstMessageDelivery ?? protocol.firstMessageDelivery ?? "argv"
@@ -223,13 +223,13 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
   })
   const taskId = quoteShellArg(input.task.id)
   const tabId = quoteShellArg(input.tabId ?? "tab-1")
-  const imageEnv = input.inlineImages ? protocolEntry(input.task.vendor).capabilities?.inlineImageEnv : undefined
+  const imageEnv = input.inlineImages ? protocolSpec(input.task.vendor).capabilities?.inlineImageEnv : undefined
   const imageExports = Object.entries(imageEnv ?? {}).map(([name, value]) => ` ${name}=${quoteShellArg(value)}`)
   const profileEnv = input.task.profile
     ? prepareEngineProfileEnv(sessionProtocol(input.task.vendor), input.task.profile)
     : undefined
   const profileExports = Object.entries(profileEnv ?? {}).map(([name, value]) => ` ${name}=${quoteShellArg(value)}`)
-  const gatewayEnv = input.gateway ? protocolEntry(input.task.vendor).gatewayEnv?.(input.gateway) : undefined
+  const gatewayEnv = input.gateway ? protocolSpec(input.task.vendor).gatewayEnv?.(input.gateway) : undefined
   const gatewayExports = Object.entries(gatewayEnv ?? {}).map(([name, value]) => ` ${name}=${quoteShellArg(value)}`)
   const repoExports = (repos ? repoEnv(repos) : []).map(([name, value]) => ` ${name}=${quoteShellArg(value)}`)
   const rxExport = remote ? ` PATH=${quoteShellArg(remoteBinDir(input.worktreePath))}:"$PATH"` : ""

@@ -1,12 +1,11 @@
 import { stripEngineStatusPrefix } from "@sma1lboy/rove-core/engine/registry.ts"
+import { tabTitle, tabTitleStable } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import {
   type TabsState,
   type TerminalTab,
   initialTabs,
   setTabLastTitle,
   setTabLiveVendor,
-  tabTitle,
-  tabTitleStable,
 } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { describe, expect, it } from "vitest"

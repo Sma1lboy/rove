@@ -1,13 +1,13 @@
 import { BUILTIN_VENDORS, type VendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import { GENERIC_PROTOCOL, getEngineProtocol, resolveCommandProtocol } from "./engine-presets.ts"
-import { engineEntry } from "./registry.ts"
+import { engineSpec } from "./engine-spec.ts"
 
 export function sniffProtocolFromTitle(title: string | null | undefined): VendorId | null {
   const trimmed = title?.trim()
   if (!trimmed) return null
   const owners = new Map<string, VendorId[]>()
   for (const vendor of BUILTIN_VENDORS) {
-    for (const glyph of engineEntry(vendor).terminalTitle?.statusPrefixes ?? []) {
+    for (const glyph of engineSpec(vendor).terminalTitle?.statusPrefixes ?? []) {
       owners.set(glyph, [...(owners.get(glyph) ?? []), vendor])
     }
   }
@@ -23,6 +23,7 @@ export function sniffProtocolFromTitle(title: string | null | undefined): Vendor
 
 export async function sniffProtocolFromSessions(worktree: string | undefined): Promise<VendorId | null> {
   if (!worktree) return null
+  const { engineEntry } = await import("./registry.ts")
   const found: VendorId[] = []
   for (const vendor of BUILTIN_VENDORS) {
     try {

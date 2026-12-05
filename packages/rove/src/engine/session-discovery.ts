@@ -1,4 +1,4 @@
-import { protocolEntry } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { pickUnclaimedSessionId } from "@sma1lboy/rove-core/engine/session-identity.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 

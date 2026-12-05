@@ -1,34 +1,17 @@
-import { sniffProtocolFromTitle } from "@sma1lboy/rove-core/engine/protocol-sniff.ts"
 import {
-  engineEntry,
+  engineSpec,
   engineStatusPrefixes,
   isEnginePlaceholderTitle,
   stripEngineStatusPrefix,
-} from "@sma1lboy/rove-core/engine/registry.ts"
+} from "@sma1lboy/rove-core/engine/engine-spec.ts"
+import { sniffProtocolFromTitle } from "@sma1lboy/rove-core/engine/protocol-sniff.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { pathLeaf } from "@sma1lboy/rove-core/lib/path-helpers.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { type SplitState, leaves } from "./split-core"
+import { leaves } from "./split-core"
 import type { TerminalTab } from "./terminal-tabs-core"
 
-export type PersistedSplit = SplitState<readonly string[] | null>
-
-export function hasEngineLeaf(tree: PersistedSplit | null | undefined): boolean {
-  return !tree || leaves(tree.root).some((l) => l.id === "leaf-1")
-}
-
-export function isTabSplit(tree: PersistedSplit | null | undefined): boolean {
-  return tree ? leaves(tree.root).length > 1 : false
-}
-
-export function collapseSplit(next: PersistedSplit): PersistedSplit | null {
-  const ls = leaves(next.root)
-  return ls.length === 1 && ls[0]?.id === "leaf-1" ? null : next
-}
-
-export function splitLeafPtyKey(tabKey: string, leafId: string): string {
-  return leafId === "leaf-1" ? tabKey : `${tabKey}::${leafId}`
-}
+export { type PersistedSplit, collapseSplit, hasEngineLeaf, isTabSplit, splitLeafPtyKey } from "./split-core"
 
 const SHELL_LEAF_NAME = "shell"
 
@@ -63,7 +46,7 @@ export function splitLeafNames(
 }
 
 const engineLeafName = (vendor: VendorId | undefined): string | undefined =>
-  vendor ? engineEntry(vendor).defaultCommand[0] : undefined
+  vendor ? engineSpec(vendor).defaultCommand[0] : undefined
 
 export function meaningfulAutoTitle(autoTitle: string | null | undefined): string | null {
   const trimmed = (autoTitle ?? "").trim()
@@ -103,7 +86,7 @@ export function tabTitleStable(
     (tab.kind === "engine" ? (tab.vendor ?? taskVendor) : undefined) ??
     undefined
   const named = vendor ? stableRecordedTitle(source, vendor) : (source ?? null)
-  if (!vendor || engineEntry(vendor).terminalTitle?.ownsStatus !== true) {
+  if (!vendor || engineSpec(vendor).terminalTitle?.ownsStatus !== true) {
     return tabTitle(
       { ...tab, ...(vendor ? { kind: "engine", vendor } : {}), lastTitle: named } as TerminalTab,
       taskVendor,
@@ -119,7 +102,7 @@ export function conversationTitle(tab: TerminalTab, taskVendor: VendorId, liveTi
   const vendor = titleVendor(tab, taskVendor, source)
   const named = stableRecordedTitle(source, vendor)
   if (!named) return null
-  const entry = engineEntry(vendor)
+  const entry = engineSpec(vendor)
   const generic = [entry.displayName, entry.defaultCommand[0]].map((name) => name?.toLowerCase())
   const lowered = named.toLowerCase()
   return generic.includes(lowered) || generic.includes(lowered.replace(/ (code|cli)$/, "")) ? null : named
@@ -144,7 +127,7 @@ export function tabTitle(tab: TerminalTab, taskVendor: VendorId, liveName?: stri
   if (auto) return auto
   const name =
     tab.kind === "engine"
-      ? (engineEntry(tab.vendor ?? taskVendor).defaultCommand[0] ?? SHELL_LEAF_NAME)
+      ? (engineSpec(tab.vendor ?? taskVendor).defaultCommand[0] ?? SHELL_LEAF_NAME)
       : SHELL_LEAF_NAME
   return `${name} ${tab.ordinal}`
 }
@@ -156,6 +139,6 @@ export function visibleNativeStatus(
   liveName?: string | null,
 ): boolean {
   if (!vendor || !liveName) return false
-  if (engineEntry(vendor).terminalTitle?.ownsStatus !== true) return false
+  if (engineSpec(vendor).terminalTitle?.ownsStatus !== true) return false
   return tabTitle(tab, taskVendor, liveName) === `${liveName} ${tab.ordinal}`
 }

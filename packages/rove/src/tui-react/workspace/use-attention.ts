@@ -1,7 +1,7 @@
 import type { AttentionInboxItem, TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { sidebarProjectLabel } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import { attentionEdges, attentionKindFor } from "@sma1lboy/rove-core/lib/notify-state.ts"
-import { tabTitleStable } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
+import { tabTitleStable } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import { DEFAULT_TASK_VENDOR, type Task } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect, useRef } from "react"
 import type { KVContext } from "../context/kv"

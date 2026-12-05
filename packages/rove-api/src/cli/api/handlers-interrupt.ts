@@ -1,6 +1,6 @@
+import { getCapabilities } from "@sma1lboy/rove-core/engine/engine-spec.ts"
 import { openHostedSessionHost } from "@sma1lboy/rove-core/engine/hosted-session.ts"
 import { findHostedEngineKey, listHostedSessions } from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import { getCapabilities } from "@sma1lboy/rove-core/engine/registry.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"

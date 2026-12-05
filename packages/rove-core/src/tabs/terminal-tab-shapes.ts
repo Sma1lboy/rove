@@ -1,5 +1,5 @@
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { PersistedSplit } from "./terminal-tab-split"
+import type { PersistedSplit } from "./split-core"
 
 interface TabBase {
   readonly id: string

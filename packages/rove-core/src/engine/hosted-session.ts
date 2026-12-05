@@ -15,8 +15,8 @@ import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
 import type { TerminalDefaultColors } from "@sma1lboy/rove-daemon/daemon/terminal-colors"
 import { readPersistedTerminalDefaultColors } from "../theme/terminal-colors.ts"
 import { withDeliveryLock } from "./delivery-lock.ts"
+import { engineSpec } from "./engine-spec.ts"
 import { PASTE_READY_POLL_MS, PASTE_READY_TIMEOUT_MS, bracketedPasteActive, encodePaste } from "./paste-readiness.ts"
-import { engineEntry } from "./registry.ts"
 import type { EngineSessionLaunch } from "./session-launch.ts"
 
 export interface HostedSessionRpc {
@@ -103,7 +103,7 @@ function commandHasEngineWord(command: readonly string[], engineBin: string): bo
 
 function builtinEngineBins(): string[] {
   return BUILTIN_VENDORS.flatMap((vendor) => {
-    const entry = engineEntry(vendor)
+    const entry = engineSpec(vendor)
     return [entry.defaultCommand[0], ...(entry.processNames ?? [])]
   }).filter((bin): bin is string => Boolean(bin))
 }
@@ -228,7 +228,7 @@ export async function writeHostedPrompt(
   opts?: { readonly ready?: boolean; readonly vendor?: VendorId | null },
 ): Promise<{ readonly bytes: number }> {
   const bracketed = opts?.ready ?? (await awaitPasteReady(rpc, key))
-  const capabilities = opts?.vendor ? engineEntry(opts.vendor).capabilities : undefined
+  const capabilities = opts?.vendor ? engineSpec(opts.vendor).capabilities : undefined
   const prepared = capabilities?.preparePromptSubmission?.(prompt)
   const data = encodePaste(prepared ?? prompt, bracketed)
   await withDeliveryLock(key, async () => {

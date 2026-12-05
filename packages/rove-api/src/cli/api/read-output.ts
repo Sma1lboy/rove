@@ -1,6 +1,10 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { protocolEntry, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { type EngineHistoryReader, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
+import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import {
+  type EngineHistoryReader,
+  protocolEntry,
+  supportsStructuredHistory,
+} from "@sma1lboy/rove-core/engine/registry.ts"
 import { readTabsSnapshot, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"

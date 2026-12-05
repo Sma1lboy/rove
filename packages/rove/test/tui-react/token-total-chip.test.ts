@@ -4,14 +4,14 @@ import { describe, expect, test, vi } from "vitest"
 
 vi.mock("@sma1lboy/rove-core/engine/registry.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/registry.ts")>()
-  return { ...actual, engineEntry: vi.fn(actual.engineEntry) }
+  return { ...actual, protocolEntry: vi.fn(actual.protocolEntry) }
 })
 
 async function narrow(snapshot: EngineUsageSnapshot | undefined) {
-  const { engineEntry } = await import("@sma1lboy/rove-core/engine/registry.ts")
-  vi.mocked(engineEntry).mockReturnValueOnce({
+  const { protocolEntry } = await import("@sma1lboy/rove-core/engine/registry.ts")
+  vi.mocked(protocolEntry).mockReturnValueOnce({
     history: { readUsageSnapshot: async () => snapshot },
-  } as unknown as ReturnType<typeof engineEntry>)
+  } as unknown as ReturnType<typeof protocolEntry>)
   return await daemonRuntime.readEngineContextUsage("claude", "session-1")
 }
 

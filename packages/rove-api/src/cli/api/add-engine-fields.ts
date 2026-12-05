@@ -7,7 +7,7 @@ import {
   readAutoRoutingTable,
   tierBlock,
 } from "@sma1lboy/rove-core/engine/auto-routing.ts"
-import { protocolEntry, resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { protocolSpec, resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { DEFAULT_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import {
@@ -187,7 +187,7 @@ export function profileFor(ctx: VerbContext, engines: readonly VendorId[]): stri
 export function foreignModelWarnings(engines: readonly VendorId[], model: string | undefined): string[] {
   if (!model) return []
   return [...new Set(engines)]
-    .filter((engine) => protocolEntry(engine).foreignModel?.(model))
+    .filter((engine) => protocolSpec(engine).foreignModel?.(model))
     .map(
       (engine) =>
         `engine ${engine} is unlikely to run model ${JSON.stringify(model)} — that spelling belongs to another vendor; \`engine-list\` shows ${engine}'s models`,

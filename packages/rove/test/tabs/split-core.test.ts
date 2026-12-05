@@ -12,12 +12,8 @@ import {
   splitActive,
   splitFits,
 } from "@sma1lboy/rove-core/tabs/split-core.ts"
-import {
-  type EngineTab,
-  splitLeafNames,
-  splitLeafPtyKey,
-  tabTitle,
-} from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
+import { splitLeafNames, tabTitle } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
+import { type EngineTab, splitLeafPtyKey } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { describe, expect, it } from "vitest"
 
 const MAIN = null

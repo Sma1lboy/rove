@@ -5,8 +5,8 @@ import { terminalTabsKey } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { PtySessionExit } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { type SharedTabs, type TabOp, diffTabs } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
+import { splitLeafPtyKey } from "./split-core.ts"
 import { type WireSplit, wireSplit } from "./split-wire.ts"
-import { splitLeafPtyKey } from "./terminal-tab-split.ts"
 import {
   type TabsState,
   type TerminalTab,

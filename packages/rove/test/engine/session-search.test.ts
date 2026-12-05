@@ -14,9 +14,11 @@ vi.mock("@sma1lboy/rove-core/tabs/tab-snapshot.ts", () => ({
     tabs: (fake.tabs.get(taskId) ?? []).map((sessionId) => ({ id: `tab-${sessionId}`, kind: "engine", sessionId })),
   }),
 }))
-vi.mock("@sma1lboy/rove-core/engine/registry.ts", () => ({ supportsStructuredHistory: () => true }))
 vi.mock("@sma1lboy/rove-core/engine/engine-presets.ts", () => ({
   sessionProtocol: (v: string) => v,
+}))
+vi.mock("@sma1lboy/rove-core/engine/registry.ts", () => ({
+  supportsStructuredHistory: () => true,
   protocolEntry: () => ({
     history: {
       listSessionIdsForWorktree: async () => [],

@@ -1,5 +1,5 @@
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { engineCanFork, getEngineProtocol, protocolEntry } from "./engine-presets"
+import { engineCanFork, getEngineProtocol } from "./engine-presets"
 import { engineDisplayName } from "./interactive-command"
 import { buildHandoffPrompt, handoffContext } from "./session-handoff"
 
@@ -44,6 +44,7 @@ export async function planWorktreeHandoff(
 ): Promise<ChatForkPlan> {
   const sessionId = await forkSourceSessionId(active, source, worktree)
   if (!sessionId) return { kind: "no-session" }
+  const { protocolEntry } = await import("./registry.ts")
   const { history } = protocolEntry(source)
   const transcriptPath = await history.transcriptPath(sessionId, worktree)
   const context = handoffContext(await history.readHistory(sessionId).catch(() => []))
@@ -72,6 +73,7 @@ async function forkSourceSessionId(
 ): Promise<string | null> {
   if (active.kind !== "engine") return null
   if (active.sessionId) return active.sessionId
+  const { protocolEntry } = await import("./registry.ts")
   const ids = await protocolEntry(vendor).history.listSessionIdsForWorktree(worktree)
   return ids.at(-1) ?? null
 }

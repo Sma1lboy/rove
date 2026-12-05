@@ -7,11 +7,12 @@ import {
   resolveCommandProtocol,
   sessionProtocol,
 } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { engineSpec, vendorsWithEffortLevels } from "@sma1lboy/rove-core/engine/engine-spec.ts"
 import { detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { readEngineVersion } from "@sma1lboy/rove-core/engine/engine-version.ts"
 import { ensurePluginEnginesLoaded } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
 import { listProfilesForVendor, loadEngineProfiles, resolveEngineProfile } from "@sma1lboy/rove-core/engine/profiles.ts"
-import { type EngineModel, engineEntry, vendorsWithEffortLevels } from "@sma1lboy/rove-core/engine/registry.ts"
+import type { EngineModel } from "@sma1lboy/rove-core/engine/registry.ts"
 import { type VendorId, coerceVendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { ApiError, type VerbSpec } from "./types.ts"
@@ -23,7 +24,7 @@ async function listAllEnginePresets() {
   const modelsOf = (protocol: string) => {
     let pending = byProtocol.get(protocol)
     if (!pending) {
-      const list = engineEntry(protocol).listModels
+      const list = engineSpec(protocol).listModels
       pending = list ? list().catch(() => null) : Promise.resolve(null)
       byProtocol.set(protocol, pending)
     }
@@ -104,7 +105,7 @@ export function taskEngine(task: Pick<SerializedTask, "command" | "vendor">): Ve
 }
 
 export function assertEngineAcceptsEffort(engine: VendorId, level: string, recover: readonly string[]): void {
-  const levels = engineEntry(engine).effortLevels ?? []
+  const levels = engineSpec(engine).effortLevels ?? []
   if (levels.length === 0) {
     throw new ApiError(`engine ${engine} declares no reasoning effort levels`, "BAD_EFFORT", {
       engine,
@@ -127,7 +128,7 @@ export function assertEngineAcceptsEffort(engine: VendorId, level: string, recov
 }
 
 export function assertEngineAcceptsModel(engine: VendorId, model: string, recover: readonly string[]): void {
-  if (engineEntry(engine).modelArgv) return
+  if (engineSpec(engine).modelArgv) return
   throw new ApiError(`engine ${engine} declares no model flag — it does not accept a model`, "BAD_MODEL", {
     engine,
     hint: "Only engines that declare a model flag accept one; `engine-list` shows `models` per engine.",

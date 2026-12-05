@@ -1,4 +1,4 @@
-import { protocolEntry } from "../engine/engine-presets.ts"
+import { protocolEntry } from "../engine/registry.ts"
 import { ApiError } from "../lib/api-error.ts"
 import type { VendorId } from "../types/vendor.ts"
 
