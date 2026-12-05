@@ -139,3 +139,7 @@ branding/
 The branding subproject has its own `package.json`, `tsconfig.json`, and `node_modules` so it stays
 isolated from the main Rove build (vitest only scans `test/**`, root tsconfig only includes
 `src/**` + `test/**`).
+
+## Design system preview
+
+`design-system/rove-design-system.html` is generated on demand and gitignored; run `node packages/branding/design-system/build.mjs` to generate it.

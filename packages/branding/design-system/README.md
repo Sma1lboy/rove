@@ -6,7 +6,7 @@ tokens, brand book, component guidelines and previews, and logos.
 
 - `project/` — source, copied from the artifact (`tokens.json`, `README.md`, `terminal.md`, `components/`, `assets/`)
 - `tokens.css` — generated: every token as a CSS variable, dark on `:root`, light under `[data-theme="light"]`
-- `rove-design-system.html` — generated: one self-contained page that opens offline (only JetBrains Mono comes from Google Fonts)
+- `rove-design-system.html` — generated (gitignored): one self-contained page that opens offline (only JetBrains Mono comes from Google Fonts)
 
 Rebuild after changing `project/`:
 
