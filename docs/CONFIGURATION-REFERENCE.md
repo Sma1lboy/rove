@@ -116,6 +116,7 @@ A custom endpoint receives `POST {"text": "…"}` and returns `{"tier": "swift|s
 |---|---|---|---|
 | `terminal.scrollbackRows` | integer `100`–`100000` | `1000` | Scrollback buffer for new terminals |
 | `terminal.shell` | full path | login shell | Shell for new tabs and engine launches |
+| `terminal.tmuxShim` | boolean | `false` | Answer `tmux` calls from engine sessions with Rove split panes ([tmux shim](CLI.md#tmux-shim)) |
 | `chat.tabStrip.mode` | `always` \| `multipleOnly` \| `never` | `"never"` | Horizontal tab strip visibility |
 
 `terminal.shell` falls back to `$SHELL`, then `zsh`, `bash`, or `sh` (on Windows it must be a POSIX shell such as Git Bash). Set it in **Settings → General → Default shell** in the web and desktop apps. Scrollback and shell changes apply to tabs opened afterwards.

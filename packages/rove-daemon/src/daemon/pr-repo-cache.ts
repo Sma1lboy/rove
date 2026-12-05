@@ -47,7 +47,6 @@ export interface PrDetailEntry {
   readonly fetchedAt: number
 }
 
-// Mirrors gh's base-remote pick: `gh repo set-default` (gh-resolved), then upstream > github > origin.
 export function githubRepoFromRemotes(gitConfig: string): string | undefined {
   const urls = new Map<string, string>()
   let resolved: string | undefined
@@ -74,7 +73,6 @@ function githubSlug(url: string): string | undefined {
 
 export type ApiResponse = { status: 304 } | { status: 200; etag: string | undefined; body: unknown }
 
-/** Parses `gh api -i` stdout; undefined for anything but a well-formed 200 or 304. */
 export function parseGhApiInclude(stdout: string): ApiResponse | undefined {
   const sep = /\r?\n\r?\n/.exec(stdout)
   const head = sep ? stdout.slice(0, sep.index) : stdout
@@ -103,10 +101,8 @@ export function openPrsFromRest(body: unknown): OpenPr[] | undefined {
   return out
 }
 
-/** A cached detail view is reusable only while the PR is unchanged and nothing on it is still settling. */
 export function detailReusable(entry: PrDetailEntry | undefined, pr: OpenPr, now: number): boolean {
   if (!entry || entry.headSha !== pr.headSha || entry.updatedAt !== pr.updatedAt) return false
-  // ponytail: check runs and reruns don't bump updated_at, so a settled view still refreshes on this age cap.
   if (now - entry.fetchedAt >= PR_DETAIL_MAX_AGE_MS) return false
   if (String(entry.view.mergeable ?? "").toUpperCase() === "UNKNOWN") return false
   const rollup = (entry.view.statusCheckRollup ?? []) as ReadonlyArray<{ status?: string; state?: string }>

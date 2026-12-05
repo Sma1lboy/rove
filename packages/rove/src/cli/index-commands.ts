@@ -9,6 +9,16 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
     },
   ],
   [
+    "_tmux-shim",
+    async (args) => {
+      const { runTmuxShim } = await import("@sma1lboy/rove-api/cli/tmux-shim/run.ts")
+      const write = (stream: NodeJS.WriteStream) => (text: string) => void stream.write(text)
+      process.exit(
+        await runTmuxShim(args, { env: process.env, out: write(process.stdout), err: write(process.stderr) }),
+      )
+    },
+  ],
+  [
     "_trust-claude-worktree",
     async (paths) => {
       const { trustClaudeWorktree } = await import("../engine/claude-code-local/trust.ts")

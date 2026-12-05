@@ -11,6 +11,7 @@ import { readFieldNotes } from "../state/field-notes.ts"
 import { type PromptDeliveryIntent, resolveEngineLaunchInit } from "../state/repo-init.ts"
 import { protocolEntry } from "./engine-presets.ts"
 import { exposedRepos, multiRepoNote, repoEnv } from "./multi-repo-launch.ts"
+import { tmuxShimEnabled, tmuxShimExports } from "./tmux-shim-env.ts"
 import { withWorktreeProtocol } from "./worktree-protocol.ts"
 
 export const SIGINT_GUARD = "trap ':' INT; "
@@ -223,7 +224,8 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
   const gatewayExports = Object.entries(gatewayEnv ?? {}).map(([name, value]) => ` ${name}=${quoteShellArg(value)}`)
   const repoExports = (repos ? repoEnv(repos) : []).map(([name, value]) => ` ${name}=${quoteShellArg(value)}`)
   const rxExport = remote ? ` PATH=${quoteShellArg(remoteBinDir(input.worktreePath))}:"$PATH"` : ""
-  const identity = `export ROVE_TASK_ID=${taskId} ROVE_TAB_ID=${tabId}${imageExports.join("")}${gatewayExports.join("")}${repoExports.join("")}${rxExport}\n`
+  const tmuxExport = !remote && tmuxShimEnabled() ? tmuxShimExports(input.task.id, input.tabId ?? "tab-1") : ""
+  const identity = `export ROVE_TASK_ID=${taskId} ROVE_TAB_ID=${tabId}${imageExports.join("")}${gatewayExports.join("")}${repoExports.join("")}${rxExport}${tmuxExport}\n`
   return {
     key: engineSessionKey(input.task.id, input.tabId),
     command: [input.shell, "-ilc", SHELL_SESSION_MARK + identity + script],
