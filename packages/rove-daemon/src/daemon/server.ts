@@ -4,6 +4,7 @@ import { dirname } from "node:path"
 import { ptyHostHasLiveSessions, sweepPtyHostSessions } from "../client/pty-process.ts"
 import { tightenInstalledPluginPermissions } from "../plugins/permissions.ts"
 import { maybeStartPluginHost } from "../plugins/runtime.ts"
+import { warmRepoIds } from "../repo-id.ts"
 import { createActivityObserverIo } from "./activity-observer-io.ts"
 import type { CellPixelSize } from "./channels-events.ts"
 import { type ClientState, broadcast, handleClientLine, writeFrame } from "./client-connection.ts"
@@ -32,6 +33,7 @@ import {
   defaultDaemonPidPath,
   defaultDaemonSocketPath,
   defaultPtyHostSocketPath,
+  defaultRepoIdsPath,
   endpointPathFor,
   isWindowsPipePath,
   resolveDaemonHomeDir,
@@ -247,6 +249,10 @@ async function startOwnedServer(
   resources.defer(async () => {
     await sweep
   })
+  await warmRepoIds(
+    orch.listTasks().map((task) => task.repo),
+    defaultRepoIdsPath(options.homeDir),
+  )
   const unsubscribeStore = orch.subscribeTasks((snapshot) => {
     bus.publish("task.snapshot", { tasks: snapshot.map(serializeTask) })
     scheduleSweep()

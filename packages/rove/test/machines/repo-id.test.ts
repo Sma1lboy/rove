@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { computeRepoId, repoIdOf } from "@sma1lboy/rove-daemon/repo-id"
-import { afterAll, describe, expect, test } from "vitest"
+import { afterAll, describe, expect, test, vi } from "vitest"
 
 const scratch = mkdtempSync(join(tmpdir(), "rove-repo-id-"))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
@@ -54,5 +54,39 @@ describe("repo id", () => {
     git(dir, "init", "-q")
     git(dir, "commit", "-q", "--allow-empty", "-m", "root")
     expect(repoIdOf(dir, 60_000)).toBe(computeRepoId(dir))
+  })
+
+  test("daemon boot reuses cached ids until the repo's git config changes", async () => {
+    const main = repo("cached", "git@github.com:me/cached.git")
+    const wt = join(scratch, "cached-wt")
+    git(main, "worktree", "add", "-q", wt)
+    const plain = join(scratch, "cached-plain")
+    mkdirSync(plain)
+    const cachePath = join(scratch, "repo-ids.json")
+    const fresh = async () => {
+      vi.resetModules()
+      return await import("@sma1lboy/rove-daemon/repo-id")
+    }
+
+    let mod = await fresh()
+    await mod.warmRepoIds([main, wt, plain, main], cachePath)
+    expect([mod.repoIdOf(main), mod.repoIdOf(wt), mod.repoIdOf(plain)]).toEqual([
+      "github.com/me/cached",
+      "github.com/me/cached",
+      undefined,
+    ])
+
+    const cache = JSON.parse(readFileSync(cachePath, "utf8"))
+    cache[main].id = "from-cache"
+    cache[wt].id = "from-cache"
+    writeFileSync(cachePath, JSON.stringify(cache))
+    mod = await fresh()
+    await mod.warmRepoIds([main, wt, plain], cachePath)
+    expect([mod.repoIdOf(main), mod.repoIdOf(wt)]).toEqual(["from-cache", "from-cache"])
+
+    git(main, "remote", "set-url", "origin", "git@github.com:me/moved.git")
+    mod = await fresh()
+    await mod.warmRepoIds([main, wt], cachePath)
+    expect([mod.repoIdOf(main), mod.repoIdOf(wt)]).toEqual(["github.com/me/moved", "github.com/me/moved"])
   })
 })

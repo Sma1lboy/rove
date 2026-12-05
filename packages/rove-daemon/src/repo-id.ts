@@ -1,6 +1,8 @@
-import { spawnSync } from "node:child_process"
-import { existsSync, readFileSync } from "node:fs"
-import { join } from "node:path"
+import { execFile, spawnSync } from "node:child_process"
+import { existsSync, readFileSync, statSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { promisify } from "node:util"
+import { writeJsonAtomic } from "./daemon/json-file.ts"
 
 export function normalizeRemoteUrl(url: string): string {
   let u = url.trim()
@@ -13,9 +15,20 @@ export function normalizeRemoteUrl(url: string): string {
   return u.toLowerCase()
 }
 
+const GIT_OPTS = { encoding: "utf8", timeout: 5000, windowsHide: true } as const
+
 function git(cwd: string, args: readonly string[]): string | null {
-  const res = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 5000, windowsHide: true })
+  const res = spawnSync("git", ["-C", cwd, ...args], GIT_OPTS)
   return res.status === 0 ? res.stdout.trim() : null
+}
+
+const execFileAsync = promisify(execFile)
+async function gitAsync(cwd: string, args: readonly string[]): Promise<string | null> {
+  try {
+    return (await execFileAsync("git", ["-C", cwd, ...args], GIT_OPTS)).stdout.trim()
+  } catch {
+    return null
+  }
 }
 
 export const REMOTE_WORKSPACE_FILE = ".rove-remote.json"
@@ -40,13 +53,27 @@ export function linkedWorkspace(path: string): { machine: string; path: string }
     : undefined
 }
 
+const ORIGIN_ARGS = ["remote", "get-url", "origin"]
+const ROOTS_ARGS = ["rev-list", "--max-parents=0", "HEAD"]
+const rootId = (roots: string | null) => {
+  const root = roots?.split("\n").filter(Boolean).sort()[0]
+  return root ? `root:${root}` : undefined
+}
+
 export function computeRepoId(path: string): string | undefined {
   const linked = linkedRepoId(path)
   if (linked) return linked
-  const origin = git(path, ["remote", "get-url", "origin"])
+  const origin = git(path, ORIGIN_ARGS)
   if (origin) return normalizeRemoteUrl(origin)
-  const root = git(path, ["rev-list", "--max-parents=0", "HEAD"])?.split("\n").filter(Boolean).sort()[0]
-  return root ? `root:${root}` : undefined
+  return rootId(git(path, ROOTS_ARGS))
+}
+
+async function computeRepoIdAsync(path: string): Promise<string | undefined> {
+  const linked = linkedRepoId(path)
+  if (linked) return linked
+  const origin = await gitAsync(path, ORIGIN_ARGS)
+  if (origin) return normalizeRemoteUrl(origin)
+  return rootId(await gitAsync(path, ROOTS_ARGS))
 }
 
 const memo = new Map<string, { readonly id: string | undefined; readonly at: number }>()
@@ -60,4 +87,66 @@ export function repoIdOf(path: string, now = Date.now()): string | undefined {
   const id = computeRepoId(path)
   memo.set(path, { id, at: now })
   return id
+}
+
+function gitConfigStamp(path: string): number | undefined {
+  try {
+    const dotGit = join(path, ".git")
+    if (statSync(dotGit).isDirectory()) return statSync(join(dotGit, "config")).mtimeMs
+    const gitDir = resolve(
+      path,
+      readFileSync(dotGit, "utf8")
+        .replace(/^gitdir:\s*/, "")
+        .trim(),
+    )
+    const common = existsSync(join(gitDir, "commondir"))
+      ? resolve(gitDir, readFileSync(join(gitDir, "commondir"), "utf8").trim())
+      : gitDir
+    return statSync(join(common, "config")).mtimeMs
+  } catch {
+    return undefined
+  }
+}
+
+interface CachedRepoId {
+  readonly id?: string
+  readonly stamp?: number
+}
+
+function readRepoIdCache(cachePath: string): Record<string, CachedRepoId> {
+  try {
+    const parsed = JSON.parse(readFileSync(cachePath, "utf8"))
+    return parsed && typeof parsed === "object" ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+export async function warmRepoIds(paths: Iterable<string>, cachePath?: string): Promise<void> {
+  const cache = cachePath ? readRepoIdCache(cachePath) : {}
+  const stamps = new Map<string, number | undefined>()
+  const todo: string[] = []
+  for (const path of new Set(paths)) {
+    if (!path || memo.has(path) || !existsSync(path)) continue
+    const stamp = gitConfigStamp(path)
+    stamps.set(path, stamp)
+    const hit = cache[path]
+    if (hit && hit.stamp === stamp) {
+      memo.set(path, { id: hit.id, at: Date.now() })
+    } else todo.push(path)
+  }
+  const worker = async () => {
+    for (let path = todo.pop(); path !== undefined; path = todo.pop()) {
+      memo.set(path, { id: await computeRepoIdAsync(path), at: Date.now() })
+    }
+  }
+  const computed = [...todo]
+  await Promise.all(Array.from({ length: Math.min(16, todo.length) }, worker))
+  if (!cachePath || computed.length === 0) return
+  const next: Record<string, CachedRepoId> = {}
+  for (const [path, stamp] of stamps) {
+    const id = memo.get(path)?.id
+    if (id === undefined || stamp !== undefined) next[path] = { id, stamp }
+  }
+  await writeJsonAtomic(cachePath, next).catch(() => {})
 }
