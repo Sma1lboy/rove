@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
+import { acquireSync, releaseSync } from "@sma1lboy/rove-daemon/daemon/lockfile"
 
 export function loadOrCreateToken(path: string, rotate = false): string {
   if (!rotate && existsSync(path)) {
@@ -91,13 +92,12 @@ export const awaitingApproval = (d: DeviceRecord, now: Date = new Date()): boole
   !d.approvedAt && !d.lastSeenAt && !!d.pairBy && !unpairedExpired(d, now)
 
 export function approveDevice(path: string, name: string, now: Date = new Date()): boolean {
-  const devices = listDevices(path)
-  if (!devices.some((d) => d.name === name)) return false
-  writeDevices(
-    path,
-    devices.map((d) => (d.name === name ? { ...d, approvedAt: now.toISOString() } : d)),
-  )
-  return true
+  let found = false
+  updateDevices(path, (devices) => {
+    found = devices.some((d) => d.name === name)
+    return found ? devices.map((d) => (d.name === name ? { ...d, approvedAt: now.toISOString() } : d)) : null
+  })
+  return found
 }
 
 const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex")
@@ -118,52 +118,71 @@ export function listDevices(path: string): DeviceRecord[] {
 }
 
 function writeDevices(path: string, devices: readonly DeviceRecord[]): void {
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
   const tmp = `${path}.${process.pid}.tmp`
   writeFileSync(tmp, `${JSON.stringify(devices, null, 2)}\n`, { mode: 0o600 })
   chmodSync(tmp, 0o600)
   renameSync(tmp, path)
 }
 
+function updateDevices(path: string, mutate: (devices: DeviceRecord[]) => readonly DeviceRecord[] | null): void {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+  const lockPath = `${path}.lock`
+  const token = acquireSync(lockPath)
+  try {
+    const next = mutate(listDevices(path))
+    if (next) writeDevices(path, next)
+  } finally {
+    releaseSync(lockPath, token)
+  }
+}
+
 export function noteDeviceSeen(path: string, name: string, userAgent?: string, now: Date = new Date()): void {
-  const devices = listDevices(path)
-  if (!devices.some((d) => d.name === name)) return
   const ua = userAgent?.slice(0, 300)
-  writeDevices(
-    path,
-    devices.map((d) =>
-      d.name === name ? { ...d, lastSeenAt: now.toISOString(), ...(ua ? { userAgent: ua } : {}) } : d,
-    ),
+  updateDevices(path, (devices) =>
+    devices.some((d) => d.name === name)
+      ? devices.map((d) =>
+          d.name === name ? { ...d, lastSeenAt: now.toISOString(), ...(ua ? { userAgent: ua } : {}) } : d,
+        )
+      : null,
   )
 }
 
 export function addDevice(path: string, name: string, now: Date = new Date(), pairWithinMs?: number): string {
   if (!/^[\w.-]{1,40}$/.test(name)) throw new Error(`device name must be 1-40 letters, digits, . _ or -, got ${name}`)
   const token = randomBytes(32).toString("base64url")
-  const rest = listDevices(path).filter((d) => d.name !== name && !unpairedExpired(d, now))
   const pairBy = pairWithinMs === undefined ? {} : { pairBy: new Date(now.getTime() + pairWithinMs).toISOString() }
-  writeDevices(path, [...rest, { name, sha256: hashToken(token), createdAt: now.toISOString(), ...pairBy }])
+  updateDevices(path, (devices) => [
+    ...devices.filter((d) => d.name !== name && !unpairedExpired(d, now)),
+    { name, sha256: hashToken(token), createdAt: now.toISOString(), ...pairBy },
+  ])
   return token
 }
 
 export function pruneUnpaired(path: string, now: Date = new Date()): DeviceRecord[] {
-  const devices = listDevices(path)
-  const live = devices.filter((d) => !unpairedExpired(d, now))
-  if (live.length !== devices.length) writeDevices(path, live)
+  let live: DeviceRecord[] = []
+  updateDevices(path, (devices) => {
+    live = devices.filter((d) => !unpairedExpired(d, now))
+    return live.length !== devices.length ? live : null
+  })
   return live
 }
 
 export function revokeDevice(path: string, name: string): boolean {
-  const devices = listDevices(path)
-  const rest = devices.filter((d) => d.name !== name)
-  if (rest.length === devices.length) return false
-  writeDevices(path, rest)
-  return true
+  let revoked = false
+  updateDevices(path, (devices) => {
+    const rest = devices.filter((d) => d.name !== name)
+    revoked = rest.length !== devices.length
+    return revoked ? rest : null
+  })
+  return revoked
 }
 
 export function revokeAllDevices(path: string): number {
-  const count = listDevices(path).length
-  if (count > 0) writeDevices(path, [])
+  let count = 0
+  updateDevices(path, (devices) => {
+    count = devices.length
+    return count > 0 ? [] : null
+  })
   return count
 }
 
