@@ -357,6 +357,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
                 title={t("newSession.attachHint")}
                 disabled={busy}
                 onFiles={attach}
+                onError={setError}
               >
                 <span className="sr-only">{t("newSession.attach")}</span>
                 <ClipGlyph />

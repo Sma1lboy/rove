@@ -67,6 +67,14 @@ enum Theme {
     /// A colour the page reported, for SwiftUI.
     static func color(_ ui: UIColor) -> Color { Color(uiColor: ui) }
 
+    /// Whether the page's reported background is light or dark, so native sheets follow the page's own theme.
+    static func colorScheme(for ui: UIColor?) -> ColorScheme? {
+        guard let ui else { return nil }
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard ui.getRed(&r, green: &g, blue: &b, alpha: &a) else { return nil }
+        return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 0.5 ? .dark : .light
+    }
+
     /// The one modal scrim, both themes: espresso ink at a fixed opacity (never the system dim,
     /// which is grey in light, black in dark and varies with the detent).
     static let scrim = Color(uiColor: UIColor(hex: Hex.inkLight, alpha: 0.32))

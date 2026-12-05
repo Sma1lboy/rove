@@ -19,6 +19,8 @@ struct WebShellView: UIViewRepresentable {
     /// A session a widget tap named (`rove://task/<id>`), opened once the page has its task list.
     var openTask: String?
     var onOpenedTask: () -> Void = {}
+    /// Native attachment sheet request from `native-attach.ts` (`window.webkit.messageHandlers.attach`).
+    var onAttach: (AttachSession) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -50,6 +52,8 @@ struct WebShellView: UIViewRepresentable {
         config.userContentController.add(context.coordinator, name: "haptic")
         // The relay loader's "switch computer" on a failed connect (`relay-shell.ts`): this shell's computers sheet.
         config.userContentController.add(context.coordinator, name: "shell")
+        // Composer attachment button (`native-attach.ts`): opens the native sheet with recent photos, camera and files.
+        config.userContentController.add(context.coordinator, name: "attach")
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
@@ -114,6 +118,36 @@ struct WebShellView: UIViewRepresentable {
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "attach" {
+                guard let req = AttachRequest.parse(message.body) else { return }
+                weak var web = message.webView
+                parent.onAttach(AttachSession(request: req) { outcome in
+                    Task { @MainActor in
+                        guard let web else { return }
+                        switch outcome {
+                        case .picked(let files):
+                            web.callAsyncJavaScript(
+                                "window.__roveAttach?.deliver(id, files)",
+                                arguments: ["id": req.id, "files": files.map(\.jsObject)],
+                                in: nil, in: .page, completionHandler: nil
+                            )
+                        case .failed(let reason):
+                            web.callAsyncJavaScript(
+                                "window.__roveAttach?.fail(id, reason)",
+                                arguments: ["id": req.id, "reason": reason],
+                                in: nil, in: .page, completionHandler: nil
+                            )
+                        case .cancelled:
+                            web.callAsyncJavaScript(
+                                "window.__roveAttach?.cancel(id)",
+                                arguments: ["id": req.id],
+                                in: nil, in: .page, completionHandler: nil
+                            )
+                        }
+                    }
+                })
+                return
+            }
             guard let body = message.body as? String else { return }
             if message.name == "page" {
                 guard let color = Theme.css(body) else { return }

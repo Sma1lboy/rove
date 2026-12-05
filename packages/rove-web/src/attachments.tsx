@@ -1,7 +1,13 @@
 import { type ClipboardEvent, type DragEvent, type ReactNode, useRef, useState } from "react"
 import { storeAttachment } from "./kanban-attach.ts"
+import { isTouch } from "./key-hints.ts"
+import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
+import { hasNativeAttach, requestNativeAttach } from "./native-attach.ts"
+import { toast } from "./ui.ts"
+import { AttachSheet, AttachTrigger } from "./ui/attach-sheet.tsx"
 import { AttachThumbs } from "./ui/attach-thumbs.tsx"
+import { haptic } from "./ui/haptic.ts"
 
 export function fileTargets(attach: (files: File[]) => void, onOver?: (over: boolean) => void) {
   const files = (e: DragEvent) => e.dataTransfer.types.includes("Files")
@@ -45,23 +51,44 @@ export function AttachPicker(props: {
   title: string
   disabled?: boolean
   onFiles: (files: File[]) => void
+  onError?: (message: string) => void
   children: ReactNode
 }) {
+  const narrow = useNarrow()
+  const [sheet, setSheet] = useState(false)
+  const native = hasNativeAttach()
+  if (!native && !narrow && !isTouch()) {
+    return (
+      <label className={props.className} title={props.title} data-tp-part="composer-attach">
+        {props.children}
+        <input
+          type="file"
+          multiple
+          className="sr-only"
+          disabled={props.disabled}
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? [])
+            e.target.value = ""
+            if (files.length > 0) props.onFiles(files)
+          }}
+        />
+      </label>
+    )
+  }
+  const open = () => {
+    if (props.disabled) return
+    haptic()
+    const report = props.onError ?? ((message: string) => toast(message, "error"))
+    if (requestNativeAttach(props.onFiles, report)) return
+    setSheet(true)
+  }
   return (
-    <label className={props.className} title={props.title} data-tp-part="composer-attach">
-      {props.children}
-      <input
-        type="file"
-        multiple
-        className="sr-only"
-        disabled={props.disabled}
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? [])
-          e.target.value = ""
-          if (files.length > 0) props.onFiles(files)
-        }}
-      />
-    </label>
+    <>
+      <AttachTrigger className={props.className} title={props.title} disabled={props.disabled} onClick={open}>
+        {props.children}
+      </AttachTrigger>
+      {sheet && <AttachSheet onFiles={props.onFiles} onClose={() => setSheet(false)} />}
+    </>
   )
 }
 

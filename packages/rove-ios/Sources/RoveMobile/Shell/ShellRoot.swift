@@ -62,6 +62,7 @@ struct ShellRoot: View {
     @State private var lastLoaded: Date?
     @State private var failedAt: Date?
     @State private var openTask: String?
+    @State private var attachSession: AttachSession?
 
     var body: some View {
         Group {
@@ -73,7 +74,8 @@ struct ShellRoot: View {
                              } },
                              onSwitch: { switching = true }, onPage: { page = $0 },
                              onLoaded: { lastLoaded = Date() }, onHost: { model.name($0) },
-                             openTask: openTask, onOpenedTask: { openTask = nil })
+                             openTask: openTask, onOpenedTask: { openTask = nil },
+                             onAttach: { attachSession = $0 })
                     .ignoresSafeArea()
                     .overlay { if let failure { failed(computer, failure) } }
                     .sheet(isPresented: $switching) {
@@ -87,7 +89,7 @@ struct ShellRoot: View {
                                   action: String(localized: "connect a computer"), fill: pageColor) { demo = false; page = nil }
                     }
                     WebShellView(computer: DemoWeb.computer, reloadToken: 0, onFail: { _ in }, onSwitch: {},
-                                 onPage: { page = $0 })
+                                 onPage: { page = $0 }, onAttach: { attachSession = $0 })
                         .ignoresSafeArea(edges: [.horizontal, .bottom])
                 }
             } else {
@@ -95,6 +97,10 @@ struct ShellRoot: View {
             }
         }
         .background(pageColor.ignoresSafeArea())
+        .sheet(item: $attachSession) { session in
+            AttachSheet(session: session) { attachSession = nil }
+                .preferredColorScheme(Theme.colorScheme(for: page))
+        }
         .onOpenURL { url in
             if let id = RoveTaskLink.taskId(url) { openTask = id } else { try? model.pair(url.absoluteString) }
         }
