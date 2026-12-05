@@ -89,20 +89,28 @@ export function repoIdOf(path: string, now = Date.now()): string | undefined {
   return id
 }
 
-function gitConfigStamp(path: string): number | undefined {
+function gitConfigPath(path: string): string {
+  const dotGit = join(path, ".git")
+  if (statSync(dotGit).isDirectory()) return join(dotGit, "config")
+  const gitDir = resolve(
+    path,
+    readFileSync(dotGit, "utf8")
+      .replace(/^gitdir:\s*/, "")
+      .trim(),
+  )
+  const commonDir = join(gitDir, "commondir")
+  return join(existsSync(commonDir) ? resolve(gitDir, readFileSync(commonDir, "utf8").trim()) : gitDir, "config")
+}
+
+function configuredOrigin(path: string): string | undefined {
   try {
-    const dotGit = join(path, ".git")
-    if (statSync(dotGit).isDirectory()) return statSync(join(dotGit, "config")).mtimeMs
-    const gitDir = resolve(
-      path,
-      readFileSync(dotGit, "utf8")
-        .replace(/^gitdir:\s*/, "")
-        .trim(),
-    )
-    const common = existsSync(join(gitDir, "commondir"))
-      ? resolve(gitDir, readFileSync(join(gitDir, "commondir"), "utf8").trim())
-      : gitDir
-    return statSync(join(common, "config")).mtimeMs
+    let inOrigin = false
+    for (const raw of readFileSync(gitConfigPath(path), "utf8").split("\n")) {
+      const line = raw.trim()
+      if (line.startsWith("[")) inOrigin = /^\[remote\s+"origin"\]$/.test(line)
+      else if (inOrigin && /^url\s*=/.test(line)) return line.replace(/^url\s*=\s*/, "")
+    }
+    return ""
   } catch {
     return undefined
   }
@@ -110,7 +118,7 @@ function gitConfigStamp(path: string): number | undefined {
 
 interface CachedRepoId {
   readonly id?: string
-  readonly stamp?: number
+  readonly stamp?: string
 }
 
 function readRepoIdCache(cachePath: string): Record<string, CachedRepoId> {
@@ -124,11 +132,11 @@ function readRepoIdCache(cachePath: string): Record<string, CachedRepoId> {
 
 export async function warmRepoIds(paths: Iterable<string>, cachePath?: string): Promise<void> {
   const cache = cachePath ? readRepoIdCache(cachePath) : {}
-  const stamps = new Map<string, number | undefined>()
+  const stamps = new Map<string, string | undefined>()
   const todo: string[] = []
   for (const path of new Set(paths)) {
     if (!path || memo.has(path) || !existsSync(path)) continue
-    const stamp = gitConfigStamp(path)
+    const stamp = configuredOrigin(path)
     stamps.set(path, stamp)
     const hit = cache[path]
     if (hit && hit.stamp === stamp) {

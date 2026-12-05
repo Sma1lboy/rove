@@ -56,7 +56,7 @@ describe("repo id", () => {
     expect(repoIdOf(dir, 60_000)).toBe(computeRepoId(dir))
   })
 
-  test("daemon boot reuses cached ids until the repo's git config changes", async () => {
+  test("daemon boot reuses cached ids until the repo's origin changes", async () => {
     const main = repo("cached", "git@github.com:me/cached.git")
     const wt = join(scratch, "cached-wt")
     git(main, "worktree", "add", "-q", wt)
@@ -82,6 +82,11 @@ describe("repo id", () => {
     writeFileSync(cachePath, JSON.stringify(cache))
     mod = await fresh()
     await mod.warmRepoIds([main, wt, plain], cachePath)
+    expect([mod.repoIdOf(main), mod.repoIdOf(wt)]).toEqual(["from-cache", "from-cache"])
+
+    git(main, "config", "branch.feature.remote", "origin")
+    mod = await fresh()
+    await mod.warmRepoIds([main, wt], cachePath)
     expect([mod.repoIdOf(main), mod.repoIdOf(wt)]).toEqual(["from-cache", "from-cache"])
 
     git(main, "remote", "set-url", "origin", "git@github.com:me/moved.git")
