@@ -5,7 +5,9 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import {
   aiAttribution,
+  bunSupportsParallel,
   missingChangeset,
+  packageTestCommand,
   packagesToTest,
   sdkNeedsBuild,
   stripSdkBuildPrefix,
@@ -119,4 +121,27 @@ test('stripSdkBuildPrefix removes the leading sdk build so pre-pr runs it once w
     ['--filter', '@sma1lboy/rove', 'typecheck'],
   )
   assert.equal(stripSdkBuildPrefix('bun --filter @sma1lboy/rove build'), null)
+})
+
+test('bunSupportsParallel enables --parallel only on Bun 1.4+', () => {
+  assert.equal(bunSupportsParallel('1.3.14\n'), false)
+  assert.equal(bunSupportsParallel('1.4.0'), true)
+  assert.equal(bunSupportsParallel('1.4.2\n'), true)
+  assert.equal(bunSupportsParallel('2.0.0'), true)
+  assert.equal(bunSupportsParallel(''), false)
+})
+
+test('packageTestCommand adds --parallel only for bun test scripts when supported', () => {
+  assert.deepEqual(
+    packageTestCommand('/repo/packages/rove-bridge', { name: 'rove-bridge', scripts: { test: 'bun test test' } }, true),
+    { args: ['test', '--parallel', 'test'], cwd: '/repo/packages/rove-bridge' },
+  )
+  assert.deepEqual(
+    packageTestCommand('/repo/packages/rove-bridge', { name: 'rove-bridge', scripts: { test: 'bun test test' } }, false),
+    { args: ['--filter', 'rove-bridge', 'test'], cwd: null },
+  )
+  assert.deepEqual(
+    packageTestCommand('/repo/packages/rove-landing', { name: '@sma1lboy/rove-landing', scripts: { test: 'node --test' } }, true),
+    { args: ['--filter', '@sma1lboy/rove-landing', 'test'], cwd: null },
+  )
 })
