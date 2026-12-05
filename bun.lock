@@ -286,6 +286,13 @@
         "vitest": "2.1.9",
       },
     },
+    "packages/rove-pty-win32": {
+      "name": "@sma1lboy/rove-pty-win32",
+      "version": "1.1.0",
+      "dependencies": {
+        "node-pty": "1.1.0",
+      },
+    },
     "packages/rove-relay": {
       "name": "rove-relay",
       "version": "0.0.0",
@@ -1178,6 +1185,8 @@
     "@sma1lboy/rove-landing": ["@sma1lboy/rove-landing@workspace:packages/rove-landing"],
 
     "@sma1lboy/rove-plugin-sdk": ["@sma1lboy/rove-plugin-sdk@workspace:packages/rove-plugin-sdk"],
+
+    "@sma1lboy/rove-pty-win32": ["@sma1lboy/rove-pty-win32@workspace:packages/rove-pty-win32"],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
