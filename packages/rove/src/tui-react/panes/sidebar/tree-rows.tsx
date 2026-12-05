@@ -2,6 +2,7 @@
 
 import { TextAttributes } from "@opentui/core"
 import { type TaskEngineState, liveRowTokens } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import { GENERIC_PROTOCOL } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { engineNameKey } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
@@ -80,7 +81,7 @@ function rowCaption(
 function useEngineName(task: Task): string | null {
   const kv = useOptionalKV()
   const vendor = task.vendor
-  if (!vendor) return null
+  if (!vendor || vendor === GENERIC_PROTOCOL) return null
   const override = kv?.get(engineNameKey(vendor), "")
   return (typeof override === "string" && override.trim()) || engineEntry(vendor).displayName
 }
