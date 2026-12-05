@@ -40,9 +40,10 @@ function makeReplyServer(reply: string): Server {
   return server
 }
 
-function readSocketReply(socketPath: string): Promise<string> {
+function readSocketReply(socketPath: string, request?: string): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const socket = connect(socketPath)
+    if (request !== undefined) socket.write(request)
     let data = ""
     socket.on("data", (chunk) => {
       data += chunk.toString("utf8")
@@ -243,7 +244,7 @@ describe.skipIf(process.platform === "win32")("atomic unix socket takeover", () 
       'import { listenOnUnixSocket } from "@sma1lboy/rove-daemon/daemon/socket-guard"',
       "const label = process.argv[1]",
       "const socketPath = process.argv[2]",
-      "const server = createServer((s) => s.end(label))",
+      'const server = createServer((s) => s.once("data", () => s.end(label)))',
       "try {",
       "  await listenOnUnixSocket(server, socketPath)",
       '  console.log("won:" + label)',
@@ -279,7 +280,7 @@ describe.skipIf(process.platform === "win32")("atomic unix socket takeover", () 
 
     expect(winners).toHaveLength(1)
     expect(losers).toHaveLength(1)
-    expect(await readSocketReply(socketPath)).toBe(winners[0]?.slice(4))
+    expect(await readSocketReply(socketPath, "who\n")).toBe(winners[0]?.slice(4))
     expect(readdirSync(dir)).toEqual(["daemon.sock"])
   }, 15_000)
 
