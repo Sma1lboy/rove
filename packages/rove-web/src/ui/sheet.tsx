@@ -32,6 +32,7 @@ const LET_GO = 1 / 3
 export function Sheet(props: {
   label: string
   title?: string
+  header?: (close: () => void) => ReactNode
   onClose: () => void
   children: (close: () => void) => ReactNode
 }) {
@@ -103,7 +104,7 @@ export function Sheet(props: {
       >
         <div className={HEAD}>
           <span className={HANDLE} aria-hidden="true" />
-          {props.title && <h2 className={TITLE}>{props.title}</h2>}
+          {props.header ? props.header(close) : props.title && <h2 className={TITLE}>{props.title}</h2>}
         </div>
         {props.children(close)}
       </dialog>

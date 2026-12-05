@@ -33,6 +33,16 @@
         }
       }
     },
+    "%@ is larger than 25 MB" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 超过 25 MB"
+          }
+        }
+      }
+    },
     "%@ is waiting on you" : {
       "localizations" : {
         "zh-Hans" : {
@@ -125,6 +135,16 @@
     },
     "%lld" : {
       "shouldTranslate" : false
+    },
+    "%lld PRs" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个 PR"
+          }
+        }
+      }
     },
     "%lld action" : {
       "localizations" : {
@@ -306,16 +326,6 @@
         }
       }
     },
-    "%lld PRs" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 个 PR"
-          }
-        }
-      }
-    },
     "%lld task(s) not searched: another machine's, or an engine rove cannot read." : {
       "localizations" : {
         "zh-Hans" : {
@@ -459,6 +469,16 @@
         }
       }
     },
+    "+ pair another computer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ 配对另一台电脑"
+          }
+        }
+      }
+    },
     "+ schedules a prompt on a cron" : {
       "localizations" : {
         "zh-Hans" : {
@@ -518,22 +538,32 @@
         }
       }
     },
-    "ack all" : {
+    "Add files" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全部已阅"
+            "value" : "添加文件"
           }
         }
       }
     },
-    "already up to date with %@" : {
+    "Add to session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已经和 %@ 同步"
+            "value" : "添加到会话"
+          }
+        }
+      }
+    },
+    "Allow photo access to show recent photos" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许访问相册以显示最近照片"
           }
         }
       }
@@ -548,82 +578,12 @@
         }
       }
     },
-    "an engine in %@ is still working or waiting on you. archiving stops it." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 里有引擎仍在工作或在等你。归档会把它停掉。"
-          }
-        }
-      }
-    },
-    "answer" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回答"
-          }
-        }
-      }
-    },
-    "answered · engine away" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已回答 · 引擎未运行"
-          }
-        }
-      }
-    },
     "Archive" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "归档"
-          }
-        }
-      }
-    },
-    "archive anyway" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仍要归档"
-          }
-        }
-      }
-    },
-    "archive while it's working?" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它还在工作，仍要归档？"
-          }
-        }
-      }
-    },
-    "archived %@ · sessions closed, worktree and branch kept" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已归档 %@。会话已结束，工作树和分支都保留"
-          }
-        }
-      }
-    },
-    "archived · %lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已归档 · %lld"
           }
         }
       }
@@ -644,16 +604,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "让引擎创建 PR？"
-          }
-        }
-      }
-    },
-    "asked the agent to fix the failing checks" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已请 agent 修复失败的检查"
           }
         }
       }
@@ -714,6 +664,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分支…"
+          }
+        }
+      }
+    },
+    "Camera" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍照"
           }
         }
       }
@@ -788,6 +748,16 @@
         }
       }
     },
+    "Close" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
+        }
+      }
+    },
     "Close %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -818,16 +788,6 @@
         }
       }
     },
-    "commit the worktree's changes first, then sync: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请先提交工作树里的改动，再同步：%@"
-          }
-        }
-      }
-    },
     "Connected" : {
       "localizations" : {
         "zh-Hans" : {
@@ -839,16 +799,6 @@
       }
     },
     "Connecting…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连接中…"
-          }
-        }
-      }
-    },
-    "connecting…" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -908,12 +858,12 @@
         }
       }
     },
-    "could not reopen this session: %@" : {
+    "Could not read that attachment" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法重新打开这个会话：%@"
+            "value" : "读不到这个附件"
           }
         }
       }
@@ -928,42 +878,12 @@
         }
       }
     },
-    "couldn't archive: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "归档失败：%@"
-          }
-        }
-      }
-    },
-    "couldn't restore: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "恢复失败：%@"
-          }
-        }
-      }
-    },
     "Create worktree" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "创建 worktree"
-          }
-        }
-      }
-    },
-    "decision" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "决策"
           }
         }
       }
@@ -1118,6 +1038,16 @@
         }
       }
     },
+    "Files a public GitHub issue on the rove repo, from your mac's gh login. It can't be unsent." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以 Mac 上的 gh 登录身份，在 rove 仓库提交一个公开的 GitHub issue。发布后无法撤回。"
+          }
+        }
+      }
+    },
     "Filter by project" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1134,36 +1064,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在滚动历史中查找"
-          }
-        }
-      }
-    },
-    "find something said in any task" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在所有任务的对话里找"
-          }
-        }
-      }
-    },
-    "first-party mod, installed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "官方 mod，已安装"
-          }
-        }
-      }
-    },
-    "first-party mod, not installed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "官方 mod，未安装"
           }
         }
       }
@@ -1248,12 +1148,22 @@
         }
       }
     },
-    "gh could not read this PR's checks: %@. Run `gh auth status`, then retry." : {
+    "Hide keyboard" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "gh 读不到这个 PR 的检查状态：%@。请运行 `gh auth status`，然后重试。"
+            "value" : "收起键盘"
+          }
+        }
+      }
+    },
+    "Hold two fingers on the page to come back here." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在页面上用两根手指按住，就能回到这里。"
           }
         }
       }
@@ -1268,26 +1178,6 @@
         }
       }
     },
-    "install" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安装"
-          }
-        }
-      }
-    },
-    "installing and configuring other plugins runs their own commands, so it stays on the mac (rove plugin …)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安装和配置其他插件会运行它们自己的命令，所以只能在 Mac 上进行（rove plugin …）"
-          }
-        }
-      }
-    },
     "Interrupt turn" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1298,52 +1188,12 @@
         }
       }
     },
-    "it answered with something rove could not read" : {
+    "Is rove --web still running on that computer, and is this phone on the same network or tailnet?" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它返回了 rove 读不懂的内容"
-          }
-        }
-      }
-    },
-    "its hostname does not resolve" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它的主机名解析不了"
-          }
-        }
-      }
-    },
-    "its rove daemon is not running" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它的 rove 守护进程没在运行"
-          }
-        }
-      }
-    },
-    "its ssh host key changed; check it, then update known_hosts" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它的 ssh 主机密钥变了；确认无误后更新 known_hosts"
-          }
-        }
-      }
-    },
-    "its ssh host key is not known yet; connect once by hand to trust it" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还不认识它的 ssh 主机密钥；先手动连一次以信任它"
+            "value" : "那台电脑上的 rove --web 还在运行吗？这部手机和它在同一个网络或 tailnet 里吗？"
           }
         }
       }
@@ -1418,16 +1268,6 @@
         }
       }
     },
-    "machines" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "机器"
-          }
-        }
-      }
-    },
     "Makes %@ the engine new tasks start with." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1494,26 +1334,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "把 \"%1$@\" 合入 %2$@（1 个提交），然后移除这个 worktree？分支会保留。冲突会中止并给出文件清单。"
-          }
-        }
-      }
-    },
-    "merge conflict · resolve then commit: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "合并冲突——解决后提交：%@"
-          }
-        }
-      }
-    },
-    "merged %@ into this worktree" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已把 %@ 合并进该工作树"
           }
         }
       }
@@ -1668,6 +1488,16 @@
         }
       }
     },
+    "No camera available on this device" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前设备没有可用相机"
+          }
+        }
+      }
+    },
     "No failing check logs to read — the run may have expired, or the checks are no longer red" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1688,16 +1518,6 @@
         }
       }
     },
-    "no tasks" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有任务"
-          }
-        }
-      }
-    },
     "Not connected to the bridge" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1708,42 +1528,12 @@
         }
       }
     },
-    "nothing said matches “%@”." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有说过「%@」。"
-          }
-        }
-      }
-    },
-    "not sent: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未发送:%@"
-          }
-        }
-      }
-    },
     "OK" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "好"
-          }
-        }
-      }
-    },
-    "only this machine" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只有这台机器"
           }
         }
       }
@@ -1768,22 +1558,22 @@
         }
       }
     },
-    "open settings" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开设置"
-          }
-        }
-      }
-    },
     "Option %lld" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "选项 %lld"
+          }
+        }
+      }
+    },
+    "Order (default sort)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顺序（默认排序）"
           }
         }
       }
@@ -1878,6 +1668,16 @@
         }
       }
     },
+    "Photos" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相册"
+          }
+        }
+      }
+    },
     "Pin to top" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1894,16 +1694,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已置顶"
-          }
-        }
-      }
-    },
-    "Files a public GitHub issue on the rove repo, from your mac's gh login. It can't be unsent." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以 Mac 上的 gh 登录身份，在 rove 仓库提交一个公开的 GitHub issue。发布后无法撤回。"
           }
         }
       }
@@ -1934,46 +1724,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "项目操作"
-          }
-        }
-      }
-    },
-    "protocol mismatch" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "协议不兼容"
-          }
-        }
-      }
-    },
-    "queued · %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已排队 · %@"
-          }
-        }
-      }
-    },
-    "queued · position %lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已排队 · 第 %lld 位"
-          }
-        }
-      }
-    },
-    "recommended" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "推荐"
           }
         }
       }
@@ -2208,16 +1958,6 @@
         }
       }
     },
-    "reopening…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在重新打开…"
-          }
-        }
-      }
-    },
     "Request timed out" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2258,32 +1998,12 @@
         }
       }
     },
-    "restored %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已恢复 %@"
-          }
-        }
-      }
-    },
     "Rove can't use the camera. Allow it in Settings, or paste the link instead." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rove 无法使用摄像头。请在设置中允许，或改为粘贴链接。"
-          }
-        }
-      }
-    },
-    "rove is not installed there" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "那里没有安装 rove"
           }
         }
       }
@@ -2308,12 +2028,12 @@
         }
       }
     },
-    "run `rove machine add` to add one" : {
+    "Run `rove --web` on your computer, then scan the QR code it shows or paste the link it prints." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用 `rove machine add` 添加一台"
+            "value" : "在电脑上运行 `rove --web`，然后扫描它显示的二维码，或粘贴它打印的链接。"
           }
         }
       }
@@ -2338,16 +2058,6 @@
         }
       }
     },
-    "scheduled start cancelled" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已取消定时启动"
-          }
-        }
-      }
-    },
     "Search" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2358,52 +2068,12 @@
         }
       }
     },
-    "search conversations" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜索会话"
-          }
-        }
-      }
-    },
-    "searches what you and the agents wrote, newest first; tool output is left out. a hit opens its task." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜你和 agent 写过的话，新的在前；不含工具输出。点结果打开那个任务。"
-          }
-        }
-      }
-    },
-    "searching…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜索中…"
-          }
-        }
-      }
-    },
     "Send %lld" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "发送 %lld 条"
-          }
-        }
-      }
-    },
-    "send answer" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发送回答"
           }
         }
       }
@@ -2508,56 +2178,6 @@
         }
       }
     },
-    "ssh failed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ssh 失败"
-          }
-        }
-      }
-    },
-    "ssh forwarding is disabled there" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "那里禁用了 ssh 端口转发"
-          }
-        }
-      }
-    },
-    "ssh refused the login (no key or password accepted)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ssh 拒绝了登录（没有被接受的密钥或密码）"
-          }
-        }
-      }
-    },
-    "ssh timed out" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ssh 超时"
-          }
-        }
-      }
-    },
-    "ssh was refused (nothing is listening or a firewall is in the way)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ssh 被拒绝（没有进程在监听，或被防火墙挡住）"
-          }
-        }
-      }
-    },
     "Start now" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2578,32 +2198,12 @@
         }
       }
     },
-    "started" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已启动"
-          }
-        }
-      }
-    },
     "Starts %@" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 启动"
-          }
-        }
-      }
-    },
-    "stopped early to stay fast; add a word to narrow it." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "为了快提前停了；多加一个词缩小范围。"
           }
         }
       }
@@ -2664,16 +2264,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开启 %@：TUI 重新提供它，新任务可默认使用它。"
-          }
-        }
-      }
-    },
-    "sync failed: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同步失败：%@"
           }
         }
       }
@@ -2748,22 +2338,22 @@
         }
       }
     },
-    "The base checkout has uncommitted changes — commit them, then land. Never `git stash` here: the stash stack lives in the repo's common dir and is shared by every linked worktree, so a stash can entangle other tasks' work." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "基础检出有未提交改动——请先提交再合入。绝不要在这里 `git stash`：stash 栈存放在仓库的 common dir 中，该仓库所有 linked worktree 共享，一次 stash 可能纠缠其他任务的工作。"
-          }
-        }
-      }
-    },
     "The Cloudflare preset needs a wss:// URL." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cloudflare 预设需要 wss:// URL。"
+          }
+        }
+      }
+    },
+    "The base checkout has uncommitted changes — commit them, then land. Never `git stash` here: the stash stack lives in the repo's common dir and is shared by every linked worktree, so a stash can entangle other tasks' work." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "基础检出有未提交改动——请先提交再合入。绝不要在这里 `git stash`：stash 栈存放在仓库的 common dir 中，该仓库所有 linked worktree 共享，一次 stash 可能纠缠其他任务的工作。"
           }
         }
       }
@@ -2794,26 +2384,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "议题正文会作为首条提示词，并标记为不可信的报告。不会向 GitHub 写回任何内容。"
-          }
-        }
-      }
-    },
-    "the link came up but the handshake failed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "链路通了但握手失败"
-          }
-        }
-      }
-    },
-    "the link dropped; reconnecting" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "链路断了；正在重连"
           }
         }
       }
@@ -2888,32 +2458,12 @@
         }
       }
     },
-    "type your answer" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "输入你的回答"
-          }
-        }
-      }
-    },
     "Unarchive" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消归档"
-          }
-        }
-      }
-    },
-    "uninstall" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "卸载"
           }
         }
       }
@@ -2934,16 +2484,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "story 中未保存的改动会先保存。"
-          }
-        }
-      }
-    },
-    "unsupported" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支持"
           }
         }
       }
@@ -3010,6 +2550,16 @@
         }
       }
     },
+    "a task needs a first prompt" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "任务需要首条提示词"
+          }
+        }
+      }
+    },
     "about" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3026,6 +2576,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "账号"
+          }
+        }
+      }
+    },
+    "ack all" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部已阅"
           }
         }
       }
@@ -3190,6 +2750,16 @@
         }
       }
     },
+    "already up to date with %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经和 %@ 同步"
+          }
+        }
+      }
+    },
     "an app owns the screen — only what it shows now is searchable; its history is its own" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3200,12 +2770,92 @@
         }
       }
     },
+    "an engine in %@ is still working or waiting on you. archiving stops it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 里有引擎仍在工作或在等你。归档会把它停掉。"
+          }
+        }
+      }
+    },
+    "answer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回答"
+          }
+        }
+      }
+    },
+    "answered · engine away" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已回答 · 引擎未运行"
+          }
+        }
+      }
+    },
     "app" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "应用"
+          }
+        }
+      }
+    },
+    "archive anyway" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仍要归档"
+          }
+        }
+      }
+    },
+    "archive while it's working?" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它还在工作，仍要归档？"
+          }
+        }
+      }
+    },
+    "archived %@ · sessions closed, worktree and branch kept" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已归档 %@。会话已结束，工作树和分支都保留"
+          }
+        }
+      }
+    },
+    "archived · %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已归档 · %lld"
+          }
+        }
+      }
+    },
+    "asked the agent to fix the failing checks" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已请 agent 修复失败的检查"
           }
         }
       }
@@ -3450,6 +3100,16 @@
         }
       }
     },
+    "can't reach %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连不上 %@"
+          }
+        }
+      }
+    },
     "cancel" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3620,6 +3280,16 @@
         }
       }
     },
+    "commit the worktree's changes first, then sync: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先提交工作树里的改动，再同步：%@"
+          }
+        }
+      }
+    },
     "commits on this branch since it left %@; uncommitted edits are under the other tab" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3640,6 +3310,26 @@
         }
       }
     },
+    "computer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑"
+          }
+        }
+      }
+    },
+    "computers" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑"
+          }
+        }
+      }
+    },
     "connect" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3650,22 +3340,22 @@
         }
       }
     },
-    "connect a mac" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连接 mac"
-          }
-        }
-      }
-    },
     "connect a computer" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "连接电脑"
+          }
+        }
+      }
+    },
+    "connect a mac" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接 mac"
           }
         }
       }
@@ -3686,6 +3376,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "连接中"
+          }
+        }
+      }
+    },
+    "connecting…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接中…"
           }
         }
       }
@@ -3760,6 +3460,16 @@
         }
       }
     },
+    "copy details" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制详情"
+          }
+        }
+      }
+    },
     "could not link #%lld to its task" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3776,6 +3486,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法把 #%lld 标记为进行中"
+          }
+        }
+      }
+    },
+    "could not reopen this session: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法重新打开这个会话：%@"
+          }
+        }
+      }
+    },
+    "couldn't archive: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "归档失败：%@"
+          }
+        }
+      }
+    },
+    "couldn't restore: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复失败：%@"
           }
         }
       }
@@ -3886,6 +3626,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每天 9:00"
+          }
+        }
+      }
+    },
+    "decision" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "决策"
           }
         }
       }
@@ -4040,22 +3790,22 @@
         }
       }
     },
-    "demo · not connected to a mac" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "演示 · 未连接 mac"
-          }
-        }
-      }
-    },
     "demo · not connected to a computer" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "演示 · 未连接电脑"
+          }
+        }
+      }
+    },
+    "demo · not connected to a mac" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "演示 · 未连接 mac"
           }
         }
       }
@@ -4086,6 +3836,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "游离 HEAD"
+          }
+        }
+      }
+    },
+    "details" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "详情"
           }
         }
       }
@@ -4520,12 +4280,12 @@
         }
       }
     },
-    "a task needs a first prompt" : {
+    "failed at" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "任务需要首条提示词"
+            "value" : "失败时间"
           }
         }
       }
@@ -4560,6 +4320,16 @@
         }
       }
     },
+    "file issue" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提交 issue"
+          }
+        }
+      }
+    },
     "file story" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4590,6 +4360,16 @@
         }
       }
     },
+    "find something said in any task" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在所有任务的对话里找"
+          }
+        }
+      }
+    },
     "finished, unread" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4616,6 +4396,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "首条提示词"
+          }
+        }
+      }
+    },
+    "first-party mod, installed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "官方 mod，已安装"
+          }
+        }
+      }
+    },
+    "first-party mod, not installed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "官方 mod，未安装"
           }
         }
       }
@@ -4680,6 +4480,16 @@
         }
       }
     },
+    "forget" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "忘记"
+          }
+        }
+      }
+    },
     "forget pairing" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4736,6 +4546,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全新"
+          }
+        }
+      }
+    },
+    "gh could not read this PR's checks: %@. Run `gh auth status`, then retry." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gh 读不到这个 PR 的检查状态：%@。请运行 `gh auth status`，然后重试。"
           }
         }
       }
@@ -4800,12 +4620,12 @@
         }
       }
     },
-    "Hide keyboard" : {
+    "hide details" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "收起键盘"
+            "value" : "收起详情"
           }
         }
       }
@@ -4960,12 +4780,32 @@
         }
       }
     },
+    "install" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装"
+          }
+        }
+      }
+    },
     "install the gh cli on the mac" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Mac 上安装 gh CLI"
+          }
+        }
+      }
+    },
+    "installing and configuring other plugins runs their own commands, so it stays on the mac (rove plugin …)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装和配置其他插件会运行它们自己的命令，所以只能在 Mac 上进行（rove plugin …）"
           }
         }
       }
@@ -5010,6 +4850,16 @@
         }
       }
     },
+    "it answered with something rove could not read" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它返回了 rove 读不懂的内容"
+          }
+        }
+      }
+    },
     "it is no longer in the registry" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5036,6 +4886,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其基线"
+          }
+        }
+      }
+    },
+    "its hostname does not resolve" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的主机名解析不了"
+          }
+        }
+      }
+    },
+    "its rove daemon is not running" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的 rove 守护进程没在运行"
+          }
+        }
+      }
+    },
+    "its ssh host key changed; check it, then update known_hosts" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的 ssh 主机密钥变了；确认无误后更新 known_hosts"
+          }
+        }
+      }
+    },
+    "its ssh host key is not known yet; connect once by hand to trust it" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还不认识它的 ssh 主机密钥；先手动连一次以信任它"
           }
         }
       }
@@ -5100,6 +4990,16 @@
         }
       }
     },
+    "last loaded" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次加载"
+          }
+        }
+      }
+    },
     "last run %@ %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5156,16 +5056,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "启动命令请在 Mac 上编辑——在手机上输入的命令会在 Mac 上执行"
-          }
-        }
-      }
-    },
-    "what should this task work on" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个任务要做什么"
           }
         }
       }
@@ -5310,6 +5200,16 @@
         }
       }
     },
+    "machines" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "机器"
+          }
+        }
+      }
+    },
     "main checkout" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5340,6 +5240,16 @@
         }
       }
     },
+    "merge conflict · resolve then commit: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合并冲突——解决后提交：%@"
+          }
+        }
+      }
+    },
     "merge or squash into main" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5356,6 +5266,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可合并"
+          }
+        }
+      }
+    },
+    "merged %@ into this worktree" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已把 %@ 合并进该工作树"
           }
         }
       }
@@ -5900,6 +5820,16 @@
         }
       }
     },
+    "no tasks" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有任务"
+          }
+        }
+      }
+    },
     "no terminal tabs" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6070,6 +6000,26 @@
         }
       }
     },
+    "not sent: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未发送:%@"
+          }
+        }
+      }
+    },
+    "not since the app opened" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本次打开 app 后还没有"
+          }
+        }
+      }
+    },
     "note" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6186,6 +6136,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有搁置项"
+          }
+        }
+      }
+    },
+    "nothing said matches “%@”." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有说过「%@」。"
           }
         }
       }
@@ -6350,6 +6310,26 @@
         }
       }
     },
+    "only this machine" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有这台机器"
+          }
+        }
+      }
+    },
+    "open" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前"
+          }
+        }
+      }
+    },
     "open an engine tab to give this task its next message" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6386,6 +6366,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开项目"
+          }
+        }
+      }
+    },
+    "open rove on your phone" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在手机上打开 rove"
+          }
+        }
+      }
+    },
+    "open settings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开设置"
           }
         }
       }
@@ -6430,42 +6430,22 @@
         }
       }
     },
-    "optional note for the agent" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "给 agent 的备注（可选）"
-          }
-        }
-      }
-    },
-    "options" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选项"
-          }
-        }
-      }
-    },
-    "Order (default sort)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顺序（默认排序）"
-          }
-        }
-      }
-    },
     "optional" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "可选"
+          }
+        }
+      }
+    },
+    "optional note for the agent" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "给 agent 的备注（可选）"
           }
         }
       }
@@ -6500,12 +6480,42 @@
         }
       }
     },
+    "options" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选项"
+          }
+        }
+      }
+    },
+    "or paste the link" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或粘贴链接"
+          }
+        }
+      }
+    },
     "output" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "输出"
+          }
+        }
+      }
+    },
+    "pair a computer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对电脑"
           }
         }
       }
@@ -6576,16 +6586,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "粘贴"
-          }
-        }
-      }
-    },
-    "privacy policy" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "隐私政策"
           }
         }
       }
@@ -6680,16 +6680,6 @@
         }
       }
     },
-    "file issue" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "提交 issue"
-          }
-        }
-      }
-    },
     "post this feedback?" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6740,6 +6730,16 @@
         }
       }
     },
+    "privacy policy" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐私政策"
+          }
+        }
+      }
+    },
     "project" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6770,12 +6770,42 @@
         }
       }
     },
+    "protocol mismatch" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "协议不兼容"
+          }
+        }
+      }
+    },
     "pull request" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "拉取请求"
+          }
+        }
+      }
+    },
+    "queued · %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已排队 · %@"
+          }
+        }
+      }
+    },
+    "queued · position %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已排队 · 第 %lld 位"
           }
         }
       }
@@ -6836,6 +6866,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最近"
+          }
+        }
+      }
+    },
+    "recommended" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推荐"
           }
         }
       }
@@ -7020,6 +7060,16 @@
         }
       }
     },
+    "reopening…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重新打开…"
+          }
+        }
+      }
+    },
     "reply" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7096,6 +7146,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重启 daemon、重置 UI 状态和安装插件都在 Mac 端操作——手机通过 bridge 与 daemon 通信，daemon 一旦停止，手机无法恢复它"
+          }
+        }
+      }
+    },
+    "restored %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已恢复 %@"
           }
         }
       }
@@ -7210,12 +7270,32 @@
         }
       }
     },
+    "rove is not installed there" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那里没有安装 rove"
+          }
+        }
+      }
+    },
     "rove keeps all your coding agents in one place — when one runs out of quota, switch to another, and every task gets its own git worktree and branch." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "rove 把所有编程 agent 放在一个地方：一个额度用完了，换另一个接着干，每个任务都有独立的 git worktree 和分支。"
+          }
+        }
+      }
+    },
+    "run `rove machine add` to add one" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 `rove machine add` 添加一台"
           }
         }
       }
@@ -7270,22 +7350,22 @@
         }
       }
     },
-    "same prompt, %lld siblings" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同一提示词，%lld 个并行任务"
-          }
-        }
-      }
-    },
     "same Wi-Fi or Tailscale (100.x · *.ts.net)" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一 Wi-Fi 或 Tailscale（100.x · *.ts.net）"
+          }
+        }
+      }
+    },
+    "same prompt, %lld siblings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一提示词，%lld 个并行任务"
           }
         }
       }
@@ -7350,6 +7430,16 @@
         }
       }
     },
+    "scan qr code" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扫描二维码"
+          }
+        }
+      }
+    },
     "schedule" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7370,12 +7460,32 @@
         }
       }
     },
+    "scheduled start cancelled" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消定时启动"
+          }
+        }
+      }
+    },
     "screen rules" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "屏幕规则"
+          }
+        }
+      }
+    },
+    "search conversations" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索会话"
           }
         }
       }
@@ -7396,6 +7506,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜索标题、仓库、分支、tab"
+          }
+        }
+      }
+    },
+    "searches what you and the agents wrote, newest first; tool output is left out. a hit opens its task." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜你和 agent 写过的话，新的在前；不含工具输出。点结果打开那个任务。"
+          }
+        }
+      }
+    },
+    "searching…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索中…"
           }
         }
       }
@@ -7436,6 +7566,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "向引擎发送 %lld 条"
+          }
+        }
+      }
+    },
+    "send answer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送回答"
           }
         }
       }
@@ -7670,6 +7810,56 @@
         }
       }
     },
+    "ssh failed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ssh 失败"
+          }
+        }
+      }
+    },
+    "ssh forwarding is disabled there" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那里禁用了 ssh 端口转发"
+          }
+        }
+      }
+    },
+    "ssh refused the login (no key or password accepted)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ssh 拒绝了登录（没有被接受的密钥或密码）"
+          }
+        }
+      }
+    },
+    "ssh timed out" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ssh 超时"
+          }
+        }
+      }
+    },
+    "ssh was refused (nothing is listening or a firewall is in the way)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ssh 被拒绝（没有进程在监听，或被防火墙挡住）"
+          }
+        }
+      }
+    },
     "start %lld attempts" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7730,6 +7920,16 @@
         }
       }
     },
+    "started" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已启动"
+          }
+        }
+      }
+    },
     "started #%lld in the background" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7780,6 +7980,16 @@
         }
       }
     },
+    "stopped early to stay fast; add a word to narrow it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为了快提前停了；多加一个词缩小范围。"
+          }
+        }
+      }
+    },
     "story #%lld" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7826,6 +8036,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开启 %@？"
+          }
+        }
+      }
+    },
+    "sync failed: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步失败：%@"
           }
         }
       }
@@ -8026,6 +8246,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最后一个已开启的引擎必须保持开启"
+          }
+        }
+      }
+    },
+    "the link came up but the handshake failed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "链路通了但握手失败"
+          }
+        }
+      }
+    },
+    "the link dropped; reconnecting" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "链路断了；正在重连"
           }
         }
       }
@@ -8310,6 +8550,16 @@
         }
       }
     },
+    "type your answer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入你的回答"
+          }
+        }
+      }
+    },
     "uncommitted" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8326,6 +8576,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未提交的改动"
+          }
+        }
+      }
+    },
+    "uninstall" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卸载"
           }
         }
       }
@@ -8356,6 +8616,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未发送"
+          }
+        }
+      }
+    },
+    "unsupported" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支持"
           }
         }
       }
@@ -8506,6 +8776,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个会话要做什么"
+          }
+        }
+      }
+    },
+    "what should this task work on" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个任务要做什么"
           }
         }
       }
@@ -8743,196 +9023,6 @@
     },
     "⋯" : {
       "shouldTranslate" : false
-    },
-    "can't reach %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连不上 %@"
-          }
-        }
-      }
-    },
-    "Is rove --web still running on that computer, and is this phone on the same network or tailnet?" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "那台电脑上的 rove --web 还在运行吗？这部手机和它在同一个网络或 tailnet 里吗？"
-          }
-        }
-      }
-    },
-    "computers" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "电脑"
-          }
-        }
-      }
-    },
-    "open" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前"
-          }
-        }
-      }
-    },
-    "forget" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "忘记"
-          }
-        }
-      }
-    },
-    "+ pair another computer" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ 配对另一台电脑"
-          }
-        }
-      }
-    },
-    "Hold two fingers on the page to come back here." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在页面上用两根手指按住，就能回到这里。"
-          }
-        }
-      }
-    },
-    "pair a computer" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配对电脑"
-          }
-        }
-      }
-    },
-    "open rove on your phone" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在手机上打开 rove"
-          }
-        }
-      }
-    },
-    "Run `rove --web` on your computer, then scan the QR code it shows or paste the link it prints." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在电脑上运行 `rove --web`，然后扫描它显示的二维码，或粘贴它打印的链接。"
-          }
-        }
-      }
-    },
-    "scan qr code" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "扫描二维码"
-          }
-        }
-      }
-    },
-    "or paste the link" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "或粘贴链接"
-          }
-        }
-      }
-    },
-    "computer" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "电脑"
-          }
-        }
-      }
-    },
-    "failed at" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "失败时间"
-          }
-        }
-      }
-    },
-    "last loaded" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上次加载"
-          }
-        }
-      }
-    },
-    "not since the app opened" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本次打开 app 后还没有"
-          }
-        }
-      }
-    },
-    "hide details" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "收起详情"
-          }
-        }
-      }
-    },
-    "details" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "详情"
-          }
-        }
-      }
-    },
-    "copy details" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "复制详情"
-          }
-        }
-      }
     }
   },
   "version" : "1.0"

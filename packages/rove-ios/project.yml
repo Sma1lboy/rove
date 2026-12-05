@@ -72,7 +72,8 @@ targets:
         # The bridge serves plain http:// and ws:// on the LAN / Tailscale, so ATS must allow it.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
-        NSCameraUsageDescription: Rove scans the pairing QR code shown by your computer.
+        NSCameraUsageDescription: Rove uses the camera to scan the pairing QR code and take photos to attach to a session.
+        NSPhotoLibraryUsageDescription: Rove shows your recent photos in the attachment sheet so you can send screenshots and images to a session.
         NSLocalNetworkUsageDescription: Rove opens the Rove page served by your computer over the local network.
         # Hold-to-talk dictation in the page (getUserMedia inside WKWebView).
         NSMicrophoneUsageDescription: Rove records your voice while you hold the talk button, to type it into a session.

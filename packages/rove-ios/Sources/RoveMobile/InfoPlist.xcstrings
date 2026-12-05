@@ -31,13 +31,30 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rove scans the pairing QR code shown by your computer."
+            "value" : "Rove uses the camera to scan the pairing QR code and take photos to attach to a session."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rove 用相机扫描电脑上显示的配对二维码。"
+            "value" : "Rove 使用相机扫描配对二维码，或拍照作为附件发给会话。"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rove shows your recent photos in the attachment sheet so you can send screenshots and images to a session."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rove 在附件面板里显示最近照片，方便你把截图和图片发给会话。"
           }
         }
       }

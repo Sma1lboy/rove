@@ -39,7 +39,7 @@ a computer there is nothing to pair with, so the demo above is the way to review
 **What is native (guideline 4.2).** The session screens are the computer's Rove page. Around it, the app
 does what a web page cannot:
 
-- Scanning the pairing QR code with the camera.
+- Scanning the pairing QR code with the camera, and an attachment sheet with recent photos, camera capture, and files for sending images or documents to a session.
 - Keeping the links of several computers in the iOS Keychain, switching between them, and forgetting one.
   Holding two fingers on the page opens the list.
 - Asking for the microphone, so hold-to-talk works inside the page.
@@ -51,7 +51,9 @@ does what a web page cannot:
 **Microphone.** Recording runs only while the talk button is held. The audio goes to the user's own
 computer, which turns it into text. The app never records in the background.
 
-**Camera.** Only to scan the pairing QR code. Nothing is recorded or kept. Pasting the link works without it.
+**Camera.** To scan the pairing QR code or take a photo to attach to a session. Nothing is recorded in the background; pasting the link works without camera access.
+
+**Photo library.** Shown as a recent-photos strip in the attachment sheet so screenshots can be sent in one tap. Only photos the user taps are read and uploaded to their own computer. The Photos button also works through the system picker without granting full library access.
 
 **Accounts.** None. There is no sign-up and no login. The pairing link carries a token for the user's own
 computer.

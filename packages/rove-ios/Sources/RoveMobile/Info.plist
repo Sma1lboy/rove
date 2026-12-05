@@ -41,11 +41,13 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Rove scans the pairing QR code shown by your computer.</string>
+	<string>Rove uses the camera to scan the pairing QR code and take photos to attach to a session.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Rove opens the Rove page served by your computer over the local network.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Rove records your voice while you hold the talk button, to type it into a session.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Rove shows your recent photos in the attachment sheet so you can send screenshots and images to a session.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>While you hold the talk button, Rove shows your words as you say them using Apple's speech recognition.</string>
 	<key>NSSupportsLiveActivities</key>
