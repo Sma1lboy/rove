@@ -336,7 +336,13 @@ export function mountTerminal(o: MountOpts): TermHandle {
   textarea?.addEventListener("paste", followInput)
   textarea?.addEventListener("compositionend", followInput)
 
-  const reportScroll = () => o.onScrolled(linesFromBottom(term.buffer.active))
+  let lastScrolled = -1
+  const reportScroll = () => {
+    const next = linesFromBottom(term.buffer.active)
+    if (next === lastScrolled) return
+    lastScrolled = next
+    o.onScrolled(next)
+  }
   const scroll = term.onScroll(reportScroll)
   const written = term.onWriteParsed(() => {
     if (heldBack !== null && performance.now() - lastWipe > 1000) heldBack = null

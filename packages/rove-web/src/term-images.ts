@@ -9,6 +9,7 @@ interface Run extends PlaceholderCell {
 }
 
 const PLACEHOLDER_TEXT = "\u{10EEEE}"
+const PLACEHOLDER_UTF8_LEAD = 0xf4
 
 function fgId(cell: IBufferCell): number {
   return cell.isFgRGB() || cell.isFgPalette() ? cell.getFgColor() : 0
@@ -51,10 +52,15 @@ export interface TermImages {
 export function attachKittyImages(term: Terminal): TermImages {
   let canvas: HTMLCanvasElement | null = null
   let frame = 0
+  let active = false
   const schedule = () => {
+    if (!active && !canvas) return
     if (!frame) frame = requestAnimationFrame(draw)
   }
-  const images = new KittyImages(schedule)
+  const images = new KittyImages(() => {
+    active = true
+    schedule()
+  })
 
   const draw = () => {
     frame = 0
@@ -112,7 +118,13 @@ export function attachKittyImages(term: Terminal): TermImages {
 
   const subs = [term.onRender(schedule), term.onResize(schedule), term.onScroll(schedule)]
   return {
-    push: (bytes) => images.push(bytes),
+    push: (bytes) => {
+      images.push(bytes)
+      if (!active && (images.images.size > 0 || bytes.includes(PLACEHOLDER_UTF8_LEAD))) {
+        active = true
+        schedule()
+      }
+    },
     dispose() {
       if (frame) cancelAnimationFrame(frame)
       for (const sub of subs) sub.dispose()
