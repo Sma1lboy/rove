@@ -4,6 +4,7 @@ import { promisify } from "node:util"
 import { pathIdentity, samePath } from "@sma1lboy/rove-daemon/path-identity"
 import { kvStatePath } from "../env.ts"
 import { recordSpawn } from "../lib/spawn-profile.ts"
+import { probeGitWorktree } from "./git-root-fs.ts"
 import { type ProjectIntent, type ProjectRejection, projectRejection } from "./project-eligibility.ts"
 import { isRemoteRepoKey, readRemoteRepos } from "./remote-repos.ts"
 import { type StateSnapshot, loadStateFile, patchStateFile, readSavedRepos, updateStateFile } from "./store.ts"
@@ -22,6 +23,9 @@ export type { RemoteAuthConfig, RemoteRepoConfig } from "./remote-repos.ts"
 
 export function resolveRepoRoot(absPath: string): string {
   if (isRemoteRepoKey(absPath)) return absPath
+  const probe = probeGitWorktree(absPath)
+  if (probe.kind === "not-git") return absPath
+  if (probe.kind === "worktree") return probe.realStart === probe.toplevel ? absPath : probe.toplevel
   recordSpawn("repos.resolveRepoRoot", ["git", "rev-parse", "--show-toplevel"], absPath)
   const r = spawnSync("git", ["rev-parse", "--show-toplevel"], {
     cwd: absPath,
@@ -39,6 +43,9 @@ export function resolveRepoRoot(absPath: string): string {
 
 export function isGitRepo(absPath: string): boolean {
   if (isRemoteRepoKey(absPath)) return false
+  const probe = probeGitWorktree(absPath)
+  if (probe.kind === "not-git") return false
+  if (probe.kind === "worktree") return true
   recordSpawn("repos.isGitRepo", ["git", "rev-parse", "--is-inside-work-tree"], absPath)
   const r = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], {
     cwd: absPath,
@@ -55,6 +62,9 @@ export function isValidBranchName(branch: string): boolean {
 
 export function resolveMainRepoRoot(absPath: string): string {
   if (isRemoteRepoKey(absPath)) return absPath
+  const probe = probeGitWorktree(absPath)
+  if (probe.kind === "not-git") return absPath
+  if (probe.kind === "worktree" && probe.mainRoot !== null) return probe.mainRoot
   recordSpawn("repos.resolveMainRepoRoot", ["git", "worktree", "list", "--porcelain"], absPath)
   const r = spawnSync("git", ["worktree", "list", "--porcelain"], {
     cwd: absPath,
@@ -72,6 +82,9 @@ export function resolveMainRepoRoot(absPath: string): string {
 
 export async function inspectRepo(absPath: string): Promise<{ readonly root: string; readonly usable: boolean }> {
   if (isRemoteRepoKey(absPath)) return { root: absPath, usable: true }
+  const probe = probeGitWorktree(absPath)
+  if (probe.kind === "not-git") return { root: absPath, usable: false }
+  if (probe.kind === "worktree" && probe.mainRoot !== null) return { root: probe.mainRoot, usable: true }
   recordSpawn("repos.inspectRepo", ["git", "worktree", "list", "--porcelain"], absPath)
   let stdout = ""
   let ok = true
