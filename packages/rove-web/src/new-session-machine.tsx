@@ -9,6 +9,7 @@ import { openConnectors } from "./layout.ts"
 import { type MachineRow, e2bReady, machineLabel, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { ChipPopover, ChoiceMenu, SearchList } from "./new-session-menus.tsx"
+import type { ProbeResult } from "./new-session-probes.ts"
 import {
   type RemoteEngine,
   type RemotePick,
@@ -19,7 +20,6 @@ import {
   remoteSpawnArgs,
   seedRemotePick,
 } from "./new-session-remote.ts"
-import type { ProbeResult } from "./new-task-dialog.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { tc } from "./tui-copy.ts"
 import { Button } from "./ui/button.tsx"

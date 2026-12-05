@@ -1,7 +1,23 @@
 import { useEffect, useRef, useState } from "react"
 import type { AppModel } from "./model.ts"
-import type { ProbeResult } from "./new-task-dialog.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
+
+export interface AdoptableRow {
+  readonly path: string
+  readonly branch: string
+  readonly dirty: boolean | null
+  readonly roveManaged: boolean
+}
+
+export interface ProbeResult {
+  readonly ok: boolean
+  readonly repo: string
+  readonly reason?: string
+  readonly git?: false
+  readonly branches?: readonly string[]
+  readonly current?: string | null
+  readonly worktrees?: readonly AdoptableRow[]
+}
 
 export function useRepoProbes(model: AppModel, repos: readonly string[]): Readonly<Record<string, ProbeResult>> {
   const [probes, setProbes] = useState<Readonly<Record<string, ProbeResult>>>(() =>

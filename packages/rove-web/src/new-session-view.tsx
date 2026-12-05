@@ -26,6 +26,7 @@ import {
 import { ChipPopover } from "./new-session-menus.tsx"
 import { ComposerMore } from "./new-session-more.tsx"
 import { useRepoProbes } from "./new-session-probes.ts"
+import type { ProbeResult } from "./new-session-probes.ts"
 import { cloneLabel, remoteCheckout, remoteRef } from "./new-session-remote.ts"
 import { RepoMenu } from "./new-session-repo-menu.tsx"
 import { startShell, useShellPick } from "./new-session-shell.ts"
@@ -40,7 +41,6 @@ import {
   startUngrouped,
   toggleRepo,
 } from "./new-session.ts"
-import type { ProbeResult } from "./new-task-dialog.tsx"
 import { usePromptField } from "./prompt-field.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { retryCommandFrom, seededBases, seededRepos } from "./retry-seed.ts"
