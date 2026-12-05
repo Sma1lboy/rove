@@ -48,7 +48,7 @@ import { offerArchiveOriginal } from "./retry.tsx"
 import { formatStartsAt } from "./schedule-start.ts"
 import { useStore } from "./store.ts"
 import { rememberPreferredEngine, useEngineChoice } from "./task-dialogs.tsx"
-import { type NewSessionStart, newSession, openNewSession, toast } from "./ui.ts"
+import { type NewSessionStart, newSession, startNewTask, startNewUngrouped, toast } from "./ui.ts"
 import { buttonClass } from "./ui/button.tsx"
 import * as C from "./ui/composer.ts"
 import { useGrow } from "./ui/grow.ts"
@@ -57,13 +57,7 @@ import { CardMicFace, ClipGlyph, DropHint, SendButton, composerAttach, composerH
 import { useTightBar } from "./ui/tight-bar.ts"
 import { DictationButton, talksFirst, useVoiceHosted } from "./voice/dictation-button.tsx"
 
-export function startNewTask(repo?: string, machine?: string): void {
-  repo || machine ? openNewSession(repo, undefined, machine) : startNewUngrouped()
-}
-
-export function startNewUngrouped(): void {
-  openNewSession(undefined, undefined, undefined, undefined, true)
-}
+export { startNewTask, startNewUngrouped }
 
 export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSessionStart }) {
   useLocale()

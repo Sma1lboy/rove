@@ -1,5 +1,5 @@
 import type { PhoneBarSlotData, SlotShellData } from "@sma1lboy/rove-core/theme/package/index.ts"
-import { type CSSProperties, useEffect, useState } from "react"
+import { type CSSProperties, Suspense, useEffect, useState } from "react"
 import { backSwiping } from "./back-swipe.ts"
 import { maybeNudgeConnectors } from "./connect-nudge.tsx"
 import { ConnectScreen } from "./connect-view.tsx"
@@ -8,7 +8,6 @@ import { useDesktopMenu } from "./desktop-menu.ts"
 import { DocumentTitle } from "./document-title.tsx"
 import { useEscapeInterrupt } from "./esc-interrupt.ts"
 import { t, useLocale } from "./i18n/index.ts"
-import { InboxDialog } from "./inbox-view.tsx"
 import { followIosShell } from "./ios-widget.ts"
 import {
   CELL_PX,
@@ -19,11 +18,11 @@ import {
   surfaceFor,
   useNarrow,
 } from "./layout.ts"
+import { InboxDialog, SettingsDialog, SettingsPage, openSettings } from "./lazy-views.tsx"
 import { maybeAskLegacyAdopt } from "./legacy-adopt-prompt.tsx"
 import { LoginScreen } from "./login-view.tsx"
 import { passwordLoginOn } from "./login.ts"
 import { type AppModel, selectedRow } from "./model.ts"
-import { startNewUngrouped } from "./new-session-view.tsx"
 import { Overlays } from "./overlays.tsx"
 import { usePageNav } from "./pages-host.tsx"
 import { PairWaitScreen, usePairWait } from "./pair-wait.tsx"
@@ -48,7 +47,6 @@ import { RAIL_DEFAULT_PX, clampRailWidth, peekRail, railFolded, railPeek, railWi
 import { useStatusFilter } from "./rail-status-filter.ts"
 import { RailView } from "./rail-view.tsx"
 import { relayed } from "./relay-transport.ts"
-import { SettingsDialog, SettingsPage, openSettings } from "./settings-view.tsx"
 import { SidePanel } from "./side-panel.tsx"
 import { useSkillStatus } from "./skill-status.ts"
 import { StatusBar } from "./status-bar.tsx"
@@ -59,7 +57,7 @@ import { SlotExtrasProvider, ThemeSlot } from "./theme-package/declarative.tsx"
 import { packageView, showPackageView } from "./theme-package/package-view.ts"
 import { PhoneBarData, PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
-import { dialog, layoutMoving, newSession, openNewSessionFromLink, page, settingsAt } from "./ui.ts"
+import { dialog, layoutMoving, newSession, openNewSessionFromLink, page, settingsAt, startNewUngrouped } from "./ui.ts"
 import { PhoneBarHost } from "./ui/phone.tsx"
 import { APP_SHELL, RAIL_PEEK_EDGE, appClass } from "./ui/shell.ts"
 import { tpShellClass } from "./ui/theme-package.ts"
@@ -205,7 +203,9 @@ function Shell({ model }: { model: AppModel }) {
         />
       )}
       {settingsOn ? (
-        <SettingsPage model={model} />
+        <Suspense fallback={null}>
+          <SettingsPage model={model} />
+        </Suspense>
       ) : (
         <>
           <RailView model={model} narrow={narrow} />

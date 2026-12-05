@@ -1,11 +1,9 @@
 import { IconArrowsDiagonal, IconArrowsDiagonalMinimize2, IconX } from "@tabler/icons-react"
-import { type PointerEvent, type RefObject, useRef } from "react"
+import { type PointerEvent, type RefObject, Suspense, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { type BrowserColumn, browserUrl, mountedTabs, navigate, stepTab } from "./browser-tabs.ts"
-import { BrowserView } from "./browser-view.tsx"
-import { ContextView } from "./context-view.tsx"
-import { FilesView } from "./files-view.tsx"
 import { t, useLocale } from "./i18n/index.ts"
+import { BrowserView, ContextView, FilesView, PreviewHost, TranscriptView } from "./lazy-views.tsx"
 import type { AppModel } from "./model.ts"
 import { panelExpanded } from "./panel-layout.ts"
 import {
@@ -19,7 +17,6 @@ import {
 } from "./panel-model.ts"
 import { closeBrowserTab, closePanelColumn, editBrowserColumn, editPanel } from "./panel-state.ts"
 import { BrowserTabStrip } from "./panel-tabs.tsx"
-import { PreviewHost } from "./preview-host.tsx"
 import { useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { useMode } from "./task-colors.ts"
@@ -28,7 +25,6 @@ import { TermComposer } from "./term-composer.tsx"
 import { engineColorForPack } from "./theme-package/apply.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
-import { TranscriptView } from "./transcript-view.tsx"
 import { COLUMN_TITLE, SIDE_DIVIDER, SIDE_VIEW, iconButton, sideHeadClass } from "./ui/panel.ts"
 
 const SCOPE_LABEL = {
@@ -177,23 +173,27 @@ export function ColumnView({
   const mode = useMode()
   const defaultBody =
     column.kind === "browser" ? (
-      <BrowserTabs model={model} task={task} column={column} restored={restored} />
+      <Suspense fallback={null}>
+        <BrowserTabs model={model} task={task} column={column} restored={restored} />
+      </Suspense>
     ) : (
       <div className={SIDE_VIEW}>
-        {column.kind === "files" && <FilesView model={model} task={task} narrow={narrow} />}
-        {column.kind === "chat" && <TranscriptView model={model} task={task} active />}
-        {column.kind === "chat" && !narrow && <ChatComposer model={model} taskId={task.id} />}
-        {column.kind === "quota" && <ContextView model={model} task={task} active />}
-        {column.kind === "diff" && (
-          <PreviewHost
-            key={`${task.id}:${column.path}:${column.scope}:${column.at ?? ""}`}
-            model={model}
-            view={{ taskId: task.id, path: column.path, scope: column.scope }}
-            active
-            restored={restored}
-            onClose={() => closePanelColumn(task.id, "diff")}
-          />
-        )}
+        <Suspense fallback={null}>
+          {column.kind === "files" && <FilesView model={model} task={task} narrow={narrow} />}
+          {column.kind === "chat" && <TranscriptView model={model} task={task} active />}
+          {column.kind === "chat" && !narrow && <ChatComposer model={model} taskId={task.id} />}
+          {column.kind === "quota" && <ContextView model={model} task={task} active />}
+          {column.kind === "diff" && (
+            <PreviewHost
+              key={`${task.id}:${column.path}:${column.scope}:${column.at ?? ""}`}
+              model={model}
+              view={{ taskId: task.id, path: column.path, scope: column.scope }}
+              active
+              restored={restored}
+              onClose={() => closePanelColumn(task.id, "diff")}
+            />
+          )}
+        </Suspense>
       </div>
     )
   const diffStats =

@@ -1,17 +1,14 @@
-import type { CSSProperties, ReactNode } from "react"
-import { useContext, useEffect } from "react"
+import { type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { ArchivedPane } from "./archived-pane.tsx"
 import { AttemptsStrip } from "./attempts-strip.tsx"
 import { chatSidebar, useChatMode } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
-import { ExternalMessage } from "./inbox-messages.tsx"
 import { LaunchView } from "./launches.tsx"
+import { ArchivedPane, ExternalMessage, NewSessionView, TranscriptView, WorktreesView } from "./lazy-views.tsx"
 import { openMachines } from "./machines-dialog.tsx"
 import { RemoteNotice } from "./machines-view.tsx"
 import { type AppModel, selectedRow } from "./model.ts"
 import { trackNav } from "./nav-history.ts"
-import { NewSessionView } from "./new-session-view.tsx"
 import { PagesHost } from "./pages-host.tsx"
 import { type NarrowView, narrowView, openNarrowView } from "./panel-layout.ts"
 import type { PanelKind } from "./panel-model.ts"
@@ -33,7 +30,6 @@ import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { packageView } from "./theme-package/package-view.ts"
 import { PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { themePackageStore, useActiveThemePackage } from "./theme-package/runtime.ts"
-import { TranscriptView } from "./transcript-view.tsx"
 import { type NewSessionStart, launchFocus, newSession, openNewSessionFor, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { DitherWave } from "./ui/dither-wave.tsx"
@@ -41,7 +37,6 @@ import { FlowRing } from "./ui/flow-ring.tsx"
 import { CHAT_HEAD_FLOAT, CHAT_MAIN, PANE, PLACEHOLDER_BOX, WORKSPACE, WORKSPACE_FRAME } from "./ui/shell.ts"
 import { tpPaneCardClass } from "./ui/theme-package.ts"
 import { WelcomePane } from "./welcome-view.tsx"
-import { WorktreesView } from "./worktrees-view.tsx"
 
 const NO_FOLDER: NewSessionStart = { ungrouped: true }
 
@@ -94,7 +89,9 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
     return (
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
-        <WorktreesView model={model} />
+        <Suspense fallback={null}>
+          <WorktreesView model={model} />
+        </Suspense>
       </main>
     )
   }
@@ -142,7 +139,9 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <div className={PANE}>
-          <NewSessionView key={composerKey(seed)} model={model} seed={seed} />
+          <Suspense fallback={null}>
+            <NewSessionView key={composerKey(seed)} model={model} seed={seed} />
+          </Suspense>
         </div>
       </main>
     )
@@ -154,7 +153,9 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
           <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} title={task.title} />} />
         )}
         <div className={PANE}>
-          <ArchivedPane model={model} task={task} />
+          <Suspense fallback={null}>
+            <ArchivedPane model={model} task={task} />
+          </Suspense>
         </div>
       </main>
     )
@@ -218,7 +219,9 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
           )}
           {task && tabsKnown && tabs.length === 0 && !panelOn && task.connector !== "inbox" && noTabs(task)}
           {task && tabsKnown && tabs.length === 0 && !panelOn && task.connector === "inbox" && (
-            <ExternalMessage model={model} taskId={task.id} stamp={task.title} fallback={noTabs(task)} />
+            <Suspense fallback={null}>
+              <ExternalMessage model={model} taskId={task.id} stamp={task.title} fallback={noTabs(task)} />
+            </Suspense>
           )}
           {task && panelOn && (
             <div className="flex min-w-0 flex-1 flex-col">
@@ -242,18 +245,20 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
           )}
           {task && chatOn && (
             <div className={CHAT_MAIN}>
-              <TranscriptView
-                model={model}
-                task={task}
-                active
-                footer={
-                  selectedTab?.kind === "engine" ? (
-                    <TermComposer model={model} taskId={task.id} tabId={selectedTab.id} inPackage={{}} faint />
-                  ) : (
-                    <span />
-                  )
-                }
-              />
+              <Suspense fallback={null}>
+                <TranscriptView
+                  model={model}
+                  task={task}
+                  active
+                  footer={
+                    selectedTab?.kind === "engine" ? (
+                      <TermComposer model={model} taskId={task.id} tabId={selectedTab.id} inPackage={{}} faint />
+                    ) : (
+                      <span />
+                    )
+                  }
+                />
+              </Suspense>
             </div>
           )}
           {task && selection.tabId && tabs.some((tab) => tab.id === selection.tabId) && (

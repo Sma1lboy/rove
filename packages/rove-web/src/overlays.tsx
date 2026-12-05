@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useNarrow } from "./layout.ts"
 import { MenuSheet } from "./menu-sheet.tsx"
 import { useStore } from "./store.ts"
@@ -276,7 +276,7 @@ export function Overlays() {
   return (
     <>
       {narrow && open ? <MenuSheet state={open} /> : <ContextMenu />}
-      {current}
+      <Suspense fallback={null}>{current}</Suspense>
       <div className={TOASTS} aria-live="polite" data-toasts>
         {list.map((item, index) => {
           const card = `${toastClass(item.tone === "error")} ${toastTuckClass(list.length - 1 - index)} ${item.leaving ? "is-leaving" : ""}`
