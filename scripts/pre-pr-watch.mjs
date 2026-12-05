@@ -73,7 +73,9 @@ export function watchPrePr(root, { debounceMs = 2000, maxLoad = 14, prePr = join
       closeSync(log)
       child = null
       const secs = ((Date.now() - start) / 1000).toFixed(1)
-      console.log(`watch: checks ${code === 0 ? "green" : "red"} for the current tree in ${secs}s (log: ${logFile})`)
+      const failed = [...readFileSync(logFile, "utf8").matchAll(/^✗ (.+?) \(/gm)].map((m) => m[1])
+      const verdict = code === 0 ? "all green" : `red: ${failed.join(", ") || `exit ${code}`}`
+      console.log(`watch: checked the current tree in ${secs}s, ${verdict} (log: ${logFile})`)
       if (pending) schedule(debounceMs)
     })
   }
