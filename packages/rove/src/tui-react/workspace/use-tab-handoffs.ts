@@ -1,6 +1,6 @@
+import type { TabSpawn } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
 import {
   type EngineTab,
-  type TabSpawn,
   type TabsState,
   findEditorTab,
   openContentTab,

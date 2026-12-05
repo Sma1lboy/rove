@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { kvStatePath } from "../env.ts"
-import { DEFAULT_LOCALE, type LocaleId, isLocaleId } from "../i18n/catalog"
+import { DEFAULT_LOCALE, type LocaleId, isLocaleId } from "../i18n/locales"
 import {
   DEFAULT_THEME_MODE,
   FOCUS_ACCENT_SLOTS,

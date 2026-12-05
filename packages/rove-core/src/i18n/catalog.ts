@@ -1,3 +1,5 @@
+import type { LocaleId } from "./locales"
+export { DEFAULT_LOCALE, LOCALES, type LocaleId, isLocaleId } from "./locales"
 import { en as automations, zh as automationsZh } from "./messages/automations"
 import { en as common, zh as commonZh } from "./messages/common"
 import { en as doctor, zh as doctorZh } from "./messages/doctor"
@@ -73,17 +75,4 @@ const zh: Messages = {
   search: searchZh,
 }
 
-export const LOCALES = [
-  { id: "en", label: "English", intl: "en-US" },
-  { id: "zh", label: "中文", intl: "zh-CN" },
-] as const
-
-export type LocaleId = (typeof LOCALES)[number]["id"]
-
 export const CATALOGS: Record<LocaleId, Messages> = { en, zh }
-
-export const DEFAULT_LOCALE: LocaleId = "en"
-
-export function isLocaleId(value: unknown): value is LocaleId {
-  return typeof value === "string" && LOCALES.some((l) => l.id === value)
-}

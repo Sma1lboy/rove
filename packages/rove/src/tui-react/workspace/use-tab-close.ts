@@ -1,9 +1,9 @@
+import { tabExitAction } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import {
   type TabsState,
   type TerminalTab,
   closeTab,
   recycleTabs,
-  tabExitAction,
   tabPtyKey,
   tabPtyKeyFor,
 } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"

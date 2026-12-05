@@ -8,10 +8,10 @@ import {
   planChatContinuation,
   tabSessionId,
 } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
+import { engineTabArgv } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import {
   type EngineTab,
   type TabsState,
-  engineTabArgv,
   initialTabs,
   setTabSessionId,
 } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"

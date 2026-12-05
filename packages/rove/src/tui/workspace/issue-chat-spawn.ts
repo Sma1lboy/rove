@@ -2,10 +2,10 @@ import { withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.t
 import { interactiveEngineCommand } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 
 import { issueWorktreePrompt } from "@sma1lboy/rove-core/state/issue-chat.ts"
+import { engineTabSpawnFor } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import {
   type EngineTab,
   type TabsState,
-  engineTabSpawnFor,
   initialTabs,
   setTabSpawned,
   tabPtyKey,

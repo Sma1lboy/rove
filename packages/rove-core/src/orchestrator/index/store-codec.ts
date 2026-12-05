@@ -1,29 +1,11 @@
 import { existsSync } from "node:fs"
 import { copyFile, readFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
-import { LockfileError, acquire } from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
 import type { Task, TaskTombstone } from "@sma1lboy/rove-core/types/task.ts"
 import { logClient } from "@sma1lboy/rove-daemon/client/client-log"
 import { defaultClientLogPath } from "@sma1lboy/rove-daemon/daemon/paths"
 import { DAEMON_MIGRATION_MARKER } from "../../state/layout-migration.ts"
 import { coerceTask } from "./store-codec-rows.ts"
-
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
-const LOCK_RETRY_DELAY_MS = 25
-const LOCK_MAX_WAIT_MS = 5_000
-
-export async function acquireWithRetry(lockPath: string): Promise<string> {
-  const deadline = Date.now() + LOCK_MAX_WAIT_MS
-  for (;;) {
-    try {
-      return await acquire(lockPath)
-    } catch (err) {
-      if (!(err instanceof LockfileError) || Date.now() >= deadline) throw err
-      await sleep(LOCK_RETRY_DELAY_MS)
-    }
-  }
-}
 
 const CURRENT_VERSION = 3 as const
 

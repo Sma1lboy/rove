@@ -1,4 +1,4 @@
-import { isHostedTaskKey, sessionArgvNamesEngine } from "@sma1lboy/rove-core/engine/hosted-session.ts"
+import { isHostedTaskKey, sessionArgvNamesEngine } from "@sma1lboy/rove-core/engine/hosted-session-host.ts"
 import type { TaskSessionRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 
