@@ -24,7 +24,7 @@ import {
   untaggedChangesets,
 } from "./pre-pr-checks.mjs"
 import { WINDOWS_HARNESS, buildHeavyJobs, createPool, pool } from "./pre-pr-suites.mjs"
-import { runDualTypecheck } from "./pre-pr-typecheck.mjs"
+import { runTypecheck } from "./pre-pr-typecheck.mjs"
 import { wslDistro, wslScript } from "./pre-pr-wsl.mjs"
 import { validateUiEvidence } from "./ui-evidence.mjs"
 import { check as checkWebUi } from "./web-ui-gate.mjs"
@@ -217,7 +217,7 @@ function typecheckJob(typecheckArgs, manifests, cache) {
     const start = Date.now()
     const log = join(LOGS, "typecheck.log")
     const out = createWriteStream(log)
-    const perPkg = await runDualTypecheck({
+    const perPkg = await runTypecheck({
       root: ROOT,
       manifests,
       pkgs: plan.missed,

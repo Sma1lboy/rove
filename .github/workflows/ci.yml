@@ -103,9 +103,9 @@ jobs:
       - name: Agent docs fit their budget and name real paths
         run: node scripts/agent-text-gate.mjs
 
-      - name: Typecheck (rove package)
-        # Workspaces hoist deps; per-package commands run via `bun --filter`.
-        run: bun run typecheck
+      - name: Typecheck (tsc and tsgo; red on any difference)
+        # pre-pr runs only tsgo; this is where an error only tsc reports turns up.
+        run: node scripts/ensure-sdk.mjs && node scripts/pre-pr-typecheck.mjs --compare
 
       - name: Build (rove package)
         run: bun run build
