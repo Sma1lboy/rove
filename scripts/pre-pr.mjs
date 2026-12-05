@@ -108,7 +108,7 @@ function job(name, commands) {
     for (const { cmd, args, cwd = ROOT, env } of commands) {
       out.write(`$ ${cmd} ${args.join(" ")}\n`)
       ok = await new Promise((done) => {
-        const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env } })
+        const child = spawn(cmd, args, { cwd, env: { ...process.env, PWD: cwd, ...env } })
         child.stdout.pipe(out, { end: false })
         child.stderr.pipe(out, { end: false })
         child.on("error", (err) => {
