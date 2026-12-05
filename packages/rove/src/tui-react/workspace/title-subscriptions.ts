@@ -1,8 +1,9 @@
 import { stripEngineStatusPrefix } from "@sma1lboy/rove-core/engine/registry.ts"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef } from "react"
 import type { TaskPtyLike } from "../../tui/panes/terminal/pty-types"
 import { getDefaultPtyRegistry } from "../../tui/panes/terminal/registry"
 import { getDefaultLiveEngines } from "../../tui/workspace/live-engine"
+import { sameEntries, useDedupedState } from "../lib/use-deduped-state"
 import { useLatest } from "../lib/use-latest"
 
 export type PtyLookup = (key: string) => TaskPtyLike | null
@@ -77,23 +78,20 @@ export function useTitleSubscriptions(ptyKeys: ReadonlyMap<string, string>): Rea
   const storeRef = useRef<TitleSubscriptions | null>(null)
   if (storeRef.current === null) storeRef.current = createTitleSubscriptions()
   const store = storeRef.current
-  const [titles, setTitles] = useState<ReadonlyMap<string, string>>(new Map())
+  const [titles, setTitles] = useDedupedState<ReadonlyMap<string, string>>(() => new Map(), sameEntries)
   const ptyKeysRef = useLatest(ptyKeys)
 
   const reconcile = useCallback(() => {
     const keys = ptyKeysRef.current
     store.reconcile(keys.values())
     const liveEngines = getDefaultLiveEngines()
-    setTitles((prev) => {
-      const next = new Map<string, string>()
-      for (const [id, key] of keys) {
-        const title = store.get(key)
-        if (title === undefined) continue
-        next.set(id, stripEngineStatusPrefix(title, liveEngines.resolve(key)))
-      }
-      if (next.size === prev.size && [...next].every(([id, v]) => prev.get(id) === v)) return prev
-      return next
-    })
+    const next = new Map<string, string>()
+    for (const [id, key] of keys) {
+      const title = store.get(key)
+      if (title === undefined) continue
+      next.set(id, stripEngineStatusPrefix(title, liveEngines.resolve(key)))
+    }
+    setTitles(next)
   }, [store])
 
   useEffect(() => {
