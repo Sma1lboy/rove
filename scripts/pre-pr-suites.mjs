@@ -1,6 +1,47 @@
 import { join } from "node:path"
 import { packagesToTest, touchedAreas } from "./pre-pr-checks.mjs"
 
+export function createPool(size) {
+  const queue = []
+  let active = 0
+  let idle = null
+  const next = () => {
+    while (active < size && queue.length) {
+      const fn = queue.shift()
+      active++
+      Promise.resolve()
+        .then(fn)
+        .finally(() => {
+          active--
+          next()
+        })
+    }
+    if (active === 0 && queue.length === 0 && idle) {
+      const resolveIdle = idle
+      idle = null
+      resolveIdle()
+    }
+  }
+  return {
+    add(fn) {
+      queue.push(fn)
+      next()
+    },
+    drain() {
+      if (active === 0 && queue.length === 0) return Promise.resolve()
+      return new Promise((r) => {
+        idle = r
+      })
+    },
+  }
+}
+
+export async function pool(jobs, size) {
+  const p = createPool(size)
+  for (const fn of jobs) p.add(fn)
+  await p.drain()
+}
+
 export const WINDOWS_HARNESS = ["test/pty-session-lifecycle.test.ts", "test/pty-sidecar-shutdown.test.mjs"]
 
 export function buildHeavyJobs({ root, touched, manifests, job, bun, harnessJob, packageTestJob, bashPath }) {

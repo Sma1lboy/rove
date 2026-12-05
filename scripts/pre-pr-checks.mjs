@@ -1,7 +1,47 @@
+import { execFile } from "node:child_process"
 import { existsSync, readdirSync, statSync } from "node:fs"
 import { availableParallelism } from "node:os"
 import { join } from "node:path"
+import { promisify } from "node:util"
 import { leadingClientTags } from "../.changeset/changelog.mjs"
+
+const execFileAsync = promisify(execFile)
+
+export function parseNameStatus(nameStatus) {
+  const changed = []
+  const added = []
+  const touched = []
+  for (const line of String(nameStatus ?? "").split("\n")) {
+    if (!line) continue
+    const parts = line.split("\t")
+    const code = parts[0]?.[0] ?? ""
+    const file = parts[parts.length - 1]?.trim()
+    if (!file) continue
+    touched.push(file)
+    if (code === "A" || code === "C" || code === "M" || code === "R") changed.push(file)
+    if (code === "A") added.push(file)
+  }
+  return { changed, added, touched }
+}
+
+export async function collectDiffState(root, base, range) {
+  const gitAsync = async (args) =>
+    (await execFileAsync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 })).stdout
+  const [nameStatus, statusOut, logBodies, logSubjects, branchOut] = await Promise.all([
+    gitAsync(["diff", "--name-status", range]),
+    gitAsync(["status", "--porcelain"]),
+    gitAsync(["log", "--format=%B", `origin/${base}..HEAD`]),
+    gitAsync(["log", "--format=%s", `origin/${base}..HEAD`]),
+    gitAsync(["rev-parse", "--abbrev-ref", "HEAD"]),
+  ])
+  return {
+    ...parseNameStatus(nameStatus),
+    dirty: statusOut.trim().length > 0,
+    logBodies,
+    subjects: logSubjects.split("\n").map((l) => l.trim()).filter(Boolean),
+    branch: branchOut.trim(),
+  }
+}
 
 export function parseArgs(argv) {
   const opts = {
