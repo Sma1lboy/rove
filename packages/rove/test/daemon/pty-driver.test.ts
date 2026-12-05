@@ -54,6 +54,7 @@ describe("PtyHost driver seam", () => {
 
     rec.requests[0]?.onData("hello")
     rec.requests[0]?.onData("!!")
+    host.flushOutput()
 
     expect(frames).toContainEqual({
       type: "event",

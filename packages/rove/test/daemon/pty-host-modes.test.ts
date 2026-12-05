@@ -22,12 +22,16 @@ function harness(scrollbackCap = 64) {
   const children: QuietChild[] = []
   const saved = new Map<string, FrozenPtySession>()
   const driver: PtyDriver = (request) => {
-    const child = new QuietChild((data) => request.onData(data))
+    const child = new QuietChild((data) => {
+      request.onData(data)
+      host.flushOutput()
+    })
     children.push(child)
     return child as unknown as PtyChild
   }
   const freeze: PtyFreezeSink = { save: (record) => saved.set(record.key, record), drop: (key) => saved.delete(key) }
-  return { children, saved, host: new PtyHost({ driver, freeze, scrollbackCap }) }
+  const host: PtyHost = new PtyHost({ driver, freeze, scrollbackCap })
+  return { children, saved, host }
 }
 
 const KEY = "t1::tab-1"

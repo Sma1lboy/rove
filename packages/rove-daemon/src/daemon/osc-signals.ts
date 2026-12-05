@@ -134,8 +134,7 @@ export function scanOscSignals(
   const text = signals.carry + signals.decoder.write(bytes)
   signals.carry = ""
   let queries = 0
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] !== "\x1b") continue
+  for (let i = text.indexOf("\x1b"); i !== -1; i = text.indexOf("\x1b", i + 1)) {
     if (i === text.length - 1) {
       signals.carry = "\x1b"
       break

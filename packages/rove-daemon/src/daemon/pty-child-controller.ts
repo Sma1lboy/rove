@@ -26,8 +26,21 @@ export interface PtyChildControllerDeps {
   readonly log?: (event: string, message: string) => void
 }
 
+export const OUTPUT_COALESCE_MS = 16
+const OUTPUT_BATCH_MAX_BYTES = 64 * 1024
+
 export class PtyChildController {
+  private readonly pending = new Map<PtySessionState, { bufs: Buffer[]; bytes: number }>()
+  private readonly lastFlushAt = new WeakMap<PtySessionState, number>()
+  private flushTimer: ReturnType<typeof setTimeout> | null = null
+
   constructor(private readonly deps: PtyChildControllerDeps) {}
+
+  flushOutput(): void {
+    if (this.flushTimer) clearTimeout(this.flushTimer)
+    this.flushTimer = null
+    for (const session of [...this.pending.keys()]) this.flushSession(session)
+  }
 
   spawn(key: string, spec: PtySpawnSpec, spare = false): PtySessionState {
     const argv = spec.command && spec.command.length > 0 ? [...spec.command] : [spec.shell ?? resolveSessionShell()]
@@ -108,6 +121,7 @@ export class PtyChildController {
   }
 
   markExited(session: PtySessionState, exit?: PtyExit): void {
+    this.flushSession(session)
     if (!session.alive) return
     session.alive = false
     if (session.oscSignals) {
@@ -142,6 +156,32 @@ export class PtyChildController {
 
   private onData(session: PtySessionState, data: string | Uint8Array): void {
     const buf = typeof data === "string" ? Buffer.from(data, "utf8") : Buffer.from(data)
+    const queued = this.pending.get(session)
+    if (queued) {
+      queued.bufs.push(buf)
+      queued.bytes += buf.byteLength
+      if (queued.bytes >= OUTPUT_BATCH_MAX_BYTES) this.flushSession(session)
+      return
+    }
+    const now = Date.now()
+    if (now - (this.lastFlushAt.get(session) ?? 0) >= OUTPUT_COALESCE_MS) {
+      this.lastFlushAt.set(session, now)
+      this.process(session, buf)
+      return
+    }
+    this.pending.set(session, { bufs: [buf], bytes: buf.byteLength })
+    this.flushTimer ??= setTimeout(() => this.flushOutput(), OUTPUT_COALESCE_MS)
+  }
+
+  private flushSession(session: PtySessionState): void {
+    const queued = this.pending.get(session)
+    if (!queued) return
+    this.pending.delete(session)
+    this.lastFlushAt.set(session, Date.now())
+    this.process(session, queued.bufs.length === 1 ? (queued.bufs[0] as Buffer) : Buffer.concat(queued.bufs))
+  }
+
+  private process(session: PtySessionState, buf: Buffer): void {
     const text = buf.toString("latin1")
     session.oscSignals ??= createOscSignals()
     const queries = scanOscSignals(session.oscSignals, buf, Date.now(), (status) => this.reportStatus(session, status))
