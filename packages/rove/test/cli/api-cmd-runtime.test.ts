@@ -70,6 +70,12 @@ vi.mock("@sma1lboy/rove-api/cli/api/pty-delivery.ts", () => ({
   deliverToKey: vi.fn(async () => false),
 }))
 
+vi.mock("@sma1lboy/rove-core/engine/hosted-session-host.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@sma1lboy/rove-core/engine/hosted-session-host.ts")>()),
+  openHostedSessionHost: mocks.openPtyHost,
+  listHostedSessionsOrNull: mocks.listSessions,
+}))
+
 import { defaultApiRuntime, deliverPrompt, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { resetVerifiedSelfSession } from "@sma1lboy/rove-api/cli/api/dispatcher.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"

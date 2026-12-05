@@ -3,9 +3,8 @@ import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runti
 import { mkdir, open, rename, unlink } from "node:fs/promises"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
-import { release } from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
+import { acquireWithRetry, release } from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
 import {
-  acquireWithRetry,
   mergeTasksWithDisk,
   readDiskIndex,
   recoverIndexFromDisk,

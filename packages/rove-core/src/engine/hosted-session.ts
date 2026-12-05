@@ -1,117 +1,25 @@
-import { basename } from "node:path"
-import { BUILTIN_VENDORS, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { ensurePtyHostReachable } from "@sma1lboy/rove-daemon/client/pty-process"
-import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
 import type { PtyOpenResult, PtyPeekResult } from "@sma1lboy/rove-daemon/daemon/protocol"
-import {
-  type PtyScope,
-  type TeardownScope,
-  aliasKey,
-  isUnderKey,
-  unclaimedSessions,
-} from "@sma1lboy/rove-daemon/daemon/pty-alias"
+import { type PtyScope, aliasKey, unclaimedSessions } from "@sma1lboy/rove-daemon/daemon/pty-alias"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
 import type { TerminalDefaultColors } from "@sma1lboy/rove-daemon/daemon/terminal-colors"
 import { readPersistedTerminalDefaultColors } from "../theme/terminal-colors.ts"
 import { withDeliveryLock } from "./delivery-lock.ts"
 import { engineSpec } from "./engine-spec.ts"
+import {
+  type HostedSessionClient,
+  type HostedSessionRpc,
+  commandHasEngineWord,
+  connectHostedSessionClient,
+  isHostedTaskKey,
+  sessionArgvNamesEngine,
+} from "./hosted-session-host.ts"
 import { PASTE_READY_POLL_MS, PASTE_READY_TIMEOUT_MS, bracketedPasteActive, encodePaste } from "./paste-readiness.ts"
 import type { EngineSessionLaunch } from "./session-launch.ts"
 
-export interface HostedSessionRpc {
-  request<T = unknown>(name: string, payload?: unknown): Promise<T>
-}
-
-export interface HostedSessionClient {
-  readonly rpc: HostedSessionRpc
-  close(): void
-}
-
-async function connectHostedSessionClient(socketPath: string): Promise<HostedSessionClient> {
-  const client = new RoveDaemonClient(socketPath)
-  try {
-    await client.connect()
-  } catch (error) {
-    client.close()
-    throw error
-  }
-  return { rpc: client, close: () => client.close() }
-}
-
-export async function openHostedSessionHost(): Promise<HostedSessionClient | null> {
-  try {
-    return await connectHostedSessionClient(defaultPtyHostSocketPath())
-  } catch {
-    return null
-  }
-}
-
 export async function ensureHostedSessionHost(): Promise<HostedSessionClient> {
   return connectHostedSessionClient(await ensurePtyHostReachable())
-}
-
-export async function listHostedSessionsOrNull(rpc: HostedSessionRpc): Promise<PtySessionInfo[] | null> {
-  try {
-    const { sessions } = await rpc.request<{ sessions: PtySessionInfo[] }>("pty.list", {})
-    return sessions ?? []
-  } catch {
-    return null
-  }
-}
-
-export async function listHostedSessions(rpc: HostedSessionRpc): Promise<PtySessionInfo[]> {
-  return (await listHostedSessionsOrNull(rpc)) ?? []
-}
-
-export function isHostedTaskKey(key: string, taskId: string): boolean {
-  return (key.split("::")[0] ?? key) === taskId
-}
-
-export function hostedTaskKeys(sessions: readonly PtySessionInfo[], taskId: string, scope?: TeardownScope): string[] {
-  return sessions
-    .filter(
-      (session) =>
-        (isHostedTaskKey(session.key, taskId) && !scope?.spare.some((base) => isUnderKey(session.key, base))) ||
-        (scope?.also.some((base) => isUnderKey(session.key, base)) ?? false),
-    )
-    .map((session) => session.key)
-}
-
-export interface KillHostedSessionsOpts {
-  readonly wait?: boolean
-}
-
-export async function killHostedSessions(
-  rpc: HostedSessionRpc,
-  keys: readonly string[],
-  opts?: KillHostedSessionsOpts,
-): Promise<void> {
-  const payload = opts?.wait === true ? { wait: true } : {}
-  await Promise.all(keys.map((key) => rpc.request("pty.kill", { key, ...payload }).catch(() => {})))
-}
-
-function commandHasEngineWord(command: readonly string[], engineBin: string): boolean {
-  for (const part of command) {
-    for (const token of part.split(/\s+/)) {
-      const bare = token.replace(/^['"]+|['"]+$/g, "")
-      if (bare && basename(bare) === engineBin) return true
-    }
-  }
-  return false
-}
-
-function builtinEngineBins(): string[] {
-  return BUILTIN_VENDORS.flatMap((vendor) => {
-    const entry = engineSpec(vendor)
-    return [entry.defaultCommand[0], ...(entry.processNames ?? [])]
-  }).filter((bin): bin is string => Boolean(bin))
-}
-
-export function sessionArgvNamesEngine(command: readonly string[] | undefined, engineBin?: string): boolean {
-  if (!command || command.length === 0) return false
-  if (engineBin && commandHasEngineWord(command, engineBin)) return true
-  return builtinEngineBins().some((bin) => commandHasEngineWord(command, bin))
 }
 
 function tabOrder(key: string): number {
@@ -258,6 +166,18 @@ export async function ensureHostedEngine(
   return result
 }
 
+export {
+  type HostedSessionClient,
+  type HostedSessionRpc,
+  type KillHostedSessionsOpts,
+  hostedTaskKeys,
+  isHostedTaskKey,
+  killHostedSessions,
+  listHostedSessions,
+  listHostedSessionsOrNull,
+  openHostedSessionHost,
+  sessionArgvNamesEngine,
+} from "./hosted-session-host.ts"
 export {
   awaitEngineProcess,
   hostedSessionFailureLine,

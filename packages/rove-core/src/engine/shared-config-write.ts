@@ -3,8 +3,7 @@ import { mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
 import { mkdir, rename, unlink, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
-import { acquireSync, release, releaseSync } from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
-import { acquireWithRetry } from "../orchestrator/index/store-codec.ts"
+import { acquireSync, acquireWithRetry, release, releaseSync } from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
 import { readTextFileIfRegular, readTextFileIfRegularSync } from "./file-bounds.ts"
 
 export const MAX_SHARED_CONFIG_BYTES = 8 * 1024 * 1024

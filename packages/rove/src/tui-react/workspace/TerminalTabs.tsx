@@ -10,13 +10,13 @@ import { repoEnv } from "@sma1lboy/rove-core/engine/multi-repo-launch.ts"
 import { getCapabilities } from "@sma1lboy/rove-core/engine/registry.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+import { engineTabSpawnFor } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import { shellTabInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
+import type { TabSpawn } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
 import {
   type EngineTab,
-  type TabSpawn,
   type TabsState,
   cycleTab,
-  engineTabSpawnFor,
   gotoTab,
   initialShellTabs,
   initialTabs,

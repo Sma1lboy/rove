@@ -1,12 +1,8 @@
 import { engineCanFork, engineForkArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { planChatContinuation } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
 import { buildHandoffPrompt } from "@sma1lboy/rove-core/engine/session-handoff.ts"
-import {
-  type EngineTab,
-  type TabsState,
-  engineTabArgv,
-  engineTabSpawnFor,
-} from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
+import { engineTabArgv, engineTabSpawnFor } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
+import type { EngineTab, TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { describe, expect, it } from "vitest"
 
 const tab = (over: Partial<EngineTab>): EngineTab => ({

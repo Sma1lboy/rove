@@ -7,10 +7,12 @@ function loadRuntime(): Promise<ApiRuntime> {
   return runtimePromise
 }
 
+const loadTabs = () => import("./runtime-tabs.ts").then((m) => m.runtimeTabs)
+
 export const lazyApiRuntime: ApiRuntime = {
-  isTaskRunning: async (...args) => (await loadRuntime()).isTaskRunning(...args),
-  taskTabs: async (...args) => (await loadRuntime()).taskTabs(...args),
-  liveTaskIds: async (...args) => (await loadRuntime()).liveTaskIds(...args),
+  isTaskRunning: async (...args) => (await loadTabs()).isTaskRunning(...args),
+  taskTabs: async (...args) => (await loadTabs()).taskTabs(...args),
+  liveTaskIds: async (...args) => (await loadTabs()).liveTaskIds(...args),
   closeTerminalTab: async (...args) => (await loadRuntime()).closeTerminalTab(...args),
   deliverPrompt: async (...args) => (await loadRuntime()).deliverPrompt(...args),
   openTab: async (...args) => (await loadRuntime()).openTab(...args),

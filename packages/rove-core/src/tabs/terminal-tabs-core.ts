@@ -155,9 +155,6 @@ export function markTabSpawned(state: TabsState, id: string): TabsState {
   return setTabSpawned(state, id, true)
 }
 
-export { engineTabArgv, engineTabSpawnFor, tabExitAction } from "./terminal-tab-argv"
-export { type TabSpawn, shellCommandLine, shellIdentityInput, shellSpawn } from "./terminal-tab-spawn"
-
 export function cycleTab(state: TabsState, delta: 1 | -1): TabsState {
   const n = state.tabs.length
   if (n <= 1) return state

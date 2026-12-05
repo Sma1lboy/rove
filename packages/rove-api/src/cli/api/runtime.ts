@@ -1,14 +1,5 @@
 import { engineLaunchArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/cwd-task"
 import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
-import type { PtySessionExit } from "@sma1lboy/rove-daemon/daemon/protocol"
-import {
-  type AliasRef,
-  type AliasTask,
-  aliasKey,
-  isUnderKey,
-  unclaimedSessions,
-} from "@sma1lboy/rove-daemon/daemon/pty-alias"
 
 import { type DaemonRpc, resolveActiveTaskId } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { launchReposOf, trustExtraRepos } from "@sma1lboy/rove-core/engine/multi-repo-launch.ts"
@@ -27,32 +18,17 @@ import { type TerminalTab, tabPtyKeyFor } from "@sma1lboy/rove-core/tabs/termina
 
 export { resolveActiveTaskId }
 import {
-  type TaskSessionRow,
   closeTabsSnapshot,
-  joinTaskTabs,
   markCliTabSession,
   publishCliTabSnapshot,
   readDaemonTabs,
-  readTabsSnapshot,
 } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { deliverToExactTab } from "./exact-tab-delivery.ts"
-import { handlePtyList } from "./handler-helpers.ts"
-import {
-  deliverHostedPrompt,
-  killTaskSessions,
-  listSessions,
-  listSessionsOrNull,
-  openPtyHost,
-  taskKeys,
-} from "./pty-delivery.ts"
+import { deliverHostedPrompt, killTaskSessions, listSessions, openPtyHost, taskKeys } from "./pty-delivery.ts"
 import { ptyScopeOf } from "./pty-scope.ts"
+import { runtimeTabs } from "./runtime-tabs.ts"
 import { ensureHostFor, sessionFailed } from "./session-failed.ts"
-import { launchTab } from "./tab-launch.ts"
-import { openNewTab } from "./tab-new.ts"
 import { restoredTabLaunch } from "./tab-respawn.ts"
-import { reviveTab } from "./tab-revive.ts"
-import { splitTab } from "./tab-split.ts"
-import { hasLiveEngineTab } from "./task-running.ts"
 import { ApiError, type ApiRuntime, type DeliveredPrompt, type PromptDeliveryOps, type PromptTarget } from "./types.ts"
 
 async function ensureWorktree(client: DaemonRpc, target: PromptTarget): Promise<string> {
@@ -235,89 +211,25 @@ export async function deliverPrompt(
   return hosted
 }
 
-async function readLiveTaskIds(tasks: readonly AliasTask[]): Promise<ReadonlySet<string> | null> {
-  const listed = (await handlePtyList()) as { sessions?: readonly { key?: string; alive?: boolean }[] | null }
-  if (!listed?.sessions) return null
-  const live = new Set<string>()
-  for (const row of listed.sessions) {
-    if (row.alive === false || typeof row.key !== "string") continue
-    const [taskId, tabId] = row.key.split("::")
-    if (taskId) live.add(resolvePtyOwner(tasks, taskId, tabId))
-  }
-  return live
-}
-
 export const defaultApiRuntime: ApiRuntime = {
-  liveTaskIds: readLiveTaskIds,
-  isTaskRunning: async (taskId, engineArgv, scope) =>
-    (await defaultApiRuntime.taskTabs(taskId, engineArgv, scope)).running,
-  taskTabs: async (taskId, engineArgv, scope) => {
-    let listed: readonly (TaskSessionRow & { pid?: number | null })[] | null = null
-    const host = await openPtyHost()
-    if (host) {
-      try {
-        listed = await listSessionsOrNull(host.rpc)
-      } finally {
-        host.close()
-      }
-    }
-    const visible = listed ? unclaimedSessions(listed, scope) : null
-    const sessions = visible ?? []
-    const hostReachable = listed !== null
-    let liveVendors: Map<string, string | null> | undefined
-    let engineAlive: Map<string, boolean> | undefined
-    try {
-      const { engineProcessIn, foregroundEngineIn, parsePsSnapshot, psSnapshot } = await import(
-        "@sma1lboy/rove-core/engine/foreground.ts"
-      )
-      const walkable = sessions.filter((s) => s.alive && typeof s.pid === "number" && s.pid > 0)
-      if (walkable.length > 0) {
-        const rows = parsePsSnapshot(await psSnapshot(walkable.map((s) => s.pid as number)))
-        liveVendors = new Map(walkable.map((s) => [s.key, foregroundEngineIn(rows, s.pid as number)?.vendor ?? null]))
-        engineAlive = new Map(walkable.map((s) => [s.key, engineProcessIn(rows, s.pid as number, engineArgv)]))
-      } else {
-        engineAlive = new Map()
-      }
-    } catch {}
-    let exits: Readonly<Record<string, PtySessionExit>> = {}
-    try {
-      exits = (await import("@sma1lboy/rove-daemon/daemon/pty-exit-store")).readPtyExitRecords()
-    } catch {}
-    const snapshot = readTabsSnapshot(taskId)
-    const sessionIds = new Map(
-      (snapshot?.tabs ?? []).map((t) => [t.id, (t as { sessionId?: string | null }).sessionId ?? undefined]),
-    )
-    return {
-      tabs: joinTaskTabs(snapshot, taskId, visible, exits, liveVendors, engineAlive).map((row) => {
-        const sessionId = sessionIds.get(row.id)
-        return sessionId ? { ...row, sessionId } : row
-      }),
-      running: hostReachable
-        ? hasLiveEngineTab(
-            snapshot,
-            scope?.alias?.taskId ?? taskId,
-            scope?.alias ? sessions.filter((s) => isUnderKey(s.key, aliasKey(scope.alias as AliasRef))) : sessions,
-            engineAlive,
-            engineArgv?.[0],
-          )
-        : null,
-    }
-  },
+  ...runtimeTabs,
   closeTerminalTab: closeHeadlessTerminalTab,
   deliverPrompt: (client, target, prompt) => deliverPrompt(client, target, prompt),
   openTab: async (client, target, kind, opts) =>
-    openNewTab(client, target, await ensureWorktree(client, target), kind, opts),
-  launchTab: (client, spec) =>
-    launchTab(client, spec, (taskId, tabId, worktree, pane) =>
+    (await import("./tab-new.ts")).openNewTab(client, target, await ensureWorktree(client, target), kind, opts),
+  launchTab: async (client, spec) => {
+    const [{ launchTab }, { splitTab }] = await Promise.all([import("./tab-launch.ts"), import("./tab-split.ts")])
+    return launchTab(client, spec, (taskId, tabId, worktree, pane) =>
       splitTab(client, taskId, tabId, worktree, {
         kind: "open",
         orientation: "row",
         from: "",
         command: { argv: pane.argv, title: pane.title },
       }),
-    ),
-  splitTab,
-  reviveTab,
+    )
+  },
+  splitTab: async (...args) => (await import("./tab-split.ts")).splitTab(...args),
+  reviveTab: async (...args) => (await import("./tab-revive.ts")).reviveTab(...args),
   resolveRepoRoot: async (absPath) => resolveMainRepoRoot(absPath),
   inspectRepo: (absPath) => inspectRepo(absPath),
   isUsableRepo: async (absPath) => isRemoteRepoKey(absPath) || isGitRepo(absPath),

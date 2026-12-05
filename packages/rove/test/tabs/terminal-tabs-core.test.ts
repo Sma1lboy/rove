@@ -1,4 +1,6 @@
 import { initialSplit, removeLeaf, splitActive } from "@sma1lboy/rove-core/tabs/split-core.ts"
+import { engineTabArgv, engineTabSpawnFor, tabExitAction } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
+import { shellCommandLine, shellIdentityInput, shellSpawn } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
 import { meaningfulAutoTitle, tabTitle } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import {
   type EngineTab,
@@ -7,8 +9,6 @@ import {
   closeActiveTab,
   collapseSplit,
   cycleTab,
-  engineTabArgv,
-  engineTabSpawnFor,
   findContentTab,
   hasEngineLeaf,
   initialTabs,
@@ -24,10 +24,6 @@ import {
   setTabSessionId,
   setTabSpawned,
   setTabSplit,
-  shellCommandLine,
-  shellIdentityInput,
-  shellSpawn,
-  tabExitAction,
 } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { describe, expect, it } from "vitest"
 
