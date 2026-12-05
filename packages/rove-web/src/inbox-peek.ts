@@ -18,7 +18,12 @@ interface SendReply {
   readonly reason?: string
 }
 
-export async function sendReply(model: AppModel, taskId: string, tabId: string, prompt: string): Promise<boolean> {
+export async function sendReply(
+  model: AppModel,
+  taskId: string,
+  tabId: string | undefined,
+  prompt: string,
+): Promise<boolean> {
   try {
     const res = await model.client.request<SendReply>("tab.send", { taskId, tabId, prompt })
     if (!res.delivered) {
