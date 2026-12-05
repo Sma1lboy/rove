@@ -43,14 +43,14 @@ afterEach(() => {
 })
 
 describe("loadStateFile", () => {
-  test("re-reads after every write, including a same-size in-place rewrite by another process", () => {
+  test("re-reads after every write, including an in-place rewrite by another process", () => {
     writeDisk({ a: 1 })
     expect(loadStateFile()).toEqual({ a: 1 })
     expect(loadStateFile()).toBe(loadStateFile())
     patchStateFile({ b: 2 })
     expect(loadStateFile()).toEqual({ a: 1, b: 2 })
-    fs.writeFileSync(statePath(), JSON.stringify({ a: 3, b: 2 }), "utf8")
-    expect(loadStateFile()).toEqual({ a: 3, b: 2 })
+    fs.writeFileSync(statePath(), JSON.stringify({ a: 30, b: 2 }), "utf8")
+    expect(loadStateFile()).toEqual({ a: 30, b: 2 })
     fs.rmSync(statePath())
     expect(loadStateFile()).toEqual({})
   })

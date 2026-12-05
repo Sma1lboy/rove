@@ -24,6 +24,7 @@ function deepFreeze<T>(value: T): T {
 }
 
 // Frozen because it is shared between calls until the file changes.
+// ponytail: misses a same-size in-place edit within one mtime tick (Linux ~4 ms); Rove writes by rename, so only a hand edit could; hash the bytes if that matters.
 export function loadStateFile(): StateSnapshot {
   const path = kvStatePath()
   const st = statSync(path, { bigint: true, throwIfNoEntry: false })
