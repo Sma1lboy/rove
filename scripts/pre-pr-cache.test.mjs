@@ -206,3 +206,32 @@ test("a typecheck entry stays valid until a file in its program, its config, or 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test("a file plan lists only files not yet passed, and starts over on a red run or a config change", () => {
+  const dir = makeRepo()
+  try {
+    const plan = () =>
+      createPrePrCache(dir, {}, true).filePlan(
+        "lint",
+        (rel) => rel.startsWith("packages/"),
+        (rel) => rel === "package.json",
+      )
+    assert.equal(plan().unseen, null)
+    plan().commit(true)
+    assert.deepEqual(plan().unseen, [])
+
+    writeFileSync(join(dir, "packages", "a", "src", "index.ts"), "export const a = 3\n")
+    writeFileSync(join(dir, "packages", "a", "src", "new.ts"), "export const n = 1\n")
+    rmSync(join(dir, "packages", "b", "src", "index.ts"))
+    assert.deepEqual(plan().unseen, ["packages/a/src/index.ts", "packages/a/src/new.ts"])
+
+    plan().commit(false)
+    assert.equal(plan().unseen, null)
+
+    plan().commit(true)
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "root2" }))
+    assert.equal(plan().unseen, null)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

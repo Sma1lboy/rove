@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url"
 
 const HELP = `Comment-free paths (.claude/skills/delete-comment/SKILL.md, docs/adr/0004).
   node scripts/comment-gate.mjs                 fail on any comment under a CLEAN path
+  node scripts/comment-gate.mjs --files <file>… the same, for just these files
   node scripts/comment-gate.mjs --list  <path>  print every comment with the code line it sits on
   node scripts/comment-gate.mjs --strip <path>  delete them (tool directives stay)
   node scripts/comment-gate.mjs --count [path]  comment lines per package
@@ -184,7 +185,7 @@ if (isEntry) {
     console.log(`${String(Object.values(per).reduce((a, b) => a + b, 0)).padStart(6)}  total`)
   } else {
     let bad = 0
-    for (const [f, text] of await readCandidates(files(CLEAN)))
+    for (const [f, text] of await readCandidates(mode === "--files" ? paths.filter(checked) : files(CLEAN)))
       for (const c of comments(text, f)) {
         console.error(`${f}:${c.line}: comment in a comment-free path: ${c.text.split("\n")[0].slice(0, 80)}`)
         bad++
