@@ -44,11 +44,14 @@ test("two-line rows put engine · activity · age under the title with a blank l
   process.env.ROVE_HOME_DIR = home
   mkdirSync(join(home, ".config", "rove"), { recursive: true })
   writeFileSync(join(home, ".config", "rove", "state.json"), "{}")
-  const { frame } = await renderComponent(<Driver tasks={[task("a", "first session"), task("b", "second session")]} />, {
-    width: 40,
-    height: 24,
-    providers: { kv: true },
-  })
+  const { frame } = await renderComponent(
+    <Driver tasks={[task("a", "first session"), task("b", "second session")]} />,
+    {
+      width: 40,
+      height: 24,
+      providers: { kv: true },
+    },
+  )
   const caption = `${engineEntry("claude").displayName} · idle · 3m`
   const lines = (await waitForFrameText(frame, caption)).split("\n")
   const first = lines.findIndex((line) => line.includes("first session"))
