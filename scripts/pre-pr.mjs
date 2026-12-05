@@ -6,13 +6,12 @@ import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { CLIENTS } from "../.changeset/changelog.mjs"
-import { createPrePrCache, parseTypecheckPackages } from "./pre-pr-cache.mjs"
-import { WINDOWS_HARNESS, buildHeavyJobs } from "./pre-pr-suites.mjs"
-import { runDualTypecheck } from "./pre-pr-typecheck.mjs"
+import { createPrePrCacheAsync, parseTypecheckPackages } from "./pre-pr-cache.mjs"
 import {
   ALWAYS,
   aiAttribution,
   bunSupportsParallel,
+  collectDiffState,
   formChecks,
   missingChangeset,
   packageTestCommand,
@@ -24,6 +23,8 @@ import {
   touchedAreas,
   untaggedChangesets,
 } from "./pre-pr-checks.mjs"
+import { WINDOWS_HARNESS, buildHeavyJobs, createPool, pool } from "./pre-pr-suites.mjs"
+import { runDualTypecheck } from "./pre-pr-typecheck.mjs"
 import { wslDistro, wslScript } from "./pre-pr-wsl.mjs"
 import { validateUiEvidence } from "./ui-evidence.mjs"
 import { check as checkWebUi } from "./web-ui-gate.mjs"
@@ -122,47 +123,6 @@ function job(name, commands) {
   }
 }
 
-function createPool(size) {
-  const queue = []
-  let active = 0
-  let idle = null
-  const next = () => {
-    while (active < size && queue.length) {
-      const fn = queue.shift()
-      active++
-      Promise.resolve()
-        .then(fn)
-        .finally(() => {
-          active--
-          next()
-        })
-    }
-    if (active === 0 && queue.length === 0 && idle) {
-      const resolveIdle = idle
-      idle = null
-      resolveIdle()
-    }
-  }
-  return {
-    add(fn) {
-      queue.push(fn)
-      next()
-    },
-    drain() {
-      if (active === 0 && queue.length === 0) return Promise.resolve()
-      return new Promise((r) => {
-        idle = r
-      })
-    },
-  }
-}
-
-async function pool(jobs, size) {
-  const p = createPool(size)
-  for (const fn of jobs) p.add(fn)
-  await p.drain()
-}
-
 const ROVE = join(ROOT, "packages", "rove")
 const HARNESS = join(ROOT, "packages", "rove-harness")
 const bun = (args, cwd, env) => ({ cmd: "bun", args, cwd, env })
@@ -206,8 +166,12 @@ async function ensureSdk() {
 let cachedParallel = null
 function canUseBunParallel() {
   if (cachedParallel === null) {
-    const r = spawnSync("bun", ["--version"], { cwd: ROOT, encoding: "utf8" })
-    cachedParallel = r.status === 0 && bunSupportsParallel(r.stdout)
+    if (globalThis.Bun?.version) {
+      cachedParallel = bunSupportsParallel(globalThis.Bun.version)
+    } else {
+      const r = spawnSync("bun", ["--version"], { cwd: ROOT, encoding: "utf8" })
+      cachedParallel = r.status === 0 && bunSupportsParallel(r.stdout)
+    }
   }
   return cachedParallel
 }
@@ -305,12 +269,9 @@ function skippedNotes(touched) {
   return notes
 }
 
-function diffChecks(opts, range, body) {
-  const changed = git(["diff", "--name-only", "--diff-filter=ACMR", range])
-  const added = git(["diff", "--name-only", "--diff-filter=A", range])
-  const touched = git(["diff", "--name-only", range])
-  if (git(["status", "--porcelain"]).length)
-    console.warn("warning: uncommitted changes are outside the diff the gates check (commit first)")
+function diffChecks(opts, body, state) {
+  const { changed, added, touched, dirty, logBodies, subjects, branch } = state
+  if (dirty) console.warn("warning: uncommitted changes are outside the diff the gates check (commit first)")
 
   check("changeset-cap", () => {
     if (!missingChangeset(changed, added)) return true
@@ -329,7 +290,7 @@ function diffChecks(opts, range, body) {
     return false
   })
   check("no AI attribution", () => {
-    const hits = aiAttribution(`${git(["log", "--format=%B", `origin/${opts.base}..HEAD`]).join("\n")}\n${body ?? ""}`)
+    const hits = aiAttribution(`${logBodies}\n${body ?? ""}`)
     if (hits.length === 0) return true
     for (const line of hits) console.error(`  ${line.trim()}`)
     console.error(
@@ -341,8 +302,8 @@ function diffChecks(opts, range, body) {
     return false
   })
   const form = formChecks({
-    subjects: git(["log", "--format=%s", `origin/${opts.base}..HEAD`]),
-    branch: git(["rev-parse", "--abbrev-ref", "HEAD"])[0] ?? "",
+    subjects,
+    branch,
     body,
     added,
     read: (f) => readFileSync(join(ROOT, f), "utf8"),
@@ -397,7 +358,10 @@ async function main() {
   if (opts.cache && !opts.full) await fetchPromise
 
   const manifests = readManifests()
-  const cache = createPrePrCache(ROOT, manifests, opts.cache && !opts.full, opts.base)
+  const [cache, diffState] = await Promise.all([
+    createPrePrCacheAsync(ROOT, manifests, opts.cache && !opts.full, opts.base),
+    opts.cache && !opts.full ? collectDiffState(ROOT, opts.base, range) : Promise.resolve(null),
+  ])
   const p = createPool(opts.jobs)
   const sdkOk = opts.quick ? true : await ensureSdk()
   let buildPromise = null
@@ -412,7 +376,7 @@ async function main() {
     }
   }
 
-  p.add(job("agent text", [{ cmd: "node", args: ["scripts/agent-text-gate.mjs"] }]))
+  p.add(cachedJob(cache, "agent text", "agent-text", null, [{ cmd: "node", args: ["scripts/agent-text-gate.mjs"] }]))
   p.add(cachedJob(cache, "comment-free paths", "comment-gate", null, [bun(["scripts/comment-gate.mjs"])]))
   p.add(cachedJob(cache, "lint", "lint", null, [bun(["run", "lint"])]))
   if (!opts.quick) p.add(cachedJob(cache, "script tests", "script-tests", null, [{ cmd: "node", args: SCRIPT_TESTS }]))
@@ -420,9 +384,9 @@ async function main() {
   p.add(cachedJob(cache, "changeset frontmatter", "changeset-frontmatter", null, [bun(["scripts/check-changeset.mjs"])]))
 
   await fetchPromise
-  const touched = diffChecks(opts, range, body)
+  const touched = diffChecks(opts, body, diffState ?? (await collectDiffState(ROOT, opts.base, range)))
   p.add(
-    job("opentui-submodule", [
+    cachedJob(cache, "opentui-submodule", "opentui-submodule", null, [
       { cmd: "node", args: ["scripts/ensure-opentui-submodule.mjs", "--check", "--base", opts.base] },
     ]),
   )
