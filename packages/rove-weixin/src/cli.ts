@@ -5,7 +5,7 @@ import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
-import qrcode from "qrcode-terminal"
+import { renderUnicodeCompact } from "uqr"
 import { REPLY_WINDOW_MS } from "./bridge.ts"
 import { ILINK_BASE_URL, IlinkClient, resolveIlinkBaseUrl } from "./ilink.ts"
 import { runQrLogin } from "./login.ts"
@@ -96,7 +96,7 @@ export async function runWeixinCli(argv: readonly string[]): Promise<void> {
 async function login(store: WeixinStore): Promise<void> {
   const result = await runQrLogin(store, resolveIlinkBaseUrl(), {
     showQr: (url) => {
-      qrcode.generate(url, { small: true }, (art) => process.stdout.write(`${art}\n`))
+      process.stdout.write(`${renderUnicodeCompact(url)}\n`)
       process.stdout.write(`Or open: ${url}\n`)
     },
     say: (line) => process.stdout.write(`${line}\n`),

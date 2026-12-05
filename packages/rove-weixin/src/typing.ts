@@ -12,7 +12,7 @@ export interface TypingTimings {
   readonly maxMs: number
 }
 
-export const TYPING_TIMINGS: TypingTimings = { keepaliveMs: 5_000, warmupMs: 30_000, maxMs: 15 * 60_000 }
+const TYPING_TIMINGS: TypingTimings = { keepaliveMs: 5_000, warmupMs: 30_000, maxMs: 15 * 60_000 }
 
 export interface TypingHandle {
   stop(): void

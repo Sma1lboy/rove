@@ -9,7 +9,7 @@ export interface GateAnswer {
 
 type Parsed = { readonly ok: true; readonly answer: GateAnswer } | { readonly ok: false; readonly reply: string }
 
-export const GATES_USAGE = "Usage: answer g-12 <key> [note]"
+const GATES_USAGE = "Usage: answer g-12 <key> [note]"
 
 function gateLines(gate: Gate, titles: ReadonlyMap<string, string>): string[] {
   const lines = [`${gate.id} ${shortId(gate.taskId)} ${titles.get(gate.taskId) ?? ""}`.trimEnd(), gate.question]
