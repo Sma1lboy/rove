@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 
+import { existsSync } from "node:fs"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
 import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
@@ -7,7 +8,6 @@ import { remoteKeyForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { taskCwd, taskRepos } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import { DEFAULT_TASK_VENDOR, type Task } from "@sma1lboy/rove-core/types/task.ts"
-import { existsSync } from "node:fs"
 import { type ReactNode, useState } from "react"
 import type { QuickTaskResult } from "../component/quick-task-composer"
 import { useOptionalKV } from "../context/kv"
