@@ -35,6 +35,10 @@ test('a docs-only diff runs only the always-run package tests', () => {
   assert.deepEqual(packagesToTest(['docs/agents/dev-loop.md'], manifests), ['rove-bridge', 'rove-lark', 'rove-weixin'])
 })
 
+test('a diff touching only a file a package reads from outside its directory runs that package', () => {
+  assert.deepEqual(packagesToTest(['scripts/update.sh'], manifests), ['rove-bridge', 'rove-lark', 'rove-web', 'rove-weixin'])
+})
+
 test('path-filtered suites follow their workflow paths', () => {
   assert.deepEqual(touchedAreas(['docs/HARNESS.md']), { docs: true, ios: false, pluginWindows: false })
   assert.deepEqual(touchedAreas(['packages/rove-ios/App.swift', 'packages/rove-daemon/src/plugins/mod-host.ts']), { docs: false, ios: true, pluginWindows: true })
