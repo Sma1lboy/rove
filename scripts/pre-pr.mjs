@@ -2,90 +2,35 @@
 
 import { spawn, spawnSync } from "node:child_process"
 import { createWriteStream, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
-import { availableParallelism, tmpdir } from "node:os"
+import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { CLIENTS, leadingClientTags } from "../.changeset/changelog.mjs"
+import { CLIENTS } from "../.changeset/changelog.mjs"
+import {
+  ALWAYS,
+  aiAttribution,
+  missingChangeset,
+  packagesToTest,
+  parseArgs,
+  sdkNeedsBuild,
+  stripSdkBuildPrefix,
+  touchedAreas,
+  untaggedChangesets,
+} from "./pre-pr-checks.mjs"
 import { wslDistro, wslScript } from "./pre-pr-wsl.mjs"
 import { validateUiEvidence } from "./ui-evidence.mjs"
 
+export {
+  aiAttribution,
+  missingChangeset,
+  packagesToTest,
+  sdkNeedsBuild,
+  stripSdkBuildPrefix,
+  touchedAreas,
+  untaggedChangesets,
+}
+
 const ROOT = fileURLToPath(new URL("..", import.meta.url))
-
-const DEDICATED = new Set(["@sma1lboy/rove", "rove-harness"])
-const ALWAYS = ["rove-bridge", "rove-weixin", "rove-lark"]
-
-export function missingChangeset(changedFiles, addedFiles) {
-  const userFacing = changedFiles.some((f) =>
-    /^packages\/(rove|rove-core|rove-client|rove-api|rove-daemon)\/src\//.test(f),
-  )
-  const added = addedFiles.some((f) => /^\.changeset\/[^/]+\.md$/.test(f) && !f.endsWith("README.md"))
-  return userFacing && !added
-}
-
-export function untaggedChangesets(addedFiles, read) {
-  return addedFiles
-    .filter((f) => /^\.changeset\/[^/]+\.md$/.test(f) && !f.endsWith("README.md"))
-    .filter((f) => {
-      const body = read(f).replace(/^---\n[\s\S]*?\n?---\n?/, "")
-      return body.trim() !== "" && leadingClientTags(body) === null
-    })
-}
-
-export function packagesToTest(files, manifests) {
-  const dirs = new Set(files.map((f) => f.match(/^packages\/([^/]+)\//)?.[1]).filter(Boolean))
-  const names = new Set(ALWAYS)
-  for (const dir of dirs) {
-    const pkg = manifests[dir]
-    if (pkg?.name && pkg.scripts?.test && !DEDICATED.has(pkg.name)) names.add(pkg.name)
-  }
-  return [...names].sort()
-}
-
-const AI_ATTRIBUTION = /co-authored-by:[^\n]*(claude|anthropic|codex|openai)|generated with \[?claude/i
-
-export function aiAttribution(text) {
-  return text.split("\n").filter((line) => AI_ATTRIBUTION.test(line))
-}
-
-export function touchedAreas(files) {
-  const any = (re) => files.some((f) => re.test(f))
-  return {
-    docs: any(/^(docs\/|packages\/rove-docs\/|\.github\/workflows\/docs-site\.yml$)/),
-    ios: any(/^(packages\/rove-ios\/|\.github\/workflows\/ios\.yml$)/),
-    pluginWindows: any(
-      /^(packages\/rove-daemon\/src\/plugins\/|packages\/rove-daemon\/src\/client\/detached-spawn\.ts$|packages\/rove\/test\/behavior\/plugin-process\/|packages\/rove-harness\/e2e\/plugin-windows|\.github\/workflows\/plugin-windows\.yml$)/,
-    ),
-  }
-}
-
-function parseArgs(argv) {
-  const opts = {
-    base: "main",
-    bodyFile: null,
-    quick: false,
-    full: false,
-    fetch: true,
-    jobs: Math.max(4, Math.floor(availableParallelism() / 2)),
-    wsl: true,
-    suitesOnly: false,
-    touchedFile: null,
-  }
-  for (let i = 0; i < argv.length; i++) {
-    const [flag, inline] = argv[i].split(/=(.*)/s)
-    const value = () => inline ?? argv[++i]
-    if (flag === "--quick") opts.quick = true
-    else if (flag === "--full") opts.full = true
-    else if (flag === "--no-fetch") opts.fetch = false
-    else if (flag === "--no-wsl") opts.wsl = false
-    else if (flag === "--suites-only") opts.suitesOnly = true
-    else if (flag === "--touched-file") opts.touchedFile = value()
-    else if (flag === "--base") opts.base = value()
-    else if (flag === "--body-file") opts.bodyFile = value()
-    else if (flag === "--jobs") opts.jobs = Math.max(1, Number(value()) || 1)
-    else throw new Error(`unknown argument: ${argv[i]}`)
-  }
-  return opts
-}
 
 function git(args) {
   const r = spawnSync("git", args, { cwd: ROOT, encoding: "utf8" })
@@ -122,9 +67,8 @@ function record(name, ok, start, log) {
   return ok
 }
 
-function step(name, fn) {
+function check(name, fn) {
   const start = Date.now()
-  process.stdout.write(`\n▶ ${name}\n`)
   let ok
   try {
     ok = fn() !== false
@@ -135,10 +79,12 @@ function step(name, fn) {
   return record(name, ok, start)
 }
 
-function run(cmd, args, env, cwd = ROOT) {
-  const r = spawnSync(cmd, args, { cwd, stdio: "inherit", env: { ...process.env, ...env } })
-  if (r.error) throw r.error
-  return r.status === 0
+function spawnStatus(cmd, args, cwd = ROOT) {
+  return new Promise((done) => {
+    const child = spawn(cmd, args, { cwd, stdio: "inherit" })
+    child.on("error", () => done(1))
+    child.on("close", (code) => done(code ?? 1))
+  })
 }
 
 function job(name, commands) {
@@ -161,17 +107,50 @@ function job(name, commands) {
       })
       if (!ok) break
     }
-    out.end()
+    await new Promise((r) => out.end(r))
     return record(name, ok, start, log)
   }
 }
 
-async function pool(jobs, size) {
-  const queue = [...jobs]
-  const worker = async () => {
-    while (queue.length) await queue.shift()()
+function createPool(size) {
+  const queue = []
+  let active = 0
+  let idle = null
+  const next = () => {
+    while (active < size && queue.length) {
+      const fn = queue.shift()
+      active++
+      Promise.resolve()
+        .then(fn)
+        .finally(() => {
+          active--
+          next()
+        })
+    }
+    if (active === 0 && queue.length === 0 && idle) {
+      const resolveIdle = idle
+      idle = null
+      resolveIdle()
+    }
   }
-  await Promise.all(Array.from({ length: Math.min(size, queue.length) }, worker))
+  return {
+    add(fn) {
+      queue.push(fn)
+      next()
+    },
+    drain() {
+      if (active === 0 && queue.length === 0) return Promise.resolve()
+      return new Promise((r) => {
+        idle = r
+      })
+    },
+  }
+}
+
+async function pool(jobs, size) {
+  const p = createPool(size)
+  for (const fn of jobs) p.add(fn)
+  await p.drain()
 }
 
 const ROVE = join(ROOT, "packages", "rove")
@@ -263,19 +242,33 @@ function heavyJobs(touched) {
   return jobs
 }
 
-function fastJobs(touched) {
-  const jobs = packagesToTest(touched, readManifests()).map((name) =>
-    job(`${name} tests`, [bun(["--filter", name, "test"])]),
-  )
-  const guards = bun(["x", "vitest", "run", "test/architecture"], ROVE)
+const SCRIPT_TESTS = [
+  "--test",
+  "scripts/scan-plugins.test.mjs",
+  "scripts/ui-evidence.test.mjs",
+  "scripts/pre-pr.test.mjs",
+  "scripts/web-ui-gate.test.mjs",
+  "scripts/comment-gate.test.mjs",
+  "scripts/next-version.test.mjs",
+]
+
+function rootScriptArgs(key, fallback) {
+  const scripts = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).scripts ?? {}
+  return stripSdkBuildPrefix(scripts[key]) ?? fallback
+}
+
+async function ensureSdk() {
+  if (!sdkNeedsBuild(ROOT)) return true
+  return job("rove-plugin-sdk build", [bun(["--filter", "@sma1lboy/rove-plugin-sdk", "build"])])()
+}
+
+function fastJobs(touched, includeAlways = true) {
+  const alwaysSet = new Set(ALWAYS)
+  const pkgs = packagesToTest(touched, readManifests()).filter((name) => includeAlways || !alwaysSet.has(name))
+  const jobs = pkgs.map((name) => job(`${name} tests`, [bun(["--filter", name, "test"])]))
+  if (includeAlways) jobs.unshift(job("rove architecture guards", [bun(["x", "vitest", "run", "test/architecture"], ROVE)]))
   if (touchedAreas(touched).docs)
-    jobs.push(
-      job("rove architecture guards, docs site build", [
-        guards,
-        bun(["run", "--filter", "@sma1lboy/rove-docs", "build"]),
-      ]),
-    )
-  else jobs.push(job("rove architecture guards", [guards]))
+    jobs.push(job("docs site build", [bun(["run", "--filter", "@sma1lboy/rove-docs", "build"])]))
   return jobs
 }
 
@@ -311,37 +304,21 @@ function skippedNotes(touched) {
   return notes
 }
 
-async function main() {
-  const opts = parseArgs(process.argv.slice(2))
-  LOGS = mkdtempSync(join(tmpdir(), "rove-pre-pr-"))
-  const range = `origin/${opts.base}...HEAD`
-  if (opts.fetch && !opts.suitesOnly) {
-    const f = spawnSync("git", ["fetch", "--quiet", "origin", opts.base], { cwd: ROOT, stdio: "inherit" })
-    if (f.status !== 0) console.warn(`warning: git fetch origin ${opts.base} failed; diffing against the local ref`)
-  }
-  if (opts.suitesOnly) {
-    const touched = readFileSync(opts.touchedFile, "utf8").split("\n").filter(Boolean)
-    if (!opts.full)
-      step("typecheck", () => run("bun", ["run", "typecheck"])) && (await pool(fastJobs(touched), opts.jobs))
-    else if (step("build", () => run("bun", ["run", "build"]))) await pool(heavyJobs(touched), opts.jobs)
-    return finish()
-  }
+function diffChecks(opts, range, body) {
   const changed = git(["diff", "--name-only", "--diff-filter=ACMR", range])
   const added = git(["diff", "--name-only", "--diff-filter=A", range])
   const touched = git(["diff", "--name-only", range])
-  const body = opts.bodyFile ? readFileSync(opts.bodyFile, "utf8") : null
   if (git(["status", "--porcelain"]).length)
     console.warn("warning: uncommitted changes are outside the diff the gates check (commit first)")
 
-  step("changeset-cap", () => {
+  check("changeset-cap", () => {
     if (!missingChangeset(changed, added)) return true
     console.error(
       "This branch touches packages/rove/src or packages/rove-daemon/src but adds no .changeset/*.md. Run 'bun run changeset' (or 'bun run changeset -- --empty' for tooling-only).",
     )
     return false
   })
-  step("changeset frontmatter", () => run("bun", ["scripts/check-changeset.mjs"]))
-  step("changeset client tags", () => {
+  check("changeset client tags", () => {
     const untagged = untaggedChangesets(added, (f) => readFileSync(join(ROOT, f), "utf8"))
     if (untagged.length === 0) return true
     for (const f of untagged) console.error(`  ${f}`)
@@ -350,8 +327,7 @@ async function main() {
     )
     return false
   })
-  step("lint", () => run("bun", ["run", "lint"]))
-  step("no AI attribution", () => {
+  check("no AI attribution", () => {
     const hits = aiAttribution(`${git(["log", "--format=%B", `origin/${opts.base}..HEAD`]).join("\n")}\n${body ?? ""}`)
     if (hits.length === 0) return true
     for (const line of hits) console.error(`  ${line.trim()}`)
@@ -363,20 +339,8 @@ async function main() {
     )
     return false
   })
-  step("no silent catch", () => run("node", ["scripts/no-silent-catch.mjs"]))
-  step("comment-free paths", () => run("node", ["scripts/comment-gate.mjs"]))
-  step("web ui rules", () => run("node", ["scripts/web-ui-gate.mjs", range]))
-
   if (!opts.quick) {
-    step("file-size-cap", () =>
-      run(bashPath(), ["scripts/file-size-check.sh"], {
-        BASE_REF: opts.base,
-        PR_BODY: body ?? "",
-        PR_NUMBER: "",
-        GH_TOKEN: "",
-      }),
-    )
-    step("ui-evidence", () => {
+    check("ui-evidence", () => {
       if (body === null) {
         if (validateUiEvidence(touched, "").length === 0) return true
         console.error("UI source changed: pass --body-file <the PR body you will give gh pr create>.")
@@ -386,34 +350,85 @@ async function main() {
       for (const e of errors) console.error(e)
       return errors.length === 0
     })
-    step("script tests", () =>
-      run("node", [
-        "--test",
-        "scripts/scan-plugins.test.mjs",
-        "scripts/ui-evidence.test.mjs",
-        "scripts/pre-pr.test.mjs",
-        "scripts/web-ui-gate.test.mjs",
-        "scripts/comment-gate.test.mjs",
-        "scripts/next-version.test.mjs",
+  }
+  return touched
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2))
+  LOGS = mkdtempSync(join(tmpdir(), "rove-pre-pr-"))
+  const range = `origin/${opts.base}...HEAD`
+  const typecheckCmd = bun(rootScriptArgs("typecheck", ["run", "typecheck"]))
+  const buildCmd = bun(rootScriptArgs("build", ["run", "build"]))
+
+  if (opts.suitesOnly) {
+    const touched = readFileSync(opts.touchedFile, "utf8").split("\n").filter(Boolean)
+    if (await ensureSdk()) {
+      if (!opts.full) await pool([job("typecheck", [typecheckCmd]), ...fastJobs(touched)], opts.jobs)
+      else if (await job("build", [buildCmd])()) await pool(heavyJobs(touched), opts.jobs)
+    }
+    return finish()
+  }
+
+  const body = opts.bodyFile ? readFileSync(opts.bodyFile, "utf8") : null
+  const distro = !opts.quick && process.platform === "win32" && opts.wsl ? wslDistro() : null
+  if (!opts.quick && process.platform === "win32" && opts.wsl && !distro)
+    console.warn("warning: no WSL distro found; running the POSIX suites natively (many fail on Windows)")
+
+  const tier = opts.quick ? "quick" : opts.full ? "full" : "fast"
+  process.stdout.write(`▶ ${tier} tier, gates and suites in parallel (--jobs ${opts.jobs}), logs in ${LOGS}\n`)
+
+  const fetchPromise = opts.fetch
+    ? spawnStatus("git", ["fetch", "--quiet", "origin", opts.base]).then((code) => {
+        if (code !== 0) console.warn(`warning: git fetch origin ${opts.base} failed; diffing against the local ref`)
+      })
+    : Promise.resolve()
+
+  const p = createPool(opts.jobs)
+  const sdkOk = opts.quick ? true : await ensureSdk()
+  let buildPromise = null
+
+  if (!opts.quick && sdkOk) {
+    p.add(job("typecheck", [typecheckCmd]))
+    if (opts.full) {
+      buildPromise = job("build", [buildCmd])()
+    } else if (!distro) {
+      p.add(job("rove architecture guards", [bun(["x", "vitest", "run", "test/architecture"], ROVE)]))
+      for (const name of ALWAYS) p.add(job(`${name} tests`, [bun(["--filter", name, "test"])]))
+    }
+  }
+
+  p.add(job("comment-free paths", [{ cmd: "node", args: ["scripts/comment-gate.mjs"] }]))
+  p.add(job("lint", [bun(["run", "lint"])]))
+  if (!opts.quick) p.add(job("script tests", [{ cmd: "node", args: SCRIPT_TESTS }]))
+  p.add(job("no silent catch", [{ cmd: "node", args: ["scripts/no-silent-catch.mjs"] }]))
+  p.add(job("changeset frontmatter", [bun(["scripts/check-changeset.mjs"])]))
+
+  await fetchPromise
+  const touched = diffChecks(opts, range, body)
+  p.add(job("web ui rules", [{ cmd: "node", args: ["scripts/web-ui-gate.mjs", range] }]))
+  if (!opts.quick) {
+    p.add(
+      job("file-size-cap", [
+        {
+          cmd: bashPath(),
+          args: ["scripts/file-size-check.sh"],
+          env: { BASE_REF: opts.base, PR_BODY: body ?? "", PR_NUMBER: "", GH_TOKEN: "" },
+        },
       ]),
     )
-    const distro = process.platform === "win32" && opts.wsl ? wslDistro() : null
-    if (process.platform === "win32" && opts.wsl && !distro)
-      console.warn("warning: no WSL distro found; running the POSIX suites natively (many fail on Windows)")
-    process.stdout.write(
-      `\n▶ ${opts.full ? "full" : "fast"} tier, suites in parallel (--jobs ${opts.jobs}), logs in ${LOGS}\n`,
-    )
     const wsl = distro ? wslJob(touched, distro, opts.jobs, opts.full)() : null
-    if (!opts.full) {
-      if (await job("typecheck", [bun(["run", "typecheck"])])()) await pool(distro ? [] : fastJobs(touched), opts.jobs)
-    } else if (
-      (await job("typecheck", [bun(["run", "typecheck"])])()) &&
-      (await job("build", [bun(["run", "build"])])())
-    ) {
-      await pool(distro ? [harnessJob(WINDOWS_HARNESS)] : heavyJobs(touched), opts.jobs)
-      if (touchedAreas(touched).pluginWindows && process.platform === "win32") await pluginWindowsAcceptance()
+    if (!opts.full && !distro && sdkOk) {
+      for (const j of fastJobs(touched, false)) p.add(j)
+    } else if (opts.full && sdkOk && (await buildPromise)) {
+      for (const j of distro ? [harnessJob(WINDOWS_HARNESS)] : heavyJobs(touched)) p.add(j)
+      if (touchedAreas(touched).pluginWindows && process.platform === "win32") p.add(pluginWindowsAcceptance)
     }
     await wsl
+  }
+
+  await p.drain()
+  if (!opts.quick) {
     if (opts.full) for (const note of skippedNotes(touched)) console.log(`skip ${note}`)
     else
       console.log(
