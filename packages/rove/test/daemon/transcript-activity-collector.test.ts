@@ -272,3 +272,30 @@ describe("runTranscriptActivity — single codex tree walk", () => {
     expect(newSide.counts.stat).toBe(oldSide.counts.stat / 2)
   })
 })
+
+describe("TranscriptActivityCollector read concurrency", () => {
+  test("never probes more than maxInFlight worktrees at once, and still reaches every one", async () => {
+    const tasks = Array.from({ length: 20 }, (_, i) => task({ id: `t${i}` }))
+    let active = 0
+    let peak = 0
+    const seen = new Set<string>()
+    const collector = new TranscriptActivityCollector({ listTasks: () => tasks }, new DaemonEventBus(), {
+      cadence: { ...FAST, minIntervalMs: 60_000 },
+      defaultVendor: "claude",
+      maxInFlight: 3,
+      run: async (path) => {
+        active++
+        peak = Math.max(peak, active)
+        await settle()
+        active--
+        seen.add(path)
+        return entry(1)
+      },
+    })
+    collector.tick()
+    for (let i = 0; i < 40 && seen.size < tasks.length; i++) await settle()
+    collector.stop()
+    expect(peak).toBe(3)
+    expect(seen.size).toBe(tasks.length)
+  })
+})

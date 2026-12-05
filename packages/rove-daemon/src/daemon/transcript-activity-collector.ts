@@ -14,6 +14,7 @@ export const DEFAULT_TRANSCRIPT_ACTIVITY_TICK_MS = 1_500
 export const TRANSCRIPT_ACTIVITY_TIMEOUT_MS = 4_000
 export const TRANSCRIPT_ACTIVITY_SLOW_RETRY_MS = 60_000
 export const TRANSCRIPT_ACTIVITY_MIN_INTERVAL_MS = 1_500
+export const TRANSCRIPT_ACTIVITY_MAX_IN_FLIGHT = 8
 
 export interface TranscriptActivityEntry {
   readonly mtimeMs: number
@@ -71,11 +72,14 @@ export interface TranscriptActivityCollectorOptions {
   readonly hasSubscribers?: () => boolean
   readonly createDetector?: (vendor: VendorId) => EngineTurnDetector
   readonly defaultVendor: VendorId
+  readonly maxInFlight?: number
 }
 
 export class TranscriptActivityCollector {
   private readonly entries = new Map<string, CollectorEntry>()
   private stopped = false
+  private inFlight = 0
+  private deferred = false
 
   constructor(
     private readonly orch: TaskLister,
@@ -96,6 +100,7 @@ export class TranscriptActivityCollector {
         this.entries.delete(path)
       }
       if (pruned) this.publish()
+      this.deferred = false
       for (const [path, vendor] of tracked) this.maybeCollect(path, vendor)
     } catch (err) {
       logDaemonError("transcript-activity", err)
@@ -120,12 +125,24 @@ export class TranscriptActivityCollector {
       slowRetryMs: TRANSCRIPT_ACTIVITY_SLOW_RETRY_MS,
       minIntervalMs: TRANSCRIPT_ACTIVITY_MIN_INTERVAL_MS,
     }
+    if (this.inFlight >= (this.options.maxInFlight ?? TRANSCRIPT_ACTIVITY_MAX_IN_FLIGHT)) {
+      this.deferred = true
+      return
+    }
     const run = this.options.run ?? runTranscriptActivity
     const current = entry
     maybeStartScheduledRun(
       current,
       cadence,
-      (signal) => run(worktreePath, current.vendor, current.detector, signal),
+      async (signal) => {
+        this.inFlight++
+        try {
+          return await run(worktreePath, current.vendor, current.detector, signal)
+        } finally {
+          this.inFlight--
+          if (this.deferred) setImmediate(() => this.tick())
+        }
+      },
       (value) => {
         if (this.stopped) return
         if (this.entries.get(worktreePath) !== current) return

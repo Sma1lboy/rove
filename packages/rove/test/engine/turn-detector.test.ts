@@ -192,3 +192,64 @@ describe("CodexTurnDetector mtime gating", () => {
     expect(reads).toHaveLength(2)
   })
 })
+
+describe("ClaudeTurnDetector on a real transcript file", () => {
+  const done = (ts: string) =>
+    `${JSON.stringify({ type: "assistant", timestamp: ts, message: { role: "assistant", stop_reason: "end_turn", content: [] } })}\n`
+  const user = (ts: string) =>
+    `${JSON.stringify({ type: "user", timestamp: ts, message: { role: "user", content: "hi" } })}\n`
+
+  async function fixture() {
+    const { mkdtemp, writeFile, appendFile, stat, truncate, rename } = await import("node:fs/promises")
+    const { tmpdir } = await import("node:os")
+    const { join } = await import("node:path")
+    const dir = await mkdtemp(join(tmpdir(), "turns-"))
+    const file = join(dir, "s.jsonl")
+    const detector = new ClaudeTurnDetector()
+    const scan = () => detector.latestActivityInFile(file)
+    const wholeFile = async () => {
+      const { readFile } = await import("node:fs/promises")
+      return latestClaudeCompletionMarkerFromJsonl(await readFile(file, "utf8"), file, (await stat(file)).mtimeMs)
+    }
+    return { file, dir, join, scan, wholeFile, writeFile, appendFile, truncate, rename }
+  }
+
+  test("an appended completion moves the marker, and it matches a whole-file parse", async () => {
+    const f = await fixture()
+    await f.writeFile(f.file, user("2026-05-29T01:00:00.000Z") + done("2026-05-29T01:00:01.000Z"))
+    const first = await f.scan()
+    expect(first?.marker).toEqual(await f.wholeFile())
+    await f.appendFile(f.file, user("2026-05-29T01:00:02.000Z") + done("2026-05-29T01:00:03.000Z"))
+    const second = await f.scan()
+    expect(second?.marker?.timestampMs).toBe(Date.parse("2026-05-29T01:00:03.000Z"))
+    expect(second?.marker).toEqual(await f.wholeFile())
+  })
+
+  test("a line without its newline yet waits for the next read", async () => {
+    const f = await fixture()
+    await f.writeFile(f.file, done("2026-05-29T01:00:01.000Z"))
+    const line = done("2026-05-29T01:00:05.000Z")
+    await f.appendFile(f.file, line.slice(0, 40))
+    expect((await f.scan())?.marker?.timestampMs).toBe(Date.parse("2026-05-29T01:00:01.000Z"))
+    await f.appendFile(f.file, line.slice(40))
+    expect((await f.scan())?.marker).toEqual(await f.wholeFile())
+    expect((await f.scan())?.marker?.timestampMs).toBe(Date.parse("2026-05-29T01:00:05.000Z"))
+  })
+
+  test("a truncated or replaced transcript is scanned again from the start", async () => {
+    const f = await fixture()
+    await f.writeFile(f.file, done("2026-05-29T01:00:09.000Z") + done("2026-05-29T01:00:08.000Z"))
+    expect((await f.scan())?.marker?.timestampMs).toBe(Date.parse("2026-05-29T01:00:09.000Z"))
+    await f.truncate(f.file, 0)
+    await f.appendFile(f.file, done("2026-05-29T01:00:02.000Z"))
+    expect((await f.scan())?.marker).toEqual(await f.wholeFile())
+    const other = f.join(f.dir, "other.jsonl")
+    await f.writeFile(
+      other,
+      user("2026-05-29T01:00:00.000Z") + done("2026-05-29T01:00:03.000Z") + user("2026-05-29T01:00:04.000Z"),
+    )
+    await f.rename(other, f.file)
+    expect((await f.scan())?.marker).toEqual(await f.wholeFile())
+    expect((await f.scan())?.marker?.timestampMs).toBe(Date.parse("2026-05-29T01:00:03.000Z"))
+  })
+})
