@@ -1,9 +1,8 @@
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty-alias"
 import { F } from "./flags.ts"
-import { daemonOf, taskToActOn } from "./handler-helpers.ts"
+import { daemonOf, promptTargetOf, taskToActOn } from "./handler-helpers.ts"
 import { ptyScopeOf } from "./pty-scope.ts"
 import { ApiError, type VerbSpec } from "./types.ts"
 
@@ -80,17 +79,7 @@ export const TAB_REVIVE_VERB: VerbSpec = {
       )
     const revived = await ctx.runtime.reviveTab(
       daemon,
-      {
-        id: taskId,
-        worktreePath: worktree,
-        kind: task.kind,
-        vendor: task.vendor as VendorId | undefined,
-        command: task.command,
-        modelEffort: task.modelEffort,
-        model: task.model,
-        ...(task.profile ? { profile: task.profile } : {}),
-        repo: task.repo,
-      },
+      promptTargetOf(task, { worktreePath: worktree }),
       tabId,
       worktree,
       { replaceExited: exited },

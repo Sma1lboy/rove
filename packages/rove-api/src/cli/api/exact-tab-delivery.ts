@@ -12,6 +12,7 @@ import {
   ENGINE_START_PROBE_MS,
   type PtyHostRpc,
   deliverToKey,
+  engineProbeFailedError,
   outcomeFields,
 } from "./pty-delivery.ts"
 import { ApiError, type DeliveredPrompt } from "./types.ts"
@@ -87,14 +88,7 @@ export async function deliverToExactTab(
   }
   const presence = await enginePresence(session.pid, opts?.engineBin, opts?.snapshot)
   if (presence.kind === "unknown") {
-    throw new ApiError(
-      `could not read the process table, so tab ${tabId} on task ${taskId} could not be checked for a live engine`,
-      "ENGINE_PROBE_FAILED",
-      {
-        hint: "the `ps` probe failed or timed out; retry, or check the machine's process table",
-        nextCommandArgs: ["api", "pty-list"],
-      },
-    )
+    throw engineProbeFailedError(`tab ${tabId} on task ${taskId}`)
   }
   if (presence.kind !== "engine") {
     throw new ApiError(

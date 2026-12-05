@@ -1,8 +1,7 @@
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
 import { isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
-import { DEFAULT_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { DEFAULT_VENDOR } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { pathWithin } from "@sma1lboy/rove-daemon/path-identity"
 import { applyPostCreateFlags, deliverArmed, persistPrompt } from "./add-delivery.ts"
@@ -24,7 +23,7 @@ import { type Placement, parentFlags, placeAdd, placedRequest, resolveAddParent 
 import { addOnMachine } from "./add-remote-workspace.ts"
 import { addInSandbox } from "./add-sandbox.ts"
 import { dispatcherEnvPayload, withPeerProvenance } from "./dispatcher.ts"
-import { daemonOf } from "./handler-helpers.ts"
+import { daemonOf, promptTargetOf } from "./handler-helpers.ts"
 import { handoffBrief } from "./handoff-brief.ts"
 import { type RepoSetFields, resolveRepoFlag, resolveRepoSet } from "./repo-set.ts"
 import { failSharedChild, ownConversation, withFirstConversationLock } from "./shared-child.ts"
@@ -140,21 +139,8 @@ async function typedEngineFields(ctx: VerbContext, repo: string): Promise<Engine
   return { choice, effort: effortFor(ctx, engines), model: modelFor(ctx, engines), profile: profileFor(ctx, engines) }
 }
 
-function deliveryTarget(task: SerializedTask, newTask = false): PromptTarget {
-  return {
-    id: task.id,
-    worktreePath: taskCwd(task),
-    kind: task.kind,
-    vendor: task.vendor as VendorId | undefined,
-    command: task.command,
-    modelEffort: task.modelEffort,
-    model: task.model,
-    ...(task.profile ? { profile: task.profile } : {}),
-    repo: task.repo,
-    ...(task.extraRepos?.length || task.sharesWorkspaceOf ? { multiRepo: true } : {}),
-    ...(newTask ? { newTask: true } : {}),
-  }
-}
+const deliveryTarget = (task: SerializedTask, newTask = false): PromptTarget =>
+  promptTargetOf(task, { multiRepo: Boolean(task.extraRepos?.length || task.sharesWorkspaceOf), newTask })
 
 const CREATE_ONLY_ENGINE_FLAGS = ["effort", "model", "tier", "profile"] as const
 

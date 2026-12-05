@@ -1,7 +1,6 @@
 import { F } from "./flags.ts"
-import { daemonOf, simpleRpc } from "./handler-helpers.ts"
-import { resolveActiveTaskId } from "./runtime.ts"
-import { ApiError, type VerbSpec } from "./types.ts"
+import { requireTargetTaskId, simpleRpc } from "./handler-helpers.ts"
+import type { VerbSpec } from "./types.ts"
 
 const VIEWER_SHAPE =
   "{ viewer, surface: tui|web|phone, taskId, tabId?, panel (has a side panel: web desktop only), panelOpen?, narrow?, local (same machine as the daemon) }"
@@ -42,10 +41,7 @@ export const PANEL_SHOW_VERB: VerbSpec = {
     },
   ],
   handler: async (ctx) => {
-    const taskId = ctx.args.str("task-id") ?? process.env.ROVE_TASK_ID ?? (await resolveActiveTaskId(daemonOf(ctx)))
-    if (!taskId) {
-      throw new ApiError("no target task: pass --task-id (no $ROVE_TASK_ID, no active task)", "MISSING_TARGET")
-    }
+    const taskId = await requireTargetTaskId(ctx)
     return simpleRpc(ctx, "panel.show", {
       taskId,
       view: ctx.args.str("view"),

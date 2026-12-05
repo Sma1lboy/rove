@@ -1,7 +1,6 @@
 import { F } from "./flags.ts"
-import { daemonOf, simpleRpc } from "./handler-helpers.ts"
-import { resolveActiveTaskId } from "./runtime.ts"
-import { ApiError, type VerbSpec } from "./types.ts"
+import { requireTargetTaskId, simpleRpc } from "./handler-helpers.ts"
+import type { VerbSpec } from "./types.ts"
 
 async function readStdin(): Promise<Buffer> {
   const chunks: Buffer[] = []
@@ -33,11 +32,7 @@ export const PANE_GRAPHICS_VERB: VerbSpec = {
     },
   ],
   handler: async (ctx) => {
-    const client = daemonOf(ctx)
-    const taskId = ctx.args.str("task-id") ?? process.env.ROVE_TASK_ID ?? (await resolveActiveTaskId(client))
-    if (!taskId) {
-      throw new ApiError("no target task: pass --task-id (no $ROVE_TASK_ID, no active task)", "MISSING_TARGET")
-    }
+    const taskId = await requireTargetTaskId(ctx)
     const data = process.stdin.isTTY ? Buffer.alloc(0) : await readStdin()
     const imageId = ctx.args.int("image-id")
     return simpleRpc(ctx, "graphics.write", {

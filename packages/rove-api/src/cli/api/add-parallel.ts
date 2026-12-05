@@ -1,6 +1,5 @@
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
 import { ulid } from "@sma1lboy/rove-core/orchestrator/index/ulid.ts"
-import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { DEFAULT_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -19,7 +18,7 @@ import {
 import { type Placement, placedRequest } from "./add-parent.ts"
 import { dispatcherEnvPayload } from "./dispatcher.ts"
 import { FANOUT_CAP, buildCountPlan, parseAgentsSpec } from "./flags.ts"
-import { daemonOf } from "./handler-helpers.ts"
+import { daemonOf, promptTargetOf } from "./handler-helpers.ts"
 import type { RepoSetFields } from "./repo-set.ts"
 import { ApiError, type VerbContext, helpStep } from "./types.ts"
 
@@ -120,19 +119,7 @@ export async function addParallel(
         ctx,
         daemon,
         taskId,
-        {
-          id: taskId,
-          worktreePath: taskCwd(task),
-          kind: task.kind,
-          vendor,
-          command: task.command,
-          modelEffort: task.modelEffort,
-          model: task.model,
-          ...(task.profile ? { profile: task.profile } : {}),
-          repo: task.repo,
-          ...(task.extraRepos?.length ? { multiRepo: true } : {}),
-          newTask: true,
-        },
+        promptTargetOf(task, { vendor, multiRepo: Boolean(task.extraRepos?.length), newTask: true }),
         prompt,
       ),
     ),
