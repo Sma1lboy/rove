@@ -14,6 +14,8 @@ rove api rewind --task-id ID --to 3     # restore worktree files to checkpoint 3
 
 Rove refuses to checkpoint or rewind (`CHECKPOINT_REFUSED`) when the directory isn't the root of its git work tree, when a rebase, `git am`, merge, cherry-pick, revert or bisect is in progress, or when the index has unresolved conflicts. An automatic turn checkpoint is skipped and logged to `daemon.log`.
 
+In the web Diff panel, the **This turn** scope shows one turn from these checkpoints: the work since the newest checkpoint while the engine is still editing, otherwise the last turn on its own. A `git pull` or rebase from an earlier turn stays out of it. **Pick a turn…** in the same menu shows any earlier turn. Before the first checkpoint it says there is none yet.
+
 Inspect or restore directly with git:
 
 ```bash

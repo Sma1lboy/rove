@@ -6,7 +6,7 @@ export const REMEMBERED_TASKS = 50
 
 const KINDS: readonly string[] = ["files", "chat", "diff", "browser", "quota"] satisfies readonly PanelKind[]
 
-const scopeOf = (raw: unknown): DiffScope => (raw === "branch" || raw === "task" ? raw : "working")
+const scopeOf = (raw: unknown): DiffScope => (raw === "branch" || raw === "task" || raw === "turn" ? raw : "working")
 
 function parseColumn(raw: unknown): Column | null {
   if (!raw || typeof raw !== "object") return null

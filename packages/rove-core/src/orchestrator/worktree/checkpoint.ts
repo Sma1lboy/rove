@@ -174,7 +174,7 @@ async function withTempIndex<T>(
   }
 }
 
-async function snapshotTree(
+export async function snapshotTree(
   deps: CheckpointDeps,
   exec: ExecHost,
   cwd: string,

@@ -14,6 +14,7 @@ interface Refs {
   readonly remotes: readonly string[]
   readonly tags: readonly string[]
   readonly commits: readonly { readonly sha: string; readonly subject: string }[]
+  readonly turns?: readonly { readonly n: number; readonly at: string }[]
 }
 
 type Choice = { readonly ref: string | null; readonly suggestion: Suggestion }
@@ -50,14 +51,36 @@ function choices(refs: Refs | null, base: string, typed: string): Choice[] {
     .slice(0, 40)
 }
 
+const clock = (at: string) => {
+  const when = new Date(at)
+  if (Number.isNaN(when.getTime())) return ""
+  const time = when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  return when.toDateString() === new Date().toDateString() ? time : `${when.toLocaleDateString()} ${time}`
+}
+
+type TurnChoice = { readonly n: number | null; readonly suggestion: Suggestion }
+
+function turnChoices(refs: Refs | null, typed: string): TurnChoice[] {
+  const all: TurnChoice[] = [
+    { n: null, suggestion: { key: "latest", text: t("review.turnLatest"), accent: true } },
+    ...[...(refs?.turns ?? [])]
+      .reverse()
+      .map((c) => ({ n: c.n, suggestion: { key: `turn:${c.n}`, text: `#${c.n}`, dim: clock(c.at) } })),
+  ]
+  const q = typed.trim().replace(/^#/, "")
+  return (q === "" ? all : all.filter((c) => c.n !== null && String(c.n).startsWith(q))).slice(0, 40)
+}
+
 export function DiffScopeMenu(props: {
   taskId: string
   model: AppModel
   scope: DiffScope
   onScope: (scope: DiffScope) => void
-  base: string
+  base: string | null
   custom: string | null
   onPick: (ref: string | null) => void
+  turn: string
+  onTurn: (n: number | null) => void
 }) {
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState("")
@@ -74,18 +97,29 @@ export function DiffScopeMenu(props: {
       live = false
     }
   }, [open, client, props.taskId])
-  const items = choices(refs, props.base, typed)
-  const pick = (ref: string | null) => {
-    props.onPick(ref)
+  const turnScope = props.scope === "turn"
+  const turns = turnScope ? turnChoices(refs, typed) : []
+  const items = turnScope || props.base === null ? [] : choices(refs, props.base, typed)
+  const close = () => {
     setOpen(false)
     setTyped("")
   }
-  const against = props.custom ?? props.base
-  const scopes: { id: DiffScope; label: string }[] = [
+  const pick = (ref: string | null) => {
+    props.onPick(ref)
+    close()
+  }
+  const pickTurn = (n: number | null) => {
+    props.onTurn(n)
+    close()
+  }
+  const against = turnScope ? props.turn : (props.custom ?? props.base)
+  const all: { id: DiffScope; label: string }[] = [
     { id: "task", label: t("review.scopeTask") },
     { id: "working", label: t("review.scopeWorking") },
     { id: "branch", label: t("review.scopeBranch") },
+    { id: "turn", label: t("review.scopeTurn") },
   ]
+  const scopes = all.filter((s) => props.base !== null || s.id === "working" || s.id === "turn")
   const shown = scopes.find((s) => s.id === props.scope)?.label ?? ""
   return (
     <span
@@ -114,12 +148,25 @@ export function DiffScopeMenu(props: {
                 checked: s.id === props.scope,
                 run: () => props.onScope(s.id),
               })),
-              { label: t("review.compareAgainst", { base: against }), section: "base", run: () => setOpen(true) },
+              ...(against === null
+                ? []
+                : [
+                    {
+                      label: turnScope ? t("review.pickTurn") : t("review.compareAgainst", { base: against }),
+                      section: "base",
+                      run: () => setOpen(true),
+                    },
+                  ]),
             ],
           })
         }}
       >
-        {t("review.scopeMenu", { base: against, scope: shown })} <Mark is="down" />
+        {against === null
+          ? shown
+          : turnScope
+            ? `${shown} · ${against}`
+            : t("review.scopeMenu", { base: against, scope: shown })}{" "}
+        <Mark is="down" />
       </Button>
       {open && (
         <div className="absolute top-full left-0 z-3 mt-1 w-64 max-w-full rounded-sm border-hairline border-line-active bg-float p-1 shadow-popover">
@@ -128,11 +175,15 @@ export function DiffScopeMenu(props: {
             autoFocus
             value={typed}
             onChange={setTyped}
-            items={items.map((c) => c.suggestion)}
+            items={(turnScope ? turns : items).map((c) => c.suggestion)}
             open
-            placeholder={t("review.basePlaceholder")}
-            onPick={(i) => pick(items[i]?.ref ?? null)}
-            onEnter={() => pick(typed.trim() === "" ? null : typed.trim())}
+            placeholder={t(turnScope ? "review.turnPlaceholder" : "review.basePlaceholder")}
+            onPick={(i) => (turnScope ? pickTurn(turns[i]?.n ?? null) : pick(items[i]?.ref ?? null))}
+            onEnter={() =>
+              turnScope
+                ? pickTurn(turns.find((c) => c.n !== null)?.n ?? null)
+                : pick(typed.trim() === "" ? null : typed.trim())
+            }
           />
         </div>
       )}

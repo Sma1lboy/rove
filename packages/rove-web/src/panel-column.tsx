@@ -35,6 +35,7 @@ const SCOPE_LABEL = {
   working: "review.scopeWorking",
   branch: "review.scopeBranch",
   task: "review.scopeTask",
+  turn: "review.scopeTurn",
 } as const
 
 function title(col: Exclude<Column, BrowserColumn>): { text: string; hint: string } {
