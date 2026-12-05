@@ -67,7 +67,9 @@ describe("resolveBranchHead fingerprint gate", () => {
 
   test("a linked worktree caches its branch like a plain checkout", async () => {
     const repo = makeRepo()
-    execFileSync("git", ["commit", "-q", "--allow-empty", "-m", "root"], { cwd: repo })
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "root"], {
+      cwd: repo,
+    })
     const worktree = join(mkdtempSync(join(tmpdir(), "rove-git-head-wt-")), "wt")
     execFileSync("git", ["worktree", "add", "-q", "-b", "side", worktree], { cwd: repo })
     const { spawn, count } = countingSpawn()
