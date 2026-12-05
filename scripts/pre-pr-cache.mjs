@@ -148,12 +148,11 @@ export function computeEnvFingerprint(root, env = process.env, toolVersions = nu
     ])
   const tsgoVer = toolVersions?.tsgo ?? readPkgVersion(root, ["node_modules/@typescript/native-preview/package.json"])
   const biomeVer = toolVersions?.biome ?? readPkgVersion(root, ["node_modules/@biomejs/biome/package.json"])
-  const baseSha = toolVersions?.baseSha ?? runGit(root, ["rev-parse", "--verify", `origin/${base}`]).trim()
   const mergeBase = toolVersions?.mergeBase ?? runGit(root, ["merge-base", `origin/${base}`, "HEAD"]).trim()
   const h = createHash("sha256")
   h.update(`${CACHE_SCHEMA}\0${process.platform}\0${process.arch}\0${process.version}\0`)
   h.update(`bun:${bunVer}\0tsc:${tscVer}\0tsgo:${tsgoVer}\0biome:${biomeVer}\0`)
-  h.update(`base:${base}:${baseSha}\0mergeBase:${mergeBase}\0`)
+  h.update(`base:${base}\0mergeBase:${mergeBase}\0`)
   for (const k of ENV_KEYS) h.update(`${k}=${env[k] ?? ""}\0`)
   for (const rel of [
     "bun.lock",
@@ -383,7 +382,7 @@ export async function createPrePrCacheAsync(root, manifests, enabled, base = "ma
   if (!enabled) return createPrePrCache(root, manifests, false, base)
   const opentuiDir = join(root, "vendor", "opentui")
   const hasSub = existsSync(join(opentuiDir, ".git"))
-  const [lsOut, diffOut, othersOut, baseSha, mergeBase, subHead, subStatus] = await Promise.all([
+  const [lsOut, diffOut, othersOut, mergeBase, subHead, subStatus] = await Promise.all([
     runGitAsync(root, ["ls-files", "-s", "-z"]),
     runGitAsync(root, ["diff-files", "--name-only", "-z"]),
     runGitAsync(root, [
@@ -394,7 +393,6 @@ export async function createPrePrCacheAsync(root, manifests, enabled, base = "ma
       "--",
       ":(exclude)packages/rove-desktop/macos/.build",
     ]),
-    runGitAsync(root, ["rev-parse", "--verify", `origin/${base}`]),
     runGitAsync(root, ["merge-base", `origin/${base}`, "HEAD"]),
     hasSub ? runGitAsync(opentuiDir, ["rev-parse", "HEAD"]) : Promise.resolve(null),
     hasSub ? runGitAsync(opentuiDir, ["status", "--porcelain", "-z"]) : Promise.resolve(""),
@@ -411,7 +409,7 @@ export async function createPrePrCacheAsync(root, manifests, enabled, base = "ma
   const envFp = computeEnvFingerprint(
     root,
     process.env,
-    { baseSha: baseSha.trim(), mergeBase: mergeBase.trim() },
+    { mergeBase: mergeBase.trim() },
     base,
     manifests,
   )

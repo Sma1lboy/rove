@@ -144,12 +144,21 @@ test("parseTypecheckPackages extracts every --filter package name", () => {
   ])
 })
 
-test("computeEnvFingerprint invalidates on origin/main advance, bun.lock edit, and gitignored .env edit", () => {
+test("computeEnvFingerprint ignores origin/main advancing alone but invalidates on a new merge-base, bun.lock edit, and gitignored .env edit", () => {
   const dir = makeRepo()
   try {
-    const tv = { bun: "1.4.2", tsc: "5.8.2", biome: "1.9.4", baseSha: "aaa", mergeBase: "aaa" }
+    const tv = { bun: "1.4.2", tsc: "5.8.2", biome: "1.9.4", mergeBase: "aaa" }
     const fp1 = computeEnvFingerprint(dir, {}, tv, "main", { a: { name: "pkg-a" } })
-    assert.notEqual(fp1, computeEnvFingerprint(dir, {}, { ...tv, baseSha: "bbb" }, "main", { a: { name: "pkg-a" } }))
+    const git = (...args) =>
+      execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd: dir, encoding: "utf8" }).trim()
+    const live = { bun: "1.4.2", tsc: "5.8.2", biome: "1.9.4" }
+    const head = git("rev-parse", "HEAD")
+    git("update-ref", "refs/remotes/origin/main", head)
+    const onBase = computeEnvFingerprint(dir, {}, live, "main", {})
+    git("update-ref", "refs/remotes/origin/main", git("commit-tree", "-p", head, "-m", "main moves", `${head}^{tree}`))
+    assert.equal(onBase, computeEnvFingerprint(dir, {}, live, "main", {}))
+    git("merge", "-q", "--ff-only", "origin/main")
+    assert.notEqual(onBase, computeEnvFingerprint(dir, {}, live, "main", {}))
     assert.notEqual(fp1, computeEnvFingerprint(dir, {}, { ...tv, mergeBase: "bbb" }, "main", { a: { name: "pkg-a" } }))
 
     writeFileSync(join(dir, ".env"), "FOO=1\n")
