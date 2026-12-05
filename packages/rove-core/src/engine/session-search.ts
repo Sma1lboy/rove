@@ -1,6 +1,10 @@
 import { readFile, stat } from "node:fs/promises"
-import { protocolEntry, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { type EngineHistoryReader, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
+import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import {
+  type EngineHistoryReader,
+  protocolEntry,
+  supportsStructuredHistory,
+} from "@sma1lboy/rove-core/engine/registry.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"

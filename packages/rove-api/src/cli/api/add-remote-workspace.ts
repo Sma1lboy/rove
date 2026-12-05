@@ -1,4 +1,4 @@
-import { remoteNotesFiles } from "@sma1lboy/rove-core/engine/registry.ts"
+import { remoteNotesFiles } from "@sma1lboy/rove-core/engine/engine-spec.ts"
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { forwardVerb, machineRequest, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"

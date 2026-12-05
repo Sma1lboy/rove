@@ -1,4 +1,5 @@
-import { protocolEntry, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"

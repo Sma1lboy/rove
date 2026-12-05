@@ -14,11 +14,11 @@ import {
   renameLeaf,
   splitActive,
 } from "@sma1lboy/rove-core/tabs/split-core.ts"
+import { splitLeafNames } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import {
   type PersistedSplit,
   collapseSplit,
   isTabSplit,
-  splitLeafNames,
   splitLeafPtyKey,
 } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { EngineTerminalPresentation } from "@sma1lboy/rove-core/types/terminal-presentation.ts"

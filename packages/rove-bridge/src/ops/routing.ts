@@ -7,7 +7,7 @@ import {
   readAutoRoutingTable,
   tierBlock,
 } from "@sma1lboy/rove-core/engine/auto-routing.ts"
-import { protocolEntry } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { secretStatus } from "@sma1lboy/rove-core/state/secrets.ts"
 import { BridgeError } from "../protocol.ts"
 import { oneOf } from "./args.ts"
@@ -27,7 +27,7 @@ const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "")
 
 async function pickable(deps: RoutingDeps, ids: readonly string[]) {
   return ids.map((id) => {
-    const entry = protocolEntry(id)
+    const entry = protocolSpec(id)
     return {
       id,
       name: deps.engineName(id),

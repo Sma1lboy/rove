@@ -1,17 +1,7 @@
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { PersistedSplit } from "./terminal-tab-split"
+import type { PersistedSplit } from "./split-core"
 
-export {
-  type PersistedSplit,
-  collapseSplit,
-  hasEngineLeaf,
-  isTabSplit,
-  splitLeafNames,
-  splitLeafPtyKey,
-  tabTitle,
-  tabTitleStable,
-  visibleNativeStatus,
-} from "./terminal-tab-split"
+export { type PersistedSplit, collapseSplit, hasEngineLeaf, isTabSplit, splitLeafPtyKey } from "./split-core"
 
 export type { CommandTab, ContentTab, EngineTab, TabsState, TerminalTab } from "./terminal-tab-shapes"
 import type { CommandTab, ContentTab, TabsState, TerminalTab } from "./terminal-tab-shapes"

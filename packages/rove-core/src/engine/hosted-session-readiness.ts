@@ -2,6 +2,7 @@ import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { PtyPeekResult } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
 import { terminalRows } from "@sma1lboy/rove-daemon/daemon/terminal-rows"
+import { engineSpec } from "./engine-spec.ts"
 import type { PsSnapshot } from "./foreground.ts"
 import { awaitUnblockedScreen } from "./hosted-screen-readiness.ts"
 import {
@@ -11,7 +12,6 @@ import {
   awaitPasteReady,
   writeHostedPromptIfLive,
 } from "./hosted-session.ts"
-import { engineEntry } from "./registry.ts"
 import { enginePresence } from "./session-engine-presence.ts"
 import { ENGINE_EXIT_BANNER, REPO_INIT_TIMEOUT_SECONDS, initMarkerSaysFinished } from "./session-launch.ts"
 
@@ -93,7 +93,7 @@ export async function pastePromptWhenEngineUp(
     if (!(await awaitPasteReady(rpc, key, { timeoutMs: opts.pasteReadyTimeoutMs, sleep }))) {
       await sleep(opts.settleMs ?? FIRST_MESSAGE_SETTLE_MS)
     }
-    const manifest = engine.vendor ? engineEntry(engine.vendor).screenManifest : undefined
+    const manifest = engine.vendor ? engineSpec(engine.vendor).screenManifest : undefined
     if (
       manifest &&
       !(await awaitUnblockedScreen(rpc, key, manifest, {

@@ -3,7 +3,8 @@ import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos.ts"
 import { type PluginEngine, readPluginManifest } from "@sma1lboy/rove-daemon/plugins/manifest"
 import { loadPluginRegistry } from "@sma1lboy/rove-daemon/plugins/registry"
 import { resetAvailableVendorsCache } from "./account-detect.ts"
-import { ACP_ENGINE_ENTRY, ACP_PROTOCOL } from "./acp-local/adapter.ts"
+import { ACP_PROTOCOL } from "./acp-local/adapter.ts"
+import { ACP_ENGINE_ENTRY } from "./builtin-engines.ts"
 import {
   CONTRIB_ENGINE_IDS,
   type ContribEngineSpec,

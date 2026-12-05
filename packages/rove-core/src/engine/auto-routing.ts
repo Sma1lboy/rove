@@ -1,6 +1,6 @@
 import { getPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { protocolEntry } from "./engine-presets.ts"
+import { protocolSpec } from "./engine-presets.ts"
 
 export const AUTO_ROUTING_TIERS = ["swift", "standard", "deep"] as const
 export type AutoRoutingTier = (typeof AUTO_ROUTING_TIERS)[number]
@@ -70,7 +70,7 @@ export function tierBlock(target: TierTarget, deps: TierGateDeps): TierBlock | n
   const { engine } = target
   if (!deps.engineIds.has(engine)) return { kind: "engine", engine }
   if (deps.accountKind(engine) === "none") return { kind: "account", engine }
-  const entry = protocolEntry(engine)
+  const entry = protocolSpec(engine)
   if (target.model && !entry.modelArgv) return { kind: "model", engine, model: target.model }
   if (target.effort) {
     const levels = entry.effortLevels ?? []

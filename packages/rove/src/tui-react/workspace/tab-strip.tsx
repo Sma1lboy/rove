@@ -11,7 +11,8 @@ import {
   resolveTabStripMode,
   tabStripVisible,
 } from "@sma1lboy/rove-core/state/tab-strip.ts"
-import { type TerminalTab, tabTitle, visibleNativeStatus } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
+import { tabTitle, visibleNativeStatus } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
+import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { TabStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
 import { useEffect, useRef, useState } from "react"

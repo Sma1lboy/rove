@@ -6,7 +6,7 @@ import type {
   EngineUsageSnapshot,
   Message,
 } from "@sma1lboy/rove-core/types/engine.ts"
-import { BUILTIN_VENDORS, type VendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
+import { type VendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import type {
   BobAccount,
   ClaudeAccount,
@@ -16,21 +16,17 @@ import type {
   EngineAccountStatus,
   KimiAccount,
 } from "./account-detect.ts"
-import { ACP_ENGINE_ENTRY, ACP_PROTOCOL } from "./acp-local/adapter.ts"
+import { ACP_PROTOCOL } from "./acp-local/adapter.ts"
 import type { EngineTurnReader } from "./agent-turn.ts"
-import { BUILTIN_ENGINES } from "./builtin-engines.ts"
-import { CONTRIB_ENGINE_IDS, contribEngineEntry, isContribEngine, pluginEngineIds } from "./contrib-engines.ts"
+import { ACP_ENGINE_ENTRY, BUILTIN_ENGINES } from "./builtin-engines.ts"
+import { contribEngineEntry } from "./contrib-engines.ts"
+import { sessionProtocol } from "./engine-presets.ts"
+import { customEngineSpec, isContribEngine } from "./engine-spec.ts"
 import { EMPTY_HISTORY } from "./history-readers.ts"
 import { type EngineHookAdapter, NoopHookAdapter } from "./hook-adapter.ts"
 import type { EngineScreenManifest } from "./screen-state.ts"
 import type { EngineSessionIdentity } from "./session-identity.ts"
-import {
-  type EngineTerminalTitle,
-  stripStatusPrefix,
-  titleIsPlaceholder,
-  titleSessionId,
-  titleTurnHint,
-} from "./terminal-title.ts"
+import type { EngineTerminalTitle } from "./terminal-title.ts"
 import type { EngineTurnDetector } from "./turn-detector.ts"
 import { UnknownTurnDetector } from "./turn-detector.ts"
 import type { VendorHomeDeps } from "./vendor-home.ts"
@@ -117,13 +113,22 @@ export interface EngineRegistryEntry {
 }
 
 export { EMPTY_HISTORY }
+export {
+  engineSessionIdFromTitle,
+  engineSpec,
+  engineStatusPrefixes,
+  engineTitleTurnHint,
+  getCapabilities,
+  identifiableEngineIds,
+  isEnginePlaceholderTitle,
+  remoteNotesFiles,
+  stripEngineStatusPrefix,
+  vendorsWithEffortLevels,
+} from "./engine-spec.ts"
 
 function customEngineEntry(vendor: VendorId): EngineRegistryEntry {
   return {
-    vendor,
-    builtin: false,
-    displayName: vendor,
-    defaultCommand: [vendor],
+    ...customEngineSpec(vendor),
     history: EMPTY_HISTORY,
     createHookAdapter: () => new NoopHookAdapter(vendor),
     createTurnDetector: () => new UnknownTurnDetector(vendor),
@@ -137,45 +142,12 @@ export function engineEntry(vendor: VendorId): EngineRegistryEntry {
   return isContribEngine(vendor) ? contribEngineEntry(vendor, custom) : custom
 }
 
-export function remoteNotesFiles(): readonly RemoteNotesFile[] {
-  return BUILTIN_VENDORS.flatMap((id) => BUILTIN_ENGINES[id].remoteWorkspace?.notes ?? [])
-}
-
-export function identifiableEngineIds(): readonly VendorId[] {
-  return [...BUILTIN_VENDORS, ...CONTRIB_ENGINE_IDS, ...pluginEngineIds()]
+export function protocolEntry(vendor: VendorId | undefined): EngineRegistryEntry {
+  return engineEntry(sessionProtocol(vendor))
 }
 
 export function supportsStructuredHistory(vendor: VendorId): boolean {
   return engineEntry(vendor).history.readHistory !== EMPTY_HISTORY.readHistory
-}
-
-const ALL_STATUS_PREFIXES: readonly string[] = [
-  ...new Set(Object.values(BUILTIN_ENGINES).flatMap((entry) => entry.terminalTitle?.statusPrefixes ?? [])),
-]
-
-export function engineStatusPrefixes(vendor: VendorId): readonly string[] {
-  const declared = engineEntry(vendor).terminalTitle?.statusPrefixes
-  return declared && declared.length > 0 ? declared : ALL_STATUS_PREFIXES
-}
-
-export function stripEngineStatusPrefix(title: string, vendor: VendorId | null | undefined): string {
-  return stripStatusPrefix(title, vendor ? engineStatusPrefixes(vendor) : ALL_STATUS_PREFIXES)
-}
-
-export function engineTitleTurnHint(vendor: VendorId, title: string): "working" | "rest" | null {
-  return titleTurnHint(engineEntry(vendor).terminalTitle, title)
-}
-
-export function engineSessionIdFromTitle(vendor: VendorId, title: string): string | null {
-  return titleSessionId(engineEntry(vendor).terminalTitle, title)
-}
-
-export function isEnginePlaceholderTitle(title: string, vendor: VendorId): boolean {
-  return titleIsPlaceholder(engineEntry(vendor).terminalTitle, title)
-}
-
-export function getCapabilities(vendor: VendorId): EngineCapabilities | undefined {
-  return engineEntry(vendor).capabilities
 }
 
 export function vendorsWithQuotaProbe(): readonly VendorId[] {
@@ -187,11 +159,5 @@ export function vendorsWithQuotaProbe(): readonly VendorId[] {
 export function vendorsWithTurnReader(): readonly VendorId[] {
   return Object.values(BUILTIN_ENGINES)
     .filter((entry) => entry.readTurns)
-    .map((entry) => entry.vendor)
-}
-
-export function vendorsWithEffortLevels(): readonly VendorId[] {
-  return Object.values(BUILTIN_ENGINES)
-    .filter((entry) => (entry.effortLevels?.length ?? 0) > 0)
     .map((entry) => entry.vendor)
 }

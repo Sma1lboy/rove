@@ -3,8 +3,8 @@ import { recordSpawn } from "@sma1lboy/rove-core/lib/spawn-profile.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { ACP_BRIDGE_SUBCOMMAND, ACP_PROTOCOL } from "./acp-local/adapter.ts"
+import { engineSpec, identifiableEngineIds } from "./engine-spec.ts"
 import { type ProcRow, PsProbeUnavailableError } from "./process-rows.ts"
-import { engineEntry, identifiableEngineIds } from "./registry"
 
 export { type ProcRow, PsProbeUnavailableError } from "./process-rows.ts"
 
@@ -35,7 +35,7 @@ export function vendorFromArgv(commandLine: string): VendorId | null {
   if (!name) return null
   return (
     identifiableEngineIds().find((v) => {
-      const entry = engineEntry(v)
+      const entry = engineSpec(v)
       return entry.defaultCommand[0] === name || entry.processNames?.includes(name) === true
     }) ?? null
   )

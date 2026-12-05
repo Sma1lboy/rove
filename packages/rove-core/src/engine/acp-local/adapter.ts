@@ -1,9 +1,6 @@
 import { roveCliInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
 import type { EngineCapabilities, EngineIdentity } from "@sma1lboy/rove-core/types/engine.ts"
-import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { NoopHookAdapter } from "../hook-adapter.ts"
-import type { EngineRegistryEntry } from "../registry.ts"
-import { AcpTurnDetector, acpHistoryReader } from "./history.ts"
+import type { EngineSpec } from "../engine-spec.ts"
 
 export const ACP_PROTOCOL = "acp" as const
 export const ACP_BRIDGE_SUBCOMMAND = "_acp-bridge" as const
@@ -50,33 +47,22 @@ export function insertAcpBridgeFlags(
   return [...wrapped.slice(0, loc.sepIndex), ...flags, ...wrapped.slice(loc.sepIndex)]
 }
 
-export function createAcpEngineEntry(
-  vendor: VendorId = ACP_PROTOCOL,
-  overrides: Partial<EngineRegistryEntry> = {},
-): EngineRegistryEntry {
-  return {
-    vendor,
-    builtin: false,
-    displayName: overrides.displayName ?? acpIdentity.shortName,
-    defaultCommand: overrides.defaultCommand ?? [vendor],
-    history: acpHistoryReader,
-    createHookAdapter: () => new NoopHookAdapter(vendor),
-    createTurnDetector: () => new AcpTurnDetector(),
-    capabilities: acpCapabilities,
-    identity: overrides.identity ?? acpIdentity,
-    hostedStartArgv: (argv) => ensureAcpBridgeWrapped(argv),
-    modelArgv: (base, model) => insertAcpBridgeFlags(base, ["--model", model]),
-    permissionBypass: {
-      argv: (argv) => insertAcpBridgeFlags(argv, ["--bypass-permissions"]),
-      present: ["--bypass-permissions"],
-    },
-    firstMessageArgv: (argv, text) => insertAcpBridgeFlags(argv, ["--prompt", text]),
-    sessionIdentity: {
-      sessionControlFlags: ["--resume"],
-      resumeArgv: (base, sessionId) => insertAcpBridgeFlags(base, ["--resume", sessionId]),
-    },
-    ...overrides,
-  }
+export const ACP_ENGINE_SPEC: EngineSpec = {
+  vendor: ACP_PROTOCOL,
+  builtin: false,
+  displayName: acpIdentity.shortName,
+  defaultCommand: [ACP_PROTOCOL],
+  capabilities: acpCapabilities,
+  identity: acpIdentity,
+  hostedStartArgv: (argv) => ensureAcpBridgeWrapped(argv),
+  modelArgv: (base, model) => insertAcpBridgeFlags(base, ["--model", model]),
+  permissionBypass: {
+    argv: (argv) => insertAcpBridgeFlags(argv, ["--bypass-permissions"]),
+    present: ["--bypass-permissions"],
+  },
+  firstMessageArgv: (argv, text) => insertAcpBridgeFlags(argv, ["--prompt", text]),
+  sessionIdentity: {
+    sessionControlFlags: ["--resume"],
+    resumeArgv: (base, sessionId) => insertAcpBridgeFlags(base, ["--resume", sessionId]),
+  },
 }
-
-export const ACP_ENGINE_ENTRY: EngineRegistryEntry = createAcpEngineEntry(ACP_PROTOCOL)

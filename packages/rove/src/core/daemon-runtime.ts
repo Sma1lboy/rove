@@ -1,11 +1,6 @@
 import { parsePorcelain } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
 import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import {
-  engineProtocolKey,
-  engineResumeArgv,
-  protocolEntry,
-  sessionProtocol,
-} from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { engineProtocolKey, engineResumeArgv, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { foregroundEngineIn, parsePsSnapshot, psSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
 import { affectsActivityState, isEngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { engineDisplayName, roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
@@ -13,6 +8,7 @@ import {
   protocolUpgradeFromLiveSession,
   protocolWriteBackFromLiveSession,
 } from "@sma1lboy/rove-core/engine/protocol-sniff.ts"
+import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { engineEntry, engineTitleTurnHint, vendorsWithQuotaProbe } from "@sma1lboy/rove-core/engine/registry.ts"
 import { createEngineTurnDetector } from "@sma1lboy/rove-core/engine/turn-detector.ts"
 import { buildCIPromptForWorktree } from "@sma1lboy/rove-core/github/ci-prompt.ts"

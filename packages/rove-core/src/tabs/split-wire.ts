@@ -1,5 +1,5 @@
 import type { SplitNode } from "./split-core.ts"
-import type { PersistedSplit } from "./terminal-tab-split.ts"
+import type { PersistedSplit } from "./split-core.ts"
 
 export type WireSplitNode =
   | {

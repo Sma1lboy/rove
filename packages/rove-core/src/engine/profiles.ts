@@ -17,7 +17,8 @@ import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { pathWithin } from "@sma1lboy/rove-daemon/path-identity"
-import { type EngineProfileSpec, engineEntry } from "./registry.ts"
+import { engineSpec } from "./engine-spec.ts"
+import type { EngineProfileSpec } from "./registry.ts"
 import type { VendorHomeDeps } from "./vendor-home.ts"
 
 export const ENGINE_PROFILES_STATE_KEY = "engineProfiles"
@@ -134,7 +135,7 @@ export function listProfilesForVendor(
   profiles: Readonly<Record<string, EngineProfileConfig>> = loadEngineProfiles(),
   profilesRoot: string = engineProfilesDir(),
 ): readonly EngineProfileSummary[] {
-  const hasDir = Boolean(engineEntry(vendor).profileConfig)
+  const hasDir = Boolean(engineSpec(vendor).profileConfig)
   return Object.values(profiles)
     .filter((profile) => profile.vendor === vendor)
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -259,7 +260,7 @@ export function materializeEngineProfile(
   profile: EngineProfileConfig,
   opts: MaterializeProfileOptions = {},
 ): MaterializedEngineProfile {
-  const spec = opts.spec ?? engineEntry(profile.vendor).profileConfig
+  const spec = opts.spec ?? engineSpec(profile.vendor).profileConfig
   const profilesRoot = opts.profilesRoot ?? engineProfilesDir()
   const customEnv = profile.env ?? {}
   if (!spec) {
@@ -301,7 +302,7 @@ export function prepareEngineProfileEnv(
   }
   if (resolved.reason === "not_found") {
     const trimmed = profileName.trim()
-    const spec = engineEntry(vendor).profileConfig
+    const spec = engineSpec(vendor).profileConfig
     if (spec && VENDOR_SEGMENT_RE.test(vendor) && isValidProfileName(trimmed)) {
       const dir = engineProfileDir(vendor, trimmed, opts.profilesRoot)
       if (existsSync(dir)) return { [spec.configDirEnvVar]: dir }

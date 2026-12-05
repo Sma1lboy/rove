@@ -4,7 +4,7 @@ import { permissionBypassEnabled } from "@sma1lboy/rove-core/state/permission-by
 import { getPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { coerceVendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { engineEntry } from "./registry"
+import { engineSpec } from "./engine-spec.ts"
 
 export function engineCommandKey(vendor: VendorId): string {
   return `engineCommand.${vendor}`
@@ -16,7 +16,7 @@ export function engineNameKey(vendor: VendorId): string {
 
 export function engineDisplayName(vendor: VendorId): string {
   const override = getPersistedString(engineNameKey(vendor))?.trim()
-  return override || engineEntry(vendor).displayName
+  return override || engineSpec(vendor).displayName
 }
 
 export function humanizeSlug(id: string): string {
@@ -29,13 +29,13 @@ export function humanizeSlug(id: string): string {
 
 export function engineRenamedFrom(vendor: VendorId, override: string): string | undefined {
   const name = override.trim()
-  const base = engineEntry(vendor).displayName
+  const base = engineSpec(vendor).displayName
   if (!name || name === base || name === humanizeSlug(vendor)) return undefined
   return base
 }
 
 export function defaultEngineCommand(vendor: VendorId | undefined): readonly string[] {
-  return engineEntry(coerceVendorId(vendor)).defaultCommand
+  return engineSpec(coerceVendorId(vendor)).defaultCommand
 }
 
 export function parseEngineCommand(command: string): string[] {
@@ -87,7 +87,7 @@ export function interactiveEngineCommand(
 }
 
 export function withEngineHostedArgs(argv: readonly string[], vendor: VendorId | undefined): readonly string[] {
-  const entry = engineEntry(coerceVendorId(vendor))
+  const entry = engineSpec(coerceVendorId(vendor))
   const bypass = entry.permissionBypass
   const bypassed =
     bypass && permissionBypassEnabled() && !bypass.present.some((f) => argvHasFlag(argv, f)) ? bypass.argv(argv) : argv
@@ -103,7 +103,7 @@ export function withEngineEffort(
 ): readonly string[] {
   const trimmed = effort?.trim()
   if (!trimmed) return argv
-  const entry = engineEntry(coerceVendorId(vendor))
+  const entry = engineSpec(coerceVendorId(vendor))
   if (!entry.effortLevels?.includes(trimmed)) return argv
   return entry.effortArgv?.(argv, trimmed) ?? argv
 }
@@ -115,7 +115,7 @@ export function withEngineModel(
 ): readonly string[] {
   const trimmed = model?.trim()
   if (!trimmed) return argv
-  return engineEntry(coerceVendorId(vendor)).modelArgv?.(argv, trimmed) ?? argv
+  return engineSpec(coerceVendorId(vendor)).modelArgv?.(argv, trimmed) ?? argv
 }
 
 export { argvHasFlag }

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import { getCustomEngineIds, getPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
 import { BUILTIN_VENDORS, type VendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import { ACP_PROTOCOL } from "./acp-local/adapter.ts"
-import { isContribEngine } from "./contrib-engines.ts"
+import { type EngineSpec, engineSpec, isContribEngine } from "./engine-spec.ts"
 import { vendorFromArgv } from "./foreground.ts"
 import {
   defaultEngineCommand,
@@ -14,7 +14,6 @@ import {
   withEngineHostedArgs,
   withEngineModel,
 } from "./interactive-command.ts"
-import { type EngineRegistryEntry, engineEntry } from "./registry"
 import {
   acceptsPinnedSession,
   acceptsSessionFork,
@@ -121,8 +120,8 @@ export function sessionProtocol(vendor: VendorId | undefined): VendorId {
   return getEngineProtocol(id) ?? id
 }
 
-export function protocolEntry(vendor: VendorId | undefined): EngineRegistryEntry {
-  return engineEntry(sessionProtocol(vendor))
+export function protocolSpec(vendor: VendorId | undefined): EngineSpec {
+  return engineSpec(sessionProtocol(vendor))
 }
 
 export function withPinnedSessionId(
@@ -130,7 +129,7 @@ export function withPinnedSessionId(
   vendor: VendorId | undefined,
   newId: () => string = randomUUID,
 ): { argv: readonly string[]; sessionId: string | null } {
-  const identity = engineEntry(sessionProtocol(vendor)).sessionIdentity
+  const identity = protocolSpec(vendor).sessionIdentity
   if (!acceptsPinnedSession(identity, argv)) return { argv, sessionId: null }
   const sessionId = newId()
   return { argv: pinSessionArgv(identity, argv, sessionId), sessionId }
@@ -141,11 +140,11 @@ export function engineResumeArgv(
   vendor: VendorId | undefined,
   sessionId: string,
 ): readonly string[] | null {
-  return resumeSessionArgv(engineEntry(sessionProtocol(vendor)).sessionIdentity, base, sessionId)
+  return resumeSessionArgv(protocolSpec(vendor).sessionIdentity, base, sessionId)
 }
 
 export function engineCanFork(vendor: VendorId | undefined): boolean {
-  return acceptsSessionFork(engineEntry(sessionProtocol(vendor)).sessionIdentity)
+  return acceptsSessionFork(protocolSpec(vendor).sessionIdentity)
 }
 
 export function engineForkArgv(
@@ -154,5 +153,5 @@ export function engineForkArgv(
   sourceId: string,
   newId?: string | null,
 ): readonly string[] | null {
-  return forkSessionArgvFor(engineEntry(sessionProtocol(vendor)).sessionIdentity, base, sourceId, newId)
+  return forkSessionArgvFor(protocolSpec(vendor).sessionIdentity, base, sourceId, newId)
 }
