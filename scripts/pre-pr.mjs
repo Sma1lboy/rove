@@ -15,10 +15,10 @@ import {
   packageTestCommand,
   packagesToTest,
   parseArgs,
+  report,
   sdkNeedsBuild,
   stripSdkBuildPrefix,
   touchedAreas,
-  unjustifiedBumps,
   untaggedChangesets,
 } from "./pre-pr-checks.mjs"
 import { wslDistro, wslScript } from "./pre-pr-wsl.mjs"
