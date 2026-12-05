@@ -4,6 +4,7 @@ import {
   type PsProcess,
   psSnapshotWith,
   shareInflight,
+  terminalScopedPsArgv,
 } from "@sma1lboy/rove-core/engine/foreground.ts"
 import { enginePresence } from "@sma1lboy/rove-core/engine/session-engine-presence.ts"
 import { describe, expect, it } from "vitest"
@@ -106,5 +107,17 @@ describe("overlapping snapshots", () => {
     release("2 0 ps")
     expect(await later).toBe("2 0 ps")
     expect(runs).toBe(2)
+  })
+})
+
+describe("terminal-scoped ps", () => {
+  it("lists only the anchors' terminals", () => {
+    expect(terminalScopedPsArgv("ttys003\nttys007\nttys003\n")).toEqual(["ps", "-t", "ttys003,ttys007", "-o", "pid=,ppid=,args="])
+  })
+
+  it("falls back to the whole table when an anchor has no terminal or none answered", () => {
+    expect(terminalScopedPsArgv("ttys003\n??\n")).toBeNull()
+    expect(terminalScopedPsArgv("pts/1\n?\n")).toBeNull()
+    expect(terminalScopedPsArgv("")).toBeNull()
   })
 })

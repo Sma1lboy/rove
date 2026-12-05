@@ -161,17 +161,33 @@ export type PsSpawn = () => PsProcess
 
 export const PS_PROBE_TIMEOUT_MS = 5_000
 
-const bunPsSpawn: PsSpawn = () => {
-  recordSpawn("engine.foregroundWalk", ["ps", "-A", "-o", "pid=,ppid=,args="])
-  const proc = Bun.spawn(["ps", "-A", "-o", "pid=,ppid=,args="], { stdout: "pipe", stderr: "ignore" })
-  return { text: new Response(proc.stdout).text(), kill: () => proc.kill() }
+const PS_ROW_FIELDS = "pid=,ppid=,args="
+
+const bunPsSpawn =
+  (argv: readonly string[]): PsSpawn =>
+  () => {
+    recordSpawn("engine.foregroundWalk", [...argv])
+    const proc = Bun.spawn([...argv], { stdout: "pipe", stderr: "ignore" })
+    return { text: new Response(proc.stdout).text(), kill: () => proc.kill() }
+  }
+
+export function terminalScopedPsArgv(ttyColumn: string): string[] | null {
+  const ttys = [...new Set(ttyColumn.split("\n").map((line) => line.trim()))].filter(Boolean)
+  if (ttys.length === 0 || ttys.some((tty) => tty.startsWith("?"))) return null
+  return ["ps", "-t", ttys.join(","), "-o", PS_ROW_FIELDS]
 }
 
 export async function psSnapshotWith(spawn: PsSpawn, timeoutMs = PS_PROBE_TIMEOUT_MS): Promise<string> {
+  const text = await psTextWith(spawn, timeoutMs)
+  if (parsePsSnapshot(text).length === 0) throw new PsProbeUnavailableError("ps returned no usable rows")
+  return text
+}
+
+async function psTextWith(spawn: PsSpawn, timeoutMs: number): Promise<string> {
   const proc = spawn()
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    const text = await Promise.race([
+    return await Promise.race([
       proc.text,
       new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
@@ -182,8 +198,6 @@ export async function psSnapshotWith(spawn: PsSpawn, timeoutMs = PS_PROBE_TIMEOU
         }, timeoutMs)
       }),
     ])
-    if (parsePsSnapshot(text).length === 0) throw new PsProbeUnavailableError("ps returned no usable rows")
-    return text
   } finally {
     if (timer) clearTimeout(timer)
   }
@@ -199,10 +213,19 @@ export function shareInflight<T>(run: () => Promise<T>): () => Promise<T> {
   }
 }
 
-const sharedPs = shareInflight(() => psSnapshotWith(bunPsSpawn))
+const sharedPs = shareInflight(() => psSnapshotWith(bunPsSpawn(["ps", "-A", "-o", PS_ROW_FIELDS])))
+
+async function terminalScopedPs(anchors: readonly number[]): Promise<string | null> {
+  const ttys = await psTextWith(bunPsSpawn(["ps", "-o", "tty=", "-p", anchors.join(",")]), PS_PROBE_TIMEOUT_MS)
+  const argv = terminalScopedPsArgv(ttys)
+  return argv ? psSnapshotWith(bunPsSpawn(argv)) : null
+}
 
 export const psSnapshot: PsSnapshot = async (anchors) => {
-  if (process.platform !== "win32") return sharedPs()
+  if (process.platform !== "win32") {
+    if (!anchors?.length) return sharedPs()
+    return (await terminalScopedPs(anchors).catch(() => null)) ?? sharedPs()
+  }
   const { defaultWinProcessProbe, winProcessSnapshot } = await import("./win-process-snapshot.ts")
   return winProcessSnapshot(anchors ?? [], defaultWinProcessProbe())
 }
