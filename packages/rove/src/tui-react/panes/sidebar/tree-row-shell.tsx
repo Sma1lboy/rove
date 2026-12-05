@@ -1,11 +1,9 @@
 /** @jsxImportSource @opentui/react */
 
 import { type BoxRenderable, MouseButton } from "@opentui/core"
-import type { RowTokenMap, TaskEngineState, TaskJobState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { WorktreeChanges } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
 import { charWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
 import type { TreeGuide } from "@sma1lboy/rove-core/lib/tree-guides.ts"
-import type { ReactNode } from "react"
+import { type ReactNode, memo } from "react"
 import { mixInk } from "../../../tui/lib/breathe"
 import { SIDEBAR_WIDTH } from "../../../tui/panes/sidebar/view-core"
 import { useTheme } from "../../context/theme"
@@ -18,20 +16,11 @@ const ABOVE_CELLS: Readonly<Record<TreeGuide, string>> = { pipe: "│ ", blank: 
 
 export type TreeRowShared = {
   readonly width?: number
-  readonly cursorIndex: number
-  readonly activeRowId: string | null
-  readonly selectedTaskId: string | null
-  readonly movingRowId?: string | null
   readonly rowEls: Map<number, BoxRenderable>
   readonly onPress: (flatIndex: number, rowId: string) => void
   readonly onContextMenu?: (flatIndex: number, rowId: string, x: number, y: number) => void
   readonly onToggleFold?: (taskId: string) => void
   readonly branchTick: number
-  readonly engineTabState?: ReadonlyMap<string, ReadonlyMap<string, TaskEngineState>>
-  readonly engineLifecycle?: ReadonlyMap<string, { readonly subagents: number }>
-  readonly taskJobs?: ReadonlyMap<string, TaskJobState>
-  readonly rowTokens?: RowTokenMap
-  readonly worktreeChanges?: ReadonlyMap<string, WorktreeChanges | null> | null
   readonly twoLine?: boolean
 }
 
@@ -46,10 +35,24 @@ export function clusterCells(text: string): number {
   return cells
 }
 
-export function MoveChip(props: { readonly rowId: string; readonly shared: TreeRowShared }) {
+export type RowMarks = { readonly cursor: boolean; readonly selected: boolean; readonly moving: boolean }
+
+const MARKS: readonly RowMarks[] = Array.from({ length: 8 }, (_, i) => ({
+  cursor: (i & 1) !== 0,
+  selected: (i & 2) !== 0,
+  moving: (i & 4) !== 0,
+}))
+
+export function rowMarks(cursor: boolean, selected: boolean, moving: boolean): RowMarks {
+  return MARKS[(cursor ? 1 : 0) | (selected ? 2 : 0) | (moving ? 4 : 0)] as RowMarks
+}
+
+export const NO_MARKS = rowMarks(false, false, false)
+
+export function MoveChip(props: { readonly moving: boolean }) {
   const { theme } = useTheme()
   const t = useT()
-  if (props.shared.movingRowId !== props.rowId) return null
+  if (!props.moving) return null
   return (
     <text fg={theme.info} wrapMode="none" flexShrink={0}>
       {t("tasks.moveChip").trim()}
@@ -57,7 +60,7 @@ export function MoveChip(props: { readonly rowId: string; readonly shared: TreeR
   )
 }
 
-export function RowGap(props: { readonly guides?: readonly TreeGuide[] }) {
+export const RowGap = memo(function RowGap(props: { readonly guides?: readonly TreeGuide[] }) {
   const { theme } = useTheme()
   return (
     <box height={1} flexShrink={0} paddingLeft={1}>
@@ -68,13 +71,14 @@ export function RowGap(props: { readonly guides?: readonly TreeGuide[] }) {
       ) : null}
     </box>
   )
-}
+})
 
 export function RowShell(props: {
   readonly rowId: string
   readonly flatIndex: number
   readonly guides?: readonly TreeGuide[]
   readonly shared: TreeRowShared
+  readonly marks: RowMarks
   readonly twoLine?: boolean
   readonly children: ReactNode
 }) {
@@ -83,9 +87,9 @@ export function RowShell(props: {
   const hover = useHoverFill()
   const strong = theme.backgroundElement
   const fill =
-    shared.cursorIndex === props.flatIndex || hover.hovered
+    props.marks.cursor || hover.hovered
       ? strong
-      : shared.activeRowId === props.rowId
+      : props.marks.selected
         ? theme.backgroundPanel.a === 0
           ? strong
           : mixInk(strong, theme.backgroundPanel, 0.5)

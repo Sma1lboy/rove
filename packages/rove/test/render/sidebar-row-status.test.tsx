@@ -9,7 +9,7 @@ import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
 import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/row-status-store"
 import { useAccessor } from "../../src/tui-react/lib/use-accessor"
-import type { TreeRowShared } from "../../src/tui-react/panes/sidebar/tree-row-shell"
+import { NO_MARKS, type TreeRowShared } from "../../src/tui-react/panes/sidebar/tree-row-shell"
 import { WorktreeTreeRow } from "../../src/tui-react/panes/sidebar/tree-rows"
 import {
   acceptRemoteActivity,
@@ -40,9 +40,6 @@ const NOW = Date.now()
 function shared(): TreeRowShared {
   return {
     width: 30,
-    cursorIndex: -1,
-    activeRowId: null,
-    selectedTaskId: null,
     rowEls: new Map<number, BoxRenderable>(),
     onPress: () => {},
     branchTick: 0,
@@ -55,7 +52,7 @@ function seed(task: RowStatus): void {
 
 async function taskCell(task: Task = TASK): Promise<{ text: string; fg: number[] | undefined }> {
   const { spans } = await renderComponent(
-    <WorktreeTreeRow rowId={task.id} flatIndex={0} task={task} shared={shared()} />,
+    <WorktreeTreeRow rowId={task.id} flatIndex={0} task={task} shared={shared()} marks={NO_MARKS} />,
     { width: 30, height: 3 },
   )
   const label = task.title
@@ -139,7 +136,7 @@ test("another machine's task row shows the status built from the hub's relayed t
 test("a task-level job spins the task row", async () => {
   seed({ kind: "busy", reason: "job", since: NOW })
   const { frame } = await renderComponent(
-    <WorktreeTreeRow rowId="alpha" flatIndex={0} task={TASK} shared={shared()} />,
+    <WorktreeTreeRow rowId="alpha" flatIndex={0} task={TASK} shared={shared()} marks={NO_MARKS} />,
     {
       width: 30,
       height: 3,
