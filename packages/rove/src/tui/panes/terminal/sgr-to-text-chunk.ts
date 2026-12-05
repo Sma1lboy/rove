@@ -1,20 +1,13 @@
 import { RGBA } from "@opentui/core"
 import type { TextChunk } from "@opentui/core"
-import type { Chunk, RGB } from "./sgr"
-
-function toRGBA(rgb: RGB | undefined): RGBA | undefined {
-  if (!rgb) return undefined
-  return RGBA.fromInts(rgb[0], rgb[1], rgb[2])
-}
+import type { Chunk } from "./sgr"
 
 function toTextChunk(c: Chunk): TextChunk {
-  return {
-    __isChunk: true,
-    text: c.text,
-    ...(c.fg ? { fg: toRGBA(c.fg) } : {}),
-    ...(c.bg ? { bg: toRGBA(c.bg) } : {}),
-    ...(c.attributes !== undefined ? { attributes: c.attributes } : {}),
-  }
+  const out: TextChunk = { __isChunk: true, text: c.text }
+  if (c.fg) out.fg = RGBA.fromInts(c.fg[0], c.fg[1], c.fg[2])
+  if (c.bg) out.bg = RGBA.fromInts(c.bg[0], c.bg[1], c.bg[2])
+  if (c.attributes !== undefined) out.attributes = c.attributes
+  return out
 }
 
 export function rowsToStyledText(rows: readonly (readonly Chunk[])[]): TextChunk[] {
