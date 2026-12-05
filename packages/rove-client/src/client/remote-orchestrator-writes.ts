@@ -8,12 +8,21 @@ import type { Task, TaskId, TaskStatus, VendorId } from "@sma1lboy/rove-core/typ
 import type { AdoptableWorktree, WorktreeProject } from "@sma1lboy/rove-core/types/worktree.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import type { TaskDeleteOptions } from "@sma1lboy/rove-daemon/daemon/child-contracts"
+import type { Automation, AutomationRun, AutomationRunStatus } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { RepoIssues } from "@sma1lboy/rove-daemon/daemon/issues-store"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty-alias"
 import type { WorkItem } from "@sma1lboy/rove-daemon/daemon/work-items"
-import type { RecentTaskEvent } from "./remote-orchestrator-payloads.ts"
-import { deserializeTask } from "./remote-orchestrator-payloads.ts"
+import { type RecentTaskEvent, deserializeTask } from "./remote-orchestrator-payloads.ts"
+
+type ReqName = Parameters<RoveDaemonClient["request"]>[0]
+
+const fire = (client: RoveDaemonClient, method: ReqName, payload: Record<string, unknown>): void => {
+  void client.request(method, payload).catch(() => {})
+}
+
+const taskReq = (client: RoveDaemonClient, method: ReqName, id: TaskId | string, extra?: Record<string, unknown>) =>
+  client.request(method, { taskId: String(id), ...extra }).then(() => undefined)
 
 export async function createTaskOp(
   client: RoveDaemonClient,
@@ -34,17 +43,12 @@ export async function createTaskOp(
   },
 ): Promise<Task> {
   const { modelEffort, ...rest } = input
-  const res = await client.request<{ task: SerializedTask }>("task.create", {
-    ...rest,
-    effort: modelEffort,
-  })
+  const res = await client.request<{ task: SerializedTask }>("task.create", { ...rest, effort: modelEffort })
   return deserializeTask(res.task)
 }
 
-export async function ensureProjectOp(client: RoveDaemonClient, repo: string): Promise<string> {
-  const res = await client.request<{ repo: string }>("project.ensure", { repo })
-  return res.repo
-}
+export const ensureProjectOp = async (client: RoveDaemonClient, repo: string): Promise<string> =>
+  (await client.request<{ repo: string }>("project.ensure", { repo })).repo
 
 export async function openDirectoryTaskOp(
   client: RoveDaemonClient,
@@ -77,104 +81,82 @@ export async function moveTaskToProjectOp(
   return { repo: res.repo, moved: res.moved }
 }
 
-export async function ensureWorktreeOp(client: RoveDaemonClient, id: TaskId | string): Promise<string> {
-  const res = await client.request<{ worktreePath: string }>("task.ensureWorktree", { taskId: String(id) })
-  return res.worktreePath
-}
+export const ensureWorktreeOp = async (client: RoveDaemonClient, id: TaskId | string): Promise<string> =>
+  (await client.request<{ worktreePath: string }>("task.ensureWorktree", { taskId: String(id) })).worktreePath
 
-export async function forgetProjectOp(client: RoveDaemonClient, repo: string): Promise<void> {
+export const forgetProjectOp = async (client: RoveDaemonClient, repo: string): Promise<void> => {
   await client.request("project.forget", { repo })
 }
 
-export function reportEngineInterruptOp(client: RoveDaemonClient, taskId: string, tabId: string): void {
-  void client.request("engine.reportEvent", { kind: "turn-interrupted", taskId, tabId }).catch(() => {})
-}
+export const reportEngineInterruptOp = (client: RoveDaemonClient, taskId: TaskId | string, tabId: string): void =>
+  fire(client, "engine.reportEvent", { kind: "turn-interrupted", taskId: String(taskId), tabId })
 
-export async function setTitleOp(client: RoveDaemonClient, id: TaskId | string, title: string): Promise<void> {
-  await client.request("task.rename", { taskId: String(id), title })
-}
+export const setTitleOp = (client: RoveDaemonClient, id: TaskId | string, title: string): Promise<void> =>
+  taskReq(client, "task.rename", id, { title })
 
-export async function setBranchOp(client: RoveDaemonClient, id: TaskId | string, branch: string): Promise<void> {
-  await client.request("task.setBranch", { taskId: String(id), branch })
-}
+export const setBranchOp = (client: RoveDaemonClient, id: TaskId | string, branch: string): Promise<void> =>
+  taskReq(client, "task.setBranch", id, { branch })
 
-export async function setVendorOp(
+export const setVendorOp = (
   client: RoveDaemonClient,
   id: TaskId | string,
   vendor: VendorId,
   effort?: string,
   model?: string,
-): Promise<void> {
-  await client.request("task.setVendor", {
-    taskId: String(id),
+): Promise<void> =>
+  taskReq(client, "task.setVendor", id, {
     vendor,
     ...(effort !== undefined ? { effort } : {}),
     ...(model !== undefined ? { model } : {}),
   })
-}
 
-export async function setCommandOp(
+export const setCommandOp = (
   client: RoveDaemonClient,
   id: TaskId | string,
   command: string,
   vendor?: VendorId,
-): Promise<void> {
-  await client.request("task.setCommand", {
-    taskId: String(id),
-    command,
-    ...(vendor ? { vendor } : {}),
-  })
-}
+): Promise<void> => taskReq(client, "task.setCommand", id, { command, ...(vendor ? { vendor } : {}) })
 
-export async function setPinnedOp(client: RoveDaemonClient, id: TaskId | string, pinned?: boolean): Promise<void> {
-  await client.request("task.pin", { taskId: String(id), pinned })
-}
+export const setPinnedOp = (client: RoveDaemonClient, id: TaskId | string, pinned?: boolean): Promise<void> =>
+  taskReq(client, "task.pin", id, { pinned })
 
-export async function archiveTaskOp(
+export const archiveTaskOp = (
   client: RoveDaemonClient,
   id: TaskId | string,
   archived: boolean,
-  flags: { force?: boolean | undefined; promote?: boolean | undefined } = {},
-): Promise<void> {
-  await client.request("task.archive", { taskId: String(id), archived, ...flags })
-}
+  force?: boolean,
+  promote?: boolean,
+): Promise<void> => taskReq(client, "task.archive", id, { archived, force, promote })
 
-export async function moveTaskOp(client: RoveDaemonClient, id: TaskId | string, delta: -1 | 1): Promise<void> {
-  await client.request("task.move", {
-    taskId: String(id),
-    direction: delta < 0 ? "up" : "down",
-  })
-}
+export const moveTaskOp = (client: RoveDaemonClient, id: TaskId | string, delta: -1 | 1): Promise<void> =>
+  taskReq(client, "task.move", id, { direction: delta < 0 ? "up" : "down" })
 
-export async function moveProjectOp(c: RoveDaemonClient, repo: string, target: string, side: "before" | "after") {
+export const moveProjectOp = async (c: RoveDaemonClient, repo: string, target: string, side: "before" | "after") => {
   await c.request("project.move", { repo, target, side })
 }
 
-export async function setPromptOp(client: RoveDaemonClient, id: TaskId | string, prompt: string): Promise<void> {
-  await client.request("task.setPrompt", { taskId: String(id), prompt })
-}
+export const setPromptOp = (client: RoveDaemonClient, id: TaskId | string, prompt: string): Promise<void> =>
+  taskReq(client, "task.setPrompt", id, { prompt })
 
-export async function setStatusOp(client: RoveDaemonClient, id: TaskId | string, status: TaskStatus): Promise<void> {
-  await client.request("task.status", { taskId: String(id), status })
-}
+export const setStatusOp = (client: RoveDaemonClient, id: TaskId | string, status: TaskStatus): Promise<void> =>
+  taskReq(client, "task.status", id, { status })
 
 export interface TaskDeleteReply {
   readonly deleted?: readonly string[]
   readonly teardown?: Readonly<Record<string, TeardownScope>>
 }
 
-export async function deleteTaskOp(
+export const deleteTaskOp = (
   client: RoveDaemonClient,
   id: TaskId | string,
   opts?: TaskDeleteOptions,
-): Promise<TaskDeleteReply> {
-  return client.request<TaskDeleteReply>("task.delete", {
+): Promise<TaskDeleteReply> =>
+  client.request<TaskDeleteReply>("task.delete", {
     taskId: String(id),
     force: opts?.force,
     deleteBranch: opts?.deleteBranch,
     cascade: opts?.cascade,
   })
-}
 
 export async function spawnChildTaskOp(client: RoveDaemonClient, input: SpawnChildInput): Promise<SpawnChildResult> {
   const { dispatcher, ...rest } = input
@@ -188,121 +170,95 @@ export async function spawnChildTaskOp(client: RoveDaemonClient, input: SpawnChi
   return { task: deserializeTask(res.task), parentDirty: res.parentDirty, sharedLinks: res.sharedLinks }
 }
 
-export async function dismissAttentionOp(
+export const dismissAttentionOp = async (
   client: RoveDaemonClient,
   taskId: TaskId | string,
   tabId: string | null,
   at: number,
   deliveryId?: string,
-): Promise<boolean> {
-  const res = await client.request<{ deleted: boolean }>("attention.dismiss", {
-    taskId: String(taskId),
-    ...(tabId !== null ? { tabId } : {}),
-    at,
-    ...(deliveryId !== undefined ? { deliveryId } : {}),
-  })
-  return res.deleted
-}
+): Promise<boolean> =>
+  (
+    await client.request<{ deleted: boolean }>("attention.dismiss", {
+      taskId: String(taskId),
+      ...(tabId !== null ? { tabId } : {}),
+      at,
+      ...(deliveryId !== undefined ? { deliveryId } : {}),
+    })
+  ).deleted
 
-export async function dismissRoutineAttentionOp(client: RoveDaemonClient, automationId: string): Promise<boolean> {
-  const res = await client.request<{ deleted: boolean }>("attention.dismissRoutine", { automationId })
-  return res.deleted
-}
+export const dismissRoutineAttentionOp = async (client: RoveDaemonClient, automationId: string): Promise<boolean> =>
+  (await client.request<{ deleted: boolean }>("attention.dismissRoutine", { automationId })).deleted
 
 export type GateAnswer = { option?: string; text?: string }
 
-export async function answerGateOp(
+export const answerGateOp = async (
   client: RoveDaemonClient,
   gateId: string,
   answer: GateAnswer,
-): Promise<{ delivered: boolean }> {
-  const res = await client.request<{ delivered: boolean }>("gate.answer", { gateId, ...answer, by: "tui" })
-  return { delivered: res.delivered }
-}
+): Promise<{ delivered: boolean }> => ({
+  delivered: (await client.request<{ delivered: boolean }>("gate.answer", { gateId, ...answer, by: "tui" })).delivered,
+})
 
-export async function withdrawGateOp(client: RoveDaemonClient, gateId: string): Promise<void> {
+export const withdrawGateOp = async (client: RoveDaemonClient, gateId: string): Promise<void> => {
   await client.request("gate.withdraw", { gateId })
 }
 
-export async function markAttentionReadOp(
+export const markAttentionReadOp = async (
   client: RoveDaemonClient,
   taskId: TaskId | string,
   tabId: string | null,
   at: number,
-): Promise<boolean> {
-  const res = await client.request<{ updated: boolean }>("attention.read", {
-    taskId: String(taskId),
-    ...(tabId !== null ? { tabId } : {}),
-    at,
-  })
-  return res.updated
-}
+): Promise<boolean> =>
+  (
+    await client.request<{ updated: boolean }>("attention.read", {
+      taskId: String(taskId),
+      ...(tabId !== null ? { tabId } : {}),
+      at,
+    })
+  ).updated
 
-export async function landPreflightOp(client: RoveDaemonClient, id: TaskId | string): Promise<LandPreflight> {
-  const res = await client.request<{ result: LandPreflight }>("task.landPreflight", { taskId: String(id) })
-  return res.result
-}
+export const landPreflightOp = async (client: RoveDaemonClient, id: TaskId | string): Promise<LandPreflight> =>
+  (await client.request<{ result: LandPreflight }>("task.landPreflight", { taskId: String(id) })).result
 
-export async function landTaskOp(
+export const landTaskOp = async (
   client: RoveDaemonClient,
   id: TaskId | string,
-  opts?: {
-    strategy?: "merge" | "squash"
-    deleteBranch?: boolean
-    removeWorktree?: boolean
-    callerCwd?: string
-  },
-): Promise<LandResult> {
-  const res = await client.request<{ result: LandResult }>("task.land", {
-    taskId: String(id),
-    strategy: opts?.strategy,
-    deleteBranch: opts?.deleteBranch,
-    removeWorktree: opts?.removeWorktree,
-    callerCwd: opts?.callerCwd,
-  })
-  return res.result
-}
+  opts?: { strategy?: "merge" | "squash"; deleteBranch?: boolean; removeWorktree?: boolean; callerCwd?: string },
+): Promise<LandResult> =>
+  (
+    await client.request<{ result: LandResult }>("task.land", {
+      taskId: String(id),
+      strategy: opts?.strategy,
+      deleteBranch: opts?.deleteBranch,
+      removeWorktree: opts?.removeWorktree,
+      callerCwd: opts?.callerCwd,
+    })
+  ).result
 
-export async function discoverAdoptableWorktreesOp(
+export const discoverAdoptableWorktreesOp = async (
   client: RoveDaemonClient,
   repo: string,
-): Promise<readonly AdoptableWorktree[]> {
-  const res = await client.request<{ worktrees: AdoptableWorktree[] }>("worktree.discoverAdoptable", { repo })
-  return res.worktrees
-}
+): Promise<readonly AdoptableWorktree[]> =>
+  (await client.request<{ worktrees: AdoptableWorktree[] }>("worktree.discoverAdoptable", { repo })).worktrees
 
-export async function adoptWorktreeOp(
+export const adoptWorktreeOp = async (
   client: RoveDaemonClient,
-  input: {
-    repo: string
-    worktreePath: string
-    branch?: string
-    vendor?: VendorId
-    title?: string
-  },
-): Promise<Task> {
-  const res = await client.request<{ task: SerializedTask }>("worktree.adopt", input)
-  return deserializeTask(res.task)
-}
+  input: { repo: string; worktreePath: string; branch?: string; vendor?: VendorId; title?: string },
+): Promise<Task> => deserializeTask((await client.request<{ task: SerializedTask }>("worktree.adopt", input)).task)
 
-export async function listWorktreesOp(
+export const listWorktreesOp = async (
   client: RoveDaemonClient,
   opts?: { network?: boolean },
-): Promise<readonly WorktreeProject[]> {
-  const res = await client.request<{ projects: WorktreeProject[] }>("worktree.list", {
-    network: opts?.network !== false,
-  })
-  return res.projects
-}
+): Promise<readonly WorktreeProject[]> =>
+  (await client.request<{ projects: WorktreeProject[] }>("worktree.list", { network: opts?.network !== false }))
+    .projects
 
-export async function removeWorktreeOp(
+export const removeWorktreeOp = async (
   client: RoveDaemonClient,
   path: string,
   force?: boolean,
-): Promise<WorktreeResidue | null> {
-  const res = await client.request<{ residue?: WorktreeResidue }>("worktree.remove", { path, force })
-  return res.residue ?? null
-}
+): Promise<WorktreeResidue | null> =>
+  (await client.request<{ residue?: WorktreeResidue }>("worktree.remove", { path, force })).residue ?? null
 
 export async function syncBaseOp(
   client: RoveDaemonClient,
@@ -310,9 +266,7 @@ export async function syncBaseOp(
 ): Promise<{ baseRef: string; alreadyCurrent: boolean }> {
   const res = await client.request<{
     result: { baseRef: string; alreadyCurrent: boolean; repos?: readonly { ok: boolean; error?: string }[] }
-  }>("task.syncBase", {
-    taskId,
-  })
+  }>("task.syncBase", { taskId })
   const failed = res.result.repos?.find((r) => !r.ok)
   if (failed) throw new Error(failed.error ?? "sync failed")
   return res.result
@@ -348,87 +302,88 @@ export async function rerunFailedChecksOp(client: RoveDaemonClient, taskId: stri
   }
 }
 
-export async function listIssuesOp(client: RoveDaemonClient, repoRoot: string): Promise<RepoIssues> {
-  return client.request<RepoIssues>("issue.list", { repoRoot })
-}
+export const listIssuesOp = (client: RoveDaemonClient, repoRoot: string): Promise<RepoIssues> =>
+  client.request<RepoIssues>("issue.list", { repoRoot })
 
-export async function listIssueReposOp(client: RoveDaemonClient): Promise<readonly string[]> {
-  const res = await client.request<{ repos?: readonly string[] }>("issue.repos", {})
-  return res.repos ?? []
-}
+export const listIssueReposOp = async (client: RoveDaemonClient): Promise<readonly string[]> =>
+  (await client.request<{ repos?: readonly string[] }>("issue.repos", {})).repos ?? []
 
-export async function listFieldNotesOp(client: RoveDaemonClient, repo: string): Promise<readonly StoredFieldNote[]> {
-  const res = await client.request<{ notes?: readonly StoredFieldNote[] }>("note.list", { repo })
-  return res.notes ?? []
-}
+export const listFieldNotesOp = async (client: RoveDaemonClient, repo: string): Promise<readonly StoredFieldNote[]> =>
+  (await client.request<{ notes?: readonly StoredFieldNote[] }>("note.list", { repo })).notes ?? []
 
-export async function deleteFieldNoteOp(client: RoveDaemonClient, repo: string, id: number): Promise<boolean> {
-  const res = await client.request<{ deleted?: boolean }>("note.delete", { repo, id })
-  return res.deleted === true
-}
+export const deleteFieldNoteOp = async (client: RoveDaemonClient, repo: string, id: number): Promise<boolean> =>
+  (await client.request<{ deleted?: boolean }>("note.delete", { repo, id })).deleted === true
 
-export async function mutateIssueOp(client: RoveDaemonClient, repoRoot: string, op: unknown): Promise<RepoIssues> {
-  return client.request<RepoIssues>("issue.mutate", { repoRoot, op })
-}
+export const mutateIssueOp = (client: RoveDaemonClient, repoRoot: string, op: unknown): Promise<RepoIssues> =>
+  client.request<RepoIssues>("issue.mutate", { repoRoot, op })
 
-export {
-  automationRunsOp,
-  createAutomationOp,
-  deleteAutomationOp,
-  listAutomationsOp,
-  runAutomationNowOp,
-  setAutomationEnabledOp,
-} from "./remote-orchestrator-automations.ts"
-
-export async function listWorkItemsOp(
+export const listAutomationsOp = (
   client: RoveDaemonClient,
-  args: {
-    repo: string
-    state?: string
-    limit?: number
-    search?: string
-    assignee?: string
-    refresh?: boolean
-  },
-): Promise<{ items: WorkItem[] }> {
-  return client.request<{ items: WorkItem[] }>("workitem.list", args)
-}
+): Promise<{
+  automations: Automation[]
+  keepsDaemonAlive: boolean
+  lastRunStatus?: Record<string, AutomationRunStatus>
+  lastFailure?: Record<string, { readonly at: string; readonly reason: string }>
+}> => client.request("automation.list", {})
 
-export async function startWorkItemOp(
+export const createAutomationOp = (
+  client: RoveDaemonClient,
+  input: {
+    repo?: string
+    name: string
+    prompt: string
+    schedule?: string
+    eventTriggers?: Automation["eventTriggers"]
+    webhook?: boolean
+    scrubEnv?: boolean
+    envAllow?: readonly string[]
+    target?: Automation["target"]
+  },
+): Promise<{ automation: Automation }> => client.request("automation.create", input)
+
+export const automationRunsOp = (client: RoveDaemonClient, id: string): Promise<{ runs: AutomationRun[] }> =>
+  client.request("automation.runs", { id })
+
+export const setAutomationEnabledOp = (
+  client: RoveDaemonClient,
+  id: string,
+  enabled: boolean,
+): Promise<{ automation: Automation }> => client.request("automation.update", { id, enabled })
+
+export const runAutomationNowOp = (client: RoveDaemonClient, id: string): Promise<{ status: string }> =>
+  client.request("automation.runNow", { id })
+
+export const deleteAutomationOp = (client: RoveDaemonClient, id: string): Promise<{ deleted: boolean }> =>
+  client.request("automation.delete", { id })
+
+export const listWorkItemsOp = (
+  client: RoveDaemonClient,
+  args: { repo: string; state?: string; limit?: number; search?: string; assignee?: string; refresh?: boolean },
+): Promise<{ items: WorkItem[] }> => client.request<{ items: WorkItem[] }>("workitem.list", args)
+
+export const startWorkItemOp = (
   client: RoveDaemonClient,
   args: { repo: string; number: number; vendor?: string; baseRef?: string },
-): Promise<{ taskId: string; title: string; started: boolean }> {
-  return client.request<{ taskId: string; title: string; started: boolean }>("workitem.start", args)
+): Promise<{ taskId: string; title: string; started: boolean }> => client.request("workitem.start", args)
+
+export const setActiveTaskOp = async (client: RoveDaemonClient, id: TaskId | string | null): Promise<void> => {
+  await client.request("task.setActive", { taskId: id === null ? null : String(id) })
 }
 
-export async function setActiveTaskOp(client: RoveDaemonClient, id: TaskId | string | null): Promise<void> {
-  await client.request("task.setActive", {
-    taskId: id === null ? null : String(id),
-  })
-}
+export const replyTabCloseOp = (client: RoveDaemonClient, requestId: string, closed: boolean): void =>
+  fire(client, "terminalTab.closeReply", { requestId, closed })
 
-export function replyTabCloseOp(client: RoveDaemonClient, requestId: string, closed: boolean): void {
-  void client.request("terminalTab.closeReply", { requestId, closed }).catch(() => {})
-}
+export const replyPromptOp = (client: RoveDaemonClient, promptId: string, value?: string): void =>
+  fire(client, "ui.promptReply", { promptId, ...(value !== undefined ? { value } : {}) })
 
-export function replyPromptOp(client: RoveDaemonClient, promptId: string, value?: string): void {
-  void client.request("ui.promptReply", { promptId, ...(value !== undefined ? { value } : {}) }).catch(() => {})
-}
-
-export function reportUiEventOp(
+export const reportUiEventOp = (
   client: RoveDaemonClient,
   kind: string,
   taskId?: string,
   detail?: Record<string, unknown>,
-): void {
-  void client
-    .request("ui.reportEvent", { kind, ...(taskId ? { taskId } : {}), ...(detail ? { detail } : {}) })
-    .catch(() => {})
-}
+): void => fire(client, "ui.reportEvent", { kind, ...(taskId ? { taskId } : {}), ...(detail ? { detail } : {}) })
 
-export function recentTaskEventsOp(
+export const recentTaskEventsOp = (
   client: RoveDaemonClient,
   id: TaskId | string,
-): Promise<{ events: readonly RecentTaskEvent[] }> {
-  return client.request("task.recentEvents", { taskId: String(id) })
-}
+): Promise<{ events: readonly RecentTaskEvent[] }> => client.request("task.recentEvents", { taskId: String(id) })

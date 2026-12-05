@@ -21,10 +21,8 @@ import { handleMapChannel } from "./remote-orchestrator-map-events.ts"
 import {
   type ActiveGate,
   type AttentionInboxItem,
-  type EngineLifecycleState,
   type OrchestratorSignals,
   type TaskEngineState,
-  type TaskJobState,
   decodeUiPrefsPayload,
   describePayload,
   deserializeTask,
@@ -35,60 +33,38 @@ export function writeGraphicsToStdout(data: Buffer): void {
   process.stdout.write(data)
 }
 
-function pruneEngineState(tasks: readonly SerializedTask[], signals: OrchestratorSignals): void {
-  const live = new Set(tasks.map((t) => t.id))
-  const current = signals.engineStateAcc()
-  if (current.size > 0) {
-    let next: Map<string, TaskEngineState> | null = null
-    for (const key of current.keys()) {
-      if (live.has(key)) continue
-      if (!next) next = new Map(current)
-      next.delete(key)
-    }
-    if (next) signals.setEngineStateSig(next)
-  }
-  const tabs = signals.engineTabStateAcc()
-  if (tabs.size > 0) {
-    let nextTabs: Map<string, ReadonlyMap<string, TaskEngineState>> | null = null
-    for (const key of tabs.keys()) {
-      if (live.has(key)) continue
-      if (!nextTabs) nextTabs = new Map(tabs)
-      nextTabs.delete(key)
-    }
-    if (nextTabs) signals.setEngineTabStateSig(nextTabs)
-  }
-  const lifecycle = signals.engineLifecycleAcc()
-  if (lifecycle.size > 0) {
-    let nextLifecycle: Map<string, EngineLifecycleState> | null = null
-    for (const key of lifecycle.keys()) {
-      if (live.has(key)) continue
-      if (!nextLifecycle) nextLifecycle = new Map(lifecycle)
-      nextLifecycle.delete(key)
-    }
-    if (nextLifecycle) signals.setEngineLifecycleSig(nextLifecycle)
-  }
-}
-
-function pruneTaskJobs(tasks: readonly SerializedTask[], signals: OrchestratorSignals): void {
-  const current = signals.taskJobsAcc()
+function pruneMap<V>(
+  live: ReadonlySet<string>,
+  current: ReadonlyMap<string, V>,
+  set: (next: ReadonlyMap<string, V>) => void,
+): void {
   if (current.size === 0) return
-  const live = new Set(tasks.map((t) => t.id))
-  let next: Map<string, TaskJobState> | null = null
+  let next: Map<string, V> | null = null
   for (const key of current.keys()) {
     if (live.has(key)) continue
     if (!next) next = new Map(current)
     next.delete(key)
   }
-  if (next) signals.setTaskJobsSig(next)
+  if (next) set(next)
 }
+
+function pruneDeadTasks(tasks: readonly SerializedTask[], signals: OrchestratorSignals): void {
+  const live = new Set(tasks.map((t) => t.id))
+  pruneMap(live, signals.engineStateAcc(), signals.setEngineStateSig)
+  pruneMap(live, signals.engineTabStateAcc(), signals.setEngineTabStateSig)
+  pruneMap(live, signals.engineLifecycleAcc(), signals.setEngineLifecycleSig)
+  pruneMap(live, signals.taskJobsAcc(), signals.setTaskJobsSig)
+}
+
+const dropMalformed = (name: string, payload: unknown): void =>
+  logClientError("orch", `dropped ${name} event: malformed payload (${describePayload(payload)})`)
 
 export function handleOrchestratorEvent(name: string, payload: unknown, signals: OrchestratorSignals): void {
   if (name === "task.snapshot") {
     const value = (payload as { tasks?: SerializedTask[] } | undefined)?.tasks
     if (Array.isArray(value)) {
       signals.setTasks(value.map(deserializeTask))
-      pruneEngineState(value, signals)
-      pruneTaskJobs(value, signals)
+      pruneDeadTasks(value, signals)
     } else {
       logClientError("orch", `dropped task.snapshot event: tasks is not an array (got ${describePayload(value)})`)
     }
@@ -244,7 +220,7 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
       typeof p.title !== "string" ||
       !Array.isArray(p.argv)
     ) {
-      logClientError("orch", `dropped tab.open event: malformed payload (${describePayload(payload)})`)
+      dropMalformed(name, payload)
       return
     }
     signals.setTabOpenSig(p as TabOpenPayload)
@@ -260,7 +236,7 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
         typeof p.at === "number"
       : typeof p?.taskId === "string" && typeof p.at === "number" && "title" in p && typeof p.title === "string"
     if (!valid) {
-      logClientError("orch", `dropped tab.close event: malformed payload (${describePayload(payload)})`)
+      dropMalformed(name, payload)
       return
     }
     signals.setTabCloseSig(p as TabClosePayload)
@@ -274,7 +250,7 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
       typeof p.title !== "string" ||
       typeof p.at !== "number"
     ) {
-      logClientError("orch", `dropped tab.rename event: malformed payload (${describePayload(payload)})`)
+      dropMalformed(name, payload)
       return
     }
     signals.setTabRenameSig(p as TabRenamePayload)
@@ -288,7 +264,7 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
       typeof p.rev !== "number" ||
       (state !== null && (typeof state !== "object" || !Array.isArray(state?.tabs)))
     ) {
-      logClientError("orch", `dropped tabs.changed event: malformed payload (${describePayload(payload)})`)
+      dropMalformed(name, payload)
       return
     }
     signals.emitTabsChanged(p as TabsChangedPayload)
@@ -297,7 +273,7 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
   if (name === "row.status") {
     const p = payload as Partial<RowStatusPayload> | undefined
     if (typeof p?.rev !== "number" || typeof p.tasks !== "object" || p.tasks === null) {
-      logClientError("orch", `dropped row.status event: malformed payload (${describePayload(payload)})`)
+      dropMalformed(name, payload)
       return
     }
     signals.emitRowStatus(p as RowStatusPayload)
@@ -306,7 +282,7 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
   if (name === "tab.add") {
     const p = payload as Partial<TabAddPayload> | undefined
     if (typeof p?.taskId !== "string" || typeof p.at !== "number" || !isAddedTab(p.tab)) {
-      logClientError("orch", `dropped tab.add event: malformed payload (${describePayload(payload)})`)
+      dropMalformed(name, payload)
       return
     }
     signals.setTabAddSig({ taskId: p.taskId, tab: p.tab, at: p.at })
@@ -315,7 +291,7 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
   if (name === "ui.prompt") {
     const p = payload as Partial<UiPromptPayload> | undefined
     if (typeof p?.promptId !== "string" || typeof p.title !== "string" || typeof p.at !== "number") {
-      logClientError("orch", `dropped ui.prompt event: malformed payload (${describePayload(payload)})`)
+      dropMalformed(name, payload)
       return
     }
     signals.setUiPromptSig(p as UiPromptPayload)
@@ -324,7 +300,7 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
   if (name === "engine.lifecycle") {
     const p = payload as { taskId?: string; kind?: string } | undefined
     if (typeof p?.taskId !== "string" || typeof p.kind !== "string") {
-      logClientError("orch", `dropped engine.lifecycle event: malformed payload (${describePayload(payload)})`)
+      dropMalformed(name, payload)
       return
     }
     const prev = signals.engineLifecycleAcc()
@@ -345,7 +321,7 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
   if (name === "graphics.write") {
     const p = payload as Partial<GraphicsWritePayload> | undefined
     if (typeof p?.data !== "string" || typeof p.imageId !== "number" || typeof p.at !== "number") {
-      logClientError("orch", `dropped graphics.write event: malformed payload (${describePayload(payload)})`)
+      dropMalformed(name, payload)
       return
     }
     signals.writeGraphics(Buffer.from(p.data, "base64"))
