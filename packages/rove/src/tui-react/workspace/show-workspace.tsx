@@ -141,6 +141,7 @@ export function ShowWorkspace(props: {
       })}
       vendor={props.task?.vendor ?? DEFAULT_TASK_VENDOR}
       modelEffort={props.task?.modelEffort}
+      profile={props.task?.profile}
       focused={props.focused}
       onRequestFocus={props.onRequestFocus}
       onEditorTabReady={props.onEditorTabReady}

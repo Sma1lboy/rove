@@ -23,6 +23,7 @@ export interface SerializedTask {
   readonly modelEffort?: string
   readonly model?: string
   readonly tier?: string
+  readonly profile?: string
   readonly groupId?: string
   readonly observedLanguage?: DaemonTask["observedLanguage"]
   readonly deletion?: DaemonTask["deletion"]

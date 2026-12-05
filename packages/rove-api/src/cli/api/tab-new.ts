@@ -98,7 +98,14 @@ async function openEngine(client: TabsRpc, rpc: HostedSessionRpc, target: Prompt
     trustExtraRepos(target.vendor, repos)
     const gateway = await fetchHeadlessGatewayEnv(client)
     const launch = buildEngineSessionLaunch({
-      task: { id: taskId, kind: target.kind, vendor: target.vendor, repo: target.repo, repos },
+      task: {
+        id: taskId,
+        kind: target.kind,
+        vendor: target.vendor,
+        ...(target.profile ? { profile: target.profile } : {}),
+        repo: target.repo,
+        repos,
+      },
       worktreePath: cwd,
       shell: resolveSessionShell(),
       argv: pinned.argv,

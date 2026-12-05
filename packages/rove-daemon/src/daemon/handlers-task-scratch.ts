@@ -14,6 +14,7 @@ export const SCRATCH_HANDLERS: readonly DaemonRequestHandler[] = [
         title: optionalString(payload, "title"),
         model: optionalString(payload, "model"),
         modelEffort: optionalString(payload, "effort"),
+        profile: optionalString(payload, "profile"),
         ...(optionalBoolean(payload, "remote") ? { workspace: { backend: "remote" as const } } : {}),
       })
       return { taskId: task.id, task: serializeTask(task) }

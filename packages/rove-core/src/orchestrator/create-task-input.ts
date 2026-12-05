@@ -20,6 +20,7 @@ export interface CreateTaskInput {
   readonly modelEffort?: string
   readonly model?: string
   readonly tier?: string
+  readonly profile?: string
   readonly workspace?: TaskWorkspace
   readonly forkFrom?: TaskId
   readonly groupId?: string

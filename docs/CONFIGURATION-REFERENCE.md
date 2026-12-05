@@ -68,6 +68,7 @@ Set `ROVE_OPEN_EDITOR` (for example `ROVE_OPEN_EDITOR=zed`) to pick the GUI edit
 | `disabledEngineIds` | `string[]` | `[]` | Engines hidden from pickers |
 | `customEngineIds` | `string[]` | `[]` | User-registered engine ids |
 | `engineProtocol.<id>` | built-in id or `"acp"` | unset | Adapter borrowed by a custom engine |
+| `engineProfiles` | `{ [name]: ProfileConfig }` | `{}` | Named engine profiles for isolated accounts, env vars, and settings overrides ([Engine profiles](ENGINES.md#engine-profiles)) |
 | `engine.maxLiveSessions` | positive integer | unset | Max concurrent `rove api` engine sessions |
 | `engine.idleEvictAbove` | positive integer | unset (off) | Above this many live engines, freeze and stop the least recently active safe ones ([Resume](SESSIONS-RESUME.md)) |
 | `engine.idleEvictAfterMinutes` | integer `1`–`10080` | `30` | Quiet time before an engine can be evicted |
@@ -86,6 +87,21 @@ Set `ROVE_OPEN_EDITOR` (for example `ROVE_OPEN_EDITOR=zed`) to pick the GUI edit
 | `autoRouting.classifierCustomKeyEnv` | env var name | unset | Env var holding custom endpoint key |
 
 Clear both `engineCommand.<id>` and `engineName.<id>` to reset an engine to its defaults. In the web and desktop apps, edit launch commands, icons, and engine order directly in **Settings → Engines**.
+
+### Engine profiles
+
+Each entry under `engineProfiles.<name>` accepts:
+
+| Field | Type | Required | Effect |
+|---|---|---|---|
+| `vendor` | engine id | yes | Engine protocol this profile belongs to (e.g. `"claude"`, `"codex"`) |
+| `description` | string | no | Optional label surfaced by `rove api engine-list` |
+| `env` | `{ [KEY]: string }` | no | Extra environment variables exported when launching sessions with this profile |
+| `settings` | JSON object | no | Key-level overrides merged into the engine's primary JSON settings file |
+| `sharedSubdirs` | `string[]` | no | Override which subdirectories to symlink from the source config directory |
+| `sourceDir` | path | no | Override the source config directory (supports `~/…`) |
+
+See [Engine profiles](ENGINES.md#engine-profiles) for directory layout and `rove api add --profile` usage.
 
 ### The tier classifier
 

@@ -42,7 +42,13 @@ function engineRelaunch(target: PromptTarget, row: EngineTab, worktree: string, 
     : withPinnedSessionId(base, vendor, row.sessionId ? () => row.sessionId as string : undefined)
   trustEngineWorktree(vendor, worktree)
   const launch = buildEngineSessionLaunch({
-    task: { id: target.id, kind: target.kind, vendor, repo: target.repo },
+    task: {
+      id: target.id,
+      kind: target.kind,
+      vendor,
+      ...(target.profile && (!row.vendor || row.vendor === target.vendor) ? { profile: target.profile } : {}),
+      repo: target.repo,
+    },
     worktreePath: worktree,
     shell: resolveSessionShell(),
     argv: resumeArgv ?? pinned?.argv ?? base,

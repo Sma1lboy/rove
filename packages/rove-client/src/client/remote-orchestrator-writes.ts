@@ -28,6 +28,7 @@ export async function createTaskOp(
     modelEffort?: string
     model?: string
     tier?: string
+    profile?: string
     groupId?: string
     forkFrom?: string
   },
@@ -50,7 +51,15 @@ export async function openDirectoryTaskOp(
   {
     modelEffort,
     ...wire
-  }: { dir: string; noProject?: boolean; vendor?: VendorId; model?: string; modelEffort?: string; title?: string },
+  }: {
+    dir: string
+    noProject?: boolean
+    vendor?: VendorId
+    model?: string
+    modelEffort?: string
+    profile?: string
+    title?: string
+  },
 ): Promise<Task> {
   const res = await client.request<{ task: SerializedTask }>("task.openDir", { ...wire, effort: modelEffort })
   return deserializeTask(res.task)

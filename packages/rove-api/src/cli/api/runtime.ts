@@ -109,7 +109,14 @@ async function deliverHosted(
     trustExtraRepos(target.vendor, repos)
     const gateway = await fetchHeadlessGatewayEnv(client)
     const launch = buildEngineSessionLaunch({
-      task: { id: target.id, kind: target.kind, vendor: target.vendor, repo: target.repo, repos },
+      task: {
+        id: target.id,
+        kind: target.kind,
+        vendor: target.vendor,
+        ...(target.profile ? { profile: target.profile } : {}),
+        repo: target.repo,
+        repos,
+      },
       worktreePath: worktree,
       shell: resolveSessionShell(),
       argv,

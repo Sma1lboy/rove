@@ -31,6 +31,7 @@ export function serializeTask(task: DaemonTask): SerializedTask {
     modelEffort: task.modelEffort,
     model: task.model,
     tier: task.tier,
+    ...(task.profile ? { profile: task.profile } : {}),
     groupId: task.groupId,
     observedLanguage: task.observedLanguage,
     deletion: task.deletion,

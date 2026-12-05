@@ -13,6 +13,7 @@ import {
   foreignModelWarnings,
   launchedEngine,
   modelFor,
+  profileFor,
   tierFields,
 } from "./add-engine-fields.ts"
 import { type Placement, placedRequest } from "./add-parent.ts"
@@ -81,6 +82,7 @@ export async function addParallel(
   }
   const effort = tier ? tier.effort : effortFor(ctx, plan)
   const model = tier ? tier.model : modelFor(ctx, plan)
+  const profile = profileFor(ctx, plan)
   const warnings = foreignModelWarnings(plan, model)
   const groupId = ulid()
 
@@ -93,7 +95,7 @@ export async function addParallel(
       repo,
       groupId,
       ...dispatcher,
-      ...enginePayload(engine, effort, model, tier?.tier),
+      ...enginePayload(engine, effort, model, tier?.tier, profile),
     }
     if (title) payload.title = plan.length > 1 ? `${title} #${i + 1}/${plan.length}` : title
     if (baseRef) payload.baseRef = baseRef
@@ -126,6 +128,7 @@ export async function addParallel(
           command: task.command,
           modelEffort: task.modelEffort,
           model: task.model,
+          ...(task.profile ? { profile: task.profile } : {}),
           repo: task.repo,
           ...(task.extraRepos?.length ? { multiRepo: true } : {}),
           newTask: true,

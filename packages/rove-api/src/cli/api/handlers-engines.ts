@@ -10,6 +10,7 @@ import {
 import { detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { readEngineVersion } from "@sma1lboy/rove-core/engine/engine-version.ts"
 import { ensurePluginEnginesLoaded } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
+import { listProfilesForVendor, loadEngineProfiles, resolveEngineProfile } from "@sma1lboy/rove-core/engine/profiles.ts"
 import { type EngineModel, engineEntry, vendorsWithEffortLevels } from "@sma1lboy/rove-core/engine/registry.ts"
 import { type VendorId, coerceVendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -17,6 +18,7 @@ import { ApiError, type VerbSpec } from "./types.ts"
 
 async function listAllEnginePresets() {
   const presets = await enginePresetsInList()
+  const allProfiles = loadEngineProfiles()
   const byProtocol = new Map<string, Promise<readonly EngineModel[] | null>>()
   const modelsOf = (protocol: string) => {
     let pending = byProtocol.get(protocol)
@@ -27,7 +29,17 @@ async function listAllEnginePresets() {
     }
     return pending
   }
-  return Promise.all(presets.map(async (preset) => ({ ...preset, models: await modelsOf(preset.protocol) })))
+  return Promise.all(
+    presets.map(async (preset) => {
+      const profileVendor = preset.protocol !== GENERIC_PROTOCOL ? preset.protocol : preset.id
+      const profiles = listProfilesForVendor(profileVendor, allProfiles)
+      return {
+        ...preset,
+        models: await modelsOf(preset.protocol),
+        ...(profiles.length > 0 ? { profiles } : {}),
+      }
+    }),
+  )
 }
 
 async function enginePresetsInList() {
@@ -64,7 +76,7 @@ export async function engineListIds(): Promise<readonly string[]> {
 export const ENGINE_LIST_VERB: VerbSpec = {
   name: "engine-list",
   group: "discover",
-  summary: `List every engine Rove can launch — built-ins, registered presets, the shipped contrib engines whose CLI is on PATH (${CONTRIB_ENGINE_IDS.join(", ")}), and engines contributed by enabled plugins — each with its RAW launch command, exactly as it runs. Copy one into \`add --command\` verbatim, or edit its flags first. \`protocol\` is the adapter Rove speaks to it (history, trust, delivery); \`generic\` = none, which still runs fine but loses transcript reads. \`models\` is what the engine can name for \`--model\` (suggestions, not a closed set); null = Rove cannot list them for this engine. --status adds \`installed\` (its CLI is on this machine), \`ready\` (installed, and signed in where Rove can read the login) and, where the CLI reports one, \`version\` to each. Returns { engines }.`,
+  summary: `List every engine Rove can launch — built-ins, registered presets, the shipped contrib engines whose CLI is on PATH (${CONTRIB_ENGINE_IDS.join(", ")}), and engines contributed by enabled plugins — each with its RAW launch command, exactly as it runs. Copy one into \`add --command\` verbatim, or edit its flags first. \`protocol\` is the adapter Rove speaks to it (history, trust, delivery); \`generic\` = none, which still runs fine but loses transcript reads. \`models\` is what the engine can name for \`--model\` (suggestions, not a closed set); null = Rove cannot list them for this engine. \`profiles\` lists configured named profiles from \`engineProfiles\` in state.json when any exist for that engine (omitted otherwise). --status adds \`installed\` (its CLI is on this machine), \`ready\` (installed, and signed in where Rove can read the login) and, where the CLI reports one, \`version\` to each. Returns { engines }.`,
   flags: [
     {
       name: "status",
@@ -121,6 +133,48 @@ export function assertEngineAcceptsModel(engine: VendorId, model: string, recove
     hint: "Only engines that declare a model flag accept one; `engine-list` shows `models` per engine.",
     nextCommandArgs: [...recover],
   })
+}
+
+export function assertEngineAcceptsProfile(engine: VendorId, profileName: string, recover: readonly string[]): string {
+  const trimmed = profileName.trim()
+  const protocol = sessionProtocol(engine)
+  const resolved = resolveEngineProfile(protocol, trimmed)
+  if (resolved.ok) return resolved.profile.name
+  if (resolved.reason === "invalid_name") {
+    throw new ApiError(
+      `--profile ${JSON.stringify(trimmed)} is not a valid profile name (use letters, digits, ".", "_", "-")`,
+      "BAD_FLAG",
+      {
+        profile: trimmed,
+        engine: protocol,
+        hint: "Choose a profile configured under `engineProfiles` in state.json (`engine-list` shows available profiles).",
+        nextCommandArgs: [...recover],
+      },
+    )
+  }
+  if (resolved.reason === "vendor_mismatch") {
+    throw new ApiError(
+      `profile ${JSON.stringify(trimmed)} belongs to engine ${resolved.profileVendor}, not ${protocol}`,
+      "PROFILE_VENDOR_MISMATCH",
+      {
+        profile: trimmed,
+        engine: protocol,
+        profileVendor: resolved.profileVendor,
+        hint: `Pass --command ${resolved.profileVendor} to use profile ${JSON.stringify(trimmed)}, or pick a profile configured for ${protocol} in \`engine-list\`.`,
+        nextCommandArgs: [...recover],
+      },
+    )
+  }
+  throw new ApiError(
+    `profile ${JSON.stringify(trimmed)} is not configured in state.json (engineProfiles)`,
+    "PROFILE_NOT_FOUND",
+    {
+      profile: trimmed,
+      engine: protocol,
+      hint: "Define it under `engineProfiles` in `~/.config/rove/state.json` or check configured profiles with `engine-list`.",
+      nextCommandArgs: [...recover],
+    },
+  )
 }
 
 export function vendorToRecord(task: Pick<SerializedTask, "vendor">, engine: VendorId): VendorId {

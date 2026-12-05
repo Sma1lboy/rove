@@ -16,6 +16,7 @@ rove config --path   # print the path to state.json
 | `~/.config/rove/state.json` | Flat JSON preferences | Rove or you |
 | `~/.rove/secrets.json` | Stored API keys (never printed) | Settings → Auto routing |
 | `~/.rove/themes/` | User themes and [theme packages](./THEME-PACKAGES.md) | `rove theme add` or you |
+| `~/.rove/profiles/<vendor>/<name>/` | Isolated per-profile engine config directories ([Engine profiles](./ENGINES.md#engine-profiles)) | Rove |
 | `~/.rove/attachments/` | Prompt and transcript attachments | Rove |
 | `~/.rove/settings/keybindings.yaml` | Keybinding overrides | You or Settings → Keys |
 | `<repo>/.rove/init.sh` | Per-workspace worktree setup script | Committed in repo |

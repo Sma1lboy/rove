@@ -176,6 +176,7 @@ function taskEngineLaunch(
       id: task.id,
       kind: task.kind,
       vendor: task.vendor,
+      ...(task.profile ? { profile: task.profile } : {}),
       repo: task.repo,
       repos,
     },

@@ -136,6 +136,7 @@ export class TaskEditor {
       vendor,
       ...(effortArg !== undefined ? { modelEffort: nextEffort } : {}),
       ...(modelArg !== undefined ? { model: nextModel } : {}),
+      ...(switching ? { profile: undefined } : {}),
     })
   }
 
@@ -147,7 +148,7 @@ export class TaskEditor {
     if (task.command === trimmed && !switching) return
     await this.store.update(task.id, {
       command: trimmed,
-      ...(switching ? { vendor, model: undefined, modelEffort: undefined } : {}),
+      ...(switching ? { vendor, model: undefined, modelEffort: undefined, profile: undefined } : {}),
     })
   }
 

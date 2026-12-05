@@ -328,6 +328,7 @@ export const TAB_NEW_VERB: VerbSpec = {
           command: home.task.command,
           modelEffort: home.task.modelEffort,
           model: home.task.model,
+          ...(home.task.profile ? { profile: home.task.profile } : {}),
           repo: home.task.repo,
           ...(task.extraRepos?.length ? { multiRepo: true } : {}),
         }

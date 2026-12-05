@@ -264,7 +264,7 @@ add             --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on
                 --sandbox{e2b} --engine-there --allow-fork --parent --no-parent
                 --no-worktree --handoff-from --no-dispatcher --isolate-in --title --branch
                 --base-branch --base-for --worktree-name --command --effort
-                --tier{swift|standard|deep|auto} --model --count
+                --tier{swift|standard|deep|auto} --model --profile --count
                 --agents <claude:2,codex:1>
                 --status{backlog|in_progress|in_review|done|canceled|error}(backlog) --pin
                 --require-report --expect-report --activate(false) --worktree-only --start
@@ -523,6 +523,8 @@ Errors go to stderr as `{"error":{"message","code",...}}`. Most carry `hint`
 | `NO_LOCAL_CHECKOUT` | `add --repo <id>`, and this machine has no checkout of it | `--clone`, or `--repo` with a checkout's path |
 | `CLONE_FAILED` | `--clone` could not `git clone` the repo | check `git ls-remote <url>` there, or clone by hand and pass the path |
 | `DESKTOP_UNAVAILABLE` | `web` called when `rove-desktop` is not running | open `rove-desktop`, or use `panel-show` for browser-only `rove --web` |
+| `PROFILE_NOT_FOUND` | `add --profile` names no entry under `engineProfiles` in `state.json` | define it in `state.json` or list configured profiles with `engine-list` |
+| `PROFILE_VENDOR_MISMATCH` | `add --profile` belongs to a different engine than the resolved one | pass `--command <vendor>` matching that profile, or pick a matching profile from `engine-list` |
 
 Daemon-side refusals carry their OWN code (`DIRTY_WORKTREE`, `LAND_CONFLICT`,
 `MISSING_REF`, `GIT_COMMAND_FAILED`, …), not `RPC_ERROR`. Match on `code`; the

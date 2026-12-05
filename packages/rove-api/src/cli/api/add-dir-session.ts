@@ -5,7 +5,7 @@ import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { applyPostCreateFlags, deliverArmed, persistPrompt } from "./add-delivery.ts"
-import { effortFor, engineChoice, launchedEngine, modelFor } from "./add-engine-fields.ts"
+import { effortFor, engineChoice, launchedEngine, modelFor, profileFor } from "./add-engine-fields.ts"
 import { withPeerProvenance } from "./dispatcher.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, helpStep } from "./types.ts"
@@ -47,6 +47,7 @@ export async function openDirSession(
   const engines = choice.vendor ? [choice.vendor] : []
   const effort = effortFor(ctx, engines)
   const model = modelFor(ctx, engines)
+  const profile = profileFor(ctx, engines)
   const opened = await daemon.request<{ task: SerializedTask }>("task.openDir", {
     dir,
     ...(remote ? { remote: true } : {}),
@@ -54,6 +55,7 @@ export async function openDirSession(
     ...(title ? { title } : {}),
     ...(model ? { model } : {}),
     ...(effort ? { effort } : {}),
+    ...(profile ? { profile } : {}),
   })
   if (choice.command) await daemon.request("task.setCommand", { taskId: opened.task.id, command: choice.command })
   return opened.task
@@ -79,6 +81,7 @@ export async function startDirSession(
     command: opened.command,
     modelEffort: opened.modelEffort,
     model: opened.model,
+    ...(opened.profile ? { profile: opened.profile } : {}),
     repo: opened.repo,
   }
   if (!prompt) {

@@ -10,8 +10,9 @@ import { SHELL_SESSION_MARK } from "@sma1lboy/rove-daemon/daemon/pty-shell-sessi
 import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree"
 import { readFieldNotes } from "../state/field-notes.ts"
 import { type PromptDeliveryIntent, resolveEngineLaunchInit } from "../state/repo-init.ts"
-import { protocolEntry } from "./engine-presets.ts"
+import { protocolEntry, sessionProtocol } from "./engine-presets.ts"
 import { exposedRepos, multiRepoNote, repoEnv } from "./multi-repo-launch.ts"
+import { prepareEngineProfileEnv } from "./profiles.ts"
 import { tmuxShimEnabled, tmuxShimExports } from "./tmux-shim-env.ts"
 import { withWorktreeProtocol } from "./worktree-protocol.ts"
 
@@ -130,6 +131,7 @@ export interface EngineSessionLaunchTask {
   readonly id: string
   readonly kind?: "task" | "dir"
   readonly vendor?: VendorId
+  readonly profile?: string
   readonly repo?: string
   readonly repos?: readonly TaskRepoView[]
 }
@@ -223,12 +225,16 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
   const tabId = quoteShellArg(input.tabId ?? "tab-1")
   const imageEnv = input.inlineImages ? protocolEntry(input.task.vendor).capabilities?.inlineImageEnv : undefined
   const imageExports = Object.entries(imageEnv ?? {}).map(([name, value]) => ` ${name}=${quoteShellArg(value)}`)
+  const profileEnv = input.task.profile
+    ? prepareEngineProfileEnv(sessionProtocol(input.task.vendor), input.task.profile)
+    : undefined
+  const profileExports = Object.entries(profileEnv ?? {}).map(([name, value]) => ` ${name}=${quoteShellArg(value)}`)
   const gatewayEnv = input.gateway ? protocolEntry(input.task.vendor).gatewayEnv?.(input.gateway) : undefined
   const gatewayExports = Object.entries(gatewayEnv ?? {}).map(([name, value]) => ` ${name}=${quoteShellArg(value)}`)
   const repoExports = (repos ? repoEnv(repos) : []).map(([name, value]) => ` ${name}=${quoteShellArg(value)}`)
   const rxExport = remote ? ` PATH=${quoteShellArg(remoteBinDir(input.worktreePath))}:"$PATH"` : ""
   const tmuxExport = !remote && tmuxShimEnabled() ? tmuxShimExports(input.task.id, input.tabId ?? "tab-1") : ""
-  const identity = `export ROVE_TASK_ID=${taskId} ROVE_TAB_ID=${tabId}${imageExports.join("")}${gatewayExports.join("")}${repoExports.join("")}${rxExport}${tmuxExport}\n`
+  const identity = `export ROVE_TASK_ID=${taskId} ROVE_TAB_ID=${tabId}${imageExports.join("")}${profileExports.join("")}${gatewayExports.join("")}${repoExports.join("")}${rxExport}${tmuxExport}\n`
   return {
     key: engineSessionKey(input.task.id, input.tabId),
     command: [input.shell, "-ilc", SHELL_SESSION_MARK + identity + script],

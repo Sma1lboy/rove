@@ -81,6 +81,7 @@ export function coerceTask(value: unknown): Task | null {
     ...(typeof v.modelEffort === "string" && v.modelEffort.length > 0 ? { modelEffort: v.modelEffort } : {}),
     ...(typeof v.model === "string" && v.model.length > 0 ? { model: v.model } : {}),
     ...(typeof v.tier === "string" && v.tier.length > 0 ? { tier: v.tier } : {}),
+    ...(typeof v.profile === "string" && v.profile.trim().length > 0 ? { profile: v.profile.trim() } : {}),
     ...(typeof v.groupId === "string" && v.groupId.length > 0 ? { groupId: v.groupId } : {}),
     ...(v.observedLanguage === "zh" || v.observedLanguage === "en" ? { observedLanguage: v.observedLanguage } : {}),
     ...(deletion ? { deletion } : {}),
