@@ -54,6 +54,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -79,6 +82,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -99,6 +105,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -147,6 +156,9 @@ jobs:
           # Full history so the release notes / future tooling can
           # reach back if needed.
           fetch-depth: 0
+
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2

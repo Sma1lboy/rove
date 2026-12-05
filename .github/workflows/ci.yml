@@ -58,6 +58,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -144,6 +147,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -170,6 +176,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -201,6 +210,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -253,6 +265,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -277,6 +292,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -298,6 +316,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -368,6 +389,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -392,6 +416,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.14

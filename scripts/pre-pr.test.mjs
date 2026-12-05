@@ -40,6 +40,8 @@ test('path-filtered suites follow their workflow paths', () => {
 test('published-package source needs an added changeset', () => {
   assert.equal(missingChangeset(['packages/rove-daemon/src/a.ts'], []), true)
   assert.equal(missingChangeset(['packages/rove/src/a.ts'], ['.changeset/README.md']), true)
+  assert.equal(missingChangeset(['vendor/opentui'], []), true)
+  assert.equal(missingChangeset(['vendor/opentui', '.changeset/x.md'], ['.changeset/x.md']), false)
   assert.equal(missingChangeset(['packages/rove/src/a.ts', '.changeset/x.md'], ['.changeset/x.md']), false)
   assert.equal(missingChangeset(['packages/rove/test/a.test.ts', 'packages/rove-web/src/a.ts'], []), false)
 })

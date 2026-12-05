@@ -186,6 +186,7 @@ CURRENT=$(node -p "require('$PKG_JSON').version")
 # release pipeline's `behavior` job (never run locally) failed — leaving a
 # published-nothing tag on a version number that can't be reused.
 echo "Running release gate (lint, typecheck, test, build, behavior)…"
+node "$REPO_ROOT/scripts/ensure-opentui-submodule.mjs" --check
 bun run lint
 bun run typecheck
 (cd packages/rove && bun run test)

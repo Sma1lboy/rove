@@ -2,3 +2,7 @@
 	path = .agents/skills/brand-studio
 	url = https://github.com/CodeFox-Repo/brand-studio-codefox.git
 	ignore = dirty
+[submodule "vendor/opentui"]
+	path = vendor/opentui
+	url = https://github.com/Sma1lboy/opentui-rove.git
+	branch = rove

@@ -406,6 +406,7 @@ async function main() {
 
   await fetchPromise
   const touched = diffChecks(opts, range, body)
+  p.add(job("opentui-submodule", [{ cmd: "node", args: ["scripts/ensure-opentui-submodule.mjs", "--check", "--base", opts.base] }]))
   p.add(job("web ui rules", [{ cmd: "node", args: ["scripts/web-ui-gate.mjs", range] }]))
   if (!opts.quick) {
     p.add(

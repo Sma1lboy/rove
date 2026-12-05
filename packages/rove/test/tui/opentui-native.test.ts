@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
+import { OPENTUI_CORE_VERSION } from "@opentui/core"
 import { describe, expect, it } from "vitest"
 import { type NativeLibProbe, roveNativeLibPath } from "../../src/tui/lib/opentui-native"
 
@@ -8,7 +11,6 @@ function probe(over: {
   env?: Record<string, string>
 }): NativeLibProbe {
   const files: Record<string, string> = {
-    "/nm/@opentui/core/package.json": JSON.stringify({ version: over.core ?? "0.8.4" }),
     "/nm/@sma1lboy/opentui-rove-darwin-arm64/package.json": JSON.stringify({
       opentui: over.built ?? "0.8.4",
       lib: "libopentui.dylib",
@@ -18,8 +20,8 @@ function probe(over: {
     platform: "darwin",
     arch: "arm64",
     env: over.env ?? {},
+    coreVersion: over.core ?? "0.8.4",
     resolve: (id) => {
-      if (id === "@opentui/core") return "/nm/@opentui/core/index.bun.js"
       if (id === "@sma1lboy/opentui-rove-darwin-arm64/package.json" && over.installed !== false) return `/nm/${id}`
       throw new Error(`Cannot find module '${id}'`)
     },
@@ -32,7 +34,7 @@ function probe(over: {
 }
 
 describe("roveNativeLibPath", () => {
-  it("hands OpenTUI Rove's build when it was built for the installed OpenTUI", () => {
+  it("hands OpenTUI Rove's build when it was built for the bundled OpenTUI", () => {
     expect(roveNativeLibPath(probe({}))).toBe("/nm/@sma1lboy/opentui-rove-darwin-arm64/libopentui.dylib")
   })
 
@@ -43,5 +45,13 @@ describe("roveNativeLibPath", () => {
   it("keeps the stock library where no build is installed, or when asked to", () => {
     expect(roveNativeLibPath(probe({ installed: false }))).toBeNull()
     expect(roveNativeLibPath(probe({ env: { ROVE_STOCK_OPENTUI: "1" } }))).toBeNull()
+  })
+
+  it("matches the version declared by vendor/opentui/packages/core/package.json", () => {
+    const manifestPath = fileURLToPath(
+      new URL("../../../../vendor/opentui/packages/core/package.json", import.meta.url),
+    )
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { version: string }
+    expect(OPENTUI_CORE_VERSION).toBe(manifest.version)
   })
 })
