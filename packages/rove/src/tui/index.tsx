@@ -31,10 +31,10 @@ export async function startTui(): Promise<void> {
 
 function startBackgroundChecks(): void {
   void import("../tui-react/workspace/skill-status.ts").then((m) => m.startSkillStatus())
+  void import("../tui-react/lib/lazy-page.tsx").then((m) => m.preloadLazyPages())
   void import("@sma1lboy/rove-api/cli/hook-cmd.ts")
     .then((m) => m.ensureGlobalRoveHooks({ quiet: true }))
     .then((notices) => {
-      // stderr is the alt screen until exit, where the old pre-boot write would have stayed visible.
       if (notices.length > 0) process.once("exit", () => process.stderr.write(`\n${notices.join("\n")}\n`))
     })
 }

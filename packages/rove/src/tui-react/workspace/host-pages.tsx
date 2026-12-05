@@ -5,23 +5,22 @@ import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orc
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
 import { isNarrowWidth, narrowSurface } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { type ReactNode, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { WelcomeRequest } from "../../cli/welcome.ts"
 import type { NewTaskDialogOptions, NewTaskInput } from "../../tui/component/new-task-dialog/state"
 import { type SidebarNav, focusPaneForNav } from "../../tui/panes/sidebar/nav-core"
 import type { FocusContextValue, PaneId } from "../context/focus"
 import type { KVContext } from "../context/kv"
+import { lazyPage } from "../lib/lazy-page"
 import { type PageEntry, usePageEntries } from "../pages/registry"
 import type { DialogContext } from "../ui/dialog"
 import { useLegacyAdoptPrompt } from "./legacy-adopt-prompt"
 import { requestTabActivation } from "./terminal-tabs-shared"
 
-const LazyNewTaskPage = lazy(() => import("../component/new-task-dialog").then((m) => ({ default: m.NewTaskPage })))
-const LazySettingsDialog = lazy(() =>
-  import("../component/settings-dialog").then((m) => ({ default: m.SettingsDialog })),
-)
-const LazyUpdatePage = lazy(() => import("../component/update-page").then((m) => ({ default: m.UpdatePage })))
-const LazyWorktreesPage = lazy(() => import("../component/worktrees-page").then((m) => ({ default: m.WorktreesPage })))
+const LazyNewTaskPage = lazyPage(() => import("../component/new-task-dialog").then((m) => m.NewTaskPage))
+const LazySettingsDialog = lazyPage(() => import("../component/settings-dialog").then((m) => m.SettingsDialog))
+const LazyUpdatePage = lazyPage(() => import("../component/update-page").then((m) => m.UpdatePage))
+const LazyWorktreesPage = lazyPage(() => import("../component/worktrees-page").then((m) => m.WorktreesPage))
 
 interface HostPageState {
   readonly worktreesOpen: boolean
@@ -162,18 +161,10 @@ export interface HostPageDeps extends HostPageState {
 
 export function renderFullWindowPage(deps: HostPageDeps): ReactNode | null {
   if (deps.worktreesOpen) {
-    return (
-      <Suspense fallback={null}>
-        <LazyWorktreesPage orchestrator={deps.orchestrator} onClose={deps.closeWorktrees} />
-      </Suspense>
-    )
+    return <LazyWorktreesPage orchestrator={deps.orchestrator} onClose={deps.closeWorktrees} />
   }
   if (deps.updateOpen) {
-    return (
-      <Suspense fallback={null}>
-        <LazyUpdatePage onClose={deps.closeUpdate} />
-      </Suspense>
-    )
+    return <LazyUpdatePage onClose={deps.closeUpdate} />
   }
   return null
 }
@@ -190,16 +181,14 @@ export function renderContentPage(deps: HostPageDeps): ReactNode | null {
   const newTask = deps.newTask?.request
   if (newTask && deps.nav === NEW_TASK_NAV) {
     return (
-      <Suspense fallback={null}>
-        <LazyNewTaskPage
-          key={newTask.id}
-          defaultRepo={newTask.defaultRepo}
-          savedRepos={newTask.savedRepos}
-          options={newTask.options}
-          focused={deps.contentFocused}
-          onDone={deps.newTask.finish}
-        />
-      </Suspense>
+      <LazyNewTaskPage
+        key={newTask.id}
+        defaultRepo={newTask.defaultRepo}
+        savedRepos={newTask.savedRepos}
+        options={newTask.options}
+        focused={deps.contentFocused}
+        onDone={deps.newTask.finish}
+      />
     )
   }
   const Page = deps.pages.find((page) => page.id === deps.nav)?.component
@@ -297,18 +286,16 @@ export function useHostPagesRender(opts: UseHostPagesRenderOpts): UseHostPagesRe
 
   const settingsPage = pages.settingsOpen ? (
     <box flexGrow={1} backgroundColor="transparent" paddingTop={1}>
-      <Suspense fallback={null}>
-        <LazySettingsDialog
-          kv={kv}
-          orchestrator={orchestrator}
-          initialSection={pages.settingsSection}
-          onCheckUpdate={() => {
-            pages.closeSettings()
-            pages.openUpdate()
-          }}
-          onClose={pages.closeSettings}
-        />
-      </Suspense>
+      <LazySettingsDialog
+        kv={kv}
+        orchestrator={orchestrator}
+        initialSection={pages.settingsSection}
+        onCheckUpdate={() => {
+          pages.closeSettings()
+          pages.openUpdate()
+        }}
+        onClose={pages.closeSettings}
+      />
     </box>
   ) : null
 

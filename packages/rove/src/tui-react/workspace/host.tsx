@@ -9,7 +9,7 @@ import {
   WORKING_BORDER_KEY,
   normalizeWorkingBorder,
 } from "@sma1lboy/rove-core/state/working-border.ts"
-import { Suspense, isValidElement, lazy, useEffect, useRef, useState } from "react"
+import { isValidElement, useEffect, useRef, useState } from "react"
 import { PrefixHud } from "../component/prefix-hud"
 import { ToastOverlay } from "../component/toast-overlay"
 import { useWhatsNewDialog } from "../component/whats-new-dialog"
@@ -18,6 +18,7 @@ import { useKV } from "../context/kv"
 import { useNotifications } from "../context/notifications"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
+import { lazyPage } from "../lib/lazy-page"
 import { PaneErrorBoundary } from "../lib/pane-error-boundary"
 import { RenderProfiler } from "../lib/render-profiler"
 import { useDaemonNotices } from "../lib/use-daemon-notices"
@@ -60,7 +61,7 @@ import { useSidebarCollapsed, useSidebarWidth } from "./use-sidebar-layout"
 import { useWorkspaceSelection } from "./use-workspace-selection"
 import { WorkspacePaneFrame } from "./workspace-frame"
 
-const LazyHostFilesPane = lazy(() => import("./host-files-pane").then((m) => ({ default: m.HostFilesPane })))
+const LazyHostFilesPane = lazyPage(() => import("./host-files-pane").then((m) => m.HostFilesPane))
 
 export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & BootDialogs) {
   const { theme } = useTheme()
@@ -399,25 +400,23 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
       ) : null}
 
       {filesPane.open && pageRender.contentPage == null && pageRender.showSidebar && pageRender.showContent ? (
-        <Suspense fallback={null}>
-          <LazyHostFilesPane
-            sidebarWidth={sidebarWidth.width}
-            worktree={worktree}
-            prBaseRef={selectedTask?.prStatus?.baseRef}
-            focused={activePane === "files"}
-            actions={filesActions}
-            remoteHost={
-              selectedTask?.origin && selectedTask.origin.machineId !== "local"
-                ? selectedTask.origin.hostLabel
-                : undefined
-            }
-            remote={
-              selectedTask?.origin && selectedTask.origin.machineId !== "local" && !selectedTask.origin.stale
-                ? { machine: selectedTask.origin.machineId, taskId: String(selectedTask.id) }
-                : linkedWorktree(selectedTask?.worktreePath)
-            }
-          />
-        </Suspense>
+        <LazyHostFilesPane
+          sidebarWidth={sidebarWidth.width}
+          worktree={worktree}
+          prBaseRef={selectedTask?.prStatus?.baseRef}
+          focused={activePane === "files"}
+          actions={filesActions}
+          remoteHost={
+            selectedTask?.origin && selectedTask.origin.machineId !== "local"
+              ? selectedTask.origin.hostLabel
+              : undefined
+          }
+          remote={
+            selectedTask?.origin && selectedTask.origin.machineId !== "local" && !selectedTask.origin.stale
+              ? { machine: selectedTask.origin.machineId, taskId: String(selectedTask.id) }
+              : linkedWorktree(selectedTask?.worktreePath)
+          }
+        />
       ) : null}
 
       <ToastOverlay onOpenTask={inbox.openTask} />

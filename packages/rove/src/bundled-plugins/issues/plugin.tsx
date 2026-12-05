@@ -1,22 +1,22 @@
 /** @jsxImportSource @opentui/react */
-import { Suspense, lazy } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import type { PageProps } from "../../tui-react/pages/registry"
 import type { BundledPlugin } from "../types"
 import { bindHost } from "./host"
+import type { WorkItemsPage } from "./work-items-page"
 
-const LazyWorkItemsPage = lazy(() => import("./work-items-page").then((m) => ({ default: m.WorkItemsPage })))
+let LazyWorkItemsPage: (props: ComponentProps<typeof WorkItemsPage>) => ReactNode = () => null
+const loadWorkItemsPage = () => import("./work-items-page").then((m) => m.WorkItemsPage)
 
 function IssuesRailPage(props: PageProps) {
   return (
-    <Suspense fallback={null}>
-      <LazyWorkItemsPage
-        orchestrator={props.orchestrator}
-        focused={props.focused}
-        onClose={props.onClose}
-        {...(props.selectedTask ? { focusRepo: props.selectedTask.repo } : {})}
-        onOpenTask={props.onOpenTask}
-      />
-    </Suspense>
+    <LazyWorkItemsPage
+      orchestrator={props.orchestrator}
+      focused={props.focused}
+      onClose={props.onClose}
+      {...(props.selectedTask ? { focusRepo: props.selectedTask.repo } : {})}
+      onOpenTask={props.onOpenTask}
+    />
   )
 }
 
@@ -32,6 +32,7 @@ export const issuesPlugin: BundledPlugin = {
       action: "workItems.open",
       factory: (h) => {
         bindHost(h)
+        LazyWorkItemsPage = h.ui.lazyPage(loadWorkItemsPage)
         return IssuesRailPage
       },
     },

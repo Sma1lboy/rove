@@ -12,7 +12,6 @@ import type { WelcomeEnv } from "./welcome-pane"
 
 export async function firstTaskRepo(cwd: string): Promise<string | null> {
   try {
-    // Fails outside a repo, in an unborn repo, and when git is missing — every case a task cannot branch from.
     await promisify(execFile)("git", ["rev-parse", "--verify", "HEAD"], { cwd, timeout: 2000 })
     const { root, usable } = await inspectRepo(cwd)
     return usable ? root : null
