@@ -43,7 +43,7 @@ rove machine update [alias]     # update remote Rove to match this machine's cha
 
 ## What you see
 
-Remote workspaces appear in the same sidebar with a dotted cloud mark (amber when offline; hover shows machine and version). Offline machines stay visible and reconnect automatically.
+Remote workspaces appear in the same sidebar with a dotted cloud mark (amber when offline; hover shows machine and version). Offline machines stay visible and reconnect automatically, within 30 seconds of coming back.
 
 - **Same repo on two machines:** TUI labels it `rove` locally and `narwhal:rove` remotely. The web client merges both under one workspace header by repo ID, with each session still running on its own machine.
 - **Machines page (web):** shows connection status, version skew, and `rove machine doctor <alias>` hints for machines that have no rows yet or failed to connect.

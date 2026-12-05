@@ -1,5 +1,5 @@
 import type { MachineConfig } from "@sma1lboy/rove-core/machines/registry.ts"
-import { startTunnel } from "@sma1lboy/rove-core/machines/tunnel.ts"
+import { OFFLINE_RETRY_MAX_MS, startTunnel } from "@sma1lboy/rove-core/machines/tunnel.ts"
 import { describe, expect, it } from "vitest"
 
 const config: MachineConfig = { host: "narwhal", auth: { kind: "key" } }
@@ -8,6 +8,7 @@ const POSIX = process.platform !== "win32"
 
 function harness(answers: { ensure: boolean[]; check: boolean[] }) {
   const pending: Array<() => void> = []
+  const delays: number[] = []
   const ensureCalls: number[] = []
   const handle = startTunnel({
     alias: "narwhal",
@@ -20,8 +21,9 @@ function harness(answers: { ensure: boolean[]; check: boolean[] }) {
       return answers.ensure.shift() ?? false
     },
     checkFn: async () => answers.check.shift() ?? true,
-    setTimeoutFn: (fn) => {
+    setTimeoutFn: (fn, ms) => {
       pending.push(fn)
+      delays.push(ms)
       return 0
     },
   })
@@ -32,7 +34,7 @@ function harness(answers: { ensure: boolean[]; check: boolean[] }) {
     await Promise.resolve()
     await Promise.resolve()
   }
-  return { handle, tick, pending, ensureCalls }
+  return { handle, tick, pending, ensureCalls, delays }
 }
 
 describe.skipIf(!POSIX)("startTunnel", () => {
@@ -45,6 +47,18 @@ describe.skipIf(!POSIX)("startTunnel", () => {
     expect(h.handle.state()).toBe("offline")
     await h.tick()
     expect(h.handle.state()).toBe("online")
+  })
+
+  it("an unreachable machine backs off to one ssh attempt every 30 s, not every 5 s", async () => {
+    const h = harness({ ensure: [], check: [] })
+    await h.tick()
+    let elapsed = 0
+    while (elapsed < 10 * 60_000) {
+      elapsed += h.delays.at(-1) ?? 0
+      await h.tick()
+    }
+    expect(h.ensureCalls.length).toBeLessThanOrEqual(30)
+    expect(h.delays.at(-1)).toBe(OFFLINE_RETRY_MAX_MS)
   })
 
   it("goes offline when a live forward stops answering, then re-establishes it", async () => {

@@ -36,7 +36,7 @@ export interface StartTunnelOptions {
 }
 
 const BACKOFF_START_MS = 500
-const BACKOFF_MAX_MS = 5_000
+export const OFFLINE_RETRY_MAX_MS = 30_000
 const HEALTH_INTERVAL_MS = 10_000
 
 export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
@@ -99,7 +99,7 @@ export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
     }
     setState("offline")
     const wait = backoff
-    backoff = Math.min(backoff * 2, BACKOFF_MAX_MS)
+    backoff = Math.min(backoff * 2, OFFLINE_RETRY_MAX_MS)
     schedule(() => void attempt(), wait)
   }
 
