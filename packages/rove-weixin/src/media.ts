@@ -11,7 +11,7 @@ import {
   describeIlink,
 } from "./ilink.ts"
 
-export const CDN_BASE_URL = "https://novac2c.cdn.weixin.qq.com/c2c"
+const CDN_BASE_URL = "https://novac2c.cdn.weixin.qq.com/c2c"
 const MAX_BYTES = 100 * 1024 * 1024
 const DOWNLOAD_TIMEOUT_MS = 60_000
 const UPLOAD_TIMEOUT_MS = 60_000
@@ -131,7 +131,7 @@ export async function saveInboundMedia(
   return { saved, failed }
 }
 
-export function attachmentKind(path: string): MediaKind {
+function attachmentKind(path: string): MediaKind {
   const ext = extname(path).toLowerCase()
   return IMAGE_EXTENSIONS.has(ext) ? "image" : VIDEO_EXTENSIONS.has(ext) ? "video" : "file"
 }

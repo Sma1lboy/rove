@@ -31,7 +31,7 @@ function rowDetail(row: ContextRow): string {
   return bits.join(" · ")
 }
 
-export function rowLine(row: ContextRow): string {
+function rowLine(row: ContextRow): string {
   const detail = rowDetail(row)
   return `• ${shortId(row.taskId)} ${clip(row.title || row.branch || "(untitled)", TITLE_CHARS)}${detail ? ` — ${detail}` : ""}`
 }
