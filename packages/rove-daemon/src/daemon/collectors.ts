@@ -2,7 +2,7 @@ import { programStatusActivity } from "./program-status-activity"
 import { watchProgramStatus } from "./program-status-watch"
 
 import type { DaemonRpcClient } from "../client/rpc.ts"
-import { createActivityObserverIo } from "./activity-observer-io.ts"
+import { createActivityObserverIo, evictPtySession } from "./activity-observer-io.ts"
 import { startActivityObserver } from "./activity-observer.ts"
 import type { DaemonActivityRegistry } from "./activity-registry.ts"
 import { DEFAULT_AUTO_FIX_TICK_MS, needsPrPoll, startAutoFixRunner } from "./auto-fix-ci.ts"
@@ -13,10 +13,12 @@ import { DEFAULT_AUTOMATION_TICK_MS, startAutomationRunner } from "./automation-
 import type { AutomationsStore } from "./automations-store.ts"
 import type { ChannelName } from "./channels.ts"
 import { DEFAULT_CONTEXT_USAGE_TICK_MS, startContextUsageCollector } from "./context-usage-collector.ts"
-import type { DaemonOrchestrator, UpdateInfo } from "./contracts.ts"
+import type { DaemonOrchestrator, UpdateInfo, VendorId } from "./contracts.ts"
 import { logDaemonError, logDaemonInfo } from "./crash-log.ts"
 import { resolvePtyOwner } from "./cwd-task.ts"
 import { type DeliveryDeps, sweepStalledDeliveries } from "./delivery-ops.ts"
+import { evictIdleEngines } from "./engine-idle-evict.ts"
+import { idleEvictConfig } from "./engine-lifecycle-config.ts"
 import { syncEngineTitle } from "./engine-title-sync.ts"
 import type { DaemonEventBus } from "./event-bus.ts"
 import {
@@ -184,6 +186,25 @@ export function startDaemonCollectors(
             return titled ? Promise.all([titled, upgraded]).then(() => undefined) : upgraded
           },
           onProgramStatusEvent: receiveStatus,
+          onLiveEngines: (engines, now) =>
+            evictIdleEngines(engines, now, {
+              config: () => idleEvictConfig(defaultUiPrefsStatePath(options.homeDir)),
+              guards: {
+                isIdle: (taskId, tabId) => activity.stateOf(taskId, tabId) === undefined,
+                hasPendingWork: (taskId, tabId) =>
+                  (automations?.deliveryDeps.deliveries.awaitingOn(taskId, tabId).length ?? 0) > 0 ||
+                  (automations?.store.list().some((a) => a.sessionTaskId === taskId) ?? true),
+                isPinned: (taskId) => orch.getTask(taskId)?.pinned === true,
+                canResume: (taskId, tabId) => {
+                  const tab = tabsOf?.(taskId)?.tabs.find((t) => t.id === tabId)
+                  if (tab?.kind !== "engine" || tab.spawned !== true || typeof tab.sessionId !== "string") return false
+                  const vendor = typeof tab.vendor === "string" ? tab.vendor : orch.getTask(taskId)?.vendor
+                  return runtime.canResumeEngine?.(vendor as VendorId | undefined) === true
+                },
+              },
+              evict: (key, generation) => evictPtySession(options.homeDir, key, generation),
+              log: logDaemonInfo,
+            }),
         },
         () => hasSubscribersFor("engine-state"),
         { ownerOf },

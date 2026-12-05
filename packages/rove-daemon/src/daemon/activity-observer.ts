@@ -39,6 +39,7 @@ export interface ActivityObserverIo {
     vendor: string
     pid: number | null
   }): void | Promise<void>
+  onLiveEngines?(engines: readonly import("./engine-idle-evict.ts").LiveEngine[], now: number): void | Promise<void>
   onEngineAbsentAtStart?(info: { taskId: string; tabId: string; key: string }): void | Promise<void>
   scanEngineExitBanner?(info: {
     taskId: string
@@ -277,6 +278,25 @@ export function startActivityObserver(
         else if (hint === "working" && silentForMs < silenceMs) claimWorking("working title frame")
         else if (silentForMs >= silenceMs) applyRest(track, `no output for ${Math.round(silentForMs / 1000)}s`)
       }
+      effects.push(
+        io.onLiveEngines?.(
+          live.flatMap((t) =>
+            typeof t.vendor === "string"
+              ? [
+                  {
+                    key: t.key,
+                    taskId: t.taskId,
+                    tabId: t.tabId,
+                    vendor: t.vendor,
+                    generation: t.generation,
+                    lastOutputAt: t.lastActivityAt ?? t.firstSeenAt,
+                  },
+                ]
+              : [],
+          ),
+          now,
+        ),
+      )
     } catch {
     } finally {
       await Promise.allSettled(effects)

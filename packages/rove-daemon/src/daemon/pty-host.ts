@@ -76,6 +76,13 @@ export class PtyHost {
           payload: { key: session.key, pid: session.proc?.pid ?? null, ...exit },
         }
         for (const sink of session.sinks.values()) sink(frame)
+        if (session.evicted) {
+          session.exit = null
+          session.restored = true
+          this.opts.log?.("pty", `evicted idle session ${session.key}`)
+          this.opts.onSessionEnd?.()
+          return
+        }
         this.opts.log?.("pty", `session ${session.key} exited${describeExit(exit)}`)
         this.maybeFreeze(session, true)
         if (!session.closedByRequest) {
@@ -220,6 +227,18 @@ export class PtyHost {
     return this.childController.endChild(session)
   }
 
+  evict(key: string, expectedGeneration: string): { evicted: true } | { evicted: false; reason: string } {
+    const session = this.sessions.get(key)
+    if (!session?.alive) return { evicted: false, reason: "not-live" }
+    if (session.generation !== expectedGeneration) return { evicted: false, reason: "generation-mismatch" }
+    if (session.sinks.size > 0) return { evicted: false, reason: "attached" }
+    if (!this.opts.freeze || key.startsWith("::")) return { evicted: false, reason: "no-freeze" }
+    this.maybeFreeze(session, true)
+    session.evicted = true
+    void this.childController.endChild(session).catch((err) => logDaemonError("pty-evict", err))
+    return { evicted: true }
+  }
+
   rename(from: string, to: string): boolean {
     const session = this.sessions.get(from)
     if (!session || from === to || this.sessions.has(to)) return false
@@ -308,6 +327,7 @@ export class PtyHost {
 
   private respawn(session: PtySessionState, spec: PtySpawnSpec): void {
     session.restored = false
+    session.evicted = false
     session.exit = null
     if (spec.command && spec.command.length > 0) session.command = [...spec.command]
     session.cols = spec.cols ?? session.cols

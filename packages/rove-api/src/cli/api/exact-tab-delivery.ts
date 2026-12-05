@@ -26,7 +26,8 @@ export async function deliverToExactTab(
     readonly maxLiveEngines?: number
     readonly engineBin?: string
     readonly snapshot?: PsSnapshot
-    readonly respawn?: () => EngineSessionLaunch | null
+    readonly respawn?: () => EngineSessionLaunch | null | Promise<EngineSessionLaunch | null>
+    readonly respawnOnlyEvicted?: boolean
   },
 ): Promise<DeliveredPrompt> {
   const key = `${taskId}::${tabId}`
@@ -34,8 +35,10 @@ export async function deliverToExactTab(
   const session = sessions.find((s) => s.key === key)
   if (!session?.alive) {
     if (session?.restored === true) {
-      if (!opts?.respawn) throw restoredTabError(taskId, tabId, prompt)
-      const launch = opts.respawn()
+      if (!opts?.respawn || (opts.respawnOnlyEvicted && session.evicted !== true)) {
+        throw restoredTabError(taskId, tabId, prompt)
+      }
+      const launch = await opts.respawn()
       const open = await openAdmittedEngine(
         rpc,
         {

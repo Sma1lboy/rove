@@ -13,6 +13,7 @@ import {
   type PtyCheckedOpenResult,
 } from "./protocol.ts"
 import type { PtyHost } from "./pty-host.ts"
+import type { RestoreGate } from "./pty-restore-gate.ts"
 import { parseTerminalDefaultColors } from "./terminal-colors.ts"
 import { withoutPtyJob } from "./win-pty-job.ts"
 
@@ -29,6 +30,7 @@ export interface PtyVerbDeps {
   readonly writeFrame: (client: Pick<PtyClientState, "writer">, frame: DaemonFrame) => void
   readonly requestStop: () => void
   readonly version?: string
+  readonly restoreGate?: RestoreGate
 }
 
 export function dispatchPtyRequest(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): unknown {
@@ -39,33 +41,16 @@ export function dispatchPtyRequest(req: PtyRequest, client: PtyClientState, deps
     case "pty.openChecked":
     case "pty.open": {
       const payload = objectPayload(req.payload)
-      if (req.name === "pty.openChecked" && requireString(payload, "admissionToken") !== admissionToken(ptys)) {
-        return { kind: "changed" } satisfies PtyCheckedOpenResult
-      }
       const key = requireString(payload, "key")
       const session = ptys.list().find((s) => s.key === key)
-      if ((!session || (!session.alive && session.restored)) && archivedTask(key)) {
-        throw new Error(`TASK_ARCHIVED: task ${key.split("::")[0]} is archived; unarchive it to open a session`)
+      if (req.name === "pty.open" && !session?.alive && session?.restored && deps.restoreGate) {
+        return deps.restoreGate.admit(key, payload.answersQueries === true).then(() => openPty(req, client, deps))
       }
-      const open = ptys.open(
-        key,
-        {
-          cwd: requireString(payload, "cwd"),
-          command: Array.isArray(payload.command)
-            ? payload.command.filter((c): c is string => typeof c === "string")
-            : undefined,
-          shell: typeof payload.shell === "string" ? payload.shell : undefined,
-          cols: typeof payload.cols === "number" ? payload.cols : undefined,
-          rows: typeof payload.rows === "number" ? payload.rows : undefined,
-          defaultColors: parseTerminalDefaultColors(payload.defaultColors) ?? undefined,
-        },
-        client,
-        (frame) => deps.writeFrame(client, frame),
-        typeof payload.sinceOffset === "number" ? payload.sinceOffset : undefined,
-        typeof payload.sincePid === "number" ? payload.sincePid : undefined,
-        payload.answersQueries === true,
-      )
-      return req.name === "pty.openChecked" ? ({ kind: "opened", open } satisfies PtyCheckedOpenResult) : open
+      return openPty(req, client, deps)
+    }
+    case "pty.evict": {
+      const payload = objectPayload(req.payload)
+      return ptys.evict(requireString(payload, "key"), requireString(payload, "expectedGeneration"))
     }
     case "pty.write": {
       const payload = objectPayload(req.payload)
@@ -177,6 +162,38 @@ export function dispatchPtyRequest(req: PtyRequest, client: PtyClientState, deps
     default:
       throw new Error(`unknown pty-host request: ${req.name}`)
   }
+}
+
+function openPty(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): unknown {
+  const { ptys } = deps
+  const payload = objectPayload(req.payload)
+  if (req.name === "pty.openChecked" && requireString(payload, "admissionToken") !== admissionToken(ptys)) {
+    return { kind: "changed" } satisfies PtyCheckedOpenResult
+  }
+  const key = requireString(payload, "key")
+  const session = ptys.list().find((s) => s.key === key)
+  if ((!session || (!session.alive && session.restored)) && archivedTask(key)) {
+    throw new Error(`TASK_ARCHIVED: task ${key.split("::")[0]} is archived; unarchive it to open a session`)
+  }
+  const open = ptys.open(
+    key,
+    {
+      cwd: requireString(payload, "cwd"),
+      command: Array.isArray(payload.command)
+        ? payload.command.filter((c): c is string => typeof c === "string")
+        : undefined,
+      shell: typeof payload.shell === "string" ? payload.shell : undefined,
+      cols: typeof payload.cols === "number" ? payload.cols : undefined,
+      rows: typeof payload.rows === "number" ? payload.rows : undefined,
+      defaultColors: parseTerminalDefaultColors(payload.defaultColors) ?? undefined,
+    },
+    client,
+    (frame) => deps.writeFrame(client, frame),
+    typeof payload.sinceOffset === "number" ? payload.sinceOffset : undefined,
+    typeof payload.sincePid === "number" ? payload.sincePid : undefined,
+    payload.answersQueries === true,
+  )
+  return req.name === "pty.openChecked" ? ({ kind: "opened", open } satisfies PtyCheckedOpenResult) : open
 }
 
 function admissionToken(ptys: PtyHost): string {

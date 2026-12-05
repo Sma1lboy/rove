@@ -96,6 +96,8 @@
     "./daemon/pty-exit-store": "./src/daemon/pty-exit-store.ts",
     "./daemon/pty-freeze-store": "./src/daemon/pty-freeze-store.ts",
     "./daemon/pty-host": "./src/daemon/pty-host.ts",
+    "./daemon/pty-restore-gate": "./src/daemon/pty-restore-gate.ts",
+    "./daemon/engine-idle-evict": "./src/daemon/engine-idle-evict.ts",
     "./daemon/pty-host-log": "./src/daemon/pty-host-log.ts",
     "./daemon/pty-host-types": "./src/daemon/pty-host-types.ts",
     "./daemon/pty-live-hold": "./src/daemon/pty-live-hold.ts",

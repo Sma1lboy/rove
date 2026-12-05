@@ -81,23 +81,18 @@ async function deliverHosted(
         model: target.model,
       })[0]
       const tabId = target.tab
-      const respawnRepos = target.respawn && target.multiRepo ? await launchReposOf(client, target.id) : undefined
-      const respawnGateway = target.respawn ? await fetchHeadlessGatewayEnv(client) : undefined
       return await deliverToExactTab(host.rpc, target.id, tabId, worktree, prompt, {
         engineBin,
         maxLiveEngines: persistedMaxLiveEngines(),
-        ...(target.respawn
-          ? {
-              respawn: () =>
-                restoredTabLaunch(
-                  { ...target, repos: respawnRepos },
-                  tabId,
-                  worktree,
-                  resolveSessionShell(),
-                  respawnGateway,
-                ),
-            }
-          : {}),
+        respawnOnlyEvicted: !target.respawn,
+        respawn: async () =>
+          restoredTabLaunch(
+            { ...target, repos: target.multiRepo ? await launchReposOf(client, target.id) : undefined },
+            tabId,
+            worktree,
+            resolveSessionShell(),
+            await fetchHeadlessGatewayEnv(client),
+          ),
       })
     }
     const { argv, sessionId } = withPinnedSessionId(
