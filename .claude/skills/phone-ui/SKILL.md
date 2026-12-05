@@ -59,8 +59,11 @@ animation unless the product already has them.
 - **Pin down what he points at before building.** A screenshot with "this part" can mean more than one area;
   "the part under the input" once meant the phone's voice control, not the desktop chip row, and cost a revert.
   If two readings fit, crop both and ask in one line.
-- **Show screenshots before merging.** Put before/after on one page (`brand-studio-share <dir>/index.html`, images
-  inlined), dark and light, 390 wide (375 and 430 for layout changes). Merge after he looks, not before.
+- **Verify with screenshots, then merge directly and install to live preview.** Capture before/after on one page
+  (`brand-studio-share <dir>/index.html`, images inlined), dark and light, 390 wide (375 and 430 for layout changes),
+  and open every screenshot yourself before landing. For `rove-web` phone UI changes, merge once `pre-pr` is green
+  and install to `rove-local-test` so he reviews live instead of waiting for approval before merge (native iOS
+  TestFlight uploads still wait for review).
 - **Open every screenshot you report.** Numbers alone are not "checked"; say which ones you only measured.
 - **Verify on the iOS Simulator, on the SSD only.** Device set `xcrun simctl --set /Users/jacksonc/i/.simulators …`
   on every call; xcodebuild `-derivedDataPath /Users/jacksonc/i/.xcode-derived/<project>`; archives in
