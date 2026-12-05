@@ -1,5 +1,7 @@
 import { RoveDaemonClient } from "../client/index.ts"
-import { PTY_STOP_REFUSED } from "./protocol.ts"
+import { resolveDaemonHomeDir } from "./paths.ts"
+import { isForeignDaemonHome } from "./protocol-compat.ts"
+import { FOREIGN_HOME_STOP_REFUSED, PTY_STOP_REFUSED } from "./protocol.ts"
 import { cleanupStaleSocket, isProcessAlive, readPidFile } from "./socket-guard.ts"
 import type { DaemonStopReason } from "./stop-reason.ts"
 
@@ -12,6 +14,19 @@ export interface StopDaemonResult {
 
 export { isProcessAlive }
 
+export async function foreignHomeOf(client: RoveDaemonClient): Promise<string | null> {
+  const { promise: timeout, resolve } = Promise.withResolvers<null>()
+  const timer = setTimeout(() => resolve(null), 2000)
+  const hello = await Promise.race([client.request<{ homeDir?: string }>("hello", {}).catch(() => null), timeout])
+  clearTimeout(timer)
+  const daemonHome = typeof hello?.homeDir === "string" ? hello.homeDir : undefined
+  return daemonHome && isForeignDaemonHome(daemonHome, resolveDaemonHomeDir()) ? daemonHome : null
+}
+
+export function foreignHomeMessage(daemonHome: string, socketPath: string): string {
+  return `the daemon at ${socketPath} serves ${daemonHome}, not ${resolveDaemonHomeDir()}; refusing to stop it. ROVE_DAEMON_SOCKET_PATH points outside ROVE_HOME_DIR — unset it`
+}
+
 export async function stopDaemonProcess(
   socketPath: string,
   pidPath: string,
@@ -23,11 +38,20 @@ export async function stopDaemonProcess(
   let method: DaemonStopMethod = wasAlive ? "graceful" : "absent"
 
   const client = new RoveDaemonClient(socketPath)
+  if ((await foreignHomeOf(client)) !== null) {
+    client.close()
+    return { pid: oldPid, method: "refused" }
+  }
   const refusal = client
-    .request("daemon.stop", { reason: opts.reason ?? "stop", ...(opts.force ? { force: true } : {}) })
+    .request("daemon.stop", {
+      reason: opts.reason ?? "stop",
+      homeDir: resolveDaemonHomeDir(),
+      ...(opts.force ? { force: true } : {}),
+    })
     .then(
       () => false,
-      (err: unknown) => err instanceof Error && err.name === PTY_STOP_REFUSED,
+      (err: unknown) =>
+        err instanceof Error && (err.name === PTY_STOP_REFUSED || err.name === FOREIGN_HOME_STOP_REFUSED),
     )
   const { promise: stopTimeout, resolve: timedOut } = Promise.withResolvers<boolean>()
   setTimeout(() => timedOut(false), 2000)

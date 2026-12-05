@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { runReconnectLoop } from "@sma1lboy/rove-client/client/remote-orchestrator-connect.ts"
 import {
   RECONNECT_LOG_ATTEMPT_CEILING,
   shouldLogReconnectAttempt,
@@ -178,4 +179,29 @@ describe("RemoteOrchestrator on a stale install", () => {
     expect(h.helloCount()).toBe(1)
     expect(orch.staleInstallSignal()()).toBe(null)
   })
+})
+
+describe("runReconnectLoop against a live daemon that stops answering", () => {
+  it("raises the unresponsive banner while it keeps retrying, and clears it once the daemon answers", async () => {
+    const shown: (string | null)[] = []
+    let attempts = 0
+    await runReconnectLoop({
+      isDisposed: () => false,
+      spawnDaemon: true,
+      ensureReachable: async () => {
+        attempts += 1
+        if (attempts < 3) {
+          throw Object.assign(new Error("not replacing a live daemon — run `rove daemon restart`"), {
+            name: "UnresponsiveDaemonError",
+          })
+        }
+      },
+      init: async () => {},
+      shouldLogAttempt: () => false,
+      onUnresponsive: (message) => shown.push(message),
+    })
+    expect(attempts).toBe(3)
+    expect(shown.at(0)).toContain("rove daemon restart")
+    expect(shown.at(-1)).toBeNull()
+  }, 15_000)
 })

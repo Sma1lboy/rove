@@ -20,6 +20,8 @@ Check raw logs under `~/.rove/`:
 | `~/.rove/pty.log` | PTY host startup and session failures |
 | `~/.rove/client.log` | Client reconnects and `[pane-crash]` render errors |
 
+If the daemon process is alive but stops answering, Rove does not replace it on its own: the TUI shows **DAEMON NOT ANSWERING** and keeps retrying, and `rove` commands fail with the daemon's pid. Run `rove daemon restart`.
+
 After upgrading, fix a stale daemon with `rove daemon restart` (or `ctrl+a` `r` on the **DAEMON OUT OF DATE** banner to restart and relaunch the TUI). Replace a stale or wedged PTY host with `rove reset` (**ends all live sessions**, keeps worktrees). `rove doctor --fix` walks safe fixes with per-fix confirmation and only prints destructive commands.
 
 ## Rove is spawning more processes than it should
@@ -64,10 +66,11 @@ Check and clear inherited overrides, then restart:
 
 ```bash
 env | grep -E '^ROVE_(HOME_DIR|DAEMON_SOCKET_PATH)='
-rove daemon stop
 unset ROVE_DAEMON_SOCKET_PATH ROVE_HOME_DIR
 rove daemon restart
 ```
+
+`rove daemon stop` refuses to stop a daemon that serves a different home than yours, so a throwaway `ROVE_HOME_DIR` with an inherited `ROVE_DAEMON_SOCKET_PATH` can't stop your real daemon. A script that runs Rove in a throwaway home should unset `ROVE_DAEMON_SOCKET_PATH`, `ROVE_TASK_ID`, `ROVE_TAB_ID` and `ROVE_TERMINAL_PTY` first.
 
 For an intentional second instance, export both `ROVE_HOME_DIR` and its full socket/pidfile overrides ([Runtime path overrides](CONFIGURATION.md#runtime-path-overrides)).
 

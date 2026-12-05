@@ -1,7 +1,7 @@
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { logClient, logClientError } from "@sma1lboy/rove-daemon/client/client-log"
-import { isStaleInstallError } from "@sma1lboy/rove-daemon/client/daemon-process"
+import { isStaleInstallError, isUnresponsiveDaemonError } from "@sma1lboy/rove-daemon/client/daemon-process"
 import {
   type CellPixelSize,
   type ChannelName,
@@ -35,6 +35,7 @@ export async function runReconnectLoop(deps: {
   readonly init: () => Promise<void>
   readonly shouldLogAttempt: (attempt: number) => boolean
   readonly onFatal?: (err: unknown) => void
+  readonly onUnresponsive?: (message: string | null) => void
 }): Promise<void> {
   let delayMs = deps.spawnDaemon ? Math.floor(Math.random() * 400) : 500
   let attempt = 0
@@ -46,6 +47,7 @@ export async function runReconnectLoop(deps: {
       if (deps.spawnDaemon) await deps.ensureReachable()
       await deps.init()
       logClient("orch", `reconnected and re-subscribed after ${attempt} attempt(s) — task list re-synced`)
+      deps.onUnresponsive?.(null)
       return
     } catch (err) {
       if (isStaleInstallError(err)) {
@@ -53,6 +55,7 @@ export async function runReconnectLoop(deps: {
         deps.onFatal?.(err)
         return
       }
+      if (isUnresponsiveDaemonError(err)) deps.onUnresponsive?.((err as Error).message)
       if (deps.shouldLogAttempt(attempt)) logClientError("orch-reconnect", err)
       delayMs = delayMs === 0 ? 500 : Math.min(delayMs * 2, 3000)
     }

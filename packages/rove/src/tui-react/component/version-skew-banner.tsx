@@ -52,6 +52,13 @@ export function StaleInstallBanner(props: StaleInstallBannerProps) {
   return <BannerStrip tone={theme.error} title={t("update.staleInstall.title")} hint={t("update.staleInstall.hint")} />
 }
 
+export function UnresponsiveDaemonBanner(props: { message: string | null }) {
+  const { theme } = useTheme()
+  const t = useT()
+  if (!props.message) return null
+  return <BannerStrip tone={theme.error} title={t("update.unresponsive.title")} hint={t("update.unresponsive.hint")} />
+}
+
 export type SkillBannerProps = {
   engines: readonly string[]
   error: string | null

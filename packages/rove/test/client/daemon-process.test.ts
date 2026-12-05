@@ -11,7 +11,7 @@ import {
   testDaemonResponds,
   tryAcquireSpawnLock,
 } from "@sma1lboy/rove-daemon/client/daemon-process"
-import { isProcessAlive } from "@sma1lboy/rove-daemon/daemon/lifecycle"
+import { isProcessAlive, stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/lifecycle"
 import { afterEach, describe, expect, it } from "vitest"
 
 const SOCK_DIR = process.platform === "darwin" ? "/tmp" : tmpdir()
@@ -271,6 +271,44 @@ describe("ensureDaemonReachable when the daemon is busy, not dead", () => {
   }, 30_000)
 })
 
+describe("ensureDaemonReachable when a live daemon never answers", () => {
+  it("leaves it running when two installs' clients take turns, instead of each replacing it with its own", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-mute-daemon-"))
+    const socketPath = join(SOCK_DIR, `rove-dpr-mute-${process.pid}.sock`)
+    const pidPath = join(dir, "daemon.pid")
+    const restoreEnv = overrideRoveEnv({
+      DAEMON_SOCKET_PATH: socketPath,
+      DAEMON_PID_PATH: pidPath,
+      HOME_DIR: dir,
+      TASK_ID: undefined,
+      TAB_ID: undefined,
+    })
+    const daemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" })
+    const daemonPid = daemon.pid as number
+    const seen: string[] = []
+    await listenAt(socketPath, busyThenHealthy(Number.POSITIVE_INFINITY, seen))
+    try {
+      writeFileSync(pidPath, String(daemonPid))
+      const spawnedBy = join(dir, "spawned-by")
+      for (const install of ["global", "source"]) {
+        const err = await ensureDaemonReachable(() => ["/bin/sh", "-c", `echo ${install} >> ${spawnedBy}`]).then(
+          () => undefined,
+          (e: unknown) => e,
+        )
+        expect(String(err)).toContain("not replacing a live daemon")
+      }
+      expect(existsSync(spawnedBy)).toBe(false)
+      expect(seen).not.toContain("daemon.stop")
+      expect(isProcessAlive(daemonPid)).toBe(true)
+      expect(existsSync(`${pidPath}.spawn-lock`)).toBe(false)
+    } finally {
+      daemon.kill("SIGKILL")
+      restoreEnv()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 60_000)
+})
+
 describe("ensureDaemonReachable on a stale install", () => {
   it("destroys nothing — it cannot replace what it would kill", async () => {
     const dir = mkdtempSync(join(tmpdir(), "rove-stale-install-"))
@@ -313,4 +351,35 @@ describe("ensureDaemonReachable on a stale install", () => {
       rmSync(dir, { recursive: true, force: true })
     }
   }, 30_000)
+})
+
+describe("stopDaemonProcess with ROVE_HOME_DIR set and an inherited socket path", () => {
+  it.each([
+    ["another home", "/Users/someone-else", ["hello"]],
+    ["its own home", null, ["hello", "daemon.stop"]],
+  ])("asks the daemon at the socket for %s and stops it only if it serves this home", async (_, served, expected) => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-foreign-home-"))
+    const socketPath = join(SOCK_DIR, `rove-dpr-foreign-${process.pid}.sock`)
+    const restoreEnv = overrideRoveEnv({ DAEMON_SOCKET_PATH: socketPath, HOME_DIR: dir })
+    const seen: string[] = []
+    await listenAt(socketPath, (sock) => {
+      sock.on("data", (chunk) => {
+        for (const line of chunk.toString().split("\n").filter(Boolean)) {
+          const frame = JSON.parse(line) as { id: string; name: string }
+          seen.push(frame.name)
+          const payload = frame.name === "hello" ? { protocolVersion: 2, homeDir: served ?? dir } : {}
+          sock.write(`${JSON.stringify({ type: "response", id: frame.id, payload })}\n`)
+        }
+      })
+    })
+    try {
+      const result = await stopDaemonProcess(socketPath, join(dir, "daemon.pid"))
+      expect(seen).toEqual(expected)
+      expect(result.method).toBe(served ? "refused" : "absent")
+      expect(existsSync(socketPath)).toBe(true)
+    } finally {
+      restoreEnv()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })

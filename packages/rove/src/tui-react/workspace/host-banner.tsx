@@ -9,7 +9,12 @@ import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-di
 import { UPDATE_NOTIFY_KEY, updateNotifyEnabled } from "@sma1lboy/rove-core/state/update-channel.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { type ReactNode, useState } from "react"
-import { SkillBanner, StaleInstallBanner, VersionSkewBanner } from "../component/version-skew-banner"
+import {
+  SkillBanner,
+  StaleInstallBanner,
+  UnresponsiveDaemonBanner,
+  VersionSkewBanner,
+} from "../component/version-skew-banner"
 import { useKV } from "../context/kv"
 import { useAccessor } from "../lib/use-accessor"
 import { installSkillNow, skillMissing } from "./skill-status"
@@ -30,6 +35,7 @@ export function useHostBanner(orch: RemoteOrchestrator): HostBanner {
   const notify = updateNotifyEnabled(useKV().get(UPDATE_NOTIFY_KEY))
   const staleInstall = useAccessor(orch.staleInstallSignal())
   const daemonRestarting = useAccessor(orch.daemonRestartingSignal())
+  const unresponsive = useAccessor(orch.unresponsiveDaemonSignal())
   const missingSkill = useAccessor(skillMissing)
   const [skillError, setSkillError] = useState<string | null>(null)
   const inputs: SelfRefreshInputs = {
@@ -41,6 +47,8 @@ export function useHostBanner(orch: RemoteOrchestrator): HostBanner {
   const available = planSelfRefresh(inputs).kind === "refresh"
   const element = staleInstall ? (
     <StaleInstallBanner message={staleInstall} />
+  ) : unresponsive ? (
+    <UnresponsiveDaemonBanner message={unresponsive} />
   ) : (
     <>
       <VersionSkewBanner

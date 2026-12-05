@@ -16,6 +16,8 @@ const DAEMON_HELLO_TIMEOUT_MS = 3000
 
 const BUSY_DAEMON_GRACE_MS = 15_000
 
+const SPAWNED_BOOT_WAIT_MS = 20_000
+
 function insideEngineSession(env: NodeJS.ProcessEnv = process.env): boolean {
   return typeof env.ROVE_TASK_ID === "string" && env.ROVE_TASK_ID !== ""
 }
@@ -112,10 +114,18 @@ export async function ensureDaemonReachable(
 
     const [command, ...args] = resolveSpawn(DAEMON_START_ARGS)
 
+    if (livePid !== null && livePid !== process.pid && isProcessAlive(livePid)) {
+      throw Object.assign(
+        new Error(
+          `rove: the daemon (pid ${livePid}) is running but not answering at ${socketPath}; not replacing a live daemon — retry, or run \`rove daemon restart\``,
+        ),
+        { name: UNRESPONSIVE_DAEMON },
+      )
+    }
     await stopDaemonProcess(socketPath, defaultDaemonPidPath()).catch(() => {})
     spawnDetachedDaemon(command, args, autospawnDaemonEnv(process.env, spawnReason), defaultDaemonLogPath())
 
-    const deadline = Date.now() + 5000
+    const deadline = Date.now() + SPAWNED_BOOT_WAIT_MS
     while (Date.now() < deadline) {
       if (await testDaemonResponds(socketPath)) return socketPath
       await new Promise((resolveTimer) => setTimeout(resolveTimer, 50))
@@ -272,6 +282,12 @@ export class StaleInstallError extends Error {
     this.name = "StaleInstallError"
     this.candidates = candidates
   }
+}
+
+const UNRESPONSIVE_DAEMON = "UnresponsiveDaemonError"
+
+export function isUnresponsiveDaemonError(err: unknown): boolean {
+  return err instanceof Error && err.name === UNRESPONSIVE_DAEMON
 }
 
 export function isStaleInstallError(err: unknown): boolean {

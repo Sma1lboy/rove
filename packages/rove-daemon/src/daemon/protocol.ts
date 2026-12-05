@@ -260,6 +260,8 @@ export interface DaemonError {
 
 export const PTY_STOP_REFUSED = "PtyStopRefused"
 
+export const FOREIGN_HOME_STOP_REFUSED = "ForeignHomeStopRefused"
+
 export const PTY_WRITE_FAILED = "PtyWriteFailed"
 
 export const HANDOFF_UNSUPPORTED = "HANDOFF_UNSUPPORTED"
