@@ -38,7 +38,8 @@ vi.mock("@sma1lboy/rove-daemon/daemon/crash-log", () => ({
   logDaemonInfo: mocks.logDaemonInfo,
 }))
 
-vi.mock("@sma1lboy/rove-daemon/daemon/lifecycle", () => ({
+vi.mock("@sma1lboy/rove-daemon/daemon/lifecycle", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@sma1lboy/rove-daemon/daemon/lifecycle")>()),
   stopDaemonProcess: mocks.stopDaemonProcess,
 }))
 
@@ -152,12 +153,35 @@ describe("rove daemon status", () => {
 })
 
 describe("rove daemon stop", () => {
+  const daemonServing = (homeDir: string | undefined) =>
+    mocks.daemonRequest.mockImplementation(async (name: string) =>
+      name === "hello" && homeDir !== undefined ? { protocolVersion: 2, homeDir } : {},
+    )
+
   it("requests daemon.stop and reports success", async () => {
-    mocks.daemonRequest.mockResolvedValue({})
+    daemonServing(home)
     await runDaemonSubcommand(["stop"])
-    expect(mocks.daemonRequest).toHaveBeenCalledWith("daemon.stop")
+    expect(mocks.daemonRequest).toHaveBeenCalledWith("daemon.stop", { homeDir: home })
     expect(output()).toContain("stop requested")
     expect(mocks.daemonClose).toHaveBeenCalledTimes(1)
+  })
+
+  it("still stops a daemon too old to report its home in hello", async () => {
+    daemonServing(undefined)
+    await runDaemonSubcommand(["stop"])
+    expect(mocks.daemonRequest).toHaveBeenCalledWith("daemon.stop", { homeDir: home })
+    expect(output()).toContain("stop requested")
+  })
+
+  it("refuses to stop a daemon that serves another home, and says why", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    daemonServing("/Users/someone-else")
+    await runDaemonSubcommand(["stop"])
+    expect(mocks.daemonRequest.mock.calls.map(([name]) => name)).toEqual(["hello"])
+    expect(errorSpy.mock.calls.join("\n")).toContain("serves /Users/someone-else")
+    expect(process.exitCode).toBe(1)
+    errorSpy.mockRestore()
+    process.exitCode = undefined
   })
 
   it("exits cleanly (no error) when no daemon is running", async () => {
