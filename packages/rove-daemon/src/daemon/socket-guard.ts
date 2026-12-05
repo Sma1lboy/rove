@@ -230,7 +230,7 @@ export async function listenOnUnixSocket(
   socketPath: string,
   options: { readonly replaceLive?: boolean } = {},
 ): Promise<void> {
-  if (isWindowsPipePath(socketPath)) {
+  if (isWindowsPipePath(socketPath) || process.platform === "win32") {
     await bindServer(server, socketPath)
     return
   }

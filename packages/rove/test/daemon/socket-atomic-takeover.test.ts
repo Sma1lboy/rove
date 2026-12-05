@@ -358,7 +358,7 @@ describe.skipIf(process.platform === "win32")("atomic unix socket takeover", () 
   })
 })
 
-describe("windows named pipe branch", () => {
+describe("windows direct bind branch", () => {
   it("listens directly on a named pipe path without POSIX atomic staging", async () => {
     const pipePath = "\\\\.\\pipe\\rove-atomic-unit-test"
     const listened: string[] = []
@@ -390,4 +390,50 @@ describe("windows named pipe branch", () => {
     expect(closed).toBe(1)
     expect(existsSync(pidPath)).toBe(false)
   })
+
+  it("listens directly at a filesystem socket path on win32 without temp staging or stat", async () => {
+    const dir = makeTempDir("rove-win-sock-")
+    const socketPath = join(dir, "daemon.sock")
+    const listened: string[] = []
+    let closed = 0
+    const fakeServer = {
+      once: () => fakeServer,
+      removeListener: () => fakeServer,
+      listen: (path: string, cb: () => void) => {
+        listened.push(path)
+        cb()
+      },
+      close: (cb: () => void) => {
+        closed += 1
+        cb()
+      },
+      unref: () => {},
+    } as unknown as Server
+
+    const realPlatform = Object.getOwnPropertyDescriptor(process, "platform") as PropertyDescriptor
+    Object.defineProperty(process, "platform", { ...realPlatform, value: "win32" })
+    try {
+      await listenOnUnixSocket(fakeServer, socketPath)
+    } finally {
+      Object.defineProperty(process, "platform", realPlatform)
+    }
+
+    expect(listened).toEqual([socketPath])
+    expect(closed).toBe(0)
+    expect(readdirSync(dir)).toEqual([])
+  })
+
+  it.runIf(process.platform === "win32")(
+    "binds a real AF_UNIX socket file on Windows without staging through a temp socket",
+    async () => {
+      const dir = makeTempDir("rove-win-afunix-")
+      const socketPath = join(dir, "daemon.sock")
+      const server = makeReplyServer("win-af-unix")
+
+      await listenOnUnixSocket(server, socketPath)
+
+      expect(await readSocketReply(socketPath)).toBe("win-af-unix")
+      expect(readdirSync(dir)).toEqual(["daemon.sock"])
+    },
+  )
 })
