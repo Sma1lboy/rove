@@ -46,6 +46,7 @@ export type SettingsRow =
   | { id: "scrollback-rows"; kind: "scrollbackRows" }
   | { id: "tab-strip-hide-single"; kind: "tabStripHideSingle" }
   | { id: "usage-show"; kind: "usageShow" }
+  | { id: "sidebar-rows"; kind: "sidebarRows" }
   | { id: string; kind: "engine"; vendor: VendorId }
   | { id: "add-engine"; kind: "engineAdd" }
   | { id: "install-hooks"; kind: "engineHooksInstall" }
@@ -133,6 +134,7 @@ export function generalRows(): SettingsRow[] {
     { id: "scrollback-rows", kind: "scrollbackRows" },
     { id: "tab-strip-hide-single", kind: "tabStripHideSingle" },
     { id: "usage-show", kind: "usageShow" },
+    { id: "sidebar-rows", kind: "sidebarRows" },
   ]
 }
 

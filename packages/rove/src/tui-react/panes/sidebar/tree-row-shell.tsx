@@ -13,6 +13,8 @@ import { resolveRowSelectionChrome } from "../../ui/row-selection-chrome"
 import { useHoverFill } from "../../ui/use-hover-fill"
 
 const GUIDE_CELLS: Readonly<Record<TreeGuide, string>> = { pipe: "│ ", blank: "  ", tee: "│ ", elbow: "╰ " }
+const BELOW_CELLS: Readonly<Record<TreeGuide, string>> = { pipe: "│ ", blank: "  ", tee: "│ ", elbow: "  " }
+const ABOVE_CELLS: Readonly<Record<TreeGuide, string>> = { pipe: "│ ", blank: "  ", tee: "│ ", elbow: "│ " }
 
 export type TreeRowShared = {
   readonly width?: number
@@ -30,6 +32,7 @@ export type TreeRowShared = {
   readonly taskJobs?: ReadonlyMap<string, TaskJobState>
   readonly rowTokens?: RowTokenMap
   readonly worktreeChanges?: ReadonlyMap<string, WorktreeChanges | null> | null
+  readonly twoLine?: boolean
 }
 
 export function treeLabelBudget(shared: TreeRowShared, reserved: number): number {
@@ -54,11 +57,25 @@ export function MoveChip(props: { readonly rowId: string; readonly shared: TreeR
   )
 }
 
+export function RowGap(props: { readonly guides?: readonly TreeGuide[] }) {
+  const { theme } = useTheme()
+  return (
+    <box height={1} flexShrink={0} paddingLeft={1}>
+      {props.guides?.length ? (
+        <text fg={theme.border} wrapMode="none">
+          {props.guides.map((guide) => ABOVE_CELLS[guide]).join("")}
+        </text>
+      ) : null}
+    </box>
+  )
+}
+
 export function RowShell(props: {
   readonly rowId: string
   readonly flatIndex: number
   readonly guides?: readonly TreeGuide[]
   readonly shared: TreeRowShared
+  readonly twoLine?: boolean
   readonly children: ReactNode
 }) {
   const { theme } = useTheme()
@@ -92,14 +109,19 @@ export function RowShell(props: {
       }}
     >
       <text fg={selection.markerColor ?? theme.border} wrapMode="none">
-        {selection.marker === " " && hover.hovered ? "▏" : selection.marker}
+        {twice(selection.marker === " " && hover.hovered ? "▏" : selection.marker, props.twoLine)}
       </text>
       {props.guides?.length ? (
         <text fg={theme.border} wrapMode="none" flexShrink={0}>
-          {props.guides.map((guide) => GUIDE_CELLS[guide]).join("")}
+          {props.guides.map((guide) => GUIDE_CELLS[guide]).join("") +
+            (props.twoLine ? `\n${props.guides.map((guide) => BELOW_CELLS[guide]).join("")}` : "")}
         </text>
       ) : null}
       {props.children}
     </box>
   )
+}
+
+function twice(marker: string, twoLine: boolean | undefined): string {
+  return twoLine ? `${marker}\n${marker}` : marker
 }

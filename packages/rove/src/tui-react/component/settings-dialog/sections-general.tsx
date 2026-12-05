@@ -164,6 +164,7 @@ export function GeneralSettingsSection(
   const scrollbackRow = rowIdx("scrollback-rows")
   const tabStripHideSingleRow = rowIdx("tab-strip-hide-single")
   const usageShowRow = rowIdx("usage-show")
+  const sidebarRowsRow = rowIdx("sidebar-rows")
 
   return (
     <box flexDirection="row" gap={2}>
@@ -351,6 +352,19 @@ export function GeneralSettingsSection(
           >
             {t("settings.general.tabStripRow", {
               mode: t(`settings.general.tabStripMode.${prefs.tabStripMode()}`),
+            })}
+          </Row>
+        </SubSection>
+        <SubSection title={t("settings.general.sidebarTitle")} hint={t("settings.general.sidebarHint")}>
+          <Row
+            cursor={isBodyCursor(sidebarRowsRow)}
+            rowRef={props.rowRef(sidebarRowsRow)}
+            onMouseUp={activate(sidebarRowsRow, prefs.cycleSidebarRows)}
+            fg={theme.accent}
+            bold={true}
+          >
+            {t("settings.general.sidebarRowsRow", {
+              mode: t(`settings.general.sidebarRowsMode.${prefs.sidebarRows()}`),
             })}
           </Row>
         </SubSection>

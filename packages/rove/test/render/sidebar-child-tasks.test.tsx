@@ -87,7 +87,7 @@ test("each generation's title is indented two cells past its parent's", async ()
   const tasks = [...TASKS, task("grand", { title: "grandchild", parentTaskId: toTaskId("own") })]
   const { frame } = await renderComponent(
     <SidebarTree tasks={tasks} selectedId="parent" onSelect={() => {}} focused={true} width={40} />,
-    { width: 40, height: 16 },
+    { width: 40, height: 30 },
   )
   const open = await waitForFrameText(frame, "grandchild")
   const titleColumn = (title: string) => lineWith(open, title).indexOf(title)

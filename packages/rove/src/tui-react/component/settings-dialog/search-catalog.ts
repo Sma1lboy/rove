@@ -212,6 +212,10 @@ export function buildTuiSettingsCatalog(
       hint: t("settings.general.terminalHint"),
       keywords: ["tab", "tab strip", "tabs", "标签栏"],
     }),
+    item("general", "sidebar-rows", t("settings.general.sidebarTitle"), {
+      hint: t("settings.general.sidebarHint"),
+      keywords: ["sidebar", "session rows", "two-line", "single-line", "compact", "density", "侧栏", "两行", "单行"],
+    }),
     item("general", "usage-show", t("settings.general.usageShowTitle"), {
       hint: t("settings.general.usageShowHint"),
       keywords: ["usage", "quota", "percentage", "used", "left", "context", "用量"],

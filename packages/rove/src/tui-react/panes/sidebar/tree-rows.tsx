@@ -2,9 +2,12 @@
 
 import { TextAttributes } from "@opentui/core"
 import { type TaskEngineState, liveRowTokens } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import { GENERIC_PROTOCOL } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
 import { GLYPH_SETS } from "@sma1lboy/rove-core/lib/glyphs.ts"
-import { dotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
+import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
+import { type DotLook, dotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
 import type { TreeGuide } from "@sma1lboy/rove-core/lib/tree-guides.ts"
 import { truncateEndCells } from "@sma1lboy/rove-core/lib/truncate.ts"
 import {
@@ -58,6 +61,20 @@ function conversationActivity(
   let latest: TaskEngineState | undefined
   for (const activity of tabs.values()) if (!latest || activity.at > latest.at) latest = activity
   return latest
+}
+
+function rowCaption(
+  task: Task,
+  look: DotLook,
+  activity: TaskEngineState | undefined,
+  engineName: string | null,
+  t: ReturnType<typeof useT>,
+  now: number,
+): string {
+  const since = activity && activity.at > 0 ? activity.at : Date.parse(task.updatedAt)
+  return [engineName, t(`tasks.look.${look}`), Number.isFinite(since) ? relativeAge(since, now) : null]
+    .filter((part) => part)
+    .join(" · ")
 }
 
 function useStateCell(args: {
@@ -168,6 +185,16 @@ export function WorktreeTreeRow(props: {
     done: theme.success,
     idle: theme.textMuted,
   }[look]
+  const twoLine = shared.twoLine === true
+  const engineName = task.vendor && task.vendor !== GENERIC_PROTOCOL ? engineDisplayName(task.vendor) : null
+  useClockTick(twoLine)
+  const caption = twoLine
+    ? truncateEndCells(
+        rowCaption(task, look, conversationActivity(task, shared.engineTabState), engineName, t, now),
+        treeLabelBudget(shared, 2 * ((props.depth ?? 1) - 1) + 1),
+        charWidth,
+      )
+    : null
   const quiet = !dots && rowView.stateGlyph === glyphs.idle
   const stateText = dots ? dotsGlyph(litDots(look, now)) : rowView.stateGlyph
   const extraRepoText = task.extraRepos?.length ? `+${task.extraRepos.length}` : null
@@ -195,85 +222,91 @@ export function WorktreeTreeRow(props: {
     normalizeRunningTitle(kv?.get(RUNNING_TITLE_KEY, DEFAULT_RUNNING_TITLE)) === "shimmer"
   const clipped = truncateEndCells(label, budget - (remoteText ? displayWidth(remoteText) + 1 : 0), charWidth)
   return (
-    <RowShell rowId={props.rowId} flatIndex={props.flatIndex} guides={props.guides} shared={shared}>
+    <RowShell rowId={props.rowId} flatIndex={props.flatIndex} guides={props.guides} shared={shared} twoLine={twoLine}>
       {/* biome-ignore lint/a11y/useKeyWithMouseEvents: a terminal box takes no focus; where a task runs is a mouse-over detail */}
       <box
-        flexDirection="row"
+        flexDirection="column"
         flexGrow={1}
-        paddingRight={1}
-        gap={1}
+        flexShrink={1}
         onMouseOver={() => setHovered(true)}
         onMouseOut={() => setHovered(false)}
       >
-        <text
-          fg={task.origin?.stale || !remoteLive ? theme.textMuted : theme.text}
-          attributes={pulsing ? TextAttributes.BOLD : undefined}
-          wrapMode="none"
-          flexBasis={0}
-          flexGrow={1}
-          flexShrink={1}
-        >
-          {shimmer ? (
-            <ShimmerLabel label={clipped} tick={frame} muted={theme.textMuted} accent={theme.primary} />
-          ) : (
-            clipped
+        <box flexDirection="row" paddingRight={1} gap={1}>
+          <text
+            fg={task.origin?.stale || !remoteLive ? theme.textMuted : theme.text}
+            attributes={pulsing ? TextAttributes.BOLD : undefined}
+            wrapMode="none"
+            flexBasis={0}
+            flexGrow={1}
+            flexShrink={1}
+          >
+            {shimmer ? (
+              <ShimmerLabel label={clipped} tick={frame} muted={theme.textMuted} accent={theme.primary} />
+            ) : (
+              clipped
+            )}
+          </text>
+          {task.pinned === true ? (
+            <text fg={theme.warning} wrapMode="none" flexShrink={0}>
+              ▴
+            </text>
+          ) : null}
+          {tokens.map((token) => (
+            <text
+              key={`${token.source}\u0000${token.key}`}
+              fg={token.tone ? toneColor(theme, rowTokenTone(token.tone)) : theme.textMuted}
+              wrapMode="none"
+              flexShrink={0}
+            >
+              {token.text}
+            </text>
+          ))}
+          {deletionWord ? (
+            <text fg={deleteFailed ? theme.error : theme.textMuted} wrapMode="none" flexShrink={0}>
+              {deletionWord}
+            </text>
+          ) : null}
+          <MoveChip rowId={props.rowId} shared={shared} />
+          {checkoutText ? (
+            <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
+              {checkoutText}
+            </text>
+          ) : null}
+          {extraRepoText ? (
+            <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
+              {extraRepoText}
+            </text>
+          ) : null}
+          {fold ? <FoldCluster task={task} fold={fold} shared={shared} /> : null}
+          {props.level !== undefined ? (
+            <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
+              {String(props.level)}
+            </text>
+          ) : null}
+          {remoteText ? (
+            <text fg={remoteLive ? theme.textMuted : theme.warning} wrapMode="none" flexShrink={0}>
+              {remoteText}
+            </text>
+          ) : null}
+          {cloud ? (
+            <text fg={remoteLive ? theme.textMuted : theme.warning} wrapMode="none" flexShrink={0}>
+              {cloud}
+            </text>
+          ) : null}
+          {quiet ? null : (
+            <text
+              fg={dots && !pulsing ? dotInk : fg}
+              attributes={pulsing ? TextAttributes.BOLD : dots && dotsDip(look, now) ? TextAttributes.DIM : undefined}
+              wrapMode="none"
+              flexShrink={0}
+            >
+              {stateText}
+            </text>
           )}
-        </text>
-        {task.pinned === true ? (
-          <text fg={theme.warning} wrapMode="none" flexShrink={0}>
-            ▴
-          </text>
-        ) : null}
-        {tokens.map((token) => (
-          <text
-            key={`${token.source}\u0000${token.key}`}
-            fg={token.tone ? toneColor(theme, rowTokenTone(token.tone)) : theme.textMuted}
-            wrapMode="none"
-            flexShrink={0}
-          >
-            {token.text}
-          </text>
-        ))}
-        {deletionWord ? (
-          <text fg={deleteFailed ? theme.error : theme.textMuted} wrapMode="none" flexShrink={0}>
-            {deletionWord}
-          </text>
-        ) : null}
-        <MoveChip rowId={props.rowId} shared={shared} />
-        {checkoutText ? (
-          <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
-            {checkoutText}
-          </text>
-        ) : null}
-        {extraRepoText ? (
-          <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
-            {extraRepoText}
-          </text>
-        ) : null}
-        {fold ? <FoldCluster task={task} fold={fold} shared={shared} /> : null}
-        {props.level !== undefined ? (
-          <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
-            {String(props.level)}
-          </text>
-        ) : null}
-        {remoteText ? (
-          <text fg={remoteLive ? theme.textMuted : theme.warning} wrapMode="none" flexShrink={0}>
-            {remoteText}
-          </text>
-        ) : null}
-        {cloud ? (
-          <text fg={remoteLive ? theme.textMuted : theme.warning} wrapMode="none" flexShrink={0}>
-            {cloud}
-          </text>
-        ) : null}
-        {quiet ? null : (
-          <text
-            fg={dots && !pulsing ? dotInk : fg}
-            attributes={pulsing ? TextAttributes.BOLD : dots && dotsDip(look, now) ? TextAttributes.DIM : undefined}
-            wrapMode="none"
-            flexShrink={0}
-          >
-            {stateText}
+        </box>
+        {caption === null ? null : (
+          <text fg={theme.textMuted} wrapMode="none">
+            {caption}
           </text>
         )}
       </box>

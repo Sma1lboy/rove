@@ -19,6 +19,7 @@ Every key supported in `~/.config/rove/state.json`, with its valid values, defau
 | `appearance.glyphSet` | `braille` \| `starburst` \| `ascii` | `"braille"` | Status and spinner glyph set |
 | `appearance.colorblind` | `off` \| `on` | `"off"` | Shift diff additions toward blue |
 | `appearance.runningTitle` | `shimmer` \| `still` | `"shimmer"` | Shimmer active session titles in TUI |
+| `sidebar.rowStyle` | `twoLine` \| `single` | `"twoLine"` | TUI sidebar session rows: a second line with engine · activity · age and a blank line between sessions, or the compact one-line rows |
 | `appearance.statusMark` | `both` \| `engine` \| `dots` | `"both"` | Web: engine icon and/or status dots |
 | `appearance.statusGlyph` | `dots` \| `moon` | `"dots"` | Web: dot matrix or moon phase mark |
 | `appearance.sessionWave` | boolean | `true` | Web: opening wave on new sessions |

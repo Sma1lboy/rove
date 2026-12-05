@@ -2,12 +2,13 @@
 
 import type { ScrollBoxRenderable } from "@opentui/core"
 import { treeGuides } from "@sma1lboy/rove-core/lib/tree-guides.ts"
+import { Fragment } from "react"
 import { SCRATCH_SECTION_ID, type TreeRow } from "../../../tui/panes/sidebar/tree-core"
 import { sidebarEmptyStateKey } from "../../../tui/panes/sidebar/view-core"
 import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
 import { SectionHeader } from "./chrome"
-import type { TreeRowShared } from "./tree-row-shell"
+import { RowGap, type TreeRowShared } from "./tree-row-shell"
 import { RecentJumpRow, WorktreeTreeRow } from "./tree-rows"
 
 export function projectHeaderLabel(row: Extract<TreeRow, { kind: "project" }>, t: ReturnType<typeof useT>): string {
@@ -64,6 +65,7 @@ export function SidebarTreeBody(props: {
               />
             )
           }
+          const gap = props.shared.twoLine === true && i > 0 && props.rows[i - 1]?.kind !== "project"
           if (row.kind === "recent") {
             return (
               <RecentJumpRow
@@ -75,19 +77,22 @@ export function SidebarTreeBody(props: {
               />
             )
           }
+          const guides = treeGuides(props.rows.length, (index) => props.rows[index]?.depth ?? 0, i)
           return (
-            <WorktreeTreeRow
-              key={row.id}
-              rowId={row.id}
-              flatIndex={props.flatIndexOf.get(row.id) ?? -1}
-              task={row.task}
-              depth={row.depth}
-              guides={treeGuides(props.rows.length, (index) => props.rows[index]?.depth ?? 0, i)}
-              level={row.level}
-              fold={row.fold}
-              remote={row.remote}
-              shared={props.shared}
-            />
+            <Fragment key={row.id}>
+              {gap ? <RowGap guides={guides} /> : null}
+              <WorktreeTreeRow
+                rowId={row.id}
+                flatIndex={props.flatIndexOf.get(row.id) ?? -1}
+                task={row.task}
+                depth={row.depth}
+                guides={guides}
+                level={row.level}
+                fold={row.fold}
+                remote={row.remote}
+                shared={props.shared}
+              />
+            </Fragment>
           )
         })}
         {props.rows.length === 0 ? (

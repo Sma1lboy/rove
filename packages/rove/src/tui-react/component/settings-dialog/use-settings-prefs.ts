@@ -41,6 +41,7 @@ import {
   normalizeScrollbackRows,
 } from "@sma1lboy/rove-core/state/scrollback.ts"
 import { RAIL_FOLD_STYLE_KEY } from "@sma1lboy/rove-core/state/sidebar-collapsed.ts"
+import { SIDEBAR_ROWS_KEY, type SidebarRowStyle, normalizeSidebarRows } from "@sma1lboy/rove-core/state/sidebar-rows.ts"
 import {
   DEFAULT_SOUND_VOLUME,
   SOUND_VOLUME_KEY,
@@ -170,6 +171,12 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
     kv.set(TAB_STRIP_MODE_KEY, next)
   }
 
+  function sidebarRows(): SidebarRowStyle {
+    return normalizeSidebarRows(kv.get(SIDEBAR_ROWS_KEY, undefined))
+  }
+  function cycleSidebarRows(): void {
+    kv.set(SIDEBAR_ROWS_KEY, sidebarRows() === "twoLine" ? "single" : "twoLine")
+  }
   function usageShow(): UsageShow {
     return normalizeUsageShow(kv.get(USAGE_SHOW_KEY, undefined))
   }
@@ -396,6 +403,8 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
     tabStripMode,
     cycleTabStripMode,
     usageShow,
+    sidebarRows,
+    cycleSidebarRows,
     cycleUsageShow,
     worktreeKind,
     worktreeKindLabel,
