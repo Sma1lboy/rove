@@ -1,7 +1,7 @@
 import { constants, closeSync, fstatSync, openSync, readSync } from "node:fs"
 import { open } from "node:fs/promises"
 
-const MAX_ENGINE_FILE_BYTES = 100 * 1024 * 1024
+export const MAX_ENGINE_FILE_BYTES = 100 * 1024 * 1024
 export const MAX_JSONL_LINE_CHARS = 8 * 1024 * 1024
 const READ_CHUNK_BYTES = 64 * 1024
 const READ_FLAGS = constants.O_RDONLY | constants.O_NONBLOCK
