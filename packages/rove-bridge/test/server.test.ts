@@ -466,3 +466,18 @@ describe("engines.list", () => {
     expect(calls).toEqual([{ fresh: true }, { maxAgeMs: 2_000 }, { fresh: true }])
   })
 })
+
+describe("compression", () => {
+  test("a tunneled socket negotiates permessage-deflate and a large snapshot arrives intact; the relay ingress does not", async () => {
+    const h = start()
+    const tasks = Array.from({ length: 400 }, (_, i) => ({ ...ROWS, id: `T${i}`, title: `session ${i}` }))
+    h.setRows({ tasks, attention: [], gates: [] } as unknown as TasksPayload)
+    const c = await connect(h.url, { ...AUTH, "X-Forwarded-For": "203.0.113.7" })
+    expect(c.ws.extensions).toContain("permessage-deflate")
+    expect(((await c.call("tasks.subscribe")).result as TasksPayload).tasks).toHaveLength(400)
+
+    const ingress = start({ tokenInQuery: true })
+    const relayed = await connect(`${ingress.url}ws?token=${TOKEN}`)
+    expect(relayed.ws.extensions).toBe("")
+  })
+})

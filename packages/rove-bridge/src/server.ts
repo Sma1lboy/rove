@@ -42,6 +42,10 @@ import { serveWebFile } from "./web-static.ts"
 export type { BridgeDeps } from "./server-types.ts"
 
 const ENGINES_LIST_CACHE_MS = 2_000
+const DEFLATE_MIN_BYTES = 1024
+
+const send = (ws: ServerWebSocket<Conn>, frame: string): void =>
+  void ws.send(frame, !ws.data.peer.local && frame.length >= DEFLATE_MIN_BYTES)
 
 async function handle(
   deps: BridgeDeps,
@@ -53,7 +57,7 @@ async function handle(
   const a = req.args
   const conn = ws.data
   const terminal = (): TerminalForwarder => {
-    conn.terminal ??= new TerminalForwarder(deps.openPty(), (frame) => ws.send(frame))
+    conn.terminal ??= new TerminalForwarder(deps.openPty(), (frame) => send(ws, frame))
     return conn.terminal
   }
   const terminalFor = async (taskId: string): Promise<TerminalForwarder> => {
@@ -63,7 +67,7 @@ async function handle(
     const open = deps.openMachinePty
     let pending = conn.machineTerminals.get(alias)
     if (!pending) {
-      pending = open(alias).then((pty) => new TerminalForwarder(pty, (frame) => ws.send(frame)))
+      pending = open(alias).then((pty) => new TerminalForwarder(pty, (frame) => send(ws, frame)))
       pending.catch(() => conn.machineTerminals.delete(alias))
       conn.machineTerminals.set(alias, pending)
     }
@@ -105,8 +109,8 @@ async function handle(
     }
     case "tasks.subscribe": {
       const snapshot = await deps.feed.current()
-      conn.unsubscribeTasks ??= deps.feed.subscribe(taskPusher((frame) => ws.send(frame), a.patches === true))
-      conn.unsubscribeTabs ??= deps.tabs?.subscribe((taskIds) => ws.send(pushEvent("tabs", { taskIds }))) ?? null
+      conn.unsubscribeTasks ??= deps.feed.subscribe(taskPusher((frame) => send(ws, frame), a.patches === true))
+      conn.unsubscribeTabs ??= deps.tabs?.subscribe((taskIds) => send(ws, pushEvent("tabs", { taskIds }))) ?? null
       return snapshot
     }
     case "tasks.list":
@@ -282,10 +286,10 @@ async function handle(
       if (spec.destructive) logDestructive({ log: deps.log, who: conn.who }, req)
       const result = await spec.run(a, {
         api: deps.api,
-        progress: (line) => ws.send(pushEvent("op.progress", { id: req.id, line })),
+        progress: (line) => send(ws, pushEvent("op.progress", { id: req.id, line })),
         notify: (event, data) => {
           try {
-            ws.send(pushEvent(event, data))
+            send(ws, pushEvent(event, data))
           } catch {}
         },
       })
@@ -312,15 +316,15 @@ async function onMessage(
     req = parseRequest(raw, (op) => isCoreOp(op) || Object.hasOwn(area, op))
   } catch (err) {
     const e = err instanceof BridgeError ? err : new BridgeError("BAD_FRAME", String(err))
-    ws.send(responseError(requestIdOf(err), e.code, e.message))
+    send(ws, responseError(requestIdOf(err), e.code, e.message))
     return
   }
   try {
-    ws.send(responseOk(req.id, await handle(deps, localProxy, ws, req)))
+    send(ws, responseOk(req.id, await handle(deps, localProxy, ws, req)))
   } catch (err) {
     const code = err instanceof BridgeError ? err.code : "INTERNAL"
     const detail = err instanceof BridgeError ? err.detail : undefined
-    ws.send(responseError(req.id, code, err instanceof Error ? err.message : String(err), detail))
+    send(ws, responseError(req.id, code, err instanceof Error ? err.message : String(err), detail))
   }
 }
 
@@ -420,24 +424,25 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
         }
         const client = ws as ServerWebSocket<Conn>
         deps.sockets?.add(client)
-        client.data.unsubscribeNotices = deps.notices?.subscribe((n) => client.send(pushEvent("notice", n))) ?? null
-        client.data.unsubscribePrompts = deps.prompts?.subscribe((p) => client.send(pushEvent("prompt", p))) ?? null
-        client.data.unsubscribePanels = deps.panels?.subscribe((p) => client.send(pushEvent("panel", p))) ?? null
+        client.data.unsubscribeNotices = deps.notices?.subscribe((n) => send(client, pushEvent("notice", n))) ?? null
+        client.data.unsubscribePrompts = deps.prompts?.subscribe((p) => send(client, pushEvent("prompt", p))) ?? null
+        client.data.unsubscribePanels = deps.panels?.subscribe((p) => send(client, pushEvent("panel", p))) ?? null
         client.data.unsubscribeEngineEvents =
-          deps.engineEvents?.subscribe((e) => client.send(pushEvent("engine.event", e))) ?? null
+          deps.engineEvents?.subscribe((e) => send(client, pushEvent("engine.event", e))) ?? null
         if (deps.mods) {
-          client.send(pushEvent("mods", { panes: deps.mods.current() }))
-          client.data.unsubscribeMods = deps.mods.subscribe((panes) => client.send(pushEvent("mods", { panes })))
+          send(client, pushEvent("mods", { panes: deps.mods.current() }))
+          client.data.unsubscribeMods = deps.mods.subscribe((panes) => send(client, pushEvent("mods", { panes })))
         }
         if (deps.dispatches) {
           const now = deps.dispatches.current()
-          if (now) client.send(pushEvent("dispatch", now))
+          if (now) send(client, pushEvent("dispatch", now))
           client.data.unsubscribeDispatches = deps.dispatches.subscribe((snapshot) =>
-            client.send(pushEvent("dispatch", snapshot)),
+            send(client, pushEvent("dispatch", snapshot)),
           )
         }
       },
       maxPayloadLength: 8 * 1024 * 1024,
+      perMessageDeflate: deps.tokenInQuery !== true,
       message(ws, message) {
         if (isProxyWs(ws)) {
           localProxy.messageProxySocket(ws, message)
