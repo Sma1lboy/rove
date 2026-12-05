@@ -91,7 +91,7 @@ export async function ensureDaemonReachable(
     const deadline = Date.now() + SPAWN_LOCK_WAIT_MS
     while (Date.now() < deadline) {
       if (await testDaemonResponds(socketPath)) return socketPath
-      await new Promise((resolveTimer) => setTimeout(resolveTimer, 150))
+      await new Promise((resolveTimer) => setTimeout(resolveTimer, 50))
     }
     throw new Error(
       `rove: another process is starting the daemon but it never became reachable at ${socketPath}; check ${defaultDaemonLogPath()} or run \`rove doctor\``,
@@ -118,7 +118,7 @@ export async function ensureDaemonReachable(
     const deadline = Date.now() + 5000
     while (Date.now() < deadline) {
       if (await testDaemonResponds(socketPath)) return socketPath
-      await new Promise((resolveTimer) => setTimeout(resolveTimer, 100))
+      await new Promise((resolveTimer) => setTimeout(resolveTimer, 50))
     }
     throw new Error(
       `rove: daemon did not start (or stayed wedged) at ${socketPath}; check ${defaultDaemonLogPath()} or run \`rove doctor\``,
@@ -193,7 +193,7 @@ export async function restartDaemon(overrides: Partial<RestartDeps> = {}): Promi
       const by = Date.now() + ms
       while (Date.now() < by) {
         if (await deps.responds()) return true
-        await pause(100)
+        await pause(50)
       }
       return false
     }

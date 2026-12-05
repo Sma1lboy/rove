@@ -238,7 +238,7 @@ export async function ensurePtyHostReachable(): Promise<string> {
   const deadline = Date.now() + 5000
   while (Date.now() < deadline) {
     if (await testDaemonResponds(socketPath)) return socketPath
-    await new Promise((resolveTimer) => setTimeout(resolveTimer, 100))
+    await new Promise((resolveTimer) => setTimeout(resolveTimer, 50))
   }
   throw new Error(
     `rove: pty host did not start (or stayed wedged) at ${socketPath}; check ${defaultPtyHostLogPath()} or run \`rove doctor\``,
