@@ -1,7 +1,7 @@
 import { execFile, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join, relative, resolve, sep } from "node:path"
 import { promisify } from "node:util"
 
 const execFileAsync = promisify(execFile)
@@ -84,6 +84,18 @@ async function runGitAsync(root, args) {
   }
 }
 
+function diskEntry(abs, staged) {
+  let bytes
+  try {
+    bytes = readFileSync(abs)
+  } catch {
+    return "disk:missing"
+  }
+  const blob = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex")
+  if (staged?.startsWith(`blob:${blob}:`)) return staged
+  return `disk:${createHash("sha256").update(bytes).digest("hex")}`
+}
+
 function assembleTreeIndex(root, lsOut, diffOut, othersOut, opentuiDir, subHead, subStatus) {
   const entries = new Map()
   for (const rec of lsOut.split("\0")) {
@@ -102,7 +114,8 @@ function assembleTreeIndex(root, lsOut, diffOut, othersOut, opentuiDir, subHead,
   }
   for (const rel of dirty) {
     const abs = join(root, rel)
-    entries.set(rel, existsSync(abs) ? `disk:${sha256File(abs)}` : "deleted")
+    const staged = entries.get(rel)
+    entries.set(rel, existsSync(abs) ? diskEntry(abs, staged) : "deleted")
   }
   if (subHead !== null) {
     const subHash = createHash("sha256").update(subHead).update("\0").update(subStatus)
@@ -242,6 +255,7 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
       record: () => {},
       clear: () => {},
       typecheckPlan: (pkgs) => ({ missed: pkgs, keys: new Map() }),
+      recordTypecheck: () => {},
     }
   }
   const tree = precomputed?.tree ?? buildTreeIndex(root)
@@ -364,18 +378,76 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
     return null
   }
 
+  let treeMap = null
+  function programFiles(pkgName) {
+    const dir = dirByName.get(pkgName)
+    if (!dir) return null
+    try {
+      const ts = JSON.parse(readFileSync(join(root, "packages", dir, "tsconfig.json"), "utf8"))
+      const info = ts?.compilerOptions?.tsBuildInfoFile
+      if (!info) return null
+      const infoPath = resolve(root, "packages", dir, info)
+      const names = JSON.parse(readFileSync(infoPath, "utf8")).fileNames
+      if (!Array.isArray(names)) return null
+      const rels = names.map((n) => relative(root, resolve(dirname(infoPath), n)).split(sep).join("/"))
+      if (rels.some((rel) => rel.startsWith("../"))) return null
+      return rels.filter((rel) => !rel.split("/").includes("node_modules")).sort()
+    } catch {
+      return null
+    }
+  }
+
+  function programKey(pkgName, files) {
+    treeMap ??= new Map(tree)
+    const fileSet = new Set(files)
+    const dirs = new Set([`packages/${dirByName.get(pkgName)}/`])
+    for (const rel of files) {
+      const pkg = /^packages\/[^/]+\//.exec(rel)
+      dirs.add(pkg ? pkg[0] : `${dirname(rel)}/`)
+    }
+    const listed = (rel) => [...dirs].some((d) => rel.startsWith(d))
+    const config = /^packages\/[^/]+\/(package\.json|tsconfig[^/]*\.json)$/
+    const h = createHash("sha256")
+    h.update(`${envFp}\0typecheck-program\0${pkgName}\0`)
+    for (const rel of ["scripts/ensure-sdk.mjs", "__submodule__/vendor/opentui"]) h.update(`${rel}:${treeMap.get(rel)}\0`)
+    for (const [rel, val] of tree) {
+      if (fileSet.has(rel) || (config.test(rel) && listed(rel))) h.update(`${rel}:${val}\0`)
+      else if (listed(rel)) h.update(`${rel}\0`)
+    }
+    for (const rel of files) {
+      if (!treeMap.has(rel)) h.update(`${rel}:disk:${sha256File(join(root, rel))}\0`)
+    }
+    return h.digest("hex")
+  }
+
   function typecheckPlan(pkgs) {
     const keys = new Map()
     const missed = []
     for (const pkg of pkgs) {
-      const k = keyFor(`typecheck:${pkg}`, "typecheck-pkg", pkg)
-      keys.set(pkg, k)
-      if (!has(`typecheck:${pkg}`, k)) missed.push(pkg)
+      const name = `typecheck:${pkg}`
+      keys.set(pkg, keyFor(name, "typecheck-pkg", pkg))
+      let hit = has(name, keys.get(pkg))
+      if (!hit) {
+        try {
+          const data = JSON.parse(readFileSync(entryFile(name), "utf8"))
+          hit = data?.ok === true && Array.isArray(data.files) && data.key === programKey(pkg, data.files)
+        } catch {}
+      }
+      if (!hit) missed.push(pkg)
     }
     return { missed, keys }
   }
 
-  return { enabled: true, keyFor, has, record, clear, typecheckPlan }
+  function recordTypecheck(pkg, coarseKey, ok) {
+    const name = `typecheck:${pkg}`
+    const files = ok ? programFiles(pkg) : null
+    if (!files) return record(name, coarseKey, ok)
+    mkdirSync(cacheDir, { recursive: true })
+    const key = programKey(pkg, files)
+    writeFileSync(entryFile(name), `${JSON.stringify({ key, files, ok: true, passedAt: new Date().toISOString() })}\n`)
+  }
+
+  return { enabled: true, keyFor, has, record, clear, typecheckPlan, recordTypecheck }
 }
 
 export async function createPrePrCacheAsync(root, manifests, enabled, base = "main") {
