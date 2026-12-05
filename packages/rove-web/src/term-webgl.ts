@@ -1,4 +1,4 @@
-import { CanvasAddon } from "@xterm/addon-canvas"
+import type { CanvasAddon } from "@xterm/addon-canvas"
 import { WebglAddon } from "@xterm/addon-webgl"
 import type { FontWeight, Terminal } from "@xterm/xterm"
 import { record } from "./crash-log.ts"
@@ -59,27 +59,39 @@ export interface TerminalRenderer {
 export function loadTerminalRenderer(term: Terminal, refit: () => void): TerminalRenderer {
   let webgl: WebglAddon | null = null
   let canvas: CanvasAddon | null = null
+  let loadingCanvas = false
   let disposed = false
   const fallback = () => {
-    if (disposed) return
-    try {
-      const addon = new CanvasAddon()
-      const dispose = addon.dispose.bind(addon)
-      const core = (term as unknown as { _core?: { _store?: { _isDisposed?: boolean } } })._core
-      addon.dispose = () => {
-        if (!core?._store?._isDisposed) dispose()
-      }
-      term.loadAddon(addon)
-      canvas = addon
-      const layer = term.element?.querySelector("canvas.xterm-text-layer")
-      if (layer) watch(layer)
-    } catch (err) {
-      record("webgl", "canvas renderer failed, DOM renderer", String(err))
-      return
-    }
-    queueMicrotask(() => {
-      if (!disposed) refit()
-    })
+    if (disposed || canvas || loadingCanvas) return
+    loadingCanvas = true
+    void import("@xterm/addon-canvas").then(
+      ({ CanvasAddon }) => {
+        loadingCanvas = false
+        if (disposed || canvas) return
+        try {
+          const addon = new CanvasAddon()
+          const dispose = addon.dispose.bind(addon)
+          const core = (term as unknown as { _core?: { _store?: { _isDisposed?: boolean } } })._core
+          addon.dispose = () => {
+            if (!core?._store?._isDisposed) dispose()
+          }
+          term.loadAddon(addon)
+          canvas = addon
+          const layer = term.element?.querySelector("canvas.xterm-text-layer")
+          if (layer) watch(layer)
+        } catch (err) {
+          record("webgl", "canvas renderer failed, DOM renderer", String(err))
+          return
+        }
+        queueMicrotask(() => {
+          if (!disposed) refit()
+        })
+      },
+      (err) => {
+        loadingCanvas = false
+        record("webgl", "canvas renderer failed, DOM renderer", String(err))
+      },
+    )
   }
   const renderService = () =>
     (term as unknown as { _core?: { _renderService?: RenderServiceInternals } })._core?._renderService

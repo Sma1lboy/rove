@@ -7,19 +7,17 @@ import { daemonHealth, refreshRove } from "./daemon-health.tsx"
 import { MAC_DESKTOP } from "./desktop-browser.ts"
 import { focusOwner } from "./esc-interrupt.ts"
 import { t } from "./i18n/index.ts"
-import { InboxDialog } from "./inbox-view.tsx"
 import { openPage } from "./layout.ts"
+import { InboxDialog, openSettings } from "./lazy-views.tsx"
 import type { AppModel } from "./model.ts"
 import { moveMode, setMoveMode } from "./move-mode.ts"
-import { startNewTask } from "./new-session-view.tsx"
-import { openPalette } from "./palette-view.tsx"
 import { focusPane } from "./pane-focus.ts"
 import { launchPanel } from "./panel-state.ts"
 import { hud, hudPush } from "./prefix-state.ts"
 import { aimedTask } from "./rail-aim.ts"
-import { openSettings } from "./settings-view.tsx"
 import { isSplit } from "./split-model.ts"
 import { fixChecksFlow, openEditorFlow, syncBaseFlow } from "./task-flows.tsx"
+import { startNewTask } from "./ui.ts"
 import { dialog, toast } from "./ui.ts"
 import { defaultPrefixKeys, prefixKey, userKeys } from "./user-keys.ts"
 
@@ -46,7 +44,11 @@ export const ACTIONS: readonly PrefixAction[] = [
     live: () => daemonHealth.get().stale,
     run: (model) => refreshRove(model.client),
   },
-  { id: "palette.open", live: () => true, run: openPalette },
+  {
+    id: "palette.open",
+    live: () => true,
+    run: (model) => void import("./lazy-pages.tsx").then((m) => m.openPalette(model)),
+  },
   {
     id: "task.new.global",
     live: () => true,
