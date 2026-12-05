@@ -9,7 +9,7 @@ import {
   IconRepeat,
   type Icon as TablerIcon,
 } from "@tabler/icons-react"
-import { Suspense } from "react"
+import { Suspense, memo } from "react"
 import { t } from "./i18n/index.ts"
 import { openConnectors, openPage } from "./layout.ts"
 import {
@@ -96,7 +96,7 @@ export function usePageNav(
   ]
 }
 
-export function PageNav({ model }: { model: AppModel }) {
+export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
   const items = usePageNav(model)
   return (
     <div className={RAIL_NAV}>
@@ -110,7 +110,7 @@ export function PageNav({ model }: { model: AppModel }) {
       ))}
     </div>
   )
-}
+})
 
 export function PagesHost({ model, page: current }: { model: AppModel; page: PageId }) {
   const installed = useStore(model.installedMods)

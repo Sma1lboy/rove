@@ -3,9 +3,10 @@ import type {
   RailRowSlotData,
   ThemePackageManifest,
 } from "@sma1lboy/rove-core/theme/package/index.ts"
-import type { MouseEvent } from "react"
+import type { MouseEvent, ReactNode } from "react"
+import { memo } from "react"
 import type { RowStatus, TabRow, TaskRow } from "rove-bridge/protocol"
-import { t } from "./i18n/index.ts"
+import { t, useLocale } from "./i18n/index.ts"
 import { CloudMark } from "./machines-view.tsx"
 import { PrChip } from "./pr-chip.tsx"
 import type { Mode } from "./prefs-theme.ts"
@@ -13,7 +14,7 @@ import type { TreeGuide } from "./rail-blocks.ts"
 import type { DragProps, RowPlace } from "./rail-drag.ts"
 import { agentless, statusMark } from "./rail-glyphs.ts"
 import { stateOf } from "./rail-states.ts"
-import type { NavRow } from "./rail.ts"
+import type { NavRow, RowFold } from "./rail.ts"
 import { useRowTip } from "./row-tip.tsx"
 import { RowTokens } from "./row-tokens.tsx"
 import { StartsChip } from "./starts-chip.tsx"
@@ -34,7 +35,7 @@ import { CHIPS, ROW_TITLE_RAIL, ROW_TITLE_RUNNING, rowClass } from "./ui/row.ts"
 import { StatusGlyph } from "./ui/status-orb.tsx"
 import { type SwipeAction, SwipeRow } from "./ui/swipe-row.tsx"
 
-export function RailRow(props: {
+export interface RailRowProps {
   row: Exclude<NavRow, { kind: "pane" | "round" }>
   guides?: readonly TreeGuide[]
   repo?: string
@@ -57,10 +58,102 @@ export function RailRow(props: {
   rollup?: RowStatus | undefined
   onToggleFold: () => void
   swipe?: { left: SwipeAction; right: SwipeAction }
+}
+
+function sameFold(a: RowFold | undefined, b: RowFold | undefined): boolean {
+  if (a === b) return true
+  if (!a || !b) return false
+  return (
+    a.count === b.count &&
+    a.collapsed === b.collapsed &&
+    a.descendantIds.length === b.descendantIds.length &&
+    a.descendantIds.every((id, i) => id === b.descendantIds[i])
+  )
+}
+
+function sameNavRow(a: RailRowProps["row"], b: RailRowProps["row"]): boolean {
+  if (a === b) return true
+  if (a.kind !== b.kind || a.id !== b.id || a.machine !== b.machine) return false
+  if (a.kind === "task" && b.kind === "task") {
+    return (
+      a.task === b.task &&
+      a.depth === b.depth &&
+      a.attempt === b.attempt &&
+      a.level === b.level &&
+      sameFold(a.fold, b.fold)
+    )
+  }
+  if (a.kind === "project" && b.kind === "project") {
+    return a.label === b.label && a.repo === b.repo && a.noProject === b.noProject
+  }
+  if (a.kind === "state" && b.kind === "state") {
+    return a.label === b.label && a.parent === b.parent
+  }
+  return false
+}
+
+function sameList<T>(a: readonly T[] | undefined, b: readonly T[] | undefined): boolean {
+  if (a === b) return true
+  if (!a || !b || a.length !== b.length) return false
+  return a.every((item, i) => item === b[i])
+}
+
+function samePlace(a: RowPlace, b: RowPlace): boolean {
+  return (
+    a["data-row"] === b["data-row"] &&
+    a["data-lifted"] === b["data-lifted"] &&
+    a.style?.transform === b.style?.transform
+  )
+}
+
+export function sameRailRowProps(a: RailRowProps, b: RailRowProps): boolean {
+  return (
+    a.selected === b.selected &&
+    a.cursor === b.cursor &&
+    a.moving === b.moving &&
+    a.stale === b.stale &&
+    a.dragging === b.dragging &&
+    a.collapsed === b.collapsed &&
+    a.count === b.count &&
+    a.cloud === b.cloud &&
+    a.repo === b.repo &&
+    a.tabs === b.tabs &&
+    a.engineIcon === b.engineIcon &&
+    (a.rollup === b.rollup || (a.rollup?.kind === b.rollup?.kind && a.rollup?.since === b.rollup?.since)) &&
+    a.drag === b.drag &&
+    a.onNewTask === b.onNewTask &&
+    a.onClick === b.onClick &&
+    a.onMenu === b.onMenu &&
+    a.onToggleFold === b.onToggleFold &&
+    (a.swipe === b.swipe ||
+      (a.swipe !== undefined &&
+        b.swipe !== undefined &&
+        a.swipe.left.label === b.swipe.left.label &&
+        a.swipe.right.label === b.swipe.right.label)) &&
+    samePlace(a.place, b.place) &&
+    sameList(a.guides, b.guides) &&
+    sameList(a.prTasks, b.prTasks) &&
+    sameNavRow(a.row, b.row)
+  )
+}
+
+function RailRowThemedSlot({
+  props,
+  manifest,
+  fallback,
+}: {
+  props: RailRowProps
+  manifest: ThemePackageManifest
+  fallback: ReactNode
 }) {
+  const mode = useMode()
+  return <ThemeSlot slot="rail.row" data={rowSlotData(props, manifest, mode)} fallback={fallback} />
+}
+
+function RailRowInner(props: RailRowProps) {
+  useLocale()
   const { row } = props
   const pack = useActiveThemePackage()
-  const mode = useMode()
   const tip = useRowTip(row.kind === "task" ? row.task.label : "", props.cursor && row.kind === "task")
   const cursor = props.cursor ? RAIL_CURSOR : ""
   if (row.kind === "project" || row.kind === "state") {
@@ -89,6 +182,7 @@ export function RailRow(props: {
         />
       </h2>
     )
+    if (!pack?.manifest.slots?.["rail.groupHeader"]) return head
     return <ThemeSlot slot="rail.groupHeader" data={groupSlotData(props)} fallback={head} />
   }
   const task = row.task
@@ -172,10 +266,13 @@ export function RailRow(props: {
   ) : (
     button
   )
-  return <ThemeSlot slot="rail.row" data={rowSlotData(props, pack?.manifest, mode)} fallback={rowNode} />
+  if (!pack?.manifest.slots?.["rail.row"]) return rowNode
+  return <RailRowThemedSlot props={props} manifest={pack.manifest} fallback={rowNode} />
 }
 
-type RowProps = Parameters<typeof RailRow>[0]
+export const RailRow = memo(RailRowInner, sameRailRowProps)
+
+type RowProps = RailRowProps
 
 export function groupSlotData(props: RowProps): RailGroupHeaderSlotData {
   const row = props.row as Extract<NavRow, { kind: "project" | "state" }>

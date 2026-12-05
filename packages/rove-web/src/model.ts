@@ -296,7 +296,11 @@ export class AppModel {
       else payload = next
     }
     const before = [...(this.tasks.get()?.tasks ?? []), ...this.remote.get()]
-    this.remote.set(payload.tasks.filter((task) => task.machine))
+    const nextRemote = payload.tasks.filter((task) => task.machine)
+    const prevRemote = this.remote.get()
+    if (nextRemote.length !== prevRemote.length || nextRemote.some((task, i) => task !== prevRemote[i])) {
+      this.remote.set(nextRemote)
+    }
     this.tasks.set({ ...payload, tasks: payload.tasks.filter((task) => !task.machine) })
     if (selectedLeft(before, payload.tasks, this.selection.get().taskId)) this.leaveForNewTask()
     if (this.pendingSelect && payload.tasks.some((task) => task.id === this.pendingSelect)) {
@@ -347,6 +351,7 @@ export class AppModel {
   }
 
   private async refreshTabs(taskIds: readonly string[]): Promise<void> {
+    const batched: [string, number, readonly TabRow[]][] = []
     await Promise.all(
       taskIds.map(async (taskId) => {
         const read = (this.tabReads.get(taskId) ?? 0) + 1
@@ -358,10 +363,27 @@ export class AppModel {
           return
         }
         if (this.tabReads.get(taskId) !== read) return
-        this.tabs.set({ ...this.tabs.get(), [taskId]: tabs })
-        this.reselectIfClosed(taskId)
+        if (taskIds.length === 1 || this.selection.get().taskId === taskId) {
+          this.tabs.set({ ...this.tabs.get(), [taskId]: tabs })
+          this.reselectIfClosed(taskId)
+        } else {
+          batched.push([taskId, read, tabs])
+        }
       }),
     )
+    if (batched.length > 0) {
+      const next = { ...this.tabs.get() }
+      const applied: string[] = []
+      for (const [taskId, read, tabs] of batched) {
+        if (this.tabReads.get(taskId) !== read) continue
+        next[taskId] = tabs
+        applied.push(taskId)
+      }
+      if (applied.length > 0) {
+        this.tabs.set(next)
+        for (const taskId of applied) this.reselectIfClosed(taskId)
+      }
+    }
     if (!this.tabsSettled.get()) this.tabsSettled.set(true)
   }
 

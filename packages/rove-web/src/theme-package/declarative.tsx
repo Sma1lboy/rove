@@ -30,7 +30,13 @@ import {
 } from "../ui/theme-package.ts"
 import { SlotErrorBoundary } from "./boundaries.tsx"
 import { SessionTerminal, hostModel } from "./host-controls.tsx"
-import { type ThemeSlotComponentProps, themeTokensStore, useActiveThemePackage, useThemePackages } from "./runtime.ts"
+import {
+  type ThemePackageSummary,
+  type ThemeSlotComponentProps,
+  themeTokensStore,
+  useActiveThemePackage,
+  useThemePackages,
+} from "./runtime.ts"
 import { slotDataKinds, useSlotExtras } from "./slot-extras.ts"
 
 const SPACE_PX = [0, 4, 8, 14] as const
@@ -278,6 +284,8 @@ function renderDeclarativeSlot<K extends ThemeSlotId>(
   return defaultNode
 }
 
+const EMPTY_EXTRAS: SlotExtras = {}
+
 export function ThemeSlot<K extends ThemeSlotId>({
   slot,
   data,
@@ -287,16 +295,30 @@ export function ThemeSlot<K extends ThemeSlotId>({
   readonly data: SlotDataMap[K]
   readonly fallback: ReactNode
 }): ReactNode {
-  const state = useThemePackages()
   const pack = useActiveThemePackage()
+  const spec = pack?.manifest.slots?.[slot]
+  if (!pack || !spec) return fallback
+  if (spec.hidden) return null
+  return <ActiveThemeSlot pack={pack} spec={spec} slot={slot} data={data} fallback={fallback} />
+}
+
+function ActiveThemeSlot<K extends ThemeSlotId>({
+  pack,
+  spec,
+  slot,
+  data,
+  fallback,
+}: {
+  readonly pack: ThemePackageSummary
+  readonly spec: ThemeSlotSpec
+  readonly slot: K
+  readonly data: SlotDataMap[K]
+  readonly fallback: ReactNode
+}): ReactNode {
+  const state = useThemePackages()
   const mode = useMode()
   const locale = useLocale()
   const tokens = useStore(themeTokensStore)
-
-  if (!pack) return fallback
-  const spec = pack.manifest.slots?.[slot]
-  if (!spec) return fallback
-  if (spec.hidden) return null
 
   const CustomComp = state.slotComponents[slot] as React.ComponentType<ThemeSlotComponentProps<K>> | undefined
   const boundaryKey = `${pack.id}:${pack.fingerprint}:${slot}`
@@ -348,15 +370,34 @@ function WithExtras<K extends ThemeSlotId>({
   )
 }
 
+function ActiveSlotExtrasProvider({
+  model,
+  pack,
+  kinds,
+  children,
+}: {
+  readonly model: AppModel
+  readonly pack: ThemePackageSummary
+  readonly kinds: readonly SlotDataKind[]
+  readonly children: ReactNode
+}) {
+  const mode = useMode()
+  const extras = useSlotExtras(model, kinds, pack.manifest, mode)
+  return <SlotExtrasContext value={extras}>{children}</SlotExtrasContext>
+}
+
 export function SlotExtrasProvider({ model, children }: { readonly model: AppModel; readonly children: ReactNode }) {
   const pack = useActiveThemePackage()
-  const mode = useMode()
-  const slots = Object.keys(pack?.manifest.slots ?? {})
-  const kinds = [...new Set(slots.flatMap((slot) => slotDataKinds(pack?.manifest, slot)))]
-  const extras = useSlotExtras(model, kinds, pack?.manifest, mode)
   useEffect(() => {
     hostModel.set(model)
     return () => hostModel.set(null)
   }, [model])
-  return <SlotExtrasContext value={extras}>{children}</SlotExtrasContext>
+  const slots = pack?.manifest.slots
+  const kinds = slots ? [...new Set(Object.keys(slots).flatMap((slot) => slotDataKinds(pack.manifest, slot)))] : []
+  if (!pack || kinds.length === 0) return <SlotExtrasContext value={EMPTY_EXTRAS}>{children}</SlotExtrasContext>
+  return (
+    <ActiveSlotExtrasProvider model={model} pack={pack} kinds={kinds}>
+      {children}
+    </ActiveSlotExtrasProvider>
+  )
 }

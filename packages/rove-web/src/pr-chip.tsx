@@ -165,15 +165,17 @@ function PrChipSheet({ entries, lead }: { entries: readonly Entry[]; lead: PrMar
 }
 
 export function PrChip({ tasks, onOpen, sheet }: { tasks: readonly TaskRow[]; onOpen?: () => void; sheet?: boolean }) {
-  if (sheet) {
-    const entries = prEntries(tasks)
-    const lead = leadPrMark(entries.map((entry) => entry.mark))
-    return lead ? <PrChipSheet entries={entries} lead={lead} /> : null
-  }
-  return <PrChipCard tasks={tasks} onOpen={onOpen} />
+  const entries = prEntries(tasks)
+  const lead = leadPrMark(entries.map((entry) => entry.mark))
+  if (!lead) return null
+  return sheet ? (
+    <PrChipSheet entries={entries} lead={lead} />
+  ) : (
+    <PrChipCard entries={entries} lead={lead} onOpen={onOpen} />
+  )
 }
 
-function PrChipCard({ tasks, onOpen }: { tasks: readonly TaskRow[]; onOpen?: () => void }) {
+function PrChipCard({ entries, lead, onOpen }: { entries: readonly Entry[]; lead: PrMark; onOpen?: () => void }) {
   const [at, setAt] = useState<DOMRect | null>(null)
   const [closing, setClosing] = useState(false)
   const chip = useRef<HTMLSpanElement>(null)
@@ -219,9 +221,6 @@ function PrChipCard({ tasks, onOpen }: { tasks: readonly TaskRow[]; onOpen?: () 
     },
     [],
   )
-  const entries = prEntries(tasks)
-  const lead = leadPrMark(entries.map((entry) => entry.mark))
-  if (!lead) return null
   const label = chipLabel(entries, lead)
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the tap is touch-only; keys go to the row's button

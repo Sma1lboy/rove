@@ -1,5 +1,5 @@
 import { IconChevronLeft, IconChevronRight, IconLayoutSidebar, IconTerminal2 } from "@tabler/icons-react"
-import { type PointerEvent, useRef, useState } from "react"
+import { type PointerEvent, memo, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { tasksText, workspaceText } from "./keymap-text.ts"
@@ -12,7 +12,7 @@ import { showPanel } from "./panel-state.ts"
 import { ICONS } from "./panel-tabs.tsx"
 import { needsPerson } from "./rail-glyphs.ts"
 import { clampRailWidth, peekRail, railFolded, railPeek, railWidth } from "./rail-layout.ts"
-import { useStore } from "./store.ts"
+import { useSelector, useStore } from "./store.ts"
 import { dragLayout } from "./ui.ts"
 import { Mark } from "./ui/glyph.tsx"
 import { GlassButton } from "./ui/nav-button.tsx"
@@ -73,14 +73,14 @@ export function RailGrip({ rail }: { rail: React.RefObject<HTMLElement | null> }
   )
 }
 
-export function RailBar({ model, hidden = false }: { model: AppModel; hidden?: boolean }) {
+export const RailBar = memo(function RailBar({ model, hidden = false }: { model: AppModel; hidden?: boolean }) {
   useLocale()
   const nav = useStore(navState)
   const folded = useStore(railFolded)
-  const payload = useStore(model.tasks)
+  const hasWaiting = useSelector(model.tasks, (payload) => (payload?.tasks ?? []).some(needsPerson))
   const live = (place: NavPlace) => isLive(model, place)
   const fold = folded ? t("layout.railUnfold") : t("layout.railFold")
-  const waiting = folded && (payload?.tasks ?? []).some(needsPerson)
+  const waiting = folded && hasWaiting
   useMacToolbar(
     folded,
     waiting,
@@ -128,7 +128,7 @@ export function RailBar({ model, hidden = false }: { model: AppModel; hidden?: b
       </button>
     </div>
   )
-}
+})
 
 export const VIEWS = ["terminal", ...LAUNCHED_KINDS] as const
 export const viewName = (id: NarrowView): string => (id === "terminal" ? t("layout.narrowTerminal") : t(`panel.${id}`))

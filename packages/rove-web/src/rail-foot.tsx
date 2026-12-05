@@ -1,4 +1,5 @@
 import { IconSettings } from "@tabler/icons-react"
+import { memo } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { newTaskMode } from "./new-session-draft.ts"
@@ -14,7 +15,7 @@ import { ICON_BUTTON_DOT } from "./ui/panel.ts"
 import { usePhoneBar } from "./ui/phone.tsx"
 import { UsageChips } from "./usage-view.tsx"
 
-export function RailFoot({
+export const RailFoot = memo(function RailFoot({
   model,
   narrow,
   onSettings,
@@ -82,4 +83,4 @@ export function RailFoot({
       fallback={defaultFoot}
     />
   )
-}
+})
