@@ -1,6 +1,6 @@
 import { createCipheriv, createECDH, createPrivateKey, hkdfSync, randomBytes, sign } from "node:crypto"
 
-export interface PushKeys {
+interface PushKeys {
   readonly p256dh: string
   readonly auth: string
 }

@@ -70,7 +70,7 @@ function checksOf(raw: RawPr): Checks | undefined {
   return undefined
 }
 
-export function parseQueue(stdout: string): RawPr[] | null {
+function parseQueue(stdout: string): RawPr[] | null {
   let parsed: unknown
   try {
     parsed = JSON.parse(stdout)

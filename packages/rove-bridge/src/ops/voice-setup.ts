@@ -12,13 +12,13 @@ const LOCAL_BYTES = 3.5 * 1024 ** 3
 const SPAWN_GAP_MS = 30_000
 const TEXT_MAX = 300
 
-export function voiceCodeDir(): string | null {
+function voiceCodeDir(): string | null {
   const here = fileURLToPath(import.meta.url)
   const candidates = [resolve(here, "../../../../../scripts/voice"), resolve(here, "../../voice")]
   return candidates.find((dir) => existsSync(join(dir, "asr_server.py"))) ?? null
 }
 
-export function findUv(): string | null {
+function findUv(): string | null {
   const dirs = [
     ...(process.env.PATH ?? "").split(delimiter),
     join(homedir(), ".local/bin"),
@@ -49,9 +49,9 @@ function alive(pid: number | undefined): boolean {
   }
 }
 
-export type VoiceBackend = "off" | "local" | "cloud"
+type VoiceBackend = "off" | "local" | "cloud"
 
-export interface VoiceConfig {
+interface VoiceConfig {
   readonly backend?: VoiceBackend
   readonly cloudSaved?: { readonly baseURL?: string; readonly model?: string }
   readonly model?: string
@@ -75,14 +75,14 @@ export function writeConfig(config: VoiceConfig): void {
   chmodSync(configPath(), 0o600)
 }
 
-export type InstallPhase = "idle" | "running" | "done" | "failed"
+type InstallPhase = "idle" | "running" | "done" | "failed"
 
-export interface InstallState {
+interface InstallState {
   readonly phase: InstallPhase
   readonly line: string | null
 }
 
-export function installState(): InstallState {
+function installState(): InstallState {
   const job = readJson<{ pid?: number }>(join(voiceDir(), "install.json"))
   if (!job) return { phase: "idle", line: null }
   let log = ""
@@ -100,7 +100,7 @@ export function installState(): InstallState {
   return { phase: "failed", line: last ?? "the install stopped before it finished" }
 }
 
-export interface VoiceSetup {
+interface VoiceSetup {
   readonly localSupported: boolean
   readonly uv: boolean
   readonly freeBytes: number | null
@@ -120,7 +120,7 @@ function freeBytes(): number | null {
   }
 }
 
-export function voiceSetup(): VoiceSetup {
+function voiceSetup(): VoiceSetup {
   const config = readConfig()
   const localSupported = platform() === "darwin" && arch() === "arm64"
   const uv = findUv() !== null
@@ -177,7 +177,7 @@ function detached(command: string, args: readonly string[], log: string): number
 
 let lastSpawn = 0
 
-export function startSidecar(force = false): boolean {
+function startSidecar(force = false): boolean {
   const code = voiceCodeDir()
   const uv = findUv()
   if (!code || !uv || !existsSync(venvDir())) return false

@@ -13,7 +13,7 @@ import {
   writePassword,
 } from "./web-password.ts"
 
-export const SIGN_IN_MODES = ["open", "password", "token"] as const
+const SIGN_IN_MODES = ["open", "password", "token"] as const
 export type SignInMode = (typeof SIGN_IN_MODES)[number]
 
 export interface SignIn {

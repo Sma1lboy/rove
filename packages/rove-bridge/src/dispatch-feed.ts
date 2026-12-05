@@ -1,6 +1,6 @@
 import type { DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/dispatch-ledger"
 
-export interface DispatchClient {
+interface DispatchClient {
   request(name: "dispatch.list"): Promise<unknown>
   on(name: "dispatch.snapshot", handler: (frame: { payload: unknown }) => void): () => void
 }

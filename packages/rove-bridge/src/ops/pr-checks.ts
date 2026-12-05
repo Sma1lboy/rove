@@ -21,8 +21,8 @@ const MAX_CHECKS = 60
 const CHECKS_TTL_MS = 30_000
 const LOG_TTL_MS = 60_000
 const MAX_CACHED = 24
-export const LOG_LINES = 40
-export const LOG_CHARS = 4000
+const LOG_LINES = 40
+const LOG_CHARS = 4000
 const RUN_ID = /^\d{1,15}$/
 const RANK: Record<CheckState, number> = { fail: 0, pending: 1, pass: 2, skipped: 3 }
 
@@ -59,7 +59,7 @@ function timeOf(entry: unknown, key: string): number | null {
   return Number.isFinite(at) && at > 0 ? at : null
 }
 
-export function checkRows(rollup: readonly unknown[]): CheckRow[] {
+function checkRows(rollup: readonly unknown[]): CheckRow[] {
   const rows = rollup.map((entry, i): CheckRow & { i: number } => {
     const url = field(entry, "detailsUrl") || field(entry, "targetUrl")
     const startedAt = timeOf(entry, "startedAt")

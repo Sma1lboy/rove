@@ -1,7 +1,7 @@
 export const FLOW_HIGH = 1_000_000
 const STALL_MS = 3000
 
-export interface FlowIo {
+interface FlowIo {
   forward(stream: string, data: string): void
   reset(stream: string, replay: string): void
   peek(stream: string): Promise<{ readonly offset: number; readonly data: string }>

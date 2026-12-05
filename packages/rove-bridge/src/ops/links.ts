@@ -12,12 +12,12 @@ const TITLE_MAX = 200
 const MAX_HOPS = 5
 const BODYLESS = new Set([204, 205, 304])
 
-export interface PublicFetchInit {
+interface PublicFetchInit {
   readonly signal?: AbortSignal
   readonly headers?: Record<string, string>
 }
 
-export interface PublicFetchDeps {
+interface PublicFetchDeps {
   readonly resolve: (host: string) => Promise<readonly string[]>
   readonly request: (url: URL, init: PublicFetchInit, addresses: readonly string[]) => Promise<Response>
 }
@@ -79,7 +79,7 @@ export async function publicFetch(
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " }
 
-export function decodeEntities(text: string): string {
+function decodeEntities(text: string): string {
   return text.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (whole, code: string) => {
     if (code[0] !== "#") return ENTITIES[code.toLowerCase()] ?? whole
     const n = code[1] === "x" || code[1] === "X" ? Number.parseInt(code.slice(2), 16) : Number(code.slice(1))

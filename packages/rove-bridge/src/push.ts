@@ -29,7 +29,7 @@ const MAX_SUBSCRIPTIONS = 32
 export const sharedCredential = (token: string): Credential =>
   `token:${createHash("sha256").update(token).digest("hex").slice(0, 32)}`
 
-export interface PushHubDeps {
+interface PushHubDeps {
   readonly path: string
   readonly feed: { subscribe(listener: (payload: TasksPayload) => void): () => void }
   readonly crossTask: () => boolean

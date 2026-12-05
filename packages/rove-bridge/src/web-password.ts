@@ -2,7 +2,7 @@ import { randomBytes, scrypt, timingSafeEqual } from "node:crypto"
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 
-export interface PasswordRecord {
+interface PasswordRecord {
   readonly algo: "scrypt"
   readonly N: number
   readonly r: number
@@ -73,9 +73,9 @@ export function clearPassword(path: string): boolean {
   return true
 }
 
-export const IP_FAILURE_LIMIT = 5
+const IP_FAILURE_LIMIT = 5
 export const IP_LOCK_MS = 15 * 60_000
-export const GLOBAL_FAILURE_LIMIT = 20
+const GLOBAL_FAILURE_LIMIT = 20
 export const GLOBAL_WINDOW_MS = 24 * 60 * 60_000
 
 interface IpRecord {

@@ -17,7 +17,7 @@ import { flag } from "./args.ts"
 import { attempt, machineOf } from "./machine-outcome.ts"
 import type { OpTable } from "./types.ts"
 
-export interface MachineRepo {
+interface MachineRepo {
   readonly id: string
   readonly primary: string | null
   readonly checkouts: readonly string[]
@@ -39,7 +39,7 @@ function repoRows(raw: unknown): MachineRepo[] {
   )
 }
 
-export interface MachineEngine {
+interface MachineEngine {
   readonly id: string
   readonly name?: string
   readonly installed?: boolean

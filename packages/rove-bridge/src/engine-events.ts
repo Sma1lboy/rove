@@ -1,6 +1,6 @@
 import type { EngineEventPayload } from "@sma1lboy/rove-daemon/daemon/channels"
 
-export type EngineEventPush = EngineEventPayload
+type EngineEventPush = EngineEventPayload
 
 export class EngineEventFeed {
   private readonly listeners = new Set<(event: EngineEventPush) => void>()

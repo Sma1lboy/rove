@@ -1,4 +1,4 @@
-export const STALE_PROMPT_MS = 600_000
+const STALE_PROMPT_MS = 600_000
 
 export interface Prompt {
   readonly promptId: string

@@ -23,7 +23,7 @@ import type { OpTable } from "./types.ts"
 const VERSION = /^\d+\.\d+\.\d+$/
 const LOCALES = ["en", "zh"] as const
 
-export interface UpdateDeps {
+interface UpdateDeps {
   readonly current: string
   readonly check: (force: boolean, channel: ReleaseChannel | null) => Promise<UpdateInfo | null>
   readonly notesRange: (

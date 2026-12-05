@@ -1,4 +1,4 @@
-export type Preset = "none" | "tailscale" | "cf" | "relay"
+type Preset = "none" | "tailscale" | "cf" | "relay"
 
 export interface CloudflareAccess {
   readonly teamDomain: string
@@ -41,11 +41,11 @@ export interface TailscaleInfo {
   readonly dnsName: string | null
 }
 
-export const DEFAULT_BRIDGE_PORT = 7878
+const DEFAULT_BRIDGE_PORT = 7878
 
 export const DEFAULT_RELAY_SERVER = "https://relay.sma1lboy.me"
 
-export const BRIDGE_USAGE = `usage: rove-bridge [--preset tailscale|cf|relay] [--host <addr>]... [--port <n>]
+const BRIDGE_USAGE = `usage: rove-bridge [--preset tailscale|cf|relay] [--host <addr>]... [--port <n>]
                   [--public-host <name>] [--cf-team <team>] [--cf-aud <aud>]
                   [--relay-server <url>] [--rotate-relay] [--relay-shell <dir>]
                   [--rotate-token] [--no-qr] [--device <name>]
@@ -92,7 +92,7 @@ export const BRIDGE_USAGE = `usage: rove-bridge [--preset tailscale|cf|relay] [-
   computer's own browser needs nothing; a plain local run's default), "password"
   (the default once --set-password ran) or "token" (the printed link only).`
 
-export function teamDomainOf(team: string): string {
+function teamDomainOf(team: string): string {
   const bare = team
     .trim()
     .replace(/^https?:\/\//, "")

@@ -10,7 +10,7 @@ interface Target {
   readonly agentKey: string
 }
 
-export function agentSocketUrl(target: Target): string {
+function agentSocketUrl(target: Target): string {
   const url = new URL("/inbox-agent", target.server)
   url.protocol = url.protocol === "http:" ? "ws:" : "wss:"
   url.searchParams.set("key", target.agentKey)

@@ -212,7 +212,7 @@ function fetchPullHead(
 
 const SHORTHAND = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/
 
-export async function githubCloneUrl(shorthand: string): Promise<string> {
+async function githubCloneUrl(shorthand: string): Promise<string> {
   const name = shorthand.replace(/\.git$/i, "")
   const protocol = await taskOpDeps.gh(["config", "get", "git_protocol"], 3000)
   return protocol.ok && protocol.stdout.trim() === "ssh"
@@ -220,7 +220,7 @@ export async function githubCloneUrl(shorthand: string): Promise<string> {
     : `https://github.com/${name}.git`
 }
 
-export interface CloneTarget {
+interface CloneTarget {
   readonly url: string
   readonly dir: string
   readonly ready: boolean

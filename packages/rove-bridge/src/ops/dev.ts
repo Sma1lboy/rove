@@ -6,7 +6,7 @@ import { restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process"
 import { BridgeError } from "../protocol.ts"
 import type { OpTable } from "./types.ts"
 
-export interface DevDeps {
+interface DevDeps {
   readonly installHooks: () => Promise<void>
   readonly uninstallHooks: () => Promise<void>
   readonly resetState: () => void

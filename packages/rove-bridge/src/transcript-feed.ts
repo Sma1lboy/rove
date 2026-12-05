@@ -13,7 +13,7 @@ const DEFAULT_DEBOUNCE_MS = 60
 const WATCH_DEBOUNCE_MS = 80
 const PAGE_LIMIT = 50
 
-export interface TranscriptReadArgs {
+interface TranscriptReadArgs {
   readonly taskId: string
   readonly tab?: string
   readonly cursor?: string
@@ -21,7 +21,7 @@ export interface TranscriptReadArgs {
   readonly limit?: number
 }
 
-export interface TranscriptReadResult {
+interface TranscriptReadResult {
   readonly source?: "history" | "terminal"
   readonly history?: {
     readonly sessionId?: string
@@ -36,7 +36,7 @@ export interface TranscriptReadResult {
   readonly olderCursor?: string | null
 }
 
-export interface TranscriptFeedDeps {
+interface TranscriptFeedDeps {
   readonly readOutput: (args: TranscriptReadArgs) => Promise<TranscriptReadResult>
   readonly resolveWatchPath?: (taskId: string, tab?: string) => Promise<string | null>
   readonly watchFile?: (filePath: string, onChange: () => void) => () => void

@@ -125,7 +125,7 @@ function machineOf(task: SerializedTask): { machine?: MachineTag } {
   return { machine: { id: origin.machineId, label: origin.hostLabel, ...(origin.stale ? { stale: true } : {}) } }
 }
 
-export interface RowStatusInput {
+interface RowStatusInput {
   readonly tasks: Readonly<Record<string, TaskStatus>>
   readonly liveness: boolean
 }
