@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { TextAttributes } from "@opentui/core"
+import { attachmentLabel } from "@sma1lboy/rove-core/lib/attachments.ts"
 import { DEFAULT_BASE_REF } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import { type DialogTab, splitRepoRow } from "../../../tui/component/new-task-dialog/state"
 import { effortLabel } from "../../../tui/lib/effort-glyph"
@@ -175,6 +176,21 @@ export function NewTaskDialogView(props: NewTaskDialogProps) {
               onInput={(v: string) => vm.setPrompt(v)}
               onSubmit={() => vm.commitExisting()}
             />
+            {vm.attachments.length > 0 ? (
+              <box flexDirection="row" columnGap={2} flexWrap="wrap" flexShrink={0}>
+                {vm.attachments.map((path, i) => (
+                  <text
+                    key={path}
+                    fg={theme.primary}
+                    wrapMode="none"
+                    flexShrink={0}
+                    onMouseUp={() => vm.removeAttachment(path)}
+                  >
+                    {attachmentLabel(path, i)}
+                  </text>
+                ))}
+              </box>
+            ) : null}
             <box height={2} flexShrink={0} />
             {create}
           </DialogField>

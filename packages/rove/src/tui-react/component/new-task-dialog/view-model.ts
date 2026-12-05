@@ -1,6 +1,12 @@
+import { usePaste } from "@opentui/react"
 import { AUTO_ROUTING_TIERS, readAutoRoutingTable } from "@sma1lboy/rove-core/engine/auto-routing.ts"
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
+import {
+  appendAttachmentRefs,
+  asAttachmentPaths,
+  captureClipboardAttachment,
+} from "@sma1lboy/rove-core/lib/attachments.ts"
 import { type VendorId, nextVendorWithin, prevVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
 import { DEFAULT_BASE_REF, validateRepoPath } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
@@ -67,6 +73,24 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
 
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [prompt, setPrompt] = useState("")
+  const [attachments, setAttachments] = useState<readonly string[]>([])
+  const addAttachments = (paths: readonly string[]) =>
+    setAttachments((prev) => [...prev, ...paths.filter((p) => !prev.includes(p))])
+  const firstMessage = appendAttachmentRefs(prompt.trim(), attachments).trim()
+
+  usePaste((event: { bytes: Uint8Array; preventDefault: () => void }) => {
+    if (!active || field !== "prompt") return
+    const paths = asAttachmentPaths(new TextDecoder().decode(event.bytes))
+    if (!paths) return
+    event.preventDefault()
+    addAttachments(paths)
+  })
+
+  function pasteAttachment(): void {
+    void captureClipboardAttachment().then((path) => {
+      if (path) addAttachments([path])
+    })
+  }
 
   const pickerRows = pickerVisibleRows(useTerminalSize().height)
   const modelField = useModelField({
@@ -136,7 +160,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
   function commitExisting(): void {
     const model = modelVisible ? modelField.value.trim() : ""
     if (noFolder) {
-      const firstMessage = prompt.trim()
       props.onSubmit({
         mode: "scratch",
         vendor,
@@ -159,7 +182,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
       return
     }
     const b = branch.baseRef.trim() || DEFAULT_BASE_REF
-    const firstMessage = prompt.trim()
     props.onSubmit({
       repo: r,
       baseRef: b,
@@ -326,6 +348,12 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
       { key: "ctrl+]", cmd: () => switchToTab(nextDialogTab(tab)) },
       { key: "ctrl+[", cmd: () => switchToTab(prevDialogTab(tab)) },
       { key: "ctrl+e", cmd: () => cycleEngine(1) },
+      ...(field === "prompt"
+        ? [
+            { key: "ctrl+v" as const, cmd: pasteAttachment },
+            { key: "ctrl+x" as const, cmd: () => setAttachments((prev) => prev.slice(0, -1)) },
+          ]
+        : []),
       { key: "up", cmd: () => moveCursor(-1) },
       { key: "down", cmd: () => moveCursor(1) },
       ...(field === "tabs" || field === "tier" || field === "engine" || field === "effort" || field === "intent"
@@ -363,6 +391,8 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     setEffort: setEffortPick,
     prompt,
     setPrompt: (v: string) => setPrompt(stripNewlines(v)),
+    attachments,
+    removeAttachment: (path: string) => setAttachments((prev) => prev.filter((p) => p !== path)),
     modelVisible,
     modelField,
     tierVisible: tierTable !== null,
