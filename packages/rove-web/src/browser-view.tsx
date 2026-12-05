@@ -1,9 +1,10 @@
 import { IconChevronLeft, IconChevronRight, IconExternalLink, IconPencil, IconRefresh } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
-import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { BrowserAnnotate } from "./browser-annotate.tsx"
 import { canCapture } from "./browser-capture.ts"
+import { CookieImportButton } from "./browser-cookies-dialog.tsx"
 import { PickButton } from "./browser-pick.tsx"
+import { useLocalProxyFrame } from "./browser-proxy-frame.ts"
 import { type BrowserTab, browserUrl } from "./browser-tabs.ts"
 import {
   canFrame,
@@ -18,21 +19,10 @@ import {
 } from "./browser-url.ts"
 import { hasDesktopBrowser } from "./desktop-browser.ts"
 import { t, useLocale } from "./i18n/index.ts"
-import {
-  approveProxyPort,
-  buildProxyFrameUrl,
-  cachedProxyGrant,
-  canUseLocalProxy,
-  isProxyPortApproved,
-  isProxyWorkerReady,
-  proxyGrantEpoch,
-  requestProxyGrant,
-  watchProxyReconnect,
-} from "./local-proxy-client.ts"
+import { approveProxyPort, canUseLocalProxy } from "./local-proxy-client.ts"
 import type { AppModel } from "./model.ts"
 import { usePagePorts } from "./ports-strip.tsx"
 import { PreviewHost } from "./preview-host.tsx"
-import { relayed } from "./relay-transport.ts"
 import { useStore } from "./store.ts"
 import { Button } from "./ui/button.tsx"
 import {
@@ -48,97 +38,6 @@ import {
 import { ROW_TITLE, rowClass } from "./ui/row.ts"
 import { useFrameProbe } from "./use-frame-probe.ts"
 import { useNativeBrowser } from "./use-native-browser.ts"
-
-type ProxyFrameState =
-  | { readonly status: "idle" }
-  | { readonly status: "confirm"; readonly port: number; readonly host: string }
-  | { readonly status: "loading"; readonly port: number; readonly host: string }
-  | { readonly status: "ready"; readonly port: number; readonly host: string; readonly src: string }
-  | {
-      readonly status: "error"
-      readonly port: number
-      readonly host: string
-      readonly code: string
-      readonly error: string
-    }
-
-function resolveCachedProxyState(
-  url: string,
-  enabled: boolean,
-  port: number | null,
-  host: string,
-  approved: boolean,
-  reloads: number,
-): ProxyFrameState {
-  if (!enabled || port === null) return { status: "idle" }
-  if (!approved) return { status: "confirm", port, host }
-  if (reloads === 0 && isProxyWorkerReady()) {
-    const cached = cachedProxyGrant(port)
-    if (cached) return { status: "ready", port, host, src: buildProxyFrameUrl(cached, url) }
-  }
-  return { status: "loading", port, host }
-}
-
-function useLocalProxyFrame(
-  client: BridgeClient,
-  url: string,
-  enabled: boolean,
-  reloads: number,
-  hostKey: string | undefined,
-): ProxyFrameState {
-  useStore(proxyGrantEpoch)
-  const port = enabled ? loopbackPort(url) : null
-  const host = enabled ? new URL(url).host : ""
-  const approved = port !== null && isProxyPortApproved(port, hostKey)
-  const cached =
-    enabled && port !== null && approved && reloads === 0 && isProxyWorkerReady() ? cachedProxyGrant(port) : undefined
-  const [state, setState] = useState<ProxyFrameState>(() =>
-    resolveCachedProxyState(url, enabled, port, host, approved, reloads),
-  )
-
-  useEffect(() => {
-    watchProxyReconnect(client)
-  }, [client])
-
-  useEffect(() => {
-    if (!enabled || port === null) {
-      setState({ status: "idle" })
-      return
-    }
-    if (!approved) {
-      setState({ status: "confirm", port, host })
-      return
-    }
-    if (cached) {
-      setState({ status: "ready", port, host, src: buildProxyFrameUrl(cached, url) })
-      return
-    }
-    let live = true
-    setState({ status: "loading", port, host })
-    requestProxyGrant(client, port, relayed, { refresh: reloads > 0 }).then(
-      (grant) => {
-        if (!live) return
-        setState({ status: "ready", port, host, src: buildProxyFrameUrl(grant, url) })
-      },
-      (err: unknown) => {
-        if (!live) return
-        const code =
-          err instanceof BridgeRequestError
-            ? err.code
-            : err instanceof Error && err.message === "SW_UNAVAILABLE"
-              ? "SW_UNAVAILABLE"
-              : "PROXY_ERROR"
-        const error = err instanceof Error ? err.message : String(err)
-        setState({ status: "error", port, host, code, error })
-      },
-    )
-    return () => {
-      live = false
-    }
-  }, [client, url, enabled, port, host, approved, reloads, cached])
-
-  return state
-}
 
 function BlankTab(props: { model: AppModel; taskId: string; hostKey?: string; onOpen: (url: string) => void }) {
   const ports = usePagePorts(props.model, props.taskId)
@@ -396,6 +295,7 @@ export function BrowserView({
             framed={framed}
           />
         )}
+        {isNative && path === null && <CookieImportButton url={url} nativeId={native?.state?.id} />}
         {externalHref && path === null ? (
           <a
             className={iconButton({ small: true })}

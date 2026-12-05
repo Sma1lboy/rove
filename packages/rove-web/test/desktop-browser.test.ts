@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { defaultCookieDomain, formatCookieImportError } from "../src/browser-cookies-dialog.tsx"
 import { canFrame } from "../src/browser-url.ts"
 import { browserPanelKey, hasDesktopBrowser, queueAdoptedTab, takeAdoptedTab } from "../src/desktop-browser.ts"
+import { locale } from "../src/i18n/index.ts"
 
 const local = { origin: "http://127.0.0.1:7961", hostname: "127.0.0.1" }
 const remote = { origin: "https://rove.example.com", hostname: "rove.example.com" }
 
 afterEach(() => {
   ;(globalThis as { window?: unknown }).window = undefined
+  locale.set("en")
 })
 
 describe("native desktop browser rules", () => {
@@ -35,5 +38,26 @@ describe("native desktop browser rules", () => {
     queueAdoptedTab(key, "b-7")
     expect(takeAdoptedTab(key)).toBe("b-7")
     expect(takeAdoptedTab(key)).toBeUndefined()
+  })
+
+  test("defaultCookieDomain extracts hostnames only for http and https URLs", () => {
+    expect(defaultCookieDomain("https://github.com/Sma1lboy/rove")).toBe("github.com")
+    expect(defaultCookieDomain("http://localhost:3000/admin")).toBe("localhost")
+    expect(defaultCookieDomain("file:///tmp/a.html")).toBe("")
+    expect(defaultCookieDomain("")).toBe("")
+  })
+
+  test("formatCookieImportError maps error codes to localized messages in en and zh", () => {
+    locale.set("en")
+    expect(formatCookieImportError("KEYCHAIN_DENIED", "")).toContain("Keychain")
+    expect(formatCookieImportError("CHROME_NOT_FOUND", "")).toContain("Chrome")
+    expect(formatCookieImportError("UNSUPPORTED_PLATFORM", "")).toContain("macOS")
+    expect(formatCookieImportError("PERMISSION_DENIED", "")).toContain("Permission denied")
+
+    locale.set("zh")
+    expect(formatCookieImportError("KEYCHAIN_DENIED", "")).toContain("钥匙串")
+    expect(formatCookieImportError("CHROME_NOT_FOUND", "")).toContain("Chrome")
+    expect(formatCookieImportError("UNSUPPORTED_PLATFORM", "")).toContain("macOS")
+    expect(formatCookieImportError("PERMISSION_DENIED", "")).toContain("权限")
   })
 })

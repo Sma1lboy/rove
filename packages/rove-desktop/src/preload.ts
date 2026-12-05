@@ -1,5 +1,12 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron"
-import type { BrowserBounds, BrowserHandoffEvent, BrowserOwner, BrowserTabInfo } from "./browser-protocol"
+import type {
+  BrowserBounds,
+  BrowserHandoffEvent,
+  BrowserOwner,
+  BrowserTabInfo,
+  ChromeCookieImportResult,
+  ChromeProfilesResult,
+} from "./browser-protocol"
 
 export interface DesktopBrowserBridge {
   attach(opts: { panelKey: string; taskId?: string; url?: string; adoptTabId?: string }): Promise<BrowserTabInfo>
@@ -13,6 +20,12 @@ export interface DesktopBrowserBridge {
   handoff(id: string, owner?: BrowserOwner, reason?: string): Promise<BrowserHandoffEvent>
   capture(id: string, rect?: BrowserBounds): Promise<string>
   evaluate(id: string, source: string, focus?: boolean): Promise<unknown>
+  listChromeProfiles(): Promise<ChromeProfilesResult>
+  importChromeCookies(opts: {
+    profileId: string
+    domains: string | readonly string[]
+    tabId?: string
+  }): Promise<ChromeCookieImportResult>
   onState(listener: (info: BrowserTabInfo) => void): () => void
   onHandoff(listener: (event: BrowserHandoffEvent) => void): () => void
   onFocus(listener: (info: BrowserTabInfo) => void): () => void
@@ -31,6 +44,8 @@ const browser: DesktopBrowserBridge = {
   handoff: (id, owner, reason) => ipcRenderer.invoke("rove-browser:handoff", { id, owner, reason }),
   capture: (id, rect) => ipcRenderer.invoke("rove-browser:capture", id, rect),
   evaluate: (id, source, focus) => ipcRenderer.invoke("rove-browser:evaluate", id, source, focus),
+  listChromeProfiles: () => ipcRenderer.invoke("rove-browser:chrome-profiles"),
+  importChromeCookies: (opts) => ipcRenderer.invoke("rove-browser:import-chrome-cookies", opts),
   onState(listener) {
     const fn = (_e: Electron.IpcRendererEvent, info: BrowserTabInfo) => listener(info)
     ipcRenderer.on("rove-browser:state", fn)

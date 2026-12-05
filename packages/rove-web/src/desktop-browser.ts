@@ -35,6 +35,31 @@ export interface DesktopBrowserHandoffEvent {
   readonly at: number
 }
 
+export interface DesktopChromeProfile {
+  readonly id: string
+  readonly name: string
+}
+
+export type DesktopChromeCookieErrorCode =
+  | "UNSUPPORTED_PLATFORM"
+  | "CHROME_NOT_FOUND"
+  | "PROFILE_NOT_FOUND"
+  | "INVALID_DOMAIN"
+  | "PERMISSION_DENIED"
+  | "KEYCHAIN_DENIED"
+  | "KEYCHAIN_NOT_FOUND"
+  | "KEYCHAIN_ERROR"
+  | "SQLITE_ERROR"
+  | "IMPORT_FAILED"
+
+export type DesktopChromeProfilesResult =
+  | { readonly ok: true; readonly profiles: readonly DesktopChromeProfile[] }
+  | { readonly ok: false; readonly code: DesktopChromeCookieErrorCode; readonly message: string }
+
+export type DesktopChromeCookieImportResult =
+  | { readonly ok: true; readonly imported: number; readonly skipped: number; readonly domains: readonly string[] }
+  | { readonly ok: false; readonly code: DesktopChromeCookieErrorCode; readonly message: string }
+
 export interface DesktopBrowserBridge {
   attach(opts: {
     panelKey: string
@@ -52,6 +77,12 @@ export interface DesktopBrowserBridge {
   handoff(id: string, owner?: DesktopBrowserOwner, reason?: string): Promise<DesktopBrowserHandoffEvent>
   capture(id: string, rect?: DesktopBrowserBounds): Promise<string>
   evaluate(id: string, source: string, focus?: boolean): Promise<unknown>
+  listChromeProfiles?(): Promise<DesktopChromeProfilesResult>
+  importChromeCookies?(opts: {
+    profileId: string
+    domains: string | readonly string[]
+    tabId?: string
+  }): Promise<DesktopChromeCookieImportResult>
   onState(listener: (info: DesktopBrowserTabInfo) => void): () => void
   onHandoff(listener: (event: DesktopBrowserHandoffEvent) => void): () => void
   onFocus(listener: (info: DesktopBrowserTabInfo) => void): () => void
