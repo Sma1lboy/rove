@@ -185,6 +185,7 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   export). Content is synced from `docs/` by `scripts/sync-docs.mjs`
   (frontmatter injection + link rewriting); edit the source in `docs/`,
   never the generated copies.
+- `vendor/opentui/` — git submodule tracking Rove's maintained OpenTUI fork (`Sma1lboy/opentui-rove`, branch `rove`). Its `packages/core` and `packages/react` join the Bun workspace as `@opentui/core` and `@opentui/react` and are bundled into `@sma1lboy/rove`'s `dist/cli/` at build time; native libraries ship as platform `optionalDependencies` (`@sma1lboy/opentui-rove-*`, with upstream `@opentui/core-*` fallback on uncovered platforms or under `ROVE_STOCK_OPENTUI=1`). `.rove/init.sh` and `bun run setup` initialize the submodule for fresh worktrees.
 - Official plugins live in the separate
   [Sma1lboy/rove-plugins](https://github.com/Sma1lboy/rove-plugins) repo
   (`rove plugin install Sma1lboy/rove-plugins/<name>`). New plugins use

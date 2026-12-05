@@ -111,8 +111,8 @@ const result = await Bun.build({
   target: "bun",
   conditions: ["browser"],
   splitting: true,
-  naming: { chunk: "cli/chunk-[hash].[ext]" },
-  external: ["node-pty", "@opentui/core"],
+  naming: { chunk: "cli/chunk-[hash].[ext]", asset: "cli/assets/[name]-[hash].[ext]" },
+  external: ["node-pty", "web-tree-sitter", "web-tree-sitter/*", "@opentui/core-*", "@sma1lboy/opentui-rove-*"],
   minify: { syntax: true, whitespace: true, identifiers: false },
   define: { "process.env.NODE_ENV": JSON.stringify("production") },
 })
@@ -135,6 +135,22 @@ const ptyHostNode = await Bun.build({
 if (!ptyHostNode.success) {
   console.error("pty-host node build failed:")
   for (const log of ptyHostNode.logs) console.error(log)
+  process.exit(1)
+}
+
+const parserWorker = await Bun.build({
+  entrypoints: ["../../vendor/opentui/packages/core/src/lib/tree-sitter/parser.worker.ts"],
+  outdir: "./dist/cli",
+  target: "bun",
+  format: "esm",
+  naming: "parser.worker.js",
+  external: ["web-tree-sitter"],
+  minify: { syntax: true, whitespace: true, identifiers: false },
+})
+
+if (!parserWorker.success) {
+  console.error("parser worker build failed:")
+  for (const log of parserWorker.logs) console.error(log)
   process.exit(1)
 }
 

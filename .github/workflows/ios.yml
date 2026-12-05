@@ -64,6 +64,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:

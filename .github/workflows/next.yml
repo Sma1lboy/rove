@@ -48,6 +48,7 @@ on:
       - "packages/rove-lark/**"
       - ".agents/skills/rove/**"
       - "scripts/voice/**"
+      - "vendor/opentui"
       - "bun.lock"
       - "scripts/next-version.mjs"
       - ".github/workflows/next.yml"
@@ -57,7 +58,7 @@ env:
   # The same set as `paths` above, as git pathspecs.
   SHIPPED: >-
     packages/rove packages/rove-daemon packages/rove-core packages/rove-client packages/rove-api packages/rove-bridge packages/rove-web packages/rove-harness
-    packages/rove-plugin-sdk packages/rove-weixin packages/rove-lark .agents/skills/rove scripts/voice bun.lock
+    packages/rove-plugin-sdk packages/rove-weixin packages/rove-lark .agents/skills/rove scripts/voice vendor/opentui bun.lock
     scripts/next-version.mjs .github/workflows/next.yml
 
 permissions:
@@ -78,6 +79,9 @@ jobs:
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2

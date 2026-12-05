@@ -25,6 +25,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.3

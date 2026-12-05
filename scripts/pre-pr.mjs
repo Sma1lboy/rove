@@ -15,8 +15,8 @@ const DEDICATED = new Set(["@sma1lboy/rove", "rove-harness"])
 const ALWAYS = ["rove-bridge", "rove-weixin", "rove-lark"]
 
 export function missingChangeset(changedFiles, addedFiles) {
-  const userFacing = changedFiles.some((f) =>
-    /^packages\/(rove|rove-core|rove-client|rove-api|rove-daemon)\/src\//.test(f),
+  const userFacing = changedFiles.some(
+    (f) => /^packages\/(rove|rove-core|rove-client|rove-api|rove-daemon)\/src\//.test(f) || f === "vendor/opentui",
   )
   const added = addedFiles.some((f) => /^\.changeset\/[^/]+\.md$/.test(f) && !f.endsWith("README.md"))
   return userFacing && !added
@@ -350,6 +350,7 @@ async function main() {
     )
     return false
   })
+  step("opentui-submodule", () => run("node", ["scripts/ensure-opentui-submodule.mjs", "--check", "--base", opts.base]))
   step("lint", () => run("bun", ["run", "lint"]))
   step("no AI attribution", () => {
     const hits = aiAttribution(`${git(["log", "--format=%B", `origin/${opts.base}..HEAD`]).join("\n")}\n${body ?? ""}`)

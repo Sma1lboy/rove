@@ -30,6 +30,8 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha }}
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.3
