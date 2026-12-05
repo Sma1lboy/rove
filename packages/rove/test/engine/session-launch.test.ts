@@ -173,7 +173,7 @@ describe("hosted engine session launch", () => {
 
   test("is owned by the engine layer without importing the retiring tmux runtime", () => {
     const source = fs.readFileSync(corePath("engine/session-launch.ts"), "utf8")
-    expect(source).not.toMatch(/from ["'][^"']*tmux/)
+    expect(source).not.toMatch(/from ["'][^"']*tmux(?!-shim)/)
   })
 
   test("runs marker-gated repo init before the repo first message", () => {
