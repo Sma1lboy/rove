@@ -248,7 +248,10 @@ export class RoveDaemonClient implements DaemonRpcClient {
       const onError = (err: Error) => {
         if (timer) clearTimeout(timer)
         socket.off("connect", onConnect)
-        if (this.socket === socket) this.socket = null
+        if (this.socket === socket) {
+          this.socket = null
+          this.failPending()
+        }
         reject(err)
       }
       socket.once("connect", onConnect)

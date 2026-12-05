@@ -1,9 +1,17 @@
 import { pastePromptWhenEngineUp } from "@sma1lboy/rove-core/engine/hosted-session.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { logClientError } from "@sma1lboy/rove-daemon/client/client-log"
+import { reattachPtySession } from "@sma1lboy/rove-daemon/client/pty-reattach"
 import { PTY_WRITE_FAILED, type PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { SerializeAddon } from "@xterm/addon-serialize"
-import { getMachinePtyClient, getSharedPtyClient, routeAdd, routeCount, routeRemove } from "./pty-hosted-client"
+import {
+  getMachinePtyClient,
+  getSharedPtyClient,
+  rejoinSharedPtyClient,
+  routeAdd,
+  routeCount,
+  routeRemove,
+} from "./pty-hosted-client"
 import type { ParkedScreen, PtyDetachOpts, TaskPtyOpts } from "./pty-types"
 import { XtermTaskPty } from "./pty-xterm-base"
 import { type SessionRecovery, sessionRecovery } from "./session-recovery"
@@ -43,6 +51,8 @@ export class HostedTaskPty extends XtermTaskPty {
   private machine: string | undefined
   private readonly serializer = new SerializeAddon()
   private hostOffset: number | null = null
+  private held: { data: string; offset: number }[] | null = null
+  private killRequested = false
 
   constructor(opts: TaskPtyOpts) {
     super(opts, { respondToDefaultColorQueries: false })
@@ -68,7 +78,7 @@ export class HostedTaskPty extends XtermTaskPty {
         }
       }
       routeAdd(this)
-      this.unsubs.push(client.onLifecycle("close", () => this.remoteGone()))
+      this.watchHost(client)
       const res = await client.request<PtyOpenResult>("pty.open", {
         key: this.taskId,
         cwd: this.cwd,
@@ -111,12 +121,11 @@ export class HostedTaskPty extends XtermTaskPty {
         )
       }
       for (const data of this.pendingInput.splice(0)) this.sendInput(data)
-      const parkedExitPid = this.pendingExitPid
-      this.pendingExitPid = null
+      const exitedEarly = this.takeParkedExit()
       if (!res.alive) {
         this.deadOnAttach = res.replay.length > 0 || restored
         this.remoteGone()
-      } else if (parkedExitPid !== null && parkedExitPid === this.sessionPid) {
+      } else if (exitedEarly) {
         this.remoteGone()
       } else if (res.replay.length > 0 && !restored) {
         this.sendResize(this.cols, Math.max(1, this.rows - 1))
@@ -127,6 +136,75 @@ export class HostedTaskPty extends XtermTaskPty {
       logClientError("pty-hosted", err)
       this.remoteGone()
     }
+  }
+
+  private takeParkedExit(): boolean {
+    const pid = this.pendingExitPid
+    this.pendingExitPid = null
+    return pid !== null && pid === this.sessionPid
+  }
+
+  private watchHost(client: RoveDaemonClient): void {
+    this.unsubs.push(client.onLifecycle("close", () => this.hostClosed()))
+  }
+
+  private hostClosed(): void {
+    const pid = this.sessionPid
+    if (!this.opened || typeof pid !== "number" || this.hostOffset === null) {
+      this.remoteGone()
+      return
+    }
+    void this.reattach(pid).catch((err) => {
+      logClientError("pty-hosted", err)
+      this.remoteGone()
+    })
+  }
+
+  private async reattach(pid: number): Promise<void> {
+    this.opened = false
+    this.client = null
+    this.held = []
+    for (const unsub of this.unsubs.splice(0)) unsub()
+    const machine = this.machine
+    const found = await reattachPtySession({
+      connect: () => (machine ? getMachinePtyClient(machine) : rejoinSharedPtyClient()),
+      key: this.taskId,
+      pid,
+      cancelled: () => this.killed && !this.killRequested,
+      open: () => ({
+        key: this.taskId,
+        cwd: this.cwd,
+        cols: this.cols,
+        rows: this.rows,
+        sinceOffset: this.hostOffset,
+        sincePid: pid,
+        answersQueries: true,
+      }),
+    })
+    const held = this.held ?? []
+    this.held = null
+    if (this.killed) {
+      const verb = this.killRequested ? "pty.kill" : routeCount(this.taskId) === 0 ? "pty.detach" : null
+      if (verb) void found?.client.request(verb, { key: this.taskId }).catch(() => {})
+      return
+    }
+    if (!found) {
+      this.remoteGone()
+      return
+    }
+    const { client, res } = found
+    this.client = client
+    this.watchHost(client)
+    if (!res.sinceValid) this.feedReplay("\x1bc")
+    if (res.replay.length > 0) this.feedReplay(Buffer.from(res.replay, "base64"))
+    const offset = res.offset ?? 0
+    this.hostOffset = offset
+    for (const frame of held) if (frame.offset > offset) this.feedFrame(frame.data)
+    this.opened = true
+    this.pendingResize = null
+    this.sendResize(this.cols, this.rows)
+    for (const data of this.pendingInput.splice(0)) this.sendInput(data)
+    if (this.takeParkedExit()) this.remoteGone()
   }
 
   protected transportWrite(data: string): void {
@@ -148,6 +226,7 @@ export class HostedTaskPty extends XtermTaskPty {
   protected transportKill(): void {
     const client = this.client
     if (client) void client.request("pty.kill", { key: this.taskId }).catch(() => {})
+    else if (this.held) this.killRequested = true
     this.cleanup()
   }
 
@@ -211,7 +290,9 @@ export class HostedTaskPty extends XtermTaskPty {
   }
 
   private sendInput(data: string): void {
-    void this.client?.request("pty.write", { key: this.taskId, data }).catch((err: unknown) => {
+    const client = this.client
+    void client?.request("pty.write", { key: this.taskId, data }).catch((err: unknown) => {
+      if (client !== this.client) return
       if (!(err instanceof Error && err.name === PTY_WRITE_FAILED)) this.remoteGone()
     })
   }
@@ -242,7 +323,11 @@ export class HostedTaskPty extends XtermTaskPty {
     })
   }
 
-  feedFrame(dataB64: string): void {
+  feedFrame(dataB64: string, offset = 0): void {
+    if (this.held) {
+      this.held.push({ data: dataB64, offset })
+      return
+    }
     this.dataWaiter?.()
     this._lastOutputAt = Date.now()
     const buf = Buffer.from(dataB64, "base64")
@@ -256,7 +341,7 @@ export class HostedTaskPty extends XtermTaskPty {
       this.remoteGone()
       return
     }
-    if (this.sessionPid === undefined) {
+    if (this.sessionPid === undefined || this.held) {
       this.pendingExitPid = pid
       return
     }
