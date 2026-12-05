@@ -3,8 +3,7 @@
 import { TextAttributes } from "@opentui/core"
 import { type TaskEngineState, liveRowTokens } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { GENERIC_PROTOCOL } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { engineNameKey } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
 import { GLYPH_SETS } from "@sma1lboy/rove-core/lib/glyphs.ts"
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
@@ -76,14 +75,6 @@ function rowCaption(
   return [engineName, t(`tasks.look.${look}`), Number.isFinite(since) ? relativeAge(since, now) : null]
     .filter((part) => part)
     .join(" · ")
-}
-
-function useEngineName(task: Task): string | null {
-  const kv = useOptionalKV()
-  const vendor = task.vendor
-  if (!vendor || vendor === GENERIC_PROTOCOL) return null
-  const override = kv?.get(engineNameKey(vendor), "")
-  return (typeof override === "string" && override.trim()) || engineEntry(vendor).displayName
 }
 
 function useStateCell(args: {
@@ -195,7 +186,7 @@ export function WorktreeTreeRow(props: {
     idle: theme.textMuted,
   }[look]
   const twoLine = shared.twoLine === true
-  const engineName = useEngineName(task)
+  const engineName = task.vendor && task.vendor !== GENERIC_PROTOCOL ? engineDisplayName(task.vendor) : null
   useClockTick(twoLine)
   const caption = twoLine
     ? truncateEndCells(
