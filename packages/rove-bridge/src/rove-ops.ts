@@ -12,14 +12,15 @@ import {
 } from "@sma1lboy/rove-client/worktree/review-read.ts"
 import { type TurnRef, worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
 import { resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { CONTRIB_ENGINE_IDS } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
+import { describePreset, listEnginePresets, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { type EngineIcon, engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
 import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/worktree-only.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
-import { getDisabledEngineIds, getEngineOrder, getSavedRepos, inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
+import { getSavedRepos, inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { WireSplitNode } from "@sma1lboy/rove-core/tabs/split-wire.ts"
 import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
@@ -48,7 +49,7 @@ import {
 } from "./protocol.ts"
 import { rowLabels } from "./row-labels.ts"
 import type { RowStatuses } from "./row-status.ts"
-import { attentionRows, remoteRowStatus, taskRows } from "./task-rows.ts"
+import { type EngineIdentityRow, attentionRows, remoteRowStatus, taskRows } from "./task-rows.ts"
 
 export interface EngineRow {
   readonly id: string
@@ -154,6 +155,20 @@ async function tryRead<T>(read: () => Promise<T>): Promise<T | null> {
 
 const ENGINE_CACHE_MS = 60_000
 
+function stringList(raw: unknown): readonly string[] {
+  if (!Array.isArray(raw)) return []
+  return raw.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+}
+
+function knownEngineRows(): readonly EngineIdentityRow[] {
+  const presets = [...listEnginePresets()]
+  const seen = new Set(presets.map((p) => p.id))
+  for (const id of CONTRIB_ENGINE_IDS) {
+    if (!seen.has(id)) presets.push(describePreset(id))
+  }
+  return presets
+}
+
 export interface LiveRowSignals {
   changes(): WorktreeChangesMap | null
   tokens(): RowTokenMap
@@ -194,9 +209,10 @@ export function createRoveOps(
       engineLoad = entry
       rows = await entry.promise
     }
-    const off = getDisabledEngineIds()
     const state = loadStateFile()
-    return inEngineOrder(rows, getEngineOrder(), (row) => row.id).map((row) => {
+    const off = stringList(state.disabledEngineIds)
+    const order = stringList(state.engineOrder)
+    return inEngineOrder(rows, order, (row) => row.id).map((row) => {
       const image = state[`engineIcon.${row.id}`]
       const icon =
         typeof image === "string" ? { viewBox: row.icon?.viewBox ?? "0 0 14 14", paths: [], image } : row.icon
@@ -242,11 +258,11 @@ export function createRoveOps(
 
   return {
     async tasks() {
-      const { tasks } = await client.request<{ tasks: SerializedTask[] }>("task.list")
-      const [inbox, engineRows] = await Promise.all([
+      const [{ tasks }, inbox] = await Promise.all([
+        client.request<{ tasks: SerializedTask[] }>("task.list"),
         tryRead(() => client.request<{ items: AttentionInboxItem[] }>("attention.list")),
-        tryRead(engines),
       ])
+      const engineRows = engineCache?.engines ?? knownEngineRows()
       const now = Date.now()
       const statuses = signals?.rowStatus?.() ?? null
       const localStatus = statuses ? { tasks: statuses, liveness: true } : null
@@ -259,8 +275,8 @@ export function createRoveOps(
       const rowsOf = (archived: boolean): TaskRow[] => {
         const pick = (list: readonly SerializedTask[]) =>
           list.filter((t) => (t.archived === true) === archived && !isUnlistedCheckout(t))
-        const local = taskRows(pick(tasks), localStatus, engineRows ?? [], now, localExtras)
-        const remote = taskRows(pick(remoteTasks), remoteStatus, engineRows ?? [], now, remoteExtras).map((row) => ({
+        const local = taskRows(pick(tasks), localStatus, engineRows, now, localExtras)
+        const remote = taskRows(pick(remoteTasks), remoteStatus, engineRows, now, remoteExtras).map((row) => ({
           ...row,
           order: (row.order ?? 0) + tasks.length,
         }))

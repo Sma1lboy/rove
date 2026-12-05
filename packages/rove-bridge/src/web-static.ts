@@ -1,6 +1,9 @@
 import { stat } from "node:fs/promises"
 import { extname, resolve, sep } from "node:path"
-import { gzipSync } from "node:zlib"
+import { promisify } from "node:util"
+import { gzip } from "node:zlib"
+
+const gzipAsync = promisify(gzip)
 
 export interface WebRoot {
   readonly root: string
@@ -16,14 +19,40 @@ const SECURITY_HEADERS: Readonly<Record<string, string>> = {
 const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".map", ".txt"])
 
 const gzipped = new Map<string, { mtimeMs: number; size: number; body: Uint8Array }>()
+const inflight = new Map<string, Promise<Uint8Array>>()
 
 async function gzipFile(path: string): Promise<Uint8Array> {
   const s = await stat(path)
   const hit = gzipped.get(path)
   if (hit && hit.mtimeMs === s.mtimeMs && hit.size === s.size) return hit.body
-  const body = gzipSync(await Bun.file(path).bytes())
-  gzipped.set(path, { mtimeMs: s.mtimeMs, size: s.size, body })
-  return body
+  const key = `${path}:${s.mtimeMs}:${s.size}`
+  const pending = inflight.get(key)
+  if (pending) return pending
+  const work = (async () => {
+    const raw = await Bun.file(path).bytes()
+    const body = new Uint8Array(await gzipAsync(raw))
+    gzipped.set(path, { mtimeMs: s.mtimeMs, size: s.size, body })
+    return body
+  })().finally(() => {
+    if (inflight.get(key) === work) inflight.delete(key)
+  })
+  inflight.set(key, work)
+  return work
+}
+
+export async function prewarmWebFiles(web: WebRoot): Promise<void> {
+  const root = resolve(web.root)
+  const index = resolve(root, "index.html")
+  if (!(await Bun.file(index).exists())) return
+  const html = await Bun.file(index).text()
+  const paths = [index]
+  for (const match of html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) {
+    const rel = match[1]
+    if (!rel) continue
+    const target = resolve(root, `.${rel}`)
+    if (target.startsWith(root + sep) && COMPRESSIBLE.has(extname(target))) paths.push(target)
+  }
+  await Promise.allSettled(paths.map((p) => gzipFile(p)))
 }
 
 export async function serveWebFile(web: WebRoot, req: Request): Promise<Response | null> {

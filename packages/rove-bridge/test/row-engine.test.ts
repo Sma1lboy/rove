@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { EngineRow } from "../src/rove-ops.ts"
+import type { BridgeApi } from "../src/ops/types.ts"
+import { type EngineRow, createRoveOps } from "../src/rove-ops.ts"
 import { engineFor } from "../src/task-rows.ts"
 
 const ENGINES: EngineRow[] = [
@@ -77,5 +79,25 @@ describe("engine identity", () => {
       name: "Alpha Fast",
       protocol: "alpha",
     })
+  })
+
+  test("tasks() resolves known engine identities without waiting on engine-list CLI probing", async () => {
+    let probed = false
+    const client = {
+      request: async (name: string) =>
+        name === "task.list"
+          ? { tasks: [task({ id: "t1", vendor: "claude", command: "claude" } as never)] }
+          : { items: [] },
+    } as unknown as RoveDaemonClient
+    const api: BridgeApi = {
+      verb: async () => {
+        probed = true
+        throw new Error("should not probe")
+      },
+      rpc: () => Promise.reject(new Error("unused")),
+    }
+    const payload = await createRoveOps(client, undefined, api).tasks()
+    expect(probed).toBe(false)
+    expect(payload.tasks[0]?.engine?.id).toBe("claude")
   })
 })

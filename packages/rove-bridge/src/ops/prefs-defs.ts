@@ -297,13 +297,22 @@ function checkWorktreeCustom(name: string, raw: unknown): string {
   return path
 }
 
+let shellsCache: { mtimeMs: number; size: number; list: string[] } | null = null
+
 function installedShells(): string[] {
   try {
+    const info = statSync("/etc/shells", { throwIfNoEntry: false })
+    if (!info) return []
+    if (shellsCache && shellsCache.mtimeMs === info.mtimeMs && shellsCache.size === info.size) {
+      return [...shellsCache.list]
+    }
     const listed = readFileSync("/etc/shells", "utf8")
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line.startsWith("/") && isProgram(line))
-    return [...new Set(listed)]
+    const unique = [...new Set(listed)]
+    shellsCache = { mtimeMs: info.mtimeMs, size: info.size, list: unique }
+    return [...unique]
   } catch {
     return []
   }
