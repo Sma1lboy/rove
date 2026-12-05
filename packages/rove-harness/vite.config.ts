@@ -24,7 +24,7 @@ const config = defineConfig({
     tailwindcss(),
     viteReact(),
   ],
-  test: { exclude: [...configDefaults.exclude, "e2e/**"] },
+  test: { exclude: [...configDefaults.exclude, "e2e/**"], setupFiles: ["../../scripts/strip-rove-session-env.mjs"] },
 })
 
 export default config

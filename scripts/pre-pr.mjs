@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import "./strip-rove-session-env.mjs"
 import { spawn, spawnSync } from "node:child_process"
 import { createWriteStream, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -144,6 +145,7 @@ const heavyJobs = (touched) =>
 const SCRIPT_TESTS = [
   "--test",
   "scripts/scan-plugins.test.mjs",
+  "scripts/strip-rove-session-env.test.mjs",
   "scripts/ui-evidence.test.mjs",
   "scripts/pre-pr.test.mjs",
   "scripts/pre-pr-cache.test.mjs",
