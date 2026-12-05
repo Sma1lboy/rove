@@ -89,6 +89,7 @@ In a read-only diff tab with the workspace focused ([The TUI → Diff review](RE
 | `x` | Delete note under cursor |
 | `s` | Send all unsent notes to engine |
 | `r` | Reload diff from disk |
+| `/` | Search the diff; `enter` / `shift+enter` next / previous match, `esc` back to the diff (web, proposed) |
 
 ## Workspace pages
 

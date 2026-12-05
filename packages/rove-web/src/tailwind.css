@@ -53,6 +53,13 @@
   --diff-removed: var(--error);
   --diff-added-bg: rgb(154 202 134 / 10%);
   --diff-removed-bg: rgb(236 111 116 / 10%);
+  --syntax-comment: #6b665f;
+  --syntax-string: #9aca86;
+  --syntax-keyword: #cc785c;
+  --syntax-number: #d97757;
+  --syntax-function: #61aaf2;
+  --syntax-type: #9b87f5;
+  --syntax-operator: #d4967e;
   --error: #ec6f74;
   --success: #9aca86;
   --warning: #e8c96b;
@@ -378,6 +385,13 @@ button:focus-visible {
   --color-diff-removed: var(--diff-removed);
   --color-diff-added-bg: var(--diff-added-bg);
   --color-diff-removed-bg: var(--diff-removed-bg);
+  --color-syntax-comment: var(--syntax-comment);
+  --color-syntax-string: var(--syntax-string);
+  --color-syntax-keyword: var(--syntax-keyword);
+  --color-syntax-number: var(--syntax-number);
+  --color-syntax-function: var(--syntax-function);
+  --color-syntax-type: var(--syntax-type);
+  --color-syntax-operator: var(--syntax-operator);
   --color-transparent: transparent;
 
   --font-*: initial;

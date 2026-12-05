@@ -4,6 +4,7 @@ import { Button } from "./ui/button.tsx"
 
 export function DiffToolbar(props: {
   picker: ReactNode
+  search: ReactNode
   ignoreWs: boolean
   onToggleWs: () => void
   files: number
@@ -28,6 +29,7 @@ export function DiffToolbar(props: {
       >
         {t("review.ignoreWs")}
       </Button>
+      {props.search}
       {props.files > 0 && (
         <span className="flex min-w-0 basis-full flex-wrap items-center gap-x-1.5 text-muted">
           {t(props.files === 1 ? "review.totalsOne" : "review.totals", {
