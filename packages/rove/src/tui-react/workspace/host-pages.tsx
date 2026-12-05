@@ -15,6 +15,7 @@ import { lazyPage } from "../lib/lazy-page"
 import { type PageEntry, usePageEntries } from "../pages/registry"
 import type { DialogContext } from "../ui/dialog"
 import { useLegacyAdoptPrompt } from "./legacy-adopt-prompt"
+import { useSidebarRowsNotice } from "./sidebar-rows-notice"
 import { requestTabActivation } from "./terminal-tabs-shared"
 
 const LazyNewTaskPage = lazyPage(() => import("../component/new-task-dialog").then((m) => m.NewTaskPage))
@@ -239,6 +240,12 @@ export function useHostPagesRender(opts: UseHostPagesRenderOpts): UseHostPagesRe
     kv,
     blocked: pages.whatsNewFrom !== null || pages.welcome !== null,
     enterTask: activateTask,
+  })
+  useSidebarRowsNotice({
+    dialog,
+    kv,
+    freshInstall: pages.welcome !== null,
+    blocked: pages.whatsNewFrom !== null || pages.welcome !== null || dialog.stack.length > 0,
   })
 
   const activePane: PaneId | null = dialog.stack.length > 0 ? null : focus.focused

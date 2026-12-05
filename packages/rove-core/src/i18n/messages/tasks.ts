@@ -154,6 +154,21 @@ export const en = {
     error: "error",
     dead: "engine exited",
   },
+  look: {
+    working: "working",
+    waiting: "needs you",
+    error: "error",
+    done: "turn done",
+    idle: "idle",
+  },
+  rowsNotice: {
+    title: "Sidebar rows now take two lines",
+    body: "Each session now shows its engine, what it is doing, and how long ago, with a blank line between sessions.\n\nBefore\n{before}\n\nNow\n{after}\n\nYou can change this any time in Settings → General → Sidebar.",
+    keep: "Keep two lines",
+    single: "Switch back to one line",
+    sampleA: "Fix pasted images",
+    sampleB: "Two-line sidebar",
+  },
   group: {
     waitingOnYou: "needs you",
     landing: "ready to land",
@@ -327,6 +342,21 @@ export const zh: typeof en = {
     permissionNeeded: "等待授权",
     error: "错误",
     dead: "引擎已退出",
+  },
+  look: {
+    working: "运行中",
+    waiting: "等你处理",
+    error: "出错",
+    done: "这轮完成",
+    idle: "空闲",
+  },
+  rowsNotice: {
+    title: "侧栏会话行改成两行了",
+    body: "每个会话下面多了一行：哪个引擎、在干什么、多久之前，会话之间空一行。\n\n之前\n{before}\n\n现在\n{after}\n\n随时可以在 设置 → 通用 → 侧栏 里改回来。",
+    keep: "保留两行",
+    single: "换回一行的旧样式",
+    sampleA: "修复粘贴图片",
+    sampleB: "侧栏两行布局",
   },
   group: {
     waitingOnYou: "等你处理",

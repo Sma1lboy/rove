@@ -3,6 +3,7 @@
 import type { BoxRenderable, ScrollBoxRenderable } from "@opentui/core"
 import { subscribeBackgroundPolls } from "@sma1lboy/rove-core/lib/background-poll.ts"
 import { isNarrowWidth } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
+import { SIDEBAR_ROWS_KEY, normalizeSidebarRows } from "@sma1lboy/rove-core/state/sidebar-rows.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createSidebarController } from "../../../tui/panes/sidebar/controller"
@@ -239,6 +240,7 @@ export function SidebarTree(props: SidebarTreeProps) {
     taskJobs: props.taskJobs,
     rowTokens: props.rowTokens,
     worktreeChanges: props.worktreeChanges,
+    twoLine: normalizeSidebarRows(kv?.get(SIDEBAR_ROWS_KEY, undefined)) === "twoLine",
   }
 
   return (

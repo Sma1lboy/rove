@@ -224,6 +224,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
     scrollbackRows: () => void prefs.editScrollbackRows(),
     tabStripHideSingle: () => prefs.cycleTabStripMode(),
     usageShow: () => prefs.cycleUsageShow(),
+    sidebarRows: () => prefs.cycleSidebarRows(),
     engine: (row) => void engines.editEngine(row.vendor),
     engineAdd: () => void engines.addEngineFlow(),
     engineHooksInstall: () => void runHookInstall(),
