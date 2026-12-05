@@ -36,6 +36,19 @@ function trimCanvasFonts(): void {
   })
 }
 
+let software: boolean | undefined
+
+function softwareGl(): boolean {
+  if (software !== undefined) return software
+  const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true })
+  const info = gl?.getExtension("WEBGL_debug_renderer_info")
+  const name = info ? String(gl?.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ""
+  gl?.getExtension("WEBGL_lose_context")?.loseContext()
+  software = !gl || /swiftshader|llvmpipe|softpipe|software/i.test(name)
+  if (software) record("webgl", "software GL, canvas renderer", name)
+  return software
+}
+
 let spelled = false
 const weightNow = (): FontWeight => {
   const w = prefsStore.get().prefs.termFontWeight
@@ -167,6 +180,10 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
   }
   function start(): void {
     try {
+      if (softwareGl()) {
+        fallback()
+        return
+      }
       trimCanvasFonts()
       term.options.fontWeight = weightNow()
       const before = new Set(term.element?.querySelectorAll("canvas"))
