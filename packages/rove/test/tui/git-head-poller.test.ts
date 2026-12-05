@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnCapture } from "@sma1lboy/rove-core/lib/background-poll.ts"
 import { afterEach, describe, expect, test } from "vitest"
-import { resetGitHeadPoller, resolveBranchHead } from "../../src/tui/panes/sidebar/git-head"
+import { NO_GIT_RECHECK_MS, resetGitHeadPoller, resolveBranchHead } from "../../src/tui/panes/sidebar/git-head"
 
 afterEach(() => resetGitHeadPoller())
 
@@ -51,17 +51,32 @@ describe("resolveBranchHead fingerprint gate", () => {
     expect(count()).toBeGreaterThan(afterFirst)
   })
 
-  test("a repo without a statable .git/HEAD skips the gate (always resolves, returns '')", async () => {
-    const missing = join(tmpdir(), "rove-git-head-definitely-missing")
+  test("a folder that is not a git checkout is asked once a minute, not every tick", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "rove-git-head-plain-"))
     const { spawn, count } = countingSpawn()
     const signal = new AbortController().signal
 
-    expect(await resolveBranchHead(missing, signal, spawn)).toBe("")
+    expect(await resolveBranchHead(folder, signal, spawn, 0)).toBe("")
     const afterFirst = count()
-    expect(afterFirst).toBeGreaterThanOrEqual(1)
+    expect(await resolveBranchHead(folder, signal, spawn, NO_GIT_RECHECK_MS - 1)).toBe("")
+    expect(count()).toBe(afterFirst)
 
-    expect(await resolveBranchHead(missing, signal, spawn)).toBe("")
-    expect(count()).toBeGreaterThan(afterFirst)
+    execFileSync("git", ["init", "-q", "-b", "late"], { cwd: folder })
+    expect(await resolveBranchHead(folder, signal, spawn, NO_GIT_RECHECK_MS)).toBe("late")
+  })
+
+  test("a linked worktree caches its branch like a plain checkout", async () => {
+    const repo = makeRepo()
+    execFileSync("git", ["commit", "-q", "--allow-empty", "-m", "root"], { cwd: repo })
+    const worktree = join(mkdtempSync(join(tmpdir(), "rove-git-head-wt-")), "wt")
+    execFileSync("git", ["worktree", "add", "-q", "-b", "side", worktree], { cwd: repo })
+    const { spawn, count } = countingSpawn()
+    const signal = new AbortController().signal
+
+    expect(await resolveBranchHead(worktree, signal, spawn)).toBe("side")
+    const afterFirst = count()
+    expect(await resolveBranchHead(worktree, signal, spawn)).toBe("side")
+    expect(count()).toBe(afterFirst)
   })
 
   test("resetGitHeadPoller clears the fingerprint cache", async () => {
