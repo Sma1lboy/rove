@@ -1,5 +1,5 @@
 import { IconX } from "@tabler/icons-react"
-import { type KeyboardEvent, useRef } from "react"
+import { type KeyboardEvent, type Ref, useRef } from "react"
 import { Chevron } from "./chevron.tsx"
 
 const SIDE = "grid flex-none place-items-center text-subtle hover:text-ink"
@@ -14,6 +14,7 @@ export function TextField(props: {
   onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void
   onClear: () => void
   onOpen?: (box: DOMRect, target: HTMLElement) => void
+  inputRef?: Ref<HTMLInputElement>
 }) {
   const frame = useRef<HTMLDivElement>(null)
   const wasOpen = useRef(false)
@@ -23,6 +24,7 @@ export function TextField(props: {
       className="flex w-56 min-w-0 items-stretch rounded-sm border-hairline border-line focus-within:border-line-active w-narrow:w-full"
     >
       <input
+        ref={props.inputRef}
         className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 font-sans text-body text-ink outline-none placeholder:text-subtle w-narrow:min-h-10"
         value={props.value}
         spellCheck={false}

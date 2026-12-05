@@ -1,0 +1,141 @@
+import { useEffect, useState } from "react"
+import type { DiffRow } from "./diff.ts"
+
+export type SyntaxKind = "comment" | "string" | "keyword" | "number" | "function" | "type" | "operator"
+
+export interface Span {
+  readonly from: number
+  readonly to: number
+  readonly kind: SyntaxKind
+}
+
+const BY_EXT: Readonly<Record<string, string>> = {
+  ts: "typescript",
+  mts: "typescript",
+  cts: "typescript",
+  tsx: "tsx",
+  js: "javascript",
+  mjs: "javascript",
+  cjs: "javascript",
+  jsx: "jsx",
+  json: "json",
+  jsonc: "json",
+  sh: "bash",
+  bash: "bash",
+  zsh: "bash",
+  py: "python",
+  go: "go",
+  rs: "rust",
+  yml: "yaml",
+  yaml: "yaml",
+  toml: "toml",
+  md: "markdown",
+  mdx: "markdown",
+  c: "c",
+  h: "c",
+  cc: "cpp",
+  cpp: "cpp",
+  cxx: "cpp",
+  hpp: "cpp",
+  java: "java",
+  kt: "kotlin",
+  kts: "kotlin",
+  swift: "swift",
+  rb: "ruby",
+  sql: "sql",
+  css: "css",
+  scss: "scss",
+  html: "markup",
+  htm: "markup",
+  xml: "markup",
+  svg: "markup",
+  vue: "markup",
+  graphql: "graphql",
+  gql: "graphql",
+}
+
+export function languageOf(path: string): string | null {
+  const name = path.slice(path.lastIndexOf("/") + 1)
+  if (/^dockerfile/i.test(name)) return "docker"
+  const dot = name.lastIndexOf(".")
+  return dot > 0 ? (BY_EXT[name.slice(dot + 1).toLowerCase()] ?? null) : null
+}
+
+export interface SyntaxJob {
+  readonly lang: string
+  readonly lines: string[]
+  readonly rows: number[]
+}
+
+const MAX_LINE = 2000
+const CHUNK = 500
+
+export function syntaxJobs(rows: readonly DiffRow[]): SyntaxJob[] {
+  const jobs: SyntaxJob[] = []
+  let side: { now: SyntaxJob | null; was: SyntaxJob | null } = { now: null, was: null }
+  let path: string | null = null
+  const push = (job: SyntaxJob | null, row: DiffRow, i: number | null) => {
+    if (!job) return
+    if (job.lines.length === CHUNK) {
+      const next = { lang: job.lang, lines: [], rows: [] }
+      jobs.push(next)
+      if (job === side.now) side.now = next
+      else side.was = next
+      return push(next, row, i)
+    }
+    job.lines.push(row.text.length > MAX_LINE ? "" : row.text)
+    job.rows.push(i ?? -1)
+  }
+  rows.forEach((row, i) => {
+    if (row.path !== path) {
+      path = row.path
+      const lang = path ? languageOf(path) : null
+      side = lang
+        ? { now: { lang, lines: [], rows: [] }, was: { lang, lines: [], rows: [] } }
+        : { now: null, was: null }
+      if (side.now && side.was) jobs.push(side.now, side.was)
+    }
+    if (row.kind === "add") push(side.now, row, i)
+    else if (row.kind === "del") push(side.was, row, i)
+    else if (row.kind === "ctx") {
+      push(side.now, row, i)
+      push(side.was, row, null)
+    }
+  })
+  return jobs.filter((job) => job.rows.some((r) => r >= 0))
+}
+
+const pause = () => new Promise((done) => setTimeout(done, 0))
+
+export function useSyntax(rows: readonly DiffRow[]): ReadonlyMap<number, readonly Span[]> {
+  const [done, setDone] = useState<{ rows: readonly DiffRow[]; spans: ReadonlyMap<number, readonly Span[]> }>()
+  useEffect(() => {
+    const jobs = syntaxJobs(rows)
+    if (jobs.length === 0) return
+    let live = true
+    const spans = new Map<number, readonly Span[]>()
+    void import("./diff-syntax-prism.ts").then(async ({ highlightLines }) => {
+      let since = performance.now()
+      for (const job of jobs) {
+        if (!live) return
+        const lines = highlightLines(job.lang, job.lines)
+        job.rows.forEach((row, n) => {
+          const line = lines[n]
+          if (row >= 0 && line) spans.set(row, line)
+        })
+        if (performance.now() - since > 12) {
+          setDone({ rows, spans: new Map(spans) })
+          await pause()
+          since = performance.now()
+        }
+      }
+      if (live) setDone({ rows, spans })
+    })
+    return () => {
+      live = false
+    }
+  }, [rows])
+  return done?.rows === rows ? done.spans : EMPTY
+}
+
+const EMPTY: ReadonlyMap<number, readonly Span[]> = new Map()

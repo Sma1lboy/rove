@@ -23,6 +23,9 @@ rove api worktree-diff --task-id "$ROVE_TASK_ID"
 | `[ viewed ]` | Mark a file as read. The mark clears if the file changes again |
 | `fold all` / `unfold all` | Collapse or expand every file |
 | `[ next file ]` / `[ next comment ]` | Jump ahead |
+| Search field | Find text in every file, folded ones too. `/` puts the cursor in it; `enter` and `shift+enter` step through matches and open the file each one is in (web) |
+
+In the web client, code is colored by its language, and when a line was edited rather than added or removed, the words that changed are marked. A line longer than 2,000 characters is cut short; click the note at its end to show the rest.
 
 ## Leave notes for the agent
 

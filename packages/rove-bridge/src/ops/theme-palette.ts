@@ -31,6 +31,15 @@ const SLOTS: Readonly<Record<string, string | null>> = {
   cursor: "primary",
 }
 
+const SYNTAX_SLOTS = [
+  "syntaxComment",
+  "syntaxString",
+  "syntaxKeyword",
+  "syntaxNumber",
+  "syntaxFunction",
+  "syntaxOperator",
+] as const
+
 export function palette(theme: ThemeJson, mode: ThemeMode): Record<string, string> {
   const out: Record<string, string> = {}
   const slot = (name: string): string => {
@@ -44,6 +53,10 @@ export function palette(theme: ThemeJson, mode: ThemeMode): Record<string, strin
     return value
   }
   for (const name of Object.keys(SLOTS)) slot(name)
+  for (const syntax of SYNTAX_SLOTS) {
+    const value = resolveThemeSlotHex(theme, syntax, mode)
+    if (value) out[syntax] = value
+  }
   for (const ansiSlot of TERMINAL_ANSI_SLOTS) {
     const value = resolveThemeSlotHex(theme, ansiSlot, mode)
     if (value) out[ansiSlot] = value

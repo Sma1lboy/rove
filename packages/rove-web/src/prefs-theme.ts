@@ -195,6 +195,13 @@ export function cssVars(palette: Palette, prefs: Pick<Prefs, "focusAccent" | "co
     "--diff-removed": palette.diffRemoved,
     "--diff-added-bg": (cb ? palette.diffAddedBgColorblind : palette.diffAddedBg) ?? palette.diffAddedBg,
     "--diff-removed-bg": palette.diffRemovedBg,
+    "--syntax-comment": palette.syntaxComment ?? quiet.subtle,
+    "--syntax-string": palette.syntaxString ?? palette.success,
+    "--syntax-keyword": palette.syntaxKeyword ?? palette.primary,
+    "--syntax-number": palette.syntaxNumber ?? palette.warning,
+    "--syntax-function": palette.syntaxFunction ?? palette.info,
+    "--syntax-type": palette.syntaxType,
+    "--syntax-operator": palette.syntaxOperator ?? palette.textMuted,
   } as Record<string, string>
 }
 

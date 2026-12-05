@@ -1143,3 +1143,9 @@ The owner asked for every remaining terminal-style operation in the desktop app 
 - **Shift with Command and a letter is a chord in the web client**, for the two built-in keys above. Settings still cannot record one: `keybindings.yaml` rejects it because a terminal cannot tell it from the unshifted key.
 - **Open folder… uses the system folder panel**, and a folder dropped on the window or the Dock icon opens New session in it.
 
+
+## `/` searches the web diff (2026-12-04, PROPOSED)
+
+- **`/` with the web diff view focused moves the cursor into its search field**, as `/` already searches the Files pane and Settings. It is scoped to the focused diff view, so it never reaches a terminal or a global chord.
+- **In the field, `enter` / `shift+enter` go to the next / previous match and `esc` clears the search and returns focus to the diff.** These keys stay inside the text field.
+- Waiting on owner sign-off.

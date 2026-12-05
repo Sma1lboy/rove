@@ -4,8 +4,11 @@ import { BridgeRequestError } from "./bridge.ts"
 import { DiffScopeMenu } from "./diff-base-picker.tsx"
 import { useDiffBase } from "./diff-base.ts"
 import { DiffFileRow } from "./diff-file-row.tsx"
-import { DiffLine, useRowHandlers } from "./diff-line.tsx"
+import { DiffLine, useDrawLimit, useRowHandlers } from "./diff-line.tsx"
+import { pairRows } from "./diff-paint.ts"
 import { DiffRowActions } from "./diff-row-actions.tsx"
+import { DiffSearchField, useDiffSearch } from "./diff-search.tsx"
+import { useSyntax } from "./diff-syntax.ts"
 import { DiffToolbar } from "./diff-toolbar.tsx"
 import {
   fileHashes,
@@ -285,25 +288,26 @@ export function PreviewView({
       .finally(() => setSending(false))
   }
 
-  const jumpFile = () => {
-    const next = nextAfter([...stats.keys()], cursor)
-    if (next === null) return
-    setCursor(next)
-    setAnchor(null)
-    setPicked(false)
-  }
-  const jumpComment = () => {
-    const next = nextAfter(
-      placed.flatMap(({ at }) => (at ? [at.first] : [])).sort((a, b) => a - b),
-      cursor,
-    )
+  const goto = (next: number | null) => {
     if (next === null) return
     const path = rows[next]?.path
-    if (path) setFold([path], false)
+    if (path && rows[next]?.kind !== "file") setFold([path], false)
     setCursor(next)
     setAnchor(null)
     setPicked(false)
   }
+  const jumpFile = () => goto(nextAfter([...stats.keys()], cursor))
+  const jumpComment = () =>
+    goto(
+      nextAfter(
+        placed.flatMap(({ at }) => (at ? [at.first] : [])).sort((a, b) => a - b),
+        cursor,
+      ),
+    )
+  const search = useDiffSearch(rows, cursor, goto)
+  const syntax = useSyntax(rows)
+  const pairs = useMemo(() => pairRows(rows), [rows])
+  const draw = useDrawLimit(shown.length, shown.indexOf(cursor))
   const step = (by: 1 | -1) =>
     setCursor((cur) => {
       const at = Math.max(0, shown.indexOf(cur))
@@ -325,6 +329,7 @@ export function PreviewView({
       const path = rows[cursor]?.path
       if (path && isDiff) toggleFold(path)
     } else if (k === "r") setNonce((n) => n + 1)
+    else if (k === "/") search.input.current?.focus()
     else if (k === "q" || k === "Escape") onClose()
     else if (e.ctrlKey && !e.metaKey && k.toLowerCase() === "c" && !window.getSelection()?.toString()) onClose()
     else return
@@ -393,6 +398,7 @@ export function PreviewView({
               onTurn={setTurnPick}
             />
           }
+          search={<DiffSearchField search={search} onDone={() => host.current?.focus()} />}
           ignoreWs={ws}
           onToggleWs={toggleWs}
           files={files.length}
@@ -414,7 +420,7 @@ export function PreviewView({
         {loaded?.kind === "text" && (
           <p className={`${PLACEHOLDER_LINE} ${loaded.error ? "text-error" : ""}`}>{loaded.text}</p>
         )}
-        {shown.map((i) => {
+        {shown.slice(0, draw.count).map((i) => {
           const row = rows[i] as DiffRow
           const inCursor = i >= lo && i <= hi
           if (row.kind === "file") {
@@ -459,6 +465,9 @@ export function PreviewView({
               }
               notes={endingAt.get(i)}
               changed={row.newNo !== null && changedLines?.has(row.newNo) === true}
+              syntax={syntax.get(i)}
+              partner={pairs.has(i) ? rows[pairs.get(i) as number]?.text : undefined}
+              query={search.hitSet.has(i) ? search.query : undefined}
               composer={i === composer.row ? composer.node : undefined}
               editId={i === composer.row ? composer.editId : undefined}
               onClick={stable.rowClick}
@@ -466,6 +475,7 @@ export function PreviewView({
             />
           )
         })}
+        <div ref={draw.end} />
         {composer.row === -1 && composer.node}
       </div>
       <ReviewTray
