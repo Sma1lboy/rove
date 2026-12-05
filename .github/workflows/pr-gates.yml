@@ -81,7 +81,7 @@ jobs:
         run: bun scripts/check-changeset.mjs
 
   file-size-cap:
-    # Hard rule (docs/agents/dev-loop.md "File size"): a PR may not grow a code file
+    # Hard rule: a PR may not grow a code file
     # past ~500 lines. Only growth is gated — a legacy oversized file stays
     # green when an edit leaves it the same length or shorter.
     if: github.event_name != 'pull_request' || github.event.pull_request.author_association != 'OWNER'

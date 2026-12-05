@@ -8,15 +8,20 @@ import { fileURLToPath } from "node:url"
 import { CLIENTS } from "../.changeset/changelog.mjs"
 import {
   ALWAYS,
+  PR_BODY_WORD_CAP,
   aiAttribution,
+  badBranchName,
+  badCommitSubjects,
   bunSupportsParallel,
   missingChangeset,
   packageTestCommand,
   packagesToTest,
   parseArgs,
+  prBodyWords,
   sdkNeedsBuild,
   stripSdkBuildPrefix,
   touchedAreas,
+  unjustifiedBumps,
   untaggedChangesets,
 } from "./pre-pr-checks.mjs"
 import { wslDistro, wslScript } from "./pre-pr-wsl.mjs"
@@ -354,6 +359,15 @@ function diffChecks(opts, range, body) {
     )
     return false
   })
+  check("changeset bump", () => {
+    const bumps = unjustifiedBumps(added, (f) => readFileSync(join(ROOT, f), "utf8"), body)
+    for (const { file, bump } of bumps) console.error(`  ${file}: ${bump}`)
+    if (bumps.length)
+      console.error(
+        "A bump above patch needs the owner's say-so: add 'bump: minor — <who asked and why>' to the PR body.",
+      )
+    return bumps.length === 0
+  })
   check("no AI attribution", () => {
     const hits = aiAttribution(`${git(["log", "--format=%B", `origin/${opts.base}..HEAD`]).join("\n")}\n${body ?? ""}`)
     if (hits.length === 0) return true
@@ -364,6 +378,27 @@ function diffChecks(opts, range, body) {
     console.error(
       `  git filter-branch -f --msg-filter "grep -viE 'co-authored-by:.*(claude|anthropic|codex|openai)|generated with \\[?claude'" origin/${opts.base}..HEAD`,
     )
+    return false
+  })
+  check("commit subjects", () => {
+    const bad = badCommitSubjects(git(["log", "--format=%s", `origin/${opts.base}..HEAD`]))
+    for (const s of bad) console.error(`  ${s}`)
+    if (bad.length)
+      console.error(
+        "A commit subject is '<type>: <summary>' (feat, fix, chore, refactor, docs, test, perf, ci, build).",
+      )
+    return bad.length === 0
+  })
+  check("branch name", () => {
+    const branch = git(["rev-parse", "--abbrev-ref", "HEAD"])[0] ?? ""
+    if (!badBranchName(branch)) return true
+    console.error(`Branch '${branch}' must be '<area>/<slug>' with no agent prefix (e.g. web/usage-footer).`)
+    return false
+  })
+  check("pr body length", () => {
+    const words = body === null ? 0 : prBodyWords(body)
+    if (words <= PR_BODY_WORD_CAP) return true
+    console.error(`The PR body is ${words} words outside screenshots and code blocks; the cap is ${PR_BODY_WORD_CAP}.`)
     return false
   })
   if (!opts.quick) {
@@ -426,6 +461,7 @@ async function main() {
     }
   }
 
+  p.add(job("agent text", [{ cmd: "node", args: ["scripts/agent-text-gate.mjs"] }]))
   p.add(job("comment-free paths", [bun(["scripts/comment-gate.mjs"])]))
   p.add(job("lint", [bun(["run", "lint"])]))
   if (!opts.quick) p.add(job("script tests", [{ cmd: "node", args: SCRIPT_TESTS }]))

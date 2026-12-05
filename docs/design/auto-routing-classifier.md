@@ -7,7 +7,7 @@
 >
 > **判据现在在仓库里，而且是代码的来源。** 当时这一页说判据留在一个私有仓库、
 > Rove 只引用它；实现落地时改成了：判据快照进 [`auto-routing/`](./auto-routing/)，
-> `scripts/build-tier-rubric.ts` 从那三个文件生成
+> `packages/rove/scripts/build-tier-rubric.ts` 从那三个文件生成
 > `src/engine/tier-rubric.generated.ts`，产品发出去的就是它。
 > 「给人读的」和「实际发出去的」因此是同一份文本，由
 > `test/engine/tier-rubric-generated.test.ts` 盯着。

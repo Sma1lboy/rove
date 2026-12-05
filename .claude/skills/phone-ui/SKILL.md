@@ -1,15 +1,11 @@
 ---
 name: phone-ui
-description: How to design, build and check a phone UI here, and how the owner wants that work done. Part 1 is general (any phone screen, web or native): actions where the thumb reaches, bottom sheets, gestures, sizes, where glass goes. Part 2 is how to verify on an iPhone (simulator on the SSD, screenshot board before merge). Part 3 is Rove's phone surfaces (rove-web's narrow layout and the iPhone app, a WKWebView shell). Use for any change to rove-web under 560px or on touch, the iOS app (packages/rove-ios), mobile screenshots or feedback, or "手机/iPhone/iOS/移动端" UI work. Read with rove-ui, which still applies.
+description: How to design, build and check a phone UI here, and how the owner wants that work done. Part 1 is general (any phone screen, web or native): actions where the thumb reaches, bottom sheets, gestures, sizes, where glass goes. Part 2 is how to verify on an iPhone (simulator on the SSD, screenshot board before merge). Part 3 is Rove's phone surfaces (rove-web's narrow layout and the iPhone app, a WKWebView shell). Use for any change to rove-web under 560px or on touch, the iOS app (packages/rove-ios), mobile screenshots or feedback, or "手机/iPhone/iOS/移动端" UI work.
 ---
 
 # Phone UI
 
-The owner's rule, said once and meant everywhere: **what you act on sits where the thumb is, not at the top.**
-
-Condensed 2026-11-27 from five public skills, read in full: wondelai `ios-hig-design` (Apple HIG), wshobson
-`mobile-ios-design`, affaan-m `liquid-glass-design` (iOS 26), ceorkm `mobile-app-ui-design`, alinaqi `ui-mobile`,
-plus a day of the owner's corrections. Their SwiftUI / React Native code is not reused; only the rules.
+The owner's rule, meant everywhere: **what you act on sits where the thumb is, not at the top.**
 
 ## Part 1. Design rules (any phone UI)
 
@@ -56,50 +52,40 @@ animation unless the product already has them.
 
 ## Part 2. How the work is done (the owner's process)
 
-- **Pin down what he points at before building.** A screenshot with "this part" can mean more than one area;
-  "the part under the input" once meant the phone's voice control, not the desktop chip row, and cost a revert.
-  If two readings fit, crop both and ask in one line.
-- **Verify with screenshots, then merge directly and install to live preview.** Capture before/after on one page
-  (`brand-studio-share <dir>/index.html`, images inlined), dark and light, 390 wide (375 and 430 for layout changes),
-  and open every screenshot yourself before landing. For `rove-web` phone UI changes, merge once `pre-pr` is green
-  and install to `rove-local-test` so he reviews live instead of waiting for approval before merge (native iOS
-  TestFlight uploads still wait for review).
+- **Pin down what he points at before building.** A screenshot with "this part" can mean more than one area. If two
+  readings fit, crop both and ask in one line.
+- **Verify with screenshots, then merge and install to live preview.** Capture before/after on one page
+  (`brand-studio-share <dir>/index.html`, images inlined), dark and light, 390 wide (375 and 430 for layout changes).
+  For `rove-web` phone changes, merge once `pre-pr` is green and install to `rove-local-test` so he reviews live.
+  Native iOS work is reviewed with him before merge or TestFlight.
 - **Open every screenshot you report.** Numbers alone are not "checked"; say which ones you only measured.
 - **Verify on the iOS Simulator, on the SSD only.** Device set `xcrun simctl --set /Users/jacksonc/i/.simulators …`
   on every call; xcodebuild `-derivedDataPath /Users/jacksonc/i/.xcode-derived/<project>`; archives in
-  `/Users/jacksonc/i/.xcode-archives`. Never the default device set on the internal disk.
+  `/Users/jacksonc/i/.xcode-archives`. Never the default device set on the internal disk. Give subagents these paths.
   If creation sticks with `CoreSimulatorService deny file-read-data /Users/jacksonc/i/...` in the log, macOS privacy
-  blocks the external disk: ask him to grant Full Disk Access; meanwhile Chromium's iPhone emulation, labelled as such
-  (its 2× canvas enlarges terminal text — compare 1× shots).
+  blocks the external disk: ask him to grant Full Disk Access; meanwhile use Chromium's iPhone emulation, labelled as
+  such (its 2× canvas enlarges terminal text; compare 1× shots).
 - **Touch-only controls** (hold-to-talk, swipes, the soft keyboard) can't be checked in desktop emulation: say so and
   put the build on his live preview for his phone.
 - **Desktop must not move.** Phone-only changes are diffed against main at 1440 (pixel-identical or explained).
-- **Subagents** run on Fable, get these SSD paths in the brief, commit on a branch and stop; iOS work is reviewed
-  with him before merge or TestFlight.
 
 ## Part 3. Rove's phone surfaces
 
 - **rove-web's phone layout** is the `narrow` variant (`.app.is-narrow`, under 560px) plus `touch:`; phone type is a
-  token override in `src/tailwind.css`. Glass is one recipe, `src/ui/glass.ts`; round nav buttons are
-  `src/ui/nav-button.tsx`. Arbitrary values stay inside `src/ui/` (rove-ui §0).
+  token override in `packages/rove-web/src/tailwind.css`. Glass is one recipe, `packages/rove-web/src/ui/glass.ts`.
 - **A mouse reaches the phone layout too** (a narrow window, DevTools emulation): a row takes `hover:bg-hover`, a
-  glass control `GLASS_HOVER` (glass.ts). Tailwind's `hover:` only applies to a pointer that hovers, so a tap leaves
-  nothing behind; never write `[&:hover]:`. A `button` does not select or open iOS's callout (tailwind.css, base
-  layer); a clickable `div` row adds `select-none` itself.
+  glass control `GLASS_HOVER`. A clickable `div` row adds `select-none` itself (a `button` already suppresses iOS's
+  callout).
 - **A phone list row ends with its status dots alone**: no age under them, no count beside a group's name.
-- **A phone screen composes `src/ui/phone.tsx`** (`PhoneBar` back + title + trailing controls, `PhoneTitle`,
-  `PHONE_LIST`, `PhoneGroup` + `PHONE_ROW` grouped cards) and `src/ui/sheet.tsx`. The bottom bar is one app-level
-  `PhoneBarHost` that stays put while pages push and pop, and changes only once the page has landed: old contents
-  fade, the glass melts to its new outline (two pieces into one through a goo filter), new contents fade in, never
-  two labels at once. A screen declares it with `usePhoneBar` (`PhonePage`'s `primary`/`action` does this). A sheet keeps its own foot (`PhoneActions`).
-  The page branches once (`useNarrow()`) into a phone tree and a desktop tree; don't thread `w-narrow:` variants
-  through a desktop recipe for a new phone screen.
-- **The iPhone app** (`packages/rove-ios`) is a native shell around rove-web: native only for pairing (scan or paste
-  the bridge's link, Keychain, several computers), mic and camera permission, the unreachable page, external links to
-  Safari. Everything users see of tasks is the web, so its rows, states and actions match the web by construction;
-  never add a native view that draws tasks differently.
+- **A phone screen composes `packages/rove-web/src/ui/phone.tsx` and `packages/rove-web/src/ui/sheet.tsx`.** The bottom
+  bar is one app-level host that stays put while pages push and pop and changes only once the page has landed: old
+  contents fade, the glass melts to its new outline, new contents fade in, never two labels at once. A sheet keeps its
+  own foot. The page branches once (`useNarrow()`) into a phone tree and a desktop tree; don't thread `w-narrow:`
+  variants through a desktop recipe for a new phone screen.
+- **The iPhone app** (`packages/rove-ios`) is a native shell around rove-web: native only for pairing, mic and camera
+  permission, the unreachable page, external links to Safari. Everything users see of sessions is the web; never add
+  a native view that draws them differently.
 - **WKWebView limits**: the mic needs a secure context (https; plain LAN http won't record), Web Push does not work
   inside it (notifications need APNs from the bridge), no native glass.
-- **TestFlight** needs the Apple team id and an App Store Connect API key (key id, issuer id, `.p8`); bump
-  `CURRENT_PROJECT_VERSION` in `project.yml` every upload; update `packages/rove-ios/docs/REVIEW_NOTES.md` when what
-  the app does changes. Internal testing skips App Review.
+- Shipping the app: the `app-release` skill. Update `packages/rove-ios/docs/REVIEW_NOTES.md` when what the app does
+  changes.

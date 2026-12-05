@@ -5,7 +5,7 @@
 
 ## Context
 
-`packages/rove-web/src/theme-package/`, `packages/rove-web/src/ui/`, `packages/rove-web/src/wall/`, `packages/rove-web/scripts/wall-film/`, and `packages/rove-web/test/` own theme package fault isolation and host controls, the shared Tailwind UI kit, the promo wall capture pipeline, and web test isolation. These rules were comments in that code until ADR 0004 moved them here. Styling and layout rules live in `.claude/skills/rove-ui/SKILL.md` and [`docs/DESIGN.md`](../DESIGN.md).
+`packages/rove-web/src/theme-package/`, `packages/rove-web/src/ui/`, `packages/rove-web/src/wall/`, `packages/rove-web/scripts/wall-film/`, and `packages/rove-web/test/` own theme package fault isolation and host controls, the shared Tailwind UI kit, the promo wall capture pipeline, and web test isolation. These rules were comments in that code until ADR 0004 moved them here. Styling and layout rules live in [`docs/DESIGN.md`](../DESIGN.md).
 
 ## Decision
 
@@ -29,7 +29,7 @@
 13. `SwipeRow` (`ui/swipe-row.tsx`) ignores touches within `EDGE_PX` (24 px) of the left edge so the OS back-swipe wins, resets `start.x` once `SLOP_PX` (16 px) clears so the row does not jump by the slop, and promotes the moving row with `will-change-transform` because WebKit otherwise leaves background slivers over the revealed action.
 14. `PhoneBarHost` (`ui/phone.tsx`) renders the glass morph as two blobs overlapping by `LAP_PX` (14 px, the corner radius) under a `GOO_BLUR` (6) SVG filter with backdrop blur placed behind it during the melt only, because SVG filters cannot carry `backdrop-filter` and crisp glass returns at rest.
 15. `StatusDots` (`ui/status-dots.tsx`) steps all active marks on one shared 80 ms clock that stops when every mark settles, reads `since` once per mount so later updates of the same look do not replay its entrance, and slows motion by `GENTLE` (3×) under `prefers-reduced-motion` instead of freezing.
-16. `wall/icons.ts` reads engine brand marks through Vite so `tsc` does not walk the engine package, and `scripts/wall-film/clock-inject.js` freezes timers, `requestAnimationFrame`, and CSS animations until `__advance` steps the clock so `scripts/wall-film/film.ts` captures deterministic 60 fps frames.
+16. `wall/icons.ts` reads engine brand marks through Vite so `tsc` does not walk the engine package, and `packages/rove-web/scripts/wall-film/clock-inject.js` freezes timers, `requestAnimationFrame`, and CSS animations until `__advance` steps the clock so `packages/rove-web/scripts/wall-film/film.ts` captures deterministic 60 fps frames.
 
 ### Web test isolation (`test/*`)
 

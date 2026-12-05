@@ -1,161 +1,68 @@
 ---
 name: file-issue
-description: Turn a rough idea, a bug, or a batch of unsolved problems into well-structured GitHub issue(s) and file them with `gh`, auto-classifying type + labels from the content (recommend, then confirm) and following Rove's conventions (beginner-friendly framing, concrete file pointers, an acceptance checklist, zero AI/Anthropic attribution). Handles single, batch, and "file the unsolved problems" modes. Use when the user says "file an issue", "open a GitHub issue", "draft a good first issue", "batch these as issues", "上报 issue", "提个 issue", "报个 bug", "把没解决的发上去", or wants to hand low-priority tasks to outside contributors. Distinct from the daemon-owned internal issue store (`rove api issue-*`); this skill is for outward-facing GitHub issues.
+description: Turn a rough idea, a bug, or a batch of unsolved problems into well-structured GitHub issue(s) and file them with `gh`, auto-classifying type + labels from the content (recommend, then confirm) and following Rove's conventions (beginner-friendly framing, concrete file pointers, an acceptance checklist, zero AI/Anthropic attribution). Handles single, batch, and "file the unsolved problems" modes. Use when the user says "file an issue", "open a GitHub issue", "draft a good first issue", "batch these as issues", "上报 issue", "提个 issue", "报个 bug", "把没解决的发上去", or wants to hand low-priority tasks to outside contributors. Not for internal backlog, which is TODO.md (or `rove api issue-*` with the Kanban mod).
 metadata:
   internal: true
 ---
 
 # File a GitHub issue
 
-Turn a rough idea, bug report, or low-priority task into a **well-structured GitHub
-issue** and file it with `gh`. The output should be something an outside contributor
-can pick up cold — accurate file pointers, clear scope, explicit acceptance — not a
-one-line stub.
+GitHub Issues are for inbound user reports, not Rove's own backlog (AGENTS.md, `docs/WORK-TRACKING.md`). Backlog goes in `TODO.md`, or `rove api issue-create` when the Kanban mod is installed. File on GitHub only when the owner asks for a GitHub issue in that turn, typically to hand a task to outside contributors. If they just want something written down, use the backlog and say so.
 
-## Scope boundary (read first)
-
-Rove tracks its own work in the **daemon-owned issue store** (`rove api issue-*`, the
-web Issues page) — see [`docs/WORK-TRACKING.md`](../../../docs/WORK-TRACKING.md). That
-is the default for internal backlog.
-
-This skill is for **outward-facing GitHub issues** — work you intend to hand to
-external contributors (especially `good first issue`s), or a public bug report. If the
-user just wants to jot down internal backlog, prefer the daemon store and say so. If
-they explicitly want a GitHub issue, proceed here.
+The issue must be something a contributor can pick up cold: verified pointers, clear scope, explicit acceptance.
 
 ## Modes
 
-The skill handles three shapes of input — detect which from the user's ask:
+- **Single**: one idea or bug, one issue. Show the draft and labels, then file.
+- **Batch**: draft all, show a table (title + labels) for one confirmation, file in a loop, report URLs together.
+- **Unsolved problems** ("把没解决的发上去"): turn each problem from this session into a `bug` or `enhancement` while the repro is fresh; say in the body it is filed, not fixed, with no implied owner. Then batch-confirm.
 
-- **Single** — one idea / bug → one issue. Draft it, auto-classify (Step 1), confirm,
-  file. The lightest path; fine to file directly once the draft + labels are shown.
-- **Batch** — a list of ideas / a backlog dump / "file these N as issues" → many issues.
-  Draft all, classify each, present the whole set as a table (title + proposed labels)
-  for **one** confirmation, then file them in a loop and report URLs together.
-- **From unsolved problems** — the user points at problems that came up but weren't
-  fixed this session ("发没解决的上去") — e.g. a known bug you hit, a deferred follow-up,
-  a TODO you found. Convert each into an issue: capture the symptom/repro while it's
-  fresh, mark it `bug` or `enhancement`, and note in the body that it's filed-not-fixed
-  (no implied owner). Then batch-confirm and file as above.
+## Rules
 
-Pick the mode, then follow the per-issue steps below for each issue.
+- Filing publishes. Show drafts and labels before `gh issue create`. Editing a filed issue needs no re-confirmation.
+- No AI / Anthropic / Claude / Codex attribution anywhere.
+- Every file path, line, flag and function name is checked against the current tree. Re-check paths an Explore agent gave you; they can come back doubled or misspelled.
+- "There is no X today" needs a `find`/`grep` that came back empty.
+- English titles and bodies unless the user asks otherwise; talk to the user in their language.
+- One concern per issue. "Add themes" is one issue per theme.
+- Use only labels from `gh label list`. If one is missing, say so; don't substitute.
 
-## Hard rules (non-negotiable)
+## Classify (propose, user confirms)
 
-- **Filing is an outward-facing publish.** Show the draft(s) and labels before
-  `gh issue create` — never create silently. A batch needs one explicit
-  confirmation; a single obvious issue can be filed right after you show it.
-  Editing an already-filed issue is fine without re-asking.
-- **No AI / Anthropic / Claude / Codex attribution** anywhere in the title, body, or
-  comments (per AGENTS.md). No "Generated with…" footers.
-- **Never invent file paths, line numbers, flags, or function names.** Every pointer in
-  the body must be verified against the current tree (see Step 2). A wrong pointer
-  costs a contributor 30–50% of their session reconciling a false premise.
-- **Default language: English** for issue titles and bodies (the repo's contributor
-  language), even when the conversation is in Chinese. Narrate to the user in whatever
-  language they're using. If the user asks for another language, follow that.
-- **One concern per issue.** If an idea bundles several independent tasks, split it into
-  several issues (e.g. "add a theme" is one issue per theme).
+- `bug`: broken, throws, regression, a repro of wrong behaviour. Body leads with repro and expected vs actual.
+- `enhancement`: add, support, would be nice.
+- `documentation`: only docs change.
+- `good first issue` (usually with `enhancement`): self-contained, low-risk, and a real mini-project touching 1–3 files, such as a greenfield feature, a new subcommand or a new theme. Not "add a unit test for X" or "extract a constant"; the owner has rejected those as not worth a newcomer's onboarding.
+- `help wanted`: outside help wanted, not necessarily beginner-safe.
 
-## Step 0 — Confirm target repo + available labels
+When unsure, give your best guess and the runner-up so the confirm is a yes/no.
 
-```bash
-git remote -v                                   # confirm origin is the intended repo
-gh label list --limit 60                         # use ONLY labels that already exist
-```
+## Body templates
 
-Rove's relevant labels: `good first issue`, `enhancement`, `bug`, `documentation`,
-`help wanted`, `question`. Do **not** invent labels — if a needed label is missing,
-surface it and let the user create it (`gh label create`), don't guess a substitute.
-
-## Step 1 — Auto-classify (recommend, then confirm)
-
-Derive the type + labels from the issue's content automatically — don't ask the user to
-pick from scratch. Read the idea, match it against the repo's existing labels (Step 0),
-and **propose** a classification; the user confirms or overrides at the Step 4 gate
-(for a batch, one confirmation covers the whole table).
-
-How to classify from content:
-
-- **bug** — words like "broken / throws / crashes / regression / doesn't work", or a
-  repro of wrong behavior → `bug`.
-- **enhancement** — "add / support / it would be nice / feature" → `enhancement`.
-- **documentation** — only docs/README/comments change → `documentation`.
-- **good first issue** — *additionally* apply when the task is self-contained, low-risk,
-  and a *meaningful* mini-project (see the shape rubric below). Usually paired with
-  `enhancement`.
-- **help wanted** — maintainer wants outside help but it's not necessarily beginner-safe.
-
-Only emit labels that exist in the repo (Step 0). If content suggests a label the repo
-lacks, surface it rather than silently dropping or inventing one. When classification is
-genuinely ambiguous, state your best guess + the runner-up so the confirm step is a
-quick yes/no, not an open question.
-
-The issue's shape also drives the body template (Step 3):
-
-- **good first issue** — self-contained, low-risk, *meaningful* (a mini-project a
-  contributor can own end-to-end), not a micro-cleanup. Good signals: greenfield
-  feature with no existing infra (e.g. i18n, shell completions), a self-contained new
-  subcommand (`rove doctor`), or a repeatable visual contribution (a new theme).
-  **Anti-signal:** "add a unit test for X" / "extract a constant" — too small to be
-  worth an external contributor's onboarding cost; the user has rejected these. Aim for
-  tasks that touch 1–3 files but deliver a complete, satisfying chunk of value.
-- **bug** — reproducible defect. Body leads with repro steps + expected vs actual.
-- **enhancement** — a feature/improvement for the maintainers, not necessarily
-  beginner-friendly.
-
-Most low-priority hand-off tasks are `good first issue` + `enhancement` together.
-
-## Step 2 — Verify every pointer (mandatory)
-
-Before writing the body, confirm each claim against the tree. Cheap checks that prevent
-filing fiction:
-
-```bash
-# file exists + size/shape is what you think
-ls -la packages/rove/src/<path>
-# the function/string/registry you're pointing at really lives there
-grep -rn "BUNDLED_THEMES" packages/rove/src/theme/
-# the thing you claim is MISSING really is absent (greenfield framing)
-find packages -iname '*completion*' | grep -v node_modules    # empty => "no completions exist"
-```
-
-If you spawned an Explore agent to find candidates, **re-verify its file paths
-yourself** — exploration output can carry typo'd or doubled paths (e.g.
-`packages/rove/packages/rove/...`). Never paste an unverified path into an issue.
-
-For greenfield framing ("there is no X today"), prove the absence with a `find`/`grep`
-that comes back empty — that sentence is load-bearing for a contributor.
-
-## Step 3 — Draft the body
-
-Use this template for a `good first issue` / `enhancement` (trim sections that don't
-apply):
+`good first issue` / `enhancement` (drop sections that don't apply):
 
 ```markdown
 ## Background
-<1–3 sentences: what exists today, why this matters, what's missing. State greenfield
-absence explicitly if true: "the repo has no X infrastructure at all.">
+<what exists, why it matters, what's missing; state greenfield absence if true>
 
-## Why it's beginner-friendly      ← only for good first issue
-- <what knowledge is NOT required — e.g. "does not touch daemon/engine/orchestrator">
-- <why it's safely incremental / splittable>
+## Why it's beginner-friendly      ← good first issue only
+- <what knowledge is NOT needed>
+- <why it is safely incremental>
 
 ## Scope
-1. <concrete step with the exact file path to add/edit>
-2. <next step, with the registry/wiring point named>
-3. <docs/README update if user-facing>
+1. <step with the exact file to add/edit>
+2. <next step, naming the registry/wiring point>
+3. <docs update if user-facing>
 
-## Important notes        ← constraints that would otherwise trip a newcomer
-- <e.g. "engine-owned copy is not translated — comes from AIEngine.identity">
-- <e.g. "do not change DEFAULT_THEME = 'claude'">
+## Important notes
+- <constraints that would trip a newcomer>
 
 ## Acceptance
 - <observable pass condition>
-- <exit-code / test / screenshot expectation>
+- <test / exit code / screenshot expectation>
 ```
 
-For a **bug**, lead instead with:
+`bug`:
 
 ```markdown
 ## Repro
@@ -166,37 +73,11 @@ For a **bug**, lead instead with:
 - Actual: …
 
 ## Environment / pointers
-- <version, OS, relevant file:line>
+- <version, OS, file:line>
 ```
 
-Style: terse, concrete, second-person imperative for scope steps. Reference code as
-`file_path:line` so it's clickable. Link Rove docs with repo-relative paths
-(`docs/ARCHITECTURE.md`).
+Terse, imperative scope steps; `file:line` pointers; repo-relative doc links.
 
-## Step 4 — Confirm, then file
+## File and report
 
-Show the user the drafted title(s) + body(ies) and the labels you'll apply. For a
-single obvious issue you may file directly; for a batch, confirm the set first (an
-`AskUserQuestion` with "file all / show full drafts / pick a subset" works well).
-
-File with a heredoc to keep Markdown intact:
-
-```bash
-gh issue create \
-  --label "good first issue" --label "enhancement" \
-  --title "feat: <concise imperative title>" \
-  --body "$(cat <<'EOF'
-<body from Step 3>
-EOF
-)"
-```
-
-`gh issue create` prints the new issue URL — collect them and report back as a table
-(number, title, URL). To revise after filing, use `gh issue edit <n> --title … --body …`
-(same heredoc pattern); editing needs no re-confirmation.
-
-## Step 5 — Report
-
-Summarize what was filed (table of #/title/URL) and offer obvious follow-ups only if
-they have a concrete hook: assign a milestone, split a multi-part issue, or add a few
-more candidates at the same scale. Don't over-offer.
+Pass the body through a quoted heredoc (`--body "$(cat <<'EOF' … EOF)"`) so Markdown survives. Report a table of number, title and URL. Offer follow-ups only with a concrete hook.

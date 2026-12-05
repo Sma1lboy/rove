@@ -6,7 +6,7 @@
 > code now lives in `packages/rove-daemon/`; this doc retains the original
 > wording (e.g. `roved start`) since it documents the design at the time it
 > was made. For current usage see
-> [`cli-api.md`](./cli-api.md) §6.
+> [`CLI-DAEMON.md`](../CLI-DAEMON.md).
 >
 > Original Linear epic:
 > [KOB-35](https://linear.app/codesfox/issue/KOB-35/daemon-split-roved-thin-tui-client-multi-attach-per-user).

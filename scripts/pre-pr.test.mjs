@@ -14,6 +14,8 @@ import {
   touchedAreas,
   untaggedChangesets,
 } from './pre-pr.mjs'
+import { badBranchName, badCommitSubjects, prBodyWords, unjustifiedBumps } from './pre-pr-checks.mjs'
+import { deadRefs } from './agent-text-gate.mjs'
 import { pickDistro, toWslPath, wslScript } from './pre-pr-wsl.mjs'
 
 const manifests = {
@@ -144,4 +146,33 @@ test('packageTestCommand adds --parallel only for bun test scripts when supporte
     packageTestCommand('/repo/packages/rove-landing', { name: '@sma1lboy/rove-landing', scripts: { test: 'node --test' } }, true),
     { args: ['--filter', '@sma1lboy/rove-landing', 'test'], cwd: null },
   )
+})
+
+test('a commit subject is <type>: <summary>; wip and bare sentences are refused', () => {
+  const ok = ['feat(web): add x (#1)', 'fix: y', '[routine] parity-ios: z', 'chore: release — 0.9.1']
+  assert.deepEqual(badCommitSubjects([...ok, 'wip: park this', 'Update files', 'fix:no space']), ['wip: park this', 'Update files', 'fix:no space'])
+})
+
+test('a branch is <area>/<slug> without an agent prefix', () => {
+  assert.equal(badBranchName('web/usage-footer'), false)
+  assert.equal(badBranchName('claude/usage-footer'), true)
+  assert.equal(badBranchName('usage-footer'), true)
+})
+
+test('PR body words leave out code blocks, screenshots, comments and link targets', () => {
+  const body = 'Two words\n<!-- hidden words here -->\n```sh\nbun run pre-pr\n```\n![Before](https://x/y.png) [link](https://a/b)\n| --- | --- |'
+  assert.equal(prBodyWords(body), 3)
+})
+
+test('an agent doc may only name repo paths that exist', () => {
+  const md = 'See [dev loop](./agents/dev-loop.md), `scripts/pre-pr.mjs`, `scripts/gone.mjs:12`, `packages/<name>/src`, `bun run lint`.'
+  const exists = (p) => p === 'docs/agents/dev-loop.md' || p === 'scripts/pre-pr.mjs'
+  assert.deepEqual(deadRefs('docs/X.md', md, exists), ['/scripts/gone.mjs'])
+})
+
+test('an added minor or major changeset needs a bump line in the PR body', () => {
+  const read = () => '---\n"@sma1lboy/rove": minor\n---\n\n[tui] x\n'
+  assert.equal(unjustifiedBumps(['.changeset/a.md'], read, 'What changed').length, 1)
+  assert.deepEqual(unjustifiedBumps(['.changeset/a.md'], read, 'x\nbump: minor — owner asked for a feature release'), [])
+  assert.deepEqual(unjustifiedBumps(['.changeset/a.md'], () => '---\n"@sma1lboy/rove": patch\n---\n', null), [])
 })

@@ -31,3 +31,11 @@ test("arbitrary values only inside src/ui", () => {
   assert.deepEqual(check(diff("packages/rove-web/src/ui/b.tsx", "+  \"touch:after:content-['']\"")), [])
   assert.deepEqual(check(diff("packages/rove-web/src/x.tsx", "+const a = rows[i - 1]")), [])
 })
+
+test("hover selectors that stick on touch, transition-all and a bare outline-none are refused", () => {
+  const bad = (l) => check(diff("packages/rove-web/src/x.tsx", l)).length
+  assert.equal(bad('+<div className="[&:hover]:bg-rise">'), 1)
+  assert.equal(bad('+<div className="transition-all">'), 1)
+  assert.equal(bad('+<input className="outline-none">'), 1)
+  assert.equal(bad('+<input className="outline-none focus-visible:ring-1">'), 0)
+})

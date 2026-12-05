@@ -9,6 +9,11 @@ const SHEET = `${WEB}tailwind.css`
 const RAW_CONTROL = /<button\b|<input\s[^>]*type="checkbox"/g
 const SHEET_KEEP =
   /^\s*(:root|\*|html|body|#root|button|input|textarea|select|::?-webkit-scrollbar|\.xterm|\.term-host|@|&|from\b|to\b|\d+%)/
+const BANNED = [
+  [/\[&:hover\]:/, "[&:hover]: sticks on touch; use hover:"],
+  [/\btransition-all\b|transition:\s*all\b/, "transition-all animates layout; name the properties"],
+  [/\boutline-none\b(?!.*focus-visible:)/, "outline-none with no focus-visible: replacement"],
+]
 const ARBITRARY = /(?:^|[\s"'`:])-?[a-z][\w-]*-\[[^\]\s]+\]/
 
 export function check(diff, sheets = []) {
@@ -28,6 +33,7 @@ export function check(diff, sheets = []) {
     if (!/\.tsx?$/.test(file) || file.startsWith(UI) || text.includes("ui-ok:")) continue
     controls += sign * (text.match(RAW_CONTROL)?.length ?? 0)
     if (sign > 0 && ARBITRARY.test(text)) errors.push(`${file}: arbitrary value outside src/ui: ${text.trim()}`)
+    if (sign > 0) for (const [re, why] of BANNED) if (re.test(text)) errors.push(`${file}: ${why}: ${text.trim()}`)
   }
   if (controls > 0)
     errors.push(
@@ -45,6 +51,6 @@ if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
     .filter((f) => f.endsWith(".css"))
   const errors = check(git(["diff", "-U0", range, "--", WEB]), sheets)
   for (const e of errors) console.error(e)
-  if (errors.length) console.error("rove-web UI rules: .claude/skills/rove-ui/SKILL.md §0")
+  if (errors.length) console.error("rove-web styles with Tailwind token classes in the TSX; a control used twice is a src/ui component (add a variant there).")
   process.exit(errors.length ? 1 : 0)
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# File-size cap on touched code files (docs/agents/dev-loop.md "File size"), run by
+# File-size cap on touched code files, run by
 # the CI file-size-cap job. Lives as a script so the gate's behavior is
 # testable — see packages/rove/test/architecture/file-size-check.test.ts.
 #
