@@ -22,12 +22,24 @@ function readText(path: string): string | null {
   }
 }
 
+const dirsCache = new Map<string, { stamp: string; dirs: GitDirs | null }>()
+
 export function resolveGitDirs(worktreePath: string): GitDirs | null {
   const dotGit = join(worktreePath, ".git")
   const st = statSync(dotGit, { throwIfNoEntry: false })
   if (!st) return null
+  const stamp = `${st.ino}:${st.mtimeMs}:${st.size}`
+  const hit = dirsCache.get(worktreePath)
+  if (hit?.stamp === stamp) return hit.dirs
+  if (dirsCache.size >= 4096) dirsCache.clear()
+  const dirs = readGitDirs(worktreePath, dotGit, st.isDirectory())
+  dirsCache.set(worktreePath, { stamp, dirs })
+  return dirs
+}
+
+function readGitDirs(worktreePath: string, dotGit: string, isDir: boolean): GitDirs | null {
   let gitDir = dotGit
-  if (!st.isDirectory()) {
+  if (!isDir) {
     const pointer = readText(dotGit)
       ?.match(/^gitdir:\s*(.+)$/m)?.[1]
       ?.trim()
@@ -95,7 +107,7 @@ export function worktreeFingerprint(worktreePath: string, baseRef?: string): str
     const headRef = head.match(/^ref:\s*(.+)$/)?.[1]?.trim()
     if (headRef) for (const path of looseRefPaths(dirs, headRef)) parts.push(mtime(path))
     parts.push(mtime(join(dirs.commonDir, "refs/remotes/origin/HEAD")))
-    for (const ref of baseRef ? [baseRef, ...DEFAULT_BASE_REF_CANDIDATES] : DEFAULT_BASE_REF_CANDIDATES) {
+    for (const ref of baseRef ? [baseRef] : DEFAULT_BASE_REF_CANDIDATES) {
       for (const path of looseRefPaths(dirs, ref)) parts.push(mtime(path))
     }
     return parts.join("|")
