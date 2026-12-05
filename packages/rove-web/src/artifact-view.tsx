@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { ArtifactNotesBar } from "./artifact-notes-bar.tsx"
 import { type ArtifactKind, blobType, bytesOf, htmlDocument, textOf } from "./artifact.ts"
 import { BridgeRequestError } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -56,13 +57,18 @@ export function useBlobUrl(base64: string | null, type: string): string | null {
   return url
 }
 
-export function ArtifactView({
-  model,
-  taskId,
-  path,
-  kind,
-  changeKey,
-}: { model: AppModel; taskId: string; path: string; kind: ArtifactKind; changeKey: string }) {
+type ViewProps = { model: AppModel; taskId: string; path: string; kind: ArtifactKind; changeKey: string }
+
+export function ArtifactView(props: ViewProps) {
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <ArtifactBody {...props} />
+      <ArtifactNotesBar model={props.model} taskId={props.taskId} path={props.path} />
+    </div>
+  )
+}
+
+function ArtifactBody({ model, taskId, path, kind, changeKey }: ViewProps) {
   useLocale()
   const load = useFile(model, taskId, path, changeKey)
   const base64 =
