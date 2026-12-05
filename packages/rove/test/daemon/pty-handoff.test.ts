@@ -11,7 +11,9 @@ import {
 } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
 import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty-server"
+import { TerminalForwarder } from "rove-bridge/terminal"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { HostedTaskPty } from "../../src/tui/panes/terminal/pty-hosted.ts"
 
 const HOST = join(import.meta.dirname, "fixtures", "pty-handoff-host.ts")
 const LOOP = 'while :; do if read -t 1 l; then eval "$l"; fi; echo tick; done'
@@ -186,6 +188,73 @@ describe.skipIf(process.platform === "win32")("pty host live handoff", () => {
     expect(await next.client.request("pty.kill", { key: "t3::tab-0", wait: true })).toMatchObject({ ended: true })
     await until(() => !alive(victim), "killed child to end")
   }, 60_000)
+})
+
+const COUNTER = 'i=0; while :; do i=$((i+1)); echo "n$i."; sleep 0.1; done'
+
+function counts(text: string): number[] {
+  return [...text.matchAll(/n(\d+)\./g)].map((m) => Number(m[1]))
+}
+
+const consecutive = (seen: number[]): number[] => seen.map((_, i) => i + 1)
+
+describe.skipIf(process.platform === "win32")("pty host clients across a live handoff", () => {
+  beforeEach(() => {
+    process.env.ROVE_PTY_SOCKET_PATH = socketPath
+    process.env.ROVE_PTY_PID_PATH = pidPath
+  })
+  afterEach(() => {
+    Reflect.deleteProperty(process.env, "ROVE_PTY_SOCKET_PATH")
+    Reflect.deleteProperty(process.env, "ROVE_PTY_PID_PATH")
+  })
+
+  it("keeps a TUI handle and a web stream live, replaying only the gap, then reports a lost host", async () => {
+    await bootHost()
+    const tui = new HostedTaskPty({
+      taskId: "t5::tab-1",
+      cwd: dir,
+      command: ["bash", "-c", COUNTER],
+      cols: 60,
+      rows: 12,
+      scrollback: 1000,
+    })
+    const screen = () =>
+      tui
+        .capture()
+        .map((row) => row.map((c) => c.text).join(""))
+        .join("\n")
+    await until(() => counts(screen()).length > 2, "TUI output")
+    pids.push(tui.shellPid as number)
+
+    let web = ""
+    const events: string[] = []
+    const forwarder = new TerminalForwarder(new RoveDaemonClient(socketPath), (frame) => {
+      const { event, data } = JSON.parse(frame) as { event: string; data: { data?: string; replay?: string } }
+      events.push(event)
+      web += Buffer.from(data.data ?? data.replay ?? "", "base64").toString("utf8")
+    })
+    const attached = await forwarder.attach("t5", "tab-1", dir)
+    web = Buffer.from(attached.replay, "base64").toString("utf8") + web
+
+    const { client } = await connect()
+    const { pid: successor } = await client.request<{ pid: number }>("pty.handoff")
+    const mark = Math.max(...counts(screen()))
+    await until(() => Math.max(...counts(screen())) > mark + 5, "TUI output from the successor")
+    await until(() => Math.max(...counts(web)) > mark + 5, "web output from the successor")
+
+    expect(tui.killed).toBe(false)
+    expect(counts(screen())).toEqual(consecutive(counts(screen())))
+    expect(counts(web)).toEqual(consecutive(counts(web)))
+    expect(events).not.toContain("term.exit")
+    expect(events).not.toContain("term.reset")
+    tui.write("typed-after\n")
+    await until(() => screen().includes("typed-after"), "TUI input on the successor")
+
+    kill(successor, "SIGKILL")
+    await until(() => tui.killed && events.includes("term.exit"), "both clients give up")
+    expect(await new RoveDaemonClient(socketPath).connect().catch((e: Error) => e)).toBeInstanceOf(Error)
+    forwarder.dispose()
+  }, 30_000)
 })
 
 class FakeChild {

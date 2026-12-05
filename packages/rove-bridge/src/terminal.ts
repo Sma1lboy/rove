@@ -1,3 +1,4 @@
+import { reattachPtySession } from "@sma1lboy/rove-daemon/client/pty-reattach"
 import type {
   PtyDataEventPayload,
   PtyExitEventPayload,
@@ -15,6 +16,8 @@ export interface PtyHostClient {
     payload?: unknown,
   ): Promise<T>
   on(name: "pty.data" | "pty.exit" | "pty.size", handler: (frame: { payload: unknown }) => void): () => void
+  connect?(): Promise<void>
+  onLifecycle?(name: "close", handler: () => void): () => void
   close(): void
 }
 
@@ -29,9 +32,17 @@ export interface AttachResult {
 
 const SIZE_POLL_MS = 1000
 
+interface Attached {
+  readonly cwd: string
+  pid?: number
+  offset: number
+  held: Array<{ readonly data: string; readonly offset: number }> | null
+  exit?: { readonly code: number | null }
+}
+
 export class TerminalForwarder {
-  private readonly attached = new Set<string>()
-  private readonly offs: Array<() => void>
+  private readonly attached = new Map<string, Attached>()
+  private readonly offs: Array<() => void> = []
   private readonly flow: TermFlow
   private readonly polled = new Map<string, { cols?: number; rows?: number; offset: number }>()
   private pollTimer: ReturnType<typeof setInterval> | null = null
@@ -46,21 +57,34 @@ export class TerminalForwarder {
       reset: (stream, replay) => this.send(pushEvent("term.reset", { stream, replay })),
       peek: (stream) => this.pty.request<PtyPeekResult>("pty.peek", { key: stream, preamble: true }),
     })
-    this.offs = [
+    this.offs.push(
       pty.on("pty.data", (frame) => {
         const { key, data, offset } = frame.payload as PtyDataEventPayload
-        if (this.attached.has(key)) this.flow.data(key, data, offset)
+        const s = this.attached.get(key)
+        if (!s) return
+        if (s.held) s.held.push({ data, offset: offset ?? 0 })
+        else {
+          s.offset = offset ?? s.offset
+          this.flow.data(key, data, offset)
+        }
       }),
       pty.on("pty.exit", (frame) => {
         const { key, code } = frame.payload as PtyExitEventPayload
-        if (this.attached.has(key)) this.send(pushEvent("term.exit", { stream: key, code: code ?? null }))
+        const s = this.attached.get(key)
+        if (!s) return
+        if (s.held) s.exit = { code: code ?? null }
+        else this.send(pushEvent("term.exit", { stream: key, code: code ?? null }))
       }),
       pty.on("pty.size", (frame) => {
         const { key, cols, rows } = frame.payload as PtySizeEventPayload
         this.stopPolling()
         if (this.attached.has(key)) this.send(pushEvent("term.size", { stream: key, cols, rows }))
       }),
-    ]
+    )
+    const offClose = pty.onLifecycle?.("close", () => {
+      for (const [stream, s] of this.attached) if (!s.held) void this.reattach(stream, s)
+    })
+    if (offClose) this.offs.push(offClose)
   }
 
   async attach(
@@ -85,7 +109,8 @@ export class TerminalForwarder {
       const peek = await this.pty.request<PtyPeekResult>("pty.peek", { key: stream })
       return { stream, alive: false, restored: true, replay: peek.data }
     }
-    this.attached.add(stream)
+    const entry: Attached = { cwd, offset: 0, held: null }
+    this.attached.set(stream, entry)
     if (acks) this.flow.watch(stream)
     try {
       const open = await this.pty.request<PtyOpenResult>("pty.open", {
@@ -93,6 +118,8 @@ export class TerminalForwarder {
         cwd,
         ...(size ? { cols: size.cols, rows: size.rows } : {}),
       })
+      entry.pid = open.pid ?? undefined
+      entry.offset = Math.max(entry.offset, open.offset ?? 0)
       if (open.cols !== undefined)
         return { stream, alive: open.alive, replay: open.replay, cols: open.cols, rows: open.rows }
       const peek = await this.pty.request<PtyPeekResult>("pty.peek", { key: stream, sinceOffset: open.offset })
@@ -128,10 +155,52 @@ export class TerminalForwarder {
 
   dispose(): void {
     for (const off of this.offs) off()
-    for (const stream of this.attached) this.flow.forget(stream)
+    for (const stream of this.attached.keys()) this.flow.forget(stream)
     this.attached.clear()
     this.stopPolling()
     this.pty.close()
+  }
+
+  private async reattach(stream: string, s: Attached): Promise<void> {
+    s.held = []
+    const current = (): boolean => this.attached.get(stream) === s
+    const found =
+      s.pid === undefined
+        ? null
+        : await reattachPtySession({
+            connect: async () => {
+              await this.pty.connect?.()
+              return this.pty
+            },
+            key: stream,
+            pid: s.pid,
+            cancelled: () => !current(),
+            open: () => ({ key: stream, cwd: s.cwd, sinceOffset: s.offset, sincePid: s.pid }),
+          })
+    if (!current()) {
+      if (found && !this.attached.has(stream)) await this.pty.request("pty.detach", { key: stream }).catch(() => {})
+      return
+    }
+    const held = s.held ?? []
+    s.held = null
+    if (!found) {
+      this.attached.delete(stream)
+      this.polled.delete(stream)
+      this.flow.forget(stream)
+      this.send(pushEvent("term.exit", { stream, code: s.exit?.code ?? null }))
+      return
+    }
+    const { res } = found
+    const offset = res.offset ?? 0
+    s.offset = offset
+    if (!res.sinceValid) this.send(pushEvent("term.reset", { stream, replay: res.replay }))
+    else if (res.replay) this.flow.data(stream, res.replay, offset)
+    for (const frame of held) {
+      if (frame.offset <= offset) continue
+      s.offset = frame.offset
+      this.flow.data(stream, frame.data, frame.offset)
+    }
+    if (s.exit) this.send(pushEvent("term.exit", { stream, code: s.exit.code }))
   }
 
   private poll(stream: string, seen: PtyPeekResult): void {

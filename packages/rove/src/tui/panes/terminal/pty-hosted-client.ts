@@ -1,11 +1,12 @@
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { ensurePtyHostReachable } from "@sma1lboy/rove-daemon/client/pty-process"
+import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
 import type { PtyDataEventPayload, PtyExitEventPayload } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { defaultShell } from "./pty-types"
 
 export interface HostedRoute {
   readonly taskId: string
-  feedFrame(dataB64: string): void
+  feedFrame(dataB64: string, offset?: number): void
   remoteExited(pid: number | null | undefined): void
 }
 
@@ -42,7 +43,7 @@ function installDispatch(client: RoveDaemonClient): void {
   client.on("pty.data", (frame) => {
     const payload = frame.payload as PtyDataEventPayload
     const handles = hostedByKey.get(payload.key)
-    if (handles) for (const handle of handles) handle.feedFrame(payload.data)
+    if (handles) for (const handle of handles) handle.feedFrame(payload.data, payload.offset)
   })
   client.on("pty.exit", (frame) => {
     const payload = frame.payload as PtyExitEventPayload
@@ -51,13 +52,41 @@ function installDispatch(client: RoveDaemonClient): void {
   })
 }
 
+async function connectPtyClient(socketPath: string): Promise<RoveDaemonClient> {
+  const client = new RoveDaemonClient(socketPath)
+  await client.connect()
+  installDispatch(client)
+  return client
+}
+
+let rejoining: Promise<RoveDaemonClient> | null = null
+
+export function rejoinSharedPtyClient(): Promise<RoveDaemonClient> {
+  if (shared) return shared
+  rejoining ??= connectPtyClient(defaultPtyHostSocketPath())
+    .then((client) => {
+      if (shared) {
+        client.close()
+        return shared
+      }
+      const p = Promise.resolve(client)
+      shared = p
+      client.onLifecycle("close", () => {
+        if (shared === p) shared = null
+      })
+      return p
+    })
+    .finally(() => {
+      rejoining = null
+    })
+  return rejoining
+}
+
 export function getSharedPtyClient(): Promise<RoveDaemonClient> {
   if (shared) return shared
   const p = (async () => {
     const socketPath = await ensurePtyHostReachable()
-    const client = new RoveDaemonClient(socketPath)
-    await client.connect()
-    installDispatch(client)
+    const client = await connectPtyClient(socketPath)
     client.onLifecycle("close", () => {
       if (shared === p) shared = null
     })

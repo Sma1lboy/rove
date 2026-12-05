@@ -55,7 +55,7 @@ flowchart TB
 
 ### Live handoff
 
-`rove pty-host handoff` starts a new PTY host from the currently installed Rove and moves every running session to it. Engines keep running with the same pid, scrollback and terminal size; open clients see the old host's socket close and reattach to the new one. On macOS and Linux the old host passes each terminal's master side to the new host when starting it, then sends the session state (screen ring, modes, title) over a private pipe, so no terminal output is written to disk.
+`rove pty-host handoff` starts a new PTY host from the currently installed Rove and moves every running session to it. Engines keep running with the same pid, scrollback and terminal size; open clients see the old host's socket close and reattach to the new one. The TUI and the web client retry for up to three seconds and replay only the output they missed; a session is shown as exited only if the new host does not have the same child or cannot be reached in that window. On macOS and Linux the old host passes each terminal's master side to the new host when starting it, then sends the session state (screen ring, modes, title) over a private pipe, so no terminal output is written to disk.
 
 - **Fails safe before the switch:** until the new host reports it is ready to take over, the old host keeps serving. If the new host fails to start, crashes, or times out (20 s), the old host kills it and carries on; nothing is lost.
 - **After the switch:** the new host owns the sessions. It is not the parent of the moved processes, so it detects their exit by end-of-file on the terminal or the pid disappearing, and reports the exit code as unknown.
