@@ -1,6 +1,34 @@
 #!/usr/bin/env bun
 
-import { prepareCliStateLayout } from "./startup.ts"
+const subcommand = process.argv[2]
 
-prepareCliStateLayout()
-await import("./index.ts")
+if (subcommand === "--version" || subcommand === "-v" || subcommand === "version") {
+  const [{ ROVE_PRODUCT_NAME }, { CURRENT_VERSION }] = await Promise.all([
+    import("@sma1lboy/rove-core/product.ts"),
+    import("@sma1lboy/rove-core/version.ts"),
+  ])
+  console.log(`${ROVE_PRODUCT_NAME} ${CURRENT_VERSION}`)
+} else if (subcommand === "--help" || subcommand === "-h" || subcommand === "help") {
+  const { topLevelUsage } = await import("./usage.ts")
+  process.stdout.write(`${topLevelUsage()}\n`)
+} else if (subcommand === "api") {
+  const { prepareCliStateLayout } = await import("./startup.ts")
+  prepareCliStateLayout()
+  try {
+    const { runApiSubcommand } = await import("@sma1lboy/rove-api/cli/api-cmd.ts")
+    await runApiSubcommand(process.argv.slice(3))
+  } catch (err) {
+    const [{ ROVE_PRODUCT_NAME }, { formatCliFailure }] = await Promise.all([
+      import("@sma1lboy/rove-core/product.ts"),
+      import("./cli-failure.ts"),
+    ])
+    console.error(
+      formatCliFailure(err, { cliName: ROVE_PRODUCT_NAME, argv: process.argv, cwd: process.cwd(), env: process.env }),
+    )
+    process.exit(1)
+  }
+} else {
+  const { prepareCliStateLayout } = await import("./startup.ts")
+  prepareCliStateLayout()
+  await import("./index.ts")
+}

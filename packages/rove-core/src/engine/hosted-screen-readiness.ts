@@ -1,5 +1,4 @@
 import type { PtyPeekResult } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { Terminal } from "@xterm/headless"
 import type { HostedSessionRpc } from "./hosted-session.ts"
 import { type EngineScreenManifest, classifyScreen } from "./screen-state.ts"
 
@@ -9,6 +8,7 @@ export async function awaitUnblockedScreen(
   manifest: EngineScreenManifest,
   opts: { timeoutMs: number; intervalMs: number; sleep: (ms: number) => Promise<void> },
 ): Promise<boolean> {
+  const { Terminal } = await import("@xterm/headless")
   const deadline = Date.now() + opts.timeoutMs
   for (;;) {
     const peek = await rpc.request<PtyPeekResult>("pty.peek", { key, preamble: true })
