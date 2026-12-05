@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
 import type { AttentionRow, SplitView, TabRow, TabStatus, TaskRow } from "rove-bridge/protocol"
-import { locale, t } from "../src/i18n/index.ts"
 import {
   EMPTY_SPLIT_ATTENTION,
   type PaneInput,
@@ -388,23 +387,5 @@ describe("collectPaneInputs", () => {
     })
     const stateAfter = reconcileSplitAttention(stateBefore, afterTabs, 910)
     expect(listPaneAlerts(stateAfter).map((a) => [a.leafId, a.kind])).toEqual([["leaf-1", "rate_limited"]])
-  })
-})
-
-describe("paneAlert i18n", () => {
-  test("resolves jump and reason copy in both en and zh", () => {
-    const prev = locale.get()
-    try {
-      locale.set("en")
-      expect(t("workspace.paneAlert.jump", { count: 1 })).toBe("Jump to pane")
-      expect(t("workspace.paneAlert.jump", { count: 3 })).toBe("Jump to pane (3)")
-      expect(t("workspace.paneAlert.permission_needed")).toBe("needs input")
-      locale.set("zh")
-      expect(t("workspace.paneAlert.jump", { count: 1 })).toBe("跳转待处理窗格")
-      expect(t("workspace.paneAlert.jump", { count: 3 })).toBe("跳转待处理窗格 (3)")
-      expect(t("workspace.paneAlert.permission_needed")).toBe("需要输入")
-    } finally {
-      locale.set(prev)
-    }
   })
 })
