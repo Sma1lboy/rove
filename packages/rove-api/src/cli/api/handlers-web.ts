@@ -11,6 +11,12 @@ type TabAction = (typeof TAB_ACTIONS)[number]
 
 const NAV_GO = ["back", "forward", "reload"] as const
 const WEB_BOOL_FLAGS = new Set(["interactive", "await", "pretty", "help", "envelope"])
+const SINGLE_POS_FLAG: Partial<Record<WebAction, string>> = {
+  handoff: "--id",
+  eval: "--expr",
+  batch: "--steps",
+  fetch: "--url",
+}
 
 export function normalizeWebArgv(argv: readonly string[]): readonly string[] {
   const first = argv[0]
@@ -49,27 +55,12 @@ export function normalizeWebArgv(argv: readonly string[]): readonly string[] {
       else out.push(p1)
     }
     out.push(...restPos)
-  } else if (action === "handoff") {
-    if (p0) out.push("--id", p0)
-    if (p1) out.push(p1)
-    out.push(...restPos)
   } else if (action === "nav") {
-    if (p0) {
-      if ((NAV_GO as readonly string[]).includes(p0)) out.push("--go", p0)
-      else out.push("--url", p0)
-    }
+    if (p0) out.push((NAV_GO as readonly string[]).includes(p0) ? "--go" : "--url", p0)
     if (p1) out.push(p1)
     out.push(...restPos)
-  } else if (action === "eval") {
-    if (p0) out.push("--expr", p0)
-    if (p1) out.push(p1)
-    out.push(...restPos)
-  } else if (action === "batch") {
-    if (p0) out.push("--steps", p0)
-    if (p1) out.push(p1)
-    out.push(...restPos)
-  } else if (action === "fetch") {
-    if (p0) out.push("--url", p0)
+  } else if (SINGLE_POS_FLAG[action]) {
+    if (p0) out.push(SINGLE_POS_FLAG[action]!, p0)
     if (p1) out.push(p1)
     out.push(...restPos)
   } else {

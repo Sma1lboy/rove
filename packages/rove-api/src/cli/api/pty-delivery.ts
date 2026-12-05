@@ -60,6 +60,17 @@ export function outcomeFields(outcome: PromptWriteOutcome | null): {
   }
 }
 
+export function engineProbeFailedError(subject: string): ApiError {
+  return new ApiError(
+    `could not read the process table, so ${subject} could not be checked for a live engine`,
+    "ENGINE_PROBE_FAILED",
+    {
+      hint: "the `ps` probe failed or timed out; retry, or check the machine's process table",
+      nextCommandArgs: ["api", "pty-list"],
+    },
+  )
+}
+
 export async function deliverHostedPrompt(
   rpc: PtyHostRpc,
   target: {
@@ -83,14 +94,7 @@ export async function deliverHostedPrompt(
     const pid = sessions.find((s) => s.key === existingKey)?.pid
     const presence = await enginePresence(pid, target.engineBin, opts?.snapshot)
     if (presence.kind === "unknown") {
-      throw new ApiError(
-        `could not read the process table, so task ${target.id}'s engine tab (${existingKey}) could not be checked for a live engine`,
-        "ENGINE_PROBE_FAILED",
-        {
-          hint: "the `ps` probe failed or timed out; retry, or check the machine's process table",
-          nextCommandArgs: ["api", "pty-list"],
-        },
-      )
+      throw engineProbeFailedError(`task ${target.id}'s engine tab (${existingKey})`)
     }
     if (presence.kind !== "engine") {
       throw new ApiError(

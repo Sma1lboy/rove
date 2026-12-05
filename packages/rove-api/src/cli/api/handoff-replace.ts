@@ -3,12 +3,12 @@ import { withDeliveryLock } from "@sma1lboy/rove-core/engine/delivery-lock.ts"
 import { resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { applyTabOps, readDaemonTabs, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty-alias"
+import { promptTargetOf } from "./handler-helpers.ts"
 import { ptyScopeOf } from "./pty-scope.ts"
 import { ensureHostFor } from "./session-failed.ts"
-import { ApiError, type ApiRuntime, type PromptTarget, helpStep } from "./types.ts"
+import { ApiError, type ApiRuntime, helpStep } from "./types.ts"
 
 const OLD_CONVERSATION = [
   "sessionId",
@@ -94,17 +94,7 @@ export function replaceDeadTab(
     const unset = protocol && command === protocol ? [...OLD_CONVERSATION, "engineCommand"] : OLD_CONVERSATION
     const undo = () => undoReplace(daemon, task.id, tabId, before)
     await applyTabOps(daemon, task.id, [{ op: "patch", id: tabId, ...(set ? { set } : {}), unset }])
-    const target: PromptTarget = {
-      id: task.id,
-      worktreePath: worktree,
-      kind: task.kind,
-      vendor: task.vendor as VendorId | undefined,
-      command: task.command,
-      modelEffort: task.modelEffort,
-      model: task.model,
-      ...(task.profile ? { profile: task.profile } : {}),
-      repo: task.repo,
-    }
+    const target = promptTargetOf(task, { worktreePath: worktree })
     try {
       await runtime.reviveTab(daemon, target, tabId, worktree, { replaceExited: true, awaitEngine: true })
     } catch (error) {

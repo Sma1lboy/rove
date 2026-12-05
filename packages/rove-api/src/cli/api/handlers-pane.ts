@@ -9,8 +9,7 @@ import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { F } from "./flags.ts"
-import { daemonOf, simpleRpc, taskToActOn } from "./handler-helpers.ts"
-import { resolveActiveTaskId } from "./runtime.ts"
+import { daemonOf, requireTargetTaskId, simpleRpc, taskToActOn } from "./handler-helpers.ts"
 import { conversationHome, failSharedChild, spawnSharedChild, withFirstConversationLock } from "./shared-child.ts"
 import type { LaunchSpec } from "./tab-launch.ts"
 import type { NewTabKind } from "./tab-new.ts"
@@ -59,11 +58,7 @@ export const PANE_VERB: VerbSpec = {
     },
   ],
   handler: async (ctx) => {
-    const client = daemonOf(ctx)
-    const taskId = ctx.args.str("task-id") ?? process.env.ROVE_TASK_ID ?? (await resolveActiveTaskId(client))
-    if (!taskId) {
-      throw new ApiError("no target task: pass --task-id (no $ROVE_TASK_ID, no active task)", "MISSING_TARGET")
-    }
+    const taskId = await requireTargetTaskId(ctx)
     const command = ctx.args.str("command")
     const shell = resolveSessionShell()
     const argv = command ? [shell, "-ilc", command] : [shell, "-il"]
@@ -103,11 +98,7 @@ export const PANE_CLOSE_VERB: VerbSpec = {
     },
   ],
   handler: async (ctx) => {
-    const client = daemonOf(ctx)
-    const taskId = ctx.args.str("task-id") ?? process.env.ROVE_TASK_ID ?? (await resolveActiveTaskId(client))
-    if (!taskId) {
-      throw new ApiError("no target task: pass --task-id (no $ROVE_TASK_ID, no active task)", "MISSING_TARGET")
-    }
+    const taskId = await requireTargetTaskId(ctx)
     const tabId = ctx.args.str("tab")
     return simpleRpc(ctx, "tab.close", {
       taskId,

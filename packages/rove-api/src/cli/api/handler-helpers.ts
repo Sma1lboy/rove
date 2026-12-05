@@ -1,12 +1,42 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { taskArchivedError } from "@sma1lboy/rove-core/lib/api-error.ts"
+import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
+import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { DaemonRequestName, SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity"
-import { ApiError, type VerbContext } from "./types.ts"
+import { resolveActiveTaskId } from "./runtime.ts"
+import { ApiError, type PromptTarget, type VerbContext } from "./types.ts"
 
 export function daemonOf(ctx: VerbContext): DaemonRpc {
   if (!ctx.client) throw new ApiError("daemon required", "BAD_DAEMON")
   return ctx.client
+}
+
+export async function requireTargetTaskId(ctx: VerbContext): Promise<string> {
+  const taskId = ctx.args.str("task-id") ?? process.env.ROVE_TASK_ID ?? (await resolveActiveTaskId(daemonOf(ctx)))
+  if (!taskId) {
+    throw new ApiError("no target task: pass --task-id (no $ROVE_TASK_ID, no active task)", "MISSING_TARGET")
+  }
+  return taskId
+}
+
+export function promptTargetOf(
+  task: SerializedTask,
+  opts?: { worktreePath?: string; vendor?: VendorId; multiRepo?: boolean; newTask?: boolean },
+): PromptTarget {
+  return {
+    id: task.id,
+    worktreePath: opts?.worktreePath ?? taskCwd(task),
+    kind: task.kind,
+    vendor: opts?.vendor ?? (task.vendor as VendorId | undefined),
+    command: task.command,
+    modelEffort: task.modelEffort,
+    model: task.model,
+    ...(task.profile ? { profile: task.profile } : {}),
+    repo: task.repo,
+    ...(opts?.multiRepo ? { multiRepo: true } : {}),
+    ...(opts?.newTask ? { newTask: true } : {}),
+  }
 }
 
 export async function taskToActOn(daemon: DaemonRpc, taskId: string): Promise<SerializedTask> {
