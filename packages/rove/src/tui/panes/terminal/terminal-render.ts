@@ -7,10 +7,6 @@ export function isShellMissing(message: string): boolean {
   return m.includes("enoent") || m.includes("not found")
 }
 
-function cellWidth(ch: string): number {
-  return charWidth(ch.codePointAt(0) as number)
-}
-
 function cloneChunk(c: Chunk, text: string, attrs = c.attributes ?? 0): Chunk {
   return {
     text,
@@ -22,13 +18,17 @@ function cloneChunk(c: Chunk, text: string, attrs = c.attributes ?? 0): Chunk {
 
 export function chunkCellWidth(text: string): number {
   let w = 0
-  for (const ch of text) w += cellWidth(ch)
-  return w
-}
-
-function chunkCells(chars: readonly string[]): number {
-  let w = 0
-  for (const ch of chars) w += cellWidth(ch)
+  const len = text.length
+  for (let i = 0; i < len; i++) {
+    const code = text.charCodeAt(i)
+    if (code >= 0x20 && code <= 0x7e) {
+      w += 1
+    } else if (code >= 0x80) {
+      const cp = text.codePointAt(i) as number
+      w += charWidth(cp)
+      if (cp > 0xffff) i += 1
+    }
+  }
   return w
 }
 
@@ -57,27 +57,43 @@ function overlayCursorRow(row: readonly Chunk[], x: number, colors: TerminalRend
       out.push(chunk)
       continue
     }
-    const chars = Array.from(chunk.text)
+    const text = chunk.text
+    const len = text.length
     let localCol = col
-    let hit = -1
-    for (let idx = 0; idx < chars.length; idx++) {
-      const w = cellWidth(chars[idx] as string)
+    let hitStart = -1
+    let hitEnd = -1
+    for (let i = 0; i < len; i++) {
+      const code = text.charCodeAt(i)
+      let step = 1
+      let w: number
+      if (code >= 0x20 && code <= 0x7e) {
+        w = 1
+      } else if (code < 0x20 || code === 0x7f) {
+        w = 0
+      } else {
+        const cp = text.codePointAt(i) as number
+        w = charWidth(cp)
+        if (cp > 0xffff) step = 2
+      }
       if (x >= localCol && x < localCol + w) {
-        hit = idx
+        hitStart = i
+        hitEnd = i + step
         break
       }
       localCol += w
+      if (step === 2) i += 1
     }
-    if (hit >= 0) {
-      const before = chars.slice(0, hit).join("")
-      const after = chars.slice(hit + 1).join("")
+    if (hitStart >= 0) {
+      const before = text.slice(0, hitStart)
+      const hitChar = text.slice(hitStart, hitEnd)
+      const after = text.slice(hitEnd)
       if (before) out.push(cloneChunk(chunk, before))
-      out.push(cursorChunk(chunk, chars[hit] || " ", colors))
+      out.push(cursorChunk(chunk, hitChar || " ", colors))
       if (after) out.push(cloneChunk(chunk, after))
       inserted = true
     } else {
       out.push(chunk)
-      col += chunkCells(chars)
+      col = localCol
     }
   }
 
@@ -97,31 +113,84 @@ export function overlayCursor(
   return rows.map((row, y) => (y === cursor.y ? overlayCursorRow(row, cursor.x, colors) : row))
 }
 
+export function resolveInverseRow(row: readonly Chunk[], defaultFg: RGB, defaultBg: RGB): readonly Chunk[] {
+  let out: Chunk[] | null = null
+  for (let i = 0; i < row.length; i++) {
+    const chunk = row[i] as Chunk
+    const attributes = chunk.attributes ?? 0
+    if ((attributes & ATTR.INVERSE) === 0) {
+      if (out) out.push(chunk)
+      continue
+    }
+    out ??= row.slice(0, i)
+    const resolvedAttributes = attributes & ~ATTR.INVERSE
+    out.push({
+      text: chunk.text,
+      fg: chunk.bg ?? defaultBg,
+      bg: chunk.fg ?? defaultFg,
+      ...(resolvedAttributes !== 0 ? { attributes: resolvedAttributes } : {}),
+    })
+  }
+  return out ?? row
+}
+
 export function resolveInverseAttributes(
   rows: readonly (readonly Chunk[])[],
   defaultFg: RGB,
   defaultBg: RGB,
 ): readonly (readonly Chunk[])[] {
-  return rows.map((row) => {
-    let out: Chunk[] | null = null
-    for (let i = 0; i < row.length; i++) {
-      const chunk = row[i] as Chunk
-      const attributes = chunk.attributes ?? 0
-      if ((attributes & ATTR.INVERSE) === 0) {
-        if (out) out.push(chunk)
+  return rows.map((row) => resolveInverseRow(row, defaultFg, defaultBg))
+}
+
+export function sealRowEndRow(row: readonly Chunk[], cols: number, defaultFg: RGB, defaultBg: RGB): readonly Chunk[] {
+  if (cols <= 0 || row.length === 0) return row
+  const lastColumn = cols - 1
+  let col = 0
+  for (let i = 0; i < row.length; i++) {
+    const chunk = row[i] as Chunk
+    const text = chunk.text
+    const w = chunkCellWidth(text)
+    if (col + w <= lastColumn) {
+      col += w
+      continue
+    }
+    const attrs = chunk.attributes ?? 0
+    if (attrs === 0) return row
+    const len = text.length
+    for (let j = 0; j < len; j++) {
+      const code = text.charCodeAt(j)
+      let step = 1
+      let cw: number
+      if (code >= 0x20 && code <= 0x7e) {
+        cw = 1
+      } else if (code < 0x20 || code === 0x7f) {
+        cw = 0
+      } else {
+        const cp = text.codePointAt(j) as number
+        cw = charWidth(cp)
+        if (cp > 0xffff) step = 2
+      }
+      if (col + cw <= lastColumn) {
+        col += cw
+        if (step === 2) j += 1
         continue
       }
-      out ??= row.slice(0, i)
-      const resolvedAttributes = attributes & ~ATTR.INVERSE
-      out.push({
-        text: chunk.text,
-        fg: chunk.bg ?? defaultBg,
-        bg: chunk.fg ?? defaultFg,
-        ...(resolvedAttributes !== 0 ? { attributes: resolvedAttributes } : {}),
-      })
+      const ch = text.slice(j, j + step)
+      const fg = chunk.fg ?? defaultFg
+      const bg = chunk.bg ?? defaultBg
+      const sealed: Chunk = (attrs & ATTR.INVERSE) !== 0 ? { text: ch, fg: bg, bg: fg } : { text: ch, fg, bg }
+
+      const head = text.slice(0, j)
+      const tail = text.slice(j + step)
+      const rebuilt = row.slice(0, i)
+      if (head) rebuilt.push(cloneChunk(chunk, head))
+      rebuilt.push(sealed)
+      if (tail) rebuilt.push(cloneChunk(chunk, tail))
+      for (let k = i + 1; k < row.length; k++) rebuilt.push(row[k] as Chunk)
+      return rebuilt
     }
-    return out ?? row
-  })
+  }
+  return row
 }
 
 export function sealRowEndAttributes(
@@ -131,36 +200,7 @@ export function sealRowEndAttributes(
   defaultBg: RGB,
 ): readonly (readonly Chunk[])[] {
   if (cols <= 0) return rows
-  const lastColumn = cols - 1
-  return rows.map((row) => {
-    let col = 0
-    for (let i = 0; i < row.length; i++) {
-      const chunk = row[i] as Chunk
-      const chars = Array.from(chunk.text)
-      for (let j = 0; j < chars.length; j++) {
-        const ch = chars[j] as string
-        const w = cellWidth(ch)
-        if (col + w <= lastColumn) {
-          col += w
-          continue
-        }
-        const attrs = chunk.attributes ?? 0
-        if (attrs === 0) return row
-        const fg = chunk.fg ?? defaultFg
-        const bg = chunk.bg ?? defaultBg
-        const sealed: Chunk = (attrs & ATTR.INVERSE) !== 0 ? { text: ch, fg: bg, bg: fg } : { text: ch, fg, bg }
-
-        const head = chars.slice(0, j).join("")
-        const tail = chars.slice(j + 1).join("")
-        const rebuilt = row.slice(0, i)
-        if (head) rebuilt.push(cloneChunk(chunk, head))
-        rebuilt.push(sealed)
-        if (tail) rebuilt.push(cloneChunk(chunk, tail))
-        return [...rebuilt, ...row.slice(i + 1)]
-      }
-    }
-    return row
-  })
+  return rows.map((row) => sealRowEndRow(row, cols, defaultFg, defaultBg))
 }
 
 const TEXT_PRESENTATION: Readonly<Record<string, string>> = { "⏸": "‖", "⏹": "■", "⏺": "●" }

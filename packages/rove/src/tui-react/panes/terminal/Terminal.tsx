@@ -5,9 +5,9 @@ import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
 import { asAttachmentPaths } from "@sma1lboy/rove-core/lib/attachments.ts"
 import { requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import type { EngineTerminalPresentation } from "@sma1lboy/rove-core/types/terminal-presentation.ts"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ImeCursorRetention } from "../../../tui/panes/terminal/ime-cursor"
-import type { TerminalRow } from "../../../tui/panes/terminal/pty"
+import type { CursorPos, TerminalRow } from "../../../tui/panes/terminal/pty"
 import { type PtyRegistry, getDefaultPtyRegistry } from "../../../tui/panes/terminal/registry"
 import type { SessionRecovery } from "../../../tui/panes/terminal/session-recovery"
 import { isShellMissing } from "../../../tui/panes/terminal/terminal-render"
@@ -22,6 +22,7 @@ import {
 import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
 import { useDedupedState } from "../../lib/use-deduped-state"
+import { useLatest } from "../../lib/use-latest"
 import { useDialog } from "../../ui/dialog"
 import { type EngineExit, EngineExitBanner, type UsageLimit, UsageLimitBanner } from "./engine-exit-banner"
 import { useTerminalBindings } from "./keys"
@@ -85,27 +86,55 @@ function TerminalSession(props: TerminalProps) {
     [props.terminalPresentation, defaultColors],
   )
 
-  const { pty, snapshot, snapshotWindow, wrapped, cursor, exited, acquireError, forceReacquire } = useTerminalPty({
-    cwd: props.cwd,
-    taskId: props.taskId,
-    machine: props.machine,
-    command: props.command,
-    initialInput: props.initialInput,
-    firstMessage: props.firstMessage,
-    engineBin: props.engineBin,
-    defaultColors,
-    alternateScreenStyleRewrites,
-    resetToken: props.resetToken,
-    onExit: props.onExit,
-    registry,
-    bodyGeometry,
-    onFreshPty: () => setScrollState(FOLLOW_VIEWPORT),
-  })
+  const scrollStateRef = useLatest(scrollState)
+  const bodyRowsRef = useLatest(bodyRows)
+  const bodyGeometryRef = useLatest(bodyGeometry)
+  const [imeCursorRetention] = useState(() => new ImeCursorRetention())
+  const hasSelectionRef = useRef<() => boolean>(() => false)
+  const paintImperativeRef = useRef<(rows: readonly TerminalRow[], cursor: CursorPos | null) => boolean>(() => false)
+  const syncHostCursorRef = useRef<(cursor: CursorPos | null) => void>(() => {})
+  const appOwnsMouseRef = useRef(false)
+
+  const { pty, frameRef, snapshot, snapshotWindow, wrapped, cursor, exited, acquireError, forceReacquire } =
+    useTerminalPty({
+      cwd: props.cwd,
+      taskId: props.taskId,
+      machine: props.machine,
+      command: props.command,
+      initialInput: props.initialInput,
+      firstMessage: props.firstMessage,
+      engineBin: props.engineBin,
+      defaultColors,
+      alternateScreenStyleRewrites,
+      resetToken: props.resetToken,
+      onExit: props.onExit,
+      onFrame: (frame, livePty) => {
+        const scroll = scrollStateRef.current
+        if (scroll.fallbackOffset !== 0 || scroll.anchor !== null) return false
+        if (hasSelectionRef.current()) return false
+        if (livePty.appOwnsMouse !== appOwnsMouseRef.current) return false
+        if (!bodyGeometryRef.current) return false
+        const range = computeViewport(frame.snapshot.length, bodyRowsRef.current, 0)
+        const rows = frame.snapshot.slice(range.start, range.end)
+        const vCursor = viewportCursor(frame.cursor, 0, range)
+        if (!paintImperativeRef.current(rows.length === 0 ? NO_ROWS : rows, vCursor)) return false
+        const nextImeCursor = imeCursorRetention.update(livePty, frame.cursor)
+        syncHostCursorRef.current(viewportCursor(nextImeCursor, 0, range))
+        return true
+      },
+      registry,
+      bodyGeometry,
+      onFreshPty: () => setScrollState(FOLLOW_VIEWPORT),
+    })
+  appOwnsMouseRef.current = pty?.appOwnsMouse ?? false
 
   const scrollOffset = resolveViewportScrollOffset(snapshot.length, bodyRows, scrollState, snapshotWindow)
 
   const scrollBy = (lines: number): void => {
-    setScrollState((current) => moveViewportScroll(current, snapshot.length, bodyRows, lines, snapshotWindow))
+    const frame = frameRef.current
+    setScrollState((current) =>
+      moveViewportScroll(current, frame.snapshot.length, bodyRows, lines, frame.snapshotWindow),
+    )
   }
 
   const { scrollFromPointer, forwardMouse, forwardHover } = useTerminalPointerForward({ pty, bodyEl, scrollBy })
@@ -122,7 +151,6 @@ function TerminalSession(props: TerminalProps) {
     () => viewportCursor(cursor, scrollOffset, visibleRange),
     [cursor, scrollOffset, visibleRange],
   )
-  const [imeCursorRetention] = useState(() => new ImeCursorRetention())
   const imeCursor = imeCursorRetention.update(pty, cursor)
   const visibleImeCursor = useMemo(
     () => viewportCursor(imeCursor, scrollOffset, visibleRange),
@@ -137,9 +165,26 @@ function TerminalSession(props: TerminalProps) {
     snapshot,
     snapshotWindow,
     wrapped,
+    latestFrame: () => {
+      const frame = frameRef.current
+      const offset = resolveViewportScrollOffset(
+        frame.snapshot.length,
+        bodyRowsRef.current,
+        scrollStateRef.current,
+        frame.snapshotWindow,
+      )
+      const range = computeViewport(frame.snapshot.length, bodyRowsRef.current, offset)
+      return {
+        snapshot: frame.snapshot,
+        snapshotWindow: frame.snapshotWindow,
+        wrapped: frame.wrapped,
+        visibleRangeStart: range.start,
+      }
+    },
     scrollBy: scrollFromPointer,
     appOwnsMouse: pty?.appOwnsMouse ?? false,
   })
+  hasSelectionRef.current = selection.hasActiveSelection
 
   const terminalColors = useMemo(() => {
     const foreground = theme.text.toInts()
@@ -150,7 +195,7 @@ function TerminalSession(props: TerminalProps) {
     } as const
   }, [theme])
 
-  const setSnapshotGrid = useTerminalPaint({
+  const { setGrid: setSnapshotGrid, paintImperative } = useTerminalPaint({
     visibleRows,
     firstRow: visibleRange.start,
     cols: bodyGeometry?.cols ?? 80,
@@ -159,6 +204,7 @@ function TerminalSession(props: TerminalProps) {
     focused,
     colors: terminalColors,
   })
+  paintImperativeRef.current = paintImperative
 
   const dialog = useDialog()
   const imeAnchorActive = (props.imeAnchorActive ?? true) && dialog.stack.length === 0
@@ -206,7 +252,7 @@ function TerminalSession(props: TerminalProps) {
     reset: props.engineExit?.onRetry ?? requestReset,
   })
 
-  useTerminalHostCursor({
+  const syncHostCursor = useTerminalHostCursor({
     pty,
     bodyEl,
     bodyGeometry,
@@ -215,6 +261,7 @@ function TerminalSession(props: TerminalProps) {
     dims,
     geomTick,
   })
+  syncHostCursorRef.current = syncHostCursor
 
   const liveRecovery = useCallback(
     (): SessionRecovery => (props.taskId ? registry.get(props.taskId)?.currentRecovery?.() : null) ?? null,
