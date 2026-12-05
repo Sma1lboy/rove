@@ -1,7 +1,6 @@
-import { unlink } from "node:fs/promises"
 import { RoveDaemonClient } from "../client/index.ts"
 import { PTY_STOP_REFUSED } from "./protocol.ts"
-import { isProcessAlive, readPidFile } from "./socket-guard.ts"
+import { cleanupStaleSocket, isProcessAlive, readPidFile } from "./socket-guard.ts"
 import type { DaemonStopReason } from "./stop-reason.ts"
 
 export type DaemonStopMethod = "absent" | "graceful" | "sigterm" | "sigkill" | "refused"
@@ -59,11 +58,6 @@ export async function stopDaemonProcess(
     }
   }
 
-  const survivor = await readPidFile(pidPath)
-  if (survivor !== null && survivor !== process.pid && isProcessAlive(survivor)) {
-    return { pid: oldPid, method }
-  }
-  await unlink(socketPath).catch(() => {})
-  await unlink(pidPath).catch(() => {})
+  await cleanupStaleSocket(socketPath, pidPath)
   return { pid: oldPid, method }
 }

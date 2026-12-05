@@ -1,19 +1,43 @@
 import { spawnSync } from "node:child_process"
+import { randomBytes } from "node:crypto"
 import { readFileSync } from "node:fs"
-import { readFile, stat, unlink } from "node:fs/promises"
-import type { Server } from "node:net"
-import { tightenFilePermissions } from "./owner-only.ts"
+import { link, lstat, open, readFile, rename, stat, unlink, writeFile } from "node:fs/promises"
+import { type Server, connect } from "node:net"
+import { basename, dirname, join, resolve as resolvePath } from "node:path"
+import { OWNER_ONLY_FILE_MODE, tightenFilePermissions } from "./owner-only.ts"
 import { isWindowsPipePath } from "./paths.ts"
 
 export const DEFAULT_SOCKET_WATCH_MS = 5000
+
+const UNIX_SOCKET_MAX_BYTES = 103
+const DEFAULT_PROBE_TIMEOUT_MS = 500
+const TAKEOVER_LOCK_STALE_MS = 10_000
+const TAKEOVER_LOCK_TIMEOUT_MS = 5_000
+const TAKEOVER_LOCK_RETRY_MS = 15
+
+const LINK_FALLBACK_CODES = new Set(["EEXIST", "EPERM", "EOPNOTSUPP", "EXDEV", "EINVAL"])
 
 type EventedServer = Server & {
   once(event: "error", listener: (err: Error) => void): void
   removeListener(event: "error", listener: (err: Error) => void): void
 }
 
-export async function listenOnUnixSocket(server: Server, socketPath: string): Promise<void> {
-  await new Promise<void>((resolve, reject) => {
+interface OwnershipStamp {
+  readonly dev: number
+  readonly ino: number
+}
+
+export type UnixSocketProbeResult =
+  | { readonly state: "absent" }
+  | { readonly state: "stale"; readonly code: string }
+  | { readonly state: "alive" }
+  | { readonly state: "busy"; readonly reason: string; readonly code?: string }
+
+const boundStamps = new WeakMap<Server, OwnershipStamp>()
+const inProcessLocks = new Map<string, Promise<void>>()
+
+function bindServer(server: Server, socketPath: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
     const evented = server as EventedServer
     evented.once("error", reject)
     server.listen(socketPath, () => {
@@ -21,14 +45,229 @@ export async function listenOnUnixSocket(server: Server, socketPath: string): Pr
       resolve()
     })
   })
-  if (!isWindowsPipePath(socketPath)) await tightenFilePermissions(socketPath)
+}
+
+function closeServer(server: Server): Promise<void> {
+  return new Promise<void>((resolve) => {
+    try {
+      server.close(() => resolve())
+    } catch {
+      resolve()
+    }
+  })
+}
+
+function tempSocketPathFor(socketPath: string): string {
+  const dir = dirname(socketPath)
+  const rand = randomBytes(4).toString("hex")
+  const readable = join(dir, `.p-${process.pid}-${rand}.sock`)
+  if (Buffer.byteLength(readable, "utf8") <= UNIX_SOCKET_MAX_BYTES) return readable
+  const compact = join(dir, `.p${rand}`)
+  if (Buffer.byteLength(compact, "utf8") <= UNIX_SOCKET_MAX_BYTES) return compact
+  throw new Error(`unix socket directory path too long for atomic bind: ${dir}`)
+}
+
+function addressInUseError(socketPath: string, reason: string): NodeJS.ErrnoException {
+  const err = new Error(`unix socket ${socketPath} is already in use: ${reason}`) as NodeJS.ErrnoException
+  err.code = "EADDRINUSE"
+  return err
+}
+
+async function withInProcessLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const prev = inProcessLocks.get(key) ?? Promise.resolve()
+  let release!: () => void
+  const current = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const tail = prev.then(() => current)
+  inProcessLocks.set(key, tail)
+  await prev
+  try {
+    return await fn()
+  } finally {
+    release()
+    if (inProcessLocks.get(key) === tail) inProcessLocks.delete(key)
+  }
+}
+
+async function createLockFile(lockPath: string, token: string): Promise<"acquired" | "exists"> {
+  const sidecar = `${lockPath}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`
+  await writeFile(sidecar, token, { encoding: "utf8", mode: OWNER_ONLY_FILE_MODE })
+  try {
+    await link(sidecar, lockPath)
+    return "acquired"
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code
+    if (code === "EEXIST") return "exists"
+    if (code === "EPERM" || code === "EOPNOTSUPP" || code === "EXDEV") {
+      try {
+        const handle = await open(lockPath, "wx", OWNER_ONLY_FILE_MODE)
+        try {
+          await handle.writeFile(token, "utf8")
+        } finally {
+          await handle.close()
+        }
+        return "acquired"
+      } catch (openErr) {
+        if ((openErr as NodeJS.ErrnoException).code === "EEXIST") return "exists"
+        throw openErr
+      }
+    }
+    throw err
+  } finally {
+    await unlink(sidecar).catch(() => {})
+  }
+}
+
+async function releaseTakeoverLock(lockPath: string, token: string): Promise<void> {
+  try {
+    const current = (await readFile(lockPath, "utf8")).trim()
+    if (current !== token) return
+    await unlink(lockPath)
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err
+  }
+}
+
+async function withSocketTakeoverLock<T>(socketPath: string, fn: () => Promise<T>): Promise<T> {
+  const canonical = resolvePath(socketPath)
+  return withInProcessLock(canonical, async () => {
+    const lockPath = join(dirname(canonical), `.${basename(canonical)}.lock`)
+    const token = `${process.pid}:${randomBytes(8).toString("hex")}`
+    const deadline = Date.now() + TAKEOVER_LOCK_TIMEOUT_MS
+    for (;;) {
+      if ((await createLockFile(lockPath, token)) === "acquired") break
+      let holder = ""
+      let mtimeMs = Date.now()
+      try {
+        const [raw, st] = await Promise.all([readFile(lockPath, "utf8"), stat(lockPath)])
+        holder = raw.trim()
+        mtimeMs = st.mtimeMs
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === "ENOENT") continue
+        throw err
+      }
+      const holderPid = Number.parseInt(holder.split(":")[0] ?? "", 10)
+      const deadHolder =
+        Number.isInteger(holderPid) && holderPid > 1 && holderPid !== process.pid && !isProcessAlive(holderPid)
+      const staleHolder = Date.now() - mtimeMs > TAKEOVER_LOCK_STALE_MS
+      if (deadHolder || staleHolder) {
+        await releaseTakeoverLock(lockPath, holder).catch(() => {})
+        continue
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(`timed out waiting for unix socket takeover lock at ${lockPath}`)
+      }
+      await new Promise((resolve) => setTimeout(resolve, TAKEOVER_LOCK_RETRY_MS))
+    }
+    try {
+      return await fn()
+    } finally {
+      await releaseTakeoverLock(lockPath, token).catch(() => {})
+    }
+  })
+}
+
+export async function probeUnixSocket(
+  socketPath: string,
+  timeoutMs: number = DEFAULT_PROBE_TIMEOUT_MS,
+): Promise<UnixSocketProbeResult> {
+  const raw = await new Promise<
+    | { readonly kind: "connect" }
+    | { readonly kind: "timeout" }
+    | { readonly kind: "error"; readonly code: string | undefined; readonly message: string }
+  >((resolve) => {
+    let settled = false
+    const socket = connect(socketPath)
+    const finish = (
+      result:
+        | { readonly kind: "connect" }
+        | { readonly kind: "timeout" }
+        | { readonly kind: "error"; readonly code: string | undefined; readonly message: string },
+    ): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      socket.destroy()
+      resolve(result)
+    }
+    const timer = setTimeout(() => finish({ kind: "timeout" }), timeoutMs)
+    timer.unref?.()
+    socket.once("connect", () => finish({ kind: "connect" }))
+    socket.once("error", (err) => {
+      const code = (err as NodeJS.ErrnoException).code
+      finish({ kind: "error", code, message: err.message })
+    })
+  })
+  if (raw.kind === "connect") return { state: "alive" }
+  if (raw.kind === "timeout") {
+    return { state: "busy", reason: `probe timed out after ${timeoutMs}ms` }
+  }
+  if (raw.code === "ENOENT") return { state: "absent" }
+  if (raw.code === "ECONNREFUSED") return { state: "stale", code: raw.code }
+  if (raw.code === "ENOTSOCK") {
+    try {
+      const st = await lstat(socketPath)
+      if (st.isDirectory()) return { state: "busy", reason: "target path is a directory", code: raw.code }
+      return { state: "stale", code: raw.code }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return { state: "absent" }
+      return { state: "busy", reason: (err as Error).message, code: (err as NodeJS.ErrnoException).code }
+    }
+  }
+  if (raw.code === "EPERM" || raw.code === "EACCES") {
+    return { state: "busy", reason: `permission denied (${raw.code})`, code: raw.code }
+  }
+  return {
+    state: "busy",
+    reason: raw.message || raw.code || "connect failed",
+    ...(raw.code ? { code: raw.code } : {}),
+  }
+}
+
+export async function listenOnUnixSocket(server: Server, socketPath: string): Promise<void> {
+  if (isWindowsPipePath(socketPath)) {
+    await bindServer(server, socketPath)
+    return
+  }
+
+  const tempPath = tempSocketPathFor(socketPath)
+  await bindServer(server, tempPath)
+  try {
+    await tightenFilePermissions(tempPath)
+    const st = await stat(tempPath)
+    const stamp: OwnershipStamp = { dev: st.dev, ino: st.ino }
+    await withSocketTakeoverLock(socketPath, async () => {
+      try {
+        await link(tempPath, socketPath)
+        await unlink(tempPath).catch(() => {})
+        boundStamps.set(server, stamp)
+        return
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException).code
+        if (!code || !LINK_FALLBACK_CODES.has(code)) throw err
+      }
+      const probe = await probeUnixSocket(socketPath)
+      if (probe.state === "absent" || probe.state === "stale") {
+        await rename(tempPath, socketPath)
+        boundStamps.set(server, stamp)
+        return
+      }
+      const reason = probe.state === "alive" ? "active listener holds socket" : probe.reason
+      throw addressInUseError(socketPath, reason)
+    })
+  } catch (err) {
+    await closeServer(server)
+    await unlink(tempPath).catch(() => {})
+    throw err
+  }
 }
 
 function isZombie(pid: number): boolean {
   try {
     if (process.platform === "linux") {
-      const stat = readFileSync(`/proc/${pid}/stat`, "utf8")
-      return stat.slice(stat.lastIndexOf(")") + 2).startsWith("Z")
+      const procStat = readFileSync(`/proc/${pid}/stat`, "utf8")
+      return procStat.slice(procStat.lastIndexOf(")") + 2).startsWith("Z")
     }
     if (process.platform === "win32") return false
     return spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).stdout.startsWith("Z")
@@ -57,13 +296,39 @@ export async function readPidFile(pidPath: string): Promise<number | null> {
   }
 }
 
-interface OwnershipStamp {
-  readonly dev: number
-  readonly ino: number
+async function unlinkPidIfUnowned(pidPath: string): Promise<void> {
+  const pid = await readPidFile(pidPath)
+  if (pid !== null && pid !== process.pid && isProcessAlive(pid)) return
+  await unlink(pidPath).catch(() => {})
+}
+
+export async function cleanupStaleSocket(socketPath: string, pidPath: string): Promise<void> {
+  if (isWindowsPipePath(socketPath)) {
+    await unlinkPidIfUnowned(pidPath)
+    return
+  }
+  const run = async (): Promise<void> => {
+    const survivor = await readPidFile(pidPath)
+    if (survivor !== null && survivor !== process.pid && isProcessAlive(survivor)) return
+    const probe = await probeUnixSocket(socketPath)
+    if (probe.state === "alive" || probe.state === "busy") return
+    if (probe.state === "stale") await unlink(socketPath).catch(() => {})
+    await unlink(pidPath).catch(() => {})
+  }
+  try {
+    await withSocketTakeoverLock(socketPath, run)
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code
+    if (code === "ENOENT" || code === "ENOTDIR") {
+      await unlinkPidIfUnowned(pidPath)
+      return
+    }
+    throw err
+  }
 }
 
 export interface SocketOwnershipGuard {
-  arm(): Promise<void>
+  arm(server?: Server): Promise<void>
   release(server: Server): Promise<void>
 }
 
@@ -74,9 +339,12 @@ export function createSocketOwnershipGuard(options: {
   readonly onLost: () => void
 }): SocketOwnershipGuard {
   const watchMs = options.watchMs ?? DEFAULT_SOCKET_WATCH_MS
+  const pipeSocket = isWindowsPipePath(options.socketPath)
   let stamp: OwnershipStamp | null = null
+  let armedPipe = false
   let lost = false
   let timer: ReturnType<typeof setInterval> | null = null
+  let released: Promise<void> | undefined
 
   const currentStamp = async (): Promise<OwnershipStamp | null | "error"> => {
     try {
@@ -107,26 +375,73 @@ export function createSocketOwnershipGuard(options: {
     options.onLost()
   }
 
+  const doRelease = async (server: Server): Promise<void> => {
+    stopTimer()
+    if (pipeSocket) {
+      if (!armedPipe) {
+        server.unref()
+        return
+      }
+      await closeServer(server)
+      await unlinkPidIfUnowned(options.pidPath)
+      return
+    }
+    await verify()
+    if (stamp === null || lost) {
+      server.unref()
+      return
+    }
+    const ownedStamp = stamp
+    const boundByGuard = boundStamps.has(server)
+    await closeServer(server)
+    try {
+      await withSocketTakeoverLock(options.socketPath, async () => {
+        const now = await currentStamp()
+        if (now === "error") return
+        if (now !== null && now.dev === ownedStamp.dev && now.ino === ownedStamp.ino) {
+          await unlink(options.socketPath).catch(() => {})
+          await unlinkPidIfUnowned(options.pidPath)
+          return
+        }
+        if (now === null && !boundByGuard) {
+          await unlinkPidIfUnowned(options.pidPath)
+          return
+        }
+        lost = true
+      })
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code
+      if (code === "ENOENT" || code === "ENOTDIR") return
+      throw err
+    }
+  }
+
   return {
-    async arm() {
-      const now = await currentStamp()
-      if (now === null || now === "error") return
-      stamp = now
+    async arm(server?: Server) {
+      if (pipeSocket) {
+        armedPipe = true
+        return
+      }
+      const bound = server ? boundStamps.get(server) : undefined
+      if (bound) {
+        stamp = bound
+      } else {
+        const now = await currentStamp()
+        if (now === null || now === "error") return
+        stamp = now
+      }
       if (watchMs > 0) {
+        if (bound) {
+          await check()
+          if (lost) return
+        }
         timer = setInterval(() => void check(), watchMs)
         timer.unref?.()
       }
     },
-    async release(server: Server) {
-      stopTimer()
-      await verify()
-      if (stamp === null || lost) {
-        server.unref()
-        return
-      }
-      await new Promise<void>((resolve) => server.close(() => resolve()))
-      await unlink(options.socketPath).catch(() => {})
-      await unlink(options.pidPath).catch(() => {})
+    release(server: Server) {
+      released ??= doRelease(server)
+      return released
     },
   }
 }

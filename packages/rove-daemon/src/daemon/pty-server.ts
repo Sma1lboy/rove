@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs"
-import { mkdir, unlink } from "node:fs/promises"
+import { mkdir } from "node:fs/promises"
 import { type Server, createServer } from "node:net"
 import { dirname } from "node:path"
 import { ClientWriter } from "./client-writer.ts"
@@ -24,7 +24,7 @@ import { FREEZE_RESTORE_MAX_BYTES, FREEZE_TTL_MS, fileFreezeSink, loadFrozenSess
 import { PtyHost } from "./pty-host.ts"
 import { RestoreGate } from "./pty-restore-gate.ts"
 import { type PtyClientState, type PtyVerbDeps, dispatchPtyRequest } from "./pty-server-verbs.ts"
-import { listenOnUnixSocket } from "./socket-guard.ts"
+import { createSocketOwnershipGuard, listenOnUnixSocket } from "./socket-guard.ts"
 
 const DEFAULT_IDLE_EXIT_MS = 60_000
 
@@ -49,6 +49,7 @@ export interface PtyHostServerOptions {
   readonly pidPath?: string
   readonly idleExitMs?: number
   readonly orphanCheckMs?: number
+  readonly socketWatchMs?: number
   readonly maxLifetimeMs?: number | null
   readonly driver?: PtyDriver
   readonly freezeDir?: string
@@ -170,6 +171,16 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
     })
   })
 
+  const sockGuard = createSocketOwnershipGuard({
+    socketPath,
+    pidPath,
+    ...(options.socketWatchMs !== undefined ? { watchMs: options.socketWatchMs } : {}),
+    onLost: () => {
+      log("sock", "socket path was taken over or removed — exiting")
+      void stop()
+    },
+  })
+
   const api: PtyHostServer = {
     socketPath,
     pidPath,
@@ -180,9 +191,7 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
       if (orphanTimer) clearInterval(orphanTimer)
       await ptys.shutdown()
       for (const client of Array.from(clients)) client.socket.destroy()
-      await new Promise<void>((resolve) => server.close(() => resolve()))
-      if (!pipeSocket) await unlink(socketPath).catch(() => {})
-      await unlink(pidPath).catch(() => {})
+      await sockGuard.release(server)
     },
   }
 
@@ -238,9 +247,15 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
     }
   }
 
-  await listenOnUnixSocket(server, socketPath)
-  await writeTextAtomic(pidPath, `${process.pid}\n`)
-  if (!pipeSocket) await writeTextAtomic(endpointPathFor(pidPath), `${socketPath}\n`)
+  try {
+    await listenOnUnixSocket(server, socketPath)
+    await sockGuard.arm(server)
+    await writeTextAtomic(pidPath, `${process.pid}\n`)
+    if (!pipeSocket) await writeTextAtomic(endpointPathFor(pidPath), `${socketPath}\n`)
+  } catch (err) {
+    await api.close()
+    throw err
+  }
   if (!stopping) {
     orphanTimer = setInterval(() => {
       if (stopping) return

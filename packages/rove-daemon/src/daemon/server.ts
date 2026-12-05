@@ -1,4 +1,4 @@
-import { mkdir, unlink } from "node:fs/promises"
+import { mkdir } from "node:fs/promises"
 import { type Server, createServer } from "node:net"
 import { dirname } from "node:path"
 import { ptyHostHasLiveSessions, sweepPtyHostSessions } from "../client/pty-process.ts"
@@ -33,6 +33,7 @@ import {
   defaultDaemonSocketPath,
   defaultPtyHostSocketPath,
   endpointPathFor,
+  isWindowsPipePath,
   resolveDaemonHomeDir,
 } from "./paths.ts"
 import { PromptBroker } from "./prompt-broker.ts"
@@ -161,10 +162,9 @@ async function startOwnedServer(
   })
 
   await ensureOwnerOnlyStateDir(homeDir)
-  await mkdir(dirname(socketPath), { recursive: true })
+  if (!isWindowsPipePath(socketPath)) await mkdir(dirname(socketPath), { recursive: true })
   await mkdir(dirname(pidPath), { recursive: true })
   tightenInstalledPluginPermissions(options.homeDir)
-  await unlink(socketPath).catch(() => {})
 
   const server: Server = createServer((socket) => {
     const client: ClientState = {
@@ -375,7 +375,7 @@ async function startOwnedServer(
   resources.defer(() => promptQueue.close())
 
   await listenOnUnixSocket(server, socketPath)
-  await sockGuard.arm()
+  await sockGuard.arm(server)
   await writeTextAtomic(pidPath, `${process.pid}\n`)
   await writeTextAtomic(endpointPathFor(pidPath), `${socketPath}\n`)
   if (resident) {
