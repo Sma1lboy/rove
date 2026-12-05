@@ -146,6 +146,10 @@ export function defaultDispatchesPath(homeDir = readRoveHomeDirEnv() ?? homedir(
   return join(homeDir, ROVE_STATE_DIR_BASENAME, "dispatches.json")
 }
 
+export function defaultRepoIdsPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
+  return join(homeDir, ROVE_STATE_DIR_BASENAME, "repo-ids.json")
+}
+
 export function defaultRowTokensPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
   return join(homeDir, ROVE_STATE_DIR_BASENAME, "row-tokens.json")
 }
