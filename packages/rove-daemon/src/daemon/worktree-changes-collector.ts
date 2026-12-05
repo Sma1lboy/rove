@@ -52,6 +52,7 @@ export function trackedWorktreePaths(tasks: readonly Task[]): Map<string, string
 }
 
 const UNREADABLE = Symbol("worktree-changes-unreadable")
+export const WORKTREE_CHANGES_PUBLISH_DELAY_MS = 250
 
 interface CollectorEntry extends PollScheduleState {
   value?: WorktreeChanges | typeof UNREADABLE
@@ -233,7 +234,7 @@ export class WorktreeChangesCollector {
     this.publishTimer = setTimeout(() => {
       this.publishTimer = undefined
       if (!this.stopped) this.publishNow()
-    }, this.options.publishDelayMs ?? 10)
+    }, this.options.publishDelayMs ?? WORKTREE_CHANGES_PUBLISH_DELAY_MS)
   }
 
   private publishNow(): void {

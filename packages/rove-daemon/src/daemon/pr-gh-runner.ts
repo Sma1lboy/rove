@@ -1,6 +1,7 @@
 import { execFile, spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import os from "node:os"
+import { gitBinary } from "./git-binary.ts"
 import { decodeCapturedChunks } from "./poll-scheduling.ts"
 import {
   Lru,
@@ -16,7 +17,6 @@ import {
 } from "./pr-repo-cache.ts"
 import type { GhPrView, PrUrlRunner, PrViewResult, PrViewRunner } from "./pr-status-collector.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
-import { gitBinary } from "./git-binary.ts"
 import { readHeadSha, resolveGitDirs } from "./worktree-probe.ts"
 
 export const PR_VIEW_TIMEOUT_MS = 10_000

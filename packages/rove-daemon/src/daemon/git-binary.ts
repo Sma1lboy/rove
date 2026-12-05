@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { accessSync, constants } from "node:fs"
+import { constants, accessSync } from "node:fs"
 import { delimiter, join } from "node:path"
 
 let resolved: string | undefined
