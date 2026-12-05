@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { describe, expect, test } from "vitest"
+import { beforeAll, describe, expect, test } from "vitest"
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url))
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8")
@@ -13,30 +13,32 @@ const SYNC_SCRIPT = "packages/rove-docs/scripts/sync-docs.mjs"
 const MODIFIED_MAP = "packages/rove-docs/lib/last-modified.json"
 
 describe("Rove package distribution", () => {
-  test.each([
-    ["rove/tui/pages.mdx", "kanban"],
-    ["rove/routines/index.mdx", "routines"],
-  ])("the docs build embeds the %s page's %s video from its own static asset tree", (page, video) => {
-    execFileSync("bun", [SYNC_SCRIPT], { cwd: ROOT, stdio: "pipe" })
+  describe("docs sync output", () => {
+    beforeAll(() => {
+      execFileSync("bun", [SYNC_SCRIPT], { cwd: ROOT, stdio: "pipe" })
+    })
 
-    const generated = readFileSync(join(ROOT, "packages/rove-docs/content/docs", page), "utf8")
-    expect(generated).toContain("<video controls playsInline")
-    expect(generated).toContain(`poster="/docs-assets/${video}.png"`)
-    expect(generated).toContain(`src="/docs-assets/${video}.mp4"`)
-    expect(generated).toContain(`](/docs-assets/${video}.mp4)`)
-    expect(existsSync(join(ROOT, `packages/rove-docs/public/docs-assets/${video}.mp4`))).toBe(true)
-  })
+    test.each([
+      ["rove/tui/pages.mdx", "kanban"],
+      ["rove/routines/index.mdx", "routines"],
+    ])("the docs build embeds the %s page's %s video from its own static asset tree", (page, video) => {
+      const generated = readFileSync(join(ROOT, "packages/rove-docs/content/docs", page), "utf8")
+      expect(generated).toContain("<video controls playsInline")
+      expect(generated).toContain(`poster="/docs-assets/${video}.png"`)
+      expect(generated).toContain(`src="/docs-assets/${video}.mp4"`)
+      expect(generated).toContain(`](/docs-assets/${video}.mp4)`)
+      expect(existsSync(join(ROOT, `packages/rove-docs/public/docs-assets/${video}.mp4`))).toBe(true)
+    })
 
-  test("the docs freshness map carries a real date per page, or no date at all", () => {
-    execFileSync("bun", [SYNC_SCRIPT], { cwd: ROOT, stdio: "pipe" })
-
-    const dates = json<Record<string, string>>(MODIFIED_MAP)
-    expect(Object.keys(dates).length).toBeGreaterThan(10)
-    expect(
-      Object.entries(dates).filter(
-        ([path, date]) => !/^\/[a-z0-9/-]*$/.test(path) || !/^\d{4}-\d{2}-\d{2}$/.test(date),
-      ),
-    ).toEqual([])
+    test("the docs freshness map carries a real date per page, or no date at all", () => {
+      const dates = json<Record<string, string>>(MODIFIED_MAP)
+      expect(Object.keys(dates).length).toBeGreaterThan(10)
+      expect(
+        Object.entries(dates).filter(
+          ([path, date]) => !/^\/[a-z0-9/-]*$/.test(path) || !/^\d{4}-\d{2}-\d{2}$/.test(date),
+        ),
+      ).toEqual([])
+    })
   })
 
   test("the workspace package is canonical Rove while both CLI names remain available", () => {
