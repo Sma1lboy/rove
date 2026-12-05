@@ -105,6 +105,25 @@ Only `ROVE_*` variables are read:
 | `ROVE_CONNECT_TIMEOUT_MS` | Socket connect timeout in ms (default `5000`, `<=0` waits) |
 | `ROVE_DAEMON_IDLE_GRACE_MS` | Idle grace before daemon stops (default `3000`) |
 | `ROVE_HOOK_DEBUG=1` | Print engine-hook errors to stderr |
+| `ROVE_TMUX_SHIM=1` / `0` | Turn the [tmux shim](#tmux-shim) on or off for engines launched from this environment; outranks `terminal.tmuxShim` |
+
+## tmux shim
+
+Some tools open panes by calling `tmux` when `$TMUX` is set, for example agent teams that run each teammate in its own pane. Set `terminal.tmuxShim` to `true` (or `ROVE_TMUX_SHIM=1`) and engine sessions started afterwards get a `tmux` command that opens those panes as Rove split panes instead, so you don't need a real tmux inside Rove.
+
+The engine's shell gets `~/.rove/tmux-shim` at the front of `PATH`, plus a `TMUX` and `TMUX_PANE` that point at the session. Pane ids are `%<tab×1000+pane>` (tab-2's second pane is `%2002`); window ids are `@<tab>`.
+
+| Command | What Rove does |
+|---|---|
+| `-V`, `display-message -p` | Prints the version, or expands `#{pane_id}`, `#{window_id}`, `#{session_name}`, `#{pane_index}`, `#{window_index}` |
+| `split-window [-h\|-v] [-t pane] [-c dir] [-P -F fmt] [cmd]` | Splits the pane right (`-h`) or down, then types `cmd` into the new shell |
+| `new-window [-c dir] [-P -F fmt] [cmd]` | Opens a new shell tab in the session |
+| `send-keys [-t pane] [-l] keys…` | Writes text and key names (`Enter`, `C-c`, `Escape`, `M-x`, arrows) to the pane |
+| `list-panes [-a\|-s] [-F fmt]` | Lists panes of the window, or of every tab |
+| `kill-pane -t pane` | Closes the pane (a lone pane closes its tab); the engine's own pane is refused |
+| `select-pane`, `has-session`, layout and option commands | Succeed and do nothing |
+
+Any other command goes to the real `tmux` with `TMUX` cleared, or fails with a message when none is installed. Outside a Rove session (no `ROVE_TASK_ID`, or a real tmux's `$TMUX`), every call goes straight to the real `tmux`. A command given to `split-window` runs in a shell, so its pane stays open after the command ends.
 
 ## Where state lives
 

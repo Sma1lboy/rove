@@ -8,7 +8,10 @@ const SRC_ROOT = fileURLToPath(new URL("../../src", import.meta.url))
 const RETIRED_ROOT = join(SRC_ROOT, "tmux")
 const LEGACY_COMPAT = join(SRC_ROOT, "cli", "legacy-tmux.ts")
 const LEGACY_IMPORTERS = new Set([join(SRC_ROOT, "cli", "doctor-cmd.ts"), join(SRC_ROOT, "cli", "reset-cmd.ts")])
-const DIAGNOSTIC_NAMERS = new Set([join(SRC_ROOT, "cli", "doctor-terminal.ts")])
+const DIAGNOSTIC_NAMERS = new Set([
+  join(SRC_ROOT, "cli", "doctor-terminal.ts"),
+  join(CORE_SRC, "engine", "tmux-shim-env.ts"),
+])
 
 function sourceFiles(dir: string, files: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -19,8 +22,9 @@ function sourceFiles(dir: string, files: string[] = []): string[] {
   return files
 }
 
-function referencesTmux(file: string, line: string): boolean {
-  if (line.trimStart().startsWith("//")) return false
+function referencesTmux(file: string, raw: string): boolean {
+  if (raw.trimStart().startsWith("//")) return false
+  const line = raw.replaceAll("tmux-shim", "")
   const importsLegacyCompat = /["'][^"']*legacy-tmux(?:\.ts)?["']/.test(line)
   const importsTmux =
     /^\s*(?:import|export)\b.*\bfrom\s*["'][^"']*tmux/i.test(line) || /\bimport\(\s*["'][^"']*tmux/i.test(line)
@@ -34,7 +38,7 @@ function retiredRuntimeOffenders(): string[] {
   return [...sourceFiles(SRC_ROOT), ...sourceFiles(CORE_SRC), ...sourceFiles(CLIENT_SRC)]
     .filter((file) => {
       const source = readFileSync(file, "utf8")
-      return source.includes("ROVE_TMUX") || source.split("\n").some((line) => referencesTmux(file, line))
+      return /ROVE_TMUX(?!_SHIM)/.test(source) || source.split("\n").some((line) => referencesTmux(file, line))
     })
     .map((file) => relative(SRC_ROOT, file))
 }
