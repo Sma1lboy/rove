@@ -110,3 +110,21 @@ export function stripSdkBuildPrefix(script) {
   }
   return null
 }
+
+export function bunSupportsParallel(version) {
+  const m = /^(\d+)\.(\d+)/.exec(String(version ?? "").trim())
+  if (!m) return false
+  const major = Number(m[1])
+  const minor = Number(m[2])
+  return major > 1 || (major === 1 && minor >= 4)
+}
+
+export function packageTestCommand(pkgDir, pkg, parallelSupported) {
+  const script = pkg?.scripts?.test?.trim()
+  if (parallelSupported && script && /^bun\s+test(\s|$)/.test(script) && !script.includes("--parallel")) {
+    const rest = script.slice(script.indexOf("test") + 4).trim()
+    const args = rest ? ["test", "--parallel", ...rest.split(/\s+/)] : ["test", "--parallel"]
+    return { args, cwd: pkgDir }
+  }
+  return { args: ["--filter", pkg.name, "test"], cwd: null }
+}

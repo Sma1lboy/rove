@@ -9,7 +9,9 @@ import { CLIENTS } from "../.changeset/changelog.mjs"
 import {
   ALWAYS,
   aiAttribution,
+  bunSupportsParallel,
   missingChangeset,
+  packageTestCommand,
   packagesToTest,
   parseArgs,
   sdkNeedsBuild,
@@ -22,7 +24,9 @@ import { validateUiEvidence } from "./ui-evidence.mjs"
 
 export {
   aiAttribution,
+  bunSupportsParallel,
   missingChangeset,
+  packageTestCommand,
   packagesToTest,
   sdkNeedsBuild,
   stripSdkBuildPrefix,
@@ -230,7 +234,10 @@ function heavyJobs(touched) {
     ]),
     job("built CLI carries weixin", [bun(["packages/rove/dist/cli/rove.js", "weixin", "--help"])]),
     job("built CLI carries lark", [bun(["packages/rove/dist/cli/rove.js", "lark", "--help"])]),
-    ...packagesToTest(touched, readManifests()).map((name) => job(`${name} tests`, [bun(["--filter", name, "test"])])),
+    ...(() => {
+      const manifests = readManifests()
+      return packagesToTest(touched, manifests).map((name) => packageTestJob(name, manifests))
+    })(),
   ]
   if (areas.docs) jobs.push(job("docs site build", [bun(["run", "--filter", "@sma1lboy/rove-docs", "build"])]))
   if (areas.ios)
@@ -262,10 +269,30 @@ async function ensureSdk() {
   return job("rove-plugin-sdk build", [bun(["--filter", "@sma1lboy/rove-plugin-sdk", "build"])])()
 }
 
+let cachedParallel = null
+function canUseBunParallel() {
+  if (cachedParallel === null) {
+    const r = spawnSync("bun", ["--version"], { cwd: ROOT, encoding: "utf8" })
+    cachedParallel = r.status === 0 && bunSupportsParallel(r.stdout)
+  }
+  return cachedParallel
+}
+
+function packageTestJob(name, manifests) {
+  const entry = Object.entries(manifests).find(([, pkg]) => pkg?.name === name)
+  if (entry) {
+    const [dir, pkg] = entry
+    const spec = packageTestCommand(join(ROOT, "packages", dir), pkg, canUseBunParallel())
+    return job(`${name} tests`, [bun(spec.args, spec.cwd ?? ROOT)])
+  }
+  return job(`${name} tests`, [bun(["--filter", name, "test"])])
+}
+
 function fastJobs(touched, includeAlways = true) {
   const alwaysSet = new Set(ALWAYS)
-  const pkgs = packagesToTest(touched, readManifests()).filter((name) => includeAlways || !alwaysSet.has(name))
-  const jobs = pkgs.map((name) => job(`${name} tests`, [bun(["--filter", name, "test"])]))
+  const manifests = readManifests()
+  const pkgs = packagesToTest(touched, manifests).filter((name) => includeAlways || !alwaysSet.has(name))
+  const jobs = pkgs.map((name) => packageTestJob(name, manifests))
   if (includeAlways) jobs.unshift(job("rove architecture guards", [bun(["x", "vitest", "run", "test/architecture"], ROVE)]))
   if (touchedAreas(touched).docs)
     jobs.push(job("docs site build", [bun(["run", "--filter", "@sma1lboy/rove-docs", "build"])]))
@@ -393,8 +420,9 @@ async function main() {
     if (opts.full) {
       buildPromise = job("build", [buildCmd])()
     } else if (!distro) {
+      const manifests = readManifests()
       p.add(job("rove architecture guards", [bun(["x", "vitest", "run", "test/architecture"], ROVE)]))
-      for (const name of ALWAYS) p.add(job(`${name} tests`, [bun(["--filter", name, "test"])]))
+      for (const name of ALWAYS) p.add(packageTestJob(name, manifests))
     }
   }
 
