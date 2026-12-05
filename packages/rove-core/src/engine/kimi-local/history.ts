@@ -1,7 +1,9 @@
 import { stat } from "node:fs/promises"
 import path from "node:path"
+import { EMPTY_HISTORY } from "../empty-history.ts"
 import { isJsonlLineWithinBound, readTextFileBounded } from "../file-bounds"
 import { sameHistoryWorktree } from "../history-worktree"
+import type { EngineHistoryReader } from "../registry.ts"
 import { vendorConfigHome } from "../vendor-home"
 
 export interface KimiHistoryDeps {
@@ -96,4 +98,11 @@ export async function transcriptPath(sessionId: string, deps: KimiHistoryDeps = 
     .stat(file)
     .then(() => file)
     .catch(() => null)
+}
+
+export const kimiHistoryReader: EngineHistoryReader = {
+  listSessionIdsForWorktree: (worktree) => listSessionIdsForWorktree(worktree),
+  readHistory: EMPTY_HISTORY.readHistory,
+  transcriptPath: (sessionId) => transcriptPath(sessionId),
+  latestTranscriptMtimeForWorktree: (worktree) => latestTranscriptMtimeForWorktree(worktree),
 }

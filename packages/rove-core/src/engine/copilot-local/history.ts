@@ -6,6 +6,7 @@ import type { EngineHistory, EngineUsageSnapshot, Message } from "@sma1lboy/rove
 import { isJsonlLineWithinBound, readTextFileBounded } from "../file-bounds"
 import { createAppendParseCache } from "../history-cache"
 import { sameHistoryWorktree } from "../history-worktree"
+import type { EngineHistoryReader } from "../registry.ts"
 import { vendorConfigHome } from "../vendor-home"
 import { copilotUsageToSnapshot } from "./usage"
 
@@ -251,3 +252,14 @@ function foldEvents(raw: string, prev: CopilotParseState): CopilotParseState {
 }
 
 const PREVIEW_CHAR_CAP = 200
+
+export const copilotHistoryReader: EngineHistoryReader = {
+  listSessionIdsForWorktree: (worktree) => listSessionIdsForWorktree(worktree),
+  readHistory: (sessionId) => readHistory(sessionId),
+  readUsageSnapshot: async (sessionId) => (await readHistoryWithMetrics(sessionId)).usageMetrics,
+  async transcriptPath(sessionId) {
+    const dir = await findSessionDir(sessionId)
+    return dir ? path.join(dir, "events.jsonl") : null
+  },
+  latestTranscriptMtimeForWorktree: (worktree) => latestTranscriptMtimeForWorktree(worktree),
+}

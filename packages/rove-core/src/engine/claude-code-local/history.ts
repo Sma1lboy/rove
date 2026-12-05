@@ -4,6 +4,7 @@ import path from "node:path"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { EngineUsageSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound, readTextFileBounded } from "../file-bounds"
+import type { EngineHistoryReader } from "../registry.ts"
 import { vendorConfigHome } from "../vendor-home"
 import { probeContext, probedContext } from "./context-probe"
 import { foldSessionUsage, parseSessionRaw } from "./history-parse"
@@ -249,4 +250,21 @@ export async function appendInterruptedUserPrompt(
     version: "1.0.0",
   }
   await appendFile(filePath, `${JSON.stringify(record)}\n`)
+}
+
+export const claudeHistoryReader: EngineHistoryReader = {
+  async listSessionIdsForWorktree(worktree) {
+    const files = await listSessionFilesForWorktree(worktree)
+    return [...files].sort((a, b) => a.mtimeMs - b.mtimeMs).map((f) => f.sessionId)
+  },
+  readHistory: (sessionId) => readHistory(sessionId),
+  readUsageSnapshot: (sessionId) => readUsageSnapshot(sessionId),
+  probeContext: (sessionId) => probeSessionContext(sessionId),
+  async transcriptPath(sessionId, worktree) {
+    const files = await listSessionFilesForWorktree(worktree)
+    return files.find((f) => f.sessionId === sessionId)?.path ?? null
+  },
+  transcriptFile: (sessionId, worktree, home) =>
+    path.posix.join(home, ".claude", "projects", encodeCwd(worktree), `${sessionId}.jsonl`),
+  latestTranscriptMtimeForWorktree: (worktree) => latestTranscriptMtimeForWorktree(worktree),
 }

@@ -121,3 +121,5 @@ export function bobHistoryReaderFor(home?: string): EngineHistoryReader {
     },
   }
 }
+
+export const bobHistoryReader: EngineHistoryReader = bobHistoryReaderFor()
