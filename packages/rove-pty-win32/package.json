@@ -1,0 +1,16 @@
+{
+  "name": "@sma1lboy/rove-pty-win32",
+  "version": "1.1.0",
+  "description": "Pulls in node-pty for Rove on Windows only. macOS and Linux skip it.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sma1lboy/rove.git",
+    "directory": "packages/rove-pty-win32"
+  },
+  "os": ["win32"],
+  "files": ["README.md"],
+  "dependencies": {
+    "node-pty": "1.1.0"
+  }
+}
