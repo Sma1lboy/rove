@@ -71,11 +71,6 @@ export function useEngineChoice(
   const [engine, setEngineState] = useState(seed.engine)
   const version = useEnginesVersion()
   const userPicked = useRef(false)
-  const prevRefresh = useRef(refresh)
-  if (prevRefresh.current !== refresh) {
-    prevRefresh.current = refresh
-    userPicked.current = false
-  }
   const setEngine = (id: string): void => {
     userPicked.current = true
     setEngineState(id)

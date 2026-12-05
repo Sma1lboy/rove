@@ -25,6 +25,7 @@ import {
 } from "./new-session-machine.tsx"
 import { ChipPopover } from "./new-session-menus.tsx"
 import { ComposerMore } from "./new-session-more.tsx"
+import { useRepoProbes } from "./new-session-probes.ts"
 import { cloneLabel, remoteCheckout, remoteRef } from "./new-session-remote.ts"
 import { RepoMenu } from "./new-session-repo-menu.tsx"
 import { startShell, useShellPick } from "./new-session-shell.ts"
@@ -74,21 +75,13 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
     seed.ungrouped ? undefined : ((seed.machine ? undefined : seed.repo) ?? fallback ?? list?.[0])
   const [saved, setSaved] = useState<readonly string[]>(lastSaved ?? [])
   const [home, setHome] = useState(() => lastReply<{ home: string }>(model, "fs.subdirs", { path: "~/" })?.home ?? "")
-  const [repos, setRepos] = useState<readonly string[]>(() => {
-    return seededRepos(startOf(lastSaved), seed)
-  })
-  const [probes, setProbes] = useState<Readonly<Record<string, ProbeResult>>>(() =>
-    Object.fromEntries(
-      repos.flatMap((path) => {
-        const last = lastReply<ProbeResult>(model, "repo.probe", { path })
-        return last ? [[path, last]] : []
-      }),
-    ),
-  )
-  const probed = useRef(new Set<string>())
+  const [repos, setRepos] = useState<readonly string[]>(() => seededRepos(startOf(lastSaved), seed))
+  const probes = useRepoProbes(model, repos)
+  const repoTouched = useRef(false)
   const [ungrouped, setUngrouped] = useState(seed.ungrouped === true)
   const [toClones, setToClones] = useState<readonly string[]>([])
   const pickUngrouped = (): void => {
+    repoTouched.current = true
     setUngrouped(true)
     setRepos([])
     setToClones([])
@@ -140,7 +133,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         .then(([list, fs]) => {
           setSaved(list.repos)
           setHome(fs.home)
-          const start = startOf(list.repos)
+          const start = repoTouched.current ? undefined : startOf(list.repos)
           setRepos((now) => (now.length > 0 || !start ? now : seededRepos(start, seed)))
           setBases((now) => ({ ...now, ...seededBases(start, seed) }))
         })
@@ -157,15 +150,6 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   const remoteInPlace = remoteCheckoutPath !== null && !worktree && !remotePlain
   const primary = repos[0] ?? ""
   const sandboxRepo = primary || (toClones[0] ?? "")
-  useEffect(() => {
-    for (const path of repos) {
-      if (probed.current.has(path)) continue
-      probed.current.add(path)
-      void requestRemembered<ProbeResult>(model, "repo.probe", { path })
-        .then((res) => setProbes((now) => ({ ...now, [path]: res })))
-        .catch(() => {})
-    }
-  }, [model, repos])
 
   useEffect(() => {
     if (!talksFirst(model.client)) area.current?.focus()
@@ -316,6 +300,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   })
 
   const pickMachine = (alias: string): void => {
+    repoTouched.current = true
     at_.switchTo(alias, primary)
     setRepoQuery("")
     setError(null)
@@ -394,7 +379,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
             )}
             <ChipPopover
               field="repo"
-              yields
+              yields="keep"
               title={
                 !remote && pickedCount > 1 ? t("newSession.repoCount", { count: pickedCount }) : t("newSession.repo")
               }
@@ -423,6 +408,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
                   onToggle={(path, add) => {
                     setError(null)
                     if (!remote) {
+                      repoTouched.current = true
                       setUngrouped(false)
                       if (add) return setRepos((now) => toggleRepo(now, path, REPO_CAP - toClones.length))
                       setToClones([])
@@ -438,6 +424,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
                       setRemotePick({ ref: source, clone: true })
                       return close()
                     }
+                    repoTouched.current = true
                     setUngrouped(false)
                     if (add) return setToClones((now) => toggleRepo(now, source, REPO_CAP - repos.length))
                     setToClones([source])

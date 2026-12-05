@@ -4,6 +4,7 @@ function fit(bar: HTMLElement | null): void {
   const left = bar?.firstElementChild
   if (!bar || !left) return
   delete bar.dataset.tight
+  if (getComputedStyle(bar).flexDirection === "column") return
   if (left.scrollWidth > left.clientWidth) bar.dataset.tight = ""
 }
 
