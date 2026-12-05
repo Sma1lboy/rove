@@ -40,6 +40,7 @@ export interface EngineHistoryReader {
   readUsageSnapshot?(sessionId: string): Promise<EngineUsageSnapshot | undefined>
   probeContext?(sessionId: string): Promise<void>
   transcriptPath(sessionId: string, worktree: string): Promise<string | null>
+  transcriptFile?(sessionId: string, worktree: string, home: string): string
   latestTranscriptMtimeForWorktree(worktree: string): Promise<number>
 }
 

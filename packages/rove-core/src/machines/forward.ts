@@ -32,6 +32,8 @@ import { ensureForwards } from "./tunnel.ts"
 
 export const LOCAL_MACHINE = "local"
 
+export const HUB_VERBS: ReadonlySet<string> = new Set(["session-move"])
+
 export async function machineDaemonSocket(entry: MachineEntry): Promise<string | null> {
   const socketPath = localDaemonSocketPath(entry.alias)
   if (await answers(socketPath)) return socketPath
@@ -395,7 +397,7 @@ export async function invokeRouted(args: {
   readonly isLocalTask: (taskId: string) => Promise<boolean>
   readonly runHere: (params: ApiParams) => Promise<ApiEnvelope>
 }): Promise<ApiEnvelope> {
-  if (args.forwarded) return args.runHere(args.params)
+  if (args.forwarded || HUB_VERBS.has(args.verb)) return args.runHere(args.params)
   const taskId = args.params["task-id"]
   let target: MachineEntry | null
   try {

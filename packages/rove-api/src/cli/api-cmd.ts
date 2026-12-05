@@ -5,6 +5,7 @@ import { parseBoolLiteral, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import {
   AUTO_MACHINE,
+  HUB_VERBS,
   LOCAL_MACHINE,
   addStaysHere,
   forwardVerb,
@@ -244,7 +245,7 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
     }
   }
 
-  const taskId = machine === LOCAL_MACHINE ? undefined : parsed.flags.get("task-id")
+  const taskId = machine === LOCAL_MACHINE || HUB_VERBS.has(verb.name) ? undefined : parsed.flags.get("task-id")
   const client = session?.client ?? null
   const target = taskId && client ? await machineHolding(taskId, client, out) : null
   if (target) {

@@ -49,6 +49,16 @@ rove api spotlight --off [--repo PATH | --task-id ID]  # stop and restore main r
 
 Spotlight mirrors a local managed single-repo task's worktree into the main repository checkout without changing branches or `HEAD`, so fixed-path tools (Xcode, Android Studio, local servers) run the task's latest files. Requires a clean main repo and restores it losslessly on `--off`, task deletion, or daemon exit. See [Managing worktrees](WORKTREES.md#spotlight-main-repo-mirror).
 
+## Moving a session to another machine
+
+```bash
+rove api session-move --task-id ID --to narwhal --dry-run   # check, and show what would move
+rove api session-move --task-id ID --to narwhal             # copy it there; the source stays
+rove api session-move --task-id ID --to local --delete-source
+```
+
+Moves a stopped single-repo task, with its commits, uncommitted files and engine transcript, between this machine and a registered one. See [Machines](MACHINES.md#move-a-session-to-another-machine).
+
 ## All commands
 
 ```text

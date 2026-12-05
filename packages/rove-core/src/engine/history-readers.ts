@@ -38,6 +38,8 @@ export const claudeHistoryReader: EngineHistoryReader = {
     const files = await claudeHistory.listSessionFilesForWorktree(worktree)
     return files.find((f) => f.sessionId === sessionId)?.path ?? null
   },
+  transcriptFile: (sessionId, worktree, home) =>
+    path.posix.join(home, ".claude", "projects", claudeHistory.encodeCwd(worktree), `${sessionId}.jsonl`),
   latestTranscriptMtimeForWorktree: (worktree) => claudeHistory.latestTranscriptMtimeForWorktree(worktree),
 }
 

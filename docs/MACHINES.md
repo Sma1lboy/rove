@@ -48,6 +48,29 @@ Remote workspaces appear in the same sidebar with a dotted cloud mark (amber whe
 - **Same repo on two machines:** TUI labels it `rove` locally and `narwhal:rove` remotely. The web client merges both under one workspace header by repo ID, with each session still running on its own machine.
 - **Machines page (web):** shows connection status, version skew, and `rove machine doctor <alias>` hints for machines that have no rows yet or failed to connect.
 
+## Move a session to another machine
+
+Move a stopped session to another machine, or bring one home, with its branch, its uncommitted work and its conversation:
+
+```bash
+rove api session-move --task-id ID --to narwhal --dry-run   # check first, move nothing
+rove api session-move --task-id ID --to narwhal
+rove api session-move --task-id ID --to local --delete-source
+```
+
+| Flag | Effect |
+|---|---|
+| `--to <alias>` / `--to local` | Target machine |
+| `--target-repo <path>` | The repo's checkout on the target. Default: the checkout there with the same origin or root commit |
+| `--dry-run` | Run the checks and report the branch, unpushed commits, changed files and whether a transcript was found |
+| `--delete-source` | Delete the source session once the target matches it (its branch is kept) |
+
+- **What moves:** the branch's commits (a `git bundle` of what no remote has yet), the uncommitted and untracked files (gitignored files stay), and the engine's transcript when the engine says where it keeps it. Claude does. For other engines the move still happens and reports `transcriptMoved: false`; continue with `send`.
+- **On the target:** a new session on the same branch, with the changes left uncommitted. With a transcript, tab 1 picks the conversation up when you open it (`rove api tab-revive`, also in the reply's `nextCommandArgs`).
+- **Safe by default:** the source session is kept unless you pass `--delete-source`, and it is deleted only after the target's `HEAD` and changed-file count match it. If anything fails after the target session was made, that session is removed and the source is left as it was.
+- **Refused:** a running engine (`TASK_RUNNING`: stop it or wait until it is idle), a session spanning several repos, one with no worktree of its own, a detached `HEAD`, the same machine on both ends, a target with no checkout (`NO_REMOTE_CHECKOUT`), and a branch name the target repo already has (`BRANCH_EXISTS`).
+- The command runs on this machine, so both ends must be this machine or one registered here. Windows machines are not supported yet.
+
 ## What this release does not do yet
 
 - No leader election or failover; each machine owns its own sessions.
