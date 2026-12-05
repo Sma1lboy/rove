@@ -2,7 +2,6 @@ import { createHash, randomBytes } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { Decrypter, Encrypter, armor, generateX25519Identity, identityToRecipient } from "age-encryption"
 import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../compat-env.ts"
 import { serialized, writeJsonAtomic } from "./json-file.ts"
 import { salvageUnreadable } from "./store-salvage.ts"
@@ -112,6 +111,7 @@ export function parseDuration(text: string): number | null {
 }
 
 export async function newInboxAddress(server: string): Promise<InboxAddress> {
+  const { generateX25519Identity, identityToRecipient } = await import("age-encryption")
   const identity = await generateX25519Identity()
   const agentKey = randomBytes(32).toString("base64url")
   return { server, id: inboxIdOf(agentKey), agentKey, identity, recipient: await identityToRecipient(identity) }
@@ -121,13 +121,15 @@ export function inboxUrl(address: Pick<InboxAddress, "server" | "id">): string {
   return `${address.server.replace(/\/+$/, "")}/in/${address.id}`
 }
 
-export function encryptEnvelope(recipient: string, envelope: unknown): Promise<Uint8Array> {
+export async function encryptEnvelope(recipient: string, envelope: unknown): Promise<Uint8Array> {
+  const { Encrypter } = await import("age-encryption")
   const e = new Encrypter()
   e.addRecipient(recipient)
   return e.encrypt(JSON.stringify(envelope))
 }
 
 async function decryptEnvelope(identity: string, body: Uint8Array): Promise<unknown> {
+  const { Decrypter, armor } = await import("age-encryption")
   const head = new TextDecoder().decode(body.subarray(0, 40))
   const binary = head.startsWith("-----BEGIN AGE ENCRYPTED FILE-----")
     ? armor.decode(new TextDecoder().decode(body))
