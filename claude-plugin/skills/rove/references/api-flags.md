@@ -290,6 +290,7 @@ github-logout   (none)
 github-sync     --to(REQ)
 github-apply    --token(REQ)
 machine-update  --to(REQ)
+session-move    --task-id(REQ) --to(REQ) --target-repo --dry-run --delete-source
 ```
 <!-- generated:end -->
 
