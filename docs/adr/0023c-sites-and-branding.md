@@ -54,4 +54,4 @@
 
 ## Consequences
 
-`packages/promo-kit/src/xcount.ts` counts bare domains (`rove.dev`) literally instead of as 23-character URLs; `packages/promo-kit/worker.js` uses unlocked read-modify-write in `writeIndex` and `append` and performs one R2 read per item in `GET /api/items`; `packages/branding/src/quicklook/ansi.ts` strips OSC sequences (`stripOsc`) and omits charset switching. All five are reported for tracking.
+`packages/promo-kit/src/xcount.ts` counts bare domains (`rove.dev`) literally instead of as 23-character URLs; `packages/promo-kit/worker.js` uses unlocked read-modify-write in `writeIndex` and `append` and performs one R2 read per item in `GET /api/items`. All four are reported for tracking.

@@ -99,6 +99,37 @@ export function badBranchName(branch) {
   return /^(claude|codex|cursor)\//.test(branch) || (branch !== "" && branch !== "HEAD" && !branch.includes("/"))
 }
 
+export function report(errors) {
+  for (const e of errors) console.error(`  ${e}`)
+  return errors.length === 0
+}
+
+export function formChecks({ subjects, branch, body, added, read }) {
+  const bumps = unjustifiedBumps(added, read, body)
+  const words = body === null ? 0 : prBodyWords(body)
+  const bad = badCommitSubjects(subjects)
+  return [
+    [
+      "changeset bump",
+      bumps.map(({ file, bump }) => `${file}: ${bump} needs 'bump: ${bump} — <who asked and why>' in the PR body`),
+    ],
+    [
+      "commit subjects",
+      bad.map((s) => `'${s}' is not '<type>: <summary>' (feat, fix, chore, refactor, docs, test, perf, ci, build)`),
+    ],
+    [
+      "branch name",
+      badBranchName(branch) ? [`'${branch}' must be '<area>/<slug>' with no agent prefix (e.g. web/usage-footer)`] : [],
+    ],
+    [
+      "pr body length",
+      words > PR_BODY_WORD_CAP
+        ? [`the PR body is ${words} words outside screenshots and code blocks; the cap is ${PR_BODY_WORD_CAP}`]
+        : [],
+    ],
+  ]
+}
+
 export function touchedAreas(files) {
   const any = (re) => files.some((f) => re.test(f))
   return {
