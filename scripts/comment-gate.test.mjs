@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { comments, strip } from "./comment-gate.mjs"
+import { comments, mayHaveComment, strip } from "./comment-gate.mjs"
 
 test("finds comments and leaves strings, regexes, JSX text and directives alone", () => {
   const src = [
@@ -49,4 +49,14 @@ test("strip keeps a NUL byte that is part of the source", () => {
 test("strip deletes comment-only lines and trims the rest", () => {
   const src = ["/**", " * doc", " */", "const a = 1 // why", "", "  // gone", "const b = `// kept`", ""].join("\n")
   assert.equal(strip(src, "x.ts"), ["const a = 1", "", "const b = `// kept`", ""].join("\n"))
+})
+
+test("fast-path prefilter skips directive-only files but catches trailing comments after directive strings", () => {
+  assert.equal(mayHaveComment("export const x = 1\n"), false)
+  assert.equal(mayHaveComment("// biome-ignore lint/x: ok\nexport const x = 1\n"), false)
+  assert.equal(mayHaveComment('const s = "// biome-ignore" // real\n'), true)
+  assert.deepEqual(
+    comments('const s = "// biome-ignore" // real\n', "x.ts").map((c) => c.text),
+    ["// real"],
+  )
 })

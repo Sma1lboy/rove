@@ -398,7 +398,7 @@ async function main() {
     }
   }
 
-  p.add(job("comment-free paths", [{ cmd: "node", args: ["scripts/comment-gate.mjs"] }]))
+  p.add(job("comment-free paths", [bun(["scripts/comment-gate.mjs"])]))
   p.add(job("lint", [bun(["run", "lint"])]))
   if (!opts.quick) p.add(job("script tests", [{ cmd: "node", args: SCRIPT_TESTS }]))
   p.add(job("no silent catch", [{ cmd: "node", args: ["scripts/no-silent-catch.mjs"] }]))
