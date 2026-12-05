@@ -1,7 +1,10 @@
 import type { DaemonTask, WorktreeChanges } from "@sma1lboy/rove-daemon/daemon/contracts"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import type { WorktreeChangesPayload } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { WorktreeChangesCollector } from "@sma1lboy/rove-daemon/daemon/worktree-changes-collector"
+import {
+  WORKTREE_CHANGES_PUBLISH_DELAY_MS,
+  WorktreeChangesCollector,
+} from "@sma1lboy/rove-daemon/daemon/worktree-changes-collector"
 import { afterEach, expect, it, vi } from "vitest"
 
 const tasks = (count: number): DaemonTask[] =>
@@ -76,7 +79,7 @@ it("caps 200 due runs at four and serves the tail before continuously active fro
   }
   expect(peak).toBe(4)
   expect(h.runs.slice(0, 200)).toEqual(tasks(200).map((t) => t.worktreePath))
-  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(WORKTREE_CHANGES_PUBLISH_DELAY_MS)
   expect(Object.keys(h.published.at(-1)?.changes ?? {})).toHaveLength(200)
   expect(h.published.length).toBeLessThan(20)
 })
@@ -96,7 +99,7 @@ it("prunes queued and in-flight results, including deleting and re-adding the sa
   await vi.advanceTimersByTimeAsync(10)
   expect(h.published).toEqual([])
   h.finish()
-  await vi.advanceTimersByTimeAsync(11)
+  await vi.advanceTimersByTimeAsync(WORKTREE_CHANGES_PUBLISH_DELAY_MS + 1)
   expect(h.published.at(-1)).toEqual({ changes: { "/wt/0": { added: 1, deleted: 0 } } })
 })
 

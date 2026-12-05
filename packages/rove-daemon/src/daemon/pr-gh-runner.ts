@@ -1,6 +1,7 @@
 import { execFile, spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import os from "node:os"
+import { gitBinary } from "./git-binary.ts"
 import { decodeCapturedChunks } from "./poll-scheduling.ts"
 import {
   Lru,
@@ -281,7 +282,7 @@ export function makeGhPrUrlRunner(classify: GhFailureClassifier, viewFields: str
 
 function gitOut(cwd: string, args: readonly string[]): Promise<string | undefined> {
   return new Promise((resolve) => {
-    execFile("git", args.slice(), { cwd, timeout: PR_VIEW_TIMEOUT_MS }, (err, stdout) => {
+    execFile(gitBinary(), args.slice(), { cwd, timeout: PR_VIEW_TIMEOUT_MS }, (err, stdout) => {
       resolve(err ? undefined : String(stdout))
     })
   })

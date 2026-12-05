@@ -3,11 +3,12 @@ import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import type { WorktreeChangesPayload } from "@sma1lboy/rove-daemon/daemon/protocol"
 import {
+  WORKTREE_CHANGES_PUBLISH_DELAY_MS,
   WorktreeChangesCollector,
   parseAheadBehind,
   trackedWorktreePaths,
 } from "@sma1lboy/rove-daemon/daemon/worktree-changes-collector"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 
 function task(over: Omit<Partial<Task>, "id"> & { id: string }): Task {
   const { id, ...rest } = over
@@ -142,6 +143,35 @@ describe("WorktreeChangesCollector", () => {
     collector.tick()
     await settle()
     expect(published.at(-1)).toEqual({ changes: { "/wt/a": { added: 1, deleted: 0 } } })
+  })
+
+  test("a warm-up burst of first results reaches clients as one push", async () => {
+    vi.useFakeTimers()
+    try {
+      const tasks = Array.from({ length: 20 }, (_, i) => task({ id: `w${i}` }))
+      const releases: Array<(v: WorktreeChanges) => void> = []
+      const bus = new DaemonEventBus()
+      const published: WorktreeChangesPayload[] = []
+      bus.onPublish((event) => published.push(event.payload as WorktreeChangesPayload))
+      const collector = new WorktreeChangesCollector({ listTasks: () => tasks }, bus, {
+        cadence: FAST,
+        run: () => new Promise((r) => releases.push(r)),
+      })
+      for (let released = 0; released < 20; ) {
+        collector.tick()
+        for (const release of releases.splice(0)) {
+          release({ added: 1, deleted: 0 })
+          released++
+          await vi.advanceTimersByTimeAsync(10)
+        }
+      }
+      await vi.advanceTimersByTimeAsync(WORKTREE_CHANGES_PUBLISH_DELAY_MS)
+      expect(published).toHaveLength(1)
+      expect(Object.keys(published[0]?.changes ?? {})).toHaveLength(20)
+      collector.stop()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test("dedupes in-flight runs — a tick landing mid-status starts nothing", async () => {

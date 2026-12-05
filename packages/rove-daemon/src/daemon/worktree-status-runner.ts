@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process"
 import type { WorktreeChanges } from "./contracts.ts"
+import { gitBinary } from "./git-binary.ts"
 import { parsePorcelainRows } from "./git-porcelain.ts"
 
 function runGit(worktreePath: string, args: readonly string[], signal: AbortSignal): Promise<string | null> {
@@ -11,7 +12,7 @@ function runGit(worktreePath: string, args: readonly string[], signal: AbortSign
       settled = true
       resolve(status === 0 ? stdout : null)
     }
-    const child = spawn("git", args.slice(), {
+    const child = spawn(gitBinary(), args.slice(), {
       cwd: worktreePath,
       stdio: ["ignore", "pipe", "ignore"],
       env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },

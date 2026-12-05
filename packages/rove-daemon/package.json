@@ -109,6 +109,7 @@
     "./daemon/pty-handoff": "./src/daemon/pty-handoff.ts",
     "./daemon/pty-termination": "./src/daemon/pty-termination.ts",
     "./daemon/quota-usage-cache": "./src/daemon/quota-usage-cache.ts",
+    "./daemon/git-binary": "./src/daemon/git-binary.ts",
     "./daemon/runtime": "./src/daemon/runtime.ts",
     "./daemon/server": "./src/daemon/server.ts",
     "./daemon/socket-guard": "./src/daemon/socket-guard.ts",
