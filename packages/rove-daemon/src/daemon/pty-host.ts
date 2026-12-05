@@ -363,6 +363,7 @@ export class PtyHost {
   }
 
   releaseForHandoff(candidates: readonly HandoffCandidate[]): HandoffSession[] {
+    this.flushOutput()
     return candidates.map((candidate) => {
       const { session } = candidate
       candidate.source.release()
