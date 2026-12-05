@@ -177,3 +177,25 @@ describe("pinnedConversation", () => {
     expect(pinnedConversation(null)).toBeUndefined()
   })
 })
+
+describe("runAutoTitlePass retry", () => {
+  test("a task with nothing to title from is retried only after its transcripts change", async () => {
+    const id = await makeTask({ worktree: "/wt/quiet" })
+    let mtime = 1000
+    let derives = 0
+    let title = ""
+    const retry = { stamp: async () => mtime, failed: new Map<string, number>() }
+    const derive = async () => {
+      derives++
+      return title
+    }
+    const pass = () => runPassWithVendor(orch, derive, "(new task)", "claude", undefined, retry)
+    await pass()
+    await pass()
+    expect(derives).toBe(1)
+    mtime = 2000
+    title = "Now it has a prompt"
+    expect((await pass()).map((r) => r.id)).toEqual([id])
+    expect(derives).toBe(2)
+  })
+})
