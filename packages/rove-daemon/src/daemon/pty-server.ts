@@ -80,6 +80,7 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
   const incoming = takeIncomingHandoff()
   let handingOff = false
   let stopping = false
+  let closing: Promise<void> | null = null
   let idleTimer: ReturnType<typeof setTimeout> | null = null
 
   const cancelIdle = (): void => {
@@ -197,14 +198,16 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
   const api: PtyHostServer = {
     socketPath,
     pidPath,
-    async close() {
-      if (stopping) return
-      stopping = true
-      cancelIdle()
-      if (orphanTimer) clearInterval(orphanTimer)
-      await ptys.shutdown()
-      for (const client of Array.from(clients)) client.socket.destroy()
-      await sockGuard.release(server)
+    close() {
+      closing ??= (async () => {
+        stopping = true
+        cancelIdle()
+        if (orphanTimer) clearInterval(orphanTimer)
+        await ptys.shutdown()
+        for (const client of Array.from(clients)) client.socket.destroy()
+        await sockGuard.release(server)
+      })()
+      return closing
     },
   }
 
