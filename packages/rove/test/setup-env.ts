@@ -19,6 +19,7 @@ Reflect.deleteProperty(process.env, "CLAUDE_CONFIG_DIR")
 Reflect.deleteProperty(process.env, "CODEX_HOME")
 
 process.env.ROVE_TEST_BUILTIN_MODS = "kanban,issues"
+process.env.ROVE_WORKTREE_POOL_SIZE = "0"
 
 const home = join(tmpdir(), `rove-vitest-home-${process.pid}`)
 mkdirSync(home, { recursive: true })

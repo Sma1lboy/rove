@@ -16,6 +16,7 @@ export interface MaterializeSpec {
   readonly onProgress?: (percent: number) => void
   readonly path?: string
   readonly forkFrom?: string
+  readonly pooled?: boolean
 }
 
 export interface WorkspaceHandle {

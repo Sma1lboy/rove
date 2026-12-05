@@ -26,6 +26,7 @@ import {
   samePrStatus,
 } from "@sma1lboy/rove-core/monitor/pr-status.ts"
 import { type Orchestrator, PLACEHOLDER_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/core.ts"
+import { startWorktreePoolSweep } from "@sma1lboy/rove-core/orchestrator/worktree/pool.ts"
 import { readRawProviderGatewayConfig } from "@sma1lboy/rove-core/state/provider-gateway.ts"
 import {
   getCustomEngineIds,
@@ -78,6 +79,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   currentVersion: CURRENT_VERSION,
   tabsPersistence: stateFileTabsPersistence,
   startAttachmentSweep,
+  startWorktreePoolSweep,
   startMachineHub(bus) {
     let stop: (() => void) | null = null
     let stopped = false

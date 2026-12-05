@@ -15,6 +15,7 @@ export class GitWorktreeBackend implements WorkspaceBackend {
       branch: spec.branch,
       baseRef: spec.baseRef,
       onProgress: spec.onProgress,
+      pooled: spec.pooled,
     })
     return { backend: this.id, path: info.path }
   }

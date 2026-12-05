@@ -157,9 +157,15 @@ export class WorktreeCoordinator {
     const baseRef = task.baseRef
     try {
       const fresh = !(await this.worktrees.listBranchNames(gitRepoOf(task))).includes(branch)
-      const handle = await this.workspaces
-        .get(workspaceBackendId(task))
-        .materialize({ repo: gitRepoOf(task), slug, branch, baseRef, onProgress, forkFrom })
+      const handle = await this.workspaces.get(workspaceBackendId(task)).materialize({
+        repo: gitRepoOf(task),
+        slug,
+        branch,
+        baseRef,
+        onProgress,
+        forkFrom,
+        pooled: forkFrom === undefined && (task.extraRepos ?? []).length === 0,
+      })
       return { path: handle.path, branch, slug, fresh }
     } catch (err) {
       this.slugs.cancel(gitRepoOf(task), slug)

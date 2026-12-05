@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { createInterface } from "node:readline"
 import { kvStatePath, legacyRoveKvStatePath, legacyRoveStateDir, roveStateDir } from "@sma1lboy/rove-core/env.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { drainWorktreePool, listPoolEntries } from "@sma1lboy/rove-core/orchestrator/worktree/pool.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/lifecycle"
 import {
@@ -26,7 +27,7 @@ function printUsage(out: Pick<typeof process.stderr, "write">): void {
       "",
       "Recover a wedged install: stop the daemon, Hosted PTY host, and any pre-v0.8 tmux sessions.",
       "This ends background terminal and engine sessions; the next launch starts fresh.",
-      "Never touches your git worktrees.",
+      "Never touches your git worktrees; only drops pre-warmed spare checkouts no task has taken.",
       "",
       "Options:",
       "  --hard        Also DELETE the task index and the whole settings file",
@@ -127,6 +128,8 @@ export async function runResetSubcommand(argv: readonly string[]): Promise<void>
     for (const line of stateSummary(statePath)) console.log(line)
     console.log("  • DELETE the pre-Rove task/UI indexes too, so migration cannot restore reset state")
   }
+  const pooled = (await listPoolEntries()).length
+  if (pooled > 0) console.log(`  • remove ${pooled} pre-warmed spare worktree(s) no task has taken`)
   console.log("  • NOT touch your git worktrees under ~/.rove/worktrees/ or existing repo-local roots")
   if (!hard)
     console.log(
@@ -179,6 +182,9 @@ export async function runResetSubcommand(argv: readonly string[]): Promise<void>
       ? "  legacy tmux: no pre-v0.8 sessions found"
       : `  legacy tmux: stopped ${legacyTmux.sessions} session(s) after signalling ${legacyTmux.signalledGroups} pane group(s)`,
   )
+
+  const drained = await drainWorktreePool()
+  if (drained.length > 0) console.log(`  worktree pool: removed ${drained.length} pre-warmed worktree(s)`)
 
   if (hard) {
     await removeStateFile(tasksPath, "task index")
