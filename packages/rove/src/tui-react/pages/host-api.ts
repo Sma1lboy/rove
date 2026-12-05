@@ -21,6 +21,7 @@ import { useNotifications } from "../context/notifications"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import { pageCloseBindings, useBindings } from "../lib/keymap"
+import { lazyPage } from "../lib/lazy-page"
 import { useCursorFollow } from "../lib/use-cursor-follow"
 import { useGlobalMouseDown } from "../lib/use-global-mouse-down"
 import { useTerminalSize } from "../lib/use-terminal-size"
@@ -62,7 +63,7 @@ export const pageHost = {
     DialogLabel,
     DialogSection,
   },
-  ui: { ContextMenu, FRAME, FailureHint, resolveRowSelectionChrome },
+  ui: { ContextMenu, FRAME, FailureHint, resolveRowSelectionChrome, lazyPage },
   layout: { useTerminalSize, useCursorFollow, useGlobalMouseDown, isNarrowWidth },
   text: { errorMessage, relativeAge, truncateEnd, stripNewlines, clampCursor },
   paths: { samePath, pathIdentity },

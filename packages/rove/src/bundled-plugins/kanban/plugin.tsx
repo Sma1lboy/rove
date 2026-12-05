@@ -1,13 +1,17 @@
 /** @jsxImportSource @opentui/react */
+import type { ComponentProps, ReactNode } from "react"
 import type { PageProps } from "../../tui-react/pages/registry"
 import type { BundledPlugin } from "../types"
 import { bindHost, host } from "./host"
-import { KanbanPage } from "./kanban-page"
+import type { KanbanPage } from "./kanban-page"
+
+let LazyKanbanPage: (props: ComponentProps<typeof KanbanPage>) => ReactNode = () => null
+const loadKanbanPage = () => import("./kanban-page").then((m) => m.KanbanPage)
 
 function KanbanRailPage(props: PageProps) {
   const startChat = host().issues.useStartChat()
   return (
-    <KanbanPage
+    <LazyKanbanPage
       orchestrator={props.orchestrator}
       focused={props.focused}
       onClose={props.onClose}
@@ -31,6 +35,7 @@ export const kanbanPlugin: BundledPlugin = {
       action: "kanban.open",
       factory: (h) => {
         bindHost(h)
+        LazyKanbanPage = h.ui.lazyPage(loadKanbanPage)
         return KanbanRailPage
       },
     },

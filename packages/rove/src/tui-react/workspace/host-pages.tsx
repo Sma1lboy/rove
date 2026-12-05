@@ -9,16 +9,18 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { WelcomeRequest } from "../../cli/welcome.ts"
 import type { NewTaskDialogOptions, NewTaskInput } from "../../tui/component/new-task-dialog/state"
 import { type SidebarNav, focusPaneForNav } from "../../tui/panes/sidebar/nav-core"
-import { NewTaskPage } from "../component/new-task-dialog"
-import { SettingsDialog } from "../component/settings-dialog"
-import { UpdatePage } from "../component/update-page"
-import { WorktreesPage } from "../component/worktrees-page"
 import type { FocusContextValue, PaneId } from "../context/focus"
 import type { KVContext } from "../context/kv"
+import { lazyPage } from "../lib/lazy-page"
 import { type PageEntry, usePageEntries } from "../pages/registry"
 import type { DialogContext } from "../ui/dialog"
 import { useLegacyAdoptPrompt } from "./legacy-adopt-prompt"
 import { requestTabActivation } from "./terminal-tabs-shared"
+
+const LazyNewTaskPage = lazyPage(() => import("../component/new-task-dialog").then((m) => m.NewTaskPage))
+const LazySettingsDialog = lazyPage(() => import("../component/settings-dialog").then((m) => m.SettingsDialog))
+const LazyUpdatePage = lazyPage(() => import("../component/update-page").then((m) => m.UpdatePage))
+const LazyWorktreesPage = lazyPage(() => import("../component/worktrees-page").then((m) => m.WorktreesPage))
 
 interface HostPageState {
   readonly worktreesOpen: boolean
@@ -159,10 +161,10 @@ export interface HostPageDeps extends HostPageState {
 
 export function renderFullWindowPage(deps: HostPageDeps): ReactNode | null {
   if (deps.worktreesOpen) {
-    return <WorktreesPage orchestrator={deps.orchestrator} onClose={deps.closeWorktrees} />
+    return <LazyWorktreesPage orchestrator={deps.orchestrator} onClose={deps.closeWorktrees} />
   }
   if (deps.updateOpen) {
-    return <UpdatePage onClose={deps.closeUpdate} />
+    return <LazyUpdatePage onClose={deps.closeUpdate} />
   }
   return null
 }
@@ -179,7 +181,7 @@ export function renderContentPage(deps: HostPageDeps): ReactNode | null {
   const newTask = deps.newTask?.request
   if (newTask && deps.nav === NEW_TASK_NAV) {
     return (
-      <NewTaskPage
+      <LazyNewTaskPage
         key={newTask.id}
         defaultRepo={newTask.defaultRepo}
         savedRepos={newTask.savedRepos}
@@ -284,7 +286,7 @@ export function useHostPagesRender(opts: UseHostPagesRenderOpts): UseHostPagesRe
 
   const settingsPage = pages.settingsOpen ? (
     <box flexGrow={1} backgroundColor="transparent" paddingTop={1}>
-      <SettingsDialog
+      <LazySettingsDialog
         kv={kv}
         orchestrator={orchestrator}
         initialSection={pages.settingsSection}

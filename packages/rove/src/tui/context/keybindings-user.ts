@@ -1,6 +1,4 @@
 import { type UserKeybindingsReport, resolveUserKeybindings } from "@sma1lboy/rove-client/keys/keybindings-resolve.ts"
-import { type KeybindingSaveResult, writeKeybindingEdits } from "@sma1lboy/rove-client/keys/keybindings-save.ts"
-import type { KeybindingEdit } from "@sma1lboy/rove-client/keys/keybindings-write.ts"
 import { RoveKeymap, bumpKeymapVersion, resetKeymapToDefaults } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import { configurePrefix, resetPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import type { PluginKeyBinding } from "@sma1lboy/rove-client/keys/keymap-plugin-bindings.ts"
@@ -35,10 +33,4 @@ export function reloadUserKeybindings(): UserKeybindingsReport {
   const report = applyUserKeybindings()
   bumpKeymapVersion()
   return report
-}
-
-export function saveKeybindingEdits(edits: readonly KeybindingEdit[]): KeybindingSaveResult {
-  const result = writeKeybindingEdits(edits)
-  if (result.ok) reloadUserKeybindings()
-  return result
 }

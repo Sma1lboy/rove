@@ -1,12 +1,14 @@
 /** @jsxImportSource @opentui/react */
 
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { AutomationsPage } from "../component/automations-page"
+import { lazyPage } from "../lib/lazy-page"
 import { type PageEntry, type PageProps, setPageSource } from "./registry"
+
+const LazyAutomationsPage = lazyPage(() => import("../component/automations-page").then((m) => m.AutomationsPage))
 
 function RoutinesRailPage(props: PageProps) {
   return (
-    <AutomationsPage
+    <LazyAutomationsPage
       orchestrator={props.orchestrator}
       focused={props.focused}
       {...(props.selectedTask ? { focusRepo: props.selectedTask.repo } : {})}

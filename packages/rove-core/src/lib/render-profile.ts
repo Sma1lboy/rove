@@ -55,5 +55,12 @@ const marked = new Set<string>()
 export function profileMark(name: string): void {
   if (!renderProfileOn || marked.has(name)) return
   marked.add(name)
-  append({ t: Date.now(), pid: process.pid, mark: name, ms: +performance.now().toFixed(1) })
+  const cpu = process.cpuUsage()
+  append({
+    t: Date.now(),
+    pid: process.pid,
+    mark: name,
+    ms: +performance.now().toFixed(1),
+    cpuMs: +((cpu.user + cpu.system) / 1000).toFixed(1),
+  })
 }

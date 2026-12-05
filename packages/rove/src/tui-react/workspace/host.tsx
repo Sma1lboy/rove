@@ -18,6 +18,7 @@ import { useKV } from "../context/kv"
 import { useNotifications } from "../context/notifications"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
+import { lazyPage } from "../lib/lazy-page"
 import { PaneErrorBoundary } from "../lib/pane-error-boundary"
 import { RenderProfiler } from "../lib/render-profiler"
 import { useDaemonNotices } from "../lib/use-daemon-notices"
@@ -30,7 +31,6 @@ import { useDialog } from "../ui/dialog"
 import { DialogConfirm } from "../ui/dialog-confirm"
 import { TopBar } from "./files-button"
 import { FullWindowPage, useHostBanner } from "./host-banner"
-import { HostFilesPane, useFilesPaneActions } from "./host-files-pane"
 import { WorkspaceFrame } from "./host-footer"
 import { useWorkspaceKeybindings } from "./host-keybindings"
 import { type BootDialogs, openTaskOnTab, useHostPagesRender, useHostPagesState, useNewTaskPage } from "./host-pages"
@@ -51,7 +51,7 @@ import { useAttention } from "./use-attention"
 import { requestCreatePR } from "./use-create-pr"
 import { useDaemonState } from "./use-daemon-state"
 import { useEditorHandles } from "./use-editor-handles"
-import { useFilesPane } from "./use-files-pane"
+import { useFilesPane, useFilesPaneActions } from "./use-files-pane"
 import { useHostNotifiers } from "./use-host-notifiers"
 import { useInboxHost } from "./use-inbox-host"
 import { useIssueChat } from "./use-issue-chat"
@@ -60,6 +60,8 @@ import { useScratchShell } from "./use-scratch-shell"
 import { useSidebarCollapsed, useSidebarWidth } from "./use-sidebar-layout"
 import { useWorkspaceSelection } from "./use-workspace-selection"
 import { WorkspacePaneFrame } from "./workspace-frame"
+
+const LazyHostFilesPane = lazyPage(() => import("./host-files-pane").then((m) => m.HostFilesPane))
 
 export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & BootDialogs) {
   const { theme } = useTheme()
@@ -398,7 +400,7 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
       ) : null}
 
       {filesPane.open && pageRender.contentPage == null && pageRender.showSidebar && pageRender.showContent ? (
-        <HostFilesPane
+        <LazyHostFilesPane
           sidebarWidth={sidebarWidth.width}
           worktree={worktree}
           prBaseRef={selectedTask?.prStatus?.baseRef}

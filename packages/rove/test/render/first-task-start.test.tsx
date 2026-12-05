@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
 import type { QuickTaskResult } from "../../src/tui-react/component/quick-task-composer"
 import { FirstTaskStart, firstTaskRepo } from "../../src/tui-react/workspace/first-task-start"
-import { act, renderComponent } from "./harness"
+import { act, renderComponent, waitForFrameText } from "./harness"
 
 let previousCwd: string
 beforeEach(() => {
@@ -45,7 +45,7 @@ test("the first-task action opens a prompt-focused composer with cwd defaults", 
     />,
     { width: 110, height: 35, providers: { dialog: true } },
   )
-  const lines = (await frame()).split("\n")
+  const lines = (await waitForFrameText(frame, "Start a session")).split("\n")
   const y = lines.findIndex((line) => line.includes("Start a session"))
   const x = lines[y]!.indexOf("Start a session")
   await act(async () => {
@@ -73,5 +73,5 @@ test("no quick action is offered until an engine is usable", async () => {
     { providers: { dialog: true } },
   )
   expect((await frame()).trim()).toBe("")
-  expect(firstTaskRepo(tmpdir())).toBeNull()
+  expect(await firstTaskRepo(tmpdir())).toBeNull()
 })
