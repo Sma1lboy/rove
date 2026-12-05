@@ -1,5 +1,14 @@
-export function decode(base64: string): Uint8Array {
-  return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+type Base64Uint8Array = Uint8ArrayConstructor & {
+  fromBase64?(base64: string): Uint8Array<ArrayBuffer>
+}
+
+export function decode(base64: string): Uint8Array<ArrayBuffer> {
+  const fromBase64 = (Uint8Array as Base64Uint8Array).fromBase64
+  if (typeof fromBase64 === "function") return fromBase64.call(Uint8Array, base64)
+  const binary = atob(base64)
+  const out = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i)
+  return out
 }
 
 export function streamPayload(data: unknown): { stream: string; data?: string; code?: number | null } | null {

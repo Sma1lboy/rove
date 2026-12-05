@@ -1,3 +1,5 @@
+import { decode } from "./term-wire.ts"
+
 export interface KittyImage {
   cols: number | null
   rows: number | null
@@ -19,20 +21,13 @@ function parseKeys(control: string): Map<string, string> {
   return keys
 }
 
-function base64Bytes(b64: string): Uint8Array<ArrayBuffer> {
-  const bin = atob(b64)
-  const out = new Uint8Array(bin.length)
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
-  return out
-}
-
 async function inflate(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 
 async function decodeImage(keys: ReadonlyMap<string, string>, b64: string): Promise<ImageBitmap | null> {
-  let bytes = base64Bytes(b64)
+  let bytes = decode(b64)
   if (keys.get("o") === "z") bytes = await inflate(bytes)
   const format = keys.get("f") ?? "32"
   if (format === "100") return createImageBitmap(new Blob([bytes], { type: "image/png" }))
