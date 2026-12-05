@@ -173,7 +173,17 @@ describe("task.spawn", () => {
     taskOpDeps.rememberEngine = (engine) => void remembered.push(engine)
     await run("task.spawn", { repo: REPO, engine: "codex", prompt: "p" }, { add: { taskId: "N1", task: {} } })
     await run("task.spawn", { repo: REPO, prompt: "p" }, { add: { taskId: "N2", task: {} } })
-    expect(remembered).toEqual(["codex"])
+    await run(
+      "task.spawn",
+      { repo: REPO, machine: "mac", engine: "claude", prompt: "p" },
+      { add: { taskId: "N3", task: {} } },
+    )
+    await run(
+      "task.spawn",
+      { repo: REPO, machine: "mac", engineThere: true, engine: "codex", prompt: "p" },
+      { add: { taskId: "N4", task: {} } },
+    )
+    expect(remembered).toEqual(["codex", "claude"])
   })
 
   test("extra repos ride as further --repo flags in pick order, each base as --base-for", async () => {

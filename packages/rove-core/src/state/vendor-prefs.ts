@@ -1,3 +1,4 @@
+import { isContribEngine } from "../engine/contrib-engines.ts"
 import { DEFAULT_TASK_VENDOR } from "../types/task.ts"
 import { BUILTIN_VENDORS, type VendorId, isBuiltinVendor } from "../types/vendor.ts"
 import { getCustomEngineIds, getDisabledEngineIds, getPersistedString, setPersistedString } from "./repos.ts"
@@ -8,7 +9,7 @@ function validVendor(value: string | undefined, customIds: readonly string[]): V
   const v = value?.trim()
   if (!v) return undefined
   if (getDisabledEngineIds().includes(v)) return undefined
-  if (isBuiltinVendor(v) || customIds.includes(v)) return v
+  if (isBuiltinVendor(v) || isContribEngine(v) || customIds.includes(v)) return v
   return undefined
 }
 

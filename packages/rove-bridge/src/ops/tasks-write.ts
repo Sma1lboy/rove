@@ -196,7 +196,7 @@ async function spawn(raw: Args, ctx: OpContext): Promise<unknown> {
       create: { via: "add", params },
       ...(clones.length > 0 ? { clones } : {}),
     })
-    if (engine && !machine) taskOpDeps.rememberEngine(engine)
+    if (engine && !there) taskOpDeps.rememberEngine(engine)
     return { taskIds: [], pendingStartId: pending.id }
   }
 
@@ -205,7 +205,7 @@ async function spawn(raw: Args, ctx: OpContext): Promise<unknown> {
     groupId?: string
     tasks?: ReadonlyArray<{ taskId?: string }>
   }>("add", argv, there)
-  if (engine && !machine) taskOpDeps.rememberEngine(engine)
+  if (engine && !there) taskOpDeps.rememberEngine(engine)
   if (Array.isArray(res.tasks)) {
     const taskIds = res.tasks.flatMap((t) => (typeof t.taskId === "string" ? [t.taskId] : []))
     return { taskIds, ...(res.groupId ? { groupId: res.groupId } : {}) }

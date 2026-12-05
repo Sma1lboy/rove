@@ -3,11 +3,21 @@ import { type PairedPhone, describeAgent, roveAppOf } from "rove-bridge/protocol
 import { renderSVG } from "uqr"
 import { errorText } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
+import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import {
+  PhoneConfirmSheet,
+  PhoneConnectorActionRow,
+  PhoneConnectorHeader,
+  PhoneConnectorLink,
+  PhoneConnectorSection,
+  PhoneConnectorStackRow,
+} from "./ui/connectors-phone.tsx"
 import { Dots } from "./ui/dots.tsx"
 import { PAIR_SHORT_CODE } from "./ui/pairing.ts"
+import { PhoneGroup } from "./ui/phone.tsx"
 import {
   BENTO,
   CARD_HEAD,
@@ -97,6 +107,7 @@ function usePairedPhones(model: AppModel) {
 }
 
 function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppModel; onForgot: () => void }) {
+  const narrow = useNarrow()
   const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -115,6 +126,43 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
       setBusy(false)
       setConfirming(false)
     }
+  }
+  const deviceId = roveAppOf(phone.userAgent)?.deviceId ?? phone.device
+  if (narrow) {
+    return (
+      <>
+        <PhoneConnectorStackRow
+          label={
+            <span className="font-sans text-body font-medium text-ink">
+              {deviceLabel(phone.userAgent) ?? c("phoneUnknown")}
+            </span>
+          }
+          trailing={
+            <PhoneConnectorLink tone="danger" disabled={busy} onClick={() => setConfirming(true)}>
+              {c("phoneForget")}
+            </PhoneConnectorLink>
+          }
+        >
+          <p className="m-0 font-sans text-meta text-muted">
+            <span className={phone.connected ? "text-success" : undefined}>{seen}</span>
+            {" · "}
+            {c("phonePairedOn", { date: day(phone.pairedAt) })}
+          </p>
+          <p className="m-0 font-mono text-meta text-subtle">{deviceId}</p>
+        </PhoneConnectorStackRow>
+        {confirming && (
+          <PhoneConfirmSheet
+            title={deviceLabel(phone.userAgent) ?? c("phoneUnknown")}
+            body={c("phoneForgetBody")}
+            confirmLabel={c("phoneForget")}
+            cancelLabel={t("dialog.cancel")}
+            busy={busy}
+            onConfirm={() => void forget()}
+            onClose={() => setConfirming(false)}
+          />
+        )}
+      </>
+    )
   }
   return (
     <li className="flex flex-col gap-2 py-2.5">
@@ -151,6 +199,7 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
 }
 
 export function PhoneConnector({ model }: { model: AppModel }) {
+  const narrow = useNarrow()
   const { phones, load } = usePairedPhones(model)
   const [open, setOpen] = useState(false)
   const card = useRef<HTMLDivElement>(null)
@@ -165,6 +214,61 @@ export function PhoneConnector({ model }: { model: AppModel }) {
       setOpen(false)
       toast(c("phoneFailed", { error: errorText(err) }), "error")
     }
+  }
+  if (narrow) {
+    return (
+      <PhoneConnectorSection label={c("phone")} hint={c("phoneHint")}>
+        <PhoneGroup>
+          <PhoneConnectorHeader title={c("phoneTitle")} note={c("phoneNote")} />
+          {open && (
+            <div className="flex flex-col items-center gap-3 px-3 py-3 text-center">
+              {pairing ? (
+                <img
+                  className="size-48 flex-none rounded-sm bg-white p-2 motion-safe:animate-qr-in"
+                  alt={c("phoneQrAlt")}
+                  src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(pairing.link, { blackColor: "#000", whiteColor: "#fff" }))}`}
+                />
+              ) : (
+                <output className="flex size-48 flex-none flex-col items-center justify-center gap-2 rounded-sm border-hairline border-dashed border-line text-meta text-muted">
+                  <Dots />
+                  {c("phoneMaking")}
+                </output>
+              )}
+              {pairing && (
+                <div className="flex w-full min-w-0 flex-col items-center gap-2 text-meta text-muted motion-safe:animate-rise-in">
+                  {pairing.code && (
+                    <p className="m-0 flex flex-col items-center gap-0.5">
+                      <span>{c("phoneCode", { host: pairing.server ? new URL(pairing.server).host : "" })}</span>
+                      <span className={PAIR_SHORT_CODE}>
+                        {pairing.code.slice(0, 4)}-{pairing.code.slice(4)}
+                      </span>
+                    </p>
+                  )}
+                  <p className="m-0">{c("phoneSecret")}</p>
+                  <p className="m-0">{c("phoneDevice", { device: pairing.device })}</p>
+                  <PhoneConnectorLink
+                    onClick={() =>
+                      navigator.clipboard.writeText(pairing.link).then(
+                        () => toast(c("phoneCopied")),
+                        () => {},
+                      )
+                    }
+                  >
+                    {c("phoneCopy")}
+                  </PhoneConnectorLink>
+                </div>
+              )}
+            </div>
+          )}
+          <PhoneConnectorActionRow tone="accent" onClick={() => (open ? setOpen(false) : void show())}>
+            {open ? c("phoneHide") : c("phoneShow")}
+          </PhoneConnectorActionRow>
+          {phones.map((phone) => (
+            <PhoneRow key={phone.device} phone={phone} model={model} onForgot={() => void load()} />
+          ))}
+        </PhoneGroup>
+      </PhoneConnectorSection>
+    )
   }
   return (
     <section className="flex flex-col pt-4">

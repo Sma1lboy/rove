@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react"
 import { DialogShell, errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
-import { openConnectors } from "./layout.ts"
+import { openConnectors, useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import type { RoutinesReply } from "./routines-data.ts"
+import { InboxConnectorPhone } from "./settings-inbox-phone.tsx"
 import { dialog, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Fact } from "./ui/fact.tsx"
@@ -342,6 +343,7 @@ function TokenCard({
 }
 
 export function InboxConnector({ model }: { model: AppModel }) {
+  const narrow = useNarrow()
   const { client } = model
   const [status, setStatus] = useState(() => lastReply<InboxStatus>(client, "inbox.status") ?? null)
   const [confirmRotate, setConfirmRotate] = useState(false)
@@ -364,6 +366,22 @@ export function InboxConnector({ model }: { model: AppModel }) {
       setBusy(false)
       await reload()
     }
+  }
+  const openTask = (taskId: string) => {
+    page.set(null)
+    model.select(taskId)
+  }
+  if (narrow) {
+    return (
+      <InboxConnectorPhone
+        status={status}
+        busy={busy}
+        onNewToken={() => dialog.set(<NewTokenDialog model={model} />)}
+        onRotate={() => void act("inbox.rotate").then(() => toast(c("inboxRotated")))}
+        onOpenTask={openTask}
+        onRevokeToken={(id) => act("inbox.tokenRevoke", { id })}
+      />
+    )
   }
   const address = status?.address
   return (
