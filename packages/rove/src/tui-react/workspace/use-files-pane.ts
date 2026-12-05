@@ -1,11 +1,30 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { FILES_OPEN_KEY } from "../../state/files-pane.ts"
 import type { FocusContextValue } from "../context/focus"
 import type { KVContext } from "../context/kv"
+import { useLatest } from "../lib/use-latest"
 
 export type FilesPane = {
   readonly open: boolean
   toggle: () => void
+}
+
+export type FilesPaneActions = {
+  readonly onOpenFile: (relPath: string) => void
+  readonly onOpenDiff: (relPath: string, base?: string) => void
+  readonly onMention: (relPath: string) => void
+}
+
+export function useFilesPaneActions(actions: FilesPaneActions): FilesPaneActions {
+  const latest = useLatest(actions)
+  return useMemo(
+    () => ({
+      onOpenFile: (relPath) => latest.current.onOpenFile(relPath),
+      onOpenDiff: (relPath, base) => latest.current.onOpenDiff(relPath, base),
+      onMention: (relPath) => latest.current.onMention(relPath),
+    }),
+    [],
+  )
 }
 
 export function useFilesPane(deps: { kv: KVContext; focus: FocusContextValue }): FilesPane {

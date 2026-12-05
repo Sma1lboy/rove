@@ -269,7 +269,7 @@ describe("ensureGlobalRoveHooks (default-ON global install)", () => {
 
   it("never throws when the watch-hook uninstall fails on a fresh install", async () => {
     mocks.adapter.removeWorktreeWatchHook.mockRejectedValue(new Error("ENOENT"))
-    await expect(ensureGlobalRoveHooks()).resolves.toBeUndefined()
+    await expect(ensureGlobalRoveHooks()).resolves.toEqual([])
   })
 
   it("plugin mode skips the claude settings install but keeps other engines", async () => {

@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 
-import { createCliRenderer, setRenderLibPath } from "@opentui/core"
+import { CliRenderEvents, createCliRenderer, setRenderLibPath } from "@opentui/core"
 import { createRoot } from "@opentui/react"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { setNarrowBreakpoint } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
@@ -69,6 +69,7 @@ export interface BootPaneHostOpts {
   readonly providers?: HostProviderFlags
   readonly inlineRows?: number
   readonly setup: (prefs: PersistedUiPrefs) => HostScreen | Promise<HostScreen>
+  readonly afterFirstFrame?: () => void
 }
 
 const themeTarget: UiPrefsTarget = {
@@ -164,7 +165,9 @@ export async function bootPaneHost(opts: BootPaneHostOpts): Promise<void> {
   const focus = opts.providers?.focus ?? true
   const notifications = opts.providers?.notifications ?? false
 
+  profileMark("bootPrefs")
   const screen = await opts.setup(prefs)
+  profileMark("setupDone")
   const imeOutput = createHostImeOutput({
     platform: process.platform,
     fullscreen: opts.inlineRows === undefined,
@@ -182,6 +185,7 @@ export async function bootPaneHost(opts: BootPaneHostOpts): Promise<void> {
     ...(opts.inlineRows !== undefined ? inlineRenderOptions(opts.inlineRows, onDestroy) : hostRenderOptions(onDestroy)),
     ...imeOutput.rendererOptions,
   })
+  profileMark("rendererCreated")
   detachImeOutput = imeOutput.attach(renderer)
   installScreenSelfHeal({ renderer })
   if (renderProfileOn) {
@@ -206,6 +210,8 @@ export async function bootPaneHost(opts: BootPaneHostOpts): Promise<void> {
   const withFocus = focus ? <FocusProvider initial="sidebar">{withDialog}</FocusProvider> : withDialog
   const withKv = kv ? <KVProvider>{withFocus}</KVProvider> : withFocus
   createRoot(renderer).render(<ThemeProvider>{withKv}</ThemeProvider>)
+  const afterFirstFrame = opts.afterFirstFrame
+  if (afterFirstFrame) renderer.once(CliRenderEvents.FRAME, () => setTimeout(afterFirstFrame, 0))
   installExitRestoreBackstop(renderer)
   installBracketedPasteMode()
   installPaneExitBackstop()

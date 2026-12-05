@@ -1,35 +1,19 @@
 /** @jsxImportSource @opentui/react */
 
-import { memo, useMemo } from "react"
+import { memo } from "react"
 import { useFocus } from "../context/focus"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import { PaneErrorBoundary } from "../lib/pane-error-boundary"
 import { RenderProfiler } from "../lib/render-profiler"
-import { useLatest } from "../lib/use-latest"
 import { useTerminalSize } from "../lib/use-terminal-size"
 import { FileTree } from "../panes/filetree/FileTree"
+import type { FilesPaneActions } from "./use-files-pane"
+
+export { type FilesPaneActions, useFilesPaneActions } from "./use-files-pane"
 
 const WORKTREE_TOOLS_MIN_WIDTH = 22
 const WORKTREE_TOOLS_MAX_WIDTH = 34
-
-export type FilesPaneActions = {
-  readonly onOpenFile: (relPath: string) => void
-  readonly onOpenDiff: (relPath: string, base?: string) => void
-  readonly onMention: (relPath: string) => void
-}
-
-export function useFilesPaneActions(actions: FilesPaneActions): FilesPaneActions {
-  const latest = useLatest(actions)
-  return useMemo(
-    () => ({
-      onOpenFile: (relPath) => latest.current.onOpenFile(relPath),
-      onOpenDiff: (relPath, base) => latest.current.onOpenDiff(relPath, base),
-      onMention: (relPath) => latest.current.onMention(relPath),
-    }),
-    [],
-  )
-}
 
 export const HostFilesPane = memo(function HostFilesPane(props: {
   readonly sidebarWidth: number

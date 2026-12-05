@@ -9,7 +9,7 @@ import {
   WORKING_BORDER_KEY,
   normalizeWorkingBorder,
 } from "@sma1lboy/rove-core/state/working-border.ts"
-import { isValidElement, useEffect, useRef, useState } from "react"
+import { Suspense, isValidElement, lazy, useEffect, useRef, useState } from "react"
 import { PrefixHud } from "../component/prefix-hud"
 import { ToastOverlay } from "../component/toast-overlay"
 import { useWhatsNewDialog } from "../component/whats-new-dialog"
@@ -30,7 +30,6 @@ import { useDialog } from "../ui/dialog"
 import { DialogConfirm } from "../ui/dialog-confirm"
 import { TopBar } from "./files-button"
 import { FullWindowPage, useHostBanner } from "./host-banner"
-import { HostFilesPane, useFilesPaneActions } from "./host-files-pane"
 import { WorkspaceFrame } from "./host-footer"
 import { useWorkspaceKeybindings } from "./host-keybindings"
 import { type BootDialogs, openTaskOnTab, useHostPagesRender, useHostPagesState, useNewTaskPage } from "./host-pages"
@@ -51,7 +50,7 @@ import { useAttention } from "./use-attention"
 import { requestCreatePR } from "./use-create-pr"
 import { useDaemonState } from "./use-daemon-state"
 import { useEditorHandles } from "./use-editor-handles"
-import { useFilesPane } from "./use-files-pane"
+import { useFilesPane, useFilesPaneActions } from "./use-files-pane"
 import { useHostNotifiers } from "./use-host-notifiers"
 import { useInboxHost } from "./use-inbox-host"
 import { useIssueChat } from "./use-issue-chat"
@@ -60,6 +59,8 @@ import { useScratchShell } from "./use-scratch-shell"
 import { useSidebarCollapsed, useSidebarWidth } from "./use-sidebar-layout"
 import { useWorkspaceSelection } from "./use-workspace-selection"
 import { WorkspacePaneFrame } from "./workspace-frame"
+
+const LazyHostFilesPane = lazy(() => import("./host-files-pane").then((m) => ({ default: m.HostFilesPane })))
 
 export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & BootDialogs) {
   const { theme } = useTheme()
@@ -398,23 +399,25 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
       ) : null}
 
       {filesPane.open && pageRender.contentPage == null && pageRender.showSidebar && pageRender.showContent ? (
-        <HostFilesPane
-          sidebarWidth={sidebarWidth.width}
-          worktree={worktree}
-          prBaseRef={selectedTask?.prStatus?.baseRef}
-          focused={activePane === "files"}
-          actions={filesActions}
-          remoteHost={
-            selectedTask?.origin && selectedTask.origin.machineId !== "local"
-              ? selectedTask.origin.hostLabel
-              : undefined
-          }
-          remote={
-            selectedTask?.origin && selectedTask.origin.machineId !== "local" && !selectedTask.origin.stale
-              ? { machine: selectedTask.origin.machineId, taskId: String(selectedTask.id) }
-              : linkedWorktree(selectedTask?.worktreePath)
-          }
-        />
+        <Suspense fallback={null}>
+          <LazyHostFilesPane
+            sidebarWidth={sidebarWidth.width}
+            worktree={worktree}
+            prBaseRef={selectedTask?.prStatus?.baseRef}
+            focused={activePane === "files"}
+            actions={filesActions}
+            remoteHost={
+              selectedTask?.origin && selectedTask.origin.machineId !== "local"
+                ? selectedTask.origin.hostLabel
+                : undefined
+            }
+            remote={
+              selectedTask?.origin && selectedTask.origin.machineId !== "local" && !selectedTask.origin.stale
+                ? { machine: selectedTask.origin.machineId, taskId: String(selectedTask.id) }
+                : linkedWorktree(selectedTask?.worktreePath)
+            }
+          />
+        </Suspense>
       ) : null}
 
       <ToastOverlay onOpenTask={inbox.openTask} />

@@ -1,11 +1,12 @@
 import { PREFIX_KEY_ID, type Recording, recordStroke } from "@sma1lboy/rove-client/keys/chord-recorder.ts"
+import { writeKeybindingEdits } from "@sma1lboy/rove-client/keys/keybindings-save.ts"
 import type { KeybindingEdit } from "@sma1lboy/rove-client/keys/keybindings-write.ts"
 import { findBinding } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import { prefixFirstStrokes } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import { matchKey } from "@sma1lboy/rove-client/keys/keymap-match.ts"
 import { recordSlotLabels } from "@sma1lboy/rove-client/keys/keymap-overrides.ts"
 import { useEffect, useRef, useState } from "react"
-import { saveKeybindingEdits } from "../../../tui/context/keybindings-user"
+import { reloadUserKeybindings } from "../../../tui/context/keybindings-user"
 import { captureKeys } from "../../lib/keymap"
 
 export type KeybindingNotice = { id: string; ok: boolean; lines: readonly string[] }
@@ -17,7 +18,9 @@ export function useKeybindingEditor() {
   useEffect(() => () => release.current?.(), [])
 
   function save(id: string, edits: readonly KeybindingEdit[]): void {
-    setNotice({ id, ...saveKeybindingEdits(edits) })
+    const result = writeKeybindingEdits(edits)
+    if (result.ok) reloadUserKeybindings()
+    setNotice({ id, ...result })
   }
 
   function stop(): void {

@@ -79,3 +79,19 @@ export async function queryCellPixelSize(opts: {
     stdout.write(QUERY)
   })
 }
+
+let primedCellPixelSize: Promise<CellPixelSize | null> | null = null
+
+export function primeCellPixelSize(opts: {
+  readonly stdin: CellQueryInput
+  readonly stdout: CellQueryOutput
+  readonly timeoutMs?: number
+}): void {
+  primedCellPixelSize ??= queryCellPixelSize(opts)
+}
+
+export function takePrimedCellPixelSize(): Promise<CellPixelSize | null> | null {
+  const pending = primedCellPixelSize
+  primedCellPixelSize = null
+  return pending
+}

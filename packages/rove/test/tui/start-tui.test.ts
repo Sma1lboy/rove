@@ -2,14 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const spies = vi.hoisted(() => ({
   enforceResetGate: vi.fn(),
-  installHooks: vi.fn(async () => {}),
+  installHooks: vi.fn(async () => [] as string[]),
+  connectDaemon: vi.fn(async () => ({})),
+  startSkillStatus: vi.fn(),
   publishTitle: vi.fn(),
-  startWorkspaceHost: vi.fn(async () => {}),
+  startWorkspaceHost: vi.fn(async (_opts?: { afterFirstFrame?: () => void }) => {}),
   takeWhatsNew: vi.fn(() => null as string | null),
   takeWelcome: vi.fn(() => null as { shell: string | null } | null),
 }))
 
 vi.mock("@sma1lboy/rove-api/cli/hook-cmd.ts", () => ({ ensureGlobalRoveHooks: spies.installHooks }))
+vi.mock("@sma1lboy/rove-daemon/client/daemon-process", () => ({ connectOrStartDaemon: spies.connectDaemon }))
+vi.mock("../../src/tui-react/workspace/skill-status.ts", () => ({ startSkillStatus: spies.startSkillStatus }))
 vi.mock("../../src/cli/reset-gate.ts", async (importActual) => ({
   ...(await importActual<typeof import("../../src/cli/reset-gate.ts")>()),
   enforceResetGate: spies.enforceResetGate,
@@ -26,19 +30,22 @@ beforeEach(() => {
 })
 
 describe("startTui", () => {
-  it("installs engine hooks before starting the Workspace Host", async () => {
+  it("installs engine hooks only once the Workspace Host has drawn its first frame", async () => {
     const order: string[] = []
     spies.installHooks.mockImplementationOnce(async () => {
       order.push("hooks")
+      return []
     })
-    spies.startWorkspaceHost.mockImplementationOnce(async () => {
+    spies.startWorkspaceHost.mockImplementationOnce(async (opts) => {
       order.push("host")
+      opts?.afterFirstFrame?.()
     })
 
     await startTui()
+    await vi.waitFor(() => expect(spies.installHooks).toHaveBeenCalledOnce())
 
-    expect(spies.installHooks).toHaveBeenCalledOnce()
-    expect(order).toEqual(["hooks", "host"])
+    expect(order).toEqual(["host", "hooks"])
+    expect(spies.connectDaemon).toHaveBeenCalledOnce()
   })
 
   it("reads the What's New stamp before the reset gate and hands it to the host", async () => {
@@ -54,7 +61,9 @@ describe("startTui", () => {
     await startTui()
 
     expect(order).toEqual(["whats-new", "reset-gate"])
-    expect(spies.startWorkspaceHost).toHaveBeenCalledWith({ whatsNewFrom: "0.9.100", welcome: null })
+    expect(spies.startWorkspaceHost).toHaveBeenCalledWith(
+      expect.objectContaining({ whatsNewFrom: "0.9.100", welcome: null }),
+    )
   })
 
   it("reads the welcome gate before the reset gate and hands it to the host", async () => {
@@ -70,6 +79,8 @@ describe("startTui", () => {
     await startTui()
 
     expect(order).toEqual(["welcome", "reset-gate"])
-    expect(spies.startWorkspaceHost).toHaveBeenCalledWith({ whatsNewFrom: null, welcome: { shell: "zsh" } })
+    expect(spies.startWorkspaceHost).toHaveBeenCalledWith(
+      expect.objectContaining({ whatsNewFrom: null, welcome: { shell: "zsh" } }),
+    )
   })
 })

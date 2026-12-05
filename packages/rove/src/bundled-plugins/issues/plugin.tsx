@@ -1,18 +1,22 @@
 /** @jsxImportSource @opentui/react */
+import { Suspense, lazy } from "react"
 import type { PageProps } from "../../tui-react/pages/registry"
 import type { BundledPlugin } from "../types"
 import { bindHost } from "./host"
-import { WorkItemsPage } from "./work-items-page"
+
+const LazyWorkItemsPage = lazy(() => import("./work-items-page").then((m) => ({ default: m.WorkItemsPage })))
 
 function IssuesRailPage(props: PageProps) {
   return (
-    <WorkItemsPage
-      orchestrator={props.orchestrator}
-      focused={props.focused}
-      onClose={props.onClose}
-      {...(props.selectedTask ? { focusRepo: props.selectedTask.repo } : {})}
-      onOpenTask={props.onOpenTask}
-    />
+    <Suspense fallback={null}>
+      <LazyWorkItemsPage
+        orchestrator={props.orchestrator}
+        focused={props.focused}
+        onClose={props.onClose}
+        {...(props.selectedTask ? { focusRepo: props.selectedTask.repo } : {})}
+        onOpenTask={props.onOpenTask}
+      />
+    </Suspense>
   )
 }
 

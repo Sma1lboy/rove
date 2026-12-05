@@ -184,13 +184,17 @@ function persistedSyncPath(stored: string | undefined): string | undefined {
   return stored
 }
 
-export async function ensureGlobalRoveHooks(opts: { quiet?: boolean } = {}): Promise<void> {
+export async function ensureGlobalRoveHooks(opts: { quiet?: boolean } = {}): Promise<string[]> {
+  const notices: string[] = []
   try {
     const toolEvents = pluginsWantToolEvents()
     for (const a of activityHookAdapters()) {
       const external = await a.externallyManagedHooks?.()
       if (external) {
-        if (external.notice) process.stderr.write(`\n${external.notice}\n`)
+        if (external.notice) {
+          if (opts.quiet) notices.push(external.notice)
+          else process.stderr.write(`\n${external.notice}\n`)
+        }
         continue
       }
       const enginePath = a.globalSettingsPath()
@@ -200,6 +204,7 @@ export async function ensureGlobalRoveHooks(opts: { quiet?: boolean } = {}): Pro
     }
     await cleanupWorktreeSyncHook()
   } catch {}
+  return notices
 }
 
 function pluginsWantToolEvents(): boolean {

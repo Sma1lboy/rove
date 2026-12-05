@@ -1,21 +1,25 @@
 /** @jsxImportSource @opentui/react */
+import { Suspense, lazy } from "react"
 import type { PageProps } from "../../tui-react/pages/registry"
 import type { BundledPlugin } from "../types"
 import { bindHost, host } from "./host"
-import { KanbanPage } from "./kanban-page"
+
+const LazyKanbanPage = lazy(() => import("./kanban-page").then((m) => ({ default: m.KanbanPage })))
 
 function KanbanRailPage(props: PageProps) {
   const startChat = host().issues.useStartChat()
   return (
-    <KanbanPage
-      orchestrator={props.orchestrator}
-      focused={props.focused}
-      onClose={props.onClose}
-      onStartChat={startChat}
-      engineStates={props.engineStates}
-      focusTask={props.selectedTask ? { id: props.selectedTask.id, repo: props.selectedTask.repo } : undefined}
-      onOpenTask={props.onOpenTask}
-    />
+    <Suspense fallback={null}>
+      <LazyKanbanPage
+        orchestrator={props.orchestrator}
+        focused={props.focused}
+        onClose={props.onClose}
+        onStartChat={startChat}
+        engineStates={props.engineStates}
+        focusTask={props.selectedTask ? { id: props.selectedTask.id, repo: props.selectedTask.repo } : undefined}
+        onOpenTask={props.onOpenTask}
+      />
+    </Suspense>
   )
 }
 

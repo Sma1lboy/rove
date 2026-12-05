@@ -1,18 +1,24 @@
 /** @jsxImportSource @opentui/react */
 
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { AutomationsPage } from "../component/automations-page"
+import { Suspense, lazy } from "react"
 import { type PageEntry, type PageProps, setPageSource } from "./registry"
+
+const LazyAutomationsPage = lazy(() =>
+  import("../component/automations-page").then((m) => ({ default: m.AutomationsPage })),
+)
 
 function RoutinesRailPage(props: PageProps) {
   return (
-    <AutomationsPage
-      orchestrator={props.orchestrator}
-      focused={props.focused}
-      {...(props.selectedTask ? { focusRepo: props.selectedTask.repo } : {})}
-      onClose={props.onClose}
-      onOpenTask={props.onOpenTask}
-    />
+    <Suspense fallback={null}>
+      <LazyAutomationsPage
+        orchestrator={props.orchestrator}
+        focused={props.focused}
+        {...(props.selectedTask ? { focusRepo: props.selectedTask.repo } : {})}
+        onClose={props.onClose}
+        onOpenTask={props.onOpenTask}
+      />
+    </Suspense>
   )
 }
 

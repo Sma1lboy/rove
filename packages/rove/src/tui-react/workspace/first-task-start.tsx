@@ -1,7 +1,8 @@
-import { resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
-import { validateRepoPath } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 /** @jsxImportSource @opentui/react */
-import { useState } from "react"
+import { execFile } from "node:child_process"
+import { promisify } from "node:util"
+import { inspectRepo } from "@sma1lboy/rove-core/state/repos.ts"
+import { useEffect, useState } from "react"
 import { QuickTaskComposer, type QuickTaskResult } from "../component/quick-task-composer"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
@@ -9,9 +10,12 @@ import { useDialog } from "../ui/dialog"
 import { quickForkComposerOptions, quickForkDefaultVendor } from "./quick-fork"
 import type { WelcomeEnv } from "./welcome-pane"
 
-export function firstTaskRepo(cwd: string): string | null {
+export async function firstTaskRepo(cwd: string): Promise<string | null> {
   try {
-    return validateRepoPath(cwd) === null ? resolveMainRepoRoot(cwd) : null
+    // Fails outside a repo, in an unborn repo, and when git is missing — every case a task cannot branch from.
+    await promisify(execFile)("git", ["rev-parse", "--verify", "HEAD"], { cwd, timeout: 2000 })
+    const { root, usable } = await inspectRepo(cwd)
+    return usable ? root : null
   } catch {
     return null
   }
@@ -25,7 +29,16 @@ export function FirstTaskStart(props: {
   const { theme } = useTheme()
   const t = useT()
   const dialog = useDialog()
-  const [repo] = useState(() => firstTaskRepo(process.cwd()))
+  const [repo, setRepo] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    void firstTaskRepo(process.cwd()).then((found) => {
+      if (live) setRepo(found)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
   const [opening, setOpening] = useState(false)
   if (repo === null || !props.env.git || props.env.engines.length === 0) return null
   const start = async () => {

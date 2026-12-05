@@ -2,8 +2,10 @@
 
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { modRailRows } from "@sma1lboy/rove-core/lib/mods-core.ts"
-import { ModsPage } from "../component/mods-page"
+import { Suspense, lazy } from "react"
 import { type PageComponent, type PageEntry, type PageProps, setPageSource } from "./registry"
+
+const LazyModsPage = lazy(() => import("../component/mods-page").then((m) => ({ default: m.ModsPage })))
 
 const MODS_ORDER = 90
 const components = new Map<string, PageComponent>()
@@ -12,7 +14,14 @@ function modPage(plugin: string): PageComponent {
   let component = components.get(plugin)
   if (!component) {
     component = (props: PageProps) => (
-      <ModsPage orchestrator={props.orchestrator} focused={props.focused} onClose={props.onClose} plugin={plugin} />
+      <Suspense fallback={null}>
+        <LazyModsPage
+          orchestrator={props.orchestrator}
+          focused={props.focused}
+          onClose={props.onClose}
+          plugin={plugin}
+        />
+      </Suspense>
     )
     components.set(plugin, component)
   }
